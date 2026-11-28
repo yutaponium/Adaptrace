@@ -290,10 +290,12 @@ async function checkBundlePath(root: string, arg: string): Promise<void> {
       () => [] as string[],
     );
     if (!names.includes(part)) {
-      const other = names.find((n) => n.toLowerCase() === part.toLowerCase());
+      // macOS may return names in NFD; compare in NFC as well.
+      const same = (n: string) => n.normalize("NFC").toLowerCase();
+      const other = names.find((n) => same(n) === same(part));
       if (other !== undefined) {
         throw new UsageError(
-          `'${file}': '${part}' differs only in case from '${other}' in the bundle`,
+          `'${file}': '${part}' differs only in case or form from '${other}' in the bundle`,
         );
       }
       break;
@@ -1122,7 +1124,7 @@ export async function run(args: string[]): Promise<number> {
       if (title === undefined) throw new UsageError("new needs --title");
       const frontmatter = parseSet(values.set ?? []);
       const bodyFile = values["body-file"];
-      const body =
+      const raw =
         bodyFile === undefined
           ? undefined
           : bodyFile === "-"
@@ -1130,6 +1132,8 @@ export async function run(args: string[]): Promise<number> {
             : await readFile(bodyFile, "utf8").catch(() => {
                 throw new UsageError(`cannot read --body-file '${bodyFile}'`);
               });
+      // The frontmatter is written with LF and no BOM; so is the body.
+      const body = raw?.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
       const bundle = await openBundle(bundleDir);
       await checkBundlePath(bundle.root, dir);
       const drafted = newDocument(bundle, {

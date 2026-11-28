@@ -348,7 +348,7 @@ test("new refuses a path under a symbolic link, and lists for one participant", 
     expect(io.err()).toContain("is under a symbolic link");
     expect(await run(["new", "Communications/q", ...base])).toBe(2);
     expect(io.err()).toContain(
-      "'Communications' differs only in case from 'communications'",
+      "'Communications' differs only in case or form from 'communications'",
     );
     expect(
       await run([
@@ -385,5 +385,33 @@ test("new refuses a path under a symbolic link, and lists for one participant", 
   } finally {
     await rm(dir, { recursive: true, force: true });
     await rm(outside, { recursive: true, force: true });
+  }
+});
+
+test("new removes a BOM and CRLF from the body file", async () => {
+  const dir = await copy();
+  try {
+    const body = join(dir, "body.txt");
+    await Bun.write(body, "﻿# 見出し\r\n\r\n本文\r\n");
+    const io = capture();
+    const base = ["--bundle", dir, "--type", "Task", "--title", "t"];
+    expect(
+      await run([
+        "new",
+        "tasks/crlf",
+        ...base,
+        "--body-file",
+        body,
+        "--format",
+        "json",
+      ]),
+    ).toBe(0);
+    const content = JSON.parse(io.out()).content as string;
+    expect(content).toContain("---\n\n# 見出し\n\n本文\n");
+    expect(content).not.toContain("\r");
+    expect(content).not.toContain("﻿");
+    expect(await run(["new", "tasks/a:b", ...base])).toBe(2);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
   }
 });

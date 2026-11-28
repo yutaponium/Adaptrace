@@ -118,9 +118,9 @@ export function missingRecommended(
 // A bundle path for a new or existing concept, or an error message. Taken
 // literally: unlike a link, "#", "?" and "%" are not special here.
 export function conceptPath(path: string): string | { error: string } {
-  // Bundle paths use "/". A backslash or a drive letter would pass the
-  // checks below and then mean another place on Windows.
-  if (path.includes("\\") || /^[A-Za-z]:[\\/]/.test(path)) {
+  // Bundle paths use "/". A backslash, a drive letter or a ":" (an NTFS
+  // stream) would pass the checks below and mean another place on Windows.
+  if (path.includes("\\") || path.includes(":")) {
     return { error: `'${path}' must be a bundle path with '/'` };
   }
   if (path.endsWith("/")) {

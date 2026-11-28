@@ -575,7 +575,7 @@ For change requests to discuss together, shows material for preparing the meetin
 
 ## Creating a document (`adaptrace new <path>`)
 
-Creates one new document ([ADR-050](../../.adaptrace/decisions/adr-050-new-command.md)). It uses the same code as the MCP tool `propose_document`, so both give the same result.
+Creates one new document ([ADR-050](../../.adaptrace/decisions/adr-050-new-command.md)). It uses the same code as the MCP tool `propose_document`, so the content and the issues are the same with both. Some path checks and the handling of `--set` values are the CLI's own.
 
 ```bash
 adaptrace new communications/2026-11-27-call --type Communication --title "Call from the customer" \
@@ -585,9 +585,9 @@ adaptrace new communications/2026-11-27-call --type Communication --title "Call 
 
 - `--type` and `--title` are required. The frontmatter lists `type`, `title`, the `--set` keys, then `generated`
 - `--set key=value` gives another key. Values are strings. A key given more than once becomes a list. `tags` and `participants` are lists even with one value. `type`, `title`, `generated` and `timestamp` cannot be given with `--set`
-- `--body-file <file>` gives the body; `-` reads standard input. Without it, the body is a heading with the title
+- `--body-file <file>` gives the body; `-` reads standard input. A BOM is removed and line endings become LF. Without it, the body is a heading with the title
 - `generated` is `{ by: the --by value, at: now }`
-- The path is a bundle path, as in `propose_document`. It uses `/`, and the leading `/` may be left out. A path from the current directory (`.adaptrace/tasks/x` from the repository) could name another place in the bundle. So a path whose first directory is not in the bundle, and that names another place in the bundle from the current directory, is a usage error that shows the right path. `.md` is added when missing. A reserved file, a path outside the bundle, a path under `.git/` or `node_modules/`, a path ending in `/`, a path with `\`, a path under a symbolic link to a directory, a path that differs only in case from an existing name, or an existing file is a usage error (exit code 2). Directories that `--write` created are removed, if empty, when the write fails
+- The path is a bundle path, as in `propose_document`. It uses `/`, and the leading `/` may be left out. A path from the current directory (`.adaptrace/tasks/x` from the repository) could name another place in the bundle. So a path whose first directory is not in the bundle, and that names another place in the bundle from the current directory, is a usage error that shows the right path. `.md` is added when missing. A reserved file, a path outside the bundle, a path under `.git/` or `node_modules/`, a path ending in `/`, a path with `\` or `:`, a path under a symbolic link to a directory, a path that differs only in case from an existing name, or an existing file is a usage error (exit code 2). Directories that `--write` created are removed, if empty, when the write fails
 - It shows the document and the issues `validate` finds in it. The recommended keys of its type that it lacks are listed under "Recommended keys missing" (see "Recommended keys"). New issues in other documents (a cycle, for example) are shown too
 - By default it only shows them. With `--write`, it creates the file, and the directory if needed. `index.md` and `log.md` are not changed
 - If the document would cause `validate` errors in the bundle, it is not written, even with `--write`. This includes errors reported on other documents, such as a cycle. Warnings and missing recommended keys do not stop the write
