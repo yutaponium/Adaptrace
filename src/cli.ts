@@ -87,7 +87,7 @@ import {
   syncToJson,
 } from "./output";
 import { progress } from "./progress";
-import { newDocument, proposeFiles } from "./propose";
+import { conceptPath, newDocument, proposeFiles } from "./propose";
 import { resourceStates } from "./resource";
 import { LIFECYCLE_STATUSES } from "./schema";
 
@@ -262,25 +262,31 @@ function parseJobs(value: string | undefined): number {
   return jobs;
 }
 
-// The path for new, in the bundle. It is a bundle path, as in
-// propose_document, when its first directory is in the bundle (so
-// "tasks/x" means the same from anywhere) or it is a single name. Otherwise
-// a path that lands in the bundle from the current directory
-// (".adaptrace/tasks/x" from the repository) is taken from there, and an
-// absolute path whose top directory exists on disk is outside the bundle.
-async function bundlePath(root: string, arg: string): Promise<string> {
-  const parts = arg.replace(/^\/+/, "").split("/");
-  const first = parts[0] ?? "";
-  if (parts.length < 2 || arg.endsWith("/")) return arg;
-  if (first !== "" && (await isDirectory(join(root, first)))) return arg;
+// The path for new is a bundle path, as in propose_document. A path given
+// from the current directory (".adaptrace/tasks/x" from the repository)
+// would be read as another place in the bundle: when its first directory
+// is not in the bundle and it lands elsewhere in the bundle on disk, it is
+// refused with the bundle path to give instead.
+async function checkBundlePath(root: string, arg: string): Promise<void> {
+  const file = conceptPath(arg);
+  if (typeof file !== "string") return;
+  const first = file.split("/")[0] ?? "";
+  if (!file.includes("/") || (await isDirectory(join(root, first)))) return;
   const onDisk = relative(resolve(root), resolve(arg)).split(sep).join("/");
-  if (onDisk !== "" && !onDisk.startsWith("..") && !isAbsolute(onDisk)) {
-    return onDisk;
+  if (
+    onDisk === "" ||
+    onDisk === ".." ||
+    onDisk.startsWith("../") ||
+    isAbsolute(onDisk)
+  ) {
+    return;
   }
-  if (isAbsolute(arg) && (await isDirectory(resolve("/", first)))) {
-    throw new UsageError(`'${arg}' is outside the bundle`);
+  const meant = onDisk.endsWith(".md") ? onDisk : `${onDisk}.md`;
+  if (meant !== file) {
+    throw new UsageError(
+      `'${arg}' is a bundle path ('${file}'); for the file it names from here, give '${meant}'`,
+    );
   }
-  return arg;
 }
 
 // --set key=value, for new: values are strings, and a key given more than
@@ -1078,8 +1084,9 @@ export async function run(args: string[]): Promise<number> {
                 throw new UsageError(`cannot read --body-file '${bodyFile}'`);
               });
       const bundle = await openBundle(bundleDir);
+      await checkBundlePath(bundle.root, dir);
       const drafted = newDocument(bundle, {
-        path: await bundlePath(bundle.root, dir),
+        path: dir,
         type,
         title,
         frontmatter,

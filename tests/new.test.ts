@@ -279,21 +279,28 @@ test("new does not write a document that closes a cycle in another document", as
   }
 });
 
-test("new takes a path inside the bundle on disk, and refuses node_modules", async () => {
+test("new reads a bundle path, refuses a path from here that names another place, and refuses node_modules", async () => {
   const dir = await copy();
   try {
     const io = capture();
     const base = ["--bundle", dir, "--type", "Task", "--title", "t"];
-    expect(await run(["new", join(dir, "tasks/abs"), ...base])).toBe(0);
-    expect(io.out()).toContain("tasks/abs.md  (not written");
-    expect(await run(["new", join(dir, "..", "elsewhere/x"), ...base])).toBe(2);
-    expect(io.err()).toContain("is outside the bundle");
-    // From a directory in the bundle, a bundle path still means the same.
+    // An absolute path in the bundle names another place as a bundle path.
+    expect(await run(["new", join(dir, "tasks/abs"), ...base])).toBe(2);
+    expect(io.err()).toContain(
+      "for the file it names from here, give 'tasks/abs.md'",
+    );
+    // A bundle-absolute path to a new directory is a bundle path.
+    expect(await run(["new", "/media/release", ...base])).toBe(0);
+    expect(io.out()).toContain("media/release.md  (not written");
     const cwd = process.cwd();
     process.chdir(join(dir, "communications"));
     try {
+      // From a directory in the bundle, a bundle path still means the same.
       expect(await run(["new", "communications/y", ...base])).toBe(0);
       expect(io.out()).toContain("communications/y.md  (not written");
+      // A path from here whose first directory is not in the bundle.
+      expect(await run(["new", "./sub/z", ...base])).toBe(2);
+      expect(io.err()).toContain("give 'communications/sub/z.md'");
     } finally {
       process.chdir(cwd);
     }

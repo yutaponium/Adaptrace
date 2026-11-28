@@ -2,7 +2,7 @@
 type: Decision
 title: 新しい文書は、CLIの `new` が `propose_document` と同じ処理で作り、誤りがあれば書き込まない
 state: accepted
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T23:40:00+09:00 }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T23:43:11+09:00 }
 depends_on:
   - /decisions/adr-026-adopt-skill.md
   - /decisions/adr-049-recommended-keys.md
@@ -16,7 +16,8 @@ depends_on:
 - MCPの `propose_document` と同じ処理で文書を作る。フロントマターの並び、`generated`、パスの扱い、`validate` の問題、推奨キーの不足は、どちらで作っても同じになる
 - 既定では表示だけにする。`--write` で作成する。既存のファイルは上書きしない
 - 作る文書によってバンドルに `validate` のエラーが出るなら、`--write` を付けても書き込まず、終了コードを1にする。ほかの文書で報告されるエラー（循環など）も含む。警告と推奨キーの不足があっても、書き込む
-- `--set` の値は文字列として扱う。同じキーを繰り返すと、リストにする。`type`、`title`、`generated` は、`--set` では受け付けない
+- `--set` の値は文字列として扱う。同じキーを繰り返すと、リストにする。`type`、`title`、`generated`、`timestamp` は、`--set` では受け付けない
+- パスは `propose_document` と同じく、バンドルの中のパスとして読む。今のディレクトリから見たパスとして読み替えはしない。読み替えると、どこから実行したかで指す文書が変わるため
 - `index.md` と `log.md` は変更しない。`extract --write` と同じ
 
 ## 理由
