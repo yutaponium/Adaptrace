@@ -117,7 +117,7 @@ generated: { by: human:sato, at: 2026-11-10T10:00:00+09:00 }
 
 ### Location and file names
 
-- Put documents in the directory for their type (`requirements/`, `decisions/`, `tasks/`, `risks/`, `meetings/`). For a type that `init` does not create, create a directory named after the type in lowercase (`schedule-baseline/` for `Schedule Baseline`)
+- Put documents in the directory for their type (`requirements/`, `decisions/`, `tasks/`, `risks/`, `meetings/`, `communications/`). For a type that `init` does not create, create a directory named after the type in lowercase (`schedule-baseline/` for `Schedule Baseline`)
 - Write file names with lowercase Latin letters, digits and `-`. If the original document has an ID, put it at the start (`req-1-mfa.md`, `adr-0001-idp.md`). Start minutes with the date (`2026-11-10-weekly.md`)
 - For each new document, add a one-line link to the `index.md` of its directory. If you create a new directory, create its `index.md` and add a link to it in the root `index.md` too. Write the link line in the same form as the root `index.md`: `* [display name](file name)`. Use the same heading in the directory's `index.md` as the ones `init` created. Include both in the diff of step 5
 

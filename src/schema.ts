@@ -17,6 +17,8 @@ export const KNOWN_TYPES = [
   "Milestone",
   "Change Request",
   "Meeting",
+  // An exchange outside a meeting: email, phone, chat, visit (ADR-048).
+  "Communication",
 ] as const;
 
 export const LIFECYCLE_STATUSES = ["draft", "stable", "deprecated"] as const;
@@ -63,7 +65,32 @@ export const KNOWN_KEYS = [
   "owner",
   "due",
   "backlog",
+  // Meeting and Communication (ADR-048).
+  "occurred_at",
+  "participants",
+  "channel",
 ] as const;
+
+// Keys a new document of a type should have (ADR-049). Each entry is a list
+// of alternatives: one of them is enough. Checked only when a document is
+// proposed, not by validate, so existing bundles see no new warnings.
+export const RECOMMENDED_KEYS: Record<string, readonly (readonly string[])[]> =
+  {
+    Requirement: [["derived_from", "depends_on"]],
+    Acceptance: [["satisfies", "derived_from", "depends_on"]],
+    Decision: [["state"], ["derived_from", "depends_on"]],
+    Task: [["state"], ["owner"]],
+    Risk: [["state"], ["owner"]],
+    "Change Request": [
+      ["received_at"],
+      ["requested_by"],
+      ["changes"],
+      ["state"],
+    ],
+    Milestone: [["due"]],
+    Meeting: [["occurred_at"], ["participants"]],
+    Communication: [["occurred_at"], ["channel"], ["participants"]],
+  };
 
 export const DEPENDENCY_KEY_NAMES = Object.keys(
   DEPENDENCY_KEYS,

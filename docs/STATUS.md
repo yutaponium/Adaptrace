@@ -27,7 +27,7 @@
 - リスクの見直しを支援するskill `adaptrace-risk` を追加した。1件ずつ扱いを利用者と決め、`verified` と `stale_after` に記録する（2026-11-26、ADR-043）
 - `sync --resolve <タスク>=<側>` で、Backlog.mdとの衝突をタスクごとにそろえられるようにした（2026-11-26）。Backlog.mdとの同期を支援するskill `adaptrace-sync` を追加した。衝突などの扱いを利用者と決めてから書き込む（2026-11-26、ADR-045）。Backlog.mdでアーカイブされたタスクを、`sync` が `archived` として知らせ、問題として扱わないようにした（2026-11-26、ADR-046）
 - v1.1.0をリリースした。skill 4つ（`adaptrace-change-decision`、`adaptrace-milestone`、`adaptrace-risk`、`adaptrace-sync`）と、`coverage` を加えた（2026-11-26）
-- 記録の新規作成の支援を始めた。`validate` が、依存関係のキーと型の書き間違いを、既知の名前を示して警告するようにした（`key-spelling`、`type-spelling` の拡張。2026-11-28、ADR-047）
+- 記録の新規作成の支援を始めた。`validate` が、依存関係のキーと型の書き間違いを、既知の名前を示して警告するようにした（`key-spelling`、`type-spelling` の拡張。2026-11-28、ADR-047）。会議以外のやり取りを記録する型 `Communication` と、キー `occurred_at`、`channel`、`participants` を追加した（2026-11-28、ADR-048）。型ごとの推奨キーを決め、`propose_document` が新しい文書にないキーを知らせるようにした。`validate` は調べない（2026-11-28、ADR-049）
 
 ## 次にやること
 
@@ -36,11 +36,10 @@
   - `state` を書き換えるskillは、`state` の値の一覧が未確定なので、バンドルで使っている値にそろえる（`adaptrace-change-request` と同じ方針）
 
 - [ ] 記録の新規作成の支援（2026-11-28に方針を決めた順で進める）
-  - 済：書き間違いの警告（ADR-047）
-  - CLIの新規作成のコマンド。`propose_document` と同じ処理を使う。既定は表示だけで、`--write` で作成する
-  - 顧客とのメールや電話のやり取りを記録する新しい型。型の名前と、書くキーは未確定
-  - 型ごとの推奨キーと、ない場合の警告。型ごとのキーの一覧は未確定
-  - 記録を対話しながら作るskill
+  - 済：書き間違いの警告（ADR-047）、型 `Communication`（ADR-048）、型ごとの推奨キー（ADR-049）
+  - CLIの新規作成のコマンド。`propose_document` と同じ処理を使い、推奨キーも知らせる。既定は表示だけで、`--write` で作成する
+  - 記録を対話しながら作るskill。`Communication` の記録を含む
+  - 既存のskill（`adaptrace-minutes` など）と `meeting --write` が作る `Meeting` に、`occurred_at` と `participants` を書くかの検討
 
 ## 未確定事項
 

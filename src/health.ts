@@ -220,7 +220,8 @@ function stakeholder(bundle: Bundle, value: unknown): string | null {
 // that are not dependencies keep a document out too, since they are what it
 // is for: a live document that supersedes a deprecated one or a change
 // request about one, and a
-// Stakeholder document named in a live document's owner or requested_by.
+// Stakeholder document named in a live document's owner, requested_by or
+// participants (ADR-048).
 function orphans(bundle: Bundle, graph: Graph): HealthFinding[] {
   const live = (p: string) => !isDeprecated(bundle, p);
   const linked = new Set<string>();
@@ -239,7 +240,7 @@ function orphans(bundle: Bundle, graph: Graph): HealthFinding[] {
   }
   for (const concept of bundle.concepts.values()) {
     if (!live(concept.path)) continue;
-    for (const key of ["owner", "requested_by"]) {
+    for (const key of ["owner", "requested_by", "participants"]) {
       const value = concept.frontmatter[key];
       for (const v of Array.isArray(value) ? value : [value]) {
         const path = stakeholder(bundle, v);

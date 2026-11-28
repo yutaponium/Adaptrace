@@ -9,6 +9,7 @@ export const FOLDERS = [
   { dir: "tasks", title: "Tasks" },
   { dir: "risks", title: "Risks" },
   { dir: "meetings", title: "Meetings" },
+  { dir: "communications", title: "Communications" },
 ] as const;
 
 export interface InitResult {

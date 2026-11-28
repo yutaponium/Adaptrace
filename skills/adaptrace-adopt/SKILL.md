@@ -112,7 +112,7 @@ generated: { by: human:sato, at: 2026-11-10T10:00:00+09:00 }
 
 ### 置き場所とファイル名
 
-- 型ごとのディレクトリに置く（`requirements/`、`decisions/`、`tasks/`、`risks/`、`meetings/`）。`init` が作らない型は、型の名前を小文字にしたディレクトリを作る（`Schedule Baseline` なら `schedule-baseline/`）
+- 型ごとのディレクトリに置く（`requirements/`、`decisions/`、`tasks/`、`risks/`、`meetings/`、`communications/`）。`init` が作らない型は、型の名前を小文字にしたディレクトリを作る（`Schedule Baseline` なら `schedule-baseline/`）
 - ファイル名は、英小文字、数字、`-` で書く。元の文書にIDがあれば、先頭に付ける（`req-1-mfa.md`、`adr-0001-idp.md`）。議事録は日付から始める（`2026-11-10-weekly.md`）
 - 新しい文書は、そのディレクトリの `index.md` に1行のリンクを追加する。新しいディレクトリを作ったら、そのディレクトリの `index.md` を作り、ルートの `index.md` にもリンクを追加する。リンクの行は、ルートの `index.md` と同じ `* [表示名](ファイル名)` の形にする。ディレクトリの `index.md` の見出しは、`init` が作ったものにそろえる。どちらも、手順5の差分に含める
 

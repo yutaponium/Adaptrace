@@ -44,7 +44,7 @@ import {
   syncToJson,
 } from "./output";
 import { progress } from "./progress";
-import { proposal } from "./propose";
+import { missingRecommended, proposal } from "./propose";
 import {
   fileSha256,
   localResources,
@@ -518,7 +518,7 @@ export function createServer(options: McpOptions): McpServer {
     {
       title: "Health of the dependencies",
       description:
-        "Suggestions to tidy the dependencies, none of them errors: live documents that still point at a deprecated one, supersedes and changes left out (deprecated-target, with replacedBy: the live documents that supersede it), propagating dependencies already reached through a longer path of the same key over live documents, or listed twice (redundant-dependency, with via), and live documents with no dependency to or from another live one, except replacements of deprecated ones and Stakeholders named in owner or requested_by (orphan). Show each to a person; change nothing without their approval.",
+        "Suggestions to tidy the dependencies, none of them errors: live documents that still point at a deprecated one, supersedes and changes left out (deprecated-target, with replacedBy: the live documents that supersede it), propagating dependencies already reached through a longer path of the same key over live documents, or listed twice (redundant-dependency, with via), and live documents with no dependency to or from another live one, except replacements of deprecated ones and Stakeholders named in owner, requested_by or participants (orphan). Show each to a person; change nothing without their approval.",
       annotations: READ_ONLY,
     },
     async () => {
@@ -617,7 +617,7 @@ export function createServer(options: McpOptions): McpServer {
     {
       title: "Propose a new document",
       description:
-        "Draft a new concept document. Returns its content, a diff and the validate issues it would have. Nothing is written: apply the content yourself after review.",
+        "Draft a new concept document. Returns its content, a diff, the validate issues it would have, and missingRecommended: the keys recommended for its type that it lacks (e.g. state and owner for a Task; occurred_at, channel and participants for a Communication). Ask the user for those rather than guessing. Nothing is written: apply the content yourself after review.",
       inputSchema: {
         path: z
           .string()
@@ -645,26 +645,27 @@ export function createServer(options: McpOptions): McpServer {
       if (bundle.files.has(file)) {
         return fail(`'${file}' already exists; use propose_update`);
       }
-      const text = serializeDocument(
-        {
-          // type and title are required arguments; frontmatter cannot
-          // override them, and generated replaces any legacy timestamp.
-          ...withoutKeys(frontmatter ?? {}, [
-            "type",
-            "title",
-            "generated",
-            "timestamp",
-          ]),
-          type,
-          title,
-          generated: {
-            by: by ?? `adaptrace/${pkg.version}`,
-            at: nowIso(new Date()),
-          },
+      const fm = {
+        // type and title are required arguments; frontmatter cannot
+        // override them, and generated replaces any legacy timestamp.
+        ...withoutKeys(frontmatter ?? {}, [
+          "type",
+          "title",
+          "generated",
+          "timestamp",
+        ]),
+        type,
+        title,
+        generated: {
+          by: by ?? `adaptrace/${pkg.version}`,
+          at: nowIso(new Date()),
         },
-        body ?? `\n# ${title}\n`,
-      );
-      return json(proposal(bundle, file, "", text));
+      };
+      const text = serializeDocument(fm, body ?? `\n# ${title}\n`);
+      return json({
+        ...proposal(bundle, file, "", text),
+        missingRecommended: missingRecommended(file, fm),
+      });
     },
   );
 

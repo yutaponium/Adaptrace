@@ -1,5 +1,7 @@
 import { type Bundle, withFiles } from "./bundle";
 import { unifiedDiff } from "./diff";
+import { RECOMMENDED_KEYS } from "./schema";
+import { canonical } from "./spelling";
 import { type Issue, validate } from "./validate";
 
 export interface Proposal {
@@ -71,4 +73,42 @@ export function proposal(
     newIssues: set.newIssues,
     resolvedIssues: set.resolvedIssues,
   };
+}
+
+// An empty string or list is not a value: "owner: ''" records no owner, and
+// neither does a list of only empty items ("owner: ['']").
+function present(value: unknown): boolean {
+  if (value === undefined || value === null) return false;
+  if (typeof value === "string") return value.trim() !== "";
+  if (Array.isArray(value)) return value.some(present);
+  return true;
+}
+
+// The recommended keys of its type that a new document lacks (ADR-049).
+// Not part of validate: only new documents are checked, so that a record
+// is complete when it is made, without warnings on existing bundles.
+export function missingRecommended(
+  path: string,
+  frontmatter: Record<string, unknown>,
+): Issue[] {
+  const written = frontmatter.type;
+  if (typeof written !== "string") return [];
+  // "task" or "change-request" still gets the keys of its type; validate
+  // reports the spelling.
+  const type = Object.keys(RECOMMENDED_KEYS).find(
+    (t) => canonical(t) === canonical(written),
+  );
+  if (type === undefined) return [];
+  const issues: Issue[] = [];
+  for (const keys of RECOMMENDED_KEYS[type] ?? []) {
+    if (keys.some((k) => present(frontmatter[k]))) continue;
+    const names = keys.map((k) => `'${k}'`).join(" or ");
+    issues.push({
+      severity: "warning",
+      code: "missing-recommended",
+      file: path,
+      message: `no ${names}: recommended for a new ${type}`,
+    });
+  }
+  return issues;
 }

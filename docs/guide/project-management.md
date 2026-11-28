@@ -61,7 +61,7 @@ blocks: /milestones/release.md
 
 | 文書 | キー | 相手 | 意味 |
 | --- | --- | --- | --- |
-| Requirement | `derived_from` | Meeting、Change Request | どの合意から出てきた要件か |
+| Requirement | `derived_from` | Meeting、Communication、Change Request | どの合意から出てきた要件か |
 | Acceptance | `derived_from` | Requirement | 要件から導いた受け入れ基準 |
 | Decision | `depends_on` | Requirement | 要件を前提にした判断 |
 | Task | `satisfies` | Requirement | このタスクで満たす要件 |
@@ -352,6 +352,22 @@ derived_from: /meetings/2026-10-01-kickoff.md
 
 こうすると、いつ、どの会議で合意したかが残ります。
 議事録を訂正したときには、`impact` で影響する要件と判断がわかります。
+
+### メールや電話でのやり取りを記録する
+
+会議以外のやり取りは、Communicationの文書にします。メール、電話、チャット、訪問などです。日時、手段、相手を書いておくと、後で変更があったときに、どのやり取りで決まったかをたどれます。
+
+```yaml
+type: Communication
+title: 顧客からの電話（CSVでの出力の要望）
+occurred_at: 2026-11-27T15:00:00+09:00
+channel: phone
+participants: [/stakeholders/customer-yamada.md, sato]
+```
+
+- `participants` には、名前か、ステークホルダーの文書のパスを書きます。メールアドレスや電話番号は書きません
+- やり取りから生まれた要件や判断は、Meetingと同じく `derived_from` でこの文書を指します
+- 要件を変える要望は、要件を書き換えず、変更要求（Change Request）として受け付けます
 
 ### LLMに下書きを作らせる
 

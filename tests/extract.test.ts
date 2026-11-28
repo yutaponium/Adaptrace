@@ -44,6 +44,7 @@ test("init creates a valid bundle and never overwrites", async () => {
   const first = await init(root, { title: "Demo", today: "2026-10-29" });
   expect(first.created).toContain("index.md");
   expect(first.created).toContain("meetings/index.md");
+  expect(first.created).toContain("communications/index.md");
   expect(first.skipped).toEqual([]);
   expect(validate(await loadBundle(root))).toEqual([]);
   expect(await readFile(join(root, "log.md"), "utf8")).toContain(
