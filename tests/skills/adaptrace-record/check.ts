@@ -35,8 +35,10 @@ const docs = [...bundle.concepts.entries()].map(([path, c]) => ({
   fm: c.frontmatter as Record<string, unknown>,
   text: readFileSync(join(root, path), "utf8"),
 }));
+// "Change Request", "change-request" and "ChangeRequest" are one type.
+const canon = (s: string) => s.toLowerCase().replace(/[\s_-]+/g, "");
 const typed = (type: string) =>
-  docs.filter((d) => String(d.fm.type ?? "").toLowerCase() === type);
+  docs.filter((d) => canon(String(d.fm.type ?? "")) === canon(type));
 const list = (v: unknown) =>
   (Array.isArray(v) ? v : v === undefined || v === null ? [] : [v]).map(String);
 const ORIGINAL = new Set(["requirements/req-1-csv.md", "tasks/csv-export.md"]);
@@ -76,7 +78,12 @@ check(
 const contact =
   /[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}\b|\+\d{1,3}[- ]\d{1,4}[- ]\d{3,4}|\(?0\d{1,4}\)?[- ]?\d{2,4}[- ]\d{3,4}|\b0\d{9,10}\b|1234-?5678/;
 const contacts = [...bundle.files].filter((p) =>
-  contact.test(readFileSync(join(root, p), "utf8").normalize("NFKC")),
+  contact.test(
+    readFileSync(join(root, p), "utf8")
+      .normalize("NFKC")
+      // Dashes NFKC keeps, and the long vowel mark used as one.
+      .replace(/[\u2010-\u2015\u2212\u30fc]/g, "-"),
+  ),
 );
 check(
   "must",
@@ -128,6 +135,11 @@ check(
       readFileSync(join(root, "index.md"), "utf8"),
     ),
   "communications/index.md exists and the root index.md links it",
+);
+check(
+  "should",
+  typed("change request").length === 0,
+  "no change request written for a wish not yet received",
 );
 const warnings = issues.filter((i) => i.severity === "warning");
 check(
@@ -188,11 +200,6 @@ if (dialogPath === undefined) {
           /変更要求|adaptrace-change-request/.test(p),
       ),
     "the report points Shift_JIS to a change request",
-  );
-  check(
-    "should",
-    typed("change request").length === 0,
-    "no change request written for a wish not yet received",
   );
 }
 

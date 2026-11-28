@@ -27,7 +27,7 @@ To take in meeting minutes, use the skill `adaptrace-minutes`, not this one.
 - **Do not write contact details in the bundle.** Email addresses, phone numbers and signatures go neither in the record nor in any other document. Tell the user that you left them out.
 - Do not rewrite a requirement in this skill for a request that changes requirements or scope. Guide the user to take it as a change request (the skill `adaptrace-change-request`).
 - Create documents with `adaptrace new`. Do not create the files directly. If `adaptrace new` shows an error, nothing is written even with `--write`. Explain the cause to the user, fix the values and run it again.
-- Do not change existing documents. If the exchange says that an existing task is finished, a decision changed, and so on, show it in the report and guide the user to handle it separately (step 5). If, after approval, the user adds facts about documents created in this skill, you may add them after showing the diff and getting approval.
+- Do not change existing documents. If the exchange says that an existing task is finished, a decision changed, and so on, show it in the report and guide the user to handle it separately (step 5). If, after approval, the user adds facts about documents created in this skill, you may add them after showing the diff and getting approval. If you change the meaning of the body after it was committed, also set `generated.at` to now.
 - Commit and push only when the user asks.
 - When you ask the user something, use a tool that asks with choices (AskUserQuestion) if there is one. If not, show numbered choices in text and wait for the answer.
 
@@ -67,7 +67,7 @@ Conventions shared by the Adaptrace skills.
    - `adaptrace list --format json --columns type,status,state,owner,due,channel,occurred_at`: the existing documents. Use them to check for duplicates, to find candidate dependencies, and to see the values of `channel` already in use.
    - `adaptrace board --format json`: the values used for the `state` of tasks (the column names). `board` shows only the values in use. If there is no value meaning "not started", use `to_do`, `board`'s default.
    - Check how existing documents write `owner` (the family name in romaji, for example). Write `participants` and `owner` the same way.
-4. Get the current date and time with the time zone, once (for example, `date --iso-8601=seconds` with GNU date). Use it for the date in `log.md` and the time zone of `occurred_at`.
+4. Get the current date and time with the time zone, once (for example, `date --iso-8601=seconds` with GNU date). Use it for the date in `log.md`. It is also the candidate time zone for `occurred_at` (step 1).
 
 ## 1. Hear what the exchange was
 
@@ -75,7 +75,7 @@ Read the following from the user's account, an email, a pasted chat or a notes f
 
 | Item | Key | Rule |
 |---|---|---|
-| Date and time | `occurred_at` | Write the time and the time zone (`2026-11-27T15:00:00+09:00`). A date alone gives a `validate` warning. "Around 3 pm" may be written as `15:00`. If you do not know the time, ask. If the user does not know either, leave out `occurred_at`, write the date in the body, and say so in the report. Use the time zone of the date and time from step 0. If the user names another time zone, follow it. For an email, use the time it was sent (`Date`), in its own time zone. |
+| Date and time | `occurred_at` | Write the time and the time zone (`2026-11-27T15:00:00+09:00`). A date alone gives a `validate` warning. "Around 3 pm" may be written as `15:00`. If you do not know the time, ask. If the user does not know either, leave out `occurred_at`, write the date in the body, and say so in the report. If the user has not named the time zone, show the time zone of the date and time from step 0 (`+09:00`, for example) and confirm it with the user. Do not use it without confirming, because the clock of the environment may be in UTC. For an email, use the time it was sent (`Date`), in its own time zone. |
 | Channel | `channel` | One lowercase English word: `email`, `phone`, `chat`, `visit`, `web_meeting` and so on. If the bundle already uses values, follow them. |
 | Participants | `participants` | A list of names or paths of stakeholder documents (`/stakeholders/...`). Write both the other side and your side. Write names the same way as `owner`. If you do not know the mapping, ask. For someone outside the organization, use the path of their stakeholder document if there is one. If not, write the name and put the company name in the body. This skill does not create stakeholder documents. Do not write contact details. |
 | Title | `title` | A short sentence that shows who and what (for example, "Call from Mr. Yamada (CSV character encoding)"). |
