@@ -286,6 +286,17 @@ test("new takes a path inside the bundle on disk, and refuses node_modules", asy
     const base = ["--bundle", dir, "--type", "Task", "--title", "t"];
     expect(await run(["new", join(dir, "tasks/abs"), ...base])).toBe(0);
     expect(io.out()).toContain("tasks/abs.md  (not written");
+    expect(await run(["new", join(dir, "..", "elsewhere/x"), ...base])).toBe(2);
+    expect(io.err()).toContain("is outside the bundle");
+    // From a directory in the bundle, a bundle path still means the same.
+    const cwd = process.cwd();
+    process.chdir(join(dir, "communications"));
+    try {
+      expect(await run(["new", "communications/y", ...base])).toBe(0);
+      expect(io.out()).toContain("communications/y.md  (not written");
+    } finally {
+      process.chdir(cwd);
+    }
     expect(await run(["new", "node_modules/x", ...base])).toBe(2);
     expect(io.err()).toContain("is under node_modules/");
     expect(await run(["new", "tasks/", ...base])).toBe(2);

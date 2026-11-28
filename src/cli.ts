@@ -262,17 +262,25 @@ function parseJobs(value: string | undefined): number {
   return jobs;
 }
 
-// The path for new, in the bundle. A path that is inside the bundle on disk
-// (".adaptrace/tasks/x" from the repository, or an absolute one) is taken
-// from there, as findConcept does; any other is a bundle path.
-function bundlePath(root: string, arg: string): string {
+// The path for new, in the bundle. It is a bundle path, as in
+// propose_document, when its first directory is in the bundle (so
+// "tasks/x" means the same from anywhere) or it is a single name. Otherwise
+// a path that lands in the bundle from the current directory
+// (".adaptrace/tasks/x" from the repository) is taken from there, and an
+// absolute path whose top directory exists on disk is outside the bundle.
+async function bundlePath(root: string, arg: string): Promise<string> {
+  const parts = arg.replace(/^\/+/, "").split("/");
+  const first = parts[0] ?? "";
+  if (parts.length < 2 || arg.endsWith("/")) return arg;
+  if (first !== "" && (await isDirectory(join(root, first)))) return arg;
   const onDisk = relative(resolve(root), resolve(arg)).split(sep).join("/");
-  // A trailing "/" names a directory; conceptPath refuses it.
-  if (arg.endsWith("/") || arg.endsWith(sep)) return arg;
-  if (onDisk === "" || onDisk.startsWith("..") || isAbsolute(onDisk)) {
-    return arg;
+  if (onDisk !== "" && !onDisk.startsWith("..") && !isAbsolute(onDisk)) {
+    return onDisk;
   }
-  return onDisk;
+  if (isAbsolute(arg) && (await isDirectory(resolve("/", first)))) {
+    throw new UsageError(`'${arg}' is outside the bundle`);
+  }
+  return arg;
 }
 
 // --set key=value, for new: values are strings, and a key given more than
@@ -1071,7 +1079,7 @@ export async function run(args: string[]): Promise<number> {
               });
       const bundle = await openBundle(bundleDir);
       const drafted = newDocument(bundle, {
-        path: bundlePath(bundle.root, dir),
+        path: await bundlePath(bundle.root, dir),
         type,
         title,
         frontmatter,
@@ -1086,7 +1094,7 @@ export async function run(args: string[]): Promise<number> {
       const errors = proposal.newIssues.some((i) => i.severity === "error");
       let writeError: string | null = null;
       if (values.write && errors) {
-        writeError = "not written: the document would have errors";
+        writeError = "the document would have errors";
       } else if (values.write) {
         const full = join(bundle.root, proposal.path);
         try {
