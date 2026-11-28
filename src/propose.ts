@@ -1,5 +1,5 @@
 import { posix } from "node:path";
-import { type Bundle, withFiles } from "./bundle";
+import { type Bundle, SKIPPED_DIRS, withFiles } from "./bundle";
 import { unifiedDiff } from "./diff";
 import { serializeDocument } from "./frontmatter";
 import { RECOMMENDED_KEYS, RESERVED_FILENAMES } from "./schema";
@@ -118,6 +118,14 @@ export function missingRecommended(
 // A bundle path for a new or existing concept, or an error message. Taken
 // literally: unlike a link, "#", "?" and "%" are not special here.
 export function conceptPath(path: string): string | { error: string } {
+  // Bundle paths use "/". A backslash or a drive letter would pass the
+  // checks below and then mean another place on Windows.
+  if (path.includes("\\") || /^[A-Za-z]:/.test(path)) {
+    return { error: `'${path}' must be a bundle path with '/'` };
+  }
+  if (path.endsWith("/")) {
+    return { error: `'${path}' is a directory, not a document` };
+  }
   const normalized = posix.normalize(path.replace(/^\/+/, ""));
   if (
     normalized === "." ||
@@ -127,6 +135,11 @@ export function conceptPath(path: string): string | { error: string } {
     return { error: `'${path}' is outside the bundle` };
   }
   const file = normalized.endsWith(".md") ? normalized : `${normalized}.md`;
+  // loadBundle does not read these, so a document there would not be seen.
+  const skipped = file.split("/").find((part) => SKIPPED_DIRS.has(part));
+  if (skipped !== undefined) {
+    return { error: `'${file}' is under ${skipped}/, which is not read` };
+  }
   if (
     (RESERVED_FILENAMES as readonly string[]).includes(posix.basename(file))
   ) {

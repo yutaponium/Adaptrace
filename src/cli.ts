@@ -1,6 +1,15 @@
 #!/usr/bin/env bun
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
-import { basename, dirname, join, posix, resolve, sep } from "node:path";
+import {
+  basename,
+  dirname,
+  isAbsolute,
+  join,
+  posix,
+  relative,
+  resolve,
+  sep,
+} from "node:path";
 import { parseArgs } from "node:util";
 import pkg from "../package.json";
 import { assessContext } from "./assess";
@@ -251,6 +260,19 @@ function parseJobs(value: string | undefined): number {
     throw new UsageError("--jobs must be a whole number from 1 to 64");
   }
   return jobs;
+}
+
+// The path for new, in the bundle. A path that is inside the bundle on disk
+// (".adaptrace/tasks/x" from the repository, or an absolute one) is taken
+// from there, as findConcept does; any other is a bundle path.
+function bundlePath(root: string, arg: string): string {
+  const onDisk = relative(resolve(root), resolve(arg)).split(sep).join("/");
+  // A trailing "/" names a directory; conceptPath refuses it.
+  if (arg.endsWith("/") || arg.endsWith(sep)) return arg;
+  if (onDisk === "" || onDisk.startsWith("..") || isAbsolute(onDisk)) {
+    return arg;
+  }
+  return onDisk;
 }
 
 // --set key=value, for new: values are strings, and a key given more than
@@ -1049,7 +1071,7 @@ export async function run(args: string[]): Promise<number> {
               });
       const bundle = await openBundle(bundleDir);
       const drafted = newDocument(bundle, {
-        path: dir,
+        path: bundlePath(bundle.root, dir),
         type,
         title,
         frontmatter,
@@ -1059,7 +1081,9 @@ export async function run(args: string[]): Promise<number> {
       });
       if ("error" in drafted) throw new UsageError(drafted.error);
       const { proposal } = drafted;
-      const errors = proposal.issues.some((i) => i.severity === "error");
+      // Errors anywhere the new document causes them: a cycle it closes is
+      // reported on another document.
+      const errors = proposal.newIssues.some((i) => i.severity === "error");
       let writeError: string | null = null;
       if (values.write && errors) {
         writeError = "not written: the document would have errors";
@@ -1081,7 +1105,7 @@ export async function run(args: string[]): Promise<number> {
       console.log(
         format === "json"
           ? JSON.stringify(result, null, 2)
-          : formatNew(result, values.write ?? false),
+          : formatNew(result, values.write ?? false, errors),
       );
       return errors || writeError !== null ? 1 : 0;
     }

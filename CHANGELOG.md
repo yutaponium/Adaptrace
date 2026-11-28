@@ -6,7 +6,8 @@
 
 ### Added
 
-- `adaptrace new <パス>`：新しい文書を作るコマンド（ADR-050）。`--type`、`--title`、`--set key=value`、`--body-file` で内容を渡す。作る文書と、その `validate` の問題、型の推奨キーのうちないものを示す。`--write` で作成する。エラーがあれば書き込まず、終了コード1になる。MCPの `propose_document` と同じ処理を使う
+- `adaptrace new <パス>`：新しい文書を作るコマンド（ADR-050）。`--type`、`--title`、`--set key=value`、`--body-file` で内容を渡す。作る文書と、その `validate` の問題、型の推奨キーのうち書かれていないキーを示す。`--write` で作成する。作る文書によってバンドルにエラーが出るなら書き込まず、終了コード1になる。MCPの `propose_document` と同じ処理を使う
+- MCPの `propose_document`：フロントマターの並びを、`type`、`title`、渡したキー、`generated` の順にした。これまでは、渡したキーが先だった
 - 型 `Communication`：メール、電話、チャット、訪問など、会議以外のやり取りの記録（ADR-048）。キー `occurred_at`（日時）、`channel`（手段）、`participants`（参加者）を追加した。`occurred_at` と `participants` は `Meeting` でも使う。`validate` は `occurred_at` の形を確認する。`received_at` と同じく、時刻とUTCオフセットが必要で、日付だけ（`2026-11-28`）は `invalid-datetime` の警告になる
 - `adaptrace health`：`participants` で指されたステークホルダーの文書を、孤立した文書（`orphan`）にしないようにした
 - `adaptrace init`：`communications/` のディレクトリと `index.md` を作るようにした。既存のバンドルで実行すると、`communications/index.md` だけを作り、ルートの `index.md` は変えない。目次へのリンクは、必要なら手で追加する

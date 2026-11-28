@@ -481,7 +481,7 @@ For one change request, shows how far the documents it reaches have been reviewe
 Makes a table of documents, one per row ([ADR-019](../../.adaptrace/decisions/adr-019-list.md)). It is for pasting a change log or a risk register into regular meeting materials. Nothing is written.
 
 - Filters are `--type`, `--state` and `--status`. Each is an exact match with the written value. This is the same as the MCP `list_documents`. Only string values match. A value written as a number, such as `state: 2`, does not match `--state 2`. Quote it as `state: "2"`. `--status` is one of `draft`, `stable` or `deprecated`
-- The list options (`--type`, `--state`, `--status`, `--columns`, `--sort`) cannot be used with other commands, except that `--type` also works with `coverage` (the requirement type)
+- The list options (`--type`, `--state`, `--status`, `--columns`, `--sort`) cannot be used with other commands, except that `--type` also works with `coverage` (the requirement type) and `new` (the type of the new document)
 - Documents with `status: deprecated` are excluded by default. With `--status`, only documents with that value are shown
 - The first column is the document (path and display name)
 - The default columns are `type`, `state`, `owner`, `due` and `updated`. When filtering with `--type` without `--columns`, the `type` column is omitted
@@ -587,13 +587,13 @@ adaptrace new communications/2026-11-27-call --type Communication --title "Call 
 - `--set key=value` gives another key. Values are strings. A key given more than once becomes a list. `type`, `title`, `generated` and `timestamp` cannot be given with `--set`
 - `--body-file <file>` gives the body; `-` reads standard input. Without it, the body is a heading with the title
 - `generated` is `{ by: the --by value, at: now }`
-- Paths work as in `propose_document`: `.md` is added when missing. A reserved file, a path outside the bundle or an existing file is a usage error (exit code 2)
-- It shows the document, the issues `validate` finds in it, and the recommended keys of its type that it lacks ("Recommended keys"). New issues in other documents (a cycle, for example) are shown too
+- The path is a path in the bundle. A path that is inside the bundle as seen from the current directory (`.adaptrace/tasks/x`), or an absolute one, is accepted too. `.md` is added when missing. A reserved file, a path outside the bundle, a path under `.git/` or `node_modules/`, a path ending in `/`, a path with `\`, or an existing file is a usage error (exit code 2)
+- It shows the document and the issues `validate` finds in it. The recommended keys of its type that it lacks are listed under "Recommended keys missing" (see "Recommended keys"). New issues in other documents (a cycle, for example) are shown too
 - By default it only shows them. With `--write`, it creates the file, and the directory if needed. `index.md` and `log.md` are not changed
-- If the document has `validate` errors, it is not written, even with `--write`. Warnings and missing recommended keys do not stop the write
+- If the document would cause `validate` errors in the bundle, it is not written, even with `--write`. This includes errors reported on other documents, such as a cycle. Warnings and missing recommended keys do not stop the write
 - `--format json` returns the `propose_document` result with `writeError` added (why it was not written, or `null`)
 
-The exit code is 1 when the document has errors or could not be written.
+The exit code is 1 when the bundle would have errors or the file could not be written.
 
 ## MCP server (`adaptrace mcp [bundle]`)
 

@@ -1254,12 +1254,18 @@ export interface NewResult extends Proposal {
 // The new document as it would be written, then what to fix in it: its
 // validate issues, the recommended keys it lacks, and issues it would
 // cause in other documents.
-export function formatNew(result: NewResult, write: boolean): string {
+export function formatNew(
+  result: NewResult,
+  write: boolean,
+  errors: boolean,
+): string {
   const state = result.written
     ? "written"
     : write
       ? "not written"
-      : "not written; --write creates it";
+      : errors
+        ? "not written; fix the errors first"
+        : "not written; --write creates it";
   const lines = [`${result.path}  (${state})`, "", result.content.trimEnd()];
   const issue = (i: Issue) => {
     const at = i.line === undefined ? "" : `line ${i.line}: `;

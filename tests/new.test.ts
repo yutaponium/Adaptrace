@@ -226,3 +226,94 @@ test("new: --set constructor=x is a plain key", async () => {
   ).toBe(0);
   expect(JSON.parse(io.out()).content).toContain("\nconstructor: x\n");
 });
+
+test("new does not write a document that closes a cycle in another document", async () => {
+  const dir = await copy();
+  try {
+    const io = capture();
+    const code = await run([
+      "new",
+      "tasks/loop",
+      "--bundle",
+      dir,
+      "--type",
+      "Task",
+      "--title",
+      "循環",
+      "--set",
+      "depends_on=/requirements/csv-export.md",
+      "--write",
+    ]);
+    // csv-export does not depend on tasks/loop yet: no cycle, written.
+    expect(code).toBe(0);
+    await rm(join(dir, "tasks/loop.md"));
+    await Bun.write(
+      join(dir, "requirements/csv-export.md"),
+      (await readFile(join(dir, "requirements/csv-export.md"), "utf8")).replace(
+        "---\n",
+        "---\ndepends_on: /tasks/loop.md\n",
+      ),
+    );
+    const again = capture();
+    expect(
+      await run([
+        "new",
+        "tasks/loop",
+        "--bundle",
+        dir,
+        "--type",
+        "Task",
+        "--title",
+        "循環",
+        "--set",
+        "depends_on=/requirements/csv-export.md",
+        "--write",
+      ]),
+    ).toBe(1);
+    expect(again.out()).toContain("[dependency-cycle]");
+    expect(again.out()).toContain("would have errors");
+    expect(await stat(join(dir, "tasks/loop.md")).catch(() => null)).toBeNull();
+    void io;
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("new takes a path inside the bundle on disk, and refuses node_modules", async () => {
+  const dir = await copy();
+  try {
+    const io = capture();
+    const base = ["--bundle", dir, "--type", "Task", "--title", "t"];
+    expect(await run(["new", join(dir, "tasks/abs"), ...base])).toBe(0);
+    expect(io.out()).toContain("tasks/abs.md  (not written");
+    expect(await run(["new", "node_modules/x", ...base])).toBe(2);
+    expect(io.err()).toContain("is under node_modules/");
+    expect(await run(["new", "tasks/", ...base])).toBe(2);
+    expect(io.err()).toContain("is a directory, not a document");
+    expect(await run(["new", "./", ...base])).toBe(2);
+    expect(await run(["new", "..\\outside", ...base])).toBe(2);
+    expect(io.err()).toContain("must be a bundle path with '/'");
+    expect(await run(["new", "C:/x", ...base])).toBe(2);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("new says to fix the errors first, not to add --write", async () => {
+  const io = capture();
+  expect(
+    await run([
+      "new",
+      "tasks/b",
+      "--bundle",
+      FIXTURE,
+      "--type",
+      "Task",
+      "--title",
+      "t",
+      "--set",
+      "depends_on=/missing.md",
+    ]),
+  ).toBe(1);
+  expect(io.out()).toContain("tasks/b.md  (not written; fix the errors first)");
+});
