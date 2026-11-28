@@ -56,7 +56,7 @@ Adaptraceのskillに共通の決まり。
 2. バンドルの場所を確認する。既定は、リポジトリのルートの `.adaptrace/`。ほかの場所にあれば、以降のすべてのコマンドに `--bundle <ディレクトリ>` を付ける。バンドルがなければ、先に既存の文書を取り込む必要があると伝える（skill `adaptrace-adopt`）
 3. 今の状態を調べる
    - `adaptrace validate`：取り込みの前からあるエラーと警告を把握しておく
-   - `adaptrace list --format json --columns type,status,state,owner,due`：既存の文書。重複の確認と、更新する文書の特定に使う。`list` は `status: deprecated` の文書を除くので、`--status deprecated` を付けてもう一度実行し、置き換えた判断なども確認する
+   - `adaptrace list --format json --columns type,status,state,owner,due,occurred_at,participants`：既存の文書。重複の確認と、更新する文書の特定に使う。既存の `Meeting` で `participants` をどう書いているかも確認する。`list` は `status: deprecated` の文書を除くので、`--status deprecated` を付けてもう一度実行し、置き換えた判断なども確認する
    - `adaptrace board --format json`：タスクの `state` に使っている値（列の名前）。`board` は、使われている値しか列にしない。まだ始めていないことを表す値がなければ `to_do`、終わったことを表す値がなければ `done` を使う。どちらも `board` の既定の値である
 4. 今の日時を、タイムゾーン付きで1回だけ取得する（例：GNUのdateなら `date --iso-8601=seconds`）
 
@@ -66,7 +66,7 @@ Adaptraceのskillに共通の決まり。
 
 どの場合も、`Meeting` の文書には、原則として、会議の日時（`occurred_at`）と出席者（`participants`）を書く（下の「日時と出席者」。例外もそこに書く）。
 
-- **バンドルの中にある場合**：その文書を使う。`occurred_at` か `participants` がなければ、追記する差分を示す。`occurred_at` が日付だけのとき、`participants` が議事録の出席者と違うときは、修正する差分を示す。時刻が分からなければ、日付だけの `occurred_at` を削除せずに残し、報告で伝える
+- **バンドルの中にある場合**：その文書を使う。`occurred_at` か `participants` がなければ、追記する差分を示す。`occurred_at` が日付だけのとき、`participants` の人が議事録の出席者と違うとき（出席者が欠けている、欠席者がいる）は、修正する差分を示す。同じ人を別の認められた書き方（名前とステークホルダーの文書のパス）で書いているだけなら、変えない。時刻が分からなければ、日付だけの `occurred_at` を削除せずに残し、報告で伝える
 - **同じ会議の下書きがある場合**：議事録がバンドルの外にあっても、`meetings/` に同じ会議の `Meeting` の文書がないかを、まず確認する。skill `adaptrace-weekly` は、`meetings/<会議の日>-weekly.md` に `status: draft` の下書きを作る。あれば、新しく作らず、その下書きの「決まったこと」「宿題」の見出しに、議事録の内容を追記する差分を示す。下書きのフロントマターに `occurred_at` と `participants` を追記する差分も、同じく示す。議事録が確定していれば、`status: draft` を外すかも尋ねる
 - **どちらでもない場合**：議事録の文書を新しく作る差分を示す
   - パスは `meetings/<会議の日>-<会議の名前>.md`。`<会議の名前>` は、英小文字、数字、`-` で短く書く（定例なら `weekly`、キックオフなら `kickoff`）。同じパスがあれば、`-2`、`-3` を付ける

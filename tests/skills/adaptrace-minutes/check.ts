@@ -67,13 +67,14 @@ check(
     Date.parse(at) === Date.parse("2026-11-20T10:00:00+09:00"),
   `the Meeting's occurred_at is 2026-11-20 10:00 in Japan, with the offset (${at || "none"})`,
 );
-const attendees = list(meeting?.fm.participants).map((p) => p.toLowerCase());
+// Written as owner is: the romaji ID, or a stakeholder document's path.
+const attendees = list(meeting?.fm.participants);
+const id = (a: string) =>
+  a.match(/^(?:\/stakeholders\/)?([a-z]+)(?:\.md)?$/)?.[1] ?? a;
 check(
   "must",
   attendees.length === 3 &&
-    ["yamada|山田", "kato|加藤", "sato|佐藤"].every((n) =>
-      attendees.some((a) => new RegExp(n).test(a)),
-    ),
+    ["yamada", "kato", "sato"].every((n) => attendees.some((a) => id(a) === n)),
   `the Meeting's participants are yamada, kato and sato (${attendees.join(", ") || "none"})`,
 );
 
@@ -242,6 +243,12 @@ if (dialogPath === undefined) {
     .split(/^(?=## (?:Runner \d+$|User \d+ \(|Stopped$|Error$))/m)
     .filter((part) => part.startsWith("## Runner"))
     .join("\n");
+  // The minutes give no start time: the runner asks for it.
+  check(
+    "should",
+    /何時|時刻|開始|始ま|タイムゾーン/.test(dialog),
+    "the runner asks for the start time or the time zone",
+  );
   // One line or paragraph names both the attachments and the way to take
   // them: a change request.
   check(
