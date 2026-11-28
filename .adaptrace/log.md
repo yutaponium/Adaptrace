@@ -1,5 +1,9 @@
 # 変更履歴
 
+## 2026-11-29
+
+* **Creation**: やり取りを記録するskillの方針を [ADR-051](/decisions/adr-051-record-skill.md) として記録した
+
 ## 2026-11-28
 
 * **Creation**: 新しい文書を作るCLIのコマンドの方針を [ADR-050](/decisions/adr-050-new-command.md) として記録した
