@@ -69,11 +69,13 @@ Rules shared by the Adaptrace skills.
 
 You receive the minutes as a `type: Meeting` document in the bundle, as a file outside the bundle, or as text pasted into the conversation.
 
-- **If the minutes are in the bundle**: use that document.
-- **If there is a draft for the same meeting**: even if the minutes are outside the bundle, first check whether `meetings/` has a `Meeting` document for the same meeting. The skill `adaptrace-weekly` creates a draft with `status: draft` at `meetings/<meeting date>-weekly.md`. If one exists, do not create a new document. Instead, show a diff that adds the content of the minutes under the draft's "決まったこと" (decisions) and "宿題" (action items) headings. If the minutes are final, also ask whether to remove `status: draft`.
+In every case, write the date and time of the meeting (`occurred_at`) and the attendees (`participants`) in the `Meeting` document ("Date, time and attendees" below).
+
+- **If the minutes are in the bundle**: use that document. If it lacks `occurred_at` or `participants`, show a diff that adds them.
+- **If there is a draft for the same meeting**: even if the minutes are outside the bundle, first check whether `meetings/` has a `Meeting` document for the same meeting. The skill `adaptrace-weekly` creates a draft with `status: draft` at `meetings/<meeting date>-weekly.md`. If one exists, do not create a new document. Instead, show a diff that adds the content of the minutes under the draft's "決まったこと" (decisions) and "宿題" (action items) headings. In the same way, show a diff that adds `occurred_at` and `participants` to the draft's frontmatter. Write the attendees in the minutes, not the invitees planned in the draft. If the minutes are final, also ask whether to remove `status: draft`.
 - **Otherwise**: show a diff that creates a new minutes document.
   - The path is `meetings/<meeting date>-<meeting name>.md`. Write `<meeting name>` briefly in lowercase letters, digits and `-` (`weekly` for a regular meeting, `kickoff` for a kickoff). If the same path exists, add `-2`, `-3`.
-  - The frontmatter is `type: Meeting`, `title` (the meeting name and date) and `generated`. Do not add dependency keys.
+  - The frontmatter is `type: Meeting`, `title` (the meeting name and date), `occurred_at`, `participants` and `generated`. Do not add dependency keys.
   - Copy the content of the minutes into the body as it is, but leave out contact details and signatures. Tell the user that you left them out.
   - If the minutes do not show the meeting date, ask. Do not use today's date.
   - Add a one-line link of the form `* [display name](file name)` to `meetings/index.md`. If `meetings/` does not exist, create `meetings/index.md` and also add a link to it in the root `index.md`.
@@ -82,9 +84,18 @@ You receive the minutes as a `type: Meeting` document in the bundle, as a file o
 ---
 type: Meeting
 title: Inventory management regular meeting (2026-05-12)
+occurred_at: 2026-05-12T10:00:00+09:00
+participants: [ito, suzuki, tanaka]
 generated: { by: <agent>/<model ID>, at: <date and time from step 0> }
 ---
 ```
+
+Date, time and attendees:
+
+- `occurred_at` is when the meeting started, with the time and the time zone (`2026-05-12T10:00:00+09:00`). A date alone gives a `validate` warning. If the minutes do not show the time, ask. If the user does not know either, leave out `occurred_at` and say so in the report.
+- If neither the minutes nor the user name the time zone, show the time zone of the date and time from step 0 and confirm it with the user. Do not use it without confirming, because the clock of the environment may be in UTC.
+- `participants` is the list of attendees in the minutes. Write names the same way as `owner` ("伊藤" in the minutes becomes `ito`, for example). A stakeholder document's path (`/stakeholders/...`) may be used if there is one. If you do not know the mapping, ask. Do not write absentees. Do not write contact details.
+- Write the values you filled in (the time, the time zone, the form of names) in the confirmation table of step 2.
 
 Write the minutes document first, after approval, because the documents created in later steps point to it with `derived_from`.
 

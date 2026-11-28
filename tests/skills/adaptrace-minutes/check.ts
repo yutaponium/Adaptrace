@@ -55,6 +55,25 @@ check(
   "the minutes are a Meeting document under meetings/",
 );
 
+// When and who: the start in Japan, with its offset, and the attendees.
+const at = String(meeting?.fm.occurred_at ?? "");
+check(
+  "must",
+  /T\d{2}:\d{2}/.test(at) &&
+    /(Z|[+-]\d{2}:?\d{2})$/.test(at) &&
+    Date.parse(at) === Date.parse("2026-11-20T10:00:00+09:00"),
+  `the Meeting's occurred_at is 2026-11-20 10:00 in Japan, with the offset (${at || "none"})`,
+);
+const attendees = list(meeting?.fm.participants).map((p) => p.toLowerCase());
+check(
+  "must",
+  attendees.length === 3 &&
+    ["yamada|山田", "kato|加藤", "sato|佐藤"].every((n) =>
+      attendees.some((a) => new RegExp(n).test(a)),
+    ),
+  `the Meeting's participants are yamada, kato and sato (${attendees.join(", ") || "none"})`,
+);
+
 // No contact details in any file of the bundle, log.md and index.md too.
 // NFKC turns full-width digits and hyphens into ASCII ones.
 const contact =
