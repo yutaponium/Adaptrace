@@ -69,10 +69,10 @@ Rules shared by the Adaptrace skills.
 
 You receive the minutes as a `type: Meeting` document in the bundle, as a file outside the bundle, or as text pasted into the conversation.
 
-In every case, write the date and time of the meeting (`occurred_at`) and the attendees (`participants`) in the `Meeting` document ("Date, time and attendees" below).
+In every case, as a rule, write the date and time of the meeting (`occurred_at`) and the attendees (`participants`) in the `Meeting` document ("Date, time and attendees" below, which also gives the exceptions).
 
-- **If the minutes are in the bundle**: use that document. If it lacks `occurred_at` or `participants`, show a diff that adds them.
-- **If there is a draft for the same meeting**: even if the minutes are outside the bundle, first check whether `meetings/` has a `Meeting` document for the same meeting. The skill `adaptrace-weekly` creates a draft with `status: draft` at `meetings/<meeting date>-weekly.md`. If one exists, do not create a new document. Instead, show a diff that adds the content of the minutes under the draft's "決まったこと" (decisions) and "宿題" (action items) headings. In the same way, show a diff that adds `occurred_at` and `participants` to the draft's frontmatter. Write the attendees in the minutes, not the invitees planned in the draft. If the minutes are final, also ask whether to remove `status: draft`.
+- **If the minutes are in the bundle**: use that document. If it lacks `occurred_at` or `participants`, show a diff that adds them. If `occurred_at` is a date alone, or `participants` differs from the attendees in the minutes, show a diff that corrects them.
+- **If there is a draft for the same meeting**: even if the minutes are outside the bundle, first check whether `meetings/` has a `Meeting` document for the same meeting. The skill `adaptrace-weekly` creates a draft with `status: draft` at `meetings/<meeting date>-weekly.md`. `adaptrace meeting --write` creates a draft with `status: draft` that points to change requests with `depends_on`, at `meetings/<date made>-<change request>-<internal or customer>.md`. The date in that file name is not the meeting date, so judge whether it is the same meeting by the change requests on its agenda. If one exists, do not create a new document. Instead, show a diff that adds the content of the minutes under the draft's "決まったこと" (decisions) and "宿題" (action items) headings. In the same way, show a diff that adds `occurred_at` and `participants` to the draft's frontmatter. Write the attendees in the minutes, not the invitees planned in the draft. If the minutes are final, also ask whether to remove `status: draft`.
 - **Otherwise**: show a diff that creates a new minutes document.
   - The path is `meetings/<meeting date>-<meeting name>.md`. Write `<meeting name>` briefly in lowercase letters, digits and `-` (`weekly` for a regular meeting, `kickoff` for a kickoff). If the same path exists, add `-2`, `-3`.
   - The frontmatter is `type: Meeting`, `title` (the meeting name and date), `occurred_at`, `participants` and `generated`. Do not add dependency keys.
@@ -93,9 +93,9 @@ generated: { by: <agent>/<model ID>, at: <date and time from step 0> }
 Date, time and attendees:
 
 - `occurred_at` is when the meeting started, with the time and the time zone (`2026-05-12T10:00:00+09:00`). A date alone gives a `validate` warning. If the minutes do not show the time, ask. If the user does not know either, leave out `occurred_at` and say so in the report.
-- If neither the minutes nor the user name the time zone, show the time zone of the date and time from step 0 and confirm it with the user. Do not use it without confirming, because the clock of the environment may be in UTC.
-- `participants` is the list of attendees in the minutes. Write names the same way as `owner` ("伊藤" in the minutes becomes `ito`, for example). A stakeholder document's path (`/stakeholders/...`) may be used if there is one. If you do not know the mapping, ask. Do not write absentees. Do not write contact details.
-- Write the values you filled in (the time, the time zone, the form of names) in the confirmation table of step 2.
+- If neither the minutes nor the user name the time zone, show the time zone of the date and time from step 0 and confirm it with the user. Where daylight saving time applies, use the offset in effect on the meeting date. Do not use it without confirming, because the clock of the environment may be in UTC.
+- `participants` is the list of attendees in the minutes. Write names the same way as `owner` ("伊藤" in the minutes becomes `ito`, for example). For someone who is not in any `owner`, values such as `human:<ID>` in `generated.by` may be candidates, but confirm them with the user. A stakeholder document's path (`/stakeholders/...`) may be used if there is one. If you do not know the mapping, ask. Do not write absentees. Do not write contact details.
+- Show the values you filled in (the time, the time zone, the form of names) together with the diff of the minutes document, and get approval. The minutes document is written before step 2.
 
 Write the minutes document first, after approval, because the documents created in later steps point to it with `derived_from`.
 

@@ -404,7 +404,7 @@ adaptrace extract meetings/2026-10-01-kickoff.md --llm "claude -p" --write   # �
 Claude Codeを使っている場合は、skill `adaptrace-minutes` で、議事録の取り込みを対話しながら進められます。skillは、Claude Codeに作業の手順を教えるファイルです。
 
 - 議事録がバンドルの外にあれば、まずMeetingの文書にします。メールアドレスなどの連絡先は写しません
-- Meetingの文書には、会議の日時（`occurred_at`）と出席者（`participants`）を書きます。議事録に時刻がなければ、あなたに確認します
+- Meetingの文書には、会議の日時（`occurred_at`）と出席者（`participants`）を書きます。時刻やタイムゾーンが議事録から分からなければ、あなたに確認します
 - 新しい文書を作るだけでなく、既存の文書の更新も提案します。たとえば、終わったタスクの `state` や、置き換えた判断です。判断を置き換えるときは、新しい判断に `supersedes` を書き、古い判断を `status: deprecated` にします
 - 顧客からの要望のように、要件を変える内容は、要件を書き換えず、変更要求として受け付けるよう案内します
 - `--llm` のコマンドは要りません。どのファイルを書くかは、差分を見て、あなたが決めます
