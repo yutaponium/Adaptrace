@@ -311,6 +311,11 @@ async function checkBundlePath(root: string, arg: string): Promise<void> {
         `'${file}' is under a symbolic link, which the bundle does not read`,
       );
     }
+    if (!info.isDirectory()) {
+      throw new UsageError(
+        `'${file}' is under '${parts.slice(0, i).join("/")}', a file`,
+      );
+    }
   }
   const first = parts[0] ?? "";
   if (parts.length < 2 || (await isDirectory(join(root, first)))) return;
@@ -326,7 +331,7 @@ async function checkBundlePath(root: string, arg: string): Promise<void> {
   const meant = onDisk.endsWith(".md") ? onDisk : `${onDisk}.md`;
   if (meant !== file) {
     throw new UsageError(
-      `'${arg}' is a bundle path ('${file}'); for the file it names from here, give '${meant}', or '/${file}' to keep it`,
+      `'${arg}' is a bundle path ('${file}'); for the file it names from here, give '${meant}'${isAbsolute(arg) ? "" : `, or '/${file}' to keep it`}`,
     );
   }
 }

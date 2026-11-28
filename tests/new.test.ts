@@ -411,6 +411,8 @@ test("new removes a BOM and CRLF from the body file", async () => {
     expect(content).not.toContain("\r");
     expect(content).not.toContain("﻿");
     expect(await run(["new", "tasks/a:b", ...base])).toBe(2);
+    expect(await run(["new", "requirements/csv-export.md/x", ...base])).toBe(2);
+    expect(io.err()).toContain("is under 'requirements/csv-export.md', a file");
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
