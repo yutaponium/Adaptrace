@@ -39,7 +39,7 @@
   - 済：書き間違いの警告（ADR-047）、型 `Communication`（ADR-048）、型ごとの推奨キー（ADR-049）
   - CLIの新規作成のコマンド。`propose_document` と同じ処理を使い、推奨キーも知らせる。既定は表示だけで、`--write` で作成する
   - 記録を対話しながら作るskill。`Communication` の記録を含む
-  - 既存のskill（`adaptrace-minutes` など）が作る `Meeting` に、`occurred_at` と `participants` を書くかの検討
+  - 既存のskill（`adaptrace-minutes` など）と `meeting --write` が作る `Meeting` に、`occurred_at` と `participants` を書くかの検討
 
 ## 未確定事項
 

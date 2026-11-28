@@ -29,6 +29,9 @@ test("one of the alternatives is enough; empty values do not count", () => {
   expect(
     codes({ type: "Decision", state: "accepted", depends_on: "/r.md" }),
   ).toEqual([]);
+  expect(codes({ type: "Task", state: "x", owner: [""] })).toEqual([
+    "no 'owner': recommended for a new Task",
+  ]);
   expect(codes({ type: "Task", state: "", owner: [] })).toEqual([
     "no 'state': recommended for a new Task",
     "no 'owner': recommended for a new Task",

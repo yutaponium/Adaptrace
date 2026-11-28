@@ -75,11 +75,12 @@ export function proposal(
   };
 }
 
-// An empty string or list is not a value: "owner: ''" records no owner.
+// An empty string or list is not a value: "owner: ''" records no owner, and
+// neither does a list of only empty items ("owner: ['']").
 function present(value: unknown): boolean {
   if (value === undefined || value === null) return false;
   if (typeof value === "string") return value.trim() !== "";
-  if (Array.isArray(value)) return value.length > 0;
+  if (Array.isArray(value)) return value.some(present);
   return true;
 }
 
