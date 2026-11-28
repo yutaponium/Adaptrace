@@ -109,6 +109,15 @@ test("propose_document drafts a file, reports its issues and writes nothing", as
     "dependency-target",
   ]);
   expect(result.newIssues).toEqual(result.issues);
+  // state is given; owner is not.
+  expect(result.missingRecommended).toEqual([
+    {
+      severity: "warning",
+      code: "missing-recommended",
+      file: "tasks/new-task.md",
+      message: "no 'owner': recommended for a new Task",
+    },
+  ]);
   expect(await Bun.file(`${BUNDLE}/tasks/new-task.md`).exists()).toBe(false);
 
   expect(

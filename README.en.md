@@ -77,6 +77,7 @@ The project was formerly named "Accordant". It was renamed before publication be
 | `Milestone` | Milestones |
 | `Change Request` | Change requests |
 | `Meeting` | Meeting minutes |
+| `Communication` | A record of an exchange outside a meeting (email, phone, and so on) |
 
 An ADR (architecture decision record) is a format for recording design decisions.
 Types are not fixed: each project can add its own, following OKF's approach.

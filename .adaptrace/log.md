@@ -2,6 +2,8 @@
 
 ## 2026-11-28
 
+* **Creation**: 型ごとの推奨キーの方針を [ADR-049](/decisions/adr-049-recommended-keys.md) として記録した
+* **Creation**: 会議以外のやり取りを記録する型の方針を [ADR-048](/decisions/adr-048-communication-type.md) として記録した
 * **Creation**: 依存関係のキーと型の書き間違いを警告する方針を [ADR-047](/decisions/adr-047-key-spelling.md) として記録した
 
 ## 2026-11-26

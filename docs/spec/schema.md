@@ -31,6 +31,9 @@ Adaptraceのバンドルは、[OKF 0.2](https://github.com/GoogleCloudPlatform/k
 | `state` | | 進み具合（`proposed`、`in_progress`、`done`、`accepted` など）。値は型ごとにプロジェクトで決める | Adaptrace |
 | `received_at` | | 変更要求を受け付けた日時。`progress` の基準日時になる | Adaptrace |
 | `requested_by` | | 変更要求を出した人や組織。名前か、ステークホルダーの文書のパス（`/` で始める）。依存関係ではない | Adaptrace |
+| `occurred_at` | | 会議ややり取りがあった日時（`Meeting`、`Communication`） | Adaptrace |
+| `participants` | | 会議ややり取りの参加者のリスト。名前か、ステークホルダーの文書のパス（`/` で始める）。依存関係ではない | Adaptrace |
+| `channel` | | やり取りの手段（`Communication`）。`email`、`phone`、`chat`、`visit` など。値は自由 | Adaptrace |
 | `side` | | ステークホルダーの文書で、社内（`internal`）か顧客（`customer`）か。`meeting` が使う | Adaptrace |
 | `role` | | ステークホルダーの文書で、その人や組織の役割 | Adaptrace |
 | 依存関係のキー | | 下の表 | Adaptrace |
@@ -53,6 +56,7 @@ Adaptraceのバンドルは、[OKF 0.2](https://github.com/GoogleCloudPlatform/k
 | `Milestone` | マイルストーン |
 | `Change Request` | 変更要求 |
 | `Meeting` | 議事録 |
+| `Communication` | 会議以外のやり取り（メール、電話、チャット、訪問など）の記録。[ADR-048](../../.adaptrace/decisions/adr-048-communication-type.md) |
 
 型はプロジェクトごとに追加できます。表にない型もエラーにはなりません。
 表の型を小文字やハイフンで書いた場合（`task`、`change-request`）は、書き方の修正を促す警告が出ます。
@@ -95,7 +99,7 @@ Adaptraceのバンドルは、[OKF 0.2](https://github.com/GoogleCloudPlatform/k
 | warning | `key-spelling` | キーの綴りが、既知のキー（「フロントマター」の表のキーや依存関係のキーなど）に近い（下の「キーの書き間違い」） |
 | warning | `invalid-status` | `status` がOKFのライフサイクルの値でない |
 | warning | `legacy-timestamp` | `timestamp` を使っている |
-| warning | `invalid-generated` / `invalid-verified` / `invalid-datetime` | `generated`、`verified`、`stale_after`、`received_at` の形が正しくない |
+| warning | `invalid-generated` / `invalid-verified` / `invalid-datetime` | `generated`、`verified`、`stale_after`、`received_at`、`occurred_at` の形が正しくない |
 | warning | `dependency-deadlock` | 文書どうしが互いに待っている（下の「デッドロック」） |
 | warning | `broken-link` | 本文のリンク先が存在しない。OKFでは壊れたリンクが許されるため、警告にする |
 | warning | `missing-resource` | `resource` か `sources[].resource` が指すローカルのファイルが存在しないか、通常のファイルでない（下の「Markdown以外のファイル」） |
@@ -392,7 +396,7 @@ sources:
 - 次のファイルを作ります
   - ルートの `index.md`（`okf_version: "0.2"` と各ディレクトリへの目次）
   - `log.md`（今日の日付の見出し）
-  - `requirements`・`decisions`・`tasks`・`risks`・`meetings` の各ディレクトリの `index.md`
+  - `requirements`・`decisions`・`tasks`・`risks`・`meetings`・`communications` の各ディレクトリの `index.md`
 - すでにあるファイルは上書きせず、`exists` と示します。足りないファイルだけを作るので、何度実行しても構いません
 - `--title` で `index.md` の題を指定します。既定は、今のディレクトリの名前です
 - 日付は、実行する環境のタイムゾーンでの今日です
@@ -601,12 +605,32 @@ stdioのMCPサーバーとして起動します（[ADR-012](../../.adaptrace/dec
 - `issues`：変更後の文書で見つかる問題
 - `newIssues` / `resolvedIssues`：その変更でバンドル全体に新しく出る問題と、消える問題。別の文書で報告される循環なども含む
 - `written: false`
+- `missingRecommended`（`propose_document` だけ）：その型の推奨キーのうち、新しい文書にないもの（下の「推奨キー」）
 
 提案では、`generated` を `{ by, at: 今 }` にし、古い `timestamp` は削除します。`review: true` のときは、`generated` を変えずに `verified` を `{ by, at: 今 }` にします。
 `type` は削除できず、空でない文字列だけを受け付けます。
 `propose_document` の `frontmatter` で、`type` と `title` を上書きすることはできません。
 予約ファイル（`index.md`、`log.md`）と、バンドルの外のパスは受け付けません。
 パスはそのまま使い、`#` や `%` も文字として扱います。
+
+### 推奨キー
+
+新しい文書を作るときに書くべきキーを、型ごとに決めています（[ADR-049](../../.adaptrace/decisions/adr-049-recommended-keys.md)）。
+`propose_document` は、ないキーを `missingRecommended` に、コード `missing-recommended` の警告として返します。
+`validate` は調べません。既存の文書に警告を増やさず、記録するときの漏れを防ぐためです。
+1行に複数のキーがある型は、どれか1つがあればよいです。空の文字列と空のリストは、ないものとみなします。値の正しさ（`state` の値など）は調べません。
+
+| `type` | 推奨キー |
+| --- | --- |
+| `Requirement` | `derived_from` か `depends_on` |
+| `Acceptance` | `satisfies`、`derived_from`、`depends_on` のどれか |
+| `Decision` | `state`。`derived_from` か `depends_on` |
+| `Task` | `state`、`owner` |
+| `Risk` | `state`、`owner` |
+| `Change Request` | `received_at`、`requested_by`、`changes`、`state` |
+| `Milestone` | `due` |
+| `Meeting` | `occurred_at`、`participants` |
+| `Communication` | `occurred_at`、`channel`、`participants` |
 
 `propose_update` は、指定したキーの行だけを書き換えます。その下の字下げされた行やリストの行も、書き換えの対象に含みます。
 1行のマッピング（`generated: { by, at }`）は、1行のまま書き換えます。

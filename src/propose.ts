@@ -1,5 +1,6 @@
 import { type Bundle, withFiles } from "./bundle";
 import { unifiedDiff } from "./diff";
+import { RECOMMENDED_KEYS } from "./schema";
 import { type Issue, validate } from "./validate";
 
 export interface Proposal {
@@ -71,4 +72,37 @@ export function proposal(
     newIssues: set.newIssues,
     resolvedIssues: set.resolvedIssues,
   };
+}
+
+// An empty string or list is not a value: "owner: ''" records no owner.
+function present(value: unknown): boolean {
+  if (value === undefined || value === null) return false;
+  if (typeof value === "string") return value.trim() !== "";
+  if (Array.isArray(value)) return value.length > 0;
+  return true;
+}
+
+// The recommended keys of its type that a new document lacks (ADR-049).
+// Not part of validate: only new documents are checked, so that a record
+// is complete when it is made, without warnings on existing bundles.
+export function missingRecommended(
+  path: string,
+  frontmatter: Record<string, unknown>,
+): Issue[] {
+  const type = frontmatter.type;
+  if (typeof type !== "string" || !Object.hasOwn(RECOMMENDED_KEYS, type)) {
+    return [];
+  }
+  const issues: Issue[] = [];
+  for (const keys of RECOMMENDED_KEYS[type] ?? []) {
+    if (keys.some((k) => present(frontmatter[k]))) continue;
+    const names = keys.map((k) => `'${k}'`).join(" or ");
+    issues.push({
+      severity: "warning",
+      code: "missing-recommended",
+      file: path,
+      message: `no ${names}: recommended for a new ${type}`,
+    });
+  }
+  return issues;
 }

@@ -63,7 +63,7 @@ Here is a guide to which keys to use between types.
 
 | Document | Key | Target | Meaning |
 | --- | --- | --- | --- |
-| Requirement | `derived_from` | Meeting, Change Request | Which agreement the requirement came from |
+| Requirement | `derived_from` | Meeting, Communication, Change Request | Which agreement the requirement came from |
 | Acceptance | `derived_from` | Requirement | Acceptance criteria derived from the requirement |
 | Decision | `depends_on` | Requirement | A decision based on the requirement |
 | Task | `satisfies` | Requirement | The requirement this task satisfies |
@@ -354,6 +354,22 @@ derived_from: /meetings/2026-10-01-kickoff.md
 
 This keeps a record of when, and in which meeting, the agreement was made.
 When the minutes are corrected, `impact` shows the requirements and decisions affected.
+
+### Recording an email or a phone call
+
+Record an exchange outside a meeting as a Communication document: an email, a phone call, a chat, a visit, and so on. With the date, the channel and the people written down, you can trace which exchange settled something when it changes later.
+
+```yaml
+type: Communication
+title: Phone call from the customer (request for CSV export)
+occurred_at: 2026-11-27T15:00:00+09:00
+channel: phone
+participants: [/stakeholders/customer-yamada.md, sato]
+```
+
+- In `participants`, write names or paths of stakeholder documents. Do not write email addresses or phone numbers
+- Requirements and decisions that come from the exchange point at this document with `derived_from`, as with a Meeting
+- A request that changes a requirement is not written into the requirement. Take it as a change request (Change Request) instead
 
 ### Let an LLM write drafts
 

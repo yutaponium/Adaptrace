@@ -33,6 +33,9 @@ This document defines the rules that Adaptrace adds on top of OKF. The reasons f
 | `state` | | Progress (`proposed`, `in_progress`, `done`, `accepted`, and so on). Each project decides the values per type | Adaptrace |
 | `received_at` | | The datetime a change request was received. It is the baseline datetime for `progress` | Adaptrace |
 | `requested_by` | | The person or organization that made the change request. A name, or the path of a stakeholder document (starting with `/`). Not a dependency | Adaptrace |
+| `occurred_at` | | The datetime of the meeting or exchange (`Meeting`, `Communication`) | Adaptrace |
+| `participants` | | The list of people in the meeting or exchange. Names, or paths of stakeholder documents (starting with `/`). Not a dependency | Adaptrace |
+| `channel` | | How the exchange took place (`Communication`): `email`, `phone`, `chat`, `visit`, and so on. Any value | Adaptrace |
 | `side` | | In a stakeholder document: internal (`internal`) or customer (`customer`). Used by `meeting` | Adaptrace |
 | `role` | | In a stakeholder document: the role of the person or organization | Adaptrace |
 | Dependency keys | | Table below | Adaptrace |
@@ -55,6 +58,7 @@ This document defines the rules that Adaptrace adds on top of OKF. The reasons f
 | `Milestone` | Milestone |
 | `Change Request` | Change request |
 | `Meeting` | Minutes |
+| `Communication` | A record of an exchange outside a meeting (email, phone, chat, visit, and so on). [ADR-048](../../.adaptrace/decisions/adr-048-communication-type.md) |
 
 Each project can add types. A type not in the table is not an error.
 If a type in the table is written in lowercase or with hyphens (`task`, `change-request`), a warning suggests fixing the spelling.
@@ -97,7 +101,7 @@ It reads links of the form `[text](target)` and reference-style links (`[text][1
 | warning | `key-spelling` | A key is spelled close to a known key, such as a key in the "Frontmatter" table or a dependency key (see "Misspelled keys" below) |
 | warning | `invalid-status` | `status` is not an OKF lifecycle value |
 | warning | `legacy-timestamp` | `timestamp` is used |
-| warning | `invalid-generated` / `invalid-verified` / `invalid-datetime` | The form of `generated`, `verified`, `stale_after` or `received_at` is wrong |
+| warning | `invalid-generated` / `invalid-verified` / `invalid-datetime` | The form of `generated`, `verified`, `stale_after`, `received_at` or `occurred_at` is wrong |
 | warning | `dependency-deadlock` | Documents wait for each other ("Deadlocks" below) |
 | warning | `broken-link` | A body link target does not exist. OKF allows broken links, so this is a warning |
 | warning | `missing-resource` | The local file that `resource` or `sources[].resource` points to does not exist or is not a regular file ("Non-Markdown files" below) |
@@ -394,7 +398,7 @@ Creates a new bundle ([ADR-014](../../.adaptrace/decisions/adr-014-init.md)). Th
 - It creates these files
   - The root `index.md` (`okf_version: "0.2"` and a table of contents for each directory)
   - `log.md` (a heading with today's date)
-  - `index.md` in each of the `requirements`, `decisions`, `tasks`, `risks` and `meetings` directories
+  - `index.md` in each of the `requirements`, `decisions`, `tasks`, `risks`, `meetings` and `communications` directories
 - Existing files are not overwritten and are shown as `exists`. Only missing files are created, so it is safe to run any number of times
 - `--title` sets the title of `index.md`. The default is the name of the current directory
 - The date is today in the time zone of the environment
@@ -603,12 +607,32 @@ The proposal tools return the following.
 - `issues`: problems found in the changed document
 - `newIssues` / `resolvedIssues`: problems that the change adds to or removes from the whole bundle. This includes cycles reported on other documents
 - `written: false`
+- `missingRecommended` (`propose_document` only): the recommended keys of its type that the new document lacks (see "Recommended keys" below)
 
 A proposal sets `generated` to `{ by, at: now }` and deletes the old `timestamp`. With `review: true`, it leaves `generated` as it is and sets `verified` to `{ by, at: now }`.
 `type` cannot be deleted, and only a non-empty string is accepted.
 In `propose_document`, `frontmatter` cannot override `type` or `title`.
 Reserved files (`index.md`, `log.md`) and paths outside the bundle are not accepted.
 Paths are used as is. `#` and `%` are treated as characters.
+
+### Recommended keys
+
+Each type has keys that a new document should have ([ADR-049](../../.adaptrace/decisions/adr-049-recommended-keys.md)).
+`propose_document` returns the missing ones in `missingRecommended`, as warnings with the code `missing-recommended`.
+`validate` does not check them. This keeps existing documents free of new warnings, and catches gaps when a record is made.
+Where a row lists several keys as alternatives, one of them is enough. An empty string or an empty list counts as missing. The values (such as the `state` value) are not checked.
+
+| `type` | Recommended keys |
+| --- | --- |
+| `Requirement` | `derived_from` or `depends_on` |
+| `Acceptance` | One of `satisfies`, `derived_from`, `depends_on` |
+| `Decision` | `state`. `derived_from` or `depends_on` |
+| `Task` | `state`, `owner` |
+| `Risk` | `state`, `owner` |
+| `Change Request` | `received_at`, `requested_by`, `changes`, `state` |
+| `Milestone` | `due` |
+| `Meeting` | `occurred_at`, `participants` |
+| `Communication` | `occurred_at`, `channel`, `participants` |
 
 `propose_update` rewrites only the lines of the given keys. Indented lines and list lines under a key are also part of the rewrite.
 A one-line mapping (`generated: { by, at }`) is rewritten as one line.

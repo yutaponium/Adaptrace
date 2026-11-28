@@ -137,7 +137,7 @@ function checkConcept(concept: Concept, issues: Issue[]) {
     }
   }
 
-  for (const key of ["stale_after", "received_at"]) {
+  for (const key of ["stale_after", "received_at", "occurred_at"]) {
     if (fm[key] !== undefined && !isDatetime(fm[key])) {
       at(
         "invalid-datetime",
