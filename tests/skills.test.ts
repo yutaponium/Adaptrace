@@ -127,6 +127,20 @@ const SKILLS = [
     ],
   },
   {
+    name: "adaptrace-record",
+    date: "2026-11-26T10:00:00+09:00",
+    inputs: [
+      ".adaptrace/requirements/req-1-csv.md",
+      ".adaptrace/tasks/csv-export.md",
+    ],
+    failures: [
+      "FAIL  occurred_at is 2026-11-27 15:00 in Japan, with the offset (2026-11-27)",
+      "FAIL  no e-mail address or phone number in the bundle (communications/2026-11-27-call.md)",
+      "FAIL  a new task derived from the record, owned by sato, due 2026-12-02",
+      "FAIL  the requirement is unchanged and no requirement added",
+    ],
+  },
+  {
     name: "adaptrace-health",
     date: "2026-11-26T10:00:00+09:00",
     inputs: [".adaptrace/tasks/data-migration.md"],
@@ -582,6 +596,38 @@ for (const skill of SKILLS) {
             ),
           );
           expect(run()).toContain("FAIL  no other document changed");
+        } finally {
+          await rm(parent, { recursive: true, force: true });
+        }
+      });
+    }
+    if (skill.name === "adaptrace-record") {
+      test("a changed document fails, new documents and index lines do not", async () => {
+        const parent = await mkdtemp(join(tmpdir(), "adaptrace-skill-"));
+        try {
+          const dest = join(parent, "repo");
+          expect(
+            Bun.spawnSync(["sh", join(dir, "setup.sh"), dest]).exitCode,
+          ).toBe(0);
+          await cp(join(dir, "expected/.adaptrace"), join(dest, ".adaptrace"), {
+            recursive: true,
+          });
+          const run = () =>
+            Bun.spawnSync([
+              process.execPath,
+              join(dir, "check.ts"),
+              dest,
+            ]).stdout.toString();
+          expect(run()).toContain("ok    no existing document changed");
+          const task = join(dest, ".adaptrace/tasks/csv-export.md");
+          const original = await Bun.file(task).text();
+          await Bun.write(task, original.replace("owner: kato", "owner: sato"));
+          expect(run()).toContain("FAIL  no existing document changed");
+          await Bun.write(task, original);
+          const log = join(dest, ".adaptrace/log.md");
+          const text = await Bun.file(log).text();
+          await Bun.write(log, text.replace(/^\* \*\*Initialization.*\n/m, ""));
+          expect(run()).toContain("FAIL  no existing document changed");
         } finally {
           await rm(parent, { recursive: true, force: true });
         }
