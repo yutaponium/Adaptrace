@@ -22,7 +22,7 @@ CLIの `adaptrace extract` の仕様（同じファイルの「議事録から�
 - **連絡先をバンドルに書かない。** メールアドレス、電話番号、署名は、議事録の文書にも、ほかの文書にも書かない
 - 要件や範囲を変える要望は、このskillで要件を書き換えない。変更要求として受け付けるよう案内する（skill `adaptrace-change-request`）
 - 新しい文書の `generated.at` には、手順0で取得した日時を使う
-- 既存の文書の `generated` は、本文の意味を変えたときだけ更新する。`state`、`owner`、`due`、`status` だけを変えるときは、`generated` を変えない。`generated.at` は内容の最終更新であり、これを新しくすると、依存する文書が見直しの対象になるため
+- 既存の文書の `generated` は、本文の意味を変えたときだけ更新する。`state`、`owner`、`due`、`status`、`occurred_at`、`participants` だけを変えるときは、`generated` を変えない。`generated.at` は内容の最終更新であり、これを新しくすると、依存する文書が見直しの対象になるため
 - コミットとpushは、利用者に頼まれたときだけ行う
 - 利用者に尋ねるときは、選択肢で尋ねるツール（AskUserQuestion）があれば使う。なければ、番号付きの選択肢を文章で示して、返事を待つ
 
@@ -67,7 +67,7 @@ Adaptraceのskillに共通の決まり。
 どの場合も、`Meeting` の文書には、原則として、会議の日時（`occurred_at`）と出席者（`participants`）を書く（下の「日時と出席者」。例外もそこに書く）。
 
 - **バンドルの中にある場合**：その文書を使う。`occurred_at` か `participants` がなければ、追記する差分を示す。`occurred_at` が日付だけのとき、`participants` が議事録の出席者と違うときは、修正する差分を示す
-- **同じ会議の下書きがある場合**：議事録がバンドルの外にあっても、`meetings/` に同じ会議の `Meeting` の文書がないかを、まず確認する。skill `adaptrace-weekly` は、`meetings/<会議の日>-weekly.md` に `status: draft` の下書きを作る。`adaptrace meeting --write` は、`meetings/<作った日>-<変更要求>-<internal か customer>.md` に、`status: draft` で、`depends_on` で変更要求を指す下書きを作る。ファイル名の日付は会議の日ではないので、議題の変更要求で同じ会議かを判断する。あれば、新しく作らず、その下書きの「決まったこと」「宿題」の見出しに、議事録の内容を追記する差分を示す。下書きのフロントマターに `occurred_at` と `participants` を追記する差分も、同じく示す。下書きに書いてある招集の予定ではなく、議事録の出席者を書く。議事録が確定していれば、`status: draft` を外すかも尋ねる
+- **同じ会議の下書きがある場合**：議事録がバンドルの外にあっても、`meetings/` に同じ会議の `Meeting` の文書がないかを、まず確認する。skill `adaptrace-weekly` は、`meetings/<会議の日>-weekly.md` に `status: draft` の下書きを作る。`adaptrace meeting --write` は、`meetings/<作った日>-<変更要求>-<internal か customer>.md` に、`status: draft` で、`depends_on` で変更要求を指す下書きを作る。ファイル名の日付は会議の日ではないので、議題の変更要求と、社内（`internal`）か顧客と（`customer`）かで、同じ会議かを判断する。当てはまる下書きが複数あれば、利用者に尋ねる。あれば、新しく作らず、その下書きの見出しに、議事録の内容を追記する差分を示す。見出しは、`adaptrace-weekly` の下書きなら「決まったこと」「宿題」、`meeting --write` の下書きなら `## Decisions`、`## Actions` である。下書きのフロントマターに `occurred_at` と `participants` を追記する差分も、同じく示す。下書きに書いてある招集の予定ではなく、議事録の出席者を書く。議事録が確定していれば、`status: draft` を外すかも尋ねる
 - **どちらでもない場合**：議事録の文書を新しく作る差分を示す
   - パスは `meetings/<会議の日>-<会議の名前>.md`。`<会議の名前>` は、英小文字、数字、`-` で短く書く（定例なら `weekly`、キックオフなら `kickoff`）。同じパスがあれば、`-2`、`-3` を付ける
   - フロントマターは `type: Meeting`、`title`（会議の名前と日付）、`occurred_at`、`participants`、`generated`。依存関係のキーは付けない

@@ -48,7 +48,10 @@ const added = docs.filter((d) => !ORIGINAL.has(d.path));
 
 // The minutes, in the bundle as a Meeting.
 const meetings = typed("meeting");
-const meeting = meetings[0];
+// The minutes themselves: the Meeting dated 2026-11-20 in its path or body.
+const meeting =
+  meetings.find((m) => /2026-11-20|2026年11月20日/.test(m.path + m.text)) ??
+  meetings[0];
 check(
   "must",
   meeting?.path.startsWith("meetings/") === true,
