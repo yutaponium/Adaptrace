@@ -1,5 +1,13 @@
 #!/usr/bin/env bun
-import { lstat, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import {
+  lstat,
+  mkdir,
+  readdir,
+  readFile,
+  rmdir,
+  stat,
+  writeFile,
+} from "node:fs/promises";
 import {
   basename,
   dirname,
@@ -271,9 +279,25 @@ async function checkBundlePath(root: string, arg: string): Promise<void> {
   const file = conceptPath(arg);
   if (typeof file !== "string") return;
   // loadBundle does not follow symbolic links to directories, and a file
-  // it did not list (another case, a link, a directory) is still taken.
+  // it did not list (a link, a directory) is still taken. A name that
+  // differs only in case would be the same entry on macOS and Windows,
+  // and the document would be checked under one path and read under
+  // another.
   const parts = file.split("/");
   for (let i = 1; i <= parts.length; i++) {
+    const part = parts[i - 1] ?? "";
+    const names = await readdir(join(root, ...parts.slice(0, i - 1))).catch(
+      () => [] as string[],
+    );
+    if (!names.includes(part)) {
+      const other = names.find((n) => n.toLowerCase() === part.toLowerCase());
+      if (other !== undefined) {
+        throw new UsageError(
+          `'${file}': '${part}' differs only in case from '${other}' in the bundle`,
+        );
+      }
+      break;
+    }
     const at = join(root, ...parts.slice(0, i));
     const info = await lstat(at).catch(() => null);
     if (info === null) break;
@@ -1127,17 +1151,19 @@ export async function run(args: string[]): Promise<number> {
         writeError = "the document would have errors";
       } else if (values.write) {
         const full = join(bundle.root, proposal.path);
-        let made: string | undefined;
+        // The directories this write would make, deepest first.
+        const missing: string[] = [];
+        for (let d = dirname(full); !(await isDirectory(d)); d = dirname(d)) {
+          missing.push(d);
+        }
         try {
-          made = await mkdir(dirname(full), { recursive: true });
+          await mkdir(dirname(full), { recursive: true });
           await writeFile(full, proposal.content, { flag: "wx" });
           proposal.written = true;
         } catch (e) {
           writeError = (e as Error).message;
-          // Leave no empty directory behind.
-          if (made !== undefined) {
-            await rm(made, { recursive: true, force: true }).catch(() => {});
-          }
+          // Leave no empty directory behind; rmdir keeps one that is not.
+          for (const d of missing) await rmdir(d).catch(() => {});
         }
       }
       const result = {

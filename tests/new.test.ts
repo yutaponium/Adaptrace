@@ -346,6 +346,10 @@ test("new refuses a path under a symbolic link, and lists for one participant", 
     const base = ["--bundle", dir, "--type", "Task", "--title", "t"];
     expect(await run(["new", "linked/q", ...base, "--write"])).toBe(2);
     expect(io.err()).toContain("is under a symbolic link");
+    expect(await run(["new", "Communications/q", ...base])).toBe(2);
+    expect(io.err()).toContain(
+      "'Communications' differs only in case from 'communications'",
+    );
     expect(
       await run([
         "new",
