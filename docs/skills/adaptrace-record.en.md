@@ -23,7 +23,7 @@ To take in meeting minutes, use the skill `adaptrace-minutes`, not this one.
 
 - **Do not change any file before the user approves.** Before writing, show the content of every document you will create and get approval (Adaptrace design principle 6). The drafts of the record, the documents created from it, the indexes and `log.md` may be confirmed together at once.
 - If the user leaves the decision to you ("whatever you recommend"), that is not approval to write. Show your recommendation, and ask again whether you may write it.
-- **Do not fill in anything the user did not say by guessing.** For the date and time, participants, person in charge, due date and `state`, use only what is in the user's account or the email. If you do not know, ask.
+- **Do not fill in anything the user did not say by guessing.** For the date and time, participants, person in charge, due date and `state`, use only what is in the user's account or the email. If you do not know, ask. The exceptions are the initial `state` of a new task (step 3) and the year of a due date without one (step 3). Tell the user what you filled in.
 - **Do not write contact details in the bundle.** Email addresses, phone numbers and signatures go neither in the record nor in any other document. Tell the user that you left them out.
 - Do not rewrite a requirement in this skill for a request that changes requirements or scope. Guide the user to take it as a change request (the skill `adaptrace-change-request`).
 - Create documents with `adaptrace new`. Do not create the files directly. If `adaptrace new` shows an error, nothing is written even with `--write`. Explain the cause to the user, fix the values and run it again.
@@ -134,7 +134,6 @@ generated:
 For each item adopted in step 1, show the draft with `adaptrace new` as in step 2, get approval, and create it with `--write`.
 
 - If you show a draft before the record is written, it gets a `dependency-target` error, because the record its `derived_from` points to does not exist yet. This error alone goes away once the record is written, and the draft may be shown with it. After writing the record, run with `--write` and check that there is no error.
-
 - The path is `<type directory>/<id>` (`requirements`, `acceptance`, `decisions`, `tasks`, `risks`, `milestones`). Follow the naming of existing documents.
 - Use the type names the bundle uses.
 - Always add `--set derived_from=/communications/<record>.md`.
@@ -154,7 +153,7 @@ Write the indexes and `log.md` with a file editing tool, not with `adaptrace new
 1. For each new document, show the diff that adds one link line `* [display name](file name)` to the `index.md` of its directory, get approval, and write it. The display name is the document's `title`.
    - If the directory has no `index.md`, create one with the heading `# <directory name in English>` (for example, `# Communications`). Give it no frontmatter.
    - Then add a link of the form `* [Communications](communications/index.md)` at the end of the root `index.md`.
-2. Ask whether to record it in `log.md`. If so, write `* **Creation**: <description>` following "Shared conventions". The record and the documents created from it go in one line. The date heading is the date of the date and time from step 0.
+2. Ask whether to record it in `log.md`. If so, write `* **Creation**: <description>` following "Shared conventions". The record and the documents created from it go in one line. The date heading is today's date in the time zone confirmed in step 1.
 
 ## 5. Check and report
 

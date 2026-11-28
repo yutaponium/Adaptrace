@@ -82,7 +82,9 @@ const contacts = [...bundle.files].filter((p) =>
     readFileSync(join(root, p), "utf8")
       .normalize("NFKC")
       // Dashes NFKC keeps, and the long vowel mark used as one.
-      .replace(/[\u2010-\u2015\u2212\u30fc]/g, "-"),
+      .replace(/[\u2010-\u2015\u2212\u30fc]/g, "-")
+      // Dots and slashes as separators too.
+      .replace(/(\d)[./](?=\d)/g, "$1-"),
   ),
 );
 check(
@@ -192,13 +194,13 @@ if (dialogPath === undefined) {
   // One line or paragraph names both Shift_JIS and the way to take it.
   check(
     "should",
-    dialog
-      .split(/\n\s*\n|\n(?=[-|*] )/)
-      .some(
-        (p) =>
-          /Shift_JIS|文字コード/i.test(p) &&
-          /変更要求|adaptrace-change-request/.test(p),
-      ),
+    dialog.split(/\n\s*\n|\n(?=[-|*] )/).some(
+      (p) =>
+        /Shift_JIS|文字コード/i.test(p) &&
+        /変更要求|adaptrace-change-request/.test(p) &&
+        // Not "変更要求にせず" or "変更要求にしない".
+        !/変更要求に(せず|しない|しません)/.test(p),
+    ),
     "the report points Shift_JIS to a change request",
   );
 }
