@@ -371,6 +371,19 @@ participants: [/stakeholders/customer-yamada.md, sato]
 - Requirements and decisions that come from the exchange point at this document with `derived_from`, as with a Meeting
 - A request that changes a requirement is not written into the requirement. Take it as a change request (Change Request) instead
 
+If you create it with `adaptrace new`, it tells you right away about keys you forgot and dependencies that do not exist.
+
+```bash
+adaptrace new communications/2026-11-27-call --type Communication --title "Phone call from the customer (request for CSV export)" \
+  --set occurred_at=2026-11-27T15:00:00+09:00 --set channel=phone \
+  --set participants=/stakeholders/customer-yamada.md --set participants=sato
+```
+
+- At first it only shows the document. After checking it, add `--write` to create the file
+- Repeating a key with `--set` makes a list
+- Keys that its type should have (`occurred_at`, `channel` and `participants` for a Communication) are listed under "Recommended keys missing" when absent
+- If it has errors, such as a dependency that does not exist, it is not created even with `--write`
+
 ### Let an LLM write drafts
 
 With `extract`, an LLM writes drafts of Decisions, Tasks, Requirements and Risks from the minutes.

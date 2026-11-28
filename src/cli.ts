@@ -64,6 +64,7 @@ import {
   formatIssues,
   formatList,
   formatMeeting,
+  formatNew,
   formatProgress,
   formatStale,
   formatSync,
@@ -77,7 +78,7 @@ import {
   syncToJson,
 } from "./output";
 import { progress } from "./progress";
-import { proposeFiles } from "./propose";
+import { newDocument, proposeFiles } from "./propose";
 import { resourceStates } from "./resource";
 import { LIFECYCLE_STATUSES } from "./schema";
 
@@ -130,11 +131,14 @@ Commands:
   list [bundle]       A table of documents (a register or a log): --type, --state, --status
                       filter; --columns picks the frontmatter keys; deprecated ones are
                       left out unless --status is given
+  new <path>          Draft a new document with --type, --title and --set key=value: shows
+                      it, its issues and the recommended keys of its type it lacks;
+                      --write creates it (not when it would have errors)
   mcp [bundle]        Run an MCP server over stdio for AI agents (read and propose only)
 
 Options:
-  --format <format>   validate, impact, assess, extract, stale, health, sync, migrate-dates:
-                      text | json
+  --format <format>   validate, impact, assess, extract, stale, health, sync, migrate-dates,
+                      new: text | json
                       (default text)
                       graph: mermaid | json (default mermaid)
                       board, estimate, progress: text | markdown | json (default text)
@@ -143,7 +147,7 @@ Options:
   --backlog <dir>     sync, board, estimate, mcp: the Backlog.md directory (default ${DEFAULT_BACKLOG})
   --direction <dir>   sync: both | import | export (default both)
   --write             sync: write the changes instead of only showing them
-                      extract, meeting: create the drafted files
+                      extract, meeting, new: create the drafted files
                       migrate-dates: write generated into the documents
   --resolve <side>    sync: settle conflicts with adaptrace | backlog; or <task>=<side> for
                       one linked task (a bundle path or a Backlog.md id), one side per task
@@ -153,6 +157,9 @@ Options:
                       documents, the change starts from what it names in changes
   --type <type>       list: only documents of this type (exact match)
                       coverage: the type of the requirements (default Requirement)
+                      new: the type of the new document
+  --set <key=value>   new: a frontmatter key; a key given more than once becomes a list
+  --body-file <file>  new: the body ('-' reads stdin; default a heading with the title)
   --milestone <doc>   coverage: only the requirements and work in the scope of this Milestone
   --done <states>     coverage: comma-separated state values that mean a Task or a Milestone is done, in
                       any case (default done)
@@ -168,11 +175,12 @@ Options:
   --order <order>     impact, estimate: depth (nearest first) | review (upstream first, so
                       each document is reviewed once, after what it depends on) (default depth)
   --title <title>     init: the title in index.md (default: the current directory's name)
+                      new: the title of the new document
   --llm <command>     assess, extract, estimate, conflicts, meeting: a command that reads a prompt on
                       stdin and prints a JSON answer (default: $ADAPTRACE_LLM). The answer
                       is not written (meeting --write writes its own draft)
   --all               assess: also dependents that are not older than <document>
-  --by <actor>        assess, extract, meeting: generated.by for proposals (default adaptrace/<version>)
+  --by <actor>        assess, extract, meeting, new: generated.by for proposals (default adaptrace/<version>)
   --jobs <n>          assess, estimate, conflicts, meeting: LLM calls at a time (default 4; 1 runs
                       them one by one)
   --timeout <sec>     assess, extract, estimate, conflicts, meeting: time limit for each --llm call
@@ -245,6 +253,34 @@ function parseJobs(value: string | undefined): number {
   return jobs;
 }
 
+// --set key=value, for new: values are strings, and a key given more than
+// once becomes a list. type, title and generated have their own options.
+function parseSet(pairs: string[]): Record<string, unknown> {
+  // A Map: a key such as "constructor" must not read Object.prototype.
+  const fm = new Map<string, string | string[]>();
+  for (const pair of pairs) {
+    const at = pair.indexOf("=");
+    const key = at === -1 ? "" : pair.slice(0, at).trim();
+    const value = at === -1 ? "" : pair.slice(at + 1).trim();
+    if (key === "" || value === "") {
+      throw new UsageError(`--set needs key=value, not '${pair}'`);
+    }
+    if (["type", "title", "generated", "timestamp"].includes(key)) {
+      throw new UsageError(
+        `--set cannot give '${key}': use --type, --title or --by`,
+      );
+    }
+    const old = fm.get(key);
+    fm.set(
+      key,
+      old === undefined
+        ? value
+        : [...(Array.isArray(old) ? old : [old]), value],
+    );
+  }
+  return Object.fromEntries(fm);
+}
+
 function llmCommand(value: string | undefined): string | undefined {
   const command = value ?? process.env.ADAPTRACE_LLM;
   return command === undefined || command.trim() === "" ? undefined : command;
@@ -281,6 +317,8 @@ export async function run(args: string[]): Promise<number> {
         done: { type: "string" },
         audience: { type: "string" },
         jobs: { type: "string" },
+        set: { type: "string", multiple: true },
+        "body-file": { type: "string" },
         help: { type: "boolean", short: "h" },
         version: { type: "boolean", short: "v" },
       },
@@ -304,7 +342,8 @@ export async function run(args: string[]): Promise<number> {
       command === "extract" ||
       command === "estimate" ||
       command === "progress" ||
-      command === "meeting";
+      command === "meeting" ||
+      command === "new";
     if (!takesDocument && dir !== undefined && values.bundle !== undefined) {
       throw new UsageError(
         "give the bundle either as [bundle] or --bundle, not both",
@@ -327,9 +366,17 @@ export async function run(args: string[]): Promise<number> {
     if (
       command !== "list" &&
       command !== "coverage" &&
+      command !== "new" &&
       values.type !== undefined
     ) {
-      throw new UsageError("--type is only for list and coverage");
+      throw new UsageError("--type is only for list, coverage and new");
+    }
+    if (command !== "new") {
+      for (const name of ["set", "body-file"] as const) {
+        if (values[name] !== undefined) {
+          throw new UsageError(`--${name} is only for new`);
+        }
+      }
     }
     if (command !== "list") {
       for (const name of ["state", "status", "columns", "sort"] as const) {
@@ -982,6 +1029,61 @@ export async function run(args: string[]): Promise<number> {
         (invitation !== null && invitation.invitation === null) ||
         writeError !== null;
       return failed ? 1 : 0;
+    }
+    if (command === "new") {
+      const format = pickFormat(values.format, ["text", "json"]);
+      if (dir === undefined) throw new UsageError("new needs a path");
+      const type = values.type?.trim();
+      if (!type) throw new UsageError("new needs --type");
+      const title = values.title?.trim();
+      if (!title) throw new UsageError("new needs --title");
+      const frontmatter = parseSet(values.set ?? []);
+      const bodyFile = values["body-file"];
+      const body =
+        bodyFile === undefined
+          ? undefined
+          : bodyFile === "-"
+            ? await Bun.stdin.text()
+            : await readFile(bodyFile, "utf8").catch(() => {
+                throw new UsageError(`cannot read --body-file '${bodyFile}'`);
+              });
+      const bundle = await openBundle(bundleDir);
+      const drafted = newDocument(bundle, {
+        path: dir,
+        type,
+        title,
+        frontmatter,
+        body,
+        by: values.by ?? `adaptrace/${pkg.version}`,
+        at: nowIso(new Date()),
+      });
+      if ("error" in drafted) throw new UsageError(drafted.error);
+      const { proposal } = drafted;
+      const errors = proposal.issues.some((i) => i.severity === "error");
+      let writeError: string | null = null;
+      if (values.write && errors) {
+        writeError = "not written: the document would have errors";
+      } else if (values.write) {
+        const full = join(bundle.root, proposal.path);
+        try {
+          await mkdir(dirname(full), { recursive: true });
+          await writeFile(full, proposal.content, { flag: "wx" });
+          proposal.written = true;
+        } catch (e) {
+          writeError = (e as Error).message;
+        }
+      }
+      const result = {
+        ...proposal,
+        missingRecommended: drafted.missingRecommended,
+        writeError,
+      };
+      console.log(
+        format === "json"
+          ? JSON.stringify(result, null, 2)
+          : formatNew(result, values.write ?? false),
+      );
+      return errors || writeError !== null ? 1 : 0;
     }
     if (command === "list") {
       const format = pickFormat(values.format, [

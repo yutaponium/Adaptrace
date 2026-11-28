@@ -233,6 +233,9 @@ adaptrace impact requirements/security-mfa.md --order review
 # 影響する文書ごとに、見直しが必要かを LLM に判定させ、更新案を出す（ファイルには書かない）
 adaptrace assess requirements/security-mfa.md --llm "claude -p"
 
+# 新しい文書を作る。書き忘れた推奨キーや存在しない依存先を示す（--write で作成する）
+adaptrace new tasks/confirm-csv --type Task --title "CSVの出力の仕様を確認する" --set state=to_do --set owner=sato
+
 # 議事録から、決定事項・タスク・リスクの下書きを作る（--write で新しいファイルだけを作る）
 adaptrace extract meetings/2026-10-01-kickoff.md --llm "claude -p"
 

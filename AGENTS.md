@@ -53,6 +53,7 @@ bun src/cli.ts progress <変更要求>  # 変更要求ごとの見直しの状�
 bun src/cli.ts assess <文書> --llm "<コマンド>" # LLM による影響の判定と更新案（書き込まない）
 bun src/cli.ts init / extract <議事録> --llm "<コマンド>" # バンドルの作成と、議事録からの下書き
 bun src/cli.ts estimate <文書>... --request <変更要求> # 変更が届く範囲と工数の目安
+bun src/cli.ts new <パス> --type <型> --title <タイトル> # 新しい文書の作成（--set key=value、--write で作成）
 bun src/cli.ts list --type <型>      # 文書の一覧を表にする（text / markdown / csv / json）
 bun src/cli.ts conflicts            # 影響範囲が重なる未決の変更要求
 bun src/cli.ts coverage --milestone <マイルストーン> # 要件の充足と、マイルストーンに残っている作業

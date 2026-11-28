@@ -260,7 +260,7 @@ test("coverage: options, the milestone and usage errors", async () => {
   expect(await run(["board", COVERAGE, "--done", "done"])).toBe(2);
   expect(await run(["board", COVERAGE, "--type", "Task"])).toBe(2);
   expect(String(error.mock.calls.at(-1)?.[0])).toContain(
-    "--type is only for list and coverage",
+    "--type is only for list, coverage and new",
   );
 });
 

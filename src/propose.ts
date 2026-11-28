@@ -1,6 +1,8 @@
+import { posix } from "node:path";
 import { type Bundle, withFiles } from "./bundle";
 import { unifiedDiff } from "./diff";
-import { RECOMMENDED_KEYS } from "./schema";
+import { serializeDocument } from "./frontmatter";
+import { RECOMMENDED_KEYS, RESERVED_FILENAMES } from "./schema";
 import { canonical } from "./spelling";
 import { type Issue, validate } from "./validate";
 
@@ -111,4 +113,87 @@ export function missingRecommended(
     });
   }
   return issues;
+}
+
+// A bundle path for a new or existing concept, or an error message. Taken
+// literally: unlike a link, "#", "?" and "%" are not special here.
+export function conceptPath(path: string): string | { error: string } {
+  const normalized = posix.normalize(path.replace(/^\/+/, ""));
+  if (
+    normalized === "." ||
+    normalized === ".." ||
+    normalized.startsWith("../")
+  ) {
+    return { error: `'${path}' is outside the bundle` };
+  }
+  const file = normalized.endsWith(".md") ? normalized : `${normalized}.md`;
+  if (
+    (RESERVED_FILENAMES as readonly string[]).includes(posix.basename(file))
+  ) {
+    return { error: `'${file}' is a reserved OKF file, not a concept` };
+  }
+  return file;
+}
+
+export function withoutKeys(
+  record: Record<string, unknown>,
+  keys: string[],
+): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(record).filter(([k]) => !keys.includes(k)),
+  );
+}
+
+export interface NewDocumentInput {
+  path: string;
+  type: string;
+  title: string;
+  frontmatter?: Record<string, unknown>;
+  body?: string;
+  // generated.by and generated.at.
+  by: string;
+  at: string;
+}
+
+export interface NewDocument {
+  proposal: Proposal;
+  frontmatter: Record<string, unknown>;
+  missingRecommended: Issue[];
+}
+
+// A new concept document, for propose_document (MCP) and new (CLI): its
+// text, the issues validate would report with it, and the recommended keys
+// of its type that it lacks. Nothing is written.
+export function newDocument(
+  bundle: Bundle,
+  input: NewDocumentInput,
+  now?: Issue[],
+): NewDocument | { error: string; exists?: boolean } {
+  const file = conceptPath(input.path);
+  if (typeof file !== "string") return file;
+  if (bundle.files.has(file)) {
+    return { error: `'${file}' already exists`, exists: true };
+  }
+  const frontmatter = {
+    // type and title are required and come first; frontmatter cannot
+    // override them, and generated replaces any legacy timestamp.
+    type: input.type,
+    title: input.title,
+    ...withoutKeys(input.frontmatter ?? {}, [
+      "type",
+      "title",
+      "generated",
+      "timestamp",
+    ]),
+    generated: { by: input.by, at: input.at },
+  };
+  const text = serializeDocument(
+    frontmatter,
+    input.body ?? `\n# ${input.title}\n`,
+  );
+  return {
+    proposal: proposal(bundle, file, "", text, now),
+    frontmatter,
+    missingRecommended: missingRecommended(file, frontmatter),
+  };
 }

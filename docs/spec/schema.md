@@ -571,6 +571,28 @@ LLMの答えの形：
 - `--format` は `text`（既定）、`markdown`、`json` です。`markdown` では、文書とLLMの言葉をエスケープし、招集の文案はコードブロックで示します
 - 会議の後は、議事録を `extract` に渡して方針の `Decision` を下書きし、各変更要求の `state` を更新します
 
+## 新しい文書の作成（`adaptrace new <パス>`）
+
+新しい文書を1つ作ります（[ADR-050](../../.adaptrace/decisions/adr-050-new-command.md)）。MCPの `propose_document` と同じ処理を使うので、どちらで作っても結果は同じです。
+
+```bash
+adaptrace new communications/2026-11-27-call --type Communication --title "顧客からの電話" \
+  --set occurred_at=2026-11-27T15:00:00+09:00 --set channel=phone \
+  --set participants=/stakeholders/customer-yamada.md --set participants=sato
+```
+
+- `--type` と `--title` は必須です。フロントマターは `type`、`title`、`--set` のキー、`generated` の順に並べます
+- `--set key=value` で、ほかのキーを渡します。値は文字列として扱います。同じキーを繰り返すと、リストになります。`type`、`title`、`generated`、`timestamp` は `--set` で渡せません
+- 本文は `--body-file <ファイル>` で渡します。`-` なら標準入力から読みます。指定がなければ、タイトルの見出しだけにします
+- `generated` は `{ by: --by の値, at: 今 }` です
+- パスの扱いは `propose_document` と同じです。`.md` がなければ付けます。予約ファイル、バンドルの外のパス、既存のファイルは、使い方の誤り（終了コード2）です
+- 作る文書と、その文書で `validate` が見つける問題、型の推奨キーのうちないもの（「推奨キー」）を示します。ほかの文書に新しく出る問題（循環など）も示します
+- 既定では表示するだけです。`--write` を付けると、ファイルを作ります。ディレクトリがなければ作ります。`index.md` と `log.md` は変更しません
+- 文書に `validate` のエラーがあれば、`--write` を付けても書き込みません。警告と推奨キーの不足では、書き込みを止めません
+- `--format json` では、`propose_document` の結果に `writeError`（書き込めなかった理由、なければ `null`）を加えて返します
+
+文書にエラーがあるとき、または書き込めなかったとき、終了コードは1です。
+
 ## MCPサーバー（`adaptrace mcp [bundle]`）
 
 stdioのMCPサーバーとして起動します（[ADR-012](../../.adaptrace/decisions/adr-012-mcp-server.md)）。
@@ -621,7 +643,7 @@ stdioのMCPサーバーとして起動します（[ADR-012](../../.adaptrace/dec
 ### 推奨キー
 
 新しい文書を作るときに書くべきキーを、型ごとに決めています（[ADR-049](../../.adaptrace/decisions/adr-049-recommended-keys.md)）。
-`propose_document` は、ないキーを `missingRecommended` に、コード `missing-recommended` の警告として返します。
+`propose_document` は、ないキーを `missingRecommended` に、コード `missing-recommended` の警告として返します。`adaptrace new` も、同じ警告を示します。
 `validate` は調べません。既存の文書に警告を増やさず、記録するときの漏れを防ぐためです。
 表で「か」「のどれか」でつないだキーは、どれか1つがあればよいです。読点で区切ったキーは、すべて必要です。型の大文字・小文字と区切りの違い（`task`、`change-request`）は区別しません。空の文字列と空のリストは、ないものとみなします。値の正しさ（`state` の値など）は調べません。
 

@@ -573,6 +573,28 @@ For change requests to discuss together, shows material for preparing the meetin
 - `--format` is `text` (default), `markdown` or `json`. In `markdown`, document and LLM text is escaped, and the invitation text is shown in a code block
 - After the meeting, pass the minutes to `extract` to draft a `Decision` for the direction, and update each change request's `state`
 
+## Creating a document (`adaptrace new <path>`)
+
+Creates one new document ([ADR-050](../../.adaptrace/decisions/adr-050-new-command.md)). It uses the same code as the MCP tool `propose_document`, so both give the same result.
+
+```bash
+adaptrace new communications/2026-11-27-call --type Communication --title "Call from the customer" \
+  --set occurred_at=2026-11-27T15:00:00+09:00 --set channel=phone \
+  --set participants=/stakeholders/customer-yamada.md --set participants=sato
+```
+
+- `--type` and `--title` are required. The frontmatter lists `type`, `title`, the `--set` keys, then `generated`
+- `--set key=value` gives another key. Values are strings. A key given more than once becomes a list. `type`, `title`, `generated` and `timestamp` cannot be given with `--set`
+- `--body-file <file>` gives the body; `-` reads standard input. Without it, the body is a heading with the title
+- `generated` is `{ by: the --by value, at: now }`
+- Paths work as in `propose_document`: `.md` is added when missing. A reserved file, a path outside the bundle or an existing file is a usage error (exit code 2)
+- It shows the document, the issues `validate` finds in it, and the recommended keys of its type that it lacks ("Recommended keys"). New issues in other documents (a cycle, for example) are shown too
+- By default it only shows them. With `--write`, it creates the file, and the directory if needed. `index.md` and `log.md` are not changed
+- If the document has `validate` errors, it is not written, even with `--write`. Warnings and missing recommended keys do not stop the write
+- `--format json` returns the `propose_document` result with `writeError` added (why it was not written, or `null`)
+
+The exit code is 1 when the document has errors or could not be written.
+
 ## MCP server (`adaptrace mcp [bundle]`)
 
 Starts as a stdio MCP server ([ADR-012](../../.adaptrace/decisions/adr-012-mcp-server.md)).
@@ -623,7 +645,7 @@ The diff also shows whether there is a trailing newline (`\ No newline at end of
 ### Recommended keys
 
 Each type has keys that a new document should have ([ADR-049](../../.adaptrace/decisions/adr-049-recommended-keys.md)).
-`propose_document` returns the missing ones in `missingRecommended`, as warnings with the code `missing-recommended`.
+`propose_document` returns the missing ones in `missingRecommended`, as warnings with the code `missing-recommended`. `adaptrace new` shows the same warnings.
 `validate` does not check them. This keeps existing documents free of new warnings, and catches gaps when a record is made.
 Keys joined by "or" or "one of" are alternatives: one of them is enough. Keys separated by commas are all needed. Case and separators in the type (`task`, `change-request`) do not matter. An empty string or an empty list counts as missing. The values (such as the `state` value) are not checked.
 
