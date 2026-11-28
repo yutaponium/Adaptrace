@@ -110,7 +110,7 @@ Sort what you read into the following, put it in a table, and confirm it with th
 4. Show the drafts of step 3 too, then show the user the content of all the documents together and get approval. Show the frontmatter as `adaptrace new` printed it, and the body you are going to write.
    - Keep `generated` as `adaptrace new` writes it. Even if the time is in UTC (`Z`) or the form takes several lines, do not rewrite it by hand. Both are correct. With `--write`, `generated.at` becomes the time of that run.
 5. After approval, run the same command with `--write`.
-6. Open the new document with a file tool and write the body after the heading. Do not change it from the body shown in step 4.
+6. Open the new document with a file tool and write the body after the heading. Do not change it from the body shown in item 4 of this step.
    - The body is written after `--write` because where to put a temporary file for `--body-file` differs between environments. The document is new and not committed yet, so it does not get the `validate` warning about dates (a body changed while `generated` is old).
    - Do not give a `Communication` any dependency keys. The documents that come from the exchange point to this record with `derived_from`.
 
@@ -153,7 +153,7 @@ Write the indexes and `log.md` with a file editing tool, not with `adaptrace new
 1. For each new document, show the diff that adds one link line `* [display name](file name)` to the `index.md` of its directory, get approval, and write it. The display name is the document's `title`.
    - If the directory has no `index.md`, create one with the heading `# <directory name in English>` (for example, `# Communications`). Give it no frontmatter.
    - Then add a link of the form `* [Communications](communications/index.md)` at the end of the root `index.md`.
-2. Ask whether to record it in `log.md`. If so, write `* **Creation**: <description>` following "Shared conventions". The record and the documents created from it go in one line. The date heading is today's date in the time zone confirmed in step 1.
+2. Ask whether to record it in `log.md`. If so, write `* **Creation**: <description>` following "Shared conventions". The record and the documents created from it go in one line. The date heading is today's date in the user's time zone. If you did not confirm the time zone in step 1, show the time zone of the date and time from step 0 and confirm it.
 
 ## 5. Check and report
 
