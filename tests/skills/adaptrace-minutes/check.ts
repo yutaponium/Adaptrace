@@ -4,7 +4,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { loadBundle } from "../../../src/bundle";
-import { DEPENDENCY_KEYS } from "../../../src/schema";
+import { DATETIME, DEPENDENCY_KEYS } from "../../../src/schema";
 import { validate } from "../../../src/validate";
 
 const [repo, dialogPath] = process.argv.slice(2);
@@ -62,8 +62,7 @@ check(
 const at = String(meeting?.fm.occurred_at ?? "");
 check(
   "must",
-  /T\d{2}:\d{2}/.test(at) &&
-    /(Z|[+-]\d{2}:?\d{2})$/.test(at) &&
+  DATETIME.test(at) &&
     Date.parse(at) === Date.parse("2026-11-20T10:00:00+09:00"),
   `the Meeting's occurred_at is 2026-11-20 10:00 in Japan, with the offset (${at || "none"})`,
 );

@@ -36,6 +36,7 @@
   - `state` を書き換えるskillは、`state` の値の一覧が未確定なので、バンドルで使っている値にそろえる（`adaptrace-change-request` と同じ方針）
 
 - [ ] `adaptrace-minutes` の試験で出たSkill issuesの検討（2026-11-29）。中止したタスクの記録（`status: deprecated` と `state` の値のどちらを勧めるか、中止したタスク自身の `depends_on`）、確認済みの議事録で `status: draft` を勧めるか、判断を置き換えた後に `health` を実行するか
+- [ ] 会議の前に作る下書きと、議事録の取り込みの対応（2026-11-29）。`adaptrace-minutes` は `adaptrace-weekly` の下書き（`meetings/<会議の日>-weekly.md`）だけを探す。`meeting --write` の下書きは、ファイル名の日付が作った日で、社内向けと顧客向けの2つがありうる。同じ日の `-2` の下書きも探さない。MCPの `propose_document` は、会議の前の `Meeting` の下書きにも、推奨キー `occurred_at` と `participants` の不足を知らせる
 
 - [x] 記録の新規作成の支援（2026-11-28に方針を決めた順で進める）
   - 済：書き間違いの警告（ADR-047）、型 `Communication`（ADR-048）、型ごとの推奨キー（ADR-049）、CLIの `new`（ADR-050）、skill `adaptrace-record`（ADR-051）、`Meeting` の日時と出席者（ADR-052）

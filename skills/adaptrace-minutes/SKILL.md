@@ -66,8 +66,8 @@ Adaptraceのskillに共通の決まり。
 
 どの場合も、`Meeting` の文書には、原則として、会議の日時（`occurred_at`）と出席者（`participants`）を書く（下の「日時と出席者」。例外もそこに書く）。
 
-- **バンドルの中にある場合**：その文書を使う。`occurred_at` か `participants` がなければ、追記する差分を示す。`occurred_at` が日付だけのとき、`participants` が議事録の出席者と違うときは、修正する差分を示す
-- **同じ会議の下書きがある場合**：議事録がバンドルの外にあっても、`meetings/` に同じ会議の `Meeting` の文書がないかを、まず確認する。skill `adaptrace-weekly` は、`meetings/<会議の日>-weekly.md` に `status: draft` の下書きを作る。`adaptrace meeting --write` は、`meetings/<作った日>-<変更要求>-<internal か customer>.md` に、`status: draft` で、`depends_on` で変更要求を指す下書きを作る。ファイル名の日付は会議の日ではないので、議題の変更要求と、社内（`internal`）か顧客と（`customer`）かで、同じ会議かを判断する。当てはまる下書きが複数あれば、利用者に尋ねる。あれば、新しく作らず、その下書きの見出しに、議事録の内容を追記する差分を示す。見出しは、`adaptrace-weekly` の下書きなら「決まったこと」「宿題」、`meeting --write` の下書きなら `## Decisions`、`## Actions` である。下書きのフロントマターに `occurred_at` と `participants` を追記する差分も、同じく示す。下書きに書いてある招集の予定ではなく、議事録の出席者を書く。議事録が確定していれば、`status: draft` を外すかも尋ねる
+- **バンドルの中にある場合**：その文書を使う。`occurred_at` か `participants` がなければ、追記する差分を示す。`occurred_at` が日付だけのとき、`participants` が議事録の出席者と違うときは、修正する差分を示す。時刻が分からなければ、日付だけの `occurred_at` を削除せずに残し、報告で伝える
+- **同じ会議の下書きがある場合**：議事録がバンドルの外にあっても、`meetings/` に同じ会議の `Meeting` の文書がないかを、まず確認する。skill `adaptrace-weekly` は、`meetings/<会議の日>-weekly.md` に `status: draft` の下書きを作る。あれば、新しく作らず、その下書きの「決まったこと」「宿題」の見出しに、議事録の内容を追記する差分を示す。下書きのフロントマターに `occurred_at` と `participants` を追記する差分も、同じく示す。下書きに書いてある招集の予定ではなく、議事録の出席者を書く。議事録が確定していれば、`status: draft` を外すかも尋ねる
 - **どちらでもない場合**：議事録の文書を新しく作る差分を示す
   - パスは `meetings/<会議の日>-<会議の名前>.md`。`<会議の名前>` は、英小文字、数字、`-` で短く書く（定例なら `weekly`、キックオフなら `kickoff`）。同じパスがあれば、`-2`、`-3` を付ける
   - フロントマターは `type: Meeting`、`title`（会議の名前と日付）、`occurred_at`、`participants`、`generated`。依存関係のキーは付けない
