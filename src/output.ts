@@ -20,6 +20,7 @@ import { type ListReport, NUMBER } from "./list";
 import { type Assessment, fence } from "./llm";
 import type { MeetingResult } from "./meeting";
 import type { ProgressReport, ProgressStatus } from "./progress";
+import type { Proposal } from "./propose";
 import type { Issue } from "./validate";
 
 export function formatIssues(issues: Issue[], bundle: Bundle): string {
@@ -1241,6 +1242,57 @@ export function formatCoverage(
         );
       }
     }
+  }
+  return lines.join("\n");
+}
+
+export interface NewResult extends Proposal {
+  missingRecommended: Issue[];
+  writeError: string | null;
+}
+
+// The new document as it would be written, then what to fix in it: its
+// validate issues, the recommended keys it lacks, and issues it would
+// cause in other documents.
+export function formatNew(
+  result: NewResult,
+  write: boolean,
+  errors: boolean,
+): string {
+  const state = result.written
+    ? "written"
+    : write
+      ? "not written"
+      : errors
+        ? "not written; fix the errors first"
+        : "not written; --write creates it";
+  const lines = [`${result.path}  (${state})`, "", result.content.trimEnd()];
+  const issue = (i: Issue) => {
+    const at = i.line === undefined ? "" : `line ${i.line}: `;
+    return `  ${i.severity.padEnd(7)} ${at}${i.message}  [${i.code}]`;
+  };
+  if (result.issues.length > 0) {
+    lines.push("", "Issues", ...result.issues.map(issue));
+  }
+  if (result.missingRecommended.length > 0) {
+    lines.push(
+      "",
+      "Recommended keys missing",
+      ...result.missingRecommended.map(issue),
+    );
+  }
+  const elsewhere = result.newIssues.filter((i) => i.file !== result.path);
+  if (elsewhere.length > 0) {
+    lines.push(
+      "",
+      "New issues in other documents",
+      ...elsewhere.map(
+        (i) => `  ${i.severity.padEnd(7)} ${i.file}  ${i.message}  [${i.code}]`,
+      ),
+    );
+  }
+  if (result.writeError !== null) {
+    lines.push("", `Not written: ${result.writeError}`);
   }
   return lines.join("\n");
 }

@@ -49,3 +49,4 @@
 * [ADR-047](adr-047-key-spelling.md) - 依存関係のキーと型の書き間違いを、`validate` が既知の名前を示して警告する
 * [ADR-048](adr-048-communication-type.md) - 会議以外のやり取りは、型 `Communication` に、日時、手段、参加者を書いて記録する
 * [ADR-049](adr-049-recommended-keys.md) - 型ごとに推奨キーを決め、新しい文書を作るときだけ、ないキーを知らせる
+* [ADR-050](adr-050-new-command.md) - 新しい文書は、CLIの `new` が `propose_document` と同じ処理で作り、誤りがあれば書き込まない

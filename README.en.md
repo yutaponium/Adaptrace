@@ -235,6 +235,9 @@ adaptrace impact requirements/security-mfa.md --order review
 # Have an LLM judge whether each affected document needs a change, and draft updates (writes no files)
 adaptrace assess requirements/security-mfa.md --llm "claude -p"
 
+# Create a new document; shows missing recommended keys and dependencies that do not exist (--write creates it)
+adaptrace new tasks/confirm-csv --type Task --title "Confirm the CSV export format" --set state=to_do --set owner=sato
+
 # Draft decisions, tasks and risks from meeting minutes (--write creates the new files only)
 adaptrace extract meetings/2026-10-01-kickoff.md --llm "claude -p"
 

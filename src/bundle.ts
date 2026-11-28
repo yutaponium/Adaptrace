@@ -40,7 +40,7 @@ export interface Bundle {
   files: Set<string>;
 }
 
-const SKIPPED_DIRS = new Set([".git", "node_modules"]);
+export const SKIPPED_DIRS = new Set([".git", "node_modules"]);
 
 async function walk(root: string, dir = ""): Promise<string[]> {
   const entries = await readdir(posix.join(root, dir), { withFileTypes: true });

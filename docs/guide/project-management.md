@@ -369,6 +369,19 @@ participants: [/stakeholders/customer-yamada.md, sato]
 - やり取りから生まれた要件や判断は、Meetingと同じく `derived_from` でこの文書を指します
 - 要件を変える要望は、要件を書き換えず、変更要求（Change Request）として受け付けます
 
+`adaptrace new` で作ると、書き忘れたキーや、存在しない依存先を、その場で知らせます。
+
+```bash
+adaptrace new communications/2026-11-27-call --type Communication --title "顧客からの電話（CSVでの出力の要望）" \
+  --set occurred_at=2026-11-27T15:00:00+09:00 --set channel=phone \
+  --set participants=/stakeholders/customer-yamada.md --set participants=sato
+```
+
+- 最初は表示するだけです。内容を確認したら、`--write` を付けてファイルを作ります
+- 同じキーを `--set` で繰り返すと、リストになります
+- その型で書いておくべきキー（Communicationなら `occurred_at`、`channel`、`participants`）がなければ、「Recommended keys missing」に示します
+- 依存先が存在しないなどのエラーがあれば、`--write` を付けても作りません
+
 ### LLMに下書きを作らせる
 
 `extract` を使うと、議事録からDecision、Task、Requirement、Riskの下書きを、LLMに作らせられます。

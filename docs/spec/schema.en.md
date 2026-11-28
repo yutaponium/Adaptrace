@@ -481,7 +481,7 @@ For one change request, shows how far the documents it reaches have been reviewe
 Makes a table of documents, one per row ([ADR-019](../../.adaptrace/decisions/adr-019-list.md)). It is for pasting a change log or a risk register into regular meeting materials. Nothing is written.
 
 - Filters are `--type`, `--state` and `--status`. Each is an exact match with the written value. This is the same as the MCP `list_documents`. Only string values match. A value written as a number, such as `state: 2`, does not match `--state 2`. Quote it as `state: "2"`. `--status` is one of `draft`, `stable` or `deprecated`
-- The list options (`--type`, `--state`, `--status`, `--columns`, `--sort`) cannot be used with other commands, except that `--type` also works with `coverage` (the requirement type)
+- The list options (`--type`, `--state`, `--status`, `--columns`, `--sort`) cannot be used with other commands, except that `--type` also works with `coverage` (the requirement type) and `new` (the type of the new document)
 - Documents with `status: deprecated` are excluded by default. With `--status`, only documents with that value are shown
 - The first column is the document (path and display name)
 - The default columns are `type`, `state`, `owner`, `due` and `updated`. When filtering with `--type` without `--columns`, the `type` column is omitted
@@ -573,6 +573,28 @@ For change requests to discuss together, shows material for preparing the meetin
 - `--format` is `text` (default), `markdown` or `json`. In `markdown`, document and LLM text is escaped, and the invitation text is shown in a code block
 - After the meeting, pass the minutes to `extract` to draft a `Decision` for the direction, and update each change request's `state`
 
+## Creating a document (`adaptrace new <path>`)
+
+Creates one new document ([ADR-050](../../.adaptrace/decisions/adr-050-new-command.md)). It uses the same code as the MCP tool `propose_document`, so the content and the issues are the same with both. Some path checks and the handling of `--set` values are the CLI's own.
+
+```bash
+adaptrace new communications/2026-11-27-call --type Communication --title "Call from the customer" \
+  --set occurred_at=2026-11-27T15:00:00+09:00 --set channel=phone \
+  --set participants=/stakeholders/customer-yamada.md --set participants=sato
+```
+
+- `--type` and `--title` are required. The frontmatter lists `type`, `title`, the `--set` keys, then `generated`
+- `--set key=value` gives another key. Values are strings. A key given more than once becomes a list. `tags` and `participants` are lists even with one value. `type`, `title`, `generated` and `timestamp` cannot be given with `--set`
+- `--body-file <file>` gives the body; `-` reads standard input. A BOM is removed and line endings become LF. Without it, the body is a heading with the title
+- `generated` is `{ by: the --by value, at: now }`
+- The path is a bundle path, as in `propose_document`. It uses `/`, and the leading `/` may be left out. A path from the current directory (`.adaptrace/tasks/x` from the repository) could name another place in the bundle. So a path whose first directory is not in the bundle, and that names another place in the bundle from the current directory, is a usage error that shows the right path. `.md` is added when missing. A reserved file, a path outside the bundle, a path under `.git/` or `node_modules/`, a path ending in `/`, a path with `\` or `:`, a path under a symbolic link to a directory, a path that differs only in case from an existing name, or an existing file is a usage error (exit code 2). Directories that `--write` created are removed, if empty, when the write fails
+- It shows the document and the issues `validate` finds in it. The recommended keys of its type that it lacks are listed under "Recommended keys missing" (see "Recommended keys"). New issues in other documents (a cycle, for example) are shown too
+- By default it only shows them. With `--write`, it creates the file, and the directory if needed. `index.md` and `log.md` are not changed
+- If the document would cause `validate` errors in the bundle, it is not written, even with `--write`. This includes errors reported on other documents, such as a cycle. Warnings and missing recommended keys do not stop the write
+- `--format json` returns the `propose_document` result with `writeError` added (why it was not written, or `null`)
+
+The exit code is 1 when the bundle would have errors or the file could not be written.
+
 ## MCP server (`adaptrace mcp [bundle]`)
 
 Starts as a stdio MCP server ([ADR-012](../../.adaptrace/decisions/adr-012-mcp-server.md)).
@@ -623,7 +645,7 @@ The diff also shows whether there is a trailing newline (`\ No newline at end of
 ### Recommended keys
 
 Each type has keys that a new document should have ([ADR-049](../../.adaptrace/decisions/adr-049-recommended-keys.md)).
-`propose_document` returns the missing ones in `missingRecommended`, as warnings with the code `missing-recommended`.
+`propose_document` returns the missing ones in `missingRecommended`, as warnings with the code `missing-recommended`. `adaptrace new` shows the same warnings.
 `validate` does not check them. This keeps existing documents free of new warnings, and catches gaps when a record is made.
 Keys joined by "or" or "one of" are alternatives: one of them is enough. Keys separated by commas are all needed. Case and separators in the type (`task`, `change-request`) do not matter. An empty string or an empty list counts as missing. The values (such as the `state` value) are not checked.
 

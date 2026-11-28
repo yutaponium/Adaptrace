@@ -479,7 +479,7 @@ LLMの答えの形：
 文書を1行1件の表にします（[ADR-019](../../.adaptrace/decisions/adr-019-list.md)）。変更ログやリスク登録簿を、定例の資料に貼るためのものです。何も書き込みません。
 
 - 絞り込みは `--type`、`--state`、`--status` です。どれも、書かれた値との完全一致です。MCPの `list_documents` と同じです。文字列の値だけが一致します。`state: 2` のように数として書いた値は、`--state 2` に一致しません。引用符で囲んで `state: "2"` と書いてください。`--status` は `draft`、`stable`、`deprecated` のどれかです
-- 一覧のためのオプション（`--type`、`--state`、`--status`、`--columns`、`--sort`）は、ほかのコマンドでは使えません。ただし、`--type` は `coverage` でも使えます（要件の型）
+- 一覧のためのオプション（`--type`、`--state`、`--status`、`--columns`、`--sort`）は、ほかのコマンドでは使えません。ただし、`--type` は `coverage`（要件の型）と `new`（新しい文書の型）でも使えます
 - `status: deprecated` の文書は、既定で除きます。`--status` を指定したときは、その値の文書だけを示します
 - 先頭の列は、文書（パスと表示名）です
 - 既定の列は `type`、`state`、`owner`、`due`、`updated` です。`--columns` を指定せずに `--type` で絞り込んだときは、`type` の列を省きます
@@ -571,6 +571,28 @@ LLMの答えの形：
 - `--format` は `text`（既定）、`markdown`、`json` です。`markdown` では、文書とLLMの言葉をエスケープし、招集の文案はコードブロックで示します
 - 会議の後は、議事録を `extract` に渡して方針の `Decision` を下書きし、各変更要求の `state` を更新します
 
+## 新しい文書の作成（`adaptrace new <パス>`）
+
+新しい文書を1つ作ります（[ADR-050](../../.adaptrace/decisions/adr-050-new-command.md)）。MCPの `propose_document` と同じ処理を使うので、文書の内容と問題は、どちらで作っても同じです。パスの確認の一部と、`--set` の値の扱いは、CLIだけのものです。
+
+```bash
+adaptrace new communications/2026-11-27-call --type Communication --title "顧客からの電話" \
+  --set occurred_at=2026-11-27T15:00:00+09:00 --set channel=phone \
+  --set participants=/stakeholders/customer-yamada.md --set participants=sato
+```
+
+- `--type` と `--title` は必須です。フロントマターは `type`、`title`、`--set` のキー、`generated` の順に並べます
+- `--set key=value` で、ほかのキーを渡します。値は文字列として扱います。同じキーを繰り返すと、リストになります。`tags` と `participants` は、値が1つでもリストにします。`type`、`title`、`generated`、`timestamp` は `--set` で渡せません
+- 本文は `--body-file <ファイル>` で渡します。`-` なら標準入力から読みます。BOMは削除し、改行はLFにそろえます。指定がなければ、タイトルの見出しだけにします
+- `generated` は `{ by: --by の値, at: 今 }` です
+- パスは、`propose_document` と同じく、バンドルの中のパスです。区切りは `/` で、先頭の `/` は省いてもよいです。今のディレクトリから見たパス（リポジトリから `.adaptrace/tasks/x`）を渡すと、バンドルの別の場所を指すことがあります。そのため、最初のディレクトリがバンドルになく、今のディレクトリから見るとバンドルの別の場所を指すパスは、正しいパスを示して使い方の誤りにします。`.md` がなければ付けます。予約ファイル、バンドルの外のパス、`.git/` と `node_modules/` の下、`/` で終わるパス、`\` や `:` を含むパス、シンボリックリンクのディレクトリの下、既存の名前と大文字・小文字だけが違うパス、既存のファイルは、使い方の誤り（終了コード2）です。`--write` で作ったディレクトリは、書き込みに失敗すると、空であれば削除します
+- 作る文書と、その文書で `validate` が見つける問題を示します。型の推奨キーのうち書かれていないキーは、「Recommended keys missing」に示します（「推奨キー」の節）。ほかの文書に新しく出る問題（循環など）も示します
+- 既定では表示するだけです。`--write` を付けると、ファイルを作ります。ディレクトリがなければ作ります。`index.md` と `log.md` は変更しません
+- 作る文書によってバンドルに `validate` のエラーが出るなら、`--write` を付けても書き込みません。ほかの文書で報告されるエラー（循環など）も含みます。警告と推奨キーの不足があっても、書き込みます
+- `--format json` では、`propose_document` の結果に `writeError`（書き込めなかった理由、なければ `null`）を加えて返します
+
+バンドルにエラーが出るとき、または書き込めなかったとき、終了コードは1です。
+
 ## MCPサーバー（`adaptrace mcp [bundle]`）
 
 stdioのMCPサーバーとして起動します（[ADR-012](../../.adaptrace/decisions/adr-012-mcp-server.md)）。
@@ -621,7 +643,7 @@ stdioのMCPサーバーとして起動します（[ADR-012](../../.adaptrace/dec
 ### 推奨キー
 
 新しい文書を作るときに書くべきキーを、型ごとに決めています（[ADR-049](../../.adaptrace/decisions/adr-049-recommended-keys.md)）。
-`propose_document` は、ないキーを `missingRecommended` に、コード `missing-recommended` の警告として返します。
+`propose_document` は、ないキーを `missingRecommended` に、コード `missing-recommended` の警告として返します。`adaptrace new` も、同じ警告を示します。
 `validate` は調べません。既存の文書に警告を増やさず、記録するときの漏れを防ぐためです。
 表で「か」「のどれか」でつないだキーは、どれか1つがあればよいです。読点で区切ったキーは、すべて必要です。型の大文字・小文字と区切りの違い（`task`、`change-request`）は区別しません。空の文字列と空のリストは、ないものとみなします。値の正しさ（`state` の値など）は調べません。
 

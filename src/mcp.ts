@@ -23,12 +23,7 @@ import { coverage, DONE_STATES, isWorkType } from "./coverage";
 import { validateAll } from "./drift";
 import { estimate, estimateContext } from "./estimate";
 import { extractContext } from "./extract";
-import {
-  addVerified,
-  editFrontmatter,
-  parseDocument,
-  serializeDocument,
-} from "./frontmatter";
+import { addVerified, editFrontmatter, parseDocument } from "./frontmatter";
 import { buildGraph } from "./graph";
 import { health } from "./health";
 import { lastUpdated } from "./history";
@@ -44,7 +39,7 @@ import {
   syncToJson,
 } from "./output";
 import { progress } from "./progress";
-import { missingRecommended, proposal } from "./propose";
+import { newDocument, proposal, withoutKeys } from "./propose";
 import {
   fileSha256,
   localResources,
@@ -52,7 +47,6 @@ import {
   resolveLocal,
   resourceStates,
 } from "./resource";
-import { RESERVED_FILENAMES } from "./schema";
 
 export interface McpOptions {
   bundle: string;
@@ -83,26 +77,6 @@ const ESTIMATE_INSTRUCTIONS =
 
 const READ_ONLY = { readOnlyHint: true, openWorldHint: false } as const;
 
-// A bundle path for a new or existing concept, or an error message. Taken
-// literally: unlike a link, "#", "?" and "%" are not special here.
-function conceptPath(path: string): string | { error: string } {
-  const normalized = posix.normalize(path.replace(/^\/+/, ""));
-  if (
-    normalized === "." ||
-    normalized === ".." ||
-    normalized.startsWith("../")
-  ) {
-    return { error: `'${path}' is outside the bundle` };
-  }
-  const file = normalized.endsWith(".md") ? normalized : `${normalized}.md`;
-  if (
-    (RESERVED_FILENAMES as readonly string[]).includes(posix.basename(file))
-  ) {
-    return { error: `'${file}' is a reserved OKF file, not a concept` };
-  }
-  return file;
-}
-
 // A proposal whose frontmatter would not read back as YAML (a rewritten
 // block can meet a layout editFrontmatter does not follow, such as a list
 // broken by a comment at column 0) is refused rather than returned.
@@ -119,15 +93,6 @@ function proposeIfReadable(
     );
   }
   return json(proposal(bundle, path, before, text));
-}
-
-function withoutKeys(
-  record: Record<string, unknown>,
-  keys: string[],
-): Record<string, unknown> {
-  return Object.fromEntries(
-    Object.entries(record).filter(([k]) => !keys.includes(k)),
-  );
 }
 
 export function createServer(options: McpOptions): McpServer {
@@ -640,31 +605,25 @@ export function createServer(options: McpOptions): McpServer {
     },
     async ({ path, type, title, frontmatter, body, by }) => {
       const bundle = await open();
-      const file = conceptPath(path);
-      if (typeof file !== "string") return fail(file.error);
-      if (bundle.files.has(file)) {
-        return fail(`'${file}' already exists; use propose_update`);
-      }
-      const fm = {
-        // type and title are required arguments; frontmatter cannot
-        // override them, and generated replaces any legacy timestamp.
-        ...withoutKeys(frontmatter ?? {}, [
-          "type",
-          "title",
-          "generated",
-          "timestamp",
-        ]),
+      const drafted = newDocument(bundle, {
+        path,
         type,
         title,
-        generated: {
-          by: by ?? `adaptrace/${pkg.version}`,
-          at: nowIso(new Date()),
-        },
-      };
-      const text = serializeDocument(fm, body ?? `\n# ${title}\n`);
+        frontmatter,
+        body,
+        by: by ?? `adaptrace/${pkg.version}`,
+        at: nowIso(new Date()),
+      });
+      if ("error" in drafted) {
+        return fail(
+          drafted.exists
+            ? `${drafted.error}; use propose_update`
+            : drafted.error,
+        );
+      }
       return json({
-        ...proposal(bundle, file, "", text),
-        missingRecommended: missingRecommended(file, fm),
+        ...drafted.proposal,
+        missingRecommended: drafted.missingRecommended,
       });
     },
   );
