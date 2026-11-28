@@ -120,7 +120,7 @@ export function missingRecommended(
 export function conceptPath(path: string): string | { error: string } {
   // Bundle paths use "/". A backslash or a drive letter would pass the
   // checks below and then mean another place on Windows.
-  if (path.includes("\\") || /^[A-Za-z]:/.test(path)) {
+  if (path.includes("\\") || /^[A-Za-z]:[\\/]/.test(path)) {
     return { error: `'${path}' must be a bundle path with '/'` };
   }
   if (path.endsWith("/")) {
@@ -184,14 +184,18 @@ export function newDocument(
 ): NewDocument | { error: string; exists?: boolean } {
   const file = conceptPath(input.path);
   if (typeof file !== "string") return file;
+  const type = input.type.trim();
+  const title = input.title.trim();
+  if (type === "") return { error: "type must not be empty" };
+  if (title === "") return { error: "title must not be empty" };
   if (bundle.files.has(file)) {
     return { error: `'${file}' already exists`, exists: true };
   }
   const frontmatter = {
     // type and title are required and come first; frontmatter cannot
     // override them, and generated replaces any legacy timestamp.
-    type: input.type,
-    title: input.title,
+    type,
+    title,
     ...withoutKeys(input.frontmatter ?? {}, [
       "type",
       "title",
@@ -200,10 +204,9 @@ export function newDocument(
     ]),
     generated: { by: input.by, at: input.at },
   };
-  const text = serializeDocument(
-    frontmatter,
-    input.body ?? `\n# ${input.title}\n`,
-  );
+  // A heading is one line, whatever the title holds.
+  const heading = title.replace(/\s*\n\s*/g, " ");
+  const text = serializeDocument(frontmatter, input.body ?? `\n# ${heading}\n`);
   return {
     proposal: proposal(bundle, file, "", text, now),
     frontmatter,

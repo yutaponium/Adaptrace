@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { lstat, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import {
   basename,
   dirname,
@@ -270,8 +270,24 @@ function parseJobs(value: string | undefined): number {
 async function checkBundlePath(root: string, arg: string): Promise<void> {
   const file = conceptPath(arg);
   if (typeof file !== "string") return;
-  const first = file.split("/")[0] ?? "";
-  if (!file.includes("/") || (await isDirectory(join(root, first)))) return;
+  // loadBundle does not follow symbolic links to directories, and a file
+  // it did not list (another case, a link, a directory) is still taken.
+  const parts = file.split("/");
+  for (let i = 1; i <= parts.length; i++) {
+    const at = join(root, ...parts.slice(0, i));
+    const info = await lstat(at).catch(() => null);
+    if (info === null) break;
+    if (i === parts.length) {
+      throw new UsageError(`'${file}' already exists`);
+    }
+    if (info.isSymbolicLink()) {
+      throw new UsageError(
+        `'${file}' is under a symbolic link, which the bundle does not read`,
+      );
+    }
+  }
+  const first = parts[0] ?? "";
+  if (parts.length < 2 || (await isDirectory(join(root, first)))) return;
   const onDisk = relative(resolve(root), resolve(arg)).split(sep).join("/");
   if (
     onDisk === "" ||
@@ -284,10 +300,12 @@ async function checkBundlePath(root: string, arg: string): Promise<void> {
   const meant = onDisk.endsWith(".md") ? onDisk : `${onDisk}.md`;
   if (meant !== file) {
     throw new UsageError(
-      `'${arg}' is a bundle path ('${file}'); for the file it names from here, give '${meant}'`,
+      `'${arg}' is a bundle path ('${file}'); for the file it names from here, give '${meant}', or '/${file}' to keep it`,
     );
   }
 }
+
+const LIST_KEYS = ["tags", "participants"];
 
 // --set key=value, for new: values are strings, and a key given more than
 // once becomes a list. type, title and generated have their own options.
@@ -313,6 +331,11 @@ function parseSet(pairs: string[]): Record<string, unknown> {
         ? value
         : [...(Array.isArray(old) ? old : [old]), value],
     );
+  }
+  // Keys the schema defines as lists stay lists with one value.
+  for (const key of LIST_KEYS) {
+    const value = fm.get(key);
+    if (typeof value === "string") fm.set(key, [value]);
   }
   return Object.fromEntries(fm);
 }
@@ -1069,10 +1092,10 @@ export async function run(args: string[]): Promise<number> {
     if (command === "new") {
       const format = pickFormat(values.format, ["text", "json"]);
       if (dir === undefined) throw new UsageError("new needs a path");
-      const type = values.type?.trim();
-      if (!type) throw new UsageError("new needs --type");
-      const title = values.title?.trim();
-      if (!title) throw new UsageError("new needs --title");
+      const type = values.type;
+      if (type === undefined) throw new UsageError("new needs --type");
+      const title = values.title;
+      if (title === undefined) throw new UsageError("new needs --title");
       const frontmatter = parseSet(values.set ?? []);
       const bodyFile = values["body-file"];
       const body =
@@ -1104,12 +1127,17 @@ export async function run(args: string[]): Promise<number> {
         writeError = "the document would have errors";
       } else if (values.write) {
         const full = join(bundle.root, proposal.path);
+        let made: string | undefined;
         try {
-          await mkdir(dirname(full), { recursive: true });
+          made = await mkdir(dirname(full), { recursive: true });
           await writeFile(full, proposal.content, { flag: "wx" });
           proposal.written = true;
         } catch (e) {
           writeError = (e as Error).message;
+          // Leave no empty directory behind.
+          if (made !== undefined) {
+            await rm(made, { recursive: true, force: true }).catch(() => {});
+          }
         }
       }
       const result = {

@@ -335,3 +335,51 @@ test("new says to fix the errors first, not to add --write", async () => {
   ).toBe(1);
   expect(io.out()).toContain("tasks/b.md  (not written; fix the errors first)");
 });
+
+test("new refuses a path under a symbolic link, and lists for one participant", async () => {
+  const dir = await copy();
+  const outside = await mkdtemp(join(tmpdir(), "adaptrace-outside-"));
+  try {
+    const { symlink } = await import("node:fs/promises");
+    await symlink(outside, join(dir, "linked"));
+    const io = capture();
+    const base = ["--bundle", dir, "--type", "Task", "--title", "t"];
+    expect(await run(["new", "linked/q", ...base, "--write"])).toBe(2);
+    expect(io.err()).toContain("is under a symbolic link");
+    expect(
+      await run([
+        "new",
+        "communications/one",
+        "--bundle",
+        dir,
+        "--type",
+        "Communication",
+        "--title",
+        "  一人  ",
+        "--set",
+        "participants=sato",
+        "--format",
+        "json",
+      ]),
+    ).toBe(0);
+    const content = JSON.parse(io.out()).content as string;
+    expect(content).toContain("participants:\n  - sato\n");
+    expect(content).toContain("title: 一人\n");
+    expect(
+      await run([
+        "new",
+        "tasks/w",
+        "--bundle",
+        dir,
+        "--type",
+        "Task",
+        "--title",
+        "  ",
+      ]),
+    ).toBe(2);
+    expect(io.err()).toContain("title must not be empty");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+    await rm(outside, { recursive: true, force: true });
+  }
+});
