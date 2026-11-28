@@ -162,6 +162,21 @@ test("a live document with no dependency to or from a live one is an orphan", as
   ]);
 });
 
+test("a Stakeholder named in participants is not an orphan", async () => {
+  const bundle = withFiles(await loadBundle(ROOT), [
+    {
+      path: "communications/call.md",
+      text: "---\ntype: Communication\ntitle: Call\nparticipants: [/stakeholders/nobody.md, sato]\n---\n",
+    },
+  ]);
+  const orphans = health(bundle, buildGraph(bundle))
+    .filter((f) => f.code === "orphan")
+    .map((f) => f.file);
+  expect(orphans).not.toContain("stakeholders/nobody.md");
+  // The record itself derives nothing yet: health still suggests a link.
+  expect(orphans).toContain("communications/call.md");
+});
+
 test("health prints text and json, and exits 0", async () => {
   const log = spyOn(console, "log").mockImplementation(() => {});
   try {

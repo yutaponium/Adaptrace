@@ -1,6 +1,7 @@
 import { type Bundle, withFiles } from "./bundle";
 import { unifiedDiff } from "./diff";
 import { RECOMMENDED_KEYS } from "./schema";
+import { canonical } from "./spelling";
 import { type Issue, validate } from "./validate";
 
 export interface Proposal {
@@ -89,10 +90,14 @@ export function missingRecommended(
   path: string,
   frontmatter: Record<string, unknown>,
 ): Issue[] {
-  const type = frontmatter.type;
-  if (typeof type !== "string" || !Object.hasOwn(RECOMMENDED_KEYS, type)) {
-    return [];
-  }
+  const written = frontmatter.type;
+  if (typeof written !== "string") return [];
+  // "task" or "change-request" still gets the keys of its type; validate
+  // reports the spelling.
+  const type = Object.keys(RECOMMENDED_KEYS).find(
+    (t) => canonical(t) === canonical(written),
+  );
+  if (type === undefined) return [];
   const issues: Issue[] = [];
   for (const keys of RECOMMENDED_KEYS[type] ?? []) {
     if (keys.some((k) => present(frontmatter[k]))) continue;

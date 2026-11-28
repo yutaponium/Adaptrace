@@ -294,7 +294,7 @@ Shows suggestions for tidying the dependencies ([ADR-033](../../.adaptrace/decis
   - You may keep the dependency to make the direct relation explicit
 - For `orphan`, body links (references) do not count as dependencies. Dependencies with `deprecated` documents do not count either. However, these documents are not `orphan`
   - A document that replaced a `deprecated` document with `supersedes`, and a change request that points with `changes`
-  - A stakeholder document pointed to by `owner` or `requested_by` of a non-`deprecated` document. As in `meeting`, it is pointed to by a path starting with `/`, or by a name that matches the display name of exactly one document
+  - A stakeholder document pointed to by `owner`, `requested_by` or `participants` of a non-`deprecated` document. As in `meeting`, it is pointed to by a path starting with `/`, or by a name that matches the display name of exactly one document
 - Deadlocks and cycles are reported by `validate`. `health` does not report them
 - `--format` is `text` (default) or `json`. `json` is an array of `code`, `file`, `line` (the line of the key; absent for `orphan`) and `message`. `deprecated-target` and `redundant-dependency` add `kind` and `to`. `deprecated-target` adds `replacedBy`. `redundant-dependency` adds `via` (an array of `from`, `to`, `kind`)
 
@@ -615,12 +615,17 @@ In `propose_document`, `frontmatter` cannot override `type` or `title`.
 Reserved files (`index.md`, `log.md`) and paths outside the bundle are not accepted.
 Paths are used as is. `#` and `%` are treated as characters.
 
+`propose_update` rewrites only the lines of the given keys. Indented lines and list lines under a key are also part of the rewrite.
+A one-line mapping (`generated: { by, at }`) is rewritten as one line.
+Comments, blank lines, line endings (CRLF) and the BOM are kept as they are.
+The diff also shows whether there is a trailing newline (`\ No newline at end of file`).
+
 ### Recommended keys
 
 Each type has keys that a new document should have ([ADR-049](../../.adaptrace/decisions/adr-049-recommended-keys.md)).
 `propose_document` returns the missing ones in `missingRecommended`, as warnings with the code `missing-recommended`.
 `validate` does not check them. This keeps existing documents free of new warnings, and catches gaps when a record is made.
-Where a row lists several keys as alternatives, one of them is enough. An empty string or an empty list counts as missing. The values (such as the `state` value) are not checked.
+Keys joined by "or" or "one of" are alternatives: one of them is enough. Keys separated by commas are all needed. Case and separators in the type (`task`, `change-request`) do not matter. An empty string or an empty list counts as missing. The values (such as the `state` value) are not checked.
 
 | `type` | Recommended keys |
 | --- | --- |
@@ -633,8 +638,3 @@ Where a row lists several keys as alternatives, one of them is enough. An empty 
 | `Milestone` | `due` |
 | `Meeting` | `occurred_at`, `participants` |
 | `Communication` | `occurred_at`, `channel`, `participants` |
-
-`propose_update` rewrites only the lines of the given keys. Indented lines and list lines under a key are also part of the rewrite.
-A one-line mapping (`generated: { by, at }`) is rewritten as one line.
-Comments, blank lines, line endings (CRLF) and the BOM are kept as they are.
-The diff also shows whether there is a trailing newline (`\ No newline at end of file`).

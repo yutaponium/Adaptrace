@@ -6,8 +6,9 @@
 
 ### Added
 
-- 型 `Communication`：メール、電話、チャット、訪問など、会議以外のやり取りの記録（ADR-048）。キー `occurred_at`（日時）、`channel`（手段）、`participants`（参加者）を追加した。`occurred_at` と `participants` は `Meeting` でも使う。`validate` は `occurred_at` の形を確認する
-- `adaptrace init`：`communications/` のディレクトリと `index.md` を作るようにした
+- 型 `Communication`：メール、電話、チャット、訪問など、会議以外のやり取りの記録（ADR-048）。キー `occurred_at`（日時）、`channel`（手段）、`participants`（参加者）を追加した。`occurred_at` と `participants` は `Meeting` でも使う。`validate` は `occurred_at` の形を確認する。`received_at` と同じく、時刻とUTCオフセットが必要で、日付だけ（`2026-11-28`）は `invalid-datetime` の警告になる
+- `adaptrace health`：`participants` で指されたステークホルダーの文書を、孤立した文書（`orphan`）にしないようにした
+- `adaptrace init`：`communications/` のディレクトリと `index.md` を作るようにした。既存のバンドルで実行すると、`communications/index.md` だけを作り、ルートの `index.md` は変えない。目次へのリンクは、必要なら手で追加する
 - MCPの `propose_document`：新しい文書に、その型の推奨キーがなければ、`missingRecommended` に `missing-recommended` の警告として返すようにした（ADR-049）。例：`Task` の `state` と `owner`、`Change Request` の `received_at`、`requested_by`、`changes`、`state`。`validate` は調べない
 - `adaptrace validate`：依存関係のキーやスキーマのキーに近い綴りのキーを、`key-spelling` として警告するようにした（ADR-047）。`depend_on`、`dependsOn`、`derived-from`、`recieved_at` などは、そのままでは読まれず、依存関係なら `impact` や `stale` から漏れていた。`blocked_by`、`superseded_by` など、依存関係を相手の側から書いたキーには、どちらの文書に何を書くかを示す。MCPの `validate`、`propose_document`、`propose_update` の結果にも出る
 

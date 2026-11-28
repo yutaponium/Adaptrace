@@ -108,7 +108,8 @@ adaptrace init --title "Member Site"
 ├── decisions/index.md
 ├── tasks/index.md
 ├── risks/index.md
-└── meetings/index.md
+├── meetings/index.md
+└── communications/index.md
 ```
 
 If your project manages documents according to PMBOK, you can copy [the PMBOK document templates](../../examples/pmbok/README.md) instead of running `init`.

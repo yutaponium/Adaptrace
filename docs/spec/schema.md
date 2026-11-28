@@ -292,7 +292,7 @@ sources:
   - 直接の関係を明示するために、残してもかまいません
 - `orphan` では、本文のリンク（参照）は依存関係に数えません。`deprecated` の文書との依存関係も数えません。ただし、次の文書は `orphan` にしません
   - `deprecated` の文書を `supersedes` で置き換えた文書と、`changes` で指す変更要求
-  - `deprecated` でない文書の `owner` か `requested_by` で指されたステークホルダーの文書。`meeting` と同じく、`/` で始まるパスか、同じ表示名の文書が1つだけある名前で指します
+  - `deprecated` でない文書の `owner`、`requested_by`、`participants` のどれかで指されたステークホルダーの文書。`meeting` と同じく、`/` で始まるパスか、同じ表示名の文書が1つだけある名前で指します
 - デッドロックと循環依存は、`validate` が示します。`health` では示しません
 - `--format` は `text`（既定）と `json` です。`json` は、`code`、`file`、`line`（キーの行。`orphan` にはない）、`message` の配列です。`deprecated-target` と `redundant-dependency` には `kind` と `to`、`deprecated-target` には `replacedBy`、`redundant-dependency` には `via`（`from`、`to`、`kind` の配列）が付きます
 
@@ -613,12 +613,17 @@ stdioのMCPサーバーとして起動します（[ADR-012](../../.adaptrace/dec
 予約ファイル（`index.md`、`log.md`）と、バンドルの外のパスは受け付けません。
 パスはそのまま使い、`#` や `%` も文字として扱います。
 
+`propose_update` は、指定したキーの行だけを書き換えます。その下の字下げされた行やリストの行も、書き換えの対象に含みます。
+1行のマッピング（`generated: { by, at }`）は、1行のまま書き換えます。
+コメント、空行、改行コード（CRLF）、BOMはそのまま残します。
+差分は、末尾の改行の有無も示します（`\ No newline at end of file`）。
+
 ### 推奨キー
 
 新しい文書を作るときに書くべきキーを、型ごとに決めています（[ADR-049](../../.adaptrace/decisions/adr-049-recommended-keys.md)）。
 `propose_document` は、ないキーを `missingRecommended` に、コード `missing-recommended` の警告として返します。
 `validate` は調べません。既存の文書に警告を増やさず、記録するときの漏れを防ぐためです。
-1行に複数のキーがある型は、どれか1つがあればよいです。空の文字列と空のリストは、ないものとみなします。値の正しさ（`state` の値など）は調べません。
+表で「か」「のどれか」でつないだキーは、どれか1つがあればよいです。読点で区切ったキーは、すべて必要です。型の大文字・小文字と区切りの違い（`task`、`change-request`）は区別しません。空の文字列と空のリストは、ないものとみなします。値の正しさ（`state` の値など）は調べません。
 
 | `type` | 推奨キー |
 | --- | --- |
@@ -631,9 +636,3 @@ stdioのMCPサーバーとして起動します（[ADR-012](../../.adaptrace/dec
 | `Milestone` | `due` |
 | `Meeting` | `occurred_at`、`participants` |
 | `Communication` | `occurred_at`、`channel`、`participants` |
-
-`propose_update` は、指定したキーの行だけを書き換えます。その下の字下げされた行やリストの行も、書き換えの対象に含みます。
-1行のマッピング（`generated: { by, at }`）は、1行のまま書き換えます。
-コメント、空行、改行コード（CRLF）、BOMはそのまま残します。
-差分は、末尾の改行の有無も示します（`\ No newline at end of file`）。
-

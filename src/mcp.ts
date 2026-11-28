@@ -518,7 +518,7 @@ export function createServer(options: McpOptions): McpServer {
     {
       title: "Health of the dependencies",
       description:
-        "Suggestions to tidy the dependencies, none of them errors: live documents that still point at a deprecated one, supersedes and changes left out (deprecated-target, with replacedBy: the live documents that supersede it), propagating dependencies already reached through a longer path of the same key over live documents, or listed twice (redundant-dependency, with via), and live documents with no dependency to or from another live one, except replacements of deprecated ones and Stakeholders named in owner or requested_by (orphan). Show each to a person; change nothing without their approval.",
+        "Suggestions to tidy the dependencies, none of them errors: live documents that still point at a deprecated one, supersedes and changes left out (deprecated-target, with replacedBy: the live documents that supersede it), propagating dependencies already reached through a longer path of the same key over live documents, or listed twice (redundant-dependency, with via), and live documents with no dependency to or from another live one, except replacements of deprecated ones and Stakeholders named in owner, requested_by or participants (orphan). Show each to a person; change nothing without their approval.",
       annotations: READ_ONLY,
     },
     async () => {

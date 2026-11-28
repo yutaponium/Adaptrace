@@ -106,7 +106,8 @@ adaptrace init --title "会員サイト"
 ├── decisions/index.md
 ├── tasks/index.md
 ├── risks/index.md
-└── meetings/index.md
+├── meetings/index.md
+└── communications/index.md
 ```
 
 PMBOKに沿って文書を管理しているプロジェクトでは、`init` の代わりに、[PMBOKの文書のテンプレート](../../examples/pmbok/README.md) をコピーしても構いません。

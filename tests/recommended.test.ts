@@ -35,6 +35,14 @@ test("one of the alternatives is enough; empty values do not count", () => {
   ]);
 });
 
+test("a type written in another case still gets its keys", () => {
+  expect(codes({ type: "change-request", state: "proposed" })).toEqual([
+    "no 'received_at': recommended for a new Change Request",
+    "no 'requested_by': recommended for a new Change Request",
+    "no 'changes': recommended for a new Change Request",
+  ]);
+});
+
 test("types without recommended keys, and odd types, pass", () => {
   expect(codes({ type: "Stakeholder" })).toEqual([]);
   expect(codes({ type: "constructor" })).toEqual([]);
