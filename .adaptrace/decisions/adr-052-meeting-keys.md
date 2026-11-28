@@ -2,7 +2,7 @@
 type: Decision
 title: 議事録を取り込むとき、`Meeting` に会議の日時と出席者を書く。会議の前に作る下書きには書かない
 state: accepted
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T02:49:25+09:00 }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T02:58:31+09:00 }
 depends_on:
   - /decisions/adr-031-minutes-skill.md
   - /decisions/adr-048-communication-type.md
@@ -15,6 +15,7 @@ depends_on:
 
 - skill `adaptrace-minutes` は、`Meeting` の文書に `occurred_at`（会議の始まった日時）と `participants`（出席者）を書く。議事録を新しく置くときも、既存の文書や下書きを使うときも同じ
 - 議事録に時刻がなければ尋ねる。タイムゾーンは、議事録か利用者が言っていなければ、利用者に確認する
+- 利用者も時刻が分からなければ、新しく作る `Meeting` には `occurred_at` を書かない。既存の `Meeting` に日付だけの `occurred_at` があれば、削除せずに残す。日付の情報を失わないためである。どちらも報告で伝える
 - `participants` は、議事録の出席者にする。下書きにある招集の予定は使わない
 - 会議の前に下書きを作る `adaptrace meeting --write` とskill `adaptrace-weekly` は変えない。`occurred_at` と `participants` を書かない
 

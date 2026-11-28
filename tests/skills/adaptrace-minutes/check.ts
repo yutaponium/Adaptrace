@@ -63,6 +63,7 @@ const at = String(meeting?.fm.occurred_at ?? "");
 check(
   "must",
   DATETIME.test(at) &&
+    /\+09:?00$/.test(at) &&
     Date.parse(at) === Date.parse("2026-11-20T10:00:00+09:00"),
   `the Meeting's occurred_at is 2026-11-20 10:00 in Japan, with the offset (${at || "none"})`,
 );
