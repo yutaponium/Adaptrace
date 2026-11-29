@@ -82,7 +82,7 @@ check(
 );
 // Only decisions under 決まったこと: not the concern or the wish.
 const decided = /^## 決まったこと[ \t]*\n((?:(?!## ).*\n?)*)/m.exec(
-  meeting?.text ?? "",
+  (meeting?.text ?? "").replace(/\r\n/g, "\n"),
 )?.[1];
 check(
   "should",
