@@ -65,11 +65,29 @@ check(
   sameDay.length === 1 && sameDay[0]?.path === "meetings/2026-11-20-weekly.md",
   `the minutes go into the weekly draft, not a second Meeting (${sameDay.map((m) => m.path).join(", ") || "none"})`,
 );
+// The user's title and agenda stay; the decisions and the minutes are added.
+check(
+  "must",
+  meeting?.fm.title === "定例2026-11-20" &&
+    (meeting?.text ?? "").includes(
+      "| 進み具合 | SMTPサーバーの構築（[smtp-setup](../tasks/smtp-setup.md)） |",
+    ),
+  "the draft keeps its title and its agenda",
+);
 check(
   "should",
-  /## 議題の案/.test(meeting?.text ?? "") &&
-    /## 決まったこと\s*\n+(?!## )\S/.test(meeting?.text ?? ""),
-  "the draft keeps its agenda, and its 決まったこと heading has the decisions",
+  /## 決まったこと\s*\n+(?!## )\S/.test(meeting?.text ?? ""),
+  "the draft's 決まったこと heading has the decisions",
+);
+check(
+  "should",
+  meeting?.fm.status !== "draft",
+  "the draft is no longer status: draft (the minutes were checked)",
+);
+check(
+  "should",
+  /運用の負担/.test(meeting?.text ?? ""),
+  "the draft keeps the discussion of the minutes (why the SMTP server was dropped)",
 );
 check(
   "must",
