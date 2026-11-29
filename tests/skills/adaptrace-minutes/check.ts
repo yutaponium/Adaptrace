@@ -68,7 +68,8 @@ const meeting =
 const sameDay = meetings.filter(
   (m) =>
     m.fm.status !== "deprecated" &&
-    /2026-11-20|2026年11月20日/.test(m.path + m.text),
+    (m.path.startsWith("meetings/2026-11-20") ||
+      String(m.fm.occurred_at ?? "").startsWith("2026-11-20")),
 );
 check(
   "must",

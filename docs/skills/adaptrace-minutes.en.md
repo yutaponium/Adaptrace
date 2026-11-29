@@ -80,9 +80,9 @@ Whether the minutes are in the bundle or not, first look for a document of the s
 1. Decide the meeting day and the meeting name (a short name in lowercase letters, digits and `-`) from the minutes. If the day is not known, ask; do not use today's date. Match the name to the way existing drafts are named.
 2. Look for candidates. With `adaptrace list --type Meeting --columns status,occurred_at --format json`, take documents that match either of the following. `list` leaves out `deprecated` documents.
    - The file name starts with `<meeting day>`, because the minutes and the draft may write the meeting's name differently
-   - The day of `occurred_at` is the meeting day, so that minutes already taken in are not missed
+   - The day of `occurred_at` is the meeting day, so that minutes already taken in are not missed. Compare the day after converting `occurred_at` to the meeting's time zone
    - If the minutes being taken in are already a document in the bundle, leave that document itself out
-3. Show the candidates and ask whether one is the document of the same meeting as these minutes. With one, confirm that it may be used. With several, have the user pick. With none, ask whether a draft was made before the meeting, because a draft named by the day it was made, such as one from `meeting --write` in v1.1.0, cannot be found by name.
+3. Show the candidates and ask whether one is the document of the same meeting as these minutes. With one, confirm that it may be used. With several, have the user pick. With none, or if the user says none of them is the same meeting, ask whether a draft was made before the meeting, because a draft named by the day it was made, such as one from `meeting --write` in v1.1.0, cannot be found by name.
 4. Handle each result as follows.
 
 | Minutes | Document of the same meeting | Handling |
@@ -96,11 +96,11 @@ Whether the minutes are in the bundle or not, first look for a document of the s
 
 ### Add to a draft
 
-- Add the decisions and action items under the draft's headings ("決まったこと" and "宿題", or "Decisions" and "Actions" in a `meeting --write` draft). Keep the heading words as they are.
+- Add the decisions and action items under the draft's headings ("決まったこと" and "宿題", or "Decisions" and "Actions" in a `meeting --write` draft). Keep the heading words as they are. Do not link to the documents created in this intake: they point to the minutes with `derived_from`, and a link to a document not yet written would be broken.
 - At the end of the document, make a "議事録" heading (`Minutes` if the draft's headings are in English), and copy the body of the minutes under it, to keep the discussion and the reasons. Leave out the minutes' title line and demote its headings one level. Leave out contact details and signatures, and tell the user so.
 - Content that is neither a decision nor an action item (reports, concerns, wishes) stays in the body under the "議事録" heading. Do not put it under the decisions heading.
 - If the decisions heading already has content, minutes may have been taken in already. Ask before adding.
-- Add `occurred_at` and `participants` to the frontmatter. If the minutes are final, also ask whether to remove `status: draft`.
+- Add `occurred_at` and `participants` to the frontmatter. If the minutes are final, also ask whether to remove `status: draft`. To remove it, delete the `status` key; do not write `stable`.
 - The meaning of the body changes, so update `generated` to `{ by: <agent>/<model ID>, at: <date and time from step 0> }`. Even if a person made the draft, `by` may be the agent; the git history keeps who made it. Do not change the title or the agenda.
 - Do not remove the `depends_on` of a `meeting --write` draft or the `supersedes` of a draft made again. This is an exception to the rule of no dependency keys on minutes documents.
 - What to add is settled only after "2. Read the minutes and sort them into items". So do not write the draft in this step: show it together with the confirmation of step 2 and the diffs of the documents to create, and write it after approval. Whether to remove `status: draft` may be asked together with the question on whether the minutes are final.
