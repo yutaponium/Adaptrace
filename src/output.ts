@@ -21,6 +21,7 @@ import { type Assessment, fence } from "./llm";
 import type { MeetingResult } from "./meeting";
 import type { ProgressReport, ProgressStatus } from "./progress";
 import type { Proposal } from "./propose";
+import type { SupersedePlan } from "./supersede";
 import type { Issue } from "./validate";
 
 export function formatIssues(issues: Issue[], bundle: Bundle): string {
@@ -1295,4 +1296,103 @@ export function formatNew(
     lines.push("", `Not written: ${result.writeError}`);
   }
   return lines.join("\n");
+}
+
+export interface SupersedeResult {
+  plan: SupersedePlan;
+  // One per change, in the same order.
+  diffs: string[];
+  newIssues: Issue[];
+  written: string[];
+  writeError: string | null;
+}
+
+export function supersedeToJson(result: SupersedeResult) {
+  const { plan } = result;
+  return {
+    old: plan.old,
+    new: plan.new,
+    changes: plan.changes.map((c, n) => ({
+      path: c.path,
+      written: result.written.includes(c.path),
+      relinked: c.relinked,
+      inherited: c.inherited,
+      dropped: c.dropped,
+      addedSupersedes: c.addedSupersedes,
+      deprecated: c.deprecated,
+      diff: result.diffs[n] ?? "",
+    })),
+    review: plan.review,
+    requests: plan.requests,
+    newIssues: result.newIssues,
+    writeError: result.writeError,
+  };
+}
+
+export function formatSupersede(
+  result: SupersedeResult,
+  write: boolean,
+  errors: boolean,
+): string {
+  const { plan } = result;
+  const state =
+    result.written.length === plan.changes.length && plan.changes.length > 0
+      ? "written"
+      : write
+        ? "not written"
+        : errors
+          ? "not written; fix the errors first"
+          : "not written; --write applies them";
+  if (plan.changes.length === 0) {
+    return `${plan.new} already supersedes ${plan.old}, and nothing points at ${plan.old}. Nothing to change.`;
+  }
+  const lines = [`${plan.new} supersedes ${plan.old}  (${state})`, ""];
+  plan.changes.forEach((c, n) => {
+    const done = result.written.includes(c.path) ? "  (written)" : "";
+    lines.push(`${c.path}${done}`);
+    if (c.addedSupersedes) lines.push(`  supersedes /${plan.old}`);
+    for (const i of c.inherited) {
+      lines.push(`  takes over ${i.key} ${i.to}`);
+    }
+    for (const d of c.dropped) {
+      lines.push(
+        `  drops ${d.key} ${d.from} (supersedes records the link now)`,
+      );
+    }
+    if (c.deprecated) lines.push("  status: deprecated");
+    for (const r of c.relinked) {
+      lines.push(`  ${r.key}: ${r.from} -> ${r.to}`);
+    }
+    if (!write) {
+      lines.push(...(result.diffs[n] ?? "").split("\n").map((l) => `    ${l}`));
+    }
+    lines.push("");
+  });
+  if (plan.review.length > 0) {
+    lines.push(
+      `To review: written for ${plan.old}, now pointing at ${plan.new}. Update each, or mark the work no longer needed as deprecated`,
+      ...plan.review.map((p) => `  ${p}`),
+      "",
+    );
+  }
+  if (plan.requests.length > 0) {
+    lines.push(
+      `Change requests that name ${plan.old} in changes (left as they are; decide them by hand)`,
+      ...plan.requests.map((p) => `  ${p}`),
+      "",
+    );
+  }
+  if (result.newIssues.length > 0) {
+    lines.push(
+      "New issues",
+      ...result.newIssues.map(
+        (i) => `  ${i.severity.padEnd(7)} ${i.file}  ${i.message}  [${i.code}]`,
+      ),
+      "",
+    );
+  }
+  if (result.writeError !== null) {
+    lines.push(`Not written: ${result.writeError}`);
+  }
+  return lines.join("\n").trimEnd();
 }

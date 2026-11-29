@@ -280,20 +280,21 @@ depends_on: /requirements/mfa.md
 
 Mark the old Decision with `status: deprecated`. Its history is kept, and it drops out of the `impact` and `stale` lists.
 
-However, documents that pointed to the old Decision with `depends_on` are not moved to the new Decision automatically.
-Before replacing it, run `impact` on the old Decision to find the documents to relink.
+Documents that pointed to the old Decision also need to point to the new one. `supersede` does all of this at once.
 
 ```bash
-adaptrace impact decisions/auth-provider.md
+adaptrace supersede decisions/auth-provider.md decisions/auth-provider-y.md
 ```
 
-```text
-Direct (2)
-  risks/idp-lockin.md  depends_on  ...
-  tasks/mfa-login.md  depends_on  ...
-```
+- It writes `supersedes` in the new Decision, which takes over the requirements the old Decision satisfied and its other dependencies
+- It marks the old Decision with `status: deprecated`
+- It moves the documents that pointed to the old Decision to the new one, and lists them under "To review"
 
-For these two documents, change the target to the new Decision and review their content as well.
+At first it only shows the changes. Check them, then run it again with `--write` to write them.
+
+The moved documents were written for the old Decision. Review their content and update it for the new Decision. Mark work that is no longer needed (the contract with IdP-X, for example) as `status: deprecated` to stop it.
+
+If only part of a decision changes, do not replace it. Update the old Decision and write the history in its body.
 
 If you use Claude Code, the skill `adaptrace-supersede` lets you do this work in a conversation. A skill is a file that teaches Claude Code the steps of a task.
 

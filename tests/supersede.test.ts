@@ -1,0 +1,288 @@
+import { afterEach, expect, mock, spyOn, test } from "bun:test";
+import { cp, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { run } from "../src/cli";
+
+const FIXTURE = "tests/fixtures/supersede";
+
+afterEach(() => {
+  mock.restore();
+});
+
+async function copy(): Promise<string> {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-supersede-"));
+  await cp(FIXTURE, dir, { recursive: true });
+  return dir;
+}
+
+function capture() {
+  const log = spyOn(console, "log").mockImplementation(() => {});
+  const error = spyOn(console, "error").mockImplementation(() => {});
+  return {
+    out: () => log.mock.calls.map((c) => String(c[0])).join("\n"),
+    err: () => error.mock.calls.map((c) => String(c[0])).join("\n"),
+  };
+}
+
+const read = (dir: string, path: string) => readFile(join(dir, path), "utf8");
+
+test("supersede shows the changes and writes nothing", async () => {
+  const dir = await copy();
+  const before = await read(dir, "tasks/sender.md");
+  const io = capture();
+  const code = await run([
+    "supersede",
+    "decisions/mail.md",
+    "decisions/sns.md",
+    "--bundle",
+    dir,
+  ]);
+  expect(code).toBe(0);
+  const out = io.out();
+  expect(out).toContain(
+    "decisions/sns.md supersedes decisions/mail.md  (not written; --write applies them)",
+  );
+  expect(out).toContain("  takes over satisfies /requirements/notify.md");
+  expect(out).toContain(
+    "  depends_on: ../decisions/mail.md -> /decisions/sns.md",
+  );
+  expect(out).toContain("  status: deprecated");
+  expect(out).toMatch(
+    /To review: [^\n]*\n {2}acceptance\/mail.md\n {2}tasks\/account.md\n {2}tasks\/sender.md\n/,
+  );
+  expect(out).toContain("Change requests that name decisions/mail.md");
+  expect(out).toContain("  change-requests/cr-1.md");
+  expect(await read(dir, "tasks/sender.md")).toBe(before);
+});
+
+test("supersede --write moves the links, takes over the old keys and deprecates the old one", async () => {
+  const dir = await copy();
+  const untouched = await Promise.all(
+    ["tasks/old.md", "change-requests/cr-1.md", "decisions/sms.md"].map((p) =>
+      read(dir, p),
+    ),
+  );
+  capture();
+  const code = await run([
+    "supersede",
+    "/decisions/mail.md",
+    "decisions/sns",
+    "--bundle",
+    dir,
+    "--write",
+  ]);
+  expect(code).toBe(0);
+  // The new one: supersedes, what the old one satisfied and depended on
+  // (relative paths written as bundle paths), and no link to the old one
+  // other than supersedes. generated stays.
+  expect(await read(dir, "decisions/sns.md")).toBe(`---
+type: Decision
+title: Send all notices with Amazon SNS
+state: accepted
+# why it came about
+generated: { by: human:sato, at: 2026-11-20T10:00:00+09:00 }
+depends_on: /requirements/notify.md
+satisfies: /requirements/notify.md
+supersedes: /decisions/mail.md
+---
+
+# Send all notices with Amazon SNS
+`);
+  // Lists keep their other entries and comments; scalars stay scalars.
+  expect(await read(dir, "tasks/sender.md")).toContain(
+    "# the decisions it follows\ndepends_on:\n  - /decisions/sns.md\n  - /decisions/sms.md\n",
+  );
+  expect(await read(dir, "tasks/account.md")).toContain(
+    "depends_on: /decisions/sns.md\n",
+  );
+  expect(await read(dir, "acceptance/mail.md")).toContain(
+    "derived_from: /decisions/sns.md\n",
+  );
+  const old = await read(dir, "decisions/mail.md");
+  expect(old).toContain("status: deprecated\n");
+  expect(old).toContain("satisfies: /requirements/notify.md\n");
+  // Deprecated documents, change requests and other documents stay.
+  expect(
+    await Promise.all(
+      ["tasks/old.md", "change-requests/cr-1.md", "decisions/sms.md"].map((p) =>
+        read(dir, p),
+      ),
+    ),
+  ).toEqual(untouched);
+
+  // The moved documents are older than the new one: stale lists them.
+  mock.restore();
+  const io = capture();
+  await run(["stale", dir]);
+  for (const p of [
+    "acceptance/mail.md",
+    "tasks/account.md",
+    "tasks/sender.md",
+  ]) {
+    expect(io.out()).toContain(`${p}  updated`);
+  }
+  // And nothing is left pointing at the old one.
+  mock.restore();
+  const health = capture();
+  await run(["health", dir]);
+  expect(health.out()).not.toContain("deprecated-target");
+});
+
+test("supersede with one new document for two old ones writes it once", async () => {
+  const dir = await copy();
+  capture();
+  for (const old of ["decisions/mail.md", "decisions/sms.md"]) {
+    expect(
+      await run([
+        "supersede",
+        old,
+        "decisions/sns.md",
+        "--bundle",
+        dir,
+        "--write",
+      ]),
+    ).toBe(0);
+  }
+  expect(await read(dir, "tasks/sender.md")).toContain(
+    "depends_on:\n  - /decisions/sns.md\ngenerated:",
+  );
+  expect(await read(dir, "decisions/sns.md")).toContain(
+    "supersedes:\n  - /decisions/mail.md\n  - /decisions/sms.md\n",
+  );
+  // Run again: nothing left to do.
+  mock.restore();
+  const io = capture();
+  expect(
+    await run([
+      "supersede",
+      "decisions/sms.md",
+      "decisions/sns.md",
+      "--bundle",
+      dir,
+    ]),
+  ).toBe(0);
+  expect(io.out()).toContain("Nothing to change.");
+});
+
+test("supersede takes over blocks, and blocks alone is not a review", async () => {
+  const dir = await copy();
+  capture();
+  expect(
+    await run([
+      "supersede",
+      "decisions/gate.md",
+      "decisions/sms.md",
+      "--bundle",
+      dir,
+      "--write",
+    ]),
+  ).toBe(0);
+  expect(await read(dir, "decisions/sms.md")).toContain(
+    "blocks: /tasks/setup.md\nsupersedes: /decisions/gate.md\n",
+  );
+  mock.restore();
+  const io = capture();
+  await run([
+    "supersede",
+    "decisions/gate.md",
+    "decisions/sms.md",
+    "--bundle",
+    dir,
+    "--format",
+    "json",
+  ]);
+  const json = JSON.parse(io.out());
+  expect(json.changes).toEqual([]);
+  expect(json.review).toEqual([]);
+});
+
+test("supersede --format json lists the changes", async () => {
+  const io = capture();
+  const code = await run([
+    "supersede",
+    "decisions/mail.md",
+    "decisions/sns.md",
+    "--bundle",
+    FIXTURE,
+    "--format",
+    "json",
+  ]);
+  expect(code).toBe(0);
+  const json = JSON.parse(io.out());
+  expect(json.old).toBe("decisions/mail.md");
+  expect(json.new).toBe("decisions/sns.md");
+  expect(json.changes.map((c: { path: string }) => c.path)).toEqual([
+    "decisions/sns.md",
+    "acceptance/mail.md",
+    "tasks/account.md",
+    "tasks/sender.md",
+    "decisions/mail.md",
+  ]);
+  const sns = json.changes[0];
+  expect(sns.addedSupersedes).toBe(true);
+  expect(sns.dropped).toEqual([
+    { key: "derived_from", from: "/decisions/mail.md" },
+  ]);
+  expect(json.changes[2].relinked).toEqual([
+    {
+      key: "depends_on",
+      from: "../decisions/mail.md",
+      to: "/decisions/sns.md",
+    },
+  ]);
+  expect(json.changes.at(-1).deprecated).toBe(true);
+  expect(json.requests).toEqual(["change-requests/cr-1.md"]);
+  expect(json.writeError).toBeNull();
+});
+
+test("supersede --write refuses changes that would add errors", async () => {
+  const dir = await copy();
+  // Taking over depends_on /requirements/notify.md would close a cycle.
+  await writeFile(
+    join(dir, "requirements/notify.md"),
+    `---
+type: Requirement
+title: Notify users
+depends_on: /decisions/sns.md
+generated: { by: human:sato, at: 2026-11-01T10:00:00+09:00 }
+---
+
+# Notify users
+`,
+  );
+  const before = await read(dir, "decisions/sns.md");
+  const io = capture();
+  const code = await run([
+    "supersede",
+    "decisions/mail.md",
+    "decisions/sns.md",
+    "--bundle",
+    dir,
+    "--write",
+  ]);
+  expect(code).toBe(1);
+  expect(io.out()).toContain("Not written: the changes would have errors");
+  expect(io.out()).toContain("[dependency-cycle]");
+  expect(await read(dir, "decisions/sns.md")).toBe(before);
+});
+
+test("supersede rejects the same document, a missing one and a deprecated new one", async () => {
+  const cases: [string[], string][] = [
+    [["decisions/mail.md", "decisions/mail.md"], "are the same"],
+    [
+      ["decisions/mail.md", "decisions/none.md"],
+      "'decisions/none.md' is not a document",
+    ],
+    [["decisions/sns.md", "tasks/old.md"], "tasks/old.md is deprecated"],
+    [["decisions/mail.md"], "needs the old and the new document"],
+    [["decisions/mail.md", "decisions/sns.md", "x"], "unexpected argument 'x'"],
+  ];
+  for (const [args, message] of cases) {
+    const io = capture();
+    const code = await run(["supersede", ...args, "--bundle", FIXTURE]);
+    expect(code).toBe(2);
+    expect(io.err()).toContain(message);
+    mock.restore();
+  }
+});

@@ -593,6 +593,32 @@ adaptrace new communications/2026-11-27-call --type Communication --title "顧�
 
 バンドルにエラーが出るとき、または書き込めなかったとき、終了コードは1です。
 
+## 判断の置き換え（`adaptrace supersede <古い文書> <新しい文書>`）
+
+古い文書を新しい文書で置き換えます（[ADR-053](../../.adaptrace/decisions/adr-053-supersede-command.md)）。古い判断をやめて新しい判断にする、二者択一の置き換えに使います。判断の一部を変えるだけなら、古い文書を更新してください。
+
+```bash
+adaptrace supersede decisions/adr-0001-sendgrid.md decisions/adr-0002-ses.md
+```
+
+変更は次のとおりです。
+
+- 新しい文書：`supersedes` に古い文書を追加します。古い文書の `satisfies`、`depends_on`、`blocks` を引き継ぎます。すでに同じ文書を指していれば、2度は書きません。新しい文書が `supersedes` 以外のキーで古い文書を指していれば、そのキーから削除します
+- 古い文書：`status: deprecated` にします。ほかのキーと本文は変えません
+- 古い文書を指す文書：`deprecated` でない文書の `depends_on`、`derived_from`、`satisfies`、`blocks` が古い文書を指していれば、新しい文書のバンドル絶対パスに付け替えます。すでに新しい文書も指していれば、古い文書を削除するだけにします
+- `supersedes` と `changes` は付け替えません。`changes` で古い文書を指す、`deprecated` でない文書は、「Change requests」に示します。扱いは人が決めます
+
+その他の決まりは、次のとおりです。
+
+- どの文書の `generated` も変えません。`depends_on`、`derived_from`、`satisfies` を付け替えた文書は、「To review」に示します。新しい文書より古ければ、`stale` も見直しの対象として示します。要らなくなった作業は、見直しの中で `status: deprecated` にしてください
+- 変更しない行（コメント、ほかのキー）は、そのまま残します。1つの値で書かれたキーは、付け替えた後も1つの値で書きます
+- 古い文書と新しい文書は、`impact` と同じく、バンドルの中のパスか、今のディレクトリから見たパスで渡します。同じ文書、見つからない文書、`deprecated` の新しい文書は、使い方の誤り（終了コード2）です
+- 既定では表示するだけです。`--write` を付けると書き込みます。古い文書は最後に書きます。途中で書き込みに失敗しても、古い文書は `deprecated` にならないので、もう一度実行すれば残りを書き込めます
+- 変更によってバンドルに `validate` のエラーが出るなら、`--write` を付けても書き込みません。引き継いだ `depends_on` で循環ができる場合などです
+- `--format json`：`old`、`new`、`changes`（文書ごとの `path`、`written`、`relinked`、`inherited`、`dropped`、`addedSupersedes`、`deprecated`、`diff`）、`review`、`requests`、`newIssues`、`writeError`
+
+バンドルにエラーが出るとき、または書き込めなかったとき、終了コードは1です。
+
 ## MCPサーバー（`adaptrace mcp [bundle]`）
 
 stdioのMCPサーバーとして起動します（[ADR-012](../../.adaptrace/decisions/adr-012-mcp-server.md)）。

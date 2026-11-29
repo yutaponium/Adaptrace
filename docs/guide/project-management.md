@@ -278,20 +278,21 @@ depends_on: /requirements/mfa.md
 
 古いDecisionには、`status: deprecated` を付けます。経緯が残り、`impact` と `stale` の一覧からは外れます。
 
-ただし、古いDecisionを `depends_on` で指していた文書は、自動では新しいDecisionに付け替わりません。
-置き換える前に、古いDecisionについて `impact` を実行し、付け替える文書を洗い出します。
+古いDecisionを指していた文書も、新しいDecisionに付け替える必要があります。`supersede` を使うと、これらをまとめて行えます。
 
 ```bash
-adaptrace impact decisions/auth-provider.md
+adaptrace supersede decisions/auth-provider.md decisions/auth-provider-y.md
 ```
 
-```text
-Direct (2)
-  risks/idp-lockin.md  depends_on  ...
-  tasks/mfa-login.md  depends_on  ...
-```
+- 新しいDecisionに `supersedes` を書き、古いDecisionが満たしていた要件などを引き継ぎます
+- 古いDecisionに `status: deprecated` を付けます
+- 古いDecisionを指していた文書を、新しいDecisionに付け替えます。付け替えた文書は「To review」に示します
 
-この2つの文書について、依存先を新しいDecisionに修正し、内容も見直します。
+最初は変更の一覧を表示するだけです。内容を確認してから、`--write` を付けて書き込みます。
+
+付け替えた文書は、古いDecisionを前提に書かれています。内容を見直し、新しいDecisionに合わせて修正します。要らなくなった作業（たとえば、IdP-Xの契約の手続き）は、`status: deprecated` にして中止します。
+
+判断の一部を変えるだけなら、置き換えずに、古いDecisionを更新して、本文に経緯を書いてください。
 
 Claude Codeを使っている場合は、skill `adaptrace-supersede` で、この作業を対話しながら進められます。skillは、Claude Codeに作業の手順を教えるファイルです。
 

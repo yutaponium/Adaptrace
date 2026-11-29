@@ -1,0 +1,232 @@
+import type { Bundle } from "./bundle";
+import { editFrontmatter } from "./frontmatter";
+import { conceptAt, dependencyTargets } from "./graph";
+import { resolvePath } from "./links";
+
+// The keys moved from the old document to the new one in the documents
+// that point at it (ADR-053). supersedes is the record of earlier
+// replacements, and changes is a change request's own decision, so neither
+// is moved.
+export const RELINKED_KEYS = [
+  "depends_on",
+  "derived_from",
+  "satisfies",
+  "blocks",
+] as const;
+
+// The keys of the old document that the new one takes over: what it was
+// for. derived_from is where it came from, which the new one has its own of.
+export const INHERITED_KEYS = ["satisfies", "depends_on", "blocks"] as const;
+
+export interface Relink {
+  key: string;
+  // The value written before, and the bundle path it becomes.
+  from: string;
+  to: string;
+}
+
+export interface SupersedeChange {
+  path: string;
+  before: string;
+  text: string;
+  // What changed, for the report.
+  relinked: Relink[];
+  inherited: { key: string; to: string }[];
+  dropped: { key: string; from: string }[];
+  addedSupersedes: boolean;
+  deprecated: boolean;
+}
+
+export interface SupersedePlan {
+  old: string;
+  new: string;
+  changes: SupersedeChange[];
+  // Documents now pointing at the new one through a key that marks them for
+  // review when it changes: their content was written for the old one.
+  review: string[];
+  // Live documents that name the old one in changes: left as they are.
+  requests: string[];
+}
+
+// Where a dependency value points, as a concept path, or null.
+function target(bundle: Bundle, value: string, from: string): string | null {
+  const resolved = resolvePath(value, from);
+  return resolved === null ? null : conceptAt(bundle, resolved);
+}
+
+// The value written from another document: the bundle path of a concept, or
+// the absolute form of a path that does not resolve, so it reads the same.
+function absolute(bundle: Bundle, value: string, from: string): string | null {
+  const resolved = resolvePath(value, from);
+  if (resolved === null) return null;
+  return `/${conceptAt(bundle, resolved) ?? resolved}`;
+}
+
+function same(written: unknown, value: string[]): unknown {
+  // A single value stays a scalar if it was written as one, or is new.
+  const scalar =
+    written === undefined || written === null || typeof written === "string";
+  return scalar && value.length === 1 ? value[0] : value;
+}
+
+// Replaces `oldPath` with `newPath` (ADR-053): the new document supersedes
+// the old one and takes over what it satisfied, depended on and blocked;
+// the old one becomes deprecated; live documents that depended on it, were
+// derived from it, satisfied it or were blocked by it point at the new one
+// instead. generated is left as it is: no body changes, and the new
+// document being newer marks the moved documents for review in stale.
+export function planSupersede(
+  bundle: Bundle,
+  oldPath: string,
+  newPath: string,
+  read: (path: string) => string,
+): SupersedePlan | { error: string } {
+  if (oldPath === newPath) {
+    return { error: "the old and the new document are the same" };
+  }
+  const oldDoc = bundle.concepts.get(oldPath);
+  const newDoc = bundle.concepts.get(newPath);
+  if (oldDoc === undefined || newDoc === undefined) {
+    return { error: "both documents must be in the bundle" };
+  }
+  if (newDoc.frontmatter.status === "deprecated") {
+    return { error: `${newPath} is deprecated` };
+  }
+  const newValue = `/${newPath}`;
+  const changes: SupersedeChange[] = [];
+  const review: string[] = [];
+  const requests: string[] = [];
+
+  // The new document.
+  {
+    const fm = newDoc.frontmatter;
+    const set: Record<string, unknown> = {};
+    const inherited: { key: string; to: string }[] = [];
+    const dropped: { key: string; from: string }[] = [];
+    for (const key of RELINKED_KEYS) {
+      const written = dependencyTargets(fm[key]);
+      if (written === null) continue;
+      // Pointing at the old document would point at itself once moved.
+      const kept = written.filter(
+        (v) => target(bundle, v, newPath) !== oldPath,
+      );
+      for (const v of written) {
+        if (!kept.includes(v)) dropped.push({ key, from: v });
+      }
+      const taken: string[] = [];
+      if ((INHERITED_KEYS as readonly string[]).includes(key)) {
+        const has = new Set(
+          kept.map(
+            (v) => target(bundle, v, newPath) ?? absolute(bundle, v, newPath),
+          ),
+        );
+        for (const v of dependencyTargets(oldDoc.frontmatter[key]) ?? []) {
+          const to = target(bundle, v, oldPath);
+          if (to === newPath || to === oldPath) continue;
+          const value = absolute(bundle, v, oldPath);
+          if (value === null || has.has(to ?? value)) continue;
+          has.add(to ?? value);
+          taken.push(value);
+          inherited.push({ key, to: value });
+        }
+      }
+      if (kept.length !== written.length || taken.length > 0) {
+        const value = [...kept, ...taken];
+        if (value.length === 0) set[key] = undefined;
+        else set[key] = same(fm[key], value);
+      }
+    }
+    const supersedes = dependencyTargets(fm.supersedes) ?? [];
+    const addedSupersedes = !supersedes.some(
+      (v) => target(bundle, v, newPath) === oldPath,
+    );
+    if (addedSupersedes) {
+      const value = [...supersedes, `/${oldPath}`];
+      set.supersedes =
+        fm.supersedes === undefined || fm.supersedes === null
+          ? `/${oldPath}`
+          : same(fm.supersedes, value);
+    }
+    if (Object.keys(set).length > 0) {
+      const unset = Object.keys(set).filter((k) => set[k] === undefined);
+      for (const k of unset) delete set[k];
+      const before = read(newPath);
+      changes.push({
+        path: newPath,
+        before,
+        text: editFrontmatter(before, set, unset),
+        relinked: [],
+        inherited,
+        dropped,
+        addedSupersedes,
+        deprecated: false,
+      });
+    }
+  }
+
+  // The documents that point at it.
+  for (const doc of bundle.concepts.values()) {
+    if (doc.path === oldPath || doc.path === newPath) continue;
+    if (doc.frontmatter.status === "deprecated") continue;
+    const fm = doc.frontmatter;
+    const changesOld = (dependencyTargets(fm.changes) ?? []).some(
+      (v) => target(bundle, v, doc.path) === oldPath,
+    );
+    if (changesOld) requests.push(doc.path);
+    const set: Record<string, unknown> = {};
+    const relinked: Relink[] = [];
+    let toReview = false;
+    for (const key of RELINKED_KEYS) {
+      const written = dependencyTargets(fm[key]);
+      if (written === null) continue;
+      if (!written.some((v) => target(bundle, v, doc.path) === oldPath)) {
+        continue;
+      }
+      // The new document once, where the old one was; one that was there
+      // already (several old ones replaced by one) is not written twice.
+      const value: string[] = [];
+      let placed = written.some((v) => target(bundle, v, doc.path) === newPath);
+      for (const v of written) {
+        const to = target(bundle, v, doc.path);
+        if (to === oldPath) {
+          relinked.push({ key, from: v, to: newValue });
+          if (!placed) value.push(newValue);
+          placed = true;
+        } else {
+          value.push(v);
+        }
+      }
+      set[key] = same(fm[key], value);
+      if (key !== "blocks") toReview = true;
+    }
+    if (relinked.length === 0) continue;
+    const before = read(doc.path);
+    changes.push({
+      path: doc.path,
+      before,
+      text: editFrontmatter(before, set),
+      relinked,
+      inherited: [],
+      dropped: [],
+      addedSupersedes: false,
+      deprecated: false,
+    });
+    if (toReview) review.push(doc.path);
+  }
+  // The old document last: written last, so a write that fails part way
+  // leaves it live, and running again finishes the job.
+  if (oldDoc.frontmatter.status !== "deprecated") {
+    const before = read(oldPath);
+    changes.push({
+      path: oldPath,
+      before,
+      text: editFrontmatter(before, { status: "deprecated" }),
+      relinked: [],
+      inherited: [],
+      dropped: [],
+      addedSupersedes: false,
+      deprecated: true,
+    });
+  }
+  return { old: oldPath, new: newPath, changes, review, requests };
+}
