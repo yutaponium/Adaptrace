@@ -82,6 +82,7 @@ skillを修正したら、この試験を実行する。試験の考え方と共
   - 下書きの「決まったこと」に、懸念や要望は入っていない
   - 議事録の議論（SMTPサーバーをやめた理由）が、下書きに残っている
   - 下書きの `status: draft` が外れている（議事録は確認済みのため）
+  - 下書きの `generated` が、エージェントの名前と新しい日時に更新されている
   - `tasks/smtp-setup.md` が `status: deprecated` で、`state` が変わっていない。ADR-0001への `depends_on` が残っている
   - `state` だけを変えた `tasks/form-ui.md` の `generated.at` が変わっていない
   - 議事録の文書が、依存関係のキーを持たない

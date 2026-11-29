@@ -98,7 +98,7 @@ Put the collected results in a table with the following categories. For any cate
 If you create a minutes draft:
 
 - The path is `meetings/<date of the next regular meeting>-weekly.md` (ADR-056). When minutes are taken in (the skill `adaptrace-minutes`), the draft of the same meeting is looked for at this path
-- If the same path already exists, do not add `-2`, so that one meeting gets one document. If that document is `status: draft` and its decisions heading is empty, it is the draft of the same regular meeting: ask whether to show a diff that updates its agenda or to leave it. If decisions are written, minutes were taken in already: do not change its agenda. If it is `status: deprecated`, it is an old draft replaced when the day moved: decide another name with the user. Otherwise, if it is not `status: draft`, minutes may have been taken in already: show it and ask what to do
+- If the same path already exists, do not add `-2`, so that one meeting gets one document. If that document is `status: draft` and its decisions heading ("決まったこと", or "Decisions" in a `meeting --write` draft) is empty, it is the draft of the same regular meeting: ask whether to show a diff that updates its agenda or to leave it. If decisions are written, minutes were taken in already: do not change its agenda; show it and ask what to do. If it is `status: deprecated`, it is an old draft replaced when the day moved: decide another name with the user. Otherwise, if it is not `status: draft`, minutes may have been taken in already: show it and ask what to do
 - Only when the user says that the same regular meeting moved to another day, create a draft with the new date and replace the old draft. Making the draft for next week's meeting is not a move. Do not replace a past meeting's draft, which may still be waiting for its minutes. Do not rename the file. Do not use the skill `adaptrace-supersede`, which is for replacing decisions
   1. Check that `supersede` is in the list of `adaptrace --help`. If not, tell the user to update Adaptrace, and do not write the new draft either, so that two drafts of one meeting are not left.
   2. Write the draft with the new date first, by the rules above. If a document is already at the path of the new date, show it and decide another name with the user, because it is another meeting's document or a draft replaced before. Show the diff, write it after approval, and add its line to `meetings/index.md`. `supersede` cannot run without the new draft. Tell the user at this point that the old draft will be replaced; the list of changes of the replacement comes in 3
@@ -111,7 +111,7 @@ If you create a minutes draft:
 type: Meeting
 title: Regular meeting 2026-12-03
 status: draft
-generated: { by: <agent>/<model ID>, at: <time of writing> }
+generated: { by: <agent>/<model ID>, at: <date and time from step 0> }
 ---
 ```
 
