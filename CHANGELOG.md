@@ -16,6 +16,7 @@
 
 ### Changed
 
+- skill `adaptrace-minutes`：議事録の `Meeting` の文書に、会議の日時（`occurred_at`）と出席者（`participants`）を書くようにした（ADR-052）。時刻とタイムゾーンが分からなければ、利用者に確認する。会議の前に作る下書き（`meeting --write`、`adaptrace-weekly`）は変えない
 - MCPの `propose_document`：フロントマターの並びを、`type`、`title`、渡したキー、`generated` の順にした。これまでは、渡したキーが先だった。また、`path` に、`/` で終わるパス、`\` や `:` を含むパス、`.git/` と `node_modules/` の下のパスを、受け付けないようにした
 - `adaptrace validate` の `type-spelling`：表の型と1〜2文字だけ違う型（`Decison`、`Tasks`）も警告するようにした（ADR-047）。これまでは、大文字・小文字とハイフンの違いだけを警告していた
 

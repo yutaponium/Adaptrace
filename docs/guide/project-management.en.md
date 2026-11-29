@@ -406,6 +406,7 @@ adaptrace extract meetings/2026-10-01-kickoff.md --llm "claude -p" --write   # c
 If you use Claude Code, the skill `adaptrace-minutes` lets you take in minutes in a conversation. A skill is a file that teaches Claude Code the steps of a task.
 
 - If the minutes are outside the bundle, it first turns them into a Meeting document. It does not copy contact details such as e-mail addresses
+- It writes the date and time of the meeting (`occurred_at`) and the attendees (`participants`) in the Meeting document. If the minutes do not show the time or the time zone, it asks you
 - Besides creating new documents, it also suggests updates to existing ones. Examples are the `state` of a finished task and a replaced decision. When it replaces a decision, it writes `supersedes` in the new decision and sets the old decision to `status: deprecated`
 - Content that changes a requirement, such as a request from a customer, is not written into the requirement. The skill guides you to take it as a change request instead
 - No `--llm` command is needed. You look at the diffs and decide which files to write

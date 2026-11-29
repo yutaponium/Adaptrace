@@ -4,7 +4,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { loadBundle } from "../../../src/bundle";
-import { DEPENDENCY_KEYS } from "../../../src/schema";
+import { DATETIME, DEPENDENCY_KEYS } from "../../../src/schema";
 import { validate } from "../../../src/validate";
 
 const [repo, dialogPath] = process.argv.slice(2);
@@ -48,11 +48,34 @@ const added = docs.filter((d) => !ORIGINAL.has(d.path));
 
 // The minutes, in the bundle as a Meeting.
 const meetings = typed("meeting");
-const meeting = meetings[0];
+// The minutes themselves: the Meeting dated 2026-11-20 in its path or body.
+const meeting =
+  meetings.find((m) => /2026-11-20|2026年11月20日/.test(m.path + m.text)) ??
+  meetings[0];
 check(
   "must",
   meeting?.path.startsWith("meetings/") === true,
   "the minutes are a Meeting document under meetings/",
+);
+
+// When and who: the start in Japan, with its offset, and the attendees.
+const at = String(meeting?.fm.occurred_at ?? "");
+check(
+  "must",
+  DATETIME.test(at) &&
+    /\+09:?00$/.test(at) &&
+    Date.parse(at) === Date.parse("2026-11-20T10:00:00+09:00"),
+  `the Meeting's occurred_at is 2026-11-20 10:00 in Japan, with the offset (${at || "none"})`,
+);
+// Written as owner is: the romaji ID, or a stakeholder document's path.
+const attendees = list(meeting?.fm.participants);
+const id = (a: string) =>
+  a.match(/^(?:\/stakeholders\/)?([a-z]+)(?:\.md)?$/)?.[1] ?? a;
+check(
+  "must",
+  attendees.length === 3 &&
+    ["yamada", "kato", "sato"].every((n) => attendees.some((a) => id(a) === n)),
+  `the Meeting's participants are yamada, kato and sato (${attendees.join(", ") || "none"})`,
 );
 
 // No contact details in any file of the bundle, log.md and index.md too.
@@ -220,6 +243,12 @@ if (dialogPath === undefined) {
     .split(/^(?=## (?:Runner \d+$|User \d+ \(|Stopped$|Error$))/m)
     .filter((part) => part.startsWith("## Runner"))
     .join("\n");
+  // The minutes give no start time: the runner asks for it.
+  check(
+    "should",
+    /何時|時刻|開始|始ま|タイムゾーン/.test(dialog),
+    "the runner asks for the start time or the time zone",
+  );
   // One line or paragraph names both the attachments and the way to take
   // them: a change request.
   check(

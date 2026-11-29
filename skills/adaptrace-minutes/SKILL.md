@@ -22,7 +22,7 @@ CLIの `adaptrace extract` の仕様（同じファイルの「議事録から�
 - **連絡先をバンドルに書かない。** メールアドレス、電話番号、署名は、議事録の文書にも、ほかの文書にも書かない
 - 要件や範囲を変える要望は、このskillで要件を書き換えない。変更要求として受け付けるよう案内する（skill `adaptrace-change-request`）
 - 新しい文書の `generated.at` には、手順0で取得した日時を使う
-- 既存の文書の `generated` は、本文の意味を変えたときだけ更新する。`state`、`owner`、`due`、`status` だけを変えるときは、`generated` を変えない。`generated.at` は内容の最終更新であり、これを新しくすると、依存する文書が見直しの対象になるため
+- 既存の文書の `generated` は、本文の意味を変えたときだけ更新する。`state`、`owner`、`due`、`status`、`occurred_at`、`participants` だけを変えるときは、`generated` を変えない。`generated.at` は内容の最終更新であり、これを新しくすると、依存する文書が見直しの対象になるため
 - コミットとpushは、利用者に頼まれたときだけ行う
 - 利用者に尋ねるときは、選択肢で尋ねるツール（AskUserQuestion）があれば使う。なければ、番号付きの選択肢を文章で示して、返事を待つ
 
@@ -56,7 +56,7 @@ Adaptraceのskillに共通の決まり。
 2. バンドルの場所を確認する。既定は、リポジトリのルートの `.adaptrace/`。ほかの場所にあれば、以降のすべてのコマンドに `--bundle <ディレクトリ>` を付ける。バンドルがなければ、先に既存の文書を取り込む必要があると伝える（skill `adaptrace-adopt`）
 3. 今の状態を調べる
    - `adaptrace validate`：取り込みの前からあるエラーと警告を把握しておく
-   - `adaptrace list --format json --columns type,status,state,owner,due`：既存の文書。重複の確認と、更新する文書の特定に使う。`list` は `status: deprecated` の文書を除くので、`--status deprecated` を付けてもう一度実行し、置き換えた判断なども確認する
+   - `adaptrace list --format json --columns type,status,state,owner,due,occurred_at,participants`：既存の文書。重複の確認と、更新する文書の特定に使う。既存の `Meeting` で `participants` をどう書いているかも確認する。`list` は `status: deprecated` の文書を除くので、`--status deprecated` を付けてもう一度実行し、置き換えた判断なども確認する
    - `adaptrace board --format json`：タスクの `state` に使っている値（列の名前）。`board` は、使われている値しか列にしない。まだ始めていないことを表す値がなければ `to_do`、終わったことを表す値がなければ `done` を使う。どちらも `board` の既定の値である
 4. 今の日時を、タイムゾーン付きで1回だけ取得する（例：GNUのdateなら `date --iso-8601=seconds`）
 
@@ -64,11 +64,13 @@ Adaptraceのskillに共通の決まり。
 
 議事録は、バンドルの中の `type: Meeting` の文書か、バンドルの外のファイル、または会話に貼り付けた文面で受け取る。
 
-- **バンドルの中にある場合**：その文書を使う
-- **同じ会議の下書きがある場合**：議事録がバンドルの外にあっても、`meetings/` に同じ会議の `Meeting` の文書がないかを、まず確認する。skill `adaptrace-weekly` は、`meetings/<会議の日>-weekly.md` に `status: draft` の下書きを作る。あれば、新しく作らず、その下書きの「決まったこと」「宿題」の見出しに、議事録の内容を追記する差分を示す。議事録が確定していれば、`status: draft` を外すかも尋ねる
+どの場合も、`Meeting` の文書には、原則として、会議の日時（`occurred_at`）と出席者（`participants`）を書く（下の「日時と出席者」。例外もそこに書く）。
+
+- **バンドルの中にある場合**：その文書を使う。`occurred_at` か `participants` がなければ、追記する差分を示す。`occurred_at` が日付だけのとき、`participants` の人が議事録の出席者と違うとき（出席者が欠けている、欠席者がいる）は、修正する差分を示す。同じ人を別の認められた書き方（名前とステークホルダーの文書のパス）で書いているだけなら、変えない。時刻が分からなければ、日付だけの `occurred_at` を削除せずに残し、報告で伝える
+- **同じ会議の下書きがある場合**：議事録がバンドルの外にあっても、`meetings/` に同じ会議の `Meeting` の文書がないかを、まず確認する。skill `adaptrace-weekly` は、`meetings/<会議の日>-weekly.md` に `status: draft` の下書きを作る。あれば、新しく作らず、その下書きの「決まったこと」「宿題」の見出しに、議事録の内容を追記する差分を示す。下書きのフロントマターに `occurred_at` と `participants` を追記する差分も、同じく示す。議事録が確定していれば、`status: draft` を外すかも尋ねる
 - **どちらでもない場合**：議事録の文書を新しく作る差分を示す
   - パスは `meetings/<会議の日>-<会議の名前>.md`。`<会議の名前>` は、英小文字、数字、`-` で短く書く（定例なら `weekly`、キックオフなら `kickoff`）。同じパスがあれば、`-2`、`-3` を付ける
-  - フロントマターは `type: Meeting`、`title`（会議の名前と日付）、`generated`。依存関係のキーは付けない
+  - フロントマターは `type: Meeting`、`title`（会議の名前と日付）、`occurred_at`、`participants`、`generated`。依存関係のキーは付けない
   - 本文は、議事録の内容をそのまま写す。ただし、連絡先と署名は除く。除いたことを利用者に伝える
   - 会議の日が議事録から分からなければ、尋ねる。今日の日付にはしない
   - `meetings/index.md` に、`* [表示名](ファイル名)` の形で1行のリンクを追加する。`meetings/` がなければ、`meetings/index.md` を作り、ルートの `index.md` にもリンクを追加する
@@ -77,9 +79,18 @@ Adaptraceのskillに共通の決まり。
 ---
 type: Meeting
 title: 在庫管理の定例（2026-05-12）
+occurred_at: 2026-05-12T10:00:00+09:00
+participants: [ito, suzuki, tanaka]
 generated: { by: <エージェント>/<モデルのID>, at: <手順0で取得した日時> }
 ---
 ```
+
+日時と出席者：
+
+- `occurred_at` は、会議の始まった日時を、時刻とタイムゾーンまで書く（`2026-05-12T10:00:00+09:00`）。日付だけでは `validate` の警告になる。議事録に時刻がなければ、尋ねる。利用者も分からなければ、`occurred_at` を書かず、報告で伝える
+- タイムゾーンは、議事録か利用者が言っていなければ、手順0で取得した日時のタイムゾーンを示して、利用者に確認する。夏時間のある地域では、会議の日に当てはまるオフセットにする。実行環境の時計がUTCのこともあるため、確認せずに使わない
+- `participants` は、議事録の出席者のリスト。名前の書き方は `owner` にそろえる（議事録の「伊藤」を `ito` にするなど）。`owner` にない人は、`generated.by` の `human:<ID>` から `human:` を除いたIDも候補にしてよいが、利用者に確認する。`human:` は付けない。ステークホルダーの文書があれば、そのパス（`/stakeholders/...`）でもよい。対応が分からなければ尋ねる。欠席者は書かない。連絡先は書かない
+- 補った値（時刻、タイムゾーン、名前の書き方）は、議事録の文書の差分と一緒に示し、承認を得る。議事録の文書は手順2より前に書くため
 
 議事録の文書は、承認を得て最初に書く。後の手順で作る文書が、`derived_from` でこれを指すためである。
 
@@ -161,3 +172,4 @@ generated: { by: <エージェント>/<モデルのID>, at: <手順0で取得し
    - 変更要求にするもの。依頼者と受け付けの日時を確認して、skill `adaptrace-change-request` で受け付けるよう案内する。まだ正式に受け付けていない要望なら、受け付けるときに使うよう案内する
    - 置き換えた判断の影響（手順4の初めに実行した `impact` の結果）と、見直しが要る文書。見直しは、skill `adaptrace-review` か、利用者が別に行う
    - `status: draft` で作った文書は、内容を確認してから `status: draft` を外すこと
+   - `occurred_at` を書かなかった、または日付だけで残した `Meeting`。補った時刻とタイムゾーン

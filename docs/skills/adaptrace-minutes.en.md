@@ -27,7 +27,7 @@ They are all in the Adaptrace repository; "Shared conventions" below says where 
 - **Do not write contact details in the bundle.** Do not write e-mail addresses, phone numbers or signatures in the minutes document or in any other document.
 - For a request that changes requirements or scope, do not rewrite requirements in this skill. Guide the user to accept it as a change request (skill `adaptrace-change-request`).
 - For `generated.at` of a new document, use the date and time you got in step 0.
-- Update `generated` of an existing document only when you change the meaning of its body. When you change only `state`, `owner`, `due` or `status`, do not change `generated`. `generated.at` is the last update of the content. Making it newer puts the dependent documents up for review.
+- Update `generated` of an existing document only when you change the meaning of its body. When you change only `state`, `owner`, `due`, `status`, `occurred_at` or `participants`, do not change `generated`. `generated.at` is the last update of the content. Making it newer puts the dependent documents up for review.
 - Commit and push only when the user asks.
 - When you ask the user something, use a tool that asks with choices (AskUserQuestion) if one is available. If not, show numbered choices in text and wait for the answer.
 
@@ -61,7 +61,7 @@ Rules shared by the Adaptrace skills.
 2. Check where the bundle is. The default is `.adaptrace/` at the root of the repository. If it is somewhere else, add `--bundle <directory>` to every command from here on. If there is no bundle, tell the user that the existing documents need to be brought in first (skill `adaptrace-adopt`).
 3. Check the current state.
    - `adaptrace validate`: note the errors and warnings that exist before taking in the minutes.
-   - `adaptrace list --format json --columns type,status,state,owner,due`: the existing documents. Use this to check for duplicates and to find the documents to update. `list` excludes documents with `status: deprecated`, so run it again with `--status deprecated` and check replaced decisions and similar documents too.
+   - `adaptrace list --format json --columns type,status,state,owner,due,occurred_at,participants`: the existing documents. Use this to check for duplicates and to find the documents to update. Also check how existing `Meeting` documents write `participants`. `list` excludes documents with `status: deprecated`, so run it again with `--status deprecated` and check replaced decisions and similar documents too.
    - `adaptrace board --format json`: the values used for the `state` of tasks (the column names). `board` makes columns only for values in use. If there is no value meaning "not started", use `to_do`. If there is no value meaning "finished", use `done`. Both are the default values of `board`.
 4. Get the current date and time with the time zone, once (for example, with GNU date, `date --iso-8601=seconds`).
 
@@ -69,11 +69,13 @@ Rules shared by the Adaptrace skills.
 
 You receive the minutes as a `type: Meeting` document in the bundle, as a file outside the bundle, or as text pasted into the conversation.
 
-- **If the minutes are in the bundle**: use that document.
-- **If there is a draft for the same meeting**: even if the minutes are outside the bundle, first check whether `meetings/` has a `Meeting` document for the same meeting. The skill `adaptrace-weekly` creates a draft with `status: draft` at `meetings/<meeting date>-weekly.md`. If one exists, do not create a new document. Instead, show a diff that adds the content of the minutes under the draft's "決まったこと" (decisions) and "宿題" (action items) headings. If the minutes are final, also ask whether to remove `status: draft`.
+In every case, as a rule, write the date and time of the meeting (`occurred_at`) and the attendees (`participants`) in the `Meeting` document ("Date, time and attendees" below, which also gives the exceptions).
+
+- **If the minutes are in the bundle**: use that document. If it lacks `occurred_at` or `participants`, show a diff that adds them. If `occurred_at` is a date alone, or the people in `participants` differ from the attendees in the minutes (an attendee missing, an absentee listed), show a diff that corrects them. If the same people are only written another allowed way (names or stakeholder document paths), do not change them. If the time is not known, keep the date-only `occurred_at` instead of removing it, and say so in the report.
+- **If there is a draft for the same meeting**: even if the minutes are outside the bundle, first check whether `meetings/` has a `Meeting` document for the same meeting. The skill `adaptrace-weekly` creates a draft with `status: draft` at `meetings/<meeting date>-weekly.md`. If one exists, do not create a new document. Instead, show a diff that adds the content of the minutes under the draft's "決まったこと" (decisions) and "宿題" (action items) headings. In the same way, show a diff that adds `occurred_at` and `participants` to the draft's frontmatter. If the minutes are final, also ask whether to remove `status: draft`.
 - **Otherwise**: show a diff that creates a new minutes document.
   - The path is `meetings/<meeting date>-<meeting name>.md`. Write `<meeting name>` briefly in lowercase letters, digits and `-` (`weekly` for a regular meeting, `kickoff` for a kickoff). If the same path exists, add `-2`, `-3`.
-  - The frontmatter is `type: Meeting`, `title` (the meeting name and date) and `generated`. Do not add dependency keys.
+  - The frontmatter is `type: Meeting`, `title` (the meeting name and date), `occurred_at`, `participants` and `generated`. Do not add dependency keys.
   - Copy the content of the minutes into the body as it is, but leave out contact details and signatures. Tell the user that you left them out.
   - If the minutes do not show the meeting date, ask. Do not use today's date.
   - Add a one-line link of the form `* [display name](file name)` to `meetings/index.md`. If `meetings/` does not exist, create `meetings/index.md` and also add a link to it in the root `index.md`.
@@ -82,9 +84,18 @@ You receive the minutes as a `type: Meeting` document in the bundle, as a file o
 ---
 type: Meeting
 title: Inventory management regular meeting (2026-05-12)
+occurred_at: 2026-05-12T10:00:00+09:00
+participants: [ito, suzuki, tanaka]
 generated: { by: <agent>/<model ID>, at: <date and time from step 0> }
 ---
 ```
+
+Date, time and attendees:
+
+- `occurred_at` is when the meeting started, with the time and the time zone (`2026-05-12T10:00:00+09:00`). A date alone gives a `validate` warning. If the minutes do not show the time, ask. If the user does not know either, leave out `occurred_at` and say so in the report.
+- If neither the minutes nor the user name the time zone, show the time zone of the date and time from step 0 and confirm it with the user. Where daylight saving time applies, use the offset in effect on the meeting date. Do not use it without confirming, because the clock of the environment may be in UTC.
+- `participants` is the list of attendees in the minutes. Write names the same way as `owner` ("伊藤" in the minutes becomes `ito`, for example). For someone who is not in any `owner`, the ID from `human:<ID>` in `generated.by`, without `human:`, may be a candidate, but confirm it with the user. Do not write `human:`. A stakeholder document's path (`/stakeholders/...`) may be used if there is one. If you do not know the mapping, ask. Do not write absentees. Do not write contact details.
+- Show the values you filled in (the time, the time zone, the form of names) together with the diff of the minutes document, and get approval. The minutes document is written before step 2.
 
 Write the minutes document first, after approval, because the documents created in later steps point to it with `derived_from`.
 
@@ -166,3 +177,4 @@ When you replace a decision, run `adaptrace impact <old decision>` **before writ
    - What becomes a change request. Confirm the requester and the date and time of acceptance, and guide the user to accept it with the skill `adaptrace-change-request`. If the request has not been formally accepted yet, tell the user to use the skill when accepting it.
    - The impact of a replaced decision (the result of the `impact` run at the start of step 4), and the documents that need review. Review can be done with the skill `adaptrace-review`, or separately by the user.
    - For documents created with `status: draft`, check the content and then remove `status: draft`.
+   - `Meeting` documents where `occurred_at` was left out or kept as a date alone, and the time and time zone you filled in

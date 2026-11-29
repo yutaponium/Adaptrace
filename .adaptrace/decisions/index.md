@@ -51,3 +51,4 @@
 * [ADR-049](adr-049-recommended-keys.md) - 型ごとに推奨キーを決め、新しい文書を作るときだけ、ないキーを知らせる
 * [ADR-050](adr-050-new-command.md) - 新しい文書は、CLIの `new` が `propose_document` と同じ処理で作り、誤りがあれば書き込まない
 * [ADR-051](adr-051-record-skill.md) - やり取りの記録は、skill `adaptrace-record` が `adaptrace new` で作り、そこから生まれた文書を `derived_from` でつなぐ
+* [ADR-052](adr-052-meeting-keys.md) - 議事録を取り込むとき、`Meeting` に会議の日時と出席者を書く。会議の前に作る下書きには書かない
