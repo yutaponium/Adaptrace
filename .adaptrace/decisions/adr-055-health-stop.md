@@ -1,0 +1,26 @@
+---
+type: Decision
+title: 'skill `adaptrace-health` も、中止を `status: deprecated` で記録する'
+state: accepted
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T02:27:57+09:00 }
+depends_on:
+  - /decisions/adr-034-health-skill.md
+  - /decisions/adr-054-supersede-in-skills.md
+---
+
+# skill `adaptrace-health` も、中止を `status: deprecated` で記録する
+
+## 決定
+
+- skill `adaptrace-health` は、孤立した文書を廃止するとき、`status: deprecated` で記録する。中止を表す `state` の値（`cancelled` など）があっても、その値を勧めない。`state` は変えない
+- 廃止した文書自身の依存関係は変えない
+- 廃止したタスクに担当があれば、担当者に知らせるよう報告で伝える
+
+## 理由
+
+- ADR-054で、skill `adaptrace-supersede` と `adaptrace-minutes` は、中止を `status: deprecated` にそろえた。`adaptrace-health` だけが `state` の値を勧めると、同じバンドルに2通りの記録が混ざり、`board` と `health` の扱いが分かれる
+- `state` の値の一覧は未確定事項であり、中止を表す値をskillが勧めると、推測で決めることになる
+
+## 検討した他の案
+
+- 今のまま、バンドルに中止を表す `state` の値があれば勧める：ADR-054と食い違う。`state` の値で中止したタスクは、`board` で依存するタスクを待たせ続ける

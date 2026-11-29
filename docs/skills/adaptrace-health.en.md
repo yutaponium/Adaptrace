@@ -118,7 +118,9 @@ For each item in the category, read the body of the related documents, and ask w
 | Deprecate | It is no longer needed | Add `status: deprecated`. Do not change `state`. If `state` is an "in progress" value, confirm that the work may stop |
 | Leave as it is | An independent document that depends on no other document (such as a project-wide policy) | No change |
 
-- If existing documents use a `state` value meaning "stopped" (such as `cancelled`), ask whether to use that value instead of `status: deprecated`. You can see the values in use in the `state` of `nodes` in `adaptrace graph --format json`. Do not use `list` here, because by default it does not show `deprecated` documents. Tasks with `status: deprecated` are not shown in `board`.
+- Record a stop with `status: deprecated`, not with a `state` value (such as `cancelled`). `state` stays as the progress at the time of deprecation. `list` leaves out `deprecated` documents by default, so it is not shown as in progress. The values of `state` are decided per project, and no value for stopping is defined. With `status: deprecated`, `board`, `list`, `impact` and `stale` treat the document as stopped.
+- Do not change the deprecated document's own dependencies (`depends_on` and the like), because they record what the document was for.
+- Tasks with `status: deprecated` are not shown in `board`. If the task has a person in charge (`owner`), say in the report that the user should tell them. The agent does not contact them.
 - Find candidate dependencies by reading the bodies of documents that seem related. When there are many documents, narrow them down by the types and display names in `nodes` of `adaptrace graph --format json`. Show the basis with each candidate.
 - Write the key in the dependent document. If the orphan is downstream (a task, a risk and so on), write it in the orphan. If it is upstream (a requirement, a decision, minutes and so on), write it in the downstream document that depends on it.
 - Choosing the key: use `derived_from` if the document was derived from a decision, risk or similar document; `satisfies` if it satisfies a requirement; `depends_on` if it assumes another document's completion or content.
@@ -145,3 +147,4 @@ For each item in the category, read the body of the related documents, and ask w
    - The documents that need review: documents whose target was re-pointed, and documents that got a new dependency. Both appear in `stale` only when the new target is newer. Even if they do not appear in `stale`, check that their content matches the target. Review can be done with the skill `adaptrace-review`.
    - Documents whose redundant dependency was removed: when the target changes, `stale` first shows the document in the middle of the path.
    - The categories not yet handled, and the number of items in each.
+   - If a deprecated task has a person in charge (`owner`), that they should be told it was stopped.
