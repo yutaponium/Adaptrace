@@ -1232,7 +1232,9 @@ export async function run(args: string[]): Promise<number> {
         !DATETIME.test(at) ||
         !realDay(at) ||
         // No 24:00 or 60 minutes: written as given, it would read as another time.
-        !/T([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?/.test(at) ||
+        !/T([01]\d|2[0-3]):[0-5]\d(:[0-5]\d(\.\d+)?)?(Z|[+-]([01]\d|2[0-3]):?[0-5]\d)$/.test(
+          at,
+        ) ||
         Number.isNaN(new Date(at).getTime())
       ) {
         throw new UsageError(

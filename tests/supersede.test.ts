@@ -1007,3 +1007,49 @@ test("supersede writes a readable time over a date-only generated.at", async () 
     "at: 2026-11-20T00:00:00Z }",
   );
 });
+
+test("supersede leaves the new document out when nothing in it changes", async () => {
+  const dir = await copy();
+  const path = join(dir, "decisions/sns.md");
+  await writeFile(
+    path,
+    (await readFile(path, "utf8")).replace(
+      "# why it came about\nderived_from: /decisions/mail.md\n",
+      "supersedes: /decisions/mail.md\nsatisfies: /requirements/notify.md\ndepends_on: /requirements/notify.md\n",
+    ),
+  );
+  const io = capture();
+  await run([
+    "supersede",
+    "decisions/mail.md",
+    "decisions/sns.md",
+    "--bundle",
+    dir,
+    "--at",
+    "2026-11-20T10:00:00+09:00",
+    "--format",
+    "json",
+  ]);
+  const paths = JSON.parse(io.out()).changes.map(
+    (c: { path: string }) => c.path,
+  );
+  expect(paths).not.toContain("decisions/sns.md");
+  expect(paths).toContain("decisions/mail.md");
+  mock.restore();
+  for (const at of ["2026-11-29T10:00:60Z", "2026-11-29T10:00:00+25:00"]) {
+    const bad = capture();
+    expect(
+      await run([
+        "supersede",
+        "decisions/mail.md",
+        "decisions/sns.md",
+        "--bundle",
+        dir,
+        "--at",
+        at,
+      ]),
+    ).toBe(2);
+    expect(bad.err()).toContain("--at must be a date and time");
+    mock.restore();
+  }
+});

@@ -381,7 +381,8 @@ export function planSupersede(
     const before = read(newPath);
     const text = edit(before, set, unset);
     if (text === null) unsafe.unshift(newPath);
-    else {
+    // Nothing to change in it after all (the same time, nothing taken over).
+    else if (text !== before) {
       changes.unshift({
         path: newPath,
         before,
