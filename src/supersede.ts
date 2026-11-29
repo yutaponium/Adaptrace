@@ -92,6 +92,20 @@ function edit(
   for (const [k, v] of Object.entries(set)) {
     if (JSON.stringify(fm[k]) !== JSON.stringify(v)) return null;
   }
+  // The other keys read back as before: lines left behind by a removed key
+  // must not join the key above them.
+  const was = parseDocument(before);
+  if (!was.ok || was.frontmatter === null) return null;
+  const changed = new Set([...Object.keys(set), ...unset]);
+  for (const k of new Set([
+    ...Object.keys(was.frontmatter),
+    ...Object.keys(fm),
+  ])) {
+    if (changed.has(k)) continue;
+    if (JSON.stringify(fm[k]) !== JSON.stringify(was.frontmatter[k])) {
+      return null;
+    }
+  }
   return unset.every((k) => fm[k] === undefined) ? text : null;
 }
 

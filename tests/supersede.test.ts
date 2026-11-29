@@ -696,3 +696,27 @@ test("supersede run again after a failed write lists what already blocks the new
   expect(json.review).toContain("tasks/sender.md");
   expect(json.review).not.toContain("tasks/survey.md");
 });
+
+test("supersede refuses an edit that would change another key", async () => {
+  const dir = await copy();
+  const path = join(dir, "decisions/sns.md");
+  await writeFile(
+    path,
+    (await readFile(path, "utf8")).replace(
+      "# why it came about\nderived_from: /decisions/mail.md\n",
+      "tags:\n  - notice\nderived_from:\n  - /decisions/mail.md\n# comment\n  - ../decisions/mail.md\n",
+    ),
+  );
+  const io = capture();
+  const code = await run([
+    "supersede",
+    "decisions/mail.md",
+    "decisions/sns.md",
+    "--bundle",
+    dir,
+  ]);
+  expect(code).toBe(2);
+  expect(io.err()).toContain(
+    "cannot change the frontmatter of decisions/sns.md safely",
+  );
+});
