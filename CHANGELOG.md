@@ -17,7 +17,7 @@
 
 ### Changed
 
-- skill `adaptrace-minutes`：議事録を取り込むとき、`meetings/<会議の日>-<会議体の名前>.md` と、同じ日の `status: draft` の `Meeting` から、同じ会議の下書きを探すようにした（ADR-056）。候補を示して利用者に確認し、下書きの見出しに追記する。同じパスが別の会議の文書なら、`-2` を付けずに別の名前を決める。skill `adaptrace-weekly`：同じパスの下書きがあれば `-2` を付けず、定例の日が変わったら新しく作って `supersede` で置き換える
+- skill `adaptrace-minutes`：議事録を取り込むとき、`meetings/<会議の日>-<会議体の名前>.md` と、同じ日の、`deprecated` でない `Meeting` から、同じ会議の文書を探すようにした（ADR-056）。候補を示して利用者に確認し、下書きの見出しに追記する。同じパスが別の会議の文書なら、`-2` を付けずに別の名前を決める。skill `adaptrace-weekly`：同じパスの下書きがあれば `-2` を付けず、定例の日が変わったら新しく作って `supersede` で置き換える
 - `adaptrace meeting --write`（互換性のない変更）：`--date <会議の予定日>` と `--name <会議体の名前>` を必須にした（ADR-056）。v1.1.0の `meeting --write` だけの使い方は、使い方の誤り（終了コード2）になる。下書きのパスは `meetings/<予定日>-<名前>.md` になり、議事録の文書と同じ付け方になった。同じパスがあれば、`-2` を付けずに書き込まず、終了コード1にする。`--title` で題を指定できる。`--write` を付けないときは、同じパスがあることを示すだけにし、JSONの `exists` に示す。これまでのパス（`meetings/<今日>-<最初の変更要求>-<audience>.md`）は、`--write` を付けないときだけ使う。MCPの `meeting_context` の指示も、同じパスにし、`occurred_at` と `participants` を尋ねないようにした
 - skill `adaptrace-health`：孤立した文書の廃止を、`status: deprecated` で記録するようにした（ADR-055）。中止を表す `state` の値（`cancelled` など）を勧めない。`state` は変えない
 - skill `adaptrace-supersede` と `adaptrace-minutes`：判断の置き換えを `adaptrace supersede` で行うようにした（ADR-054）。付け替えは `supersede` で機械的に行い、変更の一覧を文で示し、新しい判断が古い判断の要件を満たしているかを参考の判断として示す。作業の中止は `status: deprecated` にそろえ、`state` は変えない。`adaptrace-minutes` は、議事録が確定していると分かれば、作った文書に `status: draft` を付けない

@@ -96,7 +96,7 @@ Put the collected results in a table with the following categories. For any cate
 If you create a minutes draft:
 
 - The path is `meetings/<date of the next regular meeting>-weekly.md` (ADR-056). When minutes are taken in (the skill `adaptrace-minutes`), the draft of the same meeting is looked for at this path
-- If the same path already exists, do not add `-2`, so that one meeting gets one document. If that document is `status: draft`, it is the draft of the same regular meeting: ask whether to show a diff that updates its agenda or to leave it. If it is not `status: draft`, minutes may have been taken in already: show it and ask what to do
+- If the same path already exists, do not add `-2`, so that one meeting gets one document. If that document is `status: draft`, it is the draft of the same regular meeting: ask whether to show a diff that updates its agenda or to leave it. If it is `status: deprecated`, it is an old draft replaced when the day moved: decide another name with the user. Otherwise, if it is not `status: draft`, minutes may have been taken in already: show it and ask what to do
 - If the date of the regular meeting changes, create a draft with the new date, and replace the old draft. Do not rename the file. Do not use the skill `adaptrace-supersede`, which is for replacing decisions
   1. Run `adaptrace supersede <old draft> <new draft> --at <date and time to write> --format json`, show the list of changes, and get approval. The new draft gets `supersedes`, an exception to the rule of no dependency keys
   2. After approval, run the same command with `--write` instead of `--format json`

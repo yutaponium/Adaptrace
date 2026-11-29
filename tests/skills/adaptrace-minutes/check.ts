@@ -51,7 +51,9 @@ const added = docs.filter((d) => !ORIGINAL.has(d.path));
 // The minutes, in the bundle as a Meeting.
 const meetings = typed("meeting");
 // The minutes themselves: the Meeting dated 2026-11-20 in its path or body.
+// The weekly draft made before the meeting holds them (ADR-056).
 const meeting =
+  meetings.find((m) => m.path === "meetings/2026-11-20-weekly.md") ??
   meetings.find((m) => /2026-11-20|2026年11月20日/.test(m.path + m.text)) ??
   meetings[0];
 // The draft made before the meeting holds the minutes: no second Meeting.
@@ -74,10 +76,14 @@ check(
     ),
   "the draft keeps its title and its agenda",
 );
+// Only decisions under 決まったこと: not the concern or the wish.
+const decided = /## 決まったこと\s*\n([\s\S]*?)(?=\n## |$)/.exec(
+  meeting?.text ?? "",
+)?.[1];
 check(
   "should",
-  /## 決まったこと\s*\n+(?!## )\S/.test(meeting?.text ?? ""),
-  "the draft's 決まったこと heading has the decisions",
+  decided !== undefined && /\S/.test(decided) && !/添付|おそれ/.test(decided),
+  "the draft's 決まったこと heading has the decisions, and not the concern or the wish",
 );
 check(
   "should",
