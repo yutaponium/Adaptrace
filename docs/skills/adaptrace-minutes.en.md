@@ -109,7 +109,7 @@ Whether the minutes are in the bundle or not, first look for a document of the s
 
 ### Replace the draft
 
-Decide which document of the same meeting to keep and which to replace. With a draft, keep the minutes document and replace the draft. With two minutes, keep the one the user chose.
+Decide which document of the same meeting to keep and which to replace. Do the replacement in this step 1 after approval, before "3. Create new documents", because the new documents point to the kept document. With a draft, keep the minutes document and replace the draft. With two minutes, keep the one the user chose.
 
 - Show the list of changes with `adaptrace supersede <document to replace> <document to keep> --at <date and time from step 0> --format json`, and after approval run it with `--write` instead of `--format json`. Handle errors as in step 2 of "Replacing a decision".
 - The `depends_on` of the replaced document is taken over by the kept document, and the replaced document becomes `deprecated`. The kept document also gets `supersedes`. This is an exception to the rule of no dependency keys; do not remove them.
