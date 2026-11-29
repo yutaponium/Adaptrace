@@ -191,11 +191,31 @@ test("the CLI: text, --llm, --write, and the customer's view", async () => {
       await run([...args, "--date", "2026-12-02", "--name", "Weekly 1"]),
     ).toBe(2);
     expect(await run(["list", "--bundle", dir, "--name", "x"])).toBe(2);
+    expect(await run([...args, "--name", "only-name"])).toBe(2);
+    expect(
+      await run([
+        ...args,
+        "--date",
+        "2026-12-02",
+        "--name",
+        "x",
+        "--title",
+        " ",
+      ]),
+    ).toBe(2);
+    // A preview of a taken path only says so: exit 0.
+    log.mockClear();
+    expect(
+      await run([...args, "--date", "2026-12-02", "--name", "mfa-internal"]),
+    ).toBe(0);
+    expect(String(log.mock.calls[0]?.[0])).toContain("already exists");
     const messages = error.mock.calls.map((c) => String(c[0])).join("\n");
     expect(messages).toContain("meeting --write needs --date");
     expect(messages).toContain("--date must be a day");
     expect(messages).toContain("--name must be lowercase letters");
     expect(messages).toContain("--name is only for meeting");
+    expect(messages).toContain("give --date and --name together");
+    expect(messages).toContain("--title must not be empty");
     expect(error.mock.calls[0]?.[0]).toContain(
       "meeting needs the change requests",
     );

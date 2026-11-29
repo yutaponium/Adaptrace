@@ -1066,6 +1066,12 @@ export async function run(args: string[]): Promise<number> {
           "--name must be lowercase letters, digits and '-', such as a-corp-b-weekly",
         );
       }
+      if ((meetingDate === undefined) !== (meetingName === undefined)) {
+        throw new UsageError("give --date and --name together");
+      }
+      if (values.title !== undefined && values.title.trim() === "") {
+        throw new UsageError("--title must not be empty");
+      }
       if (
         values.write &&
         (meetingDate === undefined || meetingName === undefined)
@@ -1163,7 +1169,8 @@ export async function run(args: string[]): Promise<number> {
       const proposal = proposeFiles(bundle, [
         { path: draft.path, before: "", text: draft.text },
       ]).proposals[0];
-      let writeError: string | null = exists;
+      // A preview only warns: nothing is written, so nothing failed.
+      let writeError: string | null = values.write ? exists : null;
       if (values.write && proposal && exists === null) {
         const full = join(bundle.root, draft.path);
         try {
@@ -1176,6 +1183,7 @@ export async function run(args: string[]): Promise<number> {
       }
       const result = {
         plan: view,
+        exists: values.write ? null : exists,
         // Reasons are internal analysis: for the customer, only failures.
         judged: audience === "customer" ? null : judged,
         decide,

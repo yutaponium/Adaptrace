@@ -442,5 +442,7 @@ export interface MeetingResult {
   decide: string[];
   invitation: { invitation: Invitation | null; error?: string } | null;
   draft: import("./propose").Proposal | null;
+  // In a preview: the draft's path already exists, so --write would refuse.
+  exists?: string | null;
   writeError: string | null;
 }
