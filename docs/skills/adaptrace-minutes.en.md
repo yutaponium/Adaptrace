@@ -27,7 +27,7 @@ They are all in the Adaptrace repository; "Shared conventions" below says where 
 - **Do not write contact details in the bundle.** Do not write e-mail addresses, phone numbers or signatures in the minutes document or in any other document.
 - For a request that changes requirements or scope, do not rewrite requirements in this skill. Guide the user to accept it as a change request (skill `adaptrace-change-request`).
 - For `generated.at` of a new document, use the date and time you got in step 0.
-- Update `generated` of an existing document only when you change the meaning of its body. When you change only `state`, `owner`, `due`, `status`, `occurred_at` or `participants`, do not change `generated`. `generated.at` is the last update of the content. Making it newer puts the dependent documents up for review. `adaptrace supersede` updating the new decision's `generated.at` is the exception.
+- Update `generated` of an existing document only when you change the meaning of its body. When you change only `state`, `owner`, `due`, `status`, `occurred_at` or `participants`, do not change `generated`. `generated.at` is the last update of the content. Making it newer puts the dependent documents up for review. `adaptrace supersede` updating the new document's `generated.at` (a decision, or the minutes document that replaces a draft) is the exception.
 - **Describe dependencies in sentences, not by key names.** When you confirm something with the user, do not show only key names such as `depends_on`. Write what happens in a sentence, such as "This task will build on the new decision". You may add the key name in parentheses after the sentence.
 - Commit and push only when the user asks.
 - When you ask the user something, use a tool that asks with choices (AskUserQuestion) if one is available. If not, show numbered choices in text and wait for the answer.
@@ -65,7 +65,7 @@ Rules shared by the Adaptrace skills.
    - `adaptrace list --format json --columns type,status,state,owner,due,occurred_at,participants`: the existing documents. Use this to check for duplicates and to find the documents to update. Also check how existing `Meeting` documents write `participants`. `list` excludes documents with `status: deprecated`, so run it again with `--status deprecated` and check replaced decisions and similar documents too.
    - `adaptrace board --format json`: the values used for the `state` of tasks (the column names). `board` makes columns only for values in use. If there is no value meaning "not started", use `to_do`. If there is no value meaning "finished", use `done`. Both are the default values of `board`.
 4. Get the current date and time with the time zone, once (for example, with GNU date, `date --iso-8601=seconds`).
-5. Check whether `supersede` is in the list of `adaptrace --help`. If not, tell the user to update Adaptrace before handling a replaced decision. If the minutes replace no decision, you may go on.
+5. Check whether `supersede` is in the list of `adaptrace --help`. If not, tell the user to update Adaptrace before handling a replaced decision. It is also needed to replace a draft when the minutes are already a document in the bundle (step 1). If neither applies, you may go on.
 
 ## 1. Put the minutes in the bundle
 

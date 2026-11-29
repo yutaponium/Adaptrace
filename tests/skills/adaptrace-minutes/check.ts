@@ -58,7 +58,11 @@ const meeting =
       m.path === "meetings/2026-11-20-weekly.md" &&
       m.fm.status !== "deprecated",
   ) ??
-  meetings.find((m) => /2026-11-20|2026年11月20日/.test(m.path + m.text)) ??
+  meetings.find(
+    (m) =>
+      m.fm.status !== "deprecated" &&
+      /2026-11-20|2026年11月20日/.test(m.path + m.text),
+  ) ??
   meetings[0];
 // The draft made before the meeting holds the minutes: no second Meeting.
 const sameDay = meetings.filter(
@@ -85,7 +89,8 @@ check(
   "the draft keeps its title and its agenda",
 );
 // Only decisions under 決まったこと: not the concern or the wish.
-const decided = /^## 決まったこと[ \t]*\n((?:(?!## ).*\n?)*)/m.exec(
+// Up to the next heading of level 1 or 2.
+const decided = /^## 決まったこと[ \t]*\n((?:(?!#{1,2}(?:\s|$)).*\n?)*)/m.exec(
   (meeting?.text ?? "").replace(/\r\n/g, "\n"),
 )?.[1];
 // The minutes reached the draft: the decisions are under 決まったこと.
