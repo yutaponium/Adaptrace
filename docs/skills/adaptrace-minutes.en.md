@@ -82,7 +82,7 @@ Whether the minutes are in the bundle or not, first look for a document of the s
    - The file name starts with `<meeting day>`, because the minutes and the draft may write the meeting's name differently
    - The day of `occurred_at` is the meeting day, so that minutes already taken in are not missed. Compare the day after converting `occurred_at` to the meeting's time zone
 
-   If the minutes being taken in are already a document in the bundle, leave that document itself out of the candidates. Some documents write `type` differently, such as `meeting`, so also look in the `list` result of step 0 for documents whose type is `Meeting` in any case
+   If the minutes being taken in are already a document in the bundle, leave that document itself out of the candidates. Some documents write `type` differently, such as `meeting`, so also look in the `list` result of step 0 for documents whose type is `Meeting` in any case. That result also has `deprecated` documents; do not take them as candidates
 3. Show the candidates and ask whether one is the document of the same meeting as these minutes. With one, confirm that it may be used. With several, have the user pick. With none, or if the user says none of them is the same meeting, ask whether a draft was made before the meeting, because a draft named by the day it was made, such as one from `meeting --write` in v1.1.0, cannot be found by name.
 4. Handle each result as follows.
 
@@ -100,7 +100,7 @@ Whether the minutes are in the bundle or not, first look for a document of the s
 - Add the decisions and action items under the draft's headings ("決まったこと" and "宿題", or "Decisions" and "Actions" in a `meeting --write` draft). Keep the heading words as they are. Do not link to the documents created in this intake: they point to the minutes with `derived_from`, and a link to a document not yet written would be broken.
 - At the end of the document, make a "議事録" heading (`Minutes` if the draft's headings are in English), and copy the body of the minutes under it, to keep the discussion and the reasons. Leave out the minutes' title line and demote its headings one level. Leave out contact details and signatures, and tell the user so.
 - Content that is neither a decision nor an action item (reports, concerns, wishes) stays in the body under the "議事録" heading. Do not put it under the decisions heading.
-- If the decisions heading already has content, minutes may have been taken in already. Ask before adding.
+- If the decisions heading already has content, or there is a "議事録" (`Minutes`) heading, minutes may have been taken in already. Ask before adding.
 - Add `occurred_at` and `participants` to the frontmatter. If the minutes are final, also ask whether to remove `status: draft`. To remove it, delete the `status` key; do not write `stable`.
 - Keep the "Participants" section of a `meeting --write` draft as the plan of invitees. Write the actual attendees in the `participants` frontmatter and in the body under the minutes heading.
 - The meaning of the body changes, so update `generated` to `{ by: <agent>/<model ID>, at: <date and time from step 0> }`. Even if a person made the draft, `by` may be the agent; the git history keeps who made it. Do not change the title or the agenda.
