@@ -97,6 +97,14 @@ check(
   decided !== undefined && /SMTP|メール配信/.test(decided),
   "the draft's 決まったこと heading has the decisions",
 );
+const actions = /^## 宿題[ \t]*\n((?:(?!#{1,2}(?:\s|$)).*\n?)*)/m.exec(
+  (meeting?.text ?? "").replace(/\r\n/g, "\n"),
+)?.[1];
+check(
+  "should",
+  actions !== undefined && /選定|12月4日/.test(actions),
+  "the draft's 宿題 heading has the action item (the selection of a mail service)",
+);
 check(
   "should",
   decided !== undefined && !/添付|おそれ/.test(decided),
