@@ -2,7 +2,7 @@
 type: Decision
 title: 会議の前に作る下書きは、会議の予定日と会議体の名前でパスを付け、変えるときは置き換える
 state: accepted
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T03:35:56+09:00 }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T03:37:50+09:00 }
 depends_on:
   - /decisions/adr-025-meeting.md
   - /decisions/adr-052-meeting-keys.md
@@ -18,6 +18,7 @@ depends_on:
 - 同じパスがすでにあれば、`-2` を付けずに書き込まない。1つの会議に文書を1つにするためである
 - 会議体の日本語の名前（「顧客A様B部会定例」など）は、`--title` で題に書く
 - `--write` を付けないときは、`--date` と `--name` を省ける。これまでのパスを示す
+- `--write` だけの使い方は動かなくなるので、互換性のない変更である。CHANGELOGに明記し、リリースの版はメンテナーが決める
 - MCPの `meeting_context` の指示も、同じパスにする。会議の前の下書きでは、`occurred_at` と `participants` を利用者に尋ねない。会議の後に、議事録の取り込みで書くためである
 
 ## 理由
