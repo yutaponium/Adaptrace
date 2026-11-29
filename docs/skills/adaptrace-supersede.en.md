@@ -102,6 +102,8 @@ generated: { by: <agent>/<model ID>, at: <date and time from step 0> }
 1. Run `adaptrace supersede <old decision> <new decision> --at <date and time from step 0> --format json`. It returns the list of changes without writing. From here on, give `supersede` the same `--at` every time, so that the time in the diffs shown matches what is written.
    - If it exits with code 2 and says `cannot change the frontmatter of <document> safely`, have the user fix that document's frontmatter by hand. You may propose the fix, but write it only after approval. Run the command again after the fix.
    - If `errors` is `true`, explain the cause of the errors in `newIssues`. It cannot be written as it is.
+   - If it exits with code 2 and says `is before <new decision>'s generated.at`, the new decision's `generated.at` is later than the time from step 0. Get the current time again, and use it for `--at` from then on.
+   - If you revise the body of the new decision during this work, keep its `generated.at` at the time from step 0. It is a revision within the same work, and it keeps the time aligned with `--at`.
 2. Describe the changes per document in sentences. Add the key names in parentheses after the sentences.
    - The new decision: "The new decision replaces the old one (`supersedes`)". For each value in `inherited`, write "The new decision also satisfies requirement X (`satisfies`)", "The new decision also builds on Y (`depends_on`)", or "Z cannot proceed until the new decision is done (`blocks`)".
    - Show the values in `notInherited` with the reason they are not taken over. The values in `dropped` remove the old decision from keys of the new decision that pointed to it; `supersedes` records the replacement instead.

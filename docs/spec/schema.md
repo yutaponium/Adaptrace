@@ -603,7 +603,7 @@ adaptrace supersede decisions/adr-0001-sendgrid.md decisions/adr-0002-ses.md
 
 変更は次のとおりです。
 
-- 新しい文書：`supersedes` に古い文書を追加します。古い文書の `satisfies`、`depends_on`、`blocks` を引き継ぎます。すでに同じ文書を指していれば、2度は書きません。置き換えが終わった後にもう一度実行すると、見直しで削除した値も、また引き継ぎます。存在しない文書や `deprecated` の文書を指す値、パスでもパスのリストでもない値は引き継がず、「does not take over」と示します。古い判断の役割を引き継ぐので、どれかの文書が変わるときは、`generated.at` を今の日時にします。`generated.by` とほかの項目は変えません。日時は `--at <日時>` で指定できます。UTCオフセットの付いたISO 8601で書きます。指定がなければ、今の日時をUTCで書きます。新しい文書の今の `generated.at` より前の日時は、使い方の誤りです。表示と書き込みで同じ日時にしたいときや、バンドルのほかの文書とタイムゾーンをそろえたいときに使います。`generated` がなければ、`by` は `--by` の値です。新しい文書が `depends_on`、`derived_from`、`satisfies`、`blocks` で古い文書を指していれば、そのキーから削除します
+- 新しい文書：`supersedes` に古い文書を追加します。古い文書の `satisfies`、`depends_on`、`blocks` を引き継ぎます。すでに同じ文書を指していれば、2度は書きません。置き換えが終わった後にもう一度実行すると、見直しで削除した値も、また引き継ぎます。存在しない文書や `deprecated` の文書を指す値、パスでもパスのリストでもない値は引き継がず、「does not take over」と示します。古い判断の役割を引き継ぐので、どれかの文書が変わるときは、`generated.at` を今の日時にします。`generated.by` とほかの項目は変えません。日時は `--at <日時>` で指定できます。UTCオフセットの付いたISO 8601で書きます。指定がなければ、今の日時をUTCで書きます。新しい文書の今の `generated.at` より前の日時と、今より10分以上先の日時は、使い方の誤りです。`--at` を指定せず、新しい文書の `generated.at` が今より先なら、その日時を修正するよう示して、使い方の誤りにします。表示と書き込みで同じ日時にしたいときや、バンドルのほかの文書とタイムゾーンをそろえたいときに使います。`generated` がなければ、`by` は `--by` の値です。新しい文書が `depends_on`、`derived_from`、`satisfies`、`blocks` で古い文書を指していれば、そのキーから削除します
 - 古い文書：`status: deprecated` にします。ほかのキーと本文は変えません
 - 古い文書を指す文書：`deprecated` でない文書の `depends_on`、`derived_from`、`satisfies`、`blocks` が古い文書を指していれば、新しい文書のバンドル絶対パスに付け替えます。すでに新しい文書も指していれば、古い文書を削除するだけにします
 - `supersedes` と `changes` は付け替えません。`changes` で古い文書を指す、`deprecated` でない文書は、「Change requests」に示します。扱いは人が決めます
@@ -615,7 +615,7 @@ adaptrace supersede decisions/adr-0001-sendgrid.md decisions/adr-0002-ses.md
 - 古い文書と新しい文書は、`impact` と同じく、バンドルの中のパスか、今のディレクトリから見たパスで渡します。同じ文書、見つからない文書、`deprecated` の新しい文書、`supersedes`、`depends_on`、`derived_from`、`satisfies`、`blocks` のどれかがパスでもパスのリストでもない新しい文書は、使い方の誤り（終了コード2）です
 - 既定では表示するだけです。`--write` を付けると書き込みます。古い文書は最後に書きます。途中で書き込みに失敗しても、古い文書は `deprecated` にならないので、もう一度実行すれば残りを書き込めます。古い文書がまだ `deprecated` でないとき、`blocks` で新しい文書を指している文書は、「Already blocking」に示します。前回の実行で付け替えた文書か、新しい文書のために書いた文書です。`stale` には示されないので、付け替えた文書なら確認してください
 - 変更によってバンドルに `validate` のエラーが出るなら、`--write` を付けても書き込みません。引き継いだ `depends_on` で循環ができる場合などです
-- `--format json`：`old`、`new`、`changes`（文書ごとの `path`、`written`、`relinked`、`inherited`、`notInherited`、`dropped`、`addedSupersedes`、`deprecated`、`stamped`、`diff`）、`review`、`newer`、`blocking`、`waiting`、`requests`、`unreadable`、`newIssues`、`errors`（エラーがあり、書き込まないか）、`writeError`。`stamped` は、新しく書く `generated.at` です。変わらなければ `null` です。`newer` は、付け替えた文書のうち、書く日時以後に更新か見直しの記録がある文書です。新しい文書より古くないので、`stale` には示されません
+- `--format json`：`old`、`new`、`changes`（文書ごとの `path`、`written`、`relinked`、`inherited`、`notInherited`、`dropped`、`addedSupersedes`、`deprecated`、`stamped`、`diff`）、`review`、`newer`、`blocking`、`waiting`、`requests`、`unreadable`、`newIssues`、`errors`（エラーがあり、書き込まないか）、`writeError`。`stamped` は、新しく書く `generated.at` です。変わらなければ `null` です。`newer` は、`depends_on`、`derived_from`、`satisfies` を付け替えた文書のうち、書く日時以後に更新か見直しの記録がある文書です。新しい文書より古くないので、`stale` には示されません
 
 バンドルにエラーが出るとき、または書き込めなかったとき、終了コードは1です。
 

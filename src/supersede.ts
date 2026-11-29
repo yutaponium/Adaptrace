@@ -326,11 +326,15 @@ export function planSupersede(
       stamped: null,
     });
     review.push(doc.path);
+    // Moved through a key that marks it for review, yet not older.
+    const propagates = relinked.some((r) => r.key !== "blocks");
     const last = Math.max(
       contentDate(doc)?.at.getTime() ?? 0,
       verifiedRange(doc)?.latest.at.getTime() ?? 0,
     );
-    if (last >= new Date(stamp.at).getTime()) newer.push(doc.path);
+    if (propagates && last >= new Date(stamp.at).getTime()) {
+      newer.push(doc.path);
+    }
   }
   // The new document takes over a role when anything changes, so the moved
   // documents become older than it, and stale lists them.

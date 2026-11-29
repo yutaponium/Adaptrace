@@ -723,7 +723,7 @@ test("supersede refuses an edit that would change another key", async () => {
 
 test("supersede --at writes that time in the new document, the same in the preview", async () => {
   const dir = await copy();
-  const at = "2026-11-30T10:00:00+09:00";
+  const at = "2026-11-29T10:00:00+09:00";
   const io = capture();
   await run([
     "supersede",
@@ -787,7 +787,11 @@ test("supersede --at writes that time in the new document, the same in the previ
 });
 
 test("supersede refuses an --at before the new document's date, or not a real day", async () => {
-  for (const at of ["2026-11-19T10:00:00+09:00", "2026-02-30T10:00:00+09:00"]) {
+  for (const [at, message] of [
+    ["2026-11-19T10:00:00+09:00", "is before decisions/sns.md's generated.at"],
+    ["2026-02-30T10:00:00+09:00", "--at must be a date and time"],
+    ["2099-11-30T10:00:00+09:00", "is in the future"],
+  ] as const) {
     const io = capture();
     expect(
       await run([
@@ -800,9 +804,7 @@ test("supersede refuses an --at before the new document's date, or not a real da
         at,
       ]),
     ).toBe(2);
-    expect(io.err()).toMatch(
-      /is before decisions\/sns.md's generated.at|--at must be a date and time/,
-    );
+    expect(io.err()).toContain(message);
     mock.restore();
   }
 });

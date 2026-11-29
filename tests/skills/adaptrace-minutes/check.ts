@@ -217,8 +217,7 @@ if (existsSync(join(repo, ".git"))) {
   // The three documents the minutes speak of: only the keys they change.
   const ALLOWED: Record<string, RegExp> = {
     "tasks/form-ui.md": /^(state|generated):/,
-    // supersede may move its depends_on to the new decision.
-    "tasks/smtp-setup.md": /^(state|status|depends_on|generated):|^\s*- /,
+    "tasks/smtp-setup.md": /^(state|status|generated):/,
     "decisions/adr-0001-mail.md": /^(status|generated):/,
   };
   for (const [path, allowed] of Object.entries(ALLOWED)) {

@@ -1239,6 +1239,11 @@ export async function run(args: string[]): Promise<number> {
           `--at must be a date and time with a UTC offset, such as 2026-11-30T10:00:00+09:00`,
         );
       }
+      // Not in the future: a typo there would keep every moved document
+      // stale until that day. A few minutes of clock difference are allowed.
+      if (new Date(at).getTime() > Date.now() + 10 * 60 * 1000) {
+        throw new UsageError(`--at ${at} is in the future`);
+      }
       const oldPath = found(dir);
       const newPath = found(newArg);
       // Only the documents it changes are read.

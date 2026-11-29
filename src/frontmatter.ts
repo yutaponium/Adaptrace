@@ -154,8 +154,11 @@ export function editFrontmatter(
   }
   // Above the comments written just above that key, which belong to it.
   if (insertAt !== null) {
-    // Column 0 only: an indented "#" line belongs to the key above.
-    while (insertAt > 0 && /^#/.test(out[insertAt - 1] ?? "")) insertAt--;
+    // Column 0 only: an indented "#" line belongs to the key above. Not
+    // above a comment at the top, which is about the whole frontmatter.
+    let i = insertAt;
+    while (i > 0 && /^#/.test(out[i - 1] ?? "")) i--;
+    if (i > 0) insertAt = i;
   }
   out.splice(insertAt ?? out.length, 0, ...added);
   return withBody(
