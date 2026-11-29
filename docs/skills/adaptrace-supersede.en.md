@@ -58,7 +58,7 @@ Rules shared by the Adaptrace skills.
    - If `supersede` is not in the list of `adaptrace --help`, tell the user to update Adaptrace, and stop the work.
 2. Check where the bundle is. The default is `.adaptrace/` at the root of the repository. If it is elsewhere, add `--bundle <directory>` to every command from here on.
 3. Run `adaptrace validate`, and note the errors and warnings that exist before the replacement.
-4. Get the current date and time with the time zone, once (example: with GNU date, `date --iso-8601=seconds`). Use it for `generated.at` of new documents.
+4. Get the current date and time with the time zone, once (example: with GNU date, `date --iso-8601=seconds`). Use it for `generated.at` of new documents and for `--at` of `adaptrace supersede`.
 
 ## 1. Confirm the old decision and the new decision
 
@@ -95,58 +95,70 @@ generated: { by: <agent>/<model ID>, at: <date and time from step 0> }
 ---
 ```
 
-- For the new document, add a one-line link `* [display name](file name)` to `decisions/index.md`.
+- For the new document, add a one-line link `* [display name](file name)` to `decisions/index.md`. Do not delete or change the old decision's line.
 
 ## 3. Check the changes of the replacement
 
-1. Run `adaptrace supersede <old decision> <new decision> --format json`. It returns the list of changes without writing.
+1. Run `adaptrace supersede <old decision> <new decision> --at <date and time from step 0> --format json`. It returns the list of changes without writing. From here on, give `supersede` the same `--at` every time, so that the time in the diffs shown matches what is written.
    - If it exits with code 2 and says `cannot change the frontmatter of <document> safely`, have the user fix that document's frontmatter by hand. You may propose the fix, but write it only after approval. Run the command again after the fix.
    - If `errors` is `true`, explain the cause of the errors in `newIssues`. It cannot be written as it is.
 2. Describe the changes per document in sentences. Add the key names in parentheses after the sentences.
    - The new decision: "The new decision replaces the old one (`supersedes`)". For each value in `inherited`, write "The new decision also satisfies requirement X (`satisfies`)", "The new decision also builds on Y (`depends_on`)", or "Z cannot proceed until the new decision is done (`blocks`)".
-   - Show the values in `notInherited` with the reason they are not taken over.
+   - Show the values in `notInherited` with the reason they are not taken over. The values in `dropped` remove the old decision from keys of the new decision that pointed to it; `supersedes` records the replacement instead.
+   - The new decision's last update (`generated.at`) becomes the date and time from step 0. It is the last update of the document's content, not the day of the decision, which is in the first sentence of the body. Tell the user the difference so they do not confuse the two.
    - The old decision: "The old decision is deprecated (`status: deprecated`). Its body stays."
-   - Documents moved (`relinked`): "Task A builds on the new decision instead of the old one."
+   - Documents moved (`relinked`): "Task A builds on the new decision instead of the old one (`depends_on`)", "Risk B arises from the new decision (`derived_from`)", "Requirement C is satisfied by the new decision (`satisfies`)", "The new decision cannot proceed until D is done (`blocks`)".
 3. Show, as a **reference judgment**, whether the new decision can take over the old one's role. Judge by reading the body of the new decision and the bodies of the documents taken over.
    - For each requirement taken over (`satisfies`), whether the body of the new decision reads as satisfying it. Quote the part of the body that is the basis.
-   - For each moved document, whether it looks still needed or no longer needed under the new decision. Work that looks no longer needed becomes a candidate for stopping in step 5.
+   - For each moved document, whether it looks still needed or no longer needed under the new decision.
    - Say that it is a reference judgment and that the user decides.
    - If the new decision reads as not satisfying a requirement taken over, say that it is not a replacement as it is. Ask whether to fix the body of the new decision, or to drop the replacement and update the old decision.
-4. Keep `review`, `waiting`, `requests` and `unreadable` for steps 5 and 6. If there is `blocking` (Already blocking), ask the user whether those documents were moved by an earlier run that failed part way. If so, handle them in step 5 the same as `review`.
-5. Get the list of changes approved. Even if the user leaves the decision to you, do not take it as approval to write.
+4. Decide, **before writing**, how to handle each document to be moved (a document with `relinked`) and each document in `waiting` (Waiting for), one by one. With the reference judgment from 3, ask which of these to do.
+
+   | Handling | When it fits | Change |
+   |---|---|---|
+   | Review | Still needed under the new decision, but the body assumes the old decision | Moved only. Report it as a document to review in step 6 |
+   | Leave | Still needed under the new decision, and the body does not need to change | Moved only |
+   | Stop | Work for the old decision that is no longer needed; for a risk, one that no longer exists under the new decision | Add `status: deprecated`. Not moved |
+   | Remove | The work goes on but has nothing to do with the new decision; for example, its origin (`derived_from`) should not move to the new decision | Remove the old decision from the key that points to it. Not moved |
+
+   - Record stopping with `status: deprecated`. Do not change `state`. The values of `state` are decided per project, and no value for stopping is defined. Do not change the stopped document's own dependencies (`depends_on` and the like) either, because they record what the work was for. `supersede` does not move `deprecated` documents, so a stopped document keeps pointing to the old decision.
+   - A stopped document no longer appears in `list`, `board`, `impact` or `stale`. Tell the user so.
+   - If another document that is not deprecated depends on the stopped document, ask whether to remove that dependency, move it to another document, or keep it as history. If kept, `adaptrace health` keeps showing it as a dependency on a deprecated document (`deprecated-target`). Find those documents in `edges` of `adaptrace graph --format json`, as edges whose `to` is the stopped document.
+   - If the stopped work has a person in charge (`owner`), say in the report that they should be told. Stopped work no longer appears in `board`, so they might not notice.
+   - If a document in `waiting` is not needed under the new decision, stop it. If it is needed but does not need to wait for the new decision, remove it from the new decision's `blocks` after the write in step 4.
+5. Keep `review`, `requests` and `unreadable` for step 6. If there is `blocking` (Already blocking), ask the user whether those documents were moved by an earlier run that failed part way. If so, decide how to handle them in 4 of this step, the same as moved documents.
+6. Get the list of changes and the handling of each document approved. Even if the user leaves the decision to you, do not take it as approval to write.
    - If the user decides to drop the replacement, the new decision written in step 2 remains. If it is not needed, show the diffs that delete it and its line in `decisions/index.md`, and delete them after approval.
 
 ## 4. Write the replacement
 
-After approval, run `adaptrace supersede <old decision> <new decision> --write`.
+Write in this order.
+
+1. Write the diffs of the documents set to "Stop" or "Remove" in step 3. Do not change `generated`. Stopped documents and removed dependencies are not moved by `supersede`.
+2. Run `adaptrace supersede <old decision> <new decision> --at <date and time from step 0> --format json` again, and check that the list of changes matches what was approved. If not, show the difference to the user.
+3. Run `adaptrace supersede <old decision> <new decision> --at <date and time from step 0> --write`.
+4. For documents in `waiting` that you decided need not wait for the new decision, write the diff that removes them from the new decision's `blocks`.
 
 - If the write fails part way, tell the user the cause. After the cause is removed, running the same command again writes the rest.
-- Do not do the replacement by editing the frontmatter yourself. Moving links by hand leads to missed ones.
+- Do not move links by editing the frontmatter yourself. Moving links by hand leads to missed ones.
+- The keys `supersede` adds are placed after `generated`. This differs from the key position in "Shared conventions", but leave it as it is. The order of keys has no meaning.
 
-## 5. Review the moved documents
+## 5. Check how far the effect reaches
 
-Handle the documents in `review` (To review) and `waiting` (Waiting for) one by one. With the reference judgment from step 3, ask which of these to do.
-
-| Handling | When it fits | Change |
-|---|---|---|
-| Review | Still needed under the new decision, but the body assumes the old decision | No change in this skill. Report it as a document to review in step 6 |
-| Leave | Still needed under the new decision, and the body does not need to change | No change |
-| Stop | Work for the old decision that is no longer needed | Add `status: deprecated` |
-
-- Record stopping with `status: deprecated`. Do not change `state`. The values of `state` are decided per project, and no value for stopping is defined. Do not change the stopped document's own dependencies (`depends_on` and the like) either, because they record what the work was for.
-- A stopped document no longer appears in `list`, `board`, `impact` or `stale`. Tell the user so.
-- If another document that is not deprecated depends on the stopped document, ask whether to remove that dependency or move it to another document. In `edges` of `adaptrace graph --format json`, look for edges whose `to` is the stopped document.
-- If a document in `waiting` is not needed under the new decision, stop it. If it is needed but does not need to wait for the new decision, show the diff that removes it from the new decision's `blocks`.
-- Show one diff per document, and write after approval. You may show them together and get approval once. Do not change `generated`.
+1. Run `adaptrace impact <new decision> --format json`. Documents at `depth` 2 or more are affected indirectly, through the moved documents. Report them as documents to review in step 6.
+2. Run `adaptrace stale`. The moved documents are older than the new decision, so they appear here.
+   - Documents set to "Leave" appear too. Recording in `verified` that they were reviewed and needed no change takes them off `stale`. Tell the user this can be done with the skill `adaptrace-review`.
 
 ## 6. Record and report
 
-1. Ask whether to record it in `log.md`. If so, under today's date heading (`## YYYY-MM-DD`), write the creation of the new decision as `* **Creation**: <description>`, and the deprecation of the old decision and the moves as `* **Update**: <description>`.
+1. Ask whether to record it in `log.md`. Write it after all writes are done, so that no record contradicts the facts if the replacement is dropped. If so, under today's date heading (`## YYYY-MM-DD`), write the creation of the new decision as `* **Creation**: <description>`, and the deprecation of the old decision and the moves as `* **Update**: <description>`.
 2. Run `adaptrace validate`. If there are more errors than at step 0, explain the cause and show the diff that fixes them.
-3. Run `adaptrace stale`.
-4. Report the following together. Report in the conversation, not in a file.
+3. Report the following together. Report in the conversation, not in a file.
    - The new decision and the deprecated old decision. The requirements and other links the new decision took over
-   - The handling of each moved document (review, leave, stopped)
-   - Documents that need review: those set to "Review", and those `stale` shows. The review can be done with the skill `adaptrace-review`
+   - The handling of each moved document (review, leave, stopped, removed)
+   - Documents that need review: those set to "Review", and those `impact` in step 5 shows as affected indirectly. The review can be done with the skill `adaptrace-review`
+   - That documents set to "Leave" appear in `stale`, and that recording them in `verified` takes them off
    - Change requests that point to the old decision with `changes` (`requests`). People decide how to handle them
+   - If stopped work has a person in charge, that they should be told
    - Documents in `unreadable`: their frontmatter cannot be read, so whether they point to the old decision could not be checked

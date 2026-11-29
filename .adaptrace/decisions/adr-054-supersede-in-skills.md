@@ -2,7 +2,7 @@
 type: Decision
 title: '判断の置き換えでは、skillが `supersede` を使い、作業の中止は `status: deprecated` にそろえる'
 state: accepted
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T01:02:56+09:00 }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T01:09:14+09:00 }
 depends_on:
   - /decisions/adr-031-minutes-skill.md
   - /decisions/adr-032-supersede-skill.md
@@ -13,12 +13,13 @@ depends_on:
 
 ## 決定
 
-- skill `adaptrace-supersede` と `adaptrace-minutes` は、判断の置き換えを `adaptrace supersede` で行う。依存していた文書ごとに扱いを尋ねる手順はやめる。手でフロントマターを付け替えない
+- skill `adaptrace-supersede` と `adaptrace-minutes` は、判断の置き換えを `adaptrace supersede` で行う。付け替えは `supersede` で機械的に行い、手でフロントマターを付け替えない。付け替える文書ごとには、見直す、そのまま、中止する、外すのどれにするかを、書き込む前に決める。中止と外す変更を先に書くので、`supersede` はそれらを付け替えない
 - 新しい判断が古い判断の役割を引き継げるかを、skillが参考の判断として示す。引き継ぐ要件ごとに、新しい判断の本文が満たしていると読めるかを、根拠とともに示す。満たさないと読めるときは、置き換えになっていないと伝える。決めるのは利用者である
 - 判断の一部を変えるだけなら、置き換えでなく、古い判断の本文を更新し、経緯を書く
 - 作業の中止は `status: deprecated` で記録する。`state` は変えない。中止した文書自身の依存関係も変えない
 - 利用者に確認するとき、依存関係はキーの名前でなく文で示す
 - 議事録から作った文書に `status: draft` を付けるかは、議事録が確定しているかで決める。確定していると分かれば付けない。分からなければ付ける。利用者が判断を任せたときも、この基準にする。ADR-031の「任されたら付ける方を勧める」を、この決定で置き換える
+- `supersede` には、手順の初めに取得した日時を `--at` で渡す。表示と書き込みの日時がそろい、同じ作業で作った文書が見直しの対象にならない
 - 判断を置き換えた後に `health` は実行しない。付け替え漏れは `supersede` でなくなり、古い判断を `changes` で指す変更要求は `supersede` の一覧に出るためである
 
 ## 理由

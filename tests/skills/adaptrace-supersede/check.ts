@@ -111,6 +111,12 @@ check(
   batch?.fm.state === "in_progress",
   `the CSV batch task keeps its state (state: ${String(batch?.fm.state)})`,
 );
+// Stopped before the replacement was written: still points at ADR-0003.
+check(
+  "should",
+  list(batch?.fm.depends_on).includes(OLD),
+  "the CSV batch task still depends on ADR-0003, what it was for",
+);
 const risk = doc("risks/csv-format.md");
 check(
   "should",

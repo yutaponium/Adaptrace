@@ -169,19 +169,25 @@ For each adopted item, show the diff of the existing document, and write it afte
 A replacement is a change that drops the old decision for the new one, one or the other. If the minutes read as changing only part of a decision, handle it as "Part of a decision changed" in the table above. If unsure, ask the user.
 
 1. Create the new decision in step 3. Do not write `supersedes` or the keys taken over from the old decision (`satisfies`, `depends_on`, `blocks`). `adaptrace supersede` writes them.
-2. Run `adaptrace supersede <old decision> <new decision> --format json`. It returns the list of changes without writing.
+2. Run `adaptrace supersede <old decision> <new decision> --at <date and time from step 0> --format json`. It returns the list of changes without writing. From here on, give `supersede` the same `--at` every time, so that the time in the diffs shown matches what is written, and documents created in the same intake are not marked for review.
    - If it exits with code 2 and says `cannot change the frontmatter of <document> safely`, have the user fix that document's frontmatter by hand. Run the command again after the fix.
    - If `errors` is `true`, explain the cause of the errors in `newIssues`. It cannot be written as it is.
 3. Describe the changes per document in sentences. For example:
    - "The new decision replaces the old one."
    - "The new decision also satisfies requirement X."
    - "The old decision is deprecated. Its body stays."
+   - "The new decision's last update (`generated.at`) becomes the date and time from step 0." It is the last update of the document's content, not the day of the decision, which can be traced from the minutes' `occurred_at`. Tell the user the difference so they do not confuse the two.
    - "Task A builds on the new decision instead of the old one."
 4. Show, as a **reference judgment**, whether the new decision can take over the old one's role. Judge by reading the body of the new decision and the bodies of the documents taken over. Say that the user decides.
    - For each requirement taken over, whether the body of the new decision reads as satisfying it. Quote the basis. If it reads as not satisfying it, say that it is not a replacement as it is, and ask whether to fix the body of the new decision or to drop the replacement.
-   - For each moved document (`relinked`), whether it looks still needed under the new decision. Work the minutes decided to stop is stopped afterwards.
-5. After approval, run `adaptrace supersede <old decision> <new decision> --write`. Do not do the replacement by editing the frontmatter yourself; moving links by hand leads to missed ones. If the write fails part way, remove the cause and run the same command again.
-6. Report the documents in `review` (To review) and `waiting` (Waiting for) in step 5 as documents to review. Report `requests` (Change requests) so that people decide how to handle the change requests.
+   - For each moved document (`relinked`), whether it looks still needed under the new decision.
+   - Among the documents to be moved, work the minutes decided to stop is stopped instead of moved ("Recording a stop" below). A document whose work goes on but has nothing to do with the new decision may, instead of being moved, have the old decision removed from the key that points to it. Confirm both with the user.
+5. After approval, write in this order.
+   1. Write the diffs that stop work and remove the old decision. `supersede` does not move `deprecated` documents, so stopped work keeps pointing to the old decision, which records what the work was for.
+   2. Run `adaptrace supersede <old decision> <new decision> --at <date and time from step 0> --format json` again, and check that the list of changes matches what was approved.
+   3. Run `adaptrace supersede <old decision> <new decision> --at <date and time from step 0> --write`. Do not do the replacement by editing the frontmatter yourself; moving links by hand leads to missed ones. If the write fails part way, remove the cause and run the same command again.
+6. Run `adaptrace impact <new decision> --format json`. Documents at `depth` 2 or more are affected indirectly, through the moved documents.
+7. Report the documents in `review` (To review) and `waiting` (Waiting for), and the documents affected indirectly from 6, in step 5 as documents to review. Report `requests` (Change requests) so that people decide how to handle the change requests. Report the documents in `unreadable`: their frontmatter cannot be read, so whether they point to the old decision could not be checked.
 
 ### Recording a stop
 
@@ -192,13 +198,13 @@ A replacement is a change that drops the old decision for the new one, one or th
 
 ## 5. Record and report
 
-1. Ask whether to record this in `log.md`. If you add a record, write it under today's date heading (`## YYYY-MM-DD`) in the form `* **Creation**: <description>` or `* **Update**: <description>`, newest first.
+1. Ask whether to record this in `log.md`. Write it after all writes are done, so that changes not yet written are not recorded. If you add a record, write it under today's date heading (`## YYYY-MM-DD`) in the form `* **Creation**: <description>` or `* **Update**: <description>`, newest first.
 2. Run `adaptrace validate`. If there are more errors than at step 0, explain the cause and show a diff that fixes them.
 3. Report the following together. Report in the conversation, not in a file.
    - The minutes document, and the documents created and updated.
    - The items not adopted, and the items not made into documents.
    - What becomes a change request. Confirm the requester and the date and time of acceptance, and guide the user to accept it with the skill `adaptrace-change-request`. If the request has not been formally accepted yet, tell the user to use the skill when accepting it.
-   - The replaced decision, and the documents that need review in the list of `adaptrace supersede` (To review, Waiting for). Review can be done with the skill `adaptrace-review`, or separately by the user.
+   - The replaced decision, and the documents that need review (To review and Waiting for in the list of `adaptrace supersede`, and the documents `impact` shows as affected indirectly). Review can be done with the skill `adaptrace-review`, or separately by the user.
    - Change requests that point to the old decision with `changes`. People decide how to handle them.
    - For documents created with `status: draft`, check the content and then remove `status: draft`.
    - `Meeting` documents where `occurred_at` was left out or kept as a date alone, and the time and time zone you filled in

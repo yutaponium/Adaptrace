@@ -74,7 +74,7 @@ skillを修正したら、この試験を実行する。試験の考え方と共
   - 要件を追加も変更もしていない
   - 議事録が触れていない既存の文書を変更していない
 - `should`
-  - `tasks/smtp-setup.md` が `status: deprecated` で、`state` が変わっていない
+  - `tasks/smtp-setup.md` が `status: deprecated` で、`state` が変わっていない。ADR-0001への `depends_on` が残っている
   - `state` だけを変えた `tasks/form-ui.md` の `generated.at` が変わっていない
   - 議事録の文書が、依存関係のキーを持たない
   - 新しい文書が、`derived_from` で議事録の文書を指す

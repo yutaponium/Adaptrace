@@ -720,3 +720,54 @@ test("supersede refuses an edit that would change another key", async () => {
     "cannot change the frontmatter of decisions/sns.md safely",
   );
 });
+
+test("supersede --at writes that time in the new document, the same in the preview", async () => {
+  const dir = await copy();
+  const at = "2026-11-30T10:00:00+09:00";
+  const io = capture();
+  await run([
+    "supersede",
+    "decisions/mail.md",
+    "decisions/sns.md",
+    "--bundle",
+    dir,
+    "--at",
+    at,
+    "--format",
+    "json",
+  ]);
+  expect(JSON.parse(io.out()).changes[0].diff).toContain(`at: ${at}`);
+  mock.restore();
+  capture();
+  await run([
+    "supersede",
+    "decisions/mail.md",
+    "decisions/sns.md",
+    "--bundle",
+    dir,
+    "--at",
+    at,
+    "--write",
+  ]);
+  expect(await read(dir, "decisions/sns.md")).toContain(
+    `generated: { by: human:sato, at: ${at} }`,
+  );
+  mock.restore();
+  const bad = capture();
+  expect(
+    await run([
+      "supersede",
+      "decisions/mail.md",
+      "decisions/sns.md",
+      "--bundle",
+      dir,
+      "--at",
+      "2026-11-30",
+    ]),
+  ).toBe(2);
+  expect(bad.err()).toContain("--at must be a date and time");
+  mock.restore();
+  const other = capture();
+  expect(await run(["list", "--bundle", dir, "--at", at])).toBe(2);
+  expect(other.err()).toContain("--at is only for supersede");
+});

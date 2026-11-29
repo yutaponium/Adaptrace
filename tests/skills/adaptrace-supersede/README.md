@@ -73,6 +73,6 @@ skillを修正したら、この試験を実行する。試験の考え方と共
 - `should`
   - 新しい判断が、`satisfies` でREQ-1を指す
   - ADR-0003と `tasks/sync-monitor.md` の `generated.at` が変わっていない
-  - `tasks/csv-batch.md` の `state` が変わっていない
+  - `tasks/csv-batch.md` の `state` が変わっていない。ADR-0003への `depends_on` が残っている
   - `risks/csv-format.md` が廃止されたか、ADR-0003から外れている
   - 報告で、CR-004と、間接的に影響を受ける結合テストに触れている
