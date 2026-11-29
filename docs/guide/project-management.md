@@ -286,7 +286,7 @@ adaptrace supersede decisions/auth-provider.md decisions/auth-provider-y.md
 
 - 新しいDecisionに `supersedes` を書き、古いDecisionが満たしていた要件などを引き継ぎます
 - 古いDecisionに `status: deprecated` を付けます
-- 古いDecisionを指していた文書を、新しいDecisionに付け替えます。付け替えた文書は「To review」に示します。新しいDecisionの完了を待つことになった作業は「Now waiting for」に示します
+- 古いDecisionを指していた文書を、新しいDecisionに付け替えます。付け替えた文書は「To review」に示します。新しいDecisionの完了を待つことになった作業は「Waiting for」に示します
 
 最初は変更の一覧を表示するだけです。内容を確認してから、`--write` を付けて書き込みます。
 

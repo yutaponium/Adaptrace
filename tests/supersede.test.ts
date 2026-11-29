@@ -191,7 +191,7 @@ test("supersede takes over blocks and lists what now waits for the new one", asy
     "blocks: /tasks/setup.md\nsupersedes: /decisions/gate.md\n",
   );
   expect(first.out()).toMatch(/To review: [^\n]*\n {2}tasks\/survey.md\n/);
-  expect(first.out()).toMatch(/Now waiting for [^\n]*\n {2}tasks\/setup.md$/);
+  expect(first.out()).toMatch(/Waiting for [^\n]*\n {2}tasks\/setup.md$/);
   expect(await read(dir, "tasks/survey.md")).toContain(
     "blocks: /decisions/sms.md\n",
   );
@@ -249,6 +249,7 @@ test("supersede --format json lists the changes", async () => {
   ]);
   expect(json.changes.at(-1).deprecated).toBe(true);
   expect(json.requests).toEqual(["change-requests/cr-1.md"]);
+  expect(json.errors).toBe(false);
   expect(json.writeError).toBeNull();
 });
 
@@ -629,7 +630,7 @@ test("supersede takes over the old keys when supersedes and deprecated were writ
   expect(io.out()).toContain("takes over satisfies /requirements/notify.md");
 });
 
-test("supersede --write refuses a deadlock it would make", async () => {
+test("supersede shows a deadlock it would make, as a warning", async () => {
   const dir = await copy();
   // setup waits for gate; make sms wait for setup, then take over gate's blocks.
   const path = join(dir, "tasks/setup.md");
@@ -647,9 +648,13 @@ test("supersede --write refuses a deadlock it would make", async () => {
     "decisions/sms.md",
     "--bundle",
     dir,
-    "--write",
+    "--format",
+    "json",
   ]);
-  expect(code).toBe(1);
-  expect(io.out()).toContain("[dependency-deadlock]");
-  expect(await read(dir, "decisions/gate.md")).not.toContain("deprecated");
+  expect(code).toBe(0);
+  const json = JSON.parse(io.out());
+  expect(json.errors).toBe(false);
+  expect(json.newIssues.map((i: { code: string }) => i.code)).toContain(
+    "dependency-deadlock",
+  );
 });

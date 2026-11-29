@@ -1238,19 +1238,7 @@ export async function run(args: string[]): Promise<number> {
       );
       if ("error" in plan) throw new UsageError(plan.error);
       const set = proposeFiles(bundle, plan.changes);
-      // A deadlock is a warning in validate, but this change would make it.
-      // One that was there through the old document and now goes through
-      // the new one is not new.
-      const before = new Set(
-        set.resolvedIssues
-          .filter((i) => i.code === "dependency-deadlock")
-          .map((i) => i.message.split(oldPath).join(newPath)),
-      );
-      const errors = set.newIssues.some(
-        (i) =>
-          i.severity === "error" ||
-          (i.code === "dependency-deadlock" && !before.has(i.message)),
-      );
+      const errors = set.newIssues.some((i) => i.severity === "error");
       const written: string[] = [];
       let writeError: string | null = null;
       if (values.write && errors) {
@@ -1270,6 +1258,7 @@ export async function run(args: string[]): Promise<number> {
         plan,
         diffs: set.proposals.map((p) => p.diff),
         newIssues: set.newIssues,
+        errors,
         written,
         writeError,
       };

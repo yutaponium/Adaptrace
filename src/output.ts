@@ -1303,6 +1303,8 @@ export interface SupersedeResult {
   // One per change, in the same order.
   diffs: string[];
   newIssues: Issue[];
+  // Whether the new issues include errors: then nothing is written.
+  errors: boolean;
   written: string[];
   writeError: string | null;
 }
@@ -1328,6 +1330,7 @@ export function supersedeToJson(result: SupersedeResult) {
     requests: plan.requests,
     unreadable: plan.unreadable,
     newIssues: result.newIssues,
+    errors: result.errors,
     writeError: result.writeError,
   };
 }
@@ -1399,7 +1402,7 @@ export function formatSupersede(
   }
   if (plan.waiting.length > 0) {
     lines.push(
-      `Now waiting for ${plan.new}, as they waited for ${plan.old} (blocks; stale does not list them). Check that they are still needed`,
+      `Waiting for ${plan.new}: what ${plan.old} blocked (stale does not list them). Check that they are still needed`,
       ...plan.waiting.map((p) => `  ${p}`),
       "",
     );
