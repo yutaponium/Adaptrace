@@ -54,3 +54,4 @@
 * [ADR-052](adr-052-meeting-keys.md) - 議事録を取り込むとき、`Meeting` に会議の日時と出席者を書く。会議の前に作る下書きには書かない
 * [ADR-053](adr-053-supersede-command.md) - 判断の置き換えは、CLIの `supersede` が依存関係を機械的に付け替え、要らなくなった作業は見直しで中止する
 * [ADR-054](adr-054-supersede-in-skills.md) - 判断の置き換えでは、skillが `supersede` を使い、作業の中止は `status: deprecated` にそろえる
+* [ADR-055](adr-055-health-stop.md) - skill `adaptrace-health` も、中止を `status: deprecated` で記録する

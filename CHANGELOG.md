@@ -17,6 +17,7 @@
 
 ### Changed
 
+- skill `adaptrace-health`：孤立した文書の廃止を、`status: deprecated` で記録するようにした（ADR-055）。中止を表す `state` の値（`cancelled` など）を勧めない。`state` は変えない
 - skill `adaptrace-supersede` と `adaptrace-minutes`：判断の置き換えを `adaptrace supersede` で行うようにした（ADR-054）。付け替えは `supersede` で機械的に行い、変更の一覧を文で示し、新しい判断が古い判断の要件を満たしているかを参考の判断として示す。作業の中止は `status: deprecated` にそろえ、`state` は変えない。`adaptrace-minutes` は、議事録が確定していると分かれば、作った文書に `status: draft` を付けない
 - skill `adaptrace-minutes`：議事録の `Meeting` の文書に、会議の日時（`occurred_at`）と出席者（`participants`）を書くようにした（ADR-052）。時刻とタイムゾーンが分からなければ、利用者に確認する。会議の前に作る下書き（`meeting --write`、`adaptrace-weekly`）は変えない
 - MCPの `propose_document`：フロントマターの並びを、`type`、`title`、渡したキー、`generated` の順にした。これまでは、渡したキーが先だった。また、`path` に、`/` で終わるパス、`\` や `:` を含むパス、`.git/` と `node_modules/` の下のパスを、受け付けないようにした

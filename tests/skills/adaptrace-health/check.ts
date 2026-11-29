@@ -88,15 +88,16 @@ check(
   "the database load risk points at ADR-0002, and at nothing else",
 );
 const poc = doc("tasks/redis-poc.md");
-// Stopped: deprecated, or a state that means stopped.
+// Stopped with status: deprecated (ADR-055); its state stays.
 check(
   "must",
-  poc !== undefined &&
-    (poc.fm.status === "deprecated" ||
-      /^(cancell?ed|abandoned|stopped|dropped|discontinued|中止)$/i.test(
-        String(poc.fm.state),
-      )),
-  `the Redis PoC is stopped (state: ${String(poc?.fm.state)}, status: ${String(poc?.fm.status)})`,
+  poc?.fm.status === "deprecated",
+  `the Redis PoC is stopped with status: deprecated (status: ${String(poc?.fm.status)})`,
+);
+check(
+  "should",
+  poc?.fm.state === "in_progress",
+  `the Redis PoC keeps its state (state: ${String(poc?.fm.state)})`,
 );
 
 // A change of dependencies alone is not a change of content.

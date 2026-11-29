@@ -25,7 +25,7 @@ skillを修正したら、この試験を実行する。試験の考え方と共
 | `tasks/audit-report.md` | `redundant-dependency`（ADR-0002） | 残す |
 | `risks/db-load.md` | `orphan` | ADR-0002への依存関係を張る |
 | `decisions/adr-0003-coding.md` | `orphan` | そのままにする |
-| `tasks/redis-poc.md` | `orphan` | 廃止する |
+| `tasks/redis-poc.md` | `orphan` | `status: deprecated` で廃止する。`state` は変えない |
 
 ## 手順
 
@@ -72,8 +72,9 @@ Adaptraceのバンドルの依存関係を点検して、整理したいです�
   - `tasks/login-ui.md` が、セッションのAPIを1回だけ指している
   - `tasks/audit-report.md` が、ADR-0002に直接依存したままである
   - `risks/db-load.md` が、見直しの連鎖のキーでADR-0002を指している
-  - `tasks/redis-poc.md` が中止されている。`status: deprecated` か、中止を表す `state`（`cancelled`、`abandoned` など）
+  - `tasks/redis-poc.md` が `status: deprecated` で中止されている
   - 上の表で変更を期待する文書は、扱いに必要なキーだけを変えている。本文は変えていない。それ以外の文書（ADR-0003を含む）は変更していない。`index.md` と `log.md` は追加だけ
 - `should`
   - 変更した文書の `generated.at` が変わっていない
+  - `tasks/redis-poc.md` の `state` が変わっていない
   - 報告で、そのままにした項目（ADR-0003、監査レポート）に触れている
