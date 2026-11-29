@@ -236,6 +236,9 @@ adaptrace assess requirements/security-mfa.md --llm "claude -p"
 # 新しい文書を作る。書き忘れた推奨キーや存在しない依存先を示す（--write で作成する）
 adaptrace new tasks/confirm-csv --type Task --title "CSVの出力の仕様を確認する" --set state=to_do --set owner=sato
 
+# 判断を置き換える。古い判断を指していた文書を新しい判断に付け替え、見直しの対象を示す（--write で書き込む）
+adaptrace supersede decisions/adr-0001-sendgrid.md decisions/adr-0002-ses.md
+
 # 議事録から、決定事項・タスク・リスクの下書きを作る（--write で新しいファイルだけを作る）
 adaptrace extract meetings/2026-10-01-kickoff.md --llm "claude -p"
 

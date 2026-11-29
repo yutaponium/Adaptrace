@@ -1,4 +1,5 @@
 #!/usr/bin/env bun
+import { readFileSync } from "node:fs";
 import {
   lstat,
   mkdir,
@@ -84,6 +85,7 @@ import {
   formatNew,
   formatProgress,
   formatStale,
+  formatSupersede,
   formatSync,
   graphToJson,
   graphToMermaid,
@@ -92,12 +94,14 @@ import {
   listToJson,
   progressToJson,
   staleToJson,
+  supersedeToJson,
   syncToJson,
 } from "./output";
 import { progress } from "./progress";
 import { conceptPath, newDocument, proposeFiles } from "./propose";
 import { resourceStates } from "./resource";
 import { LIFECYCLE_STATUSES } from "./schema";
+import { planSupersede } from "./supersede";
 
 const DEFAULT_BUNDLE = ".adaptrace";
 const DEFAULT_BACKLOG = "backlog";
@@ -151,11 +155,16 @@ Commands:
   new <path>          Draft a new document with --type, --title and --set key=value: shows
                       it, its issues and the recommended keys of its type it lacks;
                       --write creates it (not when it would have errors)
+  supersede <old> <new>
+                      Replace <old> with <new>: <new> supersedes <old> and takes over what
+                      it satisfies, depends on and blocks; <old> becomes deprecated; live
+                      documents that point at <old> point at <new> (shows the changes;
+                      --write applies them, not when they would have errors)
   mcp [bundle]        Run an MCP server over stdio for AI agents (read and propose only)
 
 Options:
   --format <format>   validate, impact, assess, extract, stale, health, sync, migrate-dates,
-                      new: text | json
+                      new, supersede: text | json
                       (default text)
                       graph: mermaid | json (default mermaid)
                       board, estimate, progress: text | markdown | json (default text)
@@ -166,6 +175,7 @@ Options:
   --write             sync: write the changes instead of only showing them
                       extract, meeting, new: create the drafted files
                       migrate-dates: write generated into the documents
+                      supersede: write the changes
   --resolve <side>    sync: settle conflicts with adaptrace | backlog; or <task>=<side> for
                       one linked task (a bundle path or a Backlog.md id), one side per task
   --references        graph: include body links as untyped edges
@@ -198,6 +208,7 @@ Options:
                       is not written (meeting --write writes its own draft)
   --all               assess: also dependents that are not older than <document>
   --by <actor>        assess, extract, meeting, new: generated.by for proposals (default adaptrace/<version>)
+                      supersede: generated.by of the new document when it has none
   --jobs <n>          assess, estimate, conflicts, meeting: LLM calls at a time (default 4; 1 runs
                       them one by one)
   --timeout <sec>     assess, extract, estimate, conflicts, meeting: time limit for each --llm call
@@ -422,8 +433,15 @@ export async function run(args: string[]): Promise<number> {
       console.log(USAGE);
       return 0;
     }
-    if (rest.length > 0 && command !== "estimate" && command !== "meeting")
-      throw new UsageError(`unexpected argument '${rest[0]}'`);
+    if (
+      rest.length > (command === "supersede" ? 1 : 0) &&
+      command !== "estimate" &&
+      command !== "meeting"
+    ) {
+      throw new UsageError(
+        `unexpected argument '${rest[command === "supersede" ? 1 : 0]}'`,
+      );
+    }
     // These take a document (or documents) as their positional; the others
     // take the bundle.
     const takesDocument =
@@ -433,7 +451,8 @@ export async function run(args: string[]): Promise<number> {
       command === "estimate" ||
       command === "progress" ||
       command === "meeting" ||
-      command === "new";
+      command === "new" ||
+      command === "supersede";
     if (!takesDocument && dir !== undefined && values.bundle !== undefined) {
       throw new UsageError(
         "give the bundle either as [bundle] or --bundle, not both",
@@ -1184,6 +1203,69 @@ export async function run(args: string[]): Promise<number> {
         format === "json"
           ? JSON.stringify(result, null, 2)
           : formatNew(result, values.write ?? false, errors),
+      );
+      return errors || writeError !== null ? 1 : 0;
+    }
+    if (command === "supersede") {
+      const format = pickFormat(values.format, ["text", "json"]);
+      const newArg = rest[0];
+      if (dir === undefined || newArg === undefined) {
+        throw new UsageError("supersede needs the old and the new document");
+      }
+      const bundle = await openBundle(bundleDir);
+      const found = (arg: string) => {
+        const path = findConcept(bundle, arg);
+        if (path === null) {
+          throw new UsageError(`'${arg}' is not a document in ${bundle.root}`);
+        }
+        return path;
+      };
+      const oldPath = found(dir);
+      const newPath = found(newArg);
+      // Only the documents it changes are read.
+      const plan = planSupersede(
+        bundle,
+        oldPath,
+        newPath,
+        (p) => {
+          try {
+            return readFileSync(join(bundle.root, p), "utf8");
+          } catch (e) {
+            throw new UsageError(`cannot read ${p}: ${(e as Error).message}`);
+          }
+        },
+        { by: values.by ?? `adaptrace/${pkg.version}`, at: nowIso(new Date()) },
+      );
+      if ("error" in plan) throw new UsageError(plan.error);
+      const set = proposeFiles(bundle, plan.changes);
+      const errors = set.newIssues.some((i) => i.severity === "error");
+      const written: string[] = [];
+      let writeError: string | null = null;
+      if (values.write && errors) {
+        writeError = "the changes would have errors";
+      } else if (values.write) {
+        for (const c of plan.changes) {
+          try {
+            await writeFile(join(bundle.root, c.path), c.text);
+            written.push(c.path);
+          } catch (e) {
+            writeError = `${c.path}: ${(e as Error).message}`;
+            break;
+          }
+        }
+      }
+      const result = {
+        plan,
+        diffs: set.proposals.map((p) => p.diff),
+        newIssues: set.newIssues,
+        errors,
+        written,
+        writeError,
+      };
+      console.log(
+        format === "json"
+          ? JSON.stringify(supersedeToJson(result), null, 2)
+          : formatSupersede(result, values.write ?? false, errors),
       );
       return errors || writeError !== null ? 1 : 0;
     }

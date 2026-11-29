@@ -274,28 +274,25 @@ To overturn a decision, do not rewrite the old Decision. Create a new Decision i
 ```yaml
 type: Decision
 title: Switch the authentication provider to IdP-Y
-supersedes: /decisions/auth-provider.md
-depends_on: /requirements/mfa.md
 ```
 
-Mark the old Decision with `status: deprecated`. Its history is kept, and it drops out of the `impact` and `stale` lists.
-
-However, documents that pointed to the old Decision with `depends_on` are not moved to the new Decision automatically.
-Before replacing it, run `impact` on the old Decision to find the documents to relink.
+Once the new Decision exists, replace the old one with `supersede`. It writes `supersedes` in the new Decision and marks the old Decision with `status: deprecated`. The old Decision's history is kept, and it drops out of the `impact` and `stale` lists. It also moves the documents that pointed to the old Decision to the new one.
 
 ```bash
-adaptrace impact decisions/auth-provider.md
+adaptrace supersede decisions/auth-provider.md decisions/auth-provider-y.md
 ```
 
-```text
-Direct (2)
-  risks/idp-lockin.md  depends_on  ...
-  tasks/mfa-login.md  depends_on  ...
-```
+- It writes `supersedes` in the new Decision, which takes over the requirements the old Decision satisfied and its other dependencies
+- It marks the old Decision with `status: deprecated`
+- It moves the documents that pointed to the old Decision to the new one, and lists them under "To review". Work that now waits for the new Decision is listed under "Waiting for"
 
-For these two documents, change the target to the new Decision and review their content as well.
+At first it only shows the changes. Check them, then run it again with `--write` to write them.
 
-If you use Claude Code, the skill `adaptrace-supersede` lets you do this work in a conversation. A skill is a file that teaches Claude Code the steps of a task.
+The moved documents were written for the old Decision. Review their content and update it for the new Decision. Mark work that is no longer needed (the contract with IdP-X, for example) as `status: deprecated` to stop it.
+
+If only part of a decision changes, do not replace it. Update the old Decision and write the history in its body.
+
+If you use Claude Code, the skill `adaptrace-supersede` lets you replace a decision in a conversation. The skill does not use `supersede` yet; it asks about each document. A skill is a file that teaches Claude Code the steps of a task.
 
 - It creates the new Decision and marks the old Decision with `status: deprecated`. It does not change the body of the old Decision
 - For each document that depended on the old Decision, it decides with you whether to relink it to the new Decision, remove the dependency, stop it (for work that is no longer needed), or leave it as it is

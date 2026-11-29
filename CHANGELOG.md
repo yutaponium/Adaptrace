@@ -6,6 +6,7 @@
 
 ### Added
 
+- `adaptrace supersede <古い文書> <新しい文書>`：判断を置き換えるコマンド（ADR-053）。新しい文書に `supersedes` を追加し、古い文書の `satisfies`、`depends_on`、`blocks` を引き継ぐ。古い文書を `status: deprecated` にする。古い文書を `depends_on`、`derived_from`、`satisfies`、`blocks` で指していた文書は、新しい文書に付け替える。新しい文書の `generated.at` を今の日時にするので、付け替えた文書は `stale` で見直しの対象になる。既定では変更の一覧を示し、`--write` で書き込む。エラーが出る変更は書き込まない
 - skill `adaptrace-record`：顧客とのメールや電話などのやり取りを、その場で `Communication` の文書に記録し、そこで決まった作業や判断を `derived_from` で記録につなぐ（ADR-051）。文書は `adaptrace new` で作り、推奨キーの不足を利用者に確認する。要件を変える要望は、変更要求として受け付けるよう案内する
 - `adaptrace new <パス>`：新しい文書を作るコマンド（ADR-050）。`--type`、`--title`、`--set key=value`、`--body-file` で内容を渡す。作る文書と、その `validate` の問題、型の推奨キーのうち書かれていないキーを示す。`--write` で作成する。作る文書によってバンドルにエラーが出るなら書き込まず、終了コード1になる。MCPの `propose_document` と同じ処理を使う
 - 型 `Communication`：メール、電話、チャット、訪問など、会議以外のやり取りの記録（ADR-048）。キー `occurred_at`（日時）、`channel`（手段）、`participants`（参加者）を追加した。`occurred_at` と `participants` は `Meeting` でも使う。`validate` は `occurred_at` の形を確認する。`received_at` と同じく、時刻とUTCオフセットが必要で、日付だけ（`2026-11-28`）は `invalid-datetime` の警告になる

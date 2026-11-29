@@ -238,6 +238,9 @@ adaptrace assess requirements/security-mfa.md --llm "claude -p"
 # Create a new document; shows missing recommended keys and dependencies that do not exist (--write creates it)
 adaptrace new tasks/confirm-csv --type Task --title "Confirm the CSV export format" --set state=to_do --set owner=sato
 
+# Replace a decision: move the documents that pointed at the old one to the new one, and list them for review (--write writes the changes)
+adaptrace supersede decisions/adr-0001-sendgrid.md decisions/adr-0002-ses.md
+
 # Draft decisions, tasks and risks from meeting minutes (--write creates the new files only)
 adaptrace extract meetings/2026-10-01-kickoff.md --llm "claude -p"
 
