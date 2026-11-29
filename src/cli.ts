@@ -139,7 +139,8 @@ Commands:
   board [bundle]      Show Tasks as a kanban board, grouped by state
   meeting <request>...
                       Prepare the meeting that settles change requests: participants, agenda
-                      and a Meeting draft (--write creates it); with --llm, the points to
+                      and a Meeting draft (--write creates it at meetings/<date>-<name>.md, with
+                      --date and --name); with --llm, the points to
                       decide and an invitation. --audience internal (default) | customer
   conflicts [bundle]  Change requests not yet decided whose changes reach the same documents
                       (they name what they change in changes); with --llm, whether each
@@ -203,6 +204,11 @@ Options:
                       each document is reviewed once, after what it depends on) (default depth)
   --title <title>     init: the title in index.md (default: the current directory's name)
                       new: the title of the new document
+                      meeting: the title of the Meeting draft, such as the meeting's name
+  --date <day>        meeting: the day the meeting is planned for (needed with --write)
+  --name <name>       meeting: the meeting's name in the path, lowercase letters, digits and '-'
+                      (needed with --write); a change of day or name is a new draft that
+                      supersedes the old one
   --llm <command>     assess, extract, estimate, conflicts, meeting: a command that reads a prompt on
                       stdin and prints a JSON answer (default: $ADAPTRACE_LLM). The answer
                       is not written (meeting --write writes its own draft)
@@ -396,6 +402,8 @@ export async function run(args: string[]): Promise<number> {
       options: {
         format: { type: "string" },
         at: { type: "string" },
+        date: { type: "string" },
+        name: { type: "string" },
         references: { type: "boolean" },
         bundle: { type: "string" },
         backlog: { type: "string" },
@@ -486,6 +494,13 @@ export async function run(args: string[]): Promise<number> {
       for (const name of ["set", "body-file"] as const) {
         if (values[name] !== undefined) {
           throw new UsageError(`--${name} is only for new`);
+        }
+      }
+    }
+    if (command !== "meeting") {
+      for (const name of ["date", "name"] as const) {
+        if (values[name] !== undefined) {
+          throw new UsageError(`--${name} is only for meeting`);
         }
       }
     }
@@ -1032,6 +1047,42 @@ export async function run(args: string[]): Promise<number> {
       return judged?.some((j) => j.judgment === null) ? 1 : 0;
     }
     if (command === "meeting") {
+      // --write needs the day planned and a name: the minutes find the
+      // draft by meetings/<date>-<name>.md. A tentative name is fine; a
+      // change is a new draft that supersedes the old one.
+      const meetingDate = values.date;
+      const meetingName = values.name;
+      if (
+        meetingDate !== undefined &&
+        (!/^\d{4}-\d{2}-\d{2}$/.test(meetingDate) || !realDay(meetingDate))
+      ) {
+        throw new UsageError("--date must be a day, such as 2026-12-02");
+      }
+      if (
+        meetingName !== undefined &&
+        !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(meetingName)
+      ) {
+        throw new UsageError(
+          "--name must be lowercase letters, digits and '-', such as a-corp-b-weekly",
+        );
+      }
+      if ((meetingDate === undefined) !== (meetingName === undefined)) {
+        throw new UsageError("give --date and --name together");
+      }
+      if (values.title !== undefined && values.title.trim() === "") {
+        throw new UsageError("--title must not be empty");
+      }
+      if (values.title !== undefined && /[\r\n]/.test(values.title.trim())) {
+        throw new UsageError("--title must be one line");
+      }
+      if (
+        values.write &&
+        (meetingDate === undefined || meetingName === undefined)
+      ) {
+        throw new UsageError(
+          "meeting --write needs --date (the day planned) and --name (the meeting's name)",
+        );
+      }
       const format = pickFormat(values.format, ["text", "markdown", "json"]);
       const audience = pickOption("--audience", values.audience, [
         "internal",
@@ -1050,11 +1101,55 @@ export async function run(args: string[]): Promise<number> {
         }
         return found;
       });
+      // The draft's path, if the meeting already has a document there
+      // (any case): its real name, from the bundle.
+      const takenPath =
+        meetingDate !== undefined && meetingName !== undefined
+          ? ([...bundle.files].find(
+              (f) =>
+                f.toLowerCase() ===
+                `meetings/${meetingDate}-${meetingName}.md`.toLowerCase(),
+            ) ?? null)
+          : null;
+      const takenMessage =
+        takenPath === null
+          ? null
+          : bundle.concepts.get(takenPath)?.frontmatter.status === "deprecated"
+            ? `${takenPath} already exists and is deprecated (replaced); give another --name`
+            : `${takenPath} already exists; if it is the same meeting, use it; otherwise give another --date or --name (a moved meeting gets a new draft that supersedes the old one)`;
       const graph = buildGraph(bundle);
       // The full plan is for judging; what is shown, written or given to
       // the LLM for the invitation is the view (ADR-025).
       const plan = meetingPlan(bundle, graph, [...new Set(requests)], audience);
       const view = customerView(plan);
+      // A taken path refuses --write: say so before any LLM call, with the
+      // plan, in the same shape as the usual output.
+      if (values.write && takenMessage !== null) {
+        const refused = {
+          plan: view,
+          // Shown under "Meeting draft" in the text output.
+          exists: takenMessage,
+          judged: null,
+          decide: [],
+          invitation: null,
+          draft: null,
+          writeError: takenMessage,
+        };
+        if (format === "json") {
+          console.log(JSON.stringify(refused, null, 2));
+        } else {
+          console.log(
+            formatMeeting(
+              bundle,
+              refused,
+              format === "markdown",
+              values["link-base"],
+            ),
+          );
+          console.error(`adaptrace: ${takenMessage}`);
+        }
+        return 1;
+      }
       const llm = llmCommand(values.llm);
       let judged: JudgedPair[] | null = null;
       let invitation: Awaited<ReturnType<typeof draftInvitation>> | null = null;
@@ -1096,18 +1191,32 @@ export async function run(args: string[]): Promise<number> {
         by: values.by ?? `adaptrace/${pkg.version}`,
         now: nowIso(now),
         decide,
+        date: meetingDate,
+        name: meetingName,
+        title: values.title?.trim(),
       });
-      // Never over an existing file, in any case: -2, -3, ...
       const taken = new Set([...bundle.files].map((f) => f.toLowerCase()));
-      for (let n = 2; taken.has(draft.path.toLowerCase()); n++) {
-        draft = {
-          ...draft,
-          path: draft.path.replace(/(-\d+)?\.md$/, `-${n}.md`),
-        };
+      // The same meeting already has a document: not a second one. A
+      // meeting moved to another day or renamed gets a new draft, and the
+      // old one is replaced with supersede.
+      const exists = takenMessage;
+      if (meetingDate === undefined || meetingName === undefined) {
+        // Never over an existing file, in any case: -2, -3, ...
+        for (let n = 2; taken.has(draft.path.toLowerCase()); n++) {
+          draft = {
+            ...draft,
+            path: draft.path.replace(/(-\d+)?\.md$/, `-${n}.md`),
+          };
+        }
       }
-      const proposal = proposeFiles(bundle, [
-        { path: draft.path, before: "", text: draft.text },
-      ]).proposals[0];
+      // No diff against a taken path: the draft would not be written there.
+      const proposal =
+        exists === null
+          ? proposeFiles(bundle, [
+              { path: draft.path, before: "", text: draft.text },
+            ]).proposals[0]
+          : undefined;
+      // A taken path stopped --write above; a preview only shows it.
       let writeError: string | null = null;
       if (values.write && proposal) {
         const full = join(bundle.root, draft.path);
@@ -1121,6 +1230,7 @@ export async function run(args: string[]): Promise<number> {
       }
       const result = {
         plan: view,
+        exists: values.write ? null : exists,
         // Reasons are internal analysis: for the customer, only failures.
         judged: audience === "customer" ? null : judged,
         decide,

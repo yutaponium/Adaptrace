@@ -135,31 +135,101 @@ test("the CLI: text, --llm, --write, and the customer's view", async () => {
     await cp(BUNDLE, dir, { recursive: true });
     const log = spyOn(console, "log").mockImplementation(() => {});
     const args = ["meeting", ...REQUESTS, "--bundle", dir];
+    const named = [
+      "--date",
+      "2026-12-02",
+      "--name",
+      "mfa-internal",
+      "--title",
+      "認証方式の社内協議",
+    ];
     expect(
-      await run([...args, "--llm", `${FAKE} pair`, "--jobs", "1", "--write"]),
+      await run([
+        ...args,
+        "--llm",
+        `${FAKE} pair`,
+        "--jobs",
+        "1",
+        "--write",
+        ...named,
+      ]),
     ).toBe(0);
     const text = String(log.mock.calls[0]?.[0]);
     expect(text).toContain("LLM: conflict:");
     expect(text).toContain("To decide: SMSを認めるか");
     expect(text).toContain("Subject: 変更要求の協議");
     expect(text).toContain("(written)");
-    const path = text.match(/(meetings\/\S+-internal\.md) \(written\)/)?.[1];
-    expect(path).toBeDefined();
-    const written = await readFile(join(dir, path ?? ""), "utf8");
+    expect(text).toContain("meetings/2026-12-02-mfa-internal.md (written)");
+    const written = await readFile(
+      join(dir, "meetings/2026-12-02-mfa-internal.md"),
+      "utf8",
+    );
     expect(written).toContain("type: Meeting");
-    // A second run does not overwrite: -2.
-    expect(await run([...args, "--write", "--format", "json"])).toBe(0);
-    const json = JSON.parse(String(log.mock.calls[1]?.[0]));
-    expect(json.draft.path).toMatch(/-internal-2\.md$/);
-    expect(json.draft.written).toBe(true);
+    expect(written).toContain("title: 認証方式の社内協議\n");
+    expect(written).toContain("# 認証方式の社内協議\n");
+    // The same meeting again is not a second document: exit 1, before any
+    // LLM call, and nothing written.
+    expect(await run([...args, "--write", "--format", "json", ...named])).toBe(
+      1,
+    );
+
     // The customer's view leaves out the documents each request changes.
     expect(await run([...args, "--audience", "customer"])).toBe(0);
+    const refused = JSON.parse(String(log.mock.calls[1]?.[0]));
+    expect(refused.writeError).toContain("already exists");
+    expect(refused.plan.requests.length).toBeGreaterThan(0);
+    expect(refused.draft).toBeNull();
     const customer = String(log.mock.calls[2]?.[0]);
     expect(customer).not.toContain("changes requirements/mfa.md");
     expect(customer).toContain("Internal analysis is left out");
     const error = spyOn(console, "error").mockImplementation(() => {});
     expect(await run(["meeting", "--bundle", dir])).toBe(2);
     expect(await run([...args, "--audience", "board"])).toBe(2);
+    // --write needs --date and --name, in their forms.
+    expect(await run([...args, "--write"])).toBe(2);
+    expect(await run([...args, "--write", "--date", "2026-12-02"])).toBe(2);
+    expect(await run([...args, "--date", "2026-02-30", "--name", "x"])).toBe(2);
+    expect(
+      await run([...args, "--date", "2026-12-02", "--name", "Weekly 1"]),
+    ).toBe(2);
+    expect(await run(["list", "--bundle", dir, "--name", "x"])).toBe(2);
+    expect(await run([...args, "--name", "only-name"])).toBe(2);
+    expect(
+      await run([
+        ...args,
+        "--date",
+        "2026-12-02",
+        "--name",
+        "x",
+        "--title",
+        " ",
+      ]),
+    ).toBe(2);
+    expect(
+      await run([
+        ...args,
+        "--date",
+        "2026-12-02",
+        "--name",
+        "x",
+        "--title",
+        "a\nb",
+      ]),
+    ).toBe(2);
+    // A preview of a taken path only says so: exit 0.
+    log.mockClear();
+    expect(
+      await run([...args, "--date", "2026-12-02", "--name", "mfa-internal"]),
+    ).toBe(0);
+    expect(String(log.mock.calls[0]?.[0])).toContain("already exists");
+    const messages = error.mock.calls.map((c) => String(c[0])).join("\n");
+    expect(messages).toContain("meeting --write needs --date");
+    expect(messages).toContain("--date must be a day");
+    expect(messages).toContain("--name must be lowercase letters");
+    expect(messages).toContain("--name is only for meeting");
+    expect(messages).toContain("give --date and --name together");
+    expect(messages).toContain("--title must not be empty");
+    expect(messages).toContain("--title must be one line");
     expect(error.mock.calls[0]?.[0]).toContain(
       "meeting needs the change requests",
     );

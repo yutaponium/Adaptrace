@@ -1131,12 +1131,14 @@ export function formatMeeting(
   const d = result.draft;
   if (d !== null) {
     lines.push(
-      `${bullet}${c(d.path)}${d.written ? " (written)" : result.writeError ? ` (not written: ${words(result.writeError)})` : " (not written; --write creates it)"}`,
+      `${bullet}${c(d.path)}${d.written ? " (written)" : result.writeError ? ` (not written: ${words(result.writeError)})` : result.exists ? ` (${words(result.exists)})` : " (not written; --write creates it)"}`,
     );
     if (!markdown) lines.push(...indent(d.diff, "    "));
     for (const i of d.newIssues) {
       lines.push(`${bullet}${i.severity} ${i.file}  ${words(i.message)}`);
     }
+  } else if (result.exists) {
+    lines.push(`${bullet}${words(result.exists)}`);
   }
   lines.push(
     "",

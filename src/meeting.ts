@@ -276,15 +276,30 @@ export function customerView(plan: MeetingPlan): MeetingPlan {
 // carries the agenda in its body. status: draft until someone edits it.
 export function meetingDraft(
   plan: MeetingPlan,
-  options: { today: string; by: string; now: string; decide?: string[] },
+  options: {
+    today: string;
+    by: string;
+    now: string;
+    decide?: string[];
+    // The date the meeting is planned for and its name: the path is then
+    // meetings/<date>-<name>.md, as the minutes write it.
+    date?: string;
+    name?: string;
+    // The name of the meeting, such as 顧客A様B部会定例.
+    title?: string;
+  },
 ): { path: string; text: string } {
   const first = plan.requests[0]?.path ?? "requests";
   const slug = (first.split("/").pop() ?? first).replace(/\.md$/, "");
-  const path = `meetings/${options.today}-${slug}-${plan.audience}.md`;
+  const path =
+    options.date !== undefined && options.name !== undefined
+      ? `meetings/${options.date}-${options.name}.md`
+      : `meetings/${options.today}-${slug}-${plan.audience}.md`;
   const words = (t: string) => safeWords(t, true);
   const titles = plan.requests.map((r) => r.title).join(" / ");
+  const title = options.title ?? `${titles} (${plan.audience})`;
   const lines = [
-    `# ${words(titles)} (${plan.audience})`,
+    `# ${options.title === undefined ? `${words(titles)} (${plan.audience})` : words(title)}`,
     "",
     "## Change requests",
     "",
@@ -324,7 +339,7 @@ export function meetingDraft(
     serializeDocument(
       {
         type: "Meeting",
-        title: `${titles} (${plan.audience})`,
+        title,
         status: "draft",
         depends_on: plan.requests.map((r) => `/${r.path}`),
       },
@@ -417,7 +432,7 @@ export async function draftInvitation(
 }
 
 export const MEETING_INSTRUCTIONS =
-  "Prepare the meeting that settles these change requests. For the customer meeting, use only what this tool returns: do not read the requests or other documents for the invitation, since they name internal documents. Invite the participants listed (names and roles only; look up how to reach them outside the bundle). For the agenda, use the overlaps and baselines (internal meeting) or only the requests and the points the customer has to decide (customer meeting: do not share internal analysis). Draft the invitation in the language of the documents, with the date and place left to people, and the Meeting document with propose_document: type Meeting, status draft, depends_on the requests. Do not send anything or write files: show the user the drafts, and let them send.";
+  "Prepare the meeting that settles these change requests. For the customer meeting, use only what this tool returns: do not read the requests or other documents for the invitation, since they name internal documents. Invite the participants listed (names and roles only; look up how to reach them outside the bundle). For the agenda, use the overlaps and baselines (internal meeting) or only the requests and the points the customer has to decide (customer meeting: do not share internal analysis). Draft the invitation in the language of the documents, with the date and place left to people, and the Meeting document with propose_document: type Meeting, status draft, depends_on the requests, at meetings/<YYYY-MM-DD>-<name>.md: the day the meeting is planned for, and a short name for the path in lowercase letters, digits and hyphens (such as a-corp-b-weekly). Ask the user for the day and the meeting's name; a tentative day and name are fine, and a later change is a new draft that supersedes the old one (adaptrace supersede). If that path already exists, show it and ask whether it is the same meeting: if so, use it; if not, ask for another name. Do not overwrite it with propose_update, even when propose_document suggests it. Use the meeting's name as the user says it (such as 顧客A様B部会定例) as the title, not the short name. Do not ask for occurred_at and participants, which propose_document reports as missing: the minutes write them after the meeting. Do not send anything or write files: show the user the drafts, and let them send.";
 
 export interface MeetingResult {
   // For the customer, customerView of the plan.
@@ -427,5 +442,7 @@ export interface MeetingResult {
   decide: string[];
   invitation: { invitation: Invitation | null; error?: string } | null;
   draft: import("./propose").Proposal | null;
+  // In a preview: the draft's path already exists, so --write would refuse.
+  exists?: string | null;
   writeError: string | null;
 }
