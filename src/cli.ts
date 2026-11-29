@@ -1221,10 +1221,11 @@ export async function run(args: string[]): Promise<number> {
       };
       const oldPath = found(dir);
       const newPath = found(newArg);
-      const texts = new Map<string, string>();
-      for (const path of bundle.concepts.keys()) {
-        texts.set(path, await readFile(join(bundle.root, path), "utf8"));
-      }
+      const paths = [...bundle.concepts.keys()];
+      const read = await Promise.all(
+        paths.map((p) => readFile(join(bundle.root, p), "utf8")),
+      );
+      const texts = new Map(paths.map((p, n) => [p, read[n] ?? ""]));
       const plan = planSupersede(
         bundle,
         oldPath,

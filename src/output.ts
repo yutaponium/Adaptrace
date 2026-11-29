@@ -1365,9 +1365,13 @@ export function formatSupersede(
       lines.push(`  takes over ${i.key} ${i.to}`);
     }
     for (const m of c.notInherited) {
-      lines.push(
-        `  does not take over ${m.key} ${m.from} (not a document in the bundle)`,
-      );
+      const why =
+        m.reason === "deprecated"
+          ? "it is deprecated"
+          : m.reason === "invalid"
+            ? "not a path or a list of paths"
+            : "not a document in the bundle";
+      lines.push(`  does not take over ${m.key} ${m.from} (${why})`);
     }
     for (const d of c.dropped) {
       lines.push(

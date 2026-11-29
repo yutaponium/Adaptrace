@@ -448,3 +448,64 @@ test("supersede refuses a list it cannot edit safely", async () => {
   expect(await read(dir, "tasks/sender.md")).toBe(before);
   expect(await read(dir, "decisions/mail.md")).not.toContain("deprecated");
 });
+
+test("supersede keeps the other items of generated, and skips deprecated targets", async () => {
+  const dir = await copy();
+  const sns = join(dir, "decisions/sns.md");
+  await writeFile(
+    sns,
+    (await readFile(sns, "utf8")).replace(
+      "at: 2026-11-20T10:00:00+09:00 }",
+      "at: 2026-11-20T10:00:00+09:00, model: x }",
+    ),
+  );
+  const mail = join(dir, "decisions/mail.md");
+  await writeFile(
+    mail,
+    (await readFile(mail, "utf8")).replace(
+      "  - ../requirements/notify.md\n",
+      "  - ../requirements/notify.md\n  - /tasks/old.md\n",
+    ),
+  );
+  const io = capture();
+  expect(
+    await run([
+      "supersede",
+      "decisions/mail.md",
+      "decisions/sns.md",
+      "--bundle",
+      dir,
+      "--write",
+    ]),
+  ).toBe(0);
+  expect(io.out()).toContain(
+    "does not take over depends_on /tasks/old.md (it is deprecated)",
+  );
+  const text = await read(dir, "decisions/sns.md");
+  expect(text).toMatch(/generated: \{ by: human:sato, at: [^,]+, model: x \}/);
+  expect(text).toContain("depends_on: /requirements/notify.md\n");
+});
+
+test("supersede refuses a pointing document whose key it cannot read", async () => {
+  const dir = await copy();
+  const path = join(dir, "tasks/account.md");
+  await writeFile(
+    path,
+    (await readFile(path, "utf8")).replace(
+      "depends_on: ../decisions/mail.md",
+      "depends_on: [../decisions/mail.md, 3]",
+    ),
+  );
+  const io = capture();
+  const code = await run([
+    "supersede",
+    "decisions/mail.md",
+    "decisions/sns.md",
+    "--bundle",
+    dir,
+  ]);
+  expect(code).toBe(2);
+  expect(io.err()).toContain(
+    "cannot change the frontmatter of tasks/account.md safely",
+  );
+});

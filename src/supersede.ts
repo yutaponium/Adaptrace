@@ -18,6 +18,8 @@ export const RELINKED_KEYS = [
 // for. derived_from is where it came from, which the new one has its own of.
 export const INHERITED_KEYS = ["satisfies", "depends_on", "blocks"] as const;
 
+export type NotInherited = "missing" | "deprecated" | "invalid";
+
 export interface Relink {
   key: string;
   // The value written before, and the bundle path it becomes.
@@ -32,8 +34,9 @@ export interface SupersedeChange {
   // What changed, for the report.
   relinked: Relink[];
   inherited: { key: string; to: string }[];
-  // Entries of the old document that name no document: not taken over.
-  notInherited: { key: string; from: string }[];
+  // Entries of the old document not taken over: they name no document, a
+  // deprecated one, or the value is not a path or a list of paths.
+  notInherited: { key: string; from: string; reason: NotInherited }[];
   dropped: { key: string; from: string }[];
   addedSupersedes: boolean;
   deprecated: boolean;
@@ -130,7 +133,7 @@ export function planSupersede(
   const fm = newDoc.frontmatter;
   const set: Record<string, unknown> = {};
   const inherited: { key: string; to: string }[] = [];
-  const notInherited: { key: string; from: string }[] = [];
+  const notInherited: SupersedeChange["notInherited"] = [];
   const dropped: { key: string; from: string }[] = [];
   let addedSupersedes = false;
   {
@@ -151,6 +154,7 @@ export function planSupersede(
           notInherited.push({
             key,
             from: JSON.stringify(oldDoc.frontmatter[key]),
+            reason: "invalid",
           });
         }
         for (const v of old ?? []) {
@@ -158,7 +162,12 @@ export function planSupersede(
           if (to === newPath || to === oldPath) continue;
           // A link that is already broken stays with the old document.
           if (to === null) {
-            notInherited.push({ key, from: v });
+            notInherited.push({ key, from: v, reason: "missing" });
+            continue;
+          }
+          // Nor a link to a deprecated document: health would report it.
+          if (bundle.concepts.get(to)?.frontmatter.status === "deprecated") {
+            notInherited.push({ key, from: v, reason: "deprecated" });
             continue;
           }
           const value = `/${to}`;
@@ -201,7 +210,12 @@ export function planSupersede(
     let toReview = false;
     for (const key of RELINKED_KEYS) {
       const written = dependencyTargets(fm[key]);
-      if (written === null) continue;
+      // Not readable: it may point at the old one, so it is not left behind
+      // silently.
+      if (written === null) {
+        unsafe.push(doc.path);
+        break;
+      }
       if (!written.some((v) => target(bundle, v, doc.path) === oldPath)) {
         continue;
       }
@@ -222,7 +236,7 @@ export function planSupersede(
       set[key] = same(fm[key], value);
       if (key !== "blocks") toReview = true;
     }
-    if (relinked.length === 0) continue;
+    if (relinked.length === 0 || unsafe.includes(doc.path)) continue;
     const before = read(doc.path);
     const text = edit(before, set);
     if (text === null) {
@@ -244,17 +258,19 @@ export function planSupersede(
   }
   // The new document takes over a role when anything changes, so the moved
   // documents become older than it, and stale lists them.
-  if (Object.keys(set).length > 0 || changes.length > 0) {
+  const deprecating = oldDoc.frontmatter.status !== "deprecated";
+  if (Object.keys(set).length > 0 || changes.length > 0 || deprecating) {
     const unset = Object.keys(set).filter((k) => set[k] === undefined);
     for (const k of unset) delete set[k];
-    const generated = fm.generated;
-    const by =
-      generated !== null &&
-      typeof generated === "object" &&
-      typeof (generated as { by?: unknown }).by === "string"
-        ? (generated as { by: string }).by
-        : stamp.by;
-    set.generated = { by, at: stamp.at };
+    // Its other items stay, as in migrate-dates.
+    const generated =
+      fm.generated !== null &&
+      typeof fm.generated === "object" &&
+      !Array.isArray(fm.generated)
+        ? (fm.generated as Record<string, unknown>)
+        : {};
+    const by = typeof generated.by === "string" ? generated.by : stamp.by;
+    set.generated = { ...generated, by, at: stamp.at };
     const before = read(newPath);
     const text = edit(before, set, unset);
     if (text === null) unsafe.unshift(newPath);
@@ -274,7 +290,7 @@ export function planSupersede(
   }
   // The old document last: written last, so a write that fails part way
   // leaves it live, and running again finishes the job.
-  if (oldDoc.frontmatter.status !== "deprecated") {
+  if (deprecating) {
     const before = read(oldPath);
     const text = edit(before, { status: "deprecated" });
     if (text === null) unsafe.push(oldPath);
@@ -292,7 +308,7 @@ export function planSupersede(
   }
   if (unsafe.length > 0) {
     return {
-      error: `cannot change the frontmatter of ${unsafe.join(", ")} safely (a comment inside a list, for example); edit it by hand, then run again`,
+      error: `cannot change the frontmatter of ${unsafe.join(", ")} safely (a comment inside a list, or a dependency key that is not a path or a list of paths, for example); edit it by hand, then run again`,
     };
   }
   return { old: oldPath, new: newPath, changes, review, requests };
