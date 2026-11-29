@@ -95,7 +95,9 @@ Put the collected results in a table with the following categories. For any cate
 
 If you create a minutes draft:
 
-- The path is `meetings/<date of the next regular meeting>-weekly.md`. If the same path exists, add `-2`, `-3` and so on
+- The path is `meetings/<date of the next regular meeting>-weekly.md` (ADR-056). When minutes are taken in (the skill `adaptrace-minutes`), the draft of the same meeting is looked for at this path
+- If the same path already exists, do not add `-2`. It is the draft of the same regular meeting: show that document, and ask whether to show a diff that updates its agenda or to leave it. One meeting gets one document
+- If the date of the regular meeting changes, create a draft with the new date, and replace the old draft with `adaptrace supersede <old draft> <new draft>`. Do not rename the file. Do not use the skill `adaptrace-supersede`, which is for replacing decisions
 - Frontmatter
 
 ```yaml

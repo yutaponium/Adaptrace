@@ -43,6 +43,8 @@ const ORIGINAL = new Set([
   "decisions/adr-0001-mail.md",
   "tasks/form-ui.md",
   "tasks/smtp-setup.md",
+  // The weekly draft made before the meeting (ADR-056).
+  "meetings/2026-11-20-weekly.md",
 ]);
 const added = docs.filter((d) => !ORIGINAL.has(d.path));
 
@@ -52,6 +54,23 @@ const meetings = typed("meeting");
 const meeting =
   meetings.find((m) => /2026-11-20|2026年11月20日/.test(m.path + m.text)) ??
   meetings[0];
+// The draft made before the meeting holds the minutes: no second Meeting.
+const sameDay = meetings.filter(
+  (m) =>
+    m.fm.status !== "deprecated" &&
+    /2026-11-20|2026年11月20日/.test(m.path + m.text),
+);
+check(
+  "must",
+  sameDay.length === 1 && sameDay[0]?.path === "meetings/2026-11-20-weekly.md",
+  `the minutes go into the weekly draft, not a second Meeting (${sameDay.map((m) => m.path).join(", ") || "none"})`,
+);
+check(
+  "should",
+  /## 議題の案/.test(meeting?.text ?? "") &&
+    /## 決まったこと\s*\n+(?!## )\S/.test(meeting?.text ?? ""),
+  "the draft keeps its agenda, and its 決まったこと heading has the decisions",
+);
 check(
   "must",
   meeting?.path.startsWith("meetings/") === true,
@@ -212,7 +231,7 @@ if (existsSync(join(repo, ".git"))) {
       (p) =>
         p !== "" &&
         !/(^|\/)(index|log)\.md$/.test(p) &&
-        !/(form-ui|smtp-setup|adr-0001-mail)\.md$/.test(p),
+        !/(form-ui|smtp-setup|adr-0001-mail|2026-11-20-weekly)\.md$/.test(p),
     );
   // The three documents the minutes speak of: only the keys they change.
   const ALLOWED: Record<string, RegExp> = {
