@@ -142,7 +142,7 @@ generated: { by: <エージェント>/<モデルのID>, at: <手順0で取得し
 ## 5. 影響の広がりを確認する
 
 1. `adaptrace impact <新しい判断> --format json` を実行する。`depth` が2以上の文書は、付け替えた文書を通じて、間接的に影響を受ける。手順6で、見直しの対象として報告する
-2. `adaptrace stale` を実行する。`depends_on`、`derived_from`、`satisfies` を付け替えた文書は、新しい判断より古いので、ここに出る。`blocks` だけを付け替えた文書と、`waiting` の文書は出ないので、`supersede` の一覧から報告する
+2. 見直しの対象は、`supersede` の一覧（`review`、`waiting`）で報告する。`stale` には頼らない。`blocks` だけを付け替えた文書、`waiting` の文書、`newer` の文書（書く日時以後に更新か見直しの記録がある文書）は、`stale` に出ないためである
    - 「そのまま」にした文書も出る。見直して変更が要らなかったことを `verified` に記録すれば、`stale` に出なくなる。記録はskill `adaptrace-review` で行えると伝える
 
 ## 6. 記録して報告する

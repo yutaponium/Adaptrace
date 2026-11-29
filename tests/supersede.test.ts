@@ -830,3 +830,83 @@ test("supersede keeps a comment above generated with generated", async () => {
     /supersedes: \/decisions\/mail.md\n(# [^\n]*\n)*# who wrote it\ngenerated:/,
   );
 });
+
+test("supersede lists moved documents newer than the time it writes", async () => {
+  const io = capture();
+  await run([
+    "supersede",
+    "decisions/mail.md",
+    "decisions/sns.md",
+    "--bundle",
+    FIXTURE,
+    "--at",
+    "2026-11-20T10:00:00+09:00",
+    "--format",
+    "json",
+  ]);
+  // The tasks are from 11-05/11-06: older. None is newer.
+  expect(JSON.parse(io.out()).newer).toEqual([]);
+  mock.restore();
+  const dir = await copy();
+  const path = join(dir, "tasks/account.md");
+  await writeFile(
+    path,
+    (await readFile(path, "utf8")).replace(
+      "2026-11-05T11:00:00+09:00",
+      "2026-11-25T11:00:00+09:00",
+    ),
+  );
+  const later = capture();
+  await run([
+    "supersede",
+    "decisions/mail.md",
+    "decisions/sns.md",
+    "--bundle",
+    dir,
+    "--at",
+    "2026-11-20T10:00:00+09:00",
+  ]);
+  expect(later.out()).toMatch(
+    /Not listed by stale: [^\n]*\n {2}tasks\/account.md\n/,
+  );
+});
+
+test("supersede refuses 24:00, and keeps an indented # line with its key", async () => {
+  const io = capture();
+  expect(
+    await run([
+      "supersede",
+      "decisions/mail.md",
+      "decisions/sns.md",
+      "--bundle",
+      FIXTURE,
+      "--at",
+      "2026-11-30T24:00:00+09:00",
+    ]),
+  ).toBe(2);
+  expect(io.err()).toContain("--at must be a date and time");
+  mock.restore();
+  const dir = await copy();
+  const path = join(dir, "decisions/sns.md");
+  await writeFile(
+    path,
+    (await readFile(path, "utf8")).replace(
+      "generated:",
+      "note: |\n  first\n  # second line\ngenerated:",
+    ),
+  );
+  capture();
+  expect(
+    await run([
+      "supersede",
+      "decisions/mail.md",
+      "decisions/sns.md",
+      "--bundle",
+      dir,
+      "--write",
+    ]),
+  ).toBe(0);
+  expect(await read(dir, "decisions/sns.md")).toContain(
+    "note: |\n  first\n  # second line\ndepends_on:",
+  );
+});

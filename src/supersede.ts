@@ -1,6 +1,7 @@
 import type { Bundle } from "./bundle";
 import { DELIMITER, editFrontmatter, parseDocument } from "./frontmatter";
 import { conceptAt, dependencyTargets } from "./graph";
+import { contentDate, verifiedRange } from "./history";
 import { resolvePath } from "./links";
 
 // The keys moved from the old document to the new one in the documents
@@ -54,6 +55,9 @@ export interface SupersedePlan {
   // Live documents that already block the new one, while the old one is
   // not yet deprecated: moved by an earlier run, or written for the new one.
   blocking: string[];
+  // Moved documents updated or verified at or after the time written in the
+  // new one: not older than it, so stale does not list them.
+  newer: string[];
   // Documents the new one now blocks, taken over from the old one: they may
   // be work for the old one only. stale does not show them.
   waiting: string[];
@@ -131,7 +135,8 @@ export function planSupersede(
   oldPath: string,
   newPath: string,
   read: (path: string) => string,
-  stamp: { by: string; at: string },
+  // given: the time came from --at, not the clock.
+  stamp: { by: string; at: string; given?: boolean },
 ): SupersedePlan | { error: string } {
   if (oldPath === newPath) {
     return { error: "the old and the new document are the same" };
@@ -156,7 +161,9 @@ export function planSupersede(
     new Date(stamp.at).getTime() < new Date(current).getTime()
   ) {
     return {
-      error: `the time to write (${stamp.at}) is before ${newPath}'s generated.at (${current}); give a later --at`,
+      error: stamp.given
+        ? `the time to write (${stamp.at}) is before ${newPath}'s generated.at (${current}); give a later --at`
+        : `${newPath}'s generated.at (${current}) is in the future; fix it first`,
     };
   }
   for (const key of RELINKED_KEYS) {
@@ -169,6 +176,7 @@ export function planSupersede(
   const newValue = `/${newPath}`;
   const changes: SupersedeChange[] = [];
   const review: string[] = [];
+  const newer: string[] = [];
   const requests: string[] = [];
   // Documents whose frontmatter could not be edited safely.
   const unsafe: string[] = [];
@@ -318,6 +326,11 @@ export function planSupersede(
       stamped: null,
     });
     review.push(doc.path);
+    const last = Math.max(
+      contentDate(doc)?.at.getTime() ?? 0,
+      verifiedRange(doc)?.latest.at.getTime() ?? 0,
+    );
+    if (last >= new Date(stamp.at).getTime()) newer.push(doc.path);
   }
   // The new document takes over a role when anything changes, so the moved
   // documents become older than it, and stale lists them.
@@ -413,6 +426,7 @@ export function planSupersede(
     new: newPath,
     changes,
     review,
+    newer,
     blocking,
     waiting,
     requests,

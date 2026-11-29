@@ -147,7 +147,7 @@ Write in this order.
 ## 5. Check how far the effect reaches
 
 1. Run `adaptrace impact <new decision> --format json`. Documents at `depth` 2 or more are affected indirectly, through the moved documents. Report them as documents to review in step 6.
-2. Run `adaptrace stale`. Documents whose `depends_on`, `derived_from` or `satisfies` moved are older than the new decision, so they appear here. Documents moved only through `blocks`, and documents in `waiting`, do not appear, so report them from the list of `supersede`.
+2. Report the documents to review from the list of `supersede` (`review`, `waiting`). Do not rely on `stale`: documents moved only through `blocks`, documents in `waiting`, and documents in `newer` (updated or verified at or after the time written) do not appear there.
    - Documents set to "Leave" appear too. Recording in `verified` that they were reviewed and needed no change takes them off `stale`. Tell the user this can be done with the skill `adaptrace-review`.
 
 ## 6. Record and report
