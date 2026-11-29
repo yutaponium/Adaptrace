@@ -156,8 +156,20 @@ export function planSupersede(
   }
   // Not back in time: the moved documents must end up older than it.
   // Read as stale reads it: a full datetime with an offset, or none.
-  const current = contentDate(newDoc)?.raw;
+  const dated = contentDate(newDoc);
+  const current = dated?.raw;
+  const source = dated?.source ?? "generated.at";
   let at = stamp.at;
+  // Far ahead of the clock: no time to write can be later, so the date
+  // itself must be fixed, with or without --at.
+  if (
+    typeof current === "string" &&
+    new Date(current).getTime() > Date.now() + 10 * 60 * 1000
+  ) {
+    return {
+      error: `${newPath}'s ${source} (${current}) is in the future; fix it first`,
+    };
+  }
   const ahead =
     typeof current === "string"
       ? new Date(current).getTime() - new Date(at).getTime()
@@ -172,8 +184,8 @@ export function planSupersede(
   ) {
     return {
       error: stamp.given
-        ? `the time to write (${at}) is before ${newPath}'s generated.at (${current}); give a later --at`
-        : `${newPath}'s generated.at (${current}) is in the future; fix it first`,
+        ? `the time to write (${at}) is before ${newPath}'s ${source} (${current}); give a later --at`
+        : `${newPath}'s ${source} (${current}) is in the future; fix it first`,
     };
   }
   for (const key of RELINKED_KEYS) {
@@ -360,7 +372,10 @@ export function planSupersede(
         ? (fm.generated as Record<string, unknown>)
         : {};
     const by = typeof generated.by === "string" ? generated.by : stamp.by;
-    set.generated = { ...generated, by, at: at };
+    // The same instant written with another offset keeps its spelling.
+    const same =
+      new Date(String(generated.at)).getTime() === new Date(at).getTime();
+    set.generated = { ...generated, by, at: same ? generated.at : at };
     const before = read(newPath);
     const text = edit(before, set, unset);
     if (text === null) unsafe.unshift(newPath);
@@ -375,7 +390,12 @@ export function planSupersede(
         dropped,
         addedSupersedes,
         deprecated: false,
-        stamped: (generated as { at?: unknown }).at === at ? null : at,
+        // The same instant written with another offset is no change.
+        stamped:
+          new Date(String((generated as { at?: unknown }).at)).getTime() ===
+          new Date(at).getTime()
+            ? null
+            : at,
       });
     }
   }

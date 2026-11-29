@@ -103,6 +103,7 @@ generated: { by: <agent>/<model ID>, at: <date and time from step 0> }
    - If it exits with code 2 and says `cannot change the frontmatter of <document> safely`, have the user fix that document's frontmatter by hand. You may propose the fix, but write it only after approval. Run the command again after the fix.
    - If `errors` is `true`, explain the cause of the errors in `newIssues`. It cannot be written as it is.
    - If it exits with code 2 and says `is before <new decision>'s generated.at`, the new decision's `generated.at` is later than the time from step 0. Get the current time again, and use it for `--at` from then on.
+   - If it says `is in the future; fix it first`, the new decision's date is ahead of now, likely a typo. Ask the user for the right date, show the diff that fixes it, and get approval.
    - If you revise the body of the new decision during this work, keep its `generated.at` at the time from step 0. It is a revision within the same work, and it keeps the time aligned with `--at`.
 2. Describe the changes per document in sentences. Add the key names in parentheses after the sentences.
    - The new decision: "The new decision replaces the old one (`supersedes`)". For each value in `inherited`, write "The new decision also satisfies requirement X (`satisfies`)", "The new decision also builds on Y (`depends_on`)", or "Z cannot proceed until the new decision is done (`blocks`)".

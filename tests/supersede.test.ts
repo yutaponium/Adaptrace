@@ -934,3 +934,50 @@ test("supersede does not compare a date-only generated.at", async () => {
     ]),
   ).toBe(0);
 });
+
+test("supersede asks to fix a new document dated far ahead, with or without --at", async () => {
+  const dir = await copy();
+  const path = join(dir, "decisions/sns.md");
+  await writeFile(
+    path,
+    (await readFile(path, "utf8")).replace(
+      "2026-11-20T10:00:00+09:00",
+      "2099-11-30T10:00:00+09:00",
+    ),
+  );
+  for (const extra of [[], ["--at", "2026-11-29T10:00:00+09:00"]]) {
+    const io = capture();
+    expect(
+      await run([
+        "supersede",
+        "decisions/mail.md",
+        "decisions/sns.md",
+        "--bundle",
+        dir,
+        ...extra,
+      ]),
+    ).toBe(2);
+    expect(io.err()).toContain(
+      "generated.at (2099-11-30T10:00:00+09:00) is in the future; fix it first",
+    );
+    mock.restore();
+  }
+});
+
+test("supersede keeps the spelling of the same instant", async () => {
+  const io = capture();
+  await run([
+    "supersede",
+    "decisions/mail.md",
+    "decisions/sns.md",
+    "--bundle",
+    FIXTURE,
+    "--at",
+    "2026-11-20T01:00:00Z",
+    "--format",
+    "json",
+  ]);
+  const sns = JSON.parse(io.out()).changes[0];
+  expect(sns.stamped).toBeNull();
+  expect(sns.diff).not.toContain("+generated");
+});

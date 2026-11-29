@@ -174,6 +174,7 @@ A replacement is a change that drops the old decision for the new one, one or th
    - If it exits with code 2 and says `cannot change the frontmatter of <document> safely`, have the user fix that document's frontmatter by hand. Run the command again after the fix.
    - If `errors` is `true`, explain the cause of the errors in `newIssues`. It cannot be written as it is.
    - If it exits with code 2 and says `is before <new decision>'s generated.at`, the new decision's `generated.at` is later than the time from step 0. Get the current time again, and use it for `--at` from then on.
+   - If it says `is in the future; fix it first`, the new decision's date is ahead of now, likely a typo. Ask the user for the right date, show the diff that fixes it, and get approval.
    - If you revise the body of the new decision during this intake, keep its `generated.at` at the time from step 0. It is a revision within the same work, and it keeps the time aligned with `--at`.
 3. Describe the changes per document in sentences. For example:
    - "The new decision replaces the old one."
