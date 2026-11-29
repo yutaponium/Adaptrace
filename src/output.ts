@@ -1325,6 +1325,7 @@ export function supersedeToJson(result: SupersedeResult) {
     })),
     review: plan.review,
     requests: plan.requests,
+    unreadable: plan.unreadable,
     newIssues: result.newIssues,
     writeError: result.writeError,
   };
@@ -1399,6 +1400,13 @@ export function formatSupersede(
     lines.push(
       `Change requests that name ${plan.old} in changes (left as they are; decide them by hand)`,
       ...plan.requests.map((p) => `  ${p}`),
+      "",
+    );
+  }
+  if (plan.unreadable.length > 0) {
+    lines.push(
+      `Not checked: the frontmatter cannot be read. Check by hand whether they point at ${plan.old}`,
+      ...plan.unreadable.map((p) => `  ${p}`),
       "",
     );
   }

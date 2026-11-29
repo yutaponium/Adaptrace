@@ -1,5 +1,5 @@
 import type { Bundle } from "./bundle";
-import { editFrontmatter, parseDocument } from "./frontmatter";
+import { DELIMITER, editFrontmatter, parseDocument } from "./frontmatter";
 import { conceptAt, dependencyTargets } from "./graph";
 import { resolvePath } from "./links";
 
@@ -51,6 +51,8 @@ export interface SupersedePlan {
   review: string[];
   // Live documents that name the old one in changes: left as they are.
   requests: string[];
+  // Markdown files whose frontmatter cannot be read: not checked.
+  unreadable: string[];
 }
 
 // Where a dependency value points, as a concept path, or null.
@@ -67,6 +69,17 @@ function edit(
   unset: string[] = [],
 ): string | null {
   const text = editFrontmatter(before, set, unset);
+  // A key written another way ("depends_on": ...) is not edited but added
+  // again; the YAML parser keeps the last, so count the lines.
+  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
+  const end = lines.findIndex((l, i) => i > 0 && DELIMITER.test(l));
+  const head = lines.slice(1, end === -1 ? lines.length : end);
+  for (const k of [...Object.keys(set), ...unset]) {
+    const key = new RegExp(`^(["']?)${k}\\1\\s*:`);
+    if (head.filter((l) => key.test(l)).length > (k in set ? 1 : 0)) {
+      return null;
+    }
+  }
   const back = parseDocument(text);
   if (!back.ok || back.frontmatter === null) return null;
   const fm = back.frontmatter;
@@ -210,11 +223,20 @@ export function planSupersede(
     let toReview = false;
     for (const key of RELINKED_KEYS) {
       const written = dependencyTargets(fm[key]);
-      // Not readable: it may point at the old one, so it is not left behind
-      // silently.
+      // Not readable but naming the old one: not left behind silently.
       if (written === null) {
-        unsafe.push(doc.path);
-        break;
+        const value = fm[key];
+        if (
+          Array.isArray(value) &&
+          value.some(
+            (v) =>
+              typeof v === "string" && target(bundle, v, doc.path) === oldPath,
+          )
+        ) {
+          unsafe.push(doc.path);
+          break;
+        }
+        continue;
       }
       if (!written.some((v) => target(bundle, v, doc.path) === oldPath)) {
         continue;
@@ -311,5 +333,8 @@ export function planSupersede(
       error: `cannot change the frontmatter of ${unsafe.join(", ")} safely (a comment inside a list, or a dependency key that is not a path or a list of paths, for example); edit it by hand, then run again`,
     };
   }
-  return { old: oldPath, new: newPath, changes, review, requests };
+  const unreadable = bundle.invalid
+    .map((i) => i.path)
+    .filter((p) => p.endsWith(".md"));
+  return { old: oldPath, new: newPath, changes, review, requests, unreadable };
 }

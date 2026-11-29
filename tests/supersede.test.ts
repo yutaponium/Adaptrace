@@ -509,3 +509,52 @@ test("supersede refuses a pointing document whose key it cannot read", async () 
     "cannot change the frontmatter of tasks/account.md safely",
   );
 });
+
+test("supersede refuses a key written another way, and ignores unrelated bad keys", async () => {
+  const dir = await copy();
+  const path = join(dir, "tasks/account.md");
+  await writeFile(
+    path,
+    (await readFile(path, "utf8")).replace(
+      "depends_on: ../decisions/mail.md",
+      '"depends_on": ../decisions/mail.md',
+    ),
+  );
+  await writeFile(
+    join(dir, "tasks/bad.md"),
+    "---\ntype: Task\ntitle: Bad\nblocks: 3\ngenerated: { by: human:sato, at: 2026-11-05T10:00:00+09:00 }\n---\n\n# Bad\n",
+  );
+  await writeFile(
+    join(dir, "tasks/broken.md"),
+    "---\ntype: [\n---\n\n# Broken\n",
+  );
+  let io = capture();
+  expect(
+    await run([
+      "supersede",
+      "decisions/mail.md",
+      "decisions/sns.md",
+      "--bundle",
+      dir,
+    ]),
+  ).toBe(2);
+  expect(io.err()).toContain(
+    "cannot change the frontmatter of tasks/account.md safely",
+  );
+  expect(io.err()).not.toContain("tasks/bad.md");
+  mock.restore();
+  await writeFile(
+    path,
+    (await readFile(path, "utf8")).replace('"depends_on"', "depends_on"),
+  );
+  io = capture();
+  await run([
+    "supersede",
+    "decisions/mail.md",
+    "decisions/sns.md",
+    "--bundle",
+    dir,
+  ]);
+  expect(io.out()).toContain("Not checked: the frontmatter cannot be read");
+  expect(io.out()).toContain("  tasks/broken.md");
+});
