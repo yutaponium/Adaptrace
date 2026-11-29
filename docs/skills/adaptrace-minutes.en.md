@@ -169,6 +169,7 @@ For each adopted item, show the diff of the existing document, and write it afte
 A replacement is a change that drops the old decision for the new one, one or the other. If the minutes read as changing only part of a decision, handle it as "Part of a decision changed" in the table above. If unsure, ask the user.
 
 1. Create the new decision in step 3. Do not write `supersedes` or the keys taken over from the old decision (`satisfies`, `depends_on`, `blocks`). `adaptrace supersede` writes them.
+   - When you create the new decision with `status: draft` (you do not know whether the minutes are final), ask the user whether to replace now. Replacing deprecates the old decision, and the documents that depended on it then point to a draft decision. If they wait for it to be settled, do not replace, and say so in the report.
 2. Run `adaptrace supersede <old decision> <new decision> --at <date and time from step 0> --format json`. It returns the list of changes without writing. From here on, give `supersede` the same `--at` every time, so that the time in the diffs shown matches what is written, and documents created in the same intake are not marked for review.
    - If it exits with code 2 and says `cannot change the frontmatter of <document> safely`, have the user fix that document's frontmatter by hand. Run the command again after the fix.
    - If `errors` is `true`, explain the cause of the errors in `newIssues`. It cannot be written as it is.
@@ -189,7 +190,7 @@ A replacement is a change that drops the old decision for the new one, one or th
    2. Run `adaptrace supersede <old decision> <new decision> --at <date and time from step 0> --format json` again, and check that the list of changes matches what was approved.
    3. Run `adaptrace supersede <old decision> <new decision> --at <date and time from step 0> --write`. Do not do the replacement by editing the frontmatter yourself; moving links by hand leads to missed ones. If the write fails part way, remove the cause and run the same command again.
 6. Run `adaptrace impact <new decision> --format json`. Documents at `depth` 2 or more are affected indirectly, through the moved documents.
-7. Report the documents in `review` (To review) and `waiting` (Waiting for), and the documents affected indirectly from 6, in step 5 as documents to review. Report `requests` (Change requests) so that people decide how to handle the change requests. Report the documents in `unreadable`: their frontmatter cannot be read, so whether they point to the old decision could not be checked. If there is `blocking` (Already blocking), ask the user whether those documents were moved by an earlier run that failed part way, and if so report them for review.
+7. Report the documents in `review` (To review) and `waiting` (Waiting for), and the documents affected indirectly from 6, in "5. Record and report" as documents to review. Report `requests` (Change requests) so that people decide how to handle the change requests. Report the documents in `unreadable`: their frontmatter cannot be read, so whether they point to the old decision could not be checked. If there is `blocking` (Already blocking), ask the user whether those documents were moved by an earlier run that failed part way, and if so report them for review.
 
 ### Recording a stop
 

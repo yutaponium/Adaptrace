@@ -119,7 +119,7 @@ generated: { by: <agent>/<model ID>, at: <date and time from step 0> }
 
    | Handling | When it fits | Change |
    |---|---|---|
-   | Review | Still needed under the new decision, but the body assumes the old decision | Moved only. Report it as a document to review in step 6 |
+   | Review | Still needed under the new decision, but the body assumes the old decision | Moved only. Report it as a document to review in "6. Record and report" |
    | Leave | Still needed under the new decision, and the body does not need to change | Moved only |
    | Stop | Work for the old decision that is no longer needed; for a risk, one that no longer exists under the new decision | Add `status: deprecated`. Not moved |
    | Remove | The work goes on but has nothing to do with the new decision; for example, its origin (`derived_from`) should not move to the new decision | Remove the old decision from the key that points to it. Not moved |
@@ -129,7 +129,7 @@ generated: { by: <agent>/<model ID>, at: <date and time from step 0> }
    - If another document that is not deprecated depends on the stopped document, ask whether to remove that dependency, move it to another document, or keep it as history. If kept, `adaptrace health` keeps showing it as a dependency on a deprecated document (`deprecated-target`). Find those documents in `edges` of `adaptrace graph --format json`, as edges whose `to` is the stopped document.
    - If the stopped document makes other documents wait with `blocks`, those documents no longer wait for it (`board`). In `edges` of `adaptrace graph --format json`, look for edges whose `from` is the stopped document and whose `kind` is `blocks`, and tell the user which documents it made wait. If they should wait for other work, ask whether to write that dependency.
    - If the stopped work has a person in charge (`owner`), say in the report that they should be told. Stopped work no longer appears in `board`, so they might not notice.
-   - If a document in `waiting` is not needed under the new decision, stop it. If it is needed but does not need to wait for the new decision, remove it from the new decision's `blocks` after the write in step 4.
+   - If a document in `waiting` is not needed under the new decision, stop it. If it is needed but does not need to wait for the new decision, remove it from the new decision's `blocks` after "4. Write the replacement".
 5. Keep `review`, `requests` and `unreadable` for step 6. If there is `blocking` (Already blocking), ask the user whether those documents were moved by an earlier run that failed part way. If so, decide how to handle them in 4 of this step, the same as moved documents.
 6. Get the list of changes and the handling of each document approved. Even if the user leaves the decision to you, do not take it as approval to write.
    - If the user decides to drop the replacement, the new decision written in step 2 remains. If it is not needed, show the diffs that delete it and its line in `decisions/index.md`, and delete them after approval.

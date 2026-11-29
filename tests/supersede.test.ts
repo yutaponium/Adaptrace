@@ -912,3 +912,25 @@ test("supersede refuses 24:00, and keeps an indented # line with its key", async
     "note: |\n  first\n  # second line\ndepends_on:",
   );
 });
+
+test("supersede does not compare a date-only generated.at", async () => {
+  const dir = await copy();
+  const path = join(dir, "decisions/sns.md");
+  await writeFile(
+    path,
+    (await readFile(path, "utf8")).replace(
+      "at: 2026-11-20T10:00:00+09:00",
+      "at: 2099-11-30",
+    ),
+  );
+  capture();
+  expect(
+    await run([
+      "supersede",
+      "decisions/mail.md",
+      "decisions/sns.md",
+      "--bundle",
+      dir,
+    ]),
+  ).toBe(0);
+});

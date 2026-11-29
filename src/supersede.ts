@@ -155,7 +155,8 @@ export function planSupersede(
     };
   }
   // Not back in time: the moved documents must end up older than it.
-  const current = (newDoc.frontmatter.generated as { at?: unknown } | null)?.at;
+  // Read as stale reads it: a full datetime with an offset, or none.
+  const current = contentDate(newDoc)?.raw;
   let at = stamp.at;
   const ahead =
     typeof current === "string"
