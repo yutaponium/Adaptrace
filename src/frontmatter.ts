@@ -152,6 +152,10 @@ export function editFrontmatter(
         : render(key, value)),
     );
   }
+  // Above the comments written just above that key, which belong to it.
+  if (insertAt !== null) {
+    while (insertAt > 0 && /^\s*#/.test(out[insertAt - 1] ?? "")) insertAt--;
+  }
   out.splice(insertAt ?? out.length, 0, ...added);
   return withBody(
     [lines[0] ?? "---", ...out, lines[end] ?? "---"],

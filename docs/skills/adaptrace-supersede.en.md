@@ -143,7 +143,6 @@ Write in this order.
 
 - If the write fails part way, tell the user the cause. After the cause is removed, running the same command again writes the rest.
 - Do not move links by editing the frontmatter yourself. Moving links by hand leads to missed ones.
-- The keys `supersede` adds are placed after `generated`. This differs from the key position in "Shared conventions", but leave it as it is. The order of keys has no meaning.
 
 ## 5. Check how far the effect reaches
 

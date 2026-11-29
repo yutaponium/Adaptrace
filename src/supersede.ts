@@ -149,6 +149,16 @@ export function planSupersede(
       error: `supersedes in ${newPath} is not a path or a list of paths; fix it first`,
     };
   }
+  // Not back in time: the moved documents must end up older than it.
+  const current = (newDoc.frontmatter.generated as { at?: unknown } | null)?.at;
+  if (
+    typeof current === "string" &&
+    new Date(stamp.at).getTime() < new Date(current).getTime()
+  ) {
+    return {
+      error: `the time to write (${stamp.at}) is before ${newPath}'s generated.at (${current}); give a later --at`,
+    };
+  }
   for (const key of RELINKED_KEYS) {
     if (dependencyTargets(newDoc.frontmatter[key]) === null) {
       return {

@@ -56,7 +56,7 @@ import {
   stale,
 } from "./impact";
 import { init } from "./init";
-import { DEFAULT_COLUMNS, list, UPDATED } from "./list";
+import { DEFAULT_COLUMNS, list, realDay, UPDATED } from "./list";
 import { assess, DEFAULT_JOBS } from "./llm";
 import {
   type Audience,
@@ -1228,7 +1228,11 @@ export async function run(args: string[]): Promise<number> {
       // The time written in the new document: --at, so that the preview and
       // the write agree, in the time zone the caller uses; or now in UTC.
       const at = values.at ?? nowIso(new Date());
-      if (!DATETIME.test(at) || Number.isNaN(new Date(at).getTime())) {
+      if (
+        !DATETIME.test(at) ||
+        !realDay(at) ||
+        Number.isNaN(new Date(at).getTime())
+      ) {
         throw new UsageError(
           `--at must be a date and time with a UTC offset, such as 2026-11-30T10:00:00+09:00`,
         );

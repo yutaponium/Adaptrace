@@ -84,10 +84,10 @@ test("supersede --write moves the links, takes over the old keys and deprecates 
 type: Decision
 title: Send all notices with Amazon SNS
 state: accepted
-# why it came about
 depends_on: /requirements/notify.md
 satisfies: /requirements/notify.md
 supersedes: /decisions/mail.md
+# why it came about
 generated: X
 ---
 
@@ -784,4 +784,49 @@ test("supersede --at writes that time in the new document, the same in the previ
   const other = capture();
   expect(await run(["list", "--bundle", dir, "--at", at])).toBe(2);
   expect(other.err()).toContain("--at is only for supersede");
+});
+
+test("supersede refuses an --at before the new document's date, or not a real day", async () => {
+  for (const at of ["2026-11-19T10:00:00+09:00", "2026-02-30T10:00:00+09:00"]) {
+    const io = capture();
+    expect(
+      await run([
+        "supersede",
+        "decisions/mail.md",
+        "decisions/sns.md",
+        "--bundle",
+        FIXTURE,
+        "--at",
+        at,
+      ]),
+    ).toBe(2);
+    expect(io.err()).toMatch(
+      /is before decisions\/sns.md's generated.at|--at must be a date and time/,
+    );
+    mock.restore();
+  }
+});
+
+test("supersede keeps a comment above generated with generated", async () => {
+  const dir = await copy();
+  const path = join(dir, "decisions/sns.md");
+  await writeFile(
+    path,
+    (await readFile(path, "utf8")).replace(
+      "generated:",
+      "# who wrote it\ngenerated:",
+    ),
+  );
+  capture();
+  await run([
+    "supersede",
+    "decisions/mail.md",
+    "decisions/sns.md",
+    "--bundle",
+    dir,
+    "--write",
+  ]);
+  expect(await read(dir, "decisions/sns.md")).toMatch(
+    /supersedes: \/decisions\/mail.md\n(# [^\n]*\n)*# who wrote it\ngenerated:/,
+  );
 });

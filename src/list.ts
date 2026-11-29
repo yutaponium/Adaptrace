@@ -82,7 +82,7 @@ function byCodePoint(a: string, b: string): number {
 }
 
 // A real calendar day: Date.parse would turn 2026-02-30 into March 2.
-function realDay(t: string): boolean {
+export function realDay(t: string): boolean {
   const [y, m, d] = t.slice(0, 10).split("-").map(Number);
   if (y === undefined || m === undefined || d === undefined) return false;
   const date = new Date(Date.UTC(y, m - 1, d));
