@@ -6,7 +6,7 @@
 
 ## When the skill is used
 
-Before a regular meeting, the skill sums up from an Adaptrace bundle the tasks with near due dates, waiting tasks, documents that need review, risks past their review date, and the status of change requests, and shows a draft agenda. Use it when the user says "I want to prepare for the regular meeting", "Sum up this week's status" or "Make the agenda for the regular meeting". It does not change documents. It creates a minutes draft only after the user approves. When the regular meeting moves to another day, it replaces the old draft with `supersede`.
+Before a regular meeting, the skill sums up from an Adaptrace bundle the tasks with near due dates, waiting tasks, documents that need review, risks past their review date, and the status of change requests, and shows a draft agenda. Use it when the user says "I want to prepare for the regular meeting", "Sum up this week's status" or "Make the agenda for the regular meeting". It does not change documents other than minutes drafts. It creates a minutes draft only after the user approves. When the regular meeting moves to another day, it replaces the old draft with `supersede`.
 
 ## Overview
 
@@ -19,7 +19,7 @@ They are all in the Adaptrace repository; "Shared conventions" below says where 
 
 - **Do not change documents.** Show the problems you find as agenda items, and point to how to fix them (the skill or command to use next). The user does the fixing separately
 - Write only the minutes draft (a `type: Meeting` document), and the `index.md` and `log.md` that point to it. For each, show the diff and get approval before writing
-- As an exception, when the regular meeting moves to another day, replace the old draft with `adaptrace supersede` ("If you create a minutes draft" below). If the list of changes reaches documents other than meeting drafts and `index.md` (such as a task pointing to the old draft), do not write: show those documents to the user and ask what to do
+- As an exception, when the regular meeting moves to another day, replace the old draft with `adaptrace supersede` ("If you create a minutes draft" below). If the list of changes reaches documents other than meeting drafts (such as a task pointing to the old draft), do not write: show those documents to the user and ask what to do. If the replacement is dropped, also ask whether to keep or delete the new draft
 - If the user leaves a decision to you ("whatever you recommend"), that is not approval to write. Show the recommendation as a diff and ask again whether you may write it
 - Do not guess why a task is late or what is happening with the owner. Show only what the documents say
 - Commit and push only when the user asks

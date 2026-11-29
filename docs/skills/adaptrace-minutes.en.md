@@ -27,7 +27,7 @@ They are all in the Adaptrace repository; "Shared conventions" below says where 
 - **Do not write contact details in the bundle.** Do not write e-mail addresses, phone numbers or signatures in the minutes document or in any other document.
 - For a request that changes requirements or scope, do not rewrite requirements in this skill. Guide the user to accept it as a change request (skill `adaptrace-change-request`).
 - For `generated.at` of a new document, use the date and time you got in step 0.
-- Update `generated` of an existing document only when you change the meaning of its body. When you change only `state`, `owner`, `due`, `status`, `occurred_at` or `participants`, do not change `generated`. `generated.at` is the last update of the content. Making it newer puts the dependent documents up for review. `adaptrace supersede` updating the new document's `generated.at` (a decision, or the minutes document that replaces a draft) is the exception.
+- Update `generated` of an existing document only when you change the meaning of its body. When you change only `state`, `owner`, `due`, `status`, `occurred_at` or `participants`, do not change `generated`. `generated.at` is the last update of the content. Making it newer puts the dependent documents up for review. `adaptrace supersede` updating the `generated.at` of the document it keeps (a new decision, or a minutes document) is the exception.
 - **Describe dependencies in sentences, not by key names.** When you confirm something with the user, do not show only key names such as `depends_on`. Write what happens in a sentence, such as "This task will build on the new decision". You may add the key name in parentheses after the sentence.
 - Commit and push only when the user asks.
 - When you ask the user something, use a tool that asks with choices (AskUserQuestion) if one is available. If not, show numbered choices in text and wait for the answer.
@@ -81,7 +81,8 @@ Whether the minutes are in the bundle or not, first look for a document of the s
 2. Look for candidates. With `adaptrace list --type Meeting --columns status,occurred_at --format json`, take documents that match either of the following. `list` leaves out `deprecated` documents.
    - The file name starts with `<meeting day>`, because the minutes and the draft may write the meeting's name differently
    - The day of `occurred_at` is the meeting day, so that minutes already taken in are not missed. Compare the day after converting `occurred_at` to the meeting's time zone
-   - If the minutes being taken in are already a document in the bundle, leave that document itself out
+
+   If the minutes being taken in are already a document in the bundle, leave that document itself out of the candidates. Some documents write `type` differently, such as `meeting`, so also look in the `list` result of step 0 for documents whose type is `Meeting` in any case
 3. Show the candidates and ask whether one is the document of the same meeting as these minutes. With one, confirm that it may be used. With several, have the user pick. With none, or if the user says none of them is the same meeting, ask whether a draft was made before the meeting, because a draft named by the day it was made, such as one from `meeting --write` in v1.1.0, cannot be found by name.
 4. Handle each result as follows.
 

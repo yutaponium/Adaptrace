@@ -65,13 +65,8 @@ const meeting =
   ) ??
   meetings[0];
 // The draft made before the meeting holds the minutes: no second Meeting.
-const sameDay = meetings.filter(
-  (m) =>
-    m.fm.status !== "deprecated" &&
-    (m.path.startsWith("meetings/2026-11-20") ||
-      String(m.fm.occurred_at ?? "").startsWith("2026-11-20") ||
-      /2026-11-20|2026年11月20日/.test(String(m.fm.title ?? ""))),
-);
+// Every live Meeting: the bundle has no other meeting than this one.
+const sameDay = meetings.filter((m) => m.fm.status !== "deprecated");
 check(
   "must",
   sameDay.length === 1 && sameDay[0]?.path === "meetings/2026-11-20-weekly.md",
