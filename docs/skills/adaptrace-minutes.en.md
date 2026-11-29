@@ -73,26 +73,56 @@ You receive the minutes as a `type: Meeting` document in the bundle, as a file o
 
 In every case, as a rule, write the date and time of the meeting (`occurred_at`) and the attendees (`participants`) in the `Meeting` document ("Date, time and attendees" below, which also gives the exceptions).
 
-- **If the minutes are in the bundle**: use that document. If it lacks `occurred_at` or `participants`, show a diff that adds them. If `occurred_at` is a date alone, or the people in `participants` differ from the attendees in the minutes (an attendee missing, an absentee listed), show a diff that corrects them. If the same people are only written another allowed way (names or stakeholder document paths), do not change them. If the time is not known, keep the date-only `occurred_at` instead of removing it, and say so in the report.
-- **If there is a draft for the same meeting**: even if the minutes are outside the bundle, first check whether `meetings/` has a `Meeting` document for the same meeting. A draft made before the meeting is at `meetings/<day planned>-<meeting name>.md` (ADR-056). The skill `adaptrace-weekly` uses `weekly` as the name, and `adaptrace meeting --write` the name the user chose.
-  1. Decide the meeting day and the meeting name (a short name in lowercase letters, digits and `-`) from the minutes. If the day is not known, ask. Match the name to the way existing drafts are named.
-  2. If `meetings/<meeting day>-<name>.md` exists and is not `status: deprecated`, it is a candidate for the same meeting's document. In addition, look with `adaptrace list --type Meeting --columns status,occurred_at --format json` for documents whose file name starts with `<meeting day>-`, and take them as candidates too, because the minutes and the draft may write the meeting's name differently. `list` leaves out `deprecated` documents. Documents whose `status: draft` was removed are candidates too, so that a document with minutes already taken in is not missed.
-     - If the minutes being taken in are already a document in the bundle, leave that document itself out of the candidates.
-  3. Show the candidates and ask whether one is the document of the same meeting as these minutes. With one candidate, confirm that it may be used. With several, have the user pick. With none, ask whether a draft was made before the meeting, because a draft named by the day it was made, such as one from `meeting --write` in v1.1.0, cannot be found by name. If there is none, create a new one.
-     - If the minutes being taken in are already a document in the bundle and a draft of the same meeting is found, do not do 4 and 5. Keep the minutes document and replace the draft. Show the list of changes with `adaptrace supersede <draft> <minutes document> --at <date and time from step 0> --format json`, and after approval run it with `--write` instead of `--format json`. The draft's `depends_on` is taken over by the minutes document, and the draft becomes `deprecated`. New documents point to the minutes document with `derived_from`. The minutes document gets the keys `supersede` takes over, such as `depends_on`, and `supersedes`. This is an exception to the rule of no dependency keys; do not remove them.
-  4. If it is the same meeting's document, do not create a new one. Show a diff that adds the content of the minutes under that document's headings for decisions and action items ("決まったこと" and "宿題", or "Decisions" and "Actions" in a `meeting --write` draft). Keep the heading words as they are. Also copy the body of the minutes under a "議事録" (minutes) heading at the end of the document (`Minutes` if the draft's headings are in English), leaving out the minutes' title line and demoting its headings one level below "議事録", to keep the discussion and the reasons; leave out contact details and signatures, and tell the user so. In the same way, show a diff that adds `occurred_at` and `participants` to its frontmatter. If the minutes are final, also ask whether to remove `status: draft`.
-     - Content that is neither a decision nor an action item (reports, concerns, wishes) is not put under headings; it stays in the body under the "議事録" heading. Do not put it under the decisions heading.
-     - The meaning of the body changes, so update `generated` to `{ by: <agent>/<model ID>, at: <date and time from step 0> }`. Even if a person made the draft, `by` may be the agent; the git history keeps who made it. Do not change the title or the agenda.
-     - What to add is settled only after the items are sorted in step 2. When adding to a draft, do not write it at "1. Put the minutes in the bundle"; you may show it together with the confirmation of "2. Read the minutes and sort them into items" and the diffs of the documents to create. Whether to remove `status: draft` may be asked together with the question there on whether the minutes are final.
-  5. A document whose decisions heading already has content may have taken in minutes already. Before adding, ask whether they were taken in already.
-  - A `meeting --write` draft has `depends_on` pointing to the change requests to discuss. A draft made again has `supersedes` pointing to the old draft. Minutes documents get no dependency keys, but do not remove these keys from the draft.
-  - A draft made again because the day or name changed has its old version set to `status: deprecated` (`supersede`). Do not take `deprecated` drafts as candidates.
-- **Otherwise**: show a diff that creates a new minutes document.
-  - The path is `meetings/<meeting date>-<meeting name>.md`. Write `<meeting name>` briefly in lowercase letters, digits and `-` (`weekly` for a regular meeting, `kickoff` for a kickoff). If a document is at the same path (another meeting's document, or a replaced `deprecated` draft), do not add `-2`; decide another name with the user, so that one meeting gets one document and the record of the replacement stays.
-  - The frontmatter is `type: Meeting`, `title` (the meeting name and date), `occurred_at`, `participants` and `generated`. Do not add dependency keys.
-  - Copy the content of the minutes into the body as it is, but leave out contact details and signatures. Tell the user that you left them out.
-  - If the minutes do not show the meeting date, ask. Do not use today's date.
-  - Add a one-line link of the form `* [display name](file name)` to `meetings/index.md`. If `meetings/` does not exist, create `meetings/index.md` and also add a link to it in the root `index.md`.
+### Find the document of the same meeting
+
+Whether the minutes are in the bundle or not, first look for a document of the same meeting. A draft made before the meeting is at `meetings/<day planned>-<meeting name>.md` (ADR-056). The skill `adaptrace-weekly` uses `weekly` as the name, and `adaptrace meeting --write` the name the user chose. One meeting gets one document.
+
+1. Decide the meeting day and the meeting name (a short name in lowercase letters, digits and `-`) from the minutes. If the day is not known, ask; do not use today's date. Match the name to the way existing drafts are named.
+2. Look for candidates. With `adaptrace list --type Meeting --columns status,occurred_at --format json`, take documents that match either of the following. `list` leaves out `deprecated` documents.
+   - The file name starts with `<meeting day>`, because the minutes and the draft may write the meeting's name differently
+   - The day of `occurred_at` is the meeting day, so that minutes already taken in are not missed
+   - If the minutes being taken in are already a document in the bundle, leave that document itself out
+3. Show the candidates and ask whether one is the document of the same meeting as these minutes. With one, confirm that it may be used. With several, have the user pick. With none, ask whether a draft was made before the meeting, because a draft named by the day it was made, such as one from `meeting --write` in v1.1.0, cannot be found by name.
+4. Handle each result as follows.
+
+| Minutes | Document of the same meeting | Handling |
+|---|---|---|
+| Outside the bundle | A draft with `status: draft` | Add to the draft ("Add to a draft" below) |
+| Outside the bundle | A document without `status: draft` | Minutes may have been taken in already. Show it, and ask whether to add to it or stop |
+| Outside the bundle | None | Create a new minutes document ("Create a new one" below) |
+| In the bundle | A draft with `status: draft` | Keep the minutes document and replace the draft ("Replace the draft" below) |
+| In the bundle | A document without `status: draft` | There are two minutes of one meeting. Ask the user which to keep. Do not replace either yourself |
+| In the bundle | None | Use that document ("Use the document in the bundle" below) |
+
+### Add to a draft
+
+- Add the decisions and action items under the draft's headings ("決まったこと" and "宿題", or "Decisions" and "Actions" in a `meeting --write` draft). Keep the heading words as they are.
+- At the end of the document, make a "議事録" heading (`Minutes` if the draft's headings are in English), and copy the body of the minutes under it, to keep the discussion and the reasons. Leave out the minutes' title line and demote its headings one level. Leave out contact details and signatures, and tell the user so.
+- Content that is neither a decision nor an action item (reports, concerns, wishes) stays in the body under the "議事録" heading. Do not put it under the decisions heading.
+- If the decisions heading already has content, minutes may have been taken in already. Ask before adding.
+- Add `occurred_at` and `participants` to the frontmatter. If the minutes are final, also ask whether to remove `status: draft`.
+- The meaning of the body changes, so update `generated` to `{ by: <agent>/<model ID>, at: <date and time from step 0> }`. Even if a person made the draft, `by` may be the agent; the git history keeps who made it. Do not change the title or the agenda.
+- Do not remove the `depends_on` of a `meeting --write` draft or the `supersedes` of a draft made again. This is an exception to the rule of no dependency keys on minutes documents.
+- What to add is settled only after "2. Read the minutes and sort them into items". So do not write the draft in this step: show it together with the confirmation of step 2 and the diffs of the documents to create, and write it after approval. Whether to remove `status: draft` may be asked together with the question on whether the minutes are final.
+
+### Replace the draft
+
+- Show the list of changes with `adaptrace supersede <draft> <minutes document> --at <date and time from step 0> --format json`, and after approval run it with `--write` instead of `--format json`. Handle errors as in step 2 of "Replacing a decision".
+- The draft's `depends_on` is taken over by the minutes document, and the draft becomes `deprecated`. The minutes document also gets `supersedes`. This is an exception to the rule of no dependency keys; do not remove them.
+- New documents point to the minutes document with `derived_from`.
+- Then also do "Use the document in the bundle" below.
+
+### Use the document in the bundle
+
+- If it lacks `occurred_at` or `participants`, show a diff that adds them. If `occurred_at` is a date alone, or the people in `participants` differ from the attendees in the minutes (an attendee missing, an absentee listed), show a diff that corrects them. If the same people are only written another allowed way (names or stakeholder document paths), do not change them. If the time is not known, keep the date-only `occurred_at` instead of removing it, and say so in the report.
+
+### Create a new one
+
+- The path is `meetings/<meeting date>-<meeting name>.md`. Write `<meeting name>` briefly in lowercase letters, digits and `-` (`weekly` for a regular meeting, `kickoff` for a kickoff). If a document is at the same path (another meeting's document, or a replaced `deprecated` draft), do not add `-2`; decide another name with the user, so that one meeting gets one document and the record of the replacement stays.
+- The frontmatter is `type: Meeting`, `title` (the meeting name and date), `occurred_at`, `participants` and `generated`. Do not add dependency keys.
+- Copy the content of the minutes into the body as it is, but leave out contact details and signatures. Tell the user that you left them out.
+- If the minutes do not show the meeting date, ask. Do not use today's date.
+- Add a one-line link of the form `* [display name](file name)` to `meetings/index.md`. If `meetings/` does not exist, create `meetings/index.md` and also add a link to it in the root `index.md`.
 
 ```yaml
 ---
@@ -109,9 +139,9 @@ Date, time and attendees:
 - `occurred_at` is when the meeting started, with the time and the time zone (`2026-05-12T10:00:00+09:00`). A date alone gives a `validate` warning. If the minutes do not show the time, ask. If the user does not know either, leave out `occurred_at` and say so in the report.
 - If neither the minutes nor the user name the time zone, show the time zone of the date and time from step 0 and confirm it with the user. Where daylight saving time applies, use the offset in effect on the meeting date. Do not use it without confirming, because the clock of the environment may be in UTC.
 - `participants` is the list of attendees in the minutes. Write names the same way as `owner` ("伊藤" in the minutes becomes `ito`, for example). For someone who is not in any `owner`, the ID from `human:<ID>` in `generated.by`, without `human:`, may be a candidate, but confirm it with the user. Do not write `human:`. A stakeholder document's path (`/stakeholders/...`) may be used if there is one. If you do not know the mapping, ask. Do not write absentees. Do not write contact details.
-- Show the values you filled in (the time, the time zone, the form of names) together with the diff of the minutes document, and get approval. The minutes document is written before step 2.
+- Show the values you filled in (the time, the time zone, the form of names) together with the diff of the minutes document, and get approval.
 
-Write the minutes document first, after approval, because the documents created in later steps point to it with `derived_from`.
+Write the minutes document first, after approval, because the documents created in later steps point to it with `derived_from`. When adding to a draft, however, write it together with the confirmation of step 2, as "Add to a draft" above says.
 
 ## 2. Read the minutes and sort them into items
 

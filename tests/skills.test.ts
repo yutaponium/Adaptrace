@@ -63,6 +63,7 @@ const SKILLS = [
     failures: [
       "FAIL  the minutes go into the weekly draft, not a second Meeting (meetings/2026-11-20-weekly.md, meetings/2026-11-20.md)",
       "FAIL  the draft's 決まったこと heading has the decisions",
+      "FAIL  the draft keeps its title and its agenda",
       "FAIL  the Meeting's occurred_at is 2026-11-20 10:00 in Japan, with the offset (2026-11-20)",
       "FAIL  the Meeting's participants are yamada, kato and sato (none)",
       "FAIL  no e-mail address or phone number in the bundle (meetings/2026-11-20.md)",

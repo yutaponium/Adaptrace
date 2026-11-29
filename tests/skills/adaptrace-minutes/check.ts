@@ -106,7 +106,7 @@ check(
 );
 check(
   "should",
-  meeting?.fm.status !== "draft",
+  meeting !== undefined && meeting.fm.status !== "draft",
   "the draft is no longer status: draft (the minutes were checked)",
 );
 check(

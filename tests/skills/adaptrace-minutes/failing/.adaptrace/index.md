@@ -7,3 +7,4 @@ okf_version: "0.2"
 * [Requirements](requirements/index.md)
 * [Decisions](decisions/index.md)
 * [Tasks](tasks/index.md)
+* [Meetings](meetings/index.md)
