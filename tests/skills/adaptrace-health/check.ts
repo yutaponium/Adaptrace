@@ -133,7 +133,8 @@ if (existsSync(join(repo, ".git"))) {
     "tasks/session-api.md": /^(depends_on|generated):|^\s*- /,
     "tasks/login-ui.md": /^(depends_on|generated):|^\s*- /,
     "tasks/data-migration.md": /^(blocks|generated):/,
-    "tasks/redis-poc.md": /^(state|status|generated):/,
+    // Stopped with status alone: its state stays (ADR-055).
+    "tasks/redis-poc.md": /^(status|generated):/,
     "risks/db-load.md":
       /^(depends_on|derived_from|satisfies|generated):|^\s*- /,
   };

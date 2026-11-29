@@ -147,3 +147,4 @@ For each item in the category, read the body of the related documents, and ask w
    - The documents that need review: documents whose target was re-pointed, and documents that got a new dependency. Both appear in `stale` only when the new target is newer. Even if they do not appear in `stale`, check that their content matches the target. Review can be done with the skill `adaptrace-review`.
    - Documents whose redundant dependency was removed: when the target changes, `stale` first shows the document in the middle of the path.
    - The categories not yet handled, and the number of items in each.
+   - If a deprecated task has a person in charge (`owner`), that they should be told it was stopped.
