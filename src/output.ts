@@ -1317,6 +1317,7 @@ export function supersedeToJson(result: SupersedeResult) {
       written: result.written.includes(c.path),
       relinked: c.relinked,
       inherited: c.inherited,
+      notInherited: c.notInherited,
       dropped: c.dropped,
       addedSupersedes: c.addedSupersedes,
       deprecated: c.deprecated,
@@ -1335,24 +1336,36 @@ export function formatSupersede(
   errors: boolean,
 ): string {
   const { plan } = result;
+  const all = plan.changes.length;
   const state =
-    result.written.length === plan.changes.length && plan.changes.length > 0
+    result.written.length === all
       ? "written"
-      : write
-        ? "not written"
-        : errors
-          ? "not written; fix the errors first"
-          : "not written; --write applies them";
-  if (plan.changes.length === 0) {
-    return `${plan.new} already supersedes ${plan.old}, and nothing points at ${plan.old}. Nothing to change.`;
-  }
-  const lines = [`${plan.new} supersedes ${plan.old}  (${state})`, ""];
+      : result.written.length > 0
+        ? `${result.written.length} of ${all} written`
+        : write
+          ? "not written"
+          : errors
+            ? "not written; fix the errors first"
+            : "not written; --write applies them";
+  const lines =
+    all === 0
+      ? [
+          `${plan.new} already supersedes ${plan.old}, and no live document depends on, is derived from, satisfies or is blocked by ${plan.old}. Nothing to change.`,
+          "",
+        ]
+      : [`${plan.new} supersedes ${plan.old}  (${state})`, ""];
   plan.changes.forEach((c, n) => {
     const done = result.written.includes(c.path) ? "  (written)" : "";
     lines.push(`${c.path}${done}`);
     if (c.addedSupersedes) lines.push(`  supersedes /${plan.old}`);
+    if (c.path === plan.new) {
+      lines.push("  generated.at: now, as it takes over the role");
+    }
     for (const i of c.inherited) {
       lines.push(`  takes over ${i.key} ${i.to}`);
+    }
+    for (const m of c.notInherited) {
+      lines.push(`  does not take over ${m.key} ${m.from} (no such document)`);
     }
     for (const d of c.dropped) {
       lines.push(
@@ -1363,7 +1376,8 @@ export function formatSupersede(
     for (const r of c.relinked) {
       lines.push(`  ${r.key}: ${r.from} -> ${r.to}`);
     }
-    if (!write) {
+    // The diffs, unless they were written: also when a write was refused.
+    if (result.written.length === 0) {
       lines.push(...(result.diffs[n] ?? "").split("\n").map((l) => `    ${l}`));
     }
     lines.push("");

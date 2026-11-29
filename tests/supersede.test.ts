@@ -75,13 +75,17 @@ test("supersede --write moves the links, takes over the old keys and deprecates 
   expect(code).toBe(0);
   // The new one: supersedes, what the old one satisfied and depended on
   // (relative paths written as bundle paths), and no link to the old one
-  // other than supersedes. generated stays.
-  expect(await read(dir, "decisions/sns.md")).toBe(`---
+  // other than supersedes.
+  const sns = await read(dir, "decisions/sns.md");
+  // generated.at becomes now; generated.by stays.
+  expect(sns).toMatch(/\ngenerated: \{ by: human:sato, at: 20\d\d-[^}]+ \}\n/);
+  expect(sns).not.toContain("2026-11-20T10:00:00+09:00");
+  expect(sns.replace(/\ngenerated: [^\n]+/, "\ngenerated: X")).toBe(`---
 type: Decision
 title: Send all notices with Amazon SNS
 state: accepted
 # why it came about
-generated: { by: human:sato, at: 2026-11-20T10:00:00+09:00 }
+generated: X
 depends_on: /requirements/notify.md
 satisfies: /requirements/notify.md
 supersedes: /decisions/mail.md
@@ -285,4 +289,104 @@ test("supersede rejects the same document, a missing one and a deprecated new on
     expect(io.err()).toContain(message);
     mock.restore();
   }
+});
+
+test("supersede by an older document still marks the moved ones for review", async () => {
+  const dir = await copy();
+  capture();
+  // sms.md was last updated before the tasks that depend on mail.md.
+  expect(
+    await run([
+      "supersede",
+      "decisions/mail.md",
+      "decisions/sms.md",
+      "--bundle",
+      dir,
+      "--write",
+    ]),
+  ).toBe(0);
+  mock.restore();
+  const io = capture();
+  await run(["stale", dir]);
+  for (const p of [
+    "acceptance/mail.md",
+    "tasks/account.md",
+    "tasks/sender.md",
+  ]) {
+    expect(io.out()).toContain(`${p}  updated`);
+  }
+});
+
+test("supersede leaves a broken link of the old document behind", async () => {
+  const dir = await copy();
+  const path = join(dir, "decisions/mail.md");
+  await writeFile(
+    path,
+    (await readFile(path, "utf8")).replace(
+      "satisfies: /requirements/notify.md",
+      "satisfies:\n  - /requirements/notify.md\n  - /requirements/gone.md",
+    ),
+  );
+  const io = capture();
+  const code = await run([
+    "supersede",
+    "decisions/mail.md",
+    "decisions/sns.md",
+    "--bundle",
+    dir,
+    "--write",
+  ]);
+  expect(code).toBe(0);
+  expect(io.out()).toContain(
+    "does not take over satisfies /requirements/gone.md (no such document)",
+  );
+  const sns = await read(dir, "decisions/sns.md");
+  expect(sns).toContain("satisfies: /requirements/notify.md\n");
+  expect(sns).not.toContain("gone");
+});
+
+test("supersede refuses a new document whose supersedes is not paths", async () => {
+  const dir = await copy();
+  const path = join(dir, "decisions/sns.md");
+  await writeFile(
+    path,
+    (await readFile(path, "utf8")).replace(
+      "state: accepted",
+      "state: accepted\nsupersedes:\n  - /decisions/gate.md\n  - { note: x }",
+    ),
+  );
+  const io = capture();
+  const code = await run([
+    "supersede",
+    "decisions/mail.md",
+    "decisions/sns.md",
+    "--bundle",
+    dir,
+  ]);
+  expect(code).toBe(2);
+  expect(io.err()).toContain("supersedes in decisions/sns.md is not a path");
+});
+
+test("supersede with nothing left to change still lists the change requests", async () => {
+  const dir = await copy();
+  capture();
+  await run([
+    "supersede",
+    "decisions/mail.md",
+    "decisions/sns.md",
+    "--bundle",
+    dir,
+    "--write",
+  ]);
+  mock.restore();
+  const io = capture();
+  await run([
+    "supersede",
+    "decisions/mail.md",
+    "decisions/sns.md",
+    "--bundle",
+    dir,
+  ]);
+  expect(io.out()).toContain("Nothing to change.");
+  expect(io.out()).toContain("  change-requests/cr-1.md");
 });

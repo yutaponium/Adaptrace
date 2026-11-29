@@ -294,7 +294,7 @@ adaptrace supersede decisions/auth-provider.md decisions/auth-provider-y.md
 
 判断の一部を変えるだけなら、置き換えずに、古いDecisionを更新して、本文に経緯を書いてください。
 
-Claude Codeを使っている場合は、skill `adaptrace-supersede` で、この作業を対話しながら進められます。skillは、Claude Codeに作業の手順を教えるファイルです。
+Claude Codeを使っている場合は、skill `adaptrace-supersede` で、判断の置き換えを対話しながら進められます。今のskillは、`supersede` を使わず、文書ごとに扱いを尋ねます。skillは、Claude Codeに作業の手順を教えるファイルです。
 
 - 新しいDecisionを作り、古いDecisionに `status: deprecated` を付けます。古いDecisionの本文は変えません
 - 古いDecisionに依存していた文書ごとに、新しいDecisionに付け替えるか、外すか、中止するか、そのままにするかを、あなたと決めます

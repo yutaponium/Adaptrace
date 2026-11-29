@@ -207,6 +207,7 @@ Options:
                       is not written (meeting --write writes its own draft)
   --all               assess: also dependents that are not older than <document>
   --by <actor>        assess, extract, meeting, new: generated.by for proposals (default adaptrace/<version>)
+                      supersede: generated.by of the new document when it has none
   --jobs <n>          assess, estimate, conflicts, meeting: LLM calls at a time (default 4; 1 runs
                       them one by one)
   --timeout <sec>     assess, extract, estimate, conflicts, meeting: time limit for each --llm call
@@ -1229,6 +1230,7 @@ export async function run(args: string[]): Promise<number> {
         oldPath,
         newPath,
         (p) => texts.get(p) ?? "",
+        { by: values.by ?? `adaptrace/${pkg.version}`, at: nowIso(new Date()) },
       );
       if ("error" in plan) throw new UsageError(plan.error);
       const set = proposeFiles(bundle, plan.changes);

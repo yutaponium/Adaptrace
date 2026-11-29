@@ -32,6 +32,8 @@ export interface SupersedeChange {
   // What changed, for the report.
   relinked: Relink[];
   inherited: { key: string; to: string }[];
+  // Entries of the old document that name no document: not taken over.
+  notInherited: { key: string; from: string }[];
   dropped: { key: string; from: string }[];
   addedSupersedes: boolean;
   deprecated: boolean;
@@ -54,14 +56,6 @@ function target(bundle: Bundle, value: string, from: string): string | null {
   return resolved === null ? null : conceptAt(bundle, resolved);
 }
 
-// The value written from another document: the bundle path of a concept, or
-// the absolute form of a path that does not resolve, so it reads the same.
-function absolute(bundle: Bundle, value: string, from: string): string | null {
-  const resolved = resolvePath(value, from);
-  if (resolved === null) return null;
-  return `/${conceptAt(bundle, resolved) ?? resolved}`;
-}
-
 function same(written: unknown, value: string[]): unknown {
   // A single value stays a scalar if it was written as one, or is new.
   const scalar =
@@ -73,13 +67,16 @@ function same(written: unknown, value: string[]): unknown {
 // the old one and takes over what it satisfied, depended on and blocked;
 // the old one becomes deprecated; live documents that depended on it, were
 // derived from it, satisfied it or were blocked by it point at the new one
-// instead. generated is left as it is: no body changes, and the new
-// document being newer marks the moved documents for review in stale.
+// instead. The new document takes over a role, so its generated.at becomes
+// `at` (its generated.by stays): the moved documents are then older than it,
+// and stale lists them for review, even after a run that failed part way.
+// The others keep their generated: only dependencies change.
 export function planSupersede(
   bundle: Bundle,
   oldPath: string,
   newPath: string,
   read: (path: string) => string,
+  stamp: { by: string; at: string },
 ): SupersedePlan | { error: string } {
   if (oldPath === newPath) {
     return { error: "the old and the new document are the same" };
@@ -92,6 +89,11 @@ export function planSupersede(
   if (newDoc.frontmatter.status === "deprecated") {
     return { error: `${newPath} is deprecated` };
   }
+  if (dependencyTargets(newDoc.frontmatter.supersedes) === null) {
+    return {
+      error: `supersedes in ${newPath} is not a path or a list of paths; fix it first`,
+    };
+  }
   const newValue = `/${newPath}`;
   const changes: SupersedeChange[] = [];
   const review: string[] = [];
@@ -102,6 +104,7 @@ export function planSupersede(
     const fm = newDoc.frontmatter;
     const set: Record<string, unknown> = {};
     const inherited: { key: string; to: string }[] = [];
+    const notInherited: { key: string; from: string }[] = [];
     const dropped: { key: string; from: string }[] = [];
     for (const key of RELINKED_KEYS) {
       const written = dependencyTargets(fm[key]);
@@ -115,17 +118,18 @@ export function planSupersede(
       }
       const taken: string[] = [];
       if ((INHERITED_KEYS as readonly string[]).includes(key)) {
-        const has = new Set(
-          kept.map(
-            (v) => target(bundle, v, newPath) ?? absolute(bundle, v, newPath),
-          ),
-        );
+        const has = new Set(kept.map((v) => target(bundle, v, newPath) ?? v));
         for (const v of dependencyTargets(oldDoc.frontmatter[key]) ?? []) {
           const to = target(bundle, v, oldPath);
           if (to === newPath || to === oldPath) continue;
-          const value = absolute(bundle, v, oldPath);
-          if (value === null || has.has(to ?? value)) continue;
-          has.add(to ?? value);
+          // A link that is already broken stays with the old document.
+          if (to === null) {
+            notInherited.push({ key, from: v });
+            continue;
+          }
+          const value = `/${to}`;
+          if (has.has(to)) continue;
+          has.add(to);
           taken.push(value);
           inherited.push({ key, to: value });
         }
@@ -150,6 +154,14 @@ export function planSupersede(
     if (Object.keys(set).length > 0) {
       const unset = Object.keys(set).filter((k) => set[k] === undefined);
       for (const k of unset) delete set[k];
+      const generated = fm.generated;
+      const by =
+        generated !== null &&
+        typeof generated === "object" &&
+        typeof (generated as { by?: unknown }).by === "string"
+          ? (generated as { by: string }).by
+          : stamp.by;
+      set.generated = { by, at: stamp.at };
       const before = read(newPath);
       changes.push({
         path: newPath,
@@ -157,6 +169,7 @@ export function planSupersede(
         text: editFrontmatter(before, set, unset),
         relinked: [],
         inherited,
+        notInherited,
         dropped,
         addedSupersedes,
         deprecated: false,
@@ -207,6 +220,7 @@ export function planSupersede(
       text: editFrontmatter(before, set),
       relinked,
       inherited: [],
+      notInherited: [],
       dropped: [],
       addedSupersedes: false,
       deprecated: false,
@@ -223,6 +237,7 @@ export function planSupersede(
       text: editFrontmatter(before, { status: "deprecated" }),
       relinked: [],
       inherited: [],
+      notInherited: [],
       dropped: [],
       addedSupersedes: false,
       deprecated: true,

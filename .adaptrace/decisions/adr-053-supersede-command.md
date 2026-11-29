@@ -2,7 +2,7 @@
 type: Decision
 title: 判断の置き換えは、CLIの `supersede` が依存関係を機械的に付け替え、要らなくなった作業は見直しで中止する
 state: accepted
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T23:50:00+09:00 }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T23:55:29+09:00 }
 depends_on:
   - /decisions/adr-026-adopt-skill.md
   - /decisions/adr-032-supersede-skill.md
@@ -16,11 +16,12 @@ depends_on:
 - `supersedes` は、古い判断をやめて新しい判断にする、二者択一の置き換えに使う。判断の一部を変えるだけなら、置き換えずに古い判断の文書を更新し、本文に経緯を書く
 - CLIに `adaptrace supersede <古い文書> <新しい文書>` を追加する。既定では変更の一覧を示すだけで、`--write` で書き込む。変更は次のとおり
   - 新しい文書に `supersedes` で古い文書を追加する
-  - 古い文書の `satisfies`、`depends_on`、`blocks` を、新しい文書に引き継ぐ。置き換える判断は、古い判断の役割をすべて引き受けるためである。`derived_from` は出どころなので引き継がない
+  - 古い文書の `satisfies`、`depends_on`、`blocks` を、新しい文書に引き継ぐ。置き換える判断は、古い判断の役割をすべて引き受けるためである。`derived_from` は出どころなので引き継がない。存在しない文書を指す値は引き継がず、一覧に示す
   - 古い文書を `status: deprecated` にする
   - `deprecated` でない文書の `depends_on`、`derived_from`、`satisfies`、`blocks` が古い文書を指していれば、新しい文書に付け替える。同じ文書を2度書かない
   - `supersedes` と `changes` は付け替えない。`changes` で古い文書を指す変更要求は、一覧に示し、扱いは人が決める
-- どの文書の `generated` も変えない。付け替えた文書は新しい判断より古くなるので、`stale` が見直しの対象として示す。要らなくなった作業は、見直しの中で `status: deprecated` にする
+- 新しい文書の `generated.at` は、今の日時にする。古い判断の役割を引き継ぐので、内容の更新に当たる。`generated.by` は変えない。ほかの文書の `generated` は、依存関係のキーと `status` だけを変えるので、変えない
+- そのため、付け替えた文書は新しい判断より古くなり、`stale` が見直しの対象として示す。書き込みが途中で失敗して再実行した場合も同じである。要らなくなった作業は、見直しの中で `status: deprecated` にする
 - 変更によって `validate` のエラーが出るなら、`--write` を付けても書き込まない
 - ADR-032のうち、依存していた文書ごとに「付け替える、外す、中止する、そのままにする」を利用者と決める部分を、この決定で置き換える。skillの手順は、別のPRで変更する
 

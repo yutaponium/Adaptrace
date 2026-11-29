@@ -296,7 +296,7 @@ The moved documents were written for the old Decision. Review their content and 
 
 If only part of a decision changes, do not replace it. Update the old Decision and write the history in its body.
 
-If you use Claude Code, the skill `adaptrace-supersede` lets you do this work in a conversation. A skill is a file that teaches Claude Code the steps of a task.
+If you use Claude Code, the skill `adaptrace-supersede` lets you replace a decision in a conversation. The skill does not use `supersede` yet; it asks about each document. A skill is a file that teaches Claude Code the steps of a task.
 
 - It creates the new Decision and marks the old Decision with `status: deprecated`. It does not change the body of the old Decision
 - For each document that depended on the old Decision, it decides with you whether to relink it to the new Decision, remove the dependency, stop it (for work that is no longer needed), or leave it as it is

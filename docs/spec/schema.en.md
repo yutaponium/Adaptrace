@@ -605,19 +605,19 @@ adaptrace supersede decisions/adr-0001-sendgrid.md decisions/adr-0002-ses.md
 
 The changes are these.
 
-- The new document: the old one is added to `supersedes`. It takes over the old one's `satisfies`, `depends_on` and `blocks`. A document it already points at is not written twice. If the new document points at the old one through a key other than `supersedes`, the entry is removed from that key
+- The new document: the old one is added to `supersedes`. It takes over the old one's `satisfies`, `depends_on` and `blocks`. A document it already points at is not written twice. A value that names no document is not taken over, and is shown as "does not take over". As it takes over the old one's role, its `generated.at` becomes now. Its `generated.by` stays; without `generated`, `by` is the `--by` value. If the new document points at the old one through a key other than `supersedes`, the entry is removed from that key
 - The old document: `status: deprecated`. Its other keys and its body are not changed
 - Documents that point at the old one: in documents that are not `deprecated`, `depends_on`, `derived_from`, `satisfies` and `blocks` entries that point at the old document are moved to the new one's bundle path. If the document already points at the new one, the old entry is only removed
 - `supersedes` and `changes` are not moved. Documents that are not `deprecated` and name the old one in `changes` are listed under "Change requests". People decide what to do with them
 
 Other rules:
 
-- No document's `generated` is changed. Documents whose `depends_on`, `derived_from` or `satisfies` moved are listed under "To review". When they are older than the new document, `stale` lists them for review as well. Mark work that is no longer needed as `status: deprecated` in the review
+- No document other than the new one has its `generated` changed. Documents whose `depends_on`, `derived_from` or `satisfies` moved are listed under "To review". They are now older than the new document, so `stale` lists them for review as well. Mark work that is no longer needed as `status: deprecated` in the review
 - Lines that do not change (comments, other keys) stay as they are. A key written with one value is still written with one value after the move
-- The old and the new document are given as for `impact`: a bundle path, or a path from the current directory. The same document, a document not found, or a `deprecated` new document is a usage error (exit code 2)
+- The old and the new document are given as for `impact`: a bundle path, or a path from the current directory. The same document, a document not found, or a `deprecated` new document, or a new document whose `supersedes` is not a path or a list of paths is a usage error (exit code 2)
 - By default it only shows the changes. With `--write`, it writes them. The old document is written last. If a write fails part way, the old document is not yet `deprecated`, so running the command again writes the rest
 - If the changes would cause `validate` errors in the bundle, nothing is written, even with `--write`. For example, a `depends_on` taken over could close a cycle
-- `--format json`: `old`, `new`, `changes` (for each document: `path`, `written`, `relinked`, `inherited`, `dropped`, `addedSupersedes`, `deprecated`, `diff`), `review`, `requests`, `newIssues`, `writeError`
+- `--format json`: `old`, `new`, `changes` (for each document: `path`, `written`, `relinked`, `inherited`, `notInherited`, `dropped`, `addedSupersedes`, `deprecated`, `diff`), `review`, `requests`, `newIssues`, `writeError`
 
 The exit code is 1 when the bundle would have errors or a file could not be written.
 
