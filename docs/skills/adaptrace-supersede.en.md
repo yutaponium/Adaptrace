@@ -78,13 +78,13 @@ Show the diff, and write after approval.
 
 - Match the path and name to the existing decisions (if there are up to `adr-0012`, the next is `adr-0013`).
 - Match `type` and `state` to the values the existing decisions use.
-- Do not write `supersedes` or the keys taken over from the old decision (`satisfies`, `depends_on`, `blocks`). `adaptrace supersede` in step 3 writes them.
+- Do not write `supersedes` or the keys taken over from the old decision (`satisfies`, `depends_on`, `blocks`). `adaptrace supersede --write` in step 4 writes them.
 - If it was decided at a meeting, you may point to the minutes document with `derived_from`.
 - Use the headings "Decision", "Reasons" and "Other options considered" in the body. Write only what you heard from the user.
 - Write when and where it was decided in the first sentence of "Decision" (example: "Decided at the design meeting on 2026-04-08"). If there is a minutes document, link to it from the body with a relative path.
 - When the user says part of the decision is not decided yet, add the heading "Open questions", and write only the matters the user named. If the user asks to leave the heading empty, do so.
 - Show the title and file name of the new decision in the diff, and get the user's confirmation. The title is the substance of the decision, so do not settle it by guessing.
-- Before writing, tell the user that in step 3 `adaptrace supersede` will set the old decision to `deprecated` and move the documents that depended on it. After writing the new decision, show the list of those changes and get approval again.
+- Before writing, tell the user that in step 4 `adaptrace supersede` will set the old decision to `deprecated` and move the documents that depended on it. After writing the new decision, show the list of those changes and get approval again.
 
 ```yaml
 ---
@@ -109,7 +109,7 @@ generated: { by: <agent>/<model ID>, at: <date and time from step 0> }
    - Show the values in `notInherited` with the reason they are not taken over. The values in `dropped` remove the old decision from keys of the new decision that pointed to it; `supersedes` records the replacement instead.
    - The new decision's last update (`generated.at`) becomes the date and time from step 0. It is the last update of the document's content, not the day of the decision, which is in the first sentence of the body. Tell the user the difference so they do not confuse the two.
    - The old decision: "The old decision is deprecated (`status: deprecated`). Its body stays."
-   - Documents moved (`relinked`): "Task A builds on the new decision instead of the old one (`depends_on`)", "Risk B arises from the new decision (`derived_from`)", "Requirement C is satisfied by the new decision (`satisfies`)", "The new decision cannot proceed until D is done (`blocks`)".
+   - Documents moved (`relinked`): "Task A builds on the new decision instead of the old one (`depends_on`)", "Risk B arises from the new decision (`derived_from`)", "C satisfies the new decision instead of the old one (`satisfies`)", "The new decision cannot proceed until D is done (`blocks`)".
 3. Show, as a **reference judgment**, whether the new decision can take over the old one's role. Judge by reading the body of the new decision and the bodies of the documents taken over.
    - For each requirement taken over (`satisfies`), whether the body of the new decision reads as satisfying it. Quote the part of the body that is the basis.
    - For each moved document, whether it looks still needed or no longer needed under the new decision.
