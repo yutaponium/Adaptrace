@@ -27,7 +27,8 @@ They are all in the Adaptrace repository; "Shared conventions" below says where 
 - **Do not write contact details in the bundle.** Do not write e-mail addresses, phone numbers or signatures in the minutes document or in any other document.
 - For a request that changes requirements or scope, do not rewrite requirements in this skill. Guide the user to accept it as a change request (skill `adaptrace-change-request`).
 - For `generated.at` of a new document, use the date and time you got in step 0.
-- Update `generated` of an existing document only when you change the meaning of its body. When you change only `state`, `owner`, `due`, `status`, `occurred_at` or `participants`, do not change `generated`. `generated.at` is the last update of the content. Making it newer puts the dependent documents up for review.
+- Update `generated` of an existing document only when you change the meaning of its body. When you change only `state`, `owner`, `due`, `status`, `occurred_at` or `participants`, do not change `generated`. `generated.at` is the last update of the content. Making it newer puts the dependent documents up for review. `adaptrace supersede` updating the new decision's `generated.at` is the exception.
+- **Describe dependencies in sentences, not by key names.** When you confirm something with the user, do not show only key names such as `depends_on`. Write what happens in a sentence, such as "This task will build on the new decision". You may add the key name in parentheses after the sentence.
 - Commit and push only when the user asks.
 - When you ask the user something, use a tool that asks with choices (AskUserQuestion) if one is available. If not, show numbered choices in text and wait for the answer.
 
@@ -64,6 +65,7 @@ Rules shared by the Adaptrace skills.
    - `adaptrace list --format json --columns type,status,state,owner,due,occurred_at,participants`: the existing documents. Use this to check for duplicates and to find the documents to update. Also check how existing `Meeting` documents write `participants`. `list` excludes documents with `status: deprecated`, so run it again with `--status deprecated` and check replaced decisions and similar documents too.
    - `adaptrace board --format json`: the values used for the `state` of tasks (the column names). `board` makes columns only for values in use. If there is no value meaning "not started", use `to_do`. If there is no value meaning "finished", use `done`. Both are the default values of `board`.
 4. Get the current date and time with the time zone, once (for example, with GNU date, `date --iso-8601=seconds`).
+5. Check whether `supersede` is in the list of `adaptrace --help`. If not, tell the user to update Adaptrace before handling a replaced decision. If the minutes replace no decision, you may go on.
 
 ## 1. Put the minutes in the bundle
 
@@ -114,7 +116,7 @@ Sort the content of the minutes into one of the following. One remark can produc
 - A risk may become a document even without a decision. Treat concerns such as "there is a chance that ..." or "... will probably be needed" as candidate risks.
 - Treat action items such as "check ..." or "look into ..." as candidate tasks even when no one is in charge. Leave `owner` empty and ask who is in charge.
 - Show the result as a table and confirm it with the user. In the table, write the relevant sentence of the minutes (the basis), the document type, and whether to create or update. Also write the values you filled in (the year, the `owner` format). The user decides which items to adopt (ask with multiple choice).
-- In the same confirmation, also ask whether to add `status: draft` to the new documents (step 3).
+- If you do not know whether the minutes are final, ask in the same confirmation. It decides whether to add `status: draft` to the new documents (step 3).
 - Create a new `Requirement` only when the meeting agreed on it as a requirement. If a request was only raised, treat it as something that becomes a change request.
 
 ## 3. Create new documents
@@ -125,7 +127,7 @@ For each adopted item, show the diff of the document, and write it after approva
 - Use the type names that the bundle uses.
 - Frontmatter
   - `derived_from: /meetings/<minutes>.md`
-  - `status: draft`. The document is a draft written from the minutes, and it is removed after a person checks the content. This is the same as `adaptrace extract`. If the user answers that it is not needed because the meeting settled it, do not add it. If the user leaves the decision to you, recommend adding it.
+  - `status: draft` shows that the content is a proposal not yet settled. If you know that the minutes are final, checked by the attendees, do not add it. If you do not know whether they are final, add it. Use the same rule when the user leaves the decision to you. Remove it after a person checks the content.
   - For the `state` of a task, use the value the bundle uses for "not started" (choose from the column names of `board`). Write `owner` and `due` only when the minutes state them.
   - Suggest dependencies on existing documents (`depends_on`, `satisfies` and so on) as candidates only when they can be read from the minutes or the body of the existing documents. Show the basis too.
   - Write the `state` of a risk, its probability and its impact only when the minutes state them.
@@ -151,21 +153,42 @@ generated: { by: <agent>/<model ID>, at: <date and time from step 0> }
 
 For each adopted item, show the diff of the existing document, and write it after approval. Change only what was decided in the minutes.
 
-When you replace a decision, run `adaptrace impact <old decision>` **before writing any document**. `impact` does not list documents with `status: deprecated`. If you first write, for example, a task stopped in the same intake, it will no longer appear as a document that depended on the old decision. For each document shown (tasks and so on), show together with the diff whether it needs review to match the new decision. Rewrite a target only when the user approves.
-
 | Content of the minutes | Update |
 |---|---|
 | A task was finished, or the person in charge or due date changed | `state`, `owner` and `due` of that task |
-| Work was stopped | Ask how to record the stop (see the notes below) |
-| A decision was replaced | Create a new decision document that points to the old decision with `supersedes`. Set the old decision to `status: deprecated`. Do not rewrite the body of the old decision. In the diff, confirm whether to carry over the old decision's `satisfies` and `depends_on` to the new decision |
+| Work was stopped | Add `status: deprecated` to that task ("Recording a stop" below) |
+| A decision was replaced | Create the new decision document in step 3, and replace with `adaptrace supersede` ("Replacing a decision" below) |
+| Part of a decision changed | Do not replace it. Update the body of that decision and write the history. Update `generated` too |
 | A risk went away, or a countermeasure was decided | The `state` or body of that risk. If the countermeasure becomes a new task, create it in step 3 |
 
 - Do not change anything other than the keys you change. Update `generated` only when you change the meaning of the body (see "Rules").
-- There are two ways to record that work was stopped. If the bundle has a `state` value meaning "stopped", use it. If not, explain the difference and ask.
-  - `status: deprecated`: the document no longer appears in the columns of `board`, in `list` or in `impact`. This suits a closed matter that you want off the lists. Dependent tasks are no longer shown as waiting in `board` either.
-  - A new `state` value (such as `cancelled`): the document stays in the lists. `board` waits for any target whose `state` is not a value meaning "finished" (such as `done`), so dependent tasks keep being shown as "waiting".
-  - With either method, if other tasks depend on the stopped task, ask whether to remove or re-point their `depends_on`. If the stopped task itself points to other tasks with `blocks`, also ask whether to remove that `blocks`, because with `status: deprecated` it no longer shows up in `board` or `health`.
 - Do not rewrite a requirement here for a decision that changes its content. In step 5, guide the user to make it a change request.
+
+### Replacing a decision
+
+A replacement is a change that drops the old decision for the new one, one or the other. If the minutes read as changing only part of a decision, handle it as "Part of a decision changed" in the table above. If unsure, ask the user.
+
+1. Create the new decision in step 3. Do not write `supersedes` or the keys taken over from the old decision (`satisfies`, `depends_on`, `blocks`). `adaptrace supersede` writes them.
+2. Run `adaptrace supersede <old decision> <new decision> --format json`. It returns the list of changes without writing.
+   - If it exits with code 2 and says `cannot change the frontmatter of <document> safely`, have the user fix that document's frontmatter by hand. Run the command again after the fix.
+   - If `errors` is `true`, explain the cause of the errors in `newIssues`. It cannot be written as it is.
+3. Describe the changes per document in sentences. For example:
+   - "The new decision replaces the old one."
+   - "The new decision also satisfies requirement X."
+   - "The old decision is deprecated. Its body stays."
+   - "Task A builds on the new decision instead of the old one."
+4. Show, as a **reference judgment**, whether the new decision can take over the old one's role. Judge by reading the body of the new decision and the bodies of the documents taken over. Say that the user decides.
+   - For each requirement taken over, whether the body of the new decision reads as satisfying it. Quote the basis. If it reads as not satisfying it, say that it is not a replacement as it is, and ask whether to fix the body of the new decision or to drop the replacement.
+   - For each moved document (`relinked`), whether it looks still needed under the new decision. Work the minutes decided to stop is stopped afterwards.
+5. After approval, run `adaptrace supersede <old decision> <new decision> --write`. Do not do the replacement by editing the frontmatter yourself; moving links by hand leads to missed ones. If the write fails part way, remove the cause and run the same command again.
+6. Report the documents in `review` (To review) and `waiting` (Waiting for) in step 5 as documents to review. Report `requests` (Change requests) so that people decide how to handle the change requests.
+
+### Recording a stop
+
+- Record a stop of work with `status: deprecated`. Do not change `state`. The values of `state` are decided per project, and no value for stopping is defined.
+- Do not change the stopped task's own dependencies (`depends_on` and the like) either, because they record what the work was for.
+- A stopped task no longer appears in `list`, `board`, `impact` or `stale`. Tell the user so.
+- If another document that is not deprecated depends on the stopped task, ask whether to remove that dependency or move it to another document. In `edges` of `adaptrace graph --format json`, look for edges whose `to` is the stopped task.
 
 ## 5. Record and report
 
@@ -175,6 +198,7 @@ When you replace a decision, run `adaptrace impact <old decision>` **before writ
    - The minutes document, and the documents created and updated.
    - The items not adopted, and the items not made into documents.
    - What becomes a change request. Confirm the requester and the date and time of acceptance, and guide the user to accept it with the skill `adaptrace-change-request`. If the request has not been formally accepted yet, tell the user to use the skill when accepting it.
-   - The impact of a replaced decision (the result of the `impact` run at the start of step 4), and the documents that need review. Review can be done with the skill `adaptrace-review`, or separately by the user.
+   - The replaced decision, and the documents that need review in the list of `adaptrace supersede` (To review, Waiting for). Review can be done with the skill `adaptrace-review`, or separately by the user.
+   - Change requests that point to the old decision with `changes`. People decide how to handle them.
    - For documents created with `status: draft`, check the content and then remove `status: draft`.
    - `Meeting` documents where `occurred_at` was left out or kept as a date alone, and the time and time zone you filled in

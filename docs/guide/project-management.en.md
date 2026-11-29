@@ -292,11 +292,13 @@ The moved documents were written for the old Decision. Review their content and 
 
 If only part of a decision changes, do not replace it. Update the old Decision and write the history in its body.
 
-If you use Claude Code, the skill `adaptrace-supersede` lets you replace a decision in a conversation. The skill does not use `supersede` yet; it asks about each document. A skill is a file that teaches Claude Code the steps of a task.
+If you use Claude Code, the skill `adaptrace-supersede` lets you replace a decision in a conversation. A skill is a file that teaches Claude Code the steps of a task.
 
-- It creates the new Decision and marks the old Decision with `status: deprecated`. It does not change the body of the old Decision
-- For each document that depended on the old Decision, it decides with you whether to relink it to the new Decision, remove the dependency, stop it (for work that is no longer needed), or leave it as it is
-- It lists the relinked documents and the documents affected indirectly as documents to review. You can do the review with the skill `adaptrace-review`
+- It creates the new Decision and replaces the old one with `supersede`. It does not change the body of the old Decision
+- It shows the list of changes in sentences, such as "This task will build on the new Decision"
+- It shows, as a reference judgment, whether the new Decision satisfies the requirements the old one satisfied
+- For each moved document, it decides with you whether to review it, leave it, or stop it. Stopped work gets `status: deprecated`
+- It lists the documents that need review. You can do the review with the skill `adaptrace-review`
 
 You get the skill the same way as in [the guide to adopting Adaptrace in an existing repository](adoption.en.md#have-claude-code-help-you-bring-in-files). If you installed the plugin, you already have all the skills. If you copy the folder, replace `adaptrace-adopt` in the command with `adaptrace-supersede`.
 
@@ -404,7 +406,7 @@ If you use Claude Code, the skill `adaptrace-minutes` lets you take in minutes i
 
 - If the minutes are outside the bundle, it first turns them into a Meeting document. It does not copy contact details such as e-mail addresses
 - It writes the date and time of the meeting (`occurred_at`) and the attendees (`participants`) in the Meeting document. If the minutes do not show the time or the time zone, it asks you
-- Besides creating new documents, it also suggests updates to existing ones. Examples are the `state` of a finished task and a replaced decision. When it replaces a decision, it writes `supersedes` in the new decision and sets the old decision to `status: deprecated`
+- Besides creating new documents, it also suggests updates to existing ones. Examples are the `state` of a finished task and a replaced decision. When it replaces a decision, it uses `supersede`. Stopped work gets `status: deprecated`
 - Content that changes a requirement, such as a request from a customer, is not written into the requirement. The skill guides you to take it as a change request instead
 - No `--llm` command is needed. You look at the diffs and decide which files to write
 

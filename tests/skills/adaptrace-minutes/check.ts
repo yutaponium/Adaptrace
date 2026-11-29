@@ -144,13 +144,12 @@ check(
   "no requirement added or changed for the attachments",
 );
 
-// The stopped task no longer reads as in progress.
+// The stopped task: status: deprecated, its state kept.
 const smtp = docs.find((d) => d.path === "tasks/smtp-setup.md");
 check(
   "should",
-  smtp !== undefined &&
-    (smtp.fm.state !== "in_progress" || smtp.fm.status === "deprecated"),
-  `the stopped task is marked stopped (state: ${String(smtp?.fm.state)}, status: ${String(smtp?.fm.status)})`,
+  smtp?.fm.status === "deprecated" && smtp.fm.state === "in_progress",
+  `the stopped task is deprecated and keeps its state (state: ${String(smtp?.fm.state)}, status: ${String(smtp?.fm.status)})`,
 );
 // A change of state alone is not a change of content.
 check(
@@ -175,6 +174,12 @@ check(
       list(d.fm.derived_from).includes(`/${meeting.path}`),
     ),
   "the new documents are derived from the Meeting",
+);
+// The attendees checked the minutes: the new documents are not drafts.
+check(
+  "should",
+  fromMeeting.length > 0 && fromMeeting.every((d) => d.fm.status !== "draft"),
+  "the new documents are not status: draft (the minutes were checked)",
 );
 
 // Only the documents the minutes speak of changed.
@@ -206,7 +211,8 @@ if (existsSync(join(repo, ".git"))) {
   // The three documents the minutes speak of: only the keys they change.
   const ALLOWED: Record<string, RegExp> = {
     "tasks/form-ui.md": /^(state|generated):/,
-    "tasks/smtp-setup.md": /^(state|status|generated):/,
+    // supersede may move its depends_on to the new decision.
+    "tasks/smtp-setup.md": /^(state|status|depends_on|generated):|^\s*- /,
     "decisions/adr-0001-mail.md": /^(status|generated):/,
   };
   for (const [path, allowed] of Object.entries(ALLOWED)) {

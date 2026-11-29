@@ -2,6 +2,7 @@
 
 ## 2026-11-30
 
+* **Creation**: skillで判断の置き換えと作業の中止を扱う方針を [ADR-054](/decisions/adr-054-supersede-in-skills.md) として記録した
 * **Creation**: 判断の置き換えで依存関係を付け替えるCLIの方針を [ADR-053](/decisions/adr-053-supersede-command.md) として記録した
 
 ## 2026-11-29

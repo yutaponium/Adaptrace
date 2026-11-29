@@ -290,11 +290,13 @@ adaptrace supersede decisions/auth-provider.md decisions/auth-provider-y.md
 
 判断の一部を変えるだけなら、置き換えずに、古いDecisionを更新して、本文に経緯を書いてください。
 
-Claude Codeを使っている場合は、skill `adaptrace-supersede` で、判断の置き換えを対話しながら進められます。今のskillは、`supersede` を使わず、文書ごとに扱いを尋ねます。skillは、Claude Codeに作業の手順を教えるファイルです。
+Claude Codeを使っている場合は、skill `adaptrace-supersede` で、判断の置き換えを対話しながら進められます。skillは、Claude Codeに作業の手順を教えるファイルです。
 
-- 新しいDecisionを作り、古いDecisionに `status: deprecated` を付けます。古いDecisionの本文は変えません
-- 古いDecisionに依存していた文書ごとに、新しいDecisionに付け替えるか、外すか、中止するか、そのままにするかを、あなたと決めます
-- 付け替えた文書と、間接的に影響を受ける文書は、見直しの対象として示します。見直しは、skill `adaptrace-review` で進められます
+- 新しいDecisionを作り、`supersede` で古いDecisionと置き換えます。古いDecisionの本文は変えません
+- 変更の一覧を、「このタスクは、新しいDecisionを前提にします」のような文で示します
+- 新しいDecisionが、古いDecisionの満たしていた要件を満たしているかを、参考の判断として示します
+- 付け替えた文書ごとに、見直すか、そのままにするか、中止するかを、あなたと決めます。中止した作業には `status: deprecated` を付けます
+- 見直しが要る文書を示します。見直しは、skill `adaptrace-review` で進められます
 
 skillの入手方法は、[既存のリポジトリに導入するガイド](adoption.md#claude-codeに取り込みを手伝ってもらう) と同じです。プラグインでインストールした場合は、すべてのskillがそろっています。フォルダをコピーする場合は、コマンドの `adaptrace-adopt` を `adaptrace-supersede` に置き換えてください。
 
@@ -402,7 +404,7 @@ Claude Codeを使っている場合は、skill `adaptrace-minutes` で、議事�
 
 - 議事録がバンドルの外にあれば、まずMeetingの文書にします。メールアドレスなどの連絡先は写しません
 - Meetingの文書には、会議の日時（`occurred_at`）と出席者（`participants`）を書きます。時刻やタイムゾーンが議事録から分からなければ、あなたに確認します
-- 新しい文書を作るだけでなく、既存の文書の更新も提案します。たとえば、終わったタスクの `state` や、置き換えた判断です。判断を置き換えるときは、新しい判断に `supersedes` を書き、古い判断を `status: deprecated` にします
+- 新しい文書を作るだけでなく、既存の文書の更新も提案します。たとえば、終わったタスクの `state` や、置き換えた判断です。判断を置き換えるときは、`supersede` を使います。中止した作業には `status: deprecated` を付けます
 - 顧客からの要望のように、要件を変える内容は、要件を書き換えず、変更要求として受け付けるよう案内します
 - `--llm` のコマンドは要りません。どのファイルを書くかは、差分を見て、あなたが決めます
 

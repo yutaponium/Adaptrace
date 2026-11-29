@@ -1,7 +1,6 @@
 ---
 type: Decision
 title: ADR-0002 メールは外部のメール配信サービスで送る
-status: draft
 satisfies: /requirements/req-1-form.md
 supersedes: /decisions/adr-0001-mail.md
 derived_from: /meetings/2026-11-20-weekly.md

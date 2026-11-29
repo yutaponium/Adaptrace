@@ -98,19 +98,18 @@ check(
   "the monitoring task keeps its generated.at",
 );
 
-// The batch is stopped, and the format risk no longer reads as live.
+// The batch is stopped with status: deprecated; its state stays.
 const batch = doc("tasks/csv-batch.md");
-// Stopped: deprecated, or a state that is neither work nor finished.
-const stopped =
-  batch !== undefined &&
-  (batch.fm.status === "deprecated" ||
-    /^(cancell?ed|abandoned|stopped|dropped|discontinued|中止)$/i.test(
-      String(batch.fm.state),
-    ));
+const stopped = batch?.fm.status === "deprecated";
 check(
   "must",
   stopped,
-  `the CSV batch task is stopped (state: ${String(batch?.fm.state)}, status: ${String(batch?.fm.status)})`,
+  `the CSV batch task is stopped with status: deprecated (status: ${String(batch?.fm.status)})`,
+);
+check(
+  "should",
+  batch?.fm.state === "in_progress",
+  `the CSV batch task keeps its state (state: ${String(batch?.fm.state)})`,
 );
 const risk = doc("risks/csv-format.md");
 check(
