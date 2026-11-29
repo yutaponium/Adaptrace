@@ -659,7 +659,7 @@ test("supersede shows a deadlock it would make, as a warning", async () => {
   );
 });
 
-test("supersede run again after a failed write lists the documents moved before", async () => {
+test("supersede run again after a failed write lists what already blocks the new one", async () => {
   const dir = await copy();
   await writeFile(
     join(dir, "tasks/survey.md"),
@@ -692,6 +692,7 @@ test("supersede run again after a failed write lists the documents moved before"
     "json",
   ]);
   const json = JSON.parse(io.out());
-  expect(json.review).toContain("tasks/survey.md");
+  expect(json.blocking).toEqual(["tasks/survey.md"]);
   expect(json.review).toContain("tasks/sender.md");
+  expect(json.review).not.toContain("tasks/survey.md");
 });

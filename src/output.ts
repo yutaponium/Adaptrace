@@ -1326,6 +1326,7 @@ export function supersedeToJson(result: SupersedeResult) {
       diff: result.diffs[n] ?? "",
     })),
     review: plan.review,
+    blocking: plan.blocking,
     waiting: plan.waiting,
     requests: plan.requests,
     unreadable: plan.unreadable,
@@ -1397,6 +1398,13 @@ export function formatSupersede(
     lines.push(
       `To review: written for ${plan.old}, now pointing at ${plan.new}. Update each, or mark the work no longer needed as deprecated`,
       ...plan.review.map((p) => `  ${p}`),
+      "",
+    );
+  }
+  if (plan.blocking.length > 0) {
+    lines.push(
+      `Already blocking ${plan.new}: moved by an earlier run, or written for it (stale does not list them). Check them if they were moved`,
+      ...plan.blocking.map((p) => `  ${p}`),
       "",
     );
   }

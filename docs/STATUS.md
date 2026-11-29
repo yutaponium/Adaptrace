@@ -40,6 +40,7 @@
   - 済：判断を置き換えた後の付け替えは、CLIの `supersede` で行う（ADR-053）
   - 次のPR：`adaptrace-supersede` と `adaptrace-minutes` が `supersede` を使う。文書ごとに扱いを尋ねる手順をやめる。新しい判断が古い判断の要件を満たしているかを、LLMの判断として参考に示す。作業の中止は `status: deprecated` にそろえ、`state` は変えない。確認では、依存関係をキーの名前でなく文で示す
   - 確認済みの議事録で、`status: draft` を勧めるか
+  - 判断を置き換えた後に、`health` を実行するか。付け替え漏れは `supersede` でなくなったが、`changes` で古い判断を指す変更要求は残る
 - [ ] 会議の前に作る下書きと、議事録の取り込みの対応（2026-11-29）。`adaptrace-minutes` は `adaptrace-weekly` の下書き（`meetings/<会議の日>-weekly.md`）だけを探す。`meeting --write` の下書きは、ファイル名の日付が作った日で、社内向けと顧客向けの2つがありうる。同じ日の `-2` の下書きも探さない。MCPの `propose_document` は、会議の前に作る `Meeting` の下書きにも、推奨キー `occurred_at` と `participants` の不足を知らせる
 
 - [x] 記録の新規作成の支援（2026-11-28に方針を決めた順で進める）

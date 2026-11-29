@@ -49,6 +49,9 @@ export interface SupersedePlan {
   // Documents now pointing at the new one: they were written for the old
   // one. Those moved through blocks alone do not show in stale.
   review: string[];
+  // Live documents that already block the new one, while the old one is
+  // not yet deprecated: moved by an earlier run, or written for the new one.
+  blocking: string[];
   // Documents the new one now blocks, taken over from the old one: they may
   // be work for the old one only. stale does not show them.
   waiting: string[];
@@ -346,21 +349,19 @@ export function planSupersede(
   const unreadable = bundle.invalid
     .map((i) => i.path)
     .filter((p) => p.endsWith(".md"));
-  // A second run after a write that failed part way: the new document
-  // already supersedes the old one, which is still live. The documents moved
-  // in the first run point at the new one now; list them again, as those
-  // moved through blocks alone do not show in stale.
-  if (deprecating && !addedSupersedes) {
+  // Documents that already block the new one: moved through blocks by an
+  // earlier run that failed part way, or written for the new one. stale does
+  // not list them, so they are listed here, apart from the review.
+  const blocking: string[] = [];
+  if (deprecating) {
     for (const doc of bundle.concepts.values()) {
       if (doc.path === oldPath || doc.path === newPath) continue;
       if (doc.frontmatter.status === "deprecated") continue;
       if (review.includes(doc.path)) continue;
-      const points = RELINKED_KEYS.some((key) =>
-        (dependencyTargets(doc.frontmatter[key]) ?? []).some(
-          (v) => target(bundle, v, doc.path) === newPath,
-        ),
-      );
-      if (points) review.push(doc.path);
+      const blocks = dependencyTargets(doc.frontmatter.blocks) ?? [];
+      if (blocks.some((v) => target(bundle, v, doc.path) === newPath)) {
+        blocking.push(doc.path);
+      }
     }
   }
   // From the old one's blocks, not only what this run takes over, so a
@@ -380,6 +381,7 @@ export function planSupersede(
     new: newPath,
     changes,
     review,
+    blocking,
     waiting,
     requests,
     unreadable,
