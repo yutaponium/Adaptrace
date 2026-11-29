@@ -187,14 +187,15 @@ A replacement is a change that drops the old decision for the new one, one or th
    2. Run `adaptrace supersede <old decision> <new decision> --at <date and time from step 0> --format json` again, and check that the list of changes matches what was approved.
    3. Run `adaptrace supersede <old decision> <new decision> --at <date and time from step 0> --write`. Do not do the replacement by editing the frontmatter yourself; moving links by hand leads to missed ones. If the write fails part way, remove the cause and run the same command again.
 6. Run `adaptrace impact <new decision> --format json`. Documents at `depth` 2 or more are affected indirectly, through the moved documents.
-7. Report the documents in `review` (To review) and `waiting` (Waiting for), and the documents affected indirectly from 6, in step 5 as documents to review. Report `requests` (Change requests) so that people decide how to handle the change requests. Report the documents in `unreadable`: their frontmatter cannot be read, so whether they point to the old decision could not be checked.
+7. Report the documents in `review` (To review) and `waiting` (Waiting for), and the documents affected indirectly from 6, in step 5 as documents to review. Report `requests` (Change requests) so that people decide how to handle the change requests. Report the documents in `unreadable`: their frontmatter cannot be read, so whether they point to the old decision could not be checked. If there is `blocking` (Already blocking), ask the user whether those documents were moved by an earlier run that failed part way, and if so report them for review.
 
 ### Recording a stop
 
 - Record a stop of work with `status: deprecated`. Do not change `state`. The values of `state` are decided per project, and no value for stopping is defined.
 - Do not change the stopped task's own dependencies (`depends_on` and the like) either, because they record what the work was for.
 - A stopped task no longer appears in `list`, `board`, `impact` or `stale`. Tell the user so.
-- If another document that is not deprecated depends on the stopped task, ask whether to remove that dependency or move it to another document. In `edges` of `adaptrace graph --format json`, look for edges whose `to` is the stopped task.
+- If another document that is not deprecated depends on the stopped task, ask whether to remove that dependency, move it to another document, or keep it as history. In `edges` of `adaptrace graph --format json`, look for edges whose `to` is the stopped task.
+- If the stopped task makes other documents wait with `blocks`, those documents no longer wait for it (`board`). In `edges`, look for edges whose `from` is the stopped task and whose `kind` is `blocks`, and tell the user which documents it made wait.
 
 ## 5. Record and report
 

@@ -36,6 +36,7 @@
   - 済：既存のファイルの取り込み（`adaptrace-adopt`、ADR-026）、変更要求の受付（`adaptrace-change-request`、ADR-027）、見直しの実施（`adaptrace-review`、ADR-028）、定例の会議の準備（`adaptrace-weekly`、ADR-030）、議事録の取り込み（`adaptrace-minutes`、ADR-031）、判断の置き換え（`adaptrace-supersede`、ADR-032）、バンドルのヘルスチェック（`health` とskill `adaptrace-health`、ADR-033、ADR-034）、変更要求の判断の記録（`adaptrace-change-decision`、ADR-039）、マイルストーンの判定（`coverage` とskill `adaptrace-milestone`、ADR-040、ADR-041）、リスクの見直し（`adaptrace-risk`、ADR-043）、Backlog.mdとの同期（`sync --resolve <タスク>=<側>` とskill `adaptrace-sync`、ADR-045）、やり取りの記録（`adaptrace-record`、ADR-051）
   - `state` を書き換えるskillは、`state` の値の一覧が未確定なので、バンドルで使っている値にそろえる（`adaptrace-change-request` と同じ方針）
 
+- [ ] skill `adaptrace-health` の中止の記録を、ADR-054にそろえるか（2026-11-30）。今は、中止を表す `state` の値（`cancelled` など）があれば、`status: deprecated` の代わりに使うよう勧める
 - [x] `adaptrace-minutes` の試験で出たSkill issuesの検討（2026-11-29）
   - 済：判断を置き換えた後の付け替えは、CLIの `supersede` で行う（ADR-053）。skill `adaptrace-supersede` と `adaptrace-minutes` が `supersede` を使う。作業の中止は `status: deprecated` にそろえ、`state` と中止したタスク自身の依存関係は変えない。確定した議事録から作った文書には `status: draft` を付けない。置き換えの後に `health` は実行しない（ADR-054）
 - [ ] 会議の前に作る下書きと、議事録の取り込みの対応（2026-11-29）。`adaptrace-minutes` は `adaptrace-weekly` の下書き（`meetings/<会議の日>-weekly.md`）だけを探す。`meeting --write` の下書きは、ファイル名の日付が作った日で、社内向けと顧客向けの2つがありうる。同じ日の `-2` の下書きも探さない。MCPの `propose_document` は、会議の前に作る `Meeting` の下書きにも、推奨キー `occurred_at` と `participants` の不足を知らせる

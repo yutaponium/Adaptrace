@@ -85,10 +85,10 @@ type: Decision
 title: Send all notices with Amazon SNS
 state: accepted
 # why it came about
-generated: X
 depends_on: /requirements/notify.md
 satisfies: /requirements/notify.md
 supersedes: /decisions/mail.md
+generated: X
 ---
 
 # Send all notices with Amazon SNS
@@ -766,6 +766,20 @@ test("supersede --at writes that time in the new document, the same in the previ
     ]),
   ).toBe(2);
   expect(bad.err()).toContain("--at must be a date and time");
+  mock.restore();
+  const impossible = capture();
+  expect(
+    await run([
+      "supersede",
+      "decisions/mail.md",
+      "decisions/sns.md",
+      "--bundle",
+      dir,
+      "--at",
+      "2026-13-45T10:00:00+09:00",
+    ]),
+  ).toBe(2);
+  expect(impossible.err()).toContain("--at must be a date and time");
   mock.restore();
   const other = capture();
   expect(await run(["list", "--bundle", dir, "--at", at])).toBe(2);

@@ -40,6 +40,8 @@ export interface SupersedeChange {
   dropped: { key: string; from: string }[];
   addedSupersedes: boolean;
   deprecated: boolean;
+  // The new generated.at, when it changes (the new document only).
+  stamped: string | null;
 }
 
 export interface SupersedePlan {
@@ -74,7 +76,8 @@ function edit(
   set: Record<string, unknown>,
   unset: string[] = [],
 ): string | null {
-  const text = editFrontmatter(before, set, unset);
+  // New keys above generated, as the skills write them.
+  const text = editFrontmatter(before, set, unset, undefined, "generated");
   // A key written another way ("depends_on": ...) is not edited but added
   // again; the YAML parser keeps the last, so count the lines.
   const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
@@ -302,6 +305,7 @@ export function planSupersede(
       dropped: [],
       addedSupersedes: false,
       deprecated: false,
+      stamped: null,
     });
     review.push(doc.path);
   }
@@ -334,6 +338,8 @@ export function planSupersede(
         dropped,
         addedSupersedes,
         deprecated: false,
+        stamped:
+          (generated as { at?: unknown }).at === stamp.at ? null : stamp.at,
       });
     }
   }
@@ -353,6 +359,7 @@ export function planSupersede(
       dropped: [],
       addedSupersedes: false,
       deprecated: true,
+      stamped: null,
     });
   }
   if (unsafe.length > 0) {

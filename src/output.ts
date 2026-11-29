@@ -1323,6 +1323,7 @@ export function supersedeToJson(result: SupersedeResult) {
       dropped: c.dropped,
       addedSupersedes: c.addedSupersedes,
       deprecated: c.deprecated,
+      stamped: c.stamped,
       diff: result.diffs[n] ?? "",
     })),
     review: plan.review,
@@ -1364,8 +1365,8 @@ export function formatSupersede(
     const done = result.written.includes(c.path) ? "  (written)" : "";
     lines.push(`${c.path}${done}`);
     if (c.addedSupersedes) lines.push(`  supersedes /${plan.old}`);
-    if (c.path === plan.new) {
-      lines.push("  generated.at: now, as it takes over the role");
+    if (c.stamped !== null) {
+      lines.push(`  generated.at: ${c.stamped}, as it takes over the role`);
     }
     for (const i of c.inherited) {
       lines.push(`  takes over ${i.key} ${i.to}`);

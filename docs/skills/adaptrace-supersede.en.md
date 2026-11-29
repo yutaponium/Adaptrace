@@ -125,6 +125,7 @@ generated: { by: <agent>/<model ID>, at: <date and time from step 0> }
    - Record stopping with `status: deprecated`. Do not change `state`. The values of `state` are decided per project, and no value for stopping is defined. Do not change the stopped document's own dependencies (`depends_on` and the like) either, because they record what the work was for. `supersede` does not move `deprecated` documents, so a stopped document keeps pointing to the old decision.
    - A stopped document no longer appears in `list`, `board`, `impact` or `stale`. Tell the user so.
    - If another document that is not deprecated depends on the stopped document, ask whether to remove that dependency, move it to another document, or keep it as history. If kept, `adaptrace health` keeps showing it as a dependency on a deprecated document (`deprecated-target`). Find those documents in `edges` of `adaptrace graph --format json`, as edges whose `to` is the stopped document.
+   - If the stopped document makes other documents wait with `blocks`, those documents no longer wait for it (`board`). In `edges` of `adaptrace graph --format json`, look for edges whose `from` is the stopped document and whose `kind` is `blocks`, and tell the user which documents it made wait. If they should wait for other work, ask whether to write that dependency.
    - If the stopped work has a person in charge (`owner`), say in the report that they should be told. Stopped work no longer appears in `board`, so they might not notice.
    - If a document in `waiting` is not needed under the new decision, stop it. If it is needed but does not need to wait for the new decision, remove it from the new decision's `blocks` after the write in step 4.
 5. Keep `review`, `requests` and `unreadable` for step 6. If there is `blocking` (Already blocking), ask the user whether those documents were moved by an earlier run that failed part way. If so, decide how to handle them in 4 of this step, the same as moved documents.
@@ -147,7 +148,7 @@ Write in this order.
 ## 5. Check how far the effect reaches
 
 1. Run `adaptrace impact <new decision> --format json`. Documents at `depth` 2 or more are affected indirectly, through the moved documents. Report them as documents to review in step 6.
-2. Run `adaptrace stale`. The moved documents are older than the new decision, so they appear here.
+2. Run `adaptrace stale`. Documents whose `depends_on`, `derived_from` or `satisfies` moved are older than the new decision, so they appear here. Documents moved only through `blocks`, and documents in `waiting`, do not appear, so report them from the list of `supersede`.
    - Documents set to "Leave" appear too. Recording in `verified` that they were reviewed and needed no change takes them off `stale`. Tell the user this can be done with the skill `adaptrace-review`.
 
 ## 6. Record and report
