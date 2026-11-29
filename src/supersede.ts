@@ -156,13 +156,22 @@ export function planSupersede(
   }
   // Not back in time: the moved documents must end up older than it.
   const current = (newDoc.frontmatter.generated as { at?: unknown } | null)?.at;
+  let at = stamp.at;
+  const ahead =
+    typeof current === "string"
+      ? new Date(current).getTime() - new Date(at).getTime()
+      : 0;
+  // Without --at, a clock a few minutes fast that wrote it is no error.
+  if (!stamp.given && typeof current === "string" && ahead > 0) {
+    if (ahead <= 10 * 60 * 1000) at = current;
+  }
   if (
     typeof current === "string" &&
-    new Date(stamp.at).getTime() < new Date(current).getTime()
+    new Date(at).getTime() < new Date(current).getTime()
   ) {
     return {
       error: stamp.given
-        ? `the time to write (${stamp.at}) is before ${newPath}'s generated.at (${current}); give a later --at`
+        ? `the time to write (${at}) is before ${newPath}'s generated.at (${current}); give a later --at`
         : `${newPath}'s generated.at (${current}) is in the future; fix it first`,
     };
   }
@@ -332,7 +341,7 @@ export function planSupersede(
       contentDate(doc)?.at.getTime() ?? 0,
       verifiedRange(doc)?.latest.at.getTime() ?? 0,
     );
-    if (propagates && last >= new Date(stamp.at).getTime()) {
+    if (propagates && last >= new Date(at).getTime()) {
       newer.push(doc.path);
     }
   }
@@ -350,7 +359,7 @@ export function planSupersede(
         ? (fm.generated as Record<string, unknown>)
         : {};
     const by = typeof generated.by === "string" ? generated.by : stamp.by;
-    set.generated = { ...generated, by, at: stamp.at };
+    set.generated = { ...generated, by, at: at };
     const before = read(newPath);
     const text = edit(before, set, unset);
     if (text === null) unsafe.unshift(newPath);
@@ -365,8 +374,7 @@ export function planSupersede(
         dropped,
         addedSupersedes,
         deprecated: false,
-        stamped:
-          (generated as { at?: unknown }).at === stamp.at ? null : stamp.at,
+        stamped: (generated as { at?: unknown }).at === at ? null : at,
       });
     }
   }
