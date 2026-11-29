@@ -658,3 +658,40 @@ test("supersede shows a deadlock it would make, as a warning", async () => {
     "dependency-deadlock",
   );
 });
+
+test("supersede run again after a failed write lists the documents moved before", async () => {
+  const dir = await copy();
+  await writeFile(
+    join(dir, "tasks/survey.md"),
+    "---\ntype: Task\ntitle: Survey\nblocks: /decisions/mail.md\ngenerated: { by: human:sato, at: 2026-11-05T10:00:00+09:00 }\n---\n\n# Survey\n",
+  );
+  // As if the first run wrote the new document and survey.md, then failed.
+  for (const [p, from, to] of [
+    [
+      "decisions/sns.md",
+      "state: accepted",
+      "state: accepted\nsupersedes: /decisions/mail.md",
+    ],
+    [
+      "tasks/survey.md",
+      "blocks: /decisions/mail.md",
+      "blocks: /decisions/sns.md",
+    ],
+  ] as const) {
+    const path = join(dir, p);
+    await writeFile(path, (await readFile(path, "utf8")).replace(from, to));
+  }
+  const io = capture();
+  await run([
+    "supersede",
+    "decisions/mail.md",
+    "decisions/sns.md",
+    "--bundle",
+    dir,
+    "--format",
+    "json",
+  ]);
+  const json = JSON.parse(io.out());
+  expect(json.review).toContain("tasks/survey.md");
+  expect(json.review).toContain("tasks/sender.md");
+});

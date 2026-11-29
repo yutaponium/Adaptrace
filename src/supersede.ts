@@ -346,6 +346,23 @@ export function planSupersede(
   const unreadable = bundle.invalid
     .map((i) => i.path)
     .filter((p) => p.endsWith(".md"));
+  // A second run after a write that failed part way: the new document
+  // already supersedes the old one, which is still live. The documents moved
+  // in the first run point at the new one now; list them again, as those
+  // moved through blocks alone do not show in stale.
+  if (deprecating && !addedSupersedes) {
+    for (const doc of bundle.concepts.values()) {
+      if (doc.path === oldPath || doc.path === newPath) continue;
+      if (doc.frontmatter.status === "deprecated") continue;
+      if (review.includes(doc.path)) continue;
+      const points = RELINKED_KEYS.some((key) =>
+        (dependencyTargets(doc.frontmatter[key]) ?? []).some(
+          (v) => target(bundle, v, doc.path) === newPath,
+        ),
+      );
+      if (points) review.push(doc.path);
+    }
+  }
   // From the old one's blocks, not only what this run takes over, so a
   // second run after a failed write still lists them.
   const waiting = (dependencyTargets(oldDoc.frontmatter.blocks) ?? [])
