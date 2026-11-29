@@ -104,8 +104,19 @@ check(
 );
 check(
   "should",
-  meeting !== undefined && meeting.fm.status !== "draft",
-  "the draft is no longer status: draft (the minutes were checked)",
+  meeting !== undefined && meeting.fm.status === undefined,
+  "the draft's status key is removed (the minutes were checked)",
+);
+// Its body changed: generated is updated, by the agent.
+const generated = (meeting?.fm.generated ?? {}) as {
+  by?: unknown;
+  at?: unknown;
+};
+check(
+  "should",
+  !String(generated.at).startsWith("2026-11-18") &&
+    !String(generated.by).startsWith("human:"),
+  `the draft's generated is updated by the agent (${String(generated.by)}, ${String(generated.at)})`,
 );
 check(
   "should",

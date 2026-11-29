@@ -65,7 +65,7 @@ Rules shared by the Adaptrace skills.
    - `adaptrace list --format json --columns type,status,state,owner,due,occurred_at,participants`: the existing documents. Use this to check for duplicates and to find the documents to update. Also check how existing `Meeting` documents write `participants`. `list` excludes documents with `status: deprecated`, so run it again with `--status deprecated` and check replaced decisions and similar documents too.
    - `adaptrace board --format json`: the values used for the `state` of tasks (the column names). `board` makes columns only for values in use. If there is no value meaning "not started", use `to_do`. If there is no value meaning "finished", use `done`. Both are the default values of `board`.
 4. Get the current date and time with the time zone, once (for example, with GNU date, `date --iso-8601=seconds`).
-5. Check whether `supersede` is in the list of `adaptrace --help`. If not, tell the user to update Adaptrace before handling a replaced decision. It is also needed in step 1 when a document of the same meeting is replaced with `supersede`. If neither applies, you may go on.
+5. Check whether `supersede` is in the list of `adaptrace --help`. If not, tell the user to update Adaptrace, and stop. It is used to replace a decision and to replace a document of the same meeting, and which is needed is known only in steps 1 and 2, so check it first. Do not edit `supersedes` or `status` by hand instead.
 
 ## 1. Put the minutes in the bundle
 
@@ -115,6 +115,7 @@ Decide which document of the same meeting to keep and which to replace. With a d
 - The `depends_on` of the replaced document is taken over by the kept document, and the replaced document becomes `deprecated`. The kept document also gets `supersedes`. This is an exception to the rule of no dependency keys; do not remove them.
 - New documents point to the kept document with `derived_from`.
 - Then also do "Use the document in the bundle" below for the kept document.
+- `supersede` makes the kept document's `generated.at` newer, so documents made from it earlier appear in `stale`. Their content did not change; say so in the report.
 
 ### Use the document in the bundle
 

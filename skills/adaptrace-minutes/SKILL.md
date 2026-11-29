@@ -60,7 +60,7 @@ Adaptraceのskillに共通の決まり。
    - `adaptrace list --format json --columns type,status,state,owner,due,occurred_at,participants`：既存の文書。重複の確認と、更新する文書の特定に使う。既存の `Meeting` で `participants` をどう書いているかも確認する。`list` は `status: deprecated` の文書を除くので、`--status deprecated` を付けてもう一度実行し、置き換えた判断なども確認する
    - `adaptrace board --format json`：タスクの `state` に使っている値（列の名前）。`board` は、使われている値しか列にしない。まだ始めていないことを表す値がなければ `to_do`、終わったことを表す値がなければ `done` を使う。どちらも `board` の既定の値である
 4. 今の日時を、タイムゾーン付きで1回だけ取得する（例：GNUのdateなら `date --iso-8601=seconds`）
-5. `adaptrace --help` の一覧に `supersede` があるかを確認する。なければ、判断の置き換えを扱う前に、Adaptraceを新しい版にするよう利用者に伝える。手順1で、同じ会議の文書を `supersede` で置き換えるときにも要る。どちらもなければ、そのまま進めてよい
+5. `adaptrace --help` の一覧に `supersede` があるかを確認する。なければ、Adaptraceを新しい版にするよう利用者に伝えて、作業を止める。判断の置き換えと、同じ会議の文書の置き換えに使う。どちらが要るかは手順1と手順2で分かるので、先に確かめる。`supersedes` や `status` を手で書き換えて代わりにしない
 
 ## 1. 議事録をバンドルに置く
 
@@ -110,6 +110,7 @@ Adaptraceのskillに共通の決まり。
 - 置き換える文書の `depends_on` は残す文書に引き継がれ、置き換える文書は `deprecated` になる。残す文書には `supersedes` も付く。依存関係のキーを付けない決まりの例外で、削除しない
 - 新しく作る文書の `derived_from` は、残す文書を指す
 - 続けて、残す文書について、下の「バンドルの中の文書を使う」も行う
+- `supersede` は残す文書の `generated.at` を新しくするので、残す文書から前に作った文書は `stale` に出る。内容が変わったわけではないので、そのことを報告で伝える
 
 ### バンドルの中の文書を使う
 

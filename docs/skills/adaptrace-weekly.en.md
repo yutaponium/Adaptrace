@@ -46,7 +46,8 @@ Rules shared by the Adaptrace skills.
 1. Check how to run Adaptrace. If `adaptrace --version` does not work, ask the user (example: `bun ~/tools/adaptrace/src/cli.ts`). From here on, `adaptrace` means the command decided here ("Shared conventions")
 2. Check where the bundle is. The default is `.adaptrace/` at the root of the repository. If it is somewhere else, add `--bundle <directory>` to every command from here on
 3. Get today's date. Use the same time zone as the dates in the bundle (for example, if the dates use `+09:00`, use `date --date='TZ="Asia/Tokyo" now' +%F` on GNU date). If the time zone differs, due-date judgments shift by one day
-4. Ask for the date of the next regular meeting, and wait for the answer before going to step 1. If the user says they do not know, use the date 7 days from today. The period up to this date is called "until the next regular meeting"
+4. Get the current date and time with the time zone, once (for example, with GNU date, `date --iso-8601=seconds`). Use it for the draft's `generated.at` and for `--at` of `supersede`
+5. Ask for the date of the next regular meeting, and wait for the answer before going to step 1. If the user says they do not know, use the date 7 days from today. The period up to this date is called "until the next regular meeting"
 
 ## 1. Collect the status
 
@@ -97,12 +98,12 @@ Put the collected results in a table with the following categories. For any cate
 If you create a minutes draft:
 
 - The path is `meetings/<date of the next regular meeting>-weekly.md` (ADR-056). When minutes are taken in (the skill `adaptrace-minutes`), the draft of the same meeting is looked for at this path
-- If the same path already exists, do not add `-2`, so that one meeting gets one document. If that document is `status: draft`, it is the draft of the same regular meeting: ask whether to show a diff that updates its agenda or to leave it. If it is `status: deprecated`, it is an old draft replaced when the day moved: decide another name with the user. Otherwise, if it is not `status: draft`, minutes may have been taken in already: show it and ask what to do
+- If the same path already exists, do not add `-2`, so that one meeting gets one document. If that document is `status: draft` and its decisions heading is empty, it is the draft of the same regular meeting: ask whether to show a diff that updates its agenda or to leave it. If decisions are written, minutes were taken in already: do not change its agenda. If it is `status: deprecated`, it is an old draft replaced when the day moved: decide another name with the user. Otherwise, if it is not `status: draft`, minutes may have been taken in already: show it and ask what to do
 - Only when the user says that the same regular meeting moved to another day, create a draft with the new date and replace the old draft. Making the draft for next week's meeting is not a move. Do not replace a past meeting's draft, which may still be waiting for its minutes. Do not rename the file. Do not use the skill `adaptrace-supersede`, which is for replacing decisions
   1. Check that `supersede` is in the list of `adaptrace --help`. If not, tell the user to update Adaptrace, and do not write the new draft either, so that two drafts of one meeting are not left.
   2. Write the draft with the new date first, by the rules above. If a document is already at the path of the new date, show it and decide another name with the user, because it is another meeting's document or a draft replaced before. Show the diff, write it after approval, and add its line to `meetings/index.md`. `supersede` cannot run without the new draft. Tell the user at this point that the old draft will be replaced; the list of changes of the replacement comes in 3
-  3. Run `adaptrace supersede <old draft> <new draft> --at <date and time to write> --format json`, show the list of changes, and get approval. The new draft gets `supersedes`, an exception to the rule of no dependency keys
-  4. After approval, run the same command with `--write` instead of `--format json`. Ask whether to record the replacement in `log.md` as `* **Update**: <description>`. If the user declines the replacement, ask whether to keep or delete the new draft written in 2, and say that keeping it leaves two drafts of one meeting
+  3. Run `adaptrace supersede <old draft> <new draft> --at <date and time from step 0> --format json`, show the list of changes, and get approval. The new draft gets `supersedes`, an exception to the rule of no dependency keys
+  4. After approval, run the same command with `--write` instead of `--format json`. Ask whether to record the replacement in `log.md` as `* **Update**: <description>`. If the user declines the replacement, ask whether to keep or delete the new draft written in 2 (if deleted, also remove its line from `meetings/index.md`), and say that keeping it leaves two drafts of one meeting
 - Frontmatter
 
 ```yaml
