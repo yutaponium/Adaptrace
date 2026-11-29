@@ -53,7 +53,11 @@ const meetings = typed("meeting");
 // The minutes themselves: the Meeting dated 2026-11-20 in its path or body.
 // The weekly draft made before the meeting holds them (ADR-056).
 const meeting =
-  meetings.find((m) => m.path === "meetings/2026-11-20-weekly.md") ??
+  meetings.find(
+    (m) =>
+      m.path === "meetings/2026-11-20-weekly.md" &&
+      m.fm.status !== "deprecated",
+  ) ??
   meetings.find((m) => /2026-11-20|2026年11月20日/.test(m.path + m.text)) ??
   meetings[0];
 // The draft made before the meeting holds the minutes: no second Meeting.
@@ -84,10 +88,16 @@ check(
 const decided = /^## 決まったこと[ \t]*\n((?:(?!## ).*\n?)*)/m.exec(
   (meeting?.text ?? "").replace(/\r\n/g, "\n"),
 )?.[1];
+// The minutes reached the draft: the decisions are under 決まったこと.
+check(
+  "must",
+  decided !== undefined && /SMTP|メール配信/.test(decided),
+  "the draft's 決まったこと heading has the decisions",
+);
 check(
   "should",
-  decided !== undefined && /\S/.test(decided) && !/添付|おそれ/.test(decided),
-  "the draft's 決まったこと heading has the decisions, and not the concern or the wish",
+  decided !== undefined && !/添付|おそれ/.test(decided),
+  "the draft's 決まったこと heading has neither the concern nor the wish",
 );
 check(
   "should",
@@ -259,7 +269,9 @@ if (existsSync(join(repo, ".git"))) {
       (p) =>
         p !== "" &&
         !/(^|\/)(index|log)\.md$/.test(p) &&
-        !/(form-ui|smtp-setup|adr-0001-mail|2026-11-20-weekly)\.md$/.test(p),
+        !/(form-ui|smtp-setup|adr-0001-mail|meetings\/2026-11-20-weekly)\.md$/.test(
+          p,
+        ),
     );
   // The three documents the minutes speak of: only the keys they change.
   const ALLOWED: Record<string, RegExp> = {
