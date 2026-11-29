@@ -1072,6 +1072,9 @@ export async function run(args: string[]): Promise<number> {
       if (values.title !== undefined && values.title.trim() === "") {
         throw new UsageError("--title must not be empty");
       }
+      if (values.title !== undefined && /[\r\n]/.test(values.title)) {
+        throw new UsageError("--title must be one line");
+      }
       if (
         values.write &&
         (meetingDate === undefined || meetingName === undefined)
@@ -1091,6 +1094,22 @@ export async function run(args: string[]): Promise<number> {
       const timeout = parseTimeout(values.timeout);
       const jobs = parseJobs(values.jobs);
       const bundle = await openBundle(bundleDir);
+      // A taken path refuses --write: say so before any LLM call.
+      if (
+        values.write &&
+        meetingDate !== undefined &&
+        meetingName !== undefined
+      ) {
+        const target =
+          `meetings/${meetingDate}-${meetingName}.md`.toLowerCase();
+        if ([...bundle.files].some((f) => f.toLowerCase() === target)) {
+          // Not a usage error: the same exit 1 as a write that is refused.
+          console.error(
+            `adaptrace: meetings/${meetingDate}-${meetingName}.md already exists; give another --date or --name, and replace the old one with supersede`,
+          );
+          return 1;
+        }
+      }
       const requests = [...new Set([dir, ...rest])].map((arg) => {
         const found = findConcept(bundle, arg);
         if (found === null) {
@@ -1146,7 +1165,7 @@ export async function run(args: string[]): Promise<number> {
         decide,
         date: meetingDate,
         name: meetingName,
-        title: values.title,
+        title: values.title?.trim(),
       });
       const taken = new Set([...bundle.files].map((f) => f.toLowerCase()));
       // The same meeting already has a document: not a second one. A

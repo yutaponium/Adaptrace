@@ -167,17 +167,15 @@ test("the CLI: text, --llm, --write, and the customer's view", async () => {
     expect(written).toContain("type: Meeting");
     expect(written).toContain("title: 認証方式の社内協議\n");
     expect(written).toContain("# 認証方式の社内協議\n");
-    // The same meeting again is not a second document: exit 1, not written.
+    // The same meeting again is not a second document: exit 1, before any
+    // LLM call, and nothing written.
     expect(await run([...args, "--write", "--format", "json", ...named])).toBe(
       1,
     );
-    const json = JSON.parse(String(log.mock.calls[1]?.[0]));
-    expect(json.draft.path).toBe("meetings/2026-12-02-mfa-internal.md");
-    expect(json.draft.written).toBe(false);
-    expect(json.writeError).toContain("already exists");
+
     // The customer's view leaves out the documents each request changes.
     expect(await run([...args, "--audience", "customer"])).toBe(0);
-    const customer = String(log.mock.calls[2]?.[0]);
+    const customer = String(log.mock.calls[1]?.[0]);
     expect(customer).not.toContain("changes requirements/mfa.md");
     expect(customer).toContain("Internal analysis is left out");
     const error = spyOn(console, "error").mockImplementation(() => {});
