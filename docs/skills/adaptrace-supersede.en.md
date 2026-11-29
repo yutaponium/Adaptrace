@@ -102,7 +102,7 @@ generated: { by: <agent>/<model ID>, at: <date and time from step 0> }
 1. Run `adaptrace supersede <old decision> <new decision> --at <date and time from step 0> --format json`. It returns the list of changes without writing. From here on, give `supersede` the same `--at` every time, so that the time in the diffs shown matches what is written.
    - If it exits with code 2 and says `cannot change the frontmatter of <document> safely`, have the user fix that document's frontmatter by hand. You may propose the fix, but write it only after approval. Run the command again after the fix.
    - If `errors` is `true`, explain the cause of the errors in `newIssues`. It cannot be written as it is.
-   - If it exits with code 2 and says `is before <new decision>'s`, the new decision's date (`generated.at` or `timestamp`) is later than the time from step 0. Get the current time again, and use it for `--at` from then on.
+   - If it exits with code 2 and says `is before <new decision>'s`, the new decision's date (`generated.at` or `timestamp`) is later than the time from step 0. Use that date of the new decision for `--at` from then on.
    - If it says `is in the future; fix it first`, the new decision's date is ahead of now, likely a typo. Ask the user for the right date, show the diff that fixes it, and get approval.
    - If you revise the body of the new decision during this work, keep its `generated.at` at the time from step 0. It is a revision within the same work, and it keeps the time aligned with `--at`.
 2. Describe the changes per document in sentences. Add the key names in parentheses after the sentences.
@@ -151,7 +151,7 @@ Write in this order.
 
 1. Run `adaptrace impact <new decision> --format json`. Documents at `depth` 2 or more are affected indirectly, through the moved documents. Report them as documents to review in step 6.
 2. Report the documents to review from the list of `supersede` (`review`, `waiting`). Do not rely on `stale`: documents moved only through `blocks`, documents in `waiting`, and documents in `newer` (updated or verified at or after the time written) do not appear there.
-   - Documents set to "Leave" appear too. Recording in `verified` that they were reviewed and needed no change takes them off `stale`. Tell the user this can be done with the skill `adaptrace-review`.
+   - Among documents set to "Leave", those whose `depends_on`, `derived_from` or `satisfies` moved appear, except those in `newer`. Recording in `verified` that they were reviewed and needed no change takes them off `stale`. Tell the user this can be done with the skill `adaptrace-review`.
 
 ## 6. Record and report
 
@@ -161,7 +161,7 @@ Write in this order.
    - The new decision and the deprecated old decision. The requirements and other links the new decision took over
    - The handling of each moved document (review, leave, stopped, removed)
    - Documents that need review: those set to "Review", and those `impact` in step 5 shows as affected indirectly. The review can be done with the skill `adaptrace-review`
-   - That documents set to "Leave" appear in `stale`, and that recording them in `verified` takes them off
+   - Which documents set to "Leave" appear in `stale`, and that recording them in `verified` takes them off
    - Change requests that point to the old decision with `changes` (`requests`). People decide how to handle them
    - If stopped work has a person in charge, that they should be told
    - Documents in `unreadable`: their frontmatter cannot be read, so whether they point to the old decision could not be checked
