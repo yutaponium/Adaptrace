@@ -1,4 +1,5 @@
 #!/usr/bin/env bun
+import { readFileSync } from "node:fs";
 import {
   lstat,
   mkdir,
@@ -1221,21 +1222,20 @@ export async function run(args: string[]): Promise<number> {
       };
       const oldPath = found(dir);
       const newPath = found(newArg);
-      const paths = [...bundle.concepts.keys()];
-      const read = await Promise.all(
-        paths.map((p) => readFile(join(bundle.root, p), "utf8")),
-      );
-      const texts = new Map(paths.map((p, n) => [p, read[n] ?? ""]));
+      // Only the documents it changes are read.
       const plan = planSupersede(
         bundle,
         oldPath,
         newPath,
-        (p) => texts.get(p) ?? "",
+        (p) => readFileSync(join(bundle.root, p), "utf8"),
         { by: values.by ?? `adaptrace/${pkg.version}`, at: nowIso(new Date()) },
       );
       if ("error" in plan) throw new UsageError(plan.error);
       const set = proposeFiles(bundle, plan.changes);
-      const errors = set.newIssues.some((i) => i.severity === "error");
+      // A deadlock is a warning in validate, but this change would make it.
+      const errors = set.newIssues.some(
+        (i) => i.severity === "error" || i.code === "dependency-deadlock",
+      );
       const written: string[] = [];
       let writeError: string | null = null;
       if (values.write && errors) {

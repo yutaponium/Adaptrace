@@ -2,7 +2,7 @@
 type: Decision
 title: 判断の置き換えは、CLIの `supersede` が依存関係を機械的に付け替え、要らなくなった作業は見直しで中止する
 state: accepted
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T23:55:29+09:00 }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T00:20:56+09:00 }
 depends_on:
   - /decisions/adr-026-adopt-skill.md
   - /decisions/adr-032-supersede-skill.md
@@ -22,7 +22,7 @@ depends_on:
   - `supersedes` と `changes` は付け替えない。`changes` で古い文書を指す変更要求は、一覧に示し、扱いは人が決める
 - 新しい文書の `generated.at` は、今の日時にする。古い判断の役割を引き継ぐので、内容の更新に当たる。`generated.by` は変えない。ほかの文書の `generated` は、依存関係のキーと `status` だけを変えるので、変えない
 - そのため、付け替えた文書は新しい判断より古くなり、`stale` が見直しの対象として示す。書き込みが途中で失敗して再実行した場合も同じである。要らなくなった作業は、見直しの中で `status: deprecated` にする
-- 変更によって `validate` のエラーが出るなら、`--write` を付けても書き込まない
+- 変更によって `validate` のエラーか、新しいデッドロックが出るなら、`--write` を付けても書き込まない
 - ADR-032のうち、依存していた文書ごとに「付け替える、外す、中止する、そのままにする」を利用者と決める部分を、この決定で置き換える。skillの手順は、別のPRで変更する
 
 ## 理由

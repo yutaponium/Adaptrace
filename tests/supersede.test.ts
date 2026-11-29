@@ -569,3 +569,89 @@ test("supersede refuses a key written another way, and ignores unrelated bad key
   expect(io.out()).toContain("Not checked: the frontmatter cannot be read");
   expect(io.out()).toContain("  tasks/broken.md");
 });
+
+test("supersede finds the old one in a value it cannot read by its path, not by its name", async () => {
+  const dir = await copy();
+  await writeFile(
+    join(dir, "decisions/rel.md"),
+    "---\ntype: Decision\ntitle: Rel\ndepends_on: [mail.md, 3]\ngenerated: { by: human:sato, at: 2026-11-05T10:00:00+09:00 }\n---\n\n# Rel\n",
+  );
+  await writeFile(
+    join(dir, "decisions/mail-old.md"),
+    "---\ntype: Decision\ntitle: Mail old\ngenerated: { by: human:sato, at: 2026-11-05T10:00:00+09:00 }\n---\n\n# Mail old\n",
+  );
+  await writeFile(
+    join(dir, "change-requests/cr-2.md"),
+    "---\ntype: Change Request\ntitle: Other\nchanges: [/decisions/mail-old.md, 1]\ngenerated: { by: human:sato, at: 2026-11-05T10:00:00+09:00 }\n---\n\n# Other\n",
+  );
+  const io = capture();
+  expect(
+    await run([
+      "supersede",
+      "decisions/mail.md",
+      "decisions/sns.md",
+      "--bundle",
+      dir,
+    ]),
+  ).toBe(2);
+  expect(io.err()).toContain(
+    "cannot change the frontmatter of decisions/rel.md safely",
+  );
+  expect(io.err()).not.toContain("cr-2");
+});
+
+test("supersede run again after a review does not take over removed keys", async () => {
+  const dir = await copy();
+  capture();
+  await run([
+    "supersede",
+    "decisions/gate.md",
+    "decisions/sms.md",
+    "--bundle",
+    dir,
+    "--write",
+  ]);
+  const path = join(dir, "decisions/sms.md");
+  await writeFile(
+    path,
+    (await readFile(path, "utf8")).replace("blocks: /tasks/setup.md\n", ""),
+  );
+  const before = await read(dir, "decisions/sms.md");
+  mock.restore();
+  const io = capture();
+  await run([
+    "supersede",
+    "decisions/gate.md",
+    "decisions/sms.md",
+    "--bundle",
+    dir,
+    "--write",
+  ]);
+  expect(io.out()).toContain("Nothing to change.");
+  expect(await read(dir, "decisions/sms.md")).toBe(before);
+});
+
+test("supersede --write refuses a deadlock it would make", async () => {
+  const dir = await copy();
+  // setup waits for gate; make sms wait for setup, then take over gate's blocks.
+  const path = join(dir, "tasks/setup.md");
+  await writeFile(
+    path,
+    (await readFile(path, "utf8")).replace(
+      "state: to_do",
+      "state: to_do\nblocks: /decisions/sms.md",
+    ),
+  );
+  const io = capture();
+  const code = await run([
+    "supersede",
+    "decisions/gate.md",
+    "decisions/sms.md",
+    "--bundle",
+    dir,
+    "--write",
+  ]);
+  expect(code).toBe(1);
+  expect(io.out()).toContain("[dependency-deadlock]");
+  expect(await read(dir, "decisions/gate.md")).not.toContain("deprecated");
+});

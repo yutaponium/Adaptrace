@@ -151,6 +151,13 @@ export function planSupersede(
   const notInherited: SupersedeChange["notInherited"] = [];
   const dropped: { key: string; from: string }[] = [];
   let addedSupersedes = false;
+  // Replaced before: what was taken over then may since have been removed
+  // in the review, so it is not taken over again.
+  const finished =
+    oldDoc.frontmatter.status === "deprecated" &&
+    (dependencyTargets(fm.supersedes) ?? []).some(
+      (v) => target(bundle, v, newPath) === oldPath,
+    );
   {
     for (const key of RELINKED_KEYS) {
       const written = dependencyTargets(fm[key]) ?? [];
@@ -162,7 +169,7 @@ export function planSupersede(
         if (!kept.includes(v)) dropped.push({ key, from: v });
       }
       const taken: string[] = [];
-      if ((INHERITED_KEYS as readonly string[]).includes(key)) {
+      if (!finished && (INHERITED_KEYS as readonly string[]).includes(key)) {
         const has = new Set(kept.map((v) => target(bundle, v, newPath) ?? v));
         const old = dependencyTargets(oldDoc.frontmatter[key]);
         if (old === null) {
@@ -217,7 +224,17 @@ export function planSupersede(
     if (written !== null) {
       return written.some((v) => target(bundle, v, from) === oldPath);
     }
-    return JSON.stringify(value).includes(oldDoc.id);
+    // Every string in it, resolved as a path.
+    const strings: string[] = [];
+    const walk = (v: unknown) => {
+      if (typeof v === "string") strings.push(v);
+      else if (Array.isArray(v)) v.forEach(walk);
+      else if (v !== null && typeof v === "object") {
+        Object.values(v).forEach(walk);
+      }
+    };
+    walk(value);
+    return strings.some((v) => target(bundle, v, from) === oldPath);
   };
 
   // The documents that point at it.
