@@ -603,7 +603,7 @@ adaptrace supersede decisions/adr-0001-sendgrid.md decisions/adr-0002-ses.md
 
 変更は次のとおりです。
 
-- 新しい文書：`supersedes` に古い文書を追加します。古い文書の `satisfies`、`depends_on`、`blocks` を引き継ぎます。すでに同じ文書を指していれば、2度は書きません。すでに置き換えが終わっている（古い文書が `deprecated` で、新しい文書の `supersedes` に古い文書がある）ときは、引き継ぎません。見直しで削除した値を、もう一度引き継がないためです。存在しない文書や `deprecated` の文書を指す値、パスでもパスのリストでもない値は引き継がず、「does not take over」と示します。古い判断の役割を引き継ぐので、どれかの文書が変わるときは、`generated.at` を今の日時にします。`generated.by` とほかの項目は変えません。`generated` がなければ、`by` は `--by` の値です。新しい文書が `depends_on`、`derived_from`、`satisfies`、`blocks` で古い文書を指していれば、そのキーから削除します
+- 新しい文書：`supersedes` に古い文書を追加します。古い文書の `satisfies`、`depends_on`、`blocks` を引き継ぎます。すでに同じ文書を指していれば、2度は書きません。置き換えが終わった後にもう一度実行すると、見直しで削除した値も、また引き継ぎます。存在しない文書や `deprecated` の文書を指す値、パスでもパスのリストでもない値は引き継がず、「does not take over」と示します。古い判断の役割を引き継ぐので、どれかの文書が変わるときは、`generated.at` を今の日時にします。`generated.by` とほかの項目は変えません。`generated` がなければ、`by` は `--by` の値です。新しい文書が `depends_on`、`derived_from`、`satisfies`、`blocks` で古い文書を指していれば、そのキーから削除します
 - 古い文書：`status: deprecated` にします。ほかのキーと本文は変えません
 - 古い文書を指す文書：`deprecated` でない文書の `depends_on`、`derived_from`、`satisfies`、`blocks` が古い文書を指していれば、新しい文書のバンドル絶対パスに付け替えます。すでに新しい文書も指していれば、古い文書を削除するだけにします
 - `supersedes` と `changes` は付け替えません。`changes` で古い文書を指す、`deprecated` でない文書は、「Change requests」に示します。扱いは人が決めます

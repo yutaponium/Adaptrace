@@ -1227,14 +1227,29 @@ export async function run(args: string[]): Promise<number> {
         bundle,
         oldPath,
         newPath,
-        (p) => readFileSync(join(bundle.root, p), "utf8"),
+        (p) => {
+          try {
+            return readFileSync(join(bundle.root, p), "utf8");
+          } catch (e) {
+            throw new UsageError(`cannot read ${p}: ${(e as Error).message}`);
+          }
+        },
         { by: values.by ?? `adaptrace/${pkg.version}`, at: nowIso(new Date()) },
       );
       if ("error" in plan) throw new UsageError(plan.error);
       const set = proposeFiles(bundle, plan.changes);
       // A deadlock is a warning in validate, but this change would make it.
+      // One that was there through the old document and now goes through
+      // the new one is not new.
+      const before = new Set(
+        set.resolvedIssues
+          .filter((i) => i.code === "dependency-deadlock")
+          .map((i) => i.message.split(oldPath).join(newPath)),
+      );
       const errors = set.newIssues.some(
-        (i) => i.severity === "error" || i.code === "dependency-deadlock",
+        (i) =>
+          i.severity === "error" ||
+          (i.code === "dependency-deadlock" && !before.has(i.message)),
       );
       const written: string[] = [];
       let writeError: string | null = null;

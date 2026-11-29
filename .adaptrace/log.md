@@ -1,8 +1,11 @@
 # 変更履歴
 
-## 2026-11-29
+## 2026-11-30
 
 * **Creation**: 判断の置き換えで依存関係を付け替えるCLIの方針を [ADR-053](/decisions/adr-053-supersede-command.md) として記録した
+
+## 2026-11-29
+
 * **Creation**: 議事録の `Meeting` に日時と出席者を書く方針を [ADR-052](/decisions/adr-052-meeting-keys.md) として記録した
 * **Creation**: やり取りを記録するskillの方針を [ADR-051](/decisions/adr-051-record-skill.md) として記録した
 

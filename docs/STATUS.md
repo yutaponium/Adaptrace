@@ -2,7 +2,7 @@
 
 最新の状況と、次にやること。`AGENTS.md` と食い違う場合はこのファイルを優先する。
 
-最終更新：2026-11-29
+最終更新：2026-11-30
 
 ## 今の状況
 
@@ -28,7 +28,7 @@
 - `sync --resolve <タスク>=<側>` で、Backlog.mdとの衝突をタスクごとにそろえられるようにした（2026-11-26）。Backlog.mdとの同期を支援するskill `adaptrace-sync` を追加した。衝突などの扱いを利用者と決めてから書き込む（2026-11-26、ADR-045）。Backlog.mdでアーカイブされたタスクを、`sync` が `archived` として知らせ、問題として扱わないようにした（2026-11-26、ADR-046）
 - v1.1.0をリリースした。skill 4つ（`adaptrace-change-decision`、`adaptrace-milestone`、`adaptrace-risk`、`adaptrace-sync`）と、`coverage` を加えた（2026-11-26）
 - 記録の新規作成の支援を始めた。`validate` が、依存関係のキーと型の書き間違いを、既知の名前を示して警告するようにした（`key-spelling`、`type-spelling` の拡張。2026-11-28、ADR-047）。会議以外のやり取りを記録する型 `Communication` と、キー `occurred_at`、`channel`、`participants` を追加した（2026-11-28、ADR-048）。型ごとの推奨キーを決め、`propose_document` が新しい文書にないキーを知らせるようにした。`validate` は調べない（2026-11-28、ADR-049）。新しい文書を作るCLIの `new` を追加した。`propose_document` と同じ処理で作り、エラーがあれば書き込まない（2026-11-28、ADR-050）。やり取りを記録するskill `adaptrace-record` を追加した（2026-11-29、ADR-051）。`adaptrace-minutes` が、議事録の `Meeting` に日時と出席者を書くようにした。会議の前に作る下書きには書かない（2026-11-29、ADR-052）
-- 判断の置き換えを簡単にしている。CLIの `supersede` が、古い判断を指していた文書を新しい判断に機械的に付け替え、古い判断を `deprecated` にする。要らなくなった作業は、見直しの中で中止する（2026-11-29、ADR-053）。skillの手順の変更は、次のPRで行う
+- 判断の置き換えを簡単にしている。CLIの `supersede` が、古い判断を指していた文書を新しい判断に機械的に付け替え、古い判断を `deprecated` にする。要らなくなった作業は、見直しの中で中止する（2026-11-30、ADR-053）。skillの手順の変更は、次のPRで行う
 
 ## 次にやること
 

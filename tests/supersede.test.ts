@@ -209,7 +209,8 @@ test("supersede takes over blocks and lists what now waits for the new one", asy
   const json = JSON.parse(io.out());
   expect(json.changes).toEqual([]);
   expect(json.review).toEqual([]);
-  expect(json.waiting).toEqual([]);
+  // Still listed on a second run.
+  expect(json.waiting).toEqual(["tasks/setup.md"]);
 });
 
 test("supersede --format json lists the changes", async () => {
@@ -600,35 +601,32 @@ test("supersede finds the old one in a value it cannot read by its path, not by 
   expect(io.err()).not.toContain("cr-2");
 });
 
-test("supersede run again after a review does not take over removed keys", async () => {
+test("supersede takes over the old keys when supersedes and deprecated were written by hand", async () => {
   const dir = await copy();
-  capture();
-  await run([
-    "supersede",
-    "decisions/gate.md",
-    "decisions/sms.md",
-    "--bundle",
-    dir,
-    "--write",
-  ]);
-  const path = join(dir, "decisions/sms.md");
-  await writeFile(
-    path,
-    (await readFile(path, "utf8")).replace("blocks: /tasks/setup.md\n", ""),
-  );
-  const before = await read(dir, "decisions/sms.md");
-  mock.restore();
+  for (const [p, from, to] of [
+    [
+      "decisions/mail.md",
+      "state: accepted",
+      "state: accepted\nstatus: deprecated",
+    ],
+    [
+      "decisions/sns.md",
+      "state: accepted",
+      "state: accepted\nsupersedes: /decisions/mail.md",
+    ],
+  ] as const) {
+    const path = join(dir, p);
+    await writeFile(path, (await readFile(path, "utf8")).replace(from, to));
+  }
   const io = capture();
   await run([
     "supersede",
-    "decisions/gate.md",
-    "decisions/sms.md",
+    "decisions/mail.md",
+    "decisions/sns.md",
     "--bundle",
     dir,
-    "--write",
   ]);
-  expect(io.out()).toContain("Nothing to change.");
-  expect(await read(dir, "decisions/sms.md")).toBe(before);
+  expect(io.out()).toContain("takes over satisfies /requirements/notify.md");
 });
 
 test("supersede --write refuses a deadlock it would make", async () => {

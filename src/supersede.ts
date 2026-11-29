@@ -151,13 +151,6 @@ export function planSupersede(
   const notInherited: SupersedeChange["notInherited"] = [];
   const dropped: { key: string; from: string }[] = [];
   let addedSupersedes = false;
-  // Replaced before: what was taken over then may since have been removed
-  // in the review, so it is not taken over again.
-  const finished =
-    oldDoc.frontmatter.status === "deprecated" &&
-    (dependencyTargets(fm.supersedes) ?? []).some(
-      (v) => target(bundle, v, newPath) === oldPath,
-    );
   {
     for (const key of RELINKED_KEYS) {
       const written = dependencyTargets(fm[key]) ?? [];
@@ -169,7 +162,7 @@ export function planSupersede(
         if (!kept.includes(v)) dropped.push({ key, from: v });
       }
       const taken: string[] = [];
-      if (!finished && (INHERITED_KEYS as readonly string[]).includes(key)) {
+      if ((INHERITED_KEYS as readonly string[]).includes(key)) {
         const has = new Set(kept.map((v) => target(bundle, v, newPath) ?? v));
         const old = dependencyTargets(oldDoc.frontmatter[key]);
         if (old === null) {
@@ -353,10 +346,18 @@ export function planSupersede(
   const unreadable = bundle.invalid
     .map((i) => i.path)
     .filter((p) => p.endsWith(".md"));
-  const waiting = inherited
-    .filter((i) => i.key === "blocks")
-    .map((i) => i.to.slice(1))
-    .filter((p) => !review.includes(p));
+  // From the old one's blocks, not only what this run takes over, so a
+  // second run after a failed write still lists them.
+  const waiting = (dependencyTargets(oldDoc.frontmatter.blocks) ?? [])
+    .map((v) => target(bundle, v, oldPath))
+    .filter(
+      (p): p is string =>
+        p !== null &&
+        p !== newPath &&
+        bundle.concepts.get(p)?.frontmatter.status !== "deprecated" &&
+        !review.includes(p),
+    )
+    .filter((p, n, all) => all.indexOf(p) === n);
   return {
     old: oldPath,
     new: newPath,
