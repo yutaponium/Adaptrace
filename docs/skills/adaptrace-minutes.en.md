@@ -88,10 +88,10 @@ Whether the minutes are in the bundle or not, first look for a document of the s
 | Minutes | Document of the same meeting | Handling |
 |---|---|---|
 | Outside the bundle | A draft with `status: draft` | Add to the draft ("Add to a draft" below) |
-| Outside the bundle | A document without `status: draft` | Minutes may have been taken in already. Show it, and ask whether to add to it or stop |
+| Outside the bundle | A document without `status: draft` | Minutes may have been taken in already. Show it, and ask whether to add to it or stop. To add, follow "Add to a draft", but do not change `status` |
 | Outside the bundle | None | Create a new minutes document ("Create a new one" below) |
 | In the bundle | A draft with `status: draft` | Keep the minutes document and replace the draft ("Replace the draft" below) |
-| In the bundle | A document without `status: draft` | There are two minutes of one meeting. Ask the user which to keep. Do not replace either yourself |
+| In the bundle | A document without `status: draft` | There are two minutes of one meeting. Ask the user which to keep. After approval, replace the one not kept with the one kept using `supersede`, as in "Replace the draft" |
 | In the bundle | None | Use that document ("Use the document in the bundle" below) |
 
 ### Add to a draft
@@ -121,7 +121,6 @@ Whether the minutes are in the bundle or not, first look for a document of the s
 - The path is `meetings/<meeting date>-<meeting name>.md`. Write `<meeting name>` briefly in lowercase letters, digits and `-` (`weekly` for a regular meeting, `kickoff` for a kickoff). If a document is at the same path (another meeting's document, or a replaced `deprecated` draft), do not add `-2`; decide another name with the user, so that one meeting gets one document and the record of the replacement stays.
 - The frontmatter is `type: Meeting`, `title` (the meeting name and date), `occurred_at`, `participants` and `generated`. Do not add dependency keys.
 - Copy the content of the minutes into the body as it is, but leave out contact details and signatures. Tell the user that you left them out.
-- If the minutes do not show the meeting date, ask. Do not use today's date.
 - Add a one-line link of the form `* [display name](file name)` to `meetings/index.md`. If `meetings/` does not exist, create `meetings/index.md` and also add a link to it in the root `index.md`.
 
 ```yaml
