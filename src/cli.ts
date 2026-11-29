@@ -1115,22 +1115,38 @@ export async function run(args: string[]): Promise<number> {
         takenPath === null
           ? null
           : `${takenPath} already exists; if it is the same meeting, use it; otherwise give another --date or --name (a moved meeting gets a new draft that supersedes the old one)`;
-      // A taken path refuses --write: say so before any LLM call.
-      if (values.write && takenMessage !== null) {
-        if (format === "json") {
-          console.log(
-            JSON.stringify({ draft: null, writeError: takenMessage }, null, 2),
-          );
-        } else {
-          console.error(`adaptrace: ${takenMessage}`);
-        }
-        return 1;
-      }
       const graph = buildGraph(bundle);
       // The full plan is for judging; what is shown, written or given to
       // the LLM for the invitation is the view (ADR-025).
       const plan = meetingPlan(bundle, graph, [...new Set(requests)], audience);
       const view = customerView(plan);
+      // A taken path refuses --write: say so before any LLM call, with the
+      // plan, in the same shape as the usual output.
+      if (values.write && takenMessage !== null) {
+        const refused = {
+          plan: view,
+          exists: null,
+          judged: null,
+          decide: [],
+          invitation: null,
+          draft: null,
+          writeError: takenMessage,
+        };
+        if (format === "json") {
+          console.log(JSON.stringify(refused, null, 2));
+        } else {
+          console.log(
+            formatMeeting(
+              bundle,
+              refused,
+              format === "markdown",
+              values["link-base"],
+            ),
+          );
+          console.error(`adaptrace: ${takenMessage}`);
+        }
+        return 1;
+      }
       const llm = llmCommand(values.llm);
       let judged: JudgedPair[] | null = null;
       let invitation: Awaited<ReturnType<typeof draftInvitation>> | null = null;
