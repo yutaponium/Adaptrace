@@ -295,7 +295,7 @@ Claude Codeを使っている場合は、skill `adaptrace-supersede` で、判�
 - 新しいDecisionを作り、`supersede` で古いDecisionと置き換えます。古いDecisionの本文は変えません
 - 変更の一覧を、「このタスクは、新しいDecisionを前提にします」のような文で示します
 - 新しいDecisionが、古いDecisionの満たしていた要件を満たしているかを、参考の判断として示します
-- 付け替えた文書ごとに、見直すか、そのままにするか、中止するかを、あなたと決めます。中止した作業には `status: deprecated` を付けます
+- 付け替える文書ごとに、見直すか、そのままにするか、中止するか、古いDecisionとのつながりを外すかを、書き込む前にあなたと決めます。中止した作業には `status: deprecated` を付けます
 - 見直しが要る文書を示します。見直しは、skill `adaptrace-review` で進められます
 
 skillの入手方法は、[既存のリポジトリに導入するガイド](adoption.md#claude-codeに取り込みを手伝ってもらう) と同じです。プラグインでインストールした場合は、すべてのskillがそろっています。フォルダをコピーする場合は、コマンドの `adaptrace-adopt` を `adaptrace-supersede` に置き換えてください。

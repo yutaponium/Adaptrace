@@ -297,7 +297,7 @@ If you use Claude Code, the skill `adaptrace-supersede` lets you replace a decis
 - It creates the new Decision and replaces the old one with `supersede`. It does not change the body of the old Decision
 - It shows the list of changes in sentences, such as "This task will build on the new Decision"
 - It shows, as a reference judgment, whether the new Decision satisfies the requirements the old one satisfied
-- For each moved document, it decides with you whether to review it, leave it, or stop it. Stopped work gets `status: deprecated`
+- For each document to be moved, it decides with you, before writing, whether to review it, leave it, stop it, or remove its link to the old Decision. Stopped work gets `status: deprecated`
 - It lists the documents that need review. You can do the review with the skill `adaptrace-review`
 
 You get the skill the same way as in [the guide to adopting Adaptrace in an existing repository](adoption.en.md#have-claude-code-help-you-bring-in-files). If you installed the plugin, you already have all the skills. If you copy the folder, replace `adaptrace-adopt` in the command with `adaptrace-supersede`.

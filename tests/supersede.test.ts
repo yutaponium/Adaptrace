@@ -981,3 +981,29 @@ test("supersede keeps the spelling of the same instant", async () => {
   expect(sns.stamped).toBeNull();
   expect(sns.diff).not.toContain("+generated");
 });
+
+test("supersede writes a readable time over a date-only generated.at", async () => {
+  const dir = await copy();
+  const path = join(dir, "decisions/sns.md");
+  await writeFile(
+    path,
+    (await readFile(path, "utf8")).replace(
+      "at: 2026-11-20T10:00:00+09:00",
+      "at: 2026-11-20",
+    ),
+  );
+  capture();
+  await run([
+    "supersede",
+    "decisions/mail.md",
+    "decisions/sns.md",
+    "--bundle",
+    dir,
+    "--at",
+    "2026-11-20T00:00:00Z",
+    "--write",
+  ]);
+  expect(await read(dir, "decisions/sns.md")).toContain(
+    "at: 2026-11-20T00:00:00Z }",
+  );
+});

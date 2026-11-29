@@ -173,7 +173,7 @@ A replacement is a change that drops the old decision for the new one, one or th
 2. Run `adaptrace supersede <old decision> <new decision> --at <date and time from step 0> --format json`. It returns the list of changes without writing. From here on, give `supersede` the same `--at` every time, so that the time in the diffs shown matches what is written, and documents created in the same intake are not marked for review.
    - If it exits with code 2 and says `cannot change the frontmatter of <document> safely`, have the user fix that document's frontmatter by hand. Run the command again after the fix.
    - If `errors` is `true`, explain the cause of the errors in `newIssues`. It cannot be written as it is.
-   - If it exits with code 2 and says `is before <new decision>'s generated.at`, the new decision's `generated.at` is later than the time from step 0. Get the current time again, and use it for `--at` from then on.
+   - If it exits with code 2 and says `is before <new decision>'s`, the new decision's date (`generated.at` or `timestamp`) is later than the time from step 0. Get the current time again, and use it for `--at` from then on.
    - If it says `is in the future; fix it first`, the new decision's date is ahead of now, likely a typo. Ask the user for the right date, show the diff that fixes it, and get approval.
    - If you revise the body of the new decision during this intake, keep its `generated.at` at the time from step 0. It is a revision within the same work, and it keeps the time aligned with `--at`.
 3. Describe the changes per document in sentences. For example:

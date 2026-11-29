@@ -372,10 +372,12 @@ export function planSupersede(
         ? (fm.generated as Record<string, unknown>)
         : {};
     const by = typeof generated.by === "string" ? generated.by : stamp.by;
-    // The same instant written with another offset keeps its spelling.
-    const same =
-      new Date(String(generated.at)).getTime() === new Date(at).getTime();
-    set.generated = { ...generated, by, at: same ? generated.at : at };
+    // The same instant written with another offset keeps its spelling, if
+    // it is one stale reads (a full datetime with an offset).
+    const sameInstant =
+      dated?.source === "generated.at" &&
+      dated.at.getTime() === new Date(at).getTime();
+    set.generated = { ...generated, by, at: sameInstant ? generated.at : at };
     const before = read(newPath);
     const text = edit(before, set, unset);
     if (text === null) unsafe.unshift(newPath);
@@ -391,11 +393,7 @@ export function planSupersede(
         addedSupersedes,
         deprecated: false,
         // The same instant written with another offset is no change.
-        stamped:
-          new Date(String((generated as { at?: unknown }).at)).getTime() ===
-          new Date(at).getTime()
-            ? null
-            : at,
+        stamped: sameInstant ? null : at,
       });
     }
   }
