@@ -1114,7 +1114,9 @@ export async function run(args: string[]): Promise<number> {
       const takenMessage =
         takenPath === null
           ? null
-          : `${takenPath} already exists; if it is the same meeting, use it; otherwise give another --date or --name (a moved meeting gets a new draft that supersedes the old one)`;
+          : bundle.concepts.get(takenPath)?.frontmatter.status === "deprecated"
+            ? `${takenPath} already exists and is deprecated (replaced); give another --name`
+            : `${takenPath} already exists; if it is the same meeting, use it; otherwise give another --date or --name (a moved meeting gets a new draft that supersedes the old one)`;
       const graph = buildGraph(bundle);
       // The full plan is for judging; what is shown, written or given to
       // the LLM for the invitation is the view (ADR-025).
@@ -1125,7 +1127,8 @@ export async function run(args: string[]): Promise<number> {
       if (values.write && takenMessage !== null) {
         const refused = {
           plan: view,
-          exists: null,
+          // Shown under "Meeting draft" in the text output.
+          exists: takenMessage,
           judged: null,
           decide: [],
           invitation: null,
@@ -1213,9 +1216,9 @@ export async function run(args: string[]): Promise<number> {
               { path: draft.path, before: "", text: draft.text },
             ]).proposals[0]
           : undefined;
-      // A preview only warns: nothing is written, so nothing failed.
-      let writeError: string | null = values.write ? exists : null;
-      if (values.write && proposal && exists === null) {
+      // A taken path stopped --write above; a preview only shows it.
+      let writeError: string | null = null;
+      if (values.write && proposal) {
         const full = join(bundle.root, draft.path);
         try {
           await mkdir(dirname(full), { recursive: true });

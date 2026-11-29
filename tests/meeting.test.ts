@@ -205,6 +205,17 @@ test("the CLI: text, --llm, --write, and the customer's view", async () => {
         " ",
       ]),
     ).toBe(2);
+    expect(
+      await run([
+        ...args,
+        "--date",
+        "2026-12-02",
+        "--name",
+        "x",
+        "--title",
+        "a\nb",
+      ]),
+    ).toBe(2);
     // A preview of a taken path only says so: exit 0.
     log.mockClear();
     expect(
@@ -218,6 +229,7 @@ test("the CLI: text, --llm, --write, and the customer's view", async () => {
     expect(messages).toContain("--name is only for meeting");
     expect(messages).toContain("give --date and --name together");
     expect(messages).toContain("--title must not be empty");
+    expect(messages).toContain("--title must be one line");
     expect(error.mock.calls[0]?.[0]).toContain(
       "meeting needs the change requests",
     );
