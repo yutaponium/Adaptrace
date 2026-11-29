@@ -1,5 +1,5 @@
 import type { Bundle } from "./bundle";
-import { editFrontmatter } from "./frontmatter";
+import { editFrontmatter, parseDocument } from "./frontmatter";
 import { conceptAt, dependencyTargets } from "./graph";
 import { resolvePath } from "./links";
 
@@ -56,6 +56,23 @@ function target(bundle: Bundle, value: string, from: string): string | null {
   return resolved === null ? null : conceptAt(bundle, resolved);
 }
 
+// editFrontmatter, checked: the keys read back as set and unset, or null.
+// A list broken by a comment at column 0, for one, is not edited safely.
+function edit(
+  before: string,
+  set: Record<string, unknown>,
+  unset: string[] = [],
+): string | null {
+  const text = editFrontmatter(before, set, unset);
+  const back = parseDocument(text);
+  if (!back.ok || back.frontmatter === null) return null;
+  const fm = back.frontmatter;
+  for (const [k, v] of Object.entries(set)) {
+    if (JSON.stringify(fm[k]) !== JSON.stringify(v)) return null;
+  }
+  return unset.every((k) => fm[k] === undefined) ? text : null;
+}
+
 function same(written: unknown, value: string[]): unknown {
   // A single value stays a scalar if it was written as one, or is new.
   const scalar =
@@ -94,21 +111,31 @@ export function planSupersede(
       error: `supersedes in ${newPath} is not a path or a list of paths; fix it first`,
     };
   }
+  for (const key of RELINKED_KEYS) {
+    if (dependencyTargets(newDoc.frontmatter[key]) === null) {
+      return {
+        error: `${key} in ${newPath} is not a path or a list of paths; fix it first`,
+      };
+    }
+  }
   const newValue = `/${newPath}`;
   const changes: SupersedeChange[] = [];
   const review: string[] = [];
   const requests: string[] = [];
+  // Documents whose frontmatter could not be edited safely.
+  const unsafe: string[] = [];
 
-  // The new document.
+  // The new document; written first, but only known to change once the
+  // documents that point at the old one are.
+  const fm = newDoc.frontmatter;
+  const set: Record<string, unknown> = {};
+  const inherited: { key: string; to: string }[] = [];
+  const notInherited: { key: string; from: string }[] = [];
+  const dropped: { key: string; from: string }[] = [];
+  let addedSupersedes = false;
   {
-    const fm = newDoc.frontmatter;
-    const set: Record<string, unknown> = {};
-    const inherited: { key: string; to: string }[] = [];
-    const notInherited: { key: string; from: string }[] = [];
-    const dropped: { key: string; from: string }[] = [];
     for (const key of RELINKED_KEYS) {
-      const written = dependencyTargets(fm[key]);
-      if (written === null) continue;
+      const written = dependencyTargets(fm[key]) ?? [];
       // Pointing at the old document would point at itself once moved.
       const kept = written.filter(
         (v) => target(bundle, v, newPath) !== oldPath,
@@ -119,7 +146,14 @@ export function planSupersede(
       const taken: string[] = [];
       if ((INHERITED_KEYS as readonly string[]).includes(key)) {
         const has = new Set(kept.map((v) => target(bundle, v, newPath) ?? v));
-        for (const v of dependencyTargets(oldDoc.frontmatter[key]) ?? []) {
+        const old = dependencyTargets(oldDoc.frontmatter[key]);
+        if (old === null) {
+          notInherited.push({
+            key,
+            from: JSON.stringify(oldDoc.frontmatter[key]),
+          });
+        }
+        for (const v of old ?? []) {
           const to = target(bundle, v, oldPath);
           if (to === newPath || to === oldPath) continue;
           // A link that is already broken stays with the old document.
@@ -141,7 +175,7 @@ export function planSupersede(
       }
     }
     const supersedes = dependencyTargets(fm.supersedes) ?? [];
-    const addedSupersedes = !supersedes.some(
+    addedSupersedes = !supersedes.some(
       (v) => target(bundle, v, newPath) === oldPath,
     );
     if (addedSupersedes) {
@@ -150,30 +184,6 @@ export function planSupersede(
         fm.supersedes === undefined || fm.supersedes === null
           ? `/${oldPath}`
           : same(fm.supersedes, value);
-    }
-    if (Object.keys(set).length > 0) {
-      const unset = Object.keys(set).filter((k) => set[k] === undefined);
-      for (const k of unset) delete set[k];
-      const generated = fm.generated;
-      const by =
-        generated !== null &&
-        typeof generated === "object" &&
-        typeof (generated as { by?: unknown }).by === "string"
-          ? (generated as { by: string }).by
-          : stamp.by;
-      set.generated = { by, at: stamp.at };
-      const before = read(newPath);
-      changes.push({
-        path: newPath,
-        before,
-        text: editFrontmatter(before, set, unset),
-        relinked: [],
-        inherited,
-        notInherited,
-        dropped,
-        addedSupersedes,
-        deprecated: false,
-      });
     }
   }
 
@@ -214,10 +224,15 @@ export function planSupersede(
     }
     if (relinked.length === 0) continue;
     const before = read(doc.path);
+    const text = edit(before, set);
+    if (text === null) {
+      unsafe.push(doc.path);
+      continue;
+    }
     changes.push({
       path: doc.path,
       before,
-      text: editFrontmatter(before, set),
+      text,
       relinked,
       inherited: [],
       notInherited: [],
@@ -227,14 +242,46 @@ export function planSupersede(
     });
     if (toReview) review.push(doc.path);
   }
+  // The new document takes over a role when anything changes, so the moved
+  // documents become older than it, and stale lists them.
+  if (Object.keys(set).length > 0 || changes.length > 0) {
+    const unset = Object.keys(set).filter((k) => set[k] === undefined);
+    for (const k of unset) delete set[k];
+    const generated = fm.generated;
+    const by =
+      generated !== null &&
+      typeof generated === "object" &&
+      typeof (generated as { by?: unknown }).by === "string"
+        ? (generated as { by: string }).by
+        : stamp.by;
+    set.generated = { by, at: stamp.at };
+    const before = read(newPath);
+    const text = edit(before, set, unset);
+    if (text === null) unsafe.unshift(newPath);
+    else {
+      changes.unshift({
+        path: newPath,
+        before,
+        text,
+        relinked: [],
+        inherited,
+        notInherited,
+        dropped,
+        addedSupersedes,
+        deprecated: false,
+      });
+    }
+  }
   // The old document last: written last, so a write that fails part way
   // leaves it live, and running again finishes the job.
   if (oldDoc.frontmatter.status !== "deprecated") {
     const before = read(oldPath);
+    const text = edit(before, { status: "deprecated" });
+    if (text === null) unsafe.push(oldPath);
     changes.push({
       path: oldPath,
       before,
-      text: editFrontmatter(before, { status: "deprecated" }),
+      text: text ?? before,
       relinked: [],
       inherited: [],
       notInherited: [],
@@ -242,6 +289,11 @@ export function planSupersede(
       addedSupersedes: false,
       deprecated: true,
     });
+  }
+  if (unsafe.length > 0) {
+    return {
+      error: `cannot change the frontmatter of ${unsafe.join(", ")} safely (a comment inside a list, for example); edit it by hand, then run again`,
+    };
   }
   return { old: oldPath, new: newPath, changes, review, requests };
 }

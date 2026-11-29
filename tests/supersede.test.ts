@@ -338,7 +338,7 @@ test("supersede leaves a broken link of the old document behind", async () => {
   ]);
   expect(code).toBe(0);
   expect(io.out()).toContain(
-    "does not take over satisfies /requirements/gone.md (no such document)",
+    "does not take over satisfies /requirements/gone.md (not a document in the bundle)",
   );
   const sns = await read(dir, "decisions/sns.md");
   expect(sns).toContain("satisfies: /requirements/notify.md\n");
@@ -389,4 +389,62 @@ test("supersede with nothing left to change still lists the change requests", as
   ]);
   expect(io.out()).toContain("Nothing to change.");
   expect(io.out()).toContain("  change-requests/cr-1.md");
+});
+
+test("supersede dates the new document even when only others change", async () => {
+  const dir = await copy();
+  const path = join(dir, "decisions/sns.md");
+  await writeFile(
+    path,
+    (await readFile(path, "utf8"))
+      .replace("2026-11-20T10:00:00+09:00", "2026-11-04T10:00:00+09:00")
+      .replace(
+        "# why it came about\nderived_from: /decisions/mail.md\n",
+        "supersedes: /decisions/mail.md\nsatisfies: /requirements/notify.md\ndepends_on: /requirements/notify.md\n",
+      ),
+  );
+  capture();
+  expect(
+    await run([
+      "supersede",
+      "decisions/mail.md",
+      "decisions/sns.md",
+      "--bundle",
+      dir,
+      "--write",
+    ]),
+  ).toBe(0);
+  expect(await read(dir, "decisions/sns.md")).not.toContain("2026-11-04");
+  mock.restore();
+  const io = capture();
+  await run(["stale", dir]);
+  expect(io.out()).toContain("tasks/account.md  updated");
+});
+
+test("supersede refuses a list it cannot edit safely", async () => {
+  const dir = await copy();
+  const path = join(dir, "tasks/sender.md");
+  await writeFile(
+    path,
+    (await readFile(path, "utf8")).replace(
+      "depends_on:\n  - /decisions/mail.md\n  - /decisions/sms.md\n",
+      "depends_on:\n  - /decisions/sms.md\n# the old one\n  - /decisions/mail.md\n",
+    ),
+  );
+  const before = await read(dir, "tasks/sender.md");
+  const io = capture();
+  const code = await run([
+    "supersede",
+    "decisions/mail.md",
+    "decisions/sns.md",
+    "--bundle",
+    dir,
+    "--write",
+  ]);
+  expect(code).toBe(2);
+  expect(io.err()).toContain(
+    "cannot change the frontmatter of tasks/sender.md safely",
+  );
+  expect(await read(dir, "tasks/sender.md")).toBe(before);
+  expect(await read(dir, "decisions/mail.md")).not.toContain("deprecated");
 });

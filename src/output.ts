@@ -1365,7 +1365,9 @@ export function formatSupersede(
       lines.push(`  takes over ${i.key} ${i.to}`);
     }
     for (const m of c.notInherited) {
-      lines.push(`  does not take over ${m.key} ${m.from} (no such document)`);
+      lines.push(
+        `  does not take over ${m.key} ${m.from} (not a document in the bundle)`,
+      );
     }
     for (const d of c.dropped) {
       lines.push(
@@ -1376,8 +1378,8 @@ export function formatSupersede(
     for (const r of c.relinked) {
       lines.push(`  ${r.key}: ${r.from} -> ${r.to}`);
     }
-    // The diffs, unless they were written: also when a write was refused.
-    if (result.written.length === 0) {
+    // The diffs not written yet: also when a write was refused or failed.
+    if (!result.written.includes(c.path)) {
       lines.push(...(result.diffs[n] ?? "").split("\n").map((l) => `    ${l}`));
     }
     lines.push("");
