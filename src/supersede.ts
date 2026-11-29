@@ -46,9 +46,12 @@ export interface SupersedePlan {
   old: string;
   new: string;
   changes: SupersedeChange[];
-  // Documents now pointing at the new one through a key that marks them for
-  // review when it changes: their content was written for the old one.
+  // Documents now pointing at the new one: they were written for the old
+  // one. Those moved through blocks alone do not show in stale.
   review: string[];
+  // Documents the new one now blocks, taken over from the old one: they may
+  // be work for the old one only. stale does not show them.
+  waiting: string[];
   // Live documents that name the old one in changes: left as they are.
   requests: string[];
   // Markdown files whose frontmatter cannot be read: not checked.
@@ -98,9 +101,8 @@ function same(written: unknown, value: string[]): unknown {
 
 // Replaces `oldPath` with `newPath` (ADR-053): the new document supersedes
 // the old one and takes over what it satisfied, depended on and blocked;
-// the old one becomes deprecated; live documents that depended on it, were
-// derived from it, satisfied it or were blocked by it point at the new one
-// instead. The new document takes over a role, so its generated.at becomes
+// the old one becomes deprecated; live documents that depend on it, are
+// derived from it, satisfy it or block it point at the new one instead. The new document takes over a role, so its generated.at becomes
 // `at` (its generated.by stays): the moved documents are then older than it,
 // and stale lists them for review, even after a run that failed part way.
 // The others keep their generated: only dependencies change.
@@ -209,30 +211,29 @@ export function planSupersede(
     }
   }
 
+  // A value that is not a path or a list of paths, but names the old one.
+  const names = (value: unknown, from: string): boolean => {
+    const written = dependencyTargets(value);
+    if (written !== null) {
+      return written.some((v) => target(bundle, v, from) === oldPath);
+    }
+    return JSON.stringify(value).includes(oldDoc.id);
+  };
+
   // The documents that point at it.
   for (const doc of bundle.concepts.values()) {
-    if (doc.path === oldPath || doc.path === newPath) continue;
+    if (doc.path === oldPath) continue;
     if (doc.frontmatter.status === "deprecated") continue;
     const fm = doc.frontmatter;
-    const changesOld = (dependencyTargets(fm.changes) ?? []).some(
-      (v) => target(bundle, v, doc.path) === oldPath,
-    );
-    if (changesOld) requests.push(doc.path);
+    if (names(fm.changes, doc.path)) requests.push(doc.path);
+    if (doc.path === newPath) continue;
     const set: Record<string, unknown> = {};
     const relinked: Relink[] = [];
-    let toReview = false;
     for (const key of RELINKED_KEYS) {
       const written = dependencyTargets(fm[key]);
       // Not readable but naming the old one: not left behind silently.
       if (written === null) {
-        const value = fm[key];
-        if (
-          Array.isArray(value) &&
-          value.some(
-            (v) =>
-              typeof v === "string" && target(bundle, v, doc.path) === oldPath,
-          )
-        ) {
+        if (names(fm[key], doc.path)) {
           unsafe.push(doc.path);
           break;
         }
@@ -256,7 +257,6 @@ export function planSupersede(
         }
       }
       set[key] = same(fm[key], value);
-      if (key !== "blocks") toReview = true;
     }
     if (relinked.length === 0 || unsafe.includes(doc.path)) continue;
     const before = read(doc.path);
@@ -276,7 +276,7 @@ export function planSupersede(
       addedSupersedes: false,
       deprecated: false,
     });
-    if (toReview) review.push(doc.path);
+    review.push(doc.path);
   }
   // The new document takes over a role when anything changes, so the moved
   // documents become older than it, and stale lists them.
@@ -336,5 +336,17 @@ export function planSupersede(
   const unreadable = bundle.invalid
     .map((i) => i.path)
     .filter((p) => p.endsWith(".md"));
-  return { old: oldPath, new: newPath, changes, review, requests, unreadable };
+  const waiting = inherited
+    .filter((i) => i.key === "blocks")
+    .map((i) => i.to.slice(1))
+    .filter((p) => !review.includes(p));
+  return {
+    old: oldPath,
+    new: newPath,
+    changes,
+    review,
+    waiting,
+    requests,
+    unreadable,
+  };
 }

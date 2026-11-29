@@ -288,7 +288,7 @@ adaptrace supersede decisions/auth-provider.md decisions/auth-provider-y.md
 
 - It writes `supersedes` in the new Decision, which takes over the requirements the old Decision satisfied and its other dependencies
 - It marks the old Decision with `status: deprecated`
-- It moves the documents that pointed to the old Decision to the new one, and lists them under "To review"
+- It moves the documents that pointed to the old Decision to the new one, and lists them under "To review". Work that now waits for the new Decision is listed under "Now waiting for"
 
 At first it only shows the changes. Check them, then run it again with `--write` to write them.
 

@@ -169,9 +169,14 @@ test("supersede with one new document for two old ones writes it once", async ()
   expect(io.out()).toContain("Nothing to change.");
 });
 
-test("supersede takes over blocks, and blocks alone is not a review", async () => {
+test("supersede takes over blocks and lists what now waits for the new one", async () => {
   const dir = await copy();
-  capture();
+  // A task that blocks the old decision is moved and listed for review.
+  await writeFile(
+    join(dir, "tasks/survey.md"),
+    "---\ntype: Task\ntitle: Survey\nblocks: /decisions/gate.md\ngenerated: { by: human:sato, at: 2026-11-05T10:00:00+09:00 }\n---\n\n# Survey\n",
+  );
+  const first = capture();
   expect(
     await run([
       "supersede",
@@ -184,6 +189,11 @@ test("supersede takes over blocks, and blocks alone is not a review", async () =
   ).toBe(0);
   expect(await read(dir, "decisions/sms.md")).toContain(
     "blocks: /tasks/setup.md\nsupersedes: /decisions/gate.md\n",
+  );
+  expect(first.out()).toMatch(/To review: [^\n]*\n {2}tasks\/survey.md\n/);
+  expect(first.out()).toMatch(/Now waiting for [^\n]*\n {2}tasks\/setup.md$/);
+  expect(await read(dir, "tasks/survey.md")).toContain(
+    "blocks: /decisions/sms.md\n",
   );
   mock.restore();
   const io = capture();
@@ -199,6 +209,7 @@ test("supersede takes over blocks, and blocks alone is not a review", async () =
   const json = JSON.parse(io.out());
   expect(json.changes).toEqual([]);
   expect(json.review).toEqual([]);
+  expect(json.waiting).toEqual([]);
 });
 
 test("supersede --format json lists the changes", async () => {

@@ -1324,6 +1324,7 @@ export function supersedeToJson(result: SupersedeResult) {
       diff: result.diffs[n] ?? "",
     })),
     review: plan.review,
+    waiting: plan.waiting,
     requests: plan.requests,
     unreadable: plan.unreadable,
     newIssues: result.newIssues,
@@ -1351,7 +1352,7 @@ export function formatSupersede(
   const lines =
     all === 0
       ? [
-          `${plan.new} already supersedes ${plan.old}, and no live document depends on, is derived from, satisfies or is blocked by ${plan.old}. Nothing to change.`,
+          `${plan.new} already supersedes ${plan.old}, and no live document depends on, is derived from, satisfies or blocks ${plan.old}. Nothing to change.`,
           "",
         ]
       : [`${plan.new} supersedes ${plan.old}  (${state})`, ""];
@@ -1393,6 +1394,13 @@ export function formatSupersede(
     lines.push(
       `To review: written for ${plan.old}, now pointing at ${plan.new}. Update each, or mark the work no longer needed as deprecated`,
       ...plan.review.map((p) => `  ${p}`),
+      "",
+    );
+  }
+  if (plan.waiting.length > 0) {
+    lines.push(
+      `Now waiting for ${plan.new}, as they waited for ${plan.old} (blocks; stale does not list them). Check that they are still needed`,
+      ...plan.waiting.map((p) => `  ${p}`),
       "",
     );
   }
