@@ -77,7 +77,7 @@ check(
   "the draft keeps its title and its agenda",
 );
 // Only decisions under 決まったこと: not the concern or the wish.
-const decided = /## 決まったこと\s*\n([\s\S]*?)(?=\n## |$)/.exec(
+const decided = /^## 決まったこと[ \t]*\n((?:(?!## ).*\n?)*)/m.exec(
   meeting?.text ?? "",
 )?.[1];
 check(
