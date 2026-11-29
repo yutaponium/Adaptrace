@@ -175,7 +175,10 @@ test("the CLI: text, --llm, --write, and the customer's view", async () => {
 
     // The customer's view leaves out the documents each request changes.
     expect(await run([...args, "--audience", "customer"])).toBe(0);
-    const customer = String(log.mock.calls[1]?.[0]);
+    expect(JSON.parse(String(log.mock.calls[1]?.[0])).writeError).toContain(
+      "already exists",
+    );
+    const customer = String(log.mock.calls[2]?.[0]);
     expect(customer).not.toContain("changes requirements/mfa.md");
     expect(customer).toContain("Internal analysis is left out");
     const error = spyOn(console, "error").mockImplementation(() => {});

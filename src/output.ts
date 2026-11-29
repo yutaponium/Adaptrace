@@ -1137,6 +1137,8 @@ export function formatMeeting(
     for (const i of d.newIssues) {
       lines.push(`${bullet}${i.severity} ${i.file}  ${words(i.message)}`);
     }
+  } else if (result.exists) {
+    lines.push(`${bullet}${words(result.exists)}`);
   }
   lines.push(
     "",

@@ -1072,7 +1072,7 @@ export async function run(args: string[]): Promise<number> {
       if (values.title !== undefined && values.title.trim() === "") {
         throw new UsageError("--title must not be empty");
       }
-      if (values.title !== undefined && /[\r\n]/.test(values.title)) {
+      if (values.title !== undefined && /[\r\n]/.test(values.title.trim())) {
         throw new UsageError("--title must be one line");
       }
       if (
@@ -1094,22 +1094,6 @@ export async function run(args: string[]): Promise<number> {
       const timeout = parseTimeout(values.timeout);
       const jobs = parseJobs(values.jobs);
       const bundle = await openBundle(bundleDir);
-      // A taken path refuses --write: say so before any LLM call.
-      if (
-        values.write &&
-        meetingDate !== undefined &&
-        meetingName !== undefined
-      ) {
-        const target =
-          `meetings/${meetingDate}-${meetingName}.md`.toLowerCase();
-        if ([...bundle.files].some((f) => f.toLowerCase() === target)) {
-          // Not a usage error: the same exit 1 as a write that is refused.
-          console.error(
-            `adaptrace: meetings/${meetingDate}-${meetingName}.md already exists; give another --date or --name, and replace the old one with supersede`,
-          );
-          return 1;
-        }
-      }
       const requests = [...new Set([dir, ...rest])].map((arg) => {
         const found = findConcept(bundle, arg);
         if (found === null) {
@@ -1117,6 +1101,31 @@ export async function run(args: string[]): Promise<number> {
         }
         return found;
       });
+      // The draft's path, if the meeting already has a document there
+      // (any case): its real name, from the bundle.
+      const takenPath =
+        meetingDate !== undefined && meetingName !== undefined
+          ? ([...bundle.files].find(
+              (f) =>
+                f.toLowerCase() ===
+                `meetings/${meetingDate}-${meetingName}.md`.toLowerCase(),
+            ) ?? null)
+          : null;
+      const takenMessage =
+        takenPath === null
+          ? null
+          : `${takenPath} already exists; if it is the same meeting, use it; otherwise give another --date or --name (a moved meeting gets a new draft that supersedes the old one)`;
+      // A taken path refuses --write: say so before any LLM call.
+      if (values.write && takenMessage !== null) {
+        if (format === "json") {
+          console.log(
+            JSON.stringify({ draft: null, writeError: takenMessage }, null, 2),
+          );
+        } else {
+          console.error(`adaptrace: ${takenMessage}`);
+        }
+        return 1;
+      }
       const graph = buildGraph(bundle);
       // The full plan is for judging; what is shown, written or given to
       // the LLM for the invitation is the view (ADR-025).
@@ -1171,12 +1180,8 @@ export async function run(args: string[]): Promise<number> {
       // The same meeting already has a document: not a second one. A
       // meeting moved to another day or renamed gets a new draft, and the
       // old one is replaced with supersede.
-      let exists: string | null = null;
-      if (meetingDate !== undefined && meetingName !== undefined) {
-        if (taken.has(draft.path.toLowerCase())) {
-          exists = `${draft.path} already exists; give another --date or --name, and replace the old one with supersede`;
-        }
-      } else {
+      const exists = takenMessage;
+      if (meetingDate === undefined || meetingName === undefined) {
         // Never over an existing file, in any case: -2, -3, ...
         for (let n = 2; taken.has(draft.path.toLowerCase()); n++) {
           draft = {
@@ -1185,9 +1190,13 @@ export async function run(args: string[]): Promise<number> {
           };
         }
       }
-      const proposal = proposeFiles(bundle, [
-        { path: draft.path, before: "", text: draft.text },
-      ]).proposals[0];
+      // No diff against a taken path: the draft would not be written there.
+      const proposal =
+        exists === null
+          ? proposeFiles(bundle, [
+              { path: draft.path, before: "", text: draft.text },
+            ]).proposals[0]
+          : undefined;
       // A preview only warns: nothing is written, so nothing failed.
       let writeError: string | null = values.write ? exists : null;
       if (values.write && proposal && exists === null) {
