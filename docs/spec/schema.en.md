@@ -567,7 +567,11 @@ For change requests to discuss together, shows material for preparing the meetin
   - In an internal meeting, the verdict for each pair (the same as `conflicts --llm`) and the points to decide in the discussion are added to the agenda
   - In a meeting with the customer, pairs are not judged, because the judgment material includes internal discussion. The LLM lists the points for the customer to decide in the text, based only on the bodies of the change requests
 - Change requests with a settled `state` or with `status: deprecated` can also be given. In that case, this is noted
-- It shows a `Meeting` draft. It points to the change requests with `depends_on` and has `status: draft`. The path is `meetings/<date>-<first change request>-<audience>.md`. If the same path exists, `-2`, `-3` and so on are appended. It is created as a new file only with `--write`
+- It shows a `Meeting` draft. It points to the change requests with `depends_on` and has `status: draft`. It is created as a new file only with `--write` ([ADR-056](../../.adaptrace/decisions/adr-056-meeting-path.md))
+  - `--write` needs `--date <the day planned>` and `--name <the meeting's name>`. The path is `meetings/<day>-<name>.md`, the same form as the minutes, so taking in the minutes can find the draft of the same meeting
+  - `--date` is a real day such as `2026-12-02`. `--name` is lowercase letters, digits and `-`. `--title` gives the title (for example, 「顧客A様B部会定例」). Without it, the title is the display names of the change requests and the `audience`
+  - If the path already exists, nothing is written and the exit code is 1, so that one meeting does not get two documents. To change the day or the name, create a new draft and replace the old one with `supersede`
+  - Without `--write`, `--date` and `--name` may be left out. The path is then `meetings/<today>-<first change request>-<audience>.md`
 - The exit code is 1 when the LLM failed or the draft could not be written. Otherwise it is 0
 - The same change request given in different forms is treated as one. Draft path collisions are checked without regard to case
 - `--format` is `text` (default), `markdown` or `json`. In `markdown`, document and LLM text is escaped, and the invitation text is shown in a code block

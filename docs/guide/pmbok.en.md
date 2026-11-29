@@ -340,7 +340,7 @@ role: Client's point of contact
 
 - The material for a meeting with the customer does not include the details of the internal discussion (affected documents, overlaps, baselines, and the names of the documents each person owns)
 - With `--llm "claude -p"`, it also creates the points the discussion needs to decide, and a draft invitation
-- With `--write`, it creates a `Meeting` draft in `meetings/`. After the meeting, give the minutes to `extract` to draft a `Decision` for the direction
+- With `--write`, it creates a `Meeting` draft in `meetings/`. Give the day the meeting is planned for and the meeting's name, as in `--date 2026-12-02 --name a-corp-b-weekly --title "Customer A, B division weekly"`. A tentative day and name are fine. To change them, create a new draft and replace the old one with `supersede`. After the meeting, give the minutes to `extract` to draft a `Decision` for the direction
 - Adaptrace does not schedule meetings or send invitations. It does not store contact details in the bundle either
 
 ### List the affected documents

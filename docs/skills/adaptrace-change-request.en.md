@@ -201,6 +201,8 @@ If there are overlapping pairs, ask whether to prepare a discussion meeting. If 
 1. Start with an internal meeting: `adaptrace meeting <this change request> <overlapping change request>... --audience internal`
 2. Show the user the candidate participants, the agenda and the `Meeting` draft. If anyone is marked as needing confirmation before being invited, tell the user
 3. Ask whether to save the draft as a file, and after approval run the command with `--write`. Treat it as approval only when the user clearly answers "save it as a file". If the user answers "whatever you recommend" or "up to you", show the recommendation and the reason, and ask again
+   - `--write` needs the day the meeting is planned for (`--date 2026-12-02`) and the meeting's name (`--name`). Ask the user. Write the name in lowercase letters, digits and `-` (example: `a-corp-b-weekly`). Pass a Japanese name (example: 「顧客A様B部会定例」) to `--title`. A tentative day and name are fine. To change them later, create a new draft and replace the old one with the skill `adaptrace-supersede`.
+   - Taking in minutes (the skill `adaptrace-minutes`) looks for the draft of the same meeting at `meetings/<meeting day>-<meeting name>.md`.
 4. `--write` creates only the `Meeting` draft file. Next, show the following as a diff and write it after approval
    - Add a link to the draft to the `index.md` of the directory where the draft was placed (`meetings/` by default). If the directory is new, create its `index.md` and add a link to it in the root `index.md` too
    - Ask whether to record in `log.md` that the meeting draft was created

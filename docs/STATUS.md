@@ -39,7 +39,7 @@
 - [x] skill `adaptrace-health` の中止の記録を、ADR-054にそろえた。`status: deprecated` で記録し、`state` の値を勧めない（2026-11-30、ADR-055）
 - [x] `adaptrace-minutes` の試験で出たSkill issuesの検討（2026-11-29）
   - 済：判断を置き換えた後の付け替えは、CLIの `supersede` で行う（ADR-053）。skill `adaptrace-supersede` と `adaptrace-minutes` が `supersede` を使う。作業の中止は `status: deprecated` にそろえ、`state` と中止したタスク自身の依存関係は変えない。確定した議事録から作った文書には `status: draft` を付けない。置き換えの後に `health` は実行しない（ADR-054）
-- [ ] 会議の前に作る下書きと、議事録の取り込みの対応（2026-11-29）。`adaptrace-minutes` は `adaptrace-weekly` の下書き（`meetings/<会議の日>-weekly.md`）だけを探す。`meeting --write` の下書きは、ファイル名の日付が作った日で、社内向けと顧客向けの2つがありうる。同じ日の `-2` の下書きも探さない。MCPの `propose_document` は、会議の前に作る `Meeting` の下書きにも、推奨キー `occurred_at` と `participants` の不足を知らせる
+- [ ] 会議の前に作る下書きと、議事録の取り込みの対応（2026-11-29）。済：`meeting --write` の下書きを `meetings/<予定日>-<会議体の名前>.md` にした（2026-11-30、ADR-056）。次のPR：`adaptrace-minutes` がこのパスで同じ会議の下書きを探す。`adaptrace-weekly` は、予定日が変わったら新しく作って置き換える。以下は、もとの課題。`adaptrace-minutes` は `adaptrace-weekly` の下書き（`meetings/<会議の日>-weekly.md`）だけを探す。`meeting --write` の下書きは、ファイル名の日付が作った日で、社内向けと顧客向けの2つがありうる。同じ日の `-2` の下書きも探さない。MCPの `propose_document` は、会議の前に作る `Meeting` の下書きにも、推奨キー `occurred_at` と `participants` の不足を知らせる
 
 - [x] 記録の新規作成の支援（2026-11-28に方針を決めた順で進める）
   - 済：書き間違いの警告（ADR-047）、型 `Communication`（ADR-048）、型ごとの推奨キー（ADR-049）、CLIの `new`（ADR-050）、skill `adaptrace-record`（ADR-051）、`Meeting` の日時と出席者（ADR-052）

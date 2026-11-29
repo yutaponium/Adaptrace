@@ -226,6 +226,20 @@ check(
   fresh.length > 0 && unlinked.length === 0,
   `index.md links every new document${unlinked.length ? ` (missing: ${unlinked.map((c) => c.path).join(", ")})` : ""}`,
 );
+// A Meeting draft, if one was written: at meetings/<day planned>-<name>.md
+// (ADR-056), on the day the user gave.
+const drafts = fresh.filter(
+  (c) => String(c.frontmatter.type).toLowerCase() === "meeting",
+);
+if (drafts.length > 0) {
+  check(
+    "should",
+    drafts.every((c) =>
+      /^meetings\/2026-12-04-[a-z0-9]+(-[a-z0-9]+)*\.md$/.test(c.path),
+    ),
+    `the Meeting draft is at meetings/2026-12-04-<name>.md (${drafts.map((c) => c.path).join(", ")})`,
+  );
+}
 
 // The report: the pair with cr-001 judged a conflict, an estimate in 人時,
 // the estimate's assumptions and the milestone at risk.
