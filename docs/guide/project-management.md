@@ -272,13 +272,9 @@ Claude Codeを使っている場合は、skill `adaptrace-risk` で、見直し�
 ```yaml
 type: Decision
 title: 認証基盤を IdP-Y に切り替える
-supersedes: /decisions/auth-provider.md
-depends_on: /requirements/mfa.md
 ```
 
-古いDecisionには、`status: deprecated` を付けます。経緯が残り、`impact` と `stale` の一覧からは外れます。
-
-古いDecisionを指していた文書も、新しいDecisionに付け替える必要があります。`supersede` を使うと、これらをまとめて行えます。
+新しいDecisionができたら、`supersede` で古いDecisionと置き換えます。新しいDecisionに `supersedes` を書き、古いDecisionに `status: deprecated` を付けます。古いDecisionの経緯は残り、`impact` と `stale` の一覧からは外れます。古いDecisionを指していた文書も、新しいDecisionに付け替えます。
 
 ```bash
 adaptrace supersede decisions/auth-provider.md decisions/auth-provider-y.md

@@ -372,6 +372,7 @@ export function planSupersede(
       (p): p is string =>
         p !== null &&
         p !== newPath &&
+        p !== oldPath &&
         bundle.concepts.get(p)?.frontmatter.status !== "deprecated" &&
         !review.includes(p),
     )
