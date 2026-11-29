@@ -28,7 +28,7 @@
 - `sync --resolve <タスク>=<側>` で、Backlog.mdとの衝突をタスクごとにそろえられるようにした（2026-11-26）。Backlog.mdとの同期を支援するskill `adaptrace-sync` を追加した。衝突などの扱いを利用者と決めてから書き込む（2026-11-26、ADR-045）。Backlog.mdでアーカイブされたタスクを、`sync` が `archived` として知らせ、問題として扱わないようにした（2026-11-26、ADR-046）
 - v1.1.0をリリースした。skill 4つ（`adaptrace-change-decision`、`adaptrace-milestone`、`adaptrace-risk`、`adaptrace-sync`）と、`coverage` を加えた（2026-11-26）
 - 記録の新規作成の支援を始めた。`validate` が、依存関係のキーと型の書き間違いを、既知の名前を示して警告するようにした（`key-spelling`、`type-spelling` の拡張。2026-11-28、ADR-047）。会議以外のやり取りを記録する型 `Communication` と、キー `occurred_at`、`channel`、`participants` を追加した（2026-11-28、ADR-048）。型ごとの推奨キーを決め、`propose_document` が新しい文書にないキーを知らせるようにした。`validate` は調べない（2026-11-28、ADR-049）。新しい文書を作るCLIの `new` を追加した。`propose_document` と同じ処理で作り、エラーがあれば書き込まない（2026-11-28、ADR-050）。やり取りを記録するskill `adaptrace-record` を追加した（2026-11-29、ADR-051）。`adaptrace-minutes` が、議事録の `Meeting` に日時と出席者を書くようにした。会議の前に作る下書きには書かない（2026-11-29、ADR-052）
-- 判断の置き換えを簡単にしている。CLIの `supersede` が、古い判断を指していた文書を新しい判断に機械的に付け替え、古い判断を `deprecated` にする。要らなくなった作業は、見直しの中で中止する（2026-11-30、ADR-053）。skillの手順の変更は、次のPRで行う
+- 判断の置き換えを簡単にしている。CLIの `supersede` が、古い判断を指していた文書を新しい判断に機械的に付け替え、古い判断を `deprecated` にする。要らなくなった作業は、見直しの中で中止する（2026-11-30、ADR-053）。skill `adaptrace-supersede` と `adaptrace-minutes` がこれを使い、作業の中止を `status: deprecated` にそろえた（2026-11-30、ADR-054）
 
 ## 次にやること
 
@@ -36,11 +36,9 @@
   - 済：既存のファイルの取り込み（`adaptrace-adopt`、ADR-026）、変更要求の受付（`adaptrace-change-request`、ADR-027）、見直しの実施（`adaptrace-review`、ADR-028）、定例の会議の準備（`adaptrace-weekly`、ADR-030）、議事録の取り込み（`adaptrace-minutes`、ADR-031）、判断の置き換え（`adaptrace-supersede`、ADR-032）、バンドルのヘルスチェック（`health` とskill `adaptrace-health`、ADR-033、ADR-034）、変更要求の判断の記録（`adaptrace-change-decision`、ADR-039）、マイルストーンの判定（`coverage` とskill `adaptrace-milestone`、ADR-040、ADR-041）、リスクの見直し（`adaptrace-risk`、ADR-043）、Backlog.mdとの同期（`sync --resolve <タスク>=<側>` とskill `adaptrace-sync`、ADR-045）、やり取りの記録（`adaptrace-record`、ADR-051）
   - `state` を書き換えるskillは、`state` の値の一覧が未確定なので、バンドルで使っている値にそろえる（`adaptrace-change-request` と同じ方針）
 
-- [ ] `adaptrace-minutes` の試験で出たSkill issuesの検討（2026-11-29）
-  - 済：判断を置き換えた後の付け替えは、CLIの `supersede` で行う（ADR-053）
-  - 次のPR：`adaptrace-supersede` と `adaptrace-minutes` が `supersede` を使う。文書ごとに扱いを尋ねる手順をやめる。新しい判断が古い判断の要件を満たしているかを、LLMの判断として参考に示す。作業の中止は `status: deprecated` にそろえ、`state` は変えない。中止したタスク自身の `depends_on` をどうするかは未確定。確認では、依存関係をキーの名前でなく文で示す
-  - 確認済みの議事録で、`status: draft` を勧めるか
-  - 判断を置き換えた後に、`health` を実行するか。付け替え漏れは `supersede` でなくなったが、`changes` で古い判断を指す変更要求は残る
+- [ ] skill `adaptrace-health` の中止の記録を、ADR-054にそろえるか（2026-11-30）。今は、中止を表す `state` の値（`cancelled` など）があれば、`status: deprecated` の代わりに使うよう勧める
+- [x] `adaptrace-minutes` の試験で出たSkill issuesの検討（2026-11-29）
+  - 済：判断を置き換えた後の付け替えは、CLIの `supersede` で行う（ADR-053）。skill `adaptrace-supersede` と `adaptrace-minutes` が `supersede` を使う。作業の中止は `status: deprecated` にそろえ、`state` と中止したタスク自身の依存関係は変えない。確定した議事録から作った文書には `status: draft` を付けない。置き換えの後に `health` は実行しない（ADR-054）
 - [ ] 会議の前に作る下書きと、議事録の取り込みの対応（2026-11-29）。`adaptrace-minutes` は `adaptrace-weekly` の下書き（`meetings/<会議の日>-weekly.md`）だけを探す。`meeting --write` の下書きは、ファイル名の日付が作った日で、社内向けと顧客向けの2つがありうる。同じ日の `-2` の下書きも探さない。MCPの `propose_document` は、会議の前に作る `Meeting` の下書きにも、推奨キー `occurred_at` と `participants` の不足を知らせる
 
 - [x] 記録の新規作成の支援（2026-11-28に方針を決めた順で進める）

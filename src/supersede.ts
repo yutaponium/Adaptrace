@@ -1,6 +1,7 @@
 import type { Bundle } from "./bundle";
 import { DELIMITER, editFrontmatter, parseDocument } from "./frontmatter";
 import { conceptAt, dependencyTargets } from "./graph";
+import { contentDate, verifiedRange } from "./history";
 import { resolvePath } from "./links";
 
 // The keys moved from the old document to the new one in the documents
@@ -40,6 +41,8 @@ export interface SupersedeChange {
   dropped: { key: string; from: string }[];
   addedSupersedes: boolean;
   deprecated: boolean;
+  // The new generated.at, when it changes (the new document only).
+  stamped: string | null;
 }
 
 export interface SupersedePlan {
@@ -52,6 +55,9 @@ export interface SupersedePlan {
   // Live documents that already block the new one, while the old one is
   // not yet deprecated: moved by an earlier run, or written for the new one.
   blocking: string[];
+  // Moved documents updated or verified at or after the time written in the
+  // new one: not older than it, so stale does not list them.
+  newer: string[];
   // Documents the new one now blocks, taken over from the old one: they may
   // be work for the old one only. stale does not show them.
   waiting: string[];
@@ -74,7 +80,8 @@ function edit(
   set: Record<string, unknown>,
   unset: string[] = [],
 ): string | null {
-  const text = editFrontmatter(before, set, unset);
+  // New keys above generated, as the skills write them.
+  const text = editFrontmatter(before, set, unset, undefined, "generated");
   // A key written another way ("depends_on": ...) is not edited but added
   // again; the YAML parser keeps the last, so count the lines.
   const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
@@ -128,7 +135,8 @@ export function planSupersede(
   oldPath: string,
   newPath: string,
   read: (path: string) => string,
-  stamp: { by: string; at: string },
+  // given: the time came from --at, not the clock.
+  stamp: { by: string; at: string; given?: boolean },
 ): SupersedePlan | { error: string } {
   if (oldPath === newPath) {
     return { error: "the old and the new document are the same" };
@@ -146,6 +154,44 @@ export function planSupersede(
       error: `supersedes in ${newPath} is not a path or a list of paths; fix it first`,
     };
   }
+  // Not back in time: the moved documents must end up older than it.
+  // Read as stale reads it: a full datetime with an offset, or none.
+  const dated = contentDate(newDoc);
+  const current = dated?.raw;
+  const source = dated?.source ?? "generated.at";
+  let at = stamp.at;
+  // Far ahead of the clock: no time to write can be later, so the date
+  // itself must be fixed, with or without --at.
+  if (
+    typeof current === "string" &&
+    new Date(current).getTime() > Date.now() + 10 * 60 * 1000
+  ) {
+    return {
+      error: `${newPath}'s ${source} (${current}) is in the future; fix it first`,
+    };
+  }
+  const ahead =
+    typeof current === "string"
+      ? new Date(current).getTime() - new Date(at).getTime()
+      : 0;
+  // Without --at, a clock a few minutes fast that wrote it is no error.
+  // Measured from the clock, as the check above, not from `at` (whole
+  // seconds), so the two agree.
+  if (!stamp.given && typeof current === "string" && ahead > 0) {
+    if (new Date(current).getTime() <= Date.now() + 10 * 60 * 1000) {
+      at = current;
+    }
+  }
+  if (
+    typeof current === "string" &&
+    new Date(at).getTime() < new Date(current).getTime()
+  ) {
+    return {
+      error: stamp.given
+        ? `the time to write (${at}) is before ${newPath}'s ${source} (${current}); give a later --at`
+        : `${newPath}'s ${source} (${current}) is in the future; fix it first`,
+    };
+  }
   for (const key of RELINKED_KEYS) {
     if (dependencyTargets(newDoc.frontmatter[key]) === null) {
       return {
@@ -156,6 +202,7 @@ export function planSupersede(
   const newValue = `/${newPath}`;
   const changes: SupersedeChange[] = [];
   const review: string[] = [];
+  const newer: string[] = [];
   const requests: string[] = [];
   // Documents whose frontmatter could not be edited safely.
   const unsafe: string[] = [];
@@ -302,8 +349,18 @@ export function planSupersede(
       dropped: [],
       addedSupersedes: false,
       deprecated: false,
+      stamped: null,
     });
     review.push(doc.path);
+    // Moved through a key that marks it for review, yet not older.
+    const propagates = relinked.some((r) => r.key !== "blocks");
+    const last = Math.max(
+      contentDate(doc)?.at.getTime() ?? 0,
+      verifiedRange(doc)?.latest.at.getTime() ?? 0,
+    );
+    if (propagates && last >= new Date(at).getTime()) {
+      newer.push(doc.path);
+    }
   }
   // The new document takes over a role when anything changes, so the moved
   // documents become older than it, and stale lists them.
@@ -319,11 +376,20 @@ export function planSupersede(
         ? (fm.generated as Record<string, unknown>)
         : {};
     const by = typeof generated.by === "string" ? generated.by : stamp.by;
-    set.generated = { ...generated, by, at: stamp.at };
+    // The same instant written with another offset keeps its spelling, if
+    // it is one stale reads (a full datetime with an offset).
+    const sameInstant =
+      dated?.source === "generated.at" &&
+      dated.at.getTime() === new Date(at).getTime();
+    // Unchanged: left as written, not reflowed.
+    if (!(sameInstant && typeof generated.by === "string")) {
+      set.generated = { ...generated, by, at: sameInstant ? generated.at : at };
+    }
     const before = read(newPath);
     const text = edit(before, set, unset);
     if (text === null) unsafe.unshift(newPath);
-    else {
+    // Nothing to change in it after all (the same time, nothing taken over).
+    else if (text !== before) {
       changes.unshift({
         path: newPath,
         before,
@@ -334,6 +400,8 @@ export function planSupersede(
         dropped,
         addedSupersedes,
         deprecated: false,
+        // The same instant written with another offset is no change.
+        stamped: sameInstant ? null : at,
       });
     }
   }
@@ -353,6 +421,7 @@ export function planSupersede(
       dropped: [],
       addedSupersedes: false,
       deprecated: true,
+      stamped: null,
     });
   }
   if (unsafe.length > 0) {
@@ -396,6 +465,7 @@ export function planSupersede(
     new: newPath,
     changes,
     review,
+    newer,
     blocking,
     waiting,
     requests,

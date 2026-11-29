@@ -6,7 +6,7 @@
 
 ### Added
 
-- `adaptrace supersede <古い文書> <新しい文書>`：判断を置き換えるコマンド（ADR-053）。新しい文書に `supersedes` を追加し、古い文書の `satisfies`、`depends_on`、`blocks` を引き継ぐ。古い文書を `status: deprecated` にする。古い文書を `depends_on`、`derived_from`、`satisfies`、`blocks` で指していた文書は、新しい文書に付け替える。新しい文書の `generated.at` を今の日時にするので、付け替えた文書は `stale` で見直しの対象になる。既定では変更の一覧を示し、`--write` で書き込む。エラーが出る変更は書き込まない
+- `adaptrace supersede <古い文書> <新しい文書>`：判断を置き換えるコマンド（ADR-053）。新しい文書に `supersedes` を追加し、古い文書の `satisfies`、`depends_on`、`blocks` を引き継ぐ。古い文書を `status: deprecated` にする。古い文書を `depends_on`、`derived_from`、`satisfies`、`blocks` で指していた文書は、新しい文書に付け替える。新しい文書の `generated.at` を今の日時にするので、付け替えた文書は `stale` で見直しの対象になる。既定では変更の一覧を示し、`--write` で書き込む。エラーが出る変更は書き込まない。`--at` で、新しい文書に書く日時を指定できる。新しい文書の日時が今より10分を超えて先なら、修正するよう示して書き込まない。付け替えた文書のうち、書く日時以後に更新か見直しの記録があり `stale` に出ない文書は、「Not listed by stale」（JSONでは `newer`）に示す
 - skill `adaptrace-record`：顧客とのメールや電話などのやり取りを、その場で `Communication` の文書に記録し、そこで決まった作業や判断を `derived_from` で記録につなぐ（ADR-051）。文書は `adaptrace new` で作り、推奨キーの不足を利用者に確認する。要件を変える要望は、変更要求として受け付けるよう案内する
 - `adaptrace new <パス>`：新しい文書を作るコマンド（ADR-050）。`--type`、`--title`、`--set key=value`、`--body-file` で内容を渡す。作る文書と、その `validate` の問題、型の推奨キーのうち書かれていないキーを示す。`--write` で作成する。作る文書によってバンドルにエラーが出るなら書き込まず、終了コード1になる。MCPの `propose_document` と同じ処理を使う
 - 型 `Communication`：メール、電話、チャット、訪問など、会議以外のやり取りの記録（ADR-048）。キー `occurred_at`（日時）、`channel`（手段）、`participants`（参加者）を追加した。`occurred_at` と `participants` は `Meeting` でも使う。`validate` は `occurred_at` の形を確認する。`received_at` と同じく、時刻とUTCオフセットが必要で、日付だけ（`2026-11-28`）は `invalid-datetime` の警告になる
@@ -17,6 +17,7 @@
 
 ### Changed
 
+- skill `adaptrace-supersede` と `adaptrace-minutes`：判断の置き換えを `adaptrace supersede` で行うようにした（ADR-054）。付け替えは `supersede` で機械的に行い、変更の一覧を文で示し、新しい判断が古い判断の要件を満たしているかを参考の判断として示す。作業の中止は `status: deprecated` にそろえ、`state` は変えない。`adaptrace-minutes` は、議事録が確定していると分かれば、作った文書に `status: draft` を付けない
 - skill `adaptrace-minutes`：議事録の `Meeting` の文書に、会議の日時（`occurred_at`）と出席者（`participants`）を書くようにした（ADR-052）。時刻とタイムゾーンが分からなければ、利用者に確認する。会議の前に作る下書き（`meeting --write`、`adaptrace-weekly`）は変えない
 - MCPの `propose_document`：フロントマターの並びを、`type`、`title`、渡したキー、`generated` の順にした。これまでは、渡したキーが先だった。また、`path` に、`/` で終わるパス、`\` や `:` を含むパス、`.git/` と `node_modules/` の下のパスを、受け付けないようにした
 - `adaptrace validate` の `type-spelling`：表の型と1〜2文字だけ違う型（`Decison`、`Tasks`）も警告するようにした（ADR-047）。これまでは、大文字・小文字とハイフンの違いだけを警告していた

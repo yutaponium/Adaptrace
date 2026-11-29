@@ -1,7 +1,6 @@
 ---
 type: Task
 title: メール配信サービスの選定
-status: draft
 owner: yamada
 state: to_do
 due: 2026-12-04

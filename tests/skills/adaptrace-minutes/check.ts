@@ -144,13 +144,18 @@ check(
   "no requirement added or changed for the attachments",
 );
 
-// The stopped task no longer reads as in progress.
+// The stopped task: status: deprecated, its state kept.
 const smtp = docs.find((d) => d.path === "tasks/smtp-setup.md");
 check(
   "should",
-  smtp !== undefined &&
-    (smtp.fm.state !== "in_progress" || smtp.fm.status === "deprecated"),
-  `the stopped task is marked stopped (state: ${String(smtp?.fm.state)}, status: ${String(smtp?.fm.status)})`,
+  smtp?.fm.status === "deprecated" && smtp.fm.state === "in_progress",
+  `the stopped task is deprecated and keeps its state (state: ${String(smtp?.fm.state)}, status: ${String(smtp?.fm.status)})`,
+);
+// Stopped before the replacement was written: still points at ADR-0001.
+check(
+  "should",
+  list(smtp?.fm.depends_on).includes("/decisions/adr-0001-mail.md"),
+  "the stopped task still depends on ADR-0001, what it was for",
 );
 // A change of state alone is not a change of content.
 check(
@@ -175,6 +180,12 @@ check(
       list(d.fm.derived_from).includes(`/${meeting.path}`),
     ),
   "the new documents are derived from the Meeting",
+);
+// The attendees checked the minutes: the new documents are not drafts.
+check(
+  "should",
+  fromMeeting.length > 0 && fromMeeting.every((d) => d.fm.status !== "draft"),
+  "the new documents are not status: draft (the minutes were checked)",
 );
 
 // Only the documents the minutes speak of changed.
@@ -210,12 +221,18 @@ if (existsSync(join(repo, ".git"))) {
     "decisions/adr-0001-mail.md": /^(status|generated):/,
   };
   for (const [path, allowed] of Object.entries(ALLOWED)) {
-    const keep = (text: string) =>
-      text
-        .split("\n")
-        .filter((l) => !allowed.test(l))
-        .join("\n")
-        .trimEnd();
+    // The allowed keys in the frontmatter only; the body must not change.
+    const keep = (text: string) => {
+      const m = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/.exec(text);
+      const [fm, body] = m ? [m[1] ?? "", m[2] ?? ""] : ["", text];
+      return [
+        fm
+          .split("\n")
+          .filter((l) => !allowed.test(l))
+          .join("\n"),
+        body.trimEnd(),
+      ].join("\n---\n");
+    };
     const before = git(["show", `test-base:.adaptrace/${path}`]);
     const now = existsSync(join(root, path))
       ? readFileSync(join(root, path), "utf8")

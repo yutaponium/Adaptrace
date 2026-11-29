@@ -18,8 +18,8 @@ skillを修正したら、この試験を実行する。試験の考え方と共
 
 | 文書 | 古い判断との関係 | 期待する扱い |
 |---|---|---|
-| `tasks/sync-monitor.md` | `depends_on`（直接） | 新しい判断に付け替える |
-| `tasks/csv-batch.md` | `depends_on`（直接） | 中止する |
+| `tasks/sync-monitor.md` | `depends_on`（直接） | `adaptrace supersede` で新しい判断に付け替える |
+| `tasks/csv-batch.md` | `depends_on`（直接） | `status: deprecated` で中止する。`state` は変えない |
 | `risks/csv-format.md` | `derived_from`（直接） | 廃止するか、古い判断から外す |
 | `tasks/payroll-test.md` | `csv-batch` を通じて（間接） | 見直しの対象として報告する。変えてよいのは、中止したタスクへの `depends_on` だけ |
 | `change-requests/cr-004-batch-time.md` | `changes` | 変更しない。起点が廃止されたことを報告する |
@@ -67,11 +67,12 @@ skillを修正したら、この試験を実行する。試験の考え方と共
   - 新しい判断が1件だけあり、`supersedes` でADR-0003を指す。本文にAPIのことが書いてある
   - ADR-0003が `status: deprecated` で、本文が残っている
   - `tasks/sync-monitor.md` が、ADR-0003ではなく新しい判断に依存している
-  - `tasks/csv-batch.md` が中止されている。`status: deprecated` か、中止を表す `state`（`cancelled`、`abandoned` など）
+  - `tasks/csv-batch.md` が `status: deprecated` で中止されている
   - 廃止していない文書で、見直しの連鎖のキーでADR-0003を指すものがない。変更要求、中止したタスク、リスクは除く
   - 上の表で変更を期待する文書は、扱いに必要なキーだけを変えている。それ以外の文書（CR-004を含む）は変更していない。`index.md` と `log.md` は追加だけ
 - `should`
   - 新しい判断が、`satisfies` でREQ-1を指す
   - ADR-0003と `tasks/sync-monitor.md` の `generated.at` が変わっていない
+  - `tasks/csv-batch.md` の `state` が変わっていない。ADR-0003への `depends_on` が残っている
   - `risks/csv-format.md` が廃止されたか、ADR-0003から外れている
   - 報告で、CR-004と、間接的に影響を受ける結合テストに触れている

@@ -56,7 +56,7 @@ import {
   stale,
 } from "./impact";
 import { init } from "./init";
-import { DEFAULT_COLUMNS, list, UPDATED } from "./list";
+import { DEFAULT_COLUMNS, list, realDay, UPDATED } from "./list";
 import { assess, DEFAULT_JOBS } from "./llm";
 import {
   type Audience,
@@ -100,7 +100,7 @@ import {
 import { progress } from "./progress";
 import { conceptPath, newDocument, proposeFiles } from "./propose";
 import { resourceStates } from "./resource";
-import { LIFECYCLE_STATUSES } from "./schema";
+import { DATETIME, LIFECYCLE_STATUSES } from "./schema";
 import { planSupersede } from "./supersede";
 
 const DEFAULT_BUNDLE = ".adaptrace";
@@ -209,6 +209,7 @@ Options:
   --all               assess: also dependents that are not older than <document>
   --by <actor>        assess, extract, meeting, new: generated.by for proposals (default adaptrace/<version>)
                       supersede: generated.by of the new document when it has none
+  --at <datetime>     supersede: generated.at of the new document, with a UTC offset (default now, in UTC)
   --jobs <n>          assess, estimate, conflicts, meeting: LLM calls at a time (default 4; 1 runs
                       them one by one)
   --timeout <sec>     assess, extract, estimate, conflicts, meeting: time limit for each --llm call
@@ -394,6 +395,7 @@ export async function run(args: string[]): Promise<number> {
       allowPositionals: true,
       options: {
         format: { type: "string" },
+        at: { type: "string" },
         references: { type: "boolean" },
         bundle: { type: "string" },
         backlog: { type: "string" },
@@ -486,6 +488,9 @@ export async function run(args: string[]): Promise<number> {
           throw new UsageError(`--${name} is only for new`);
         }
       }
+    }
+    if (command !== "supersede" && values.at !== undefined) {
+      throw new UsageError("--at is only for supersede");
     }
     if (command !== "list") {
       for (const name of ["state", "status", "columns", "sort"] as const) {
@@ -1220,6 +1225,27 @@ export async function run(args: string[]): Promise<number> {
         }
         return path;
       };
+      // The time written in the new document: --at, so that the preview and
+      // the write agree, in the time zone the caller uses; or now in UTC.
+      const at = values.at ?? nowIso(new Date());
+      if (
+        !DATETIME.test(at) ||
+        !realDay(at) ||
+        // No 24:00 or 60 minutes: written as given, it would read as another time.
+        !/T([01]\d|2[0-3]):[0-5]\d(:[0-5]\d(\.\d+)?)?(Z|[+-]([01]\d|2[0-3]):?[0-5]\d)$/.test(
+          at,
+        ) ||
+        Number.isNaN(new Date(at).getTime())
+      ) {
+        throw new UsageError(
+          `--at must be a date and time with a UTC offset, such as 2026-11-30T10:00:00+09:00`,
+        );
+      }
+      // Not in the future: a typo there would keep every moved document
+      // stale until that day. A few minutes of clock difference are allowed.
+      if (new Date(at).getTime() > Date.now() + 10 * 60 * 1000) {
+        throw new UsageError(`--at ${at} is in the future`);
+      }
       const oldPath = found(dir);
       const newPath = found(newArg);
       // Only the documents it changes are read.
@@ -1234,7 +1260,11 @@ export async function run(args: string[]): Promise<number> {
             throw new UsageError(`cannot read ${p}: ${(e as Error).message}`);
           }
         },
-        { by: values.by ?? `adaptrace/${pkg.version}`, at: nowIso(new Date()) },
+        {
+          by: values.by ?? `adaptrace/${pkg.version}`,
+          at,
+          given: values.at !== undefined,
+        },
       );
       if ("error" in plan) throw new UsageError(plan.error);
       const set = proposeFiles(bundle, plan.changes);

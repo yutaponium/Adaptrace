@@ -57,12 +57,14 @@ export function serializeDocument(
 // Sets and removes top-level frontmatter keys in a document's text, leaving
 // every other line as it was (comments, blank lines, line endings, a BOM),
 // so a proposed change shows a small diff. `body`, when given, replaces the
-// body after the frontmatter.
+// body after the frontmatter. New keys go at the end, or, when `before`
+// names a key the frontmatter has, just above it.
 export function editFrontmatter(
   text: string,
   set: Record<string, unknown>,
   unset: string[] = [],
   body?: string,
+  before?: string,
 ): string {
   const bom = text.startsWith("\uFEFF") ? "\uFEFF" : "";
   const raw = text.slice(bom.length);
@@ -114,7 +116,11 @@ export function editFrontmatter(
       .split("\n");
   const remaining = new Map(Object.entries(set));
   const out: string[] = [];
+  let insertAt: number | null = null;
   for (const block of blocks) {
+    if (insertAt === null && before !== undefined && block.key === before) {
+      insertAt = out.length;
+    }
     if (block.key !== null && unset.includes(block.key)) continue;
     if (block.key !== null && remaining.has(block.key)) {
       const value = remaining.get(block.key);
@@ -138,13 +144,28 @@ export function editFrontmatter(
   }
   // A new generated or verified is written on one line, `{ by, at }`, as the
   // spec and the guides write them.
+  const added: string[] = [];
   for (const [key, value] of remaining) {
-    out.push(
+    added.push(
       ...(key === "generated" || key === "verified"
         ? (renderFlow(key, value) ?? render(key, value))
         : render(key, value)),
     );
   }
+  // Above the comments written just above that key, which belong to it.
+  if (insertAt !== null) {
+    // Column 0 only: an indented "#" line belongs to the key above. Not
+    // above a comment at the top, which is about the whole frontmatter.
+    let i = insertAt;
+    while (i > 0 && /^#/.test(out[i - 1] ?? "")) i--;
+    if (i > 0) insertAt = i;
+    // The first key (only comments and blank lines above it): not above
+    // type and title, at the end instead.
+    if (out.slice(0, insertAt).every((l) => /^(#|\s*$)/.test(l))) {
+      insertAt = null;
+    }
+  }
+  out.splice(insertAt ?? out.length, 0, ...added);
   return withBody(
     [lines[0] ?? "---", ...out, lines[end] ?? "---"],
     lines.slice(end + 1),

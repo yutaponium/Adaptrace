@@ -84,11 +84,11 @@ test("supersede --write moves the links, takes over the old keys and deprecates 
 type: Decision
 title: Send all notices with Amazon SNS
 state: accepted
-# why it came about
-generated: X
 depends_on: /requirements/notify.md
 satisfies: /requirements/notify.md
 supersedes: /decisions/mail.md
+# why it came about
+generated: X
 ---
 
 # Send all notices with Amazon SNS
@@ -719,4 +719,337 @@ test("supersede refuses an edit that would change another key", async () => {
   expect(io.err()).toContain(
     "cannot change the frontmatter of decisions/sns.md safely",
   );
+});
+
+test("supersede --at writes that time in the new document, the same in the preview", async () => {
+  const dir = await copy();
+  const at = "2026-11-29T10:00:00+09:00";
+  const io = capture();
+  await run([
+    "supersede",
+    "decisions/mail.md",
+    "decisions/sns.md",
+    "--bundle",
+    dir,
+    "--at",
+    at,
+    "--format",
+    "json",
+  ]);
+  expect(JSON.parse(io.out()).changes[0].diff).toContain(`at: ${at}`);
+  mock.restore();
+  capture();
+  await run([
+    "supersede",
+    "decisions/mail.md",
+    "decisions/sns.md",
+    "--bundle",
+    dir,
+    "--at",
+    at,
+    "--write",
+  ]);
+  expect(await read(dir, "decisions/sns.md")).toContain(
+    `generated: { by: human:sato, at: ${at} }`,
+  );
+  mock.restore();
+  const bad = capture();
+  expect(
+    await run([
+      "supersede",
+      "decisions/mail.md",
+      "decisions/sns.md",
+      "--bundle",
+      dir,
+      "--at",
+      "2026-11-30",
+    ]),
+  ).toBe(2);
+  expect(bad.err()).toContain("--at must be a date and time");
+  mock.restore();
+  const impossible = capture();
+  expect(
+    await run([
+      "supersede",
+      "decisions/mail.md",
+      "decisions/sns.md",
+      "--bundle",
+      dir,
+      "--at",
+      "2026-13-45T10:00:00+09:00",
+    ]),
+  ).toBe(2);
+  expect(impossible.err()).toContain("--at must be a date and time");
+  mock.restore();
+  const other = capture();
+  expect(await run(["list", "--bundle", dir, "--at", at])).toBe(2);
+  expect(other.err()).toContain("--at is only for supersede");
+});
+
+test("supersede refuses an --at before the new document's date, or not a real day", async () => {
+  for (const [at, message] of [
+    ["2026-11-19T10:00:00+09:00", "is before decisions/sns.md's generated.at"],
+    ["2026-02-30T10:00:00+09:00", "--at must be a date and time"],
+    ["2099-11-30T10:00:00+09:00", "is in the future"],
+  ] as const) {
+    const io = capture();
+    expect(
+      await run([
+        "supersede",
+        "decisions/mail.md",
+        "decisions/sns.md",
+        "--bundle",
+        FIXTURE,
+        "--at",
+        at,
+      ]),
+    ).toBe(2);
+    expect(io.err()).toContain(message);
+    mock.restore();
+  }
+});
+
+test("supersede keeps a comment above generated with generated", async () => {
+  const dir = await copy();
+  const path = join(dir, "decisions/sns.md");
+  await writeFile(
+    path,
+    (await readFile(path, "utf8")).replace(
+      "generated:",
+      "# who wrote it\ngenerated:",
+    ),
+  );
+  capture();
+  await run([
+    "supersede",
+    "decisions/mail.md",
+    "decisions/sns.md",
+    "--bundle",
+    dir,
+    "--write",
+  ]);
+  expect(await read(dir, "decisions/sns.md")).toMatch(
+    /supersedes: \/decisions\/mail.md\n(# [^\n]*\n)*# who wrote it\ngenerated:/,
+  );
+});
+
+test("supersede lists moved documents newer than the time it writes", async () => {
+  const io = capture();
+  await run([
+    "supersede",
+    "decisions/mail.md",
+    "decisions/sns.md",
+    "--bundle",
+    FIXTURE,
+    "--at",
+    "2026-11-20T10:00:00+09:00",
+    "--format",
+    "json",
+  ]);
+  // The tasks are from 11-05/11-06: older. None is newer.
+  expect(JSON.parse(io.out()).newer).toEqual([]);
+  mock.restore();
+  const dir = await copy();
+  const path = join(dir, "tasks/account.md");
+  await writeFile(
+    path,
+    (await readFile(path, "utf8")).replace(
+      "2026-11-05T11:00:00+09:00",
+      "2026-11-25T11:00:00+09:00",
+    ),
+  );
+  const later = capture();
+  await run([
+    "supersede",
+    "decisions/mail.md",
+    "decisions/sns.md",
+    "--bundle",
+    dir,
+    "--at",
+    "2026-11-20T10:00:00+09:00",
+  ]);
+  expect(later.out()).toMatch(
+    /Not listed by stale: [^\n]*\n {2}tasks\/account.md\n/,
+  );
+});
+
+test("supersede refuses 24:00, and keeps an indented # line with its key", async () => {
+  const io = capture();
+  expect(
+    await run([
+      "supersede",
+      "decisions/mail.md",
+      "decisions/sns.md",
+      "--bundle",
+      FIXTURE,
+      "--at",
+      "2026-11-30T24:00:00+09:00",
+    ]),
+  ).toBe(2);
+  expect(io.err()).toContain("--at must be a date and time");
+  mock.restore();
+  const dir = await copy();
+  const path = join(dir, "decisions/sns.md");
+  await writeFile(
+    path,
+    (await readFile(path, "utf8")).replace(
+      "generated:",
+      "note: |\n  first\n  # second line\ngenerated:",
+    ),
+  );
+  capture();
+  expect(
+    await run([
+      "supersede",
+      "decisions/mail.md",
+      "decisions/sns.md",
+      "--bundle",
+      dir,
+      "--write",
+    ]),
+  ).toBe(0);
+  expect(await read(dir, "decisions/sns.md")).toContain(
+    "note: |\n  first\n  # second line\ndepends_on:",
+  );
+});
+
+test("supersede does not compare a date-only generated.at", async () => {
+  const dir = await copy();
+  const path = join(dir, "decisions/sns.md");
+  await writeFile(
+    path,
+    (await readFile(path, "utf8")).replace(
+      "at: 2026-11-20T10:00:00+09:00",
+      "at: 2099-11-30",
+    ),
+  );
+  capture();
+  expect(
+    await run([
+      "supersede",
+      "decisions/mail.md",
+      "decisions/sns.md",
+      "--bundle",
+      dir,
+    ]),
+  ).toBe(0);
+});
+
+test("supersede asks to fix a new document dated far ahead, with or without --at", async () => {
+  const dir = await copy();
+  const path = join(dir, "decisions/sns.md");
+  await writeFile(
+    path,
+    (await readFile(path, "utf8")).replace(
+      "2026-11-20T10:00:00+09:00",
+      "2099-11-30T10:00:00+09:00",
+    ),
+  );
+  for (const extra of [[], ["--at", "2026-11-29T10:00:00+09:00"]]) {
+    const io = capture();
+    expect(
+      await run([
+        "supersede",
+        "decisions/mail.md",
+        "decisions/sns.md",
+        "--bundle",
+        dir,
+        ...extra,
+      ]),
+    ).toBe(2);
+    expect(io.err()).toContain(
+      "generated.at (2099-11-30T10:00:00+09:00) is in the future; fix it first",
+    );
+    mock.restore();
+  }
+});
+
+test("supersede keeps the spelling of the same instant", async () => {
+  const io = capture();
+  await run([
+    "supersede",
+    "decisions/mail.md",
+    "decisions/sns.md",
+    "--bundle",
+    FIXTURE,
+    "--at",
+    "2026-11-20T01:00:00Z",
+    "--format",
+    "json",
+  ]);
+  const sns = JSON.parse(io.out()).changes[0];
+  expect(sns.stamped).toBeNull();
+  expect(sns.diff).not.toContain("+generated");
+});
+
+test("supersede writes a readable time over a date-only generated.at", async () => {
+  const dir = await copy();
+  const path = join(dir, "decisions/sns.md");
+  await writeFile(
+    path,
+    (await readFile(path, "utf8")).replace(
+      "at: 2026-11-20T10:00:00+09:00",
+      "at: 2026-11-20",
+    ),
+  );
+  capture();
+  await run([
+    "supersede",
+    "decisions/mail.md",
+    "decisions/sns.md",
+    "--bundle",
+    dir,
+    "--at",
+    "2026-11-20T00:00:00Z",
+    "--write",
+  ]);
+  expect(await read(dir, "decisions/sns.md")).toContain(
+    "at: 2026-11-20T00:00:00Z }",
+  );
+});
+
+test("supersede leaves the new document out when nothing in it changes", async () => {
+  const dir = await copy();
+  const path = join(dir, "decisions/sns.md");
+  await writeFile(
+    path,
+    (await readFile(path, "utf8")).replace(
+      "# why it came about\nderived_from: /decisions/mail.md\n",
+      "supersedes: /decisions/mail.md\nsatisfies: /requirements/notify.md\ndepends_on: /requirements/notify.md\n",
+    ),
+  );
+  const io = capture();
+  await run([
+    "supersede",
+    "decisions/mail.md",
+    "decisions/sns.md",
+    "--bundle",
+    dir,
+    "--at",
+    "2026-11-20T10:00:00+09:00",
+    "--format",
+    "json",
+  ]);
+  const paths = JSON.parse(io.out()).changes.map(
+    (c: { path: string }) => c.path,
+  );
+  expect(paths).not.toContain("decisions/sns.md");
+  expect(paths).toContain("decisions/mail.md");
+  mock.restore();
+  for (const at of ["2026-11-29T10:00:60Z", "2026-11-29T10:00:00+25:00"]) {
+    const bad = capture();
+    expect(
+      await run([
+        "supersede",
+        "decisions/mail.md",
+        "decisions/sns.md",
+        "--bundle",
+        dir,
+        "--at",
+        at,
+      ]),
+    ).toBe(2);
+    expect(bad.err()).toContain("--at must be a date and time");
+    mock.restore();
+  }
 });
