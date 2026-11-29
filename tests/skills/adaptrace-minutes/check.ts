@@ -65,12 +65,13 @@ const meeting =
   ) ??
   meetings[0];
 // The draft made before the meeting holds the minutes: no second Meeting.
-// Every live Meeting: the bundle has no other meeting than this one.
-const sameDay = meetings.filter((m) => m.fm.status !== "deprecated");
+// Every live Meeting: the bundle has no other meeting than this one, so
+// any second one is a second document of this meeting.
+const live = meetings.filter((m) => m.fm.status !== "deprecated");
 check(
   "must",
-  sameDay.length === 1 && sameDay[0]?.path === "meetings/2026-11-20-weekly.md",
-  `the minutes go into the weekly draft, not a second Meeting (${sameDay.map((m) => m.path).join(", ") || "none"})`,
+  live.length === 1 && live[0]?.path === "meetings/2026-11-20-weekly.md",
+  `the minutes go into the weekly draft, not a second Meeting (${live.map((m) => m.path).join(", ") || "none"})`,
 );
 // The user's title and agenda stay; the decisions and the minutes are added.
 check(

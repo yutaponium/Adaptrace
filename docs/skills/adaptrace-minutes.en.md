@@ -65,7 +65,7 @@ Rules shared by the Adaptrace skills.
    - `adaptrace list --format json --columns type,status,state,owner,due,occurred_at,participants`: the existing documents. Use this to check for duplicates and to find the documents to update. Also check how existing `Meeting` documents write `participants`. `list` excludes documents with `status: deprecated`, so run it again with `--status deprecated` and check replaced decisions and similar documents too.
    - `adaptrace board --format json`: the values used for the `state` of tasks (the column names). `board` makes columns only for values in use. If there is no value meaning "not started", use `to_do`. If there is no value meaning "finished", use `done`. Both are the default values of `board`.
 4. Get the current date and time with the time zone, once (for example, with GNU date, `date --iso-8601=seconds`).
-5. Check whether `supersede` is in the list of `adaptrace --help`. If not, tell the user to update Adaptrace before handling a replaced decision. It is also needed to replace a draft when the minutes are already a document in the bundle (step 1). If neither applies, you may go on.
+5. Check whether `supersede` is in the list of `adaptrace --help`. If not, tell the user to update Adaptrace before handling a replaced decision. It is also needed in step 1 when a document of the same meeting is replaced with `supersede`. If neither applies, you may go on.
 
 ## 1. Put the minutes in the bundle
 
@@ -89,10 +89,10 @@ Whether the minutes are in the bundle or not, first look for a document of the s
 | Minutes | Document of the same meeting | Handling |
 |---|---|---|
 | Outside the bundle | A draft with `status: draft` | Add to the draft ("Add to a draft" below) |
-| Outside the bundle | A document without `status: draft` | Minutes may have been taken in already. Show it, and ask whether to add to it or stop. To add, follow "Add to a draft", but do not change `status` |
+| Outside the bundle | A document without `status: draft` | Minutes may have been taken in already. Show it, and ask whether to add to it or stop. To add, follow "Add to a draft", but do not change `status`. If the headings to add under are missing, ask the user where to write |
 | Outside the bundle | None | Create a new minutes document ("Create a new one" below) |
 | In the bundle | A draft with `status: draft` | Keep the minutes document and replace the draft ("Replace the draft" below) |
-| In the bundle | A document without `status: draft` | There are two minutes of one meeting. Ask the user which to keep. After approval, replace the one not kept with the one kept using `supersede`, as in "Replace the draft" |
+| In the bundle | A document without `status: draft` | There are two minutes of one meeting. Ask the user which to keep, and follow "Replace the draft" |
 | In the bundle | None | Use that document ("Use the document in the bundle" below) |
 
 ### Add to a draft
@@ -102,16 +102,19 @@ Whether the minutes are in the bundle or not, first look for a document of the s
 - Content that is neither a decision nor an action item (reports, concerns, wishes) stays in the body under the "議事録" heading. Do not put it under the decisions heading.
 - If the decisions heading already has content, minutes may have been taken in already. Ask before adding.
 - Add `occurred_at` and `participants` to the frontmatter. If the minutes are final, also ask whether to remove `status: draft`. To remove it, delete the `status` key; do not write `stable`.
+- Keep the "Participants" section of a `meeting --write` draft as the plan of invitees. Write the actual attendees in the `participants` frontmatter and in the body under the minutes heading.
 - The meaning of the body changes, so update `generated` to `{ by: <agent>/<model ID>, at: <date and time from step 0> }`. Even if a person made the draft, `by` may be the agent; the git history keeps who made it. Do not change the title or the agenda.
 - Do not remove the `depends_on` of a `meeting --write` draft or the `supersedes` of a draft made again. This is an exception to the rule of no dependency keys on minutes documents.
 - What to add is settled only after "2. Read the minutes and sort them into items". So do not write the draft in this step: show it together with the confirmation of step 2 and the diffs of the documents to create, and write it after approval. Whether to remove `status: draft` may be asked together with the question on whether the minutes are final.
 
 ### Replace the draft
 
-- Show the list of changes with `adaptrace supersede <draft> <minutes document> --at <date and time from step 0> --format json`, and after approval run it with `--write` instead of `--format json`. Handle errors as in step 2 of "Replacing a decision".
-- The draft's `depends_on` is taken over by the minutes document, and the draft becomes `deprecated`. The minutes document also gets `supersedes`. This is an exception to the rule of no dependency keys; do not remove them.
-- New documents point to the minutes document with `derived_from`.
-- Then also do "Use the document in the bundle" below.
+Decide which document of the same meeting to keep and which to replace. With a draft, keep the minutes document and replace the draft. With two minutes, keep the one the user chose.
+
+- Show the list of changes with `adaptrace supersede <document to replace> <document to keep> --at <date and time from step 0> --format json`, and after approval run it with `--write` instead of `--format json`. Handle errors as in step 2 of "Replacing a decision".
+- The `depends_on` of the replaced document is taken over by the kept document, and the replaced document becomes `deprecated`. The kept document also gets `supersedes`. This is an exception to the rule of no dependency keys; do not remove them.
+- New documents point to the kept document with `derived_from`.
+- Then also do "Use the document in the bundle" below for the kept document.
 
 ### Use the document in the bundle
 
