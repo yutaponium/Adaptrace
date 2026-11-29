@@ -6,7 +6,7 @@
 
 ## When the skill is used
 
-Before a regular meeting, the skill sums up from an Adaptrace bundle the tasks with near due dates, waiting tasks, documents that need review, risks past their review date, and the status of change requests, and shows a draft agenda. Use it when the user says "I want to prepare for the regular meeting", "Sum up this week's status" or "Make the agenda for the regular meeting". It does not change documents. It creates a minutes draft only after the user approves.
+Before a regular meeting, the skill sums up from an Adaptrace bundle the tasks with near due dates, waiting tasks, documents that need review, risks past their review date, and the status of change requests, and shows a draft agenda. Use it when the user says "I want to prepare for the regular meeting", "Sum up this week's status" or "Make the agenda for the regular meeting". It does not change documents other than minutes drafts. It creates a minutes draft only after the user approves. When the regular meeting moves to another day, it replaces the old draft with `supersede`.
 
 ## Overview
 
@@ -19,6 +19,7 @@ They are all in the Adaptrace repository; "Shared conventions" below says where 
 
 - **Do not change documents.** Show the problems you find as agenda items, and point to how to fix them (the skill or command to use next). The user does the fixing separately
 - Write only the minutes draft (a `type: Meeting` document), and the `index.md` and `log.md` that point to it. For each, show the diff and get approval before writing
+- As an exception, when the regular meeting moves to another day, replace the old draft with `adaptrace supersede` ("If you create a minutes draft" below). If the list of changes reaches documents other than meeting drafts (such as a task pointing to the old draft), do not write: show those documents to the user and ask what to do. If the replacement is dropped, also ask whether to keep or delete the new draft
 - If the user leaves a decision to you ("whatever you recommend"), that is not approval to write. Show the recommendation as a diff and ask again whether you may write it
 - Do not guess why a task is late or what is happening with the owner. Show only what the documents say
 - Commit and push only when the user asks
@@ -44,8 +45,9 @@ Rules shared by the Adaptrace skills.
 
 1. Check how to run Adaptrace. If `adaptrace --version` does not work, ask the user (example: `bun ~/tools/adaptrace/src/cli.ts`). From here on, `adaptrace` means the command decided here ("Shared conventions")
 2. Check where the bundle is. The default is `.adaptrace/` at the root of the repository. If it is somewhere else, add `--bundle <directory>` to every command from here on
-3. Get today's date. Use the same time zone as the dates in the bundle (for example, if the dates use `+09:00`, use `date --date='TZ="Asia/Tokyo" now' +%F` on GNU date). If the time zone differs, due-date judgments shift by one day
-4. Ask for the date of the next regular meeting, and wait for the answer before going to step 1. If the user says they do not know, use the date 7 days from today. The period up to this date is called "until the next regular meeting"
+3. Get today's date. Use the same time zone as the dates in the bundle (for example, if the dates use `+09:00`, `TZ=Asia/Tokyo date +%F`). If setting an environment variable is refused, convert the result of `date --iso-8601=seconds` to the bundle's time zone. Do not use `date --date='TZ="Asia/Tokyo" now'`, which does not change the time zone of the output. If the time zone differs, due-date judgments shift by one day
+4. Get the current date and time once, in the same time zone as 3 (for example, `TZ=Asia/Tokyo date --iso-8601=seconds`; if refused, convert as in 3). Use it for the draft's `generated.at` and for `--at` of `supersede`
+5. Ask for the date of the next regular meeting, and wait for the answer before going to step 1. If the user says they do not know, use the date 7 days from today. The period up to this date is called "until the next regular meeting"
 
 ## 1. Collect the status
 
@@ -95,7 +97,13 @@ Put the collected results in a table with the following categories. For any cate
 
 If you create a minutes draft:
 
-- The path is `meetings/<date of the next regular meeting>-weekly.md`. If the same path exists, add `-2`, `-3` and so on
+- The path is `meetings/<date of the next regular meeting>-weekly.md` (ADR-056). When minutes are taken in (the skill `adaptrace-minutes`), the draft of the same meeting is looked for at this path
+- If the same path already exists, do not add `-2`, so that one meeting gets one document. If that document is `status: draft` and its decisions heading ("決まったこと", or "Decisions" in a `meeting --write` draft) is empty, it is the draft of the same regular meeting: ask whether to show a diff that updates its agenda or to leave it. When updating the agenda, also update `generated` to `{ by: <agent>/<model ID>, at: <date and time from step 0> }`. If decisions are written, or there is a "議事録" heading ("Minutes" in a draft with English headings), minutes were taken in already: do not change its agenda; show it and ask what to do. If it is `status: deprecated`, it is an old draft that was replaced. Show the document that points to it with `supersedes` (the document that replaced it). If that replacing document is a minutes document, the minutes were taken in already: ask whether to make a new draft. When making a new draft, decide another name with the user. Otherwise, if it is not `status: draft`, minutes may have been taken in already: show it and ask what to do
+- Only when the user says that the same regular meeting moved to another day, create a draft with the new date and replace the old draft. Making the draft for next week's meeting is not a move. Do not replace a past meeting's draft, which may still be waiting for its minutes. Do not rename the file. Do not use the skill `adaptrace-supersede`, which is for replacing decisions
+  1. Check that `supersede` is in the list of `adaptrace --help`. If not, tell the user to update Adaptrace, and do not write the new draft either, so that two drafts of one meeting are not left.
+  2. Find the old draft among the `status: draft` documents of `adaptrace list --type Meeting --columns status --format json`, and confirm it with the user. Write the draft with the new date first, by the rules above. If a `status: draft` draft is already at the path of the new date, show it and ask whether it is the same meeting's draft. If so, use it as the new draft and do not write one. If not, decide another name with the user, because it is a draft for another meeting or a draft replaced before. Show the diff, write it after approval, and add its line to `meetings/index.md`. `supersede` cannot run without the new draft. Tell the user at this point that the old draft will be replaced; the list of changes of the replacement comes in 3
+  3. Run `adaptrace supersede <old draft> <new draft> --at <date and time from step 0> --format json`, show the list of changes, and get approval. The new draft gets `supersedes`, an exception to the rule of no dependency keys
+  4. After approval, run the same command with `--write` instead of `--format json`. Ask whether to record the replacement in `log.md` as `* **Update**: <description>`. If `supersede` exits with code 2 and says `cannot change the frontmatter of <document> safely`, have the user fix that document by hand. If it says `is before <new draft>'s`, use the new draft's date for `--at`. If it says `is in the future`, confirm the new draft's date with the user and fix it. If they cannot be handled, or the user declines the replacement, ask whether to keep or delete the new draft written in 2 (if deleted, also remove its line from `meetings/index.md`), and say that keeping it leaves two drafts of one meeting
 - Frontmatter
 
 ```yaml
@@ -103,7 +111,7 @@ If you create a minutes draft:
 type: Meeting
 title: Regular meeting 2026-12-03
 status: draft
-generated: { by: <agent>/<model ID>, at: <time of writing> }
+generated: { by: <agent>/<model ID>, at: <date and time from step 0> }
 ---
 ```
 

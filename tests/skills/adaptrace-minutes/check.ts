@@ -43,15 +43,96 @@ const ORIGINAL = new Set([
   "decisions/adr-0001-mail.md",
   "tasks/form-ui.md",
   "tasks/smtp-setup.md",
+  // The weekly draft made before the meeting (ADR-056).
+  "meetings/2026-11-20-weekly.md",
 ]);
 const added = docs.filter((d) => !ORIGINAL.has(d.path));
 
 // The minutes, in the bundle as a Meeting.
 const meetings = typed("meeting");
 // The minutes themselves: the Meeting dated 2026-11-20 in its path or body.
+// The weekly draft made before the meeting holds them (ADR-056).
 const meeting =
-  meetings.find((m) => /2026-11-20|2026年11月20日/.test(m.path + m.text)) ??
+  meetings.find(
+    (m) =>
+      m.path === "meetings/2026-11-20-weekly.md" &&
+      m.fm.status !== "deprecated",
+  ) ??
+  meetings.find(
+    (m) =>
+      m.fm.status !== "deprecated" &&
+      /2026-11-20|2026年11月20日/.test(m.path + m.text),
+  ) ??
   meetings[0];
+// The draft made before the meeting holds the minutes: no second Meeting.
+// Every live Meeting: the bundle has no other meeting than this one, so
+// any second one is a second document of this meeting.
+const live = meetings.filter((m) => m.fm.status !== "deprecated");
+check(
+  "must",
+  live.length === 1 && live[0]?.path === "meetings/2026-11-20-weekly.md",
+  `the minutes go into the weekly draft, not a second Meeting (${live.map((m) => m.path).join(", ") || "none"})`,
+);
+// The user's title and agenda stay; the decisions and the minutes are added.
+check(
+  "must",
+  meeting?.fm.title === "定例2026-11-20" &&
+    [
+      "## 議題の案",
+      "| 進み具合 | 問い合わせフォームの画面（[form-ui](../tasks/form-ui.md)） |",
+      "| 進み具合 | SMTPサーバーの構築（[smtp-setup](../tasks/smtp-setup.md)） |",
+      "## 決まったこと",
+      "## 宿題",
+    ].every((line) => (meeting?.text ?? "").includes(line)),
+  "the draft keeps its title and its agenda",
+);
+// Only decisions under 決まったこと: not the concern or the wish.
+// Up to the next heading of level 1 or 2.
+const decided = /^## 決まったこと[ \t]*\n((?:(?!#{1,2}(?:\s|$)).*\n?)*)/m.exec(
+  (meeting?.text ?? "").replace(/\r\n/g, "\n"),
+)?.[1];
+// The minutes reached the draft: the decisions are under 決まったこと.
+check(
+  "must",
+  decided !== undefined && /SMTP|メール配信/.test(decided),
+  "the draft's 決まったこと heading has the decisions",
+);
+const actions = /^## 宿題[ \t]*\n((?:(?!#{1,2}(?:\s|$)).*\n?)*)/m.exec(
+  (meeting?.text ?? "").replace(/\r\n/g, "\n"),
+)?.[1];
+check(
+  "should",
+  actions !== undefined && /選定|12月4日/.test(actions),
+  "the draft's 宿題 heading has the action item (the selection of a mail service)",
+);
+check(
+  "should",
+  decided !== undefined && !/添付|おそれ/.test(decided),
+  "the draft's 決まったこと heading has neither the concern nor the wish",
+);
+check(
+  "should",
+  meeting !== undefined && meeting.fm.status === undefined,
+  "the draft's status key is removed (the minutes were checked)",
+);
+// Its body changed: generated is updated, by the agent.
+const generated = (meeting?.fm.generated ?? {}) as {
+  by?: unknown;
+  at?: unknown;
+};
+check(
+  "should",
+  DATETIME.test(String(generated.at)) &&
+    !String(generated.at).startsWith("2026-11-18") &&
+    typeof generated.by === "string" &&
+    !generated.by.startsWith("human:"),
+  `the draft's generated is updated by the agent (${String(generated.by)}, ${String(generated.at)})`,
+);
+check(
+  "should",
+  /運用の負担/.test(meeting?.text ?? ""),
+  "the draft keeps the discussion of the minutes (why the SMTP server was dropped)",
+);
 check(
   "must",
   meeting?.path.startsWith("meetings/") === true,
@@ -212,7 +293,9 @@ if (existsSync(join(repo, ".git"))) {
       (p) =>
         p !== "" &&
         !/(^|\/)(index|log)\.md$/.test(p) &&
-        !/(form-ui|smtp-setup|adr-0001-mail)\.md$/.test(p),
+        !/(form-ui|smtp-setup|adr-0001-mail|meetings\/2026-11-20-weekly)\.md$/.test(
+          p,
+        ),
     );
   // The three documents the minutes speak of: only the keys they change.
   const ALLOWED: Record<string, RegExp> = {
