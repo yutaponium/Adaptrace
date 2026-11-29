@@ -71,9 +71,13 @@ check(
 check(
   "must",
   meeting?.fm.title === "定例2026-11-20" &&
-    (meeting?.text ?? "").includes(
+    [
+      "## 議題の案",
+      "| 進み具合 | 問い合わせフォームの画面（[form-ui](../tasks/form-ui.md)） |",
       "| 進み具合 | SMTPサーバーの構築（[smtp-setup](../tasks/smtp-setup.md)） |",
-    ),
+      "## 決まったこと",
+      "## 宿題",
+    ].every((line) => (meeting?.text ?? "").includes(line)),
   "the draft keeps its title and its agenda",
 );
 // Only decisions under 決まったこと: not the concern or the wish.
