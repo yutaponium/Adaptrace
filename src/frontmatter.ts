@@ -159,8 +159,11 @@ export function editFrontmatter(
     let i = insertAt;
     while (i > 0 && /^#/.test(out[i - 1] ?? "")) i--;
     if (i > 0) insertAt = i;
-    // The first key: not above type and title, at the end instead.
-    if (i === 0) insertAt = null;
+    // The first key (only comments and blank lines above it): not above
+    // type and title, at the end instead.
+    if (out.slice(0, insertAt).every((l) => /^(#|\s*$)/.test(l))) {
+      insertAt = null;
+    }
   }
   out.splice(insertAt ?? out.length, 0, ...added);
   return withBody(

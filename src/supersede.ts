@@ -175,8 +175,12 @@ export function planSupersede(
       ? new Date(current).getTime() - new Date(at).getTime()
       : 0;
   // Without --at, a clock a few minutes fast that wrote it is no error.
+  // Measured from the clock, as the check above, not from `at` (whole
+  // seconds), so the two agree.
   if (!stamp.given && typeof current === "string" && ahead > 0) {
-    if (ahead <= 10 * 60 * 1000) at = current;
+    if (new Date(current).getTime() <= Date.now() + 10 * 60 * 1000) {
+      at = current;
+    }
   }
   if (
     typeof current === "string" &&
@@ -377,7 +381,10 @@ export function planSupersede(
     const sameInstant =
       dated?.source === "generated.at" &&
       dated.at.getTime() === new Date(at).getTime();
-    set.generated = { ...generated, by, at: sameInstant ? generated.at : at };
+    // Unchanged: left as written, not reflowed.
+    if (!(sameInstant && typeof generated.by === "string")) {
+      set.generated = { ...generated, by, at: sameInstant ? generated.at : at };
+    }
     const before = read(newPath);
     const text = edit(before, set, unset);
     if (text === null) unsafe.unshift(newPath);
