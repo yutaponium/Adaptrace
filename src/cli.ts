@@ -195,7 +195,8 @@ Options:
   --set <key=value>   new: a frontmatter key; a key given more than once becomes a list;
                       derived_from=null or depends_on=null records that there is none;
                       sources=<value> is a resource when it starts with ./ or ../
-                      or is a scheme:// URI, and a title otherwise
+                      or is a scheme:// URI, and a title otherwise; an absolute
+                      path or file://host/ is refused
   --body-file <file>  new: the body ('-' reads stdin; default a heading with the title)
   --milestone <doc>   coverage: only the requirements and work in the scope of this Milestone
   --done <states>     coverage: comma-separated state values that mean a Task or a Milestone is done, in
@@ -405,6 +406,16 @@ function parseSet(pairs: string[]): Record<string, unknown> {
   const sources = fm.get("sources");
   if (sources !== undefined) {
     const values = [sources].flat();
+    // An absolute path, or file:// with a host, would be a title that stale
+    // never tracks: ask for the forms it reads.
+    const untracked = values.find(
+      (v) => /^([/\\]|[a-z]:[\\/])/i.test(v) || /^file:\/\/[^/]/i.test(v),
+    );
+    if (untracked !== undefined) {
+      throw new UsageError(
+        `--set sources=${untracked}: give a file as a path from the document (./ or ../) or as file:///..., so that stale tracks it`,
+      );
+    }
     if (values.some(isNullText)) {
       throw new UsageError(
         "--set sources=null names no source; to record that there is no basis, give --set derived_from=null",
@@ -1265,10 +1276,14 @@ export async function run(args: string[]): Promise<number> {
             ])
           : undefined;
       // The draft shows every new issue, also those reported on another
-      // document (a cycle), as new does.
+      // document (a cycle), as new does; but not to the customer, who must
+      // not see internal documents (ADR-025): their own file's only.
       const proposal = proposed?.proposals[0] && {
         ...proposed.proposals[0],
-        newIssues: proposed.newIssues,
+        newIssues:
+          audience === "customer"
+            ? proposed.proposals[0].newIssues
+            : proposed.newIssues,
       };
       // A taken path stopped --write above; a preview only shows it.
       let writeError: string | null = null;

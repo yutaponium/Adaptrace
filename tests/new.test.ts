@@ -98,6 +98,8 @@ test("new --set sources: a Windows path is a resource, null is refused", async (
   expect(await run([...base, "--set", "sources=..\\pm\\rfp.pdf"])).toBe(0);
   expect(io.out()).toContain("  - resource: ..\\pm\\rfp.pdf\n");
   expect(await run([...base, "--set", "sources=null"])).toBe(2);
+  expect(await run([...base, "--set", "sources=/srv/pm/rfp.pdf"])).toBe(2);
+  expect(await run([...base, "--set", "sources=file://host/rfp.pdf"])).toBe(2);
 });
 
 test("new --set derived_from=null records that there is none", async () => {
