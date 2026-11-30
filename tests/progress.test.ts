@@ -153,6 +153,14 @@ test("received_at: null is an unknown date, not a bad one", async () => {
   ]);
   expect(r.badReceivedAt).toBeNull();
   expect(formatProgress(r, false)).not.toContain("Warning");
+  // A key left with no value is a mistake, still warned about.
+  const blank = await report("change-requests/cr-done.md", [
+    {
+      path: "change-requests/cr-done.md",
+      text: "---\ntype: Change Request\nreceived_at:\ngenerated: { by: human:tanaka, at: 2026-11-10T10:00:00+09:00 }\n---\n",
+    },
+  ]);
+  expect(blank.badReceivedAt).toBe("null");
 });
 
 test("text and markdown output", async () => {

@@ -1196,6 +1196,9 @@ export function formatCoverage(
             : state(s);
     return s.draft ? (own === "" ? "draft" : `draft, ${own}`) : own;
   };
+  // A work item's state: a draft says so, without "(no state)".
+  const scopeState = (i: NonNullable<CoverageReport["scope"]>[number]) =>
+    i.draft ? (i.state === null ? "draft" : `draft, ${w(i.state)}`) : state(i);
   const m = report.milestone;
   const heading = m
     ? `Requirement coverage for ${markdown ? doc(m.title, m.path) : `${oneLine(m.title)} (${oneLine(m.path)})`}${m.due ? `, due ${w(m.due)}` : ""}`
@@ -1254,13 +1257,13 @@ export function formatCoverage(
       lines.push("| Work | State | Owner | Due |", "|---|---|---|---|");
       for (const i of work) {
         lines.push(
-          `| ${doc(i.title, i.path, true)} | ${i.draft ? `draft, ${state(i)}` : state(i)} | ${w(i.owner ?? "")} | ${w(i.due ?? "")}${i.late ? " (after the milestone)" : ""} |`,
+          `| ${doc(i.title, i.path, true)} | ${scopeState(i)} | ${w(i.owner ?? "")} | ${w(i.due ?? "")}${i.late ? " (after the milestone)" : ""} |`,
         );
       }
     } else {
       for (const i of work) {
         lines.push(
-          `  ${i.done ? "done    " : "not done"}  ${doc(i.title, i.path)}${i.done ? "" : `  ${i.draft ? `draft, ${state(i)}` : state(i)}`}${i.owner ? `  ${w(i.owner)}` : ""}${i.due ? `  due ${w(i.due)}` : ""}${i.late ? " (after the milestone)" : ""}`,
+          `  ${i.done ? "done    " : "not done"}  ${doc(i.title, i.path)}${i.done ? "" : `  ${scopeState(i)}`}${i.owner ? `  ${w(i.owner)}` : ""}${i.due ? `  due ${w(i.due)}` : ""}${i.late ? " (after the milestone)" : ""}`,
         );
       }
     }

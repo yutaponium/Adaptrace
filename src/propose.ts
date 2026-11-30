@@ -3,7 +3,15 @@ import { type Bundle, SKIPPED_DIRS, withFiles } from "./bundle";
 import { unifiedDiff } from "./diff";
 import { serializeDocument } from "./frontmatter";
 import { isSourceList } from "./resource";
-import { RECOMMENDED_KEYS, RESERVED_FILENAMES } from "./schema";
+import {
+  isNullText,
+  RECOMMENDED_KEYS,
+  RESERVED_FILENAMES,
+  writtenNullKeys,
+} from "./schema";
+
+export { isNullText, writtenNullKeys };
+
 import { canonical } from "./spelling";
 import { type Issue, validate } from "./validate";
 
@@ -92,31 +100,6 @@ function nullKeys(frontmatter: Record<string, unknown>): Set<string> {
   return new Set(
     Object.keys(frontmatter).filter((k) => frontmatter[k] === null),
   );
-}
-
-// YAML's ways to write null on purpose: "null", "Null", "NULL", "~", or
-// the tag "!!null" alone or before one of them or an empty string. An empty
-// value also reads as null, but is not one of these.
-const NULL_TEXT =
-  /^(?:!!null(?:\s+(?:null|Null|NULL|~|""|''))?|null|Null|NULL|~)$/;
-
-export function isNullText(text: string): boolean {
-  return NULL_TEXT.test(text.trim());
-}
-
-// Top-level keys written as null in the frontmatter lines, not those left
-// with no value.
-export function writtenNullKeys(lines: readonly string[]): Set<string> {
-  const keys = new Set<string>();
-  for (const line of lines) {
-    const m = /^["']?([^\s"':#][^"':]*)["']?\s*:\s*(\S.*?)(?:\s+#.*)?\s*$/.exec(
-      line,
-    );
-    if (m?.[1] !== undefined && m[2] !== undefined && isNullText(m[2])) {
-      keys.add(m[1].trim());
-    }
-  }
-  return keys;
 }
 
 // An empty string or list is not a value: "owner: ''" records no owner, and

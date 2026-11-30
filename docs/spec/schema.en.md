@@ -329,6 +329,7 @@ Converts both ways between `type: Task` documents and Backlog.md tasks (`backlog
 - Imported tasks are created at `tasks/<id>.md` (for example, `tasks/back-7.md`). `generated` is set to `adaptrace/<version>` and the sync datetime
 - A new exported task gets a Backlog.md ID (`task_prefix` and the next number) and is created at `backlog/tasks/<id> - <title>.md`
 - `updated_date` is written only on the Backlog.md side and is not part of the compared content
+- When the Backlog.md side has no value, `state`, `tags` and `depends_on` written as `null` on the Adaptrace side stay `null` (ADR-063)
 - In Backlog.md files, strings that look like dates, numbers or booleans (`'2026-10-29T00:00:00Z'`, for example) are quoted. This keeps the Backlog.md YAML parser from reading them as dates
 - A new ID does not collide with the IDs of tasks in `drafts/` and `archive/`
 - A Backlog.md `id` may contain only letters, digits, `.`, `_` and `-`, because it becomes a file name. A file with any other `id` is reported as a read error. If `task_prefix` does not meet the same condition, no new task is exported
@@ -513,7 +514,7 @@ Shows pairs of open change requests whose reached documents overlap ([ADR-023](.
 - The settled values by default are `approved`, `accepted`, `rejected`, `deferred`, `implemented`, `closed` and `done`. Case is ignored. `--settled <value,...>` changes them
 - The reached documents are the starting documents plus the documents reached from them in the same direction as `impact`. Documents with `status: deprecated` are not included
 - For each pair, it shows the documents both change (`sharedTargets`), the documents both reach (`overlap`), and their counts per type (`byType`). Pairs with shared starting documents come first, and within them, pairs with larger overlap come first
-- Open change requests with no `changes`, or whose `changes` documents are all `deprecated`, are shown as change requests that could not be compared (`unlinked` in JSON)
+- Open change requests with no `changes`, or whose `changes` documents are all `deprecated`, are shown as change requests that could not be compared (`unlinked` in JSON). A change request with `changes: null` records that it changes no existing document (such as a new feature), so it is not shown ([ADR-063](../../.adaptrace/decisions/adr-063-semantics.md))
 - `--format` is `text` (default), `markdown` or `json`. In `markdown`, documents are shown as in `board`, and `--link-base` makes them links
 
 ### Judgment by an LLM
@@ -700,7 +701,7 @@ Other recommended keys are also written as `null` when it is confirmed that ther
 - In `adaptrace new`, give `--set owner=null` (or `~` and the like); in `propose_document`, a JSON `null`
 - Do not write `null` to silence the warning. Ask the user for the value
 - `null` for a dependency key means there is no dependency (see "Dependency keys")
-- `null` for a datetime key (`received_at`, `occurred_at`, `stale_after`) gets no warning about its form (`invalid-datetime`)
+- A datetime key (`received_at`, `occurred_at`, `stale_after`) written as `null` gets no warning about its form (`invalid-datetime`). `progress` also takes `received_at: null` as an unknown date, with no warning. A key with no value (`stale_after:`) is still warned about
 
 | `type` | Recommended keys |
 | --- | --- |

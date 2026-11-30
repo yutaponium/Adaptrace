@@ -285,6 +285,15 @@ test("a datetime key written as null gets no invalid-datetime warning", async ()
         i.code !== "missing-generated",
     );
     expect(issues).toEqual([]);
+    // A key left with no value is a mistake, still warned about.
+    await writeFile(
+      join(dir, "tasks", "blank.md"),
+      "---\ntype: Task\ntitle: B\nstate: to_do\nowner: a\nstale_after:\n---\n\n# B\n",
+    );
+    const blank = validate(await loadBundle(dir)).filter(
+      (i) => i.file === "tasks/blank.md" && i.code === "invalid-datetime",
+    );
+    expect(blank).toHaveLength(1);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

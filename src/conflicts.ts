@@ -15,6 +15,7 @@ import {
   parseAnswer,
   runCommand,
 } from "./llm";
+import { writtenNullKeys } from "./schema";
 
 // state values that mean a request is decided. The list of state values is
 // not settled (docs/STATUS.md), so it can be changed with --settled.
@@ -146,8 +147,15 @@ export function conflicts(
     if (state !== null && decided.has(state.toLowerCase())) continue;
     const request = requestReach(bundle, graph, concept.path);
     if (request === null) {
+      // changes: null records a request that changes no existing document,
+      // such as a new feature (ADR-063): nothing to compare, nothing to link.
+      const none =
+        fm.changes === null &&
+        writtenNullKeys(concept.frontmatterLines).has("changes");
       const names = changedBy(graph, concept.path).length > 0;
-      if (fm.type === "Change Request" || names) unlinked.push(concept.path);
+      if (!none && (fm.type === "Change Request" || names)) {
+        unlinked.push(concept.path);
+      }
       continue;
     }
     requests.push(request);

@@ -478,10 +478,11 @@ function adaptraceFrontmatter(
   touchContent: boolean,
 ): Frontmatter {
   const fm: Frontmatter = { ...base, type: "Task", title: view.title };
-  if (view.state === null) delete fm.state;
-  else fm.state = view.state;
+  // A key written as null (ADR-063) stays null when Backlog.md has no value.
+  if (view.state !== null) fm.state = view.state;
+  else if (base.state !== null) delete fm.state;
   if (view.tags.length > 0) fm.tags = view.tags;
-  else delete fm.tags;
+  else if (base.tags !== null) delete fm.tags;
   // depends_on: keep entries that are not linked Backlog.md tasks, then add
   // the Backlog.md dependencies that have an Adaptrace task.
   const linked = new Set(pathsById.values());
@@ -498,7 +499,7 @@ function adaptraceFrontmatter(
   }
   const dependsOn = [...kept, ...mapped];
   if (dependsOn.length > 0) fm.depends_on = dependsOn;
-  else delete fm.depends_on;
+  else if (base.depends_on !== null) delete fm.depends_on;
   const backlog: Record<string, unknown> = { id, sync };
   if (Object.keys(view.fields).length > 0) backlog.fields = view.fields;
   if (unmapped.length > 0) backlog.unmapped_dependencies = unmapped;

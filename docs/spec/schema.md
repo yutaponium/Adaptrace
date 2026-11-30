@@ -334,6 +334,7 @@ sources:
 - 取り込んだタスクは `tasks/<id>.md`（例：`tasks/back-7.md`）に作ります。`generated` は、`adaptrace/<バージョン>` と同期した日時にします
 - 書き出した新しいタスクには、Backlog.mdのID（`task_prefix` と次の番号）を振り、`backlog/tasks/<id> - <title>.md` に作ります
 - `updated_date` はBacklog.md側にだけ書き、比較する内容には含めません
+- Backlog.md側に値がないとき、Adaptrace側で `null` と書いた `state`、`tags`、`depends_on` は、`null` のまま残します（ADR-063）
 - Backlog.mdのファイルでは、日付・数値・真偽値に見える文字列（`'2026-10-29T00:00:00Z'` など）を引用符で囲みます。Backlog.mdのYAMLパーサーが、日付型として読まないようにするためです
 - 新しいIDは、`drafts/` と `archive/` にあるタスクのIDとも重ならない番号にします
 - Backlog.mdの `id` は、文字・数字・`.`・`_`・`-` だけを受け付けます。ファイル名になるためです。それ以外の `id` のファイルは、読み込みのエラーとして知らせます。`task_prefix` が同じ条件に合わないときは、新しいタスクを書き出しません
@@ -518,7 +519,7 @@ LLMの答えの形：
 - 決着した値は、既定で `approved`、`accepted`、`rejected`、`deferred`、`implemented`、`closed`、`done` です。大文字と小文字は区別しません。`--settled <値,...>` で変えられます
 - 影響範囲は、起点と、起点から `impact` と同じ向きにたどって届く文書です。`status: deprecated` の文書は含めません
 - 組ごとに、両方が変える文書（`sharedTargets`）と、両方が届く文書（`overlap`）、その型ごとの数（`byType`）を示します。同じ起点を持つ組を先に並べ、その中では重なりの大きい組から並べます
-- `changes` を持たないか、`changes` の文書がすべて `deprecated` の未決の変更要求は、比べられなかった変更要求として示します（JSONでは `unlinked`）
+- `changes` を持たないか、`changes` の文書がすべて `deprecated` の未決の変更要求は、比べられなかった変更要求として示します（JSONでは `unlinked`）。`changes: null` と書いた変更要求は、既存の文書を変えないと記録したもの（新しい機能など）なので、示しません（[ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)）
 - `--format` は `text`（既定）、`markdown`、`json` です。`markdown` での文書の示し方は `board` と同じで、`--link-base` でリンクにします
 
 ### LLMによる判定
@@ -705,7 +706,7 @@ stdioのMCPサーバーとして起動します（[ADR-012](../../.adaptrace/dec
 - `adaptrace new` では `--set owner=null`（`~` なども可）、`propose_document` ではJSONの `null` で指定します
 - 警告を消すために `null` を書かないでください。値は利用者に確認します
 - 依存関係のキーの `null` は、依存先がないことを示します（「依存関係のキー」）
-- 日時のキー（`received_at`、`occurred_at`、`stale_after`）の `null` は、日時の形の警告（`invalid-datetime`）を出しません
+- 日時のキー（`received_at`、`occurred_at`、`stale_after`）に `null` と書いた場合は、日時の形の警告（`invalid-datetime`）を出しません。`progress` も、`received_at: null` を「日時が分からない」として扱い、警告しません。値を書いていないキー（`stale_after:`）は、これまでどおり警告します
 
 | `type` | 推奨キー |
 | --- | --- |

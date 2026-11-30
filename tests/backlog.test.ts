@@ -1,5 +1,12 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { applySync, loadBacklog, planSync, slug } from "../src/backlog";
@@ -418,4 +425,22 @@ test("a task archived in Backlog.md is reported as archived, not missing", async
   await put(".adaptrace/tasks/new.md", "---\ntype: Task\ntitle: New\n---\n");
   const next = (await plan()).plan.actions.find((a) => a.kind === "export-new");
   expect(next?.id).toBe("BACK-10");
+});
+
+test("a key written as null stays null when Backlog.md has no value for it", async () => {
+  await put(
+    ".adaptrace/tasks/solo.md",
+    "---\ntype: Task\ntitle: Solo\nstate: to_do\ndepends_on: null\ntags: null\n---\n\nAlone.\n",
+  );
+  await sync();
+  const file = (await readdir(join(dir, "backlog/tasks"))).find((f) =>
+    f.endsWith("Solo.md"),
+  );
+  expect(file).toBeDefined();
+  await edit(`backlog/tasks/${file}`, "title: Solo", "title: Solo work");
+  await sync();
+  const solo = await readFile(join(dir, ".adaptrace/tasks/solo.md"), "utf8");
+  expect(solo).toContain("title: Solo work");
+  expect(solo).toContain("depends_on: null");
+  expect(solo).toContain("tags: null");
 });

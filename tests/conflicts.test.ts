@@ -37,6 +37,24 @@ async function setup() {
   return { bundle, graph: buildGraph(bundle) };
 }
 
+test("a request with changes: null is not unlinked: it changes nothing existing", async () => {
+  const base = await loadBundle(BUNDLE);
+  const bundle = withFiles(base, [
+    {
+      path: "change-requests/cr-feature.md",
+      text: "---\ntype: Change Request\nstate: proposed\nchanges: null\n---\n",
+    },
+    {
+      path: "change-requests/cr-blank.md",
+      text: "---\ntype: Change Request\nstate: proposed\nchanges:\n---\n",
+    },
+  ]);
+  const report = conflicts(bundle, buildGraph(bundle));
+  expect(report.unlinked).not.toContain("change-requests/cr-feature.md");
+  // A key left with no value is not a null written on purpose.
+  expect(report.unlinked).toContain("change-requests/cr-blank.md");
+});
+
 test("pairs of open requests whose reach overlaps, the same target first", async () => {
   const { bundle, graph } = await setup();
   const report = conflicts(bundle, graph);

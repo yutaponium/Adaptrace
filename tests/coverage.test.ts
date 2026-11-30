@@ -357,4 +357,15 @@ test("a draft does not satisfy a requirement: it stays open (ADR-063)", async ()
     "not done  t.md  t.md  draft, done",
   );
   expect(formatCoverage(scoped, true)).toContain("| draft, done |");
+  // Without a state, just draft.
+  const bare = await bundleOf({
+    "m.md": "type: Milestone\ndepends_on: /t.md",
+    "t.md": "type: Task\nstatus: draft",
+  });
+  const bareText = formatCoverage(
+    coverage(bare.bundle, bare.graph, { milestone: "m.md" }),
+    false,
+  );
+  expect(bareText).toContain("not done  t.md  t.md  draft");
+  expect(bareText).not.toContain("(no state)");
 });

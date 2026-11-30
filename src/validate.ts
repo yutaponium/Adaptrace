@@ -8,7 +8,12 @@ import {
   localResources,
   SHA256,
 } from "./resource";
-import { DATETIME, LIFECYCLE_STATUSES, OKF_VERSION } from "./schema";
+import {
+  DATETIME,
+  LIFECYCLE_STATUSES,
+  OKF_VERSION,
+  writtenNullKeys,
+} from "./schema";
 import { canonical, suggestKey, suggestType } from "./spelling";
 
 export type Severity = "error" | "warning";
@@ -159,9 +164,12 @@ function checkConcept(concept: Concept, issues: Issue[]) {
     );
   }
 
-  // null says there is none (ADR-063): not a datetime to check.
+  // A null written as such says there is none (ADR-063): not a datetime to
+  // check. A key left with no value reads as null too, but is a mistake.
+  const nulls = writtenNullKeys(concept.frontmatterLines);
   for (const key of ["stale_after", "received_at", "occurred_at"]) {
-    if (fm[key] !== undefined && fm[key] !== null && !isDatetime(fm[key])) {
+    if (fm[key] === null && nulls.has(key)) continue;
+    if (fm[key] !== undefined && !isDatetime(fm[key])) {
       // A meeting's day without its time is kept when the time is unknown
       // (ADR-052); say so, and validate --strict lets it pass (ADR-062).
       const dateOnly =

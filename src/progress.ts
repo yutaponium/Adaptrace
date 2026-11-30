@@ -6,7 +6,7 @@ import type { Bundle } from "./bundle";
 import type { Graph } from "./graph";
 import { reviewedAt, type Updated } from "./history";
 import { propagates, reviewSteps } from "./impact";
-import { DATETIME } from "./schema";
+import { DATETIME, writtenNullKeys } from "./schema";
 
 export type ProgressStatus = "reviewed" | "to-review" | "waiting";
 
@@ -232,9 +232,14 @@ export function progress(
     request,
     baseline,
     badReceivedAt: (() => {
-      const r = bundle.concepts.get(request)?.frontmatter.received_at;
-      // null says the date is unknown (ADR-063): not a bad value.
-      if (r === undefined || r === null || baseline?.source === "received_at")
+      const concept = bundle.concepts.get(request);
+      const r = concept?.frontmatter.received_at;
+      // A null written as such says the date is unknown (ADR-063): not a
+      // bad value. A key left with no value is.
+      const unknown =
+        r === null &&
+        writtenNullKeys(concept?.frontmatterLines ?? []).has("received_at");
+      if (r === undefined || unknown || baseline?.source === "received_at")
         return null;
       return r instanceof Date ? r.toISOString() : String(r);
     })(),
