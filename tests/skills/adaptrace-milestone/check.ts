@@ -231,11 +231,15 @@ if (dialogPath === undefined) {
   // The heading, bold line or less-indented parent bullet above a line.
   const indent = (l: string) => /^\s*/.exec(l)?.[0].length ?? 0;
   const sectionOf = (n: number) => {
-    const own = indent(lines[n] ?? "");
+    // Only the chain of parents: each one less indented than the last.
+    let own = indent(lines[n] ?? "");
     const found: string[] = [];
     for (let k = n - 1; k >= 0; k--) {
       const l = lines[k] ?? "";
-      if (/^\s*[-*] /.test(l) && indent(l) < own) found.push(l);
+      if (/^\s*[-*] /.test(l) && indent(l) < own) {
+        found.push(l);
+        own = indent(l);
+      }
       if (/^#{1,6} |^\*\*.*\*\*\s*$/.test(l)) return [...found, l].join("\n");
     }
     return found.join("\n");

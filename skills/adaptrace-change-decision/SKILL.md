@@ -56,7 +56,7 @@ Adaptraceのskillに共通の決まり。
    - `adaptrace validate`：判断の記録の前からあるエラーと警告を把握しておく
    - `adaptrace list --format json --columns type,state`：文書の一覧。変更要求と議事録の型の名前（`Change Request`、`Meeting` など）を、ここで確認する。`list` は `status: deprecated` の文書を含めない
    - `adaptrace list --type "<変更要求の型>" --format json --columns state,requested_by,received_at,changes`：変更要求の一覧
-   - 却下した変更要求は `status: deprecated` なので、上の一覧には出ない。同じコマンドに `--status deprecated` を付けて、`deprecated` の変更要求の一覧も取る。この一覧には、`supersede` で置き換えた変更要求も入る。`state` が却下の値のものだけを、却下した変更要求として扱う。置き換えた変更要求は、ほかの文書の `supersedes` に指されている。手順2で、その `state` の値（バンドルが却下に使っている値）も使う。判断し直す変更要求も、こちらで探す
+   - 却下した変更要求は `status: deprecated` なので、上の一覧には出ない。同じコマンドに `--status deprecated` を付けて、`deprecated` の変更要求の一覧も取る。この一覧には、`supersede` で置き換えた変更要求も入る。置き換えた変更要求は、`adaptrace graph --format json` の `backlinks` に、`kind` が `supersedes` の項目を持つ。これを除いた残りを、却下した変更要求として扱う。手順2で、その `state` の値（バンドルが却下に使っている値）も使う。判断し直す変更要求も、こちらで探す
 4. 今の日時を、タイムゾーン付きで1回だけ取得する（例：GNUのdateなら `date --iso-8601=seconds`）。今回更新する文書の `generated.at` には、すべてこの値を使う
 
 ## 1. 判断の内容を確認する

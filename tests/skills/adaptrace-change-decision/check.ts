@@ -238,7 +238,12 @@ if (dialogPath === undefined) {
       return ls.some((l) => {
         if (/^#{1,6} |^\*\*.*\*\*\s*$/.test(l) || l.trim() === "")
           under = /cr-001|CR-001/.test(l);
-        return (under || /cr-001|CR-001/.test(l)) && /deprecated/.test(l);
+        // It says the status is missing, not only that one was added.
+        return (
+          (under || /cr-001|CR-001/.test(l)) &&
+          /deprecated/.test(l) &&
+          /ありません|いません|ない|missing|no `?status|without/.test(l)
+        );
       });
     })(),
     "the report names cr-001, rejected without status: deprecated",
