@@ -6,5 +6,6 @@
 - SMSの送信の設定（`tasks/sms-send.md`）を、第2期リリースに移しました
 - 残っているリスク
   - ログイン画面のMFA対応（`tasks/login-mfa.md`）は、12月15日の期日で進行中です
+  - ワンタイムコードのAPI（`tasks/otp-api.md`）は `implemented` で、結合テストを待っており、まだ終わっていません
   - REQ-2（セッションの有効期限）を満たす作業がありません。タスクの作成をお願いします
 - 人が行うこと：CR-003（プッシュ通知）は未決で、REQ-1に関わります。skill `adaptrace-change-decision` で判断を記録できます

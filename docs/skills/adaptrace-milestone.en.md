@@ -68,7 +68,11 @@ Rules shared by the Adaptrace skills.
 2. `adaptrace list --type Milestone --format json --columns state,due`: the list of milestones
 3. Find in the list the milestone the user named. If you cannot find it, ask instead of guessing
 4. Read the milestone's body. Check its due date (`due`) and `state`. Without `state`, it is not done yet
-5. Of the `state` values of Tasks and Milestones checked in step 1.1, decide which mean done. The default of `coverage` is `done`, `closed` and `implemented`. If another value clearly means done by its name (such as `completed`), add `--done <value,...>` to `coverage` from here on. `--done` replaces the default, so list the default values you use as well (example: `--done done,closed,implemented,completed`). If you are unsure about a value, ask the user
+5. Of the `state` values of Tasks and Milestones checked in step 1.1, decide which mean done. Start from the default values (`done`, `closed`, `implemented`), and add or remove values as follows (ADR-063)
+   - If the bundle uses a default value to mean not done, remove it. For example, `implemented` used for "implemented, waiting for tests" is not done
+   - If a value outside the default clearly means done by its name (such as `completed`), add it
+   - If you are unsure about a value, ask the user
+   - If the list differs from the default, add `--done <value,...>` to both `coverage` and `stale` from here on. `--done` replaces the default, so list all the values (example: `--done done,closed,completed`)
 6. Sort the `state` values of the change requests checked in step 1.1 into undecided (submitted, under review and so on) and settled (approved, rejected and so on), for step 2.2. Ask the user about values whose names do not tell
 
 ## 2. Gather the material
@@ -79,7 +83,7 @@ Rules shared by the Adaptrace skills.
 2. Check the open change requests
    - First, decide the list of settled values to pass to `conflicts`. The defaults are `approved`, `accepted`, `rejected`, `deferred`, `implemented`, `closed` and `done`. The list is the defaults, minus the values sorted as undecided in step 1.6, plus the values sorted as settled. For example, if `deferred` is used to mean on hold, it is undecided and is left out of the list. If the list differs from the defaults, add `--settled`. `--settled` replaces the defaults, so list every value in the list
    - `adaptrace conflicts --format json [--settled <list>]`: take the open change requests from `requests`. A change request whose `reach` (impact range) shares even one document with the `scope` or the `requirements` of `coverage`, or includes the milestone itself, touches this milestone. Change requests without `changes` (`unlinked`) and those with `changes: null` (`noChanges`, such as a new feature) cannot be judged, so write them in the report. This skill does not use `pairs` (overlaps between change requests)
-3. `adaptrace stale --format json`: the documents in `stale` that are the milestone itself or are in the `scope` or the `requirements`. Report also the documents in `unknown` (no known date) that are in the scope
+3. `adaptrace stale --format json [--done <list>]`: the documents in `stale` that are the milestone itself or are in the `scope` or the `requirements`. Report also the documents in `unknown` (no known date) that are in the scope. A document with `done: true` is finished work. In the report, show it apart from work in progress
 4. Note the work in the `scope` that is not done and whose due date is before the date from step 0, as work past its due date. Compare the date of `due` with the date part of the date and time from step 0
 
 ## 3. Show the material

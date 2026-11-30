@@ -65,7 +65,7 @@ Rules shared by the Adaptrace skills.
 ## 1. Decide the risks to review
 
 1. `adaptrace list --format json --columns type,state`: check the type names and the `state` values. Note the risk type (`Risk` and so on) and the `state` values risks use (`open`, `closed` and so on). A document whose `state` is an empty string (`""`) has no `state`
-2. `adaptrace stale --format json`: take the documents of the risk type from `stale`. The results of `stale` have no type or `state`, so match them by path with the results of step 1.1. Risks whose `state` is a closed value are not reviewed. Judge which values mean closed from their names (such as `closed`); if unsure, ask the user. If closed risks appear in `stale`, write them in the report. The `kind` in `reasons` is the reason
+2. `adaptrace stale --format json`: take the documents of the risk type from `stale`. The results of `stale` have no type, so match them by path with the results of step 1.1. A risk with `done: true` has a done value in `state` (by default `done`, `closed` or `implemented`), so it is a closed risk (ADR-063). Do not review it. If closed risks appear in `stale`, write them in the report. If the bundle uses a value outside the default for a closed risk (such as `resolved`), pass it to `--done` with the default values (example: `--done done,closed,implemented,resolved`). Ask the user about a value whose meaning is unclear from its name. The `kind` in `reasons` is the reason
    - `expired`: past the review date (`staleAfter`)
    - `older-than-dependency`: a dependency (`dependency`) was updated after the risk
    - Show other reasons (such as a changed file) as they are
@@ -94,7 +94,7 @@ For each risk, do the following.
 | It happened | The risk occurred | Set `state` to the value for occurred. Set `generated` to now, and write what happened in the body. Ask whether `stale_after` becomes a date to review until the response is done, or is removed. Guide the user to handle the response as a change request (skill `adaptrace-change-request`) or an issue |
 
 5. Ask for the next review date. You may suggest one from the interval between the `stale_after` and the last update of existing risks. The user decides. Count expressions such as "in two weeks" from today. Write `stale_after` as an ISO 8601 date and time with a time zone (the rule of `validate`). Follow the existing values for the time and time zone. If the existing values are dates only, tell the user that `validate` warns about them
-6. Use the `state` values noted in step 1.1. If there is no value for closed or occurred, show candidates (`closed`, `occurred` and so on) and ask the user. Use the values existing risks use for the assessment keys too. If the existing values are part of a scale (such as 中 and 低), a value of the same scale (高) may be used. Confirm with the user a new value whose scale is unclear
+6. Use the `state` values noted in step 1.1. If there is no value for closed or occurred, show candidates (`closed`, `occurred` and so on) and ask the user. For closed, suggest the default done value (`closed`), so that `stale` can tell the risk is closed as it is. Use the values existing risks use for the assessment keys too. If the existing values are part of a scale (such as 中 and 低), a value of the same scale (高) may be used. Confirm with the user a new value whose scale is unclear
 
 ### How to write the records
 

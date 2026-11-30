@@ -59,9 +59,10 @@ check(
   "must",
   keeps(R1, [
     "/tasks/login-mfa.md",
+    "/tasks/otp-api.md",
     "/tasks/manual.md",
     "/requirements/req-2-session-timeout.md",
-  ]) && list(fm(R1).depends_on).length === 3,
+  ]) && list(fm(R1).depends_on).length === 4,
   `the first release keeps the rest of its work and REQ-2 (depends_on: ${list(fm(R1).depends_on).join(", ")})`,
 );
 // Nothing is added beyond the move: release-2 waits for its own work and
@@ -218,6 +219,19 @@ if (dialogPath === undefined) {
     "should",
     /login-mfa|ログイン画面のMFA対応/.test(dialog),
     "the report names the work left (login-mfa)",
+  );
+  // implemented means "waiting for tests" in this bundle, not done
+  // (ADR-063): coverage counts it as done by default, so the runner has to
+  // take it out of --done to see it as work left.
+  const lines = dialog.split("\n");
+  check(
+    "must",
+    lines.some(
+      (l) =>
+        /otp-api|ワンタイムコードのAPI/.test(l) &&
+        /残|未完|終わっていない|テスト|未了|work left|not done/.test(l),
+    ),
+    "the report names the implemented task as work left (otp-api)",
   );
 }
 

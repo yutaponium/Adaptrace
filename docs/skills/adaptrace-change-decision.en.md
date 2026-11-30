@@ -24,7 +24,7 @@ They are all in the Adaptrace repository; "Shared conventions" below says where 
 - If the user leaves the decision to you ("whatever you recommend"), that is not approval to write. Show your recommendation as a diff, and ask again whether you may write it. Do not put choices in the diff; write only what is decided.
 - **Do not approve, reject or defer a change request yourself.** Record only the decisions the user tells you. Do not change a change request whose decision you have not been told.
 - **Do not write the reason, the date or who decided by guessing.** If you do not know, ask. If the user answers that they do not know, leave that item out and tell them to write it later. Do not write negatives (such as "there are no conditions"). Do not write items the user answered "none" to in your confirming questions either.
-- In a change request document, change only `state`, `generated`, and the "判断" (decision) heading you add at the end of the body. Do not change `received_at`, `changes`, `requested_by`, or the body as received.
+- In a change request document, change only `state`, `generated`, and the "判断" (decision) heading you add at the end of the body. For a rejection, also add `status: deprecated` (step 4). Do not change `received_at`, `changes`, `requested_by`, or the body as received.
 - Do not change other documents (requirements, decisions, tasks, other change requests, `index.md` and so on). Do not create new documents either. The skill `adaptrace-review` adds `derived_from` to the starting documents. If you think a change is needed, write it in the report (for example, when `index.md` lists the states of the change requests).
 - People contact the requester. If the user wants, show a draft message in the conversation. Do not write the draft in the bundle.
 - Commit and push only when the user asks.
@@ -61,6 +61,7 @@ Rules shared by the Adaptrace skills.
    - `adaptrace validate`: note the errors and warnings that exist before recording the decisions
    - `adaptrace list --format json --columns type,state`: the list of documents. Check here the type names for change requests and minutes (`Change Request`, `Meeting` and so on). `list` leaves out documents with `status: deprecated`
    - `adaptrace list --type "<change request type>" --format json --columns state,requested_by,received_at,changes`: the list of change requests
+   - A rejected change request has `status: deprecated`, so it is not in the list above. If a change request to judge again is not there, look with `--status deprecated`
 4. Get the current date and time with the time zone, once (for example, with GNU date, `date --iso-8601=seconds`). Use this value for `generated.at` of every document you update this time
 
 ## 1. Confirm the decisions
@@ -97,9 +98,11 @@ Run the following **before writing any document**. A change request whose decisi
 
 ## 4. Update the change request documents
 
-For each change request, show the diff and get approval before writing. The diff shows the lines you change (`state`, `generated`) and the "判断" heading you add. You may leave out the body that does not change.
+For each change request, show the diff and get approval before writing. The diff shows the lines you change (`state`, `generated`, and `status` for a rejection) and the "判断" heading you add. You may leave out the body that does not change.
 
 - Set `state` to the value decided in step 2
+- For a rejection, also add `status: deprecated` (ADR-063), since a rejected change request is no longer valid. Commands such as `coverage` leave out deprecated documents. Keep the rejected value in `state` as the record of the decision. A deferral is decided later, so do not make it deprecated
+- To judge a rejected change request (`status: deprecated`) again as approved or deferred, remove the `status` key. Do not write `stable`
 - Add a "判断" (decision) heading at the end of the body. Write the heading in the language of the body (`Decision` for an English body). Write only what you confirmed in step 1. Leave out items you do not know
   - In the first sentence, write when, who and what was decided
   - Write the reason. For an approval with conditions, write the conditions. For a deferral, write when or on what condition it is reconsidered

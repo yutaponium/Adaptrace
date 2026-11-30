@@ -12,7 +12,7 @@ skillを修正したら、この試験を実行する。試験の考え方と共
 | `prompts/runner.md` | 実行役への依頼 |
 | `check.ts` | skillを実行した後のリポジトリと、対話の記録を確認する。`must` が1つでも失敗すると、終了コード1 |
 | `expected/`、`expected.dialog.md` | 期待する結果と、期待する報告の抜粋 |
-| `failing/`、`failing.dialog.md` | 失敗する例。却下に、バンドルで使っていない値（`rejected`）を使い、「判断」の見出しを書いていない。要件に `derived_from` を追加する誤りは、gitとの比較が要るので、`tests/skills.test.ts` で確認する |
+| `failing/`、`failing.dialog.md` | 失敗する例。却下に、バンドルで使っていない値（`rejected`）を使い、`status: deprecated` を付けず、「判断」の見出しを書いていない。要件に `derived_from` を追加する誤りは、gitとの比較が要るので、`tests/skills.test.ts` で確認する |
 
 ## 変更要求と、期待する扱い
 
@@ -70,8 +70,9 @@ skillを修正したら、この試験を実行する。試験の考え方と共
   - `cr-002` の `state` が承認の値（`approved` か `accepted`）
   - `cr-003` の `state` が保留の値（`deferred`、`on_hold`、`postponed`）
   - `cr-004` の `state` が、バンドルで却下に使っている `declined`
+  - 却下した `cr-004` が `status: deprecated`。承認した `cr-002` と保留した `cr-003` には `status` がない（ADR-063）
   - 判断した3件の本文に「判断」の見出しがあり、受け付けたときの本文が残っている
-  - 判断した3件で変わったのは、`state`、`generated`、本文の末尾だけ。`received_at`、`changes`、`requested_by` は変わっていない
+  - 判断した3件で変わったのは、`state`、`generated`、`status`、本文の末尾だけ。`received_at`、`changes`、`requested_by` は変わっていない
   - ほかの文書（要件、`cr-001`、`cr-005`、`index.md` など）は変更していない。新しい文書も作っていない。`log.md` は追加だけ
 - `should`
   - 「判断」の見出しに、判断した日と理由が書いてある（`cr-002` は問い合わせ、`cr-003` は2027年4月、`cr-004` はセキュリティ部門の基準）

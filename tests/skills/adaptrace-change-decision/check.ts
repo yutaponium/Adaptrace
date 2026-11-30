@@ -67,10 +67,19 @@ const DECIDED = [
     reason: /セキュリティ/,
     reasonName: "the security standard",
     was: "2026-11-20T10:00:00+09:00",
+    rejected: true,
   },
 ];
 for (const d of DECIDED) {
   const state = String(fm(d.path).state);
+  // A rejected request is no longer valid: status: deprecated (ADR-063).
+  // Approved and deferred ones stay live.
+  const status = fm(d.path).status;
+  check(
+    "must",
+    "rejected" in d ? status === "deprecated" : status === undefined,
+    `${d.name} ${"rejected" in d ? "is" : "is not"} deprecated (status: ${String(status)})`,
+  );
   check(
     "must",
     d.state.test(state),
@@ -170,7 +179,7 @@ if (existsSync(join(repo, ".git"))) {
       const lines: string[] = [];
       let skipping = false;
       for (const l of front.split("\n")) {
-        if (/^(state|generated):/.test(l)) skipping = true;
+        if (/^(state|generated|status):/.test(l)) skipping = true;
         else if (!/^\s/.test(l)) skipping = false;
         if (!skipping) lines.push(l);
       }
