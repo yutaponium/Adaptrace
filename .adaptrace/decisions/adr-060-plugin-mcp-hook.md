@@ -2,7 +2,7 @@
 type: Decision
 title: Claude Codeのプラグインに、MCPサーバーと、書いた後に検証するhookを含める
 state: accepted
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T19:41:41+09:00 }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T19:46:35+09:00 }
 depends_on:
   - /decisions/adr-037-plugin.md
   - /decisions/adr-057-validate-strict.md
@@ -13,12 +13,13 @@ depends_on:
 ## 決定
 
 - プラグインの `.claude-plugin/plugin.json` の `mcpServers` に、MCPサーバー `adaptrace` を登録する
-  - コマンドは `adaptrace mcp --bundle ${CLAUDE_PROJECT_DIR}/.adaptrace --backlog ${CLAUDE_PROJECT_DIR}/backlog`。`adaptrace` コマンドがインストールされていることを前提にする
+  - コマンドは `adaptrace mcp --bundle ${CLAUDE_PROJECT_DIR:-.}/.adaptrace --backlog ${CLAUDE_PROJECT_DIR:-.}/backlog`。`adaptrace` コマンドがインストールされていることを前提にする
   - バンドルの場所は、Claude Codeを起動したディレクトリの `.adaptrace/` に固定する。ほかの場所なら、利用者がプラグインのサーバーを `/mcp` でオフにし、自分で登録する
   - リポジトリのルートの `.mcp.json` には書かない。このリポジトリで作業する人にとって、プロジェクトのMCPの設定にもなるためである
 - `adaptrace mcp` は、バンドルのディレクトリがなくても起動する。ツールを呼ぶと、探したディレクトリの絶対パスを示し、別の場所ならパスを指定するか、`adaptrace init` で作るよう示すエラーを返す
 - プラグインの `hooks/hooks.json` に、hookを置く。スクリプトは `hooks/adaptrace-check.sh`
-  - `Write`、`Edit`、`MultiEdit`、`Bash` の前（`PreToolUse`）に、ツールの呼び出しごとの目印のファイルを作る。後（`PostToolUse`）に、プロジェクトの `.adaptrace/` に目印より新しいファイルかディレクトリがあれば、`adaptrace validate .adaptrace --strict` を実行する
+  - ファイルを書きうるツール（`Write`、`Edit`、`MultiEdit`、`NotebookEdit`、`Bash`、MCPのツール）の前（`PreToolUse`）に、プロジェクトの `.adaptrace/` にあるファイルの一覧と内容のチェックサムを、ツールの呼び出しごとに記録する。後（`PostToolUse` と、失敗したときの `PostToolUseFailure`）に、チェックサムが変わっていれば、`adaptrace validate .adaptrace --strict` を実行する
+  - ファイルの更新日時では比べない。ファイルシステムによっては精度が粗く、書き込みを見逃すためである
   - ツールの入力（パスやコマンド）から書き込みを推測しない。`cd` した後の書き込み、heredoc、シンボリックリンクを含むパス、Windowsのパスなど、推測では漏れや誤りが出るためである。読むだけのコマンドでは、ファイルが変わらないので実行しない
   - プロジェクトは、Claude Codeを起動したディレクトリとする。そこに `.adaptrace/` がなければ、そのgitのルートとする。どちらにもなければ、何もしない
   - 問題があれば、終了コード2でClaude Codeに伝える。`adaptrace` がないか検証に失敗したときは、終了コード1で利用者に知らせる

@@ -43,6 +43,8 @@ for (const name of [
   "rm",
   "mkdir",
   "cat",
+  "cksum",
+  "sort",
 ]) {
   const found = Bun.which(name);
   if (found !== null) await symlink(found, join(tools, name));
@@ -87,8 +89,6 @@ async function call(
       },
     });
   expect(await spawn(["pre"]).exited).toBe(0);
-  // File times: let the change come after the mark.
-  await Bun.sleep(20);
   await act();
   const proc = spawn([]);
   const code = await proc.exited;
@@ -115,6 +115,17 @@ test("a change to the bundle with problems is reported to Claude", async () => {
     rm(join(root, ".adaptrace", "tasks", "x.md")),
   );
   expect(removed.code).toBe(2);
+});
+
+test("a change in the same instant as the mark is still seen", async () => {
+  // No wait between the mark and the write: file times would miss it.
+  const root = await project("tests/fixtures/strict");
+  for (let i = 0; i < 5; i++) {
+    const result = await call(root, () =>
+      appendFile(join(root, ".adaptrace", "tasks", "no-owner.md"), "\n"),
+    );
+    expect(result.code).toBe(2);
+  }
 });
 
 test("a bundle without problems passes", async () => {

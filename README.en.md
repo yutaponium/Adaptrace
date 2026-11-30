@@ -408,10 +408,10 @@ The skill names get the prefix `adaptrace:` (for example `/adaptrace:adaptrace-a
 
 From the release after v1.1.0, besides the skills, the plugin has the following two ([ADR-060](.adaptrace/decisions/adr-060-plugin-mcp-hook.md)). Both need the `adaptrace` command installed.
 
-- **MCP server**: it uses `.adaptrace/` at the project root as the bundle. In a project without a bundle, its tools say to make one with `adaptrace init`. To stop it, turn this server off in `/mcp`
-- **Hook**: after a Claude Code tool changes a file in the project's `.adaptrace/`, it runs `adaptrace validate --strict`. When there are problems, it tells Claude Code to fix them. It tells a change by the files' times, so a write through a shell command is seen too. To stop it, set `"ADAPTRACE_HOOK": "off"` in `env` of the settings (such as `.claude/settings.json`). The details are in [the guide to having AI agents write documents](docs/guide/agents.en.md)
+- **MCP server**: it uses `.adaptrace/` in the directory where Claude Code started as the bundle. In a project without a bundle, its tools say to make one with `adaptrace init`. To stop it, turn this server off in `/mcp`
+- **Hook**: after a Claude Code tool changes a file in the project's `.adaptrace/`, it runs `adaptrace validate --strict`. When there are problems, it tells Claude Code to fix them. It compares the files before and after the tool, so a write through a shell command is seen too. To stop it, set `"ADAPTRACE_HOOK": "off"` in `env` of the settings (such as `.claude/settings.json`). The details are in [the guide to having AI agents write documents](docs/guide/agents.en.md)
 
-The MCP server uses `.adaptrace/` in the directory where Claude Code started. If your bundle is somewhere else, or you start Claude Code in a subdirectory, turn the plugin's MCP server off and register it with `claude mcp add`.
+When the directory where Claude Code started has no `.adaptrace/`, the hook looks at `.adaptrace/` at the git root; the MCP server does not. If your bundle is somewhere else, or you start Claude Code in a subdirectory, turn the plugin's MCP server off and register it with `claude mcp add`.
 
 Without the plugin, you can copy the directories in `skills/` to the project's `.claude/skills/` (or `~/.claude/skills/` to use them in all projects). The details are in [the adoption guide](docs/guide/adoption.en.md#have-claude-code-help-you-bring-in-files).
 

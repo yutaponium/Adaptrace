@@ -100,7 +100,12 @@ export function createServer(options: McpOptions): McpServer {
   // The bundle may not exist yet: the Claude Code plugin starts the server
   // in every project (ADR-060). Each tool then says how to make one.
   const open = async () => {
-    const info = await stat(options.bundle).catch(() => null);
+    // Only a missing path is "not found"; another error (no permission, a
+    // loop of links) is reported as it is.
+    const info = await stat(options.bundle).catch((e: { code?: string }) => {
+      if (e.code === "ENOENT" || e.code === "ENOTDIR") return null;
+      throw e;
+    });
     if (info !== null && !info.isDirectory()) {
       throw new Error(
         `'${resolve(options.bundle)}' is not a directory: give the bundle's directory to adaptrace mcp`,

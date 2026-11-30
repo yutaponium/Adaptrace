@@ -24,9 +24,9 @@
       "args": [
         "mcp",
         "--bundle",
-        "${CLAUDE_PROJECT_DIR}/.adaptrace",
+        "${CLAUDE_PROJECT_DIR:-.}/.adaptrace",
         "--backlog",
-        "${CLAUDE_PROJECT_DIR}/backlog"
+        "${CLAUDE_PROJECT_DIR:-.}/backlog"
       ]
     }
   }

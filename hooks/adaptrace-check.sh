@@ -1,12 +1,13 @@
 #!/bin/sh
 # Hooks of the Adaptrace plugin for Claude Code (ADR-060).
-#   adaptrace-check.sh pre   PreToolUse: note the time before the tool runs
-#   adaptrace-check.sh       PostToolUse: if the tool changed a file in the
-#                            project's .adaptrace/, run
+#   adaptrace-check.sh pre   PreToolUse: note the state of the bundle
+#   adaptrace-check.sh       PostToolUse (and PostToolUseFailure): if the
+#                            tool changed the project's .adaptrace/, run
 #                            `adaptrace validate --strict` and report
 #                            problems to Claude (exit 2)
-# Whether the bundle changed is told by the files' times, not by reading
-# the tool's input, so a write through any command or path is seen.
+# Whether the bundle changed is told by a checksum of its files' names and
+# contents, not by reading the tool's input (a write through any command or
+# path is seen) nor by file times (too coarse on some file systems).
 # ADAPTRACE_HOOK=off in the settings' env turns it off.
 [ "${ADAPTRACE_HOOK:-}" = off ] && exit 0
 input=$(cat)
@@ -20,18 +21,24 @@ else
 fi
 [ -d "$project/.adaptrace" ] || exit 0
 # One mark per tool call, so that calls made at the same time do not mix.
-id=$(printf '%s' "$input" | grep -o '"tool_use_id" *: *"[^"]*"' | head -n 1 | sed 's/.*"\([^"]*\)"$/\1/' | tr -c '[:alnum:]_-' _)
-[ -n "$id" ] || id=$(printf '%s' "$input" | grep -o '"session_id" *: *"[^"]*"' | head -n 1 | sed 's/.*"\([^"]*\)"$/\1/' | tr -c '[:alnum:]_-' _)
+id=$(printf '%s' "$input" | grep -o '"tool_use_id" *: *"[^"]*"' | head -n 1 | sed 's/.*"\([^"]*\)"$/\1/' | tr -cd '[:alnum:]_-')
+[ -n "$id" ] || exit 0
 marks=${CLAUDE_PLUGIN_DATA:-${TMPDIR:-/tmp}}/adaptrace-marks
-mark="$marks/${id:-call}"
+mark="$marks/$id"
+state() {
+  (cd "$project" && find .adaptrace -type f -exec cksum {} + 2>/dev/null | sort | cksum)
+}
 if [ "${1:-}" = pre ]; then
-  mkdir -p "$marks" && : > "$mark"
+  mkdir -p "$marks" || exit 0
+  # Marks of calls that never came back (denied, interrupted).
+  find "$marks" -type f -mtime +1 -exec rm -f {} + 2>/dev/null
+  state > "$mark"
   exit 0
 fi
 [ -f "$mark" ] || exit 0
-changed=$(find "$project/.adaptrace" -newer "$mark" 2>/dev/null | head -n 1)
+before=$(cat "$mark")
 rm -f "$mark"
-[ -n "$changed" ] || exit 0
+[ "$(state)" != "$before" ] || exit 0
 cd "$project" || exit 0
 out=$(adaptrace validate .adaptrace --strict 2>&1)
 status=$?
