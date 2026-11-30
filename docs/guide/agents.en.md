@@ -86,7 +86,7 @@ exit 2
 
 ### Claude Code
 
-The Adaptrace plugin already has a hook for the same purpose ([README](../../README.en.md#adding-the-skills)), so nothing needs to be set. It differs from the script below: it covers only the project's `.adaptrace/`, checks shell commands only when they may write, and is turned off with `ADAPTRACE_HOOK=off` in `env` of the settings. Without the plugin, add this to `.claude/settings.json` ([Hooks reference](https://code.claude.com/docs/en/hooks)).
+The Adaptrace plugin already has a hook for the same purpose ([README](../../README.en.md#adding-the-skills)), so nothing needs to be set. It differs from the script below: it compares the times of the files in the project's `.adaptrace/` before and after the tool, and checks only when they changed. So it sees writes through shell commands, and leaves reads alone. It does not need `jq`. It is turned off with `ADAPTRACE_HOOK=off` in `env` of the settings.
 
 ```json
 {

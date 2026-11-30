@@ -101,7 +101,12 @@ export function createServer(options: McpOptions): McpServer {
   // in every project (ADR-060). Each tool then says how to make one.
   const open = async () => {
     const info = await stat(options.bundle).catch(() => null);
-    if (!info?.isDirectory()) {
+    if (info !== null && !info.isDirectory()) {
+      throw new Error(
+        `'${resolve(options.bundle)}' is not a directory: give the bundle's directory to adaptrace mcp`,
+      );
+    }
+    if (info === null) {
       // The full path shows a wrong working directory or --bundle.
       throw new Error(
         `bundle directory '${resolve(options.bundle)}' not found: give the bundle's path to adaptrace mcp if it is elsewhere, or create it with adaptrace init`,

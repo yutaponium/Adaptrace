@@ -1,6 +1,18 @@
 {
-  "description": "Check the bundle with adaptrace validate --strict after Claude writes to .adaptrace/",
+  "description": "Check the bundle with adaptrace validate --strict after Claude changes .adaptrace/",
   "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/adaptrace-check.sh\" pre",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
     "PostToolUse": [
       {
         "matcher": "Write|Edit|MultiEdit|Bash",

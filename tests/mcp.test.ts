@@ -319,4 +319,16 @@ test("a missing bundle starts the server, and each tool says how to make one", a
   expect(first?.text).toContain(`'${join(BUNDLE, "none")}' not found`);
   expect(first?.text).toContain("create it with adaptrace init");
   await other.close();
+  // A file is not a bundle, and init would not help.
+  const file = new Client({ name: "test", version: "0" });
+  const [c, d] = InMemoryTransport.createLinkedPair();
+  await createServer({
+    bundle: join(BUNDLE, "index.md"),
+    backlog: "x",
+  }).connect(c);
+  await file.connect(d);
+  const again = await file.callTool({ name: "validate", arguments: {} });
+  const [text] = again.content as { text: string }[];
+  expect(text?.text).toContain("is not a directory");
+  await file.close();
 });

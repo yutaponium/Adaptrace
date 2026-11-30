@@ -6,7 +6,7 @@
 
 ### Added
 
-- Claude Codeのプラグインに、MCPサーバーとhookを加えた（ADR-060）。MCPサーバーは、プロジェクトのルートの `.adaptrace/` を使う。hookは、Claude Codeが `.adaptrace/` のファイルを書いた後に `adaptrace validate --strict` を実行し、問題をClaude Codeに伝える。どちらも `adaptrace` コマンドが必要で、hookには `jq` も必要。hookは、設定の `env` の `ADAPTRACE_HOOK=off` で停止できる。読むだけのシェルのコマンドでは検証しない
+- Claude Codeのプラグインに、MCPサーバーとhookを加えた（ADR-060）。MCPサーバーは、Claude Codeを起動したディレクトリの `.adaptrace/` を使う。hookは、Claude Codeのツールが `.adaptrace/` のファイルを変えた後に `adaptrace validate --strict` を実行し、問題をClaude Codeに伝える。変えたかどうかは、ツールの前後のファイルの更新日時で判定する。どちらも `adaptrace` コマンドが必要。hookは、設定の `env` の `ADAPTRACE_HOOK=off` で停止できる
 - 推奨キー：`Requirement`、`Decision`、`Acceptance` の根拠に、`sources` を加えた（ADR-058）。顧客のRFPや自社の提案書など、バンドルの外の資料を根拠にできる。根拠がないことは `derived_from: null` か `depends_on: null` で示し、推奨キーを満たしたものとみなす。値を書いていないキー（`derived_from:`）は、これまでどおり警告する。`adaptrace new` の `--set derived_from=null` と `--set depends_on=null` は、文字列ではなく `null` を書く。警告文に、`null` で示せることを加えた（`; 'derived_from: null' if it has none`）
 - `adaptrace validate --strict`：型の推奨キーの不足を `missing-recommended` の警告として示し、警告が1件でもあれば終了コード1にする（ADR-057）。cloneの状態についての警告（`stale-generated-skipped`）と、`log.md` の `broken-link` では、終了コードを変えない。`status: draft` と `status: deprecated` の文書は、推奨キーを調べない。エージェントがファイルを直接書いた後の確認や、CIでの検査に使う。MCPの `validate` に `strict` を追加し、`strict: true` で同じ警告を返す。既定の `validate` は変わらない
 - ガイド `docs/guide/agents.md`：エージェントに `adaptrace new` と `propose_document` で文書を作らせる、`AGENTS.md` の文例と、ファイルを書いた後に `validate --strict` を実行する、ハーネスごとの設定例、pre-commitとCIの例（ADR-057）
