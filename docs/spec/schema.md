@@ -248,6 +248,11 @@ gitの日時で最終更新を補っていたバンドルを、一度だけ移�
 同じ依存先を複数のキーで指していても、理由は1つにまとめます。
 最終更新が不明な文書は比較できないので、名前だけを示します。
 
+`state` が完了の値の文書は、終わった作業です（[ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)）。終わったTask、閉じたRisk、実装済みの変更要求などです。依存先が変わると作業の再開が要る場合があるので、対象から外さずに示します。ただし、ほかの文書の後に「Done」の見出しを付けて分けて示します。JSONでは `done` が `true` です。`status: draft` の文書は、承認されていないので、`state` が完了の値でも完了として示しません。最終更新が分からない文書は、完了かどうかを分けずに名前だけを示します。
+
+- 完了の値の既定は `done`、`closed`、`implemented` です。大文字と小文字、前後の空白は区別しません。`coverage` の既定と同じです
+- `--done <値,...>` で変えられます。カンマ区切りで複数の値を指定でき、既定を置き換えます。MCPの `stale` では `done` です
+
 ### Markdown以外のファイル
 
 ExcelのWBSやMS Projectのスケジュールは、依存関係の相手にできません。それを表す「代わりの文書」をバンドルに置き、OKFのキーでファイルを指します（[ADR-022](../../.adaptrace/decisions/adr-022-resource-freshness.md)）。
@@ -550,9 +555,9 @@ LLMの答えの形：
 
 - 要件は、`type: Requirement` の文書です。`--type` で別の型にできます。`Task` と `Milestone` は作業なので、要件の型にはできません。`status: deprecated` の要件と、`deprecated` の満たす文書は含めません
 - 満たす文書が終わったかは、型で決めます。JSONでは `done` です
-  - Task：`state` が `done` なら、終わったとみなします。値は `--done` で変えられます。カンマ区切りで複数の値を指定できます。大文字と小文字は区別しません
+  - Task：`state` が完了の値なら、終わったとみなします。既定は `done`、`closed`、`implemented` で、`stale` と同じです（[ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)）。値は `--done` で変えられます。カンマ区切りで複数の値を指定できます。大文字と小文字は区別しません
   - 要件の型の文書：その要件が `covered` なら、終わったとみなします。JSONの `status` に、その要件の状況を示します
-  - Milestone：Taskと同じく、`state` が `done` なら終わったとみなします。マイルストーンの範囲の作業から判断はしません。リリースが終わったら、Milestoneの `state` を終わった値にしてください
+  - Milestone：Taskと同じく、`state` が完了の値なら終わったとみなします。マイルストーンの範囲の作業から判断はしません。リリースが終わったら、Milestoneの `state` を終わった値にしてください
   - それ以外（Decisionなど）：あれば満たしているとみなします。`state` は見ません。却下した判断などは、`status: deprecated` にするか、`satisfies` を外してください。`done` は `null` です
   - `status: draft` の文書は、型にかかわらず、終わっていないとみなします。承認されていないためです（[ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)）。`extract` が作った判断の案などです。`status: draft` の文書だけが満たす要件は、`uncovered` ではなく `open` になり、承認を待つ文書があることが分かります。範囲の作業の一覧（`scope`）でも、終わっていないとみなします。JSONの `draft` が `true` で、出力では `draft` と示します。承認したら `status` を外すか `stable` にし、採用しないなら `status: deprecated` にします
 - `--milestone <文書>` を付けると、マイルストーンの範囲だけを示します。文書は、`status: deprecated` でない `type: Milestone` の文書です

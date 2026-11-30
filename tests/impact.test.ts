@@ -7,6 +7,7 @@ import { addVerified } from "../src/frontmatter";
 import { buildGraph } from "../src/graph";
 import { gitDates, lastUpdated } from "../src/history";
 import { findConcept, impact, stale } from "../src/impact";
+import { formatStale, staleToJson } from "../src/output";
 
 const ROOT = "tests/fixtures/history";
 
@@ -184,6 +185,60 @@ test("stale finds documents older than a direct dependency or past stale_after",
     "satisfies",
   ]);
   expect(report.unknown).toEqual(["tasks/bad-date.md", "tasks/n.md"]);
+});
+
+test("stale lists finished documents apart, by their state (ADR-063)", async () => {
+  const { bundle } = await setup();
+  // risks/e.md is past its stale_after; closed, it is finished work.
+  const closed = withFiles(bundle, [
+    {
+      path: "risks/e.md",
+      text: (await Bun.file(join(ROOT, "risks/e.md")).text()).replace(
+        "type: Risk",
+        "type: Risk\nstate: Closed",
+      ),
+    },
+  ]);
+  const at = new Date("2026-11-01T00:00:00Z");
+  const report = stale(closed, buildGraph(closed), lastUpdated(closed), at);
+  expect(report.stale.map((d) => [d.path, d.done])).toEqual([
+    ["decisions/d.md", false],
+    ["risks/e.md", true],
+    ["tasks/w.md", false],
+  ]);
+  const text = formatStale(report);
+  // Open ones first, then the finished ones under their heading.
+  expect(text.indexOf("tasks/w.md")).toBeLessThan(text.indexOf("Done ("));
+  expect(text.indexOf("Done (")).toBeLessThan(text.indexOf("risks/e.md"));
+  expect(text).toContain("3 stale documents (1 done)");
+  expect(
+    staleToJson(report).stale.find((d) => d.path === "risks/e.md")?.done,
+  ).toBe(true);
+  // A draft is not finished work, whatever its state.
+  const draft = withFiles(closed, [
+    {
+      path: "risks/e.md",
+      text: (await Bun.file(join(ROOT, "risks/e.md")).text()).replace(
+        "type: Risk",
+        "type: Risk\nstatus: draft\nstate: closed",
+      ),
+    },
+  ]);
+  expect(
+    stale(draft, buildGraph(draft), lastUpdated(draft), at).stale.find(
+      (d) => d.path === "risks/e.md",
+    )?.done,
+  ).toBe(false);
+  // Another list of done values.
+  const other = stale(
+    closed,
+    buildGraph(closed),
+    lastUpdated(closed),
+    at,
+    new Map(),
+    ["finished"],
+  );
+  expect(other.stale.every((d) => !d.done)).toBe(true);
 });
 
 test("addVerified keeps earlier entries and the lines around them", () => {

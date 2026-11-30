@@ -243,6 +243,11 @@ Documents with `status: deprecated` are excluded, both as old documents and as n
 If the same target is pointed to by several keys, the reasons are merged into one.
 Documents whose last update is unknown cannot be compared, so only their names are shown.
 
+A document whose `state` is a done value is finished work ([ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)): a Task done, a Risk closed, a change request implemented and so on. A change upstream may mean reopening the work, so it is not left out. It is shown apart, after the other documents, under a "Done" heading. In JSON, its `done` is `true`. A document with `status: draft` is not approved, so it is not shown as done, whatever its `state`. Documents whose last update is unknown are listed by name only, done or not.
+
+- The default done values are `done`, `closed` and `implemented`. Case and surrounding spaces do not matter. This is the same default as in `coverage`
+- Change them with `--done <value,...>`. Give several values separated by commas; they replace the default. In the MCP `stale`, it is `done`
+
 ### Non-Markdown files
 
 An Excel WBS or an MS Project schedule cannot be a dependency target. Put a "proxy document" that represents it in the bundle, and point to the file with OKF keys ([ADR-022](../../.adaptrace/decisions/adr-022-resource-freshness.md)).
@@ -545,9 +550,9 @@ For each requirement, shows the documents that satisfy it (the documents that po
 
 - Requirements are documents with `type: Requirement`. `--type` picks another type. `Task` and `Milestone` are work, so they cannot be requirement types. Requirements with `status: deprecated` and deprecated documents that satisfy them are left out
 - Whether a document that satisfies a requirement is done depends on its type. In JSON it is `done`
-  - Task: done when its `state` is `done`. Change the value with `--done`. Give several values separated by commas. Case does not matter
+  - Task: done when its `state` is a done value. The default is `done`, `closed` and `implemented`, as in `stale` ([ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)). Change the values with `--done`. Give several values separated by commas. Case does not matter
   - A document of a requirement type: done when that requirement is `covered`. Its status is shown in `status` in JSON
-  - Milestone: like a Task, done when its `state` is `done`. It is not judged from the work in its scope. When a release is finished, set the Milestone's `state` to a done value
+  - Milestone: like a Task, done when its `state` is a done value. It is not judged from the work in its scope. When a release is finished, set the Milestone's `state` to a done value
   - Others (such as a Decision): satisfy the requirement if they exist. Their `state` is not read. Set a rejected decision and the like to `status: deprecated`, or remove its `satisfies`. `done` is `null`
   - A document with `status: draft` is not done, whatever its type, because it is not approved ([ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)). An example is a decision proposed by `extract`. A requirement satisfied only by documents with `status: draft` is `open`, not `uncovered`, so the documents waiting for approval are seen. In the milestone's work list (`scope`), they are not done either. In JSON, its `draft` is `true`, and the output says `draft`. When it is approved, remove its `status` or set it to `stable`; when it is not taken, set it to `status: deprecated`
 - With `--milestone <document>`, only the milestone's scope is shown. The document is a `type: Milestone` document without `status: deprecated`

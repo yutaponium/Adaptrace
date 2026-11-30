@@ -198,8 +198,8 @@ Options:
                       track is a resource, written by hand)
   --body-file <file>  new: the body ('-' reads stdin; default a heading with the title)
   --milestone <doc>   coverage: only the requirements and work in the scope of this Milestone
-  --done <states>     coverage: comma-separated state values that mean a Task or a Milestone is done, in
-                      any case (default done)
+  --done <states>     coverage, stale: comma-separated state values that mean done, in any case
+                      (default done,closed,implemented)
   --state <state>     list: only documents in this state
   --status <status>   list: only documents with this status (draft | stable | deprecated)
   --columns <keys>    list: comma-separated frontmatter keys ("generated.by" reads a nested
@@ -424,6 +424,19 @@ function parseSet(pairs: string[]): Record<string, unknown> {
   return out;
 }
 
+// --done: comma-separated state values that mean finished (ADR-063).
+function doneStates(value: string | undefined): string[] {
+  if (value === undefined) return DONE_STATES;
+  const done = value
+    .split(",")
+    .map((v) => v.trim())
+    .filter((v) => v !== "");
+  if (done.length === 0) {
+    throw new UsageError("--done needs at least one state value");
+  }
+  return done;
+}
+
 function llmCommand(value: string | undefined): string | undefined {
   const command = value ?? process.env.ADAPTRACE_LLM;
   return command === undefined || command.trim() === "" ? undefined : command;
@@ -511,12 +524,15 @@ export async function run(args: string[]): Promise<number> {
     if (command !== "conflicts" && values.settled !== undefined) {
       throw new UsageError("--settled is only for conflicts");
     }
-    if (command !== "coverage") {
-      for (const name of ["milestone", "done"] as const) {
-        if (values[name] !== undefined) {
-          throw new UsageError(`--${name} is only for coverage`);
-        }
-      }
+    if (command !== "coverage" && values.milestone !== undefined) {
+      throw new UsageError("--milestone is only for coverage");
+    }
+    if (
+      command !== "coverage" &&
+      command !== "stale" &&
+      values.done !== undefined
+    ) {
+      throw new UsageError("--done is only for coverage and stale");
     }
     if (
       command !== "list" &&
@@ -866,6 +882,7 @@ export async function run(args: string[]): Promise<number> {
     }
     if (command === "stale") {
       const format = pickFormat(values.format, ["text", "json"]);
+      const done = doneStates(values.done);
       const bundle = await openBundle(bundleDir);
       const report = stale(
         bundle,
@@ -873,6 +890,7 @@ export async function run(args: string[]): Promise<number> {
         lastUpdated(bundle),
         new Date(),
         resourceStates(bundle),
+        done,
       );
       console.log(
         format === "json"
@@ -989,16 +1007,7 @@ export async function run(args: string[]): Promise<number> {
     }
     if (command === "coverage") {
       const format = pickFormat(values.format, ["text", "markdown", "json"]);
-      const done =
-        values.done === undefined
-          ? DONE_STATES
-          : values.done
-              .split(",")
-              .map((v) => v.trim())
-              .filter((v) => v !== "");
-      if (done.length === 0) {
-        throw new UsageError("--done needs at least one state value");
-      }
+      const done = doneStates(values.done);
       const bundle = await openBundle(bundleDir);
       let milestone: string | undefined;
       if (values.milestone !== undefined) {

@@ -68,7 +68,7 @@ Rules shared by the Adaptrace skills.
 2. `adaptrace list --type Milestone --format json --columns state,due`: the list of milestones
 3. Find in the list the milestone the user named. If you cannot find it, ask instead of guessing
 4. Read the milestone's body. Check its due date (`due`) and `state`. Without `state`, it is not done yet
-5. Of the `state` values of Tasks and Milestones checked in step 1.1, decide which mean done. The default of `coverage` is `done`. If another value clearly means done by its name (such as `completed`), add `--done <value,...>` to `coverage` from here on. `--done` replaces the default, so if `done` is used too, list it as well (example: `--done done,completed`). If you are unsure about a value, ask the user
+5. Of the `state` values of Tasks and Milestones checked in step 1.1, decide which mean done. The default of `coverage` is `done`, `closed` and `implemented`. If another value clearly means done by its name (such as `completed`), add `--done <value,...>` to `coverage` from here on. `--done` replaces the default, so list the default values you use as well (example: `--done done,closed,implemented,completed`). If you are unsure about a value, ask the user
 6. Sort the `state` values of the change requests checked in step 1.1 into undecided (submitted, under review and so on) and settled (approved, rejected and so on), for step 2.2. Ask the user about values whose names do not tell
 
 ## 2. Gather the material
