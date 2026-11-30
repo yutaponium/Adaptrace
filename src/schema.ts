@@ -123,3 +123,20 @@ export function writtenNullKeys(lines: readonly string[]): Set<string> {
   }
   return keys;
 }
+
+// state values that mean the work is finished, while the document stays
+// valid (ADR-063): a Task done, a Risk closed, a change request
+// implemented. Stopped, rejected or replaced documents are status:
+// deprecated instead. Compared without case or surrounding spaces. The
+// full list of state values is not settled (docs/STATUS.md), so commands
+// take another list with --done.
+export const DONE_STATES = ["done", "closed", "implemented"];
+
+export function isDoneState(
+  value: unknown,
+  done: readonly string[] = DONE_STATES,
+): boolean {
+  if (typeof value !== "string") return false;
+  const v = value.trim().toLowerCase();
+  return done.some((d) => d.trim().toLowerCase() === v);
+}

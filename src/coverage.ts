@@ -10,10 +10,11 @@
 import { waitPairs } from "./board";
 import type { Bundle } from "./bundle";
 import type { Graph } from "./graph";
+import { DONE_STATES } from "./schema";
 
-// state values that mean a Task or a Milestone is done. The list of state values is not
-// settled (docs/STATUS.md), so it can be changed with --done.
-export const DONE_STATES = ["done"];
+// state values that mean a Task or a Milestone is done: the common default
+// (ADR-063), changed with --done.
+export { DONE_STATES };
 export const REQUIREMENT_TYPES = ["Requirement"];
 // Work, not requirements: they cannot be given as requirement types.
 export const WORK_TYPES = ["Task", "Milestone"];

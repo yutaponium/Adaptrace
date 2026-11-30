@@ -21,6 +21,8 @@
 
 ### Changed
 
+- `adaptrace coverage`：完了の値の既定に、`closed` と `implemented` を加えた（ADR-063）。既定は `done`、`closed`、`implemented` で、`stale` と同じ。これまでは `done` だけだった。完了は `state` で、中止・却下・置き換えは `status: deprecated` で示す
+- `adaptrace stale`：`state` が完了の値の文書（終わったTask、閉じたRisk、反映済みの変更要求など）を、ほかの文書の後に「Done」の見出しで分けて示すようにした（ADR-063）。依存先が変わると作業の再開が要る場合があるので、対象からは外さない。最後の行に、そのうちの件数を示す。JSONの各文書に `done` を追加した。`--done <値,...>`（MCPでは `done`）で完了の値を変えられる。`--done` は、これまで `coverage` だけのオプションだった
 - 推奨キー：値がないと確認したことを、どの推奨キーでも明示の `null` で示せるようにした（ADR-063）。担当が決まっていないTaskの `owner: null`、新しい機能の変更要求の `changes: null` などは、`validate --strict` と `propose_document` で警告しない。これまで `null` を認めていたのは `derived_from` と `depends_on` だけだった。値を書いていないキー（`owner:`）と `sources: null` は、これまでどおり警告する。日時のキー（`received_at`、`occurred_at`、`stale_after`）に `null` と書いた場合は、`invalid-datetime` を出さない。`adaptrace new` の `--set <キー>=null` は、どのキーでも文字列ではなく `null` を書く。ほかの値と一緒には渡せない。これまでは、`derived_from` と `depends_on` 以外では文字列の `"null"` を書き、警告を消していた。MCPの `propose_document` の説明に、利用者が値がないと確認したキーを `null` にするよう追加した
 - `adaptrace coverage`：`status: draft` の文書は、型にかかわらず、終わっていないとみなすようにした（ADR-063）。`extract` が作った判断の案など、承認されていない文書が要件を満たしたことにならない。`status: draft` の文書だけが満たす要件は `open` になる。`--milestone` の作業の一覧（`scope`）でも、終わっていないとみなし、`draft` と示す。JSONの `scope` にも `draft` を追加した。満たす文書のJSONに `draft` を追加し、出力では `draft` と示す
 - `adaptrace health`：`derived_from`、`depends_on`、`changes` を `null` と書いた文書を、孤立した文書（`orphan`）にしないようにした（ADR-063）。依存関係がないことを記録した文書に、依存関係の追加や廃止を勧めていた

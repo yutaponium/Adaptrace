@@ -88,6 +88,17 @@ test("a milestone's scope and what counts in it", () => {
   ]);
 });
 
+test("closed and implemented are done by default, as in stale (ADR-063)", async () => {
+  const b = await bundleOf({
+    "r.md": "type: Requirement",
+    "t1.md": "type: Task\nstate: Closed\nsatisfies: /r.md",
+    "t2.md": "type: Task\nstate: implemented\nsatisfies: /r.md",
+  });
+  const report = coverage(b.bundle, b.graph);
+  expect(report.done).toEqual(["done", "closed", "implemented"]);
+  expect(report.requirements.map((r) => r.status)).toEqual(["covered"]);
+});
+
 test("--done and --type change what counts", () => {
   const report = coverage(bundle, graph, { done: ["in_progress", "to_do"] });
   expect(report.requirements.map((r) => r.status)).toEqual([

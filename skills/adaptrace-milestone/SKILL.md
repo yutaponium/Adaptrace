@@ -63,7 +63,7 @@ Adaptraceのskillに共通の決まり。
 2. `adaptrace list --type Milestone --format json --columns state,due`：マイルストーンの一覧
 3. 利用者が名前や番号で言ったマイルストーンを、一覧から特定する。見つからなければ、推測せずに尋ねる
 4. マイルストーンの本文を読む。期日（`due`）と、`state` を確認する。`state` がなければ、まだ終わっていない
-5. 手順1の1で確認した、TaskとMilestoneの `state` の値のうち、終わったことを表す値を決める。`coverage` の既定は `done` である。`done` 以外に、終わったことを表すと名前から分かる値（`completed` など）があれば、以降の `coverage` に `--done <値,...>` を付ける。`--done` は既定を置き換えるので、`done` も使っていれば一緒に並べる（例：`--done done,completed`）。どちらか分からない値があれば、利用者に尋ねる
+5. 手順1の1で確認した、TaskとMilestoneの `state` の値のうち、終わったことを表す値を決める。`coverage` の既定は `done`、`closed`、`implemented` である。これ以外に、終わったことを表すと名前から分かる値（`completed` など）があれば、以降の `coverage` に `--done <値,...>` を付ける。`--done` は既定を置き換えるので、既定の値も使っていれば一緒に並べる（例：`--done done,closed,implemented,completed`）。どちらか分からない値があれば、利用者に尋ねる
 6. 手順1の1で確認した、変更要求の `state` の値を、未決（受付、検討中など）と決着（承認、却下など）に分ける。手順2の2で使う。名前から分からない値は、利用者に尋ねる
 
 ## 2. 材料を集める

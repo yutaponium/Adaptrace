@@ -209,7 +209,16 @@ export function healthToJson(findings: HealthFinding[]) {
 
 export function formatStale(report: StaleReport): string {
   const lines: string[] = [];
-  for (const doc of report.stale) {
+  // Open documents first, then finished ones (ADR-063): a change upstream
+  // may mean reopening them, but they are not work in progress.
+  const open = report.stale.filter((d) => !d.done);
+  const done = report.stale.filter((d) => d.done);
+  for (const doc of [...open, ...done]) {
+    if (doc === done[0]) {
+      lines.push(
+        "Done (state is a done value): reopen only if the change needs it",
+      );
+    }
     lines.push(`${doc.path}  updated ${day(doc.updated)}`);
     for (const r of doc.reasons) {
       lines.push(
@@ -230,7 +239,9 @@ export function formatStale(report: StaleReport): string {
       `Update date unknown, not compared with dependencies: ${report.unknown.join(", ")}`,
     );
   }
-  lines.push(`${plural(report.stale.length, "stale document")}`);
+  lines.push(
+    `${plural(report.stale.length, "stale document")}${done.length > 0 ? ` (${done.length} done)` : ""}`,
+  );
   return lines.join("\n");
 }
 
@@ -239,6 +250,7 @@ export function staleToJson(report: StaleReport) {
     stale: report.stale.map((d) => ({
       path: d.path,
       updated: updatedJson(d.updated),
+      done: d.done,
       reasons: d.reasons.map((r) =>
         r.kind === "expired"
           ? { kind: r.kind, staleAfter: r.staleAfterRaw }

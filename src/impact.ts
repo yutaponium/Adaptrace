@@ -4,7 +4,7 @@ import { conceptAt, type Edge, type EdgeKind, type Graph } from "./graph";
 import { reviewedAt, type Updated } from "./history";
 import { resolvePath } from "./links";
 import type { ResourceState } from "./resource";
-import { DEPENDENCY_KEYS } from "./schema";
+import { DEPENDENCY_KEYS, DONE_STATES, isDoneState } from "./schema";
 
 export function propagates(edge: Edge): boolean {
   return edge.kind !== "references" && DEPENDENCY_KEYS[edge.kind].propagates;
@@ -263,6 +263,9 @@ export interface StaleDocument {
   path: string;
   updated: Updated | null;
   reasons: StaleReason[];
+  // Its state is a done one (ADR-063): finished work, still listed, since
+  // a change upstream may mean reopening it. Shown apart.
+  done: boolean;
 }
 
 export interface StaleReport {
@@ -281,6 +284,7 @@ export function stale(
   updated: Map<string, Updated>,
   now: Date = new Date(),
   resources: Map<string, ResourceState[]> = new Map(),
+  done: readonly string[] = DONE_STATES,
 ): StaleReport {
   const report: StaleReport = { stale: [], unknown: [] };
   const outgoing = new Map<string, Edge[]>();
@@ -348,7 +352,12 @@ export function stale(
       reasons.push({ kind: "expired", staleAfter, staleAfterRaw: String(raw) });
     }
     if (reasons.length > 0) {
-      report.stale.push({ path: concept.path, updated: own, reasons });
+      report.stale.push({
+        path: concept.path,
+        updated: own,
+        reasons,
+        done: isDoneState(concept.frontmatter.state, done),
+      });
     }
   }
   return report;
