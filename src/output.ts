@@ -1135,7 +1135,7 @@ export function formatMeeting(
     );
     if (!markdown) lines.push(...indent(d.diff, "    "));
     for (const i of d.newIssues) {
-      lines.push(`${bullet}${i.severity} ${i.file}  ${words(i.message)}`);
+      lines.push(`${bullet}${i.severity} ${c(i.file)}  ${words(i.message)}`);
     }
   } else if (result.exists) {
     lines.push(`${bullet}${words(result.exists)}`);

@@ -554,3 +554,55 @@ test("a requester given twice is shown once", async () => {
   const p = meetingPlan(bundle, buildGraph(bundle), REQUESTS, "internal");
   expect(p.requests[0]?.requestedBy).toHaveLength(1);
 });
+
+test("meeting --write does not write a draft that closes a cycle elsewhere", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-meeting-cycle-"));
+  try {
+    await cp(BUNDLE, dir, { recursive: true });
+    // A task that waits for the planned meeting, and a request that waits
+    // for the task: the draft (depends_on the request) closes the cycle.
+    const path = "meetings/2026-12-03-loop.md";
+    await Bun.write(
+      join(dir, "tasks/wait.md"),
+      `---\ntype: Task\ntitle: Wait\nstate: to_do\ndepends_on: /${path}\n---\n\n# Wait\n`,
+    );
+    const request = join(dir, "change-requests/cr-sms.md");
+    const text = await readFile(request, "utf8");
+    await Bun.write(
+      request,
+      text.replace(
+        "changes: /requirements/mfa.md\n",
+        "changes: /requirements/mfa.md\ndepends_on: /tasks/wait.md\n",
+      ),
+    );
+    const log = spyOn(console, "log").mockImplementation(() => {});
+    const error = spyOn(console, "error").mockImplementation(() => {});
+    const args = [
+      "meeting",
+      "change-requests/cr-sms.md",
+      "--bundle",
+      dir,
+      "--date",
+      "2026-12-03",
+      "--name",
+      "loop",
+    ];
+    // A preview shows it and exits 0; --write refuses with exit 1.
+    expect(await run(args)).toBe(0);
+    expect(String(log.mock.calls[0]?.[0])).toContain(
+      "error change-requests/cr-sms.md  cycle:",
+    );
+    expect(await run([...args, "--write", "--format", "json"])).toBe(1);
+    const internal = JSON.parse(String(log.mock.calls[1]?.[0]));
+    expect(internal.writeError).toContain("errors on other documents");
+    expect(await Bun.file(join(dir, path)).exists()).toBe(false);
+    // The customer sees no internal paths, only where to look.
+    expect(await run([...args, "--audience", "customer"])).toBe(0);
+    expect(String(log.mock.calls[2]?.[0])).not.toContain("tasks/wait.md");
+    expect(String(error.mock.calls.at(-1)?.[0])).toContain(
+      "--audience internal",
+    );
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

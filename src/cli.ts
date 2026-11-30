@@ -1278,12 +1278,20 @@ export async function run(args: string[]): Promise<number> {
       // reported on another document.
       const draftErrors =
         proposed?.newIssues.some((i) => i.severity === "error") ?? false;
+      // Errors only on other documents (a cycle through them) are fixed
+      // there, not in the draft; the customer is not shown them.
+      const ownErrors =
+        proposed?.proposals[0]?.newIssues.some((i) => i.severity === "error") ??
+        false;
+      const elsewhere = draftErrors && !ownErrors;
+      const errorNote = elsewhere
+        ? `the draft would bring errors on other documents${audience === "customer" ? "; run with --audience internal to see them" : ""}`
+        : "the draft would have errors; fix them first";
+      if (!values.write && elsewhere && audience === "customer") {
+        console.error(`adaptrace: ${errorNote}`);
+      }
       if (values.write && proposal && draftErrors) {
-        writeError =
-          audience === "customer" &&
-          !proposal.newIssues.some((i) => i.severity === "error")
-            ? "the draft would bring errors on other documents; run with --audience internal to see them"
-            : "the draft would have errors; fix them first";
+        writeError = errorNote;
       } else if (values.write && proposal) {
         const full = join(bundle.root, draft.path);
         try {
