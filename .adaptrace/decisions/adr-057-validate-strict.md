@@ -2,7 +2,7 @@
 type: Decision
 title: エージェントが直接書いた文書は、作成の機能へ誘導し、書いた後に `validate --strict` で検出する
 state: accepted
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T18:19:54+09:00 }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T18:23:38+09:00 }
 depends_on:
   - /decisions/adr-049-recommended-keys.md
   - /decisions/adr-050-new-command.md
@@ -22,10 +22,12 @@ Claude Codeなどのエージェントは、CLIの `new` やMCPの `propose_docu
   - 利用者のリポジトリの `AGENTS.md` などに貼る文例。文書は `adaptrace new` か `propose_document` で作り、直接書いたら `validate --strict` を実行するよう指示する
   - エージェントがファイルを書いた後に `validate --strict` を実行する、ハーネスごとの設定例
   - pre-commitとCIで `validate --strict` を実行する例
+  - hookからエージェントへの指示では、推奨キーの値を推測せず、利用者に確認するよう伝える。`propose_document` の指示と同じである
 - `adaptrace init` は利用者の `AGENTS.md` を書き換えない（設計原則6）。文例はガイドからコピーしてもらう
 - `validate --strict` を追加する
   - 型の推奨キーの不足を、`missing-recommended` の警告として示す
   - 警告が1件でもあれば、終了コードを1にする。ただし、`stale-generated-skipped` は除く。浅いcloneなど、cloneの状態についての警告で、文書を修正しても消えないためである
+  - `missing-resource` は除かない。リポジトリの中のファイルが消えたことを検出するためである。リポジトリの外のファイルを指す文書は、CIで失敗する。ガイドで、参照するファイルをリポジトリの中に置くよう案内する
   - `status: draft` と `status: deprecated` の文書は、推奨キーを調べない
 - MCPの `validate` に `strict` を追加する。`strict: true` で同じ警告を返す
 - 既定の `validate` は変えない。ADR-049の「`validate` は調べない」は、既定の動作として維持する

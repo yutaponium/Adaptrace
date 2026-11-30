@@ -68,6 +68,7 @@ test("validate --strict: live documents lacking recommended keys, not drafts or 
     ),
   ).toEqual([
     "warning missing-recommended tasks/no-owner.md:2 no 'owner': recommended for a Task",
+    "warning missing-recommended tasks/quoted.md:2 no 'owner': recommended for a Task",
   ]);
   expect(validateAll(bundle).map((i) => i.code)).not.toContain(
     "missing-recommended",

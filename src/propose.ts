@@ -87,9 +87,10 @@ function present(value: unknown): boolean {
 }
 
 // The recommended keys of its type that a new document lacks (ADR-049).
-// Not part of validate: only new documents are checked, so that a record
-// is complete when it is made, without warnings on existing bundles.
-// validate --strict checks existing documents with isNew false (ADR-057).
+// Not part of the default validate: only new documents are checked, so
+// that a record is complete when it is made, without warnings on existing
+// bundles. validate --strict checks existing ones with isNew false
+// (ADR-057).
 export function missingRecommended(
   path: string,
   frontmatter: Record<string, unknown>,

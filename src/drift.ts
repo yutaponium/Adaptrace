@@ -241,20 +241,22 @@ export function recommendedIssues(bundle: Bundle): Issue[] {
     .flatMap((c) =>
       missingRecommended(c.path, c.frontmatter, false).map((i) => ({
         ...i,
-        line: findLine(c, /^type\s*:/),
+        line: findLine(c, /^["']?type["']?\s*:/),
       })),
     );
 }
 
-// What the CLI and MCP validate report: the structure, then the dates
-// (and with strict, the recommended keys), in one order by file and line.
 // Whether an issue fails validate --strict (ADR-057): errors, and warnings
 // about documents. stale-generated-skipped is about the clone (shallow, or
 // git could not compare), and no edit to a document can clear it.
+// missing-resource still fails: a file outside the repository is missing
+// in CI, and ADR-057 tells to keep such files in the repository.
 export function failsStrict(issue: Issue): boolean {
   return issue.code !== "stale-generated-skipped";
 }
 
+// What the CLI and MCP validate report: the structure, then the dates
+// (and with strict, the recommended keys), in one order by file and line.
 export function validateAll(
   bundle: Bundle,
   options: { strict?: boolean } = {},
