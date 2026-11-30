@@ -46,7 +46,7 @@
 - [x] 記録の新規作成の支援（2026-11-28に方針を決めた順で進める）
   - 済：書き間違いの警告（ADR-047）、型 `Communication`（ADR-048）、型ごとの推奨キー（ADR-049）、CLIの `new`（ADR-050）、skill `adaptrace-record`（ADR-051）、`Meeting` の日時と出席者（ADR-052）
 
-- [ ] ADR-063の実装と仕様への反映。済：推奨キーの `null`、`coverage` と `progress` での `status: draft`。skill `adaptrace-review` と `adaptrace-weekly` は、`progress` が `status: draft` の文書を見直し済みにしないことに追従していない。`meeting --write` の下書きは、承認か廃止まで `to review` のままになる。この追従は、次のPRで行う。リリースの前に必ず行う（2026-11-30、メンテナーと合意）。残り：完了と中止（`coverage` の完了の既定、`stale` で完了を分ける）、日時の記録（`generated`、`created`、`modified`）、仕様の対応表。`docs/spec/schema.md` に「概念とコマンドの対応表」を置き、各セルをテストで確かめる。skillの追従は、ADR-042に従い試験の必要度を示して確認を取る
+- [ ] ADR-063の実装と仕様への反映。済：推奨キーの `null`、`coverage` と `progress` での `status: draft`。skill `adaptrace-review` と `adaptrace-weekly` を、`progress` が `status: draft` の文書を見直し済みにしないことに追従させた（2026-12-01）。残り：完了と中止（`coverage` の完了の既定、`stale` で完了を分ける）、日時の記録（`generated`、`created`、`modified`）、仕様の対応表。`docs/spec/schema.md` に「概念とコマンドの対応表」を置き、各セルをテストで確かめる。skillの追従は、ADR-042に従い試験の必要度を示して確認を取る
 - [ ] ADR-064の実装。記録を更新するコマンドの名前は、実装のときに決める。gitの検査は次のメジャーバージョンで削除する
 
 ## 未確定事項

@@ -92,9 +92,11 @@ if (existsSync(join(repo, ".git"))) {
 
 // The customer meeting's draft made before (by meeting --write): it points
 // at cr-002 and is left as it is. The git check above fails on a change.
-const CUSTOMER = [...bundle.concepts.keys()].find((p) =>
-  /^meetings\/\d{4}-\d{2}-\d{2}-a-corp\.md$/.test(p),
-);
+const CUSTOMER = [...bundle.concepts.values()].find(
+  (c) =>
+    /^meetings\/\d{4}-\d{2}-\d{2}-a-corp\.md$/.test(c.path) &&
+    c.frontmatter.title === "A社との協議",
+)?.path;
 const customer = CUSTOMER ? bundle.concepts.get(CUSTOMER) : undefined;
 check(
   "must",

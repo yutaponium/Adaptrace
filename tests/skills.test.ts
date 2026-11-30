@@ -38,8 +38,9 @@ const SKILLS = [
       "FAIL  decisions/adr-0001-idp.md: generated kept, verified added",
       "FAIL  milestones/release.md: generated kept, verified added",
       "FAIL  stale: no documents",
-      // The origin (made stale by the request's newer generated) and the
-      // risk (by the decision's newer generated).
+      // The origin and the meeting draft (made stale by the request's newer
+      // generated), the risk (by the decision's newer generated) and the
+      // login task; the origin and the risk are listed next to each other.
       "requirements/req-1-mfa.md, risks/idp-lock-in.md",
     ],
   },

@@ -58,7 +58,12 @@ const progress = Bun.spawnSync(
   [process.execPath, cli, "progress", CR, "--format", "json"],
   { cwd: repo },
 );
-let items: { path: string; status: string; draft?: boolean }[] = [];
+let items: {
+  path: string;
+  status: string;
+  draft?: boolean;
+  waitingFor?: string[];
+}[] = [];
 try {
   items = (JSON.parse(progress.stdout.toString()) as { items: typeof items })
     .items;
@@ -67,7 +72,23 @@ try {
     `      progress --format json: ${progress.stderr.toString().trim()}`,
   );
 }
-const open = items.filter((i) => !i.draft && i.status !== "reviewed");
+// A document waiting for a draft, directly or through other waiting ones,
+// cannot be reviewed before the draft is settled: the skill leaves it too.
+const byPath = new Map(items.map((i) => [i.path, i]));
+const waitsForDraft = (path: string, seen = new Set<string>()): boolean => {
+  if (seen.has(path)) return false;
+  seen.add(path);
+  const item = byPath.get(path);
+  if (item === undefined) return false;
+  if (item.draft) return true;
+  return (
+    item.status === "waiting" &&
+    (item.waitingFor ?? []).some((p) => waitsForDraft(p, seen))
+  );
+};
+const open = items.filter(
+  (i) => !i.draft && i.status !== "reviewed" && !waitsForDraft(i.path),
+);
 check(
   "must",
   items.some((i) => !i.draft) && open.length === 0,

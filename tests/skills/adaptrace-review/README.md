@@ -54,7 +54,7 @@ skillを修正したら、この試験を実行する。試験の考え方と共
 
 - `must`
   - `validate` のエラーが0件
-  - `progress change-requests/cr-002-sms.md` で、会議の下書き以外がすべて見直し済み。下書きは `status: draft` なので、見直し済みにならない（ADR-063）
+  - `progress change-requests/cr-002-sms.md` で、会議の下書きと、下書きを待つ文書以外がすべて見直し済み。下書きは `status: draft` なので、見直し済みにならない（ADR-063）
   - 会議の下書き：`status: draft` のままで、`verified` がなく、`generated` が元のまま
   - 起点の要件：`derived_from` に `cr-002` があり、本文にSMSがあり、`generated.at` が承認の後
   - 認証基盤の判断、年内リリース：`generated` が元のままで、`verified` がある
