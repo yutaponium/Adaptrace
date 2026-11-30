@@ -49,7 +49,10 @@ A script for Claude Code and Codex. Put it in your repository as `scripts/adaptr
 #!/bin/sh
 # Run by an agent's hook after a tool call. Checks the bundle when the
 # call wrote to .adaptrace/, and reports problems to the agent (exit 2).
-# Needs jq.
+if ! command -v jq >/dev/null; then
+  echo 'adaptrace-check.sh needs jq; .adaptrace/ was not checked' >&2
+  exit 1
+fi
 target=$(jq -r '.tool_input.file_path // .tool_input.command // empty')
 case "$target" in
   *.adaptrace/* | *'.adaptrace\'*) ;;
@@ -75,6 +78,8 @@ exit 2
 - When `adaptrace` is not found, is an old version without `--strict`, or fails while running, the bundle is not the problem, so the agent is not told. The script exits 1 to let the user know. It tells a result by the summary on the last line (such as `0 errors, 1 warning in 6 files`)
 - Paths written with the Windows separator (`\`) are covered too
 - Including shell commands (`Bash`) also catches an agent that writes with `cat > .adaptrace/...`. A command that only reads `.adaptrace/` runs the check too, but nothing is reported when there are no problems
+- A write whose command does not contain the text `.adaptrace/` is not checked, such as one after `cd .adaptrace`, or `adaptrace new --write`. `adaptrace new` and `supersede` do not write documents with errors. Commits and CI catch the rest
+- Without `jq`, the script exits 1 to let the user know
 
 ### Claude Code
 
@@ -129,11 +134,23 @@ Add this to `.codex/hooks.json` ([Hooks](https://developers.openai.com/codex/hoo
 ### Antigravity
 
 Add this to `.agents/hooks.json` ([Hooks](https://antigravity.google/docs/hooks)). In Antigravity's documentation, the output of `PostToolUse` is only an empty JSON object (`{}`). It does not describe a way to pass a hook's result to the agent.
-So check when the agent is about to finish (`Stop`). When there are problems, keep the agent working with `decision: "continue"`, and tell it the problems in `reason`.
+So after a tool that writes files (`PostToolUse`), only note that it wrote to `.adaptrace/`. When the agent is about to finish (`Stop`), check the bundle if there is such a note. When there are problems, keep the agent working with `decision: "continue"`, and tell it the problems in `reason`.
 
 ```json
 {
   "adaptrace-validate": {
+    "PostToolUse": [
+      {
+        "matcher": "write_to_file|replace_file_content|multi_replace_file_content",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh scripts/adaptrace-stop.sh touched",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
     "Stop": [
       {
         "type": "command",
@@ -149,18 +166,28 @@ So check when the agent is about to finish (`Stop`). When there are problems, ke
 
 ```sh
 #!/bin/sh
-# Run by Antigravity's Stop hook. When the bundle has problems, keeps the
-# agent working and tells it what to fix. Gives up after 3 tries, or when
+# Run by Antigravity's hooks. At Stop, when the turn wrote to .adaptrace/
+# and the bundle has problems, keeps the agent working and tells it what to fix. Gives up after 3 tries, or when
 # the same problems come back, so that the agent is not kept in a loop.
 input=$(cat)
 root=$(printf '%s' "$input" | jq -r '.workspacePaths[0] // empty')
-cd "${root:-.}" || { echo '{"decision":"stop"}'; exit 0; }
+cd "${root:-.}" || { echo '{}'; exit 0; }
 state=.agents/.adaptrace-validate
+# After a write tool (PostToolUse): note whether it wrote to .adaptrace/.
+if [ "$1" = touched ]; then
+  case "$(printf '%s' "$input" | jq -r '.toolCall.args.TargetFile // empty')" in
+    *.adaptrace/* | *'.adaptrace\'*) mkdir -p "$state" && : > "$state/touched" ;;
+  esac
+  echo '{}'
+  exit 0
+fi
 stop() {
   rm -rf "$state"
   echo '{"decision":"stop"}'
   exit 0
 }
+# Only when this turn wrote to .adaptrace/.
+[ -f "$state/touched" ] || stop
 out=$(adaptrace validate .adaptrace --strict 2>&1)
 # A result is exit 1 with the summary line. Otherwise there are no
 # problems (0), or adaptrace could not check.
@@ -178,6 +205,7 @@ jq -n --arg out "$out" \
 ```
 
 - With any `decision` other than `continue`, the agent finishes
+- When the turn did not write to `.adaptrace/`, nothing is checked, so that existing problems do not stop other work. Writes by shell commands are not noted, so commits and CI catch them
 - After 3 tries, or when the same problems come back twice in a row, the script takes it that the agent cannot fix them and lets it finish. It deletes its record (`.agents/.adaptrace-validate/`) then, and when the problems are gone. Add this directory to `.gitignore`
 - When `adaptrace` cannot check, the script does nothing and lets the agent finish
 - This setup is put together from the documentation and has not been tried in Antigravity. There are also reports that `Stop` and `PostToolUse` hooks do not run in the IDE. In the CLI (`agy`), `/hooks` shows the hooks that were loaded

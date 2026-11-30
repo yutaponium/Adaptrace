@@ -104,7 +104,7 @@ export function createServer(options: McpOptions): McpServer {
     {
       title: "Validate the bundle",
       description:
-        "Check OKF conformance and dependencies (missing targets, cycles, deadlocks) of the whole bundle, and the dates: documents without generated, and bodies changed without a new generated or verified. Run it after editing a document by hand. With strict, also report the recommended keys of each type that live documents (not draft or deprecated) lack (missing-recommended).",
+        "Check OKF conformance and dependencies (missing targets, cycles, deadlocks) of the whole bundle, and the dates: documents without generated, and bodies changed without a new generated or verified. Run it after editing a document by hand. With strict, also report the recommended keys of each type that live documents (not draft or deprecated) lack (missing-recommended). The CLI's --strict fails on every warning except stale-generated-skipped (about the clone, not a document) and broken-link in log.md (a record); do not edit documents for those two.",
       inputSchema: {
         strict: z
           .boolean()

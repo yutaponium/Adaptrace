@@ -88,4 +88,6 @@ test("validate --strict does not fail on warnings about the clone", () => {
   expect(failsStrict(issue("missing-recommended"))).toBe(true);
   expect(failsStrict(issue("key-spelling"))).toBe(true);
   expect(failsStrict(issue("stale-generated-skipped"))).toBe(false);
+  expect(failsStrict(issue("broken-link"))).toBe(true);
+  expect(failsStrict({ ...issue("broken-link"), file: "log.md" })).toBe(false);
 });

@@ -49,7 +49,10 @@ Claude CodeとCodexで使うスクリプトです。利用者のリポジトリ�
 #!/bin/sh
 # Run by an agent's hook after a tool call. Checks the bundle when the
 # call wrote to .adaptrace/, and reports problems to the agent (exit 2).
-# Needs jq.
+if ! command -v jq >/dev/null; then
+  echo 'adaptrace-check.sh needs jq; .adaptrace/ was not checked' >&2
+  exit 1
+fi
 target=$(jq -r '.tool_input.file_path // .tool_input.command // empty')
 case "$target" in
   *.adaptrace/* | *'.adaptrace\'*) ;;
@@ -75,6 +78,8 @@ exit 2
 - `adaptrace` が見つからないとき、`--strict` のない古い版のとき、実行中に失敗したときは、バンドルの問題ではないので、エージェントには伝えません。終了コード1で、利用者に知らせます。検証の結果は、最後の行の集計（`0 errors, 1 warning in 6 files` など）で見分けます
 - Windowsの区切り文字（`\`）で書かれたパスも対象にします
 - シェルのコマンド（`Bash`）も対象にすると、エージェントが `cat > .adaptrace/...` のように書いた場合も検証できます。`.adaptrace/` を読むだけのコマンドでも検証が実行されますが、問題がなければ何も伝えません
+- コマンドに `.adaptrace/` という文字列がない書き込みは、検証しません。`cd .adaptrace` してから書いた場合や、`adaptrace new --write` などです。`adaptrace new` と `supersede` は、エラーになる文書を書き込みません。そのほかは、コミットとCIで検出します
+- `jq` がなければ、終了コード1で利用者に知らせます
 
 ### Claude Code
 
@@ -129,11 +134,23 @@ exit 2
 ### Antigravity
 
 `.agents/hooks.json` に追加します（[Hooks](https://antigravity.google/docs/hooks)）。Antigravityの公式ドキュメントでは、`PostToolUse` の出力は空のJSON（`{}`）だけです。hookの結果をエージェントに伝える方法は書かれていません。
-そこで、エージェントが作業を終えようとしたとき（`Stop`）に検証します。問題があれば、`decision: "continue"` で作業を続けさせ、`reason` で問題を伝えます。
+そこで、ファイルを書くツールの後（`PostToolUse`）に、`.adaptrace/` に書いたことだけを記録します。エージェントが作業を終えようとしたとき（`Stop`）に、記録があれば検証します。問題があれば、`decision: "continue"` で作業を続けさせ、`reason` で問題を伝えます。
 
 ```json
 {
   "adaptrace-validate": {
+    "PostToolUse": [
+      {
+        "matcher": "write_to_file|replace_file_content|multi_replace_file_content",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh scripts/adaptrace-stop.sh touched",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
     "Stop": [
       {
         "type": "command",
@@ -149,18 +166,28 @@ exit 2
 
 ```sh
 #!/bin/sh
-# Run by Antigravity's Stop hook. When the bundle has problems, keeps the
-# agent working and tells it what to fix. Gives up after 3 tries, or when
+# Run by Antigravity's hooks. At Stop, when the turn wrote to .adaptrace/
+# and the bundle has problems, keeps the agent working and tells it what to fix. Gives up after 3 tries, or when
 # the same problems come back, so that the agent is not kept in a loop.
 input=$(cat)
 root=$(printf '%s' "$input" | jq -r '.workspacePaths[0] // empty')
-cd "${root:-.}" || { echo '{"decision":"stop"}'; exit 0; }
+cd "${root:-.}" || { echo '{}'; exit 0; }
 state=.agents/.adaptrace-validate
+# After a write tool (PostToolUse): note whether it wrote to .adaptrace/.
+if [ "$1" = touched ]; then
+  case "$(printf '%s' "$input" | jq -r '.toolCall.args.TargetFile // empty')" in
+    *.adaptrace/* | *'.adaptrace\'*) mkdir -p "$state" && : > "$state/touched" ;;
+  esac
+  echo '{}'
+  exit 0
+fi
 stop() {
   rm -rf "$state"
   echo '{"decision":"stop"}'
   exit 0
 }
+# Only when this turn wrote to .adaptrace/.
+[ -f "$state/touched" ] || stop
 out=$(adaptrace validate .adaptrace --strict 2>&1)
 # A result is exit 1 with the summary line. Otherwise there are no
 # problems (0), or adaptrace could not check.
@@ -178,6 +205,7 @@ jq -n --arg out "$out" \
 ```
 
 - `decision` が `continue` 以外なら、エージェントは作業を終えます
+- そのターンで `.adaptrace/` に書いていなければ、検証しません。ほかの作業のときに、既存の問題で止めないためです。シェルのコマンドでの書き込みは記録しないので、コミットとCIで検出します
 - 3回続けたとき、または同じ問題が2回続いたときは、エージェントが修正できないものとみなして、作業を終えさせます。そのときと、問題がなくなったときに、記録（`.agents/.adaptrace-validate/`）を削除します。このディレクトリは `.gitignore` に追加してください
 - `adaptrace` が検証できないときは、何もせずに作業を終えさせます
 - この設定は、公式ドキュメントの記述から組み立てたもので、Antigravityでの動作は確認していません。IDEで `Stop` と `PostToolUse` のhookが実行されないという報告もあります。CLI（`agy`）では、`/hooks` で読み込まれたhookを確認できます

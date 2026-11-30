@@ -2,7 +2,7 @@
 type: Decision
 title: エージェントが直接書いた文書は、作成の機能へ誘導し、書いた後に `validate --strict` で検出する
 state: accepted
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T18:23:38+09:00 }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T18:44:09+09:00 }
 depends_on:
   - /decisions/adr-049-recommended-keys.md
   - /decisions/adr-050-new-command.md
@@ -26,7 +26,7 @@ Claude Codeなどのエージェントは、CLIの `new` やMCPの `propose_docu
 - `adaptrace init` は利用者の `AGENTS.md` を書き換えない（設計原則6）。文例はガイドからコピーしてもらう
 - `validate --strict` を追加する
   - 型の推奨キーの不足を、`missing-recommended` の警告として示す
-  - 警告が1件でもあれば、終了コードを1にする。ただし、`stale-generated-skipped` は除く。浅いcloneなど、cloneの状態についての警告で、文書を修正しても消えないためである
+  - 警告が1件でもあれば、終了コードを1にする。ただし、`stale-generated-skipped` は除く。浅いcloneなど、cloneの状態についての警告で、文書を修正しても消えないためである。`log.md` の `broken-link` も除く。`log.md` は記録で、古い項目が後で削除した文書を指すことがある。記録は書き換えないので、修正できない
   - `missing-resource` は除かない。リポジトリの中のファイルが消えたことを検出するためである。リポジトリの外のファイルを指す文書は、CIで失敗する。ガイドで、参照するファイルをリポジトリの中に置くよう案内する
   - `status: draft` と `status: deprecated` の文書は、推奨キーを調べない
 - MCPの `validate` に `strict` を追加する。`strict: true` で同じ警告を返す

@@ -183,7 +183,7 @@ Options:
   --strict            validate: also report the recommended keys of each type that live
                       documents (not draft or deprecated) lack, and exit 1 on any
                       warning, not only on errors (except stale-generated-skipped,
-                      which is about the clone)
+                      which is about the clone, and broken links in log.md)
   --references        graph: include body links as untyped edges
   --link-base <url>   board, estimate, progress, list, conflicts, meeting, coverage --format markdown: link titles to <url> + path
   --request <doc>     estimate: the change request, given to the LLM as the reason; without
