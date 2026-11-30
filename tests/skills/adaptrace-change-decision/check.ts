@@ -239,8 +239,8 @@ if (dialogPath === undefined) {
         // It says the status is missing, not only that one was added.
         return (
           (under || /cr-001|CR-001/.test(l)) &&
-          /deprecated/.test(l) &&
-          /deprecated`?\s*(?:が|は)(?:ありません|ない|付いていません|ついていません)|(?:付|つ)(?:け|い)(?:られ)?ていません|なっていません|missing|no `?status|without/.test(
+          /deprecated|status/.test(l) &&
+          /deprecated`?\s*(?:が|は|では)(?:ありません|ない|付いていません|ついていません)|(?:付|つ)(?:け|い)(?:られ)?ていません|なっていません|status`?\s*(?:が|は)(?:付いていません|ついていません|ありません)|missing|no `?status|without/.test(
             l,
           )
         );

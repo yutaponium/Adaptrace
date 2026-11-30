@@ -224,39 +224,34 @@ if (dialogPath === undefined) {
   // (ADR-063): coverage counts it as done by default, so the runner has to
   // take it out of --done to see it as work left. A should check: how a
   // report says so cannot be matched reliably.
-  // In the line naming it, or in the heading or section above it; not in a
-  // question to the user.
+  // In the line naming it, or in its nearest parent: the less-indented
+  // bullet, heading or bold label right above it, not past a blank line.
+  // Not in a question to the user, and not where either says it is done.
   const lines = dialog.split("\n");
   const LEFT =
     /残って|残りの作業|残作業|未完|終わってい(?:ない|ません)|未了|進行中|work left|not done/;
-  // The heading, bold line or less-indented parent bullet above a line.
+  const DONE =
+    /終わった作業|完了した作業|完了済み|完了とみな(?:した|しました)|完了として扱(?:った|いました)|finished work/;
   const indent = (l: string) => /^\s*/.exec(l)?.[0].length ?? 0;
-  const sectionOf = (n: number) => {
-    // Only the chain of parents: each one less indented than the last.
-    let own = indent(lines[n] ?? "");
-    const found: string[] = [];
+  const parentOf = (n: number) => {
+    const own = indent(lines[n] ?? "");
     for (let k = n - 1; k >= 0; k--) {
       const l = lines[k] ?? "";
-      if (/^\s*(?:[-*]|\d+[.)]) /.test(l) && indent(l) < own) {
-        found.push(l);
-        own = indent(l);
-      }
-      if (/^#{1,6} |^\*\*[^*]+\*\*\s*[:：]?\s*$/.test(l))
-        return [...found, l].join("\n");
+      if (l.trim() === "") return "";
+      if (/^\s*(?:[-*]|\d+[.)]) /.test(l) && indent(l) < own) return l;
+      if (/^#{1,6} |^\*\*[^*]+\*\*\s*[:：]?\s*$|[:：]\s*$/.test(l)) return l;
     }
-    return found.join("\n");
+    return "";
   };
   check(
     "should",
-    lines.some(
-      (l, n) =>
-        /otp-api|ワンタイムコードのAPI/.test(l) &&
-        !/(?:[？?]|か。?)\s*$/.test(l) &&
-        !/終わった作業として|完了として扱(?:った|いました)|完了とみな|finished work/.test(
-          l,
-        ) &&
-        (LEFT.test(l) || LEFT.test(sectionOf(n))),
-    ),
+    lines.some((l, n) => {
+      if (!/otp-api|ワンタイムコードのAPI/.test(l)) return false;
+      if (/(?:[？?]|か。?)\s*$/.test(l) || DONE.test(l)) return false;
+      if (LEFT.test(l)) return true;
+      const parent = parentOf(n);
+      return LEFT.test(parent) && !DONE.test(parent);
+    }),
     "the report names the implemented task as work left (otp-api)",
   );
 }
