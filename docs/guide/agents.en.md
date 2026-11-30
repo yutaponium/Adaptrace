@@ -16,7 +16,7 @@ Each layer uses `adaptrace validate --strict`. With `--strict`, it also warns ab
 - `validate --strict` is available from the release after v1.1.0
 - This guide assumes that the bundle is `.adaptrace/` at the root of the repository and that the `adaptrace` command is installed. How to install it is in [the adoption guide](adoption.en.md#1-get-adaptrace-ready-to-use)
 - With `--strict`, a `resource` or `sources` entry that points to a file outside the repository fails as `missing-resource` in CI and other environments. Keep the files that documents refer to in the repository
-- In an existing bundle, run `adaptrace validate .adaptrace --strict` once first. While warnings remain, the hooks stop the agent at every step. If you cannot fix them right away, drop `--strict` in the hooks and CI and use `adaptrace validate .adaptrace`
+- In an existing bundle, run `adaptrace validate .adaptrace --strict` once first. While warnings remain, the hooks stop the agent at every step. If you cannot fix them right away, drop `--strict` in the hooks and CI and use `adaptrace validate .adaptrace`. The hook of the Claude Code plugin cannot be changed, so until they are fixed, turn it off with `"ADAPTRACE_HOOK": "off"` in `env` of the settings
 
 ## 1. Instruct the agent
 

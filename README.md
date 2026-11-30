@@ -406,8 +406,8 @@ skillの名前には、`adaptrace:` が付きます（例：`/adaptrace:adaptrac
 
 プラグインには、skillのほかに次の2つが含まれます（[ADR-060](.adaptrace/decisions/adr-060-plugin-mcp-hook.md)）。どちらも、`adaptrace` コマンドをインストールしてあることが前提です。
 
-- **MCPサーバー**：プロジェクトのルートの `.adaptrace/` をバンドルとして使います。バンドルのないプロジェクトでは、ツールを呼ぶと「`adaptrace init` で作る」よう示します。止めるには、`/mcp` でこのサーバーをオフにします
-- **hook**：Claude Codeが `.adaptrace/` のファイルを書いた後に、`adaptrace validate --strict` を実行します。問題があれば、Claude Codeに伝えて修正させます。[jq](https://jqlang.org/) が必要です。止めるには、設定（`.claude/settings.json` など）の `env` に `"ADAPTRACE_HOOK": "off"` を書きます。詳しくは [AIエージェントに文書を作らせるガイド](docs/guide/agents.md) にあります
+- **MCPサーバー**：プロジェクトのルートの `.adaptrace/` をバンドルとして使います。バンドルのないプロジェクトでは、ツールを呼ぶと「`adaptrace init` で作る」よう示します。停止するには、`/mcp` でこのサーバーをオフにします
+- **hook**：Claude Codeがプロジェクトの `.adaptrace/` のファイルを書いた後に、`adaptrace validate --strict` を実行します。問題があれば、Claude Codeに伝えて修正させます。[jq](https://jqlang.org/) が必要です。停止するには、設定（`.claude/settings.json` など）の `env` に `"ADAPTRACE_HOOK": "off"` を書きます。詳しくは [AIエージェントに文書を作らせるガイド](docs/guide/agents.md) にあります
 
 バンドルを `.adaptrace/` 以外に置いている場合は、プラグインのMCPサーバーをオフにし、`claude mcp add` で登録してください。
 プラグインを使わずに、`skills/` のディレクトリを、プロジェクトの `.claude/skills/`（すべてのプロジェクトで使う場合は `~/.claude/skills/`）にコピーすることもできます。詳細は、[既存のリポジトリに導入するガイド](docs/guide/adoption.md#claude-codeに取り込みを手伝ってもらう) にあります。

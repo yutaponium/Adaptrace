@@ -3,7 +3,7 @@
 // content, a diff and what validate would say, and a person or the agent's
 // own editor applies them (design principle 6 in AGENTS.md).
 import { readFile, stat } from "node:fs/promises";
-import { posix } from "node:path";
+import { posix, resolve } from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
@@ -102,8 +102,9 @@ export function createServer(options: McpOptions): McpServer {
   const open = async () => {
     const info = await stat(options.bundle).catch(() => null);
     if (!info?.isDirectory()) {
+      // The full path shows a wrong working directory or --bundle.
       throw new Error(
-        `bundle directory '${options.bundle}' not found; create it with adaptrace init`,
+        `bundle directory '${resolve(options.bundle)}' not found: give the bundle's path to adaptrace mcp if it is elsewhere, or create it with adaptrace init`,
       );
     }
     return loadBundle(options.bundle);

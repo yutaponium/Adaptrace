@@ -316,6 +316,7 @@ test("a missing bundle starts the server, and each tool says how to make one", a
   const result = await other.callTool({ name: "validate", arguments: {} });
   expect(result.isError).toBe(true);
   const [first] = result.content as { text: string }[];
+  expect(first?.text).toContain(`'${join(BUNDLE, "none")}' not found`);
   expect(first?.text).toContain("create it with adaptrace init");
   await other.close();
 });

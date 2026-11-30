@@ -16,7 +16,7 @@ Claude Code、Codex、AntigravityなどのAIエージェントに、Adaptraceの
 - `validate --strict` は、v1.1.0の次のリリースから使えます
 - このガイドでは、バンドルをリポジトリのルートの `.adaptrace/` に置き、`adaptrace` コマンドをインストールしてあるものとします。インストールの方法は、[既存のリポジトリに導入するガイド](adoption.md#1-adaptraceを使えるようにする) にあります
 - `--strict` では、リポジトリの外のファイルを指す `resource` や `sources` も、CIなど別の環境では `missing-resource` で失敗します。文書から参照するファイルは、リポジトリの中に置いてください
-- 既存のバンドルでは、先に `adaptrace validate .adaptrace --strict` を一度実行してください。警告が残っていると、hookがエージェントの作業のたびに止めます。すぐに修正できない場合は、hookとCIで `--strict` を外し、`adaptrace validate .adaptrace` を使います
+- 既存のバンドルでは、先に `adaptrace validate .adaptrace --strict` を一度実行してください。警告が残っていると、hookがエージェントに毎回修正を求めます。すぐに修正できない場合は、hookとCIで `--strict` を外し、`adaptrace validate .adaptrace` を使います。Claude Codeのプラグインのhookは変更できないので、修正するまで、設定の `env` に `"ADAPTRACE_HOOK": "off"` を書いて停止します
 
 ## 1. エージェントに指示する
 

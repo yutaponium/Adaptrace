@@ -2,7 +2,7 @@
 type: Decision
 title: Claude Codeのプラグインに、MCPサーバーと、書いた後に検証するhookを含める
 state: accepted
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T19:26:32+09:00 }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T19:32:05+09:00 }
 depends_on:
   - /decisions/adr-037-plugin.md
   - /decisions/adr-057-validate-strict.md
@@ -15,10 +15,12 @@ depends_on:
 - プラグインの `.claude-plugin/plugin.json` の `mcpServers` に、MCPサーバー `adaptrace` を登録する
   - コマンドは `adaptrace mcp --bundle ${CLAUDE_PROJECT_DIR}/.adaptrace --backlog ${CLAUDE_PROJECT_DIR}/backlog`。`adaptrace` コマンドがインストールされていることを前提にする
   - バンドルの場所は、プロジェクトのルートの `.adaptrace/` に固定する。ほかの場所なら、利用者がプラグインのサーバーを `/mcp` でオフにし、自分で登録する
-  - リポジトリのルートの `.mcp.json` には書かない。このリポジトリで作業する人の、プロジェクトのMCPの設定にもなるためである
-- `adaptrace mcp` は、バンドルのディレクトリがなくても起動する。ツールを呼ぶと、`adaptrace init` で作るよう示すエラーを返す
+  - リポジトリのルートの `.mcp.json` には書かない。このリポジトリで作業する人にとって、プロジェクトのMCPの設定にもなるためである
+- `adaptrace mcp` は、バンドルのディレクトリがなくても起動する。ツールを呼ぶと、探したディレクトリの絶対パスを示し、別の場所ならパスを指定するか、`adaptrace init` で作るよう示すエラーを返す
 - プラグインの `hooks/hooks.json` に、`PostToolUse` のhookを置く。スクリプトは `hooks/adaptrace-check.sh`
-  - `Write`、`Edit`、`MultiEdit`、`Bash` の後に、書き込み先のパスかコマンドに `.adaptrace/` があれば、`adaptrace validate .adaptrace --strict` を実行する
+  - `Write`、`Edit`、`MultiEdit` で、プロジェクトの `.adaptrace/` の下に書いた後に、`adaptrace validate .adaptrace --strict` を実行する。ほかの場所の `.adaptrace/`（テストの模擬のバンドルなど）は対象にしない
+  - `Bash` では、コマンドに `.adaptrace/` があり、書き込みうるとき（リダイレクト、`tee`、`mv`、`cp`、`rm`、`touch`、`sed -i` など）だけ実行する。読むだけのコマンドでは実行しない。以前からある問題で、関係のない作業を止めないためである
+  - `occurred_at` の不足は、時刻が分からなければ残してよいと伝える（ADR-059）
   - 問題があれば、終了コード2でClaude Codeに伝える。`adaptrace` や `jq` がなければ、終了コード1で利用者に知らせる
   - プロジェクトに `.adaptrace/` がなければ、何もしない
   - 設定の `env` で `ADAPTRACE_HOOK=off` にすると、何もしない
@@ -29,7 +31,7 @@ depends_on:
 - MCPサーバーを含めると、エージェントが `propose_document` を使えるようになる。ファイルを直接書く理由が減る
 - `adaptrace` コマンドを使えば、skillと同じ版のCLIを使う。プラグインのコードを `bun` で直接起動する案は、実行ファイルでインストールした利用者がBunを持たないため取らない
 - プラグインは、利用者が有効にしたすべてのプロジェクトで動く。バンドルのないプロジェクトで、MCPサーバーの起動の失敗やhookの通知を出さないようにする
-- Claude Codeには、プラグインのhookを個別に止める設定がない。環境変数で止められるようにする。MCPサーバーは `/mcp` で個別に止められる
+- Claude Codeには、プラグインのhookを個別に停止する設定がない。環境変数で停止できるようにする。MCPサーバーは `/mcp` で個別に停止できる
 
 ## 検討した他の案
 
