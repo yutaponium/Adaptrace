@@ -2,9 +2,16 @@
 // {{D+4}} becomes the date 4 days after the base day (YYYY-MM-DD), and
 // {{T-2}} the datetime 2 days before it at 10:00 in +09:00. The test is
 // about what is overdue or due soon, so its dates follow the day it runs.
+// A {{D+n}} in a file name is replaced too, as in meetings/{{D+3}}-x.md.
 // Usage: bun render-dates.ts <dir> [base day YYYY-MM-DD, default today]
-import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import {
+  readdirSync,
+  readFileSync,
+  renameSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { basename, dirname, join } from "node:path";
 
 const [dir, baseArg] = process.argv.slice(2);
 if (dir === undefined) {
@@ -35,10 +42,15 @@ function walk(path: string): string[] {
       : [];
 }
 
-for (const file of walk(dir)) {
-  const text = readFileSync(file, "utf8");
-  const out = text.replace(/\{\{([DT])([-+]\d+)\}\}/g, (_, kind, n) =>
+const render = (text: string) =>
+  text.replace(/\{\{([DT])([-+]\d+)\}\}/g, (_, kind, n) =>
     kind === "D" ? day(Number(n)) : `${day(Number(n))}T10:00:00+09:00`,
   );
+
+for (const file of walk(dir)) {
+  const text = readFileSync(file, "utf8");
+  const out = render(text);
   if (out !== text) writeFileSync(file, out);
+  const name = render(basename(file));
+  if (name !== basename(file)) renameSync(file, join(dirname(file), name));
 }

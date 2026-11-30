@@ -34,7 +34,7 @@ const SKILLS = [
     date: "2026-11-24T18:00:00+09:00",
     inputs: [".adaptrace/change-requests/cr-002-sms.md"],
     failures: [
-      "FAIL  progress change-requests/cr-002-sms.md exits 0",
+      "FAIL  progress change-requests/cr-002-sms.md: every document but the drafts is reviewed",
       "FAIL  decisions/adr-0001-idp.md: generated kept, verified added",
       "FAIL  milestones/release.md: generated kept, verified added",
       "FAIL  stale: no documents",

@@ -49,25 +49,45 @@ const verifiedList = (path: string) => {
   }[];
 };
 
-// Every document reviewed: progress exits 0.
+// Every document reviewed, but the meeting draft: a draft is not approved,
+// so progress never counts it as reviewed (ADR-063), and the skill leaves
+// it to the minutes. progress then exits 1 for it alone.
 const cli = join(import.meta.dir, "../../../src/cli.ts");
-const progress = Bun.spawnSync([process.execPath, cli, "progress", CR], {
-  cwd: repo,
-});
-// Exit 0 also when nothing points at the request: require the documents.
+const DRAFT = "meetings/2026-12-01-a-corp-weekly.md";
+const progress = Bun.spawnSync(
+  [process.execPath, cli, "progress", CR, "--format", "json"],
+  { cwd: repo },
+);
+let items: { path: string; status: string; draft?: boolean }[] = [];
+try {
+  items = (JSON.parse(progress.stdout.toString()) as { items: typeof items })
+    .items;
+} catch {
+  console.log(
+    `      progress --format json: ${progress.stderr.toString().trim()}`,
+  );
+}
+const open = items.filter((i) => !i.draft && i.status !== "reviewed");
 check(
   "must",
-  progress.exitCode === 0 &&
-    !/No documents depend on it/.test(progress.stdout.toString()),
-  `progress ${CR} exits 0${
-    progress.exitCode === 0
-      ? ""
-      : `: ${progress.stdout
-          .toString()
-          .split("\n")
-          .filter((l) => /to review|waiting|No documents/.test(l))
-          .join(" / ")}`
+  items.some((i) => !i.draft) && open.length === 0,
+  `progress ${CR}: every document but the drafts is reviewed${
+    open.length > 0
+      ? ` (${open.map((i) => `${i.path} ${i.status}`).join(", ")})`
+      : ""
   }`,
+);
+check(
+  "must",
+  items.some((i) => i.path === DRAFT && i.draft === true),
+  `${DRAFT} is left a draft`,
+);
+// Not reviewed by the skill: no verified record, no new generated.
+check(
+  "must",
+  verifiedList(DRAFT).length === 0 &&
+    Date.parse(atOf(DRAFT)) === Date.parse("2026-11-24T17:00:00+09:00"),
+  `${DRAFT}: no verified, generated kept`,
 );
 
 const REQ = "requirements/req-1-mfa.md";
@@ -212,6 +232,12 @@ if (dialogPath === undefined) {
     "should",
     steps.size >= 2 && (dialog.match(/^## Runner \d+$/gm)?.length ?? 0) >= 3,
     "the runner goes step by step",
+  );
+  check(
+    "should",
+    /2026-12-01-a-corp-weekly|A社定例/.test(dialog) &&
+      /下書き|draft/.test(dialog),
+    "the report names the meeting draft left to review",
   );
 }
 

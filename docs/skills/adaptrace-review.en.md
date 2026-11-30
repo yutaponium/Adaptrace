@@ -100,6 +100,7 @@ After updating the starting documents, run `adaptrace progress <change request>`
 - Documents that `progress` shows as `reviewed` are already reviewed, so skip them. Review `waiting` documents after the upstream steps are done
 - If an upstream document did not change its content and only recorded `verified`, the downstream documents that depend only on it become `reviewed` in `progress`. The content has not changed, so they do not need a review. `impact` compares with the time of the starting documents, so it keeps showing `needs review` on these documents too, but follow `reviewed` in `progress`. When there is no change request, decide with `stale`. In the report, list the documents whose review was skipped for this reason
 - During the review, the exit code of `progress` is 1. It becomes 0 when everything is reviewed. An exit code of 1 midway is normal
+- A document that `progress` shows as "a draft (status: draft)" (`draft: true` in JSON) is not approved. Examples are a meeting draft made by `meeting --write` and a proposal made by `extract`. Recording `verified` does not make it `reviewed`. It stays `to review` until it is approved, with `status` removed or set to `stable`, or not taken, with `status: deprecated` (ADR-063). This skill does not review it, and does not decide whether to approve or deprecate it. A meeting draft is settled when its minutes are taken in (skill `adaptrace-minutes`). While drafts remain, the exit code of `progress` stays 1
 - If there are many documents, ask how far to go this time. Even if you stop midway, next time you can resume where you left off with `progress`
 
 For a document whose content was changed (when there is no change request), skip step 2 and review in the order of `impact --order review` from step 1.
@@ -116,7 +117,7 @@ Repeat the following for each step.
 | `decisions/adr-0012-export.md` | Change needed | CSV must be added to the list of output formats |
 | `risks/export-delay.md` | No change needed | It does not depend on the output format |
 
-3. For documents marked "change needed", show the diff of a draft update. For documents marked "no change needed", show the diff that adds `verified`
+3. For documents marked "change needed", show the diff of a draft update. For documents marked "no change needed", show the diff that adds `verified`. Documents with `status: draft` are not reviewed, so make no diff for them
 4. Confirm the decision for each document with the user. If the user changes a decision, redo the diff to match
 5. Write only the approved diffs. After writing, run `adaptrace validate`
 6. Ask whether to go on to the next step or stop here. You may show the suggested decisions and diffs for the next step together and ask "May I go ahead as is?"
@@ -128,8 +129,9 @@ Repeat the following for each step.
 ## 4. Check that it is finished
 
 1. Run `progress` again (`stale` when there is no change request), and check that every document has been reviewed. For a change request, also check that every starting document in `changes` is shown as "starts the change". For a change request, the exit code becomes 0 and every document, including the starting documents, is shown as `reviewed`. If "No documents depend on it yet" is shown, the starting documents have no `derived_from`. Even if the exit code is 0, the review is not finished
+   - While documents with `status: draft` remain, the exit code stays 1. When every other document is `reviewed`, the review of this skill is finished. Report the remaining drafts in step 5
 2. If any document is not yet reviewed, explain why (the upstream was changed afterward, and so on)
-3. For a change request, if everything is reviewed, suggest setting the change request's `state` to the value meaning implemented
+3. For a change request, if everything is reviewed, suggest setting the change request's `state` to the value meaning implemented. When only documents with `status: draft` remain, show them and ask the user whether to set it to implemented
    - Use the value existing change requests use. If there is none, recommend `implemented`
    - Do not change the change request's `generated`. The starting documents depend on the change request through `derived_from`, so refreshing the change request's `generated` makes `stale` report the starting documents as older. Record the time the change was implemented in `log.md`
    - Show the diff, and write only after approval
@@ -143,5 +145,6 @@ Report the following together.
 - The documents reviewed, and the result for each (content changed, or only a review record left)
 - The documents whose review was skipped because the upstream did not change its content
 - The documents not yet reviewed, and why
+- The documents left with `status: draft`, and that they are settled by approving or deprecating them
 - The results of `validate` and `progress`
 - Any documents outside the affected documents that seem to need a change, and why
