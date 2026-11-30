@@ -41,7 +41,7 @@ else
   marks=${TMPDIR:-/tmp}/adaptrace-marks-$(id -u)
 fi
 (umask 077 && mkdir -p "$marks") 2>/dev/null
-[ -d "$marks" ] && [ -O "$marks" ] || exit 0
+[ -d "$marks" ] && [ ! -L "$marks" ] && [ -O "$marks" ] || exit 0
 mark="$marks/$id"
 # Tells the user once a session for each reason (systemMessage), not
 # Claude: the bundle is not the problem. The text is kept to printable

@@ -103,7 +103,9 @@ export function createServer(options: McpOptions): McpServer {
     // Only a missing path is "not found"; another error (no permission, a
     // loop of links) is reported as it is.
     const info = await stat(options.bundle).catch((e: { code?: string }) => {
-      if (e.code === "ENOENT" || e.code === "ENOTDIR") return null;
+      if (e.code === "ENOENT") return null;
+      // A file on the way, as in "index.md/.adaptrace".
+      if (e.code === "ENOTDIR") return { isDirectory: () => false };
       throw e;
     });
     if (info !== null && !info.isDirectory()) {

@@ -330,5 +330,16 @@ test("a missing bundle starts the server, and each tool says how to make one", a
   const again = await file.callTool({ name: "validate", arguments: {} });
   const [text] = again.content as { text: string }[];
   expect(text?.text).toContain("is not a directory");
+  const under = new Client({ name: "test", version: "0" });
+  const [e, f] = InMemoryTransport.createLinkedPair();
+  await createServer({
+    bundle: join(BUNDLE, "index.md", ".adaptrace"),
+    backlog: "x",
+  }).connect(e);
+  await under.connect(f);
+  const third = await under.callTool({ name: "validate", arguments: {} });
+  const [message] = third.content as { text: string }[];
+  expect(message?.text).toContain("is not a directory");
+  await under.close();
   await file.close();
 });
