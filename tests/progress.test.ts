@@ -144,6 +144,17 @@ test("a draft is not reviewed, however new it is (ADR-063)", async () => {
   );
 });
 
+test("received_at: null is an unknown date, not a bad one", async () => {
+  const r = await report("change-requests/cr-done.md", [
+    {
+      path: "change-requests/cr-done.md",
+      text: "---\ntype: Change Request\nreceived_at: null\ngenerated: { by: human:tanaka, at: 2026-11-10T10:00:00+09:00 }\n---\n",
+    },
+  ]);
+  expect(r.badReceivedAt).toBeNull();
+  expect(formatProgress(r, false)).not.toContain("Warning");
+});
+
 test("text and markdown output", async () => {
   const text = formatProgress(await report("change-requests/cr-sms.md"), false);
   expect(text).toContain(

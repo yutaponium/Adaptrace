@@ -62,6 +62,8 @@ export interface ScopeItem {
   owner: string | null;
   due: string | null;
   done: boolean | null;
+  // status: draft: not approved, so not done whatever its state (ADR-063).
+  draft: boolean;
   // A Task or a Milestone not done yet, due after the milestone (both
   // dates readable).
   late: boolean;
@@ -325,6 +327,7 @@ export function coverage(
             owner: people(fm(path)?.owner),
             due,
             done: isDone(path),
+            draft: isDraft(path),
             // Only work (a Task or a Milestone) not done yet can be late.
             late:
               isDone(path) === false &&

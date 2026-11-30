@@ -350,7 +350,11 @@ test("a draft does not satisfy a requirement: it stays open (ADR-063)", async ()
   expect(scoped.requirements.map((r) => [r.path, r.status])).toEqual([
     ["r.md", "open"],
   ]);
-  expect(scoped.scope?.map((i) => [i.path, i.done, i.late])).toEqual([
-    ["t.md", false, true],
+  expect(scoped.scope?.map((i) => [i.path, i.done, i.draft, i.late])).toEqual([
+    ["t.md", false, true, true],
   ]);
+  expect(formatCoverage(scoped, false)).toContain(
+    "not done  t.md  t.md  draft, done",
+  );
+  expect(formatCoverage(scoped, true)).toContain("| draft, done |");
 });

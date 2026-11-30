@@ -233,7 +233,9 @@ export function progress(
     baseline,
     badReceivedAt: (() => {
       const r = bundle.concepts.get(request)?.frontmatter.received_at;
-      if (r === undefined || baseline?.source === "received_at") return null;
+      // null says the date is unknown (ADR-063): not a bad value.
+      if (r === undefined || r === null || baseline?.source === "received_at")
+        return null;
       return r instanceof Date ? r.toISOString() : String(r);
     })(),
     items,

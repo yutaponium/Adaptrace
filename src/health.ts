@@ -4,6 +4,8 @@
 import type { Bundle } from "./bundle";
 import type { Edge, Graph } from "./graph";
 import { findConcept, propagates } from "./impact";
+import { writtenNullKeys } from "./propose";
+import { DEPENDENCY_KEY_NAMES } from "./schema";
 
 export type HealthCode =
   | "deprecated-target"
@@ -221,7 +223,9 @@ function stakeholder(bundle: Bundle, value: unknown): string | null {
 // is for: a live document that supersedes a deprecated one or a change
 // request about one, and a
 // Stakeholder document named in a live document's owner, requested_by or
-// participants (ADR-048).
+// participants (ADR-048). A document with a dependency key written as null
+// ("changes: null", "derived_from: null") records that it has none on
+// purpose (ADR-058, ADR-063), so it is not reported either.
 function orphans(bundle: Bundle, graph: Graph): HealthFinding[] {
   const live = (p: string) => !isDeprecated(bundle, p);
   const linked = new Set<string>();
@@ -240,6 +244,14 @@ function orphans(bundle: Bundle, graph: Graph): HealthFinding[] {
   }
   for (const concept of bundle.concepts.values()) {
     if (!live(concept.path)) continue;
+    const nulls = writtenNullKeys(concept.frontmatterLines);
+    if (
+      DEPENDENCY_KEY_NAMES.some(
+        (k) => nulls.has(k) && concept.frontmatter[k] === null,
+      )
+    ) {
+      linked.add(concept.path);
+    }
     for (const key of ["owner", "requested_by", "participants"]) {
       const value = concept.frontmatter[key];
       for (const v of Array.isArray(value) ? value : [value]) {

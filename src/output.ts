@@ -740,7 +740,7 @@ export function formatProgress(
   }
   const detail = (i: ProgressReport["items"][number]) => {
     if (i.status === "waiting") {
-      return `after ${i.waitingFor.map(c).join(", ")}`;
+      return `after ${i.waitingFor.map(c).join(", ")}${i.draft ? "; a draft (status: draft)" : ""}`;
     }
     if (i.status === "to-review") {
       const why = [
@@ -1254,13 +1254,13 @@ export function formatCoverage(
       lines.push("| Work | State | Owner | Due |", "|---|---|---|---|");
       for (const i of work) {
         lines.push(
-          `| ${doc(i.title, i.path, true)} | ${state(i)} | ${w(i.owner ?? "")} | ${w(i.due ?? "")}${i.late ? " (after the milestone)" : ""} |`,
+          `| ${doc(i.title, i.path, true)} | ${i.draft ? `draft, ${state(i)}` : state(i)} | ${w(i.owner ?? "")} | ${w(i.due ?? "")}${i.late ? " (after the milestone)" : ""} |`,
         );
       }
     } else {
       for (const i of work) {
         lines.push(
-          `  ${i.done ? "done    " : "not done"}  ${doc(i.title, i.path)}${i.done ? "" : `  ${state(i)}`}${i.owner ? `  ${w(i.owner)}` : ""}${i.due ? `  due ${w(i.due)}` : ""}${i.late ? " (after the milestone)" : ""}`,
+          `  ${i.done ? "done    " : "not done"}  ${doc(i.title, i.path)}${i.done ? "" : `  ${i.draft ? `draft, ${state(i)}` : state(i)}`}${i.owner ? `  ${w(i.owner)}` : ""}${i.due ? `  due ${w(i.due)}` : ""}${i.late ? " (after the milestone)" : ""}`,
         );
       }
     }

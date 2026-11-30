@@ -304,6 +304,7 @@ sources:
 - `orphan` では、本文のリンク（参照）は依存関係に数えません。`deprecated` の文書との依存関係も数えません。ただし、次の文書は `orphan` にしません
   - `deprecated` の文書を `supersedes` で置き換えた文書と、`changes` で指す変更要求
   - `deprecated` でない文書の `owner`、`requested_by`、`participants` のどれかで指されたステークホルダーの文書。`meeting` と同じく、`/` で始まるパスか、同じ表示名の文書が1つだけある名前で指します
+  - 依存関係のキーを `null` と書いた文書（`changes: null`、`derived_from: null` など）。依存関係がないことを記録したものだからです（[ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)）。値を書いていないキー（`derived_from:`）は数えません
 - デッドロックと循環依存は、`validate` が示します。`health` では示しません
 - `--format` は `text`（既定）と `json` です。`json` は、`code`、`file`、`line`（キーの行。`orphan` にはない）、`message` の配列です。`deprecated-target` と `redundant-dependency` には `kind` と `to`、`deprecated-target` には `replacedBy`、`redundant-dependency` には `via`（`from`、`to`、`kind` の配列）が付きます
 

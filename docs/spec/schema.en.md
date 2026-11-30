@@ -299,6 +299,7 @@ Shows suggestions for tidying the dependencies ([ADR-033](../../.adaptrace/decis
 - For `orphan`, body links (references) do not count as dependencies. Dependencies with `deprecated` documents do not count either. However, these documents are not `orphan`
   - A document that replaced a `deprecated` document with `supersedes`, and a change request that points with `changes`
   - A stakeholder document pointed to by `owner`, `requested_by` or `participants` of a non-`deprecated` document. As in `meeting`, it is pointed to by a path starting with `/`, or by a name that matches the display name of exactly one document
+  - A document with a dependency key written as `null` (`changes: null`, `derived_from: null` and so on), since it records that there is none ([ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)). A key with no value (`derived_from:`) does not count
 - Deadlocks and cycles are reported by `validate`. `health` does not report them
 - `--format` is `text` (default) or `json`. `json` is an array of `code`, `file`, `line` (the line of the key; absent for `orphan`) and `message`. `deprecated-target` and `redundant-dependency` add `kind` and `to`. `deprecated-target` adds `replacedBy`. `redundant-dependency` adds `via` (an array of `from`, `to`, `kind`)
 
