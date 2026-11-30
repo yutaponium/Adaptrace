@@ -476,6 +476,7 @@ For one change request, shows how far the documents it reaches have been reviewe
 - Documents with `status: deprecated` are not listed. A dependency through a `deprecated` document is compared with the targets beyond it. If all reached documents are `deprecated`, it says so
 - If there is a cycle, the cycle is judged as one unit. Documents in the cycle share a step and are not compared with each other. Each is compared with the targets outside the cycle that all members of the cycle have. If a starting document is in the cycle, all members are also compared with the baseline datetime. While any document in the cycle is not `reviewed`, the others are `waiting`. A cycle is a `validate` error
 - A document that needed no change after review becomes `reviewed` when `verified` is updated. `generated` is not changed, so downstream documents do not become old ([ADR-020](../../.adaptrace/decisions/adr-020-verified-review.md))
+- A document with `status: draft` is never `reviewed`, whatever its dates, because it is not approved ([ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)). An example is a draft made by `meeting --write`. It is `to review`, shown as "a draft (status: draft)". In JSON, its `draft` is `true`
 - The exit code is 0 if all are `reviewed`, and 1 otherwise. It is also 0 when no documents are reached
 - The type of the change request is not checked. Any document can be given
 - `--format` is `text` (default), `markdown` or `json`. In `markdown`, documents are shown as in `board`, and `--link-base` makes them links
@@ -536,7 +537,7 @@ For each requirement, shows the documents that satisfy it (the documents that po
 | Status | Meaning |
 | --- | --- |
 | `uncovered` | No document that counts points to the requirement with `satisfies` |
-| `open` | One of the documents that count is not done |
+| `open` | Among the counted documents, one is not done or has `status: draft` |
 | `covered` | The others |
 
 - Requirements are documents with `type: Requirement`. `--type` picks another type. `Task` and `Milestone` are work, so they cannot be requirement types. Requirements with `status: deprecated` and deprecated documents that satisfy them are left out
@@ -545,6 +546,7 @@ For each requirement, shows the documents that satisfy it (the documents that po
   - A document of a requirement type: done when that requirement is `covered`. Its status is shown in `status` in JSON
   - Milestone: like a Task, done when its `state` is `done`. It is not judged from the work in its scope. When a release is finished, set the Milestone's `state` to a done value
   - Others (such as a Decision): satisfy the requirement if they exist. Their `state` is not read. Set a rejected decision and the like to `status: deprecated`, or remove its `satisfies`. `done` is `null`
+  - A document with `status: draft` is not done, whatever its type, because it is not approved ([ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)). An example is a decision proposed by `extract`. A requirement satisfied only by drafts is `open`, not `uncovered`, so the drafts are seen. In JSON, its `draft` is `true`, and the output says `draft`. When it is approved, remove its `status` or set it to `stable`; when it is not taken, set it to `status: deprecated`
 - With `--milestone <document>`, only the milestone's scope is shown. The document is a `type: Milestone` document without `status: deprecated`
   - The scope starts from the documents the milestone waits for (`depends_on` and `blocks`) and is followed nearest first. The direction is the same as in `board`
   - From a Task or a Milestone, the walk follows what it waits for. A Milestone it waits for (such as an earlier release) is followed on too. From a requirement, it follows the Tasks and requirements that satisfy it, except Tasks that another Milestone waits for directly: they are that release's work
@@ -593,7 +595,7 @@ adaptrace new communications/2026-11-27-call --type Communication --title "Call 
 ```
 
 - `--type` and `--title` are required. The frontmatter lists `type`, `title`, the `--set` keys, then `generated`
-- `--set key=value` gives another key. Values are strings, except that `null` for `derived_from` or `depends_on` (and `~`, `Null`, `NULL`, `!!null`) is written as `null` (ADR-058). `sources` is written as a list of mappings with the value as the `title` (`- title: RFP v2`). Whether a value is a file is not guessed. A file for `stale` to track is written as a `resource` by hand or with the MCP `propose_update`. A key given more than once becomes a list. `tags` and `participants` are lists even with one value. `type`, `title`, `generated` and `timestamp` cannot be given with `--set`
+- `--set key=value` gives another key. Values are strings, except that a key given only `null` (or `~`, `Null`, `NULL`, `!!null`) is written as `null` (ADR-058, ADR-063). It cannot go with other values. `sources=null` is a usage error: that there is no basis is `derived_from=null`. `sources` is written as a list of mappings with the value as the `title` (`- title: RFP v2`). Whether a value is a file is not guessed. A file for `stale` to track is written as a `resource` by hand or with the MCP `propose_update`. A key given more than once becomes a list. `tags` and `participants` are lists even with one value. `type`, `title`, `generated` and `timestamp` cannot be given with `--set`
 - `--body-file <file>` gives the body; `-` reads standard input. A BOM is removed and line endings become LF. Without it, the body is a heading with the title
 - `generated` is `{ by: the --by value, at: now }`
 - The path is a bundle path, as in `propose_document`. It uses `/`, and the leading `/` may be left out. A path from the current directory (`.adaptrace/tasks/x` from the repository) could name another place in the bundle. So a path whose first directory is not in the bundle, and that names another place in the bundle from the current directory, is a usage error that shows the right path. `.md` is added when missing. A reserved file, a path outside the bundle, a path under `.git/` or `node_modules/`, a path ending in `/`, a path with `\` or `:`, a path under a symbolic link to a directory, a path that differs only in case from an existing name, or an existing file is a usage error (exit code 2). Directories that `--write` created are removed, if empty, when the write fails
@@ -688,9 +690,15 @@ Write the basis (what a decision or requirement comes from) as follows ([ADR-058
 
 - A document in the bundle (a hearing `Meeting` or `Communication`, another requirement) is named with `derived_from` or `depends_on`
 - Material outside the bundle (the customer's RFP, your proposal) is named with `sources`. `sources` is a list of mappings, and at least one entry needs a `resource` or a `title`. A list of strings or a value that is not a list is not counted (`validate` warns with `invalid-sources`). When it names a file, `stale` reports changes to it (see "Non-Markdown files")
-- That there is no basis is written as `derived_from: null` or `depends_on: null`. It counts as the recommended key. `~`, `Null`, `NULL` and the tag `!!null` do too. A key with no value (`derived_from:`) is taken as left out by mistake, and warned about. Write `null` on the key's line: a `null` on the next line or with an anchor (`&a`) is not counted
-- In `adaptrace new`, give `--set derived_from=null` (or `~` and the like); in `propose_document`, a JSON `null`
-- Only `derived_from` and `depends_on` take `null`. Other recommended keys (such as `changes`) set to `null` are still warned about
+- That there is no basis is written as `derived_from: null` or `depends_on: null`. `sources: null` names no basis, and is warned about
+
+Other recommended keys are also written as `null` when it is confirmed that there is no value ([ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)). It counts as the recommended key. A missing key means "not checked yet"; `null` means "checked, and there is none".
+
+- Examples: `owner: null` for a Task with no owner yet, `changes: null` for a change request that changes no existing document (such as a new feature), `received_at: null` for a change request whose receipt time is unknown
+- `~`, `Null`, `NULL` and the tag `!!null` do too. A key with no value (`owner:`) is taken as left out by mistake, and warned about. Write `null` on the key's line: a `null` on the next line or with an anchor (`&a`) is not counted
+- In `adaptrace new`, give `--set owner=null` (or `~` and the like); in `propose_document`, a JSON `null`
+- Do not write `null` to silence the warning. Ask the user for the value
+- `null` for a dependency key means there is no dependency (see "Dependency keys")
 
 | `type` | Recommended keys |
 | --- | --- |

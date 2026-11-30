@@ -153,10 +153,11 @@ function namesSource(value: unknown): boolean {
 // bundles. validate --strict checks existing ones with isNew false
 // (ADR-057).
 //
-// derived_from or depends_on written as null ("derived_from: null") says
-// that the document has none, and counts (ADR-058). A key with no value
-// ("derived_from:") also reads as null, but may be left out by mistake, so
-// it does not count: the caller passes the keys written as null.
+// A key written as null ("owner: null") says that the document has no
+// value for it, and counts (ADR-058, ADR-063). A key with no value
+// ("owner:") also reads as null, but may be left out by mistake, so it does
+// not count: the caller passes the keys written as null. sources is the
+// exception: no basis is said with derived_from: null.
 export function missingRecommended(
   path: string,
   frontmatter: Record<string, unknown>,
@@ -179,12 +180,14 @@ export function missingRecommended(
           (k === "sources"
             ? namesSource(frontmatter[k])
             : present(frontmatter[k])) ||
-          (isBasisKey(k) && frontmatter[k] === null && explicitNulls.has(k)),
+          (k !== "sources" && frontmatter[k] === null && explicitNulls.has(k)),
       )
     ) {
       continue;
     }
     const names = keys.map((k) => `'${k}'`).join(" or ");
+    // Only the basis is hinted at: for other keys, the value is to be
+    // asked for, and null written only when the user confirms there is none.
     const basis = keys.find(isBasisKey);
     const none = basis === undefined ? "" : `; '${basis}: null' if it has none`;
     issues.push({

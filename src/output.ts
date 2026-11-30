@@ -743,9 +743,15 @@ export function formatProgress(
       return `after ${i.waitingFor.map(c).join(", ")}`;
     }
     if (i.status === "to-review") {
-      return i.updated === null
-        ? "update date unknown"
-        : `older than ${i.newer.map(c).join(", ")}`;
+      const why = [
+        i.draft ? "a draft (status: draft)" : null,
+        i.updated === null
+          ? "update date unknown"
+          : i.newer.length > 0
+            ? `older than ${i.newer.map(c).join(", ")}`
+            : null,
+      ].filter((x) => x !== null);
+      return why.join("; ");
     }
     return i.origin ? "starts the change" : "";
   };
@@ -1172,11 +1178,24 @@ export function formatCoverage(
       : `${oneLine(title)}  ${oneLine(path)}`;
   const state = (s: { state: string | null }) =>
     s.state === null ? "(no state)" : w(s.state);
-  // A satisfier's progress: a requirement's status, a Task's or a
-  // Milestone's state; nothing for the others.
+  // A satisfier's progress: draft when it is one (not approved), a
+  // requirement's status, a Task's or a Milestone's state; nothing for the
+  // others.
   const progress = (
     s: CoverageReport["requirements"][number]["satisfiers"][number],
-  ) => (s.status !== null ? s.status : s.done === null ? "" : state(s));
+  ) => {
+    const own =
+      s.status !== null
+        ? s.status
+        : s.draft
+          ? s.state === null
+            ? ""
+            : w(s.state)
+          : s.done === null
+            ? ""
+            : state(s);
+    return s.draft ? (own === "" ? "draft" : `draft, ${own}`) : own;
+  };
   const m = report.milestone;
   const heading = m
     ? `Requirement coverage for ${markdown ? doc(m.title, m.path) : `${oneLine(m.title)} (${oneLine(m.path)})`}${m.due ? `, due ${w(m.due)}` : ""}`

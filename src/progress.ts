@@ -24,6 +24,9 @@ export interface ProgressItem {
   newer: string[];
   // For waiting: the dependencies that are not reviewed yet.
   waitingFor: string[];
+  // status: draft (ADR-063): not approved, so not reviewed however new it
+  // is, such as a meeting draft that points at the request.
+  draft: boolean;
 }
 
 // What the documents the change starts from must not be older than: when
@@ -185,10 +188,11 @@ export function progress(
       ) {
         newer.unshift(request);
       }
+      const draft = bundle.concepts.get(path)?.frontmatter.status === "draft";
       const s: ProgressStatus =
         waitingFor.length > 0
           ? "waiting"
-          : own === null || newer.length > 0
+          : own === null || newer.length > 0 || draft
             ? "to-review"
             : "reviewed";
       const t = bundle.concepts.get(path)?.frontmatter.title;
@@ -201,6 +205,7 @@ export function progress(
         origin: resolved.get(path)?.origin ?? false,
         newer: s === "to-review" ? newer : [],
         waitingFor,
+        draft,
       });
     }
     for (const item of judged) status.set(item.path, item.status);

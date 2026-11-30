@@ -127,6 +127,23 @@ test("done when every document is reviewed, and when nothing is linked yet", asy
   expect(empty.done).toBe(true);
 });
 
+test("a draft is not reviewed, however new it is (ADR-063)", async () => {
+  // A meeting draft that points at the request is newer than it, but
+  // nothing has been reviewed yet.
+  const r = await report("change-requests/cr-done.md", [
+    {
+      path: "meetings/2026-12-01-weekly.md",
+      text: "---\ntype: Meeting\nstatus: draft\ngenerated: { by: adaptrace/1, at: 2026-12-01T10:00:00+09:00 }\ndepends_on: /change-requests/cr-done.md\n---\n",
+    },
+  ]);
+  const draft = r.items.find((i) => i.path === "meetings/2026-12-01-weekly.md");
+  expect(draft).toMatchObject({ status: "to-review", draft: true, newer: [] });
+  expect(r.done).toBe(false);
+  expect(formatProgress(r, false)).toContain(
+    "meetings/2026-12-01-weekly.md  a draft (status: draft)",
+  );
+});
+
 test("text and markdown output", async () => {
   const text = formatProgress(await report("change-requests/cr-sms.md"), false);
   expect(text).toContain(

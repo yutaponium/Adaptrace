@@ -481,6 +481,7 @@ LLMの答えの形：
 - `status: deprecated` の文書は列挙しません。`deprecated` の文書を経由する依存は、その先の依存先と比べます。影響範囲の文書がすべて `deprecated` のときは、そう示します
 - 循環依存がある場合、循環を1つの単位として判定します。循環の中の文書は同じステップになり、互いには比べません。それぞれ、循環の全員が持つ循環の外の依存先と比べます。循環の中に起点があれば、全員を基準日時とも比べます。循環の中に `reviewed` でない文書があるあいだは、ほかの文書も `waiting` にします。循環依存は `validate` のエラーです
 - 見直した結果、変更が要らなかった文書は、`verified` を更新すると `reviewed` になります。`generated` は変えないので、下流の文書は古くなりません（[ADR-020](../../.adaptrace/decisions/adr-020-verified-review.md)）
+- `status: draft` の文書は、日時にかかわらず `reviewed` にしません。承認されていないためです（[ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)）。`meeting --write` の下書きなどです。`to review` として「a draft (status: draft)」と示します。JSONでは `draft` が `true` です
 - 終了コードは、すべて `reviewed` なら0、そうでなければ1です。影響範囲が空のときも0です
 - 変更要求の型は検査しません。どの文書でも指定できます
 - `--format` は `text`（既定）、`markdown`、`json` です。`markdown` での文書の示し方は `board` と同じで、`--link-base` でリンクにします
@@ -541,7 +542,7 @@ LLMの答えの形：
 | 状況 | 内容 |
 | --- | --- |
 | `uncovered` | 数える文書のうち、要件を `satisfies` で指すものがない |
-| `open` | 数える文書のうち、終わっていないものがある |
+| `open` | 数える文書のうち、終わっていないものか、`status: draft` のものがある |
 | `covered` | それ以外 |
 
 - 要件は、`type: Requirement` の文書です。`--type` で別の型にできます。`Task` と `Milestone` は作業なので、要件の型にはできません。`status: deprecated` の要件と、`deprecated` の満たす文書は含めません
@@ -550,6 +551,7 @@ LLMの答えの形：
   - 要件の型の文書：その要件が `covered` なら、終わったとみなします。JSONの `status` に、その要件の状況を示します
   - Milestone：Taskと同じく、`state` が `done` なら終わったとみなします。マイルストーンの範囲の作業から判断はしません。リリースが終わったら、Milestoneの `state` を終わった値にしてください
   - それ以外（Decisionなど）：あれば満たしているとみなします。`state` は見ません。却下した判断などは、`status: deprecated` にするか、`satisfies` を外してください。`done` は `null` です
+  - `status: draft` の文書は、型にかかわらず、終わっていないとみなします。承認されていないためです（[ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)）。`extract` が作った判断の案などです。下書きだけが満たす要件は、`uncovered` ではなく `open` になり、下書きがあることが分かります。JSONの `draft` が `true` で、出力では `draft` と示します。承認したら `status` を外すか `stable` にし、採用しないなら `status: deprecated` にします
 - `--milestone <文書>` を付けると、マイルストーンの範囲だけを示します。文書は、`status: deprecated` でない `type: Milestone` の文書です
   - 範囲は、マイルストーンが待っている文書（`depends_on` と `blocks`）から始めて、近い順にたどります。向きは `board` と同じです
   - TaskとMilestoneからは、それが待っている文書をたどります。待っているMilestone（前のリリースなど）も、その先までたどります。要件からは、それを満たすTaskと要件をたどります。ただし、ほかのMilestoneが直接待っているTaskは、そのリリースの作業なので、たどりません
@@ -598,7 +600,7 @@ adaptrace new communications/2026-11-27-call --type Communication --title "顧�
 ```
 
 - `--type` と `--title` は必須です。フロントマターは `type`、`title`、`--set` のキー、`generated` の順に並べます
-- `--set key=value` で、ほかのキーを渡します。値は文字列として扱います。ただし、`derived_from` と `depends_on` の `null`（`~`、`Null`、`NULL`、`!!null` も同じ）は、`null` として書きます（ADR-058）。`sources` は、値を `title` とするマッピングのリストとして書きます（`- title: RFP v2`）。値がファイルかどうかは推測しません。`stale` で追跡するファイルは、`resource` として手で書くか、MCPの `propose_update` で書きます。同じキーを繰り返すと、リストになります。`tags` と `participants` は、値が1つでもリストにします。`type`、`title`、`generated`、`timestamp` は `--set` で渡せません
+- `--set key=value` で、ほかのキーを渡します。値は文字列として扱います。ただし、`null`（`~`、`Null`、`NULL`、`!!null` も同じ）だけを渡したキーは、`null` として書きます（ADR-058、ADR-063）。ほかの値と一緒には渡せません。`sources=null` は使い方の誤りです。根拠がないことは `derived_from=null` で示します。`sources` は、値を `title` とするマッピングのリストとして書きます（`- title: RFP v2`）。値がファイルかどうかは推測しません。`stale` で追跡するファイルは、`resource` として手で書くか、MCPの `propose_update` で書きます。同じキーを繰り返すと、リストになります。`tags` と `participants` は、値が1つでもリストにします。`type`、`title`、`generated`、`timestamp` は `--set` で渡せません
 - 本文は `--body-file <ファイル>` で渡します。`-` なら標準入力から読みます。BOMは削除し、改行はLFにそろえます。指定がなければ、タイトルの見出しだけにします
 - `generated` は `{ by: --by の値, at: 今 }` です
 - パスは、`propose_document` と同じく、バンドルの中のパスです。区切りは `/` で、先頭の `/` は省いてもよいです。今のディレクトリから見たパス（リポジトリから `.adaptrace/tasks/x`）を渡すと、バンドルの別の場所を指すことがあります。そのため、最初のディレクトリがバンドルになく、今のディレクトリから見るとバンドルの別の場所を指すパスは、正しいパスを示して使い方の誤りにします。`.md` がなければ付けます。予約ファイル、バンドルの外のパス、`.git/` と `node_modules/` の下、`/` で終わるパス、`\` や `:` を含むパス、シンボリックリンクのディレクトリの下、既存の名前と大文字・小文字だけが違うパス、既存のファイルは、使い方の誤り（終了コード2）です。`--write` で作ったディレクトリは、書き込みに失敗すると、空であれば削除します
@@ -693,9 +695,15 @@ stdioのMCPサーバーとして起動します（[ADR-012](../../.adaptrace/dec
 
 - バンドルの中の文書（ヒアリングの `Meeting` や `Communication`、別の要件）は、`derived_from` か `depends_on` で指します
 - バンドルの外の資料（顧客のRFP、自社の提案書）は、`sources` で指します。`sources` はマッピングのリストで、`resource` か `title` のある項目が1つ以上必要です。文字列のリストや、リストでない値は数えません（`validate` が `invalid-sources` を警告します）。ファイルを指せば、`stale` が変更を知らせます（「Markdown以外のファイル」）
-- 根拠がないことは、`derived_from: null` か `depends_on: null` と書きます。推奨キーを満たしたものとみなします。`~`、`Null`、`NULL` と、タグの `!!null` も同じです。値を書いていないキー（`derived_from:`）は、書き忘れとみなして警告します。`null` は、キーと同じ行に書きます。次の行やアンカー（`&a`）を付けた `null` は認めません
-- `adaptrace new` では `--set derived_from=null`（`~` なども可）、`propose_document` ではJSONの `null` で指定します
-- `null` を認めるのは `derived_from` と `depends_on` だけです。ほかの推奨キー（`changes` など）を `null` にしても、警告します
+- 根拠がないことは、`derived_from: null` か `depends_on: null` と書きます。`sources: null` は根拠を示さないので、警告します
+
+ほかの推奨キーも、値がないと確認したときは `null` と書きます（[ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)）。推奨キーを満たしたものとみなします。キーがないことは「まだ確認していない」、`null` は「値がないと確認した」を表します。
+
+- 例：担当が決まっていないTaskの `owner: null`、既存の文書を変えない変更要求（新しい機能など）の `changes: null`、受け付けた日時が分からない変更要求の `received_at: null`
+- `~`、`Null`、`NULL` と、タグの `!!null` も同じです。値を書いていないキー（`owner:`）は、書き忘れとみなして警告します。`null` は、キーと同じ行に書きます。次の行やアンカー（`&a`）を付けた `null` は認めません
+- `adaptrace new` では `--set owner=null`（`~` なども可）、`propose_document` ではJSONの `null` で指定します
+- 警告を消すために `null` を書かないでください。値は利用者に確認します
+- 依存関係のキーの `null` は、依存先がないことを示します（「依存関係のキー」）
 
 | `type` | 推奨キー |
 | --- | --- |

@@ -193,7 +193,7 @@ Options:
                       coverage: the type of the requirements (default Requirement)
                       new: the type of the new document
   --set <key=value>   new: a frontmatter key; a key given more than once becomes a list;
-                      derived_from=null or depends_on=null records that there is none;
+                      key=null records that there is none (no basis: derived_from=null);
                       sources=<value> adds a source with that title (a file to
                       track is a resource, written by hand)
   --body-file <file>  new: the body ('-' reads stdin; default a heading with the title)
@@ -368,8 +368,8 @@ const LIST_KEYS = ["tags", "participants"];
 
 // --set key=value, for new: values are strings, and a key given more than
 // once becomes a list. type, title and generated have their own options.
-// derived_from or depends_on set to null alone records that there is none
-// (ADR-058).
+// A key set to null alone records that there is none (ADR-058, ADR-063),
+// except sources: no basis is derived_from=null.
 function parseSet(pairs: string[]): Record<string, unknown> {
   // A Map: a key such as "constructor" must not read Object.prototype.
   const fm = new Map<string, string | string[]>();
@@ -393,12 +393,12 @@ function parseSet(pairs: string[]): Record<string, unknown> {
         : [...(Array.isArray(old) ? old : [old]), value],
     );
   }
+  const out: Record<string, unknown> = Object.fromEntries(fm);
   // Keys the schema defines as lists stay lists with one value.
   for (const key of LIST_KEYS) {
     const value = fm.get(key);
-    if (typeof value === "string") fm.set(key, [value]);
+    if (typeof value === "string") out[key] = [value];
   }
-  const out: Record<string, unknown> = Object.fromEntries(fm);
   // sources is a list of mappings (ADR-058). Each value is a title, such
   // as "RFP v2": what a value names is not guessed. A file for stale to
   // track is written as a resource by hand or with propose_update, which
@@ -413,10 +413,10 @@ function parseSet(pairs: string[]): Record<string, unknown> {
     }
     out.sources = values.map((v) => ({ title: v }));
   }
-  for (const key of ["derived_from", "depends_on"]) {
-    const value = fm.get(key);
-    const values = value === undefined ? [] : [value].flat();
-    if (values.length > 0 && values.every(isNullText)) out[key] = null;
+  for (const [key, value] of fm) {
+    if (key === "sources") continue;
+    const values = [value].flat();
+    if (values.every(isNullText)) out[key] = null;
     else if (values.some(isNullText)) {
       throw new UsageError(`--set ${key}=null cannot go with other values`);
     }
