@@ -42,7 +42,7 @@ import {
   SETTLED_STATES,
 } from "./conflicts";
 import { coverage, DONE_STATES, isWorkType } from "./coverage";
-import { validateAll } from "./drift";
+import { failsStrict, validateAll } from "./drift";
 import { estimate, estimateContext, size } from "./estimate";
 import { extract, extractContext, writeDrafts } from "./extract";
 import { buildGraph } from "./graph";
@@ -182,7 +182,8 @@ Options:
                       one linked task (a bundle path or a Backlog.md id), one side per task
   --strict            validate: also report the recommended keys of each type that live
                       documents (not draft or deprecated) lack, and exit 1 on any
-                      warning, not only on errors
+                      warning, not only on errors (except stale-generated-skipped,
+                      which is about the clone)
   --references        graph: include body links as untyped edges
   --link-base <url>   board, estimate, progress, list, conflicts, meeting, coverage --format markdown: link titles to <url> + path
   --request <doc>     estimate: the change request, given to the LLM as the reason; without
@@ -536,7 +537,11 @@ export async function run(args: string[]): Promise<number> {
           ? JSON.stringify(issues, null, 2)
           : formatIssues(issues, bundle),
       );
-      return issues.some((i) => strict || i.severity === "error") ? 1 : 0;
+      return issues.some(
+        (i) => i.severity === "error" || (strict && failsStrict(i)),
+      )
+        ? 1
+        : 0;
     }
     if (command === "graph") {
       const format = pickFormat(values.format, ["mermaid", "json"]);

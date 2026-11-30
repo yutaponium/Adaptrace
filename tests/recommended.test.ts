@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { loadBundle } from "../src/bundle";
-import { recommendedIssues, validateAll } from "../src/drift";
+import { failsStrict, recommendedIssues, validateAll } from "../src/drift";
 import { missingRecommended } from "../src/propose";
 import { validate } from "../src/validate";
 
@@ -75,4 +75,16 @@ test("validate --strict: live documents lacking recommended keys, not drafts or 
   expect(validateAll(bundle, { strict: true }).map((i) => i.code)).toContain(
     "missing-recommended",
   );
+});
+
+test("validate --strict does not fail on warnings about the clone", () => {
+  const issue = (code: string) => ({
+    severity: "warning" as const,
+    code,
+    file: "x.md",
+    message: "",
+  });
+  expect(failsStrict(issue("missing-recommended"))).toBe(true);
+  expect(failsStrict(issue("key-spelling"))).toBe(true);
+  expect(failsStrict(issue("stale-generated-skipped"))).toBe(false);
 });

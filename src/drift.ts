@@ -248,6 +248,13 @@ export function recommendedIssues(bundle: Bundle): Issue[] {
 
 // What the CLI and MCP validate report: the structure, then the dates
 // (and with strict, the recommended keys), in one order by file and line.
+// Whether an issue fails validate --strict (ADR-057): errors, and warnings
+// about documents. stale-generated-skipped is about the clone (shallow, or
+// git could not compare), and no edit to a document can clear it.
+export function failsStrict(issue: Issue): boolean {
+  return issue.code !== "stale-generated-skipped";
+}
+
 export function validateAll(
   bundle: Bundle,
   options: { strict?: boolean } = {},

@@ -11,7 +11,7 @@ Instructions alone cannot fully prevent this. So prepare in three layers:
 2. Hooks: check the bundle right after the agent writes a file, and have the agent fix any problems
 3. Commits and CI: check on commit and in pull requests, so that documents with problems are not merged
 
-Each layer uses `adaptrace validate --strict`. With `--strict`, it also warns about the recommended keys of each type that a document lacks. It exits 1 on any warning ([the schema specification](../spec/schema.en.md#validation-adaptrace-validate)). The recommended keys of drafts (`status: draft`) and deprecated documents (`status: deprecated`) are not checked.
+Each layer uses `adaptrace validate --strict`. With `--strict`, it also warns about the recommended keys of each type that a document lacks. It exits 1 on any warning ([the schema specification](../spec/schema.en.md#validation-adaptrace-validate)). The recommended keys of documents with `status: draft` and of deprecated documents (`status: deprecated`) are not checked. A warning about the clone (`stale-generated-skipped`) does not change the exit code.
 
 - `validate --strict` is available from the release after v1.1.0
 - This guide assumes that the bundle is `.adaptrace/` at the root of the repository and that the `adaptrace` command is installed. How to install it is in [the adoption guide](adoption.en.md#1-get-adaptrace-ready-to-use)
@@ -49,18 +49,26 @@ A script for Claude Code and Codex. Put it in your repository as `scripts/adaptr
 # call touched .adaptrace/, and reports problems to the agent (exit 2).
 input=$(cat)
 case "$input" in
-  *.adaptrace/*) ;;
+  *.adaptrace/* | *'.adaptrace\'*) ;;
   *) exit 0 ;;
 esac
 cd "$(git rev-parse --show-toplevel)" || exit 0
-if ! out=$(adaptrace validate .adaptrace --strict 2>&1); then
-  printf 'adaptrace validate --strict found problems in .adaptrace/. Fix them:\n%s\n' "$out" >&2
-  exit 2
+out=$(adaptrace validate .adaptrace --strict 2>&1)
+status=$?
+[ "$status" -eq 0 ] && exit 0
+if [ "$status" -ne 1 ]; then
+  # Not a problem in the bundle: adaptrace is missing or too old for --strict.
+  printf 'adaptrace validate --strict could not run (exit %s):\n%s\n' "$status" "$out" >&2
+  exit 1
 fi
+printf 'adaptrace validate --strict found problems in .adaptrace/. Fix them:\n%s\n' "$out" >&2
+exit 2
 ```
 
 - The hook passes the tool's input as JSON on standard input. The script checks the bundle only when `.adaptrace/` appears in it
 - With exit code 2, the standard error output reaches the agent. Claude Code and Codex behave the same way here
+- When `adaptrace` is not found, or is an old version without `--strict`, the bundle is not the problem, so the agent is not told. The script exits 1 to let the user know
+- Paths written with the Windows separator (`\`) are covered too
 - Including shell commands (`Bash`) also catches an agent that writes with `cat > .adaptrace/...`. A command that only reads `.adaptrace/` runs the check too, but nothing is reported when there are no problems
 
 ### Claude Code
@@ -137,28 +145,33 @@ So check when the agent is about to finish (`Stop`). When there are problems, ke
 ```sh
 #!/bin/sh
 # Run by Antigravity's Stop hook. When the bundle has problems, keeps the
-# agent working and tells it what to fix. Gives up when the same problems
-# come back, so that the agent is not kept in a loop.
+# agent working and tells it what to fix. Gives up after 3 tries, or when
+# the same problems come back, so that the agent is not kept in a loop.
 input=$(cat)
 root=$(printf '%s' "$input" | jq -r '.workspacePaths[0] // empty')
 cd "${root:-.}" || { echo '{"decision":"stop"}'; exit 0; }
-last=.agents/.adaptrace-validate-last
-if out=$(adaptrace validate .adaptrace --strict 2>&1); then
-  rm -f "$last"
+state=.agents/.adaptrace-validate
+stop() {
+  rm -rf "$state"
   echo '{"decision":"stop"}'
   exit 0
-fi
-if [ -f "$last" ] && [ "$(cat "$last")" = "$out" ]; then
-  echo '{"decision":"stop"}'
-  exit 0
-fi
-printf '%s' "$out" > "$last"
+}
+out=$(adaptrace validate .adaptrace --strict 2>&1)
+# 0: no problems. Other than 1: adaptrace could not run.
+[ "$?" -eq 1 ] || stop
+mkdir -p "$state"
+count=$(cat "$state/count" 2>/dev/null || echo 0)
+[ "$count" -ge 3 ] && stop
+[ -f "$state/last" ] && [ "$(cat "$state/last")" = "$out" ] && stop
+printf '%s' "$out" > "$state/last"
+echo $((count + 1)) > "$state/count"
 jq -n --arg out "$out" \
   '{decision: "continue", reason: ("adaptrace validate --strict found problems in .adaptrace/. Fix them:\n" + $out)}'
 ```
 
 - With any `decision` other than `continue`, the agent finishes
-- When the same problems come back twice in a row, the script takes it that the agent cannot fix them and lets it finish. Add `.agents/.adaptrace-validate-last` to `.gitignore`
+- After 3 tries, or when the same problems come back twice in a row, the script takes it that the agent cannot fix them and lets it finish. It deletes its record (`.agents/.adaptrace-validate/`) then, and when the problems are gone. Add this directory to `.gitignore`
+- When `adaptrace` cannot run, the script does nothing and lets the agent finish
 - This setup is put together from the documentation and has not been tried in Antigravity. There are also reports that `Stop` and `PostToolUse` hooks do not run in the IDE. In the CLI (`agy`), `/hooks` shows the hooks that were loaded
 - The Antigravity CLI does not load the hooks in Gemini CLI's `settings.json` (`AfterTool`)
 

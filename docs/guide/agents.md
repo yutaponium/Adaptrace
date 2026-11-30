@@ -5,13 +5,13 @@
 Claude Code、Codex、AntigravityなどのAIエージェントに、Adaptraceの文書を作らせるときの設定を説明します。
 
 エージェントは、Adaptraceのコマンドを使わずに、仕様を読んでファイルを直接書くことがあります。このとき、フロントマターのキーが欠けたり、綴りを間違えたりすることがあります。
-指示だけでは、これを完全には防げません。そこで、次の3段で備えます。
+指示だけでは、これを完全には防げません。そこで、次の3層で備えます。
 
 1. 指示：文書を作るときは、Adaptraceのコマンドを使うようにエージェントに指示する
 2. hook：エージェントがファイルを書いた直後に検証し、問題があればエージェントに修正させる
 3. コミットとCI：コミットとPRで検証し、問題のある文書を取り込まない
 
-どの段でも、`adaptrace validate --strict` を使います。`--strict` を付けると、通常の検証に加えて、型ごとの推奨キーがないことも警告します。警告が1件でもあれば、終了コードは1です（[スキーマの仕様](../spec/schema.md#検証adaptrace-validate)）。下書き（`status: draft`）と廃止した文書（`status: deprecated`）の推奨キーは調べません。
+どの層でも、`adaptrace validate --strict` を使います。`--strict` を付けると、通常の検証に加えて、型ごとの推奨キーがないことも警告します。警告が1件でもあれば、終了コードは1です（[スキーマの仕様](../spec/schema.md#検証adaptrace-validate)）。`status: draft` の文書と、廃止した文書（`status: deprecated`）の推奨キーは調べません。cloneの状態についての警告（`stale-generated-skipped`）では、終了コードは変わりません。
 
 - `validate --strict` は、v1.1.0の次のリリースから使えます
 - このガイドでは、バンドルをリポジトリのルートの `.adaptrace/` に置き、`adaptrace` コマンドをインストールしてあるものとします。インストールの方法は、[既存のリポジトリに導入するガイド](adoption.md#1-adaptraceを使えるようにする) にあります
@@ -49,18 +49,26 @@ Claude CodeとCodexで使うスクリプトです。利用者のリポジトリ�
 # call touched .adaptrace/, and reports problems to the agent (exit 2).
 input=$(cat)
 case "$input" in
-  *.adaptrace/*) ;;
+  *.adaptrace/* | *'.adaptrace\'*) ;;
   *) exit 0 ;;
 esac
 cd "$(git rev-parse --show-toplevel)" || exit 0
-if ! out=$(adaptrace validate .adaptrace --strict 2>&1); then
-  printf 'adaptrace validate --strict found problems in .adaptrace/. Fix them:\n%s\n' "$out" >&2
-  exit 2
+out=$(adaptrace validate .adaptrace --strict 2>&1)
+status=$?
+[ "$status" -eq 0 ] && exit 0
+if [ "$status" -ne 1 ]; then
+  # Not a problem in the bundle: adaptrace is missing or too old for --strict.
+  printf 'adaptrace validate --strict could not run (exit %s):\n%s\n' "$status" "$out" >&2
+  exit 1
 fi
+printf 'adaptrace validate --strict found problems in .adaptrace/. Fix them:\n%s\n' "$out" >&2
+exit 2
 ```
 
 - hookは、ツールの入力をJSONで標準入力に渡します。スクリプトは、その中に `.adaptrace/` があるときだけ検証します
 - 終了コード2で、標準エラー出力の内容がエージェントに伝わります。Claude CodeとCodexで同じ動作です
+- `adaptrace` が見つからないときや、`--strict` のない古い版のときは、バンドルの問題ではないので、エージェントには伝えません。終了コード1で、利用者に知らせます
+- Windowsの区切り文字（`\`）で書かれたパスも対象にします
 - シェルのコマンド（`Bash`）も対象にすると、エージェントが `cat > .adaptrace/...` のように書いた場合も検証できます。`.adaptrace/` を読むだけのコマンドでも検証が実行されますが、問題がなければ何も伝えません
 
 ### Claude Code
@@ -137,28 +145,33 @@ fi
 ```sh
 #!/bin/sh
 # Run by Antigravity's Stop hook. When the bundle has problems, keeps the
-# agent working and tells it what to fix. Gives up when the same problems
-# come back, so that the agent is not kept in a loop.
+# agent working and tells it what to fix. Gives up after 3 tries, or when
+# the same problems come back, so that the agent is not kept in a loop.
 input=$(cat)
 root=$(printf '%s' "$input" | jq -r '.workspacePaths[0] // empty')
 cd "${root:-.}" || { echo '{"decision":"stop"}'; exit 0; }
-last=.agents/.adaptrace-validate-last
-if out=$(adaptrace validate .adaptrace --strict 2>&1); then
-  rm -f "$last"
+state=.agents/.adaptrace-validate
+stop() {
+  rm -rf "$state"
   echo '{"decision":"stop"}'
   exit 0
-fi
-if [ -f "$last" ] && [ "$(cat "$last")" = "$out" ]; then
-  echo '{"decision":"stop"}'
-  exit 0
-fi
-printf '%s' "$out" > "$last"
+}
+out=$(adaptrace validate .adaptrace --strict 2>&1)
+# 0: no problems. Other than 1: adaptrace could not run.
+[ "$?" -eq 1 ] || stop
+mkdir -p "$state"
+count=$(cat "$state/count" 2>/dev/null || echo 0)
+[ "$count" -ge 3 ] && stop
+[ -f "$state/last" ] && [ "$(cat "$state/last")" = "$out" ] && stop
+printf '%s' "$out" > "$state/last"
+echo $((count + 1)) > "$state/count"
 jq -n --arg out "$out" \
   '{decision: "continue", reason: ("adaptrace validate --strict found problems in .adaptrace/. Fix them:\n" + $out)}'
 ```
 
 - `decision` が `continue` 以外なら、エージェントは作業を終えます
-- 同じ問題が2回続いたら、エージェントが修正できないものとみなして、作業を終えさせます。`.agents/.adaptrace-validate-last` は `.gitignore` に追加してください
+- 3回続けたとき、または同じ問題が2回続いたときは、エージェントが修正できないものとみなして、作業を終えさせます。そのときと、問題がなくなったときに、記録（`.agents/.adaptrace-validate/`）を削除します。このディレクトリは `.gitignore` に追加してください
+- `adaptrace` が実行できないときは、何もせずに作業を終えさせます
 - この設定は、公式ドキュメントの記述から組み立てたもので、Antigravityでの動作は確認していません。IDEで `Stop` と `PostToolUse` のhookが実行されないという報告もあります。CLI（`agy`）では、`/hooks` で読み込まれたhookを確認できます
 - Antigravity CLIは、Gemini CLIの `settings.json` のhook（`AfterTool`）を読み込みません
 

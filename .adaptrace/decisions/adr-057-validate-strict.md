@@ -2,7 +2,7 @@
 type: Decision
 title: エージェントが直接書いた文書は、作成の機能へ誘導し、書いた後に `validate --strict` で検出する
 state: accepted
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T18:02:00+09:00 }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T18:19:54+09:00 }
 depends_on:
   - /decisions/adr-049-recommended-keys.md
   - /decisions/adr-050-new-command.md
@@ -25,7 +25,7 @@ Claude Codeなどのエージェントは、CLIの `new` やMCPの `propose_docu
 - `adaptrace init` は利用者の `AGENTS.md` を書き換えない（設計原則6）。文例はガイドからコピーしてもらう
 - `validate --strict` を追加する
   - 型の推奨キーの不足を、`missing-recommended` の警告として示す
-  - 警告が1件でもあれば、終了コードを1にする
+  - 警告が1件でもあれば、終了コードを1にする。ただし、`stale-generated-skipped` は除く。浅いcloneなど、cloneの状態についての警告で、文書を修正しても消えないためである
   - `status: draft` と `status: deprecated` の文書は、推奨キーを調べない
 - MCPの `validate` に `strict` を追加する。`strict: true` で同じ警告を返す
 - 既定の `validate` は変えない。ADR-049の「`validate` は調べない」は、既定の動作として維持する
@@ -37,11 +37,11 @@ Claude Codeなどのエージェントは、CLIの `new` やMCPの `propose_docu
 - ADR-049で「必要になったら追加する」とした、オプションでの検査が必要になった。直接書かれた文書は、作成の機能を通らないためである
 - 既定で調べると、既存のバンドルに警告が増える（ADR-049）。オプションにすれば、使う人だけが厳しくできる
 - `--strict` で警告も失敗にするのは、CIとhookで漏れを止めるためである。推奨キーだけを失敗にする案は、書き間違い（`key-spelling`）の警告を見逃す
-- 下書きは書いている途中で、会議の前の `Meeting` には日時がない（ADR-052）。廃止した文書は更新しない。どちらも調べると、直せない警告が残る
+- `status: draft` の文書は書いている途中で、会議の前の `Meeting` には日時がない（ADR-052）。廃止した文書は更新しない。どちらも調べると、修正できない警告が残る
 
 ## 検討した他の案
 
-- 推奨キーの不足をエラーにする：`--format json` の重さが、オプションによって変わる。重さは警告のまま、終了コードで止める
+- 推奨キーの不足をエラーにする：`--format json` の重大度（`severity`）が、オプションによって変わる。重大度は警告のまま、終了コードで止める
 - 新しく追加された文書だけを調べる：gitの差分に頼ることになり、CIとhookで結果が変わる。既存の文書の不足も、`--strict` を使う人には知らせてよい
 - 書き込みをhookで拒否する：上の理由で取らない
 - プラグインにhookを同梱する：利用者が無効にする方法と、バンドルの場所の決め方を別に決める必要がある。先にガイドの設定例で使われ方を見る
