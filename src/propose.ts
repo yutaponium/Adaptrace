@@ -77,6 +77,47 @@ export function proposal(
   };
 }
 
+// The keys that name what a document comes from or rests on. Written as
+// null, they record that it has none (ADR-058).
+const BASIS_KEYS: readonly string[] = ["derived_from", "depends_on"];
+
+function isBasisKey(key: string): boolean {
+  return BASIS_KEYS.includes(key);
+}
+
+// Keys whose value is null in data that cannot leave a value out (JSON from
+// MCP, or --set): there, a null is always written on purpose.
+function nullKeys(frontmatter: Record<string, unknown>): Set<string> {
+  return new Set(
+    Object.keys(frontmatter).filter((k) => frontmatter[k] === null),
+  );
+}
+
+// YAML's ways to write null on purpose: "null", "Null", "NULL", "~", or
+// the tag "!!null" alone or before one of them or an empty string. An empty
+// value also reads as null, but is not one of these.
+const NULL_TEXT =
+  /^(?:!!null(?:\s+(?:null|Null|NULL|~|""|''))?|null|Null|NULL|~)$/;
+
+export function isNullText(text: string): boolean {
+  return NULL_TEXT.test(text.trim());
+}
+
+// Top-level keys written as null in the frontmatter lines, not those left
+// with no value.
+export function writtenNullKeys(lines: readonly string[]): Set<string> {
+  const keys = new Set<string>();
+  for (const line of lines) {
+    const m = /^["']?([^\s"':#][^"':]*)["']?\s*:\s*(\S.*?)(?:\s+#.*)?\s*$/.exec(
+      line,
+    );
+    if (m?.[1] !== undefined && m[2] !== undefined && isNullText(m[2])) {
+      keys.add(m[1].trim());
+    }
+  }
+  return keys;
+}
+
 // An empty string or list is not a value: "owner: ''" records no owner, and
 // neither does a list of only empty items ("owner: ['']").
 function present(value: unknown): boolean {
@@ -86,12 +127,37 @@ function present(value: unknown): boolean {
   return true;
 }
 
+// sources names a basis only with a non-empty string: an entry itself, or
+// its resource or title. "sources: {}", "sources: [{}]" or "sources: false"
+// names nothing (ADR-058).
+function namesSource(value: unknown): boolean {
+  const text = (v: unknown) => typeof v === "string" && v.trim() !== "";
+  const entries = Array.isArray(value) ? value : [value];
+  return entries.some(
+    (e) =>
+      text(e) ||
+      (typeof e === "object" &&
+        e !== null &&
+        (text((e as Record<string, unknown>).resource) ||
+          text((e as Record<string, unknown>).title))),
+  );
+}
+
 // The recommended keys of its type that a new document lacks (ADR-049).
-// Not part of validate: only new documents are checked, so that a record
-// is complete when it is made, without warnings on existing bundles.
+// Not part of the default validate: only new documents are checked, so
+// that a record is complete when it is made, without warnings on existing
+// bundles. validate --strict checks existing ones with isNew false
+// (ADR-057).
+//
+// derived_from or depends_on written as null ("derived_from: null") says
+// that the document has none, and counts (ADR-058). A key with no value
+// ("derived_from:") also reads as null, but may be left out by mistake, so
+// it does not count: the caller passes the keys written as null.
 export function missingRecommended(
   path: string,
   frontmatter: Record<string, unknown>,
+  isNew = true,
+  explicitNulls: ReadonlySet<string> = nullKeys(frontmatter),
 ): Issue[] {
   const written = frontmatter.type;
   if (typeof written !== "string") return [];
@@ -103,13 +169,25 @@ export function missingRecommended(
   if (type === undefined) return [];
   const issues: Issue[] = [];
   for (const keys of RECOMMENDED_KEYS[type] ?? []) {
-    if (keys.some((k) => present(frontmatter[k]))) continue;
+    if (
+      keys.some(
+        (k) =>
+          (k === "sources"
+            ? namesSource(frontmatter[k])
+            : present(frontmatter[k])) ||
+          (isBasisKey(k) && frontmatter[k] === null && explicitNulls.has(k)),
+      )
+    ) {
+      continue;
+    }
     const names = keys.map((k) => `'${k}'`).join(" or ");
+    const basis = keys.find(isBasisKey);
+    const none = basis === undefined ? "" : `; '${basis}: null' if it has none`;
     issues.push({
       severity: "warning",
       code: "missing-recommended",
       file: path,
-      message: `no ${names}: recommended for a new ${type}`,
+      message: `no ${names}: recommended for ${isNew ? "a new" : "a"} ${type}${none}`,
     });
   }
   return issues;

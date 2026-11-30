@@ -72,13 +72,16 @@ export const KNOWN_KEYS = [
 ] as const;
 
 // Keys a new document of a type should have (ADR-049). Each entry is a list
-// of alternatives: one of them is enough. Checked only when a document is
-// proposed, not by validate, so existing bundles see no new warnings.
+// of alternatives: one of them is enough. Checked when a document is
+// proposed, and by validate --strict (ADR-057), not by the default
+// validate, so existing bundles see no new warnings.
 export const RECOMMENDED_KEYS: Record<string, readonly (readonly string[])[]> =
   {
-    Requirement: [["derived_from", "depends_on"]],
-    Acceptance: [["satisfies", "derived_from", "depends_on"]],
-    Decision: [["state"], ["derived_from", "depends_on"]],
+    // sources: the basis may be outside the bundle (an RFP, a proposal).
+    // An explicit null dependency means it has none (ADR-058).
+    Requirement: [["derived_from", "depends_on", "sources"]],
+    Acceptance: [["satisfies", "derived_from", "depends_on", "sources"]],
+    Decision: [["state"], ["derived_from", "depends_on", "sources"]],
     Task: [["state"], ["owner"]],
     Risk: [["state"], ["owner"]],
     "Change Request": [

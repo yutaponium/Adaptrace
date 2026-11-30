@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { loadBundle } from "../src/bundle";
-import { missingRecommended } from "../src/propose";
+import { failsStrict, recommendedIssues, validateAll } from "../src/drift";
+import { missingRecommended, writtenNullKeys } from "../src/propose";
 import { validate } from "../src/validate";
 
 const codes = (fm: Record<string, unknown>) =>
@@ -24,7 +25,7 @@ test("a new Communication needs when, how and with whom", () => {
 
 test("one of the alternatives is enough; empty values do not count", () => {
   expect(codes({ type: "Decision", state: "accepted" })).toEqual([
-    "no 'derived_from' or 'depends_on': recommended for a new Decision",
+    "no 'derived_from' or 'depends_on' or 'sources': recommended for a new Decision; 'derived_from: null' if it has none",
   ]);
   expect(
     codes({ type: "Decision", state: "accepted", depends_on: "/r.md" }),
@@ -57,4 +58,110 @@ test("validate: Communication is a listed type and occurred_at is a datetime", a
   expect(issues.map((i) => `${i.code} ${i.file}:${i.line}`)).toEqual([
     "invalid-datetime communications/2026-11-28-mail.md:5",
   ]);
+});
+
+test("validate --strict: live documents lacking recommended keys, not drafts or deprecated ones", async () => {
+  const bundle = await loadBundle("tests/fixtures/strict");
+  expect(
+    recommendedIssues(bundle).map(
+      (i) => `${i.severity} ${i.code} ${i.file}:${i.line} ${i.message}`,
+    ),
+  ).toEqual([
+    "warning missing-recommended tasks/no-owner.md:2 no 'owner': recommended for a Task",
+    "warning missing-recommended tasks/quoted.md:2 no 'owner': recommended for a Task",
+  ]);
+  expect(validateAll(bundle).map((i) => i.code)).not.toContain(
+    "missing-recommended",
+  );
+  expect(validateAll(bundle, { strict: true }).map((i) => i.code)).toContain(
+    "missing-recommended",
+  );
+});
+
+test("validate --strict does not fail on warnings about the clone", () => {
+  const issue = (code: string) => ({
+    severity: "warning" as const,
+    code,
+    file: "x.md",
+    message: "",
+  });
+  expect(failsStrict(issue("missing-recommended"))).toBe(true);
+  expect(failsStrict(issue("key-spelling"))).toBe(true);
+  expect(failsStrict(issue("stale-generated-skipped"))).toBe(false);
+  expect(failsStrict(issue("broken-link"))).toBe(true);
+  expect(failsStrict({ ...issue("broken-link"), file: "log.md" })).toBe(false);
+  expect(
+    failsStrict({ ...issue("broken-link"), file: "meetings/log.md" }),
+  ).toBe(false);
+});
+
+test("sources, or derived_from or depends_on written as null, is enough", () => {
+  expect(
+    codes({
+      type: "Requirement",
+      sources: [{ resource: "https://example.com/rfp" }],
+    }),
+  ).toEqual([]);
+  for (const sources of [{}, [{}], [""], [], false, [{ resource: {} }]]) {
+    expect(codes({ type: "Requirement", sources })).toHaveLength(1);
+  }
+  expect(codes({ type: "Requirement", sources: ["RFP v2"] })).toEqual([]);
+  expect(codes({ type: "Requirement", sources: [{ title: "RFP" }] })).toEqual(
+    [],
+  );
+  expect(codes({ type: "Requirement", derived_from: null })).toEqual([]);
+  expect(codes({ type: "Requirement", depends_on: null })).toEqual([]);
+  // Only the basis keys: a null changes is still missing.
+  expect(
+    codes({
+      type: "Change Request",
+      received_at: "2026-11-30T10:00:00+09:00",
+      requested_by: "a",
+      state: "proposed",
+      changes: null,
+    }),
+  ).toEqual(["no 'changes': recommended for a new Change Request"]);
+});
+
+test("null is told from a key left with no value", () => {
+  expect(
+    [
+      ...writtenNullKeys([
+        "type: Decision",
+        "derived_from: null",
+        "depends_on:",
+        '"sources": ~  # none',
+        "owner: NULL",
+        "  nested: null",
+        "satisfies: !!null",
+        "blocks: !!null ''",
+        "title: nullable",
+        "tags: null#x",
+        "owner_note: null # comment",
+      ]),
+    ].sort(),
+  ).toEqual([
+    "blocks",
+    "derived_from",
+    "owner",
+    "owner_note",
+    "satisfies",
+    "sources",
+  ]);
+  // A line inside a quoted string is not a key: the value must be null too.
+  expect(
+    missingRecommended(
+      "x.md",
+      { type: "Decision", state: "accepted", title: "a\nderived_from: null" },
+      false,
+      new Set(["derived_from"]),
+    ).map((i) => i.code),
+  ).toEqual(["missing-recommended"]);
+  const blank = missingRecommended(
+    "x.md",
+    { type: "Decision", state: "accepted", depends_on: null },
+    false,
+    writtenNullKeys(["type: Decision", "state: accepted", "depends_on:"]),
+  );
+  expect(blank.map((i) => i.code)).toEqual(["missing-recommended"]);
 });

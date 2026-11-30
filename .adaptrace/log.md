@@ -2,6 +2,8 @@
 
 ## 2026-11-30
 
+* **Creation**: 判断と要件の根拠を書く方針を [ADR-058](/decisions/adr-058-basis-keys.md) として記録した
+* **Creation**: エージェントが直接書いた文書を検出する方針を [ADR-057](/decisions/adr-057-validate-strict.md) として記録した
 * **Creation**: 会議の前に作る下書きのパスの方針を [ADR-056](/decisions/adr-056-meeting-path.md) として記録した
 * **Creation**: skill `adaptrace-health` で中止を記録する方針を [ADR-055](/decisions/adr-055-health-stop.md) として記録した
 * **Creation**: skillで判断の置き換えと作業の中止を扱う方針を [ADR-054](/decisions/adr-054-supersede-in-skills.md) として記録した

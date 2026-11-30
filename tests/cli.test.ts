@@ -51,6 +51,22 @@ test("validate exits 0 for a valid bundle and 1 when there are errors", async ()
   expect(await run(["validate", INVALID])).toBe(1);
 });
 
+test("validate --strict also reports recommended keys and fails on warnings", async () => {
+  const log = captureLog();
+  const copy = await mkdtemp(join(tmpdir(), "adaptrace-strict-"));
+  try {
+    await cp("tests/fixtures/strict", copy, { recursive: true });
+    expect(await run(["validate", copy])).toBe(0);
+    expect(await run(["validate", copy, "--strict"])).toBe(1);
+  } finally {
+    await rm(copy, { recursive: true, force: true });
+  }
+  expect(log.mock.calls[1]?.[0]).toContain("[missing-recommended]");
+  const error = spyOn(console, "error").mockImplementation(() => {});
+  expect(await run(["graph", VALID, "--strict"])).toBe(2);
+  expect(error.mock.calls[0]?.[0]).toContain("--strict is only for validate");
+});
+
 test("validate --format json prints the issues", async () => {
   const log = captureLog();
   await run(["validate", INVALID, "--format", "json"]);

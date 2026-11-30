@@ -337,6 +337,8 @@ If the target repository has a `CLAUDE.md` or `AGENTS.md`, adding instructions f
 - When you change a document, update `generated`. When you review it and no change is needed, update `verified`
 ```
 
+Settings for when an agent writes documents directly (instructions, hooks, CI) are in [the guide to having AI agents write documents](agents.en.md).
+
 Examples of how to ask an agent are in [Delegating to AI agents](project-management.en.md#delegating-to-ai-agents) in the project management guide.
 
 ## 8. Start using it day to day

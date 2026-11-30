@@ -42,7 +42,7 @@ import {
   SETTLED_STATES,
 } from "./conflicts";
 import { coverage, DONE_STATES, isWorkType } from "./coverage";
-import { validateAll } from "./drift";
+import { failsStrict, validateAll } from "./drift";
 import { estimate, estimateContext, size } from "./estimate";
 import { extract, extractContext, writeDrafts } from "./extract";
 import { buildGraph } from "./graph";
@@ -98,7 +98,7 @@ import {
   syncToJson,
 } from "./output";
 import { progress } from "./progress";
-import { conceptPath, newDocument, proposeFiles } from "./propose";
+import { conceptPath, isNullText, newDocument, proposeFiles } from "./propose";
 import { resourceStates } from "./resource";
 import { DATETIME, LIFECYCLE_STATUSES } from "./schema";
 import { planSupersede } from "./supersede";
@@ -112,7 +112,8 @@ Commands:
   init [bundle]       Create a bundle (index.md, log.md, a folder per type); never overwrites
   validate [bundle]   Check OKF conformance and dependencies (default bundle: ${DEFAULT_BUNDLE}),
                       and dates: documents without generated, bodies changed without a
-                      new generated or verified (in git)
+                      new generated or verified (in git); --strict also checks the
+                      recommended keys of each type and fails on warnings
   migrate-dates [bundle]
                       Once, for a bundle dated by git: write each undated document's last
                       commit date into generated (shows the plan; --write applies)
@@ -179,6 +180,10 @@ Options:
                       supersede: write the changes
   --resolve <side>    sync: settle conflicts with adaptrace | backlog; or <task>=<side> for
                       one linked task (a bundle path or a Backlog.md id), one side per task
+  --strict            validate: also report the recommended keys of each type that live
+                      documents (not draft or deprecated) lack, and exit 1 on any
+                      warning, not only on errors (except stale-generated-skipped,
+                      which is about the clone, and broken links in log.md)
   --references        graph: include body links as untyped edges
   --link-base <url>   board, estimate, progress, list, conflicts, meeting, coverage --format markdown: link titles to <url> + path
   --request <doc>     estimate: the change request, given to the LLM as the reason; without
@@ -186,7 +191,8 @@ Options:
   --type <type>       list: only documents of this type (exact match)
                       coverage: the type of the requirements (default Requirement)
                       new: the type of the new document
-  --set <key=value>   new: a frontmatter key; a key given more than once becomes a list
+  --set <key=value>   new: a frontmatter key; a key given more than once becomes a list;
+                      derived_from=null or depends_on=null records that there is none
   --body-file <file>  new: the body ('-' reads stdin; default a heading with the title)
   --milestone <doc>   coverage: only the requirements and work in the scope of this Milestone
   --done <states>     coverage: comma-separated state values that mean a Task or a Milestone is done, in
@@ -358,6 +364,8 @@ const LIST_KEYS = ["tags", "participants"];
 
 // --set key=value, for new: values are strings, and a key given more than
 // once becomes a list. type, title and generated have their own options.
+// derived_from or depends_on set to null alone records that there is none
+// (ADR-058).
 function parseSet(pairs: string[]): Record<string, unknown> {
   // A Map: a key such as "constructor" must not read Object.prototype.
   const fm = new Map<string, string | string[]>();
@@ -386,7 +394,16 @@ function parseSet(pairs: string[]): Record<string, unknown> {
     const value = fm.get(key);
     if (typeof value === "string") fm.set(key, [value]);
   }
-  return Object.fromEntries(fm);
+  const out: Record<string, unknown> = Object.fromEntries(fm);
+  for (const key of ["derived_from", "depends_on"]) {
+    const value = fm.get(key);
+    const values = value === undefined ? [] : [value].flat();
+    if (values.length > 0 && values.every(isNullText)) out[key] = null;
+    else if (values.some(isNullText)) {
+      throw new UsageError(`--set ${key}=null cannot go with other values`);
+    }
+  }
+  return out;
 }
 
 function llmCommand(value: string | undefined): string | undefined {
@@ -405,6 +422,7 @@ export async function run(args: string[]): Promise<number> {
         date: { type: "string" },
         name: { type: "string" },
         references: { type: "boolean" },
+        strict: { type: "boolean" },
         bundle: { type: "string" },
         backlog: { type: "string" },
         direction: { type: "string" },
@@ -504,6 +522,9 @@ export async function run(args: string[]): Promise<number> {
         }
       }
     }
+    if (command !== "validate" && values.strict !== undefined) {
+      throw new UsageError("--strict is only for validate");
+    }
     if (command !== "supersede" && values.at !== undefined) {
       throw new UsageError("--at is only for supersede");
     }
@@ -519,14 +540,20 @@ export async function run(args: string[]): Promise<number> {
       const format = pickFormat(values.format, ["text", "json"]);
       const bundle = await openBundle(bundleDir);
       // The structure, then the dates (missing, or not updated with the
-      // content), which need git (ADR-029).
-      const issues = validateAll(bundle);
+      // content), which need git (ADR-029). With --strict, the recommended
+      // keys too, and a warning fails (ADR-057).
+      const strict = values.strict ?? false;
+      const issues = validateAll(bundle, { strict });
       console.log(
         format === "json"
           ? JSON.stringify(issues, null, 2)
           : formatIssues(issues, bundle),
       );
-      return issues.some((i) => i.severity === "error") ? 1 : 0;
+      return issues.some(
+        (i) => i.severity === "error" || (strict && failsStrict(i)),
+      )
+        ? 1
+        : 0;
     }
     if (command === "graph") {
       const format = pickFormat(values.format, ["mermaid", "json"]);
