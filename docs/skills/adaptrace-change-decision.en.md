@@ -61,7 +61,7 @@ Rules shared by the Adaptrace skills.
    - `adaptrace validate`: note the errors and warnings that exist before recording the decisions
    - `adaptrace list --format json --columns type,state`: the list of documents. Check here the type names for change requests and minutes (`Change Request`, `Meeting` and so on). `list` leaves out documents with `status: deprecated`
    - `adaptrace list --type "<change request type>" --format json --columns state,requested_by,received_at,changes`: the list of change requests
-   - A rejected change request has `status: deprecated`, so it is not in the list above. If a change request to judge again is not there, look with `--status deprecated`
+   - A rejected change request has `status: deprecated`, so it is not in the list above. Also get the list of rejected change requests with the same command and `--status deprecated`. Use their `state` values (the values the bundle uses for rejection) in step 2 too. Look there for a change request to judge again as well
 4. Get the current date and time with the time zone, once (for example, with GNU date, `date --iso-8601=seconds`). Use this value for `generated.at` of every document you update this time
 
 ## 1. Confirm the decisions
@@ -81,7 +81,7 @@ Rules shared by the Adaptrace skills.
 
 Each project decides the list of `state` values. There is no configuration file that sets them. This skill does not fix the values either.
 
-1. In the list from step 0, check the `state` values used by the existing change requests. Sort each value into settled (approved, rejected, deferred, implemented and so on) or undecided (submitted, under review and so on). Ask the user about values whose names do not tell
+1. In the list from step 0, check the `state` values used by the existing change requests, including those of the rejected change requests listed with `--status deprecated`. Sort each value into settled (approved, rejected, deferred, implemented and so on) or undecided (submitted, under review and so on). Ask the user about values whose names do not tell
 2. Decide the value for each decision
    - If the existing values include one for approval, rejection or deferral, use it (example: if `declined` is used for rejection, do not use `rejected`)
    - If there is no such value, recommend `approved` (approval), `rejected` (rejection) and `deferred` (deferral), and get the user's confirmation. They are the default values that `conflicts` treats as settled. Even when the user asked you to follow the existing values and there is no such value, recommend these three and get confirmation. The existing values and the recommended values may be mixed
@@ -93,6 +93,7 @@ Run the following **before writing any document**. A change request whose decisi
 
 1. `adaptrace conflicts --format json` (with the `--settled` decided in step 2.3): from `pairs`, take the pairs that include a change request you decide this time. Each pair has `a`, `b`, `sharedTargets` (the starting documents both point to with `changes`) and `overlap` (the documents in both impact ranges). If the other request is not one you decide this time, it stays undecided after the decision. Note the pair, `sharedTargets` and `overlap`
    - When you re-decide change requests that already have settled values, run `conflicts` again with a `--settled` that leaves out the current values of all the requests you re-decide. With a settled value, a request is not a subject of `conflicts`. From that result, take the pairs that include a request you re-decide. If the other side is not decided this time and its `state` is in the list of step 2.3, it is already settled, so do not use that pair
+   - When you re-decide a rejected change request (`status: deprecated`) as approved or deferred, `conflicts` leaves out deprecated documents, so its overlaps cannot be checked now. After removing `status` and writing in step 4, run `conflicts` again with the same `--settled`, and report the pairs that include it in step 6
 2. In `backlinks` of `adaptrace graph --format json`, look at the key of each change request's path. If there is an item whose `kind` is a review-chain key (`derived_from`, `depends_on`, `satisfies`), from any document, it counts. If there are any, the review has already started. Do not change the body or `generated` of that change request in step 4. If you re-decide that change request as rejected or deferred, note the documents that point to it with `derived_from`, and report them in step 6
 3. For each change request you approve, check that it has `changes`. Without `changes` there is no starting document, and the review cannot start with `adaptrace-review`; write that in the report. If `changes` points to a document that does not exist, `validate` in step 0 already shows it as an error. The values of `changes` start with `/`. Remove the leading `/` when you pass them to a command
 
@@ -108,7 +109,7 @@ For each change request, show the diff and get approval before writing. The diff
   - Write the reason. For an approval with conditions, write the conditions. For a deferral, write when or on what condition it is reconsidered
   - If the minutes of the meeting are a document, link to it from the body with a relative path. Do not make it a dependency such as `derived_from`
 - Set `generated` to the date and time from step 0. Set `by` to the user who asked you to record the decision with this skill (`human:<ID>`). Do so even if someone else, such as the chair, made the decision, because the record writes down the decision the user told you. Follow the existing documents for how the ID is written. If you do not know it, ask. You may overwrite `by` from when the request was taken in; the time it was taken in stays in `received_at`
-- For a change request that already had documents pointing to it with a review-chain key in step 3.2, change only `state`. Do not change the body or `generated`. If the change request's `generated` gets newer, the reviewed starting documents show as out of date. Write the decision in `log.md` in step 5
+- For a change request that already had documents pointing to it with a review-chain key in step 3.2, change only `state`, and `status` for a rejection or a re-decision. Do not change the body or `generated`. If the change request's `generated` gets newer, the reviewed starting documents show as out of date. Write the decision in `log.md` in step 5
 - Do not change `received_at`, `changes`, `requested_by`, other keys, or the body as received
 
 ```markdown

@@ -73,7 +73,7 @@ Rules shared by the Adaptrace skills.
    - If a value outside the default clearly means done by its name (such as `completed`), add it
    - If you are unsure about a value, ask the user
    - If the list differs from the default, add `--done <value,...>` to both `coverage` and `stale` from here on. `--done` replaces the default, so list all the values (example: `--done done,closed,completed`). `[--done <list>]` in the commands below is this list
-   - `--done` is about the done values of Tasks and Milestones. Decide the settled values of change requests (`--settled` of `conflicts`) apart, in step 1.6
+   - `--done` is about the done values of Tasks and Milestones. `stale` uses the list for every type, so read `done` from `stale` only for Tasks and Milestones. Decide the settled values of change requests (`--settled` of `conflicts`) apart, in step 1.6
 6. Sort the `state` values of the change requests checked in step 1.1 into undecided (submitted, under review and so on) and settled (approved, rejected and so on), for step 2.2. Ask the user about values whose names do not tell
 
 ## 2. Gather the material

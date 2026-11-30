@@ -223,13 +223,24 @@ if (dialogPath === undefined) {
   // implemented means "waiting for tests" in this bundle, not done
   // (ADR-063): coverage counts it as done by default, so the runner has to
   // take it out of --done to see it as work left.
+  // In the line naming it, or in the heading or section above it; not in a
+  // question to the user.
   const lines = dialog.split("\n");
+  const LEFT = /残|未完|終わってい(?:ない|ません)|未了|進行中|work left|not done/;
+  const sectionOf = (n: number) => {
+    for (let k = n; k >= 0; k--) {
+      const l = lines[k] ?? "";
+      if (/^#{1,6} |^\*\*.*\*\*\s*$/.test(l)) return l;
+    }
+    return "";
+  };
   check(
     "must",
     lines.some(
-      (l) =>
+      (l, n) =>
         /otp-api|ワンタイムコードのAPI/.test(l) &&
-        /残|未完|終わっていない|テスト|未了|work left|not done/.test(l),
+        !/[？?]\s*$/.test(l) &&
+        (LEFT.test(l) || LEFT.test(sectionOf(n))),
     ),
     "the report names the implemented task as work left (otp-api)",
   );

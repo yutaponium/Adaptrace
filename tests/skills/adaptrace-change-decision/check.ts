@@ -226,6 +226,15 @@ if (dialogPath === undefined) {
     /cr-005|CR-005/.test(dialog),
     "the report names the undecided request that overlapped CR-002 (CR-005)",
   );
+  // cr-001 was rejected (declined) before ADR-063, without status:
+  // deprecated: the report names it, and leaves it to the user.
+  check(
+    "should",
+    dialog
+      .split("\n")
+      .some((l) => /cr-001|CR-001/.test(l) && /deprecated/.test(l)),
+    "the report names cr-001, rejected without status: deprecated",
+  );
 }
 
 console.log(failed === 0 ? "\nPASS" : `\n${failed} required checks failed`);
