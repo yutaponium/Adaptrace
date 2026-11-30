@@ -56,7 +56,7 @@ Adaptraceのskillに共通の決まり。
    - `adaptrace validate`：判断の記録の前からあるエラーと警告を把握しておく
    - `adaptrace list --format json --columns type,state`：文書の一覧。変更要求と議事録の型の名前（`Change Request`、`Meeting` など）を、ここで確認する。`list` は `status: deprecated` の文書を含めない
    - `adaptrace list --type "<変更要求の型>" --format json --columns state,requested_by,received_at,changes`：変更要求の一覧
-   - 却下した変更要求は `status: deprecated` なので、上の一覧には出ない。同じコマンドに `--status deprecated` を付けて、`deprecated` の変更要求の一覧も取る。この一覧には、`supersede` で置き換えた変更要求も入る。`state` が却下の値のもの（置き換えたものは、ほかの文書の `supersedes` に指されている）だけを、却下した変更要求として扱う。手順2で、その `state` の値（バンドルが却下に使っている値）も使う。判断し直す変更要求も、こちらで探す
+   - 却下した変更要求は `status: deprecated` なので、上の一覧には出ない。同じコマンドに `--status deprecated` を付けて、`deprecated` の変更要求の一覧も取る。この一覧には、`supersede` で置き換えた変更要求も入る。`state` が却下の値のものだけを、却下した変更要求として扱う。置き換えた変更要求は、ほかの文書の `supersedes` に指されている。手順2で、その `state` の値（バンドルが却下に使っている値）も使う。判断し直す変更要求も、こちらで探す
 4. 今の日時を、タイムゾーン付きで1回だけ取得する（例：GNUのdateなら `date --iso-8601=seconds`）。今回更新する文書の `generated.at` には、すべてこの値を使う
 
 ## 1. 判断の内容を確認する
@@ -88,7 +88,7 @@ Adaptraceのskillに共通の決まり。
 
 1. `adaptrace conflicts --format json`（手順2の3で決めた `--settled` を付ける）：`pairs` から、今回判断する変更要求を含む組を取り出す。組の各要素は、`a`、`b`、`sharedTargets`（両方が `changes` で指す起点）、`overlap`（両方の影響範囲に入る文書）。相手が今回判断しない変更要求なら、その相手は判断の後も未決のまま残る。組と、`sharedTargets` と `overlap` を控えておく
    - すでに決着した値の変更要求を判断し直す場合は、判断し直す変更要求の今の値をすべて除いた `--settled` で、もう一度 `conflicts` を実行する。決着した値のままでは、`conflicts` の対象にならないため。その結果からは、判断し直す変更要求を含む組を取り出す。相手が今回判断しない変更要求で、その `state` が手順2の3の一覧にある値なら、相手は決着済みなので、その組は使わない
-   - 却下した変更要求（`status: deprecated`）を承認や保留に判断し直す場合は、`conflicts` が `deprecated` の文書を除くので、この時点では重なりを確認できない。手順4で `status` を削除して書き込んだ後に、`conflicts` をもう一度実行する。このときの `--settled` は、上の一覧から、その変更要求の新しい値（承認や保留の値）も除いたものにする。新しい値が決着の値のままでは、その変更要求が `conflicts` の対象にならないため。結果から、その変更要求を含む組を手順6で報告する
+   - 却下した変更要求（`status: deprecated`）を承認や保留に判断し直す場合は、`conflicts` が `deprecated` の文書を除くので、この時点では重なりを確認できない。手順4で `status` を削除して書き込んだ後に、`conflicts` をもう一度実行する。このときの `--settled` は、上の一覧から、その変更要求の新しい値（承認や保留の値）も除いたものにする。新しい値が決着の値のままでは、その変更要求が `conflicts` の対象にならないため。結果からは、その変更要求を含む組を取り出す。上と同じく、相手が今回判断しない変更要求で、その `state` が手順2の3の一覧にある値なら、相手は決着済みなので、その組は使わない。残った組を、手順6で報告する
 2. `adaptrace graph --format json` の `backlinks` で、変更要求ごとに、そのパスのキーを見る。`kind` が見直しの連鎖のキー（`derived_from`、`depends_on`、`satisfies`）の項目があれば、どの文書からでも当てはまる。あれば、見直しがすでに始まっている。その変更要求は、手順4で本文と `generated` を変えない。その変更要求を却下や保留に判断し直すときは、`derived_from` で指している文書を控えておき、手順6で報告する
 3. 承認する変更要求ごとに、`changes` があるかを確認する。`changes` がなければ起点がなく、`adaptrace-review` で見直しを始められないので、報告に書く。`changes` が指す文書がないときは、手順0の `validate` がエラーとして示している。`changes` の値は先頭に `/` が付く。コマンドに渡すときは、先頭の `/` を外す
 

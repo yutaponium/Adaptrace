@@ -230,9 +230,15 @@ if (dialogPath === undefined) {
   // deprecated: the report names it, and leaves it to the user.
   check(
     "should",
-    dialog
-      .split("\n")
-      .some((l) => /cr-001|CR-001/.test(l) && /deprecated/.test(l)),
+    // On one line, or under a heading or bold line that names it.
+    (() => {
+      const ls = dialog.split("\n");
+      let under = false;
+      return ls.some((l) => {
+        if (/^#{1,6} |^\*\*.*\*\*\s*$/.test(l)) under = /cr-001|CR-001/.test(l);
+        return (under || /cr-001|CR-001/.test(l)) && /deprecated/.test(l);
+      });
+    })(),
     "the report names cr-001, rejected without status: deprecated",
   );
 }
