@@ -41,13 +41,21 @@ export interface Baseline {
 
 // The request's received_at, or else its last update. A received_at that is
 // not a datetime with a UTC offset (validate warns) is passed over. Null when
-// no date is known.
+// no date is known, and when received_at is written as null: the user
+// confirmed it is unknown (ADR-063), so the last update does not stand in.
 export function requestBaseline(
   bundle: Bundle,
   updated: Map<string, Updated>,
   request: string,
 ): Baseline | null {
-  const received = bundle.concepts.get(request)?.frontmatter.received_at;
+  const concept = bundle.concepts.get(request);
+  const received = concept?.frontmatter.received_at;
+  if (
+    received === null &&
+    writtenNullKeys(concept?.frontmatterLines ?? []).has("received_at")
+  ) {
+    return null;
+  }
   if (typeof received === "string" && DATETIME.test(received)) {
     const at = new Date(received);
     if (!Number.isNaN(at.getTime())) {

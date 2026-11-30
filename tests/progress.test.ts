@@ -152,6 +152,8 @@ test("received_at: null is an unknown date, not a bad one", async () => {
     },
   ]);
   expect(r.badReceivedAt).toBeNull();
+  // Unknown on purpose: the last update does not stand in for it.
+  expect(r.baseline).toBeNull();
   expect(formatProgress(r, false)).not.toContain("Warning");
   // A key left with no value is a mistake, still warned about.
   const blank = await report("change-requests/cr-done.md", [

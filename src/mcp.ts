@@ -389,7 +389,7 @@ export function createServer(options: McpOptions): McpServer {
     {
       title: "Change requests that overlap",
       description:
-        "Change requests not yet decided (state not in settled) whose changes reach the same documents, through the dependencies: pairs with the documents both would change (sharedTargets) and both reach (overlap). Such requests may contradict each other: read them (read_document) and judge whether they can both be done; to prepare a meeting, the owners of the overlapping documents and each request's requested_by are the people involved. Nothing is written.",
+        "Change requests not yet decided (state not in settled) whose changes reach the same documents, through the dependencies: pairs with the documents both would change (sharedTargets) and both reach (overlap). Such requests may contradict each other: read them (read_document) and judge whether they can both be done; to prepare a meeting, the owners of the overlapping documents and each request's requested_by are the people involved. unlinked lists the change requests that name no live document in changes, so they could not be compared; noChanges those with changes: null, which change no existing document (such as a new feature). Nothing is written.",
       inputSchema: {
         settled: z
           .array(z.string())

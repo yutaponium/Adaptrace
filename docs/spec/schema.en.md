@@ -701,7 +701,7 @@ Other recommended keys are also written as `null` when it is confirmed that ther
 - In `adaptrace new`, give `--set owner=null` (or `~` and the like); in `propose_document`, a JSON `null`
 - Do not write `null` to silence the warning. Ask the user for the value
 - `null` for a dependency key means there is no dependency (see "Dependency keys")
-- A datetime key (`received_at`, `occurred_at`, `stale_after`) written as `null` gets no warning about its form (`invalid-datetime`). `progress` also takes `received_at: null` as an unknown date, with no warning. A key with no value (`stale_after:`) is still warned about
+- A datetime key (`received_at`, `occurred_at`, `stale_after`) written as `null` gets no warning about its form (`invalid-datetime`). `progress` also takes `received_at: null` as an unknown date, with no warning. It does not use the request's last update as the baseline, and does not compare the starting documents with one. A key with no value (`stale_after:`) is still warned about
 
 | `type` | Recommended keys |
 | --- | --- |

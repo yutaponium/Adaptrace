@@ -706,7 +706,7 @@ stdioのMCPサーバーとして起動します（[ADR-012](../../.adaptrace/dec
 - `adaptrace new` では `--set owner=null`（`~` なども可）、`propose_document` ではJSONの `null` で指定します
 - 警告を消すために `null` を書かないでください。値は利用者に確認します
 - 依存関係のキーの `null` は、依存先がないことを示します（「依存関係のキー」）
-- 日時のキー（`received_at`、`occurred_at`、`stale_after`）に `null` と書いた場合は、日時の形の警告（`invalid-datetime`）を出しません。`progress` も、`received_at: null` を「日時が分からない」として扱い、警告しません。値を書いていないキー（`stale_after:`）は、これまでどおり警告します
+- 日時のキー（`received_at`、`occurred_at`、`stale_after`）に `null` と書いた場合は、日時の形の警告（`invalid-datetime`）を出しません。`progress` も、`received_at: null` を「日時が分からない」として扱い、警告しません。変更要求の最終更新を基準日時に使わず、起点を基準日時と比べません。値を書いていないキー（`stale_after:`）は、これまでどおり警告します
 
 | `type` | 推奨キー |
 | --- | --- |
