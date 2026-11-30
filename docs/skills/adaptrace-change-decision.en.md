@@ -99,13 +99,13 @@ Run the following **before writing any document**. A change request whose decisi
 
 ## 4. Update the change request documents
 
-For each change request, show the diff and get approval before writing. The diff shows the lines you change (`state`, `generated`, and `status` for a rejection) and the "判断" heading you add. You may leave out the body that does not change.
+For each change request, show the diff and get approval before writing. The diff shows the lines you change (`state`, `generated`, and `status` when it changes) and the "判断" heading you add. You may leave out the body that does not change.
 
 - Set `state` to the value decided in step 2
 - For a rejection, set `status` to `deprecated` (ADR-063). A rejected change request is no longer valid. If there is a `status` key, change its value; if not, write it on the line after `state`. Commands such as `coverage` leave out deprecated documents. Keep the rejected value in `state` as the record of the decision. A deferral is decided later, so do not make it deprecated
 - When rejecting a change request with `status: draft`, write one sentence, in the body's language, saying it was `status: draft` before the rejection. Always include the text `status: draft`. This is so it can be restored when re-decided. Write it in the "判断" heading; for a change request whose body is not changed (below), write it in the `log.md` line of step 5
 - When approving a change request with `status: draft`, ask the user whether to remove the `status` key. Do not write `stable`. `draft` means a document not approved, so keeping it on an approved change request makes the record contradict itself
-- To judge a rejected change request (`status: deprecated`) again as approved or deferred, remove the `status` key. Do not write `stable`. But if an earlier "判断" heading or `log.md` records that it was `status: draft` before the rejection, do as follows
+- To judge a rejected change request (`status: deprecated`) again as approved or deferred, remove the `status` key. Do not write `stable`. But if the "判断" heading or the `log.md` line of the last rejection records that it was `status: draft` before that rejection, do as follows
   - When re-deciding it as deferred, set it back to `status: draft`
   - When re-deciding it as approved, ask the user whether to remove `status`, as for approving a change request with `status: draft` above. If not removed, set it back to `status: draft`
 - Add a "判断" (decision) heading at the end of the body. Write the heading in the language of the body (`Decision` for an English body). Write only what you confirmed in step 1. Leave out items you do not know
@@ -113,7 +113,7 @@ For each change request, show the diff and get approval before writing. The diff
   - Write the reason. For an approval with conditions, write the conditions. For a deferral, write when or on what condition it is reconsidered
   - If the minutes of the meeting are a document, link to it from the body with a relative path. Do not make it a dependency such as `derived_from`
 - Set `generated` to the date and time from step 0. Set `by` to the user who asked you to record the decision with this skill (`human:<ID>`). Do so even if someone else, such as the chair, made the decision, because the record writes down the decision the user told you. Follow the existing documents for how the ID is written. If you do not know it, ask. You may overwrite `by` from when the request was taken in; the time it was taken in stays in `received_at`
-- For a change request that already had documents pointing to it with a review-chain key in step 3.2, change only `state`, and `status` for a rejection or a re-decision. Do not change the body or `generated`. If the change request's `generated` gets newer, the reviewed starting documents show as out of date. Write the decision in `log.md` in step 5
+- For a change request that already had documents pointing to it with a review-chain key in step 3.2, change only `state`, and `status` for a rejection, a re-decision or approving a request with `status: draft`. Do not change the body or `generated`. If the change request's `generated` gets newer, the reviewed starting documents show as out of date. Write the decision in `log.md` in step 5
 - Do not change `received_at`, `changes`, `requested_by`, other keys, or the body as received
 
 ```markdown
