@@ -86,7 +86,7 @@ test("new --set derived_from=null records that there is none", async () => {
       "--title",
       "Root",
       "--set",
-      "derived_from=null",
+      "derived_from=~",
       "--set",
       "derived_from=/requirements/csv-export.md",
     ]),

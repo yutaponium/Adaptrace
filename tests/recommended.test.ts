@@ -90,6 +90,9 @@ test("validate --strict does not fail on warnings about the clone", () => {
   expect(failsStrict(issue("stale-generated-skipped"))).toBe(false);
   expect(failsStrict(issue("broken-link"))).toBe(true);
   expect(failsStrict({ ...issue("broken-link"), file: "log.md" })).toBe(false);
+  expect(
+    failsStrict({ ...issue("broken-link"), file: "meetings/log.md" }),
+  ).toBe(false);
 });
 
 test("sources, or derived_from or depends_on written as null, is enough", () => {
@@ -123,9 +126,12 @@ test("null is told from a key left with no value", () => {
         '"sources": ~  # none',
         "owner: NULL",
         "  nested: null",
+        "satisfies: !!null",
+        "blocks: !!null ''",
+        "title: nullable",
       ]),
     ].sort(),
-  ).toEqual(["derived_from", "owner", "sources"]);
+  ).toEqual(["blocks", "derived_from", "owner", "satisfies", "sources"]);
   const blank = missingRecommended(
     "x.md",
     { type: "Decision", state: "accepted", depends_on: null },

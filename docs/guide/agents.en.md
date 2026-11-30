@@ -11,7 +11,7 @@ Instructions alone cannot fully prevent this. So prepare in three layers:
 2. Hooks: check the bundle right after the agent writes a file, and have the agent fix any problems
 3. Commits and CI: check on commit and in pull requests, so that documents with problems are not merged
 
-Each layer uses `adaptrace validate --strict`. With `--strict`, it also warns about the recommended keys of each type that a document lacks. It exits 1 on any warning ([the schema specification](../spec/schema.en.md#validation-adaptrace-validate)). The recommended keys of documents with `status: draft` and of deprecated documents (`status: deprecated`) are not checked. A warning about the clone (`stale-generated-skipped`) does not change the exit code.
+Each layer uses `adaptrace validate --strict`. With `--strict`, it also warns about the recommended keys of each type that a document lacks. It exits 1 on any warning ([the schema specification](../spec/schema.en.md#validation-adaptrace-validate)). The recommended keys of documents with `status: draft` and of deprecated documents (`status: deprecated`) are not checked. A warning about the clone (`stale-generated-skipped`) and `broken-link` in `log.md` do not change the exit code, since `log.md` is a record and is not rewritten.
 
 - `validate --strict` is available from the release after v1.1.0
 - This guide assumes that the bundle is `.adaptrace/` at the root of the repository and that the `adaptrace` command is installed. How to install it is in [the adoption guide](adoption.en.md#1-get-adaptrace-ready-to-use)

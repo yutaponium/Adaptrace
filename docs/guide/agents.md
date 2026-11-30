@@ -11,7 +11,7 @@ Claude Code、Codex、AntigravityなどのAIエージェントに、Adaptraceの
 2. hook：エージェントがファイルを書いた直後に検証し、問題があればエージェントに修正させる
 3. コミットとCI：コミットとPRで検証し、問題のある文書を取り込まない
 
-どの層でも、`adaptrace validate --strict` を使います。`--strict` を付けると、通常の検証に加えて、型ごとの推奨キーがないことも警告します。警告が1件でもあれば、終了コードは1です（[スキーマの仕様](../spec/schema.md#検証adaptrace-validate)）。`status: draft` の文書と、廃止した文書（`status: deprecated`）の推奨キーは調べません。cloneの状態についての警告（`stale-generated-skipped`）では、終了コードは変わりません。
+どの層でも、`adaptrace validate --strict` を使います。`--strict` を付けると、通常の検証に加えて、型ごとの推奨キーがないことも警告します。警告が1件でもあれば、終了コードは1です（[スキーマの仕様](../spec/schema.md#検証adaptrace-validate)）。`status: draft` の文書と、廃止した文書（`status: deprecated`）の推奨キーは調べません。cloneの状態についての警告（`stale-generated-skipped`）と、`log.md` の `broken-link` では、終了コードは変わりません。`log.md` は記録で、書き換えないためです。
 
 - `validate --strict` は、v1.1.0の次のリリースから使えます
 - このガイドでは、バンドルをリポジトリのルートの `.adaptrace/` に置き、`adaptrace` コマンドをインストールしてあるものとします。インストールの方法は、[既存のリポジトリに導入するガイド](adoption.md#1-adaptraceを使えるようにする) にあります

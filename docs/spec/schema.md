@@ -82,7 +82,7 @@ Adaptraceのバンドルは、[OKF 0.2](https://github.com/GoogleCloudPlatform/k
 
 終了コードは、問題がないか警告だけなら0、エラーがあれば1、コマンドや引数の誤りなら2です。
 
-`--strict` を付けると、型の推奨キーの不足も `missing-recommended` の警告として示し、警告が1件でもあれば終了コードを1にします。ただし、次の2つは終了コードを変えません。`stale-generated-skipped` は、文書ではなく、cloneの状態についての警告だからです。`log.md` の `broken-link` は、記録である `log.md` の古い項目が、後で削除した文書を指すことがあるからです（[ADR-057](../../.adaptrace/decisions/adr-057-validate-strict.md)）。調べるのは、`status: draft` と `status: deprecated` でない文書だけです。エージェントがファイルを直接書いた後の確認や、CIでの検査に使います。MCPの `validate` では、`strict: true` で同じ警告を返します。
+`--strict` を付けると、型の推奨キーの不足も `missing-recommended` の警告として示し、警告が1件でもあれば終了コードを1にします。ただし、次の2つは終了コードを変えません。`stale-generated-skipped` は、文書ではなく、cloneの状態についての警告だからです。`log.md` の `broken-link` は、どの階層の `log.md` でも除きます。記録である `log.md` の古い項目が、後で削除した文書を指すことがあるからです（[ADR-057](../../.adaptrace/decisions/adr-057-validate-strict.md)）。調べるのは、`status: draft` と `status: deprecated` でない文書だけです。エージェントがファイルを直接書いた後の確認や、CIでの検査に使います。MCPの `validate` では、`strict: true` で同じ警告を返します。
 
 本文のリンクは、概念の文書に加えて、`index.md` と `log.md` のものも確認します。
 読むのは、`[text](target)` の形のリンクと、参照形式のリンク（`[text][1]`、`[text][]`、`[text]`）です。参照形式のリンクは、定義（`[1]: target`）のリンク先を、リンクを使った行で確認します。リンク先に空白がある場合は、`<...>` で囲みます（`[text](<my file.md>)`）。リンク先には、1段の括弧を含められます（`[text](guide_(v2).md)`）。脚注（`[^1]`）とタスクリストのチェックボックス（`- [x]`）は、リンクとして扱いません。リスト項目にある定義、インデントで書いたコードブロック、複数行にわたるHTMLのコメント、`\]` でエスケープした閉じ括弧は、まだ区別しません。
@@ -684,8 +684,8 @@ stdioのMCPサーバーとして起動します（[ADR-012](../../.adaptrace/dec
 
 - バンドルの中の文書（ヒアリングの `Meeting` や `Communication`、別の要件）は、`derived_from` か `depends_on` で指します
 - バンドルの外の資料（顧客のRFP、自社の提案書）は、`sources` で指します。ファイルを指せば、`stale` が変更を知らせます（「Markdown以外のファイル」）
-- 根拠がないことは、`derived_from: null` か `depends_on: null` と書きます。推奨キーを満たしたものとみなします。`~` と `Null`、`NULL` も同じです。値を書いていないキー（`derived_from:`）は、書き忘れとみなして警告します
-- `adaptrace new` では `--set derived_from=null`、`propose_document` では JSON の `null` で指定します
+- 根拠がないことは、`derived_from: null` か `depends_on: null` と書きます。推奨キーを満たしたものとみなします。`~`、`Null`、`NULL` と、タグの `!!null` も同じです。値を書いていないキー（`derived_from:`）は、書き忘れとみなして警告します
+- `adaptrace new` では `--set derived_from=null`（`~` なども可）、`propose_document` ではJSONの `null` で指定します
 - `null` を認めるのは `derived_from` と `depends_on` だけです。ほかの推奨キー（`changes` など）を `null` にしても、警告します
 
 | `type` | 推奨キー |

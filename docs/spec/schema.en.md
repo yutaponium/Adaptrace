@@ -84,7 +84,7 @@ The value is one path or a list of paths. Every key points from "the document th
 
 The exit code is 0 when there are no problems or only warnings, 1 when there are errors, and 2 for a wrong command or argument.
 
-With `--strict`, it also reports the recommended keys of each type that a document lacks, as `missing-recommended` warnings, and exits 1 on any warning, except two: `stale-generated-skipped`, which is about the clone, not about a document, and `broken-link` in `log.md`, a record whose old entries may link to documents deleted later ([ADR-057](../../.adaptrace/decisions/adr-057-validate-strict.md)). Only documents that are not `status: draft` or `status: deprecated` are checked. Use it to check files an agent wrote directly, and in CI. The MCP `validate` returns the same warnings with `strict: true`.
+With `--strict`, it also reports the recommended keys of each type that a document lacks, as `missing-recommended` warnings, and exits 1 on any warning, except two: `stale-generated-skipped`, which is about the clone, not about a document, and `broken-link` in a `log.md` at any level, a record whose old entries may link to documents deleted later ([ADR-057](../../.adaptrace/decisions/adr-057-validate-strict.md)). Only documents that are not `status: draft` or `status: deprecated` are checked. Use it to check files an agent wrote directly, and in CI. The MCP `validate` returns the same warnings with `strict: true`.
 
 Body links are checked in `index.md` and `log.md` as well as in concept documents.
 It reads links of the form `[text](target)` and reference-style links (`[text][1]`, `[text][]`, `[text]`). For a reference-style link, the target of its definition (`[1]: target`) is checked on the line where the link is used. A target that contains spaces is enclosed in `<...>` (`[text](<my file.md>)`). A target may contain one level of balanced parentheses (`[text](guide_(v2).md)`). Footnotes (`[^1]`) and task list checkboxes (`- [x]`) are not treated as links. Definitions inside list items, indented code blocks, and HTML comments that span several lines, and closing brackets escaped as `\]` are not yet distinguished.
@@ -686,8 +686,8 @@ Write the basis (what a decision or requirement comes from) as follows ([ADR-058
 
 - A document in the bundle (a hearing `Meeting` or `Communication`, another requirement) is named with `derived_from` or `depends_on`
 - Material outside the bundle (the customer's RFP, your proposal) is named with `sources`. When it names a file, `stale` reports changes to it (see "Non-Markdown files")
-- That there is no basis is written as `derived_from: null` or `depends_on: null`. It counts as the recommended key. `~`, `Null` and `NULL` do too. A key with no value (`derived_from:`) is taken as left out by mistake, and warned about
-- In `adaptrace new`, give `--set derived_from=null`; in `propose_document`, a JSON `null`
+- That there is no basis is written as `derived_from: null` or `depends_on: null`. It counts as the recommended key. `~`, `Null`, `NULL` and the tag `!!null` do too. A key with no value (`derived_from:`) is taken as left out by mistake, and warned about
+- In `adaptrace new`, give `--set derived_from=null` (or `~` and the like); in `propose_document`, a JSON `null`
 - Only `derived_from` and `depends_on` take `null`. Other recommended keys (such as `changes`) set to `null` are still warned about
 
 | `type` | Recommended keys |

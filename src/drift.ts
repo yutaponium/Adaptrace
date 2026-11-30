@@ -3,7 +3,7 @@
 // read only here, in migrate-dates and in assess, never for the last update
 // itself.
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, posix } from "node:path";
 import { type Bundle, type Concept, findLine } from "./bundle";
 import { DELIMITER, parseDocument } from "./frontmatter";
 import { git, hasContentDate, verifiedRange } from "./history";
@@ -254,12 +254,14 @@ export function recommendedIssues(bundle: Bundle): Issue[] {
 // Whether an issue fails validate --strict (ADR-057): errors, and warnings
 // about documents. stale-generated-skipped is about the clone (shallow, or
 // git could not compare), and no edit to a document can clear it.
-// A broken link in log.md does not fail either: log.md is a record, and an
+// A broken link in a log.md (at any level) does not fail either: log.md is a record, and an
 // old entry may link to a document deleted later. missing-resource still
 // fails: ADR-057 tells to keep referenced files in the repository.
 export function failsStrict(issue: Issue): boolean {
   if (issue.code === "stale-generated-skipped") return false;
-  return !(issue.code === "broken-link" && issue.file === "log.md");
+  return !(
+    issue.code === "broken-link" && posix.basename(issue.file) === "log.md"
+  );
 }
 
 // What the CLI and MCP validate report: the structure, then the dates

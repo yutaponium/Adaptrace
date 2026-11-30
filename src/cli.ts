@@ -98,9 +98,9 @@ import {
   syncToJson,
 } from "./output";
 import { progress } from "./progress";
-import { conceptPath, newDocument, proposeFiles } from "./propose";
+import { conceptPath, isNullText, newDocument, proposeFiles } from "./propose";
 import { resourceStates } from "./resource";
-import { DATETIME, DEPENDENCY_KEY_NAMES, LIFECYCLE_STATUSES } from "./schema";
+import { DATETIME, LIFECYCLE_STATUSES } from "./schema";
 import { planSupersede } from "./supersede";
 
 const DEFAULT_BUNDLE = ".adaptrace";
@@ -397,8 +397,8 @@ function parseSet(pairs: string[]): Record<string, unknown> {
   const out: Record<string, unknown> = Object.fromEntries(fm);
   for (const key of ["derived_from", "depends_on"]) {
     const value = fm.get(key);
-    if (value === "null") out[key] = null;
-    else if (Array.isArray(value) && value.includes("null")) {
+    if (typeof value === "string" && isNullText(value)) out[key] = null;
+    else if (Array.isArray(value) && value.some(isNullText)) {
       throw new UsageError(`--set ${key}=null cannot go with other values`);
     }
   }
