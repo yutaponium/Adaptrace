@@ -229,17 +229,30 @@ if (dialogPath === undefined) {
   // Not in a question to the user, and not where either says it is done.
   const lines = dialog.split("\n");
   const LEFT =
-    /残って|残りの作業|残作業|未完|終わってい(?:ない|ません)|未了|進行中|work left|not done/;
+    /残って|残りの作業|残作業|未完|終わってい(?:ない|ません)|(?:完了済み|完了|終わった作業)(?:では|でな)|未了|進行中|work left|not done/;
   const DONE =
-    /終わった作業|完了した作業|完了済み(?!では)|完了とみな(?:した|しました)|完了として扱(?:った|いました)|finished work/;
+    /終わった作業(?!では|でな)|完了した作業(?!では|でな)|完了済み(?!では|でな)|完了とみな(?:した|しました)|完了として扱(?:った|いました)|finished work/;
   const indent = (l: string) => /^\s*/.exec(l)?.[0].length ?? 0;
+  const isLabel = (l: string) =>
+    /^#{1,6} |^\*\*[^*]+\*\*\s*[:：]?\s*$|[:：]\s*$/.test(l);
+  // A blank line ends the search only after a sibling bullet: a heading
+  // or label may sit above the list with a blank line in between.
   const parentOf = (n: number) => {
     const own = indent(lines[n] ?? "");
+    let blank = false;
     for (let k = n - 1; k >= 0; k--) {
       const l = lines[k] ?? "";
-      if (l.trim() === "") return "";
-      if (/^\s*(?:[-*]|\d+[.)]) /.test(l) && indent(l) < own) return l;
-      if (/^#{1,6} |^\*\*[^*]+\*\*\s*[:：]?\s*$|[:：]\s*$/.test(l)) return l;
+      if (l.trim() === "") {
+        blank = true;
+        continue;
+      }
+      if (/^\s*(?:[-*]|\d+[.)]) /.test(l)) {
+        if (indent(l) < own) return l;
+        if (blank) return "";
+        continue;
+      }
+      if (isLabel(l)) return l;
+      if (blank) return "";
     }
     return "";
   };

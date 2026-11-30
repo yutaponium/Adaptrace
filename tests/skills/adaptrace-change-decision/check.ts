@@ -231,27 +231,29 @@ if (dialogPath === undefined) {
   check(
     "should",
     // On one line, or under a heading or bold line that names it.
+    // In one sentence that names cr-001, or in the first line under a
+    // heading or bold line that names cr-001 and no other request.
     (() => {
+      const MISSING =
+        /deprecated`?\s*(?:が|は|では)(?:ありません|ない|付いていません|ついていません)|(?:付|つ)(?:け|い)(?:られ)?ていません|なっていません|status`?\s*(?:が|は)(?:付いていません|ついていません|ありません)|missing|no `?status|without/;
+      const CR1 = /cr-001|CR-001/;
+      const OTHER = /cr-0(?:0[2-9]|[1-9]\d)|CR-0(?:0[2-9]|[1-9]\d)/;
       const ls = dialog.split("\n");
-      let under = false;
-      return ls.some((l) => {
-        if (/^#{1,6} |^\*\*.*\*\*\s*$/.test(l)) under = /cr-001|CR-001/.test(l);
-        // It says the status is missing, not only that one was added.
-        // A bullet about another request ends the section.
-        if (
-          /^\s*[-*] /.test(l) &&
-          /cr-0\d\d|CR-0\d\d/.test(l) &&
-          !/cr-001|CR-001/.test(l)
+      const sentences = ls.flatMap((l) => l.split(/(?<=。)/));
+      if (
+        sentences.some(
+          (t) => CR1.test(t) && /deprecated|status/.test(t) && MISSING.test(t),
         )
-          under = false;
-        return (
-          (under || /cr-001|CR-001/.test(l)) &&
-          /deprecated|status/.test(l) &&
-          /deprecated`?\s*(?:が|は|では)(?:ありません|ない|付いていません|ついていません)|(?:付|つ)(?:け|い)(?:られ)?ていません|なっていません|status`?\s*(?:が|は)(?:付いていません|ついていません|ありません)|missing|no `?status|without/.test(
-            l,
-          )
-        );
-      });
+      )
+        return true;
+      for (let n = 0; n < ls.length; n++) {
+        const l = ls[n] ?? "";
+        if (!/^#{1,6} |^\*\*.*\*\*\s*[:：]?\s*$/.test(l)) continue;
+        if (!CR1.test(l) || OTHER.test(l)) continue;
+        const next = ls.slice(n + 1).find((x) => x.trim() !== "") ?? "";
+        if (/deprecated|status/.test(next) && MISSING.test(next)) return true;
+      }
+      return false;
     })(),
     "the report names cr-001, rejected without status: deprecated",
   );
