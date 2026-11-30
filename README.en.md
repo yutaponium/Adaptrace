@@ -332,7 +332,7 @@ The ways to register below were checked in each agent's official documentation a
 
 ### Claude Code
 
-From the release after v1.1.0, installing the Claude Code plugin (see "Adding the skills" below) also registers the MCP server. Then the following command is not needed.
+From the release after v1.1.0, installing the Claude Code plugin (see "Adding the skills" below) also registers the MCP server. Then the following command is not needed. If you already registered it with the following command, remove it with `claude mcp remove adaptrace`, so that the tools are not listed twice.
 
 ```bash
 claude mcp add adaptrace -- adaptrace mcp .adaptrace
@@ -409,7 +409,7 @@ The skill names get the prefix `adaptrace:` (for example `/adaptrace:adaptrace-a
 From the release after v1.1.0, besides the skills, the plugin has the following two ([ADR-060](.adaptrace/decisions/adr-060-plugin-mcp-hook.md)). Both need the `adaptrace` command installed.
 
 - **MCP server**: it uses `.adaptrace/` in the directory where Claude Code started as the bundle. In a project without a bundle, its tools say to make one with `adaptrace init`. To stop it, turn this server off in `/mcp`
-- **Hook**: after a Claude Code tool changes a file in the project's `.adaptrace/`, it runs `adaptrace validate --strict`. When there are problems, it tells Claude Code to fix them. It compares the files before and after the tool, so a write through a shell command is seen too. To stop it, set `"ADAPTRACE_HOOK": "off"` in `env` of the settings (such as `.claude/settings.json`). The details are in [the guide to having AI agents write documents](docs/guide/agents.en.md)
+- **Hook**: after a Claude Code tool changes a file in the project's `.adaptrace/`, it runs `adaptrace validate --strict`. When there are problems, it tells Claude Code to fix them. It compares the files before and after the tool, so a write through a shell command is seen too. But a change the user makes in an editor while the tool runs is also reported as Claude Code's, and writes by commands run in the background are not seen. It reads the bundle's files each time a tool that may write files (a shell command or an MCP tool) is called, so a bundle with many documents adds a little time. To stop it, set `"ADAPTRACE_HOOK": "off"` in `env` of the settings (such as `.claude/settings.json`). The details are in [the guide to having AI agents write documents](docs/guide/agents.en.md)
 
 When the directory where Claude Code started has no `.adaptrace/`, the hook looks at `.adaptrace/` at the git root; the MCP server does not. If your bundle is somewhere else, or you start Claude Code in a subdirectory, turn the plugin's MCP server off and register it with `claude mcp add`.
 

@@ -330,7 +330,7 @@ AdaptraceのCLIは、MCPサーバーとしても動きます。MCPは、AIエー
 
 ### Claude Code
 
-v1.1.0の次のリリースからは、Claude Codeのプラグイン（下の「skillの追加」）をインストールすると、MCPサーバーも登録されます。この場合、次のコマンドは要りません。
+v1.1.0の次のリリースからは、Claude Codeのプラグイン（下の「skillの追加」）をインストールすると、MCPサーバーも登録されます。この場合、次のコマンドは要りません。すでに次のコマンドで登録していた場合は、ツールが二重にならないよう、`claude mcp remove adaptrace` で削除してください。
 
 ```bash
 claude mcp add adaptrace -- adaptrace mcp .adaptrace
@@ -407,7 +407,7 @@ skillの名前には、`adaptrace:` が付きます（例：`/adaptrace:adaptrac
 v1.1.0の次のリリースから、プラグインには、skillのほかに次の2つが含まれます（[ADR-060](.adaptrace/decisions/adr-060-plugin-mcp-hook.md)）。どちらも、`adaptrace` コマンドをインストールしてあることが前提です。
 
 - **MCPサーバー**：Claude Codeを起動したディレクトリの `.adaptrace/` をバンドルとして使います。バンドルのないプロジェクトでは、ツールを呼ぶと「`adaptrace init` で作る」よう示します。停止するには、`/mcp` でこのサーバーをオフにします
-- **hook**：Claude Codeのツールがプロジェクトの `.adaptrace/` のファイルを変えた後に、`adaptrace validate --strict` を実行します。問題があれば、Claude Codeに伝えて修正させます。ツールの実行前後でファイルの内容を比べるので、シェルのコマンドで書いた場合も検出します。停止するには、設定（`.claude/settings.json` など）の `env` に `"ADAPTRACE_HOOK": "off"` を書きます。詳しくは [AIエージェントに文書を作らせるガイド](docs/guide/agents.md) にあります
+- **hook**：Claude Codeのツールがプロジェクトの `.adaptrace/` のファイルを変えた後に、`adaptrace validate --strict` を実行します。問題があれば、Claude Codeに伝えて修正させます。ツールの実行前後でファイルの内容を比べるので、シェルのコマンドで書いた場合も検出します。ただし、ツールの実行中に利用者がエディターで変えた内容も、Claude Codeの変更として伝わります。バックグラウンドで実行したコマンドの書き込みは、検出できません。ファイルを書きうるツール（シェルのコマンドやMCPのツール）を呼ぶたびに、バンドルのファイルを読むので、文書が多いと少し時間がかかります。停止するには、設定（`.claude/settings.json` など）の `env` に `"ADAPTRACE_HOOK": "off"` を書きます。詳しくは [AIエージェントに文書を作らせるガイド](docs/guide/agents.md) にあります
 
 hookは、起動したディレクトリに `.adaptrace/` がなければ、gitのルートの `.adaptrace/` を調べます。MCPサーバーは調べません。バンドルを別の場所に置いている場合や、サブディレクトリでClaude Codeを起動する場合は、プラグインのMCPサーバーをオフにし、`claude mcp add` で登録してください。
 

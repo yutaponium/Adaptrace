@@ -45,6 +45,8 @@ for (const name of [
   "cat",
   "cksum",
   "sort",
+  "mv",
+  "cut",
 ]) {
   const found = Bun.which(name);
   if (found !== null) await symlink(found, join(tools, name));
@@ -65,10 +67,12 @@ async function call(
   root: string,
   act: () => Promise<unknown>,
   env: Record<string, string> = {},
+  afterPre?: (mark: string) => Promise<unknown>,
 ) {
+  const id = `toolu_${++calls}`;
   const input = JSON.stringify({
-    session_id: "s",
-    tool_use_id: `toolu_${++calls}`,
+    session_id: `s${root.length}${root.slice(-6)}`,
+    tool_use_id: id,
     tool_name: "Write",
   });
   // Not the developer's own ADAPTRACE_HOOK, and no git repository around
@@ -89,10 +93,15 @@ async function call(
       },
     });
   expect(await spawn(["pre"]).exited).toBe(0);
+  await afterPre?.(join(dir, "data", "adaptrace-marks", id));
   await act();
   const proc = spawn([]);
   const code = await proc.exited;
-  return { code, stderr: await new Response(proc.stderr).text() };
+  return {
+    code,
+    stdout: await new Response(proc.stdout).text(),
+    stderr: await new Response(proc.stderr).text(),
+  };
 }
 
 const nothing = async () => {};
@@ -135,23 +144,28 @@ test("a bundle without problems passes", async () => {
   }
   const edit = () =>
     appendFile(join(root, ".adaptrace", "tasks", "complete.md"), "\nmore\n");
-  expect(await call(root, edit)).toEqual({ code: 0, stderr: "" });
+  expect(await call(root, edit)).toEqual({ code: 0, stdout: "", stderr: "" });
 });
 
 test("calls that leave the bundle as it is, and projects without one, are left alone", async () => {
   const root = await project("tests/fixtures/strict");
   // Reading, or writing elsewhere, even under another .adaptrace/.
-  expect(await call(root, nothing)).toEqual({ code: 0, stderr: "" });
+  expect(await call(root, nothing)).toEqual({
+    code: 0,
+    stdout: "",
+    stderr: "",
+  });
   const other = join(root, "examples", ".adaptrace");
   expect(
     await call(root, async () => {
       await mkdir(other, { recursive: true });
       await writeFile(join(other, "a.md"), "x");
     }),
-  ).toEqual({ code: 0, stderr: "" });
+  ).toEqual({ code: 0, stdout: "", stderr: "" });
   const empty = await project(null);
   expect(await call(empty, () => writeFile(join(empty, "a.md"), "x"))).toEqual({
     code: 0,
+    stdout: "",
     stderr: "",
   });
 });
@@ -172,13 +186,32 @@ test("a session started in a subdirectory checks the bundle at the git root", as
   );
 });
 
-test("when adaptrace cannot check, the user is told, not Claude", async () => {
+test("when adaptrace cannot check, the user is told once, not Claude", async () => {
   const root = await project("tests/fixtures/strict");
-  const result = await call(
-    root,
-    () => appendFile(join(root, ".adaptrace", "index.md"), "\n"),
-    { PATH: tools },
+  const touch = () => appendFile(join(root, ".adaptrace", "index.md"), "\n");
+  const first = await call(root, touch, { PATH: tools });
+  expect(first.code).toBe(0);
+  expect(first.stderr).toBe("");
+  expect(JSON.parse(first.stdout).systemMessage).toContain(
+    "could not check .adaptrace/",
   );
-  expect(result.code).toBe(1);
-  expect(result.stderr).toContain("could not check");
+  // Once a session.
+  expect((await call(root, touch, { PATH: tools })).stdout).toBe("");
+});
+
+test("a bundle behind a symbolic link is checked, and an empty mark is not a change", async () => {
+  const real = await project("tests/fixtures/strict");
+  const root = await mkdtemp(join(dir, "project-"));
+  await symlink(join(real, ".adaptrace"), join(root, ".adaptrace"));
+  const write = () =>
+    writeFile(
+      join(root, ".adaptrace", "tasks", "z.md"),
+      "---\ntype: Task\ntitle: Z\n---\n",
+    );
+  expect((await call(root, write)).code).toBe(2);
+  // A pre hook that wrote nothing (stopped by its time limit).
+  const empty = await call(root, nothing, {}, async (mark) => {
+    await writeFile(mark, "");
+  });
+  expect(empty.code).toBe(0);
 });

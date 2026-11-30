@@ -26,18 +26,22 @@ id=$(printf '%s' "$input" | grep -o '"tool_use_id" *: *"[^"]*"' | head -n 1 | se
 marks=${CLAUDE_PLUGIN_DATA:-${TMPDIR:-/tmp}}/adaptrace-marks
 mark="$marks/$id"
 state() {
-  (cd "$project" && find .adaptrace -type f -exec cksum {} + 2>/dev/null | sort | cksum)
+  # The trailing slash follows .adaptrace when it is a symbolic link.
+  (cd "$project" && find .adaptrace/ -type f -exec cksum {} + 2>/dev/null | sort | cksum)
 }
 if [ "${1:-}" = pre ]; then
   mkdir -p "$marks" || exit 0
   # Marks of calls that never came back (denied, interrupted).
   find "$marks" -type f -mtime +1 -exec rm -f {} + 2>/dev/null
-  state > "$mark"
+  # Written whole or not at all: a pre hook stopped by its time limit
+  # leaves no half-written mark.
+  state > "$mark.tmp" && mv "$mark.tmp" "$mark"
   exit 0
 fi
 [ -f "$mark" ] || exit 0
 before=$(cat "$mark")
 rm -f "$mark"
+[ -n "$before" ] || exit 0
 [ "$(state)" != "$before" ] || exit 0
 cd "$project" || exit 0
 out=$(adaptrace validate .adaptrace --strict 2>&1)
@@ -47,8 +51,15 @@ status=$?
 # could not check: it is missing, too old for --strict, or it failed.
 summary='^[0-9]+ errors?, [0-9]+ warnings? in [0-9]+ files?$'
 if [ "$status" -ne 1 ] || ! printf '%s\n' "$out" | tail -n 1 | grep -Eq "$summary"; then
-  printf 'adaptrace validate --strict could not check .adaptrace/ (exit %s):\n%s\n' "$status" "$out" >&2
-  exit 1
+  # Told to the user once a session (systemMessage), not to Claude: the
+  # bundle is not the problem.
+  session=$(printf '%s' "$input" | grep -o '"session_id" *: *"[^"]*"' | head -n 1 | sed 's/.*"\([^"]*\)"$/\1/' | tr -cd '[:alnum:]_-')
+  told="$marks/told-${session:-none}"
+  [ -f "$told" ] && exit 0
+  : > "$told"
+  first=$(printf '%s\n' "$out" | head -n 1 | tr -d '"\\' | cut -c1-200)
+  printf '{"systemMessage": "The Adaptrace hook could not check .adaptrace/ (adaptrace validate --strict exited %s: %s). Is adaptrace installed and up to date? Set ADAPTRACE_HOOK=off in the settings env to turn the hook off."}\n' "$status" "$first"
+  exit 0
 fi
 printf '%s\n%s\n' 'adaptrace validate --strict found problems in .adaptrace/. Some may come from earlier work: fix only what you wrote, and tell the user about the rest. For a missing recommended key (missing-recommended), ask the user for the value instead of guessing it; do not add status: draft to silence it. A missing occurred_at may stay when the user does not know the time.' "$out" >&2
 exit 2
