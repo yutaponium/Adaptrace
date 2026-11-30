@@ -166,6 +166,8 @@ test("new --set key=null records that there is none, for any key", async () => {
   // A list key set to null is null, not a list.
   expect(io.out()).toContain("\nparticipants: null\n");
   expect(io.out()).not.toContain("recommended for a new Change Request");
+  // A null datetime is not a datetime of the wrong form.
+  expect(io.out()).not.toContain("invalid-datetime");
   expect(
     await run([
       "new",

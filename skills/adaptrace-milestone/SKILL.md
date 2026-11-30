@@ -69,8 +69,8 @@ Adaptraceのskillに共通の決まり。
 ## 2. 材料を集める
 
 1. `adaptrace coverage --milestone <マイルストーン> --format json`
-   - `requirements`：範囲の要件と状況（`uncovered`、`open`、`covered`）。要件は、マイルストーンが直接待っている要件と、範囲の作業が `satisfies` で満たす要件である。`satisfiers` の `counted` が `false` の文書は、別のリリースの作業として数えていない。Decisionなど作業でない文書は、`done` が `null` で、あれば満たしているとみなす
-   - `scope`：範囲の文書。マイルストーンが待っている文書と、そこから待っている文書をたどった文書、要件を満たす作業が入る。作業が依存する判断なども入るが、その先はたどらない。`done` が `false` のTaskとMilestoneが、残っている作業。`done` が `null` の文書（要件や判断）は、作業ではないので、作業の一覧には入れない。`late` が `true` の作業は、終わっておらず、期日がマイルストーンより後
+   - `requirements`：範囲の要件と状況（`uncovered`、`open`、`covered`）。要件は、マイルストーンが直接待っている要件と、範囲の作業が `satisfies` で満たす要件である。`satisfiers` の `counted` が `false` の文書は、別のリリースの作業として数えていない。Decisionなど作業でない文書は、`done` が `null` で、あれば満たしているとみなす。ただし、`draft` が `true` の文書（`status: draft`）は、承認されていないので、型にかかわらず `done` が `false` になり、要件は `open` のままになる
+   - `scope`：範囲の文書。マイルストーンが待っている文書と、そこから待っている文書をたどった文書、要件を満たす作業が入る。作業が依存する判断なども入るが、その先はたどらない。`done` が `false` のTaskとMilestoneが、残っている作業。`status: draft` の作業も、承認されていないので `done` が `false` になる。`done` が `null` の文書（要件や判断）は、作業ではないので、作業の一覧には入れない。`late` が `true` の作業は、終わっておらず、期日がマイルストーンより後
 2. 未決の変更要求を調べる
    - 先に、`conflicts` に渡す決着の値の一覧を決める。既定は `approved`、`accepted`、`rejected`、`deferred`、`implemented`、`closed`、`done`。一覧は、既定から手順1の6で未決に分けた値を除き、決着に分けた値を加えたものにする。例えば、`deferred` を保留中の意味で使っていれば、未決に分けて一覧から除く。一覧が既定と違えば、`--settled` を付ける。`--settled` は既定を置き換えるので、一覧のすべての値を並べる
    - `adaptrace conflicts --format json [--settled <一覧>]`：`requests` から、未決の変更要求を取り出す。`reach`（影響範囲）が、`coverage` の `scope` か `requirements` の文書か、マイルストーン自身と1つでも重なる変更要求が、このマイルストーンに関わる。`changes` を持たない変更要求（`unlinked`）は、関わるかを判断できないので、報告に書く。`pairs`（変更要求どうしの重なり）は、このskillでは使わない

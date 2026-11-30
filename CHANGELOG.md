@@ -22,7 +22,7 @@
 ### Changed
 
 - 推奨キー：値がないと確認したことを、どの推奨キーでも明示の `null` で示せるようにした（ADR-063）。担当が決まっていないTaskの `owner: null`、新しい機能の変更要求の `changes: null` などは、`validate --strict` と `propose_document` で警告しない。これまで `null` を認めていたのは `derived_from` と `depends_on` だけだった。値を書いていないキー（`owner:`）と `sources: null` は、これまでどおり警告する。`adaptrace new` の `--set <キー>=null` は、どのキーでも文字列ではなく `null` を書く。ほかの値と一緒には渡せない。これまでは、`derived_from` と `depends_on` 以外では文字列の `"null"` を書き、警告を消していた。MCPの `propose_document` の説明に、利用者が値がないと確認したキーを `null` にするよう追加した
-- `adaptrace coverage`：`status: draft` の文書は、型にかかわらず、終わっていないとみなすようにした（ADR-063）。`extract` が作った判断の案など、承認されていない文書が要件を満たしたことにならない。下書きだけが満たす要件は `open` になる。満たす文書のJSONに `draft` を追加し、出力では `draft` と示す
+- `adaptrace coverage`：`status: draft` の文書は、型にかかわらず、終わっていないとみなすようにした（ADR-063）。`extract` が作った判断の案など、承認されていない文書が要件を満たしたことにならない。`status: draft` の文書だけが満たす要件は `open` になる。`--milestone` の作業の一覧（`scope`）でも、終わっていないとみなす。満たす文書のJSONに `draft` を追加し、出力では `draft` と示す
 - `adaptrace progress`：`status: draft` の文書は、日時にかかわらず `reviewed` にしないようにした（ADR-063）。`meeting --write` の下書きが変更要求を指すだけで、見直し済みに数えられていた。`to review` として「a draft (status: draft)」と示す。JSONの各文書に `draft` を追加した
 - `adaptrace extract --write` と `adaptrace meeting --write`：案や下書きによってバンドルに `validate` のエラーが出る場合は、書き込まないようにした。これまでは、エラーのある案も書き込んでいた。`new` と `supersede` にそろえた。`meeting` は、ほかの文書に出るエラーも下書きの問題として示す。顧客向け（`--audience customer`）では内容を示さず、社内向けで確認するよう示す
 - MCPの `sync_plan`：Backlog.mdのディレクトリがなければ、エラーを返すようにした。これまでは、すべてのTaskを書き出す計画を返していた

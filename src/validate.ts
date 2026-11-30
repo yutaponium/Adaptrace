@@ -159,8 +159,9 @@ function checkConcept(concept: Concept, issues: Issue[]) {
     );
   }
 
+  // null says there is none (ADR-063): not a datetime to check.
   for (const key of ["stale_after", "received_at", "occurred_at"]) {
-    if (fm[key] !== undefined && !isDatetime(fm[key])) {
+    if (fm[key] !== undefined && fm[key] !== null && !isDatetime(fm[key])) {
       // A meeting's day without its time is kept when the time is unknown
       // (ADR-052); say so, and validate --strict lets it pass (ADR-062).
       const dateOnly =

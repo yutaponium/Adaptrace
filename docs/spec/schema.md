@@ -551,7 +551,7 @@ LLMの答えの形：
   - 要件の型の文書：その要件が `covered` なら、終わったとみなします。JSONの `status` に、その要件の状況を示します
   - Milestone：Taskと同じく、`state` が `done` なら終わったとみなします。マイルストーンの範囲の作業から判断はしません。リリースが終わったら、Milestoneの `state` を終わった値にしてください
   - それ以外（Decisionなど）：あれば満たしているとみなします。`state` は見ません。却下した判断などは、`status: deprecated` にするか、`satisfies` を外してください。`done` は `null` です
-  - `status: draft` の文書は、型にかかわらず、終わっていないとみなします。承認されていないためです（[ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)）。`extract` が作った判断の案などです。下書きだけが満たす要件は、`uncovered` ではなく `open` になり、下書きがあることが分かります。JSONの `draft` が `true` で、出力では `draft` と示します。承認したら `status` を外すか `stable` にし、採用しないなら `status: deprecated` にします
+  - `status: draft` の文書は、型にかかわらず、終わっていないとみなします。承認されていないためです（[ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)）。`extract` が作った判断の案などです。`status: draft` の文書だけが満たす要件は、`uncovered` ではなく `open` になり、承認を待つ文書があることが分かります。範囲の作業の一覧（`scope`）でも、終わっていないとみなします。JSONの `draft` が `true` で、出力では `draft` と示します。承認したら `status` を外すか `stable` にし、採用しないなら `status: deprecated` にします
 - `--milestone <文書>` を付けると、マイルストーンの範囲だけを示します。文書は、`status: deprecated` でない `type: Milestone` の文書です
   - 範囲は、マイルストーンが待っている文書（`depends_on` と `blocks`）から始めて、近い順にたどります。向きは `board` と同じです
   - TaskとMilestoneからは、それが待っている文書をたどります。待っているMilestone（前のリリースなど）も、その先までたどります。要件からは、それを満たすTaskと要件をたどります。ただし、ほかのMilestoneが直接待っているTaskは、そのリリースの作業なので、たどりません
@@ -704,6 +704,7 @@ stdioのMCPサーバーとして起動します（[ADR-012](../../.adaptrace/dec
 - `adaptrace new` では `--set owner=null`（`~` なども可）、`propose_document` ではJSONの `null` で指定します
 - 警告を消すために `null` を書かないでください。値は利用者に確認します
 - 依存関係のキーの `null` は、依存先がないことを示します（「依存関係のキー」）
+- 日時のキー（`received_at`、`occurred_at`、`stale_after`）の `null` は、日時の形の警告（`invalid-datetime`）を出しません
 
 | `type` | 推奨キー |
 | --- | --- |

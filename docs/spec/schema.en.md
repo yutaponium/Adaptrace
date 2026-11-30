@@ -546,7 +546,7 @@ For each requirement, shows the documents that satisfy it (the documents that po
   - A document of a requirement type: done when that requirement is `covered`. Its status is shown in `status` in JSON
   - Milestone: like a Task, done when its `state` is `done`. It is not judged from the work in its scope. When a release is finished, set the Milestone's `state` to a done value
   - Others (such as a Decision): satisfy the requirement if they exist. Their `state` is not read. Set a rejected decision and the like to `status: deprecated`, or remove its `satisfies`. `done` is `null`
-  - A document with `status: draft` is not done, whatever its type, because it is not approved ([ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)). An example is a decision proposed by `extract`. A requirement satisfied only by drafts is `open`, not `uncovered`, so the drafts are seen. In JSON, its `draft` is `true`, and the output says `draft`. When it is approved, remove its `status` or set it to `stable`; when it is not taken, set it to `status: deprecated`
+  - A document with `status: draft` is not done, whatever its type, because it is not approved ([ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)). An example is a decision proposed by `extract`. A requirement satisfied only by documents with `status: draft` is `open`, not `uncovered`, so the documents waiting for approval are seen. In the milestone's work list (`scope`), they are not done either. In JSON, its `draft` is `true`, and the output says `draft`. When it is approved, remove its `status` or set it to `stable`; when it is not taken, set it to `status: deprecated`
 - With `--milestone <document>`, only the milestone's scope is shown. The document is a `type: Milestone` document without `status: deprecated`
   - The scope starts from the documents the milestone waits for (`depends_on` and `blocks`) and is followed nearest first. The direction is the same as in `board`
   - From a Task or a Milestone, the walk follows what it waits for. A Milestone it waits for (such as an earlier release) is followed on too. From a requirement, it follows the Tasks and requirements that satisfy it, except Tasks that another Milestone waits for directly: they are that release's work
@@ -699,6 +699,7 @@ Other recommended keys are also written as `null` when it is confirmed that ther
 - In `adaptrace new`, give `--set owner=null` (or `~` and the like); in `propose_document`, a JSON `null`
 - Do not write `null` to silence the warning. Ask the user for the value
 - `null` for a dependency key means there is no dependency (see "Dependency keys")
+- `null` for a datetime key (`received_at`, `occurred_at`, `stale_after`) gets no warning about its form (`invalid-datetime`)
 
 | `type` | Recommended keys |
 | --- | --- |

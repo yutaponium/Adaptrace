@@ -339,4 +339,18 @@ test("a draft does not satisfy a requirement: it stays open (ADR-063)", async ()
   expect(text).toContain("d1.md  Decision  draft, accepted");
   expect(text).toContain("t1.md  Task  draft, done");
   expect(formatCoverage(report, true)).toContain("Decision (draft)");
+  // In a milestone's scope too, the draft Task is work left.
+  const m = await bundleOf({
+    "m.md": "type: Milestone\ndue: 2026-12-01\ndepends_on: /t.md",
+    "r.md": "type: Requirement",
+    "t.md":
+      "type: Task\nstatus: draft\nstate: done\ndue: 2026-12-20\nsatisfies: /r.md",
+  });
+  const scoped = coverage(m.bundle, m.graph, { milestone: "m.md" });
+  expect(scoped.requirements.map((r) => [r.path, r.status])).toEqual([
+    ["r.md", "open"],
+  ]);
+  expect(scoped.scope?.map((i) => [i.path, i.done, i.late])).toEqual([
+    ["t.md", false, true],
+  ]);
 });

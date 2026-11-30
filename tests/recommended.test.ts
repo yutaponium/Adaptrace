@@ -264,3 +264,28 @@ test("validate warns about sources that are not a list of mappings", async () =>
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("a datetime key written as null gets no invalid-datetime warning", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-null-date-"));
+  try {
+    await cp("tests/fixtures/strict", dir, { recursive: true });
+    await writeFile(
+      join(dir, "tasks", "cr.md"),
+      "---\ntype: Change Request\ntitle: CR\nstate: proposed\nrequested_by: sato\nreceived_at: null\nchanges: ~\n---\n\n# CR\n",
+    );
+    await writeFile(
+      join(dir, "tasks", "m.md"),
+      "---\ntype: Meeting\ntitle: M\noccurred_at: null\nparticipants: [a]\nstale_after: null\n---\n\n# M\n",
+    );
+    const bundle = await loadBundle(dir);
+    // generated is left out here: only the keys null stands for.
+    const issues = validateAll(bundle, { strict: true }).filter(
+      (i) =>
+        ["tasks/cr.md", "tasks/m.md"].includes(i.file) &&
+        i.code !== "missing-generated",
+    );
+    expect(issues).toEqual([]);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

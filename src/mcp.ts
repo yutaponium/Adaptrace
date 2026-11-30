@@ -257,7 +257,7 @@ export function createServer(options: McpOptions): McpServer {
     {
       title: "Review progress of a change request",
       description:
-        "For each document a change request reaches, upstream first by 'step': 'reviewed', 'to-review' (its upstream is reviewed, but it is older than 'newer' or has no date: review it now) or 'waiting' (for the documents in 'waitingFor'). 'done' is true when all are reviewed. To record a review that needed no change, call propose_update with review: true (it adds to verified).",
+        "For each document a change request reaches, upstream first by 'step': 'reviewed', 'to-review' (its upstream is reviewed, but it is older than 'newer', has no date, or is a draft (draft: true, status: draft, not approved yet): review it now) or 'waiting' (for the documents in 'waitingFor'). 'done' is true when all are reviewed. To record a review that needed no change, call propose_update with review: true (it adds to verified).",
       inputSchema: { request: z.string() },
       annotations: READ_ONLY,
     },
@@ -527,7 +527,7 @@ export function createServer(options: McpOptions): McpServer {
     {
       title: "Requirement coverage",
       description:
-        "For each requirement (type Requirement unless types is given), the live documents that satisfy it, and its status: uncovered (nothing that counts satisfies it), open (one of them is not done: a Task or a Milestone whose state is not a done one, or a requirement not covered (status)) or covered. With milestone, only the milestone's scope: what it waits for through depends_on and blocks, followed on through Tasks and Milestones and through the Tasks (not those another Milestone waits for) and requirements that satisfy a requirement in it, and the requirements that work (and the milestone) satisfies. A requirement in the scope counts everything that satisfies it; another shown one counts only Tasks and Milestones in the scope (counted false for the others: another release). scope lists the documents in it, nearest first, with owner, due, late (a Task or a Milestone not done, due after the milestone) and, for Tasks and Milestones, done. Nothing is written.",
+        "For each requirement (type Requirement unless types is given), the live documents that satisfy it, and its status: uncovered (nothing that counts satisfies it), open (one of them is not done: a Task or a Milestone whose state is not a done one, a requirement not covered (status), or any document with status: draft (draft: true, not approved yet)) or covered. With milestone, only the milestone's scope: what it waits for through depends_on and blocks, followed on through Tasks and Milestones and through the Tasks (not those another Milestone waits for) and requirements that satisfy a requirement in it, and the requirements that work (and the milestone) satisfies. A requirement in the scope counts everything that satisfies it; another shown one counts only Tasks and Milestones in the scope (counted false for the others: another release). scope lists the documents in it, nearest first, with owner, due, late (a Task or a Milestone not done, due after the milestone) and, for Tasks and Milestones, done. Nothing is written.",
       inputSchema: {
         milestone: z.string().optional(),
         types: z

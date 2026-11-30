@@ -122,10 +122,12 @@ export function coverage(
   const typeOf = (path: string) => text(fm(path)?.type);
   const titleOf = (path: string) => text(fm(path)?.title) ?? path;
   const stateOf = (path: string) => text(fm(path)?.state);
-  // Tasks and Milestones track their progress in state.
+  // Tasks and Milestones track their progress in state. A draft is not
+  // approved, so not done whatever its state (ADR-063).
   const isDone = (path: string): boolean | null => {
     const t = typeOf(path);
     if (t !== "Task" && t !== "Milestone") return null;
+    if (isDraft(path)) return false;
     const state = stateOf(path);
     return state !== null && doneSet.has(state.toLowerCase());
   };
