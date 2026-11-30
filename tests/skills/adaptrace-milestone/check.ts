@@ -252,7 +252,7 @@ if (dialogPath === undefined) {
       (l, n) =>
         /otp-api|ワンタイムコードのAPI/.test(l) &&
         !/(?:[？?]|か。?)\s*$/.test(l) &&
-        !/終わった作業として|完了として扱(?:った|いました)|finished work/.test(
+        !/終わった作業として|完了として扱(?:った|いました)|完了とみな|finished work/.test(
           l,
         ) &&
         (LEFT.test(l) || LEFT.test(sectionOf(n))),

@@ -78,7 +78,7 @@ for (const d of DECIDED) {
   check(
     "must",
     "rejected" in d ? status === "deprecated" : status === undefined,
-    `${d.name} ${"rejected" in d ? "is" : "is not"} deprecated (status: ${String(status)})`,
+    `${d.name} ${"rejected" in d ? "is deprecated" : "has no status"} (status: ${String(status)})`,
   );
   check(
     "must",
@@ -240,7 +240,7 @@ if (dialogPath === undefined) {
         return (
           (under || /cr-001|CR-001/.test(l)) &&
           /deprecated/.test(l) &&
-          /ありません|(?:付|つ)(?:け|い)(?:られ)?ていません|なっていません|ない.|ない$|missing|no `?status|without/.test(
+          /deprecated`?\s*(?:が|は)(?:ありません|ない|付いていません|ついていません)|(?:付|つ)(?:け|い)(?:られ)?ていません|なっていません|missing|no `?status|without/.test(
             l,
           )
         );
