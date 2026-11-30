@@ -47,6 +47,7 @@ for (const name of [
   "sort",
   "mv",
   "cut",
+  "id",
 ]) {
   const found = Bun.which(name);
   if (found !== null) await symlink(found, join(tools, name));
@@ -197,6 +198,22 @@ test("when adaptrace cannot check, the user is told once, not Claude", async () 
   );
   // Once a session.
   expect((await call(root, touch, { PATH: tools })).stdout).toBe("");
+});
+
+test("a pre hook stopped by its time limit is told to the user", async () => {
+  const root = await project("tests/fixtures/strict");
+  const result = await call(
+    root,
+    () => appendFile(join(root, ".adaptrace", "index.md"), "\n"),
+    {},
+    async (mark) => {
+      // Only the half-written mark is left.
+      await rm(mark);
+      await writeFile(`${mark}.tmp`, "");
+    },
+  );
+  expect(result.code).toBe(0);
+  expect(JSON.parse(result.stdout).systemMessage).toContain("took too long");
 });
 
 test("a bundle behind a symbolic link is checked, and an empty mark is not a change", async () => {

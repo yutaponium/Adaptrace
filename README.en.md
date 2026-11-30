@@ -406,7 +406,7 @@ You can install all the released skills together as a Claude Code plugin.
 
 The skill names get the prefix `adaptrace:` (for example `/adaptrace:adaptrace-adopt`).
 
-From the release after v1.1.0, besides the skills, the plugin has the following two ([ADR-060](.adaptrace/decisions/adr-060-plugin-mcp-hook.md)). Both need the `adaptrace` command installed.
+From the release after v1.1.0, besides the skills, the plugin has the following two ([ADR-060](.adaptrace/decisions/adr-060-plugin-mcp-hook.md)). Both need the `adaptrace` command installed, of the same version as the plugin or newer. With the v1.1.0 CLI, the MCP server fails to start in projects without a bundle, and the hook cannot check.
 
 - **MCP server**: it uses `.adaptrace/` in the directory where Claude Code started as the bundle. In a project without a bundle, its tools say to make one with `adaptrace init`. To stop it, turn this server off in `/mcp`
 - **Hook**: after a Claude Code tool changes a file in the project's `.adaptrace/`, it runs `adaptrace validate --strict`. When there are problems, it tells Claude Code to fix them. It compares the files before and after the tool, so a write through a shell command is seen too. But a change the user makes in an editor while the tool runs is also reported as Claude Code's, and writes by commands run in the background are not seen. It reads the bundle's files each time a tool that may write files (a shell command or an MCP tool) is called, so a bundle with many documents adds a little time. To stop it, set `"ADAPTRACE_HOOK": "off"` in `env` of the settings (such as `.claude/settings.json`). The details are in [the guide to having AI agents write documents](docs/guide/agents.en.md)

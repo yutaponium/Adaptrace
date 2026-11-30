@@ -114,7 +114,7 @@ export function createServer(options: McpOptions): McpServer {
     if (info === null) {
       // The full path shows a wrong working directory or --bundle.
       throw new Error(
-        `bundle directory '${resolve(options.bundle)}' not found: give the bundle's path to adaptrace mcp if it is elsewhere, or create it with adaptrace init`,
+        `bundle directory '${resolve(options.bundle)}' not found: if the bundle is elsewhere, give its path to adaptrace mcp (with the Claude Code plugin, turn its server off in /mcp and register adaptrace mcp <path> yourself), or create it with adaptrace init`,
       );
     }
     return loadBundle(options.bundle);

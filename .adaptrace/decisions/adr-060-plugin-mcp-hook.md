@@ -2,7 +2,7 @@
 type: Decision
 title: Claude Codeのプラグインに、MCPサーバーと、書いた後に検証するhookを含める
 state: accepted
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T19:51:08+09:00 }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T19:56:45+09:00 }
 depends_on:
   - /decisions/adr-037-plugin.md
   - /decisions/adr-057-validate-strict.md
@@ -13,7 +13,7 @@ depends_on:
 ## 決定
 
 - プラグインの `.claude-plugin/plugin.json` の `mcpServers` に、MCPサーバー `adaptrace` を登録する
-  - コマンドは `adaptrace mcp --bundle ${CLAUDE_PROJECT_DIR:-.}/.adaptrace --backlog ${CLAUDE_PROJECT_DIR:-.}/backlog`。`adaptrace` コマンドがインストールされていることを前提にする
+  - コマンドは `adaptrace mcp --bundle ${CLAUDE_PROJECT_DIR:-.}/.adaptrace --backlog ${CLAUDE_PROJECT_DIR:-.}/backlog`。プラグインと同じ版以降の `adaptrace` コマンドがインストールされていることを前提にする
   - バンドルの場所は、Claude Codeを起動したディレクトリの `.adaptrace/` に固定する。ほかの場所なら、利用者がプラグインのサーバーを `/mcp` でオフにし、自分で登録する
   - リポジトリのルートの `.mcp.json` には書かない。このリポジトリで作業する人にとって、プロジェクトのMCPの設定にもなるためである
 - `adaptrace mcp` は、バンドルのディレクトリがなくても起動する。ツールを呼ぶと、探したディレクトリの絶対パスを示し、別の場所ならパスを指定するか、`adaptrace init` で作るよう示すエラーを返す

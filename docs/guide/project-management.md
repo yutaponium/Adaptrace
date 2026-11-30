@@ -438,6 +438,8 @@ MCPは、AIエージェントが外部のツールを使うための仕組みで
 claude mcp add adaptrace -- bun /path/to/Adaptrace/src/cli.ts mcp .adaptrace
 ```
 
+v1.1.0の次のリリースからは、Claude CodeでAdaptraceのプラグインを使うと、MCPサーバーも登録されます。このコマンドは要りません。両方で登録すると、ツールが二重になります（[README](../../README.md#skillの追加)）。
+
 たとえば、次のように頼めます。
 
 - 「この議事録から決まったことをDecisionに、宿題をTaskにして」
