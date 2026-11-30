@@ -34,6 +34,9 @@ export interface Satisfier {
   // A Task or a Milestone: whether the state is a done one. A requirement:
   // whether it is covered. Other types track no work: null.
   done: boolean | null;
+  // status: draft, not approved yet (ADR-063): it does not satisfy the
+  // requirement, which stays open until it is approved or dropped.
+  draft: boolean;
   // Whether it counts toward this requirement's status: with a milestone, a
   // Task or a Milestone outside its scope does not, unless the milestone
   // waits for the requirement. Without a milestone: true.
@@ -45,8 +48,8 @@ export interface RequirementCoverage {
   title: string;
   state: string | null;
   // uncovered: no live document that counts satisfies it. open: one of them
-  // is not done (a Task not done, a requirement not covered, a Milestone with
-  // work left). covered: the others.
+  // is a draft or not done (a Task not done, a requirement not covered, a
+  // Milestone with work left). covered: the others.
   status: CoverageStatus;
   satisfiers: Satisfier[];
 }
@@ -59,6 +62,8 @@ export interface ScopeItem {
   owner: string | null;
   due: string | null;
   done: boolean | null;
+  // status: draft: not approved, so not done whatever its state (ADR-063).
+  draft: boolean;
   // A Task or a Milestone not done yet, due after the milestone (both
   // dates readable).
   late: boolean;
@@ -115,13 +120,16 @@ export function coverage(
     const f = fm(path);
     return f !== undefined && f.status !== "deprecated";
   };
+  const isDraft = (path: string) => fm(path)?.status === "draft";
   const typeOf = (path: string) => text(fm(path)?.type);
   const titleOf = (path: string) => text(fm(path)?.title) ?? path;
   const stateOf = (path: string) => text(fm(path)?.state);
-  // Tasks and Milestones track their progress in state.
+  // Tasks and Milestones track their progress in state. A draft is not
+  // approved, so not done whatever its state (ADR-063).
   const isDone = (path: string): boolean | null => {
     const t = typeOf(path);
     if (t !== "Task" && t !== "Milestone") return null;
+    if (isDraft(path)) return false;
     const state = stateOf(path);
     return state !== null && doneSet.has(state.toLowerCase());
   };
@@ -243,7 +251,8 @@ export function coverage(
   };
 
   // Whether a satisfier is done: a Task or a Milestone by its state; a
-  // requirement by being covered; others track no work (null). A cycle of
+  // requirement by being covered; others track no work (null). A draft is
+  // not done, whatever its type: it is not approved (ADR-063). A cycle of
   // requirements counts as not done.
   // With a milestone, a requirement that is shown counts only the work in the
   // scope ("scoped"); a requirement that satisfies one of them and is not
@@ -253,9 +262,11 @@ export function coverage(
   const visiting = new Set<string>();
   // A shown requirement has one status: scoped, wherever it is reached.
   const satisfied = (path: string): boolean | null =>
-    isRequirement(path)
-      ? statusOf(path, shown?.has(path) === true) === "covered"
-      : isDone(path);
+    isDraft(path)
+      ? false
+      : isRequirement(path)
+        ? statusOf(path, shown?.has(path) === true) === "covered"
+        : isDone(path);
   const statusOf = (path: string, scoped: boolean): CoverageStatus => {
     const key = `${scoped ? "s" : "a"}:${path}`;
     const known = statuses.get(key);
@@ -288,6 +299,7 @@ export function coverage(
           ? statusOf(p, scoped && shown?.has(p) === true)
           : null,
         done: satisfied(p),
+        draft: isDraft(p),
         counted: countedFor(path, p),
       }),
     );
@@ -315,6 +327,7 @@ export function coverage(
             owner: people(fm(path)?.owner),
             due,
             done: isDone(path),
+            draft: isDraft(path),
             // Only work (a Task or a Milestone) not done yet can be late.
             late:
               isDone(path) === false &&

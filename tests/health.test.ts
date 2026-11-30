@@ -162,6 +162,39 @@ test("a live document with no dependency to or from a live one is an orphan", as
   ]);
 });
 
+test("a dependency key written as null keeps a document out of orphans", async () => {
+  const bundle = withFiles(await loadBundle(ROOT), [
+    {
+      path: "change-requests/new-feature.md",
+      text: "---\ntype: Change Request\nchanges: null\n---\n",
+    },
+    {
+      path: "decisions/root.md",
+      text: "---\ntype: Decision\nderived_from: ~\n---\n",
+    },
+    // A key with no value is not written as null.
+    {
+      path: "decisions/blank.md",
+      text: "---\ntype: Decision\nderived_from:\n---\n",
+    },
+  ]);
+  const orphans = health(bundle, buildGraph(bundle))
+    .filter((f) => f.code === "orphan")
+    .map((f) => f.file);
+  expect(orphans).not.toContain("change-requests/new-feature.md");
+  expect(orphans).not.toContain("decisions/root.md");
+  expect(orphans).toContain("decisions/blank.md");
+  // A null blocks only says one relation is absent.
+  const blocks = withFiles(await loadBundle(ROOT), [
+    { path: "tasks/nb.md", text: "---\ntype: Task\nblocks: null\n---\n" },
+  ]);
+  expect(
+    health(blocks, buildGraph(blocks))
+      .filter((f) => f.code === "orphan")
+      .map((f) => f.file),
+  ).toContain("tasks/nb.md");
+});
+
 test("a Stakeholder named in participants is not an orphan", async () => {
   const bundle = withFiles(await loadBundle(ROOT), [
     {

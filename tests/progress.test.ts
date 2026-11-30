@@ -127,6 +127,44 @@ test("done when every document is reviewed, and when nothing is linked yet", asy
   expect(empty.done).toBe(true);
 });
 
+test("a draft is not reviewed, however new it is (ADR-063)", async () => {
+  // A meeting draft that points at the request is newer than it, but
+  // nothing has been reviewed yet.
+  const r = await report("change-requests/cr-done.md", [
+    {
+      path: "meetings/2026-12-01-weekly.md",
+      text: "---\ntype: Meeting\nstatus: draft\ngenerated: { by: adaptrace/1, at: 2026-12-01T10:00:00+09:00 }\ndepends_on: /change-requests/cr-done.md\n---\n",
+    },
+  ]);
+  const draft = r.items.find((i) => i.path === "meetings/2026-12-01-weekly.md");
+  expect(draft).toMatchObject({ status: "to-review", draft: true, newer: [] });
+  expect(r.done).toBe(false);
+  expect(formatProgress(r, false)).toContain(
+    "meetings/2026-12-01-weekly.md  a draft (status: draft)",
+  );
+});
+
+test("received_at: null is an unknown date, not a bad one", async () => {
+  const r = await report("change-requests/cr-done.md", [
+    {
+      path: "change-requests/cr-done.md",
+      text: "---\ntype: Change Request\nreceived_at: null\ngenerated: { by: human:tanaka, at: 2026-11-10T10:00:00+09:00 }\n---\n",
+    },
+  ]);
+  expect(r.badReceivedAt).toBeNull();
+  // Unknown on purpose: the last update does not stand in for it.
+  expect(r.baseline).toBeNull();
+  expect(formatProgress(r, false)).not.toContain("Warning");
+  // A key left with no value is a mistake, still warned about.
+  const blank = await report("change-requests/cr-done.md", [
+    {
+      path: "change-requests/cr-done.md",
+      text: "---\ntype: Change Request\nreceived_at:\ngenerated: { by: human:tanaka, at: 2026-11-10T10:00:00+09:00 }\n---\n",
+    },
+  ]);
+  expect(blank.badReceivedAt).toBe("null");
+});
+
 test("text and markdown output", async () => {
   const text = formatProgress(await report("change-requests/cr-sms.md"), false);
   expect(text).toContain(

@@ -6,7 +6,7 @@ import type { Bundle } from "./bundle";
 import type { Graph } from "./graph";
 import { reviewedAt, type Updated } from "./history";
 import { propagates, reviewSteps } from "./impact";
-import { DATETIME } from "./schema";
+import { DATETIME, writtenNullKeys } from "./schema";
 
 export type ProgressStatus = "reviewed" | "to-review" | "waiting";
 
@@ -24,6 +24,9 @@ export interface ProgressItem {
   newer: string[];
   // For waiting: the dependencies that are not reviewed yet.
   waitingFor: string[];
+  // status: draft (ADR-063): not approved, so not reviewed however new it
+  // is, such as a meeting draft that points at the request.
+  draft: boolean;
 }
 
 // What the documents the change starts from must not be older than: when
@@ -38,13 +41,21 @@ export interface Baseline {
 
 // The request's received_at, or else its last update. A received_at that is
 // not a datetime with a UTC offset (validate warns) is passed over. Null when
-// no date is known.
+// no date is known, and when received_at is written as null: the user
+// confirmed it is unknown (ADR-063), so the last update does not stand in.
 export function requestBaseline(
   bundle: Bundle,
   updated: Map<string, Updated>,
   request: string,
 ): Baseline | null {
-  const received = bundle.concepts.get(request)?.frontmatter.received_at;
+  const concept = bundle.concepts.get(request);
+  const received = concept?.frontmatter.received_at;
+  if (
+    received === null &&
+    writtenNullKeys(concept?.frontmatterLines ?? []).has("received_at")
+  ) {
+    return null;
+  }
   if (typeof received === "string" && DATETIME.test(received)) {
     const at = new Date(received);
     if (!Number.isNaN(at.getTime())) {
@@ -185,10 +196,11 @@ export function progress(
       ) {
         newer.unshift(request);
       }
+      const draft = bundle.concepts.get(path)?.frontmatter.status === "draft";
       const s: ProgressStatus =
         waitingFor.length > 0
           ? "waiting"
-          : own === null || newer.length > 0
+          : own === null || newer.length > 0 || draft
             ? "to-review"
             : "reviewed";
       const t = bundle.concepts.get(path)?.frontmatter.title;
@@ -201,6 +213,7 @@ export function progress(
         origin: resolved.get(path)?.origin ?? false,
         newer: s === "to-review" ? newer : [],
         waitingFor,
+        draft,
       });
     }
     for (const item of judged) status.set(item.path, item.status);
@@ -227,8 +240,15 @@ export function progress(
     request,
     baseline,
     badReceivedAt: (() => {
-      const r = bundle.concepts.get(request)?.frontmatter.received_at;
-      if (r === undefined || baseline?.source === "received_at") return null;
+      const concept = bundle.concepts.get(request);
+      const r = concept?.frontmatter.received_at;
+      // A null written as such says the date is unknown (ADR-063): not a
+      // bad value. A key left with no value is.
+      const unknown =
+        r === null &&
+        writtenNullKeys(concept?.frontmatterLines ?? []).has("received_at");
+      if (r === undefined || unknown || baseline?.source === "received_at")
+        return null;
       return r instanceof Date ? r.toISOString() : String(r);
     })(),
     items,

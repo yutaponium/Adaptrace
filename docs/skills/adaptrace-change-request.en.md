@@ -184,7 +184,7 @@ Do not run `estimate` for a change request without starting documents (`changes`
 | `cr-009` and `cr-011` | conflict | `cr-009` makes the report PDF only; `cr-011` adds CSV | Which one takes priority |
 
 - If there are no overlapping pairs, say so
-- A change request without starting documents cannot be checked for overlaps. Report that. `conflicts` shows only documents whose type is `Change Request` as change requests it cannot compare (`unlinked` in the JSON). If the type name differs, they do not appear in `unlinked` either, so do not wrongly report "no overlaps"
+- A change request without starting documents cannot be checked for overlaps. Report that. `conflicts` shows only documents whose type is `Change Request` as change requests it cannot compare (`unlinked` in the JSON). If the type name differs, they do not appear in `unlinked` either, so do not wrongly report "no overlaps". A change request with `changes: null` (such as a new feature) is in `noChanges`, not `unlinked`. It changes no existing document, so report that overlaps cannot be checked
 - The judgment is material for discussion, not a decision
 
 ## 7. Report

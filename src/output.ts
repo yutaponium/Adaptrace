@@ -740,12 +740,18 @@ export function formatProgress(
   }
   const detail = (i: ProgressReport["items"][number]) => {
     if (i.status === "waiting") {
-      return `after ${i.waitingFor.map(c).join(", ")}`;
+      return `after ${i.waitingFor.map(c).join(", ")}${i.draft ? "; a draft (status: draft)" : ""}`;
     }
     if (i.status === "to-review") {
-      return i.updated === null
-        ? "update date unknown"
-        : `older than ${i.newer.map(c).join(", ")}`;
+      const why = [
+        i.draft ? "a draft (status: draft)" : null,
+        i.updated === null
+          ? "update date unknown"
+          : i.newer.length > 0
+            ? `older than ${i.newer.map(c).join(", ")}`
+            : null,
+      ].filter((x) => x !== null);
+      return why.join("; ");
     }
     return i.origin ? "starts the change" : "";
   };
@@ -929,6 +935,11 @@ export function formatConflicts(
   if (report.unlinked.length > 0) {
     lines.push(
       `Not compared, no live documents in changes: ${report.unlinked.map(c).join(", ")}.`,
+    );
+  }
+  if (report.noChanges.length > 0) {
+    lines.push(
+      `Not compared, changing no existing document (changes: null): ${report.noChanges.map(c).join(", ")}.`,
     );
   }
   if (report.pairs.length === 0) {
@@ -1172,11 +1183,27 @@ export function formatCoverage(
       : `${oneLine(title)}  ${oneLine(path)}`;
   const state = (s: { state: string | null }) =>
     s.state === null ? "(no state)" : w(s.state);
-  // A satisfier's progress: a requirement's status, a Task's or a
-  // Milestone's state; nothing for the others.
+  // A satisfier's progress: draft when it is one (not approved), a
+  // requirement's status, a Task's or a Milestone's state; nothing for the
+  // others.
   const progress = (
     s: CoverageReport["requirements"][number]["satisfiers"][number],
-  ) => (s.status !== null ? s.status : s.done === null ? "" : state(s));
+  ) => {
+    const own =
+      s.status !== null
+        ? s.status
+        : s.draft
+          ? s.state === null
+            ? ""
+            : w(s.state)
+          : s.done === null
+            ? ""
+            : state(s);
+    return s.draft ? (own === "" ? "draft" : `draft, ${own}`) : own;
+  };
+  // A work item's state: a draft says so, without "(no state)".
+  const scopeState = (i: NonNullable<CoverageReport["scope"]>[number]) =>
+    i.draft ? (i.state === null ? "draft" : `draft, ${w(i.state)}`) : state(i);
   const m = report.milestone;
   const heading = m
     ? `Requirement coverage for ${markdown ? doc(m.title, m.path) : `${oneLine(m.title)} (${oneLine(m.path)})`}${m.due ? `, due ${w(m.due)}` : ""}`
@@ -1235,13 +1262,13 @@ export function formatCoverage(
       lines.push("| Work | State | Owner | Due |", "|---|---|---|---|");
       for (const i of work) {
         lines.push(
-          `| ${doc(i.title, i.path, true)} | ${state(i)} | ${w(i.owner ?? "")} | ${w(i.due ?? "")}${i.late ? " (after the milestone)" : ""} |`,
+          `| ${doc(i.title, i.path, true)} | ${scopeState(i)} | ${w(i.owner ?? "")} | ${w(i.due ?? "")}${i.late ? " (after the milestone)" : ""} |`,
         );
       }
     } else {
       for (const i of work) {
         lines.push(
-          `  ${i.done ? "done    " : "not done"}  ${doc(i.title, i.path)}${i.done ? "" : `  ${state(i)}`}${i.owner ? `  ${w(i.owner)}` : ""}${i.due ? `  due ${w(i.due)}` : ""}${i.late ? " (after the milestone)" : ""}`,
+          `  ${i.done ? "done    " : "not done"}  ${doc(i.title, i.path)}${i.done ? "" : `  ${scopeState(i)}`}${i.owner ? `  ${w(i.owner)}` : ""}${i.due ? `  due ${w(i.due)}` : ""}${i.late ? " (after the milestone)" : ""}`,
         );
       }
     }

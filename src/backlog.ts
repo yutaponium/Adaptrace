@@ -10,6 +10,7 @@ import {
   serializeDocument,
 } from "./frontmatter";
 import { resolvePath } from "./links";
+import { writtenNullKeys } from "./schema";
 
 // Backlog.md keys that map onto Adaptrace keys. Every other Backlog.md key is
 // carried in the Adaptrace frontmatter under backlog.fields.
@@ -476,12 +477,22 @@ function adaptraceFrontmatter(
   generatedBy: string,
   now: Date,
   touchContent: boolean,
+  // Keys written as null in the file (not those left with no value).
+  nulls: ReadonlySet<string> = new Set(),
 ): Frontmatter {
   const fm: Frontmatter = { ...base, type: "Task", title: view.title };
-  if (view.state === null) delete fm.state;
-  else fm.state = view.state;
+  // The file is written anew, where a key left with no value would come
+  // out as "key: null", a null written on purpose (ADR-063). Drop it.
+  for (const key of Object.keys(fm)) {
+    if (fm[key] === null && !nulls.has(key)) delete fm[key];
+  }
+  // A key written as null (ADR-063) stays null when Backlog.md has no
+  // value; one left with no value is dropped, as before.
+  const keepNull = (key: string) => base[key] === null && nulls.has(key);
+  if (view.state !== null) fm.state = view.state;
+  else if (!keepNull("state")) delete fm.state;
   if (view.tags.length > 0) fm.tags = view.tags;
-  else delete fm.tags;
+  else if (!keepNull("tags")) delete fm.tags;
   // depends_on: keep entries that are not linked Backlog.md tasks, then add
   // the Backlog.md dependencies that have an Adaptrace task.
   const linked = new Set(pathsById.values());
@@ -498,7 +509,7 @@ function adaptraceFrontmatter(
   }
   const dependsOn = [...kept, ...mapped];
   if (dependsOn.length > 0) fm.depends_on = dependsOn;
-  else delete fm.depends_on;
+  else if (!keepNull("depends_on")) delete fm.depends_on;
   const backlog: Record<string, unknown> = { id, sync };
   if (Object.keys(view.fields).length > 0) backlog.fields = view.fields;
   if (unmapped.length > 0) backlog.unmapped_dependencies = unmapped;
@@ -658,6 +669,7 @@ export function planSync(
         options.generatedBy,
         now,
         false,
+        writtenNullKeys(concept.frontmatterLines),
       ),
       body: concept.body,
     });
@@ -670,6 +682,7 @@ export function planSync(
     base: Frontmatter,
     isNew: boolean,
     fields: string[],
+    nulls: ReadonlySet<string> = new Set(),
   ) => {
     plan.actions.push(
       isNew
@@ -700,6 +713,7 @@ export function planSync(
         options.generatedBy,
         now,
         true,
+        nulls,
       ),
       body: `\n${view.body}\n`,
     });
@@ -775,6 +789,7 @@ export function planSync(
             options.generatedBy,
             now,
             false,
+            writtenNullKeys(concept.frontmatterLines),
           ),
           body: concept.body,
         });
@@ -808,6 +823,7 @@ export function planSync(
         concept.frontmatter,
         false,
         fields,
+        writtenNullKeys(concept.frontmatterLines),
       );
     } else if (
       mineChanged &&
@@ -829,6 +845,7 @@ export function planSync(
         concept.frontmatter,
         false,
         fields,
+        writtenNullKeys(concept.frontmatterLines),
       );
     } else if (mineChanged && theirsChanged) {
       plan.actions.push({

@@ -37,6 +37,34 @@ async function setup() {
   return { bundle, graph: buildGraph(bundle) };
 }
 
+test("a request with changes: null is not unlinked: it changes nothing existing", async () => {
+  const base = await loadBundle(BUNDLE);
+  const bundle = withFiles(base, [
+    {
+      path: "change-requests/cr-feature.md",
+      text: "---\ntype: Change Request\nstate: proposed\nchanges: null\n---\n",
+    },
+    {
+      path: "decisions/d-null.md",
+      text: "---\ntype: Decision\nchanges: null\n---\n",
+    },
+    {
+      path: "change-requests/cr-blank.md",
+      text: "---\ntype: Change Request\nstate: proposed\nchanges:\n---\n",
+    },
+  ]);
+  const report = conflicts(bundle, buildGraph(bundle));
+  expect(report.unlinked).not.toContain("change-requests/cr-feature.md");
+  // Still shown, apart: it may belong to a release.
+  // Only change requests: a Decision with changes: null is not one.
+  expect(report.noChanges).toEqual(["change-requests/cr-feature.md"]);
+  expect(formatConflicts(bundle, report, false)).toContain(
+    "changing no existing document (changes: null): change-requests/cr-feature.md",
+  );
+  // A key left with no value is not a null written on purpose.
+  expect(report.unlinked).toContain("change-requests/cr-blank.md");
+});
+
 test("pairs of open requests whose reach overlaps, the same target first", async () => {
   const { bundle, graph } = await setup();
   const report = conflicts(bundle, graph);
@@ -117,7 +145,7 @@ test("text and markdown output", async () => {
   expect(md).toContain("- Both change: `requirements/mfa.md`");
   const none = formatConflicts(
     bundle,
-    { requests: [], pairs: [], unlinked: [] },
+    { requests: [], pairs: [], unlinked: [], noChanges: [] },
     false,
   );
   expect(none).toContain("No two of them reach the same documents.");

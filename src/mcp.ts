@@ -257,7 +257,7 @@ export function createServer(options: McpOptions): McpServer {
     {
       title: "Review progress of a change request",
       description:
-        "For each document a change request reaches, upstream first by 'step': 'reviewed', 'to-review' (its upstream is reviewed, but it is older than 'newer' or has no date: review it now) or 'waiting' (for the documents in 'waitingFor'). 'done' is true when all are reviewed. To record a review that needed no change, call propose_update with review: true (it adds to verified).",
+        "For each document a change request reaches, upstream first by 'step': 'reviewed', 'to-review' (its upstream is reviewed, but it is older than 'newer', has no date, or is a draft (draft: true, status: draft, not approved yet: a review does not clear it; it clears when approved, with status removed or stable, or when deprecated): review it now) or 'waiting' (for the documents in 'waitingFor'). 'done' is true when all are reviewed. To record a review that needed no change, call propose_update with review: true (it adds to verified).",
       inputSchema: { request: z.string() },
       annotations: READ_ONLY,
     },
@@ -389,7 +389,7 @@ export function createServer(options: McpOptions): McpServer {
     {
       title: "Change requests that overlap",
       description:
-        "Change requests not yet decided (state not in settled) whose changes reach the same documents, through the dependencies: pairs with the documents both would change (sharedTargets) and both reach (overlap). Such requests may contradict each other: read them (read_document) and judge whether they can both be done; to prepare a meeting, the owners of the overlapping documents and each request's requested_by are the people involved. Nothing is written.",
+        "Change requests not yet decided (state not in settled) whose changes reach the same documents, through the dependencies: pairs with the documents both would change (sharedTargets) and both reach (overlap). Such requests may contradict each other: read them (read_document) and judge whether they can both be done; to prepare a meeting, the owners of the overlapping documents and each request's requested_by are the people involved. unlinked lists the change requests that name no live document in changes, so they could not be compared; noChanges those with changes: null, which change no existing document (such as a new feature). Nothing is written.",
       inputSchema: {
         settled: z
           .array(z.string())
@@ -527,7 +527,7 @@ export function createServer(options: McpOptions): McpServer {
     {
       title: "Requirement coverage",
       description:
-        "For each requirement (type Requirement unless types is given), the live documents that satisfy it, and its status: uncovered (nothing that counts satisfies it), open (one of them is not done: a Task or a Milestone whose state is not a done one, or a requirement not covered (status)) or covered. With milestone, only the milestone's scope: what it waits for through depends_on and blocks, followed on through Tasks and Milestones and through the Tasks (not those another Milestone waits for) and requirements that satisfy a requirement in it, and the requirements that work (and the milestone) satisfies. A requirement in the scope counts everything that satisfies it; another shown one counts only Tasks and Milestones in the scope (counted false for the others: another release). scope lists the documents in it, nearest first, with owner, due, late (a Task or a Milestone not done, due after the milestone) and, for Tasks and Milestones, done. Nothing is written.",
+        "For each requirement (type Requirement unless types is given), the live documents that satisfy it, and its status: uncovered (nothing that counts satisfies it), open (one of them is not done: a Task or a Milestone whose state is not a done one, a requirement not covered (status), or any document with status: draft (draft: true, not approved yet)) or covered. With milestone, only the milestone's scope: what it waits for through depends_on and blocks, followed on through Tasks and Milestones and through the Tasks (not those another Milestone waits for) and requirements that satisfy a requirement in it, and the requirements that work (and the milestone) satisfies. A requirement in the scope counts everything that satisfies it; another shown one counts only Tasks and Milestones in the scope (counted false for the others: another release). scope lists the documents in it, nearest first, with owner, due, late (a Task or a Milestone not done, due after the milestone), draft (status: draft: not approved, so not done whatever its state) and, for Tasks and Milestones, done. Nothing is written.",
       inputSchema: {
         milestone: z.string().optional(),
         types: z
@@ -620,7 +620,7 @@ export function createServer(options: McpOptions): McpServer {
     {
       title: "Propose a new document",
       description:
-        "Draft a new concept document. Returns its content, a diff, the validate issues it would have, and missingRecommended: the keys recommended for its type that it lacks (e.g. state and owner for a Task; occurred_at, channel and participants for a Communication). Ask the user for those rather than guessing. For the basis of a Requirement, Decision or Acceptance, ask for the documents in the bundle (derived_from, depends_on) or the material outside it, such as an RFP or a proposal (sources, a list of mappings such as [{title: 'RFP v2'}] or [{resource: '../rfp.pdf'}]); if the user says there is none, set derived_from to null. Nothing is written: apply the content yourself after review.",
+        "Draft a new concept document. Returns its content, a diff, the validate issues it would have, and missingRecommended: the keys recommended for its type that it lacks (e.g. state and owner for a Task; occurred_at, channel and participants for a Communication). Ask the user for those rather than guessing. For the basis of a Requirement, Decision or Acceptance, ask for the documents in the bundle (derived_from, depends_on) or the material outside it, such as an RFP or a proposal (sources, a list of mappings such as [{title: 'RFP v2'}] or [{resource: '../rfp.pdf'}]); if the user says there is none, set derived_from to null. Likewise, set any other recommended key to null when the user confirms it has no value (no owner yet, or no changes for a request for something new); never null to silence the warning. Nothing is written: apply the content yourself after review.",
       inputSchema: {
         path: z
           .string()

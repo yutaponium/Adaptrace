@@ -3,7 +3,15 @@ import { type Bundle, SKIPPED_DIRS, withFiles } from "./bundle";
 import { unifiedDiff } from "./diff";
 import { serializeDocument } from "./frontmatter";
 import { isSourceList } from "./resource";
-import { RECOMMENDED_KEYS, RESERVED_FILENAMES } from "./schema";
+import {
+  isNullText,
+  RECOMMENDED_KEYS,
+  RESERVED_FILENAMES,
+  writtenNullKeys,
+} from "./schema";
+
+export { isNullText, writtenNullKeys };
+
 import { canonical } from "./spelling";
 import { type Issue, validate } from "./validate";
 
@@ -94,31 +102,6 @@ function nullKeys(frontmatter: Record<string, unknown>): Set<string> {
   );
 }
 
-// YAML's ways to write null on purpose: "null", "Null", "NULL", "~", or
-// the tag "!!null" alone or before one of them or an empty string. An empty
-// value also reads as null, but is not one of these.
-const NULL_TEXT =
-  /^(?:!!null(?:\s+(?:null|Null|NULL|~|""|''))?|null|Null|NULL|~)$/;
-
-export function isNullText(text: string): boolean {
-  return NULL_TEXT.test(text.trim());
-}
-
-// Top-level keys written as null in the frontmatter lines, not those left
-// with no value.
-export function writtenNullKeys(lines: readonly string[]): Set<string> {
-  const keys = new Set<string>();
-  for (const line of lines) {
-    const m = /^["']?([^\s"':#][^"':]*)["']?\s*:\s*(\S.*?)(?:\s+#.*)?\s*$/.exec(
-      line,
-    );
-    if (m?.[1] !== undefined && m[2] !== undefined && isNullText(m[2])) {
-      keys.add(m[1].trim());
-    }
-  }
-  return keys;
-}
-
 // An empty string or list is not a value: "owner: ''" records no owner, and
 // neither does a list of only empty items ("owner: ['']").
 function present(value: unknown): boolean {
@@ -153,10 +136,11 @@ function namesSource(value: unknown): boolean {
 // bundles. validate --strict checks existing ones with isNew false
 // (ADR-057).
 //
-// derived_from or depends_on written as null ("derived_from: null") says
-// that the document has none, and counts (ADR-058). A key with no value
-// ("derived_from:") also reads as null, but may be left out by mistake, so
-// it does not count: the caller passes the keys written as null.
+// A key written as null ("owner: null") says that the document has no
+// value for it, and counts (ADR-058, ADR-063). A key with no value
+// ("owner:") also reads as null, but may be left out by mistake, so it does
+// not count: the caller passes the keys written as null. sources is the
+// exception: no basis is said with derived_from: null.
 export function missingRecommended(
   path: string,
   frontmatter: Record<string, unknown>,
@@ -179,12 +163,14 @@ export function missingRecommended(
           (k === "sources"
             ? namesSource(frontmatter[k])
             : present(frontmatter[k])) ||
-          (isBasisKey(k) && frontmatter[k] === null && explicitNulls.has(k)),
+          (k !== "sources" && frontmatter[k] === null && explicitNulls.has(k)),
       )
     ) {
       continue;
     }
     const names = keys.map((k) => `'${k}'`).join(" or ");
+    // Only the basis is hinted at: for other keys, the value is to be
+    // asked for, and null written only when the user confirms there is none.
     const basis = keys.find(isBasisKey);
     const none = basis === undefined ? "" : `; '${basis}: null' if it has none`;
     issues.push({

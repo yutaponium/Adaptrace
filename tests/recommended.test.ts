@@ -146,7 +146,7 @@ test("validate --strict does not fail on warnings about the clone", () => {
   ).toBe(false);
 });
 
-test("sources, or derived_from or depends_on written as null, is enough", () => {
+test("sources, or a recommended key written as null, is enough", () => {
   expect(
     codes({
       type: "Requirement",
@@ -170,16 +170,32 @@ test("sources, or derived_from or depends_on written as null, is enough", () => 
   );
   expect(codes({ type: "Requirement", derived_from: null })).toEqual([]);
   expect(codes({ type: "Requirement", depends_on: null })).toEqual([]);
-  // Only the basis keys: a null changes is still missing.
+  // Any recommended key written as null says there is none (ADR-063): a
+  // request for something new changes no document, a Task may have no
+  // owner yet.
   expect(
     codes({
       type: "Change Request",
-      received_at: "2026-11-30T10:00:00+09:00",
+      received_at: null,
       requested_by: "a",
       state: "proposed",
       changes: null,
     }),
-  ).toEqual(["no 'changes': recommended for a new Change Request"]);
+  ).toEqual([]);
+  expect(codes({ type: "Task", state: "to_do", owner: null })).toEqual([]);
+  // But not sources: no basis is derived_from: null.
+  expect(codes({ type: "Requirement", sources: null })).toEqual([
+    "no 'derived_from' or 'depends_on' or 'sources': recommended for a new Requirement; 'derived_from: null' if it has none",
+  ]);
+  // In a file, only a null written as such counts, not an empty value.
+  expect(
+    missingRecommended(
+      "x.md",
+      { type: "Task", state: "to_do", owner: null },
+      false,
+      writtenNullKeys(["type: Task", "state: to_do", "owner:"]),
+    ).map((i) => i.message),
+  ).toEqual(["no 'owner': recommended for a Task"]);
 });
 
 test("null is told from a key left with no value", () => {
@@ -244,6 +260,40 @@ test("validate warns about sources that are not a list of mappings", async () =>
         .map((i) => i.file)
         .sort(),
     ).toEqual(["tasks/mapping.md", "tasks/string.md"]);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("a datetime key written as null gets no invalid-datetime warning", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-null-date-"));
+  try {
+    await cp("tests/fixtures/strict", dir, { recursive: true });
+    await writeFile(
+      join(dir, "tasks", "cr.md"),
+      "---\ntype: Change Request\ntitle: CR\nstate: proposed\nrequested_by: sato\nreceived_at: null\nchanges: ~\n---\n\n# CR\n",
+    );
+    await writeFile(
+      join(dir, "tasks", "m.md"),
+      "---\ntype: Meeting\ntitle: M\noccurred_at: null\nparticipants: [a]\nstale_after: null\n---\n\n# M\n",
+    );
+    const bundle = await loadBundle(dir);
+    // generated is left out here: only the keys null stands for.
+    const issues = validateAll(bundle, { strict: true }).filter(
+      (i) =>
+        ["tasks/cr.md", "tasks/m.md"].includes(i.file) &&
+        i.code !== "missing-generated",
+    );
+    expect(issues).toEqual([]);
+    // A key left with no value is a mistake, still warned about.
+    await writeFile(
+      join(dir, "tasks", "blank.md"),
+      "---\ntype: Task\ntitle: B\nstate: to_do\nowner: a\nstale_after:\n---\n\n# B\n",
+    );
+    const blank = validate(await loadBundle(dir)).filter(
+      (i) => i.file === "tasks/blank.md" && i.code === "invalid-datetime",
+    );
+    expect(blank).toHaveLength(1);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

@@ -309,3 +309,63 @@ test("a shown requirement has one status, however it is reached", async () => {
     ["r3.md", "covered"],
   ]);
 });
+
+test("a draft does not satisfy a requirement: it stays open (ADR-063)", async () => {
+  const b = await bundleOf({
+    "r1.md": "type: Requirement",
+    "r2.md": "type: Requirement",
+    "r3.md": "type: Requirement",
+    "d1.md":
+      "type: Decision\nstatus: draft\nstate: accepted\nsatisfies: /r1.md",
+    "d2.md": "type: Decision\nstatus: stable\nsatisfies: /r2.md",
+    "d3.md": "type: Decision\nstatus: draft\nsatisfies: /r2.md",
+    "t1.md": "type: Task\nstatus: draft\nstate: done\nsatisfies: /r3.md",
+  });
+  const report = coverage(b.bundle, b.graph);
+  expect(report.requirements.map((r) => [r.path, r.status])).toEqual([
+    // Only a draft: open, not uncovered, so the draft is seen.
+    ["r1.md", "open"],
+    // An approved Decision and a draft one: open until the draft is settled.
+    ["r2.md", "open"],
+    // A draft Task is not done, whatever its state.
+    ["r3.md", "open"],
+  ]);
+  const r2 = report.requirements.find((r) => r.path === "r2.md");
+  expect(r2?.satisfiers.map((s) => [s.path, s.draft, s.done])).toEqual([
+    ["d2.md", false, null],
+    ["d3.md", true, false],
+  ]);
+  const text = formatCoverage(report, false);
+  expect(text).toContain("d1.md  Decision  draft, accepted");
+  expect(text).toContain("t1.md  Task  draft, done");
+  expect(formatCoverage(report, true)).toContain("Decision (draft)");
+  // In a milestone's scope too, the draft Task is work left.
+  const m = await bundleOf({
+    "m.md": "type: Milestone\ndue: 2026-12-01\ndepends_on: /t.md",
+    "r.md": "type: Requirement",
+    "t.md":
+      "type: Task\nstatus: draft\nstate: done\ndue: 2026-12-20\nsatisfies: /r.md",
+  });
+  const scoped = coverage(m.bundle, m.graph, { milestone: "m.md" });
+  expect(scoped.requirements.map((r) => [r.path, r.status])).toEqual([
+    ["r.md", "open"],
+  ]);
+  expect(scoped.scope?.map((i) => [i.path, i.done, i.draft, i.late])).toEqual([
+    ["t.md", false, true, true],
+  ]);
+  expect(formatCoverage(scoped, false)).toContain(
+    "not done  t.md  t.md  draft, done",
+  );
+  expect(formatCoverage(scoped, true)).toContain("| draft, done |");
+  // Without a state, just draft.
+  const bare = await bundleOf({
+    "m.md": "type: Milestone\ndepends_on: /t.md",
+    "t.md": "type: Task\nstatus: draft",
+  });
+  const bareText = formatCoverage(
+    coverage(bare.bundle, bare.graph, { milestone: "m.md" }),
+    false,
+  );
+  expect(bareText).toContain("not done  t.md  t.md  draft");
+  expect(bareText).not.toContain("(no state)");
+});

@@ -138,6 +138,54 @@ test("new --set derived_from=null records that there is none", async () => {
   ).toBe(2);
 });
 
+test("new --set key=null records that there is none, for any key", async () => {
+  const io = capture();
+  const code = await run([
+    "new",
+    "requests/new-feature.md",
+    "--bundle",
+    FIXTURE,
+    "--type",
+    "Change Request",
+    "--title",
+    "New feature",
+    "--set",
+    "state=proposed",
+    "--set",
+    "requested_by=sato",
+    "--set",
+    "received_at=~",
+    "--set",
+    "changes=null",
+    "--set",
+    "participants=NULL",
+  ]);
+  expect(code).toBe(0);
+  expect(io.out()).toContain("\nchanges: null\n");
+  expect(io.out()).toContain("\nreceived_at: null\n");
+  // A list key set to null is null, not a list.
+  expect(io.out()).toContain("\nparticipants: null\n");
+  expect(io.out()).not.toContain("recommended for a new Change Request");
+  // A null datetime is not a datetime of the wrong form.
+  expect(io.out()).not.toContain("invalid-datetime");
+  expect(
+    await run([
+      "new",
+      "tasks/t.md",
+      "--bundle",
+      FIXTURE,
+      "--type",
+      "Task",
+      "--title",
+      "T",
+      "--set",
+      "owner=null",
+      "--set",
+      "owner=sato",
+    ]),
+  ).toBe(2);
+});
+
 test("new --write creates the file, and a key given twice becomes a list", async () => {
   const dir = await copy();
   try {
