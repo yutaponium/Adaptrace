@@ -323,6 +323,8 @@ MCP is a protocol that lets AI agents use external tools.
 claude mcp add adaptrace -- adaptrace mcp .adaptrace
 ```
 
+From the release after v1.1.0, the Adaptrace plugin for Claude Code registers the MCP server too, so this command is not needed. Registering both lists the tools twice ([README](../../README.en.md#adding-the-skills)).
+
 If you use a clone, replace `adaptrace` with `bun ~/tools/adaptrace/src/cli.ts`.
 
 The MCP server does not write files. The agent only creates draft updates. A person decides whether to apply them.

@@ -2,6 +2,11 @@
 type: Decision
 title: 最終更新はgenerated.atを基本にし、なければgitから取る
 state: accepted
+derived_from:
+  - /decisions/adr-008-okf-alignment.md
+sources:
+  - title: OKF 0.2（generated.atの定義）
+    resource: https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/main/okf/SPEC.md
 generated: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00 }
 verified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00 }
 ---

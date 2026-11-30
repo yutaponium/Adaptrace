@@ -1,0 +1,97 @@
+#!/bin/sh
+# Hooks of the Adaptrace plugin for Claude Code (ADR-060).
+#   adaptrace-check.sh pre   PreToolUse: note the state of the bundle
+#   adaptrace-check.sh       PostToolUse (and PostToolUseFailure): if the
+#                            tool changed the project's .adaptrace/, run
+#                            `adaptrace validate --strict` and report
+#                            problems to Claude (exit 2)
+# Whether the bundle changed is told by a checksum of its files' names and
+# contents, not by reading the tool's input (a write through any command or
+# path is seen) nor by file times (too coarse on some file systems).
+# ADAPTRACE_HOOK=off in the settings' env turns it off.
+[ "${ADAPTRACE_HOOK:-}" = off ] && exit 0
+input=$(cat)
+# The bundle: .adaptrace/ where Claude Code started, as the MCP server uses,
+# or else at the git root, for a session started in a subdirectory.
+start=${CLAUDE_PROJECT_DIR:-$(pwd)}
+if [ -d "$start/.adaptrace" ]; then
+  project=$start
+else
+  project=$(git -C "$start" rev-parse --show-toplevel 2>/dev/null) || exit 0
+fi
+[ -d "$project/.adaptrace" ] || exit 0
+# A top-level value of the hook's input. With jq, read exactly; without it,
+# take the first match, as Claude Code writes its own keys before the
+# tool's input, which may hold keys of the same name.
+field() {
+  if command -v jq >/dev/null; then
+    printf '%s' "$input" | jq -r --arg k "$1" '.[$k] // empty' 2>/dev/null
+  else
+    printf '%s' "$input" | grep -o "\"$1\" *: *\"[^\"]*\"" | head -n 1 | sed 's/.*"\([^"]*\)"$/\1/'
+  fi | tr -cd '[:alnum:]_-'
+}
+session=$(field session_id)
+# One mark per tool call, so that calls made at the same time do not mix.
+id=$(field tool_use_id)
+[ -n "$id" ] || exit 0
+# The plugin's data directory, or a directory of this user's own.
+if [ -n "${CLAUDE_PLUGIN_DATA:-}" ]; then
+  marks=$CLAUDE_PLUGIN_DATA/adaptrace-marks
+else
+  marks=${TMPDIR:-/tmp}/adaptrace-marks-$(id -u)
+fi
+(umask 077 && mkdir -p "$marks") 2>/dev/null
+[ -d "$marks" ] && [ ! -L "$marks" ] && [ -O "$marks" ] || exit 0
+mark="$marks/$id"
+# Tells the user once a session for each reason (systemMessage), not
+# Claude: the bundle is not the problem. The text is kept to printable
+# ASCII, so that the JSON stays valid.
+tell_user() {
+  told="$marks/told-$1-$session"
+  [ -n "$session" ] && [ -f "$told" ] && exit 0
+  text=$(printf '%s' "$2" | LC_ALL=C tr -cd '[:print:]' | tr -d '"\\' | cut -c1-300)
+  printf '{"systemMessage": "The Adaptrace hook could not check .adaptrace/: %s Set ADAPTRACE_HOOK=off in the settings env to turn the hook off."}\n' "$text" && [ -n "$session" ] && : > "$told"
+  exit 0
+}
+state() {
+  # The trailing slash follows .adaptrace when it is a symbolic link.
+  (cd "$project" && find .adaptrace/ -type f -exec cksum {} + 2>/dev/null | sort | cksum)
+}
+if [ "${1:-}" = pre ]; then
+  # Marks of calls that never came back (denied, interrupted), after two
+  # days; notes of sessions, after a week.
+  find "$marks" -type f ! -name 'told-*' ! -name 'last-*' -mtime +1 -exec rm -f {} + 2>/dev/null
+  find "$marks" -type f -mtime +7 -exec rm -f {} + 2>/dev/null
+  # Written whole or not at all: a pre hook stopped by its time limit
+  # leaves only the .tmp file.
+  state > "$mark.tmp" && mv "$mark.tmp" "$mark"
+  exit 0
+fi
+if [ ! -f "$mark" ]; then
+  if [ -f "$mark.tmp" ]; then
+    rm -f "$mark.tmp"
+    tell_user slow "reading the bundle before the tool took too long."
+  fi
+  exit 0
+fi
+before=$(cat "$mark")
+rm -f "$mark"
+[ -n "$before" ] || exit 0
+after=$(state)
+[ "$after" != "$before" ] || exit 0
+# Calls made at the same time see the same change: check it once.
+last="$marks/last-${session:-none}"
+[ -n "$session" ] && [ -f "$last" ] && [ "$(cat "$last")" = "$after" ] && exit 0
+[ -n "$session" ] && printf '%s' "$after" > "$last"
+cd "$project" || exit 0
+out=$(adaptrace validate .adaptrace --strict 2>&1)
+status=$?
+[ "$status" -eq 0 ] && exit 0
+# A result is exit 1 with the summary line. Anything else means adaptrace
+# could not check: it is missing, too old for --strict, or it failed.
+summary='^[0-9]+ errors?, [0-9]+ warnings? in [0-9]+ files?$'
+if [ "$status" -ne 1 ] || ! printf '%s\n' "$out" | tail -n 1 | grep -Eq "$summary"; then
+  tell_user cli "adaptrace validate --strict exited $status ($(printf '%s\n' "$out" | head -n 1)). Is adaptrace installed, and as new as the plugin?"
+fi
+printf '%s\n%s\n' 'adaptrace validate --strict found problems in .adaptrace/. Some may come from earlier work: fix only what you wrote, and tell the user about the rest. For a missing recommended key (missing-recommended), ask the user for the value instead of guessing it; do not add status: draft to silence it. A missing occurred_at may stay when the user does not know the time. Do not edit log.md, a record, for a broken link, nor anything for stale-generated-skipped.' "$out" >&2
+exit 2

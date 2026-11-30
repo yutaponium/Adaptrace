@@ -2,6 +2,9 @@
 type: Decision
 title: 名前をAccordantからAdaptraceに変え、柔軟な意思決定と硬い開発プロセスをつなぐツールと説明する
 state: accepted
+sources:
+  - title: Microsoftの「Accordant」（.NETのモデルベーステストのフレームワーク）
+  - title: 名前の調査（npm、GitHub、Web検索、J-PlatPat。2026-11-26）
 generated: { by: claude-code/opus-5.5, at: 2026-11-26T11:46:22+09:00 }
 ---
 

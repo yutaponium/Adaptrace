@@ -87,6 +87,22 @@ test("validate --strict does not fail on warnings about the clone", () => {
   });
   expect(failsStrict(issue("missing-recommended"))).toBe(true);
   expect(failsStrict(issue("key-spelling"))).toBe(true);
+  const missing = (message: string) => ({
+    ...issue("missing-recommended"),
+    message,
+  });
+  expect(
+    failsStrict(missing("no 'occurred_at': recommended for a Meeting")),
+  ).toBe(false);
+  // The messages missingRecommended writes: a change of their wording or of
+  // the Meeting and Communication keys must keep the exemption (ADR-059).
+  for (const type of ["Meeting", "Communication"]) {
+    const issues = missingRecommended("x.md", { type }, false);
+    expect(issues.filter((i) => !failsStrict(i))).toHaveLength(1);
+  }
+  expect(
+    failsStrict(missing("no 'participants': recommended for a Meeting")),
+  ).toBe(true);
   expect(failsStrict(issue("stale-generated-skipped"))).toBe(false);
   expect(failsStrict(issue("broken-link"))).toBe(true);
   expect(failsStrict({ ...issue("broken-link"), file: "log.md" })).toBe(false);

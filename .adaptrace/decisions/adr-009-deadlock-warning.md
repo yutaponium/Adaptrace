@@ -2,6 +2,7 @@
 type: Decision
 title: デッドロックはエラーにせず、警告で対処を促す
 state: accepted
+derived_from: null
 generated: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00 }
 verified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00 }
 ---

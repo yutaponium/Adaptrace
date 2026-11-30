@@ -440,6 +440,8 @@ MCP is a mechanism that lets AI agents use external tools.
 claude mcp add adaptrace -- bun /path/to/Adaptrace/src/cli.ts mcp .adaptrace
 ```
 
+From the release after v1.1.0, the Adaptrace plugin for Claude Code registers the MCP server too, so this command is not needed. Registering both lists the tools twice ([README](../../README.en.md#adding-the-skills)).
+
 For example, you can ask:
 
 - "Turn what was decided in these minutes into Decisions, and the action items into Tasks."

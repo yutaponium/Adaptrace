@@ -2,6 +2,10 @@
 
 ## 2026-11-30
 
+* **Creation**: プラグインにMCPサーバーとhookを含める方針を [ADR-060](/decisions/adr-060-plugin-mcp-hook.md) として記録した
+* **Creation**: `occurred_at` の不足を `--strict` で失敗にしない方針を [ADR-059](/decisions/adr-059-occurred-at-warning.md) として記録した
+* **Creation**: 根拠のないADRに後から根拠を追加する方針を [ADR-061](/decisions/adr-061-basis-for-old-adrs.md) として記録した
+* **Update**: 根拠のなかった古いADR 13件に、`sources` か `derived_from` を追加した（[ADR-061](/decisions/adr-061-basis-for-old-adrs.md)）
 * **Creation**: 判断と要件の根拠を書く方針を [ADR-058](/decisions/adr-058-basis-keys.md) として記録した
 * **Creation**: エージェントが直接書いた文書を検出する方針を [ADR-057](/decisions/adr-057-validate-strict.md) として記録した
 * **Creation**: 会議の前に作る下書きのパスの方針を [ADR-056](/decisions/adr-056-meeting-path.md) として記録した

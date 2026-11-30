@@ -2,8 +2,8 @@
 // each call. Tools never write files: the propose_* tools return the new
 // content, a diff and what validate would say, and a person or the agent's
 // own editor applies them (design principle 6 in AGENTS.md).
-import { readFile } from "node:fs/promises";
-import { posix } from "node:path";
+import { readFile, stat } from "node:fs/promises";
+import { posix, resolve } from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
@@ -97,14 +97,37 @@ function proposeIfReadable(
 
 export function createServer(options: McpOptions): McpServer {
   const server = new McpServer({ name: "adaptrace", version: pkg.version });
-  const open = () => loadBundle(options.bundle);
+  // The bundle may not exist yet: the Claude Code plugin starts the server
+  // in every project (ADR-060). Each tool then says how to make one.
+  const open = async () => {
+    // Only a missing path is "not found"; another error (no permission, a
+    // loop of links) is reported as it is.
+    const info = await stat(options.bundle).catch((e: { code?: string }) => {
+      if (e.code === "ENOENT") return null;
+      // A file on the way, as in "index.md/.adaptrace".
+      if (e.code === "ENOTDIR") return { isDirectory: () => false };
+      throw e;
+    });
+    if (info !== null && !info.isDirectory()) {
+      throw new Error(
+        `'${resolve(options.bundle)}' is not a directory: give the bundle's directory to adaptrace mcp`,
+      );
+    }
+    if (info === null) {
+      // The full path shows a wrong working directory or --bundle.
+      throw new Error(
+        `bundle directory '${resolve(options.bundle)}' not found: if the bundle is elsewhere, give its path to adaptrace mcp (with the Claude Code plugin, turn its server off in /mcp and register adaptrace mcp <path> yourself), or create it with adaptrace init`,
+      );
+    }
+    return loadBundle(options.bundle);
+  };
 
   server.registerTool(
     "validate",
     {
       title: "Validate the bundle",
       description:
-        "Check OKF conformance and dependencies (missing targets, cycles, deadlocks) of the whole bundle, and the dates: documents without generated, and bodies changed without a new generated or verified. Run it after editing a document by hand. With strict, also report the recommended keys of each type that live documents (not draft or deprecated) lack (missing-recommended). The CLI's --strict fails on every warning except stale-generated-skipped (about the clone, not a document) and broken-link in log.md (a record); do not edit documents for those two.",
+        "Check OKF conformance and dependencies (missing targets, cycles, deadlocks) of the whole bundle, and the dates: documents without generated, and bodies changed without a new generated or verified. Run it after editing a document by hand. With strict, also report the recommended keys of each type that live documents (not draft or deprecated) lack (missing-recommended). The CLI's --strict fails on every warning except stale-generated-skipped (about the clone, not a document), broken-link in log.md (a record) and missing-recommended for occurred_at (the time may be unknown; ask the user, do not guess); do not edit documents for the first two.",
       inputSchema: {
         strict: z
           .boolean()

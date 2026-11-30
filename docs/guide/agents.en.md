@@ -11,13 +11,12 @@ Instructions alone cannot fully prevent this. So prepare in three layers:
 2. Hooks: check the bundle right after the agent writes a file, and have the agent fix any problems
 3. Commits and CI: check on commit and in pull requests, so that documents with problems are not merged
 
-Each layer uses `adaptrace validate --strict`. With `--strict`, it also warns about the recommended keys of each type that a document lacks. It exits 1 on any warning ([the schema specification](../spec/schema.en.md#validation-adaptrace-validate)). The recommended keys of documents with `status: draft` and of deprecated documents (`status: deprecated`) are not checked. A warning about the clone (`stale-generated-skipped`) and `broken-link` in `log.md` do not change the exit code, since `log.md` is a record and is not rewritten.
+Each layer uses `adaptrace validate --strict`. With `--strict`, it also warns about the recommended keys of each type that a document lacks. It exits 1 on any warning ([the schema specification](../spec/schema.en.md#validation-adaptrace-validate)). The recommended keys of documents with `status: draft` and of deprecated documents (`status: deprecated`) are not checked. These warnings do not change the exit code: `stale-generated-skipped` about the clone, `broken-link` in `log.md`, which is a record, and a missing `occurred_at`, since the time may be unknown.
 
 - `validate --strict` is available from the release after v1.1.0
 - This guide assumes that the bundle is `.adaptrace/` at the root of the repository and that the `adaptrace` command is installed. How to install it is in [the adoption guide](adoption.en.md#1-get-adaptrace-ready-to-use)
 - With `--strict`, a `resource` or `sources` entry that points to a file outside the repository fails as `missing-resource` in CI and other environments. Keep the files that documents refer to in the repository
-- A `Meeting` without `occurred_at` because the time of the meeting is unknown fails `--strict`. How to handle it is not decided yet ("Remaining issues" in [ADR-058](../../.adaptrace/decisions/adr-058-basis-keys.md))
-- In an existing bundle, run `adaptrace validate .adaptrace --strict` once first. While warnings remain, the hooks stop the agent at every step. If you cannot fix them right away, drop `--strict` in the hooks and CI and use `adaptrace validate .adaptrace`
+- In an existing bundle, run `adaptrace validate .adaptrace --strict` once first. While warnings remain, the hooks ask the agent to fix them every time. If you cannot fix them right away, drop `--strict` in the hooks and CI and use `adaptrace validate .adaptrace`. The hook of the Claude Code plugin cannot be changed, so until they are fixed, turn it off with `"ADAPTRACE_HOOK": "off"` in `env` of the settings
 
 ## 1. Instruct the agent
 
@@ -87,7 +86,7 @@ exit 2
 
 ### Claude Code
 
-Add this to `.claude/settings.json` ([Hooks reference](https://code.claude.com/docs/en/hooks)).
+The Adaptrace plugin already has a hook for the same purpose ([README](../../README.en.md#adding-the-skills)), so nothing needs to be set. It differs from the script below: it compares the names and contents of the files in the project's `.adaptrace/` before and after the tool, and checks only when they changed. So it sees writes through shell commands, and leaves reads alone. It does not need `jq`. It is turned off with `ADAPTRACE_HOOK=off` in `env` of the settings. Without the plugin, add this to `.claude/settings.json` ([Hooks reference](https://code.claude.com/docs/en/hooks)).
 
 ```json
 {

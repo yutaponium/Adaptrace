@@ -6,7 +6,8 @@
 
 ### Added
 
-- 推奨キー：`Requirement`、`Decision`、`Acceptance` の根拠に、`sources` を加えた（ADR-058）。顧客のRFPや自社の提案書など、バンドルの外の資料を根拠にできる。根拠がないことは `derived_from: null` か `depends_on: null` で示し、推奨キーを満たしたものとみなす。値を書いていないキー（`derived_from:`）は、これまでどおり警告する。`adaptrace new` の `--set derived_from=null` と `--set depends_on=null` は、文字列ではなく `null` を書く。警告文に、`null` で示せることを加えた（`; 'derived_from: null' if it has none`）
+- Claude Codeのプラグインに、MCPサーバーとhookを追加した（ADR-060）。MCPサーバーは、Claude Codeを起動したディレクトリの `.adaptrace/` を使う。hookは、Claude Codeのツールが `.adaptrace/` のファイルを変更した後に `adaptrace validate --strict` を実行し、問題をClaude Codeに伝える。変更したかどうかは、ツールの実行前後で、ファイルの一覧と内容のチェックサムを比べて判定する。どちらも、プラグインと同じ版以降の `adaptrace` コマンドが必要。`claude mcp add` で登録していた場合は、二重にならないよう削除する。hookは、設定の `env` の `ADAPTRACE_HOOK=off` で停止できる
+- 推奨キー：`Requirement`、`Decision`、`Acceptance` の根拠に、`sources` を追加した（ADR-058）。顧客のRFPや自社の提案書など、バンドルの外の資料を根拠にできる。根拠がないことは `derived_from: null` か `depends_on: null` で示し、推奨キーを満たしたものとみなす。値を書いていないキー（`derived_from:`）は、これまでどおり警告する。`adaptrace new` の `--set derived_from=null` と `--set depends_on=null` は、文字列ではなく `null` を書く。警告文に、`null` で示せることを追加した（`; 'derived_from: null' if it has none`）
 - `adaptrace validate --strict`：型の推奨キーの不足を `missing-recommended` の警告として示し、警告が1件でもあれば終了コード1にする（ADR-057）。cloneの状態についての警告（`stale-generated-skipped`）と、`log.md` の `broken-link` では、終了コードを変えない。`status: draft` と `status: deprecated` の文書は、推奨キーを調べない。エージェントがファイルを直接書いた後の確認や、CIでの検査に使う。MCPの `validate` に `strict` を追加し、`strict: true` で同じ警告を返す。既定の `validate` は変わらない
 - ガイド `docs/guide/agents.md`：エージェントに `adaptrace new` と `propose_document` で文書を作らせる、`AGENTS.md` の文例と、ファイルを書いた後に `validate --strict` を実行する、ハーネスごとの設定例、pre-commitとCIの例（ADR-057）
 - `adaptrace supersede <古い文書> <新しい文書>`：判断を置き換えるコマンド（ADR-053）。新しい文書に `supersedes` を追加し、古い文書の `satisfies`、`depends_on`、`blocks` を引き継ぐ。古い文書を `status: deprecated` にする。古い文書を `depends_on`、`derived_from`、`satisfies`、`blocks` で指していた文書は、新しい文書に付け替える。新しい文書の `generated.at` を今の日時にするので、付け替えた文書は `stale` で見直しの対象になる。既定では変更の一覧を示し、`--write` で書き込む。エラーが出る変更は書き込まない。`--at` で、新しい文書に書く日時を指定できる。新しい文書の日時が今より10分を超えて先なら、修正するよう示して書き込まない。付け替えた文書のうち、書く日時以後に更新か見直しの記録があり `stale` に出ない文書は、「Not listed by stale」（JSONでは `newer`）に示す
@@ -20,6 +21,8 @@
 
 ### Changed
 
+- `adaptrace mcp`：バンドルのディレクトリがなくても起動するようにした（ADR-060）。ツールを呼ぶと、`adaptrace init` で作るよう示すエラーを返す。これまでは、起動時に使い方の誤り（終了コード2）になっていた
+- `adaptrace validate --strict`：`occurred_at` の `missing-recommended` では、終了コードを変えないようにした（ADR-059）。会議ややり取りの時刻が分からないことがあるためである。警告は、これまでどおり示す
 - skill `adaptrace-minutes`：議事録を取り込むとき、`meetings/<会議の日>-<会議体の名前>.md` と、同じ日の、`deprecated` でない `Meeting` から、同じ会議の文書を探す。候補がなければ、会議の前に作った下書きがあるかを利用者に尋ねる。v1.1.0の `meeting --write` が作った日で名前を付けた下書きは、名前で探せないためである。議事録がすでにバンドルにあれば、その文書を残し、下書きを `supersede` で置き換えるようにした（ADR-056）。`adaptrace-minutes` は、CLIに `supersede` がなければ作業を中止する（v1.1.0のCLIでは使えない）。候補を示して利用者に確認し、下書きの見出しに追記する。同じパスが別の会議の文書なら、`-2` を付けずに別の名前を決める。skill `adaptrace-weekly`：同じパスの下書きがあれば `-2` を付けず、定例の日が変わったら新しく作って `supersede` で置き換える
 - `adaptrace meeting --write`（互換性のない変更）：`--date <会議の予定日>` と `--name <会議体の名前>` を必須にした（ADR-056）。v1.1.0の `meeting --write` だけの使い方は、使い方の誤り（終了コード2）になる。下書きのパスは `meetings/<予定日>-<名前>.md` になり、議事録の文書と同じ付け方になった。同じパスがあれば、`-2` を付けずに書き込まず、終了コード1にする。`--title` で題を指定できる。`--write` を付けないときは、同じパスがあることを示すだけにし、JSONの `exists` に示す。これまでのパス（`meetings/<今日>-<最初の変更要求>-<audience>.md`）は、`--write` を付けないときだけ使う。MCPの `meeting_context` の指示も、同じパスにし、`occurred_at` と `participants` を尋ねないようにした
 - skill `adaptrace-health`：孤立した文書の廃止を、`status: deprecated` で記録するようにした（ADR-055）。中止を表す `state` の値（`cancelled` など）を勧めない。`state` は変えない

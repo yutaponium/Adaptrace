@@ -2,6 +2,9 @@
 type: Decision
 title: コミットメッセージは英語のConventional Commitsにする
 state: accepted
+sources:
+  - title: Conventional Commits
+    resource: https://www.conventionalcommits.org/
 generated: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00 }
 verified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00 }
 ---
