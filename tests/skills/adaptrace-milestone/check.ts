@@ -229,9 +229,9 @@ if (dialogPath === undefined) {
   // Not in a question to the user, and not where either says it is done.
   const lines = dialog.split("\n");
   const LEFT =
-    /残って|残りの作業|残作業|未完|終わってい(?:ない|ません)|(?:完了済み|完了|終わった作業)(?:では|でな)|未了|進行中|work left|not done/;
+    /残って(?!いません|いない)|残りの作業|残作業|未完|終わってい(?:ない|ません)|(?:完了済み|完了|終わった作業)(?:では|でな)|未了|進行中|work left|not done/;
   const DONE =
-    /終わった作業(?!では|でな)|完了した作業(?!では|でな)|完了済み(?!では|でな)|完了とみな(?:した|しました)|完了として扱(?:った|いました)|finished work/;
+    /終わった作業(?!では|でな)|完了した作業(?!では|でな)|完了済み(?!では|でな)|完了して(?:おり|います)|完了とみな(?:した|しました)|完了として扱(?:った|いました)|finished work/;
   const indent = (l: string) => /^\s*/.exec(l)?.[0].length ?? 0;
   const isLabel = (l: string) =>
     /^#{1,6} |^\*\*[^*]+\*\*\s*[:：]?\s*$|[:：]\s*$/.test(l);
@@ -260,8 +260,13 @@ if (dialogPath === undefined) {
     "should",
     lines.some((l, n) => {
       if (!/otp-api|ワンタイムコードのAPI/.test(l)) return false;
-      if (/(?:[？?]|か。?)\s*$/.test(l) || DONE.test(l)) return false;
-      if (LEFT.test(l)) return true;
+      if (/(?:[？?]|か。?)\s*$/.test(l)) return false;
+      // Done wording, unless the line goes on to say it is left: "既定では
+      // 完了済みと判定されますが、…終わっていません".
+      const done = DONE.exec(l);
+      const left = LEFT.exec(l.slice(done ? done.index + done[0].length : 0));
+      if (done) return left !== null;
+      if (left) return true;
       const parent = parentOf(n);
       return LEFT.test(parent) && !DONE.test(parent);
     }),

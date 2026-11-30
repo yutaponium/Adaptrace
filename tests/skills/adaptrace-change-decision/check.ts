@@ -235,14 +235,18 @@ if (dialogPath === undefined) {
     // the first line under a heading or bold line that names cr-001 alone.
     (() => {
       const MISSING =
-        /deprecated`?\s*(?:が|は|では)(?:ありません|ない|付いていません|ついていません)|(?:付|つ)(?:け|い)(?:られ)?ていません|なっていません|status`?\s*(?:が|は)(?:付いていません|ついていません|ありません)|missing|no `?status|without/;
+        /deprecated`?\s*(?:が|は|では)(?:ありません(?!でした)|ない|付いていません|ついていません)|(?:付|つ)(?:け|い)(?:られ)?ていません|なっていません|status`?\s*(?:が|は)(?:付いていません|ついていません|ありません)|missing|no `?status|without/;
       const CR1 = /cr-001|CR-001/;
       const OTHER = /cr-0(?:0[2-9]|[1-9]\d)|CR-0(?:0[2-9]|[1-9]\d)/;
       const ls = dialog.split("\n");
       const sentences = ls.flatMap((l) => l.split(/(?<=。)/));
       if (
         sentences.some(
-          (t) => CR1.test(t) && /deprecated|status/.test(t) && MISSING.test(t),
+          (t) =>
+            CR1.test(t) &&
+            !OTHER.test(t) &&
+            /deprecated|status/.test(t) &&
+            MISSING.test(t),
         )
       )
         return true;

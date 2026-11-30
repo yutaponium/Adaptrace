@@ -21,6 +21,7 @@
 
 ### Changed
 
+- skill：ADR-063の完了と中止に追従した。`adaptrace-change-decision` は、却下した変更要求を `status: deprecated` にする。そのため、却下した変更要求は既定の `adaptrace list`、`coverage`、`conflicts` に出なくなる。判断し直すときは `status` を削除する。`adaptrace-change-request` は、`deprecated` の変更要求も見て採番と重複の確認をする。`adaptrace-risk`、`adaptrace-weekly`、`adaptrace-milestone` は、`stale` の `done` を読み、完了の値を既定（`done`、`closed`、`implemented`）から増減して決める。`adaptrace-weekly` の議題に「終わった作業」の区分を追加した
 - `adaptrace coverage`：完了の値の既定に、`closed` と `implemented` を加えた（ADR-063）。既定は `done`、`closed`、`implemented` で、`stale` と同じ。これまでは `done` だけだった。完了は `state` で、中止・却下・置き換えは `status: deprecated` で示す
 - `adaptrace stale`：`state` が完了の値の文書（終わったTask、閉じたRisk、実装済みの変更要求など）を、ほかの文書の後に「Done」の見出しで分けて示すようにした（ADR-063）。依存先が変わると作業の再開が要る場合があるので、対象からは外さない。最後の行に、そのうちの件数を示す。JSONの各文書に `done` を追加した。`status: draft` の文書は、完了として示さない。`--done <値,...>`（MCPでは `done`）で完了の値を変えられる。`--done` は、これまで `coverage` だけのオプションだった
 - 推奨キー：値がないと確認したことを、どの推奨キーでも明示の `null` で示せるようにした（ADR-063）。担当が決まっていないTaskの `owner: null`、新しい機能の変更要求の `changes: null` などは、`validate --strict` と `propose_document` で警告しない。これまで `null` を認めていたのは `derived_from` と `depends_on` だけだった。値を書いていないキー（`owner:`）と `sources: null` は、これまでどおり警告する。日時のキー（`received_at`、`occurred_at`、`stale_after`）に `null` と書いた場合は、`invalid-datetime` を出さない。`adaptrace new` の `--set <キー>=null` は、どのキーでも文字列ではなく `null` を書く。ほかの値と一緒には渡せない。これまでは、`derived_from` と `depends_on` 以外では文字列の `"null"` を書き、警告を消していた。MCPの `propose_document` の説明に、利用者が値がないと確認したキーを `null` にするよう追加した
