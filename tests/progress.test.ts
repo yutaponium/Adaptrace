@@ -144,6 +144,45 @@ test("a draft is not reviewed, however new it is (ADR-063)", async () => {
   );
 });
 
+test("documents waiting for a draft, directly or further down (ADR-063)", async () => {
+  const at = "generated: { by: human:tanaka, at: 2026-12-01T10:00:00+09:00 }";
+  const r = await report("change-requests/cr-done.md", [
+    {
+      path: "meetings/m.md",
+      text: `---\ntype: Meeting\nstatus: draft\n${at}\ndepends_on: /change-requests/cr-done.md\n---\n`,
+    },
+    {
+      path: "tasks/t.md",
+      text: `---\ntype: Task\n${at}\ndepends_on: /meetings/m.md\n---\n`,
+    },
+    {
+      path: "tasks/u.md",
+      text: `---\ntype: Task\n${at}\ndepends_on: /tasks/t.md\n---\n`,
+    },
+  ]);
+  const of = (p: string) => r.items.find((i) => i.path === p);
+  expect(of("meetings/m.md")).toMatchObject({
+    draft: true,
+    waitsForDraft: false,
+  });
+  expect(of("tasks/t.md")).toMatchObject({
+    status: "waiting",
+    waitsForDraft: true,
+  });
+  expect(of("tasks/u.md")).toMatchObject({
+    status: "waiting",
+    waitsForDraft: true,
+  });
+  // Not a document that waits for something else.
+  expect(of("requirements/login.md")?.waitsForDraft).toBe(false);
+  expect([r.drafts, r.waitingForDrafts]).toEqual([1, 2]);
+  const text = formatProgress(r, false);
+  expect(text).toContain("tasks/u.md  after tasks/t.md; waits for a draft");
+  expect(text).toContain(
+    "Left until the drafts are approved or deprecated: 1 draft (status: draft), 2 waiting for a draft.",
+  );
+});
+
 test("received_at: null is an unknown date, not a bad one", async () => {
   const r = await report("change-requests/cr-done.md", [
     {

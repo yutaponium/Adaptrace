@@ -484,6 +484,7 @@ LLMの答えの形：
 - 循環依存がある場合、循環を1つの単位として判定します。循環の中の文書は同じステップになり、互いには比べません。それぞれ、循環の全員が持つ循環の外の依存先と比べます。循環の中に起点があれば、全員を基準日時とも比べます。循環の中に `reviewed` でない文書があるあいだは、ほかの文書も `waiting` にします。循環依存は `validate` のエラーです
 - 見直した結果、変更が要らなかった文書は、`verified` を更新すると `reviewed` になります。`generated` は変えないので、下流の文書は古くなりません（[ADR-020](../../.adaptrace/decisions/adr-020-verified-review.md)）
 - `status: draft` の文書は、日時にかかわらず `reviewed` にしません。承認されていないためです（[ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)）。`meeting --write` の下書きなどです。`to review` として「a draft (status: draft)」と示します。JSONでは `draft` が `true` です
+- `status: draft` の文書を待つ文書は、`waiting` のまま残ります。`waiting` の相手をたどって下書きに行き着く文書は、「waits for a draft」と示します。JSONでは `waitsForDraft` が `true` です。下書きが承認されるか廃止されるまで、見直せません。下書きと、下書きを待つ文書の件数は、最後に別の行で示します。JSONでは `drafts` と `waitingForDrafts` です
 - 終了コードは、すべて `reviewed` なら0、そうでなければ1です。影響範囲が空のときも0です
 - 変更要求の型は検査しません。どの文書でも指定できます
 - `--format` は `text`（既定）、`markdown`、`json` です。`markdown` での文書の示し方は `board` と同じで、`--link-base` でリンクにします

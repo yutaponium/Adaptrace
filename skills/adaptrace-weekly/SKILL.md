@@ -64,7 +64,7 @@ Adaptraceのskillに共通の決まり。
 - `stale --format json` の理由（`reasons[].kind`）は、次の区分に分ける。`older-than-dependency`、`resource-changed`、`resource-unrecorded`、`resource-missing` は「見直しが必要な文書」、`expired` は「見直し時期を過ぎた文書」。`unknown` の文書（最終更新が分からない）は、「バンドルの問題」に入れる
 - `conflicts --format json` で議題にするのは `pairs`（重なる組）だけ。`unlinked`（起点のない変更要求）は「バンドルの問題」に入れる
 - `progress` は、見直しが終わるまで終了コード1を返す。途中の1は正常である
-- `progress` で「a draft (status: draft)」と示される文書（`--format json` では `draft` が `true`）は、承認されていない文書で、見直しでは片付かない。会議の下書きが変更要求を指していると、その会議の議事録を取り込むまで `to review` に残る。下書きの下流の文書も、下書きを待って `waiting` のまま残る。`waiting` の相手（`after` の文書）をたどって下書きに行き着く文書が、それに当たる。見直し済みの数は、`progress` の一覧の全件を分母にし、残りのうち下書きと、下書きを待つ文書の件数を添える（例：「3件中1件が見直し済み。残り2件のうち1件は会議の下書き」）。`progress` の最終行にある数は、下書きを分けていない
+- `progress` で「a draft (status: draft)」と示される文書（`--format json` では `draft` が `true`）は、承認されていない文書で、見直しでは片付かない。会議の下書きが変更要求を指していると、その会議の議事録を取り込むまで `to review` に残る。下書きの下流の文書も、下書きを待って `waiting` のまま残る。`progress` は、こうした文書に「waits for a draft」と示す。見直し済みの数は、`progress` の一覧の全件を分母にし、残りのうち下書きと、下書きを待つ文書の件数を添える（例：「3件中1件が見直し済み。残り2件のうち1件は会議の下書き」）。この2つの件数は、`progress` の最後の行（「Left until the drafts are approved or deprecated」）に示される
 - `conflicts` の `noChanges`（`changes: null` の変更要求。新しい機能など）は、リンクの不足ではないので、「バンドルの問題」に入れない
 
 ## 2. 議題の案をまとめる
