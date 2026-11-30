@@ -103,9 +103,11 @@ For each change request, show the diff and get approval before writing. The diff
 
 - Set `state` to the value decided in step 2
 - For a rejection, set `status` to `deprecated` (ADR-063). A rejected change request is no longer valid. If there is a `status` key, change its value; if not, write it on the line after `state`. Commands such as `coverage` leave out deprecated documents. Keep the rejected value in `state` as the record of the decision. A deferral is decided later, so do not make it deprecated
-- When rejecting a change request with `status: draft`, write one sentence saying it was `status: draft` before the rejection, so it can be restored when re-decided. Write it in the "判断" heading; for a change request whose body is not changed (below), write it in the `log.md` line of step 5
-- When approving a change request with `status: draft`, ask the user whether to remove the `status` key. Do not write `stable`. While it is a draft, commands such as `progress` treat it as not approved
-- To judge a rejected change request (`status: deprecated`) again as approved or deferred, remove the `status` key. Do not write `stable`. But if an earlier "判断" heading or `log.md` says it was `status: draft` before the rejection, set it back to `status: draft`
+- When rejecting a change request with `status: draft`, write one sentence, in the body's language, saying it was `status: draft` before the rejection. Always include the text `status: draft`. This is so it can be restored when re-decided. Write it in the "判断" heading; for a change request whose body is not changed (below), write it in the `log.md` line of step 5
+- When approving a change request with `status: draft`, ask the user whether to remove the `status` key. Do not write `stable`. `draft` means a document not approved, so keeping it on an approved change request makes the record contradict itself
+- To judge a rejected change request (`status: deprecated`) again as approved or deferred, remove the `status` key. Do not write `stable`. But if an earlier "判断" heading or `log.md` records that it was `status: draft` before the rejection, do as follows
+  - When re-deciding it as deferred, set it back to `status: draft`
+  - When re-deciding it as approved, ask the user whether to remove `status`, as for approving a change request with `status: draft` above. If not removed, set it back to `status: draft`
 - Add a "判断" (decision) heading at the end of the body. Write the heading in the language of the body (`Decision` for an English body). Write only what you confirmed in step 1. Leave out items you do not know
   - In the first sentence, write when, who and what was decided
   - Write the reason. For an approval with conditions, write the conditions. For a deferral, write when or on what condition it is reconsidered
@@ -159,7 +161,7 @@ Report the following together. Report in the conversation, not in a file.
   - An approved and a deferred change request: when the deferred change request is reconsidered, the documents that overlapped (the starting documents for `sharedTargets`, or the documents in the impact range if only `overlap`) will already have been changed by the approval
   - A pair with a rejected change request: need not be reported
 - When you re-decided a rejected change request: the pairs that include it, noted in step 5.3
-- A change request approved but still with `status: draft`. Until `status` is removed, `progress` and the skill `adaptrace-review` treat it as not approved
+- A change request approved but still with `status: draft`. Tell the user that the approval and `draft`, which means a document not approved, contradict each other
 - That a rejected change request now has `status: deprecated`, so it no longer appears in the default `adaptrace list`. Links such as those in `change-requests/index.md` may stay
 - Any change request found in step 0 whose `state` is a rejected value but has no `status: deprecated` (one not judged this time). Do not change it now; the user decides whether to add it
 - When you re-decided a change request whose review had started as rejected or deferred: the documents noted in step 3.2 that point to it with `derived_from`. People decide whether to undo the changes applied. For a rejection, the change request becomes deprecated, so `adaptrace health` shows `deprecated-target` for these documents. People also decide whether to keep or remove the links
