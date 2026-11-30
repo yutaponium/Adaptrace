@@ -1,6 +1,7 @@
 import { type Bundle, type Concept, findLine } from "./bundle";
 import { buildGraph, findCycles, type Graph } from "./graph";
 import { forEachProseLine } from "./links";
+import { realDay } from "./list";
 import {
   isReadableFile,
   isSourceList,
@@ -8,7 +9,6 @@ import {
   SHA256,
 } from "./resource";
 import { DATETIME, LIFECYCLE_STATUSES, OKF_VERSION } from "./schema";
-import { realDay } from "./list";
 import { canonical, suggestKey, suggestType } from "./spelling";
 
 export type Severity = "error" | "warning";
