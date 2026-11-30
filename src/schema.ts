@@ -76,9 +76,11 @@ export const KNOWN_KEYS = [
 // proposed, not by validate, so existing bundles see no new warnings.
 export const RECOMMENDED_KEYS: Record<string, readonly (readonly string[])[]> =
   {
-    Requirement: [["derived_from", "depends_on"]],
-    Acceptance: [["satisfies", "derived_from", "depends_on"]],
-    Decision: [["state"], ["derived_from", "depends_on"]],
+    // sources: the basis may be outside the bundle (an RFP, a proposal).
+    // An explicit null dependency means it has none (ADR-058).
+    Requirement: [["derived_from", "depends_on", "sources"]],
+    Acceptance: [["satisfies", "derived_from", "depends_on", "sources"]],
+    Decision: [["state"], ["derived_from", "depends_on", "sources"]],
     Task: [["state"], ["owner"]],
     Risk: [["state"], ["owner"]],
     "Change Request": [

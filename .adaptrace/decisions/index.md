@@ -57,3 +57,4 @@
 * [ADR-055](adr-055-health-stop.md) - skill `adaptrace-health` も、中止を `status: deprecated` で記録する
 * [ADR-056](adr-056-meeting-path.md) - 会議の前に作る下書きは、会議の予定日と会議体の名前でパスを付け、変えるときは置き換える
 * [ADR-057](adr-057-validate-strict.md) - エージェントが直接書いた文書は、作成の機能へ誘導し、書いた後に `validate --strict` で検出する
+* [ADR-058](adr-058-basis-keys.md) - 判断と要件の根拠に `sources` も認め、根拠がないことは `derived_from: null` で示す

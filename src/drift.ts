@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { type Bundle, type Concept, findLine } from "./bundle";
 import { DELIMITER, parseDocument } from "./frontmatter";
 import { git, hasContentDate, verifiedRange } from "./history";
-import { missingRecommended } from "./propose";
+import { missingRecommended, writtenNullKeys } from "./propose";
 import { DATETIME } from "./schema";
 import { type Issue, validate } from "./validate";
 
@@ -239,7 +239,12 @@ export function recommendedIssues(bundle: Bundle): Issue[] {
         c.frontmatter.status !== "deprecated",
     )
     .flatMap((c) =>
-      missingRecommended(c.path, c.frontmatter, false).map((i) => ({
+      missingRecommended(
+        c.path,
+        c.frontmatter,
+        false,
+        writtenNullKeys(c.frontmatterLines),
+      ).map((i) => ({
         ...i,
         line: findLine(c, /^["']?type["']?\s*:/),
       })),

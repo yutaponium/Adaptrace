@@ -680,11 +680,19 @@ stdioのMCPサーバーとして起動します（[ADR-012](../../.adaptrace/dec
 `validate` は、既定では調べません。既存の文書に警告を増やさず、記録するときの漏れを防ぐためです。`validate --strict` は、`status: draft` と `status: deprecated` でない文書を調べます（[ADR-057](../../.adaptrace/decisions/adr-057-validate-strict.md)）。
 表で「か」「のどれか」でつないだキーは、どれか1つがあればよいです。読点で区切ったキーは、すべて必要です。型の大文字・小文字と区切りの違い（`task`、`change-request`）は区別しません。空の文字列と空のリストは、ないものとみなします。値の正しさ（`state` の値など）は調べません。
 
+根拠（判断や要件のもとになったもの）は、次のように書きます（[ADR-058](../../.adaptrace/decisions/adr-058-basis-keys.md)）。
+
+- バンドルの中の文書（ヒアリングの `Meeting` や `Communication`、別の要件）は、`derived_from` か `depends_on` で指します
+- バンドルの外の資料（顧客のRFP、自社の提案書）は、`sources` で指します。ファイルを指せば、`stale` が変更を知らせます（「Markdown以外のファイル」）
+- 根拠がないことは、`derived_from: null` か `depends_on: null` と書きます。推奨キーを満たしたものとみなします。`~` と `Null`、`NULL` も同じです。値を書いていないキー（`derived_from:`）は、書き忘れとみなして警告します
+- `adaptrace new` では `--set derived_from=null`、`propose_document` では JSON の `null` で指定します
+- `null` を認めるのは `derived_from` と `depends_on` だけです。ほかの推奨キー（`changes` など）を `null` にしても、警告します
+
 | `type` | 推奨キー |
 | --- | --- |
-| `Requirement` | `derived_from` か `depends_on` |
-| `Acceptance` | `satisfies`、`derived_from`、`depends_on` のどれか |
-| `Decision` | `state`。`derived_from` か `depends_on` |
+| `Requirement` | `derived_from`、`depends_on`、`sources` のどれか |
+| `Acceptance` | `satisfies`、`derived_from`、`depends_on`、`sources` のどれか |
+| `Decision` | `state`。`derived_from`、`depends_on`、`sources` のどれか |
 | `Task` | `state`、`owner` |
 | `Risk` | `state`、`owner` |
 | `Change Request` | `received_at`、`requested_by`、`changes`、`state` |

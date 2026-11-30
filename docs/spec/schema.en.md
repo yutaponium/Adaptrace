@@ -682,11 +682,19 @@ Each type has keys that a new document should have ([ADR-049](../../.adaptrace/d
 `validate` does not check them by default. This keeps existing documents free of new warnings, and catches gaps when a record is made. `validate --strict` checks documents that are not `status: draft` or `status: deprecated` ([ADR-057](../../.adaptrace/decisions/adr-057-validate-strict.md)).
 Keys joined by "or" or "one of" are alternatives: one of them is enough. Keys separated by commas are all needed. Case and separators in the type (`task`, `change-request`) do not matter. An empty string or an empty list counts as missing. The values (such as the `state` value) are not checked.
 
+Write the basis (what a decision or requirement comes from) as follows ([ADR-058](../../.adaptrace/decisions/adr-058-basis-keys.md)).
+
+- A document in the bundle (a hearing `Meeting` or `Communication`, another requirement) is named with `derived_from` or `depends_on`
+- Material outside the bundle (the customer's RFP, your proposal) is named with `sources`. When it names a file, `stale` reports changes to it (see "Non-Markdown files")
+- That there is no basis is written as `derived_from: null` or `depends_on: null`. It counts as the recommended key. `~`, `Null` and `NULL` do too. A key with no value (`derived_from:`) is taken as left out by mistake, and warned about
+- In `adaptrace new`, give `--set derived_from=null`; in `propose_document`, a JSON `null`
+- Only `derived_from` and `depends_on` take `null`. Other recommended keys (such as `changes`) set to `null` are still warned about
+
 | `type` | Recommended keys |
 | --- | --- |
-| `Requirement` | `derived_from` or `depends_on` |
-| `Acceptance` | One of `satisfies`, `derived_from`, `depends_on` |
-| `Decision` | `state`. `derived_from` or `depends_on` |
+| `Requirement` | One of `derived_from`, `depends_on`, `sources` |
+| `Acceptance` | One of `satisfies`, `derived_from`, `depends_on`, `sources` |
+| `Decision` | `state`. One of `derived_from`, `depends_on`, `sources` |
 | `Task` | `state`, `owner` |
 | `Risk` | `state`, `owner` |
 | `Change Request` | `received_at`, `requested_by`, `changes`, `state` |

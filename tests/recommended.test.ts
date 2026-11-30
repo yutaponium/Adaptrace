@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { loadBundle } from "../src/bundle";
 import { failsStrict, recommendedIssues, validateAll } from "../src/drift";
-import { missingRecommended } from "../src/propose";
+import { missingRecommended, writtenNullKeys } from "../src/propose";
 import { validate } from "../src/validate";
 
 const codes = (fm: Record<string, unknown>) =>
@@ -25,7 +25,7 @@ test("a new Communication needs when, how and with whom", () => {
 
 test("one of the alternatives is enough; empty values do not count", () => {
   expect(codes({ type: "Decision", state: "accepted" })).toEqual([
-    "no 'derived_from' or 'depends_on': recommended for a new Decision",
+    "no 'derived_from' or 'depends_on' or 'sources': recommended for a new Decision; 'derived_from: null' if it has none",
   ]);
   expect(
     codes({ type: "Decision", state: "accepted", depends_on: "/r.md" }),
@@ -90,4 +90,47 @@ test("validate --strict does not fail on warnings about the clone", () => {
   expect(failsStrict(issue("stale-generated-skipped"))).toBe(false);
   expect(failsStrict(issue("broken-link"))).toBe(true);
   expect(failsStrict({ ...issue("broken-link"), file: "log.md" })).toBe(false);
+});
+
+test("sources, or derived_from or depends_on written as null, is enough", () => {
+  expect(
+    codes({
+      type: "Requirement",
+      sources: [{ resource: "https://example.com/rfp" }],
+    }),
+  ).toEqual([]);
+  expect(codes({ type: "Requirement", derived_from: null })).toEqual([]);
+  expect(codes({ type: "Requirement", depends_on: null })).toEqual([]);
+  // Only the basis keys: a null changes is still missing.
+  expect(
+    codes({
+      type: "Change Request",
+      received_at: "2026-11-30T10:00:00+09:00",
+      requested_by: "a",
+      state: "proposed",
+      changes: null,
+    }),
+  ).toEqual(["no 'changes': recommended for a new Change Request"]);
+});
+
+test("null is told from a key left with no value", () => {
+  expect(
+    [
+      ...writtenNullKeys([
+        "type: Decision",
+        "derived_from: null",
+        "depends_on:",
+        '"sources": ~  # none',
+        "owner: NULL",
+        "  nested: null",
+      ]),
+    ].sort(),
+  ).toEqual(["derived_from", "owner", "sources"]);
+  const blank = missingRecommended(
+    "x.md",
+    { type: "Decision", state: "accepted", depends_on: null },
+    false,
+    writtenNullKeys(["type: Decision", "state: accepted", "depends_on:"]),
+  );
+  expect(blank.map((i) => i.code)).toEqual(["missing-recommended"]);
 });

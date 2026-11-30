@@ -56,6 +56,43 @@ test("new shows the document and its missing recommended keys, and writes nothin
   expect(await stat(join(FIXTURE, "tasks")).catch(() => null)).toBeNull();
 });
 
+test("new --set derived_from=null records that there is none", async () => {
+  const io = capture();
+  const code = await run([
+    "new",
+    "decisions/root.md",
+    "--bundle",
+    FIXTURE,
+    "--type",
+    "Decision",
+    "--title",
+    "Root",
+    "--set",
+    "state=accepted",
+    "--set",
+    "derived_from=null",
+  ]);
+  expect(code).toBe(0);
+  expect(io.out()).toContain("\nderived_from: null\n");
+  expect(io.out()).not.toContain("recommended for a new Decision");
+  expect(
+    await run([
+      "new",
+      "decisions/root.md",
+      "--bundle",
+      FIXTURE,
+      "--type",
+      "Decision",
+      "--title",
+      "Root",
+      "--set",
+      "derived_from=null",
+      "--set",
+      "derived_from=/requirements/csv-export.md",
+    ]),
+  ).toBe(2);
+});
+
 test("new --write creates the file, and a key given twice becomes a list", async () => {
   const dir = await copy();
   try {

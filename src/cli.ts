@@ -100,7 +100,7 @@ import {
 import { progress } from "./progress";
 import { conceptPath, newDocument, proposeFiles } from "./propose";
 import { resourceStates } from "./resource";
-import { DATETIME, LIFECYCLE_STATUSES } from "./schema";
+import { DATETIME, DEPENDENCY_KEY_NAMES, LIFECYCLE_STATUSES } from "./schema";
 import { planSupersede } from "./supersede";
 
 const DEFAULT_BUNDLE = ".adaptrace";
@@ -191,7 +191,8 @@ Options:
   --type <type>       list: only documents of this type (exact match)
                       coverage: the type of the requirements (default Requirement)
                       new: the type of the new document
-  --set <key=value>   new: a frontmatter key; a key given more than once becomes a list
+  --set <key=value>   new: a frontmatter key; a key given more than once becomes a list;
+                      derived_from=null or depends_on=null records that there is none
   --body-file <file>  new: the body ('-' reads stdin; default a heading with the title)
   --milestone <doc>   coverage: only the requirements and work in the scope of this Milestone
   --done <states>     coverage: comma-separated state values that mean a Task or a Milestone is done, in
@@ -363,6 +364,8 @@ const LIST_KEYS = ["tags", "participants"];
 
 // --set key=value, for new: values are strings, and a key given more than
 // once becomes a list. type, title and generated have their own options.
+// derived_from or depends_on set to null alone records that there is none
+// (ADR-058).
 function parseSet(pairs: string[]): Record<string, unknown> {
   // A Map: a key such as "constructor" must not read Object.prototype.
   const fm = new Map<string, string | string[]>();
@@ -391,7 +394,15 @@ function parseSet(pairs: string[]): Record<string, unknown> {
     const value = fm.get(key);
     if (typeof value === "string") fm.set(key, [value]);
   }
-  return Object.fromEntries(fm);
+  const out: Record<string, unknown> = Object.fromEntries(fm);
+  for (const key of ["derived_from", "depends_on"]) {
+    const value = fm.get(key);
+    if (value === "null") out[key] = null;
+    else if (Array.isArray(value) && value.includes("null")) {
+      throw new UsageError(`--set ${key}=null cannot go with other values`);
+    }
+  }
+  return out;
 }
 
 function llmCommand(value: string | undefined): string | undefined {

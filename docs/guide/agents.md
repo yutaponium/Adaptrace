@@ -16,6 +16,7 @@ Claude Code、Codex、AntigravityなどのAIエージェントに、Adaptraceの
 - `validate --strict` は、v1.1.0の次のリリースから使えます
 - このガイドでは、バンドルをリポジトリのルートの `.adaptrace/` に置き、`adaptrace` コマンドをインストールしてあるものとします。インストールの方法は、[既存のリポジトリに導入するガイド](adoption.md#1-adaptraceを使えるようにする) にあります
 - `--strict` では、リポジトリの外のファイルを指す `resource` や `sources` も、CIなど別の環境では `missing-resource` で失敗します。文書から参照するファイルは、リポジトリの中に置いてください
+- 会議の時刻が分からず `occurred_at` を書いていない `Meeting` は、`--strict` で失敗します。扱いはまだ決まっていません（[ADR-058](../../.adaptrace/decisions/adr-058-basis-keys.md) の「残る課題」）
 - 既存のバンドルでは、先に `adaptrace validate .adaptrace --strict` を一度実行してください。警告が残っていると、hookがエージェントの作業のたびに止めます。すぐに修正できない場合は、hookとCIで `--strict` を外し、`adaptrace validate .adaptrace` を使います
 
 ## 1. エージェントに指示する
@@ -30,6 +31,7 @@ Claude Code、Codex、AntigravityなどのAIエージェントに、Adaptraceの
 - 既存の文書は、MCPの `propose_update` で更新案を作る。適用は人が決める
 - `.adaptrace/` のファイルを直接書いたり編集したりしたら、`adaptrace validate .adaptrace --strict` を実行し、出た問題を修正する
 - 推奨キーの値（担当者、日時、参加者など）が分からなければ、推測で書かずに利用者に確認する
+- 要件と判断には、根拠を書く。バンドルの文書（ヒアリングの記録など）は `derived_from`、RFPや提案書などの資料は `sources` で指す。根拠がないと利用者が言ったら、`derived_from: null` と書く
 ```
 
 MCPサーバーを登録すると、エージェントは `propose_document` を使えるようになります。登録の方法は、[既存のリポジトリに導入するガイドの「AIエージェントから使う」](adoption.md#aiエージェントから使う) にあります。
