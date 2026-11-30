@@ -176,6 +176,23 @@ test("documents waiting for a draft, directly or further down (ADR-063)", async 
   // Not a document that waits for something else.
   expect(of("requirements/login.md")?.waitsForDraft).toBe(false);
   expect([r.drafts, r.waitingForDrafts]).toEqual([1, 2]);
+  // A draft that waits for another draft is counted once, as a draft.
+  const two = await report("change-requests/cr-done.md", [
+    {
+      path: "meetings/m.md",
+      text: `---\ntype: Meeting\nstatus: draft\n${at}\ndepends_on: /change-requests/cr-done.md\n---\n`,
+    },
+    {
+      path: "tasks/t.md",
+      text: `---\ntype: Task\nstatus: draft\n${at}\ndepends_on: /meetings/m.md\n---\n`,
+    },
+  ]);
+  expect(two.items.find((i) => i.path === "tasks/t.md")).toMatchObject({
+    status: "waiting",
+    draft: true,
+    waitsForDraft: false,
+  });
+  expect([two.drafts, two.waitingForDrafts]).toEqual([2, 0]);
   const text = formatProgress(r, false);
   expect(text).toContain("tasks/u.md  after tasks/t.md; waits for a draft");
   expect(text).toContain(

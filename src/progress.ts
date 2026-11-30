@@ -256,7 +256,9 @@ export function progress(
     return result;
   };
   for (const i of items) {
+    // A draft is counted as a draft only, even when it waits for another.
     i.waitsForDraft =
+      !i.draft &&
       i.status === "waiting" &&
       i.waitingFor.some((p) => waitsForDraft(p, new Set([i.path])));
   }

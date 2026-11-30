@@ -257,7 +257,7 @@ export function createServer(options: McpOptions): McpServer {
     {
       title: "Review progress of a change request",
       description:
-        "For each document a change request reaches, upstream first by 'step': 'reviewed', 'to-review' (its upstream is reviewed, but it is older than 'newer', has no date, or is a draft (draft: true, status: draft, not approved yet: a review does not clear it; it clears when approved, with status removed or stable, or when deprecated): review it now). waitsForDraft marks a waiting document whose wait leads, through other waiting ones, to a draft: it cannot be reviewed until the draft is settled. drafts and waitingForDrafts count them or 'waiting' (for the documents in 'waitingFor'). 'done' is true when all are reviewed. To record a review that needed no change, call propose_update with review: true (it adds to verified).",
+        "For each document a change request reaches, upstream first by 'step': 'reviewed', 'to-review' (its upstream is reviewed, but it is older than 'newer', has no date, or is a draft (draft: true, status: draft, not approved yet: a review does not clear it; it clears when approved, with the status key removed, or when deprecated): review it now) or 'waiting' (for the documents in 'waitingFor'). waitsForDraft marks a waiting document (not a draft) whose wait leads, through other waiting ones, to a draft: it cannot be reviewed until the draft is settled. drafts and waitingForDrafts count the two kinds. 'done' is true when all are reviewed. To record a review that needed no change, call propose_update with review: true (it adds to verified).",
       inputSchema: { request: z.string() },
       annotations: READ_ONLY,
     },
