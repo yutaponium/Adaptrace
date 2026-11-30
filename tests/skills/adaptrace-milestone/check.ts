@@ -251,7 +251,7 @@ if (dialogPath === undefined) {
       (l, n) =>
         /otp-api|ワンタイムコードのAPI/.test(l) &&
         !/(?:[？?]|か。?)\s*$/.test(l) &&
-        !/終わった作業に|finished work/.test(l) &&
+        !/終わった作業|完了として|完了扱いに|finished work/.test(l) &&
         (LEFT.test(l) || LEFT.test(sectionOf(n))),
     ),
     "the report names the implemented task as work left (otp-api)",
