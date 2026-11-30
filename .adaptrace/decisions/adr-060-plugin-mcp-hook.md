@@ -2,7 +2,7 @@
 type: Decision
 title: Claude Codeのプラグインに、MCPサーバーと、書いた後に検証するhookを含める
 state: accepted
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T19:56:45+09:00 }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T20:01:59+09:00 }
 depends_on:
   - /decisions/adr-037-plugin.md
   - /decisions/adr-057-validate-strict.md
@@ -19,7 +19,7 @@ depends_on:
 - `adaptrace mcp` は、バンドルのディレクトリがなくても起動する。ツールを呼ぶと、探したディレクトリの絶対パスを示し、別の場所ならパスを指定するか、`adaptrace init` で作るよう示すエラーを返す
 - プラグインの `hooks/hooks.json` に、hookを置く。スクリプトは `hooks/adaptrace-check.sh`
   - ファイルを書きうるツール（`Write`、`Edit`、`MultiEdit`、`NotebookEdit`、`Bash`、MCPのツール）の前（`PreToolUse`）に、プロジェクトの `.adaptrace/` にあるファイルの一覧と内容のチェックサムを、ツールの呼び出しごとに記録する。後（`PostToolUse` と、失敗したときの `PostToolUseFailure`）に、チェックサムが変わっていれば、`adaptrace validate .adaptrace --strict` を実行する
-  - 限界：ツールの実行中に利用者が変えた内容も、そのツールの変更として扱う。バックグラウンドで実行したコマンドの書き込みは検出できない。ツールを呼ぶたびにバンドルのファイルを読むので、文書が多いと時間がかかる
+  - 限界：ツールの実行中に利用者が変更した内容も、そのツールの変更として扱う。バックグラウンドで実行したコマンドの書き込みは検出できない。ツールを呼ぶたびにバンドルのファイルを読むので、文書が多いと時間がかかる
   - `adaptrace` がないか検証に失敗したときは、Claude Codeには伝えず、セッションごとに1回、利用者に表示する（`systemMessage`）
   - ファイルの更新日時では比べない。ファイルシステムによっては精度が粗く、書き込みを見逃すためである
   - ツールの入力（パスやコマンド）から書き込みを推測しない。`cd` した後の書き込み、heredoc、シンボリックリンクを含むパス、Windowsのパスなど、推測では漏れや誤りが出るためである。読むだけのコマンドでは、ファイルが変わらないので実行しない

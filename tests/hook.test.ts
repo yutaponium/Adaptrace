@@ -138,6 +138,18 @@ test("a change in the same instant as the mark is still seen", async () => {
   }
 });
 
+test("a change is checked once, even when calls at the same time see it", async () => {
+  const root = await project("tests/fixtures/strict");
+  const touch = () =>
+    appendFile(join(root, ".adaptrace", "tasks", "no-owner.md"), "\n");
+  expect((await call(root, touch)).code).toBe(2);
+  // Another call that saw the same change: already checked.
+  const again = await call(root, nothing, {}, async (mark) => {
+    await writeFile(mark, "before the change");
+  });
+  expect(again.code).toBe(0);
+});
+
 test("a bundle without problems passes", async () => {
   const root = await project("tests/fixtures/strict");
   for (const name of ["no-owner", "quoted"]) {
