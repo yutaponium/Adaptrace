@@ -620,7 +620,7 @@ export function createServer(options: McpOptions): McpServer {
     {
       title: "Propose a new document",
       description:
-        "Draft a new concept document. Returns its content, a diff, the validate issues it would have, and missingRecommended: the keys recommended for its type that it lacks (e.g. state and owner for a Task; occurred_at, channel and participants for a Communication). Ask the user for those rather than guessing. For the basis of a Requirement, Decision or Acceptance, ask for the documents in the bundle (derived_from, depends_on) or the material outside it, such as an RFP or a proposal (sources); if the user says there is none, set derived_from to null. Nothing is written: apply the content yourself after review.",
+        "Draft a new concept document. Returns its content, a diff, the validate issues it would have, and missingRecommended: the keys recommended for its type that it lacks (e.g. state and owner for a Task; occurred_at, channel and participants for a Communication). Ask the user for those rather than guessing. For the basis of a Requirement, Decision or Acceptance, ask for the documents in the bundle (derived_from, depends_on) or the material outside it, such as an RFP or a proposal (sources, a list of mappings such as [{title: 'RFP v2'}] or [{resource: '../rfp.pdf'}]); if the user says there is none, set derived_from to null. Nothing is written: apply the content yourself after review.",
       inputSchema: {
         path: z
           .string()

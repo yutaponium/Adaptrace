@@ -21,7 +21,7 @@
 
 ### Changed
 
-- `adaptrace extract --write` と `adaptrace meeting --write`：案や下書きによってバンドルに `validate` のエラーが出る場合は、書き込まないようにした。これまでは、エラーのある案も書き込んでいた。`new` と `supersede` にそろえた
+- `adaptrace extract --write` と `adaptrace meeting --write`：案や下書きによってバンドルに `validate` のエラーが出る場合は、書き込まないようにした。これまでは、エラーのある案も書き込んでいた。`new` と `supersede` にそろえた。`meeting` は、`--write` を付けないときも、下書きによってエラーが出れば終了コード1にし、ほかの文書に出るエラーも下書きの問題として示す
 - MCPの `sync_plan`：Backlog.mdのディレクトリがなければ、エラーを返すようにした。これまでは、すべてのTaskを書き出す計画を返していた
 - `adaptrace validate`：日付だけの `occurred_at` は「時刻がない」と示し、`--strict` でも終了コードを変えないようにした（ADR-062）。`sources` がマッピングのリストでなければ、`invalid-sources` として警告するようにした。文字列のリストやリストでない `sources` は、根拠の推奨キーに数えない。`adaptrace new --set sources=<値>` は、マッピングのリストとして書く。パスかURLなら `resource`、それ以外は `title` にする
 - `adaptrace mcp`：バンドルのディレクトリがなくても起動するようにした（ADR-060）。ツールを呼ぶと、`adaptrace init` で作るよう示すエラーを返す。これまでは、起動時に使い方の誤り（終了コード2）になっていた

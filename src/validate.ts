@@ -8,6 +8,7 @@ import {
   SHA256,
 } from "./resource";
 import { DATETIME, LIFECYCLE_STATUSES, OKF_VERSION } from "./schema";
+import { realDay } from "./list";
 import { canonical, suggestKey, suggestType } from "./spelling";
 
 export type Severity = "error" | "warning";
@@ -179,12 +180,8 @@ function checkConcept(concept: Concept, issues: Issue[]) {
 }
 
 // A real day in YYYY-MM-DD, not 2026-13-45 or 2026-02-30.
-export function isCalendarDate(text: string): boolean {
-  if (!ISO_DATE.test(text)) return false;
-  const day = new Date(`${text}T00:00:00Z`);
-  return (
-    !Number.isNaN(day.getTime()) && day.toISOString().slice(0, 10) === text
-  );
+function isCalendarDate(text: string): boolean {
+  return ISO_DATE.test(text) && realDay(text);
 }
 
 function escapeRegExp(text: string): string {

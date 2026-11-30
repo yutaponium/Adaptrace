@@ -237,7 +237,7 @@ Lists documents that match any of the following. The exit code is 0 even if old 
 
 - The last update is older than a direct target of `depends_on`, `derived_from` or `satisfies` (check indirect effects with `impact`)
 - The local file that `resource` or `sources[].resource` points to differs from the recorded SHA-256, or nothing is recorded ("Non-Markdown files" below)
-- `stale_after` has passed. A date alone counts from 00:00 UTC of that day. `validate` warns to write a time and a UTC offset. A datetime without a UTC offset, or a day that does not exist, is not used, so that the result does not depend on the machine
+- `stale_after` has passed. A value in a form `validate` warns about (a date alone, a datetime without a UTC offset) is still used if it reads as a time, so that a review date is not dropped silently. A date alone counts from 00:00 UTC, and a datetime without an offset is read in the machine's time zone, so the result may differ between machines. Write a time and a UTC offset, as `validate` asks
 
 Documents with `status: deprecated` are excluded, both as old documents and as newer targets.
 If the same target is pointed to by several keys, the reasons are merged into one.

@@ -288,7 +288,7 @@ test("addVerified: a verified example in the body, other indents, unreadable YAM
   ).toBeNull();
 });
 
-test("stale uses stale_after with an offset or a real day, nothing that depends on the machine", async () => {
+test("stale keeps any stale_after that reads as a time, so a review date is not dropped", async () => {
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-after-"));
   try {
     const doc = (name: string, after: string) =>
@@ -308,9 +308,12 @@ test("stale uses stale_after with an offset or a real day, nothing that depends 
       lastUpdated(bundle),
       new Date("2026-06-01T00:00:00Z"),
     );
+    // validate warns about all but offset.md; stale still uses them.
     expect(report.stale.map((d) => d.path).sort()).toEqual([
       "day.md",
+      "local.md",
       "offset.md",
+      "unreal.md",
     ]);
   } finally {
     await rm(dir, { recursive: true, force: true });

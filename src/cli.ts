@@ -194,7 +194,8 @@ Options:
                       new: the type of the new document
   --set <key=value>   new: a frontmatter key; a key given more than once becomes a list;
                       derived_from=null or depends_on=null records that there is none;
-                      sources=<path or URL> is a resource, any other value a title
+                      sources=<value> is a resource when it starts with ./ or ../
+                      or is a scheme:// URI, and a title otherwise
   --body-file <file>  new: the body ('-' reads stdin; default a heading with the title)
   --milestone <doc>   coverage: only the requirements and work in the scope of this Milestone
   --done <states>     coverage: comma-separated state values that mean a Task or a Milestone is done, in
@@ -1263,7 +1264,12 @@ export async function run(args: string[]): Promise<number> {
               { path: draft.path, before: "", text: draft.text },
             ])
           : undefined;
-      const proposal = proposed?.proposals[0];
+      // The draft shows every new issue, also those reported on another
+      // document (a cycle), as new does.
+      const proposal = proposed?.proposals[0] && {
+        ...proposed.proposals[0],
+        newIssues: proposed.newIssues,
+      };
       // A taken path stopped --write above; a preview only shows it.
       let writeError: string | null = null;
       // As new, supersede and extract: a draft with errors is not written.
