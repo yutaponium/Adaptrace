@@ -1,0 +1,205 @@
+# AIエージェントに文書を作らせる
+
+日本語 | [English](agents.en.md)
+
+Claude Code、Codex、AntigravityなどのAIエージェントに、Adaptraceの文書を作らせるときの設定を説明します。
+
+エージェントは、Adaptraceのコマンドを使わずに、仕様を読んでファイルを直接書くことがあります。このとき、フロントマターのキーが欠けたり、綴りを間違えたりすることがあります。
+指示だけでは、これを完全には防げません。そこで、次の3段で備えます。
+
+1. 指示：文書を作るときは、Adaptraceのコマンドを使うようにエージェントに指示する
+2. hook：エージェントがファイルを書いた直後に検証し、問題があればエージェントに修正させる
+3. コミットとCI：コミットとPRで検証し、問題のある文書を取り込まない
+
+どの段でも、`adaptrace validate --strict` を使います。`--strict` を付けると、通常の検証に加えて、型ごとの推奨キーがないことも警告します。警告が1件でもあれば、終了コードは1です（[スキーマの仕様](../spec/schema.md#検証adaptrace-validate)）。下書き（`status: draft`）と廃止した文書（`status: deprecated`）の推奨キーは調べません。
+
+- `validate --strict` は、v1.1.0の次のリリースから使えます
+- このガイドでは、バンドルをリポジトリのルートの `.adaptrace/` に置き、`adaptrace` コマンドをインストールしてあるものとします。インストールの方法は、[既存のリポジトリに導入するガイド](adoption.md#1-adaptraceを使えるようにする) にあります
+- 既存のバンドルでは、先に `adaptrace validate .adaptrace --strict` を一度実行してください。警告が残っていると、hookがエージェントの作業のたびに止めます。すぐに修正できない場合は、hookとCIで `--strict` を外し、`adaptrace validate .adaptrace` を使います
+
+## 1. エージェントに指示する
+
+利用者のリポジトリの `AGENTS.md` に、次の指示を追加します。Claude Codeでは `CLAUDE.md` に書くか、`CLAUDE.md` から `@AGENTS.md` で読み込みます。
+
+```markdown
+## 要件と判断の文書（Adaptrace）
+
+- 要件、判断、タスク、リスクなどの文書は `.adaptrace/` にある（Adaptraceのバンドル）
+- 新しい文書は、ファイルを直接書かずに作る。MCPの `propose_document` が使えれば、それを使う。使えなければ `adaptrace new <パス> --type <型> --title <タイトル> --set key=value` で内容を確認し、`--write` を付けて作る
+- 既存の文書は、MCPの `propose_update` で更新案を作る。適用は人が決める
+- `.adaptrace/` のファイルを直接書いたり編集したりしたら、`adaptrace validate .adaptrace --strict` を実行し、出た問題を修正する
+```
+
+MCPサーバーを登録すると、エージェントは `propose_document` を使えるようになります。登録の方法は、[既存のリポジトリに導入するガイドの「AIエージェントから使う」](adoption.md#aiエージェントから使う) にあります。
+
+## 2. ファイルを書いた直後に検証する（hook）
+
+hookは、エージェントが操作をした後に、決めたコマンドを自動で実行する仕組みです。
+ここでは、エージェントが `.adaptrace/` のファイルを書いた後に `validate --strict` を実行し、問題があればその内容をエージェントに伝えます。エージェントは、その内容を見て修正します。
+
+書き込み自体は止めません。本文の編集は正当な操作です。また、書き込みを拒否すると、エージェントがシェルのコマンドで書き込んで回避することがあります。
+
+### 共通のスクリプト
+
+Claude CodeとCodexで使うスクリプトです。利用者のリポジトリに `scripts/adaptrace-check.sh` として置きます。
+
+```sh
+#!/bin/sh
+# Run by an agent's hook after a tool call. Checks the bundle when the
+# call touched .adaptrace/, and reports problems to the agent (exit 2).
+input=$(cat)
+case "$input" in
+  *.adaptrace/*) ;;
+  *) exit 0 ;;
+esac
+cd "$(git rev-parse --show-toplevel)" || exit 0
+if ! out=$(adaptrace validate .adaptrace --strict 2>&1); then
+  printf 'adaptrace validate --strict found problems in .adaptrace/. Fix them:\n%s\n' "$out" >&2
+  exit 2
+fi
+```
+
+- hookは、ツールの入力をJSONで標準入力に渡します。スクリプトは、その中に `.adaptrace/` があるときだけ検証します
+- 終了コード2で、標準エラー出力の内容がエージェントに伝わります。Claude CodeとCodexで同じ動作です
+- シェルのコマンド（`Bash`）も対象にすると、エージェントが `cat > .adaptrace/...` のように書いた場合も検証できます。`.adaptrace/` を読むだけのコマンドでも検証が実行されますが、問題がなければ何も伝えません
+
+### Claude Code
+
+`.claude/settings.json` に追加します（[Hooks reference](https://code.claude.com/docs/en/hooks)）。
+
+```json
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"$CLAUDE_PROJECT_DIR\"/scripts/adaptrace-check.sh"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+### Codex
+
+`.codex/hooks.json` に追加します（[Hooks](https://developers.openai.com/codex/hooks)）。
+
+```json
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "^(apply_patch|Bash)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"$(git rev-parse --show-toplevel)\"/scripts/adaptrace-check.sh",
+            "timeout": 60,
+            "statusMessage": "adaptrace validate"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+- Codexは、ファイルの編集を `apply_patch` で行います。matcherには `Edit` や `Write` とも書けます。標準入力の `tool_input.command` にパッチの本文が入り、編集したファイルのパスもそこに含まれます
+- プロジェクトの `.codex/hooks.json` は、プロジェクトを信頼（trust）した場合だけ読み込まれます。また、新しいhookと変更したhookは、`/hooks` で確認して信頼するまで実行されません
+- 終了コード2のとき、Codexはツールの結果を標準エラー出力の内容に置き換えて、エージェントの処理を続けます
+
+### Antigravity
+
+`.agents/hooks.json` に追加します（[Hooks](https://antigravity.google/docs/hooks)）。Antigravityの公式ドキュメントでは、`PostToolUse` の出力は空のJSON（`{}`）だけです。hookの結果をエージェントに伝える方法は書かれていません。
+そこで、エージェントが作業を終えようとしたとき（`Stop`）に検証します。問題があれば、`decision: "continue"` で作業を続けさせ、`reason` で問題を伝えます。
+
+```json
+{
+  "adaptrace-validate": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "sh scripts/adaptrace-stop.sh",
+        "timeout": 60
+      }
+    ]
+  }
+}
+```
+
+`scripts/adaptrace-stop.sh` です。[jq](https://jqlang.org/) を使います。
+
+```sh
+#!/bin/sh
+# Run by Antigravity's Stop hook. When the bundle has problems, keeps the
+# agent working and tells it what to fix. Gives up when the same problems
+# come back, so that the agent is not kept in a loop.
+input=$(cat)
+root=$(printf '%s' "$input" | jq -r '.workspacePaths[0] // empty')
+cd "${root:-.}" || { echo '{"decision":"stop"}'; exit 0; }
+last=.agents/.adaptrace-validate-last
+if out=$(adaptrace validate .adaptrace --strict 2>&1); then
+  rm -f "$last"
+  echo '{"decision":"stop"}'
+  exit 0
+fi
+if [ -f "$last" ] && [ "$(cat "$last")" = "$out" ]; then
+  echo '{"decision":"stop"}'
+  exit 0
+fi
+printf '%s' "$out" > "$last"
+jq -n --arg out "$out" \
+  '{decision: "continue", reason: ("adaptrace validate --strict found problems in .adaptrace/. Fix them:\n" + $out)}'
+```
+
+- `decision` が `continue` 以外なら、エージェントは作業を終えます
+- 同じ問題が2回続いたら、エージェントが修正できないものとみなして、作業を終えさせます。`.agents/.adaptrace-validate-last` は `.gitignore` に追加してください
+- この設定は、公式ドキュメントの記述から組み立てたもので、Antigravityでの動作は確認していません。IDEで `Stop` と `PostToolUse` のhookが実行されないという報告もあります。CLI（`agy`）では、`/hooks` で読み込まれたhookを確認できます
+- Antigravity CLIは、Gemini CLIの `settings.json` のhook（`AfterTool`）を読み込みません
+
+## 3. コミットとCIで検証する
+
+hookを設定していないエージェントや、人が直接編集した文書にも効く、最後の確認です。
+
+### pre-commit
+
+[pre-commit](https://pre-commit.com/) を使っている場合は、`.pre-commit-config.yaml` に追加します。`.adaptrace/` のファイルをコミットするときだけ実行します。
+
+```yaml
+repos:
+  - repo: local
+    hooks:
+      - id: adaptrace-validate
+        name: adaptrace validate --strict
+        entry: adaptrace validate .adaptrace --strict
+        language: system
+        files: ^\.adaptrace/
+        pass_filenames: false
+```
+
+### CI
+
+GitHub Actionsの例です。`<バージョン>` には、使うバージョンのタグを書きます。
+
+```yaml
+name: adaptrace
+on: [pull_request]
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # validate reads each document's last commit (stale-generated).
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@v2
+      - run: bun add -g github:yutaponium/Adaptrace#<バージョン>
+      - run: adaptrace validate .adaptrace --strict
+```
+
+`--strict` では、本文を変えたのに `generated` を変えていない文書（`stale-generated`）も、失敗になります。そのため、gitの履歴をすべて取得します（`fetch-depth: 0`）。

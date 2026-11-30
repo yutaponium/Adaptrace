@@ -82,6 +82,8 @@ Adaptraceのバンドルは、[OKF 0.2](https://github.com/GoogleCloudPlatform/k
 
 終了コードは、問題がないか警告だけなら0、エラーがあれば1、コマンドや引数の誤りなら2です。
 
+`--strict` を付けると、型の推奨キーの不足も `missing-recommended` の警告として示し、警告が1件でもあれば終了コードを1にします（[ADR-057](../../.adaptrace/decisions/adr-057-validate-strict.md)）。調べるのは、`status: draft` と `status: deprecated` でない文書だけです。エージェントがファイルを直接書いた後の確認や、CIでの検査に使います。MCPの `validate` では、`strict: true` で同じ警告を返します。
+
 本文のリンクは、概念の文書に加えて、`index.md` と `log.md` のものも確認します。
 読むのは、`[text](target)` の形のリンクと、参照形式のリンク（`[text][1]`、`[text][]`、`[text]`）です。参照形式のリンクは、定義（`[1]: target`）のリンク先を、リンクを使った行で確認します。リンク先に空白がある場合は、`<...>` で囲みます（`[text](<my file.md>)`）。リンク先には、1段の括弧を含められます（`[text](guide_(v2).md)`）。脚注（`[^1]`）とタスクリストのチェックボックス（`- [x]`）は、リンクとして扱いません。リスト項目にある定義、インデントで書いたコードブロック、複数行にわたるHTMLのコメント、`\]` でエスケープした閉じ括弧は、まだ区別しません。
 
@@ -107,6 +109,7 @@ Adaptraceのバンドルは、[OKF 0.2](https://github.com/GoogleCloudPlatform/k
 | warning | `unlinked-sha256` | SHA-256を記録しているのに、指す値がローカルのファイルとして読めない（`/pm/...` と書いたなど）。追跡されていない |
 | warning | `missing-generated` | `generated.at` も `timestamp` もない。内容の最終更新が分からない（下の「最終更新」）。`verified` だけがある文書と、`generated` に `at` がない文書も含む。`at` の形式が違う文書は、`invalid-datetime` が示す。CLIとMCPの `validate` だけが調べる |
 | warning | `stale-generated` | 本文を変えたのに、`generated` も `verified` も変えていない（下の「更新漏れの検出」）。CLIとMCPの `validate` だけが、gitのリポジトリで調べる |
+| warning | `missing-recommended` | 型の推奨キーがない（下の「推奨キー」）。`--strict` のときだけ調べる |
 | warning | `stale-generated-skipped` | 浅いcloneなので、`stale-generated` を調べなかった。または、gitが比べられなかった文書がある |
 
 ### キーの書き間違い
@@ -674,7 +677,7 @@ stdioのMCPサーバーとして起動します（[ADR-012](../../.adaptrace/dec
 
 新しい文書を作るときに書くべきキーを、型ごとに決めています（[ADR-049](../../.adaptrace/decisions/adr-049-recommended-keys.md)）。
 `propose_document` は、ないキーを `missingRecommended` に、コード `missing-recommended` の警告として返します。`adaptrace new` も、同じ警告を示します。
-`validate` は調べません。既存の文書に警告を増やさず、記録するときの漏れを防ぐためです。
+`validate` は、既定では調べません。既存の文書に警告を増やさず、記録するときの漏れを防ぐためです。`validate --strict` は、`status: draft` と `status: deprecated` でない文書を調べます（[ADR-057](../../.adaptrace/decisions/adr-057-validate-strict.md)）。
 表で「か」「のどれか」でつないだキーは、どれか1つがあればよいです。読点で区切ったキーは、すべて必要です。型の大文字・小文字と区切りの違い（`task`、`change-request`）は区別しません。空の文字列と空のリストは、ないものとみなします。値の正しさ（`state` の値など）は調べません。
 
 | `type` | 推奨キー |

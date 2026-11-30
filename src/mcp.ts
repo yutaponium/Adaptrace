@@ -104,10 +104,17 @@ export function createServer(options: McpOptions): McpServer {
     {
       title: "Validate the bundle",
       description:
-        "Check OKF conformance and dependencies (missing targets, cycles, deadlocks) of the whole bundle, and the dates: documents without generated, and bodies changed without a new generated or verified.",
+        "Check OKF conformance and dependencies (missing targets, cycles, deadlocks) of the whole bundle, and the dates: documents without generated, and bodies changed without a new generated or verified. Run it after editing a document by hand. With strict, also report the recommended keys of each type that live documents (not draft or deprecated) lack (missing-recommended).",
+      inputSchema: {
+        strict: z
+          .boolean()
+          .optional()
+          .describe("Also report missing recommended keys"),
+      },
       annotations: READ_ONLY,
     },
-    async () => json(validateAll(await open())),
+    async ({ strict }) =>
+      json(validateAll(await open(), { strict: strict ?? false })),
   );
 
   server.registerTool(

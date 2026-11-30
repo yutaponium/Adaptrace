@@ -4,9 +4,10 @@
 // itself.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Bundle, Concept } from "./bundle";
+import { type Bundle, type Concept, findLine } from "./bundle";
 import { DELIMITER, parseDocument } from "./frontmatter";
 import { git, hasContentDate, verifiedRange } from "./history";
+import { missingRecommended } from "./propose";
 import { DATETIME } from "./schema";
 import { type Issue, validate } from "./validate";
 
@@ -226,10 +227,36 @@ export function dateIssues(bundle: Bundle): Issue[] {
   return [...missingDateIssues(bundle), ...driftIssues(bundle)];
 }
 
-// What the CLI and MCP validate report: the structure, then the dates,
-// in one order by file and line.
-export function validateAll(bundle: Bundle): Issue[] {
-  return [...validate(bundle), ...dateIssues(bundle)].sort(
+// The recommended keys that documents lack, for validate --strict
+// (ADR-057). Drafts and deprecated documents are left out: a draft is
+// still being written (a Meeting before the meeting has no occurred_at),
+// and a deprecated one is no longer kept up to date.
+export function recommendedIssues(bundle: Bundle): Issue[] {
+  return [...bundle.concepts.values()]
+    .filter(
+      (c) =>
+        c.frontmatter.status !== "draft" &&
+        c.frontmatter.status !== "deprecated",
+    )
+    .flatMap((c) =>
+      missingRecommended(c.path, c.frontmatter, false).map((i) => ({
+        ...i,
+        line: findLine(c, /^type\s*:/),
+      })),
+    );
+}
+
+// What the CLI and MCP validate report: the structure, then the dates
+// (and with strict, the recommended keys), in one order by file and line.
+export function validateAll(
+  bundle: Bundle,
+  options: { strict?: boolean } = {},
+): Issue[] {
+  return [
+    ...validate(bundle),
+    ...dateIssues(bundle),
+    ...(options.strict ? recommendedIssues(bundle) : []),
+  ].sort(
     // By code point, not locale: the same order on every machine.
     (a, b) =>
       (a.file < b.file ? -1 : a.file > b.file ? 1 : 0) ||

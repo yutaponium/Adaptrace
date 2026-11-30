@@ -305,6 +305,7 @@ Documents older than the changed document are marked `needs review`.
 
 How to bring Adaptrace into an existing repository is in [docs/guide/adoption.en.md](docs/guide/adoption.en.md).
 How to use it for project management is in [docs/guide/project-management.en.md](docs/guide/project-management.en.md).
+How to set things up when AI agents write documents is in [docs/guide/agents.en.md](docs/guide/agents.en.md).
 It covers estimating the impact of change requests, regular status checks, replacing decisions and more.
 
 ## Adding the MCP server to a coding agent

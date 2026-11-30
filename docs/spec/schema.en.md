@@ -84,6 +84,8 @@ The value is one path or a list of paths. Every key points from "the document th
 
 The exit code is 0 when there are no problems or only warnings, 1 when there are errors, and 2 for a wrong command or argument.
 
+With `--strict`, it also reports the recommended keys of each type that a document lacks, as `missing-recommended` warnings, and exits 1 on any warning ([ADR-057](../../.adaptrace/decisions/adr-057-validate-strict.md)). Only documents that are not `status: draft` or `status: deprecated` are checked. Use it to check files an agent wrote directly, and in CI. The MCP `validate` returns the same warnings with `strict: true`.
+
 Body links are checked in `index.md` and `log.md` as well as in concept documents.
 It reads links of the form `[text](target)` and reference-style links (`[text][1]`, `[text][]`, `[text]`). For a reference-style link, the target of its definition (`[1]: target`) is checked on the line where the link is used. A target that contains spaces is enclosed in `<...>` (`[text](<my file.md>)`). A target may contain one level of balanced parentheses (`[text](guide_(v2).md)`). Footnotes (`[^1]`) and task list checkboxes (`- [x]`) are not treated as links. Definitions inside list items, indented code blocks, and HTML comments that span several lines, and closing brackets escaped as `\]` are not yet distinguished.
 
@@ -109,6 +111,7 @@ It reads links of the form `[text](target)` and reference-style links (`[text][1
 | warning | `unlinked-sha256` | A SHA-256 is recorded, but the value it belongs to cannot be read as a local file (for example, it was written as `/pm/...`). It is not tracked |
 | warning | `missing-generated` | Neither `generated.at` nor `timestamp` exists. The last update of the content is unknown ("Last update" below). This includes documents with only `verified`, and documents whose `generated` has no `at`. A document with a wrongly formatted `at` is reported by `invalid-datetime`. Only `validate` in the CLI and MCP checks this |
 | warning | `stale-generated` | The body changed, but neither `generated` nor `verified` changed ("Detecting missed updates" below). Only `validate` in the CLI and MCP checks this, in a git repository |
+| warning | `missing-recommended` | A recommended key of the type is missing (see "Recommended keys" below). Checked only with `--strict` |
 | warning | `stale-generated-skipped` | `stale-generated` was not checked because the clone is shallow. Or git could not compare some documents |
 
 ### Misspelled keys
@@ -676,7 +679,7 @@ The diff also shows whether there is a trailing newline (`\ No newline at end of
 
 Each type has keys that a new document should have ([ADR-049](../../.adaptrace/decisions/adr-049-recommended-keys.md)).
 `propose_document` returns the missing ones in `missingRecommended`, as warnings with the code `missing-recommended`. `adaptrace new` shows the same warnings.
-`validate` does not check them. This keeps existing documents free of new warnings, and catches gaps when a record is made.
+`validate` does not check them by default. This keeps existing documents free of new warnings, and catches gaps when a record is made. `validate --strict` checks documents that are not `status: draft` or `status: deprecated` ([ADR-057](../../.adaptrace/decisions/adr-057-validate-strict.md)).
 Keys joined by "or" or "one of" are alternatives: one of them is enough. Keys separated by commas are all needed. Case and separators in the type (`task`, `change-request`) do not matter. An empty string or an empty list counts as missing. The values (such as the `state` value) are not checked.
 
 | `type` | Recommended keys |

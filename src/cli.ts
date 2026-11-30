@@ -112,7 +112,8 @@ Commands:
   init [bundle]       Create a bundle (index.md, log.md, a folder per type); never overwrites
   validate [bundle]   Check OKF conformance and dependencies (default bundle: ${DEFAULT_BUNDLE}),
                       and dates: documents without generated, bodies changed without a
-                      new generated or verified (in git)
+                      new generated or verified (in git); --strict also checks the
+                      recommended keys of each type and fails on warnings
   migrate-dates [bundle]
                       Once, for a bundle dated by git: write each undated document's last
                       commit date into generated (shows the plan; --write applies)
@@ -179,6 +180,9 @@ Options:
                       supersede: write the changes
   --resolve <side>    sync: settle conflicts with adaptrace | backlog; or <task>=<side> for
                       one linked task (a bundle path or a Backlog.md id), one side per task
+  --strict            validate: also report the recommended keys of each type that live
+                      documents (not draft or deprecated) lack, and exit 1 on any
+                      warning, not only on errors
   --references        graph: include body links as untyped edges
   --link-base <url>   board, estimate, progress, list, conflicts, meeting, coverage --format markdown: link titles to <url> + path
   --request <doc>     estimate: the change request, given to the LLM as the reason; without
@@ -405,6 +409,7 @@ export async function run(args: string[]): Promise<number> {
         date: { type: "string" },
         name: { type: "string" },
         references: { type: "boolean" },
+        strict: { type: "boolean" },
         bundle: { type: "string" },
         backlog: { type: "string" },
         direction: { type: "string" },
@@ -504,6 +509,9 @@ export async function run(args: string[]): Promise<number> {
         }
       }
     }
+    if (command !== "validate" && values.strict !== undefined) {
+      throw new UsageError("--strict is only for validate");
+    }
     if (command !== "supersede" && values.at !== undefined) {
       throw new UsageError("--at is only for supersede");
     }
@@ -519,14 +527,16 @@ export async function run(args: string[]): Promise<number> {
       const format = pickFormat(values.format, ["text", "json"]);
       const bundle = await openBundle(bundleDir);
       // The structure, then the dates (missing, or not updated with the
-      // content), which need git (ADR-029).
-      const issues = validateAll(bundle);
+      // content), which need git (ADR-029). With --strict, the recommended
+      // keys too, and a warning fails (ADR-057).
+      const strict = values.strict ?? false;
+      const issues = validateAll(bundle, { strict });
       console.log(
         format === "json"
           ? JSON.stringify(issues, null, 2)
           : formatIssues(issues, bundle),
       );
-      return issues.some((i) => i.severity === "error") ? 1 : 0;
+      return issues.some((i) => strict || i.severity === "error") ? 1 : 0;
     }
     if (command === "graph") {
       const format = pickFormat(values.format, ["mermaid", "json"]);

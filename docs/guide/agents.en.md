@@ -1,0 +1,205 @@
+# Having AI agents write documents
+
+[日本語](agents.md) | English
+
+This guide explains how to set things up when AI agents such as Claude Code, Codex and Antigravity write Adaptrace documents.
+
+Agents sometimes read the specification and write the files directly, without Adaptrace's commands. Keys in the frontmatter may then be missing or misspelled.
+Instructions alone cannot fully prevent this. So prepare in three layers:
+
+1. Instructions: tell the agent to use Adaptrace's commands to make documents
+2. Hooks: check the bundle right after the agent writes a file, and have the agent fix any problems
+3. Commits and CI: check on commit and in pull requests, so that documents with problems are not merged
+
+Each layer uses `adaptrace validate --strict`. With `--strict`, it also warns about the recommended keys of each type that a document lacks. It exits 1 on any warning ([the schema specification](../spec/schema.en.md#validation-adaptrace-validate)). The recommended keys of drafts (`status: draft`) and deprecated documents (`status: deprecated`) are not checked.
+
+- `validate --strict` is available from the release after v1.1.0
+- This guide assumes that the bundle is `.adaptrace/` at the root of the repository and that the `adaptrace` command is installed. How to install it is in [the adoption guide](adoption.en.md#1-get-adaptrace-ready-to-use)
+- In an existing bundle, run `adaptrace validate .adaptrace --strict` once first. While warnings remain, the hooks stop the agent at every step. If you cannot fix them right away, drop `--strict` in the hooks and CI and use `adaptrace validate .adaptrace`
+
+## 1. Instruct the agent
+
+Add the following to `AGENTS.md` in your repository. For Claude Code, write it in `CLAUDE.md`, or import it from `CLAUDE.md` with `@AGENTS.md`.
+
+```markdown
+## Requirement and decision documents (Adaptrace)
+
+- Requirements, decisions, tasks, risks and other documents are in `.adaptrace/` (an Adaptrace bundle)
+- Do not write new documents as files directly. Use the MCP tool `propose_document` if it is available. Otherwise, check the content with `adaptrace new <path> --type <type> --title <title> --set key=value`, then create it with `--write`
+- For existing documents, make a proposed update with the MCP tool `propose_update`. A person decides whether to apply it
+- After writing or editing a file in `.adaptrace/` directly, run `adaptrace validate .adaptrace --strict` and fix the problems it reports
+```
+
+With the MCP server registered, the agent can use `propose_document`. How to register it is in ["Use it from AI agents" in the adoption guide](adoption.en.md#use-it-from-ai-agents).
+
+## 2. Check right after a file is written (hooks)
+
+A hook runs a command automatically after the agent does something.
+Here, after the agent writes a file in `.adaptrace/`, the hook runs `validate --strict` and tells the agent about any problems. The agent reads them and fixes the documents.
+
+The write itself is not blocked. Editing the body is a legitimate operation. Also, when a write is refused, an agent may get around it by writing with a shell command.
+
+### The shared script
+
+A script for Claude Code and Codex. Put it in your repository as `scripts/adaptrace-check.sh`.
+
+```sh
+#!/bin/sh
+# Run by an agent's hook after a tool call. Checks the bundle when the
+# call touched .adaptrace/, and reports problems to the agent (exit 2).
+input=$(cat)
+case "$input" in
+  *.adaptrace/*) ;;
+  *) exit 0 ;;
+esac
+cd "$(git rev-parse --show-toplevel)" || exit 0
+if ! out=$(adaptrace validate .adaptrace --strict 2>&1); then
+  printf 'adaptrace validate --strict found problems in .adaptrace/. Fix them:\n%s\n' "$out" >&2
+  exit 2
+fi
+```
+
+- The hook passes the tool's input as JSON on standard input. The script checks the bundle only when `.adaptrace/` appears in it
+- With exit code 2, the standard error output reaches the agent. Claude Code and Codex behave the same way here
+- Including shell commands (`Bash`) also catches an agent that writes with `cat > .adaptrace/...`. A command that only reads `.adaptrace/` runs the check too, but nothing is reported when there are no problems
+
+### Claude Code
+
+Add this to `.claude/settings.json` ([Hooks reference](https://code.claude.com/docs/en/hooks)).
+
+```json
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"$CLAUDE_PROJECT_DIR\"/scripts/adaptrace-check.sh"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+### Codex
+
+Add this to `.codex/hooks.json` ([Hooks](https://developers.openai.com/codex/hooks)).
+
+```json
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "^(apply_patch|Bash)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"$(git rev-parse --show-toplevel)\"/scripts/adaptrace-check.sh",
+            "timeout": 60,
+            "statusMessage": "adaptrace validate"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+- Codex edits files with `apply_patch`. The matcher can also say `Edit` or `Write`. The patch text is in `tool_input.command` on standard input, and it includes the paths of the edited files
+- The project's `.codex/hooks.json` is loaded only when the project is trusted. New and changed hooks do not run until you review and trust them with `/hooks`
+- With exit code 2, Codex replaces the tool result with the standard error output and continues the agent
+
+### Antigravity
+
+Add this to `.agents/hooks.json` ([Hooks](https://antigravity.google/docs/hooks)). In Antigravity's documentation, the output of `PostToolUse` is only an empty JSON object (`{}`). It does not describe a way to pass a hook's result to the agent.
+So check when the agent is about to finish (`Stop`). When there are problems, keep the agent working with `decision: "continue"`, and tell it the problems in `reason`.
+
+```json
+{
+  "adaptrace-validate": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "sh scripts/adaptrace-stop.sh",
+        "timeout": 60
+      }
+    ]
+  }
+}
+```
+
+`scripts/adaptrace-stop.sh`. It uses [jq](https://jqlang.org/).
+
+```sh
+#!/bin/sh
+# Run by Antigravity's Stop hook. When the bundle has problems, keeps the
+# agent working and tells it what to fix. Gives up when the same problems
+# come back, so that the agent is not kept in a loop.
+input=$(cat)
+root=$(printf '%s' "$input" | jq -r '.workspacePaths[0] // empty')
+cd "${root:-.}" || { echo '{"decision":"stop"}'; exit 0; }
+last=.agents/.adaptrace-validate-last
+if out=$(adaptrace validate .adaptrace --strict 2>&1); then
+  rm -f "$last"
+  echo '{"decision":"stop"}'
+  exit 0
+fi
+if [ -f "$last" ] && [ "$(cat "$last")" = "$out" ]; then
+  echo '{"decision":"stop"}'
+  exit 0
+fi
+printf '%s' "$out" > "$last"
+jq -n --arg out "$out" \
+  '{decision: "continue", reason: ("adaptrace validate --strict found problems in .adaptrace/. Fix them:\n" + $out)}'
+```
+
+- With any `decision` other than `continue`, the agent finishes
+- When the same problems come back twice in a row, the script takes it that the agent cannot fix them and lets it finish. Add `.agents/.adaptrace-validate-last` to `.gitignore`
+- This setup is put together from the documentation and has not been tried in Antigravity. There are also reports that `Stop` and `PostToolUse` hooks do not run in the IDE. In the CLI (`agy`), `/hooks` shows the hooks that were loaded
+- The Antigravity CLI does not load the hooks in Gemini CLI's `settings.json` (`AfterTool`)
+
+## 3. Check on commit and in CI
+
+The last check. It also covers agents without hooks and documents that people edit directly.
+
+### pre-commit
+
+If you use [pre-commit](https://pre-commit.com/), add this to `.pre-commit-config.yaml`. It runs only when files in `.adaptrace/` are committed.
+
+```yaml
+repos:
+  - repo: local
+    hooks:
+      - id: adaptrace-validate
+        name: adaptrace validate --strict
+        entry: adaptrace validate .adaptrace --strict
+        language: system
+        files: ^\.adaptrace/
+        pass_filenames: false
+```
+
+### CI
+
+An example for GitHub Actions. Replace `<version>` with the tag of the version you use.
+
+```yaml
+name: adaptrace
+on: [pull_request]
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # validate reads each document's last commit (stale-generated).
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@v2
+      - run: bun add -g github:yutaponium/Adaptrace#<version>
+      - run: adaptrace validate .adaptrace --strict
+```
+
+With `--strict`, a document whose body changed without a new `generated` (`stale-generated`) also fails. So the whole git history is fetched (`fetch-depth: 0`).

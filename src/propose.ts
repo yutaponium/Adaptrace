@@ -89,9 +89,11 @@ function present(value: unknown): boolean {
 // The recommended keys of its type that a new document lacks (ADR-049).
 // Not part of validate: only new documents are checked, so that a record
 // is complete when it is made, without warnings on existing bundles.
+// validate --strict checks existing documents with isNew false (ADR-057).
 export function missingRecommended(
   path: string,
   frontmatter: Record<string, unknown>,
+  isNew = true,
 ): Issue[] {
   const written = frontmatter.type;
   if (typeof written !== "string") return [];
@@ -109,7 +111,7 @@ export function missingRecommended(
       severity: "warning",
       code: "missing-recommended",
       file: path,
-      message: `no ${names}: recommended for a new ${type}`,
+      message: `no ${names}: recommended for ${isNew ? "a new" : "a"} ${type}`,
     });
   }
   return issues;

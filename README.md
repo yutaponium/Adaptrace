@@ -303,6 +303,7 @@ Indirect (1)
 
 既存のリポジトリに導入する手順は、[docs/guide/adoption.md](docs/guide/adoption.md) にまとめています。
 プロジェクトマネジメントでの使い方は、[docs/guide/project-management.md](docs/guide/project-management.md) にまとめています。
+AIエージェントに文書を作らせるときの設定は、[docs/guide/agents.md](docs/guide/agents.md) にまとめています。
 変更要求の影響の見積もり、定例の点検、意思決定の置き換えなどを扱っています。
 
 ## コーディングエージェントへのMCPの追加

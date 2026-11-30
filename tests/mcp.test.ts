@@ -62,6 +62,11 @@ test("lists the read and propose tools, all marked read-only", async () => {
 
 test("read tools return the same data as the CLI", async () => {
   expect((await call("validate")).value).toEqual([]);
+  const strict = (await call("validate", { strict: true })).value;
+  expect(strict.map((i: { code: string }) => i.code)).toEqual([
+    "missing-recommended",
+    "missing-recommended",
+  ]);
   const docs = (await call("list_documents", { type: "Task" })).value;
   expect(docs.map((d: { path: string }) => d.path)).toEqual([
     "tasks/task-042-mfa-login.md",
