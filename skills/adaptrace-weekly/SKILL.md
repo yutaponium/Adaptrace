@@ -51,7 +51,7 @@ Adaptraceのskillに共通の決まり。
 | 調べること | コマンド |
 |---|---|
 | 壊れた依存先、循環、デッドロック、日時の警告 | `adaptrace validate --format json` |
-| 依存先より古い文書、見直し時期（`stale_after`）を過ぎた文書 | `adaptrace stale --format json` |
+| 依存先より古い文書、見直し時期（`stale_after`）を過ぎた文書 | `adaptrace stale --format json [--done <値,...>]` |
 | タスクの `state` ごとの一覧と、待っているタスク | `adaptrace board --format json` |
 | タスクとマイルストーンの期日 | `adaptrace list --type Task --columns state,owner,due --format json`、`adaptrace list --type Milestone --columns state,due --format json` |
 | 変更要求の状況 | `adaptrace list --type "Change Request" --columns state,received_at --format json` |
@@ -62,7 +62,7 @@ Adaptraceのskillに共通の決まり。
 - 終わったタスクは、期日の判断から除く。終わりを表す `state` は、`board` の列の名前から判断する（`done`、`closed`、`completed` など）。迷ったら利用者に尋ねる。`state` のないマイルストーンは、終わっていないものとして扱う
 - 変更要求の `state` は、既存の変更要求で使っている値から判断する。目安は、承認済みが `approved` と `accepted`、反映済みが `implemented`、`closed`、`done`、未決がそれ以外（`submitted` など）、決着して見直しが要らないものが `rejected` と `deferred`
 - `stale --format json` の理由（`reasons[].kind`）は、次の区分に分ける。`older-than-dependency`、`resource-changed`、`resource-unrecorded`、`resource-missing` は「見直しが必要な文書」、`expired` は「見直し時期を過ぎた文書」。`unknown` の文書（最終更新が分からない）は、「バンドルの問題」に入れる
-- `stale` の `done` が `true` の文書は、`state` が完了の値の文書で、終わった作業である（ADR-063）。区分の表では、進行中の文書と分けて「終わった作業：再開が要るかを確認」と示す。完了の値は、手順1の終わったタスクの判断と同じ値を `stale` の `--done` に渡す。既定は `done`、`closed`、`implemented` で、`--done` は既定を置き換える
+- `stale` の `done` が `true` の文書は、`state` が完了の値の文書で、終わった作業である（ADR-063）。区分の表では、進行中の文書と分けて「終わった作業：再開が要るかを確認」と示す。完了の値は、下の「終わったタスク」の判断と同じにする。`board` で完了の値を判断してから `stale` を実行する。値が既定（`done`、`closed`、`implemented`）と同じなら `--done` を付けない。違えば、`--done` にすべての値を並べる。`--done` は既定を置き換える
 - `conflicts --format json` で議題にするのは `pairs`（重なる組）だけ。`unlinked`（起点のない変更要求）は「バンドルの問題」に入れる
 - `progress` は、見直しが終わるまで終了コード1を返す。途中の1は正常である
 - `progress` で「a draft (status: draft)」と示される文書（`--format json` では `draft` が `true`）は、承認されていない文書で、見直しでは片付かない。会議の下書きが変更要求を指していると、その会議の議事録を取り込むまで `to review` に残る。下書きの下流の文書も、下書きを待って `waiting` のまま残る。`progress` は、こうした文書に「waits for a draft」と示す。見直し済みの数は、`progress` の一覧の全件を分母にし、残りのうち下書きと、下書きを待つ文書の件数を添える（例：「3件中1件が見直し済み。残り2件のうち1件は会議の下書き」）。この2つの件数は、`progress` の最後の行（「Left until the drafts are approved or deprecated」）に示される

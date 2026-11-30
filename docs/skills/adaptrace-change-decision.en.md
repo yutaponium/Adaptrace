@@ -101,7 +101,7 @@ Run the following **before writing any document**. A change request whose decisi
 For each change request, show the diff and get approval before writing. The diff shows the lines you change (`state`, `generated`, and `status` for a rejection) and the "判断" heading you add. You may leave out the body that does not change.
 
 - Set `state` to the value decided in step 2
-- For a rejection, also add `status: deprecated` (ADR-063), since a rejected change request is no longer valid. Commands such as `coverage` leave out deprecated documents. Keep the rejected value in `state` as the record of the decision. A deferral is decided later, so do not make it deprecated
+- For a rejection, also add `status: deprecated` (ADR-063), on the line after `state`, since a rejected change request is no longer valid. Commands such as `coverage` leave out deprecated documents. Keep the rejected value in `state` as the record of the decision. A deferral is decided later, so do not make it deprecated
 - To judge a rejected change request (`status: deprecated`) again as approved or deferred, remove the `status` key. Do not write `stable`
 - Add a "判断" (decision) heading at the end of the body. Write the heading in the language of the body (`Decision` for an English body). Write only what you confirmed in step 1. Leave out items you do not know
   - In the first sentence, write when, who and what was decided
@@ -154,6 +154,8 @@ Report the following together. Report in the conversation, not in a file.
   - Two approved change requests: both change the same documents. The review needs to apply both changes together
   - An approved and a deferred change request: when the deferred change request is reconsidered, the documents that overlapped (the starting documents for `sharedTargets`, or the documents in the impact range if only `overlap`) will already have been changed by the approval
   - A pair with a rejected change request: need not be reported
+- That a rejected change request now has `status: deprecated`, so it no longer appears in the default `adaptrace list`. Links such as those in `change-requests/index.md` may stay
+- Any change request found in step 0 whose `state` is a rejected value but has no `status: deprecated` (one not judged this time). Do not change it now; the user decides whether to add it
 - When you re-decided a change request whose review had started as rejected or deferred: the documents noted in step 3.2 that point to it with `derived_from`. People decide whether to undo the changes applied
 - People contact the requesters (`requested_by`) of the rejected or deferred change requests. If the user wants, show a draft message in the conversation
 - Errors and warnings from `validate` that increased since step 0
