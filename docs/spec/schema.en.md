@@ -685,8 +685,8 @@ Keys joined by "or" or "one of" are alternatives: one of them is enough. Keys se
 Write the basis (what a decision or requirement comes from) as follows ([ADR-058](../../.adaptrace/decisions/adr-058-basis-keys.md)).
 
 - A document in the bundle (a hearing `Meeting` or `Communication`, another requirement) is named with `derived_from` or `depends_on`
-- Material outside the bundle (the customer's RFP, your proposal) is named with `sources`. When it names a file, `stale` reports changes to it (see "Non-Markdown files")
-- That there is no basis is written as `derived_from: null` or `depends_on: null`. It counts as the recommended key. `~`, `Null`, `NULL` and the tag `!!null` do too. A key with no value (`derived_from:`) is taken as left out by mistake, and warned about
+- Material outside the bundle (the customer's RFP, your proposal) is named with `sources`. At least one entry needs a `resource` or a `title`. When it names a file, `stale` reports changes to it (see "Non-Markdown files")
+- That there is no basis is written as `derived_from: null` or `depends_on: null`. It counts as the recommended key. `~`, `Null`, `NULL` and the tag `!!null` do too. A key with no value (`derived_from:`) is taken as left out by mistake, and warned about. Write `null` on the key's line: a `null` on the next line or with an anchor (`&a`) is not counted
 - In `adaptrace new`, give `--set derived_from=null` (or `~` and the like); in `propose_document`, a JSON `null`
 - Only `derived_from` and `depends_on` take `null`. Other recommended keys (such as `changes`) set to `null` are still warned about
 

@@ -72,8 +72,9 @@ export const KNOWN_KEYS = [
 ] as const;
 
 // Keys a new document of a type should have (ADR-049). Each entry is a list
-// of alternatives: one of them is enough. Checked only when a document is
-// proposed, not by validate, so existing bundles see no new warnings.
+// of alternatives: one of them is enough. Checked when a document is
+// proposed, and by validate --strict (ADR-057), not by the default
+// validate, so existing bundles see no new warnings.
 export const RECOMMENDED_KEYS: Record<string, readonly (readonly string[])[]> =
   {
     // sources: the basis may be outside the bundle (an RFP, a proposal).

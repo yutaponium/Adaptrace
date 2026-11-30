@@ -683,8 +683,8 @@ stdioのMCPサーバーとして起動します（[ADR-012](../../.adaptrace/dec
 根拠（判断や要件のもとになったもの）は、次のように書きます（[ADR-058](../../.adaptrace/decisions/adr-058-basis-keys.md)）。
 
 - バンドルの中の文書（ヒアリングの `Meeting` や `Communication`、別の要件）は、`derived_from` か `depends_on` で指します
-- バンドルの外の資料（顧客のRFP、自社の提案書）は、`sources` で指します。ファイルを指せば、`stale` が変更を知らせます（「Markdown以外のファイル」）
-- 根拠がないことは、`derived_from: null` か `depends_on: null` と書きます。推奨キーを満たしたものとみなします。`~`、`Null`、`NULL` と、タグの `!!null` も同じです。値を書いていないキー（`derived_from:`）は、書き忘れとみなして警告します
+- バンドルの外の資料（顧客のRFP、自社の提案書）は、`sources` で指します。`resource` か `title` のある項目が1つ以上必要です。ファイルを指せば、`stale` が変更を知らせます（「Markdown以外のファイル」）
+- 根拠がないことは、`derived_from: null` か `depends_on: null` と書きます。推奨キーを満たしたものとみなします。`~`、`Null`、`NULL` と、タグの `!!null` も同じです。値を書いていないキー（`derived_from:`）は、書き忘れとみなして警告します。`null` は、キーと同じ行に書きます。次の行やアンカー（`&a`）を付けた `null` は認めません
 - `adaptrace new` では `--set derived_from=null`（`~` なども可）、`propose_document` ではJSONの `null` で指定します
 - `null` を認めるのは `derived_from` と `depends_on` だけです。ほかの推奨キー（`changes` など）を `null` にしても、警告します
 

@@ -102,6 +102,13 @@ test("sources, or derived_from or depends_on written as null, is enough", () => 
       sources: [{ resource: "https://example.com/rfp" }],
     }),
   ).toEqual([]);
+  for (const sources of [{}, [{}], [""], []]) {
+    expect(codes({ type: "Requirement", sources })).toHaveLength(1);
+  }
+  expect(codes({ type: "Requirement", sources: ["RFP v2"] })).toEqual([]);
+  expect(codes({ type: "Requirement", sources: [{ title: "RFP" }] })).toEqual(
+    [],
+  );
   expect(codes({ type: "Requirement", derived_from: null })).toEqual([]);
   expect(codes({ type: "Requirement", depends_on: null })).toEqual([]);
   // Only the basis keys: a null changes is still missing.

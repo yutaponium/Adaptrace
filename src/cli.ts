@@ -397,8 +397,9 @@ function parseSet(pairs: string[]): Record<string, unknown> {
   const out: Record<string, unknown> = Object.fromEntries(fm);
   for (const key of ["derived_from", "depends_on"]) {
     const value = fm.get(key);
-    if (typeof value === "string" && isNullText(value)) out[key] = null;
-    else if (Array.isArray(value) && value.some(isNullText)) {
+    const values = value === undefined ? [] : [value].flat();
+    if (values.length > 0 && values.every(isNullText)) out[key] = null;
+    else if (values.some(isNullText)) {
       throw new UsageError(`--set ${key}=null cannot go with other values`);
     }
   }

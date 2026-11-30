@@ -71,6 +71,8 @@ test("new --set derived_from=null records that there is none", async () => {
     "state=accepted",
     "--set",
     "derived_from=null",
+    "--set",
+    "derived_from=~",
   ]);
   expect(code).toBe(0);
   expect(io.out()).toContain("\nderived_from: null\n");

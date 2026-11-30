@@ -127,6 +127,19 @@ function present(value: unknown): boolean {
   return true;
 }
 
+// sources names a basis only when an entry has a resource or a title:
+// "sources: {}" or "sources: [{}]" names nothing (ADR-058).
+function namesSource(value: unknown): boolean {
+  const entries = Array.isArray(value) ? value : [value];
+  return entries.some(
+    (e) =>
+      present(e) &&
+      (typeof e !== "object" ||
+        present((e as Record<string, unknown>).resource) ||
+        present((e as Record<string, unknown>).title)),
+  );
+}
+
 // The recommended keys of its type that a new document lacks (ADR-049).
 // Not part of the default validate: only new documents are checked, so
 // that a record is complete when it is made, without warnings on existing
@@ -156,7 +169,10 @@ export function missingRecommended(
     if (
       keys.some(
         (k) =>
-          present(frontmatter[k]) || (isBasisKey(k) && explicitNulls.has(k)),
+          (k === "sources"
+            ? namesSource(frontmatter[k])
+            : present(frontmatter[k])) ||
+          (isBasisKey(k) && explicitNulls.has(k)),
       )
     ) {
       continue;

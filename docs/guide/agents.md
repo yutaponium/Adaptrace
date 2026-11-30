@@ -71,7 +71,7 @@ if [ "$status" -ne 1 ] || ! printf '%s\n' "$out" | tail -n 1 | grep -Eq "$summar
   printf 'adaptrace validate --strict could not check .adaptrace/ (exit %s):\n%s\n' "$status" "$out" >&2
   exit 1
 fi
-printf '%s\n%s\n' 'adaptrace validate --strict found problems in .adaptrace/. Fix them. For a missing recommended key (missing-recommended), ask the user for the value instead of guessing it.' "$out" >&2
+printf '%s\n%s\n' 'adaptrace validate --strict found problems in .adaptrace/. Some may come from earlier work: fix only what you wrote, and tell the user about the rest. For a missing recommended key (missing-recommended), ask the user for the value instead of guessing it; do not add status: draft to silence it.' "$out" >&2
 exit 2
 ```
 
@@ -82,6 +82,8 @@ exit 2
 - シェルのコマンド（`Bash`）も対象にすると、エージェントが `cat > .adaptrace/...` のように書いた場合も検証できます。`.adaptrace/` を読むだけのコマンドでも検証が実行されますが、問題がなければ何も伝えません
 - コマンドに `.adaptrace/` という文字列がない書き込みは、検証しません。`cd .adaptrace` してから書いた場合や、`adaptrace new --write` などです。`adaptrace new` と `supersede` は、エラーになる文書を書き込みません。そのほかは、コミットとCIで検出します
 - `jq` がなければ、終了コード1で利用者に知らせます
+- 問題には、以前からある問題も含まれます。そのため、自分が書いた文書だけを修正し、ほかは利用者に伝えるよう指示します。推奨キーの警告を `status: draft` で消さないようにも指示します。`status: draft` の文書は、推奨キーを調べないためです
+- `validate --strict` は、gitの履歴も調べます。文書が多いバンドルでは時間がかかるので、タイムアウトは長めにします
 
 ### Claude Code
 
@@ -119,7 +121,7 @@ exit 2
           {
             "type": "command",
             "command": "sh \"$(git rev-parse --show-toplevel)\"/scripts/adaptrace-check.sh",
-            "timeout": 60,
+            "timeout": 120,
             "statusMessage": "adaptrace validate"
           }
         ]
@@ -157,7 +159,7 @@ exit 2
       {
         "type": "command",
         "command": "sh scripts/adaptrace-stop.sh",
-        "timeout": 60
+        "timeout": 120
       }
     ]
   }
@@ -203,7 +205,7 @@ count=$(cat "$state/count" 2>/dev/null || echo 0)
 printf '%s' "$out" > "$state/last"
 echo $((count + 1)) > "$state/count"
 jq -n --arg out "$out" \
-  '{decision: "continue", reason: ("adaptrace validate --strict found problems in .adaptrace/. Fix them. For a missing recommended key (missing-recommended), ask the user for the value instead of guessing it.\n" + $out)}'
+  '{decision: "continue", reason: ("adaptrace validate --strict found problems in .adaptrace/. Some may come from earlier work: fix only what you wrote, and tell the user about the rest. For a missing recommended key (missing-recommended), ask the user for the value instead of guessing it; do not add status: draft to silence it.\n" + $out)}'
 ```
 
 - `decision` が `continue` 以外なら、エージェントは作業を終えます

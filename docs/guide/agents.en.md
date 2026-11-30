@@ -71,7 +71,7 @@ if [ "$status" -ne 1 ] || ! printf '%s\n' "$out" | tail -n 1 | grep -Eq "$summar
   printf 'adaptrace validate --strict could not check .adaptrace/ (exit %s):\n%s\n' "$status" "$out" >&2
   exit 1
 fi
-printf '%s\n%s\n' 'adaptrace validate --strict found problems in .adaptrace/. Fix them. For a missing recommended key (missing-recommended), ask the user for the value instead of guessing it.' "$out" >&2
+printf '%s\n%s\n' 'adaptrace validate --strict found problems in .adaptrace/. Some may come from earlier work: fix only what you wrote, and tell the user about the rest. For a missing recommended key (missing-recommended), ask the user for the value instead of guessing it; do not add status: draft to silence it.' "$out" >&2
 exit 2
 ```
 
@@ -82,6 +82,8 @@ exit 2
 - Including shell commands (`Bash`) also catches an agent that writes with `cat > .adaptrace/...`. A command that only reads `.adaptrace/` runs the check too, but nothing is reported when there are no problems
 - A write whose command does not contain the text `.adaptrace/` is not checked, such as one after `cd .adaptrace`, or `adaptrace new --write`. `adaptrace new` and `supersede` do not write documents with errors. Commits and CI catch the rest
 - Without `jq`, the script exits 1 to let the user know
+- The problems may include ones that were there before. So the agent is told to fix only what it wrote and to tell the user about the rest. It is also told not to silence recommended-key warnings with `status: draft`, since documents with `status: draft` are not checked for them
+- `validate --strict` also reads the git history. In a bundle with many documents it takes time, so give the hook a long timeout
 
 ### Claude Code
 
@@ -119,7 +121,7 @@ Add this to `.codex/hooks.json` ([Hooks](https://developers.openai.com/codex/hoo
           {
             "type": "command",
             "command": "sh \"$(git rev-parse --show-toplevel)\"/scripts/adaptrace-check.sh",
-            "timeout": 60,
+            "timeout": 120,
             "statusMessage": "adaptrace validate"
           }
         ]
@@ -157,7 +159,7 @@ So after a tool that writes files (`PostToolUse`), only note that it wrote to `.
       {
         "type": "command",
         "command": "sh scripts/adaptrace-stop.sh",
-        "timeout": 60
+        "timeout": 120
       }
     ]
   }
@@ -203,7 +205,7 @@ count=$(cat "$state/count" 2>/dev/null || echo 0)
 printf '%s' "$out" > "$state/last"
 echo $((count + 1)) > "$state/count"
 jq -n --arg out "$out" \
-  '{decision: "continue", reason: ("adaptrace validate --strict found problems in .adaptrace/. Fix them. For a missing recommended key (missing-recommended), ask the user for the value instead of guessing it.\n" + $out)}'
+  '{decision: "continue", reason: ("adaptrace validate --strict found problems in .adaptrace/. Some may come from earlier work: fix only what you wrote, and tell the user about the rest. For a missing recommended key (missing-recommended), ask the user for the value instead of guessing it; do not add status: draft to silence it.\n" + $out)}'
 ```
 
 - With any `decision` other than `continue`, the agent finishes
