@@ -193,7 +193,8 @@ Options:
                       coverage: the type of the requirements (default Requirement)
                       new: the type of the new document
   --set <key=value>   new: a frontmatter key; a key given more than once becomes a list;
-                      derived_from=null or depends_on=null records that there is none
+                      derived_from=null or depends_on=null records that there is none;
+                      sources=<path or URL> is a resource, any other value a title
   --body-file <file>  new: the body ('-' reads stdin; default a heading with the title)
   --milestone <doc>   coverage: only the requirements and work in the scope of this Milestone
   --done <states>     coverage: comma-separated state values that mean a Task or a Milestone is done, in
@@ -397,6 +398,19 @@ function parseSet(pairs: string[]): Record<string, unknown> {
     if (typeof value === "string") fm.set(key, [value]);
   }
   const out: Record<string, unknown> = Object.fromEntries(fm);
+  // sources is a list of mappings (ADR-058): a path from the document
+  // (./, ../), a file:// URI or a URL is its resource; anything else, such
+  // as "RFP v2", its title.
+  const sources = fm.get("sources");
+  if (sources !== undefined) {
+    out.sources = [sources]
+      .flat()
+      .map((v) =>
+        /^(\.{1,2}\/|[a-z][a-z0-9+.-]*:\/\/)/i.test(v)
+          ? { resource: v }
+          : { title: v },
+      );
+  }
   for (const key of ["derived_from", "depends_on"]) {
     const value = fm.get(key);
     const values = value === undefined ? [] : [value].flat();

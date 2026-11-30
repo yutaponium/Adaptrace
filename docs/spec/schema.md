@@ -242,7 +242,7 @@ gitの日時で最終更新を補っていたバンドルを、一度だけ移�
 
 - `depends_on`・`derived_from`・`satisfies` の直接の依存先より、最終更新が古い（間接の影響は `impact` で確認します）
 - `resource` か `sources[].resource` が指すローカルのファイルが、記録したSHA-256と違う、または記録がない（下の「Markdown以外のファイル」）
-- `stale_after` を過ぎている。`stale_after` は、時刻とUTCオフセットのある日時だけを使います。日付だけの値は、`validate` が警告し、`stale` は使いません
+- `stale_after` を過ぎている。`stale_after` が日付だけなら、その日のUTCの0時を期限とします。`validate` は、時刻とUTCオフセットを書くよう警告します
 
 `status: deprecated` の文書は、古い文書としても、新しい依存先としても対象外です。
 同じ依存先を複数のキーで指していても、理由は1つにまとめます。
@@ -598,7 +598,7 @@ adaptrace new communications/2026-11-27-call --type Communication --title "顧�
 ```
 
 - `--type` と `--title` は必須です。フロントマターは `type`、`title`、`--set` のキー、`generated` の順に並べます
-- `--set key=value` で、ほかのキーを渡します。値は文字列として扱います。ただし、`derived_from` と `depends_on` の `null`（`~`、`Null`、`NULL`、`!!null` も同じ）は、`null` として書きます（ADR-058）。同じキーを繰り返すと、リストになります。`tags` と `participants` は、値が1つでもリストにします。`type`、`title`、`generated`、`timestamp` は `--set` で渡せません
+- `--set key=value` で、ほかのキーを渡します。値は文字列として扱います。ただし、`derived_from` と `depends_on` の `null`（`~`、`Null`、`NULL`、`!!null` も同じ）は、`null` として書きます（ADR-058）。`sources` は、マッピングのリストとして書きます。`./`、`../` で始まる値と、`file://` やURLは `resource` に、それ以外（`RFP v2` など）は `title` にします。同じキーを繰り返すと、リストになります。`tags` と `participants` は、値が1つでもリストにします。`type`、`title`、`generated`、`timestamp` は `--set` で渡せません
 - 本文は `--body-file <ファイル>` で渡します。`-` なら標準入力から読みます。BOMは削除し、改行はLFにそろえます。指定がなければ、タイトルの見出しだけにします
 - `generated` は `{ by: --by の値, at: 今 }` です
 - パスは、`propose_document` と同じく、バンドルの中のパスです。区切りは `/` で、先頭の `/` は省いてもよいです。今のディレクトリから見たパス（リポジトリから `.adaptrace/tasks/x`）を渡すと、バンドルの別の場所を指すことがあります。そのため、最初のディレクトリがバンドルになく、今のディレクトリから見るとバンドルの別の場所を指すパスは、正しいパスを示して使い方の誤りにします。`.md` がなければ付けます。予約ファイル、バンドルの外のパス、`.git/` と `node_modules/` の下、`/` で終わるパス、`\` や `:` を含むパス、シンボリックリンクのディレクトリの下、既存の名前と大文字・小文字だけが違うパス、既存のファイルは、使い方の誤り（終了コード2）です。`--write` で作ったディレクトリは、書き込みに失敗すると、空であれば削除します

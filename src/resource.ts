@@ -258,3 +258,12 @@ export function recordResources(
   }
   return set;
 }
+
+// The shape of sources that stale tracks: a list of mappings. validate
+// warns about any other (invalid-sources).
+export function isSourceList(value: unknown): value is object[] {
+  return (
+    Array.isArray(value) &&
+    value.every((e) => e !== null && typeof e === "object" && !Array.isArray(e))
+  );
+}

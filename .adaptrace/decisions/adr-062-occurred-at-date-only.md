@@ -2,7 +2,7 @@
 type: Decision
 title: 日付だけの `occurred_at` も、`validate --strict` で失敗にしない
 state: accepted
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T20:57:04+09:00 }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T20:58:32+09:00 }
 depends_on:
   - /decisions/adr-052-meeting-keys.md
   - /decisions/adr-059-occurred-at-warning.md
@@ -20,7 +20,7 @@ depends_on:
 
 - ADR-052は、時刻が分からなければ日付だけの `occurred_at` を残すと決めた。skill `adaptrace-minutes` も、そのように書く
 - ADR-059は、時刻が分からない会議で `--strict` が失敗し続けないよう、`occurred_at` がない場合を免除した。日付だけの場合を免除しないと、ADR-052に従ったバンドルが `--strict` で失敗し、hookがエージェントに推測した時刻を書かせるおそれがある
-- 仕様の点検（2026-11-30）で、この食い違いが見つかった
+- 仕様の監査（2026-11-30）で、この食い違いが見つかった
 
 ## 検討した他の案
 

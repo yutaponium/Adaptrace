@@ -237,7 +237,7 @@ Lists documents that match any of the following. The exit code is 0 even if old 
 
 - The last update is older than a direct target of `depends_on`, `derived_from` or `satisfies` (check indirect effects with `impact`)
 - The local file that `resource` or `sources[].resource` points to differs from the recorded SHA-256, or nothing is recorded ("Non-Markdown files" below)
-- `stale_after` has passed. Only a datetime with a time and a UTC offset is used. A date alone is warned about by `validate` and not used by `stale`
+- `stale_after` has passed. A date alone counts from 00:00 UTC of that day. `validate` warns to write a time and a UTC offset
 
 Documents with `status: deprecated` are excluded, both as old documents and as newer targets.
 If the same target is pointed to by several keys, the reasons are merged into one.
@@ -593,7 +593,7 @@ adaptrace new communications/2026-11-27-call --type Communication --title "Call 
 ```
 
 - `--type` and `--title` are required. The frontmatter lists `type`, `title`, the `--set` keys, then `generated`
-- `--set key=value` gives another key. Values are strings, except that `null` for `derived_from` or `depends_on` (and `~`, `Null`, `NULL`, `!!null`) is written as `null` (ADR-058). A key given more than once becomes a list. `tags` and `participants` are lists even with one value. `type`, `title`, `generated` and `timestamp` cannot be given with `--set`
+- `--set key=value` gives another key. Values are strings, except that `null` for `derived_from` or `depends_on` (and `~`, `Null`, `NULL`, `!!null`) is written as `null` (ADR-058). `sources` is written as a list of mappings: a value starting with `./` or `../`, a `file://` URI or a URL becomes the `resource`, and anything else (such as `RFP v2`) the `title`. A key given more than once becomes a list. `tags` and `participants` are lists even with one value. `type`, `title`, `generated` and `timestamp` cannot be given with `--set`
 - `--body-file <file>` gives the body; `-` reads standard input. A BOM is removed and line endings become LF. Without it, the body is a heading with the title
 - `generated` is `{ by: the --by value, at: now }`
 - The path is a bundle path, as in `propose_document`. It uses `/`, and the leading `/` may be left out. A path from the current directory (`.adaptrace/tasks/x` from the repository) could name another place in the bundle. So a path whose first directory is not in the bundle, and that names another place in the bundle from the current directory, is a usage error that shows the right path. `.md` is added when missing. A reserved file, a path outside the bundle, a path under `.git/` or `node_modules/`, a path ending in `/`, a path with `\` or `:`, a path under a symbolic link to a directory, a path that differs only in case from an existing name, or an existing file is a usage error (exit code 2). Directories that `--write` created are removed, if empty, when the write fails

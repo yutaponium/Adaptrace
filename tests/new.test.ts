@@ -56,6 +56,33 @@ test("new shows the document and its missing recommended keys, and writes nothin
   expect(await stat(join(FIXTURE, "tasks")).catch(() => null)).toBeNull();
 });
 
+test("new --set sources writes a list of mappings that counts as the basis", async () => {
+  const io = capture();
+  const code = await run([
+    "new",
+    "requirements/r.md",
+    "--bundle",
+    FIXTURE,
+    "--type",
+    "Requirement",
+    "--title",
+    "R",
+    "--set",
+    "sources=RFP v2",
+    "--set",
+    "sources=../files/rfp.pdf",
+    "--set",
+    "sources=https://example.com/proposal",
+  ]);
+  expect(code).toBe(0);
+  const out = io.out();
+  expect(out).toContain("  - title: RFP v2\n");
+  expect(out).toContain("  - resource: ../files/rfp.pdf\n");
+  expect(out).toContain("  - resource: https://example.com/proposal\n");
+  expect(out).not.toContain("recommended for a new Requirement");
+  expect(out).not.toContain("invalid-sources");
+});
+
 test("new --set derived_from=null records that there is none", async () => {
   const io = capture();
   const code = await run([

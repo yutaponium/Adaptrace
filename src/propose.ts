@@ -2,6 +2,7 @@ import { posix } from "node:path";
 import { type Bundle, SKIPPED_DIRS, withFiles } from "./bundle";
 import { unifiedDiff } from "./diff";
 import { serializeDocument } from "./frontmatter";
+import { isSourceList } from "./resource";
 import { RECOMMENDED_KEYS, RESERVED_FILENAMES } from "./schema";
 import { canonical } from "./spelling";
 import { type Issue, validate } from "./validate";
@@ -134,7 +135,7 @@ function present(value: unknown): boolean {
 function namesSource(value: unknown): boolean {
   const text = (v: unknown) => typeof v === "string" && v.trim() !== "";
   return (
-    Array.isArray(value) &&
+    isSourceList(value) &&
     value.some(
       (e) =>
         typeof e === "object" &&

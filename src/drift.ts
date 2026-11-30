@@ -9,7 +9,7 @@ import { DELIMITER, parseDocument } from "./frontmatter";
 import { git, hasContentDate, verifiedRange } from "./history";
 import { missingRecommended, writtenNullKeys } from "./propose";
 import { DATETIME } from "./schema";
-import { type Issue, validate } from "./validate";
+import { DATE_ONLY_OCCURRED_AT, type Issue, validate } from "./validate";
 
 // Documents with no date for their content (a readable generated.at or
 // timestamp). impact, stale and progress cannot compare them, or, with only
@@ -270,7 +270,7 @@ export function failsStrict(issue: Issue): boolean {
   // Nor the day of a meeting kept without its time (ADR-062).
   if (
     issue.code === "invalid-datetime" &&
-    issue.message.startsWith("'occurred_at' has a date but no time")
+    issue.message.startsWith(DATE_ONLY_OCCURRED_AT)
   ) {
     return false;
   }

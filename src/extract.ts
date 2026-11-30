@@ -277,7 +277,7 @@ export async function writeDrafts(
       failed: result.proposals.map((p) => ({
         path: p.path,
         error:
-          "not written because the drafts would have errors; fix them first",
+          "not written because the drafts would have errors; run extract again, or write the documents by hand",
       })),
     };
   }
