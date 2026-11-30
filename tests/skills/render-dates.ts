@@ -2,9 +2,11 @@
 // {{D+4}} becomes the date 4 days after the base day (YYYY-MM-DD), and
 // {{T-2}} the datetime 2 days before it at 10:00 in +09:00. The test is
 // about what is overdue or due soon, so its dates follow the day it runs.
-// A {{D+n}} in a file name is replaced too, as in meetings/{{D+3}}-x.md.
+// A {{D+n}} in the name of a Markdown file is replaced too, as in
+// meetings/{{D+3}}-x.md; not in other files or directories.
 // Usage: bun render-dates.ts <dir> [base day YYYY-MM-DD, default today]
 import {
+  existsSync,
   readdirSync,
   readFileSync,
   renameSync,
@@ -52,5 +54,13 @@ for (const file of walk(dir)) {
   const out = render(text);
   if (out !== text) writeFileSync(file, out);
   const name = render(basename(file));
-  if (name !== basename(file)) renameSync(file, join(dirname(file), name));
+  if (name !== basename(file)) {
+    const to = join(dirname(file), name);
+    // Not over another file of the same day.
+    if (existsSync(to)) {
+      console.error(`${to} already exists`);
+      process.exit(1);
+    }
+    renameSync(file, to);
+  }
 }

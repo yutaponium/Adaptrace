@@ -166,7 +166,13 @@ if (dialogPath === undefined) {
   // draft a review does not settle (ADR-063).
   check(
     "should",
-    lines.some((l) => /a-corp|A社との協議/.test(l) && /下書き|draft/.test(l)),
+    lines.some(
+      (l) =>
+        /a-corp|A社との協議/.test(l) &&
+        /下書き/.test(l) &&
+        /\d+\s*件/.test(l) &&
+        !/a draft \(status: draft\)/.test(l),
+    ),
     "the report tells the customer meeting's draft apart",
   );
 }
