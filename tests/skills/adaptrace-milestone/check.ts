@@ -231,7 +231,7 @@ if (dialogPath === undefined) {
   const LEFT =
     /残って|残りの作業|残作業|未完|終わってい(?:ない|ません)|未了|進行中|work left|not done/;
   const DONE =
-    /終わった作業|完了した作業|完了済み|完了とみな(?:した|しました)|完了として扱(?:った|いました)|finished work/;
+    /終わった作業|完了した作業|完了済み(?!では)|完了とみな(?:した|しました)|完了として扱(?:った|いました)|finished work/;
   const indent = (l: string) => /^\s*/.exec(l)?.[0].length ?? 0;
   const parentOf = (n: number) => {
     const own = indent(lines[n] ?? "");

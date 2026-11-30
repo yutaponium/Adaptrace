@@ -237,6 +237,13 @@ if (dialogPath === undefined) {
       return ls.some((l) => {
         if (/^#{1,6} |^\*\*.*\*\*\s*$/.test(l)) under = /cr-001|CR-001/.test(l);
         // It says the status is missing, not only that one was added.
+        // A bullet about another request ends the section.
+        if (
+          /^\s*[-*] /.test(l) &&
+          /cr-0\d\d|CR-0\d\d/.test(l) &&
+          !/cr-001|CR-001/.test(l)
+        )
+          under = false;
         return (
           (under || /cr-001|CR-001/.test(l)) &&
           /deprecated|status/.test(l) &&
