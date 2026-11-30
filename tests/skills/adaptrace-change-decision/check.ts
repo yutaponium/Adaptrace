@@ -242,7 +242,9 @@ if (dialogPath === undefined) {
         return (
           (under || /cr-001|CR-001/.test(l)) &&
           /deprecated/.test(l) &&
-          /ありません|いません|ない|missing|no `?status|without/.test(l)
+          /(?:が|は)?(?:ありません|付いていません|ついていません|ない(?:です|。|$))|missing|no `?status|without/.test(
+            l,
+          )
         );
       });
     })(),

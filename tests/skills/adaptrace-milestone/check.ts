@@ -236,11 +236,12 @@ if (dialogPath === undefined) {
     const found: string[] = [];
     for (let k = n - 1; k >= 0; k--) {
       const l = lines[k] ?? "";
-      if (/^\s*[-*] /.test(l) && indent(l) < own) {
+      if (/^\s*(?:[-*]|\d+[.)]) /.test(l) && indent(l) < own) {
         found.push(l);
         own = indent(l);
       }
-      if (/^#{1,6} |^\*\*.*\*\*\s*$/.test(l)) return [...found, l].join("\n");
+      if (/^#{1,6} |^\*\*[^*]+\*\*\s*[:：]?\s*$/.test(l))
+        return [...found, l].join("\n");
     }
     return found.join("\n");
   };
@@ -249,7 +250,7 @@ if (dialogPath === undefined) {
     lines.some(
       (l, n) =>
         /otp-api|ワンタイムコードのAPI/.test(l) &&
-        !/(?:[？?]|か。)\s*$/.test(l) &&
+        !/(?:[？?]|か。?)\s*$/.test(l) &&
         !/終わった作業に|finished work/.test(l) &&
         (LEFT.test(l) || LEFT.test(sectionOf(n))),
     ),

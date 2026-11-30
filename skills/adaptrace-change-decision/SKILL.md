@@ -56,7 +56,7 @@ Adaptraceのskillに共通の決まり。
    - `adaptrace validate`：判断の記録の前からあるエラーと警告を把握しておく
    - `adaptrace list --format json --columns type,state`：文書の一覧。変更要求と議事録の型の名前（`Change Request`、`Meeting` など）を、ここで確認する。`list` は `status: deprecated` の文書を含めない
    - `adaptrace list --type "<変更要求の型>" --format json --columns state,requested_by,received_at,changes`：変更要求の一覧
-   - 却下した変更要求は `status: deprecated` なので、上の一覧には出ない。同じコマンドに `--status deprecated` を付けて、`deprecated` の変更要求の一覧も取る。この一覧には、`supersede` で置き換えた変更要求も入る。置き換えた変更要求は、`adaptrace graph --format json` の `backlinks` に、`kind` が `supersedes` の項目を持つ。これを除いた残りを、却下した変更要求として扱う。手順2で、その `state` の値（バンドルが却下に使っている値）も使う。判断し直す変更要求も、こちらで探す
+   - 却下した変更要求は `status: deprecated` なので、上の一覧には出ない。同じコマンドに `--status deprecated` を付けて、`deprecated` の変更要求の一覧も取る。この一覧には、`supersede` で置き換えた変更要求も入る。置き換えた変更要求は、`adaptrace graph --format json` の `backlinks` に、`kind` が `supersedes` の項目を持つ。残りのうち、`state` が名前から却下と分かる値（`rejected`、`declined`、`却下` など）のものだけを、却下した変更要求として扱う。それ以外（`submitted` のまま `deprecated` にしたものなど）は、skill `adaptrace-health` などで中止したものである。却下の値に数えない。どちらか分からなければ、利用者に尋ねる。手順2で、その `state` の値（バンドルが却下に使っている値）も使う。判断し直す変更要求も、こちらで探す
 4. 今の日時を、タイムゾーン付きで1回だけ取得する（例：GNUのdateなら `date --iso-8601=seconds`）。今回更新する文書の `generated.at` には、すべてこの値を使う
 
 ## 1. 判断の内容を確認する
@@ -97,8 +97,8 @@ Adaptraceのskillに共通の決まり。
 変更要求ごとに、差分を示し、承認を得てから書く。差分は、変える行（`state`、`generated`、却下のときは `status`）と、追加する「判断」の見出しを示す。変えない本文は省いてよい。
 
 - `state` を、手順2で決めた値にする
-- 却下のときは、`status` を `deprecated` にする（ADR-063）。`status` のキーがあれば（`status: draft` など）、その値を変える。なければ、`state` の次の行に書く。却下した変更要求は、もう有効でないためである。`coverage` などのコマンドは、`deprecated` の文書を除く。`state` の却下の値は、判断の記録として残す。保留は、後で判断するので `deprecated` にしない
-- 却下した変更要求（`status: deprecated`）を承認や保留に判断し直すときは、`status` のキーを削除する。`stable` とは書かない
+- 却下のときは、`status` を `deprecated` にする（ADR-063）。`status` のキーがあれば、その値を変える。なければ、`state` の次の行に書く。`status: draft` の変更要求を却下するときは、「判断」の見出しに「却下の前は `status: draft` だった」と1文書く。判断し直すときに、元に戻すためである。却下した変更要求は、もう有効でないためである。`coverage` などのコマンドは、`deprecated` の文書を除く。`state` の却下の値は、判断の記録として残す。保留は、後で判断するので `deprecated` にしない
+- 却下した変更要求（`status: deprecated`）を承認や保留に判断し直すときは、`status` のキーを削除する。`stable` とは書かない。ただし、前の「判断」の見出しに「却下の前は `status: draft` だった」とあれば、`status: draft` に戻す
 - 本文の末尾に「判断」の見出しを追加する。見出しは、本文の言語で書く（英語の本文なら `Decision`）。手順1で確認した内容だけを書く。分からない項目は書かない
   - 1文目に、いつ、誰が、どう判断したかを書く
   - 理由を書く。条件付きの承認なら条件を、保留なら再検討の時期か条件を書く
