@@ -2,6 +2,11 @@
 type: Decision
 title: 実装言語にTypeScript、ランタイムにBunを使う
 state: accepted
+sources:
+  - title: Backlog.md（TypeScriptとBunで実装されている）
+    resource: https://github.com/MrLesk/Backlog.md
+  - title: MCPのTypeScript SDK
+    resource: https://github.com/modelcontextprotocol/typescript-sdk
 generated: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00 }
 verified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00 }
 ---

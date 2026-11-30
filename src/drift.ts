@@ -254,11 +254,19 @@ export function recommendedIssues(bundle: Bundle): Issue[] {
 // Whether an issue fails validate --strict (ADR-057): errors, and warnings
 // about documents. stale-generated-skipped is about the clone (shallow, or
 // git could not compare), and no edit to a document can clear it.
-// A broken link in a log.md (at any level) does not fail either: log.md is a record, and an
-// old entry may link to a document deleted later. missing-resource still
-// fails: ADR-057 tells to keep referenced files in the repository.
+// A broken link in a log.md (at any level) does not fail either: log.md is
+// a record, and an old entry may link to a document deleted later. Nor does
+// a missing occurred_at: the time of a meeting or a call may be unknown, and
+// a guess would be worse (ADR-059). missing-resource still fails: ADR-057
+// tells to keep referenced files in the repository.
 export function failsStrict(issue: Issue): boolean {
   if (issue.code === "stale-generated-skipped") return false;
+  if (
+    issue.code === "missing-recommended" &&
+    issue.message.startsWith("no 'occurred_at':")
+  ) {
+    return false;
+  }
   return !(
     issue.code === "broken-link" && posix.basename(issue.file) === "log.md"
   );

@@ -332,6 +332,8 @@ The ways to register below were checked in each agent's official documentation a
 
 ### Claude Code
 
+Installing the Claude Code plugin (see "Adding the skills" below) also registers the MCP server. Then the following command is not needed.
+
 ```bash
 claude mcp add adaptrace -- adaptrace mcp .adaptrace
 ```
@@ -403,6 +405,13 @@ You can install all the released skills together as a Claude Code plugin.
 ```
 
 The skill names get the prefix `adaptrace:` (for example `/adaptrace:adaptrace-adopt`).
+
+Besides the skills, the plugin has the following two ([ADR-060](.adaptrace/decisions/adr-060-plugin-mcp-hook.md)). Both need the `adaptrace` command installed.
+
+- **MCP server**: it uses `.adaptrace/` at the project root as the bundle. In a project without a bundle, its tools say to make one with `adaptrace init`. To stop it, turn this server off in `/mcp`
+- **Hook**: after Claude Code writes a file in `.adaptrace/`, it runs `adaptrace validate --strict`. When there are problems, it tells Claude Code to fix them. It needs [jq](https://jqlang.org/). To stop it, set `"ADAPTRACE_HOOK": "off"` in `env` of the settings (such as `.claude/settings.json`). The details are in [the guide to having AI agents write documents](docs/guide/agents.en.md)
+
+If your bundle is somewhere other than `.adaptrace/`, turn the plugin's MCP server off and register it with `claude mcp add`.
 Without the plugin, you can copy the directories in `skills/` to the project's `.claude/skills/` (or `~/.claude/skills/` to use them in all projects). The details are in [the adoption guide](docs/guide/adoption.en.md#have-claude-code-help-you-bring-in-files).
 
 ### Other coding agents

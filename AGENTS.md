@@ -72,6 +72,7 @@ docs/            STATUS.md、仕様（spec/）、ガイド（guide/）、skill�
 examples/        コピーして使うバンドルのテンプレート（pmbok/）
 skills/          利用者に配布するClaude Codeのskill（adaptrace-adopt/、adaptrace-change-request/、adaptrace-change-decision/、adaptrace-review/、adaptrace-weekly/、adaptrace-minutes/、adaptrace-record/、adaptrace-supersede/、adaptrace-health/、adaptrace-milestone/、adaptrace-risk/、adaptrace-sync/）
 src/             CLI とコア
+hooks/           Claude Codeのプラグインのhook（ADR-060）
 scripts/         リリースのビルドで使うスクリプト（依存パッケージのライセンスの一覧など）
 tests/           テスト。fixtures/ に検証用の OKF バンドル、skills/ にskillの試験
 .github/         CI、Issue / PR のテンプレート

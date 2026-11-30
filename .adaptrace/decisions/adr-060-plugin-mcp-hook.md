@@ -1,0 +1,38 @@
+---
+type: Decision
+title: Claude Codeのプラグインに、MCPサーバーと、書いた後に検証するhookを含める
+state: accepted
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T19:26:32+09:00 }
+depends_on:
+  - /decisions/adr-037-plugin.md
+  - /decisions/adr-057-validate-strict.md
+---
+
+# Claude Codeのプラグインに、MCPサーバーと、書いた後に検証するhookを含める
+
+## 決定
+
+- プラグインの `.claude-plugin/plugin.json` の `mcpServers` に、MCPサーバー `adaptrace` を登録する
+  - コマンドは `adaptrace mcp --bundle ${CLAUDE_PROJECT_DIR}/.adaptrace --backlog ${CLAUDE_PROJECT_DIR}/backlog`。`adaptrace` コマンドがインストールされていることを前提にする
+  - バンドルの場所は、プロジェクトのルートの `.adaptrace/` に固定する。ほかの場所なら、利用者がプラグインのサーバーを `/mcp` でオフにし、自分で登録する
+  - リポジトリのルートの `.mcp.json` には書かない。このリポジトリで作業する人の、プロジェクトのMCPの設定にもなるためである
+- `adaptrace mcp` は、バンドルのディレクトリがなくても起動する。ツールを呼ぶと、`adaptrace init` で作るよう示すエラーを返す
+- プラグインの `hooks/hooks.json` に、`PostToolUse` のhookを置く。スクリプトは `hooks/adaptrace-check.sh`
+  - `Write`、`Edit`、`MultiEdit`、`Bash` の後に、書き込み先のパスかコマンドに `.adaptrace/` があれば、`adaptrace validate .adaptrace --strict` を実行する
+  - 問題があれば、終了コード2でClaude Codeに伝える。`adaptrace` や `jq` がなければ、終了コード1で利用者に知らせる
+  - プロジェクトに `.adaptrace/` がなければ、何もしない
+  - 設定の `env` で `ADAPTRACE_HOOK=off` にすると、何もしない
+
+## 理由
+
+- エージェントが文書を直接書くことは、指示だけでは防げない（ADR-057）。プラグインに含めれば、インストールするだけで検出できる
+- MCPサーバーを含めると、エージェントが `propose_document` を使えるようになる。ファイルを直接書く理由が減る
+- `adaptrace` コマンドを使えば、skillと同じ版のCLIを使う。プラグインのコードを `bun` で直接起動する案は、実行ファイルでインストールした利用者がBunを持たないため取らない
+- プラグインは、利用者が有効にしたすべてのプロジェクトで動く。バンドルのないプロジェクトで、MCPサーバーの起動の失敗やhookの通知を出さないようにする
+- Claude Codeには、プラグインのhookを個別に止める設定がない。環境変数で止められるようにする。MCPサーバーは `/mcp` で個別に止められる
+
+## 検討した他の案
+
+- プラグインのコードを `bun ${CLAUDE_PLUGIN_ROOT}/src/cli.ts` で起動する：`adaptrace` のインストールが要らない。ただし、Bunが必要で、skillが使うCLIと版がずれることがある
+- バンドルの場所を環境変数で変えられるようにする：設定の展開の仕様に頼る部分が増える。使われ方を見てから検討する
+- hookを含めず、ガイドの設定例だけにする：設定の手間がかかり、使われにくい

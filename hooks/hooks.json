@@ -1,0 +1,17 @@
+{
+  "description": "Check the bundle with adaptrace validate --strict after Claude writes to .adaptrace/",
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/adaptrace-check.sh\"",
+            "timeout": 120
+          }
+        ]
+      }
+    ]
+  }
+}

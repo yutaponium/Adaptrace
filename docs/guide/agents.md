@@ -11,12 +11,11 @@ Claude Code、Codex、AntigravityなどのAIエージェントに、Adaptraceの
 2. hook：エージェントがファイルを書いた直後に検証し、問題があればエージェントに修正させる
 3. コミットとCI：コミットとPRで検証し、問題のある文書を取り込まない
 
-どの層でも、`adaptrace validate --strict` を使います。`--strict` を付けると、通常の検証に加えて、型ごとの推奨キーがないことも警告します。警告が1件でもあれば、終了コードは1です（[スキーマの仕様](../spec/schema.md#検証adaptrace-validate)）。`status: draft` の文書と、廃止した文書（`status: deprecated`）の推奨キーは調べません。cloneの状態についての警告（`stale-generated-skipped`）と、`log.md` の `broken-link` では、終了コードは変わりません。`log.md` は記録で、書き換えないためです。
+どの層でも、`adaptrace validate --strict` を使います。`--strict` を付けると、通常の検証に加えて、型ごとの推奨キーがないことも警告します。警告が1件でもあれば、終了コードは1です（[スキーマの仕様](../spec/schema.md#検証adaptrace-validate)）。`status: draft` の文書と、廃止した文書（`status: deprecated`）の推奨キーは調べません。次の警告では、終了コードは変わりません。cloneの状態についての `stale-generated-skipped`、記録である `log.md` の `broken-link`、時刻が分からないことがある `occurred_at` の不足です。
 
 - `validate --strict` は、v1.1.0の次のリリースから使えます
 - このガイドでは、バンドルをリポジトリのルートの `.adaptrace/` に置き、`adaptrace` コマンドをインストールしてあるものとします。インストールの方法は、[既存のリポジトリに導入するガイド](adoption.md#1-adaptraceを使えるようにする) にあります
 - `--strict` では、リポジトリの外のファイルを指す `resource` や `sources` も、CIなど別の環境では `missing-resource` で失敗します。文書から参照するファイルは、リポジトリの中に置いてください
-- 会議の時刻が分からず `occurred_at` を書いていない `Meeting` は、`--strict` で失敗します。扱いはまだ決まっていません（[ADR-058](../../.adaptrace/decisions/adr-058-basis-keys.md) の「残る課題」）
 - 既存のバンドルでは、先に `adaptrace validate .adaptrace --strict` を一度実行してください。警告が残っていると、hookがエージェントの作業のたびに止めます。すぐに修正できない場合は、hookとCIで `--strict` を外し、`adaptrace validate .adaptrace` を使います
 
 ## 1. エージェントに指示する
@@ -87,7 +86,7 @@ exit 2
 
 ### Claude Code
 
-`.claude/settings.json` に追加します（[Hooks reference](https://code.claude.com/docs/en/hooks)）。
+Adaptraceのプラグインをインストールしていれば、同じhookが含まれています（[README](../../README.md#skillの追加)）。設定は要りません。プラグインを使わない場合は、`.claude/settings.json` に追加します（[Hooks reference](https://code.claude.com/docs/en/hooks)）。
 
 ```json
 {

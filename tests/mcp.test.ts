@@ -307,3 +307,15 @@ test("propose_update with review accepts empty set and unset", async () => {
   expect(isError).toBe(false);
   expect(value.diff).toContain("+verified:");
 });
+
+test("a missing bundle starts the server, and each tool says how to make one", async () => {
+  const other = new Client({ name: "test", version: "0" });
+  const [a, b] = InMemoryTransport.createLinkedPair();
+  await createServer({ bundle: join(BUNDLE, "none"), backlog: "x" }).connect(a);
+  await other.connect(b);
+  const result = await other.callTool({ name: "validate", arguments: {} });
+  expect(result.isError).toBe(true);
+  const [first] = result.content as { text: string }[];
+  expect(first?.text).toContain("create it with adaptrace init");
+  await other.close();
+});

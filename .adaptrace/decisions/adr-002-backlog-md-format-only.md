@@ -2,6 +2,9 @@
 type: Decision
 title: Backlog.mdとは形式だけ合わせる
 state: accepted
+sources:
+  - title: Backlog.md
+    resource: https://github.com/MrLesk/Backlog.md
 generated: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00 }
 verified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00 }
 ---
