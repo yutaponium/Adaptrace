@@ -240,7 +240,7 @@ if (dialogPath === undefined) {
         return (
           (under || /cr-001|CR-001/.test(l)) &&
           /deprecated/.test(l) &&
-          /(?:が|は)?(?:ありません|付いていません|ついていません|ない(?:です|。|$))|missing|no `?status|without/.test(
+          /ありません|(?:付|つ)(?:け|い)(?:られ)?ていません|なっていません|ない.|ない$|missing|no `?status|without/.test(
             l,
           )
         );

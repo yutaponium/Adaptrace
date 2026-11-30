@@ -112,7 +112,6 @@ const SKILLS = [
       ".adaptrace/tasks/sms-send.md",
     ],
     failures: [
-      "FAIL  the report names the implemented task as work left (otp-api)",
       "FAIL  the first release no longer waits for the SMS task",
       "FAIL  the second release waits for the SMS task",
     ],

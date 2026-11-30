@@ -137,7 +137,8 @@ generated: { by: human:sato, at: <date and time from step 0> }   # the user who 
 
 1. Ask whether to record this in `log.md`. You may ask together with the diffs of step 4. If you did not change the body of a change request in step 4, always record its decision in `log.md`, because `log.md` is the only record of that decision. In that case too, show the diff and get approval
 2. If you record it, write one line `* **Update**: <description>` under the date heading of today (the day of the work) (`## YYYY-MM-DD`). In the description, write the meeting, its date and the decision on each change request. Follow the existing lines, not the example below, for how numbers are written (such as spaces around them) (example: "Recorded the decisions of the change control meeting on November 26: approved cr-011, rejected cr-012"). For a change request whose body you did not change in step 4, write the reason here too
-3. Run `adaptrace validate`. If there are more errors than at step 0, explain the cause and show a diff that fixes them. Do not undo what you wrote while you wait for approval of the fix. `validate` does not check the `state` values or the content of the "判断" heading; those are as confirmed in the diffs of step 4
+3. If you re-decided a rejected change request as approved or deferred, run `conflicts` again by the rule of step 3.1, and note the pairs that include it. Report them in step 6
+4. Run `adaptrace validate`. If there are more errors than at step 0, explain the cause and show a diff that fixes them. Do not undo what you wrote while you wait for approval of the fix. `validate` does not check the `state` values or the content of the "判断" heading; those are as confirmed in the diffs of step 4
 
 ## 6. Report
 
@@ -156,6 +157,7 @@ Report the following together. Report in the conversation, not in a file.
   - Two approved change requests: both change the same documents. The review needs to apply both changes together
   - An approved and a deferred change request: when the deferred change request is reconsidered, the documents that overlapped (the starting documents for `sharedTargets`, or the documents in the impact range if only `overlap`) will already have been changed by the approval
   - A pair with a rejected change request: need not be reported
+- When you re-decided a rejected change request: the pairs that include it, noted in step 5.3
 - That a rejected change request now has `status: deprecated`, so it no longer appears in the default `adaptrace list`. Links such as those in `change-requests/index.md` may stay
 - Any change request found in step 0 whose `state` is a rejected value but has no `status: deprecated` (one not judged this time). Do not change it now; the user decides whether to add it
 - When you re-decided a change request whose review had started as rejected or deferred: the documents noted in step 3.2 that point to it with `derived_from`. People decide whether to undo the changes applied. For a rejection, the change request becomes deprecated, so `adaptrace health` shows `deprecated-target` for these documents. People also decide whether to keep or remove the links

@@ -83,7 +83,7 @@ Put the collected results in a table with the following categories. For any cate
 | Due before the next regular meeting | Tasks and milestones due between today and the next regular meeting | Ask the owner about the outlook |
 | Waiting tasks | Tasks with `waitingFor` in `board`, and what they wait for | Move what they wait for forward first |
 | Documents that need review | Older documents from `stale` that are not finished work (older than their target, the file changed) | The skill `adaptrace-review`, or `adaptrace impact <target> --order review` |
-| Finished work | Tasks and Milestones with `done: true` in `stale` (older than their target and so on) | Check with the owner whether the work needs reopening |
+| Finished work | Tasks and Milestones with `done: true` in `stale`, and documents of other types whose `state` shows they are closed (such as a closed Risk), older than their target and so on | Check with the owner whether the work needs reopening, or the closing needs another look |
 | Documents past their review date | Documents from `stale` past `stale_after` (risks and so on) | Review the content. If it changed, update `generated`; if not, update `verified`. Also move `stale_after` to the next review date. Otherwise it is shown as expired again at the next regular meeting |
 | Change requests under review | Change requests that are approved but not yet implemented, and the number reviewed in `progress` | Continue with the skill `adaptrace-review` |
 | Open change requests | Change requests that were received but not settled, and the date received | Decide where the decision is made. If there are overlaps, `adaptrace meeting` |

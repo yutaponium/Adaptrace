@@ -71,7 +71,7 @@ Rules shared by the Adaptrace skills.
    - If the list differs from the default, list all the values in `--done` (example: `--done done,closed,implemented,resolved`). If the list becomes empty, `--done` cannot be used, so ask the user for the done values.
    - Then run `adaptrace stale --format json [--done <list>]`, and take the documents of the risk type. The results of `stale` have no type, so match them by path with the results of step 1.1
    - A risk with `done: true` is a closed risk (ADR-063). Do not review it. If closed risks appear in `stale`, write them in the report. The list was decided from the risks' values, so read `done` only for risks; judge other types, such as tasks, by their `state`
-   - `stale` always gives `done: false` for a risk with `status: draft`. Even when its `state` is in the list, the closing is not approved, so keep it as a review target. In the table, show it as a closed risk not yet approved, and ask the user whether to approve the closing. Handle the answer as in the row "Approve a draft closed risk" of the table in step 2
+   - `stale` always gives `done: false` for a risk with `status: draft`. Even when its `state` is in the list, the closing is not approved, so keep it as a review target. In the table, show it as a closed risk not yet approved, and ask the user whether to approve the closing. Handle the answer as in the row "Approve a closed risk with `status: draft`" of the table in step 2
    - The `kind` in `reasons` is the reason
    - `expired`: past the review date (`staleAfter`)
    - `older-than-dependency`: a dependency (`dependency`) was updated after the risk
@@ -98,7 +98,7 @@ For each risk, do the following.
 | Update the assessment or body | Probability, impact, the response and so on changed | Change the keys decided and the body. Set `generated` to now. Set `stale_after` to the next review date |
 | Create a mitigation task | A new response is needed | Create a new Task document. Combine with one of the two above |
 | Close | The cause is gone, the period has passed and so on; it is no longer a risk | Set `state` to the closed value. Remove `stale_after`. Set `generated` to now, and write why it was closed in the body. Keep dependencies such as `depends_on` as history. If a dependency is updated later, the risk appears in `stale`, but closed risks are not reviewed (step 1.2) |
-| Approve a draft closed risk | Accept as closed a risk with `status: draft` whose `state` is a closed value | Remove the `status` key. Do not write `stable`. Remove `stale_after` if any. Add a review record to `verified`. Do not change `state` or the body. If the user does not approve, decide the handling of another row (go on unchanged, update the assessment or body, and so on) with the user, and ask also whether to set `state` to a value that is not closed |
+| Approve a closed risk with `status: draft` | Accept as closed a risk with `status: draft` whose `state` is a closed value | Remove the `status` key. Do not write `stable`. Remove `stale_after` if any. Add a review record to `verified`. Do not change `state` or the body. If the user does not approve, decide the handling of another row (go on unchanged, update the assessment or body, and so on) with the user, and ask also whether to set `state` to a value that is not closed |
 | It happened | The risk occurred | Set `state` to the value for occurred. Set `generated` to now, and write what happened in the body. Ask whether `stale_after` becomes a date to review until the response is done, or is removed. Guide the user to handle the response as a change request (skill `adaptrace-change-request`) or an issue |
 
 5. Ask for the next review date. You may suggest one from the interval between the `stale_after` and the last update of existing risks. The user decides. Count expressions such as "in two weeks" from today. Write `stale_after` as an ISO 8601 date and time with a time zone (the rule of `validate`). Follow the existing values for the time and time zone. If the existing values are dates only, tell the user that `validate` warns about them
@@ -107,7 +107,7 @@ For each risk, do the following.
 ### How to write the records
 
 - Write one `verified` as `verified: { by: human:<ID>, at: <date and time> }` on one line, on the line after `generated`. If it already exists, keep the earlier records, make it a block list and add the new one at the end
-- Write `verified` only when continuing unchanged. When the assessment or body is updated, or the risk is closed, setting `generated` to now is the review record. Do not remove existing `verified`
+- Write `verified` only when continuing unchanged, or when approving a closed risk with `status: draft`. When the assessment or body is updated, or the risk is closed, setting `generated` to now is the review record. Do not remove existing `verified`
 - When you change an assessment key, change only its value. Do not move the key
 - When you add to the body, write the review date and the reason for the change. Write only what you heard from the user and facts written in the dependency documents. When you write a fact from a dependency, name the document (for example, "according to ADR-0002"). Turn relative expressions such as "last week" into dates from today's date, or confirm them with the user
 
