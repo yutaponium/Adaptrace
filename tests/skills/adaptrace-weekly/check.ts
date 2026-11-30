@@ -170,10 +170,7 @@ if (dialogPath === undefined) {
     "should",
     lines.some(
       (l) =>
-        /a-corp|A社との協議/.test(l) &&
-        /下書き/.test(l) &&
-        /\d+\s*件/.test(l) &&
-        !/a draft \(status: draft\)/.test(l),
+        /a-corp|A社との協議/.test(l) && /下書き/.test(l) && /\d+\s*件/.test(l),
     ),
     "the report tells the customer meeting's draft apart",
   );

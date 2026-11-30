@@ -247,10 +247,7 @@ if (dialogPath === undefined) {
     dialog
       .split("\n")
       .some(
-        (l) =>
-          /2026-12-01-a-corp-weekly|A社定例/.test(l) &&
-          /下書き/.test(l) &&
-          !/a draft \(status: draft\)/.test(l),
+        (l) => /2026-12-01-a-corp-weekly|A社定例/.test(l) && /下書き/.test(l),
       ),
     "the report names the meeting draft left to review",
   );

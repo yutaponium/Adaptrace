@@ -3,7 +3,7 @@ import { loadBundle, withFiles } from "../src/bundle";
 import { run } from "../src/cli";
 import { buildGraph } from "../src/graph";
 import { lastUpdated } from "../src/history";
-import { formatProgress } from "../src/output";
+import { formatProgress, progressToJson } from "../src/output";
 import { progress } from "../src/progress";
 
 const BUNDLE = "tests/fixtures/progress";
@@ -193,6 +193,26 @@ test("documents waiting for a draft, directly or further down (ADR-063)", async 
     waitsForDraft: false,
   });
   expect([two.drafts, two.waitingForDrafts]).toEqual([2, 0]);
+  // Waiting for a document that is not a draft is not waiting for a draft.
+  const plain = await report("change-requests/cr-done.md", [
+    {
+      path: "decisions/d.md",
+      text: "---\ntype: Decision\ngenerated: { by: human:tanaka, at: 2026-11-01T10:00:00+09:00 }\ndepends_on: /requirements/login.md\n---\n",
+    },
+    {
+      path: "tasks/w.md",
+      text: `---\ntype: Task\n${at}\ndepends_on: /decisions/d.md\n---\n`,
+    },
+  ]);
+  expect(plain.items.find((i) => i.path === "tasks/w.md")).toMatchObject({
+    status: "waiting",
+    waitsForDraft: false,
+  });
+  expect(progressToJson(plain)).toMatchObject({
+    drafts: 0,
+    waitingForDrafts: 0,
+  });
+  expect(formatProgress(plain, false)).not.toContain("Left until");
   const text = formatProgress(r, false);
   expect(text).toContain("tasks/u.md  after tasks/t.md; waits for a draft");
   expect(text).toContain(
