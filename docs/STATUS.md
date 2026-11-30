@@ -30,7 +30,7 @@
 - 記録の新規作成の支援を始めた。`validate` が、依存関係のキーと型の書き間違いを、既知の名前を示して警告するようにした（`key-spelling`、`type-spelling` の拡張。2026-11-28、ADR-047）。会議以外のやり取りを記録する型 `Communication` と、キー `occurred_at`、`channel`、`participants` を追加した（2026-11-28、ADR-048）。型ごとの推奨キーを決め、`propose_document` が新しい文書にないキーを知らせるようにした。`validate` は調べない（2026-11-28、ADR-049）。新しい文書を作るCLIの `new` を追加した。`propose_document` と同じ処理で作り、エラーがあれば書き込まない（2026-11-28、ADR-050）。やり取りを記録するskill `adaptrace-record` を追加した（2026-11-29、ADR-051）。`adaptrace-minutes` が、議事録の `Meeting` に日時と出席者を書くようにした。会議の前に作る下書きには書かない（2026-11-29、ADR-052）
 - 判断の置き換えを簡単にしている。CLIの `supersede` が、古い判断を指していた文書を新しい判断に機械的に付け替え、古い判断を `deprecated` にする。要らなくなった作業は、見直しの中で中止する（2026-11-30、ADR-053）。skill `adaptrace-supersede` と `adaptrace-minutes` がこれを使い、作業の中止を `status: deprecated` にそろえた（2026-11-30、ADR-054）
 - エージェントが `adaptrace new` や `propose_document` を使わずに文書を直接書く場合に備えた。ガイド `docs/guide/agents.md` に、`AGENTS.md` の文例、ハーネスごとのhookの設定例、pre-commitとCIの例を置いた。`validate --strict` で、推奨キーの不足も警告し、警告があれば失敗にする（2026-11-30、ADR-057）。判断と要件の根拠に、RFPや提案書を指す `sources` も認め、根拠がないことは `derived_from: null` で示すようにした（2026-11-30、ADR-058）。`validate --strict` は、`occurred_at` の不足では失敗しない（2026-11-30、ADR-059）。根拠のなかった古いADR 13件に、`sources` か `derived_from` を書いた（2026-11-30、ADR-061）。Claude Codeのプラグインに、MCPサーバーと、`.adaptrace/` に書いた後に検証するhookを含めた。`adaptrace mcp` は、バンドルがなくても起動する（2026-11-30、ADR-060）
-- 仕様の体系を監査した（2026-11-30）。不具合5件を修正した。`extract --write` と `meeting --write` は、エラーのある案や下書きを書き込まない。MCPの `sync_plan` はBacklog.mdがなければエラーを返す。`stale` が `validate` の警告する形の `stale_after` も期限として使うことを、仕様に書いた。日付だけの `occurred_at` は `--strict` で失敗にしない（ADR-062）。`sources` の形を `invalid-sources` で警告する。意味が決まっていない4点は、これから決める。値がないことの表し方、完了・中止・却下の表し方、`status: draft` の扱い、`state` だけを変更したときの `generated` の4点である
+- 仕様の体系を監査した（2026-11-30）。不具合5件を修正した。`extract --write` と `meeting --write` は、エラーのある案や下書きを書き込まない。MCPの `sync_plan` はBacklog.mdがなければエラーを返す。`stale` が `validate` の警告する形の `stale_after` も期限として使うことを、仕様に書いた。日付だけの `occurred_at` は `--strict` で失敗にしない（ADR-062）。`sources` の形を `invalid-sources` で警告する。意味が決まっていなかった4点を決めた。値がないことは明示の `null` で示す。中止・却下・置き換えは `status: deprecated`、完了は `state` で示す。`status: draft` は未承認として、`coverage` と `progress` で数えない。`generated` は内容を変えたときだけ進め、作成と最後の変更の記録に `created` と `modified` を加える（ADR-063）。内容のハッシュを記録し、更新漏れの検出をgitに頼らないようにする方針も決めた（ADR-064）。どちらも未実装である
 
 ## 次にやること
 
@@ -46,9 +46,12 @@
 - [x] 記録の新規作成の支援（2026-11-28に方針を決めた順で進める）
   - 済：書き間違いの警告（ADR-047）、型 `Communication`（ADR-048）、型ごとの推奨キー（ADR-049）、CLIの `new`（ADR-050）、skill `adaptrace-record`（ADR-051）、`Meeting` の日時と出席者（ADR-052）
 
+- [ ] ADR-063の実装と仕様への反映。`docs/spec/schema.md` に「概念とコマンドの対応表」を置き、各セルをテストで確かめる。skillの追従は、ADR-042に従い試験の必要度を示して確認を取る
+- [ ] ADR-064の実装。記録を更新するコマンドの名前は、実装のときに決める。gitの検査は次のメジャーバージョンで削除する
+
 ## 未確定事項
 
 推測で埋めず、確認を取ること。
 
-- `state` の値の一覧（型ごとに決めるか、共通にするか）。Backlog.mdと変換するTaskは、Backlog.mdの `statuses` を小文字にした値（`to_do`、`in_progress`、`done` など）になる
+- `state` の値の一覧（型ごとに決めるか、共通にするか）。完了の値の既定（`done`、`closed`、`implemented`）だけはADR-063で決めた。Backlog.mdと変換するTaskは、Backlog.mdの `statuses` を小文字にした値（`to_do`、`in_progress`、`done` など）になる
 - npmへの公開の有無とパッケージ名

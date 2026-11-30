@@ -62,3 +62,5 @@
 * [ADR-060](adr-060-plugin-mcp-hook.md) - Claude Codeのプラグインに、MCPサーバーと、書いた後に検証するhookを含める
 * [ADR-061](adr-061-basis-for-old-adrs.md) - 根拠のないADRに、後から根拠を追加してよい
 * [ADR-062](adr-062-occurred-at-date-only.md) - 日付だけの `occurred_at` も、`validate --strict` で失敗にしない
+* [ADR-063](adr-063-semantics.md) - 値がないこと、完了と中止、下書き、内容の更新の意味を、すべてのコマンドで統一する
+* [ADR-064](adr-064-content-hash.md) - 内容のハッシュを記録し、更新漏れの検出をgitに頼らないようにする
