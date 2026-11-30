@@ -106,7 +106,7 @@ tests/           テスト。fixtures/ に検証用の OKF バンドル、skills
 
 ### 既存の記述との関係
 
-- 意思決定の記録（`.adaptrace/decisions/` のADR）、`.adaptrace/log.md`、`CHANGELOG.md` は記録なので、後から書き換えない。ただし、`CHANGELOG.md` のまだリリースしていない節（Unreleased）は、リリースまで書き換えてよい（ADR-036）。古い用語は下の用語集で読み替える。ただし、ADRのフロントマターに見直しの記録（`verified`）を追加するのは、書き換えに当たらない（ADR-029）。根拠（`sources`、`derived_from`、`depends_on`）のないADRに、根拠を追加するのも同じである（ADR-058）
+- 意思決定の記録（`.adaptrace/decisions/` のADR）、`.adaptrace/log.md`、`CHANGELOG.md` は記録なので、後から書き換えない。ただし、`CHANGELOG.md` のまだリリースしていない節（Unreleased）は、リリースまで書き換えてよい（ADR-036）。古い用語は下の用語集で読み替える。ただし、ADRのフロントマターに見直しの記録（`verified`）を追加するのは、書き換えに当たらない（ADR-029）。根拠（`sources`、`derived_from`、`depends_on`）のないADRに、根拠を追加するのも同じである（ADR-061）
 - `CODE_OF_CONDUCT.md` はContributor Covenantの翻訳に従う。この決まりで書き換えない
 - CLIの出力、エラーメッセージ、MCPのツール名は英語のまま。ドキュメントで引用するときは、コードの文言をそのまま引用する
 - 文言を修正するときも、ADRの番号、コマンド、識別子、見出しへのリンクは変えない

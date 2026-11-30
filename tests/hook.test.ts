@@ -1,7 +1,15 @@
 import { afterAll, expect, test } from "bun:test";
-import { chmod, cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import {
+  chmod,
+  cp,
+  mkdir,
+  mkdtemp,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 
 // The PostToolUse hook of the Claude Code plugin (ADR-060), run as Claude
 // Code runs it: the tool call as JSON on stdin, CLAUDE_PROJECT_DIR set.
@@ -30,12 +38,14 @@ async function project(fixture: string | null): Promise<string> {
 }
 
 async function run(root: string, input: unknown, env: object = {}) {
+  // Not the developer's own ADAPTRACE_HOOK.
+  const { ADAPTRACE_HOOK: _, ...base } = process.env;
   const proc = Bun.spawn(["sh", SCRIPT], {
     stdin: new Blob([JSON.stringify(input)]),
     stdout: "pipe",
     stderr: "pipe",
     env: {
-      ...process.env,
+      ...base,
       PATH: `${bin}:${process.env.PATH}`,
       CLAUDE_PROJECT_DIR: root,
       ...env,
@@ -79,13 +89,19 @@ test.skipIf(!hasJq)(
       { tool_input: { file_path: `${root}/examples/x/.adaptrace/a.md` } },
       { tool_input: { command: "cat .adaptrace/index.md" } },
       { tool_input: { command: "grep -r owner .adaptrace/" } },
+      { tool_input: { command: "grep -r owner .adaptrace/ 2>/dev/null" } },
+      { tool_input: { command: "adaptrace validate .adaptrace/ 2>&1" } },
+      { tool_input: { command: "echo x > tests/fixtures/y/.adaptrace/a.md" } },
     ]) {
       expect(await run(root, input)).toEqual({ code: 0, stderr: "" });
     }
-    expect(
-      (await run(root, { tool_input: { command: "cat > .adaptrace/t.md" } }))
-        .code,
-    ).toBe(2);
+    for (const command of [
+      "cat > .adaptrace/t.md",
+      "echo x >> ./.adaptrace/t.md 2>/dev/null",
+      `rm ${root}/.adaptrace/tasks/quoted.md`,
+    ]) {
+      expect((await run(root, { tool_input: { command } })).code).toBe(2);
+    }
     const empty = await project(null);
     const write = { tool_input: { file_path: `${empty}/.adaptrace/a.md` } };
     expect(await run(empty, write)).toEqual({ code: 0, stderr: "" });
@@ -97,8 +113,10 @@ test.skipIf(!hasJq)(
   async () => {
     const root = await project("tests/fixtures/strict");
     const write = { tool_input: { file_path: `${root}/.adaptrace/a.md` } };
-    // jq, but no adaptrace.
-    const path = `${dirname(jq ?? "/usr/bin/jq")}:/usr/bin:/bin`;
+    // jq, but no adaptrace: a directory with only jq in it.
+    const only = await mkdtemp(join(dir, "jq-"));
+    await symlink(jq ?? "/usr/bin/jq", join(only, "jq"));
+    const path = `${only}:/usr/bin:/bin`;
     const result = await run(root, write, { PATH: path });
     expect(result.code).toBe(1);
     expect(result.stderr).toContain("could not check");

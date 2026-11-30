@@ -60,3 +60,4 @@
 * [ADR-058](adr-058-basis-keys.md) - 判断と要件の根拠に `sources` も認め、根拠がないことは `derived_from: null` で示す
 * [ADR-059](adr-059-occurred-at-warning.md) - `validate --strict` は、`occurred_at` の不足を警告だけにし、失敗にしない
 * [ADR-060](adr-060-plugin-mcp-hook.md) - Claude Codeのプラグインに、MCPサーバーと、書いた後に検証するhookを含める
+* [ADR-061](adr-061-basis-for-old-adrs.md) - 根拠のないADRに、後から根拠を追加してよい

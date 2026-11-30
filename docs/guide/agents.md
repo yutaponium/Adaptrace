@@ -86,7 +86,7 @@ exit 2
 
 ### Claude Code
 
-Adaptraceのプラグインをインストールしていれば、同じhookが含まれています（[README](../../README.md#skillの追加)）。設定は要りません。プラグインを使わない場合は、`.claude/settings.json` に追加します（[Hooks reference](https://code.claude.com/docs/en/hooks)）。
+Adaptraceのプラグインをインストールしていれば、同じ目的のhookが含まれています（[README](../../README.md#skillの追加)）。設定は要りません。プラグインのhookは、次の点が下のスクリプトと違います。プロジェクトの `.adaptrace/` だけを対象にします。シェルのコマンドは、書き込みうるときだけ検証します。設定の `env` の `ADAPTRACE_HOOK=off` で停止できます。プラグインを使わない場合は、`.claude/settings.json` に追加します（[Hooks reference](https://code.claude.com/docs/en/hooks)）。
 
 ```json
 {

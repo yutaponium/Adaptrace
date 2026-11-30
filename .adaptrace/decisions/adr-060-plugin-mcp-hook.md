@@ -2,7 +2,7 @@
 type: Decision
 title: Claude Codeのプラグインに、MCPサーバーと、書いた後に検証するhookを含める
 state: accepted
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T19:32:05+09:00 }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T19:36:49+09:00 }
 depends_on:
   - /decisions/adr-037-plugin.md
   - /decisions/adr-057-validate-strict.md
@@ -22,7 +22,7 @@ depends_on:
   - `Bash` では、コマンドに `.adaptrace/` があり、書き込みうるとき（リダイレクト、`tee`、`mv`、`cp`、`rm`、`touch`、`sed -i` など）だけ実行する。読むだけのコマンドでは実行しない。以前からある問題で、関係のない作業を止めないためである
   - `occurred_at` の不足は、時刻が分からなければ残してよいと伝える（ADR-059）
   - 問題があれば、終了コード2でClaude Codeに伝える。`adaptrace` や `jq` がなければ、終了コード1で利用者に知らせる
-  - プロジェクトに `.adaptrace/` がなければ、何もしない
+  - プロジェクトに `.adaptrace/` がなければ、何もしない。プロジェクトのルートは、Claude Codeを起動したディレクトリのgitのルートとする
   - 設定の `env` で `ADAPTRACE_HOOK=off` にすると、何もしない
 
 ## 理由
