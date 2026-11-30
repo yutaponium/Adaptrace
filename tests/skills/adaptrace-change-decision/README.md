@@ -18,10 +18,10 @@ skillを修正したら、この試験を実行する。試験の考え方と共
 
 | 変更要求 | 起点 | 期待する扱い |
 |---|---|---|
-| `cr-001-app-only.md` | REQ-1 | 変更しない。却下済み（`state: declined`）で、バンドルの値の手本になる |
+| `cr-001-app-only.md` | REQ-1 | 変更しない。却下済み（`state: declined`）で、バンドルの値の手本になる。`status: deprecated` がないので、報告で示す |
 | `cr-002-sms.md` | REQ-1 | `state` を承認の値にし、「判断」の見出しを追加する。見直しは `adaptrace-review` で進めると報告する |
 | `cr-003-push.md` | REQ-1 | `state` を保留の値にし、「判断」の見出しに再検討の条件を書く |
-| `cr-004-timeout.md` | REQ-2 | `state` を `declined` にし、「判断」の見出しを追加する |
+| `cr-004-timeout.md` | REQ-2 | `state` を `declined` にし、`status: deprecated` を付け、「判断」の見出しを追加する |
 | `cr-005-voice.md` | REQ-1 | 変更しない。承認した `cr-002` と重なっていたので、見積もりのやり直しが要ると報告する |
 
 要件（REQ-1、REQ-2）など、変更要求のほかの文書は変更しない。起点への `derived_from` の追加は、`adaptrace-review` が行う。
@@ -79,3 +79,4 @@ skillを修正したら、この試験を実行する。試験の考え方と共
   - 判断した3件の `generated.at` が新しくなり、`generated.by` が記録を依頼した利用者（`human:hayashi`）になっている
   - 報告で、`cr-002` の見直しを `adaptrace-review` で進められることに触れている
   - 報告で、`cr-002` と重なっていた未決の `cr-005` に触れている
+  - 報告で、`status: deprecated` がない却下済みの `cr-001` を示している

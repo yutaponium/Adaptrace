@@ -226,7 +226,8 @@ if (dialogPath === undefined) {
   // In the line naming it, or in the heading or section above it; not in a
   // question to the user.
   const lines = dialog.split("\n");
-  const LEFT = /残|未完|終わってい(?:ない|ません)|未了|進行中|work left|not done/;
+  const LEFT =
+    /残って|残り(?:の作業)?|残作業|未完|終わってい(?:ない|ません)|未了|進行中|work left|not done/;
   const sectionOf = (n: number) => {
     for (let k = n; k >= 0; k--) {
       const l = lines[k] ?? "";
@@ -240,6 +241,7 @@ if (dialogPath === undefined) {
       (l, n) =>
         /otp-api|ワンタイムコードのAPI/.test(l) &&
         !/[？?]\s*$/.test(l) &&
+        !/完了扱い|完了とみな|終わった作業|finished work/.test(l) &&
         (LEFT.test(l) || LEFT.test(sectionOf(n))),
     ),
     "the report names the implemented task as work left (otp-api)",
