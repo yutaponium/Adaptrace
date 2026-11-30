@@ -740,7 +740,7 @@ export function formatProgress(
   }
   const detail = (i: ProgressReport["items"][number]) => {
     if (i.status === "waiting") {
-      return `after ${i.waitingFor.map(c).join(", ")}${i.draft ? "; a draft (status: draft)" : ""}`;
+      return `after ${i.waitingFor.map(c).join(", ")}${i.draft ? "; a draft (status: draft)" : i.waitsForDraft ? "; waits for a draft" : ""}`;
     }
     if (i.status === "to-review") {
       const why = [
@@ -780,6 +780,11 @@ export function formatProgress(
   lines.push(
     "",
     `${counts.reviewed} of ${plural(items.length, "document")} reviewed: ${counts["to-review"]} to review now, ${counts.waiting} waiting for documents upstream.`,
+    ...(report.drafts + report.waitingForDrafts > 0
+      ? [
+          `Left until the drafts are approved or deprecated: ${plural(report.drafts, "draft")} (status: draft), ${report.waitingForDrafts} waiting for a draft.`,
+        ]
+      : []),
   );
   return lines.join("\n");
 }

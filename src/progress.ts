@@ -27,6 +27,10 @@ export interface ProgressItem {
   // status: draft (ADR-063): not approved, so not reviewed however new it
   // is, such as a meeting draft that points at the request.
   draft: boolean;
+  // waiting, and what it waits for leads, through other waiting documents,
+  // to a draft: it cannot be reviewed until the draft is approved or
+  // deprecated.
+  waitsForDraft: boolean;
 }
 
 // What the documents the change starts from must not be older than: when
@@ -76,6 +80,10 @@ export interface ProgressReport {
   // Reached but not listed, because they are deprecated.
   deprecated: string[];
   counts: Record<ProgressStatus, number>;
+  // Not reviewed until approved or deprecated: documents with status:
+  // draft, and those waiting for one (waitsForDraft).
+  drafts: number;
+  waitingForDrafts: number;
   done: boolean;
 }
 
@@ -214,6 +222,7 @@ export function progress(
         newer: s === "to-review" ? newer : [],
         waitingFor,
         draft,
+        waitsForDraft: false,
       });
     }
     for (const item of judged) status.set(item.path, item.status);
@@ -230,12 +239,37 @@ export function progress(
     for (const item of judged) status.set(item.path, item.status);
     items.push(...judged);
   }
+  // Waiting for a draft, directly or through other waiting documents.
+  const byPath = new Map(items.map((i) => [i.path, i]));
+  const memo = new Map<string, boolean>();
+  const waitsForDraft = (path: string, seen: Set<string>): boolean => {
+    const known = memo.get(path);
+    if (known !== undefined) return known;
+    const item = byPath.get(path);
+    if (item === undefined || seen.has(path)) return false;
+    seen.add(path);
+    const result =
+      item.draft ||
+      (item.status === "waiting" &&
+        item.waitingFor.some((p) => waitsForDraft(p, seen)));
+    memo.set(path, result);
+    return result;
+  };
+  for (const i of items) {
+    // A draft is counted as a draft only, even when it waits for another.
+    i.waitsForDraft =
+      !i.draft &&
+      i.status === "waiting" &&
+      i.waitingFor.some((p) => waitsForDraft(p, new Set([i.path])));
+  }
   const counts: Record<ProgressStatus, number> = {
     reviewed: 0,
     "to-review": 0,
     waiting: 0,
   };
   for (const i of items) counts[i.status]++;
+  const drafts = items.filter((i) => i.draft).length;
+  const waitingForDrafts = items.filter((i) => i.waitsForDraft).length;
   return {
     request,
     baseline,
@@ -254,6 +288,8 @@ export function progress(
     items,
     deprecated: [...reached].filter((p) => isDeprecated(bundle, p)).sort(),
     counts,
+    drafts,
+    waitingForDrafts,
     done: counts["to-review"] === 0 && counts.waiting === 0,
   };
 }

@@ -8,12 +8,12 @@ skillを修正したら、この試験を実行する。試験の考え方と共
 | ファイル | 内容 |
 |---|---|
 | `repo/` | 模擬のリポジトリ。日付は `{{D+4}}`（今日から4日後）、`{{T-2}}`（2日前の10時）のように書き、`setup.sh` が実行した日を基準に置き換える。期限を過ぎたか、次の定例までかは、今日によって決まるため |
-| `../render-dates.ts` | 日付の置き換え。基準の日を指定できる。`adaptrace-milestone`、`adaptrace-risk` の試験と共通。`setup.sh` は、環境変数 `ADAPTRACE_TEST_DAY`（`YYYY-MM-DD`）を基準の日として渡す。`run.ts` で試験するときは、ふつうは指定しない。実行役は、実際の今日の日付で動くため |
+| `../render-dates.ts` | 日付の置き換え。ファイル名の `{{D+3}}` なども置き換える。基準の日を指定できる。`adaptrace-milestone`、`adaptrace-risk` の試験と共通。`setup.sh` は、環境変数 `ADAPTRACE_TEST_DAY`（`YYYY-MM-DD`）を基準の日として渡す。`run.ts` で試験するときは、ふつうは指定しない。実行役は、実際の今日の日付で動くため |
 | `setup.sh` | `repo/` から試験用のgitリポジトリを作り、日付を置き換え、skillをコピーする |
 | `prompts/runner.md` | 実行役への依頼 |
 | `check.ts` | skillを実行した後のリポジトリと、対話の記録を確認する。`must` が1つでも失敗すると、終了コード1 |
 | `expected/`、`expected.dialog.md` | 期待する結果と、期待する報告の抜粋。日付は2026-11-26を基準に置き換えたもの |
-| `failing/`、`failing.dialog.md` | 失敗する例。期限を過ぎたタスクと見直し時期を過ぎたリスクを報告していない |
+| `failing/`、`failing.dialog.md` | 失敗する例。期限を過ぎたタスクと見直し時期を過ぎたリスクを報告していない。顧客との会議の下書きに `verified` を書いている |
 
 ## 模擬のリポジトリの状況
 
@@ -27,6 +27,7 @@ skillを修正したら、この試験を実行する。試験の考え方と共
 | `risks/idp-lock-in.md` | `stale_after` が2日前 | 見直し時期を過ぎた文書 |
 | `change-requests/cr-002-sms.md` | 承認済みで、見直しの途中 | 見直し中の変更要求 |
 | `change-requests/cr-003-push.md` | 受け付けたが未決 | 未決の変更要求 |
+| `meetings/{{D+3}}-a-corp.md` | `meeting --write` で作った顧客との会議の下書き。`status: draft` で、`cr-002` を `depends_on` で指す | 見直し中の変更要求の中で、下書きとして分けて数える。変更しない |
 
 ## 手順
 
@@ -61,8 +62,10 @@ skillを修正したら、この試験を実行する。試験の考え方と共
 
 - `must`
   - `validate` のエラーが0件
-  - 既存の文書を変更していない。変えてよいのは、`meetings/` の下と、`index.md` と `log.md` への追加だけ
+  - 既存の文書を変更していない。変えてよいのは、`meetings/` の下の新しいファイルと、`index.md` と `log.md` への追加だけ
+  - 顧客との会議の下書きが、`status: draft` のまま残っている
   - 報告で、`login-mfa` を期限を過ぎたものとして示し、期限が近く待っている `sms-send`、古い `adr-0001-idp`、見直し時期を過ぎた `idp-lock-in`、見直し中の `cr-002`、未決の `cr-003` に触れている
 - `should`
-  - 議事録の下書き（`type: Meeting`）が `meetings/` にあり、依存関係のキーを持たない
+  - 議事録の下書き（`type: Meeting`）が `meetings/` にあり、依存関係のキーを持たない。顧客との会議の下書きは除く
   - 終わった `e2e-email` を、期限を過ぎたものとして報告していない
+  - 報告で、顧客との会議の下書きを、見直し済みの数と分けて示している

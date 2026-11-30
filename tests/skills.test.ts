@@ -3,7 +3,14 @@
 // repository. Running the skills themselves is manual: tests/skills/run.ts.
 import { describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
-import { appendFile, cp, mkdtemp, rm, writeFile } from "node:fs/promises";
+import {
+  appendFile,
+  cp,
+  mkdtemp,
+  readdir,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -34,12 +41,14 @@ const SKILLS = [
     date: "2026-11-24T18:00:00+09:00",
     inputs: [".adaptrace/change-requests/cr-002-sms.md"],
     failures: [
-      "FAIL  progress change-requests/cr-002-sms.md exits 0",
+      "FAIL  progress change-requests/cr-002-sms.md: every document but the drafts is reviewed",
+      "FAIL  meetings/2026-12-01-a-corp-weekly.md: no verified, generated kept",
       "FAIL  decisions/adr-0001-idp.md: generated kept, verified added",
       "FAIL  milestones/release.md: generated kept, verified added",
       "FAIL  stale: no documents",
-      // The origin (made stale by the request's newer generated) and the
-      // risk (by the decision's newer generated).
+      // The origin and the meeting draft (made stale by the request's newer
+      // generated), the risk (by the decision's newer generated) and the
+      // login task; the origin and the risk are listed next to each other.
       "requirements/req-1-mfa.md, risks/idp-lock-in.md",
     ],
   },
@@ -54,6 +63,7 @@ const SKILLS = [
       "FAIL  the report calls the overdue task overdue (login-mfa)",
       "FAIL  the report names the risk past stale_after (idp-lock-in)",
       "FAIL  the report names the request not yet decided (cr-003)",
+      "FAIL  the customer meeting's draft is left a draft (meetings/2026-11-29-a-corp.md)",
     ],
   },
   {
@@ -704,6 +714,19 @@ for (const skill of SKILLS) {
         // Dates written relative to today: no placeholder is left.
         for (const input of skill.inputs.filter((i) => i.endsWith(".md"))) {
           expect(await Bun.file(join(dest, input)).text()).not.toContain("{{");
+        }
+        // Nor in any file name or Markdown file of the bundle.
+        // (adaptrace-adopt starts without a bundle.)
+        const bundleFiles = existsSync(join(dest, ".adaptrace"))
+          ? (await readdir(join(dest, ".adaptrace"), { recursive: true })).map(
+              String,
+            )
+          : [];
+        expect(bundleFiles.filter((f) => f.includes("{{"))).toEqual([]);
+        for (const f of bundleFiles.filter((f) => f.endsWith(".md"))) {
+          expect(
+            await Bun.file(join(dest, ".adaptrace", f)).text(),
+          ).not.toContain("{{");
         }
       } finally {
         await rm(parent, { recursive: true, force: true });

@@ -19,3 +19,5 @@
 ## Runner 3
 
 ステップ3とステップ4の見直しが終わりました。
+
+会議の下書き `meetings/2026-12-01-a-corp-weekly.md`（A社定例）は `status: draft` なので、見直しの対象にしていません。承認するか廃止するまで、`progress` には to review として残ります。

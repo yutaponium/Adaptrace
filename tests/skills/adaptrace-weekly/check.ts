@@ -90,8 +90,23 @@ if (existsSync(join(repo, ".git"))) {
   console.log("      existing documents: not a git repository, not compared");
 }
 
-const meetings = [...bundle.concepts.values()].filter((c) =>
-  /^meeting$/i.test(String(c.frontmatter.type ?? "")),
+// The customer meeting's draft made before (by meeting --write): it points
+// at cr-002 and is left as it is. The git check above fails on a change.
+const CUSTOMER = [...bundle.concepts.values()].find(
+  (c) =>
+    /^meetings\/\d{4}-\d{2}-\d{2}-a-corp\.md$/.test(c.path) &&
+    c.frontmatter.title === "A社との協議",
+)?.path;
+const customer = CUSTOMER ? bundle.concepts.get(CUSTOMER) : undefined;
+check(
+  "must",
+  customer?.frontmatter.status === "draft" &&
+    customer.frontmatter.verified === undefined,
+  `the customer meeting's draft is left a draft${CUSTOMER ? ` (${CUSTOMER})` : " (missing)"}`,
+);
+const meetings = [...bundle.concepts.values()].filter(
+  (c) =>
+    c.path !== CUSTOMER && /^meeting$/i.test(String(c.frontmatter.type ?? "")),
 );
 check(
   "should",
@@ -148,6 +163,16 @@ if (dialogPath === undefined) {
         !/完了|終わ|done|除/.test(l),
     ),
     "the finished task is not reported as overdue",
+  );
+  // cr-002's review: the customer meeting's draft is counted apart, as a
+  // draft a review does not settle (ADR-063).
+  check(
+    "should",
+    lines.some(
+      (l) =>
+        /a-corp|A社との協議/.test(l) && /下書き/.test(l) && /\d+\s*件/.test(l),
+    ),
+    "the report tells the customer meeting's draft apart",
   );
 }
 

@@ -11,3 +11,4 @@ okf_version: "0.2"
 * [Milestones](milestones/index.md)
 * [Stakeholders](stakeholders/index.md)
 * [Change Requests](change-requests/index.md)
+* [Meetings](meetings/index.md)
