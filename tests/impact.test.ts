@@ -214,6 +214,21 @@ test("stale lists finished documents apart, by their state (ADR-063)", async () 
   expect(
     staleToJson(report).stale.find((d) => d.path === "risks/e.md")?.done,
   ).toBe(true);
+  // A draft is not finished work, whatever its state.
+  const draft = withFiles(closed, [
+    {
+      path: "risks/e.md",
+      text: (await Bun.file(join(ROOT, "risks/e.md")).text()).replace(
+        "type: Risk",
+        "type: Risk\nstatus: draft\nstate: closed",
+      ),
+    },
+  ]);
+  expect(
+    stale(draft, buildGraph(draft), lastUpdated(draft), at).stale.find(
+      (d) => d.path === "risks/e.md",
+    )?.done,
+  ).toBe(false);
   // Another list of done values.
   const other = stale(
     closed,

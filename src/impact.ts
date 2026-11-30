@@ -356,7 +356,10 @@ export function stale(
         path: concept.path,
         updated: own,
         reasons,
-        done: isDoneState(concept.frontmatter.state, done),
+        // A draft is not approved, so not finished work (ADR-063).
+        done:
+          concept.frontmatter.status !== "draft" &&
+          isDoneState(concept.frontmatter.state, done),
       });
     }
   }
