@@ -66,7 +66,7 @@ A type one or two letters away from a type in the table (`Decison`, `Tasks`) als
 
 ## Dependency keys
 
-The value is one path or a list of paths. Every key points from "the document that has the key" to "the document in the value".
+The value is one path or a list of paths. `null` says there is none ([ADR-058](../../.adaptrace/decisions/adr-058-basis-keys.md)). Every key points from "the document that has the key" to "the document in the value".
 
 | Key | Meaning | When the target changes |
 | --- | --- | --- |
@@ -84,7 +84,7 @@ The value is one path or a list of paths. Every key points from "the document th
 
 The exit code is 0 when there are no problems or only warnings, 1 when there are errors, and 2 for a wrong command or argument.
 
-With `--strict`, it also reports the recommended keys of each type that a document lacks, as `missing-recommended` warnings, and exits 1 on any warning, except two: `stale-generated-skipped`, which is about the clone, not about a document, and `broken-link` in a `log.md` at any level, a record whose old entries may link to documents deleted later ([ADR-057](../../.adaptrace/decisions/adr-057-validate-strict.md)). Only documents that are not `status: draft` or `status: deprecated` are checked. Use it to check files an agent wrote directly, and in CI. The MCP `validate` returns the same warnings with `strict: true`.
+With `--strict`, it also reports the recommended keys of each type that a document lacks, as `missing-recommended` warnings, and exits 1 on any warning, except two: `stale-generated-skipped`, which is about the clone, not about a document, and `broken-link` in a `log.md` at any level, a record whose old entries may link to documents deleted later ([ADR-057](../../.adaptrace/decisions/adr-057-validate-strict.md)). The recommended keys are checked only in documents that are not `status: draft` or `status: deprecated`. Other warnings cover every document. Use it to check files an agent wrote directly, and in CI. The MCP `validate` returns the same warnings with `strict: true`.
 
 Body links are checked in `index.md` and `log.md` as well as in concept documents.
 It reads links of the form `[text](target)` and reference-style links (`[text][1]`, `[text][]`, `[text]`). For a reference-style link, the target of its definition (`[1]: target`) is checked on the line where the link is used. A target that contains spaces is enclosed in `<...>` (`[text](<my file.md>)`). A target may contain one level of balanced parentheses (`[text](guide_(v2).md)`). Footnotes (`[^1]`) and task list checkboxes (`- [x]`) are not treated as links. Definitions inside list items, indented code blocks, and HTML comments that span several lines, and closing brackets escaped as `\]` are not yet distinguished.
@@ -95,7 +95,7 @@ It reads links of the form `[text](target)` and reference-style links (`[text][1
 | error | `missing-type` | `type` is missing or empty |
 | error | `index-frontmatter` | `index.md` has frontmatter that is not allowed |
 | error | `log-date` | A date heading in `log.md` is not `YYYY-MM-DD` |
-| error | `invalid-dependency` | The value of a dependency key is neither a path nor a list of paths |
+| error | `invalid-dependency` | The value of a dependency key is not a path, a list of paths or `null` |
 | error | `dependency-target` | The target does not exist, is not a concept document, or is outside the bundle |
 | error | `dependency-cycle` | The review chain (`depends_on`, `derived_from`, `satisfies`) or `supersedes` forms a cycle |
 | warning | `okf-version` | `okf_version` is not 0.2 |
@@ -591,7 +591,7 @@ adaptrace new communications/2026-11-27-call --type Communication --title "Call 
 ```
 
 - `--type` and `--title` are required. The frontmatter lists `type`, `title`, the `--set` keys, then `generated`
-- `--set key=value` gives another key. Values are strings. A key given more than once becomes a list. `tags` and `participants` are lists even with one value. `type`, `title`, `generated` and `timestamp` cannot be given with `--set`
+- `--set key=value` gives another key. Values are strings, except that `null` for `derived_from` or `depends_on` (and `~`, `Null`, `NULL`, `!!null`) is written as `null` (ADR-058). A key given more than once becomes a list. `tags` and `participants` are lists even with one value. `type`, `title`, `generated` and `timestamp` cannot be given with `--set`
 - `--body-file <file>` gives the body; `-` reads standard input. A BOM is removed and line endings become LF. Without it, the body is a heading with the title
 - `generated` is `{ by: the --by value, at: now }`
 - The path is a bundle path, as in `propose_document`. It uses `/`, and the leading `/` may be left out. A path from the current directory (`.adaptrace/tasks/x` from the repository) could name another place in the bundle. So a path whose first directory is not in the bundle, and that names another place in the bundle from the current directory, is a usage error that shows the right path. `.md` is added when missing. A reserved file, a path outside the bundle, a path under `.git/` or `node_modules/`, a path ending in `/`, a path with `\` or `:`, a path under a symbolic link to a directory, a path that differs only in case from an existing name, or an existing file is a usage error (exit code 2). Directories that `--write` created are removed, if empty, when the write fails
@@ -621,7 +621,7 @@ Other rules:
 
 - No document other than the new one has its `generated` changed. As the new document becomes newer, documents that already depended on it may be listed by `stale` too. Moved documents are listed under "To review". Those whose `depends_on`, `derived_from` or `satisfies` moved are now older than the new document, so `stale` lists them for review as well. Those updated or verified at or after the time written are not older, so `stale` does not list them; they are listed under "Not listed by stale" (`newer` in JSON). Those whose `blocks` alone moved are not listed by `stale`. The documents the new one blocks, taken over from the old one, are listed under "Waiting for". They may be work for the old decision only, so check that they are still needed. `stale` does not list them either. Mark work that is no longer needed as `status: deprecated` in the review
 - Lines of keys that do not change, and comments outside them, stay as they are. Comments inside a key that changes are lost. New keys are placed just above `generated`. Comments just above `generated` stay with it. When a key is removed, a comment written just above it stays. A key written with one value is still written with one value after the move. If a document cannot be changed safely, such as a list split by a comment at the start of a line or a dependency key that is not a path or a list of paths, it is a usage error that asks you to fix it by hand. A quoted key (`"depends_on":`) is one such case. Documents whose frontmatter cannot be read are not checked, and are listed under "Not checked"
-- The old and the new document are given as for `impact`: a bundle path, or a path from the current directory. The same document, a document not found, or a `deprecated` new document, or a new document whose `supersedes`, `depends_on`, `derived_from`, `satisfies` or `blocks` is not a path or a list of paths is a usage error (exit code 2)
+- The old and the new document are given as for `impact`: a bundle path, or a path from the current directory. The same document, a document not found, or a `deprecated` new document, or a new document whose `supersedes`, `depends_on`, `derived_from`, `satisfies` or `blocks` is not a path, a list of paths or `null` is a usage error (exit code 2)
 - By default it only shows the changes. With `--write`, it writes them. The old document is written last. If a write fails part way, the old document is not yet `deprecated`, so running the command again writes the rest. While the old document is not yet `deprecated`, documents whose `blocks` point at the new one are listed under "Already blocking". They were moved by an earlier run or written for the new document. `stale` does not list them, so check them if they were moved
 - If the changes would cause `validate` errors in the bundle, nothing is written, even with `--write`. For example, a `depends_on` taken over could close a cycle
 - `--format json`: `old`, `new`, `changes` (for each document: `path`, `written`, `relinked`, `inherited`, `notInherited`, `dropped`, `addedSupersedes`, `deprecated`, `stamped`, `diff`), `review`, `newer`, `blocking`, `waiting`, `requests`, `unreadable`, `newIssues`, `errors` (whether there are errors, so nothing is written), `writeError`. `stamped` is the new `generated.at`, or `null` when it does not change. `newer` lists documents whose `depends_on`, `derived_from` or `satisfies` moved and that were updated or verified at or after the time written; they are not older than the new document, so `stale` does not list them

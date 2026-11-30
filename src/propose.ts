@@ -108,7 +108,7 @@ export function isNullText(text: string): boolean {
 export function writtenNullKeys(lines: readonly string[]): Set<string> {
   const keys = new Set<string>();
   for (const line of lines) {
-    const m = /^["']?([^\s"':#][^"':]*)["']?\s*:\s*(\S.*?)\s*(?:#.*)?$/.exec(
+    const m = /^["']?([^\s"':#][^"':]*)["']?\s*:\s*(\S.*?)(?:\s+#.*)?\s*$/.exec(
       line,
     );
     if (m?.[1] !== undefined && m[2] !== undefined && isNullText(m[2])) {
@@ -127,16 +127,19 @@ function present(value: unknown): boolean {
   return true;
 }
 
-// sources names a basis only when an entry has a resource or a title:
-// "sources: {}" or "sources: [{}]" names nothing (ADR-058).
+// sources names a basis only with a non-empty string: an entry itself, or
+// its resource or title. "sources: {}", "sources: [{}]" or "sources: false"
+// names nothing (ADR-058).
 function namesSource(value: unknown): boolean {
+  const text = (v: unknown) => typeof v === "string" && v.trim() !== "";
   const entries = Array.isArray(value) ? value : [value];
   return entries.some(
     (e) =>
-      present(e) &&
-      (typeof e !== "object" ||
-        present((e as Record<string, unknown>).resource) ||
-        present((e as Record<string, unknown>).title)),
+      text(e) ||
+      (typeof e === "object" &&
+        e !== null &&
+        (text((e as Record<string, unknown>).resource) ||
+          text((e as Record<string, unknown>).title))),
   );
 }
 
@@ -172,7 +175,7 @@ export function missingRecommended(
           (k === "sources"
             ? namesSource(frontmatter[k])
             : present(frontmatter[k])) ||
-          (isBasisKey(k) && explicitNulls.has(k)),
+          (isBasisKey(k) && frontmatter[k] === null && explicitNulls.has(k)),
       )
     ) {
       continue;

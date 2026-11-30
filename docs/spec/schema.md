@@ -64,7 +64,7 @@ Adaptraceのバンドルは、[OKF 0.2](https://github.com/GoogleCloudPlatform/k
 
 ## 依存関係のキー
 
-値はパス1つ、またはパスのリストです。どのキーも、「このキーを持つ文書」から「値の文書」への向きを持ちます。
+値はパス1つ、またはパスのリストです。`null` は、依存先がないことを示します（[ADR-058](../../.adaptrace/decisions/adr-058-basis-keys.md)）。どのキーも、「このキーを持つ文書」から「値の文書」への向きを持ちます。
 
 | キー | 意味 | 値の文書が変わったら |
 | --- | --- | --- |
@@ -82,7 +82,7 @@ Adaptraceのバンドルは、[OKF 0.2](https://github.com/GoogleCloudPlatform/k
 
 終了コードは、問題がないか警告だけなら0、エラーがあれば1、コマンドや引数の誤りなら2です。
 
-`--strict` を付けると、型の推奨キーの不足も `missing-recommended` の警告として示し、警告が1件でもあれば終了コードを1にします。ただし、次の2つは終了コードを変えません。`stale-generated-skipped` は、文書ではなく、cloneの状態についての警告だからです。`log.md` の `broken-link` は、どの階層の `log.md` でも除きます。記録である `log.md` の古い項目が、後で削除した文書を指すことがあるからです（[ADR-057](../../.adaptrace/decisions/adr-057-validate-strict.md)）。調べるのは、`status: draft` と `status: deprecated` でない文書だけです。エージェントがファイルを直接書いた後の確認や、CIでの検査に使います。MCPの `validate` では、`strict: true` で同じ警告を返します。
+`--strict` を付けると、型の推奨キーの不足も `missing-recommended` の警告として示し、警告が1件でもあれば終了コードを1にします。ただし、次の2つは終了コードを変えません。`stale-generated-skipped` は、文書ではなく、cloneの状態についての警告だからです。`log.md` の `broken-link` は、どの階層の `log.md` でも除きます。記録である `log.md` の古い項目が、後で削除した文書を指すことがあるからです（[ADR-057](../../.adaptrace/decisions/adr-057-validate-strict.md)）。推奨キーを調べるのは、`status: draft` と `status: deprecated` でない文書だけです。ほかの警告は、すべての文書を調べます。エージェントがファイルを直接書いた後の確認や、CIでの検査に使います。MCPの `validate` では、`strict: true` で同じ警告を返します。
 
 本文のリンクは、概念の文書に加えて、`index.md` と `log.md` のものも確認します。
 読むのは、`[text](target)` の形のリンクと、参照形式のリンク（`[text][1]`、`[text][]`、`[text]`）です。参照形式のリンクは、定義（`[1]: target`）のリンク先を、リンクを使った行で確認します。リンク先に空白がある場合は、`<...>` で囲みます（`[text](<my file.md>)`）。リンク先には、1段の括弧を含められます（`[text](guide_(v2).md)`）。脚注（`[^1]`）とタスクリストのチェックボックス（`- [x]`）は、リンクとして扱いません。リスト項目にある定義、インデントで書いたコードブロック、複数行にわたるHTMLのコメント、`\]` でエスケープした閉じ括弧は、まだ区別しません。
@@ -93,7 +93,7 @@ Adaptraceのバンドルは、[OKF 0.2](https://github.com/GoogleCloudPlatform/k
 | error | `missing-type` | `type` がない、または空 |
 | error | `index-frontmatter` | `index.md` に許されないフロントマターがある |
 | error | `log-date` | `log.md` の日付の見出しが `YYYY-MM-DD` でない |
-| error | `invalid-dependency` | 依存関係のキーの値が、パスでもパスのリストでもない |
+| error | `invalid-dependency` | 依存関係のキーの値が、パスでもパスのリストでも `null` でもない |
 | error | `dependency-target` | 依存先が存在しない、概念の文書でない、バンドルの外にある |
 | error | `dependency-cycle` | 見直しの連鎖（`depends_on`・`derived_from`・`satisfies`）か `supersedes` が循環している |
 | warning | `okf-version` | `okf_version` が0.2でない |
@@ -589,7 +589,7 @@ adaptrace new communications/2026-11-27-call --type Communication --title "顧�
 ```
 
 - `--type` と `--title` は必須です。フロントマターは `type`、`title`、`--set` のキー、`generated` の順に並べます
-- `--set key=value` で、ほかのキーを渡します。値は文字列として扱います。同じキーを繰り返すと、リストになります。`tags` と `participants` は、値が1つでもリストにします。`type`、`title`、`generated`、`timestamp` は `--set` で渡せません
+- `--set key=value` で、ほかのキーを渡します。値は文字列として扱います。ただし、`derived_from` と `depends_on` の `null`（`~`、`Null`、`NULL`、`!!null` も同じ）は、`null` として書きます（ADR-058）。同じキーを繰り返すと、リストになります。`tags` と `participants` は、値が1つでもリストにします。`type`、`title`、`generated`、`timestamp` は `--set` で渡せません
 - 本文は `--body-file <ファイル>` で渡します。`-` なら標準入力から読みます。BOMは削除し、改行はLFにそろえます。指定がなければ、タイトルの見出しだけにします
 - `generated` は `{ by: --by の値, at: 今 }` です
 - パスは、`propose_document` と同じく、バンドルの中のパスです。区切りは `/` で、先頭の `/` は省いてもよいです。今のディレクトリから見たパス（リポジトリから `.adaptrace/tasks/x`）を渡すと、バンドルの別の場所を指すことがあります。そのため、最初のディレクトリがバンドルになく、今のディレクトリから見るとバンドルの別の場所を指すパスは、正しいパスを示して使い方の誤りにします。`.md` がなければ付けます。予約ファイル、バンドルの外のパス、`.git/` と `node_modules/` の下、`/` で終わるパス、`\` や `:` を含むパス、シンボリックリンクのディレクトリの下、既存の名前と大文字・小文字だけが違うパス、既存のファイルは、使い方の誤り（終了コード2）です。`--write` で作ったディレクトリは、書き込みに失敗すると、空であれば削除します
@@ -619,7 +619,7 @@ adaptrace supersede decisions/adr-0001-sendgrid.md decisions/adr-0002-ses.md
 
 - 新しい文書のほかは、`generated` を変えません。新しい文書が新しくなるので、もともと新しい文書に依存していた文書も、`stale` に示されることがあります。付け替えた文書は、「To review」に示します。`depends_on`、`derived_from`、`satisfies` を付け替えた文書は、新しい文書より古くなるので、`stale` も見直しの対象として示します。ただし、書く日時以後に更新か見直しの記録がある文書は古くならないので、`stale` には示されず、「Not listed by stale」（JSONでは `newer`）に示します。`blocks` だけを付け替えた文書は、`stale` には示されません。新しい文書が古い文書から引き継いだ `blocks` の相手は、「Waiting for」に示します。古い判断のための作業かもしれないので、まだ必要かを確認してください。これも `stale` には示されません。要らなくなった作業は、見直しの中で `status: deprecated` にしてください
 - 変更しないキーの行とコメントは、そのまま残します。変更するキーの中のコメントは消えます。新しく追加するキーは、`generated` の直前に置きます。`generated` のすぐ上のコメントは、`generated` の側に残します。キーを削除するとき、そのすぐ上に書いたコメントは残ります。1つの値で書かれたキーは、付け替えた後も1つの値で書きます。行頭のコメントで区切られたリストや、パスでもパスのリストでもない依存関係のキーのように、安全に変更できない文書があれば、使い方の誤りにして、手で修正するよう示します。引用符で囲んだキー（`"depends_on":`）も、これに当たります。フロントマターを読めない文書は確認できないので、「Not checked」に示します
-- 古い文書と新しい文書は、`impact` と同じく、バンドルの中のパスか、今のディレクトリから見たパスで渡します。同じ文書、見つからない文書、`deprecated` の新しい文書、`supersedes`、`depends_on`、`derived_from`、`satisfies`、`blocks` のどれかがパスでもパスのリストでもない新しい文書は、使い方の誤り（終了コード2）です
+- 古い文書と新しい文書は、`impact` と同じく、バンドルの中のパスか、今のディレクトリから見たパスで渡します。同じ文書、見つからない文書、`deprecated` の新しい文書、`supersedes`、`depends_on`、`derived_from`、`satisfies`、`blocks` のどれかがパスでもパスのリストでも `null` でもない新しい文書は、使い方の誤り（終了コード2）です
 - 既定では表示するだけです。`--write` を付けると書き込みます。古い文書は最後に書きます。途中で書き込みに失敗しても、古い文書は `deprecated` にならないので、もう一度実行すれば残りを書き込めます。古い文書がまだ `deprecated` でないとき、`blocks` で新しい文書を指している文書は、「Already blocking」に示します。前回の実行で付け替えた文書か、新しい文書のために書いた文書です。`stale` には示されないので、付け替えた文書なら確認してください
 - 変更によってバンドルに `validate` のエラーが出るなら、`--write` を付けても書き込みません。引き継いだ `depends_on` で循環ができる場合などです
 - `--format json`：`old`、`new`、`changes`（文書ごとの `path`、`written`、`relinked`、`inherited`、`notInherited`、`dropped`、`addedSupersedes`、`deprecated`、`stamped`、`diff`）、`review`、`newer`、`blocking`、`waiting`、`requests`、`unreadable`、`newIssues`、`errors`（エラーがあり、書き込まないか）、`writeError`。`stamped` は、新しく書く `generated.at` です。変わらなければ `null` です。`newer` は、`depends_on`、`derived_from`、`satisfies` を付け替えた文書のうち、書く日時以後に更新か見直しの記録がある文書です。新しい文書より古くないので、`stale` には示されません

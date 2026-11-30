@@ -102,7 +102,7 @@ test("sources, or derived_from or depends_on written as null, is enough", () => 
       sources: [{ resource: "https://example.com/rfp" }],
     }),
   ).toEqual([]);
-  for (const sources of [{}, [{}], [""], []]) {
+  for (const sources of [{}, [{}], [""], [], false, [{ resource: {} }]]) {
     expect(codes({ type: "Requirement", sources })).toHaveLength(1);
   }
   expect(codes({ type: "Requirement", sources: ["RFP v2"] })).toEqual([]);
@@ -136,9 +136,27 @@ test("null is told from a key left with no value", () => {
         "satisfies: !!null",
         "blocks: !!null ''",
         "title: nullable",
+        "tags: null#x",
+        "owner_note: null # comment",
       ]),
     ].sort(),
-  ).toEqual(["blocks", "derived_from", "owner", "satisfies", "sources"]);
+  ).toEqual([
+    "blocks",
+    "derived_from",
+    "owner",
+    "owner_note",
+    "satisfies",
+    "sources",
+  ]);
+  // A line inside a quoted string is not a key: the value must be null too.
+  expect(
+    missingRecommended(
+      "x.md",
+      { type: "Decision", state: "accepted", title: "a\nderived_from: null" },
+      false,
+      new Set(["derived_from"]),
+    ).map((i) => i.code),
+  ).toEqual(["missing-recommended"]);
   const blank = missingRecommended(
     "x.md",
     { type: "Decision", state: "accepted", depends_on: null },
