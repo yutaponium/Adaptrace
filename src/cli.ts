@@ -217,8 +217,9 @@ Options:
                       (needed with --write); a change of day or name is a new draft that
                       supersedes the old one
   --llm <command>     assess, extract, estimate, conflicts, meeting: a command that reads a prompt on
-                      stdin and prints a JSON answer (default: $ADAPTRACE_LLM). The answer
-                      is not written (meeting --write writes its own draft)
+                      stdin and prints a JSON answer (default: $ADAPTRACE_LLM). Nothing is
+                      written without --write (extract and meeting), nor drafts
+                      that would have errors
   --all               assess: also dependents that are not older than <document>
   --by <actor>        assess, extract, meeting, new: generated.by for proposals (default adaptrace/<version>)
                       supersede: generated.by of the new document when it has none

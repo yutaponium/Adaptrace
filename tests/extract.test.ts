@@ -242,6 +242,23 @@ test("bad items are skipped one by one; reserved names, prototype keys and case 
   ]);
 });
 
+test("drafts that would bring validate errors are not written", async () => {
+  const bundle = await loadBundle(dir);
+  const result = draftDocuments(
+    bundle,
+    "meetings/kickoff.md",
+    [{ type: "Task", id: "c", title: "C", depends_on: ["/nope/missing.md"] }],
+    { by: "t", at: "2026-10-29T00:00:00Z" },
+  );
+  expect(result.newIssues.some((i) => i.severity === "error")).toBe(true);
+  const write = await writeDrafts(dir, result);
+  expect(write.failed).toHaveLength(1);
+  expect(write.failed[0]?.error).toContain("fix them first");
+  expect(
+    await Bun.file(join(dir, result.proposals[0]?.path ?? "")).exists(),
+  ).toBe(false);
+});
+
 test("if any draft's file exists, no draft is written", async () => {
   const bundle = await loadBundle(dir);
   const result = draftDocuments(

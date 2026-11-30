@@ -82,7 +82,14 @@ Adaptraceのバンドルは、[OKF 0.2](https://github.com/GoogleCloudPlatform/k
 
 終了コードは、問題がないか警告だけなら0、エラーがあれば1、コマンドや引数の誤りなら2です。
 
-`--strict` を付けると、型の推奨キーの不足も `missing-recommended` の警告として示し、警告が1件でもあれば終了コードを1にします。ただし、次の3つは終了コードを変えません。`stale-generated-skipped` は、文書ではなく、cloneの状態についての警告だからです。`log.md` の `broken-link` は、どの階層の `log.md` でも除きます。記録である `log.md` の古い項目が、後で削除した文書を指すことがあるからです（[ADR-057](../../.adaptrace/decisions/adr-057-validate-strict.md)）。`occurred_at` の `missing-recommended` は、会議ややり取りの時刻が分からないことがあり、推測した時刻を書くよりよいからです（[ADR-059](../../.adaptrace/decisions/adr-059-occurred-at-warning.md)）。推奨キーを調べるのは、`status: draft` と `status: deprecated` でない文書だけです。ほかの警告は、すべての文書を調べます。エージェントがファイルを直接書いた後の確認や、CIでの検査に使います。MCPの `validate` では、`strict: true` で同じ警告を返します。
+`--strict` を付けると、型の推奨キーの不足も `missing-recommended` の警告として示し、警告が1件でもあれば終了コードを1にします。ただし、次の警告は終了コードを変えません。
+
+- `stale-generated-skipped`：文書ではなく、cloneの状態についての警告だからです
+- `log.md` の `broken-link`：どの階層の `log.md` でも除きます。記録である `log.md` の古い項目が、後で削除した文書を指すことがあるからです（[ADR-057](../../.adaptrace/decisions/adr-057-validate-strict.md)）
+- `occurred_at` の `missing-recommended`：会議ややり取りの時刻が分からないことがあり、推測した時刻を書くよりよいからです（[ADR-059](../../.adaptrace/decisions/adr-059-occurred-at-warning.md)）
+- 日付だけの `occurred_at` の `invalid-datetime`：同じ理由です。時刻が分からなければ、日付だけを残してよいとしているからです（[ADR-052](../../.adaptrace/decisions/adr-052-meeting-keys.md)、[ADR-062](../../.adaptrace/decisions/adr-062-occurred-at-date-only.md)）
+
+推奨キーを調べるのは、`status: draft` と `status: deprecated` でない文書だけです。ほかの警告は、すべての文書を調べます。エージェントがファイルを直接書いた後の確認や、CIでの検査に使います。MCPの `validate` では、`strict: true` で同じ警告を返します。
 
 本文のリンクは、概念の文書に加えて、`index.md` と `log.md` のものも確認します。
 読むのは、`[text](target)` の形のリンクと、参照形式のリンク（`[text][1]`、`[text][]`、`[text]`）です。参照形式のリンクは、定義（`[1]: target`）のリンク先を、リンクを使った行で確認します。リンク先に空白がある場合は、`<...>` で囲みます（`[text](<my file.md>)`）。リンク先には、1段の括弧を含められます（`[text](guide_(v2).md)`）。脚注（`[^1]`）とタスクリストのチェックボックス（`- [x]`）は、リンクとして扱いません。リスト項目にある定義、インデントで書いたコードブロック、複数行にわたるHTMLのコメント、`\]` でエスケープした閉じ括弧は、まだ区別しません。
@@ -101,7 +108,8 @@ Adaptraceのバンドルは、[OKF 0.2](https://github.com/GoogleCloudPlatform/k
 | warning | `key-spelling` | キーの綴りが、既知のキー（「フロントマター」の表のキーや依存関係のキーなど）に近い（下の「キーの書き間違い」） |
 | warning | `invalid-status` | `status` がOKFのライフサイクルの値でない |
 | warning | `legacy-timestamp` | `timestamp` を使っている |
-| warning | `invalid-generated` / `invalid-verified` / `invalid-datetime` | `generated`、`verified`、`stale_after`、`received_at`、`occurred_at` の形が正しくない |
+| warning | `invalid-generated` / `invalid-verified` / `invalid-datetime` | `generated`、`verified`、`stale_after`、`received_at`、`occurred_at` の形が正しくない。日付だけの `occurred_at` は「時刻がない」と示し、`--strict` でも終了コードを変えない（[ADR-062](../../.adaptrace/decisions/adr-062-occurred-at-date-only.md)） |
+| warning | `invalid-sources` | `sources` がマッピングのリストでない。この形は `stale` で追跡されず、根拠の推奨キーにも数えない |
 | warning | `dependency-deadlock` | 文書どうしが互いに待っている（下の「デッドロック」） |
 | warning | `broken-link` | 本文のリンク先が存在しない。OKFでは壊れたリンクが許されるため、警告にする |
 | warning | `missing-resource` | `resource` か `sources[].resource` が指すローカルのファイルが存在しないか、通常のファイルでない（下の「Markdown以外のファイル」） |
@@ -234,7 +242,7 @@ gitの日時で最終更新を補っていたバンドルを、一度だけ移�
 
 - `depends_on`・`derived_from`・`satisfies` の直接の依存先より、最終更新が古い（間接の影響は `impact` で確認します）
 - `resource` か `sources[].resource` が指すローカルのファイルが、記録したSHA-256と違う、または記録がない（下の「Markdown以外のファイル」）
-- `stale_after` を過ぎている
+- `stale_after` を過ぎている。`stale_after` は、時刻とUTCオフセットのある日時だけを使う。日付だけの値は `validate` が警告し、`stale` は使わない
 
 `status: deprecated` の文書は、古い文書としても、新しい依存先としても対象外です。
 同じ依存先を複数のキーで指していても、理由は1つにまとめます。
@@ -417,7 +425,7 @@ sources:
 - 案どうしのリンクは、LLMの答えでは `#<id>` で書き、Adaptraceがパスに変換します。どの案の `id` でもなければ、そのリンクを外して「Links removed from drafts」に示します。その案がSkippedになった場合も同じです。同じ `id` が複数あれば、最初の案を指します
 - 答えの形に合わない項目は、その項目だけを「Skipped」にします
 - 案はまとめて検証し、存在しない依存先などを示します。既存の文書に出る問題（循環など）は、「New issues in existing documents」に示します
-- 既定では表示するだけです。`--write` を付けると、案のファイルを作ります。既存のファイルは変更しません。作る直前に、案のどれかのファイルができていた場合は、どの案も作らずに「Not written」に示します。案どうしのリンクが、他人のファイルを指さないようにするためです。`--format json` に対応します
+- 既定では表示するだけです。`--write` を付けると、案のファイルを作ります。既存のファイルは変更しません。作る直前に、案のどれかのファイルができていた場合は、どの案も作らずに「Not written」に示します。案によってバンドルに `validate` のエラーが出る場合も、どの案も作りません。`new` と `supersede` と同じです。案どうしのリンクが、他人のファイルを指さないようにするためです。`--format json` に対応します
 
 LLMの答えの形：
 
@@ -649,7 +657,7 @@ stdioのMCPサーバーとして起動します（[ADR-012](../../.adaptrace/dec
 | `extract_context` | 議事録の全文、既存の文書の一覧、下書きの手順（`instructions`）。下書きは、エージェントが `propose_document` で作る |
 | `assess_context` | `adaptrace assess --format json` の材料に、依存先と依存元の全文と、判定の手順（`instructions`）を加えたもの。判定はエージェントが行い、更新案は `propose_update` で作る |
 | `board` | `adaptrace board --format json` と同じ |
-| `sync_plan` | `adaptrace sync --format json` の計画。書き込まない |
+| `sync_plan` | `adaptrace sync --format json` の計画。書き込まない。Backlog.mdのディレクトリがなければ、エラーを返す |
 | `propose_document` | 新しい文書の案。`path`、`type`、`title`、ほかのキー（`frontmatter`）、本文、`by`（`generated.by` にするactor）を受け取る |
 | `propose_update` | 既存の文書の変更案。`set`（キーを設定）、`unset`（キーを削除）、`body`（本文を置き換え）、`by` を受け取る。指定したキーの行だけを書き換える。`review: true` だけを指定すると、見直して変更が要らなかった記録として、`verified` を今の日時にする案を作る。このとき、`resource` と `sources` のファイルのSHA-256も今の値にする。内容を変える案では、`resources: true` で同じようにする |
 
@@ -683,7 +691,7 @@ stdioのMCPサーバーとして起動します（[ADR-012](../../.adaptrace/dec
 根拠（判断や要件のもとになったもの）は、次のように書きます（[ADR-058](../../.adaptrace/decisions/adr-058-basis-keys.md)）。
 
 - バンドルの中の文書（ヒアリングの `Meeting` や `Communication`、別の要件）は、`derived_from` か `depends_on` で指します
-- バンドルの外の資料（顧客のRFP、自社の提案書）は、`sources` で指します。`resource` か `title` のある項目が1つ以上必要です。ファイルを指せば、`stale` が変更を知らせます（「Markdown以外のファイル」）
+- バンドルの外の資料（顧客のRFP、自社の提案書）は、`sources` で指します。`sources` はマッピングのリストで、`resource` か `title` のある項目が1つ以上必要です。文字列のリストや、リストでない値は数えません（`validate` が `invalid-sources` を警告します）。ファイルを指せば、`stale` が変更を知らせます（「Markdown以外のファイル」）
 - 根拠がないことは、`derived_from: null` か `depends_on: null` と書きます。推奨キーを満たしたものとみなします。`~`、`Null`、`NULL` と、タグの `!!null` も同じです。値を書いていないキー（`derived_from:`）は、書き忘れとみなして警告します。`null` は、キーと同じ行に書きます。次の行やアンカー（`&a`）を付けた `null` は認めません
 - `adaptrace new` では `--set derived_from=null`（`~` なども可）、`propose_document` ではJSONの `null` で指定します
 - `null` を認めるのは `derived_from` と `depends_on` だけです。ほかの推奨キー（`changes` など）を `null` にしても、警告します

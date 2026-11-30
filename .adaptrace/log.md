@@ -2,6 +2,7 @@
 
 ## 2026-11-30
 
+* **Creation**: 日付だけの `occurred_at` を `--strict` で失敗にしない方針を [ADR-062](/decisions/adr-062-occurred-at-date-only.md) として記録した
 * **Creation**: プラグインにMCPサーバーとhookを含める方針を [ADR-060](/decisions/adr-060-plugin-mcp-hook.md) として記録した
 * **Creation**: `occurred_at` の不足を `--strict` で失敗にしない方針を [ADR-059](/decisions/adr-059-occurred-at-warning.md) として記録した
 * **Creation**: 根拠のないADRに後から根拠を追加する方針を [ADR-061](/decisions/adr-061-basis-for-old-adrs.md) として記録した

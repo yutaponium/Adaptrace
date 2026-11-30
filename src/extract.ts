@@ -264,12 +264,23 @@ export interface WriteOutcome {
 // Writes the drafted files and marks them written. If any of them already
 // exists, nothing is written: the drafts link to each other, so writing
 // only some could leave a link to a file someone else wrote. "wx" still
-// refuses to overwrite a file that appears during the write.
+// refuses to overwrite a file that appears during the write. Nor is
+// anything written when the drafts would bring validate errors, as with
+// new and supersede.
 export async function writeDrafts(
   root: string,
   result: ExtractResult,
 ): Promise<WriteOutcome> {
   const failed: WriteOutcome["failed"] = [];
+  if (result.newIssues.some((i) => i.severity === "error")) {
+    return {
+      failed: result.proposals.map((p) => ({
+        path: p.path,
+        error:
+          "not written because the drafts would have errors; fix them first",
+      })),
+    };
+  }
   for (const p of result.proposals) {
     if (await stat(join(root, p.path)).catch(() => null)) {
       failed.push({ path: p.path, error: "the file already exists" });

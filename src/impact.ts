@@ -4,7 +4,7 @@ import { conceptAt, type Edge, type EdgeKind, type Graph } from "./graph";
 import { reviewedAt, type Updated } from "./history";
 import { resolvePath } from "./links";
 import type { ResourceState } from "./resource";
-import { DEPENDENCY_KEYS } from "./schema";
+import { DATETIME, DEPENDENCY_KEYS } from "./schema";
 
 export function propagates(edge: Edge): boolean {
   return edge.kind !== "references" && DEPENDENCY_KEYS[edge.kind].propagates;
@@ -336,8 +336,11 @@ export function stale(
         });
       }
     }
+    // Only a datetime with a UTC offset, as validate requires: a date alone
+    // is warned about there (invalid-datetime) and not used here.
     const raw = concept.frontmatter.stale_after;
-    const staleAfter = typeof raw === "string" ? new Date(raw) : null;
+    const staleAfter =
+      typeof raw === "string" && DATETIME.test(raw) ? new Date(raw) : null;
     if (
       staleAfter &&
       !Number.isNaN(staleAfter.getTime()) &&

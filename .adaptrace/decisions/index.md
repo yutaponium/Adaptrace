@@ -61,3 +61,4 @@
 * [ADR-059](adr-059-occurred-at-warning.md) - `validate --strict` は、`occurred_at` の不足を警告だけにし、失敗にしない
 * [ADR-060](adr-060-plugin-mcp-hook.md) - Claude Codeのプラグインに、MCPサーバーと、書いた後に検証するhookを含める
 * [ADR-061](adr-061-basis-for-old-adrs.md) - 根拠のないADRに、後から根拠を追加してよい
+* [ADR-062](adr-062-occurred-at-date-only.md) - 日付だけの `occurred_at` も、`validate --strict` で失敗にしない

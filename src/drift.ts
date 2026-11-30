@@ -267,6 +267,13 @@ export function failsStrict(issue: Issue): boolean {
   ) {
     return false;
   }
+  // Nor the day of a meeting kept without its time (ADR-062).
+  if (
+    issue.code === "invalid-datetime" &&
+    issue.message.startsWith("'occurred_at' has a date but no time")
+  ) {
+    return false;
+  }
   return !(
     issue.code === "broken-link" && posix.basename(issue.file) === "log.md"
   );

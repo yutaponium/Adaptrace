@@ -137,13 +137,40 @@ function checkConcept(concept: Concept, issues: Issue[]) {
     }
   }
 
+  // sources is a list of mappings, each naming a resource (ADR-022). Other
+  // shapes are not tracked by stale nor counted as a basis (ADR-058).
+  const sources = fm.sources;
+  if (
+    sources !== undefined &&
+    sources !== null &&
+    (!Array.isArray(sources) ||
+      sources.some(
+        (e) => e === null || typeof e !== "object" || Array.isArray(e),
+      ))
+  ) {
+    at(
+      "invalid-sources",
+      "warning",
+      "sources",
+      "'sources' must be a list of mappings, such as '- resource: ../rfp.pdf' or '- title: the RFP'",
+    );
+  }
+
   for (const key of ["stale_after", "received_at", "occurred_at"]) {
     if (fm[key] !== undefined && !isDatetime(fm[key])) {
+      // A meeting's day without its time is kept when the time is unknown
+      // (ADR-052); say so, and validate --strict lets it pass (ADR-062).
+      const dateOnly =
+        key === "occurred_at" &&
+        typeof fm[key] === "string" &&
+        ISO_DATE.test(fm[key]);
       at(
         "invalid-datetime",
         "warning",
         key,
-        `'${key}' must be an ISO 8601 datetime with a UTC offset`,
+        dateOnly
+          ? `'${key}' has a date but no time: add the time and a UTC offset if known`
+          : `'${key}' must be an ISO 8601 datetime with a UTC offset`,
       );
     }
   }
