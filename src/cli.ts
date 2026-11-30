@@ -183,8 +183,8 @@ Options:
   --strict            validate: also report the recommended keys of each type that live
                       documents (not draft or deprecated) lack, and exit 1 on any
                       warning, not only on errors (except stale-generated-skipped,
-                      which is about the clone, broken links in log.md, and a
-                      missing occurred_at)
+                      which is about the clone, broken links in log.md, and an
+                      occurred_at that is missing or has only a date)
   --references        graph: include body links as untyped edges
   --link-base <url>   board, estimate, progress, list, conflicts, meeting, coverage --format markdown: link titles to <url> + path
   --request <doc>     estimate: the change request, given to the LLM as the reason; without
@@ -193,7 +193,9 @@ Options:
                       coverage: the type of the requirements (default Requirement)
                       new: the type of the new document
   --set <key=value>   new: a frontmatter key; a key given more than once becomes a list;
-                      derived_from=null or depends_on=null records that there is none
+                      derived_from=null or depends_on=null records that there is none;
+                      sources=<value> adds a source with that title (a file to
+                      track is a resource, written by hand)
   --body-file <file>  new: the body ('-' reads stdin; default a heading with the title)
   --milestone <doc>   coverage: only the requirements and work in the scope of this Milestone
   --done <states>     coverage: comma-separated state values that mean a Task or a Milestone is done, in
@@ -217,8 +219,9 @@ Options:
                       (needed with --write); a change of day or name is a new draft that
                       supersedes the old one
   --llm <command>     assess, extract, estimate, conflicts, meeting: a command that reads a prompt on
-                      stdin and prints a JSON answer (default: $ADAPTRACE_LLM). The answer
-                      is not written (meeting --write writes its own draft)
+                      stdin and prints a JSON answer (default: $ADAPTRACE_LLM). Nothing is
+                      written without --write (extract and meeting), nor drafts
+                      that would have errors
   --all               assess: also dependents that are not older than <document>
   --by <actor>        assess, extract, meeting, new: generated.by for proposals (default adaptrace/<version>)
                       supersede: generated.by of the new document when it has none
@@ -396,6 +399,20 @@ function parseSet(pairs: string[]): Record<string, unknown> {
     if (typeof value === "string") fm.set(key, [value]);
   }
   const out: Record<string, unknown> = Object.fromEntries(fm);
+  // sources is a list of mappings (ADR-058). Each value is a title, such
+  // as "RFP v2": what a value names is not guessed. A file for stale to
+  // track is written as a resource by hand or with propose_update, which
+  // also records its SHA-256.
+  const sources = fm.get("sources");
+  if (sources !== undefined) {
+    const values = [sources].flat();
+    if (values.some(isNullText)) {
+      throw new UsageError(
+        "--set sources=null names no source; to record that there is no basis, give --set derived_from=null",
+      );
+    }
+    out.sources = values.map((v) => ({ title: v }));
+  }
   for (const key of ["derived_from", "depends_on"]) {
     const value = fm.get(key);
     const values = value === undefined ? [] : [value].flat();
@@ -1238,15 +1255,44 @@ export async function run(args: string[]): Promise<number> {
         }
       }
       // No diff against a taken path: the draft would not be written there.
-      const proposal =
+      const proposed =
         exists === null
           ? proposeFiles(bundle, [
               { path: draft.path, before: "", text: draft.text },
-            ]).proposals[0]
+            ])
           : undefined;
+      // The draft shows every new issue, also those reported on another
+      // document (a cycle), as new does; but not to the customer, who must
+      // not see internal documents (ADR-025): their own file's only.
+      const proposal = proposed?.proposals[0] && {
+        ...proposed.proposals[0],
+        newIssues:
+          audience === "customer"
+            ? proposed.proposals[0].newIssues
+            : proposed.newIssues,
+      };
       // A taken path stopped --write above; a preview only shows it.
       let writeError: string | null = null;
-      if (values.write && proposal) {
+      // As new, supersede and extract: a draft with errors is not written.
+      // All new issues, not only those on the draft's own file: a cycle is
+      // reported on another document.
+      const draftErrors =
+        proposed?.newIssues.some((i) => i.severity === "error") ?? false;
+      // Errors only on other documents (a cycle through them) are fixed
+      // there, not in the draft; the customer is not shown them.
+      const ownErrors =
+        proposed?.proposals[0]?.newIssues.some((i) => i.severity === "error") ??
+        false;
+      const elsewhere = draftErrors && !ownErrors;
+      const errorNote = elsewhere
+        ? `the draft would bring errors on other documents${audience === "customer" ? "; run with --audience internal to see them" : ""}`
+        : "the draft would have errors; fix them first";
+      if (!values.write && elsewhere && audience === "customer") {
+        console.error(`adaptrace: ${errorNote}`);
+      }
+      if (values.write && proposal && draftErrors) {
+        writeError = errorNote;
+      } else if (values.write && proposal) {
         const full = join(bundle.root, draft.path);
         try {
           await mkdir(dirname(full), { recursive: true });

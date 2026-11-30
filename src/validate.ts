@@ -1,7 +1,13 @@
 import { type Bundle, type Concept, findLine } from "./bundle";
 import { buildGraph, findCycles, type Graph } from "./graph";
 import { forEachProseLine } from "./links";
-import { isReadableFile, localResources, SHA256 } from "./resource";
+import { realDay } from "./list";
+import {
+  isReadableFile,
+  isSourceList,
+  localResources,
+  SHA256,
+} from "./resource";
 import { DATETIME, LIFECYCLE_STATUSES, OKF_VERSION } from "./schema";
 import { canonical, suggestKey, suggestType } from "./spelling";
 
@@ -17,6 +23,10 @@ export interface Issue {
 
 const LOG_DATE_HEADING = /^##\s+(.*)$/;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+// The message of an occurred_at with a real day but no time. validate
+// --strict lets it pass (ADR-062): failsStrict matches this start.
+export const DATE_ONLY_OCCURRED_AT = "'occurred_at' has a date but no time";
 
 function checkConcept(concept: Concept, issues: Issue[]) {
   const fm = concept.frontmatter;
@@ -137,16 +147,41 @@ function checkConcept(concept: Concept, issues: Issue[]) {
     }
   }
 
+  // sources is a list of mappings, each naming a resource (ADR-022). Other
+  // shapes are not tracked by stale nor counted as a basis (ADR-058).
+  const sources = fm.sources;
+  if (sources !== undefined && sources !== null && !isSourceList(sources)) {
+    at(
+      "invalid-sources",
+      "warning",
+      "sources",
+      "'sources' must be a list of mappings, such as '- resource: ../rfp.pdf' or '- title: the RFP'",
+    );
+  }
+
   for (const key of ["stale_after", "received_at", "occurred_at"]) {
     if (fm[key] !== undefined && !isDatetime(fm[key])) {
+      // A meeting's day without its time is kept when the time is unknown
+      // (ADR-052); say so, and validate --strict lets it pass (ADR-062).
+      const dateOnly =
+        key === "occurred_at" &&
+        typeof fm[key] === "string" &&
+        isCalendarDate(fm[key]);
       at(
         "invalid-datetime",
         "warning",
         key,
-        `'${key}' must be an ISO 8601 datetime with a UTC offset`,
+        dateOnly
+          ? `${DATE_ONLY_OCCURRED_AT}: add the time and a UTC offset if known`
+          : `'${key}' must be an ISO 8601 datetime with a UTC offset`,
       );
     }
   }
+}
+
+// A real day in YYYY-MM-DD, not 2026-13-45 or 2026-02-30.
+function isCalendarDate(text: string): boolean {
+  return ISO_DATE.test(text) && realDay(text);
 }
 
 function escapeRegExp(text: string): string {

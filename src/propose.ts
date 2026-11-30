@@ -2,6 +2,7 @@ import { posix } from "node:path";
 import { type Bundle, SKIPPED_DIRS, withFiles } from "./bundle";
 import { unifiedDiff } from "./diff";
 import { serializeDocument } from "./frontmatter";
+import { isSourceList } from "./resource";
 import { RECOMMENDED_KEYS, RESERVED_FILENAMES } from "./schema";
 import { canonical } from "./spelling";
 import { type Issue, validate } from "./validate";
@@ -127,19 +128,22 @@ function present(value: unknown): boolean {
   return true;
 }
 
-// sources names a basis only with a non-empty string: an entry itself, or
-// its resource or title. "sources: {}", "sources: [{}]" or "sources: false"
-// names nothing (ADR-058).
+// sources names a basis only as a list of mappings, the shape validate
+// accepts (invalid-sources otherwise), with an entry that has a non-empty
+// resource or title. "sources: {}", "sources: ['RFP']", a list mixing
+// both, or "sources: false" names nothing (ADR-058).
 function namesSource(value: unknown): boolean {
   const text = (v: unknown) => typeof v === "string" && v.trim() !== "";
-  const entries = Array.isArray(value) ? value : [value];
-  return entries.some(
-    (e) =>
-      text(e) ||
-      (typeof e === "object" &&
+  return (
+    isSourceList(value) &&
+    value.some(
+      (e) =>
+        typeof e === "object" &&
         e !== null &&
+        !Array.isArray(e) &&
         (text((e as Record<string, unknown>).resource) ||
-          text((e as Record<string, unknown>).title))),
+          text((e as Record<string, unknown>).title)),
+    )
   );
 }
 

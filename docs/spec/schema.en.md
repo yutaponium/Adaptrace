@@ -84,7 +84,7 @@ The value is one path or a list of paths. `null` says there is none ([ADR-058](.
 
 The exit code is 0 when there are no problems or only warnings, 1 when there are errors, and 2 for a wrong command or argument.
 
-With `--strict`, it also reports the recommended keys of each type that a document lacks, as `missing-recommended` warnings, and exits 1 on any warning, except three: `stale-generated-skipped`, which is about the clone, not about a document, and `broken-link` in a `log.md` at any level, a record whose old entries may link to documents deleted later ([ADR-057](../../.adaptrace/decisions/adr-057-validate-strict.md)), and `missing-recommended` for `occurred_at`, since the time of a meeting or an exchange may be unknown, and that is better than a guessed time ([ADR-059](../../.adaptrace/decisions/adr-059-occurred-at-warning.md)). The recommended keys are checked only in documents that are not `status: draft` or `status: deprecated`. Other warnings cover every document. Use it to check files an agent wrote directly, and in CI. The MCP `validate` returns the same warnings with `strict: true`.
+With `--strict`, it also reports the recommended keys of each type that a document lacks, as `missing-recommended` warnings, and exits 1 on any warning, except an `invalid-datetime` for an `occurred_at` with only a date, which is kept when the time is unknown ([ADR-052](../../.adaptrace/decisions/adr-052-meeting-keys.md), [ADR-062](../../.adaptrace/decisions/adr-062-occurred-at-date-only.md)), and these three: `stale-generated-skipped`, which is about the clone, not about a document, and `broken-link` in a `log.md` at any level, a record whose old entries may link to documents deleted later ([ADR-057](../../.adaptrace/decisions/adr-057-validate-strict.md)), and `missing-recommended` for `occurred_at`, since the time of a meeting or an exchange may be unknown, and that is better than a guessed time ([ADR-059](../../.adaptrace/decisions/adr-059-occurred-at-warning.md)). The recommended keys are checked only in documents that are not `status: draft` or `status: deprecated`. Other warnings cover every document. Use it to check files an agent wrote directly, and in CI. The MCP `validate` returns the same warnings with `strict: true`.
 
 Body links are checked in `index.md` and `log.md` as well as in concept documents.
 It reads links of the form `[text](target)` and reference-style links (`[text][1]`, `[text][]`, `[text]`). For a reference-style link, the target of its definition (`[1]: target`) is checked on the line where the link is used. A target that contains spaces is enclosed in `<...>` (`[text](<my file.md>)`). A target may contain one level of balanced parentheses (`[text](guide_(v2).md)`). Footnotes (`[^1]`) and task list checkboxes (`- [x]`) are not treated as links. Definitions inside list items, indented code blocks, and HTML comments that span several lines, and closing brackets escaped as `\]` are not yet distinguished.
@@ -103,7 +103,8 @@ It reads links of the form `[text](target)` and reference-style links (`[text][1
 | warning | `key-spelling` | A key is spelled close to a known key, such as a key in the "Frontmatter" table or a dependency key (see "Misspelled keys" below) |
 | warning | `invalid-status` | `status` is not an OKF lifecycle value |
 | warning | `legacy-timestamp` | `timestamp` is used |
-| warning | `invalid-generated` / `invalid-verified` / `invalid-datetime` | The form of `generated`, `verified`, `stale_after`, `received_at` or `occurred_at` is wrong |
+| warning | `invalid-generated` / `invalid-verified` / `invalid-datetime` | The form of `generated`, `verified`, `stale_after`, `received_at` or `occurred_at` is wrong. An `occurred_at` with a date only is reported as having no time, and does not change the exit code even with `--strict` ([ADR-062](../../.adaptrace/decisions/adr-062-occurred-at-date-only.md)) |
+| warning | `invalid-sources` | `sources` is not a list of mappings. Such a value is not tracked by `stale` nor counted as the basis among the recommended keys |
 | warning | `dependency-deadlock` | Documents wait for each other ("Deadlocks" below) |
 | warning | `broken-link` | A body link target does not exist. OKF allows broken links, so this is a warning |
 | warning | `missing-resource` | The local file that `resource` or `sources[].resource` points to does not exist or is not a regular file ("Non-Markdown files" below) |
@@ -236,7 +237,7 @@ Lists documents that match any of the following. The exit code is 0 even if old 
 
 - The last update is older than a direct target of `depends_on`, `derived_from` or `satisfies` (check indirect effects with `impact`)
 - The local file that `resource` or `sources[].resource` points to differs from the recorded SHA-256, or nothing is recorded ("Non-Markdown files" below)
-- `stale_after` has passed
+- `stale_after` has passed. A value in a form `validate` warns about (a date alone, a datetime without a UTC offset) is still used if it reads as a time, so that a review date is not dropped silently. A date alone counts from 00:00 UTC, and a datetime without an offset is read in the machine's time zone, so the result may differ between machines. Write a time and a UTC offset, as `validate` asks
 
 Documents with `status: deprecated` are excluded, both as old documents and as newer targets.
 If the same target is pointed to by several keys, the reasons are merged into one.
@@ -419,7 +420,7 @@ Turns decisions, assigned work, requirements and risks from minutes into drafts 
 - Links between drafts are written as `#<id>` in the LLM's answer, and Adaptrace converts them to paths. If no draft has that `id`, the link is removed and shown in "Links removed from drafts". The same happens if that draft was Skipped. If several drafts have the same `id`, the first one is used
 - An item that does not fit the answer format is Skipped on its own
 - The drafts are validated together, and problems such as missing targets are shown. Problems that appear in existing documents (cycles, for example) are shown in "New issues in existing documents"
-- By default it only displays. With `--write`, it creates the draft files. Existing files are not changed. If any draft file has appeared just before writing, no draft is created and they are shown in "Not written". This keeps links between drafts from pointing to someone else's files. `--format json` is supported
+- By default it only displays. With `--write`, it creates the draft files. Existing files are not changed. If any draft file has appeared just before writing, no draft is created and they are shown in "Not written". This keeps links between drafts from pointing to someone else's files. Nor is any draft created when the drafts would bring `validate` errors to the bundle, as with `new` and `supersede`. `--format json` is supported
 
 LLM answer format:
 
@@ -573,9 +574,10 @@ For change requests to discuss together, shows material for preparing the meetin
 - It shows a `Meeting` draft. It points to the change requests with `depends_on` and has `status: draft`. It is created as a new file only with `--write` ([ADR-056](../../.adaptrace/decisions/adr-056-meeting-path.md))
   - `--write` needs `--date <the day planned>` and `--name <the meeting's name>`. The path is `meetings/<day>-<name>.md`, the same form as the minutes, so taking in the minutes can find the draft of the same meeting
   - `--date` is a real day such as `2026-12-02`. `--name` is lowercase letters, digits and `-`. `--title` gives the title, in the language of the documents (for example, "Customer A, B division weekly", or 「顧客A様B部会定例」 in a Japanese bundle). Without it, the title is the display names of the change requests and the `audience`
+  - If the draft would bring `validate` errors to the bundle, `--write` writes nothing and the exit code is 1; without `--write`, it is only shown and the exit code is 0
   - If the path already exists, nothing is written and the exit code is 1; without `--write`, it is only shown (in `exists` in JSON) and the exit code is 0; with `--write`, this is checked before any LLM call, so that one meeting does not get two documents. To change the day or the name, create a new draft and replace the old one with `supersede`
   - Give `--date` and `--name` together, or neither. `--title` must be one line and not empty; spaces around it are removed. Without `--write`, both may be left out. The path is then `meetings/<today>-<first change request>-<audience>.md`
-- The exit code is 1 when the LLM failed or the draft could not be written. Otherwise it is 0
+- The exit code is 1 when the LLM failed or the draft could not be written. When the draft would bring `validate` errors to the bundle, `--write` writes nothing and the exit code is 1. Otherwise it is 0. With `--audience customer`, errors on other documents are not shown; it says to check them with `--audience internal`
 - The same change request given in different forms is treated as one. Draft path collisions are checked without regard to case
 - `--format` is `text` (default), `markdown` or `json`. In `markdown`, document and LLM text is escaped, and the invitation text is shown in a code block
 - After the meeting, pass the minutes to `extract` to draft a `Decision` for the direction, and update each change request's `state`
@@ -591,7 +593,7 @@ adaptrace new communications/2026-11-27-call --type Communication --title "Call 
 ```
 
 - `--type` and `--title` are required. The frontmatter lists `type`, `title`, the `--set` keys, then `generated`
-- `--set key=value` gives another key. Values are strings, except that `null` for `derived_from` or `depends_on` (and `~`, `Null`, `NULL`, `!!null`) is written as `null` (ADR-058). A key given more than once becomes a list. `tags` and `participants` are lists even with one value. `type`, `title`, `generated` and `timestamp` cannot be given with `--set`
+- `--set key=value` gives another key. Values are strings, except that `null` for `derived_from` or `depends_on` (and `~`, `Null`, `NULL`, `!!null`) is written as `null` (ADR-058). `sources` is written as a list of mappings with the value as the `title` (`- title: RFP v2`). Whether a value is a file is not guessed. A file for `stale` to track is written as a `resource` by hand or with the MCP `propose_update`. A key given more than once becomes a list. `tags` and `participants` are lists even with one value. `type`, `title`, `generated` and `timestamp` cannot be given with `--set`
 - `--body-file <file>` gives the body; `-` reads standard input. A BOM is removed and line endings become LF. Without it, the body is a heading with the title
 - `generated` is `{ by: the --by value, at: now }`
 - The path is a bundle path, as in `propose_document`. It uses `/`, and the leading `/` may be left out. A path from the current directory (`.adaptrace/tasks/x` from the repository) could name another place in the bundle. So a path whose first directory is not in the bundle, and that names another place in the bundle from the current directory, is a usage error that shows the right path. `.md` is added when missing. A reserved file, a path outside the bundle, a path under `.git/` or `node_modules/`, a path ending in `/`, a path with `\` or `:`, a path under a symbolic link to a directory, a path that differs only in case from an existing name, or an existing file is a usage error (exit code 2). Directories that `--write` created are removed, if empty, when the write fails
@@ -651,7 +653,7 @@ No tool writes to files. Each call reads the bundle from disk again.
 | `extract_context` | The full minutes, the list of existing documents and the drafting steps (`instructions`). The agent creates the drafts with `propose_document` |
 | `assess_context` | The material of `adaptrace assess --format json`, plus the full text of the targets and dependents and the judgment steps (`instructions`). The agent makes the judgment and creates draft updates with `propose_update` |
 | `board` | Same as `adaptrace board --format json` |
-| `sync_plan` | The plan of `adaptrace sync --format json`. Does not write |
+| `sync_plan` | The plan of `adaptrace sync --format json`. Does not write. Returns an error when the Backlog.md directory does not exist |
 | `propose_document` | A draft of a new document. Takes `path`, `type`, `title`, other keys (`frontmatter`), the body, and `by` (the actor for `generated.by`) |
 | `propose_update` | A draft change to an existing document. Takes `set` (set keys), `unset` (delete keys), `body` (replace the body) and `by`. Rewrites only the lines of the given keys. With only `review: true`, it drafts a record of a review that needed no change, setting `verified` to the current datetime. It also sets the SHA-256 of the `resource` and `sources` files to their current values. For a draft that changes content, `resources: true` does the same |
 
@@ -685,7 +687,7 @@ Keys joined by "or" or "one of" are alternatives: one of them is enough. Keys se
 Write the basis (what a decision or requirement comes from) as follows ([ADR-058](../../.adaptrace/decisions/adr-058-basis-keys.md)).
 
 - A document in the bundle (a hearing `Meeting` or `Communication`, another requirement) is named with `derived_from` or `depends_on`
-- Material outside the bundle (the customer's RFP, your proposal) is named with `sources`. At least one entry needs a `resource` or a `title`. When it names a file, `stale` reports changes to it (see "Non-Markdown files")
+- Material outside the bundle (the customer's RFP, your proposal) is named with `sources`. `sources` is a list of mappings, and at least one entry needs a `resource` or a `title`. A list of strings or a value that is not a list is not counted (`validate` warns with `invalid-sources`). When it names a file, `stale` reports changes to it (see "Non-Markdown files")
 - That there is no basis is written as `derived_from: null` or `depends_on: null`. It counts as the recommended key. `~`, `Null`, `NULL` and the tag `!!null` do too. A key with no value (`derived_from:`) is taken as left out by mistake, and warned about. Write `null` on the key's line: a `null` on the next line or with an anchor (`&a`) is not counted
 - In `adaptrace new`, give `--set derived_from=null` (or `~` and the like); in `propose_document`, a JSON `null`
 - Only `derived_from` and `depends_on` take `null`. Other recommended keys (such as `changes`) set to `null` are still warned about

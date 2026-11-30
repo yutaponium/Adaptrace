@@ -336,6 +336,8 @@ export function stale(
         });
       }
     }
+    // Any value that reads as a time, so that a review date is not dropped:
+    // validate asks for the form with a UTC offset (invalid-datetime).
     const raw = concept.frontmatter.stale_after;
     const staleAfter = typeof raw === "string" ? new Date(raw) : null;
     if (

@@ -82,7 +82,14 @@ Adaptraceのバンドルは、[OKF 0.2](https://github.com/GoogleCloudPlatform/k
 
 終了コードは、問題がないか警告だけなら0、エラーがあれば1、コマンドや引数の誤りなら2です。
 
-`--strict` を付けると、型の推奨キーの不足も `missing-recommended` の警告として示し、警告が1件でもあれば終了コードを1にします。ただし、次の3つは終了コードを変えません。`stale-generated-skipped` は、文書ではなく、cloneの状態についての警告だからです。`log.md` の `broken-link` は、どの階層の `log.md` でも除きます。記録である `log.md` の古い項目が、後で削除した文書を指すことがあるからです（[ADR-057](../../.adaptrace/decisions/adr-057-validate-strict.md)）。`occurred_at` の `missing-recommended` は、会議ややり取りの時刻が分からないことがあり、推測した時刻を書くよりよいからです（[ADR-059](../../.adaptrace/decisions/adr-059-occurred-at-warning.md)）。推奨キーを調べるのは、`status: draft` と `status: deprecated` でない文書だけです。ほかの警告は、すべての文書を調べます。エージェントがファイルを直接書いた後の確認や、CIでの検査に使います。MCPの `validate` では、`strict: true` で同じ警告を返します。
+`--strict` を付けると、型の推奨キーの不足も `missing-recommended` の警告として示し、警告が1件でもあれば終了コードを1にします。ただし、次の警告は終了コードを変えません。
+
+- `stale-generated-skipped`：文書ではなく、cloneの状態についての警告だからです
+- `log.md` の `broken-link`：どの階層の `log.md` でも除きます。記録である `log.md` の古い項目が、後で削除した文書を指すことがあるからです（[ADR-057](../../.adaptrace/decisions/adr-057-validate-strict.md)）
+- `occurred_at` の `missing-recommended`：会議ややり取りの時刻が分からないことがあり、推測した時刻を書くよりよいからです（[ADR-059](../../.adaptrace/decisions/adr-059-occurred-at-warning.md)）
+- 日付だけの `occurred_at` の `invalid-datetime`：同じ理由です。時刻が分からなければ、日付だけを残してよいとしているからです（[ADR-052](../../.adaptrace/decisions/adr-052-meeting-keys.md)、[ADR-062](../../.adaptrace/decisions/adr-062-occurred-at-date-only.md)）
+
+推奨キーを調べるのは、`status: draft` と `status: deprecated` でない文書だけです。ほかの警告は、すべての文書を調べます。エージェントがファイルを直接書いた後の確認や、CIでの検査に使います。MCPの `validate` では、`strict: true` で同じ警告を返します。
 
 本文のリンクは、概念の文書に加えて、`index.md` と `log.md` のものも確認します。
 読むのは、`[text](target)` の形のリンクと、参照形式のリンク（`[text][1]`、`[text][]`、`[text]`）です。参照形式のリンクは、定義（`[1]: target`）のリンク先を、リンクを使った行で確認します。リンク先に空白がある場合は、`<...>` で囲みます（`[text](<my file.md>)`）。リンク先には、1段の括弧を含められます（`[text](guide_(v2).md)`）。脚注（`[^1]`）とタスクリストのチェックボックス（`- [x]`）は、リンクとして扱いません。リスト項目にある定義、インデントで書いたコードブロック、複数行にわたるHTMLのコメント、`\]` でエスケープした閉じ括弧は、まだ区別しません。
@@ -101,7 +108,8 @@ Adaptraceのバンドルは、[OKF 0.2](https://github.com/GoogleCloudPlatform/k
 | warning | `key-spelling` | キーの綴りが、既知のキー（「フロントマター」の表のキーや依存関係のキーなど）に近い（下の「キーの書き間違い」） |
 | warning | `invalid-status` | `status` がOKFのライフサイクルの値でない |
 | warning | `legacy-timestamp` | `timestamp` を使っている |
-| warning | `invalid-generated` / `invalid-verified` / `invalid-datetime` | `generated`、`verified`、`stale_after`、`received_at`、`occurred_at` の形が正しくない |
+| warning | `invalid-generated` / `invalid-verified` / `invalid-datetime` | `generated`、`verified`、`stale_after`、`received_at`、`occurred_at` の形が正しくない。日付だけの `occurred_at` は「時刻がない」と示し、`--strict` でも終了コードを変えない（[ADR-062](../../.adaptrace/decisions/adr-062-occurred-at-date-only.md)） |
+| warning | `invalid-sources` | `sources` がマッピングのリストでない。この形は `stale` で追跡されず、根拠の推奨キーにも数えない |
 | warning | `dependency-deadlock` | 文書どうしが互いに待っている（下の「デッドロック」） |
 | warning | `broken-link` | 本文のリンク先が存在しない。OKFでは壊れたリンクが許されるため、警告にする |
 | warning | `missing-resource` | `resource` か `sources[].resource` が指すローカルのファイルが存在しないか、通常のファイルでない（下の「Markdown以外のファイル」） |
@@ -234,7 +242,7 @@ gitの日時で最終更新を補っていたバンドルを、一度だけ移�
 
 - `depends_on`・`derived_from`・`satisfies` の直接の依存先より、最終更新が古い（間接の影響は `impact` で確認します）
 - `resource` か `sources[].resource` が指すローカルのファイルが、記録したSHA-256と違う、または記録がない（下の「Markdown以外のファイル」）
-- `stale_after` を過ぎている
+- `stale_after` を過ぎている。`validate` が警告する形（日付だけ、UTCオフセットのない日時）でも、日時として読めれば期限として使います。見直しの期限が黙って消えないようにするためです。日付だけならUTCの0時、UTCオフセットのない日時は実行する環境の時刻として読むので、環境によって結果が変わることがあります。`validate` の警告に従い、時刻とUTCオフセットを書いてください
 
 `status: deprecated` の文書は、古い文書としても、新しい依存先としても対象外です。
 同じ依存先を複数のキーで指していても、理由は1つにまとめます。
@@ -417,7 +425,7 @@ sources:
 - 案どうしのリンクは、LLMの答えでは `#<id>` で書き、Adaptraceがパスに変換します。どの案の `id` でもなければ、そのリンクを外して「Links removed from drafts」に示します。その案がSkippedになった場合も同じです。同じ `id` が複数あれば、最初の案を指します
 - 答えの形に合わない項目は、その項目だけを「Skipped」にします
 - 案はまとめて検証し、存在しない依存先などを示します。既存の文書に出る問題（循環など）は、「New issues in existing documents」に示します
-- 既定では表示するだけです。`--write` を付けると、案のファイルを作ります。既存のファイルは変更しません。作る直前に、案のどれかのファイルができていた場合は、どの案も作らずに「Not written」に示します。案どうしのリンクが、他人のファイルを指さないようにするためです。`--format json` に対応します
+- 既定では表示するだけです。`--write` を付けると、案のファイルを作ります。既存のファイルは変更しません。作る直前に、案のどれかのファイルができていた場合は、どの案も作らずに「Not written」に示します。案どうしのリンクが、他人のファイルを指さないようにするためです。案によってバンドルに `validate` のエラーが出る場合も、どの案も作りません。`new` と `supersede` と同じです。`--format json` に対応します
 
 LLMの答えの形：
 
@@ -571,9 +579,10 @@ LLMの答えの形：
 - `Meeting` の下書きを示します。`depends_on` で変更要求を指し、`status: draft` です。`--write` を付けたときだけ、新しいファイルとして作ります（[ADR-056](../../.adaptrace/decisions/adr-056-meeting-path.md)）
   - `--write` には、`--date <会議の予定日>` と `--name <会議体の名前>` が必須です。パスは `meetings/<予定日>-<名前>.md` です。議事録の文書と同じ付け方で、議事録を取り込むときに、同じ会議の下書きを探せます
   - `--date` は `2026-12-02` の形の実在する日です。`--name` は英小文字、数字、`-` で書きます。`--title` で題を指定できます（例：「顧客A様B部会定例」）。指定がなければ、変更要求の表示名と `audience` です
+  - 下書きによってバンドルに `validate` のエラーが出る場合は、`--write` を付けても書き込まず、終了コード1にします。`--write` を付けないときは、そのことを示すだけで、終了コードは0です
   - 同じパスがすでにあれば、書き込まず、終了コード1にします。`--write` を付けないときは、そのことを示すだけで、終了コードは0です。JSONでは `exists` に示します。`--write` のときは、LLMを呼ぶ前に確認します。同じ会議の文書を2つ作らないためです。予定日や名前を変えるときは、新しい下書きを作り、`supersede` で古い下書きを置き換えます
   - `--date` と `--name` は、両方を渡すか、両方を省きます。`--title` は空にも、複数行にもできません。前後の空白は除きます。`--write` を付けないときは、両方を省けます。省くと、パスは `meetings/<今日>-<最初の変更要求>-<audience>.md` です
-- 終了コードは、LLMが失敗したか、下書きを書けなかったときに1です。それ以外は0です
+- 終了コードは、LLMが失敗したときと、下書きを書けなかったときに1です。下書きによってバンドルに `validate` のエラーが出るときも、`--write` を付けていれば書き込まず、1です。それ以外は0です。`--audience customer` では、ほかの文書に出るエラーの内容は示さず、`--audience internal` で確認するよう示します
 - 同じ変更要求を別の書き方で渡しても、1つとして扱います。下書きのパスの衝突は、大文字と小文字を区別せずに確認します
 - `--format` は `text`（既定）、`markdown`、`json` です。`markdown` では、文書とLLMの言葉をエスケープし、招集の文案はコードブロックで示します
 - 会議の後は、議事録を `extract` に渡して方針の `Decision` を下書きし、各変更要求の `state` を更新します
@@ -589,7 +598,7 @@ adaptrace new communications/2026-11-27-call --type Communication --title "顧�
 ```
 
 - `--type` と `--title` は必須です。フロントマターは `type`、`title`、`--set` のキー、`generated` の順に並べます
-- `--set key=value` で、ほかのキーを渡します。値は文字列として扱います。ただし、`derived_from` と `depends_on` の `null`（`~`、`Null`、`NULL`、`!!null` も同じ）は、`null` として書きます（ADR-058）。同じキーを繰り返すと、リストになります。`tags` と `participants` は、値が1つでもリストにします。`type`、`title`、`generated`、`timestamp` は `--set` で渡せません
+- `--set key=value` で、ほかのキーを渡します。値は文字列として扱います。ただし、`derived_from` と `depends_on` の `null`（`~`、`Null`、`NULL`、`!!null` も同じ）は、`null` として書きます（ADR-058）。`sources` は、値を `title` とするマッピングのリストとして書きます（`- title: RFP v2`）。値がファイルかどうかは推測しません。`stale` で追跡するファイルは、`resource` として手で書くか、MCPの `propose_update` で書きます。同じキーを繰り返すと、リストになります。`tags` と `participants` は、値が1つでもリストにします。`type`、`title`、`generated`、`timestamp` は `--set` で渡せません
 - 本文は `--body-file <ファイル>` で渡します。`-` なら標準入力から読みます。BOMは削除し、改行はLFにそろえます。指定がなければ、タイトルの見出しだけにします
 - `generated` は `{ by: --by の値, at: 今 }` です
 - パスは、`propose_document` と同じく、バンドルの中のパスです。区切りは `/` で、先頭の `/` は省いてもよいです。今のディレクトリから見たパス（リポジトリから `.adaptrace/tasks/x`）を渡すと、バンドルの別の場所を指すことがあります。そのため、最初のディレクトリがバンドルになく、今のディレクトリから見るとバンドルの別の場所を指すパスは、正しいパスを示して使い方の誤りにします。`.md` がなければ付けます。予約ファイル、バンドルの外のパス、`.git/` と `node_modules/` の下、`/` で終わるパス、`\` や `:` を含むパス、シンボリックリンクのディレクトリの下、既存の名前と大文字・小文字だけが違うパス、既存のファイルは、使い方の誤り（終了コード2）です。`--write` で作ったディレクトリは、書き込みに失敗すると、空であれば削除します
@@ -649,7 +658,7 @@ stdioのMCPサーバーとして起動します（[ADR-012](../../.adaptrace/dec
 | `extract_context` | 議事録の全文、既存の文書の一覧、下書きの手順（`instructions`）。下書きは、エージェントが `propose_document` で作る |
 | `assess_context` | `adaptrace assess --format json` の材料に、依存先と依存元の全文と、判定の手順（`instructions`）を加えたもの。判定はエージェントが行い、更新案は `propose_update` で作る |
 | `board` | `adaptrace board --format json` と同じ |
-| `sync_plan` | `adaptrace sync --format json` の計画。書き込まない |
+| `sync_plan` | `adaptrace sync --format json` の計画。書き込まない。Backlog.mdのディレクトリがなければ、エラーを返す |
 | `propose_document` | 新しい文書の案。`path`、`type`、`title`、ほかのキー（`frontmatter`）、本文、`by`（`generated.by` にするactor）を受け取る |
 | `propose_update` | 既存の文書の変更案。`set`（キーを設定）、`unset`（キーを削除）、`body`（本文を置き換え）、`by` を受け取る。指定したキーの行だけを書き換える。`review: true` だけを指定すると、見直して変更が要らなかった記録として、`verified` を今の日時にする案を作る。このとき、`resource` と `sources` のファイルのSHA-256も今の値にする。内容を変える案では、`resources: true` で同じようにする |
 
@@ -683,7 +692,7 @@ stdioのMCPサーバーとして起動します（[ADR-012](../../.adaptrace/dec
 根拠（判断や要件のもとになったもの）は、次のように書きます（[ADR-058](../../.adaptrace/decisions/adr-058-basis-keys.md)）。
 
 - バンドルの中の文書（ヒアリングの `Meeting` や `Communication`、別の要件）は、`derived_from` か `depends_on` で指します
-- バンドルの外の資料（顧客のRFP、自社の提案書）は、`sources` で指します。`resource` か `title` のある項目が1つ以上必要です。ファイルを指せば、`stale` が変更を知らせます（「Markdown以外のファイル」）
+- バンドルの外の資料（顧客のRFP、自社の提案書）は、`sources` で指します。`sources` はマッピングのリストで、`resource` か `title` のある項目が1つ以上必要です。文字列のリストや、リストでない値は数えません（`validate` が `invalid-sources` を警告します）。ファイルを指せば、`stale` が変更を知らせます（「Markdown以外のファイル」）
 - 根拠がないことは、`derived_from: null` か `depends_on: null` と書きます。推奨キーを満たしたものとみなします。`~`、`Null`、`NULL` と、タグの `!!null` も同じです。値を書いていないキー（`derived_from:`）は、書き忘れとみなして警告します。`null` は、キーと同じ行に書きます。次の行やアンカー（`&a`）を付けた `null` は認めません
 - `adaptrace new` では `--set derived_from=null`（`~` なども可）、`propose_document` ではJSONの `null` で指定します
 - `null` を認めるのは `derived_from` と `depends_on` だけです。ほかの推奨キー（`changes` など）を `null` にしても、警告します

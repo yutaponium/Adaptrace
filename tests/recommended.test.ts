@@ -1,4 +1,7 @@
 import { expect, test } from "bun:test";
+import { cp, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { loadBundle } from "../src/bundle";
 import { failsStrict, recommendedIssues, validateAll } from "../src/drift";
 import { missingRecommended, writtenNullKeys } from "../src/propose";
@@ -51,6 +54,38 @@ test("types without recommended keys, and odd types, pass", () => {
   expect(codes({ type: "Stakeholder" })).toEqual([]);
   expect(codes({ type: "constructor" })).toEqual([]);
   expect(codes({})).toEqual([]);
+});
+
+test("validate --strict lets a meeting's day without its time pass, but not other bad times", async () => {
+  // communications/2026-11-28-mail.md has occurred_at: 2026-11-28.
+  const issues = validate(await loadBundle("tests/fixtures/communication"));
+  const day = issues.find((i) => i.code === "invalid-datetime");
+  expect(day?.message).toContain("has a date but no time");
+  expect(day && failsStrict(day)).toBe(false);
+  expect(
+    failsStrict({
+      severity: "warning",
+      code: "invalid-datetime",
+      file: "x.md",
+      message: "'received_at' must be an ISO 8601 datetime with a UTC offset",
+    }),
+  ).toBe(true);
+  // A day that does not exist is not "a date without a time".
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-day-"));
+  try {
+    await cp("tests/fixtures/strict", dir, { recursive: true });
+    await writeFile(
+      join(dir, "tasks", "m.md"),
+      "---\ntype: Meeting\ntitle: M\noccurred_at: 2026-02-30\nparticipants: [a]\n---\n\n# M\n",
+    );
+    const bad = validate(await loadBundle(dir)).find(
+      (i) => i.code === "invalid-datetime",
+    );
+    expect(bad?.message).toContain("must be an ISO 8601 datetime");
+    expect(bad && failsStrict(bad)).toBe(true);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });
 
 test("validate: Communication is a listed type and occurred_at is a datetime", async () => {
@@ -121,7 +156,15 @@ test("sources, or derived_from or depends_on written as null, is enough", () => 
   for (const sources of [{}, [{}], [""], [], false, [{ resource: {} }]]) {
     expect(codes({ type: "Requirement", sources })).toHaveLength(1);
   }
-  expect(codes({ type: "Requirement", sources: ["RFP v2"] })).toEqual([]);
+  expect(codes({ type: "Requirement", sources: ["RFP v2"] })).toHaveLength(1);
+  // A list that mixes a mapping and a string is not a list of mappings:
+  // validate warns about it, and it does not count.
+  expect(
+    codes({ type: "Requirement", sources: [{ title: "RFP" }, "memo"] }),
+  ).toHaveLength(1);
+  expect(
+    codes({ type: "Requirement", sources: { resource: "../rfp.pdf" } }),
+  ).toHaveLength(1);
   expect(codes({ type: "Requirement", sources: [{ title: "RFP" }] })).toEqual(
     [],
   );
@@ -180,4 +223,28 @@ test("null is told from a key left with no value", () => {
     writtenNullKeys(["type: Decision", "state: accepted", "depends_on:"]),
   );
   expect(blank.map((i) => i.code)).toEqual(["missing-recommended"]);
+});
+
+test("validate warns about sources that are not a list of mappings", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-sources-"));
+  try {
+    await cp("tests/fixtures/strict", dir, { recursive: true });
+    const doc = (name: string, sources: string) =>
+      writeFile(
+        join(dir, "tasks", `${name}.md`),
+        `---\ntype: Decision\ntitle: ${name}\nstate: accepted\nsources: ${sources}\n---\n\n# ${name}\n`,
+      );
+    await doc("string", '["RFP v2"]');
+    await doc("mapping", "{ resource: ../rfp.pdf }");
+    await doc("good", "[{ title: RFP v2 }]");
+    const issues = validate(await loadBundle(dir));
+    expect(
+      issues
+        .filter((i) => i.code === "invalid-sources")
+        .map((i) => i.file)
+        .sort(),
+    ).toEqual(["tasks/mapping.md", "tasks/string.md"]);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });

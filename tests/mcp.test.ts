@@ -189,9 +189,10 @@ test("propose_update changes only the given keys and shows new cycles", async ()
   ).toBe(true);
 });
 
-test("sync_plan reports a missing Backlog.md directory as a plan with no tasks", async () => {
-  const plan = (await call("sync_plan")).value;
-  expect(plan.written).toBe(false);
+test("sync_plan says a missing Backlog.md directory is not synced, not a plan to export", async () => {
+  const result = await call("sync_plan");
+  expect(result.isError).toBe(true);
+  expect(result.text).toContain("not synced with Backlog.md");
 });
 
 test("propose_document keeps type and title from the arguments and paths literal", async () => {

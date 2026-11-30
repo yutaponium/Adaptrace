@@ -287,3 +287,35 @@ test("addVerified: a verified example in the body, other indents, unreadable YAM
     ),
   ).toBeNull();
 });
+
+test("stale keeps any stale_after that reads as a time, so a review date is not dropped", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-after-"));
+  try {
+    const doc = (name: string, after: string) =>
+      writeFile(
+        join(dir, `${name}.md`),
+        `---\ntype: Risk\ntitle: ${name}\nstale_after: ${after}\ngenerated: { by: t, at: 2026-01-01T00:00:00Z }\n---\n\n# ${name}\n`,
+      );
+    await writeFile(join(dir, "index.md"), "# B\n");
+    await doc("offset", "2026-02-01T00:00:00+09:00");
+    await doc("day", "2026-02-01");
+    await doc("local", "2026-02-01T10:00");
+    await doc("unreal", "2026-02-30");
+    const bundle = await loadBundle(dir);
+    const report = stale(
+      bundle,
+      buildGraph(bundle),
+      lastUpdated(bundle),
+      new Date("2026-06-01T00:00:00Z"),
+    );
+    // validate warns about all but offset.md; stale still uses them.
+    expect(report.stale.map((d) => d.path).sort()).toEqual([
+      "day.md",
+      "local.md",
+      "offset.md",
+      "unreal.md",
+    ]);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
