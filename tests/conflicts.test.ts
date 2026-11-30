@@ -51,6 +51,11 @@ test("a request with changes: null is not unlinked: it changes nothing existing"
   ]);
   const report = conflicts(bundle, buildGraph(bundle));
   expect(report.unlinked).not.toContain("change-requests/cr-feature.md");
+  // Still shown, apart: it may belong to a release.
+  expect(report.noChanges).toEqual(["change-requests/cr-feature.md"]);
+  expect(formatConflicts(bundle, report, false)).toContain(
+    "changing no existing document (changes: null): change-requests/cr-feature.md",
+  );
   // A key left with no value is not a null written on purpose.
   expect(report.unlinked).toContain("change-requests/cr-blank.md");
 });
@@ -135,7 +140,7 @@ test("text and markdown output", async () => {
   expect(md).toContain("- Both change: `requirements/mfa.md`");
   const none = formatConflicts(
     bundle,
-    { requests: [], pairs: [], unlinked: [] },
+    { requests: [], pairs: [], unlinked: [], noChanges: [] },
     false,
   );
   expect(none).toContain("No two of them reach the same documents.");

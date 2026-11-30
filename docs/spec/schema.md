@@ -304,7 +304,7 @@ sources:
 - `orphan` では、本文のリンク（参照）は依存関係に数えません。`deprecated` の文書との依存関係も数えません。ただし、次の文書は `orphan` にしません
   - `deprecated` の文書を `supersedes` で置き換えた文書と、`changes` で指す変更要求
   - `deprecated` でない文書の `owner`、`requested_by`、`participants` のどれかで指されたステークホルダーの文書。`meeting` と同じく、`/` で始まるパスか、同じ表示名の文書が1つだけある名前で指します
-  - 依存関係のキーを `null` と書いた文書（`changes: null`、`derived_from: null` など）。依存関係がないことを記録したものだからです（[ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)）。値を書いていないキー（`derived_from:`）は数えません
+  - `derived_from`、`depends_on`、`changes` のどれかを `null` と書いた文書。根拠や起点がないことを記録したものだからです。`blocks`、`satisfies`、`supersedes` の `null` は、その関係がないことだけを示すので、数えません（[ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)）。値を書いていないキー（`derived_from:`）は数えません
 - デッドロックと循環依存は、`validate` が示します。`health` では示しません
 - `--format` は `text`（既定）と `json` です。`json` は、`code`、`file`、`line`（キーの行。`orphan` にはない）、`message` の配列です。`deprecated-target` と `redundant-dependency` には `kind` と `to`、`deprecated-target` には `replacedBy`、`redundant-dependency` には `via`（`from`、`to`、`kind` の配列）が付きます
 
@@ -519,7 +519,7 @@ LLMの答えの形：
 - 決着した値は、既定で `approved`、`accepted`、`rejected`、`deferred`、`implemented`、`closed`、`done` です。大文字と小文字は区別しません。`--settled <値,...>` で変えられます
 - 影響範囲は、起点と、起点から `impact` と同じ向きにたどって届く文書です。`status: deprecated` の文書は含めません
 - 組ごとに、両方が変える文書（`sharedTargets`）と、両方が届く文書（`overlap`）、その型ごとの数（`byType`）を示します。同じ起点を持つ組を先に並べ、その中では重なりの大きい組から並べます
-- `changes` を持たないか、`changes` の文書がすべて `deprecated` の未決の変更要求は、比べられなかった変更要求として示します（JSONでは `unlinked`）。`changes: null` と書いた変更要求は、既存の文書を変えないと記録したもの（新しい機能など）なので、示しません（[ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)）
+- `changes` を持たないか、`changes` の文書がすべて `deprecated` の未決の変更要求は、比べられなかった変更要求として示します（JSONでは `unlinked`）。`changes: null` と書いた変更要求は、既存の文書を変えないと記録したもの（新しい機能など）です。起点がなく比べられませんが、リンクの不足ではないので、別に示します（JSONでは `noChanges`。[ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)）
 - `--format` は `text`（既定）、`markdown`、`json` です。`markdown` での文書の示し方は `board` と同じで、`--link-base` でリンクにします
 
 ### LLMによる判定

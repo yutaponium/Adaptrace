@@ -444,3 +444,20 @@ test("a key written as null stays null when Backlog.md has no value for it", asy
   expect(solo).toContain("depends_on: null");
   expect(solo).toContain("tags: null");
 });
+
+test("a key left with no value is not turned into null by sync", async () => {
+  await put(
+    ".adaptrace/tasks/blank.md",
+    "---\ntype: Task\ntitle: Blank\nstate: to_do\ndepends_on:\ntags:\n---\n\nBlank.\n",
+  );
+  await sync();
+  const file = (await readdir(join(dir, "backlog/tasks"))).find((f) =>
+    f.endsWith("Blank.md"),
+  );
+  await edit(`backlog/tasks/${file}`, "title: Blank", "title: Blank work");
+  await sync();
+  const blank = await readFile(join(dir, ".adaptrace/tasks/blank.md"), "utf8");
+  expect(blank).toContain("title: Blank work");
+  expect(blank).not.toContain("depends_on");
+  expect(blank).not.toContain("tags");
+});

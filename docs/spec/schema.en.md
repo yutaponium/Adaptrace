@@ -299,7 +299,7 @@ Shows suggestions for tidying the dependencies ([ADR-033](../../.adaptrace/decis
 - For `orphan`, body links (references) do not count as dependencies. Dependencies with `deprecated` documents do not count either. However, these documents are not `orphan`
   - A document that replaced a `deprecated` document with `supersedes`, and a change request that points with `changes`
   - A stakeholder document pointed to by `owner`, `requested_by` or `participants` of a non-`deprecated` document. As in `meeting`, it is pointed to by a path starting with `/`, or by a name that matches the display name of exactly one document
-  - A document with a dependency key written as `null` (`changes: null`, `derived_from: null` and so on), since it records that there is none ([ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)). A key with no value (`derived_from:`) does not count
+  - A document with `derived_from`, `depends_on` or `changes` written as `null`, since it records that it has no basis or no target. A `null` for `blocks`, `satisfies` or `supersedes` only says that relation is absent, so it does not count ([ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)). A key with no value (`derived_from:`) does not count
 - Deadlocks and cycles are reported by `validate`. `health` does not report them
 - `--format` is `text` (default) or `json`. `json` is an array of `code`, `file`, `line` (the line of the key; absent for `orphan`) and `message`. `deprecated-target` and `redundant-dependency` add `kind` and `to`. `deprecated-target` adds `replacedBy`. `redundant-dependency` adds `via` (an array of `from`, `to`, `kind`)
 
@@ -514,7 +514,7 @@ Shows pairs of open change requests whose reached documents overlap ([ADR-023](.
 - The settled values by default are `approved`, `accepted`, `rejected`, `deferred`, `implemented`, `closed` and `done`. Case is ignored. `--settled <value,...>` changes them
 - The reached documents are the starting documents plus the documents reached from them in the same direction as `impact`. Documents with `status: deprecated` are not included
 - For each pair, it shows the documents both change (`sharedTargets`), the documents both reach (`overlap`), and their counts per type (`byType`). Pairs with shared starting documents come first, and within them, pairs with larger overlap come first
-- Open change requests with no `changes`, or whose `changes` documents are all `deprecated`, are shown as change requests that could not be compared (`unlinked` in JSON). A change request with `changes: null` records that it changes no existing document (such as a new feature), so it is not shown ([ADR-063](../../.adaptrace/decisions/adr-063-semantics.md))
+- Open change requests with no `changes`, or whose `changes` documents are all `deprecated`, are shown as change requests that could not be compared (`unlinked` in JSON). A change request with `changes: null` records that it changes no existing document (such as a new feature). It cannot be compared either, but no link is missing, so it is shown apart (`noChanges` in JSON; [ADR-063](../../.adaptrace/decisions/adr-063-semantics.md))
 - `--format` is `text` (default), `markdown` or `json`. In `markdown`, documents are shown as in `board`, and `--link-base` makes them links
 
 ### Judgment by an LLM

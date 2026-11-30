@@ -184,6 +184,15 @@ test("a dependency key written as null keeps a document out of orphans", async (
   expect(orphans).not.toContain("change-requests/new-feature.md");
   expect(orphans).not.toContain("decisions/root.md");
   expect(orphans).toContain("decisions/blank.md");
+  // A null blocks only says one relation is absent.
+  const blocks = withFiles(await loadBundle(ROOT), [
+    { path: "tasks/nb.md", text: "---\ntype: Task\nblocks: null\n---\n" },
+  ]);
+  expect(
+    health(blocks, buildGraph(blocks))
+      .filter((f) => f.code === "orphan")
+      .map((f) => f.file),
+  ).toContain("tasks/nb.md");
 });
 
 test("a Stakeholder named in participants is not an orphan", async () => {

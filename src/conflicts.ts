@@ -55,6 +55,9 @@ export interface ConflictReport {
   // Change Request documents not yet decided that name no live documents in
   // changes (none, or only deprecated ones), so they could not be compared.
   unlinked: string[];
+  // Open requests with changes: null: they change no existing document,
+  // such as a new feature (ADR-063). Not compared, and nothing to link.
+  noChanges: string[];
 }
 
 function text(value: unknown): string | null {
@@ -140,6 +143,7 @@ export function conflicts(
   const decided = new Set(settled.map((v) => v.trim().toLowerCase()));
   const requests: OpenRequest[] = [];
   const unlinked: string[] = [];
+  const noChanges: string[] = [];
   for (const concept of bundle.concepts.values()) {
     const fm = concept.frontmatter;
     if (fm.status === "deprecated") continue;
@@ -153,7 +157,8 @@ export function conflicts(
         fm.changes === null &&
         writtenNullKeys(concept.frontmatterLines).has("changes");
       const names = changedBy(graph, concept.path).length > 0;
-      if (!none && (fm.type === "Change Request" || names)) {
+      if (none) noChanges.push(concept.path);
+      else if (fm.type === "Change Request" || names) {
         unlinked.push(concept.path);
       }
       continue;
@@ -165,6 +170,7 @@ export function conflicts(
     requests,
     pairs: overlapPairs(bundle, requests),
     unlinked: unlinked.sort(),
+    noChanges: noChanges.sort(),
   };
 }
 

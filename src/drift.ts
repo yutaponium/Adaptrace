@@ -7,8 +7,8 @@ import { join, posix } from "node:path";
 import { type Bundle, type Concept, findLine } from "./bundle";
 import { DELIMITER, parseDocument } from "./frontmatter";
 import { git, hasContentDate, verifiedRange } from "./history";
-import { missingRecommended, writtenNullKeys } from "./propose";
-import { DATETIME } from "./schema";
+import { missingRecommended } from "./propose";
+import { DATETIME, writtenNullKeys } from "./schema";
 import { DATE_ONLY_OCCURRED_AT, type Issue, validate } from "./validate";
 
 // Documents with no date for their content (a readable generated.at or

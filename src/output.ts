@@ -937,6 +937,11 @@ export function formatConflicts(
       `Not compared, no live documents in changes: ${report.unlinked.map(c).join(", ")}.`,
     );
   }
+  if (report.noChanges.length > 0) {
+    lines.push(
+      `Not compared, changing no existing document (changes: null): ${report.noChanges.map(c).join(", ")}.`,
+    );
+  }
   if (report.pairs.length === 0) {
     lines.push("", "No two of them reach the same documents.");
     return lines.join("\n");

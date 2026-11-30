@@ -1206,6 +1206,7 @@ export async function run(args: string[]): Promise<number> {
           requests: plan.requests.filter((r) => r.targets.length > 0),
           pairs: plan.pairs,
           unlinked: [],
+          noChanges: [],
         };
         judged = await judgePairs(await conflictsContext(bundle, report), {
           command: llm,
