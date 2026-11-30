@@ -157,10 +157,11 @@ test("sources, or derived_from or depends_on written as null, is enough", () => 
     expect(codes({ type: "Requirement", sources })).toHaveLength(1);
   }
   expect(codes({ type: "Requirement", sources: ["RFP v2"] })).toHaveLength(1);
-  // A list that mixes a mapping and a string is not the tracked shape.
+  // In a list that mixes a mapping and a string, the mapping counts (and
+  // validate warns about the string).
   expect(
     codes({ type: "Requirement", sources: [{ title: "RFP" }, "memo"] }),
-  ).toHaveLength(1);
+  ).toEqual([]);
   expect(
     codes({ type: "Requirement", sources: { resource: "../rfp.pdf" } }),
   ).toHaveLength(1);

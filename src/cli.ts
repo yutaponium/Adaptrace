@@ -403,13 +403,17 @@ function parseSet(pairs: string[]): Record<string, unknown> {
   // as "RFP v2", its title.
   const sources = fm.get("sources");
   if (sources !== undefined) {
-    out.sources = [sources]
-      .flat()
-      .map((v) =>
-        /^(\.{1,2}\/|[a-z][a-z0-9+.-]*:\/\/)/i.test(v)
-          ? { resource: v }
-          : { title: v },
+    const values = [sources].flat();
+    if (values.some(isNullText)) {
+      throw new UsageError(
+        "--set sources=null names no source; to record that there is no basis, give --set derived_from=null",
       );
+    }
+    out.sources = values.map((v) =>
+      /^(\.{1,2}[\\/]|[a-z][a-z0-9+.-]*:\/\/)/i.test(v)
+        ? { resource: v }
+        : { title: v },
+    );
   }
   for (const key of ["derived_from", "depends_on"]) {
     const value = fm.get(key);
@@ -1253,17 +1257,20 @@ export async function run(args: string[]): Promise<number> {
         }
       }
       // No diff against a taken path: the draft would not be written there.
-      const proposal =
+      const proposed =
         exists === null
           ? proposeFiles(bundle, [
               { path: draft.path, before: "", text: draft.text },
-            ]).proposals[0]
+            ])
           : undefined;
+      const proposal = proposed?.proposals[0];
       // A taken path stopped --write above; a preview only shows it.
       let writeError: string | null = null;
       // As new, supersede and extract: a draft with errors is not written.
+      // All new issues, not only those on the draft's own file: a cycle is
+      // reported on another document.
       const draftErrors =
-        proposal?.newIssues.some((i) => i.severity === "error") ?? false;
+        proposed?.newIssues.some((i) => i.severity === "error") ?? false;
       if (values.write && proposal && draftErrors) {
         writeError = "the draft would have errors; fix them first";
       } else if (values.write && proposal) {
@@ -1299,6 +1306,7 @@ export async function run(args: string[]): Promise<number> {
       const failed =
         judged?.some((j) => j.judgment === null) ||
         (invitation !== null && invitation.invitation === null) ||
+        draftErrors ||
         writeError !== null;
       return failed ? 1 : 0;
     }

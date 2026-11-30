@@ -179,7 +179,7 @@ function checkConcept(concept: Concept, issues: Issue[]) {
 }
 
 // A real day in YYYY-MM-DD, not 2026-13-45 or 2026-02-30.
-function isCalendarDate(text: string): boolean {
+export function isCalendarDate(text: string): boolean {
   if (!ISO_DATE.test(text)) return false;
   const day = new Date(`${text}T00:00:00Z`);
   return (

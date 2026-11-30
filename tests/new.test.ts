@@ -83,6 +83,23 @@ test("new --set sources writes a list of mappings that counts as the basis", asy
   expect(out).not.toContain("invalid-sources");
 });
 
+test("new --set sources: a Windows path is a resource, null is refused", async () => {
+  const io = capture();
+  const base = [
+    "new",
+    "requirements/w.md",
+    "--bundle",
+    FIXTURE,
+    "--type",
+    "Requirement",
+    "--title",
+    "W",
+  ];
+  expect(await run([...base, "--set", "sources=..\\pm\\rfp.pdf"])).toBe(0);
+  expect(io.out()).toContain("  - resource: ..\\pm\\rfp.pdf\n");
+  expect(await run([...base, "--set", "sources=null"])).toBe(2);
+});
+
 test("new --set derived_from=null records that there is none", async () => {
   const io = capture();
   const code = await run([

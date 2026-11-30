@@ -4,7 +4,8 @@ import { conceptAt, type Edge, type EdgeKind, type Graph } from "./graph";
 import { reviewedAt, type Updated } from "./history";
 import { resolvePath } from "./links";
 import type { ResourceState } from "./resource";
-import { DEPENDENCY_KEYS } from "./schema";
+import { DATETIME, DEPENDENCY_KEYS } from "./schema";
+import { isCalendarDate } from "./validate";
 
 export function propagates(edge: Edge): boolean {
   return edge.kind !== "references" && DEPENDENCY_KEYS[edge.kind].propagates;
@@ -336,10 +337,14 @@ export function stale(
         });
       }
     }
-    // A date alone counts from 00:00 UTC of that day: validate asks for a
-    // time (invalid-datetime), but the review date is not dropped.
+    // A datetime with a UTC offset, or a real day alone, from 00:00 UTC:
+    // validate asks for a time (invalid-datetime), but the review date is
+    // not dropped. A time without an offset would depend on the machine.
     const raw = concept.frontmatter.stale_after;
-    const staleAfter = typeof raw === "string" ? new Date(raw) : null;
+    const staleAfter =
+      typeof raw === "string" && (DATETIME.test(raw) || isCalendarDate(raw))
+        ? new Date(raw)
+        : null;
     if (
       staleAfter &&
       !Number.isNaN(staleAfter.getTime()) &&
