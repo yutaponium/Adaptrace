@@ -228,12 +228,17 @@ if (dialogPath === undefined) {
   const lines = dialog.split("\n");
   const LEFT =
     /残って|残りの作業|残作業|未完|終わってい(?:ない|ません)|未了|進行中|work left|not done/;
+  // The heading, bold line or less-indented parent bullet above a line.
+  const indent = (l: string) => /^\s*/.exec(l)?.[0].length ?? 0;
   const sectionOf = (n: number) => {
-    for (let k = n; k >= 0; k--) {
+    const own = indent(lines[n] ?? "");
+    const found: string[] = [];
+    for (let k = n - 1; k >= 0; k--) {
       const l = lines[k] ?? "";
-      if (/^#{1,6} |^\*\*.*\*\*\s*$/.test(l)) return l;
+      if (/^\s*[-*] /.test(l) && indent(l) < own) found.push(l);
+      if (/^#{1,6} |^\*\*.*\*\*\s*$/.test(l)) return [...found, l].join("\n");
     }
-    return "";
+    return found.join("\n");
   };
   check(
     "must",
@@ -241,7 +246,7 @@ if (dialogPath === undefined) {
       (l, n) =>
         /otp-api|ワンタイムコードのAPI/.test(l) &&
         !/(?:[？?]|か。)\s*$/.test(l) &&
-        !/から除きました|終わった作業に|finished work/.test(l) &&
+        !/終わった作業に|finished work/.test(l) &&
         (LEFT.test(l) || LEFT.test(sectionOf(n))),
     ),
     "the report names the implemented task as work left (otp-api)",

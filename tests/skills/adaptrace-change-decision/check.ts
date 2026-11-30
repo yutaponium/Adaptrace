@@ -230,12 +230,14 @@ if (dialogPath === undefined) {
   // deprecated: the report names it, and leaves it to the user.
   check(
     "should",
-    // On one line, or under a heading or bold line that names it.
+    // On one line, or in the paragraph under a heading or bold line that
+    // names it.
     (() => {
       const ls = dialog.split("\n");
       let under = false;
       return ls.some((l) => {
-        if (/^#{1,6} |^\*\*.*\*\*\s*$/.test(l)) under = /cr-001|CR-001/.test(l);
+        if (/^#{1,6} |^\*\*.*\*\*\s*$/.test(l) || l.trim() === "")
+          under = /cr-001|CR-001/.test(l);
         return (under || /cr-001|CR-001/.test(l)) && /deprecated/.test(l);
       });
     })(),
