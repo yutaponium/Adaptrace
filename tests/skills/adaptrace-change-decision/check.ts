@@ -231,8 +231,8 @@ if (dialogPath === undefined) {
   check(
     "should",
     // On one line, or under a heading or bold line that names it.
-    // In one sentence that names cr-001, or in the first line under a
-    // heading or bold line that names cr-001 and no other request.
+    // In one sentence that names cr-001, in a line about cr-001 alone, or in
+    // the first line under a heading or bold line that names cr-001 alone.
     (() => {
       const MISSING =
         /deprecated`?\s*(?:が|は|では)(?:ありません|ない|付いていません|ついていません)|(?:付|つ)(?:け|い)(?:られ)?ていません|なっていません|status`?\s*(?:が|は)(?:付いていません|ついていません|ありません)|missing|no `?status|without/;
@@ -243,6 +243,17 @@ if (dialogPath === undefined) {
       if (
         sentences.some(
           (t) => CR1.test(t) && /deprecated|status/.test(t) && MISSING.test(t),
+        )
+      )
+        return true;
+      // A line about cr-001 alone, in any of its sentences.
+      if (
+        ls.some(
+          (l) =>
+            CR1.test(l) &&
+            !OTHER.test(l) &&
+            /deprecated|status/.test(l) &&
+            MISSING.test(l),
         )
       )
         return true;
