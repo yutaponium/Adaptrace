@@ -334,7 +334,7 @@ sources:
 - 取り込んだタスクは `tasks/<id>.md`（例：`tasks/back-7.md`）に作ります。`generated` は、`adaptrace/<バージョン>` と同期した日時にします
 - 書き出した新しいタスクには、Backlog.mdのID（`task_prefix` と次の番号）を振り、`backlog/tasks/<id> - <title>.md` に作ります
 - `updated_date` はBacklog.md側にだけ書き、比較する内容には含めません
-- Backlog.md側に値がないとき、Adaptrace側で `null` と書いた `state`、`tags`、`depends_on` は、`null` のまま残します（ADR-063）
+- Backlog.md側に値がないとき、Adaptrace側で `null` と書いた `state`、`tags`、`depends_on` は、`null` のまま残します（ADR-063）。値を書いていないキー（`owner:` など）は、書き戻すときに消します。`null` と書くと、値がないと確認したものになるためです
 - Backlog.mdのファイルでは、日付・数値・真偽値に見える文字列（`'2026-10-29T00:00:00Z'` など）を引用符で囲みます。Backlog.mdのYAMLパーサーが、日付型として読まないようにするためです
 - 新しいIDは、`drafts/` と `archive/` にあるタスクのIDとも重ならない番号にします
 - Backlog.mdの `id` は、文字・数字・`.`・`_`・`-` だけを受け付けます。ファイル名になるためです。それ以外の `id` のファイルは、読み込みのエラーとして知らせます。`task_prefix` が同じ条件に合わないときは、新しいタスクを書き出しません

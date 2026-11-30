@@ -25,7 +25,7 @@
 - `adaptrace coverage`：`status: draft` の文書は、型にかかわらず、終わっていないとみなすようにした（ADR-063）。`extract` が作った判断の案など、承認されていない文書が要件を満たしたことにならない。`status: draft` の文書だけが満たす要件は `open` になる。`--milestone` の作業の一覧（`scope`）でも、終わっていないとみなし、`draft` と示す。JSONの `scope` にも `draft` を追加した。満たす文書のJSONに `draft` を追加し、出力では `draft` と示す
 - `adaptrace health`：`derived_from`、`depends_on`、`changes` を `null` と書いた文書を、孤立した文書（`orphan`）にしないようにした（ADR-063）。依存関係がないことを記録した文書に、依存関係の追加や廃止を勧めていた
 - `adaptrace conflicts`：`changes: null` の変更要求を、比べられなかった変更要求（`unlinked`）から分け、JSONの `noChanges` に示すようにした（ADR-063）。既存の文書を変えない変更要求（新しい機能など）だと記録したもので、リンクの不足ではない
-- `adaptrace sync`：Backlog.md側に値がないとき、Adaptrace側で `null` と書いた `state`、`tags`、`depends_on` を消さずに残すようにした（ADR-063）。値を書いていないキーは、これまでどおり消す
+- `adaptrace sync`：Backlog.md側に値がないとき、Adaptrace側で `null` と書いた `state`、`tags`、`depends_on` を消さずに残すようにした（ADR-063）。値を書いていないキー（`owner:` など）は、書き戻すときに消す。これまでは `owner: null` と書き、値がないと確認したものに変えていた
 - `adaptrace progress`：`status: draft` の文書は、日時にかかわらず `reviewed` にしないようにした（ADR-063）。`meeting --write` の下書きが変更要求を指すだけで、見直し済みに数えられていた。`to review` として「a draft (status: draft)」と示す。`waiting` の文書にも、下書きであることを示す。JSONの各文書に `draft` を追加した。変更要求の `received_at: null` は、日時が分からないものとして扱い、警告しない
 - `adaptrace extract --write` と `adaptrace meeting --write`：案や下書きによってバンドルに `validate` のエラーが出る場合は、書き込まないようにした。これまでは、エラーのある案も書き込んでいた。`new` と `supersede` にそろえた。`meeting` は、ほかの文書に出るエラーも下書きの問題として示す。顧客向け（`--audience customer`）では内容を示さず、社内向けで確認するよう示す
 - MCPの `sync_plan`：Backlog.mdのディレクトリがなければ、エラーを返すようにした。これまでは、すべてのTaskを書き出す計画を返していた

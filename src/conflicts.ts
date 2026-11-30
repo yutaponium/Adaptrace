@@ -154,6 +154,7 @@ export function conflicts(
       // changes: null records a request that changes no existing document,
       // such as a new feature (ADR-063): nothing to compare, nothing to link.
       const none =
+        fm.type === "Change Request" &&
         fm.changes === null &&
         writtenNullKeys(concept.frontmatterLines).has("changes");
       const names = changedBy(graph, concept.path).length > 0;

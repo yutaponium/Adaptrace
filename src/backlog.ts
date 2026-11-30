@@ -481,6 +481,11 @@ function adaptraceFrontmatter(
   nulls: ReadonlySet<string> = new Set(),
 ): Frontmatter {
   const fm: Frontmatter = { ...base, type: "Task", title: view.title };
+  // The file is written anew, where a key left with no value would come
+  // out as "key: null", a null written on purpose (ADR-063). Drop it.
+  for (const key of Object.keys(fm)) {
+    if (fm[key] === null && !nulls.has(key)) delete fm[key];
+  }
   // A key written as null (ADR-063) stays null when Backlog.md has no
   // value; one left with no value is dropped, as before.
   const keepNull = (key: string) => base[key] === null && nulls.has(key);

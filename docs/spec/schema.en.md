@@ -329,7 +329,7 @@ Converts both ways between `type: Task` documents and Backlog.md tasks (`backlog
 - Imported tasks are created at `tasks/<id>.md` (for example, `tasks/back-7.md`). `generated` is set to `adaptrace/<version>` and the sync datetime
 - A new exported task gets a Backlog.md ID (`task_prefix` and the next number) and is created at `backlog/tasks/<id> - <title>.md`
 - `updated_date` is written only on the Backlog.md side and is not part of the compared content
-- When the Backlog.md side has no value, `state`, `tags` and `depends_on` written as `null` on the Adaptrace side stay `null` (ADR-063)
+- When the Backlog.md side has no value, `state`, `tags` and `depends_on` written as `null` on the Adaptrace side stay `null` (ADR-063). A key with no value (such as `owner:`) is dropped when the file is written back, since `null` would say that it was checked and has none
 - In Backlog.md files, strings that look like dates, numbers or booleans (`'2026-10-29T00:00:00Z'`, for example) are quoted. This keeps the Backlog.md YAML parser from reading them as dates
 - A new ID does not collide with the IDs of tasks in `drafts/` and `archive/`
 - A Backlog.md `id` may contain only letters, digits, `.`, `_` and `-`, because it becomes a file name. A file with any other `id` is reported as a read error. If `task_prefix` does not meet the same condition, no new task is exported

@@ -448,7 +448,7 @@ test("a key written as null stays null when Backlog.md has no value for it", asy
 test("a key left with no value is not turned into null by sync", async () => {
   await put(
     ".adaptrace/tasks/blank.md",
-    "---\ntype: Task\ntitle: Blank\nstate: to_do\ndepends_on:\ntags:\n---\n\nBlank.\n",
+    "---\ntype: Task\ntitle: Blank\nstate: to_do\nowner:\ndepends_on:\ntags:\n---\n\nBlank.\n",
   );
   await sync();
   const file = (await readdir(join(dir, "backlog/tasks"))).find((f) =>
@@ -460,4 +460,6 @@ test("a key left with no value is not turned into null by sync", async () => {
   expect(blank).toContain("title: Blank work");
   expect(blank).not.toContain("depends_on");
   expect(blank).not.toContain("tags");
+  // Not "owner: null", which would say there is no owner on purpose.
+  expect(blank).not.toContain("owner");
 });

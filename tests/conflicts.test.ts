@@ -45,6 +45,10 @@ test("a request with changes: null is not unlinked: it changes nothing existing"
       text: "---\ntype: Change Request\nstate: proposed\nchanges: null\n---\n",
     },
     {
+      path: "decisions/d-null.md",
+      text: "---\ntype: Decision\nchanges: null\n---\n",
+    },
+    {
       path: "change-requests/cr-blank.md",
       text: "---\ntype: Change Request\nstate: proposed\nchanges:\n---\n",
     },
@@ -52,6 +56,7 @@ test("a request with changes: null is not unlinked: it changes nothing existing"
   const report = conflicts(bundle, buildGraph(bundle));
   expect(report.unlinked).not.toContain("change-requests/cr-feature.md");
   // Still shown, apart: it may belong to a release.
+  // Only change requests: a Decision with changes: null is not one.
   expect(report.noChanges).toEqual(["change-requests/cr-feature.md"]);
   expect(formatConflicts(bundle, report, false)).toContain(
     "changing no existing document (changes: null): change-requests/cr-feature.md",
