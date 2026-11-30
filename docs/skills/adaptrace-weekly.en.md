@@ -69,7 +69,8 @@ Run the following commands. None of them write.
 - Sort the reasons from `stale --format json` (`reasons[].kind`) into these categories. `older-than-dependency`, `resource-changed`, `resource-unrecorded` and `resource-missing` go to "documents that need review". `expired` goes to "documents past their review date". `unknown` documents (last update not known) go to "bundle problems"
 - From `conflicts --format json`, put only `pairs` (overlapping pairs) on the agenda. `unlinked` (change requests without starting documents) goes to "bundle problems"
 - `progress` returns exit code 1 until the review is finished. An exit code of 1 midway is normal
-- A document in `progress` with `draft: true` (`status: draft`) is not approved, and a review does not settle it. When a meeting draft points at a change request, it stays `to review` until the minutes of that meeting are taken in. When you show the number reviewed, count drafts apart (example: "4 of 5 reviewed; the other one is a meeting draft")
+- A document that `progress` shows as "a draft (status: draft)" (`draft: true` with `--format json`) is not approved, and a review does not settle it. When a meeting draft points at a change request, it stays `to review` until the minutes of that meeting are taken in. For the number reviewed, take all the documents `progress` lists as the whole, and add how many of the rest are drafts (example: "1 of 3 reviewed; 1 of the other 2 is a meeting draft"). The numbers on the last line of `progress` do not tell drafts apart
+- A meeting draft at another path (such as a meeting with the customer) is not this regular meeting's draft. Do not change it
 - `noChanges` in `conflicts` (change requests with `changes: null`, such as a new feature) is not a missing link, so do not put it in "bundle problems"
 
 ## 2. Put together the draft agenda

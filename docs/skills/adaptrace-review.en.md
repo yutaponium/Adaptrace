@@ -69,7 +69,7 @@ Rules shared by the Adaptrace skills.
 5. Confirm what triggered the review
    - **Change request**: the document of an approved change request. Check that its `state` is a value meaning approved (such as `approved`, or the value existing change requests use). If unsure, ask the user whether it was approved. If it was not approved, do not start the review.
    - **Document whose content was changed**: a document changed without a change request (such as rewording a requirement). Check that the change to its content has already been written. Also check that the document's `generated` is the time of the change. If it is still old, downstream documents are not judged as older, so show a diff that updates `generated`. If there is no `generated`, suggest writing it with the time of the change.
-6. For a change request, run `adaptrace progress <change request>` and check whether this resumes an earlier review. If every starting document in the change request's `changes` points to the change request with `derived_from`, and `progress` shows them as `reviewed` ("starts the change"), this continues the previous review. In that case, skip "1. Show the affected documents" and "2. Update the starting documents", and continue "3. Review step by step" from the first step that is not `reviewed`. This is because refreshing the `generated` of the starting documents would make already reviewed downstream documents review targets again. If only some starting documents are not shown that way, do "2. Update the starting documents" only for those
+6. For a change request, run `adaptrace progress <change request>` and check whether this resumes an earlier review. If every starting document in the change request's `changes` points to the change request with `derived_from`, and `progress` shows them as `reviewed` ("starts the change"), this continues the previous review. In that case, skip "1. Show the affected documents" and "2. Update the starting documents", and continue "3. Review step by step" from the first step that is not `reviewed`. Here, do not count documents with `status: draft` ("a draft (status: draft)"). A meeting draft that points at the change request with `depends_on` is listed in step 1 with the starting documents, but it is not one. When the list has no starting document and only drafts, this is the first time. This is because refreshing the `generated` of the starting documents would make already reviewed downstream documents review targets again. If only some starting documents are not shown that way, do "2. Update the starting documents" only for those
 
 ## 1. Show the affected documents
 
@@ -128,8 +128,7 @@ Repeat the following for each step.
 
 ## 4. Check that it is finished
 
-1. Run `progress` again (`stale` when there is no change request), and check that every document has been reviewed. For a change request, also check that every starting document in `changes` is shown as "starts the change". For a change request, the exit code becomes 0 and every document, including the starting documents, is shown as `reviewed`. If "No documents depend on it yet" is shown, the starting documents have no `derived_from`. Even if the exit code is 0, the review is not finished
-   - While documents with `status: draft` remain, the exit code stays 1. When every other document is `reviewed`, the review of this skill is finished. Report the remaining drafts in step 5
+1. Run `progress` again (`stale` when there is no change request), and check that the review is finished. For a change request, it is finished when every document but those with `status: draft` is `reviewed`, and every starting document in `changes` is shown as "starts the change". While drafts remain, the exit code stays 1, which is fine. Report the remaining drafts in step 5. Without drafts, the exit code becomes 0. If no starting document is in the list, the starting documents have no `derived_from`; the same holds when "No documents depend on it yet" is shown. Even if the exit code is 0, the review is not finished
 2. If any document is not yet reviewed, explain why (the upstream was changed afterward, and so on)
 3. For a change request, if everything is reviewed, suggest setting the change request's `state` to the value meaning implemented. When only documents with `status: draft` remain, show them and ask the user whether to set it to implemented
    - Use the value existing change requests use. If there is none, recommend `implemented`
@@ -145,6 +144,6 @@ Report the following together.
 - The documents reviewed, and the result for each (content changed, or only a review record left)
 - The documents whose review was skipped because the upstream did not change its content
 - The documents not yet reviewed, and why
-- The documents left with `status: draft`, and that they are settled by approving or deprecating them
+- The documents left with `status: draft`, and that they are settled by approving or deprecating them. If setting the change request to implemented made a draft's content (such as a meeting agenda) out of date, say so too. The user decides whether to fix the draft
 - The results of `validate` and `progress`
 - Any documents outside the affected documents that seem to need a change, and why
