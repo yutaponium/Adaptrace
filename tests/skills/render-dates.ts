@@ -49,18 +49,29 @@ const render = (text: string) =>
     kind === "D" ? day(Number(n)) : `${day(Number(n))}T10:00:00+09:00`,
   );
 
-for (const file of walk(dir)) {
+// File names take only {{D+n}}: a datetime would put ":" in a path.
+const renderName = (name: string) =>
+  name.replace(/\{\{D([-+]\d+)\}\}/g, (_, n) => day(Number(n)));
+
+const files = walk(dir);
+// Every new name first, so that a clash stops before anything is written.
+const renames = files
+  .map((file) => ({
+    file,
+    to: join(dirname(file), renderName(basename(file))),
+  }))
+  .filter((r) => r.to !== r.file);
+const targets = new Set<string>();
+for (const { to } of renames) {
+  if (existsSync(to) || targets.has(to)) {
+    console.error(`${to} already exists`);
+    process.exit(1);
+  }
+  targets.add(to);
+}
+for (const file of files) {
   const text = readFileSync(file, "utf8");
   const out = render(text);
   if (out !== text) writeFileSync(file, out);
-  const name = render(basename(file));
-  if (name !== basename(file)) {
-    const to = join(dirname(file), name);
-    // Not over another file of the same day.
-    if (existsSync(to)) {
-      console.error(`${to} already exists`);
-      process.exit(1);
-    }
-    renameSync(file, to);
-  }
 }
+for (const { file, to } of renames) renameSync(file, to);
