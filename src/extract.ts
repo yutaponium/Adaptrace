@@ -272,12 +272,18 @@ export async function writeDrafts(
   result: ExtractResult,
 ): Promise<WriteOutcome> {
   const failed: WriteOutcome["failed"] = [];
-  if (result.newIssues.some((i) => i.severity === "error")) {
+  const errorFiles = [
+    ...new Set(
+      result.newIssues.filter((i) => i.severity === "error").map((i) => i.file),
+    ),
+  ];
+  if (errorFiles.length > 0) {
     return {
       failed: result.proposals.map((p) => ({
         path: p.path,
-        error:
-          "not written because the drafts would have errors; run extract again, or write the documents by hand",
+        error: errorFiles.includes(p.path)
+          ? "has errors; not written"
+          : `not written because of errors in ${errorFiles.join(", ")}; run extract again, or write the documents by hand`,
       })),
     };
   }

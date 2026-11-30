@@ -56,7 +56,7 @@ test("new shows the document and its missing recommended keys, and writes nothin
   expect(await stat(join(FIXTURE, "tasks")).catch(() => null)).toBeNull();
 });
 
-test("new --set sources writes a list of mappings that counts as the basis", async () => {
+test("new --set sources writes titles that count as the basis", async () => {
   const io = capture();
   const code = await run([
     "new",
@@ -71,35 +71,32 @@ test("new --set sources writes a list of mappings that counts as the basis", asy
     "sources=RFP v2",
     "--set",
     "sources=../files/rfp.pdf",
-    "--set",
-    "sources=https://example.com/proposal",
   ]);
   expect(code).toBe(0);
   const out = io.out();
   expect(out).toContain("  - title: RFP v2\n");
-  expect(out).toContain("  - resource: ../files/rfp.pdf\n");
-  expect(out).toContain("  - resource: https://example.com/proposal\n");
+  // Not guessed to be a file.
+  expect(out).toContain("  - title: ../files/rfp.pdf\n");
   expect(out).not.toContain("recommended for a new Requirement");
   expect(out).not.toContain("invalid-sources");
 });
 
-test("new --set sources: a Windows path is a resource, null is refused", async () => {
-  const io = capture();
-  const base = [
-    "new",
-    "requirements/w.md",
-    "--bundle",
-    FIXTURE,
-    "--type",
-    "Requirement",
-    "--title",
-    "W",
-  ];
-  expect(await run([...base, "--set", "sources=..\\pm\\rfp.pdf"])).toBe(0);
-  expect(io.out()).toContain("  - resource: ..\\pm\\rfp.pdf\n");
-  expect(await run([...base, "--set", "sources=null"])).toBe(2);
-  expect(await run([...base, "--set", "sources=/srv/pm/rfp.pdf"])).toBe(2);
-  expect(await run([...base, "--set", "sources=file://host/rfp.pdf"])).toBe(2);
+test("new --set sources=null is refused", async () => {
+  capture();
+  expect(
+    await run([
+      "new",
+      "requirements/w.md",
+      "--bundle",
+      FIXTURE,
+      "--type",
+      "Requirement",
+      "--title",
+      "W",
+      "--set",
+      "sources=null",
+    ]),
+  ).toBe(2);
 });
 
 test("new --set derived_from=null records that there is none", async () => {

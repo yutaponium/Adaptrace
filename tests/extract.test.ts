@@ -253,7 +253,7 @@ test("drafts that would bring validate errors are not written", async () => {
   expect(result.newIssues.some((i) => i.severity === "error")).toBe(true);
   const write = await writeDrafts(dir, result);
   expect(write.failed).toHaveLength(1);
-  expect(write.failed[0]?.error).toContain("would have errors");
+  expect(write.failed[0]?.error).toContain("has errors");
   expect(
     await Bun.file(join(dir, result.proposals[0]?.path ?? "")).exists(),
   ).toBe(false);

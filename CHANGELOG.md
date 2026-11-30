@@ -21,9 +21,9 @@
 
 ### Changed
 
-- `adaptrace extract --write` と `adaptrace meeting --write`：案や下書きによってバンドルに `validate` のエラーが出る場合は、書き込まないようにした。これまでは、エラーのある案も書き込んでいた。`new` と `supersede` にそろえた。`meeting` は、`--write` を付けないときも、下書きによってエラーが出れば終了コード1にし、ほかの文書に出るエラーも下書きの問題として示す
+- `adaptrace extract --write` と `adaptrace meeting --write`：案や下書きによってバンドルに `validate` のエラーが出る場合は、書き込まないようにした。これまでは、エラーのある案も書き込んでいた。`new` と `supersede` にそろえた。`meeting` は、ほかの文書に出るエラーも下書きの問題として示す。顧客向け（`--audience customer`）では内容を示さず、社内向けで確認するよう示す
 - MCPの `sync_plan`：Backlog.mdのディレクトリがなければ、エラーを返すようにした。これまでは、すべてのTaskを書き出す計画を返していた
-- `adaptrace validate`：日付だけの `occurred_at` は「時刻がない」と示し、`--strict` でも終了コードを変えないようにした（ADR-062）。`sources` がマッピングのリストでなければ、`invalid-sources` として警告するようにした。文字列のリストやリストでない `sources` は、根拠の推奨キーに数えない。`adaptrace new --set sources=<値>` は、マッピングのリストとして書く。パスかURLなら `resource`、それ以外は `title` にする
+- `adaptrace validate`：日付だけの `occurred_at` は「時刻がない」と示し、`--strict` でも終了コードを変えないようにした（ADR-062）。`sources` がマッピングのリストでなければ、`invalid-sources` として警告するようにした。文字列のリストやリストでない `sources` は、根拠の推奨キーに数えない。`adaptrace new --set sources=<値>` は、値を `title` とするマッピングのリストとして書く
 - `adaptrace mcp`：バンドルのディレクトリがなくても起動するようにした（ADR-060）。ツールを呼ぶと、`adaptrace init` で作るよう示すエラーを返す。これまでは、起動時に使い方の誤り（終了コード2）になっていた
 - `adaptrace validate --strict`：`occurred_at` の `missing-recommended` では、終了コードを変えないようにした（ADR-059）。会議ややり取りの時刻が分からないことがあるためである。警告は、これまでどおり示す
 - skill `adaptrace-minutes`：議事録を取り込むとき、`meetings/<会議の日>-<会議体の名前>.md` と、同じ日の、`deprecated` でない `Meeting` から、同じ会議の文書を探す。候補がなければ、会議の前に作った下書きがあるかを利用者に尋ねる。v1.1.0の `meeting --write` が作った日で名前を付けた下書きは、名前で探せないためである。議事録がすでにバンドルにあれば、その文書を残し、下書きを `supersede` で置き換えるようにした（ADR-056）。`adaptrace-minutes` は、CLIに `supersede` がなければ作業を中止する（v1.1.0のCLIでは使えない）。候補を示して利用者に確認し、下書きの見出しに追記する。同じパスが別の会議の文書なら、`-2` を付けずに別の名前を決める。skill `adaptrace-weekly`：同じパスの下書きがあれば `-2` を付けず、定例の日が変わったら新しく作って `supersede` で置き換える

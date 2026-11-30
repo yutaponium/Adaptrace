@@ -194,9 +194,8 @@ Options:
                       new: the type of the new document
   --set <key=value>   new: a frontmatter key; a key given more than once becomes a list;
                       derived_from=null or depends_on=null records that there is none;
-                      sources=<value> is a resource when it starts with ./ or ../
-                      or is a scheme:// URI, and a title otherwise; an absolute
-                      path or file://host/ is refused
+                      sources=<value> adds a source with that title (a file to
+                      track is a resource, written by hand)
   --body-file <file>  new: the body ('-' reads stdin; default a heading with the title)
   --milestone <doc>   coverage: only the requirements and work in the scope of this Milestone
   --done <states>     coverage: comma-separated state values that mean a Task or a Milestone is done, in
@@ -400,32 +399,19 @@ function parseSet(pairs: string[]): Record<string, unknown> {
     if (typeof value === "string") fm.set(key, [value]);
   }
   const out: Record<string, unknown> = Object.fromEntries(fm);
-  // sources is a list of mappings (ADR-058): a path from the document
-  // (./, ../), a file:// URI or a URL is its resource; anything else, such
-  // as "RFP v2", its title.
+  // sources is a list of mappings (ADR-058). Each value is a title, such
+  // as "RFP v2": what a value names is not guessed. A file for stale to
+  // track is written as a resource by hand or with propose_update, which
+  // also records its SHA-256.
   const sources = fm.get("sources");
   if (sources !== undefined) {
     const values = [sources].flat();
-    // An absolute path, or file:// with a host, would be a title that stale
-    // never tracks: ask for the forms it reads.
-    const untracked = values.find(
-      (v) => /^([/\\]|[a-z]:[\\/])/i.test(v) || /^file:\/\/[^/]/i.test(v),
-    );
-    if (untracked !== undefined) {
-      throw new UsageError(
-        `--set sources=${untracked}: give a file as a path from the document (./ or ../) or as file:///..., so that stale tracks it`,
-      );
-    }
     if (values.some(isNullText)) {
       throw new UsageError(
         "--set sources=null names no source; to record that there is no basis, give --set derived_from=null",
       );
     }
-    out.sources = values.map((v) =>
-      /^(\.{1,2}[\\/]|[a-z][a-z0-9+.-]*:\/\/)/i.test(v)
-        ? { resource: v }
-        : { title: v },
-    );
+    out.sources = values.map((v) => ({ title: v }));
   }
   for (const key of ["derived_from", "depends_on"]) {
     const value = fm.get(key);
@@ -1293,7 +1279,11 @@ export async function run(args: string[]): Promise<number> {
       const draftErrors =
         proposed?.newIssues.some((i) => i.severity === "error") ?? false;
       if (values.write && proposal && draftErrors) {
-        writeError = "the draft would have errors; fix them first";
+        writeError =
+          audience === "customer" &&
+          !proposal.newIssues.some((i) => i.severity === "error")
+            ? "the draft would bring errors on other documents; run with --audience internal to see them"
+            : "the draft would have errors; fix them first";
       } else if (values.write && proposal) {
         const full = join(bundle.root, draft.path);
         try {
@@ -1327,7 +1317,6 @@ export async function run(args: string[]): Promise<number> {
       const failed =
         judged?.some((j) => j.judgment === null) ||
         (invitation !== null && invitation.invitation === null) ||
-        draftErrors ||
         writeError !== null;
       return failed ? 1 : 0;
     }
