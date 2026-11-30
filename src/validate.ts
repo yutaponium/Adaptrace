@@ -163,7 +163,7 @@ function checkConcept(concept: Concept, issues: Issue[]) {
       const dateOnly =
         key === "occurred_at" &&
         typeof fm[key] === "string" &&
-        ISO_DATE.test(fm[key]);
+        isCalendarDate(fm[key]);
       at(
         "invalid-datetime",
         "warning",
@@ -174,6 +174,15 @@ function checkConcept(concept: Concept, issues: Issue[]) {
       );
     }
   }
+}
+
+// A real day in YYYY-MM-DD, not 2026-13-45 or 2026-02-30.
+function isCalendarDate(text: string): boolean {
+  if (!ISO_DATE.test(text)) return false;
+  const day = new Date(`${text}T00:00:00Z`);
+  return (
+    !Number.isNaN(day.getTime()) && day.toISOString().slice(0, 10) === text
+  );
 }
 
 function escapeRegExp(text: string): string {

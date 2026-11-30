@@ -70,6 +70,22 @@ test("validate --strict lets a meeting's day without its time pass, but not othe
       message: "'received_at' must be an ISO 8601 datetime with a UTC offset",
     }),
   ).toBe(true);
+  // A day that does not exist is not "a date without a time".
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-day-"));
+  try {
+    await cp("tests/fixtures/strict", dir, { recursive: true });
+    await writeFile(
+      join(dir, "tasks", "m.md"),
+      "---\ntype: Meeting\ntitle: M\noccurred_at: 2026-02-30\nparticipants: [a]\n---\n\n# M\n",
+    );
+    const bad = validate(await loadBundle(dir)).find(
+      (i) => i.code === "invalid-datetime",
+    );
+    expect(bad?.message).toContain("must be an ISO 8601 datetime");
+    expect(bad && failsStrict(bad)).toBe(true);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });
 
 test("validate: Communication is a listed type and occurred_at is a datetime", async () => {

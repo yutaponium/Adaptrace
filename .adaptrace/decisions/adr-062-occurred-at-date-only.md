@@ -2,7 +2,7 @@
 type: Decision
 title: 日付だけの `occurred_at` も、`validate --strict` で失敗にしない
 state: accepted
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T20:52:48+09:00 }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T20:57:04+09:00 }
 depends_on:
   - /decisions/adr-052-meeting-keys.md
   - /decisions/adr-059-occurred-at-warning.md
@@ -14,7 +14,7 @@ depends_on:
 
 - 日付だけの `occurred_at`（`2026-11-20`）は、これまでどおり `invalid-datetime` の警告にする。ただし、メッセージで「日付はあるが時刻がない」と示す
 - `validate --strict` は、この警告で終了コードを変えない
-- ほかのキー（`received_at`、`stale_after`）の日付だけの値と、日付でもない `occurred_at` は、これまでどおり `--strict` で失敗にする
+- `received_at` や `stale_after` に日付だけを書いた値と、実在する日付でもない `occurred_at` は、これまでどおり `--strict` で失敗にする
 
 ## 理由
 

@@ -21,7 +21,7 @@
 
 ### Changed
 
-- `adaptrace extract --write`：案によってバンドルに `validate` のエラーが出る場合は、どの案も書き込まないようにした。これまでは、エラーのある案も書き込んでいた。`new` と `supersede` にそろえた
+- `adaptrace extract --write` と `adaptrace meeting --write`：案や下書きによってバンドルに `validate` のエラーが出る場合は、書き込まないようにした。これまでは、エラーのある案も書き込んでいた。`new` と `supersede` にそろえた
 - MCPの `sync_plan`：Backlog.mdのディレクトリがなければ、エラーを返すようにした。これまでは、すべてのTaskを書き出す計画を返していた
 - `adaptrace stale`：`stale_after` は、時刻とUTCオフセットのある日時だけを使うようにした。日付だけの値は、`validate` が警告し、`stale` では使わない。これまでは、`validate` が無効と警告する値も期限として使っていた
 - `adaptrace validate`：日付だけの `occurred_at` は「時刻がない」と示し、`--strict` でも終了コードを変えないようにした（ADR-062）。`sources` がマッピングのリストでなければ、`invalid-sources` として警告するようにした。文字列のリストやリストでない `sources` は、根拠の推奨キーに数えない

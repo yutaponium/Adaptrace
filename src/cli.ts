@@ -183,8 +183,8 @@ Options:
   --strict            validate: also report the recommended keys of each type that live
                       documents (not draft or deprecated) lack, and exit 1 on any
                       warning, not only on errors (except stale-generated-skipped,
-                      which is about the clone, broken links in log.md, and a
-                      missing occurred_at)
+                      which is about the clone, broken links in log.md, and an
+                      occurred_at that is missing or has only a date)
   --references        graph: include body links as untyped edges
   --link-base <url>   board, estimate, progress, list, conflicts, meeting, coverage --format markdown: link titles to <url> + path
   --request <doc>     estimate: the change request, given to the LLM as the reason; without
@@ -1247,7 +1247,12 @@ export async function run(args: string[]): Promise<number> {
           : undefined;
       // A taken path stopped --write above; a preview only shows it.
       let writeError: string | null = null;
-      if (values.write && proposal) {
+      // As new, supersede and extract: a draft with errors is not written.
+      const draftErrors =
+        proposal?.newIssues.some((i) => i.severity === "error") ?? false;
+      if (values.write && proposal && draftErrors) {
+        writeError = "the draft would have errors; fix them first";
+      } else if (values.write && proposal) {
         const full = join(bundle.root, draft.path);
         try {
           await mkdir(dirname(full), { recursive: true });
