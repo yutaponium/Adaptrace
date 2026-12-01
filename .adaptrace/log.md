@@ -1,5 +1,9 @@
 # 変更履歴
 
+## 2026-12-01
+
+* **Creation**: Adaptraceが自動で書き換えた文書に見直しの依頼を記録する方針を [ADR-065](/decisions/adr-065-review-requested.md) として記録した
+
 ## 2026-11-30
 
 * **Creation**: 内容のハッシュで更新漏れを検出する方針を [ADR-064](/decisions/adr-064-content-hash.md) として記録した

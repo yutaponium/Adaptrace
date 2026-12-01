@@ -64,3 +64,4 @@
 * [ADR-062](adr-062-occurred-at-date-only.md) - 日付だけの `occurred_at` も、`validate --strict` で失敗にしない
 * [ADR-063](adr-063-semantics.md) - 値がないこと、完了と中止、下書き、内容の更新の意味を、すべてのコマンドで統一する
 * [ADR-064](adr-064-content-hash.md) - 内容のハッシュを記録し、更新漏れの検出をgitに頼らないようにする
+* [ADR-065](adr-065-review-requested.md) - Adaptraceが自動で書き換えた文書は、見直しの依頼をフロントマターに記録する
