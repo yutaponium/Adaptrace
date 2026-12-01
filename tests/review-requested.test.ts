@@ -132,7 +132,14 @@ test("validate checks the form of review_requested", async () => {
       "review_requested:\n  - { by: adaptrace/supersede, at: 2026-11-02T10:00:00+09:00 }\n",
     ),
   ).toEqual([]);
+  expect(
+    await issues(
+      "review_requested:\n  - { by: adaptrace/supersede, at: 2026-11-02T10:00:00+09:00, because: null }\n",
+    ),
+  ).toEqual([]);
   for (const bad of [
+    // An empty by.
+    "review_requested:\n  - { by: '', at: 2026-11-02T10:00:00+09:00 }\n",
     // Not a list.
     "review_requested: { by: adaptrace/supersede, at: 2026-11-02T10:00:00+09:00 }\n",
     // No offset.
@@ -298,6 +305,66 @@ test("migrate-dates does not settle a review request with the commit date", asyn
     const plan = migrateDates(await loadBundle(dir));
     expect(plan.requested).toEqual(["tasks/a.md"]);
     expect(plan.changes.map((c) => c.path)).toEqual(["tasks/b.md"]);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("supersede never requests a review in the future, and names a review_requested that is not a list", async () => {
+  const old = `---\ntype: Decision\ntitle: Old\n${GEN}---\n\n# Old\n`;
+  const fresh = `---\ntype: Decision\ntitle: New\n${GEN}---\n\n# New\n`;
+  const dir = await bundle({
+    "decisions/old.md": old,
+    "decisions/new.md": fresh,
+    "tasks/a.md": DOC(`depends_on: /decisions/old.md\n${GEN}`),
+  });
+  try {
+    const log = spyOn(console, "log").mockImplementation(() => {});
+    const ahead = new Date(Date.now() + 5 * 60 * 1000);
+    const at = `${ahead.toISOString().slice(0, 19)}Z`;
+    const before = Date.now();
+    await run([
+      "supersede",
+      "decisions/old.md",
+      "decisions/new.md",
+      "--bundle",
+      dir,
+      "--at",
+      at,
+      "--format",
+      "json",
+    ]);
+    const change = JSON.parse(String(log.mock.calls[0]?.[0])).changes.find(
+      (c: { path: string }) => c.path === "tasks/a.md",
+    );
+    expect(change.requestAdded).toBe(true);
+    expect(new Date(change.requested).getTime()).toBeLessThanOrEqual(
+      Date.now(),
+    );
+    expect(new Date(change.requested).getTime()).toBeGreaterThanOrEqual(
+      Math.floor(before / 1000) * 1000,
+    );
+    mock.restore();
+    await writeFile(
+      join(dir, "tasks/a.md"),
+      DOC(
+        `depends_on: /decisions/old.md\n${GEN}review_requested: { by: x, at: 2026-11-02T10:00:00+09:00 }\n`,
+      ),
+    );
+    spyOn(console, "log").mockImplementation(() => {});
+    const error = spyOn(console, "error").mockImplementation(() => {});
+    expect(
+      await run([
+        "supersede",
+        "decisions/old.md",
+        "decisions/new.md",
+        "--bundle",
+        dir,
+      ]),
+    ).toBe(2);
+    expect(error.mock.calls.map((c) => String(c[0])).join("\n")).toContain(
+      "review_requested in tasks/a.md is not a list",
+    );
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

@@ -155,6 +155,10 @@ test("supersede with one new document for two old ones writes it once", async ()
   expect(await read(dir, "decisions/sns.md")).toContain(
     "supersedes:\n  - /decisions/mail.md\n  - /decisions/sms.md\n",
   );
+  // The second run reuses the request from the first.
+  expect(await read(dir, "tasks/sender.md")).toMatch(
+    /review_requested:\n {2}- [^\n]+\ngenerated:/,
+  );
   // Run again: nothing left to do.
   mock.restore();
   const io = capture();

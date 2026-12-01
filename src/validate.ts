@@ -166,8 +166,10 @@ function checkConcept(concept: Concept, issues: Issue[]) {
           typeof e === "object" &&
           !Array.isArray(e) &&
           typeof e.by === "string" &&
+          e.by.trim() !== "" &&
           isDatetime(e.at) &&
           (e.because === undefined ||
+            e.because === null ||
             (typeof e.because === "string" && e.because.startsWith("/")))
         );
       });
@@ -176,7 +178,7 @@ function checkConcept(concept: Concept, issues: Issue[]) {
         "invalid-review-requested",
         "warning",
         "review_requested",
-        "'review_requested' must be a list of entries with 'by', an ISO 8601 'at' with a UTC offset and, if any, a 'because' that is a bundle path starting with '/'",
+        "'review_requested' must be a list of entries with a non-empty 'by', an ISO 8601 'at' with a UTC offset and, if any, a 'because' that is a bundle path starting with '/' (or null)",
       );
     }
   }

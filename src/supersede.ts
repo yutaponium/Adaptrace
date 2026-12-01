@@ -39,8 +39,11 @@ export interface SupersedeChange {
   text: string;
   // What changed, for the report.
   relinked: Relink[];
-  // The time of the review request added to a moved document (ADR-065).
+  // The time of the review request on a moved document (ADR-065), and
+  // whether this run adds it (false: an open one for the new document was
+  // there already).
   requested: string | null;
+  requestAdded: boolean;
   inherited: { key: string; to: string }[];
   // Entries of the old document not taken over: they name no document, a
   // deprecated one, or the value is not a path or a list of paths.
@@ -352,16 +355,21 @@ export function planSupersede(
       fm.review_requested !== null &&
       !Array.isArray(fm.review_requested)
     ) {
-      unsafe.push(doc.path);
-      continue;
+      return {
+        error: `review_requested in ${doc.path} is not a list; fix it first`,
+      };
     }
     // The request must be later than its last record, or it would read as
-    // reviewed already: `at`, or just after a record at or after it. A
-    // record ahead of the clock would put the request in the future, where
-    // a review made now could not settle it.
+    // reviewed already: `at`, or just after a record at or after it. Never
+    // after now: a request in the future is not settled by a review made
+    // now. So a record ahead of the clock is fixed first.
+    const now = Math.floor(Date.now() / 1000) * 1000;
     const last = lastRecord(doc);
-    let requested = at;
-    if (last !== null && last.getTime() >= new Date(at).getTime()) {
+    let requested =
+      new Date(at).getTime() > now
+        ? `${new Date(now).toISOString().slice(0, 19)}Z`
+        : at;
+    if (last !== null && last.getTime() >= new Date(requested).getTime()) {
       if (last.getTime() > Date.now()) {
         return {
           error: `${doc.path} has a generated.at or verified.at in the future; fix it first`,
@@ -378,6 +386,7 @@ export function planSupersede(
         target(bundle, r.because, doc.path) === newPath,
     );
     if (open !== undefined) requested = open.raw;
+    const requestAdded = open === undefined;
     const before = read(doc.path);
     const edited = edit(before, set);
     const text =
@@ -402,6 +411,7 @@ export function planSupersede(
       text,
       relinked,
       requested,
+      requestAdded,
       inherited: [],
       notInherited: [],
       dropped: [],
@@ -445,6 +455,7 @@ export function planSupersede(
         text,
         relinked: [],
         requested: null,
+        requestAdded: false,
         inherited,
         notInherited,
         dropped,
@@ -467,6 +478,7 @@ export function planSupersede(
       text: text ?? before,
       relinked: [],
       requested: null,
+      requestAdded: false,
       inherited: [],
       notInherited: [],
       dropped: [],

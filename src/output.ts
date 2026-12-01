@@ -1380,6 +1380,7 @@ export function supersedeToJson(result: SupersedeResult) {
       deprecated: c.deprecated,
       stamped: c.stamped,
       requested: c.requested,
+      requestAdded: c.requestAdded,
       diff: result.diffs[n] ?? "",
     })),
     review: plan.review,
@@ -1446,7 +1447,9 @@ export function formatSupersede(
       lines.push(`  ${r.key}: ${r.from} -> ${r.to}`);
     }
     if (c.requested !== null) {
-      lines.push(`  review_requested: ${c.requested}`);
+      lines.push(
+        `  review_requested: ${c.requested}${c.requestAdded ? "" : " (requested already)"}`,
+      );
     }
     // The diffs not written yet: also when a write was refused or failed.
     if (!result.written.includes(c.path)) {
