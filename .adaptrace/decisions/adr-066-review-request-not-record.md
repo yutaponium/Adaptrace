@@ -3,6 +3,7 @@ type: Decision
 title: 見直しの依頼を追加した変更は、更新漏れの検出で記録として数えない
 state: accepted
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-01T23:45:06+09:00 }
+verified: { by: claude-code/claude-opus-5-5, at: 2026-12-01T23:57:13+09:00 }
 depends_on:
   - /decisions/adr-029-no-git-dates.md
   - /decisions/adr-063-semantics.md
