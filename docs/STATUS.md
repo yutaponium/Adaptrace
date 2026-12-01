@@ -46,7 +46,7 @@
 - [x] 記録の新規作成の支援（2026-11-28に方針を決めた順で進める）
   - 済：書き間違いの警告（ADR-047）、型 `Communication`（ADR-048）、型ごとの推奨キー（ADR-049）、CLIの `new`（ADR-050）、skill `adaptrace-record`（ADR-051）、`Meeting` の日時と出席者（ADR-052）
 
-- [ ] ADR-063の実装と仕様への反映。済：推奨キーの `null`、`coverage` と `progress` での `status: draft`。skill `adaptrace-review` と `adaptrace-weekly` を、`progress` が `status: draft` の文書を見直し済みにしないことに追従させた（2026-12-01）。完了と中止のうち、`coverage` の完了の既定（`done`、`closed`、`implemented`）と、`stale` で完了を分ける表示を実装した（2026-12-01）。残り：skillの追従。`adaptrace-change-decision` で却下に `status: deprecated` も付ける。`adaptrace-risk` の閉じた値を完了の既定にそろえる。`adaptrace-weekly`、`adaptrace-milestone`、`adaptrace-risk` で `stale` の `done` を読む。`adaptrace-milestone` は、完了の値を既定（`done`、`closed`、`implemented`）から増減して決め、`coverage` と `stale` の両方に `--done` を渡す。ほかに、日時の記録（`generated`、`created`、`modified`）、仕様の対応表。`docs/spec/schema.md` に「概念とコマンドの対応表」を置き、各セルをテストで確かめる。skillの追従は、ADR-042に従い試験の必要度を示して確認を取る
+- [ ] ADR-063の実装と仕様への反映。済：推奨キーの `null`、`coverage` と `progress` での `status: draft`。skill `adaptrace-review` と `adaptrace-weekly` を、`progress` が `status: draft` の文書を見直し済みにしないことに追従させた（2026-12-01）。完了と中止のうち、`coverage` の完了の既定（`done`、`closed`、`implemented`）と、`stale` で完了を分ける表示を実装した（2026-12-01）。skillも追従させた（2026-12-01）。`adaptrace-change-decision` は却下に `status: deprecated` を付ける。`adaptrace-risk`、`adaptrace-weekly`、`adaptrace-milestone` は `stale` の `done` を読み、完了の値を既定（`done`、`closed`、`implemented`）から増減して決める。`adaptrace-change-request` は、`deprecated` の変更要求も見て採番する。残り：日時の記録（`generated`、`created`、`modified`）、仕様の対応表。`docs/spec/schema.md` に「概念とコマンドの対応表」を置き、各セルをテストで確かめる
 - [ ] ADR-064の実装。記録を更新するコマンドの名前は、実装のときに決める。gitの検査は次のメジャーバージョンで削除する
 
 ## 未確定事項

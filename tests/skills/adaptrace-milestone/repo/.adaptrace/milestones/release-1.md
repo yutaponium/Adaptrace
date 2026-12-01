@@ -4,6 +4,7 @@ title: 第1期リリース
 due: {{D+29}}
 depends_on:
   - /tasks/login-mfa.md
+  - /tasks/otp-api.md
   - /tasks/sms-send.md
   - /tasks/manual.md
   - /requirements/req-2-session-timeout.md

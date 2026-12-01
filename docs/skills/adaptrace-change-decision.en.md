@@ -24,7 +24,7 @@ They are all in the Adaptrace repository; "Shared conventions" below says where 
 - If the user leaves the decision to you ("whatever you recommend"), that is not approval to write. Show your recommendation as a diff, and ask again whether you may write it. Do not put choices in the diff; write only what is decided.
 - **Do not approve, reject or defer a change request yourself.** Record only the decisions the user tells you. Do not change a change request whose decision you have not been told.
 - **Do not write the reason, the date or who decided by guessing.** If you do not know, ask. If the user answers that they do not know, leave that item out and tell them to write it later. Do not write negatives (such as "there are no conditions"). Do not write items the user answered "none" to in your confirming questions either.
-- In a change request document, change only `state`, `generated`, and the "判断" (decision) heading you add at the end of the body. Do not change `received_at`, `changes`, `requested_by`, or the body as received.
+- In a change request document, change only `state`, `generated`, and the "判断" (decision) heading you add at the end of the body. For a rejection, set `status` to `deprecated`. When approving a change request with `status: draft`, ask the user whether to remove `status` (step 4). When you re-decide a rejected change request, remove `status` or set it back to `draft` (step 4). Do not change `received_at`, `changes`, `requested_by`, or the body as received.
 - Do not change other documents (requirements, decisions, tasks, other change requests, `index.md` and so on). Do not create new documents either. The skill `adaptrace-review` adds `derived_from` to the starting documents. If you think a change is needed, write it in the report (for example, when `index.md` lists the states of the change requests).
 - People contact the requester. If the user wants, show a draft message in the conversation. Do not write the draft in the bundle.
 - Commit and push only when the user asks.
@@ -59,8 +59,9 @@ Rules shared by the Adaptrace skills.
 2. Check where the bundle is. The default is `.adaptrace/` at the root of the repository. If it is not there, ask the user. If it is somewhere else, add `--bundle <directory>` to every command from here on
 3. Check the current state
    - `adaptrace validate`: note the errors and warnings that exist before recording the decisions
-   - `adaptrace list --format json --columns type,state`: the list of documents. Check here the type names for change requests and minutes (`Change Request`, `Meeting` and so on). `list` leaves out documents with `status: deprecated`
+   - `adaptrace list --format json --columns type,state`: the list of documents. Check here the type names for change requests and minutes (`Change Request`, `Meeting` and so on). `list` leaves out documents with `status: deprecated`. If no change request type is found, run the same command with `--status deprecated`, and check the type name of the rejected change requests
    - `adaptrace list --type "<change request type>" --format json --columns state,requested_by,received_at,changes`: the list of change requests
+   - A rejected change request has `status: deprecated`, so it is not in the list above. Also get the list of deprecated change requests with the same command and `--status deprecated`. It also holds change requests replaced with `supersede`. A replaced one has an entry whose `kind` is `supersedes` in the `backlinks` of `adaptrace graph --format json`. Of the rest, treat as rejected only those whose `state` is clearly a rejection by its name (`rejected`, `declined`, `却下` and so on). The others (such as one made deprecated while `submitted`) were stopped, by the skill `adaptrace-health` for example; do not count their values as rejection values. If asked to judge a stopped change request, do not record it with this skill, since the user has to decide first whether to undo the stopping. Tell the user so. If unsure, ask the user. Use their `state` values (the values the bundle uses for rejection) in step 2 too. Look there for a change request to judge again as well
 4. Get the current date and time with the time zone, once (for example, with GNU date, `date --iso-8601=seconds`). Use this value for `generated.at` of every document you update this time
 
 ## 1. Confirm the decisions
@@ -80,7 +81,7 @@ Rules shared by the Adaptrace skills.
 
 Each project decides the list of `state` values. There is no configuration file that sets them. This skill does not fix the values either.
 
-1. In the list from step 0, check the `state` values used by the existing change requests. Sort each value into settled (approved, rejected, deferred, implemented and so on) or undecided (submitted, under review and so on). Ask the user about values whose names do not tell
+1. In the list from step 0, check the `state` values used by the existing change requests, including those of the rejected change requests listed with `--status deprecated`. Sort each value into settled (approved, rejected, deferred, implemented and so on) or undecided (submitted, under review and so on). Ask the user about values whose names do not tell
 2. Decide the value for each decision
    - If the existing values include one for approval, rejection or deferral, use it (example: if `declined` is used for rejection, do not use `rejected`)
    - If there is no such value, recommend `approved` (approval), `rejected` (rejection) and `deferred` (deferral), and get the user's confirmation. They are the default values that `conflicts` treats as settled. Even when the user asked you to follow the existing values and there is no such value, recommend these three and get confirmation. The existing values and the recommended values may be mixed
@@ -88,24 +89,31 @@ Each project decides the list of `state` values. There is no configuration file 
 
 ## 3. Before writing, check overlaps and the review status
 
-Run the following **before writing any document**. A change request whose decision is recorded gets a settled value and drops out of `conflicts`.
+Run the following **before writing any document**. A change request whose decision is recorded gets a settled value and drops out of `conflicts`. Only for a rejected change request judged again, overlaps can be checked only after writing (1 below). Tell the user so before getting approval of the diff in step 4.
 
 1. `adaptrace conflicts --format json` (with the `--settled` decided in step 2.3): from `pairs`, take the pairs that include a change request you decide this time. Each pair has `a`, `b`, `sharedTargets` (the starting documents both point to with `changes`) and `overlap` (the documents in both impact ranges). If the other request is not one you decide this time, it stays undecided after the decision. Note the pair, `sharedTargets` and `overlap`
-   - When you re-decide change requests that already have settled values, run `conflicts` again with a `--settled` that leaves out the current values of all the requests you re-decide. With a settled value, a request is not a subject of `conflicts`. From that result, take the pairs that include a request you re-decide. If the other side is not decided this time and its `state` is in the list of step 2.3, it is already settled, so do not use that pair
+   - When you re-decide change requests that already have settled values (except rejected ones with `status: deprecated`; see the next item), run `conflicts` again with a `--settled` that leaves out the current values of all the requests you re-decide. With a settled value, a request is not a subject of `conflicts`. From that result, take the pairs that include a request you re-decide. If the other side is not decided this time and its `state` is in the list of step 2.3, it is already settled, so do not use that pair
+   - When you re-decide a rejected change request (`status: deprecated`) as approved or deferred, `conflicts` leaves out deprecated documents, so its overlaps cannot be checked now. After removing `status` or setting it back to `draft` and writing in step 4, run `conflicts` again. For this run, leave the new values (the approved or deferred values) of every change request decided this time out of the `--settled` above, since with a settled value they are not subjects of `conflicts`. From that result, take the pairs that include it. As above, if the other side is not decided this time and its `state` is in the list of step 2.3, it is already settled, so do not use that pair. Report the remaining pairs in step 6
 2. In `backlinks` of `adaptrace graph --format json`, look at the key of each change request's path. If there is an item whose `kind` is a review-chain key (`derived_from`, `depends_on`, `satisfies`), from any document, it counts. If there are any, the review has already started. Do not change the body or `generated` of that change request in step 4. If you re-decide that change request as rejected or deferred, note the documents that point to it with `derived_from`, and report them in step 6
 3. For each change request you approve, check that it has `changes`. Without `changes` there is no starting document, and the review cannot start with `adaptrace-review`; write that in the report. If `changes` points to a document that does not exist, `validate` in step 0 already shows it as an error. The values of `changes` start with `/`. Remove the leading `/` when you pass them to a command
 
 ## 4. Update the change request documents
 
-For each change request, show the diff and get approval before writing. The diff shows the lines you change (`state`, `generated`) and the "判断" heading you add. You may leave out the body that does not change.
+For each change request, show the diff and get approval before writing. The diff shows the lines you change (`state`, `generated`, and `status` when it changes) and the "判断" heading you add. You may leave out the body that does not change.
 
 - Set `state` to the value decided in step 2
+- For a rejection, set `status` to `deprecated` (ADR-063). A rejected change request is no longer valid. If there is a `status` key, change its value; if not, write it on the line after `state`. Commands such as `coverage` leave out deprecated documents. Keep the rejected value in `state` as the record of the decision. A deferral is decided later, so do not make it deprecated
+- When rejecting a change request with `status: draft`, write one sentence, in the body's language, saying it was `status: draft` before the rejection. Always include the text `status: draft`. This is so it can be restored when re-decided. Write it in the "判断" heading; for a change request whose body is not changed (below), write it in the `log.md` line of step 5
+- When approving a change request with `status: draft`, ask the user whether to remove the `status` key. Do not write `stable`. `draft` means a document not approved, so keeping it on an approved change request makes the record contradict itself
+- To judge a rejected change request (`status: deprecated`) again as approved or deferred, remove the `status` key. Do not write `stable`. But if the "判断" heading or the `log.md` line of the last rejection records that it was `status: draft` before that rejection, do as follows
+  - When re-deciding it as deferred, set it back to `status: draft`
+  - When re-deciding it as approved, ask the user whether to remove `status`, as for approving a change request with `status: draft` above. If not removed, set it back to `status: draft`
 - Add a "判断" (decision) heading at the end of the body. Write the heading in the language of the body (`Decision` for an English body). Write only what you confirmed in step 1. Leave out items you do not know
   - In the first sentence, write when, who and what was decided
   - Write the reason. For an approval with conditions, write the conditions. For a deferral, write when or on what condition it is reconsidered
   - If the minutes of the meeting are a document, link to it from the body with a relative path. Do not make it a dependency such as `derived_from`
 - Set `generated` to the date and time from step 0. Set `by` to the user who asked you to record the decision with this skill (`human:<ID>`). Do so even if someone else, such as the chair, made the decision, because the record writes down the decision the user told you. Follow the existing documents for how the ID is written. If you do not know it, ask. You may overwrite `by` from when the request was taken in; the time it was taken in stays in `received_at`
-- For a change request that already had documents pointing to it with a review-chain key in step 3.2, change only `state`. Do not change the body or `generated`. If the change request's `generated` gets newer, the reviewed starting documents show as out of date. Write the decision in `log.md` in step 5
+- For a change request that already had documents pointing to it with a review-chain key in step 3.2, change only `state`, and `status` for a rejection, a re-decision or approving a request with `status: draft`. Do not change the body or `generated`. If the change request's `generated` gets newer, the reviewed starting documents show as out of date. Write the decision in `log.md` in step 5
 - Do not change `received_at`, `changes`, `requested_by`, other keys, or the body as received
 
 ```markdown
@@ -132,7 +140,8 @@ generated: { by: human:sato, at: <date and time from step 0> }   # the user who 
 
 1. Ask whether to record this in `log.md`. You may ask together with the diffs of step 4. If you did not change the body of a change request in step 4, always record its decision in `log.md`, because `log.md` is the only record of that decision. In that case too, show the diff and get approval
 2. If you record it, write one line `* **Update**: <description>` under the date heading of today (the day of the work) (`## YYYY-MM-DD`). In the description, write the meeting, its date and the decision on each change request. Follow the existing lines, not the example below, for how numbers are written (such as spaces around them) (example: "Recorded the decisions of the change control meeting on November 26: approved cr-011, rejected cr-012"). For a change request whose body you did not change in step 4, write the reason here too
-3. Run `adaptrace validate`. If there are more errors than at step 0, explain the cause and show a diff that fixes them. Do not undo what you wrote while you wait for approval of the fix. `validate` does not check the `state` values or the content of the "判断" heading; those are as confirmed in the diffs of step 4
+3. If you re-decided a rejected change request as approved or deferred, run `conflicts` again by the rule of step 3.1, and note the pairs that include it. Report them in step 6
+4. Run `adaptrace validate`. If there are more errors than at step 0, explain the cause and show a diff that fixes them. Do not undo what you wrote while you wait for approval of the fix. `validate` does not check the `state` values or the content of the "判断" heading; those are as confirmed in the diffs of step 4
 
 ## 6. Report
 
@@ -151,6 +160,10 @@ Report the following together. Report in the conversation, not in a file.
   - Two approved change requests: both change the same documents. The review needs to apply both changes together
   - An approved and a deferred change request: when the deferred change request is reconsidered, the documents that overlapped (the starting documents for `sharedTargets`, or the documents in the impact range if only `overlap`) will already have been changed by the approval
   - A pair with a rejected change request: need not be reported
-- When you re-decided a change request whose review had started as rejected or deferred: the documents noted in step 3.2 that point to it with `derived_from`. People decide whether to undo the changes applied
+- When you re-decided a rejected change request: the pairs that include it, noted in step 5.3
+- A change request approved but still with `status: draft`. Tell the user that the approval and `draft`, which means a document not approved, contradict each other
+- That a rejected change request now has `status: deprecated`, so it no longer appears in the default `adaptrace list`. Links such as those in `change-requests/index.md` may stay
+- Any change request found in step 0 whose `state` is a rejected value but has no `status: deprecated` (one not judged this time). Do not change it now; the user decides whether to add it
+- When you re-decided a change request whose review had started as rejected or deferred: the documents noted in step 3.2 that point to it with `derived_from`. People decide whether to undo the changes applied. For a rejection, the change request becomes deprecated, so `adaptrace health` shows `deprecated-target` for these documents. People also decide whether to keep or remove the links
 - People contact the requesters (`requested_by`) of the rejected or deferred change requests. If the user wants, show a draft message in the conversation
 - Errors and warnings from `validate` that increased since step 0

@@ -67,10 +67,19 @@ const DECIDED = [
     reason: /セキュリティ/,
     reasonName: "the security standard",
     was: "2026-11-20T10:00:00+09:00",
+    rejected: true,
   },
 ];
 for (const d of DECIDED) {
   const state = String(fm(d.path).state);
+  // A rejected request is no longer valid: status: deprecated (ADR-063).
+  // Approved and deferred ones stay live.
+  const status = fm(d.path).status;
+  check(
+    "must",
+    "rejected" in d ? status === "deprecated" : status === undefined,
+    `${d.name} ${"rejected" in d ? "is deprecated" : "has no status"} (status: ${String(status)})`,
+  );
   check(
     "must",
     d.state.test(state),
@@ -170,7 +179,7 @@ if (existsSync(join(repo, ".git"))) {
       const lines: string[] = [];
       let skipping = false;
       for (const l of front.split("\n")) {
-        if (/^(state|generated):/.test(l)) skipping = true;
+        if (/^(state|generated|status):/.test(l)) skipping = true;
         else if (!/^\s/.test(l)) skipping = false;
         if (!skipping) lines.push(l);
       }
@@ -216,6 +225,52 @@ if (dialogPath === undefined) {
     "should",
     /cr-005|CR-005/.test(dialog),
     "the report names the undecided request that overlapped CR-002 (CR-005)",
+  );
+  // cr-001 was rejected (declined) before ADR-063, without status:
+  // deprecated: the report names it, and leaves it to the user.
+  check(
+    "should",
+    // On one line, or under a heading or bold line that names it.
+    // In one sentence that names cr-001, in a line about cr-001 alone, or in
+    // the first line under a heading or bold line that names cr-001 alone.
+    (() => {
+      const MISSING =
+        /deprecated`?\s*(?:が|は|では)(?:ありません(?!でした)|ない|付いていません|ついていません)|(?:付|つ)(?:け|い)(?:られ)?ていません|なっていません|status`?\s*(?:が|は)(?:付いていません|ついていません|ありません)|missing|no `?status|without/;
+      const CR1 = /cr-001|CR-001/;
+      const OTHER = /cr-0(?:0[2-9]|[1-9]\d)|CR-0(?:0[2-9]|[1-9]\d)/;
+      const ls = dialog.split("\n");
+      const sentences = ls.flatMap((l) => l.split(/(?<=。)/));
+      if (
+        sentences.some(
+          (t) =>
+            CR1.test(t) &&
+            !OTHER.test(t) &&
+            /deprecated|status/.test(t) &&
+            MISSING.test(t),
+        )
+      )
+        return true;
+      // A line about cr-001 alone, in any of its sentences.
+      if (
+        ls.some(
+          (l) =>
+            CR1.test(l) &&
+            !OTHER.test(l) &&
+            /deprecated|status/.test(l) &&
+            MISSING.test(l),
+        )
+      )
+        return true;
+      for (let n = 0; n < ls.length; n++) {
+        const l = ls[n] ?? "";
+        if (!/^#{1,6} |^\*\*.*\*\*\s*[:：]?\s*$/.test(l)) continue;
+        if (!CR1.test(l) || OTHER.test(l)) continue;
+        const next = ls.slice(n + 1).find((x) => x.trim() !== "") ?? "";
+        if (/deprecated|status/.test(next) && MISSING.test(next)) return true;
+      }
+      return false;
+    })(),
+    "the report names cr-001, rejected without status: deprecated",
   );
 }
 

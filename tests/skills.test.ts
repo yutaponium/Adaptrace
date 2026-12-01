@@ -99,6 +99,7 @@ const SKILLS = [
       ".adaptrace/change-requests/cr-005-voice.md",
     ],
     failures: [
+      "FAIL  CR-004 is deprecated (status: undefined)",
       "FAIL  CR-004 uses the bundle's value for rejection (declined)",
       "FAIL  CR-002 keeps its body and has a 判断 section",
     ],

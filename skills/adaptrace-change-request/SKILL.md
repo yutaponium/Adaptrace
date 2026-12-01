@@ -53,6 +53,7 @@ Adaptraceのskillに共通の決まり。
 3. 今の状態を調べる
    - `adaptrace validate`：受け付けの前からあるエラーを把握しておく
    - `adaptrace list --type "Change Request" --format json --columns state,requested_by,received_at,changes`：既存の変更要求。型の名前は、バンドルで使っている名前にそろえる
+   - 同じコマンドに `--status deprecated` を付けて、却下や中止をした変更要求の一覧も取る。却下した変更要求は `status: deprecated` なので、上の一覧には出ない（ADR-063）。番号を決めるときと、同じ依頼がないかを確認するときは、この一覧も使う
    - 既存の変更要求で、`state` に使っている値を確認する。決着を表す値（承認、却下など）が、`conflicts` の既定（`approved`、`accepted`、`rejected`、`deferred`、`implemented`、`closed`、`done`）と違えば、利用者に確認して、手順6の `conflicts` に `--settled <値,...>` を付ける
    - `adaptrace list --format json --columns type,side,role`：ステークホルダーの文書（`type` が `Stakeholder` か、`side` を持つ文書）と、起点の候補になる文書
 4. 今の日時を、タイムゾーン付きで1回だけ取得する（例：GNUのdateなら `date --iso-8601=seconds`）。今回作る文書の `generated.at` には、すべてこの値を使う

@@ -58,6 +58,7 @@ Rules shared by the Adaptrace skills.
 3. Check the current state
    - `adaptrace validate`: note the errors that exist before taking in the request
    - `adaptrace list --type "Change Request" --format json --columns state,requested_by,received_at,changes`: the existing change requests. Use the type name the bundle uses
+   - Also get the list of rejected or stopped change requests with the same command and `--status deprecated`. A rejected change request has `status: deprecated`, so it is not in the list above (ADR-063). Use this list too when you choose the number and when you check for the same request
    - Check the values used for `state` in existing change requests. If the values that mean "settled" (approved, rejected and so on) differ from the defaults of `conflicts` (`approved`, `accepted`, `rejected`, `deferred`, `implemented`, `closed`, `done`), confirm with the user and add `--settled <value,...>` to `conflicts` in step 6
    - `adaptrace list --format json --columns type,side,role`: stakeholder documents (documents whose `type` is `Stakeholder` or that have `side`) and documents that are candidates for starting documents
 4. Get the current date and time with a time zone, only once (on GNU date, for example, `date --iso-8601=seconds`). Use this value for `generated.at` of every document created this time

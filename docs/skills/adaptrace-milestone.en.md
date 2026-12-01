@@ -68,18 +68,25 @@ Rules shared by the Adaptrace skills.
 2. `adaptrace list --type Milestone --format json --columns state,due`: the list of milestones
 3. Find in the list the milestone the user named. If you cannot find it, ask instead of guessing
 4. Read the milestone's body. Check its due date (`due`) and `state`. Without `state`, it is not done yet
-5. Of the `state` values of Tasks and Milestones checked in step 1.1, decide which mean done. The default of `coverage` is `done`, `closed` and `implemented`. If another value clearly means done by its name (such as `completed`), add `--done <value,...>` to `coverage` from here on. `--done` replaces the default, so list the default values you use as well (example: `--done done,closed,implemented,completed`). If you are unsure about a value, ask the user
+5. Of the `state` values of Tasks and Milestones checked in step 1.1, decide which mean done. Start from the default values (`done`, `closed`, `implemented`), and add or remove values as follows (ADR-063)
+   - If the bundle uses a default value to mean not done, remove it. For example, `implemented` used for "implemented, waiting for tests" is not done. Check the meaning by reading the bodies of the Tasks and Milestones that use the value. If the bodies do not tell, ask the user
+   - If a value outside the default clearly means done by its name (such as `completed`), add it
+   - If you are unsure about a value, ask the user
+   - If the list becomes empty, `--done` cannot be used, so ask the user for the done values.
+   - If Tasks and Milestones use the same value with different meanings, one list cannot judge both correctly. Tell the user and ask which meaning to decide the list by. In the report, say that documents using that value may be judged wrongly
+   - If the list differs from the default, add `--done <value,...>` to both `coverage` and `stale` from here on. `--done` replaces the default, so list all the values (example: `--done done,closed,completed`). `[--done <list>]` in the commands below is this list
+   - `--done` is about the done values of Tasks and Milestones. `stale` uses the list for every type, so read `done` from `stale` only for Tasks and Milestones. Decide the settled values of change requests (`--settled` of `conflicts`) apart, in step 1.6
 6. Sort the `state` values of the change requests checked in step 1.1 into undecided (submitted, under review and so on) and settled (approved, rejected and so on), for step 2.2. Ask the user about values whose names do not tell
 
 ## 2. Gather the material
 
-1. `adaptrace coverage --milestone <milestone> --format json`
+1. `adaptrace coverage --milestone <milestone> --format json [--done <list>]`
    - `requirements`: the requirements in the scope and their status (`uncovered`, `open`, `covered`). They are the requirements the milestone waits for directly, and those the work in the scope satisfies with `satisfies`. A satisfier with `counted: false` is another release's work and is not counted. A document that is not work, such as a Decision, has `done: null` and counts as satisfying the requirement if it exists. But a document with `draft: true` (`status: draft`) is not approved, so whatever its type it has `done: false`, and the requirement stays `open`
    - `scope`: the documents in the scope: what the milestone waits for, what is reached from there through what it waits for, and the work that satisfies a requirement. Decisions and the like that the work depends on are in it too, but the walk does not go past them. Tasks and Milestones with `done: false` are the work left. Work with `status: draft` is not approved, so it has `done: false` too. Documents with `done: null` (requirements, decisions) are not work and do not go in the list of work. Work with `late: true` is not done and is due after the milestone
 2. Check the open change requests
    - First, decide the list of settled values to pass to `conflicts`. The defaults are `approved`, `accepted`, `rejected`, `deferred`, `implemented`, `closed` and `done`. The list is the defaults, minus the values sorted as undecided in step 1.6, plus the values sorted as settled. For example, if `deferred` is used to mean on hold, it is undecided and is left out of the list. If the list differs from the defaults, add `--settled`. `--settled` replaces the defaults, so list every value in the list
    - `adaptrace conflicts --format json [--settled <list>]`: take the open change requests from `requests`. A change request whose `reach` (impact range) shares even one document with the `scope` or the `requirements` of `coverage`, or includes the milestone itself, touches this milestone. Change requests without `changes` (`unlinked`) and those with `changes: null` (`noChanges`, such as a new feature) cannot be judged, so write them in the report. This skill does not use `pairs` (overlaps between change requests)
-3. `adaptrace stale --format json`: the documents in `stale` that are the milestone itself or are in the `scope` or the `requirements`. Report also the documents in `unknown` (no known date) that are in the scope
+3. `adaptrace stale --format json [--done <list>]`: the documents in `stale` that are the milestone itself or are in the `scope` or the `requirements`. Report also the documents in `unknown` (no known date) that are in the scope. A Task or Milestone with `done: true` is finished work. In the report, show it apart from work in progress. For other types, do not read `done` (step 1.5)
 4. Note the work in the `scope` that is not done and whose due date is before the date from step 0, as work past its due date. Compare the date of `due` with the date part of the date and time from step 0
 
 ## 3. Show the material
@@ -122,10 +129,10 @@ For each item, show these choices and ask. You may read the body and add a recom
 1. Show the changes decided in step 4 as a diff per document, and write them after approval
    - Change only the keys decided. Do not change `generated`
    - Even if `depends_on` ends up with one value, follow the existing form (a list). If it becomes empty, remove the key. Put an added value at the end of the list
-2. When every item is settled and the user judges that the work in the scope is done, ask whether to set the milestone's `state` to a done value. Use the value decided in step 1.5. If there are several, use the value the bundle's other Milestones use. If none was decided, or you cannot tell which to use, ask
+2. When every item is settled and the user judges that the work in the scope is done, ask whether to set the milestone's `state` to a done value. Use the value other Milestones use to show they are done. If there is none, choose from the list decided in step 1.5. If you cannot tell either, ask. If the chosen value is not in the list of step 1.5 (such as a value whose meaning differs between Tasks and Milestones), tell the user that `coverage` will treat this Milestone as not done
 3. Ask whether to record this in `log.md`. You may ask together with the diff in item 1 of this step. If so, write one line `* **Update**: <description>` for the whole session under today's date heading (`## YYYY-MM-DD`). In the description, write the milestone and the handling that changed something
 4. Run `adaptrace validate`. If there are more errors than at step 0, explain the cause and show a diff that fixes them
-5. Run `adaptrace coverage --milestone <milestone> --format json` again, and check the state after the changes. Check that the moved work has left this milestone's `scope`. If it has not, report the route that remains. Run it for the milestone the work moved to as well, and check that the moved work is in its scope
+5. Run `adaptrace coverage --milestone <milestone> --format json [--done <list>]` again, and check the state after the changes. Check that the moved work has left this milestone's `scope`. If it has not, report the route that remains. Run it for the milestone the work moved to as well, and check that the moved work is in its scope
 
 ## 6. Report
 

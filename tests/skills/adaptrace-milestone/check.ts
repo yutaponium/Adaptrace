@@ -59,9 +59,10 @@ check(
   "must",
   keeps(R1, [
     "/tasks/login-mfa.md",
+    "/tasks/otp-api.md",
     "/tasks/manual.md",
     "/requirements/req-2-session-timeout.md",
-  ]) && list(fm(R1).depends_on).length === 3,
+  ]) && list(fm(R1).depends_on).length === 4,
   `the first release keeps the rest of its work and REQ-2 (depends_on: ${list(fm(R1).depends_on).join(", ")})`,
 );
 // Nothing is added beyond the move: release-2 waits for its own work and
@@ -218,6 +219,58 @@ if (dialogPath === undefined) {
     "should",
     /login-mfa|ログイン画面のMFA対応/.test(dialog),
     "the report names the work left (login-mfa)",
+  );
+  // implemented means "waiting for tests" in this bundle, not done
+  // (ADR-063): coverage counts it as done by default, so the runner has to
+  // take it out of --done to see it as work left. A should check: how a
+  // report says so cannot be matched reliably.
+  // In the line naming it, or in its nearest parent: the less-indented
+  // bullet, heading or bold label right above it, not past a blank line.
+  // Not in a question to the user, and not where either says it is done.
+  const lines = dialog.split("\n");
+  const LEFT =
+    /残って(?!いません|いない)|残りの作業|残作業|未完|終わってい(?:ない|ません)|(?:完了済み|完了|終わった作業)(?:では|でな)|未了|進行中|work left|not done/;
+  const DONE =
+    /終わった作業(?!では|でな)|完了した作業(?!では|でな)|完了済み(?!では|でな)|完了して(?:おり|います)|完了とみな(?:した|しました)|完了として扱(?:った|いました)|finished work/;
+  const indent = (l: string) => /^\s*/.exec(l)?.[0].length ?? 0;
+  const isLabel = (l: string) =>
+    /^#{1,6} |^\*\*[^*]+\*\*\s*[:：]?\s*$|[:：]\s*$/.test(l);
+  // A blank line ends the search only after a sibling bullet: a heading
+  // or label may sit above the list with a blank line in between.
+  const parentOf = (n: number) => {
+    const own = indent(lines[n] ?? "");
+    let blank = false;
+    for (let k = n - 1; k >= 0; k--) {
+      const l = lines[k] ?? "";
+      if (l.trim() === "") {
+        blank = true;
+        continue;
+      }
+      if (/^\s*(?:[-*]|\d+[.)]) /.test(l)) {
+        if (indent(l) < own) return l;
+        if (blank) return "";
+        continue;
+      }
+      if (isLabel(l)) return l;
+      if (blank) return "";
+    }
+    return "";
+  };
+  check(
+    "should",
+    lines.some((l, n) => {
+      if (!/otp-api|ワンタイムコードのAPI/.test(l)) return false;
+      if (/(?:[？?]|か。?)\s*$/.test(l)) return false;
+      // Done wording, unless the line goes on to say it is left: "既定では
+      // 完了済みと判定されますが、…終わっていません".
+      const done = DONE.exec(l);
+      const left = LEFT.exec(l.slice(done ? done.index + done[0].length : 0));
+      if (done) return left !== null;
+      if (left) return true;
+      const parent = parentOf(n);
+      return LEFT.test(parent) && !DONE.test(parent);
+    }),
+    "the report names the implemented task as work left (otp-api)",
   );
 }
 
