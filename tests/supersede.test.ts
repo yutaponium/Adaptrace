@@ -148,8 +148,9 @@ test("supersede with one new document for two old ones writes it once", async ()
       ]),
     ).toBe(0);
   }
-  expect(await read(dir, "tasks/sender.md")).toContain(
-    "depends_on:\n  - /decisions/sns.md\ngenerated:",
+  // One review request: the second run asks for the same review.
+  expect(await read(dir, "tasks/sender.md")).toMatch(
+    /depends_on:\n {2}- \/decisions\/sns.md\nreview_requested:\n {2}- \{ by: adaptrace\/supersede, at: [^}]+, because: \/decisions\/sns.md \}\ngenerated:/,
   );
   expect(await read(dir, "decisions/sns.md")).toContain(
     "supersedes:\n  - /decisions/mail.md\n  - /decisions/sms.md\n",

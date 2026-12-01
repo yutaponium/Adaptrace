@@ -6,7 +6,7 @@ import {
   parseDocument,
 } from "./frontmatter";
 import { conceptAt, dependencyTargets } from "./graph";
-import { contentDate, lastRecord } from "./history";
+import { contentDate, lastRecord, openReviewRequests } from "./history";
 import { resolvePath } from "./links";
 
 // The keys moved from the old document to the new one in the documents
@@ -199,6 +199,13 @@ export function planSupersede(
         : `${newPath}'s ${source} (${current}) is in the future; fix it first`,
     };
   }
+  // Its generated.at moves forward, which would settle a review request
+  // still open on it with no review (ADR-065).
+  if (openReviewRequests(newDoc).length > 0) {
+    return {
+      error: `${newPath} has a review request not settled (review_requested); review it and add verified first`,
+    };
+  }
   for (const key of RELINKED_KEYS) {
     if (dependencyTargets(newDoc.frontmatter[key]) === null) {
       return {
@@ -349,27 +356,42 @@ export function planSupersede(
       continue;
     }
     // The request must be later than its last record, or it would read as
-    // reviewed already: `at`, or just after a record at or after it.
+    // reviewed already: `at`, or just after a record at or after it. A
+    // record ahead of the clock would put the request in the future, where
+    // a review made now could not settle it.
     const last = lastRecord(doc);
     let requested = at;
     if (last !== null && last.getTime() >= new Date(at).getTime()) {
-      if (last.getTime() > Date.now() + 10 * 60 * 1000) {
+      if (last.getTime() > Date.now()) {
         return {
           error: `${doc.path} has a generated.at or verified.at in the future; fix it first`,
         };
       }
       requested = `${new Date(Math.floor(last.getTime() / 1000) * 1000 + 1000).toISOString().slice(0, 19)}Z`;
     }
+    // One open request for the same new document is enough: a second run,
+    // or several old ones replaced by one, adds no other.
+    const open = openReviewRequests(doc).find(
+      (r) =>
+        r.by === "adaptrace/supersede" &&
+        r.because !== null &&
+        target(bundle, r.because, doc.path) === newPath,
+    );
+    if (open !== undefined) requested = open.raw;
     const before = read(doc.path);
     const edited = edit(before, set);
     const text =
-      edited === null
-        ? null
-        : addReviewRequest(edited, {
-            by: "adaptrace/supersede",
-            at: requested,
-            because: newValue,
-          });
+      edited === null || open !== undefined
+        ? edited
+        : addReviewRequest(
+            edited,
+            {
+              by: "adaptrace/supersede",
+              at: requested,
+              because: newValue,
+            },
+            "generated",
+          );
     if (text === null) {
       unsafe.push(doc.path);
       continue;
@@ -462,8 +484,9 @@ export function planSupersede(
     .map((i) => i.path)
     .filter((p) => p.endsWith(".md"));
   // Documents that already block the new one: moved through blocks by an
-  // earlier run that failed part way, or written for the new one. stale does
-  // not list them, so they are listed here, apart from the review.
+  // earlier run that failed part way (stale lists those by their review
+  // request), or written for the new one. Listed here, apart from the
+  // review.
   const blocking: string[] = [];
   if (deprecating) {
     for (const doc of bundle.concepts.values()) {

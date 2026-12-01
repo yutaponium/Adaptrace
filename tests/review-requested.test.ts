@@ -7,6 +7,7 @@ import { run } from "../src/cli";
 import { driftIssues } from "../src/drift";
 import { addReviewRequest } from "../src/frontmatter";
 import { openReviewRequests } from "../src/history";
+import { migrateDates } from "../src/migrate";
 import { validate } from "../src/validate";
 
 // Review requests for documents Adaptrace rewrote (ADR-065).
@@ -168,7 +169,7 @@ test("addReviewRequest adds to the list and keeps the other lines", () => {
   );
 });
 
-test("a change that adds a review request is a record for stale-generated", async () => {
+test("a review request is no record for stale-generated", async () => {
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-review-requested-git-"));
   const git = (...args: string[]) =>
     Bun.spawnSync(
@@ -194,22 +195,109 @@ test("a change that adds a review request is a record for stale-generated", asyn
     await writeFile(join(dir, "tasks/a.md"), DOC(GEN, "one"));
     git("add", "-A");
     git("commit", "-q", "-m", "c");
-    // Rewritten with a request: recorded.
+    // A request alone (a dependency moved) changes no body: nothing to report.
     await writeFile(
       join(dir, "tasks/a.md"),
-      DOC(`${GEN}${REQ("2026-11-02T10:00:00+09:00")}`, "two"),
+      DOC(
+        `depends_on: /b.md\n${GEN}${REQ("2026-11-02T10:00:00+09:00")}`,
+        "one",
+      ),
     );
     expect(driftIssues(await loadBundle(dir))).toEqual([]);
-    git("add", "-A");
-    git("commit", "-q", "-m", "c");
-    // A later change with the same request is not.
+    // A body changed by hand in the same change is still reported.
     await writeFile(
       join(dir, "tasks/a.md"),
-      DOC(`${GEN}${REQ("2026-11-02T10:00:00+09:00")}`, "three"),
+      DOC(
+        `depends_on: /b.md\n${GEN}${REQ("2026-11-02T10:00:00+09:00")}`,
+        "two",
+      ),
     );
     expect(driftIssues(await loadBundle(dir)).map((i) => i.code)).toEqual([
       "stale-generated",
     ]);
+    // And a body changed before a request: the request does not hide it.
+    await writeFile(join(dir, "tasks/a.md"), DOC(GEN, "two"));
+    git("add", "-A");
+    git("commit", "-q", "-m", "c");
+    await writeFile(
+      join(dir, "tasks/a.md"),
+      DOC(
+        `depends_on: /b.md\n${GEN}${REQ("2026-11-02T10:00:00+09:00")}`,
+        "two",
+      ),
+    );
+    expect(driftIssues(await loadBundle(dir)).map((i) => i.code)).toEqual([
+      "stale-generated",
+    ]);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("supersede refuses a new document with an open request", async () => {
+  const dir = await bundle({
+    "decisions/old.md": `---\ntype: Decision\ntitle: Old\n${GEN}---\n\n# Old\n`,
+    "decisions/new.md": `---\ntype: Decision\ntitle: New\n${GEN}${REQ("2026-11-02T10:00:00+09:00")}---\n\n# New\n`,
+  });
+  try {
+    spyOn(console, "log").mockImplementation(() => {});
+    const error = spyOn(console, "error").mockImplementation(() => {});
+    expect(
+      await run([
+        "supersede",
+        "decisions/old.md",
+        "decisions/new.md",
+        "--bundle",
+        dir,
+      ]),
+    ).toBe(2);
+    expect(error.mock.calls.map((c) => String(c[0])).join("\n")).toContain(
+      "decisions/new.md has a review request not settled",
+    );
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("migrate-dates does not settle a review request with the commit date", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-review-requested-git-"));
+  const env = {
+    ...process.env,
+    GIT_AUTHOR_DATE: "2026-11-05T09:00:00+09:00",
+    GIT_COMMITTER_DATE: "2026-11-05T09:00:00+09:00",
+  };
+  const git = (...args: string[]) =>
+    Bun.spawnSync(
+      [
+        "git",
+        "-C",
+        dir,
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@example.com",
+        "-c",
+        "commit.gpgsign=false",
+        "-c",
+        "core.hooksPath=/dev/null",
+        ...args,
+      ],
+      { stdout: "ignore", stderr: "ignore", env },
+    );
+  try {
+    git("init", "-q", "--template=");
+    await mkdir(join(dir, "tasks"));
+    // No generated, and a request older than the last commit.
+    await writeFile(
+      join(dir, "tasks/a.md"),
+      DOC(REQ("2026-11-02T10:00:00+09:00")),
+    );
+    await writeFile(join(dir, "tasks/b.md"), DOC(""));
+    git("add", "-A");
+    git("commit", "-q", "-m", "c");
+    const plan = migrateDates(await loadBundle(dir));
+    expect(plan.requested).toEqual(["tasks/a.md"]);
+    expect(plan.changes.map((c) => c.path)).toEqual(["tasks/b.md"]);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

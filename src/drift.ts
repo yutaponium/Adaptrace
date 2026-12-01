@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import { type Bundle, type Concept, findLine } from "./bundle";
 import { DELIMITER, parseDocument } from "./frontmatter";
-import { git, hasContentDate, reviewRequests, verifiedRange } from "./history";
+import { git, hasContentDate, verifiedRange } from "./history";
 import { missingRecommended } from "./propose";
 import { DATETIME, writtenNullKeys } from "./schema";
 import { DATE_ONLY_OCCURRED_AT, type Issue, validate } from "./validate";
@@ -51,7 +51,7 @@ function generatedWarned(concept: Concept): boolean {
 
 // What a version records: each date on its own, so moving any one forward
 // counts, even below another (a generated.at newer than before but older
-// than a verified.at). A new review request counts too.
+// than a verified.at).
 function recorded(text: string): number[] {
   const parsed = parseDocument(text);
   if (!parsed.ok || parsed.frontmatter === null) return [];
@@ -70,20 +70,7 @@ function recorded(text: string): number[] {
     verifiedRange({ frontmatter: fm } as Concept)?.latest.at.getTime() ??
     Number.NaN;
   const verified = latest >= content ? latest : Number.NaN;
-  // A review request recorded with the change (ADR-065): Adaptrace
-  // rewrote it, and stale lists it until it is reviewed.
-  const requested = Math.max(
-    ...reviewRequests({ frontmatter: fm } as Concept).map((r) =>
-      r.at.getTime(),
-    ),
-    Number.NEGATIVE_INFINITY,
-  );
-  return [
-    at(g?.at),
-    at(fm.timestamp),
-    verified,
-    Number.isFinite(requested) ? requested : Number.NaN,
-  ];
+  return [at(g?.at), at(fm.timestamp), verified];
 }
 
 // The body of a version: what follows the frontmatter. Compared as text,
@@ -98,7 +85,10 @@ function body(text: string): string {
 
 // What a change from one version to the next does: whether the body
 // changed, and whether a date was recorded (one of them moved forward). A
-// new by, a reformatted block or a removed entry is no record.
+// new by, a reformatted block or a removed entry is no record. Nor is a
+// new review request (ADR-065): nobody checked the content, and it must not
+// hide a body changed before it or with it. The rewrite it records (moved
+// dependencies) leaves the body as it was, so it is no body change either.
 function classify(
   before: string,
   after: string,

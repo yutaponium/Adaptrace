@@ -234,8 +234,10 @@ export function addVerified(
 export function addReviewRequest(
   text: string,
   request: { by: string; at: string; because: string },
+  // A new key goes above this one, as editFrontmatter's `before`.
+  before?: string,
 ): string | null {
-  return addEntry(text, "review_requested", request, true);
+  return addEntry(text, "review_requested", request, true, before);
 }
 
 // Adds `stamp` to the list in `key` (verified, review_requested), keeping
@@ -245,6 +247,7 @@ function addEntry(
   key: string,
   stamp: Record<string, string>,
   list: boolean,
+  before?: string,
 ): string | null {
   const entry = renderFlow("x", stamp)?.[0]?.slice(3);
   const bom = text.startsWith("\uFEFF") ? "\uFEFF" : "";
@@ -283,7 +286,8 @@ function addEntry(
       ? result
       : null;
   };
-  const rewrite = () => checked(editFrontmatter(text, { [key]: want }));
+  const rewrite = () =>
+    checked(editFrontmatter(text, { [key]: want }, [], undefined, before));
   if (entry === undefined || !DELIMITER.test(lines[0] ?? "") || end === -1) {
     return rewrite();
   }
