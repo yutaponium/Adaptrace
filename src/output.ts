@@ -230,7 +230,9 @@ export function formatStale(report: StaleReport): string {
               ? `  no sha256 recorded for its file ${r.resource} (now ${r.current})`
               : r.kind === "resource-missing"
                 ? `  its file ${r.resource} is missing or not a readable file`
-                : `  older than ${r.dependency} (${r.kinds?.join(", ")}, updated ${day(r.dependencyUpdated ?? null)})`,
+                : r.kind === "review-requested"
+                  ? `  rewritten by ${r.requestedBy} at ${r.requestedAt}${r.because ? ` because of ${r.because}` : ""}, not reviewed since`
+                  : `  older than ${r.dependency} (${r.kinds?.join(", ")}, updated ${day(r.dependencyUpdated ?? null)})`,
       );
     }
   }
@@ -263,12 +265,19 @@ export function staleToJson(report: StaleReport) {
                 ...(r.recorded === undefined ? {} : { recorded: r.recorded }),
                 ...(r.current === undefined ? {} : { current: r.current }),
               }
-            : {
-                kind: r.kind,
-                dependency: r.dependency,
-                via: r.kinds,
-                dependencyUpdated: updatedJson(r.dependencyUpdated),
-              },
+            : r.kind === "review-requested"
+              ? {
+                  kind: r.kind,
+                  by: r.requestedBy,
+                  at: r.requestedAt,
+                  because: r.because ?? null,
+                }
+              : {
+                  kind: r.kind,
+                  dependency: r.dependency,
+                  via: r.kinds,
+                  dependencyUpdated: updatedJson(r.dependencyUpdated),
+                },
       ),
     })),
     unknown: report.unknown,
@@ -1370,10 +1379,11 @@ export function supersedeToJson(result: SupersedeResult) {
       addedSupersedes: c.addedSupersedes,
       deprecated: c.deprecated,
       stamped: c.stamped,
+      requested: c.requested,
+      requestAdded: c.requestAdded,
       diff: result.diffs[n] ?? "",
     })),
     review: plan.review,
-    newer: plan.newer,
     blocking: plan.blocking,
     waiting: plan.waiting,
     requests: plan.requests,
@@ -1436,6 +1446,11 @@ export function formatSupersede(
     for (const r of c.relinked) {
       lines.push(`  ${r.key}: ${r.from} -> ${r.to}`);
     }
+    if (c.requested !== null) {
+      lines.push(
+        `  review_requested: ${c.requested}${c.requestAdded ? "" : " (requested already)"}`,
+      );
+    }
     // The diffs not written yet: also when a write was refused or failed.
     if (!result.written.includes(c.path)) {
       lines.push(...(result.diffs[n] ?? "").split("\n").map((l) => `    ${l}`));
@@ -1444,21 +1459,14 @@ export function formatSupersede(
   });
   if (plan.review.length > 0) {
     lines.push(
-      `To review: written for ${plan.old}, now pointing at ${plan.new}. Update each, or mark the work no longer needed as deprecated`,
+      `To review: written for ${plan.old}, now pointing at ${plan.new}. Each gets review_requested, so stale lists it until it is reviewed or updated. Update each, or mark the work no longer needed as deprecated`,
       ...plan.review.map((p) => `  ${p}`),
-      "",
-    );
-  }
-  if (plan.newer.length > 0) {
-    lines.push(
-      `Not listed by stale: moved, but updated or verified at or after the time written in ${plan.new}. Review them from this list`,
-      ...plan.newer.map((p) => `  ${p}`),
       "",
     );
   }
   if (plan.blocking.length > 0) {
     lines.push(
-      `Already blocking ${plan.new}: moved by an earlier run, or written for it (stale does not list them). Check them if they were moved`,
+      `Already blocking ${plan.new}: moved by an earlier run (stale lists them by their review request), or written for it`,
       ...plan.blocking.map((p) => `  ${p}`),
       "",
     );

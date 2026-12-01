@@ -27,6 +27,7 @@ This document defines the rules that Adaptrace adds on top of OKF. The reasons f
 | `generated` | | `{ by: <actor>, at: <datetime> }`. `at` is the last update | OKF |
 | `verified` | | `{ by, at }` or a list of them. A record of a review that needed no change | OKF |
 | `stale_after` | | The document is treated as old after this datetime | OKF |
+| `review_requested` | | A list of `{ by, at, because }`: records that Adaptrace rewrote the document on its own, asking for a review ("Review requests" below) | Adaptrace |
 | `resource` | | What the document represents (a URI or a path). If it is a local file, `stale` reports changes to it | OKF |
 | `resource_sha256` | | The SHA-256 of the file that `resource` points to, at the time of the review | Adaptrace |
 | `sources` | | List of source materials. If an item's `resource` is a local file, `stale` reports changes to it. Each item's `sha256` records the SHA-256 at the time of the review | OKF (`sha256` is Adaptrace) |
@@ -111,6 +112,7 @@ It reads links of the form `[text](target)` and reference-style links (`[text][1
 | warning | `invalid-sha256` | `resource_sha256` or `sources[].sha256` is not a string of 64 hex digits |
 | warning | `unlinked-sha256` | A SHA-256 is recorded, but the value it belongs to cannot be read as a local file (for example, it was written as `/pm/...`). It is not tracked |
 | warning | `missing-generated` | Neither `generated.at` nor `timestamp` exists. The last update of the content is unknown ("Last update" below). This includes documents with only `verified`, and documents whose `generated` has no `at`. A document with a wrongly formatted `at` is reported by `invalid-datetime`. Only `validate` in the CLI and MCP checks this |
+| warning | `invalid-review-requested` | `review_requested` is not a list, or has an entry without a non-empty `by` or without an `at` with a UTC offset, or a `because` that does not start with `/`. `because` may be left out or `null`. A `because` naming a document that no longer exists is not warned about ([ADR-065](../../.adaptrace/decisions/adr-065-review-requested.md)) |
 | warning | `stale-generated` | The body changed, but neither `generated` nor `verified` changed ("Detecting missed updates" below). Only `validate` in the CLI and MCP checks this, in a git repository |
 | warning | `missing-recommended` | A recommended key of the type is missing (see "Recommended keys" below). Checked only with `--strict` |
 | warning | `stale-generated-skipped` | `stale-generated` was not checked because the clone is shallow. Or git could not compare some documents |
@@ -189,7 +191,7 @@ If a review finds that no change is needed, leave `generated` as it is and set `
 `validate` warns with `stale-generated` about a document whose body changed while neither `generated` nor `verified` changed ([ADR-029](../../.adaptrace/decisions/adr-029-no-git-dates.md)).
 
 - It reads the versions before and after each change and compares the body (the part after the frontmatter). It does not depend on git diff settings
-- It goes back from uncommitted changes through the commits that changed the document, newest first. It stops at a change that set any of `generated.at`, `timestamp` or the latest `verified.at` to a newer datetime. A change to `by` alone or to formatting does not count as a record. If a change before that point changed the body without changing the record, it warns. It goes back at most 50 commits
+- It goes back from uncommitted changes through the commits that changed the document, newest first. It stops at a change that set any of `generated.at`, `timestamp` or the latest `verified.at` to a newer datetime. A change that adds a review request (`review_requested`) is no record: nobody checked the content, and it must not hide a body change made before it or with it. The rewrite it records (moved dependencies) leaves the body as it was, so it is not reported either ([ADR-066](../../.adaptrace/decisions/adr-066-review-request-not-record.md)). A change to `by` alone or to formatting does not count as a record. If a change before that point changed the body without changing the record, it warns. It goes back at most 50 commits
 - A frontmatter-only change (adding a dependency, for example) does not count as a body change. A merge commit is compared with its first parent
 - Updating `generated` if the meaning of the content changed, or `verified` if only the wording was fixed, clears the warning
 - It is not checked outside a git repository. In a shallow clone (`git clone --depth 1`), the version before the commit that last changed the document may be missing. So it is not checked, and one `stale-generated-skipped` is shown. In CI, set `fetch-depth: 0` on `actions/checkout`
@@ -205,6 +207,7 @@ Migrates, once, a bundle that filled in the last update from git dates.
 - For a document whose `generated` has `by` but no `at`, it keeps `by` and writes the datetime. A document whose `generated` datetime cannot be read (a wrong `at` format, for example) is not rewritten and is shown separately. Fix it by hand
 - A document with only `verified` also gets the datetime of its last commit. Only a document with no commit gets the oldest `verified.at`. Both are the datetimes used as the last update until now
 - Other fields of `generated` are kept
+- A document with an unsettled review request (`review_requested`) older than the date to write is not rewritten but listed apart. Writing the date would settle the request with no review. Review it, then write `generated` or `verified` by hand ([ADR-065](../../.adaptrace/decisions/adr-065-review-requested.md))
 - It does not run outside a git repository or in a shallow clone. In a shallow clone, every file would get the same commit datetime
 - The exit code is 1 when it refuses to run or fails to write a document, and 0 otherwise
 - `--format` is `text` (default) or `json`
@@ -237,6 +240,7 @@ Lists documents that match any of the following. The exit code is 0 even if old 
 
 - The last update is older than a direct target of `depends_on`, `derived_from` or `satisfies` (check indirect effects with `impact`)
 - The local file that `resource` or `sources[].resource` points to differs from the recorded SHA-256, or nothing is recorded ("Non-Markdown files" below)
+- `review_requested` has a review request not settled yet ("Review requests" below)
 - `stale_after` has passed. A value in a form `validate` warns about (a date alone, a datetime without a UTC offset) is still used if it reads as a time, so that a review date is not dropped silently. A date alone counts from 00:00 UTC, and a datetime without an offset is read in the machine's time zone, so the result may differ between machines. Write a time and a UTC offset, as `validate` asks
 
 Documents with `status: deprecated` are excluded, both as old documents and as newer targets.
@@ -247,6 +251,23 @@ A document whose `state` is a done value is finished work ([ADR-063](../../.adap
 
 - The default done values are `done`, `closed` and `implemented`. Case and surrounding spaces do not matter. This is the same default as in `coverage`
 - Change them with `--done <value,...>`. Give several values separated by commas; they replace the default. In the MCP `stale`, it is `done`
+
+### Review requests
+
+When Adaptrace rewrites, on its own, a document other than the one the user asked to change, it adds an entry to that document's `review_requested` ([ADR-065](../../.adaptrace/decisions/adr-065-review-requested.md)). For now, only the documents whose dependencies `supersede` moves get one.
+
+```yaml
+review_requested:
+  - { by: adaptrace/supersede, at: 2026-12-01T10:00:00+09:00, because: /decisions/adr-0002-ses.md }
+```
+
+- `by` is the function that rewrote it, `at` the time of the rewrite, and `because` the bundle absolute path of the document the rewrite came from
+- A request is settled when the document has a `generated.at` (or `timestamp`) or a `verified.at` later than the entry's `at`. The same time does not settle it. Add `verified` if the review needed no change, or update `generated` if the content changed
+- While a request is not settled, `stale` lists the document, apart from the date comparison and whatever the dependency key. Documents moved through `blocks` are listed too. The reason is a "rewritten by" line; in JSON it is `{ "kind": "review-requested", "by": "<function>", "at": "<datetime>", "because": "<path>" | null }`
+- A change that records a request does not move `generated` forward, since no one has checked the content yet
+- `migrate-dates` does not date a document with an unsettled request older than the date to write ("Migrating dates" above)
+- Settled entries are kept as a record. Adaptrace does not remove them. You may remove them by hand
+- An unsettled request is not a `validate` warning. Listing what to review is the job of `stale`
 
 ### Non-Markdown files
 
@@ -631,12 +652,12 @@ The changes are these.
 
 Other rules:
 
-- No document other than the new one has its `generated` changed. As the new document becomes newer, documents that already depended on it may be listed by `stale` too. Moved documents are listed under "To review". Those whose `depends_on`, `derived_from` or `satisfies` moved are now older than the new document, so `stale` lists them for review as well. Those updated or verified at or after the time written are not older, so `stale` does not list them; they are listed under "Not listed by stale" (`newer` in JSON). Those whose `blocks` alone moved are not listed by `stale`. The documents the new one blocks, taken over from the old one, are listed under "Waiting for". They may be work for the old decision only, so check that they are still needed. `stale` does not list them either. Mark work that is no longer needed as `status: deprecated` in the review
+- No document other than the new one has its `generated` changed. As the new document becomes newer, documents that already depended on it may be listed by `stale` too. Moved documents are listed under "To review", and each gets a review request in `review_requested` ("Review requests" above, [ADR-065](../../.adaptrace/decisions/adr-065-review-requested.md)). Its `by` is `adaptrace/supersede` and its `because` is the new document. Its `at` is the time written, or now in UTC if that time is ahead of now: a request in the future is not settled by a review made now. If a moved document has a `generated.at` (or `timestamp`) or `verified.at` at or after the request's time, the request takes the next second instead, in UTC, so that it does not read as settled already. If that record is ahead of now, it is a usage error that asks to fix it, for the same reason. Unlike the new document, there is no allowance for clock differences. When the record falls within the current second, the next second is still ahead, so it is a usage error that asks to run again. `stale` lists every moved document, whatever the key, until it is reviewed or updated. A document whose `review_requested` is not a list (a key with no value or `null` included) is a usage error that asks to fix it. If an unsettled request for the same new document is there already, no second one is added. If the new document has an unsettled request when its `generated.at` would move forward, it is a usage error: moving its `generated.at` forward would settle the request with no review. Review it and add `verified` first. The documents the new one blocks, taken over from the old one, are listed under "Waiting for". They may be work for the old decision only, so check that they are still needed. They are not rewritten, so `stale` does not list them. Mark work that is no longer needed as `status: deprecated` in the review
 - Lines of keys that do not change, and comments outside them, stay as they are. Comments inside a key that changes are lost. New keys are placed just above `generated`. Comments just above `generated` stay with it. When a key is removed, a comment written just above it stays. A key written with one value is still written with one value after the move. If a document cannot be changed safely, such as a list split by a comment at the start of a line or a dependency key that is not a path or a list of paths, it is a usage error that asks you to fix it by hand. A quoted key (`"depends_on":`) is one such case. Documents whose frontmatter cannot be read are not checked, and are listed under "Not checked"
 - The old and the new document are given as for `impact`: a bundle path, or a path from the current directory. The same document, a document not found, or a `deprecated` new document, or a new document whose `supersedes`, `depends_on`, `derived_from`, `satisfies` or `blocks` is not a path, a list of paths or `null` is a usage error (exit code 2)
-- By default it only shows the changes. With `--write`, it writes them. The old document is written last. If a write fails part way, the old document is not yet `deprecated`, so running the command again writes the rest. While the old document is not yet `deprecated`, documents whose `blocks` point at the new one are listed under "Already blocking". They were moved by an earlier run or written for the new document. `stale` does not list them, so check them if they were moved
+- By default it only shows the changes. With `--write`, it writes them. The old document is written last. If a write fails part way, the old document is not yet `deprecated`, so running the command again writes the rest. While the old document is not yet `deprecated`, documents whose `blocks` point at the new one are listed under "Already blocking". They were moved by an earlier run or written for the new document. Those moved by an earlier run have a review request, so `stale` lists them
 - If the changes would cause `validate` errors in the bundle, nothing is written, even with `--write`. For example, a `depends_on` taken over could close a cycle
-- `--format json`: `old`, `new`, `changes` (for each document: `path`, `written`, `relinked`, `inherited`, `notInherited`, `dropped`, `addedSupersedes`, `deprecated`, `stamped`, `diff`), `review`, `newer`, `blocking`, `waiting`, `requests`, `unreadable`, `newIssues`, `errors` (whether there are errors, so nothing is written), `writeError`. `stamped` is the new `generated.at`, or `null` when it does not change. `newer` lists documents whose `depends_on`, `derived_from` or `satisfies` moved and that were updated or verified at or after the time written; they are not older than the new document, so `stale` does not list them
+- `--format json`: `old`, `new`, `changes` (for each document: `path`, `written`, `relinked`, `inherited`, `notInherited`, `dropped`, `addedSupersedes`, `deprecated`, `stamped`, `requested`, `requestAdded`, `diff`), `review`, `blocking`, `waiting`, `requests`, `unreadable`, `newIssues`, `errors` (whether there are errors, so nothing is written), `writeError`. `stamped` is the new `generated.at`, or `null` when it does not change. `requested` is the `at` of the review request on a moved document, or `null` for the others. `requestAdded` says whether this run adds it: it is `false` when an unsettled request for the same new document is there already, shown as "requested already"
 
 The exit code is 1 when the bundle would have errors or a file could not be written.
 

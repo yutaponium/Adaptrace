@@ -152,6 +152,37 @@ function checkConcept(concept: Concept, issues: Issue[]) {
     }
   }
 
+  // A list of { by, at, because }: rewrites by Adaptrace to review
+  // (ADR-065). because names a document by its bundle path; one deleted
+  // since is no error, since the request stays as a record.
+  if (fm.review_requested !== undefined) {
+    const v = fm.review_requested;
+    const valid =
+      Array.isArray(v) &&
+      v.every((entry: unknown) => {
+        const e = entry as Record<string, unknown> | null;
+        return (
+          e !== null &&
+          typeof e === "object" &&
+          !Array.isArray(e) &&
+          typeof e.by === "string" &&
+          e.by.trim() !== "" &&
+          isDatetime(e.at) &&
+          (e.because === undefined ||
+            e.because === null ||
+            (typeof e.because === "string" && e.because.startsWith("/")))
+        );
+      });
+    if (!valid) {
+      at(
+        "invalid-review-requested",
+        "warning",
+        "review_requested",
+        "'review_requested' must be a list of entries with a non-empty 'by', an ISO 8601 'at' with a UTC offset and, if any, a 'because' that is a bundle path starting with '/' (or null)",
+      );
+    }
+  }
+
   // sources is a list of mappings, each naming a resource (ADR-022). Other
   // shapes are not tracked by stale nor counted as a basis (ADR-058).
   const sources = fm.sources;

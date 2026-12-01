@@ -1,7 +1,12 @@
 import type { Bundle } from "./bundle";
-import { DELIMITER, editFrontmatter, parseDocument } from "./frontmatter";
+import {
+  addReviewRequest,
+  DELIMITER,
+  editFrontmatter,
+  parseDocument,
+} from "./frontmatter";
 import { conceptAt, dependencyTargets } from "./graph";
-import { contentDate, verifiedRange } from "./history";
+import { contentDate, lastRecord, openReviewRequests } from "./history";
 import { resolvePath } from "./links";
 
 // The keys moved from the old document to the new one in the documents
@@ -34,6 +39,11 @@ export interface SupersedeChange {
   text: string;
   // What changed, for the report.
   relinked: Relink[];
+  // The time of the review request on a moved document (ADR-065), and
+  // whether this run adds it (false: an open one for the new document was
+  // there already).
+  requested: string | null;
+  requestAdded: boolean;
   inherited: { key: string; to: string }[];
   // Entries of the old document not taken over: they name no document, a
   // deprecated one, or the value is not a path or a list of paths.
@@ -50,14 +60,12 @@ export interface SupersedePlan {
   new: string;
   changes: SupersedeChange[];
   // Documents now pointing at the new one: they were written for the old
-  // one. Those moved through blocks alone do not show in stale.
+  // one. Each gets a review request (review_requested), so stale lists it
+  // until it is reviewed or updated (ADR-065).
   review: string[];
   // Live documents that already block the new one, while the old one is
   // not yet deprecated: moved by an earlier run, or written for the new one.
   blocking: string[];
-  // Moved documents updated or verified at or after the time written in the
-  // new one: not older than it, so stale does not list them.
-  newer: string[];
   // Documents the new one now blocks, taken over from the old one: they may
   // be work for the old one only. stale does not show them.
   waiting: string[];
@@ -126,10 +134,12 @@ function same(written: unknown, value: string[]): unknown {
 // Replaces `oldPath` with `newPath` (ADR-053): the new document supersedes
 // the old one and takes over what it satisfied, depended on and blocked;
 // the old one becomes deprecated; live documents that depend on it, are
-// derived from it, satisfy it or block it point at the new one instead. The new document takes over a role, so its generated.at becomes
-// `at` (its generated.by stays): the moved documents are then older than it,
-// and stale lists them for review, even after a run that failed part way.
-// The others keep their generated: only dependencies change.
+// derived from it, satisfy it or block it point at the new one instead. The
+// new document takes over a role, so its generated.at becomes `at` (its
+// generated.by stays). The moved documents keep their generated: Adaptrace
+// rewrote them, and nobody has checked their content yet. Each gets a
+// review request instead (ADR-065), which stale lists until it is reviewed
+// or updated, through any key, even after a run that failed part way.
 export function planSupersede(
   bundle: Bundle,
   oldPath: string,
@@ -202,7 +212,6 @@ export function planSupersede(
   const newValue = `/${newPath}`;
   const changes: SupersedeChange[] = [];
   const review: string[] = [];
-  const newer: string[] = [];
   const requests: string[] = [];
   // Documents whose frontmatter could not be edited safely.
   const unsafe: string[] = [];
@@ -333,8 +342,69 @@ export function planSupersede(
       set[key] = same(fm[key], value);
     }
     if (relinked.length === 0 || unsafe.includes(doc.path)) continue;
+    // review_requested is a list (ADR-065); anything else is fixed first.
+    if (
+      fm.review_requested !== undefined &&
+      !Array.isArray(fm.review_requested)
+    ) {
+      return {
+        error: `review_requested in ${doc.path} is not a list; fix it first`,
+      };
+    }
+    // The request must be later than its last record, or it would read as
+    // reviewed already: `at`, or just after a record at or after it. Never
+    // after now: a request in the future is not settled by a review made
+    // now. So a record ahead of the clock is fixed first.
+    // One open request for the same new document is enough: a second run,
+    // or several old ones replaced by one, adds no other.
+    const open = openReviewRequests(doc).find(
+      (r) =>
+        r.by === "adaptrace/supersede" &&
+        r.because !== null &&
+        target(bundle, r.because, doc.path) === newPath,
+    );
+    const now = Math.floor(Date.now() / 1000) * 1000;
+    const last = lastRecord(doc);
+    let requested =
+      open !== undefined
+        ? open.raw
+        : new Date(at).getTime() > now
+          ? `${new Date(now).toISOString().slice(0, 19)}Z`
+          : at;
+    if (
+      open === undefined &&
+      last !== null &&
+      last.getTime() >= new Date(requested).getTime()
+    ) {
+      if (last.getTime() > Date.now()) {
+        return {
+          error: `${doc.path} has a generated.at or verified.at in the future; fix it first`,
+        };
+      }
+      const next = Math.floor(last.getTime() / 1000) * 1000 + 1000;
+      // Updated within this second: the next one is still ahead.
+      if (next > Date.now()) {
+        return {
+          error: `${doc.path} was updated within this second; run again`,
+        };
+      }
+      requested = `${new Date(next).toISOString().slice(0, 19)}Z`;
+    }
+    const requestAdded = open === undefined;
     const before = read(doc.path);
-    const text = edit(before, set);
+    const edited = edit(before, set);
+    const text =
+      edited === null || open !== undefined
+        ? edited
+        : addReviewRequest(
+            edited,
+            {
+              by: "adaptrace/supersede",
+              at: requested,
+              because: newValue,
+            },
+            "generated",
+          );
     if (text === null) {
       unsafe.push(doc.path);
       continue;
@@ -344,6 +414,8 @@ export function planSupersede(
       before,
       text,
       relinked,
+      requested,
+      requestAdded,
       inherited: [],
       notInherited: [],
       dropped: [],
@@ -352,15 +424,6 @@ export function planSupersede(
       stamped: null,
     });
     review.push(doc.path);
-    // Moved through a key that marks it for review, yet not older.
-    const propagates = relinked.some((r) => r.key !== "blocks");
-    const last = Math.max(
-      contentDate(doc)?.at.getTime() ?? 0,
-      verifiedRange(doc)?.latest.at.getTime() ?? 0,
-    );
-    if (propagates && last >= new Date(at).getTime()) {
-      newer.push(doc.path);
-    }
   }
   // The new document takes over a role when anything changes, so the moved
   // documents become older than it, and stale lists them.
@@ -383,6 +446,13 @@ export function planSupersede(
       dated.at.getTime() === new Date(at).getTime();
     // Unchanged: left as written, not reflowed.
     if (!(sameInstant && typeof generated.by === "string")) {
+      // Moving it forward would settle a review request still open on it,
+      // with no review (ADR-065).
+      if (!sameInstant && openReviewRequests(newDoc).length > 0) {
+        return {
+          error: `${newPath} has a review request not settled (review_requested); review it and add verified first`,
+        };
+      }
       set.generated = { ...generated, by, at: sameInstant ? generated.at : at };
     }
     const before = read(newPath);
@@ -395,6 +465,8 @@ export function planSupersede(
         before,
         text,
         relinked: [],
+        requested: null,
+        requestAdded: false,
         inherited,
         notInherited,
         dropped,
@@ -416,6 +488,8 @@ export function planSupersede(
       before,
       text: text ?? before,
       relinked: [],
+      requested: null,
+      requestAdded: false,
       inherited: [],
       notInherited: [],
       dropped: [],
@@ -433,8 +507,9 @@ export function planSupersede(
     .map((i) => i.path)
     .filter((p) => p.endsWith(".md"));
   // Documents that already block the new one: moved through blocks by an
-  // earlier run that failed part way, or written for the new one. stale does
-  // not list them, so they are listed here, apart from the review.
+  // earlier run that failed part way (stale lists those by their review
+  // request), or written for the new one. Listed here, apart from the
+  // review.
   const blocking: string[] = [];
   if (deprecating) {
     for (const doc of bundle.concepts.values()) {
@@ -465,7 +540,6 @@ export function planSupersede(
     new: newPath,
     changes,
     review,
-    newer,
     blocking,
     waiting,
     requests,

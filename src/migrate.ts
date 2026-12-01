@@ -6,7 +6,13 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Bundle } from "./bundle";
 import { editFrontmatter } from "./frontmatter";
-import { git, gitDates, hasContentDate, verifiedRange } from "./history";
+import {
+  git,
+  gitDates,
+  hasContentDate,
+  openReviewRequests,
+  verifiedRange,
+} from "./history";
 
 export interface DateMigration {
   // Documents to get generated, with the new text.
@@ -17,6 +23,10 @@ export interface DateMigration {
   // Documents whose generated is there but has no readable at: fixed by
   // hand, so the person in by is kept.
   unreadable: string[];
+  // Documents with a review request (ADR-065) older than the date to
+  // write: that date would settle the request with no review. Reviewed
+  // first, then dated by hand.
+  pendingReview: string[];
   // Why nothing could be taken from git, if so.
   refused: string | null;
   // Every document already has a date.
@@ -32,6 +42,7 @@ export function migrateDates(bundle: Bundle): DateMigration {
     changes: [],
     uncommitted: [],
     unreadable: [],
+    pendingReview: [],
     refused: null,
     nothingMissing: missing.length === 0,
   };
@@ -81,6 +92,11 @@ export function migrateDates(bundle: Bundle): DateMigration {
       : (date?.raw ?? verifiedRange(concept)?.earliest.raw);
     if (at === undefined) {
       result.uncommitted.push(concept.path);
+      continue;
+    }
+    const open = openReviewRequests(concept);
+    if (open.some((r) => r.at < new Date(at))) {
+      result.pendingReview.push(concept.path);
       continue;
     }
     const before = readFileSync(join(bundle.root, concept.path), "utf8");

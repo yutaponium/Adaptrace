@@ -1,7 +1,7 @@
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import type { Bundle } from "./bundle";
 import { conceptAt, type Edge, type EdgeKind, type Graph } from "./graph";
-import { reviewedAt, type Updated } from "./history";
+import { openReviewRequests, reviewedAt, type Updated } from "./history";
 import { resolvePath } from "./links";
 import type { ResourceState } from "./resource";
 import { DEPENDENCY_KEYS, DONE_STATES, isDoneState } from "./schema";
@@ -243,7 +243,8 @@ export interface StaleReason {
     | "expired"
     | "resource-changed"
     | "resource-unrecorded"
-    | "resource-missing";
+    | "resource-missing"
+    | "review-requested";
   // For older-than-dependency: the dependency that changed after this one.
   dependency?: string;
   kinds?: EdgeKind[];
@@ -254,6 +255,11 @@ export interface StaleReason {
   resource?: string;
   recorded?: string;
   current?: string;
+  // For review-requested: who rewrote it, when, and the document the
+  // rewrite came from (ADR-065).
+  requestedBy?: string;
+  requestedAt?: string;
+  because?: string | null;
   // For expired: the stale_after instant.
   staleAfter?: Date;
   staleAfterRaw?: string;
@@ -276,7 +282,8 @@ export interface StaleReport {
 
 // Documents that are older than one of their direct dependencies (through the
 // propagating keys), whose files changed or have no SHA-256 recorded
-// (`resources`, from resourceStates), or past their stale_after. Deprecated documents are
+// (`resources`, from resourceStates), rewritten by Adaptrace and not
+// reviewed since (review_requested), or past their stale_after. Deprecated documents are
 // skipped, both as the stale document and as the newer dependency.
 export function stale(
   bundle: Bundle,
@@ -339,6 +346,16 @@ export function stale(
           current: r.current,
         });
       }
+    }
+    // Rewritten by Adaptrace and not reviewed since (ADR-065): whatever the
+    // dates and the keys say.
+    for (const r of openReviewRequests(concept)) {
+      reasons.push({
+        kind: "review-requested",
+        requestedBy: r.by,
+        requestedAt: r.raw,
+        because: r.because,
+      });
     }
     // Any value that reads as a time, so that a review date is not dropped:
     // validate asks for the form with a UTC offset (invalid-datetime).

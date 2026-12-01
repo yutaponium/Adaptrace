@@ -51,6 +51,8 @@ export const KNOWN_KEYS = [
   "status",
   "generated",
   "verified",
+  // Rewrites by Adaptrace waiting for a review (ADR-065).
+  "review_requested",
   "stale_after",
   "resource",
   "resource_sha256",
