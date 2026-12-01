@@ -185,7 +185,8 @@ export function reviewRequests(
     if (entry === null || typeof entry !== "object") continue;
     const e = entry as Record<string, unknown>;
     const at = parseDate(e.at);
-    if (!at || typeof e.by !== "string") continue;
+    // As validate reads it: a by that names someone.
+    if (!at || typeof e.by !== "string" || e.by.trim() === "") continue;
     requests.push({
       by: e.by,
       at,

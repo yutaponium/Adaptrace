@@ -303,7 +303,7 @@ test("migrate-dates does not settle a review request with the commit date", asyn
     git("add", "-A");
     git("commit", "-q", "-m", "c");
     const plan = migrateDates(await loadBundle(dir));
-    expect(plan.requested).toEqual(["tasks/a.md"]);
+    expect(plan.pendingReview).toEqual(["tasks/a.md"]);
     expect(plan.changes.map((c) => c.path)).toEqual(["tasks/b.md"]);
   } finally {
     await rm(dir, { recursive: true, force: true });
@@ -368,4 +368,14 @@ test("supersede never requests a review in the future, and names a review_reques
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+test("the fixture: stale lists the open request only, validate warns about the malformed one", async () => {
+  const fixture = "tests/fixtures/review-requested";
+  const out = await staleJson(fixture);
+  expect(out.stale.map((d) => d.path)).toEqual(["tasks/open.md"]);
+  const issues = validate(await loadBundle(fixture));
+  expect(issues.map((i) => [i.code, i.file])).toEqual([
+    ["invalid-review-requested", "tasks/malformed.md"],
+  ]);
 });

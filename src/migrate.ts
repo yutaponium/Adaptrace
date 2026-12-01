@@ -26,7 +26,7 @@ export interface DateMigration {
   // Documents with a review request (ADR-065) older than the date to
   // write: that date would settle the request with no review. Reviewed
   // first, then dated by hand.
-  requested: string[];
+  pendingReview: string[];
   // Why nothing could be taken from git, if so.
   refused: string | null;
   // Every document already has a date.
@@ -42,7 +42,7 @@ export function migrateDates(bundle: Bundle): DateMigration {
     changes: [],
     uncommitted: [],
     unreadable: [],
-    requested: [],
+    pendingReview: [],
     refused: null,
     nothingMissing: missing.length === 0,
   };
@@ -96,7 +96,7 @@ export function migrateDates(bundle: Bundle): DateMigration {
     }
     const open = openReviewRequests(concept);
     if (open.some((r) => r.at < new Date(at))) {
-      result.requested.push(concept.path);
+      result.pendingReview.push(concept.path);
       continue;
     }
     const before = readFileSync(join(bundle.root, concept.path), "utf8");

@@ -838,7 +838,7 @@ export async function run(args: string[]): Promise<number> {
               })),
               uncommitted: plan.uncommitted,
               unreadable: plan.unreadable,
-              requested: plan.requested,
+              pendingReview: plan.pendingReview,
               refused: plan.refused,
               failed,
             },
@@ -877,10 +877,10 @@ export async function run(args: string[]): Promise<number> {
             `generated is not a mapping with by and a readable at (fix it by hand): ${plan.unreadable.join(", ")}`,
           );
         }
-        if (plan.requested.length > 0) {
+        if (plan.pendingReview.length > 0) {
           lines.push(
             "",
-            `A review request (review_requested) is older than the date to write, which would settle it with no review (review them, then write generated or verified by hand): ${plan.requested.join(", ")}`,
+            `A review request (review_requested) is older than the date to write, which would settle it with no review (review them, then write generated or verified by hand): ${plan.pendingReview.join(", ")}`,
           );
         }
         for (const f of failed) lines.push(`error: ${f}`);

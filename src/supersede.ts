@@ -202,13 +202,6 @@ export function planSupersede(
         : `${newPath}'s ${source} (${current}) is in the future; fix it first`,
     };
   }
-  // Its generated.at moves forward, which would settle a review request
-  // still open on it with no review (ADR-065).
-  if (openReviewRequests(newDoc).length > 0) {
-    return {
-      error: `${newPath} has a review request not settled (review_requested); review it and add verified first`,
-    };
-  }
   for (const key of RELINKED_KEYS) {
     if (dependencyTargets(newDoc.frontmatter[key]) === null) {
       return {
@@ -362,13 +355,27 @@ export function planSupersede(
     // reviewed already: `at`, or just after a record at or after it. Never
     // after now: a request in the future is not settled by a review made
     // now. So a record ahead of the clock is fixed first.
+    // One open request for the same new document is enough: a second run,
+    // or several old ones replaced by one, adds no other.
+    const open = openReviewRequests(doc).find(
+      (r) =>
+        r.by === "adaptrace/supersede" &&
+        r.because !== null &&
+        target(bundle, r.because, doc.path) === newPath,
+    );
     const now = Math.floor(Date.now() / 1000) * 1000;
     const last = lastRecord(doc);
     let requested =
-      new Date(at).getTime() > now
-        ? `${new Date(now).toISOString().slice(0, 19)}Z`
-        : at;
-    if (last !== null && last.getTime() >= new Date(requested).getTime()) {
+      open !== undefined
+        ? open.raw
+        : new Date(at).getTime() > now
+          ? `${new Date(now).toISOString().slice(0, 19)}Z`
+          : at;
+    if (
+      open === undefined &&
+      last !== null &&
+      last.getTime() >= new Date(requested).getTime()
+    ) {
       if (last.getTime() > Date.now()) {
         return {
           error: `${doc.path} has a generated.at or verified.at in the future; fix it first`,
@@ -383,15 +390,6 @@ export function planSupersede(
       }
       requested = `${new Date(next).toISOString().slice(0, 19)}Z`;
     }
-    // One open request for the same new document is enough: a second run,
-    // or several old ones replaced by one, adds no other.
-    const open = openReviewRequests(doc).find(
-      (r) =>
-        r.by === "adaptrace/supersede" &&
-        r.because !== null &&
-        target(bundle, r.because, doc.path) === newPath,
-    );
-    if (open !== undefined) requested = open.raw;
     const requestAdded = open === undefined;
     const before = read(doc.path);
     const edited = edit(before, set);
@@ -448,6 +446,13 @@ export function planSupersede(
       dated.at.getTime() === new Date(at).getTime();
     // Unchanged: left as written, not reflowed.
     if (!(sameInstant && typeof generated.by === "string")) {
+      // Moving it forward would settle a review request still open on it,
+      // with no review (ADR-065).
+      if (!sameInstant && openReviewRequests(newDoc).length > 0) {
+        return {
+          error: `${newPath} has a review request not settled (review_requested); review it and add verified first`,
+        };
+      }
       set.generated = { ...generated, by, at: sameInstant ? generated.at : at };
     }
     const before = read(newPath);
