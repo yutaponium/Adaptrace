@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import { type Bundle, type Concept, findLine } from "./bundle";
 import { DELIMITER, parseDocument } from "./frontmatter";
-import { git, hasContentDate, verifiedRange } from "./history";
+import { git, hasContentDate, reviewRequests, verifiedRange } from "./history";
 import { missingRecommended } from "./propose";
 import { DATETIME, writtenNullKeys } from "./schema";
 import { DATE_ONLY_OCCURRED_AT, type Issue, validate } from "./validate";
@@ -51,7 +51,7 @@ function generatedWarned(concept: Concept): boolean {
 
 // What a version records: each date on its own, so moving any one forward
 // counts, even below another (a generated.at newer than before but older
-// than a verified.at).
+// than a verified.at). A new review request counts too.
 function recorded(text: string): number[] {
   const parsed = parseDocument(text);
   if (!parsed.ok || parsed.frontmatter === null) return [];
@@ -70,7 +70,20 @@ function recorded(text: string): number[] {
     verifiedRange({ frontmatter: fm } as Concept)?.latest.at.getTime() ??
     Number.NaN;
   const verified = latest >= content ? latest : Number.NaN;
-  return [at(g?.at), at(fm.timestamp), verified];
+  // A review request recorded with the change (ADR-065): Adaptrace
+  // rewrote it, and stale lists it until it is reviewed.
+  const requested = Math.max(
+    ...reviewRequests({ frontmatter: fm } as Concept).map((r) =>
+      r.at.getTime(),
+    ),
+    Number.NEGATIVE_INFINITY,
+  );
+  return [
+    at(g?.at),
+    at(fm.timestamp),
+    verified,
+    Number.isFinite(requested) ? requested : Number.NaN,
+  ];
 }
 
 // The body of a version: what follows the frontmatter. Compared as text,

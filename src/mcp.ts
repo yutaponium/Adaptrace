@@ -489,7 +489,7 @@ export function createServer(options: McpOptions): McpServer {
     {
       title: "Stale documents",
       description:
-        "Documents older than a direct dependency, whose local files named in resource or sources[].resource changed since their SHA-256 was recorded or have none recorded (kind resource-changed / resource-unrecorded: review the document against the file, then propose_update with review: true, which records the SHA-256 and verified), or past their stale_after. done is true for a document whose state is a done one (finished work, such as a Task done or a Risk closed): it is still listed, as a change upstream may mean reopening it, but it is not work in progress.",
+        "Documents older than a direct dependency, whose local files named in resource or sources[].resource changed since their SHA-256 was recorded or have none recorded (kind resource-changed / resource-unrecorded: review the document against the file, then propose_update with review: true, which records the SHA-256 and verified), rewritten by Adaptrace (supersede moving a dependency, for example) and not reviewed or updated since (kind review-requested, with by, at and because: the document the rewrite came from; review it, then propose_update with review: true, or update it), or past their stale_after. done is true for a document whose state is a done one (finished work, such as a Task done or a Risk closed): it is still listed, as a change upstream may mean reopening it, but it is not work in progress.",
       inputSchema: {
         done: z
           .array(z.string().trim().min(1))

@@ -162,3 +162,58 @@ export function lastUpdated(bundle: Bundle): Map<string, Updated> {
   }
   return updated;
 }
+
+// A request to review a document that Adaptrace rewrote on its own, such
+// as a dependency moved by supersede (ADR-065).
+export interface ReviewRequest {
+  by: string;
+  at: Date;
+  raw: string;
+  // The document the rewrite came from, as written.
+  because: string | null;
+}
+
+// The readable entries of review_requested: a list of { by, at, because }.
+// validate reports the others (invalid-review-requested).
+export function reviewRequests(
+  concept: Pick<Concept, "frontmatter">,
+): ReviewRequest[] {
+  const v = concept.frontmatter.review_requested;
+  if (!Array.isArray(v)) return [];
+  const requests: ReviewRequest[] = [];
+  for (const entry of v) {
+    if (entry === null || typeof entry !== "object") continue;
+    const e = entry as Record<string, unknown>;
+    const at = parseDate(e.at);
+    if (!at || typeof e.by !== "string") continue;
+    requests.push({
+      by: e.by,
+      at,
+      raw: String(e.at),
+      because: typeof e.because === "string" ? e.because : null,
+    });
+  }
+  return requests;
+}
+
+// The latest record of the document: its content's date or its latest
+// verified.at. Null when it has neither.
+export function lastRecord(concept: Pick<Concept, "frontmatter">): Date | null {
+  const content = contentDate(concept)?.at.getTime() ?? Number.NaN;
+  const verified = verifiedRange(concept)?.latest.at.getTime() ?? Number.NaN;
+  const latest = Math.max(
+    ...[content, verified].filter((d) => !Number.isNaN(d)),
+    Number.NEGATIVE_INFINITY,
+  );
+  return Number.isFinite(latest) ? new Date(latest) : null;
+}
+
+// The requests not settled yet: no generated.at (or timestamp) or
+// verified.at later than the request. Whoever wrote that record, the
+// document was reviewed or updated after the rewrite (ADR-065).
+export function openReviewRequests(
+  concept: Pick<Concept, "frontmatter">,
+): ReviewRequest[] {
+  const last = lastRecord(concept);
+  return reviewRequests(concept).filter((r) => last === null || last <= r.at);
+}

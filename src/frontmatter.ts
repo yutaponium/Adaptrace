@@ -124,10 +124,12 @@ export function editFrontmatter(
     if (block.key !== null && unset.includes(block.key)) continue;
     if (block.key !== null && remaining.has(block.key)) {
       const value = remaining.get(block.key);
-      // generated and verified are always written as `{ by, at }` lines.
+      // generated, verified and review_requested are always written as
+      // `{ by, at }` lines.
       const flow =
         block.key === "generated" ||
         block.key === "verified" ||
+        block.key === "review_requested" ||
         (block.lines.length === 1 &&
           new RegExp(`^${escapeRegExp(block.key)}:\\s*\\{`).test(
             block.lines[0] ?? "",
@@ -142,12 +144,14 @@ export function editFrontmatter(
       out.push(...block.lines);
     }
   }
-  // A new generated or verified is written on one line, `{ by, at }`, as the
-  // spec and the guides write them.
+  // A new generated, verified or review_requested is written as `{ by, at }`
+  // lines, as the spec and the guides write them.
   const added: string[] = [];
   for (const [key, value] of remaining) {
     added.push(
-      ...(key === "generated" || key === "verified"
+      ...(key === "generated" ||
+      key === "verified" ||
+      key === "review_requested"
         ? (renderFlow(key, value) ?? render(key, value))
         : render(key, value)),
     );
@@ -222,41 +226,64 @@ export function addVerified(
   text: string,
   stamp: { by: string; at: string },
 ): string | null {
+  return addEntry(text, "verified", stamp, false);
+}
+
+// Adds a review request (ADR-065) to review_requested, after any earlier
+// entries, as addVerified does for verified. Always a list.
+export function addReviewRequest(
+  text: string,
+  request: { by: string; at: string; because: string },
+): string | null {
+  return addEntry(text, "review_requested", request, true);
+}
+
+// Adds `stamp` to the list in `key` (verified, review_requested), keeping
+// the other lines. A first entry is written alone, or as a list of one.
+function addEntry(
+  text: string,
+  key: string,
+  stamp: Record<string, string>,
+  list: boolean,
+): string | null {
   const entry = renderFlow("x", stamp)?.[0]?.slice(3);
   const bom = text.startsWith("\uFEFF") ? "\uFEFF" : "";
   const raw = text.slice(bom.length);
   const eol = raw.includes("\r\n") ? "\r\n" : "\n";
   const lines = raw.split(/\r?\n/);
   const end = lines.findIndex((l, i) => i > 0 && DELIMITER.test(l));
-  const at = lines.findIndex(
-    (l, i) => i > 0 && i < end && /^verified\s*:/.test(l),
-  );
+  const keyLine = new RegExp(`^${escapeRegExp(key)}\\s*:`);
+  const at = lines.findIndex((l, i) => i > 0 && i < end && keyLine.test(l));
   const parsed = parseDocument(text);
-  // Frontmatter that cannot be read: what is in verified is not known, so
+  // Frontmatter that cannot be read: what is in the key is not known, so
   // nothing can be added without risking it.
   if (!parsed.ok) return null;
   const earlier =
-    parsed.frontmatter !== null ? parsed.frontmatter.verified : undefined;
+    parsed.frontmatter !== null ? parsed.frontmatter[key] : undefined;
   const want =
     earlier === undefined || earlier === null
-      ? stamp
+      ? list
+        ? [stamp]
+        : stamp
       : [...(Array.isArray(earlier) ? earlier : [earlier]), stamp];
   const checked = (result: string): string | null => {
-    // One verified key only, however it is quoted, in the frontmatter (the
+    // One such key only, however it is quoted, in the frontmatter (the
     // body may show one as an example).
     const all = result.replace(/^\uFEFF/, "").split(/\r?\n/);
     const close = all.findIndex((l, i) => i > 0 && DELIMITER.test(l));
     const keys = all
       .slice(1, close === -1 ? all.length : close)
-      .filter((l) => /^(["']?)verified\1\s*:/.test(l)).length;
+      .filter((l) =>
+        new RegExp(`^(["']?)${escapeRegExp(key)}\\1\\s*:`).test(l),
+      ).length;
     if (keys !== 1) return null;
     const back = parseDocument(result);
     return back.ok &&
-      JSON.stringify(back.frontmatter?.verified) === JSON.stringify(want)
+      JSON.stringify(back.frontmatter?.[key]) === JSON.stringify(want)
       ? result
       : null;
   };
-  const rewrite = () => checked(editFrontmatter(text, { verified: want }));
+  const rewrite = () => checked(editFrontmatter(text, { [key]: want }));
   if (entry === undefined || !DELIMITER.test(lines[0] ?? "") || end === -1) {
     return rewrite();
   }
@@ -264,13 +291,13 @@ export function addVerified(
   // check that nothing was lost).
   if (at === -1) return rewrite();
   const line = lines[at] ?? "";
-  const rest = line.replace(/^verified\s*:\s*/, "");
+  const rest = line.replace(new RegExp(`^${escapeRegExp(key)}\\s*:\\s*`), "");
   let next: string[] | null = null;
   if (rest.startsWith("{") && earlier !== null && !Array.isArray(earlier)) {
     // One mapping on the line (perhaps with a comment): make it a list.
     next = [
       ...lines.slice(0, at),
-      "verified:",
+      `${key}:`,
       `  - ${rest}`,
       `  - ${entry}`,
       ...lines.slice(at + 1),

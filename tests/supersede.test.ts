@@ -833,23 +833,10 @@ test("supersede keeps a comment above generated with generated", async () => {
   );
 });
 
-test("supersede lists moved documents newer than the time it writes", async () => {
-  const io = capture();
-  await run([
-    "supersede",
-    "decisions/mail.md",
-    "decisions/sns.md",
-    "--bundle",
-    FIXTURE,
-    "--at",
-    "2026-11-20T10:00:00+09:00",
-    "--format",
-    "json",
-  ]);
-  // The tasks are from 11-05/11-06: older. None is newer.
-  expect(JSON.parse(io.out()).newer).toEqual([]);
-  mock.restore();
+test("supersede requests a review of each moved document, after its last record", async () => {
   const dir = await copy();
+  // account.md was updated after the time written: the request comes just
+  // after that update, so it does not read as reviewed already.
   const path = join(dir, "tasks/account.md");
   await writeFile(
     path,
@@ -858,7 +845,7 @@ test("supersede lists moved documents newer than the time it writes", async () =
       "2026-11-25T11:00:00+09:00",
     ),
   );
-  const later = capture();
+  const io = capture();
   await run([
     "supersede",
     "decisions/mail.md",
@@ -867,10 +854,47 @@ test("supersede lists moved documents newer than the time it writes", async () =
     dir,
     "--at",
     "2026-11-20T10:00:00+09:00",
+    "--format",
+    "json",
+    "--write",
   ]);
-  expect(later.out()).toMatch(
-    /Not listed by stale: [^\n]*\n {2}tasks\/account.md\n/,
+  const out = JSON.parse(io.out());
+  expect(out.newer).toBeUndefined();
+  const requested = Object.fromEntries(
+    out.changes.map((c: { path: string; requested: string | null }) => [
+      c.path,
+      c.requested,
+    ]),
   );
+  expect(requested).toEqual({
+    "decisions/sns.md": null,
+    "acceptance/mail.md": "2026-11-20T10:00:00+09:00",
+    "tasks/account.md": "2026-11-25T02:00:01Z",
+    "tasks/sender.md": "2026-11-20T10:00:00+09:00",
+    "decisions/mail.md": null,
+  });
+  expect(await read(dir, "tasks/account.md")).toContain(
+    "review_requested:\n  - { by: adaptrace/supersede, at: 2026-11-25T02:00:01Z, because: /decisions/sns.md }\n",
+  );
+  // The new and the old documents get none.
+  for (const p of ["decisions/sns.md", "decisions/mail.md"]) {
+    expect(await read(dir, p)).not.toContain("review_requested");
+  }
+  // stale lists account.md, though it is newer than the new document.
+  mock.restore();
+  const stale = capture();
+  await run(["stale", dir, "--format", "json"]);
+  const account = JSON.parse(stale.out()).stale.find(
+    (d: { path: string }) => d.path === "tasks/account.md",
+  );
+  expect(account.reasons).toEqual([
+    {
+      kind: "review-requested",
+      by: "adaptrace/supersede",
+      at: "2026-11-25T02:00:01Z",
+      because: "/decisions/sns.md",
+    },
+  ]);
 });
 
 test("supersede refuses 24:00, and keeps an indented # line with its key", async () => {
