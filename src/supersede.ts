@@ -352,7 +352,6 @@ export function planSupersede(
     // review_requested is a list (ADR-065); anything else is fixed first.
     if (
       fm.review_requested !== undefined &&
-      fm.review_requested !== null &&
       !Array.isArray(fm.review_requested)
     ) {
       return {
@@ -375,7 +374,14 @@ export function planSupersede(
           error: `${doc.path} has a generated.at or verified.at in the future; fix it first`,
         };
       }
-      requested = `${new Date(Math.floor(last.getTime() / 1000) * 1000 + 1000).toISOString().slice(0, 19)}Z`;
+      const next = Math.floor(last.getTime() / 1000) * 1000 + 1000;
+      // Updated within this second: the next one is still ahead.
+      if (next > Date.now()) {
+        return {
+          error: `${doc.path} was updated within this second; run again`,
+        };
+      }
+      requested = `${new Date(next).toISOString().slice(0, 19)}Z`;
     }
     // One open request for the same new document is enough: a second run,
     // or several old ones replaced by one, adds no other.

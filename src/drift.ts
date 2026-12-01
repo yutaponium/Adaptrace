@@ -86,7 +86,7 @@ function body(text: string): string {
 // What a change from one version to the next does: whether the body
 // changed, and whether a date was recorded (one of them moved forward). A
 // new by, a reformatted block or a removed entry is no record. Nor is a
-// new review request (ADR-065): nobody checked the content, and it must not
+// new review request (ADR-066): nobody checked the content, and it must not
 // hide a body changed before it or with it. The rewrite it records (moved
 // dependencies) leaves the body as it was, so it is no body change either.
 function classify(

@@ -2,6 +2,7 @@
 
 ## 2026-12-01
 
+* **Creation**: 見直しの依頼を追加した変更を、更新漏れの検出で記録として数えない方針を [ADR-066](/decisions/adr-066-review-request-not-record.md) として記録した（ADR-065の一部を改めた）
 * **Creation**: Adaptraceが自動で書き換えた文書に見直しの依頼を記録する方針を [ADR-065](/decisions/adr-065-review-requested.md) として記録した
 
 ## 2026-11-30
