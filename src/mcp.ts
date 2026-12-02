@@ -746,15 +746,32 @@ export function createServer(options: McpOptions): McpServer {
         let settleSet: Record<string, unknown> = {};
         let settleUnset: string[] = unset ?? [];
         if (set && "review_requested" in set) {
+          if (settleUnset.length > 0) {
+            return fail(
+              "with review, give review_requested in set or in unset, not both",
+            );
+          }
           const kept = set.review_requested;
+          // An entry as its fields read, whatever their order.
+          const key = (e: unknown) => {
+            const o = (e ?? {}) as Record<string, unknown>;
+            return typeof e === "object" && e !== null && !Array.isArray(e)
+              ? JSON.stringify([o.by, o.at, o.because ?? null])
+              : null;
+          };
           const written = concept?.frontmatter.review_requested;
-          const current = Array.isArray(written)
-            ? written.map((e) => JSON.stringify(e))
-            : [];
-          if (
-            !Array.isArray(kept) ||
-            !kept.every((e) => current.includes(JSON.stringify(e)))
-          ) {
+          // Each entry there may be kept once.
+          const left = (Array.isArray(written) ? written : []).map(key);
+          const subset =
+            Array.isArray(kept) &&
+            kept.every((e) => {
+              const k = key(e);
+              const n = k === null ? -1 : left.indexOf(k);
+              if (n === -1) return false;
+              left.splice(n, 1);
+              return true;
+            });
+          if (!subset) {
             return fail(
               "with review, set review_requested only to entries it has now (the requests not settled); use unset to remove them all",
             );

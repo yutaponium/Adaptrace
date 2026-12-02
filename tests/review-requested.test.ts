@@ -462,8 +462,31 @@ test("propose_update with review: true keeps only entries already there", async 
     const text = JSON.parse(kept.content[0]?.text ?? "{}").content as string;
     expect(text).toContain("because: /decisions/new.md");
     expect(text).not.toContain("/decisions/other.md");
-    // A made-up entry, or null, is refused.
-    for (const value of [[{ by: "x", at: "2030-01-01T00:00:00Z" }], null]) {
+    // The same entry with its keys in another order is the same entry.
+    const reordered = await call({
+      path: "tasks/a.md",
+      review: true,
+      set: {
+        review_requested: [
+          { because: first.because, at: first.at, by: first.by },
+        ],
+      },
+    });
+    expect(reordered.isError).not.toBe(true);
+    // Both set and unset are refused.
+    const both = await call({
+      path: "tasks/a.md",
+      review: true,
+      set: { review_requested: [first] },
+      unset: ["review_requested"],
+    });
+    expect(both.isError).toBe(true);
+    // A made-up entry, an entry twice, or null, is refused.
+    for (const value of [
+      [{ by: "x", at: "2030-01-01T00:00:00Z" }],
+      [first, first],
+      null,
+    ]) {
       const bad = await call({
         path: "tasks/a.md",
         review: true,
