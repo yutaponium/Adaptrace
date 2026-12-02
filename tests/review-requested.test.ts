@@ -727,3 +727,105 @@ test("an unchanged body is no content change, and impact counts only requests ab
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("progress and impact count requests about the change, through supersede chains", async () => {
+  const later = (d: string) =>
+    `generated: { by: human:sato, at: 2026-11-${d}T10:00:00+09:00 }\n`;
+  const req = (because: string) =>
+    `review_requested:\n  - { by: adaptrace/supersede, at: 2026-11-02T10:00:00+09:00, because: ${because} }\n`;
+  const dir = await bundle({
+    "change-requests/cr.md": `---\ntype: Change Request\ntitle: CR\nreceived_at: 2026-11-03T10:00:00+09:00\nchanges: /decisions/n2.md\n${later("03")}---\n\n# CR\n`,
+    "decisions/n1.md": `---\ntype: Decision\ntitle: N1\nstatus: deprecated\n${later("01")}---\n\n# N1\n`,
+    "decisions/n2.md": `---\ntype: Decision\ntitle: N2\nderived_from: /change-requests/cr.md\nsupersedes: /decisions/n1.md\n${later("04")}---\n\n# N2\n`,
+    "decisions/other.md": `---\ntype: Decision\ntitle: Other\n${later("01")}---\n\n# Other\n`,
+    // About n1, which n2 replaces: counts.
+    "tasks/a.md": DOC(
+      `depends_on: /decisions/n2.md\n${later("10")}${req("/decisions/n1.md")}`,
+    ),
+    // About another document: left to that one's review.
+    "tasks/b.md": DOC(
+      `depends_on: /decisions/n2.md\n${later("10")}${req("/decisions/other.md")}`,
+    ),
+  });
+  try {
+    const log = spyOn(console, "log").mockImplementation(() => {});
+    await run([
+      "progress",
+      "change-requests/cr.md",
+      "--bundle",
+      dir,
+      "--format",
+      "json",
+    ]);
+    const items = JSON.parse(String(log.mock.calls[0]?.[0])).items as {
+      path: string;
+      status: string;
+      requested: boolean;
+    }[];
+    const item = (p: string) => items.find((i) => i.path === p);
+    expect(item("tasks/a.md")).toMatchObject({
+      status: "to-review",
+      requested: true,
+    });
+    expect(item("tasks/b.md")).toMatchObject({
+      status: "reviewed",
+      requested: false,
+    });
+    log.mockClear();
+    await run([
+      "impact",
+      "decisions/n2.md",
+      "--bundle",
+      dir,
+      "--format",
+      "json",
+    ]);
+    const affected = JSON.parse(String(log.mock.calls[0]?.[0])).affected as {
+      path: string;
+      needsReview: boolean;
+      requested: boolean;
+    }[];
+    expect(affected.find((a) => a.path === "tasks/a.md")).toMatchObject({
+      needsReview: true,
+      requested: true,
+    });
+    expect(affected.find((a) => a.path === "tasks/b.md")).toMatchObject({
+      needsReview: false,
+      requested: false,
+    });
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("propose_update refuses to settle requests under a quoted key", async () => {
+  const { createServer } = await import("../src/mcp");
+  const { Client } = await import("@modelcontextprotocol/sdk/client/index.js");
+  const { InMemoryTransport } = await import(
+    "@modelcontextprotocol/sdk/inMemory.js"
+  );
+  const dir = await bundle({
+    "tasks/q.md": DOC(
+      `${GEN}"review_requested":\n  - { by: adaptrace/supersede, at: 2026-11-02T10:00:00+09:00, because: /decisions/new.md }\n`,
+    ),
+  });
+  try {
+    const server = createServer({ bundle: dir, backlog: join(dir, "backlog") });
+    const client = new Client({ name: "test", version: "0" });
+    const [x, y] = InMemoryTransport.createLinkedPair();
+    await Promise.all([server.connect(x), client.connect(y)]);
+    for (const args of [
+      { review: true, unset: ["review_requested"] },
+      { unset: ["review_requested"], set: { title: "B" } },
+    ]) {
+      const r = (await client.callTool({
+        name: "propose_update",
+        arguments: { path: "tasks/q.md", ...args },
+      })) as { isError?: boolean };
+      expect(r.isError).toBe(true);
+    }
+    await client.close();
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

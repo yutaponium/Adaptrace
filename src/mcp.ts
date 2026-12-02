@@ -23,7 +23,12 @@ import { coverage, DONE_STATES, isWorkType } from "./coverage";
 import { validateAll } from "./drift";
 import { estimate, estimateContext } from "./estimate";
 import { extractContext } from "./extract";
-import { addVerified, editFrontmatter, parseDocument } from "./frontmatter";
+import {
+  addVerified,
+  DELIMITER,
+  editFrontmatter,
+  parseDocument,
+} from "./frontmatter";
 import { buildGraph } from "./graph";
 import { health } from "./health";
 import { lastUpdated, reviewRequests } from "./history";
@@ -772,6 +777,12 @@ export function createServer(options: McpOptions): McpServer {
           Object.keys(settleSet).length > 0 || settleUnset.length > 0
             ? editFrontmatter(before, settleSet, settleUnset)
             : before;
+        if (
+          settling.kept !== undefined &&
+          !requestsReadBack(settled, removes ? settling.kept : undefined)
+        ) {
+          return fail(REQUESTS_NOT_EDITABLE);
+        }
         const reviewed = addVerified(settled, stamp);
         if (reviewed === null) {
           return fail(
@@ -870,6 +881,13 @@ export function createServer(options: McpOptions): McpServer {
       // move generated for no content change: that is review: true.
       // Compared as read, so the way a value or the body is written does not
       // count, nor the SHA-256 records that resources writes.
+      if (
+        settling.kept !== undefined &&
+        settles &&
+        !requestsReadBack(text, settling.kept)
+      ) {
+        return fail(REQUESTS_NOT_EDITABLE);
+      }
       if (settling.kept !== undefined && sameContent(before, text)) {
         return fail(
           "changing only review_requested is no content change: use review: true with it",
@@ -880,6 +898,28 @@ export function createServer(options: McpOptions): McpServer {
   );
 
   return server;
+}
+
+const REQUESTS_NOT_EDITABLE =
+  "review_requested cannot be changed safely in this frontmatter (a quoted key, for example); edit it by hand";
+
+// Whether review_requested reads back from `text` as `kept` (absent when
+// empty), written under one key. Undefined kept: left as it was, checked
+// only for one key.
+function requestsReadBack(text: string, kept: unknown[] | undefined): boolean {
+  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
+  const end = lines.findIndex((l, i) => i > 0 && DELIMITER.test(l));
+  const keys = lines
+    .slice(1, end === -1 ? lines.length : end)
+    .filter((l) => /^(["']?)review_requested\1\s*:/.test(l)).length;
+  if (keys > 1) return false;
+  if (kept === undefined) return true;
+  const back = parseDocument(text);
+  if (!back.ok) return false;
+  const value = back.frontmatter?.review_requested;
+  return kept.length === 0
+    ? value === undefined
+    : canonical(value) === canonical(kept);
 }
 
 // Whether two versions read the same apart from the keys an edit that

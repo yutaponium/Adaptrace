@@ -251,6 +251,7 @@ export function impact(
         next.push(edge.from);
         if (isDeprecated(bundle, edge.from)) continue;
         const own = updated.get(edge.from) ?? null;
+        const requested = hasRequestsAbout(bundle, edge.from, about);
         affected.push({
           path: edge.from,
           edge,
@@ -263,8 +264,8 @@ export function impact(
             own === null ||
             targetUpdated === null ||
             reviewedAt(own) < targetUpdated.at ||
-            hasRequestsAbout(bundle, edge.from, about),
-          requested: hasRequestsAbout(bundle, edge.from, about),
+            requested,
+          requested,
         });
       }
     }

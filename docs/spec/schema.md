@@ -222,7 +222,7 @@ gitの日時で最終更新を補っていたバンドルを、一度だけ移�
 
 - `depends_on`・`derived_from`・`satisfies` を逆にたどります。`blocks` と `supersedes` はたどりません
 - 1段目を「Direct」、2段目以降を「Indirect」とし、近いものから並べます
-- 変更された文書より古い文書と、最終更新が不明な文書に `needs review` を付けます。変更された文書か、それが `supersedes` で置き換えた文書（置き換えの連鎖をたどる）を `because` とする見直しの依頼が残る文書にも付けます。`because` がない依頼と、`because` の文書がもうない依頼も、この変更についての依頼かもしれないので数えます。依頼で付けたときは、出力に「(review requested)」と示し、JSONでは `requested` が `true` です。`set` や `unset` で `review_requested` を書き直すと、その中のコメントは消えます（[ADR-067](../../.adaptrace/decisions/adr-067-review-request-removal.md)）。変更された文書の最終更新が不明なときは、比較できないので、すべてに付けます
+- 変更された文書より古い文書と、最終更新が不明な文書に `needs review` を付けます。変更された文書か、それが `supersedes` で置き換えた文書（置き換えの連鎖をたどる）を `because` とする見直しの依頼が残る文書にも付けます。`because` がない依頼と、`because` の文書がもうない依頼も、この変更についての依頼かもしれないので数えます。依頼で付けたときは、出力に「(review requested)」と示し、JSONでは `requested` が `true` です（[ADR-067](../../.adaptrace/decisions/adr-067-review-request-removal.md)）。変更された文書の最終更新が不明なときは、比較できないので、すべてに付けます
 - `status: deprecated` の文書は列挙しませんが、その先はたどります。deprecatedの文書に依存している文書は列挙します
 - 文書は、次のどれでも指定できます。バンドルからのパス、`/` で始めるパス、概念ID（`.md` なし）、今のディレクトリからのパス、絶対パスです
 - バンドルは `--bundle` で指定します。`validate`・`graph`・`stale` も `--bundle` を受け付けます（`[bundle]` と同時には指定できません）
@@ -271,6 +271,7 @@ review_requested:
 - `generated.at` と `verified.at` の日時では、依頼が済んだとみなしません。別の目的で書き込んでも、依頼は残ります
 - 依頼があれば、`stale` は日時の比較とは別に、その文書を示します。依頼が複数あれば、1件ずつ1行で示すので、行の数が依頼の件数です。JSONでは `reasons` の `review-requested` の数です。依存関係のキーの種類は問いません。`blocks` で付け替えた文書も示します。理由は「rewritten by」の行で、JSONでは `{ "kind": "review-requested", "by": "<機能>", "at": "<日時>", "because": "<パス>" | null }` です
 - 依頼を記録した変更では、`generated` を進めません。人が内容を確認していないためです
+- `set` や `unset` で `review_requested` を書き直すと、その中のコメントは消えます。引用符で囲んだキーなど、安全に書き直せない書き方のときは、手で直すよう示して断ります
 - 済んだ依頼の履歴は、gitの履歴に残ります。必要なら `log.md` にも書きます
 - 依頼があることは、`validate` の警告にしません。見直しの対象を示すのは `stale` の役割です
 
@@ -509,7 +510,7 @@ LLMの答えの形：
 - `status: deprecated` の文書は列挙しません。`deprecated` の文書を経由する依存は、その先の依存先と比べます。影響範囲の文書がすべて `deprecated` のときは、そう示します
 - 循環依存がある場合、循環を1つの単位として判定します。循環の中の文書は同じステップになり、互いには比べません。それぞれ、循環の全員が持つ循環の外の依存先と比べます。循環の中に起点があれば、全員を基準日時とも比べます。循環の中に `reviewed` でない文書があるあいだは、ほかの文書も `waiting` にします。循環依存は `validate` のエラーです
 - 見直した結果、変更が要らなかった文書は、`verified` を更新すると `reviewed` になります。`generated` は変えないので、下流の文書は古くなりません（[ADR-020](../../.adaptrace/decisions/adr-020-verified-review.md)）
-- 変更要求が届く文書か、それらが `supersedes` で置き換えた文書を `because` とする見直しの依頼（`review_requested`）が残る文書は、`reviewed` になりません。ほかの文書についての依頼は、その文書の見直しで扱うので数えません。`verified` や `generated` が新しくても同じです。項目を削除すると、依頼は済みます（[ADR-067](../../.adaptrace/decisions/adr-067-review-request-removal.md)）。出力には「a review request left (review_requested)」と示し、JSONでは `requested` が `true` です。`impact` の `needsReview` も、`because` が変更された文書かそれが置き換えた文書の依頼が残るときは `true` です
+- 変更要求が届く文書か、それらが `supersedes` で置き換えた文書を `because` とする見直しの依頼（`review_requested`）が残る文書は、`reviewed` になりません。`because` がない依頼と、`because` の文書がもうない依頼も数えます。ほかの文書についての依頼は、その文書の見直しで扱うので数えません。`verified` や `generated` が新しくても同じです。項目を削除すると、依頼は済みます（[ADR-067](../../.adaptrace/decisions/adr-067-review-request-removal.md)）。出力には「a review request left (review_requested)」と示し、JSONでは `requested` が `true` です。`impact` の `needsReview` も、`because` が変更された文書かそれが置き換えた文書の依頼が残るときは `true` です
 - `status: draft` の文書は、日時にかかわらず `reviewed` にしません。承認されていないためです（[ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)）。`meeting --write` の下書きなどです。`to review` として「a draft (status: draft)」と示します。JSONでは `draft` が `true` です
 - `status: draft` の文書を待つ文書は、`waiting` のまま残ります。`waiting` の相手をたどって `status: draft` の文書に行き着く文書は、「waits for a draft」と示します。JSONでは `waitsForDraft` が `true` です。その `status: draft` の文書が承認されるか廃止されるまで、見直せません。`status: draft` の文書と、それを待つ文書があるときは、その件数を最後に別の行で示します。JSONでは常に `drafts` と `waitingForDrafts` を返します
 - 終了コードは、すべて `reviewed` なら0、そうでなければ1です。影響範囲が空のときも0です
