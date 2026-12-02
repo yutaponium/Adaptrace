@@ -102,6 +102,14 @@ function contentOf(fm: Frontmatter | null, path: string): string {
   return canonical(out);
 }
 
+// A body as compared: without the blank lines before it and the
+// whitespace after it, which editors and sync add or drop. The first line
+// keeps its indent (an indented code block is content). The same rule for
+// generated (here), stale-generated (drift.ts) and sync (backlog.ts).
+export function bodyText(body: string): string {
+  return body.replace(/^(?:[ \t]*\r?\n)+/, "").replace(/\s+$/, "");
+}
+
 // Whether a content key differs between two frontmatters of the document
 // at `path` (bundle path), as read.
 export function contentKeysChanged(
@@ -128,6 +136,6 @@ export function contentChanged(
   if (!a.ok || !b.ok) return true;
   return (
     contentKeysChanged(a.frontmatter, b.frontmatter, path) ||
-    a.body.trim() !== b.body.trim()
+    bodyText(a.body) !== bodyText(b.body)
   );
 }

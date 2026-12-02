@@ -128,6 +128,10 @@ test("propose_update moves generated only when the content changes, and modified
     });
     expect(legacy.content).toContain("timestamp: 2026-11-01T10:00:00+09:00");
     expect(legacy.content).not.toContain("generated:");
+    // A value it has already: nothing to change, so modified stays.
+    const same = await update({ path: "tasks/a.md", set: { state: "to_do" } });
+    expect(same.isError).toBe(true);
+    expect(same.text).toContain("nothing to change");
     // Only the dates: nothing to change.
     for (const args of [
       { set: { generated: { by: "y", at: "2027-01-01T00:00:00Z" } } },

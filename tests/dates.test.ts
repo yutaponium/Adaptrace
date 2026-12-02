@@ -589,3 +589,29 @@ test("migrate-dates dates a renamed document from the rename, and needs no git f
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("blank lines around the body are no body change for stale-generated", async () => {
+  const r = await repo();
+  try {
+    await r.write(
+      "req/a.md",
+      `---\ntype: Requirement\ntitle: A\n${GENERATED}---\n# A\n\n    code\n`,
+    );
+    r.commit();
+    // Blank lines before and spaces after: the same body.
+    await r.write(
+      "req/a.md",
+      `---\ntype: Requirement\ntitle: A\n${GENERATED}---\n\n\n# A\n\n    code   \n\n`,
+    );
+    expect(await r.drift()).toEqual([]);
+    r.commit();
+    // The indent of a line is content.
+    await r.write(
+      "req/a.md",
+      `---\ntype: Requirement\ntitle: A\n${GENERATED}---\n# A\n\ncode\n`,
+    );
+    expect(await r.drift()).toEqual(["req/a.md"]);
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});

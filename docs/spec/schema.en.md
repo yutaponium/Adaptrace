@@ -200,7 +200,7 @@ If a review finds that no change is needed, leave `generated` as it is and set `
 
 A change to other keys only (`state`, `owner`, `due`, `status`, `tags`, `stale_after` and so on) does not move `generated`. Setting a Task to `done` does not make the documents that depend on it old.
 
-- The values as read are compared. Differences in writing (a single value versus a list of only that value, quotes or none) and blank lines before and after the body do not count as changes. A missing key, a key with no value and an empty list are all treated the same, as "no targets"
+- The values as read are compared. Differences in writing (a single value versus a list of only that value, quotes or none) and blank lines before the body and whitespace at its end do not count as changes. The indent of the first line does count. A missing key, a key with no value and an empty list are all treated the same, as "no targets"
 - The dependency keys are compared as the set of documents they point to. Order, relative paths versus bundle absolute paths, the presence or absence of `.md`, and duplicates of the same document do not count as changes
 - The `sha256` of each `sources` entry is a review record, so it is not part of the content
 - `type` and `resource` are not part of the content either. A change in the file that `resource` points to is reported by `stale` as `resource-changed`
@@ -239,7 +239,7 @@ The features that write set the datetimes as follows.
 
 `validate` warns with `stale-generated` about a document whose body changed while neither `generated` nor `verified` changed ([ADR-029](../../.adaptrace/decisions/adr-029-no-git-dates.md)).
 
-- It reads the versions before and after each change and compares the body (the part after the frontmatter). It does not depend on git diff settings
+- It reads the versions before and after each change and compares the body (the part after the frontmatter). It does not depend on git diff settings. Blank lines before the body and whitespace at its end are not compared. This is the same rule as for deciding whether `generated` moves ("Content changes" above)
 - It goes back from uncommitted changes through the commits that changed the document, newest first. It stops at a change that set any of `generated.at`, `timestamp` or the latest `verified.at` to a newer datetime. A change that adds a review request (`review_requested`) is no record: nobody checked the content, and it must not hide a body change made before it or with it. The rewrite it records (moved dependencies) leaves the body as it was, so it is not reported either ([ADR-066](../../.adaptrace/decisions/adr-066-review-request-not-record.md)). A change to `by` alone or to formatting does not count as a record. If a change before that point changed the body without changing the record, it warns. It goes back at most 50 commits
 - A frontmatter-only change (adding a dependency, for example) does not count as a body change. A merge commit is compared with its first parent
 - Updating `generated` if the meaning of the content changed, or `verified` if only the wording was fixed, clears the warning
@@ -260,7 +260,7 @@ Migrates, once, a bundle that filled in the last update from git dates. It also 
 - For a document whose `generated` has `by` but no `at`, it keeps `by` and writes the datetime. A document whose `generated` datetime cannot be read (a wrong `at` format, for example), and a document whose `by` is empty, are not rewritten and are shown separately. Fix it by hand
 - A document with only `verified` also gets the datetime of its last commit. Only a document with no commit gets the oldest `verified.at`. Both are the datetimes used as the last update until now
 - Other fields of `generated` are kept
-- It does not run in a shallow clone, because every file would get the same commit datetime. Outside a git repository, it does not run if any document lacks `generated`. If every document has `generated`, it sets `created` and `modified` to the same value as `generated`, as for a document with no commit
+- It does not run in a shallow clone, because every file would get the same commit datetime. Outside a git repository, it does not run if any document lacks `generated`. If every document has `generated`, it sets `created` to the same value as `generated`, as for a document with no commit. `modified` is, as in the other cases, `generated` or the newest `verified` entry if that is later
 - The exit code is 1 when it refuses to run or fails to write a document, and 0 otherwise
 - `--format` is `text` (default) or `json`
 

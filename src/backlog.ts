@@ -11,7 +11,7 @@ import {
 } from "./frontmatter";
 import { resolvePath } from "./links";
 import { writtenNullKeys } from "./schema";
-import { contentKeysChanged, newStamps, STAMP_KEYS } from "./stamps";
+import { bodyText, contentKeysChanged, newStamps, STAMP_KEYS } from "./stamps";
 
 // Backlog.md keys that map onto Adaptrace keys. Every other Backlog.md key is
 // carried in the Adaptrace frontmatter under backlog.fields.
@@ -753,8 +753,7 @@ export function planSync(
           ? { kind: "new" }
           : {
               kind: "import",
-              bodyChanged:
-                normalizeBody(bodyBefore) !== normalizeBody(view.body),
+              bodyChanged: bodyText(bodyBefore) !== bodyText(view.body),
             },
         nulls,
       ),

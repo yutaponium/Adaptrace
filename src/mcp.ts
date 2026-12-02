@@ -890,6 +890,13 @@ export function createServer(options: McpOptions): McpServer {
         [...unset, ...leftover],
         body,
       );
+      // An edit that leaves the file as it was changes nothing: modified
+      // would record a change that did not happen.
+      if (rewritten === before) {
+        return fail(
+          "nothing to change: the document already has these values and this body",
+        );
+      }
       // generated moves only when the content changed: the body, title, a
       // dependency key or sources, as read (ADR-063). modified always.
       const changed = contentChanged(before, rewritten, found);

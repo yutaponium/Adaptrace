@@ -9,6 +9,7 @@ import { DELIMITER, parseDocument } from "./frontmatter";
 import { git, hasContentDate, verifiedRange } from "./history";
 import { missingRecommended } from "./propose";
 import { DATETIME, writtenNullKeys } from "./schema";
+import { bodyText } from "./stamps";
 import { DATE_ONLY_OCCURRED_AT, type Issue, validate } from "./validate";
 
 // Documents with no date for their content (a readable generated.at or
@@ -100,7 +101,7 @@ function classify(
       !Number.isNaN(d) &&
       (Number.isNaN(was[i] ?? Number.NaN) || d > (was[i] ?? 0)),
   );
-  return { body: body(before) !== body(after), record };
+  return { body: bodyText(body(before)) !== bodyText(body(after)), record };
 }
 
 // How far back to look for a body change after the last record.
