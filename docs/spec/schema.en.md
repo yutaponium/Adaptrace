@@ -186,7 +186,7 @@ If a review finds that no change is needed, leave `generated` as it is and set `
 - So a review alone does not make the documents that depend on it old. When the content changes, `generated` is updated, so the documents that depend on it become review candidates
 - For a document with no content datetime and only `verified`, the oldest `verified.at` is used as the content's last update. This keeps the content datetime from moving forward with each review
 - When adding `verified`, keep the earlier records and append to the end of the list
-- `assess` and the MCP draft updates change only the `verified` lines. For a one-line `verified: { ... }` and a block-style list, other lines and comments are kept. For any other form, the `verified` part is rewritten. If a record cannot be added without losing earlier records (a quoted key, for example), no draft is made and an error is returned
+- `assess` and the MCP draft updates change only the `verified` and `modified` lines. For a one-line `verified: { ... }` and a block-style list, other lines and comments are kept. For any other form, the `verified` part is rewritten. If a record cannot be added without losing earlier records (a quoted key, for example), no draft is made and an error is returned
 - The output shows the reviewed datetime as "reviewed" (`reviewed` in JSON)
 
 ### Content changes
@@ -231,9 +231,9 @@ The features that write set the datetimes as follows.
 | `assess` (`major`) | Not changed | Moved forward | Moved forward |
 | `supersede` (new document) | Not changed | Moved forward | Moved forward ("Replacing a decision" below) |
 | `supersede` (moved documents, old document) | Not changed | Moved forward | Not changed |
-| `migrate-dates` | Written only when missing | Written only when missing | Written only when missing |
+| `migrate-dates` | Written only when missing | Written when missing, or when older than the `generated` it writes | Written only when missing |
 
-`by` is the actor given with `--by` or the MCP `by`. The default is `adaptrace/<version>`. The only exception is `migrate-dates`, which uses `process:git` or the `generated.by` written in the document ("Migrating dates" below).
+`by` is the actor given with `--by` or the MCP `by`. The default is `adaptrace/<version>`. The only exception is `migrate-dates`, which uses `process:git` or the `by` of `generated`, `verified` or `review_requested` written in the document ("Migrating dates" below).
 
 ### Detecting missed updates
 

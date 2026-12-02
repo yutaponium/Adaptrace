@@ -369,4 +369,4 @@ MCPサーバーは、ファイルに書き込みません。エージェント�
 - **`status` に進み具合を書かないでください。** `status` は、ライフサイクル（`draft`、`stable`、`deprecated`）だけに使います。進み具合は `state` に書きます
 - **整形ツールの設定を確認します。** リポジトリでMarkdownの整形ツールやlintを使っている場合は、フロントマターを書き換えないかを確認します。書き換える場合は、`.adaptrace/` を対象から外します
 - **すべての文書に `generated` を書きます。** v0.9.0から、最終更新は `generated.at` だけで決まり、gitのコミットの日時は使いません。`generated` のない文書は比べられないので、`adaptrace validate` が警告します。これまでgitの日時に頼っていたバンドルは、`adaptrace migrate-dates --write` で一度だけ移行できます
-- **`created` と `modified` のない文書は、一度だけ移行します。** 推奨キーなので、ないと `validate --strict` とプラグインのhookが警告します。`adaptrace migrate-dates --write` を実行すると、`created` には文書を追加したコミットの日時を、`modified` には `generated` か、それより新しい `verified` や見直しの依頼の最新の日時を書きます
+- **`created` と `modified` のない文書は、一度だけ移行します。** 推奨キーなので、ないと `validate --strict` とプラグインのhookが警告します。`adaptrace migrate-dates --write` を実行すると、`created` には文書を追加したコミットの日時を、`modified` には `generated` か、それより新しい `verified` や `review_requested` の最も新しい日時を書きます

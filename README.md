@@ -135,6 +135,8 @@ title: ログイン画面に多要素認証を追加する
 state: in_progress
 owner: tanaka
 due: 2026-12-15
+created: { by: human:tanaka, at: 2026-10-20T10:00:00+09:00 }
+modified: { by: human:tanaka, at: 2026-10-29T10:00:00+09:00 }
 generated: { by: human:tanaka, at: 2026-10-29T10:00:00+09:00 }
 satisfies:
   - /requirements/security-mfa.md

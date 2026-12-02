@@ -465,7 +465,7 @@ The last line shows how many documents are reviewed. **When all are `reviewed`, 
 - A starting document counts as updated if it is newer than the change request's `received_at`. If you add the change request to `derived_from` but forget to update `generated` or `verified`, it shows `to review`
 - A downstream document stays `waiting` until all its upstream documents are reviewed. Even if you review it early, it becomes `to review` again when an upstream document is updated later
 - The CI check fails until all documents are reviewed. Running it in the PR for each change request prevents missed reviews. However, it succeeds when no document points to the change request yet
-- The `--format markdown` output can be pasted as is into the body of the change request document or an Issue
+- The `--format markdown` output can be pasted as is into an Issue or a PR. Do not paste it into the body of the change request document: `generated` would move forward, and the origin documents would be judged out of date
 
 `progress` looks only inside the impact range of this change request.
 Documents that went out of date because a document outside the impact range was updated are checked with `stale`, as before.
