@@ -681,7 +681,7 @@ export function createServer(options: McpOptions): McpServer {
     {
       title: "Propose a change to a document",
       description:
-        "Draft a change to an existing document: set or remove frontmatter keys and/or replace the body; generated is set to now. With review: true, record a review that needed no change instead: an entry for now is added to verified and generated stays; with it, set or unset may only touch review_requested, to remove the review requests this review settles (ADR-067: a request stays until its entry is removed; dates do not settle it). Either way, the SHA-256 of the local files named in resource and sources (resource_sha256, sources[].sha256) is set to what they are now with review: true, or with resources: true for an edit. Returns the new content, a diff and the validate issues. Nothing is written.",
+        "Draft a change to an existing document: set or remove frontmatter keys and/or replace the body; generated is set to now. With review: true, record a review that needed no change instead: an entry for now is added to verified and generated stays; with it, set or unset may only touch review_requested, to remove the review requests this review settles. With or without review, set of review_requested only keeps entries there now, and entries stale cannot read stay (ADR-067: a request stays until its entry is removed; dates do not settle it). Either way, the SHA-256 of the local files named in resource and sources (resource_sha256, sources[].sha256) is set to what they are now with review: true, or with resources: true for an edit. Returns the new content, a diff and the validate issues. Nothing is written.",
       inputSchema: {
         path: z.string(),
         set: z.record(z.string(), z.unknown()).optional(),
@@ -752,20 +752,16 @@ export function createServer(options: McpOptions): McpServer {
           );
         }
         let settleSet: Record<string, unknown> = {};
-        let settleUnset: string[] = unset ?? [];
-        if (set && "review_requested" in set) {
-          if (settleUnset.length > 0) {
-            return fail(
-              "with review, give review_requested in set or in unset, not both",
-            );
-          }
-          const kept = keptRequests(
-            concept?.frontmatter.review_requested,
-            set.review_requested,
-          );
-          if (kept === null) return fail(KEPT_REQUESTS_ONLY);
-          if (kept.length === 0) settleUnset = ["review_requested"];
-          else settleSet = { review_requested: kept };
+        let settleUnset: string[] = [];
+        const settling = settleRequests(
+          concept?.frontmatter.review_requested,
+          set,
+          unset,
+        );
+        if ("error" in settling) return fail(settling.error);
+        if (settling.kept !== undefined) {
+          if (settling.kept.length === 0) settleUnset = ["review_requested"];
+          else settleSet = { review_requested: settling.kept };
         }
         const settled =
           Object.keys(settleSet).length > 0 || settleUnset.length > 0
@@ -786,21 +782,19 @@ export function createServer(options: McpOptions): McpServer {
         return proposeIfReadable(bundle, found, before, text);
       }
       // Settling requests with an edit: only removals, as with review.
-      if (set && "review_requested" in set) {
-        if (unset?.includes("review_requested")) {
-          return fail("give review_requested in set or in unset, not both");
-        }
-        const kept = keptRequests(
+      {
+        const settling = settleRequests(
           concept?.frontmatter.review_requested,
-          set.review_requested,
+          set,
+          unset,
         );
-        if (kept === null) return fail(KEPT_REQUESTS_ONLY);
-        set = { ...set };
-        if (kept.length === 0) {
+        if ("error" in settling) return fail(settling.error);
+        if (settling.kept !== undefined) {
+          set = { ...(set ?? {}) };
           delete set.review_requested;
-          unset = [...(unset ?? []), "review_requested"];
-        } else {
-          set.review_requested = kept;
+          unset = (unset ?? []).filter((k) => k !== "review_requested");
+          if (settling.kept.length === 0) unset.push("review_requested");
+          else set.review_requested = settling.kept;
         }
       }
       // resources alone would set generated to now with no edit: a review
@@ -869,7 +863,30 @@ export function createServer(options: McpOptions): McpServer {
 }
 
 const KEPT_REQUESTS_ONLY =
-  "set review_requested only to entries it has now (the requests not settled); use unset to remove them all";
+  "set review_requested only to entries it has now (the requests not settled), each once; use unset to remove them all. Entries stale cannot read stay anyway";
+
+// What set and unset of review_requested leave (ADR-067): only removals
+// of the requests there now. No kept when neither names the key.
+function settleRequests(
+  written: unknown,
+  set: Record<string, unknown> | undefined,
+  unset: string[] | undefined,
+): { kept?: unknown[] } | { error: string } {
+  const inSet = set !== undefined && "review_requested" in set;
+  const inUnset = unset?.includes("review_requested") ?? false;
+  if (!inSet && !inUnset) return {};
+  if (inSet && inUnset) {
+    return { error: "give review_requested in set or in unset, not both" };
+  }
+  if (written !== undefined && written !== null && !Array.isArray(written)) {
+    return {
+      error:
+        "review_requested is not a list; fix it by hand (validate reports it)",
+    };
+  }
+  const kept = keptRequests(written, inSet ? set?.review_requested : []);
+  return kept === null ? { error: KEPT_REQUESTS_ONLY } : { kept };
+}
 
 // The review_requested to write when `sent` lists the requests to keep
 // (ADR-067): the entries written now, in their order and as written,
@@ -881,9 +898,10 @@ function keptRequests(written: unknown, sent: unknown): unknown[] | null {
   const key = (e: unknown) => {
     if (typeof e !== "object" || e === null || Array.isArray(e)) return null;
     const o = e as Record<string, unknown>;
+    const at = typeof o.at === "string" ? new Date(o.at).getTime() : Number.NaN;
     return JSON.stringify([
       o.by,
-      o.at,
+      Number.isNaN(at) ? o.at : at,
       typeof o.because === "string" ? o.because : null,
     ]);
   };
@@ -894,6 +912,12 @@ function keptRequests(written: unknown, sent: unknown): unknown[] | null {
   const keys = entries.map((e, n) => (readable[n] === 1 ? key(e) : null));
   const keep = entries.map((_, n) => readable[n] !== 1);
   for (const e of sent) {
+    // An entry stale cannot read stays anyway.
+    if (
+      reviewRequests({ frontmatter: { review_requested: [e] } }).length !== 1
+    ) {
+      continue;
+    }
     const k = key(e);
     const n = keys.findIndex((x, m) => x !== null && x === k && !keep[m]);
     if (k === null || n === -1) return null;

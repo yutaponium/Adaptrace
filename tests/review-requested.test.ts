@@ -568,6 +568,23 @@ test("propose_update keeps requests in file order, keeps unreadable ones, and ch
       .content as string;
     expect(settled).not.toContain("/decisions/new.md");
     expect(settled).toContain("/decisions/other.md");
+    // unset removes the readable requests and keeps the unreadable one.
+    const all = await call({
+      path: "tasks/a.md",
+      review: true,
+      unset: ["review_requested"],
+    });
+    const left = JSON.parse(all.content[0]?.text ?? "{}").content as string;
+    expect(left).not.toContain("/decisions/new.md");
+    expect(left).not.toContain("/decisions/other.md");
+    expect(left).toContain("2026-11-04T10:00:00+09:00");
+    // The same instant written with another offset is the same entry.
+    const offset = await call({
+      path: "tasks/a.md",
+      review: true,
+      set: { review_requested: [{ ...a, at: "2026-11-02T01:00:00Z" }] },
+    });
+    expect(offset.isError).not.toBe(true);
     await client.close();
   } finally {
     await rm(dir, { recursive: true, force: true });
