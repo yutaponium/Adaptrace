@@ -3,7 +3,7 @@ type: Decision
 title: 既存のファイルの取り込みと依存関係の作成は、Claude Codeのskillで対話しながら支援し、リポジトリで配布する
 state: accepted
 created: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00 }
-modified: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00 }
+modified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00 }
 generated: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00 }
 depends_on:
   - /decisions/adr-012-mcp-server.md

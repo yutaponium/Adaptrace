@@ -203,6 +203,7 @@ A change to other keys only (`state`, `owner`, `due`, `status`, `tags`, `stale_a
 - The values as read are compared. Differences in writing (a single value versus a list of only that value, quotes or none) and blank lines before and after the body do not count as changes. A missing key, a key with no value and an empty list are all treated the same, as "no targets"
 - The dependency keys are compared as the set of documents they point to. Order, relative paths versus bundle absolute paths, the presence or absence of `.md`, and duplicates of the same document do not count as changes
 - The `sha256` of each `sources` entry is a review record, so it is not part of the content
+- `type` and `resource` are not part of the content either. A change in the file that `resource` points to is reported by `stale` as `resource-changed`
 - How each feature writes the datetimes is shown in a table in the next section, "Creation and modification dates"
 
 ### Creation and modification dates
@@ -250,8 +251,8 @@ The features that write set the datetimes as follows.
 Migrates, once, a bundle that filled in the last update from git dates. It also writes `created` and `modified` to documents that lack them ([ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)).
 
 - For each `missing-generated` document, it writes `generated: { by: process:git, at }` with the author date of the commit that last changed the document
-- For a document without `modified`, it writes the same `by` and `at` as `generated`
-- For a document without `created`, it writes `created: { by: process:git, at }` with the author date of the commit that added the document. For a renamed document, this is the date of the commit that renamed it. If that commit is later than `generated.at`, the same value as `generated` is used. A document with no commit also gets the same value as `generated`
+- For a document without `modified`, it writes the same `by` and `at` as `generated`. If a `verified` entry is newer, it writes the `by` and `at` of the newest one, since a review is also a change ([ADR-068](../../.adaptrace/decisions/adr-068-dates-and-wording-review.md))
+- For a document without `created`, it writes `created: { by: process:git, at }` with the author date of the commit that added the document. For a renamed document, this is the date of the commit that renamed it. If that commit is later than `generated.at`, the same value as `generated` is used. A document with no commit also gets the same value as `generated`. A document added only inside a merge commit gets the same value as `generated`, since no commit adding it is found. A document deleted and later created again at the same path gets the date of the commit that first added it. Fix these by hand if needed
 - `created` and `modified` are placed just above `generated`. A key written as `null` and a value with a wrong form are not rewritten. `validate` reports the values with a wrong form
 - A document with no `generated` and only an old `timestamp` has no `by` to copy, so it is not rewritten and is shown separately. Write `generated` by hand
 - By default it only shows the diff. With `--write` it writes. In `--format json`, `documents` gives, for each document, `path`, the datetimes to write (`at`, `created`, `modified`; `null` for a key not written) and `written`. Documents with only `timestamp` are returned in `timestampOnly`, and documents whose datetime cannot be read in `unreadable`
@@ -755,7 +756,7 @@ The proposal tools return the following.
 - `written: false`
 - `missingRecommended` (`propose_document` only): the recommended keys of its type that the new document lacks (see "Recommended keys" below)
 
-A proposal sets `modified` to `{ by, at: now }`. `propose_document` gives `created` and `generated` the same value. `propose_update` sets `generated` to `{ by, at: now }` and deletes the old `timestamp` only when the content changes ("Content changes" above). `generated` and `modified` given in `set` or `unset` are not used. With `review: true`, it leaves `generated` as it is and sets `verified` to `{ by, at: now }`.
+A proposal sets `modified` to `{ by, at: now }`. `propose_document` gives `created` and `generated` the same value. `propose_update` sets `generated` to `{ by, at: now }` and deletes the old `timestamp` only when the content changes ("Content changes" above). `created`, `generated` and `modified` given in `set` or `unset` are not used. `created` is the record of creation, so a change does not rewrite it. With `review: true`, it leaves `generated` as it is and sets `verified` to `{ by, at: now }`.
 `type` cannot be deleted, and only a non-empty string is accepted.
 In `propose_document`, `frontmatter` cannot override `type`, `title`, `created`, `modified` or `generated`.
 Reserved files (`index.md`, `log.md`) and paths outside the bundle are not accepted.

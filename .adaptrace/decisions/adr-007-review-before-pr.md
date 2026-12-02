@@ -4,7 +4,7 @@ title: PRの前のレビューは当面/code-reviewのみ
 state: accepted
 status: deprecated
 created: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00 }
-modified: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00 }
+modified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00 }
 generated: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00 }
 verified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00 }
 ---

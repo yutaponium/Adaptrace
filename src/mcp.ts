@@ -687,7 +687,7 @@ export function createServer(options: McpOptions): McpServer {
     {
       title: "Propose a change to a document",
       description:
-        "Draft a change to an existing document: set or remove frontmatter keys and/or replace the body. modified is set to now; generated is set to now only when the content changes: the body, title, a dependency key or sources (ADR-063), not state, owner or tags alone. generated and modified in set or unset are ignored. With review: true, record a review that needed no change of meaning instead: an entry for now is added to verified and generated stays; with it, set or unset may only touch review_requested, to remove the review requests this review settles, and body may fix the wording. With or without review, set of review_requested only keeps entries there now (entries stale cannot read stay; unset is refused while there are any), and an edit that removes requests without changing the content is refused: use review: true (ADR-067: a request stays until its entry is removed; dates do not settle it). Either way, the SHA-256 of the local files named in resource and sources (resource_sha256, sources[].sha256) is set to what they are now with review: true, or with resources: true for an edit. Returns the new content, a diff and the validate issues. Nothing is written.",
+        "Draft a change to an existing document: set or remove frontmatter keys and/or replace the body. modified is set to now; generated is set to now only when the content changes: the body, title, a dependency key or sources (ADR-063), not state, owner or tags alone. created, generated and modified in set or unset are ignored. With review: true, record a review that needed no change of meaning instead: an entry for now is added to verified and generated stays; with it, set or unset may only touch review_requested, to remove the review requests this review settles, and body may fix the wording. With or without review, set of review_requested only keeps entries there now (entries stale cannot read stay; unset is refused while there are any), and an edit that removes requests without changing the content is refused: use review: true (ADR-067: a request stays until its entry is removed; dates do not settle it). Either way, the SHA-256 of the local files named in resource and sources (resource_sha256, sources[].sha256) is set to what they are now with review: true, or with resources: true for an edit. Returns the new content, a diff and the validate issues. Nothing is written.",
       inputSchema: {
         path: z.string(),
         set: z.record(z.string(), z.unknown()).optional(),
@@ -877,8 +877,9 @@ export function createServer(options: McpOptions): McpServer {
         (top === undefined || !resources || fileSha256(top.file) === null)
           ? ["resource_sha256"]
           : [];
-      // generated and modified are Adaptrace's to set (ADR-063).
-      const managed = ["generated", "modified"];
+      // The dates are Adaptrace's to set (ADR-063): created is the
+      // creation record, which no edit rewrites.
+      const managed = ["created", "generated", "modified"];
       const rewritten = editFrontmatter(
         before,
         {
@@ -906,7 +907,13 @@ export function createServer(options: McpOptions): McpServer {
       }
       // A request is settled with a review or a change of the content
       // (ADR-067): an edit that changes no content records neither.
-      if (settling.kept !== undefined && !changed) {
+      // Naming the requests but keeping them all, with nothing else
+      // changed, is no edit either.
+      if (
+        settling.kept !== undefined &&
+        !changed &&
+        (settles || rewritten === before)
+      ) {
         return fail(
           "this edit changes no content (body, title, dependency keys or sources), so it records no review: settle review_requested with review: true, and make the other changes in another call",
         );

@@ -87,6 +87,14 @@ if (mode === "fail") {
         : { verdict: "compatible", reason: "別の点を変える" },
     ),
   );
+} else if (mode === "major-same") {
+  // major, with the body as it is.
+  console.log(
+    answer(
+      "major",
+      "\n# MFA の受け入れ基準\n\n- TOTP のコードでログインできる\n",
+    ),
+  );
 } else if (mode === "minor") {
   // A wording fix for every document.
   console.log(answer("minor", "\n# Reworded\n\nThe same, in other words.\n"));

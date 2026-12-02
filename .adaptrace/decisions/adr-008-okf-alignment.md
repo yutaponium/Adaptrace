@@ -6,7 +6,7 @@ sources:
   - title: OKF 0.2
     resource: https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/main/okf/SPEC.md
 created: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00 }
-modified: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00 }
+modified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00 }
 generated: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00 }
 verified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00 }
 ---

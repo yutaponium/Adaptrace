@@ -208,6 +208,7 @@ gitのコミットの日時は使いません。コミットするまで決ま�
 - 比べるのは、読んだ値です。書き方の違い（1つの値とその1つだけのリスト、引用符の有無）と、本文の前後の空行は、変更として数えません。キーがないこと、値のないキー、空のリストは、どれも「依存先がない」として同じに扱います
 - 依存関係のキーは、指す文書の集まりとして比べます。並び順、相対パスとバンドル絶対パスの違い、`.md` の有無、同じ文書の重複は、変更として数えません
 - `sources` の各項目の `sha256` は、見直しの記録なので、内容に含めません
+- `type` と `resource` も、内容に含めません。`resource` が指すファイルの変化は、`stale` が `resource-changed` で知らせます
 - 機能ごとに日時をどう書くかは、次の節「作成と変更の日時」で表にまとめます
 
 ### 作成と変更の日時
@@ -255,8 +256,8 @@ gitのコミットの日時は使いません。コミットするまで決ま�
 gitの日時で最終更新を補っていたバンドルを、一度だけ移行します。あわせて、`created` と `modified` のない文書に、2つのキーを書きます（[ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)）。
 
 - `missing-generated` の文書に、その文書を最後に変えたコミットのauthor dateで、`generated: { by: process:git, at }` を書きます
-- `modified` のない文書には、`generated` と同じ `by` と `at` を書きます
-- `created` のない文書には、その文書を追加したコミットのauthor dateで、`created: { by: process:git, at }` を書きます。名前を変えた文書は、名前を変えたコミットの日時になります。そのコミットが `generated.at` より後なら、`generated` と同じ値にします。コミットのない文書も、`generated` と同じ値にします
+- `modified` のない文書には、`generated` と同じ `by` と `at` を書きます。それより新しい `verified` の項目があれば、最も新しい項目の `by` と `at` を書きます。見直しも、何かを変えたことに当たるためです（[ADR-068](../../.adaptrace/decisions/adr-068-dates-and-wording-review.md)）
+- `created` のない文書には、その文書を追加したコミットのauthor dateで、`created: { by: process:git, at }` を書きます。名前を変えた文書は、名前を変えたコミットの日時になります。そのコミットが `generated.at` より後なら、`generated` と同じ値にします。コミットのない文書も、`generated` と同じ値にします。マージのコミットの中でだけ追加した文書は、追加したコミットが見つからないので、`generated` と同じ値になります。削除した後に同じパスで作り直した文書は、最初に追加したコミットの日時になります。必要なら手で修正してください
 - `created` と `modified` は、`generated` の直前に置きます。`null` と書いたキーや、形の正しくない値は書き換えません。形の正しくない値は、`validate` が示します
 - `generated` がなく古い `timestamp` だけがある文書は、`by` を写せないので、書き換えずに別に示します。`generated` を手で書いてください
 - 既定では差分を示すだけです。`--write` を付けると書き込みます。`--format json` の `documents` は、文書ごとの `path`、書く日時（`at`、`created`、`modified`。書かないキーは `null`）、`written` です。`timestamp` だけの文書は `timestampOnly` に、日時の読めない文書は `unreadable` に返します
@@ -760,7 +761,7 @@ stdioのMCPサーバーとして起動します（[ADR-012](../../.adaptrace/dec
 - `written: false`
 - `missingRecommended`（`propose_document` だけ）：その型の推奨キーのうち、新しい文書にないもの（下の「推奨キー」）
 
-提案では、`modified` を `{ by, at: 今 }` にします。`propose_document` では、`created` と `generated` も同じ値にします。`propose_update` では、内容が変わったときだけ `generated` を `{ by, at: 今 }` にし、古い `timestamp` を削除します（上の「内容の変更」）。`set` や `unset` で渡した `generated` と `modified` は使いません。`review: true` のときは、`generated` を変えずに `verified` を `{ by, at: 今 }` にします。
+提案では、`modified` を `{ by, at: 今 }` にします。`propose_document` では、`created` と `generated` も同じ値にします。`propose_update` では、内容が変わったときだけ `generated` を `{ by, at: 今 }` にし、古い `timestamp` を削除します（上の「内容の変更」）。`set` や `unset` で渡した `created`、`generated`、`modified` は使いません。`created` は作成の記録なので、変更では書き換えません。`review: true` のときは、`generated` を変えずに `verified` を `{ by, at: 今 }` にします。
 `type` は削除できず、空でない文字列だけを受け付けます。
 `propose_document` の `frontmatter` で、`type`、`title`、`created`、`modified`、`generated` を上書きすることはできません。
 予約ファイル（`index.md`、`log.md`）と、バンドルの外のパスは受け付けません。

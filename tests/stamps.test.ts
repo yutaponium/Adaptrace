@@ -184,6 +184,29 @@ test("propose_update with review sets verified and modified, and may fix the wor
       set: { state: "done" },
     });
     expect(state.isError).toBe(true);
+    // Naming the requests but keeping them all: an ordinary edit.
+    const kept = await update({
+      path: "tasks/a.md",
+      set: {
+        state: "done",
+        review_requested: [
+          {
+            by: "adaptrace/supersede",
+            at: "2026-11-02T10:00:00+09:00",
+            because: "/decisions/new.md",
+          },
+        ],
+      },
+    });
+    expect(kept.isError).toBe(false);
+    expect(kept.content).toContain("state: done");
+    expect(kept.content).toContain("review_requested:");
+    // created is the creation record: an edit does not rewrite it.
+    const created = await update({
+      path: "tasks/a.md",
+      set: { state: "done", created: { by: "x", at: "2020-01-01T00:00:00Z" } },
+    });
+    expect(created.content).not.toContain("created:");
     // A request is not settled by an edit that changes no content: that
     // records no review (ADR-067).
     const settle = await update({

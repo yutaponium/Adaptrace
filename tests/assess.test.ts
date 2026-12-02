@@ -153,6 +153,14 @@ test("assess sets modified; a wording fix adds verified and keeps generated (ADR
   }
 });
 
+test("major with the body as it is records a review, not a content change", async () => {
+  const { bundle, ctx } = await context();
+  const [acceptance] = await run(bundle, ctx, `${FAKE} major-same`);
+  expect(acceptance?.judgment?.verdict).toBe("major");
+  expect(acceptance?.proposal?.diff).not.toContain("+generated:");
+  expect(acceptance?.proposal?.diff).toContain("+verified:");
+});
+
 test("answers in code fences are read; bad answers and failures are errors", async () => {
   const { bundle, ctx } = await context();
   const fenced = await run(bundle, ctx, `${FAKE} fenced`);

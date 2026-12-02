@@ -3,8 +3,8 @@ type: Decision
 title: ADRに日時のキーを追加してよい。言い回しの修正は、見直しの記録と一緒に提案できる
 state: accepted
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-03T01:23:01+09:00 }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-03T01:23:01+09:00 }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T01:23:01+09:00 }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-03T01:38:58+09:00 }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T01:38:58+09:00 }
 depends_on:
   - /decisions/adr-029-no-git-dates.md
   - /decisions/adr-061-basis-for-old-adrs.md
@@ -25,12 +25,14 @@ ADR-063の日時の記録を実装した。`created` と `modified` は、すべ
 - ADRのフロントマターに、`created` と `modified` を追加してよい。ADRの書き換えには当たらない
   - このリポジトリのADRは、メンテナーの指示で `adaptrace migrate-dates --write` により移行した。`created` は文書を追加したコミットの日時、`modified` は `generated` と同じ値である
   - 本文、決定の内容、`generated` は変えない
+- `migrate-dates` が書く `modified` は、`generated` か、それより新しい `verified` の最新の項目とする。ADR-063は「`generated` と同じ値」としたが、`modified` は見直しも含む最後の変更なので、見直しの記録より古い値にしない
 - MCPの `propose_update` は、`review: true` と一緒に `body` を受け付ける。意味を変えない言い回しの修正として、本文を置き換え、`verified` を追加し、`generated` は変えない。`modified` は今の日時にする
   - `review: true` と一緒に渡せるのは、これまでどおり `review_requested` の `set` と `unset` と、`body` だけである。ほかのキーは渡せない
 
 ## 理由
 
 - 1：`created` と `modified` は、記録を補うキーで、計算に使わない。決定の内容は変わらない。`verified` の追加や根拠の追加と同じく、記録を補う操作である。移行しないと、このリポジトリでCIやhookに `--strict` を使えない
+- `modified` の移行：見直しを記録した文書の `modified` が、その見直しより古いと、「最後に何かを変えた日時」という意味に反する
 - 2：CLIの `assess` とMCPで、同じ判定に同じ記録が残る。`validate` の `stale-generated` も、言い回しの修正には `verified` の更新を案内している
 
 ## 検討した他の案

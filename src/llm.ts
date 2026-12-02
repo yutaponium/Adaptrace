@@ -9,7 +9,7 @@ import type { AssessContext, AssessItem } from "./assess";
 import type { Bundle } from "./bundle";
 import { addVerified, editFrontmatter, parseDocument } from "./frontmatter";
 import { type Proposal, proposal } from "./propose";
-import { withModified } from "./stamps";
+import { contentChanged, withModified } from "./stamps";
 import { validate } from "./validate";
 
 export const Judgment = z.object({
@@ -298,21 +298,20 @@ export async function assess(
         : undefined;
     const reviewed = judgment.verdict === "none" || body !== undefined;
     const stamp = { by: options.by, at: options.now };
-    const rewritten =
+    const reworded =
       body === undefined
         ? item.content
-        : judgment.verdict === "major"
-          ? editFrontmatter(
-              item.content,
-              { generated: stamp },
-              ["timestamp"],
-              body,
-            )
-          : editFrontmatter(item.content, {}, [], body);
-    const recorded =
-      !reviewed || judgment.verdict === "major"
-        ? rewritten
-        : addVerified(rewritten, stamp);
+        : editFrontmatter(item.content, {}, [], body);
+    // major moves generated only when the content changed (ADR-063);
+    // otherwise the review is recorded in verified, as for none and minor.
+    const moves =
+      judgment.verdict === "major" &&
+      contentChanged(item.content, reworded, item.path);
+    const recorded = !reviewed
+      ? reworded
+      : moves
+        ? editFrontmatter(reworded, { generated: stamp }, ["timestamp"])
+        : addVerified(reworded, stamp);
     const text =
       !reviewed || recorded === null ? null : withModified(recorded, stamp);
     if (reviewed && text === null) {

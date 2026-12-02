@@ -3,7 +3,7 @@ type: Decision
 title: 変更要求が変える文書はchangesで指し、影響範囲が重なる未決の変更要求を示す
 state: accepted
 created: { by: claude-code/opus-5.5, at: 2026-11-25T18:30:00+09:00 }
-modified: { by: claude-code/opus-5.5, at: 2026-11-25T18:30:00+09:00 }
+modified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00 }
 generated: { by: claude-code/opus-5.5, at: 2026-11-25T18:30:00+09:00 }
 depends_on:
   - /decisions/adr-016-estimate.md

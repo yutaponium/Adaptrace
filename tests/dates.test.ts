@@ -464,6 +464,14 @@ test("migrate-dates writes created from the first commit and modified as generat
         "one",
       ),
     );
+    // Reviewed after its content changed: modified is the review.
+    await r.write(
+      "req/f.md",
+      DOC(
+        "generated: { by: human:sato, at: 2026-10-10T09:00:00+09:00 }\nverified:\n  - { by: human:ito, at: 2026-10-11T09:00:00+09:00 }\n  - { by: human:kato, at: 2026-10-01T09:00:00+09:00 }\n",
+        "one",
+      ),
+    );
     // Only the legacy timestamp: no by to copy, fixed by hand.
     await r.write(
       "req/d.md",
@@ -509,7 +517,16 @@ test("migrate-dates writes created from the first commit and modified as generat
         "2026-10-12T09:00:00+09:00",
         "2026-10-12T09:00:00+09:00",
       ],
+      [
+        "req/f.md",
+        null,
+        "2026-10-05T09:00:00+09:00",
+        "2026-10-11T09:00:00+09:00",
+      ],
     ]);
+    expect(plan.changes[4]?.text).toContain(
+      "modified: { by: human:ito, at: 2026-10-11T09:00:00+09:00 }",
+    );
     expect(plan.timestampOnly).toEqual(["req/d.md"]);
     expect(plan.unreadable).toEqual([]);
     expect(plan.changes[0]?.text).toContain(

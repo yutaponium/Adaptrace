@@ -54,6 +54,25 @@ function readable(value: unknown): value is string {
   );
 }
 
+// The later of `base` (the content's date) and the latest verified entry
+// with a non-empty by and a readable at.
+function lastChange(
+  fm: Record<string, unknown>,
+  base: { by: string; at: string },
+): { by: string; at: string } {
+  let last = { ...base };
+  const v = fm.verified;
+  for (const entry of Array.isArray(v) ? v : [v]) {
+    if (entry === null || typeof entry !== "object") continue;
+    const { by, at } = entry as Record<string, unknown>;
+    if (typeof by !== "string" || by.trim() === "" || !readable(at)) continue;
+    if (new Date(at).getTime() > new Date(last.at).getTime()) {
+      last = { by, at };
+    }
+  }
+  return last;
+}
+
 export function migrateDates(bundle: Bundle): DateMigration {
   // missing-generated, and the recommended created and modified. A key
   // written as null or with another value is left to validate.
@@ -151,8 +170,9 @@ export function migrateDates(bundle: Bundle): DateMigration {
       result.unreadable.push(concept.path);
       continue;
     }
-    // modified: the content's last change, as generated (ADR-063).
-    const modified = fm.modified === undefined ? { ...base } : null;
+    // modified: the last change written in the document: generated, or a
+    // later review in verified (ADR-063, ADR-068).
+    const modified = fm.modified === undefined ? lastChange(fm, base) : null;
     // created: the first commit, but never after the content's date (a
     // document written before it was committed); one never committed is
     // created when its content was.
