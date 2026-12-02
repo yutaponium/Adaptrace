@@ -1,6 +1,12 @@
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import type { Bundle } from "./bundle";
-import { conceptAt, type Edge, type EdgeKind, type Graph } from "./graph";
+import {
+  conceptAt,
+  dependencyTargets,
+  type Edge,
+  type EdgeKind,
+  type Graph,
+} from "./graph";
 import { openReviewRequests, reviewedAt, type Updated } from "./history";
 import { resolvePath } from "./links";
 import type { ResourceState } from "./resource";
@@ -151,8 +157,10 @@ export interface Affected {
   // Its place in the review order (see reviewSteps), from 1.
   step: number;
   updated: Updated | null;
-  // Older than the changed document, or its update date is unknown.
+  // Older than the changed document, or its update date is unknown, or a
+  // review request about it is left (requested).
   needsReview: boolean;
+  requested: boolean;
 }
 
 export interface ImpactReport {
@@ -177,6 +185,49 @@ export function findConcept(bundle: Bundle, arg: string): string | null {
   return conceptAt(bundle, onDisk);
 }
 
+// The documents in `roots` and every document they replace through
+// supersedes, followed to the end of the chain.
+export function withReplaced(
+  bundle: Bundle,
+  roots: Iterable<string>,
+): Set<string> {
+  const seen = new Set<string>();
+  const queue = [...roots];
+  while (queue.length > 0) {
+    const path = queue.pop() as string;
+    if (seen.has(path)) continue;
+    seen.add(path);
+    for (const v of dependencyTargets(
+      bundle.concepts.get(path)?.frontmatter.supersedes,
+    ) ?? []) {
+      const r = resolvePath(v, path);
+      const at = r === null ? null : conceptAt(bundle, r);
+      if (at !== null) queue.push(at);
+    }
+  }
+  return seen;
+}
+
+// Whether a document has a review request left (ADR-067) because of one
+// of `about` (see withReplaced): one about another document is that
+// document's to review.
+export function hasRequestsAbout(
+  bundle: Bundle,
+  path: string,
+  about: ReadonlySet<string>,
+): boolean {
+  const c = bundle.concepts.get(path);
+  if (c === undefined) return false;
+  // A request whose document cannot be told (no because, or one no longer
+  // in the bundle) counts: it may be about this change.
+  return openReviewRequests(c).some((r) => {
+    if (r.because === null) return true;
+    const resolved = resolvePath(r.because, path);
+    const at = resolved === null ? null : conceptAt(bundle, resolved);
+    return at === null || about.has(at);
+  });
+}
+
 // Documents that may need review when `target` changes: everything that
 // reaches it through depends_on, derived_from or satisfies, nearest first.
 // Deprecated documents are not listed, but the walk continues through them.
@@ -187,6 +238,7 @@ export function impact(
   target: string,
 ): ImpactReport {
   const targetUpdated = updated.get(target) ?? null;
+  const about = withReplaced(bundle, [target]);
   const affected: Affected[] = [];
   const seen = new Set([target]);
   let frontier = [target];
@@ -199,17 +251,21 @@ export function impact(
         next.push(edge.from);
         if (isDeprecated(bundle, edge.from)) continue;
         const own = updated.get(edge.from) ?? null;
+        const requested = hasRequestsAbout(bundle, edge.from, about);
         affected.push({
           path: edge.from,
           edge,
           depth,
           step: 0,
           updated: own,
-          // Without a date on either side the comparison cannot clear it.
+          // Without a date on either side the comparison cannot clear it,
+          // and a review request left keeps it (ADR-067).
           needsReview:
             own === null ||
             targetUpdated === null ||
-            reviewedAt(own) < targetUpdated.at,
+            reviewedAt(own) < targetUpdated.at ||
+            requested,
+          requested,
         });
       }
     }
@@ -282,9 +338,9 @@ export interface StaleReport {
 
 // Documents that are older than one of their direct dependencies (through the
 // propagating keys), whose files changed or have no SHA-256 recorded
-// (`resources`, from resourceStates), rewritten by Adaptrace and not
-// reviewed since (review_requested), or past their stale_after. Deprecated documents are
-// skipped, both as the stale document and as the newer dependency.
+// (`resources`, from resourceStates), rewritten by Adaptrace with a review
+// request left (review_requested, ADR-067), or past their stale_after.
+// Deprecated documents are skipped, both as the stale document and as the newer dependency.
 export function stale(
   bundle: Bundle,
   graph: Graph,
@@ -347,8 +403,8 @@ export function stale(
         });
       }
     }
-    // Rewritten by Adaptrace and not reviewed since (ADR-065): whatever the
-    // dates and the keys say.
+    // Rewritten by Adaptrace, with its review request left (ADR-065,
+    // ADR-067): whatever the dates and the keys say.
     for (const r of openReviewRequests(concept)) {
       reasons.push({
         kind: "review-requested",

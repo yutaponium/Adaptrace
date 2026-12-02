@@ -142,7 +142,7 @@ export function formatImpact(
     lines.push("", `Review order, upstream first (${plural(steps, "step")})`);
     for (const a of byReviewOrder(report.affected)) {
       lines.push(
-        `  ${String(a.step).padStart(String(steps).length)}  ${a.path}  ${a.depth === 1 ? a.edge.kind : `${a.edge.kind} -> ${a.edge.to}`}  updated ${day(a.updated)}${a.needsReview ? "  needs review" : ""}`,
+        `  ${String(a.step).padStart(String(steps).length)}  ${a.path}  ${a.depth === 1 ? a.edge.kind : `${a.edge.kind} -> ${a.edge.to}`}  updated ${day(a.updated)}${a.needsReview ? `  needs review${a.requested ? " (review requested)" : ""}` : ""}`,
       );
     }
     lines.push("", `${plural(review, "document")} to review`);
@@ -151,7 +151,7 @@ export function formatImpact(
   const direct = report.affected.filter((a) => a.depth === 1);
   const indirect = report.affected.filter((a) => a.depth > 1);
   const row = (a: Affected, via: string) =>
-    `  ${a.path}  ${via}  updated ${day(a.updated)}${a.needsReview ? "  needs review" : ""}`;
+    `  ${a.path}  ${via}  updated ${day(a.updated)}${a.needsReview ? `  needs review${a.requested ? " (review requested)" : ""}` : ""}`;
   if (report.affected.length === 0) {
     lines.push("", "No documents depend on it.");
   }
@@ -180,6 +180,7 @@ export function impactToJson(report: ImpactReport) {
       step: a.step,
       updated: updatedJson(a.updated),
       needsReview: a.needsReview,
+      requested: a.requested,
     })),
   };
 }
@@ -231,7 +232,7 @@ export function formatStale(report: StaleReport): string {
               : r.kind === "resource-missing"
                 ? `  its file ${r.resource} is missing or not a readable file`
                 : r.kind === "review-requested"
-                  ? `  rewritten by ${r.requestedBy} at ${r.requestedAt}${r.because ? ` because of ${r.because}` : ""}, not reviewed since`
+                  ? `  rewritten by ${r.requestedBy} at ${r.requestedAt}${r.because ? ` because of ${r.because}` : ""}, review requested`
                   : `  older than ${r.dependency} (${r.kinds?.join(", ")}, updated ${day(r.dependencyUpdated ?? null)})`,
       );
     }
@@ -447,7 +448,9 @@ export function formatAssess(
     lines.push("");
     const head = `${item.path}  ${item.kinds.join(", ")}  updated ${day(item.updated)}`;
     if (a === undefined) {
-      lines.push(`${head}${item.needsReview ? "  needs review" : ""}`);
+      lines.push(
+        `${head}${item.needsReview ? `  needs review${item.requested ? " (review requested)" : ""}` : ""}`,
+      );
       if (item.change === null) {
         lines.push(
           `  The earlier version of ${ctx.target} is unknown (${item.path} has no commit, or ${ctx.target} was not in it).`,
@@ -514,6 +517,7 @@ export function assessToJson(
       kinds: item.kinds,
       updated: updatedJson(item.updated),
       needsReview: item.needsReview,
+      requested: item.requested,
       baseline: item.baseline,
       change: item.change,
       ...(assessments === null
@@ -766,6 +770,7 @@ export function formatProgress(
     if (i.status === "to-review") {
       const why = [
         i.draft ? "a draft (status: draft)" : null,
+        i.requested ? "a review request left (review_requested)" : null,
         i.updated === null
           ? "update date unknown"
           : i.newer.length > 0
@@ -1459,7 +1464,7 @@ export function formatSupersede(
   });
   if (plan.review.length > 0) {
     lines.push(
-      `To review: written for ${plan.old}, now pointing at ${plan.new}. Each gets review_requested, so stale lists it until it is reviewed or updated. Update each, or mark the work no longer needed as deprecated`,
+      `To review: written for ${plan.old}, now pointing at ${plan.new}. Each gets review_requested, so stale lists it until the request is removed after a review. Review each, then remove its review_requested entry (by hand or with propose_update) along with verified or an update, or mark the work no longer needed as deprecated`,
       ...plan.review.map((p) => `  ${p}`),
       "",
     );

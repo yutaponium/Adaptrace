@@ -25,7 +25,7 @@ Adaptraceのバンドルは、[OKF 0.2](https://github.com/GoogleCloudPlatform/k
 | `generated` | | `{ by: <actor>, at: <日時> }`。`at` が最終更新 | OKF |
 | `verified` | | `{ by, at }` またはそのリスト。見直して変更が要らなかった記録 | OKF |
 | `stale_after` | | この日時以降は古いとみなす | OKF |
-| `review_requested` | | `{ by, at, because }` のリスト。Adaptraceが自動で書き換えたことと、見直しの依頼の記録（下の「見直しの依頼」） | Adaptrace |
+| `review_requested` | | `{ by, at, because }` のリスト。Adaptraceが自動で書き換えた文書の、まだ済んでいない見直しの依頼（下の「見直しの依頼」） | Adaptrace |
 | `resource` | | その文書が表しているもの（URIかパス）。ローカルのファイルなら、`stale` が変更を知らせる | OKF |
 | `resource_sha256` | | 見直した時点での、`resource` が指すファイルのSHA-256 | Adaptrace |
 | `sources` | | もとにした資料のリスト。各項目の `resource` がローカルのファイルなら、`stale` が変更を知らせる。各項目の `sha256` に、見直したときのSHA-256を記録する | OKF（`sha256` はAdaptrace） |
@@ -212,7 +212,6 @@ gitの日時で最終更新を補っていたバンドルを、一度だけ移�
 - `generated` に `by` だけがあり `at` がない文書は、`by` を残して日時を書きます。`generated` の日時が読めない文書（`at` の形式が違うなど）は、書き換えず、別に示します。手で修正してください
 - `verified` だけがある文書も、最後のコミットの日時を書きます。コミットのない文書だけは、最も古い `verified.at` を書きます。どちらも、これまで最終更新にしていた日時です
 - `generated` のほかの項目は残します
-- 書く日時より古い、済んでいない見直しの依頼（`review_requested`）がある文書は、書き換えず、別に示します。書くと、見直していないのに依頼が済んだことになるためです。見直してから、`generated` か `verified` を手で書いてください（[ADR-065](../../.adaptrace/decisions/adr-065-review-requested.md)）
 - gitのリポジトリの外と、浅いcloneでは実行しません。浅いcloneでは、どのファイルも同じコミットの日時になるためです
 - 終了コードは、実行を断ったときと、書き込みに失敗した文書があったときに1、それ以外は0です
 - `--format` は `text`（既定）と `json` です
@@ -223,7 +222,7 @@ gitの日時で最終更新を補っていたバンドルを、一度だけ移�
 
 - `depends_on`・`derived_from`・`satisfies` を逆にたどります。`blocks` と `supersedes` はたどりません
 - 1段目を「Direct」、2段目以降を「Indirect」とし、近いものから並べます
-- 変更された文書より古い文書と、最終更新が不明な文書に `needs review` を付けます。変更された文書の最終更新が不明なときは、比較できないので、すべてに付けます
+- 変更された文書より古い文書と、最終更新が不明な文書に `needs review` を付けます。変更された文書か、それが `supersedes` で置き換えた文書（置き換えの連鎖をたどる）を `because` とする見直しの依頼が残る文書にも付けます。`because` がない依頼と、`because` の文書がもうない依頼も、この変更についての依頼かもしれないので数えます。依頼で付けたときは、出力に「(review requested)」と示し、JSONでは `requested` が `true` です（[ADR-067](../../.adaptrace/decisions/adr-067-review-request-removal.md)）。変更された文書の最終更新が不明なときは、比較できないので、すべてに付けます
 - `status: deprecated` の文書は列挙しませんが、その先はたどります。deprecatedの文書に依存している文書は列挙します
 - 文書は、次のどれでも指定できます。バンドルからのパス、`/` で始めるパス、概念ID（`.md` なし）、今のディレクトリからのパス、絶対パスです
 - バンドルは `--bundle` で指定します。`validate`・`graph`・`stale` も `--bundle` を受け付けます（`[bundle]` と同時には指定できません）
@@ -259,7 +258,7 @@ gitの日時で最終更新を補っていたバンドルを、一度だけ移�
 
 ### 見直しの依頼
 
-Adaptraceが、利用者が指示した文書以外を自動で書き換えたときは、書き換えた文書の `review_requested` に項目を追加します（[ADR-065](../../.adaptrace/decisions/adr-065-review-requested.md)）。今は、`supersede` が依存関係を付け替えた文書だけが対象です。
+Adaptraceが、利用者が指示した文書以外を自動で書き換えたときは、書き換えた文書の `review_requested` に項目を追加します（[ADR-065](../../.adaptrace/decisions/adr-065-review-requested.md)、[ADR-067](../../.adaptrace/decisions/adr-067-review-request-removal.md)）。今は、`supersede` が依存関係を付け替えた文書だけが対象です。
 
 ```yaml
 review_requested:
@@ -267,12 +266,14 @@ review_requested:
 ```
 
 - `by` は書き換えた機能、`at` は書き換えた日時、`because` は書き換えの元になった文書のバンドル絶対パスです
-- 項目の `at` より新しい `generated.at`（または `timestamp`）か `verified.at` があれば、その依頼は済んでいます。同じ日時は済んだことになりません。見直して変更が要らなければ `verified` を追加し、内容を変えたら `generated` を更新します
-- 済んでいない依頼があれば、`stale` は日時の比較とは別に、その文書を示します。依存関係のキーの種類は問いません。`blocks` で付け替えた文書も示します。理由は「rewritten by」の行で、JSONでは `{ "kind": "review-requested", "by": "<機能>", "at": "<日時>", "because": "<パス>" | null }` です
+- `review_requested` には、済んでいない依頼だけを置きます。項目があれば、その依頼は見直していません
+- 依頼を済ませるときは、見直した人がその項目を削除します。あわせて、変更が要らなければ `verified` を追加し、内容を変えたら `generated` を更新します。MCPの `propose_update` で項目を削除できます。変更が要らなかったときは、`review: true` と一緒に指定します。内容を変えたときは、その変更と一緒に指定します。残す項目があれば `review_requested` の `set` で渡し、すべて済んだなら `unset` で削除します。`review: true` を付けずに `review_requested` だけを変えることはできません。内容を変えていないときは、`review: true` を使います
+- `generated.at` と `verified.at` の日時では、依頼が済んだとみなしません。別の目的で書き込んでも、依頼は残ります
+- 依頼があれば、`stale` は日時の比較とは別に、その文書を示します。依頼が複数あれば、1件ずつ1行で示すので、行の数が依頼の件数です。JSONでは `reasons` の `review-requested` の数です。依存関係のキーの種類は問いません。`blocks` で付け替えた文書も示します。理由は「rewritten by」の行で、JSONでは `{ "kind": "review-requested", "by": "<機能>", "at": "<日時>", "because": "<パス>" | null }` です
 - 依頼を記録した変更では、`generated` を進めません。人が内容を確認していないためです
-- `migrate-dates` は、書く日時より古い、済んでいない依頼がある文書に日時を書きません（上の「日時の移行」）
-- 済んだ項目は、記録として残します。Adaptraceは削除しません。不要なら手で削除してかまいません
-- 済んでいない依頼があることは、`validate` の警告にしません。見直しの対象を示すのは `stale` の役割です
+- `set` や `unset` で `review_requested` を書き直すと、その中のコメントは消えます。引用符で囲んだキーや、リストの途中にある行頭のコメントなど、安全に書き直せない書き方のときは、手で修正するよう示して断ります
+- 済んだ依頼の履歴は、gitの履歴に残ります。必要なら `log.md` にも書きます
+- 依頼があることは、`validate` の警告にしません。見直しの対象を示すのは `stale` の役割です
 
 ### Markdown以外のファイル
 
@@ -509,6 +510,7 @@ LLMの答えの形：
 - `status: deprecated` の文書は列挙しません。`deprecated` の文書を経由する依存は、その先の依存先と比べます。影響範囲の文書がすべて `deprecated` のときは、そう示します
 - 循環依存がある場合、循環を1つの単位として判定します。循環の中の文書は同じステップになり、互いには比べません。それぞれ、循環の全員が持つ循環の外の依存先と比べます。循環の中に起点があれば、全員を基準日時とも比べます。循環の中に `reviewed` でない文書があるあいだは、ほかの文書も `waiting` にします。循環依存は `validate` のエラーです
 - 見直した結果、変更が要らなかった文書は、`verified` を更新すると `reviewed` になります。`generated` は変えないので、下流の文書は古くなりません（[ADR-020](../../.adaptrace/decisions/adr-020-verified-review.md)）
+- 変更要求が届く文書か、それらが `supersedes` で置き換えた文書を `because` とする見直しの依頼（`review_requested`）が残る文書は、`reviewed` になりません。`because` がない依頼と、`because` の文書がもうない依頼も数えます。ほかの文書についての依頼は、その文書の見直しで扱うので数えません。`verified` や `generated` が新しくても同じです。項目を削除すると、依頼は済みます（[ADR-067](../../.adaptrace/decisions/adr-067-review-request-removal.md)）。出力には「a review request left (review_requested)」と示し、JSONでは `requested` が `true` です。`impact` の `needsReview` も、`because` が変更された文書かそれが置き換えた文書の依頼、`because` がない依頼、`because` の文書がもうない依頼が残るときは `true` です
 - `status: draft` の文書は、日時にかかわらず `reviewed` にしません。承認されていないためです（[ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)）。`meeting --write` の下書きなどです。`to review` として「a draft (status: draft)」と示します。JSONでは `draft` が `true` です
 - `status: draft` の文書を待つ文書は、`waiting` のまま残ります。`waiting` の相手をたどって `status: draft` の文書に行き着く文書は、「waits for a draft」と示します。JSONでは `waitsForDraft` が `true` です。その `status: draft` の文書が承認されるか廃止されるまで、見直せません。`status: draft` の文書と、それを待つ文書があるときは、その件数を最後に別の行で示します。JSONでは常に `drafts` と `waitingForDrafts` を返します
 - 終了コードは、すべて `reviewed` なら0、そうでなければ1です。影響範囲が空のときも0です
@@ -657,7 +659,7 @@ adaptrace supersede decisions/adr-0001-sendgrid.md decisions/adr-0002-ses.md
 
 その他の決まりは、次のとおりです。
 
-- 新しい文書のほかは、`generated` を変えません。新しい文書が新しくなるので、もともと新しい文書に依存していた文書も、`stale` に示されることがあります。付け替えた文書は、「To review」に示し、`review_requested` に見直しの依頼を追加します（上の「見直しの依頼」、[ADR-065](../../.adaptrace/decisions/adr-065-review-requested.md)）。`by` は `adaptrace/supersede`、`because` は新しい文書です。`at` は書く日時です。書く日時が今より先なら、今の日時をUTCで書きます。依頼の日時が先になると、今見直しても済まないためです。付け替えた文書に、この依頼の日時以後の `generated.at`（または `timestamp`）か `verified.at` があれば、その1秒後をUTCで書きます。依頼が済んだものと読まれないようにするためです。その日時が今より先なら、修正するよう示して、使い方の誤りにします。同じ理由です。新しい文書と違い、時計のずれの猶予はありません。記録がちょうど今の1秒の中にあるときは、1秒後が先になるので、もう一度実行するよう示して使い方の誤りにします。`stale` は、どのキーで付け替えた文書も、見直すか更新するまで示します。`review_requested` がリストでない文書（値のないキーや `null` を含む）は、修正するよう示して、使い方の誤りにします。同じ新しい文書についての済んでいない依頼がすでにあれば、2つ目は書きません。新しい文書の `generated.at` を進めるときに、新しい文書に済んでいない依頼があれば、使い方の誤りにします。新しい文書の `generated.at` を進めると、見直していないのにその依頼が済んでしまうためです。先に見直して `verified` を追加してください。新しい文書が古い文書から引き継いだ `blocks` の相手は、「Waiting for」に示します。古い判断のための作業かもしれないので、まだ必要かを確認してください。これらの文書は書き換えないので、`stale` には示されません。要らなくなった作業は、見直しの中で `status: deprecated` にしてください
+- 新しい文書のほかは、`generated` を変えません。新しい文書が新しくなるので、もともと新しい文書に依存していた文書も、`stale` に示されることがあります。付け替えた文書は、「To review」に示し、`review_requested` に見直しの依頼を追加します（上の「見直しの依頼」、[ADR-065](../../.adaptrace/decisions/adr-065-review-requested.md)）。`by` は `adaptrace/supersede`、`because` は新しい文書です。`at` は書く日時で、新しい文書に書く日時（`--at`）と同じです。日時では依頼が済んだとみなさないので（[ADR-067](../../.adaptrace/decisions/adr-067-review-request-removal.md)）、付け替えた文書の日時とは比べません。`stale` は、どのキーで付け替えた文書も、依頼の項目を削除するまで示します。`review_requested` がリストでない文書（値のないキーや `null` を含む）は、修正するよう示して、使い方の誤りにします。同じ新しい文書についての依頼がすでにあれば、2つ目は書きません。同じ新しい文書についての依頼とは、`by` が `adaptrace/supersede` で、`because` が新しい文書の項目です。新しい文書に依頼があっても、`generated.at` を進めて依頼が済むことはないので、誤りにしません。新しい文書が古い文書から引き継いだ `blocks` の相手は、「Waiting for」に示します。古い判断のための作業かもしれないので、まだ必要かを確認してください。これらの文書は書き換えないので、`stale` には示されません。要らなくなった作業は、見直しの中で `status: deprecated` にしてください
 - 変更しないキーの行とコメントは、そのまま残します。変更するキーの中のコメントは消えます。新しく追加するキーは、`generated` の直前に置きます。`generated` のすぐ上のコメントは、`generated` の側に残します。キーを削除するとき、そのすぐ上に書いたコメントは残ります。1つの値で書かれたキーは、付け替えた後も1つの値で書きます。行頭のコメントで区切られたリストや、パスでもパスのリストでもない依存関係のキーのように、安全に変更できない文書があれば、使い方の誤りにして、手で修正するよう示します。引用符で囲んだキー（`"depends_on":`）も、これに当たります。フロントマターを読めない文書は確認できないので、「Not checked」に示します
 - 古い文書と新しい文書は、`impact` と同じく、バンドルの中のパスか、今のディレクトリから見たパスで渡します。同じ文書、見つからない文書、`deprecated` の新しい文書、`supersedes`、`depends_on`、`derived_from`、`satisfies`、`blocks` のどれかがパスでもパスのリストでも `null` でもない新しい文書は、使い方の誤り（終了コード2）です
 - 既定では表示するだけです。`--write` を付けると書き込みます。古い文書は最後に書きます。途中で書き込みに失敗しても、古い文書は `deprecated` にならないので、もう一度実行すれば残りを書き込めます。古い文書がまだ `deprecated` でないとき、`blocks` で新しい文書を指している文書は、「Already blocking」に示します。前回の実行で付け替えた文書か、新しい文書のために書いた文書です。前回の実行で付け替えた文書は、見直しの依頼があるので `stale` に示されます
@@ -691,7 +693,7 @@ stdioのMCPサーバーとして起動します（[ADR-012](../../.adaptrace/dec
 | `board` | `adaptrace board --format json` と同じ |
 | `sync_plan` | `adaptrace sync --format json` の計画。書き込まない。Backlog.mdのディレクトリがなければ、エラーを返す |
 | `propose_document` | 新しい文書の案。`path`、`type`、`title`、ほかのキー（`frontmatter`）、本文、`by`（`generated.by` にするactor）を受け取る |
-| `propose_update` | 既存の文書の変更案。`set`（キーを設定）、`unset`（キーを削除）、`body`（本文を置き換え）、`by` を受け取る。指定したキーの行だけを書き換える。`review: true` だけを指定すると、見直して変更が要らなかった記録として、`verified` を今の日時にする案を作る。このとき、`resource` と `sources` のファイルのSHA-256も今の値にする。内容を変える案では、`resources: true` で同じようにする |
+| `propose_update` | 既存の文書の変更案。`set`（キーを設定）、`unset`（キーを削除）、`body`（本文を置き換え）、`by` を受け取る。指定したキーの行だけを書き換える。`review: true` を指定すると、見直して変更が要らなかった記録として、`verified` を今の日時にする案を作る。このとき、`resource` と `sources` のファイルのSHA-256も今の値にする。内容を変える案では、`resources: true` で同じようにする。`review: true` と一緒に指定できるのは、`review_requested` の `set` と `unset` だけで、見直しで済ませる依頼を削除するのに使う（[ADR-067](../../.adaptrace/decisions/adr-067-review-request-removal.md)）。`set` では残す依頼を渡す。今ある項目だけを、1件ずつ渡せる。`review: true` を付けない変更でも同じで、`review_requested` は削除しかできない。読めない項目は、`set` では残す。読めない項目があるときの `unset` は、先に手で修正するよう示して断る。`review: true` を付けずに `review_requested` だけを変える指定も断る |
 
 提案のツールは、次を返します。
 

@@ -838,10 +838,10 @@ test("supersede keeps a comment above generated with generated", async () => {
   );
 });
 
-test("supersede requests a review of each moved document, after its last record", async () => {
+test("supersede requests a review of each moved document, at the time written", async () => {
   const dir = await copy();
-  // account.md was updated after the time written: the request comes just
-  // after that update, so it does not read as reviewed already.
+  // account.md was updated after the time written: the request is still
+  // at the time written, since dates do not settle it (ADR-067).
   const path = join(dir, "tasks/account.md");
   await writeFile(
     path,
@@ -871,15 +871,16 @@ test("supersede requests a review of each moved document, after its last record"
       c.requested,
     ]),
   );
+  // At the time written in the new document (--at), not adjusted.
   expect(requested).toEqual({
     "decisions/sns.md": null,
     "acceptance/mail.md": "2026-11-20T10:00:00+09:00",
-    "tasks/account.md": "2026-11-25T02:00:01Z",
+    "tasks/account.md": "2026-11-20T10:00:00+09:00",
     "tasks/sender.md": "2026-11-20T10:00:00+09:00",
     "decisions/mail.md": null,
   });
   expect(await read(dir, "tasks/account.md")).toContain(
-    "review_requested:\n  - { by: adaptrace/supersede, at: 2026-11-25T02:00:01Z, because: /decisions/sns.md }\n",
+    "review_requested:\n  - { by: adaptrace/supersede, at: 2026-11-20T10:00:00+09:00, because: /decisions/sns.md }\n",
   );
   // The new and the old documents get none.
   for (const p of ["decisions/sns.md", "decisions/mail.md"]) {
@@ -896,7 +897,7 @@ test("supersede requests a review of each moved document, after its last record"
     {
       kind: "review-requested",
       by: "adaptrace/supersede",
-      at: "2026-11-25T02:00:01Z",
+      at: requested["tasks/account.md"],
       because: "/decisions/sns.md",
     },
   ]);

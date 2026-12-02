@@ -5,7 +5,12 @@
 import type { Bundle } from "./bundle";
 import type { Graph } from "./graph";
 import { reviewedAt, type Updated } from "./history";
-import { propagates, reviewSteps } from "./impact";
+import {
+  hasRequestsAbout,
+  propagates,
+  reviewSteps,
+  withReplaced,
+} from "./impact";
 import { DATETIME, writtenNullKeys } from "./schema";
 
 export type ProgressStatus = "reviewed" | "to-review" | "waiting";
@@ -27,6 +32,9 @@ export interface ProgressItem {
   // status: draft (ADR-063): not approved, so not reviewed however new it
   // is, such as a meeting draft that points at the request.
   draft: boolean;
+  // A review request left on it (ADR-067): not reviewed until the entry is
+  // removed, whatever verified says.
+  requested: boolean;
   // waiting, and what it waits for leads, through other waiting documents,
   // to a draft: it cannot be reviewed until the draft is approved or
   // deprecated.
@@ -135,6 +143,7 @@ export function progress(
   };
   const listed = [...reached].filter((p) => !isDeprecated(bundle, p));
   const steps = reviewSteps(graph, [request], listed);
+  const about = withReplaced(bundle, [request, ...reached]);
   const ordered = listed
     .map((path) => ({ path, step: steps.get(path) ?? 1 }))
     .sort((a, b) => a.step - b.step || a.path.localeCompare(b.path));
@@ -204,11 +213,15 @@ export function progress(
       ) {
         newer.unshift(request);
       }
-      const draft = bundle.concepts.get(path)?.frontmatter.status === "draft";
+      const concept = bundle.concepts.get(path);
+      const draft = concept?.frontmatter.status === "draft";
+      // Only requests about the documents this change reaches (or ones they
+      // replace): one about another document is that document's to review.
+      const requested = hasRequestsAbout(bundle, path, about);
       const s: ProgressStatus =
         waitingFor.length > 0
           ? "waiting"
-          : own === null || newer.length > 0 || draft
+          : own === null || newer.length > 0 || draft || requested
             ? "to-review"
             : "reviewed";
       const t = bundle.concepts.get(path)?.frontmatter.title;
@@ -222,6 +235,7 @@ export function progress(
         newer: s === "to-review" ? newer : [],
         waitingFor,
         draft,
+        requested,
         waitsForDraft: false,
       });
     }

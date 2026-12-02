@@ -21,6 +21,8 @@ export interface AssessItem {
   kinds: EdgeKind[];
   updated: Updated | null;
   needsReview: boolean;
+  // A review request about the target is left on it (ADR-067).
+  requested: boolean;
   // The commit that last changed this document, where the target is taken
   // from. Null when that is unknown (no git history, or the target did not
   // exist in it).
@@ -89,6 +91,7 @@ export async function assessContext(
       kinds: [...new Set(kinds)],
       updated: a.updated,
       needsReview: a.needsReview,
+      requested: a.requested,
       baseline: before?.baseline ?? null,
       // Compared without line endings: the blob in git may have LF where the
       // working tree has CRLF (core.autocrlf, eol attributes).

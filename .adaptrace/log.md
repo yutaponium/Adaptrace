@@ -2,6 +2,7 @@
 
 ## 2026-12-02
 
+* **Update**: [ADR-067](/decisions/adr-067-review-request-removal.md)で実装のときに決めるとした、依頼の項目を削除する手段を決めた。新しいコマンドは加えず、MCPの `propose_update` が、`review: true` と一緒に、または内容の変更と一緒に、`review_requested` の `set` と `unset` を受け付ける。`set` では今ある項目だけを残せる
 * **Creation**: 見直しの依頼を、見直した人が項目を削除して済ませる方針を [ADR-067](/decisions/adr-067-review-request-removal.md) として記録した（ADR-065の一部を改めた）
 
 ## 2026-12-01
