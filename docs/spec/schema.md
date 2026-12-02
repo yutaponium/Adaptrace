@@ -691,7 +691,7 @@ stdioのMCPサーバーとして起動します（[ADR-012](../../.adaptrace/dec
 | `board` | `adaptrace board --format json` と同じ |
 | `sync_plan` | `adaptrace sync --format json` の計画。書き込まない。Backlog.mdのディレクトリがなければ、エラーを返す |
 | `propose_document` | 新しい文書の案。`path`、`type`、`title`、ほかのキー（`frontmatter`）、本文、`by`（`generated.by` にするactor）を受け取る |
-| `propose_update` | 既存の文書の変更案。`set`（キーを設定）、`unset`（キーを削除）、`body`（本文を置き換え）、`by` を受け取る。指定したキーの行だけを書き換える。`review: true` を指定すると、見直して変更が要らなかった記録として、`verified` を今の日時にする案を作る。このとき、`resource` と `sources` のファイルのSHA-256も今の値にする。内容を変える案では、`resources: true` で同じようにする `review: true` と一緒に指定できるのは、`review_requested` の `set` と `unset` だけで、見直しで済ませる依頼を削除するのに使う（[ADR-067](../../.adaptrace/decisions/adr-067-review-request-removal.md)）。`set` では残す依頼を渡す。今ある項目だけを、1件ずつ渡せる。読めない項目は残す |
+| `propose_update` | 既存の文書の変更案。`set`（キーを設定）、`unset`（キーを削除）、`body`（本文を置き換え）、`by` を受け取る。指定したキーの行だけを書き換える。`review: true` を指定すると、見直して変更が要らなかった記録として、`verified` を今の日時にする案を作る。このとき、`resource` と `sources` のファイルのSHA-256も今の値にする。内容を変える案では、`resources: true` で同じようにする。`review: true` と一緒に指定できるのは、`review_requested` の `set` と `unset` だけで、見直しで済ませる依頼を削除するのに使う（[ADR-067](../../.adaptrace/decisions/adr-067-review-request-removal.md)）。`set` では残す依頼を渡す。今ある項目だけを、1件ずつ渡せる。読めない項目は残す |
 
 提案のツールは、次を返します。
 
