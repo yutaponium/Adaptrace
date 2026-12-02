@@ -139,7 +139,8 @@ function same(written: unknown, value: string[]): unknown {
 // generated.by stays). The moved documents keep their generated: Adaptrace
 // rewrote them, and nobody has checked their content yet. Each gets a
 // review request instead (ADR-065), which stale lists until its entry is
-// removed after a review (ADR-067), through any key, even after a run that failed part way.
+// removed after a review (ADR-067), through any key, even after a run that
+// failed part way.
 export function planSupersede(
   bundle: Bundle,
   oldPath: string,

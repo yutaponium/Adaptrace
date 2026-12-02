@@ -756,19 +756,28 @@ export function createServer(options: McpOptions): McpServer {
           const key = (e: unknown) => {
             const o = (e ?? {}) as Record<string, unknown>;
             return typeof e === "object" && e !== null && !Array.isArray(e)
-              ? JSON.stringify([o.by, o.at, o.because ?? null])
+              ? JSON.stringify([
+                  o.by,
+                  o.at,
+                  typeof o.because === "string" ? o.because : null,
+                ])
               : null;
           };
           const written = concept?.frontmatter.review_requested;
-          // Each entry there may be kept once.
-          const left = (Array.isArray(written) ? written : []).map(key);
+          // Each entry there may be kept once, and is written back as it
+          // was, not as sent.
+          const remaining = Array.isArray(written) ? [...written] : [];
+          const keys = remaining.map(key);
+          const originals: unknown[] = [];
           const subset =
             Array.isArray(kept) &&
             kept.every((e) => {
               const k = key(e);
-              const n = k === null ? -1 : left.indexOf(k);
+              const n = k === null ? -1 : keys.indexOf(k);
               if (n === -1) return false;
-              left.splice(n, 1);
+              originals.push(remaining[n]);
+              keys.splice(n, 1);
+              remaining.splice(n, 1);
               return true;
             });
           if (!subset) {
@@ -777,7 +786,7 @@ export function createServer(options: McpOptions): McpServer {
             );
           }
           if (kept.length === 0) settleUnset = ["review_requested"];
-          else settleSet = { review_requested: kept };
+          else settleSet = { review_requested: originals };
         }
         const settled =
           Object.keys(settleSet).length > 0 || settleUnset.length > 0

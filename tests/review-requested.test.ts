@@ -473,6 +473,12 @@ test("propose_update with review: true keeps only entries already there", async 
       },
     });
     expect(reordered.isError).not.toBe(true);
+    // Written back as it was, not as sent.
+    expect(
+      JSON.parse(reordered.content[0]?.text ?? "{}").content as string,
+    ).toContain(
+      "  - { by: adaptrace/supersede, at: 2026-11-02T10:00:00+09:00, because: /decisions/new.md }",
+    );
     // Both set and unset are refused.
     const both = await call({
       path: "tasks/a.md",

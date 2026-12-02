@@ -348,8 +348,7 @@ export function stale(
       }
     }
     // Rewritten by Adaptrace, with its review request left (ADR-065,
-    // ADR-067): whatever the
-    // dates and the keys say.
+    // ADR-067): whatever the dates and the keys say.
     for (const r of openReviewRequests(concept)) {
       reasons.push({
         kind: "review-requested",
