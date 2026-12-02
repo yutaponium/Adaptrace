@@ -1464,7 +1464,7 @@ export function formatSupersede(
   });
   if (plan.review.length > 0) {
     lines.push(
-      `To review: written for ${plan.old}, now pointing at ${plan.new}. Each gets review_requested, so stale lists it until the request is removed after a review. Review each, then remove its request with verified or an update, or mark the work no longer needed as deprecated`,
+      `To review: written for ${plan.old}, now pointing at ${plan.new}. Each gets review_requested, so stale lists it until the request is removed after a review. Review each, then remove its review_requested entry (by hand or with propose_update) along with verified or an update, or mark the work no longer needed as deprecated`,
       ...plan.review.map((p) => `  ${p}`),
       "",
     );

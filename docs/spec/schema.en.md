@@ -266,7 +266,7 @@ review_requested:
 - `generated.at` and `verified.at` do not settle a request by their dates. Writing them for another reason leaves the requests as they are
 - While there is a request, `stale` lists the document, one line per request (in JSON, one `review-requested` reason each, so their number is the count of requests), apart from the date comparison and whatever the dependency key. Documents moved through `blocks` are listed too. The reason is a "rewritten by" line; in JSON it is `{ "kind": "review-requested", "by": "<function>", "at": "<datetime>", "because": "<path>" | null }`
 - A change that records a request does not move `generated` forward, since no one has checked the content yet
-- Rewriting `review_requested` with `set` or `unset` drops the comments inside it. When it is written in a way that cannot be rewritten safely, such as a quoted key, the call is refused with a request to fix it by hand
+- Rewriting `review_requested` with `set` or `unset` drops the comments inside it. When it is written in a way that cannot be rewritten safely, such as a quoted key or a comment at column 0 inside the list, the call is refused with a request to fix it by hand
 - The history of settled requests stays in the git history; write it in `log.md` too if needed
 - A request is not a `validate` warning. Listing what to review is the job of `stale`
 

@@ -904,7 +904,7 @@ export function createServer(options: McpOptions): McpServer {
 }
 
 const REQUESTS_NOT_EDITABLE =
-  "review_requested cannot be changed safely in this frontmatter (a quoted key, for example); edit it by hand";
+  "review_requested cannot be changed safely in this frontmatter (a quoted key, or a comment at column 0 inside the list, for example); edit it by hand";
 
 // Whether review_requested reads back from `text` as `kept` (absent when
 // empty), written under one key. Undefined kept: left as it was, checked
@@ -933,7 +933,12 @@ function sameContent(before: string, after: string): boolean {
   if (!a.ok || !b.ok) return false;
   // Also the SHA-256 records: hashing the files is no content change.
   const strip = (fm: Record<string, unknown> | null) => {
-    const rest = withoutKeys(fm ?? {}, [...SETTLE_ONLY, "resource_sha256"]);
+    // verified too: a review that changed nothing is review: true.
+    const rest = withoutKeys(fm ?? {}, [
+      ...SETTLE_ONLY,
+      "resource_sha256",
+      "verified",
+    ]);
     if (Array.isArray(rest.sources)) {
       rest.sources = rest.sources.map((e) =>
         e !== null && typeof e === "object" && !Array.isArray(e)
