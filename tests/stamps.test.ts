@@ -347,3 +347,38 @@ test("supersede puts a new modified before a new generated", async () => {
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("supersede --at in the past does not move a later modified back", async () => {
+  const { run } = await import("../src/cli");
+  const later = "{ by: human:sato, at: 2026-11-20T10:00:00+09:00 }";
+  const dir = await bundle({
+    "decisions/old.md": `---\ntype: Decision\ntitle: Old\nmodified: ${later}\ngenerated: { by: human:sato, at: 2026-11-01T10:00:00+09:00 }\n---\n\n# Old\n`,
+    "decisions/new.md":
+      "---\ntype: Decision\ntitle: New\ngenerated: { by: human:sato, at: 2026-11-01T10:00:00+09:00 }\n---\n\n# New\n",
+  });
+  try {
+    const { spyOn } = await import("bun:test");
+    spyOn(console, "log").mockImplementation(() => {});
+    await run([
+      "supersede",
+      "decisions/old.md",
+      "decisions/new.md",
+      "--bundle",
+      dir,
+      "--at",
+      "2026-11-05T10:00:00+09:00",
+      "--write",
+    ]);
+    const old = await Bun.file(join(dir, "decisions/old.md")).text();
+    expect(old).toContain("status: deprecated");
+    expect(old).toMatch(
+      /\nmodified: \{ by: [^,]+, at: 2026-11-20T10:00:00\+09:00 \}\n/,
+    );
+    const added = await Bun.file(join(dir, "decisions/new.md")).text();
+    expect(added).toMatch(
+      /\nmodified: \{ by: [^,]+, at: 2026-11-05T10:00:00\+09:00 \}\n/,
+    );
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

@@ -54,15 +54,21 @@ function readable(value: unknown): value is string {
   );
 }
 
-// The later of `base` (the content's date) and the latest verified entry
-// with a non-empty by and a readable at.
+// The latest of `base` (the content's date) and the verified and
+// review_requested entries with a non-empty by and a readable at.
 function lastChange(
   fm: Record<string, unknown>,
   base: { by: string; at: string },
 ): { by: string; at: string } {
   let last = { ...base };
+  // Reviews, and rewrites by Adaptrace waiting for one (ADR-065): both
+  // changed the document after its content.
   const v = fm.verified;
-  for (const entry of Array.isArray(v) ? v : [v]) {
+  const r = fm.review_requested;
+  for (const entry of [
+    ...(Array.isArray(v) ? v : [v]),
+    ...(Array.isArray(r) ? r : []),
+  ]) {
     if (entry === null || typeof entry !== "object") continue;
     const { by, at } = entry as Record<string, unknown>;
     if (typeof by !== "string" || by.trim() === "" || !readable(at)) continue;

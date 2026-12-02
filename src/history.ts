@@ -149,7 +149,8 @@ export function firstGitDates(root: string): GitDates {
     ".",
   ]);
   if (output === null) return dates;
-  // Newest first: the last one seen is the first commit.
+  // Newest first: the first one seen is the add the file there now comes
+  // from (a path used again after a delete is dated from its last add).
   for (const entry of output.split("\0")) {
     const [header, ...files] = entry.split("\n");
     const raw = header?.trim() ?? "";
@@ -157,7 +158,7 @@ export function firstGitDates(root: string): GitDates {
     if (!at) continue;
     for (const file of files) {
       const path = file.trim();
-      if (path !== "") dates.set(path, { at, raw });
+      if (path !== "" && !dates.has(path)) dates.set(path, { at, raw });
     }
   }
   return dates;

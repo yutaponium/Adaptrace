@@ -615,3 +615,27 @@ test("blank lines around the body are no body change for stale-generated", async
     await rm(r.dir, { recursive: true, force: true });
   }
 });
+
+test("migrate-dates dates a path used again from its last add, and takes modified from a later request", async () => {
+  const r = await repo();
+  try {
+    await r.write("req/a.md", DOC(GENERATED, "first"));
+    r.commit("2026-03-01T09:00:00+09:00");
+    await rm(join(r.bundle, "req/a.md"));
+    r.commit("2026-04-01T09:00:00+09:00");
+    await r.write(
+      "req/a.md",
+      DOC(
+        `${GENERATED}review_requested:\n  - { by: adaptrace/supersede, at: 2026-11-20T09:00:00+09:00, because: /decisions/new.md }\n`,
+        "second",
+      ),
+    );
+    r.commit("2026-10-15T09:00:00+09:00");
+    const plan = migrateDates(await loadBundle(r.bundle));
+    expect(plan.changes.map((c) => [c.path, c.created, c.modified])).toEqual([
+      ["req/a.md", "2026-10-15T09:00:00+09:00", "2026-11-20T09:00:00+09:00"],
+    ]);
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});

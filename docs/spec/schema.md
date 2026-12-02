@@ -256,8 +256,8 @@ gitのコミットの日時は使いません。コミットするまで決ま�
 gitの日時で最終更新を補っていたバンドルを、一度だけ移行します。あわせて、`created` と `modified` のない文書に、2つのキーを書きます（[ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)）。
 
 - `missing-generated` の文書に、その文書を最後に変えたコミットのauthor dateで、`generated: { by: process:git, at }` を書きます
-- `modified` のない文書には、`generated` と同じ `by` と `at` を書きます。それより新しい `verified` の項目があれば、最も新しい項目の `by` と `at` を書きます。見直しも、何かを変えたことに当たるためです（[ADR-068](../../.adaptrace/decisions/adr-068-dates-and-wording-review.md)）
-- `created` のない文書には、その文書を追加したコミットのauthor dateで、`created: { by: process:git, at }` を書きます。名前を変えた文書は、名前を変えたコミットの日時になります。そのコミットが `generated.at` より後なら、`generated` と同じ値にします。コミットのない文書も、`generated` と同じ値にします。マージのコミットの中でだけ追加した文書は、追加したコミットが見つからないので、`generated` と同じ値になります。削除した後に同じパスで作り直した文書は、最初に追加したコミットの日時になります。必要なら手で修正してください
+- `modified` のない文書には、`generated` と同じ `by` と `at` を書きます。それより新しい `verified` か `review_requested` の項目があれば、最も新しい項目の `by` と `at` を書きます。見直しと、Adaptraceによる書き換えも、何かを変えたことに当たるためです（[ADR-068](../../.adaptrace/decisions/adr-068-dates-and-wording-review.md)）
+- `created` のない文書には、その文書を追加したコミットのauthor dateで、`created: { by: process:git, at }` を書きます。名前を変えた文書は、名前を変えたコミットの日時になります。そのコミットが `generated.at` より後なら、`generated` と同じ値にします。コミットのない文書も、`generated` と同じ値にします。マージのコミットの中でだけ追加した文書は、追加したコミットが見つからないので、`generated` と同じ値になります。削除した後に同じパスで作り直した文書は、最後に追加したコミットの日時になります
 - `created` と `modified` は、`generated` の直前に置きます。`null` と書いたキーや、形の正しくない値は書き換えません。形の正しくない値は、`validate` が示します
 - `generated` がなく古い `timestamp` だけがある文書は、`by` を写せないので、書き換えずに別に示します。`generated` を手で書いてください
 - 既定では差分を示すだけです。`--write` を付けると書き込みます。`--format json` の `documents` は、文書ごとの `path`、書く日時（`at`、`created`、`modified`。書かないキーは `null`）、`written` です。`timestamp` だけの文書は `timestampOnly` に、日時の読めない文書は `unreadable` に返します
@@ -265,7 +265,7 @@ gitの日時で最終更新を補っていたバンドルを、一度だけ移�
 - `generated` に `by` だけがあり `at` がない文書は、`by` を残して日時を書きます。`generated` の日時が読めない文書（`at` の形式が違うなど）と、`by` が空の文書は、書き換えず、別に示します。手で修正してください
 - `verified` だけがある文書も、最後のコミットの日時を書きます。コミットのない文書だけは、最も古い `verified.at` を書きます。どちらも、これまで最終更新にしていた日時です
 - `generated` のほかの項目は残します
-- 浅いcloneでは実行しません。どのファイルも同じコミットの日時になるためです。gitのリポジトリの外では、`generated` のない文書があれば実行しません。すべての文書に `generated` があれば、コミットのない文書と同じく、`created` を `generated` と同じ値にします。`modified` は、ほかの場合と同じく、`generated` か、それより新しい `verified` の最新の項目です
+- 浅いcloneでは実行しません。どのファイルも同じコミットの日時になるためです。gitのリポジトリの外では、`generated` のない文書があれば実行しません。すべての文書に `generated` があれば、コミットのない文書と同じく、`created` を `generated` と同じ値にします。`modified` は、ほかの場合と同じく、`generated` か、それより新しい `verified` や `review_requested` の最新の項目です
 - 終了コードは、実行を断ったときと、書き込みに失敗した文書があったときに1、それ以外は0です
 - `--format` は `text`（既定）と `json` です
 
@@ -715,7 +715,7 @@ adaptrace supersede decisions/adr-0001-sendgrid.md decisions/adr-0002-ses.md
 
 その他の決まりは、次のとおりです。
 
-- 書き換える文書には、どれも `modified` を書きます。`by` は `--by` の値（既定は `adaptrace/<バージョン>`）、`at` は新しい文書に書く日時と同じです（[ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)）
+- 書き換える文書には、どれも `modified` を書きます。`by` は `--by` の値（既定は `adaptrace/<バージョン>`）、`at` は新しい文書に書く日時と同じです。その文書の今の `modified.at` の方が新しいときは、その日時を残します。過去の `--at` で、最後の変更の日時を戻さないためです（[ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)）
 - 新しい文書のほかは、`generated` を変えません。新しい文書が新しくなるので、もともと新しい文書に依存していた文書も、`stale` に示されることがあります。付け替えた文書は、「To review」に示し、`review_requested` に見直しの依頼を追加します（上の「見直しの依頼」、[ADR-065](../../.adaptrace/decisions/adr-065-review-requested.md)）。`by` は `adaptrace/supersede`、`because` は新しい文書です。`at` は書く日時で、新しい文書に書く日時（`--at`）と同じです。日時では依頼が済んだとみなさないので（[ADR-067](../../.adaptrace/decisions/adr-067-review-request-removal.md)）、付け替えた文書の日時とは比べません。`stale` は、どのキーで付け替えた文書も、依頼の項目を削除するまで示します。`review_requested` がリストでない文書（値のないキーや `null` を含む）は、修正するよう示して、使い方の誤りにします。同じ新しい文書についての依頼がすでにあれば、2つ目は書きません。同じ新しい文書についての依頼とは、`by` が `adaptrace/supersede` で、`because` が新しい文書の項目です。新しい文書に依頼があっても、`generated.at` を進めて依頼が済むことはないので、誤りにしません。新しい文書が古い文書から引き継いだ `blocks` の相手は、「Waiting for」に示します。古い判断のための作業かもしれないので、まだ必要かを確認してください。これらの文書は書き換えないので、`stale` には示されません。要らなくなった作業は、見直しの中で `status: deprecated` にしてください
 - 変更しないキーの行とコメントは、そのまま残します。変更するキーの中のコメントは消えます。新しく追加するキーは、`generated` の直前に置きます。`generated` のすぐ上のコメントは、`generated` の側に残します。キーを削除するとき、そのすぐ上に書いたコメントは残ります。1つの値で書かれたキーは、付け替えた後も1つの値で書きます。行頭のコメントで区切られたリストや、パスでもパスのリストでもない依存関係のキーのように、安全に変更できない文書があれば、使い方の誤りにして、手で修正するよう示します。引用符で囲んだキー（`"depends_on":`）も、これに当たります。フロントマターを読めない文書は確認できないので、「Not checked」に示します
 - 古い文書と新しい文書は、`impact` と同じく、バンドルの中のパスか、今のディレクトリから見たパスで渡します。同じ文書、見つからない文書、`deprecated` の新しい文書、`supersedes`、`depends_on`、`derived_from`、`satisfies`、`blocks` のどれかがパスでもパスのリストでも `null` でもない新しい文書は、使い方の誤り（終了コード2）です

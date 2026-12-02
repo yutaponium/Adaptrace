@@ -226,8 +226,21 @@ export function planSupersede(
     }
   }
   const newValue = `/${newPath}`;
-  // Every document written gets this modified (ADR-063).
+  // Every document written gets this modified (ADR-063), or keeps its own
+  // when that is later: an --at in the past does not move it back.
   const modified = { by: stamp.by, at };
+  const modifiedFor = (fm: Record<string, unknown>) => {
+    const m = fm.modified as Record<string, unknown> | null | undefined;
+    const was =
+      m !== null && typeof m === "object" && typeof m.at === "string"
+        ? new Date(m.at).getTime()
+        : Number.NaN;
+    return Number.isNaN(was) ||
+      !/^\d{4}-\d{2}-\d{2}T/.test(String(m?.at)) ||
+      was <= new Date(at).getTime()
+      ? modified
+      : { ...modified, at: String(m?.at) };
+  };
   const changes: SupersedeChange[] = [];
   const review: string[] = [];
   const requests: string[] = [];
@@ -382,7 +395,7 @@ export function planSupersede(
     const requestAdded = open === undefined;
     const before = read(doc.path);
     // modified: any change moves it (ADR-063); generated stays.
-    const edited = edit(before, { ...set, modified });
+    const edited = edit(before, { ...set, modified: modifiedFor(fm) });
     const text =
       edited === null || open !== undefined
         ? edited
@@ -444,7 +457,7 @@ export function planSupersede(
     const text =
       unmodified === null || unmodified === before
         ? unmodified
-        : edit(before, withModifiedFirst(set, modified), unset);
+        : edit(before, withModifiedFirst(set, modifiedFor(fm)), unset);
     if (text === null) unsafe.unshift(newPath);
     // Nothing to change in it after all (the same time, nothing taken over).
     else if (text !== before) {
@@ -469,7 +482,10 @@ export function planSupersede(
   // leaves it live, and running again finishes the job.
   if (deprecating) {
     const before = read(oldPath);
-    const text = edit(before, { status: "deprecated", modified });
+    const text = edit(before, {
+      status: "deprecated",
+      modified: modifiedFor(oldDoc.frontmatter),
+    });
     if (text === null) unsafe.push(oldPath);
     changes.push({
       path: oldPath,
