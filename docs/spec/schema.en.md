@@ -756,7 +756,7 @@ The proposal tools return the following.
 - `written: false`
 - `missingRecommended` (`propose_document` only): the recommended keys of its type that the new document lacks (see "Recommended keys" below)
 
-A proposal sets `modified` to `{ by, at: now }`. `propose_document` gives `created` and `generated` the same value. `propose_update` sets `generated` to `{ by, at: now }` and deletes the old `timestamp` only when the content changes ("Content changes" above). `created`, `generated` and `modified` given in `set` or `unset` are not used. `created` is the record of creation, so a change does not rewrite it. With `review: true`, it leaves `generated` as it is and sets `verified` to `{ by, at: now }`.
+A proposal sets `modified` to `{ by, at: now }`. `propose_document` gives `created` and `generated` the same value. `propose_update` sets `generated` to `{ by, at: now }` and deletes the old `timestamp` only when the content changes ("Content changes" above). `created`, `generated`, `modified` and `timestamp` given in `set` or `unset` are not used. `created` is the record of creation, so a change does not rewrite it. `timestamp` is deleted only when `generated` is written, so the date of the content is not lost. A request with nothing else to change is refused. With `review: true`, it leaves `generated` as it is and sets `verified` to `{ by, at: now }`.
 `type` cannot be deleted, and only a non-empty string is accepted.
 In `propose_document`, `frontmatter` cannot override `type`, `title`, `created`, `modified` or `generated`.
 Reserved files (`index.md`, `log.md`) and paths outside the bundle are not accepted.

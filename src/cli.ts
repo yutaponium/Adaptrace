@@ -117,7 +117,8 @@ Commands:
   migrate-dates [bundle]
                       Once, for a bundle dated by git: write each undated document's last
                       commit date into generated, and created (its first commit) and
-                      modified (as generated) where missing (shows the plan; --write applies)
+                      modified (generated, or a later review) where missing (shows the plan;
+                      --write applies)
   graph [bundle]      Print the dependency graph
   impact <document>   List documents to review when <document> changes
   assess <document>   Show what changed for each direct dependent of <document>;
@@ -873,7 +874,7 @@ export async function run(args: string[]): Promise<number> {
           lines.push("No document gets a date written.");
         } else {
           lines.push(
-            `${plan.changes.length} ${plan.changes.length === 1 ? "document gets" : "documents get"} dates${values.write ? "" : " (not written; --write writes them)"}: generated, the date its last update was taken from until now; created, its first commit; modified, as generated:`,
+            `${plan.changes.length} ${plan.changes.length === 1 ? "document gets" : "documents get"} dates${values.write ? "" : " (not written; --write writes them)"}: generated, the date its last update was taken from until now; created, its first commit unless later than generated; modified, the later of generated and the last review in verified:`,
             "",
           );
           for (const p of set.proposals) {

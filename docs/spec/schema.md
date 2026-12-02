@@ -761,7 +761,7 @@ stdioのMCPサーバーとして起動します（[ADR-012](../../.adaptrace/dec
 - `written: false`
 - `missingRecommended`（`propose_document` だけ）：その型の推奨キーのうち、新しい文書にないもの（下の「推奨キー」）
 
-提案では、`modified` を `{ by, at: 今 }` にします。`propose_document` では、`created` と `generated` も同じ値にします。`propose_update` では、内容が変わったときだけ `generated` を `{ by, at: 今 }` にし、古い `timestamp` を削除します（上の「内容の変更」）。`set` や `unset` で渡した `created`、`generated`、`modified` は使いません。`created` は作成の記録なので、変更では書き換えません。`review: true` のときは、`generated` を変えずに `verified` を `{ by, at: 今 }` にします。
+提案では、`modified` を `{ by, at: 今 }` にします。`propose_document` では、`created` と `generated` も同じ値にします。`propose_update` では、内容が変わったときだけ `generated` を `{ by, at: 今 }` にし、古い `timestamp` を削除します（上の「内容の変更」）。`set` や `unset` で渡した `created`、`generated`、`modified`、`timestamp` は使いません。`created` は作成の記録なので、変更では書き換えません。`timestamp` は、`generated` を書くときだけ削除します。内容の日時を失わないためです。これらのキーのほかに変えるものがない指定は、断ります。`review: true` のときは、`generated` を変えずに `verified` を `{ by, at: 今 }` にします。
 `type` は削除できず、空でない文字列だけを受け付けます。
 `propose_document` の `frontmatter` で、`type`、`title`、`created`、`modified`、`generated` を上書きすることはできません。
 予約ファイル（`index.md`、`log.md`）と、バンドルの外のパスは受け付けません。

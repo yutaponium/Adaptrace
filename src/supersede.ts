@@ -124,6 +124,21 @@ function edit(
   return unset.every((k) => fm[k] === undefined) ? text : null;
 }
 
+// `set` with modified added just before generated, so a generated new to
+// the file comes after it, as new documents have them.
+function withModifiedFirst(
+  set: Record<string, unknown>,
+  modified: { by: string; at: string },
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(set)) {
+    if (k === "generated") out.modified = modified;
+    out[k] = v;
+  }
+  if (!("modified" in out)) out.modified = modified;
+  return out;
+}
+
 function same(written: unknown, value: string[]): unknown {
   // A single value stays a scalar if it was written as one, or is new.
   const scalar =
@@ -429,7 +444,7 @@ export function planSupersede(
     const text =
       unmodified === null || unmodified === before
         ? unmodified
-        : edit(before, { ...set, modified }, unset);
+        : edit(before, withModifiedFirst(set, modified), unset);
     if (text === null) unsafe.unshift(newPath);
     // Nothing to change in it after all (the same time, nothing taken over).
     else if (text !== before) {

@@ -621,10 +621,14 @@ test("propose_update refuses only an edit that changes nothing but the requests"
       (await client.callTool({ name: "propose_update", arguments: args })) as {
         isError?: boolean;
       };
-    // No requests named: an edit of timestamp alone goes as before.
+    // No requests named: an ordinary edit goes as before. timestamp alone
+    // is no edit: generated replaces it only with a content change.
+    expect(
+      (await call({ path: "tasks/t.md", set: { state: "done" } })).isError,
+    ).not.toBe(true);
     expect(
       (await call({ path: "tasks/t.md", unset: ["timestamp"] })).isError,
-    ).not.toBe(true);
+    ).toBe(true);
     // An unchanged title does not make it a content change.
     expect(
       (

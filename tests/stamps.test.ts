@@ -119,10 +119,28 @@ test("propose_update moves generated only when the content changes, and modified
     });
     expect(given.content).toContain(GEN);
     expect(given.content).toMatch(modified);
-    // A timestamp stays when the content does not change.
-    const legacy = await update({ path: "tasks/t.md", set: { state: "done" } });
+    // A timestamp stays when the content does not change, even when asked
+    // to go: it is the only date of the content.
+    const legacy = await update({
+      path: "tasks/t.md",
+      set: { state: "done" },
+      unset: ["timestamp"],
+    });
     expect(legacy.content).toContain("timestamp: 2026-11-01T10:00:00+09:00");
     expect(legacy.content).not.toContain("generated:");
+    // Only the dates: nothing to change.
+    for (const args of [
+      { set: { generated: { by: "y", at: "2027-01-01T00:00:00Z" } } },
+      {
+        set: { created: { by: "y", at: "2027-01-01T00:00:00Z" } },
+        resources: true,
+      },
+      { unset: ["modified"] },
+    ]) {
+      expect((await update({ path: "tasks/a.md", ...args })).isError).toBe(
+        true,
+      );
+    }
     // The body, the title, a dependency key, sources: generated moves.
     for (const args of [
       { body: "\n# A\n\nnew text\n" },
@@ -297,6 +315,30 @@ test("validate checks the form of created and modified", async () => {
       "tasks/no-at.md invalid-created",
       "tasks/text.md invalid-created",
     ]);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("supersede puts a new modified before a new generated", async () => {
+  const { run } = await import("../src/cli");
+  const dir = await bundle({
+    "decisions/old.md": "---\ntype: Decision\ntitle: Old\n---\n\n# Old\n",
+    "decisions/new.md": "---\ntype: Decision\ntitle: New\n---\n\n# New\n",
+  });
+  try {
+    const { spyOn } = await import("bun:test");
+    spyOn(console, "log").mockImplementation(() => {});
+    await run([
+      "supersede",
+      "decisions/old.md",
+      "decisions/new.md",
+      "--bundle",
+      dir,
+      "--write",
+    ]);
+    const text = await Bun.file(join(dir, "decisions/new.md")).text();
+    expect(text).toMatch(/\nmodified: [^\n]+\ngenerated: [^\n]+\n---/);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

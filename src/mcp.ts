@@ -687,7 +687,7 @@ export function createServer(options: McpOptions): McpServer {
     {
       title: "Propose a change to a document",
       description:
-        "Draft a change to an existing document: set or remove frontmatter keys and/or replace the body. modified is set to now; generated is set to now only when the content changes: the body, title, a dependency key or sources (ADR-063), not state, owner or tags alone. created, generated and modified in set or unset are ignored. With review: true, record a review that needed no change of meaning instead: an entry for now is added to verified and generated stays; with it, set or unset may only touch review_requested, to remove the review requests this review settles, and body may fix the wording. With or without review, set of review_requested only keeps entries there now (entries stale cannot read stay; unset is refused while there are any), and an edit that removes requests without changing the content is refused: use review: true (ADR-067: a request stays until its entry is removed; dates do not settle it). Either way, the SHA-256 of the local files named in resource and sources (resource_sha256, sources[].sha256) is set to what they are now with review: true, or with resources: true for an edit. Returns the new content, a diff and the validate issues. Nothing is written.",
+        "Draft a change to an existing document: set or remove frontmatter keys and/or replace the body. modified is set to now; generated is set to now only when the content changes: the body, title, a dependency key or sources (ADR-063), not state, owner or tags alone. created, generated, modified and timestamp in set or unset are ignored (timestamp goes when generated is written), and an edit left with nothing else is refused. With review: true, record a review that needed no change of meaning instead: an entry for now is added to verified and generated stays; with it, set or unset may only touch review_requested, to remove the review requests this review settles, and body may fix the wording. With or without review, set of review_requested only keeps entries there now (entries stale cannot read stay; unset is refused while there are any), and an edit that removes requests without changing the content is refused: use review: true (ADR-067: a request stays until its entry is removed; dates do not settle it). Either way, the SHA-256 of the local files named in resource and sources (resource_sha256, sources[].sha256) is set to what they are now with review: true, or with resources: true for an edit. Returns the new content, a diff and the validate issues. Nothing is written.",
       inputSchema: {
         path: z.string(),
         set: z.record(z.string(), z.unknown()).optional(),
@@ -829,16 +829,23 @@ export function createServer(options: McpOptions): McpServer {
           else set.review_requested = settling.kept;
         }
       }
-      // resources alone would set generated to now with no edit: a review
-      // records the files' SHA-256 without that.
+      // The dates are Adaptrace's to set (ADR-063): created is the
+      // creation record, which no edit rewrites, and timestamp goes only
+      // when generated replaces it.
+      const managed = ["created", "generated", "modified", "timestamp"];
+      set = withoutKeys(set ?? {}, managed);
+      unset = (unset ?? []).filter((k) => !managed.includes(k));
+      // Nothing left to change: resources alone records the files' SHA-256
+      // with a review instead.
       if (
-        resources &&
-        Object.keys(set ?? {}).length === 0 &&
-        (unset?.length ?? 0) === 0 &&
+        Object.keys(set).length === 0 &&
+        unset.length === 0 &&
         body === undefined
       ) {
         return fail(
-          "resources records the files' sha256 along with an edit; to record them without one, use review: true",
+          resources
+            ? "resources records the files' sha256 along with an edit; to record them without one, use review: true"
+            : "nothing to change: created, modified, generated and timestamp are set by Adaptrace; give the keys or the body to change",
         );
       }
       // With resources: hash the files as the edit leaves the frontmatter,
@@ -877,16 +884,10 @@ export function createServer(options: McpOptions): McpServer {
         (top === undefined || !resources || fileSha256(top.file) === null)
           ? ["resource_sha256"]
           : [];
-      // The dates are Adaptrace's to set (ADR-063): created is the
-      // creation record, which no edit rewrites.
-      const managed = ["created", "generated", "modified"];
       const rewritten = editFrontmatter(
         before,
-        {
-          ...withoutKeys(set ?? {}, [...managed, ...leftover]),
-          ...record,
-        },
-        [...(unset ?? []).filter((k) => !managed.includes(k)), ...leftover],
+        { ...withoutKeys(set, leftover), ...record },
+        [...unset, ...leftover],
         body,
       );
       // generated moves only when the content changed: the body, title, a
