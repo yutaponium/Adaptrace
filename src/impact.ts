@@ -1,6 +1,12 @@
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import type { Bundle } from "./bundle";
-import { conceptAt, type Edge, type EdgeKind, type Graph } from "./graph";
+import {
+  conceptAt,
+  dependencyTargets,
+  type Edge,
+  type EdgeKind,
+  type Graph,
+} from "./graph";
 import { openReviewRequests, reviewedAt, type Updated } from "./history";
 import { resolvePath } from "./links";
 import type { ResourceState } from "./resource";
@@ -177,10 +183,29 @@ export function findConcept(bundle: Bundle, arg: string): string | null {
   return conceptAt(bundle, onDisk);
 }
 
-// Whether a document has a review request left (ADR-067).
-function hasRequests(bundle: Bundle, path: string): boolean {
+// Whether a document has a review request left (ADR-067) because of
+// `target`, or of a document `target` supersedes: one about another
+// document is that document's to review.
+function hasRequests(bundle: Bundle, path: string, target: string): boolean {
   const c = bundle.concepts.get(path);
-  return c !== undefined && openReviewRequests(c).length > 0;
+  if (c === undefined) return false;
+  const replaced = new Set(
+    (
+      dependencyTargets(bundle.concepts.get(target)?.frontmatter.supersedes) ??
+      []
+    )
+      .map((v) => {
+        const r = resolvePath(v, target);
+        return r === null ? null : conceptAt(bundle, r);
+      })
+      .filter((p): p is string => p !== null),
+  );
+  return openReviewRequests(c).some((r) => {
+    if (r.because === null) return false;
+    const resolved = resolvePath(r.because, path);
+    const at = resolved === null ? null : conceptAt(bundle, resolved);
+    return at === target || (at !== null && replaced.has(at));
+  });
 }
 
 // Documents that may need review when `target` changes: everything that
@@ -217,7 +242,7 @@ export function impact(
             own === null ||
             targetUpdated === null ||
             reviewedAt(own) < targetUpdated.at ||
-            hasRequests(bundle, edge.from),
+            hasRequests(bundle, edge.from, target),
         });
       }
     }

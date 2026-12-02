@@ -650,3 +650,49 @@ test("propose_update refuses only an edit that changes nothing but the requests"
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("an unchanged body is no content change, and impact counts only requests about the target", async () => {
+  const { createServer } = await import("../src/mcp");
+  const { Client } = await import("@modelcontextprotocol/sdk/client/index.js");
+  const { InMemoryTransport } = await import(
+    "@modelcontextprotocol/sdk/inMemory.js"
+  );
+  const later =
+    "generated: { by: human:sato, at: 2026-11-10T10:00:00+09:00 }\n";
+  const dir = await bundle({
+    "decisions/new.md": `---\ntype: Decision\ntitle: New\n${GEN}---\n\n# New\n`,
+    "decisions/other.md": `---\ntype: Decision\ntitle: Other\n${GEN}---\n\n# Other\n`,
+    // Newer than both decisions; a request about other.md only.
+    "tasks/a.md": DOC(
+      `depends_on:\n  - /decisions/new.md\n  - /decisions/other.md\n${later}review_requested:\n  - { by: adaptrace/supersede, at: 2026-11-02T10:00:00+09:00, because: /decisions/other.md }\n`,
+    ),
+  });
+  try {
+    const server = createServer({ bundle: dir, backlog: join(dir, "backlog") });
+    const client = new Client({ name: "test", version: "0" });
+    const [x, y] = InMemoryTransport.createLinkedPair();
+    await Promise.all([server.connect(x), client.connect(y)]);
+    const r = (await client.callTool({
+      name: "propose_update",
+      arguments: {
+        path: "tasks/a.md",
+        body: "\n# A\n\ntext\n",
+        unset: ["review_requested"],
+      },
+    })) as { isError?: boolean };
+    expect(r.isError).toBe(true);
+    await client.close();
+    const log = spyOn(console, "log").mockImplementation(() => {});
+    const need = async (target: string) => {
+      log.mockClear();
+      await run(["impact", target, "--bundle", dir, "--format", "json"]);
+      const out = JSON.parse(String(log.mock.calls[0]?.[0]));
+      return out.affected.find((i: { path: string }) => i.path === "tasks/a.md")
+        ?.needsReview;
+    };
+    expect(await need("decisions/new.md")).toBe(false);
+    expect(await need("decisions/other.md")).toBe(true);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

@@ -236,7 +236,7 @@ export function createServer(options: McpOptions): McpServer {
     {
       title: "Impact of a change",
       description:
-        "Documents to review when the given document changes, direct and indirect, with 'needsReview' for those older than it. Review them by ascending 'step' (upstream first), so each is reviewed once, after what it depends on.",
+        "Documents to review when the given document changes, direct and indirect, with 'needsReview' for those older than it, or with a review request left whose because is the given document or one it supersedes (ADR-067). Review them by ascending 'step' (upstream first), so each is reviewed once, after what it depends on.",
       inputSchema: { document: z.string() },
       annotations: READ_ONLY,
     },
@@ -759,7 +759,12 @@ export function createServer(options: McpOptions): McpServer {
           unset,
         );
         if ("error" in settling) return fail(settling.error);
-        if (settling.kept !== undefined) {
+        const current = concept?.frontmatter.review_requested;
+        const removes =
+          settling.kept !== undefined &&
+          settling.kept.length !==
+            (Array.isArray(current) ? current.length : 0);
+        if (settling.kept !== undefined && removes) {
           if (settling.kept.length === 0) settleUnset = ["review_requested"];
           else settleSet = { review_requested: settling.kept };
         }
@@ -781,40 +786,36 @@ export function createServer(options: McpOptions): McpServer {
             : reviewed;
         return proposeIfReadable(bundle, found, before, text);
       }
-      // Settling requests with an edit: only removals, as with review. An
-      // edit that changes nothing else would move generated for no content
-      // change: that is review: true.
-      // A key counts as changed only when its value does.
-      const fmNow = concept?.frontmatter ?? {};
-      const changes =
-        body !== undefined ||
-        Object.entries(set ?? {}).some(
-          ([k, v]) =>
-            !SETTLE_ONLY.includes(k) && canonical(v) !== canonical(fmNow[k]),
-        ) ||
-        (unset ?? []).some((k) => !SETTLE_ONLY.includes(k) && k in fmNow);
-      const touchesRequests =
-        (set !== undefined && "review_requested" in set) ||
-        (unset?.includes("review_requested") ?? false);
-      if (touchesRequests && !changes) {
-        return fail(
-          "changing only review_requested is no content change: use review: true with it",
-        );
-      }
-      {
-        const settling = settleRequests(
-          concept?.frontmatter.review_requested,
-          set,
-          unset,
-        );
-        if ("error" in settling) return fail(settling.error);
-        if (settling.kept !== undefined) {
-          set = { ...(set ?? {}) };
-          delete set.review_requested;
-          unset = (unset ?? []).filter((k) => k !== "review_requested");
-          if (settling.kept.length === 0) unset.push("review_requested");
-          else set.review_requested = settling.kept;
+      // Settling requests with an edit: only removals, as with review.
+      const settling = settleRequests(
+        concept?.frontmatter.review_requested,
+        set,
+        unset,
+      );
+      if ("error" in settling) return fail(settling.error);
+      // An edit that changes nothing else would move generated for no
+      // content change: that is review: true. A key or the body counts as
+      // changed only when its value does.
+      if (settling.kept !== undefined) {
+        const fmNow = concept?.frontmatter ?? {};
+        const now = parseDocument(before);
+        const changes =
+          (body !== undefined && (!now.ok || now.body !== body)) ||
+          Object.entries(set ?? {}).some(
+            ([k, v]) =>
+              !SETTLE_ONLY.includes(k) && canonical(v) !== canonical(fmNow[k]),
+          ) ||
+          (unset ?? []).some((k) => !SETTLE_ONLY.includes(k) && k in fmNow);
+        if (!changes) {
+          return fail(
+            "changing only review_requested is no content change: use review: true with it",
+          );
         }
+        set = { ...(set ?? {}) };
+        delete set.review_requested;
+        unset = (unset ?? []).filter((k) => k !== "review_requested");
+        if (settling.kept.length === 0) unset.push("review_requested");
+        else set.review_requested = settling.kept;
       }
       // resources alone would set generated to now with no edit: a review
       // records the files' SHA-256 without that.
