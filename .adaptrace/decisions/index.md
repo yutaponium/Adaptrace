@@ -66,3 +66,4 @@
 * [ADR-064](adr-064-content-hash.md) - 内容のハッシュを記録し、更新漏れの検出をgitに頼らないようにする
 * [ADR-065](adr-065-review-requested.md) - Adaptraceが自動で書き換えた文書は、見直しの依頼をフロントマターに記録する
 * [ADR-066](adr-066-review-request-not-record.md) - 見直しの依頼を追加した変更は、更新漏れの検出で記録として数えない
+* [ADR-067](adr-067-review-request-removal.md) - 見直しの依頼は、見直した人が項目を削除して済ませる

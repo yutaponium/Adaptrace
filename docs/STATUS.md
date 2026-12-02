@@ -48,6 +48,7 @@
 
 - [ ] ADR-063の実装と仕様への反映。済：推奨キーの `null`、`coverage` と `progress` での `status: draft`。skill `adaptrace-review` と `adaptrace-weekly` を、`progress` が `status: draft` の文書を見直し済みにしないことに追従させた（2026-12-01）。完了と中止のうち、`coverage` の完了の既定（`done`、`closed`、`implemented`）と、`stale` で完了を分ける表示を実装した（2026-12-01）。skillも追従させた（2026-12-01）。`adaptrace-change-decision` は却下に `status: deprecated` を付ける。`adaptrace-risk`、`adaptrace-weekly`、`adaptrace-milestone` は `stale` の `done` を読み、完了の値を既定（`done`、`closed`、`implemented`）から増減して決める。`adaptrace-change-request` は、`deprecated` の変更要求も見て採番する。残り：日時の記録（`generated`、`created`、`modified`）、仕様の対応表。`docs/spec/schema.md` に「概念とコマンドの対応表」を置き、各セルをテストで確かめる
 - [ ] ADR-065のskillの追従。CLIは実装した（2026-12-01）。`supersede` が付け替えた文書に `review_requested` を書き、`stale` と `validate` が読む。`supersede` の出力から `newer` を削除した。依頼の追加は、更新漏れの検出で記録として数えない（ADR-066）。ADR-063の日時の記録で依存関係のキーの変更を数えるときは、依頼を追加した変更では、依存関係のキーを変えていても数えない。残り：skill `adaptrace-supersede`（`newer` を読んでいる）、`adaptrace-review`、`stale` の理由を区分する `adaptrace-weekly`、`adaptrace-risk` の追従
+- [ ] ADR-067の実装。見直しの依頼は、項目があれば見直していないとし、見直した人が削除して済ませる。日時では済んだとみなさない。CLI（`stale`、`supersede`、`migrate-dates`）を改め、ADR-065の実装の日時の調整を削除する。その後に、skillの追従をADR-067に合わせて行う（作業中のブランチ `fix/skills-review-requested` は作り直す）
 - [ ] ADR-064の実装。記録を更新するコマンドの名前は、実装のときに決める。gitの検査は次のメジャーバージョンで削除する
 
 ## 未確定事項
