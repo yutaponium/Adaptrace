@@ -1,4 +1,5 @@
 import type { Bundle } from "./bundle";
+import { driftIssues } from "./drift";
 import {
   addReviewRequest,
   DELIMITER,
@@ -474,6 +475,19 @@ export function planSupersede(
     if (text === null) unsafe.unshift(newPath);
     // Nothing to change in it after all (the same time, nothing taken over).
     else if (text !== before) {
+      // A new generated would hide a content change made earlier without a
+      // record (ADR-069): stale-generated stops at the newest record. That
+      // change is settled first.
+      if (!sameInstant) {
+        const drift = driftIssues(bundle, [newDoc]).find(
+          (i) => i.code === "stale-generated",
+        );
+        if (drift !== undefined) {
+          return {
+            error: `${newPath}: ${drift.message}, then run again (moving its generated would hide it)`,
+          };
+        }
+      }
       changes.unshift({
         path: newPath,
         before,

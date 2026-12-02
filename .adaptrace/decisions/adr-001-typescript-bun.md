@@ -8,9 +8,9 @@ sources:
   - title: MCPのTypeScript SDK
     resource: https://github.com/modelcontextprotocol/typescript-sdk
 created: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00 }
-modified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00 }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-03T09:00:00+09:00 }
 generated: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00 }
-verified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00 }
+verified: { by: claude-code/claude-opus-5-5, at: 2026-12-03T09:00:00+09:00 }
 ---
 
 # 実装言語にTypeScript、ランタイムにBunを使う

@@ -1097,3 +1097,59 @@ test("supersede leaves the new document out when nothing in it changes", async (
     mock.restore();
   }
 });
+
+test("supersede refuses to move generated over a content change made without a record (ADR-069)", async () => {
+  const dir = await copy();
+  const git = (...args: string[]) =>
+    Bun.spawnSync(
+      [
+        "git",
+        "-C",
+        dir,
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@example.com",
+        "-c",
+        "commit.gpgsign=false",
+        "-c",
+        "core.hooksPath=/dev/null",
+        ...args,
+      ],
+      { stdout: "ignore", stderr: "ignore" },
+    );
+  git("init", "-q", "--template=");
+  git("add", "-A");
+  git("commit", "-q", "-m", "c");
+  const sns = await read(dir, "decisions/sns.md");
+  // The body changed by hand, committed, without a new generated.
+  await writeFile(join(dir, "decisions/sns.md"), `${sns}\nA new paragraph.\n`);
+  git("add", "-A");
+  git("commit", "-q", "-m", "c");
+  const before = await read(dir, "tasks/sender.md");
+  const io = capture();
+  const args = [
+    "supersede",
+    "decisions/mail.md",
+    "decisions/sns.md",
+    "--bundle",
+    dir,
+    "--write",
+  ];
+  expect(await run(args)).toBe(2);
+  expect(io.err()).toContain(
+    "decisions/sns.md: the content (body) changed in commit",
+  );
+  expect(io.err()).toContain("then run again");
+  // Nothing written.
+  expect(await read(dir, "tasks/sender.md")).toBe(before);
+  // With verified added for it, supersede goes on.
+  await writeFile(
+    join(dir, "decisions/sns.md"),
+    `${sns.replace(
+      "---\n\n#",
+      "verified: { by: human:sato, at: 2026-11-21T10:00:00+09:00 }\n---\n\n#",
+    )}\nA new paragraph.\n`,
+  );
+  expect(await run(args)).toBe(0);
+});

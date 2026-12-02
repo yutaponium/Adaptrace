@@ -121,7 +121,7 @@ Adaptraceのバンドルは、[OKF 0.2](https://github.com/GoogleCloudPlatform/k
 | warning | `missing-generated` | `generated.at` も `timestamp` もない。内容の最終更新が分からない（下の「最終更新」）。`verified` だけがある文書と、`generated` に `at` がない文書も含む。`at` の形式が違う文書は、`invalid-datetime` が示す。CLIとMCPの `validate` だけが調べる |
 | warning | `invalid-created` / `invalid-modified` | `created` か `modified` が、空でない `by` とUTCオフセット付きの `at` を持つマッピングでない。`null` と書いた場合は警告しない。`migrate-dates` と `propose_update` は書き換えないので、手で修正する（下の「作成と変更の日時」） |
 | warning | `invalid-review-requested` | `review_requested` がリストでない。または、空でない `by` か、UTCオフセット付きの `at` がない項目や、`/` で始まらない `because` がある。`because` は省略するか `null` にしてもよい。`because` の文書が今ないことは警告しない（[ADR-065](../../.adaptrace/decisions/adr-065-review-requested.md)） |
-| warning | `stale-generated` | 本文を変えたのに、`generated` も `verified` も変えていない（下の「更新漏れの検出」）。CLIとMCPの `validate` だけが、gitのリポジトリで調べる |
+| warning | `stale-generated` | 内容（本文、`title`、依存関係のキー、`sources`）を変えたのに、`generated` も `verified` も変えていない（下の「更新漏れの検出」）。CLIとMCPの `validate` だけが、gitのリポジトリで調べる |
 | warning | `missing-recommended` | 型の推奨キーがない（下の「推奨キー」）。`--strict` のときだけ調べる |
 | warning | `stale-generated-skipped` | 浅いcloneなので、`stale-generated` を調べなかった。または、gitが比べられなかった文書がある |
 
@@ -242,11 +242,11 @@ gitのコミットの日時は使いません。コミットするまで決ま�
 
 ### 更新漏れの検出
 
-本文を変えたのに、`generated` も `verified` も変えていない文書は、`validate` が `stale-generated` で警告します（[ADR-029](../../.adaptrace/decisions/adr-029-no-git-dates.md)）。
+内容を変えたのに、`generated` も `verified` も変えていない文書は、`validate` が `stale-generated` で警告します（[ADR-029](../../.adaptrace/decisions/adr-029-no-git-dates.md)、[ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)）。内容とは、本文、`title`、依存関係のキー、`sources` です。
 
-- 変更の前後の版をそれぞれ読み、本文（フロントマターの後の部分）が同じかを比べます。gitの差分の設定には左右されません。本文の前の空行と、末尾の空白は比べません。`generated` を進めるかの判定（上の「内容の変更」）と同じ規則です
-- コミットしていない変更と、その文書を変えたコミットを、新しい順にさかのぼります。`generated.at`、`timestamp`、最新の `verified.at` のどれかを新しい日時にした変更に行き当たったら、そこで止めます。見直しの依頼（`review_requested`）を追加した変更は、記録として数えません。誰も内容を確認していないので、それより前や同じ変更の本文の変更を隠さないためです。依頼が示す自動の変更（依存関係の付け替え）は本文を変えないので、警告の対象にもなりません（[ADR-066](../../.adaptrace/decisions/adr-066-review-request-not-record.md)）。`by` だけの変更や書き方の変更は、記録として数えません。それまでに、記録を変えずに本文を変えた変更があれば、警告します。さかのぼるのは、最大50件のコミットです
-- フロントマターだけの変更（依存関係の追加など）は、本文の変更として数えません。マージのコミットは、1つ目の親と比べます
+- 変更の前後の版をそれぞれ読み、内容が同じかを比べます。gitの差分の設定には左右されません。`generated` を進めるかの判定（上の「内容の変更」）と同じ規則です。本文の前の空行と末尾の空白、依存関係の並び順と書き方、`sources` の `sha256` は比べません。警告には、変わった部分（`body`、`title`、キーの名前）を示します
+- コミットしていない変更と、その文書を変えたコミットを、新しい順にさかのぼります。`generated.at`、`timestamp`、最新の `verified.at` のどれかを新しい日時にした変更に行き当たったら、そこで止めます。見直しの依頼（`review_requested`）を追加した変更は、記録として数えません。誰も内容を確認していないので、それより前や同じ変更の内容の変更を隠さないためです。その代わり、依頼を追加した変更では、依存関係のキーの変更を数えません。依頼が示す自動の変更（依存関係の付け替え）を警告しないためです。同じ変更での本文、`title`、`sources` の変更は数えます（[ADR-066](../../.adaptrace/decisions/adr-066-review-request-not-record.md)）。`by` だけの変更や書き方の変更は、記録として数えません。それまでに、記録を変えずに内容を変えた変更があれば、警告します。さかのぼるのは、最大50件のコミットです
+- 内容でないキー（`state`、`owner`、`status` など）だけの変更は数えません。フロントマターを読めない版では、本文だけを比べます。マージのコミットは、1つ目の親と比べます
 - 内容の意味を変えたなら `generated` を、言い回しの修正だけなら `verified` を更新すると、警告は消えます
 - gitのリポジトリでないときは調べません。浅いclone（`git clone --depth 1`）では、文書を最後に変えたコミットの前の版がないことがあるので調べず、`stale-generated-skipped` を1件示します。CIでは、`actions/checkout` に `fetch-depth: 0` を指定してください
 - この検査と `missing-generated` は、CLIとMCPの `validate` が加えます。MCPの更新案の検査には含めません
@@ -718,7 +718,7 @@ adaptrace supersede decisions/adr-0001-sendgrid.md decisions/adr-0002-ses.md
 - 書き換える文書には、どれも `modified` を書きます。`by` は `--by` の値（既定は `adaptrace/<バージョン>`）、`at` は新しい文書に書く日時と同じです。その文書に今書かれている `modified.at` が新しいときは、`modified` を変えません。過去の `--at` で、最後の変更の記録を戻さないためです（[ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)）
 - 新しい文書のほかは、`generated` を変えません。新しい文書が新しくなるので、もともと新しい文書に依存していた文書も、`stale` に示されることがあります。付け替えた文書は、「To review」に示し、`review_requested` に見直しの依頼を追加します（上の「見直しの依頼」、[ADR-065](../../.adaptrace/decisions/adr-065-review-requested.md)）。`by` は `adaptrace/supersede`、`because` は新しい文書です。`at` は書く日時で、新しい文書に書く日時（`--at`）と同じです。日時では依頼が済んだとみなさないので（[ADR-067](../../.adaptrace/decisions/adr-067-review-request-removal.md)）、付け替えた文書の日時とは比べません。`stale` は、どのキーで付け替えた文書も、依頼の項目を削除するまで示します。`review_requested` がリストでない文書（値のないキーや `null` を含む）は、修正するよう示して、使い方の誤りにします。同じ新しい文書についての依頼がすでにあれば、2つ目は書きません。同じ新しい文書についての依頼とは、`by` が `adaptrace/supersede` で、`because` が新しい文書の項目です。新しい文書に依頼があっても、`generated.at` を進めて依頼が済むことはないので、誤りにしません。新しい文書が古い文書から引き継いだ `blocks` の相手は、「Waiting for」に示します。古い判断のための作業かもしれないので、まだ必要かを確認してください。これらの文書は書き換えないので、`stale` には示されません。要らなくなった作業は、見直しの中で `status: deprecated` にしてください
 - 変更しないキーの行とコメントは、そのまま残します。変更するキーの中のコメントは消えます。新しく追加するキーは、`generated` の直前に置きます。`generated` のすぐ上のコメントは、`generated` の側に残します。キーを削除するとき、そのすぐ上に書いたコメントは残ります。1つの値で書かれたキーは、付け替えた後も1つの値で書きます。行頭のコメントで区切られたリストや、パスでもパスのリストでもない依存関係のキーのように、安全に変更できない文書があれば、使い方の誤りにして、手で修正するよう示します。引用符で囲んだキー（`"depends_on":`）も、これに当たります。フロントマターを読めない文書は確認できないので、「Not checked」に示します
-- 古い文書と新しい文書は、`impact` と同じく、バンドルの中のパスか、今のディレクトリから見たパスで渡します。同じ文書、見つからない文書、`deprecated` の新しい文書、`supersedes`、`depends_on`、`derived_from`、`satisfies`、`blocks` のどれかがパスでもパスのリストでも `null` でもない新しい文書は、使い方の誤り（終了コード2）です
+- 古い文書と新しい文書は、`impact` と同じく、バンドルの中のパスか、今のディレクトリから見たパスで渡します。同じ文書、見つからない文書、`deprecated` の新しい文書、`supersedes`、`depends_on`、`derived_from`、`satisfies`、`blocks` のどれかがパスでもパスのリストでも `null` でもない新しい文書は、使い方の誤り（終了コード2）です。新しい文書の `generated.at` を進めるとき、その文書に `stale-generated` の警告があれば、これも使い方の誤りにします。`generated` を進めると、記録なしで変えた内容が警告されなくなるためです。`generated` か `verified` を更新してから、もう一度実行してください（[ADR-069](../../.adaptrace/decisions/adr-069-stale-generated-before-supersede.md)）
 - 既定では表示するだけです。`--write` を付けると書き込みます。古い文書は最後に書きます。途中で書き込みに失敗しても、古い文書は `deprecated` にならないので、もう一度実行すれば残りを書き込めます。古い文書がまだ `deprecated` でないとき、`blocks` で新しい文書を指している文書は、「Already blocking」に示します。前回の実行で付け替えた文書か、新しい文書のために書いた文書です。前回の実行で付け替えた文書は、見直しの依頼があるので `stale` に示されます
 - 変更によってバンドルに `validate` のエラーが出るなら、`--write` を付けても書き込みません。引き継いだ `depends_on` で循環ができる場合などです
 - `--format json`：`old`、`new`、`changes`（文書ごとの `path`、`written`、`relinked`、`inherited`、`notInherited`、`dropped`、`addedSupersedes`、`deprecated`、`stamped`、`requested`、`requestAdded`、`diff`）、`review`、`blocking`、`waiting`、`requests`、`unreadable`、`newIssues`、`errors`（エラーがあり、書き込まないか）、`writeError`。`stamped` は、新しく書く `generated.at` です。変わらなければ `null` です。`requested` は、見直しの依頼の `at` です。付け替えた文書だけに値があり、ほかの文書では `null` です。`requestAdded` は、この実行で依頼を追加したかです。同じ新しい文書についての依頼がすでにあれば `false` で、出力には「requested already」と示します

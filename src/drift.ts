@@ -5,11 +5,17 @@
 import { readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import { type Bundle, type Concept, findLine } from "./bundle";
-import { DELIMITER, parseDocument } from "./frontmatter";
-import { git, hasContentDate, verifiedRange } from "./history";
+import { DELIMITER, type Frontmatter, parseDocument } from "./frontmatter";
+import {
+  git,
+  hasContentDate,
+  type ReviewRequest,
+  reviewRequests,
+  verifiedRange,
+} from "./history";
 import { missingRecommended } from "./propose";
-import { DATETIME, writtenNullKeys } from "./schema";
-import { bodyText } from "./stamps";
+import { DATETIME, DEPENDENCY_KEY_NAMES, writtenNullKeys } from "./schema";
+import { bodyText, CONTENT_KEYS, contentKeysChanged } from "./stamps";
 import { DATE_ONLY_OCCURRED_AT, type Issue, validate } from "./validate";
 
 // Documents with no date for their content (a readable generated.at or
@@ -84,16 +90,19 @@ function body(text: string): string {
   return end === -1 ? text : lines.slice(end + 1).join("\n");
 }
 
-// What a change from one version to the next does: whether the body
-// changed, and whether a date was recorded (one of them moved forward). A
+// What a change from one version to the next does: which parts of the
+// content changed (ADR-063: the body, the title, a dependency key,
+// sources), and whether a date was recorded (one of them moved forward). A
 // new by, a reformatted block or a removed entry is no record. Nor is a
 // new review request (ADR-066): nobody checked the content, and it must not
-// hide a body changed before it or with it. The rewrite it records (moved
-// dependencies) leaves the body as it was, so it is no body change either.
+// hide a content change before it or with it. The rewrite it records (moved
+// dependencies) is left out instead: in a change that adds a request, the
+// dependency keys do not count, while the body, the title and sources do.
 function classify(
   before: string,
   after: string,
-): { body: boolean; record: boolean } {
+  path: string,
+): { changed: string[]; record: boolean } {
   const was = recorded(before);
   const now = recorded(after);
   const record = now.some(
@@ -101,10 +110,41 @@ function classify(
       !Number.isNaN(d) &&
       (Number.isNaN(was[i] ?? Number.NaN) || d > (was[i] ?? 0)),
   );
-  return { body: bodyText(body(before)) !== bodyText(body(after)), record };
+  const changed: string[] = [];
+  if (bodyText(body(before)) !== bodyText(body(after))) changed.push("body");
+  const a = parseDocument(before);
+  const b = parseDocument(after);
+  // A frontmatter that cannot be read: validate reports it, and only the
+  // body is compared.
+  if (a.ok && b.ok) {
+    const requested = requestAdded(a.frontmatter, b.frontmatter);
+    for (const key of CONTENT_KEYS) {
+      if (
+        requested &&
+        (DEPENDENCY_KEY_NAMES as readonly string[]).includes(key)
+      )
+        continue;
+      if (contentKeysChanged(a.frontmatter, b.frontmatter, path, [key])) {
+        changed.push(key);
+      }
+    }
+  }
+  return { changed, record };
 }
 
-// How far back to look for a body change after the last record.
+// Whether `after` has a readable review request that `before` did not.
+function requestAdded(
+  before: Frontmatter | null,
+  after: Frontmatter | null,
+): boolean {
+  const key = (r: ReviewRequest) => JSON.stringify([r.by, r.raw, r.because]);
+  const was = new Set(reviewRequests({ frontmatter: before ?? {} }).map(key));
+  return reviewRequests({ frontmatter: after ?? {} }).some(
+    (r) => !was.has(key(r)),
+  );
+}
+
+// How far back to look for a content change after the last record.
 const MAX_COMMITS = 50;
 
 function hasRecord(concept: Concept): boolean {
@@ -116,12 +156,16 @@ function hasRecord(concept: Concept): boolean {
   );
 }
 
-// One issue per document whose body changed after its last record: walking
+// One issue per document whose content changed after its last record: walking
 // back from the working tree through the commits that touched it, newest
 // first, until a change that recorded a newer date. Empty outside git and
 // before the first commit. In a shallow clone, where a commit's parent may
-// be missing, one note says the check was not made.
-export function driftIssues(bundle: Bundle): Issue[] {
+// be missing, one note says the check was not made. `only` narrows the
+// check to some documents of the bundle (supersede checks the new one).
+export function driftIssues(
+  bundle: Bundle,
+  only?: readonly Concept[],
+): Issue[] {
   const issues: Issue[] = [];
   if (git(bundle.root, ["rev-parse", "--git-dir"]) === null) return issues;
   if (git(bundle.root, ["rev-parse", "--verify", "-q", "HEAD"]) === null) {
@@ -137,7 +181,7 @@ export function driftIssues(bundle: Bundle): Issue[] {
         code: "stale-generated-skipped",
         file: ".",
         message:
-          "a shallow clone, so bodies changed without a new generated are not checked (in CI, check out with fetch-depth: 0)",
+          "a shallow clone, so content changed without a new generated is not checked (in CI, check out with fetch-depth: 0)",
       },
     ];
   }
@@ -145,11 +189,12 @@ export function driftIssues(bundle: Bundle): Issue[] {
   const failed: string[] = [];
   const show = (rev: string, file: string) =>
     git(bundle.root, ["show", `${rev}:./${file}`]);
-  for (const concept of bundle.concepts.values()) {
+  for (const concept of only ?? bundle.concepts.values()) {
     // A document without any record is reported as missing-generated.
     if (!hasRecord(concept)) continue;
     const file = concept.path;
     let where: string | null = null;
+    let what: string[] = [];
     let settled = false;
     // The working tree against HEAD, when git says it changed (git's
     // filters, such as ident, make the raw file differ from the blob).
@@ -158,9 +203,12 @@ export function driftIssues(bundle: Bundle): Issue[] {
       git(bundle.root, ["diff", "--quiet", "HEAD", "--", file]) === null;
     if (head !== null && dirty) {
       const now = readFileSync(join(bundle.root, file), "utf8");
-      const c = classify(head, now);
+      const c = classify(head, now, file);
       if (c.record) settled = true;
-      else if (c.body) where = "uncommitted changes";
+      else if (c.changed.length > 0) {
+        where = "uncommitted changes";
+        what = c.changed;
+      }
     }
     if (!settled && where === null && head !== null) {
       // Following renames: each commit names the path it had then, and the
@@ -197,10 +245,11 @@ export function driftIssues(bundle: Bundle): Issue[] {
           failed.push(file);
           break;
         }
-        const c = classify(before, after);
+        const c = classify(before, after, file);
         if (c.record) break;
-        if (c.body) {
+        if (c.changed.length > 0) {
           where = `commit ${commit.slice(0, 7)}`;
+          what = c.changed;
           break;
         }
       }
@@ -211,7 +260,7 @@ export function driftIssues(bundle: Bundle): Issue[] {
         code: "stale-generated",
         file,
         line: 1,
-        message: `the body changed in ${where} without a new generated or verified: update generated if the meaning changed, or add verified if it was only wording`,
+        message: `the content (${what.join(", ")}) changed in ${where} without a new generated or verified: update generated if the meaning changed, or add verified if it was only wording`,
       });
     }
   }

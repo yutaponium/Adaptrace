@@ -106,16 +106,18 @@ test("a body changed without a new generated or verified is reported", async () 
     );
     r.commit();
     expect(await r.drift()).toEqual([]);
-    // A frontmatter-only change (a dependency added) is not a body change.
-    await r.write(
-      "req/a.md",
-      DOC(
-        "depends_on: /req/b.md\ngenerated: { by: human:sato, at: 2026-11-02T10:00:00+09:00 }\nverified: { by: human:sato, at: 2026-11-03T10:00:00+09:00 }\n",
-        "four",
-      ),
-    );
+    // A change of a key outside the content (state) is no content change.
+    const DATES =
+      "generated: { by: human:sato, at: 2026-11-02T10:00:00+09:00 }\nverified: { by: human:sato, at: 2026-11-03T10:00:00+09:00 }\n";
+    await r.write("req/a.md", DOC(`state: done\n${DATES}`, "four"));
     r.commit();
     expect(await r.drift()).toEqual([]);
+    // A dependency added is a content change (ADR-063).
+    await r.write(
+      "req/a.md",
+      DOC(`state: done\ndepends_on: /req/b.md\n${DATES}`, "four"),
+    );
+    expect(await r.drift()).toEqual(["req/a.md"]);
   } finally {
     await rm(r.dir, { recursive: true, force: true });
   }
@@ -610,6 +612,79 @@ test("blank lines around the body are no body change for stale-generated", async
       "req/a.md",
       `---\ntype: Requirement\ntitle: A\n${GENERATED}---\n# A\n\ncode\n`,
     );
+    expect(await r.drift()).toEqual(["req/a.md"]);
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
+test("stale-generated counts the title, dependency keys and sources, but not a dependency moved with a review request", async () => {
+  const r = await repo();
+  const A = (fm: string, title = "A") =>
+    `---\ntype: Requirement\ntitle: ${title}\n${fm}${GENERATED}---\n\n# A\n\none\n`;
+  const message = async () =>
+    driftIssues(await loadBundle(r.bundle)).map((i) => i.message);
+  try {
+    await r.write(
+      "req/a.md",
+      A(
+        "depends_on: [/req/b.md, /req/c.md]\nsources:\n  - { resource: /spec.pdf, sha256: aa }\n",
+      ),
+    );
+    r.commit();
+    // The same documents in another order and another way of writing, and
+    // a new SHA-256 (a record of a review, ADR-022): no content change.
+    await r.write(
+      "req/a.md",
+      A(
+        "depends_on:\n  - c.md\n  - /req/b.md\nsources:\n  - { resource: /spec.pdf, sha256: bb }\n",
+      ),
+    );
+    expect(await r.drift()).toEqual([]);
+    // The title, a source and a dependency: each named in the message.
+    await r.write(
+      "req/a.md",
+      A(
+        "depends_on: [/req/b.md]\nsources:\n  - { resource: /other.pdf }\n",
+        "A2",
+      ),
+    );
+    expect(await message()).toEqual([
+      "the content (title, depends_on, sources) changed in uncommitted changes without a new generated or verified: update generated if the meaning changed, or add verified if it was only wording",
+    ]);
+    // A dependency moved with a new review request (supersede): not counted
+    // (ADR-066). The title changed with it still is.
+    const REQUEST =
+      "review_requested:\n  - { by: adaptrace/supersede, at: 2026-11-05T10:00:00+09:00, because: /decisions/new.md }\n";
+    const BASE =
+      "depends_on: [/req/b.md, /req/c.md]\nsources:\n  - { resource: /spec.pdf, sha256: aa }\n";
+    await r.write(
+      "req/a.md",
+      A(
+        `depends_on: [/req/b.md, /req/d.md]\nsources:\n  - { resource: /spec.pdf, sha256: aa }\n${REQUEST}`,
+      ),
+    );
+    expect(await r.drift()).toEqual([]);
+    await r.write(
+      "req/a.md",
+      A(
+        `depends_on: [/req/b.md, /req/d.md]\nsources:\n  - { resource: /spec.pdf, sha256: aa }\n${REQUEST}`,
+        "A2",
+      ),
+    );
+    expect(await message()).toEqual([
+      "the content (title) changed in uncommitted changes without a new generated or verified: update generated if the meaning changed, or add verified if it was only wording",
+    ]);
+    // A dependency changed by hand later, with the request already there,
+    // is counted.
+    await r.write(
+      "req/a.md",
+      A(
+        `depends_on: [/req/b.md, /req/d.md]\nsources:\n  - { resource: /spec.pdf, sha256: aa }\n${REQUEST}`,
+      ),
+    );
+    r.commit();
+    await r.write("req/a.md", A(`${BASE}${REQUEST}`));
     expect(await r.drift()).toEqual(["req/a.md"]);
   } finally {
     await rm(r.dir, { recursive: true, force: true });

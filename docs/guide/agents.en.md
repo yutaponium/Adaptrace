@@ -254,4 +254,4 @@ jobs:
       - run: adaptrace validate .adaptrace --strict
 ```
 
-With `--strict`, a document whose body changed without a new `generated` (`stale-generated`) also fails. So the whole git history is fetched (`fetch-depth: 0`).
+With `--strict`, a document whose content (the body, `title`, a dependency key, `sources`) changed without a new `generated` (`stale-generated`) also fails. So the whole git history is fetched (`fetch-depth: 0`).

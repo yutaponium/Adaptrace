@@ -79,9 +79,13 @@ function targetsOf(value: unknown, path: string): unknown {
 
 // The content keys as compared: the SHA-256 recorded in sources is a
 // record of a review (ADR-022), not content.
-function contentOf(fm: Frontmatter | null, path: string): string {
+function contentOf(
+  fm: Frontmatter | null,
+  path: string,
+  keys: readonly string[],
+): string {
   const out: Record<string, unknown> = {};
-  for (const key of CONTENT_KEYS) {
+  for (const key of keys) {
     let value = fm?.[key];
     if (key === "sources" && Array.isArray(value)) {
       value = value.map((e) => {
@@ -113,13 +117,15 @@ export function bodyText(body: string): string {
 }
 
 // Whether a content key differs between two frontmatters of the document
-// at `path` (bundle path), as read.
+// at `path` (bundle path), as read. `keys` narrows the keys compared to
+// some of CONTENT_KEYS.
 export function contentKeysChanged(
   before: Frontmatter | null,
   after: Frontmatter | null,
   path: string,
+  keys: readonly string[] = CONTENT_KEYS,
 ): boolean {
-  return contentOf(before, path) !== contentOf(after, path);
+  return contentOf(before, path, keys) !== contentOf(after, path, keys);
 }
 
 // Whether `after` changes the content of `before` (ADR-063): the body, the
