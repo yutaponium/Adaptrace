@@ -890,7 +890,7 @@ export function createServer(options: McpOptions): McpServer {
       );
       // generated moves only when the content changed: the body, title, a
       // dependency key or sources, as read (ADR-063). modified always.
-      const changed = contentChanged(before, rewritten);
+      const changed = contentChanged(before, rewritten, found);
       const text = withModified(
         changed
           ? editFrontmatter(rewritten, { generated: stamp }, ["timestamp"])

@@ -524,24 +524,36 @@ function adaptraceFrontmatter(
   if (unmapped.length > 0) backlog.unmapped_dependencies = unmapped;
   fm.backlog = backlog;
   const stamp = { by: generatedBy, at: nowIso(now) };
+  if (write.kind === "new") {
+    // A new document: the dates last, in their order.
+    for (const key of STAMP_KEYS) delete fm[key];
+    Object.assign(fm, newStamps(stamp));
+    delete fm.timestamp;
+    return fm;
+  }
   const content =
-    write.kind === "new" ||
-    (write.kind === "import" &&
-      (write.bodyChanged || contentKeysChanged(base, fm)));
-  if (write.kind === "new") Object.assign(fm, newStamps(stamp));
-  else fm.modified = stamp;
+    write.kind === "import" &&
+    (write.bodyChanged || contentKeysChanged(base, fm, conceptPath));
+  // The keys stay where they are; a new modified goes above generated, as
+  // editFrontmatter places it, and a new generated last.
+  if ("modified" in fm || !("generated" in fm)) {
+    fm.modified = stamp;
+    if (content) {
+      fm.generated = stamp;
+      delete fm.timestamp;
+    }
+    return fm;
+  }
   if (content) {
     fm.generated = stamp;
     delete fm.timestamp;
   }
-  // The dates last, in their order, as new documents have them.
-  for (const key of STAMP_KEYS) {
-    if (!(key in fm)) continue;
-    const value = fm[key];
-    delete fm[key];
-    fm[key] = value;
+  const placed: Frontmatter = {};
+  for (const [key, value] of Object.entries(fm)) {
+    if (key === "generated") placed.modified = stamp;
+    placed[key] = value;
   }
-  return fm;
+  return placed;
 }
 
 // Decides, per task, which side changed since the last sync (by comparing
@@ -741,7 +753,8 @@ export function planSync(
           ? { kind: "new" }
           : {
               kind: "import",
-              bodyChanged: bodyBefore.trim() !== view.body.trim(),
+              bodyChanged:
+                normalizeBody(bodyBefore) !== normalizeBody(view.body),
             },
         nulls,
       ),

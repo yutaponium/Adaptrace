@@ -180,13 +180,13 @@ adaptrace assess requirements/mfa.md --llm "claude -p"
 For each direct dependent, it shows whether a review is needed (`none` / `minor` / `major`), the reason, and a diff with the draft update.
 
 ```text
-acceptance/mfa.md  derived_from  updated 2026-10-03T10:00:00+09:00 (generated.at)  minor
+acceptance/mfa.md  derived_from  updated 2026-10-03T10:00:00+09:00 (generated.at)  major
   The existing acceptance criterion (log in with a code from a TOTP app) is still correct. However, there is no criterion that checks receiving a one-time code by SMS, which was added to the requirement, so add one line.
   Proposal:
     ...
     +modified: { by: adaptrace/<version>, at: 2026-10-29T03:00:00Z }
-     generated: { by: human:sato, at: 2026-10-03T10:00:00+09:00 }
-    +verified: { by: adaptrace/<version>, at: 2026-10-29T03:00:00Z }
+    -generated: { by: human:sato, at: 2026-10-03T10:00:00+09:00 }
+    +generated: { by: adaptrace/<version>, at: 2026-10-29T03:00:00Z }
     ...
      - Can log in with a code issued by a TOTP app
     +- Can log in with a one-time code received by SMS
@@ -198,7 +198,7 @@ decisions/auth-provider.md  depends_on  updated 2026-10-05T10:00:00+09:00 (gener
 
 - The LLM reads two things. One is a diff of what changed in the requirement since the document was last committed. The other is the full text of the document. Without `--llm`, only the diff is shown. The diff is also useful material when a person does the review
 - **It writes no files.** Read the judgment, and apply the draft if it makes sense. The `proposal.diff` in `--format json` can be applied with `patch -p1 -d .adaptrace`
-- A `none` draft only updates `verified` to record that the document was reviewed. It does not change `generated`. A `minor` draft is a wording fix, so it also changes the body, adds `verified` and does not change `generated` (ADR-063). A `major` draft changes the body and updates `generated`. Every draft sets `modified` to the current date and time. The reason may mention points to check. In the example above, it is whether IdP-X supports SMS. Read the reason before you apply the draft
+- A `none` draft adds `verified` to record that the document was reviewed. It does not change the body or `generated`. A `minor` draft is a wording fix, so it changes the body, adds `verified` and does not change `generated` (ADR-063). A `major` draft changes the body and updates `generated`. The example above adds one line to the acceptance criteria, so it is `major`. Every draft sets `modified` to the current date and time. The reason may mention points to check. In the example above, it is whether IdP-X supports SMS. Read the reason before you apply the draft
 - Only direct dependents are covered. After you update the acceptance criteria, run `adaptrace assess acceptance/mfa.md` next to check the E2E test task
 - The draft's `generated.by`, `verified.by` and `modified.by` are `adaptrace/<version>` by default. If you name the tool that made the judgment, as in `--by claude-code/1.0`, you can tell them apart
 
@@ -469,7 +469,7 @@ A bundle is just Markdown. So you can keep it in the same repository as the code
 - If changes to requirements and decisions also go through PRs, the diffs are kept. You can trace who agreed to what, and when, in the git history
 - The last update is decided only by `generated.at` in the frontmatter. Git commit dates are not used, so the results do not depend on when you committed or where you run the command
 - If CI runs `adaptrace validate`, broken targets and cycles are stopped at the PR stage. CI is a system that runs checks automatically on every change. The exit code is 1 if there are errors, and 0 if there are only warnings
-- If you change the body but forget to update `generated`, `validate` gives a warning. This check uses the git history. In CI, configure it to fetch the full history (for GitHub Actions, `fetch-depth: 0` in `actions/checkout`)
+- If you change the body but forget to update both `generated` and `verified`, `validate` gives a warning. This check uses the git history. In CI, configure it to fetch the full history (for GitHub Actions, `fetch-depth: 0` in `actions/checkout`)
 
 ## Common pitfalls
 

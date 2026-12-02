@@ -506,3 +506,32 @@ test("sync moves generated only for a change of the content, and modified always
     `created: ${first}\nmodified: ${third}\ngenerated: ${third}\n`,
   );
 });
+
+test("sync keeps the dates where they are, and a reordered depends_on is no content change", async () => {
+  await put(
+    ".adaptrace/tasks/build.md",
+    "---\ntype: Task\ntitle: Build MFA\ngenerated: { by: human:sato, at: 2026-10-01T10:00:00+09:00 }\ndepends_on:\n  - /tasks/design.md\n  - /requirements/mfa.md\n---\n\nBuild it.\n",
+  );
+  await sync();
+  let build = await readFile(join(dir, ".adaptrace/tasks/build.md"), "utf8");
+  // modified goes above generated, which stays below the title.
+  expect(build).toMatch(
+    /^---\ntype: Task\ntitle: Build MFA\nmodified: [^\n]+\ngenerated: \{ by: human:sato/,
+  );
+  // Only the status in Backlog.md: depends_on is written in another order,
+  // but names the same documents, so generated stays.
+  const backlogBuild = join(dir, "backlog/tasks/back-8 - Build-MFA.md");
+  await writeFile(
+    backlogBuild,
+    (await readFile(backlogBuild, "utf8")).replace(
+      "status: To Do",
+      "status: Done",
+    ),
+  );
+  await sync();
+  build = await readFile(join(dir, ".adaptrace/tasks/build.md"), "utf8");
+  expect(build).toContain("state: done");
+  expect(build).toContain(
+    "generated: { by: human:sato, at: 2026-10-01T10:00:00+09:00 }",
+  );
+});

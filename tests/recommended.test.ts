@@ -73,6 +73,16 @@ test("a type written in another case still gets its keys", () => {
   ]);
 });
 
+test("a type not listed still gets created and modified (ADR-063)", () => {
+  expect(
+    missingRecommended("x.md", { type: "Note" }).map((i) => i.message),
+  ).toEqual([
+    "no 'created': recommended for a new Note",
+    "no 'modified': recommended for a new Note",
+  ]);
+  expect(missingRecommended("x.md", { type: " " })).toEqual([]);
+});
+
 test("types without recommended keys, and odd types, pass", () => {
   expect(codes({ type: "Stakeholder" })).toEqual([]);
   expect(codes({ type: "constructor" })).toEqual([]);

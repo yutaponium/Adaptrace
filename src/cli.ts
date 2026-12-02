@@ -853,6 +853,7 @@ export async function run(args: string[]): Promise<number> {
               })),
               uncommitted: plan.uncommitted,
               unreadable: plan.unreadable,
+              timestampOnly: plan.timestampOnly,
               refused: plan.refused,
               failed,
             },
@@ -891,6 +892,12 @@ export async function run(args: string[]): Promise<number> {
           lines.push(
             "",
             `generated is not a mapping with by and a readable at (fix it by hand): ${plan.unreadable.join(", ")}`,
+          );
+        }
+        if (plan.timestampOnly.length > 0) {
+          lines.push(
+            "",
+            `Only the legacy timestamp, so no by for created and modified (write generated: { by, at } by hand, then run again): ${plan.timestampOnly.join(", ")}`,
           );
         }
         for (const f of failed) lines.push(`error: ${f}`);

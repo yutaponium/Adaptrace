@@ -339,7 +339,8 @@ If the target repository has a `CLAUDE.md` or `AGENTS.md`, adding instructions f
 
 - Requirements, design decisions, tasks and risks are in `.adaptrace/` (an Adaptrace bundle)
 - When you change a requirement or decision, check the affected documents with `impact` and show draft updates
-- When you change a document, update `generated`. When you review it and no change is needed, update `verified`
+- When you change the body, `title`, the dependency keys or `sources`, update `generated`. When you review it and no change is needed, update `verified`. If you change only `state` or `owner`, do not change `generated`
+- If you change anything, set `modified` to the current date and time
 ```
 
 Settings for when an agent writes documents directly (instructions, hooks, CI) are in [the guide to having AI agents write documents](agents.en.md).

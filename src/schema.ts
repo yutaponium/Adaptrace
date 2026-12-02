@@ -81,8 +81,13 @@ export const KNOWN_KEYS = [
 // of alternatives: one of them is enough. Checked when a document is
 // proposed, and by validate --strict (ADR-057), not by the default
 // validate, so existing bundles see no new warnings.
-// created and modified are recommended for every type (ADR-063).
-const DATED: readonly (readonly string[])[] = [["created"], ["modified"]];
+// created and modified are recommended for every type (ADR-063), also
+// for a type not listed below.
+export const DATED_KEYS: readonly (readonly string[])[] = [
+  ["created"],
+  ["modified"],
+];
+const DATED = DATED_KEYS;
 
 export const RECOMMENDED_KEYS: Record<string, readonly (readonly string[])[]> =
   {

@@ -60,7 +60,7 @@ test("contentChanged reads the body, title, dependency keys and sources only", (
     `state: to_do\ndepends_on: /a.md\nsources:\n  - { title: RFP, resource: ../rfp.pdf }\n${GEN}`,
   );
   const same = (from: string, to: string) =>
-    contentChanged(before, before.replace(from, to));
+    contentChanged(before, before.replace(from, to), "tasks/a.md");
   expect(same("state: to_do", "state: done")).toBe(false);
   expect(same(GEN, "")).toBe(false);
   // Written another way, or with blank lines around the body: the same.
@@ -76,7 +76,20 @@ test("contentChanged reads the body, title, dependency keys and sources only", (
   expect(same("title: RFP", "title: RFP v2")).toBe(true);
   expect(same("text", "other text")).toBe(true);
   // A version that cannot be read counts as changed.
-  expect(contentChanged(before, "---\n: :\n---\n")).toBe(true);
+  expect(contentChanged(before, "---\n: :\n---\n", "tasks/a.md")).toBe(true);
+  // The same documents in another order, or written relative or without
+  // .md, are the same dependency.
+  const two = DOC("depends_on:\n  - /tasks/b.md\n  - /decisions/d.md\n");
+  for (const other of [
+    "depends_on:\n  - /decisions/d.md\n  - /tasks/b.md\n",
+    "depends_on:\n  - b.md\n  - ../decisions/d\n",
+    "depends_on: [/tasks/b, /decisions/d.md, /tasks/b.md]\n",
+  ]) {
+    expect(contentChanged(two, DOC(other), "tasks/a.md")).toBe(false);
+  }
+  expect(
+    contentChanged(two, DOC("depends_on: /tasks/b.md\n"), "tasks/a.md"),
+  ).toBe(true);
 });
 
 test("propose_update moves generated only when the content changes, and modified always", async () => {

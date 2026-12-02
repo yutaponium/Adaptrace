@@ -114,7 +114,7 @@ It reads links of the form `[text](target)` and reference-style links (`[text][1
 | warning | `invalid-sha256` | `resource_sha256` or `sources[].sha256` is not a string of 64 hex digits |
 | warning | `unlinked-sha256` | A SHA-256 is recorded, but the value it belongs to cannot be read as a local file (for example, it was written as `/pm/...`). It is not tracked |
 | warning | `missing-generated` | Neither `generated.at` nor `timestamp` exists. The last update of the content is unknown ("Last update" below). This includes documents with only `verified`, and documents whose `generated` has no `at`. A document with a wrongly formatted `at` is reported by `invalid-datetime`. Only `validate` in the CLI and MCP checks this |
-| warning | `invalid-created` / `invalid-modified` | `created` or `modified` is not a mapping with a non-empty `by` and an `at` with a UTC offset. A key written as `null` is not warned about ("Creation and modification dates" above) |
+| warning | `invalid-created` / `invalid-modified` | `created` or `modified` is not a mapping with a non-empty `by` and an `at` with a UTC offset. A key written as `null` is not warned about ("Creation and modification dates" below) |
 | warning | `invalid-review-requested` | `review_requested` is not a list, or has an entry without a non-empty `by` or without an `at` with a UTC offset, or a `because` that does not start with `/`. `because` may be left out or `null`. A `because` naming a document that no longer exists is not warned about ([ADR-065](../../.adaptrace/decisions/adr-065-review-requested.md)) |
 | warning | `stale-generated` | The body changed, but neither `generated` nor `verified` changed ("Detecting missed updates" below). Only `validate` in the CLI and MCP checks this, in a git repository |
 | warning | `missing-recommended` | A recommended key of the type is missing (see "Recommended keys" below). Checked only with `--strict` |
@@ -201,8 +201,9 @@ If a review finds that no change is needed, leave `generated` as it is and set `
 A change to other keys only (`state`, `owner`, `due`, `status`, `tags`, `stale_after` and so on) does not move `generated`. Setting a Task to `done` does not make the documents that depend on it old.
 
 - The values as read are compared. Differences in writing (a single value versus a list of only that value, quotes or none) and blank lines before and after the body do not count as changes. A missing key, a key with no value and an empty list are all treated the same, as "no targets"
+- The dependency keys are compared as the set of documents they point to. Order, relative paths versus bundle absolute paths, the presence or absence of `.md`, and duplicates of the same document do not count as changes
 - The `sha256` of each `sources` entry is a review record, so it is not part of the content
-- How the features that write handle this is shown in the table in "Creation and modification dates" below
+- How each feature writes the datetimes is shown in a table in the next section, "Creation and modification dates"
 
 ### Creation and modification dates
 
@@ -231,7 +232,7 @@ The features that write set the datetimes as follows.
 | `supersede` (moved documents, old document) | Not changed | Moved forward | Not changed |
 | `migrate-dates` | Written only when missing | Written only when missing | Written only when missing |
 
-`by` is the actor given with `--by` or the MCP `by`. The default is `adaptrace/<version>`.
+`by` is the actor given with `--by` or the MCP `by`. The default is `adaptrace/<version>`. The only exception is `migrate-dates`, which uses `process:git` or the `generated.by` written in the document ("Migrating dates" below).
 
 ### Detecting missed updates
 
@@ -251,14 +252,14 @@ Migrates, once, a bundle that filled in the last update from git dates. It also 
 - For each `missing-generated` document, it writes `generated: { by: process:git, at }` with the author date of the commit that last changed the document
 - For a document without `modified`, it writes the same `by` and `at` as `generated`
 - For a document without `created`, it writes `created: { by: process:git, at }` with the author date of the commit that added the document. For a renamed document, this is the date of the commit that renamed it. If that commit is later than `generated.at`, the same value as `generated` is used. A document with no commit also gets the same value as `generated`
-- `created` and `modified` are placed just above `generated`. A key written as `null` and a value with a wrong form are not rewritten; `validate` reports them
+- `created` and `modified` are placed just above `generated`. A key written as `null` and a value with a wrong form are not rewritten. `validate` reports the values with a wrong form
 - A document with no `generated` and only an old `timestamp` has no `by` to copy, so it is not rewritten and is shown separately. Write `generated` by hand
-- By default it only shows the diff. With `--write` it writes. In `--format json`, `documents` gives, for each document, `path`, the datetimes to write (`at`, `created`, `modified`; `null` for a key not written) and `written`
-- Documents not yet committed, and documents changed after their last commit, have no datetime to take. They are shown separately. Commit and run again, or write `generated` by hand
-- For a document whose `generated` has `by` but no `at`, it keeps `by` and writes the datetime. A document whose `generated` datetime cannot be read (a wrong `at` format, for example) is not rewritten and is shown separately. Fix it by hand
+- By default it only shows the diff. With `--write` it writes. In `--format json`, `documents` gives, for each document, `path`, the datetimes to write (`at`, `created`, `modified`; `null` for a key not written) and `written`. Documents with only `timestamp` are returned in `timestampOnly`, and documents whose datetime cannot be read in `unreadable`
+- Among documents without `generated`, those not yet committed and those changed after their last commit have no datetime to take. They are shown separately. Commit and run again, or write `generated` by hand. A document with `generated` gets `created` and `modified` even if it is not committed
+- For a document whose `generated` has `by` but no `at`, it keeps `by` and writes the datetime. A document whose `generated` datetime cannot be read (a wrong `at` format, for example), and a document whose `by` is empty, are not rewritten and are shown separately. Fix it by hand
 - A document with only `verified` also gets the datetime of its last commit. Only a document with no commit gets the oldest `verified.at`. Both are the datetimes used as the last update until now
 - Other fields of `generated` are kept
-- It does not run outside a git repository or in a shallow clone. In a shallow clone, every file would get the same commit datetime
+- It does not run in a shallow clone, because every file would get the same commit datetime. Outside a git repository, it does not run if any document lacks `generated`. If every document has `generated`, it sets `created` and `modified` to the same value as `generated`, as for a document with no commit
 - The exit code is 1 when it refuses to run or fails to write a document, and 0 otherwise
 - `--format` is `text` (default) or `json`
 
@@ -702,7 +703,7 @@ adaptrace supersede decisions/adr-0001-sendgrid.md decisions/adr-0002-ses.md
 The changes are these.
 
 - The new document: the old one is added to `supersedes`. It takes over the old one's `satisfies`, `depends_on` and `blocks`. A document it already points at is not written twice. Running it again after the replacement takes over values removed in the review again. A value that names no document or a `deprecated` one, or that is not a path or a list of paths, is not taken over, and is shown as "does not take over". As it takes over the old one's role, its `generated.at` becomes now whenever any document changes. `--at <datetime>` gives the time, as ISO 8601 with a UTC offset; without it, now in UTC is written. A time before the new document's current `generated.at`, or more than 10 minutes ahead of now, is a usage error. Without `--at`, if the new document's `generated.at` is more than 10 minutes ahead of now, it is a usage error that asks you to fix that time. Within 10 minutes, it is taken as clock difference, and the new document's current time is kept. A `generated.at` that is not a datetime with an offset, such as a date only, is not compared, as in `stale`. Use it to write the same time as the preview showed, or to match the time zone of the bundle's other documents. Its `generated.by` and other items stay; without `generated`, `by` is the `--by` value. If the new document points at the old one through `depends_on`, `derived_from`, `satisfies` or `blocks`, the entry is removed from that key
-- The old document: `status: deprecated`. Its other keys and its body are not changed
+- The old document: `status: deprecated`, and `modified` is written. Its other keys and its body are not changed
 - Documents that point at the old one: in documents that are not `deprecated`, `depends_on`, `derived_from`, `satisfies` and `blocks` entries that point at the old document are moved to the new one's bundle path. If the document already points at the new one, the old entry is only removed
 - `supersedes` and `changes` are not moved. Documents that are not `deprecated` and name the old one in `changes` are listed under "Change requests". People decide what to do with them
 
@@ -799,4 +800,4 @@ Other recommended keys are also written as `null` when it is confirmed that ther
 | `Meeting` | `occurred_at`, `participants` |
 | `Communication` | `occurred_at`, `channel`, `participants` |
 
-Every type above also has `created` and `modified` as recommended keys ([ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)). In an existing bundle, `adaptrace migrate-dates --write` writes them all at once ("Migrating dates").
+Every type, including types not in the table, has `created` and `modified` as recommended keys ([ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)). In an existing bundle, `adaptrace migrate-dates --write` writes them all at once ("Migrating dates").

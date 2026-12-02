@@ -1,5 +1,12 @@
 import { expect, spyOn, test } from "bun:test";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  rename,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadBundle } from "../src/bundle";
@@ -503,7 +510,8 @@ test("migrate-dates writes created from the first commit and modified as generat
         "2026-10-12T09:00:00+09:00",
       ],
     ]);
-    expect(plan.unreadable).toEqual(["req/d.md"]);
+    expect(plan.timestampOnly).toEqual(["req/d.md"]);
+    expect(plan.unreadable).toEqual([]);
     expect(plan.changes[0]?.text).toContain(
       "created: { by: process:git, at: 2026-10-05T09:00:00+09:00 }\nmodified: { by: human:sato, at: 2026-10-10T09:00:00+09:00 }\ngenerated: { by: human:sato, at: 2026-10-10T09:00:00+09:00 }\n",
     );
@@ -521,5 +529,46 @@ test("migrate-dates writes created from the first commit and modified as generat
     expect(migrateDates(await loadBundle(r.bundle)).nothingMissing).toBe(true);
   } finally {
     await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
+test("migrate-dates dates a renamed document from the rename, and needs no git for created and modified", async () => {
+  const r = await repo();
+  try {
+    const gen =
+      "generated: { by: human:sato, at: 2026-10-20T09:00:00+09:00 }\n";
+    await r.write("req/old.md", DOC(gen, "one"));
+    r.commit("2026-10-01T09:00:00+09:00");
+    await rename(join(r.bundle, "req/old.md"), join(r.bundle, "req/new.md"));
+    r.commit("2026-10-05T09:00:00+09:00");
+    const plan = migrateDates(await loadBundle(r.bundle));
+    expect(plan.changes.map((c) => [c.path, c.created])).toEqual([
+      ["req/new.md", "2026-10-05T09:00:00+09:00"],
+    ]);
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-nogit-"));
+  try {
+    await mkdir(join(dir, "req"));
+    await writeFile(join(dir, "req/a.md"), DOC(GENERATED, "one"));
+    // An empty by is no by to copy.
+    await writeFile(
+      join(dir, "req/b.md"),
+      DOC("generated: { by: '', at: 2026-11-01T10:00:00+09:00 }\n", "one"),
+    );
+    const plan = migrateDates(await loadBundle(dir));
+    expect(plan.refused).toBeNull();
+    expect(plan.changes.map((c) => [c.path, c.created, c.modified])).toEqual([
+      ["req/a.md", "2026-11-01T10:00:00+09:00", "2026-11-01T10:00:00+09:00"],
+    ]);
+    expect(plan.unreadable).toEqual(["req/b.md"]);
+    // Without generated, there is no date to take outside git.
+    await writeFile(join(dir, "req/c.md"), DOC("", "one"));
+    expect(migrateDates(await loadBundle(dir)).refused).toContain(
+      "not a git repository",
+    );
+  } finally {
+    await rm(dir, { recursive: true, force: true });
   }
 });

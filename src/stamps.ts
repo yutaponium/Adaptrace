@@ -8,6 +8,7 @@ import {
   parseDocument,
 } from "./frontmatter";
 import { dependencyTargets } from "./graph";
+import { resolvePath } from "./links";
 import { DEPENDENCY_KEY_NAMES } from "./schema";
 
 export interface Stamp {
@@ -63,9 +64,22 @@ function canonical(value: unknown): string {
   );
 }
 
+// The documents a dependency value names, as compared: each resolved from
+// the document at `path` (a relative path, a concept ID without .md), as a
+// sorted set. A value that is not a path or a list of paths stays as is.
+function targetsOf(value: unknown, path: string): unknown {
+  const written = dependencyTargets(value);
+  if (written === null) return value;
+  const names = written.map((v) => {
+    const resolved = resolvePath(v, path);
+    return resolved === null ? v : `/${resolved.replace(/\.md$/, "")}`;
+  });
+  return [...new Set(names)].sort();
+}
+
 // The content keys as compared: the SHA-256 recorded in sources is a
 // record of a review (ADR-022), not content.
-function contentOf(fm: Frontmatter | null): string {
+function contentOf(fm: Frontmatter | null, path: string): string {
   const out: Record<string, unknown> = {};
   for (const key of CONTENT_KEYS) {
     let value = fm?.[key];
@@ -76,10 +90,11 @@ function contentOf(fm: Frontmatter | null): string {
         return rest;
       });
     }
-    // A path or a list of one path: the same dependency. A key left out,
-    // one with no value and an empty list are all no dependency.
+    // The same documents, however written or ordered: the same
+    // dependency. A key left out, one with no value and an empty list are
+    // all no dependency.
     if ((DEPENDENCY_KEY_NAMES as readonly string[]).includes(key)) {
-      value = dependencyTargets(value) ?? value;
+      value = targetsOf(value, path);
     }
     // A key left out and one with no value are both no value.
     out[key] = value === undefined ? null : value;
@@ -87,24 +102,32 @@ function contentOf(fm: Frontmatter | null): string {
   return canonical(out);
 }
 
-// Whether a content key differs between two frontmatters, as read.
+// Whether a content key differs between two frontmatters of the document
+// at `path` (bundle path), as read.
 export function contentKeysChanged(
   before: Frontmatter | null,
   after: Frontmatter | null,
+  path: string,
 ): boolean {
-  return contentOf(before) !== contentOf(after);
+  return contentOf(before, path) !== contentOf(after, path);
 }
 
 // Whether `after` changes the content of `before` (ADR-063): the body, the
 // title, a dependency key or sources, as read, so the way a value or the
-// body is written does not count, nor blank lines around the body. A
+// body is written does not count, nor blank lines around the body, nor the
+// order of a dependency's documents. `path` is the document's bundle path,
+// which relative dependencies are resolved from. A
 // version that cannot be read counts as changed.
-export function contentChanged(before: string, after: string): boolean {
+export function contentChanged(
+  before: string,
+  after: string,
+  path: string,
+): boolean {
   const a = parseDocument(before);
   const b = parseDocument(after);
   if (!a.ok || !b.ok) return true;
   return (
-    contentKeysChanged(a.frontmatter, b.frontmatter) ||
+    contentKeysChanged(a.frontmatter, b.frontmatter, path) ||
     a.body.trim() !== b.body.trim()
   );
 }

@@ -134,11 +134,13 @@ export function gitDates(root: string): GitDates {
 
 // First commit date per file under the bundle root, in one git call: when
 // it was added, by the author date, as gitDates. A renamed file counts from
-// the rename. Empty when the bundle is not in a git repository.
+// the rename (renames are not detected, so the new path is added there).
+// Empty when the bundle is not in a git repository.
 export function firstGitDates(root: string): GitDates {
   const dates: GitDates = new Map();
   const output = git(root, [
     "log",
+    "--no-renames",
     "--name-only",
     "--diff-filter=A",
     "--format=%x00%aI",

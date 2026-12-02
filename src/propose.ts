@@ -4,6 +4,7 @@ import { unifiedDiff } from "./diff";
 import { serializeDocument } from "./frontmatter";
 import { isSourceList } from "./resource";
 import {
+  DATED_KEYS,
   isNullText,
   RECOMMENDED_KEYS,
   RESERVED_FILENAMES,
@@ -155,9 +156,14 @@ export function missingRecommended(
   const type = Object.keys(RECOMMENDED_KEYS).find(
     (t) => canonical(t) === canonical(written),
   );
-  if (type === undefined) return [];
+  // Any other type gets the dates only (ADR-063); one written as no type
+  // ("" or spaces) gets nothing, as validate reports it.
+  if (type === undefined && written.trim() === "") return [];
+  const name = type ?? written.trim();
   const issues: Issue[] = [];
-  for (const keys of RECOMMENDED_KEYS[type] ?? []) {
+  for (const keys of type === undefined
+    ? DATED_KEYS
+    : (RECOMMENDED_KEYS[type] ?? [])) {
     if (
       keys.some(
         (k) =>
@@ -178,7 +184,7 @@ export function missingRecommended(
       severity: "warning",
       code: "missing-recommended",
       file: path,
-      message: `no ${names}: recommended for ${isNew ? "a new" : "a"} ${type}${none}`,
+      message: `no ${names}: recommended for ${isNew ? "a new" : "a"} ${name}${none}`,
     });
   }
   return issues;
