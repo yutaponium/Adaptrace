@@ -116,6 +116,7 @@ Decide which document of the same meeting to keep and which to replace. Do the r
 - New documents point to the kept document with `derived_from`.
 - Then also do "Use the document in the bundle" below for the kept document.
 - `supersede` makes the kept document's `generated.at` newer, so documents made from it earlier appear in `stale`. Their content did not change; say so in the report.
+- The documents that pointed to the replaced document are moved to the kept document and get a review request (`review_requested`; ADR-065). They appear in `stale` with the reason `review-requested` until the entry is removed (ADR-067). They were only moved, so if a review finds no change is needed, remove the entry and record `verified`. Say in the report that the skill `adaptrace-review` can carry this out.
 
 ### Use the document in the bundle
 
@@ -221,6 +222,7 @@ A replacement is a change that drops the old decision for the new one, one or th
    - If `errors` is `true`, explain the cause of the errors in `newIssues`. It cannot be written as it is.
    - If it exits with code 2 and says `is before <new decision>'s`, the new decision's date (`generated.at` or `timestamp`) is later than the time from step 0. Use that date of the new decision for `--at` from then on.
    - If it says `is in the future; fix it first`, the new decision's date is ahead of now, likely a typo. Ask the user for the right date, show the diff that fixes it, and get approval.
+   - If it says `review_requested in <document> is not a list; fix it first`, the `review_requested` of that document has the wrong form. Have the user fix it by hand.
    - If you revise the body of the new decision during this intake, keep its `generated.at` at the time from step 0. It is a revision within the same work, and it keeps the time aligned with `--at`.
 3. Describe the changes per document in sentences. For example:
    - "The new decision replaces the old one."
@@ -228,6 +230,7 @@ A replacement is a change that drops the old decision for the new one, one or th
    - "The old decision is deprecated. Its body stays."
    - "The new decision's last update (`generated.at`) becomes the date and time from step 0." It is the last update of the document's content, not the day of the decision, which can be traced from the minutes' `occurred_at`. Tell the user the difference so they do not confuse the two.
    - "Task A builds on the new decision instead of the old one."
+   - "The moved documents get a review request (`review_requested`). They appear in `stale` until the entry is removed." This records that Adaptrace rewrote them on its own (ADR-065, ADR-067).
 4. Show, as a **reference judgment**, whether the new decision can take over the old one's role. Judge by reading the body of the new decision and the bodies of the documents taken over. Say that the user decides.
    - For each requirement taken over, whether the body of the new decision reads as satisfying it. Quote the basis. If it reads as not satisfying it, say that it is not a replacement as it is, and ask whether to fix the body of the new decision or to drop the replacement.
    - For each moved document (`relinked`), whether it looks still needed under the new decision.
@@ -237,7 +240,7 @@ A replacement is a change that drops the old decision for the new one, one or th
    2. Run `adaptrace supersede <old decision> <new decision> --at <date and time from step 0> --format json` again, and check that the list of changes matches what was approved.
    3. Run `adaptrace supersede <old decision> <new decision> --at <date and time from step 0> --write`. Do not do the replacement by editing the frontmatter yourself; moving links by hand leads to missed ones. If the write fails part way, remove the cause and run the same command again.
 6. Run `adaptrace impact <new decision> --format json`. Documents at `depth` 2 or more are affected indirectly, through the moved documents.
-7. Report the documents in `review` (To review) and `waiting` (Waiting for), and the documents affected indirectly from 6, in "5. Record and report" as documents to review. Report `requests` (Change requests) so that people decide how to handle the change requests. Report the documents in `unreadable`: their frontmatter cannot be read, so whether they point to the old decision could not be checked. If there is `blocking` (Already blocking), ask the user whether those documents were moved by an earlier run that failed part way, and if so report them for review.
+7. Report the documents in `review` (To review) and `waiting` (Waiting for), and the documents affected indirectly from 6, in "5. Record and report" as documents to review. The documents in `review` have a review request, so they appear in `stale` until the entry is removed. So do the documents judged in step 4 to need no change under the new decision. Reviewing them, removing the entry and recording `verified` takes them out. The skill `adaptrace-review` can carry out the review and the record. Report `requests` (Change requests) so that people decide how to handle the change requests. Report the documents in `unreadable`: their frontmatter cannot be read, so whether they point to the old decision could not be checked. If there is `blocking` (Already blocking), ask the user whether those documents were moved by an earlier run that failed part way, and if so report them for review. If an earlier run failed part way, the documents already moved with `depends_on`, `derived_from` or `satisfies` appear in neither `review` nor `blocking`. Find, with `stale --format json`, the documents that have a request whose `by` is `adaptrace/supersede` and whose `because` is the new decision, show them to the user with the time of the request, and report them the same way.
 
 ### Recording a stop
 

@@ -6,11 +6,11 @@
 
 ## When the skill is used
 
-In an Adaptrace bundle, the skill reviews, from upstream down, the documents affected by an approved change request or by a document whose content was changed. For documents that need a change, it shows the diff of a draft update. For documents that do not, it leaves a review record (`verified`). Use it when the user says "I want to move the review of this change request forward", "I changed a requirement, so I want to review the related documents" or "I want all of progress to be reviewed". It writes only after the user approves the diff.
+In an Adaptrace bundle, the skill reviews, from upstream down, the documents affected by an approved change request or by a document whose content was changed. It also reviews documents that Adaptrace rewrote on its own, by replacing a decision (supersede) or the like, and that `stale` shows with a review request (review-requested). For documents that need a change, it shows the diff of a draft update. For documents that do not, it leaves a review record (`verified`). Use it when the user says "I want to move the review of this change request forward", "I changed a requirement, so I want to review the related documents" "I want all of progress to be reviewed" or "I want to clear the review-requested items in stale". It writes only after the user approves the diff.
 
 ## Overview
 
-Starting from an approved change request, or from a document whose content was changed, review the affected documents from upstream down.
+Starting from an approved change request, a document whose content was changed, or a review request, review the affected documents from upstream down.
 Follow "4. Once approved, update from upstream" in the Adaptrace guide [Updating PMBOK documents for a change request](../guide/pmbok.en.md) (`docs/guide/pmbok.md`).
 The exact rules for keys and commands are in Adaptrace's `docs/spec/schema.md`.
 They are all in the Adaptrace repository; "Shared conventions" below says where to find them. Read them when you are unsure how to proceed.
@@ -36,6 +36,7 @@ They are all in the Adaptrace repository; "Shared conventions" below says where 
 - For a single `verified` entry, write it on one line as `verified: { by: human:sato, at: <date and time> }`, on the line after `generated`. If `verified` already exists, keep the earlier records, turn it into a block-style list, and add the new entry at the end
 - `by` is the person who made the review decision. Write the ID asked for in step 0 in the form `human:<id>`. Even if the document's owner (`owner`) is someone else, write the person who decided, because the agent did not make the decision on their behalf
 - Write dates and times with a time zone (on GNU date, for example, `date --iso-8601=seconds`). In the diff, leave a placeholder `<time of writing>`. Get the time once just before writing, and use the same value for every document written at that time
+- If a document under review has a review request (`review_requested`), judge for each request entry whether the content holds under the `because` document. Remove each judged entry in the same diff as `verified` or `generated`. When no entry is left, remove the `review_requested` key too. An entry stays until the reviewer removes it (ADR-067). Writing `verified` or `generated` does not settle the request. Keep the entries not judged. How to handle requests is in "For a review request" below
 
 ## How to write paths
 
@@ -68,12 +69,13 @@ Rules shared by the Adaptrace skills.
 4. Ask for the ID of the person who makes the review decisions (example: `sato`). Use it for `by` in `generated` and `verified`
 5. Confirm what triggered the review
    - **Change request**: the document of an approved change request. Check that its `state` is a value meaning approved (such as `approved`, or the value existing change requests use). If unsure, ask the user whether it was approved. If it was not approved, do not start the review.
+   - **Review request**: a document Adaptrace rewrote on its own (ADR-065), such as a document whose dependencies were moved by replacing a decision (`supersede`). These are the documents whose reason (`reasons[].kind`) in `adaptrace stale --format json` is `review-requested`. `because` is the document that caused the rewrite (such as the new decision)
    - **Document whose content was changed**: a document changed without a change request (such as rewording a requirement). Check that the change to its content has already been written. Also check that the document's `generated` is the time of the change. If it is still old, downstream documents are not judged as older, so show a diff that updates `generated`. If there is no `generated`, suggest writing it with the time of the change.
 6. For a change request, run `adaptrace progress <change request>` and check whether this resumes an earlier review. If every starting document in the change request's `changes` points to the change request with `derived_from`, and `progress` shows them as `reviewed` ("starts the change"), this continues the previous review. In that case, skip "1. Show the affected documents" and "2. Update the starting documents", and continue "3. Review step by step" from the first step that is not `reviewed`. This is because refreshing the `generated` of the starting documents would make already reviewed downstream documents review targets again. If only some starting documents are not shown that way, do "2. Update the starting documents" only for those. Here, do not count documents with `status: draft` ("a draft (status: draft)") that are not starting documents. A meeting draft that points at the change request with `depends_on` is listed in step 1 with the starting documents, but it is not one. The starting documents are only those in `changes`. `origin` in `progress --format json` is `true` for every document that points at the change request directly, so do not use it to tell starting documents. When the list has no starting document and only drafts and documents waiting for a draft, this is the first time. When a starting document (a document in `changes`) has `status: draft`, ask the user, before starting the review, whether to approve it. A starting document that is not approved never becomes `reviewed`, and nothing downstream of it can be reviewed. To approve it, show the diff that removes the `status` key, and write it after approval. Do not write `stable` (as in the skill `adaptrace-minutes`). If it is not approved, do not review that starting document or the documents downstream of it. Go on with the other starting documents, and report the unapproved one in "5. Report"
 
 ## 1. Show the affected documents
 
-The starting documents are the documents where the review begins. For a change request, they are the documents in the change request's `changes`. If there are none, ask the user which documents to change. For a document whose content was changed, it is that document.
+The starting documents are the documents where the review begins. For a change request, they are the documents in the change request's `changes`. If there are none, ask the user which documents to change. For a document whose content was changed, it is that document. For a review request, it is the request's `because` document ("For a review request" below).
 
 1. Run `adaptrace impact <starting document> --order review`, and show the affected documents in a table in order from upstream. If there are several starting documents, run it for each
 2. At this point the starting documents are not updated yet, so some documents do not have `needs review`. In the table, show all documents as review candidates
@@ -106,6 +108,23 @@ After updating the starting documents, run `adaptrace progress <change request>`
 
 For a document whose content was changed (when there is no change request), skip step 2 and review in the order of `impact --order review` from step 1.
 
+### For a review request
+
+Skip step 2. Treat the `because` document as a starting document, the same as a document whose content was changed.
+
+1. Collect the documents to review. All documents whose reason (`reasons[].kind`) in `adaptrace stale --format json` is `review-requested` are targets. Also, for each `because` document, run `impact <because document> --order review` as in step 1, and add the documents it shows. Replacing a decision moves the new decision's `generated.at` forward, so documents that already depended on the new decision, and documents downstream of the moved documents, appear here too
+2. Documents the new decision makes wait with `blocks` (`waiting` in the skill `adaptrace-supersede`) are not rewritten, so they have no request and do not appear in `impact` either. In `edges` of `adaptrace graph --format json`, look for edges whose `from` is the `because` document and whose `kind` is `blocks`, and confirm with the user whether they are still needed. `because` has a leading `/` and `from` does not, so compare without the leading `/`
+3. Review from upstream, in the order of `impact`. If there are several `because` documents, review together the documents for each `because` document. If one `because` document appears in the `impact` of another, it is downstream, so review it later. Reviewing downstream first means reviewing again when the upstream is changed later. Documents moved through `blocks` do not appear in `impact`. They have a request, so review them together at the end
+4. Review each document as in step 3. The dependency keys were moved automatically, so judge whether the document's content holds under the dependency after the move
+
+- If one document has several requests with different `because`, judge each entry. Remove only the judged entries. Removing one entry does not settle the others
+- Before writing `verified` or `generated`, check all the reasons of the document with `stale --format json`. If, besides the `because` document, there is a dependency newer than the document (`older-than-dependency`), read that dependency too and judge. Both `verified` and a new `generated.at` settle those reasons as well
+- Documents downstream of a document whose content changed (whose `generated` was written) are shown in `stale` as `older-than-dependency` with that document as the dependency. Add them to the documents to review. The same applies when you change a document that does not appear in `impact` (such as a document moved through `blocks`)
+- If the `because` document is `deprecated`, it was replaced later. Judge under the document that replaced it (the current dependency). Run `impact --order review` for the document that replaced it. If there is no such document, handle it as when the `because` document does not exist
+- For a request with no `because` (`null`), or whose `because` document is not in the bundle, the original document is not known. Show `by` and `at` as they are, and ask the user what was rewritten. Do not guess the original document. Do not run `impact`
+- This skill does not settle a request on a document with `status: draft`. In "5. Report", say that the request entries should be judged and removed when the document is approved
+- In the review of a change request too, `progress` does not make `reviewed` a document that has a request left whose `because` is a document the change reaches or a document that one of them replaced. It is shown as "a review request left (review_requested)" (`requested: true` in JSON). Requests with no `because` and requests whose `because` document does not exist are counted too. When reviewing that document, judge its request entries by the rules above
+
 ## 3. Review step by step
 
 Repeat the following for each step.
@@ -118,7 +137,7 @@ Repeat the following for each step.
 | `decisions/adr-0012-export.md` | Change needed | CSV must be added to the list of output formats |
 | `risks/export-delay.md` | No change needed | It does not depend on the output format |
 
-3. For documents marked "change needed", show the diff of a draft update. For documents marked "no change needed", show the diff that adds `verified`. Documents with `status: draft` are not reviewed, so make no diff for them
+3. For documents marked "change needed", show the diff of a draft update. For documents marked "no change needed", show the diff that adds `verified`. Include in the same diff the removal of the judged review request entries ("What to record when the content changed, and when it did not" above). Documents with `status: draft` are not reviewed, so make no diff for them
 4. Confirm the decision for each document with the user. If the user changes a decision, redo the diff to match
 5. Write only the approved diffs. After writing, run `adaptrace validate`
 6. Ask whether to go on to the next step or stop here. You may show the suggested decisions and diffs for the next step together and ask "May I go ahead as is?"
@@ -129,7 +148,7 @@ Repeat the following for each step.
 
 ## 4. Check that it is finished
 
-1. Run `progress` again (`stale` when there is no change request), and check that the review is finished. For a change request, it is finished when every document is `reviewed`, and the starting documents in `changes` are shown as "starts the change", except these: documents with `status: draft`, documents waiting for a draft, and a starting document not approved in step 0.6 with the documents downstream of it. While drafts remain, the exit code stays 1, which is fine. Report the remaining drafts and the documents waiting for a draft in "5. Report". Without drafts, the exit code becomes 0. If no starting document is in the list, the starting documents have no `derived_from`; the same holds when "No documents depend on it yet" is shown. Even if the exit code is 0, the review is not finished
+1. Run `progress` again (`stale` when there is no change request), and check that the review is finished. For a review request, it is finished when no `review-requested` or `older-than-dependency` reason is left on the documents collected in step 1 of "For a review request" and the downstream documents added on the way, except documents with `status: draft`. The `older-than-dependency` reasons counted here are those whose dependency is one of these documents, a `because` document, or a document that one replaced. Compare paths without the leading `/`. Report, with their reasons, the requests the user did not judge, and documents left in `stale` for other reasons, such as past the review date (`expired`) or a file change. For a change request, it is finished when every document is `reviewed`, and the starting documents in `changes` are shown as "starts the change", except these: documents with `status: draft`, documents waiting for a draft, and a starting document not approved in step 0.6 with the documents downstream of it. While drafts remain, the exit code stays 1, which is fine. Report the remaining drafts and the documents waiting for a draft in "5. Report". Without drafts, the exit code becomes 0. If no starting document is in the list, the starting documents have no `derived_from`; the same holds when "No documents depend on it yet" is shown. Even if the exit code is 0, the review is not finished
 2. If any document is not yet reviewed, explain why (the upstream was changed afterward, and so on)
 3. For a change request, if everything is reviewed, suggest setting the change request's `state` to the value meaning implemented. When only documents with `status: draft` and documents waiting for a draft remain, show them and ask the user whether to set it to implemented. When a starting document was not approved in step 0.6, do not suggest implemented, since it and the documents downstream of it are not reviewed. Report this in "5. Report"
    - Use the value existing change requests use. If there is none, recommend `implemented`
@@ -142,7 +161,8 @@ Repeat the following for each step.
 
 Report the following together.
 
-- The documents reviewed, and the result for each (content changed, or only a review record left)
+- The documents reviewed, and the result for each (content changed, or only a review record left). The review requests removed
+- The review requests left, and why (not judged, on a document with `status: draft`, the original document not known)
 - The documents whose review was skipped because the upstream did not change its content
 - The documents not yet reviewed, and why
 - The documents left with `status: draft`, and that they are settled by approving or deprecating them. Also the documents that could not be reviewed because they wait for a draft. If setting the change request to implemented made a draft's content (such as a meeting agenda) out of date, say so too. The user decides whether to fix the draft

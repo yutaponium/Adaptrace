@@ -22,6 +22,7 @@
 
 ### Changed
 
+- skill：ADR-065とADR-067の見直しの依頼に追従した。`adaptrace-supersede` は、付け替えた文書に見直しの依頼（`review_requested`）が付き、項目を削除するまで `stale` に出ると伝える。「そのまま」にした文書では、この置き換えの依頼の項目を削除し、判断した人の `verified` を書く。`supersede` の出力から削除した `newer` を読まなくなった。`review_requested` の形が誤っているときのエラーに対応した。`adaptrace-review` は、`stale` の `review-requested` の文書を見直しのきっかけとして扱い、`because` の文書を起点に、`impact` の順で上流から見直す。依頼は項目ごとに判断し、判断した項目を削除する。`adaptrace-minutes` は、判断や下書きの置き換えで付く依頼を報告する。`adaptrace-weekly` と `adaptrace-risk` は、`review-requested` を見直しが必要な理由として扱う。`adaptrace-change-request` は、会議の下書きを置き換えると依頼が付くことを伝える
 - skill：ADR-063の完了と中止に追従した。`adaptrace-change-decision` は、却下した変更要求を `status: deprecated` にする。そのため、却下した変更要求は既定の `adaptrace list`、`coverage`、`conflicts` に出なくなる。判断し直すときは `status` を削除する。`adaptrace-change-request` は、`deprecated` の変更要求も見て採番と重複の確認をする。`adaptrace-risk`、`adaptrace-weekly`、`adaptrace-milestone` は、`stale` の `done` を読み、完了の値を既定（`done`、`closed`、`implemented`）から増減して決める。`adaptrace-weekly` の議題に「終わった作業」の区分を追加した
 - `adaptrace coverage`：完了の値の既定に、`closed` と `implemented` を加えた（ADR-063）。既定は `done`、`closed`、`implemented` で、`stale` と同じ。これまでは `done` だけだった。完了は `state` で、中止・却下・置き換えは `status: deprecated` で示す
 - `adaptrace stale`：`state` が完了の値の文書（終わったTask、閉じたRisk、実装済みの変更要求など）を、ほかの文書の後に「Done」の見出しで分けて示すようにした（ADR-063）。依存先が変わると作業の再開が要る場合があるので、対象からは外さない。最後の行に、そのうちの件数を示す。JSONの各文書に `done` を追加した。`status: draft` の文書は、完了として示さない。`--done <値,...>`（MCPでは `done`）で完了の値を変えられる。`--done` は、これまで `coverage` だけのオプションだった
