@@ -691,6 +691,27 @@ test("an unchanged body is no content change, and impact counts only requests ab
       },
     })) as { isError?: boolean };
     expect(trimmed.isError).toBe(true);
+    // Keeping every request, or adding resources, changes nothing either.
+    for (const args of [
+      {
+        set: {
+          review_requested: [
+            {
+              by: "adaptrace/supersede",
+              at: "2026-11-02T10:00:00+09:00",
+              because: "/decisions/other.md",
+            },
+          ],
+        },
+      },
+      { unset: ["review_requested"], resources: true },
+    ]) {
+      const r2 = (await client.callTool({
+        name: "propose_update",
+        arguments: { path: "tasks/a.md", ...args },
+      })) as { isError?: boolean };
+      expect(r2.isError).toBe(true);
+    }
     await client.close();
     const log = spyOn(console, "log").mockImplementation(() => {});
     const need = async (target: string) => {

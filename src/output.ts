@@ -142,7 +142,7 @@ export function formatImpact(
     lines.push("", `Review order, upstream first (${plural(steps, "step")})`);
     for (const a of byReviewOrder(report.affected)) {
       lines.push(
-        `  ${String(a.step).padStart(String(steps).length)}  ${a.path}  ${a.depth === 1 ? a.edge.kind : `${a.edge.kind} -> ${a.edge.to}`}  updated ${day(a.updated)}${a.needsReview ? "  needs review" : ""}`,
+        `  ${String(a.step).padStart(String(steps).length)}  ${a.path}  ${a.depth === 1 ? a.edge.kind : `${a.edge.kind} -> ${a.edge.to}`}  updated ${day(a.updated)}${a.needsReview ? `  needs review${a.requested ? " (review requested)" : ""}` : ""}`,
       );
     }
     lines.push("", `${plural(review, "document")} to review`);
@@ -151,7 +151,7 @@ export function formatImpact(
   const direct = report.affected.filter((a) => a.depth === 1);
   const indirect = report.affected.filter((a) => a.depth > 1);
   const row = (a: Affected, via: string) =>
-    `  ${a.path}  ${via}  updated ${day(a.updated)}${a.needsReview ? "  needs review" : ""}`;
+    `  ${a.path}  ${via}  updated ${day(a.updated)}${a.needsReview ? `  needs review${a.requested ? " (review requested)" : ""}` : ""}`;
   if (report.affected.length === 0) {
     lines.push("", "No documents depend on it.");
   }
@@ -180,6 +180,7 @@ export function impactToJson(report: ImpactReport) {
       step: a.step,
       updated: updatedJson(a.updated),
       needsReview: a.needsReview,
+      requested: a.requested,
     })),
   };
 }

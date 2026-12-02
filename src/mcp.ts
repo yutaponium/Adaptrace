@@ -866,10 +866,11 @@ export function createServer(options: McpOptions): McpServer {
         [...(unset ?? []), ...leftover, "timestamp"],
         body,
       );
-      // An edit that settles requests and changes nothing else would move
-      // generated for no content change: that is review: true. Compared as
-      // read, so the way a value or the body is written does not count.
-      if (settles && sameContent(before, text)) {
+      // An edit that names review_requested and changes nothing else would
+      // move generated for no content change: that is review: true.
+      // Compared as read, so the way a value or the body is written does not
+      // count, nor the SHA-256 records that resources writes.
+      if (settling.kept !== undefined && sameContent(before, text)) {
         return fail(
           "changing only review_requested is no content change: use review: true with it",
         );
@@ -887,8 +888,18 @@ function sameContent(before: string, after: string): boolean {
   const a = parseDocument(before);
   const b = parseDocument(after);
   if (!a.ok || !b.ok) return false;
-  const strip = (fm: Record<string, unknown> | null) =>
-    canonical(withoutKeys(fm ?? {}, SETTLE_ONLY));
+  // Also the SHA-256 records: hashing the files is no content change.
+  const strip = (fm: Record<string, unknown> | null) => {
+    const rest = withoutKeys(fm ?? {}, [...SETTLE_ONLY, "resource_sha256"]);
+    if (Array.isArray(rest.sources)) {
+      rest.sources = rest.sources.map((e) =>
+        e !== null && typeof e === "object" && !Array.isArray(e)
+          ? withoutKeys(e as Record<string, unknown>, ["sha256"])
+          : e,
+      );
+    }
+    return canonical(rest);
+  };
   return (
     strip(a.frontmatter) === strip(b.frontmatter) &&
     a.body.trim() === b.body.trim()

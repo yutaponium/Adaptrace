@@ -157,8 +157,10 @@ export interface Affected {
   // Its place in the review order (see reviewSteps), from 1.
   step: number;
   updated: Updated | null;
-  // Older than the changed document, or its update date is unknown.
+  // Older than the changed document, or its update date is unknown, or a
+  // review request about it is left (requested).
   needsReview: boolean;
+  requested: boolean;
 }
 
 export interface ImpactReport {
@@ -216,11 +218,13 @@ export function hasRequestsAbout(
 ): boolean {
   const c = bundle.concepts.get(path);
   if (c === undefined) return false;
+  // A request whose document cannot be told (no because, or one no longer
+  // in the bundle) counts: it may be about this change.
   return openReviewRequests(c).some((r) => {
-    if (r.because === null) return false;
+    if (r.because === null) return true;
     const resolved = resolvePath(r.because, path);
     const at = resolved === null ? null : conceptAt(bundle, resolved);
-    return at !== null && about.has(at);
+    return at === null || about.has(at);
   });
 }
 
@@ -260,6 +264,7 @@ export function impact(
             targetUpdated === null ||
             reviewedAt(own) < targetUpdated.at ||
             hasRequestsAbout(bundle, edge.from, about),
+          requested: hasRequestsAbout(bundle, edge.from, about),
         });
       }
     }
