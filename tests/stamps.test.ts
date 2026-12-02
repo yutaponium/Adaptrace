@@ -132,6 +132,11 @@ test("propose_update moves generated only when the content changes, and modified
     const same = await update({ path: "tasks/a.md", set: { state: "to_do" } });
     expect(same.isError).toBe(true);
     expect(same.text).toContain("nothing to change");
+    // The same body written another way, or an empty one: refused.
+    const reflowed = await update({ path: "tasks/b.md", body: "# A\n\ntext" });
+    expect(reflowed.isError).toBe(true);
+    const erased = await update({ path: "tasks/b.md", body: "" });
+    expect(erased.isError).toBe(true);
     // Only the dates: nothing to change.
     for (const args of [
       { set: { generated: { by: "y", at: "2027-01-01T00:00:00Z" } } },

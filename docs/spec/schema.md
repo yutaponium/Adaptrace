@@ -256,7 +256,7 @@ gitのコミットの日時は使いません。コミットするまで決ま�
 gitの日時で最終更新を補っていたバンドルを、一度だけ移行します。あわせて、`created` と `modified` のない文書に、2つのキーを書きます（[ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)）。
 
 - `missing-generated` の文書に、その文書を最後に変えたコミットのauthor dateで、`generated: { by: process:git, at }` を書きます
-- `modified` のない文書には、`generated` と同じ `by` と `at` を書きます。それより新しい `verified` か `review_requested` の項目があれば、最も新しい項目の `by` と `at` を書きます。見直しと、Adaptraceによる書き換えも、何かを変えたことに当たるためです（[ADR-068](../../.adaptrace/decisions/adr-068-dates-and-wording-review.md)）
+- `modified` のない文書には、`generated` と同じ `by` と `at` を書きます。`generated` を書く文書で、今の `modified` がそれより古いときも、書き直します。それより新しい `verified` か `review_requested` の項目があれば、最も新しい項目の `by` と `at` を書きます。見直しと、Adaptraceによる書き換えも、何かを変えたことに当たるためです（[ADR-068](../../.adaptrace/decisions/adr-068-dates-and-wording-review.md)）
 - `created` のない文書には、その文書を追加したコミットのauthor dateで、`created: { by: process:git, at }` を書きます。名前を変えた文書は、名前を変えたコミットの日時になります。そのコミットが `generated.at` より後なら、`generated` と同じ値にします。コミットのない文書も、`generated` と同じ値にします。マージのコミットの中でだけ追加した文書は、追加したコミットが見つからないので、`generated` と同じ値になります。削除した後に同じパスで作り直した文書は、最後に追加したコミットの日時になります
 - `created` と `modified` は、`generated` の直前に置きます。`null` と書いたキーや、形の正しくない値は書き換えません。形の正しくない値は、`validate` が示します
 - `generated` がなく古い `timestamp` だけがある文書は、`by` を写せないので、書き換えずに別に示します。`generated` を手で書いてください
@@ -750,7 +750,7 @@ stdioのMCPサーバーとして起動します（[ADR-012](../../.adaptrace/dec
 | `board` | `adaptrace board --format json` と同じ |
 | `sync_plan` | `adaptrace sync --format json` の計画。書き込まない。Backlog.mdのディレクトリがなければ、エラーを返す |
 | `propose_document` | 新しい文書の案。`path`、`type`、`title`、ほかのキー（`frontmatter`）、本文、`by`（`created`、`modified`、`generated` の `by` にするactor）を受け取る |
-| `propose_update` | 既存の文書の変更案。`set`（キーを設定）、`unset`（キーを削除）、`body`（本文を置き換え）、`by` を受け取る。指定したキーの行だけを書き換える。`review: true` を指定すると、見直して変更が要らなかった記録として、`verified` を今の日時にする案を作る。このとき、`resource` と `sources` のファイルのSHA-256も今の値にする。内容を変える案では、`resources: true` で同じようにする。`review: true` と一緒に指定できるのは、`review_requested` の `set` と `unset` と、`body` だけである。`review_requested` は、見直しで済ませる依頼を削除するのに使う（[ADR-067](../../.adaptrace/decisions/adr-067-review-request-removal.md)）。`body` は、意味を変えない言い回しの修正に使う。本文を置き換え、`generated` は変えない（[ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)、[ADR-068](../../.adaptrace/decisions/adr-068-dates-and-wording-review.md)）。空の本文は、文書を消すので断る。`set` では残す依頼を渡す。今ある項目だけを、1件ずつ渡せる。`review: true` を付けない変更でも同じで、`review_requested` は削除しかできない。読めない項目は、`set` では残す。読めない項目があるときの `unset` は、先に手で修正するよう示して断る。`review: true` を付けずに依頼を削除する変更は、内容（本文、`title`、依存関係のキー、`sources`）も変えるときだけ受け付ける。`state` だけを変える場合なども、見直しの記録にならないので断る |
+| `propose_update` | 既存の文書の変更案。`set`（キーを設定）、`unset`（キーを削除）、`body`（本文を置き換え）、`by` を受け取る。指定したキーの行だけを書き換える。`review: true` を指定すると、見直して変更が要らなかった記録として、`verified` を今の日時にする案を作る。このとき、`resource` と `sources` のファイルのSHA-256も今の値にする。内容を変える案では、`resources: true` で同じようにする。`review: true` と一緒に指定できるのは、`review_requested` の `set` と `unset` と、`body` だけである。`review_requested` は、見直しで済ませる依頼を削除するのに使う（[ADR-067](../../.adaptrace/decisions/adr-067-review-request-removal.md)）。`body` は、意味を変えない言い回しの修正に使う。本文を置き換え、`generated` は変えない（[ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)、[ADR-068](../../.adaptrace/decisions/adr-068-dates-and-wording-review.md)）。空の本文は、文書を消すので断る。本文の先頭のフロントマターは取り除く。`set` では残す依頼を渡す。今ある項目だけを、1件ずつ渡せる。`review: true` を付けない変更でも同じで、`review_requested` は削除しかできない。読めない項目は、`set` では残す。読めない項目があるときの `unset` は、先に手で修正するよう示して断る。`review: true` を付けずに依頼を削除する変更は、内容（本文、`title`、依存関係のキー、`sources`）も変えるときだけ受け付ける。`state` だけを変える場合なども、見直しの記録にならないので断る |
 
 提案のツールは、次を返します。
 

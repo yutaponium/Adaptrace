@@ -639,3 +639,30 @@ test("migrate-dates dates a path used again from its last add, and takes modifie
     await rm(r.dir, { recursive: true, force: true });
   }
 });
+
+test("migrate-dates moves an older modified up to the generated it writes", async () => {
+  const r = await repo();
+  try {
+    await r.write(
+      "req/a.md",
+      DOC(
+        "created: { by: human:sato, at: 2026-01-01T09:00:00+09:00 }\nmodified: { by: human:sato, at: 2026-01-01T09:00:00+09:00 }\n",
+        "one",
+      ),
+    );
+    r.commit("2026-03-01T09:00:00+09:00");
+    const plan = migrateDates(await loadBundle(r.bundle));
+    expect(
+      plan.changes.map((c) => [c.path, c.at, c.created, c.modified]),
+    ).toEqual([
+      [
+        "req/a.md",
+        "2026-03-01T09:00:00+09:00",
+        null,
+        "2026-03-01T09:00:00+09:00",
+      ],
+    ]);
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});

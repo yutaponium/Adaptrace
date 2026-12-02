@@ -178,7 +178,18 @@ export function migrateDates(bundle: Bundle): DateMigration {
     }
     // modified: the last change written in the document: generated, or a
     // later review in verified (ADR-063, ADR-068).
-    const modified = fm.modified === undefined ? lastChange(fm, base) : null;
+    // A modified written before is kept, unless the generated this run
+    // writes is later: modified is never older than the content.
+    const last = lastChange(fm, base);
+    const m = fm.modified as Record<string, unknown> | null | undefined;
+    const older =
+      generated !== null &&
+      m !== null &&
+      typeof m === "object" &&
+      !Array.isArray(m) &&
+      readable(m.at) &&
+      new Date(m.at).getTime() < new Date(last.at).getTime();
+    const modified = fm.modified === undefined || older ? last : null;
     // created: the first commit, but never after the content's date (a
     // document written before it was committed); one never committed is
     // created when its content was.

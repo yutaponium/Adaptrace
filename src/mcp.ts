@@ -33,6 +33,7 @@ import { buildGraph } from "./graph";
 import { health } from "./health";
 import { lastUpdated, reviewRequests } from "./history";
 import { findConcept, impact, stale } from "./impact";
+import { withoutFrontmatter } from "./llm";
 import { customerView, MEETING_INSTRUCTIONS, meetingPlan } from "./meeting";
 import {
   assessToJson,
@@ -52,7 +53,7 @@ import {
   resolveLocal,
   resourceStates,
 } from "./resource";
-import { contentChanged, withModified } from "./stamps";
+import { bodyText, contentChanged, withModified } from "./stamps";
 
 export interface McpOptions {
   bundle: string;
@@ -755,7 +756,7 @@ export function createServer(options: McpOptions): McpServer {
           );
         }
         // A wording fix keeps the text: an empty body would erase it.
-        if (body !== undefined && body.trim() === "") {
+        if (body !== undefined && withoutFrontmatter(body).trim() === "") {
           return fail(
             "an empty body is no wording fix; leave out body to record the review, or edit without review: true",
           );
@@ -792,7 +793,9 @@ export function createServer(options: McpOptions): McpServer {
         }
         // A wording fix keeps generated: the meaning did not change.
         const worded =
-          body === undefined ? settled : editFrontmatter(settled, {}, [], body);
+          body === undefined
+            ? settled
+            : editFrontmatter(settled, {}, [], withoutFrontmatter(body));
         const reviewed = addVerified(worded, stamp);
         if (reviewed === null) {
           return fail(
@@ -892,15 +895,21 @@ export function createServer(options: McpOptions): McpServer {
         (top === undefined || !resources || fileSha256(top.file) === null)
           ? ["resource_sha256"]
           : [];
+      // An empty body erases the document: no edit means that.
+      if (body !== undefined && withoutFrontmatter(body).trim() === "") {
+        return fail(
+          "an empty body would erase the document; give the new body, or leave out body to change only keys",
+        );
+      }
       const rewritten = editFrontmatter(
         before,
         { ...withoutKeys(set, leftover), ...record },
         [...unset, ...leftover],
-        body,
+        body === undefined ? undefined : withoutFrontmatter(body),
       );
       // An edit that leaves the file as it was changes nothing: modified
       // would record a change that did not happen.
-      if (rewritten === before) {
+      if (rewritten === before || sameDocument(before, rewritten)) {
         return fail(
           "nothing to change: the document already has these values and this body",
         );
@@ -939,6 +948,19 @@ export function createServer(options: McpOptions): McpServer {
   );
 
   return server;
+}
+
+// Whether two versions read the same: the frontmatter as parsed, and the
+// body as compared for content (bodyText).
+function sameDocument(a: string, b: string): boolean {
+  const x = parseDocument(a);
+  const y = parseDocument(b);
+  return (
+    x.ok &&
+    y.ok &&
+    canonical(x.frontmatter) === canonical(y.frontmatter) &&
+    bodyText(x.body) === bodyText(y.body)
+  );
 }
 
 const REQUESTS_NOT_EDITABLE =

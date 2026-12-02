@@ -230,7 +230,7 @@ export function planSupersede(
   // Every document written gets this modified (ADR-063), or keeps its own
   // when that is later: an --at in the past does not move it back.
   const modified = { by: stamp.by, at };
-  // A later modified stays whole: who changed it then, and when. Only a
+  // A later modified stays as written: who changed it then, and when. Only a
   // full datetime with an offset is read, as stale reads dates.
   const modifiedFor = (fm: Record<string, unknown>) => {
     const m = fm.modified as Record<string, unknown> | null | undefined;
@@ -243,7 +243,16 @@ export function planSupersede(
       typeof m.at === "string" &&
       DATETIME.test(m.at) &&
       new Date(m.at).getTime() > new Date(at).getTime();
-    return later ? { by: String(m.by), at: String(m.at) } : modified;
+    return later ? null : modified;
+  };
+  // `set` with this modified, or without the key when the document keeps
+  // its own, left as written.
+  const withModifiedOf = (
+    fm: Record<string, unknown>,
+    set: Record<string, unknown>,
+  ) => {
+    const m = modifiedFor(fm);
+    return m === null ? set : withModifiedFirst(set, m);
   };
   const changes: SupersedeChange[] = [];
   const review: string[] = [];
@@ -399,7 +408,7 @@ export function planSupersede(
     const requestAdded = open === undefined;
     const before = read(doc.path);
     // modified: any change moves it (ADR-063); generated stays.
-    const edited = edit(before, { ...set, modified: modifiedFor(fm) });
+    const edited = edit(before, withModifiedOf(fm, set));
     const text =
       edited === null || open !== undefined
         ? edited
@@ -461,7 +470,7 @@ export function planSupersede(
     const text =
       unmodified === null || unmodified === before
         ? unmodified
-        : edit(before, withModifiedFirst(set, modifiedFor(fm)), unset);
+        : edit(before, withModifiedOf(fm, set), unset);
     if (text === null) unsafe.unshift(newPath);
     // Nothing to change in it after all (the same time, nothing taken over).
     else if (text !== before) {
@@ -486,10 +495,10 @@ export function planSupersede(
   // leaves it live, and running again finishes the job.
   if (deprecating) {
     const before = read(oldPath);
-    const text = edit(before, {
-      status: "deprecated",
-      modified: modifiedFor(oldDoc.frontmatter),
-    });
+    const text = edit(
+      before,
+      withModifiedOf(oldDoc.frontmatter, { status: "deprecated" }),
+    );
     if (text === null) unsafe.push(oldPath);
     changes.push({
       path: oldPath,

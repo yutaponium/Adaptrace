@@ -29,9 +29,11 @@ PMBOKは、プロジェクトに合わせて文書を取捨選択することを
    ```
 
 2. `index.md` の見出しを、プロジェクトの名前に書き換えます。`log.md` の日付も、コピーした日に書き換えます
-3. 文書を書いたら、フロントマターに `generated` を追加し、書いた人と日時を記録します。`generated` がない文書は、最終更新が分からないので比べられません。`adaptrace validate` が警告します。見直して変更が要らなかったときは、`generated` を変えずに、`verified: { by, at }` に見直した人と日時を記録します
+3. 文書を書いたら、フロントマターに `created`、`modified`、`generated` を追加し、書いた人と日時を記録します。3つとも同じ値にします。その後に何かを変えたら `modified` を、内容を変えたら `generated` も更新します。`generated` がない文書は、最終更新が分からないので比べられません。`adaptrace validate` が警告します。見直して変更が要らなかったときは、`generated` を変えずに、`verified: { by, at }` に見直した人と日時を記録します
 
    ```yaml
+   created: { by: human:sato, at: 2026-11-18T10:00:00+09:00 }
+   modified: { by: human:sato, at: 2026-11-18T10:00:00+09:00 }
    generated: { by: human:sato, at: 2026-11-18T10:00:00+09:00 }
    ```
 

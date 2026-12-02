@@ -105,7 +105,9 @@ function contentOf(fm: Frontmatter | null, path: string): string {
 // A body as compared: without the blank lines before it and the
 // whitespace after it, which editors and sync add or drop. The first line
 // keeps its indent (an indented code block is content). The same rule for
-// generated (here), stale-generated (drift.ts) and sync (backlog.ts).
+// generated (here), stale-generated (drift.ts) and whether a sync import
+// moves generated (backlog.ts). The sync hash keeps its own rule, so the
+// hashes recorded before stay valid.
 export function bodyText(body: string): string {
   return body.replace(/^(?:[ \t]*\r?\n)+/, "").replace(/\s+$/, "");
 }
