@@ -2,6 +2,8 @@
 type: Decision
 title: 要件の充足は、CLIの `coverage` で依存関係から計算し、マイルストーンの範囲は待っている文書をたどって決める
 state: accepted
+created: { by: process:git, at: 2026-11-26T17:28:39+09:00 }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-11-26T18:38:34+09:00 }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T18:38:34+09:00 }
 depends_on:
   - /decisions/adr-026-adopt-skill.md

@@ -2,6 +2,8 @@
 type: Decision
 title: 判断の置き換えは、skillが新しい判断を作り、依存していた文書を1件ずつ利用者と決める
 state: accepted
+created: { by: claude-code/opus-5.5, at: 2026-11-26T02:28:47+09:00 }
+modified: { by: claude-code/opus-5.5, at: 2026-11-26T02:28:47+09:00 }
 generated: { by: claude-code/opus-5.5, at: 2026-11-26T02:28:47+09:00 }
 depends_on:
   - /decisions/adr-026-adopt-skill.md

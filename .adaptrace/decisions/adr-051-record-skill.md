@@ -2,6 +2,8 @@
 type: Decision
 title: やり取りの記録は、skill `adaptrace-record` が `adaptrace new` で作り、そこから生まれた文書を `derived_from` でつなぐ
 state: accepted
+created: { by: claude-code/claude-opus-5-5, at: 2026-11-29T00:09:54+09:00 }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-11-29T00:09:54+09:00 }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T00:09:54+09:00 }
 depends_on:
   - /decisions/adr-048-communication-type.md

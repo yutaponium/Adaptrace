@@ -2,6 +2,8 @@
 type: Decision
 title: ヘルスチェックの結果は、skillが項目ごとに扱いを利用者と決め、承認された修正だけを書く
 state: accepted
+created: { by: claude-code/opus-5.5, at: 2026-11-26T10:19:55+09:00 }
+modified: { by: claude-code/opus-5.5, at: 2026-11-26T10:19:55+09:00 }
 generated: { by: claude-code/opus-5.5, at: 2026-11-26T10:19:55+09:00 }
 depends_on:
   - /decisions/adr-032-supersede-skill.md

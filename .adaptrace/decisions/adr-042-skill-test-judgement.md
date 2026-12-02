@@ -2,6 +2,8 @@
 type: Decision
 title: skillの試験は変更の内容から必要度を判断し、根拠と推奨案を示してメンテナーの確認を取る
 state: accepted
+created: { by: claude-code/claude-opus-5-5, at: 2026-11-26T19:19:44+09:00 }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-11-26T19:19:44+09:00 }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T19:19:44+09:00 }
 depends_on:
   - /decisions/adr-026-adopt-skill.md

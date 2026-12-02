@@ -2,6 +2,8 @@
 type: Decision
 title: 見直しの実施は、skillでステップごとに判断の材料と差分を示し、利用者が決める
 state: accepted
+created: { by: claude-code/opus-5.5, at: 2026-11-25T23:58:00+09:00 }
+modified: { by: claude-code/opus-5.5, at: 2026-11-25T23:58:00+09:00 }
 generated: { by: claude-code/opus-5.5, at: 2026-11-25T23:58:00+09:00 }
 depends_on:
   - /decisions/adr-018-progress.md

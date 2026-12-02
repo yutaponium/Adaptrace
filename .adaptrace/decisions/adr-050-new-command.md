@@ -2,6 +2,8 @@
 type: Decision
 title: 新しい文書は、CLIの `new` が `propose_document` と同じ処理で作り、誤りがあれば書き込まない
 state: accepted
+created: { by: process:git, at: 2026-11-28T23:33:12+09:00 }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-11-28T23:56:06+09:00 }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T23:56:06+09:00 }
 depends_on:
   - /decisions/adr-026-adopt-skill.md

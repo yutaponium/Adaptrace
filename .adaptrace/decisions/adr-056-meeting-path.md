@@ -2,6 +2,8 @@
 type: Decision
 title: 会議の前に作る下書きは、会議の予定日と会議体の名前でパスを付け、変えるときは置き換える
 state: accepted
+created: { by: process:git, at: 2026-11-30T03:33:51+09:00 }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-11-30T03:37:50+09:00 }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T03:37:50+09:00 }
 depends_on:
   - /decisions/adr-025-meeting.md

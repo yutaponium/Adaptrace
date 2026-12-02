@@ -2,6 +2,8 @@
 type: Decision
 title: 重い指摘があるうちはClaudeのレビューだけを繰り返し、なくなってからGeminiのレビューを実行する
 state: accepted
+created: { by: claude-code/claude-opus-5-5, at: 2026-11-26T19:31:44+09:00 }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-11-26T19:31:44+09:00 }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T19:31:44+09:00 }
 depends_on:
   - /decisions/adr-017-gemini-review.md

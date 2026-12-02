@@ -2,6 +2,8 @@
 type: Decision
 title: 議事録の取り込みは、skillが議事録をMeetingの文書にしてから、文書を作り、既存の文書も差分で更新する
 state: accepted
+created: { by: claude-code/opus-5.5, at: 2026-11-26T02:12:39+09:00 }
+modified: { by: claude-code/opus-5.5, at: 2026-11-26T02:12:39+09:00 }
 generated: { by: claude-code/opus-5.5, at: 2026-11-26T02:12:39+09:00 }
 depends_on:
   - /decisions/adr-015-extract.md

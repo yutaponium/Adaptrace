@@ -2,6 +2,8 @@
 type: Decision
 title: "`validate --strict` は、`occurred_at` の不足を警告だけにし、失敗にしない"
 state: accepted
+created: { by: claude-code/claude-opus-5-5, at: 2026-11-30T19:24:26+09:00 }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-11-30T19:24:26+09:00 }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T19:24:26+09:00 }
 depends_on:
   - /decisions/adr-052-meeting-keys.md

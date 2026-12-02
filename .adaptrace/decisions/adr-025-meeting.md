@@ -2,6 +2,8 @@
 type: Decision
 title: 変更要求を協議する会議の準備は、参加者と議題と下書きを示し、日程調整と送信はしない
 state: accepted
+created: { by: claude-code/opus-5.5, at: 2026-11-25T21:30:00+09:00 }
+modified: { by: claude-code/opus-5.5, at: 2026-11-25T21:30:00+09:00 }
 generated: { by: claude-code/opus-5.5, at: 2026-11-25T21:30:00+09:00 }
 depends_on:
   - /decisions/adr-012-mcp-server.md

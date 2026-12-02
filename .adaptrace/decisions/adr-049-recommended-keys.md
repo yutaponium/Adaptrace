@@ -2,6 +2,8 @@
 type: Decision
 title: 型ごとに推奨キーを決め、新しい文書を作るときだけ、ないキーを知らせる
 state: accepted
+created: { by: claude-code/claude-opus-5-5, at: 2026-11-28T21:35:11+09:00 }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-11-28T21:35:11+09:00 }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T21:35:11+09:00 }
 depends_on:
   - /decisions/adr-047-key-spelling.md

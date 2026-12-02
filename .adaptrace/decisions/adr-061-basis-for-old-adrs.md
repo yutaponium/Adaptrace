@@ -2,6 +2,8 @@
 type: Decision
 title: 根拠のないADRに、後から根拠を追加してよい
 state: accepted
+created: { by: claude-code/claude-opus-5-5, at: 2026-11-30T19:36:35+09:00 }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-11-30T19:36:35+09:00 }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T19:36:35+09:00 }
 depends_on:
   - /decisions/adr-058-basis-keys.md

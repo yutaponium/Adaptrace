@@ -2,6 +2,8 @@
 type: Decision
 title: LLMによる影響の判定は、ユーザーが指定するコマンドを呼んで行う
 state: accepted
+created: { by: claude-code/opus-5.5, at: 2026-10-29T12:00:00+09:00 }
+modified: { by: claude-code/opus-5.5, at: 2026-10-29T12:00:00+09:00 }
 generated: { by: claude-code/opus-5.5, at: 2026-10-29T12:00:00+09:00 }
 depends_on: /decisions/adr-012-mcp-server.md
 verified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00 }

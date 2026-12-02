@@ -2,6 +2,8 @@
 type: Decision
 title: エージェントが直接書いた文書は、作成の機能へ誘導し、書いた後に `validate --strict` で検出する
 state: accepted
+created: { by: process:git, at: 2026-11-30T18:15:49+09:00 }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-11-30T18:44:09+09:00 }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T18:44:09+09:00 }
 depends_on:
   - /decisions/adr-049-recommended-keys.md

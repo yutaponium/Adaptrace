@@ -2,6 +2,8 @@
 type: Decision
 title: Claude Codeのプラグインに、MCPサーバーと、書いた後に検証するhookを含める
 state: accepted
+created: { by: process:git, at: 2026-11-30T19:26:50+09:00 }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-11-30T20:01:59+09:00 }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T20:01:59+09:00 }
 depends_on:
   - /decisions/adr-037-plugin.md

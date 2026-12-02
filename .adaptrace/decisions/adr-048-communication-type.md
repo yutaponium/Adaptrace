@@ -2,6 +2,8 @@
 type: Decision
 title: 会議以外のやり取りは、型 `Communication` に、日時、手段、参加者を書いて記録する
 state: accepted
+created: { by: claude-code/claude-opus-5-5, at: 2026-11-28T21:35:11+09:00 }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-11-28T21:35:11+09:00 }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T21:35:11+09:00 }
 depends_on:
   - /decisions/adr-008-okf-alignment.md

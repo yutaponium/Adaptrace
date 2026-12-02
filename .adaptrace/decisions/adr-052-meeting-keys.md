@@ -2,6 +2,8 @@
 type: Decision
 title: 議事録を取り込むとき、`Meeting` に会議の日時と出席者を書く。会議の前に作る下書きには書かない
 state: accepted
+created: { by: process:git, at: 2026-11-29T02:47:43+09:00 }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-11-29T02:58:31+09:00 }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T02:58:31+09:00 }
 depends_on:
   - /decisions/adr-031-minutes-skill.md

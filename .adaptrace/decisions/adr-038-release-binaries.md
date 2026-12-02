@@ -2,6 +2,8 @@
 type: Decision
 title: CLIを1つの実行ファイルにして、タグを付けたときにGitHub Actionsで作り、Releaseに添付する
 state: accepted
+created: { by: process:git, at: 2026-11-26T16:08:41+09:00 }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-11-26T16:18:34+09:00 }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T16:18:34+09:00 }
 depends_on:
   - /decisions/adr-001-typescript-bun.md
