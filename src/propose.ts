@@ -13,6 +13,7 @@ import {
 export { isNullText, writtenNullKeys };
 
 import { canonical } from "./spelling";
+import { newStamps, STAMP_KEYS } from "./stamps";
 import { type Issue, validate } from "./validate";
 
 export interface Proposal {
@@ -231,7 +232,7 @@ export interface NewDocumentInput {
   title: string;
   frontmatter?: Record<string, unknown>;
   body?: string;
-  // generated.by and generated.at.
+  // by and at of created, modified and generated.
   by: string;
   at: string;
 }
@@ -261,16 +262,18 @@ export function newDocument(
   }
   const frontmatter = {
     // type and title are required and come first; frontmatter cannot
-    // override them, and generated replaces any legacy timestamp.
+    // override them, nor the dates, and generated replaces any legacy
+    // timestamp. A new document is created, modified and generated at
+    // once (ADR-063).
     type,
     title,
     ...withoutKeys(input.frontmatter ?? {}, [
       "type",
       "title",
-      "generated",
+      ...STAMP_KEYS,
       "timestamp",
     ]),
-    generated: { by: input.by, at: input.at },
+    ...newStamps({ by: input.by, at: input.at }),
   };
   // A heading is one line, whatever the title holds.
   const heading = title.replace(/\s*\n\s*/g, " ");

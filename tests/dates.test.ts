@@ -401,13 +401,15 @@ test("migrate-dates writes the last commit date into undated documents", async (
       "req/f.md",
     ]);
     const plan = migrateDates(before);
-    // d keeps its by; e takes its last commit, as the last update did.
+    // d keeps its by; e takes its last commit, as the last update did. b
+    // has generated, and gets created and modified only.
     expect(plan.changes.map((c) => [c.path, c.at])).toEqual([
       ["req/a.md", "2026-10-05T09:00:00+09:00"],
+      ["req/b.md", null],
       ["req/d.md", "2026-10-05T09:00:00+09:00"],
       ["req/e.md", "2026-10-05T09:00:00+09:00"],
     ]);
-    expect(plan.changes[1]?.text).toContain(
+    expect(plan.changes[2]?.text).toContain(
       "generated: { by: human:sato, at: 2026-10-05T09:00:00+09:00 }",
     );
     expect(plan.uncommitted).toEqual(["req/c.md", "req/f.md"]);
@@ -421,8 +423,102 @@ test("migrate-dates writes the last commit date into undated documents", async (
     expect(await run(["migrate-dates", r.bundle, "--write"])).toBe(0);
     log.mockRestore();
     expect(await readFile(join(r.bundle, "req/a.md"), "utf8")).toContain(
-      "generated: { by: process:git, at: 2026-10-05T09:00:00+09:00 }",
+      "created: { by: process:git, at: 2026-10-05T09:00:00+09:00 }\nmodified: { by: process:git, at: 2026-10-05T09:00:00+09:00 }\ngenerated: { by: process:git, at: 2026-10-05T09:00:00+09:00 }\n",
     );
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
+test("migrate-dates writes created from the first commit and modified as generated", async () => {
+  const r = await repo();
+  try {
+    // Committed before its generated: created is the first commit.
+    await r.write(
+      "req/a.md",
+      DOC(
+        "generated: { by: human:sato, at: 2026-10-10T09:00:00+09:00 }\n",
+        "one",
+      ),
+    );
+    // Written before it was committed: created is not after generated.
+    await r.write(
+      "req/b.md",
+      DOC(
+        "generated: { by: human:sato, at: 2026-09-01T09:00:00+09:00 }\n",
+        "one",
+      ),
+    );
+    // created there: kept; modified added.
+    await r.write(
+      "req/c.md",
+      DOC(
+        "created: { by: human:ito, at: 2026-08-01T09:00:00+09:00 }\ngenerated: { by: human:sato, at: 2026-10-10T09:00:00+09:00 }\n",
+        "one",
+      ),
+    );
+    // Only the legacy timestamp: no by to copy, fixed by hand.
+    await r.write(
+      "req/d.md",
+      DOC("timestamp: 2026-10-10T09:00:00+09:00\n", "one"),
+    );
+    r.commit("2026-10-05T09:00:00+09:00");
+    await r.write(
+      "req/a.md",
+      DOC(
+        "generated: { by: human:sato, at: 2026-10-10T09:00:00+09:00 }\n",
+        "two",
+      ),
+    );
+    r.commit("2026-10-10T09:00:00+09:00");
+    // Never committed: created is its generated.
+    await r.write(
+      "req/e.md",
+      DOC(
+        "generated: { by: human:sato, at: 2026-10-12T09:00:00+09:00 }\n",
+        "one",
+      ),
+    );
+    const plan = migrateDates(await loadBundle(r.bundle));
+    expect(
+      plan.changes.map((c) => [c.path, c.at, c.created, c.modified]),
+    ).toEqual([
+      [
+        "req/a.md",
+        null,
+        "2026-10-05T09:00:00+09:00",
+        "2026-10-10T09:00:00+09:00",
+      ],
+      [
+        "req/b.md",
+        null,
+        "2026-09-01T09:00:00+09:00",
+        "2026-09-01T09:00:00+09:00",
+      ],
+      ["req/c.md", null, null, "2026-10-10T09:00:00+09:00"],
+      [
+        "req/e.md",
+        null,
+        "2026-10-12T09:00:00+09:00",
+        "2026-10-12T09:00:00+09:00",
+      ],
+    ]);
+    expect(plan.unreadable).toEqual(["req/d.md"]);
+    expect(plan.changes[0]?.text).toContain(
+      "created: { by: process:git, at: 2026-10-05T09:00:00+09:00 }\nmodified: { by: human:sato, at: 2026-10-10T09:00:00+09:00 }\ngenerated: { by: human:sato, at: 2026-10-10T09:00:00+09:00 }\n",
+    );
+    expect(plan.changes[1]?.text).toContain(
+      "created: { by: human:sato, at: 2026-09-01T09:00:00+09:00 }",
+    );
+    expect(plan.changes[2]?.text).toContain(
+      "created: { by: human:ito, at: 2026-08-01T09:00:00+09:00 }\nmodified: { by: human:sato, at: 2026-10-10T09:00:00+09:00 }\ngenerated:",
+    );
+    // Once written, nothing is left to do.
+    for (const c of plan.changes) {
+      await writeFile(join(r.bundle, c.path), c.text);
+    }
+    await rm(join(r.bundle, "req/d.md"));
+    expect(migrateDates(await loadBundle(r.bundle)).nothingMissing).toBe(true);
   } finally {
     await rm(r.dir, { recursive: true, force: true });
   }

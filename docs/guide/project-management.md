@@ -182,8 +182,9 @@ acceptance/mfa.md  derived_from  updated 2026-10-03T10:00:00+09:00 (generated.at
   既存の受け入れ基準（TOTP アプリのコードでログインできる）は今も正しい。ただ、要件に追加された SMS でのワンタイムコード受け取りを検証する基準がないため、1 行追加する。
   Proposal:
     ...
-    -generated: { by: human:sato, at: 2026-10-03T10:00:00+09:00 }
-    +generated: { by: adaptrace/0.5.0, at: 2026-10-29T03:00:00Z }
+    +modified: { by: adaptrace/<バージョン>, at: 2026-10-29T03:00:00Z }
+     generated: { by: human:sato, at: 2026-10-03T10:00:00+09:00 }
+    +verified: { by: adaptrace/<バージョン>, at: 2026-10-29T03:00:00Z }
     ...
      - TOTP アプリで発行したコードでログインできる
     +- SMS で受け取ったワンタイムコードでログインできる
@@ -195,9 +196,9 @@ decisions/auth-provider.md  depends_on  updated 2026-10-05T10:00:00+09:00 (gener
 
 - LLMが読むのは、次の2つです。1つは、その文書を最後にコミットしてから要件のどこが変わったかを示す差分です。もう1つは、その文書の全文です。`--llm` を付けなければ、差分だけを表示します。差分は、人が見直すときの材料にもなります
 - **ファイルには書きません。** 判定を読み、案が妥当なら適用します。`--format json` の `proposal.diff` は、`patch -p1 -d .adaptrace` で適用できます
-- `none` の案は、`verified` だけを更新して「見直した」記録を残すものです。`generated` は変えません。理由の中に、確認すべき点が書かれていることがあります。上の例では、IdP-XがSMSに対応しているかどうかです。理由を読んでから適用してください
+- `none` の案は、`verified` だけを更新して「見直した」記録を残すものです。`generated` は変えません。`minor` の案も、言い回しの修正なので、本文を変えて `verified` を追加し、`generated` は変えません（ADR-063）。`major` の案は、本文を変えて `generated` を更新します。どの案も、`modified` を今の日時にします。理由の中に、確認すべき点が書かれていることがあります。上の例では、IdP-XがSMSに対応しているかどうかです。理由を読んでから適用してください
 - 対象は、直接の依存元だけです。受け入れ基準を更新したら、次は `adaptrace assess acceptance/mfa.md` でE2Eテストのタスクを確認します
-- 案の `generated.by`（`none` の案では `verified.by`）は、既定で `adaptrace/<バージョン>` です。`--by claude-code/1.0` のように判定したツールを書いておくと、区別できます
+- 案の `generated.by`、`verified.by`、`modified.by` は、既定で `adaptrace/<バージョン>` です。`--by claude-code/1.0` のように判定したツールを書いておくと、区別できます
 
 PMBOKのスコープ記述書、WBS、ベースラインなどを、変更要求に合わせてもれなく更新する方法は、[PMBOKの文書を変更要求に合わせて更新する](pmbok.md) で説明しています。
 

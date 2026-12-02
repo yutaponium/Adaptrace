@@ -24,7 +24,9 @@ This document defines the rules that Adaptrace adds on top of OKF. The reasons f
 | `description` | | One-sentence summary | OKF |
 | `tags` | | List of tags | OKF |
 | `status` | | `draft` / `stable` / `deprecated`. Defaults to `stable` | OKF |
-| `generated` | | `{ by: <actor>, at: <datetime> }`. `at` is the last update | OKF |
+| `generated` | | `{ by: <actor>, at: <datetime> }`. `at` is the last update of the content ("Last update" below) | OKF |
+| `created` | | `{ by, at }`. Who created the document, and when. Used only for records and display ("Creation and modification dates" below) | Adaptrace |
+| `modified` | | `{ by, at }`. Who last changed anything, content or not, and when. Used only for records and display | Adaptrace |
 | `verified` | | `{ by, at }` or a list of them. A record of a review that needed no change | OKF |
 | `stale_after` | | The document is treated as old after this datetime | OKF |
 | `review_requested` | | A list of `{ by, at, because }`: the review requests, not settled yet, for a document Adaptrace rewrote on its own ("Review requests" below) | Adaptrace |
@@ -112,6 +114,7 @@ It reads links of the form `[text](target)` and reference-style links (`[text][1
 | warning | `invalid-sha256` | `resource_sha256` or `sources[].sha256` is not a string of 64 hex digits |
 | warning | `unlinked-sha256` | A SHA-256 is recorded, but the value it belongs to cannot be read as a local file (for example, it was written as `/pm/...`). It is not tracked |
 | warning | `missing-generated` | Neither `generated.at` nor `timestamp` exists. The last update of the content is unknown ("Last update" below). This includes documents with only `verified`, and documents whose `generated` has no `at`. A document with a wrongly formatted `at` is reported by `invalid-datetime`. Only `validate` in the CLI and MCP checks this |
+| warning | `invalid-created` / `invalid-modified` | `created` or `modified` is not a mapping with a non-empty `by` and an `at` with a UTC offset. A key written as `null` is not warned about ("Creation and modification dates" above) |
 | warning | `invalid-review-requested` | `review_requested` is not a list, or has an entry without a non-empty `by` or without an `at` with a UTC offset, or a `because` that does not start with `/`. `because` may be left out or `null`. A `because` naming a document that no longer exists is not warned about ([ADR-065](../../.adaptrace/decisions/adr-065-review-requested.md)) |
 | warning | `stale-generated` | The body changed, but neither `generated` nor `verified` changed ("Detecting missed updates" below). Only `validate` in the CLI and MCP checks this, in a git repository |
 | warning | `missing-recommended` | A recommended key of the type is missing (see "Recommended keys" below). Checked only with `--strict` |
@@ -186,6 +189,50 @@ If a review finds that no change is needed, leave `generated` as it is and set `
 - `assess` and the MCP draft updates change only the `verified` lines. For a one-line `verified: { ... }` and a block-style list, other lines and comments are kept. For any other form, the `verified` part is rewritten. If a record cannot be added without losing earlier records (a quoted key, for example), no draft is made and an error is returned
 - The output shows the reviewed datetime as "reviewed" (`reviewed` in JSON)
 
+### Content changes
+
+`generated` moves forward only when the content changes ([ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)). This follows the OKF 0.2 definition ("the content's last meaningful change"). Adaptrace counts these changes as content changes.
+
+- The body
+- `title`
+- The dependency keys (`depends_on`, `derived_from`, `satisfies`, `blocks`, `supersedes`, `changes`)
+- `sources`
+
+A change to other keys only (`state`, `owner`, `due`, `status`, `tags`, `stale_after` and so on) does not move `generated`. Setting a Task to `done` does not make the documents that depend on it old.
+
+- The values as read are compared. Differences in writing (a single value versus a list of only that value, quotes or none) and blank lines before and after the body do not count as changes. A missing key, a key with no value and an empty list are all treated the same, as "no targets"
+- The `sha256` of each `sources` entry is a review record, so it is not part of the content
+- How the features that write handle this is shown in the table in "Creation and modification dates" below
+
+### Creation and modification dates
+
+`created` and `modified` are keys added by Adaptrace ([ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)). They are used only for records and display, not in the calculations of `impact`, `stale` and `progress`. Those still compare `generated.at` and `verified.at`.
+
+- `created: { by, at }`: who created the document, and when
+- `modified: { by, at }`: who last changed anything, and when. It moves forward on a content change and on any other change, including adding `verified` and removing a review request
+- When a document is created, `created`, `modified` and `generated` get the same value, and are placed in this order where `generated` goes
+- When `modified` is added to an existing document, it is placed just above `generated`
+- Both are recommended keys of every type ("Recommended keys" below). `validate` also checks their form. If `by` is not a non-empty string, or `at` is not ISO 8601 with a UTC offset, it warns with `invalid-created` or `invalid-modified`. When the datetime is unknown, write `null`
+- The pseudo-column `updated` of `list` still shows the last update of the content. The new keys are read with `--columns created.at,modified.at`
+
+The features that write set the datetimes as follows.
+
+| Feature | `created` | `modified` | `generated` |
+| --- | --- | --- | --- |
+| `new`, `extract`, `meeting`, MCP `propose_document` | Written | Written | Written |
+| `sync` (newly imported tasks) | Written | Written | Written |
+| `sync` (import into an existing task) | Not changed | Moved forward | Moved forward only when the title, body or dependencies change |
+| `sync` (export and recording the pairing) | Not changed | Moved forward | Not changed |
+| MCP `propose_update` (change) | Not changed | Moved forward | Moved forward only when the content changes |
+| MCP `propose_update` (`review: true`) | Not changed | Moved forward | Not changed. `verified` is added |
+| `assess` (`none`, `minor`) | Not changed | Moved forward | Not changed. `verified` is added |
+| `assess` (`major`) | Not changed | Moved forward | Moved forward |
+| `supersede` (new document) | Not changed | Moved forward | Moved forward ("Replacing a decision" below) |
+| `supersede` (moved documents, old document) | Not changed | Moved forward | Not changed |
+| `migrate-dates` | Written only when missing | Written only when missing | Written only when missing |
+
+`by` is the actor given with `--by` or the MCP `by`. The default is `adaptrace/<version>`.
+
 ### Detecting missed updates
 
 `validate` warns with `stale-generated` about a document whose body changed while neither `generated` nor `verified` changed ([ADR-029](../../.adaptrace/decisions/adr-029-no-git-dates.md)).
@@ -199,10 +246,14 @@ If a review finds that no change is needed, leave `generated` as it is and set `
 
 ### Migrating dates (`adaptrace migrate-dates [bundle]`)
 
-Migrates, once, a bundle that filled in the last update from git dates.
+Migrates, once, a bundle that filled in the last update from git dates. It also writes `created` and `modified` to documents that lack them ([ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)).
 
 - For each `missing-generated` document, it writes `generated: { by: process:git, at }` with the author date of the commit that last changed the document
-- By default it only shows the diff. With `--write` it writes
+- For a document without `modified`, it writes the same `by` and `at` as `generated`
+- For a document without `created`, it writes `created: { by: process:git, at }` with the author date of the commit that added the document. For a renamed document, this is the date of the commit that renamed it. If that commit is later than `generated.at`, the same value as `generated` is used. A document with no commit also gets the same value as `generated`
+- `created` and `modified` are placed just above `generated`. A key written as `null` and a value with a wrong form are not rewritten; `validate` reports them
+- A document with no `generated` and only an old `timestamp` has no `by` to copy, so it is not rewritten and is shown separately. Write `generated` by hand
+- By default it only shows the diff. With `--write` it writes. In `--format json`, `documents` gives, for each document, `path`, the datetimes to write (`at`, `created`, `modified`; `null` for a key not written) and `written`
 - Documents not yet committed, and documents changed after their last commit, have no datetime to take. They are shown separately. Commit and run again, or write `generated` by hand
 - For a document whose `generated` has `by` but no `at`, it keeps `by` and writes the datetime. A document whose `generated` datetime cannot be read (a wrong `at` format, for example) is not rewritten and is shown separately. Fix it by hand
 - A document with only `verified` also gets the datetime of its last commit. Only a document with no commit gets the oldest `verified.at`. Both are the datetimes used as the last update until now
@@ -353,7 +404,9 @@ Converts both ways between `type: Task` documents and Backlog.md tasks (`backlog
 | `backlog.sync` | | Hash of the shared content at the last sync |
 | `backlog.unmapped_dependencies` | `dependencies` entries with no matching Adaptrace document | |
 
-- Imported tasks are created at `tasks/<id>.md` (for example, `tasks/back-7.md`). `generated` is set to `adaptrace/<version>` and the sync datetime
+- Imported tasks are created at `tasks/<id>.md` (for example, `tasks/back-7.md`). `created`, `modified` and `generated` are set to `adaptrace/<version>` and the sync datetime
+- When importing into an existing task, `modified` is set to the sync datetime. `generated` moves forward only when the title, body or `depends_on` changes. A change to only the progress (`state`) or the tags does not make dependent documents old ([ADR-063](../../.adaptrace/decisions/adr-063-semantics.md))
+- On export, and when recording the pairing, the Adaptrace document's `backlog.sync` changes, so only `modified` moves forward
 - A new exported task gets a Backlog.md ID (`task_prefix` and the next number) and is created at `backlog/tasks/<id> - <title>.md`
 - `updated_date` is written only on the Backlog.md side and is not part of the compared content
 - When the Backlog.md side has no value, `state`, `tags` and `depends_on` written as `null` on the Adaptrace side stay `null` (ADR-063). A key with no value (such as `owner:`) is dropped when the file is written back, since `null` would say that it was checked and has none
@@ -415,11 +468,12 @@ Answer format:
 | `verdict` | Meaning | Draft update |
 | --- | --- | --- |
 | `none` | Correct as is | A draft that adds `verified` (a review record). `generated` is not changed |
-| `minor` | Fixes to wording or details | If `body` is given, a draft that replaces the body and updates `generated` |
-| `major` | The content no longer holds | Same as above |
+| `minor` | Fixes to wording or details | If `body` is given, a draft that replaces the body and adds `verified`. It does not change the meaning, so `generated` is not changed ([ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)) |
+| `major` | The content no longer holds | If `body` is given, a draft that replaces the body and updates `generated` |
 
+Every draft sets `modified` to the current datetime.
 Draft updates have the same form as the MCP proposal tools (full text, diff, added and removed issues).
-`generated.by` (`verified.by` for `none`) is `--by` (default `adaptrace/<version>`), and `at` is the current datetime.
+`generated.by`, `verified.by` and `modified.by` are `--by` (default `adaptrace/<version>`), and `at` is the current datetime.
 The diff can be applied with `patch -p1 -d <bundle>`.
 
 Dependents with an unreadable answer, a failed command or a timeout are shown as errors. In that case the exit code is 1. Otherwise it is 0. `--format json` is supported.
@@ -443,7 +497,7 @@ Turns decisions, assigned work, requirements and risks from minutes into drafts 
 - The LLM command is given with `--llm` or `ADAPTRACE_LLM`, as in `assess`. Without it, it is a usage error (exit code 2)
 - The LLM receives the full minutes and the list of documents in the bundle (path, type, title, `state`). Instead of creating a duplicate of an existing document, it links to it
 - The draft types are `Requirement`, `Acceptance`, `Decision`, `Task`, `Risk` and `Milestone`. Other types are shown as "Skipped"
-- Every draft has `status: draft` and `derived_from: /<minutes>`, and `generated` is `{ by: value of --by, at: now }`. `state`, `owner`, `due`, `tags`, `depends_on`, `satisfies` and `blocks` are taken from the LLM's answer
+- Every draft has `status: draft` and `derived_from: /<minutes>`, and `created`, `modified` and `generated` are `{ by: value of --by, at: now }`. `state`, `owner`, `due`, `tags`, `depends_on`, `satisfies` and `blocks` are taken from the LLM's answer
 - The path is `<type directory>/<id>.md` (`requirements`, `acceptance`, `decisions`, `tasks`, `risks`, `milestones`). `id` is the lowercase alphanumerics and hyphens returned by the LLM. If it is not usable, `<minutes file name>-<number>` is used. If the same path exists, `-2`, `-3` and so on are appended
 - If `id` is `index` or `log` (the names of OKF reserved files), another name is used too. Whether the same path exists is checked without regard to case
 - Links between drafts are written as `#<id>` in the LLM's answer, and Adaptrace converts them to paths. If no draft has that `id`, the link is removed and shown in "Links removed from drafts". The same happens if that draft was Skipped. If several drafts have the same `id`, the first one is used
@@ -498,7 +552,7 @@ For one change request, shows how far the documents it reaches have been reviewe
 
 - The documents reached are the same as `impact <change request>`. It follows `depends_on`, `derived_from` and `satisfies` in reverse from the change request
 - Documents that point directly to the change request are the "starting documents". A starting document counts as updated if it is not older than the datetime the change request was received (the baseline datetime)
-- The baseline datetime is the change request's `received_at`. Write it when you create the change request. Without `received_at`, the change request's last update is used. In that case, updating the change request's `state` and changing `generated.at` puts the starting documents back to `to review`
+- The baseline datetime is the change request's `received_at`. Write it when you create the change request. Without `received_at`, the change request's last update is used. In that case, changing the change request's content moves `generated.at` forward and puts the starting documents back to `to review`. A change to `state` alone does not move `generated` ("Content changes")
 - If `received_at` has a wrong format, `validate` warns. `progress` prints a warning and uses the change request's last update as the baseline datetime. If the baseline datetime is unknown, it says so and does not compare the starting documents with it
 - The baseline datetime is shown at the top of the output. In JSON it is `baseline`, and `source` is one of `received_at`, `generated.at`, `timestamp` or `verified.at`
 - Every document is compared with its direct targets within the reached documents. Starting documents are also compared with the baseline datetime. Staleness caused by targets outside the reached documents is checked with `stale`
@@ -625,10 +679,10 @@ adaptrace new communications/2026-11-27-call --type Communication --title "Call 
   --set participants=/stakeholders/customer-yamada.md --set participants=sato
 ```
 
-- `--type` and `--title` are required. The frontmatter lists `type`, `title`, the `--set` keys, then `generated`
-- `--set key=value` gives another key. Values are strings, except that a key given only `null` (or `~`, `Null`, `NULL`, `!!null`) is written as `null` (ADR-058, ADR-063). It cannot go with other values. `sources=null` is a usage error: that there is no basis is `derived_from=null`. `sources` is written as a list of mappings with the value as the `title` (`- title: RFP v2`). Whether a value is a file is not guessed. A file for `stale` to track is written as a `resource` by hand or with the MCP `propose_update`. A key given more than once becomes a list. `tags` and `participants` are lists even with one value. `type`, `title`, `generated` and `timestamp` cannot be given with `--set`
+- `--type` and `--title` are required. The frontmatter lists `type`, `title`, the `--set` keys, then `created`, `modified` and `generated`
+- `--set key=value` gives another key. Values are strings, except that a key given only `null` (or `~`, `Null`, `NULL`, `!!null`) is written as `null` (ADR-058, ADR-063). It cannot go with other values. `sources=null` is a usage error: that there is no basis is `derived_from=null`. `sources` is written as a list of mappings with the value as the `title` (`- title: RFP v2`). Whether a value is a file is not guessed. A file for `stale` to track is written as a `resource` by hand or with the MCP `propose_update`. A key given more than once becomes a list. `tags` and `participants` are lists even with one value. `type`, `title`, `created`, `modified`, `generated` and `timestamp` cannot be given with `--set`
 - `--body-file <file>` gives the body; `-` reads standard input. A BOM is removed and line endings become LF. Without it, the body is a heading with the title
-- `generated` is `{ by: the --by value, at: now }`
+- `created`, `modified` and `generated` are all `{ by: the --by value, at: now }`
 - The path is a bundle path, as in `propose_document`. It uses `/`, and the leading `/` may be left out. A path from the current directory (`.adaptrace/tasks/x` from the repository) could name another place in the bundle. So a path whose first directory is not in the bundle, and that names another place in the bundle from the current directory, is a usage error that shows the right path. `.md` is added when missing. A reserved file, a path outside the bundle, a path under `.git/` or `node_modules/`, a path ending in `/`, a path with `\` or `:`, a path under a symbolic link to a directory, a path that differs only in case from an existing name, or an existing file is a usage error (exit code 2). Directories that `--write` created are removed, if empty, when the write fails
 - It shows the document and the issues `validate` finds in it. The recommended keys of its type that it lacks are listed under "Recommended keys missing" (see "Recommended keys"). New issues in other documents (a cycle, for example) are shown too
 - By default it only shows them. With `--write`, it creates the file, and the directory if needed. `index.md` and `log.md` are not changed
@@ -654,6 +708,7 @@ The changes are these.
 
 Other rules:
 
+- Every document rewritten gets `modified`. Its `by` is the `--by` value (default `adaptrace/<version>`), and its `at` is the same as the datetime written to the new document ([ADR-063](../../.adaptrace/decisions/adr-063-semantics.md))
 - No document other than the new one has its `generated` changed. As the new document becomes newer, documents that already depended on it may be listed by `stale` too. Moved documents are listed under "To review", and each gets a review request in `review_requested` ("Review requests" above, [ADR-065](../../.adaptrace/decisions/adr-065-review-requested.md)). Its `by` is `adaptrace/supersede` and its `because` is the new document. Its `at` is the time written, the same as the new document's (`--at`). Dates do not settle a request ([ADR-067](../../.adaptrace/decisions/adr-067-review-request-removal.md)), so it is not compared with the moved document's dates. `stale` lists every moved document, whatever the key, until the request's entry is removed. A document whose `review_requested` is not a list (a key with no value or `null` included) is a usage error that asks to fix it. If a request for the same new document (`by` is `adaptrace/supersede`, `because` is the new document) is there already, no second one is added. A request on the new document is no error: moving its `generated.at` forward does not settle it. The documents the new one blocks, taken over from the old one, are listed under "Waiting for". They may be work for the old decision only, so check that they are still needed. They are not rewritten, so `stale` does not list them. Mark work that is no longer needed as `status: deprecated` in the review
 - Lines of keys that do not change, and comments outside them, stay as they are. Comments inside a key that changes are lost. New keys are placed just above `generated`. Comments just above `generated` stay with it. When a key is removed, a comment written just above it stays. A key written with one value is still written with one value after the move. If a document cannot be changed safely, such as a list split by a comment at the start of a line or a dependency key that is not a path or a list of paths, it is a usage error that asks you to fix it by hand. A quoted key (`"depends_on":`) is one such case. Documents whose frontmatter cannot be read are not checked, and are listed under "Not checked"
 - The old and the new document are given as for `impact`: a bundle path, or a path from the current directory. The same document, a document not found, or a `deprecated` new document, or a new document whose `supersedes`, `depends_on`, `derived_from`, `satisfies` or `blocks` is not a path, a list of paths or `null` is a usage error (exit code 2)
@@ -687,8 +742,8 @@ No tool writes to files. Each call reads the bundle from disk again.
 | `assess_context` | The material of `adaptrace assess --format json`, plus the full text of the targets and dependents and the judgment steps (`instructions`). The agent makes the judgment and creates draft updates with `propose_update` |
 | `board` | Same as `adaptrace board --format json` |
 | `sync_plan` | The plan of `adaptrace sync --format json`. Does not write. Returns an error when the Backlog.md directory does not exist |
-| `propose_document` | A draft of a new document. Takes `path`, `type`, `title`, other keys (`frontmatter`), the body, and `by` (the actor for `generated.by`) |
-| `propose_update` | A draft change to an existing document. Takes `set` (set keys), `unset` (delete keys), `body` (replace the body) and `by`. Rewrites only the lines of the given keys. With `review: true`, it drafts a record of a review that needed no change, setting `verified` to the current datetime. It also sets the SHA-256 of the `resource` and `sources` files to their current values. For a draft that changes content, `resources: true` does the same. Only `set` and `unset` of `review_requested` may go with `review: true`, to remove the requests the review settles ([ADR-067](../../.adaptrace/decisions/adr-067-review-request-removal.md)). With `set`, pass the requests to keep: only entries there now, each once. The same holds for a change without `review: true`: `review_requested` can only lose entries. Entries that cannot be read stay with `set`; `unset` is refused while there are any, asking to fix them by hand first. A change of only `review_requested` without `review: true` is refused too |
+| `propose_document` | A draft of a new document. Takes `path`, `type`, `title`, other keys (`frontmatter`), the body, and `by` (the actor for the `by` of `created`, `modified` and `generated`) |
+| `propose_update` | A draft change to an existing document. Takes `set` (set keys), `unset` (delete keys), `body` (replace the body) and `by`. Rewrites only the lines of the given keys. With `review: true`, it drafts a record of a review that needed no change, setting `verified` to the current datetime. It also sets the SHA-256 of the `resource` and `sources` files to their current values. For a draft that changes content, `resources: true` does the same. Only `set` and `unset` of `review_requested`, and `body`, may go with `review: true`. `review_requested` is used to remove the requests the review settles ([ADR-067](../../.adaptrace/decisions/adr-067-review-request-removal.md)). `body` is for a wording fix that does not change the meaning: it replaces the body and leaves `generated` as it is ([ADR-063](../../.adaptrace/decisions/adr-063-semantics.md), [ADR-068](../../.adaptrace/decisions/adr-068-dates-and-wording-review.md)). With `set`, pass the requests to keep: only entries there now, each once. The same holds for a change without `review: true`: `review_requested` can only lose entries. Entries that cannot be read stay with `set`; `unset` is refused while there are any, asking to fix them by hand first. A change that removes requests without `review: true` is accepted only when it also changes the content (the body, `title`, the dependency keys, `sources`). A change of only `state`, for example, is refused too, since it is no review record |
 
 The proposal tools return the following.
 
@@ -699,9 +754,9 @@ The proposal tools return the following.
 - `written: false`
 - `missingRecommended` (`propose_document` only): the recommended keys of its type that the new document lacks (see "Recommended keys" below)
 
-A proposal sets `generated` to `{ by, at: now }` and deletes the old `timestamp`. With `review: true`, it leaves `generated` as it is and sets `verified` to `{ by, at: now }`.
+A proposal sets `modified` to `{ by, at: now }`. `propose_document` gives `created` and `generated` the same value. `propose_update` sets `generated` to `{ by, at: now }` and deletes the old `timestamp` only when the content changes ("Content changes" above). `generated` and `modified` given in `set` or `unset` are not used. With `review: true`, it leaves `generated` as it is and sets `verified` to `{ by, at: now }`.
 `type` cannot be deleted, and only a non-empty string is accepted.
-In `propose_document`, `frontmatter` cannot override `type` or `title`.
+In `propose_document`, `frontmatter` cannot override `type`, `title`, `created`, `modified` or `generated`.
 Reserved files (`index.md`, `log.md`) and paths outside the bundle are not accepted.
 Paths are used as is. `#` and `%` are treated as characters.
 
@@ -743,3 +798,5 @@ Other recommended keys are also written as `null` when it is confirmed that ther
 | `Milestone` | `due` |
 | `Meeting` | `occurred_at`, `participants` |
 | `Communication` | `occurred_at`, `channel`, `participants` |
+
+Every type above also has `created` and `modified` as recommended keys ([ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)). In an existing bundle, `adaptrace migrate-dates --write` writes them all at once ("Migrating dates").

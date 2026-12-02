@@ -211,6 +211,8 @@ export function planSupersede(
     }
   }
   const newValue = `/${newPath}`;
+  // Every document written gets this modified (ADR-063).
+  const modified = { by: stamp.by, at };
   const changes: SupersedeChange[] = [];
   const review: string[] = [];
   const requests: string[] = [];
@@ -364,7 +366,8 @@ export function planSupersede(
     const requested = open !== undefined ? open.raw : at;
     const requestAdded = open === undefined;
     const before = read(doc.path);
-    const edited = edit(before, set);
+    // modified: any change moves it (ADR-063); generated stays.
+    const edited = edit(before, { ...set, modified });
     const text =
       edited === null || open !== undefined
         ? edited
@@ -421,7 +424,12 @@ export function planSupersede(
       set.generated = { ...generated, by, at: sameInstant ? generated.at : at };
     }
     const before = read(newPath);
-    const text = edit(before, set, unset);
+    const unmodified = edit(before, set, unset);
+    // modified too, when anything else changes (ADR-063).
+    const text =
+      unmodified === null || unmodified === before
+        ? unmodified
+        : edit(before, { ...set, modified }, unset);
     if (text === null) unsafe.unshift(newPath);
     // Nothing to change in it after all (the same time, nothing taken over).
     else if (text !== before) {
@@ -446,7 +454,7 @@ export function planSupersede(
   // leaves it live, and running again finishes the job.
   if (deprecating) {
     const before = read(oldPath);
-    const text = edit(before, { status: "deprecated" });
+    const text = edit(before, { status: "deprecated", modified });
     if (text === null) unsafe.push(oldPath);
     changes.push({
       path: oldPath,

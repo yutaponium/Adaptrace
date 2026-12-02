@@ -134,6 +134,8 @@ Frontmatter is the part at the top enclosed by `---`. It holds fields such as th
 type: Requirement
 title: Add multi-factor authentication (MFA) to login
 owner: sato
+created: { by: human:sato, at: 2026-11-10T10:00:00+09:00 }
+modified: { by: human:sato, at: 2026-11-10T10:00:00+09:00 }
 generated: { by: human:sato, at: 2026-11-10T10:00:00+09:00 }
 ---
 
@@ -143,6 +145,7 @@ generated: { by: human:sato, at: 2026-11-10T10:00:00+09:00 }
 - If one file contains several requirements, split them into one file each. Dependencies are added per document, so splitting lets you follow the impact in finer detail
 - `type` is required. Write `Requirement`, `Decision`, `Task`, `Risk` and so on
 - In `generated`, write who wrote the content and the date and time of its last update. For a document you only moved without changing its content, use the author and date of the last commit that changed the original file (`git log -1 --format='%an %aI' -- <original path>`). If you use the date you brought it in, you can no longer tell which documents are newer
+- In `created`, write who created the document and when. In `modified`, write who last changed anything in it and when. For a document you only moved, you may give both the same value as `generated`. After moving the files, run `adaptrace migrate-dates --write` to write them all at once in the documents that lack them (ADR-063)
 - Add a time zone to dates and times, such as `+09:00`
 - Leave one line at the original location that points to the new location. Then people following links from other documents will not get lost
 
@@ -356,7 +359,8 @@ After adoption, use Adaptrace in these situations.
 
 When you update a document, update its frontmatter too.
 
-- If you changed the content, set `generated` to the current date and time. Documents that depend on it become review targets
+- If you changed the content, set `generated` to the current date and time. Documents that depend on it become review targets. The content is the body, `title`, the dependency keys and `sources`. If you changed only `state` or `owner`, do not change `generated` (ADR-063)
+- If you changed anything, content or not, set `modified` to the current date and time
 - If you reviewed it and no change was needed, leave `generated` as it is and set `verified: { by, at }` to the current date and time. Documents that depend on it do not become review targets
 
 ## Common pitfalls
@@ -366,3 +370,4 @@ When you update a document, update its frontmatter too.
 - **Do not write progress in `status`.** `status` is used only for the lifecycle (`draft`, `stable`, `deprecated`). Write progress in `state`
 - **Check your formatter settings.** If the repository uses a Markdown formatter or linter, check whether it rewrites frontmatter. If it does, exclude `.adaptrace/` from it
 - **Write `generated` in every document.** Since v0.9.0, the last update is decided only by `generated.at`, and git commit dates are not used. Documents without `generated` cannot be compared, so `adaptrace validate` warns about them. A bundle that relied on git dates can be migrated once with `adaptrace migrate-dates --write`
+- **Migrate documents without `created` and `modified` once.** They are recommended keys, so if they are missing, `validate --strict` and the plugin's hook warn about them. Run `adaptrace migrate-dates --write`. It writes the date of the commit that added the document in `created`, and the same value as `generated` in `modified`

@@ -184,8 +184,9 @@ acceptance/mfa.md  derived_from  updated 2026-10-03T10:00:00+09:00 (generated.at
   The existing acceptance criterion (log in with a code from a TOTP app) is still correct. However, there is no criterion that checks receiving a one-time code by SMS, which was added to the requirement, so add one line.
   Proposal:
     ...
-    -generated: { by: human:sato, at: 2026-10-03T10:00:00+09:00 }
-    +generated: { by: adaptrace/0.5.0, at: 2026-10-29T03:00:00Z }
+    +modified: { by: adaptrace/<version>, at: 2026-10-29T03:00:00Z }
+     generated: { by: human:sato, at: 2026-10-03T10:00:00+09:00 }
+    +verified: { by: adaptrace/<version>, at: 2026-10-29T03:00:00Z }
     ...
      - Can log in with a code issued by a TOTP app
     +- Can log in with a one-time code received by SMS
@@ -197,9 +198,9 @@ decisions/auth-provider.md  depends_on  updated 2026-10-05T10:00:00+09:00 (gener
 
 - The LLM reads two things. One is a diff of what changed in the requirement since the document was last committed. The other is the full text of the document. Without `--llm`, only the diff is shown. The diff is also useful material when a person does the review
 - **It writes no files.** Read the judgment, and apply the draft if it makes sense. The `proposal.diff` in `--format json` can be applied with `patch -p1 -d .adaptrace`
-- A `none` draft only updates `verified` to record that the document was reviewed. It does not change `generated`. The reason may mention points to check. In the example above, it is whether IdP-X supports SMS. Read the reason before you apply the draft
+- A `none` draft only updates `verified` to record that the document was reviewed. It does not change `generated`. A `minor` draft is a wording fix, so it also changes the body, adds `verified` and does not change `generated` (ADR-063). A `major` draft changes the body and updates `generated`. Every draft sets `modified` to the current date and time. The reason may mention points to check. In the example above, it is whether IdP-X supports SMS. Read the reason before you apply the draft
 - Only direct dependents are covered. After you update the acceptance criteria, run `adaptrace assess acceptance/mfa.md` next to check the E2E test task
-- The draft's `generated.by` (`verified.by` in a `none` draft) is `adaptrace/<version>` by default. If you name the tool that made the judgment, as in `--by claude-code/1.0`, you can tell them apart
+- The draft's `generated.by`, `verified.by` and `modified.by` are `adaptrace/<version>` by default. If you name the tool that made the judgment, as in `--by claude-code/1.0`, you can tell them apart
 
 How to update PMBOK documents such as the scope statement, the WBS and the baselines for a change request without missing anything is explained in [Updating PMBOK documents for a change request](pmbok.en.md).
 

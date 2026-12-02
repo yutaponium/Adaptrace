@@ -131,6 +131,30 @@ function checkConcept(concept: Concept, issues: Issue[]) {
     }
   }
 
+  // created and modified (ADR-063): who and when, both needed. A null
+  // written as such says it is not known; a key left with no value is a
+  // mistake.
+  const writtenNull = writtenNullKeys(concept.frontmatterLines);
+  for (const key of ["created", "modified"] as const) {
+    const v = fm[key] as Record<string, unknown> | null | undefined;
+    if (v === undefined || (v === null && writtenNull.has(key))) continue;
+    if (
+      v === null ||
+      typeof v !== "object" ||
+      Array.isArray(v) ||
+      typeof v.by !== "string" ||
+      v.by.trim() === "" ||
+      !isDatetime(v.at)
+    ) {
+      at(
+        `invalid-${key}`,
+        "warning",
+        key,
+        `'${key}' must be a mapping with a non-empty 'by' and an ISO 8601 'at' with a UTC offset`,
+      );
+    }
+  }
+
   if (fm.verified !== undefined) {
     const entries = Array.isArray(fm.verified) ? fm.verified : [fm.verified];
     for (const v of entries as unknown[]) {

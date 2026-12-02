@@ -2,6 +2,8 @@
 type: Task
 title: Add MFA to the login screen
 state: in_progress
+created: { by: human:tanaka, at: 2026-10-29T10:00:00+09:00 }
+modified: { by: human:tanaka, at: 2026-10-29T10:00:00+09:00 }
 generated: { by: human:tanaka, at: 2026-10-29T10:00:00+09:00 }
 satisfies:
   - /requirements/security-mfa.md

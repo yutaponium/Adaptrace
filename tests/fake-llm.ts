@@ -87,6 +87,9 @@ if (mode === "fail") {
         : { verdict: "compatible", reason: "別の点を変える" },
     ),
   );
+} else if (mode === "minor") {
+  // A wording fix for every document.
+  console.log(answer("minor", "\n# Reworded\n\nThe same, in other words.\n"));
 } else if (mode === "echo") {
   // Lets a test inspect the prompt through the reason.
   console.log(JSON.stringify({ verdict: "none", reason: prompt, body: null }));

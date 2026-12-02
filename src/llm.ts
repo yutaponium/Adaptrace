@@ -9,6 +9,7 @@ import type { AssessContext, AssessItem } from "./assess";
 import type { Bundle } from "./bundle";
 import { addVerified, editFrontmatter, parseDocument } from "./frontmatter";
 import { type Proposal, proposal } from "./propose";
+import { withModified } from "./stamps";
 import { validate } from "./validate";
 
 export const Judgment = z.object({
@@ -230,7 +231,10 @@ export interface Assessment {
   // "none": the same document with verified set, to record a review that
   // needed no change (ADR-020); generated stays, so what depends on it is
   // not made out of date.
-  // "minor" / "major" with a body: the document with the new body.
+  // "minor" with a body: the new body, and verified as for "none": wording
+  // is no change of meaning (ADR-063).
+  // "major" with a body: the new body, and generated set.
+  // modified is set in each (ADR-063).
   proposal: Proposal | null;
 }
 
@@ -294,16 +298,23 @@ export async function assess(
         : undefined;
     const reviewed = judgment.verdict === "none" || body !== undefined;
     const stamp = { by: options.by, at: options.now };
-    const text = !reviewed
-      ? null
-      : body === undefined
-        ? addVerified(item.content, stamp)
-        : editFrontmatter(
-            item.content,
-            { generated: stamp },
-            ["timestamp"],
-            body,
-          );
+    const rewritten =
+      body === undefined
+        ? item.content
+        : judgment.verdict === "major"
+          ? editFrontmatter(
+              item.content,
+              { generated: stamp },
+              ["timestamp"],
+              body,
+            )
+          : editFrontmatter(item.content, {}, [], body);
+    const recorded =
+      !reviewed || judgment.verdict === "major"
+        ? rewritten
+        : addVerified(rewritten, stamp);
+    const text =
+      !reviewed || recorded === null ? null : withModified(recorded, stamp);
     if (reviewed && text === null) {
       return {
         ...base,

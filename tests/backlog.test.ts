@@ -463,3 +463,46 @@ test("a key left with no value is not turned into null by sync", async () => {
   // Not "owner: null", which would say there is no owner on purpose.
   expect(blank).not.toContain("owner");
 });
+
+test("sync moves generated only for a change of the content, and modified always (ADR-063)", async () => {
+  await sync();
+  const docs = join(dir, ".adaptrace/tasks/back-7.md");
+  const first = "{ by: adaptrace/test, at: 2026-10-29T00:00:00Z }";
+  // A new document: created, modified and generated at once.
+  expect(await readFile(docs, "utf8")).toContain(
+    `created: ${first}\nmodified: ${first}\ngenerated: ${first}\n`,
+  );
+  // An export only records the sync: modified moves, generated stays.
+  const build = await readFile(join(dir, ".adaptrace/tasks/build.md"), "utf8");
+  expect(build).toContain(`modified: ${first}`);
+  expect(build).not.toContain("generated:");
+  const backlogDocs = join(dir, "backlog/tasks/back-7 - Write-docs.md");
+  const edit = async (from: string, to: string) =>
+    writeFile(
+      backlogDocs,
+      (await readFile(backlogDocs, "utf8")).replace(from, to),
+    );
+  // Only the status: no content change.
+  await edit("status: To Do", "status: In Progress");
+  await sync({
+    generatedBy: "adaptrace/test",
+    now: new Date("2026-10-30T00:00:00Z"),
+  });
+  const second = "{ by: adaptrace/test, at: 2026-10-30T00:00:00Z }";
+  let text = await readFile(docs, "utf8");
+  expect(text).toContain("state: in_progress");
+  expect(text).toContain(
+    `created: ${first}\nmodified: ${second}\ngenerated: ${first}\n`,
+  );
+  // The title is content.
+  await edit("title: Write docs", "title: Write user docs");
+  await sync({
+    generatedBy: "adaptrace/test",
+    now: new Date("2026-10-31T00:00:00Z"),
+  });
+  const third = "{ by: adaptrace/test, at: 2026-10-31T00:00:00Z }";
+  text = await readFile(docs, "utf8");
+  expect(text).toContain(
+    `created: ${first}\nmodified: ${third}\ngenerated: ${third}\n`,
+  );
+});

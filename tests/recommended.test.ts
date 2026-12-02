@@ -7,8 +7,31 @@ import { failsStrict, recommendedIssues, validateAll } from "../src/drift";
 import { missingRecommended, writtenNullKeys } from "../src/propose";
 import { validate } from "../src/validate";
 
+// The dates every type recommends (ADR-063), so the tests below look at
+// the other keys.
+const DATES = {
+  created: { by: "human:sato", at: "2026-11-30T10:00:00+09:00" },
+  modified: { by: "human:sato", at: "2026-11-30T10:00:00+09:00" },
+};
+
 const codes = (fm: Record<string, unknown>) =>
-  missingRecommended("x.md", fm).map((i) => i.message);
+  missingRecommended("x.md", { ...DATES, ...fm }).map((i) => i.message);
+
+test("every type recommends created and modified; null says they are not known", () => {
+  for (const type of ["Requirement", "Task", "Meeting", "Change Request"]) {
+    const messages = missingRecommended("x.md", { type }).map((i) => i.message);
+    expect(messages).toContain(`no 'created': recommended for a new ${type}`);
+    expect(messages).toContain(`no 'modified': recommended for a new ${type}`);
+  }
+  expect(
+    missingRecommended(
+      "x.md",
+      { type: "Milestone", due: "2026-12-01", created: null, modified: null },
+      false,
+      new Set(["created", "modified"]),
+    ),
+  ).toEqual([]);
+});
 
 test("a new Communication needs when, how and with whom", () => {
   expect(codes({ type: "Communication", title: "Call" })).toEqual([
@@ -191,7 +214,7 @@ test("sources, or a recommended key written as null, is enough", () => {
   expect(
     missingRecommended(
       "x.md",
-      { type: "Task", state: "to_do", owner: null },
+      { type: "Task", state: "to_do", owner: null, ...DATES },
       false,
       writtenNullKeys(["type: Task", "state: to_do", "owner:"]),
     ).map((i) => i.message),
@@ -227,14 +250,19 @@ test("null is told from a key left with no value", () => {
   expect(
     missingRecommended(
       "x.md",
-      { type: "Decision", state: "accepted", title: "a\nderived_from: null" },
+      {
+        type: "Decision",
+        state: "accepted",
+        title: "a\nderived_from: null",
+        ...DATES,
+      },
       false,
       new Set(["derived_from"]),
     ).map((i) => i.code),
   ).toEqual(["missing-recommended"]);
   const blank = missingRecommended(
     "x.md",
-    { type: "Decision", state: "accepted", depends_on: null },
+    { type: "Decision", state: "accepted", depends_on: null, ...DATES },
     false,
     writtenNullKeys(["type: Decision", "state: accepted", "depends_on:"]),
   );
@@ -271,11 +299,11 @@ test("a datetime key written as null gets no invalid-datetime warning", async ()
     await cp("tests/fixtures/strict", dir, { recursive: true });
     await writeFile(
       join(dir, "tasks", "cr.md"),
-      "---\ntype: Change Request\ntitle: CR\nstate: proposed\nrequested_by: sato\nreceived_at: null\nchanges: ~\n---\n\n# CR\n",
+      "---\ntype: Change Request\ntitle: CR\nstate: proposed\nrequested_by: sato\nreceived_at: null\nchanges: ~\ncreated: null\nmodified: null\n---\n\n# CR\n",
     );
     await writeFile(
       join(dir, "tasks", "m.md"),
-      "---\ntype: Meeting\ntitle: M\noccurred_at: null\nparticipants: [a]\nstale_after: null\n---\n\n# M\n",
+      "---\ntype: Meeting\ntitle: M\noccurred_at: null\nparticipants: [a]\nstale_after: null\ncreated: ~\nmodified: ~\n---\n\n# M\n",
     );
     const bundle = await loadBundle(dir);
     // generated is left out here: only the keys null stands for.

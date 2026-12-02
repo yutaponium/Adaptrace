@@ -116,7 +116,8 @@ Commands:
                       recommended keys of each type and fails on warnings
   migrate-dates [bundle]
                       Once, for a bundle dated by git: write each undated document's last
-                      commit date into generated (shows the plan; --write applies)
+                      commit date into generated, and created (its first commit) and
+                      modified (as generated) where missing (shows the plan; --write applies)
   graph [bundle]      Print the dependency graph
   impact <document>   List documents to review when <document> changes
   assess <document>   Show what changed for each direct dependent of <document>;
@@ -177,7 +178,7 @@ Options:
   --direction <dir>   sync: both | import | export (default both)
   --write             sync: write the changes instead of only showing them
                       extract, meeting, new: create the drafted files
-                      migrate-dates: write generated into the documents
+                      migrate-dates: write generated, created and modified into the documents
                       supersede: write the changes
   --resolve <side>    sync: settle conflicts with adaptrace | backlog; or <task>=<side> for
                       one linked task (a bundle path or a Backlog.md id), one side per task
@@ -224,9 +225,12 @@ Options:
                       written without --write (extract and meeting), nor drafts
                       that would have errors
   --all               assess: also dependents that are not older than <document>
-  --by <actor>        assess, extract, meeting, new: generated.by for proposals (default adaptrace/<version>)
-                      supersede: generated.by of the new document when it has none
-  --at <datetime>     supersede: generated.at of the new document, with a UTC offset (default now, in UTC)
+  --by <actor>        assess, extract, meeting, new: by of created, modified and generated
+                      (or verified) for proposals (default adaptrace/<version>)
+                      supersede: by of modified, and generated.by of the new document when
+                      it has none
+  --at <datetime>     supersede: generated.at of the new document and modified.at of each one
+                      written, with a UTC offset (default now, in UTC)
   --jobs <n>          assess, estimate, conflicts, meeting: LLM calls at a time (default 4; 1 runs
                       them one by one)
   --timeout <sec>     assess, extract, estimate, conflicts, meeting: time limit for each --llm call
@@ -368,7 +372,7 @@ async function checkBundlePath(root: string, arg: string): Promise<void> {
 const LIST_KEYS = ["tags", "participants"];
 
 // --set key=value, for new: values are strings, and a key given more than
-// once becomes a list. type, title and generated have their own options.
+// once becomes a list. type, title and the dates have their own options.
 // A key set to null alone records that there is none (ADR-058, ADR-063),
 // except sources: no basis is derived_from=null.
 function parseSet(pairs: string[]): Record<string, unknown> {
@@ -381,7 +385,16 @@ function parseSet(pairs: string[]): Record<string, unknown> {
     if (key === "" || value === "") {
       throw new UsageError(`--set needs key=value, not '${pair}'`);
     }
-    if (["type", "title", "generated", "timestamp"].includes(key)) {
+    if (
+      [
+        "type",
+        "title",
+        "created",
+        "modified",
+        "generated",
+        "timestamp",
+      ].includes(key)
+    ) {
       throw new UsageError(
         `--set cannot give '${key}': use --type, --title or --by`,
       );
@@ -834,6 +847,8 @@ export async function run(args: string[]): Promise<number> {
               documents: plan.changes.map((c, n) => ({
                 path: c.path,
                 at: c.at,
+                created: c.created,
+                modified: c.modified,
                 written: set.proposals[n]?.written ?? false,
               })),
               uncommitted: plan.uncommitted,
@@ -848,14 +863,16 @@ export async function run(args: string[]): Promise<number> {
       } else {
         const lines: string[] = [];
         if (plan.nothingMissing) {
-          lines.push("Every document already has generated or timestamp.");
+          lines.push(
+            "Every document already has generated (or timestamp), created and modified.",
+          );
         } else if (plan.refused !== null) {
           lines.push(`Nothing written: ${plan.refused}.`);
         } else if (plan.changes.length === 0) {
           lines.push("No document gets a date written.");
         } else {
           lines.push(
-            `${plan.changes.length} ${plan.changes.length === 1 ? "document gets" : "documents get"} the date its last update was taken from until now${values.write ? "" : " (not written; --write writes them)"}:`,
+            `${plan.changes.length} ${plan.changes.length === 1 ? "document gets" : "documents get"} dates${values.write ? "" : " (not written; --write writes them)"}: generated, the date its last update was taken from until now; created, its first commit; modified, as generated:`,
             "",
           );
           for (const p of set.proposals) {
