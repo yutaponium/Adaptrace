@@ -361,10 +361,7 @@ export function planSupersede(
         r.because !== null &&
         target(bundle, r.because, doc.path) === newPath,
     );
-    const requested =
-      open !== undefined
-        ? open.raw
-        : `${new Date().toISOString().slice(0, 19)}Z`;
+    const requested = open !== undefined ? open.raw : at;
     const requestAdded = open === undefined;
     const before = read(doc.path);
     const edited = edit(before, set);

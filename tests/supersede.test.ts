@@ -838,7 +838,7 @@ test("supersede keeps a comment above generated with generated", async () => {
   );
 });
 
-test("supersede requests a review of each moved document, at the time written, now", async () => {
+test("supersede requests a review of each moved document, at the time written", async () => {
   const dir = await copy();
   // account.md was updated after the time written: the request is still
   // at the time written, since dates do not settle it (ADR-067).
@@ -871,19 +871,16 @@ test("supersede requests a review of each moved document, at the time written, n
       c.requested,
     ]),
   );
-  // At the time written: now, not --at.
-  const now = /^20\d\d-\d\d-\d\dT\d\d:\d\d:\d\dZ$/;
-  expect(requested["decisions/sns.md"]).toBeNull();
-  expect(requested["decisions/mail.md"]).toBeNull();
-  for (const p of [
-    "acceptance/mail.md",
-    "tasks/account.md",
-    "tasks/sender.md",
-  ]) {
-    expect(requested[p]).toMatch(now);
-  }
-  expect(await read(dir, "tasks/account.md")).toMatch(
-    /review_requested:\n {2}- \{ by: adaptrace\/supersede, at: [^,]+Z, because: \/decisions\/sns.md \}\n/,
+  // At the time written in the new document (--at), not adjusted.
+  expect(requested).toEqual({
+    "decisions/sns.md": null,
+    "acceptance/mail.md": "2026-11-20T10:00:00+09:00",
+    "tasks/account.md": "2026-11-20T10:00:00+09:00",
+    "tasks/sender.md": "2026-11-20T10:00:00+09:00",
+    "decisions/mail.md": null,
+  });
+  expect(await read(dir, "tasks/account.md")).toContain(
+    "review_requested:\n  - { by: adaptrace/supersede, at: 2026-11-20T10:00:00+09:00, because: /decisions/sns.md }\n",
   );
   // The new and the old documents get none.
   for (const p of ["decisions/sns.md", "decisions/mail.md"]) {

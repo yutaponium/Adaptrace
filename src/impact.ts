@@ -177,6 +177,12 @@ export function findConcept(bundle: Bundle, arg: string): string | null {
   return conceptAt(bundle, onDisk);
 }
 
+// Whether a document has a review request left (ADR-067).
+function hasRequests(bundle: Bundle, path: string): boolean {
+  const c = bundle.concepts.get(path);
+  return c !== undefined && openReviewRequests(c).length > 0;
+}
+
 // Documents that may need review when `target` changes: everything that
 // reaches it through depends_on, derived_from or satisfies, nearest first.
 // Deprecated documents are not listed, but the walk continues through them.
@@ -205,11 +211,13 @@ export function impact(
           depth,
           step: 0,
           updated: own,
-          // Without a date on either side the comparison cannot clear it.
+          // Without a date on either side the comparison cannot clear it,
+          // and a review request left keeps it (ADR-067).
           needsReview:
             own === null ||
             targetUpdated === null ||
-            reviewedAt(own) < targetUpdated.at,
+            reviewedAt(own) < targetUpdated.at ||
+            hasRequests(bundle, edge.from),
         });
       }
     }

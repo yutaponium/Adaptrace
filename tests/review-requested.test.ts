@@ -310,7 +310,7 @@ test("migrate-dates dates a document with a request, and the request stays", asy
   }
 });
 
-test("supersede requests at the time written, now, and names a review_requested that is not a list", async () => {
+test("supersede requests at the time written, and names a review_requested that is not a list", async () => {
   const old = `---\ntype: Decision\ntitle: Old\n${GEN}---\n\n# Old\n`;
   const fresh = `---\ntype: Decision\ntitle: New\n${GEN}---\n\n# New\n`;
   const dir = await bundle({
@@ -337,11 +337,7 @@ test("supersede requests at the time written, now, and names a review_requested 
       (c: { path: string }) => c.path === "tasks/a.md",
     );
     expect(change.requestAdded).toBe(true);
-    // Now, not --at.
-    expect(change.requested).not.toBe(at);
-    expect(
-      Math.abs(new Date(change.requested).getTime() - Date.now()),
-    ).toBeLessThan(60 * 1000);
+    expect(change.requested).toBe(at);
     mock.restore();
     await writeFile(
       join(dir, "tasks/a.md"),
@@ -599,6 +595,56 @@ test("propose_update keeps requests in file order, keeps unreadable ones, and ch
       set: { review_requested: [{ ...a, at: "2026-11-02T01:00:00Z" }] },
     });
     expect(offset.isError).not.toBe(true);
+    await client.close();
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("propose_update refuses only an edit that changes nothing but the requests", async () => {
+  const { createServer } = await import("../src/mcp");
+  const { Client } = await import("@modelcontextprotocol/sdk/client/index.js");
+  const { InMemoryTransport } = await import(
+    "@modelcontextprotocol/sdk/inMemory.js"
+  );
+  const dir = await bundle({
+    "tasks/a.md": DOC(`${GEN}${REQ("2026-11-02T10:00:00+09:00")}`),
+    "tasks/t.md":
+      "---\ntype: Task\ntitle: T\ntimestamp: 2026-11-01T10:00:00+09:00\n---\n\n# T\n",
+  });
+  try {
+    const server = createServer({ bundle: dir, backlog: join(dir, "backlog") });
+    const client = new Client({ name: "test", version: "0" });
+    const [x, y] = InMemoryTransport.createLinkedPair();
+    await Promise.all([server.connect(x), client.connect(y)]);
+    const call = async (args: Record<string, unknown>) =>
+      (await client.callTool({ name: "propose_update", arguments: args })) as {
+        isError?: boolean;
+      };
+    // No requests named: an edit of timestamp alone goes as before.
+    expect(
+      (await call({ path: "tasks/t.md", unset: ["timestamp"] })).isError,
+    ).not.toBe(true);
+    // An unchanged title does not make it a content change.
+    expect(
+      (
+        await call({
+          path: "tasks/a.md",
+          set: { title: "A" },
+          unset: ["review_requested"],
+        })
+      ).isError,
+    ).toBe(true);
+    // A real change goes.
+    expect(
+      (
+        await call({
+          path: "tasks/a.md",
+          set: { title: "B" },
+          unset: ["review_requested"],
+        })
+      ).isError,
+    ).not.toBe(true);
     await client.close();
   } finally {
     await rm(dir, { recursive: true, force: true });

@@ -257,7 +257,7 @@ export function createServer(options: McpOptions): McpServer {
     {
       title: "Review progress of a change request",
       description:
-        "For each document a change request reaches, upstream first by 'step': 'reviewed', 'to-review' (its upstream is reviewed, but it is older than 'newer', has no date, or is a draft (draft: true, status: draft, not approved yet: a review does not clear it; it clears when approved, with the status key removed (or set to stable), or when deprecated): review it now) or 'waiting' (for the documents in 'waitingFor'). waitsForDraft marks a waiting document (not a draft) whose wait leads, through other waiting ones, to a draft: it cannot be reviewed until the draft is settled. drafts and waitingForDrafts count the two kinds. 'done' is true when all are reviewed. To record a review that needed no change, call propose_update with review: true (it adds to verified; if the document has review_requested entries this review settles, also unset them, or set the ones to keep; an update that settles them does the same in the same call).",
+        "For each document a change request reaches, upstream first by 'step': 'reviewed', 'to-review' (its upstream is reviewed, but it is older than 'newer', has no date, has a review request left (requested: true; ADR-067: removing the entry settles it), or is a draft (draft: true, status: draft, not approved yet: a review does not clear it; it clears when approved, with the status key removed (or set to stable), or when deprecated): review it now) or 'waiting' (for the documents in 'waitingFor'). waitsForDraft marks a waiting document (not a draft) whose wait leads, through other waiting ones, to a draft: it cannot be reviewed until the draft is settled. drafts and waitingForDrafts count the two kinds. 'done' is true when all are reviewed. To record a review that needed no change, call propose_update with review: true (it adds to verified; if the document has review_requested entries this review settles, also unset them, or set the ones to keep; an update that settles them does the same in the same call).",
       inputSchema: { request: z.string() },
       annotations: READ_ONLY,
     },
@@ -784,12 +784,19 @@ export function createServer(options: McpOptions): McpServer {
       // Settling requests with an edit: only removals, as with review. An
       // edit that changes nothing else would move generated for no content
       // change: that is review: true.
-      if (
-        body === undefined &&
-        Object.keys(set ?? {}).every((k) => SETTLE_ONLY.includes(k)) &&
-        (unset ?? []).every((k) => SETTLE_ONLY.includes(k)) &&
-        (Object.keys(set ?? {}).length > 0 || (unset?.length ?? 0) > 0)
-      ) {
+      // A key counts as changed only when its value does.
+      const fmNow = concept?.frontmatter ?? {};
+      const changes =
+        body !== undefined ||
+        Object.entries(set ?? {}).some(
+          ([k, v]) =>
+            !SETTLE_ONLY.includes(k) && canonical(v) !== canonical(fmNow[k]),
+        ) ||
+        (unset ?? []).some((k) => !SETTLE_ONLY.includes(k) && k in fmNow);
+      const touchesRequests =
+        (set !== undefined && "review_requested" in set) ||
+        (unset?.includes("review_requested") ?? false);
+      if (touchesRequests && !changes) {
         return fail(
           "changing only review_requested is no content change: use review: true with it",
         );
