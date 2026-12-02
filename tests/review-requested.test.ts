@@ -568,16 +568,26 @@ test("propose_update keeps requests in file order, keeps unreadable ones, and ch
       .content as string;
     expect(settled).not.toContain("/decisions/new.md");
     expect(settled).toContain("/decisions/other.md");
-    // unset removes the readable requests and keeps the unreadable one.
+    // unset with an unreadable entry there is refused: fixed by hand first.
     const all = await call({
       path: "tasks/a.md",
       review: true,
       unset: ["review_requested"],
     });
-    const left = JSON.parse(all.content[0]?.text ?? "{}").content as string;
-    expect(left).not.toContain("/decisions/new.md");
-    expect(left).not.toContain("/decisions/other.md");
-    expect(left).toContain("2026-11-04T10:00:00+09:00");
+    expect(all.isError).toBe(true);
+    // A keep list with a malformed entry is refused, not read as a removal.
+    const malformed = await call({
+      path: "tasks/a.md",
+      review: true,
+      set: { review_requested: [{ ...b, at: "2026-11-03" }] },
+    });
+    expect(malformed.isError).toBe(true);
+    // An edit that only changes review_requested is refused.
+    const only = await call({
+      path: "tasks/a.md",
+      set: { review_requested: [b] },
+    });
+    expect(only.isError).toBe(true);
     // The same instant written with another offset is the same entry.
     const offset = await call({
       path: "tasks/a.md",
