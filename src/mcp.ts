@@ -681,7 +681,7 @@ export function createServer(options: McpOptions): McpServer {
     {
       title: "Propose a change to a document",
       description:
-        "Draft a change to an existing document: set or remove frontmatter keys and/or replace the body; generated is set to now. With review: true, record a review that needed no change instead: an entry for now is added to verified and generated stays; with it, set or unset may only touch review_requested, to remove the review requests this review settles. With or without review, set of review_requested only keeps entries there now, and entries stale cannot read stay (ADR-067: a request stays until its entry is removed; dates do not settle it). Either way, the SHA-256 of the local files named in resource and sources (resource_sha256, sources[].sha256) is set to what they are now with review: true, or with resources: true for an edit. Returns the new content, a diff and the validate issues. Nothing is written.",
+        "Draft a change to an existing document: set or remove frontmatter keys and/or replace the body; generated is set to now. With review: true, record a review that needed no change instead: an entry for now is added to verified and generated stays; with it, set or unset may only touch review_requested, to remove the review requests this review settles. With or without review, set of review_requested only keeps entries there now (entries stale cannot read stay; unset is refused while there are any), and an edit that changes nothing but review_requested is refused (ADR-067: a request stays until its entry is removed; dates do not settle it). Either way, the SHA-256 of the local files named in resource and sources (resource_sha256, sources[].sha256) is set to what they are now with review: true, or with resources: true for an edit. Returns the new content, a diff and the validate issues. Nothing is written.",
       inputSchema: {
         path: z.string(),
         set: z.record(z.string(), z.unknown()).optional(),
@@ -786,8 +786,8 @@ export function createServer(options: McpOptions): McpServer {
       // change: that is review: true.
       if (
         body === undefined &&
-        Object.keys(set ?? {}).every((k) => k === "review_requested") &&
-        (unset ?? []).every((k) => k === "review_requested") &&
+        Object.keys(set ?? {}).every((k) => SETTLE_ONLY.includes(k)) &&
+        (unset ?? []).every((k) => SETTLE_ONLY.includes(k)) &&
         (Object.keys(set ?? {}).length > 0 || (unset?.length ?? 0) > 0)
       ) {
         return fail(
@@ -874,6 +874,10 @@ export function createServer(options: McpOptions): McpServer {
   return server;
 }
 
+// Keys that change no content: an edit of only these settles requests
+// without changing the document (generated and timestamp are replaced).
+const SETTLE_ONLY = ["review_requested", "generated", "timestamp"];
+
 const KEPT_REQUESTS_ONLY =
   "set review_requested only to entries it has now (the requests not settled), each once; use unset to remove them all. Entries stale cannot read stay anyway";
 
@@ -915,6 +919,20 @@ function settleRequests(
   return kept === null ? { error: KEPT_REQUESTS_ONLY } : { kept };
 }
 
+// JSON with the keys of objects in order, so the order they were written
+// in does not matter.
+function canonical(value: unknown): string {
+  return JSON.stringify(value, (_, v) =>
+    v !== null && typeof v === "object" && !Array.isArray(v)
+      ? Object.fromEntries(
+          Object.entries(v as Record<string, unknown>).sort(([a], [b]) =>
+            a < b ? -1 : a > b ? 1 : 0,
+          ),
+        )
+      : v,
+  );
+}
+
 // The review_requested to write when `sent` lists the requests to keep
 // (ADR-067): the entries written now, in their order and as written,
 // that `sent` names by by, at and because, each once. Entries stale
@@ -945,7 +963,7 @@ function keptRequests(written: unknown, sent: unknown): unknown[] | null {
       reviewRequests({ frontmatter: { review_requested: [e] } }).length !== 1
     ) {
       const same = entries.some(
-        (w, n) => readable[n] !== 1 && JSON.stringify(w) === JSON.stringify(e),
+        (w, n) => readable[n] !== 1 && canonical(w) === canonical(e),
       );
       if (!same) return null;
       continue;

@@ -766,6 +766,7 @@ export function formatProgress(
     if (i.status === "to-review") {
       const why = [
         i.draft ? "a draft (status: draft)" : null,
+        i.requested ? "a review request left (review_requested)" : null,
         i.updated === null
           ? "update date unknown"
           : i.newer.length > 0

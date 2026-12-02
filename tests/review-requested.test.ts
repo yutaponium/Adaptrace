@@ -310,7 +310,7 @@ test("migrate-dates dates a document with a request, and the request stays", asy
   }
 });
 
-test("supersede requests at the time written, and names a review_requested that is not a list", async () => {
+test("supersede requests at the time written, now, and names a review_requested that is not a list", async () => {
   const old = `---\ntype: Decision\ntitle: Old\n${GEN}---\n\n# Old\n`;
   const fresh = `---\ntype: Decision\ntitle: New\n${GEN}---\n\n# New\n`;
   const dir = await bundle({
@@ -337,7 +337,11 @@ test("supersede requests at the time written, and names a review_requested that 
       (c: { path: string }) => c.path === "tasks/a.md",
     );
     expect(change.requestAdded).toBe(true);
-    expect(change.requested).toBe(at);
+    // Now, not --at.
+    expect(change.requested).not.toBe(at);
+    expect(
+      Math.abs(new Date(change.requested).getTime() - Date.now()),
+    ).toBeLessThan(60 * 1000);
     mock.restore();
     await writeFile(
       join(dir, "tasks/a.md"),
