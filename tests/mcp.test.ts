@@ -295,7 +295,7 @@ test("propose_update with review records verified and keeps generated", async ()
     set: { state: "done" },
   });
   expect(both.isError).toBe(true);
-  expect(both.text).toContain("leave out set, unset and body");
+  expect(both.text).toContain("set or unset nothing but review_requested");
 });
 
 test("propose_update with review accepts empty set and unset", async () => {

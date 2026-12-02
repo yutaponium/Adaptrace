@@ -154,7 +154,7 @@ function checkConcept(concept: Concept, issues: Issue[]) {
 
   // A list of { by, at, because }: rewrites by Adaptrace to review
   // (ADR-065). because names a document by its bundle path; one deleted
-  // since is no error, since the request stays as a record.
+  // since is no error: the request stays until it is reviewed.
   if (fm.review_requested !== undefined) {
     const v = fm.review_requested;
     const valid =

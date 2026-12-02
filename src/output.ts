@@ -231,7 +231,7 @@ export function formatStale(report: StaleReport): string {
               : r.kind === "resource-missing"
                 ? `  its file ${r.resource} is missing or not a readable file`
                 : r.kind === "review-requested"
-                  ? `  rewritten by ${r.requestedBy} at ${r.requestedAt}${r.because ? ` because of ${r.because}` : ""}, not reviewed since`
+                  ? `  rewritten by ${r.requestedBy} at ${r.requestedAt}${r.because ? ` because of ${r.because}` : ""}, review requested`
                   : `  older than ${r.dependency} (${r.kinds?.join(", ")}, updated ${day(r.dependencyUpdated ?? null)})`,
       );
     }
@@ -1459,7 +1459,7 @@ export function formatSupersede(
   });
   if (plan.review.length > 0) {
     lines.push(
-      `To review: written for ${plan.old}, now pointing at ${plan.new}. Each gets review_requested, so stale lists it until it is reviewed or updated. Update each, or mark the work no longer needed as deprecated`,
+      `To review: written for ${plan.old}, now pointing at ${plan.new}. Each gets review_requested, so stale lists it until the request is removed after a review. Review each, then remove its request with verified or an update, or mark the work no longer needed as deprecated`,
       ...plan.review.map((p) => `  ${p}`),
       "",
     );

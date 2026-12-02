@@ -41,7 +41,7 @@ async function staleJson(dir: string) {
   };
 }
 
-test("stale lists a document with a request not reviewed since, through any key", async () => {
+test("stale lists a document with a request left, through any key", async () => {
   const dir = await bundle({
     "decisions/new.md": `---\ntype: Decision\ntitle: New\n${GEN}---\n\n# New\n`,
     // Moved through blocks only, which marks nothing for review by dates.
@@ -63,7 +63,7 @@ test("stale lists a document with a request not reviewed since, through any key"
     const log = spyOn(console, "log").mockImplementation(() => {});
     await run(["stale", dir]);
     expect(String(log.mock.calls[0]?.[0])).toContain(
-      "  rewritten by adaptrace/supersede at 2026-11-02T10:00:00+09:00 because of /decisions/new.md, not reviewed since",
+      "  rewritten by adaptrace/supersede at 2026-11-02T10:00:00+09:00 because of /decisions/new.md, review requested",
     );
   } finally {
     await rm(dir, { recursive: true, force: true });
@@ -364,12 +364,63 @@ test("supersede requests at the time written, and names a review_requested that 
   }
 });
 
-test("the fixture: stale lists the open request only, validate warns about the malformed one", async () => {
+test("the fixture: stale lists the requests left, even with a newer verified, and validate warns about the malformed one", async () => {
   const fixture = "tests/fixtures/review-requested";
   const out = await staleJson(fixture);
-  expect(out.stale.map((d) => d.path)).toEqual(["tasks/open.md"]);
+  expect(out.stale.map((d) => d.path)).toEqual([
+    "tasks/open.md",
+    "tasks/reviewed-elsewhere.md",
+  ]);
   const issues = validate(await loadBundle(fixture));
   expect(issues.map((i) => [i.code, i.file])).toEqual([
     ["invalid-review-requested", "tasks/malformed.md"],
   ]);
+});
+
+test("propose_update with review: true removes the requests it settles, and keeps generated", async () => {
+  const { createServer } = await import("../src/mcp");
+  const { Client } = await import("@modelcontextprotocol/sdk/client/index.js");
+  const { InMemoryTransport } = await import(
+    "@modelcontextprotocol/sdk/inMemory.js"
+  );
+  const dir = await bundle({
+    "decisions/new.md": `---\ntype: Decision\ntitle: New\n${GEN}---\n\n# New\n`,
+    "tasks/a.md": DOC(
+      `depends_on: /decisions/new.md\n${GEN}${REQ("2026-11-02T10:00:00+09:00")}`,
+    ),
+  });
+  try {
+    const server = createServer({ bundle: dir, backlog: join(dir, "backlog") });
+    const client = new Client({ name: "test", version: "0" });
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    await Promise.all([server.connect(a), client.connect(b)]);
+    const call = async (args: Record<string, unknown>) => {
+      const r = (await client.callTool({
+        name: "propose_update",
+        arguments: args,
+      })) as { content: { text: string }[]; isError?: boolean };
+      return { text: r.content[0]?.text ?? "", error: r.isError === true };
+    };
+    const ok = await call({
+      path: "tasks/a.md",
+      review: true,
+      unset: ["review_requested"],
+      by: "human:sato",
+    });
+    expect(ok.error).toBe(false);
+    const content = JSON.parse(ok.text).content as string;
+    expect(content).not.toContain("review_requested");
+    expect(content).toContain(GEN.trim());
+    expect(content).toMatch(/verified: \{ by: human:sato, at: /);
+    // Other keys still go only with an edit.
+    const refused = await call({
+      path: "tasks/a.md",
+      review: true,
+      set: { owner: "human:kato" },
+    });
+    expect(refused.error).toBe(true);
+    await client.close();
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });

@@ -262,7 +262,7 @@ review_requested:
 
 - `by` is the function that rewrote it, `at` the time of the rewrite, and `because` the bundle absolute path of the document the rewrite came from
 - `review_requested` holds only requests not settled yet. An entry there means the request has not been reviewed
-- The person who reviews the document settles a request by removing its entry, and also adds `verified` if no change was needed, or updates `generated` if the content changed. With the MCP `propose_update`, pass the entries to keep with `set`, or `unset` the key for the last one
+- The person who reviews the document settles a request by removing its entry, and also adds `verified` if no change was needed, or updates `generated` if the content changed. With the MCP `propose_update`, pass the entries to keep with `set` of `review_requested`, or `unset` it when all are settled: together with `review: true` when no change was needed, or together with the edit when the content changed. Changing the key alone, without `review: true`, moves `generated` forward, so do not use it when the content did not change
 - `generated.at` and `verified.at` do not settle a request by their dates. Writing them for another reason leaves the requests as they are
 - While there is a request, `stale` lists the document, one reason per request, apart from the date comparison and whatever the dependency key. Documents moved through `blocks` are listed too. The reason is a "rewritten by" line; in JSON it is `{ "kind": "review-requested", "by": "<function>", "at": "<datetime>", "because": "<path>" | null }`
 - A change that records a request does not move `generated` forward, since no one has checked the content yet
@@ -686,7 +686,7 @@ No tool writes to files. Each call reads the bundle from disk again.
 | `board` | Same as `adaptrace board --format json` |
 | `sync_plan` | The plan of `adaptrace sync --format json`. Does not write. Returns an error when the Backlog.md directory does not exist |
 | `propose_document` | A draft of a new document. Takes `path`, `type`, `title`, other keys (`frontmatter`), the body, and `by` (the actor for `generated.by`) |
-| `propose_update` | A draft change to an existing document. Takes `set` (set keys), `unset` (delete keys), `body` (replace the body) and `by`. Rewrites only the lines of the given keys. With only `review: true`, it drafts a record of a review that needed no change, setting `verified` to the current datetime. It also sets the SHA-256 of the `resource` and `sources` files to their current values. For a draft that changes content, `resources: true` does the same |
+| `propose_update` | A draft change to an existing document. Takes `set` (set keys), `unset` (delete keys), `body` (replace the body) and `by`. Rewrites only the lines of the given keys. With `review: true`, it drafts a record of a review that needed no change, setting `verified` to the current datetime. Only `set` and `unset` of `review_requested` may go with `review: true`, to remove the requests the review settles ([ADR-067](../../.adaptrace/decisions/adr-067-review-request-removal.md)). It also sets the SHA-256 of the `resource` and `sources` files to their current values. For a draft that changes content, `resources: true` does the same |
 
 The proposal tools return the following.
 

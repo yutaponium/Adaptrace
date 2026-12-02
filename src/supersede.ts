@@ -61,7 +61,7 @@ export interface SupersedePlan {
   changes: SupersedeChange[];
   // Documents now pointing at the new one: they were written for the old
   // one. Each gets a review request (review_requested), so stale lists it
-  // until it is reviewed or updated (ADR-065).
+  // until its entry is removed after a review (ADR-065, ADR-067).
   review: string[];
   // Live documents that already block the new one, while the old one is
   // not yet deprecated: moved by an earlier run, or written for the new one.
@@ -138,8 +138,8 @@ function same(written: unknown, value: string[]): unknown {
 // new document takes over a role, so its generated.at becomes `at` (its
 // generated.by stays). The moved documents keep their generated: Adaptrace
 // rewrote them, and nobody has checked their content yet. Each gets a
-// review request instead (ADR-065), which stale lists until it is reviewed
-// or updated, through any key, even after a run that failed part way.
+// review request instead (ADR-065), which stale lists until its entry is
+// removed after a review (ADR-067), through any key, even after a run that failed part way.
 export function planSupersede(
   bundle: Bundle,
   oldPath: string,

@@ -489,7 +489,7 @@ export function createServer(options: McpOptions): McpServer {
     {
       title: "Stale documents",
       description:
-        "Documents older than a direct dependency, whose local files named in resource or sources[].resource changed since their SHA-256 was recorded or have none recorded (kind resource-changed / resource-unrecorded: review the document against the file, then propose_update with review: true, which records the SHA-256 and verified), rewritten by Adaptrace (supersede moving a dependency, for example) and not reviewed or updated since (kind review-requested, with by, at and because: the document the rewrite came from; review it, then propose_update with review: true, or update it), or past their stale_after. done is true for a document whose state is a done one (finished work, such as a Task done or a Risk closed): it is still listed, as a change upstream may mean reopening it, but it is not work in progress.",
+        "Documents older than a direct dependency, whose local files named in resource or sources[].resource changed since their SHA-256 was recorded or have none recorded (kind resource-changed / resource-unrecorded: review the document against the file, then propose_update with review: true, which records the SHA-256 and verified), rewritten by Adaptrace (supersede moving a dependency, for example) with a review request still there (kind review-requested, with by, at and because: the document the rewrite came from). A request stays until its entry in review_requested is removed; a newer generated or verified does not settle it (ADR-067). Review the document, then settle the request with propose_update: review: true with unset ['review_requested'] (or set it to the entries to keep) when no change was needed, or an edit that also removes the entry, or past their stale_after. done is true for a document whose state is a done one (finished work, such as a Task done or a Risk closed): it is still listed, as a change upstream may mean reopening it, but it is not work in progress.",
       inputSchema: {
         done: z
           .array(z.string().trim().min(1))
@@ -681,7 +681,7 @@ export function createServer(options: McpOptions): McpServer {
     {
       title: "Propose a change to a document",
       description:
-        "Draft a change to an existing document: set or remove frontmatter keys and/or replace the body; generated is set to now. With review: true and nothing else, record a review that needed no change instead: an entry for now is added to verified and generated stays. Either way, the SHA-256 of the local files named in resource and sources (resource_sha256, sources[].sha256) is set to what they are now with review: true, or with resources: true for an edit. Returns the new content, a diff and the validate issues. Nothing is written.",
+        "Draft a change to an existing document: set or remove frontmatter keys and/or replace the body; generated is set to now. With review: true, record a review that needed no change instead: an entry for now is added to verified and generated stays; with it, set or unset may only touch review_requested, to remove the review requests this review settles (ADR-067: a request stays until its entry is removed; dates do not settle it). Either way, the SHA-256 of the local files named in resource and sources (resource_sha256, sources[].sha256) is set to what they are now with review: true, or with resources: true for an edit. Returns the new content, a diff and the validate issues. Nothing is written.",
       inputSchema: {
         path: z.string(),
         set: z.record(z.string(), z.unknown()).optional(),
@@ -703,7 +703,7 @@ export function createServer(options: McpOptions): McpServer {
           .boolean()
           .optional()
           .describe(
-            "Record a review that needed no change in verified; not with set, unset or body",
+            "Record a review that needed no change in verified; not with body, and set or unset only for review_requested (the requests it settles)",
           ),
       },
       annotations: READ_ONLY,
@@ -729,17 +729,23 @@ export function createServer(options: McpOptions): McpServer {
         at: nowIso(new Date()),
       };
       if (review) {
-        // Empty values change nothing; agents often send them.
+        // Empty values change nothing; agents often send them. Only the
+        // review requests the review settles may go with it (ADR-067).
+        const other = (k: string) => k !== "review_requested";
         if (
-          Object.keys(set ?? {}).length > 0 ||
-          (unset?.length ?? 0) > 0 ||
+          Object.keys(set ?? {}).some(other) ||
+          (unset ?? []).some(other) ||
           body !== undefined
         ) {
           return fail(
-            "review records a review without changes: leave out set, unset and body",
+            "review records a review without changes: leave out body, and set or unset nothing but review_requested",
           );
         }
-        const reviewed = addVerified(before, stamp);
+        const settled =
+          Object.keys(set ?? {}).length > 0 || (unset?.length ?? 0) > 0
+            ? editFrontmatter(before, set ?? {}, unset ?? [])
+            : before;
+        const reviewed = addVerified(settled, stamp);
         if (reviewed === null) {
           return fail(
             "could not add to verified without losing an earlier entry; edit it by hand",

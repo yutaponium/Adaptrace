@@ -129,7 +129,7 @@ Commands:
                       Without documents, from what --request names in changes
   stale [bundle]      List documents older than what they depend on, whose files (resource,
                       sources) changed, are missing or have no sha256 recorded, rewritten
-                      by Adaptrace and not reviewed since (review_requested), or past
+                      by Adaptrace with a review request left (review_requested), or past
                       stale_after
   health [bundle]     Suggestions to tidy the dependencies: live documents that depend on
                       deprecated ones, dependencies already reached through others, and
