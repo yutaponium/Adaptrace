@@ -829,3 +829,34 @@ test("propose_update refuses to settle requests under a quoted key", async () =>
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("propose_update removes a review_requested left with no value", async () => {
+  const { createServer } = await import("../src/mcp");
+  const { Client } = await import("@modelcontextprotocol/sdk/client/index.js");
+  const { InMemoryTransport } = await import(
+    "@modelcontextprotocol/sdk/inMemory.js"
+  );
+  const dir = await bundle({ "tasks/n.md": DOC(`${GEN}review_requested:\n`) });
+  try {
+    const server = createServer({ bundle: dir, backlog: join(dir, "backlog") });
+    const client = new Client({ name: "test", version: "0" });
+    const [x, y] = InMemoryTransport.createLinkedPair();
+    await Promise.all([server.connect(x), client.connect(y)]);
+    for (const args of [
+      { review: true, unset: ["review_requested"] },
+      { unset: ["review_requested"], set: { title: "B" } },
+    ]) {
+      const r = (await client.callTool({
+        name: "propose_update",
+        arguments: { path: "tasks/n.md", ...args },
+      })) as { content: { text: string }[]; isError?: boolean };
+      expect(r.isError).not.toBe(true);
+      expect(JSON.parse(r.content[0]?.text ?? "{}").content).not.toContain(
+        "review_requested",
+      );
+    }
+    await client.close();
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

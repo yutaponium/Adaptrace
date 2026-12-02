@@ -448,7 +448,9 @@ export function formatAssess(
     lines.push("");
     const head = `${item.path}  ${item.kinds.join(", ")}  updated ${day(item.updated)}`;
     if (a === undefined) {
-      lines.push(`${head}${item.needsReview ? "  needs review" : ""}`);
+      lines.push(
+        `${head}${item.needsReview ? `  needs review${item.requested ? " (review requested)" : ""}` : ""}`,
+      );
       if (item.change === null) {
         lines.push(
           `  The earlier version of ${ctx.target} is unknown (${item.path} has no commit, or ${ctx.target} was not in it).`,
@@ -515,6 +517,7 @@ export function assessToJson(
       kinds: item.kinds,
       updated: updatedJson(item.updated),
       needsReview: item.needsReview,
+      requested: item.requested,
       baseline: item.baseline,
       change: item.change,
       ...(assessments === null

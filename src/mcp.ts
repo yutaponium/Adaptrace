@@ -241,7 +241,7 @@ export function createServer(options: McpOptions): McpServer {
     {
       title: "Impact of a change",
       description:
-        "Documents to review when the given document changes, direct and indirect, with 'needsReview' for those older than it, or with a review request left whose because is the given document or one it supersedes (ADR-067). Review them by ascending 'step' (upstream first), so each is reviewed once, after what it depends on.",
+        "Documents to review when the given document changes, direct and indirect, with 'needsReview' for those older than it, or with a review request left whose because is the given document or one it supersedes, or that has no because or a because no longer in the bundle (ADR-067). Review them by ascending 'step' (upstream first), so each is reviewed once, after what it depends on.",
       inputSchema: { document: z.string() },
       annotations: READ_ONLY,
     },
@@ -765,10 +765,12 @@ export function createServer(options: McpOptions): McpServer {
         );
         if ("error" in settling) return fail(settling.error);
         const current = concept?.frontmatter.review_requested;
+        // A key left with no value (null) goes too.
         const removes =
           settling.kept !== undefined &&
-          settling.kept.length !==
-            (Array.isArray(current) ? current.length : 0);
+          (current === null ||
+            settling.kept.length !==
+              (Array.isArray(current) ? current.length : 0));
         if (settling.kept !== undefined && removes) {
           if (settling.kept.length === 0) settleUnset = ["review_requested"];
           else settleSet = { review_requested: settling.kept };
@@ -810,7 +812,8 @@ export function createServer(options: McpOptions): McpServer {
       if (settling.kept !== undefined) {
         const current = concept?.frontmatter.review_requested;
         const count = Array.isArray(current) ? current.length : 0;
-        settles = settling.kept.length !== count;
+        // A key left with no value (null) goes too.
+        settles = current === null || settling.kept.length !== count;
         set = { ...(set ?? {}) };
         delete set.review_requested;
         unset = (unset ?? []).filter((k) => k !== "review_requested");
