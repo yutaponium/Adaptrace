@@ -489,7 +489,7 @@ export function createServer(options: McpOptions): McpServer {
     {
       title: "Stale documents",
       description:
-        "Documents older than a direct dependency, whose local files named in resource or sources[].resource changed since their SHA-256 was recorded or have none recorded (kind resource-changed / resource-unrecorded: review the document against the file, then propose_update with review: true, which records the SHA-256 and verified), rewritten by Adaptrace (supersede moving a dependency, for example) with a review request still there (kind review-requested, with by, at and because: the document the rewrite came from). A request stays until its entry in review_requested is removed; a newer generated or verified does not settle it (ADR-067). Review the document, then settle the request with propose_update: review: true with unset ['review_requested'] (or set it to the entries to keep) when no change was needed, or an edit that also removes the entry, or past their stale_after. done is true for a document whose state is a done one (finished work, such as a Task done or a Risk closed): it is still listed, as a change upstream may mean reopening it, but it is not work in progress.",
+        "Documents older than a direct dependency, whose local files named in resource or sources[].resource changed since their SHA-256 was recorded or have none recorded (kind resource-changed / resource-unrecorded: review the document against the file, then propose_update with review: true, which records the SHA-256 and verified), rewritten by Adaptrace (supersede moving a dependency, for example) with a review request still there (kind review-requested, with by, at and because: the document the rewrite came from), or past their stale_after. A request stays until its entry in review_requested is removed; a newer generated or verified does not settle it (ADR-067). Review the document, then settle the request with propose_update: review: true with unset ['review_requested'] (or set it to the entries to keep) when no change was needed, or an edit that also removes the entry. done is true for a document whose state is a done one (finished work, such as a Task done or a Risk closed): it is still listed, as a change upstream may mean reopening it, but it is not work in progress.",
       inputSchema: {
         done: z
           .array(z.string().trim().min(1))
@@ -741,9 +741,30 @@ export function createServer(options: McpOptions): McpServer {
             "review records a review without changes: leave out body, and set or unset nothing but review_requested",
           );
         }
+        // Only removals: the entries kept must be ones already there, as
+        // written; an empty list removes the key.
+        let settleSet: Record<string, unknown> = {};
+        let settleUnset: string[] = unset ?? [];
+        if (set && "review_requested" in set) {
+          const kept = set.review_requested;
+          const written = concept?.frontmatter.review_requested;
+          const current = Array.isArray(written)
+            ? written.map((e) => JSON.stringify(e))
+            : [];
+          if (
+            !Array.isArray(kept) ||
+            !kept.every((e) => current.includes(JSON.stringify(e)))
+          ) {
+            return fail(
+              "with review, set review_requested only to entries it has now (the requests not settled); use unset to remove them all",
+            );
+          }
+          if (kept.length === 0) settleUnset = ["review_requested"];
+          else settleSet = { review_requested: kept };
+        }
         const settled =
-          Object.keys(set ?? {}).length > 0 || (unset?.length ?? 0) > 0
-            ? editFrontmatter(before, set ?? {}, unset ?? [])
+          Object.keys(settleSet).length > 0 || settleUnset.length > 0
+            ? editFrontmatter(before, settleSet, settleUnset)
             : before;
         const reviewed = addVerified(settled, stamp);
         if (reviewed === null) {

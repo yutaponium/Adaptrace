@@ -282,9 +282,9 @@ export interface StaleReport {
 
 // Documents that are older than one of their direct dependencies (through the
 // propagating keys), whose files changed or have no SHA-256 recorded
-// (`resources`, from resourceStates), rewritten by Adaptrace and not
-// reviewed since (review_requested), or past their stale_after. Deprecated documents are
-// skipped, both as the stale document and as the newer dependency.
+// (`resources`, from resourceStates), rewritten by Adaptrace with a review
+// request left (review_requested, ADR-067), or past their stale_after.
+// Deprecated documents are skipped, both as the stale document and as the newer dependency.
 export function stale(
   bundle: Bundle,
   graph: Graph,

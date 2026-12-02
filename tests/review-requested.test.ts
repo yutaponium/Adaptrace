@@ -424,3 +424,55 @@ test("propose_update with review: true removes the requests it settles, and keep
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("propose_update with review: true keeps only entries already there", async () => {
+  const { createServer } = await import("../src/mcp");
+  const { Client } = await import("@modelcontextprotocol/sdk/client/index.js");
+  const { InMemoryTransport } = await import(
+    "@modelcontextprotocol/sdk/inMemory.js"
+  );
+  const first = {
+    by: "adaptrace/supersede",
+    at: "2026-11-02T10:00:00+09:00",
+    because: "/decisions/new.md",
+  };
+  const dir = await bundle({
+    "decisions/new.md": `---\ntype: Decision\ntitle: New\n${GEN}---\n\n# New\n`,
+    "tasks/a.md": DOC(
+      `${GEN}${REQ("2026-11-02T10:00:00+09:00")}  - { by: adaptrace/supersede, at: 2026-11-03T10:00:00+09:00, because: /decisions/other.md }\n`,
+    ),
+  });
+  try {
+    const server = createServer({ bundle: dir, backlog: join(dir, "backlog") });
+    const client = new Client({ name: "test", version: "0" });
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    await Promise.all([server.connect(a), client.connect(b)]);
+    const call = async (args: Record<string, unknown>) =>
+      (await client.callTool({ name: "propose_update", arguments: args })) as {
+        content: { text: string }[];
+        isError?: boolean;
+      };
+    // Keeping the first entry removes the second.
+    const kept = await call({
+      path: "tasks/a.md",
+      review: true,
+      set: { review_requested: [first] },
+    });
+    expect(kept.isError).not.toBe(true);
+    const text = JSON.parse(kept.content[0]?.text ?? "{}").content as string;
+    expect(text).toContain("because: /decisions/new.md");
+    expect(text).not.toContain("/decisions/other.md");
+    // A made-up entry, or null, is refused.
+    for (const value of [[{ by: "x", at: "2030-01-01T00:00:00Z" }], null]) {
+      const bad = await call({
+        path: "tasks/a.md",
+        review: true,
+        set: { review_requested: value },
+      });
+      expect(bad.isError).toBe(true);
+    }
+    await client.close();
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
