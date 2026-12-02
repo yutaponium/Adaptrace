@@ -681,6 +681,16 @@ test("an unchanged body is no content change, and impact counts only requests ab
       },
     })) as { isError?: boolean };
     expect(r.isError).toBe(true);
+    // The same body without its blank lines is the same body.
+    const trimmed = (await client.callTool({
+      name: "propose_update",
+      arguments: {
+        path: "tasks/a.md",
+        body: "# A\n\ntext",
+        unset: ["review_requested"],
+      },
+    })) as { isError?: boolean };
+    expect(trimmed.isError).toBe(true);
     await client.close();
     const log = spyOn(console, "log").mockImplementation(() => {});
     const need = async (target: string) => {

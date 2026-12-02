@@ -793,29 +793,20 @@ export function createServer(options: McpOptions): McpServer {
         unset,
       );
       if ("error" in settling) return fail(settling.error);
-      // An edit that changes nothing else would move generated for no
-      // content change: that is review: true. A key or the body counts as
-      // changed only when its value does.
+      // Whether the edit settles requests, and whether it removes any: an
+      // edit that keeps them all leaves the key as written.
+      let settles = false;
       if (settling.kept !== undefined) {
-        const fmNow = concept?.frontmatter ?? {};
-        const now = parseDocument(before);
-        const changes =
-          (body !== undefined && (!now.ok || now.body !== body)) ||
-          Object.entries(set ?? {}).some(
-            ([k, v]) =>
-              !SETTLE_ONLY.includes(k) && canonical(v) !== canonical(fmNow[k]),
-          ) ||
-          (unset ?? []).some((k) => !SETTLE_ONLY.includes(k) && k in fmNow);
-        if (!changes) {
-          return fail(
-            "changing only review_requested is no content change: use review: true with it",
-          );
-        }
+        const current = concept?.frontmatter.review_requested;
+        const count = Array.isArray(current) ? current.length : 0;
+        settles = settling.kept.length !== count;
         set = { ...(set ?? {}) };
         delete set.review_requested;
         unset = (unset ?? []).filter((k) => k !== "review_requested");
-        if (settling.kept.length === 0) unset.push("review_requested");
-        else set.review_requested = settling.kept;
+        if (settles) {
+          if (settling.kept.length === 0) unset.push("review_requested");
+          else set.review_requested = settling.kept;
+        }
       }
       // resources alone would set generated to now with no edit: a review
       // records the files' SHA-256 without that.
@@ -875,11 +866,33 @@ export function createServer(options: McpOptions): McpServer {
         [...(unset ?? []), ...leftover, "timestamp"],
         body,
       );
+      // An edit that settles requests and changes nothing else would move
+      // generated for no content change: that is review: true. Compared as
+      // read, so the way a value or the body is written does not count.
+      if (settles && sameContent(before, text)) {
+        return fail(
+          "changing only review_requested is no content change: use review: true with it",
+        );
+      }
       return proposeIfReadable(bundle, found, before, text);
     },
   );
 
   return server;
+}
+
+// Whether two versions read the same apart from the keys an edit that
+// settles requests changes by itself, and blank lines around the body.
+function sameContent(before: string, after: string): boolean {
+  const a = parseDocument(before);
+  const b = parseDocument(after);
+  if (!a.ok || !b.ok) return false;
+  const strip = (fm: Record<string, unknown> | null) =>
+    canonical(withoutKeys(fm ?? {}, SETTLE_ONLY));
+  return (
+    strip(a.frontmatter) === strip(b.frontmatter) &&
+    a.body.trim() === b.body.trim()
+  );
 }
 
 // Keys that change no content: an edit of only these settles requests

@@ -4,8 +4,13 @@
 // writes nothing.
 import type { Bundle } from "./bundle";
 import type { Graph } from "./graph";
-import { openReviewRequests, reviewedAt, type Updated } from "./history";
-import { propagates, reviewSteps } from "./impact";
+import { reviewedAt, type Updated } from "./history";
+import {
+  hasRequestsAbout,
+  propagates,
+  reviewSteps,
+  withReplaced,
+} from "./impact";
 import { DATETIME, writtenNullKeys } from "./schema";
 
 export type ProgressStatus = "reviewed" | "to-review" | "waiting";
@@ -138,6 +143,7 @@ export function progress(
   };
   const listed = [...reached].filter((p) => !isDeprecated(bundle, p));
   const steps = reviewSteps(graph, [request], listed);
+  const about = withReplaced(bundle, [request, ...reached]);
   const ordered = listed
     .map((path) => ({ path, step: steps.get(path) ?? 1 }))
     .sort((a, b) => a.step - b.step || a.path.localeCompare(b.path));
@@ -209,8 +215,9 @@ export function progress(
       }
       const concept = bundle.concepts.get(path);
       const draft = concept?.frontmatter.status === "draft";
-      const requested =
-        concept !== undefined && openReviewRequests(concept).length > 0;
+      // Only requests about the documents this change reaches (or ones they
+      // replace): one about another document is that document's to review.
+      const requested = hasRequestsAbout(bundle, path, about);
       const s: ProgressStatus =
         waitingFor.length > 0
           ? "waiting"

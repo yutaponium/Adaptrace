@@ -183,28 +183,44 @@ export function findConcept(bundle: Bundle, arg: string): string | null {
   return conceptAt(bundle, onDisk);
 }
 
-// Whether a document has a review request left (ADR-067) because of
-// `target`, or of a document `target` supersedes: one about another
-// document is that document's to review.
-function hasRequests(bundle: Bundle, path: string, target: string): boolean {
+// The documents in `roots` and every document they replace through
+// supersedes, followed to the end of the chain.
+export function withReplaced(
+  bundle: Bundle,
+  roots: Iterable<string>,
+): Set<string> {
+  const seen = new Set<string>();
+  const queue = [...roots];
+  while (queue.length > 0) {
+    const path = queue.pop() as string;
+    if (seen.has(path)) continue;
+    seen.add(path);
+    for (const v of dependencyTargets(
+      bundle.concepts.get(path)?.frontmatter.supersedes,
+    ) ?? []) {
+      const r = resolvePath(v, path);
+      const at = r === null ? null : conceptAt(bundle, r);
+      if (at !== null) queue.push(at);
+    }
+  }
+  return seen;
+}
+
+// Whether a document has a review request left (ADR-067) because of one
+// of `about` (see withReplaced): one about another document is that
+// document's to review.
+export function hasRequestsAbout(
+  bundle: Bundle,
+  path: string,
+  about: ReadonlySet<string>,
+): boolean {
   const c = bundle.concepts.get(path);
   if (c === undefined) return false;
-  const replaced = new Set(
-    (
-      dependencyTargets(bundle.concepts.get(target)?.frontmatter.supersedes) ??
-      []
-    )
-      .map((v) => {
-        const r = resolvePath(v, target);
-        return r === null ? null : conceptAt(bundle, r);
-      })
-      .filter((p): p is string => p !== null),
-  );
   return openReviewRequests(c).some((r) => {
     if (r.because === null) return false;
     const resolved = resolvePath(r.because, path);
     const at = resolved === null ? null : conceptAt(bundle, resolved);
-    return at === target || (at !== null && replaced.has(at));
+    return at !== null && about.has(at);
   });
 }
 
@@ -218,6 +234,7 @@ export function impact(
   target: string,
 ): ImpactReport {
   const targetUpdated = updated.get(target) ?? null;
+  const about = withReplaced(bundle, [target]);
   const affected: Affected[] = [];
   const seen = new Set([target]);
   let frontier = [target];
@@ -242,7 +259,7 @@ export function impact(
             own === null ||
             targetUpdated === null ||
             reviewedAt(own) < targetUpdated.at ||
-            hasRequests(bundle, edge.from, target),
+            hasRequestsAbout(bundle, edge.from, about),
         });
       }
     }
