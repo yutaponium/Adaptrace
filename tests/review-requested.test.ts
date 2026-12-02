@@ -505,3 +505,71 @@ test("propose_update with review: true keeps only entries already there", async 
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("propose_update keeps requests in file order, keeps unreadable ones, and checks an edit too", async () => {
+  const { createServer } = await import("../src/mcp");
+  const { Client } = await import("@modelcontextprotocol/sdk/client/index.js");
+  const { InMemoryTransport } = await import(
+    "@modelcontextprotocol/sdk/inMemory.js"
+  );
+  const a = {
+    by: "adaptrace/supersede",
+    at: "2026-11-02T10:00:00+09:00",
+    because: "/decisions/new.md",
+  };
+  const b = {
+    by: "adaptrace/supersede",
+    at: "2026-11-03T10:00:00+09:00",
+    because: "/decisions/other.md",
+  };
+  const dir = await bundle({
+    "decisions/new.md": `---\ntype: Decision\ntitle: New\n${GEN}---\n\n# New\n`,
+    "tasks/a.md": DOC(
+      `${GEN}${REQ("2026-11-02T10:00:00+09:00")}  - { by: adaptrace/supersede, at: 2026-11-03T10:00:00+09:00, because: /decisions/other.md }\n  - { by: "", at: 2026-11-04T10:00:00+09:00 }\n`,
+    ),
+  });
+  try {
+    const server = createServer({ bundle: dir, backlog: join(dir, "backlog") });
+    const client = new Client({ name: "test", version: "0" });
+    const [x, y] = InMemoryTransport.createLinkedPair();
+    await Promise.all([server.connect(x), client.connect(y)]);
+    const call = async (args: Record<string, unknown>) =>
+      (await client.callTool({ name: "propose_update", arguments: args })) as {
+        content: { text: string }[];
+        isError?: boolean;
+      };
+    const kept = await call({
+      path: "tasks/a.md",
+      review: true,
+      set: { review_requested: [b, a] },
+    });
+    const text = JSON.parse(kept.content[0]?.text ?? "{}").content as string;
+    // File order, and the unreadable entry stays.
+    expect(text.indexOf("/decisions/new.md")).toBeLessThan(
+      text.indexOf("/decisions/other.md"),
+    );
+    expect(text).toContain("2026-11-04T10:00:00+09:00");
+    // An edit that sets made-up requests is refused.
+    const edit = await call({
+      path: "tasks/a.md",
+      body: "\n# A\n\nchanged\n",
+      set: {
+        review_requested: [{ ...a, at: "2030-01-01T00:00:00Z" }],
+      },
+    });
+    expect(edit.isError).toBe(true);
+    // An edit that keeps one request removes the other.
+    const settle = await call({
+      path: "tasks/a.md",
+      body: "\n# A\n\nchanged\n",
+      set: { review_requested: [b] },
+    });
+    const settled = JSON.parse(settle.content[0]?.text ?? "{}")
+      .content as string;
+    expect(settled).not.toContain("/decisions/new.md");
+    expect(settled).toContain("/decisions/other.md");
+    await client.close();
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

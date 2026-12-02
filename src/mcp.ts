@@ -26,7 +26,7 @@ import { extractContext } from "./extract";
 import { addVerified, editFrontmatter, parseDocument } from "./frontmatter";
 import { buildGraph } from "./graph";
 import { health } from "./health";
-import { lastUpdated } from "./history";
+import { lastUpdated, reviewRequests } from "./history";
 import { findConcept, impact, stale } from "./impact";
 import { customerView, MEETING_INSTRUCTIONS, meetingPlan } from "./meeting";
 import {
@@ -67,7 +67,7 @@ function fail(message: string): ToolResult {
 }
 
 const ASSESS_INSTRUCTIONS =
-  "For each item, decide whether the document needs an update because of `change`: none (still correct), minor (wording or details) or major (its substance no longer holds). A null change means the earlier version is unknown; compare with `content` of the target. For minor or major, draft the new text with propose_update. For none, propose_update with review: true adds the review to verified, leaving generated as is; for a document with generated.at (or timestamp), the documents that depend on it are then not made out of date. Show the user the proposals; do not write files without their consent.";
+  "For each item, decide whether the document needs an update because of `change`: none (still correct), minor (wording or details) or major (its substance no longer holds). A null change means the earlier version is unknown; compare with `content` of the target. For minor or major, draft the new text with propose_update. For none, propose_update with review: true adds the review to verified, leaving generated as is (if the document has review_requested entries this review settles, also unset them, or set the ones to keep, in the same call); for a document with generated.at (or timestamp), the documents that depend on it are then not made out of date. Show the user the proposals; do not write files without their consent.";
 
 const EXTRACT_INSTRUCTIONS =
   "Draft only what the meeting decided, assigned, required or flagged as a risk, and nothing that already exists in `documents` (link to those instead). Draft each with propose_document: frontmatter status: draft and derived_from: /<meeting path>, plus state, owner, due, depends_on, satisfies or blocks where the notes say so. Use the language of the notes. Show the user the drafts; do not write files without their consent.";
@@ -257,7 +257,7 @@ export function createServer(options: McpOptions): McpServer {
     {
       title: "Review progress of a change request",
       description:
-        "For each document a change request reaches, upstream first by 'step': 'reviewed', 'to-review' (its upstream is reviewed, but it is older than 'newer', has no date, or is a draft (draft: true, status: draft, not approved yet: a review does not clear it; it clears when approved, with the status key removed (or set to stable), or when deprecated): review it now) or 'waiting' (for the documents in 'waitingFor'). waitsForDraft marks a waiting document (not a draft) whose wait leads, through other waiting ones, to a draft: it cannot be reviewed until the draft is settled. drafts and waitingForDrafts count the two kinds. 'done' is true when all are reviewed. To record a review that needed no change, call propose_update with review: true (it adds to verified).",
+        "For each document a change request reaches, upstream first by 'step': 'reviewed', 'to-review' (its upstream is reviewed, but it is older than 'newer', has no date, or is a draft (draft: true, status: draft, not approved yet: a review does not clear it; it clears when approved, with the status key removed (or set to stable), or when deprecated): review it now) or 'waiting' (for the documents in 'waitingFor'). waitsForDraft marks a waiting document (not a draft) whose wait leads, through other waiting ones, to a draft: it cannot be reviewed until the draft is settled. drafts and waitingForDrafts count the two kinds. 'done' is true when all are reviewed. To record a review that needed no change, call propose_update with review: true (it adds to verified; if the document has review_requested entries this review settles, also unset them, or set the ones to keep).",
       inputSchema: { request: z.string() },
       annotations: READ_ONLY,
     },
@@ -708,7 +708,17 @@ export function createServer(options: McpOptions): McpServer {
       },
       annotations: READ_ONLY,
     },
-    async ({ path, set, unset, body, by, review, resources }) => {
+    async ({
+      path,
+      set: setIn,
+      unset: unsetIn,
+      body,
+      by,
+      review,
+      resources,
+    }) => {
+      let set = setIn;
+      let unset = unsetIn;
       const bundle = await open();
       const found = findConcept(bundle, path);
       if (found === null) return fail(`'${path}' is not a document`);
@@ -741,8 +751,6 @@ export function createServer(options: McpOptions): McpServer {
             "review records a review without changes: leave out body, and set or unset nothing but review_requested",
           );
         }
-        // Only removals: the entries kept must be ones already there, as
-        // written; an empty list removes the key.
         let settleSet: Record<string, unknown> = {};
         let settleUnset: string[] = unset ?? [];
         if (set && "review_requested" in set) {
@@ -751,42 +759,13 @@ export function createServer(options: McpOptions): McpServer {
               "with review, give review_requested in set or in unset, not both",
             );
           }
-          const kept = set.review_requested;
-          // An entry as its fields read, whatever their order.
-          const key = (e: unknown) => {
-            const o = (e ?? {}) as Record<string, unknown>;
-            return typeof e === "object" && e !== null && !Array.isArray(e)
-              ? JSON.stringify([
-                  o.by,
-                  o.at,
-                  typeof o.because === "string" ? o.because : null,
-                ])
-              : null;
-          };
-          const written = concept?.frontmatter.review_requested;
-          // Each entry there may be kept once, and is written back as it
-          // was, not as sent.
-          const remaining = Array.isArray(written) ? [...written] : [];
-          const keys = remaining.map(key);
-          const originals: unknown[] = [];
-          const subset =
-            Array.isArray(kept) &&
-            kept.every((e) => {
-              const k = key(e);
-              const n = k === null ? -1 : keys.indexOf(k);
-              if (n === -1) return false;
-              originals.push(remaining[n]);
-              keys.splice(n, 1);
-              remaining.splice(n, 1);
-              return true;
-            });
-          if (!subset) {
-            return fail(
-              "with review, set review_requested only to entries it has now (the requests not settled); use unset to remove them all",
-            );
-          }
+          const kept = keptRequests(
+            concept?.frontmatter.review_requested,
+            set.review_requested,
+          );
+          if (kept === null) return fail(KEPT_REQUESTS_ONLY);
           if (kept.length === 0) settleUnset = ["review_requested"];
-          else settleSet = { review_requested: originals };
+          else settleSet = { review_requested: kept };
         }
         const settled =
           Object.keys(settleSet).length > 0 || settleUnset.length > 0
@@ -805,6 +784,24 @@ export function createServer(options: McpOptions): McpServer {
             ? editFrontmatter(reviewed, record)
             : reviewed;
         return proposeIfReadable(bundle, found, before, text);
+      }
+      // Settling requests with an edit: only removals, as with review.
+      if (set && "review_requested" in set) {
+        if (unset?.includes("review_requested")) {
+          return fail("give review_requested in set or in unset, not both");
+        }
+        const kept = keptRequests(
+          concept?.frontmatter.review_requested,
+          set.review_requested,
+        );
+        if (kept === null) return fail(KEPT_REQUESTS_ONLY);
+        set = { ...set };
+        if (kept.length === 0) {
+          delete set.review_requested;
+          unset = [...(unset ?? []), "review_requested"];
+        } else {
+          set.review_requested = kept;
+        }
       }
       // resources alone would set generated to now with no edit: a review
       // records the files' SHA-256 without that.
@@ -869,6 +866,40 @@ export function createServer(options: McpOptions): McpServer {
   );
 
   return server;
+}
+
+const KEPT_REQUESTS_ONLY =
+  "set review_requested only to entries it has now (the requests not settled); use unset to remove them all";
+
+// The review_requested to write when `sent` lists the requests to keep
+// (ADR-067): the entries written now, in their order and as written,
+// that `sent` names by by, at and because, each once. Entries stale
+// cannot read stay, since nobody could have reviewed them. Null when
+// `sent` is not a list of entries there now.
+function keptRequests(written: unknown, sent: unknown): unknown[] | null {
+  if (!Array.isArray(sent)) return null;
+  const key = (e: unknown) => {
+    if (typeof e !== "object" || e === null || Array.isArray(e)) return null;
+    const o = e as Record<string, unknown>;
+    return JSON.stringify([
+      o.by,
+      o.at,
+      typeof o.because === "string" ? o.because : null,
+    ]);
+  };
+  const entries = Array.isArray(written) ? written : [];
+  const readable = entries.map(
+    (e) => reviewRequests({ frontmatter: { review_requested: [e] } }).length,
+  );
+  const keys = entries.map((e, n) => (readable[n] === 1 ? key(e) : null));
+  const keep = entries.map((_, n) => readable[n] !== 1);
+  for (const e of sent) {
+    const k = key(e);
+    const n = keys.findIndex((x, m) => x !== null && x === k && !keep[m]);
+    if (k === null || n === -1) return null;
+    keep[n] = true;
+  }
+  return entries.filter((_, n) => keep[n]);
 }
 
 // Serves until the client closes stdin.
