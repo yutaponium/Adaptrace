@@ -2,6 +2,8 @@
 type: Decision
 title: 値がないこと、完了と中止、下書き、内容の更新の意味を、すべてのコマンドで統一する
 state: accepted
+created: { by: claude-code/claude-opus-5-5, at: 2026-11-30T21:52:23+09:00 }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-11-30T21:52:23+09:00 }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T21:52:23+09:00 }
 depends_on:
   - /decisions/adr-008-okf-alignment.md

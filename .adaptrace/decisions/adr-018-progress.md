@@ -2,6 +2,8 @@
 type: Decision
 title: 変更要求ごとの見直しの状況は、影響範囲の中の依存先とだけ比べて3つの状態で示す
 state: accepted
+created: { by: claude-code/opus-5.5, at: 2026-11-25T16:00:00+09:00 }
+modified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00 }
 generated: { by: claude-code/opus-5.5, at: 2026-11-25T16:00:00+09:00 }
 depends_on:
   - /decisions/adr-010-last-updated.md

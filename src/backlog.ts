@@ -11,6 +11,7 @@ import {
 } from "./frontmatter";
 import { resolvePath } from "./links";
 import { writtenNullKeys } from "./schema";
+import { bodyText, contentKeysChanged, newStamps, STAMP_KEYS } from "./stamps";
 
 // Backlog.md keys that map onto Adaptrace keys. Every other Backlog.md key is
 // carried in the Adaptrace frontmatter under backlog.fields.
@@ -476,7 +477,15 @@ function adaptraceFrontmatter(
   pathsById: Map<string, string>,
   generatedBy: string,
   now: Date,
-  touchContent: boolean,
+  // A new document (created, modified and generated), one whose content
+  // Backlog.md may have changed (generated when it did), or one that only
+  // records the sync (modified only). ADR-063.
+  write:
+    | { kind: "new" }
+    | { kind: "import"; bodyChanged: boolean }
+    | {
+        kind: "record";
+      },
   // Keys written as null in the file (not those left with no value).
   nulls: ReadonlySet<string> = new Set(),
 ): Frontmatter {
@@ -514,11 +523,37 @@ function adaptraceFrontmatter(
   if (Object.keys(view.fields).length > 0) backlog.fields = view.fields;
   if (unmapped.length > 0) backlog.unmapped_dependencies = unmapped;
   fm.backlog = backlog;
-  if (touchContent) {
-    fm.generated = { by: generatedBy, at: nowIso(now) };
+  const stamp = { by: generatedBy, at: nowIso(now) };
+  if (write.kind === "new") {
+    // A new document: the dates last, in their order.
+    for (const key of STAMP_KEYS) delete fm[key];
+    Object.assign(fm, newStamps(stamp));
+    delete fm.timestamp;
+    return fm;
+  }
+  const content =
+    write.kind === "import" &&
+    (write.bodyChanged || contentKeysChanged(base, fm, conceptPath));
+  // The keys stay where they are; a new modified goes above generated, as
+  // editFrontmatter places it, and a new generated last.
+  if ("modified" in fm || !("generated" in fm)) {
+    fm.modified = stamp;
+    if (content) {
+      fm.generated = stamp;
+      delete fm.timestamp;
+    }
+    return fm;
+  }
+  if (content) {
+    fm.generated = stamp;
     delete fm.timestamp;
   }
-  return fm;
+  const placed: Frontmatter = {};
+  for (const [key, value] of Object.entries(fm)) {
+    if (key === "generated") placed.modified = stamp;
+    placed[key] = value;
+  }
+  return placed;
 }
 
 // Decides, per task, which side changed since the last sync (by comparing
@@ -668,7 +703,7 @@ export function planSync(
         pathsById,
         options.generatedBy,
         now,
-        false,
+        { kind: "record" },
         writtenNullKeys(concept.frontmatterLines),
       ),
       body: concept.body,
@@ -683,6 +718,8 @@ export function planSync(
     isNew: boolean,
     fields: string[],
     nulls: ReadonlySet<string> = new Set(),
+    // The body there now, for a document that exists.
+    bodyBefore = "",
   ) => {
     plan.actions.push(
       isNew
@@ -712,7 +749,12 @@ export function planSync(
         pathsById,
         options.generatedBy,
         now,
-        true,
+        isNew
+          ? { kind: "new" }
+          : {
+              kind: "import",
+              bodyChanged: bodyText(bodyBefore) !== bodyText(view.body),
+            },
         nulls,
       ),
       body: `\n${view.body}\n`,
@@ -788,7 +830,7 @@ export function planSync(
             pathsById,
             options.generatedBy,
             now,
-            false,
+            { kind: "record" },
             writtenNullKeys(concept.frontmatterLines),
           ),
           body: concept.body,
@@ -824,6 +866,7 @@ export function planSync(
         false,
         fields,
         writtenNullKeys(concept.frontmatterLines),
+        concept.body,
       );
     } else if (
       mineChanged &&
@@ -846,6 +889,7 @@ export function planSync(
         false,
         fields,
         writtenNullKeys(concept.frontmatterLines),
+        concept.body,
       );
     } else if (mineChanged && theirsChanged) {
       plan.actions.push({

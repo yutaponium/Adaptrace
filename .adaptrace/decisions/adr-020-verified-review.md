@@ -2,6 +2,8 @@
 type: Decision
 title: 見直して変更が要らなかったことはverifiedに記録し、下流の文書を古くしない
 state: accepted
+created: { by: claude-code/opus-5.5, at: 2026-11-25T20:00:00+09:00 }
+modified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00 }
 generated: { by: claude-code/opus-5.5, at: 2026-11-25T20:00:00+09:00 }
 depends_on:
   - /decisions/adr-010-last-updated.md

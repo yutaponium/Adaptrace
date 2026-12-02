@@ -2,6 +2,8 @@
 type: Decision
 title: リスクの見直しは、skillが見直しの対象を1件ずつ示し、評価、対応策、次の見直し日を利用者と決めて記録する
 state: accepted
+created: { by: process:git, at: 2026-11-26T19:26:25+09:00 }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-11-26T21:20:30+09:00 }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T21:20:30+09:00 }
 depends_on:
   - /decisions/adr-020-verified-review.md

@@ -12,11 +12,12 @@ import {
   overlapPairs,
   requestReach,
 } from "./conflicts";
-import { editFrontmatter, serializeDocument } from "./frontmatter";
+import { serializeDocument } from "./frontmatter";
 import type { Graph } from "./graph";
 import { findConcept } from "./impact";
 import { fence, parseAnswer, runCommand } from "./llm";
 import { safeWords } from "./output";
+import { newStamps } from "./stamps";
 
 export type Audience = "internal" | "customer";
 export type Side = "internal" | "customer" | "unknown";
@@ -334,18 +335,16 @@ export function meetingDraft(
     lines.push(`- To decide: ${words(d)}`);
   }
   lines.push("", "## Decisions", "", "", "## Actions", "");
-  // generated on one line, as everywhere else.
-  const text = editFrontmatter(
-    serializeDocument(
-      {
-        type: "Meeting",
-        title,
-        status: "draft",
-        depends_on: plan.requests.map((r) => `/${r.path}`),
-      },
-      `\n${lines.join("\n")}\n`,
-    ),
-    { generated: { by: options.by, at: options.now } },
+  // Created, modified and generated at once (ADR-063).
+  const text = serializeDocument(
+    {
+      type: "Meeting",
+      title,
+      status: "draft",
+      depends_on: plan.requests.map((r) => `/${r.path}`),
+      ...newStamps({ by: options.by, at: options.now }),
+    },
+    `\n${lines.join("\n")}\n`,
   );
   return { path, text };
 }

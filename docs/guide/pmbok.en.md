@@ -278,7 +278,7 @@ generated: { by: human:sato, at: 2026-11-18T10:00:00+09:00 }
 
 In `received_at`, write the date and time the change request was received.
 Later, `progress` uses it to decide whether the starting documents were updated for this change request.
-You may update `generated.at` each time you change `state`, but do not change `received_at`. However, once a starting document points to this change request with `derived_from`, do not change `generated` either. Otherwise the starting document is judged out of date. If you create a change request by copying an old one, rewrite `received_at`.
+Do not change `received_at` later. Once a starting document points to this change request with `derived_from`, do not change the change request's body or title either. Otherwise `generated.at` moves forward and the starting document is judged out of date. Changing only `state` does not move `generated` (ADR-063). If you create a change request by copying an old one, rewrite `received_at`.
 
 The project decides the values of `state`. For example: `submitted`, `approved`, `rejected`, `deferred`, `implemented` and `closed`.
 
@@ -465,7 +465,7 @@ The last line shows how many documents are reviewed. **When all are `reviewed`, 
 - A starting document counts as updated if it is newer than the change request's `received_at`. If you add the change request to `derived_from` but forget to update `generated` or `verified`, it shows `to review`
 - A downstream document stays `waiting` until all its upstream documents are reviewed. Even if you review it early, it becomes `to review` again when an upstream document is updated later
 - The CI check fails until all documents are reviewed. Running it in the PR for each change request prevents missed reviews. However, it succeeds when no document points to the change request yet
-- The `--format markdown` output can be pasted as is into the body of the change request document or an Issue
+- The `--format markdown` output can be pasted as is into an Issue or a PR. Do not paste it into the body of the change request document: `generated` would move forward, and the origin documents would be judged out of date
 
 `progress` looks only inside the impact range of this change request.
 Documents that went out of date because a document outside the impact range was updated are checked with `stale`, as before.
@@ -474,7 +474,7 @@ Documents that went out of date because a document outside the impact range was 
 adaptrace stale
 ```
 
-When the checks are done, set the change request to `state: implemented`. Do not change `generated` or `received_at`. The starting documents point to the change request with `derived_from`, so if the change request's `generated` gets newer, `stale` shows the starting documents as out of date. Record the date and time the change was completed in `log.md`. The MCP tool `propose_update` sets `generated` in its draft update to the current date and time. When you change the change request's `state`, put the `generated` and `timestamp` lines of that draft update back to their original values before you apply it.
+When the checks are done, set the change request to `state: implemented`. Do not change `generated` or `received_at`. The starting documents point to the change request with `derived_from`, so if the change request's `generated` gets newer, `stale` shows the starting documents as out of date. Record the date and time the change was completed in `log.md`. A draft from the MCP tool `propose_update` that changes only `state` does not change `generated`; it sets only `modified` to the current date and time (ADR-063).
 Put the document changes into a git commit and review them in a PR. The git history records when, who and which documents were changed.
 
 ## What the current features cannot do

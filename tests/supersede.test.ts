@@ -80,13 +80,22 @@ test("supersede --write moves the links, takes over the old keys and deprecates 
   // generated.at becomes now; generated.by stays.
   expect(sns).toMatch(/\ngenerated: \{ by: human:sato, at: 20\d\d-[^}]+ \}\n/);
   expect(sns).not.toContain("2026-11-20T10:00:00+09:00");
-  expect(sns.replace(/\ngenerated: [^\n]+/, "\ngenerated: X")).toBe(`---
+  // modified is set too, with the by of the run (ADR-063).
+  expect(sns).toMatch(
+    /\nmodified: \{ by: adaptrace\/[^,]+, at: 20\d\d-[^}]+ \}\n/,
+  );
+  expect(
+    sns
+      .replace(/\ngenerated: [^\n]+/, "\ngenerated: X")
+      .replace(/\nmodified: [^\n]+/, "\nmodified: X"),
+  ).toBe(`---
 type: Decision
 title: Send all notices with Amazon SNS
 state: accepted
 depends_on: /requirements/notify.md
 satisfies: /requirements/notify.md
 supersedes: /decisions/mail.md
+modified: X
 # why it came about
 generated: X
 ---
@@ -105,6 +114,11 @@ generated: X
   );
   const old = await read(dir, "decisions/mail.md");
   expect(old).toContain("status: deprecated\n");
+  // Every document written gets modified; generated stays but in the new
+  // one (ADR-063).
+  for (const p of ["decisions/mail.md", "tasks/account.md"]) {
+    expect(await read(dir, p)).toMatch(/\nmodified: \{ by: adaptrace\//);
+  }
   expect(old).toContain("satisfies: /requirements/notify.md\n");
   // Deprecated documents, change requests and other documents stay.
   expect(
@@ -150,7 +164,7 @@ test("supersede with one new document for two old ones writes it once", async ()
   }
   // One review request: the second run asks for the same review.
   expect(await read(dir, "tasks/sender.md")).toMatch(
-    /depends_on:\n {2}- \/decisions\/sns.md\nreview_requested:\n {2}- \{ by: adaptrace\/supersede, at: [^}]+, because: \/decisions\/sns.md \}\ngenerated:/,
+    /depends_on:\n {2}- \/decisions\/sns.md\nmodified: [^\n]+\nreview_requested:\n {2}- \{ by: adaptrace\/supersede, at: [^}]+, because: \/decisions\/sns.md \}\ngenerated:/,
   );
   expect(await read(dir, "decisions/sns.md")).toContain(
     "supersedes:\n  - /decisions/mail.md\n  - /decisions/sms.md\n",
@@ -834,7 +848,7 @@ test("supersede keeps a comment above generated with generated", async () => {
     "--write",
   ]);
   expect(await read(dir, "decisions/sns.md")).toMatch(
-    /supersedes: \/decisions\/mail.md\n(# [^\n]*\n)*# who wrote it\ngenerated:/,
+    /supersedes: \/decisions\/mail.md\nmodified: [^\n]+\n(# [^\n]*\n)*# who wrote it\ngenerated:/,
   );
 });
 

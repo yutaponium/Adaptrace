@@ -2,6 +2,8 @@
 type: Decision
 title: 見直しの依頼は、見直した人が項目を削除して済ませる
 state: accepted
+created: { by: claude-code/claude-opus-5-5, at: 2026-12-02T09:43:21+09:00 }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-02T09:43:21+09:00 }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-02T09:43:21+09:00 }
 depends_on:
   - /decisions/adr-020-verified-review.md

@@ -132,6 +132,38 @@ export function gitDates(root: string): GitDates {
   return dates;
 }
 
+// First commit date per file under the bundle root, in one git call: when
+// it was added, by the author date, as gitDates. A renamed file counts from
+// the rename (renames are not detected, so the new path is added there).
+// Empty when the bundle is not in a git repository.
+export function firstGitDates(root: string): GitDates {
+  const dates: GitDates = new Map();
+  const output = git(root, [
+    "log",
+    "--no-renames",
+    "--name-only",
+    "--diff-filter=A",
+    "--format=%x00%aI",
+    "--relative",
+    "--",
+    ".",
+  ]);
+  if (output === null) return dates;
+  // Newest first: the first one seen is the add the file there now comes
+  // from (a path used again after a delete is dated from its last add).
+  for (const entry of output.split("\0")) {
+    const [header, ...files] = entry.split("\n");
+    const raw = header?.trim() ?? "";
+    const at = parseDate(raw);
+    if (!at) continue;
+    for (const file of files) {
+      const path = file.trim();
+      if (path !== "" && !dates.has(path)) dates.set(path, { at, raw });
+    }
+  }
+  return dates;
+}
+
 // When each concept was last updated: generated.at, then the legacy
 // timestamp (ADR-029: never the git date, which depends on the clone and on
 // when the change is committed). Concepts with neither are left out, unless

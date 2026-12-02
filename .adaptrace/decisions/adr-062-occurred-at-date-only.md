@@ -2,6 +2,8 @@
 type: Decision
 title: 日付だけの `occurred_at` も、`validate --strict` で失敗にしない
 state: accepted
+created: { by: process:git, at: 2026-11-30T20:53:15+09:00 }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-11-30T20:58:32+09:00 }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T20:58:32+09:00 }
 depends_on:
   - /decisions/adr-052-meeting-keys.md

@@ -2,6 +2,8 @@
 type: Decision
 title: 定例の会議の準備は、skillで状況を集めて議題の案を示し、文書は変えない
 state: accepted
+created: { by: claude-code/opus-5.5, at: 2026-11-26T01:45:36+09:00 }
+modified: { by: claude-code/opus-5.5, at: 2026-11-26T01:45:36+09:00 }
 generated: { by: claude-code/opus-5.5, at: 2026-11-26T01:45:36+09:00 }
 depends_on:
   - /decisions/adr-026-adopt-skill.md

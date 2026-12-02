@@ -2,6 +2,8 @@
 type: Decision
 title: 変更要求の判断は、skillが変更要求の文書に記録し、次の手順と影響を受ける変更要求を示す
 state: accepted
+created: { by: process:git, at: 2026-11-26T16:45:49+09:00 }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-11-26T17:13:04+09:00 }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T17:13:04+09:00 }
 depends_on:
   - /decisions/adr-023-changes-key.md

@@ -44,12 +44,34 @@ export function parseDocument(text: string): ParsedDocument {
   };
 }
 
-// A whole document: YAML frontmatter, then the body.
+// Keys written as `{ by, at }` lines: the dates (ADR-063), the reviews and
+// the review requests (ADR-065).
+const FLOW_KEYS = [
+  "created",
+  "modified",
+  "generated",
+  "verified",
+  "review_requested",
+];
+
+// A whole document: YAML frontmatter, then the body. The dates are written
+// as `{ by, at }` lines, as everywhere else.
 export function serializeDocument(
   frontmatter: Frontmatter,
   body: string,
 ): string {
-  const yaml = Bun.YAML.stringify(frontmatter, null, 2).replace(/\n*$/, "\n");
+  const lines: string[] = [];
+  for (const [key, value] of Object.entries(frontmatter)) {
+    if (value === undefined) continue;
+    const flow = FLOW_KEYS.includes(key) ? renderFlow(key, value) : null;
+    lines.push(
+      ...(flow ??
+        Bun.YAML.stringify({ [key]: value }, null, 2)
+          .replace(/\n+$/, "")
+          .split("\n")),
+    );
+  }
+  const yaml = lines.length > 0 ? `${lines.join("\n")}\n` : "{}\n";
   const text = body.startsWith("\n") ? body : `\n${body}`;
   return `---\n${yaml}---\n${text.replace(/\n*$/, "\n")}`;
 }
@@ -124,12 +146,10 @@ export function editFrontmatter(
     if (block.key !== null && unset.includes(block.key)) continue;
     if (block.key !== null && remaining.has(block.key)) {
       const value = remaining.get(block.key);
-      // generated, verified and review_requested are always written as
+      // The dates, verified and review_requested are always written as
       // `{ by, at }` lines.
       const flow =
-        block.key === "generated" ||
-        block.key === "verified" ||
-        block.key === "review_requested" ||
+        FLOW_KEYS.includes(block.key) ||
         (block.lines.length === 1 &&
           new RegExp(`^${escapeRegExp(block.key)}:\\s*\\{`).test(
             block.lines[0] ?? "",
@@ -144,14 +164,12 @@ export function editFrontmatter(
       out.push(...block.lines);
     }
   }
-  // A new generated, verified or review_requested is written as `{ by, at }`
+  // A new date, verified or review_requested is written as `{ by, at }`
   // lines, as the spec and the guides write them.
   const added: string[] = [];
   for (const [key, value] of remaining) {
     added.push(
-      ...(key === "generated" ||
-      key === "verified" ||
-      key === "review_requested"
+      ...(FLOW_KEYS.includes(key)
         ? (renderFlow(key, value) ?? render(key, value))
         : render(key, value)),
     );

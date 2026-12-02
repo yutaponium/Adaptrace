@@ -2,6 +2,8 @@
 type: Decision
 title: 見直しの記録で、gitの日時をgeneratedに書き込まない
 state: accepted
+created: { by: claude-code/opus-5.5, at: 2026-11-25T21:00:00+09:00 }
+modified: { by: claude-code/opus-5.5, at: 2026-11-25T21:00:00+09:00 }
 generated: { by: claude-code/opus-5.5, at: 2026-11-25T21:00:00+09:00 }
 depends_on: /decisions/adr-020-verified-review.md
 ---

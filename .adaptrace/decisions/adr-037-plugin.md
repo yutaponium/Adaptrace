@@ -2,6 +2,8 @@
 type: Decision
 title: skillをClaude Codeのプラグインとして配布し、skillに共通の書き方を各skillに置く
 state: accepted
+created: { by: claude-code/claude-opus-5-5, at: 2026-11-26T12:41:24+09:00 }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-11-26T12:41:24+09:00 }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T12:41:24+09:00 }
 depends_on:
   - /decisions/adr-026-adopt-skill.md

@@ -2,6 +2,8 @@
 type: Decision
 title: 変更要求の見積もりは、影響の範囲と作業の手がかりを示し、LLMの目安を添える
 state: accepted
+created: { by: claude-code/opus-5.5, at: 2026-10-29T18:00:00+09:00 }
+modified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00 }
 generated: { by: claude-code/opus-5.5, at: 2026-10-29T18:00:00+09:00 }
 depends_on: /decisions/adr-013-llm-assess.md
 verified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00 }

@@ -2,6 +2,8 @@
 type: Decision
 title: GitHub ActionsをSHAで固定してDependabotで更新し、DependabotのコミットはDCOの対象外にする
 state: accepted
+created: { by: claude-code/opus-5.5, at: 2026-11-26T10:51:06+09:00 }
+modified: { by: claude-code/opus-5.5, at: 2026-11-26T10:51:06+09:00 }
 generated: { by: claude-code/opus-5.5, at: 2026-11-26T10:51:06+09:00 }
 depends_on: /decisions/adr-006-dco.md
 ---

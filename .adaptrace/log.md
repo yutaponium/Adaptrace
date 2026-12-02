@@ -1,5 +1,10 @@
 # 変更履歴
 
+## 2026-12-03
+
+* **Update**: すべての文書に `created` と `modified` を追加した（`adaptrace migrate-dates --write`、[ADR-068](/decisions/adr-068-dates-and-wording-review.md)）
+* **Creation**: ADRに日時のキーを追加してよいこと、言い回しの修正を見直しの記録と一緒に提案できることを [ADR-068](/decisions/adr-068-dates-and-wording-review.md) として記録した
+
 ## 2026-12-02
 
 * **Update**: [ADR-067](/decisions/adr-067-review-request-removal.md)で実装のときに決めるとした、依頼の項目を削除する手段を決めた。新しいコマンドは加えず、MCPの `propose_update` が、`review: true` と一緒に、または内容の変更と一緒に、`review_requested` の `set` と `unset` を受け付ける。`set` では今ある項目だけを残せる

@@ -2,6 +2,8 @@
 type: Decision
 title: "依存関係のヘルスチェックをCLIの `health` に作り、エラーにせず提案として示す"
 state: accepted
+created: { by: claude-code/opus-5.5, at: 2026-11-26T09:50:45+09:00 }
+modified: { by: claude-code/opus-5.5, at: 2026-11-26T09:50:45+09:00 }
 generated: { by: claude-code/opus-5.5, at: 2026-11-26T09:50:45+09:00 }
 depends_on:
   - /decisions/adr-009-deadlock-warning.md

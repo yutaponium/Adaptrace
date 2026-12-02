@@ -8,6 +8,7 @@ import {
 import { conceptAt, dependencyTargets } from "./graph";
 import { contentDate, openReviewRequests } from "./history";
 import { resolvePath } from "./links";
+import { DATETIME } from "./schema";
 
 // The keys moved from the old document to the new one in the documents
 // that point at it (ADR-053). supersedes is the record of earlier
@@ -124,6 +125,21 @@ function edit(
   return unset.every((k) => fm[k] === undefined) ? text : null;
 }
 
+// `set` with modified added just before generated, so a generated new to
+// the file comes after it, as new documents have them.
+function withModifiedFirst(
+  set: Record<string, unknown>,
+  modified: { by: string; at: string },
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(set)) {
+    if (k === "generated") out.modified = modified;
+    out[k] = v;
+  }
+  if (!("modified" in out)) out.modified = modified;
+  return out;
+}
+
 function same(written: unknown, value: string[]): unknown {
   // A single value stays a scalar if it was written as one, or is new.
   const scalar =
@@ -211,6 +227,33 @@ export function planSupersede(
     }
   }
   const newValue = `/${newPath}`;
+  // Every document written gets this modified (ADR-063), or keeps its own
+  // when that is later: an --at in the past does not move it back.
+  const modified = { by: stamp.by, at };
+  // A later modified stays as written: who changed it then, and when. Only a
+  // full datetime with an offset is read, as stale reads dates.
+  const modifiedFor = (fm: Record<string, unknown>) => {
+    const m = fm.modified as Record<string, unknown> | null | undefined;
+    const later =
+      m !== null &&
+      typeof m === "object" &&
+      !Array.isArray(m) &&
+      typeof m.by === "string" &&
+      m.by.trim() !== "" &&
+      typeof m.at === "string" &&
+      DATETIME.test(m.at) &&
+      new Date(m.at).getTime() > new Date(at).getTime();
+    return later ? null : modified;
+  };
+  // `set` with this modified, or without the key when the document keeps
+  // its own, left as written.
+  const withModifiedOf = (
+    fm: Record<string, unknown>,
+    set: Record<string, unknown>,
+  ) => {
+    const m = modifiedFor(fm);
+    return m === null ? set : withModifiedFirst(set, m);
+  };
   const changes: SupersedeChange[] = [];
   const review: string[] = [];
   const requests: string[] = [];
@@ -364,7 +407,8 @@ export function planSupersede(
     const requested = open !== undefined ? open.raw : at;
     const requestAdded = open === undefined;
     const before = read(doc.path);
-    const edited = edit(before, set);
+    // modified: any change moves it (ADR-063); generated stays.
+    const edited = edit(before, withModifiedOf(fm, set));
     const text =
       edited === null || open !== undefined
         ? edited
@@ -421,7 +465,12 @@ export function planSupersede(
       set.generated = { ...generated, by, at: sameInstant ? generated.at : at };
     }
     const before = read(newPath);
-    const text = edit(before, set, unset);
+    const unmodified = edit(before, set, unset);
+    // modified too, when anything else changes (ADR-063).
+    const text =
+      unmodified === null || unmodified === before
+        ? unmodified
+        : edit(before, withModifiedOf(fm, set), unset);
     if (text === null) unsafe.unshift(newPath);
     // Nothing to change in it after all (the same time, nothing taken over).
     else if (text !== before) {
@@ -446,7 +495,10 @@ export function planSupersede(
   // leaves it live, and running again finishes the job.
   if (deprecating) {
     const before = read(oldPath);
-    const text = edit(before, { status: "deprecated" });
+    const text = edit(
+      before,
+      withModifiedOf(oldDoc.frontmatter, { status: "deprecated" }),
+    );
     if (text === null) unsafe.push(oldPath);
     changes.push({
       path: oldPath,

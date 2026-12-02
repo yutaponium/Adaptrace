@@ -132,6 +132,35 @@ test("an LLM verdict becomes a proposal and nothing is written", async () => {
   );
 });
 
+test("assess sets modified; a wording fix adds verified and keeps generated (ADR-063)", async () => {
+  const { bundle, ctx } = await context();
+  const [major, none] = await run(bundle, ctx, FAKE);
+  const stamp = "{ by: adaptrace/test, at: 2026-10-29T12:00:00+09:00 }";
+  for (const r of [major, none]) {
+    expect(r?.proposal?.content).toContain(`modified: ${stamp}`);
+  }
+  const minor = await run(bundle, ctx, `${FAKE} minor`);
+  for (const r of minor) {
+    expect(r.judgment?.verdict).toBe("minor");
+    const content = r.proposal?.content ?? "";
+    expect(content).toContain("The same, in other words.");
+    expect(content).toMatch(
+      /\nverified: \{ by: adaptrace\/test, at: 2026-10-29T12:00:00\+09:00 \}\n/,
+    );
+    expect(content).toContain(`modified: ${stamp}`);
+    expect(r.proposal?.diff).not.toContain("-generated:");
+    expect(r.proposal?.diff).not.toContain("+generated:");
+  }
+});
+
+test("major with the body as it is records a review, not a content change", async () => {
+  const { bundle, ctx } = await context();
+  const [acceptance] = await run(bundle, ctx, `${FAKE} major-same`);
+  expect(acceptance?.judgment?.verdict).toBe("major");
+  expect(acceptance?.proposal?.diff).not.toContain("+generated:");
+  expect(acceptance?.proposal?.diff).toContain("+verified:");
+});
+
 test("answers in code fences are read; bad answers and failures are errors", async () => {
   const { bundle, ctx } = await context();
   const fenced = await run(bundle, ctx, `${FAKE} fenced`);

@@ -84,7 +84,8 @@ Types are not fixed: each project can add its own, following OKF's approach.
 
 Progress (`in_progress` and so on) is written in `state`.
 `status` is used only for the OKF lifecycle (`draft` / `stable` / `deprecated`).
-The last update is recorded in OKF 0.2's `generated: { by, at }`.
+The last update is recorded in OKF 0.2's `generated: { by, at }`. `generated` moves forward only when the content changes, such as the body, the title or the dependencies.
+The date and time a document was created, and the date and time anything in it last changed, are recorded in `created` and `modified`.
 See [docs/spec/schema.en.md](docs/spec/schema.en.md) for details.
 
 ### Dependency keys
@@ -136,6 +137,8 @@ title: Add multi-factor authentication to the login screen
 state: in_progress
 owner: tanaka
 due: 2026-12-15
+created: { by: human:tanaka, at: 2026-10-20T10:00:00+09:00 }
+modified: { by: human:tanaka, at: 2026-10-29T10:00:00+09:00 }
 generated: { by: human:tanaka, at: 2026-10-29T10:00:00+09:00 }
 satisfies:
   - /requirements/security-mfa.md
@@ -268,7 +271,7 @@ adaptrace meeting change-requests/cr-001-sms.md change-requests/cr-002-email.md
 # A table of risks (saved as CSV, it opens in Excel and the like)
 adaptrace list --type Risk --columns state,probability,impact,owner --format markdown
 
-# For a bundle that relied on git dates: write each document's last commit date into generated (once; --write writes)
+# For a bundle that relied on git dates: write each document's last commit date into generated, and also write created and modified where they are missing (once; --write writes)
 adaptrace migrate-dates
 
 # Print the dependency graph as Mermaid

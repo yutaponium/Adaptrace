@@ -96,7 +96,7 @@ test("the Meeting draft points at the requests and keeps internal analysis inter
   });
   expect(draft.path).toBe("meetings/2026-11-25-cr-sms-internal.md");
   expect(draft.text).toContain(
-    "status: draft\ndepends_on:\n  - /change-requests/cr-sms.md\n  - /change-requests/cr-email.md\n  - /change-requests/cr-idp.md\ngenerated: { by: human:sato, at: 2026-11-25T10:00:00+09:00 }\n",
+    "status: draft\ndepends_on:\n  - /change-requests/cr-sms.md\n  - /change-requests/cr-email.md\n  - /change-requests/cr-idp.md\ncreated: { by: human:sato, at: 2026-11-25T10:00:00+09:00 }\nmodified: { by: human:sato, at: 2026-11-25T10:00:00+09:00 }\ngenerated: { by: human:sato, at: 2026-11-25T10:00:00+09:00 }\n",
   );
   expect(draft.text).toContain("both change `requirements/mfa.md`");
   expect(draft.text).toContain("- To decide: SMSを認めるか");

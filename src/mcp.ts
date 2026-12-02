@@ -33,6 +33,7 @@ import { buildGraph } from "./graph";
 import { health } from "./health";
 import { lastUpdated, reviewRequests } from "./history";
 import { findConcept, impact, stale } from "./impact";
+import { withoutFrontmatter } from "./llm";
 import { customerView, MEETING_INSTRUCTIONS, meetingPlan } from "./meeting";
 import {
   assessToJson,
@@ -52,6 +53,7 @@ import {
   resolveLocal,
   resourceStates,
 } from "./resource";
+import { bodyText, contentChanged, withModified } from "./stamps";
 
 export interface McpOptions {
   bundle: string;
@@ -72,7 +74,7 @@ function fail(message: string): ToolResult {
 }
 
 const ASSESS_INSTRUCTIONS =
-  "For each item, decide whether the document needs an update because of `change`: none (still correct), minor (wording or details) or major (its substance no longer holds). A null change means the earlier version is unknown; compare with `content` of the target. For minor or major, draft the new text with propose_update (if the document has review_requested entries the update settles, also unset them, or set the ones to keep, in the same call). For none, propose_update with review: true adds the review to verified, leaving generated as is (if the document has review_requested entries this review settles, also unset them, or set the ones to keep, in the same call); for a document with generated.at (or timestamp), the documents that depend on it are then not made out of date. Show the user the proposals; do not write files without their consent.";
+  "For each item, decide whether the document needs an update because of `change`: none (still correct), minor (wording or details) or major (its substance no longer holds). A null change means the earlier version is unknown; compare with `content` of the target. For major, draft the new text with propose_update and body, which moves generated (if the document has review_requested entries the update settles, also unset them, or set the ones to keep, in the same call). For minor, a wording fix that keeps the meaning, propose_update with review: true and body: the body is replaced and the review added to verified, leaving generated as is (ADR-063), with review_requested as for none. For none, propose_update with review: true adds the review to verified, leaving generated as is (if the document has review_requested entries this review settles, also unset them, or set the ones to keep, in the same call); for a document with generated.at (or timestamp), the documents that depend on it are then not made out of date. Show the user the proposals; do not write files without their consent.";
 
 const EXTRACT_INSTRUCTIONS =
   "Draft only what the meeting decided, assigned, required or flagged as a risk, and nothing that already exists in `documents` (link to those instead). Draft each with propose_document: frontmatter status: draft and derived_from: /<meeting path>, plus state, owner, due, depends_on, satisfies or blocks where the notes say so. Use the language of the notes. Show the user the drafts; do not write files without their consent.";
@@ -651,7 +653,7 @@ export function createServer(options: McpOptions): McpServer {
           .string()
           .optional()
           .describe(
-            "Actor for generated.by, e.g. claude-code/1.0 or human:tanaka",
+            "Actor for by of created, modified and generated, e.g. claude-code/1.0 or human:tanaka",
           ),
       },
       annotations: READ_ONLY,
@@ -686,7 +688,7 @@ export function createServer(options: McpOptions): McpServer {
     {
       title: "Propose a change to a document",
       description:
-        "Draft a change to an existing document: set or remove frontmatter keys and/or replace the body; generated is set to now. With review: true, record a review that needed no change instead: an entry for now is added to verified and generated stays; with it, set or unset may only touch review_requested, to remove the review requests this review settles. With or without review, set of review_requested only keeps entries there now (entries stale cannot read stay; unset is refused while there are any), and an edit that changes nothing but review_requested is refused (ADR-067: a request stays until its entry is removed; dates do not settle it). Either way, the SHA-256 of the local files named in resource and sources (resource_sha256, sources[].sha256) is set to what they are now with review: true, or with resources: true for an edit. Returns the new content, a diff and the validate issues. Nothing is written.",
+        "Draft a change to an existing document: set or remove frontmatter keys and/or replace the body. modified is set to now; generated is set to now only when the content changes: the body, title, a dependency key or sources (ADR-063), not state, owner or tags alone. created, generated, modified and timestamp in set or unset are ignored (timestamp goes when generated is written), and an edit left with nothing else is refused. With review: true, record a review that needed no change of meaning instead: an entry for now is added to verified and generated stays; with it, set or unset may only touch review_requested, to remove the review requests this review settles, and body may fix the wording. With or without review, set of review_requested only keeps entries there now (entries stale cannot read stay; unset is refused while there are any), and an edit that removes requests without changing the content is refused: use review: true (ADR-067: a request stays until its entry is removed; dates do not settle it). Either way, the SHA-256 of the local files named in resource and sources (resource_sha256, sources[].sha256) is set to what they are now with review: true, or with resources: true for an edit. Returns the new content, a diff and the validate issues. Nothing is written.",
       inputSchema: {
         path: z.string(),
         set: z.record(z.string(), z.unknown()).optional(),
@@ -696,7 +698,7 @@ export function createServer(options: McpOptions): McpServer {
           .string()
           .optional()
           .describe(
-            "Actor for generated.by (or verified.by with review); its at is set to now",
+            "Actor for by of modified, and of generated (or verified with review); at is set to now",
           ),
         resources: z
           .boolean()
@@ -708,7 +710,7 @@ export function createServer(options: McpOptions): McpServer {
           .boolean()
           .optional()
           .describe(
-            "Record a review that needed no change in verified; not with body, and set or unset only for review_requested (the requests it settles)",
+            "Record a review that needed no change of meaning in verified; set or unset only for review_requested (the requests it settles), and body only to fix the wording",
           ),
       },
       annotations: READ_ONLY,
@@ -745,15 +747,18 @@ export function createServer(options: McpOptions): McpServer {
       };
       if (review) {
         // Empty values change nothing; agents often send them. Only the
-        // review requests the review settles may go with it (ADR-067).
+        // review requests the review settles may go with it (ADR-067), and
+        // a body that fixes the wording only (ADR-063).
         const other = (k: string) => k !== "review_requested";
-        if (
-          Object.keys(set ?? {}).some(other) ||
-          (unset ?? []).some(other) ||
-          body !== undefined
-        ) {
+        if (Object.keys(set ?? {}).some(other) || (unset ?? []).some(other)) {
           return fail(
-            "review records a review without changes: leave out body, and set or unset nothing but review_requested",
+            "review records a review that needed no change of meaning: set or unset nothing but review_requested (a body that only fixes the wording may go with it)",
+          );
+        }
+        // A wording fix keeps the text: an empty body would erase it.
+        if (body !== undefined && withoutFrontmatter(body).trim() === "") {
+          return fail(
+            "an empty body is no wording fix; leave out body to record the review, or edit without review: true",
           );
         }
         let settleSet: Record<string, unknown> = {};
@@ -786,7 +791,12 @@ export function createServer(options: McpOptions): McpServer {
         ) {
           return fail(REQUESTS_NOT_EDITABLE);
         }
-        const reviewed = addVerified(settled, stamp);
+        // A wording fix keeps generated: the meaning did not change.
+        const worded =
+          body === undefined
+            ? settled
+            : editFrontmatter(settled, {}, [], withoutFrontmatter(body));
+        const reviewed = addVerified(worded, stamp);
         if (reviewed === null) {
           return fail(
             "could not add to verified without losing an earlier entry; edit it by hand",
@@ -794,10 +804,12 @@ export function createServer(options: McpOptions): McpServer {
         }
         // Reviewed against the files it names as they are now (ADR-022).
         const record = concept ? recordResources(bundle, concept) : {};
-        const text =
+        const text = withModified(
           Object.keys(record).length > 0
             ? editFrontmatter(reviewed, record)
-            : reviewed;
+            : reviewed,
+          stamp,
+        );
         return proposeIfReadable(bundle, found, before, text);
       }
       // Settling requests with an edit: only removals, as with review.
@@ -826,16 +838,25 @@ export function createServer(options: McpOptions): McpServer {
           else set.review_requested = settling.kept;
         }
       }
-      // resources alone would set generated to now with no edit: a review
-      // records the files' SHA-256 without that.
+      // The dates are Adaptrace's to set (ADR-063): created is the
+      // creation record, which no edit rewrites, and timestamp goes only
+      // when generated replaces it.
+      const managed = ["created", "generated", "modified", "timestamp"];
+      set = withoutKeys(set ?? {}, managed);
+      unset = (unset ?? []).filter((k) => !managed.includes(k));
+      // Nothing left to change: resources alone records the files' SHA-256
+      // with a review instead.
       if (
-        resources &&
-        Object.keys(set ?? {}).length === 0 &&
-        (unset?.length ?? 0) === 0 &&
+        Object.keys(set).length === 0 &&
+        unset.length === 0 &&
         body === undefined
       ) {
         return fail(
-          "resources records the files' sha256 along with an edit; to record them without one, use review: true",
+          resources
+            ? "resources records the files' sha256 along with an edit; to record them without one, use review: true"
+            : settling.kept !== undefined
+              ? "keeping every review request changes nothing: remove the requests a review settles, with review: true when nothing else changes"
+              : "nothing to change: created, modified, generated and timestamp are set by Adaptrace (fix a malformed created or modified by hand); give the keys or the body to change",
         );
       }
       // With resources: hash the files as the edit leaves the frontmatter,
@@ -874,20 +895,34 @@ export function createServer(options: McpOptions): McpServer {
         (top === undefined || !resources || fileSha256(top.file) === null)
           ? ["resource_sha256"]
           : [];
-      const text = editFrontmatter(
+      // An empty body erases the document: no edit means that.
+      if (body !== undefined && withoutFrontmatter(body).trim() === "") {
+        return fail(
+          "an empty body would erase the document; give the new body, or leave out body to change only keys",
+        );
+      }
+      const rewritten = editFrontmatter(
         before,
-        {
-          ...withoutKeys(set ?? {}, ["generated", ...leftover]),
-          ...record,
-          generated: stamp,
-        },
-        [...(unset ?? []), ...leftover, "timestamp"],
-        body,
+        { ...withoutKeys(set, leftover), ...record },
+        [...unset, ...leftover],
+        body === undefined ? undefined : withoutFrontmatter(body),
       );
-      // An edit that names review_requested and changes nothing else would
-      // move generated for no content change: that is review: true.
-      // Compared as read, so the way a value or the body is written does not
-      // count, nor the SHA-256 records that resources writes.
+      // An edit that leaves the file as it was changes nothing: modified
+      // would record a change that did not happen.
+      if (rewritten === before || sameDocument(before, rewritten)) {
+        return fail(
+          "nothing to change: the document already has these values and this body",
+        );
+      }
+      // generated moves only when the content changed: the body, title, a
+      // dependency key or sources, as read (ADR-063). modified always.
+      const changed = contentChanged(before, rewritten, found);
+      const text = withModified(
+        changed
+          ? editFrontmatter(rewritten, { generated: stamp }, ["timestamp"])
+          : rewritten,
+        stamp,
+      );
       if (
         settling.kept !== undefined &&
         settles &&
@@ -895,9 +930,17 @@ export function createServer(options: McpOptions): McpServer {
       ) {
         return fail(REQUESTS_NOT_EDITABLE);
       }
-      if (settling.kept !== undefined && sameContent(before, text)) {
+      // A request is settled with a review or a change of the content
+      // (ADR-067): an edit that changes no content records neither.
+      // Naming the requests but keeping them all, with nothing else
+      // changed, is no edit either.
+      if (
+        settling.kept !== undefined &&
+        !changed &&
+        (settles || rewritten === before)
+      ) {
         return fail(
-          "changing only review_requested is no content change: use review: true with it",
+          "this edit changes no content (body, title, dependency keys or sources), so it records no review: settle review_requested with review: true, and make the other changes in another call",
         );
       }
       return proposeIfReadable(bundle, found, before, text);
@@ -905,6 +948,19 @@ export function createServer(options: McpOptions): McpServer {
   );
 
   return server;
+}
+
+// Whether two versions read the same: the frontmatter as parsed, and the
+// body as compared for content (bodyText).
+function sameDocument(a: string, b: string): boolean {
+  const x = parseDocument(a);
+  const y = parseDocument(b);
+  return (
+    x.ok &&
+    y.ok &&
+    canonical(x.frontmatter) === canonical(y.frontmatter) &&
+    bodyText(x.body) === bodyText(y.body)
+  );
 }
 
 const REQUESTS_NOT_EDITABLE =
@@ -928,39 +984,6 @@ function requestsReadBack(text: string, kept: unknown[] | undefined): boolean {
     ? value === undefined
     : canonical(value) === canonical(kept);
 }
-
-// Whether two versions read the same apart from the keys an edit that
-// settles requests changes by itself, and blank lines around the body.
-function sameContent(before: string, after: string): boolean {
-  const a = parseDocument(before);
-  const b = parseDocument(after);
-  if (!a.ok || !b.ok) return false;
-  // Also the SHA-256 records: hashing the files is no content change.
-  const strip = (fm: Record<string, unknown> | null) => {
-    // verified too: a review that changed nothing is review: true.
-    const rest = withoutKeys(fm ?? {}, [
-      ...SETTLE_ONLY,
-      "resource_sha256",
-      "verified",
-    ]);
-    if (Array.isArray(rest.sources)) {
-      rest.sources = rest.sources.map((e) =>
-        e !== null && typeof e === "object" && !Array.isArray(e)
-          ? withoutKeys(e as Record<string, unknown>, ["sha256"])
-          : e,
-      );
-    }
-    return canonical(rest);
-  };
-  return (
-    strip(a.frontmatter) === strip(b.frontmatter) &&
-    a.body.trim() === b.body.trim()
-  );
-}
-
-// Keys that change no content: an edit of only these settles requests
-// without changing the document (generated and timestamp are replaced).
-const SETTLE_ONLY = ["review_requested", "generated", "timestamp"];
 
 const KEPT_REQUESTS_ONLY =
   "set review_requested only to entries it has now (the requests not settled), each once; use unset to remove them all. Entries stale cannot read stay anyway";

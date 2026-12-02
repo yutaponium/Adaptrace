@@ -2,6 +2,8 @@
 type: Decision
 title: 最終更新にgitの日時を使わず、gitは更新漏れの検出と移行にだけ使う
 state: accepted
+created: { by: claude-code/opus-5.5, at: 2026-11-26T01:02:35+09:00 }
+modified: { by: claude-code/opus-5.5, at: 2026-11-26T01:02:35+09:00 }
 generated: { by: claude-code/opus-5.5, at: 2026-11-26T01:02:35+09:00 }
 depends_on:
   - /decisions/adr-010-last-updated.md

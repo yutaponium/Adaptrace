@@ -3,6 +3,8 @@ type: Decision
 title: PRの前に、/code-reviewと同時にGeminiのレビューも実行する
 state: accepted
 derived_from: null
+created: { by: claude-code/opus-5.5, at: 2026-11-06T03:50:00+09:00 }
+modified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00 }
 generated: { by: claude-code/opus-5.5, at: 2026-11-06T03:50:00+09:00 }
 supersedes: /decisions/adr-007-review-before-pr.md
 verified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00 }

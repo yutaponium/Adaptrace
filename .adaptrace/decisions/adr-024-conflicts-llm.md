@@ -2,6 +2,8 @@
 type: Decision
 title: 重なる変更要求が両立できるかは、LLMに4つに分けて判定させ、協議の材料にする
 state: accepted
+created: { by: claude-code/opus-5.5, at: 2026-11-25T20:30:00+09:00 }
+modified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00 }
 generated: { by: claude-code/opus-5.5, at: 2026-11-25T20:30:00+09:00 }
 depends_on:
   - /decisions/adr-013-llm-assess.md

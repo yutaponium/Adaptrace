@@ -2,6 +2,8 @@
 type: Decision
 title: Adaptraceが自動で書き換えた文書は、見直しの依頼をフロントマターに記録する
 state: accepted
+created: { by: claude-code/claude-opus-5-5, at: 2026-12-01T22:25:39+09:00 }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-01T22:25:39+09:00 }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-01T22:25:39+09:00 }
 depends_on:
   - /decisions/adr-020-verified-review.md

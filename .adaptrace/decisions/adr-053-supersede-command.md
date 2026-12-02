@@ -2,6 +2,8 @@
 type: Decision
 title: 判断の置き換えは、CLIの `supersede` が依存関係を機械的に付け替え、要らなくなった作業は見直しで中止する
 state: accepted
+created: { by: process:git, at: 2026-11-29T23:51:02+09:00 }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-11-30T00:30:03+09:00 }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T00:30:03+09:00 }
 depends_on:
   - /decisions/adr-026-adopt-skill.md

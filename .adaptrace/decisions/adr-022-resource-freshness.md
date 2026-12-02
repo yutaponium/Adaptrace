@@ -2,6 +2,8 @@
 type: Decision
 title: Markdown以外のファイルは、OKFのresourceとsourcesで指し、SHA-256で変更を知らせる
 state: accepted
+created: { by: claude-code/opus-5.5, at: 2026-11-25T22:00:00+09:00 }
+modified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00 }
 generated: { by: claude-code/opus-5.5, at: 2026-11-25T22:00:00+09:00 }
 depends_on:
   - /decisions/adr-008-okf-alignment.md

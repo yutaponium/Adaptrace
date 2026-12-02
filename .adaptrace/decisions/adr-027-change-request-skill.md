@@ -2,6 +2,8 @@
 type: Decision
 title: 変更要求の受付は、skillで文書を作り、影響範囲と重なりを示すまでを支援する
 state: accepted
+created: { by: claude-code/opus-5.5, at: 2026-11-25T23:59:00+09:00 }
+modified: { by: claude-code/opus-5.5, at: 2026-11-25T23:59:00+09:00 }
 generated: { by: claude-code/opus-5.5, at: 2026-11-25T23:59:00+09:00 }
 depends_on:
   - /decisions/adr-023-changes-key.md

@@ -2,6 +2,8 @@
 type: Decision
 title: Backlog.mdとの同期は、skillが `sync` の計画を項目ごとに示し、衝突や問題の扱いを利用者と決めてから書き込む
 state: accepted
+created: { by: process:git, at: 2026-11-26T22:19:55+09:00 }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-11-26T22:27:02+09:00 }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T22:27:02+09:00 }
 depends_on:
   - /decisions/adr-011-backlog-sync.md

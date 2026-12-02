@@ -2,6 +2,8 @@
 type: Decision
 title: '判断の置き換えでは、skillが `supersede` を使い、作業の中止は `status: deprecated` にそろえる'
 state: accepted
+created: { by: process:git, at: 2026-11-30T01:03:19+09:00 }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-11-30T01:31:30+09:00 }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T01:31:30+09:00 }
 depends_on:
   - /decisions/adr-031-minutes-skill.md

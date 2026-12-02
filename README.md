@@ -83,7 +83,8 @@ ADRは、設計上の意思決定を記録する文書の形式です。
 
 進み具合（`in_progress` など）は `state` で表します。
 `status` は、OKFのライフサイクル（`draft` / `stable` / `deprecated`）にだけ使います。
-最終更新は、OKF 0.2の `generated: { by, at }` で記録します。
+最終更新は、OKF 0.2の `generated: { by, at }` で記録します。`generated` を進めるのは、本文、題、依存関係などの内容を変えたときだけです。
+作成した日時と、最後に何かを変えた日時は、`created` と `modified` で記録します。
 詳しくは [docs/spec/schema.md](docs/spec/schema.md) を参照してください。
 
 ### 依存関係のキー
@@ -134,6 +135,8 @@ title: ログイン画面に多要素認証を追加する
 state: in_progress
 owner: tanaka
 due: 2026-12-15
+created: { by: human:tanaka, at: 2026-10-20T10:00:00+09:00 }
+modified: { by: human:tanaka, at: 2026-10-29T10:00:00+09:00 }
 generated: { by: human:tanaka, at: 2026-10-29T10:00:00+09:00 }
 satisfies:
   - /requirements/security-mfa.md
@@ -266,7 +269,7 @@ adaptrace meeting change-requests/cr-001-sms.md change-requests/cr-002-email.md
 # リスクの一覧を表にする（CSVで保存すると、Excelなどで開ける）
 adaptrace list --type Risk --columns state,probability,impact,owner --format markdown
 
-# gitの日時に頼っていたバンドルに、最後のコミットの日時でgeneratedを書く（一度だけ。--writeで書き込む）
+# gitの日時に頼っていたバンドルに、最後のコミットの日時でgeneratedを書き、createdとmodifiedのない文書にも書く（一度だけ。--writeで書き込む）
 adaptrace migrate-dates
 
 # 依存グラフを Mermaid 形式で出力する

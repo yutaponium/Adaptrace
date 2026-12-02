@@ -10,6 +10,7 @@ import { serializeDocument } from "./frontmatter";
 import { fence, parseAnswer, runCommand, withoutFrontmatter } from "./llm";
 import { type ProposalSet, proposeFiles } from "./propose";
 import { RESERVED_FILENAMES } from "./schema";
+import { newStamps } from "./stamps";
 
 // Where each extracted type goes.
 export const TYPE_FOLDERS: Record<string, string> = {
@@ -212,7 +213,8 @@ export function draftDocuments(
         frontmatter[key] = value;
     }
     if (item.tags && item.tags.length > 0) frontmatter.tags = item.tags;
-    frontmatter.generated = generated;
+    // Created, modified and generated at once (ADR-063).
+    Object.assign(frontmatter, newStamps(generated));
     frontmatter.derived_from = `/${meeting}`;
     for (const key of ["depends_on", "satisfies", "blocks"] as const) {
       const value = resolve(path, item[key]);

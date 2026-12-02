@@ -2,6 +2,8 @@
 type: Decision
 title: Backlog.mdでアーカイブされたタスクは、`sync` が `archived` として知らせ、問題として扱わない
 state: accepted
+created: { by: process:git, at: 2026-11-26T22:30:55+09:00 }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-11-26T22:32:48+09:00 }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T22:32:48+09:00 }
 depends_on:
   - /decisions/adr-011-backlog-sync.md

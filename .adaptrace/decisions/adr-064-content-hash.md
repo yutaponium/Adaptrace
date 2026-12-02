@@ -2,6 +2,8 @@
 type: Decision
 title: 内容のハッシュを記録し、更新漏れの検出をgitに頼らないようにする
 state: accepted
+created: { by: claude-code/claude-opus-5-5, at: 2026-11-30T21:52:23+09:00 }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-11-30T21:52:23+09:00 }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T21:52:23+09:00 }
 depends_on:
   - /decisions/adr-020-verified-review.md

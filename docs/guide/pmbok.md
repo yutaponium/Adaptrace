@@ -276,7 +276,7 @@ generated: { by: human:sato, at: 2026-11-18T10:00:00+09:00 }
 
 `received_at` には、変更要求を受け付けた日時を書きます。
 後で `progress` が、起点の文書をこの変更要求に合わせて更新したかを判断するのに使います。
-`generated.at` は `state` を変えるたびに更新することがありますが、`received_at` は変えません。ただし、起点の文書が `derived_from` でこの変更要求を指した後は、`generated` も変えません。起点の文書が古いと判定されるためです。古い変更要求をコピーして作るときは、`received_at` を書き直してください。
+`received_at` は、後から変えません。起点の文書が `derived_from` でこの変更要求を指した後は、変更要求の本文や題も変えないでください。`generated.at` が進み、起点の文書が古いと判定されるためです。`state` だけを変えても、`generated` は進みません（ADR-063）。古い変更要求をコピーして作るときは、`received_at` を書き直してください。
 
 `state` の値は、プロジェクトで決めます。たとえば `submitted`（受付）、`approved`（承認）、`rejected`（却下）、`deferred`（保留）、`implemented`（反映済み）、`closed`（完了）です。
 
@@ -463,7 +463,7 @@ adaptrace progress change-requests/cr-002-sms.md
 - 起点の文書は、変更要求の `received_at` より新しければ、更新したものとみなします。`derived_from` で変更要求を追加しても、`generated` か `verified` を更新し忘れると `to review` になります
 - 下流の文書は、上流の文書がすべて見直し済みになるまで `waiting` のままです。先に見直しても、上流が後から更新されれば、もう一度 `to review` になります
 - すべて見直し済みになるまで、CIのチェックは失敗します。変更要求ごとのPRで実行すると、見直しのもれを防げます。ただし、どの文書も変更要求を指していないときは成功します
-- `--format markdown` の出力は、そのまま変更要求の文書の本文やIssueに貼れます
+- `--format markdown` の出力は、そのままIssueやPRに貼れます。変更要求の文書の本文には貼らないでください。`generated` が進み、起点の文書が古いと判定されます
 
 `progress` が見るのは、この変更要求の影響範囲の中だけです。
 影響範囲の外の文書が更新されて古くなった文書は、これまでどおり `stale` で確認します。
@@ -472,7 +472,7 @@ adaptrace progress change-requests/cr-002-sms.md
 adaptrace stale
 ```
 
-確認が終わったら、変更要求を `state: implemented` にします。`generated` と `received_at` は変えないでください。起点の文書は `derived_from` で変更要求を指しているので、変更要求の `generated` を新しくすると、`stale` が起点を古いと示します。反映を終えた日時は、`log.md` に記録します。MCPのツール `propose_update` は、更新案の `generated` を今の日時にします。変更要求の `state` を変えるときは、その更新案の `generated` と `timestamp` の行を元の状態に戻してから適用してください。
+確認が終わったら、変更要求を `state: implemented` にします。`generated` と `received_at` は変えないでください。起点の文書は `derived_from` で変更要求を指しているので、変更要求の `generated` を新しくすると、`stale` が起点を古いと示します。反映を終えた日時は、`log.md` に記録します。MCPのツール `propose_update` で `state` だけを変える案は、`generated` を変えず、`modified` だけを今の日時にします（ADR-063）。
 文書の変更はgitのコミットにまとめ、PRでレビューします。いつ、誰が、どの文書を変えたかが、gitの履歴に残ります。
 
 ## 今の機能でできないこと

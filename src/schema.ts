@@ -50,6 +50,10 @@ export const KNOWN_KEYS = [
   "tags",
   "status",
   "generated",
+  // Who created the document and who changed anything last, and when
+  // (ADR-063): records only, not compared.
+  "created",
+  "modified",
   "verified",
   // Rewrites by Adaptrace waiting for a review (ADR-065).
   "review_requested",
@@ -77,24 +81,36 @@ export const KNOWN_KEYS = [
 // of alternatives: one of them is enough. Checked when a document is
 // proposed, and by validate --strict (ADR-057), not by the default
 // validate, so existing bundles see no new warnings.
+// created and modified are recommended for every type (ADR-063), also
+// for a type not listed below.
+export const DATED_KEYS: readonly (readonly string[])[] = [
+  ["created"],
+  ["modified"],
+];
+const DATED = DATED_KEYS;
+
 export const RECOMMENDED_KEYS: Record<string, readonly (readonly string[])[]> =
   {
     // sources: the basis may be outside the bundle (an RFP, a proposal).
     // An explicit null dependency means it has none (ADR-058).
-    Requirement: [["derived_from", "depends_on", "sources"]],
-    Acceptance: [["satisfies", "derived_from", "depends_on", "sources"]],
-    Decision: [["state"], ["derived_from", "depends_on", "sources"]],
-    Task: [["state"], ["owner"]],
-    Risk: [["state"], ["owner"]],
+    Requirement: [["derived_from", "depends_on", "sources"], ...DATED],
+    Acceptance: [
+      ["satisfies", "derived_from", "depends_on", "sources"],
+      ...DATED,
+    ],
+    Decision: [["state"], ["derived_from", "depends_on", "sources"], ...DATED],
+    Task: [["state"], ["owner"], ...DATED],
+    Risk: [["state"], ["owner"], ...DATED],
     "Change Request": [
       ["received_at"],
       ["requested_by"],
       ["changes"],
       ["state"],
+      ...DATED,
     ],
-    Milestone: [["due"]],
-    Meeting: [["occurred_at"], ["participants"]],
-    Communication: [["occurred_at"], ["channel"], ["participants"]],
+    Milestone: [["due"], ...DATED],
+    Meeting: [["occurred_at"], ["participants"], ...DATED],
+    Communication: [["occurred_at"], ["channel"], ["participants"], ...DATED],
   };
 
 export const DEPENDENCY_KEY_NAMES = Object.keys(
