@@ -1,5 +1,9 @@
 # 変更履歴
 
+## 2026-12-02
+
+* **Creation**: 見直しの依頼を、見直した人が項目を削除して済ませる方針を [ADR-067](/decisions/adr-067-review-request-removal.md) として記録した（ADR-065の一部を改めた）
+
 ## 2026-12-01
 
 * **Creation**: 見直しの依頼を追加した変更を、更新漏れの検出で記録として数えない方針を [ADR-066](/decisions/adr-066-review-request-not-record.md) として記録した（ADR-065の一部を改めた）
