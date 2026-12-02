@@ -100,7 +100,7 @@ Show it in this table. Do not write a recommended judgment. For a category with 
 | Work that misses the due date (`late`, past due) | Work | Due date and owner |
 | Other work left | Work | Progress (`state`), owner and due date |
 | Open change requests that touch the scope | Change request | Overlapping documents |
-| Out-of-date documents | Document | What it is older than |
+| Out-of-date documents | Document | What it is older than. For a review request (`review-requested`), the request's `because` document; without `because`, the request's `by` and `at` |
 
 "Other work left" is the Tasks and Milestones in `scope` with `done: false` that are in no category above. Take the owner and due date of work from `owner` and `due` in `scope`. For work not in `scope` (with `counted: false`), read its document. When one piece of work falls in several categories, show it in each. Show the counts per category. Show also the total of the work left, counting each piece once. The number of days until the milestone's due date is its due date minus today's date.
 

@@ -51,7 +51,7 @@ Adaptraceのskillに共通の決まり。
 | 調べること | コマンド |
 |---|---|
 | 壊れた依存先、循環、デッドロック、日時の警告 | `adaptrace validate --format json` |
-| 依存先より古い文書、見直し時期（`stale_after`）を過ぎた文書 | `adaptrace stale --format json [--done <値,...>]`。`--done` の値は、下の `board` とMilestoneの一覧から決めるので、それらの後に実行する |
+| 依存先より古い文書、見直しの依頼がある文書、見直し時期（`stale_after`）を過ぎた文書 | `adaptrace stale --format json [--done <値,...>]`。`--done` の値は、下の `board` とMilestoneの一覧から決めるので、それらの後に実行する |
 | タスクの `state` ごとの一覧と、待っているタスク | `adaptrace board --format json` |
 | タスクとマイルストーンの期日 | `adaptrace list --type Task --columns state,owner,due --format json`、`adaptrace list --type Milestone --columns state,due --format json` |
 | 変更要求の状況 | `adaptrace list --type "Change Request" --columns state,received_at --format json` |
@@ -61,7 +61,7 @@ Adaptraceのskillに共通の決まり。
 - 型の名前は、バンドルで使っている名前にそろえる。`Milestone` や `Change Request` の文書がなければ、その行は飛ばす
 - 終わったタスクは、期日の判断から除く。終わりを表す `state` は、`board` の列の名前から判断する（`done`、`closed`、`implemented`、`completed` など）。迷ったら利用者に尋ねる。`state` のないマイルストーンは、終わっていないものとして扱う
 - 変更要求の `state` は、既存の変更要求で使っている値から判断する。目安は、承認済みが `approved` と `accepted`、反映済みが `implemented`、`closed`、`done`、未決がそれ以外（`submitted` など）、決着して見直しが要らないものが `rejected` と `deferred`
-- `stale --format json` の理由（`reasons[].kind`）は、次の区分に分ける。`older-than-dependency`、`resource-changed`、`resource-unrecorded`、`resource-missing` は「見直しが必要な文書」、`expired` は「見直し時期を過ぎた文書」。`unknown` の文書（最終更新が分からない）は、「バンドルの問題」に入れる
+- `stale --format json` の理由（`reasons[].kind`）は、次の区分に分ける。`older-than-dependency`、`resource-changed`、`resource-unrecorded`、`resource-missing`、`review-requested` は「見直しが必要な文書」、`expired` は「見直し時期を過ぎた文書」。`unknown` の文書（最終更新が分からない）は、「バンドルの問題」に入れる
 - `stale` の `done` が `true` のTaskとMilestoneは、終わった作業である（ADR-063）。区分の表の「終わった作業」に入れる。理由（`reasons[].kind`）による区分より先に判断する。`expired` でも、終わった作業ならこの区分に入れる。`stale` の完了の値は、TaskとMilestoneの値から決める。既定（`done`、`closed`、`implemented`）から始める。`board` の列の名前と、`list --type Milestone` の `state` から、終わりを表す値で既定にないものを加える。既定の値を、TaskやMilestoneが終わっていない意味で使っていれば除く。既定の値を使っている文書があれば、その本文を読んで意味を確認する。除いた値は、上の「終わったタスク」の判断でも終わっていないものとして扱い、2つの判断をそろえる。迷ったら利用者に尋ねる。一覧が空になったら `--done` を付けられないので、利用者に完了の値を尋ねる。TaskとMilestoneで同じ値の意味が違うときは、1つの一覧では両方を正しく判定できないので、どちらの意味で決めるかを利用者に尋ねる。`stale` の `done` は、TaskとMilestoneについてだけ読む。ほかの型は `state` を見て判断する。Riskで `state` が閉じたことを表す文書は、見直しの対象にしないので、「終わった作業」に入れる。閉じたかどうかは、skill `adaptrace-risk` と同じく判断する。既定の値（`done` など）を使っているRiskは、本文を読んで、閉じた意味か、まだ監視を続ける意味かを確認する。変更要求やDecisionなど、ほかの型は、理由による区分に入れる。ただし `status: draft` の文書は、閉じることが承認されていないので、「終わった作業」に入れず、理由による区分に入れる。`board` で判断してから `stale` を実行する。一覧が既定と同じなら `--done` を付けない。違えば、`--done` にすべての値を並べる。`--done` は既定を置き換える
 - `conflicts --format json` で議題にするのは `pairs`（重なる組）だけ。`unlinked`（起点のない変更要求）は「バンドルの問題」に入れる
 - `progress` は、見直しが終わるまで終了コード1を返す。途中の1は正常である
@@ -77,8 +77,8 @@ Adaptraceのskillに共通の決まり。
 | 期限を過ぎたもの | 期日が今日より前で、終わっていないタスクとマイルストーン | 担当者に状況を確認する |
 | 次の定例までに期限が来るもの | 期日が今日から次の定例までのタスクとマイルストーン | 担当者に見通しを確認する |
 | 待っているタスク | `board` の `waitingFor` があるタスクと、その相手 | 待ちの相手を先に進める |
-| 見直しが必要な文書 | `stale` の古い文書のうち、終わった作業でないもの（依存先より古い、ファイルが変わった） | skill `adaptrace-review`、または `adaptrace impact <依存先> --order review` |
-| 終わった作業 | `stale` の `done` が `true` のTaskとMilestoneと、閉じたRisk。依存先より古いものなど | 作業の再開や、閉じた判断の見直しが要るかを、担当者に確認する |
+| 見直しが必要な文書 | `stale` の古い文書のうち、終わった作業でないもの（依存先より古い、ファイルが変わった、見直しの依頼がある） | skill `adaptrace-review`、または `adaptrace impact <依存先> --order review`。見直しの依頼なら、依存先の代わりに `because` の文書を使う。コマンドに渡すときは、`because` の先頭の `/` を除く。`because` がないときや、その文書がバンドルにないときは、`impact` を実行せず、依頼の `by` と `at` を示す。依頼は、見直した人が項目を削除するまで残る |
+| 終わった作業 | `stale` の `done` が `true` のTaskとMilestoneと、閉じたRisk。依存先より古いものなど | 作業の再開や、閉じた判断の見直しが要るかを、担当者に確認する。見直しの依頼（`review-requested`）がある文書は、項目を削除するまで `stale` に残ることも伝える |
 | 見直し時期を過ぎた文書 | `stale` の `stale_after` を過ぎた文書（リスクなど） | 内容を見直し、変えたら `generated` を、変えなければ `verified` を更新する。あわせて `stale_after` を次の見直しの日に進める。進めないと、次の定例でも期限切れとして示される |
 | 見直し中の変更要求 | 承認済みで反映済みでない変更要求と、`progress` の見直し済みの数 | skill `adaptrace-review` で続ける |
 | 未決の変更要求 | 受け付けたが決着していない変更要求と、受け付けた日 | 判断の場を決める。重なりがあれば `adaptrace meeting` |
@@ -102,7 +102,7 @@ Adaptraceのskillに共通の決まり。
   1. `adaptrace --help` の一覧に `supersede` があるかを確認する。なければ、Adaptraceを新しい版にするよう利用者に伝え、新しい下書きも書かない。同じ会議の下書きが2つ残るのを防ぐためである
   2. 古い下書きを、`adaptrace list --type Meeting --columns status --format json` の `status: draft` の文書から探し、利用者に確認する。候補は、この定例の下書きだけにする。題や名前から別の会議と分かる下書き（`meeting --write` で作った顧客との会議など）は、候補にしない。どちらか分からなければ、利用者に尋ねる。新しい日付の下書きを、上の決まりで先に書く。移った先の日付のパスに `status: draft` の下書きがすでにあれば、その文書を示し、同じ会議の下書きかを尋ねる。同じ会議なら、それを新しい下書きとして使い、書かない。そうでなければ、別の名前を利用者と決める。ほかの回で使う下書きか、前に置き換えた下書きのためである。差分を示し、承認を得てから書き、`meetings/index.md` の行も追加する。`supersede` は、新しい下書きがないと実行できない。このとき、古い下書きを置き換える方針も、あわせて伝える。置き換えの変更の一覧は、次の3で示す
   3. `adaptrace supersede <古い下書き> <新しい下書き> --at <手順0で取得した日時> --format json` を実行し、変更の一覧を示して承認を得る。新しい下書きに `supersedes` が付く。依存関係のキーを付けない決まりの例外である
-  4. 承認を得たら、同じコマンドを `--format json` の代わりに `--write` を付けて実行する。`log.md` には、`* **Update**: <説明>` の形で、置き換えたことを記録するかを尋ねる。`supersede` が終了コード2で `cannot change the frontmatter of <文書> safely` と出たら、その文書を利用者に手で修正してもらう。`is before <新しい下書き>'s` と出たら、新しい下書きの日時を `--at` に使う。`is in the future` と出たら、新しい下書きの日時を利用者に確認して修正する。対処できないときや、利用者が置き換えを断ったときは、2で書いた新しい下書きを残すか削除するかを尋ねる。削除するなら、`meetings/index.md` の行も削除する。残すと、同じ会議の下書きが2つになることも伝える
+  4. 承認を得たら、同じコマンドを `--format json` の代わりに `--write` を付けて実行する。`log.md` には、`* **Update**: <説明>` の形で、置き換えたことを記録するかを尋ねる。`supersede` が終了コード2で `cannot change the frontmatter of <文書> safely` と出たら、その文書を利用者に手で修正してもらう。`is before <新しい下書き>'s` と出たら、新しい下書きの日時を `--at` に使う。`is in the future` と出たら、新しい下書きの日時を利用者に確認して修正する。`review_requested in <文書> is not a list` と出たら、その文書の `review_requested` の形を利用者に手で修正してもらう。書き込みが成功したときは、古い下書きを指していた文書に見直しの依頼（`review_requested`）が付き、項目を削除するまで `stale` に出る。そのことを報告で伝える。対処できないときや、利用者が置き換えを断ったときは、2で書いた新しい下書きを残すか削除するかを尋ねる。削除するなら、`meetings/index.md` の行も削除する。残すと、同じ会議の下書きが2つになることも伝える
 - フロントマター
 
 ```yaml

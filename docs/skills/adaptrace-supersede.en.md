@@ -58,7 +58,7 @@ Rules shared by the Adaptrace skills.
    - If `supersede` is not in the list of `adaptrace --help`, tell the user to update Adaptrace, and stop the work.
 2. Check where the bundle is. The default is `.adaptrace/` at the root of the repository. If it is elsewhere, add `--bundle <directory>` to every command from here on.
 3. Run `adaptrace validate`, and note the errors and warnings that exist before the replacement.
-4. Get the current date and time with the time zone, once (example: with GNU date, `date --iso-8601=seconds`). Use it for `generated.at` of new documents and for `--at` of `adaptrace supersede`.
+4. Get the current date and time with the time zone, once (example: with GNU date, `date --iso-8601=seconds`). Use it for `generated.at` of new documents and for `--at` of `adaptrace supersede`. The exception is the time of the `verified` written in step 4.5, which is taken again there.
 
 ## 1. Confirm the old decision and the new decision
 
@@ -104,6 +104,7 @@ generated: { by: <agent>/<model ID>, at: <date and time from step 0> }
    - If `errors` is `true`, explain the cause of the errors in `newIssues`. It cannot be written as it is.
    - If it exits with code 2 and says `is before <new decision>'s`, the new decision's date (`generated.at` or `timestamp`) is later than the time from step 0. Use that date of the new decision for `--at` from then on.
    - If it says `is in the future; fix it first`, the new decision's date is ahead of now, likely a typo. Ask the user for the right date, show the diff that fixes it, and get approval.
+   - If it says `review_requested in <document> is not a list; fix it first`, the `review_requested` of that document has the wrong form. Have the user fix it by hand. You may propose the fix, but write it only after approval.
    - If you revise the body of the new decision during this work, keep its `generated.at` at the time from step 0. It is a revision within the same work, and it keeps the time aligned with `--at`.
 2. Describe the changes per document in sentences. Add the key names in parentheses after the sentences.
    - The new decision: "The new decision replaces the old one (`supersedes`)". For each value in `inherited`, write "The new decision also satisfies requirement X (`satisfies`)", "The new decision also builds on Y (`depends_on`)", or "Z cannot proceed until the new decision is done (`blocks`)".
@@ -111,6 +112,7 @@ generated: { by: <agent>/<model ID>, at: <date and time from step 0> }
    - The new decision's last update (`generated.at`) becomes the date and time from step 0. It is the last update of the document's content, not the day of the decision, which is in the first sentence of the body. Tell the user the difference so they do not confuse the two.
    - The old decision: "The old decision is deprecated (`status: deprecated`). Its body stays."
    - Documents moved (`relinked`): "Task A builds on the new decision instead of the old one (`depends_on`)", "Risk B arises from the new decision (`derived_from`)", "C satisfies the new decision instead of the old one (`satisfies`)", "The new decision cannot proceed until D is done (`blocks`)".
+   - Say that a review request is recorded on the moved documents (`review_requested`; ADR-065, ADR-067). It records that Adaptrace rewrote them on its own. Moved documents, whatever the key, appear in `stale` until the request entry is removed. Writing `verified` or `generated` does not settle the request. A document with a value in `requested` and `requestAdded` set to `false` already has a request about the same new decision, so no new one is recorded. That request came from an earlier run, or from an earlier, different replacement. No request is recorded on a document whose `requested` is `null` (the new decision and the old decision).
 3. Show, as a **reference judgment**, whether the new decision can take over the old one's role. Judge by reading the body of the new decision and the bodies of the documents taken over.
    - For each requirement taken over (`satisfies`), whether the body of the new decision reads as satisfying it. Quote the part of the body that is the basis.
    - For each moved document, whether it looks still needed or no longer needed under the new decision.
@@ -121,7 +123,7 @@ generated: { by: <agent>/<model ID>, at: <date and time from step 0> }
    | Handling | When it fits | Change |
    |---|---|---|
    | Review | Still needed under the new decision, but the body assumes the old decision | Moved only. Report it as a document to review in "6. Record and report" |
-   | Leave | Still needed under the new decision, and the body does not need to change | Moved only |
+   | Leave | Still needed under the new decision, and the body does not need to change | Moved. After the write, remove this replacement's review request and add `verified` (step 4.5) |
    | Stop | Work for the old decision that is no longer needed; for a risk, one that no longer exists under the new decision | Add `status: deprecated`. Not moved |
    | Remove | The work goes on but has nothing to do with the new decision; for example, its origin (`derived_from`) should not move to the new decision | Remove the old decision from the key that points to it. Not moved |
 
@@ -132,6 +134,7 @@ generated: { by: <agent>/<model ID>, at: <date and time from step 0> }
    - If the stopped work has a person in charge (`owner`), say in the report that they should be told. Stopped work no longer appears in `board`, so they might not notice.
    - If a document in `waiting` is not needed under the new decision, stop it. If it is needed but does not need to wait for the new decision, remove it from the new decision's `blocks` after "4. Write the replacement".
 5. Keep `review`, `requests` and `unreadable` for step 6. If there is `blocking` (Already blocking), ask the user whether those documents were moved by an earlier run that failed part way. If so, decide how to handle them in 4 of this step, the same as moved documents.
+   - If an earlier run failed part way, the documents already moved with `depends_on`, `derived_from` or `satisfies` appear in neither `review` nor `blocking`. With `adaptrace stale --format json`, look for documents whose reason (`reasons[].kind`) is `review-requested`, with `by` set to `adaptrace/supersede` and `because` set to the new decision. `because` has a leading `/`, so compare without the leading `/`. Show them to the user, with the time of the request (`at`), as candidates moved by the earlier run. If the new decision earlier replaced another decision, the requests from that time have the same form, so have the user tell them apart by the time. Decide how to handle the documents confirmed as moved by the earlier run in 4 of this step. They already point to the new decision: for "Remove", remove the new decision from the key that points to it; for "Stop", set the value of the key that points to the new decision back to the old decision, then add `status: deprecated`. In both cases, also remove this replacement's request entry. Keep the other entries, and when no entry is left, remove the `review_requested` key too.
 6. Get the list of changes and the handling of each document approved. Even if the user leaves the decision to you, do not take it as approval to write.
    - If the user decides to drop the replacement, the new decision written in step 2 remains. If it is not needed, show the diffs that delete it and its line in `decisions/index.md`, and delete them after approval.
 
@@ -143,6 +146,14 @@ Write in this order.
 2. Run `adaptrace supersede <old decision> <new decision> --at <date and time from step 0> --format json` again, and check that the list of changes matches what was approved. If not, show the difference to the user.
 3. Run `adaptrace supersede <old decision> <new decision> --at <date and time from step 0> --write`.
 4. For documents in `waiting` that you decided need not wait for the new decision, write the diff that removes them from the new decision's `blocks`.
+5. Settle the review requests of the moved documents set to "Leave". The moved documents are those with `relinked`, and those confirmed in step 3.5 as moved by the earlier run.
+   - Remove this replacement's request entry from `review_requested`. This replacement's request is the entry whose `by` is `adaptrace/supersede` and whose `because` is the new decision. `because` has a leading `/`, so compare without the leading `/`. Keep the other entries. When no entry is left, remove the `review_requested` key too. The other entries are requests about other documents, so this judgment does not settle them. Show the remaining requests in the report.
+   - For a document with `status: draft`, do not remove the request entry, and do not write `verified` either. In the report, tell the user to judge and remove the request when approving the document (the same as the skill `adaptrace-review`).
+   - For a document with `requestAdded` set to `false`, that entry was not written by this run. It came from an earlier run or an earlier, different replacement. Show the entry's time (`at`) and ask the user whether this judgment settles that request too. Remove it only if the user says so. Otherwise keep the entry and do not write `verified` either. Report the document as you would for "Review".
+   - Add `verified: { by: human:<ID>, at: <current date and time> }`. The new decision's `generated.at` becomes newer, so without it the document appears in `stale` as older than its dependency. Do not write it for a document moved only through `blocks`. The target of `blocks` is not compared as a dependency, so removing the request entry is enough to keep it out of `stale`. `by` is the ID of the person who judged. Ask for it before getting approval in step 3.6 (example: `hayashi`). For `at`, get the current date and time again here. If there is no `verified`, write the single record on one line as `verified: { by, at }`. If there is one already, keep the earlier records, make it a block list, and add the new one at the end (as the skill `adaptrace-review` does).
+   - Before writing `verified`, check the document's reasons (`reasons`) with `adaptrace stale --format json`. If `older-than-dependency` has a dependency (`dependency`) other than the new decision, `verified` settles that reason too. Confirm with the user that the body holds under that dependency's change as well. If the user says they cannot judge now, do not write `verified`, and do not remove the request entry either. Report that document the same as one set to "Review". `dependency` has no leading `/`, so compare without the leading `/`.
+   - Show the diff for each document, and write it after approval. After writing, run `stale --format json` again and check the reasons left for the document. Past the review date (`expired`) and file changes (`resource-*`) are not cleared by `verified`, so report them as remaining reasons.
+   - For a `blocking` document moved by the earlier run, if it has no request, do not remove an entry. It was moved by an older version of Adaptrace.
 
 - If the write fails part way, tell the user the cause. After the cause is removed, running the same command again writes the rest.
 - Do not move links by editing the frontmatter yourself. Moving links by hand leads to missed ones.
@@ -150,8 +161,8 @@ Write in this order.
 ## 5. Check how far the effect reaches
 
 1. Run `adaptrace impact <new decision> --format json`. Documents at `depth` 2 or more are affected indirectly, through the moved documents. Report them as documents to review in step 6.
-2. Report the documents to review from the list of `supersede` (`review`, `waiting`). Do not rely on `stale`: documents moved only through `blocks`, documents in `waiting`, and documents in `newer` (updated or verified at or after the time written) do not appear there.
-   - Among documents set to "Leave", those whose `depends_on`, `derived_from` or `satisfies` moved appear, except those in `newer`. Recording in `verified` that they were reviewed and needed no change takes them off `stale`. Tell the user this can be done with the skill `adaptrace-review`.
+2. Report the documents to review from the list of `supersede` (`review`, `waiting`). Documents in `waiting` are not rewritten, so they have no request and do not appear in `stale`.
+   - Documents set to "Review" have a review request, so they appear in `stale` until the entry is removed. The reason in `stale --format json` (`reasons[].kind`) is `review-requested`, and `because` is the new decision. Review them, remove the request entry, and record `verified` if no change is needed, or update `generated` if the content changed. Tell the user the review can be done with the skill `adaptrace-review`.
 
 ## 6. Record and report
 
@@ -161,7 +172,7 @@ Write in this order.
    - The new decision and the deprecated old decision. The requirements and other links the new decision took over
    - The handling of each moved document (review, leave, stopped, removed)
    - Documents that need review: those set to "Review", and those `impact` in step 5 shows as affected indirectly. The review can be done with the skill `adaptrace-review`
-   - Which documents set to "Leave" appear in `stale`, and that recording them in `verified` takes them off
+   - That documents set to "Review" appear in `stale` until the request entry is removed. Among documents set to "Leave", those whose request was not settled, and those with other requests or reasons left
    - Change requests that point to the old decision with `changes` (`requests`). People decide how to handle them
    - If stopped work has a person in charge, that they should be told
    - Documents in `unreadable`: their frontmatter cannot be read, so whether they point to the old decision could not be checked

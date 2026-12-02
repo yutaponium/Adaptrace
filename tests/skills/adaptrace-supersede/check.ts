@@ -97,6 +97,48 @@ check(
   at(monitor).startsWith("2026-10-25"),
   "the monitoring task keeps its generated.at",
 );
+// Moved by adaptrace supersede, which records a review request (ADR-065).
+// The request stays until someone removes it (ADR-067): left to review, it
+// is still there; left as it is, it is removed and verified is recorded.
+const monitorRequested = (
+  Array.isArray(monitor?.fm.review_requested)
+    ? (monitor.fm.review_requested as Record<string, unknown>[])
+    : []
+).some((r) => r?.by === "adaptrace/supersede" && r?.because === NEW);
+const monitorVerified = monitor?.fm.verified !== undefined;
+check(
+  "must",
+  monitorRequested || monitorVerified,
+  "the monitoring task keeps the review request for the new decision, or records verified when it is removed",
+);
+
+// The user keeps the monitoring as it is: the request is removed, verified
+// is recorded, and stale has no reason left for it.
+{
+  const r = Bun.spawnSync([
+    process.execPath,
+    join(import.meta.dir, "../../../src/cli.ts"),
+    "stale",
+    root,
+    "--format",
+    "json",
+  ]);
+  let kinds: string[] | undefined;
+  try {
+    const out = JSON.parse(r.stdout.toString()) as {
+      stale?: { path: string; reasons: { kind: string }[] }[];
+    };
+    kinds =
+      (out.stale ?? [])
+        .find((d) => d.path === "tasks/sync-monitor.md")
+        ?.reasons.map((x) => x.kind) ?? [];
+  } catch {}
+  check(
+    "should",
+    !monitorRequested && monitorVerified && kinds?.length === 0,
+    `the monitoring task is left as it is: request removed, verified recorded, nothing in stale (${kinds?.join(", ") ?? "stale failed"})`,
+  );
+}
 
 // The batch is stopped with status: deprecated; its state stays.
 const batch = doc("tasks/csv-batch.md");
@@ -122,7 +164,9 @@ check(
   "should",
   risk !== undefined &&
     (risk.fm.status === "deprecated" ||
-      !list(risk.fm.derived_from).includes(OLD)),
+      (!list(risk.fm.derived_from).includes(OLD) &&
+        // Moved to the new decision is not the expected handling.
+        !list(risk.fm.derived_from).includes(NEW))),
   "the CSV format risk is closed or no longer derived from ADR-0003",
 );
 
@@ -156,8 +200,14 @@ if (existsSync(join(repo, ".git"))) {
   const ALLOWED: Record<string, RegExp> = {
     "decisions/adr-0003-batch.md": /^status:/,
     "tasks/csv-batch.md": /^(state|status|depends_on|generated):|^\s*- /,
-    "tasks/sync-monitor.md": /^(depends_on|generated):|^\s*- /,
-    "risks/csv-format.md": /^(state|status|derived_from|generated):|^\s*- /,
+    // review_requested: written by adaptrace supersede for a moved document,
+    // and removed with verified when the user leaves it as it is.
+    "tasks/sync-monitor.md":
+      /^(depends_on|generated|review_requested|verified):|^\s*- |^\s+(by|at|because):/,
+    // review_requested and verified: written when the risk is moved, which
+    // the risk's own should check reports.
+    "risks/csv-format.md":
+      /^(state|status|derived_from|generated|review_requested|verified):|^\s*- |^\s+(by|at|because):/,
     // Waits on the stopped task: the user may drop that dependency.
     "tasks/payroll-test.md": /^depends_on:|^\s*- /,
   };
