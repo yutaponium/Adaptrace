@@ -70,35 +70,30 @@ test("stale lists a document with a request not reviewed since, through any key"
   }
 });
 
-test("a later generated or verified settles a request; one at the same time does not", async () => {
-  const fm = (record: string) => ({
-    frontmatter: Bun.YAML.parse(
-      `${GEN}${REQ("2026-11-02T10:00:00+09:00")}${record}`,
-    ) as Record<string, unknown>,
+test("a request stays until its entry is removed, whatever the dates (ADR-067)", async () => {
+  const fm = (text: string) => ({
+    frontmatter: Bun.YAML.parse(text) as Record<string, unknown>,
   });
-  expect(openReviewRequests(fm(""))).toHaveLength(1);
+  const req = REQ("2026-11-02T10:00:00+09:00");
+  expect(openReviewRequests(fm(`${GEN}${req}`))).toHaveLength(1);
+  // A later verified or generated, written for another reason, settles
+  // nothing.
   expect(
     openReviewRequests(
-      fm("verified: { by: human:sato, at: 2026-11-02T10:00:00+09:00 }\n"),
+      fm(
+        `${GEN}${req}verified: { by: human:sato, at: 2026-11-03T10:00:00+09:00 }\n`,
+      ),
     ),
   ).toHaveLength(1);
   expect(
     openReviewRequests(
-      fm("verified: { by: human:sato, at: 2026-11-02T10:00:01+09:00 }\n"),
-    ),
-  ).toHaveLength(0);
-  // The same instant written with another offset is no later either.
-  expect(
-    openReviewRequests(
-      fm("verified: { by: human:sato, at: 2026-11-02T01:00:00Z }\n"),
+      fm(
+        `generated: { by: human:sato, at: 2026-11-03T10:00:00+09:00 }\n${req}`,
+      ),
     ),
   ).toHaveLength(1);
-  const later = {
-    frontmatter: Bun.YAML.parse(
-      `generated: { by: human:sato, at: 2026-11-03T10:00:00+09:00 }\n${REQ("2026-11-02T10:00:00+09:00")}`,
-    ) as Record<string, unknown>,
-  };
-  expect(openReviewRequests(later)).toHaveLength(0);
+  // Removed by the person who reviewed it: settled.
+  expect(openReviewRequests(fm(GEN))).toHaveLength(0);
 });
 
 test("a deprecated document is not listed for its request", async () => {
@@ -241,14 +236,14 @@ test("a review request is no record for stale-generated", async () => {
   }
 });
 
-test("supersede refuses a new document with an open request", async () => {
+test("supersede moves a new document with an open request forward, and the request stays", async () => {
   const dir = await bundle({
     "decisions/old.md": `---\ntype: Decision\ntitle: Old\n${GEN}---\n\n# Old\n`,
     "decisions/new.md": `---\ntype: Decision\ntitle: New\n${GEN}${REQ("2026-11-02T10:00:00+09:00")}---\n\n# New\n`,
   });
   try {
     spyOn(console, "log").mockImplementation(() => {});
-    const error = spyOn(console, "error").mockImplementation(() => {});
+    spyOn(console, "error").mockImplementation(() => {});
     expect(
       await run([
         "supersede",
@@ -256,17 +251,18 @@ test("supersede refuses a new document with an open request", async () => {
         "decisions/new.md",
         "--bundle",
         dir,
+        "--write",
       ]),
-    ).toBe(2);
-    expect(error.mock.calls.map((c) => String(c[0])).join("\n")).toContain(
-      "decisions/new.md has a review request not settled",
-    );
+    ).toBe(0);
+    const bundleNow = await loadBundle(dir);
+    const doc = bundleNow.concepts.get("decisions/new.md");
+    expect(doc && openReviewRequests(doc)).toHaveLength(1);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
 });
 
-test("migrate-dates does not settle a review request with the commit date", async () => {
+test("migrate-dates dates a document with a request, and the request stays", async () => {
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-review-requested-git-"));
   const env = {
     ...process.env,
@@ -303,14 +299,18 @@ test("migrate-dates does not settle a review request with the commit date", asyn
     git("add", "-A");
     git("commit", "-q", "-m", "c");
     const plan = migrateDates(await loadBundle(dir));
-    expect(plan.pendingReview).toEqual(["tasks/a.md"]);
-    expect(plan.changes.map((c) => c.path)).toEqual(["tasks/b.md"]);
+    expect(plan.changes.map((c) => c.path)).toEqual([
+      "tasks/a.md",
+      "tasks/b.md",
+    ]);
+    const a = plan.changes.find((c) => c.path === "tasks/a.md");
+    expect(a?.text).toContain("review_requested:");
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
 });
 
-test("supersede never requests a review in the future, and names a review_requested that is not a list", async () => {
+test("supersede requests at the time written, and names a review_requested that is not a list", async () => {
   const old = `---\ntype: Decision\ntitle: Old\n${GEN}---\n\n# Old\n`;
   const fresh = `---\ntype: Decision\ntitle: New\n${GEN}---\n\n# New\n`;
   const dir = await bundle({
@@ -322,7 +322,6 @@ test("supersede never requests a review in the future, and names a review_reques
     const log = spyOn(console, "log").mockImplementation(() => {});
     const ahead = new Date(Date.now() + 5 * 60 * 1000);
     const at = `${ahead.toISOString().slice(0, 19)}Z`;
-    const before = Date.now();
     await run([
       "supersede",
       "decisions/old.md",
@@ -338,12 +337,7 @@ test("supersede never requests a review in the future, and names a review_reques
       (c: { path: string }) => c.path === "tasks/a.md",
     );
     expect(change.requestAdded).toBe(true);
-    expect(new Date(change.requested).getTime()).toBeLessThanOrEqual(
-      Date.now(),
-    );
-    expect(new Date(change.requested).getTime()).toBeGreaterThanOrEqual(
-      Math.floor(before / 1000) * 1000,
-    );
+    expect(change.requested).toBe(at);
     mock.restore();
     await writeFile(
       join(dir, "tasks/a.md"),

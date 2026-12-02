@@ -27,7 +27,7 @@ This document defines the rules that Adaptrace adds on top of OKF. The reasons f
 | `generated` | | `{ by: <actor>, at: <datetime> }`. `at` is the last update | OKF |
 | `verified` | | `{ by, at }` or a list of them. A record of a review that needed no change | OKF |
 | `stale_after` | | The document is treated as old after this datetime | OKF |
-| `review_requested` | | A list of `{ by, at, because }`: records that Adaptrace rewrote the document on its own, asking for a review ("Review requests" below) | Adaptrace |
+| `review_requested` | | A list of `{ by, at, because }`: the review requests, not settled yet, for a document Adaptrace rewrote on its own ("Review requests" below) | Adaptrace |
 | `resource` | | What the document represents (a URI or a path). If it is a local file, `stale` reports changes to it | OKF |
 | `resource_sha256` | | The SHA-256 of the file that `resource` points to, at the time of the review | Adaptrace |
 | `sources` | | List of source materials. If an item's `resource` is a local file, `stale` reports changes to it. Each item's `sha256` records the SHA-256 at the time of the review | OKF (`sha256` is Adaptrace) |
@@ -207,7 +207,6 @@ Migrates, once, a bundle that filled in the last update from git dates.
 - For a document whose `generated` has `by` but no `at`, it keeps `by` and writes the datetime. A document whose `generated` datetime cannot be read (a wrong `at` format, for example) is not rewritten and is shown separately. Fix it by hand
 - A document with only `verified` also gets the datetime of its last commit. Only a document with no commit gets the oldest `verified.at`. Both are the datetimes used as the last update until now
 - Other fields of `generated` are kept
-- A document with an unsettled review request (`review_requested`) older than the date to write is not rewritten but listed apart. Writing the date would settle the request with no review. Review it, then write `generated` or `verified` by hand ([ADR-065](../../.adaptrace/decisions/adr-065-review-requested.md))
 - It does not run outside a git repository or in a shallow clone. In a shallow clone, every file would get the same commit datetime
 - The exit code is 1 when it refuses to run or fails to write a document, and 0 otherwise
 - `--format` is `text` (default) or `json`
@@ -254,7 +253,7 @@ A document whose `state` is a done value is finished work ([ADR-063](../../.adap
 
 ### Review requests
 
-When Adaptrace rewrites, on its own, a document other than the one the user asked to change, it adds an entry to that document's `review_requested` ([ADR-065](../../.adaptrace/decisions/adr-065-review-requested.md)). For now, only the documents whose dependencies `supersede` moves get one.
+When Adaptrace rewrites, on its own, a document other than the one the user asked to change, it adds an entry to that document's `review_requested` ([ADR-065](../../.adaptrace/decisions/adr-065-review-requested.md), [ADR-067](../../.adaptrace/decisions/adr-067-review-request-removal.md)). For now, only the documents whose dependencies `supersede` moves get one.
 
 ```yaml
 review_requested:
@@ -262,12 +261,13 @@ review_requested:
 ```
 
 - `by` is the function that rewrote it, `at` the time of the rewrite, and `because` the bundle absolute path of the document the rewrite came from
-- A request is settled when the document has a `generated.at` (or `timestamp`) or a `verified.at` later than the entry's `at`. The same time does not settle it. Add `verified` if the review needed no change, or update `generated` if the content changed
-- While a request is not settled, `stale` lists the document, apart from the date comparison and whatever the dependency key. Documents moved through `blocks` are listed too. The reason is a "rewritten by" line; in JSON it is `{ "kind": "review-requested", "by": "<function>", "at": "<datetime>", "because": "<path>" | null }`
+- `review_requested` holds only requests not settled yet. An entry there means the request has not been reviewed
+- The person who reviews the document settles a request by removing its entry, and also adds `verified` if no change was needed, or updates `generated` if the content changed. With the MCP `propose_update`, pass the entries to keep with `set`, or `unset` the key for the last one
+- `generated.at` and `verified.at` do not settle a request by their dates. Writing them for another reason leaves the requests as they are
+- While there is a request, `stale` lists the document, one reason per request, apart from the date comparison and whatever the dependency key. Documents moved through `blocks` are listed too. The reason is a "rewritten by" line; in JSON it is `{ "kind": "review-requested", "by": "<function>", "at": "<datetime>", "because": "<path>" | null }`
 - A change that records a request does not move `generated` forward, since no one has checked the content yet
-- `migrate-dates` does not date a document with an unsettled request older than the date to write ("Migrating dates" above)
-- Settled entries are kept as a record. Adaptrace does not remove them. You may remove them by hand
-- An unsettled request is not a `validate` warning. Listing what to review is the job of `stale`
+- The history of settled requests stays in the git history; write it in `log.md` too if needed
+- A request is not a `validate` warning. Listing what to review is the job of `stale`
 
 ### Non-Markdown files
 
@@ -652,7 +652,7 @@ The changes are these.
 
 Other rules:
 
-- No document other than the new one has its `generated` changed. As the new document becomes newer, documents that already depended on it may be listed by `stale` too. Moved documents are listed under "To review", and each gets a review request in `review_requested` ("Review requests" above, [ADR-065](../../.adaptrace/decisions/adr-065-review-requested.md)). Its `by` is `adaptrace/supersede` and its `because` is the new document. Its `at` is the time written, or now in UTC if that time is ahead of now: a request in the future is not settled by a review made now. If a moved document has a `generated.at` (or `timestamp`) or `verified.at` at or after the request's time, the request takes the next second instead, in UTC, so that it does not read as settled already. If that record is ahead of now, it is a usage error that asks to fix it, for the same reason. Unlike the new document, there is no allowance for clock differences. When the record falls within the current second, the next second is still ahead, so it is a usage error that asks to run again. `stale` lists every moved document, whatever the key, until it is reviewed or updated. A document whose `review_requested` is not a list (a key with no value or `null` included) is a usage error that asks to fix it. If an unsettled request for the same new document is there already, no second one is added. If the new document has an unsettled request when its `generated.at` would move forward, it is a usage error: moving its `generated.at` forward would settle the request with no review. Review it and add `verified` first. The documents the new one blocks, taken over from the old one, are listed under "Waiting for". They may be work for the old decision only, so check that they are still needed. They are not rewritten, so `stale` does not list them. Mark work that is no longer needed as `status: deprecated` in the review
+- No document other than the new one has its `generated` changed. As the new document becomes newer, documents that already depended on it may be listed by `stale` too. Moved documents are listed under "To review", and each gets a review request in `review_requested` ("Review requests" above, [ADR-065](../../.adaptrace/decisions/adr-065-review-requested.md)). Its `by` is `adaptrace/supersede` and its `because` is the new document. Its `at` is the time written. Dates do not settle a request ([ADR-067](../../.adaptrace/decisions/adr-067-review-request-removal.md)), so it is not compared with the moved document's dates. `stale` lists every moved document, whatever the key, until the request's entry is removed. A document whose `review_requested` is not a list (a key with no value or `null` included) is a usage error that asks to fix it. If a request for the same new document (`by` is `adaptrace/supersede`, `because` is the new document) is there already, no second one is added. A request on the new document is no error: moving its `generated.at` forward does not settle it. The documents the new one blocks, taken over from the old one, are listed under "Waiting for". They may be work for the old decision only, so check that they are still needed. They are not rewritten, so `stale` does not list them. Mark work that is no longer needed as `status: deprecated` in the review
 - Lines of keys that do not change, and comments outside them, stay as they are. Comments inside a key that changes are lost. New keys are placed just above `generated`. Comments just above `generated` stay with it. When a key is removed, a comment written just above it stays. A key written with one value is still written with one value after the move. If a document cannot be changed safely, such as a list split by a comment at the start of a line or a dependency key that is not a path or a list of paths, it is a usage error that asks you to fix it by hand. A quoted key (`"depends_on":`) is one such case. Documents whose frontmatter cannot be read are not checked, and are listed under "Not checked"
 - The old and the new document are given as for `impact`: a bundle path, or a path from the current directory. The same document, a document not found, or a `deprecated` new document, or a new document whose `supersedes`, `depends_on`, `derived_from`, `satisfies` or `blocks` is not a path, a list of paths or `null` is a usage error (exit code 2)
 - By default it only shows the changes. With `--write`, it writes them. The old document is written last. If a write fails part way, the old document is not yet `deprecated`, so running the command again writes the rest. While the old document is not yet `deprecated`, documents whose `blocks` point at the new one are listed under "Already blocking". They were moved by an earlier run or written for the new document. Those moved by an earlier run have a review request, so `stale` lists them

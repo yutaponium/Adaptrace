@@ -197,24 +197,11 @@ export function reviewRequests(
   return requests;
 }
 
-// The latest record of the document: its content's date or its latest
-// verified.at. Null when it has neither.
-export function lastRecord(concept: Pick<Concept, "frontmatter">): Date | null {
-  const content = contentDate(concept)?.at.getTime() ?? Number.NaN;
-  const verified = verifiedRange(concept)?.latest.at.getTime() ?? Number.NaN;
-  const latest = Math.max(
-    ...[content, verified].filter((d) => !Number.isNaN(d)),
-    Number.NEGATIVE_INFINITY,
-  );
-  return Number.isFinite(latest) ? new Date(latest) : null;
-}
-
-// The requests not settled yet: no generated.at (or timestamp) or
-// verified.at later than the request. Whoever wrote that record, the
-// document was reviewed or updated after the rewrite (ADR-065).
+// The requests not settled yet: every entry there (ADR-067). The person
+// who reviews the document removes the entry; a newer generated or
+// verified written for another reason does not settle it.
 export function openReviewRequests(
   concept: Pick<Concept, "frontmatter">,
 ): ReviewRequest[] {
-  const last = lastRecord(concept);
-  return reviewRequests(concept).filter((r) => last === null || last <= r.at);
+  return reviewRequests(concept);
 }
