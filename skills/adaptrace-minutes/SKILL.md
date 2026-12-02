@@ -235,7 +235,7 @@ generated: { by: <エージェント>/<モデルのID>, at: <手順0で取得し
    2. `adaptrace supersede <古い判断> <新しい判断> --at <手順0で取得した日時> --format json` をもう一度実行し、変更の一覧が承認した内容と合っているかを確認する
    3. `adaptrace supersede <古い判断> <新しい判断> --at <手順0で取得した日時> --write` を実行する。自分でフロントマターを書き換えて置き換えをしない。手で付け替えると、付け替え漏れが起きるためである。書き込みが途中で失敗したら、原因を取り除いてから、同じコマンドをもう一度実行する
 6. `adaptrace impact <新しい判断> --format json` を実行する。`depth` が2以上の文書は、付け替えた文書を通じて、間接的に影響を受ける
-7. 一覧の `review`（To review）と `waiting`（Waiting for）の文書と、6の間接的に影響を受ける文書は、「5. 記録して報告する」で見直しの対象として報告する。`review` の文書は、見直しの依頼があるので、項目を削除するまで `stale` に出る。手順4で新しい判断の下でも変更が要らないとした文書も同じである。見直して項目を削除し、`verified` を記録すれば出なくなる。見直しと記録はskill `adaptrace-review` で進められる。`requests`（Change requests）は、変更要求の扱いを人が決めるよう報告する。`unreadable` の文書は、フロントマターを読めないので、古い判断を指しているかを確認できなかったと報告する。`blocking`（Already blocking）があれば、前回の実行が途中で失敗して付け替えた文書かを利用者に確認し、そうなら見直しの対象として報告する。前回の実行が途中で失敗していたら、`depends_on`、`derived_from`、`satisfies` で付け替え済みの文書は、`review` にも `blocking` にも出ない。`stale --format json` で、`by` が `adaptrace/supersede` で `because` が新しい判断の依頼を持つ文書を探し、依頼の日時とともに利用者に示して、同じく報告する
+7. 一覧の `review`（To review）と `waiting`（Waiting for）の文書と、6の間接的に影響を受ける文書は、「5. 記録して報告する」で見直しの対象として報告する。`review` の文書は、見直しの依頼があるので、項目を削除するまで `stale` に出る。手順4で新しい判断の下でも変更が要らないとした文書も同じである。見直して項目を削除し、`verified` を記録すれば出なくなる。見直しと記録はskill `adaptrace-review` で進められる。`requests`（Change requests）は、変更要求の扱いを人が決めるよう報告する。`unreadable` の文書は、フロントマターを読めないので、古い判断を指しているかを確認できなかったと報告する。`blocking`（Already blocking）があれば、前回の実行が途中で失敗して付け替えた文書かを利用者に確認し、そうなら見直しの対象として報告する。前回の実行が途中で失敗していたら、`depends_on`、`derived_from`、`satisfies` で付け替え済みの文書は、`review` にも `blocking` にも出ない。`stale --format json` で、`by` が `adaptrace/supersede` で `because` が新しい判断の依頼を持つ文書を探し（`because` は先頭の `/` を除いて比べる）、依頼の日時とともに利用者に示して、同じく報告する
 
 ### 中止の記録
 
