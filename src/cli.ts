@@ -226,8 +226,9 @@ Options:
                       written without --write (extract and meeting), nor drafts
                       that would have errors
   --all               assess: also dependents that are not older than <document>
-  --by <actor>        assess, extract, meeting, new: by of created, modified and generated
-                      (or verified) for proposals (default adaptrace/<version>)
+  --by <actor>        extract, meeting, new: by of created, modified and generated
+                      assess: by of modified, and of generated or verified
+                      (default adaptrace/<version>)
                       supersede: by of modified, and generated.by of the new document when
                       it has none
   --at <datetime>     supersede: generated.at of the new document and modified.at of each one

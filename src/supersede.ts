@@ -8,6 +8,7 @@ import {
 import { conceptAt, dependencyTargets } from "./graph";
 import { contentDate, openReviewRequests } from "./history";
 import { resolvePath } from "./links";
+import { DATETIME } from "./schema";
 
 // The keys moved from the old document to the new one in the documents
 // that point at it (ADR-053). supersedes is the record of earlier
@@ -229,17 +230,20 @@ export function planSupersede(
   // Every document written gets this modified (ADR-063), or keeps its own
   // when that is later: an --at in the past does not move it back.
   const modified = { by: stamp.by, at };
+  // A later modified stays whole: who changed it then, and when. Only a
+  // full datetime with an offset is read, as stale reads dates.
   const modifiedFor = (fm: Record<string, unknown>) => {
     const m = fm.modified as Record<string, unknown> | null | undefined;
-    const was =
-      m !== null && typeof m === "object" && typeof m.at === "string"
-        ? new Date(m.at).getTime()
-        : Number.NaN;
-    return Number.isNaN(was) ||
-      !/^\d{4}-\d{2}-\d{2}T/.test(String(m?.at)) ||
-      was <= new Date(at).getTime()
-      ? modified
-      : { ...modified, at: String(m?.at) };
+    const later =
+      m !== null &&
+      typeof m === "object" &&
+      !Array.isArray(m) &&
+      typeof m.by === "string" &&
+      m.by.trim() !== "" &&
+      typeof m.at === "string" &&
+      DATETIME.test(m.at) &&
+      new Date(m.at).getTime() > new Date(at).getTime();
+    return later ? { by: String(m.by), at: String(m.at) } : modified;
   };
   const changes: SupersedeChange[] = [];
   const review: string[] = [];

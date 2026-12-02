@@ -199,6 +199,15 @@ test("propose_update with review sets verified and modified, and may fix the wor
     expect(worded.content).toContain(GEN);
     expect(worded.content).toMatch(/\nverified: /);
     expect(worded.content).not.toContain("review_requested");
+    // An empty body is no wording fix: it would erase the document.
+    for (const empty of ["", "  \n"]) {
+      const erased = await update({
+        path: "tasks/a.md",
+        review: true,
+        body: empty,
+      });
+      expect(erased.isError).toBe(true);
+    }
     // Still not other keys.
     const state = await update({
       path: "tasks/a.md",
@@ -371,9 +380,8 @@ test("supersede --at in the past does not move a later modified back", async () 
     ]);
     const old = await Bun.file(join(dir, "decisions/old.md")).text();
     expect(old).toContain("status: deprecated");
-    expect(old).toMatch(
-      /\nmodified: \{ by: [^,]+, at: 2026-11-20T10:00:00\+09:00 \}\n/,
-    );
+    // The later modified stays whole: who changed it then, and when.
+    expect(old).toContain(`\nmodified: ${later}\n`);
     const added = await Bun.file(join(dir, "decisions/new.md")).text();
     expect(added).toMatch(
       /\nmodified: \{ by: [^,]+, at: 2026-11-05T10:00:00\+09:00 \}\n/,

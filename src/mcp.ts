@@ -754,6 +754,12 @@ export function createServer(options: McpOptions): McpServer {
             "review records a review that needed no change of meaning: set or unset nothing but review_requested (a body that only fixes the wording may go with it)",
           );
         }
+        // A wording fix keeps the text: an empty body would erase it.
+        if (body !== undefined && body.trim() === "") {
+          return fail(
+            "an empty body is no wording fix; leave out body to record the review, or edit without review: true",
+          );
+        }
         let settleSet: Record<string, unknown> = {};
         let settleUnset: string[] = [];
         const settling = settleRequests(
@@ -845,7 +851,9 @@ export function createServer(options: McpOptions): McpServer {
         return fail(
           resources
             ? "resources records the files' sha256 along with an edit; to record them without one, use review: true"
-            : "nothing to change: created, modified, generated and timestamp are set by Adaptrace; give the keys or the body to change",
+            : settling.kept !== undefined
+              ? "keeping every review request changes nothing: remove the requests a review settles, with review: true when nothing else changes"
+              : "nothing to change: created, modified, generated and timestamp are set by Adaptrace (fix a malformed created or modified by hand); give the keys or the body to change",
         );
       }
       // With resources: hash the files as the edit leaves the frontmatter,

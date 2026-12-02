@@ -293,7 +293,10 @@ export async function assess(
       judgment = parsed.judgment;
     }
     const body =
-      judgment.verdict !== "none" && typeof judgment.body === "string"
+      judgment.verdict !== "none" &&
+      typeof judgment.body === "string" &&
+      // An empty body is no new text: it would erase the document.
+      judgment.body.trim() !== ""
         ? withoutFrontmatter(judgment.body)
         : undefined;
     const reviewed = judgment.verdict === "none" || body !== undefined;
