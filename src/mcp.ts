@@ -765,10 +765,11 @@ export function createServer(options: McpOptions): McpServer {
         );
         if ("error" in settling) return fail(settling.error);
         const current = concept?.frontmatter.review_requested;
-        // A key left with no value (null) goes too.
+        // A key left with no value (null) or an empty list goes too.
         const removes =
           settling.kept !== undefined &&
           (current === null ||
+            (settling.kept.length === 0 && current !== undefined) ||
             settling.kept.length !==
               (Array.isArray(current) ? current.length : 0));
         if (settling.kept !== undefined && removes) {
@@ -812,8 +813,11 @@ export function createServer(options: McpOptions): McpServer {
       if (settling.kept !== undefined) {
         const current = concept?.frontmatter.review_requested;
         const count = Array.isArray(current) ? current.length : 0;
-        // A key left with no value (null) goes too.
-        settles = current === null || settling.kept.length !== count;
+        // A key left with no value (null) or an empty list goes too.
+        settles =
+          current === null ||
+          (settling.kept.length === 0 && current !== undefined) ||
+          settling.kept.length !== count;
         set = { ...(set ?? {}) };
         delete set.review_requested;
         unset = (unset ?? []).filter((k) => k !== "review_requested");

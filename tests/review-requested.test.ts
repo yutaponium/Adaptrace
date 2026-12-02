@@ -830,25 +830,29 @@ test("propose_update refuses to settle requests under a quoted key", async () =>
   }
 });
 
-test("propose_update removes a review_requested left with no value", async () => {
+test("propose_update removes a review_requested left with no value or empty", async () => {
   const { createServer } = await import("../src/mcp");
   const { Client } = await import("@modelcontextprotocol/sdk/client/index.js");
   const { InMemoryTransport } = await import(
     "@modelcontextprotocol/sdk/inMemory.js"
   );
-  const dir = await bundle({ "tasks/n.md": DOC(`${GEN}review_requested:\n`) });
+  const dir = await bundle({
+    "tasks/n.md": DOC(`${GEN}review_requested:\n`),
+    "tasks/e.md": DOC(`${GEN}review_requested: []\n`),
+  });
   try {
     const server = createServer({ bundle: dir, backlog: join(dir, "backlog") });
     const client = new Client({ name: "test", version: "0" });
     const [x, y] = InMemoryTransport.createLinkedPair();
     await Promise.all([server.connect(x), client.connect(y)]);
-    for (const args of [
-      { review: true, unset: ["review_requested"] },
-      { unset: ["review_requested"], set: { title: "B" } },
-    ]) {
+    for (const [path, args] of [
+      ["tasks/n.md", { review: true, unset: ["review_requested"] }],
+      ["tasks/n.md", { unset: ["review_requested"], set: { title: "B" } }],
+      ["tasks/e.md", { review: true, unset: ["review_requested"] }],
+    ] as const) {
       const r = (await client.callTool({
         name: "propose_update",
-        arguments: { path: "tasks/n.md", ...args },
+        arguments: { path, ...args },
       })) as { content: { text: string }[]; isError?: boolean };
       expect(r.isError).not.toBe(true);
       expect(JSON.parse(r.content[0]?.text ?? "{}").content).not.toContain(
