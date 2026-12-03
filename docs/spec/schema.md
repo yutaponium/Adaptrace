@@ -89,6 +89,7 @@ Adaptraceのバンドルは、[OKF 0.2](https://github.com/GoogleCloudPlatform/k
 
 - `stale-generated-skipped`：文書ではなく、cloneの状態についての警告だからです
 - `missing-content-hash`：移行の期間は、ハッシュのない文書もgitで調べるからです（[ADR-064](../../.adaptrace/decisions/adr-064-content-hash.md)）
+- `unknown-hash-method`：新しいバージョンが書いた記録で、gitで調べるからです
 - `log.md` の `broken-link`：どの階層の `log.md` でも除きます。記録である `log.md` の古い項目が、後で削除した文書を指すことがあるからです（[ADR-057](../../.adaptrace/decisions/adr-057-validate-strict.md)）
 - `occurred_at` の `missing-recommended`：会議ややり取りの時刻が分からないことがあり、推測した時刻を書くよりよいからです（[ADR-059](../../.adaptrace/decisions/adr-059-occurred-at-warning.md)）
 - 日付だけの `occurred_at` の `invalid-datetime`：同じ理由です。時刻が分からなければ、日付だけを残してよいとしているからです（[ADR-052](../../.adaptrace/decisions/adr-052-meeting-keys.md)、[ADR-062](../../.adaptrace/decisions/adr-062-occurred-at-date-only.md)）
@@ -124,7 +125,8 @@ Adaptraceのバンドルは、[OKF 0.2](https://github.com/GoogleCloudPlatform/k
 | warning | `invalid-review-requested` | `review_requested` がリストでない。または、空でない `by` か、UTCオフセット付きの `at` がない項目や、`/` で始まらない `because` がある。`because` は省略するか `null` にしてもよい。`because` の文書が今ないことは警告しない（[ADR-065](../../.adaptrace/decisions/adr-065-review-requested.md)） |
 | warning | `stale-generated` | 内容（本文、`title`、依存関係のキー、`sources`）を変えたのに、`generated` も `verified` も変えていない（下の「更新漏れの検出」）。CLIとMCPの `validate` だけが調べる。最新の記録に `sha256` があればハッシュで、なければgitのリポジトリで調べる |
 | warning | `missing-recommended` | 型の推奨キーがない（下の「推奨キー」）。`--strict` のときだけ調べる |
-| warning | `invalid-content-hash` | `generated`、`verified`、`review_requested` の項目の `sha256` が、`frontmatter` と `body` の2つのキーを持つマッピングでない。または、値が `v1:` と小文字の16進数64桁でない。このバージョンが知らない方式（`v2:` など）も示す。その記録は、gitで調べる（下の「内容のハッシュ」） |
+| warning | `invalid-content-hash` | `generated`、`verified`、`review_requested` の項目の `sha256` が、`frontmatter` と `body` の2つのキーを持つマッピングでない。または、値が `v1:` と小文字の16進数64桁でない（下の「内容のハッシュ」） |
+| warning | `unknown-hash-method` | 記録の `sha256` が、このバージョンが知らない方式（`v2:` など）。その記録は、gitで調べる。`--strict` でも終了コードを変えない |
 | warning | `missing-content-hash` | `--strict` のときだけ。最新の記録（`generated` と `verified` の項目のうち、`at` が最も新しいもの）に `sha256` がない。この文書は、gitで更新漏れを調べる。`adaptrace stamp --backfill` で追加できる。`--strict` でも終了コードを変えない |
 | warning | `stale-generated-skipped` | 浅いcloneなので、`stale-generated` を調べなかった。または、gitが比べられなかった文書がある |
 
@@ -296,11 +298,13 @@ generated: { by: human:alice, at: 2026-12-01T10:00:00+09:00, sha256: { frontmatt
 ```
 
 - フロントマター側と本文側の2つの値を持ちます。各値は、正規化の方式の名前、`:`、SHA-256の小文字の16進数64桁です。方式を変えるときは新しい名前（`v2`）を加え、既存の記録は記録した方式で調べます
-- 計算は、`generated` を進めるかの判定（上の「内容の変更」）と同じ規則です。`state` などだけを変えても、ハッシュは変わりません。文書を移動しても変わりません
+- 計算は、`generated` を進めるかの判定（上の「内容の変更」）と同じ規則です。`state` などだけを変えても、ハッシュは変わりません。文書を移動しても、依存関係がバンドル絶対パスなら変わりません。相対パスの依存関係は移動した先から解決するので、階層が変わると指す文書が変わり、ハッシュも変わります
 - `v1` のフロントマター側
   - 対象は、`title`、依存関係のキー、`sources` です。`sources` の各項目の `sha256` は除きます
-  - YAML 1.2のコアスキーマで解析した値を使います。対象のキーを名前の順に並べたJSONにし、UTF-8でハッシュを取ります。キーがないことと `null` は、どちらも `null` です。キーの中のマッピングも、キーの名前の順に並べます
-  - 依存関係のキーは、文書のパスから解決したバンドル絶対パス（`.md` なし）の集合にします。重複を除き、UTF-16のコード単位の順に並べます。1つの値とリスト、相対パスと絶対パスは同じに扱います。パスでない値は、書かれたとおりに使います
+  - YAML 1.2のコアスキーマで解析した値を使います。対象のキーを名前の順に並べ、空白のないJSONにします。文字はエスケープせず、UTF-8でハッシュを取ります。`title` と `sources` は、キーがないことと `null` を、どちらも `null` にします。キーの中のマッピングも、キーの名前の順に並べます
+  - 依存関係のキーは、文書のパスから解決したバンドル絶対パス（`.md` なし）のリストにします。重複を除き、UTF-16のコード単位の順に並べます。1つの値とリスト、相対パスと絶対パスは同じに扱います。キーがないこと、`null`、空のリストは、どれも空のリスト（`[]`）です。パスでない値は、書かれたとおりに使います
+  - 例：`title: 仕様`、`a.md` の `depends_on: [b.md]` は、`{"blocks":[],"changes":[],"depends_on":["/b"],"derived_from":[],"satisfies":[],"sources":null,"supersedes":[],"title":"仕様"}` になります
+  - `v1` の対象のキーは、この8つに固定します。内容のキーを増やすときは、新しい方式にします
 - `v1` の本文側
   - 先頭のBOMを除き、改行をLFにそろえます。本文の先頭の空行と、末尾の空白と空行を除きます。UTF-8でハッシュを取ります
   - 行末の空白は除きません。Markdownでは、行末の2つの空白が改行の意味を持つためです。Unicodeの正規化もしません
@@ -315,10 +319,10 @@ generated: { by: human:alice, at: 2026-12-01T10:00:00+09:00, sha256: { frontmatt
 ```bash
 adaptrace stamp decisions/adr-0002-ses.md --by human:sato             # 内容を変えた：generated
 adaptrace stamp decisions/adr-0002-ses.md --by human:sato --verified  # 言い回しだけ：verified
-adaptrace stamp --backfill                                            # 移行：ハッシュの追加
+adaptrace stamp --backfill [bundle]                                   # 移行：ハッシュの追加
 ```
 
-- 文書を指定すると、`generated` を書きます。`--verified` では、`verified` に項目を追加します。どちらも、今の内容の `sha256` を持ちます。`modified` も書きます。古い `timestamp` は、`generated` を書くときに削除します
+- 文書を指定すると、`generated` を書きます。今の `generated` のほかの項目は残します。書き直すとフロントマターのコメントが消えるときは、使い方の誤りにします。`--verified` では、`verified` に項目を追加します。どちらも、今の内容の `sha256` を持ちます。`modified` も書きます。古い `timestamp` は、`generated` を書くときに削除します
 - `--by` は必須です。内容を変えた人か、見直した人です。空の値は使い方の誤りです。日時は `--at` で指定できます。指定がなければ今の日時をUTCで書きます。`--at` の決まりは `supersede` と同じです。文書の最新の記録か `modified` より前の日時は、使い方の誤りです。その記録は最新にならず、`modified` も戻るためです
 - 見直しの依頼（`review_requested`）は変えません。依頼を済ませるときは、項目を削除します（下の「見直しの依頼」）
 - `validate` のエラーがある文書には書きません

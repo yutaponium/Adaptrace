@@ -106,8 +106,21 @@ export function planStamp(
         };
       }
     } else {
-      // A new generated replaces the one there, and the legacy timestamp.
-      text = editFrontmatter(before, { generated: record }, ["timestamp"]);
+      // A new generated takes the place of the one there, keeping its
+      // other items (as supersede does), and of the legacy timestamp.
+      const g = parsed.ok ? parsed.frontmatter?.generated : undefined;
+      const kept =
+        g !== null && typeof g === "object" && !Array.isArray(g)
+          ? (g as Record<string, unknown>)
+          : {};
+      text = editFrontmatter(before, { generated: { ...kept, ...record } }, [
+        "timestamp",
+      ]);
+      if (comments(text) < comments(before)) {
+        return {
+          error: `${path}: writing generated would remove a comment in the frontmatter; edit it by hand`,
+        };
+      }
     }
     changes.push({
       path,

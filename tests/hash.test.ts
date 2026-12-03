@@ -219,7 +219,7 @@ test("validate warns about a malformed sha256 and, with --strict, a record witho
   issues = validateAll(await loadBundle(dir));
   expect(
     issues.find(
-      (i) => i.file === "tasks/sender.md" && i.code === "invalid-content-hash",
+      (i) => i.file === "tasks/sender.md" && i.code === "unknown-hash-method",
     )?.message,
   ).toContain("a method this version does not know");
   // --strict lists the records without a hash, but does not fail on them.
@@ -672,4 +672,31 @@ test("stamp --backfill skips a document with a review request without a hash", a
   expect(await read(dir, "u.md")).toContain(
     "modified: { by: human:sato, at: 2026-12-01T10:00:00+09:00 }",
   );
+});
+
+// v1 is a format: these values must never change. A change of contentOf,
+// bodyText, the dependency keys or path resolution that alters them needs
+// a new method (v2) instead.
+test("v1 golden values", () => {
+  expect(
+    contentHash(
+      {
+        title: "仕様",
+        depends_on: ["../b.md", "/c.md"],
+        derived_from: null,
+        sources: [{ title: "RFP", resource: "r.pdf", sha256: "x" }],
+        state: "done",
+      },
+      "\n\n# 仕様\n\nline  \nend\n\n",
+      "x/a.md",
+    ),
+  ).toEqual({
+    // {"blocks":[],"changes":[],"depends_on":["/b","/c"],"derived_from":[],
+    // "satisfies":[],"sources":[{"resource":"r.pdf","title":"RFP"}],
+    // "supersedes":[],"title":"仕様"}
+    frontmatter:
+      "v1:45c7ebaa65260bc4ad3ce74709f2f1abc9a34b7f47b313ab16def83f0ed578e0",
+    // "# 仕様\n\nline  \nend"
+    body: "v1:2d3ace01fc9ab554934c7bcd56d067b5047bd9e2aecd03ebc7649cde20038249",
+  });
 });

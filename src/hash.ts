@@ -11,7 +11,21 @@ import {
   type Frontmatter,
   parseDocument,
 } from "./frontmatter";
-import { bodyText, CONTENT_KEYS, contentOf } from "./stamps";
+import { bodyText, contentOf } from "./stamps";
+
+// The keys v1 covers, pinned: a key added to the content later goes into
+// a new method, so the v1 values recorded stay valid. Their rule is
+// contentOf's, and the body's is bodyText's; a golden test keeps both.
+const V1_KEYS = [
+  "title",
+  "depends_on",
+  "derived_from",
+  "satisfies",
+  "blocks",
+  "supersedes",
+  "changes",
+  "sources",
+] as const;
 
 // The normalization written before each value. Another one is added as v2,
 // and a record is checked by the method it names, so changing the rule
@@ -42,7 +56,7 @@ export function contentHash(
   path: string,
 ): ContentHash {
   return {
-    frontmatter: `${HASH_METHOD}:${sha256(contentOf(frontmatter, path, CONTENT_KEYS))}`,
+    frontmatter: `${HASH_METHOD}:${sha256(contentOf(frontmatter, path, V1_KEYS))}`,
     body: `${HASH_METHOD}:${sha256(bodyText(body))}`,
   };
 }

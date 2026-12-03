@@ -686,6 +686,8 @@ export function failsStrict(issue: Issue): boolean {
   if (issue.code === "stale-generated-skipped") return false;
   // Not while git checks these documents (ADR-064).
   if (issue.code === "missing-content-hash") return false;
+  // A method a later version wrote: git checks it here.
+  if (issue.code === "unknown-hash-method") return false;
   if (
     issue.code === "missing-recommended" &&
     issue.message.startsWith("no 'occurred_at':")

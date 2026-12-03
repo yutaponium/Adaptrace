@@ -225,7 +225,7 @@ function checkConcept(concept: Concept, issues: Issue[]) {
     if (r.kind === "invalid" || r.kind === "unknown-method") {
       hashWarned.add(key);
       at(
-        "invalid-content-hash",
+        r.kind === "invalid" ? "invalid-content-hash" : "unknown-hash-method",
         "warning",
         key,
         r.kind === "invalid"

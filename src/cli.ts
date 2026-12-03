@@ -171,7 +171,8 @@ Commands:
   stamp <document>... Record that the content was changed (generated) or, with --verified,
                       reviewed with no change of meaning, with the hash of the content as it
                       is now; modified too (shows the changes; --write applies them)
-  stamp --backfill    Add the hash of the content to the latest record of each document
+  stamp --backfill [bundle]
+                      Add the hash of the content to the latest record of each document
                       without one, where git shows the content did not change after it
                       (shows the changes; --write applies them)
   mcp [bundle]        Run an MCP server over stdio for AI agents (read and propose only)
@@ -1559,9 +1560,16 @@ export async function run(args: string[]): Promise<number> {
       const format = pickFormat(values.format, ["text", "json"]);
       const backfill = values.backfill ?? false;
       const docs = dir === undefined ? [] : [dir, ...rest];
-      if (backfill && docs.length > 0) {
-        throw new UsageError("stamp --backfill takes no document");
+      // With --backfill, the one positional is the bundle, as validate's.
+      if (
+        backfill &&
+        (docs.length > 1 || (docs.length === 1 && values.bundle !== undefined))
+      ) {
+        throw new UsageError(
+          "stamp --backfill takes the bundle as [bundle] or --bundle, and no document",
+        );
       }
+      const stampRoot = backfill && docs.length === 1 ? dir : bundleDir;
       if (backfill && values.verified) {
         throw new UsageError("give --backfill or --verified, not both");
       }
@@ -1575,7 +1583,7 @@ export async function run(args: string[]): Promise<number> {
         );
       }
       const at = atOption(values.at);
-      const bundle = await openBundle(bundleDir);
+      const bundle = await openBundle(stampRoot);
       const read = (p: string) => {
         try {
           return readFileSync(join(bundle.root, p), "utf8");
