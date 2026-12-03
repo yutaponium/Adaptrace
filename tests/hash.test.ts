@@ -700,3 +700,53 @@ test("v1 golden values", () => {
     body: "v1:2d3ace01fc9ab554934c7bcd56d067b5047bd9e2aecd03ebc7649cde20038249",
   });
 });
+
+test("a later method with other sides is an unknown method, not an invalid hash", () => {
+  expect(
+    recordHash({
+      sha256: { frontmatter: "v2:a", body: "v2:b", meta: "v2:c" },
+    }).kind,
+  ).toBe("unknown-method");
+});
+
+test("stamp counts only real comments, and names a date in the future", async () => {
+  const dir = await copy();
+  const path = join(dir, "tasks/sender.md");
+  const text = await readFile(path, "utf8");
+  await writeFile(
+    path,
+    text.replace(
+      "generated: { by: human:sato, at: 2026-11-05T10:00:00+09:00 }",
+      'generated: { by: "ci#42", at: 2026-11-05T10:00:00+09:00 }',
+    ),
+  );
+  const io = capture();
+  expect(
+    await run([
+      "stamp",
+      "tasks/sender.md",
+      "--by",
+      "human:ito",
+      "--bundle",
+      dir,
+    ]),
+  ).toBe(0);
+  await writeFile(
+    path,
+    text.replace(
+      "generated: { by: human:sato, at: 2026-11-05T10:00:00+09:00 }",
+      "generated: { by: human:sato, at: 2099-01-01T00:00:00Z }",
+    ),
+  );
+  expect(
+    await run([
+      "stamp",
+      "tasks/sender.md",
+      "--by",
+      "human:ito",
+      "--bundle",
+      dir,
+    ]),
+  ).toBe(2);
+  expect(io.err()).toContain("in the future; fix that date by hand first");
+});

@@ -12,15 +12,16 @@ import { DATETIME } from "./schema";
 import { type Stamp, withModified } from "./stamps";
 import { validate } from "./validate";
 
-// The number of "#" in a document's frontmatter: a comment removed by a
-// rewrite shows as fewer (a hash has none).
+// The YAML comments in a document's frontmatter: a "#" at the start of a
+// line or after a space, outside quotes. A rewrite that removes one shows
+// as fewer.
 function comments(text: string): number {
   const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
   const end = lines.findIndex((l, i) => i > 0 && /^---[ \t]*$/.test(l));
   return lines
     .slice(1, end === -1 ? lines.length : end)
-    .join("\n")
-    .split("#").length;
+    .map((l) => l.replace(/"(?:[^"\\]|\\.)*"|'(?:[^']|'')*'/g, '""'))
+    .filter((l) => /(^|\s)#/.test(l)).length;
 }
 
 export interface StampChange {
@@ -87,6 +88,13 @@ export function planStamp(
           .map((v) => new Date(v).getTime()),
         Number.NEGATIVE_INFINITY,
       );
+      // A date ahead of the clock cannot be passed: --at must not be in
+      // the future, so the date itself is fixed first.
+      if (latest > Date.now() + 10 * 60 * 1000) {
+        return {
+          error: `${path} has a record or modified in the future; fix that date by hand first`,
+        };
+      }
       if (new Date(stamp.at).getTime() < latest) {
         return {
           error: `${path} has a record or modified later than ${stamp.at}; give a later --at`,

@@ -92,6 +92,16 @@ export function recordHash(entry: unknown): RecordHash {
     return { kind: "invalid" };
   }
   const v = value as Record<string, unknown>;
+  // A method named on every side, not v1: a later version's record, read
+  // by its method, whatever sides it has.
+  const named = Object.values(v);
+  if (
+    named.length > 0 &&
+    named.every((s) => typeof s === "string" && ANY_METHOD.test(s)) &&
+    named.some((s) => !(s as string).startsWith("v1:"))
+  ) {
+    return { kind: "unknown-method" };
+  }
   const keys = Object.keys(v).sort();
   if (keys.join(",") !== "body,frontmatter") return { kind: "invalid" };
   const sides = [v.frontmatter, v.body];
