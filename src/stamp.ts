@@ -52,7 +52,7 @@ export function planStamp(
   paths: string[],
   read: (path: string) => string,
   stamp: Stamp,
-  options: { verified?: boolean } = {},
+  options: { verified?: boolean; given?: boolean } = {},
 ): StampPlan | { error: string } {
   const broken = withErrors(bundle, paths);
   if (broken.length > 0) {
@@ -67,6 +67,9 @@ export function planStamp(
     // would not be the latest, so it would settle nothing, and modified
     // would go back.
     const parsed = parseDocument(before);
+    // Without --at: one second after a record a little ahead (another
+    // writer moved it there, or a clock ahead), as the other writers do.
+    let docStamp = stamp;
     if (parsed.ok && parsed.frontmatter !== null) {
       const fm = parsed.frontmatter;
       const latest = Math.max(
@@ -109,13 +112,23 @@ export function planStamp(
           };
         }
       }
-      if (new Date(stamp.at).getTime() < latest) {
+      if (
+        !options.given &&
+        latest >= new Date(stamp.at).getTime() &&
+        Number.isFinite(latest)
+      ) {
+        docStamp = {
+          ...stamp,
+          at: new Date(latest + 1000).toISOString().replace(/\.\d{3}Z$/, "Z"),
+        };
+      }
+      if (new Date(docStamp.at).getTime() < latest) {
         return {
           error: `${path} has a record or modified later than ${stamp.at}; give a later --at`,
         };
       }
     }
-    const record = textHashedStamp({ ...stamp }, before, path);
+    const record = textHashedStamp({ ...docStamp }, before, path);
     if (!("sha256" in record)) {
       return { error: `${path} cannot be read; fix its frontmatter first` };
     }
@@ -164,7 +177,7 @@ export function planStamp(
     changes.push({
       path,
       before,
-      text: withModified(text, stamp),
+      text: withModified(text, docStamp),
       record: options.verified ? "verified" : "generated",
     });
   }

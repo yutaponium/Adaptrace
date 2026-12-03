@@ -269,6 +269,23 @@ export function planSupersede(
       at = current;
     }
   }
+  // Nor before a verified a little ahead (another writer moved it there):
+  // its time, as for generated above.
+  if (!stamp.given) {
+    for (const e of latestRecords(newDoc.frontmatter)) {
+      const v =
+        e !== null && typeof e === "object"
+          ? (e as Record<string, unknown>).at
+          : e;
+      if (
+        typeof v === "string" &&
+        new Date(v).getTime() > new Date(at).getTime() &&
+        new Date(v).getTime() <= Date.now() + CLOCK_AHEAD_MS
+      ) {
+        at = v;
+      }
+    }
+  }
   if (
     typeof current === "string" &&
     new Date(at).getTime() < new Date(current).getTime()

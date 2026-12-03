@@ -246,7 +246,7 @@ The features that write set the datetimes as follows.
 
 A document whose latest record has a `sha256` is checked by the hash, without git ([ADR-064](../../.adaptrace/decisions/adr-064-content-hash.md), [ADR-070](../../.adaptrace/decisions/adr-070-content-hash-split.md)).
 
-- The latest record is the entry of `generated` and `verified` with the latest `at`. When several entries share it, matching any of them is enough
+- The latest record is the entry of `generated` and `verified` with the latest `at`. When several entries share it, matching any of them is enough. But when one of them has no `sha256` that can be read, a document that does not match is checked with git
 - When the hash of the content now is the `sha256` of the latest record, there is no warning
 - When it differs but is the `sha256` of an entry of `review_requested`, there is no warning either: nobody changed the content after Adaptrace rewrote it. A request is used by its value, not its date
 - When it matches neither, `stale-generated` is shown, with the side that changed (`frontmatter` or `body`), compared with the latest record or request that differs on the fewest sides

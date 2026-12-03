@@ -946,3 +946,28 @@ test("stamp records generated after a wrong --verified", async () => {
     ]),
   ).toBe(0);
 });
+
+test("stamp without --at follows a record a second ahead", async () => {
+  const dir = await copy();
+  capture();
+  const path = join(dir, "tasks/sender.md");
+  const ahead = new Date(Date.now() + 1000)
+    .toISOString()
+    .replace(/\.\d{3}Z$/, "Z");
+  const text = await readFile(path, "utf8");
+  await writeFile(
+    path,
+    `${text.replace(/^generated: .*$/m, `generated: { by: human:sato, at: ${ahead} }`)}\nMore.\n`,
+  );
+  expect(
+    await run([
+      "stamp",
+      "tasks/sender.md",
+      "--by",
+      "human:ito",
+      "--bundle",
+      dir,
+      "--write",
+    ]),
+  ).toBe(0);
+});

@@ -115,7 +115,8 @@ Commands:
   init [bundle]       Create a bundle (index.md, log.md, a folder per type); never overwrites
   validate [bundle]   Check OKF conformance and dependencies (default bundle: ${DEFAULT_BUNDLE}),
                       and dates: documents without generated, content changed without a
-                      new generated or verified (in git); --strict also checks the
+                      new generated or verified (by the hash in the record, or
+                      in git for a record without one); --strict also checks the
                       recommended keys of each type and fails on warnings
   migrate-dates [bundle]
                       Once, for a bundle dated by git: write each undated document's last
@@ -254,7 +255,8 @@ Options:
   --timeout <sec>     assess, extract, estimate, conflicts, meeting: time limit for each --llm call
                       (default 300)
   --bundle <dir>      The bundle directory (default ${DEFAULT_BUNDLE}). For
-                      validate, graph, stale and health it can also be given as [bundle]
+                      validate, graph, stale, health and stamp --backfill it can also
+                      be given as [bundle]
   -h, --help          Show this help
   -v, --version       Show the version`;
 
@@ -1611,7 +1613,10 @@ export async function run(args: string[]): Promise<number> {
             }),
             read,
             { by, at },
-            { verified: values.verified ?? false },
+            {
+              verified: values.verified ?? false,
+              given: values.at !== undefined,
+            },
           );
       if ("error" in plan) throw new UsageError(plan.error);
       const set = proposeFiles(bundle, plan.changes);
