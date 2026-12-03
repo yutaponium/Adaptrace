@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import { posix } from "node:path";
 import type { Bundle, Concept } from "./bundle";
+import { notBeforeLatest } from "./drift";
 import {
   type Frontmatter,
   parseDocument,
@@ -533,6 +534,8 @@ function adaptraceFrontmatter(
     delete fm.timestamp;
     return fm;
   }
+  // Among the latest records, if one is later than now (ADR-064).
+  const recordStamp = notBeforeLatest(stamp, fm);
   const content =
     write.kind === "import" &&
     (write.bodyChanged || contentKeysChanged(base, fm, conceptPath));
@@ -541,13 +544,13 @@ function adaptraceFrontmatter(
   if ("modified" in fm || !("generated" in fm)) {
     fm.modified = stamp;
     if (content) {
-      fm.generated = hashedStamp(stamp, fm, write.body, conceptPath);
+      fm.generated = hashedStamp(recordStamp, fm, write.body, conceptPath);
       delete fm.timestamp;
     }
     return fm;
   }
   if (content) {
-    fm.generated = hashedStamp(stamp, fm, write.body, conceptPath);
+    fm.generated = hashedStamp(recordStamp, fm, write.body, conceptPath);
     delete fm.timestamp;
   }
   const placed: Frontmatter = {};

@@ -848,3 +848,27 @@ test("stamp records generated after supersede's rewrite, and reads only the fron
     ]),
   ).toBe(0);
 });
+
+test("a new record is not earlier than a later record (a later --at)", async () => {
+  const dir = await copy();
+  capture();
+  const soon = new Date(Date.now() + 5 * 60 * 1000)
+    .toISOString()
+    .replace(/\.\d+Z$/, "Z");
+  await run([
+    "stamp",
+    "tasks/sender.md",
+    "--verified",
+    "--by",
+    "human:ito",
+    "--at",
+    soon,
+    "--bundle",
+    dir,
+    "--write",
+  ]);
+  const path = join(dir, "tasks/sender.md");
+  const { notBeforeLatest } = await import("../src/drift");
+  const now = { by: "x", at: new Date().toISOString() };
+  expect(notBeforeLatest(now, await readFile(path, "utf8")).at).toBe(soon);
+});

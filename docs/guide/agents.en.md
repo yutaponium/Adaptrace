@@ -254,4 +254,4 @@ jobs:
       - run: adaptrace validate .adaptrace --strict
 ```
 
-With `--strict`, a document whose content (the body, `title`, a dependency key, `sources`) changed without a new `generated` (`stale-generated`) also fails. A document whose record has no hash (`sha256`) is checked with the git history, so the whole history is fetched (`fetch-depth: 0`). When every record has a hash, the history is not needed.
+With `--strict`, a document whose content (the body, `title`, a dependency key, `sources`) changed without a new `generated` (`stale-generated`) also fails. A document whose record has no hash (`sha256`) is checked with the git history, so the whole history is fetched (`fetch-depth: 0`). When every record and review request has a hash, the history is not needed. A document with a review request without a hash is checked with git; without the history it gets `stale-generated-skipped`, and a missed update goes unnoticed.

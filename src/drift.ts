@@ -363,6 +363,34 @@ export function latestRecords(fm: Frontmatter): unknown[] {
   return dated.filter((e) => e.at === latest).map((e) => e.entry);
 }
 
+// `stamp` for a new record of a document: at its latest record's `at` when
+// that is later (a record given a later --at, or a clock ahead elsewhere),
+// so the new record is among the latest and its hash is the one compared.
+export function notBeforeLatest<T extends { at: string }>(
+  stamp: T,
+  doc: Frontmatter | string | null,
+): T {
+  const fm =
+    typeof doc === "string"
+      ? (() => {
+          const p = parseDocument(doc);
+          return p.ok ? p.frontmatter : null;
+        })()
+      : doc;
+  if (fm === null) return stamp;
+  const at = latestRecords(fm)
+    .map((e) =>
+      e !== null && typeof e === "object"
+        ? (e as Record<string, unknown>).at
+        : e,
+    )
+    .find((v): v is string => typeof v === "string" && DATETIME.test(v));
+  return at !== undefined &&
+    new Date(at).getTime() > new Date(stamp.at).getTime()
+    ? { ...stamp, at }
+    : stamp;
+}
+
 // The hash check of one document (ADR-064, ADR-070). Null when the hash
 // cannot settle it and the git check is used: no latest record has a hash
 // this version reads, or the content differs from it while a review

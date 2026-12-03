@@ -20,7 +20,7 @@ import {
   SETTLED_STATES,
 } from "./conflicts";
 import { coverage, DONE_STATES, isWorkType } from "./coverage";
-import { validateAll } from "./drift";
+import { notBeforeLatest, validateAll } from "./drift";
 import { estimate, estimateContext } from "./estimate";
 import { extractContext } from "./extract";
 import {
@@ -800,7 +800,7 @@ export function createServer(options: McpOptions): McpServer {
         // With the hash of the content it reviewed (ADR-064).
         const reviewed = addVerified(
           worded,
-          textHashedStamp(stamp, worded, found),
+          textHashedStamp(notBeforeLatest(stamp, before), worded, found),
         );
         if (reviewed === null) {
           return fail(
@@ -926,7 +926,13 @@ export function createServer(options: McpOptions): McpServer {
         changed
           ? editFrontmatter(
               rewritten,
-              { generated: textHashedStamp(stamp, rewritten, found) },
+              {
+                generated: textHashedStamp(
+                  notBeforeLatest(stamp, before),
+                  rewritten,
+                  found,
+                ),
+              },
               ["timestamp"],
             )
           : rewritten,

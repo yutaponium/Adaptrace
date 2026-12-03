@@ -369,3 +369,19 @@ function addEntry(
   }
   return (next === null ? null : checked(bom + next.join(eol))) ?? rewrite();
 }
+
+// The lines of a document's frontmatter, without the delimiters.
+export function frontmatterLines(text: string): string[] {
+  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
+  const end = lines.findIndex((l, i) => i > 0 && /^---[ \t]*$/.test(l));
+  return lines.slice(1, end === -1 ? lines.length : end);
+}
+
+// The YAML comments in a document's frontmatter: a "#" at the start of a
+// line or after a space, outside quotes. A rewrite that removes one shows
+// as fewer.
+export function comments(text: string): number {
+  return frontmatterLines(text)
+    .map((l) => l.replace(/"(?:[^"\\]|\\.)*"|'(?:[^']|'')*'/g, '""'))
+    .filter((l) => /(^|\s)#/.test(l)).length;
+}

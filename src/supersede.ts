@@ -3,6 +3,7 @@ import type { Bundle } from "./bundle";
 import { driftIssues, hashDrift, headVersion, latestRecords } from "./drift";
 import {
   addReviewRequest,
+  comments,
   DELIMITER,
   editFrontmatter,
   parseDocument,
@@ -53,11 +54,13 @@ function rehashRequest(
   if (!Array.isArray(list)) return null;
   const sha256 = documentHash(text, path);
   if (sha256 === null) return null;
-  return edit(text, {
+  const out = edit(text, {
     review_requested: list.map((e) =>
       match(e) ? { ...(e as Record<string, unknown>), sha256 } : e,
     ),
   });
+  // Not when it would remove a comment.
+  return out !== null && comments(out) >= comments(text) ? out : null;
 }
 
 // The text with the hash of its content in its generated (ADR-064), or
@@ -67,7 +70,9 @@ function withNewHash(text: string, path: string): string | null {
   if (!parsed.ok || parsed.frontmatter === null) return null;
   const g = parsed.frontmatter.generated;
   if (g === null || typeof g !== "object" || Array.isArray(g)) return text;
-  return edit(text, { generated: textHashedStamp(g, text, path) });
+  const out = edit(text, { generated: textHashedStamp(g, text, path) });
+  // Not when it would remove a comment.
+  return out !== null && comments(out) >= comments(text) ? out : null;
 }
 
 // The keys of the old document that the new one takes over: what it was

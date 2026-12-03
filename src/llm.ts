@@ -7,6 +7,7 @@ import { spawn } from "node:child_process";
 import { z } from "zod";
 import type { AssessContext, AssessItem } from "./assess";
 import type { Bundle } from "./bundle";
+import { notBeforeLatest } from "./drift";
 import { addVerified, editFrontmatter, parseDocument } from "./frontmatter";
 import { textHashedStamp } from "./hash";
 import { type Proposal, proposal } from "./propose";
@@ -315,10 +316,23 @@ export async function assess(
       : moves
         ? editFrontmatter(
             reworded,
-            { generated: textHashedStamp(stamp, reworded, item.path) },
+            {
+              generated: textHashedStamp(
+                notBeforeLatest(stamp, item.content),
+                reworded,
+                item.path,
+              ),
+            },
             ["timestamp"],
           )
-        : addVerified(reworded, textHashedStamp(stamp, reworded, item.path));
+        : addVerified(
+            reworded,
+            textHashedStamp(
+              notBeforeLatest(stamp, item.content),
+              reworded,
+              item.path,
+            ),
+          );
     const text =
       !reviewed || recorded === null ? null : withModified(recorded, stamp);
     if (reviewed && text === null) {

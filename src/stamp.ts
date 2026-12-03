@@ -5,28 +5,18 @@
 // before hashes, once git shows their content was not changed after it.
 import type { Bundle } from "./bundle";
 import { driftIssues, latestRecords } from "./drift";
-import { addVerified, editFrontmatter, parseDocument } from "./frontmatter";
+import {
+  addVerified,
+  comments,
+  editFrontmatter,
+  frontmatterLines,
+  parseDocument,
+} from "./frontmatter";
 import { contentHash, recordHash, sameHash, textHashedStamp } from "./hash";
 import { git } from "./history";
 import { DATETIME } from "./schema";
 import { type Stamp, withModified } from "./stamps";
 import { validate } from "./validate";
-
-// The lines of a document's frontmatter, without the delimiters.
-function frontmatterLines(text: string): string[] {
-  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
-  const end = lines.findIndex((l, i) => i > 0 && /^---[ \t]*$/.test(l));
-  return lines.slice(1, end === -1 ? lines.length : end);
-}
-
-// The YAML comments in a document's frontmatter: a "#" at the start of a
-// line or after a space, outside quotes. A rewrite that removes one shows
-// as fewer.
-function comments(text: string): number {
-  return frontmatterLines(text)
-    .map((l) => l.replace(/"(?:[^"\\]|\\.)*"|'(?:[^']|'')*'/g, '""'))
-    .filter((l) => /(^|\s)#/.test(l)).length;
-}
 
 export interface StampChange {
   path: string;
@@ -231,10 +221,14 @@ export function planBackfill(
     // A rewrite by supersede from before hashes, not reviewed yet: a hash
     // in its latest record would take the rewrite as recorded, and the
     // request could then be removed without a review (ADR-070).
+    // A request that is not a list (written by hand) is not read by the
+    // hash check either: the same.
     const requests = concept.frontmatter.review_requested;
     if (
-      Array.isArray(requests) &&
-      requests.some((e) => recordHash(e).kind !== "hash")
+      requests !== undefined &&
+      requests !== null &&
+      (!Array.isArray(requests) ||
+        requests.some((e) => recordHash(e).kind !== "hash"))
     ) {
       skipped.push({
         path: concept.path,
