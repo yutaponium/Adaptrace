@@ -3,8 +3,8 @@ type: Decision
 title: ADRに日時のキーを追加してよい。言い回しの修正は、見直しの記録と一緒に提案できる
 state: accepted
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-03T01:23:01+09:00 }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-03T01:59:33+09:00 }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T01:59:33+09:00 }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-03T14:48:42Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T01:59:33+09:00, sha256: { frontmatter: v1:0eea3ea79cbd75619463ddbf26b366c106e6c2e38d53cefa6a487d9873c30586, body: v1:6050e1489f7fe9bf9b6fa0dc333eeb4649575c1bd6509861a8d4f942ed4bd920 } }
 depends_on:
   - /decisions/adr-029-no-git-dates.md
   - /decisions/adr-061-basis-for-old-adrs.md

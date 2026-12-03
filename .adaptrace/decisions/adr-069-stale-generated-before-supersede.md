@@ -10,8 +10,8 @@ depends_on:
   - /decisions/adr-065-review-requested.md
   - /decisions/adr-066-review-request-not-record.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-02T23:58:39Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-03T23:15:26+09:00 }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T23:15:26+09:00 }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-03T14:48:42Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T23:15:26+09:00, sha256: { frontmatter: v1:8bc22a223720a487dd3d799c3ca9b8a034bf259ae11b44156b07873e21544ea7, body: v1:1f483b31c634814c12c0971b9de9c63f5c876cd6266357bb94048c2540a76a60 } }
 ---
 
 # supersedeは更新漏れを隠さず、更新漏れの検出は付け替えだけを除く

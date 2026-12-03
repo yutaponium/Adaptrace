@@ -4,9 +4,9 @@ title: accordant initは足りないファイルだけを作り、既存のフ�
 state: accepted
 derived_from: null
 created: { by: claude-code/opus-5.5, at: 2026-10-29T15:00:00+09:00 }
-modified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00 }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-03T14:48:42Z }
 generated: { by: claude-code/opus-5.5, at: 2026-10-29T15:00:00+09:00 }
-verified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00 }
+verified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00, sha256: { frontmatter: v1:dc8d315c65ce1104bf3ec5c17c4ec9638123ff4410a662e258c9c42559a64582, body: v1:8dfe256cfb5e9f6419767bfa116be5ca73c128f160db71f91cd3952d6312ba96 } }
 ---
 
 # accordant initは足りないファイルだけを作り、既存のファイルは上書きしない

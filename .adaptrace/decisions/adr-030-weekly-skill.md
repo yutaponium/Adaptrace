@@ -3,8 +3,8 @@ type: Decision
 title: 定例の会議の準備は、skillで状況を集めて議題の案を示し、文書は変えない
 state: accepted
 created: { by: claude-code/opus-5.5, at: 2026-11-26T01:45:36+09:00 }
-modified: { by: claude-code/opus-5.5, at: 2026-11-26T01:45:36+09:00 }
-generated: { by: claude-code/opus-5.5, at: 2026-11-26T01:45:36+09:00 }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-03T14:48:42Z }
+generated: { by: claude-code/opus-5.5, at: 2026-11-26T01:45:36+09:00, sha256: { frontmatter: v1:0fd8f2c4bb1f4ab78eb028358af822df2f1222540a4f16feef17d04ce9c060c3, body: v1:f1d857422962bc17cb39710dbea0214ce0e9cae606352d56ea84379cf1f5c50a } }
 depends_on:
   - /decisions/adr-026-adopt-skill.md
   - /decisions/adr-029-no-git-dates.md

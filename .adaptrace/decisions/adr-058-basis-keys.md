@@ -3,8 +3,8 @@ type: Decision
 title: "判断と要件の根拠に `sources` も認め、根拠がないことは `derived_from: null` で示す"
 state: accepted
 created: { by: process:git, at: 2026-11-30T18:47:09+09:00 }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-11-30T18:51:22+09:00 }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T18:51:22+09:00 }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-03T14:48:42Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T18:51:22+09:00, sha256: { frontmatter: v1:9491dc5f7fa89ca3f45c56263dff86e1003a97afda472b7060129c2cb5f26ba0, body: v1:4da275c28344f59e9f03a2e7459fef4879c4b52833482b087f7f5fb5216a6514 } }
 depends_on:
   - /decisions/adr-022-resource-freshness.md
   - /decisions/adr-049-recommended-keys.md

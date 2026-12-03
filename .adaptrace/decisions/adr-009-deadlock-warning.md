@@ -4,9 +4,9 @@ title: デッドロックはエラーにせず、警告で対処を促す
 state: accepted
 derived_from: null
 created: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00 }
-modified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00 }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-03T14:48:42Z }
 generated: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00 }
-verified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00 }
+verified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00, sha256: { frontmatter: v1:2e72d4223ee991bf20804f6e45a9c91ebdb1379b5b6e1d37c0ead04184417643, body: v1:36e55ab46658cf27609a8eb56fe1d88e80fdfb5c53395f97899da8f499be37e9 } }
 ---
 
 # デッドロックはエラーにせず、警告で対処を促す

@@ -3,8 +3,8 @@ type: Decision
 title: 議事録の取り込みは、skillが議事録をMeetingの文書にしてから、文書を作り、既存の文書も差分で更新する
 state: accepted
 created: { by: claude-code/opus-5.5, at: 2026-11-26T02:12:39+09:00 }
-modified: { by: claude-code/opus-5.5, at: 2026-11-26T02:12:39+09:00 }
-generated: { by: claude-code/opus-5.5, at: 2026-11-26T02:12:39+09:00 }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-03T14:48:42Z }
+generated: { by: claude-code/opus-5.5, at: 2026-11-26T02:12:39+09:00, sha256: { frontmatter: v1:55703b1193647859bc18d90c0aba1c99e6602d187a999d840722215af9386663, body: v1:cbc20b4fe6c34252e2337faee45878edc394fa19ee7919209f16bf21ef4d1757 } }
 depends_on:
   - /decisions/adr-015-extract.md
   - /decisions/adr-026-adopt-skill.md

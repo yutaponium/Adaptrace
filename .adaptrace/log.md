@@ -2,6 +2,7 @@
 
 ## 2026-12-03
 
+* **Update**: すべての文書の最新の記録（`generated` か `verified`）に、内容のハッシュ `sha256` を追加した（`adaptrace stamp --backfill --write`、[ADR-064](/decisions/adr-064-content-hash.md)、[ADR-070](/decisions/adr-070-content-hash-split.md)）。メンテナーの指示による。本文と記録の日時は変えていない
 * **Creation**: 内容のハッシュを2つにし、本文の正規化の `v1` を決め、見直しの依頼にもハッシュを記録する方針を [ADR-070](/decisions/adr-070-content-hash-split.md) として記録した（[ADR-064](/decisions/adr-064-content-hash.md) を改める）
 * **Update**: ADR-001、002、004、006、008、010、012、036に、根拠を確認した記録として `verified` を追加した（[ADR-069](/decisions/adr-069-stale-generated-before-supersede.md)）
 * **Creation**: `supersede` が更新漏れを隠さず、更新漏れの検出が付け替えだけを除く方針を [ADR-069](/decisions/adr-069-stale-generated-before-supersede.md) として記録した

@@ -3,8 +3,8 @@ type: Decision
 title: マイルストーンの判定は、skillが残っている作業と要件を示し、扱いを利用者と決めて、マイルストーンの計画だけを変える
 state: accepted
 created: { by: process:git, at: 2026-11-26T18:44:57+09:00 }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-11-26T18:57:43+09:00 }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T18:57:43+09:00 }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-03T14:48:42Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T18:57:43+09:00, sha256: { frontmatter: v1:3e8f11b76fc70965db92b53b5f8d7d39169b634e154c64de1f140301766fb61b, body: v1:1f8ecb35d4712cc7cb8aaab0926e9d98237d5e009cee3263b355a1070ac5cebd } }
 depends_on:
   - /decisions/adr-026-adopt-skill.md
   - /decisions/adr-040-coverage.md

@@ -3,8 +3,8 @@ type: Decision
 title: "依存関係のヘルスチェックをCLIの `health` に作り、エラーにせず提案として示す"
 state: accepted
 created: { by: claude-code/opus-5.5, at: 2026-11-26T09:50:45+09:00 }
-modified: { by: claude-code/opus-5.5, at: 2026-11-26T09:50:45+09:00 }
-generated: { by: claude-code/opus-5.5, at: 2026-11-26T09:50:45+09:00 }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-03T14:48:42Z }
+generated: { by: claude-code/opus-5.5, at: 2026-11-26T09:50:45+09:00, sha256: { frontmatter: v1:2da0744cfdb81b4847da9a1437c29ce9163a39429ec75541c40d7a9aee943a9d, body: v1:9768c08f974539f9e6785935e91deb27def23ca125848e7182e6a7ebb1b65f0f } }
 depends_on:
   - /decisions/adr-009-deadlock-warning.md
   - /decisions/adr-026-adopt-skill.md

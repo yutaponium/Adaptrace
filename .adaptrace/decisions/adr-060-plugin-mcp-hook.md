@@ -3,8 +3,8 @@ type: Decision
 title: Claude Codeのプラグインに、MCPサーバーと、書いた後に検証するhookを含める
 state: accepted
 created: { by: process:git, at: 2026-11-30T19:26:50+09:00 }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-11-30T20:01:59+09:00 }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T20:01:59+09:00 }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-03T14:48:42Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T20:01:59+09:00, sha256: { frontmatter: v1:0c639b93cec66bb9434ae7b508233302ad7a2c68cb0483cf7d867a275dfeef9d, body: v1:aeb9cf05b465eb70d6df41d834d33421c2229b745bcb3ca1e00cee98b7c2641a } }
 depends_on:
   - /decisions/adr-037-plugin.md
   - /decisions/adr-057-validate-strict.md
