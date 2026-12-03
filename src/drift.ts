@@ -2,14 +2,25 @@
 // documents with no date, and content changed without a new date. git is
 // read only here, in migrate-dates and in assess, never for the last update
 // itself.
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
-import { type Bundle, type Concept, findLine } from "./bundle";
-import { DELIMITER, parseDocument } from "./frontmatter";
-import { git, hasContentDate, verifiedRange } from "./history";
+import { type Bundle, type Concept, findLine, SKIPPED_DIRS } from "./bundle";
+import { DELIMITER, type Frontmatter, parseDocument } from "./frontmatter";
+import { git, hasContentDate, reviewRequests, verifiedRange } from "./history";
 import { missingRecommended } from "./propose";
-import { DATETIME, writtenNullKeys } from "./schema";
-import { bodyText } from "./stamps";
+import {
+  DATETIME,
+  DEPENDENCY_KEY_NAMES,
+  RELINKED_KEYS,
+  RESERVED_FILENAMES,
+  writtenNullKeys,
+} from "./schema";
+import {
+  bodyText,
+  CONTENT_KEYS,
+  contentKeysChanged,
+  targetNames,
+} from "./stamps";
 import { DATE_ONLY_OCCURRED_AT, type Issue, validate } from "./validate";
 
 // Documents with no date for their content (a readable generated.at or
@@ -84,16 +95,24 @@ function body(text: string): string {
   return end === -1 ? text : lines.slice(end + 1).join("\n");
 }
 
-// What a change from one version to the next does: whether the body
-// changed, and whether a date was recorded (one of them moved forward). A
+// What a change from one version to the next does: which parts of the
+// content changed (ADR-063: the body, the title, a dependency key,
+// sources), and whether a date was recorded (one of them moved forward). A
 // new by, a reformatted block or a removed entry is no record. Nor is a
-// new review request (ADR-066): nobody checked the content, and it must not
-// hide a body changed before it or with it. The rewrite it records (moved
-// dependencies) leaves the body as it was, so it is no body change either.
+// review request (ADR-066): nobody checked the content, and it must not
+// hide a content change before it or with it. The rewrite it records is
+// left out instead: a dependency key changed only as supersede relinks it
+// (see relinkOnly). `path` is the document's bundle path in `after`, and
+// `beforePath` the one it had in `before`; null for a version outside the
+// bundle, whose relative dependencies cannot be resolved as the bundle
+// does, so only the other parts are compared.
 function classify(
   before: string,
   after: string,
-): { body: boolean; record: boolean } {
+  path: string | null,
+  beforePath: string | null,
+  superseded: (target: string) => Set<string>,
+): { changed: string[]; record: boolean } {
   const was = recorded(before);
   const now = recorded(after);
   const record = now.some(
@@ -101,10 +120,146 @@ function classify(
       !Number.isNaN(d) &&
       (Number.isNaN(was[i] ?? Number.NaN) || d > (was[i] ?? 0)),
   );
-  return { body: bodyText(body(before)) !== bodyText(body(after)), record };
+  const changed: string[] = [];
+  if (bodyText(body(before)) !== bodyText(body(after))) changed.push("body");
+  const a = parseDocument(before);
+  const b = parseDocument(after);
+  // A frontmatter that cannot be read: validate reports it, and only the
+  // body is compared.
+  if (a.ok && b.ok) {
+    for (const key of CONTENT_KEYS) {
+      const dependency = (DEPENDENCY_KEY_NAMES as readonly string[]).includes(
+        key,
+      );
+      // Other keys are not resolved from the path.
+      const here = path ?? beforePath ?? "";
+      if (dependency && (path === null || beforePath === null)) continue;
+      if (
+        !contentKeysChanged(
+          a.frontmatter,
+          b.frontmatter,
+          path ?? here,
+          [key],
+          beforePath ?? here,
+        )
+      ) {
+        continue;
+      }
+      // Only the keys supersede relinks: changes and supersedes it leaves
+      // as they are.
+      if (
+        (RELINKED_KEYS as readonly string[]).includes(key) &&
+        relinkOnly(
+          targetNames(a.frontmatter?.[key], beforePath ?? here),
+          targetNames(b.frontmatter?.[key], here),
+          b.frontmatter,
+          here,
+          superseded,
+        )
+      ) {
+        continue;
+      }
+      changed.push(key);
+    }
+  }
+  return { changed, record };
 }
 
-// How far back to look for a body change after the last record.
+// Whether a dependency key changed only as supersede relinks it (ADR-065,
+// ADR-066, ADR-069): the version after has supersede's review requests
+// because of documents among the targets after, each target added is one
+// of them, and each target removed is one they supersede (directly or
+// through the documents they supersede, as the bundle has them now). A second
+// supersede onto the same B adds no request, so the request may be there
+// already. supersede always removes the document it replaces, so a change
+// that removes none is no relinking. Any other change of the key counts,
+// even with a request there.
+function relinkOnly(
+  before: string[] | null,
+  after: string[] | null,
+  fm: Frontmatter | null,
+  path: string,
+  superseded: (target: string) => Set<string>,
+): boolean {
+  if (before === null || after === null) return false;
+  const added = after.filter((t) => !before.includes(t));
+  const removed = before.filter((t) => !after.includes(t));
+  // Every request supersede left, together: two relinkings of the key in
+  // one change (two supersedes, not committed in between) are explained
+  // by their two requests.
+  const because = new Set<string>();
+  for (const r of reviewRequests({ frontmatter: fm ?? {} })) {
+    if (r.by !== SUPERSEDE_BY || r.because === null) continue;
+    const target = targetNames(r.because, path)?.[0];
+    if (target !== undefined && after.includes(target)) because.add(target);
+  }
+  const replaced = new Set<string>();
+  for (const b of because) for (const t of superseded(b)) replaced.add(t);
+  return (
+    removed.length > 0 &&
+    added.every((t) => because.has(t)) &&
+    removed.every((t) => replaced.has(t))
+  );
+}
+
+// The by of the review requests supersede writes.
+const SUPERSEDE_BY = "adaptrace/supersede";
+
+// The documents `target` (`/path` without .md) supersedes, directly or
+// through the documents it supersedes, as `supersedesOf` reads them (the
+// supersedes of a document, resolved, or null when it is not there).
+function supersedeChain(
+  supersedesOf: (target: string) => string[] | null,
+): (target: string) => Set<string> {
+  const cache = new Map<string, Set<string>>();
+  return (target) => {
+    const known = cache.get(target);
+    if (known !== undefined) return known;
+    const out = new Set<string>();
+    const queue = [target];
+    while (queue.length > 0) {
+      const current = queue.shift() as string;
+      for (const t of supersedesOf(current) ?? []) {
+        if (t === target || out.has(t)) continue;
+        out.add(t);
+        queue.push(t);
+      }
+    }
+    cache.set(target, out);
+    return out;
+  };
+}
+
+// As the bundle has them now.
+function supersededIn(bundle: Bundle): (target: string) => Set<string> {
+  return supersedeChain((target) => {
+    const concept = bundle.concepts.get(`${target.slice(1)}.md`);
+    return concept === undefined
+      ? null
+      : targetNames(concept.frontmatter.supersedes, concept.path);
+  });
+}
+
+// As commit `rev` had them: a document superseded then and moved since
+// is still found under the path it had (ADR-069).
+function supersededAt(
+  bundle: Bundle,
+  rev: string,
+  prefix: string,
+): (target: string) => Set<string> {
+  return supersedeChain((target) => {
+    const text = git(bundle.root, [
+      "show",
+      `${rev}:${prefix}${target.slice(1)}.md`,
+    ]);
+    if (text === null) return null;
+    const parsed = parseDocument(text);
+    if (!parsed.ok || parsed.frontmatter === null) return null;
+    return targetNames(parsed.frontmatter.supersedes, `${target.slice(1)}.md`);
+  });
+}
+
+// How far back to look for a content change after the last record.
 const MAX_COMMITS = 50;
 
 function hasRecord(concept: Concept): boolean {
@@ -116,12 +271,74 @@ function hasRecord(concept: Concept): boolean {
   );
 }
 
-// One issue per document whose body changed after its last record: walking
+// The documents of HEAD (paths from the repository's root) deleted or
+// moved away in the working tree or the index, not committed yet, with
+// their blobs. A move shows as one of these and a document at a path HEAD
+// does not have, whether git mv, mv or git add made it.
+function uncommittedMoves(bundle: Bundle, prefix: string): Map<string, string> {
+  const out = new Map<string, string>();
+  const deleted = git(bundle.root, [
+    "diff",
+    "--no-renames",
+    "--name-only",
+    "--diff-filter=D",
+    "HEAD",
+    "--",
+  ]);
+  for (const path of (deleted ?? "").split("\n")) {
+    if (!path.startsWith(prefix) || !path.endsWith(".md")) continue;
+    // index.md and log.md are no documents of the bundle.
+    if (
+      (RESERVED_FILENAMES as readonly string[]).includes(posix.basename(path))
+    ) {
+      continue;
+    }
+    // Only what the bundle reads as a document: not under .git or
+    // node_modules, and with a frontmatter.
+    if (path.split("/").some((part) => SKIPPED_DIRS.has(part))) continue;
+    // Still in the working tree (git rm --cached): not deleted.
+    if (existsSync(join(bundle.root, path.slice(prefix.length)))) continue;
+    const text = git(bundle.root, ["show", `HEAD:${path}`]);
+    if (text === null) continue;
+    const parsed = parseDocument(text);
+    if (!parsed.ok || parsed.frontmatter === null) continue;
+    const blob = git(bundle.root, ["rev-parse", `HEAD:${path}`])?.trim();
+    if (blob) out.set(path, blob);
+  }
+  return out;
+}
+
+// The path in HEAD (from the repository's root) that the document at
+// `file` (bundle path) was moved from without a commit: one of `moves`
+// with the same content, as git stores it. Null for none: a document much
+// like a deleted one, but not the same, is no move.
+function movedFrom(
+  bundle: Bundle,
+  file: string,
+  prefix: string,
+  moves: Map<string, string>,
+): string | null {
+  if (moves.size === 0) return null;
+  if (git(bundle.root, ["cat-file", "-e", `HEAD:./${file}`]) !== null) {
+    return null;
+  }
+  const blob = git(bundle.root, ["hash-object", "--", file])?.trim();
+  for (const [path, b] of moves) {
+    if (b === blob && path !== `${prefix}${file}`) return path;
+  }
+  return null;
+}
+
+// One issue per document whose content changed after its last record: walking
 // back from the working tree through the commits that touched it, newest
 // first, until a change that recorded a newer date. Empty outside git and
 // before the first commit. In a shallow clone, where a commit's parent may
-// be missing, one note says the check was not made.
-export function driftIssues(bundle: Bundle): Issue[] {
+// be missing, one note says the check was not made. `only` narrows the
+// check to some documents of the bundle (supersede checks the new one).
+export function driftIssues(
+  bundle: Bundle,
+  only?: readonly Concept[],
+): Issue[] {
   const issues: Issue[] = [];
   if (git(bundle.root, ["rev-parse", "--git-dir"]) === null) return issues;
   if (git(bundle.root, ["rev-parse", "--verify", "-q", "HEAD"]) === null) {
@@ -137,30 +354,45 @@ export function driftIssues(bundle: Bundle): Issue[] {
         code: "stale-generated-skipped",
         file: ".",
         message:
-          "a shallow clone, so bodies changed without a new generated are not checked (in CI, check out with fetch-depth: 0)",
+          "a shallow clone, so content changed without a new generated is not checked (in CI, check out with fetch-depth: 0)",
       },
     ];
   }
   // Documents git could not read: reported, not taken as fine.
   const failed: string[] = [];
-  const show = (rev: string, file: string) =>
-    git(bundle.root, ["show", `${rev}:./${file}`]);
-  for (const concept of bundle.concepts.values()) {
+  const superseded = supersededIn(bundle);
+  // The bundle's place in the repository, to turn the paths git gives
+  // (from the repository's root) into bundle paths.
+  const prefix = git(bundle.root, ["rev-parse", "--show-prefix"])?.trim() ?? "";
+  // A bundle path for a path from the repository's root; null outside it.
+  const inBundle = (p: string) =>
+    p.startsWith(prefix) ? p.slice(prefix.length) : null;
+  const moves = uncommittedMoves(bundle, prefix);
+  for (const concept of only ?? bundle.concepts.values()) {
     // A document without any record is reported as missing-generated.
     if (!hasRecord(concept)) continue;
     const file = concept.path;
     let where: string | null = null;
+    let what: string[] = [];
     let settled = false;
     // The working tree against HEAD, when git says it changed (git's
     // filters, such as ident, make the raw file differ from the blob).
-    const head = show("HEAD", file);
+    // Where it is in HEAD, from the repository's root: moved since without
+    // a commit, the path it had there (an exact move only).
+    const headPath =
+      movedFrom(bundle, file, prefix, moves) ?? `${prefix}${file}`;
+    const head = git(bundle.root, ["show", `HEAD:${headPath}`]);
     const dirty =
+      headPath !== `${prefix}${file}` ||
       git(bundle.root, ["diff", "--quiet", "HEAD", "--", file]) === null;
     if (head !== null && dirty) {
       const now = readFileSync(join(bundle.root, file), "utf8");
-      const c = classify(head, now);
+      const c = classify(head, now, file, inBundle(headPath), superseded);
       if (c.record) settled = true;
-      else if (c.body) where = "uncommitted changes";
+      else if (c.changed.length > 0) {
+        where = "uncommitted changes";
+        what = c.changed;
+      }
     }
     if (!settled && where === null && head !== null) {
       // Following renames: each commit names the path it had then, and the
@@ -173,7 +405,8 @@ export function driftIssues(bundle: Bundle): Issue[] {
         "--name-status",
         "--format=%x00%H %P",
         "--",
-        file,
+        // From the bundle's root, where git runs: pathspecs are literal.
+        posix.relative(prefix.replace(/\/$/, ""), headPath),
       ]);
       if (log === null) {
         failed.push(file);
@@ -197,10 +430,22 @@ export function driftIssues(bundle: Bundle): Issue[] {
           failed.push(file);
           break;
         }
-        const c = classify(before, after);
+        // The paths it had in that commit and before it, in the bundle:
+        // relative dependencies of each version are resolved from there.
+        // What was superseded then, too: a document moved since keeps
+        // the path it had in that commit.
+        const then = supersededAt(bundle, commit, prefix);
+        const c = classify(
+          before,
+          after,
+          inBundle(newPath),
+          inBundle(oldPath),
+          (t) => new Set([...superseded(t), ...then(t)]),
+        );
         if (c.record) break;
-        if (c.body) {
+        if (c.changed.length > 0) {
           where = `commit ${commit.slice(0, 7)}`;
+          what = c.changed;
           break;
         }
       }
@@ -211,7 +456,7 @@ export function driftIssues(bundle: Bundle): Issue[] {
         code: "stale-generated",
         file,
         line: 1,
-        message: `the body changed in ${where} without a new generated or verified: update generated if the meaning changed, or add verified if it was only wording`,
+        message: `the content (${what.join(", ")}) changed in ${where} without a new generated or verified: update generated if the meaning changed, or add verified if it was only wording`,
       });
     }
   }
@@ -224,6 +469,34 @@ export function driftIssues(bundle: Bundle): Issue[] {
     });
   }
   return issues;
+}
+
+// What git has of a document in HEAD: its text there, at its path or at
+// the path of an exact move not committed yet (null when HEAD has
+// neither: new, untracked, or outside git), and the documents of HEAD
+// deleted or moved away without a commit when it is not there (it may be
+// one of them, moved and changed; stale-generated follows exact moves
+// only, so its history cannot be checked then).
+export function headVersion(
+  bundle: Bundle,
+  path: string,
+): { text: string | null; unsure: string[] } {
+  const none = { text: null, unsure: [] };
+  if (git(bundle.root, ["rev-parse", "--verify", "-q", "HEAD"]) === null) {
+    return none;
+  }
+  const here = git(bundle.root, ["show", `HEAD:./${path}`]);
+  if (here !== null) return { text: here, unsure: [] };
+  const prefix = git(bundle.root, ["rev-parse", "--show-prefix"])?.trim() ?? "";
+  const moves = uncommittedMoves(bundle, prefix);
+  const from = movedFrom(bundle, path, prefix, moves);
+  if (from !== null) {
+    return { text: git(bundle.root, ["show", `HEAD:${from}`]), unsure: [] };
+  }
+  return {
+    text: null,
+    unsure: [...moves.keys()].map((p) => p.slice(prefix.length)),
+  };
 }
 
 // Both checks, for validate.

@@ -1,5 +1,5 @@
 import { afterEach, expect, mock, spyOn, test } from "bun:test";
-import { cp, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { run } from "../src/cli";
@@ -872,7 +872,7 @@ test("supersede requests a review of each moved document, at the time written", 
     "--bundle",
     dir,
     "--at",
-    "2026-11-20T10:00:00+09:00",
+    "2026-11-21T10:00:00+09:00",
     "--format",
     "json",
     "--write",
@@ -888,13 +888,13 @@ test("supersede requests a review of each moved document, at the time written", 
   // At the time written in the new document (--at), not adjusted.
   expect(requested).toEqual({
     "decisions/sns.md": null,
-    "acceptance/mail.md": "2026-11-20T10:00:00+09:00",
-    "tasks/account.md": "2026-11-20T10:00:00+09:00",
-    "tasks/sender.md": "2026-11-20T10:00:00+09:00",
+    "acceptance/mail.md": "2026-11-21T10:00:00+09:00",
+    "tasks/account.md": "2026-11-21T10:00:00+09:00",
+    "tasks/sender.md": "2026-11-21T10:00:00+09:00",
     "decisions/mail.md": null,
   });
   expect(await read(dir, "tasks/account.md")).toContain(
-    "review_requested:\n  - { by: adaptrace/supersede, at: 2026-11-20T10:00:00+09:00, because: /decisions/sns.md }\n",
+    "review_requested:\n  - { by: adaptrace/supersede, at: 2026-11-21T10:00:00+09:00, because: /decisions/sns.md }\n",
   );
   // The new and the old documents get none.
   for (const p of ["decisions/sns.md", "decisions/mail.md"]) {
@@ -1008,22 +1008,49 @@ test("supersede asks to fix a new document dated far ahead, with or without --at
   }
 });
 
-test("supersede keeps the spelling of the same instant", async () => {
+test("supersede asks for a later --at when the content changes at the same instant", async () => {
+  // A copy committed to its own repository, not the fixture in this one.
+  const dir = await copy();
+  for (const args of [
+    ["init", "-q", "--template="],
+    ["add", "-A"],
+  ]) {
+    Bun.spawnSync(["git", "-C", dir, ...args]);
+  }
+  Bun.spawnSync([
+    "git",
+    "-C",
+    dir,
+    "-c",
+    "user.name=t",
+    "-c",
+    "user.email=t@example.com",
+    "-c",
+    "commit.gpgsign=false",
+    "-c",
+    "core.hooksPath=/dev/null",
+    "commit",
+    "-q",
+    "-m",
+    "c",
+  ]);
   const io = capture();
-  await run([
+  // The same instant as sns.md's generated.at (10:00+09:00), written in UTC.
+  const code = await run([
     "supersede",
     "decisions/mail.md",
     "decisions/sns.md",
     "--bundle",
-    FIXTURE,
+    dir,
     "--at",
     "2026-11-20T01:00:00Z",
     "--format",
     "json",
   ]);
-  const sns = JSON.parse(io.out()).changes[0];
-  expect(sns.stamped).toBeNull();
-  expect(sns.diff).not.toContain("+generated");
+  expect(code).toBe(2);
+  expect(io.err()).toContain(
+    "is decisions/sns.md's generated.at, and its content changes; give a later --at",
+  );
 });
 
 test("supersede writes a readable time over a date-only generated.at", async () => {
@@ -1096,4 +1123,278 @@ test("supersede leaves the new document out when nothing in it changes", async (
     expect(bad.err()).toContain("--at must be a date and time");
     mock.restore();
   }
+});
+
+test("supersede refuses to move generated over a content change made without a record (ADR-069)", async () => {
+  const dir = await copy();
+  const git = (...args: string[]) =>
+    Bun.spawnSync(
+      [
+        "git",
+        "-C",
+        dir,
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@example.com",
+        "-c",
+        "commit.gpgsign=false",
+        "-c",
+        "core.hooksPath=/dev/null",
+        ...args,
+      ],
+      { stdout: "ignore", stderr: "ignore" },
+    );
+  git("init", "-q", "--template=");
+  git("add", "-A");
+  git("commit", "-q", "-m", "c");
+  const sns = await read(dir, "decisions/sns.md");
+  // The body changed by hand, committed, without a new generated.
+  await writeFile(join(dir, "decisions/sns.md"), `${sns}\nA new paragraph.\n`);
+  git("add", "-A");
+  git("commit", "-q", "-m", "c");
+  const before = await read(dir, "tasks/sender.md");
+  const io = capture();
+  const args = [
+    "supersede",
+    "decisions/mail.md",
+    "decisions/sns.md",
+    "--bundle",
+    dir,
+    "--write",
+  ];
+  expect(await run(args)).toBe(2);
+  expect(io.err()).toContain(
+    "decisions/sns.md: the content (body) changed in commit",
+  );
+  expect(io.err()).toContain("then run again");
+  // Nothing written.
+  expect(await read(dir, "tasks/sender.md")).toBe(before);
+  // With verified added for it, supersede goes on.
+  await writeFile(
+    join(dir, "decisions/sns.md"),
+    `${sns.replace(
+      "---\n\n#",
+      "verified: { by: human:sato, at: 2026-11-21T10:00:00+09:00 }\n---\n\n#",
+    )}\nA new paragraph.\n`,
+  );
+  expect(await run(args)).toBe(0);
+});
+
+test("two supersedes onto one document, run in the same second, leave no stale-generated", async () => {
+  const dir = await copy();
+  const git = (...args: string[]) =>
+    Bun.spawnSync(
+      [
+        "git",
+        "-C",
+        dir,
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@example.com",
+        "-c",
+        "commit.gpgsign=false",
+        "-c",
+        "core.hooksPath=/dev/null",
+        ...args,
+      ],
+      { stdout: "ignore", stderr: "ignore" },
+    );
+  git("init", "-q", "--template=");
+  git("add", "-A");
+  git("commit", "-q", "-m", "c");
+  capture();
+  // sender.md depends on both mail.md and sms.md; sns.md replaces both.
+  // Each committed on its own, as a person would.
+  for (const old of ["decisions/mail.md", "decisions/sms.md"]) {
+    expect(
+      await run([
+        "supersede",
+        old,
+        "decisions/sns.md",
+        "--bundle",
+        dir,
+        "--write",
+      ]),
+    ).toBe(0);
+    git("add", "-A");
+    git("commit", "-q", "-m", "c");
+  }
+  mock.restore();
+  const io = capture();
+  await run(["validate", dir, "--format", "json"]);
+  const codes = JSON.parse(io.out()).map(
+    (i: { code: string; file: string }) => `${i.code} ${i.file}`,
+  );
+  expect(codes.filter((c: string) => c.startsWith("stale-generated"))).toEqual(
+    [],
+  );
+});
+
+test("supersede keeps a new document's generated when it is not committed yet, at the same --at", async () => {
+  // A copy outside git: as a skill writes a new decision with the time it
+  // then gives to --at.
+  const dir = await copy();
+  const io = capture();
+  const code = await run([
+    "supersede",
+    "decisions/mail.md",
+    "decisions/sns.md",
+    "--bundle",
+    dir,
+    "--at",
+    "2026-11-20T01:00:00Z",
+    "--format",
+    "json",
+  ]);
+  expect(code).toBe(0);
+  const sns = JSON.parse(io.out()).changes[0];
+  expect(sns.stamped).toBeNull();
+  expect(sns.diff).not.toContain("+generated");
+});
+
+test("supersede with a new document moved and changed, or dated, without a commit", async () => {
+  const dir = await copy();
+  const git = (...args: string[]) =>
+    Bun.spawnSync(
+      [
+        "git",
+        "-C",
+        dir,
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@example.com",
+        "-c",
+        "commit.gpgsign=false",
+        "-c",
+        "core.hooksPath=/dev/null",
+        ...args,
+      ],
+      { stdout: "ignore", stderr: "ignore" },
+    );
+  git("init", "-q", "--template=");
+  git("add", "-A");
+  git("commit", "-q", "-m", "c");
+  const sns = await read(dir, "decisions/sns.md");
+  // Moved with git mv and changed, not committed: not checked, so refused.
+  git("mv", "decisions/sns.md", "decisions/sns2.md");
+  await writeFile(join(dir, "decisions/sns2.md"), `${sns}\nOne more line.\n`);
+  const io = capture();
+  expect(
+    await run([
+      "supersede",
+      "decisions/mail.md",
+      "decisions/sns2.md",
+      "--bundle",
+      dir,
+      "--write",
+    ]),
+  ).toBe(2);
+  expect(io.err()).toContain(
+    "decisions/sns2.md is not in HEAD, and decisions/sns.md was deleted or moved without a commit",
+  );
+  // The same with mv, not added to git.
+  git("reset", "-q");
+  expect(
+    await run([
+      "supersede",
+      "decisions/mail.md",
+      "decisions/sns2.md",
+      "--bundle",
+      dir,
+      "--write",
+    ]),
+  ).toBe(2);
+  // Moved without a change (an exact move): its history is followed, and
+  // the body changed earlier without a record is found.
+  await rm(join(dir, "decisions/sns2.md"));
+  git("checkout", "-q", "--", "decisions/sns.md");
+  await writeFile(join(dir, "decisions/sns.md"), `${sns}\nEarlier line.\n`);
+  git("commit", "-qam", "c");
+  git("mv", "decisions/sns.md", "decisions/sns2.md");
+  expect(
+    await run([
+      "supersede",
+      "decisions/mail.md",
+      "decisions/sns2.md",
+      "--bundle",
+      dir,
+      "--write",
+    ]),
+  ).toBe(2);
+  expect(io.err()).toContain(
+    "decisions/sns2.md: the content (body) changed in commit",
+  );
+  git("mv", "decisions/sns2.md", "decisions/sns.md");
+  git("reset", "-q", "--hard", "HEAD~1");
+  // Its generated already moved to --at by a change not committed yet: the
+  // same --at is no error, and generated stays.
+  await writeFile(
+    join(dir, "decisions/sns.md"),
+    `${sns.replace("2026-11-20T10:00:00+09:00", "2026-12-01T10:00:00+09:00")}\nOne more line.\n`,
+  );
+  mock.restore();
+  const ok = capture();
+  expect(
+    await run([
+      "supersede",
+      "decisions/mail.md",
+      "decisions/sns.md",
+      "--bundle",
+      dir,
+      "--at",
+      "2026-12-01T10:00:00+09:00",
+      "--format",
+      "json",
+    ]),
+  ).toBe(0);
+  expect(JSON.parse(ok.out()).changes[0].stamped).toBeNull();
+});
+
+test("supersede does not stop on an unrelated deletion when the new document's generated stays", async () => {
+  const dir = await copy();
+  const git = (...args: string[]) =>
+    Bun.spawnSync(
+      [
+        "git",
+        "-C",
+        dir,
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@example.com",
+        "-c",
+        "commit.gpgsign=false",
+        "-c",
+        "core.hooksPath=/dev/null",
+        ...args,
+      ],
+      { stdout: "ignore", stderr: "ignore" },
+    );
+  const sns = await read(dir, "decisions/sns.md");
+  await rm(join(dir, "decisions/sns.md"));
+  git("init", "-q", "--template=");
+  git("add", "-A");
+  git("commit", "-q", "-m", "c");
+  // A new decision not committed yet, dated as --at (as a skill writes
+  // it), while another document is deleted without a commit.
+  await writeFile(join(dir, "decisions/sns.md"), sns);
+  await rm(join(dir, "tasks/old.md"));
+  const io = capture();
+  expect(
+    await run([
+      "supersede",
+      "decisions/mail.md",
+      "decisions/sns.md",
+      "--bundle",
+      dir,
+      "--at",
+      "2026-11-20T10:00:00+09:00",
+      "--format",
+      "json",
+    ]),
+  ).toBe(0);
+  expect(JSON.parse(io.out()).changes[0].stamped).toBeNull();
 });

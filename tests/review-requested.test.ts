@@ -194,14 +194,23 @@ test("a review request is no record for stale-generated", async () => {
   try {
     git("init", "-q", "--template=");
     await mkdir(join(dir, "tasks"));
-    await writeFile(join(dir, "tasks/a.md"), DOC(GEN, "one"));
+    await mkdir(join(dir, "decisions"));
+    // decisions/new.md supersedes decisions/old.md.
+    await writeFile(
+      join(dir, "decisions/new.md"),
+      `---\ntype: Decision\ntitle: N\nsupersedes: /decisions/old.md\n${GEN}---\n`,
+    );
+    await writeFile(
+      join(dir, "tasks/a.md"),
+      DOC(`depends_on: /decisions/old.md\n${GEN}`, "one"),
+    );
     git("add", "-A");
     git("commit", "-q", "-m", "c");
-    // A request alone (a dependency moved) changes no body: nothing to report.
+    // A dependency moved by supersede, with its request: nothing to report.
     await writeFile(
       join(dir, "tasks/a.md"),
       DOC(
-        `depends_on: /b.md\n${GEN}${REQ("2026-11-02T10:00:00+09:00")}`,
+        `depends_on: /decisions/new.md\n${GEN}${REQ("2026-11-02T10:00:00+09:00")}`,
         "one",
       ),
     );
@@ -210,7 +219,7 @@ test("a review request is no record for stale-generated", async () => {
     await writeFile(
       join(dir, "tasks/a.md"),
       DOC(
-        `depends_on: /b.md\n${GEN}${REQ("2026-11-02T10:00:00+09:00")}`,
+        `depends_on: /decisions/new.md\n${GEN}${REQ("2026-11-02T10:00:00+09:00")}`,
         "two",
       ),
     );
@@ -218,13 +227,16 @@ test("a review request is no record for stale-generated", async () => {
       "stale-generated",
     ]);
     // And a body changed before a request: the request does not hide it.
-    await writeFile(join(dir, "tasks/a.md"), DOC(GEN, "two"));
+    await writeFile(
+      join(dir, "tasks/a.md"),
+      DOC(`depends_on: /decisions/old.md\n${GEN}`, "two"),
+    );
     git("add", "-A");
     git("commit", "-q", "-m", "c");
     await writeFile(
       join(dir, "tasks/a.md"),
       DOC(
-        `depends_on: /b.md\n${GEN}${REQ("2026-11-02T10:00:00+09:00")}`,
+        `depends_on: /decisions/new.md\n${GEN}${REQ("2026-11-02T10:00:00+09:00")}`,
         "two",
       ),
     );

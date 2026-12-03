@@ -117,6 +117,17 @@ export const DEPENDENCY_KEY_NAMES = Object.keys(
   DEPENDENCY_KEYS,
 ) as DependencyKey[];
 
+// The keys moved from the old document to the new one in the documents
+// that point at it, by supersede (ADR-053). supersedes is the record of earlier
+// replacements, and changes is a change request's own decision, so neither
+// is moved.
+export const RELINKED_KEYS = [
+  "depends_on",
+  "derived_from",
+  "satisfies",
+  "blocks",
+] as const;
+
 // YAML's ways to write null on purpose: "null", "Null", "NULL", "~", or
 // the tag "!!null" alone or before one of them or an empty string. An empty
 // value also reads as null, but is not one of these.

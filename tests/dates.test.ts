@@ -106,16 +106,18 @@ test("a body changed without a new generated or verified is reported", async () 
     );
     r.commit();
     expect(await r.drift()).toEqual([]);
-    // A frontmatter-only change (a dependency added) is not a body change.
-    await r.write(
-      "req/a.md",
-      DOC(
-        "depends_on: /req/b.md\ngenerated: { by: human:sato, at: 2026-11-02T10:00:00+09:00 }\nverified: { by: human:sato, at: 2026-11-03T10:00:00+09:00 }\n",
-        "four",
-      ),
-    );
+    // A change of a key outside the content (state) is no content change.
+    const DATES =
+      "generated: { by: human:sato, at: 2026-11-02T10:00:00+09:00 }\nverified: { by: human:sato, at: 2026-11-03T10:00:00+09:00 }\n";
+    await r.write("req/a.md", DOC(`state: done\n${DATES}`, "four"));
     r.commit();
     expect(await r.drift()).toEqual([]);
+    // A dependency added is a content change (ADR-063).
+    await r.write(
+      "req/a.md",
+      DOC(`state: done\ndepends_on: /req/b.md\n${DATES}`, "four"),
+    );
+    expect(await r.drift()).toEqual(["req/a.md"]);
   } finally {
     await rm(r.dir, { recursive: true, force: true });
   }
@@ -610,6 +612,301 @@ test("blank lines around the body are no body change for stale-generated", async
       "req/a.md",
       `---\ntype: Requirement\ntitle: A\n${GENERATED}---\n# A\n\ncode\n`,
     );
+    expect(await r.drift()).toEqual(["req/a.md"]);
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
+test("stale-generated counts the title, dependency keys and sources, but not a dependency moved with a review request", async () => {
+  const r = await repo();
+  const A = (fm: string, title = "A") =>
+    `---\ntype: Requirement\ntitle: ${title}\n${fm}${GENERATED}---\n\n# A\n\none\n`;
+  const message = async () =>
+    driftIssues(await loadBundle(r.bundle)).map((i) => i.message);
+  try {
+    await r.write(
+      "req/a.md",
+      A(
+        "depends_on: [/req/b.md, /req/c.md]\nsources:\n  - { resource: /spec.pdf, sha256: aa }\n",
+      ),
+    );
+    r.commit();
+    // The same documents in another order and another way of writing, and
+    // a new SHA-256 (a record of a review, ADR-022): no content change.
+    await r.write(
+      "req/a.md",
+      A(
+        "depends_on:\n  - c.md\n  - /req/b.md\nsources:\n  - { resource: /spec.pdf, sha256: bb }\n",
+      ),
+    );
+    expect(await r.drift()).toEqual([]);
+    // The title, a source and a dependency: each named in the message.
+    await r.write(
+      "req/a.md",
+      A(
+        "depends_on: [/req/b.md]\nsources:\n  - { resource: /other.pdf }\n",
+        "A2",
+      ),
+    );
+    expect(await message()).toEqual([
+      "the content (title, depends_on, sources) changed in uncommitted changes without a new generated or verified: update generated if the meaning changed, or add verified if it was only wording",
+    ]);
+    // A dependency moved with a new review request (supersede): not counted
+    // (ADR-066). The title changed with it still is.
+    // req/d.md supersedes req/c.md.
+    await r.write(
+      "req/d.md",
+      `---\ntype: Requirement\ntitle: D\nsupersedes: c.md\n${GENERATED}---\n`,
+    );
+    const REQUEST =
+      "review_requested:\n  - { by: adaptrace/supersede, at: 2026-11-05T10:00:00+09:00, because: /req/d.md }\n";
+    const BASE =
+      "depends_on: [/req/b.md, /req/c.md]\nsources:\n  - { resource: /spec.pdf, sha256: aa }\n";
+    await r.write(
+      "req/a.md",
+      A(
+        `depends_on: [/req/b.md, /req/d.md]\nsources:\n  - { resource: /spec.pdf, sha256: aa }\n${REQUEST}`,
+      ),
+    );
+    expect(await r.drift()).toEqual([]);
+    await r.write(
+      "req/a.md",
+      A(
+        `depends_on: [/req/b.md, /req/d.md]\nsources:\n  - { resource: /spec.pdf, sha256: aa }\n${REQUEST}`,
+        "A2",
+      ),
+    );
+    expect(await message()).toEqual([
+      "the content (title) changed in uncommitted changes without a new generated or verified: update generated if the meaning changed, or add verified if it was only wording",
+    ]);
+    // A dependency changed by hand later, with the request already there,
+    // is counted.
+    await r.write(
+      "req/a.md",
+      A(
+        `depends_on: [/req/b.md, /req/d.md]\nsources:\n  - { resource: /spec.pdf, sha256: aa }\n${REQUEST}`,
+      ),
+    );
+    r.commit();
+    await r.write("req/a.md", A(`${BASE}${REQUEST}`));
+    expect(await r.drift()).toEqual(["req/a.md"]);
+    // A person's request does not excuse a dependency changed with it, even
+    // shaped like a relinking (c -> d), where supersede's request does.
+    const SEEN =
+      "verified: { by: human:sato, at: 2026-11-10T10:00:00+09:00 }\n";
+    await r.write("req/a.md", A(`${BASE}${SEEN}`));
+    r.commit();
+    const RELINKED =
+      "depends_on: [/req/b.md, /req/d.md]\nsources:\n  - { resource: /spec.pdf, sha256: aa }\n";
+    await r.write(
+      "req/a.md",
+      A(
+        `${RELINKED}${SEEN}review_requested:\n  - { by: human:sato, at: 2026-11-05T10:00:00+09:00, because: /req/d.md }\n`,
+      ),
+    );
+    expect(await r.drift()).toEqual(["req/a.md"]);
+    await r.write("req/a.md", A(`${RELINKED}${SEEN}${REQUEST}`));
+    expect(await r.drift()).toEqual([]);
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
+test("stale-generated: a second supersede onto the same document, and a moved document's relative dependencies", async () => {
+  const r = await repo();
+  try {
+    // req/new.md supersedes req/old1.md and req/old2.md.
+    await r.write(
+      "req/new.md",
+      `---\ntype: Requirement\ntitle: N\nsupersedes: [old1.md, old2.md]\n${GENERATED}---\n`,
+    );
+    await r.write("req/b.md", DOC(GENERATED, "b"));
+    await r.write(
+      "req/a.md",
+      DOC(`depends_on: [/req/old1.md, /req/old2.md]\n${GENERATED}`, "one"),
+    );
+    r.commit();
+    const REQUEST =
+      "review_requested:\n  - { by: adaptrace/supersede, at: 2026-11-05T10:00:00+09:00, because: /req/new.md }\n";
+    // The first supersede: old1 -> new, with a request.
+    await r.write(
+      "req/a.md",
+      DOC(
+        `depends_on: [/req/new.md, /req/old2.md]\n${GENERATED}${REQUEST}`,
+        "one",
+      ),
+    );
+    r.commit();
+    // The second: old2 dropped, new already there, no request added.
+    await r.write(
+      "req/a.md",
+      DOC(`depends_on: [/req/new.md]\n${GENERATED}${REQUEST}`, "one"),
+    );
+    expect(await r.drift()).toEqual([]);
+    r.commit();
+    expect(await r.drift()).toEqual([]);
+    // Two supersedes onto two documents in one change: each request
+    // explains its own relinking.
+    await r.write(
+      "req/n1.md",
+      `---\ntype: Requirement\ntitle: N1\nsupersedes: o1.md\n${GENERATED}---\n`,
+    );
+    await r.write(
+      "req/n2.md",
+      `---\ntype: Requirement\ntitle: N2\nsupersedes: o2.md\n${GENERATED}---\n`,
+    );
+    await r.write(
+      "req/e.md",
+      DOC(`depends_on: [/req/o1.md, /req/o2.md]\n${GENERATED}`, "e"),
+    );
+    r.commit();
+    await r.write(
+      "req/e.md",
+      DOC(
+        `depends_on: [/req/n1.md, /req/n2.md]\n${GENERATED}review_requested:\n  - { by: adaptrace/supersede, at: 2026-11-05T10:00:00+09:00, because: /req/n1.md }\n  - { by: adaptrace/supersede, at: 2026-11-05T10:00:00+09:00, because: /req/n2.md }\n`,
+        "e",
+      ),
+    );
+    expect(await r.drift()).toEqual([]);
+    r.commit();
+    // Moved, with its relative dependency written from the new place: the
+    // same document, so no change.
+    await r.write("req/b2.md", DOC(`depends_on: b.md\n${GENERATED}`, "x"));
+    r.commit();
+    await mkdir(join(r.bundle, "req/sub"), { recursive: true });
+    await rm(join(r.bundle, "req/b2.md"));
+    await r.write(
+      "req/sub/b2.md",
+      DOC(`depends_on: ../b.md\n${GENERATED}`, "x"),
+    );
+    r.commit();
+    expect(await r.drift()).toEqual([]);
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
+test("stale-generated: a dependency only added with a request, and a move not committed yet", async () => {
+  const r = await repo();
+  const git = (...args: string[]) =>
+    Bun.spawnSync(["git", "-C", r.dir, ...args], {
+      stdout: "ignore",
+      stderr: "ignore",
+    });
+  try {
+    await r.write(
+      "req/new.md",
+      `---\ntype: Requirement\ntitle: N\nsupersedes: old.md\n${GENERATED}---\n`,
+    );
+    const REQUEST =
+      "review_requested:\n  - { by: adaptrace/supersede, at: 2026-11-05T10:00:00+09:00, because: /req/new.md }\n";
+    await r.write(
+      "req/a.md",
+      DOC(`depends_on: /req/new.md\n${GENERATED}${REQUEST}`, "one"),
+    );
+    r.commit();
+    // The request's document added by hand to another key: removes nothing,
+    // so it is no relinking.
+    await r.write(
+      "req/a.md",
+      DOC(
+        `depends_on: /req/new.md\nderived_from: /req/new.md\n${GENERATED}${REQUEST}`,
+        "one",
+      ),
+    );
+    expect(await r.drift()).toEqual(["req/a.md"]);
+    // changes is not a key supersede relinks: a hand change of it, shaped
+    // like a relinking, is reported.
+    // Added with a record first, so only the change below can be reported.
+    const SEEN =
+      "verified: { by: human:sato, at: 2026-11-08T10:00:00+09:00 }\n";
+    await r.write(
+      "req/a.md",
+      DOC(
+        `depends_on: /req/new.md\nchanges: /req/old.md\n${GENERATED}${SEEN}${REQUEST}`,
+        "one",
+      ),
+    );
+    r.commit();
+    expect(await r.drift()).toEqual([]);
+    await r.write(
+      "req/a.md",
+      DOC(
+        `depends_on: /req/new.md\nchanges: /req/new.md\n${GENERATED}${SEEN}${REQUEST}`,
+        "one",
+      ),
+    );
+    expect(await r.drift()).toEqual(["req/a.md"]);
+    // Settled with a new generated, so a.md has nothing left to report.
+    await r.write(
+      "req/a.md",
+      DOC(
+        `depends_on: /req/new.md\ngenerated: { by: human:sato, at: 2026-11-09T10:00:00+09:00 }\n${REQUEST}`,
+        "one",
+      ),
+    );
+    // A body changed without a record, committed, then moved with git mv
+    // and not committed: still reported at the new path.
+    await r.write("req/b.md", DOC(GENERATED, "one"));
+    r.commit();
+    await r.write("req/b.md", DOC(GENERATED, "two"));
+    r.commit();
+    await mkdir(join(r.bundle, "req/sub"), { recursive: true });
+    git("mv", ".adaptrace/req/b.md", ".adaptrace/req/sub/b.md");
+    expect(await r.drift()).toEqual(["req/sub/b.md"]);
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
+test("stale-generated: a superseded document moved after the relinking", async () => {
+  const r = await repo();
+  const git = (...args: string[]) =>
+    Bun.spawnSync(["git", "-C", r.dir, ...args], {
+      stdout: "ignore",
+      stderr: "ignore",
+    });
+  try {
+    await r.write("req/a.md", DOC(GENERATED, "a"));
+    await r.write(
+      "req/b.md",
+      `---\ntype: Requirement\ntitle: B\nsupersedes: /req/a.md\n${GENERATED}---\n`,
+    );
+    await r.write("req/d.md", DOC(`depends_on: /req/a.md\n${GENERATED}`, "d"));
+    r.commit();
+    // supersede a -> b, committed.
+    await r.write(
+      "req/d.md",
+      DOC(
+        `depends_on: /req/b.md\n${GENERATED}review_requested:\n  - { by: adaptrace/supersede, at: 2026-11-05T10:00:00+09:00, because: /req/b.md }\n`,
+        "d",
+      ),
+    );
+    r.commit();
+    expect(await r.drift()).toEqual([]);
+    // a.md moved later, and b's supersedes follows it: the past relinking
+    // is still one.
+    git("mv", ".adaptrace/req/a.md", ".adaptrace/req/a-old.md");
+    await r.write(
+      "req/b.md",
+      `---\ntype: Requirement\ntitle: B\nsupersedes: /req/a-old.md\n${GENERATED}verified: { by: human:sato, at: 2026-11-06T10:00:00+09:00 }\n---\n`,
+    );
+    r.commit();
+    expect(await r.drift()).toEqual([]);
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
+test("stale-generated with diff.relative set in git", async () => {
+  const r = await repo();
+  try {
+    await r.write("req/a.md", DOC(GENERATED, "one"));
+    r.commit();
+    await r.write("req/a.md", DOC(GENERATED, "two"));
+    r.commit();
+    Bun.spawnSync(["git", "-C", r.dir, "config", "diff.relative", "true"]);
     expect(await r.drift()).toEqual(["req/a.md"]);
   } finally {
     await rm(r.dir, { recursive: true, force: true });

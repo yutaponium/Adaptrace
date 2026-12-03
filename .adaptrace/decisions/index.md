@@ -68,3 +68,4 @@
 * [ADR-066](adr-066-review-request-not-record.md) - 見直しの依頼を追加した変更は、更新漏れの検出で記録として数えない
 * [ADR-067](adr-067-review-request-removal.md) - 見直しの依頼は、見直した人が項目を削除して済ませる
 * [ADR-068](adr-068-dates-and-wording-review.md) - ADRに日時のキーを追加してよい。言い回しの修正は、見直しの記録と一緒に提案できる
+* [ADR-069](adr-069-stale-generated-before-supersede.md) - supersedeは更新漏れを隠さず、更新漏れの検出は付け替えだけを除く

@@ -15,6 +15,10 @@ export function git(root: string, args: string[]): string | null {
         // Signature lines would mix into log output (log.showSignature).
         "-c",
         "log.showSignature=false",
+        // Paths from the repository's root, which the callers expect, even
+        // with diff.relative set.
+        "-c",
+        "diff.relative=false",
         "--literal-pathspecs",
         "-C",
         root,

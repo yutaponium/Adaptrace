@@ -469,7 +469,7 @@ A bundle is just Markdown. So you can keep it in the same repository as the code
 - If changes to requirements and decisions also go through PRs, the diffs are kept. You can trace who agreed to what, and when, in the git history
 - The last update is decided only by `generated.at` in the frontmatter. Git commit dates are not used, so the results do not depend on when you committed or where you run the command
 - If CI runs `adaptrace validate`, broken targets and cycles are stopped at the PR stage. CI is a system that runs checks automatically on every change. The exit code is 1 if there are errors, and 0 if there are only warnings
-- If you change the body but update neither `generated` nor `verified`, `validate` gives a warning. This check uses the git history. In CI, configure it to fetch the full history (for GitHub Actions, `fetch-depth: 0` in `actions/checkout`)
+- If you change the content (the body, `title`, a dependency key, `sources`) but update neither `generated` nor `verified`, `validate` gives a warning. This check uses the git history. In CI, configure it to fetch the full history (for GitHub Actions, `fetch-depth: 0` in `actions/checkout`)
 
 ## Common pitfalls
 

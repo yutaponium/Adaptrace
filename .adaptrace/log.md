@@ -2,6 +2,8 @@
 
 ## 2026-12-03
 
+* **Update**: ADR-001、002、004、006、008、010、012、036に、根拠を確認した記録として `verified` を追加した（[ADR-069](/decisions/adr-069-stale-generated-before-supersede.md)）
+* **Creation**: `supersede` が更新漏れを隠さず、更新漏れの検出が付け替えだけを除く方針を [ADR-069](/decisions/adr-069-stale-generated-before-supersede.md) として記録した
 * **Update**: すべての文書に `created` と `modified` を追加した（`adaptrace migrate-dates --write`、[ADR-068](/decisions/adr-068-dates-and-wording-review.md)）
 * **Creation**: ADRに日時のキーを追加してよいこと、言い回しの修正を見直しの記録と一緒に提案できることを [ADR-068](/decisions/adr-068-dates-and-wording-review.md) として記録した
 

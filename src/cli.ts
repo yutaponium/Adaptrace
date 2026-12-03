@@ -111,7 +111,7 @@ const USAGE = `Usage: adaptrace <command> [options]
 Commands:
   init [bundle]       Create a bundle (index.md, log.md, a folder per type); never overwrites
   validate [bundle]   Check OKF conformance and dependencies (default bundle: ${DEFAULT_BUNDLE}),
-                      and dates: documents without generated, bodies changed without a
+                      and dates: documents without generated, content changed without a
                       new generated or verified (in git); --strict also checks the
                       recommended keys of each type and fails on warnings
   migrate-dates [bundle]
