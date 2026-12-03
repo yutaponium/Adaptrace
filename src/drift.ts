@@ -385,23 +385,42 @@ export function driftIssues(
   return issues;
 }
 
-// Whether git has the document in HEAD, at its path or at the path of an
-// exact rename not committed yet. A document not there (new, untracked, or
-// outside git) has no history for stale-generated to look back through.
-export function inHead(bundle: Bundle, path: string): boolean {
+// What git has of a document in HEAD: its text there, at its path or at
+// the path of an exact rename not committed yet (null when HEAD has
+// neither: new, untracked, or outside git), and the path it was moved from
+// by a rename not committed yet that also changed it (null for none).
+// stale-generated follows only exact renames, so a document moved and
+// changed is not checked until the move is committed.
+export function headVersion(
+  bundle: Bundle,
+  path: string,
+): { text: string | null; movedFrom: string | null } {
+  const none = { text: null, movedFrom: null };
   if (git(bundle.root, ["rev-parse", "--verify", "-q", "HEAD"]) === null) {
-    return false;
+    return none;
   }
-  if (git(bundle.root, ["cat-file", "-e", `HEAD:./${path}`]) !== null) {
-    return true;
-  }
+  const here = git(bundle.root, ["show", `HEAD:./${path}`]);
+  if (here !== null) return { text: here, movedFrom: null };
   const prefix = git(bundle.root, ["rev-parse", "--show-prefix"])?.trim() ?? "";
-  return (git(bundle.root, ["diff", "-M100%", "--name-status", "HEAD"]) ?? "")
-    .split("\n")
-    .some((line) => {
-      const [status, , to] = line.split("\t");
-      return status?.startsWith("R") === true && to === `${prefix}${path}`;
-    });
+  const source = (similarity: string) => {
+    for (const line of (
+      git(bundle.root, ["diff", similarity, "--name-status", "HEAD"]) ?? ""
+    ).split("\n")) {
+      const [status, from, to] = line.split("\t");
+      if (status?.startsWith("R") && from && to === `${prefix}${path}`) {
+        return from;
+      }
+    }
+    return null;
+  };
+  const exact = source("-M100%");
+  if (exact !== null) {
+    return {
+      text: git(bundle.root, ["show", `HEAD:${exact}`]),
+      movedFrom: null,
+    };
+  }
+  return { text: null, movedFrom: source("-M") };
 }
 
 // Both checks, for validate.

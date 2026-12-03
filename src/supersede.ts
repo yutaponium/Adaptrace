@@ -1,6 +1,6 @@
 import { nowIso } from "./backlog";
 import type { Bundle } from "./bundle";
-import { driftIssues, inHead } from "./drift";
+import { driftIssues, headVersion } from "./drift";
 import {
   addReviewRequest,
   DELIMITER,
@@ -11,6 +11,18 @@ import { conceptAt, dependencyTargets } from "./graph";
 import { contentDate, openReviewRequests } from "./history";
 import { resolvePath } from "./links";
 import { DATETIME, RELINKED_KEYS } from "./schema";
+
+// The time of generated.at in a version of a document, as stale reads it;
+// null when it has none it can read.
+function generatedAt(text: string): number | null {
+  const parsed = parseDocument(text);
+  if (!parsed.ok || parsed.frontmatter === null) return null;
+  const g = parsed.frontmatter.generated as Record<string, unknown> | null;
+  const at = g?.at;
+  if (typeof at !== "string" || !DATETIME.test(at)) return null;
+  const t = new Date(at).getTime();
+  return Number.isNaN(t) ? null : t;
+}
 
 // The keys of the old document that the new one takes over: what it was
 // for. derived_from is where it came from, which the new one has its own of.
@@ -451,16 +463,24 @@ export function planSupersede(
     const sameInstant =
       dated?.source === "generated.at" &&
       dated.at.getTime() === new Date(at).getTime();
-    // Keys of its content change at the same instant as its generated: with
-    // no later generated, stale-generated would report them (ADR-063), once
-    // git has a version before. A second later instead, from the start, so
-    // every date written agrees; with --at, a later one is asked for. A new
-    // document not committed yet (one a skill has just written with the
-    // same time as --at) has no version before, so it stays as written.
+    // Keys of its content change at the same instant as its generated in
+    // HEAD: with no later generated, stale-generated would report them
+    // (ADR-063). A second later instead, from the start, so every date
+    // written agrees; with --at, a later one is asked for. A new document
+    // not committed yet (one a skill has just written with the same time
+    // as --at), or one whose generated a change not committed yet has
+    // already moved, has no such version before, so it stays as written.
+    const head = headVersion(bundle, newPath);
+    if (head.movedFrom !== null) {
+      return {
+        error: `${newPath} was moved from ${head.movedFrom} and changed, not committed yet, so its history cannot be checked (ADR-069); commit the move first, then run again`,
+      };
+    }
     if (
       sameInstant &&
       (Object.keys(set).length > 0 || unset.length > 0) &&
-      inHead(bundle, newPath)
+      head.text !== null &&
+      generatedAt(head.text) === new Date(at).getTime()
     ) {
       if (stamp.given) {
         return {

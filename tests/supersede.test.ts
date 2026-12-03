@@ -1228,3 +1228,69 @@ test("supersede keeps a new document's generated when it is not committed yet, a
   expect(sns.stamped).toBeNull();
   expect(sns.diff).not.toContain("+generated");
 });
+
+test("supersede with a new document moved and changed, or dated, without a commit", async () => {
+  const dir = await copy();
+  const git = (...args: string[]) =>
+    Bun.spawnSync(
+      [
+        "git",
+        "-C",
+        dir,
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@example.com",
+        "-c",
+        "commit.gpgsign=false",
+        "-c",
+        "core.hooksPath=/dev/null",
+        ...args,
+      ],
+      { stdout: "ignore", stderr: "ignore" },
+    );
+  git("init", "-q", "--template=");
+  git("add", "-A");
+  git("commit", "-q", "-m", "c");
+  const sns = await read(dir, "decisions/sns.md");
+  // Moved with git mv and changed, not committed: not checked, so refused.
+  git("mv", "decisions/sns.md", "decisions/sns2.md");
+  await writeFile(join(dir, "decisions/sns2.md"), `${sns}\nOne more line.\n`);
+  const io = capture();
+  expect(
+    await run([
+      "supersede",
+      "decisions/mail.md",
+      "decisions/sns2.md",
+      "--bundle",
+      dir,
+      "--write",
+    ]),
+  ).toBe(2);
+  expect(io.err()).toContain(
+    "decisions/sns2.md was moved from decisions/sns.md and changed, not committed yet",
+  );
+  git("mv", "decisions/sns2.md", "decisions/sns.md");
+  // Its generated already moved to --at by a change not committed yet: the
+  // same --at is no error, and generated stays.
+  await writeFile(
+    join(dir, "decisions/sns.md"),
+    `${sns.replace("2026-11-20T10:00:00+09:00", "2026-12-01T10:00:00+09:00")}\nOne more line.\n`,
+  );
+  mock.restore();
+  const ok = capture();
+  expect(
+    await run([
+      "supersede",
+      "decisions/mail.md",
+      "decisions/sns.md",
+      "--bundle",
+      dir,
+      "--at",
+      "2026-12-01T10:00:00+09:00",
+      "--format",
+      "json",
+    ]),
+  ).toBe(0);
+  expect(JSON.parse(ok.out()).changes[0].stamped).toBeNull();
+});
