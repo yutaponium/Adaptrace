@@ -4,7 +4,7 @@ title: 見直しの実施は、skillでステップごとに判断の材料と�
 state: accepted
 created: { by: claude-code/opus-5.5, at: 2026-11-25T23:58:00+09:00 }
 modified: { by: claude-code/claude-opus-5-5, at: 2026-12-03T14:48:42Z }
-generated: { by: claude-code/opus-5.5, at: 2026-11-25T23:58:00+09:00, sha256: { frontmatter: v1:eca21b20182f7c4e141bba00a2a1a4ef9da24daefc7e8fd927b79d0f3d897fbd, body: v1:3bead129c7a307c4bc4be00256aa13bf2ce48d1ea0315feafa441feeafc1a39d } }
+generated: { by: claude-code/opus-5.5, at: 2026-11-25T23:58:00+09:00, sha256: { frontmatter: "v1:eca21b20182f7c4e141bba00a2a1a4ef9da24daefc7e8fd927b79d0f3d897fbd", body: "v1:3bead129c7a307c4bc4be00256aa13bf2ce48d1ea0315feafa441feeafc1a39d" } }
 depends_on:
   - /decisions/adr-018-progress.md
   - /decisions/adr-020-verified-review.md

@@ -30,7 +30,7 @@ async function copy(fixture = "tests/fixtures/supersede"): Promise<string> {
 }
 
 const HASH =
-  /sha256: \{ frontmatter: v1:[0-9a-f]{64}, body: v1:[0-9a-f]{64} \}/;
+  /sha256: \{ frontmatter: "v1:[0-9a-f]{64}", body: "v1:[0-9a-f]{64}" \}/;
 
 test("v1: the body as compared, the content keys as read", () => {
   const base = contentHash(
@@ -749,4 +749,48 @@ test("stamp counts only real comments, and names a date in the future", async ()
     ]),
   ).toBe(2);
   expect(io.err()).toContain("in the future; fix that date by hand first");
+});
+
+test("stamp refuses a generated for an unchanged content, and a quoted key", async () => {
+  const dir = await copy();
+  const io = capture();
+  await run([
+    "stamp",
+    "tasks/sender.md",
+    "--by",
+    "human:ito",
+    "--at",
+    "2026-11-25T10:00:00+09:00",
+    "--bundle",
+    dir,
+    "--write",
+  ]);
+  expect(
+    await run([
+      "stamp",
+      "tasks/sender.md",
+      "--by",
+      "human:ito",
+      "--bundle",
+      dir,
+    ]),
+  ).toBe(2);
+  expect(io.err()).toContain("use --verified");
+  const path = join(dir, "tasks/account.md");
+  const text = await readFile(path, "utf8");
+  await writeFile(path, text.replace(/^generated:/m, '"generated":'));
+  expect(
+    await run([
+      "stamp",
+      "tasks/account.md",
+      "--by",
+      "human:ito",
+      "--bundle",
+      dir,
+    ]),
+  ).toBe(2);
+  expect(io.err()).toContain("cannot be written safely");
+  expect(
+    recordHash({ sha256: { frontmatter: "v1:abc", body: "v2:x" } }).kind,
+  ).toBe("invalid");
 });

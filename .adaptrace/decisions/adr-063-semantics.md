@@ -4,7 +4,7 @@ title: 値がないこと、完了と中止、下書き、内容の更新の意�
 state: accepted
 created: { by: claude-code/claude-opus-5-5, at: 2026-11-30T21:52:23+09:00 }
 modified: { by: claude-code/claude-opus-5-5, at: 2026-12-03T14:48:42Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T21:52:23+09:00, sha256: { frontmatter: v1:799c380ac20d55a020a68f58d284f1811780c71a8b22d34246d398207d0e42b8, body: v1:5cb3995642b2dbc8f69d7a3b0959ca13eda826f5e41d45feba004adf6f1a9099 } }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T21:52:23+09:00, sha256: { frontmatter: "v1:799c380ac20d55a020a68f58d284f1811780c71a8b22d34246d398207d0e42b8", body: "v1:5cb3995642b2dbc8f69d7a3b0959ca13eda826f5e41d45feba004adf6f1a9099" } }
 depends_on:
   - /decisions/adr-008-okf-alignment.md
   - /decisions/adr-020-verified-review.md

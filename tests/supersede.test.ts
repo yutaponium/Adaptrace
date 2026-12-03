@@ -79,7 +79,7 @@ test("supersede --write moves the links, takes over the old keys and deprecates 
   const sns = await read(dir, "decisions/sns.md");
   // generated.at becomes now; generated.by stays.
   expect(sns).toMatch(
-    /\ngenerated: \{ by: human:sato, at: 20\d\d-[^,]+, sha256: \{ frontmatter: v1:[0-9a-f]{64}, body: v1:[0-9a-f]{64} \} \}\n/,
+    /\ngenerated: \{ by: human:sato, at: 20\d\d-[^,]+, sha256: \{ frontmatter: "v1:[0-9a-f]{64}", body: "v1:[0-9a-f]{64}" \} \}\n/,
   );
   expect(sns).not.toContain("2026-11-20T10:00:00+09:00");
   // modified is set too, with the by of the run (ADR-063).
@@ -517,7 +517,7 @@ test("supersede keeps the other items of generated, and skips deprecated targets
   );
   const text = await read(dir, "decisions/sns.md");
   expect(text).toMatch(
-    /generated: \{ by: human:sato, at: [^,]+, model: x, sha256: \{ frontmatter: v1:[0-9a-f]{64}, body: v1:[0-9a-f]{64} \} \}/,
+    /generated: \{ by: human:sato, at: [^,]+, model: x, sha256: \{ frontmatter: "v1:[0-9a-f]{64}", body: "v1:[0-9a-f]{64}" \} \}/,
   );
   expect(text).toContain("depends_on: /requirements/notify.md\n");
 });

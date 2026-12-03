@@ -4,7 +4,7 @@ title: リスクの見直しは、skillが見直しの対象を1件ずつ示し�
 state: accepted
 created: { by: process:git, at: 2026-11-26T19:26:25+09:00 }
 modified: { by: claude-code/claude-opus-5-5, at: 2026-12-03T14:48:42Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T21:20:30+09:00, sha256: { frontmatter: v1:7f0b7b8ec18b480b2d705eb2be4479ce0251382a98f561ccc7de55b602ff12e6, body: v1:2aebfc8a482fe0463ea5d832cc163ffdb73db6390473a531571299cb8748458f } }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T21:20:30+09:00, sha256: { frontmatter: "v1:7f0b7b8ec18b480b2d705eb2be4479ce0251382a98f561ccc7de55b602ff12e6", body: "v1:2aebfc8a482fe0463ea5d832cc163ffdb73db6390473a531571299cb8748458f" } }
 depends_on:
   - /decisions/adr-020-verified-review.md
   - /decisions/adr-026-adopt-skill.md

@@ -605,7 +605,8 @@ export function planSupersede(
       if (!sameInstant) {
         // Not in HEAD while documents of HEAD were deleted: it may be one of
         // them, moved and changed, whose history cannot be checked.
-        if (head.unsure.length > 0) {
+        // Not needed when its hash checks it.
+        if (head.unsure.length > 0 && hashDrift(newDoc) === null) {
           return {
             error: `${newPath} is not in HEAD, and ${head.unsure.join(", ")} was deleted or moved without a commit, so whether it moved there cannot be told and its history cannot be checked (ADR-069); commit those changes first, then run again`,
           };

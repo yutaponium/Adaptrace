@@ -100,6 +100,9 @@ export function recordHash(entry: unknown): RecordHash {
     named.every((s) => typeof s === "string" && ANY_METHOD.test(s)) &&
     named.some((s) => !(s as string).startsWith("v1:"))
   ) {
+    // A v1 value among them is still checked.
+    const v1 = named.filter((s) => (s as string).startsWith("v1:"));
+    if (v1.some((s) => !VALUE.test(s as string))) return { kind: "invalid" };
     return { kind: "unknown-method" };
   }
   const keys = Object.keys(v).sort();
@@ -114,13 +117,7 @@ export function recordHash(entry: unknown): RecordHash {
       hash: { frontmatter: v.frontmatter as string, body: v.body as string },
     };
   }
-  // Each side names a method and has its value: one this version does not
-  // know (v2 written by a later version), or a v1 value of the wrong form.
-  if (sides.some((s) => (s as string).startsWith("v1:"))) {
-    const v1 = sides.filter((s) => (s as string).startsWith("v1:"));
-    if (v1.some((s) => !VALUE.test(s as string))) return { kind: "invalid" };
-  }
-  return { kind: "unknown-method" };
+  return { kind: "invalid" };
 }
 
 // The sides of `now` that differ from `recorded`.

@@ -4,7 +4,7 @@ title: '判断の置き換えでは、skillが `supersede` を使い、作業の
 state: accepted
 created: { by: process:git, at: 2026-11-30T01:03:19+09:00 }
 modified: { by: claude-code/claude-opus-5-5, at: 2026-12-03T14:48:42Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T01:31:30+09:00, sha256: { frontmatter: v1:aecadb381cf57b08c291ccd2c38537f6ebdc66b0010af071616d516173e7777f, body: v1:95e57faa7fa3149ac7114ecf97263ee424c825de0e2fdf7dcd1f324253ab1273 } }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T01:31:30+09:00, sha256: { frontmatter: "v1:aecadb381cf57b08c291ccd2c38537f6ebdc66b0010af071616d516173e7777f", body: "v1:95e57faa7fa3149ac7114ecf97263ee424c825de0e2fdf7dcd1f324253ab1273" } }
 depends_on:
   - /decisions/adr-031-minutes-skill.md
   - /decisions/adr-032-supersede-skill.md

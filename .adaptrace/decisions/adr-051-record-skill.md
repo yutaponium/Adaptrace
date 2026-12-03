@@ -4,7 +4,7 @@ title: やり取りの記録は、skill `adaptrace-record` が `adaptrace new` �
 state: accepted
 created: { by: claude-code/claude-opus-5-5, at: 2026-11-29T00:09:54+09:00 }
 modified: { by: claude-code/claude-opus-5-5, at: 2026-12-03T14:48:42Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T00:09:54+09:00, sha256: { frontmatter: v1:f1ec80466f4483eda9394ddc93d06c6690286546a0d1ccaba75f45d46a34a426, body: v1:e7a9e1dc8680a3f31006d652995143fce7e7bdf76cc7e894c1383db878c9eff0 } }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T00:09:54+09:00, sha256: { frontmatter: "v1:f1ec80466f4483eda9394ddc93d06c6690286546a0d1ccaba75f45d46a34a426", body: "v1:e7a9e1dc8680a3f31006d652995143fce7e7bdf76cc7e894c1383db878c9eff0" } }
 depends_on:
   - /decisions/adr-048-communication-type.md
   - /decisions/adr-049-recommended-keys.md

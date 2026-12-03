@@ -4,7 +4,7 @@
 // --backfill adds the hash to the latest record of documents written
 // before hashes, once git shows their content was not changed after it.
 import type { Bundle } from "./bundle";
-import { driftIssues, latestRecords } from "./drift";
+import { driftIssues, hashDrift, latestRecords } from "./drift";
 import { addVerified, editFrontmatter, parseDocument } from "./frontmatter";
 import { recordHash, textHashedStamp } from "./hash";
 import { git } from "./history";
@@ -95,6 +95,16 @@ export function planStamp(
           error: `${path} has a record or modified in the future; fix that date by hand first`,
         };
       }
+      // generated for a content that has not changed since its record
+      // would make what depends on it look out of date for nothing.
+      if (!options.verified) {
+        const sides = hashDrift({ frontmatter: fm, body: parsed.body, path });
+        if (sides !== null && sides.length === 0) {
+          return {
+            error: `${path}: its content has not changed since its latest record; to record a review, use --verified`,
+          };
+        }
+      }
       if (new Date(stamp.at).getTime() < latest) {
         return {
           error: `${path} has a record or modified later than ${stamp.at}; give a later --at`,
@@ -127,6 +137,23 @@ export function planStamp(
       if (comments(text) < comments(before)) {
         return {
           error: `${path}: writing generated would remove a comment in the frontmatter; edit it by hand`,
+        };
+      }
+      // One generated, as intended, and no timestamp left (a quoted key is
+      // not edited but added again).
+      const back = parseDocument(text);
+      const keyLines = text
+        .split(/\r?\n/)
+        .filter((l) => /^(["']?)(generated|timestamp)\1\s*:/.test(l)).length;
+      if (
+        !back.ok ||
+        keyLines !== 1 ||
+        back.frontmatter?.timestamp !== undefined ||
+        JSON.stringify(back.frontmatter?.generated) !==
+          JSON.stringify({ ...kept, ...record })
+      ) {
+        return {
+          error: `${path}: generated cannot be written safely (a quoted key, for example); edit it by hand`,
         };
       }
     }

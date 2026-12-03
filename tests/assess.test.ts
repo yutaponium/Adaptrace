@@ -145,7 +145,7 @@ test("assess sets modified; a wording fix adds verified and keeps generated (ADR
     const content = r.proposal?.content ?? "";
     expect(content).toContain("The same, in other words.");
     expect(content).toMatch(
-      /\nverified: \{ by: adaptrace\/test, at: 2026-10-29T12:00:00\+09:00, sha256: \{ frontmatter: v1:[0-9a-f]{64}, body: v1:[0-9a-f]{64} \} \}\n/,
+      /\nverified: \{ by: adaptrace\/test, at: 2026-10-29T12:00:00\+09:00, sha256: \{ frontmatter: "v1:[0-9a-f]{64}", body: "v1:[0-9a-f]{64}" \} \}\n/,
     );
     expect(content).toContain(`modified: ${stamp}`);
     expect(r.proposal?.diff).not.toContain("-generated:");

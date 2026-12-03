@@ -4,7 +4,7 @@ title: 会議の前に作る下書きは、会議の予定日と会議体の名�
 state: accepted
 created: { by: process:git, at: 2026-11-30T03:33:51+09:00 }
 modified: { by: claude-code/claude-opus-5-5, at: 2026-12-03T14:48:42Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T03:37:50+09:00, sha256: { frontmatter: v1:fb24030ef8e0e5dd27bbdf4f3258b84c25990bd2b136b6a580bd57da2c2cddb3, body: v1:3f064ec90a1cf347deda3bd9620f4d40c18b7e5ac8fe3219abc4ff66707b1e2b } }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T03:37:50+09:00, sha256: { frontmatter: "v1:fb24030ef8e0e5dd27bbdf4f3258b84c25990bd2b136b6a580bd57da2c2cddb3", body: "v1:3f064ec90a1cf347deda3bd9620f4d40c18b7e5ac8fe3219abc4ff66707b1e2b" } }
 depends_on:
   - /decisions/adr-025-meeting.md
   - /decisions/adr-052-meeting-keys.md

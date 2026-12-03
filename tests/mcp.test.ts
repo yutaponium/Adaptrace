@@ -293,7 +293,7 @@ test("propose_update with review records verified and keeps generated", async ()
     by: "human:sato",
   });
   expect(value.diff).toMatch(
-    /\n\+verified: \{ by: human:sato, at: [^,]+, sha256: \{ frontmatter: v1:[0-9a-f]{64}, body: v1:[0-9a-f]{64} \} \}\n/,
+    /\n\+verified: \{ by: human:sato, at: [^,]+, sha256: \{ frontmatter: "v1:[0-9a-f]{64}", body: "v1:[0-9a-f]{64}" \} \}\n/,
   );
   expect(value.diff).not.toContain("-generated");
   expect(value.written).toBe(false);

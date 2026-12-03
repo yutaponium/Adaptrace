@@ -10,7 +10,7 @@ modified: { by: claude-code/claude-opus-5-5, at: 2026-12-03T14:48:42Z }
 generated: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00 }
 verified:
   - { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00 }
-  - { by: claude-code/claude-opus-5-5, at: 2026-12-03T09:00:00+09:00, sha256: { frontmatter: v1:486d87483ced3d3fdb96f0ea61d9096b37e6bf2d46bfa1dcec1e86d52db5a54c, body: v1:31aab47df93e0a54d3b13e09cfd3b4a60c4b6ad1739ba7de74630f77b8714cc1 } }
+  - { by: claude-code/claude-opus-5-5, at: 2026-12-03T09:00:00+09:00, sha256: { frontmatter: "v1:486d87483ced3d3fdb96f0ea61d9096b37e6bf2d46bfa1dcec1e86d52db5a54c", body: "v1:31aab47df93e0a54d3b13e09cfd3b4a60c4b6ad1739ba7de74630f77b8714cc1" } }
 ---
 
 # Backlog.mdとは形式だけ合わせる

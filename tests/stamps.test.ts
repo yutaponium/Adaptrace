@@ -160,7 +160,7 @@ test("propose_update moves generated only when the content changes, and modified
     ]) {
       const r = await update({ path: "tasks/a.md", ...args });
       expect(r.content).toMatch(
-        /\ngenerated: \{ by: human:ito, at: 20\d\d-[^,]+, sha256: \{ frontmatter: v1:[0-9a-f]{64}, body: v1:[0-9a-f]{64} \} \}\n/,
+        /\ngenerated: \{ by: human:ito, at: 20\d\d-[^,]+, sha256: \{ frontmatter: "v1:[0-9a-f]{64}", body: "v1:[0-9a-f]{64}" \} \}\n/,
       );
       expect(r.content).toMatch(modified);
     }
@@ -286,7 +286,7 @@ test("propose_document and extract write created, modified and generated alike",
     const content = (JSON.parse(first?.text ?? "") as { content: string })
       .content;
     expect(content).toMatch(
-      /\ncreated: \{ by: human:ito, at: (?<at>[^ ]+) \}\nmodified: \{ by: human:ito, at: \k<at> \}\ngenerated: \{ by: human:ito, at: \k<at>, sha256: \{ frontmatter: v1:[0-9a-f]{64}, body: v1:[0-9a-f]{64} \} \}\n---/,
+      /\ncreated: \{ by: human:ito, at: (?<at>[^ ]+) \}\nmodified: \{ by: human:ito, at: \k<at> \}\ngenerated: \{ by: human:ito, at: \k<at>, sha256: \{ frontmatter: "v1:[0-9a-f]{64}", body: "v1:[0-9a-f]{64}" \} \}\n---/,
     );
     const drafted = draftDocuments(
       await loadBundle(dir),

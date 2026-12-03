@@ -4,7 +4,7 @@ title: 見直しの依頼は、見直した人が項目を削除して済ませ�
 state: accepted
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-02T09:43:21+09:00 }
 modified: { by: claude-code/claude-opus-5-5, at: 2026-12-03T14:48:42Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-02T09:43:21+09:00, sha256: { frontmatter: v1:8c30511dc5318277d583190bf1355a70a51c49e329d8e2379c550e69be48e619, body: v1:a90157f771b1be5000183a352616da736dea831a170a3a9e2f1761d1b307710a } }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-02T09:43:21+09:00, sha256: { frontmatter: "v1:8c30511dc5318277d583190bf1355a70a51c49e329d8e2379c550e69be48e619", body: "v1:a90157f771b1be5000183a352616da736dea831a170a3a9e2f1761d1b307710a" } }
 depends_on:
   - /decisions/adr-020-verified-review.md
   - /decisions/adr-065-review-requested.md

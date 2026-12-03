@@ -233,7 +233,14 @@ function renderFlow(
       parts.push(`${name} ${inner}`);
       continue;
     }
-    const pair = Bun.YAML.stringify({ [k]: v }, null, 2).replace(/\n+$/, "");
+    // A content hash ("v1:...") in double quotes, as the spec writes it:
+    // a colon in a plain value inside { } is not read by every parser.
+    const pair =
+      typeof v === "string" && /^v[0-9]+:/.test(v)
+        ? `${Bun.YAML.stringify({ [k]: null }, null, 2)
+            .replace(/\n+$/, "")
+            .replace(/\s*null$/, "")} ${JSON.stringify(v)}`
+        : Bun.YAML.stringify({ [k]: v }, null, 2).replace(/\n+$/, "");
     if (pair.includes("\n")) return null;
     parts.push(pair);
   }

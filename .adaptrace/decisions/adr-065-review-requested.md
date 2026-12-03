@@ -4,7 +4,7 @@ title: Adaptraceが自動で書き換えた文書は、見直しの依頼をフ�
 state: accepted
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-01T22:25:39+09:00 }
 modified: { by: claude-code/claude-opus-5-5, at: 2026-12-03T14:48:42Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-01T22:25:39+09:00, sha256: { frontmatter: v1:2db8dfc2e112121f1c2662b6c2737966525a0103ee61b7219548b2baed84dcfa, body: v1:6cde8e904518b7cc475f36b5c10efb6a59e144d749a17540ffb62552c2277153 } }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-01T22:25:39+09:00, sha256: { frontmatter: "v1:2db8dfc2e112121f1c2662b6c2737966525a0103ee61b7219548b2baed84dcfa", body: "v1:6cde8e904518b7cc475f36b5c10efb6a59e144d749a17540ffb62552c2277153" } }
 depends_on:
   - /decisions/adr-020-verified-review.md
   - /decisions/adr-053-supersede-command.md

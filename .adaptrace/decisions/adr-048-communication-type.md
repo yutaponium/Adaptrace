@@ -4,7 +4,7 @@ title: 会議以外のやり取りは、型 `Communication` に、日時、手�
 state: accepted
 created: { by: claude-code/claude-opus-5-5, at: 2026-11-28T21:35:11+09:00 }
 modified: { by: claude-code/claude-opus-5-5, at: 2026-12-03T14:48:42Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T21:35:11+09:00, sha256: { frontmatter: v1:e13b24763c981a7ea47da84c9268e8cf357bd12ac2561601eb3172ea8c060302, body: v1:75a942a43f65eeb17673b3eef459b8b939f1418d2f4e9b0f0d4db8b24f9fba54 } }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T21:35:11+09:00, sha256: { frontmatter: "v1:e13b24763c981a7ea47da84c9268e8cf357bd12ac2561601eb3172ea8c060302", body: "v1:75a942a43f65eeb17673b3eef459b8b939f1418d2f4e9b0f0d4db8b24f9fba54" } }
 depends_on:
   - /decisions/adr-008-okf-alignment.md
 ---

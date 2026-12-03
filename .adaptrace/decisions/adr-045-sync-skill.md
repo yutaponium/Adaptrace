@@ -4,7 +4,7 @@ title: Backlog.mdとの同期は、skillが `sync` の計画を項目ごとに�
 state: accepted
 created: { by: process:git, at: 2026-11-26T22:19:55+09:00 }
 modified: { by: claude-code/claude-opus-5-5, at: 2026-12-03T14:48:42Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T22:27:02+09:00, sha256: { frontmatter: v1:9a79c24642f7af696d90da0cfce1790744b23f31861e8977522eb8577d61f678, body: v1:7a6909ac898d5b626e24854f3c0feb51ebd1b01f33d1da524381f248b5bfe37a } }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T22:27:02+09:00, sha256: { frontmatter: "v1:9a79c24642f7af696d90da0cfce1790744b23f31861e8977522eb8577d61f678", body: "v1:7a6909ac898d5b626e24854f3c0feb51ebd1b01f33d1da524381f248b5bfe37a" } }
 depends_on:
   - /decisions/adr-011-backlog-sync.md
   - /decisions/adr-026-adopt-skill.md

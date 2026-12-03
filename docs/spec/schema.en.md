@@ -290,7 +290,7 @@ Migrates, once, a bundle that filled in the last update from git dates. It also 
 generated: { by: human:alice, at: 2026-12-01T10:00:00+09:00, sha256: { frontmatter: "v1:3a7f...", body: "v1:9c1e..." } }
 ```
 
-- It holds two values, for the frontmatter and for the body. Each is the name of the normalization method, `:`, and the SHA-256 as 64 lowercase hexadecimal digits. A new method gets a new name (`v2`), and an existing record is checked by the method it names
+- It holds two values, for the frontmatter and for the body, written in double quotes. Each is the name of the normalization method, `:`, and the SHA-256 as 64 lowercase hexadecimal digits. A new method gets a new name (`v2`), and an existing record is checked by the method it names
 - It is computed by the same rule as whether `generated` moves ("Content changes" above). Changing only `state` and the like does not change it. Moving the document does not change it either when its dependencies are bundle absolute paths. A relative dependency is resolved from where the document moved to, so a move to another level points it at another document and changes the hash
 - The frontmatter side of `v1`
   - It covers `title`, the dependency keys and `sources`, without the `sha256` of each entry of `sources`
@@ -317,6 +317,7 @@ adaptrace stamp --backfill [bundle]                                   # migratio
 
 - Given documents, it writes `generated`, keeping the other fields of the one there. When rewriting it would remove a comment in the frontmatter, it is a usage error. With `--verified`, it adds an entry to `verified`. Both hold the `sha256` of the content now. `modified` is written too. An old `timestamp` is removed when `generated` is written
 - `--by` is required: the person who changed or reviewed the content. An empty value is a wrong use. The datetime can be given with `--at`; otherwise now is written in UTC. `--at` follows the same rules as for `supersede`. A datetime before the document's latest record or its `modified` is a wrong use: the record would not be the latest, and `modified` would go back
+- Writing `generated` for a document whose content matches the hash of its latest record is a usage error: nothing changed, and its dependents would only look out of date. For a record of a review, use `--verified`
 - Review requests (`review_requested`) are left as they are. To settle one, remove its entry ("Review requests" below)
 - It does not write to a document `validate` reports an error for
 - `--backfill` adds the hash of the content now to the latest record of each document whose latest record has no `sha256`. `modified` is written too. `--by` is the `by` of `modified`; the default is `adaptrace/<version>`

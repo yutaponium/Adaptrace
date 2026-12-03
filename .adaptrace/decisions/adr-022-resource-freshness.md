@@ -8,7 +8,7 @@ generated: { by: claude-code/opus-5.5, at: 2026-11-25T22:00:00+09:00 }
 depends_on:
   - /decisions/adr-008-okf-alignment.md
   - /decisions/adr-012-mcp-server.md
-verified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00, sha256: { frontmatter: v1:0d239e684452b7815262bfb01adbbd7250c811daa44c0dbd2e09f5a064a164bd, body: v1:3fc086f8951cd7b3bfe53971c6e1b962fcf0b493c64565a0d0a20a2fe35649a4 } }
+verified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00, sha256: { frontmatter: "v1:0d239e684452b7815262bfb01adbbd7250c811daa44c0dbd2e09f5a064a164bd", body: "v1:3fc086f8951cd7b3bfe53971c6e1b962fcf0b493c64565a0d0a20a2fe35649a4" } }
 ---
 
 # Markdown以外のファイルは、OKFのresourceとsourcesで指し、SHA-256で変更を知らせる
