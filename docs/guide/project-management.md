@@ -137,7 +137,7 @@ adaptrace estimate requirements/mfa.md --request change-requests/cr-001-sms.md -
 ### 3. 受け入れたら、要件を更新する
 
 変更要求を `state: accepted` にします。
-次に、要件の `derived_from` に変更要求を追加します。その後、`adaptrace stamp <文書> --by human:sato --write` で `generated` を今の日時にします。記録にハッシュ（`sha256`）がある文書の `generated` を手で書き換えると、古いハッシュが残り、`validate` が警告し続けます。
+次に、要件の `derived_from` に変更要求を追加します。その後、`adaptrace stamp <文書> --by human:sato --write` で `generated` を今の日時にします。Adaptraceのコマンドは、記録に内容のハッシュ（`sha256`）を書きます。ハッシュは、内容から計算する短い値です。記録にハッシュがある文書の `generated` を手で書き換えると、古いハッシュが残り、`validate` が警告し続けます。
 
 ```yaml
 generated: { by: human:sato, at: 2026-10-29T10:00:00+09:00 }

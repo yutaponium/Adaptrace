@@ -125,7 +125,7 @@ Adaptraceのバンドルは、[OKF 0.2](https://github.com/GoogleCloudPlatform/k
 | warning | `invalid-review-requested` | `review_requested` がリストでない。または、空でない `by` か、UTCオフセット付きの `at` がない項目や、`/` で始まらない `because` がある。`because` は省略するか `null` にしてもよい。`because` の文書が今ないことは警告しない（[ADR-065](../../.adaptrace/decisions/adr-065-review-requested.md)） |
 | warning | `stale-generated` | 内容（本文、`title`、依存関係のキー、`sources`）を変えたのに、`generated` も `verified` も変えていない（下の「更新漏れの検出」）。CLIとMCPの `validate` だけが調べる。最新の記録に `sha256` があればハッシュで、なければgitのリポジトリで調べる |
 | warning | `missing-recommended` | 型の推奨キーがない（下の「推奨キー」）。`--strict` のときだけ調べる |
-| warning | `invalid-content-hash` | `generated`、`verified`、`review_requested` の項目の `sha256` が、`frontmatter` と `body` の2つのキーを持つマッピングでない。または、値が `v1:` と小文字の16進数64桁でない（下の「内容のハッシュ」） |
+| warning | `invalid-content-hash` | `generated`、`verified`、`review_requested` の項目の `sha256` が、`frontmatter` と `body` の2つのキーを持つマッピングでない。または、`v1:` の値が小文字の16進数64桁でない。どの値も方式名（`v2:` など）で始まらない場合も含む（下の「内容のハッシュ」） |
 | warning | `unknown-hash-method` | 記録の `sha256` が、このバージョンが知らない方式（`v2:` など）。その記録は、gitで調べる。`--strict` でも終了コードを変えない |
 | warning | `missing-content-hash` | `--strict` のときだけ。最新の記録（`generated` と `verified` の項目のうち、`at` が最も新しいもの）に `sha256` がない。この文書は、gitで更新漏れを調べる。`adaptrace stamp --backfill` で追加できる。`--strict` でも終了コードを変えない |
 | warning | `stale-generated-skipped` | 浅いcloneなので、`stale-generated` を調べなかった。または、gitが比べられなかった文書がある |
@@ -257,7 +257,7 @@ gitのコミットの日時は使いません。コミットするまで決ま�
 - 今の内容のハッシュが、最新の記録の `sha256` と同じなら、警告しません
 - 違っても、`review_requested` にハッシュが同じ項目があれば、警告しません。Adaptraceが書き換えた後に、だれも内容を変えていないためです。依頼は、日時ではなく値の一致で使います
 - どちらとも違えば、`stale-generated` を示します。警告には、変わった側（`frontmatter` か `body`）を示します。最新の記録と依頼のうち、変わった側が最も少ないものと比べます
-- `sha256` のない依頼の項目があり、どちらとも違うときは、gitで調べます。ハッシュを記録する前の `supersede` の書き換えかもしれないためです
+- ハッシュを読めない依頼の項目（`sha256` がない、または知らない方式）があり、どちらとも違うときは、gitで調べます。ハッシュを記録する前の `supersede` の書き換えかもしれないためです
 - 見直した人が依頼の項目を削除したのに、`verified` も `generated` も書かなければ、依頼のハッシュが使えなくなり、警告します
 - `generated` や `verified` を手で書き換えるときは、`adaptrace stamp` を使ってください。`at` だけを書き換えると、古い `sha256` が残るので、警告は消えません。手で書くときは、その項目の `sha256` を削除します。削除した記録は、移行の期間はgitで調べます
 
@@ -310,7 +310,7 @@ generated: { by: human:alice, at: 2026-12-01T10:00:00+09:00, sha256: { frontmatt
   - 行末の空白は除きません。Markdownでは、行末の2つの空白が改行の意味を持つためです。Unicodeの正規化もしません
 - `generated` か `verified` を書く機能は、`sha256` も書きます。`new`、`extract --write`、`meeting --write`、`sync`、`supersede`、`stamp`、MCPの `propose_document` と `propose_update`、`assess` の更新案です。`migrate-dates` は書きません（上の「日時の移行」）
 - `supersede` は、新しい文書の `generated` に `sha256` を書くとき、それより新しい記録（`verified` など）があれば、使い方の誤りにします。その記録が最新のまま残り、書き換える前の内容のハッシュと比べることになるためです。より後の `--at` を指定してください
-- `supersede` は、依頼の項目に、書き換えた後の内容の `sha256` を書きます。書き換える前の内容が最新の記録と違うとき（記録のない変更があるとき）は、その変更を隠さないよう、`sha256` を書きません。同じ新しい文書についての依頼がすでにあれば、その項目の `sha256` を書き換えた後の値にします
+- `supersede` は、依頼の項目に、書き換えた後の内容の `sha256` を書きます。書き換える前の内容が最新の記録と違うとき（記録のない変更があるとき）は、その変更を隠さないよう、`sha256` を書きません。同じ新しい文書についての依頼がすでにあれば、その項目の `sha256` を書き換えた後の値にします。これも、書き換える前の内容が最新の記録か依頼のハッシュと同じときだけです
 
 ### 記録の更新（`adaptrace stamp`）
 

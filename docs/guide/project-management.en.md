@@ -139,7 +139,7 @@ adaptrace estimate requirements/mfa.md --request change-requests/cr-001-sms.md -
 ### 3. After accepting, update the requirement
 
 Set the change request to `state: accepted`.
-Then add the change request to the requirement's `derived_from`, and set `generated` to the current date and time with `adaptrace stamp <document> --by human:sato --write`. If a record of the document has a hash (`sha256`), editing `generated` by hand keeps the old hash, and `validate` keeps warning.
+Then add the change request to the requirement's `derived_from`, and set `generated` to the current date and time with `adaptrace stamp <document> --by human:sato --write`. Adaptrace commands write a hash of the content (`sha256`) in a record. A hash is a short value computed from the content. If a record of the document has a hash, editing `generated` by hand keeps the old hash, and `validate` keeps warning.
 
 ```yaml
 generated: { by: human:sato, at: 2026-10-29T10:00:00+09:00 }

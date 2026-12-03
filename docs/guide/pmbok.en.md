@@ -380,7 +380,7 @@ Once the change request is approved, set it to `state: approved` and update the 
 
 If you use Claude Code, the skill `adaptrace-change-decision` records the decision to approve, reject or defer. It changes `state` and writes the date, who decided and the reason in the body of the change request. It also shows the undecided change requests that overlapped and the next steps. It can record the decisions on several change requests together. This skill is available from v1.1.0. You get the skill the same way as in [the guide to adopting Adaptrace in an existing repository](adoption.en.md#have-claude-code-help-you-bring-in-files). If you installed the plugin, you already have all the skills. If you copy the folder, replace `adaptrace-adopt` in the command with `adaptrace-change-decision`.
 
-In each starting document, add the change request to `derived_from`. Then set `generated` to the current date and time with `adaptrace stamp <document> --by human:sato --write`. If a record of the document has a hash (`sha256`), editing `generated` by hand keeps the old hash, and `validate` keeps warning.
+In each starting document, add the change request to `derived_from`. Then set `generated` to the current date and time with `adaptrace stamp <document> --by human:sato --write`. Adaptrace commands write a hash of the content (`sha256`) in a record. A hash is a short value computed from the content. If a record of the document has a hash, editing `generated` by hand keeps the old hash, and `validate` keeps warning.
 
 ```yaml
 generated: { by: human:sato, at: 2026-11-20T10:00:00+09:00 }

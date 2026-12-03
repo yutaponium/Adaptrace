@@ -118,7 +118,7 @@ It reads links of the form `[text](target)` and reference-style links (`[text][1
 | warning | `invalid-review-requested` | `review_requested` is not a list, or has an entry without a non-empty `by` or without an `at` with a UTC offset, or a `because` that does not start with `/`. `because` may be left out or `null`. A `because` naming a document that no longer exists is not warned about ([ADR-065](../../.adaptrace/decisions/adr-065-review-requested.md)) |
 | warning | `stale-generated` | The content (the body, `title`, a dependency key, `sources`) changed, but neither `generated` nor `verified` changed ("Detecting missed updates" below). Only `validate` in the CLI and MCP checks this: by the hash when the latest record has a `sha256`, otherwise in a git repository |
 | warning | `missing-recommended` | A recommended key of the type is missing (see "Recommended keys" below). Checked only with `--strict` |
-| warning | `invalid-content-hash` | The `sha256` of `generated`, an entry of `verified` or of `review_requested` is not a mapping with the two keys `frontmatter` and `body`, or a value is not `v1:` followed by 64 lowercase hexadecimal digits ("Content hash" below) |
+| warning | `invalid-content-hash` | The `sha256` of `generated`, an entry of `verified` or of `review_requested` is not a mapping with the two keys `frontmatter` and `body`, or a `v1:` value is not followed by 64 lowercase hexadecimal digits, or a value does not start with a method name (`v2:` and so on) ("Content hash" below) |
 | warning | `unknown-hash-method` | The `sha256` of a record uses a method this version does not know (`v2:` and so on). That record is checked with git. It does not change the exit code, even with `--strict` |
 | warning | `missing-content-hash` | Only with `--strict`. The latest record (the entry of `generated` and `verified` with the latest `at`) has no `sha256`. Missed updates of this document are checked with git. `adaptrace stamp --backfill` adds it. It does not change the exit code, even with `--strict` |
 | warning | `stale-generated-skipped` | `stale-generated` was not checked because the clone is shallow. Or git could not compare some documents |
@@ -250,7 +250,7 @@ A document whose latest record has a `sha256` is checked by the hash, without gi
 - When the hash of the content now is the `sha256` of the latest record, there is no warning
 - When it differs but is the `sha256` of an entry of `review_requested`, there is no warning either: nobody changed the content after Adaptrace rewrote it. A request is used by its value, not its date
 - When it matches neither, `stale-generated` is shown, with the side that changed (`frontmatter` or `body`), compared with the latest record or request that differs on the fewest sides
-- When it matches neither and an entry of `review_requested` has no `sha256`, the document is checked with git: it may be a rewrite by `supersede` from before hashes
+- When it matches neither and an entry of `review_requested` has no `sha256` that can be read (none, or an unknown method), the document is checked with git: it may be a rewrite by `supersede` from before hashes
 - When the person who reviewed the document removes the request's entry without writing `verified` or `generated`, the request's hash is gone, and the warning is shown
 - To update `generated` or `verified` by hand, use `adaptrace stamp`. Changing only `at` leaves the old `sha256`, so the warning stays. When you write one by hand, remove the `sha256` of that entry. A record without it is checked with git during the migration
 
@@ -303,7 +303,7 @@ generated: { by: human:alice, at: 2026-12-01T10:00:00+09:00, sha256: { frontmatt
   - Spaces at the end of a line are kept: in Markdown, two of them are a line break. No Unicode normalization is applied
 - The features that write `generated` or `verified` write `sha256` too: `new`, `extract --write`, `meeting --write`, `sync`, `supersede`, `stamp`, MCP `propose_document` and `propose_update`, and the update proposals of `assess`. `migrate-dates` does not ("Migrating dates" above)
 - When `supersede` writes a `sha256` in the new document's `generated` and the document has a later record (`verified` and so on), it is a usage error: that record would stay the latest, with the hash of the content before. Give a later `--at`
-- `supersede` writes the `sha256` of the content after the rewrite in the request's entry. When the content before it differs from the latest record (a change without a record), it writes no `sha256`, so as not to hide that change. When a request for the same new document is there already, its `sha256` becomes the value after the rewrite
+- `supersede` writes the `sha256` of the content after the rewrite in the request's entry. When the content before it differs from the latest record (a change without a record), it writes no `sha256`, so as not to hide that change. When a request for the same new document is there already, its `sha256` becomes the value after the rewrite, again only when the content before it matches the hash of the latest record or of a request
 
 ### Recording an update (`adaptrace stamp`)
 
