@@ -176,7 +176,7 @@ test("MCP propose_update with review records the files' sha256 too", async () =>
     expect(value.content).toContain(`resource_sha256: ${sha("v1")}`);
     expect(value.content).toContain(`sha256: ${sha("v1")}`);
     expect(value.content).toMatch(
-      /\nverified: \{ by: human:sato, at: [^}]+\}\n/,
+      /\nverified: \{ by: human:sato, at: [^,]+, sha256: \{ frontmatter: "v1:[0-9a-f]{64}", body: "v1:[0-9a-f]{64}" \} \}\n/,
     );
   } finally {
     await client.close();

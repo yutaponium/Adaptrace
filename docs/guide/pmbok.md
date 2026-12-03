@@ -157,7 +157,7 @@ resource_sha256: 3f2a…c91e
 ```
 
 これで、実際のファイルを更新すると、`stale` に「its file … changed」と表示されるようになります。
-代わりの文書を見直したら、新しい値を記録し、内容を変えたら `generated` を、変えなかったら `verified` を更新します。
+代わりの文書を見直したら、新しい値を記録し、内容を変えたら `adaptrace stamp <文書> --by human:<名前> --write` で `generated` を更新します。変えなかったら `--verified` を付けて実行し、`verified` を更新します。
 もとにしたファイルが複数あるときは、`sources` に並べ、それぞれに `sha256` を記録します。
 
 ```yaml
@@ -378,7 +378,7 @@ Starts from `requirements/mfa.md` and reaches 16 more documents. 17 documents in
 
 Claude Codeを使っている場合は、skill `adaptrace-change-decision` で、承認、却下、保留の判断を記録できます。`state` を変え、変更要求の本文に、判断した日、判断した人、理由を書きます。重なっていた未決の変更要求と、次の手順も示します。複数の変更要求の判断を、まとめて記録することもできます。このskillは、v1.1.0から使えます。skillの入手方法は、[既存のリポジトリに導入するガイド](adoption.md#claude-codeに取り込みを手伝ってもらう) と同じです。プラグインでインストールした場合は、すべてのskillがそろっています。フォルダをコピーする場合は、コマンドの `adaptrace-adopt` を `adaptrace-change-decision` に置き換えてください。
 
-起点の文書には、`derived_from` で変更要求を追加し、`generated.at` を今の日時にします。
+起点の文書には、`derived_from` で変更要求を追加します。その後、`adaptrace stamp <文書> --by human:sato --write` で `generated` を今の日時にします。Adaptraceのコマンドは、記録に内容のハッシュ（`sha256`）を書きます。ハッシュは、内容から計算する短い値です。記録にハッシュがある文書の `generated` を手で書き換えると、古いハッシュが残り、`validate` が警告し続けます。
 
 ```yaml
 generated: { by: human:sato, at: 2026-11-20T10:00:00+09:00 }
@@ -422,7 +422,7 @@ PMBOKの文書なら、計画のプロセスの順がおおむね上流からの
 
 ### 変更が不要だった文書も記録する
 
-見直した結果、内容を変えなくてよい文書もあります。その場合は、`generated` を変えずに、`verified` に見直した人と日時を記録します。
+見直した結果、内容を変えなくてよい文書もあります。その場合は、`generated` を変えずに、`verified` に見直した人と日時を記録します。`adaptrace stamp <文書> --by human:<名前> --verified --write` で記録できます。
 
 ```yaml
 generated: { by: human:sato, at: 2026-10-07T10:00:00+09:00 }   # 内容を最後に変えた日時。変えない

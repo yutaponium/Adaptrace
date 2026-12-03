@@ -139,7 +139,7 @@ adaptrace estimate requirements/mfa.md --request change-requests/cr-001-sms.md -
 ### 3. After accepting, update the requirement
 
 Set the change request to `state: accepted`.
-Then add the change request to the requirement's `derived_from`, and set `generated.at` to the current date and time.
+Then add the change request to the requirement's `derived_from`, and set `generated` to the current date and time with `adaptrace stamp <document> --by human:sato --write`. Adaptrace commands write a hash of the content (`sha256`) in a record. A hash is a short value computed from the content. If a record of the document has a hash, editing `generated` by hand keeps the old hash, and `validate` keeps warning.
 
 ```yaml
 generated: { by: human:sato, at: 2026-10-29T10:00:00+09:00 }
@@ -163,8 +163,8 @@ Direct (3)
 5 documents to review
 ```
 
-Open each one. If it needs a change, change it and update `generated.at`.
-**If the review finds that no change is needed, leave `generated` as it is and set `verified: { by, at }` to the current date and time.**
+Open each one. If it needs a change, change it and update `generated` with `adaptrace stamp <document> --by human:<name> --write`.
+**If the review finds that no change is needed, run it with `--verified`. It leaves `generated` as it is and records the current date and time in `verified`.**
 Without this record, the document stays `needs review` forever.
 When you record the review with `verified`, the documents that depend on it are not marked for review, because its content has not changed.
 
@@ -262,7 +262,7 @@ risks/idp-lockin.md  updated 2026-10-05T11:00:00+09:00 (generated.at)
   past stale_after (2026-10-26T00:00:00+09:00)
 ```
 
-After the review, set `stale_after` to the next review date. If you changed the content, set `generated.at` to the current date and time; if not, record who reviewed it and when in `verified`.
+After the review, set `stale_after` to the next review date. If you changed the content, update `generated` with `adaptrace stamp`. If not, run it with `--verified` to record who reviewed it and when in `verified`.
 
 If the risk is linked to a decision with `depends_on`, it also appears in `stale` when the decision changes.
 
@@ -469,7 +469,8 @@ A bundle is just Markdown. So you can keep it in the same repository as the code
 - If changes to requirements and decisions also go through PRs, the diffs are kept. You can trace who agreed to what, and when, in the git history
 - The last update is decided only by `generated.at` in the frontmatter. Git commit dates are not used, so the results do not depend on when you committed or where you run the command
 - If CI runs `adaptrace validate`, broken targets and cycles are stopped at the PR stage. CI is a system that runs checks automatically on every change. The exit code is 1 if there are errors, and 0 if there are only warnings
-- If you change the content (the body, `title`, a dependency key, `sources`) but update neither `generated` nor `verified`, `validate` gives a warning. This check uses the git history. In CI, configure it to fetch the full history (for GitHub Actions, `fetch-depth: 0` in `actions/checkout`)
+- If you change the content (the body, `title`, a dependency key, `sources`) but update neither `generated` nor `verified`, `validate` gives a warning. Adaptrace's commands write a hash of the content (`sha256`) in the record. A hash is a short value computed from the content, which changes if the content changes even a little. This check compares the record's hash with the content now. When you edit a document by hand, record it with `adaptrace stamp <document> --by human:<name> --write`. Add `--verified` too if you only fixed the wording. Without `--write`, it only shows the change
+- A record without a hash is checked with the git history. Then, in CI, configure it to fetch the full history (for GitHub Actions, `fetch-depth: 0` in `actions/checkout`). For an existing bundle, `adaptrace stamp --backfill --write` adds the hashes
 
 ## Common pitfalls
 

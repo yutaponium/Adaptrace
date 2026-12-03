@@ -85,6 +85,7 @@ import {
   formatNew,
   formatProgress,
   formatStale,
+  formatStamp,
   formatSupersede,
   formatSync,
   graphToJson,
@@ -94,6 +95,7 @@ import {
   listToJson,
   progressToJson,
   staleToJson,
+  stampToJson,
   supersedeToJson,
   syncToJson,
 } from "./output";
@@ -101,6 +103,7 @@ import { progress } from "./progress";
 import { conceptPath, isNullText, newDocument, proposeFiles } from "./propose";
 import { resourceStates } from "./resource";
 import { DATETIME, LIFECYCLE_STATUSES } from "./schema";
+import { planBackfill, planStamp } from "./stamp";
 import { planSupersede } from "./supersede";
 
 const DEFAULT_BUNDLE = ".adaptrace";
@@ -112,7 +115,8 @@ Commands:
   init [bundle]       Create a bundle (index.md, log.md, a folder per type); never overwrites
   validate [bundle]   Check OKF conformance and dependencies (default bundle: ${DEFAULT_BUNDLE}),
                       and dates: documents without generated, content changed without a
-                      new generated or verified (in git); --strict also checks the
+                      new generated or verified (by the hash in the record, or
+                      in git for a record without one); --strict also checks the
                       recommended keys of each type and fails on warnings
   migrate-dates [bundle]
                       Once, for a bundle dated by git: write each undated document's last
@@ -165,11 +169,18 @@ Commands:
                       it satisfies, depends on and blocks; <old> becomes deprecated; live
                       documents that point at <old> point at <new> (shows the changes;
                       --write applies them, not when they would have errors)
+  stamp <document>... Record that the content was changed (generated) or, with --verified,
+                      reviewed with no change of meaning, with the hash of the content as it
+                      is now; modified too (shows the changes; --write applies them)
+  stamp --backfill [bundle]
+                      Add the hash of the content to the latest record of each document
+                      without one, where git shows the content did not change after it
+                      (shows the changes; --write applies them)
   mcp [bundle]        Run an MCP server over stdio for AI agents (read and propose only)
 
 Options:
   --format <format>   validate, impact, assess, extract, stale, health, sync, migrate-dates,
-                      new, supersede: text | json
+                      new, supersede, stamp: text | json
                       (default text)
                       graph: mermaid | json (default mermaid)
                       board, estimate, progress: text | markdown | json (default text)
@@ -180,14 +191,17 @@ Options:
   --write             sync: write the changes instead of only showing them
                       extract, meeting, new: create the drafted files
                       migrate-dates: write generated, created and modified into the documents
-                      supersede: write the changes
+                      supersede, stamp: write the changes
+  --verified          stamp: add an entry to verified instead of a new generated
+  --backfill          stamp: add the hash to the latest record of documents without one
   --resolve <side>    sync: settle conflicts with adaptrace | backlog; or <task>=<side> for
                       one linked task (a bundle path or a Backlog.md id), one side per task
   --strict            validate: also report the recommended keys of each type that live
                       documents (not draft or deprecated) lack, and exit 1 on any
                       warning, not only on errors (except stale-generated-skipped,
-                      which is about the clone, broken links in log.md, and an
-                      occurred_at that is missing or has only a date)
+                      which is about the clone, broken links in log.md, an
+                      occurred_at that is missing or has only a date, and
+                      missing-content-hash and unknown-hash-method, checked with git)
   --references        graph: include body links as untyped edges
   --link-base <url>   board, estimate, progress, list, conflicts, meeting, coverage --format markdown: link titles to <url> + path
   --request <doc>     estimate: the change request, given to the LLM as the reason; without
@@ -231,18 +245,46 @@ Options:
                       (default adaptrace/<version>)
                       supersede: by of modified, and generated.by of the new document when
                       it has none
+                      stamp: by of the record and of modified (needed, except with
+                      --backfill: by of modified)
   --at <datetime>     supersede: generated.at of the new document and modified.at of each one
                       written, with a UTC offset (default now, in UTC)
+                      stamp: at of the record and of modified (default now, in UTC)
   --jobs <n>          assess, estimate, conflicts, meeting: LLM calls at a time (default 4; 1 runs
                       them one by one)
   --timeout <sec>     assess, extract, estimate, conflicts, meeting: time limit for each --llm call
                       (default 300)
   --bundle <dir>      The bundle directory (default ${DEFAULT_BUNDLE}). For
-                      validate, graph, stale and health it can also be given as [bundle]
+                      validate, graph, stale, health and stamp --backfill it can also
+                      be given as [bundle]
   -h, --help          Show this help
   -v, --version       Show the version`;
 
 class UsageError extends Error {}
+
+// --at as given, checked, or now in UTC.
+function atOption(given: string | undefined): string {
+  const at = given ?? nowIso(new Date());
+  if (
+    !DATETIME.test(at) ||
+    !realDay(at) ||
+    // No 24:00 or 60 minutes: written as given, it would read as another time.
+    !/T([01]\d|2[0-3]):[0-5]\d(:[0-5]\d(\.\d+)?)?(Z|[+-]([01]\d|2[0-3]):?[0-5]\d)$/.test(
+      at,
+    ) ||
+    Number.isNaN(new Date(at).getTime())
+  ) {
+    throw new UsageError(
+      `--at must be a date and time with a UTC offset, such as 2026-11-30T10:00:00+09:00`,
+    );
+  }
+  // Not in the future: a typo there would keep documents stale until that
+  // day. A few minutes of clock difference are allowed.
+  if (new Date(at).getTime() > Date.now() + 10 * 60 * 1000) {
+    throw new UsageError(`--at ${at} is in the future`);
+  }
+  return at;
+}
 
 async function openBundle(dir: string | undefined) {
   const root = dir ?? DEFAULT_BUNDLE;
@@ -495,6 +537,8 @@ export async function run(args: string[]): Promise<number> {
         jobs: { type: "string" },
         set: { type: "string", multiple: true },
         "body-file": { type: "string" },
+        verified: { type: "boolean" },
+        backfill: { type: "boolean" },
         help: { type: "boolean", short: "h" },
         version: { type: "boolean", short: "v" },
       },
@@ -511,7 +555,8 @@ export async function run(args: string[]): Promise<number> {
     if (
       rest.length > (command === "supersede" ? 1 : 0) &&
       command !== "estimate" &&
-      command !== "meeting"
+      command !== "meeting" &&
+      command !== "stamp"
     ) {
       throw new UsageError(
         `unexpected argument '${rest[command === "supersede" ? 1 : 0]}'`,
@@ -527,7 +572,8 @@ export async function run(args: string[]): Promise<number> {
       command === "progress" ||
       command === "meeting" ||
       command === "new" ||
-      command === "supersede";
+      command === "supersede" ||
+      command === "stamp";
     if (!takesDocument && dir !== undefined && values.bundle !== undefined) {
       throw new UsageError(
         "give the bundle either as [bundle] or --bundle, not both",
@@ -575,8 +621,19 @@ export async function run(args: string[]): Promise<number> {
     if (command !== "validate" && values.strict !== undefined) {
       throw new UsageError("--strict is only for validate");
     }
-    if (command !== "supersede" && values.at !== undefined) {
-      throw new UsageError("--at is only for supersede");
+    if (
+      command !== "supersede" &&
+      command !== "stamp" &&
+      values.at !== undefined
+    ) {
+      throw new UsageError("--at is only for supersede and stamp");
+    }
+    if (command !== "stamp") {
+      for (const name of ["verified", "backfill"] as const) {
+        if (values[name] !== undefined) {
+          throw new UsageError(`--${name} is only for stamp`);
+        }
+      }
     }
     if (command !== "list") {
       for (const name of ["state", "status", "columns", "sort"] as const) {
@@ -1448,25 +1505,7 @@ export async function run(args: string[]): Promise<number> {
       };
       // The time written in the new document: --at, so that the preview and
       // the write agree, in the time zone the caller uses; or now in UTC.
-      const at = values.at ?? nowIso(new Date());
-      if (
-        !DATETIME.test(at) ||
-        !realDay(at) ||
-        // No 24:00 or 60 minutes: written as given, it would read as another time.
-        !/T([01]\d|2[0-3]):[0-5]\d(:[0-5]\d(\.\d+)?)?(Z|[+-]([01]\d|2[0-3]):?[0-5]\d)$/.test(
-          at,
-        ) ||
-        Number.isNaN(new Date(at).getTime())
-      ) {
-        throw new UsageError(
-          `--at must be a date and time with a UTC offset, such as 2026-11-30T10:00:00+09:00`,
-        );
-      }
-      // Not in the future: a typo there would keep every moved document
-      // stale until that day. A few minutes of clock difference are allowed.
-      if (new Date(at).getTime() > Date.now() + 10 * 60 * 1000) {
-        throw new UsageError(`--at ${at} is in the future`);
-      }
+      const at = atOption(values.at);
       const oldPath = found(dir);
       const newPath = found(newArg);
       // Only the documents it changes are read.
@@ -1517,6 +1556,99 @@ export async function run(args: string[]): Promise<number> {
         format === "json"
           ? JSON.stringify(supersedeToJson(result), null, 2)
           : formatSupersede(result, values.write ?? false, errors),
+      );
+      return errors || writeError !== null ? 1 : 0;
+    }
+    if (command === "stamp") {
+      const format = pickFormat(values.format, ["text", "json"]);
+      const backfill = values.backfill ?? false;
+      const docs = dir === undefined ? [] : [dir, ...rest];
+      // With --backfill, the one positional is the bundle, as validate's.
+      if (
+        backfill &&
+        (docs.length > 1 || (docs.length === 1 && values.bundle !== undefined))
+      ) {
+        throw new UsageError(
+          "stamp --backfill takes the bundle as [bundle] or --bundle, and no document",
+        );
+      }
+      const stampRoot = backfill && docs.length === 1 ? dir : bundleDir;
+      if (backfill && values.verified) {
+        throw new UsageError("give --backfill or --verified, not both");
+      }
+      if (!backfill && docs.length === 0) {
+        throw new UsageError("stamp needs a document, or --backfill");
+      }
+      // The person who changed or reviewed the content: not guessed.
+      if (!backfill && (values.by === undefined || values.by.trim() === "")) {
+        throw new UsageError(
+          "stamp needs --by: who changed or reviewed the content, such as human:sato",
+        );
+      }
+      const at = atOption(values.at);
+      const bundle = await openBundle(stampRoot);
+      const read = (p: string) => {
+        try {
+          return readFileSync(join(bundle.root, p), "utf8");
+        } catch (e) {
+          throw new UsageError(`cannot read ${p}: ${(e as Error).message}`);
+        }
+      };
+      if (values.by !== undefined && values.by.trim() === "") {
+        throw new UsageError("--by must not be empty");
+      }
+      const by = values.by ?? `adaptrace/${pkg.version}`;
+      const plan = backfill
+        ? planBackfill(bundle, read, { by, at })
+        : planStamp(
+            bundle,
+            docs.map((arg) => {
+              const path = findConcept(bundle, arg);
+              if (path === null) {
+                throw new UsageError(
+                  `'${arg}' is not a document in ${bundle.root}`,
+                );
+              }
+              return path;
+            }),
+            read,
+            { by, at },
+            {
+              verified: values.verified ?? false,
+              given: values.at !== undefined,
+            },
+          );
+      if ("error" in plan) throw new UsageError(plan.error);
+      const set = proposeFiles(bundle, plan.changes);
+      const errors = set.newIssues.some((i) => i.severity === "error");
+      const written: string[] = [];
+      let writeError: string | null = null;
+      if (values.write && errors) {
+        writeError = "the changes would have errors";
+      } else if (values.write) {
+        for (const c of plan.changes) {
+          try {
+            await writeFile(join(bundle.root, c.path), c.text);
+            written.push(c.path);
+          } catch (e) {
+            writeError = `${c.path}: ${(e as Error).message}`;
+            break;
+          }
+        }
+      }
+      const result = {
+        plan,
+        backfill,
+        diffs: set.proposals.map((p) => p.diff),
+        newIssues: set.newIssues,
+        errors,
+        written,
+        writeError,
+      };
+      console.log(
+        format === "json"
+          ? JSON.stringify(stampToJson(result), null, 2)
+          : formatStamp(result, values.write ?? false, errors),
       );
       return errors || writeError !== null ? 1 : 0;
     }

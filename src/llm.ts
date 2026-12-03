@@ -7,7 +7,9 @@ import { spawn } from "node:child_process";
 import { z } from "zod";
 import type { AssessContext, AssessItem } from "./assess";
 import type { Bundle } from "./bundle";
+import { notBeforeLatest } from "./drift";
 import { addVerified, editFrontmatter, parseDocument } from "./frontmatter";
+import { textHashedStamp } from "./hash";
 import { type Proposal, proposal } from "./propose";
 import { contentChanged, withModified } from "./stamps";
 import { validate } from "./validate";
@@ -299,7 +301,10 @@ export async function assess(
     // An empty body is no new text: it would erase the document.
     if (body !== undefined && body.trim() === "") body = undefined;
     const reviewed = judgment.verdict === "none" || body !== undefined;
-    const stamp = { by: options.by, at: options.now };
+    const stamp = notBeforeLatest(
+      { by: options.by, at: options.now },
+      item.content,
+    );
     const reworded =
       body === undefined
         ? item.content
@@ -312,8 +317,14 @@ export async function assess(
     const recorded = !reviewed
       ? reworded
       : moves
-        ? editFrontmatter(reworded, { generated: stamp }, ["timestamp"])
-        : addVerified(reworded, stamp);
+        ? editFrontmatter(
+            reworded,
+            {
+              generated: textHashedStamp(stamp, reworded, item.path),
+            },
+            ["timestamp"],
+          )
+        : addVerified(reworded, textHashedStamp(stamp, reworded, item.path));
     const text =
       !reviewed || recorded === null ? null : withModified(recorded, stamp);
     if (reviewed && text === null) {

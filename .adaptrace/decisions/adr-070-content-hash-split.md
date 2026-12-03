@@ -9,8 +9,8 @@ depends_on:
   - /decisions/adr-067-review-request-removal.md
   - /decisions/adr-069-stale-generated-before-supersede.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-03T23:40:00+09:00 }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-03T23:40:00+09:00 }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T23:40:00+09:00 }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-03T14:48:42Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T23:40:00+09:00, sha256: { frontmatter: "v1:8e74a0636ff6dd0fcfd58b07284243891533442a0170753e7c397e0a2fd47f0a", body: "v1:5f30f507878e6dc52a3f22094a29e5a917f6131c2b7724b8b29e194fbc5a009a" } }
 ---
 
 # 内容のハッシュをフロントマター側と本文側の2つにし、見直しの依頼にも記録する

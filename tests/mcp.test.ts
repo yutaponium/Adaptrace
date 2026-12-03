@@ -63,10 +63,16 @@ test("lists the read and propose tools, all marked read-only", async () => {
 test("read tools return the same data as the CLI", async () => {
   expect((await call("validate")).value).toEqual([]);
   const strict = (await call("validate", { strict: true })).value;
-  expect(strict.map((i: { code: string }) => i.code)).toEqual([
-    "missing-recommended",
-    "missing-recommended",
-  ]);
+  // The fixture's records have no hash yet (ADR-064).
+  expect(
+    strict
+      .map((i: { code: string }) => i.code)
+      .filter((c: string) => c !== "missing-content-hash"),
+  ).toEqual(["missing-recommended", "missing-recommended"]);
+  expect(
+    strict.filter((i: { code: string }) => i.code === "missing-content-hash")
+      .length,
+  ).toBe(3);
   const docs = (await call("list_documents", { type: "Task" })).value;
   expect(docs.map((d: { path: string }) => d.path)).toEqual([
     "tasks/task-042-mfa-login.md",
@@ -286,7 +292,9 @@ test("propose_update with review records verified and keeps generated", async ()
     review: true,
     by: "human:sato",
   });
-  expect(value.diff).toMatch(/\n\+verified: \{ by: human:sato, at: [^}]+\}\n/);
+  expect(value.diff).toMatch(
+    /\n\+verified: \{ by: human:sato, at: [^,]+, sha256: \{ frontmatter: "v1:[0-9a-f]{64}", body: "v1:[0-9a-f]{64}" \} \}\n/,
+  );
   expect(value.diff).not.toContain("-generated");
   expect(value.written).toBe(false);
   const both = await call("propose_update", {

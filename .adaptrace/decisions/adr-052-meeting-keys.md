@@ -3,8 +3,8 @@ type: Decision
 title: 議事録を取り込むとき、`Meeting` に会議の日時と出席者を書く。会議の前に作る下書きには書かない
 state: accepted
 created: { by: process:git, at: 2026-11-29T02:47:43+09:00 }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-11-29T02:58:31+09:00 }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T02:58:31+09:00 }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-03T14:48:42Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T02:58:31+09:00, sha256: { frontmatter: "v1:6552425e6fa6330253cb3ec68cdb89e52ebd755bc33df1430b63fff991e46af0", body: "v1:d368124b6476a40837440385626b78391160a98b9a39cb8ff86af05d596a9ba8" } }
 depends_on:
   - /decisions/adr-031-minutes-skill.md
   - /decisions/adr-048-communication-type.md

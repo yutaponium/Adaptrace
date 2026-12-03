@@ -3,12 +3,12 @@ type: Decision
 title: 既存のファイルの取り込みと依存関係の作成は、Claude Codeのskillで対話しながら支援し、リポジトリで配布する
 state: accepted
 created: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00 }
-modified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00 }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-03T14:48:42Z }
 generated: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00 }
 depends_on:
   - /decisions/adr-012-mcp-server.md
   - /decisions/adr-022-resource-freshness.md
-verified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00 }
+verified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00, sha256: { frontmatter: "v1:4b4f31e216298eab1f08ae667698f58ca9446ea2b9df6c8cafec31dd31e6f472", body: "v1:f413b00f18d37271b2894d71f6a47ed1b6f570cd07b5bcb65dcc4ac3eabc1d63" } }
 ---
 
 # 既存のファイルの取り込みと依存関係の作成は、Claude Codeのskillで対話しながら支援し、リポジトリで配布する

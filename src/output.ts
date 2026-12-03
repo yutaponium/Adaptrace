@@ -21,6 +21,7 @@ import { type Assessment, fence } from "./llm";
 import type { MeetingResult } from "./meeting";
 import type { ProgressReport, ProgressStatus } from "./progress";
 import type { Proposal } from "./propose";
+import type { StampPlan } from "./stamp";
 import type { SupersedePlan } from "./supersede";
 import type { Issue } from "./validate";
 
@@ -1494,6 +1495,94 @@ export function formatSupersede(
     lines.push(
       `Not checked: the frontmatter cannot be read. Check by hand whether they point at ${plan.old}`,
       ...plan.unreadable.map((p) => `  ${p}`),
+      "",
+    );
+  }
+  if (result.newIssues.length > 0) {
+    lines.push(
+      "New issues",
+      ...result.newIssues.map(
+        (i) => `  ${i.severity.padEnd(7)} ${i.file}  ${i.message}  [${i.code}]`,
+      ),
+      "",
+    );
+  }
+  if (result.writeError !== null) {
+    lines.push(`Not written: ${result.writeError}`);
+  }
+  return lines.join("\n").trimEnd();
+}
+
+export interface StampResult {
+  plan: StampPlan;
+  backfill: boolean;
+  // One per change, in the same order.
+  diffs: string[];
+  newIssues: Issue[];
+  errors: boolean;
+  written: string[];
+  writeError: string | null;
+}
+
+export function stampToJson(result: StampResult) {
+  return {
+    backfill: result.backfill,
+    changes: result.plan.changes.map((c, n) => ({
+      path: c.path,
+      record: c.record,
+      written: result.written.includes(c.path),
+      diff: result.diffs[n] ?? "",
+    })),
+    skipped: result.plan.skipped,
+    newIssues: result.newIssues,
+    errors: result.errors,
+    writeError: result.writeError,
+  };
+}
+
+export function formatStamp(
+  result: StampResult,
+  write: boolean,
+  errors: boolean,
+): string {
+  const { plan } = result;
+  const all = plan.changes.length;
+  const state =
+    result.written.length === all
+      ? "written"
+      : result.written.length > 0
+        ? `${result.written.length} of ${all} written`
+        : write
+          ? "not written"
+          : errors
+            ? "not written; fix the errors first"
+            : "not written; --write applies them";
+  const lines: string[] =
+    all === 0
+      ? [
+          result.backfill
+            ? "No document to add a hash to."
+            : "Nothing to record.",
+          "",
+        ]
+      : [
+          result.backfill
+            ? `The hash of the content added to the latest record of ${all} ${all === 1 ? "document" : "documents"}  (${state})`
+            : `${all === 1 ? "1 document" : `${all} documents`} recorded with the hash of the content  (${state})`,
+          "",
+        ];
+  plan.changes.forEach((c, n) => {
+    const done = result.written.includes(c.path) ? "  (written)" : "";
+    lines.push(`${c.path}  ${c.record}${done}`);
+    if (!result.written.includes(c.path)) {
+      lines.push(...(result.diffs[n] ?? "").split("\n").map((l) => `    ${l}`));
+    }
+    lines.push("");
+  });
+  if (plan.skipped.length > 0) {
+    lines.push(
+      "Left as they are",
+      ...plan.skipped.map((s) => `  ${s.path}  ${s.reason}`),
       "",
     );
   }

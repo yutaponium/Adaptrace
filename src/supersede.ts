@@ -1,14 +1,22 @@
 import { nowIso } from "./backlog";
 import type { Bundle } from "./bundle";
-import { driftIssues, headVersion } from "./drift";
+import {
+  CLOCK_AHEAD_MS,
+  driftIssues,
+  hashDrift,
+  headVersion,
+  latestRecords,
+} from "./drift";
 import {
   addReviewRequest,
+  comments,
   DELIMITER,
   editFrontmatter,
   parseDocument,
 } from "./frontmatter";
 import { conceptAt, dependencyTargets } from "./graph";
-import { contentDate, openReviewRequests } from "./history";
+import { documentHash, textHashedStamp } from "./hash";
+import { contentDate, openReviewRequests, reviewRequests } from "./history";
 import { resolvePath } from "./links";
 import { DATETIME, RELINKED_KEYS } from "./schema";
 
@@ -22,6 +30,55 @@ function generatedAt(text: string): number | null {
   if (typeof at !== "string" || !DATETIME.test(at)) return null;
   const t = new Date(at).getTime();
   return Number.isNaN(t) ? null : t;
+}
+
+// Whether nobody changed the content of a document (its text at `path`)
+// since its last record, as the hash shows (ADR-070). False when there is
+// no hash to tell.
+function cleanByHash(text: string, path: string): boolean {
+  const parsed = parseDocument(text);
+  if (!parsed.ok || parsed.frontmatter === null) return false;
+  const sides = hashDrift({
+    frontmatter: parsed.frontmatter,
+    body: parsed.body,
+    path,
+  });
+  return sides !== null && sides.length === 0;
+}
+
+// The text with the hash of its content recorded in the review request
+// that `match` picks (an open one supersede wrote before), or null when it
+// cannot be edited safely.
+function rehashRequest(
+  text: string,
+  path: string,
+  match: (entry: unknown) => boolean,
+): string | null {
+  const parsed = parseDocument(text);
+  if (!parsed.ok || parsed.frontmatter === null) return null;
+  const list = parsed.frontmatter.review_requested;
+  if (!Array.isArray(list)) return null;
+  const sha256 = documentHash(text, path);
+  if (sha256 === null) return null;
+  const out = edit(text, {
+    review_requested: list.map((e) =>
+      match(e) ? { ...(e as Record<string, unknown>), sha256 } : e,
+    ),
+  });
+  // Not when it would remove a comment.
+  return out !== null && comments(out) >= comments(text) ? out : null;
+}
+
+// The text with the hash of its content in its generated (ADR-064), or
+// null when it cannot be edited safely.
+function withNewHash(text: string, path: string): string | null {
+  const parsed = parseDocument(text);
+  if (!parsed.ok || parsed.frontmatter === null) return null;
+  const g = parsed.frontmatter.generated;
+  if (g === null || typeof g !== "object" || Array.isArray(g)) return text;
+  const out = edit(text, { generated: textHashedStamp(g, text, path) });
+  // Not when it would remove a comment.
+  return out !== null && comments(out) >= comments(text) ? out : null;
 }
 
 // The keys of the old document that the new one takes over: what it was
@@ -210,6 +267,23 @@ export function planSupersede(
   if (!stamp.given && typeof current === "string" && ahead > 0) {
     if (new Date(current).getTime() <= Date.now() + 10 * 60 * 1000) {
       at = current;
+    }
+  }
+  // Nor before a verified a little ahead (another writer moved it there):
+  // its time, as for generated above.
+  if (!stamp.given) {
+    for (const e of latestRecords(newDoc.frontmatter)) {
+      const v =
+        e !== null && typeof e === "object"
+          ? (e as Record<string, unknown>).at
+          : e;
+      if (
+        typeof v === "string" &&
+        new Date(v).getTime() > new Date(at).getTime() &&
+        new Date(v).getTime() <= Date.now() + CLOCK_AHEAD_MS
+      ) {
+        at = v;
+      }
     }
   }
   if (
@@ -408,12 +482,43 @@ export function planSupersede(
         target(bundle, r.because, doc.path) === newPath,
     );
     const requested = open !== undefined ? open.raw : at;
-    const requestAdded = open === undefined;
+    let requestAdded = open === undefined;
     const before = read(doc.path);
+    // The request records the content after the rewrite (ADR-070), so
+    // stale-generated can tell that nobody changed it since. Only when
+    // nobody changed it before either, as its hash shows: otherwise the
+    // hash would hide that change, and the request goes without one (git
+    // checks the document, as before hashes).
+    const clean = cleanByHash(before, doc.path);
     // modified: any change moves it (ADR-063); generated stays.
-    const edited = edit(before, withModifiedOf(fm, set));
+    let edited = edit(before, withModifiedOf(fm, set));
+    // An open request for the same new document records the content after
+    // this rewrite as well.
+    // When that would remove a comment, a new request with the hash goes
+    // with it instead (below).
+    let rehashed = false;
+    if (edited !== null && open !== undefined && clean) {
+      const out = rehashRequest(edited, doc.path, (e) => {
+        const [r] = reviewRequests({ frontmatter: { review_requested: [e] } });
+        return (
+          r !== undefined &&
+          r.by === open.by &&
+          r.raw === open.raw &&
+          r.because === open.because
+        );
+      });
+      if (out !== null) {
+        edited = out;
+        rehashed = true;
+      } else {
+        // A new request goes with it (below).
+        requestAdded = true;
+      }
+    }
+    const sha256 =
+      edited !== null && clean ? documentHash(edited, doc.path) : null;
     const text =
-      edited === null || open !== undefined
+      edited === null || (open !== undefined && (rehashed || !clean))
         ? edited
         : addReviewRequest(
             edited,
@@ -421,6 +526,7 @@ export function planSupersede(
               by: "adaptrace/supersede",
               at: requested,
               because: newValue,
+              ...(sha256 !== null ? { sha256 } : {}),
             },
             "generated",
           );
@@ -499,7 +605,44 @@ export function planSupersede(
       unmodified === null || unmodified === before
         ? unmodified
         : edit(before, withModifiedOf(fm, set), unset);
-    if (text === null) unsafe.unshift(newPath);
+    // Its generated records the content as written now (ADR-064): a new
+    // generated is checked below first, and one kept at the same instant
+    // gets it only when the hash shows nobody changed the content before.
+    const written =
+      text === null || text === before
+        ? text
+        : !sameInstant || cleanByHash(before, newPath)
+          ? withNewHash(text, newPath)
+          : text;
+    // The hashed generated must be its latest record (ADR-064): a later
+    // verified would stay the latest, with the hash of the content before.
+    if (written !== null && written !== text) {
+      const later = latestRecords(newDoc.frontmatter)
+        .map((e) =>
+          e !== null && typeof e === "object"
+            ? (e as Record<string, unknown>).at
+            : e,
+        )
+        .find(
+          (v) =>
+            typeof v === "string" &&
+            new Date(v).getTime() > new Date(at).getTime(),
+        );
+      if (
+        later !== undefined &&
+        new Date(String(later)).getTime() > Date.now() + CLOCK_AHEAD_MS
+      ) {
+        return {
+          error: `${newPath} has a record in the future (${String(later)}); fix that date by hand first`,
+        };
+      }
+      if (later !== undefined) {
+        return {
+          error: `${newPath} has a record at ${String(later)}, later than the time to write (${at}); give a later --at`,
+        };
+      }
+    }
+    if (written === null) unsafe.unshift(newPath);
     // Nothing to change in it after all (the same time, nothing taken over).
     else if (text !== before) {
       // A new generated would hide a content change made earlier without a
@@ -508,7 +651,8 @@ export function planSupersede(
       if (!sameInstant) {
         // Not in HEAD while documents of HEAD were deleted: it may be one of
         // them, moved and changed, whose history cannot be checked.
-        if (head.unsure.length > 0) {
+        // Not needed when its hash checks it.
+        if (head.unsure.length > 0 && hashDrift(newDoc) === null) {
           return {
             error: `${newPath} is not in HEAD, and ${head.unsure.join(", ")} was deleted or moved without a commit, so whether it moved there cannot be told and its history cannot be checked (ADR-069); commit those changes first, then run again`,
           };
@@ -525,7 +669,7 @@ export function planSupersede(
       changes.unshift({
         path: newPath,
         before,
-        text,
+        text: written,
         relinked: [],
         requested: null,
         requestAdded: false,

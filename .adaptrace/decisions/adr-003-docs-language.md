@@ -4,9 +4,9 @@ title: ドキュメントは日本語を正とし、公開時に英語版README�
 state: accepted
 derived_from: null
 created: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00 }
-modified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00 }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-03T14:48:42Z }
 generated: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00 }
-verified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00 }
+verified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00, sha256: { frontmatter: "v1:0d98b6e3880d592507d900c514a22614a1047116aa05d88641dc2befe58bc2ba", body: "v1:6e5a21af2ed2e41aa90c2d55ca3cc231d2ea7e7bdffafcc6efeecc63fabd6f9f" } }
 ---
 
 # ドキュメントは日本語を正とし、公開時に英語版READMEを追加する

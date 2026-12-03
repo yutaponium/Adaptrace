@@ -14,6 +14,7 @@ import {
 } from "./conflicts";
 import { serializeDocument } from "./frontmatter";
 import type { Graph } from "./graph";
+import { withGeneratedHash } from "./hash";
 import { findConcept } from "./impact";
 import { fence, parseAnswer, runCommand } from "./llm";
 import { safeWords } from "./output";
@@ -336,15 +337,18 @@ export function meetingDraft(
   }
   lines.push("", "## Decisions", "", "", "## Actions", "");
   // Created, modified and generated at once (ADR-063).
-  const text = serializeDocument(
-    {
-      type: "Meeting",
-      title,
-      status: "draft",
-      depends_on: plan.requests.map((r) => `/${r.path}`),
-      ...newStamps({ by: options.by, at: options.now }),
-    },
-    `\n${lines.join("\n")}\n`,
+  const text = withGeneratedHash(
+    serializeDocument(
+      {
+        type: "Meeting",
+        title,
+        status: "draft",
+        depends_on: plan.requests.map((r) => `/${r.path}`),
+        ...newStamps({ by: options.by, at: options.now }),
+      },
+      `\n${lines.join("\n")}\n`,
+    ),
+    path,
   );
   return { path, text };
 }

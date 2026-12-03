@@ -159,7 +159,7 @@ resource_sha256: 3f2a…c91e
 ```
 
 From now on, when the actual file is updated, `stale` shows "its file … changed".
-After you review the stand-in document, record the new value. If you changed its content, update `generated`. If you did not, update `verified`.
+After you review the stand-in document, record the new value. If you changed its content, update `generated` with `adaptrace stamp <document> --by human:<name> --write`. If you did not, run it with `--verified` to update `verified`.
 If the document is based on more than one file, list them in `sources` and record a `sha256` for each.
 
 ```yaml
@@ -380,7 +380,7 @@ Once the change request is approved, set it to `state: approved` and update the 
 
 If you use Claude Code, the skill `adaptrace-change-decision` records the decision to approve, reject or defer. It changes `state` and writes the date, who decided and the reason in the body of the change request. It also shows the undecided change requests that overlapped and the next steps. It can record the decisions on several change requests together. This skill is available from v1.1.0. You get the skill the same way as in [the guide to adopting Adaptrace in an existing repository](adoption.en.md#have-claude-code-help-you-bring-in-files). If you installed the plugin, you already have all the skills. If you copy the folder, replace `adaptrace-adopt` in the command with `adaptrace-change-decision`.
 
-In each starting document, add the change request to `derived_from`, and set `generated.at` to the current date and time.
+In each starting document, add the change request to `derived_from`. Then set `generated` to the current date and time with `adaptrace stamp <document> --by human:sato --write`. Adaptrace commands write a hash of the content (`sha256`) in a record. A hash is a short value computed from the content. If a record of the document has a hash, editing `generated` by hand keeps the old hash, and `validate` keeps warning.
 
 ```yaml
 generated: { by: human:sato, at: 2026-11-20T10:00:00+09:00 }
@@ -424,7 +424,7 @@ For PMBOK documents, the order of the planning processes is roughly the order fr
 
 ### Record documents that needed no change
 
-After a review, some documents need no change. In that case, leave `generated` as it is, and record who reviewed it and when in `verified`.
+After a review, some documents need no change. In that case, leave `generated` as it is, and record who reviewed it and when in `verified`. `adaptrace stamp <document> --by human:<name> --verified --write` records it.
 
 ```yaml
 generated: { by: human:sato, at: 2026-10-07T10:00:00+09:00 }   # When the content last changed. Do not change it

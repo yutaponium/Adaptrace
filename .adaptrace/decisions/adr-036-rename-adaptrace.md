@@ -6,9 +6,9 @@ sources:
   - title: Microsoftの「Accordant」（.NETのモデルベーステストのフレームワーク）
   - title: 名前の調査（npm、GitHub、Web検索、J-PlatPat。2026-11-26）
 created: { by: claude-code/opus-5.5, at: 2026-11-26T11:46:22+09:00 }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-03T09:00:00+09:00 }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-03T14:48:42Z }
 generated: { by: claude-code/opus-5.5, at: 2026-11-26T11:46:22+09:00 }
-verified: { by: claude-code/claude-opus-5-5, at: 2026-12-03T09:00:00+09:00 }
+verified: { by: claude-code/claude-opus-5-5, at: 2026-12-03T09:00:00+09:00, sha256: { frontmatter: "v1:86045823d873e5b7cde4f0b0dd8dd388422df69e2e8943edb046a09a9e738c5f", body: "v1:6d346a3365e2ce595dd297402872581390cc429365996429bf75123d06119d4c" } }
 ---
 
 # 名前をAccordantからAdaptraceに変え、柔軟な意思決定と硬い開発プロセスをつなぐツールと説明する

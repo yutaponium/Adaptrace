@@ -3,8 +3,8 @@ type: Decision
 title: 判断の置き換えは、CLIの `supersede` が依存関係を機械的に付け替え、要らなくなった作業は見直しで中止する
 state: accepted
 created: { by: process:git, at: 2026-11-29T23:51:02+09:00 }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-11-30T00:30:03+09:00 }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T00:30:03+09:00 }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-03T14:48:42Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T00:30:03+09:00, sha256: { frontmatter: "v1:b7dab777c7c31314cd2e85168e13a0430488016882871a01192fe26d5e38ddc1", body: "v1:60131d46839d5422c17d92e22f980e9c1976f1e9e98298d9c9494e1a997ee3fb" } }
 depends_on:
   - /decisions/adr-026-adopt-skill.md
   - /decisions/adr-032-supersede-skill.md

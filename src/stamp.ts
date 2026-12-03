@@ -1,0 +1,320 @@
+// stamp (ADR-064, ADR-070): records, for a document a person edited by
+// hand, that its content was changed (generated) or reviewed with no
+// change of meaning (verified), with the hash of the content as it is now.
+// --backfill adds the hash to the latest record of documents written
+// before hashes, once git shows their content was not changed after it.
+import type { Bundle } from "./bundle";
+import { CLOCK_AHEAD_MS, driftIssues, latestRecords } from "./drift";
+import {
+  addVerified,
+  comments,
+  editFrontmatter,
+  frontmatterLines,
+  parseDocument,
+} from "./frontmatter";
+import { contentHash, recordHash, sameHash, textHashedStamp } from "./hash";
+import { git } from "./history";
+import { DATETIME } from "./schema";
+import { type Stamp, withModified } from "./stamps";
+import { validate } from "./validate";
+
+export interface StampChange {
+  path: string;
+  before: string;
+  text: string;
+  // The record written, or the one the hash was added to.
+  record: "generated" | "verified";
+}
+
+export interface StampPlan {
+  changes: StampChange[];
+  // Documents left as they are, with the reason (backfill).
+  skipped: { path: string; reason: string }[];
+}
+
+// The documents among `paths` that validate reports an error for: they
+// are fixed first, as new and supersede do.
+function withErrors(bundle: Bundle, paths: string[]): string[] {
+  const errors = new Set(
+    validate(bundle)
+      .filter((i) => i.severity === "error")
+      .map((i) => i.file),
+  );
+  return paths.filter((p) => errors.has(p));
+}
+
+// generated (or, with `verified`, a new entry of verified) for each of
+// `paths` (bundle paths), at `stamp`, with the hash of the content as it
+// is; modified too (ADR-063). Review requests are left: removing their
+// entry settles them (ADR-067).
+export function planStamp(
+  bundle: Bundle,
+  paths: string[],
+  read: (path: string) => string,
+  stamp: Stamp,
+  options: { verified?: boolean; given?: boolean } = {},
+): StampPlan | { error: string } {
+  const broken = withErrors(bundle, paths);
+  if (broken.length > 0) {
+    return {
+      error: `validate reports errors in ${broken.join(", ")}; fix them first`,
+    };
+  }
+  const changes: StampChange[] = [];
+  for (const path of [...new Set(paths)]) {
+    const before = read(path);
+    // Not before the latest record, nor before modified: an older record
+    // would not be the latest, so it would settle nothing, and modified
+    // would go back.
+    const parsed = parseDocument(before);
+    // Without --at: one second after a record a little ahead (another
+    // writer moved it there, or a clock ahead), as the other writers do.
+    let docStamp = stamp;
+    if (parsed.ok && parsed.frontmatter !== null) {
+      const fm = parsed.frontmatter;
+      const latest = Math.max(
+        ...[
+          ...latestRecords(fm).map((e) =>
+            typeof e === "object" && e !== null
+              ? (e as Record<string, unknown>).at
+              : e,
+          ),
+          (fm.modified as Record<string, unknown> | null | undefined)?.at,
+        ]
+          .filter((v): v is string => typeof v === "string" && DATETIME.test(v))
+          .map((v) => new Date(v).getTime()),
+        Number.NEGATIVE_INFINITY,
+      );
+      // A date ahead of the clock cannot be passed: --at must not be in
+      // the future, so the date itself is fixed first.
+      if (latest > Date.now() + CLOCK_AHEAD_MS) {
+        return {
+          error: `${path} has a record or modified in the future; fix that date by hand first`,
+        };
+      }
+      // generated for a content that has not changed since its record
+      // would make what depends on it look out of date for nothing.
+      if (!options.verified) {
+        // The latest record's hash only: a content that matches a review
+        // request (rewritten by supersede) has changed since the record.
+        // A latest verified that matches is a review: the meaning change
+        // it may have missed is still recorded with generated.
+        const now = contentHash(fm, parsed.body, path);
+        if (
+          latestRecords(fm).some((e) => {
+            if (e !== fm.generated) return false;
+            const r = recordHash(e);
+            return r.kind === "hash" && sameHash(r.hash, now);
+          })
+        ) {
+          return {
+            error: `${path}: its content has not changed since its latest record: no record is needed for a change of other keys (set only modified); to record a review, use --verified`,
+          };
+        }
+      }
+      if (
+        !options.given &&
+        latest >= new Date(stamp.at).getTime() &&
+        Number.isFinite(latest)
+      ) {
+        docStamp = {
+          ...stamp,
+          at: new Date(latest + 1000).toISOString().replace(/\.\d{3}Z$/, "Z"),
+        };
+      }
+      if (new Date(docStamp.at).getTime() < latest) {
+        return {
+          error: `${path} has a record or modified later than ${stamp.at}; give a later --at`,
+        };
+      }
+    }
+    const record = textHashedStamp({ ...docStamp }, before, path);
+    if (!("sha256" in record)) {
+      return { error: `${path} cannot be read; fix its frontmatter first` };
+    }
+    let text: string | null;
+    if (options.verified) {
+      text = addVerified(before, record);
+      if (text === null) {
+        return {
+          error: `${path}: could not add to verified without losing an earlier entry; edit it by hand`,
+        };
+      }
+    } else {
+      // A new generated takes the place of the one there, keeping its
+      // other items (as supersede does), and of the legacy timestamp.
+      const g = parsed.ok ? parsed.frontmatter?.generated : undefined;
+      const kept =
+        g !== null && typeof g === "object" && !Array.isArray(g)
+          ? (g as Record<string, unknown>)
+          : {};
+      text = editFrontmatter(before, { generated: { ...kept, ...record } }, [
+        "timestamp",
+      ]);
+      if (comments(text) < comments(before)) {
+        return {
+          error: `${path}: writing generated would remove a comment in the frontmatter; edit it by hand`,
+        };
+      }
+      // One generated, as intended, and no timestamp left (a quoted key is
+      // not edited but added again).
+      const back = parseDocument(text);
+      const keyLines = frontmatterLines(text).filter((l) =>
+        /^(["']?)(generated|timestamp)\1\s*:/.test(l),
+      ).length;
+      if (
+        !back.ok ||
+        keyLines !== 1 ||
+        back.frontmatter?.timestamp !== undefined ||
+        JSON.stringify(back.frontmatter?.generated) !==
+          JSON.stringify({ ...kept, ...record })
+      ) {
+        return {
+          error: `${path}: generated cannot be written safely (a quoted key, for example); edit it by hand`,
+        };
+      }
+    }
+    changes.push({
+      path,
+      before,
+      text: withModified(text, docStamp),
+      record: options.verified ? "verified" : "generated",
+    });
+  }
+  return { changes, skipped: [] };
+}
+
+// The hash added to the latest record of each document that has none yet
+// (ADR-064), when git shows its content was not changed after that record:
+// a hash of a content changed without a record would hide that change.
+// modified moves too (ADR-063). Refused outside git, before the first
+// commit, and where git cannot read the history (a shallow clone).
+export function planBackfill(
+  bundle: Bundle,
+  read: (path: string) => string,
+  stamp: Stamp,
+): StampPlan | { error: string } {
+  if (git(bundle.root, ["rev-parse", "--verify", "-q", "HEAD"]) === null) {
+    return {
+      error:
+        "not in a git repository with a commit, so whether a content changed after its record cannot be checked; record each document you have checked with adaptrace stamp <document>",
+    };
+  }
+  const skipped: { path: string; reason: string }[] = [];
+  const candidates = [...bundle.concepts.values()].filter((c) => {
+    const latest = latestRecords(c.frontmatter);
+    if (latest.length === 0) return false;
+    if (latest.some((e) => recordHash(e).kind !== "none")) return false;
+    if (latest.some((e) => typeof e !== "object")) {
+      skipped.push({
+        path: c.path,
+        reason:
+          "its latest record is the legacy timestamp: record it with adaptrace stamp",
+      });
+      return false;
+    }
+    return true;
+  });
+  const unsure = new Set<string>();
+  const drift = driftIssues(bundle, candidates, unsure);
+  const notChecked = drift.find((i) => i.code === "stale-generated-skipped");
+  if (notChecked !== undefined) {
+    return { error: `${notChecked.message}; no hash is added` };
+  }
+  const stale = new Set(
+    drift.filter((i) => i.code === "stale-generated").map((i) => i.file),
+  );
+  const changes: StampChange[] = [];
+  for (const concept of candidates) {
+    if (stale.has(concept.path)) {
+      skipped.push({
+        path: concept.path,
+        reason:
+          "stale-generated: its content changed after its latest record; record it with adaptrace stamp (generated, or --verified for wording)",
+      });
+      continue;
+    }
+    // A rewrite by supersede from before hashes, not reviewed yet: a hash
+    // in its latest record would take the rewrite as recorded, and the
+    // request could then be removed without a review (ADR-070).
+    // A request that is not a list (written by hand) is not read by the
+    // hash check either: the same.
+    const requests = concept.frontmatter.review_requested;
+    if (
+      requests !== undefined &&
+      requests !== null &&
+      (!Array.isArray(requests) ||
+        requests.some((e) => recordHash(e).kind !== "hash"))
+    ) {
+      skipped.push({
+        path: concept.path,
+        reason:
+          "it has a review request without a hash: review it, remove the request, and record the review with adaptrace stamp (--verified when nothing changed)",
+      });
+      continue;
+    }
+    if (unsure.has(concept.path)) {
+      skipped.push({
+        path: concept.path,
+        reason:
+          "git cannot tell whether its content changed after its latest record (not committed yet, or no record in the commits read); check it, then record it with adaptrace stamp",
+      });
+      continue;
+    }
+    const before = read(concept.path);
+    const parsed = parseDocument(before);
+    if (!parsed.ok || parsed.frontmatter === null) {
+      skipped.push({ path: concept.path, reason: "cannot be read" });
+      continue;
+    }
+    const fm = parsed.frontmatter;
+    const latest = latestRecords(fm);
+    const hashed = (e: unknown) =>
+      textHashedStamp(e as Record<string, unknown>, before, concept.path);
+    // Every latest record: generated and verified at the same instant
+    // both get it, or an unhashed one would keep the git check.
+    const set: Record<string, unknown> = {};
+    if (latest.includes(fm.generated)) set.generated = hashed(fm.generated);
+    if (
+      Array.isArray(fm.verified)
+        ? fm.verified.some((e) => latest.includes(e))
+        : latest.includes(fm.verified)
+    ) {
+      set.verified = Array.isArray(fm.verified)
+        ? fm.verified.map((e) => (latest.includes(e) ? hashed(e) : e))
+        : hashed(fm.verified);
+    }
+    const key: "generated" | "verified" =
+      "generated" in set ? "generated" : "verified";
+    const edited = editFrontmatter(before, set);
+    // Only when it reads back as intended, and keeps its comments:
+    // nothing else lost.
+    const back = parseDocument(edited);
+    if (
+      !back.ok ||
+      Object.entries(set).some(
+        ([k, v]) => JSON.stringify(back.frontmatter?.[k]) !== JSON.stringify(v),
+      ) ||
+      comments(edited) < comments(before)
+    ) {
+      skipped.push({
+        path: concept.path,
+        reason: `its ${key} cannot be edited safely; edit it by hand`,
+      });
+      continue;
+    }
+    // modified does not go back (an --at in the past).
+    const m = (fm.modified as Record<string, unknown> | null | undefined)?.at;
+    const later =
+      typeof m === "string" &&
+      DATETIME.test(m) &&
+      new Date(m).getTime() > new Date(stamp.at).getTime();
+    changes.push({
+      path: concept.path,
+      before,
+      text: later ? edited : withModified(edited, stamp),
+      record: key,
+    });
+  }
+  return { changes, skipped };
+}

@@ -3,8 +3,8 @@ type: Decision
 title: 依存関係のキーと型の書き間違いを、`validate` が既知の名前を示して警告する
 state: accepted
 created: { by: process:git, at: 2026-11-28T19:38:18+09:00 }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-11-28T19:56:13+09:00 }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T19:56:13+09:00 }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-03T14:48:42Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T19:56:13+09:00, sha256: { frontmatter: "v1:f2b6014692140e761196b9d6aeb800eccf8856dd678d689b3abcd62e5bb0e4eb", body: "v1:4c05148676ff00de138a4d53d156bd76972c082a73f1033eadd542e9d472d081" } }
 depends_on:
   - /decisions/adr-008-okf-alignment.md
 ---

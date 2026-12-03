@@ -7,6 +7,7 @@ import { dirname, join, posix } from "node:path";
 import { z } from "zod";
 import type { Bundle } from "./bundle";
 import { serializeDocument } from "./frontmatter";
+import { withGeneratedHash } from "./hash";
 import { fence, parseAnswer, runCommand, withoutFrontmatter } from "./llm";
 import { type ProposalSet, proposeFiles } from "./propose";
 import { RESERVED_FILENAMES } from "./schema";
@@ -224,7 +225,11 @@ export function draftDocuments(
       typeof item.body === "string" && item.body.trim() !== ""
         ? withoutFrontmatter(item.body)
         : `\n# ${item.title}\n`;
-    return { path, before: "", text: serializeDocument(frontmatter, body) };
+    return {
+      path,
+      before: "",
+      text: withGeneratedHash(serializeDocument(frontmatter, body), path),
+    };
   });
   return { ...proposeFiles(bundle, files), skipped, dropped };
 }

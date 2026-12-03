@@ -3,8 +3,8 @@ type: Decision
 title: 'skill `adaptrace-health` も、中止を `status: deprecated` で記録する'
 state: accepted
 created: { by: claude-code/claude-opus-5-5, at: 2026-11-30T02:27:57+09:00 }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-11-30T02:27:57+09:00 }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T02:27:57+09:00 }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-03T14:48:42Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T02:27:57+09:00, sha256: { frontmatter: "v1:5ee69460c130951c2dcfba42ae84c8eeacb65be13098e169a20c28f676845734", body: "v1:4def7d55a5ec98d32d24292eed7cbc248b0e6891fb6f68fcf3761bddc7e3fd09" } }
 depends_on:
   - /decisions/adr-034-health-skill.md
   - /decisions/adr-054-supersede-in-skills.md

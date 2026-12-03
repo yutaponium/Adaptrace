@@ -137,7 +137,7 @@ adaptrace estimate requirements/mfa.md --request change-requests/cr-001-sms.md -
 ### 3. 受け入れたら、要件を更新する
 
 変更要求を `state: accepted` にします。
-次に、要件の `derived_from` に変更要求を追加し、`generated.at` を今の日時にします。
+次に、要件の `derived_from` に変更要求を追加します。その後、`adaptrace stamp <文書> --by human:sato --write` で `generated` を今の日時にします。Adaptraceのコマンドは、記録に内容のハッシュ（`sha256`）を書きます。ハッシュは、内容から計算する短い値です。記録にハッシュがある文書の `generated` を手で書き換えると、古いハッシュが残り、`validate` が警告し続けます。
 
 ```yaml
 generated: { by: human:sato, at: 2026-10-29T10:00:00+09:00 }
@@ -161,8 +161,8 @@ Direct (3)
 5 documents to review
 ```
 
-1つずつ開いて、修正が必要なら修正し、`generated.at` を更新します。
-**見直した結果、変更が要らなかった場合は、`generated` を変えずに、`verified: { by, at }` を今の日時にします。**
+1つずつ開いて、修正が必要なら修正し、`adaptrace stamp <文書> --by human:<名前> --write` で `generated` を更新します。
+**見直した結果、変更が要らなかった場合は、`--verified` を付けて実行します。`generated` は変えずに、`verified` に今の日時を記録します。**
 記録しないと、いつまでも `needs review` のまま残ります。
 `verified` で記録すると、その文書に依存する文書は見直しの対象になりません。内容が変わっていないからです。
 
@@ -260,7 +260,7 @@ risks/idp-lockin.md  updated 2026-10-05T11:00:00+09:00 (generated.at)
   past stale_after (2026-10-26T00:00:00+09:00)
 ```
 
-見直したら、`stale_after` を次の見直し日にします。内容を変えたら `generated.at` を今の日時にし、変えなかったら `verified` に見直した人と日時を記録します。
+見直したら、`stale_after` を次の見直し日にします。内容を変えたら `adaptrace stamp` で `generated` を更新します。変えなかったら `--verified` を付けて実行し、`verified` に見直した人と日時を記録します。
 
 リスクを `depends_on` で判断につないでおけば、判断が変わったときにも `stale` に表示されます。
 
@@ -467,7 +467,8 @@ v1.1.0の次のリリースからは、Claude CodeでAdaptraceのプラグイン
 - 要件や判断の変更もPRにすると、差分が残ります。誰がいつ合意したかを、gitの履歴でたどれます
 - 最終更新は、フロントマターの `generated.at` だけで決まります。gitのコミットの日時は使わないので、いつコミットしたか、どこで実行したかで結果は変わりません
 - CIで `adaptrace validate` を実行すると、壊れた依存先や循環を、PRの段階で止められます。CIは、変更のたびに検査を自動で実行する仕組みです。エラーがあれば終了コードが1になり、警告だけなら0です
-- 内容（本文、`title`、依存関係のキー、`sources`）を変えたのに、`generated` も `verified` も更新し忘れると、`validate` が警告します。この検査は、gitの履歴を使います。CIでは、履歴をすべて取得する設定にしてください（GitHub Actionsなら `actions/checkout` の `fetch-depth: 0`）
+- 内容（本文、`title`、依存関係のキー、`sources`）を変えたのに、`generated` も `verified` も更新し忘れると、`validate` が警告します。Adaptraceのコマンドは、記録に内容のハッシュ（`sha256`）を書きます。ハッシュは、内容から計算する短い値で、内容が少しでも変わると値が変わります。この検査は、記録のハッシュと今の内容を比べます。文書を手で修正したときは、`adaptrace stamp <文書> --by human:<名前> --write` で記録してください。言い回しの修正だけなら、`--verified` も付けます。`--write` を付けなければ、変更の内容を示すだけです
+- ハッシュのない記録は、gitの履歴で調べます。その場合、CIでは履歴をすべて取得する設定にしてください（GitHub Actionsなら `actions/checkout` の `fetch-depth: 0`）。既存のバンドルは、`adaptrace stamp --backfill --write` でハッシュを追加できます
 
 ## つまずきやすい点
 

@@ -4,11 +4,13 @@ import { createHash } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import { posix } from "node:path";
 import type { Bundle, Concept } from "./bundle";
+import { notBeforeLatest } from "./drift";
 import {
   type Frontmatter,
   parseDocument,
   serializeDocument,
 } from "./frontmatter";
+import { hashedStamp } from "./hash";
 import { resolvePath } from "./links";
 import { writtenNullKeys } from "./schema";
 import { bodyText, contentKeysChanged, newStamps, STAMP_KEYS } from "./stamps";
@@ -481,8 +483,8 @@ function adaptraceFrontmatter(
   // Backlog.md may have changed (generated when it did), or one that only
   // records the sync (modified only). ADR-063.
   write:
-    | { kind: "new" }
-    | { kind: "import"; bodyChanged: boolean }
+    | { kind: "new"; body: string }
+    | { kind: "import"; bodyChanged: boolean; body: string }
     | {
         kind: "record";
       },
@@ -523,11 +525,13 @@ function adaptraceFrontmatter(
   if (Object.keys(view.fields).length > 0) backlog.fields = view.fields;
   if (unmapped.length > 0) backlog.unmapped_dependencies = unmapped;
   fm.backlog = backlog;
-  const stamp = { by: generatedBy, at: nowIso(now) };
+  // Not before its latest record (ADR-064).
+  const stamp = notBeforeLatest({ by: generatedBy, at: nowIso(now) }, fm);
   if (write.kind === "new") {
     // A new document: the dates last, in their order.
     for (const key of STAMP_KEYS) delete fm[key];
     Object.assign(fm, newStamps(stamp));
+    fm.generated = hashedStamp(stamp, fm, write.body, conceptPath);
     delete fm.timestamp;
     return fm;
   }
@@ -539,13 +543,13 @@ function adaptraceFrontmatter(
   if ("modified" in fm || !("generated" in fm)) {
     fm.modified = stamp;
     if (content) {
-      fm.generated = stamp;
+      fm.generated = hashedStamp(stamp, fm, write.body, conceptPath);
       delete fm.timestamp;
     }
     return fm;
   }
   if (content) {
-    fm.generated = stamp;
+    fm.generated = hashedStamp(stamp, fm, write.body, conceptPath);
     delete fm.timestamp;
   }
   const placed: Frontmatter = {};
@@ -750,10 +754,11 @@ export function planSync(
         options.generatedBy,
         now,
         isNew
-          ? { kind: "new" }
+          ? { kind: "new", body: `\n${view.body}\n` }
           : {
               kind: "import",
               bodyChanged: bodyText(bodyBefore) !== bodyText(view.body),
+              body: `\n${view.body}\n`,
             },
         nulls,
       ),

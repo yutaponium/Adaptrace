@@ -3,11 +3,11 @@ type: Decision
 title: Backlog.mdとは内容のハッシュで変化を見分けて双方向に変換する
 state: accepted
 created: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00 }
-modified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00 }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-03T14:48:42Z }
 generated: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00 }
 depends_on:
   - /decisions/adr-002-backlog-md-format-only.md
-verified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00 }
+verified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00, sha256: { frontmatter: "v1:5135e8092554be55e951a20bfc3f8243b245e2b06e78ecec97b02f66e7769de5", body: "v1:397e84a5ff9512edaeda547dd7f14d63f9b3e5175d1aff5fa68e573d5169e6fe" } }
 ---
 
 # Backlog.mdとは内容のハッシュで変化を見分けて双方向に変換する

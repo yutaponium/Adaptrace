@@ -13,6 +13,7 @@ import {
 
 export { isNullText, writtenNullKeys };
 
+import { textHashedStamp } from "./hash";
 import { canonical } from "./spelling";
 import { newStamps, STAMP_KEYS } from "./stamps";
 import { type Issue, validate } from "./validate";
@@ -266,6 +267,7 @@ export function newDocument(
   if (bundle.files.has(file)) {
     return { error: `'${file}' already exists`, exists: true };
   }
+  const stamps = newStamps({ by: input.by, at: input.at });
   const frontmatter = {
     // type and title are required and come first; frontmatter cannot
     // override them, nor the dates, and generated replaces any legacy
@@ -279,14 +281,25 @@ export function newDocument(
       ...STAMP_KEYS,
       "timestamp",
     ]),
-    ...newStamps({ by: input.by, at: input.at }),
+    ...stamps,
   };
   // A heading is one line, whatever the title holds.
   const heading = title.replace(/\s*\n\s*/g, " ");
-  const text = serializeDocument(frontmatter, input.body ?? `\n# ${heading}\n`);
+  const body = input.body ?? `\n# ${heading}\n`;
+  // With the hash of its content in generated, as the file will read
+  // back (line ends and all): the hash does not cover generated itself.
+  const written = {
+    ...frontmatter,
+    generated: textHashedStamp(
+      stamps.generated ?? {},
+      serializeDocument(frontmatter, body),
+      file,
+    ),
+  };
+  const text = serializeDocument(written, body);
   return {
     proposal: proposal(bundle, file, "", text, now),
-    frontmatter,
-    missingRecommended: missingRecommended(file, frontmatter),
+    frontmatter: written,
+    missingRecommended: missingRecommended(file, written),
   };
 }

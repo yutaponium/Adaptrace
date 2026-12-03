@@ -2,6 +2,8 @@
 
 ## 2026-12-03
 
+* **Update**: [ADR-064](/decisions/adr-064-content-hash.md)が `sha256` を書く機能に挙げた `migrate-dates` は、ハッシュを書かないことにした（メンテナー承認）。書く日時はgitの履歴から取るので、その後に内容が変わっていないかを確認できないためである。移行の後に `adaptrace stamp --backfill` を実行し、gitの検査を通った文書にだけハッシュを書く
+* **Update**: すべての文書で、最新の記録（`generated` か `verified`）に内容のハッシュ `sha256` を追加した（`adaptrace stamp --backfill --write`、[ADR-064](/decisions/adr-064-content-hash.md)、[ADR-070](/decisions/adr-070-content-hash-split.md)）。メンテナーの指示による。本文と記録の日時は変えていない
 * **Creation**: 内容のハッシュを2つにし、本文の正規化の `v1` を決め、見直しの依頼にもハッシュを記録する方針を [ADR-070](/decisions/adr-070-content-hash-split.md) として記録した（[ADR-064](/decisions/adr-064-content-hash.md) を改める）
 * **Update**: ADR-001、002、004、006、008、010、012、036に、根拠を確認した記録として `verified` を追加した（[ADR-069](/decisions/adr-069-stale-generated-before-supersede.md)）
 * **Creation**: `supersede` が更新漏れを隠さず、更新漏れの検出が付け替えだけを除く方針を [ADR-069](/decisions/adr-069-stale-generated-before-supersede.md) として記録した
