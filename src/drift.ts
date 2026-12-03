@@ -96,13 +96,15 @@ function body(text: string): string {
 // review request (ADR-066): nobody checked the content, and it must not
 // hide a content change before it or with it. The rewrite it records is
 // left out instead: a dependency key changed only as supersede relinks it
-// (see relinkOnly). `path` is the document's bundle path now, and
-// `beforePath` the one it had in `before`.
+// (see relinkOnly). `path` is the document's bundle path in `after`, and
+// `beforePath` the one it had in `before`; null for a version outside the
+// bundle, whose relative dependencies cannot be resolved as the bundle
+// does, so only the other parts are compared.
 function classify(
   before: string,
   after: string,
-  path: string,
-  beforePath: string,
+  path: string | null,
+  beforePath: string | null,
   superseded: (target: string) => Set<string>,
 ): { changed: string[]; record: boolean } {
   const was = recorded(before);
@@ -120,27 +122,30 @@ function classify(
   // body is compared.
   if (a.ok && b.ok) {
     for (const key of CONTENT_KEYS) {
+      const dependency = (DEPENDENCY_KEY_NAMES as readonly string[]).includes(
+        key,
+      );
+      // Other keys are not resolved from the path.
+      const here = path ?? beforePath ?? "";
+      if (dependency && (path === null || beforePath === null)) continue;
       if (
         !contentKeysChanged(
           a.frontmatter,
           b.frontmatter,
-          path,
+          path ?? here,
           [key],
-          beforePath,
+          beforePath ?? here,
         )
       ) {
         continue;
       }
-      const dependency = (DEPENDENCY_KEY_NAMES as readonly string[]).includes(
-        key,
-      );
       if (
         dependency &&
         relinkOnly(
-          targetNames(a.frontmatter?.[key], beforePath),
-          targetNames(b.frontmatter?.[key], path),
+          targetNames(a.frontmatter?.[key], beforePath ?? here),
+          targetNames(b.frontmatter?.[key], here),
           b.frontmatter,
-          path,
+          here,
           superseded,
         )
       ) {
@@ -158,7 +163,9 @@ function classify(
 // and each target removed is one that B supersedes (directly or through
 // the documents it supersedes, as the bundle has them now). A second
 // supersede onto the same B adds no request, so the request may be there
-// already. Any other change of the key counts, even with a request there.
+// already. supersede always removes the document it replaces, so a change
+// that removes none is no relinking. Any other change of the key counts,
+// even with a request there.
 function relinkOnly(
   before: string[] | null,
   after: string[] | null,
@@ -175,7 +182,9 @@ function relinkOnly(
     if (because === undefined || !after.includes(because)) return false;
     const replaced = superseded(because);
     return (
-      added.every((t) => t === because) && removed.every((t) => replaced.has(t))
+      removed.length > 0 &&
+      added.every((t) => t === because) &&
+      removed.every((t) => replaced.has(t))
     );
   });
 }
@@ -257,8 +266,18 @@ export function driftIssues(
   // The bundle's place in the repository, to turn the paths git gives
   // (from the repository's root) into bundle paths.
   const prefix = git(bundle.root, ["rev-parse", "--show-prefix"])?.trim() ?? "";
-  const show = (rev: string, file: string) =>
-    git(bundle.root, ["show", `${rev}:./${file}`]);
+  // A bundle path for a path from the repository's root; null outside it.
+  const inBundle = (p: string) =>
+    p.startsWith(prefix) ? p.slice(prefix.length) : null;
+  // Renames not committed yet (git mv): the new path, from the repository's
+  // root, to the old one.
+  const renamed = new Map<string, string>();
+  for (const line of (
+    git(bundle.root, ["diff", "-M", "--name-status", "HEAD"]) ?? ""
+  ).split("\n")) {
+    const [status, from, to] = line.split("\t");
+    if (status?.startsWith("R") && from && to) renamed.set(to, from);
+  }
   for (const concept of only ?? bundle.concepts.values()) {
     // A document without any record is reported as missing-generated.
     if (!hasRecord(concept)) continue;
@@ -268,12 +287,16 @@ export function driftIssues(
     let settled = false;
     // The working tree against HEAD, when git says it changed (git's
     // filters, such as ident, make the raw file differ from the blob).
-    const head = show("HEAD", file);
+    // Where it is in HEAD, from the repository's root: moved since, the
+    // path it had there.
+    const headPath = renamed.get(`${prefix}${file}`) ?? `${prefix}${file}`;
+    const head = git(bundle.root, ["show", `HEAD:${headPath}`]);
     const dirty =
+      headPath !== `${prefix}${file}` ||
       git(bundle.root, ["diff", "--quiet", "HEAD", "--", file]) === null;
     if (head !== null && dirty) {
       const now = readFileSync(join(bundle.root, file), "utf8");
-      const c = classify(head, now, file, file, superseded);
+      const c = classify(head, now, file, inBundle(headPath), superseded);
       if (c.record) settled = true;
       else if (c.changed.length > 0) {
         where = "uncommitted changes";
@@ -291,7 +314,8 @@ export function driftIssues(
         "--name-status",
         "--format=%x00%H %P",
         "--",
-        file,
+        // From the bundle's root, where git runs: pathspecs are literal.
+        posix.relative(prefix.replace(/\/$/, ""), headPath),
       ]);
       if (log === null) {
         failed.push(file);
@@ -317,8 +341,6 @@ export function driftIssues(
         }
         // The paths it had in that commit and before it, in the bundle:
         // relative dependencies of each version are resolved from there.
-        const inBundle = (p: string) =>
-          p.startsWith(prefix) ? p.slice(prefix.length) : file;
         const c = classify(
           before,
           after,

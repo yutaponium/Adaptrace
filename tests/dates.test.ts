@@ -754,6 +754,53 @@ test("stale-generated: a second supersede onto the same document, and a moved do
   }
 });
 
+test("stale-generated: a dependency only added with a request, and a move not committed yet", async () => {
+  const r = await repo();
+  const git = (...args: string[]) =>
+    Bun.spawnSync(["git", "-C", r.dir, ...args], {
+      stdout: "ignore",
+      stderr: "ignore",
+    });
+  try {
+    await r.write(
+      "req/new.md",
+      `---\ntype: Requirement\ntitle: N\nsupersedes: old.md\n${GENERATED}---\n`,
+    );
+    const REQUEST =
+      "review_requested:\n  - { by: adaptrace/supersede, at: 2026-11-05T10:00:00+09:00, because: /req/new.md }\n";
+    await r.write(
+      "req/a.md",
+      DOC(`depends_on: /req/new.md\n${GENERATED}${REQUEST}`, "one"),
+    );
+    r.commit();
+    // The request's document added by hand to another key: removes nothing,
+    // so it is no relinking.
+    await r.write(
+      "req/a.md",
+      DOC(
+        `depends_on: /req/new.md\nderived_from: /req/new.md\n${GENERATED}${REQUEST}`,
+        "one",
+      ),
+    );
+    expect(await r.drift()).toEqual(["req/a.md"]);
+    await r.write(
+      "req/a.md",
+      DOC(`depends_on: /req/new.md\n${GENERATED}${REQUEST}`, "one"),
+    );
+    // A body changed without a record, committed, then moved with git mv
+    // and not committed: still reported at the new path.
+    await r.write("req/b.md", DOC(GENERATED, "one"));
+    r.commit();
+    await r.write("req/b.md", DOC(GENERATED, "two"));
+    r.commit();
+    await mkdir(join(r.bundle, "req/sub"), { recursive: true });
+    git("mv", ".adaptrace/req/b.md", ".adaptrace/req/sub/b.md");
+    expect(await r.drift()).toEqual(["req/sub/b.md"]);
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
 test("migrate-dates dates a path used again from its last add, and takes modified from a later request", async () => {
   const r = await repo();
   try {
