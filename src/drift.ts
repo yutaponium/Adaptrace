@@ -363,9 +363,15 @@ export function latestRecords(fm: Frontmatter): unknown[] {
   return dated.filter((e) => e.at === latest).map((e) => e.entry);
 }
 
-// `stamp` for a new record of a document: at its latest record's `at` when
-// that is later (a record given a later --at, or a clock ahead elsewhere),
-// so the new record is among the latest and its hash is the one compared.
+// `stamp` for a new record of a document: one second after its latest
+// record when that is not earlier (a record given a later --at, or a
+// clock a little ahead elsewhere), so the new record is the only latest
+// one and its hash is the one compared. Only within the 10 minutes --at
+// allows ahead: a date further on is a mistake, fixed by hand, and the
+// stamp stays now rather than carry it on.
+// How far ahead of the clock a date may be: another machine's clock.
+export const CLOCK_AHEAD_MS = 10 * 60 * 1000;
+
 export function notBeforeLatest<T extends { at: string }>(
   stamp: T,
   doc: Frontmatter | string | null,
@@ -385,10 +391,18 @@ export function notBeforeLatest<T extends { at: string }>(
         : e,
     )
     .find((v): v is string => typeof v === "string" && DATETIME.test(v));
-  return at !== undefined &&
-    new Date(at).getTime() > new Date(stamp.at).getTime()
-    ? { ...stamp, at }
-    : stamp;
+  if (at === undefined) return stamp;
+  const latest = new Date(at).getTime();
+  if (
+    latest < new Date(stamp.at).getTime() ||
+    latest > Date.now() + CLOCK_AHEAD_MS
+  ) {
+    return stamp;
+  }
+  return {
+    ...stamp,
+    at: new Date(latest + 1000).toISOString().replace(/\.\d{3}Z$/, "Z"),
+  };
 }
 
 // The hash check of one document (ADR-064, ADR-070). Null when the hash

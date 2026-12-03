@@ -1,6 +1,12 @@
 import { nowIso } from "./backlog";
 import type { Bundle } from "./bundle";
-import { driftIssues, hashDrift, headVersion, latestRecords } from "./drift";
+import {
+  CLOCK_AHEAD_MS,
+  driftIssues,
+  hashDrift,
+  headVersion,
+  latestRecords,
+} from "./drift";
 import {
   addReviewRequest,
   comments,
@@ -605,6 +611,14 @@ export function planSupersede(
             typeof v === "string" &&
             new Date(v).getTime() > new Date(at).getTime(),
         );
+      if (
+        later !== undefined &&
+        new Date(String(later)).getTime() > Date.now() + CLOCK_AHEAD_MS
+      ) {
+        return {
+          error: `${newPath} has a record in the future (${String(later)}); fix that date by hand first`,
+        };
+      }
       if (later !== undefined) {
         return {
           error: `${newPath} has a record at ${String(later)}, later than the time to write (${at}); give a later --at`,

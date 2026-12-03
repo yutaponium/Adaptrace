@@ -870,7 +870,20 @@ test("a new record is not earlier than a later record (a later --at)", async () 
   const path = join(dir, "tasks/sender.md");
   const { notBeforeLatest } = await import("../src/drift");
   const now = { by: "x", at: new Date().toISOString() };
-  expect(notBeforeLatest(now, await readFile(path, "utf8")).at).toBe(soon);
+  // One second after it, so the new record is the only latest one.
+  expect(notBeforeLatest(now, await readFile(path, "utf8")).at).toBe(
+    new Date(new Date(soon).getTime() + 1000)
+      .toISOString()
+      .replace(/\.\d{3}Z$/, "Z"),
+  );
+  // A date far ahead is not carried on.
+  const far = { by: "x", at: now.at };
+  expect(
+    notBeforeLatest(
+      far,
+      "---\ngenerated: { by: a, at: 2099-01-01T00:00:00Z }\n---\n",
+    ).at,
+  ).toBe(now.at);
 });
 
 test("backfill hashes generated and verified at the same instant", async () => {
@@ -903,4 +916,33 @@ test("backfill hashes generated and verified at the same instant", async () => {
   const after = await readFile(join(dir, "a.md"), "utf8");
   expect(after).toMatch(/^generated: .*sha256/m);
   expect(after).toMatch(/^verified: .*sha256/m);
+});
+
+test("stamp records generated after a wrong --verified", async () => {
+  const dir = await copy();
+  capture();
+  const path = join(dir, "tasks/sender.md");
+  await writeFile(path, `${await readFile(path, "utf8")}\nA new rule.\n`);
+  expect(
+    await run([
+      "stamp",
+      "tasks/sender.md",
+      "--verified",
+      "--by",
+      "human:ito",
+      "--bundle",
+      dir,
+      "--write",
+    ]),
+  ).toBe(0);
+  expect(
+    await run([
+      "stamp",
+      "tasks/sender.md",
+      "--by",
+      "human:ito",
+      "--bundle",
+      dir,
+    ]),
+  ).toBe(0);
 });

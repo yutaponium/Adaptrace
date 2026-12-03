@@ -4,7 +4,7 @@
 // --backfill adds the hash to the latest record of documents written
 // before hashes, once git shows their content was not changed after it.
 import type { Bundle } from "./bundle";
-import { driftIssues, latestRecords } from "./drift";
+import { CLOCK_AHEAD_MS, driftIssues, latestRecords } from "./drift";
 import {
   addVerified,
   comments,
@@ -84,7 +84,7 @@ export function planStamp(
       );
       // A date ahead of the clock cannot be passed: --at must not be in
       // the future, so the date itself is fixed first.
-      if (latest > Date.now() + 10 * 60 * 1000) {
+      if (latest > Date.now() + CLOCK_AHEAD_MS) {
         return {
           error: `${path} has a record or modified in the future; fix that date by hand first`,
         };
@@ -94,9 +94,12 @@ export function planStamp(
       if (!options.verified) {
         // The latest record's hash only: a content that matches a review
         // request (rewritten by supersede) has changed since the record.
+        // A latest verified that matches is a review: the meaning change
+        // it may have missed is still recorded with generated.
         const now = contentHash(fm, parsed.body, path);
         if (
           latestRecords(fm).some((e) => {
+            if (e !== fm.generated) return false;
             const r = recordHash(e);
             return r.kind === "hash" && sameHash(r.hash, now);
           })
