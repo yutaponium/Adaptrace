@@ -12,6 +12,7 @@ import {
   DATETIME,
   DEPENDENCY_KEY_NAMES,
   RELINKED_KEYS,
+  RESERVED_FILENAMES,
   writtenNullKeys,
 } from "./schema";
 import {
@@ -250,9 +251,16 @@ function uncommittedMoves(bundle: Bundle, prefix: string): Map<string, string> {
     "--name-only",
     "--diff-filter=D",
     "HEAD",
+    "--",
   ]);
   for (const path of (deleted ?? "").split("\n")) {
     if (!path.startsWith(prefix) || !path.endsWith(".md")) continue;
+    // index.md and log.md are no documents of the bundle.
+    if (
+      (RESERVED_FILENAMES as readonly string[]).includes(posix.basename(path))
+    ) {
+      continue;
+    }
     const blob = git(bundle.root, ["rev-parse", `HEAD:${path}`])?.trim();
     if (blob) out.set(path, blob);
   }
