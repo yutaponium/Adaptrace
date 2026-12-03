@@ -535,3 +535,24 @@ test("stamp --backfill skips what git cannot check, and comments a rewrite would
   expect(await read(dir, "u.md")).not.toMatch(HASH);
   expect(await read(dir, "a.md")).toContain("# kept");
 });
+
+test("propose_document records the hash of the body as the file reads back, CRLF and all", async () => {
+  const dir = await copy();
+  const { newDocument } = await import("../src/propose");
+  const bundle = await loadBundle(dir);
+  const r = newDocument(bundle, {
+    path: "tasks/crlf",
+    type: "Task",
+    title: "CRLF",
+    body: "\r\nline one\r\nline two\r\n",
+    by: "human:ito",
+    at: "2026-11-30T10:00:00+09:00",
+  });
+  if (!("proposal" in r)) throw new Error("no proposal");
+  await writeFile(join(dir, "tasks/crlf.md"), r.proposal.content);
+  expect(
+    driftIssues(await loadBundle(dir)).filter(
+      (i) => i.file === "tasks/crlf.md",
+    ),
+  ).toEqual([]);
+});

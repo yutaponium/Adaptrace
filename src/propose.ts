@@ -13,7 +13,7 @@ import {
 
 export { isNullText, writtenNullKeys };
 
-import { hashedStamp } from "./hash";
+import { textHashedStamp } from "./hash";
 import { canonical } from "./spelling";
 import { newStamps, STAMP_KEYS } from "./stamps";
 import { type Issue, validate } from "./validate";
@@ -286,10 +286,15 @@ export function newDocument(
   // A heading is one line, whatever the title holds.
   const heading = title.replace(/\s*\n\s*/g, " ");
   const body = input.body ?? `\n# ${heading}\n`;
-  // With the hash of its content in generated, as the text has it.
+  // With the hash of its content in generated, as the file will read
+  // back (line ends and all): the hash does not cover generated itself.
   const written = {
     ...frontmatter,
-    generated: hashedStamp(stamps.generated ?? {}, frontmatter, body, file),
+    generated: textHashedStamp(
+      stamps.generated ?? {},
+      serializeDocument(frontmatter, body),
+      file,
+    ),
   };
   const text = serializeDocument(written, body);
   return {

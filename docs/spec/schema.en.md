@@ -251,6 +251,7 @@ A document whose latest record has a `sha256` is checked by the hash, without gi
 - When it matches neither, `stale-generated` is shown, with the side that changed (`frontmatter` or `body`)
 - When it matches neither and an entry of `review_requested` has no `sha256`, the document is checked with git: it may be a rewrite by `supersede` from before hashes
 - When the person who reviewed the document removes the request's entry without writing `verified` or `generated`, the request's hash is gone, and the warning is shown
+- To update `generated` or `verified` by hand, use `adaptrace stamp`. Changing only `at` leaves the old `sha256`, so the warning stays. When you write one by hand, remove the `sha256` of that entry. A record without it is checked with git during the migration
 
 A document whose latest record has no `sha256` is checked with the git history during the migration, as follows. The git check is removed in the next major version.
 
