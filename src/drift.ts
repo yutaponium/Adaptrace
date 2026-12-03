@@ -2,7 +2,7 @@
 // documents with no date, and content changed without a new date. git is
 // read only here, in migrate-dates and in assess, never for the last update
 // itself.
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import { type Bundle, type Concept, findLine, SKIPPED_DIRS } from "./bundle";
 import { DELIMITER, type Frontmatter, parseDocument } from "./frontmatter";
@@ -296,6 +296,8 @@ function uncommittedMoves(bundle: Bundle, prefix: string): Map<string, string> {
     // Only what the bundle reads as a document: not under .git or
     // node_modules, and with a frontmatter.
     if (path.split("/").some((part) => SKIPPED_DIRS.has(part))) continue;
+    // Still in the working tree (git rm --cached): not deleted.
+    if (existsSync(join(bundle.root, path.slice(prefix.length)))) continue;
     const text = git(bundle.root, ["show", `HEAD:${path}`]);
     if (text === null) continue;
     const parsed = parseDocument(text);

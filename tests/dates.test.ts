@@ -899,6 +899,20 @@ test("stale-generated: a superseded document moved after the relinking", async (
   }
 });
 
+test("stale-generated with diff.relative set in git", async () => {
+  const r = await repo();
+  try {
+    await r.write("req/a.md", DOC(GENERATED, "one"));
+    r.commit();
+    await r.write("req/a.md", DOC(GENERATED, "two"));
+    r.commit();
+    Bun.spawnSync(["git", "-C", r.dir, "config", "diff.relative", "true"]);
+    expect(await r.drift()).toEqual(["req/a.md"]);
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
 test("migrate-dates dates a path used again from its last add, and takes modified from a later request", async () => {
   const r = await repo();
   try {
