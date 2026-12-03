@@ -137,7 +137,7 @@ adaptrace estimate requirements/mfa.md --request change-requests/cr-001-sms.md -
 ### 3. 受け入れたら、要件を更新する
 
 変更要求を `state: accepted` にします。
-次に、要件の `derived_from` に変更要求を追加し、`generated.at` を今の日時にします。
+次に、要件の `derived_from` に変更要求を追加します。その後、`adaptrace stamp <文書> --by human:sato --write` で `generated` を今の日時にします。記録にハッシュ（`sha256`）がある文書の `generated` を手で書き換えると、古いハッシュが残り、`validate` が警告し続けます。
 
 ```yaml
 generated: { by: human:sato, at: 2026-10-29T10:00:00+09:00 }
@@ -161,8 +161,8 @@ Direct (3)
 5 documents to review
 ```
 
-1つずつ開いて、修正が必要なら修正し、`generated.at` を更新します。
-**見直した結果、変更が要らなかった場合は、`generated` を変えずに、`verified: { by, at }` を今の日時にします。**
+1つずつ開いて、修正が必要なら修正し、`adaptrace stamp <文書> --by human:<名前> --write` で `generated` を更新します。
+**見直した結果、変更が要らなかった場合は、`--verified` を付けて実行します。`generated` は変えずに、`verified` に今の日時を記録します。**
 記録しないと、いつまでも `needs review` のまま残ります。
 `verified` で記録すると、その文書に依存する文書は見直しの対象になりません。内容が変わっていないからです。
 
@@ -260,7 +260,7 @@ risks/idp-lockin.md  updated 2026-10-05T11:00:00+09:00 (generated.at)
   past stale_after (2026-10-26T00:00:00+09:00)
 ```
 
-見直したら、`stale_after` を次の見直し日にします。内容を変えたら `generated.at` を今の日時にし、変えなかったら `verified` に見直した人と日時を記録します。
+見直したら、`stale_after` を次の見直し日にします。内容を変えたら `adaptrace stamp` で `generated` を更新します。変えなかったら `--verified` を付けて実行し、`verified` に見直した人と日時を記録します。
 
 リスクを `depends_on` で判断につないでおけば、判断が変わったときにも `stale` に表示されます。
 

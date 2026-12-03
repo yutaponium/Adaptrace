@@ -139,7 +139,7 @@ adaptrace estimate requirements/mfa.md --request change-requests/cr-001-sms.md -
 ### 3. After accepting, update the requirement
 
 Set the change request to `state: accepted`.
-Then add the change request to the requirement's `derived_from`, and set `generated.at` to the current date and time.
+Then add the change request to the requirement's `derived_from`, and set `generated` to the current date and time with `adaptrace stamp <document> --by human:sato --write`. If a record of the document has a hash (`sha256`), editing `generated` by hand keeps the old hash, and `validate` keeps warning.
 
 ```yaml
 generated: { by: human:sato, at: 2026-10-29T10:00:00+09:00 }
@@ -163,8 +163,8 @@ Direct (3)
 5 documents to review
 ```
 
-Open each one. If it needs a change, change it and update `generated.at`.
-**If the review finds that no change is needed, leave `generated` as it is and set `verified: { by, at }` to the current date and time.**
+Open each one. If it needs a change, change it and update `generated` with `adaptrace stamp <document> --by human:<name> --write`.
+**If the review finds that no change is needed, run it with `--verified`. It leaves `generated` as it is and records the current date and time in `verified`.**
 Without this record, the document stays `needs review` forever.
 When you record the review with `verified`, the documents that depend on it are not marked for review, because its content has not changed.
 
@@ -262,7 +262,7 @@ risks/idp-lockin.md  updated 2026-10-05T11:00:00+09:00 (generated.at)
   past stale_after (2026-10-26T00:00:00+09:00)
 ```
 
-After the review, set `stale_after` to the next review date. If you changed the content, set `generated.at` to the current date and time; if not, record who reviewed it and when in `verified`.
+After the review, set `stale_after` to the next review date. If you changed the content, update `generated` with `adaptrace stamp`. If not, run it with `--verified` to record who reviewed it and when in `verified`.
 
 If the risk is linked to a decision with `depends_on`, it also appears in `stale` when the decision changes.
 

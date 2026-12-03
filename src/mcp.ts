@@ -742,10 +742,12 @@ export function createServer(options: McpOptions): McpServer {
       }
       const concept = bundle.concepts.get(found);
       const before = await readFile(posix.join(bundle.root, found), "utf8");
-      const stamp = {
-        by: by ?? `adaptrace/${pkg.version}`,
-        at: nowIso(new Date()),
-      };
+      // Not before its latest record (ADR-064): modified and the record
+      // written then share one time.
+      const stamp = notBeforeLatest(
+        { by: by ?? `adaptrace/${pkg.version}`, at: nowIso(new Date()) },
+        before,
+      );
       if (review) {
         // Empty values change nothing; agents often send them. Only the
         // review requests the review settles may go with it (ADR-067), and
@@ -800,7 +802,7 @@ export function createServer(options: McpOptions): McpServer {
         // With the hash of the content it reviewed (ADR-064).
         const reviewed = addVerified(
           worded,
-          textHashedStamp(notBeforeLatest(stamp, before), worded, found),
+          textHashedStamp(stamp, worded, found),
         );
         if (reviewed === null) {
           return fail(
@@ -927,11 +929,7 @@ export function createServer(options: McpOptions): McpServer {
           ? editFrontmatter(
               rewritten,
               {
-                generated: textHashedStamp(
-                  notBeforeLatest(stamp, before),
-                  rewritten,
-                  found,
-                ),
+                generated: textHashedStamp(stamp, rewritten, found),
               },
               ["timestamp"],
             )

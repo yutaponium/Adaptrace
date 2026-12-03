@@ -102,7 +102,7 @@ export function planStamp(
           })
         ) {
           return {
-            error: `${path}: its content has not changed since its latest record; to record a review, use --verified`,
+            error: `${path}: its content has not changed since its latest record: no record is needed for a change of other keys (set only modified); to record a review, use --verified`,
           };
         }
       }

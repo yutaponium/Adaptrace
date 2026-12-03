@@ -459,7 +459,7 @@ export function planSupersede(
         target(bundle, r.because, doc.path) === newPath,
     );
     const requested = open !== undefined ? open.raw : at;
-    const requestAdded = open === undefined;
+    let requestAdded = open === undefined;
     const before = read(doc.path);
     // The request records the content after the rewrite (ADR-070), so
     // stale-generated can tell that nobody changed it since. Only when
@@ -487,6 +487,9 @@ export function planSupersede(
       if (out !== null) {
         edited = out;
         rehashed = true;
+      } else {
+        // A new request goes with it (below).
+        requestAdded = true;
       }
     }
     const sha256 =

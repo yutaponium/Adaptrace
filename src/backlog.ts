@@ -525,7 +525,8 @@ function adaptraceFrontmatter(
   if (Object.keys(view.fields).length > 0) backlog.fields = view.fields;
   if (unmapped.length > 0) backlog.unmapped_dependencies = unmapped;
   fm.backlog = backlog;
-  const stamp = { by: generatedBy, at: nowIso(now) };
+  // Not before its latest record (ADR-064).
+  const stamp = notBeforeLatest({ by: generatedBy, at: nowIso(now) }, fm);
   if (write.kind === "new") {
     // A new document: the dates last, in their order.
     for (const key of STAMP_KEYS) delete fm[key];
@@ -534,8 +535,6 @@ function adaptraceFrontmatter(
     delete fm.timestamp;
     return fm;
   }
-  // Among the latest records, if one is later than now (ADR-064).
-  const recordStamp = notBeforeLatest(stamp, fm);
   const content =
     write.kind === "import" &&
     (write.bodyChanged || contentKeysChanged(base, fm, conceptPath));
@@ -544,13 +543,13 @@ function adaptraceFrontmatter(
   if ("modified" in fm || !("generated" in fm)) {
     fm.modified = stamp;
     if (content) {
-      fm.generated = hashedStamp(recordStamp, fm, write.body, conceptPath);
+      fm.generated = hashedStamp(stamp, fm, write.body, conceptPath);
       delete fm.timestamp;
     }
     return fm;
   }
   if (content) {
-    fm.generated = hashedStamp(recordStamp, fm, write.body, conceptPath);
+    fm.generated = hashedStamp(stamp, fm, write.body, conceptPath);
     delete fm.timestamp;
   }
   const placed: Frontmatter = {};
