@@ -1,5 +1,5 @@
 import { afterEach, expect, mock, spyOn, test } from "bun:test";
-import { cp, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { run } from "../src/cli";
@@ -1268,9 +1268,42 @@ test("supersede with a new document moved and changed, or dated, without a commi
     ]),
   ).toBe(2);
   expect(io.err()).toContain(
-    "decisions/sns2.md was moved from decisions/sns.md and changed, not committed yet",
+    "decisions/sns2.md is not in HEAD, and decisions/sns.md was deleted or moved without a commit",
+  );
+  // The same with mv, not added to git.
+  git("reset", "-q");
+  expect(
+    await run([
+      "supersede",
+      "decisions/mail.md",
+      "decisions/sns2.md",
+      "--bundle",
+      dir,
+      "--write",
+    ]),
+  ).toBe(2);
+  // Moved without a change (an exact move): its history is followed, and
+  // the body changed earlier without a record is found.
+  await rm(join(dir, "decisions/sns2.md"));
+  git("checkout", "-q", "--", "decisions/sns.md");
+  await writeFile(join(dir, "decisions/sns.md"), `${sns}\nEarlier line.\n`);
+  git("commit", "-qam", "c");
+  git("mv", "decisions/sns.md", "decisions/sns2.md");
+  expect(
+    await run([
+      "supersede",
+      "decisions/mail.md",
+      "decisions/sns2.md",
+      "--bundle",
+      dir,
+      "--write",
+    ]),
+  ).toBe(2);
+  expect(io.err()).toContain(
+    "decisions/sns2.md: the content (body) changed in commit",
   );
   git("mv", "decisions/sns2.md", "decisions/sns.md");
+  git("reset", "-q", "--hard", "HEAD~1");
   // Its generated already moved to --at by a change not committed yet: the
   // same --at is no error, and generated stays.
   await writeFile(

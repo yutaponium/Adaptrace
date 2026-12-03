@@ -238,6 +238,48 @@ function hasRecord(concept: Concept): boolean {
   );
 }
 
+// The documents of HEAD (paths from the repository's root) deleted or
+// moved away in the working tree or the index, not committed yet, with
+// their blobs. A move shows as one of these and a document at a path HEAD
+// does not have, whether git mv, mv or git add made it.
+function uncommittedMoves(bundle: Bundle, prefix: string): Map<string, string> {
+  const out = new Map<string, string>();
+  const deleted = git(bundle.root, [
+    "diff",
+    "--no-renames",
+    "--name-only",
+    "--diff-filter=D",
+    "HEAD",
+  ]);
+  for (const path of (deleted ?? "").split("\n")) {
+    if (!path.startsWith(prefix) || !path.endsWith(".md")) continue;
+    const blob = git(bundle.root, ["rev-parse", `HEAD:${path}`])?.trim();
+    if (blob) out.set(path, blob);
+  }
+  return out;
+}
+
+// The path in HEAD (from the repository's root) that the document at
+// `file` (bundle path) was moved from without a commit: one of `moves`
+// with the same content, as git stores it. Null for none: a document much
+// like a deleted one, but not the same, is no move.
+function movedFrom(
+  bundle: Bundle,
+  file: string,
+  prefix: string,
+  moves: Map<string, string>,
+): string | null {
+  if (moves.size === 0) return null;
+  if (git(bundle.root, ["cat-file", "-e", `HEAD:./${file}`]) !== null) {
+    return null;
+  }
+  const blob = git(bundle.root, ["hash-object", "--", file])?.trim();
+  for (const [path, b] of moves) {
+    if (b === blob && path !== `${prefix}${file}`) return path;
+  }
+  return null;
+}
+
 // One issue per document whose content changed after its last record: walking
 // back from the working tree through the commits that touched it, newest
 // first, until a change that recorded a newer date. Empty outside git and
@@ -276,16 +318,7 @@ export function driftIssues(
   // A bundle path for a path from the repository's root; null outside it.
   const inBundle = (p: string) =>
     p.startsWith(prefix) ? p.slice(prefix.length) : null;
-  // Renames not committed yet (git mv): the new path, from the repository's
-  // root, to the old one. Exact ones only: a document deleted and another
-  // much like it added are no rename.
-  const renamed = new Map<string, string>();
-  for (const line of (
-    git(bundle.root, ["diff", "-M100%", "--name-status", "HEAD"]) ?? ""
-  ).split("\n")) {
-    const [status, from, to] = line.split("\t");
-    if (status?.startsWith("R") && from && to) renamed.set(to, from);
-  }
+  const moves = uncommittedMoves(bundle, prefix);
   for (const concept of only ?? bundle.concepts.values()) {
     // A document without any record is reported as missing-generated.
     if (!hasRecord(concept)) continue;
@@ -295,9 +328,10 @@ export function driftIssues(
     let settled = false;
     // The working tree against HEAD, when git says it changed (git's
     // filters, such as ident, make the raw file differ from the blob).
-    // Where it is in HEAD, from the repository's root: moved since, the
-    // path it had there.
-    const headPath = renamed.get(`${prefix}${file}`) ?? `${prefix}${file}`;
+    // Where it is in HEAD, from the repository's root: moved since without
+    // a commit, the path it had there (an exact move only).
+    const headPath =
+      movedFrom(bundle, file, prefix, moves) ?? `${prefix}${file}`;
     const head = git(bundle.root, ["show", `HEAD:${headPath}`]);
     const dirty =
       headPath !== `${prefix}${file}` ||
@@ -386,41 +420,31 @@ export function driftIssues(
 }
 
 // What git has of a document in HEAD: its text there, at its path or at
-// the path of an exact rename not committed yet (null when HEAD has
-// neither: new, untracked, or outside git), and the path it was moved from
-// by a rename not committed yet that also changed it (null for none).
-// stale-generated follows only exact renames, so a document moved and
-// changed is not checked until the move is committed.
+// the path of an exact move not committed yet (null when HEAD has
+// neither: new, untracked, or outside git), and the documents of HEAD
+// deleted or moved away without a commit when it is not there (it may be
+// one of them, moved and changed; stale-generated follows exact moves
+// only, so its history cannot be checked then).
 export function headVersion(
   bundle: Bundle,
   path: string,
-): { text: string | null; movedFrom: string | null } {
-  const none = { text: null, movedFrom: null };
+): { text: string | null; unsure: string[] } {
+  const none = { text: null, unsure: [] };
   if (git(bundle.root, ["rev-parse", "--verify", "-q", "HEAD"]) === null) {
     return none;
   }
   const here = git(bundle.root, ["show", `HEAD:./${path}`]);
-  if (here !== null) return { text: here, movedFrom: null };
+  if (here !== null) return { text: here, unsure: [] };
   const prefix = git(bundle.root, ["rev-parse", "--show-prefix"])?.trim() ?? "";
-  const source = (similarity: string) => {
-    for (const line of (
-      git(bundle.root, ["diff", similarity, "--name-status", "HEAD"]) ?? ""
-    ).split("\n")) {
-      const [status, from, to] = line.split("\t");
-      if (status?.startsWith("R") && from && to === `${prefix}${path}`) {
-        return from;
-      }
-    }
-    return null;
-  };
-  const exact = source("-M100%");
-  if (exact !== null) {
-    return {
-      text: git(bundle.root, ["show", `HEAD:${exact}`]),
-      movedFrom: null,
-    };
+  const moves = uncommittedMoves(bundle, prefix);
+  const from = movedFrom(bundle, path, prefix, moves);
+  if (from !== null) {
+    return { text: git(bundle.root, ["show", `HEAD:${from}`]), unsure: [] };
   }
-  return { text: null, movedFrom: source("-M") };
+  return {
+    text: null,
+    unsure: [...moves.keys()].map((p) => p.slice(prefix.length)),
+  };
 }
 
 // Both checks, for validate.

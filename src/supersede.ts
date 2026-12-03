@@ -471,9 +471,9 @@ export function planSupersede(
     // as --at), or one whose generated a change not committed yet has
     // already moved, has no such version before, so it stays as written.
     const head = headVersion(bundle, newPath);
-    if (head.movedFrom !== null) {
+    if (head.unsure.length > 0) {
       return {
-        error: `${newPath} was moved from ${head.movedFrom} and changed, not committed yet, so its history cannot be checked (ADR-069); commit the move first, then run again`,
+        error: `${newPath} is not in HEAD, and ${head.unsure.join(", ")} was deleted or moved without a commit, so whether it moved there cannot be told and its history cannot be checked (ADR-069); commit those changes first, then run again`,
       };
     }
     if (
