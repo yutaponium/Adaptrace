@@ -471,8 +471,11 @@ export function planSupersede(
     let edited = edit(before, withModifiedOf(fm, set));
     // An open request for the same new document records the content after
     // this rewrite as well.
+    // When that would remove a comment, a new request with the hash goes
+    // with it instead (below).
+    let rehashed = false;
     if (edited !== null && open !== undefined && clean) {
-      edited = rehashRequest(edited, doc.path, (e) => {
+      const out = rehashRequest(edited, doc.path, (e) => {
         const [r] = reviewRequests({ frontmatter: { review_requested: [e] } });
         return (
           r !== undefined &&
@@ -481,11 +484,15 @@ export function planSupersede(
           r.because === open.because
         );
       });
+      if (out !== null) {
+        edited = out;
+        rehashed = true;
+      }
     }
     const sha256 =
       edited !== null && clean ? documentHash(edited, doc.path) : null;
     const text =
-      edited === null || open !== undefined
+      edited === null || (open !== undefined && (rehashed || !clean))
         ? edited
         : addReviewRequest(
             edited,

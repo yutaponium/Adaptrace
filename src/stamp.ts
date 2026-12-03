@@ -255,24 +255,30 @@ export function planBackfill(
     const latest = latestRecords(fm);
     const hashed = (e: unknown) =>
       textHashedStamp(e as Record<string, unknown>, before, concept.path);
-    let key: "generated" | "verified";
-    let value: unknown;
-    if (latest.includes(fm.generated)) {
-      key = "generated";
-      value = hashed(fm.generated);
-    } else {
-      key = "verified";
-      value = Array.isArray(fm.verified)
+    // Every latest record: generated and verified at the same instant
+    // both get it, or an unhashed one would keep the git check.
+    const set: Record<string, unknown> = {};
+    if (latest.includes(fm.generated)) set.generated = hashed(fm.generated);
+    if (
+      Array.isArray(fm.verified)
+        ? fm.verified.some((e) => latest.includes(e))
+        : latest.includes(fm.verified)
+    ) {
+      set.verified = Array.isArray(fm.verified)
         ? fm.verified.map((e) => (latest.includes(e) ? hashed(e) : e))
         : hashed(fm.verified);
     }
-    const edited = editFrontmatter(before, { [key]: value });
+    const key: "generated" | "verified" =
+      "generated" in set ? "generated" : "verified";
+    const edited = editFrontmatter(before, set);
     // Only when it reads back as intended, and keeps its comments:
     // nothing else lost.
     const back = parseDocument(edited);
     if (
       !back.ok ||
-      JSON.stringify(back.frontmatter?.[key]) !== JSON.stringify(value) ||
+      Object.entries(set).some(
+        ([k, v]) => JSON.stringify(back.frontmatter?.[k]) !== JSON.stringify(v),
+      ) ||
       comments(edited) < comments(before)
     ) {
       skipped.push({

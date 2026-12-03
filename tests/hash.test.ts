@@ -872,3 +872,35 @@ test("a new record is not earlier than a later record (a later --at)", async () 
   const now = { by: "x", at: new Date().toISOString() };
   expect(notBeforeLatest(now, await readFile(path, "utf8")).at).toBe(soon);
 });
+
+test("backfill hashes generated and verified at the same instant", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-backfill-"));
+  const git = (...args: string[]) =>
+    Bun.spawnSync([
+      "git",
+      "-C",
+      dir,
+      "-c",
+      "user.name=t",
+      "-c",
+      "user.email=t@example.com",
+      "-c",
+      "commit.gpgsign=false",
+      "-c",
+      "core.hooksPath=/dev/null",
+      ...args,
+    ]);
+  git("init", "-q", "--template=");
+  const at = "2026-11-01T10:00:00+09:00";
+  await writeFile(
+    join(dir, "a.md"),
+    `---\ntype: Requirement\ntitle: A\ngenerated: { by: human:sato, at: ${at} }\nverified: { by: human:ito, at: ${at} }\n---\n\n# A\n`,
+  );
+  git("add", "-A");
+  git("commit", "-q", "-m", "first");
+  capture();
+  expect(await run(["stamp", "--backfill", dir, "--write"])).toBe(0);
+  const after = await readFile(join(dir, "a.md"), "utf8");
+  expect(after).toMatch(/^generated: .*sha256/m);
+  expect(after).toMatch(/^verified: .*sha256/m);
+});

@@ -322,7 +322,7 @@ adaptrace stamp decisions/adr-0002-ses.md --by human:sato --verified  # 言い�
 adaptrace stamp --backfill [bundle]                                   # 移行：ハッシュの追加
 ```
 
-- 文書を指定すると、`generated` を書きます。今の `generated` のほかの項目は残します。書き直すとフロントマターのコメントが消えるときは、使い方の誤りにします。`--verified` では、`verified` に項目を追加します。どちらも、今の内容の `sha256` を持ちます。`modified` も書きます。古い `timestamp` は、`generated` を書くときに削除します
+- 文書を指定すると、`generated` を書きます。`generated` にあるほかの項目は残します。書き直すとフロントマターのコメントが消えるときは、使い方の誤りにします。`--verified` では、`verified` に項目を追加します。どちらも、今の内容の `sha256` を持ちます。`modified` も書きます。古い `timestamp` は、`generated` を書くときに削除します
 - `--by` は必須です。内容を変えた人か、見直した人です。空の値は使い方の誤りです。日時は `--at` で指定できます。指定がなければ今の日時をUTCで書きます。`--at` の決まりは `supersede` と同じです。文書の最新の記録か `modified` より前の日時は、使い方の誤りです。その記録は最新にならず、`modified` も戻るためです
 - 内容が最新の記録のハッシュと同じ文書に `generated` を書くことは、使い方の誤りです。内容は変わっていないので、依存元が古くなったと示されるだけだからです。見直しの記録なら `--verified` を使います
 - 見直しの依頼（`review_requested`）は変えません。依頼を済ませるときは、項目を削除します（下の「見直しの依頼」）
