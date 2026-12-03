@@ -860,6 +860,45 @@ test("stale-generated: a dependency only added with a request, and a move not co
   }
 });
 
+test("stale-generated: a superseded document moved after the relinking", async () => {
+  const r = await repo();
+  const git = (...args: string[]) =>
+    Bun.spawnSync(["git", "-C", r.dir, ...args], {
+      stdout: "ignore",
+      stderr: "ignore",
+    });
+  try {
+    await r.write("req/a.md", DOC(GENERATED, "a"));
+    await r.write(
+      "req/b.md",
+      `---\ntype: Requirement\ntitle: B\nsupersedes: /req/a.md\n${GENERATED}---\n`,
+    );
+    await r.write("req/d.md", DOC(`depends_on: /req/a.md\n${GENERATED}`, "d"));
+    r.commit();
+    // supersede a -> b, committed.
+    await r.write(
+      "req/d.md",
+      DOC(
+        `depends_on: /req/b.md\n${GENERATED}review_requested:\n  - { by: adaptrace/supersede, at: 2026-11-05T10:00:00+09:00, because: /req/b.md }\n`,
+        "d",
+      ),
+    );
+    r.commit();
+    expect(await r.drift()).toEqual([]);
+    // a.md moved later, and b's supersedes follows it: the past relinking
+    // is still one.
+    git("mv", ".adaptrace/req/a.md", ".adaptrace/req/a-old.md");
+    await r.write(
+      "req/b.md",
+      `---\ntype: Requirement\ntitle: B\nsupersedes: /req/a-old.md\n${GENERATED}verified: { by: human:sato, at: 2026-11-06T10:00:00+09:00 }\n---\n`,
+    );
+    r.commit();
+    expect(await r.drift()).toEqual([]);
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
 test("migrate-dates dates a path used again from its last add, and takes modified from a later request", async () => {
   const r = await repo();
   try {

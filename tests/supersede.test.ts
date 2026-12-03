@@ -1352,3 +1352,49 @@ test("supersede with a new document moved and changed, or dated, without a commi
   ).toBe(0);
   expect(JSON.parse(ok.out()).changes[0].stamped).toBeNull();
 });
+
+test("supersede does not stop on an unrelated deletion when the new document's generated stays", async () => {
+  const dir = await copy();
+  const git = (...args: string[]) =>
+    Bun.spawnSync(
+      [
+        "git",
+        "-C",
+        dir,
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@example.com",
+        "-c",
+        "commit.gpgsign=false",
+        "-c",
+        "core.hooksPath=/dev/null",
+        ...args,
+      ],
+      { stdout: "ignore", stderr: "ignore" },
+    );
+  const sns = await read(dir, "decisions/sns.md");
+  await rm(join(dir, "decisions/sns.md"));
+  git("init", "-q", "--template=");
+  git("add", "-A");
+  git("commit", "-q", "-m", "c");
+  // A new decision not committed yet, dated as --at (as a skill writes
+  // it), while another document is deleted without a commit.
+  await writeFile(join(dir, "decisions/sns.md"), sns);
+  await rm(join(dir, "tasks/old.md"));
+  const io = capture();
+  expect(
+    await run([
+      "supersede",
+      "decisions/mail.md",
+      "decisions/sns.md",
+      "--bundle",
+      dir,
+      "--at",
+      "2026-11-20T10:00:00+09:00",
+      "--format",
+      "json",
+    ]),
+  ).toBe(0);
+  expect(JSON.parse(io.out()).changes[0].stamped).toBeNull();
+});

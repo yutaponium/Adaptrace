@@ -4,7 +4,7 @@
 // itself.
 import { readFileSync } from "node:fs";
 import { join, posix } from "node:path";
-import { type Bundle, type Concept, findLine } from "./bundle";
+import { type Bundle, type Concept, findLine, SKIPPED_DIRS } from "./bundle";
 import { DELIMITER, type Frontmatter, parseDocument } from "./frontmatter";
 import { git, hasContentDate, reviewRequests, verifiedRange } from "./history";
 import { missingRecommended } from "./propose";
@@ -206,8 +206,11 @@ function relinkOnly(
 const SUPERSEDE_BY = "adaptrace/supersede";
 
 // The documents `target` (`/path` without .md) supersedes, directly or
-// through the documents it supersedes, as the bundle has them now.
-function supersededIn(bundle: Bundle): (target: string) => Set<string> {
+// through the documents it supersedes, as `supersedesOf` reads them (the
+// supersedes of a document, resolved, or null when it is not there).
+function supersedeChain(
+  supersedesOf: (target: string) => string[] | null,
+): (target: string) => Set<string> {
   const cache = new Map<string, Set<string>>();
   return (target) => {
     const known = cache.get(target);
@@ -216,12 +219,7 @@ function supersededIn(bundle: Bundle): (target: string) => Set<string> {
     const queue = [target];
     while (queue.length > 0) {
       const current = queue.shift() as string;
-      const concept = bundle.concepts.get(`${current.slice(1)}.md`);
-      if (concept === undefined) continue;
-      for (const t of targetNames(
-        concept.frontmatter.supersedes,
-        concept.path,
-      ) ?? []) {
+      for (const t of supersedesOf(current) ?? []) {
         if (t === target || out.has(t)) continue;
         out.add(t);
         queue.push(t);
@@ -230,6 +228,35 @@ function supersededIn(bundle: Bundle): (target: string) => Set<string> {
     cache.set(target, out);
     return out;
   };
+}
+
+// As the bundle has them now.
+function supersededIn(bundle: Bundle): (target: string) => Set<string> {
+  return supersedeChain((target) => {
+    const concept = bundle.concepts.get(`${target.slice(1)}.md`);
+    return concept === undefined
+      ? null
+      : targetNames(concept.frontmatter.supersedes, concept.path);
+  });
+}
+
+// As commit `rev` had them: a document superseded then and moved since
+// is still found under the path it had (ADR-069).
+function supersededAt(
+  bundle: Bundle,
+  rev: string,
+  prefix: string,
+): (target: string) => Set<string> {
+  return supersedeChain((target) => {
+    const text = git(bundle.root, [
+      "show",
+      `${rev}:${prefix}${target.slice(1)}.md`,
+    ]);
+    if (text === null) return null;
+    const parsed = parseDocument(text);
+    if (!parsed.ok || parsed.frontmatter === null) return null;
+    return targetNames(parsed.frontmatter.supersedes, `${target.slice(1)}.md`);
+  });
 }
 
 // How far back to look for a content change after the last record.
@@ -266,6 +293,13 @@ function uncommittedMoves(bundle: Bundle, prefix: string): Map<string, string> {
     ) {
       continue;
     }
+    // Only what the bundle reads as a document: not under .git or
+    // node_modules, and with a frontmatter.
+    if (path.split("/").some((part) => SKIPPED_DIRS.has(part))) continue;
+    const text = git(bundle.root, ["show", `HEAD:${path}`]);
+    if (text === null) continue;
+    const parsed = parseDocument(text);
+    if (!parsed.ok || parsed.frontmatter === null) continue;
     const blob = git(bundle.root, ["rev-parse", `HEAD:${path}`])?.trim();
     if (blob) out.set(path, blob);
   }
@@ -396,12 +430,15 @@ export function driftIssues(
         }
         // The paths it had in that commit and before it, in the bundle:
         // relative dependencies of each version are resolved from there.
+        // What was superseded then, too: a document moved since keeps
+        // the path it had in that commit.
+        const then = supersededAt(bundle, commit, prefix);
         const c = classify(
           before,
           after,
           inBundle(newPath),
           inBundle(oldPath),
-          superseded,
+          (t) => new Set([...superseded(t), ...then(t)]),
         );
         if (c.record) break;
         if (c.changed.length > 0) {

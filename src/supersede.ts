@@ -471,11 +471,6 @@ export function planSupersede(
     // as --at), or one whose generated a change not committed yet has
     // already moved, has no such version before, so it stays as written.
     const head = headVersion(bundle, newPath);
-    if (head.unsure.length > 0) {
-      return {
-        error: `${newPath} is not in HEAD, and ${head.unsure.join(", ")} was deleted or moved without a commit, so whether it moved there cannot be told and its history cannot be checked (ADR-069); commit those changes first, then run again`,
-      };
-    }
     if (
       sameInstant &&
       (Object.keys(set).length > 0 || unset.length > 0) &&
@@ -511,6 +506,13 @@ export function planSupersede(
       // record (ADR-069): stale-generated stops at the newest record. That
       // change is settled first.
       if (!sameInstant) {
+        // Not in HEAD while documents of HEAD were deleted: it may be one of
+        // them, moved and changed, whose history cannot be checked.
+        if (head.unsure.length > 0) {
+          return {
+            error: `${newPath} is not in HEAD, and ${head.unsure.join(", ")} was deleted or moved without a commit, so whether it moved there cannot be told and its history cannot be checked (ADR-069); commit those changes first, then run again`,
+          };
+        }
         const drift = driftIssues(bundle, [newDoc]).find(
           (i) => i.code === "stale-generated",
         );

@@ -467,7 +467,7 @@ v1.1.0の次のリリースからは、Claude CodeでAdaptraceのプラグイン
 - 要件や判断の変更もPRにすると、差分が残ります。誰がいつ合意したかを、gitの履歴でたどれます
 - 最終更新は、フロントマターの `generated.at` だけで決まります。gitのコミットの日時は使わないので、いつコミットしたか、どこで実行したかで結果は変わりません
 - CIで `adaptrace validate` を実行すると、壊れた依存先や循環を、PRの段階で止められます。CIは、変更のたびに検査を自動で実行する仕組みです。エラーがあれば終了コードが1になり、警告だけなら0です
-- 本文を変えたのに、`generated` も `verified` も更新し忘れると、`validate` が警告します。この検査は、gitの履歴を使います。CIでは、履歴をすべて取得する設定にしてください（GitHub Actionsなら `actions/checkout` の `fetch-depth: 0`）
+- 内容（本文、`title`、依存関係のキー、`sources`）を変えたのに、`generated` も `verified` も更新し忘れると、`validate` が警告します。この検査は、gitの履歴を使います。CIでは、履歴をすべて取得する設定にしてください（GitHub Actionsなら `actions/checkout` の `fetch-depth: 0`）
 
 ## つまずきやすい点
 
