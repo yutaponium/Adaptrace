@@ -6,6 +6,13 @@ import { existsSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import { type Bundle, type Concept, findLine, SKIPPED_DIRS } from "./bundle";
 import { DELIMITER, type Frontmatter, parseDocument } from "./frontmatter";
+import {
+  type ContentHash,
+  changedSides,
+  conceptHash,
+  recordHash,
+  sameHash,
+} from "./hash";
 import { git, hasContentDate, reviewRequests, verifiedRange } from "./history";
 import { missingRecommended } from "./propose";
 import {
@@ -329,17 +336,101 @@ function movedFrom(
   return null;
 }
 
-// One issue per document whose content changed after its last record: walking
-// back from the working tree through the commits that touched it, newest
-// first, until a change that recorded a newer date. Empty outside git and
-// before the first commit. In a shallow clone, where a commit's parent may
-// be missing, one note says the check was not made. `only` narrows the
-// check to some documents of the bundle (supersede checks the new one).
+// The latest records of a document: the entries of generated and verified
+// (and the legacy timestamp, which has no hash) with the latest at. More
+// than one when they share it.
+export function latestRecords(fm: Frontmatter): unknown[] {
+  const at = (v: unknown) =>
+    typeof v === "string" && DATETIME.test(v)
+      ? new Date(v).getTime()
+      : Number.NaN;
+  const entries: { at: number; entry: unknown }[] = [];
+  const g = fm.generated;
+  if (g !== null && typeof g === "object" && !Array.isArray(g)) {
+    entries.push({ at: at((g as Record<string, unknown>).at), entry: g });
+  }
+  if (fm.timestamp !== undefined) {
+    entries.push({ at: at(fm.timestamp), entry: fm.timestamp });
+  }
+  const v = fm.verified;
+  for (const e of Array.isArray(v) ? v : v === undefined ? [] : [v]) {
+    if (e !== null && typeof e === "object") {
+      entries.push({ at: at((e as Record<string, unknown>).at), entry: e });
+    }
+  }
+  const dated = entries.filter((e) => !Number.isNaN(e.at));
+  const latest = Math.max(...dated.map((e) => e.at));
+  return dated.filter((e) => e.at === latest).map((e) => e.entry);
+}
+
+// The hash check of one document (ADR-064, ADR-070). Null when the hash
+// cannot settle it and the git check is used: no latest record has a hash
+// this version reads, or the content differs from it while a review
+// request written before hashes (without one) may explain the change.
+// Otherwise the sides changed since the latest record, empty when none:
+// the content is the latest record's, or a review request's (Adaptrace
+// rewrote it, and nobody changed it since).
+export function hashDrift(
+  concept: Pick<Concept, "frontmatter" | "body" | "path">,
+): ("frontmatter" | "body")[] | null {
+  const recorded: ContentHash[] = [];
+  for (const entry of latestRecords(concept.frontmatter)) {
+    const r = recordHash(entry);
+    if (r.kind === "hash") recorded.push(r.hash);
+  }
+  const first = recorded[0];
+  if (first === undefined) return null;
+  const now = conceptHash(concept);
+  if (recorded.some((h) => sameHash(h, now))) return [];
+  const requests = concept.frontmatter.review_requested;
+  let unhashed = false;
+  for (const entry of Array.isArray(requests) ? requests : []) {
+    const r = recordHash(entry);
+    if (r.kind === "hash" && sameHash(r.hash, now)) return [];
+    if (r.kind !== "hash") unhashed = true;
+  }
+  if (unhashed) return null;
+  return changedSides(first, now);
+}
+
+// One issue per document whose content changed after its last record. A
+// document whose latest record has a hash is checked by it (hashDrift);
+// the others by git (gitDriftIssues).
 export function driftIssues(
   bundle: Bundle,
   only?: readonly Concept[],
 ): Issue[] {
   const issues: Issue[] = [];
+  const byGit: Concept[] = [];
+  for (const concept of only ?? bundle.concepts.values()) {
+    // A document without any record is reported as missing-generated.
+    if (!hasRecord(concept)) continue;
+    const sides = hashDrift(concept);
+    if (sides === null) {
+      byGit.push(concept);
+      continue;
+    }
+    if (sides.length === 0) continue;
+    issues.push({
+      severity: "warning",
+      code: "stale-generated",
+      file: concept.path,
+      line: 1,
+      message: `the content (${sides.map((s) => (s === "frontmatter" ? "frontmatter: title, dependency keys or sources" : s)).join("; ")}) changed after the last record (its sha256) without a new generated or verified: update generated if the meaning changed, or add verified if it was only wording (adaptrace stamp)`,
+    });
+  }
+  return [...issues, ...gitDriftIssues(bundle, byGit)];
+}
+
+// One issue per document whose content changed after its last record: walking
+// back from the working tree through the commits that touched it, newest
+// first, until a change that recorded a newer date. Empty outside git and
+// before the first commit. In a shallow clone, where a commit's parent may
+// be missing, one note says the check was not made. `only` is the
+// documents to check.
+function gitDriftIssues(bundle: Bundle, only: readonly Concept[]): Issue[] {
+  const issues: Issue[] = [];
+  if (only.length === 0) return issues;
   if (git(bundle.root, ["rev-parse", "--git-dir"]) === null) return issues;
   if (git(bundle.root, ["rev-parse", "--verify", "-q", "HEAD"]) === null) {
     return issues;
@@ -368,9 +459,7 @@ export function driftIssues(
   const inBundle = (p: string) =>
     p.startsWith(prefix) ? p.slice(prefix.length) : null;
   const moves = uncommittedMoves(bundle, prefix);
-  for (const concept of only ?? bundle.concepts.values()) {
-    // A document without any record is reported as missing-generated.
-    if (!hasRecord(concept)) continue;
+  for (const concept of only) {
     const file = concept.path;
     let where: string | null = null;
     let what: string[] = [];
@@ -528,6 +617,27 @@ export function recommendedIssues(bundle: Bundle): Issue[] {
     );
 }
 
+// Documents whose latest record has no content hash, for validate
+// --strict (ADR-064): stale-generated checks them with git until the hash
+// is added. They do not fail --strict while git is checked as well.
+export function missingHashIssues(bundle: Bundle): Issue[] {
+  return [...bundle.concepts.values()]
+    .filter((c) => {
+      const latest = latestRecords(c.frontmatter);
+      return (
+        latest.length > 0 && latest.every((e) => recordHash(e).kind === "none")
+      );
+    })
+    .map((c) => ({
+      severity: "warning" as const,
+      code: "missing-content-hash",
+      file: c.path,
+      line: 1,
+      message:
+        "the latest record (generated or verified) has no sha256, so stale-generated checks this document with git (adaptrace stamp --backfill adds it)",
+    }));
+}
+
 // Whether an issue fails validate --strict (ADR-057): errors, and warnings
 // about documents. stale-generated-skipped is about the clone (shallow, or
 // git could not compare), and no edit to a document can clear it.
@@ -538,6 +648,8 @@ export function recommendedIssues(bundle: Bundle): Issue[] {
 // tells to keep referenced files in the repository.
 export function failsStrict(issue: Issue): boolean {
   if (issue.code === "stale-generated-skipped") return false;
+  // Not while git checks these documents (ADR-064).
+  if (issue.code === "missing-content-hash") return false;
   if (
     issue.code === "missing-recommended" &&
     issue.message.startsWith("no 'occurred_at':")
@@ -565,7 +677,9 @@ export function validateAll(
   return [
     ...validate(bundle),
     ...dateIssues(bundle),
-    ...(options.strict ? recommendedIssues(bundle) : []),
+    ...(options.strict
+      ? [...recommendedIssues(bundle), ...missingHashIssues(bundle)]
+      : []),
   ].sort(
     // By code point, not locale: the same order on every machine.
     (a, b) =>

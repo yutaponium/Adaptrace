@@ -1,5 +1,6 @@
 import { type Bundle, type Concept, findLine } from "./bundle";
 import { buildGraph, findCycles, type Graph } from "./graph";
+import { HASH_METHOD, recordHash } from "./hash";
 import { forEachProseLine } from "./links";
 import { realDay } from "./list";
 import {
@@ -203,6 +204,33 @@ function checkConcept(concept: Concept, issues: Issue[]) {
         "warning",
         "review_requested",
         "'review_requested' must be a list of entries with a non-empty 'by', an ISO 8601 'at' with a UTC offset and, if any, a 'because' that is a bundle path starting with '/' (or null)",
+      );
+    }
+  }
+
+  // The content hash of each record (ADR-064, ADR-070): { frontmatter,
+  // body }, each a method name and its value. A method this version does
+  // not know is reported too: the record is checked by git then.
+  const records: [string, unknown][] = [];
+  if (fm.generated !== undefined) records.push(["generated", fm.generated]);
+  for (const key of ["verified", "review_requested"] as const) {
+    const v = fm[key];
+    if (v === undefined) continue;
+    for (const e of Array.isArray(v) ? v : [v]) records.push([key, e]);
+  }
+  const hashWarned = new Set<string>();
+  for (const [key, entry] of records) {
+    if (hashWarned.has(key)) continue;
+    const r = recordHash(entry);
+    if (r.kind === "invalid" || r.kind === "unknown-method") {
+      hashWarned.add(key);
+      at(
+        "invalid-content-hash",
+        "warning",
+        key,
+        r.kind === "invalid"
+          ? `'sha256' in '${key}' must be a mapping of 'frontmatter' and 'body', each '${HASH_METHOD}:' and 64 lowercase hexadecimal digits`
+          : `'sha256' in '${key}' uses a method this version does not know (it reads '${HASH_METHOD}'), so the content is checked with git; update Adaptrace`,
       );
     }
   }

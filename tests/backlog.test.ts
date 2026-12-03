@@ -470,7 +470,7 @@ test("sync moves generated only for a change of the content, and modified always
   const first = "{ by: adaptrace/test, at: 2026-10-29T00:00:00Z }";
   // A new document: created, modified and generated at once.
   expect(await readFile(docs, "utf8")).toContain(
-    `created: ${first}\nmodified: ${first}\ngenerated: ${first}\n`,
+    `created: ${first}\nmodified: ${first}\ngenerated: ${first.slice(0, -2)}, sha256: { frontmatter: v1:`,
   );
   // An export only records the sync: modified moves, generated stays.
   const build = await readFile(join(dir, ".adaptrace/tasks/build.md"), "utf8");
@@ -492,7 +492,7 @@ test("sync moves generated only for a change of the content, and modified always
   let text = await readFile(docs, "utf8");
   expect(text).toContain("state: in_progress");
   expect(text).toContain(
-    `created: ${first}\nmodified: ${second}\ngenerated: ${first}\n`,
+    `created: ${first}\nmodified: ${second}\ngenerated: ${first.slice(0, -2)}, sha256: {`,
   );
   // The title is content.
   await edit("title: Write docs", "title: Write user docs");
@@ -503,7 +503,7 @@ test("sync moves generated only for a change of the content, and modified always
   const third = "{ by: adaptrace/test, at: 2026-10-31T00:00:00Z }";
   text = await readFile(docs, "utf8");
   expect(text).toContain(
-    `created: ${first}\nmodified: ${third}\ngenerated: ${third}\n`,
+    `created: ${first}\nmodified: ${third}\ngenerated: ${third.slice(0, -2)}, sha256: {`,
   );
 });
 

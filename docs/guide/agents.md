@@ -254,4 +254,4 @@ jobs:
       - run: adaptrace validate .adaptrace --strict
 ```
 
-`--strict` では、内容（本文、`title`、依存関係のキー、`sources`）を変更したのに `generated` を更新していない文書（`stale-generated`）も、失敗になります。そのため、gitの履歴をすべて取得します（`fetch-depth: 0`）。
+`--strict` では、内容（本文、`title`、依存関係のキー、`sources`）を変更したのに `generated` を更新していない文書（`stale-generated`）も、失敗になります。記録にハッシュ（`sha256`）のない文書は、gitの履歴で調べるので、履歴をすべて取得します（`fetch-depth: 0`）。すべての記録にハッシュがあれば、履歴は要りません。

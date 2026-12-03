@@ -242,6 +242,9 @@ adaptrace new tasks/confirm-csv --type Task --title "CSVの出力の仕様を確
 # 判断を置き換える。古い判断を指していた文書を新しい判断に付け替え、見直しの対象を示す（--write で書き込む）
 adaptrace supersede decisions/adr-0001-sendgrid.md decisions/adr-0002-ses.md
 
+# 手で修正した文書に、修正したことを記録する（言い回しだけなら --verified。--write で書き込む）
+adaptrace stamp decisions/adr-0002-ses.md --by human:sato
+
 # 議事録から、決定事項・タスク・リスクの下書きを作る（--write で新しいファイルだけを作る）
 adaptrace extract meetings/2026-10-01-kickoff.md --llm "claude -p"
 

@@ -49,7 +49,7 @@ test("new shows the document and its missing recommended keys, and writes nothin
   );
   // type and title first, then the keys given, then the dates.
   expect(out).toMatch(
-    /---\ntype: Task\ntitle: CSV出力の仕様を確認する\nderived_from: \/communications\/2026-11-27-call.md\nstate: to_do\ncreated: \{ by: adaptrace\/[^,]+, at: (?<at>[^ ]+) \}\nmodified: \{ by: adaptrace\/[^,]+, at: \k<at> \}\ngenerated: \{ by: adaptrace\/[^,]+, at: \k<at> \}\n---/,
+    /---\ntype: Task\ntitle: CSV出力の仕様を確認する\nderived_from: \/communications\/2026-11-27-call.md\nstate: to_do\ncreated: \{ by: adaptrace\/[^,]+, at: (?<at>[^ ]+) \}\nmodified: \{ by: adaptrace\/[^,]+, at: \k<at> \}\ngenerated: \{ by: adaptrace\/[^,]+, at: \k<at>, sha256: \{ frontmatter: v1:[0-9a-f]{64}, body: v1:[0-9a-f]{64} \} \}\n---/,
   );
   expect(out).toContain("no 'owner': recommended for a new Task");
   expect(out).not.toContain("no 'state'");

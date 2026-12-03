@@ -199,8 +199,14 @@ function escapeRegExp(text: string): string {
 }
 
 // `key: { a: 1, b: x }` on one line, for a mapping of scalars that was
-// written that way, so the diff stays one line. Null for anything else.
-function renderFlow(key: string, value: unknown): string[] | null {
+// written that way, so the diff stays one line. A value may itself be a
+// mapping of scalars (sha256, ADR-070), written inline as well. Null for
+// anything else.
+function renderFlow(
+  key: string,
+  value: unknown,
+  nested = false,
+): string[] | null {
   // A list of flat mappings, one `- { ... }` line each.
   if (Array.isArray(value)) {
     const items = value.map((v) => renderFlow("x", v)?.[0]?.slice(3));
@@ -217,7 +223,16 @@ function renderFlow(key: string, value: unknown): string[] | null {
   if (value === null || typeof value !== "object") return null;
   const parts: string[] = [];
   for (const [k, v] of Object.entries(value)) {
-    if (v !== null && typeof v === "object") return null;
+    if (v !== null && typeof v === "object") {
+      if (nested || Array.isArray(v)) return null;
+      const inner = renderFlow("x", v, true)?.[0]?.slice(3);
+      if (inner === undefined) return null;
+      const name = Bun.YAML.stringify({ [k]: null }, null, 2)
+        .replace(/\n+$/, "")
+        .replace(/\s*null$/, "");
+      parts.push(`${name} ${inner}`);
+      continue;
+    }
     const pair = Bun.YAML.stringify({ [k]: v }, null, 2).replace(/\n+$/, "");
     if (pair.includes("\n")) return null;
     parts.push(pair);
@@ -242,7 +257,7 @@ function renderFlow(key: string, value: unknown): string[] | null {
 // is lost silently.
 export function addVerified(
   text: string,
-  stamp: { by: string; at: string },
+  stamp: { by: string; at: string; sha256?: unknown },
 ): string | null {
   return addEntry(text, "verified", stamp, false);
 }
@@ -251,7 +266,7 @@ export function addVerified(
 // entries, as addVerified does for verified. Always a list.
 export function addReviewRequest(
   text: string,
-  request: { by: string; at: string; because: string },
+  request: { by: string; at: string; because: string; sha256?: unknown },
   // A new key goes above this one, as editFrontmatter's `before`.
   before?: string,
 ): string | null {
@@ -263,7 +278,7 @@ export function addReviewRequest(
 function addEntry(
   text: string,
   key: string,
-  stamp: Record<string, string>,
+  stamp: Record<string, unknown>,
   list: boolean,
   before?: string,
 ): string | null {

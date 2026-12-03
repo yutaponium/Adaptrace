@@ -1,0 +1,176 @@
+// stamp (ADR-064, ADR-070): records, for a document a person edited by
+// hand, that its content was changed (generated) or reviewed with no
+// change of meaning (verified), with the hash of the content as it is now.
+// --backfill adds the hash to the latest record of documents written
+// before hashes, once git shows their content was not changed after it.
+import type { Bundle } from "./bundle";
+import { driftIssues, latestRecords } from "./drift";
+import { addVerified, editFrontmatter, parseDocument } from "./frontmatter";
+import { recordHash, textHashedStamp } from "./hash";
+import { git } from "./history";
+import { type Stamp, withModified } from "./stamps";
+import { validate } from "./validate";
+
+export interface StampChange {
+  path: string;
+  before: string;
+  text: string;
+  // The record written, or the one the hash was added to.
+  record: "generated" | "verified";
+}
+
+export interface StampPlan {
+  changes: StampChange[];
+  // Documents left as they are, with the reason (backfill).
+  skipped: { path: string; reason: string }[];
+}
+
+// The documents among `paths` that validate reports an error for: they
+// are fixed first, as new and supersede do.
+function withErrors(bundle: Bundle, paths: string[]): string[] {
+  const errors = new Set(
+    validate(bundle)
+      .filter((i) => i.severity === "error")
+      .map((i) => i.file),
+  );
+  return paths.filter((p) => errors.has(p));
+}
+
+// generated (or, with `verified`, a new entry of verified) for each of
+// `paths` (bundle paths), at `stamp`, with the hash of the content as it
+// is; modified too (ADR-063). Review requests are left: removing their
+// entry settles them (ADR-067).
+export function planStamp(
+  bundle: Bundle,
+  paths: string[],
+  read: (path: string) => string,
+  stamp: Stamp,
+  options: { verified?: boolean } = {},
+): StampPlan | { error: string } {
+  const broken = withErrors(bundle, paths);
+  if (broken.length > 0) {
+    return {
+      error: `validate reports errors in ${broken.join(", ")}; fix them first`,
+    };
+  }
+  const changes: StampChange[] = [];
+  for (const path of [...new Set(paths)]) {
+    const before = read(path);
+    const record = textHashedStamp({ ...stamp }, before, path);
+    if (!("sha256" in record)) {
+      return { error: `${path} cannot be read; fix its frontmatter first` };
+    }
+    let text: string | null;
+    if (options.verified) {
+      text = addVerified(before, record);
+      if (text === null) {
+        return {
+          error: `${path}: could not add to verified without losing an earlier entry; edit it by hand`,
+        };
+      }
+    } else {
+      // A new generated replaces the one there, and the legacy timestamp.
+      text = editFrontmatter(before, { generated: record }, ["timestamp"]);
+    }
+    changes.push({
+      path,
+      before,
+      text: withModified(text, stamp),
+      record: options.verified ? "verified" : "generated",
+    });
+  }
+  return { changes, skipped: [] };
+}
+
+// The hash added to the latest record of each document that has none yet
+// (ADR-064), when git shows its content was not changed after that record:
+// a hash of a content changed without a record would hide that change.
+// modified moves too (ADR-063). Refused outside git, before the first
+// commit, and where git cannot read the history (a shallow clone).
+export function planBackfill(
+  bundle: Bundle,
+  read: (path: string) => string,
+  stamp: Stamp,
+): StampPlan | { error: string } {
+  if (git(bundle.root, ["rev-parse", "--verify", "-q", "HEAD"]) === null) {
+    return {
+      error:
+        "not in a git repository with a commit, so whether a content changed after its record cannot be checked; record each document you have checked with adaptrace stamp <document>",
+    };
+  }
+  const skipped: { path: string; reason: string }[] = [];
+  const candidates = [...bundle.concepts.values()].filter((c) => {
+    const latest = latestRecords(c.frontmatter);
+    if (latest.length === 0) return false;
+    if (latest.some((e) => recordHash(e).kind !== "none")) return false;
+    if (latest.some((e) => typeof e !== "object")) {
+      skipped.push({
+        path: c.path,
+        reason:
+          "its latest record is the legacy timestamp: run adaptrace migrate-dates, or adaptrace stamp",
+      });
+      return false;
+    }
+    return true;
+  });
+  const drift = driftIssues(bundle, candidates);
+  const notChecked = drift.find((i) => i.code === "stale-generated-skipped");
+  if (notChecked !== undefined) {
+    return { error: `${notChecked.message}; no hash is added` };
+  }
+  const stale = new Set(
+    drift.filter((i) => i.code === "stale-generated").map((i) => i.file),
+  );
+  const changes: StampChange[] = [];
+  for (const concept of candidates) {
+    if (stale.has(concept.path)) {
+      skipped.push({
+        path: concept.path,
+        reason:
+          "stale-generated: its content changed after its latest record; record it with adaptrace stamp (generated, or --verified for wording)",
+      });
+      continue;
+    }
+    const before = read(concept.path);
+    const parsed = parseDocument(before);
+    if (!parsed.ok || parsed.frontmatter === null) {
+      skipped.push({ path: concept.path, reason: "cannot be read" });
+      continue;
+    }
+    const fm = parsed.frontmatter;
+    const latest = latestRecords(fm);
+    const hashed = (e: unknown) =>
+      textHashedStamp(e as Record<string, unknown>, before, concept.path);
+    let key: "generated" | "verified";
+    let value: unknown;
+    if (latest.includes(fm.generated)) {
+      key = "generated";
+      value = hashed(fm.generated);
+    } else {
+      key = "verified";
+      value = Array.isArray(fm.verified)
+        ? fm.verified.map((e) => (latest.includes(e) ? hashed(e) : e))
+        : hashed(fm.verified);
+    }
+    const edited = editFrontmatter(before, { [key]: value });
+    // Only when it reads back as intended: nothing else lost.
+    const back = parseDocument(edited);
+    if (
+      !back.ok ||
+      JSON.stringify(back.frontmatter?.[key]) !== JSON.stringify(value)
+    ) {
+      skipped.push({
+        path: concept.path,
+        reason: `its ${key} cannot be edited safely; edit it by hand`,
+      });
+      continue;
+    }
+    changes.push({
+      path: concept.path,
+      before,
+      text: withModified(edited, stamp),
+      record: key,
+    });
+  }
+  return { changes, skipped };
+}

@@ -8,6 +8,7 @@ import { z } from "zod";
 import type { AssessContext, AssessItem } from "./assess";
 import type { Bundle } from "./bundle";
 import { addVerified, editFrontmatter, parseDocument } from "./frontmatter";
+import { textHashedStamp } from "./hash";
 import { type Proposal, proposal } from "./propose";
 import { contentChanged, withModified } from "./stamps";
 import { validate } from "./validate";
@@ -312,8 +313,12 @@ export async function assess(
     const recorded = !reviewed
       ? reworded
       : moves
-        ? editFrontmatter(reworded, { generated: stamp }, ["timestamp"])
-        : addVerified(reworded, stamp);
+        ? editFrontmatter(
+            reworded,
+            { generated: textHashedStamp(stamp, reworded, item.path) },
+            ["timestamp"],
+          )
+        : addVerified(reworded, textHashedStamp(stamp, reworded, item.path));
     const text =
       !reviewed || recorded === null ? null : withModified(recorded, stamp);
     if (reviewed && text === null) {

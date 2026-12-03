@@ -30,6 +30,7 @@ import {
   parseDocument,
 } from "./frontmatter";
 import { buildGraph } from "./graph";
+import { textHashedStamp } from "./hash";
 import { health } from "./health";
 import { lastUpdated, reviewRequests } from "./history";
 import { findConcept, impact, stale } from "./impact";
@@ -134,7 +135,7 @@ export function createServer(options: McpOptions): McpServer {
     {
       title: "Validate the bundle",
       description:
-        "Check OKF conformance and dependencies (missing targets, cycles, deadlocks) of the whole bundle, and the dates: documents without generated, and content (the body, title, dependency keys, sources) changed without a new generated or verified. Run it after editing a document by hand. With strict, also report the recommended keys of each type that live documents (not draft or deprecated) lack (missing-recommended). The CLI's --strict fails on every warning except stale-generated-skipped (about the clone, not a document), broken-link in log.md (a record) and missing-recommended or a date-only invalid-datetime for occurred_at (the time may be unknown; ask the user, do not guess); do not edit documents for the first two.",
+        "Check OKF conformance and dependencies (missing targets, cycles, deadlocks) of the whole bundle, and the dates: documents without generated, and content (the body, title, dependency keys, sources) changed without a new generated or verified (compared with the sha256 the latest record holds, or with git for a record without one; a content that matches the sha256 of a review_requested entry is Adaptrace's rewrite, not a missed update). Run it after editing a document by hand. With strict, also report the recommended keys of each type that live documents (not draft or deprecated) lack (missing-recommended). The CLI's --strict fails on every warning except stale-generated-skipped (about the clone, not a document), broken-link in log.md (a record) and missing-recommended or a date-only invalid-datetime for occurred_at (the time may be unknown; ask the user, do not guess); do not edit documents for the first two.",
       inputSchema: {
         strict: z
           .boolean()
@@ -688,7 +689,7 @@ export function createServer(options: McpOptions): McpServer {
     {
       title: "Propose a change to a document",
       description:
-        "Draft a change to an existing document: set or remove frontmatter keys and/or replace the body. modified is set to now; generated is set to now only when the content changes: the body, title, a dependency key or sources (ADR-063), not state, owner or tags alone. created, generated, modified and timestamp in set or unset are ignored (timestamp goes when generated is written), and an edit left with nothing else is refused. With review: true, record a review that needed no change of meaning instead: an entry for now is added to verified and generated stays; with it, set or unset may only touch review_requested, to remove the review requests this review settles, and body may fix the wording. With or without review, set of review_requested only keeps entries there now (entries stale cannot read stay; unset is refused while there are any), and an edit that removes requests without changing the content is refused: use review: true (ADR-067: a request stays until its entry is removed; dates do not settle it). Either way, the SHA-256 of the local files named in resource and sources (resource_sha256, sources[].sha256) is set to what they are now with review: true, or with resources: true for an edit. Returns the new content, a diff and the validate issues. Nothing is written.",
+        "Draft a change to an existing document: set or remove frontmatter keys and/or replace the body. modified is set to now; generated is set to now only when the content changes: the body, title, a dependency key or sources (ADR-063), not state, owner or tags alone. created, generated, modified and timestamp in set or unset are ignored (timestamp goes when generated is written), and an edit left with nothing else is refused. With review: true, record a review that needed no change of meaning instead: an entry for now is added to verified and generated stays; with it, set or unset may only touch review_requested, to remove the review requests this review settles, and body may fix the wording. With or without review, set of review_requested only keeps entries there now (entries stale cannot read stay; unset is refused while there are any), and an edit that removes requests without changing the content is refused: use review: true (ADR-067: a request stays until its entry is removed; dates do not settle it). Either way, the SHA-256 of the local files named in resource and sources (resource_sha256, sources[].sha256) is set to what they are now with review: true, or with resources: true for an edit. generated and verified are written with the sha256 of the content they record (ADR-064). Returns the new content, a diff and the validate issues. Nothing is written.",
       inputSchema: {
         path: z.string(),
         set: z.record(z.string(), z.unknown()).optional(),
@@ -796,7 +797,11 @@ export function createServer(options: McpOptions): McpServer {
           body === undefined
             ? settled
             : editFrontmatter(settled, {}, [], withoutFrontmatter(body));
-        const reviewed = addVerified(worded, stamp);
+        // With the hash of the content it reviewed (ADR-064).
+        const reviewed = addVerified(
+          worded,
+          textHashedStamp(stamp, worded, found),
+        );
         if (reviewed === null) {
           return fail(
             "could not add to verified without losing an earlier entry; edit it by hand",
@@ -919,7 +924,11 @@ export function createServer(options: McpOptions): McpServer {
       const changed = contentChanged(before, rewritten, found);
       const text = withModified(
         changed
-          ? editFrontmatter(rewritten, { generated: stamp }, ["timestamp"])
+          ? editFrontmatter(
+              rewritten,
+              { generated: textHashedStamp(stamp, rewritten, found) },
+              ["timestamp"],
+            )
           : rewritten,
         stamp,
       );

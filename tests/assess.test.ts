@@ -116,14 +116,14 @@ test("an LLM verdict becomes a proposal and nothing is written", async () => {
   const [major, none] = results;
   expect(major?.proposal?.diff).toContain("+- SMS のコードでもログインできる");
   expect(major?.proposal?.content).toContain(
-    "generated: { by: adaptrace/test, at: 2026-10-29T12:00:00+09:00 }",
+    "generated: { by: adaptrace/test, at: 2026-10-29T12:00:00+09:00, sha256: {",
   );
   expect(major?.proposal?.content).toContain(
     "derived_from: /requirements/mfa.md",
   );
   // "none" records the review in verified; generated stays (ADR-020).
   expect(none?.proposal?.diff).toContain(
-    "+verified: { by: adaptrace/test, at: 2026-10-29T12:00:00+09:00 }",
+    "+verified: { by: adaptrace/test, at: 2026-10-29T12:00:00+09:00, sha256: {",
   );
   expect(none?.proposal?.diff).not.toContain("-generated:");
   expect(none?.proposal?.content).toContain("# Login");
@@ -145,7 +145,7 @@ test("assess sets modified; a wording fix adds verified and keeps generated (ADR
     const content = r.proposal?.content ?? "";
     expect(content).toContain("The same, in other words.");
     expect(content).toMatch(
-      /\nverified: \{ by: adaptrace\/test, at: 2026-10-29T12:00:00\+09:00 \}\n/,
+      /\nverified: \{ by: adaptrace\/test, at: 2026-10-29T12:00:00\+09:00, sha256: \{ frontmatter: v1:[0-9a-f]{64}, body: v1:[0-9a-f]{64} \} \}\n/,
     );
     expect(content).toContain(`modified: ${stamp}`);
     expect(r.proposal?.diff).not.toContain("-generated:");

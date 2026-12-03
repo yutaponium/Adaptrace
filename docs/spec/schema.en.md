@@ -24,12 +24,12 @@ This document defines the rules that Adaptrace adds on top of OKF. The reasons f
 | `description` | | One-sentence summary | OKF |
 | `tags` | | List of tags | OKF |
 | `status` | | `draft` / `stable` / `deprecated`. Defaults to `stable` | OKF |
-| `generated` | | `{ by: <actor>, at: <datetime> }`. `at` is the last update of the content ("Last update" below) | OKF |
+| `generated` | | `{ by: <actor>, at: <datetime> }`. `at` is the last update of the content ("Last update" below). `sha256` holds the hash of the content when it was recorded ("Content hash" below) | OKF (`sha256` is Adaptrace's) |
 | `created` | | `{ by, at }`. Who created the document, and when. Used only for records and display ("Creation and modification dates" below) | Adaptrace |
 | `modified` | | `{ by, at }`. Who last changed anything, content or not, and when. Used only for records and display | Adaptrace |
-| `verified` | | `{ by, at }` or a list of them. A record of a review that needed no change | OKF |
+| `verified` | | `{ by, at }` or a list of them. A record of a review that needed no change. The `sha256` of each entry is as in `generated` | OKF (`sha256` is Adaptrace's) |
 | `stale_after` | | The document is treated as old after this datetime | OKF |
-| `review_requested` | | A list of `{ by, at, because }`: the review requests, not settled yet, for a document Adaptrace rewrote on its own ("Review requests" below) | Adaptrace |
+| `review_requested` | | A list of `{ by, at, because }`: the review requests, not settled yet, for a document Adaptrace rewrote on its own ("Review requests" below). The `sha256` of each entry is the hash of the content after the rewrite | Adaptrace |
 | `resource` | | What the document represents (a URI or a path). If it is a local file, `stale` reports changes to it | OKF |
 | `resource_sha256` | | The SHA-256 of the file that `resource` points to, at the time of the review | Adaptrace |
 | `sources` | | List of source materials. If an item's `resource` is a local file, `stale` reports changes to it. Each item's `sha256` records the SHA-256 at the time of the review | OKF (`sha256` is Adaptrace) |
@@ -87,7 +87,7 @@ The value is one path or a list of paths. `null` says there is none ([ADR-058](.
 
 The exit code is 0 when there are no problems or only warnings, 1 when there are errors, and 2 for a wrong command or argument.
 
-With `--strict`, it also reports the recommended keys of each type that a document lacks, as `missing-recommended` warnings, and exits 1 on any warning, except an `invalid-datetime` for an `occurred_at` with only a date, which is kept when the time is unknown ([ADR-052](../../.adaptrace/decisions/adr-052-meeting-keys.md), [ADR-062](../../.adaptrace/decisions/adr-062-occurred-at-date-only.md)), and these three: `stale-generated-skipped`, which is about the clone, not about a document, and `broken-link` in a `log.md` at any level, a record whose old entries may link to documents deleted later ([ADR-057](../../.adaptrace/decisions/adr-057-validate-strict.md)), and `missing-recommended` for `occurred_at`, since the time of a meeting or an exchange may be unknown, and that is better than a guessed time ([ADR-059](../../.adaptrace/decisions/adr-059-occurred-at-warning.md)). The recommended keys are checked only in documents that are not `status: draft` or `status: deprecated`. Other warnings cover every document. Use it to check files an agent wrote directly, and in CI. The MCP `validate` returns the same warnings with `strict: true`.
+With `--strict`, it also reports the recommended keys of each type that a document lacks, as `missing-recommended` warnings, and exits 1 on any warning, except an `invalid-datetime` for an `occurred_at` with only a date, which is kept when the time is unknown ([ADR-052](../../.adaptrace/decisions/adr-052-meeting-keys.md), [ADR-062](../../.adaptrace/decisions/adr-062-occurred-at-date-only.md)), and these four: `stale-generated-skipped`, which is about the clone, not about a document, `missing-content-hash`, since documents without a hash are still checked with git during the migration ([ADR-064](../../.adaptrace/decisions/adr-064-content-hash.md)), and `broken-link` in a `log.md` at any level, a record whose old entries may link to documents deleted later ([ADR-057](../../.adaptrace/decisions/adr-057-validate-strict.md)), and `missing-recommended` for `occurred_at`, since the time of a meeting or an exchange may be unknown, and that is better than a guessed time ([ADR-059](../../.adaptrace/decisions/adr-059-occurred-at-warning.md)). The recommended keys are checked only in documents that are not `status: draft` or `status: deprecated`. Other warnings cover every document. Use it to check files an agent wrote directly, and in CI. The MCP `validate` returns the same warnings with `strict: true`.
 
 Body links are checked in `index.md` and `log.md` as well as in concept documents.
 It reads links of the form `[text](target)` and reference-style links (`[text][1]`, `[text][]`, `[text]`). For a reference-style link, the target of its definition (`[1]: target`) is checked on the line where the link is used. A target that contains spaces is enclosed in `<...>` (`[text](<my file.md>)`). A target may contain one level of balanced parentheses (`[text](guide_(v2).md)`). Footnotes (`[^1]`) and task list checkboxes (`- [x]`) are not treated as links. Definitions inside list items, indented code blocks, and HTML comments that span several lines, and closing brackets escaped as `\]` are not yet distinguished.
@@ -118,6 +118,8 @@ It reads links of the form `[text](target)` and reference-style links (`[text][1
 | warning | `invalid-review-requested` | `review_requested` is not a list, or has an entry without a non-empty `by` or without an `at` with a UTC offset, or a `because` that does not start with `/`. `because` may be left out or `null`. A `because` naming a document that no longer exists is not warned about ([ADR-065](../../.adaptrace/decisions/adr-065-review-requested.md)) |
 | warning | `stale-generated` | The content (the body, `title`, a dependency key, `sources`) changed, but neither `generated` nor `verified` changed ("Detecting missed updates" below). Only `validate` in the CLI and MCP checks this, in a git repository |
 | warning | `missing-recommended` | A recommended key of the type is missing (see "Recommended keys" below). Checked only with `--strict` |
+| warning | `invalid-content-hash` | The `sha256` of `generated`, an entry of `verified` or of `review_requested` is not a mapping with the two keys `frontmatter` and `body`, or a value is not `v1:` followed by 64 lowercase hexadecimal digits. A method this version does not know (`v2:` and so on) is shown too. That record is checked with git ("Content hash" below) |
+| warning | `missing-content-hash` | Only with `--strict`. The latest record (the entry of `generated` and `verified` with the latest `at`) has no `sha256`. Missed updates of this document are checked with git. `adaptrace stamp --backfill` adds it. It does not change the exit code, even with `--strict` |
 | warning | `stale-generated-skipped` | `stale-generated` was not checked because the clone is shallow. Or git could not compare some documents |
 
 ### Misspelled keys
@@ -239,6 +241,17 @@ The features that write set the datetimes as follows.
 
 `validate` warns with `stale-generated` about a document whose content changed while neither `generated` nor `verified` changed ([ADR-029](../../.adaptrace/decisions/adr-029-no-git-dates.md), [ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)). The content is the body, `title`, the dependency keys and `sources`.
 
+A document whose latest record has a `sha256` is checked by the hash, without git ([ADR-064](../../.adaptrace/decisions/adr-064-content-hash.md), [ADR-070](../../.adaptrace/decisions/adr-070-content-hash-split.md)).
+
+- The latest record is the entry of `generated` and `verified` with the latest `at`. When several entries share it, matching any of them is enough
+- When the hash of the content now is the `sha256` of the latest record, there is no warning
+- When it differs but is the `sha256` of an entry of `review_requested`, there is no warning either: nobody changed the content after Adaptrace rewrote it. A request is used by its value, not its date
+- When it matches neither, `stale-generated` is shown, with the side that changed (`frontmatter` or `body`)
+- When it matches neither and an entry of `review_requested` has no `sha256`, the document is checked with git: it may be a rewrite by `supersede` from before hashes
+- When the person who reviewed the document removes the request's entry without writing `verified` or `generated`, the request's hash is gone, and the warning is shown
+
+A document whose latest record has no `sha256` is checked with the git history during the migration, as follows. The git check is removed in the next major version.
+
 - It reads the versions before and after each change and compares the content. It does not depend on git diff settings. This is the same rule as for deciding whether `generated` moves ("Content changes" above). Blank lines before the body and whitespace at its end, the order and spelling of a dependency's documents, and `sha256` in `sources` are not compared. Relative dependencies are resolved from the path each version had then, so moving a document and only rewriting how a dependency is written does not count. Moving a dependency's document and rewriting the path to it does count, since the value of the key changes. If the meaning did not change, add `verified`. The warning names the parts that changed (`body`, `title`, or the key)
 - It goes back from uncommitted changes through the commits that changed the document, newest first. A move not committed yet (`git mv` or `mv`) is followed only when the content is the same. It stops at a change that set any of `generated.at`, `timestamp` or the latest `verified.at` to a newer datetime. A change that adds a review request (`review_requested`) is no record: nobody checked the content, and it must not hide a content change made before it or with it. Instead, a change of a key that `supersede` relinks (`depends_on`, `derived_from`, `satisfies`, `blocks`) shaped like its relinking does not count: the version after has a request whose `by` is `adaptrace/supersede`, each target added is the `because` document of such a request, and at least one target is removed, each one those documents supersede. Several requests are taken together, for two relinkings in one change. The documents it supersedes are found through `supersedes` in the bundle as it is now, and as it was in that commit, so moving the old document later does not make a past relinking reported. A document superseded either now or in that commit counts. The request need not be added in that change, since a second `supersede` onto the same new document adds none. Any other change of a dependency key, and changes of the body, `title` and `sources` in the same change, still count ([ADR-066](../../.adaptrace/decisions/adr-066-review-request-not-record.md), [ADR-069](../../.adaptrace/decisions/adr-069-stale-generated-before-supersede.md)). A change to `by` alone or to formatting does not count as a record. If a change before that point changed the content without changing the record, it warns. It goes back at most 50 commits
 - A change of keys outside the content alone (`state`, `owner`, `status` and so on) does not count. For a version whose frontmatter cannot be read, only the body is compared. A merge commit is compared with its first parent
@@ -260,9 +273,52 @@ Migrates, once, a bundle that filled in the last update from git dates. It also 
 - For a document whose `generated` has `by` but no `at`, it keeps `by` and writes the datetime. A document whose `generated` datetime cannot be read (a wrong `at` format, for example), and a document whose `by` is empty, are not rewritten and are shown separately. Fix it by hand
 - A document with only `verified` also gets the datetime of its last commit. Only a document with no commit gets the oldest `verified.at`. Both are the datetimes used as the last update until now
 - Other fields of `generated` are kept
+- It writes no `sha256`. The datetime comes from the git history, so whether the content changed after it is checked with git before a hash is written. After the migration, run `adaptrace stamp --backfill`
 - It does not run in a shallow clone, because every file would get the same commit datetime. Outside a git repository, it does not run if any document lacks `generated`. If every document has `generated`, it sets `created` to the same value as `generated`, as for a document with no commit. `modified` is, as in the other cases, `generated` or the newest `verified` or `review_requested` entry if that is later
 - The exit code is 1 when it refuses to run or fails to write a document, and 0 otherwise
 - `--format` is `text` (default) or `json`
+
+### Content hash
+
+`generated`, each entry of `verified` and each entry of `review_requested` hold in `sha256` the hash of the content when they were recorded ([ADR-064](../../.adaptrace/decisions/adr-064-content-hash.md), [ADR-070](../../.adaptrace/decisions/adr-070-content-hash-split.md)). It is used to detect missed updates. It detects changes; it does not prevent tampering.
+
+```yaml
+generated: { by: human:alice, at: 2026-12-01T10:00:00+09:00, sha256: { frontmatter: "v1:3a7f...", body: "v1:9c1e..." } }
+```
+
+- It holds two values, for the frontmatter and for the body. Each is the name of the normalization method, `:`, and the SHA-256 as 64 lowercase hexadecimal digits. A new method gets a new name (`v2`), and an existing record is checked by the method it names
+- It is computed by the same rule as whether `generated` moves ("Content changes" above). Changing only `state` and the like does not change it. Moving the document does not change it either
+- The frontmatter side of `v1`
+  - It covers `title`, the dependency keys and `sources`, without the `sha256` of each entry of `sources`
+  - It uses the values as parsed with the YAML 1.2 core schema: the keys covered, in the order of their names, as JSON, hashed in UTF-8. A missing key and `null` are both `null`. Mappings inside a key are ordered by key name too
+  - A dependency key becomes the set of bundle absolute paths (without `.md`) resolved from the document's path, without repeats, in the order of UTF-16 code units. One value and a list, a relative and an absolute path, are the same. A value that is not a path is used as written
+- The body side of `v1`
+  - A leading BOM is removed and line ends become LF. Blank lines before the body and whitespace and blank lines at its end are removed. It is hashed in UTF-8
+  - Spaces at the end of a line are kept: in Markdown, two of them are a line break. No Unicode normalization is applied
+- The features that write `generated` or `verified` write `sha256` too: `new`, `extract --write`, `meeting --write`, `sync`, `supersede`, `stamp`, MCP `propose_document` and `propose_update`, and the update proposals of `assess`. `migrate-dates` does not ("Migrating dates" above)
+- `supersede` writes the `sha256` of the content after the rewrite in the request's entry. When the content before it differs from the latest record (a change without a record), it writes no `sha256`, so as not to hide that change. When a request for the same new document is there already, its `sha256` becomes the value after the rewrite
+
+### Recording an update (`adaptrace stamp`)
+
+Writes a record for a document a person edited by hand ([ADR-064](../../.adaptrace/decisions/adr-064-content-hash.md)).
+
+```bash
+adaptrace stamp decisions/adr-0002-ses.md --by human:sato             # content changed: generated
+adaptrace stamp decisions/adr-0002-ses.md --by human:sato --verified  # wording only: verified
+adaptrace stamp --backfill                                            # migration: add the hash
+```
+
+- Given documents, it writes `generated`. With `--verified`, it adds an entry to `verified`. Both hold the `sha256` of the content now. `modified` is written too. An old `timestamp` is removed when `generated` is written
+- `--by` is required: the person who changed or reviewed the content. The datetime can be given with `--at`; otherwise now is written in UTC. `--at` follows the same rules as for `supersede`
+- Review requests (`review_requested`) are left as they are. To settle one, remove its entry ("Review requests" above)
+- It does not write to a document `validate` reports an error for
+- `--backfill` adds the hash of the content now to the latest record of each document whose latest record has no `sha256`. `modified` is written too. `--by` is the `by` of `modified`; the default is `adaptrace/<version>`
+  - It skips a document for which the git check shows `stale-generated`: the hash would hide a change without a record. Write `generated` or `verified` first
+  - It skips a document whose latest record is an old `timestamp`. Run `migrate-dates`, or record it with `stamp`
+  - It does not run outside a git repository, without a commit, in a shallow clone, or when git cannot read the history
+- By default it only shows the diff. With `--write` it writes. When the changes would bring `validate` errors into the bundle, nothing is written
+- `--format json`: `backfill`, `changes` (per document `path`, `record` (`generated` or `verified`), `written`, `diff`), `skipped` (`path` and `reason`), `newIssues`, `errors`, `writeError`
+- The exit code is 1 when there are errors or a write failed, 2 for a wrong use, and 0 otherwise
 
 ## Impact analysis (`adaptrace impact <document>`)
 

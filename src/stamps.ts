@@ -86,7 +86,7 @@ export function targetNames(value: unknown, path: string): string[] | null {
 
 // The content keys as compared: the SHA-256 recorded in sources is a
 // record of a review (ADR-022), not content.
-function contentOf(
+export function contentOf(
   fm: Frontmatter | null,
   path: string,
   keys: readonly string[],

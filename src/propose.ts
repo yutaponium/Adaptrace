@@ -13,6 +13,7 @@ import {
 
 export { isNullText, writtenNullKeys };
 
+import { withGeneratedHash } from "./hash";
 import { canonical } from "./spelling";
 import { newStamps, STAMP_KEYS } from "./stamps";
 import { type Issue, validate } from "./validate";
@@ -283,7 +284,10 @@ export function newDocument(
   };
   // A heading is one line, whatever the title holds.
   const heading = title.replace(/\s*\n\s*/g, " ");
-  const text = serializeDocument(frontmatter, input.body ?? `\n# ${heading}\n`);
+  const text = withGeneratedHash(
+    serializeDocument(frontmatter, input.body ?? `\n# ${heading}\n`),
+    file,
+  );
   return {
     proposal: proposal(bundle, file, "", text, now),
     frontmatter,
