@@ -4,22 +4,26 @@
 // --backfill adds the hash to the latest record of documents written
 // before hashes, once git shows their content was not changed after it.
 import type { Bundle } from "./bundle";
-import { driftIssues, hashDrift, latestRecords } from "./drift";
+import { driftIssues, latestRecords } from "./drift";
 import { addVerified, editFrontmatter, parseDocument } from "./frontmatter";
-import { recordHash, textHashedStamp } from "./hash";
+import { contentHash, recordHash, sameHash, textHashedStamp } from "./hash";
 import { git } from "./history";
 import { DATETIME } from "./schema";
 import { type Stamp, withModified } from "./stamps";
 import { validate } from "./validate";
 
+// The lines of a document's frontmatter, without the delimiters.
+function frontmatterLines(text: string): string[] {
+  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
+  const end = lines.findIndex((l, i) => i > 0 && /^---[ \t]*$/.test(l));
+  return lines.slice(1, end === -1 ? lines.length : end);
+}
+
 // The YAML comments in a document's frontmatter: a "#" at the start of a
 // line or after a space, outside quotes. A rewrite that removes one shows
 // as fewer.
 function comments(text: string): number {
-  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
-  const end = lines.findIndex((l, i) => i > 0 && /^---[ \t]*$/.test(l));
-  return lines
-    .slice(1, end === -1 ? lines.length : end)
+  return frontmatterLines(text)
     .map((l) => l.replace(/"(?:[^"\\]|\\.)*"|'(?:[^']|'')*'/g, '""'))
     .filter((l) => /(^|\s)#/.test(l)).length;
 }
@@ -98,8 +102,15 @@ export function planStamp(
       // generated for a content that has not changed since its record
       // would make what depends on it look out of date for nothing.
       if (!options.verified) {
-        const sides = hashDrift({ frontmatter: fm, body: parsed.body, path });
-        if (sides !== null && sides.length === 0) {
+        // The latest record's hash only: a content that matches a review
+        // request (rewritten by supersede) has changed since the record.
+        const now = contentHash(fm, parsed.body, path);
+        if (
+          latestRecords(fm).some((e) => {
+            const r = recordHash(e);
+            return r.kind === "hash" && sameHash(r.hash, now);
+          })
+        ) {
           return {
             error: `${path}: its content has not changed since its latest record; to record a review, use --verified`,
           };
@@ -142,9 +153,9 @@ export function planStamp(
       // One generated, as intended, and no timestamp left (a quoted key is
       // not edited but added again).
       const back = parseDocument(text);
-      const keyLines = text
-        .split(/\r?\n/)
-        .filter((l) => /^(["']?)(generated|timestamp)\1\s*:/.test(l)).length;
+      const keyLines = frontmatterLines(text).filter((l) =>
+        /^(["']?)(generated|timestamp)\1\s*:/.test(l),
+      ).length;
       if (
         !back.ok ||
         keyLines !== 1 ||

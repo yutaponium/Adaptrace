@@ -794,3 +794,57 @@ test("stamp refuses a generated for an unchanged content, and a quoted key", asy
     recordHash({ sha256: { frontmatter: "v1:abc", body: "v2:x" } }).kind,
   ).toBe("invalid");
 });
+
+test("stamp records generated after supersede's rewrite, and reads only the frontmatter's keys", async () => {
+  const dir = await copy();
+  capture();
+  await run([
+    "stamp",
+    "tasks/sender.md",
+    "decisions/sns.md",
+    "--by",
+    "human:sato",
+    "--at",
+    "2026-11-25T10:00:00+09:00",
+    "--bundle",
+    dir,
+    "--write",
+  ]);
+  await run([
+    "supersede",
+    "decisions/mail.md",
+    "decisions/sns.md",
+    "--at",
+    "2026-11-30T10:00:00+09:00",
+    "--bundle",
+    dir,
+    "--write",
+  ]);
+  // The relink changed it: a person may record that as a new meaning.
+  expect(
+    await run([
+      "stamp",
+      "tasks/sender.md",
+      "--by",
+      "human:ito",
+      "--bundle",
+      dir,
+    ]),
+  ).toBe(0);
+  // A body line that looks like a key is not one.
+  const path = join(dir, "tasks/account.md");
+  await writeFile(
+    path,
+    `${await readFile(path, "utf8")}\n\`\`\`yaml\ngenerated: { by: x, at: 2026-01-01T00:00:00Z }\ntimestamp: 2026-01-01T00:00:00Z\n\`\`\`\n`,
+  );
+  expect(
+    await run([
+      "stamp",
+      "tasks/account.md",
+      "--by",
+      "human:ito",
+      "--bundle",
+      dir,
+    ]),
+  ).toBe(0);
+});
