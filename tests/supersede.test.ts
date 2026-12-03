@@ -1009,6 +1009,31 @@ test("supersede asks to fix a new document dated far ahead, with or without --at
 });
 
 test("supersede asks for a later --at when the content changes at the same instant", async () => {
+  // A copy committed to its own repository, not the fixture in this one.
+  const dir = await copy();
+  for (const args of [
+    ["init", "-q", "--template="],
+    ["add", "-A"],
+  ]) {
+    Bun.spawnSync(["git", "-C", dir, ...args]);
+  }
+  Bun.spawnSync([
+    "git",
+    "-C",
+    dir,
+    "-c",
+    "user.name=t",
+    "-c",
+    "user.email=t@example.com",
+    "-c",
+    "commit.gpgsign=false",
+    "-c",
+    "core.hooksPath=/dev/null",
+    "commit",
+    "-q",
+    "-m",
+    "c",
+  ]);
   const io = capture();
   // The same instant as sns.md's generated.at (10:00+09:00), written in UTC.
   const code = await run([
@@ -1016,7 +1041,7 @@ test("supersede asks for a later --at when the content changes at the same insta
     "decisions/mail.md",
     "decisions/sns.md",
     "--bundle",
-    FIXTURE,
+    dir,
     "--at",
     "2026-11-20T01:00:00Z",
     "--format",

@@ -166,10 +166,10 @@ function classify(
 }
 
 // Whether a dependency key changed only as supersede relinks it (ADR-065,
-// ADR-066): the version after has supersede's review request because of a
-// document B, B is among the targets after, the only target added is B,
-// and each target removed is one that B supersedes (directly or through
-// the documents it supersedes, as the bundle has them now). A second
+// ADR-066, ADR-069): the version after has supersede's review requests
+// because of documents among the targets after, each target added is one
+// of them, and each target removed is one they supersede (directly or
+// through the documents they supersede, as the bundle has them now). A second
 // supersede onto the same B adds no request, so the request may be there
 // already. supersede always removes the document it replaces, so a change
 // that removes none is no relinking. Any other change of the key counts,
@@ -184,17 +184,22 @@ function relinkOnly(
   if (before === null || after === null) return false;
   const added = after.filter((t) => !before.includes(t));
   const removed = before.filter((t) => !after.includes(t));
-  return reviewRequests({ frontmatter: fm ?? {} }).some((r) => {
-    if (r.by !== SUPERSEDE_BY || r.because === null) return false;
-    const because = targetNames(r.because, path)?.[0];
-    if (because === undefined || !after.includes(because)) return false;
-    const replaced = superseded(because);
-    return (
-      removed.length > 0 &&
-      added.every((t) => t === because) &&
-      removed.every((t) => replaced.has(t))
-    );
-  });
+  // Every request supersede left, together: two relinkings of the key in
+  // one change (two supersedes, not committed in between) are explained
+  // by their two requests.
+  const because = new Set<string>();
+  for (const r of reviewRequests({ frontmatter: fm ?? {} })) {
+    if (r.by !== SUPERSEDE_BY || r.because === null) continue;
+    const target = targetNames(r.because, path)?.[0];
+    if (target !== undefined && after.includes(target)) because.add(target);
+  }
+  const replaced = new Set<string>();
+  for (const b of because) for (const t of superseded(b)) replaced.add(t);
+  return (
+    removed.length > 0 &&
+    added.every((t) => because.has(t)) &&
+    removed.every((t) => replaced.has(t))
+  );
 }
 
 // The by of the review requests supersede writes.

@@ -691,14 +691,23 @@ test("stale-generated counts the title, dependency keys and sources, but not a d
     r.commit();
     await r.write("req/a.md", A(`${BASE}${REQUEST}`));
     expect(await r.drift()).toEqual(["req/a.md"]);
-    // A person's request does not excuse a dependency changed with it.
+    // A person's request does not excuse a dependency changed with it, even
+    // shaped like a relinking (c -> d), where supersede's request does.
+    const SEEN =
+      "verified: { by: human:sato, at: 2026-11-10T10:00:00+09:00 }\n";
+    await r.write("req/a.md", A(`${BASE}${SEEN}`));
+    r.commit();
+    const RELINKED =
+      "depends_on: [/req/b.md, /req/d.md]\nsources:\n  - { resource: /spec.pdf, sha256: aa }\n";
     await r.write(
       "req/a.md",
       A(
-        `depends_on: [/req/b.md]\nsources:\n  - { resource: /spec.pdf, sha256: aa }\nreview_requested:\n  - { by: human:sato, at: 2026-11-05T10:00:00+09:00, because: /req/d.md }\n`,
+        `${RELINKED}${SEEN}review_requested:\n  - { by: human:sato, at: 2026-11-05T10:00:00+09:00, because: /req/d.md }\n`,
       ),
     );
     expect(await r.drift()).toEqual(["req/a.md"]);
+    await r.write("req/a.md", A(`${RELINKED}${SEEN}${REQUEST}`));
+    expect(await r.drift()).toEqual([]);
   } finally {
     await rm(r.dir, { recursive: true, force: true });
   }
@@ -737,6 +746,30 @@ test("stale-generated: a second supersede onto the same document, and a moved do
     expect(await r.drift()).toEqual([]);
     r.commit();
     expect(await r.drift()).toEqual([]);
+    // Two supersedes onto two documents in one change: each request
+    // explains its own relinking.
+    await r.write(
+      "req/n1.md",
+      `---\ntype: Requirement\ntitle: N1\nsupersedes: o1.md\n${GENERATED}---\n`,
+    );
+    await r.write(
+      "req/n2.md",
+      `---\ntype: Requirement\ntitle: N2\nsupersedes: o2.md\n${GENERATED}---\n`,
+    );
+    await r.write(
+      "req/e.md",
+      DOC(`depends_on: [/req/o1.md, /req/o2.md]\n${GENERATED}`, "e"),
+    );
+    r.commit();
+    await r.write(
+      "req/e.md",
+      DOC(
+        `depends_on: [/req/n1.md, /req/n2.md]\n${GENERATED}review_requested:\n  - { by: adaptrace/supersede, at: 2026-11-05T10:00:00+09:00, because: /req/n1.md }\n  - { by: adaptrace/supersede, at: 2026-11-05T10:00:00+09:00, because: /req/n2.md }\n`,
+        "e",
+      ),
+    );
+    expect(await r.drift()).toEqual([]);
+    r.commit();
     // Moved, with its relative dependency written from the new place: the
     // same document, so no change.
     await r.write("req/b2.md", DOC(`depends_on: b.md\n${GENERATED}`, "x"));
@@ -785,18 +818,22 @@ test("stale-generated: a dependency only added with a request, and a move not co
     expect(await r.drift()).toEqual(["req/a.md"]);
     // changes is not a key supersede relinks: a hand change of it, shaped
     // like a relinking, is reported.
+    // Added with a record first, so only the change below can be reported.
+    const SEEN =
+      "verified: { by: human:sato, at: 2026-11-08T10:00:00+09:00 }\n";
     await r.write(
       "req/a.md",
       DOC(
-        `depends_on: /req/new.md\nchanges: /req/old.md\n${GENERATED}${REQUEST}`,
+        `depends_on: /req/new.md\nchanges: /req/old.md\n${GENERATED}${SEEN}${REQUEST}`,
         "one",
       ),
     );
     r.commit();
+    expect(await r.drift()).toEqual([]);
     await r.write(
       "req/a.md",
       DOC(
-        `depends_on: /req/new.md\nchanges: /req/new.md\n${GENERATED}${REQUEST}`,
+        `depends_on: /req/new.md\nchanges: /req/new.md\n${GENERATED}${SEEN}${REQUEST}`,
         "one",
       ),
     );
