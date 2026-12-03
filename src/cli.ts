@@ -1569,7 +1569,7 @@ export async function run(args: string[]): Promise<number> {
         throw new UsageError("stamp needs a document, or --backfill");
       }
       // The person who changed or reviewed the content: not guessed.
-      if (!backfill && values.by === undefined) {
+      if (!backfill && (values.by === undefined || values.by.trim() === "")) {
         throw new UsageError(
           "stamp needs --by: who changed or reviewed the content, such as human:sato",
         );
@@ -1583,6 +1583,9 @@ export async function run(args: string[]): Promise<number> {
           throw new UsageError(`cannot read ${p}: ${(e as Error).message}`);
         }
       };
+      if (values.by !== undefined && values.by.trim() === "") {
+        throw new UsageError("--by must not be empty");
+      }
       const by = values.by ?? `adaptrace/${pkg.version}`;
       const plan = backfill
         ? planBackfill(bundle, read, { by, at })

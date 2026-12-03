@@ -116,7 +116,7 @@ It reads links of the form `[text](target)` and reference-style links (`[text][1
 | warning | `missing-generated` | Neither `generated.at` nor `timestamp` exists. The last update of the content is unknown ("Last update" below). This includes documents with only `verified`, and documents whose `generated` has no `at`. A document with a wrongly formatted `at` is reported by `invalid-datetime`. Only `validate` in the CLI and MCP checks this |
 | warning | `invalid-created` / `invalid-modified` | `created` or `modified` is not a mapping with a non-empty `by` and an `at` with a UTC offset. A key written as `null` is not warned about. `migrate-dates` and `propose_update` do not rewrite them, so fix them by hand ("Creation and modification dates" below) |
 | warning | `invalid-review-requested` | `review_requested` is not a list, or has an entry without a non-empty `by` or without an `at` with a UTC offset, or a `because` that does not start with `/`. `because` may be left out or `null`. A `because` naming a document that no longer exists is not warned about ([ADR-065](../../.adaptrace/decisions/adr-065-review-requested.md)) |
-| warning | `stale-generated` | The content (the body, `title`, a dependency key, `sources`) changed, but neither `generated` nor `verified` changed ("Detecting missed updates" below). Only `validate` in the CLI and MCP checks this, in a git repository |
+| warning | `stale-generated` | The content (the body, `title`, a dependency key, `sources`) changed, but neither `generated` nor `verified` changed ("Detecting missed updates" below). Only `validate` in the CLI and MCP checks this: by the hash when the latest record has a `sha256`, otherwise in a git repository |
 | warning | `missing-recommended` | A recommended key of the type is missing (see "Recommended keys" below). Checked only with `--strict` |
 | warning | `invalid-content-hash` | The `sha256` of `generated`, an entry of `verified` or of `review_requested` is not a mapping with the two keys `frontmatter` and `body`, or a value is not `v1:` followed by 64 lowercase hexadecimal digits. A method this version does not know (`v2:` and so on) is shown too. That record is checked with git ("Content hash" below) |
 | warning | `missing-content-hash` | Only with `--strict`. The latest record (the entry of `generated` and `verified` with the latest `at`) has no `sha256`. Missed updates of this document are checked with git. `adaptrace stamp --backfill` adds it. It does not change the exit code, even with `--strict` |
@@ -234,8 +234,10 @@ The features that write set the datetimes as follows.
 | `supersede` (new document) | Not changed | Moved forward | Moved forward ("Replacing a decision" below) |
 | `supersede` (moved documents, old document) | Not changed | Moved forward | Not changed |
 | `migrate-dates` | Written only when missing | Written when missing, or when older than the `generated` it writes | Written only when missing |
+| `stamp` | Unchanged | Moved | Moved. With `--verified`, unchanged, and an entry is added to `verified` |
+| `stamp --backfill` | Unchanged | Moved | Unchanged. A `sha256` is added to the latest record |
 
-`by` is the actor given with `--by` or the MCP `by`. The default is `adaptrace/<version>`. The only exception is `migrate-dates`, which uses `process:git` or the `by` of `generated`, `verified` or `review_requested` written in the document ("Migrating dates" below).
+`by` is the actor given with `--by` or the MCP `by`. The default is `adaptrace/<version>`. `stamp` with documents needs `--by`. The only exception is `migrate-dates`, which uses `process:git` or the `by` of `generated`, `verified` or `review_requested` written in the document ("Migrating dates" below).
 
 ### Detecting missed updates
 
@@ -309,15 +311,17 @@ adaptrace stamp --backfill                                            # migratio
 ```
 
 - Given documents, it writes `generated`. With `--verified`, it adds an entry to `verified`. Both hold the `sha256` of the content now. `modified` is written too. An old `timestamp` is removed when `generated` is written
-- `--by` is required: the person who changed or reviewed the content. The datetime can be given with `--at`; otherwise now is written in UTC. `--at` follows the same rules as for `supersede`
-- Review requests (`review_requested`) are left as they are. To settle one, remove its entry ("Review requests" above)
+- `--by` is required: the person who changed or reviewed the content. An empty value is a wrong use. The datetime can be given with `--at`; otherwise now is written in UTC. `--at` follows the same rules as for `supersede`. A datetime before the document's latest record or its `modified` is a wrong use: the record would not be the latest, and `modified` would go back
+- Review requests (`review_requested`) are left as they are. To settle one, remove its entry ("Review requests" below)
 - It does not write to a document `validate` reports an error for
 - `--backfill` adds the hash of the content now to the latest record of each document whose latest record has no `sha256`. `modified` is written too. `--by` is the `by` of `modified`; the default is `adaptrace/<version>`
   - It skips a document for which the git check shows `stale-generated`: the hash would hide a change without a record. Write `generated` or `verified` first
-  - It skips a document whose latest record is an old `timestamp`. Run `migrate-dates`, or record it with `stamp`
+  - It skips a document whose latest record is an old `timestamp`. Record it with `stamp`
+  - It skips a document git cannot check: one not committed yet, or one with no record in the commits read (50 at most)
+  - It skips a document whose frontmatter comments a rewrite would remove. Edit it by hand
   - It does not run outside a git repository, without a commit, in a shallow clone, or when git cannot read the history
 - By default it only shows the diff. With `--write` it writes. When the changes would bring `validate` errors into the bundle, nothing is written
-- `--format json`: `backfill`, `changes` (per document `path`, `record` (`generated` or `verified`), `written`, `diff`), `skipped` (`path` and `reason`), `newIssues`, `errors`, `writeError`
+- `--format json`: `backfill`, `changes`, `skipped`, `newIssues`, `errors` and `writeError`. `changes` gives per document `path`, `record`, `written` and `diff`; `record` is the record written, `generated` or `verified`. `skipped` gives per document `path` and `reason`
 - The exit code is 1 when there are errors or a write failed, 2 for a wrong use, and 0 otherwise
 
 ## Impact analysis (`adaptrace impact <document>`)

@@ -122,7 +122,7 @@ Adaptraceのバンドルは、[OKF 0.2](https://github.com/GoogleCloudPlatform/k
 | warning | `missing-generated` | `generated.at` も `timestamp` もない。内容の最終更新が分からない（下の「最終更新」）。`verified` だけがある文書と、`generated` に `at` がない文書も含む。`at` の形式が違う文書は、`invalid-datetime` が示す。CLIとMCPの `validate` だけが調べる |
 | warning | `invalid-created` / `invalid-modified` | `created` か `modified` が、空でない `by` とUTCオフセット付きの `at` を持つマッピングでない。`null` と書いた場合は警告しない。`migrate-dates` と `propose_update` は書き換えないので、手で修正する（下の「作成と変更の日時」） |
 | warning | `invalid-review-requested` | `review_requested` がリストでない。または、空でない `by` か、UTCオフセット付きの `at` がない項目や、`/` で始まらない `because` がある。`because` は省略するか `null` にしてもよい。`because` の文書が今ないことは警告しない（[ADR-065](../../.adaptrace/decisions/adr-065-review-requested.md)） |
-| warning | `stale-generated` | 内容（本文、`title`、依存関係のキー、`sources`）を変えたのに、`generated` も `verified` も変えていない（下の「更新漏れの検出」）。CLIとMCPの `validate` だけが、gitのリポジトリで調べる |
+| warning | `stale-generated` | 内容（本文、`title`、依存関係のキー、`sources`）を変えたのに、`generated` も `verified` も変えていない（下の「更新漏れの検出」）。CLIとMCPの `validate` だけが調べる。最新の記録に `sha256` があればハッシュで、なければgitのリポジトリで調べる |
 | warning | `missing-recommended` | 型の推奨キーがない（下の「推奨キー」）。`--strict` のときだけ調べる |
 | warning | `invalid-content-hash` | `generated`、`verified`、`review_requested` の項目の `sha256` が、`frontmatter` と `body` の2つのキーを持つマッピングでない。または、値が `v1:` と小文字の16進数64桁でない。このバージョンが知らない方式（`v2:` など）も示す。その記録は、gitで調べる（下の「内容のハッシュ」） |
 | warning | `missing-content-hash` | `--strict` のときだけ。最新の記録（`generated` と `verified` の項目のうち、`at` が最も新しいもの）に `sha256` がない。この文書は、gitで更新漏れを調べる。`adaptrace stamp --backfill` で追加できる。`--strict` でも終了コードを変えない |
@@ -240,8 +240,10 @@ gitのコミットの日時は使いません。コミットするまで決ま�
 | `supersede`（新しい文書） | 変えない | 進める | 進める（下の「判断の置き換え」） |
 | `supersede`（付け替えた文書、古い文書） | 変えない | 進める | 変えない |
 | `migrate-dates` | ないときだけ書く | ないとき、または書く `generated` より古いときに書く | ないときだけ書く |
+| `stamp` | 変えない | 進める | 進める。`--verified` では変えず、`verified` を追加する |
+| `stamp --backfill` | 変えない | 進める | 変えない。最新の記録に `sha256` を追加する |
 
-`by` は、`--by` やMCPの `by` で渡したactorです。既定は `adaptrace/<バージョン>` です。`migrate-dates` だけは例外で、`process:git` か、文書に書かれた `generated`、`verified`、`review_requested` の `by` を使います（下の「日時の移行」）。
+`by` は、`--by` やMCPの `by` で渡したactorです。既定は `adaptrace/<バージョン>` です。`stamp` に文書を指定するときは、`--by` が必須です。`migrate-dates` だけは例外で、`process:git` か、文書に書かれた `generated`、`verified`、`review_requested` の `by` を使います（下の「日時の移行」）。
 
 ### 更新漏れの検出
 
@@ -251,7 +253,7 @@ gitのコミットの日時は使いません。コミットするまで決ま�
 
 - 最新の記録とは、`generated` と `verified` の項目のうち、`at` が最も新しいものです。同じ日時の項目が複数あれば、どれかと一致すればよいとします
 - 今の内容のハッシュが、最新の記録の `sha256` と同じなら、警告しません
-- 違っても、`review_requested` のどれかの項目の `sha256` と同じなら、警告しません。Adaptraceが書き換えた後に、だれも内容を変えていないためです。依頼は、日時ではなく値の一致で使います
+- 違っても、`review_requested` にハッシュが同じ項目があれば、警告しません。Adaptraceが書き換えた後に、だれも内容を変えていないためです。依頼は、日時ではなく値の一致で使います
 - どちらとも違えば、`stale-generated` を示します。警告には、変わった側（`frontmatter` か `body`）を示します
 - `sha256` のない依頼の項目があり、どちらとも違うときは、gitで調べます。ハッシュを記録する前の `supersede` の書き換えかもしれないためです
 - 見直した人が依頼の項目を削除したのに、`verified` も `generated` も書かなければ、依頼のハッシュが使えなくなり、警告します
@@ -279,14 +281,14 @@ gitの日時で最終更新を補っていたバンドルを、一度だけ移�
 - `generated` に `by` だけがあり `at` がない文書は、`by` を残して日時を書きます。`generated` の日時が読めない文書（`at` の形式が違うなど）と、`by` が空の文書は、書き換えず、別に示します。手で修正してください
 - `verified` だけがある文書も、最後のコミットの日時を書きます。コミットのない文書だけは、最も古い `verified.at` を書きます。どちらも、これまで最終更新にしていた日時です
 - `generated` のほかの項目は残します
-- `sha256` は書きません。書く日時がgitの履歴から取ったものなので、内容がその後に変わっていないかを、gitの検査で確かめてから書きます。移行の後に `adaptrace stamp --backfill` を実行してください
+- `sha256` は書きません。書く日時がgitの履歴から取ったものなので、内容がその後に変わっていないかを、gitの検査で確認してから書きます。移行の後に `adaptrace stamp --backfill` を実行してください
 - 浅いcloneでは実行しません。どのファイルも同じコミットの日時になるためです。gitのリポジトリの外では、`generated` のない文書があれば実行しません。すべての文書に `generated` があれば、コミットのない文書と同じく、`created` を `generated` と同じ値にします。`modified` は、ほかの場合と同じく、`generated` か、それより新しい `verified` や `review_requested` の最新の項目です
 - 終了コードは、実行を断ったときと、書き込みに失敗した文書があったときに1、それ以外は0です
 - `--format` は `text`（既定）と `json` です
 
 ### 内容のハッシュ
 
-`generated`、`verified` の各項目、`review_requested` の各項目は、`sha256` に、記録した時点の内容のハッシュを持ちます（[ADR-064](../../.adaptrace/decisions/adr-064-content-hash.md)、[ADR-070](../../.adaptrace/decisions/adr-070-content-hash-split.md)）。更新漏れの検出に使います。変更の検出のためのもので、改ざんの防止にはなりません。
+`generated`、`verified` の各項目、`review_requested` の各項目は、`sha256` に、記録した時点の内容のハッシュを持ちます（[ADR-064](../../.adaptrace/decisions/adr-064-content-hash.md)、[ADR-070](../../.adaptrace/decisions/adr-070-content-hash-split.md)）。更新漏れの検出に使います。変更を検出するためのもので、改ざんの防止にはなりません。
 
 ```yaml
 generated: { by: human:alice, at: 2026-12-01T10:00:00+09:00, sha256: { frontmatter: "v1:3a7f...", body: "v1:9c1e..." } }
@@ -315,15 +317,17 @@ adaptrace stamp --backfill                                            # 移行�
 ```
 
 - 文書を指定すると、`generated` を書きます。`--verified` では、`verified` に項目を追加します。どちらも、今の内容の `sha256` を持ちます。`modified` も書きます。古い `timestamp` は、`generated` を書くときに削除します
-- `--by` は必須です。内容を変えた人か、見直した人です。日時は `--at` で指定できます。指定がなければ今の日時をUTCで書きます。`--at` の決まりは `supersede` と同じです
-- 見直しの依頼（`review_requested`）は変えません。依頼を済ませるときは、項目を削除します（上の「見直しの依頼」）
+- `--by` は必須です。内容を変えた人か、見直した人です。空の値は使い方の誤りです。日時は `--at` で指定できます。指定がなければ今の日時をUTCで書きます。`--at` の決まりは `supersede` と同じです。文書の最新の記録か `modified` より前の日時は、使い方の誤りです。その記録は最新にならず、`modified` も戻るためです
+- 見直しの依頼（`review_requested`）は変えません。依頼を済ませるときは、項目を削除します（下の「見直しの依頼」）
 - `validate` のエラーがある文書には書きません
 - `--backfill` は、最新の記録に `sha256` がない文書に、今の内容のハッシュを追加します。追加するのは最新の記録です。`modified` も書きます。`--by` は `modified` の `by` で、既定は `adaptrace/<バージョン>` です
   - gitの検査で `stale-generated` が出ている文書には書きません。記録のない変更を隠すためです。先に `generated` か `verified` を書いてください
-  - 最新の記録が古い `timestamp` の文書には書きません。`migrate-dates` を実行するか、`stamp` で記録してください
+  - 最新の記録が古い `timestamp` の文書には書きません。`stamp` で記録してください
+  - gitで確認できない文書には書きません。まだコミットしていない文書と、読んだコミット（最大50件）の中に記録が見つからない文書です
+  - 書き直すとフロントマターのコメントが消える文書には書きません。手で修正してください
   - gitのリポジトリでないとき、コミットがないとき、浅いcloneやgitが履歴を読めなかったときは、実行しません
 - 既定では差分を示すだけです。`--write` を付けると書き込みます。変更によってバンドルに `validate` のエラーが出るなら、書き込みません
-- `--format json`：`backfill`、`changes`（文書ごとの `path`、`record`（`generated` か `verified`）、`written`、`diff`）、`skipped`（`path` と `reason`）、`newIssues`、`errors`、`writeError`
+- `--format json`：`backfill`、`changes`、`skipped`、`newIssues`、`errors`、`writeError` を返します。`changes` は文書ごとの `path`、`record`、`written`、`diff` です。`record` は書いた記録で、`generated` か `verified` です。`skipped` は文書ごとの `path` と `reason` です
 - 終了コードは、エラーが出るときか書き込めなかったときに1、使い方の誤りなら2、それ以外は0です
 
 ## 影響分析（`adaptrace impact <文書>`）

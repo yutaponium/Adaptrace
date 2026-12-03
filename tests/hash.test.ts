@@ -458,3 +458,80 @@ test("stamp --backfill adds the hash where git shows no change after the record"
     driftIssues(await loadBundle(dir)).map((i) => [i.file, i.code]),
   ).toEqual([["c.md", "stale-generated"]]);
 });
+
+test("stamp refuses an --at before the latest record or modified, and an empty --by", async () => {
+  const dir = await copy();
+  const io = capture();
+  expect(
+    await run([
+      "stamp",
+      "tasks/sender.md",
+      "--verified",
+      "--by",
+      "human:ito",
+      "--at",
+      "2026-10-01T00:00:00Z",
+      "--bundle",
+      dir,
+    ]),
+  ).toBe(2);
+  expect(io.err()).toContain("give a later --at");
+  expect(
+    await run(["stamp", "tasks/sender.md", "--by", " ", "--bundle", dir]),
+  ).toBe(2);
+  expect(io.err()).toContain("stamp needs --by");
+});
+
+test("stamp --backfill skips what git cannot check, and comments a rewrite would remove", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-backfill-"));
+  const git = (...args: string[]) =>
+    Bun.spawnSync([
+      "git",
+      "-C",
+      dir,
+      "-c",
+      "user.name=t",
+      "-c",
+      "user.email=t@example.com",
+      "-c",
+      "commit.gpgsign=false",
+      "-c",
+      "core.hooksPath=/dev/null",
+      ...args,
+    ]);
+  git("init", "-q", "--template=");
+  const doc = (title: string, extra = "") =>
+    `---\ntype: Requirement\ntitle: ${title}\ngenerated: { by: human:sato, at: 2026-11-01T10:00:00+09:00 }\n${extra}---\n\n# ${title}\n`;
+  await writeFile(
+    join(dir, "a.md"),
+    doc(
+      "A",
+      "verified:\n  # first review\n  - { by: human:ito, at: 2026-11-10T10:00:00+09:00 } # kept\n",
+    ),
+  );
+  await writeFile(join(dir, "b.md"), doc("B"));
+  git("add", "-A");
+  git("commit", "-q", "-m", "first");
+  // Not committed, and changed after its record: git cannot tell.
+  await writeFile(join(dir, "u.md"), `${doc("U")}\nChanged by hand.\n`);
+  const io = capture();
+  expect(
+    await run([
+      "stamp",
+      "--backfill",
+      "--bundle",
+      dir,
+      "--write",
+      "--format",
+      "json",
+    ]),
+  ).toBe(0);
+  const result = JSON.parse(io.out()) as {
+    changes: { path: string }[];
+    skipped: { path: string; reason: string }[];
+  };
+  expect(result.changes.map((c) => c.path)).toEqual(["b.md"]);
+  expect(result.skipped.map((s) => s.path).sort()).toEqual(["a.md", "u.md"]);
+  expect(await read(dir, "u.md")).not.toMatch(HASH);
+  expect(await read(dir, "a.md")).toContain("# kept");
+});

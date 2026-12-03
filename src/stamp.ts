@@ -8,8 +8,20 @@ import { driftIssues, latestRecords } from "./drift";
 import { addVerified, editFrontmatter, parseDocument } from "./frontmatter";
 import { recordHash, textHashedStamp } from "./hash";
 import { git } from "./history";
+import { DATETIME } from "./schema";
 import { type Stamp, withModified } from "./stamps";
 import { validate } from "./validate";
+
+// The number of "#" in a document's frontmatter: a comment removed by a
+// rewrite shows as fewer (a hash has none).
+function comments(text: string): number {
+  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
+  const end = lines.findIndex((l, i) => i > 0 && /^---[ \t]*$/.test(l));
+  return lines
+    .slice(1, end === -1 ? lines.length : end)
+    .join("\n")
+    .split("#").length;
+}
 
 export interface StampChange {
   path: string;
@@ -56,6 +68,31 @@ export function planStamp(
   const changes: StampChange[] = [];
   for (const path of [...new Set(paths)]) {
     const before = read(path);
+    // Not before the latest record, nor before modified: an older record
+    // would not be the latest, so it would settle nothing, and modified
+    // would go back.
+    const parsed = parseDocument(before);
+    if (parsed.ok && parsed.frontmatter !== null) {
+      const fm = parsed.frontmatter;
+      const latest = Math.max(
+        ...[
+          ...latestRecords(fm).map((e) =>
+            typeof e === "object" && e !== null
+              ? (e as Record<string, unknown>).at
+              : e,
+          ),
+          (fm.modified as Record<string, unknown> | null | undefined)?.at,
+        ]
+          .filter((v): v is string => typeof v === "string" && DATETIME.test(v))
+          .map((v) => new Date(v).getTime()),
+        Number.NEGATIVE_INFINITY,
+      );
+      if (new Date(stamp.at).getTime() < latest) {
+        return {
+          error: `${path} has a record or modified later than ${stamp.at}; give a later --at`,
+        };
+      }
+    }
     const record = textHashedStamp({ ...stamp }, before, path);
     if (!("sha256" in record)) {
       return { error: `${path} cannot be read; fix its frontmatter first` };
@@ -107,13 +144,14 @@ export function planBackfill(
       skipped.push({
         path: c.path,
         reason:
-          "its latest record is the legacy timestamp: run adaptrace migrate-dates, or adaptrace stamp",
+          "its latest record is the legacy timestamp: record it with adaptrace stamp",
       });
       return false;
     }
     return true;
   });
-  const drift = driftIssues(bundle, candidates);
+  const unsure = new Set<string>();
+  const drift = driftIssues(bundle, candidates, unsure);
   const notChecked = drift.find((i) => i.code === "stale-generated-skipped");
   if (notChecked !== undefined) {
     return { error: `${notChecked.message}; no hash is added` };
@@ -128,6 +166,14 @@ export function planBackfill(
         path: concept.path,
         reason:
           "stale-generated: its content changed after its latest record; record it with adaptrace stamp (generated, or --verified for wording)",
+      });
+      continue;
+    }
+    if (unsure.has(concept.path)) {
+      skipped.push({
+        path: concept.path,
+        reason:
+          "git cannot tell whether its content changed after its latest record (not committed yet, or no record in the commits read); check it, then record it with adaptrace stamp",
       });
       continue;
     }
@@ -153,11 +199,13 @@ export function planBackfill(
         : hashed(fm.verified);
     }
     const edited = editFrontmatter(before, { [key]: value });
-    // Only when it reads back as intended: nothing else lost.
+    // Only when it reads back as intended, and keeps its comments:
+    // nothing else lost.
     const back = parseDocument(edited);
     if (
       !back.ok ||
-      JSON.stringify(back.frontmatter?.[key]) !== JSON.stringify(value)
+      JSON.stringify(back.frontmatter?.[key]) !== JSON.stringify(value) ||
+      comments(edited) < comments(before)
     ) {
       skipped.push({
         path: concept.path,

@@ -374,16 +374,20 @@ export function hashDrift(
   concept: Pick<Concept, "frontmatter" | "body" | "path">,
 ): ("frontmatter" | "body")[] | null {
   const recorded: ContentHash[] = [];
+  // A latest record without a hash this version reads, beside one with:
+  // the content may be what that one recorded, which git can tell.
+  let unread = false;
   for (const entry of latestRecords(concept.frontmatter)) {
     const r = recordHash(entry);
     if (r.kind === "hash") recorded.push(r.hash);
+    else unread = true;
   }
   const first = recorded[0];
   if (first === undefined) return null;
   const now = conceptHash(concept);
   if (recorded.some((h) => sameHash(h, now))) return [];
   const requests = concept.frontmatter.review_requested;
-  let unhashed = false;
+  let unhashed = unread;
   for (const entry of Array.isArray(requests) ? requests : []) {
     const r = recordHash(entry);
     if (r.kind === "hash" && sameHash(r.hash, now)) return [];
@@ -399,6 +403,9 @@ export function hashDrift(
 export function driftIssues(
   bundle: Bundle,
   only?: readonly Concept[],
+  // Filled with the documents checked by git whose history did not settle
+  // it: not in HEAD, or no record within the commits read (backfill).
+  unsure?: Set<string>,
 ): Issue[] {
   const issues: Issue[] = [];
   const byGit: Concept[] = [];
@@ -419,7 +426,7 @@ export function driftIssues(
       message: `the content (${sides.map((s) => (s === "frontmatter" ? "frontmatter: title, dependency keys or sources" : s)).join("; ")}) changed after the last record (its sha256) without a new generated or verified: update generated if the meaning changed, or add verified if it was only wording (adaptrace stamp)`,
     });
   }
-  return [...issues, ...gitDriftIssues(bundle, byGit)];
+  return [...issues, ...gitDriftIssues(bundle, byGit, unsure)];
 }
 
 // One issue per document whose content changed after its last record: walking
@@ -428,7 +435,11 @@ export function driftIssues(
 // before the first commit. In a shallow clone, where a commit's parent may
 // be missing, one note says the check was not made. `only` is the
 // documents to check.
-function gitDriftIssues(bundle: Bundle, only: readonly Concept[]): Issue[] {
+function gitDriftIssues(
+  bundle: Bundle,
+  only: readonly Concept[],
+  unsure?: Set<string>,
+): Issue[] {
   const issues: Issue[] = [];
   if (only.length === 0) return issues;
   if (git(bundle.root, ["rev-parse", "--git-dir"]) === null) return issues;
@@ -483,6 +494,8 @@ function gitDriftIssues(bundle: Bundle, only: readonly Concept[]): Issue[] {
         what = c.changed;
       }
     }
+    // Not in HEAD: no history to read (a new document, not committed).
+    if (!settled && where === null && head === null) unsure?.add(file);
     if (!settled && where === null && head !== null) {
       // Following renames: each commit names the path it had then, and the
       // path before it for a rename.
@@ -501,7 +514,11 @@ function gitDriftIssues(bundle: Bundle, only: readonly Concept[]): Issue[] {
         failed.push(file);
         continue;
       }
+      // Whether the walk reached an answer: a record, a change, or the
+      // commit that added the document. Not when it ran out of commits.
+      let reached = false;
       for (const entry of log.split("\0").filter((e) => e.trim() !== "")) {
+        reached = true;
         const [header, ...rest] = entry.split("\n");
         const [commit, parent] = (header ?? "").trim().split(/\s+/);
         // No parent: the first commit, which added the file with its record.
@@ -510,7 +527,10 @@ function gitDriftIssues(bundle: Bundle, only: readonly Concept[]): Issue[] {
         // Paths from the repository's root: the old one for a rename.
         const newPath = status.at(-1);
         const oldPath = status[0]?.startsWith("R") ? status[1] : newPath;
-        if (!newPath || !oldPath) break;
+        if (!newPath || !oldPath) {
+          unsure?.add(file);
+          break;
+        }
         const after = git(bundle.root, ["show", `${commit}:${newPath}`]);
         // Against the first parent. Not there: added here, with its record.
         const before = git(bundle.root, ["show", `${parent}:${oldPath}`]);
@@ -537,7 +557,9 @@ function gitDriftIssues(bundle: Bundle, only: readonly Concept[]): Issue[] {
           what = c.changed;
           break;
         }
+        reached = false;
       }
+      if (!reached) unsure?.add(file);
     }
     if (where !== null) {
       issues.push({
@@ -633,8 +655,9 @@ export function missingHashIssues(bundle: Bundle): Issue[] {
       code: "missing-content-hash",
       file: c.path,
       line: 1,
-      message:
-        "the latest record (generated or verified) has no sha256, so stale-generated checks this document with git (adaptrace stamp --backfill adds it)",
+      message: latestRecords(c.frontmatter).some((e) => typeof e !== "object")
+        ? "the latest record is the legacy timestamp, with no sha256, so stale-generated checks this document with git (record it with adaptrace stamp, which writes generated with the hash)"
+        : "the latest record (generated or verified) has no sha256, so stale-generated checks this document with git (adaptrace stamp --backfill adds it)",
     }));
 }
 

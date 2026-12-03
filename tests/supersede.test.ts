@@ -1079,7 +1079,7 @@ test("supersede writes a readable time over a date-only generated.at", async () 
     "--write",
   ]);
   expect(await read(dir, "decisions/sns.md")).toContain(
-    "at: 2026-11-20T00:00:00Z }",
+    "\ngenerated: { by: human:sato, at: 2026-11-20T00:00:00Z, sha256: {",
   );
 });
 
