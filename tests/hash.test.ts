@@ -556,3 +556,120 @@ test("propose_document records the hash of the body as the file reads back, CRLF
     ),
   ).toEqual([]);
 });
+
+test("supersede refuses an --at before a later record of the new document", async () => {
+  const dir = await copy();
+  const io = capture();
+  await run([
+    "stamp",
+    "decisions/sns.md",
+    "--verified",
+    "--by",
+    "human:ito",
+    "--at",
+    "2026-11-28T10:00:00+09:00",
+    "--bundle",
+    dir,
+    "--write",
+  ]);
+  expect(
+    await run([
+      "supersede",
+      "decisions/mail.md",
+      "decisions/sns.md",
+      "--at",
+      "2026-11-25T10:00:00+09:00",
+      "--bundle",
+      dir,
+      "--write",
+    ]),
+  ).toBe(2);
+  expect(io.err()).toContain("later than the time to write");
+});
+
+test("after supersede's rewrite, a body change is reported as the body only", async () => {
+  const dir = await copy();
+  capture();
+  await run([
+    "stamp",
+    "tasks/sender.md",
+    "decisions/sns.md",
+    "--by",
+    "human:sato",
+    "--at",
+    "2026-11-25T10:00:00+09:00",
+    "--bundle",
+    dir,
+    "--write",
+  ]);
+  await run([
+    "supersede",
+    "decisions/mail.md",
+    "decisions/sns.md",
+    "--at",
+    "2026-11-30T10:00:00+09:00",
+    "--bundle",
+    dir,
+    "--write",
+  ]);
+  const sender = join(dir, "tasks/sender.md");
+  await writeFile(sender, `${await readFile(sender, "utf8")}\nMore.\n`);
+  const [issue] = driftIssues(await loadBundle(dir)).filter(
+    (i) => i.file === "tasks/sender.md",
+  );
+  expect(issue?.message).toContain("the content (body)");
+});
+
+test("stamp --backfill skips a document with a review request without a hash", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-backfill-"));
+  const git = (...args: string[]) =>
+    Bun.spawnSync([
+      "git",
+      "-C",
+      dir,
+      "-c",
+      "user.name=t",
+      "-c",
+      "user.email=t@example.com",
+      "-c",
+      "commit.gpgsign=false",
+      "-c",
+      "core.hooksPath=/dev/null",
+      ...args,
+    ]);
+  git("init", "-q", "--template=");
+  await writeFile(
+    join(dir, "t.md"),
+    "---\ntype: Task\ntitle: T\nmodified: { by: human:sato, at: 2026-12-01T10:00:00+09:00 }\ngenerated: { by: human:sato, at: 2026-11-01T10:00:00+09:00 }\nreview_requested:\n  - { by: adaptrace/supersede, at: 2026-11-20T10:00:00+09:00, because: /b.md }\n---\n\n# T\n",
+  );
+  await writeFile(
+    join(dir, "u.md"),
+    "---\ntype: Task\ntitle: U\nmodified: { by: human:sato, at: 2026-12-01T10:00:00+09:00 }\ngenerated: { by: human:sato, at: 2026-11-01T10:00:00+09:00 }\n---\n\n# U\n",
+  );
+  git("add", "-A");
+  git("commit", "-q", "-m", "first");
+  const io = capture();
+  expect(
+    await run([
+      "stamp",
+      "--backfill",
+      "--at",
+      "2026-11-15T00:00:00Z",
+      "--bundle",
+      dir,
+      "--write",
+      "--format",
+      "json",
+    ]),
+  ).toBe(0);
+  const result = JSON.parse(io.out()) as {
+    changes: { path: string }[];
+    skipped: { path: string }[];
+  };
+  expect(result.changes.map((c) => c.path)).toEqual(["u.md"]);
+  expect(result.skipped.map((s) => s.path)).toEqual(["t.md"]);
+  // modified does not go back to an --at in the past.
+  expect(await read(dir, "u.md")).toContain(
+    "modified: { by: human:sato, at: 2026-12-01T10:00:00+09:00 }",
+  );
+});

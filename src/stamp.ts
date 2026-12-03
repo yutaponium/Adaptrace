@@ -169,6 +169,21 @@ export function planBackfill(
       });
       continue;
     }
+    // A rewrite by supersede from before hashes, not reviewed yet: a hash
+    // in its latest record would take the rewrite as recorded, and the
+    // request could then be removed without a review (ADR-070).
+    const requests = concept.frontmatter.review_requested;
+    if (
+      Array.isArray(requests) &&
+      requests.some((e) => recordHash(e).kind !== "hash")
+    ) {
+      skipped.push({
+        path: concept.path,
+        reason:
+          "it has a review request without a hash: review it, remove the request, and record the review with adaptrace stamp (--verified when nothing changed)",
+      });
+      continue;
+    }
     if (unsure.has(concept.path)) {
       skipped.push({
         path: concept.path,
@@ -213,10 +228,16 @@ export function planBackfill(
       });
       continue;
     }
+    // modified does not go back (an --at in the past).
+    const m = (fm.modified as Record<string, unknown> | null | undefined)?.at;
+    const later =
+      typeof m === "string" &&
+      DATETIME.test(m) &&
+      new Date(m).getTime() > new Date(stamp.at).getTime();
     changes.push({
       path: concept.path,
       before,
-      text: withModified(edited, stamp),
+      text: later ? edited : withModified(edited, stamp),
       record: key,
     });
   }

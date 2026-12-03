@@ -1,6 +1,6 @@
 import { nowIso } from "./backlog";
 import type { Bundle } from "./bundle";
-import { driftIssues, hashDrift, headVersion } from "./drift";
+import { driftIssues, hashDrift, headVersion, latestRecords } from "./drift";
 import {
   addReviewRequest,
   DELIMITER,
@@ -576,6 +576,26 @@ export function planSupersede(
         : !sameInstant || cleanByHash(before, newPath)
           ? withNewHash(text, newPath)
           : text;
+    // The hashed generated must be its latest record (ADR-064): a later
+    // verified would stay the latest, with the hash of the content before.
+    if (written !== null && written !== text) {
+      const later = latestRecords(newDoc.frontmatter)
+        .map((e) =>
+          e !== null && typeof e === "object"
+            ? (e as Record<string, unknown>).at
+            : e,
+        )
+        .find(
+          (v) =>
+            typeof v === "string" &&
+            new Date(v).getTime() > new Date(at).getTime(),
+        );
+      if (later !== undefined) {
+        return {
+          error: `${newPath} has a record at ${String(later)}, later than the time to write (${at}); give a later --at`,
+        };
+      }
+    }
     if (written === null) unsafe.unshift(newPath);
     // Nothing to change in it after all (the same time, nothing taken over).
     else if (text !== before) {

@@ -394,7 +394,20 @@ export function hashDrift(
     if (r.kind !== "hash") unhashed = true;
   }
   if (unhashed) return null;
-  return changedSides(first, now);
+  // The sides changed since the nearest record: against a request, a
+  // rewrite by supersede is not reported as a change of the frontmatter.
+  let fewest = changedSides(first, now);
+  for (const entry of Array.isArray(requests) ? requests : []) {
+    const r = recordHash(entry);
+    if (r.kind !== "hash") continue;
+    const sides = changedSides(r.hash, now);
+    if (sides.length < fewest.length) fewest = sides;
+  }
+  for (const h of recorded) {
+    const sides = changedSides(h, now);
+    if (sides.length < fewest.length) fewest = sides;
+  }
+  return fewest;
 }
 
 // One issue per document whose content changed after its last record. A
@@ -657,7 +670,7 @@ export function missingHashIssues(bundle: Bundle): Issue[] {
       line: 1,
       message: latestRecords(c.frontmatter).some((e) => typeof e !== "object")
         ? "the latest record is the legacy timestamp, with no sha256, so stale-generated checks this document with git (record it with adaptrace stamp, which writes generated with the hash)"
-        : "the latest record (generated or verified) has no sha256, so stale-generated checks this document with git (adaptrace stamp --backfill adds it)",
+        : "the latest record (generated or verified) has no sha256, so stale-generated checks this document with git (adaptrace stamp --backfill adds it when git shows no missed update; otherwise record it with adaptrace stamp)",
     }));
 }
 

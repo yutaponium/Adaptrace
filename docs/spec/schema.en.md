@@ -248,7 +248,7 @@ A document whose latest record has a `sha256` is checked by the hash, without gi
 - The latest record is the entry of `generated` and `verified` with the latest `at`. When several entries share it, matching any of them is enough
 - When the hash of the content now is the `sha256` of the latest record, there is no warning
 - When it differs but is the `sha256` of an entry of `review_requested`, there is no warning either: nobody changed the content after Adaptrace rewrote it. A request is used by its value, not its date
-- When it matches neither, `stale-generated` is shown, with the side that changed (`frontmatter` or `body`)
+- When it matches neither, `stale-generated` is shown, with the side that changed (`frontmatter` or `body`), compared with the latest record or request that differs on the fewest sides
 - When it matches neither and an entry of `review_requested` has no `sha256`, the document is checked with git: it may be a rewrite by `supersede` from before hashes
 - When the person who reviewed the document removes the request's entry without writing `verified` or `generated`, the request's hash is gone, and the warning is shown
 - To update `generated` or `verified` by hand, use `adaptrace stamp`. Changing only `at` leaves the old `sha256`, so the warning stays. When you write one by hand, remove the `sha256` of that entry. A record without it is checked with git during the migration
@@ -299,6 +299,7 @@ generated: { by: human:alice, at: 2026-12-01T10:00:00+09:00, sha256: { frontmatt
   - A leading BOM is removed and line ends become LF. Blank lines before the body and whitespace and blank lines at its end are removed. It is hashed in UTF-8
   - Spaces at the end of a line are kept: in Markdown, two of them are a line break. No Unicode normalization is applied
 - The features that write `generated` or `verified` write `sha256` too: `new`, `extract --write`, `meeting --write`, `sync`, `supersede`, `stamp`, MCP `propose_document` and `propose_update`, and the update proposals of `assess`. `migrate-dates` does not ("Migrating dates" above)
+- When `supersede` writes a `sha256` in the new document's `generated` and the document has a later record (`verified` and so on), it is a usage error: that record would stay the latest, with the hash of the content before. Give a later `--at`
 - `supersede` writes the `sha256` of the content after the rewrite in the request's entry. When the content before it differs from the latest record (a change without a record), it writes no `sha256`, so as not to hide that change. When a request for the same new document is there already, its `sha256` becomes the value after the rewrite
 
 ### Recording an update (`adaptrace stamp`)
@@ -320,6 +321,8 @@ adaptrace stamp --backfill                                            # migratio
   - It skips a document whose latest record is an old `timestamp`. Record it with `stamp`
   - It skips a document git cannot check: one not committed yet, or one with no record in the commits read (50 at most)
   - It skips a document whose frontmatter comments a rewrite would remove. Edit it by hand
+  - It skips a document with a review request without a `sha256`: the hash would take a rewrite by `supersede` from before hashes as recorded. Review it, remove the request's entry, and record it with `stamp`
+  - When `--at` is before the document's `modified`, `modified` is left as it is
   - It does not run outside a git repository, without a commit, in a shallow clone, or when git cannot read the history
 - By default it only shows the diff. With `--write` it writes. When the changes would bring `validate` errors into the bundle, nothing is written
 - `--format json`: `backfill`, `changes`, `skipped`, `newIssues`, `errors` and `writeError`. `changes` gives per document `path`, `record`, `written` and `diff`; `record` is the record written, `generated` or `verified`. `skipped` gives per document `path` and `reason`
