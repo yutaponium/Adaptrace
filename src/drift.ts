@@ -8,7 +8,12 @@ import { type Bundle, type Concept, findLine } from "./bundle";
 import { DELIMITER, type Frontmatter, parseDocument } from "./frontmatter";
 import { git, hasContentDate, reviewRequests, verifiedRange } from "./history";
 import { missingRecommended } from "./propose";
-import { DATETIME, DEPENDENCY_KEY_NAMES, writtenNullKeys } from "./schema";
+import {
+  DATETIME,
+  DEPENDENCY_KEY_NAMES,
+  RELINKED_KEYS,
+  writtenNullKeys,
+} from "./schema";
 import {
   bodyText,
   CONTENT_KEYS,
@@ -139,8 +144,10 @@ function classify(
       ) {
         continue;
       }
+      // Only the keys supersede relinks: changes and supersedes it leaves
+      // as they are.
       if (
-        dependency &&
+        (RELINKED_KEYS as readonly string[]).includes(key) &&
         relinkOnly(
           targetNames(a.frontmatter?.[key], beforePath ?? here),
           targetNames(b.frontmatter?.[key], here),
@@ -270,10 +277,11 @@ export function driftIssues(
   const inBundle = (p: string) =>
     p.startsWith(prefix) ? p.slice(prefix.length) : null;
   // Renames not committed yet (git mv): the new path, from the repository's
-  // root, to the old one.
+  // root, to the old one. Exact ones only: a document deleted and another
+  // much like it added are no rename.
   const renamed = new Map<string, string>();
   for (const line of (
-    git(bundle.root, ["diff", "-M", "--name-status", "HEAD"]) ?? ""
+    git(bundle.root, ["diff", "-M100%", "--name-status", "HEAD"]) ?? ""
   ).split("\n")) {
     const [status, from, to] = line.split("\t");
     if (status?.startsWith("R") && from && to) renamed.set(to, from);
@@ -375,6 +383,25 @@ export function driftIssues(
     });
   }
   return issues;
+}
+
+// Whether git has the document in HEAD, at its path or at the path of an
+// exact rename not committed yet. A document not there (new, untracked, or
+// outside git) has no history for stale-generated to look back through.
+export function inHead(bundle: Bundle, path: string): boolean {
+  if (git(bundle.root, ["rev-parse", "--verify", "-q", "HEAD"]) === null) {
+    return false;
+  }
+  if (git(bundle.root, ["cat-file", "-e", `HEAD:./${path}`]) !== null) {
+    return true;
+  }
+  const prefix = git(bundle.root, ["rev-parse", "--show-prefix"])?.trim() ?? "";
+  return (git(bundle.root, ["diff", "-M100%", "--name-status", "HEAD"]) ?? "")
+    .split("\n")
+    .some((line) => {
+      const [status, , to] = line.split("\t");
+      return status?.startsWith("R") === true && to === `${prefix}${path}`;
+    });
 }
 
 // Both checks, for validate.

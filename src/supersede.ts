@@ -1,6 +1,6 @@
 import { nowIso } from "./backlog";
 import type { Bundle } from "./bundle";
-import { driftIssues } from "./drift";
+import { driftIssues, inHead } from "./drift";
 import {
   addReviewRequest,
   DELIMITER,
@@ -10,18 +10,7 @@ import {
 import { conceptAt, dependencyTargets } from "./graph";
 import { contentDate, openReviewRequests } from "./history";
 import { resolvePath } from "./links";
-import { DATETIME } from "./schema";
-
-// The keys moved from the old document to the new one in the documents
-// that point at it (ADR-053). supersedes is the record of earlier
-// replacements, and changes is a change request's own decision, so neither
-// is moved.
-export const RELINKED_KEYS = [
-  "depends_on",
-  "derived_from",
-  "satisfies",
-  "blocks",
-] as const;
+import { DATETIME, RELINKED_KEYS } from "./schema";
 
 // The keys of the old document that the new one takes over: what it was
 // for. derived_from is where it came from, which the new one has its own of.
@@ -463,10 +452,16 @@ export function planSupersede(
       dated?.source === "generated.at" &&
       dated.at.getTime() === new Date(at).getTime();
     // Keys of its content change at the same instant as its generated: with
-    // no later generated, stale-generated would report them (ADR-063). A
-    // second later instead, from the start, so every date written agrees;
-    // with --at, a later one is asked for.
-    if (sameInstant && (Object.keys(set).length > 0 || unset.length > 0)) {
+    // no later generated, stale-generated would report them (ADR-063), once
+    // git has a version before. A second later instead, from the start, so
+    // every date written agrees; with --at, a later one is asked for. A new
+    // document not committed yet (one a skill has just written with the
+    // same time as --at) has no version before, so it stays as written.
+    if (
+      sameInstant &&
+      (Object.keys(set).length > 0 || unset.length > 0) &&
+      inHead(bundle, newPath)
+    ) {
       if (stamp.given) {
         return {
           error: `the time to write (${at}) is ${newPath}'s generated.at, and its content changes; give a later --at`,

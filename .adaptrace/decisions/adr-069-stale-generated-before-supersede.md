@@ -10,8 +10,8 @@ depends_on:
   - /decisions/adr-065-review-requested.md
   - /decisions/adr-066-review-request-not-record.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-02T23:58:39Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-03T09:12:42+09:00 }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T09:12:42+09:00 }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-03T09:19:47+09:00 }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T09:19:47+09:00 }
 ---
 
 # supersedeは更新漏れを隠さず、更新漏れの検出は付け替えだけを除く
@@ -30,11 +30,11 @@ ADR-063に従い、`validate` の `stale-generated` が、本文に加えて `ti
 - `supersede` は、新しい文書の `generated.at` を進めるとき、その文書に `stale-generated` の警告があれば、使い方の誤りにして書き込まない。利用者が `generated` か `verified` を更新してから、もう一度実行する
   - `generated.at` を進めないとき（新しい文書を変えないとき）は、調べない。更新漏れを隠すことがないためである
   - gitのリポジトリでないとき、浅いclone、gitが履歴を読めなかったときは、`validate` と同じく調べない
-- ADR-066の除外は、`supersede` の付け替えそのものに限る。ADR-066の該当する規則を、この決定で置き換える。依存関係のキーの変更を数えないのは、次のすべてを満たすときだけである
+- ADR-066の除外は、`supersede` の付け替えそのものに限る。対象は、`supersede` が付け替えるキー（`depends_on`、`derived_from`、`satisfies`、`blocks`）だけである。ADR-066の該当する規則を、この決定で置き換える。依存関係のキーの変更を数えないのは、次のすべてを満たすときだけである
   - 変更後の版に、`by` が `adaptrace/supersede` の依頼があり、その `because` の文書Bがキーの値に含まれる。依頼は、その変更で追加したものでなくてよい
   - 追加した依存先はBだけで、削除した依存先が1つ以上あり、どれもBが今のバンドルで `supersedes` によって置き換えている文書である。置き換えの連鎖もたどる。付け替えは必ず古い文書を外すので、外さない変更は付け替えではない
-- 新しい文書の `generated.at` が書く日時と同じで、依存関係のキーなどを変えるときは、`generated.at` の1秒後を書く日時にする。`--at` を指定したときは、使い方の誤りにして、より後の日時を求める
-- 相対パスの依存関係は、それぞれの版の、その時点のパスから解決する。文書を移動しても、同じ文書を指していれば変更として数えない
+- コミット済みの新しい文書の `generated.at` が書く日時と同じで、依存関係のキーなどを変えるときは、`generated.at` の1秒後を書く日時にする。まだコミットしていない文書は、前の版がなく警告されないので、`generated` を変えない。skillは、新しい文書を作った日時を `--at` に渡すためである。`--at` を指定したときは、使い方の誤りにして、より後の日時を求める
+- 相対パスの依存関係は、各版が当時あったパスから解決する。文書を移動しても、同じ文書を指していれば変更として数えない
 - このリポジトリの8件のADRには、メンテナーの指示で `verified` を追加して、警告を解消する。根拠を確認した記録として扱う。既存の `verified` は残し、リストにして追加する。ADR-029のとおり、`verified` の追加はADRの書き換えに当たらない。本文と `generated` は変えない
 - 根拠の追加を、更新漏れの検出の例外にはしない
 

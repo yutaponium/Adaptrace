@@ -1206,3 +1206,25 @@ test("two supersedes onto one document, run in the same second, leave no stale-g
     [],
   );
 });
+
+test("supersede keeps a new document's generated when it is not committed yet, at the same --at", async () => {
+  // A copy outside git: as a skill writes a new decision with the time it
+  // then gives to --at.
+  const dir = await copy();
+  const io = capture();
+  const code = await run([
+    "supersede",
+    "decisions/mail.md",
+    "decisions/sns.md",
+    "--bundle",
+    dir,
+    "--at",
+    "2026-11-20T01:00:00Z",
+    "--format",
+    "json",
+  ]);
+  expect(code).toBe(0);
+  const sns = JSON.parse(io.out()).changes[0];
+  expect(sns.stamped).toBeNull();
+  expect(sns.diff).not.toContain("+generated");
+});

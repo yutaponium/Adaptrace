@@ -783,9 +783,31 @@ test("stale-generated: a dependency only added with a request, and a move not co
       ),
     );
     expect(await r.drift()).toEqual(["req/a.md"]);
+    // changes is not a key supersede relinks: a hand change of it, shaped
+    // like a relinking, is reported.
     await r.write(
       "req/a.md",
-      DOC(`depends_on: /req/new.md\n${GENERATED}${REQUEST}`, "one"),
+      DOC(
+        `depends_on: /req/new.md\nchanges: /req/old.md\n${GENERATED}${REQUEST}`,
+        "one",
+      ),
+    );
+    r.commit();
+    await r.write(
+      "req/a.md",
+      DOC(
+        `depends_on: /req/new.md\nchanges: /req/new.md\n${GENERATED}${REQUEST}`,
+        "one",
+      ),
+    );
+    expect(await r.drift()).toEqual(["req/a.md"]);
+    // Settled with a new generated, so a.md has nothing left to report.
+    await r.write(
+      "req/a.md",
+      DOC(
+        `depends_on: /req/new.md\ngenerated: { by: human:sato, at: 2026-11-09T10:00:00+09:00 }\n${REQUEST}`,
+        "one",
+      ),
     );
     // A body changed without a record, committed, then moved with git mv
     // and not committed: still reported at the new path.
