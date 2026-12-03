@@ -654,8 +654,13 @@ test("stale-generated counts the title, dependency keys and sources, but not a d
     ]);
     // A dependency moved with a new review request (supersede): not counted
     // (ADR-066). The title changed with it still is.
+    // req/d.md supersedes req/c.md.
+    await r.write(
+      "req/d.md",
+      `---\ntype: Requirement\ntitle: D\nsupersedes: c.md\n${GENERATED}---\n`,
+    );
     const REQUEST =
-      "review_requested:\n  - { by: adaptrace/supersede, at: 2026-11-05T10:00:00+09:00, because: /decisions/new.md }\n";
+      "review_requested:\n  - { by: adaptrace/supersede, at: 2026-11-05T10:00:00+09:00, because: /req/d.md }\n";
     const BASE =
       "depends_on: [/req/b.md, /req/c.md]\nsources:\n  - { resource: /spec.pdf, sha256: aa }\n";
     await r.write(
@@ -686,6 +691,64 @@ test("stale-generated counts the title, dependency keys and sources, but not a d
     r.commit();
     await r.write("req/a.md", A(`${BASE}${REQUEST}`));
     expect(await r.drift()).toEqual(["req/a.md"]);
+    // A person's request does not excuse a dependency changed with it.
+    await r.write(
+      "req/a.md",
+      A(
+        `depends_on: [/req/b.md]\nsources:\n  - { resource: /spec.pdf, sha256: aa }\nreview_requested:\n  - { by: human:sato, at: 2026-11-05T10:00:00+09:00, because: /req/d.md }\n`,
+      ),
+    );
+    expect(await r.drift()).toEqual(["req/a.md"]);
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
+test("stale-generated: a second supersede onto the same document, and a moved document's relative dependencies", async () => {
+  const r = await repo();
+  try {
+    // req/new.md supersedes req/old1.md and req/old2.md.
+    await r.write(
+      "req/new.md",
+      `---\ntype: Requirement\ntitle: N\nsupersedes: [old1.md, old2.md]\n${GENERATED}---\n`,
+    );
+    await r.write("req/b.md", DOC(GENERATED, "b"));
+    await r.write(
+      "req/a.md",
+      DOC(`depends_on: [/req/old1.md, /req/old2.md]\n${GENERATED}`, "one"),
+    );
+    r.commit();
+    const REQUEST =
+      "review_requested:\n  - { by: adaptrace/supersede, at: 2026-11-05T10:00:00+09:00, because: /req/new.md }\n";
+    // The first supersede: old1 -> new, with a request.
+    await r.write(
+      "req/a.md",
+      DOC(
+        `depends_on: [/req/new.md, /req/old2.md]\n${GENERATED}${REQUEST}`,
+        "one",
+      ),
+    );
+    r.commit();
+    // The second: old2 dropped, new already there, no request added.
+    await r.write(
+      "req/a.md",
+      DOC(`depends_on: [/req/new.md]\n${GENERATED}${REQUEST}`, "one"),
+    );
+    expect(await r.drift()).toEqual([]);
+    r.commit();
+    expect(await r.drift()).toEqual([]);
+    // Moved, with its relative dependency written from the new place: the
+    // same document, so no change.
+    await r.write("req/b2.md", DOC(`depends_on: b.md\n${GENERATED}`, "x"));
+    r.commit();
+    await mkdir(join(r.bundle, "req/sub"), { recursive: true });
+    await rm(join(r.bundle, "req/b2.md"));
+    await r.write(
+      "req/sub/b2.md",
+      DOC(`depends_on: ../b.md\n${GENERATED}`, "x"),
+    );
+    r.commit();
+    expect(await r.drift()).toEqual([]);
   } finally {
     await rm(r.dir, { recursive: true, force: true });
   }

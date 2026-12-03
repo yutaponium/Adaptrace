@@ -872,7 +872,7 @@ test("supersede requests a review of each moved document, at the time written", 
     "--bundle",
     dir,
     "--at",
-    "2026-11-20T10:00:00+09:00",
+    "2026-11-21T10:00:00+09:00",
     "--format",
     "json",
     "--write",
@@ -888,13 +888,13 @@ test("supersede requests a review of each moved document, at the time written", 
   // At the time written in the new document (--at), not adjusted.
   expect(requested).toEqual({
     "decisions/sns.md": null,
-    "acceptance/mail.md": "2026-11-20T10:00:00+09:00",
-    "tasks/account.md": "2026-11-20T10:00:00+09:00",
-    "tasks/sender.md": "2026-11-20T10:00:00+09:00",
+    "acceptance/mail.md": "2026-11-21T10:00:00+09:00",
+    "tasks/account.md": "2026-11-21T10:00:00+09:00",
+    "tasks/sender.md": "2026-11-21T10:00:00+09:00",
     "decisions/mail.md": null,
   });
   expect(await read(dir, "tasks/account.md")).toContain(
-    "review_requested:\n  - { by: adaptrace/supersede, at: 2026-11-20T10:00:00+09:00, because: /decisions/sns.md }\n",
+    "review_requested:\n  - { by: adaptrace/supersede, at: 2026-11-21T10:00:00+09:00, because: /decisions/sns.md }\n",
   );
   // The new and the old documents get none.
   for (const p of ["decisions/sns.md", "decisions/mail.md"]) {
@@ -1008,9 +1008,10 @@ test("supersede asks to fix a new document dated far ahead, with or without --at
   }
 });
 
-test("supersede keeps the spelling of the same instant", async () => {
+test("supersede asks for a later --at when the content changes at the same instant", async () => {
   const io = capture();
-  await run([
+  // The same instant as sns.md's generated.at (10:00+09:00), written in UTC.
+  const code = await run([
     "supersede",
     "decisions/mail.md",
     "decisions/sns.md",
@@ -1021,9 +1022,10 @@ test("supersede keeps the spelling of the same instant", async () => {
     "--format",
     "json",
   ]);
-  const sns = JSON.parse(io.out()).changes[0];
-  expect(sns.stamped).toBeNull();
-  expect(sns.diff).not.toContain("+generated");
+  expect(code).toBe(2);
+  expect(io.err()).toContain(
+    "is decisions/sns.md's generated.at, and its content changes; give a later --at",
+  );
 });
 
 test("supersede writes a readable time over a date-only generated.at", async () => {
@@ -1152,4 +1154,55 @@ test("supersede refuses to move generated over a content change made without a r
     )}\nA new paragraph.\n`,
   );
   expect(await run(args)).toBe(0);
+});
+
+test("two supersedes onto one document, run in the same second, leave no stale-generated", async () => {
+  const dir = await copy();
+  const git = (...args: string[]) =>
+    Bun.spawnSync(
+      [
+        "git",
+        "-C",
+        dir,
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@example.com",
+        "-c",
+        "commit.gpgsign=false",
+        "-c",
+        "core.hooksPath=/dev/null",
+        ...args,
+      ],
+      { stdout: "ignore", stderr: "ignore" },
+    );
+  git("init", "-q", "--template=");
+  git("add", "-A");
+  git("commit", "-q", "-m", "c");
+  capture();
+  // sender.md depends on both mail.md and sms.md; sns.md replaces both.
+  // Each committed on its own, as a person would.
+  for (const old of ["decisions/mail.md", "decisions/sms.md"]) {
+    expect(
+      await run([
+        "supersede",
+        old,
+        "decisions/sns.md",
+        "--bundle",
+        dir,
+        "--write",
+      ]),
+    ).toBe(0);
+    git("add", "-A");
+    git("commit", "-q", "-m", "c");
+  }
+  mock.restore();
+  const io = capture();
+  await run(["validate", dir, "--format", "json"]);
+  const codes = JSON.parse(io.out()).map(
+    (i: { code: string; file: string }) => `${i.code} ${i.file}`,
+  );
+  expect(codes.filter((c: string) => c.startsWith("stale-generated"))).toEqual(
+    [],
+  );
 });

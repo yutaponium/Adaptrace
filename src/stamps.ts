@@ -68,8 +68,15 @@ function canonical(value: unknown): string {
 // the document at `path` (a relative path, a concept ID without .md), as a
 // sorted set. A value that is not a path or a list of paths stays as is.
 function targetsOf(value: unknown, path: string): unknown {
+  return targetNames(value, path) ?? value;
+}
+
+// The documents a dependency value names, each as `/path` without .md,
+// resolved from the document at `path`, sorted and without repeats. Null
+// for a value that is not a path or a list of paths.
+export function targetNames(value: unknown, path: string): string[] | null {
   const written = dependencyTargets(value);
-  if (written === null) return value;
+  if (written === null) return null;
   const names = written.map((v) => {
     const resolved = resolvePath(v, path);
     return resolved === null ? v : `/${resolved.replace(/\.md$/, "")}`;
@@ -118,14 +125,16 @@ export function bodyText(body: string): string {
 
 // Whether a content key differs between two frontmatters of the document
 // at `path` (bundle path), as read. `keys` narrows the keys compared to
-// some of CONTENT_KEYS.
+// some of CONTENT_KEYS. `beforePath` is where `before` was, for a document
+// moved since: its relative dependencies are resolved from there.
 export function contentKeysChanged(
   before: Frontmatter | null,
   after: Frontmatter | null,
   path: string,
   keys: readonly string[] = CONTENT_KEYS,
+  beforePath: string = path,
 ): boolean {
-  return contentOf(before, path, keys) !== contentOf(after, path, keys);
+  return contentOf(before, beforePath, keys) !== contentOf(after, path, keys);
 }
 
 // Whether `after` changes the content of `before` (ADR-063): the body, the

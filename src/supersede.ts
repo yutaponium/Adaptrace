@@ -1,3 +1,4 @@
+import { nowIso } from "./backlog";
 import type { Bundle } from "./bundle";
 import { driftIssues } from "./drift";
 import {
@@ -461,6 +462,22 @@ export function planSupersede(
     const sameInstant =
       dated?.source === "generated.at" &&
       dated.at.getTime() === new Date(at).getTime();
+    // Keys of its content change at the same instant as its generated: with
+    // no later generated, stale-generated would report them (ADR-063). A
+    // second later instead, from the start, so every date written agrees;
+    // with --at, a later one is asked for.
+    if (sameInstant && (Object.keys(set).length > 0 || unset.length > 0)) {
+      if (stamp.given) {
+        return {
+          error: `the time to write (${at}) is ${newPath}'s generated.at, and its content changes; give a later --at`,
+        };
+      }
+      return planSupersede(bundle, oldPath, newPath, read, {
+        ...stamp,
+        at: nowIso(new Date(dated.at.getTime() + 1000)),
+        given: true,
+      });
+    }
     // Unchanged: left as written, not reflowed.
     if (!(sameInstant && typeof generated.by === "string")) {
       set.generated = { ...generated, by, at: sameInstant ? generated.at : at };

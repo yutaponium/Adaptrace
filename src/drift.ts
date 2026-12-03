@@ -6,16 +6,15 @@ import { readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import { type Bundle, type Concept, findLine } from "./bundle";
 import { DELIMITER, type Frontmatter, parseDocument } from "./frontmatter";
-import {
-  git,
-  hasContentDate,
-  type ReviewRequest,
-  reviewRequests,
-  verifiedRange,
-} from "./history";
+import { git, hasContentDate, reviewRequests, verifiedRange } from "./history";
 import { missingRecommended } from "./propose";
 import { DATETIME, DEPENDENCY_KEY_NAMES, writtenNullKeys } from "./schema";
-import { bodyText, CONTENT_KEYS, contentKeysChanged } from "./stamps";
+import {
+  bodyText,
+  CONTENT_KEYS,
+  contentKeysChanged,
+  targetNames,
+} from "./stamps";
 import { DATE_ONLY_OCCURRED_AT, type Issue, validate } from "./validate";
 
 // Documents with no date for their content (a readable generated.at or
@@ -94,14 +93,17 @@ function body(text: string): string {
 // content changed (ADR-063: the body, the title, a dependency key,
 // sources), and whether a date was recorded (one of them moved forward). A
 // new by, a reformatted block or a removed entry is no record. Nor is a
-// new review request (ADR-066): nobody checked the content, and it must not
-// hide a content change before it or with it. The rewrite it records (moved
-// dependencies) is left out instead: in a change that adds a request, the
-// dependency keys do not count, while the body, the title and sources do.
+// review request (ADR-066): nobody checked the content, and it must not
+// hide a content change before it or with it. The rewrite it records is
+// left out instead: a dependency key changed only as supersede relinks it
+// (see relinkOnly). `path` is the document's bundle path now, and
+// `beforePath` the one it had in `before`.
 function classify(
   before: string,
   after: string,
   path: string,
+  beforePath: string,
+  superseded: (target: string) => Set<string>,
 ): { changed: string[]; record: boolean } {
   const was = recorded(before);
   const now = recorded(after);
@@ -117,31 +119,95 @@ function classify(
   // A frontmatter that cannot be read: validate reports it, and only the
   // body is compared.
   if (a.ok && b.ok) {
-    const requested = requestAdded(a.frontmatter, b.frontmatter);
     for (const key of CONTENT_KEYS) {
       if (
-        requested &&
-        (DEPENDENCY_KEY_NAMES as readonly string[]).includes(key)
-      )
+        !contentKeysChanged(
+          a.frontmatter,
+          b.frontmatter,
+          path,
+          [key],
+          beforePath,
+        )
+      ) {
         continue;
-      if (contentKeysChanged(a.frontmatter, b.frontmatter, path, [key])) {
-        changed.push(key);
       }
+      const dependency = (DEPENDENCY_KEY_NAMES as readonly string[]).includes(
+        key,
+      );
+      if (
+        dependency &&
+        relinkOnly(
+          targetNames(a.frontmatter?.[key], beforePath),
+          targetNames(b.frontmatter?.[key], path),
+          b.frontmatter,
+          path,
+          superseded,
+        )
+      ) {
+        continue;
+      }
+      changed.push(key);
     }
   }
   return { changed, record };
 }
 
-// Whether `after` has a readable review request that `before` did not.
-function requestAdded(
-  before: Frontmatter | null,
-  after: Frontmatter | null,
+// Whether a dependency key changed only as supersede relinks it (ADR-065,
+// ADR-066): the version after has supersede's review request because of a
+// document B, B is among the targets after, the only target added is B,
+// and each target removed is one that B supersedes (directly or through
+// the documents it supersedes, as the bundle has them now). A second
+// supersede onto the same B adds no request, so the request may be there
+// already. Any other change of the key counts, even with a request there.
+function relinkOnly(
+  before: string[] | null,
+  after: string[] | null,
+  fm: Frontmatter | null,
+  path: string,
+  superseded: (target: string) => Set<string>,
 ): boolean {
-  const key = (r: ReviewRequest) => JSON.stringify([r.by, r.raw, r.because]);
-  const was = new Set(reviewRequests({ frontmatter: before ?? {} }).map(key));
-  return reviewRequests({ frontmatter: after ?? {} }).some(
-    (r) => !was.has(key(r)),
-  );
+  if (before === null || after === null) return false;
+  const added = after.filter((t) => !before.includes(t));
+  const removed = before.filter((t) => !after.includes(t));
+  return reviewRequests({ frontmatter: fm ?? {} }).some((r) => {
+    if (r.by !== SUPERSEDE_BY || r.because === null) return false;
+    const because = targetNames(r.because, path)?.[0];
+    if (because === undefined || !after.includes(because)) return false;
+    const replaced = superseded(because);
+    return (
+      added.every((t) => t === because) && removed.every((t) => replaced.has(t))
+    );
+  });
+}
+
+// The by of the review requests supersede writes.
+const SUPERSEDE_BY = "adaptrace/supersede";
+
+// The documents `target` (`/path` without .md) supersedes, directly or
+// through the documents it supersedes, as the bundle has them now.
+function supersededIn(bundle: Bundle): (target: string) => Set<string> {
+  const cache = new Map<string, Set<string>>();
+  return (target) => {
+    const known = cache.get(target);
+    if (known !== undefined) return known;
+    const out = new Set<string>();
+    const queue = [target];
+    while (queue.length > 0) {
+      const current = queue.shift() as string;
+      const concept = bundle.concepts.get(`${current.slice(1)}.md`);
+      if (concept === undefined) continue;
+      for (const t of targetNames(
+        concept.frontmatter.supersedes,
+        concept.path,
+      ) ?? []) {
+        if (t === target || out.has(t)) continue;
+        out.add(t);
+        queue.push(t);
+      }
+    }
+    cache.set(target, out);
+    return out;
+  };
 }
 
 // How far back to look for a content change after the last record.
@@ -187,6 +253,10 @@ export function driftIssues(
   }
   // Documents git could not read: reported, not taken as fine.
   const failed: string[] = [];
+  const superseded = supersededIn(bundle);
+  // The bundle's place in the repository, to turn the paths git gives
+  // (from the repository's root) into bundle paths.
+  const prefix = git(bundle.root, ["rev-parse", "--show-prefix"])?.trim() ?? "";
   const show = (rev: string, file: string) =>
     git(bundle.root, ["show", `${rev}:./${file}`]);
   for (const concept of only ?? bundle.concepts.values()) {
@@ -203,7 +273,7 @@ export function driftIssues(
       git(bundle.root, ["diff", "--quiet", "HEAD", "--", file]) === null;
     if (head !== null && dirty) {
       const now = readFileSync(join(bundle.root, file), "utf8");
-      const c = classify(head, now, file);
+      const c = classify(head, now, file, file, superseded);
       if (c.record) settled = true;
       else if (c.changed.length > 0) {
         where = "uncommitted changes";
@@ -245,7 +315,17 @@ export function driftIssues(
           failed.push(file);
           break;
         }
-        const c = classify(before, after, file);
+        // The paths it had in that commit and before it, in the bundle:
+        // relative dependencies of each version are resolved from there.
+        const inBundle = (p: string) =>
+          p.startsWith(prefix) ? p.slice(prefix.length) : file;
+        const c = classify(
+          before,
+          after,
+          inBundle(newPath),
+          inBundle(oldPath),
+          superseded,
+        );
         if (c.record) break;
         if (c.changed.length > 0) {
           where = `commit ${commit.slice(0, 7)}`;
