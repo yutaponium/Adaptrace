@@ -18,7 +18,8 @@ import {
 } from "./schema";
 
 // state values that mean a Task or a Milestone is done: the common default
-// (ADR-063), changed with --done.
+// (ADR-063), changed with --done; for Tasks, the Backlog.md statuses change
+// it too (finishedStates and statesFor, ADR-073).
 export { DONE_STATES };
 export const REQUIREMENT_TYPES = ["Requirement"];
 // Work, not requirements: they cannot be given as requirement types.
