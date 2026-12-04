@@ -792,7 +792,7 @@ LLMの答えの形：
   - 示す要件は、範囲の要件と、範囲のTaskとMilestoneが `satisfies` で満たす要件です。マイルストーン自身が満たす要件も含みます
   - マイルストーンが待っている要件（範囲の要件）は、満たす文書をすべて数えます。その要件を、どのリリースの作業かにかかわらず、すべて終える必要があるためです。範囲の作業が満たすので示す要件は、範囲のTaskとMilestone（マイルストーン自身を含む）だけを数えます。それ以外のTaskとMilestoneは、別のリリースの作業とみなし、数えません。JSONの `counted` は、その要件に対して数えたかどうかです。示す要件は、範囲の中の作業だけで状況を決めます。示さない要件が、示す要件を満たしている場合は、その要件の作業をすべて数えて、`covered` かどうかを決めます
 - `--milestone` のときは、範囲の文書を近い順に示します（JSONでは `scope`）。担当者（`owner`）と期日（`due`）を示します。終わっていないTaskかMilestoneの期日がマイルストーンの `due` より後なら、`late` が `true` です。`done` を持つのはTaskとMilestoneです。`text` と `markdown` では、TaskとMilestoneを示します
-- JSONの最上位の `done` はMilestoneの完了の値、`doneTasks` はTaskの完了の値です。Backlog.mdの `config.yml` で、2つが違うことがあります（[ADR-073](../../.adaptrace/decisions/adr-073-finished-states.md)）
+- JSONの最上位の `done` はMilestoneの完了の値、`doneTasks` はTaskの完了の値です。Backlog.mdの `config.yml` で、2つが違うことがあります。`doneTasks` には、最後のステータスが、`sync` と同じ規則で変換した値と名前のままの値の両方で入ります（[ADR-073](../../.adaptrace/decisions/adr-073-finished-states.md)、[ADR-074](../../.adaptrace/decisions/adr-074-done-middle-statuses.md)）
 - `--format` は `text`（既定）、`markdown`、`json` です。`markdown` での文書の示し方は `board` と同じで、`--link-base` でリンクにします
 
 ## 協議の会議の準備（`adaptrace meeting <変更要求>...`）
