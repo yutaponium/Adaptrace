@@ -581,7 +581,7 @@ The exit code is 1 if there is a conflict, a missing task, an unmapped `state`, 
 Arranges `type: Task` documents in columns by `state`. `--format` is `text` (default), `markdown` or `json`.
 
 - The column order is as follows. If a Backlog.md `config.yml` exists, it is the order of `statuses`. Otherwise it is `to_do`, `in_progress`, `done`, other `state` values (by name), then no `state`
-- A Task that waits with `depends_on` for an unfinished Task, or is blocked by an unfinished Task with `blocks`, is shown as "waiting for". "Finished" is the last value of `statuses` (`done` if there is none)
+- A Task that waits with `depends_on` for an unfinished Task, or is blocked by an unfinished Task with `blocks`, is shown as "waiting for". "Finished" means a `state` that is a finished value (`done`, `closed`, `implemented`), plus the last value of `statuses` when there is a Backlog.md `config.yml`, compared without case or surrounding spaces (ADR-063)
 - Tasks with `status: deprecated` are not shown. They are treated as cancelled Tasks and are not something to wait for. A Task that depends on a cancelled Task is not shown as waiting. A dependency (`depends_on` and so on) from a non-deprecated document to a cancelled Task is reported by `health` as `deprecated-target`. A `blocks` written in the cancelled Task itself is reported by no command
 - With `--format markdown`, paths are shown as code (`` `tasks/a.md` ``). Links relative to the bundle break when pasted into an Issue or similar. With `--link-base <URL>`, the display name becomes a link to `<URL>` joined with the path (for example, `--link-base https://github.com/<owner>/<repo>/blob/main/.adaptrace/`)
 
@@ -669,10 +669,10 @@ Given the starting documents of a change (the requirements to change, for exampl
 - What it shows
   - Per document: type, `state`, `owner`, `due`, and where it is reached from
   - Counts per type, and counts of Tasks per `state`
-  - Tasks to redo: those whose `state` is a "finished" value (the last of Backlog.md `statuses`, or `done` if there is none)
+  - Tasks to redo: those whose `state` is a "finished" value
   - People involved: the list of `owner` values (`owner` may be a list)
   - Milestones whose due date is affected: Milestones that a reached Task `blocks`, or that `depends_on` a reached Task, with their `due`. Milestones whose `state` is a "finished" value are excluded
-- The "finished" value comes from the Backlog.md `config.yml` in `--backlog` (default `backlog`)
+- The "finished" values are the finished defaults (`done`, `closed`, `implemented`), plus the last of `statuses` when there is a Backlog.md `config.yml` in `--backlog` (default `backlog`). They are compared without case or surrounding spaces (ADR-063)
 - `--format` is `text` (default), `markdown` or `json`. In `markdown`, documents are shown as in `board`, and `--link-base` makes them links
 - `--order review` orders them for update and review. The idea is the same as in `impact`. Starting documents are included in the steps. A starting document reached from another starting document comes after it. `text` and `markdown` show the steps
 
@@ -863,6 +863,71 @@ Other rules:
 - `--format json`: `old`, `new`, `changes` (for each document: `path`, `written`, `relinked`, `inherited`, `notInherited`, `dropped`, `addedSupersedes`, `deprecated`, `stamped`, `requested`, `requestAdded`, `diff`), `review`, `blocking`, `waiting`, `requests`, `unreadable`, `newIssues`, `errors` (whether there are errors, so nothing is written), `writeError`. `stamped` is the new `generated.at`, or `null` when it does not change. `requested` is the `at` of the review request on a moved document, or `null` for the others. `requestAdded` says whether this run adds it: it is `false` when an unsettled request for the same new document is there already, shown as "requested already"
 
 The exit code is 1 when the bundle would have errors or a file could not be written.
+
+## Concepts and commands
+
+What each command does with the meanings ADR-063 unified. The default finished values are `done`, `closed` and `implemented`, compared without case or surrounding spaces.
+`tests/concepts.test.ts` checks each row of the tables on the bundle in `tests/fixtures/concepts/`. When you add or remove a row, change the test the same way.
+
+### No value (an explicit `null`)
+
+| Command | Behavior |
+|---|---|
+| `validate --strict` | Counts an explicit `null` in a recommended key as a value. Not `sources: null`, nor a key with nothing written (`owner:`) |
+| `validate` | Warns about `status: null` with `invalid-status`, since `status` is not a recommended key |
+| `stale` | `stale_after: null` sets no deadline. A `null` dependency key makes no dependency |
+| `progress` | `received_at: null` means the date received is unknown; it is not shown as a bad value |
+| `conflicts` | Shows a change request with `changes: null` in `noChanges`, not in `unlinked` |
+| `estimate --request` | A change request with `changes: null` has no starting document: a usage error |
+| `health` | A document with an explicit `null` in `derived_from`, `depends_on` or `changes` is not an orphan |
+| `new --set` | `<key>=null` writes YAML `null`. `sources=null` is a usage error |
+| `list` | Shows a document with `status: null` under `--status stable` |
+
+### Stopped (`status: deprecated`)
+
+| Command | Behavior |
+|---|---|
+| `validate --strict` | Does not check the recommended keys |
+| `stale` | Shows it neither as an older document nor as a newer dependency |
+| `impact` | Walks through it, but does not list it for review |
+| `progress` | Lists it in `deprecated`, and does not count it in the review status |
+| `coverage` | Does not count it as satisfying a requirement |
+| `board` | Does not show it, and nothing waits for it |
+| `list` | Hidden by default; shown with `--status deprecated` |
+| `estimate` | Does not list it among the documents the change reaches |
+| `health` | Shows `deprecated-target` when a live document depends on it |
+| `conflicts` | Does not check a deprecated change request |
+
+### Finished (`state`)
+
+| Command | Behavior |
+|---|---|
+| `stale` | Shows it, set apart with `done`. A `status: draft` document is not finished, whatever its `state` |
+| `coverage` | A requirement satisfied by a finished Task or Milestone is `covered` |
+| `board` | Nothing waits for a finished Task. The last of Backlog.md `statuses` is finished too |
+| `estimate` | Shows a finished Task with `reopens`; a finished Milestone is not at risk |
+| `conflicts` | Uses its list of settled values (`--settled`), not the finished defaults |
+| `list` | `--state` compares the value as written |
+
+### Unapproved (`status: draft`)
+
+| Command | Behavior |
+|---|---|
+| `validate --strict` | Does not check the recommended keys |
+| `stale` | Lists it for review |
+| `impact` | Lists it for review |
+| `progress` | Does not count it as reviewed; counts it in `drafts` |
+| `coverage` | Does not count it as satisfying a requirement; the requirement stays `open` |
+
+### Content changes and other changes
+
+The content is the body, `title`, the dependency keys and `sources` ("Content changes").
+
+| Command | Behavior |
+|---|---|
+| `propose_update` | Moves `generated` only when the content changes; `modified` always moves |
+| `validate` | `stale-generated` counts content changes only, not a change of `state` and the like alone |
+| `stamp` | Refuses without `--verified` when the latest record is `generated` and its hash matches the content |
 
 ## MCP server (`adaptrace mcp [bundle]`)
 

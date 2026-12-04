@@ -588,7 +588,7 @@ sources:
 `type: Task` の文書を `state` ごとの列に並べます。`--format` は `text`（既定）、`markdown`、`json` です。
 
 - 列の順は、次のとおりです。Backlog.mdの `config.yml` があれば、`statuses` の順です。なければ `to_do`、`in_progress`、`done`、そのほかの `state`（名前順）、`state` なしの順です
-- 終わっていないTaskを `depends_on` で待っている場合や、終わっていないTaskから `blocks` されている場合は、「waiting for」として示します。「終わった」は、`statuses` の最後の値（なければ `done`）です
+- 終わっていないTaskを `depends_on` で待っている場合や、終わっていないTaskから `blocks` されている場合は、「waiting for」として示します。「終わった」は、`state` が完了の値（`done`、`closed`、`implemented`）のものです。Backlog.mdの `config.yml` があれば、`statuses` の最後の値も加えます。大文字・小文字と前後の空白は区別しません（ADR-063）
 - `status: deprecated` のTaskは表示しません。中止したTaskとして扱い、待ちの相手にもしません。中止したTaskに依存しているTaskは、待っていると示しません。廃止していない文書から中止したTaskへの依存関係（`depends_on` など）は、`health` が `deprecated-target` として示します。中止したTask自身に書いた `blocks` は、どのコマンドも示しません
 - `--format markdown` では、パスをコード（`` `tasks/a.md` ``）で示します。バンドルからの相対リンクは、Issueなどに貼ると切れるためです。`--link-base <URL>` を付けると、表示名を `<URL>` とパスをつないだリンクにします（例：`--link-base https://github.com/<owner>/<repo>/blob/main/.adaptrace/`）
 
@@ -676,10 +676,10 @@ LLMの答えの形：
 - 示すもの
   - 文書ごとの型、`state`、`owner`、`due`、どこから届くか
   - 型ごとの数と、Taskの `state` ごとの数
-  - 作り直しになるTask：`state` が「終わった」値（Backlog.mdの `statuses` の最後、なければ `done`）のもの
+  - 作り直しになるTask：`state` が「終わった」値のもの
   - 関わる人：`owner` の一覧（`owner` はリストでも構いません）
   - 期日に響くMilestone：届いたTaskが `blocks` しているか、届いたTaskに `depends_on` しているMilestoneと、その `due`。`state` が「終わった」値のMilestoneは除きます
-- 「終わった」値は、`--backlog`（既定は `backlog`）にあるBacklog.mdの `config.yml` から取ります
+- 「終わった」値は、完了の値（`done`、`closed`、`implemented`）です。`--backlog`（既定は `backlog`）にBacklog.mdの `config.yml` があれば、`statuses` の最後の値も加えます。大文字・小文字と前後の空白は区別しません（ADR-063）
 - `--format` は `text`（既定）、`markdown`、`json` です。`markdown` での文書の示し方は `board` と同じで、`--link-base` でリンクにします
 - `--order review` で、更新と見直しの順番に並べます。考え方は `impact` と同じです。起点もステップに含めます。起点が別の起点から届く場合は、その起点の後になります。`text` と `markdown` では、ステップを示します
 
@@ -870,6 +870,71 @@ adaptrace supersede decisions/adr-0001-sendgrid.md decisions/adr-0002-ses.md
 - `--format json`：`old`、`new`、`changes`（文書ごとの `path`、`written`、`relinked`、`inherited`、`notInherited`、`dropped`、`addedSupersedes`、`deprecated`、`stamped`、`requested`、`requestAdded`、`diff`）、`review`、`blocking`、`waiting`、`requests`、`unreadable`、`newIssues`、`errors`（エラーがあり、書き込まないか）、`writeError`。`stamped` は、新しく書く `generated.at` です。変わらなければ `null` です。`requested` は、見直しの依頼の `at` です。付け替えた文書だけに値があり、ほかの文書では `null` です。`requestAdded` は、この実行で依頼を追加したかです。同じ新しい文書についての依頼がすでにあれば `false` で、出力には「requested already」と示します
 
 バンドルにエラーが出るとき、または書き込めなかったとき、終了コードは1です。
+
+## 概念とコマンドの対応表
+
+ADR-063で統一した意味を、コマンドごとにまとめる。完了の値の既定は `done`、`closed`、`implemented` で、大文字・小文字と前後の空白は区別しない。
+表の各行は、`tests/concepts.test.ts` が `tests/fixtures/concepts/` のバンドルで確かめる。行を追加・削除するときは、テストも同じように変える。
+
+### 値がないこと（明示の `null`）
+
+| コマンド | 動作 |
+|---|---|
+| `validate --strict` | 推奨キーの明示の `null` を、値があるものとして数える。`sources: null` と、値を書いていないキー（`owner:`）は数えない |
+| `validate` | `status: null` は `invalid-status` で警告する。`status` は推奨キーではないためである |
+| `stale` | `stale_after: null` は期限にしない。依存関係のキーの `null` は、依存先を作らない |
+| `progress` | `received_at: null` は、受け付けた日時が分からないものとして扱う。誤った値として示さない |
+| `conflicts` | `changes: null` の変更要求は、`noChanges` に示す。`unlinked` にはしない |
+| `estimate --request` | `changes: null` の変更要求では、起点がないので使い方の誤りにする |
+| `health` | `derived_from`、`depends_on`、`changes` に明示の `null` がある文書は、孤立した文書にしない |
+| `new --set` | `<キー>=null` でYAMLの `null` を書く。`sources=null` は使い方の誤りにする |
+| `list` | `status: null` の文書は、`--status stable` で示す |
+
+### 中止（`status: deprecated`）
+
+| コマンド | 動作 |
+|---|---|
+| `validate --strict` | 推奨キーを調べない |
+| `stale` | 古い文書としても、新しい依存先としても示さない |
+| `impact` | たどるが、見直しの対象には示さない |
+| `progress` | `deprecated` に示し、見直しの状況には数えない |
+| `coverage` | 要件を満たす側に数えない |
+| `board` | 示さない。待つ相手にもしない |
+| `list` | 既定では示さない。`--status deprecated` で示す |
+| `estimate` | 変更が届く文書に示さない |
+| `health` | 廃止していない文書が依存していれば、`deprecated-target` で示す |
+| `conflicts` | 廃止した変更要求を調べない |
+
+### 完了（`state`）
+
+| コマンド | 動作 |
+|---|---|
+| `stale` | 示すが、`done` で分ける。`status: draft` の文書は、`state` が完了の値でも完了にしない |
+| `coverage` | 完了したTaskとMilestoneが満たす要件を、`covered` にする |
+| `board` | 完了したTaskを、待つ相手にしない。Backlog.mdの `statuses` の最後の値も完了とみなす |
+| `estimate` | 完了したTaskを、`reopens` で示す。完了したMilestoneは、期日に響くものに示さない |
+| `conflicts` | 完了の既定ではなく、決着した値の一覧（`--settled`）を使う |
+| `list` | `--state` は、値をそのまま比べる |
+
+### 未承認（`status: draft`）
+
+| コマンド | 動作 |
+|---|---|
+| `validate --strict` | 推奨キーを調べない |
+| `stale` | 見直しの対象に示す |
+| `impact` | 見直しの対象に示す |
+| `progress` | 見直し済みに数えない。`drafts` に数える |
+| `coverage` | 要件を満たす側に数えない。その要件を `open` にする |
+
+### 内容の変更とそれ以外の変更
+
+内容は、本文、`title`、依存関係のキー、`sources` である（「内容の変更」）。
+
+| コマンド | 動作 |
+|---|---|
+| `propose_update` | 内容が変わったときだけ `generated` を進める。`modified` は常に進める |
+| `validate` | `stale-generated` は、内容の変更だけを数える。`state` などだけの変更では出さない |
+| `stamp` | 最新の記録が `generated` で、そのハッシュが今の内容と同じなら、`--verified` なしでは断る |
 
 ## MCPサーバー（`adaptrace mcp [bundle]`）
 

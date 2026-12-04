@@ -1,6 +1,7 @@
 import { type BacklogConfig, slug } from "./backlog";
 import type { Bundle } from "./bundle";
 import type { Graph } from "./graph";
+import { DONE_STATES, isDoneState } from "./schema";
 
 export interface BoardTask {
   path: string;
@@ -16,9 +17,11 @@ export interface BoardColumn {
   tasks: BoardTask[];
 }
 
-// The state that means finished: the last Backlog.md status, or "done".
-export function doneState(config?: BacklogConfig): string {
-  return config ? slug(config.statuses.at(-1) ?? "done") : "done";
+// The states that mean finished: the defaults (ADR-063), and the last
+// Backlog.md status when there is a config.
+export function doneState(config?: BacklogConfig): string[] {
+  const last = config?.statuses.at(-1);
+  return last === undefined ? DONE_STATES : [...DONE_STATES, slug(last)];
 }
 
 // Who waits for whom: `A depends_on B` means A waits for B, and `A blocks B`
@@ -66,7 +69,7 @@ export function board(
   const columns = new Map<string | null, BoardTask[]>();
   for (const concept of tasks) {
     const waitingFor = (waits.get(concept.path) ?? []).filter(
-      (p) => isLiveTask(p) && stateOf(p) !== done,
+      (p) => isLiveTask(p) && !isDoneState(stateOf(p), done),
     );
     const state = stateOf(concept.path);
     const list = columns.get(state) ?? [];
