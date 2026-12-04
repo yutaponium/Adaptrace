@@ -29,11 +29,13 @@ import {
   editFrontmatter,
   parseDocument,
 } from "./frontmatter";
-import { buildGraph } from "./graph";
+import { buildGraph, conceptAt } from "./graph";
 import { textHashedStamp } from "./hash";
 import { health } from "./health";
 import { lastUpdated, reviewRequests } from "./history";
 import { findConcept, impact, stale } from "./impact";
+import { namedDocument } from "./link";
+import { resolvePath } from "./links";
 import { withoutFrontmatter } from "./llm";
 import { customerView, MEETING_INSTRUCTIONS, meetingPlan } from "./meeting";
 import {
@@ -54,6 +56,7 @@ import {
   resolveLocal,
   resourceStates,
 } from "./resource";
+import { hiddenError } from "./stamp";
 import { bodyText, contentChanged, withModified } from "./stamps";
 
 export interface McpOptions {
@@ -713,6 +716,12 @@ export function createServer(options: McpOptions): McpServer {
           .describe(
             "Record a review that needed no change of meaning in verified; set or unset only for review_requested (the requests it settles), and body only to fix the wording",
           ),
+        ack: z
+          .array(z.string())
+          .optional()
+          .describe(
+            "With review: dependencies (bundle paths) that changed after the document and that the person reviewed it against too. A review is refused while the document is older than a dependency not named here, other than the documents the settled requests came from (ADR-072)",
+          ),
       },
       annotations: READ_ONLY,
     },
@@ -724,6 +733,7 @@ export function createServer(options: McpOptions): McpServer {
       by,
       review,
       resources,
+      ack,
     }) => {
       let set = setIn;
       let unset = unsetIn;
@@ -784,6 +794,37 @@ export function createServer(options: McpOptions): McpServer {
           if (settling.kept.length === 0) settleUnset = ["review_requested"];
           else settleSet = { review_requested: settling.kept };
         }
+        // A review covers every dependency changed since: those not
+        // reviewed must not be settled with it (ADR-072).
+        const keptJson = new Set(
+          (settling.kept ?? []).map((e) => JSON.stringify(e)),
+        );
+        const settledFrom = (Array.isArray(current) ? current : [])
+          .filter((e) => removes && !keptJson.has(JSON.stringify(e)))
+          .map((e) =>
+            e !== null && typeof e === "object"
+              ? (e as Record<string, unknown>).because
+              : undefined,
+          )
+          .filter((b): b is string => typeof b === "string")
+          .map((b) => {
+            const r = resolvePath(b, found);
+            return r === null ? null : conceptAt(bundle, r);
+          })
+          .filter((b): b is string => b !== null);
+        const acked: string[] = [];
+        for (const a of ack ?? []) {
+          const p = namedDocument(bundle, a);
+          if (p === null) return fail(`ack '${a}' is not a document`);
+          acked.push(p);
+        }
+        const hidden = hiddenError(
+          bundle,
+          found,
+          [...acked, ...settledFrom],
+          "ack",
+        );
+        if (hidden !== null) return fail(hidden);
         const settled =
           Object.keys(settleSet).length > 0 || settleUnset.length > 0
             ? editFrontmatter(before, settleSet, settleUnset)

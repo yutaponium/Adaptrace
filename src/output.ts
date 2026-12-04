@@ -16,6 +16,7 @@ import {
   type Order,
   type StaleReport,
 } from "./impact";
+import type { LinkChange, SettleChange } from "./link";
 import { type ListReport, NUMBER } from "./list";
 import { type Assessment, fence } from "./llm";
 import type { MeetingResult } from "./meeting";
@@ -1585,6 +1586,81 @@ export function formatStamp(
       ...plan.skipped.map((s) => `  ${s.path}  ${s.reason}`),
       "",
     );
+  }
+  if (result.newIssues.length > 0) {
+    lines.push(
+      "New issues",
+      ...result.newIssues.map(
+        (i) => `  ${i.severity.padEnd(7)} ${i.file}  ${i.message}  [${i.code}]`,
+      ),
+      "",
+    );
+  }
+  if (result.writeError !== null) {
+    lines.push(`Not written: ${result.writeError}`);
+  }
+  return lines.join("\n").trimEnd();
+}
+
+export interface LinkChangeResult {
+  command: "link" | "settle";
+  change: LinkChange | SettleChange;
+  diff: string;
+  newIssues: Issue[];
+  errors: boolean;
+  written: boolean;
+  writeError: string | null;
+}
+
+export function linkChangeToJson(result: LinkChangeResult) {
+  const c = result.change;
+  return {
+    path: c.path,
+    record: c.record,
+    ...("added" in c
+      ? { added: c.added, removed: c.removed }
+      : { settled: c.settled, kept: c.kept }),
+    written: result.written,
+    diff: result.diff,
+    newIssues: result.newIssues,
+    errors: result.errors,
+    writeError: result.writeError,
+  };
+}
+
+export function formatLinkChange(
+  result: LinkChangeResult,
+  write: boolean,
+): string {
+  const c = result.change;
+  const state = result.written
+    ? "written"
+    : write
+      ? "not written"
+      : result.errors
+        ? "not written; fix the errors first"
+        : "not written; --write applies it";
+  const lines: string[] = [`${c.path}  ${c.record}  (${state})`, ""];
+  if ("added" in c) {
+    for (const a of c.added) lines.push(`  added    ${a.key}: ${a.to}`);
+    for (const r of c.removed) lines.push(`  removed  ${r.key}: ${r.from}`);
+    if (c.record === "review_requested") {
+      lines.push(
+        "",
+        "Review requests were added: stale lists the document until it is reviewed and the requests are settled (adaptrace settle).",
+      );
+    }
+  } else {
+    for (const s of c.settled) {
+      lines.push(
+        `  settled  ${s === null ? "(a request with no because)" : s}`,
+      );
+    }
+    if (c.kept > 0) lines.push(`  kept     ${c.kept} other request(s)`);
+  }
+  lines.push("");
+  if (!result.written) {
+    lines.push(...result.diff.split("\n").map((l) => `    ${l}`), "");
   }
   if (result.newIssues.length > 0) {
     lines.push(

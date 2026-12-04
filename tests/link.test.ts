@@ -1,0 +1,501 @@
+import { afterEach, expect, mock, spyOn, test } from "bun:test";
+import { cp, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { loadBundle } from "../src/bundle";
+import { run } from "../src/cli";
+import { validateAll } from "../src/drift";
+import { parseDocument } from "../src/frontmatter";
+import { buildGraph } from "../src/graph";
+import { recordHash } from "../src/hash";
+import { lastUpdated } from "../src/history";
+import { stale } from "../src/impact";
+
+afterEach(() => {
+  mock.restore();
+});
+
+function capture() {
+  const log = spyOn(console, "log").mockImplementation(() => {});
+  const error = spyOn(console, "error").mockImplementation(() => {});
+  return {
+    out: () => log.mock.calls.map((c) => String(c[0])).join("\n"),
+    err: () => error.mock.calls.map((c) => String(c[0])).join("\n"),
+  };
+}
+
+const read = (dir: string, path: string) => readFile(join(dir, path), "utf8");
+
+const fm = async (dir: string, path: string) => {
+  const parsed = parseDocument(await read(dir, path));
+  if (!parsed.ok || parsed.frontmatter === null) throw new Error(path);
+  return parsed.frontmatter;
+};
+
+// A bundle outside git: the hash is checked without it.
+async function copy(): Promise<string> {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-link-"));
+  await cp("tests/fixtures/supersede", dir, { recursive: true });
+  return dir;
+}
+
+// The latest record of the document gets a hash, as after stamp --backfill.
+async function stamped(dir: string, path: string, at: string) {
+  capture();
+  expect(
+    await run([
+      "stamp",
+      path,
+      "--by",
+      "human:sato",
+      "--at",
+      at,
+      "--bundle",
+      dir,
+      "--write",
+    ]),
+  ).toBe(0);
+  mock.restore();
+}
+
+async function staleOf(dir: string, path: string) {
+  const bundle = await loadBundle(dir);
+  return (
+    stale(bundle, buildGraph(bundle), lastUpdated(bundle)).stale.find(
+      (d) => d.path === path,
+    )?.reasons ?? []
+  );
+}
+
+async function issues(dir: string) {
+  return validateAll(await loadBundle(dir)).filter(
+    (i) => i.code !== "stale-generated-skipped",
+  );
+}
+
+test("link: a new dependency gets a review request with the hash, settle removes it with verified", async () => {
+  const dir = await copy();
+  // Without a hash in the latest record, the request could not tell a
+  // change made before from the rewrite.
+  let io = capture();
+  expect(
+    await run([
+      "link",
+      "tasks/setup.md",
+      "--add",
+      "depends_on=/decisions/sns.md",
+      "--by",
+      "human:sato",
+      "--bundle",
+      dir,
+    ]),
+  ).toBe(2);
+  expect(io.err()).toContain("its latest record has no hash");
+  mock.restore();
+  await stamped(dir, "tasks/setup.md", "2026-11-06T10:00:00+09:00");
+  io = capture();
+  expect(
+    await run([
+      "link",
+      "tasks/setup.md",
+      "--add",
+      "depends_on=decisions/sns.md",
+      "--by",
+      "human:sato",
+      "--bundle",
+      dir,
+      "--write",
+    ]),
+  ).toBe(0);
+  expect(io.out()).toContain("review_requested  (written)");
+  mock.restore();
+  const after = await fm(dir, "tasks/setup.md");
+  expect(after.depends_on).toBe("/decisions/sns.md");
+  const [request] = after.review_requested as Record<string, unknown>[];
+  expect(request?.by).toBe("adaptrace/link");
+  expect(request?.because).toBe("/decisions/sns.md");
+  expect(recordHash(request).kind).toBe("hash");
+  expect((after.modified as Record<string, unknown>).by).toBe("human:sato");
+  // generated stays; the rewrite is not a missed record.
+  expect((after.generated as Record<string, unknown>).at).toBe(
+    "2026-11-06T10:00:00+09:00",
+  );
+  expect(await issues(dir)).toEqual([]);
+  expect((await staleOf(dir, "tasks/setup.md")).map((r) => r.kind)).toEqual([
+    "older-than-dependency",
+    "review-requested",
+  ]);
+  // A later record does not settle it (ADR-067).
+  capture();
+  expect(
+    await run([
+      "stamp",
+      "tasks/setup.md",
+      "--by",
+      "human:sato",
+      "--bundle",
+      dir,
+      "--write",
+    ]),
+  ).toBe(0);
+  mock.restore();
+  expect((await staleOf(dir, "tasks/setup.md")).map((r) => r.kind)).toEqual([
+    "review-requested",
+  ]);
+  // settle: the new dependency is the one reviewed, so no --ack.
+  io = capture();
+  expect(
+    await run([
+      "settle",
+      "tasks/setup.md",
+      "--by",
+      "human:kato",
+      "--bundle",
+      dir,
+      "--write",
+    ]),
+  ).toBe(0);
+  mock.restore();
+  const settled = await fm(dir, "tasks/setup.md");
+  expect(settled.review_requested).toBeUndefined();
+  const verified = settled.verified as Record<string, unknown>;
+  expect(verified.by).toBe("human:kato");
+  expect(recordHash(verified).kind).toBe("hash");
+  expect(await staleOf(dir, "tasks/setup.md")).toEqual([]);
+  expect(await issues(dir)).toEqual([]);
+});
+
+test("link --reviewed writes verified, not a request; removing alone writes verified", async () => {
+  const dir = await copy();
+  await stamped(dir, "tasks/account.md", "2026-11-06T10:00:00+09:00");
+  capture();
+  expect(
+    await run([
+      "link",
+      "tasks/account.md",
+      "--add",
+      "depends_on=/decisions/sns.md",
+      "--reviewed",
+      "--by",
+      "human:sato",
+      "--bundle",
+      dir,
+      "--write",
+    ]),
+  ).toBe(0);
+  mock.restore();
+  let after = await fm(dir, "tasks/account.md");
+  expect(after.review_requested).toBeUndefined();
+  expect(after.depends_on).toEqual([
+    "../decisions/mail.md",
+    "/decisions/sns.md",
+  ]);
+  expect(recordHash(after.verified).kind).toBe("hash");
+  expect(await staleOf(dir, "tasks/account.md")).toEqual([]);
+  capture();
+  expect(
+    await run([
+      "link",
+      "tasks/account.md",
+      "--remove",
+      "depends_on=/decisions/mail.md",
+      "--by",
+      "human:sato",
+      "--bundle",
+      dir,
+      "--write",
+    ]),
+  ).toBe(0);
+  mock.restore();
+  after = await fm(dir, "tasks/account.md");
+  expect(after.depends_on).toEqual(["/decisions/sns.md"]);
+  expect(Array.isArray(after.verified)).toBe(true);
+  expect(await issues(dir)).toEqual([]);
+});
+
+test("a record that would cover a change of another dependency is refused without --ack", async () => {
+  const dir = await copy();
+  await stamped(dir, "tasks/account.md", "2026-11-06T10:00:00+09:00");
+  // The decision it depends on changes after it.
+  const mail = join(dir, "decisions/mail.md");
+  await writeFile(mail, `${await readFile(mail, "utf8")}\nChanged.\n`);
+  await stamped(dir, "decisions/mail.md", "2026-11-07T10:00:00+09:00");
+  for (const args of [
+    ["stamp", "tasks/account.md", "--verified"],
+    [
+      "link",
+      "tasks/account.md",
+      "--add",
+      "satisfies=/requirements/notify.md",
+      "--reviewed",
+    ],
+  ]) {
+    const io = capture();
+    expect(await run([...args, "--by", "human:sato", "--bundle", dir])).toBe(2);
+    expect(io.err()).toContain(
+      "tasks/account.md is older than decisions/mail.md",
+    );
+    mock.restore();
+  }
+  // A review request does not settle anything, so it is not checked.
+  capture();
+  expect(
+    await run([
+      "link",
+      "tasks/account.md",
+      "--add",
+      "satisfies=/requirements/notify.md",
+      "--by",
+      "human:sato",
+      "--bundle",
+      dir,
+      "--write",
+    ]),
+  ).toBe(0);
+  mock.restore();
+  let io = capture();
+  expect(
+    await run([
+      "settle",
+      "tasks/account.md",
+      "--by",
+      "human:sato",
+      "--bundle",
+      dir,
+    ]),
+  ).toBe(2);
+  expect(io.err()).toContain("give --ack for each");
+  mock.restore();
+  io = capture();
+  expect(
+    await run([
+      "settle",
+      "tasks/account.md",
+      "--ack",
+      "/decisions/mail.md",
+      "--by",
+      "human:sato",
+      "--bundle",
+      dir,
+      "--write",
+    ]),
+  ).toBe(0);
+  mock.restore();
+  expect(await staleOf(dir, "tasks/account.md")).toEqual([]);
+  // --ack only for stamp --verified.
+  io = capture();
+  expect(
+    await run([
+      "stamp",
+      "tasks/account.md",
+      "--ack",
+      "/decisions/mail.md",
+      "--by",
+      "x",
+      "--bundle",
+      dir,
+    ]),
+  ).toBe(2);
+  expect(io.err()).toContain("--ack is for stamp --verified");
+});
+
+test("settle: --because picks requests, --changed records generated, drafts are refused", async () => {
+  const dir = await copy();
+  await stamped(dir, "tasks/setup.md", "2026-11-21T10:00:00+09:00");
+  capture();
+  expect(
+    await run([
+      "link",
+      "tasks/setup.md",
+      "--add",
+      "depends_on=/decisions/sns.md",
+      "--add",
+      "satisfies=/requirements/notify.md",
+      "--by",
+      "human:sato",
+      "--bundle",
+      dir,
+      "--write",
+    ]),
+  ).toBe(0);
+  mock.restore();
+  expect(
+    ((await fm(dir, "tasks/setup.md")).review_requested as unknown[]).length,
+  ).toBe(2);
+  let io = capture();
+  expect(
+    await run([
+      "settle",
+      "tasks/setup.md",
+      "--because",
+      "/decisions/gate.md",
+      "--by",
+      "human:sato",
+      "--bundle",
+      dir,
+    ]),
+  ).toBe(2);
+  expect(io.err()).toContain("no review request because of /decisions/gate.md");
+  mock.restore();
+  capture();
+  expect(
+    await run([
+      "settle",
+      "tasks/setup.md",
+      "--because",
+      "decisions/sns.md",
+      "--by",
+      "human:sato",
+      "--bundle",
+      dir,
+      "--write",
+    ]),
+  ).toBe(0);
+  mock.restore();
+  const left = (await fm(dir, "tasks/setup.md")).review_requested as Record<
+    string,
+    unknown
+  >[];
+  expect(left.map((r) => r.because)).toEqual(["/requirements/notify.md"]);
+  // The body changed in the review: verified would record it as no change.
+  const path = join(dir, "tasks/setup.md");
+  await writeFile(path, `${await readFile(path, "utf8")}\nFor SMS too.\n`);
+  io = capture();
+  expect(
+    await run([
+      "settle",
+      "tasks/setup.md",
+      "--by",
+      "human:sato",
+      "--bundle",
+      dir,
+    ]),
+  ).toBe(2);
+  expect(io.err()).toContain("give --changed");
+  mock.restore();
+  capture();
+  expect(
+    await run([
+      "settle",
+      "tasks/setup.md",
+      "--changed",
+      "--by",
+      "human:sato",
+      "--bundle",
+      dir,
+      "--write",
+    ]),
+  ).toBe(0);
+  mock.restore();
+  const done = await fm(dir, "tasks/setup.md");
+  expect(done.review_requested).toBeUndefined();
+  expect((done.generated as Record<string, unknown>).by).toBe("human:sato");
+  expect(await issues(dir)).toEqual([]);
+  // A draft is settled when it is approved.
+  await writeFile(
+    path,
+    (await readFile(path, "utf8")).replace(
+      "state: to_do",
+      "status: draft\nstate: to_do",
+    ),
+  );
+  io = capture();
+  expect(
+    await run([
+      "settle",
+      "tasks/setup.md",
+      "--by",
+      "human:sato",
+      "--bundle",
+      dir,
+    ]),
+  ).toBe(2);
+  expect(io.err()).toContain("is a draft");
+});
+
+test("link on a draft records generated; bad keys and targets are refused", async () => {
+  const dir = await copy();
+  const path = join(dir, "tasks/setup.md");
+  await writeFile(
+    path,
+    (await readFile(path, "utf8")).replace(
+      "state: to_do",
+      "status: draft\nstate: to_do",
+    ),
+  );
+  capture();
+  expect(
+    await run([
+      "link",
+      "tasks/setup.md",
+      "--add",
+      "depends_on=/decisions/sns.md",
+      "--by",
+      "human:sato",
+      "--bundle",
+      dir,
+      "--write",
+    ]),
+  ).toBe(0);
+  mock.restore();
+  const after = await fm(dir, "tasks/setup.md");
+  expect(after.review_requested).toBeUndefined();
+  expect((after.generated as Record<string, unknown>).by).toBe("human:sato");
+  expect(recordHash(after.generated).kind).toBe("hash");
+  for (const [args, message] of [
+    [["--add", "supersedes=/decisions/sns.md"], "use supersede"],
+    [["--add", "depends_on=/decisions/sns.md"], "already has depends_on"],
+    [["--add", "depends_on=/decisions/none.md"], "is not a document"],
+    [["--add", "depends_on=/tasks/setup.md"], "cannot depend on itself"],
+    [["--remove", "depends_on=/decisions/mail.md"], "has no depends_on"],
+    [["--add", "depends_on"], "takes key=/path"],
+    [[], "nothing to change"],
+    [
+      ["--remove", "depends_on=/decisions/sns.md", "--reviewed"],
+      "--reviewed is for",
+    ],
+  ] as const) {
+    const io = capture();
+    expect(
+      await run([
+        "link",
+        "tasks/setup.md",
+        ...args,
+        "--by",
+        "human:sato",
+        "--bundle",
+        dir,
+      ]),
+    ).toBe(2);
+    expect(io.err()).toContain(message);
+    mock.restore();
+  }
+});
+
+test("propose_update with review is refused while another dependency changed, unless ack names it", async () => {
+  const { createServer } = await import("../src/mcp");
+  const { Client } = await import("@modelcontextprotocol/sdk/client/index.js");
+  const { InMemoryTransport } = await import(
+    "@modelcontextprotocol/sdk/inMemory.js"
+  );
+  const dir = await copy();
+  await stamped(dir, "tasks/account.md", "2026-11-06T10:00:00+09:00");
+  const mail = join(dir, "decisions/mail.md");
+  await writeFile(mail, `${await readFile(mail, "utf8")}\nChanged.\n`);
+  await stamped(dir, "decisions/mail.md", "2026-11-07T10:00:00+09:00");
+  const server = createServer({ bundle: dir, backlog: join(dir, "backlog") });
+  const client = new Client({ name: "test", version: "0" });
+  const [x, y] = InMemoryTransport.createLinkedPair();
+  await Promise.all([server.connect(x), client.connect(y)]);
+  const review = async (args: Record<string, unknown>) =>
+    (await client.callTool({
+      name: "propose_update",
+      arguments: { path: "tasks/account.md", review: true, ...args },
+    })) as { content: { text: string }[]; isError?: boolean };
+  const refused = await review({});
+  expect(refused.isError).toBe(true);
+  expect(refused.content[0]?.text).toContain("give ack for each");
+  const acked = await review({ ack: ["/decisions/mail.md"] });
+  expect(acked.isError).not.toBe(true);
+  await client.close();
+});

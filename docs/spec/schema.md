@@ -244,8 +244,10 @@ gitのコミットの日時は使いません。コミットするまで決ま�
 | `migrate-dates` | ないときだけ書く | ないとき、または書く `generated` より古いときに書く | ないときだけ書く |
 | `stamp` | 変えない | 進める | 進める。`--verified` では変えず、`verified` を追加する |
 | `stamp --backfill` | 変えない | 進める | 変えない。最新の記録に `sha256` を追加する |
+| `link` | 変えない | 進める | 変えない。見直しの依頼か `verified` を追加する。`status: draft` の文書では進める |
+| `settle` | 変えない | 進める | 変えない。`verified` を追加する。`--changed` では進める |
 
-`by` は、`--by` やMCPの `by` で渡したactorです。既定は `adaptrace/<バージョン>` です。`stamp` に文書を指定するときは、`--by` が必須です。`migrate-dates` だけは例外で、`process:git` か、文書に書かれた `generated`、`verified`、`review_requested` の `by` を使います（下の「日時の移行」）。
+`by` は、`--by` やMCPの `by` で渡したactorです。既定は `adaptrace/<バージョン>` です。`stamp` に文書を指定するとき、`link`、`settle` では、`--by` が必須です。`migrate-dates` だけは例外で、`process:git` か、文書に書かれた `generated`、`verified`、`review_requested` の `by` を使います（下の「日時の移行」）。
 
 ### 更新漏れの検出
 
@@ -325,7 +327,8 @@ adaptrace stamp --backfill [bundle]                                   # 移行�
 - 文書を指定すると、`generated` を書きます。`generated` にあるほかの項目は残します。書き直すとフロントマターのコメントが消えるときは、使い方の誤りにします。`--verified` では、`verified` に項目を追加します。どちらも、今の内容の `sha256` を持ちます。`modified` も書きます。古い `timestamp` は、`generated` を書くときに削除します
 - `--by` は必須です。内容を変えた人か、見直した人です。空の値は使い方の誤りです。日時は `--at` で指定できます。指定がなければ今の日時をUTCで書きます。`--at` の決まりは `supersede` と同じです。文書の最新の記録か `modified` より前の日時は、使い方の誤りです。その記録は最新にならず、`modified` も戻るためです
 - 内容が、最新の記録である `generated` のハッシュと同じ文書に `generated` を書くことは、使い方の誤りです。最新の記録が `verified` なら書けます。誤って `--verified` で記録した変更を、`generated` で記録し直せます。内容は変わっていないので、依存元が古くなったと示されるだけだからです。見直しの記録なら `--verified` を使います
-- 見直しの依頼（`review_requested`）は変えません。依頼を済ませるときは、項目を削除します（下の「見直しの依頼」）
+- 見直しの依頼（`review_requested`）は変えません。依頼を済ませるときは、`settle` を使います（下の「見直しの依頼を済ませる」）
+- `--verified` は、文書が依存先より古いときは、使い方の誤りにします（下の「`verified` を書く前の確認」）
 - `validate` のエラーがある文書には書きません
 - `--backfill` は、最新の記録に `sha256` がない文書に、今の内容のハッシュを追加します。追加するのは最新の記録です。`modified` も書きます。`--by` は `modified` の `by` で、既定は `adaptrace/<バージョン>` です
   - gitの検査で `stale-generated` が出ている文書には書きません。記録のない変更を隠すためです。先に `generated` か `verified` を書いてください
@@ -338,6 +341,69 @@ adaptrace stamp --backfill [bundle]                                   # 移行�
 - 既定では差分を示すだけです。`--write` を付けると書き込みます。変更によってバンドルに `validate` のエラーが出るなら、書き込みません
 - `--format json`：`backfill`、`changes`、`skipped`、`newIssues`、`errors`、`writeError` を返します。`changes` は文書ごとの `path`、`record`、`written`、`diff` です。`record` は書いた記録で、`generated` か `verified` です。`skipped` は文書ごとの `path` と `reason` です
 - 終了コードは、エラーが出るときか書き込めなかったときに1、使い方の誤りなら2、それ以外は0です
+
+### `verified` を書く前の確認
+
+`verified` を書くと、文書は記録の日時まで見直したことになります。`stale` の `older-than-dependency` は、記録の日時より前に変わった依存先について、すべて消えます。そのため、`verified` を書くコマンドは、文書が依存先より古いときは断ります（[ADR-072](../../.adaptrace/decisions/adr-072-link-and-settle.md)）。
+
+- 対象は、`stamp --verified`、`link`（`--reviewed` と、依存関係を外すだけのとき）、`settle`（`--changed` のときも含む）、MCPの `propose_update`（`review: true`）です
+- その操作が扱う依存先は除きます。`link` では追加した依存先と外した依存先、`settle` とMCPの `propose_update` では、削除する依頼の `because` の文書です
+- 利用者がほかの依存先の変更も確認したときは、`--ack <依存先>` で明示します。MCPでは `ack` です。複数あれば、それぞれ指定します
+- 断るときは、確認していない依存先を示します
+
+### 依存関係の変更（`adaptrace link <文書>`）
+
+既存の文書の依存関係のキーを変えます（[ADR-072](../../.adaptrace/decisions/adr-072-link-and-settle.md)）。依存関係を変えたときの記録を、このコマンドが書きます。
+
+```bash
+adaptrace link tasks/sender.md --add depends_on=/decisions/adr-0003-sms.md --by human:sato             # 見直しの依頼を書く
+adaptrace link tasks/sender.md --add depends_on=/decisions/adr-0003-sms.md --reviewed --by human:sato  # その場で見直した：verified
+adaptrace link tasks/sender.md --remove depends_on=/decisions/adr-0001-sendgrid.md --by human:sato     # 外すだけ：verified
+```
+
+- `--add <キー>=<依存先>` で追加し、`--remove <キー>=<依存先>` で外します。どちらも繰り返し指定できます。キーは `depends_on`、`derived_from`、`satisfies`、`blocks`、`changes` です。`supersedes` は `supersede` で変えます
+- 依存先は、バンドルのルートからのパスです。`/` で始めても、始めなくてもかまいません。追加した依存先は、`/` で始まるバンドル絶対パスで書きます。元の値が1つの値か、キーが新しければ、1つだけの値はリストにしません
+- 本文とほかのキーは変えません。`generated` も変えず、`modified` を更新します
+- 依存先を追加すると、追加した依存先ごとに `review_requested` に項目を追加します。`by` は `adaptrace/link`、`because` は追加した依存先、`sha256` は書き換えた後の内容のハッシュです。依頼は、`settle` で項目を削除するまで、`stale` に示されます
+  - 最新の記録にハッシュがない文書では、使い方の誤りにします。依頼のハッシュが、それまでの記録のない変更を隠すためです。先に `stamp --backfill` か `stamp` を実行してください
+- `--reviewed` は、新しい依存先の下でも本文が成り立つと、利用者がその場で判断したときに付けます。依頼を書かず、`verified` を追加します。`--add` がなければ、使い方の誤りです
+- 依存関係を外すだけのときは、依頼を書かず、`verified` を追加します。依存関係を外しても、意味は変わらないためです
+- `verified` を書くときは、「`verified` を書く前の確認」を行います
+- `status: draft` の文書では、依頼も `verified` も書かず、`generated` を書きます。下書きは作成中で、依存関係の変更も作成の一部だからです
+- 次の場合は、使い方の誤りです
+  - `status: deprecated` の文書、または `validate` のエラーがある文書
+  - 最新の記録の後に、記録なしで内容が変わっている文書（`stale-generated`）。先に `stamp` で記録してください。`status: draft` の文書は除きます
+  - 追加する依存先がない、`status: deprecated` である、文書自身である、すでにある
+  - 外す依存先がキーにない
+  - キーの値がパスやパスのリストでない
+  - フロントマターを安全に書き換えられない（コメントが消える、引用符で囲んだキーなど）
+- 既定では差分を示すだけです。`--write` を付けると書き込みます。変更によってバンドルに `validate` のエラーが出るなら、書き込みません。`--at` の決まりは `stamp` と同じです
+- `--format json`：`path`、`record`、`added`、`removed`、`written`、`diff`、`newIssues`、`errors`、`writeError` を返します。`record` は書いた記録で、`review_requested`、`verified`、`generated` のどれかです
+- 終了コードは `stamp` と同じです
+
+### 見直しの依頼を済ませる（`adaptrace settle <文書>`）
+
+見直しの依頼の項目を削除し、同じ書き込みで見直しを記録します（[ADR-067](../../.adaptrace/decisions/adr-067-review-request-removal.md)、[ADR-072](../../.adaptrace/decisions/adr-072-link-and-settle.md)）。項目の削除と記録を1回で行うので、項目だけが消えることはありません。
+
+```bash
+adaptrace settle tasks/sender.md --by human:sato                                       # すべての依頼を済ませる：verified
+adaptrace settle tasks/sender.md --because /decisions/adr-0003-sms.md --by human:sato  # その文書についての依頼だけ
+adaptrace settle tasks/sender.md --changed --by human:sato                             # 本文も修正した：generated
+```
+
+- `--because` を指定すると、`because` がその文書の項目だけを削除します。繰り返し指定できます。指定がなければ、すべての項目を削除します
+- 変更が要らなかったときは、`verified` を追加します。見直しで本文も修正したときは、`--changed` を付けます。`verified` の代わりに `generated` を書きます
+- 「`verified` を書く前の確認」を行います。`--changed` のときも行います
+- 次の場合は、使い方の誤りです
+  - `status: draft` の文書。承認して `status` を外すか `stable` にしてから実行します
+  - 依頼がない文書、`review_requested` がリストでない文書、`validate` のエラーがある文書
+  - `--because` の文書についての依頼がない
+  - `--changed` がなく、依頼の後に内容が変わっている文書（`stale-generated`）。見直しで本文を修正したなら、`--changed` を付けます
+  - `--changed` で、内容が最新の記録の `generated` と同じ文書（`stamp` と同じ）
+- 既定では差分を示すだけです。`--write` を付けると書き込みます。`--at` の決まりは `stamp` と同じです
+- `--format json`：`path`、`record`、`settled`、`kept`、`written`、`diff`、`newIssues`、`errors`、`writeError` を返します。`settled` は削除した項目の `because`（ない項目は `null`）、`kept` は残した項目の数です
+- 終了コードは `stamp` と同じです
+- MCPの `propose_update` の `review: true` と `review_requested` の `unset` でも、同じ結果になります
 
 ## 影響分析（`adaptrace impact <文書>`）
 
@@ -381,7 +447,7 @@ adaptrace stamp --backfill [bundle]                                   # 移行�
 
 ### 見直しの依頼
 
-Adaptraceが、利用者が指示した文書以外を自動で書き換えたときは、書き換えた文書の `review_requested` に項目を追加します（[ADR-065](../../.adaptrace/decisions/adr-065-review-requested.md)、[ADR-067](../../.adaptrace/decisions/adr-067-review-request-removal.md)）。今は、`supersede` が依存関係を付け替えた文書だけが対象です。
+Adaptraceが、利用者が指示した文書以外を自動で書き換えたときは、書き換えた文書の `review_requested` に項目を追加します（[ADR-065](../../.adaptrace/decisions/adr-065-review-requested.md)、[ADR-067](../../.adaptrace/decisions/adr-067-review-request-removal.md)）。`supersede` が依存関係を付け替えた文書と、`link` で依存先を追加した文書が対象です。
 
 ```yaml
 review_requested:
@@ -390,7 +456,7 @@ review_requested:
 
 - `by` は書き換えた機能、`at` は書き換えた日時、`because` は書き換えの元になった文書のバンドル絶対パスです
 - `review_requested` には、済んでいない依頼だけを置きます。項目があれば、その依頼は見直していません
-- 依頼を済ませるときは、見直した人がその項目を削除します。あわせて、変更が要らなければ `verified` を追加し、内容を変えたら `generated` を更新します。MCPの `propose_update` で項目を削除できます。変更が要らなかったときは、`review: true` と一緒に指定します。内容を変えたときは、その変更と一緒に指定します。残す項目があれば `review_requested` の `set` で渡し、すべて済んだなら `unset` で削除します。`review: true` を付けずに `review_requested` だけを変えることはできません。内容を変えていないときは、`review: true` を使います
+- 依頼を済ませるときは、見直した人がその項目を削除します。あわせて、変更が要らなければ `verified` を追加し、内容を変えたら `generated` を更新します。`adaptrace settle` は、項目の削除と記録を1回で行います（上の「見直しの依頼を済ませる」）。MCPの `propose_update` でも項目を削除できます。変更が要らなかったときは、`review: true` と一緒に指定します。内容を変えたときは、その変更と一緒に指定します。残す項目があれば `review_requested` の `set` で渡し、すべて済んだなら `unset` で削除します。`review: true` を付けずに `review_requested` だけを変えることはできません。内容を変えていないときは、`review: true` を使います
 - `generated.at` と `verified.at` の日時では、依頼が済んだとみなしません。別の目的で書き込んでも、依頼は残ります
 - 依頼があれば、`stale` は日時の比較とは別に、その文書を示します。依頼が複数あれば、1件ずつ1行で示すので、行の数が依頼の件数です。JSONでは `reasons` の `review-requested` の数です。依存関係のキーの種類は問いません。`blocks` で付け替えた文書も示します。理由は「rewritten by」の行で、JSONでは `{ "kind": "review-requested", "by": "<機能>", "at": "<日時>", "because": "<パス>" | null }` です
 - 依頼を記録した変更では、`generated` を進めません。人が内容を確認していないためです
@@ -820,7 +886,7 @@ stdioのMCPサーバーとして起動します（[ADR-012](../../.adaptrace/dec
 | `board` | `adaptrace board --format json` と同じ |
 | `sync_plan` | `adaptrace sync --format json` の計画。書き込まない。Backlog.mdのディレクトリがなければ、エラーを返す |
 | `propose_document` | 新しい文書の案。`path`、`type`、`title`、ほかのキー（`frontmatter`）、本文、`by`（`created`、`modified`、`generated` の `by` にするactor）を受け取る |
-| `propose_update` | 既存の文書の変更案。`set`（キーを設定）、`unset`（キーを削除）、`body`（本文を置き換え）、`by` を受け取る。指定したキーの行だけを書き換える。`review: true` を指定すると、見直して変更が要らなかった記録として、`verified` を今の日時にする案を作る。このとき、`resource` と `sources` のファイルのSHA-256も今の値にする。内容を変える案では、`resources: true` で同じようにする。`review: true` と一緒に指定できるのは、`review_requested` の `set` と `unset` と、`body` だけである。`review_requested` は、見直しで済ませる依頼を削除するのに使う（[ADR-067](../../.adaptrace/decisions/adr-067-review-request-removal.md)）。`body` は、意味を変えない言い回しの修正に使う。本文を置き換え、`generated` は変えない（[ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)、[ADR-068](../../.adaptrace/decisions/adr-068-dates-and-wording-review.md)）。空の本文は、文書を消すので断る。本文の先頭のフロントマターは取り除く。`set` では残す依頼を渡す。今ある項目だけを、1件ずつ渡せる。`review: true` を付けない変更でも同じで、`review_requested` は削除しかできない。読めない項目は、`set` では残す。読めない項目があるときの `unset` は、先に手で修正するよう示して断る。`review: true` を付けずに依頼を削除する変更は、内容（本文、`title`、依存関係のキー、`sources`）も変えるときだけ受け付ける。`state` だけを変える場合なども、見直しの記録にならないので断る |
+| `propose_update` | 既存の文書の変更案。`set`（キーを設定）、`unset`（キーを削除）、`body`（本文を置き換え）、`by` を受け取る。指定したキーの行だけを書き換える。`review: true` を指定すると、見直して変更が要らなかった記録として、`verified` を今の日時にする案を作る。このとき、`resource` と `sources` のファイルのSHA-256も今の値にする。内容を変える案では、`resources: true` で同じようにする。`review: true` と一緒に指定できるのは、`review_requested` の `set` と `unset` と、`body` だけである。`review_requested` は、見直しで済ませる依頼を削除するのに使う（[ADR-067](../../.adaptrace/decisions/adr-067-review-request-removal.md)）。`body` は、意味を変えない言い回しの修正に使う。本文を置き換え、`generated` は変えない（[ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)、[ADR-068](../../.adaptrace/decisions/adr-068-dates-and-wording-review.md)）。`review: true` は、文書が依存先より古いときは断る。削除する依頼の `because` の文書と、`ack` に渡した依存先は除く（上の「`verified` を書く前の確認」、[ADR-072](../../.adaptrace/decisions/adr-072-link-and-settle.md)）。空の本文は、文書を消すので断る。本文の先頭のフロントマターは取り除く。`set` では残す依頼を渡す。今ある項目だけを、1件ずつ渡せる。`review: true` を付けない変更でも同じで、`review_requested` は削除しかできない。読めない項目は、`set` では残す。読めない項目があるときの `unset` は、先に手で修正するよう示して断る。`review: true` を付けずに依頼を削除する変更は、内容（本文、`title`、依存関係のキー、`sources`）も変えるときだけ受け付ける。`state` だけを変える場合なども、見直しの記録にならないので断る |
 
 提案のツールは、次を返します。
 

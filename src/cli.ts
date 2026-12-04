@@ -56,6 +56,7 @@ import {
   stale,
 } from "./impact";
 import { init } from "./init";
+import { type LinkOption, planLink, planSettle } from "./link";
 import { DEFAULT_COLUMNS, list, realDay, UPDATED } from "./list";
 import { assess, DEFAULT_JOBS } from "./llm";
 import {
@@ -80,6 +81,7 @@ import {
   formatHealth,
   formatImpact,
   formatIssues,
+  formatLinkChange,
   formatList,
   formatMeeting,
   formatNew,
@@ -92,6 +94,7 @@ import {
   graphToMermaid,
   healthToJson,
   impactToJson,
+  linkChangeToJson,
   listToJson,
   progressToJson,
   staleToJson,
@@ -176,11 +179,18 @@ Commands:
                       Add the hash of the content to the latest record of each document
                       without one, where git shows the content did not change after it
                       (shows the changes; --write applies them)
+  link <document>     Change the dependencies of <document> with --add and --remove
+                      (key=/path): a new dependency gets a review request, or, with
+                      --reviewed, a review (verified); removing alone is recorded with
+                      verified; a draft gets generated (shows the change; --write applies it)
+  settle <document>   Settle the review requests of <document> (--because picks them):
+                      remove their entries and record the review with verified, or with
+                      generated with --changed (shows the change; --write applies it)
   mcp [bundle]        Run an MCP server over stdio for AI agents (read and propose only)
 
 Options:
   --format <format>   validate, impact, assess, extract, stale, health, sync, migrate-dates,
-                      new, supersede, stamp: text | json
+                      new, supersede, stamp, link, settle: text | json
                       (default text)
                       graph: mermaid | json (default mermaid)
                       board, estimate, progress: text | markdown | json (default text)
@@ -191,9 +201,20 @@ Options:
   --write             sync: write the changes instead of only showing them
                       extract, meeting, new: create the drafted files
                       migrate-dates: write generated, created and modified into the documents
-                      supersede, stamp: write the changes
+                      supersede, stamp, link, settle: write the changes
   --verified          stamp: add an entry to verified instead of a new generated
   --backfill          stamp: add the hash to the latest record of documents without one
+  --add <key=/path>   link: a dependency to add (depends_on, derived_from, satisfies,
+                      blocks, changes); can be given more than once
+  --remove <key=/path>
+                      link: a dependency to remove; can be given more than once
+  --reviewed          link: the person judged that the body still holds under the new
+                      dependencies: verified instead of a review request
+  --because <doc>     settle: only the requests because of this document (default all)
+  --changed           settle: the body was changed in the review: generated, not verified
+  --ack <doc>         stamp --verified, link, settle: a dependency that changed after the
+                      document, whose change the person reviewed too; without it, a record
+                      that would count as a review of such a change is refused
   --resolve <side>    sync: settle conflicts with adaptrace | backlog; or <task>=<side> for
                       one linked task (a bundle path or a Backlog.md id), one side per task
   --strict            validate: also report the recommended keys of each type that live
@@ -247,9 +268,11 @@ Options:
                       it has none
                       stamp: by of the record and of modified (needed, except with
                       --backfill: by of modified)
+                      link, settle: by of the record and of modified (needed)
   --at <datetime>     supersede: generated.at of the new document and modified.at of each one
                       written, with a UTC offset (default now, in UTC)
-                      stamp: at of the record and of modified (default now, in UTC)
+                      stamp, link, settle: at of the record and of modified (default now,
+                      in UTC)
   --jobs <n>          assess, estimate, conflicts, meeting: LLM calls at a time (default 4; 1 runs
                       them one by one)
   --timeout <sec>     assess, extract, estimate, conflicts, meeting: time limit for each --llm call
@@ -539,6 +562,12 @@ export async function run(args: string[]): Promise<number> {
         "body-file": { type: "string" },
         verified: { type: "boolean" },
         backfill: { type: "boolean" },
+        add: { type: "string", multiple: true },
+        remove: { type: "string", multiple: true },
+        reviewed: { type: "boolean" },
+        because: { type: "string", multiple: true },
+        changed: { type: "boolean" },
+        ack: { type: "string", multiple: true },
         help: { type: "boolean", short: "h" },
         version: { type: "boolean", short: "v" },
       },
@@ -573,7 +602,9 @@ export async function run(args: string[]): Promise<number> {
       command === "meeting" ||
       command === "new" ||
       command === "supersede" ||
-      command === "stamp";
+      command === "stamp" ||
+      command === "link" ||
+      command === "settle";
     if (!takesDocument && dir !== undefined && values.bundle !== undefined) {
       throw new UsageError(
         "give the bundle either as [bundle] or --bundle, not both",
@@ -624,9 +655,31 @@ export async function run(args: string[]): Promise<number> {
     if (
       command !== "supersede" &&
       command !== "stamp" &&
+      command !== "link" &&
+      command !== "settle" &&
       values.at !== undefined
     ) {
-      throw new UsageError("--at is only for supersede and stamp");
+      throw new UsageError(
+        "--at is only for supersede, stamp, link and settle",
+      );
+    }
+    for (const [name, only] of [
+      ["add", ["link"]],
+      ["remove", ["link"]],
+      ["reviewed", ["link"]],
+      ["because", ["settle"]],
+      ["changed", ["settle"]],
+      ["ack", ["stamp", "link", "settle"]],
+    ] as const) {
+      if (
+        values[name] !== undefined &&
+        !(only as readonly string[]).includes(command)
+      ) {
+        throw new UsageError(`--${name} is only for ${only.join(", ")}`);
+      }
+    }
+    if (values.ack !== undefined && command === "stamp" && !values.verified) {
+      throw new UsageError("--ack is for stamp --verified");
     }
     if (command !== "stamp") {
       for (const name of ["verified", "backfill"] as const) {
@@ -1616,6 +1669,7 @@ export async function run(args: string[]): Promise<number> {
             {
               verified: values.verified ?? false,
               given: values.at !== undefined,
+              ack: values.ack ?? [],
             },
           );
       if ("error" in plan) throw new UsageError(plan.error);
@@ -1649,6 +1703,86 @@ export async function run(args: string[]): Promise<number> {
         format === "json"
           ? JSON.stringify(stampToJson(result), null, 2)
           : formatStamp(result, values.write ?? false, errors),
+      );
+      return errors || writeError !== null ? 1 : 0;
+    }
+    if (command === "link" || command === "settle") {
+      const format = pickFormat(values.format, ["text", "json"]);
+      if (dir === undefined) {
+        throw new UsageError(`${command} needs a document`);
+      }
+      if (values.by === undefined || values.by.trim() === "") {
+        throw new UsageError(
+          `${command} needs --by: who changed or reviewed it, such as human:sato`,
+        );
+      }
+      const at = atOption(values.at);
+      const bundle = await openBundle(bundleDir);
+      const path = findConcept(bundle, dir);
+      if (path === null) {
+        throw new UsageError(`'${dir}' is not a document in ${bundle.root}`);
+      }
+      const read = (p: string) => {
+        try {
+          return readFileSync(join(bundle.root, p), "utf8");
+        } catch (e) {
+          throw new UsageError(`cannot read ${p}: ${(e as Error).message}`);
+        }
+      };
+      const pairs = (name: string, list: string[] = []): LinkOption[] =>
+        list.map((v) => {
+          const i = v.indexOf("=");
+          if (i <= 0 || i === v.length - 1) {
+            throw new UsageError(`--${name} takes key=/path, not '${v}'`);
+          }
+          return { key: v.slice(0, i).trim(), value: v.slice(i + 1).trim() };
+        });
+      const stamp = { by: values.by, at };
+      const given = values.at !== undefined;
+      const change =
+        command === "link"
+          ? planLink(
+              bundle,
+              path,
+              pairs("add", values.add),
+              pairs("remove", values.remove),
+              read,
+              stamp,
+              { reviewed: values.reviewed ?? false, ack: values.ack, given },
+            )
+          : planSettle(bundle, path, values.because ?? [], read, stamp, {
+              changed: values.changed ?? false,
+              ack: values.ack,
+              given,
+            });
+      if ("error" in change) throw new UsageError(change.error);
+      const set = proposeFiles(bundle, [change]);
+      const errors = set.newIssues.some((i) => i.severity === "error");
+      let written = false;
+      let writeError: string | null = null;
+      if (values.write && errors) {
+        writeError = "the change would have errors";
+      } else if (values.write) {
+        try {
+          await writeFile(join(bundle.root, change.path), change.text);
+          written = true;
+        } catch (e) {
+          writeError = `${change.path}: ${(e as Error).message}`;
+        }
+      }
+      const result = {
+        command,
+        change,
+        diff: set.proposals[0]?.diff ?? "",
+        newIssues: set.newIssues,
+        errors,
+        written,
+        writeError,
+      } as const;
+      console.log(
+        format === "json"
+          ? JSON.stringify(linkChangeToJson(result), null, 2)
+          : formatLinkChange(result, values.write ?? false),
       );
       return errors || writeError !== null ? 1 : 0;
     }

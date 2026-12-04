@@ -144,7 +144,7 @@ function target(bundle: Bundle, value: string, from: string): string | null {
 
 // editFrontmatter, checked: the keys read back as set and unset, or null.
 // A list broken by a comment at column 0, for one, is not edited safely.
-function edit(
+export function edit(
   before: string,
   set: Record<string, unknown>,
   unset: string[] = [],
@@ -200,7 +200,7 @@ function withModifiedFirst(
   return out;
 }
 
-function same(written: unknown, value: string[]): unknown {
+export function same(written: unknown, value: string[]): unknown {
   // A single value stays a scalar if it was written as one, or is new.
   const scalar =
     written === undefined || written === null || typeof written === "string";

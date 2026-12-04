@@ -245,6 +245,10 @@ adaptrace supersede decisions/adr-0001-sendgrid.md decisions/adr-0002-ses.md
 # 手で修正した文書に、修正したことを記録する（言い回しだけなら --verified。--write で書き込む）
 adaptrace stamp decisions/adr-0002-ses.md --by human:sato
 
+# 依存関係を変える。新しい依存先には見直しの依頼を書き、見直したら依頼を済ませる（--write で書き込む）
+adaptrace link tasks/sender.md --add depends_on=/decisions/adr-0002-ses.md --by human:sato
+adaptrace settle tasks/sender.md --by human:sato
+
 # 議事録から、決定事項・タスク・リスクの下書きを作る（--write で新しいファイルだけを作る）
 adaptrace extract meetings/2026-10-01-kickoff.md --llm "claude -p"
 

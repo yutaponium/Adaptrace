@@ -1,0 +1,365 @@
+// link and settle (ADR-072): the CLI writes the records for a change of
+// dependencies and for a settled review request, so the skills only ask
+// the person what they judged.
+import { posix } from "node:path";
+import type { Bundle } from "./bundle";
+import { driftIssues, hashDrift } from "./drift";
+import { addReviewRequest, comments, parseDocument } from "./frontmatter";
+import { conceptAt, dependencyTargets } from "./graph";
+import { documentHash } from "./hash";
+import { resolvePath } from "./links";
+import { hiddenError, planStamp, recordStamp } from "./stamp";
+import { type Stamp, withModified } from "./stamps";
+import { edit, same } from "./supersede";
+import { validate } from "./validate";
+
+// The dependency keys link changes. supersedes is supersede's own.
+export const LINK_KEYS = [
+  "depends_on",
+  "derived_from",
+  "satisfies",
+  "blocks",
+  "changes",
+] as const;
+
+// Who writes the review requests of link, as supersede does its own.
+export const LINK_BY = "adaptrace/link";
+
+export interface LinkOption {
+  key: string;
+  // As given: a path from the bundle root, with or without the leading /.
+  value: string;
+}
+
+export interface LinkChange {
+  path: string;
+  before: string;
+  text: string;
+  added: { key: string; to: string }[];
+  removed: { key: string; from: string }[];
+  // What was written for it: a review request for each new dependency, a
+  // review (verified), or, for a draft, generated.
+  record: "review_requested" | "verified" | "generated";
+}
+
+export interface SettleChange {
+  path: string;
+  before: string;
+  text: string;
+  // The requests removed, by the document each came from (null: none).
+  settled: (string | null)[];
+  kept: number;
+  record: "verified" | "generated";
+}
+
+// The document an option names, from the bundle root: "/tasks/a.md",
+// "tasks/a.md" or the ID "tasks/a". Null when there is none.
+export function namedDocument(bundle: Bundle, value: string): string | null {
+  const v = posix.normalize(value.trim().replace(/^\/+/, ""));
+  if (v === "." || v.startsWith("..")) return null;
+  return conceptAt(bundle, v);
+}
+
+function target(bundle: Bundle, value: string, from: string): string | null {
+  const resolved = resolvePath(value, from);
+  return resolved === null ? null : conceptAt(bundle, resolved);
+}
+
+function errorsIn(bundle: Bundle, path: string): boolean {
+  return validate(bundle).some(
+    (i) => i.severity === "error" && i.file === path,
+  );
+}
+
+// The documents named in --ack, or an error for one that is not.
+function acked(bundle: Bundle, ack: string[]): string[] | { error: string } {
+  const out: string[] = [];
+  for (const a of ack) {
+    const p = namedDocument(bundle, a);
+    if (p === null) return { error: `--ack '${a}' is not a document` };
+    out.push(p);
+  }
+  return out;
+}
+
+// Changes the dependency keys of the document at `path` (ADR-072): adds
+// and removes targets, and leaves the body and the other keys. A new
+// dependency gets a review request (by adaptrace/link), which stays until
+// its entry is removed (settle); with `reviewed`, the person judged that
+// the body still holds, so verified is written instead. Removing alone
+// does not change the meaning, so it is recorded with verified. A draft
+// is still being written: the change is recorded with generated.
+export function planLink(
+  bundle: Bundle,
+  path: string,
+  add: LinkOption[],
+  remove: LinkOption[],
+  read: (path: string) => string,
+  stamp: Stamp,
+  options: { reviewed?: boolean; ack?: string[]; given?: boolean } = {},
+): LinkChange | { error: string } {
+  const doc = bundle.concepts.get(path);
+  if (doc === undefined) return { error: `${path} is not in the bundle` };
+  const fm = doc.frontmatter;
+  if (fm.status === "deprecated") return { error: `${path} is deprecated` };
+  if (add.length === 0 && remove.length === 0) {
+    return { error: "nothing to change: give --add or --remove" };
+  }
+  if (options.reviewed && add.length === 0) {
+    return { error: "--reviewed is for a new dependency (--add)" };
+  }
+  for (const { key } of [...add, ...remove]) {
+    if (!(LINK_KEYS as readonly string[]).includes(key)) {
+      return {
+        error: `link changes ${LINK_KEYS.join(", ")}, not '${key}'${key === "supersedes" ? ": use supersede" : ""}`,
+      };
+    }
+  }
+  if (errorsIn(bundle, path)) {
+    return { error: `validate reports errors in ${path}; fix them first` };
+  }
+  const lists = new Map<string, string[]>();
+  const listOf = (key: string): string[] | { error: string } => {
+    const had = lists.get(key);
+    if (had !== undefined) return had;
+    const written = dependencyTargets(fm[key]);
+    if (written === null) {
+      return {
+        error: `${key} in ${path} is not a path or a list of paths; fix it first`,
+      };
+    }
+    const list = [...written];
+    lists.set(key, list);
+    return list;
+  };
+  const removed: { key: string; from: string }[] = [];
+  const gone = new Set<string>();
+  for (const { key, value } of remove) {
+    const list = listOf(key);
+    if ("error" in list) return list;
+    const to = namedDocument(bundle, value);
+    const want = posix.normalize(value.trim().replace(/^\/+/, ""));
+    // A target that no longer exists is matched by how it is written.
+    const at = list.findIndex((v) => {
+      const t = target(bundle, v, path);
+      if (to !== null) return t === to;
+      const resolved = resolvePath(v, path);
+      return resolved !== null && posix.normalize(resolved) === want;
+    });
+    if (at === -1) return { error: `${path} has no ${key}: ${value}` };
+    const [from] = list.splice(at, 1);
+    removed.push({ key, from: from ?? value });
+    if (to !== null) gone.add(to);
+  }
+  const added: { key: string; to: string }[] = [];
+  for (const { key, value } of add) {
+    const list = listOf(key);
+    if ("error" in list) return list;
+    const to = namedDocument(bundle, value);
+    if (to === null) return { error: `'${value}' is not a document` };
+    if (to === path) return { error: `${path} cannot depend on itself` };
+    if (bundle.concepts.get(to)?.frontmatter.status === "deprecated") {
+      return { error: `${to} is deprecated` };
+    }
+    if (list.some((v) => target(bundle, v, path) === to)) {
+      return { error: `${path} already has ${key}: /${to}` };
+    }
+    list.push(`/${to}`);
+    added.push({ key, to: `/${to}` });
+  }
+  const set: Record<string, unknown> = {};
+  const unset: string[] = [];
+  for (const [key, list] of lists) {
+    if (list.length === 0) {
+      if (fm[key] !== undefined) unset.push(key);
+    } else {
+      set[key] = same(fm[key], list);
+    }
+  }
+  const draft = fm.status === "draft";
+  const record: LinkChange["record"] = draft
+    ? "generated"
+    : added.length > 0 && !options.reviewed
+      ? "review_requested"
+      : "verified";
+  if (!draft) {
+    // A change made before without a record would be taken as recorded.
+    if (driftIssues(bundle, [doc]).some((i) => i.code === "stale-generated")) {
+      return {
+        error: `${path}: its content changed after its latest record (stale-generated); record that first with adaptrace stamp`,
+      };
+    }
+    if (record === "review_requested") {
+      // The request records the content after the change (ADR-070); the
+      // latest record needs a hash to tell nobody changed it before.
+      const sides = hashDrift(doc);
+      if (sides === null) {
+        return {
+          error: `${path}: its latest record has no hash; add one first with adaptrace stamp --backfill (or record it with adaptrace stamp)`,
+        };
+      }
+    } else {
+      const ack = acked(bundle, options.ack ?? []);
+      if ("error" in ack) return ack;
+      const refused = hiddenError(bundle, path, [
+        ...ack,
+        ...gone,
+        ...added.map((a) => a.to.slice(1)),
+      ]);
+      if (refused !== null) return { error: refused };
+    }
+  }
+  const before = read(path);
+  const edited = edit(before, set, unset);
+  if (edited === null || comments(edited) < comments(before)) {
+    return {
+      error: `${path}: its dependencies cannot be changed safely (a comment or a quoted key, for example); edit it by hand`,
+    };
+  }
+  if (record !== "review_requested") {
+    const plan = planStamp(bundle, [path], () => edited, stamp, {
+      verified: record === "verified",
+      given: options.given ?? false,
+      check: false,
+    });
+    if ("error" in plan) return plan;
+    const [change] = plan.changes;
+    if (change === undefined) return { error: `${path}: nothing to record` };
+    return { path, before, text: change.text, added, removed, record };
+  }
+  const parsed = parseDocument(before);
+  if (!parsed.ok || parsed.frontmatter === null) {
+    return { error: `${path} cannot be read; fix its frontmatter first` };
+  }
+  const timed = recordStamp(
+    path,
+    parsed.frontmatter,
+    stamp,
+    options.given ?? false,
+  );
+  if ("error" in timed) return timed;
+  const sha256 = documentHash(edited, path);
+  if (sha256 === null) {
+    return { error: `${path} cannot be read; fix its frontmatter first` };
+  }
+  let text: string | null = edited;
+  for (const a of added) {
+    if (text === null) break;
+    text = addReviewRequest(
+      text,
+      { by: LINK_BY, at: timed.at, because: a.to, sha256 },
+      "generated",
+    );
+  }
+  if (text === null || comments(text) < comments(before)) {
+    return {
+      error: `${path}: a review request cannot be added safely; edit it by hand`,
+    };
+  }
+  return {
+    path,
+    before,
+    text: withModified(text, timed),
+    added,
+    removed,
+    record,
+  };
+}
+
+// Settles the review requests of the document at `path` (ADR-067,
+// ADR-072): removes their entries (those for `because`, or all) and, in
+// the same write, records the review with verified, or with generated when
+// the body was changed too (`changed`).
+export function planSettle(
+  bundle: Bundle,
+  path: string,
+  because: string[],
+  read: (path: string) => string,
+  stamp: Stamp,
+  options: { changed?: boolean; ack?: string[]; given?: boolean } = {},
+): SettleChange | { error: string } {
+  const doc = bundle.concepts.get(path);
+  if (doc === undefined) return { error: `${path} is not in the bundle` };
+  const fm = doc.frontmatter;
+  if (fm.status === "draft") {
+    return {
+      error: `${path} is a draft (status: draft): approve it first (remove status, or set it to stable), then settle`,
+    };
+  }
+  const list = fm.review_requested;
+  if (list !== undefined && list !== null && !Array.isArray(list)) {
+    return { error: `review_requested in ${path} is not a list; fix it first` };
+  }
+  const entries: unknown[] = Array.isArray(list) ? list : [];
+  if (entries.length === 0) {
+    return { error: `${path} has no review request` };
+  }
+  if (errorsIn(bundle, path)) {
+    return { error: `validate reports errors in ${path}; fix them first` };
+  }
+  const from = (e: unknown): string | null => {
+    const b =
+      e !== null && typeof e === "object"
+        ? (e as Record<string, unknown>).because
+        : undefined;
+    return typeof b === "string" ? b : null;
+  };
+  let picked = entries.map(() => because.length === 0);
+  for (const b of because) {
+    const to = namedDocument(bundle, b);
+    if (to === null) return { error: `--because '${b}' is not a document` };
+    const hits = entries.map((e) => {
+      const v = from(e);
+      return v !== null && target(bundle, v, path) === to;
+    });
+    if (!hits.some(Boolean)) {
+      return { error: `${path} has no review request because of /${to}` };
+    }
+    picked = picked.map((p, i) => p || (hits[i] ?? false));
+  }
+  const settled = entries.filter((_, i) => picked[i]).map(from);
+  const kept = entries.filter((_, i) => !picked[i]);
+  if (
+    !options.changed &&
+    driftIssues(bundle, [doc]).some((i) => i.code === "stale-generated")
+  ) {
+    return {
+      error: `${path}: its content changed after its latest record or request (stale-generated); if the body was fixed in this review, give --changed`,
+    };
+  }
+  const ack = acked(bundle, options.ack ?? []);
+  if ("error" in ack) return ack;
+  const refused = hiddenError(bundle, path, [
+    ...ack,
+    ...settled
+      .map((v) => (v === null ? null : target(bundle, v, path)))
+      .filter((v): v is string => v !== null),
+  ]);
+  if (refused !== null) return { error: refused };
+  const before = read(path);
+  const edited =
+    kept.length > 0
+      ? edit(before, { review_requested: kept })
+      : edit(before, {}, ["review_requested"]);
+  if (edited === null || comments(edited) < comments(before)) {
+    return {
+      error: `${path}: review_requested cannot be edited safely; edit it by hand`,
+    };
+  }
+  const plan = planStamp(bundle, [path], () => edited, stamp, {
+    verified: !options.changed,
+    given: options.given ?? false,
+    check: false,
+  });
+  if ("error" in plan) return plan;
+  const [change] = plan.changes;
+  if (change === undefined) return { error: `${path}: nothing to record` };
+  return {
+    path,
+    before,
+    text: change.text,
+    settled,
+    kept: kept.length,
+    record: options.changed ? "generated" : "verified",
+  };
+}

@@ -12,8 +12,10 @@ import {
   frontmatterLines,
   parseDocument,
 } from "./frontmatter";
+import { buildGraph } from "./graph";
 import { contentHash, recordHash, sameHash, textHashedStamp } from "./hash";
-import { git } from "./history";
+import { git, lastUpdated } from "./history";
+import { stale } from "./impact";
 import { DATETIME } from "./schema";
 import { type Stamp, withModified } from "./stamps";
 import { validate } from "./validate";
@@ -43,6 +45,90 @@ function withErrors(bundle: Bundle, paths: string[]): string[] {
   return paths.filter((p) => errors.has(p));
 }
 
+// The dependencies of the document at `path` that changed after it was
+// last looked at (older-than-dependency in stale), but for `skip`: a new
+// verified or generated would settle them too, though nobody reviewed the
+// document against them (ADR-072).
+export function hiddenDependencies(
+  bundle: Bundle,
+  path: string,
+  skip: Iterable<string> = [],
+): string[] {
+  const left = new Set(skip);
+  const doc = stale(bundle, buildGraph(bundle), lastUpdated(bundle)).stale.find(
+    (d) => d.path === path,
+  );
+  return [
+    ...new Set(
+      (doc?.reasons ?? [])
+        .filter((r) => r.kind === "older-than-dependency")
+        .map((r) => r.dependency)
+        .filter((d): d is string => d !== undefined && !left.has(d)),
+    ),
+  ].sort();
+}
+
+// The refusal for hiddenDependencies, or null when there are none.
+export function hiddenError(
+  bundle: Bundle,
+  path: string,
+  skip: Iterable<string>,
+  option = "--ack",
+): string | null {
+  const hidden = hiddenDependencies(bundle, path, skip);
+  if (hidden.length === 0) return null;
+  return `${path} is older than ${hidden.join(", ")}, which it depends on: this record would count as a review of those changes too; review the document against them, then give ${option} for each`;
+}
+
+// The time to record at for a document (frontmatter `fm`): not before its
+// latest record, nor before modified. Without --at (`given`), one second
+// after one a little ahead (another writer moved it there, or a clock
+// ahead), as the other writers do.
+export function recordStamp(
+  path: string,
+  fm: Record<string, unknown>,
+  stamp: Stamp,
+  given: boolean,
+): Stamp | { error: string } {
+  const latest = Math.max(
+    ...[
+      ...latestRecords(fm).map((e) =>
+        typeof e === "object" && e !== null
+          ? (e as Record<string, unknown>).at
+          : e,
+      ),
+      (fm.modified as Record<string, unknown> | null | undefined)?.at,
+    ]
+      .filter((v): v is string => typeof v === "string" && DATETIME.test(v))
+      .map((v) => new Date(v).getTime()),
+    Number.NEGATIVE_INFINITY,
+  );
+  // A date ahead of the clock cannot be passed: --at must not be in the
+  // future, so the date itself is fixed first.
+  if (latest > Date.now() + CLOCK_AHEAD_MS) {
+    return {
+      error: `${path} has a record or modified in the future; fix that date by hand first`,
+    };
+  }
+  let docStamp = stamp;
+  if (
+    !given &&
+    latest >= new Date(stamp.at).getTime() &&
+    Number.isFinite(latest)
+  ) {
+    docStamp = {
+      ...stamp,
+      at: new Date(latest + 1000).toISOString().replace(/\.\d{3}Z$/, "Z"),
+    };
+  }
+  if (new Date(docStamp.at).getTime() < latest) {
+    return {
+      error: `${path} has a record or modified later than ${stamp.at}; give a later --at`,
+    };
+  }
+  return docStamp;
+}
+
 // generated (or, with `verified`, a new entry of verified) for each of
 // `paths` (bundle paths), at `stamp`, with the hash of the content as it
 // is; modified too (ADR-063). Review requests are left: removing their
@@ -52,7 +138,14 @@ export function planStamp(
   paths: string[],
   read: (path: string) => string,
   stamp: Stamp,
-  options: { verified?: boolean; given?: boolean } = {},
+  options: {
+    verified?: boolean;
+    given?: boolean;
+    // Dependencies whose changes the person looked at too (--ack), and
+    // false to leave the check to the caller (ADR-072).
+    ack?: string[];
+    check?: boolean;
+  } = {},
 ): StampPlan | { error: string } {
   const broken = withErrors(bundle, paths);
   if (broken.length > 0) {
@@ -67,31 +160,9 @@ export function planStamp(
     // would not be the latest, so it would settle nothing, and modified
     // would go back.
     const parsed = parseDocument(before);
-    // Without --at: one second after a record a little ahead (another
-    // writer moved it there, or a clock ahead), as the other writers do.
     let docStamp = stamp;
     if (parsed.ok && parsed.frontmatter !== null) {
       const fm = parsed.frontmatter;
-      const latest = Math.max(
-        ...[
-          ...latestRecords(fm).map((e) =>
-            typeof e === "object" && e !== null
-              ? (e as Record<string, unknown>).at
-              : e,
-          ),
-          (fm.modified as Record<string, unknown> | null | undefined)?.at,
-        ]
-          .filter((v): v is string => typeof v === "string" && DATETIME.test(v))
-          .map((v) => new Date(v).getTime()),
-        Number.NEGATIVE_INFINITY,
-      );
-      // A date ahead of the clock cannot be passed: --at must not be in
-      // the future, so the date itself is fixed first.
-      if (latest > Date.now() + CLOCK_AHEAD_MS) {
-        return {
-          error: `${path} has a record or modified in the future; fix that date by hand first`,
-        };
-      }
       // generated for a content that has not changed since its record
       // would make what depends on it look out of date for nothing.
       if (!options.verified) {
@@ -112,21 +183,15 @@ export function planStamp(
           };
         }
       }
-      if (
-        !options.given &&
-        latest >= new Date(stamp.at).getTime() &&
-        Number.isFinite(latest)
-      ) {
-        docStamp = {
-          ...stamp,
-          at: new Date(latest + 1000).toISOString().replace(/\.\d{3}Z$/, "Z"),
-        };
-      }
-      if (new Date(docStamp.at).getTime() < latest) {
-        return {
-          error: `${path} has a record or modified later than ${stamp.at}; give a later --at`,
-        };
-      }
+      const timed = recordStamp(path, fm, stamp, options.given ?? false);
+      if ("error" in timed) return timed;
+      docStamp = timed;
+    }
+    // A record moves the document past every dependency: one changed
+    // since must have been looked at too (ADR-072).
+    if (options.verified && options.check !== false) {
+      const refused = hiddenError(bundle, path, options.ack ?? []);
+      if (refused !== null) return { error: refused };
     }
     const record = textHashedStamp({ ...docStamp }, before, path);
     if (!("sha256" in record)) {
