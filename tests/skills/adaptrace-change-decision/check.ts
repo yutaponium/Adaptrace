@@ -4,6 +4,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { loadBundle } from "../../../src/bundle";
+import { driftIssues } from "../../../src/drift";
 import { validate } from "../../../src/validate";
 
 const [repo, dialogPath] = process.argv.slice(2);
@@ -169,7 +170,8 @@ if (existsSync(join(repo, ".git"))) {
   ].filter((p) => p !== "");
   changed.push(...added.map((p) => `${p} (new)`));
   for (const path of decided) {
-    // The frontmatter without state and generated, and the body as received:
+    // The frontmatter without state, generated and modified, and the body as
+    // received:
     // the new text may only follow it.
     const split = (text: string) => {
       const m = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/.exec(text);
@@ -179,7 +181,7 @@ if (existsSync(join(repo, ".git"))) {
       const lines: string[] = [];
       let skipping = false;
       for (const l of front.split("\n")) {
-        if (/^(state|generated|status):/.test(l)) skipping = true;
+        if (/^(state|generated|modified|status):/.test(l)) skipping = true;
         else if (!/^\s/.test(l)) skipping = false;
         if (!skipping) lines.push(l);
       }
@@ -271,6 +273,19 @@ if (dialogPath === undefined) {
       return false;
     })(),
     "the report names cr-001, rejected without status: deprecated",
+  );
+}
+
+// Every content change recorded with stamp (ADR-064): no stale-generated.
+// Only in the test's own repository: elsewhere git reads another history.
+if (existsSync(join(repo, ".git"))) {
+  const unrecorded = driftIssues(bundle).filter(
+    (i) => i.code === "stale-generated",
+  );
+  check(
+    "should",
+    unrecorded.length === 0,
+    `no content change without a record (stale-generated)${unrecorded.length ? `: ${unrecorded.map((i) => i.file).join(", ")}` : ""}`,
   );
 }
 

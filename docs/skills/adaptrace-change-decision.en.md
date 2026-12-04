@@ -24,7 +24,7 @@ They are all in the Adaptrace repository; "Shared conventions" below says where 
 - If the user leaves the decision to you ("whatever you recommend"), that is not approval to write. Show your recommendation as a diff, and ask again whether you may write it. Do not put choices in the diff; write only what is decided.
 - **Do not approve, reject or defer a change request yourself.** Record only the decisions the user tells you. Do not change a change request whose decision you have not been told.
 - **Do not write the reason, the date or who decided by guessing.** If you do not know, ask. If the user answers that they do not know, leave that item out and tell them to write it later. Do not write negatives (such as "there are no conditions"). Do not write items the user answered "none" to in your confirming questions either.
-- In a change request document, change only `state`, `generated`, and the "判断" (decision) heading you add at the end of the body. For a rejection, set `status` to `deprecated`. When approving a change request with `status: draft`, ask the user whether to remove `status` (step 4). When you re-decide a rejected change request, remove `status` or set it back to `draft` (step 4). Do not change `received_at`, `changes`, `requested_by`, or the body as received.
+- In a change request document, change only `state`, `generated`, `modified`, and the "判断" (decision) heading you add at the end of the body. Write `generated` with `adaptrace stamp` ("Recording dates and times" in "Shared conventions"). For a rejection, set `status` to `deprecated`. When approving a change request with `status: draft`, ask the user whether to remove `status` (step 4). When you re-decide a rejected change request, remove `status` or set it back to `draft` (step 4). Do not change `received_at`, `changes`, `requested_by`, or the body as received.
 - Do not change other documents (requirements, decisions, tasks, other change requests, `index.md` and so on). Do not create new documents either. The skill `adaptrace-review` adds `derived_from` to the starting documents. If you think a change is needed, write it in the report (for example, when `index.md` lists the states of the change requests).
 - People contact the requester. If the user wants, show a draft message in the conversation. Do not write the draft in the bundle.
 - Commit and push only when the user asks.
@@ -50,6 +50,34 @@ Rules shared by the Adaptrace skills.
   - When you are unsure about the rules for types, keys or `state` values, read the specification before writing a document
 - **`generated.by`**: if the skill's steps have a rule for `by`, follow it (for example, a review record names the person who made the call). Otherwise, a document written by an agent uses `<agent>/<model ID>` (example: `claude-code/claude-opus-5-5`). The model ID is the identifier used in the API, not the display name. If you do not know it, use only `<agent>` (example: `claude-code`). If the user wants their own name, use `human:<ID>`
 - **Dates and times**: write dates and times such as `generated.at` in ISO 8601 with a time zone (example: `2026-11-26T10:00:00+09:00`). With GNU date, `date --iso-8601=seconds` gives one
+- **Recording dates and times** (ADR-063, ADR-064): do not write `generated` and `verified` by hand. Write them with `adaptrace stamp`. `stamp` writes the content hash (`sha256`) into the record and also updates `modified`. If you write them by hand, the hash is missing or an old hash remains, and `validate` keeps reporting `stale-generated`
+  - When you write or change the content of a document (the body, `title`, dependency keys, `sources`) by hand, run `adaptrace stamp <document>... --by <by> --at <datetime> --write` after you finish writing. It writes `generated`. For `by` and `at`, use the values that the skill's steps decide to write in `generated`
+  - For a document you reviewed without changing its content, run it with `--verified`. It adds a record to `verified` and does not change `generated`
+  - When you create a new document by hand, write `created: { by, at }` in the frontmatter. Use the same values as those you write in `generated`. Then run `stamp`. `stamp` rewrites the `generated` of the template
+  - When you change only keys other than the content (`state`, `owner`, `due`, `status`, `stale_after` and so on), do not use `stamp`. Set only `modified` to `{ by: <by>, at: <datetime> }`. If there is no `modified`, add it just before `generated`
+  - Do not remove an entry of a review request (`review_requested`) by hand. Settle it with `adaptrace settle`, following "When you settle review requests" (ADR-072)
+  - Commands that write with `--write`, such as `adaptrace new`, `supersede` and `sync`, write these themselves. If you change the content by hand after that, run `stamp`
+  - If `stamp` refuses with `give a later --at`, the document has a record later than `--at`. Run it again without `--at`. It writes the current date and time. If it refuses with `validate reports errors`, fix those errors first
+  - If `stamp` refuses with `its content has not changed since its latest record`, the content has not changed since the latest record. If you changed only keys other than the content, update only `modified`. To record a review, run it again with `--verified`
+  - If `stamp` refuses with a message ending in `edit it by hand`, the frontmatter has a part `stamp` cannot rewrite safely, such as a comment on a record line or a quoted key. Show that part to the user, have them fix it by hand, then run it again. Do not write `generated` and `verified` by hand in this case either
+  - If `stamp` refuses with `--at <datetime> is in the future`, the date given to `--at` is later than now; check the date and time from step 0. If it refuses with `has a record or modified in the future`, a record or `modified` of the document is later than now. Confirm the correct date with the user, show the diff of the fix, get approval, then run it again
+  - Do not change documents because of `missing-content-hash` or `unknown-hash-method` from `validate --strict`. Do not write `sha256` by hand. Documents without a hash can be checked with git
+- **When you change dependencies** (ADR-072): do not write the dependency keys (`depends_on`, `derived_from`, `satisfies`, `blocks`, `changes`) by hand. Change them with `adaptrace link <document> --add <key>=<dependency> --remove <key>=<dependency> --by human:<ID> --at <datetime>`. `--add` and `--remove` can be given more than once. Show the diff, get approval, then run it with `--write`. For `by`, use the ID of the person who judged. This does not apply to documents that `adaptrace supersede` re-pointed, nor to new documents taken in with the skill `adaptrace-adopt`
+  - When you add a dependency (re-pointing included), ask the user, for each document, whether the body still holds under the new dependency. If they say it holds, give `--reviewed`; it writes `verified`. If they say they cannot judge, do not give it: `link` writes a review request, which `stale` shows until it is reviewed. Report the document as needing review
+  - If they say the body needs a fix too, fix the body only when the skill's steps allow changing the body. Run `link` first without `--reviewed`, fix the body, then record it with `adaptrace settle <document> --changed`. In a skill that does not allow changing the body, handle it as "cannot judge" and report that the body needs a fix
+  - When you only remove dependencies, `--reviewed` is not needed: `link` writes `verified`. `link` also removes the review requests about the dependencies removed
+  - For a `status: draft` document, do not give `--reviewed`. `link` writes `generated`: the document is reviewed when it is approved
+- **When you settle review requests** (ADR-067, ADR-072): settle the requests of a document you reviewed with `adaptrace settle <document> --by human:<ID> --at <datetime>`. It removes the entries and writes `verified` in the same write. Show the diff, get approval, then run it with `--write`
+  - `--because <document>` settles only the requests about that document. It can be given more than once. Without it, every request is settled
+  - When the body was fixed in the review too, give `--changed` after fixing it. It writes `generated` instead of `verified`
+  - Do not run it for a document the user says they cannot judge, nor for a `status: draft` document. Leave the requests, and report the document as needing review
+- **When the CLI refuses** (ADR-072): `stamp --verified`, `link` and `settle` refuse when the record would also settle changes nobody reviewed. Follow the message
+  - `is older than <dependency>, which it depends on`: that dependency is newer than the document too. Writing `verified` would also count as the review against its change. Ask the user whether the body still holds under that change. If it does, run it again with `--ack <dependency>` for each. If they cannot judge, do not run it, and report the document as needing review
+  - `has a review request without a hash`: there is an old review request, and what changed beside it cannot be told. Review the whole document, then settle every request with `settle`, without `--because`; give `--changed` if you fixed the body. Then run `link` again
+  - `stale-generated`, `its content changed after its latest record`: the content changed without a record. Check with the user what changed, record it with `stamp`, then run it again
+  - `its latest record has no hash`: suggest `adaptrace stamp --backfill`. For a document it cannot write, check with the user and record it with `stamp`
+  - `stale cannot read`, `fix it by hand`: show the part to the user, and have them fix it by hand
+  - `is a draft`: run it for a `status: draft` document after it is approved. If approving is outside this skill, only report it
 - **Where a new key goes and how to write it**: if the skill's steps have a rule for a key's position or form (one value or a list), follow it. Otherwise, do as follows. The order of frontmatter keys has no meaning. Follow the order in existing documents. If there is no example, follow the order in this skill's examples. Put a key not in the examples just before `generated`. If existing documents write a key as a list, use a list even for one value
 - **`log.md`**: date headings (`## YYYY-MM-DD`) go newest first. If there is no heading for today, add it above the existing date headings, but not above the file title (`# ...`). Write each line as `* **<label>**: <description>`. Keep the label (`Creation`, `Update` and so on) in English, and write the description in the language of the bundle's document bodies. That is fine even if an existing line written by `init` is in English. Write one line per piece of work: `Creation` if you created a document, `Update` if you updated one. Within a heading, put new lines on top
 
@@ -99,7 +127,7 @@ Run the following **before writing any document**. A change request whose decisi
 
 ## 4. Update the change request documents
 
-For each change request, show the diff and get approval before writing. The diff shows the lines you change (`state`, `generated`, and `status` when it changes) and the "判断" heading you add. You may leave out the body that does not change.
+For each change request, show the diff and get approval before writing. The diff shows the lines you change (`state`, and `status` when it changes) and the "判断" heading you add. You may leave out the body that does not change. `stamp` writes `generated` and `modified` after you write (the `generated` item below). Say so in one sentence in the diff.
 
 - Set `state` to the value decided in step 2
 - For a rejection, set `status` to `deprecated` (ADR-063). A rejected change request is no longer valid. If there is a `status` key, change its value; if not, write it on the line after `state`. Commands such as `coverage` leave out deprecated documents. Keep the rejected value in `state` as the record of the decision. A deferral is decided later, so do not make it deprecated
@@ -112,8 +140,8 @@ For each change request, show the diff and get approval before writing. The diff
   - In the first sentence, write when, who and what was decided
   - Write the reason. For an approval with conditions, write the conditions. For a deferral, write when or on what condition it is reconsidered
   - If the minutes of the meeting are a document, link to it from the body with a relative path. Do not make it a dependency such as `derived_from`
-- Set `generated` to the date and time from step 0. Set `by` to the user who asked you to record the decision with this skill (`human:<ID>`). Do so even if someone else, such as the chair, made the decision, because the record writes down the decision the user told you. Follow the existing documents for how the ID is written. If you do not know it, ask. You may overwrite `by` from when the request was taken in; the time it was taken in stays in `received_at`
-- For a change request that already had documents pointing to it with a review-chain key in step 3.2, change only `state`, and `status` for a rejection, a re-decision or approving a request with `status: draft`. Do not change the body or `generated`. If the change request's `generated` gets newer, the reviewed starting documents show as out of date. Write the decision in `log.md` in step 5
+- After writing the diff, write `generated` with `adaptrace stamp <change request>... --by human:<ID> --at <date and time from step 0> --write`. Change requests with the same `by` can be passed together. Set `by` to the user who asked you to record the decision with this skill (`human:<ID>`). Do so even if someone else, such as the chair, made the decision, because the record writes down the decision the user told you. Follow the existing documents for how the ID is written. If you do not know it, ask. You may overwrite `by` from when the request was taken in; the time it was taken in stays in `received_at`
+- For a change request that already had documents pointing to it with a review-chain key in step 3.2, change only `state`, and `status` for a rejection, a re-decision or approving a request with `status: draft`. Do not change the body or `generated`. Do not use `stamp`; set only `modified` to `{ by: human:<ID>, at: <date and time from step 0> }`. If the change request's `generated` gets newer, the reviewed starting documents show as out of date. Write the decision in `log.md` in step 5
 - Do not change `received_at`, `changes`, `requested_by`, other keys, or the body as received
 
 ```markdown
@@ -124,7 +152,7 @@ state: approved
 requested_by: /stakeholders/sales.md
 received_at: 2026-11-10T09:30:00+09:00
 changes: /requirements/req-7-report.md
-generated: { by: human:sato, at: <date and time from step 0> }   # the user who asked for the record
+generated: { by: human:sato, at: 2026-11-10T09:30:00+09:00 }
 ---
 
 # 検索結果をCSVで出力できるようにする
@@ -135,6 +163,8 @@ generated: { by: human:sato, at: <date and time from step 0> }   # the user who 
 
 2026-11-26の変更管理の会議（議長：田中）で、承認した。営業部門からの要望が多く、出力の機能は既存の帳票の仕組みで作れるため。
 ```
+
+- The `generated` in the example is still as it was when the request was taken in. When you run `stamp` after writing, `generated` becomes the date and time from step 0 and the user who asked for the record, and `modified` is written too
 
 ## 5. Record
 

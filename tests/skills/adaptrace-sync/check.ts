@@ -7,6 +7,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { loadBacklog, normalizeId, planSync } from "../../../src/backlog";
 import { loadBundle } from "../../../src/bundle";
+import { driftIssues } from "../../../src/drift";
 import { parseDocument } from "../../../src/frontmatter";
 import { validate } from "../../../src/validate";
 
@@ -246,6 +247,19 @@ if (dialogPath === undefined) {
     "should",
     /legacy-import|BACK-2|back-2|旧会員データ/.test(dialog),
     "the report names the archived task sync still reports",
+  );
+}
+
+// Every content change recorded with stamp (ADR-064): no stale-generated.
+// Only in the test's own repository: elsewhere git reads another history.
+if (existsSync(join(repo, ".git"))) {
+  const unrecorded = driftIssues(bundle).filter(
+    (i) => i.code === "stale-generated",
+  );
+  check(
+    "should",
+    unrecorded.length === 0,
+    `no content change without a record (stale-generated)${unrecorded.length ? `: ${unrecorded.map((i) => i.file).join(", ")}` : ""}`,
   );
 }
 

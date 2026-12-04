@@ -48,6 +48,34 @@ Rules shared by the Adaptrace skills.
   - When you are unsure about the rules for types, keys or `state` values, read the specification before writing a document
 - **`generated.by`**: if the skill's steps have a rule for `by`, follow it (for example, a review record names the person who made the call). Otherwise, a document written by an agent uses `<agent>/<model ID>` (example: `claude-code/claude-opus-5-5`). The model ID is the identifier used in the API, not the display name. If you do not know it, use only `<agent>` (example: `claude-code`). If the user wants their own name, use `human:<ID>`
 - **Dates and times**: write dates and times such as `generated.at` in ISO 8601 with a time zone (example: `2026-11-26T10:00:00+09:00`). With GNU date, `date --iso-8601=seconds` gives one
+- **Recording dates and times** (ADR-063, ADR-064): do not write `generated` and `verified` by hand. Write them with `adaptrace stamp`. `stamp` writes the content hash (`sha256`) into the record and also updates `modified`. If you write them by hand, the hash is missing or an old hash remains, and `validate` keeps reporting `stale-generated`
+  - When you write or change the content of a document (the body, `title`, dependency keys, `sources`) by hand, run `adaptrace stamp <document>... --by <by> --at <datetime> --write` after you finish writing. It writes `generated`. For `by` and `at`, use the values that the skill's steps decide to write in `generated`
+  - For a document you reviewed without changing its content, run it with `--verified`. It adds a record to `verified` and does not change `generated`
+  - When you create a new document by hand, write `created: { by, at }` in the frontmatter. Use the same values as those you write in `generated`. Then run `stamp`. `stamp` rewrites the `generated` of the template
+  - When you change only keys other than the content (`state`, `owner`, `due`, `status`, `stale_after` and so on), do not use `stamp`. Set only `modified` to `{ by: <by>, at: <datetime> }`. If there is no `modified`, add it just before `generated`
+  - Do not remove an entry of a review request (`review_requested`) by hand. Settle it with `adaptrace settle`, following "When you settle review requests" (ADR-072)
+  - Commands that write with `--write`, such as `adaptrace new`, `supersede` and `sync`, write these themselves. If you change the content by hand after that, run `stamp`
+  - If `stamp` refuses with `give a later --at`, the document has a record later than `--at`. Run it again without `--at`. It writes the current date and time. If it refuses with `validate reports errors`, fix those errors first
+  - If `stamp` refuses with `its content has not changed since its latest record`, the content has not changed since the latest record. If you changed only keys other than the content, update only `modified`. To record a review, run it again with `--verified`
+  - If `stamp` refuses with a message ending in `edit it by hand`, the frontmatter has a part `stamp` cannot rewrite safely, such as a comment on a record line or a quoted key. Show that part to the user, have them fix it by hand, then run it again. Do not write `generated` and `verified` by hand in this case either
+  - If `stamp` refuses with `--at <datetime> is in the future`, the date given to `--at` is later than now; check the date and time from step 0. If it refuses with `has a record or modified in the future`, a record or `modified` of the document is later than now. Confirm the correct date with the user, show the diff of the fix, get approval, then run it again
+  - Do not change documents because of `missing-content-hash` or `unknown-hash-method` from `validate --strict`. Do not write `sha256` by hand. Documents without a hash can be checked with git
+- **When you change dependencies** (ADR-072): do not write the dependency keys (`depends_on`, `derived_from`, `satisfies`, `blocks`, `changes`) by hand. Change them with `adaptrace link <document> --add <key>=<dependency> --remove <key>=<dependency> --by human:<ID> --at <datetime>`. `--add` and `--remove` can be given more than once. Show the diff, get approval, then run it with `--write`. For `by`, use the ID of the person who judged. This does not apply to documents that `adaptrace supersede` re-pointed, nor to new documents taken in with the skill `adaptrace-adopt`
+  - When you add a dependency (re-pointing included), ask the user, for each document, whether the body still holds under the new dependency. If they say it holds, give `--reviewed`; it writes `verified`. If they say they cannot judge, do not give it: `link` writes a review request, which `stale` shows until it is reviewed. Report the document as needing review
+  - If they say the body needs a fix too, fix the body only when the skill's steps allow changing the body. Run `link` first without `--reviewed`, fix the body, then record it with `adaptrace settle <document> --changed`. In a skill that does not allow changing the body, handle it as "cannot judge" and report that the body needs a fix
+  - When you only remove dependencies, `--reviewed` is not needed: `link` writes `verified`. `link` also removes the review requests about the dependencies removed
+  - For a `status: draft` document, do not give `--reviewed`. `link` writes `generated`: the document is reviewed when it is approved
+- **When you settle review requests** (ADR-067, ADR-072): settle the requests of a document you reviewed with `adaptrace settle <document> --by human:<ID> --at <datetime>`. It removes the entries and writes `verified` in the same write. Show the diff, get approval, then run it with `--write`
+  - `--because <document>` settles only the requests about that document. It can be given more than once. Without it, every request is settled
+  - When the body was fixed in the review too, give `--changed` after fixing it. It writes `generated` instead of `verified`
+  - Do not run it for a document the user says they cannot judge, nor for a `status: draft` document. Leave the requests, and report the document as needing review
+- **When the CLI refuses** (ADR-072): `stamp --verified`, `link` and `settle` refuse when the record would also settle changes nobody reviewed. Follow the message
+  - `is older than <dependency>, which it depends on`: that dependency is newer than the document too. Writing `verified` would also count as the review against its change. Ask the user whether the body still holds under that change. If it does, run it again with `--ack <dependency>` for each. If they cannot judge, do not run it, and report the document as needing review
+  - `has a review request without a hash`: there is an old review request, and what changed beside it cannot be told. Review the whole document, then settle every request with `settle`, without `--because`; give `--changed` if you fixed the body. Then run `link` again
+  - `stale-generated`, `its content changed after its latest record`: the content changed without a record. Check with the user what changed, record it with `stamp`, then run it again
+  - `its latest record has no hash`: suggest `adaptrace stamp --backfill`. For a document it cannot write, check with the user and record it with `stamp`
+  - `stale cannot read`, `fix it by hand`: show the part to the user, and have them fix it by hand
+  - `is a draft`: run it for a `status: draft` document after it is approved. If approving is outside this skill, only report it
 - **Where a new key goes and how to write it**: if the skill's steps have a rule for a key's position or form (one value or a list), follow it. Otherwise, do as follows. The order of frontmatter keys has no meaning. Follow the order in existing documents. If there is no example, follow the order in this skill's examples. Put a key not in the examples just before `generated`. If existing documents write a key as a list, use a list even for one value
 - **`log.md`**: date headings (`## YYYY-MM-DD`) go newest first. If there is no heading for today, add it above the existing date headings, but not above the file title (`# ...`). Write each line as `* **<label>**: <description>`. Keep the label (`Creation`, `Update` and so on) in English, and write the description in the language of the bundle's document bodies. That is fine even if an existing line written by `init` is in English. Write one line per piece of work: `Creation` if you created a document, `Update` if you updated one. Within a heading, put new lines on top
 
@@ -99,6 +127,7 @@ Identify the requester with a stakeholder document. In `requested_by`, write the
   - Frontmatter: `type: Stakeholder`, `title` (organization or department, and a name if needed), `side` (`internal` or `customer`), `role` (the role)
   - Always ask the user for `side` and `role`. Do not guess them from the email domain or similar
   - Do not write contact details. Write only the name and role
+  - After writing, run `adaptrace stamp <stakeholder document> --by <agent>/<model ID> --at <date and time obtained in step 0> --write` ("Recording dates and times" in "Shared conventions")
 
 ```yaml
 ---
@@ -106,6 +135,7 @@ type: Stakeholder
 title: Customer B Corp., Accounting Department
 side: customer
 role: Ordering contact
+created: { by: <agent>/<model ID>, at: <date and time obtained in step 0> }
 generated: { by: <agent>/<model ID>, at: <date and time obtained in step 0> }
 ---
 ```
@@ -117,6 +147,7 @@ From what has been decided so far, show the diff of the change request document 
 - The path is `change-requests/<number>-<summary>.md`. Number it in line with the existing change requests (if they go up to `cr-010`, the next is `cr-011`). Write `<summary>` briefly with lowercase Latin letters, digits and `-`
 - Use the same `type` name as the existing change requests (`Change Request` by default)
 - Set `state` to the value that means "received". Use the value the existing change requests use. If there is none, recommend `submitted`
+- After writing, run `adaptrace stamp <change request> --by <agent>/<model ID> --at <date and time obtained in step 0> --write` ("Recording dates and times" in "Shared conventions")
 
 ```yaml
 ---
@@ -126,6 +157,7 @@ state: submitted
 requested_by: /stakeholders/b-corp.md
 received_at: 2026-03-04T09:30:00+09:00
 changes: /requirements/req-7-report.md
+created: { by: <agent>/<model ID>, at: <date and time obtained in step 0> }
 generated: { by: <agent>/<model ID>, at: <date and time obtained in step 0> }
 ---
 
@@ -202,9 +234,9 @@ If there are overlapping pairs, ask whether to prepare a discussion meeting. If 
 1. Start with an internal meeting: `adaptrace meeting <this change request> <overlapping change request>... --audience internal`
 2. Show the user the candidate participants, the agenda and the `Meeting` draft. If anyone is marked as needing confirmation before being invited, tell the user
 3. Ask whether to save the draft as a file, and after approval run the command with `--write`. Treat it as approval only when the user clearly answers "save it as a file". If the user answers "whatever you recommend" or "up to you", show the recommendation and the reason, and ask again
-   - `--write` needs the day the meeting is planned for (`--date 2026-12-02`) and the meeting's name (`--name`). When the user says to save it as a file, ask them. Pass a Japanese name (example: 「顧客A様B部会定例」) to `--title`. Use a short name in lowercase letters, digits and `-` for `--name` (example: `a-corp-b-weekly`). If the user answers only with a Japanese name, propose a short name and get it approved with the path in the next preview. A tentative day and name are fine. To change them later, create a new draft and replace the old one with `adaptrace supersede <old draft> <new draft>`. The documents that pointed to the old draft get a review request (`review_requested`) and appear in `stale` until the entry is removed. Do not use the skill `adaptrace-supersede`, which is for replacing decisions.
+   - `--write` needs the day the meeting is planned for (`--date 2026-12-02`) and the meeting's name (`--name`). When the user says to save it as a file, ask them. Pass a Japanese name (example: 「顧客A様B部会定例」) to `--title`. Use a short name in lowercase letters, digits and `-` for `--name` (example: `a-corp-b-weekly`). If the user answers only with a Japanese name, propose a short name and get it approved with the path in the next preview. A tentative day and name are fine. To change them later, create a new draft and replace the old one with `adaptrace supersede <old draft> <new draft>`. The documents that pointed to the old draft get a review request (`review_requested`) and appear in `stale` until the request is settled. Do not use the skill `adaptrace-supersede`, which is for replacing decisions.
    - Also give `--by <agent>/<model ID>` (`generated.by` in "Shared conventions"). Leave `generated.at` as the CLI writes it (UTC); do not rewrite it by hand.
-   - Before `--write`, run the command again with `--date`, `--name` and `--title`, without `--write`. Show the path and the title it will write, and add `--write` after approval. If the path already exists, show that document and ask whether it is for the same meeting. If it is, use it instead of creating a new one. If its `depends_on` does not have this change request, show the diff that adds it, and write it after approval. If it is another meeting, ask for another name.
+   - Before `--write`, run the command again with `--date`, `--name` and `--title`, without `--write`. Show the path and the title it will write, and add `--write` after approval. If the path already exists, show that document and ask whether it is for the same meeting. If it is, use it instead of creating a new one. If its `depends_on` does not have this change request, add it with `adaptrace link <that document> --add depends_on=<change request>`. The dependency is new, so follow "When you change dependencies" in "Shared conventions": ask whether the agenda in the body matches it. If it is another meeting, ask for another name.
 4. `--write` creates only the `Meeting` draft file. Next, show the following as a diff and write it after approval
    - Add a link to the draft to the `index.md` of the directory where the draft was placed (`meetings/` by default). If the directory is new, create its `index.md` and add a link to it in the root `index.md` too
    - Ask whether to record in `log.md` that the meeting draft was created

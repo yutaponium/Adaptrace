@@ -47,6 +47,34 @@ Rules shared by the Adaptrace skills.
   - When you are unsure about the rules for types, keys or `state` values, read the specification before writing a document
 - **`generated.by`**: if the skill's steps have a rule for `by`, follow it (for example, a review record names the person who made the call). Otherwise, a document written by an agent uses `<agent>/<model ID>` (example: `claude-code/claude-opus-5-5`). The model ID is the identifier used in the API, not the display name. If you do not know it, use only `<agent>` (example: `claude-code`). If the user wants their own name, use `human:<ID>`
 - **Dates and times**: write dates and times such as `generated.at` in ISO 8601 with a time zone (example: `2026-11-26T10:00:00+09:00`). With GNU date, `date --iso-8601=seconds` gives one
+- **Recording dates and times** (ADR-063, ADR-064): do not write `generated` and `verified` by hand. Write them with `adaptrace stamp`. `stamp` writes the content hash (`sha256`) into the record and also updates `modified`. If you write them by hand, the hash is missing or an old hash remains, and `validate` keeps reporting `stale-generated`
+  - When you write or change the content of a document (the body, `title`, dependency keys, `sources`) by hand, run `adaptrace stamp <document>... --by <by> --at <datetime> --write` after you finish writing. It writes `generated`. For `by` and `at`, use the values that the skill's steps decide to write in `generated`
+  - For a document you reviewed without changing its content, run it with `--verified`. It adds a record to `verified` and does not change `generated`
+  - When you create a new document by hand, write `created: { by, at }` in the frontmatter. Use the same values as those you write in `generated`. Then run `stamp`. `stamp` rewrites the `generated` of the template
+  - When you change only keys other than the content (`state`, `owner`, `due`, `status`, `stale_after` and so on), do not use `stamp`. Set only `modified` to `{ by: <by>, at: <datetime> }`. If there is no `modified`, add it just before `generated`
+  - Do not remove an entry of a review request (`review_requested`) by hand. Settle it with `adaptrace settle`, following "When you settle review requests" (ADR-072)
+  - Commands that write with `--write`, such as `adaptrace new`, `supersede` and `sync`, write these themselves. If you change the content by hand after that, run `stamp`
+  - If `stamp` refuses with `give a later --at`, the document has a record later than `--at`. Run it again without `--at`. It writes the current date and time. If it refuses with `validate reports errors`, fix those errors first
+  - If `stamp` refuses with `its content has not changed since its latest record`, the content has not changed since the latest record. If you changed only keys other than the content, update only `modified`. To record a review, run it again with `--verified`
+  - If `stamp` refuses with a message ending in `edit it by hand`, the frontmatter has a part `stamp` cannot rewrite safely, such as a comment on a record line or a quoted key. Show that part to the user, have them fix it by hand, then run it again. Do not write `generated` and `verified` by hand in this case either
+  - If `stamp` refuses with `--at <datetime> is in the future`, the date given to `--at` is later than now; check the date and time from step 0. If it refuses with `has a record or modified in the future`, a record or `modified` of the document is later than now. Confirm the correct date with the user, show the diff of the fix, get approval, then run it again
+  - Do not change documents because of `missing-content-hash` or `unknown-hash-method` from `validate --strict`. Do not write `sha256` by hand. Documents without a hash can be checked with git
+- **When you change dependencies** (ADR-072): do not write the dependency keys (`depends_on`, `derived_from`, `satisfies`, `blocks`, `changes`) by hand. Change them with `adaptrace link <document> --add <key>=<dependency> --remove <key>=<dependency> --by human:<ID> --at <datetime>`. `--add` and `--remove` can be given more than once. Show the diff, get approval, then run it with `--write`. For `by`, use the ID of the person who judged. This does not apply to documents that `adaptrace supersede` re-pointed, nor to new documents taken in with the skill `adaptrace-adopt`
+  - When you add a dependency (re-pointing included), ask the user, for each document, whether the body still holds under the new dependency. If they say it holds, give `--reviewed`; it writes `verified`. If they say they cannot judge, do not give it: `link` writes a review request, which `stale` shows until it is reviewed. Report the document as needing review
+  - If they say the body needs a fix too, fix the body only when the skill's steps allow changing the body. Run `link` first without `--reviewed`, fix the body, then record it with `adaptrace settle <document> --changed`. In a skill that does not allow changing the body, handle it as "cannot judge" and report that the body needs a fix
+  - When you only remove dependencies, `--reviewed` is not needed: `link` writes `verified`. `link` also removes the review requests about the dependencies removed
+  - For a `status: draft` document, do not give `--reviewed`. `link` writes `generated`: the document is reviewed when it is approved
+- **When you settle review requests** (ADR-067, ADR-072): settle the requests of a document you reviewed with `adaptrace settle <document> --by human:<ID> --at <datetime>`. It removes the entries and writes `verified` in the same write. Show the diff, get approval, then run it with `--write`
+  - `--because <document>` settles only the requests about that document. It can be given more than once. Without it, every request is settled
+  - When the body was fixed in the review too, give `--changed` after fixing it. It writes `generated` instead of `verified`
+  - Do not run it for a document the user says they cannot judge, nor for a `status: draft` document. Leave the requests, and report the document as needing review
+- **When the CLI refuses** (ADR-072): `stamp --verified`, `link` and `settle` refuse when the record would also settle changes nobody reviewed. Follow the message
+  - `is older than <dependency>, which it depends on`: that dependency is newer than the document too. Writing `verified` would also count as the review against its change. Ask the user whether the body still holds under that change. If it does, run it again with `--ack <dependency>` for each. If they cannot judge, do not run it, and report the document as needing review
+  - `has a review request without a hash`: there is an old review request, and what changed beside it cannot be told. Review the whole document, then settle every request with `settle`, without `--because`; give `--changed` if you fixed the body. Then run `link` again
+  - `stale-generated`, `its content changed after its latest record`: the content changed without a record. Check with the user what changed, record it with `stamp`, then run it again
+  - `its latest record has no hash`: suggest `adaptrace stamp --backfill`. For a document it cannot write, check with the user and record it with `stamp`
+  - `stale cannot read`, `fix it by hand`: show the part to the user, and have them fix it by hand
+  - `is a draft`: run it for a `status: draft` document after it is approved. If approving is outside this skill, only report it
 - **Where a new key goes and how to write it**: if the skill's steps have a rule for a key's position or form (one value or a list), follow it. Otherwise, do as follows. The order of frontmatter keys has no meaning. Follow the order in existing documents. If there is no example, follow the order in this skill's examples. Put a key not in the examples just before `generated`. If existing documents write a key as a list, use a list even for one value
 - **`log.md`**: date headings (`## YYYY-MM-DD`) go newest first. If there is no heading for today, add it above the existing date headings, but not above the file title (`# ...`). Write each line as `* **<label>**: <description>`. Keep the label (`Creation`, `Update` and so on) in English, and write the description in the language of the bundle's document bodies. That is fine even if an existing line written by `init` is in English. Write one line per piece of work: `Creation` if you created a document, `Update` if you updated one. Within a heading, put new lines on top
 
@@ -96,6 +124,8 @@ Create the following frontmatter for each document.
 type: Requirement                 # Type. Use the names the bundle uses
 title: Add MFA to login           # From the heading or content of the body
 owner: sato                       # Only when the document says so. Otherwise ask
+created: { by: human:tanaka, at: 2026-09-01T10:00:00+09:00 }
+modified: { by: human:sato, at: 2026-11-10T10:00:00+09:00 }
 generated: { by: human:sato, at: 2026-11-10T10:00:00+09:00 }
 ```
 
@@ -114,6 +144,11 @@ generated: { by: human:sato, at: 2026-11-10T10:00:00+09:00 }
   - Moved documents and split documents: a person wrote the content, so suggest `human:<id>` from the author of the last commit that changed the original file (`git log -1 --format=%an -- <original path>`), and get confirmation. Use lowercase Latin letters, digits and `-` for `<id>`. If the author name contains spaces or Japanese, or it is a shared account, ask the user
   - Newly created documents: a value that shows an agent created it ("Shared conventions", `generated.by`)
 - Write only the lifecycle (`draft`, `stable`, `deprecated`) in `status`. Write progress in `state`
+- `created` shows when the document came into being and who created it. Write it in the same form as `generated`, and put it just before `generated`
+  - Moved documents and split documents: the date and author of the first commit of the original file. Suggest them from the last line of `git log --diff-filter=A --format="%aI %an" -- <original path>`, following the same rules as `generated.by`
+  - Newly created documents: the same value as `generated`
+- Set `modified` to the same value as `generated`. Put it after `created`
+- As an exception, this skill writes `generated` by hand ("Recording dates and times" in "Shared conventions"), to keep the dates and times of the original files. A `generated` written by hand has no content hash (`sha256`). For documents without a hash, check for missed updates with the git history. After the adoption is committed, the hash can be added with `adaptrace stamp --backfill --write`. Tell the user in step 6
 
 ### Location and file names
 
@@ -144,6 +179,8 @@ type: Requirement
 title: Member site requirements specification
 resource: ../../docs/requirements.md
 resource_sha256: 3b1c2559… (the 64 hex digits that `stale` reported)
+created: { by: claude-code/claude-opus-5-5, at: 2026-11-25T10:00:00+09:00 }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-11-25T10:00:00+09:00 }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-25T10:00:00+09:00 }
 ```
 
@@ -202,7 +239,7 @@ Show what was decided as a diff for each file, and write only after approval. Af
 
 1. Move documents with `git mv`
 2. Create new documents, and add frontmatter to moved and split documents
-3. Write the dependencies, including those added to existing documents
+3. Write the dependencies. Do not write additions to existing documents by hand; make them with `adaptrace link` (the rules below)
 4. Update `index.md` and `log.md`
 5. Record the SHA-256 of stand-in documents with the value from `stale`
 6. Ask whether to `git add` the newly created files. Documents moved with `git mv` are staged, but new files are untracked, so making them consistent makes committing easier
@@ -212,13 +249,13 @@ Rules for writing:
 - Write paths as paths inside the bundle starting with `/`
 - Use a scalar for one target and a block-style list for two or more
 - Keep the existing frontmatter lines and comments. Only add keys
-- If you only add dependencies to an existing document, do not change `generated`, because the content has not changed
+- When you add dependencies to an existing document, do not change `generated`, because the meaning of the body has not changed. Add them with `adaptrace link`, following "When you change dependencies" in "Shared conventions". The new documents they point at were created in 2, so `link` passes its checks
 - Ask whether to add one line to `log.md` about the adoption. If you add it, write it under a heading for today's date (`## YYYY-MM-DD`), newest first. Use the form `* **Creation**: <description>`. The `**Initialization**` line that `init` writes is in English, but write the description in the same language as the body of the bundle's documents, not in English
 
 After writing, run the following.
 
 1. `adaptrace validate`: if there are more errors than in step 0, explain the cause and show a diff that fixes them. Run it after recording the SHA-256
-2. `adaptrace stale`: if documents are reported as older because of the new dependencies, tell the user. This is because the target is newer. If a review finds no change is needed, add `verified: { by, at }`. The user decides whether to add it
+2. `adaptrace stale`: if documents are reported as older because of the new dependencies, tell the user. This is because the target is newer. Report the documents not recorded in step 5 as needing review
 3. Pick one upstream document, run `adaptrace impact <document> --order review`, and check with the user that the listed documents are as intended. `needs review` appears only on documents older than that document, so "0 documents to review" is not a problem. What you check is which documents are listed
 
 ## 6. Report
@@ -229,5 +266,6 @@ Finally, report the following together.
 - The dependencies added, and the candidates not adopted
 - The results of `validate` and `stale`
 - What the user decides later (documents with no owner, links at the original location and so on)
+- That after the adoption is committed, `adaptrace stamp --backfill --write` can add the content hash to the records. With the hash, missed updates can be found even without the git history
 
 If the user wants to see a diagram of the dependencies, show the output of `adaptrace graph --format mermaid`.

@@ -4,6 +4,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { loadBundle } from "../../../src/bundle";
+import { driftIssues } from "../../../src/drift";
 import { validate } from "../../../src/validate";
 
 const [repo, dialogPath] = process.argv.slice(2);
@@ -127,10 +128,11 @@ if (existsSync(join(repo, ".git"))) {
   const ALLOWED: Record<string, RegExp> = {
     // generated is checked above (should): changing it, in any style, is a
     // warning.
-    [R1]: /^(depends_on|blocks|generated):|^\s*- |^\s+(by|at):/,
-    [R2]: /^(depends_on|blocks|generated):|^\s*- |^\s+(by|at):/,
+    [R1]: /^(depends_on|blocks|generated|modified|verified|review_requested):|^\s*- |^\s+(by|at|because|sha256|frontmatter|body):/,
+    [R2]: /^(depends_on|blocks|generated|modified|verified|review_requested):|^\s*- |^\s+(by|at|because|sha256|frontmatter|body):/,
     // The task may point a blocks at the second release instead.
-    "tasks/sms-send.md": /^(blocks|generated):|^\s*- |^\s+(by|at):/,
+    "tasks/sms-send.md":
+      /^(blocks|generated|modified|verified|review_requested):|^\s*- |^\s+(by|at|because|sha256|frontmatter|body):/,
   };
   const changed = git([
     "diff",
@@ -271,6 +273,19 @@ if (dialogPath === undefined) {
       return LEFT.test(parent) && !DONE.test(parent);
     }),
     "the report names the implemented task as work left (otp-api)",
+  );
+}
+
+// Every content change recorded with stamp (ADR-064): no stale-generated.
+// Only in the test's own repository: elsewhere git reads another history.
+if (existsSync(join(repo, ".git"))) {
+  const unrecorded = driftIssues(bundle).filter(
+    (i) => i.code === "stale-generated",
+  );
+  check(
+    "should",
+    unrecorded.length === 0,
+    `no content change without a record (stale-generated)${unrecorded.length ? `: ${unrecorded.map((i) => i.file).join(", ")}` : ""}`,
   );
 }
 

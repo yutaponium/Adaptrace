@@ -27,7 +27,7 @@ To take in meeting minutes, use the skill `adaptrace-minutes`, not this one.
 - **Do not write contact details in the bundle.** Email addresses, phone numbers and signatures go neither in the record nor in any other document. Tell the user that you left them out.
 - Do not rewrite a requirement in this skill for a request that changes requirements or scope. Guide the user to take it as a change request (the skill `adaptrace-change-request`).
 - Create documents with `adaptrace new`. Do not create the files directly. If `adaptrace new` shows an error, nothing is written even with `--write`. Explain the cause to the user, fix the values and run it again.
-- Do not change existing documents. If the exchange says that an existing task is finished, a decision changed, and so on, show it in the report and guide the user to handle it separately (step 5). If, after approval, the user adds facts about documents created in this skill, you may add them after showing the diff and getting approval. If you change the meaning of the body after it was committed, also set `generated.at` to now.
+- Do not change existing documents. If the exchange says that an existing task is finished, a decision changed, and so on, show it in the report and guide the user to handle it separately (step 5). If, after approval, the user adds facts about documents created in this skill, you may add them after showing the diff and getting approval. After adding them, record it with `adaptrace stamp <document> --by <agent>/<model ID> --write` ("Recording dates and times" in "Shared conventions"). If it is a change of wording that does not change the meaning, add `--verified`.
 - Commit and push only when the user asks.
 - When you ask the user something, use a tool that asks with choices (AskUserQuestion) if there is one. If not, show numbered choices in text and wait for the answer.
 
@@ -54,6 +54,34 @@ Conventions shared by the Adaptrace skills.
   - If you are unsure about the rules for types, keys or `state` values, read the specification before writing a document.
 - **`generated.by`**: If the skill's steps have a rule for `by`, follow it (for example, a review record names the person who judged). Otherwise, a document an agent wrote uses `<agent>/<model ID>` (for example, `claude-code/claude-opus-5-5`). The model ID is the identifier used in the API, not the display name. If you do not know it, use `<agent>` alone (for example, `claude-code`). If the user wants their own name, use `human:<ID>`.
 - **Dates and times**: Write `generated.at` and other dates and times in ISO 8601 with a time zone (for example, `2026-11-26T10:00:00+09:00`). With GNU date, `date --iso-8601=seconds` gives it.
+- **Recording dates and times** (ADR-063, ADR-064): Do not write `generated` and `verified` by hand. Write them with `adaptrace stamp`. `stamp` writes the content hash (`sha256`) into the record and also updates `modified`. If you write them by hand, the hash is missing or an old hash remains, and `validate` keeps reporting `stale-generated`.
+  - When you write or change the content of a document (the body, `title`, dependency keys, `sources`) by hand, run `adaptrace stamp <document>... --by <by> --at <datetime> --write` after you finish writing. It writes `generated`. For `by` and `at`, use the values that the skill's steps decide to write in `generated`.
+  - For a document you reviewed without changing its content, run it with `--verified`. It adds a record to `verified` and does not change `generated`.
+  - When you create a new document by hand, write `created: { by, at }` in the frontmatter. Use the same values as those you write in `generated`. Then run `stamp`. `stamp` rewrites the `generated` of the template.
+  - When you change only keys other than the content (`state`, `owner`, `due`, `status`, `stale_after` and so on), do not use `stamp`. Set only `modified` to `{ by: <by>, at: <datetime> }`. If there is no `modified`, add it just before `generated`.
+  - Do not remove an entry of a review request (`review_requested`) by hand. Settle it with `adaptrace settle`, following "When you settle review requests" (ADR-072)
+  - Commands that write with `--write`, such as `adaptrace new`, `supersede` and `sync`, write these themselves. If you change the content by hand after that, run `stamp`.
+  - If `stamp` refuses with `give a later --at`, the document has a record later than `--at`. Run it again without `--at`. It writes the current date and time. If it refuses with `validate reports errors`, fix those errors first.
+  - If `stamp` refuses with `its content has not changed since its latest record`, the content has not changed since the latest record. If you changed only keys other than the content, update only `modified`. To record a review, run it again with `--verified`.
+  - If `stamp` refuses with a message ending in `edit it by hand`, the frontmatter has a part `stamp` cannot rewrite safely, such as a comment on a record line or a quoted key. Show that part to the user, have them fix it by hand, then run it again. Do not write `generated` and `verified` by hand in this case either.
+  - If `stamp` refuses with `--at <datetime> is in the future`, the date given to `--at` is later than now; check the date and time from step 0. If it refuses with `has a record or modified in the future`, a record or `modified` of the document is later than now. Confirm the correct date with the user, show the diff of the fix, get approval, then run it again.
+  - Do not change documents because of `missing-content-hash` or `unknown-hash-method` from `validate --strict`. Do not write `sha256` by hand. Documents without a hash can be checked with git.
+- **When you change dependencies** (ADR-072): do not write the dependency keys (`depends_on`, `derived_from`, `satisfies`, `blocks`, `changes`) by hand. Change them with `adaptrace link <document> --add <key>=<dependency> --remove <key>=<dependency> --by human:<ID> --at <datetime>`. `--add` and `--remove` can be given more than once. Show the diff, get approval, then run it with `--write`. For `by`, use the ID of the person who judged. This does not apply to documents that `adaptrace supersede` re-pointed, nor to new documents taken in with the skill `adaptrace-adopt`
+  - When you add a dependency (re-pointing included), ask the user, for each document, whether the body still holds under the new dependency. If they say it holds, give `--reviewed`; it writes `verified`. If they say they cannot judge, do not give it: `link` writes a review request, which `stale` shows until it is reviewed. Report the document as needing review
+  - If they say the body needs a fix too, fix the body only when the skill's steps allow changing the body. Run `link` first without `--reviewed`, fix the body, then record it with `adaptrace settle <document> --changed`. In a skill that does not allow changing the body, handle it as "cannot judge" and report that the body needs a fix
+  - When you only remove dependencies, `--reviewed` is not needed: `link` writes `verified`. `link` also removes the review requests about the dependencies removed
+  - For a `status: draft` document, do not give `--reviewed`. `link` writes `generated`: the document is reviewed when it is approved
+- **When you settle review requests** (ADR-067, ADR-072): settle the requests of a document you reviewed with `adaptrace settle <document> --by human:<ID> --at <datetime>`. It removes the entries and writes `verified` in the same write. Show the diff, get approval, then run it with `--write`
+  - `--because <document>` settles only the requests about that document. It can be given more than once. Without it, every request is settled
+  - When the body was fixed in the review too, give `--changed` after fixing it. It writes `generated` instead of `verified`
+  - Do not run it for a document the user says they cannot judge, nor for a `status: draft` document. Leave the requests, and report the document as needing review
+- **When the CLI refuses** (ADR-072): `stamp --verified`, `link` and `settle` refuse when the record would also settle changes nobody reviewed. Follow the message
+  - `is older than <dependency>, which it depends on`: that dependency is newer than the document too. Writing `verified` would also count as the review against its change. Ask the user whether the body still holds under that change. If it does, run it again with `--ack <dependency>` for each. If they cannot judge, do not run it, and report the document as needing review
+  - `has a review request without a hash`: there is an old review request, and what changed beside it cannot be told. Review the whole document, then settle every request with `settle`, without `--because`; give `--changed` if you fixed the body. Then run `link` again
+  - `stale-generated`, `its content changed after its latest record`: the content changed without a record. Check with the user what changed, record it with `stamp`, then run it again
+  - `its latest record has no hash`: suggest `adaptrace stamp --backfill`. For a document it cannot write, check with the user and record it with `stamp`
+  - `stale cannot read`, `fix it by hand`: show the part to the user, and have them fix it by hand
+  - `is a draft`: run it for a `status: draft` document after it is approved. If approving is outside this skill, only report it
 - **Where and how to write new keys**: If the skill's steps have a rule for the position or form (a single value or a list) of a key, follow it. Otherwise, do as follows. The order of frontmatter keys has no meaning. Follow the order in existing documents. If there is no model, follow the order in this skill's examples. Put keys that are not in the examples just before `generated`. If existing documents write a key as a list, write it as a list even with one value.
 - **`log.md`**: Date headings (`## YYYY-MM-DD`) go newest first. If there is no heading for today, create it above the existing date headings. Do not put it above the file's title (`# ...`). Each line has the form `* **<label>**: <description>`. Write the label (`Creation`, `Update` and so on) in English, and the description in the same language as the bodies of the documents in the bundle. Even if there are English lines written by `init`, the description may be in the language of the bodies. One piece of work is one line: `Creation` if you created documents, `Update` if you updated them. Under the same heading, write new lines at the top.
 
@@ -108,11 +136,12 @@ Sort what you read into the following, put it in a table, and confirm it with th
    - If `Issues` has errors, fix the values and run it again.
    - Ask the user about the keys under `Recommended keys missing`. If they do not know, confirm with the user that the key is left out. Do not fill it in by guessing. If this heading does not appear, the recommended keys are all there.
 4. Show the drafts of step 3 too, then show the user the content of all the documents together and get approval. Show the frontmatter as `adaptrace new` printed it, and the body you are going to write.
-   - Keep `generated` as `adaptrace new` writes it. Even if the time is in UTC (`Z`) or the form takes several lines, do not rewrite it by hand. Both are correct. With `--write`, `generated.at` becomes the time of that run.
+   - Keep `created`, `modified` and `generated` as `adaptrace new` writes them. Even if the time is in UTC (`Z`), do not rewrite it by hand. It is a correct form. With `--write`, the dates and times become the time of that run. `generated` also gets the content hash (`sha256`).
 5. After approval, run the same command with `--write`.
 6. Open the new document with a file tool and write the body after the heading. Do not change it from the body shown in item 4 of this step.
-   - The body is written after `--write` because where to put a temporary file for `--body-file` differs between environments. The document is new and not committed yet, so it does not get the `validate` warning about dates (a body changed while `generated` is old).
+   - The body is written after `--write` because where to put a temporary file for `--body-file` differs between environments.
    - Do not give a `Communication` any dependency keys. The documents that come from the exchange point to this record with `derived_from`.
+7. After writing the body, run `adaptrace stamp <document> --by <agent>/<model ID> --write`. Do not give `--at`. The hash that `adaptrace new` wrote is for a body with only the heading, so adding to the body makes `validate` report `stale-generated`. `stamp` rewrites `generated` with the hash of the current content.
 
 ```yaml
 ---
@@ -123,9 +152,9 @@ channel: phone
 participants:
   - yamada
   - sato
-generated:
-  by: <agent>/<model ID>
-  at: <the time adaptrace new wrote>
+created: { by: <agent>/<model ID>, at: <the time adaptrace new wrote> }
+modified: { by: <agent>/<model ID>, at: <the time adaptrace new wrote> }
+generated: { by: <agent>/<model ID>, at: <the time adaptrace new wrote>, sha256: { frontmatter: "v1:…", body: "v1:…" } }
 ---
 ```
 
@@ -140,7 +169,7 @@ For each item adopted in step 1, show the draft with `adaptrace new` as in step 
 - The `state` of a task is the bundle's value meaning "not started". Write `owner` and `due` only when the exchange settled them. For a due date without a year ("December 2"), use the nearest such date on or after the exchange, and tell the user you filled in the year.
 - Show dependencies on existing documents (`depends_on`, `satisfies` and so on) as candidates, with their grounds, only when the exchange or an existing document shows them.
 - Ask the user about the keys under `Recommended keys missing`, as in step 2.
-- Write the body after `--write`, as in step 2. You may link to the record with a relative path.
+- Write the body after `--write`, as in step 2. You may link to the record with a relative path. After writing, run `stamp`, as in item 7 of step 2.
 
 ```bash
 adaptrace new tasks/csv-columns --type Task --title "Make the list of CSV output columns" --set state=to_do --set owner=sato --set due=2026-12-02 --set derived_from=/communications/2026-11-27-call-csv.md --by <agent>/<model ID>

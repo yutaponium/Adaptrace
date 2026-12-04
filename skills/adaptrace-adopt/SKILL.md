@@ -42,6 +42,34 @@ Adaptraceのskillに共通の決まり。
   - 型、キー、`state` の値の決まりに迷ったら、文書を書く前に仕様を読む
 - **`generated.by`**：skillの手順に `by` の決まりがあれば、それに従う（例：見直しの記録は、判断した人にする）。決まりがなければ、エージェントが書いた文書は `<エージェント>/<モデルのID>` にする（例：`claude-code/claude-opus-5-5`）。モデルのIDは、表示名ではなく、APIで使う識別子である。分からなければ、`<エージェント>` だけにする（例：`claude-code`）。利用者が自分の名前を希望したら、`human:<ID>` にする
 - **日時**：`generated.at` などの日時は、タイムゾーン付きのISO 8601で書く（例：`2026-11-26T10:00:00+09:00`）。GNUのdateなら、`date --iso-8601=seconds` で取得できる
+- **日時の記録**（ADR-063、ADR-064）：`generated` と `verified` は、手で書かない。`adaptrace stamp` で書く。`stamp` は、内容のハッシュ（`sha256`）を記録に書き、`modified` も更新する。手で書くと、ハッシュがないか古いハッシュが残り、`validate` が `stale-generated` を出し続ける
+  - 文書の内容（本文、`title`、依存関係のキー、`sources`）を手で書いたり変えたりしたら、書き終えた後に `adaptrace stamp <文書>... --by <by> --at <日時> --write` を実行する。`generated` を書く。`by` と `at` は、skillの手順が `generated` に書くと決めた値にする
+  - 見直して内容を変えなかった文書は、`--verified` を付けて実行する。`verified` に記録を追加し、`generated` は変えない
+  - 新しい文書を手で作るときは、フロントマターに `created: { by, at }` を書く。値は `generated` に書く値と同じにする。その後に `stamp` を実行する。テンプレートの `generated` は、`stamp` が書き直す
+  - 内容以外のキー（`state`、`owner`、`due`、`status`、`stale_after` など）だけを変えたときは、`stamp` を使わない。`modified` だけを `{ by: <by>, at: <日時> }` にする。`modified` がなければ、`generated` の直前に追加する
+  - 見直しの依頼（`review_requested`）の項目は、手で削除しない。「見直しの依頼を済ませるとき」に従い、`adaptrace settle` で済ませる（ADR-072）
+  - `adaptrace new`、`supersede`、`sync` など、`--write` で書き込むコマンドは、これらを自分で書く。その後に内容を手で変えたら、`stamp` を実行する
+  - `stamp` が `give a later --at` で断ったら、その文書には `--at` より後の記録がある。`--at` を付けずに実行し直す。今の日時で書く。`validate reports errors` で断ったら、そのエラーを先に修正する
+  - `stamp` が `its content has not changed since its latest record` で断ったら、内容は最新の記録から変わっていない。内容以外のキーだけを変えたなら、`modified` だけを更新する。見直しの記録なら、`--verified` を付けて実行し直す
+  - `stamp` が `edit it by hand` で終わるメッセージで断ったら、フロントマターに `stamp` が安全に書き換えられない箇所がある。記録の行にあるコメントや、引用符で囲んだキーなどである。その箇所を利用者に示し、手で修正してもらってから、もう一度実行する。`generated` と `verified` は、このときも手で書かない
+  - `stamp` が `--at <日時> is in the future` で断ったら、`--at` に渡した日時が今より先である。手順0で取得した日時を確認する。`has a record or modified in the future` で断ったら、その文書の記録か `modified` の日時が、今より先である。正しい日時を利用者に確認し、修正の差分を示して承認を得てから、もう一度実行する
+  - `validate --strict` の `missing-content-hash` と `unknown-hash-method` では、文書を変えない。`sha256` を手で書かない。ハッシュのない文書は、gitで調べられる
+- **依存関係を変えるとき**（ADR-072）：依存関係のキー（`depends_on`、`derived_from`、`satisfies`、`blocks`、`changes`）は、手で書かない。`adaptrace link <文書> --add <キー>=<依存先> --remove <キー>=<依存先> --by human:<ID> --at <日時>` で変える。`--add` と `--remove` は繰り返し指定できる。差分を示し、承認を得てから `--write` を付けて実行する。`by` は判断した人のIDにする。`adaptrace supersede` が付け替えた文書と、skill `adaptrace-adopt` で取り込む新しい文書には適用しない
+  - 依存先を追加するとき（付け替えを含む）は、新しい依存先の下でも本文が成り立つかを、文書ごとに利用者に尋ねる。成り立つと言われたら、`--reviewed` を付ける。`verified` を書く。判断できないと言われたら、付けない。`link` が見直しの依頼を書き、見直すまで `stale` が示す。見直しが要る文書として報告する
+  - 本文の修正も要ると言われたら、skillの手順が本文の変更を認めているときだけ、本文を修正する。先に `--reviewed` を付けずに `link` を実行し、本文を修正した後に、`adaptrace settle <文書> --changed` で記録する。本文の変更を認めていないskillでは、「判断できない」と同じく扱い、本文の修正が要ることを報告する
+  - 依存関係を外すだけなら、`--reviewed` は要らない。`link` が `verified` を書く。外した依存先についての見直しの依頼も、`link` が削除する
+  - `status: draft` の文書では、`--reviewed` を付けない。`link` は `generated` を書く。承認するときに見直すためである
+- **見直しの依頼を済ませるとき**（ADR-067、ADR-072）：見直した文書の依頼は、`adaptrace settle <文書> --by human:<ID> --at <日時>` で済ませる。項目を削除し、同じ書き込みで `verified` を書く。差分を示し、承認を得てから `--write` を付けて実行する
+  - `--because <文書>` で、その文書についての依頼だけを済ませる。繰り返し指定できる。付けなければ、すべての依頼を済ませる
+  - 見直しで本文も修正したときは、修正した後に `--changed` を付ける。`verified` の代わりに `generated` を書く
+  - 判断できないと言われた文書と、`status: draft` の文書では、実行しない。依頼は残し、見直しが要る文書として報告する
+- **CLIが断ったとき**（ADR-072）：`stamp --verified`、`link`、`settle` は、記録が見直していない変更まで済ませてしまう場合に断る。メッセージに従い、次のように対応する
+  - `is older than <依存先>, which it depends on`：その依存先も文書より新しい。`verified` を書くと、その依存先の変更の見直しも済んだことになる。その変更の下でも本文が成り立つかを利用者に確認する。成り立つなら、依存先ごとに `--ack <依存先>` を付けて実行し直す。判断できなければ実行せず、見直しが要る文書として報告する
+  - `has a review request without a hash`：古い見直しの依頼がある。その依頼の横で何が変わったかは分からない。文書全体を見直してから、`settle` で `--because` を付けずに、すべての依頼を済ませる。本文を修正したら `--changed` を付ける。その後で `link` を実行し直す
+  - `stale-generated`、`its content changed after its latest record`：記録のない内容の変更がある。何が変わったかを利用者に確認し、`stamp` で記録してから実行し直す
+  - `its latest record has no hash`：`adaptrace stamp --backfill` を案内する。書けなかった文書は、利用者に確認して `stamp` で記録する
+  - `stale cannot read`、`fix it by hand`：その箇所を利用者に示し、手で修正してもらう
+  - `is a draft`：`status: draft` の文書は、承認してから実行する。承認はこのskillの範囲外なら、報告だけにする
 - **新しいキーの位置と書き方**：skillの手順に、キーの位置や書き方（1つの値か、リストか）の決まりがあれば、それに従う。決まりがなければ、次のとおりにする。フロントマターのキーの順序に、意味はない。既存の文書の並びにそろえる。手本がなければ、このskillの例の並びに従う。例にないキーは、`generated` の直前に置く。既存の文書がリストで書いていれば、値が1つでもリストにする
 - **`log.md`**：日付の見出し（`## YYYY-MM-DD`）は、新しい順に並べる。今日の見出しがなければ、既存の日付の見出しより上に作る。ファイルの題（`# ...`）より上には置かない。行は `* **<ラベル>**: <説明>` の形にする。ラベル（`Creation`、`Update` など）は英語のまま書き、説明はバンドルの文書の本文と同じ言語で書く。`init` が書いた英語の行が既存にあっても、説明は本文の言語でよい。1回の作業は、文書を作ったなら `Creation`、更新したなら `Update` の1行ずつにする。同じ見出しの中では、新しい行を上に書く
 
@@ -91,6 +119,8 @@ Adaptraceのskillに共通の決まり。
 type: Requirement                 # 型。バンドルで使っている名前にそろえる
 title: ログインにMFAを入れる       # 本文の見出しや内容から
 owner: sato                       # 文書に書いてあるときだけ。なければ尋ねる
+created: { by: human:tanaka, at: 2026-09-01T10:00:00+09:00 }
+modified: { by: human:sato, at: 2026-11-10T10:00:00+09:00 }
 generated: { by: human:sato, at: 2026-11-10T10:00:00+09:00 }
 ```
 
@@ -109,6 +139,11 @@ generated: { by: human:sato, at: 2026-11-10T10:00:00+09:00 }
   - 移す文書と、分けた文書：内容を書いたのは人なので、元のファイルを最後に変えたコミットの作者（`git log -1 --format=%an -- <元のパス>`）から `human:<id>` を提案し、確認を取る。`<id>` は、英小文字、数字、`-` にする。作者名に空白や日本語が含まれるときや、共有のアカウントのときは、利用者に尋ねる
   - 新しく作る文書：エージェントが作ったことが分かる値にする（「共通の書き方」の `generated.by`）
 - `status` には、ライフサイクル（`draft`、`stable`、`deprecated`）だけを書く。進み具合は `state` に書く
+- `created` は、文書ができた日時と作った人を表す。`generated` と同じ形で書き、`generated` の直前に置く
+  - 移す文書と、分けた文書：元のファイルを最初にコミットした日時と作者。`git log --diff-filter=A --format="%aI %an" -- <元のパス>` の最後の行から、`generated.by` と同じ決まりで提案する
+  - 新しく作る文書：`generated` と同じ値
+- `modified` は、`generated` と同じ値にする。`created` の次に置く
+- このskillでは、例外として `generated` を手で書く（「共通の書き方」の「日時の記録」）。元のファイルの日時を残すためである。手で書いた `generated` には、内容のハッシュ（`sha256`）がない。ハッシュのない文書は、gitの履歴で更新漏れを調べる。ハッシュは、取り込みをコミットした後に、`adaptrace stamp --backfill --write` で追加できる。手順6で利用者に伝える
 
 ### 置き場所とファイル名
 
@@ -139,6 +174,8 @@ type: Requirement
 title: 会員サイトの要件定義書
 resource: ../../docs/requirements.md
 resource_sha256: 3b1c2559…（`stale` が示した64桁）
+created: { by: claude-code/claude-opus-5-5, at: 2026-11-25T10:00:00+09:00 }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-11-25T10:00:00+09:00 }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-25T10:00:00+09:00 }
 ```
 
@@ -197,7 +234,7 @@ generated: { by: claude-code/claude-opus-5-5, at: 2026-11-25T10:00:00+09:00 }
 
 1. `git mv` で文書を移す
 2. 新しい文書を作り、移した文書と分けた文書にフロントマターを追加する
-3. 依存関係を書く。既存の文書への追加も含む
+3. 依存関係を書く。既存の文書への追加は、手で書かず、`adaptrace link` で行う（下の決まり）
 4. `index.md` と `log.md` を更新する
 5. 代わりの文書のSHA-256を、`stale` の値で記録する
 6. 新しく作ったファイルを `git add` するかを尋ねる。`git mv` した文書はステージされ、新しいファイルは未追跡になるので、そろえておくとコミットしやすい
@@ -207,13 +244,13 @@ generated: { by: claude-code/claude-opus-5-5, at: 2026-11-25T10:00:00+09:00 }
 - パスは、`/` で始めるバンドルの中のパスで書く
 - 相手が1件ならスカラー、2件以上ならブロック形式のリストにする
 - 既存のフロントマターの行とコメントは残し、キーを追加するだけにする
-- 既存の文書に依存関係を追加するだけなら、`generated` は変えない。内容を変えていないため
+- 既存の文書に依存関係を追加するときは、`generated` を変えない。本文の意味を変えていないため。「共通の書き方」の「依存関係を変えるとき」に従い、`adaptrace link` で追加する。追加する先の新しい文書は、2で作ってあるので、`link` の検証を通る
 - `log.md` に、取り込んだことを1行追加するかを尋ねる。追加する場合は、今日の日付の見出し（`## YYYY-MM-DD`）の下に、新しい順で書く。行の形は `* **Creation**: <説明>` にする。`init` が書く `**Initialization**` の行は英語だが、説明の言葉は、それではなく、バンドルの文書の本文と同じ言葉にそろえる
 
 書いた後に、次を実行する。
 
 1. `adaptrace validate`：手順0の時点より増えたエラーがあれば、原因を説明して、修正の差分を示す。SHA-256を記録した後に実行する
-2. `adaptrace stale`：新しく張った依存関係のため、古いと示される文書があれば知らせる。依存先の方が新しいためで、見直して変更が要らなければ `verified: { by, at }` を追加する。追加するかは、利用者が決める
+2. `adaptrace stale`：新しく張った依存関係のため、古いと示される文書があれば知らせる。依存先の方が新しいためで、手順5で記録した文書のほかは、見直しの対象として報告する
 3. 上流の文書を1つ選び、`adaptrace impact <文書> --order review` を実行して、並んだ文書が意図どおりかを利用者と確認する。`needs review` が付くのは、その文書より古い文書だけなので、「0 documents to review」でも問題ない。確認するのは、並んだ文書の顔ぶれである
 
 ## 6. 報告する
@@ -224,5 +261,6 @@ generated: { by: claude-code/claude-opus-5-5, at: 2026-11-25T10:00:00+09:00 }
 - 張った依存関係と、見送った候補
 - `validate` と `stale` の結果
 - 利用者が後で決めること（担当者が空の文書、元の場所のリンクなど）
+- 取り込みをコミットした後に、`adaptrace stamp --backfill --write` で記録に内容のハッシュを追加できること。ハッシュがあると、gitの履歴がなくても更新漏れを調べられる
 
 依存関係の図を見たいと言われたら、`adaptrace graph --format mermaid` の出力を示す。
