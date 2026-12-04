@@ -10,12 +10,12 @@ import { z } from "zod";
 import pkg from "../package.json";
 import { assessContext } from "./assess";
 import {
-  finishedConfig,
+  defaultBacklogConfig,
   finishedStates,
   loadBacklog,
-  loadBacklogConfig,
   nowIso,
   planSync,
+  readBacklogConfig,
 } from "./backlog";
 import { board } from "./board";
 import { type Bundle, loadBundle } from "./bundle";
@@ -119,11 +119,11 @@ function proposeIfReadable(
 
 export function createServer(options: McpOptions): McpServer {
   const server = new McpServer({ name: "adaptrace", version: pkg.version });
-  // The Backlog.md config for the finished states of stale and coverage: a
-  // config.yml that cannot be read is left out (on stderr, not stdout).
+  // The Backlog.md config: a config.yml that cannot be read is left out
+  // (on stderr, not stdout).
   const readConfig = async () =>
     (await stat(options.backlog).catch(() => null))?.isDirectory()
-      ? await finishedConfig(options.backlog, (m) =>
+      ? await readBacklogConfig(options.backlog, (m) =>
           console.error(`adaptrace: ${m}`),
         )
       : undefined;
@@ -406,7 +406,7 @@ export function createServer(options: McpOptions): McpServer {
           "give documents, or a request that names what it changes in changes",
         );
       }
-      const config = await loadBacklogConfig(options.backlog);
+      const config = (await readConfig()) ?? defaultBacklogConfig();
       const report = estimate(bundle, buildGraph(bundle), targets, {
         request: req,
         done: finishedStates(done, config),
@@ -640,7 +640,7 @@ export function createServer(options: McpOptions): McpServer {
     },
     async ({ done }) => {
       const bundle = await open();
-      const config = await loadBacklogConfig(options.backlog);
+      const config = (await readConfig()) ?? defaultBacklogConfig();
       return json({
         columns: board(
           bundle,

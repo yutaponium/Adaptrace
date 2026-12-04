@@ -122,10 +122,10 @@ export function finishedStates(
   return { all, tasks };
 }
 
-// loadBacklogConfig for the commands that only read the finished statuses
-// (stale, coverage): a config.yml that cannot be read is warned about and
-// left out, so a stray backlog directory does not stop them.
-export async function finishedConfig(
+// loadBacklogConfig for the commands that only read the statuses (stale,
+// coverage, board, estimate): a config.yml that cannot be read is warned
+// about and left out, so a stray backlog directory does not stop them.
+export async function readBacklogConfig(
   root: string,
   warn: (message: string) => void,
 ): Promise<BacklogConfig | undefined> {
@@ -140,7 +140,7 @@ export async function finishedConfig(
     return await loadBacklogConfig(root);
   } catch (e) {
     warn(
-      `${posix.join(root, "config.yml")} could not be read, so its statuses are not used for the finished states: ${e instanceof Error ? e.message : String(e)}`,
+      `${posix.join(root, "config.yml")} could not be read, so its statuses are not used: ${e instanceof Error ? e.message : String(e)}`,
     );
     return undefined;
   }
@@ -155,13 +155,18 @@ function normalizeBody(body: string): string {
   return body.replace(/^\n+/, "").replace(/\s+$/, "");
 }
 
-export async function loadBacklogConfig(root: string): Promise<BacklogConfig> {
-  const config: BacklogConfig = {
+// The config Backlog.md uses when there is no config.yml.
+export function defaultBacklogConfig(): BacklogConfig {
+  return {
     statuses: ["To Do", "In Progress", "Done"],
     defaultStatus: "To Do",
     prefix: "task",
     statusesRead: false,
   };
+}
+
+export async function loadBacklogConfig(root: string): Promise<BacklogConfig> {
+  const config = defaultBacklogConfig();
   const text = await readFile(posix.join(root, "config.yml"), "utf8").catch(
     () => null,
   );

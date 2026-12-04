@@ -878,7 +878,7 @@ ADR-063で統一した意味を、コマンドごとにまとめます。完了�
 
 - 既定は `done`、`closed`、`implemented` です。`--done`（MCPでは `done`）で置き換えられます
 - Taskでは、Backlog.mdの `config.yml` に `statuses` があれば、最後の値を加えます。`sync` と同じ規則で変換した値（`In Review` なら `in_review`）と、名前そのままの値を、どちらも加えます。それより前の値は除きます。どちらも、`--done` を渡したときも同じです。途中のステータスと同じ値をTaskで完了にしたいときは、`config.yml` を修正します。Backlog.mdのステータスはTaskのものなので、ほかの型には使いません。最後の値が記号だけで、変換すると空になるときは、Backlog.mdのステータスを使いません
-- `config.yml` は `--backlog`（既定は `backlog`）から読みます。今のディレクトリから見たパスで、`board`、`estimate`、`sync` と同じです。`stale` と `coverage` は、読めなければ警告して、Backlog.mdの値を使わずに続けます。`--backlog` に指定したパスがディレクトリでないときは、4つのコマンドで警告します
+- `config.yml` は `--backlog`（既定は `backlog`）から読みます。今のディレクトリから見たパスで、`board`、`estimate`、`sync` と同じです。読めなければ、4つのコマンドとも警告して、Backlog.mdの値を使わずに続けます。MCPのツールも同じです。`--backlog` に指定したパスがディレクトリでないときは、4つのコマンドで警告します
 - 大文字・小文字と前後の空白は区別しません
 
 表の各行は、`tests/concepts.test.ts` が `tests/fixtures/concepts/` のバンドルで確認します。行を追加・削除するときは、テストも同じように変えてください。
