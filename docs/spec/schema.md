@@ -346,9 +346,9 @@ adaptrace stamp --backfill [bundle]                                   # 移行�
 
 `verified` を書くと、文書は記録の日時まで見直したことになります。`stale` の `older-than-dependency` は、記録の日時より前に変わった依存先について、すべて消えます。そのため、`verified` を書くコマンドは、文書が依存先より古いときは断ります（[ADR-072](../../.adaptrace/decisions/adr-072-link-and-settle.md)）。
 
-- 対象は、`stamp --verified`、`link`（`--reviewed` と、依存関係を外すだけのとき）、`settle`（`--changed` のときも含む）、MCPの `propose_update`（`review: true`）です
+- 対象は、`stamp --verified`、`link`（`--reviewed` と、依存関係を外すだけのとき）、`settle`（`--changed` のときも含む）、MCPの `propose_update`（`review: true` と、見直しの依頼を削除する変更）です
 - その操作が扱う依存先は除きます。`link` では追加した依存先と外した依存先、`settle` とMCPの `propose_update` では、削除する依頼の `because` の文書です
-- 利用者がほかの依存先の変更も確認したときは、`--ack <依存先>` で明示します。MCPでは `ack` です。複数あれば、それぞれ指定します
+- 利用者がほかの依存先の変更も確認したときは、`--ack <依存先>` で明示します。MCPでは `ack` です。複数あれば、それぞれ指定します。依存先は、バンドルのルートからのパスです。文書でない値は、使い方の誤りです。確認を行わない操作に指定するのも、使い方の誤りです
 - 断るときは、確認していない依存先を示します
 
 ### 依存関係の変更（`adaptrace link <文書>`）
@@ -374,7 +374,8 @@ adaptrace link tasks/sender.md --remove depends_on=/decisions/adr-0001-sendgrid.
   - `status: deprecated` の文書、または `validate` のエラーがある文書
   - 最新の記録の後に、記録なしで内容が変わっている文書（`stale-generated`）。先に `stamp` で記録してください。`status: draft` の文書は除きます
   - 追加する依存先がない、`status: deprecated` である、文書自身である、すでにある
-  - 外す依存先がキーにない
+  - 外す依存先がキーにない。同じ依存先が1つのキーに2回書かれていれば、どちらも外します
+  - 同じキーで、同じ依存先を外して追加する。何も変わらないためです
   - キーの値がパスやパスのリストでない
   - フロントマターを安全に書き換えられない（コメントが消える、引用符で囲んだキーなど）
 - 既定では差分を示すだけです。`--write` を付けると書き込みます。変更によってバンドルに `validate` のエラーが出るなら、書き込みません。`--at` の決まりは `stamp` と同じです
@@ -391,13 +392,14 @@ adaptrace settle tasks/sender.md --because /decisions/adr-0003-sms.md --by human
 adaptrace settle tasks/sender.md --changed --by human:sato                             # 本文も修正した：generated
 ```
 
-- `--because` を指定すると、`because` がその文書の項目だけを削除します。繰り返し指定できます。指定がなければ、すべての項目を削除します
+- `--because` を指定すると、`because` がその文書の項目だけを削除します。繰り返し指定できます。指定がなければ、すべての項目を削除します。もうない文書は、項目の書き方で照合します
 - 変更が要らなかったときは、`verified` を追加します。見直しで本文も修正したときは、`--changed` を付けます。`verified` の代わりに `generated` を書きます
 - 「`verified` を書く前の確認」を行います。`--changed` のときも行います
 - 次の場合は、使い方の誤りです
   - `status: draft` の文書。承認して `status` を外すか `stable` にしてから実行します
   - 依頼がない文書、`review_requested` がリストでない文書、`validate` のエラーがある文書
   - `--because` の文書についての依頼がない
+  - 削除する項目に、`stale` が読めない項目がある（`by` がない、`at` にUTCオフセットがないなど）。依頼として示されていないので、黙って消さないためです。先に手で修正します
   - `--changed` がなく、依頼の後に内容が変わっている文書（`stale-generated`）。見直しで本文を修正したなら、`--changed` を付けます
   - `--changed` で、内容が最新の記録の `generated` と同じ文書（`stamp` と同じ）
 - 既定では差分を示すだけです。`--write` を付けると書き込みます。`--at` の決まりは `stamp` と同じです

@@ -339,9 +339,9 @@ adaptrace stamp --backfill [bundle]                                   # migratio
 
 Writing `verified` counts the document as reviewed up to the time of the record. Every `older-than-dependency` in `stale` for a dependency changed before that time goes away. So the commands that write `verified` refuse when the document is older than a dependency ([ADR-072](../../.adaptrace/decisions/adr-072-link-and-settle.md)).
 
-- They are `stamp --verified`, `link` (with `--reviewed`, and when it only removes dependencies), `settle` (with `--changed` too) and the MCP `propose_update` (`review: true`)
+- They are `stamp --verified`, `link` (with `--reviewed`, and when it only removes dependencies), `settle` (with `--changed` too) and the MCP `propose_update` (`review: true`, and an edit that removes review requests)
 - The dependencies the operation deals with are left out: for `link`, the dependencies added and removed; for `settle` and the MCP `propose_update`, the `because` documents of the requests removed
-- When the user also checked the change of another dependency, name it with `--ack <dependency>`; in MCP, `ack`. Give each one
+- When the user also checked the change of another dependency, name it with `--ack <dependency>`; in MCP, `ack`. Give each one. A dependency is a path from the bundle root. A value that is not a document is a usage error, and so is giving it to an operation that makes no check
 - A refusal names the dependencies not checked
 
 ### Changing dependencies (`adaptrace link <document>`)
@@ -367,7 +367,8 @@ adaptrace link tasks/sender.md --remove depends_on=/decisions/adr-0001-sendgrid.
   - A `status: deprecated` document, or one `validate` reports an error for
   - A document whose content changed without a record after its latest record (`stale-generated`). Record it with `stamp` first. `status: draft` documents are not refused
   - A dependency to add that does not exist, is `status: deprecated`, is the document itself, or is there already
-  - A dependency to remove that the key does not have
+  - A dependency to remove that the key does not have. A dependency written twice under one key is removed whole
+  - The same dependency removed and added under the same key: nothing changes
   - A key whose value is not a path or a list of paths
   - A frontmatter that cannot be rewritten safely (a comment would be lost, a quoted key, and so on)
 - By default it only shows the diff. `--write` writes it. When the change would bring `validate` errors to the bundle, it is not written. `--at` follows the same rules as `stamp`
@@ -384,13 +385,14 @@ adaptrace settle tasks/sender.md --because /decisions/adr-0003-sms.md --by human
 adaptrace settle tasks/sender.md --changed --by human:sato                             # the body was fixed too: generated
 ```
 
-- With `--because`, only the entries whose `because` is that document are removed. It can be given more than once. Without it, every entry is removed
+- With `--because`, only the entries whose `because` is that document are removed. It can be given more than once. Without it, every entry is removed. A document that no longer exists is matched by how the entry writes it
 - When no change was needed, `verified` is added. When the body was fixed in the review, give `--changed`: `generated` is written instead of `verified`
 - The "Checks before writing `verified`" are made, with `--changed` too
 - These are usage errors
   - A `status: draft` document. Approve it first, removing `status` or setting it to `stable`
   - A document with no request, whose `review_requested` is not a list, or that `validate` reports an error for
   - No request because of the `--because` document
+  - An entry to remove that `stale` cannot read (no `by`, an `at` without a UTC offset, and so on): it was never shown as a request, so it is not removed silently. Fix it by hand first
   - Without `--changed`, a document whose content changed after the request (`stale-generated`). If the body was fixed in the review, give `--changed`
   - With `--changed`, a document whose content matches the `generated` of its latest record (as `stamp`)
 - By default it only shows the diff. `--write` writes it. `--at` follows the same rules as `stamp`

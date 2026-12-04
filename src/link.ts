@@ -6,7 +6,8 @@ import type { Bundle } from "./bundle";
 import { driftIssues, hashDrift } from "./drift";
 import { addReviewRequest, comments, parseDocument } from "./frontmatter";
 import { conceptAt, dependencyTargets } from "./graph";
-import { documentHash } from "./hash";
+import { documentHash, recordHash } from "./hash";
+import { reviewRequests } from "./history";
 import { resolvePath } from "./links";
 import { hiddenError, planStamp, recordStamp } from "./stamp";
 import { type Stamp, withModified } from "./stamps";
@@ -65,21 +66,54 @@ function target(bundle: Bundle, value: string, from: string): string | null {
   return resolved === null ? null : conceptAt(bundle, resolved);
 }
 
+// The documents the removed review requests came from (their because), as
+// bundle paths: `entries` as written, `kept` the ones left.
+export function settledBecause(
+  bundle: Bundle,
+  path: string,
+  entries: unknown[],
+  kept: unknown[],
+): string[] {
+  const left = new Set(kept.map((e) => JSON.stringify(e)));
+  return entries
+    .filter((e) => !left.has(JSON.stringify(e)))
+    .map((e) =>
+      e !== null && typeof e === "object"
+        ? (e as Record<string, unknown>).because
+        : undefined,
+    )
+    .filter((b): b is string => typeof b === "string")
+    .map((b) => target(bundle, b, path))
+    .filter((b): b is string => b !== null);
+}
+
+// The documents named in --ack (ack in MCP), or an error for one that is
+// not a document.
+export function ackedDocuments(
+  bundle: Bundle,
+  ack: string[],
+  option = "--ack",
+): string[] | { error: string } {
+  const out: string[] = [];
+  for (const a of ack) {
+    const p = namedDocument(bundle, a);
+    if (p === null) return { error: `${option} '${a}' is not a document` };
+    out.push(p);
+  }
+  return out;
+}
+
+// How a dependency value is written, as a path from the bundle root, for
+// a target that no longer exists.
+function writtenAs(value: string, from: string): string | null {
+  const resolved = resolvePath(value, from);
+  return resolved === null ? null : posix.normalize(resolved);
+}
+
 function errorsIn(bundle: Bundle, path: string): boolean {
   return validate(bundle).some(
     (i) => i.severity === "error" && i.file === path,
   );
-}
-
-// The documents named in --ack, or an error for one that is not.
-function acked(bundle: Bundle, ack: string[]): string[] | { error: string } {
-  const out: string[] = [];
-  for (const a of ack) {
-    const p = namedDocument(bundle, a);
-    if (p === null) return { error: `--ack '${a}' is not a document` };
-    out.push(p);
-  }
-  return out;
 }
 
 // Changes the dependency keys of the document at `path` (ADR-072): adds
@@ -140,15 +174,15 @@ export function planLink(
     const to = namedDocument(bundle, value);
     const want = posix.normalize(value.trim().replace(/^\/+/, ""));
     // A target that no longer exists is matched by how it is written.
-    const at = list.findIndex((v) => {
-      const t = target(bundle, v, path);
-      if (to !== null) return t === to;
-      const resolved = resolvePath(v, path);
-      return resolved !== null && posix.normalize(resolved) === want;
-    });
-    if (at === -1) return { error: `${path} has no ${key}: ${value}` };
-    const [from] = list.splice(at, 1);
-    removed.push({ key, from: from ?? value });
+    // Every entry that names it: one written twice is removed whole.
+    const matches = (v: string) =>
+      to !== null
+        ? target(bundle, v, path) === to
+        : writtenAs(v, path) === want;
+    const hits = list.filter(matches);
+    if (hits.length === 0) return { error: `${path} has no ${key}: ${value}` };
+    for (const from of hits) removed.push({ key, from });
+    list.splice(0, list.length, ...list.filter((v) => !matches(v)));
     if (to !== null) gone.add(to);
   }
   const added: { key: string; to: string }[] = [];
@@ -167,6 +201,30 @@ export function planLink(
     list.push(`/${to}`);
     added.push({ key, to: `/${to}` });
   }
+  // Removed and added back under the same key: nothing changes.
+  if (
+    added.some((a) =>
+      removed.some((r) => r.key === a.key && gone.has(a.to.slice(1))),
+    )
+  ) {
+    return {
+      error: `${path}: a dependency is both removed and added under the same key, which changes nothing`,
+    };
+  }
+  // A target still named under another key is still a dependency.
+  for (const list of lists.values()) {
+    for (const v of list) {
+      const t = target(bundle, v, path);
+      if (t !== null) gone.delete(t);
+    }
+  }
+  for (const key of LINK_KEYS) {
+    if (lists.has(key)) continue;
+    for (const v of dependencyTargets(fm[key]) ?? []) {
+      const t = target(bundle, v, path);
+      if (t !== null) gone.delete(t);
+    }
+  }
   const set: Record<string, unknown> = {};
   const unset: string[] = [];
   for (const [key, list] of lists) {
@@ -182,6 +240,11 @@ export function planLink(
     : added.length > 0 && !options.reviewed
       ? "review_requested"
       : "verified";
+  if (record !== "verified" && (options.ack ?? []).length > 0) {
+    return {
+      error: `--ack is for a record of a review (verified); this change writes ${record === "generated" ? "generated (a draft)" : "review requests"}`,
+    };
+  }
   if (!draft) {
     // A change made before without a record would be taken as recorded.
     if (driftIssues(bundle, [doc]).some((i) => i.code === "stale-generated")) {
@@ -194,12 +257,17 @@ export function planLink(
       // latest record needs a hash to tell nobody changed it before.
       const sides = hashDrift(doc);
       if (sides === null) {
+        const unhashed =
+          Array.isArray(fm.review_requested) &&
+          fm.review_requested.some((e) => recordHash(e).kind !== "hash");
         return {
-          error: `${path}: its latest record has no hash; add one first with adaptrace stamp --backfill (or record it with adaptrace stamp)`,
+          error: unhashed
+            ? `${path} has a review request without a hash, so whether its content changed before cannot be told; review it and settle that request first (adaptrace settle)`
+            : `${path}: its latest record has no hash; add one first with adaptrace stamp --backfill (or record it with adaptrace stamp)`,
         };
       }
     } else {
-      const ack = acked(bundle, options.ack ?? []);
+      const ack = ackedDocuments(bundle, options.ack ?? []);
       if ("error" in ack) return ack;
       const refused = hiddenError(bundle, path, [
         ...ack,
@@ -306,16 +374,35 @@ export function planSettle(
   };
   let picked = entries.map(() => because.length === 0);
   for (const b of because) {
+    // A document that no longer exists is matched by how it is written.
     const to = namedDocument(bundle, b);
-    if (to === null) return { error: `--because '${b}' is not a document` };
+    const want = posix.normalize(b.trim().replace(/^\/+/, ""));
     const hits = entries.map((e) => {
       const v = from(e);
-      return v !== null && target(bundle, v, path) === to;
+      if (v === null) return false;
+      return to !== null
+        ? target(bundle, v, path) === to
+        : writtenAs(v, path) === want;
     });
     if (!hits.some(Boolean)) {
-      return { error: `${path} has no review request because of /${to}` };
+      return {
+        error: `${path} has no review request because of /${to ?? want}`,
+      };
     }
     picked = picked.map((p, i) => p || (hits[i] ?? false));
+  }
+  // An entry stale cannot read was never shown as a request: removing it
+  // would drop it without anyone being told (as propose_update refuses).
+  if (
+    entries.some(
+      (e, i) =>
+        picked[i] &&
+        reviewRequests({ frontmatter: { review_requested: [e] } }).length !== 1,
+    )
+  ) {
+    return {
+      error: `${path} has a review request stale cannot read (no by, or an at without a UTC offset, for example); fix it by hand first`,
+    };
   }
   const settled = entries.filter((_, i) => picked[i]).map(from);
   const kept = entries.filter((_, i) => !picked[i]);
@@ -327,13 +414,11 @@ export function planSettle(
       error: `${path}: its content changed after its latest record or request (stale-generated); if the body was fixed in this review, give --changed`,
     };
   }
-  const ack = acked(bundle, options.ack ?? []);
+  const ack = ackedDocuments(bundle, options.ack ?? []);
   if ("error" in ack) return ack;
   const refused = hiddenError(bundle, path, [
     ...ack,
-    ...settled
-      .map((v) => (v === null ? null : target(bundle, v, path)))
-      .filter((v): v is string => v !== null),
+    ...settledBecause(bundle, path, entries, kept),
   ]);
   if (refused !== null) return { error: refused };
   const before = read(path);

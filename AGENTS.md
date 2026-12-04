@@ -55,7 +55,6 @@ bun src/cli.ts init / extract <議事録> --llm "<コマンド>" # バンドル�
 bun src/cli.ts estimate <文書>... --request <変更要求> # 変更が届く範囲と工数の目安
 bun src/cli.ts new <パス> --type <型> --title <タイトル> # 新しい文書の作成（--set key=value、--write で作成）
 bun src/cli.ts supersede <古い文書> <新しい文書> # 判断の置き換え。依存関係を付け替える（--write で書き込む）
-bun src/cli.ts stamp <文書> --by <actor>     # 手で修正した文書の記録（--verified、--backfill）
 bun src/cli.ts link <文書> --add <キー>=<依存先> --by <actor> # 依存関係の変更と記録（--remove、--reviewed）
 bun src/cli.ts settle <文書> --by <actor>    # 見直しの依頼を済ませ、記録する（--because、--changed）
 bun src/cli.ts stamp <文書> --by <actor> # 手で修正した文書の記録（generated、--verified で verified）。--backfill でハッシュを追加

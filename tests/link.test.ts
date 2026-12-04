@@ -499,3 +499,201 @@ test("propose_update with review is refused while another dependency changed, un
   expect(acked.isError).not.toBe(true);
   await client.close();
 });
+
+test("round 1: --ack is resolved as a path, unreadable requests and duplicates are handled", async () => {
+  const dir = await copy();
+  await stamped(dir, "tasks/account.md", "2026-11-06T10:00:00+09:00");
+  const mail = join(dir, "decisions/mail.md");
+  await writeFile(mail, `${await readFile(mail, "utf8")}\nChanged.\n`);
+  await stamped(dir, "decisions/mail.md", "2026-11-07T10:00:00+09:00");
+  // stamp --ack takes /path as link and settle do, and refuses a typo.
+  let io = capture();
+  expect(
+    await run([
+      "stamp",
+      "tasks/account.md",
+      "--verified",
+      "--ack",
+      "nope.md",
+      "--by",
+      "h",
+      "--bundle",
+      dir,
+    ]),
+  ).toBe(2);
+  expect(io.err()).toContain("--ack 'nope.md' is not a document");
+  mock.restore();
+  capture();
+  expect(
+    await run([
+      "stamp",
+      "tasks/account.md",
+      "--verified",
+      "--ack",
+      "/decisions/mail.md",
+      "--by",
+      "h",
+      "--bundle",
+      dir,
+    ]),
+  ).toBe(0);
+  mock.restore();
+  // --ack with a review request: not a review, so refused.
+  io = capture();
+  expect(
+    await run([
+      "link",
+      "tasks/account.md",
+      "--add",
+      "depends_on=/decisions/sns.md",
+      "--ack",
+      "/decisions/mail.md",
+      "--by",
+      "h",
+      "--bundle",
+      dir,
+    ]),
+  ).toBe(2);
+  expect(io.err()).toContain("--ack is for a record of a review");
+  mock.restore();
+  // Removed and added back: nothing changes.
+  io = capture();
+  expect(
+    await run([
+      "link",
+      "tasks/account.md",
+      "--remove",
+      "depends_on=/decisions/mail.md",
+      "--add",
+      "depends_on=/decisions/mail.md",
+      "--by",
+      "h",
+      "--bundle",
+      dir,
+    ]),
+  ).toBe(2);
+  expect(io.err()).toContain("changes nothing");
+  mock.restore();
+  // A request stale cannot read is not removed silently.
+  const path = join(dir, "tasks/account.md");
+  const text = await readFile(path, "utf8");
+  await writeFile(
+    path,
+    text.replace(
+      "\ngenerated:",
+      "\nreview_requested:\n  - { by: adaptrace/supersede, at: 2026-11-01, because: /decisions/gone.md }\ngenerated:",
+    ),
+  );
+  io = capture();
+  expect(
+    await run(["settle", "tasks/account.md", "--by", "h", "--bundle", dir]),
+  ).toBe(2);
+  expect(io.err()).toContain("stale cannot read");
+  mock.restore();
+  // A because that no longer exists is matched as written.
+  await writeFile(
+    path,
+    text.replace(
+      "\ngenerated:",
+      "\nreview_requested:\n  - { by: adaptrace/supersede, at: 2026-11-01T10:00:00+09:00, because: /decisions/gone.md }\ngenerated:",
+    ),
+  );
+  io = capture();
+  await run([
+    "settle",
+    "tasks/account.md",
+    "--because",
+    "/decisions/gone.md",
+    "--by",
+    "h",
+    "--bundle",
+    dir,
+  ]);
+  expect(io.err()).not.toContain("is not a document");
+  expect(io.err()).not.toContain("no review request");
+});
+
+test("round 1: a dependency written twice is removed whole", async () => {
+  const dir = await copy();
+  const path = join(dir, "tasks/account.md");
+  await writeFile(
+    path,
+    (await readFile(path, "utf8")).replace(
+      "depends_on: ../decisions/mail.md",
+      "depends_on:\n  - /decisions/mail.md\n  - ../decisions/mail\n  - /decisions/gate.md",
+    ),
+  );
+  await stamped(dir, "tasks/account.md", "2026-11-06T10:00:00+09:00");
+  capture();
+  expect(
+    await run([
+      "link",
+      "tasks/account.md",
+      "--remove",
+      "depends_on=/decisions/mail.md",
+      "--by",
+      "h",
+      "--bundle",
+      dir,
+      "--write",
+    ]),
+  ).toBe(0);
+  mock.restore();
+  expect((await fm(dir, "tasks/account.md")).depends_on).toEqual([
+    "/decisions/gate.md",
+  ]);
+});
+
+test("round 1: propose_update settling requests with an edit is checked too", async () => {
+  const { createServer } = await import("../src/mcp");
+  const { Client } = await import("@modelcontextprotocol/sdk/client/index.js");
+  const { InMemoryTransport } = await import(
+    "@modelcontextprotocol/sdk/inMemory.js"
+  );
+  const dir = await copy();
+  await stamped(dir, "tasks/account.md", "2026-11-06T10:00:00+09:00");
+  capture();
+  expect(
+    await run([
+      "link",
+      "tasks/account.md",
+      "--add",
+      "satisfies=/requirements/notify.md",
+      "--by",
+      "h",
+      "--bundle",
+      dir,
+      "--write",
+    ]),
+  ).toBe(0);
+  mock.restore();
+  const mail = join(dir, "decisions/mail.md");
+  await writeFile(mail, `${await readFile(mail, "utf8")}\nChanged.\n`);
+  await stamped(dir, "decisions/mail.md", "2026-11-07T10:00:00+09:00");
+  const server = createServer({ bundle: dir, backlog: join(dir, "backlog") });
+  const client = new Client({ name: "test", version: "0" });
+  const [x, y] = InMemoryTransport.createLinkedPair();
+  await Promise.all([server.connect(x), client.connect(y)]);
+  const edit = async (args: Record<string, unknown>) =>
+    (await client.callTool({
+      name: "propose_update",
+      arguments: {
+        path: "tasks/account.md",
+        body: "# Open it\n",
+        unset: ["review_requested"],
+        ...args,
+      },
+    })) as { content: { text: string }[]; isError?: boolean };
+  expect((await edit({})).content[0]?.text).toContain("give ack for each");
+  expect((await edit({ ack: ["/decisions/mail.md"] })).isError).not.toBe(true);
+  const plain = (await client.callTool({
+    name: "propose_update",
+    arguments: {
+      path: "tasks/account.md",
+      set: { owner: "x" },
+      ack: ["/decisions/mail.md"],
+    },
+  })) as { content: { text: string }[]; isError?: boolean };
+  expect(plain.content[0]?.text).toContain("ack is for a review");
+  await client.close();
+});

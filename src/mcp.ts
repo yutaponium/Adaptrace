@@ -29,13 +29,12 @@ import {
   editFrontmatter,
   parseDocument,
 } from "./frontmatter";
-import { buildGraph, conceptAt } from "./graph";
+import { buildGraph } from "./graph";
 import { textHashedStamp } from "./hash";
 import { health } from "./health";
 import { lastUpdated, reviewRequests } from "./history";
 import { findConcept, impact, stale } from "./impact";
-import { namedDocument } from "./link";
-import { resolvePath } from "./links";
+import { ackedDocuments, settledBecause } from "./link";
 import { withoutFrontmatter } from "./llm";
 import { customerView, MEETING_INSTRUCTIONS, meetingPlan } from "./meeting";
 import {
@@ -796,28 +795,16 @@ export function createServer(options: McpOptions): McpServer {
         }
         // A review covers every dependency changed since: those not
         // reviewed must not be settled with it (ADR-072).
-        const keptJson = new Set(
-          (settling.kept ?? []).map((e) => JSON.stringify(e)),
-        );
-        const settledFrom = (Array.isArray(current) ? current : [])
-          .filter((e) => removes && !keptJson.has(JSON.stringify(e)))
-          .map((e) =>
-            e !== null && typeof e === "object"
-              ? (e as Record<string, unknown>).because
-              : undefined,
-          )
-          .filter((b): b is string => typeof b === "string")
-          .map((b) => {
-            const r = resolvePath(b, found);
-            return r === null ? null : conceptAt(bundle, r);
-          })
-          .filter((b): b is string => b !== null);
-        const acked: string[] = [];
-        for (const a of ack ?? []) {
-          const p = namedDocument(bundle, a);
-          if (p === null) return fail(`ack '${a}' is not a document`);
-          acked.push(p);
-        }
+        const settledFrom = removes
+          ? settledBecause(
+              bundle,
+              found,
+              Array.isArray(current) ? current : [],
+              settling.kept ?? [],
+            )
+          : [];
+        const acked = ackedDocuments(bundle, ack ?? [], "ack");
+        if ("error" in acked) return fail(acked.error);
         const hidden = hiddenError(
           bundle,
           found,
@@ -884,7 +871,32 @@ export function createServer(options: McpOptions): McpServer {
         if (settles) {
           if (settling.kept.length === 0) unset.push("review_requested");
           else set.review_requested = settling.kept;
+          // Settling with an edit moves generated past every dependency,
+          // as settle --changed: the others must have been looked at
+          // (ADR-072).
+          const acked = ackedDocuments(bundle, ack ?? [], "ack");
+          if ("error" in acked) return fail(acked.error);
+          const hidden = hiddenError(
+            bundle,
+            found,
+            [
+              ...acked,
+              ...settledBecause(
+                bundle,
+                found,
+                Array.isArray(current) ? current : [],
+                settling.kept,
+              ),
+            ],
+            "ack",
+          );
+          if (hidden !== null) return fail(hidden);
         }
+      }
+      if ((ack ?? []).length > 0 && !settles) {
+        return fail(
+          "ack is for a review (review: true) or an edit that settles review requests",
+        );
       }
       // The dates are Adaptrace's to set (ADR-063): created is the
       // creation record, which no edit rewrites, and timestamp goes only

@@ -56,7 +56,7 @@ import {
   stale,
 } from "./impact";
 import { init } from "./init";
-import { type LinkOption, planLink, planSettle } from "./link";
+import { ackedDocuments, type LinkOption, planLink, planSettle } from "./link";
 import { DEFAULT_COLUMNS, list, realDay, UPDATED } from "./list";
 import { assess, DEFAULT_JOBS } from "./llm";
 import {
@@ -1669,7 +1669,11 @@ export async function run(args: string[]): Promise<number> {
             {
               verified: values.verified ?? false,
               given: values.at !== undefined,
-              ack: values.ack ?? [],
+              ack: (() => {
+                const acked = ackedDocuments(bundle, values.ack ?? []);
+                if ("error" in acked) throw new UsageError(acked.error);
+                return acked;
+              })(),
             },
           );
       if ("error" in plan) throw new UsageError(plan.error);
