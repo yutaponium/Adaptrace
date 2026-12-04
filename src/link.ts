@@ -348,6 +348,13 @@ export function planLink(
           review_requested: left.length > 0 ? left : undefined,
         },
       });
+      // A change without a record, which the check above may miss when a
+      // request without a hash sent it to git (and this change drops it).
+      if (sides !== null && sides.length > 0) {
+        return {
+          error: `${path}: its content changed after its latest record (stale-generated); record that first with adaptrace stamp`,
+        };
+      }
       if (sides === null) {
         const readable = (e: unknown) =>
           reviewRequests({ frontmatter: { review_requested: [e] } }).length ===

@@ -9,8 +9,8 @@ depends_on:
   - /decisions/adr-067-review-request-removal.md
   - /decisions/adr-070-content-hash-split.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-04T01:54:53Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-04T02:48:44Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-04T02:48:44Z, sha256: { frontmatter: "v1:19dcded0caacc4fe5556c019be7e802f354782f06b48379377053a80916a6fd1", body: "v1:bf8a0331f744cb94ae067cee35a4897a6ef06d5d7b31b94c21da6ad8e7eee1ae" } }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-04T02:55:29Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-04T02:55:29Z, sha256: { frontmatter: "v1:19dcded0caacc4fe5556c019be7e802f354782f06b48379377053a80916a6fd1", body: "v1:b8d271e6922fc9746d11b88c80e8b428cc06d925ec196abbf8d3ee0559b3aa37" } }
 ---
 
 # 依存関係を変える `link` と、見直しの依頼を済ませる `settle` をCLIに追加する
@@ -36,7 +36,7 @@ MCPの `propose_update` は、`review: true` と `unset: ["review_requested"]` �
 - 利用者がその場で「新しい依存先の下でも本文が成り立つ」と判断したときは、`--reviewed` を付ける。依頼を書かず、`verified` を書く
 - 依存関係を外すだけのときは、依頼を書かず、`verified` を書く。依存関係を外しても意味は変わらないためである（`docs/spec/schema.md` の「更新漏れの検出」）
 - `generated` は変えず、`modified` を更新する
-- 最新の記録の後に、記録なしで内容が変わっている文書では断る（`stale-generated`）。依頼のハッシュが、その変更を記録したことにしてしまうためである。先に `stamp` で記録する。依頼を書くときは、最新の記録にハッシュがない文書も断る。ハッシュがないと、それまでに記録なしの変更がないかを確かめられないためである。先に `stamp --backfill` か `stamp` を実行する
+- 最新の記録の後に、記録なしで内容が変わっている文書では断る（`stale-generated`）。依頼のハッシュが、その変更を記録したことにしてしまうためである。先に `stamp` で記録する。依頼を書くときは、最新の記録にハッシュがない文書も断る。ハッシュがないと、それまでに記録なしの変更がないかを確認できないためである。先に `stamp --backfill` か `stamp` を実行する
 - 外した依存先についての見直しの依頼は、同じ書き込みで削除する。見直す相手がなくなるためである
 - `status: draft` の文書では、依頼も `verified` も書かず、`generated` を書く。`status: draft` の文書は作成中で、依存関係の変更も作成の一部だからである。見直しは承認のときに行う
 
