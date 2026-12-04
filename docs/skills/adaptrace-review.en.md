@@ -30,7 +30,7 @@ They are all in the Adaptrace repository; "Shared conventions" below says where 
 | Review result | Frontmatter | Effect on downstream documents |
 |---|---|---|
 | The content changed | Write `generated` with `adaptrace stamp <document> --by human:<ID> --write` | Downstream documents become review targets |
-| The content did not change | Run `stamp` with `--verified` to add to `verified`. Do not change `generated` | Downstream documents do not become review targets |
+| The content did not change | Run `stamp` with `--verified` to add to `verified`. Do not change `generated`. Give `--ack <dependency>` for each upstream document read in the review (each dependency newer than the document); without it, the command refuses because the document is older | Downstream documents do not become review targets |
 
 For a document with review requests, write it with `adaptrace settle` instead of `stamp` ("When you settle review requests" in "Shared conventions"). Do not give `--changed` if the content did not change; give it if it changed. It settles the requests and writes the record in the same write
 
@@ -151,7 +151,7 @@ Skip step 2. Treat the `because` document as a starting document, the same as a 
 3. Review from upstream, in the order of `impact`. If there are several `because` documents, review together the documents for each `because` document. If one `because` document appears in the `impact` run for another `because` document, it is downstream, so review it later. Reviewing downstream first means reviewing again when the upstream is changed later. Documents moved through `blocks` do not appear in `impact`. They have a request, so review them together at the end
 4. Review each document as in step 3. The dependency keys were moved automatically, so judge whether the document's content holds under the dependency after the move
 
-- If one document has several requests with different `because`, judge each request. Settle only the judged requests with `--because`. Settling one request does not settle the others
+- If one document has several requests with different `because`, judge each request. Settle only the judged requests with `--because`. A request without `because` cannot be named with `--because`: to settle it, review the whole document including the other requests, and run `settle` without `--because`. Settling one request does not settle the others
 - Before `settle`, check all the reasons of the document with `stale --format json`. If, besides the `because` document, there is a dependency newer than the document (`older-than-dependency`), read that dependency too and judge. `settle` refuses when a dependency was not checked ("When the CLI refuses" in "Shared conventions")
 - Documents downstream of a document whose content changed (whose `generated` was written) are shown in `stale` as `older-than-dependency` with that document as the dependency. Add them to the documents to review. The same applies when you change a document that does not appear in `impact` (such as a document moved through `blocks`)
 - If the `because` document is `deprecated`, it was replaced later. Judge under the document that replaced it (the current dependency). Run `impact --order review` for the document that replaced it. If there is no such document, handle it as when the `because` document does not exist
@@ -173,7 +173,7 @@ Repeat the following for each step.
 
 3. For documents marked "change needed", show the diff of a draft update. For documents marked "no change needed", show that `verified` will be recorded. For a document with requests, also show the requests `settle` settles ("What to record when the content changed, and when it did not" above). Documents with `status: draft` are not reviewed, so make no diff for them
 4. Confirm the decision for each document with the user. If the user changes a decision, redo the diff to match
-5. Write only the approved diffs. After writing, write `generated` or `verified` with `adaptrace stamp` or `adaptrace settle`. Run it separately for documents whose content changed and those whose content did not. Then run `adaptrace validate`
+5. Write only the approved diffs. After writing, write `generated` or `verified` with `adaptrace stamp` or `adaptrace settle`. Run it separately for documents whose content changed and those whose content did not. For `--verified` and for `settle` without `--changed`, give `--ack <dependency>` for each upstream document read in this step. Then run `adaptrace validate`
 6. Ask whether to go on to the next step or stop here. You may show the suggested decisions and diffs for the next step together and ask "May I go ahead as is?"
 
 - Say that the suggested decision is this agent's judgment and is material for a decision. The user decides
