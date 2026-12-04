@@ -11,6 +11,7 @@ import { notBeforeLatest } from "./drift";
 import { addVerified, editFrontmatter, parseDocument } from "./frontmatter";
 import { textHashedStamp } from "./hash";
 import { type Proposal, proposal } from "./propose";
+import { hiddenDependencies } from "./stamp";
 import { contentChanged, withModified } from "./stamps";
 import { validate } from "./validate";
 
@@ -230,6 +231,10 @@ export interface Assessment {
   // asked.
   unchanged?: boolean;
   error?: string;
+  // Why no verified was proposed: the document is older than another
+  // dependency too (ADR-072). Not an error; a new body (minor) is in the
+  // judgment.
+  withheld?: string;
   // "none": the same document with verified set, to record a review that
   // needed no change (ADR-020); generated stays, so what depends on it is
   // not made out of date.
@@ -314,6 +319,21 @@ export async function assess(
     const moves =
       judgment.verdict === "major" &&
       contentChanged(item.content, reworded, item.path);
+    // verified would also count as a review against the other dependencies
+    // changed since, which this assessment did not look at (ADR-072).
+    const hidden =
+      reviewed && !moves
+        ? hiddenDependencies(bundle, item.path, [ctx.target])
+        : [];
+    if (hidden.length > 0) {
+      return {
+        ...base,
+        judgment,
+        ...(unchanged ? { unchanged } : {}),
+        withheld: `no verified proposed: ${item.path} is also older than ${hidden.join(", ")}, which this assessment did not look at; review it against them too, then record the review, naming ${ctx.target} and each of them (adaptrace stamp --verified with --ack for each, or propose_update with review and ack)`,
+        proposal: null,
+      };
+    }
     const recorded = !reviewed
       ? reworded
       : moves

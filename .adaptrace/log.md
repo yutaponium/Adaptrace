@@ -1,5 +1,9 @@
 # 変更履歴
 
+## 2026-12-04
+
+* **Creation**: 依存関係を変える `link` と、見直しの依頼を済ませる `settle` をCLIに追加し、`verified` を書く前にほかの依存先の変更を確認する方針を [ADR-072](/decisions/adr-072-link-and-settle.md) として記録した（メンテナー承認）。skillの追従のレビューが、skillの文章で記録の書き方を決める方法では収束しなかったためである
+
 ## 2026-12-03
 
 * **Update**: [ADR-064](/decisions/adr-064-content-hash.md)が `sha256` を書く機能に挙げた `migrate-dates` は、ハッシュを書かないことにした（メンテナー承認）。書く日時はgitの履歴から取るので、その後に内容が変わっていないかを確認できないためである。移行の後に `adaptrace stamp --backfill` を実行し、gitの検査を通った文書にだけハッシュを書く

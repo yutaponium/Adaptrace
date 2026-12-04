@@ -34,6 +34,12 @@ import { textHashedStamp } from "./hash";
 import { health } from "./health";
 import { lastUpdated, reviewRequests } from "./history";
 import { findConcept, impact, stale } from "./impact";
+import {
+  ackedDocuments,
+  partialSettle,
+  removedDependencies,
+  settledBecause,
+} from "./link";
 import { withoutFrontmatter } from "./llm";
 import { customerView, MEETING_INSTRUCTIONS, meetingPlan } from "./meeting";
 import {
@@ -54,6 +60,7 @@ import {
   resolveLocal,
   resourceStates,
 } from "./resource";
+import { hiddenError } from "./stamp";
 import { bodyText, contentChanged, withModified } from "./stamps";
 
 export interface McpOptions {
@@ -75,7 +82,7 @@ function fail(message: string): ToolResult {
 }
 
 const ASSESS_INSTRUCTIONS =
-  "For each item, decide whether the document needs an update because of `change`: none (still correct), minor (wording or details) or major (its substance no longer holds). A null change means the earlier version is unknown; compare with `content` of the target. For major, draft the new text with propose_update and body, which moves generated (if the document has review_requested entries the update settles, also unset them, or set the ones to keep, in the same call). For minor, a wording fix that keeps the meaning, propose_update with review: true and body: the body is replaced and the review added to verified, leaving generated as is (ADR-063), with review_requested as for none. For none, propose_update with review: true adds the review to verified, leaving generated as is (if the document has review_requested entries this review settles, also unset them, or set the ones to keep, in the same call); for a document with generated.at (or timestamp), the documents that depend on it are then not made out of date. Show the user the proposals; do not write files without their consent.";
+  "For each item, decide whether the document needs an update because of `change`: none (still correct), minor (wording or details) or major (its substance no longer holds). A null change means the earlier version is unknown; compare with `content` of the target. For major, draft the new text with propose_update and body, which moves generated (if the document has review_requested entries the update settles, also unset them, or set the ones to keep, in the same call). For minor, a wording fix that keeps the meaning, propose_update with review: true and body: the body is replaced and the review added to verified, leaving generated as is (ADR-063), with review_requested as for none. For none, propose_update with review: true adds the review to verified, leaving generated as is (if the document has review_requested entries this review settles, also unset them, or set the ones to keep, in the same call); for a document with generated.at (or timestamp), the documents that depend on it are then not made out of date. Show the user the proposals; do not write files without their consent. A review (review: true, or an edit that removes review requests) is refused while the document is older than a dependency not named in ack, other than the documents of its review requests (settled or kept) and the dependencies the edit removes: name in ack each dependency the document was reviewed against (the assessed document, for example), after reviewing it against any other one listed (ADR-072).";
 
 const EXTRACT_INSTRUCTIONS =
   "Draft only what the meeting decided, assigned, required or flagged as a risk, and nothing that already exists in `documents` (link to those instead). Draft each with propose_document: frontmatter status: draft and derived_from: /<meeting path>, plus state, owner, due, depends_on, satisfies or blocks where the notes say so. Use the language of the notes. Show the user the drafts; do not write files without their consent.";
@@ -265,7 +272,7 @@ export function createServer(options: McpOptions): McpServer {
     {
       title: "Review progress of a change request",
       description:
-        "For each document a change request reaches, upstream first by 'step': 'reviewed', 'to-review' (its upstream is reviewed, but it is older than 'newer', has no date, has a review request left (requested: true; ADR-067: removing the entry settles it), or is a draft (draft: true, status: draft, not approved yet: a review does not clear it; it clears when approved, with the status key removed (or set to stable), or when deprecated): review it now) or 'waiting' (for the documents in 'waitingFor'). waitsForDraft marks a waiting document (not a draft) whose wait leads, through other waiting ones, to a draft: it cannot be reviewed until the draft is settled. drafts and waitingForDrafts count the two kinds. 'done' is true when all are reviewed. To record a review that needed no change, call propose_update with review: true (it adds to verified; if the document has review_requested entries this review settles, also unset them, or set the ones to keep; an update that settles them does the same in the same call).",
+        "For each document a change request reaches, upstream first by 'step': 'reviewed', 'to-review' (its upstream is reviewed, but it is older than 'newer', has no date, has a review request left (requested: true; ADR-067: removing the entry settles it), or is a draft (draft: true, status: draft, not approved yet: a review does not clear it; it clears when approved, with the status key removed (or set to stable), or when deprecated): review it now) or 'waiting' (for the documents in 'waitingFor'). waitsForDraft marks a waiting document (not a draft) whose wait leads, through other waiting ones, to a draft: it cannot be reviewed until the draft is settled. drafts and waitingForDrafts count the two kinds. 'done' is true when all are reviewed. To record a review that needed no change, call propose_update with review: true (it adds to verified; if the document has review_requested entries this review settles, also unset them, or set the ones to keep; an update that settles them does the same in the same call). A review (review: true, or an edit that removes review requests) is refused while the document is older than a dependency not named in ack, other than the documents of its review requests (settled or kept) and the dependencies the edit removes: name in ack each dependency the document was reviewed against (the assessed document, for example), after reviewing it against any other one listed (ADR-072).",
       inputSchema: { request: z.string() },
       annotations: READ_ONLY,
     },
@@ -497,7 +504,7 @@ export function createServer(options: McpOptions): McpServer {
     {
       title: "Stale documents",
       description:
-        "Documents older than a direct dependency, whose local files named in resource or sources[].resource changed since their SHA-256 was recorded or have none recorded (kind resource-changed / resource-unrecorded: review the document against the file, then propose_update with review: true, which records the SHA-256 and verified), rewritten by Adaptrace (supersede moving a dependency, for example) with a review request still there (kind review-requested, with by, at and because: the document the rewrite came from), or past their stale_after. A request stays until its entry in review_requested is removed; a newer generated or verified does not settle it (ADR-067). Review the document, then settle the request with propose_update: review: true with unset ['review_requested'] (or set it to the entries to keep) when no change was needed, or an edit that also removes the entry. done is true for a document whose state is a done one (finished work, such as a Task done or a Risk closed): it is still listed, as a change upstream may mean reopening it, but it is not work in progress.",
+        "Documents older than a direct dependency, whose local files named in resource or sources[].resource changed since their SHA-256 was recorded or have none recorded (kind resource-changed / resource-unrecorded: review the document against the file, then propose_update with review: true, which records the SHA-256 and verified), rewritten by Adaptrace (supersede moving a dependency, for example) with a review request still there (kind review-requested, with by, at and because: the document the rewrite came from), or past their stale_after. A request stays until its entry in review_requested is removed; a newer generated or verified does not settle it (ADR-067). Review the document, then settle the request with propose_update: review: true with unset ['review_requested'] (or set it to the entries to keep) when no change was needed, or an edit that also removes the entry. done is true for a document whose state is a done one (finished work, such as a Task done or a Risk closed): it is still listed, as a change upstream may mean reopening it, but it is not work in progress. A review (review: true, or an edit that removes review requests) is refused while the document is older than a dependency not named in ack, other than the documents of its review requests (settled or kept) and the dependencies the edit removes: name in ack each dependency the document was reviewed against (the assessed document, for example), after reviewing it against any other one listed (ADR-072).",
       inputSchema: {
         done: z
           .array(z.string().trim().min(1))
@@ -689,7 +696,7 @@ export function createServer(options: McpOptions): McpServer {
     {
       title: "Propose a change to a document",
       description:
-        "Draft a change to an existing document: set or remove frontmatter keys and/or replace the body. modified is set to now; generated is set to now only when the content changes: the body, title, a dependency key or sources (ADR-063), not state, owner or tags alone. created, generated, modified and timestamp in set or unset are ignored (timestamp goes when generated is written), and an edit left with nothing else is refused. With review: true, record a review that needed no change of meaning instead: an entry for now is added to verified and generated stays; with it, set or unset may only touch review_requested, to remove the review requests this review settles, and body may fix the wording. With or without review, set of review_requested only keeps entries there now (entries stale cannot read stay; unset is refused while there are any), and an edit that removes requests without changing the content is refused: use review: true (ADR-067: a request stays until its entry is removed; dates do not settle it). Either way, the SHA-256 of the local files named in resource and sources (resource_sha256, sources[].sha256) is set to what they are now with review: true, or with resources: true for an edit. generated and verified are written with the sha256 of the content they record (ADR-064). Returns the new content, a diff and the validate issues. Nothing is written.",
+        "Draft a change to an existing document: set or remove frontmatter keys and/or replace the body. modified is set to now; generated is set to now only when the content changes: the body, title, a dependency key or sources (ADR-063), not state, owner or tags alone. created, generated, modified and timestamp in set or unset are ignored (timestamp goes when generated is written), and an edit left with nothing else is refused. With review: true, record a review that needed no change of meaning instead: an entry for now is added to verified and generated stays; with it, set or unset may only touch review_requested, to remove the review requests this review settles, and body may fix the wording. With or without review, set of review_requested only keeps entries there now (entries stale cannot read stay; unset is refused while there are any); while a readable request without a sha256 is there, every readable request is removed together (ADR-072), and an edit that removes requests without changing the content is refused: use review: true (ADR-067: a request stays until its entry is removed; dates do not settle it). Either way, the SHA-256 of the local files named in resource and sources (resource_sha256, sources[].sha256) is set to what they are now with review: true, or with resources: true for an edit. generated and verified are written with the sha256 of the content they record (ADR-064). Returns the new content, a diff and the validate issues. Nothing is written. A review (review: true, or an edit that removes review requests) is refused while the document is older than a dependency not named in ack, other than the documents of its review requests (settled or kept) and the dependencies the edit removes: name in ack each dependency the document was reviewed against (the assessed document, for example), after reviewing it against any other one listed (ADR-072).",
       inputSchema: {
         path: z.string(),
         set: z.record(z.string(), z.unknown()).optional(),
@@ -713,6 +720,12 @@ export function createServer(options: McpOptions): McpServer {
           .describe(
             "Record a review that needed no change of meaning in verified; set or unset only for review_requested (the requests it settles), and body only to fix the wording",
           ),
+        ack: z
+          .array(z.string())
+          .optional()
+          .describe(
+            "With review: true, or an edit that removes review requests: dependencies (bundle paths) that changed after the document and that the person reviewed it against too. Such a call is refused while the document is older than a dependency not named here, other than the documents of its review requests (settled or kept) and the dependencies the edit removes (ADR-072). Refused with other calls",
+          ),
       },
       annotations: READ_ONLY,
     },
@@ -724,6 +737,7 @@ export function createServer(options: McpOptions): McpServer {
       by,
       review,
       resources,
+      ack,
     }) => {
       let set = setIn;
       let unset = unsetIn;
@@ -781,9 +795,37 @@ export function createServer(options: McpOptions): McpServer {
             settling.kept.length !==
               (Array.isArray(current) ? current.length : 0));
         if (settling.kept !== undefined && removes) {
+          const partial = partialSettle(
+            found,
+            Array.isArray(current) ? current : [],
+            settling.kept,
+            "remove every readable request",
+          );
+          if (partial !== null) return fail(partial);
           if (settling.kept.length === 0) settleUnset = ["review_requested"];
           else settleSet = { review_requested: settling.kept };
         }
+        // A review covers every dependency changed since: those not
+        // reviewed must not be settled with it (ADR-072).
+        const settledFrom = [
+          ...(removes
+            ? settledBecause(
+                bundle,
+                found,
+                Array.isArray(current) ? current : [],
+                settling.kept ?? [],
+              )
+            : []),
+        ];
+        const acked = ackedDocuments(bundle, ack ?? [], "ack");
+        if ("error" in acked) return fail(acked.error);
+        const hidden = hiddenError(
+          bundle,
+          found,
+          [...acked, ...settledFrom],
+          "ack",
+        );
+        if (hidden !== null) return fail(hidden);
         const settled =
           Object.keys(settleSet).length > 0 || settleUnset.length > 0
             ? editFrontmatter(before, settleSet, settleUnset)
@@ -841,9 +883,48 @@ export function createServer(options: McpOptions): McpServer {
         delete set.review_requested;
         unset = (unset ?? []).filter((k) => k !== "review_requested");
         if (settles) {
+          const partial = partialSettle(
+            found,
+            Array.isArray(current) ? current : [],
+            settling.kept,
+            "remove every readable request",
+          );
+          if (partial !== null) return fail(partial);
           if (settling.kept.length === 0) unset.push("review_requested");
           else set.review_requested = settling.kept;
+          // Settling with an edit moves generated past every dependency,
+          // as settle --changed: the others must have been looked at
+          // (ADR-072).
+          const acked = ackedDocuments(bundle, ack ?? [], "ack");
+          if ("error" in acked) return fail(acked.error);
+          const hidden = hiddenError(
+            bundle,
+            found,
+            [
+              ...acked,
+              ...removedDependencies(
+                bundle,
+                found,
+                concept?.frontmatter ?? {},
+                set,
+                unset,
+              ),
+              ...settledBecause(
+                bundle,
+                found,
+                Array.isArray(current) ? current : [],
+                settling.kept,
+              ),
+            ],
+            "ack",
+          );
+          if (hidden !== null) return fail(hidden);
         }
+      }
+      if ((ack ?? []).length > 0 && !settles) {
+        return fail(
+          "ack is for a review (review: true) or an edit that settles review requests",
+        );
       }
       // The dates are Adaptrace's to set (ADR-063): created is the
       // creation record, which no edit rewrites, and timestamp goes only
@@ -999,7 +1080,7 @@ function requestsReadBack(text: string, kept: unknown[] | undefined): boolean {
 }
 
 const KEPT_REQUESTS_ONLY =
-  "set review_requested only to entries it has now (the requests not settled), each once; use unset to remove them all. Entries stale cannot read stay anyway";
+  "set review_requested only to entries it has now (the requests not settled), each once; use unset to remove them all. Entries stale cannot read stay anyway. While a readable request without a sha256 is there, every readable request is removed together";
 
 // What set and unset of review_requested leave (ADR-067): only removals
 // of the requests there now. No kept when neither names the key.
