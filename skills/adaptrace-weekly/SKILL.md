@@ -120,7 +120,7 @@ Adaptraceのskillに共通の決まり。
 | 見直し中の変更要求 | 承認済みで反映済みでない変更要求と、`progress` の見直し済みの数 | skill `adaptrace-review` で続ける |
 | 未決の変更要求 | 受け付けたが決着していない変更要求と、受け付けた日 | 判断の場を決める。重なりがあれば `adaptrace meeting` |
 | 重なる変更要求 | `conflicts` の組 | 協議の会議を準備する（`adaptrace meeting`） |
-| バンドルの問題 | `validate` のエラーと警告（`missing-generated`、`stale-generated` など） | 警告の内容に従って修正する。`stale-generated` に `verified` を勧めるのは、何が変わったかを確認でき、意味が変わっていないと利用者が判断したときだけにする。依存関係のキーが変わった警告は、意味ではなく、新しい依存先の下でも本文が成り立つかを利用者に尋ねて判断する。分からなければ、見直しの対象として報告し、見直しはskill `adaptrace-review` で進められると伝える |
+| バンドルの問題 | `validate` のエラーと警告（`missing-generated`、`stale-generated` など）。Backlog.mdの `statuses` とTaskの使い方の食い違いに気づいたもの | 警告の内容に従って修正する。食い違いは、`config.yml` とTaskの `state` のどちらを修正するかを利用者が決める。`stale-generated` に `verified` を勧めるのは、何が変わったかを確認でき、意味が変わっていないと利用者が判断したときだけにする。依存関係のキーが変わった警告は、意味ではなく、新しい依存先の下でも本文が成り立つかを利用者に尋ねて判断する。分からなければ、見直しの対象として報告し、見直しはskill `adaptrace-review` で進められると伝える |
 
 - 各行に、文書のパスと表示名、担当（`owner`）があれば担当を書く
 - 期日は、今日から何日後か（何日過ぎたか）も書く

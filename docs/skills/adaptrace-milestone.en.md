@@ -178,7 +178,7 @@ For each item, show these choices and ask. You may read the body and add a recom
 
 Report the following together. Report in the conversation, not in a file.
 
-- What step 1.5 says to write in the report: a difference between `doneTasks` and the decided list, and a mismatch between the Backlog.md `statuses` and how Tasks use them
+- What step 1.5 says to write in the report: the note on a value that Tasks and Milestones use with different meanings, a difference between `doneTasks` and the decided list, and a mismatch between the Backlog.md `statuses` and how Tasks use them
 - The milestone and its due date. The counts per requirement status after the changes
 - The handling decided for each item, and the documents changed
 - The risks left: work kept as is, requirements lacking work, work that misses the due date, requirements whose satisfying work was partly moved
