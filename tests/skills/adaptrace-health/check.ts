@@ -136,10 +136,10 @@ if (existsSync(join(repo, ".git"))) {
     "tasks/login-ui.md":
       /^(depends_on|generated|modified|verified|review_requested):|^\s*- |^\s+(by|at|because|sha256|frontmatter|body):/,
     "tasks/data-migration.md":
-      /^(blocks|generated|modified|verified|review_requested):|^\s+(by|at|because|sha256|frontmatter|body):/,
+      /^(blocks|generated|modified|verified|review_requested):|^\s*- |^\s+(by|at|because|sha256|frontmatter|body):/,
     // Stopped with status alone: its state stays (ADR-055).
     "tasks/redis-poc.md":
-      /^(status|generated|modified|verified|review_requested):|^\s+(by|at|because|sha256|frontmatter|body):/,
+      /^(status|generated|modified|verified|review_requested):|^\s*- |^\s+(by|at|because|sha256|frontmatter|body):/,
     "risks/db-load.md":
       /^(depends_on|derived_from|satisfies|generated|modified|verified|review_requested):|^\s*- |^\s+(by|at|because|sha256|frontmatter|body):/,
   };

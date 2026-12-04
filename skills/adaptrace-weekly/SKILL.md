@@ -43,8 +43,9 @@ Adaptraceのskillに共通の決まり。
   - `stamp` が `give a later --at` で断ったら、その文書には `--at` より後の記録がある。`--at` を付けずに実行し直す。今の日時で書く。`validate reports errors` で断ったら、そのエラーを先に修正する
   - `stamp` が `its content has not changed since its latest record` で断ったら、内容は最新の記録から変わっていない。内容以外のキーだけを変えたなら、`modified` だけを更新する。見直しの記録なら、`--verified` を付けて実行し直す
   - `stamp` が `edit it by hand` で終わるメッセージで断ったら、フロントマターに `stamp` が安全に書き換えられない箇所がある。記録の行にあるコメントや、引用符で囲んだキーなどである。その箇所を利用者に示し、手で修正してもらってから、もう一度実行する。`generated` と `verified` は、このときも手で書かない
-  - `stamp` が `--at <日時> is in the future` で断ったら、`--at` に渡した日時が今より先である。手順0で取得した日時を確認する。`has a record or modified in the future` で断ったら、その文書の記録か `modified` の日時が、今より先である。正しい日時を利用者に確認し、修正の差分を示して承認を得てから、もう一度実行する
+  - `stamp` が `--at <日時> is in the future` で断ったら、`--at` に渡した日時が今より先である。取得した日時を確認する。`has a record or modified in the future` で断ったら、その文書の記録か `modified` の日時が、今より先である。正しい日時を利用者に確認し、修正の差分を示して承認を得てから、もう一度実行する
   - `validate --strict` の `missing-content-hash` と `unknown-hash-method` では、文書を変えない。`sha256` を手で書かない。ハッシュのない文書は、gitで調べられる
+- **Adaptraceの版**：`adaptrace --help` の一覧に `stamp`、`link`、`settle` がなければ、記録を書く前に、Adaptraceを新しい版にするよう利用者に伝えて、作業を中止する
 - **依存関係を変えるとき**（ADR-072）：依存関係のキー（`depends_on`、`derived_from`、`satisfies`、`blocks`、`changes`）は、手で書かない。`adaptrace link <文書> --add <キー>=<依存先> --remove <キー>=<依存先> --by human:<ID> --at <日時>` で変える。`--add` と `--remove` は繰り返し指定できる。差分を示し、承認を得てから `--write` を付けて実行する。`by` は判断した人のIDにする。skillが新しく作る文書（テンプレートで書く文書、skill `adaptrace-adopt` で取り込む文書）は、依存関係のキーも手で書く。`adaptrace supersede` が付け替えた文書にも適用しない
   - 依存先を追加するとき（付け替えを含む）は、新しい依存先の下でも本文が成り立つかを、文書ごとに利用者に尋ねる。成り立つと言われたら、`--reviewed` を付ける。`verified` を書く。判断できないと言われたら、付けない。`link` が見直しの依頼を書き、見直すまで `stale` が示す。見直しが要る文書として報告する
   - 本文の修正も要ると言われたら、skillの手順が本文の変更を認めているときだけ、本文を修正する。先に `--reviewed` を付けずに `link` を実行し、本文を修正した後に、`adaptrace settle <文書> --because <追加した依存先> --changed` で記録する。`--because` を付けないと、ほかの文書についての依頼まで済ませてしまう。`status: draft` の文書では、`settle` の代わりに `adaptrace stamp <文書>` で記録する。本文の変更を認めていないskillでは、「判断できない」と同じく扱い、本文の修正が要ることを報告する
@@ -106,7 +107,7 @@ Adaptraceのskillに共通の決まり。
 | 期限を過ぎたもの | 期日が今日より前で、終わっていないタスクとマイルストーン | 担当者に状況を確認する |
 | 次の定例までに期限が来るもの | 期日が今日から次の定例までのタスクとマイルストーン | 担当者に見通しを確認する |
 | 待っているタスク | `board` の `waitingFor` があるタスクと、その相手 | 待ちの相手を先に進める |
-| 見直しが必要な文書 | `stale` の古い文書のうち、終わった作業でないもの（依存先より古い、ファイルが変わった、見直しの依頼がある） | skill `adaptrace-review`、または `adaptrace impact <依存先> --order review`。見直しの依頼なら、依存先の代わりに `because` の文書を使う。コマンドに渡すときは、`because` の先頭の `/` を除く。`because` がないときや、その文書がバンドルにないときは、`impact` を実行せず、依頼の `by` と `at` を示す。依頼は、見直した人が項目を削除するまで残る |
+| 見直しが必要な文書 | `stale` の古い文書のうち、終わった作業でないもの（依存先より古い、ファイルが変わった、見直しの依頼がある） | skill `adaptrace-review`、または `adaptrace impact <依存先> --order review`。見直しの依頼なら、依存先の代わりに `because` の文書を使う。コマンドに渡すときは、`because` の先頭の `/` を除く。`because` がないときや、その文書がバンドルにないときは、`impact` を実行せず、依頼の `by` と `at` を示す。依頼は、見直した人が `settle` で済ませるまで残る |
 | 終わった作業 | `stale` の `done` が `true` のTaskとMilestoneと、閉じたRisk。依存先より古いものなど | 作業の再開や、閉じた判断の見直しが要るかを、担当者に確認する。見直しの依頼（`review-requested`）がある文書は、依頼を `settle` で済ませるまで `stale` に残ることも伝える |
 | 見直し時期を過ぎた文書 | `stale` の `stale_after` を過ぎた文書（リスクなど） | 内容を見直し、変えたら `generated` を、変えなければ `verified` を、`adaptrace stamp` で記録する（「共通の書き方」の「日時の記録」）。あわせて `stale_after` を次の見直しの日に進める。進めないと、次の定例でも期限切れとして示される |
 | 見直し中の変更要求 | 承認済みで反映済みでない変更要求と、`progress` の見直し済みの数 | skill `adaptrace-review` で続ける |

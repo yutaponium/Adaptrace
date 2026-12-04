@@ -26,7 +26,7 @@ They are all in the Adaptrace repository; "Shared conventions" below says where 
 - Do not change `generated` of existing documents. Changing only dependency keys or `status` does not change the meaning of the body. Changing `generated` puts the dependent documents up for review.
 - The keys you changed decide how to write and record them
   - Documents where only `status` was changed: write it by hand, and update only `modified`, with the date and time from step 0 ("Recording dates and times" in "Shared conventions")
-  - Documents whose dependencies were changed: do not write them by hand; change them with `adaptrace link` ("When you change dependencies" in "Shared conventions"). Use the date and time from step 0 for `--at`. When they are only removed ("remove" for redundant dependencies, cycles, deadlocks and dependencies on deprecated documents), `link` writes `verified`. For re-pointed and new dependencies, ask the user whether the body still holds under the new dependency. This skill does not change the body, so if they say the body needs a fix, handle it as when they cannot judge
+  - Documents whose dependencies were changed: do not write them by hand; change them with `adaptrace link` ("When you change dependencies" in "Shared conventions"). `link` cannot change `supersedes`: only when removing `supersedes` in a cycle, write it by hand and record it with `stamp --verified`. Use the date and time from step 0 for `--at`. When they are only removed ("remove" for redundant dependencies, cycles, deadlocks and dependencies on deprecated documents), `link` writes `verified`. For re-pointed and new dependencies, ask the user whether the body still holds under the new dependency. This skill does not change the body, so if they say the body needs a fix, handle it as when they cannot judge
 - Commit and push only when the user asks.
 - Show diffs per document. You may show the diffs of several documents together and get approval once. In that case too, list which documents you will write and confirm the list.
 - When you ask the user something, use a tool that asks with choices (AskUserQuestion) if one is available. If not, show numbered choices in text and wait for the answer.
@@ -61,8 +61,9 @@ Rules shared by the Adaptrace skills.
   - If `stamp` refuses with `give a later --at`, the document has a record later than `--at`. Run it again without `--at`. It writes the current date and time. If it refuses with `validate reports errors`, fix those errors first
   - If `stamp` refuses with `its content has not changed since its latest record`, the content has not changed since the latest record. If you changed only keys other than the content, update only `modified`. To record a review, run it again with `--verified`
   - If `stamp` refuses with a message ending in `edit it by hand`, the frontmatter has a part `stamp` cannot rewrite safely, such as a comment on a record line or a quoted key. Show that part to the user, have them fix it by hand, then run it again. Do not write `generated` and `verified` by hand in this case either
-  - If `stamp` refuses with `--at <datetime> is in the future`, the date given to `--at` is later than now; check the date and time from step 0. If it refuses with `has a record or modified in the future`, a record or `modified` of the document is later than now. Confirm the correct date with the user, show the diff of the fix, get approval, then run it again
+  - If `stamp` refuses with `--at <datetime> is in the future`, the date given to `--at` is later than now; check the date and time you got. If it refuses with `has a record or modified in the future`, a record or `modified` of the document is later than now. Confirm the correct date with the user, show the diff of the fix, get approval, then run it again
   - Do not change documents because of `missing-content-hash` or `unknown-hash-method` from `validate --strict`. Do not write `sha256` by hand. Documents without a hash can be checked with git
+- **The version of Adaptrace**: if `stamp`, `link` or `settle` is not in the list of `adaptrace --help`, tell the user to update Adaptrace and stop before writing any record
 - **When you change dependencies** (ADR-072): do not write the dependency keys (`depends_on`, `derived_from`, `satisfies`, `blocks`, `changes`) by hand. Change them with `adaptrace link <document> --add <key>=<dependency> --remove <key>=<dependency> --by human:<ID> --at <datetime>`. `--add` and `--remove` can be given more than once. Show the diff, get approval, then run it with `--write`. For `by`, use the ID of the person who judged. New documents a skill creates (written from a template, or taken in with the skill `adaptrace-adopt`) get their dependency keys written by hand. This does not apply to documents that `adaptrace supersede` re-pointed either
   - When you add a dependency (re-pointing included), ask the user, for each document, whether the body still holds under the new dependency. If they say it holds, give `--reviewed`; it writes `verified`. If they say they cannot judge, do not give it: `link` writes a review request, which `stale` shows until it is reviewed. Report the document as needing review
   - If they say the body needs a fix too, fix the body only when the skill's steps allow changing the body. Run `link` first without `--reviewed`, fix the body, then record it with `adaptrace settle <document> --because <dependency added> --changed`. Without `--because`, requests about other documents would be settled too. For a `status: draft` document, record it with `adaptrace stamp <document>` instead of `settle`. In a skill that does not allow changing the body, handle it as "cannot judge" and report that the body needs a fix
@@ -87,8 +88,8 @@ Rules shared by the Adaptrace skills.
 
 1. Check how to run Adaptrace. If `adaptrace --version` does not work, ask the user (example: `bun ~/tools/adaptrace/src/cli.ts`). From here on, `adaptrace` means the command decided here ("Shared conventions")
 2. Check where the bundle is. The default is `.adaptrace/` at the root of the repository. If it is somewhere else, add `--bundle <directory>` to every command from here on.
-3. Get the current date and time with a time zone, only once (for example, with GNU date, `date --iso-8601=seconds`). Use it for `modified` and for `--at` of `stamp`.
-4. Ask for the ID of the person who decides the tidying (example: `sato`). Use it for `--by` of `stamp` and `by` of `modified` (`human:<ID>`). It is enough to ask before writing the first diff.
+3. Get the current date and time with a time zone, only once (for example, with GNU date, `date --iso-8601=seconds`). Use it for `modified`, and for `--at` of `link` and `stamp`.
+4. Ask for the ID of the person who decides the tidying (example: `sato`). Use it for `--by` of `link` and `stamp`, and `by` of `modified` (`human:<ID>`). It is enough to ask before writing the first diff.
 
 ## 1. Collect the items and decide the scope
 
@@ -169,7 +170,7 @@ For each item in the category, read the body of the related documents, and ask w
 ## 3. Fix
 
 1. Show the diffs of the items whose handling was decided, per document, and write them after approval. Even if the handling was decided in "2. Decide how to handle each item", get approval for the diff separately. Do not add keys that are not in the approved diff.
-2. Change only the decided keys. Do not change `generated` (except for `stale-generated` in "Other warnings"). After writing, record it as described in "Rules".
+2. Change only the decided keys. Do not change `generated` (except for `stale-generated` in "Other warnings"). Change dependency keys with `link`; for other keys, record them after writing as described in "Rules".
 3. Do not change `index.md` when tidying dependencies. Even if you deprecate a document, keep its link. In `log.md`, only add lines. Do not change existing lines.
 
 ## 4. Record and report

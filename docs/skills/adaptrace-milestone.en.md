@@ -65,8 +65,9 @@ Rules shared by the Adaptrace skills.
   - If `stamp` refuses with `give a later --at`, the document has a record later than `--at`. Run it again without `--at`. It writes the current date and time. If it refuses with `validate reports errors`, fix those errors first
   - If `stamp` refuses with `its content has not changed since its latest record`, the content has not changed since the latest record. If you changed only keys other than the content, update only `modified`. To record a review, run it again with `--verified`
   - If `stamp` refuses with a message ending in `edit it by hand`, the frontmatter has a part `stamp` cannot rewrite safely, such as a comment on a record line or a quoted key. Show that part to the user, have them fix it by hand, then run it again. Do not write `generated` and `verified` by hand in this case either
-  - If `stamp` refuses with `--at <datetime> is in the future`, the date given to `--at` is later than now; check the date and time from step 0. If it refuses with `has a record or modified in the future`, a record or `modified` of the document is later than now. Confirm the correct date with the user, show the diff of the fix, get approval, then run it again
+  - If `stamp` refuses with `--at <datetime> is in the future`, the date given to `--at` is later than now; check the date and time you got. If it refuses with `has a record or modified in the future`, a record or `modified` of the document is later than now. Confirm the correct date with the user, show the diff of the fix, get approval, then run it again
   - Do not change documents because of `missing-content-hash` or `unknown-hash-method` from `validate --strict`. Do not write `sha256` by hand. Documents without a hash can be checked with git
+- **The version of Adaptrace**: if `stamp`, `link` or `settle` is not in the list of `adaptrace --help`, tell the user to update Adaptrace and stop before writing any record
 - **When you change dependencies** (ADR-072): do not write the dependency keys (`depends_on`, `derived_from`, `satisfies`, `blocks`, `changes`) by hand. Change them with `adaptrace link <document> --add <key>=<dependency> --remove <key>=<dependency> --by human:<ID> --at <datetime>`. `--add` and `--remove` can be given more than once. Show the diff, get approval, then run it with `--write`. For `by`, use the ID of the person who judged. New documents a skill creates (written from a template, or taken in with the skill `adaptrace-adopt`) get their dependency keys written by hand. This does not apply to documents that `adaptrace supersede` re-pointed either
   - When you add a dependency (re-pointing included), ask the user, for each document, whether the body still holds under the new dependency. If they say it holds, give `--reviewed`; it writes `verified`. If they say they cannot judge, do not give it: `link` writes a review request, which `stale` shows until it is reviewed. Report the document as needing review
   - If they say the body needs a fix too, fix the body only when the skill's steps allow changing the body. Run `link` first without `--reviewed`, fix the body, then record it with `adaptrace settle <document> --because <dependency added> --changed`. Without `--because`, requests about other documents would be settled too. For a `status: draft` document, record it with `adaptrace stamp <document>` instead of `settle`. In a skill that does not allow changing the body, handle it as "cannot judge" and report that the body needs a fix
@@ -92,8 +93,8 @@ Rules shared by the Adaptrace skills.
 1. Check how to run Adaptrace. If `adaptrace --version` does not work, ask the user (example: `bun ~/tools/adaptrace/src/cli.ts`). From here on, `adaptrace` means the command decided here ("Shared conventions")
 2. Check where the bundle is. The default is `.adaptrace/` at the root of the repository. If it is not there, ask the user. If it is somewhere else, add `--bundle <directory>` to every command from here on
 3. Run `adaptrace validate` and note the errors and warnings that exist before the judgment
-4. Get the current date with the time zone, once (for example, with GNU date, `date --iso-8601=seconds`). Use it to tell whether due dates have passed, for the heading in `log.md`, and for `modified` and `--at` of `stamp`
-5. Ask for the ID of the person who decides the handling (example: `sato`). Use it for `--by` of `stamp` and `by` of `modified` (`human:<ID>`). It is enough to ask before writing the diffs
+4. Get the current date with the time zone, once (for example, with GNU date, `date --iso-8601=seconds`). Use it to tell whether due dates have passed, for the heading in `log.md`, and for `modified` and `--at` of `link`
+5. Ask for the ID of the person who decides the handling (example: `sato`). Use it for `--by` of `link` and `by` of `modified` (`human:<ID>`). It is enough to ask before writing the diffs
 
 ## 1. Confirm the milestone
 
@@ -160,8 +161,8 @@ For each item, show these choices and ask. You may read the body and add a recom
 ## 5. Write
 
 1. Show the changes decided in step 4 as a diff per document, and write them after approval
-   - Change only the keys decided. Do not change `generated`. After writing, record it as described in "Rules"
-   - Even if `depends_on` ends up with one value, follow the existing form (a list). If it becomes empty, remove the key. Put an added value at the end of the list
+   - Change only the keys decided. Do not change `generated`. Change dependency keys with `link`; for other keys, record them after writing as described in "Rules"
+   - `link` keeps a list as a list when one value is left, removes the key when it becomes empty, and puts an added value at the end of the list
 2. When every item is settled and the user judges that the work in the scope is done, ask whether to set the milestone's `state` to a done value. Use the value other Milestones use to show they are done. If there is none, choose from the list decided in step 1.5. If you cannot tell either, ask. If the chosen value is not in the list of step 1.5 (such as a value whose meaning differs between Tasks and Milestones), tell the user that `coverage` will treat this Milestone as not done
 3. Ask whether to record this in `log.md`. You may ask together with the diff in item 1 of this step. If so, write one line `* **Update**: <description>` for the whole session under today's date heading (`## YYYY-MM-DD`). In the description, write the milestone and the handling that changed something
 4. Run `adaptrace validate`. If there are more errors than at step 0, explain the cause and show a diff that fixes them
@@ -176,4 +177,5 @@ Report the following together. Report in the conversation, not in a file.
 - The risks left: work kept as is, requirements lacking work, work that misses the due date, requirements whose satisfying work was partly moved
 - What people do: decide the open change requests (skill `adaptrace-change-decision`), change requirements (skill `adaptrace-change-request`), create tasks for the missing work
 - If it applies, tell the user that a requirement the milestone itself satisfies (`satisfies`) shows as `open` until the milestone's `state` is set to a done value
+- The documents that need review: documents whose dependency `link` changed without `--reviewed`. They have a review request, so `stale` shows them until they are reviewed. The review can be done with the skill `adaptrace-review`
 - Errors and warnings from `validate` that increased since step 0

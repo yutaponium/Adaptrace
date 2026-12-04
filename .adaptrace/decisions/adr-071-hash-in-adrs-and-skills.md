@@ -8,8 +8,8 @@ depends_on:
   - /decisions/adr-070-content-hash-split.md
   - /decisions/adr-072-link-and-settle.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-04T09:18:35+09:00 }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-04T03:59:03Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-04T03:59:03Z, sha256: { frontmatter: "v1:f66cf8893256aa8b83753578e58984cccd1005e33ff5b144e7cd1874db96ca0d", body: "v1:16fed3e645c1937e578705fd04fce0772420e5fd3ffaba306f7daf76bfd595f8" } }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-04T04:12:50Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-04T04:12:50Z, sha256: { frontmatter: "v1:f66cf8893256aa8b83753578e58984cccd1005e33ff5b144e7cd1874db96ca0d", body: "v1:58ab0fb190bd33d47609c6598ec69e947734d9ee7237d043c0d1f7903e86deac" } }
 ---
 
 # ADRにも内容のハッシュを追加してよい。移行とskillでは、ハッシュを書く場面を限る
@@ -18,7 +18,7 @@ generated: { by: claude-code/claude-opus-5-5, at: 2026-12-04T03:59:03Z, sha256: 
 
 ADR-064とADR-070の実装（PR #46）で、次の4点を決める必要があった。
 
-- ADRは記録なので、後から書き換えない（AGENTS.md）。ADR-029は `verified` の追加を、ADR-068は日時のキーの追加を、書き換えに当たらないとした。内容のハッシュ `sha256` の追加は、どちらにも含まれていない
+- ADRは記録なので、後から書き換えない（`AGENTS.md`）。ADR-029は `verified` の追加を、ADR-068は日時のキーの追加を、書き換えに当たらないとした。内容のハッシュ `sha256` の追加は、どちらにも含まれていない
 - ADR-064は、`generated` を書く機能に `migrate-dates` を挙げていた。`migrate-dates` は、書く日時をgitの履歴から取る
 - コミットしていない新しい文書は、gitの検査の対象にならない
 - skillで、どの記録をどのコマンドで書くかが決まっていなかった
@@ -30,7 +30,7 @@ ADR-064とADR-070の実装（PR #46）で、次の4点を決める必要があ�
 - コミットしていない新しい文書も、最新の記録にハッシュがあれば、ハッシュで更新漏れを調べる
 - skillは `generated` と `verified` を手で書かず、CLIで書く。内容を変えたときは `adaptrace stamp`、見直して内容を変えなかったときは `stamp --verified` を使う。内容以外のキーだけを変えたときは、`modified` だけを更新する。新しい文書には `created` を書く
 - 依存関係のキーは手で書かず、`adaptrace link` で変える。見直しの依頼は手で削除せず、`adaptrace settle` で済ませる（ADR-072）。新しい依存先の下でも本文が成り立つかを利用者に尋ね、成り立つなら `link --reviewed` で `verified` を書く。判断できなければ、`link` が書く見直しの依頼を見直しの印にする
-- CLIが断ったときの対応は、skillに共通の節にまとめる。`verified` を書く前のほかの依存先の確認は、CLIが行う（ADR-072）
+- CLIが断ったときの対応は、skillに共通の節にまとめる。`verified` を書く前に、ほかの依存先が変わっていないかをCLIが確認する（ADR-072）
 - `adaptrace-adopt` は例外とする。取り込む文書の日時を残すため、`generated` を手で書き、ハッシュは書かない。取り込みをコミットした後に `stamp --backfill` を案内する
 
 ## 理由
