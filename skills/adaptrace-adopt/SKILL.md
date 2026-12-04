@@ -70,7 +70,7 @@ Adaptraceのskillに共通の決まり。
   - `has a review request without a hash`：古い見直しの依頼がある。その依頼の横で何が変わったかは分からない。文書全体を見直してから、`settle` で `--because` を付けずに、すべての依頼を済ませる。本文を修正したら `--changed` を付ける。`link` で断られたときは、その後で `link` を実行し直す。`settle --because` で断られたときは、これで済む
   - `stale-generated`、`its content changed after its latest record`：記録のない内容の変更がある。何が変わったかを利用者に確認し、`stamp` で記録してから実行し直す
   - `its latest record has no hash this version reads`：記録がないか、古い形の記録である。`stamp --backfill` では書けない。内容を変えていないと利用者が確認したら `stamp --verified`、そうでなければ `stamp` で記録してから実行し直す
-  - `its latest record has no hash`（`this version reads` がないもの）：`adaptrace stamp --backfill` を案内する。バンドルにある、ハッシュのない文書すべてに書くことも伝える。書けなかった文書は、利用者に確認して `stamp` で記録する
+  - `its latest record has no hash`（`this version reads` がないもの）：その文書だけを、`adaptrace stamp <文書>` で記録してから実行し直す。内容を変えていないと利用者が確認したら `--verified` を付ける。バンドル全体には `adaptrace stamp --backfill` を案内してよい。ただし、バンドルにある、ハッシュのない文書すべてに書くので、このskillの範囲外の文書も変わることを伝え、承認を得てから実行する。書けなかった文書は、利用者に確認して `stamp` で記録する
   - `stale cannot read`、`fix it by hand`、`edit it by hand`、`fix it first`：その箇所を利用者に示し、手で修正してもらう。フロントマターのコメントや引用符が原因なら、利用者に取り除いてもらってから実行し直す
   - `is a draft`：`link` なら、`--reviewed` を付けずに実行し直す。`settle` なら、`status: draft` の文書は承認してから実行する。承認がこのskillの範囲外なら、報告だけにする
 - **新しいキーの位置と書き方**：skillの手順に、キーの位置や書き方（1つの値か、リストか）の決まりがあれば、それに従う。決まりがなければ、次のとおりにする。フロントマターのキーの順序に、意味はない。既存の文書の並びにそろえる。手本がなければ、このskillの例の並びに従う。例にないキーは、`generated` の直前に置く。既存の文書がリストで書いていれば、値が1つでもリストにする
