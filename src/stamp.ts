@@ -47,8 +47,9 @@ function withErrors(bundle: Bundle, paths: string[]): string[] {
 
 // The dependencies of the document at `path` that changed after it was
 // last looked at (older-than-dependency in stale), but for `skip`: a new
-// verified or generated would settle them too, though nobody reviewed the
-// document against them (ADR-072).
+// verified would settle them too, though nobody reviewed the document
+// against them (ADR-072). So would settle's generated, which is checked
+// too; stamp's generated records an edit, and is not.
 export function hiddenDependencies(
   bundle: Bundle,
   path: string,
@@ -145,9 +146,11 @@ export function planStamp(
     // false to leave the check to the caller (ADR-072).
     ack?: string[];
     check?: boolean;
+    // false: the caller checked the errors of the text it passes.
+    errors?: boolean;
   } = {},
 ): StampPlan | { error: string } {
-  const broken = withErrors(bundle, paths);
+  const broken = options.errors === false ? [] : withErrors(bundle, paths);
   if (broken.length > 0) {
     return {
       error: `validate reports errors in ${broken.join(", ")}; fix them first`,
@@ -187,7 +190,7 @@ export function planStamp(
       if ("error" in timed) return timed;
       docStamp = timed;
     }
-    // A record moves the document past every dependency: one changed
+    // A review moves the document past every dependency: one changed
     // since must have been looked at too (ADR-072).
     if (options.verified && options.check !== false) {
       const refused = hiddenError(bundle, path, options.ack ?? []);

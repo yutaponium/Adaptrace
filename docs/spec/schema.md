@@ -310,7 +310,7 @@ generated: { by: human:alice, at: 2026-12-01T10:00:00+09:00, sha256: { frontmatt
 - `v1` の本文側
   - 先頭のBOMを除き、改行をLFにそろえます。本文の先頭の空行と、末尾の空白と空行を除きます。UTF-8でハッシュを取ります
   - 行末の空白は除きません。Markdownでは、行末の2つの空白が改行の意味を持つためです。Unicodeの正規化もしません
-- `generated` か `verified` を書く機能は、`sha256` も書きます。`new`、`extract --write`、`meeting --write`、`sync`、`supersede`、`stamp`、MCPの `propose_document` と `propose_update`、`assess` の更新案です。`migrate-dates` は書きません（上の「日時の移行」）
+- `generated` か `verified` を書く機能は、`sha256` も書きます。`new`、`extract --write`、`meeting --write`、`sync`、`supersede`、`stamp`、`link`、`settle`、MCPの `propose_document` と `propose_update`、`assess` の更新案です。`link` は、見直しの依頼にも書きます。`migrate-dates` は書きません（上の「日時の移行」）
 - `supersede` は、新しい文書の `generated` に `sha256` を書くとき、それより新しい記録（`verified` など）があれば、使い方の誤りにします。その記録が最新のまま残り、書き換える前の内容のハッシュと比べることになるためです。より後の `--at` を指定してください
 - `supersede` は、依頼の項目に、書き換えた後の内容の `sha256` を書きます。書き換える前の内容が最新の記録と違うとき（記録のない変更があるとき）は、その変更を隠さないよう、`sha256` を書きません。同じ新しい文書についての依頼がすでにあれば、その項目の `sha256` を書き換えた後の値にします。これも、書き換える前の内容が最新の記録か依頼のハッシュと同じときだけです
 
@@ -353,7 +353,7 @@ adaptrace stamp --backfill [bundle]                                   # 移行�
 
 ### 依存関係の変更（`adaptrace link <文書>`）
 
-既存の文書の依存関係のキーを変えます（[ADR-072](../../.adaptrace/decisions/adr-072-link-and-settle.md)）。依存関係を変えたときの記録を、このコマンドが書きます。
+既存の文書で、依存関係のキーを変えます（[ADR-072](../../.adaptrace/decisions/adr-072-link-and-settle.md)）。依存関係を変えたときの記録を、このコマンドが書きます。
 
 ```bash
 adaptrace link tasks/sender.md --add depends_on=/decisions/adr-0003-sms.md --by human:sato             # 見直しの依頼を書く
@@ -369,7 +369,7 @@ adaptrace link tasks/sender.md --remove depends_on=/decisions/adr-0001-sendgrid.
 - `--reviewed` は、新しい依存先の下でも本文が成り立つと、利用者がその場で判断したときに付けます。依頼を書かず、`verified` を追加します。`--add` がなければ、使い方の誤りです
 - 依存関係を外すだけのときは、依頼を書かず、`verified` を追加します。依存関係を外しても、意味は変わらないためです
 - `verified` を書くときは、「`verified` を書く前の確認」を行います
-- `status: draft` の文書では、依頼も `verified` も書かず、`generated` を書きます。下書きは作成中で、依存関係の変更も作成の一部だからです
+- `status: draft` の文書では、依頼も `verified` も書かず、`generated` を書きます。`status: draft` の文書は作成中で、依存関係の変更も作成の一部だからです
 - 次の場合は、使い方の誤りです
   - `status: deprecated` の文書、または `validate` のエラーがある文書
   - 最新の記録の後に、記録なしで内容が変わっている文書（`stale-generated`）。先に `stamp` で記録してください。`status: draft` の文書は除きます
@@ -449,7 +449,7 @@ adaptrace settle tasks/sender.md --changed --by human:sato                      
 
 ### 見直しの依頼
 
-Adaptraceが、利用者が指示した文書以外を自動で書き換えたときは、書き換えた文書の `review_requested` に項目を追加します（[ADR-065](../../.adaptrace/decisions/adr-065-review-requested.md)、[ADR-067](../../.adaptrace/decisions/adr-067-review-request-removal.md)）。`supersede` が依存関係を付け替えた文書と、`link` で依存先を追加した文書が対象です。
+Adaptraceは、まだ見直していない書き換えをした文書の `review_requested` に、項目を追加します（[ADR-065](../../.adaptrace/decisions/adr-065-review-requested.md)、[ADR-067](../../.adaptrace/decisions/adr-067-review-request-removal.md)、[ADR-072](../../.adaptrace/decisions/adr-072-link-and-settle.md)）。対象は2つです。`supersede` が、利用者が指示した文書以外で依存関係を付け替えた文書と、`link` で依存先を追加した文書です。
 
 ```yaml
 review_requested:

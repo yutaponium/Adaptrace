@@ -1,6 +1,6 @@
 ---
 type: Decision
-title: 依存関係を変えるlinkと、見直しの依頼を済ませるsettleをCLIに追加する
+title: 依存関係を変える `link` と、見直しの依頼を済ませる `settle` をCLIに追加する
 state: accepted
 depends_on:
   - /decisions/adr-026-adopt-skill.md
@@ -9,18 +9,18 @@ depends_on:
   - /decisions/adr-067-review-request-removal.md
   - /decisions/adr-070-content-hash-split.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-04T01:54:53Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-04T01:54:53Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-04T01:54:53Z, sha256: { frontmatter: "v1:bfc66d26fde2c59ca22a256e0d748a11e2ad50f17ff34fb8b690164db17ed930", body: "v1:fa8a4b87ebc09069285cc9ba7089efeafd39a79f9356edf24e91efe0b403ad56" } }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-04T02:10:28Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-04T02:10:28Z, sha256: { frontmatter: "v1:19dcded0caacc4fe5556c019be7e802f354782f06b48379377053a80916a6fd1", body: "v1:735f9c8346a58699cebe354a63a703c11501e4e99cab0507c551f31bf53f2152" } }
 ---
 
-# 依存関係を変えるlinkと、見直しの依頼を済ませるsettleをCLIに追加する
+# 依存関係を変える `link` と、見直しの依頼を済ませる `settle` をCLIに追加する
 
 ## 背景
 
 ADR-064・070の実装に合わせてskillを修正する作業（ブランチ `feat/skills-content-hash`）で、レビューの重い指摘が13回続き、収束しなかった。原因は次の3つである。
 
 - skillが依存関係のキーを手で書き換え、記録（`generated`、`verified`、`modified`）の書き方をskillごとの文章で決めていた。skillは12あり、規則を追加するたびに別の組み合わせの問題が出た
-- 見直しの依頼（`review_requested`）の項目の削除と、`stamp` での記録が別の操作だった。間に判断（ほかの依存先の確認、`status: draft`、値を戻したか）が要り、順序を誤ると依頼が失われた
+- `review_requested` から依頼の項目を削除する操作と、`stamp` での記録が別の操作だった。間に判断（ほかの依存先の確認、`status: draft`、値を戻したか）が要り、順序を誤ると依頼が失われた
 - 利用者が判断できなかった文書の「見直しの印」に、`stale-generated` の警告を使っていた。警告は後の `stamp --verified` で消え、何が変わったかも正確に示さない
 
 MCPの `propose_update` は、`review: true` と `unset: ["review_requested"]` で、依頼の項目の削除と `verified` の記録を1回で行える。CLIには同じ機能がない。
@@ -31,13 +31,13 @@ MCPの `propose_update` は、`review: true` と `unset: ["review_requested"]` �
 
 ### `adaptrace link`：依存関係を変える
 
-- 既存の文書の依存関係のキーだけを、`--add <キー>=<依存先>` と `--remove <キー>=<依存先>` で変える。本文と、ほかのキーは変えない
+- 既存の文書で、依存関係のキーだけを、`--add <キー>=<依存先>` と `--remove <キー>=<依存先>` で変える。本文と、ほかのキーは変えない
 - 依存先を追加したとき（付け替えを含む）は、`review_requested` に項目を追加する。`by` は `adaptrace/link`、`because` は追加した依存先、`sha256` は書き換えた後の内容のハッシュである。依頼は項目を削除するまで残り、後の記録で消えない（ADR-067）。これを見直しの印にする。依頼を指示した人は `modified.by` に残る
 - 利用者がその場で「新しい依存先の下でも本文が成り立つ」と判断したときは、`--reviewed` を付ける。依頼を書かず、`verified` を書く
 - 依存関係を外すだけのときは、依頼を書かず、`verified` を書く。依存関係を外しても意味は変わらないためである（`docs/spec/schema.md` の「更新漏れの検出」）
 - `generated` は変えず、`modified` を更新する
 - 最新の記録の後に、記録なしで内容が変わっている文書では断る（`stale-generated`）。依頼のハッシュが、その変更を記録したことにしてしまうためである。先に `stamp` で記録する。最新の記録にハッシュがない文書は、`stamp --backfill` と同じくgitで確認する
-- `status: draft` の文書では、依頼も `verified` も書かず、`generated` を書く。下書きは作成中で、依存関係の変更も作成の一部だからである。見直しは承認のときに行う
+- `status: draft` の文書では、依頼も `verified` も書かず、`generated` を書く。`status: draft` の文書は作成中で、依存関係の変更も作成の一部だからである。見直しは承認のときに行う
 
 ### `adaptrace settle`：見直しの依頼を済ませる
 

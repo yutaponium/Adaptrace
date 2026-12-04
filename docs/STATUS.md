@@ -2,13 +2,13 @@
 
 最新の状況と、次にやること。`AGENTS.md` と食い違う場合はこのファイルを優先する。
 
-最終更新：2026-12-03
+最終更新：2026-12-04
 
 ## 今の状況
 
 - v1.0の機能（残りのskill、名前の変更）を実装した。v1.0.0から安定版とし、データの形式とコマンドはSemantic Versioningに従って変える
 - データモデル（型の一覧と依存関係のキー）は、v1.0.0で確定した。仕様は `docs/spec/schema.md`（v1.0）。型は、OKFの方針に従い、プロジェクトごとに追加できる。依存関係のキーを変えるときは、メジャーバージョンを上げる
-- CLIは `init`、`validate`、`graph`、`impact`、`assess`、`extract`、`estimate`、`progress`、`stale`、`health`、`list`、`conflicts`、`coverage`、`meeting`、`new`、`supersede`、`stamp`、`migrate-dates`、`sync`、`board`、`mcp`。スキーマは `docs/spec/schema.md`
+- CLIは `init`、`validate`、`graph`、`impact`、`assess`、`extract`、`estimate`、`progress`、`stale`、`health`、`list`、`conflicts`、`coverage`、`meeting`、`new`、`supersede`、`stamp`、`link`、`settle`、`migrate-dates`、`sync`、`board`、`mcp`。スキーマは `docs/spec/schema.md`
 - v0.9.0までは、Accordantという名前でリリースした（GitHub Releaseのみ。npmには公開していない）
 - v1.0.0を、公開用の新しいリポジトリ（`yutaponium/Adaptrace`）でリリースし、publicにした。履歴は移していない。`main` にブランチ保護（PRとCIの成功が必須、承認の数は0）を設定し、Private vulnerability reportingを有効にした。旧リポジトリ（`yutaponium/Accordant`）は、privateのままアーカイブした。プラグインのインストール（7つのskill）と、`bun add -g github:yutaponium/Adaptrace#v1.0.0` でのインストールを確認した（2026-11-26）
 - 名称はAdaptraceにした（Accordantから変更、ADR-036）。ロゴを `docs/images/logo/` に置き、名称とロゴの使い方の方針を `TRADEMARKS.md` に書いた。名称とロゴはMIT Licenseの対象外（2026-11-26）
@@ -49,7 +49,7 @@
 - [ ] ADR-063の実装と仕様への反映。済：推奨キーの `null`、`coverage` と `progress` での `status: draft`。skill `adaptrace-review` と `adaptrace-weekly` を、`progress` が `status: draft` の文書を見直し済みにしないことに追従させた（2026-12-01）。完了と中止のうち、`coverage` の完了の既定（`done`、`closed`、`implemented`）と、`stale` で完了を分ける表示を実装した（2026-12-01）。skillも追従させた（2026-12-01）。`adaptrace-change-decision` は却下に `status: deprecated` を付ける。`adaptrace-risk`、`adaptrace-weekly`、`adaptrace-milestone` は `stale` の `done` を読み、完了の値を既定（`done`、`closed`、`implemented`）から増減して決める。`adaptrace-change-request` は、`deprecated` の変更要求も見て採番する。日時の記録のうち、`generated` を内容の変更だけで進める規則、`created` と `modified` の追加、`migrate-dates` の拡張、`assess` の `minor` を実装した（2026-12-03）。このリポジトリのバンドルも `migrate-dates` で移行した。ADRに日時のキーを追加してよいこと、`propose_update` で `review: true` と一緒に `body` を渡せることは、ADR-068に記録した。`stale-generated` の対象を `title`、依存関係のキー、`sources` に広げた。依存関係のキーでは、`supersede` の付け替えと同じ形の変更だけを数えない（ADR-066、ADR-069）。`supersede` は、新しい文書に `stale-generated` の警告があれば書き込まない（2026-12-03、ADR-069）。このリポジトリのADR 8件に、根拠を確認した記録として `verified` を追加した。残りは、skillの追従と仕様の対応表である。skillでは、`created` と `modified` を書き、`migrate-dates` を案内し、`stale-generated` の説明を「内容」に改める。`supersede` が止まったときの対応も、`adaptrace-supersede`、`adaptrace-minutes`、`adaptrace-weekly` に書く。止まるのは、新しい文書の更新漏れ、同じ日時の `--at`、コミットしていない移動のときである。`adaptrace-supersede` の手順3の1は、`is before` のときに新しい判断の `generated.at` を `--at` に使うよう案内しているので、同じ日時の `--at` の誤りになる。1秒後の日時を使うよう改める。skillの追従より前にリリースしない。`docs/spec/schema.md` に「概念とコマンドの対応表」を置き、各セルをテストで確かめる
 - [x] ADR-065のskillの追従。CLIは実装した（2026-12-01）。`supersede` が付け替えた文書に `review_requested` を書き、`stale` と `validate` が読む。`supersede` の出力から `newer` を削除した。依頼の追加は、更新漏れの検出で記録として数えない（ADR-066）。ADR-063の日時の記録で依存関係のキーの変更を数えるときは、依頼を追加した変更では、依存関係のキーを変えていても数えない。skillは、ADR-067とあわせて追従させた（2026-12-02）
 - [x] ADR-067のskillの追従。CLIは実装した（2026-12-02）。見直しの依頼は、項目があれば見直していないとし、見直した人が削除して済ませる。日時では済んだとみなさない。`supersede` の日時の調整と関連する誤り、`migrate-dates` の `pendingReview` を削除した。依頼を削除する手段は、新しい機能を加えず、MCPの `propose_update` で、`review: true` と一緒に、または内容の変更と一緒に、`review_requested` の `set` と `unset` を受け付けることにした（ADR-067で実装のときに決めるとした点）。skillも追従させた（2026-12-02）。`adaptrace-supersede` は、付け替えた文書に依頼が付くと伝え、「そのまま」にした文書では、この置き換えの依頼の項目を削除して `verified` を書く。`adaptrace-review` は、`stale` の `review-requested` を見直しのきっかけにし、判断した依頼の項目を削除する。`adaptrace-minutes`、`adaptrace-weekly`、`adaptrace-risk`、`adaptrace-milestone`、`adaptrace-change-request` も、依頼を報告し、理由の区分に加えた
-- [ ] ADR-064とADR-070の実装。ハッシュは、フロントマター側と本文側の2つにする。見直しの依頼にも記録し、ハッシュのある文書では付け替えの推測を使わない。記録を更新するコマンドは `stamp` とする（2026-12-03、ADR-070）。gitの検査は次のメジャーバージョンで削除する。skillの追従は、この実装の後に1回で行う。CLIとMCPは実装した（2026-12-03）。`generated` か `verified` を書く機能が `sha256` を書き、`stale-generated` は最新の記録にハッシュがあればハッシュで調べる。`stamp`（`--verified`、`--backfill`）を追加した。`migrate-dates` はハッシュを書かず、移行の後に `stamp --backfill` を案内する。このリポジトリのバンドルにも `stamp --backfill` でハッシュを追加した。skillの追従は、記録の書き方をskillの文章で決める方法ではレビューが収束しなかったので、先にCLIに `link` と `settle` を追加する（2026-12-04、ADR-072）。その後でskillを追従させる
+- [ ] ADR-064とADR-070の実装。ハッシュは、フロントマター側と本文側の2つにする。見直しの依頼にも記録し、ハッシュのある文書では付け替えの推測を使わない。記録を更新するコマンドは `stamp` とする（2026-12-03、ADR-070）。gitの検査は次のメジャーバージョンで削除する。skillの追従は、この実装の後に1回で行う。CLIとMCPは実装した（2026-12-03）。`generated` か `verified` を書く機能が `sha256` を書き、`stale-generated` は最新の記録にハッシュがあればハッシュで調べる。`stamp`（`--verified`、`--backfill`）を追加した。`migrate-dates` はハッシュを書かず、移行の後に `stamp --backfill` を案内する。このリポジトリのバンドルにも `stamp --backfill` でハッシュを追加した。skillの追従は、記録の書き方をskillの文章で決める方法ではレビューが収束しなかったので、先にCLIに `link` と `settle` を追加する（2026-12-04、ADR-072）。CLIとMCPは実装した（2026-12-04、PRのレビュー中）。その後でskillを追従させる
 
 ## 未確定事項
 

@@ -303,7 +303,7 @@ generated: { by: human:alice, at: 2026-12-01T10:00:00+09:00, sha256: { frontmatt
 - The body side of `v1`
   - A leading BOM is removed and line ends become LF. Blank lines before the body and whitespace and blank lines at its end are removed. It is hashed in UTF-8
   - Spaces at the end of a line are kept: in Markdown, two of them are a line break. No Unicode normalization is applied
-- The features that write `generated` or `verified` write `sha256` too: `new`, `extract --write`, `meeting --write`, `sync`, `supersede`, `stamp`, MCP `propose_document` and `propose_update`, and the update proposals of `assess`. `migrate-dates` does not ("Migrating dates" above)
+- The features that write `generated` or `verified` write `sha256` too: `new`, `extract --write`, `meeting --write`, `sync`, `supersede`, `stamp`, `link`, `settle`, MCP `propose_document` and `propose_update`, and the update proposals of `assess`. `link` writes it in review requests too. `migrate-dates` does not ("Migrating dates" above)
 - When `supersede` writes a `sha256` in the new document's `generated` and the document has a later record (`verified` and so on), it is a usage error: that record would stay the latest, with the hash of the content before. Give a later `--at`
 - `supersede` writes the `sha256` of the content after the rewrite in the request's entry. When the content before it differs from the latest record (a change without a record), it writes no `sha256`, so as not to hide that change. When a request for the same new document is there already, its `sha256` becomes the value after the rewrite, again only when the content before it matches the hash of the latest record or of a request
 
@@ -362,7 +362,7 @@ adaptrace link tasks/sender.md --remove depends_on=/decisions/adr-0001-sendgrid.
 - `--reviewed` is for when the user judges on the spot that the body still holds under the new dependencies. No request is written, and `verified` is added. Without `--add`, it is a usage error
 - When dependencies are only removed, no request is written, and `verified` is added: removing a dependency does not change the meaning
 - When `verified` is written, the "Checks before writing `verified`" are made
-- For a `status: draft` document, neither a request nor `verified` is written, but `generated`: a draft is still being written, and a change of its dependencies is part of writing it
+- For a `status: draft` document, neither a request nor `verified` is written, but `generated`: a `status: draft` document is still being written, and a change of its dependencies is part of writing it
 - These are usage errors
   - A `status: deprecated` document, or one `validate` reports an error for
   - A document whose content changed without a record after its latest record (`stale-generated`). Record it with `stamp` first. `status: draft` documents are not refused
@@ -442,7 +442,7 @@ A document whose `state` is a done value is finished work ([ADR-063](../../.adap
 
 ### Review requests
 
-When Adaptrace rewrites, on its own, a document other than the one the user asked to change, it adds an entry to that document's `review_requested` ([ADR-065](../../.adaptrace/decisions/adr-065-review-requested.md), [ADR-067](../../.adaptrace/decisions/adr-067-review-request-removal.md)). The documents whose dependencies `supersede` moves, and the documents `link` adds a dependency to, get one.
+Adaptrace adds an entry to `review_requested` of a document it rewrote in a way nobody has reviewed yet ([ADR-065](../../.adaptrace/decisions/adr-065-review-requested.md), [ADR-067](../../.adaptrace/decisions/adr-067-review-request-removal.md), [ADR-072](../../.adaptrace/decisions/adr-072-link-and-settle.md)). There are two cases: documents other than the one the user asked to change whose dependencies `supersede` moves, and documents `link` adds a dependency to.
 
 ```yaml
 review_requested:

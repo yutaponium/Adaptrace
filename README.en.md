@@ -247,7 +247,7 @@ adaptrace supersede decisions/adr-0001-sendgrid.md decisions/adr-0002-ses.md
 # Record that you edited a document by hand (--verified for wording only; --write writes it)
 adaptrace stamp decisions/adr-0002-ses.md --by human:sato
 
-# Change dependencies: a new one gets a review request, settled after the review (--write writes it)
+# Change dependencies: the document a dependency is added to gets a review request, settled after the review (--write writes it)
 adaptrace link tasks/sender.md --add depends_on=/decisions/adr-0002-ses.md --by human:sato
 adaptrace settle tasks/sender.md --by human:sato
 

@@ -2,7 +2,7 @@
 // dependencies and for a settled review request, so the skills only ask
 // the person what they judged.
 import { posix } from "node:path";
-import type { Bundle } from "./bundle";
+import { type Bundle, withFiles } from "./bundle";
 import { driftIssues, hashDrift } from "./drift";
 import { addReviewRequest, comments, parseDocument } from "./frontmatter";
 import { conceptAt, dependencyTargets } from "./graph";
@@ -149,9 +149,6 @@ export function planLink(
       };
     }
   }
-  if (errorsIn(bundle, path)) {
-    return { error: `validate reports errors in ${path}; fix them first` };
-  }
   const lists = new Map<string, string[]>();
   const listOf = (key: string): string[] | { error: string } => {
     const had = lists.get(key);
@@ -284,11 +281,19 @@ export function planLink(
       error: `${path}: its dependencies cannot be changed safely (a comment or a quoted key, for example); edit it by hand`,
     };
   }
+  // Errors left after the change: one the change fixes (a missing target
+  // removed) does not stop it.
+  if (errorsIn(withFiles(bundle, [{ path, text: edited }]), path)) {
+    return {
+      error: `validate reports errors in ${path} with this change (a missing target or a cycle, for example); fix them first`,
+    };
+  }
   if (record !== "review_requested") {
     const plan = planStamp(bundle, [path], () => edited, stamp, {
       verified: record === "verified",
       given: options.given ?? false,
       check: false,
+      errors: false,
     });
     if ("error" in plan) return plan;
     const [change] = plan.changes;

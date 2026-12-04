@@ -1,5 +1,5 @@
 import { afterEach, expect, mock, spyOn, test } from "bun:test";
-import { cp, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadBundle } from "../src/bundle";
@@ -696,4 +696,41 @@ test("round 1: propose_update settling requests with an edit is checked too", as
   })) as { content: { text: string }[]; isError?: boolean };
   expect(plain.content[0]?.text).toContain("ack is for a review");
   await client.close();
+});
+
+test("round 1 (Gemini): a dependency on a document that no longer exists can be removed", async () => {
+  const dir = await copy();
+  const path = join(dir, "tasks/account.md");
+  const gone = join(dir, "decisions/gone.md");
+  await writeFile(
+    gone,
+    "---\ntype: Decision\ntitle: Gone\ngenerated: { by: human:sato, at: 2026-11-01T10:00:00+09:00 }\n---\n\n# Gone\n",
+  );
+  await writeFile(
+    path,
+    (await readFile(path, "utf8")).replace(
+      "depends_on: ../decisions/mail.md",
+      "depends_on:\n  - ../decisions/mail.md\n  - /decisions/gone.md",
+    ),
+  );
+  await stamped(dir, "tasks/account.md", "2026-11-06T10:00:00+09:00");
+  await rm(gone);
+  const io = capture();
+  const code = await run([
+    "link",
+    "tasks/account.md",
+    "--remove",
+    "depends_on=/decisions/gone.md",
+    "--by",
+    "h",
+    "--bundle",
+    dir,
+    "--write",
+  ]);
+  expect(io.err()).toBe("");
+  expect(code).toBe(0);
+  mock.restore();
+  expect((await fm(dir, "tasks/account.md")).depends_on).toEqual([
+    "../decisions/mail.md",
+  ]);
 });
