@@ -262,6 +262,21 @@ test("finished: state", async () => {
       ).code,
     );
     expect(run.err).toContain("could not be read");
+    // estimate and board stop on it, as before.
+    await expect(
+      cli([
+        "estimate",
+        "decisions/d-new.md",
+        "--bundle",
+        F,
+        "--backlog",
+        broken,
+      ]),
+    ).rejects.toThrow("YAML");
+    // A --backlog that is not a directory is warned about.
+    expect(
+      (await cli(["coverage", F, "--backlog", join(broken, "nope")])).err,
+    ).toContain("is not a directory");
     expect(
       JSON.parse(run.out).stale.find((s: { path: string }) => s.path === closed)
         .done,

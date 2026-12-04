@@ -241,9 +241,9 @@ Options:
   --body-file <file>  new: the body ('-' reads stdin; default a heading with the title)
   --milestone <doc>   coverage: only the requirements and work in the scope of this Milestone
   --done <states>     coverage, stale, board, estimate: comma-separated state values that
-                      mean done, in any case, in place of done, closed, implemented;
-                      for Tasks, the last Backlog.md status in --backlog is added and
-                      the ones before it are taken out of the defaults
+                      mean done, in any case, in place of done, closed, implemented.
+                      For Tasks, the last Backlog.md status in --backlog is always added;
+                      without --done, the statuses before it are taken out of the defaults
                       (default done,closed,implemented)
   --state <state>     list: only documents in this state
   --status <status>   list: only documents with this status (draft | stable | deprecated)
@@ -522,17 +522,28 @@ async function backlogConfig(
     : undefined;
 }
 
-// The state values that mean finished (ADR-063, ADR-073): --done, a
-// comma-separated list, or the defaults, with the Backlog.md statuses.
+// The state values that mean finished for stale and coverage (ADR-063,
+// ADR-073): --done, a comma-separated list, or the defaults, with the
+// Backlog.md statuses; a config.yml that cannot be read is warned about.
 async function doneStates(
   value: string | undefined,
   dir: string | undefined,
 ): Promise<FinishedStates> {
   const backlogDir = dir ?? DEFAULT_BACKLOG;
-  const config = (await isDirectory(backlogDir))
-    ? await finishedConfig(backlogDir, (m) => console.error(`warning: ${m}`))
-    : undefined;
-  return finishedStates(givenDone(value), config);
+  const warn = (m: string) => console.error(`warning: ${m}`);
+  if (!(await isDirectory(backlogDir))) {
+    // The default may well be missing; a path given and missing is a slip.
+    if (dir !== undefined) {
+      warn(
+        `--backlog ${dir} is not a directory, so no Backlog.md statuses are used for the finished states`,
+      );
+    }
+    return finishedStates(givenDone(value), undefined);
+  }
+  return finishedStates(
+    givenDone(value),
+    await finishedConfig(backlogDir, warn),
+  );
 }
 
 function givenDone(value: string | undefined): string[] | undefined {
@@ -903,7 +914,10 @@ export async function run(args: string[]): Promise<number> {
       }
       const report = estimate(bundle, buildGraph(bundle), targets, {
         request,
-        done: await doneStates(values.done, values.backlog),
+        done: finishedStates(
+          givenDone(values.done),
+          await backlogConfig(values.backlog),
+        ),
       });
       if (order === "review") report.items = byReviewOrder(report.items);
       const llm = llmCommand(values.llm);
