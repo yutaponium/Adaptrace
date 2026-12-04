@@ -7,7 +7,8 @@ due: 2026-12-19
 depends_on:
   - /tasks/session-table.md
   - /decisions/adr-0002-session-db.md
-generated: { by: human:sato, at: 2026-10-24T10:00:00+09:00 }
+modified: { by: adaptrace/test, at: 2026-11-26T10:00:00+09:00 }
+generated: { by: human:sato, at: 2026-10-24T10:00:00+09:00, sha256: { frontmatter: "v1:5194738682b1fdd6a87ebb0f55615380e06de515feefa7e0ae15311429b677ae", body: "v1:4f883a082752bae11ab9f7abc316fa30042c3fd925b881a415edec551431cbf6" } }
 ---
 
 # ログインの監査レポート

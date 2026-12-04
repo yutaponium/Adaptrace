@@ -70,4 +70,5 @@
 * [ADR-068](adr-068-dates-and-wording-review.md) - ADRに日時のキーを追加してよい。言い回しの修正は、見直しの記録と一緒に提案できる
 * [ADR-069](adr-069-stale-generated-before-supersede.md) - supersedeは更新漏れを隠さず、更新漏れの検出は付け替えだけを除く
 * [ADR-070](adr-070-content-hash-split.md) - 内容のハッシュをフロントマター側と本文側の2つにし、見直しの依頼にも記録する
+* [ADR-071](adr-071-hash-in-adrs-and-skills.md) - ADRにも内容のハッシュを追加してよい。移行とskillでは、ハッシュを書く場面を限る
 * [ADR-072](adr-072-link-and-settle.md) - 依存関係を変える `link` と、見直しの依頼を済ませる `settle` をCLIに追加する

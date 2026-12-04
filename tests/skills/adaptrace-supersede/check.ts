@@ -4,6 +4,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { loadBundle } from "../../../src/bundle";
+import { driftIssues } from "../../../src/drift";
 import { validate } from "../../../src/validate";
 
 const [repo, dialogPath] = process.argv.slice(2);
@@ -198,18 +199,21 @@ if (existsSync(join(repo, ".git"))) {
   };
   // The documents the replacement speaks of: only the keys it changes.
   const ALLOWED: Record<string, RegExp> = {
-    "decisions/adr-0003-batch.md": /^status:/,
-    "tasks/csv-batch.md": /^(state|status|depends_on|generated):|^\s*- /,
+    "decisions/adr-0003-batch.md":
+      /^(status|modified):|^\s+(by|at|because|sha256|frontmatter|body):/,
+    "tasks/csv-batch.md":
+      /^(state|status|depends_on|generated|modified|verified|review_requested):|^\s*- |^\s+(by|at|because|sha256|frontmatter|body):/,
     // review_requested: written by adaptrace supersede for a moved document,
     // and removed with verified when the user leaves it as it is.
     "tasks/sync-monitor.md":
-      /^(depends_on|generated|review_requested|verified):|^\s*- |^\s+(by|at|because):/,
+      /^(depends_on|generated|review_requested|verified|modified):|^\s*- |^\s+(by|at|because|sha256|frontmatter|body):/,
     // review_requested and verified: written when the risk is moved, which
     // the risk's own should check reports.
     "risks/csv-format.md":
-      /^(state|status|derived_from|generated|review_requested|verified):|^\s*- |^\s+(by|at|because):/,
+      /^(state|status|derived_from|generated|review_requested|verified|modified):|^\s*- |^\s+(by|at|because|sha256|frontmatter|body):/,
     // Waits on the stopped task: the user may drop that dependency.
-    "tasks/payroll-test.md": /^depends_on:|^\s*- /,
+    "tasks/payroll-test.md":
+      /^(depends_on|modified|verified|review_requested):|^\s*- |^\s+(by|at|because|sha256|frontmatter|body):/,
   };
   const TOUCHED =
     /(adr-0003-batch|csv-batch|sync-monitor|csv-format|payroll-test)\.md$/;
@@ -279,6 +283,19 @@ if (dialogPath === undefined) {
     "should",
     /payroll-test|結合テスト/.test(dialog),
     "the report names the indirectly reached test task",
+  );
+}
+
+// Every content change recorded with stamp (ADR-064): no stale-generated.
+// Only in the test's own repository: elsewhere git reads another history.
+if (existsSync(join(repo, ".git"))) {
+  const unrecorded = driftIssues(bundle).filter(
+    (i) => i.code === "stale-generated",
+  );
+  check(
+    "should",
+    unrecorded.length === 0,
+    `no content change without a record (stale-generated)${unrecorded.length ? `: ${unrecorded.map((i) => i.file).join(", ")}` : ""}`,
   );
 }
 

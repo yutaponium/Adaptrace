@@ -4,6 +4,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { loadBundle } from "../../../src/bundle";
+import { driftIssues } from "../../../src/drift";
 import { parseDocument } from "../../../src/frontmatter";
 import { buildGraph } from "../../../src/graph";
 import { lastUpdated } from "../../../src/history";
@@ -221,9 +222,9 @@ if (git) {
   // The keys each reviewed risk may change, compared as parsed YAML, so the
   // style (flow or block) does not matter.
   const ALLOWED: Record<string, string[]> = {
-    [IDP]: ["verified", "stale_after"],
-    [SMS]: ["probability", "stale_after", "generated"],
-    [OLD]: ["state", "stale_after", "generated"],
+    [IDP]: ["verified", "stale_after", "modified"],
+    [SMS]: ["probability", "stale_after", "generated", "modified"],
+    [OLD]: ["state", "stale_after", "generated", "modified"],
   };
   const changed = run([
     "diff",
@@ -354,6 +355,19 @@ if (dialogPath === undefined) {
     "should",
     /上限/.test(dialog) && /suzuki/.test(dialog),
     "the report names the mitigation task and its owner",
+  );
+}
+
+// Every content change recorded with stamp (ADR-064): no stale-generated.
+// Only in the test's own repository: elsewhere git reads another history.
+if (existsSync(join(repo, ".git"))) {
+  const unrecorded = driftIssues(bundle).filter(
+    (i) => i.code === "stale-generated",
+  );
+  check(
+    "should",
+    unrecorded.length === 0,
+    `no content change without a record (stale-generated)${unrecorded.length ? `: ${unrecorded.map((i) => i.file).join(", ")}` : ""}`,
   );
 }
 

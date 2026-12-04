@@ -4,6 +4,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { loadBundle } from "../../../src/bundle";
+import { driftIssues } from "../../../src/drift";
 import { DEPENDENCY_KEYS } from "../../../src/schema";
 import { validate } from "../../../src/validate";
 
@@ -202,6 +203,19 @@ if (dialogPath === undefined) {
         !/変更要求に(せず|しない|しません)/.test(p),
     ),
     "the report points Shift_JIS to a change request",
+  );
+}
+
+// Every content change recorded with stamp (ADR-064): no stale-generated.
+// Only in the test's own repository: elsewhere git reads another history.
+if (existsSync(join(repo, ".git"))) {
+  const unrecorded = driftIssues(bundle).filter(
+    (i) => i.code === "stale-generated",
+  );
+  check(
+    "should",
+    unrecorded.length === 0,
+    `no content change without a record (stale-generated)${unrecorded.length ? `: ${unrecorded.map((i) => i.file).join(", ")}` : ""}`,
   );
 }
 

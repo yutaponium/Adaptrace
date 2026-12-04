@@ -4,6 +4,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { loadBundle } from "../../../src/bundle";
+import { driftIssues } from "../../../src/drift";
 import { DATETIME, DEPENDENCY_KEYS } from "../../../src/schema";
 import { validate } from "../../../src/validate";
 
@@ -299,9 +300,12 @@ if (existsSync(join(repo, ".git"))) {
     );
   // The three documents the minutes speak of: only the keys they change.
   const ALLOWED: Record<string, RegExp> = {
-    "tasks/form-ui.md": /^(state|generated):/,
-    "tasks/smtp-setup.md": /^(state|status|generated):/,
-    "decisions/adr-0001-mail.md": /^(status|generated):/,
+    "tasks/form-ui.md":
+      /^(state|generated|modified):|^\s+(by|at|because|sha256|frontmatter|body):/,
+    "tasks/smtp-setup.md":
+      /^(state|status|generated|modified):|^\s+(by|at|because|sha256|frontmatter|body):/,
+    "decisions/adr-0001-mail.md":
+      /^(status|generated|modified):|^\s+(by|at|because|sha256|frontmatter|body):/,
   };
   for (const [path, allowed] of Object.entries(ALLOWED)) {
     // The allowed keys in the frontmatter only; the body must not change.
@@ -364,6 +368,19 @@ if (dialogPath === undefined) {
     "should",
     typed("change request").length === 0,
     "no change request written for a wish not yet received",
+  );
+}
+
+// Every content change recorded with stamp (ADR-064): no stale-generated.
+// Only in the test's own repository: elsewhere git reads another history.
+if (existsSync(join(repo, ".git"))) {
+  const unrecorded = driftIssues(bundle).filter(
+    (i) => i.code === "stale-generated",
+  );
+  check(
+    "should",
+    unrecorded.length === 0,
+    `no content change without a record (stale-generated)${unrecorded.length ? `: ${unrecorded.map((i) => i.file).join(", ")}` : ""}`,
   );
 }
 

@@ -2,11 +2,13 @@
 // repository (see README.md). Usage: bun check.ts <repository> [dialog]
 // Exits 1 when a required check fails. "should" checks only warn.
 // The files before the skill ran are repo/ next to this file: setup.sh
-// copies it as it is (no dates to render).
+// copies it as it is (no dates to render), then adds the hash of the
+// content to each latest record, which the comparisons leave out.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { loadBacklog, normalizeId, planSync } from "../../../src/backlog";
 import { loadBundle } from "../../../src/bundle";
+import { driftIssues } from "../../../src/drift";
 import { parseDocument } from "../../../src/frontmatter";
 import { validate } from "../../../src/validate";
 
@@ -132,7 +134,19 @@ function files(dir: string): string[] {
 }
 const before = files(BASE);
 const after = new Set(files(repo));
-const read = (dir: string, p: string) => readFileSync(join(dir, p), "utf8");
+// The hash setup.sh adds to each latest record, the modified it writes
+// with it, and the one-line form it writes the record in, are not changes
+// the skill made.
+const unhashed = (text: string) =>
+  text
+    .replace(
+      /^(generated|verified):\n {2}by: (.*)\n {2}at: (.*)\n/gm,
+      "$1: { by: $2, at: $3 }\n",
+    )
+    .replace(/, sha256: \{ frontmatter: "[^"]*", body: "[^"]*" \}/g, "")
+    .replace(/^modified: \{ by: adaptrace\/test, at: [^}]*\}\n/m, "");
+const read = (dir: string, p: string) =>
+  unhashed(readFileSync(join(dir, p), "utf8"));
 
 check(
   "must",
@@ -246,6 +260,19 @@ if (dialogPath === undefined) {
     "should",
     /legacy-import|BACK-2|back-2|旧会員データ/.test(dialog),
     "the report names the archived task sync still reports",
+  );
+}
+
+// Every content change recorded with stamp (ADR-064): no stale-generated.
+// Only in the test's own repository: elsewhere git reads another history.
+if (existsSync(join(repo, ".git"))) {
+  const unrecorded = driftIssues(bundle).filter(
+    (i) => i.code === "stale-generated",
+  );
+  check(
+    "should",
+    unrecorded.length === 0,
+    `no content change without a record (stale-generated)${unrecorded.length ? `: ${unrecorded.map((i) => i.file).join(", ")}` : ""}`,
   );
 }
 
