@@ -19,6 +19,13 @@ afterEach(() => {
 const GEN = "generated: { by: human:sato, at: 2026-11-01T10:00:00+09:00 }\n";
 const REQ = (at: string) =>
   `review_requested:\n  - { by: adaptrace/supersede, at: ${at}, because: /decisions/new.md }\n`;
+// A hash that matches no content: a request written by link (ADR-072).
+const H = {
+  frontmatter:
+    "v1:0000000000000000000000000000000000000000000000000000000000000000",
+  body: "v1:0000000000000000000000000000000000000000000000000000000000000000",
+};
+const HY = `{ frontmatter: "${H.frontmatter}", body: "${H.body}" }`;
 const DOC = (fm: string, body = "text") =>
   `---\ntype: Task\ntitle: A\n${fm}---\n\n# A\n\n${body}\n`;
 
@@ -447,11 +454,12 @@ test("propose_update with review: true keeps only entries already there", async 
     by: "adaptrace/supersede",
     at: "2026-11-02T10:00:00+09:00",
     because: "/decisions/new.md",
+    sha256: H,
   };
   const dir = await bundle({
     "decisions/new.md": `---\ntype: Decision\ntitle: New\n${GEN}---\n\n# New\n`,
     "tasks/a.md": DOC(
-      `${GEN}${REQ("2026-11-02T10:00:00+09:00")}  - { by: adaptrace/supersede, at: 2026-11-03T10:00:00+09:00, because: /decisions/other.md }\n`,
+      `${GEN}review_requested:\n  - { by: adaptrace/supersede, at: 2026-11-02T10:00:00+09:00, because: /decisions/new.md, sha256: ${HY} }\n  - { by: adaptrace/supersede, at: 2026-11-03T10:00:00+09:00, because: /decisions/other.md, sha256: ${HY} }\n`,
     ),
   });
   try {
@@ -489,7 +497,7 @@ test("propose_update with review: true keeps only entries already there", async 
     expect(
       JSON.parse(reordered.content[0]?.text ?? "{}").content as string,
     ).toContain(
-      "  - { by: adaptrace/supersede, at: 2026-11-02T10:00:00+09:00, because: /decisions/new.md }",
+      `  - { by: adaptrace/supersede, at: 2026-11-02T10:00:00+09:00, because: /decisions/new.md, sha256: ${HY} }`,
     );
     // Both set and unset are refused.
     const both = await call({
@@ -528,16 +536,18 @@ test("propose_update keeps requests in file order, keeps unreadable ones, and ch
     by: "adaptrace/supersede",
     at: "2026-11-02T10:00:00+09:00",
     because: "/decisions/new.md",
+    sha256: H,
   };
   const b = {
     by: "adaptrace/supersede",
     at: "2026-11-03T10:00:00+09:00",
     because: "/decisions/other.md",
+    sha256: H,
   };
   const dir = await bundle({
     "decisions/new.md": `---\ntype: Decision\ntitle: New\n${GEN}---\n\n# New\n`,
     "tasks/a.md": DOC(
-      `${GEN}${REQ("2026-11-02T10:00:00+09:00")}  - { by: adaptrace/supersede, at: 2026-11-03T10:00:00+09:00, because: /decisions/other.md }\n  - { by: "", at: 2026-11-04T10:00:00+09:00 }\n`,
+      `${GEN}review_requested:\n  - { by: adaptrace/supersede, at: 2026-11-02T10:00:00+09:00, because: /decisions/new.md, sha256: ${HY} }\n  - { by: adaptrace/supersede, at: 2026-11-03T10:00:00+09:00, because: /decisions/other.md, sha256: ${HY} }\n  - { by: "", at: 2026-11-04T10:00:00+09:00 }\n`,
     ),
   });
   try {

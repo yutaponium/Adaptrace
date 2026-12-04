@@ -9,8 +9,8 @@ depends_on:
   - /decisions/adr-067-review-request-removal.md
   - /decisions/adr-070-content-hash-split.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-04T01:54:53Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-04T02:55:29Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-04T02:55:29Z, sha256: { frontmatter: "v1:19dcded0caacc4fe5556c019be7e802f354782f06b48379377053a80916a6fd1", body: "v1:b8d271e6922fc9746d11b88c80e8b428cc06d925ec196abbf8d3ee0559b3aa37" } }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-04T03:16:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-04T03:16:00Z, sha256: { frontmatter: "v1:19dcded0caacc4fe5556c019be7e802f354782f06b48379377053a80916a6fd1", body: "v1:013d942e0489ea37ec6334e04ed8cc35b4144bae36075b51c3aded9ed0c5073e" } }
 ---
 
 # 依存関係を変える `link` と、見直しの依頼を済ませる `settle` をCLIに追加する
@@ -45,6 +45,13 @@ MCPの `propose_update` は、`review: true` と `unset: ["review_requested"]` �
 - 依頼の項目を削除し、同じ書き込みで `verified` を書く。`--because <文書>` を指定すれば、その文書についての項目だけを削除する。本文も修正したときは、`--changed` を付けて、`verified` の代わりに `generated` を書く
 - 項目の削除と記録を1回で行うので、項目だけが消えることはない。ファイルのSHA-256は記録しない。見直したのは依頼についてで、`resource` や `sources` のファイルではないためである。この点で、MCPの `propose_update` の `review: true` と違う
 - `status: draft` の文書では断る。承認して `status` を外してから実行する
+
+### ハッシュのない見直しの依頼
+
+- ハッシュのない依頼は、ハッシュを記録する前の `supersede` や、記録のない変更がある文書への `supersede` が書く。その依頼の横で何が変わったかは、ハッシュで判定できない
+- `link` は、ハッシュのない依頼がある文書では断る。外す依頼も含む。先に `settle` を案内する
+- `settle` とMCPの `propose_update` は、ハッシュのない依頼がある文書では、すべての依頼をまとめて済ませる。一部だけは断る。これを文書全体の見直しとして扱い、`--changed` を付けるかは見直す人が判断する
+- ハッシュで細かく判定する案は、レビューで重い指摘が続き、収束しなかったので採らない
 
 ### `verified` を書く前の確認
 

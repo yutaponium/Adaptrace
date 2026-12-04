@@ -837,7 +837,7 @@ test("round 3: a request stays while another key still names the dependency; cyc
     path,
     (await readFile(path, "utf8")).replace(
       "depends_on: ../decisions/mail.md",
-      "depends_on:\n  - ../decisions/mail.md\n  - /decisions/gate.md\nderived_from: /decisions/gate.md\nreview_requested:\n  - { by: adaptrace/supersede, at: 2026-11-05T12:00:00+09:00, because: /decisions/gate.md }",
+      'depends_on:\n  - ../decisions/mail.md\n  - /decisions/gate.md\nderived_from: /decisions/gate.md\nreview_requested:\n  - { by: adaptrace/link, at: 2026-11-05T12:00:00+09:00, because: /decisions/gate.md, sha256: { frontmatter: "v1:0000000000000000000000000000000000000000000000000000000000000000", body: "v1:0000000000000000000000000000000000000000000000000000000000000000" } }',
     ),
   );
   await stamped(dir, "tasks/account.md", "2026-11-06T10:00:00+09:00");
@@ -1150,7 +1150,7 @@ test("final Gemini: a change without a record is refused when an unhashed reques
   expect(io.err()).toContain("stale-generated");
 });
 
-test("round 9: re-pointing after link is accepted; a body change beside an unhashed request is refused everywhere", async () => {
+test("round 9: re-pointing after link is accepted; link waits for settle beside an unhashed request", async () => {
   let dir = await copy();
   await stamped(dir, "tasks/account.md", "2026-11-06T10:00:00+09:00");
   capture();
@@ -1204,15 +1204,23 @@ test("round 9: re-pointing after link is accepted; a body change beside an unhas
       )
       .concat("\nChanged without a record.\n"),
   );
-  for (const args of [
-    ["link", "tasks/account.md", "--remove", "depends_on=/decisions/gate.md"],
-    ["settle", "tasks/account.md"],
-  ]) {
-    const io = capture();
-    expect(await run([...args, "--by", "h", "--bundle", dir])).toBe(2);
-    expect(io.err()).toContain("stale-generated");
-    mock.restore();
-  }
+  // link waits for settle; settle is the review of the whole document,
+  // where the person decides on --changed.
+  const io = capture();
+  expect(
+    await run([
+      "link",
+      "tasks/account.md",
+      "--remove",
+      "depends_on=/decisions/gate.md",
+      "--by",
+      "h",
+      "--bundle",
+      dir,
+    ]),
+  ).toBe(2);
+  expect(io.err().split("\n")[0]).toContain("adaptrace settle");
+  mock.restore();
 });
 
 test("round 10: a frontmatter edit beside an unhashed request: link waits for settle", async () => {
@@ -1303,7 +1311,7 @@ test("round 11: settle a request for a gone dependency, then remove it; a partia
       dir,
     ]),
   ).toBe(2);
-  expect(io.err()).toContain("settle those requests too");
+  expect(io.err()).toContain("settle every request together");
   mock.restore();
   await rm(join(dir, "decisions/gate.md"));
   io = capture();
@@ -1331,6 +1339,66 @@ test("round 11: settle a request for a gone dependency, then remove it; a partia
       "--bundle",
       dir,
     ]),
+  ).toBe(0);
+  mock.restore();
+});
+
+test("simple rule: a request without a hash is settled with every other one, in the CLI and in MCP", async () => {
+  const dir = await copy();
+  const path = join(dir, "tasks/account.md");
+  await stamped(dir, "tasks/account.md", "2026-11-06T10:00:00+09:00");
+  await writeFile(
+    path,
+    (await readFile(path, "utf8")).replace(
+      "\ngenerated:",
+      "\nreview_requested:\n  - { by: adaptrace/supersede, at: 2026-11-06T11:00:00+09:00, because: /decisions/gate.md }\n  - { by: adaptrace/supersede, at: 2026-11-06T11:00:00+09:00, because: /decisions/mail.md }\ngenerated:",
+    ),
+  );
+  const io = capture();
+  expect(
+    await run([
+      "settle",
+      "tasks/account.md",
+      "--because",
+      "/decisions/mail.md",
+      "--by",
+      "h",
+      "--bundle",
+      dir,
+    ]),
+  ).toBe(2);
+  expect(io.err()).toContain("settle every request together");
+  mock.restore();
+  const { createServer } = await import("../src/mcp");
+  const { Client } = await import("@modelcontextprotocol/sdk/client/index.js");
+  const { InMemoryTransport } = await import(
+    "@modelcontextprotocol/sdk/inMemory.js"
+  );
+  const server = createServer({ bundle: dir, backlog: join(dir, "backlog") });
+  const client = new Client({ name: "test", version: "0" });
+  const [a, b] = InMemoryTransport.createLinkedPair();
+  await Promise.all([server.connect(a), client.connect(b)]);
+  const kept = (await client.callTool({
+    name: "propose_update",
+    arguments: {
+      path: "tasks/account.md",
+      review: true,
+      set: {
+        review_requested: [
+          {
+            by: "adaptrace/supersede",
+            at: "2026-11-06T11:00:00+09:00",
+            because: "/decisions/gate.md",
+          },
+        ],
+      },
+    },
+  })) as { content: { text: string }[]; isError?: boolean };
+  expect(kept.isError).toBe(true);
+  expect(kept.content[0]?.text).toContain("settle every request together");
+  capture();
+  expect(
+    await run(["settle", "tasks/account.md", "--by", "h", "--bundle", dir]),
   ).toBe(0);
   mock.restore();
 });

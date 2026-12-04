@@ -3,9 +3,9 @@
 // the person what they judged.
 import { posix } from "node:path";
 import { type Bundle, withFiles } from "./bundle";
-import { bodyChanged, driftIssues, hashDrift, latestRecords } from "./drift";
+import { driftIssues, hashDrift, latestRecords } from "./drift";
 import { addReviewRequest, comments, parseDocument } from "./frontmatter";
-import { conceptAt, dependencyTargets } from "./graph";
+import { buildGraph, conceptAt, dependencyTargets } from "./graph";
 import { conceptHash, documentHash, recordHash, sameHash } from "./hash";
 import { reviewRequests } from "./history";
 import { resolvePath } from "./links";
@@ -117,6 +117,25 @@ export function removedDependencies(
   for (const k of unset) delete after[k];
   const now = names(after);
   return [...names(fm)].filter((t) => !now.has(t));
+}
+
+// A review request without a hash (by supersede before hashes, or over a
+// change without a record) cannot tell what changed beside it: it is
+// settled with every other request, as a review of the whole document
+// (ADR-072). The refusal when `kept` is left of `entries`, or null.
+export function partialSettle(
+  path: string,
+  entries: readonly unknown[],
+  kept: readonly unknown[],
+): string | null {
+  if (kept.length === 0) return null;
+  // An entry stale cannot read is not settled here (fixed by hand).
+  const readable = (e: unknown) =>
+    reviewRequests({ frontmatter: { review_requested: [e] } }).length === 1;
+  if (!entries.some((e) => readable(e) && recordHash(e).kind !== "hash")) {
+    return null;
+  }
+  return `${path} has a review request without a hash: settle every request together, as a review of the whole document (leave out --because)`;
 }
 
 // The documents named in --ack (ack in MCP), or an error for one that is
@@ -340,18 +359,17 @@ export function planLink(
         error: `${path}: its content changed after its latest record (stale-generated); record that first with adaptrace stamp`,
       };
     }
-    // Unless the content is what a record or request holds, a request
-    // without a hash (left or dropped) hides from the hashes whether the
-    // content changed besides it; settle, where a person reviews the whole
-    // document, comes first.
+    // A request without a hash (left or dropped) cannot tell what changed
+    // beside it; settle, a review of the whole document, comes first.
     const unhashed = requests.filter((e) => recordHash(e).kind !== "hash");
-    if (hashDrift(doc) === null && unhashed.length > 0) {
-      const readable = (e: unknown) =>
-        reviewRequests({ frontmatter: { review_requested: [e] } }).length === 1;
+    if (unhashed.length > 0) {
+      const broken = (e: unknown) =>
+        recordHash(e).kind !== "none" ||
+        reviewRequests({ frontmatter: { review_requested: [e] } }).length !== 1;
       return {
-        error: unhashed.some((e) => !readable(e))
-          ? `${path} has a review request stale cannot read (no by, or an at without a UTC offset, for example); fix it by hand first`
-          : `${path} has a review request without a hash this version reads, so whether its content changed before cannot be told; review it and settle that request first (adaptrace settle)`,
+        error: unhashed.some(broken)
+          ? `${path} has a review request stale cannot read, or with a sha256 this version cannot read; fix it by hand first`
+          : `${path} has a review request without a hash, so whether its content changed before cannot be told; review it and settle every request first (adaptrace settle)`,
       };
     }
     if (record === "review_requested") {
@@ -516,7 +534,13 @@ export function planSettle(
   }
   // A dependency whose document is gone is left as it is (link removes
   // it); settle changes no dependency, so it adds no error.
-  if (errorsIn(bundle, path, ["dependency-target"])) {
+  if (
+    errorsIn(bundle, path, ["dependency-target"]) ||
+    buildGraph(bundle).unresolved.some(
+      (u) =>
+        u.from === path && u.kind !== "references" && u.reason !== "missing",
+    )
+  ) {
     return { error: `validate reports errors in ${path}; fix them first` };
   }
   const from = (e: unknown): string | null => {
@@ -560,36 +584,14 @@ export function planSettle(
   }
   const settled = entries.filter((_, i) => picked[i]).map(from);
   const kept = entries.filter((_, i) => !picked[i]);
-  // Beside a request without a hash, the hashes cannot tell what changed
-  // without a record: the person who reviews the whole document settles
-  // those too, not only another request.
-  if (
-    hashDrift(doc) === null &&
-    kept.some((e) => recordHash(e).kind !== "hash") &&
-    entries.some((e, i) => picked[i] && recordHash(e).kind === "hash")
-  ) {
-    return {
-      error: `${path}: a review request without a hash stays, so whether its content changed besides it cannot be told; settle those requests too (leave out --because, or give it for each)`,
-    };
-  }
+  const partial = partialSettle(path, entries, kept);
+  if (partial !== null) return { error: partial };
   if (
     !options.changed &&
     driftIssues(bundle, [doc]).some((i) => i.code === "stale-generated")
   ) {
     return {
       error: `${path}: its content changed after its latest record or request (stale-generated); if the body was fixed in this review, give --changed`,
-    };
-  }
-  // Beside a request without a hash, git may not tell (outside git); the
-  // body is told by the hashes alone. The frontmatter is left to the
-  // person who reviews the whole document.
-  if (
-    !options.changed &&
-    hashDrift(doc) === null &&
-    bodyChanged(doc) === true
-  ) {
-    return {
-      error: `${path}: its body changed after its latest record (told by the hashes); if the body was fixed in this review, give --changed`,
     };
   }
   // --changed is for a body changed in the review: a content that is still

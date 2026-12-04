@@ -34,7 +34,12 @@ import { textHashedStamp } from "./hash";
 import { health } from "./health";
 import { lastUpdated, reviewRequests } from "./history";
 import { findConcept, impact, stale } from "./impact";
-import { ackedDocuments, removedDependencies, settledBecause } from "./link";
+import {
+  ackedDocuments,
+  partialSettle,
+  removedDependencies,
+  settledBecause,
+} from "./link";
 import { withoutFrontmatter } from "./llm";
 import { customerView, MEETING_INSTRUCTIONS, meetingPlan } from "./meeting";
 import {
@@ -790,6 +795,12 @@ export function createServer(options: McpOptions): McpServer {
             settling.kept.length !==
               (Array.isArray(current) ? current.length : 0));
         if (settling.kept !== undefined && removes) {
+          const partial = partialSettle(
+            found,
+            Array.isArray(current) ? current : [],
+            settling.kept,
+          );
+          if (partial !== null) return fail(partial);
           if (settling.kept.length === 0) settleUnset = ["review_requested"];
           else settleSet = { review_requested: settling.kept };
         }
@@ -871,6 +882,12 @@ export function createServer(options: McpOptions): McpServer {
         delete set.review_requested;
         unset = (unset ?? []).filter((k) => k !== "review_requested");
         if (settles) {
+          const partial = partialSettle(
+            found,
+            Array.isArray(current) ? current : [],
+            settling.kept,
+          );
+          if (partial !== null) return fail(partial);
           if (settling.kept.length === 0) unset.push("review_requested");
           else set.review_requested = settling.kept;
           // Settling with an edit moves generated past every dependency,
