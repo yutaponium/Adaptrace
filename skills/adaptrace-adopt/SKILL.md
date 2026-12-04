@@ -144,7 +144,7 @@ generated: { by: human:sato, at: 2026-11-10T10:00:00+09:00 }
   - 新しく作る文書：エージェントが作ったことが分かる値にする（「共通の書き方」の `generated.by`）
 - `status` には、ライフサイクル（`draft`、`stable`、`deprecated`）だけを書く。進み具合は `state` に書く
 - `created` は、文書ができた日時と作った人を表す。`generated` と同じ形で書き、`generated` の直前に置く
-  - 移す文書と、分けた文書：元のファイルを最初にコミットした日時と作者。`git log --diff-filter=A --format="%aI %an" -- <元のパス>` の最後の行から、`generated.by` と同じ決まりで提案する。元のファイルをまだコミットしていなければ何も出ないので、`generated` と同じく、今の日時とエージェントにする
+  - 移す文書と、分けた文書：元のファイルを最初にコミットした日時と作者。`git log --diff-filter=A --format="%aI %an" -- <元のパス>` の最後の行から、`generated.by` と同じ決まりで提案する。元のファイルをまだコミットしていなければ何も出ないので、日時は今の日時、`by` は `generated.by` と同じ決まりにする
   - 新しく作る文書：`generated` と同じ値
 - `modified` は、`generated` と同じ値にする。`created` の次に置く
 - このskillでは、例外として `generated` を手で書く（「共通の書き方」の「日時の記録」）。元のファイルの日時を残すためである。手で書いた `generated` には、内容のハッシュ（`sha256`）がない。ハッシュのない文書は、gitの履歴で更新漏れを調べる。ハッシュは、取り込みをコミットした後に、`adaptrace stamp --backfill --write` で追加できる。手順6で利用者に伝える

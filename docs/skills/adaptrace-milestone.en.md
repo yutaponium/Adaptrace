@@ -178,5 +178,5 @@ Report the following together. Report in the conversation, not in a file.
 - The risks left: work kept as is, requirements lacking work, work that misses the due date, requirements whose satisfying work was partly moved
 - What people do: decide the open change requests (skill `adaptrace-change-decision`), change requirements (skill `adaptrace-change-request`), create tasks for the missing work
 - If it applies, tell the user that a requirement the milestone itself satisfies (`satisfies`) shows as `open` until the milestone's `state` is set to a done value
-- The documents that need review: documents whose dependency `link` changed without `--reviewed`. They have a review request, so `stale` shows them until they are reviewed. The review can be done with the skill `adaptrace-review`
+- The documents that need review: documents where `link` added or re-pointed a dependency without `--reviewed` (other than `status: draft` documents). They have a review request, so `stale` shows them until they are reviewed. The review can be done with the skill `adaptrace-review`
 - Errors and warnings from `validate` that increased since step 0

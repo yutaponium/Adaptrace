@@ -159,7 +159,7 @@ Adaptraceのskillに共通の決まり。
 ### そのほかの警告
 
 - `missing-generated`：最終更新がない。日時を推測で書かない。gitの履歴から移行するなら `adaptrace migrate-dates` を案内する。移行の後に `adaptrace stamp --backfill --write` を実行すると、記録に内容のハッシュが付く
-- `stale-generated`：内容（本文、`title`、依存関係のキー、`sources`）を変えたのに、`generated` も `verified` も変わっていない。意味を変えたなら `generated` を、言い回しの修正か依存関係を外しただけなら `verified` を、`adaptrace stamp` で記録する。どちらかを利用者に尋ねる。何が変わったかは、メッセージで確認する。ハッシュで調べた警告は、変わった側（`frontmatter` か `body`）を示す。gitで調べた警告は、コミット（`changed in commit <sha>`）を示すので、`git show <sha> -- <文書>` で確認する。コミットしていない変更は、`git diff HEAD -- <文書>` で確認する。何が変わったかを確認できない警告は、`verified` を勧めず、見直しの対象として報告する
+- `stale-generated`：内容（本文、`title`、依存関係のキー、`sources`）を変えたのに、`generated` も `verified` も変わっていない。意味を変えたなら `generated` を、言い回しの修正か依存関係を外しただけなら `verified` を、`adaptrace stamp` で記録する。どちらかを利用者に尋ねる。何が変わったかは、メッセージで確認する。ハッシュで調べた警告は、変わった側（`frontmatter` か `body`）を示す。gitで調べた警告は、コミット（`changed in commit <sha>`）を示すので、`git show <sha> -- <バンドル>/<文書>` で確認する。コミットしていない変更は、`git diff HEAD -- <バンドル>/<文書>` で確認する。何が変わったかを確認できない警告は、`verified` を勧めず、見直しの対象として報告する
 - `missing-content-hash`、`unknown-hash-method`：`--strict` のときだけ出る、記録の形についての警告。文書は変えない。`missing-content-hash` が多ければ、`adaptrace stamp --backfill --write` を案内する
 - 上にない警告は、`message` を示し、修正の案を差分で示す
 

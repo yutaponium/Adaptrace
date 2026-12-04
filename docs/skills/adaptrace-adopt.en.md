@@ -149,7 +149,7 @@ generated: { by: human:sato, at: 2026-11-10T10:00:00+09:00 }
   - Newly created documents: a value that shows an agent created it ("Shared conventions", `generated.by`)
 - Write only the lifecycle (`draft`, `stable`, `deprecated`) in `status`. Write progress in `state`
 - `created` shows when the document came into being and who created it. Write it in the same form as `generated`, and put it just before `generated`
-  - Moved documents and split documents: the date and author of the first commit of the original file. Suggest them from the last line of `git log --diff-filter=A --format="%aI %an" -- <original path>`, following the same rules as `generated.by`. If the original file is not committed yet, nothing is printed: as with `generated`, use the current date and time and the agent
+  - Moved documents and split documents: the date and author of the first commit of the original file. Suggest them from the last line of `git log --diff-filter=A --format="%aI %an" -- <original path>`, following the same rules as `generated.by`. If the original file is not committed yet, nothing is printed: use the current date and time, and `by` by the same rules as `generated.by`
   - Newly created documents: the same value as `generated`
 - Set `modified` to the same value as `generated`. Put it after `created`
 - As an exception, this skill writes `generated` by hand ("Recording dates and times" in "Shared conventions"), to keep the dates and times of the original files. A `generated` written by hand has no content hash (`sha256`). For documents without a hash, check for missed updates with the git history. After the adoption is committed, the hash can be added with `adaptrace stamp --backfill --write`. Tell the user in step 6

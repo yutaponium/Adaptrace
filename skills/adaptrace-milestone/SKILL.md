@@ -173,5 +173,5 @@ Adaptraceのskillに共通の決まり。
 - 残っているリスク：そのままにした作業、作業が足りない要件、期日に間に合わない作業、満たす作業の一部を移した要件
 - 人が行うこと：未決の変更要求の判断（skill `adaptrace-change-decision`）、要件の変更（skill `adaptrace-change-request`）、足りない作業のタスクの作成
 - マイルストーン自身が満たす要件（`satisfies`）は、マイルストーンの `state` を終わった値にするまで `open` と示されることを、該当すれば伝える
-- 見直しが要る文書：`--reviewed` を付けずに `link` で依存先を変えた文書。見直しの依頼があるので、見直すまで `stale` に出る。見直しは、skill `adaptrace-review` で進められる
+- 見直しが要る文書：依存先を追加するか付け替えるときに、`--reviewed` を付けずに `link` を実行した文書（`status: draft` の文書を除く）。見直しの依頼があるので、見直すまで `stale` に出る。見直しは、skill `adaptrace-review` で進められる
 - 手順0の時点より増えた `validate` のエラーと警告

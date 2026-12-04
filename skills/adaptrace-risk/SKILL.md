@@ -137,7 +137,7 @@ Adaptraceのskillに共通の決まり。
 ### 記録の書き方
 
 - `generated` と `verified` は、手で書かない（「共通の書き方」の「日時の記録」）。差分を書いた後に、`adaptrace stamp <リスク> --by human:<ID> --at <手順0で取得した日時> --write` で書く。`verified` を書くときは `--verified` を付ける。`stamp` は `modified` も更新する
-- 見直しの依頼のあるリスクでは、`stamp` の代わりに `adaptrace settle <リスク> --because <判断した依頼の文書> --by human:<ID> --at <手順0で取得した日時> --write` で書く。依頼を済ませ、同じ書き込みで記録する。`verified` を書く場面では `--changed` を付けず、`generated` を書く場面（本文を変えたとき）では `--changed` を付ける。`status: draft` のリスクでは `settle` は断られるので、依頼を残し、`stamp` で記録する（`verified` は書かない。次の項目）。承認して `status` を削除した後なら、`settle` で依頼を済ませる
+- 見直しの依頼のあるリスクでは、`stamp` の代わりに `adaptrace settle <リスク> --because <判断した依頼の文書> --by human:<ID> --at <手順0で取得した日時> --write` で書く。依頼を済ませ、同じ書き込みで記録する。`verified` を書く場面では `--changed` を付けず、`generated` を書く場面（本文を変えたとき）では `--changed` を付ける。`status: draft` のリスクでは `settle` は断られるので、依頼を残す。本文を変えたときだけ `stamp` で `generated` を書き、そうでなければ `modified` だけを更新する（`verified` は書かない。次の項目）。承認して `status` を削除した後なら、`settle` で依頼を済ませる
 - `verified` を書くのは「変更なしで続ける」とき、評価のキーだけを変えたとき、「`status: draft` の閉じたリスクを承認する」ときだけにする。`status: draft` の閉じていないリスクでは、「変更なしで続ける」と評価のキーだけを変えたときも `verified` を書かない。`status: draft` の文書は、承認するときに見直すためである。`stale_after` などのキーを書き、`modified` だけを更新して、承認を待っていることを報告する。本文を更新したとき、閉じたとき、顕在化したときは、`stamp` で `generated` を書けば見直した記録になる。既存の `verified` は消さない
 - 評価のキーを変えるときは、値だけを変える。キーの位置は変えない
 - 本文に追記するときは、見直した日と、変えた理由を書く。書くのは、利用者から聞いた内容と、依存先の文書に書いてある事実だけにする。依存先の事実を書くときは、その文書を示す（例：「ADR-0002によると」）。「先週」のような相対的な言い方は、今日の日付から日付に直して書くか、利用者に確認する
