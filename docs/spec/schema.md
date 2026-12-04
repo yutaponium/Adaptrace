@@ -396,7 +396,7 @@ adaptrace settle tasks/sender.md --changed --by human:sato                      
 ```
 
 - `--because` を指定すると、`because` がその文書の項目だけを削除します。繰り返し指定できます。指定がなければ、すべての項目を削除します。もうない文書は、項目の書き方で照合します
-- 変更が要らなかったときは、`verified` を追加します。MCPの `review: true` と同じく、`resource` と `sources` のファイルのSHA-256も今の値にします。見直しで本文も修正したときは、`--changed` を付けます。`verified` の代わりに `generated` を書きます
+- 変更が要らなかったときは、`verified` を追加します。MCPの `review: true` と違い、`resource` と `sources` のファイルのSHA-256は記録しません。見直したのは依頼についてで、それらのファイルではないためです。見直しで本文も修正したときは、`--changed` を付けます。`verified` の代わりに `generated` を書きます
 - 「`verified` を書く前の確認」を行います。`--changed` のときも行います
 - 次の場合は、使い方の誤りです
   - `status: draft` の文書。承認して `status` を外すか `stable` にしてから実行します

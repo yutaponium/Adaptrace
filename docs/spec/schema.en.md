@@ -389,7 +389,7 @@ adaptrace settle tasks/sender.md --changed --by human:sato                      
 ```
 
 - With `--because`, only the entries whose `because` is that document are removed. It can be given more than once. Without it, every entry is removed. A document that no longer exists is matched by how the entry writes it
-- When no change was needed, `verified` is added, and, as with the MCP `review: true`, the SHA-256 of the files named in `resource` and `sources` is set to what they are now. When the body was fixed in the review, give `--changed`: `generated` is written instead of `verified`
+- When no change was needed, `verified` is added. Unlike the MCP `review: true`, the SHA-256 of the files named in `resource` and `sources` is not recorded: the review was about the requests, not those files. When the body was fixed in the review, give `--changed`: `generated` is written instead of `verified`
 - The "Checks before writing `verified`" are made, with `--changed` too
 - These are usage errors
   - A `status: draft` document. Approve it first, removing `status` or setting it to `stable`

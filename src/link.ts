@@ -3,14 +3,13 @@
 // the person what they judged.
 import { posix } from "node:path";
 import { type Bundle, withFiles } from "./bundle";
-import { driftIssues, hashDrift } from "./drift";
+import { driftIssues, hashDrift, latestRecords } from "./drift";
 import { addReviewRequest, comments, parseDocument } from "./frontmatter";
 import { conceptAt, dependencyTargets } from "./graph";
 import { documentHash, recordHash } from "./hash";
 import { reviewRequests } from "./history";
 import { resolvePath } from "./links";
 import { proposeFiles } from "./propose";
-import { recordResources } from "./resource";
 import { DEPENDENCY_KEY_NAMES, DEPENDENCY_KEYS } from "./schema";
 import { hiddenError, planStamp, recordStamp } from "./stamp";
 import { type Stamp, withModified } from "./stamps";
@@ -351,15 +350,20 @@ export function planLink(
       });
       if (sides === null) {
         const unhashed = left.some((e) => recordHash(e).kind !== "hash");
-        const unreadable = left.some(
-          (e) =>
-            reviewRequests({ frontmatter: { review_requested: [e] } })
-              .length !== 1,
+        const hashedRecord = latestRecords(fm).some(
+          (e) => recordHash(e).kind === "hash",
         );
+        const unreadable =
+          hashedRecord &&
+          left.some(
+            (e) =>
+              reviewRequests({ frontmatter: { review_requested: [e] } })
+                .length !== 1,
+          );
         return {
           error: unreadable
             ? `${path} has a review request stale cannot read (no by, or an at without a UTC offset, for example); fix it by hand first`
-            : unhashed
+            : hashedRecord && unhashed
               ? `${path} has a review request without a hash, so whether its content changed before cannot be told; review it and settle that request first (adaptrace settle)`
               : `${path}: its latest record has no hash; add one first with adaptrace stamp --backfill (or record it with adaptrace stamp)`,
         };
@@ -553,17 +557,9 @@ export function planSettle(
       error: `${path}: review_requested cannot be edited safely; edit it by hand`,
     };
   }
-  // A review records the files it names as they are now, as propose_update
-  // with review: true does (ADR-022).
-  const resources = options.changed ? {} : recordResources(bundle, doc);
-  const reviewed =
-    Object.keys(resources).length > 0 ? edit(edited, resources) : edited;
-  if (reviewed === null) {
-    return {
-      error: `${path}: the files' SHA-256 cannot be recorded safely; edit it by hand`,
-    };
-  }
-  const plan = planStamp(bundle, [path], () => reviewed, stamp, {
+  // The files it names (resource, sources) are not recorded: the review
+  // was against the requests, not those files (stale keeps them).
+  const plan = planStamp(bundle, [path], () => edited, stamp, {
     verified: !options.changed,
     given: options.given ?? false,
     check: false,
