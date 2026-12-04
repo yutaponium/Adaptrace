@@ -6,6 +6,7 @@
 
 ### Added
 
+- `adaptrace board` と `adaptrace estimate` に `--done`、MCPの `board` と `estimate_context` に `done` を追加した（ADR-073）。`adaptrace stale` と `adaptrace coverage` は、`--backlog`（既定は `backlog`）にあるBacklog.mdの `config.yml` を読む
 - 内容のハッシュ：`generated`、`verified` の各項目、`review_requested` の各項目に、記録した時点の内容のハッシュ `sha256: { frontmatter, body }` を書くようにした（ADR-064、ADR-070）。`generated` か `verified` を書くコマンドとMCPのツールが書く。ただし `migrate-dates` は書かない。移行の後に `adaptrace stamp --backfill --write` を実行する。`validate` の `stale-generated` は、最新の記録にハッシュがある文書を、gitを使わずにハッシュで調べる。`review_requested` の項目のハッシュと一致すれば、Adaptraceの書き換えだけなので警告しない。ハッシュのない文書は、これまでどおりgitで調べる。gitの検査は、次のメジャーバージョンで削除する予定
 - `adaptrace stamp <文書>... --by <actor>`：手で修正した文書に、`generated`（`--verified` では `verified`）を、今の内容のハッシュと一緒に書く。`modified` も書く。`--write` を付けたときだけ書き込む。`--backfill` は、最新の記録にハッシュのない文書に、gitの検査で更新漏れがないことを確認してからハッシュを追加する（ADR-064、ADR-070）
 - `adaptrace link <文書> --add <キー>=<依存先> --remove <キー>=<依存先> --by <actor>`：依存関係のキーを変え、記録を書く（ADR-072）。依存先を追加すると、見直しの依頼（`by: adaptrace/link`）を内容のハッシュと一緒に書く。`--reviewed` では、依頼の代わりに `verified` を書く。依存関係を外すだけなら `verified` を書く。`status: draft` の文書では `generated` を書く。`--write` を付けたときだけ書き込む
@@ -32,6 +33,7 @@
 
 ### Changed
 
+- 完了の判定を、`stale`、`coverage`、`board`、`estimate` でそろえた（ADR-073）。完了の値は、`--done`（MCPでは `done`）か既定（`done`、`closed`、`implemented`）である。Backlog.mdの `config.yml` に `statuses` があれば、最後の値を `sync` と同じ規則で変換して加え、それより前の値を既定から除く。`--done` を渡しても、最後の値は加える。`status: draft` の文書は、`state` が完了の値でも完了にしない。これまで `board` と `estimate` は、Backlog.mdの最後の値か `done` と完全に一致するものだけを完了とし、draftも区別しなかった。`board` の「waiting for」、`estimate` の `reopens` と期日に響くMilestone、`stale` の `done`、`coverage` の結果が変わることがある
 - `adaptrace supersede --write` のテキスト出力：見直しの依頼は、手で削除せず `adaptrace settle` で済ませるよう案内する。`status: draft` の文書は承認した後に済ませる（ADR-072）
 - MCPの `propose_update`：ハッシュのない見直しの依頼（読めるもの）がある文書では、依頼の一部だけを削除する変更を断る。すべてをまとめて削除する（ADR-072）。
 - `adaptrace stamp --verified` と、MCPの `propose_update` の `review: true` と見直しの依頼を削除する変更は、文書が依存先より古いときは断るようにした（ADR-072）。`adaptrace assess` は、`none` と `minor` の判定で、判定した依存先のほかにも新しい依存先があれば、`verified` の更新案を作らずに理由を示す。JSONでは `withheld` に返し、終了コードは変えない。`verified` を書くと、依存先の変更の見直しも済んだことになるためである。依存先の変更も確認したときは、`--ack <依存先>`（MCPでは `ack`）で明示する。見直しの依頼の項目に `because` として書かれた文書と、`propose_update` の変更で外す依存先は除く。日時のない文書は、日時のあるすべての依存先より古いとみなす。どの依存先について見直したかを知らないので、`assess_context` の依存先など、見直した依存先も `ack` に渡す

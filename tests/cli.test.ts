@@ -273,10 +273,11 @@ test("coverage: options, the milestone and usage errors", async () => {
   expect(await run(["coverage", COVERAGE, "--milestone", "nope.md"])).toBe(2);
   expect(await run(["coverage", COVERAGE, "--done", " , "])).toBe(2);
   expect(await run(["board", COVERAGE, "--milestone", "x.md"])).toBe(2);
-  expect(await run(["board", COVERAGE, "--done", "done"])).toBe(2);
+  expect(await run(["list", COVERAGE, "--done", "done"])).toBe(2);
   expect(String(error.mock.calls.at(-1)?.[0])).toContain(
-    "--done is only for coverage and stale",
+    "--done is only for coverage, stale, board and estimate",
   );
+  expect(await run(["board", COVERAGE, "--done", " , "])).toBe(2);
   // stale takes --done too, and an empty list is refused there as well.
   expect(await run(["stale", COVERAGE, "--done", "finished"])).toBe(0);
   expect(await run(["stale", COVERAGE, "--done", " , "])).toBe(2);

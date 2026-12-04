@@ -12,7 +12,7 @@ import {
 } from "./frontmatter";
 import { hashedStamp } from "./hash";
 import { resolvePath } from "./links";
-import { writtenNullKeys } from "./schema";
+import { DONE_STATES, writtenNullKeys } from "./schema";
 import { bodyText, contentKeysChanged, newStamps, STAMP_KEYS } from "./stamps";
 
 // Backlog.md keys that map onto Adaptrace keys. Every other Backlog.md key is
@@ -36,6 +36,8 @@ export interface BacklogConfig {
   statuses: string[];
   defaultStatus: string;
   prefix: string;
+  // Whether the statuses were read from config.yml, not the defaults.
+  statusesRead?: boolean;
 }
 
 export interface BacklogTask {
@@ -81,6 +83,25 @@ export function slug(status: string): string {
     .replace(/^_+|_+$/g, "");
 }
 
+// The state values that mean finished (ADR-063, ADR-073): the ones given
+// with --done, or the defaults without the statuses config.yml lists
+// before its last one, and the last status as sync writes it. A status
+// that converts to nothing (only symbols) is left out.
+export function finishedStates(
+  given: readonly string[] | undefined,
+  config?: BacklogConfig,
+): string[] {
+  const statuses = config?.statusesRead ? config.statuses.map(slug) : [];
+  const last = statuses.at(-1) ?? "";
+  const middle = new Set(statuses.slice(0, -1));
+  const base =
+    given !== undefined
+      ? [...given]
+      : DONE_STATES.filter((d) => !middle.has(slug(d)));
+  const known = base.some((d) => d.trim().toLowerCase() === last);
+  return last === "" || known ? base : [...base, last];
+}
+
 function strings(value: unknown): string[] {
   if (typeof value === "string") return value === "" ? [] : [value];
   return Array.isArray(value) ? value.filter((v) => typeof v === "string") : [];
@@ -102,7 +123,10 @@ export async function loadBacklogConfig(root: string): Promise<BacklogConfig> {
   if (text !== null) {
     const raw = (Bun.YAML.parse(text) ?? {}) as Record<string, unknown>;
     const statuses = strings(raw.statuses);
-    if (statuses.length > 0) config.statuses = statuses;
+    if (statuses.length > 0) {
+      config.statuses = statuses;
+      config.statusesRead = true;
+    }
     if (typeof raw.default_status === "string") {
       config.defaultStatus = raw.default_status;
     }

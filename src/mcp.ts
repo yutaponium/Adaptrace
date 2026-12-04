@@ -9,8 +9,14 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 import pkg from "../package.json";
 import { assessContext } from "./assess";
-import { loadBacklog, loadBacklogConfig, nowIso, planSync } from "./backlog";
-import { board, doneState } from "./board";
+import {
+  finishedStates,
+  loadBacklog,
+  loadBacklogConfig,
+  nowIso,
+  planSync,
+} from "./backlog";
+import { board } from "./board";
 import { type Bundle, loadBundle } from "./bundle";
 import {
   CONFLICTS_INSTRUCTIONS,
@@ -361,10 +367,17 @@ export function createServer(options: McpOptions): McpServer {
             "The documents the change starts from; without them, the request's changes",
           ),
         request: z.string().optional().describe("The change request document"),
+        done: z
+          .array(z.string().trim().min(1))
+          .min(1)
+          .optional()
+          .describe(
+            `state values that mean a Task or a Milestone is finished, in any case (default ${DONE_STATES.join(", ")}); the last status in the Backlog.md config.yml is added, and a status: draft one is not finished`,
+          ),
       },
       annotations: READ_ONLY,
     },
-    async ({ documents, request }) => {
+    async ({ documents, request, done }) => {
       const bundle = await open();
       const targets: string[] = [];
       for (const d of documents ?? []) {
@@ -387,7 +400,7 @@ export function createServer(options: McpOptions): McpServer {
       const config = await loadBacklogConfig(options.backlog);
       const report = estimate(bundle, buildGraph(bundle), targets, {
         request: req,
-        done: doneState(config),
+        done: finishedStates(done, config),
       });
       const ctx = await estimateContext(bundle, report);
       return json({
@@ -526,7 +539,7 @@ export function createServer(options: McpOptions): McpServer {
             lastUpdated(bundle),
             new Date(),
             resourceStates(bundle),
-            done,
+            finishedStates(done, await loadBacklogConfig(options.backlog)),
           ),
         ),
       );
@@ -590,7 +603,11 @@ export function createServer(options: McpOptions): McpServer {
         found = path;
       }
       return json(
-        coverage(bundle, buildGraph(bundle), { milestone: found, types, done }),
+        coverage(bundle, buildGraph(bundle), {
+          milestone: found,
+          types,
+          done: finishedStates(done, await loadBacklogConfig(options.backlog)),
+        }),
       );
     },
   );
@@ -600,13 +617,29 @@ export function createServer(options: McpOptions): McpServer {
     {
       title: "Task board",
       description:
-        "Tasks grouped by state, with the unfinished tasks each one waits for.",
+        "Tasks grouped by state, with the unfinished tasks each one waits for. A task is finished when it is not status: draft and its state is one of done (default done, closed, implemented, less the statuses the Backlog.md config.yml lists before its last one) or the last status in config.yml.",
+      inputSchema: {
+        done: z
+          .array(z.string().trim().min(1))
+          .min(1)
+          .optional()
+          .describe(
+            `state values that mean done, in any case (default ${DONE_STATES.join(", ")})`,
+          ),
+      },
       annotations: READ_ONLY,
     },
-    async () => {
+    async ({ done }) => {
       const bundle = await open();
       const config = await loadBacklogConfig(options.backlog);
-      return json({ columns: board(bundle, buildGraph(bundle), config) });
+      return json({
+        columns: board(
+          bundle,
+          buildGraph(bundle),
+          config,
+          finishedStates(done, config),
+        ),
+      });
     },
   );
 

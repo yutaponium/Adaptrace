@@ -24,14 +24,16 @@ import pkg from "../package.json";
 import { assessContext } from "./assess";
 import {
   applySync,
+  type BacklogConfig,
   type Direction,
+  finishedStates,
   loadBacklog,
   loadBacklogConfig,
   nowIso,
   planSync,
   resolveTaskSides,
 } from "./backlog";
-import { board, doneState } from "./board";
+import { board } from "./board";
 import { loadBundle } from "./bundle";
 import {
   changedBy,
@@ -41,7 +43,7 @@ import {
   judgePairs,
   SETTLED_STATES,
 } from "./conflicts";
-import { coverage, DONE_STATES, isWorkType } from "./coverage";
+import { coverage, isWorkType } from "./coverage";
 import { failsStrict, validateAll } from "./drift";
 import { estimate, estimateContext, size } from "./estimate";
 import { extract, extractContext, writeDrafts } from "./extract";
@@ -196,7 +198,8 @@ Options:
                       board, estimate, progress: text | markdown | json (default text)
                       list: text | markdown | csv | json (default text)
                       conflicts, meeting, coverage: text | markdown | json (default text)
-  --backlog <dir>     sync, board, estimate, mcp: the Backlog.md directory (default ${DEFAULT_BACKLOG})
+  --backlog <dir>     sync, board, estimate, stale, coverage, mcp: the Backlog.md directory
+                      (default ${DEFAULT_BACKLOG})
   --direction <dir>   sync: both | import | export (default both)
   --write             sync: write the changes instead of only showing them
                       extract, meeting, new: create the drafted files
@@ -236,7 +239,9 @@ Options:
                       track is a resource, written by hand)
   --body-file <file>  new: the body ('-' reads stdin; default a heading with the title)
   --milestone <doc>   coverage: only the requirements and work in the scope of this Milestone
-  --done <states>     coverage, stale: comma-separated state values that mean done, in any case
+  --done <states>     coverage, stale, board, estimate: comma-separated state values that
+                      mean done, in any case, in place of done, closed, implemented;
+                      the last Backlog.md status in --backlog is added
                       (default done,closed,implemented)
   --state <state>     list: only documents in this state
   --status <status>   list: only documents with this status (draft | stable | deprecated)
@@ -505,9 +510,27 @@ function parseSet(pairs: string[]): Record<string, unknown> {
   return out;
 }
 
-// --done: comma-separated state values that mean finished (ADR-063).
-function doneStates(value: string | undefined): string[] {
-  if (value === undefined) return DONE_STATES;
+// The Backlog.md config in --backlog, when the directory is there.
+async function backlogConfig(
+  dir: string | undefined,
+): Promise<BacklogConfig | undefined> {
+  const backlogDir = dir ?? DEFAULT_BACKLOG;
+  return (await isDirectory(backlogDir))
+    ? await loadBacklogConfig(backlogDir)
+    : undefined;
+}
+
+// The state values that mean finished (ADR-063, ADR-073): --done, a
+// comma-separated list, or the defaults, with the Backlog.md statuses.
+async function doneStates(
+  value: string | undefined,
+  dir: string | undefined,
+): Promise<string[]> {
+  return finishedStates(givenDone(value), await backlogConfig(dir));
+}
+
+function givenDone(value: string | undefined): string[] | undefined {
+  if (value === undefined) return undefined;
   const done = value
     .split(",")
     .map((v) => v.trim())
@@ -623,9 +646,13 @@ export async function run(args: string[]): Promise<number> {
     if (
       command !== "coverage" &&
       command !== "stale" &&
+      command !== "board" &&
+      command !== "estimate" &&
       values.done !== undefined
     ) {
-      throw new UsageError("--done is only for coverage and stale");
+      throw new UsageError(
+        "--done is only for coverage, stale, board and estimate",
+      );
     }
     if (
       command !== "list" &&
@@ -868,13 +895,9 @@ export async function run(args: string[]): Promise<number> {
           `${request} names no documents in changes; give the documents the change starts from`,
         );
       }
-      const backlogDir = values.backlog ?? DEFAULT_BACKLOG;
-      const config = (await isDirectory(backlogDir))
-        ? await loadBacklogConfig(backlogDir)
-        : undefined;
       const report = estimate(bundle, buildGraph(bundle), targets, {
         request,
-        done: doneState(config),
+        done: await doneStates(values.done, values.backlog),
       });
       if (order === "review") report.items = byReviewOrder(report.items);
       const llm = llmCommand(values.llm);
@@ -1019,7 +1042,7 @@ export async function run(args: string[]): Promise<number> {
     }
     if (command === "stale") {
       const format = pickFormat(values.format, ["text", "json"]);
-      const done = doneStates(values.done);
+      const done = await doneStates(values.done, values.backlog);
       const bundle = await openBundle(bundleDir);
       const report = stale(
         bundle,
@@ -1130,11 +1153,13 @@ export async function run(args: string[]): Promise<number> {
     if (command === "board") {
       const format = pickFormat(values.format, ["text", "markdown", "json"]);
       const bundle = await openBundle(bundleDir);
-      const backlogDir = values.backlog ?? DEFAULT_BACKLOG;
-      const config = (await isDirectory(backlogDir))
-        ? await loadBacklogConfig(backlogDir)
-        : undefined;
-      const columns = board(bundle, buildGraph(bundle), config);
+      const config = await backlogConfig(values.backlog);
+      const columns = board(
+        bundle,
+        buildGraph(bundle),
+        config,
+        finishedStates(givenDone(values.done), config),
+      );
       console.log(
         format === "json"
           ? JSON.stringify({ columns }, null, 2)
@@ -1144,7 +1169,7 @@ export async function run(args: string[]): Promise<number> {
     }
     if (command === "coverage") {
       const format = pickFormat(values.format, ["text", "markdown", "json"]);
-      const done = doneStates(values.done);
+      const done = await doneStates(values.done, values.backlog);
       const bundle = await openBundle(bundleDir);
       let milestone: string | undefined;
       if (values.milestone !== undefined) {

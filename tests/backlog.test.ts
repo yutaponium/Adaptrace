@@ -9,7 +9,13 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { applySync, loadBacklog, planSync, slug } from "../src/backlog";
+import {
+  applySync,
+  finishedStates,
+  loadBacklog,
+  planSync,
+  slug,
+} from "../src/backlog";
 import { board } from "../src/board";
 import { loadBundle } from "../src/bundle";
 import { buildGraph } from "../src/graph";
@@ -534,4 +540,42 @@ test("sync keeps the dates where they are, and a reordered depends_on is no cont
   expect(build).toContain(
     "generated: { by: human:sato, at: 2026-10-01T10:00:00+09:00 }",
   );
+});
+
+test("finishedStates: the defaults or --done, with the Backlog.md statuses (ADR-073)", () => {
+  const config = (statuses: string[], statusesRead = true) => ({
+    statuses,
+    defaultStatus: statuses[0] ?? "",
+    prefix: "task",
+    statusesRead,
+  });
+  expect(finishedStates(undefined)).toEqual(["done", "closed", "implemented"]);
+  // The last status is added as sync writes it, even with --done.
+  expect(
+    finishedStates(undefined, config(["To Do", "Ready for Release"])),
+  ).toEqual(["done", "closed", "implemented", "ready_for_release"]);
+  expect(finishedStates(["shipped"], config(["To Do", "Released"]))).toEqual([
+    "shipped",
+    "released",
+  ]);
+  // The statuses before it are taken out of the defaults, not of --done.
+  expect(
+    finishedStates(undefined, config(["To Do", "Implemented", "Verified"])),
+  ).toEqual(["done", "closed", "verified"]);
+  expect(
+    finishedStates(["implemented"], config(["Implemented", "Verified"])),
+  ).toEqual(["implemented", "verified"]);
+  // Not added twice; nothing from the default statuses or from a status
+  // that converts to nothing.
+  expect(finishedStates(undefined, config(["To Do", "Done"]))).toEqual([
+    "done",
+    "closed",
+    "implemented",
+  ]);
+  expect(finishedStates(["closed"], config(["To Do", "Done"], false))).toEqual([
+    "closed",
+  ]);
+  expect(finishedStates(["closed"], config(["To Do", "✅"]))).toEqual([
+    "closed",
+  ]);
 });
