@@ -104,7 +104,14 @@ export function finishedStates(
   // A last status that converts to nothing matches no state: the
   // statuses are not used at all.
   if (last === "") return { all, tasks: all };
-  const middle = new Set(names.slice(0, -1).map(slug));
+  // A middle status that converts to nothing matches no state either, so it
+  // takes nothing out (not a given value that is only symbols).
+  const middle = new Set(
+    names
+      .slice(0, -1)
+      .map(slug)
+      .filter((s) => s !== ""),
+  );
   const tasks = all.filter((d) => !middle.has(slug(d)));
   // Compared as isDoneState compares, without case or surrounding spaces.
   for (const v of [last, lastName.trim()]) {

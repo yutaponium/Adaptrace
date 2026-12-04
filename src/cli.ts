@@ -243,7 +243,8 @@ Options:
   --done <states>     coverage, stale, board, estimate: comma-separated state values that
                       mean done, in any case, in place of done, closed, implemented.
                       For Tasks, the last Backlog.md status in --backlog is always added,
-                      and the statuses before it are always taken out
+                      and the statuses before it are always taken out (unless the last
+                      converts to nothing)
                       (default done,closed,implemented)
   --state <state>     list: only documents in this state
   --status <status>   list: only documents with this status (draft | stable | deprecated)
