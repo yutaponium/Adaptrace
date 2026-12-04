@@ -127,6 +127,7 @@ export function partialSettle(
   path: string,
   entries: readonly unknown[],
   kept: readonly unknown[],
+  how = "leave out --because",
 ): string | null {
   if (kept.length === 0) return null;
   // An entry stale cannot read is not settled here (fixed by hand).
@@ -135,7 +136,8 @@ export function partialSettle(
   if (!entries.some((e) => readable(e) && recordHash(e).kind !== "hash")) {
     return null;
   }
-  return `${path} has a review request without a hash: settle every request together, as a review of the whole document (leave out --because)`;
+  if (kept.every((e) => !readable(e))) return null;
+  return `${path} has a review request without a hash: settle every request together, as a review of the whole document (${how})`;
 }
 
 // The documents named in --ack (ack in MCP), or an error for one that is
@@ -353,23 +355,24 @@ export function planLink(
     };
   }
   if (!draft) {
+    // A request without a hash (left or dropped) cannot tell what changed
+    // beside it; settle, a review of the whole document, comes first.
+    // (One with a hash of a later version's method is settled as well.)
+    const unhashed = requests.filter((e) => recordHash(e).kind !== "hash");
+    if (unhashed.length > 0) {
+      const broken = (e: unknown) =>
+        recordHash(e).kind === "invalid" ||
+        reviewRequests({ frontmatter: { review_requested: [e] } }).length !== 1;
+      return {
+        error: unhashed.some(broken)
+          ? `${path} has a review request stale cannot read, or with a sha256 that is not valid; fix it by hand first`
+          : `${path} has a review request without a hash, so whether its content changed before cannot be told; review it and settle every request first (adaptrace settle, --changed when its content changed)`,
+      };
+    }
     // A change made before without a record would be taken as recorded.
     if (driftIssues(bundle, [doc]).some((i) => i.code === "stale-generated")) {
       return {
         error: `${path}: its content changed after its latest record (stale-generated); record that first with adaptrace stamp`,
-      };
-    }
-    // A request without a hash (left or dropped) cannot tell what changed
-    // beside it; settle, a review of the whole document, comes first.
-    const unhashed = requests.filter((e) => recordHash(e).kind !== "hash");
-    if (unhashed.length > 0) {
-      const broken = (e: unknown) =>
-        recordHash(e).kind !== "none" ||
-        reviewRequests({ frontmatter: { review_requested: [e] } }).length !== 1;
-      return {
-        error: unhashed.some(broken)
-          ? `${path} has a review request stale cannot read, or with a sha256 this version cannot read; fix it by hand first`
-          : `${path} has a review request without a hash, so whether its content changed before cannot be told; review it and settle every request first (adaptrace settle)`,
       };
     }
     if (record === "review_requested") {
@@ -385,12 +388,8 @@ export function planLink(
         },
       });
       if (sides === null) {
-        const readable = (e: unknown) =>
-          reviewRequests({ frontmatter: { review_requested: [e] } }).length ===
-          1;
-        const unhashed = left.filter((e) => recordHash(e).kind !== "hash");
-        // backfill adds a hash only where no latest record has one, nor a
-        // review request without one.
+        // Every request has a hash here (refused above): the latest
+        // record has none this version reads.
         const latest = latestRecords(fm);
         // As planBackfill picks its documents: records written as a
         // mapping (not the legacy timestamp) and requests in a list.
@@ -400,16 +399,11 @@ export function planLink(
             (e) => typeof e === "object" && recordHash(e).kind === "none",
           ) &&
           (fm.review_requested === undefined ||
-            Array.isArray(fm.review_requested)) &&
-          requests.every((e) => recordHash(e).kind === "hash");
+            Array.isArray(fm.review_requested));
         return {
-          error: unhashed.some((e) => !readable(e))
-            ? `${path} has a review request stale cannot read (no by, or an at without a UTC offset, for example); fix it by hand first`
-            : unhashed.length > 0
-              ? `${path} has a review request without a hash, so whether its content changed before cannot be told; review it and settle that request first (adaptrace settle)`
-              : backfill
-                ? `${path}: its latest record has no hash; add one first with adaptrace stamp --backfill (or record it with adaptrace stamp, --verified when its content did not change)`
-                : `${path}: its latest record has no hash this version reads; record it first with adaptrace stamp (--verified when its content did not change)`,
+          error: backfill
+            ? `${path}: its latest record has no hash; add one first with adaptrace stamp --backfill (or record it with adaptrace stamp, --verified when its content did not change)`
+            : `${path}: its latest record has no hash this version reads; record it first with adaptrace stamp (--verified when its content did not change)`,
         };
       }
     } else {

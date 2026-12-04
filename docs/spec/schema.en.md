@@ -370,7 +370,7 @@ adaptrace link tasks/sender.md --remove depends_on=/decisions/adr-0001-sendgrid.
   - A `status: deprecated` document
   - A document `validate` still reports an error for after the change. An error the change fixes does not count: removing a dependency on a document that no longer exists is accepted. A change that makes a cycle is refused
   - A document whose content changed without a record after its latest record (`stale-generated`). Record it with `stamp` first. `status: draft` documents are not refused
-  - A document with a review request without a hash, one to be removed included: the hashes cannot tell what changed beside it. Review the whole document and settle every request with `settle` first. A request that `stale` cannot read, or with a `sha256` this version cannot read, is fixed by hand first. `status: draft` documents are not refused
+  - A document with a review request without a hash, one to be removed included: the hashes cannot tell what changed beside it. Review the whole document and settle every request with `settle` first. A request that `stale` cannot read, or with a `sha256` that is not valid, is fixed by hand first; one with a `sha256` of a later version's method is settled with `settle`. This advice comes first also when the content changed without a record: `settle --changed` records both in one write. `status: draft` documents are not refused
   - A dependency to add that does not exist, is `status: deprecated`, is the document itself, or is there already
   - A dependency to remove that the key does not have. A dependency written twice under one key is removed whole
   - The same dependency removed and added under the same key: nothing changes

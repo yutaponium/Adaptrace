@@ -799,6 +799,7 @@ export function createServer(options: McpOptions): McpServer {
             found,
             Array.isArray(current) ? current : [],
             settling.kept,
+            "remove every readable request",
           );
           if (partial !== null) return fail(partial);
           if (settling.kept.length === 0) settleUnset = ["review_requested"];
@@ -886,6 +887,7 @@ export function createServer(options: McpOptions): McpServer {
             found,
             Array.isArray(current) ? current : [],
             settling.kept,
+            "remove every readable request",
           );
           if (partial !== null) return fail(partial);
           if (settling.kept.length === 0) unset.push("review_requested");
