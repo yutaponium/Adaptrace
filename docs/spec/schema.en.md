@@ -581,7 +581,7 @@ The exit code is 1 if there is a conflict, a missing task, an unmapped `state`, 
 Arranges `type: Task` documents in columns by `state`. `--format` is `text` (default), `markdown` or `json`.
 
 - The column order is as follows. If a Backlog.md `config.yml` exists, it is the order of `statuses`. Otherwise it is `to_do`, `in_progress`, `done`, other `state` values (by name), then no `state`
-- A Task that waits with `depends_on` for an unfinished Task, or is blocked by an unfinished Task with `blocks`, is shown as "waiting for". "Finished" means a `state` that is a finished value (`done`, `closed`, `implemented`), plus the last value of `statuses` when there is a Backlog.md `config.yml`, compared without case or surrounding spaces. A `status: draft` Task is not approved, so it is not finished. `--done` replaces the finished values (ADR-063)
+- A Task that waits with `depends_on` for an unfinished Task, or is blocked by an unfinished Task with `blocks`, is shown as "waiting for". "Finished" means a `state` that is a finished value (`done`, `closed`, `implemented`), plus the last value of `statuses` when a Backlog.md `config.yml` lists them, compared without case or surrounding spaces. A `status: draft` Task is not approved, so it is not finished. `--done` replaces the finished values (ADR-063)
 - Tasks with `status: deprecated` are not shown. They are treated as cancelled Tasks and are not something to wait for. A Task that depends on a cancelled Task is not shown as waiting. A dependency (`depends_on` and so on) from a non-deprecated document to a cancelled Task is reported by `health` as `deprecated-target`. A `blocks` written in the cancelled Task itself is reported by no command
 - With `--format markdown`, paths are shown as code (`` `tasks/a.md` ``). Links relative to the bundle break when pasted into an Issue or similar. With `--link-base <URL>`, the display name becomes a link to `<URL>` joined with the path (for example, `--link-base https://github.com/<owner>/<repo>/blob/main/.adaptrace/`)
 
@@ -672,7 +672,7 @@ Given the starting documents of a change (the requirements to change, for exampl
   - Tasks to redo: those whose `state` is a "finished" value
   - People involved: the list of `owner` values (`owner` may be a list)
   - Milestones whose due date is affected: Milestones that a reached Task `blocks`, or that `depends_on` a reached Task, with their `due`. Milestones whose `state` is a "finished" value are excluded
-- The "finished" values are the finished defaults (`done`, `closed`, `implemented`), plus the last of `statuses` when there is a Backlog.md `config.yml` in `--backlog` (default `backlog`). They are compared without case or surrounding spaces. A `status: draft` document is not finished. `--done` replaces the finished values (ADR-063)
+- The "finished" values are the finished defaults (`done`, `closed`, `implemented`), plus the last of `statuses` when the Backlog.md `config.yml` in `--backlog` (default `backlog`) lists them. They are compared without case or surrounding spaces. A `status: draft` document is not finished. `--done` replaces the finished values (ADR-063)
 - `--format` is `text` (default), `markdown` or `json`. In `markdown`, documents are shown as in `board`, and `--link-base` makes them links
 - `--order review` orders them for update and review. The idea is the same as in `impact`. Starting documents are included in the steps. A starting document reached from another starting document comes after it. `text` and `markdown` show the steps
 
@@ -919,7 +919,7 @@ A `status: draft` document is not finished, whatever its `state`.
 | `stale` | Lists it for review |
 | `impact` | Lists it for review |
 | `progress` | Does not count it as reviewed; counts it in `drafts` |
-| `coverage` | Does not count it as satisfying a requirement; the requirement stays `open` |
+| `coverage` | Shows it as satisfying the requirement, but not as done; the requirement stays `open` |
 
 ### Content changes and other changes
 

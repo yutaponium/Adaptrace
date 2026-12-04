@@ -36,6 +36,8 @@ export interface BacklogConfig {
   statuses: string[];
   defaultStatus: string;
   prefix: string;
+  // Whether the statuses were read from config.yml, not the defaults.
+  statusesRead?: boolean;
 }
 
 export interface BacklogTask {
@@ -102,7 +104,10 @@ export async function loadBacklogConfig(root: string): Promise<BacklogConfig> {
   if (text !== null) {
     const raw = (Bun.YAML.parse(text) ?? {}) as Record<string, unknown>;
     const statuses = strings(raw.statuses);
-    if (statuses.length > 0) config.statuses = statuses;
+    if (statuses.length > 0) {
+      config.statuses = statuses;
+      config.statusesRead = true;
+    }
     if (typeof raw.default_status === "string") {
       config.defaultStatus = raw.default_status;
     }

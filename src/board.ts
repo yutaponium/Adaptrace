@@ -18,12 +18,13 @@ export interface BoardColumn {
 }
 
 // The states that mean finished: the defaults (ADR-063) or the ones given
-// with --done, and the last Backlog.md status when there is a config.
+// with --done, and the last Backlog.md status when config.yml lists them
+// (the default statuses would put done back).
 export function doneState(
   config?: BacklogConfig,
   done: readonly string[] = DONE_STATES,
 ): readonly string[] {
-  const last = config?.statuses.at(-1);
+  const last = config?.statusesRead ? config.statuses.at(-1) : undefined;
   return last === undefined ? [...done] : [...done, slug(last)];
 }
 

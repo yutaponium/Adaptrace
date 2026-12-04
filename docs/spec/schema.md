@@ -588,7 +588,7 @@ sources:
 `type: Task` の文書を `state` ごとの列に並べます。`--format` は `text`（既定）、`markdown`、`json` です。
 
 - 列の順は、次のとおりです。Backlog.mdの `config.yml` があれば、`statuses` の順です。なければ `to_do`、`in_progress`、`done`、そのほかの `state`（名前順）、`state` なしの順です
-- 終わっていないTaskを `depends_on` で待っている場合や、終わっていないTaskから `blocks` されている場合は、「waiting for」として示します。「終わった」は、`state` が完了の値（`done`、`closed`、`implemented`）のものです。Backlog.mdの `config.yml` があれば、`statuses` の最後の値も加えます。大文字・小文字と前後の空白は区別しません。`status: draft` のTaskは、未承認なので終わったとみなしません。完了の値は `--done` で置き換えられます（ADR-063）
+- 終わっていないTaskを `depends_on` で待っている場合や、終わっていないTaskから `blocks` されている場合は、「waiting for」として示します。「終わった」は、`state` が完了の値（`done`、`closed`、`implemented`）のものです。Backlog.mdの `config.yml` に `statuses` があれば、その最後の値も加えます。大文字・小文字と前後の空白は区別しません。`status: draft` のTaskは、未承認なので終わったとみなしません。完了の値は `--done` で置き換えられます（ADR-063）
 - `status: deprecated` のTaskは表示しません。中止したTaskとして扱い、待ちの相手にもしません。中止したTaskに依存しているTaskは、待っていると示しません。廃止していない文書から中止したTaskへの依存関係（`depends_on` など）は、`health` が `deprecated-target` として示します。中止したTask自身に書いた `blocks` は、どのコマンドも示しません
 - `--format markdown` では、パスをコード（`` `tasks/a.md` ``）で示します。バンドルからの相対リンクは、Issueなどに貼ると切れるためです。`--link-base <URL>` を付けると、表示名を `<URL>` とパスをつないだリンクにします（例：`--link-base https://github.com/<owner>/<repo>/blob/main/.adaptrace/`）
 
@@ -679,7 +679,7 @@ LLMの答えの形：
   - 作り直しになるTask：`state` が「終わった」値のもの
   - 関わる人：`owner` の一覧（`owner` はリストでも構いません）
   - 期日に響くMilestone：届いたTaskが `blocks` しているか、届いたTaskに `depends_on` しているMilestoneと、その `due`。`state` が「終わった」値のMilestoneは除きます
-- 「終わった」値は、完了の値（`done`、`closed`、`implemented`）です。`--backlog`（既定は `backlog`）にBacklog.mdの `config.yml` があれば、`statuses` の最後の値も加えます。大文字・小文字と前後の空白は区別しません。`status: draft` の文書は、終わったとみなしません。完了の値は `--done` で置き換えられます（ADR-063）
+- 「終わった」値は、完了の値（`done`、`closed`、`implemented`）です。`--backlog`（既定は `backlog`）にあるBacklog.mdの `config.yml` に `statuses` があれば、その最後の値も加えます。大文字・小文字と前後の空白は区別しません。`status: draft` の文書は、終わったとみなしません。完了の値は `--done` で置き換えられます（ADR-063）
 - `--format` は `text`（既定）、`markdown`、`json` です。`markdown` での文書の示し方は `board` と同じで、`--link-base` でリンクにします
 - `--order review` で、更新と見直しの順番に並べます。考え方は `impact` と同じです。起点もステップに含めます。起点が別の起点から届く場合は、その起点の後になります。`text` と `markdown` では、ステップを示します
 
@@ -926,7 +926,7 @@ ADR-063で統一した意味を、コマンドごとにまとめます。完了�
 | `stale` | 見直しの対象に示します |
 | `impact` | 見直しの対象に示します |
 | `progress` | 見直し済みに数えません。`drafts` に数えます |
-| `coverage` | 要件を満たす側に数えません。その要件を `open` にします |
+| `coverage` | 要件を満たす文書として示しますが、完了とはみなしません。その要件を `open` にします |
 
 ### 内容の変更とそれ以外の変更
 

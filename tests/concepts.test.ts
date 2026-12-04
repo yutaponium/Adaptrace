@@ -254,6 +254,27 @@ test("finished: state", async () => {
     F,
   ]);
   expect(paths(estimate.milestones)).toEqual(["milestones/m-open.md"]);
+  // A backlog directory without config.yml adds no status: --done done
+  // left out stays out.
+  const empty = await mkdtemp(join(tmpdir(), "adaptrace-backlog-"));
+  try {
+    const at = await json([
+      "estimate",
+      "decisions/d-new.md",
+      "--bundle",
+      F,
+      "--backlog",
+      empty,
+      "--done",
+      "closed",
+    ]);
+    expect(paths(at.milestones)).toEqual([
+      "milestones/m-done.md",
+      "milestones/m-open.md",
+    ]);
+  } finally {
+    await rm(empty, { recursive: true, force: true });
+  }
   // conflicts: its own settled list. cr-b is approved, which is not a
   // finished value, and is still left out.
   const conflicts = await json(["conflicts", F]);
@@ -345,6 +366,18 @@ test("content changes and other changes", async () => {
     expect(
       tasks.find((t) => t.path === "tasks/t-waiting.md")?.waitingFor,
     ).toEqual(["tasks/t-closed.md"]);
+    // estimate_context: done replaces the defaults, and the default
+    // Backlog.md statuses add nothing.
+    const context = await client.callTool({
+      name: "estimate_context",
+      arguments: { documents: ["decisions/d-new.md"], done: ["finished"] },
+    });
+    const [ctx] = context.content as { text: string }[];
+    expect(
+      (
+        JSON.parse(ctx?.text ?? "") as { milestones: { path: string }[] }
+      ).milestones.map((m) => m.path),
+    ).toEqual(["milestones/m-done.md", "milestones/m-open.md"]);
     const title = await update({ set: { title: "Closed again" } });
     expect(title).not.toMatch(generated);
     expect(title).toMatch(/\ngenerated: \{ by: human:ito,/);

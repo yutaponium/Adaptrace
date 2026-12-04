@@ -32,7 +32,7 @@
 
 ### Changed
 
-- `adaptrace board` と `adaptrace estimate`：「終わった」の判定を、`stale` と `coverage` が使う完了の既定値（`done`、`closed`、`implemented`）にそろえた（ADR-063）。大文字・小文字と前後の空白は区別しない。Backlog.mdの `config.yml` があれば、`statuses` の最後の値も加える。`status: draft` の文書は、`stale` と同じく終わったとみなさない。これまでは、`statuses` の最後の値か `done` と完全に一致するものだけだった。完了の値は、`--done`（MCPの `board` と `estimate` では `done`）で置き換えられる。`board` の「waiting for」、`estimate` の `reopens` と期日に響くMilestoneが変わる
+- `adaptrace board` と `adaptrace estimate`：「終わった」の判定を、`stale` と `coverage` が使う完了の既定値（`done`、`closed`、`implemented`）にそろえた（ADR-063）。大文字・小文字と前後の空白は区別しない。Backlog.mdの `config.yml` に `statuses` があれば、その最後の値も加える。`config.yml` がなければ加えない。`status: draft` の文書は、`stale` と同じく終わったとみなさない。これまでは、`statuses` の最後の値か `done` と完全に一致するものだけだった。完了の値は、`--done`（MCPの `board` と `estimate_context` では `done`）で置き換えられる。`board` の「waiting for」、`estimate` の `reopens` と期日に響くMilestoneが変わる
 - `adaptrace supersede --write` のテキスト出力：見直しの依頼は、手で削除せず `adaptrace settle` で済ませるよう案内する。`status: draft` の文書は承認した後に済ませる（ADR-072）
 - MCPの `propose_update`：ハッシュのない見直しの依頼（読めるもの）がある文書では、依頼の一部だけを削除する変更を断る。すべてをまとめて削除する（ADR-072）。
 - `adaptrace stamp --verified` と、MCPの `propose_update` の `review: true` と見直しの依頼を削除する変更は、文書が依存先より古いときは断るようにした（ADR-072）。`adaptrace assess` は、`none` と `minor` の判定で、判定した依存先のほかにも新しい依存先があれば、`verified` の更新案を作らずに理由を示す。JSONでは `withheld` に返し、終了コードは変えない。`verified` を書くと、依存先の変更の見直しも済んだことになるためである。依存先の変更も確認したときは、`--ack <依存先>`（MCPでは `ack`）で明示する。見直しの依頼の項目に `because` として書かれた文書と、`propose_update` の変更で外す依存先は除く。日時のない文書は、日時のあるすべての依存先より古いとみなす。どの依存先について見直したかを知らないので、`assess_context` の依存先など、見直した依存先も `ack` に渡す
