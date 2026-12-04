@@ -328,7 +328,7 @@ adaptrace stamp --backfill [bundle]                                   # migratio
   - It skips a document whose latest record is an old `timestamp`. Record it with `stamp`
   - It skips a document git cannot check: one not committed yet, or one with no record in the commits read (50 at most)
   - It skips a document whose frontmatter comments a rewrite would remove. Edit it by hand
-  - It skips a document with a review request without a `sha256`: the hash would take a rewrite by `supersede` from before hashes as recorded. Review it, then settle the request with `settle`, which removes it and writes the record in one write
+  - It skips a document with a review request without a `sha256`: the hash would take a rewrite by `supersede` from before hashes as recorded. Review it, then settle the request with `settle`, which removes it and writes the record in one write. A `status: draft` document cannot be settled: remove the request's entry and record it with `stamp`
   - When `--at` is before the document's `modified`, `modified` is left as it is
   - It does not run outside a git repository, without a commit, in a shallow clone, or when git cannot read the history
 - By default it only shows the diff. With `--write` it writes. When the changes would bring `validate` errors into the bundle, nothing is written
@@ -359,7 +359,7 @@ adaptrace link tasks/sender.md --remove depends_on=/decisions/adr-0001-sendgrid.
 - A dependency is a path from the bundle root, with or without the leading `/`. An added dependency is written as a bundle absolute path starting with `/`. A single value is not made a list when it was a single value or the key is new
 - The body and the other keys are left as they are. `generated` is left too, and `modified` is updated, except that a `status: draft` document gets `generated` (below)
 - For each dependency added, an entry is added to `review_requested`: `by` is `adaptrace/link`, `because` the dependency added, and `sha256` the hash of the content after the rewrite. `stale` lists the request until `settle` removes its entry
-  - A document whose latest record has no hash is a usage error: the hash of the request would hide a change made before without a record. Run `stamp --backfill` or `stamp` first
+  - A document whose latest record has no hash is a usage error: the hash of the request would hide a change made before without a record. Run `stamp --backfill` first. A document it cannot write is recorded with `stamp`, with `--verified` when the content did not change
 - `--reviewed` is for when the user judges on the spot that the body still holds under the new dependencies. No request is written, and `verified` is added. Without `--add`, it is a usage error
 - When dependencies are only removed, no request is written, and `verified` is added: removing a dependency does not change the meaning
 - Review requests about a dependency removed are removed in the same write: nothing is left to review against. A request about a dependency still named under another key stays

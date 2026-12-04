@@ -356,9 +356,15 @@ export function planLink(
         // backfill adds a hash only where no latest record has one, nor a
         // review request without one.
         const latest = latestRecords(fm);
+        // As planBackfill picks its documents: records written as a
+        // mapping (not the legacy timestamp) and requests in a list.
         const backfill =
           latest.length > 0 &&
-          latest.every((e) => recordHash(e).kind === "none") &&
+          latest.every(
+            (e) => typeof e === "object" && recordHash(e).kind === "none",
+          ) &&
+          (fm.review_requested === undefined ||
+            Array.isArray(fm.review_requested)) &&
           requests.every((e) => recordHash(e).kind === "hash");
         return {
           error: unhashed.some((e) => !readable(e))
@@ -366,8 +372,8 @@ export function planLink(
             : unhashed.length > 0
               ? `${path} has a review request without a hash, so whether its content changed before cannot be told; review it and settle that request first (adaptrace settle)`
               : backfill
-                ? `${path}: its latest record has no hash; add one first with adaptrace stamp --backfill (or record it with adaptrace stamp)`
-                : `${path}: its latest record has no hash this version reads; record it first with adaptrace stamp`,
+                ? `${path}: its latest record has no hash; add one first with adaptrace stamp --backfill (or record it with adaptrace stamp, --verified when its content did not change)`
+                : `${path}: its latest record has no hash this version reads; record it first with adaptrace stamp (--verified when its content did not change)`,
         };
       }
     } else {

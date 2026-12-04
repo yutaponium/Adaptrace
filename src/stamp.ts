@@ -352,7 +352,9 @@ export function planBackfill(
       skipped.push({
         path: concept.path,
         reason:
-          "it has a review request without a hash: review it, then settle the request with adaptrace settle (--changed when the body changed), which removes it and records the review in one write",
+          concept.frontmatter.status === "draft"
+            ? "it is a draft with a review request without a hash: review it, remove the request, and record it with adaptrace stamp (settle waits for approval)"
+            : "it has a review request without a hash: review it, then settle the request with adaptrace settle (--changed when the body changed), which removes it and records the review in one write",
       });
       continue;
     }

@@ -1054,3 +1054,59 @@ test("round 6: a document with no date is older than every dated dependency", as
   ).toBe(2);
   expect(io.err()).toContain("older than decisions/mail.md");
 });
+
+test("round 8: a dependency with an open request is left out for stamp --verified; link's advice fits the document", async () => {
+  const dir = await copy();
+  await stamped(dir, "tasks/account.md", "2026-11-06T10:00:00+09:00");
+  capture();
+  expect(
+    await run([
+      "link",
+      "tasks/account.md",
+      "--add",
+      "depends_on=/decisions/sns.md",
+      "--by",
+      "h",
+      "--bundle",
+      dir,
+      "--write",
+    ]),
+  ).toBe(0);
+  mock.restore();
+  // sns is newer than the document, but its request keeps it listed.
+  capture();
+  expect(
+    await run([
+      "stamp",
+      "tasks/account.md",
+      "--verified",
+      "--by",
+      "h",
+      "--bundle",
+      dir,
+    ]),
+  ).toBe(0);
+  mock.restore();
+  // No record at all: backfill cannot help, so it is not advised.
+  const setup = join(dir, "tasks/setup.md");
+  await writeFile(
+    setup,
+    (await readFile(setup, "utf8")).replace(/generated: .*\n/, ""),
+  );
+  const io = capture();
+  expect(
+    await run([
+      "link",
+      "tasks/setup.md",
+      "--add",
+      "depends_on=/decisions/sns.md",
+      "--by",
+      "h",
+      "--bundle",
+      dir,
+    ]),
+  ).toBe(2);
+  const first = io.err().split("\n")[0] ?? "";
+  expect(first).not.toContain("--backfill");
+  expect(first).toContain("adaptrace stamp");
+});

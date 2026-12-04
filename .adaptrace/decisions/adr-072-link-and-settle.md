@@ -9,8 +9,8 @@ depends_on:
   - /decisions/adr-067-review-request-removal.md
   - /decisions/adr-070-content-hash-split.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-04T01:54:53Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-04T02:44:24Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-04T02:44:24Z, sha256: { frontmatter: "v1:19dcded0caacc4fe5556c019be7e802f354782f06b48379377053a80916a6fd1", body: "v1:8a9fc125194f42093885b792575eb3b7e5b89c40583f50c51ba2ad0101e320b5" } }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-04T02:48:44Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-04T02:48:44Z, sha256: { frontmatter: "v1:19dcded0caacc4fe5556c019be7e802f354782f06b48379377053a80916a6fd1", body: "v1:bf8a0331f744cb94ae067cee35a4897a6ef06d5d7b31b94c21da6ad8e7eee1ae" } }
 ---
 
 # 依存関係を変える `link` と、見直しの依頼を済ませる `settle` をCLIに追加する
@@ -50,7 +50,7 @@ MCPの `propose_update` は、`review: true` と `unset: ["review_requested"]` �
 
 - `verified` を書くと、ほかの依存先が変わったことについての見直しも済んだことになる。`stale` の `older-than-dependency` が、すべて消えるためである
 - `link --reviewed`、`link` で依存関係を外すだけのとき、`settle`、`stamp --verified` は、残る `older-than-dependency` があれば断る。`settle --changed` も同じにする
-- 除くのは、その操作が扱う依存先である。`link` では追加した依存先と外した依存先、どのコマンドでも、見直しの依頼の項目に `because` として書かれた文書も除く。残す項目は `stale` に示され続け、削除する項目はその操作で見直したためである
+- 除くのは、その操作が扱う依存先である。`link` では、追加した依存先と外した依存先である。また、どのコマンドでも、見直しの依頼の項目に `because` として書かれた文書も除く。残す項目は `stale` に示され続け、削除する項目はその操作で見直したためである
 - 利用者がほかの依存先も確認したときは、`--ack <依存先>` で明示する
 - MCPの `propose_update` の `review: true` と、見直しの依頼を削除する変更も、同じ確認をする。`propose_update` は、どの依存先について見直したかを知らないので、見直した依存先も `ack` に渡す
 - `assess` は、`none` と `minor` の判定で、ほかの依存先が変わっていれば `verified` の更新案を作らず、理由を示す
