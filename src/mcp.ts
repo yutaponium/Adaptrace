@@ -121,8 +121,12 @@ export function createServer(options: McpOptions): McpServer {
   const server = new McpServer({ name: "adaptrace", version: pkg.version });
   // The Backlog.md config for the finished states of stale and coverage: a
   // config.yml that cannot be read is left out (on stderr, not stdout).
-  const readConfig = () =>
-    finishedConfig(options.backlog, (m) => console.error(`adaptrace: ${m}`));
+  const readConfig = async () =>
+    (await stat(options.backlog).catch(() => null))?.isDirectory()
+      ? await finishedConfig(options.backlog, (m) =>
+          console.error(`adaptrace: ${m}`),
+        )
+      : undefined;
   // The bundle may not exist yet: the Claude Code plugin starts the server
   // in every project (ADR-060). Each tool then says how to make one.
   const open = async () => {
