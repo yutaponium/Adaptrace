@@ -74,7 +74,7 @@ Adaptraceのskillに共通の決まり。
   - `has a review request without a hash`：古い見直しの依頼がある。その依頼の横で何が変わったかは分からない。文書全体を見直してから、`settle` で `--because` を付けずに、すべての依頼を済ませる。本文を修正したら `--changed` を付ける。`link` で断られたときは、その後で `link` を実行し直す。`settle --because` で断られたときは、これで済む
   - `stale-generated`、`its content changed after its latest record`：記録のない内容の変更がある。何が変わったかを利用者に確認し、`stamp` で記録してから実行し直す
   - `its latest record has no hash this version reads`：記録がないか、古い形の記録である。`stamp --backfill` では書けない。内容を変えていないと利用者が確認したら `stamp --verified`、そうでなければ `stamp` で記録してから実行し直す
-  - `its latest record has no hash`（`this version reads` がないもの）：その文書だけを、`adaptrace stamp <文書>` で記録してから実行し直す。内容を変えていないと利用者が確認したら `--verified` を付ける。バンドル全体には `adaptrace stamp --backfill` を案内してよい。ただし、バンドルにある、ハッシュのない文書すべてに書くので、このskillの範囲外の文書も変わることを伝え、承認を得てから実行する。書けなかった文書は、利用者に確認して `stamp` で記録する
+  - `its latest record has no hash`（`this version reads` がないもの）：その文書だけを記録してから実行し直す。最新の記録の後に内容を変えていないと利用者が確認したら、`adaptrace stamp <文書> --verified` で記録する。`generated` は変わらない。内容を変えていたときだけ、`--verified` を付けずに `stamp` で記録する。下流の文書が見直しの対象になる。バンドル全体には `adaptrace stamp --backfill` を案内してよい。ただし、バンドルにある、ハッシュのない文書すべてに書くので、このskillの範囲外の文書も変わることを伝え、承認を得てから実行する。書けなかった文書は、利用者に確認して `stamp` で記録する
   - `stale cannot read`、`fix it by hand`、`edit it by hand`、`fix it first`：その箇所を利用者に示し、手で修正してもらう。フロントマターのコメントや引用符が原因なら、利用者に取り除いてもらってから実行し直す
   - `is a draft`：`link` なら、`--reviewed` を付けずに実行し直す。`settle` なら、`status: draft` の文書は承認してから実行する。承認がこのskillの範囲外なら、報告だけにする
 - **新しいキーの位置と書き方**：skillの手順に、キーの位置や書き方（1つの値か、リストか）の決まりがあれば、それに従う。決まりがなければ、次のとおりにする。フロントマターのキーの順序に、意味はない。既存の文書の並びにそろえる。手本がなければ、このskillの例の並びに従う。例にないキーは、`generated` の直前に置く。既存の文書がリストで書いていれば、値が1つでもリストにする
@@ -137,7 +137,7 @@ Adaptraceのskillに共通の決まり。
 ### 記録の書き方
 
 - `generated` と `verified` は、手で書かない（「共通の書き方」の「日時の記録」）。差分を書いた後に、`adaptrace stamp <リスク> --by human:<ID> --at <手順0で取得した日時> --write` で書く。`verified` を書くときは `--verified` を付ける。`stamp` は `modified` も更新する
-- 見直しの依頼のあるリスクでは、`stamp` の代わりに `adaptrace settle <リスク> --because <判断した依頼の文書> --by human:<ID> --at <手順0で取得した日時> --write` で書く。依頼を済ませ、同じ書き込みで記録する。`verified` を書く場面では `--changed` を付けず、`generated` を書く場面（本文を変えたとき）では `--changed` を付ける。`status: draft` のリスクでは `settle` は断られるので、依頼を残し、`stamp` で記録する（`verified` は書かない。次の項目）
+- 見直しの依頼のあるリスクでは、`stamp` の代わりに `adaptrace settle <リスク> --because <判断した依頼の文書> --by human:<ID> --at <手順0で取得した日時> --write` で書く。依頼を済ませ、同じ書き込みで記録する。`verified` を書く場面では `--changed` を付けず、`generated` を書く場面（本文を変えたとき）では `--changed` を付ける。`status: draft` のリスクでは `settle` は断られるので、依頼を残し、`stamp` で記録する（`verified` は書かない。次の項目）。承認して `status` を削除した後なら、`settle` で依頼を済ませる
 - `verified` を書くのは「変更なしで続ける」とき、評価のキーだけを変えたとき、「`status: draft` の閉じたリスクを承認する」ときだけにする。`status: draft` の閉じていないリスクでは、「変更なしで続ける」と評価のキーだけを変えたときも `verified` を書かない。`status: draft` の文書は、承認するときに見直すためである。`stale_after` などのキーを書き、`modified` だけを更新して、承認を待っていることを報告する。本文を更新したとき、閉じたとき、顕在化したときは、`stamp` で `generated` を書けば見直した記録になる。既存の `verified` は消さない
 - 評価のキーを変えるときは、値だけを変える。キーの位置は変えない
 - 本文に追記するときは、見直した日と、変えた理由を書く。書くのは、利用者から聞いた内容と、依存先の文書に書いてある事実だけにする。依存先の事実を書くときは、その文書を示す（例：「ADR-0002によると」）。「先週」のような相対的な言い方は、今日の日付から日付に直して書くか、利用者に確認する
