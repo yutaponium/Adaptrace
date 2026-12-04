@@ -359,7 +359,8 @@ adaptrace link tasks/sender.md --remove depends_on=/decisions/adr-0001-sendgrid.
 - A dependency is a path from the bundle root, with or without the leading `/`. An added dependency is written as a bundle absolute path starting with `/`. A single value is not made a list when it was a single value or the key is new
 - The body and the other keys are left as they are. `generated` is left too, and `modified` is updated, except that a `status: draft` document gets `generated` (below)
 - For each dependency added, an entry is added to `review_requested`: `by` is `adaptrace/link`, `because` the dependency added, and `sha256` the hash of the content after the rewrite. `stale` lists the request until `settle` removes its entry
-  - A document whose latest record has no hash is a usage error: the hash of the request would hide a change made before without a record. Run `stamp --backfill` first. A document it cannot write is recorded with `stamp`, with `--verified` when the content did not change
+  - A document with a review request without a hash left is a usage error: the hash of the new request would take that rewrite as recorded. Review it and settle that request with `settle` first
+  - A document whose latest record has no hash is a usage error too: the hash of the request would hide a change made before without a record. Run `stamp --backfill` first. A document it cannot write is recorded with `stamp`, with `--verified` when the content did not change
 - `--reviewed` is for when the user judges on the spot that the body still holds under the new dependencies. No request is written, and `verified` is added. Without `--add`, it is a usage error
 - When dependencies are only removed, no request is written, and `verified` is added: removing a dependency does not change the meaning
 - Review requests about a dependency removed are removed in the same write: nothing is left to review against. A request about a dependency still named under another key stays
@@ -369,7 +370,7 @@ adaptrace link tasks/sender.md --remove depends_on=/decisions/adr-0001-sendgrid.
 - These are usage errors
   - A `status: deprecated` document
   - A document `validate` still reports an error for after the change. An error the change fixes does not count: removing a dependency on a document that no longer exists is accepted. A change that makes a cycle is refused
-  - A document whose content changed without a record after its latest record (`stale-generated`). Record it with `stamp` first. `status: draft` documents are not refused
+  - A document whose content changed without a record after its latest record (`stale-generated`). Record it with `stamp` first. `status: draft` documents are not refused. Even with a review request without a hash, a changed body counts as a change without a record: such a request is a rewrite by `supersede` from before hashes, which changes only the frontmatter
   - A dependency to add that does not exist, is `status: deprecated`, is the document itself, or is there already
   - A dependency to remove that the key does not have. A dependency written twice under one key is removed whole
   - The same dependency removed and added under the same key: nothing changes
@@ -397,7 +398,7 @@ adaptrace settle tasks/sender.md --changed --by human:sato                      
   - A document with no request, whose `review_requested` is not a list, or that `validate` reports an error for
   - No request because of the `--because` document
   - An entry to remove that `stale` cannot read (no `by`, an `at` without a UTC offset, and so on): it was never shown as a request, so it is not removed silently. Fix it by hand first
-  - Without `--changed`, a document whose content changed after the request (`stale-generated`). If the body was fixed in the review, give `--changed`
+  - Without `--changed`, a document whose content changed after the request (`stale-generated`). If the body was fixed in the review, give `--changed`. As with `link`, a changed body is found beside a request without a hash
   - With `--changed`, a document whose content matches the `generated` of its latest record (as `stamp`), or the hash of one of its requests: nothing changed after the request
 - By default it only shows the diff. `--write` writes it. `--at` follows the same rules as `stamp`
 - `--format json`: returns `path`, `record`, `settled`, `kept`, `written`, `diff`, `newIssues`, `errors` and `writeError`. `settled` holds the `because` of each entry removed (`null` for one without), and `kept` the number of entries kept

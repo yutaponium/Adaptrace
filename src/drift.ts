@@ -452,6 +452,30 @@ export function hashDrift(
   return fewest;
 }
 
+// Whether the body changed after the latest record, told by the hashes
+// alone where hashDrift cannot (a review request without a hash): such a
+// request is a rewrite by supersede from before hashes, which changes only
+// the frontmatter. null when a latest record has no hash this version reads.
+export function bodyChanged(
+  concept: Pick<Concept, "frontmatter" | "body" | "path">,
+): boolean | null {
+  const hashes: ContentHash[] = [];
+  const latest = latestRecords(concept.frontmatter);
+  for (const entry of latest) {
+    const r = recordHash(entry);
+    if (r.kind !== "hash") return null;
+    hashes.push(r.hash);
+  }
+  if (hashes.length === 0) return null;
+  const requests = concept.frontmatter.review_requested;
+  for (const entry of Array.isArray(requests) ? requests : []) {
+    const r = recordHash(entry);
+    if (r.kind === "hash") hashes.push(r.hash);
+  }
+  const now = conceptHash(concept);
+  return hashes.every((h) => changedSides(h, now).includes("body"));
+}
+
 // One issue per document whose content changed after its last record. A
 // document whose latest record has a hash is checked by it (hashDrift);
 // the others by git (gitDriftIssues).

@@ -1149,3 +1149,68 @@ test("final Gemini: a change without a record is refused when an unhashed reques
   ).toBe(2);
   expect(io.err()).toContain("stale-generated");
 });
+
+test("round 9: re-pointing after link is accepted; a body change beside an unhashed request is refused everywhere", async () => {
+  let dir = await copy();
+  await stamped(dir, "tasks/account.md", "2026-11-06T10:00:00+09:00");
+  capture();
+  expect(
+    await run([
+      "link",
+      "tasks/account.md",
+      "--add",
+      "depends_on=/decisions/gate.md",
+      "--by",
+      "h",
+      "--bundle",
+      dir,
+      "--write",
+    ]),
+  ).toBe(0);
+  mock.restore();
+  capture();
+  expect(
+    await run([
+      "link",
+      "tasks/account.md",
+      "--remove",
+      "depends_on=/decisions/gate.md",
+      "--add",
+      "depends_on=/requirements/notify.md",
+      "--by",
+      "h",
+      "--bundle",
+      dir,
+    ]),
+  ).toBe(0);
+  mock.restore();
+
+  dir = await copy();
+  const path = join(dir, "tasks/account.md");
+  await writeFile(
+    path,
+    (await readFile(path, "utf8")).replace(
+      "depends_on: ../decisions/mail.md",
+      "depends_on:\n  - ../decisions/mail.md\n  - /decisions/gate.md",
+    ),
+  );
+  await stamped(dir, "tasks/account.md", "2026-11-06T10:00:00+09:00");
+  await writeFile(
+    path,
+    (await readFile(path, "utf8"))
+      .replace(
+        "\ngenerated:",
+        "\nreview_requested:\n  - { by: adaptrace/supersede, at: 2026-11-06T11:00:00+09:00, because: /decisions/gate.md }\ngenerated:",
+      )
+      .concat("\nChanged without a record.\n"),
+  );
+  for (const args of [
+    ["link", "tasks/account.md", "--remove", "depends_on=/decisions/gate.md"],
+    ["settle", "tasks/account.md"],
+  ]) {
+    const io = capture();
+    expect(await run([...args, "--by", "h", "--bundle", dir])).toBe(2);
+    expect(io.err()).toContain("stale-generated");
+    mock.restore();
+  }
+});

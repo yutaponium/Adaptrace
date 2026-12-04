@@ -3,7 +3,7 @@
 // the person what they judged.
 import { posix } from "node:path";
 import { type Bundle, withFiles } from "./bundle";
-import { driftIssues, hashDrift, latestRecords } from "./drift";
+import { bodyChanged, driftIssues, hashDrift, latestRecords } from "./drift";
 import { addReviewRequest, comments, parseDocument } from "./frontmatter";
 import { conceptAt, dependencyTargets } from "./graph";
 import { conceptHash, documentHash, recordHash, sameHash } from "./hash";
@@ -331,7 +331,12 @@ export function planLink(
   }
   if (!draft) {
     // A change made before without a record would be taken as recorded.
-    if (driftIssues(bundle, [doc]).some((i) => i.code === "stale-generated")) {
+    // A request without a hash sends that check to git, which may not
+    // tell (outside git); the body is told by the hashes alone.
+    if (
+      driftIssues(bundle, [doc]).some((i) => i.code === "stale-generated") ||
+      (hashDrift(doc) === null && bodyChanged(doc) === true)
+    ) {
       return {
         error: `${path}: its content changed after its latest record (stale-generated); record that first with adaptrace stamp`,
       };
@@ -348,13 +353,6 @@ export function planLink(
           review_requested: left.length > 0 ? left : undefined,
         },
       });
-      // A change without a record, which the check above may miss when a
-      // request without a hash sent it to git (and this change drops it).
-      if (sides !== null && sides.length > 0) {
-        return {
-          error: `${path}: its content changed after its latest record (stale-generated); record that first with adaptrace stamp`,
-        };
-      }
       if (sides === null) {
         const readable = (e: unknown) =>
           reviewRequests({ frontmatter: { review_requested: [e] } }).length ===
@@ -549,7 +547,8 @@ export function planSettle(
   const kept = entries.filter((_, i) => !picked[i]);
   if (
     !options.changed &&
-    driftIssues(bundle, [doc]).some((i) => i.code === "stale-generated")
+    (driftIssues(bundle, [doc]).some((i) => i.code === "stale-generated") ||
+      (hashDrift(doc) === null && bodyChanged(doc) === true))
   ) {
     return {
       error: `${path}: its content changed after its latest record or request (stale-generated); if the body was fixed in this review, give --changed`,
