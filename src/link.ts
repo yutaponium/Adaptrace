@@ -152,9 +152,13 @@ function givenAs(value: string): string {
   );
 }
 
-function errorsIn(bundle: Bundle, path: string): boolean {
+function errorsIn(
+  bundle: Bundle,
+  path: string,
+  allow: readonly string[] = [],
+): boolean {
   return validate(bundle).some(
-    (i) => i.severity === "error" && i.file === path,
+    (i) => i.severity === "error" && i.file === path && !allow.includes(i.code),
   );
 }
 
@@ -336,17 +340,18 @@ export function planLink(
         error: `${path}: its content changed after its latest record (stale-generated); record that first with adaptrace stamp`,
       };
     }
-    // Unless the content is what a record holds, a request without a hash
-    // (left or dropped) hides from the hashes whether the frontmatter
-    // changed besides it; settle, where a person
-    // reviews the whole document, comes first.
-    if (
-      hashDrift(doc) === null &&
-      latestRecords(fm).some((e) => recordHash(e).kind === "hash") &&
-      requests.some((e) => recordHash(e).kind !== "hash")
-    ) {
+    // Unless the content is what a record or request holds, a request
+    // without a hash (left or dropped) hides from the hashes whether the
+    // content changed besides it; settle, where a person reviews the whole
+    // document, comes first.
+    const unhashed = requests.filter((e) => recordHash(e).kind !== "hash");
+    if (hashDrift(doc) === null && unhashed.length > 0) {
+      const readable = (e: unknown) =>
+        reviewRequests({ frontmatter: { review_requested: [e] } }).length === 1;
       return {
-        error: `${path} has a review request without a hash, so whether its content changed before cannot be told; review it and settle that request first (adaptrace settle)`,
+        error: unhashed.some((e) => !readable(e))
+          ? `${path} has a review request stale cannot read (no by, or an at without a UTC offset, for example); fix it by hand first`
+          : `${path} has a review request without a hash this version reads, so whether its content changed before cannot be told; review it and settle that request first (adaptrace settle)`,
       };
     }
     if (record === "review_requested") {
@@ -509,7 +514,9 @@ export function planSettle(
   if (entries.length === 0) {
     return { error: `${path} has no review request` };
   }
-  if (errorsIn(bundle, path)) {
+  // A dependency whose document is gone is left as it is (link removes
+  // it); settle changes no dependency, so it adds no error.
+  if (errorsIn(bundle, path, ["dependency-target"])) {
     return { error: `validate reports errors in ${path}; fix them first` };
   }
   const from = (e: unknown): string | null => {
@@ -553,6 +560,18 @@ export function planSettle(
   }
   const settled = entries.filter((_, i) => picked[i]).map(from);
   const kept = entries.filter((_, i) => !picked[i]);
+  // Beside a request without a hash, the hashes cannot tell what changed
+  // without a record: the person who reviews the whole document settles
+  // those too, not only another request.
+  if (
+    hashDrift(doc) === null &&
+    kept.some((e) => recordHash(e).kind !== "hash") &&
+    entries.some((e, i) => picked[i] && recordHash(e).kind === "hash")
+  ) {
+    return {
+      error: `${path}: a review request without a hash stays, so whether its content changed besides it cannot be told; settle those requests too (leave out --because, or give it for each)`,
+    };
+  }
   if (
     !options.changed &&
     driftIssues(bundle, [doc]).some((i) => i.code === "stale-generated")
@@ -612,6 +631,7 @@ export function planSettle(
     verified: !options.changed,
     given: options.given ?? false,
     check: false,
+    errors: false,
   });
   if ("error" in plan) return plan;
   const [change] = plan.changes;

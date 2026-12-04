@@ -1254,3 +1254,83 @@ test("round 10: a frontmatter edit beside an unhashed request: link waits for se
     mock.restore();
   }
 });
+
+test("round 11: settle a request for a gone dependency, then remove it; a partial settle leaves no unhashed request behind", async () => {
+  const dir = await copy();
+  const path = join(dir, "tasks/account.md");
+  await writeFile(
+    path,
+    (await readFile(path, "utf8")).replace(
+      "depends_on: ../decisions/mail.md",
+      "depends_on:\n  - ../decisions/mail.md\n  - /decisions/gate.md",
+    ),
+  );
+  await stamped(dir, "tasks/account.md", "2026-11-06T10:00:00+09:00");
+  capture();
+  expect(
+    await run([
+      "link",
+      "tasks/account.md",
+      "--add",
+      "depends_on=/requirements/notify.md",
+      "--by",
+      "h",
+      "--bundle",
+      dir,
+      "--write",
+    ]),
+  ).toBe(0);
+  mock.restore();
+  await writeFile(
+    path,
+    (await readFile(path, "utf8"))
+      .replace(/^title: .*$/m, "title: Open a Mailgun account")
+      .replace(
+        "\nreview_requested:\n",
+        "\nreview_requested:\n  - { by: adaptrace/supersede, at: 2026-11-06T11:00:00+09:00, because: /decisions/gate.md }\n",
+      ),
+  );
+  let io = capture();
+  expect(
+    await run([
+      "settle",
+      "tasks/account.md",
+      "--because",
+      "/requirements/notify.md",
+      "--by",
+      "h",
+      "--bundle",
+      dir,
+    ]),
+  ).toBe(2);
+  expect(io.err()).toContain("settle those requests too");
+  mock.restore();
+  await rm(join(dir, "decisions/gate.md"));
+  io = capture();
+  expect(
+    await run([
+      "settle",
+      "tasks/account.md",
+      "--by",
+      "h",
+      "--bundle",
+      dir,
+      "--write",
+    ]),
+  ).toBe(0);
+  mock.restore();
+  capture();
+  expect(
+    await run([
+      "link",
+      "tasks/account.md",
+      "--remove",
+      "depends_on=/decisions/gate.md",
+      "--by",
+      "h",
+      "--bundle",
+      dir,
+    ]),
+  ).toBe(0);
+  mock.restore();
+});

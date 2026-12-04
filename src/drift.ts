@@ -478,7 +478,8 @@ export function bodyChanged(
   const requests = concept.frontmatter.review_requested;
   for (const entry of Array.isArray(requests) ? requests : []) {
     const r = recordHash(entry);
-    if (r.kind === "hash" && !(time(entry) < since)) hashes.push(r.hash);
+    // An at that cannot be read tells nothing of when.
+    if (r.kind === "hash" && time(entry) >= since) hashes.push(r.hash);
   }
   const now = conceptHash(concept);
   return hashes.every((h) => changedSides(h, now).includes("body"));
