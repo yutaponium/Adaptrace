@@ -2,6 +2,7 @@
 
 ## 2026-12-04
 
+* **Creation**: 完了の判定を `stale`、`coverage`、`board`、`estimate` でそろえ、Backlog.mdの `statuses` の扱いを決めたことを [ADR-073](/decisions/adr-073-finished-states.md) として記録した（メンテナー承認）。仕様の対応表の作業で、`board` と `estimate` だけ判定が違うと分かったためである
 * **Creation**: ADRへのハッシュの追加、`migrate-dates` でハッシュを書かないこと、skillでの記録の書き方を [ADR-071](/decisions/adr-071-hash-in-adrs-and-skills.md) として記録した（メンテナー承認）。ADR-072に合わせて、skillでの記録の書き方を改めた
 * **Update**: skillで、`generated` と `verified` を `adaptrace stamp` で書き、依存関係を `adaptrace link` で変え、見直しの依頼を `adaptrace settle` で済ませるようにした。新しい文書に `created` を、内容以外の変更に `modified` を書く（[ADR-071](/decisions/adr-071-hash-in-adrs-and-skills.md)、[ADR-072](/decisions/adr-072-link-and-settle.md)）
 * **Creation**: 依存関係を変える `link` と、見直しの依頼を済ませる `settle` をCLIに追加し、`verified` を書く前にほかの依存先の変更を確認する方針を [ADR-072](/decisions/adr-072-link-and-settle.md) として記録した（メンテナー承認）。skillの追従のレビューが、skillの文章で記録の書き方を決める方法では収束しなかったためである

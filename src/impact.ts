@@ -10,7 +10,13 @@ import {
 import { openReviewRequests, reviewedAt, type Updated } from "./history";
 import { resolvePath } from "./links";
 import type { ResourceState } from "./resource";
-import { DEPENDENCY_KEYS, DONE_STATES, isDoneState } from "./schema";
+import {
+  DEPENDENCY_KEYS,
+  DONE_STATES,
+  type FinishedStates,
+  isDoneState,
+  statesFor,
+} from "./schema";
 
 export function propagates(edge: Edge): boolean {
   return edge.kind !== "references" && DEPENDENCY_KEYS[edge.kind].propagates;
@@ -347,7 +353,7 @@ export function stale(
   updated: Map<string, Updated>,
   now: Date = new Date(),
   resources: Map<string, ResourceState[]> = new Map(),
-  done: readonly string[] = DONE_STATES,
+  done: readonly string[] | FinishedStates = DONE_STATES,
 ): StaleReport {
   const report: StaleReport = { stale: [], unknown: [] };
   const outgoing = new Map<string, Edge[]>();
@@ -432,7 +438,10 @@ export function stale(
         // A draft is not approved, so not finished work (ADR-063).
         done:
           concept.frontmatter.status !== "draft" &&
-          isDoneState(concept.frontmatter.state, done),
+          isDoneState(
+            concept.frontmatter.state,
+            statesFor(concept.frontmatter.type, done),
+          ),
       });
     }
   }

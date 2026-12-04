@@ -1,6 +1,7 @@
-import { type BacklogConfig, slug } from "./backlog";
+import { type BacklogConfig, finishedStates, slug } from "./backlog";
 import type { Bundle } from "./bundle";
 import type { Graph } from "./graph";
+import { isDoneState } from "./schema";
 
 export interface BoardTask {
   path: string;
@@ -16,9 +17,15 @@ export interface BoardColumn {
   tasks: BoardTask[];
 }
 
-// The state that means finished: the last Backlog.md status, or "done".
-export function doneState(config?: BacklogConfig): string {
-  return config ? slug(config.statuses.at(-1) ?? "done") : "done";
+// Finished work: a finished state (finishedStates), and not a draft,
+// which is not approved whatever its state (ADR-063, ADR-073).
+export function isFinished(
+  fm: Record<string, unknown> | undefined,
+  done: readonly string[],
+): boolean {
+  return (
+    fm !== undefined && fm.status !== "draft" && isDoneState(fm.state, done)
+  );
 }
 
 // Who waits for whom: `A depends_on B` means A waits for B, and `A blocks B`
@@ -41,10 +48,10 @@ export function board(
   bundle: Bundle,
   graph: Graph,
   config?: BacklogConfig,
+  done: readonly string[] = finishedStates(undefined, config).tasks,
 ): BoardColumn[] {
   const order = config ? config.statuses.map(slug) : DEFAULT_ORDER;
   const labels = new Map(config?.statuses.map((s) => [slug(s), s]) ?? []);
-  const done = doneState(config);
   const tasks = [...bundle.concepts.values()].filter(
     (c) =>
       c.frontmatter.type === "Task" && c.frontmatter.status !== "deprecated",
@@ -66,7 +73,8 @@ export function board(
   const columns = new Map<string | null, BoardTask[]>();
   for (const concept of tasks) {
     const waitingFor = (waits.get(concept.path) ?? []).filter(
-      (p) => isLiveTask(p) && stateOf(p) !== done,
+      (p) =>
+        isLiveTask(p) && !isFinished(bundle.concepts.get(p)?.frontmatter, done),
     );
     const state = stateOf(concept.path);
     const list = columns.get(state) ?? [];

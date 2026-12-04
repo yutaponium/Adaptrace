@@ -2,7 +2,7 @@
 // commands", ADR-063): one test per table, one expectation per row, on
 // tests/fixtures/concepts. Change a row and its expectation together.
 import { afterEach, expect, mock, spyOn, test } from "bun:test";
-import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -31,10 +31,10 @@ async function cli(args: string[]) {
 }
 
 async function json(args: string[]) {
-  // board and estimate read ./backlog by default: a path with none keeps
-  // the expectations from depending on where the tests run.
+  // These read ./backlog by default: a path with none keeps the
+  // expectations from depending on where the tests run.
   if (
-    (args[0] === "board" || args[0] === "estimate") &&
+    ["board", "estimate", "stale", "coverage"].includes(args[0] ?? "") &&
     !args.includes("--backlog")
   ) {
     args = [...args, "--backlog", "tests/fixtures/concepts-backlog/none"];
@@ -222,32 +222,127 @@ test("finished: state", async () => {
     coverage.requirements.find((r: { path: string }) => r.path === p).status;
   expect(status("requirements/req-a.md")).toBe("covered");
   expect(status("requirements/req-c.md")).toBe("covered");
-  // board and estimate do not use the finished defaults yet: their
-  // finished value is the last Backlog.md status, or done without a
-  // config, compared as written, drafts included.
+  // A Backlog.md config.yml: its last status is finished too, even with
+  // --done; the statuses before it are taken out of the defaults.
   const backlog = ["--backlog", "tests/fixtures/concepts-backlog"];
+  const middle = ["--backlog", "tests/fixtures/concepts-backlog-middle"];
+  expect(
+    (await json(["stale", F, ...middle])).stale.find(
+      (s: { path: string }) => s.path === closed,
+    ).done,
+  ).toBe(false);
+  // Only for Tasks: a Milestone in done stays finished.
+  const covered = await json(["coverage", F, ...middle]);
+  const statusOf = (p: string) =>
+    covered.requirements.find((r: { path: string }) => r.path === p).status;
+  expect(statusOf("requirements/req-a.md")).toBe("open");
+  expect(statusOf("requirements/req-c.md")).toBe("covered");
+  expect(covered.done).toEqual(["done", "closed", "implemented"]);
+  expect(covered.doneTasks).toEqual(["implemented", "verified"]);
+  // A config.yml that cannot be read: stale and coverage go on without it.
+  const broken = await mkdtemp(join(tmpdir(), "adaptrace-backlog-"));
+  try {
+    await writeFile(join(broken, "config.yml"), "statuses: [To Do\n");
+    const run = await cli([
+      "stale",
+      F,
+      "--backlog",
+      broken,
+      "--format",
+      "json",
+    ]);
+    expect(run.code).toBe(
+      (
+        await cli([
+          "stale",
+          F,
+          "--backlog",
+          "tests/fixtures/concepts-backlog/none",
+        ])
+      ).code,
+    );
+    expect(run.err).toContain("could not be read");
+    // A config.yml that is a directory cannot be read either.
+    const dir = await mkdtemp(join(tmpdir(), "adaptrace-backlog-"));
+    try {
+      await mkdir(join(dir, "config.yml"));
+      expect((await cli(["coverage", F, "--backlog", dir])).err).toContain(
+        "could not be read",
+      );
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+    // estimate and board stop on it, as before.
+    await expect(
+      cli([
+        "estimate",
+        "decisions/d-new.md",
+        "--bundle",
+        F,
+        "--backlog",
+        broken,
+      ]),
+    ).rejects.toThrow("YAML");
+    // A --backlog that is not a directory is warned about.
+    expect(
+      (await cli(["coverage", F, "--backlog", join(broken, "nope")])).err,
+    ).toContain("is not a directory");
+    expect(
+      (await cli(["board", F, "--backlog", join(broken, "nope")])).err,
+    ).toContain("is not a directory");
+    expect(
+      JSON.parse(run.out).stale.find((s: { path: string }) => s.path === closed)
+        .done,
+    ).toBe(true);
+  } finally {
+    await rm(broken, { recursive: true, force: true });
+  }
+  // board: nothing waits for a finished task; a draft is not finished.
   const waitingFor = async (task: string, extra: string[] = []) =>
     (await json(["board", F, ...extra])).columns
       .flatMap((c: { tasks: { path: string }[] }) => c.tasks)
       .find((t: { path: string }) => t.path === task).waitingFor;
-  expect(await waitingFor("tasks/t-waiting.md")).toEqual([closed]);
-  expect(await waitingFor("tasks/t-after.md")).toEqual(["tasks/t-released.md"]);
+  expect(await waitingFor("tasks/t-waiting.md")).toEqual([]);
+  expect(await waitingFor("tasks/t-after.md")).toEqual([
+    "tasks/t-draft.md",
+    "tasks/t-released.md",
+  ]);
   expect(await waitingFor("tasks/t-after.md", backlog)).toEqual([
     "tasks/t-draft.md",
   ]);
+  expect(
+    await waitingFor("tasks/t-after.md", [...backlog, "--done", "done"]),
+  ).toEqual(["tasks/t-draft.md"]);
+  expect(await waitingFor("tasks/t-waiting.md", ["--done", "done"])).toEqual([
+    closed,
+  ]);
+  expect(await waitingFor("tasks/t-waiting.md", middle)).toEqual([closed]);
+  // estimate: a finished task reopens, not a draft; a finished milestone
+  // is not at risk.
   const estimate = async (extra: string[] = []) =>
     json(["estimate", "decisions/d-new.md", "--bundle", F, ...extra]);
   const reopened = (report: { items: { path: string; reopens: boolean }[] }) =>
     report.items.filter((i) => i.reopens).map((i) => i.path);
   const plain = await estimate();
-  expect(reopened(plain)).toEqual(["tasks/t-draft.md"]);
+  expect(reopened(plain)).toEqual([closed]);
   expect(paths(plain.milestones)).toEqual(["milestones/m-open.md"]);
-  const released = await estimate(backlog);
-  expect(reopened(released)).toEqual(["tasks/t-released.md"]);
-  expect(paths(released.milestones)).toEqual([
-    "milestones/m-done.md",
-    "milestones/m-open.md",
+  expect(reopened(await estimate(backlog))).toEqual([
+    closed,
+    "tasks/t-released.md",
   ]);
+  expect(reopened(await estimate(["--done", "done"]))).toEqual([]);
+  // A backlog directory without config.yml adds nothing: done left out
+  // of --done stays out.
+  const empty = await mkdtemp(join(tmpdir(), "adaptrace-backlog-"));
+  try {
+    const at = await estimate(["--backlog", empty, "--done", "closed"]);
+    expect(paths(at.milestones)).toEqual([
+      "milestones/m-done.md",
+      "milestones/m-open.md",
+    ]);
+  } finally {
+    await rm(empty, { recursive: true, force: true });
+  }
   // conflicts: its own settled list. cr-b is approved, which is not a
   // finished value, and is still left out.
   const conflicts = await json(["conflicts", F]);
@@ -329,6 +424,28 @@ test("content changes and other changes", async () => {
     const state = await update({ set: { state: "done" } });
     expect(state).toMatch(generated);
     expect(state).toMatch(/\nmodified: \{ by: human:ito,/);
+    // board and estimate_context over MCP take done, as --done.
+    const tool = async (name: string, args: Record<string, unknown>) => {
+      const result = await client.callTool({ name, arguments: args });
+      const [first] = result.content as { text: string }[];
+      // biome-ignore lint/suspicious/noExplicitAny: a tool's JSON result
+      return JSON.parse(first?.text ?? "") as any;
+    };
+    const board = await tool("board", { done: ["done"] });
+    expect(
+      board.columns
+        .flatMap((c: { tasks: { path: string }[] }) => c.tasks)
+        .find((t: { path: string }) => t.path === "tasks/t-waiting.md")
+        .waitingFor,
+    ).toEqual(["tasks/t-closed.md"]);
+    const context = await tool("estimate_context", {
+      documents: ["decisions/d-new.md"],
+      done: ["finished"],
+    });
+    expect(paths(context.milestones)).toEqual([
+      "milestones/m-done.md",
+      "milestones/m-open.md",
+    ]);
     const title = await update({ set: { title: "Closed again" } });
     expect(title).not.toMatch(generated);
     expect(title).toMatch(/\ngenerated: \{ by: human:ito,/);

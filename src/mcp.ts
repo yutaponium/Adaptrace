@@ -9,8 +9,15 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 import pkg from "../package.json";
 import { assessContext } from "./assess";
-import { loadBacklog, loadBacklogConfig, nowIso, planSync } from "./backlog";
-import { board, doneState } from "./board";
+import {
+  finishedConfig,
+  finishedStates,
+  loadBacklog,
+  loadBacklogConfig,
+  nowIso,
+  planSync,
+} from "./backlog";
+import { board } from "./board";
 import { type Bundle, loadBundle } from "./bundle";
 import {
   CONFLICTS_INSTRUCTIONS,
@@ -112,6 +119,14 @@ function proposeIfReadable(
 
 export function createServer(options: McpOptions): McpServer {
   const server = new McpServer({ name: "adaptrace", version: pkg.version });
+  // The Backlog.md config for the finished states of stale and coverage: a
+  // config.yml that cannot be read is left out (on stderr, not stdout).
+  const readConfig = async () =>
+    (await stat(options.backlog).catch(() => null))?.isDirectory()
+      ? await finishedConfig(options.backlog, (m) =>
+          console.error(`adaptrace: ${m}`),
+        )
+      : undefined;
   // The bundle may not exist yet: the Claude Code plugin starts the server
   // in every project (ADR-060). Each tool then says how to make one.
   const open = async () => {
@@ -361,10 +376,17 @@ export function createServer(options: McpOptions): McpServer {
             "The documents the change starts from; without them, the request's changes",
           ),
         request: z.string().optional().describe("The change request document"),
+        done: z
+          .array(z.string().trim().min(1))
+          .min(1)
+          .optional()
+          .describe(
+            `state values that mean a Task or a Milestone is finished, in any case (default ${DONE_STATES.join(", ")}). For Tasks, the Backlog.md config.yml statuses change them: the last one is added (even with done), and without done the ones before it are taken out of the defaults; other types use done or the defaults only. A status: draft document is not finished`,
+          ),
       },
       annotations: READ_ONLY,
     },
-    async ({ documents, request }) => {
+    async ({ documents, request, done }) => {
       const bundle = await open();
       const targets: string[] = [];
       for (const d of documents ?? []) {
@@ -387,7 +409,7 @@ export function createServer(options: McpOptions): McpServer {
       const config = await loadBacklogConfig(options.backlog);
       const report = estimate(bundle, buildGraph(bundle), targets, {
         request: req,
-        done: doneState(config),
+        done: finishedStates(done, config),
       });
       const ctx = await estimateContext(bundle, report);
       return json({
@@ -511,7 +533,7 @@ export function createServer(options: McpOptions): McpServer {
           .min(1)
           .optional()
           .describe(
-            `state values that mean done, in any case (default ${DONE_STATES.join(", ")})`,
+            `state values that mean done, in any case (default ${DONE_STATES.join(", ")}). For Tasks, the Backlog.md config.yml statuses change them: the last one is added (even with done), and without done the ones before it are taken out of the defaults; other types use done or the defaults only. A status: draft document is not finished`,
           ),
       },
       annotations: READ_ONLY,
@@ -526,7 +548,7 @@ export function createServer(options: McpOptions): McpServer {
             lastUpdated(bundle),
             new Date(),
             resourceStates(bundle),
-            done,
+            finishedStates(done, await readConfig()),
           ),
         ),
       );
@@ -572,7 +594,7 @@ export function createServer(options: McpOptions): McpServer {
           .min(1)
           .optional()
           .describe(
-            `state values that mean a Task or a Milestone is done, in any case (default ${DONE_STATES.join(", ")}): the same as for stale`,
+            `state values that mean a Task or a Milestone is done, in any case (default ${DONE_STATES.join(", ")}), as for stale. For Tasks, the Backlog.md config.yml statuses change them: the last one is added (even with done), and without done the ones before it are taken out of the defaults; other types use done or the defaults only. A status: draft document is not finished; doneTasks in the result lists the values for Tasks`,
           ),
       },
       annotations: READ_ONLY,
@@ -590,7 +612,11 @@ export function createServer(options: McpOptions): McpServer {
         found = path;
       }
       return json(
-        coverage(bundle, buildGraph(bundle), { milestone: found, types, done }),
+        coverage(bundle, buildGraph(bundle), {
+          milestone: found,
+          types,
+          done: finishedStates(done, await readConfig()),
+        }),
       );
     },
   );
@@ -600,13 +626,29 @@ export function createServer(options: McpOptions): McpServer {
     {
       title: "Task board",
       description:
-        "Tasks grouped by state, with the unfinished tasks each one waits for.",
+        "Tasks grouped by state, with the unfinished tasks each one waits for. A task is finished when it is not status: draft and its state is a finished value (see done).",
+      inputSchema: {
+        done: z
+          .array(z.string().trim().min(1))
+          .min(1)
+          .optional()
+          .describe(
+            `state values that mean done, in any case (default ${DONE_STATES.join(", ")}). For Tasks, the Backlog.md config.yml statuses change them: the last one is added (even with done), and without done the ones before it are taken out of the defaults; other types use done or the defaults only. A status: draft document is not finished`,
+          ),
+      },
       annotations: READ_ONLY,
     },
-    async () => {
+    async ({ done }) => {
       const bundle = await open();
       const config = await loadBacklogConfig(options.backlog);
-      return json({ columns: board(bundle, buildGraph(bundle), config) });
+      return json({
+        columns: board(
+          bundle,
+          buildGraph(bundle),
+          config,
+          finishedStates(done, config).tasks,
+        ),
+      });
     },
   );
 

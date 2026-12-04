@@ -443,7 +443,7 @@ Documents whose last update is unknown cannot be compared, so only their names a
 
 A document whose `state` is a done value is finished work ([ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)): a Task done, a Risk closed, a change request implemented and so on. A change upstream may mean reopening the work, so it is not left out. It is shown apart, after the other documents, under a "Done" heading. In JSON, its `done` is `true`. A document with `status: draft` is not approved, so it is not shown as done, whatever its `state`. Documents whose last update is unknown are listed by name only, done or not.
 
-- The default done values are `done`, `closed` and `implemented`. Case and surrounding spaces do not matter. This is the same default as in `coverage`
+- The default done values are `done`, `closed` and `implemented`. Case and surrounding spaces do not matter. This is the same default as in `coverage`. For Tasks, when a Backlog.md `config.yml` lists `statuses`, the last one is added, and the ones before it are taken out of the default ("Concepts and commands", [ADR-073](../../.adaptrace/decisions/adr-073-finished-states.md))
 - Change them with `--done <value,...>`. Give several values separated by commas; they replace the default. In the MCP `stale`, it is `done`
 
 ### Review requests
@@ -581,7 +581,7 @@ The exit code is 1 if there is a conflict, a missing task, an unmapped `state`, 
 Arranges `type: Task` documents in columns by `state`. `--format` is `text` (default), `markdown` or `json`.
 
 - The column order is as follows. If a Backlog.md `config.yml` exists, it is the order of `statuses`. Otherwise it is `to_do`, `in_progress`, `done`, other `state` values (by name), then no `state`
-- A Task that waits with `depends_on` for an unfinished Task, or is blocked by an unfinished Task with `blocks`, is shown as "waiting for". "Finished" is the last value of `statuses` (`done` if there is none)
+- A Task that waits with `depends_on` for an unfinished Task, or is blocked by an unfinished Task with `blocks`, is shown as "waiting for". "Finished" means a `state` that is a done value, and not `status: draft`. The done values are the same as in `stale`, and `--done` changes them ("Concepts and commands", [ADR-073](../../.adaptrace/decisions/adr-073-finished-states.md))
 - Tasks with `status: deprecated` are not shown. They are treated as cancelled Tasks and are not something to wait for. A Task that depends on a cancelled Task is not shown as waiting. A dependency (`depends_on` and so on) from a non-deprecated document to a cancelled Task is reported by `health` as `deprecated-target`. A `blocks` written in the cancelled Task itself is reported by no command
 - With `--format markdown`, paths are shown as code (`` `tasks/a.md` ``). Links relative to the bundle break when pasted into an Issue or similar. With `--link-base <URL>`, the display name becomes a link to `<URL>` joined with the path (for example, `--link-base https://github.com/<owner>/<repo>/blob/main/.adaptrace/`)
 
@@ -669,10 +669,10 @@ Given the starting documents of a change (the requirements to change, for exampl
 - What it shows
   - Per document: type, `state`, `owner`, `due`, and where it is reached from
   - Counts per type, and counts of Tasks per `state`
-  - Tasks to redo: those whose `state` is a "finished" value (the last of Backlog.md `statuses`, or `done` if there is none)
+  - Tasks to redo: finished Tasks
   - People involved: the list of `owner` values (`owner` may be a list)
-  - Milestones whose due date is affected: Milestones that a reached Task `blocks`, or that `depends_on` a reached Task, with their `due`. Milestones whose `state` is a "finished" value are excluded
-- The "finished" value comes from the Backlog.md `config.yml` in `--backlog` (default `backlog`)
+  - Milestones whose due date is affected: Milestones that a reached Task `blocks`, or that `depends_on` a reached Task, with their `due`. Finished Milestones are excluded
+- "Finished" is the same as in `board`. `--done` changes the done values. The Backlog.md `config.yml` is read from `--backlog` (default `backlog`)
 - `--format` is `text` (default), `markdown` or `json`. In `markdown`, documents are shown as in `board`, and `--link-base` makes them links
 - `--order review` orders them for update and review. The idea is the same as in `impact`. Starting documents are included in the steps. A starting document reached from another starting document comes after it. `text` and `markdown` show the steps
 
@@ -773,7 +773,7 @@ For each requirement, shows the documents that satisfy it (the documents that po
 
 - Requirements are documents with `type: Requirement`. `--type` picks another type. `Task` and `Milestone` are work, so they cannot be requirement types. Requirements with `status: deprecated` and deprecated documents that satisfy them are left out
 - Whether a document that satisfies a requirement is done depends on its type. In JSON it is `done`
-  - Task: done when its `state` is a done value. The default is `done`, `closed` and `implemented`, as in `stale` ([ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)). Change the values with `--done`. Give several values separated by commas. Case does not matter
+  - Task: done when its `state` is a done value. The default is `done`, `closed` and `implemented`, as in `stale` ([ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)). Change the values with `--done`. Give several values separated by commas. Case does not matter. The Backlog.md `config.yml` is read as in `stale` ([ADR-073](../../.adaptrace/decisions/adr-073-finished-states.md))
   - A document of a requirement type: done when that requirement is `covered`. Its status is shown in `status` in JSON
   - Milestone: like a Task, done when its `state` is a done value. It is not judged from the work in its scope. When a release is finished, set the Milestone's `state` to a done value
   - Others (such as a Decision): satisfy the requirement if they exist. Their `state` is not read. Set a rejected decision and the like to `status: deprecated`, or remove its `satisfies`. `done` is `null`
@@ -785,6 +785,7 @@ For each requirement, shows the documents that satisfy it (the documents that po
   - The requirements shown are the requirements in the scope, and those that the Tasks and Milestones in the scope satisfy with `satisfies`. Requirements the milestone itself satisfies are included
   - For a requirement the milestone waits for (one in the scope), everything that satisfies it counts, because the requirement must be done in full, whichever release does the work. For a requirement shown because the scope's work satisfies it, only the Tasks and Milestones in the scope (the milestone itself included) count. Other Tasks and Milestones are taken as another release's work and do not count. `counted` in JSON says whether a document counted for that requirement. A requirement shown gets its status from the work in the scope only. When a requirement that is not shown satisfies one that is, all of its work counts to decide whether it is `covered`
 - With `--milestone`, the documents in the scope are shown nearest first (`scope` in JSON), with the owner (`owner`) and the due date (`due`). If a Task or a Milestone that is not done is due after the milestone's `due`, `late` is `true`. Only Tasks and Milestones have `done`. `text` and `markdown` show the Tasks and Milestones
+- The top-level `done` in JSON lists the finished values of Milestones, and `doneTasks` those of Tasks. The Backlog.md `config.yml` can make them differ ([ADR-073](../../.adaptrace/decisions/adr-073-finished-states.md))
 - `--format` is `text` (default), `markdown` or `json`. In `markdown`, documents are shown as in `board`, and `--link-base` makes them links
 
 ## Preparing a discussion meeting (`adaptrace meeting <change request>...`)
@@ -866,7 +867,13 @@ The exit code is 1 when the bundle would have errors or a file could not be writ
 
 ## Concepts and commands
 
-What each command does with the meanings ADR-063 unified. The default finished values are `done`, `closed` and `implemented`, compared without case or surrounding spaces. `stale` and `coverage` take others with `--done` (`done` in MCP).
+What each command does with the meanings ADR-063 unified. `stale`, `coverage`, `board` and `estimate` decide the finished values by the same rule (ADR-073).
+
+- The defaults are `done`, `closed` and `implemented`. `--done` (`done` in MCP) replaces them
+- For Tasks, when a Backlog.md `config.yml` lists `statuses`, the last one, converted as `sync` does (`In Review` becomes `in_review`), is added, even with `--done`. The ones before it are taken out of the defaults. Backlog.md statuses are Task statuses, so other types do not use them. When the last one is symbols only and converts to nothing, the statuses are not used
+- `config.yml` is read from `--backlog` (default `backlog`), a path from the current directory, as in `board`, `estimate` and `sync`. When it cannot be read, `stale` and `coverage` warn and go on without the Backlog.md statuses. All four commands warn when the path given to `--backlog` is not a directory
+- They are compared without case or surrounding spaces
+
 `tests/concepts.test.ts` checks each row of the tables on the bundle in `tests/fixtures/concepts/`. When you add or remove a row, change the test the same way.
 
 ### No value (an explicit `null`)
@@ -900,14 +907,14 @@ What each command does with the meanings ADR-063 unified. The default finished v
 
 ### Finished (`state`)
 
-`stale` and `coverage` do not take a `status: draft` document as finished, whatever its `state`. `board` and `estimate` do not use the finished defaults yet.
+A `status: draft` document is not finished, whatever its `state`.
 
 | Command | Behavior |
 |---|---|
 | `stale` | Shows it, set apart with `done` |
 | `coverage` | A requirement is `covered` when every Task and Milestone that satisfies it is finished |
-| `board` | Nothing waits for a Task whose `state` is the "finished" value: the last of Backlog.md `statuses` converted as `sync` does (`In Review` becomes `in_review`), or `done` when no `config.yml` lists them. The `state` is compared as written, and `status: draft` makes no difference |
-| `estimate` | Shows a Task whose `state` is the "finished" value with `reopens`; a Milestone whose `state` is that value is not at risk. The "finished" value is the same as in `board` |
+| `board` | Nothing waits for a finished Task |
+| `estimate` | Shows a finished Task with `reopens`; a finished Milestone is not at risk |
 | `conflicts` | Uses its list of settled values (`--settled`), not the finished defaults |
 | `list` | `--state` compares the value as written |
 
@@ -950,10 +957,10 @@ No tool writes to files. Each call reads the bundle from disk again.
 | `coverage` | Same as `adaptrace coverage --format json`. Takes `milestone`, `types` (the requirement types) and `done` (the `state` values of a finished Task or Milestone) |
 | `meeting_context` | The `meeting` material (participants, change requests, overlaps, baselines), and the steps (`instructions`) for writing the agenda, the invitation text and the `Meeting` draft. Takes `requests` and `audience`. For the customer, details of the internal discussion are not returned |
 | `conflicts_context` | The content of `conflicts`, plus the paths of the documents to read for each pair (`materials`), the full text per path (`texts`, once each) and the judgment steps (`instructions`). The agent makes the judgment |
-| `estimate_context` | The content of `estimate --format json`, plus the full text of the change request (`requestContent`), the full text of the reached documents (`contents`) and the estimating steps. Takes `documents` (the starting documents) and `request` |
+| `estimate_context` | The content of `estimate --format json`, plus the full text of the change request (`requestContent`), the full text of the reached documents (`contents`) and the estimating steps. Takes `documents` (the starting documents), `request` and `done` (the finished `state` values) |
 | `extract_context` | The full minutes, the list of existing documents and the drafting steps (`instructions`). The agent creates the drafts with `propose_document` |
 | `assess_context` | The material of `adaptrace assess --format json`, plus the full text of the targets and dependents and the judgment steps (`instructions`). The agent makes the judgment and creates draft updates with `propose_update` |
-| `board` | Same as `adaptrace board --format json` |
+| `board` | Same as `adaptrace board --format json`. Takes `done` (the finished `state` values) |
 | `sync_plan` | The plan of `adaptrace sync --format json`. Does not write. Returns an error when the Backlog.md directory does not exist |
 | `propose_document` | A draft of a new document. Takes `path`, `type`, `title`, other keys (`frontmatter`), the body, and `by` (the actor for the `by` of `created`, `modified` and `generated`) |
 | `propose_update` | A draft change to an existing document. Takes `set` (set keys), `unset` (delete keys), `body` (replace the body) and `by`. Rewrites only the lines of the given keys. With `review: true`, it drafts a record of a review that needed no change, setting `verified` to the current datetime. It also sets the SHA-256 of the `resource` and `sources` files to their current values. For a draft that changes content, `resources: true` does the same. Only `set` and `unset` of `review_requested`, and `body`, may go with `review: true`. `review_requested` is used to remove the requests the review settles ([ADR-067](../../.adaptrace/decisions/adr-067-review-request-removal.md)). `body` is for a wording fix that does not change the meaning: it replaces the body and leaves `generated` as it is ([ADR-063](../../.adaptrace/decisions/adr-063-semantics.md), [ADR-068](../../.adaptrace/decisions/adr-068-dates-and-wording-review.md)). `review: true`, and an edit that removes review requests, are refused when the document is older than a dependency, other than the `because` documents of its requests, the dependencies the edit removes, and the dependencies given in `ack` ("Checks before writing `verified`" above, [ADR-072](../../.adaptrace/decisions/adr-072-link-and-settle.md)). For a document with a (readable) request without a hash, an edit that removes only some requests is refused: every request is removed together (as `settle`). An empty body is refused, since it would erase the document. A frontmatter at the start of the body is dropped. With `set`, pass the requests to keep: only entries there now, each once. The same holds for a change without `review: true`: `review_requested` can only lose entries. Entries that cannot be read stay with `set`; `unset` is refused while there are any, asking to fix them by hand first. A change that removes requests without `review: true` is accepted only when it also changes the content (the body, `title`, the dependency keys, `sources`). A change of only `state`, for example, is refused too, since it is no review record |

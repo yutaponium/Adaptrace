@@ -450,7 +450,7 @@ adaptrace settle tasks/sender.md --changed --by human:sato                      
 
 `state` が完了の値の文書は、終わった作業です（[ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)）。終わったTask、閉じたRisk、実装済みの変更要求などです。依存先が変わると作業の再開が要る場合があるので、対象から外さずに示します。ただし、ほかの文書の後に「Done」の見出しを付けて分けて示します。JSONでは `done` が `true` です。`status: draft` の文書は、承認されていないので、`state` が完了の値でも完了として示しません。最終更新が分からない文書は、完了かどうかを分けずに名前だけを示します。
 
-- 完了の値の既定は `done`、`closed`、`implemented` です。大文字と小文字、前後の空白は区別しません。`coverage` の既定と同じです
+- 完了の値の既定は `done`、`closed`、`implemented` です。大文字と小文字、前後の空白は区別しません。`coverage` の既定と同じです。Taskでは、Backlog.mdの `config.yml` に `statuses` があれば、最後の値を加え、それより前の値を既定から除きます（「概念とコマンドの対応表」、[ADR-073](../../.adaptrace/decisions/adr-073-finished-states.md)）
 - `--done <値,...>` で変えられます。カンマ区切りで複数の値を指定でき、既定を置き換えます。MCPの `stale` では `done` です
 
 ### 見直しの依頼
@@ -588,7 +588,7 @@ sources:
 `type: Task` の文書を `state` ごとの列に並べます。`--format` は `text`（既定）、`markdown`、`json` です。
 
 - 列の順は、次のとおりです。Backlog.mdの `config.yml` があれば、`statuses` の順です。なければ `to_do`、`in_progress`、`done`、そのほかの `state`（名前順）、`state` なしの順です
-- 終わっていないTaskを `depends_on` で待っている場合や、終わっていないTaskから `blocks` されている場合は、「waiting for」として示します。「終わった」は、`statuses` の最後の値（なければ `done`）です
+- 終わっていないTaskを `depends_on` で待っている場合や、終わっていないTaskから `blocks` されている場合は、「waiting for」として示します。「終わった」は、`state` が完了の値で、`status: draft` でないことです。完了の値は `stale` と同じで、`--done` で変えられます（「概念とコマンドの対応表」、[ADR-073](../../.adaptrace/decisions/adr-073-finished-states.md)）
 - `status: deprecated` のTaskは表示しません。中止したTaskとして扱い、待ちの相手にもしません。中止したTaskに依存しているTaskは、待っていると示しません。廃止していない文書から中止したTaskへの依存関係（`depends_on` など）は、`health` が `deprecated-target` として示します。中止したTask自身に書いた `blocks` は、どのコマンドも示しません
 - `--format markdown` では、パスをコード（`` `tasks/a.md` ``）で示します。バンドルからの相対リンクは、Issueなどに貼ると切れるためです。`--link-base <URL>` を付けると、表示名を `<URL>` とパスをつないだリンクにします（例：`--link-base https://github.com/<owner>/<repo>/blob/main/.adaptrace/`）
 
@@ -676,10 +676,10 @@ LLMの答えの形：
 - 示すもの
   - 文書ごとの型、`state`、`owner`、`due`、どこから届くか
   - 型ごとの数と、Taskの `state` ごとの数
-  - 作り直しになるTask：`state` が「終わった」値（Backlog.mdの `statuses` の最後、なければ `done`）のもの
+  - 作り直しになるTask：終わったTask
   - 関わる人：`owner` の一覧（`owner` はリストでも構いません）
-  - 期日に響くMilestone：届いたTaskが `blocks` しているか、届いたTaskに `depends_on` しているMilestoneと、その `due`。`state` が「終わった」値のMilestoneは除きます
-- 「終わった」値は、`--backlog`（既定は `backlog`）にあるBacklog.mdの `config.yml` から取ります
+  - 期日に響くMilestone：届いたTaskが `blocks` しているか、届いたTaskに `depends_on` しているMilestoneと、その `due`。終わったMilestoneは除きます
+- 「終わった」は `board` と同じです。`--done` で完了の値を変えられます。Backlog.mdの `config.yml` は、`--backlog`（既定は `backlog`）から読みます
 - `--format` は `text`（既定）、`markdown`、`json` です。`markdown` での文書の示し方は `board` と同じで、`--link-base` でリンクにします
 - `--order review` で、更新と見直しの順番に並べます。考え方は `impact` と同じです。起点もステップに含めます。起点が別の起点から届く場合は、その起点の後になります。`text` と `markdown` では、ステップを示します
 
@@ -780,7 +780,7 @@ LLMの答えの形：
 
 - 要件は、`type: Requirement` の文書です。`--type` で別の型にできます。`Task` と `Milestone` は作業なので、要件の型にはできません。`status: deprecated` の要件と、`deprecated` の満たす文書は含めません
 - 満たす文書が終わったかは、型で決めます。JSONでは `done` です
-  - Task：`state` が完了の値なら、終わったとみなします。既定は `done`、`closed`、`implemented` で、`stale` と同じです（[ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)）。値は `--done` で変えられます。カンマ区切りで複数の値を指定できます。大文字と小文字は区別しません
+  - Task：`state` が完了の値なら、終わったとみなします。既定は `done`、`closed`、`implemented` で、`stale` と同じです（[ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)）。値は `--done` で変えられます。カンマ区切りで複数の値を指定できます。大文字と小文字は区別しません。Backlog.mdの `config.yml` の扱いも `stale` と同じです（[ADR-073](../../.adaptrace/decisions/adr-073-finished-states.md)）
   - 要件の型の文書：その要件が `covered` なら、終わったとみなします。JSONの `status` に、その要件の状況を示します
   - Milestone：Taskと同じく、`state` が完了の値なら終わったとみなします。マイルストーンの範囲の作業から判断はしません。リリースが終わったら、Milestoneの `state` を終わった値にしてください
   - それ以外（Decisionなど）：あれば満たしているとみなします。`state` は見ません。却下した判断などは、`status: deprecated` にするか、`satisfies` を外してください。`done` は `null` です
@@ -792,6 +792,7 @@ LLMの答えの形：
   - 示す要件は、範囲の要件と、範囲のTaskとMilestoneが `satisfies` で満たす要件です。マイルストーン自身が満たす要件も含みます
   - マイルストーンが待っている要件（範囲の要件）は、満たす文書をすべて数えます。その要件を、どのリリースの作業かにかかわらず、すべて終える必要があるためです。範囲の作業が満たすので示す要件は、範囲のTaskとMilestone（マイルストーン自身を含む）だけを数えます。それ以外のTaskとMilestoneは、別のリリースの作業とみなし、数えません。JSONの `counted` は、その要件に対して数えたかどうかです。示す要件は、範囲の中の作業だけで状況を決めます。示さない要件が、示す要件を満たしている場合は、その要件の作業をすべて数えて、`covered` かどうかを決めます
 - `--milestone` のときは、範囲の文書を近い順に示します（JSONでは `scope`）。担当者（`owner`）と期日（`due`）を示します。終わっていないTaskかMilestoneの期日がマイルストーンの `due` より後なら、`late` が `true` です。`done` を持つのはTaskとMilestoneです。`text` と `markdown` では、TaskとMilestoneを示します
+- JSONの最上位の `done` はMilestoneの完了の値、`doneTasks` はTaskの完了の値です。Backlog.mdの `config.yml` で、2つが違うことがあります（[ADR-073](../../.adaptrace/decisions/adr-073-finished-states.md)）
 - `--format` は `text`（既定）、`markdown`、`json` です。`markdown` での文書の示し方は `board` と同じで、`--link-base` でリンクにします
 
 ## 協議の会議の準備（`adaptrace meeting <変更要求>...`）
@@ -873,7 +874,13 @@ adaptrace supersede decisions/adr-0001-sendgrid.md decisions/adr-0002-ses.md
 
 ## 概念とコマンドの対応表
 
-ADR-063で統一した意味を、コマンドごとにまとめます。完了の値の既定は `done`、`closed`、`implemented` です。大文字・小文字と前後の空白は区別しません。`stale` と `coverage` では、`--done`（MCPでは `done`）で置き換えられます。
+ADR-063で統一した意味を、コマンドごとにまとめます。完了の値は、`stale`、`coverage`、`board`、`estimate` で同じ規則で決めます（ADR-073）。
+
+- 既定は `done`、`closed`、`implemented` です。`--done`（MCPでは `done`）で置き換えられます
+- Taskでは、Backlog.mdの `config.yml` に `statuses` があれば、最後の値を `sync` と同じ規則で変換して加えます（`In Review` なら `in_review`）。`--done` を渡しても加えます。それより前の値は、既定から除きます。Backlog.mdのステータスはTaskのものなので、ほかの型には使いません。最後の値が記号だけで、変換すると空になるときは、Backlog.mdのステータスを使いません
+- `config.yml` は `--backlog`（既定は `backlog`）から読みます。今のディレクトリから見たパスで、`board`、`estimate`、`sync` と同じです。`stale` と `coverage` は、読めなければ警告して、Backlog.mdの値を使わずに続けます。`--backlog` に指定したパスがディレクトリでないときは、4つのコマンドで警告します
+- 大文字・小文字と前後の空白は区別しません
+
 表の各行は、`tests/concepts.test.ts` が `tests/fixtures/concepts/` のバンドルで確認します。行を追加・削除するときは、テストも同じように変えてください。
 
 ### 値がないこと（明示の `null`）
@@ -907,14 +914,14 @@ ADR-063で統一した意味を、コマンドごとにまとめます。完了�
 
 ### 完了（`state`）
 
-`stale` と `coverage` は、`status: draft` の文書を、`state` が完了の値でも完了にしません。`board` と `estimate` は、まだ完了の値の既定を使いません。
+`status: draft` の文書は、`state` が完了の値でも完了にしません。
 
 | コマンド | 動作 |
 |---|---|
 | `stale` | 示しますが、`done` で分けます |
 | `coverage` | 要件を満たすTaskとMilestoneがすべて完了していれば、その要件を `covered` にします |
-| `board` | `state` が「終わった」値のTaskを、待つ相手にしません。「終わった」値は、Backlog.mdで `statuses` の最後にある値を、`sync` と同じ規則で変換した値です（`In Review` なら `in_review`）。`config.yml` に `statuses` がなければ `done` です。`state` はそのまま比べ、`status: draft` も区別しません |
-| `estimate` | `state` が「終わった」値のTaskを、`reopens` で示します。`state` が「終わった」値のMilestoneは、期日に響くものに示しません。「終わった」値は `board` と同じです |
+| `board` | 完了したTaskを、待つ相手にしません |
+| `estimate` | 完了したTaskを、`reopens` で示します。完了したMilestoneは、期日に響くものに示しません |
 | `conflicts` | 完了の既定ではなく、決着した値の一覧（`--settled`）を使います |
 | `list` | `--state` は、値をそのまま比べます |
 
@@ -957,10 +964,10 @@ stdioのMCPサーバーとして起動します（[ADR-012](../../.adaptrace/dec
 | `coverage` | `adaptrace coverage --format json` と同じ。`milestone`、`types`（要件の型）、`done`（終わったTaskとMilestoneの `state` の値）を受け取る |
 | `meeting_context` | `meeting` の材料（参加者、変更要求、重なり、ベースライン）と、議題・招集の文案・`Meeting` の下書きを作る手順（`instructions`）。`requests` と `audience` を受け取る。顧客向けでは、社内の検討の詳細を返さない |
 | `conflicts_context` | `conflicts` の内容に、組ごとに読む文書のパス（`materials`）、パスごとの全文（`texts`、1回ずつ）、判定の手順（`instructions`）を加えたもの。判定はエージェントが行う |
-| `estimate_context` | `estimate --format json` の内容に、変更要求の全文（`requestContent`）、届く文書の全文（`contents`）、見積もりの手順を加えたもの。`documents`（起点）と `request` を受け取る |
+| `estimate_context` | `estimate --format json` の内容に、変更要求の全文（`requestContent`）、届く文書の全文（`contents`）、見積もりの手順を加えたもの。`documents`（起点）、`request`、`done`（完了の `state` の値）を受け取る |
 | `extract_context` | 議事録の全文、既存の文書の一覧、下書きの手順（`instructions`）。下書きは、エージェントが `propose_document` で作る |
 | `assess_context` | `adaptrace assess --format json` の材料に、依存先と依存元の全文と、判定の手順（`instructions`）を加えたもの。判定はエージェントが行い、更新案は `propose_update` で作る |
-| `board` | `adaptrace board --format json` と同じ |
+| `board` | `adaptrace board --format json` と同じ。`done`（完了の `state` の値）を受け取る |
 | `sync_plan` | `adaptrace sync --format json` の計画。書き込まない。Backlog.mdのディレクトリがなければ、エラーを返す |
 | `propose_document` | 新しい文書の案。`path`、`type`、`title`、ほかのキー（`frontmatter`）、本文、`by`（`created`、`modified`、`generated` の `by` にするactor）を受け取る |
 | `propose_update` | 既存の文書の変更案。`set`（キーを設定）、`unset`（キーを削除）、`body`（本文を置き換え）、`by` を受け取る。指定したキーの行だけを書き換える。`review: true` を指定すると、見直して変更が要らなかった記録として、`verified` を今の日時にする案を作る。このとき、`resource` と `sources` のファイルのSHA-256も今の値にする。内容を変える案では、`resources: true` で同じようにする。`review: true` と一緒に指定できるのは、`review_requested` の `set` と `unset` と、`body` だけである。`review_requested` は、見直しで済ませる依頼を削除するのに使う（[ADR-067](../../.adaptrace/decisions/adr-067-review-request-removal.md)）。`body` は、意味を変えない言い回しの修正に使う。本文を置き換え、`generated` は変えない（[ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)、[ADR-068](../../.adaptrace/decisions/adr-068-dates-and-wording-review.md)）。`review: true` と、依頼を削除する変更は、文書が依存先より古いときは断る。依頼の `because` の文書、変更で外す依存先、`ack` に渡した依存先は除く（上の「`verified` を書く前の確認」、[ADR-072](../../.adaptrace/decisions/adr-072-link-and-settle.md)）。ハッシュのない依頼（読めるもの）がある文書では、依頼の一部だけを削除する変更を断る。すべてをまとめて削除する（`settle` と同じ）。空の本文は、文書を消すので断る。本文の先頭のフロントマターは取り除く。`set` では残す依頼を渡す。今ある項目だけを、1件ずつ渡せる。`review: true` を付けない変更でも同じで、`review_requested` は削除しかできない。読めない項目は、`set` では残す。読めない項目があるときの `unset` は、先に手で修正するよう示して断る。`review: true` を付けずに依頼を削除する変更は、内容（本文、`title`、依存関係のキー、`sources`）も変えるときだけ受け付ける。`state` だけを変える場合なども、見直しの記録にならないので断る |

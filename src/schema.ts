@@ -161,6 +161,23 @@ export function writtenNullKeys(lines: readonly string[]): Set<string> {
 // take another list with --done.
 export const DONE_STATES = ["done", "closed", "implemented"];
 
+// The finished state values, for Tasks and for other types: the Backlog.md
+// statuses are Task statuses, so they change the Task list only (ADR-073).
+export interface FinishedStates {
+  all: readonly string[];
+  tasks: readonly string[];
+}
+
+// The finished values for a document of the given type.
+export function statesFor(
+  type: unknown,
+  done: readonly string[] | FinishedStates,
+): readonly string[] {
+  if (Array.isArray(done)) return done;
+  const f = done as FinishedStates;
+  return type === "Task" ? f.tasks : f.all;
+}
+
 export function isDoneState(
   value: unknown,
   done: readonly string[] = DONE_STATES,
