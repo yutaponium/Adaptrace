@@ -581,7 +581,7 @@ The exit code is 1 if there is a conflict, a missing task, an unmapped `state`, 
 Arranges `type: Task` documents in columns by `state`. `--format` is `text` (default), `markdown` or `json`.
 
 - The column order is as follows. If a Backlog.md `config.yml` exists, it is the order of `statuses`. Otherwise it is `to_do`, `in_progress`, `done`, other `state` values (by name), then no `state`
-- A Task that waits with `depends_on` for an unfinished Task, or is blocked by an unfinished Task with `blocks`, is shown as "waiting for". "Finished" means a `state` that is a finished value (`done`, `closed`, `implemented`), plus the last value of `statuses` when a Backlog.md `config.yml` lists them, compared without case or surrounding spaces. A `status: draft` Task is not approved, so it is not finished. `--done` replaces the finished values (ADR-063)
+- A Task that waits with `depends_on` for an unfinished Task, or is blocked by an unfinished Task with `blocks`, is shown as "waiting for". "Finished" is the last value of `statuses` (`done` if there is none)
 - Tasks with `status: deprecated` are not shown. They are treated as cancelled Tasks and are not something to wait for. A Task that depends on a cancelled Task is not shown as waiting. A dependency (`depends_on` and so on) from a non-deprecated document to a cancelled Task is reported by `health` as `deprecated-target`. A `blocks` written in the cancelled Task itself is reported by no command
 - With `--format markdown`, paths are shown as code (`` `tasks/a.md` ``). Links relative to the bundle break when pasted into an Issue or similar. With `--link-base <URL>`, the display name becomes a link to `<URL>` joined with the path (for example, `--link-base https://github.com/<owner>/<repo>/blob/main/.adaptrace/`)
 
@@ -669,10 +669,10 @@ Given the starting documents of a change (the requirements to change, for exampl
 - What it shows
   - Per document: type, `state`, `owner`, `due`, and where it is reached from
   - Counts per type, and counts of Tasks per `state`
-  - Tasks to redo: those whose `state` is a "finished" value
+  - Tasks to redo: those whose `state` is a "finished" value (the last of Backlog.md `statuses`, or `done` if there is none)
   - People involved: the list of `owner` values (`owner` may be a list)
   - Milestones whose due date is affected: Milestones that a reached Task `blocks`, or that `depends_on` a reached Task, with their `due`. Milestones whose `state` is a "finished" value are excluded
-- The "finished" values are the finished defaults (`done`, `closed`, `implemented`), plus the last of `statuses` when the Backlog.md `config.yml` in `--backlog` (default `backlog`) lists them. They are compared without case or surrounding spaces. A `status: draft` document is not finished. `--done` replaces the finished values (ADR-063)
+- The "finished" value comes from the Backlog.md `config.yml` in `--backlog` (default `backlog`)
 - `--format` is `text` (default), `markdown` or `json`. In `markdown`, documents are shown as in `board`, and `--link-base` makes them links
 - `--order review` orders them for update and review. The idea is the same as in `impact`. Starting documents are included in the steps. A starting document reached from another starting document comes after it. `text` and `markdown` show the steps
 
@@ -866,7 +866,7 @@ The exit code is 1 when the bundle would have errors or a file could not be writ
 
 ## Concepts and commands
 
-What each command does with the meanings ADR-063 unified. The default finished values are `done`, `closed` and `implemented`, compared without case or surrounding spaces. `stale`, `coverage`, `board` and `estimate` take others with `--done` (`done` in MCP).
+What each command does with the meanings ADR-063 unified. The default finished values are `done`, `closed` and `implemented`, compared without case or surrounding spaces. `stale` and `coverage` take others with `--done` (`done` in MCP).
 `tests/concepts.test.ts` checks each row of the tables on the bundle in `tests/fixtures/concepts/`. When you add or remove a row, change the test the same way.
 
 ### No value (an explicit `null`)
@@ -900,14 +900,14 @@ What each command does with the meanings ADR-063 unified. The default finished v
 
 ### Finished (`state`)
 
-A `status: draft` document is not finished, whatever its `state`.
+`stale` and `coverage` do not take a `status: draft` document as finished, whatever its `state`. `board` and `estimate` do not use the finished defaults yet.
 
 | Command | Behavior |
 |---|---|
 | `stale` | Shows it, set apart with `done` |
 | `coverage` | A requirement satisfied by a finished Task or Milestone is `covered` |
-| `board` | Nothing waits for a finished Task. The last of Backlog.md `statuses` is finished too |
-| `estimate` | Shows a finished Task with `reopens`; a finished Milestone is not at risk. The last of Backlog.md `statuses` is finished too |
+| `board` | Nothing waits for a Task whose `state` is the "finished" value: the last of Backlog.md `statuses`, or `done` when no `config.yml` lists them. The value is compared as written, and `status: draft` makes no difference |
+| `estimate` | Shows a Task whose `state` is the "finished" value with `reopens`; a Milestone whose `state` is that value is not at risk. The "finished" value is the same as in `board` |
 | `conflicts` | Uses its list of settled values (`--settled`), not the finished defaults |
 | `list` | `--state` compares the value as written |
 

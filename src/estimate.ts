@@ -6,7 +6,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
-import { isFinished, waitPairs } from "./board";
+import { waitPairs } from "./board";
 import type { Bundle } from "./bundle";
 import type { EdgeKind, Graph } from "./graph";
 import { impact, reviewSteps } from "./impact";
@@ -17,7 +17,6 @@ import {
   parseAnswer,
   runCommand,
 } from "./llm";
-import { DONE_STATES } from "./schema";
 
 export interface EstimateItem {
   path: string;
@@ -35,7 +34,7 @@ export interface EstimateItem {
   // (see reviewSteps). Starting documents are 1 unless another one reaches
   // them.
   step: number;
-  // A finished Task (a done state, not a draft): the change reopens it.
+  // A Task whose state is the finished one: the change reopens it.
   reopens: boolean;
 }
 
@@ -74,18 +73,17 @@ function text(value: unknown): string | null {
   return null;
 }
 
-// What changing `targets` reaches. `done` lists the states that mean
-// finished (the defaults or --done, plus the last Backlog.md status); a
-// status: draft document is not finished whatever its state (ADR-063). Deprecated documents are left
+// What changing `targets` reaches. `done` is the state that means finished
+// (the last Backlog.md status, or "done"). Deprecated documents are left
 // out, also as starting documents. Update dates play no part, so git is not
 // read.
 export function estimate(
   bundle: Bundle,
   graph: Graph,
   targets: string[],
-  options: { request?: string | null; done?: readonly string[] } = {},
+  options: { request?: string | null; done?: string } = {},
 ): EstimateReport {
-  const done = options.done ?? DONE_STATES;
+  const done = options.done ?? "done";
   const found = new Map<string, EstimateItem>();
   const item = (
     path: string,
@@ -104,7 +102,7 @@ export function estimate(
       depth,
       via,
       step: 0,
-      reopens: fm.type === "Task" && isFinished(fm, done),
+      reopens: fm.type === "Task" && state === done,
     };
   };
   const deprecated = (p: string) =>
@@ -143,7 +141,7 @@ export function estimate(
     if (!affectedTasks.has(waitee)) continue;
     const fm = bundle.concepts.get(waiter)?.frontmatter;
     if (fm?.type !== "Milestone" || fm.status === "deprecated") continue;
-    if (isFinished(fm, done)) continue;
+    if (text(fm.state) === done) continue;
     const m = milestones.get(waiter) ?? {
       path: waiter,
       title: text(fm.title) ?? waiter,

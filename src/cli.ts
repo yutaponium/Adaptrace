@@ -236,8 +236,7 @@ Options:
                       track is a resource, written by hand)
   --body-file <file>  new: the body ('-' reads stdin; default a heading with the title)
   --milestone <doc>   coverage: only the requirements and work in the scope of this Milestone
-  --done <states>     coverage, stale, board, estimate: comma-separated state values that
-                      mean done, in any case (board and estimate add the last Backlog.md status)
+  --done <states>     coverage, stale: comma-separated state values that mean done, in any case
                       (default done,closed,implemented)
   --state <state>     list: only documents in this state
   --status <status>   list: only documents with this status (draft | stable | deprecated)
@@ -624,13 +623,9 @@ export async function run(args: string[]): Promise<number> {
     if (
       command !== "coverage" &&
       command !== "stale" &&
-      command !== "board" &&
-      command !== "estimate" &&
       values.done !== undefined
     ) {
-      throw new UsageError(
-        "--done is only for coverage, stale, board and estimate",
-      );
+      throw new UsageError("--done is only for coverage and stale");
     }
     if (
       command !== "list" &&
@@ -879,7 +874,7 @@ export async function run(args: string[]): Promise<number> {
         : undefined;
       const report = estimate(bundle, buildGraph(bundle), targets, {
         request,
-        done: doneState(config, doneStates(values.done)),
+        done: doneState(config),
       });
       if (order === "review") report.items = byReviewOrder(report.items);
       const llm = llmCommand(values.llm);
@@ -1139,12 +1134,7 @@ export async function run(args: string[]): Promise<number> {
       const config = (await isDirectory(backlogDir))
         ? await loadBacklogConfig(backlogDir)
         : undefined;
-      const columns = board(
-        bundle,
-        buildGraph(bundle),
-        config,
-        doneStates(values.done),
-      );
+      const columns = board(bundle, buildGraph(bundle), config);
       console.log(
         format === "json"
           ? JSON.stringify({ columns }, null, 2)

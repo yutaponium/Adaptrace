@@ -361,17 +361,10 @@ export function createServer(options: McpOptions): McpServer {
             "The documents the change starts from; without them, the request's changes",
           ),
         request: z.string().optional().describe("The change request document"),
-        done: z
-          .array(z.string().trim().min(1))
-          .min(1)
-          .optional()
-          .describe(
-            `state values that mean a Task or a Milestone is finished, in any case (default ${DONE_STATES.join(", ")}, plus the last Backlog.md status); a status: draft one is not finished`,
-          ),
       },
       annotations: READ_ONLY,
     },
-    async ({ documents, request, done }) => {
+    async ({ documents, request }) => {
       const bundle = await open();
       const targets: string[] = [];
       for (const d of documents ?? []) {
@@ -394,7 +387,7 @@ export function createServer(options: McpOptions): McpServer {
       const config = await loadBacklogConfig(options.backlog);
       const report = estimate(bundle, buildGraph(bundle), targets, {
         request: req,
-        done: doneState(config, done),
+        done: doneState(config),
       });
       const ctx = await estimateContext(bundle, report);
       return json({
@@ -607,24 +600,13 @@ export function createServer(options: McpOptions): McpServer {
     {
       title: "Task board",
       description:
-        "Tasks grouped by state, with the unfinished tasks each one waits for. A task is finished when it is not status: draft and its state is one of the done values (default or given), or the last status listed in the Backlog.md config.yml, which is added even when done is given.",
-      inputSchema: {
-        done: z
-          .array(z.string().trim().min(1))
-          .min(1)
-          .optional()
-          .describe(
-            `state values that mean done, in any case (default ${DONE_STATES.join(", ")})`,
-          ),
-      },
+        "Tasks grouped by state, with the unfinished tasks each one waits for.",
       annotations: READ_ONLY,
     },
-    async ({ done }) => {
+    async () => {
       const bundle = await open();
       const config = await loadBacklogConfig(options.backlog);
-      return json({
-        columns: board(bundle, buildGraph(bundle), config, done),
-      });
+      return json({ columns: board(bundle, buildGraph(bundle), config) });
     },
   );
 

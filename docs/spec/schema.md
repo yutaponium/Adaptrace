@@ -588,7 +588,7 @@ sources:
 `type: Task` の文書を `state` ごとの列に並べます。`--format` は `text`（既定）、`markdown`、`json` です。
 
 - 列の順は、次のとおりです。Backlog.mdの `config.yml` があれば、`statuses` の順です。なければ `to_do`、`in_progress`、`done`、そのほかの `state`（名前順）、`state` なしの順です
-- 終わっていないTaskを `depends_on` で待っている場合や、終わっていないTaskから `blocks` されている場合は、「waiting for」として示します。「終わった」は、`state` が完了の値（`done`、`closed`、`implemented`）のものです。Backlog.mdの `config.yml` に `statuses` があれば、その最後の値も加えます。大文字・小文字と前後の空白は区別しません。`status: draft` のTaskは、未承認なので終わったとみなしません。完了の値は `--done` で置き換えられます（ADR-063）
+- 終わっていないTaskを `depends_on` で待っている場合や、終わっていないTaskから `blocks` されている場合は、「waiting for」として示します。「終わった」は、`statuses` の最後の値（なければ `done`）です
 - `status: deprecated` のTaskは表示しません。中止したTaskとして扱い、待ちの相手にもしません。中止したTaskに依存しているTaskは、待っていると示しません。廃止していない文書から中止したTaskへの依存関係（`depends_on` など）は、`health` が `deprecated-target` として示します。中止したTask自身に書いた `blocks` は、どのコマンドも示しません
 - `--format markdown` では、パスをコード（`` `tasks/a.md` ``）で示します。バンドルからの相対リンクは、Issueなどに貼ると切れるためです。`--link-base <URL>` を付けると、表示名を `<URL>` とパスをつないだリンクにします（例：`--link-base https://github.com/<owner>/<repo>/blob/main/.adaptrace/`）
 
@@ -676,10 +676,10 @@ LLMの答えの形：
 - 示すもの
   - 文書ごとの型、`state`、`owner`、`due`、どこから届くか
   - 型ごとの数と、Taskの `state` ごとの数
-  - 作り直しになるTask：`state` が「終わった」値のもの
+  - 作り直しになるTask：`state` が「終わった」値（Backlog.mdの `statuses` の最後、なければ `done`）のもの
   - 関わる人：`owner` の一覧（`owner` はリストでも構いません）
   - 期日に響くMilestone：届いたTaskが `blocks` しているか、届いたTaskに `depends_on` しているMilestoneと、その `due`。`state` が「終わった」値のMilestoneは除きます
-- 「終わった」値は、完了の値（`done`、`closed`、`implemented`）です。`--backlog`（既定は `backlog`）にあるBacklog.mdの `config.yml` に `statuses` があれば、その最後の値も加えます。大文字・小文字と前後の空白は区別しません。`status: draft` の文書は、終わったとみなしません。完了の値は `--done` で置き換えられます（ADR-063）
+- 「終わった」値は、`--backlog`（既定は `backlog`）にあるBacklog.mdの `config.yml` から取ります
 - `--format` は `text`（既定）、`markdown`、`json` です。`markdown` での文書の示し方は `board` と同じで、`--link-base` でリンクにします
 - `--order review` で、更新と見直しの順番に並べます。考え方は `impact` と同じです。起点もステップに含めます。起点が別の起点から届く場合は、その起点の後になります。`text` と `markdown` では、ステップを示します
 
@@ -873,7 +873,7 @@ adaptrace supersede decisions/adr-0001-sendgrid.md decisions/adr-0002-ses.md
 
 ## 概念とコマンドの対応表
 
-ADR-063で統一した意味を、コマンドごとにまとめます。完了の値の既定は `done`、`closed`、`implemented` です。大文字・小文字と前後の空白は区別しません。`stale`、`coverage`、`board`、`estimate` では、`--done`（MCPでは `done`）で置き換えられます。
+ADR-063で統一した意味を、コマンドごとにまとめます。完了の値の既定は `done`、`closed`、`implemented` です。大文字・小文字と前後の空白は区別しません。`stale` と `coverage` では、`--done`（MCPでは `done`）で置き換えられます。
 表の各行は、`tests/concepts.test.ts` が `tests/fixtures/concepts/` のバンドルで確認します。行を追加・削除するときは、テストも同じように変えてください。
 
 ### 値がないこと（明示の `null`）
@@ -907,14 +907,14 @@ ADR-063で統一した意味を、コマンドごとにまとめます。完了�
 
 ### 完了（`state`）
 
-`status: draft` の文書は、`state` が完了の値でも完了にしません。
+`stale` と `coverage` は、`status: draft` の文書を、`state` が完了の値でも完了にしません。`board` と `estimate` は、まだ完了の値の既定を使いません。
 
 | コマンド | 動作 |
 |---|---|
 | `stale` | 示しますが、`done` で分けます |
 | `coverage` | 完了したTaskとMilestoneが満たす要件を、`covered` にします |
-| `board` | 完了したTaskを、待つ相手にしません。Backlog.mdで `statuses` の最後にある値も、完了とみなします |
-| `estimate` | 完了したTaskを、`reopens` で示します。完了したMilestoneは、期日に響くものに示しません。Backlog.mdで `statuses` の最後にある値も、完了とみなします |
+| `board` | `state` が「終わった」値のTaskを、待つ相手にしません。「終わった」値は、Backlog.mdで `statuses` の最後にある値です。`config.yml` に `statuses` がなければ `done` です。値はそのまま比べ、`status: draft` も区別しません |
+| `estimate` | `state` が「終わった」値のTaskを、`reopens` で示します。`state` が「終わった」値のMilestoneは、期日に響くものに示しません。「終わった」値は `board` と同じです |
 | `conflicts` | 完了の既定ではなく、決着した値の一覧（`--settled`）を使います |
 | `list` | `--state` は、値をそのまま比べます |
 
