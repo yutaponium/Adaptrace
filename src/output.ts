@@ -1618,7 +1618,7 @@ export function linkChangeToJson(result: LinkChangeResult) {
     path: c.path,
     record: c.record,
     ...("added" in c
-      ? { added: c.added, removed: c.removed }
+      ? { added: c.added, removed: c.removed, dropped: c.dropped }
       : { settled: c.settled, kept: c.kept }),
     written: result.written,
     diff: result.diff,
@@ -1644,6 +1644,11 @@ export function formatLinkChange(
   if ("added" in c) {
     for (const a of c.added) lines.push(`  added    ${a.key}: ${a.to}`);
     for (const r of c.removed) lines.push(`  removed  ${r.key}: ${r.from}`);
+    for (const d of c.dropped) {
+      lines.push(
+        `  settled  the review request because of ${d} (removed with it)`,
+      );
+    }
     if (c.record === "review_requested") {
       lines.push(
         "",

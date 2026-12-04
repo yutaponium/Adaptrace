@@ -38,6 +38,8 @@ export interface LinkChange {
   text: string;
   added: { key: string; to: string }[];
   removed: { key: string; from: string }[];
+  // Review requests removed with their dependency, by their because.
+  dropped: string[];
   // What was written for it: a review request for each new dependency, a
   // review (verified), or, for a draft, generated.
   record: "review_requested" | "verified" | "generated";
@@ -103,11 +105,21 @@ export function ackedDocuments(
   return out;
 }
 
-// How a dependency value is written, as a path from the bundle root, for
-// a target that no longer exists.
+// How a dependency value is written, as a path from the bundle root
+// without .md, for a target that no longer exists.
 function writtenAs(value: string, from: string): string | null {
   const resolved = resolvePath(value, from);
-  return resolved === null ? null : posix.normalize(resolved);
+  return resolved === null
+    ? null
+    : posix.normalize(resolved).replace(/\.md$/, "");
+}
+
+// An option's value as writtenAs compares it.
+function givenAs(value: string): string {
+  return posix
+    .normalize(value.trim().replace(/^\/+/, ""))
+    .replace(/#.*$/, "")
+    .replace(/\.md$/, "");
 }
 
 function errorsIn(bundle: Bundle, path: string): boolean {
@@ -169,7 +181,7 @@ export function planLink(
     const list = listOf(key);
     if ("error" in list) return list;
     const to = namedDocument(bundle, value);
-    const want = posix.normalize(value.trim().replace(/^\/+/, ""));
+    const want = givenAs(value);
     // A target that no longer exists is matched by how it is written.
     // Every entry that names it: one written twice is removed whole.
     const matches = (v: string) =>
@@ -201,7 +213,10 @@ export function planLink(
   // Removed and added back under the same key: nothing changes.
   if (
     added.some((a) =>
-      removed.some((r) => r.key === a.key && gone.has(a.to.slice(1))),
+      removed.some(
+        (r) =>
+          r.key === a.key && target(bundle, r.from, path) === a.to.slice(1),
+      ),
     )
   ) {
     return {
@@ -222,8 +237,42 @@ export function planLink(
       if (t !== null) gone.delete(t);
     }
   }
+  // Review requests for a dependency removed whole: nothing is left to
+  // review against it, so they go in the same write (ADR-072).
+  const requests = Array.isArray(fm.review_requested)
+    ? (fm.review_requested as unknown[])
+    : [];
+  const removedNames = new Set(
+    removed.map((r) => writtenAs(r.from, path)).filter((v) => v !== null),
+  );
+  const stillNamed = (b: string) =>
+    [...lists.values()].some((l) =>
+      l.some((v) => writtenAs(v, path) === writtenAs(b, path)),
+    );
+  const dropped = requests.filter((e) => {
+    const b =
+      e !== null && typeof e === "object"
+        ? (e as Record<string, unknown>).because
+        : undefined;
+    if (typeof b !== "string") return false;
+    const name = writtenAs(b, path);
+    return (
+      name !== null &&
+      removedNames.has(name) &&
+      !stillNamed(b) &&
+      reviewRequests({ frontmatter: { review_requested: [e] } }).length === 1
+    );
+  });
+  const droppedBecause = dropped.map(
+    (e) => (e as Record<string, unknown>).because as string,
+  );
   const set: Record<string, unknown> = {};
   const unset: string[] = [];
+  if (dropped.length > 0) {
+    const kept = requests.filter((e) => !dropped.includes(e));
+    if (kept.length === 0) unset.push("review_requested");
+    else set.review_requested = kept;
+  }
   for (const [key, list] of lists) {
     if (list.length === 0) {
       if (fm[key] !== undefined) unset.push(key);
@@ -298,7 +347,15 @@ export function planLink(
     if ("error" in plan) return plan;
     const [change] = plan.changes;
     if (change === undefined) return { error: `${path}: nothing to record` };
-    return { path, before, text: change.text, added, removed, record };
+    return {
+      path,
+      before,
+      text: change.text,
+      added,
+      removed,
+      dropped: droppedBecause,
+      record,
+    };
   }
   const parsed = parseDocument(before);
   if (!parsed.ok || parsed.frontmatter === null) {
@@ -335,6 +392,7 @@ export function planLink(
     text: withModified(text, timed),
     added,
     removed,
+    dropped: droppedBecause,
     record,
   };
 }
@@ -381,7 +439,7 @@ export function planSettle(
   for (const b of because) {
     // A document that no longer exists is matched by how it is written.
     const to = namedDocument(bundle, b);
-    const want = posix.normalize(b.trim().replace(/^\/+/, ""));
+    const want = givenAs(b);
     const hits = entries.map((e) => {
       const v = from(e);
       if (v === null) return false;

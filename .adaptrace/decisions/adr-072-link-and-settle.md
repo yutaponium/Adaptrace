@@ -9,8 +9,8 @@ depends_on:
   - /decisions/adr-067-review-request-removal.md
   - /decisions/adr-070-content-hash-split.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-04T01:54:53Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-04T02:10:28Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-04T02:10:28Z, sha256: { frontmatter: "v1:19dcded0caacc4fe5556c019be7e802f354782f06b48379377053a80916a6fd1", body: "v1:735f9c8346a58699cebe354a63a703c11501e4e99cab0507c551f31bf53f2152" } }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-04T02:15:11Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-04T02:15:11Z, sha256: { frontmatter: "v1:19dcded0caacc4fe5556c019be7e802f354782f06b48379377053a80916a6fd1", body: "v1:6c750c6d7c5fc2486587c6b8f76b96efe3c61536c48f6aa93d8aa8528c67e40a" } }
 ---
 
 # 依存関係を変える `link` と、見直しの依頼を済ませる `settle` をCLIに追加する
@@ -36,7 +36,8 @@ MCPの `propose_update` は、`review: true` と `unset: ["review_requested"]` �
 - 利用者がその場で「新しい依存先の下でも本文が成り立つ」と判断したときは、`--reviewed` を付ける。依頼を書かず、`verified` を書く
 - 依存関係を外すだけのときは、依頼を書かず、`verified` を書く。依存関係を外しても意味は変わらないためである（`docs/spec/schema.md` の「更新漏れの検出」）
 - `generated` は変えず、`modified` を更新する
-- 最新の記録の後に、記録なしで内容が変わっている文書では断る（`stale-generated`）。依頼のハッシュが、その変更を記録したことにしてしまうためである。先に `stamp` で記録する。最新の記録にハッシュがない文書は、`stamp --backfill` と同じくgitで確認する
+- 最新の記録の後に、記録なしで内容が変わっている文書では断る（`stale-generated`）。依頼のハッシュが、その変更を記録したことにしてしまうためである。先に `stamp` で記録する。依頼を書くときは、最新の記録にハッシュがない文書も断る。ハッシュがないと、それまでに記録なしの変更がないかを確かめられないためである。先に `stamp --backfill` か `stamp` を実行する
+- 外した依存先についての見直しの依頼は、同じ書き込みで削除する。見直す相手がなくなるためである
 - `status: draft` の文書では、依頼も `verified` も書かず、`generated` を書く。`status: draft` の文書は作成中で、依存関係の変更も作成の一部だからである。見直しは承認のときに行う
 
 ### `adaptrace settle`：見直しの依頼を済ませる
@@ -49,9 +50,10 @@ MCPの `propose_update` は、`review: true` と `unset: ["review_requested"]` �
 
 - `verified` を書くと、ほかの依存先が変わったことについての見直しも済んだことになる。`stale` の `older-than-dependency` が、すべて消えるためである
 - `link --reviewed`、`link` で依存関係を外すだけのとき、`settle`、`stamp --verified` は、残る `older-than-dependency` があれば断る。`settle --changed` も同じにする
-- 除くのは、その操作が扱う依存先である。`link` では追加した依存先、`settle` では削除する項目の `because` の文書である
+- 除くのは、その操作が扱う依存先である。`link` では追加した依存先と外した依存先、`settle` では削除する項目の `because` の文書である
 - 利用者がほかの依存先も確認したときは、`--ack <依存先>` で明示する
-- MCPの `propose_update` の `review: true` も、同じ確認をする。`ack` で明示できる
+- MCPの `propose_update` の `review: true` と、見直しの依頼を削除する変更も、同じ確認をする。`ack` で明示できる
+- `assess` は、`none` と `minor` の判定で、ほかの依存先が変わっていれば `verified` の更新案を作らず、理由を示す
 - `stamp --verified` の動作が変わるので、`CHANGELOG.md` に書く
 
 ### skillの決まり

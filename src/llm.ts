@@ -11,6 +11,7 @@ import { notBeforeLatest } from "./drift";
 import { addVerified, editFrontmatter, parseDocument } from "./frontmatter";
 import { textHashedStamp } from "./hash";
 import { type Proposal, proposal } from "./propose";
+import { hiddenDependencies } from "./stamp";
 import { contentChanged, withModified } from "./stamps";
 import { validate } from "./validate";
 
@@ -314,6 +315,21 @@ export async function assess(
     const moves =
       judgment.verdict === "major" &&
       contentChanged(item.content, reworded, item.path);
+    // verified would also count as a review against the other dependencies
+    // changed since, which this assessment did not look at (ADR-072).
+    const hidden =
+      reviewed && !moves
+        ? hiddenDependencies(bundle, item.path, [ctx.target])
+        : [];
+    if (hidden.length > 0) {
+      return {
+        ...base,
+        judgment,
+        ...(unchanged ? { unchanged } : {}),
+        error: `no verified proposed: ${item.path} is also older than ${hidden.join(", ")}, which this assessment did not look at; review it against them too, then record the review (adaptrace stamp --verified with --ack, or propose_update with review and ack)`,
+        proposal: null,
+      };
+    }
     const recorded = !reviewed
       ? reworded
       : moves

@@ -339,8 +339,8 @@ adaptrace stamp --backfill [bundle]                                   # migratio
 
 Writing `verified` counts the document as reviewed up to the time of the record. Every `older-than-dependency` in `stale` for a dependency changed before that time goes away. So the commands that write `verified` refuse when the document is older than a dependency ([ADR-072](../../.adaptrace/decisions/adr-072-link-and-settle.md)).
 
-- They are `stamp --verified`, `link` (with `--reviewed`, and when it only removes dependencies), `settle` (with `--changed` too) and the MCP `propose_update` (`review: true`, and an edit that removes review requests)
-- The dependencies the operation deals with are left out: for `link`, the dependencies added and removed; for `settle` and the MCP `propose_update`, the `because` documents of the requests removed
+- They are `stamp --verified`, `link` (with `--reviewed`, and when it only removes dependencies), `settle` (with `--changed` too) and the MCP `propose_update` (`review: true`, and an edit that removes review requests). For a `none` or `minor` judgment, `assess` makes no update proposal that writes `verified`, and says why
+- The dependencies the operation deals with are left out: for `link`, the dependencies added and removed, but not one still named under another dependency key; for `assess`, the dependency judged; for `settle` and the MCP `propose_update`, the `because` documents of the requests removed
 - When the user also checked the change of another dependency, name it with `--ack <dependency>`; in MCP, `ack`. Give each one. A dependency is a path from the bundle root. A value that is not a document is a usage error, and so is giving it to an operation that makes no check
 - A refusal names the dependencies not checked
 
@@ -361,10 +361,13 @@ adaptrace link tasks/sender.md --remove depends_on=/decisions/adr-0001-sendgrid.
   - A document whose latest record has no hash is a usage error: the hash of the request would hide a change made before without a record. Run `stamp --backfill` or `stamp` first
 - `--reviewed` is for when the user judges on the spot that the body still holds under the new dependencies. No request is written, and `verified` is added. Without `--add`, it is a usage error
 - When dependencies are only removed, no request is written, and `verified` is added: removing a dependency does not change the meaning
+- Review requests about a dependency removed are removed in the same write: nothing is left to review against. A request about a dependency still named under another key stays
+- A dependency can be given as an ID (without `.md`). A document that no longer exists is matched by how the value is written
 - When `verified` is written, the "Checks before writing `verified`" are made
 - For a `status: draft` document, neither a request nor `verified` is written, but `generated`: a `status: draft` document is still being written, and a change of its dependencies is part of writing it
 - These are usage errors
-  - A `status: deprecated` document, or one `validate` reports an error for
+  - A `status: deprecated` document
+  - A document `validate` still reports an error for after the change. An error the change fixes does not count: removing a dependency on a document that no longer exists is accepted. A change that makes a cycle is refused
   - A document whose content changed without a record after its latest record (`stale-generated`). Record it with `stamp` first. `status: draft` documents are not refused
   - A dependency to add that does not exist, is `status: deprecated`, is the document itself, or is there already
   - A dependency to remove that the key does not have. A dependency written twice under one key is removed whole
@@ -372,7 +375,7 @@ adaptrace link tasks/sender.md --remove depends_on=/decisions/adr-0001-sendgrid.
   - A key whose value is not a path or a list of paths
   - A frontmatter that cannot be rewritten safely (a comment would be lost, a quoted key, and so on)
 - By default it only shows the diff. `--write` writes it. When the change would bring `validate` errors to the bundle, it is not written. `--at` follows the same rules as `stamp`
-- `--format json`: returns `path`, `record`, `added`, `removed`, `written`, `diff`, `newIssues`, `errors` and `writeError`. `record` is the record written: `review_requested`, `verified` or `generated`
+- `--format json`: returns `path`, `record`, `added`, `removed`, `dropped`, `written`, `diff`, `newIssues`, `errors` and `writeError`. `record` is the record written: `review_requested`, `verified` or `generated`. `dropped` holds the `because` of the requests removed with their dependency
 - The exit codes are the same as `stamp`'s
 
 ### Settling review requests (`adaptrace settle <document>`)
@@ -398,7 +401,7 @@ adaptrace settle tasks/sender.md --changed --by human:sato                      
 - By default it only shows the diff. `--write` writes it. `--at` follows the same rules as `stamp`
 - `--format json`: returns `path`, `record`, `settled`, `kept`, `written`, `diff`, `newIssues`, `errors` and `writeError`. `settled` holds the `because` of each entry removed (`null` for one without), and `kept` the number of entries kept
 - The exit codes are the same as `stamp`'s
-- The MCP `propose_update` with `review: true` and `unset` of `review_requested` gives the same result
+- The MCP `propose_update` with `review: true` and `unset` of `review_requested` settles requests too. It does not refuse a `status: draft` document, nor one whose content changed without a record after the request
 
 ## Impact analysis (`adaptrace impact <document>`)
 

@@ -734,3 +734,97 @@ test("round 1 (Gemini): a dependency on a document that no longer exists can be 
     "../decisions/mail.md",
   ]);
 });
+
+test("round 2: re-pointing with another removal, requests of a removed dependency, ID forms", async () => {
+  const dir = await copy();
+  const path = join(dir, "tasks/account.md");
+  await writeFile(
+    path,
+    (await readFile(path, "utf8")).replace(
+      "depends_on: ../decisions/mail.md",
+      "depends_on:\n  - ../decisions/mail.md\n  - /decisions/gate.md\nsatisfies: /requirements/notify.md",
+    ),
+  );
+  await stamped(dir, "tasks/account.md", "2026-11-06T10:00:00+09:00");
+  capture();
+  expect(
+    await run([
+      "link",
+      "tasks/account.md",
+      "--remove",
+      "depends_on=/decisions/gate.md",
+      "--remove",
+      "satisfies=/requirements/notify.md",
+      "--add",
+      "depends_on=/requirements/notify.md",
+      "--by",
+      "h",
+      "--bundle",
+      dir,
+      "--write",
+    ]),
+  ).toBe(0);
+  mock.restore();
+  let after = await fm(dir, "tasks/account.md");
+  expect(after.depends_on).toEqual([
+    "../decisions/mail.md",
+    "/requirements/notify.md",
+  ]);
+  expect((after.review_requested as unknown[]).length).toBe(1);
+  // Changing one's mind: the request for it goes with the dependency.
+  capture();
+  expect(
+    await run([
+      "link",
+      "tasks/account.md",
+      "--remove",
+      "depends_on=requirements/notify",
+      "--by",
+      "h",
+      "--bundle",
+      dir,
+      "--write",
+    ]),
+  ).toBe(0);
+  mock.restore();
+  after = await fm(dir, "tasks/account.md");
+  expect(after.review_requested).toBeUndefined();
+  expect(after.depends_on).toEqual(["../decisions/mail.md"]);
+  expect(await staleOf(dir, "tasks/account.md")).toEqual([]);
+});
+
+test("round 2: assess proposes no verified while another dependency changed", async () => {
+  const { assess } = await import("../src/llm");
+  const { assessContext } = await import("../src/assess");
+  const dir = await copy();
+  const path = join(dir, "tasks/account.md");
+  await writeFile(
+    path,
+    (await readFile(path, "utf8")).replace(
+      "depends_on: ../decisions/mail.md",
+      "depends_on:\n  - ../decisions/mail.md\n  - /decisions/gate.md",
+    ),
+  );
+  await stamped(dir, "tasks/account.md", "2026-11-06T10:00:00+09:00");
+  for (const d of ["decisions/mail.md", "decisions/gate.md"]) {
+    const p = join(dir, d);
+    await writeFile(p, `${await readFile(p, "utf8")}\nChanged.\n`);
+    await stamped(dir, d, "2026-11-07T10:00:00+09:00");
+  }
+  const bundle = await loadBundle(dir);
+  const ctx = await assessContext(
+    bundle,
+    buildGraph(bundle),
+    lastUpdated(bundle),
+    "decisions/mail.md",
+  );
+  const results = await assess(bundle, ctx, {
+    command: `echo '{"verdict":"none","reason":"still holds","body":null}'`,
+    by: "llm:x",
+    now: "2026-12-01T00:00:00Z",
+    timeoutMs: 10000,
+  });
+  const result = results.find((r) => r.path === "tasks/account.md");
+  expect(result?.proposal).toBeNull();
+  expect(result?.error).toContain("also older than decisions/gate.md");
+});
