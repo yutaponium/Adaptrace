@@ -90,15 +90,15 @@ Adaptraceのskillに共通の決まり。
 | 重なる未決の変更要求 | `adaptrace conflicts --format json` |
 
 - 型の名前は、バンドルで使っている名前にそろえる。`Milestone` や `Change Request` の文書がなければ、その行は飛ばす
-- 終わったタスクは、期日の判断から除く。終わりを表す `state` は、`board` の列の名前から判断する（`done`、`closed`、`implemented`、`completed` など）。迷ったら利用者に尋ねる。`status: draft` のタスクは、`state` にかかわらず終わっていないものとして扱う。`state` のないマイルストーンは、終わっていないものとして扱う
+- 終わったタスクは、期日の判断から除く。終わりを表す `state` は、`board` の列の名前から判断する（`done`、`closed`、`implemented`、`completed` など）。迷ったら利用者に尋ねる。ただし、`statuses` を書いたBacklog.mdのバンドルでは、タスクについては尋ねずに、下の `doneTasks` の箇条に従う。`status: draft` のタスクは、`state` にかかわらず終わっていないものとして扱う。`state` のないマイルストーンは、終わっていないものとして扱う
 - 変更要求の `state` は、既存の変更要求で使っている値から判断する。目安は、承認済みが `approved` と `accepted`、反映済みが `implemented`、`closed`、`done`、未決がそれ以外（`submitted` など）、決着して見直しが要らないものが `rejected` と `deferred`
 - `stale --format json` の理由（`reasons[].kind`）は、次の区分に分ける。`older-than-dependency`、`resource-changed`、`resource-unrecorded`、`resource-missing`、`review-requested` は「見直しが必要な文書」、`expired` は「見直し時期を過ぎた文書」。`unknown` の文書（最終更新が分からない）は、「バンドルの問題」に入れる
 - `stale` の `done` が `true` のTaskとMilestoneは、終わった作業である（ADR-063）。区分の表の「終わった作業」に入れる。理由（`reasons[].kind`）による区分より先に判断する。`expired` でも、終わった作業ならこの区分に入れる。`stale` の完了の値は、TaskとMilestoneの値から決める。既定（`done`、`closed`、`implemented`）から始める。`board` の列の名前と、`list --type Milestone` の `state` から、終わりを表す値で既定にないものを加える。既定の値を、TaskやMilestoneが終わっていない意味で使っていれば除く。既定の値を使っている文書があれば、その本文を読んで意味を確認する。除いた値は、上の「終わったタスク」の判断でも終わっていないものとして扱い、2つの判断をそろえる。迷ったら利用者に尋ねる。一覧が空になったら `--done` を付けられないので、利用者に完了の値を尋ねる。TaskとMilestoneで同じ値の意味が違うときは、1つの一覧では両方を正しく判定できないので、どちらの意味で決めるかを利用者に尋ねる。`stale` の `done` は、TaskとMilestoneについてだけ読む。ほかの型は `state` を見て判断する。Riskで `state` が閉じたことを表す文書は、見直しの対象にしないので、「終わった作業」に入れる。閉じたかどうかは、skill `adaptrace-risk` と同じく判断する。既定の値（`done` など）を使っているRiskは、本文を読んで、閉じた意味か、まだ監視を続ける意味かを確認する。変更要求やDecisionなど、ほかの型は、理由による区分に入れる。ただし `status: draft` の文書は、閉じることが承認されていないので、「終わった作業」に入れず、理由による区分に入れる。`board` で判断してから `stale` を実行する。一覧が既定と同じなら `--done` を付けない。違えば、`--done` にすべての値を並べる。`--done` は既定を置き換える
 - Backlog.mdで運用していて、`config.yml` に `statuses` が書いてあるバンドルでは、Taskの完了の値が `statuses` で変わる（ADR-073、ADR-074）。最後のステータスは、`--done` にかかわらず完了になる。それより前のステータスは、`--done` に入れても完了にならない。Task以外の型は変わらない
   - このバンドルでは、既定の値を `--done` から除くか、既定にない値を加えるかは、Milestoneでの使い方だけで判断する。Taskについては、その判断にかかわらず `doneTasks` に従う。TaskとMilestoneで意味が違っても、利用者に尋ねない
   - Backlog.mdのディレクトリが `backlog` でなければ、`stale`、`board`、`coverage` に `--backlog <ディレクトリ>` を付ける
-  - Taskの完了の値は、`adaptrace coverage --format json [--done <値,...>]` の `doneTasks` で確認する。上の「終わったタスク」の判断も、Taskについては `doneTasks` にそろえる。上で「除いた値は終わっていないものとして扱う」としたことより、こちらを優先する。大文字・小文字と前後の空白は区別しない
-  - Taskの使い方が `config.yml` の順番と食い違っているように見えたら（途中のステータスを終わった意味で使っているなど）、報告に書く。このskillでは、食い違いの判定も、結果の補正もしない
+  - Taskの完了の値は、`adaptrace coverage --format json [--done <値,...>]` の `doneTasks` で確認する。上の「終わったタスク」の判断も、Taskについては `doneTasks` にそろえる。上で「除いた値は終わっていないものとして扱う」としたことより、こちらを優先する。決めた一覧と違えば、その値と、Taskの結果がそれに従うことを、議題の「バンドルの問題」に書く。大文字・小文字と前後の空白は区別しない
+  - Taskの使い方が `config.yml` の順番と食い違っているように見えたら（途中のステータスを終わった意味で使っているなど）、報告に書く。議題では「バンドルの問題」に入れる。このskillでは、食い違いの判定も、結果の補正もしない
 - `conflicts --format json` で議題にするのは `pairs`（重なる組）だけ。`unlinked`（起点のない変更要求）は「バンドルの問題」に入れる
 - `progress` は、見直しが終わるまで終了コード1を返す。途中の1は正常である
 - `progress` で「a draft (status: draft)」と示される文書（`--format json` では `draft` が `true`）は、承認されていない文書で、見直しでは片付かない。会議の下書きが変更要求を指していると、その会議の議事録を取り込むまで `to review` に残る。下書きの下流の文書も、下書きを待って `waiting` のまま残る。`progress` は、こうした文書に「waits for a draft」と示す。見直し済みの数は、`progress` の一覧の全件を分母にし、残りのうち下書きと、下書きを待つ文書の件数を添える（例：「3件中1件が見直し済み。残り2件のうち1件は会議の下書き」）。この2つの件数は、`progress` の最後の行（「Left until the drafts are approved or deprecated」）に示される
@@ -112,7 +112,7 @@ Adaptraceのskillに共通の決まり。
 |---|---|---|
 | 期限を過ぎたもの | 期日が今日より前で、終わっていないタスクとマイルストーン | 担当者に状況を確認する |
 | 次の定例までに期限が来るもの | 期日が今日から次の定例までのタスクとマイルストーン | 担当者に見通しを確認する |
-| 待っているタスク | `board` の `waitingFor` があるタスクと、その相手 | 待ちの相手を先に進める |
+| 待っているタスク | `board` の `waitingFor` があるタスクと、その相手。終わったタスクは除く | 待ちの相手を先に進める |
 | 見直しが必要な文書 | `stale` の古い文書のうち、終わった作業でないもの（依存先より古い、ファイルが変わった、見直しの依頼がある） | skill `adaptrace-review`、または `adaptrace impact <依存先> --order review`。見直しの依頼なら、依存先の代わりに `because` の文書を使う。コマンドに渡すときは、`because` の先頭の `/` を除く。`because` がないときや、その文書がバンドルにないときは、`impact` を実行せず、依頼の `by` と `at` を示す。依頼は、見直した人が `settle` で済ませるまで残る |
 | 終わった作業 | `stale` の `done` が `true` のTaskとMilestoneと、閉じたRisk。依存先より古いものなど | 作業の再開や、閉じた判断の見直しが要るかを、担当者に確認する。見直しの依頼（`review-requested`）がある文書は、依頼を `settle` で済ませるまで `stale` に残ることも伝える |
 | 見直し時期を過ぎた文書 | `stale` の `stale_after` を過ぎた文書（リスクなど） | 内容を見直し、変えたら `generated` を、変えなければ `verified` を、`adaptrace stamp` で記録する（「共通の書き方」の「日時の記録」）。あわせて `stale_after` を次の見直しの日に進める。進めないと、次の定例でも期限切れとして示される |

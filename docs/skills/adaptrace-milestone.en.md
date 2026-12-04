@@ -113,7 +113,7 @@ Rules shared by the Adaptrace skills.
    - `--done` is about the done values of Tasks and Milestones. `stale` uses the list as it is for types other than Task too, so read `done` from `stale` only for Tasks and Milestones. Decide the settled values of change requests (`--settled` of `conflicts`) apart, in step 1.6
    - In a bundle run with Backlog.md whose `config.yml` lists `statuses`, the done values of Tasks change with them (ADR-073, ADR-074). The last status is finished whatever `--done` says. The ones before it are not finished even in `--done`. Other types do not change
      - In this bundle, decide whether to take a default value out of `--done`, or add a value, by how Milestones use it only. For Tasks, follow `doneTasks` whatever that decision is. Do not ask the user about a difference between Tasks and Milestones
-    - If the Backlog.md directory is not `backlog`, give `--backlog <directory>` to `coverage` and `stale`
+     - If the Backlog.md directory is not `backlog`, give `--backlog <directory>` to `coverage` and `stale`
      - Check the done values of Tasks in `doneTasks` of the `coverage` result in step 2.1. If they differ from the list decided above, write the values in the report, and that the command results for Tasks follow them. Case and surrounding spaces do not matter
      - If how Tasks use the statuses seems not to match the order in `config.yml` (such as a middle status used to mean finished), write it in the report. This skill neither judges the mismatch nor corrects the results
 6. Sort the `state` values of the change requests checked in step 1.1 into undecided (submitted, under review and so on) and settled (approved, rejected and so on), for step 2.2. Ask the user about values whose names do not tell
@@ -178,6 +178,7 @@ For each item, show these choices and ask. You may read the body and add a recom
 
 Report the following together. Report in the conversation, not in a file.
 
+- What step 1.5 says to write in the report: a difference between `doneTasks` and the decided list, and a mismatch between the Backlog.md `statuses` and how Tasks use them
 - The milestone and its due date. The counts per requirement status after the changes
 - The handling decided for each item, and the documents changed
 - The risks left: work kept as is, requirements lacking work, work that misses the due date, requirements whose satisfying work was partly moved
