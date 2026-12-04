@@ -331,14 +331,22 @@ export function planLink(
   }
   if (!draft) {
     // A change made before without a record would be taken as recorded.
-    // A request without a hash sends that check to git, which may not
-    // tell (outside git); the body is told by the hashes alone.
-    if (
-      driftIssues(bundle, [doc]).some((i) => i.code === "stale-generated") ||
-      (hashDrift(doc) === null && bodyChanged(doc) === true)
-    ) {
+    if (driftIssues(bundle, [doc]).some((i) => i.code === "stale-generated")) {
       return {
         error: `${path}: its content changed after its latest record (stale-generated); record that first with adaptrace stamp`,
+      };
+    }
+    // Unless the content is what a record holds, a request without a hash
+    // (left or dropped) hides from the hashes whether the frontmatter
+    // changed besides it; settle, where a person
+    // reviews the whole document, comes first.
+    if (
+      hashDrift(doc) === null &&
+      latestRecords(fm).some((e) => recordHash(e).kind === "hash") &&
+      requests.some((e) => recordHash(e).kind !== "hash")
+    ) {
+      return {
+        error: `${path} has a review request without a hash, so whether its content changed before cannot be told; review it and settle that request first (adaptrace settle)`,
       };
     }
     if (record === "review_requested") {
@@ -547,11 +555,22 @@ export function planSettle(
   const kept = entries.filter((_, i) => !picked[i]);
   if (
     !options.changed &&
-    (driftIssues(bundle, [doc]).some((i) => i.code === "stale-generated") ||
-      (hashDrift(doc) === null && bodyChanged(doc) === true))
+    driftIssues(bundle, [doc]).some((i) => i.code === "stale-generated")
   ) {
     return {
       error: `${path}: its content changed after its latest record or request (stale-generated); if the body was fixed in this review, give --changed`,
+    };
+  }
+  // Beside a request without a hash, git may not tell (outside git); the
+  // body is told by the hashes alone. The frontmatter is left to the
+  // person who reviews the whole document.
+  if (
+    !options.changed &&
+    hashDrift(doc) === null &&
+    bodyChanged(doc) === true
+  ) {
+    return {
+      error: `${path}: its body changed after its latest record (told by the hashes); if the body was fixed in this review, give --changed`,
     };
   }
   // --changed is for a body changed in the review: a content that is still

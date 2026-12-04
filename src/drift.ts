@@ -453,9 +453,11 @@ export function hashDrift(
 }
 
 // Whether the body changed after the latest record, told by the hashes
-// alone where hashDrift cannot (a review request without a hash): such a
-// request is a rewrite by supersede from before hashes, which changes only
-// the frontmatter. null when a latest record has no hash this version reads.
+// alone where hashDrift cannot (beside a review request without a hash).
+// true is sure: the body differs from every hash recorded since. false
+// says nothing of the frontmatter, which such a request may have changed
+// (a relink by supersede) or not. null when a latest record has no hash
+// this version reads.
 export function bodyChanged(
   concept: Pick<Concept, "frontmatter" | "body" | "path">,
 ): boolean | null {
@@ -467,10 +469,16 @@ export function bodyChanged(
     hashes.push(r.hash);
   }
   if (hashes.length === 0) return null;
+  // Only the requests written at or after the latest record.
+  const time = (v: unknown) =>
+    v !== null && typeof v === "object" && !Array.isArray(v)
+      ? new Date(String((v as Record<string, unknown>).at)).getTime()
+      : Number.NaN;
+  const since = Math.max(...latest.map(time));
   const requests = concept.frontmatter.review_requested;
   for (const entry of Array.isArray(requests) ? requests : []) {
     const r = recordHash(entry);
-    if (r.kind === "hash") hashes.push(r.hash);
+    if (r.kind === "hash" && !(time(entry) < since)) hashes.push(r.hash);
   }
   const now = conceptHash(concept);
   return hashes.every((h) => changedSides(h, now).includes("body"));

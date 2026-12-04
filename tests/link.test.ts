@@ -1214,3 +1214,43 @@ test("round 9: re-pointing after link is accepted; a body change beside an unhas
     mock.restore();
   }
 });
+
+test("round 10: a frontmatter edit beside an unhashed request: link waits for settle", async () => {
+  const dir = await copy();
+  const path = join(dir, "tasks/account.md");
+  await writeFile(
+    path,
+    (await readFile(path, "utf8")).replace(
+      "depends_on: ../decisions/mail.md",
+      "depends_on:\n  - ../decisions/mail.md\n  - /decisions/gate.md",
+    ),
+  );
+  await stamped(dir, "tasks/account.md", "2026-11-06T10:00:00+09:00");
+  await writeFile(
+    path,
+    (await readFile(path, "utf8"))
+      .replace(/^title: .*$/m, "title: Open a Mailgun account")
+      .replace(
+        "\ngenerated:",
+        "\nreview_requested:\n  - { by: adaptrace/supersede, at: 2026-11-06T11:00:00+09:00, because: /decisions/gate.md }\ngenerated:",
+      ),
+  );
+  for (const add of [[], ["--add", "depends_on=/requirements/notify.md"]]) {
+    const io = capture();
+    expect(
+      await run([
+        "link",
+        "tasks/account.md",
+        "--remove",
+        "depends_on=/decisions/gate.md",
+        ...add,
+        "--by",
+        "h",
+        "--bundle",
+        dir,
+      ]),
+    ).toBe(2);
+    expect(io.err().split("\n")[0]).toContain("adaptrace settle");
+    mock.restore();
+  }
+});
