@@ -107,7 +107,7 @@ Adaptraceのskillに共通の決まり。
    - 決めた一覧が既定と違えば、以降の `coverage` と `stale` の両方に `--done <値,...>` を付ける。`--done` は既定を置き換えるので、一覧のすべての値を並べる（例：`--done done,closed,completed`）。以降のコマンド例にある `[--done <一覧>]` は、この一覧である
    - `--done` はTaskとMilestoneの完了の値である。`stale` は、この一覧をTask以外の型にもそのまま使う。そのため、`stale` の `done` は、TaskとMilestoneについてだけ読む。変更要求の決着の値（`conflicts` の `--settled`）とは別に、手順1の6で決める
    - Backlog.mdで運用していて、`config.yml` に `statuses` が書いてあるバンドルでは、Taskの完了の値が `statuses` で変わる（ADR-073、ADR-074）。最後のステータスは、`--done` にかかわらず完了になる。それより前のステータスは、`--done` に入れても完了にならない。Task以外の型は変わらない
-     - このバンドルでは、既定の値を `--done` から除くか、既定にない値を加えるかは、Milestoneでの使い方だけで判断する。Taskについては、その判断にかかわらず `doneTasks` に従う。TaskとMilestoneで意味が違っても、利用者に尋ねない
+     - このバンドルでは、`statuses` にある値を `--done` から除くか、加えるかは、Milestoneでの使い方だけで判断する。Taskについては、その判断にかかわらず `doneTasks` に従う。`statuses` にない値は、これまでどおりTaskとMilestoneの使い方で判断する。TaskとMilestoneで意味が違っても、利用者に尋ねない
      - Backlog.mdのディレクトリが `backlog` でなければ、`coverage` と `stale` に `--backlog <ディレクトリ>` を付ける
      - Taskの完了の値は、手順2の1で実行する `coverage` の結果にある `doneTasks` で確認する。上で決めた一覧と違えば、その値と、Taskではコマンドの結果がそれに従うことを報告に書く。大文字・小文字と前後の空白は区別しない
      - Taskの使い方が `config.yml` の順番と食い違っているように見えたら（途中のステータスを終わった意味で使っているなど）、報告に書く。このskillでは、食い違いの判定も、結果の補正もしない
