@@ -12,7 +12,7 @@ import {
 } from "./frontmatter";
 import { hashedStamp } from "./hash";
 import { resolvePath } from "./links";
-import { DONE_STATES, writtenNullKeys } from "./schema";
+import { DONE_STATES, type FinishedStates, writtenNullKeys } from "./schema";
 import { bodyText, contentKeysChanged, newStamps, STAMP_KEYS } from "./stamps";
 
 // Backlog.md keys that map onto Adaptrace keys. Every other Backlog.md key is
@@ -36,7 +36,7 @@ export interface BacklogConfig {
   statuses: string[];
   defaultStatus: string;
   prefix: string;
-  // Whether the statuses were read from config.yml, not the defaults.
+  // false when the statuses are the defaults, not read from config.yml.
   statusesRead?: boolean;
 }
 
@@ -84,22 +84,43 @@ export function slug(status: string): string {
 }
 
 // The state values that mean finished (ADR-063, ADR-073): the ones given
-// with --done, or the defaults without the statuses config.yml lists
-// before its last one, and the last status as sync writes it. A status
-// that converts to nothing (only symbols) is left out.
+// with --done, or the defaults. For Tasks, the Backlog.md statuses in
+// config.yml change them: the ones before the last are taken out of the
+// defaults, and the last is added as sync writes it, even with --done. A
+// status that converts to nothing (only symbols) is left out. The default
+// statuses (no config.yml) change nothing.
 export function finishedStates(
   given: readonly string[] | undefined,
   config?: BacklogConfig,
-): string[] {
-  const statuses = config?.statusesRead ? config.statuses.map(slug) : [];
+): FinishedStates {
+  const all = [...(given ?? DONE_STATES)];
+  const statuses =
+    config !== undefined && config.statusesRead !== false
+      ? config.statuses.map(slug)
+      : [];
   const last = statuses.at(-1) ?? "";
   const middle = new Set(statuses.slice(0, -1));
   const base =
-    given !== undefined
-      ? [...given]
-      : DONE_STATES.filter((d) => !middle.has(slug(d)));
+    given !== undefined ? all : all.filter((d) => !middle.has(slug(d)));
   const known = base.some((d) => d.trim().toLowerCase() === last);
-  return last === "" || known ? base : [...base, last];
+  return { all, tasks: last === "" || known ? base : [...base, last] };
+}
+
+// loadBacklogConfig for the commands that only read the finished statuses
+// (stale, coverage): a config.yml that cannot be read is warned about and
+// left out, so a stray backlog directory does not stop them.
+export async function finishedConfig(
+  root: string,
+  warn: (message: string) => void,
+): Promise<BacklogConfig | undefined> {
+  try {
+    return await loadBacklogConfig(root);
+  } catch (e) {
+    warn(
+      `${posix.join(root, "config.yml")} could not be read, so its statuses are not used for the finished states: ${e instanceof Error ? e.message : String(e)}`,
+    );
+    return undefined;
+  }
 }
 
 function strings(value: unknown): string[] {
@@ -116,6 +137,7 @@ export async function loadBacklogConfig(root: string): Promise<BacklogConfig> {
     statuses: ["To Do", "In Progress", "Done"],
     defaultStatus: "To Do",
     prefix: "task",
+    statusesRead: false,
   };
   const text = await readFile(posix.join(root, "config.yml"), "utf8").catch(
     () => null,

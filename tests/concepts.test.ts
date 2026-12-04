@@ -231,11 +231,44 @@ test("finished: state", async () => {
       (s: { path: string }) => s.path === closed,
     ).done,
   ).toBe(false);
-  expect(
-    (await json(["coverage", F, ...middle])).requirements.find(
-      (r: { path: string }) => r.path === "requirements/req-a.md",
-    ).status,
-  ).toBe("open");
+  // Only for Tasks: a Milestone in done stays finished.
+  const covered = await json(["coverage", F, ...middle]);
+  const statusOf = (p: string) =>
+    covered.requirements.find((r: { path: string }) => r.path === p).status;
+  expect(statusOf("requirements/req-a.md")).toBe("open");
+  expect(statusOf("requirements/req-c.md")).toBe("covered");
+  expect(covered.done).toEqual(["done", "closed", "implemented"]);
+  expect(covered.doneTasks).toEqual(["implemented", "verified"]);
+  // A config.yml that cannot be read: stale and coverage go on without it.
+  const broken = await mkdtemp(join(tmpdir(), "adaptrace-backlog-"));
+  try {
+    await writeFile(join(broken, "config.yml"), "statuses: [To Do\n");
+    const run = await cli([
+      "stale",
+      F,
+      "--backlog",
+      broken,
+      "--format",
+      "json",
+    ]);
+    expect(run.code).toBe(
+      (
+        await cli([
+          "stale",
+          F,
+          "--backlog",
+          "tests/fixtures/concepts-backlog/none",
+        ])
+      ).code,
+    );
+    expect(run.err).toContain("could not be read");
+    expect(
+      JSON.parse(run.out).stale.find((s: { path: string }) => s.path === closed)
+        .done,
+    ).toBe(true);
+  } finally {
+    await rm(broken, { recursive: true, force: true });
+  }
   // board: nothing waits for a finished task; a draft is not finished.
   const waitingFor = async (task: string, extra: string[] = []) =>
     (await json(["board", F, ...extra])).columns

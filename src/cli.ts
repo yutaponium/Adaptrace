@@ -26,6 +26,7 @@ import {
   applySync,
   type BacklogConfig,
   type Direction,
+  finishedConfig,
   finishedStates,
   loadBacklog,
   loadBacklogConfig,
@@ -107,7 +108,7 @@ import {
 import { progress } from "./progress";
 import { conceptPath, isNullText, newDocument, proposeFiles } from "./propose";
 import { resourceStates } from "./resource";
-import { DATETIME, LIFECYCLE_STATUSES } from "./schema";
+import { DATETIME, type FinishedStates, LIFECYCLE_STATUSES } from "./schema";
 import { planBackfill, planStamp } from "./stamp";
 import { planSupersede } from "./supersede";
 
@@ -241,7 +242,8 @@ Options:
   --milestone <doc>   coverage: only the requirements and work in the scope of this Milestone
   --done <states>     coverage, stale, board, estimate: comma-separated state values that
                       mean done, in any case, in place of done, closed, implemented;
-                      the last Backlog.md status in --backlog is added
+                      for Tasks, the last Backlog.md status in --backlog is added and
+                      the ones before it are taken out of the defaults
                       (default done,closed,implemented)
   --state <state>     list: only documents in this state
   --status <status>   list: only documents with this status (draft | stable | deprecated)
@@ -525,8 +527,12 @@ async function backlogConfig(
 async function doneStates(
   value: string | undefined,
   dir: string | undefined,
-): Promise<string[]> {
-  return finishedStates(givenDone(value), await backlogConfig(dir));
+): Promise<FinishedStates> {
+  const backlogDir = dir ?? DEFAULT_BACKLOG;
+  const config = (await isDirectory(backlogDir))
+    ? await finishedConfig(backlogDir, (m) => console.error(`warning: ${m}`))
+    : undefined;
+  return finishedStates(givenDone(value), config);
 }
 
 function givenDone(value: string | undefined): string[] | undefined {
@@ -1158,7 +1164,7 @@ export async function run(args: string[]): Promise<number> {
         bundle,
         buildGraph(bundle),
         config,
-        finishedStates(givenDone(values.done), config),
+        finishedStates(givenDone(values.done), config).tasks,
       );
       console.log(
         format === "json"

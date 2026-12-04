@@ -48,7 +48,7 @@ export function board(
   bundle: Bundle,
   graph: Graph,
   config?: BacklogConfig,
-  done: readonly string[] = finishedStates(undefined, config),
+  done: readonly string[] = finishedStates(undefined, config).tasks,
 ): BoardColumn[] {
   const order = config ? config.statuses.map(slug) : DEFAULT_ORDER;
   const labels = new Map(config?.statuses.map((s) => [slug(s), s]) ?? []);

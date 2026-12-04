@@ -17,7 +17,7 @@ import {
   parseAnswer,
   runCommand,
 } from "./llm";
-import { DONE_STATES } from "./schema";
+import { DONE_STATES, type FinishedStates, statesFor } from "./schema";
 
 export interface EstimateItem {
   path: string;
@@ -83,7 +83,10 @@ export function estimate(
   bundle: Bundle,
   graph: Graph,
   targets: string[],
-  options: { request?: string | null; done?: readonly string[] } = {},
+  options: {
+    request?: string | null;
+    done?: readonly string[] | FinishedStates;
+  } = {},
 ): EstimateReport {
   const done = options.done ?? DONE_STATES;
   const found = new Map<string, EstimateItem>();
@@ -104,7 +107,7 @@ export function estimate(
       depth,
       via,
       step: 0,
-      reopens: fm.type === "Task" && isFinished(fm, done),
+      reopens: fm.type === "Task" && isFinished(fm, statesFor("Task", done)),
     };
   };
   const deprecated = (p: string) =>
@@ -143,7 +146,7 @@ export function estimate(
     if (!affectedTasks.has(waitee)) continue;
     const fm = bundle.concepts.get(waiter)?.frontmatter;
     if (fm?.type !== "Milestone" || fm.status === "deprecated") continue;
-    if (isFinished(fm, done)) continue;
+    if (isFinished(fm, statesFor(fm.type, done))) continue;
     const m = milestones.get(waiter) ?? {
       path: waiter,
       title: text(fm.title) ?? waiter,

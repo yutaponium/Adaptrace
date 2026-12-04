@@ -10,7 +10,12 @@
 import { waitPairs } from "./board";
 import type { Bundle } from "./bundle";
 import type { Graph } from "./graph";
-import { DONE_STATES } from "./schema";
+import {
+  DONE_STATES,
+  type FinishedStates,
+  isDoneState,
+  statesFor,
+} from "./schema";
 
 // state values that mean a Task or a Milestone is done: the common default
 // (ADR-063), changed with --done.
@@ -78,7 +83,10 @@ export interface CoverageReport {
     due: string | null;
   } | null;
   types: string[];
+  // The finished states of Milestones, and of Tasks, which the Backlog.md
+  // statuses may change (ADR-073).
   done: string[];
+  doneTasks: string[];
   requirements: RequirementCoverage[];
   // With a milestone: the live documents in its scope (see scopeOf), nearest
   // first. done is set for Tasks and Milestones. Without one: null.
@@ -111,11 +119,14 @@ function day(value: string | null): string | null {
 export function coverage(
   bundle: Bundle,
   graph: Graph,
-  options: { milestone?: string; types?: string[]; done?: string[] } = {},
+  options: {
+    milestone?: string;
+    types?: string[];
+    done?: readonly string[] | FinishedStates;
+  } = {},
 ): CoverageReport {
   const types = options.types ?? REQUIREMENT_TYPES;
-  const doneStates = options.done ?? DONE_STATES;
-  const doneSet = new Set(doneStates.map((s) => s.trim().toLowerCase()));
+  const done = options.done ?? DONE_STATES;
   const fm = (path: string) => bundle.concepts.get(path)?.frontmatter;
   const live = (path: string) => {
     const f = fm(path);
@@ -131,8 +142,7 @@ export function coverage(
     const t = typeOf(path);
     if (t !== "Task" && t !== "Milestone") return null;
     if (isDraft(path)) return false;
-    const state = stateOf(path);
-    return state !== null && doneSet.has(state.toLowerCase());
+    return isDoneState(stateOf(path), statesFor(t, done));
   };
   const isRequirement = (path: string) => {
     const t = typeOf(path);
@@ -347,7 +357,8 @@ export function coverage(
   return {
     milestone,
     types,
-    done: doneStates,
+    done: [...statesFor("Milestone", done)],
+    doneTasks: [...statesFor("Task", done)],
     requirements,
     scope: scopeItems,
     byStatus,

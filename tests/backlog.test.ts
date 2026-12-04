@@ -542,40 +542,52 @@ test("sync keeps the dates where they are, and a reordered depends_on is no cont
   );
 });
 
-test("finishedStates: the defaults or --done, with the Backlog.md statuses (ADR-073)", () => {
+test("finishedStates: the defaults or --done, with the Backlog.md statuses for Tasks (ADR-073)", () => {
   const config = (statuses: string[], statusesRead = true) => ({
     statuses,
     defaultStatus: statuses[0] ?? "",
     prefix: "task",
     statusesRead,
   });
-  expect(finishedStates(undefined)).toEqual(["done", "closed", "implemented"]);
-  // The last status is added as sync writes it, even with --done.
+  const DEFAULTS = ["done", "closed", "implemented"];
+  expect(finishedStates(undefined)).toEqual({ all: DEFAULTS, tasks: DEFAULTS });
+  // The last status is added for Tasks as sync writes it, even with --done.
+  const release = finishedStates(
+    undefined,
+    config(["To Do", "Ready for Release"]),
+  );
+  expect(release.tasks).toEqual([...DEFAULTS, "ready_for_release"]);
+  expect(release.all).toEqual(DEFAULTS);
   expect(
-    finishedStates(undefined, config(["To Do", "Ready for Release"])),
-  ).toEqual(["done", "closed", "implemented", "ready_for_release"]);
-  expect(finishedStates(["shipped"], config(["To Do", "Released"]))).toEqual([
-    "shipped",
-    "released",
-  ]);
-  // The statuses before it are taken out of the defaults, not of --done.
+    finishedStates(["shipped"], config(["To Do", "Released"])).tasks,
+  ).toEqual(["shipped", "released"]);
+  // The statuses before it are taken out of the defaults for Tasks, not of
+  // --done, nor for other types.
+  const middle = finishedStates(
+    undefined,
+    config(["To Do", "Implemented", "Verified"]),
+  );
+  expect(middle.tasks).toEqual(["done", "closed", "verified"]);
+  expect(middle.all).toEqual(DEFAULTS);
   expect(
-    finishedStates(undefined, config(["To Do", "Implemented", "Verified"])),
-  ).toEqual(["done", "closed", "verified"]);
-  expect(
-    finishedStates(["implemented"], config(["Implemented", "Verified"])),
+    finishedStates(["implemented"], config(["Implemented", "Verified"])).tasks,
   ).toEqual(["implemented", "verified"]);
   // Not added twice; nothing from the default statuses or from a status
-  // that converts to nothing.
-  expect(finishedStates(undefined, config(["To Do", "Done"]))).toEqual([
-    "done",
-    "closed",
-    "implemented",
-  ]);
-  expect(finishedStates(["closed"], config(["To Do", "Done"], false))).toEqual([
-    "closed",
-  ]);
-  expect(finishedStates(["closed"], config(["To Do", "✅"]))).toEqual([
+  // that converts to nothing. A config built without statusesRead counts.
+  expect(finishedStates(undefined, config(["To Do", "Done"])).tasks).toEqual(
+    DEFAULTS,
+  );
+  expect(
+    finishedStates(["closed"], config(["To Do", "Done"], false)).tasks,
+  ).toEqual(["closed"]);
+  expect(finishedStates(["closed"], config(["To Do", "✅"])).tasks).toEqual([
     "closed",
   ]);
+  expect(
+    finishedStates(undefined, {
+      statuses: ["To Do", "Shipped"],
+      defaultStatus: "To Do",
+      prefix: "task",
+    }).tasks,
+  ).toEqual([...DEFAULTS, "shipped"]);
 });
