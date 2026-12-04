@@ -451,7 +451,7 @@ adaptrace settle tasks/sender.md --changed --by human:sato                      
 `state` が完了の値の文書は、終わった作業です（[ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)）。終わったTask、閉じたRisk、実装済みの変更要求などです。依存先が変わると作業の再開が要る場合があるので、対象から外さずに示します。ただし、ほかの文書の後に「Done」の見出しを付けて分けて示します。JSONでは `done` が `true` です。`status: draft` の文書は、承認されていないので、`state` が完了の値でも完了として示しません。最終更新が分からない文書は、完了かどうかを分けずに名前だけを示します。
 
 - 完了の値の既定は `done`、`closed`、`implemented` です。大文字と小文字、前後の空白は区別しません。`coverage` の既定と同じです。Taskでは、Backlog.mdの `config.yml` に `statuses` があれば、最後の値を加え、それより前の値を除きます（「概念とコマンドの対応表」、[ADR-073](../../.adaptrace/decisions/adr-073-finished-states.md)、[ADR-074](../../.adaptrace/decisions/adr-074-done-middle-statuses.md)）
-- `--done <値,...>` で変えられます。カンマ区切りで複数の値を指定でき、既定を置き換えます。MCPの `stale` では `done` です
+- `--done <値,...>` で変えられます。カンマ区切りで複数の値を指定でき、既定を置き換えます。MCPの `stale` では `done` です。Taskでは、`--done` を渡したときも、Backlog.mdの最後の値を加え、それより前の値を除きます
 
 ### 見直しの依頼
 
