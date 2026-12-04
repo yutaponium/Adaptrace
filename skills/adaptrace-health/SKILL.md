@@ -63,7 +63,7 @@ Adaptraceのskillに共通の決まり。
 - **依存関係を変えるとき**（ADR-072）：依存関係のキー（`depends_on`、`derived_from`、`satisfies`、`blocks`、`changes`）は、手で書かない。`adaptrace link <文書> --add <キー>=<依存先> --remove <キー>=<依存先> --by human:<ID> --at <日時>` で変える。`--add` と `--remove` は繰り返し指定できる。差分を示し、承認を得てから `--write` を付けて実行する。`by` は判断した人のIDにする。skillが新しく作る文書（テンプレートで書く文書、skill `adaptrace-adopt` で取り込む文書）は、依存関係のキーも手で書く。`adaptrace supersede` が自分で行う付け替えは、`link` を使わない
   - 依存先を追加するとき（付け替えを含む）は、新しい依存先の下でも本文が成り立つかを、文書ごとに利用者に尋ねる。成り立つと言われたら、`--reviewed` を付ける。`verified` を書く。判断できないと言われたら、付けない。`link` が見直しの依頼を書き、見直すまで `stale` が示す。見直しが要る文書として報告する
   - 本文の修正も要ると言われたら、skillの手順が本文の変更を認めているときだけ、本文を修正する。先に `--reviewed` を付けずに `link` を実行し、本文を修正した後に、`adaptrace settle <文書> --because <追加した依存先> --changed --by human:<ID>` で記録する。`--because` を付けないと、ほかの文書についての依頼まで済ませてしまう。`status: draft` の文書では、`settle` の代わりに `adaptrace stamp <文書> --by <by>` で記録する。本文の変更を認めていないskillでは、「判断できない」と同じく扱い、本文の修正が要ることを報告する
-  - 依存関係を外すだけなら、`--reviewed` は付けない。付けると断られる。`link` が `verified` を書く。外した依存先についての見直しの依頼も、`link` が削除する
+  - 依存関係を外すだけなら、`--reviewed` は付けない。付けると断られる。`link` が `verified` を書く。外した依存先についての見直しの依頼も、`link` が削除する。ただし、ほかの依存関係のキーにその依存先が残れば、依頼も残る。依存関係を外すときも、その文書より新しいほかの依存先があれば、`link` は断る（「CLIが断ったとき」の `is older than`）
   - `status: draft` の文書では、`--reviewed` を付けない。`link` は `generated` を書く。承認するときに見直すためである
 - **見直しの依頼を済ませるとき**（ADR-067、ADR-072）：見直した文書の依頼は、`adaptrace settle <文書> --by human:<ID> --at <日時>` で済ませる。項目を削除し、同じ書き込みで `verified` を書く。差分を示し、承認を得てから `--write` を付けて実行する
   - `--because <文書>` で、その文書についての依頼だけを済ませる。繰り返し指定できる。付けなければ、すべての依頼を済ませる
@@ -72,8 +72,8 @@ Adaptraceのskillに共通の決まり。
 - **CLIが断ったとき**（ADR-072）：`stamp --verified`、`link`、`settle` は、記録が見直していない変更まで済ませてしまう場合に断る。メッセージに従い、次のように対応する
   - `is older than <依存先>, which it depends on`：その依存先も文書より新しい。`verified` を書いても、`settle --changed` で `generated` を書いても、その依存先の変更の見直しも済んだことになる。その変更の下でも本文が成り立つかを利用者に確認する。成り立つなら、依存先ごとに `--ack <依存先>` を付けて実行し直す。判断できなければ実行せず、見直しが要る文書として報告する
   - `has a review request without a hash`：古い見直しの依頼がある。その依頼の横で何が変わったかは分からない。文書全体を見直してから、`settle` で `--because` を付けずに、すべての依頼を済ませる。本文を修正したら `--changed` を付ける。`link` で断られたときは、その後で `link` を実行し直す。`settle --because` で断られたときは、これで済む
-  - `stale-generated`、`its content changed after its latest record`：記録のない内容の変更がある。何が変わったかを利用者に確認し、`stamp` で記録してから実行し直す
-  - `its latest record has no hash this version reads`：記録がないか、古い形の記録である。`stamp --backfill` では書けない。内容を変えていないと利用者が確認したら `stamp --verified`、そうでなければ `stamp` で記録してから実行し直す
+  - `stale-generated`、`its content changed after its latest record`：記録のない内容の変更がある。`settle` で断られ、このskillの見直しで本文を修正したのなら、`--changed` を付けて実行し直す。それ以外は、何が変わったかを利用者に確認し、`stamp` で記録してから実行し直す
+  - `its latest record has no hash this version reads`：この版が読めるハッシュの記録がない。記録がない、古い形の記録である、新しい版のハッシュである、のどれかである。`stamp --backfill` では書けない。内容を変えていないと利用者が確認したら `stamp --verified`、そうでなければ `stamp` で記録してから実行し直す
   - `its latest record has no hash`（`this version reads` がないもの）：その文書だけを記録してから実行し直す。最新の記録の後に内容を変えていないと利用者が確認したら、`adaptrace stamp <文書> --verified` で記録する。`generated` は変わらない。内容を変えていたときだけ、`--verified` を付けずに `stamp` で記録する。下流の文書が見直しの対象になる。バンドル全体には `adaptrace stamp --backfill` を案内してよい。ただし、バンドルにある、ハッシュのない文書すべてに書くので、このskillの範囲外の文書も変わることを伝え、承認を得てから実行する。書けなかった文書は、利用者に確認して `stamp` で記録する
   - `stale cannot read`、`fix it by hand`、`edit it by hand`、`fix it first`：その箇所を利用者に示し、手で修正してもらう。フロントマターのコメントや引用符が原因なら、利用者に取り除いてもらってから実行し直す
   - `is a draft`：`link` なら、`--reviewed` を付けずに実行し直す。`settle` なら、`status: draft` の文書は承認してから実行する。承認がこのskillの範囲外なら、報告だけにする
