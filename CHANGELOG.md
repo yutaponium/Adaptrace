@@ -33,7 +33,7 @@
 
 ### Changed
 
-- skill `adaptrace-minutes` と `adaptrace-adopt`：Backlog.mdで運用するバンドルでは、終わったTaskの `state` に、`config.yml` の `statuses` の最後の値を、`sync` と同じ規則で変換した値を使うようにした（ADR-074）。これまでは、終わったことを表す値がバンドルになければ `done` を勧めた。`done` が途中のステータスのバンドルでは、そのTaskが完了にならなかった
+- skill `adaptrace-minutes` と `adaptrace-adopt`：Backlog.mdで運用するバンドルでは、終わったTaskの `state` に、`config.yml` にある `statuses` の最後の値を、`sync` と同じ規則で変換した値を使うようにした（ADR-074）。`adaptrace-minutes` は、まだ始めていないTaskにも、`default_status` か最初のステータスを変換した値を使う。これまでは、終わったことを表す値がバンドルになければ `done` を勧めた。`done` が途中のステータスのバンドルでは、そのTaskが完了にならなかった
 - `adaptrace board` と `adaptrace estimate`、MCPの `board` と `estimate_context`：Backlog.mdの `config.yml` が読めないとき、警告して、Backlog.mdのステータスを使わずに続けるようにした。`stale` と `coverage` にそろえた。これまでは、YAMLが壊れているとエラーで止まり、権限がないなどで読めないときは警告しなかった
 - skill `adaptrace-change-request`：影響の見積もりの前に、TaskとMilestoneの完了の値を決め、`estimate` に `--done` を付けるようにした。Backlog.mdのディレクトリが `backlog` でなければ、`--backlog` も付ける。これまでは `--done` を渡さず、既定の値と `./backlog/config.yml` の `statuses` だけで判定した。そのため、`completed` などで終わったTaskが、作り直しになるタスクに出なかった
 - 完了の判定を、`stale`、`coverage`、`board`、`estimate` でそろえた（ADR-073、ADR-074）。完了の値は、`--done`（MCPでは `done`）か既定（`done`、`closed`、`implemented`）である。Taskでは、Backlog.mdの `config.yml` に `statuses` があれば、最後の値を加え、それより前の値を除く。最後の値は、`sync` と同じ規則で変換した値と、`config.yml` に書かれた名前そのままの値を、どちらも加える。どちらも、`--done` を渡したときも同じである。ほかの型には、Backlog.mdのステータスを使わない。`status: draft` の文書は、`state` が完了の値でも完了にしない。これまで `board` と `estimate` は、Backlog.mdの最後の値か `done` と完全に一致するものだけを完了とし、draftも区別しなかった。`board` の「waiting for」、`estimate` の `reopens` と期日に響くMilestone、`stale` の `done`、`coverage` の結果が変わることがある
