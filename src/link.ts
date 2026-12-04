@@ -6,7 +6,7 @@ import { type Bundle, withFiles } from "./bundle";
 import { driftIssues, hashDrift, latestRecords } from "./drift";
 import { addReviewRequest, comments, parseDocument } from "./frontmatter";
 import { conceptAt, dependencyTargets } from "./graph";
-import { documentHash, recordHash } from "./hash";
+import { conceptHash, documentHash, recordHash, sameHash } from "./hash";
 import { reviewRequests } from "./history";
 import { resolvePath } from "./links";
 import { proposeFiles } from "./propose";
@@ -117,6 +117,25 @@ export function removedDependencies(
   for (const k of unset) delete after[k];
   const now = names(after);
   return [...names(fm)].filter((t) => !now.has(t));
+}
+
+// The documents the readable review requests in `entries` came from:
+// stale lists the document for each of them while it is there, so a record
+// written now hides none of them.
+export function requestedDependencies(
+  bundle: Bundle,
+  path: string,
+  entries: unknown[],
+): string[] {
+  return settledBecause(
+    bundle,
+    path,
+    entries.filter(
+      (e) =>
+        reviewRequests({ frontmatter: { review_requested: [e] } }).length === 1,
+    ),
+    [],
+  );
 }
 
 // The documents named in --ack (ack in MCP), or an error for one that is
@@ -349,23 +368,23 @@ export function planLink(
         },
       });
       if (sides === null) {
-        const unhashed = left.some((e) => recordHash(e).kind !== "hash");
-        const hashedRecord = latestRecords(fm).some(
-          (e) => recordHash(e).kind === "hash",
-        );
-        const unreadable =
-          hashedRecord &&
-          left.some(
-            (e) =>
-              reviewRequests({ frontmatter: { review_requested: [e] } })
-                .length !== 1,
-          );
+        const readable = (e: unknown) =>
+          reviewRequests({ frontmatter: { review_requested: [e] } }).length ===
+          1;
+        const unhashed = left.filter((e) => recordHash(e).kind !== "hash");
+        // backfill adds a hash only where no latest record has one, nor a
+        // review request without one.
+        const backfill =
+          unhashed.length === 0 &&
+          latestRecords(fm).every((e) => recordHash(e).kind === "none");
         return {
-          error: unreadable
+          error: unhashed.some((e) => !readable(e))
             ? `${path} has a review request stale cannot read (no by, or an at without a UTC offset, for example); fix it by hand first`
-            : hashedRecord && unhashed
+            : unhashed.length > 0
               ? `${path} has a review request without a hash, so whether its content changed before cannot be told; review it and settle that request first (adaptrace settle)`
-              : `${path}: its latest record has no hash; add one first with adaptrace stamp --backfill (or record it with adaptrace stamp)`,
+              : backfill
+                ? `${path}: its latest record has no hash; add one first with adaptrace stamp --backfill (or record it with adaptrace stamp)`
+                : `${path}: its latest record has no hash this version reads; record it first with adaptrace stamp`,
         };
       }
     } else {
@@ -540,11 +559,28 @@ export function planSettle(
       error: `${path}: its content changed after its latest record or request (stale-generated); if the body was fixed in this review, give --changed`,
     };
   }
+  // --changed is for a body changed in the review: a content that is still
+  // what a request recorded changed nothing since.
+  if (options.changed) {
+    const now = conceptHash(doc);
+    if (
+      // Any request: a later link wrote its own, with the latest content.
+      entries.some((e) => {
+        const r = recordHash(e);
+        return r.kind === "hash" && sameHash(r.hash, now);
+      })
+    ) {
+      return {
+        error: `${path}: its content has not changed since the review request; leave out --changed to record the review with verified`,
+      };
+    }
+  }
   const ack = ackedDocuments(bundle, options.ack ?? []);
   if ("error" in ack) return ack;
   const refused = hiddenError(bundle, path, [
     ...ack,
     ...settledBecause(bundle, path, entries, kept),
+    ...requestedDependencies(bundle, path, kept),
   ]);
   if (refused !== null) return { error: refused };
   const before = read(path);

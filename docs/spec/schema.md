@@ -347,8 +347,9 @@ adaptrace stamp --backfill [bundle]                                   # 移行�
 `verified` を書くと、文書は記録の日時まで見直したことになります。`stale` の `older-than-dependency` は、記録の日時より前に変わった依存先について、すべて消えます。そのため、`verified` を書くコマンドは、文書が依存先より古いときは断ります（[ADR-072](../../.adaptrace/decisions/adr-072-link-and-settle.md)）。
 
 - 対象は、`stamp --verified`、`link`（`--reviewed` と、依存関係を外すだけのとき）、`settle`（`--changed` のときも含む）、MCPの `propose_update`（`review: true` と、見直しの依頼を削除する変更）です。`assess` は、`none` と `minor` の判定で `verified` を書く更新案を作らず、その理由を示します
-- その操作が扱う依存先は除きます。`link` では追加した依存先と外した依存先です。ただし、`stale` がたどるキー（`depends_on`、`derived_from`、`satisfies`）に残る依存先は除きません。MCPの `propose_update` では、その変更で外す依存先も除きます。`assess` では、判定した依存先です。`settle` とMCPの `propose_update` では、削除する依頼の `because` の文書です
+- その操作が扱う依存先は除きます。`link` では追加した依存先と外した依存先です。ただし、`stale` がたどるキー（`depends_on`、`derived_from`、`satisfies`）に残る依存先は除きません。MCPの `propose_update` では、その変更で外す依存先も除きます。`assess` では、判定した依存先です。`settle` とMCPの `propose_update` では、依頼の `because` の文書です。削除する依頼も、残す依頼も含みます。残す依頼の文書は、その依頼が `stale` に示され続けるためです
 - 利用者がほかの依存先の変更も確認したときは、`--ack <依存先>` で明示します。MCPでは `ack` です。MCPの `propose_update` は、どの依存先について見直したかを知らないので、`assess_context` の依存先など、見直した依存先も `ack` に渡します。複数あれば、それぞれ指定します。依存先は、バンドルのルートからのパスです。文書でない値は、使い方の誤りです。確認を行わない操作に指定するのも、使い方の誤りです
+- 日時のない文書は、日時のあるすべての依存先より古いとみなします
 - 断るときは、確認していない依存先を示します
 
 ### 依存関係の変更（`adaptrace link <文書>`）
@@ -404,7 +405,7 @@ adaptrace settle tasks/sender.md --changed --by human:sato                      
   - `--because` の文書についての依頼がない
   - 削除する項目に、`stale` が読めない項目がある（`by` がない、`at` にUTCオフセットがないなど）。依頼として示されていないので、黙って消さないためです。先に手で修正します
   - `--changed` がなく、依頼の後に内容が変わっている文書（`stale-generated`）。見直しで本文を修正したなら、`--changed` を付けます
-  - `--changed` で、内容が最新の記録の `generated` と同じ文書（`stamp` と同じ）
+  - `--changed` で、内容が最新の記録の `generated` と同じ文書（`stamp` と同じ）。または、どれかの依頼のハッシュと同じ文書。依頼の後に何も変えていないためです
 - 既定では差分を示すだけです。`--write` を付けると書き込みます。`--at` の決まりは `stamp` と同じです
 - `--format json`：`path`、`record`、`settled`、`kept`、`written`、`diff`、`newIssues`、`errors`、`writeError` を返します。`settled` は削除した項目の `because`（ない項目は `null`）、`kept` は残した項目の数です
 - 終了コードは `stamp` と同じです

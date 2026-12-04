@@ -16,7 +16,7 @@ import { buildGraph } from "./graph";
 import { contentHash, recordHash, sameHash, textHashedStamp } from "./hash";
 import { git, lastUpdated } from "./history";
 import { stale } from "./impact";
-import { DATETIME } from "./schema";
+import { DATETIME, DEPENDENCY_KEYS } from "./schema";
 import { type Stamp, withModified } from "./stamps";
 import { validate } from "./validate";
 
@@ -45,14 +45,20 @@ function withErrors(bundle: Bundle, paths: string[]): string[] {
   return paths.filter((p) => errors.has(p));
 }
 
-// stale's report of a bundle, which does not change while it is read.
-const staleReports = new WeakMap<Bundle, ReturnType<typeof stale>>();
+// What stale reads of a bundle, which does not change while it is read.
+interface StaleState {
+  report: ReturnType<typeof stale>;
+  graph: ReturnType<typeof buildGraph>;
+  updated: ReturnType<typeof lastUpdated>;
+}
+const staleStates = new WeakMap<Bundle, StaleState>();
 
 // The dependencies of the document at `path` that changed after it was
 // last looked at (older-than-dependency in stale), but for `skip`: a new
 // verified would settle them too, though nobody reviewed the document
 // against them (ADR-072). So would settle's generated, which is checked
-// too; stamp's generated records an edit, and is not.
+// too; stamp's generated records an edit, and is not. A document with no
+// date is older than every dependency that has one.
 export function hiddenDependencies(
   bundle: Bundle,
   path: string,
@@ -60,20 +66,30 @@ export function hiddenDependencies(
 ): string[] {
   const left = new Set(skip);
   // Once per bundle: stamp and assess check many documents of one bundle.
-  let report = staleReports.get(bundle);
-  if (report === undefined) {
-    report = stale(bundle, buildGraph(bundle), lastUpdated(bundle));
-    staleReports.set(bundle, report);
+  let state = staleStates.get(bundle);
+  if (state === undefined) {
+    const graph = buildGraph(bundle);
+    const updated = lastUpdated(bundle);
+    state = { report: stale(bundle, graph, updated), graph, updated };
+    staleStates.set(bundle, state);
   }
-  const doc = report.stale.find((d) => d.path === path);
-  return [
-    ...new Set(
-      (doc?.reasons ?? [])
+  const { report, graph, updated } = state;
+  const found = report.unknown.includes(path)
+    ? graph.edges
+        .filter(
+          (e) =>
+            e.from === path &&
+            DEPENDENCY_KEYS[e.kind as keyof typeof DEPENDENCY_KEYS]
+              ?.propagates === true &&
+            updated.has(e.to) &&
+            bundle.concepts.get(e.to)?.frontmatter.status !== "deprecated",
+        )
+        .map((e) => e.to)
+    : (report.stale.find((d) => d.path === path)?.reasons ?? [])
         .filter((r) => r.kind === "older-than-dependency")
         .map((r) => r.dependency)
-        .filter((d): d is string => d !== undefined && !left.has(d)),
-    ),
-  ].sort();
+        .filter((d): d is string => d !== undefined);
+  return [...new Set(found.filter((d) => !left.has(d)))].sort();
 }
 
 // The refusal for hiddenDependencies, or null when there are none.

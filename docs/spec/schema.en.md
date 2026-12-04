@@ -340,8 +340,9 @@ adaptrace stamp --backfill [bundle]                                   # migratio
 Writing `verified` counts the document as reviewed up to the time of the record. Every `older-than-dependency` in `stale` for a dependency changed before that time goes away. So the commands that write `verified` refuse when the document is older than a dependency ([ADR-072](../../.adaptrace/decisions/adr-072-link-and-settle.md)).
 
 - They are `stamp --verified`, `link` (with `--reviewed`, and when it only removes dependencies), `settle` (with `--changed` too) and the MCP `propose_update` (`review: true`, and an edit that removes review requests). For a `none` or `minor` judgment, `assess` makes no update proposal that writes `verified`, and says why
-- The dependencies the operation deals with are left out: for `link`, the dependencies added and removed, but not one still named under a key `stale` follows (`depends_on`, `derived_from`, `satisfies`); for the MCP `propose_update`, also the dependencies its edit removes; for `assess`, the dependency judged; for `settle` and the MCP `propose_update`, the `because` documents of the requests removed
+- The dependencies the operation deals with are left out: for `link`, the dependencies added and removed, but not one still named under a key `stale` follows (`depends_on`, `derived_from`, `satisfies`); for the MCP `propose_update`, also the dependencies its edit removes; for `assess`, the dependency judged; for `settle` and the MCP `propose_update`, the `because` documents of its requests, removed or kept: a kept request keeps the document listed by `stale`
 - When the user also checked the change of another dependency, name it with `--ack <dependency>`; in MCP, `ack`. The MCP `propose_update` does not know which dependency the document was reviewed against, so name that one in `ack` too (the target of `assess_context`, for example). Give each one. A dependency is a path from the bundle root. A value that is not a document is a usage error, and so is giving it to an operation that makes no check
+- A document with no date counts as older than every dependency that has one
 - A refusal names the dependencies not checked
 
 ### Changing dependencies (`adaptrace link <document>`)
@@ -397,7 +398,7 @@ adaptrace settle tasks/sender.md --changed --by human:sato                      
   - No request because of the `--because` document
   - An entry to remove that `stale` cannot read (no `by`, an `at` without a UTC offset, and so on): it was never shown as a request, so it is not removed silently. Fix it by hand first
   - Without `--changed`, a document whose content changed after the request (`stale-generated`). If the body was fixed in the review, give `--changed`
-  - With `--changed`, a document whose content matches the `generated` of its latest record (as `stamp`)
+  - With `--changed`, a document whose content matches the `generated` of its latest record (as `stamp`), or the hash of one of its requests: nothing changed after the request
 - By default it only shows the diff. `--write` writes it. `--at` follows the same rules as `stamp`
 - `--format json`: returns `path`, `record`, `settled`, `kept`, `written`, `diff`, `newIssues`, `errors` and `writeError`. `settled` holds the `because` of each entry removed (`null` for one without), and `kept` the number of entries kept
 - The exit codes are the same as `stamp`'s

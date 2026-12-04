@@ -972,3 +972,85 @@ test("round 4: propose_update skips dependencies its edit removes", async () => 
   expect(r.isError).not.toBe(true);
   await client.close();
 });
+
+test("round 6: settling one request leaves the other's dependency to its own request; --changed needs a change", async () => {
+  const dir = await copy();
+  await stamped(dir, "tasks/setup.md", "2026-11-06T10:00:00+09:00");
+  for (const d of ["/decisions/sns.md", "/requirements/notify.md"]) {
+    capture();
+    expect(
+      await run([
+        "link",
+        "tasks/setup.md",
+        "--add",
+        `depends_on=${d}`,
+        "--by",
+        "h",
+        "--bundle",
+        dir,
+        "--write",
+      ]),
+    ).toBe(0);
+    mock.restore();
+  }
+  // notify is older than setup; make it newer.
+  const notify = join(dir, "requirements/notify.md");
+  await writeFile(notify, `${await readFile(notify, "utf8")}\nChanged.\n`);
+  await stamped(dir, "requirements/notify.md", "2026-11-21T10:00:00+09:00");
+  let io = capture();
+  expect(
+    await run([
+      "settle",
+      "tasks/setup.md",
+      "--because",
+      "/decisions/sns.md",
+      "--changed",
+      "--by",
+      "h",
+      "--bundle",
+      dir,
+    ]),
+  ).toBe(2);
+  expect(io.err()).toContain("leave out --changed");
+  mock.restore();
+  io = capture();
+  expect(
+    await run([
+      "settle",
+      "tasks/setup.md",
+      "--because",
+      "/decisions/sns.md",
+      "--by",
+      "h",
+      "--bundle",
+      dir,
+      "--write",
+    ]),
+  ).toBe(0);
+  mock.restore();
+  expect((await staleOf(dir, "tasks/setup.md")).map((r) => r.kind)).toContain(
+    "review-requested",
+  );
+});
+
+test("round 6: a document with no date is older than every dated dependency", async () => {
+  const dir = await copy();
+  const path = join(dir, "tasks/account.md");
+  await writeFile(
+    path,
+    (await readFile(path, "utf8")).replace(/generated: .*\n/, ""),
+  );
+  const io = capture();
+  expect(
+    await run([
+      "stamp",
+      "tasks/account.md",
+      "--verified",
+      "--by",
+      "h",
+      "--bundle",
+      dir,
+    ]),
+  ).toBe(2);
+  expect(io.err()).toContain("older than decisions/mail.md");
+});
