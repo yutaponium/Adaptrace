@@ -9,7 +9,13 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 import pkg from "../package.json";
 import { assessContext } from "./assess";
-import { loadBacklog, loadBacklogConfig, nowIso, planSync } from "./backlog";
+import {
+  type BacklogConfig,
+  loadBacklog,
+  loadBacklogConfig,
+  nowIso,
+  planSync,
+} from "./backlog";
 import { board, doneState } from "./board";
 import { type Bundle, loadBundle } from "./bundle";
 import {
@@ -108,6 +114,15 @@ function proposeIfReadable(
     );
   }
   return json(proposal(bundle, path, before, text));
+}
+
+// The Backlog.md config when its directory is there, as the CLI reads it:
+// without it, the last default status would count as finished too.
+async function backlogConfigIfAny(
+  root: string,
+): Promise<BacklogConfig | undefined> {
+  const info = await stat(root).catch(() => null);
+  return info?.isDirectory() ? await loadBacklogConfig(root) : undefined;
 }
 
 export function createServer(options: McpOptions): McpServer {
@@ -391,7 +406,7 @@ export function createServer(options: McpOptions): McpServer {
           "give documents, or a request that names what it changes in changes",
         );
       }
-      const config = await loadBacklogConfig(options.backlog);
+      const config = await backlogConfigIfAny(options.backlog);
       const report = estimate(bundle, buildGraph(bundle), targets, {
         request: req,
         done: doneState(config, done),
@@ -621,7 +636,7 @@ export function createServer(options: McpOptions): McpServer {
     },
     async ({ done }) => {
       const bundle = await open();
-      const config = await loadBacklogConfig(options.backlog);
+      const config = await backlogConfigIfAny(options.backlog);
       return json({
         columns: board(bundle, buildGraph(bundle), config, done),
       });

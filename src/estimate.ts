@@ -35,7 +35,7 @@ export interface EstimateItem {
   // (see reviewSteps). Starting documents are 1 unless another one reaches
   // them.
   step: number;
-  // A Task whose state is the finished one: the change reopens it.
+  // A finished Task (a done state, not a draft): the change reopens it.
   reopens: boolean;
 }
 
@@ -74,8 +74,9 @@ function text(value: unknown): string | null {
   return null;
 }
 
-// What changing `targets` reaches. `done` is the state that means finished
-// (the last Backlog.md status, or "done"). Deprecated documents are left
+// What changing `targets` reaches. `done` lists the states that mean
+// finished (the defaults or --done, plus the last Backlog.md status); a
+// status: draft document is not finished whatever its state (ADR-063). Deprecated documents are left
 // out, also as starting documents. Update dates play no part, so git is not
 // read.
 export function estimate(

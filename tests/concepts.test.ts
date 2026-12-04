@@ -31,6 +31,14 @@ async function cli(args: string[]) {
 }
 
 async function json(args: string[]) {
+  // board and estimate read ./backlog by default: a path with none keeps
+  // the expectations from depending on where the tests run.
+  if (
+    (args[0] === "board" || args[0] === "estimate") &&
+    !args.includes("--backlog")
+  ) {
+    args = [...args, "--backlog", "tests/fixtures/concepts-backlog/none"];
+  }
   // biome-ignore lint/suspicious/noExplicitAny: the JSON output of a command
   return JSON.parse((await cli([...args, "--format", "json"])).out) as any;
 }
@@ -139,15 +147,18 @@ test("stopped: status: deprecated", async () => {
   expect(await recommended()).not.toContain(stopped);
   const stale = await json(["stale", F]);
   expect(paths(stale.stale)).not.toContain(stopped);
+  // t-stopped-new is newer than t-via-stopped, which depends on it.
+  expect(paths(stale.stale)).not.toContain("tasks/t-via-stopped.md");
   expect(
     stale.stale.flatMap((s: { reasons: { dependency?: string }[] }) =>
       s.reasons.map((r) => r.dependency),
     ),
-  ).not.toContain(stopped);
+  ).not.toContain("tasks/t-stopped-new.md");
   const impact = await json(["impact", "decisions/d-new.md", "--bundle", F]);
   expect(paths(impact.affected)).not.toContain(stopped);
-  // Reached through it: t-waiting depends on it.
-  expect(paths(impact.affected)).toContain("tasks/t-waiting.md");
+  expect(paths(impact.affected)).not.toContain("tasks/t-stopped-new.md");
+  // Walked through: t-via-stopped is reached only through t-stopped-new.
+  expect(paths(impact.affected)).toContain("tasks/t-via-stopped.md");
   const progress = await json([
     "progress",
     "change-requests/cr-b.md",
