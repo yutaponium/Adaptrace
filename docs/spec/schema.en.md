@@ -864,6 +864,73 @@ Other rules:
 
 The exit code is 1 when the bundle would have errors or a file could not be written.
 
+## Concepts and commands
+
+What each command does with the meanings ADR-063 unified. The default finished values are `done`, `closed` and `implemented`, compared without case or surrounding spaces. `stale` and `coverage` take others with `--done` (`done` in MCP).
+`tests/concepts.test.ts` checks each row of the tables on the bundle in `tests/fixtures/concepts/`. When you add or remove a row, change the test the same way.
+
+### No value (an explicit `null`)
+
+| Command | Behavior |
+|---|---|
+| `validate --strict` | Counts an explicit `null` in a recommended key as a value. Not `sources: null`, nor a key with nothing written (`owner:`) |
+| `validate` | Warns about `status: null` with `invalid-status`, since `status` is not a recommended key |
+| `stale` | `stale_after: null` sets no deadline. A `null` dependency key makes no dependency |
+| `progress` | `received_at: null` means the date received is unknown; it is not shown as a bad value |
+| `conflicts` | Shows a change request with `changes: null` in `noChanges`, not in `unlinked` |
+| `estimate --request` | A change request with `changes: null` has no starting document: a usage error |
+| `health` | A document with an explicit `null` in `derived_from`, `depends_on` or `changes` is not an orphan |
+| `new --set` | `<key>=null` writes YAML `null`. `sources=null` is a usage error |
+| `list` | Shows a document with `status: null` under `--status stable` |
+
+### Stopped (`status: deprecated`)
+
+| Command | Behavior |
+|---|---|
+| `validate --strict` | Does not check the recommended keys |
+| `stale` | Shows it neither as an older document nor as a newer dependency |
+| `impact` | Walks through it, but does not list it for review |
+| `progress` | Lists it in `deprecated`, and does not count it in the review status |
+| `coverage` | Does not count it as satisfying a requirement |
+| `board` | Does not show it, and nothing waits for it |
+| `list` | Hidden by default; shown with `--status deprecated` |
+| `estimate` | Does not list it among the documents the change reaches |
+| `health` | Shows `deprecated-target` when a live document depends on it |
+| `conflicts` | Does not check a deprecated change request |
+
+### Finished (`state`)
+
+`stale` and `coverage` do not take a `status: draft` document as finished, whatever its `state`. `board` and `estimate` do not use the finished defaults yet.
+
+| Command | Behavior |
+|---|---|
+| `stale` | Shows it, set apart with `done` |
+| `coverage` | A requirement is `covered` when every Task and Milestone that satisfies it is finished |
+| `board` | Nothing waits for a Task whose `state` is the "finished" value: the last of Backlog.md `statuses` converted as `sync` does (`In Review` becomes `in_review`), or `done` when no `config.yml` lists them. The `state` is compared as written, and `status: draft` makes no difference |
+| `estimate` | Shows a Task whose `state` is the "finished" value with `reopens`; a Milestone whose `state` is that value is not at risk. The "finished" value is the same as in `board` |
+| `conflicts` | Uses its list of settled values (`--settled`), not the finished defaults |
+| `list` | `--state` compares the value as written |
+
+### Unapproved (`status: draft`)
+
+| Command | Behavior |
+|---|---|
+| `validate --strict` | Does not check the recommended keys |
+| `stale` | Lists it for review |
+| `impact` | Lists it for review |
+| `progress` | Does not count it as reviewed; counts it in `drafts` |
+| `coverage` | Shows it as satisfying the requirement, but not as done; the requirement stays `open` |
+
+### Content changes and other changes
+
+The content is the body, `title`, the dependency keys and `sources` ("Content changes").
+
+| Command | Behavior |
+|---|---|
+| `propose_update` | Moves `generated` only when the content changes; `modified` always moves |
+| `validate` | `stale-generated` counts content changes only, not a change of `state` and the like alone |
+| `stamp` | Refuses without `--verified` when the latest record is `generated` and its hash matches the content |
+
 ## MCP server (`adaptrace mcp [bundle]`)
 
 Starts as a stdio MCP server ([ADR-012](../../.adaptrace/decisions/adr-012-mcp-server.md)).

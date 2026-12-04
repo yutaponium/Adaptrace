@@ -1,0 +1,340 @@
+// The concept and command table in docs/spec/schema.md ("Concepts and
+// commands", ADR-063): one test per table, one expectation per row, on
+// tests/fixtures/concepts. Change a row and its expectation together.
+import { afterEach, expect, mock, spyOn, test } from "bun:test";
+import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { loadBundle } from "../src/bundle";
+import { run } from "../src/cli";
+import { buildGraph } from "../src/graph";
+import { createServer } from "../src/mcp";
+
+const F = "tests/fixtures/concepts";
+
+afterEach(() => {
+  mock.restore();
+});
+
+// Runs the CLI and returns its exit code and output.
+async function cli(args: string[]) {
+  const log = spyOn(console, "log").mockImplementation(() => {});
+  const error = spyOn(console, "error").mockImplementation(() => {});
+  const code = await run(args);
+  const out = log.mock.calls.map((c) => String(c[0])).join("\n");
+  const err = error.mock.calls.map((c) => String(c[0])).join("\n");
+  log.mockRestore();
+  error.mockRestore();
+  return { code, out, err };
+}
+
+async function json(args: string[]) {
+  // board and estimate read ./backlog by default: a path with none keeps
+  // the expectations from depending on where the tests run.
+  if (
+    (args[0] === "board" || args[0] === "estimate") &&
+    !args.includes("--backlog")
+  ) {
+    args = [...args, "--backlog", "tests/fixtures/concepts-backlog/none"];
+  }
+  // biome-ignore lint/suspicious/noExplicitAny: the JSON output of a command
+  return JSON.parse((await cli([...args, "--format", "json"])).out) as any;
+}
+
+type Issue = { code: string; file: string; message: string };
+
+async function issues(strict: boolean, dir = F): Promise<Issue[]> {
+  const { out } = await cli(["validate", dir, ...(strict ? ["--strict"] : [])]);
+  return out
+    .split("\n")
+    .map((l) => l.match(/^warning (\S+):\d+\s+(.*)\s+\[([a-z-]+)\]$/))
+    .filter((m) => m !== null)
+    .map((m) => ({ file: m[1] ?? "", message: m[2] ?? "", code: m[3] ?? "" }));
+}
+
+// Documents that validate --strict says lack a recommended key.
+const recommended = async () =>
+  (await issues(true))
+    .filter((i) => i.code === "missing-recommended")
+    .map((i) => i.file);
+
+const paths = (items: { path: string }[]) => items.map((i) => i.path);
+
+test("no value: an explicit null", async () => {
+  // validate --strict: a written null counts; sources: null and a key
+  // with no value do not.
+  const strict = (await issues(true)).filter(
+    (i) => i.code === "missing-recommended",
+  );
+  const missing = (file: string) =>
+    strict.filter((i) => i.file === file).map((i) => i.message);
+  expect(missing("tasks/t-waiting.md").join()).not.toMatch(
+    /'owner'|'derived_from'/,
+  );
+  expect(missing("tasks/t-blank-owner.md").join()).toContain("no 'owner'");
+  expect(missing("decisions/d-sources-null.md").join()).toContain(
+    "'derived_from'",
+  );
+  // validate: status: null is not a lifecycle value.
+  const plain = await issues(false);
+  expect(
+    plain.filter((i) => i.code === "invalid-status").map((i) => i.file),
+  ).toEqual(["tasks/t-status-null.md"]);
+  // stale: stale_after: null sets no deadline, and derived_from: null
+  // makes no dependency.
+  const stale = await json(["stale", F]);
+  expect(paths(stale.stale)).not.toContain("tasks/t-waiting.md");
+  // Only null dependency keys: nothing to be older than.
+  for (const p of ["requirements/req-d.md", "decisions/d-none.md"]) {
+    expect(paths(stale.stale)).not.toContain(p);
+  }
+  const graph = buildGraph(await loadBundle(F));
+  const from = (p: string) =>
+    graph.edges.filter((e) => e.from === p).map((e) => e.kind);
+  expect(from("tasks/t-waiting.md")).toEqual(["depends_on", "depends_on"]);
+  expect(from("change-requests/cr-new.md")).toEqual([]);
+  // progress: received_at: null is an unknown date, not a bad one.
+  const progress = await json([
+    "progress",
+    "change-requests/cr-new.md",
+    "--bundle",
+    F,
+  ]);
+  expect(progress.baseline).toBeNull();
+  expect(progress.badReceivedAt).toBeNull();
+  // conflicts: changes: null is in noChanges, not unlinked.
+  const conflicts = await json(["conflicts", F]);
+  expect(conflicts.noChanges).toEqual(["change-requests/cr-new.md"]);
+  expect(conflicts.unlinked).toEqual([]);
+  // estimate --request: no starting document.
+  const estimate = await cli([
+    "estimate",
+    "--request",
+    "change-requests/cr-new.md",
+    "--bundle",
+    F,
+  ]);
+  expect(estimate.code).toBe(2);
+  expect(estimate.err).toContain("names no documents in changes");
+  // health: changes: null keeps the request out of the orphans.
+  const health = await json(["health", F]);
+  const orphans = health
+    .filter((f: { code: string }) => f.code === "orphan")
+    .map((f: { file: string }) => f.file);
+  expect(orphans).not.toContain("change-requests/cr-new.md");
+  expect(orphans).not.toContain("decisions/d-none.md");
+  expect(orphans).not.toContain("requirements/req-d.md");
+  expect(orphans).toContain("decisions/d-sources-null.md");
+  // new --set: key=null writes YAML null; sources=null is refused.
+  const base = [
+    "new",
+    "tasks/x.md",
+    "--bundle",
+    F,
+    "--type",
+    "Task",
+    "--title",
+    "X",
+  ];
+  const owner = await cli([...base, "--set", "owner=null"]);
+  expect(owner.code).toBe(0);
+  expect(owner.out).toContain("\nowner: null\n");
+  expect((await cli([...base, "--set", "sources=null"])).code).toBe(2);
+  // list: status: null is shown as stable.
+  const list = await json(["list", F, "--status", "stable"]);
+  expect(paths(list.documents)).toContain("tasks/t-status-null.md");
+});
+
+test("stopped: status: deprecated", async () => {
+  const stopped = "tasks/t-stopped.md";
+  expect(await recommended()).not.toContain(stopped);
+  const stale = await json(["stale", F]);
+  expect(paths(stale.stale)).not.toContain(stopped);
+  // t-stopped-new is newer than t-via-stopped, which depends on it.
+  expect(paths(stale.stale)).not.toContain("tasks/t-via-stopped.md");
+  expect(
+    stale.stale.flatMap((s: { reasons: { dependency?: string }[] }) =>
+      s.reasons.map((r) => r.dependency),
+    ),
+  ).not.toContain("tasks/t-stopped-new.md");
+  const impact = await json(["impact", "decisions/d-new.md", "--bundle", F]);
+  expect(paths(impact.affected)).not.toContain(stopped);
+  expect(paths(impact.affected)).not.toContain("tasks/t-stopped-new.md");
+  // Walked through: t-via-stopped is reached only through t-stopped-new.
+  expect(paths(impact.affected)).toContain("tasks/t-via-stopped.md");
+  const progress = await json([
+    "progress",
+    "change-requests/cr-b.md",
+    "--bundle",
+    F,
+  ]);
+  expect(progress.deprecated).toEqual([stopped]);
+  expect(paths(progress.items)).not.toContain(stopped);
+  const coverage = await json(["coverage", F]);
+  expect(
+    coverage.requirements.flatMap((r: { satisfiers: { path: string }[] }) =>
+      paths(r.satisfiers),
+    ),
+  ).not.toContain(stopped);
+  const board = await json(["board", F]);
+  const tasks = board.columns.flatMap(
+    (c: { tasks: { path: string; waitingFor: string[] }[] }) => c.tasks,
+  );
+  expect(paths(tasks)).not.toContain(stopped);
+  expect(
+    tasks.flatMap((t: { waitingFor: string[] }) => t.waitingFor),
+  ).not.toContain(stopped);
+  expect(paths((await json(["list", F])).documents)).not.toContain(stopped);
+  expect(
+    paths((await json(["list", F, "--status", "deprecated"])).documents),
+  ).toContain(stopped);
+  const estimate = await json([
+    "estimate",
+    "decisions/d-new.md",
+    "--bundle",
+    F,
+  ]);
+  expect(paths(estimate.items)).not.toContain(stopped);
+  const health = await json(["health", F]);
+  expect(
+    health.filter(
+      (f: { code: string; to: string }) =>
+        f.code === "deprecated-target" && f.to === stopped,
+    ),
+  ).toHaveLength(1);
+  const conflicts = await json(["conflicts", F]);
+  expect(paths(conflicts.requests)).not.toContain("change-requests/cr-old.md");
+});
+
+test("finished: state", async () => {
+  const closed = "tasks/t-closed.md";
+  // stale: listed apart; a draft is not finished, whatever its state.
+  const stale = await json(["stale", F]);
+  const done = (p: string) =>
+    stale.stale.find((s: { path: string }) => s.path === p)?.done;
+  expect(done(closed)).toBe(true);
+  expect(done("tasks/t-draft.md")).toBe(false);
+  // coverage: a finished Task or Milestone covers the requirement.
+  const coverage = await json(["coverage", F]);
+  const status = (p: string) =>
+    coverage.requirements.find((r: { path: string }) => r.path === p).status;
+  expect(status("requirements/req-a.md")).toBe("covered");
+  expect(status("requirements/req-c.md")).toBe("covered");
+  // board and estimate do not use the finished defaults yet: their
+  // finished value is the last Backlog.md status, or done without a
+  // config, compared as written, drafts included.
+  const backlog = ["--backlog", "tests/fixtures/concepts-backlog"];
+  const waitingFor = async (task: string, extra: string[] = []) =>
+    (await json(["board", F, ...extra])).columns
+      .flatMap((c: { tasks: { path: string }[] }) => c.tasks)
+      .find((t: { path: string }) => t.path === task).waitingFor;
+  expect(await waitingFor("tasks/t-waiting.md")).toEqual([closed]);
+  expect(await waitingFor("tasks/t-after.md")).toEqual(["tasks/t-released.md"]);
+  expect(await waitingFor("tasks/t-after.md", backlog)).toEqual([
+    "tasks/t-draft.md",
+  ]);
+  const estimate = async (extra: string[] = []) =>
+    json(["estimate", "decisions/d-new.md", "--bundle", F, ...extra]);
+  const reopened = (report: { items: { path: string; reopens: boolean }[] }) =>
+    report.items.filter((i) => i.reopens).map((i) => i.path);
+  const plain = await estimate();
+  expect(reopened(plain)).toEqual(["tasks/t-draft.md"]);
+  expect(paths(plain.milestones)).toEqual(["milestones/m-open.md"]);
+  const released = await estimate(backlog);
+  expect(reopened(released)).toEqual(["tasks/t-released.md"]);
+  expect(paths(released.milestones)).toEqual([
+    "milestones/m-done.md",
+    "milestones/m-open.md",
+  ]);
+  // conflicts: its own settled list. cr-b is approved, which is not a
+  // finished value, and is still left out.
+  const conflicts = await json(["conflicts", F]);
+  expect(paths(conflicts.requests)).not.toContain("change-requests/cr-b.md");
+  expect(
+    paths((await json(["conflicts", F, "--settled", "done"])).requests),
+  ).toContain("change-requests/cr-b.md");
+  // list: --state compares the value as written.
+  const byState = async (state: string) =>
+    paths((await json(["list", F, "--state", state])).documents);
+  expect(await byState("closed")).toEqual([]);
+  expect(await byState("Closed")).toEqual([]);
+  expect(await byState(" Closed ")).toEqual([closed]);
+});
+
+test("unapproved: status: draft", async () => {
+  const draft = "tasks/t-draft.md";
+  expect(await recommended()).not.toContain(draft);
+  expect(paths((await json(["stale", F])).stale)).toContain(draft);
+  const impact = await json(["impact", "decisions/d-new.md", "--bundle", F]);
+  expect(paths(impact.affected)).toContain(draft);
+  const progress = await json([
+    "progress",
+    "change-requests/cr-b.md",
+    "--bundle",
+    F,
+  ]);
+  const item = progress.items.find((i: { path: string }) => i.path === draft);
+  expect(item.status).toBe("to-review");
+  expect(progress.drafts).toBe(1);
+  const coverage = await json(["coverage", F]);
+  const req = coverage.requirements.find(
+    (r: { path: string }) => r.path === "requirements/req-b.md",
+  );
+  expect(req.status).toBe("open");
+});
+
+test("content changes and other changes", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-concepts-"));
+  const client = new Client({ name: "test", version: "0" });
+  try {
+    await cp(F, dir, { recursive: true });
+    const path = "tasks/t-waiting.md";
+    // stamp: a record with a hash for the content as it is.
+    const stamp = ["stamp", path, "--bundle", dir, "--by", "human:t"];
+    expect((await cli([...stamp, "--write"])).code).toBe(0);
+    // A change of state alone: no new record without --verified.
+    const file = join(dir, path);
+    const text = await readFile(file, "utf8");
+    await writeFile(file, text.replace("state: to_do", "state: in_progress"));
+    const again = await cli(stamp);
+    expect(again.code).not.toBe(0);
+    expect(again.err).toContain("its content has not changed");
+    // validate: stale-generated counts content changes only.
+    const staleGenerated = async () =>
+      (await issues(false, dir)).some(
+        (i) => i.file === path && i.code === "stale-generated",
+      );
+    expect(await staleGenerated()).toBe(false);
+    await writeFile(file, `${await readFile(file, "utf8")}\nMore.\n`);
+    expect(await staleGenerated()).toBe(true);
+    // propose_update: generated moves with the content only; modified
+    // always.
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    await Promise.all([
+      createServer({ bundle: dir, backlog: join(dir, "backlog") }).connect(a),
+      client.connect(b),
+    ]);
+    const update = async (args: Record<string, unknown>) => {
+      const result = await client.callTool({
+        name: "propose_update",
+        arguments: { by: "human:ito", path: "tasks/t-closed.md", ...args },
+      });
+      const [first] = result.content as { text: string }[];
+      return (JSON.parse(first?.text ?? "") as { content: string }).content;
+    };
+    const generated =
+      /\ngenerated: \{ by: human:t, at: 2026-11-05T10:00:00\+09:00 \}\n/;
+    const state = await update({ set: { state: "done" } });
+    expect(state).toMatch(generated);
+    expect(state).toMatch(/\nmodified: \{ by: human:ito,/);
+    const title = await update({ set: { title: "Closed again" } });
+    expect(title).not.toMatch(generated);
+    expect(title).toMatch(/\ngenerated: \{ by: human:ito,/);
+    expect(title).toMatch(/\nmodified: \{ by: human:ito,/);
+  } finally {
+    await client.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+});

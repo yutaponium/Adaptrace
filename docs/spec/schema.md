@@ -871,6 +871,73 @@ adaptrace supersede decisions/adr-0001-sendgrid.md decisions/adr-0002-ses.md
 
 バンドルにエラーが出るとき、または書き込めなかったとき、終了コードは1です。
 
+## 概念とコマンドの対応表
+
+ADR-063で統一した意味を、コマンドごとにまとめます。完了の値の既定は `done`、`closed`、`implemented` です。大文字・小文字と前後の空白は区別しません。`stale` と `coverage` では、`--done`（MCPでは `done`）で置き換えられます。
+表の各行は、`tests/concepts.test.ts` が `tests/fixtures/concepts/` のバンドルで確認します。行を追加・削除するときは、テストも同じように変えてください。
+
+### 値がないこと（明示の `null`）
+
+| コマンド | 動作 |
+|---|---|
+| `validate --strict` | 推奨キーの明示の `null` を、値があるものとして数えます。`sources: null` と、値を書いていないキー（`owner:`）は数えません |
+| `validate` | `status: null` を `invalid-status` で警告します。`status` は推奨キーではないためです |
+| `stale` | `stale_after: null` を期限にしません。依存関係のキーの `null` は、依存先を作りません |
+| `progress` | `received_at: null` を、受け付けた日時が分からないものとして扱います。誤った値としては示しません |
+| `conflicts` | `changes: null` の変更要求を、`noChanges` に示します。`unlinked` にはしません |
+| `estimate --request` | `changes: null` の変更要求では起点がないので、使い方の誤りにします |
+| `health` | `derived_from`、`depends_on`、`changes` に明示の `null` がある文書を、孤立した文書にしません |
+| `new --set` | `<キー>=null` で、YAMLの `null` を書きます。`sources=null` は使い方の誤りにします |
+| `list` | `status: null` の文書を、`--status stable` で示します |
+
+### 中止（`status: deprecated`）
+
+| コマンド | 動作 |
+|---|---|
+| `validate --strict` | 推奨キーを調べません |
+| `stale` | 古い文書としても、新しい依存先としても示しません |
+| `impact` | たどりますが、見直しの対象には示しません |
+| `progress` | `deprecated` に示し、見直しの状況には数えません |
+| `coverage` | 要件を満たす側に数えません |
+| `board` | 示しません。待つ相手にもしません |
+| `list` | 既定では示しません。`--status deprecated` で示します |
+| `estimate` | 変更が届く文書に示しません |
+| `health` | 廃止していない文書が依存していれば、`deprecated-target` で示します |
+| `conflicts` | 廃止した変更要求を調べません |
+
+### 完了（`state`）
+
+`stale` と `coverage` は、`status: draft` の文書を、`state` が完了の値でも完了にしません。`board` と `estimate` は、まだ完了の値の既定を使いません。
+
+| コマンド | 動作 |
+|---|---|
+| `stale` | 示しますが、`done` で分けます |
+| `coverage` | 要件を満たすTaskとMilestoneがすべて完了していれば、その要件を `covered` にします |
+| `board` | `state` が「終わった」値のTaskを、待つ相手にしません。「終わった」値は、Backlog.mdで `statuses` の最後にある値を、`sync` と同じ規則で変換した値です（`In Review` なら `in_review`）。`config.yml` に `statuses` がなければ `done` です。`state` はそのまま比べ、`status: draft` も区別しません |
+| `estimate` | `state` が「終わった」値のTaskを、`reopens` で示します。`state` が「終わった」値のMilestoneは、期日に響くものに示しません。「終わった」値は `board` と同じです |
+| `conflicts` | 完了の既定ではなく、決着した値の一覧（`--settled`）を使います |
+| `list` | `--state` は、値をそのまま比べます |
+
+### 未承認（`status: draft`）
+
+| コマンド | 動作 |
+|---|---|
+| `validate --strict` | 推奨キーを調べません |
+| `stale` | 見直しの対象に示します |
+| `impact` | 見直しの対象に示します |
+| `progress` | 見直し済みに数えません。`drafts` に数えます |
+| `coverage` | 要件を満たす文書として示しますが、完了とはみなしません。その要件を `open` にします |
+
+### 内容の変更とそれ以外の変更
+
+内容は、本文、`title`、依存関係のキー、`sources` です（「内容の変更」）。
+
+| コマンド | 動作 |
+|---|---|
+| `propose_update` | 内容が変わったときだけ、`generated` を進めます。`modified` は常に進めます |
+| `validate` | `stale-generated` は、内容の変更だけを数えます。`state` などだけの変更では出しません |
+| `stamp` | 最新の記録が `generated` で、そのハッシュが今の内容と同じなら、`--verified` なしでは断ります |
+
 ## MCPサーバー（`adaptrace mcp [bundle]`）
 
 stdioのMCPサーバーとして起動します（[ADR-012](../../.adaptrace/decisions/adr-012-mcp-server.md)）。
