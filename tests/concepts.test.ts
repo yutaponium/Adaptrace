@@ -86,6 +86,10 @@ test("no value: an explicit null", async () => {
   // makes no dependency.
   const stale = await json(["stale", F]);
   expect(paths(stale.stale)).not.toContain("tasks/t-waiting.md");
+  // Only null dependency keys: nothing to be older than.
+  for (const p of ["requirements/req-d.md", "decisions/d-none.md"]) {
+    expect(paths(stale.stale)).not.toContain(p);
+  }
   const graph = buildGraph(await loadBundle(F));
   const from = (p: string) =>
     graph.edges.filter((e) => e.from === p).map((e) => e.kind);
@@ -252,7 +256,11 @@ test("finished: state", async () => {
     paths((await json(["conflicts", F, "--settled", "done"])).requests),
   ).toContain("change-requests/cr-b.md");
   // list: --state compares the value as written.
-  expect((await json(["list", F, "--state", "closed"])).documents).toEqual([]);
+  const byState = async (state: string) =>
+    paths((await json(["list", F, "--state", state])).documents);
+  expect(await byState("closed")).toEqual([]);
+  expect(await byState("Closed")).toEqual([]);
+  expect(await byState(" Closed ")).toEqual([closed]);
 });
 
 test("unapproved: status: draft", async () => {
