@@ -94,7 +94,11 @@ Rules shared by the Adaptrace skills.
 3. Check the current state.
    - `adaptrace validate`: note the errors and warnings that exist before taking in the minutes.
    - `adaptrace list --format json --columns type,status,state,owner,due,occurred_at,participants`: the existing documents. Use this to check for duplicates and to find the documents to update. Also check how existing `Meeting` documents write `participants`. `list` excludes documents with `status: deprecated`, so run it again with `--status deprecated` and check replaced decisions and similar documents too.
-   - `adaptrace board --format json`: the values used for the `state` of tasks (the column names). `board` makes columns only for values in use. If there is no value meaning "not started", use `to_do`. If there is no value meaning "finished", use `done`. Both are the default values of `board`.
+   - `adaptrace board --format json`: the values used for the `state` of tasks (the column names). `board` makes columns only for values in use. If there is no value meaning "not started", use `to_do`, a default value of `board`. But in a bundle where the Backlog.md item below applies, use `default_status` in `config.yml`, or the first string value of `statuses` if there is none, converted as `sync` does. `sync` cannot export `to_do` when it is not in `statuses`. Decide the value meaning "finished" as follows
+     - Whether the bundle is run with Backlog.md is judged by whether `backlog/config.yml` is at the repository root, the directory where the commands run. If the user says it is in another directory, use that directory. Otherwise this item and the items under it do not apply. They also do not apply when `statuses` has no string value, or when its last string value converts to nothing by the rule below (a value of only symbols or spaces). Treat values that are not strings as absent. They also do not apply when you cannot read `config.yml`, or cannot read it as YAML; write that in the report. They also do not apply when `board` warns `config.yml could not be read` or `is not a directory`; write the warning in the report. If the user named a directory, give `--backlog <directory>` to `board`, even when this item does not apply
+     - In a bundle where the conditions above hold, use the last string value of `statuses`, converted as `sync` does. Convert by lowercasing, turning each run of characters other than letters and digits into `_`, and removing `_` at both ends (`Done` becomes `done`, `Ready for Release` becomes `ready_for_release`). The statuses before it do not make a Task finished, even one named `done` (ADR-074). This item comes before the values the bundle uses and the default of `board`
+     - If how Tasks are used seems to differ from the order in `config.yml` (such as a middle status used to mean finished), write it in the report. This skill does not rewrite the `state` of existing Tasks for this reason
+     - In other bundles, use the value the bundle uses to mean finished. If there is none, use `done`, a default value of `board`
 4. Get the current date and time with the time zone, once (for example, with GNU date, `date --iso-8601=seconds`).
 5. Check whether `supersede` is in the list of `adaptrace --help`. If not, tell the user to update Adaptrace, and stop. It is used to replace a decision and to replace a document of the same meeting, and which is needed is known only in steps 1 and 2, so check it first. Do not edit `supersedes` or `status` by hand instead.
 
@@ -236,7 +240,7 @@ For each adopted item, show the diff of the existing document, and write it afte
 
 | Content of the minutes | Update |
 |---|---|
-| A task was finished, or the person in charge or due date changed | `state`, `owner` and `due` of that task |
+| A task was finished, or the person in charge or due date changed | `state`, `owner` and `due` of that task. For a finished task, set `state` to the value meaning finished decided in step 0.3 |
 | Work was stopped | Add `status: deprecated` to that task ("Recording a stop" below) |
 | A decision was replaced | Create the new decision document in step 3, and replace with `adaptrace supersede` ("Replacing a decision" below) |
 | Part of a decision changed | Do not replace it. Update the body of that decision and write the history. Update `generated` too, with `stamp` |
@@ -298,3 +302,4 @@ A replacement is a change that drops the old decision for the new one, one or th
    - Change requests that point to the old decision with `changes`. People decide how to handle them.
    - For documents created with `status: draft`, check the content and then remove `status: draft`.
    - `Meeting` documents where `occurred_at` was left out or kept as a date alone, and the time and time zone you filled in
+   - What step 0.3 says to write in the report: that `config.yml` could not be read, a `config.yml could not be read` or `is not a directory` warning, and a mismatch between the Backlog.md `statuses` and how Tasks use them

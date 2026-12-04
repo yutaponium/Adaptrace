@@ -89,7 +89,11 @@ Adaptraceのskillに共通の決まり。
 3. 今の状態を調べる
    - `adaptrace validate`：取り込みの前からあるエラーと警告を把握しておく
    - `adaptrace list --format json --columns type,status,state,owner,due,occurred_at,participants`：既存の文書。重複の確認と、更新する文書の特定に使う。既存の `Meeting` で `participants` をどう書いているかも確認する。`list` は `status: deprecated` の文書を除くので、`--status deprecated` を付けてもう一度実行し、置き換えた判断なども確認する
-   - `adaptrace board --format json`：タスクの `state` に使っている値（列の名前）。`board` は、使われている値しか列にしない。まだ始めていないことを表す値がなければ `to_do`、終わったことを表す値がなければ `done` を使う。どちらも `board` の既定の値である
+   - `adaptrace board --format json`：タスクの `state` に使っている値（列の名前）。`board` は、使われている値しか列にしない。まだ始めていないことを表す値がなければ `to_do` を使う。`board` の既定の値である。ただし、下のBacklog.mdの箇条が当てはまるバンドルでは、`config.yml` の `default_status` を、なければ `statuses` の最初の文字列の値を、`sync` と同じ規則で変換した値にする。`to_do` は、`statuses` になければ `sync` で書き出せない。終わったことを表す値は、次のように決める
+     - Backlog.mdで運用しているかは、リポジトリのルートに `backlog/config.yml` があるかで判断する。リポジトリのルートは、コマンドを実行するディレクトリである。ほかのディレクトリだと利用者が言ったときは、そのディレクトリを使う。どちらでもなければ、この箇条とその下の箇条は当てはまらない。`statuses` に文字列の値がないときや、最後の文字列の値を下の規則で変換すると空になるとき（記号や空白だけの値）も当てはまらない。文字列でない値は、ないものとして扱う。`config.yml` を読めないときや、YAMLとして読めないときも当てはまらない。そのことを報告に書く。`board` が `config.yml could not be read` か `is not a directory` と警告したときも当てはまらない。警告を報告に書く。利用者がディレクトリを示したときは、この箇条が当てはまらない場合も、`board` に `--backlog <ディレクトリ>` を付ける
+     - Backlog.mdで運用していて、上の条件に当てはまらないバンドルでは、`statuses` の最後の文字列の値を、`sync` と同じ規則で変換した値にする。変換は、小文字にし、文字と数字以外の並びを `_` にし、前後の `_` を除く（`Done` なら `done`、`Ready for Release` なら `ready_for_release`）。それより前のステータスは、名前が `done` でも、Taskの完了にならない（ADR-074）。バンドルで使っている値や、`board` の既定の値より、この箇条を優先する
+     - Taskの使い方が `config.yml` の順番と食い違っているように見えたら（途中のステータスを終わった意味で使っているなど）、報告に書く。このskillでは、既存のTaskの `state` を、この理由で書き換えない
+     - それ以外のバンドルでは、バンドルで使っている、終わったことを表す値にする。なければ `done` を使う。`board` の既定の値である
 4. 今の日時を、タイムゾーン付きで1回だけ取得する（例：GNUのdateなら `date --iso-8601=seconds`）
 5. `adaptrace --help` の一覧に `supersede` があるかを確認する。なければ、Adaptraceを新しい版にするよう利用者に伝えて、作業を中止する。判断の置き換えと、同じ会議の文書の置き換えに使う。どちらが要るかは手順1と手順2で分かるので、先に確認する。`supersedes` や `status` を手で書き換えて代わりにしない
 
@@ -231,7 +235,7 @@ generated: { by: <エージェント>/<モデルのID>, at: <手順0で取得し
 
 | 議事録の内容 | 更新 |
 |---|---|
-| タスクが終わった、担当や期日が変わった | そのタスクの `state`、`owner`、`due` |
+| タスクが終わった、担当や期日が変わった | そのタスクの `state`、`owner`、`due`。終わったタスクの `state` は、手順0の3で決めた、終わったことを表す値にする |
 | 作業をやめた | そのタスクに `status: deprecated` を追加する（下の「中止の記録」） |
 | 判断を置き換えた | 新しい判断の文書を手順3で作り、`adaptrace supersede` で置き換える（下の「判断の置き換え」） |
 | 判断の一部を変えた | 置き換えでなく、その判断の本文を更新し、経緯を書く。`stamp` で `generated` も更新する |
@@ -293,3 +297,4 @@ generated: { by: <エージェント>/<モデルのID>, at: <手順0で取得し
    - 古い判断を `changes` で指す変更要求。扱いは人が決める
    - `status: draft` で作った文書は、内容を確認してから `status: draft` を外すこと
    - `occurred_at` を書かなかった、または日付だけで残した `Meeting`。補った時刻とタイムゾーン
+   - 手順0の3で報告に書くとしたこと：`config.yml` を読めなかったこと、`config.yml could not be read` か `is not a directory` の警告、Backlog.mdの `statuses` とTaskの使い方の食い違い

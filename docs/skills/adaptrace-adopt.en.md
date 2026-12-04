@@ -137,6 +137,10 @@ generated: { by: human:sato, at: 2026-11-10T10:00:00+09:00 }
 - For `title`, use the heading of the original document as is. If the original document has an ID (REQ-1, ADR-0001 and so on), keep it in `title` too
 - Write `state` (progress) only for types that have progress, such as Task and Risk. If the original document does not give it, ask for the value
   - If the bundle already uses values, use the same ones. Otherwise, recommend `to_do`, `in_progress` and `done` for Task, because `adaptrace board` shows these values as columns
+  - For Tasks, the following item comes before the item above. Whether the bundle is run with Backlog.md is judged by whether `backlog/config.yml` is at the repository root, the directory where the commands run. If the user says it is in another directory, use that directory. Otherwise this item and the items under it do not apply. They also do not apply when `statuses` has no string value, or when its last string value converts to nothing by the rule below (a value of only symbols or spaces). Treat values that are not strings as absent. They also do not apply when you cannot read `config.yml`, or cannot read it as YAML; write that in the report
+    - In a bundle where the conditions above hold, recommend for Tasks the values of `statuses` converted as `sync` does. Convert by lowercasing, turning each run of characters other than letters and digits into `_`, and removing `_` at both ends (`In Progress` becomes `in_progress`). For a finished Task, use the last string value, converted. The statuses before it do not make a Task finished, even one named `done` (ADR-074)
+    - If the original document seems to use a middle status to mean finished, do not write it as it is; confirm with the user. Write it in the report too
+    - If any existing Task from step 0.4 seems to use a middle status to mean finished, write it in the report. This skill does not rewrite it. Under ADR-074 that Task is not finished
   - The values for Risk and other types are up to the project. Show candidates (`open`, `closed` and so on) and ask
 - Recommend writing `owner` as an ID in Latin letters. The user decides whether to write it as a name in kanji
 - A person named in minutes or notes is not necessarily the owner. It may be the speaker or the person who filed it. Always confirm before making them the `owner`
@@ -270,6 +274,7 @@ Finally, report the following together.
 - The dependencies added, and the candidates not adopted
 - The results of `validate` and `stale`
 - What the user decides later (documents with no owner, links at the original location and so on)
+- What step 2 says to write in the report: that `config.yml` could not be read, and a mismatch between the Backlog.md `statuses` and how the imported or existing Tasks use them
 - That after the adoption is committed, `adaptrace stamp --backfill --write` can add the content hash to the records. With the hash, missed updates can be found even without the git history
 
 If the user wants to see a diagram of the dependencies, show the output of `adaptrace graph --format mermaid`.
