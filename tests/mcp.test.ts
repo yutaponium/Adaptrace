@@ -1,5 +1,5 @@
-import { afterAll, beforeAll, expect, test } from "bun:test";
-import { cp, mkdtemp, readFile, rm } from "node:fs/promises";
+import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
+import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -351,4 +351,30 @@ test("a missing bundle starts the server, and each tool says how to make one", a
   expect(message?.text).toContain("is not a directory");
   await under.close();
   await file.close();
+});
+
+test("board and estimate_context go on when config.yml cannot be read", async () => {
+  const broken = await mkdtemp(join(tmpdir(), "adaptrace-backlog-"));
+  const other = new Client({ name: "test", version: "0" });
+  const error = spyOn(console, "error").mockImplementation(() => {});
+  try {
+    await writeFile(join(broken, "config.yml"), "statuses: [To Do\n");
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    await createServer({ bundle: BUNDLE, backlog: broken }).connect(a);
+    await other.connect(b);
+    for (const [name, args] of [
+      ["board", {}],
+      ["estimate_context", { documents: ["requirements/security-mfa.md"] }],
+    ] as const) {
+      const result = await other.callTool({ name, arguments: args });
+      const [first] = result.content as { text: string }[];
+      expect(result.isError).not.toBe(true);
+      expect((await call(name, args)).text).toBe(first?.text ?? "");
+    }
+    expect(error.mock.calls.flat().join("\n")).toContain("could not be read");
+  } finally {
+    error.mockRestore();
+    await other.close();
+    await rm(broken, { recursive: true, force: true });
+  }
 });

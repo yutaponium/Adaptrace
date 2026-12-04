@@ -277,17 +277,48 @@ test("finished: state", async () => {
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
-    // estimate and board stop on it, as before.
-    await expect(
-      cli([
-        "estimate",
-        "decisions/d-new.md",
-        "--bundle",
-        F,
-        "--backlog",
-        broken,
-      ]),
-    ).rejects.toThrow("YAML");
+    // estimate and board go on without it too, with the default states.
+    const estimated = await cli([
+      "estimate",
+      "decisions/d-new.md",
+      "--bundle",
+      F,
+      "--backlog",
+      broken,
+      "--format",
+      "json",
+    ]);
+    expect(estimated.code).toBe(0);
+    expect(estimated.err).toContain("could not be read");
+    expect(JSON.parse(estimated.out)).toEqual(
+      JSON.parse(
+        (
+          await cli([
+            "estimate",
+            "decisions/d-new.md",
+            "--bundle",
+            F,
+            "--backlog",
+            "tests/fixtures/concepts-backlog/none",
+            "--format",
+            "json",
+          ])
+        ).out,
+      ),
+    );
+    const boarded = await cli(["board", F, "--backlog", broken]);
+    expect(boarded.code).toBe(0);
+    expect(boarded.err).toContain("could not be read");
+    expect(boarded.out).toBe(
+      (
+        await cli([
+          "board",
+          F,
+          "--backlog",
+          "tests/fixtures/concepts-backlog/none",
+        ])
+      ).out,
+    );
     // A --backlog that is not a directory is warned about.
     expect(
       (await cli(["coverage", F, "--backlog", join(broken, "nope")])).err,

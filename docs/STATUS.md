@@ -54,7 +54,7 @@
   - 最後のステータスを、終わっていない意味や別の書き方で使っている
   - Backlog.mdのディレクトリや `config.yml` の誤り
   - `statuses` と綴りが少し違う `state`（`In-Progress` など）
-- [ ] `board` と `estimate` は、`config.yml` のYAMLが壊れていると、スタックトレースを出して止まる。読めないとき（権限がないなど）は、警告せずに `statuses` を使わない。`stale` と `coverage` は警告を出して既定の値で続ける。`board` と `estimate` もそろえる。ADR-073の前からある問題である
+- [x] `board` と `estimate` は、`config.yml` が読めないとき、警告して既定の値で続けるようにした。`stale` と `coverage` にそろえた。MCPの `board` と `estimate_context` も同じにした（2026-12-05）。これまでは、YAMLが壊れているとスタックトレースを出して止まり、権限がないなどで読めないときは警告しなかった
 - [ ] **次のリリースの前に行う。** `adaptrace-minutes` と `adaptrace-adopt` で、終わったTaskの `state` に、Backlog.mdの最後のステータスを使う。今は、終わったことを表す値が使われていなければ `done` を勧める。ADR-074で、`done` が途中のステータスのバンドルでは、そのTaskが完了にならない。ADR-042に従い、試験の必要度を示して確認を取る
 - [ ] `adaptrace-change-request` で、`estimate` に完了の値と `--backlog` を渡す。今は `--done` を渡さないので、既定の値と `./backlog/config.yml` の `statuses` だけで `reopens` を判定する。そのため、`completed` などで終わったTaskは「作り直しになるタスク」に出ない。ADR-073の前からある問題である。ADR-042に従い、試験の必要度を示して確認を取る
 - [x] ADR-065のskillの追従。CLIは実装した（2026-12-01）。`supersede` が付け替えた文書に `review_requested` を書き、`stale` と `validate` が読む。`supersede` の出力から `newer` を削除した。依頼の追加は、更新漏れの検出で記録として数えない（ADR-066）。ADR-063の日時の記録で依存関係のキーの変更を数えるときは、依頼を追加した変更では、依存関係のキーを変えていても数えない。skillは、ADR-067とあわせて追従させた（2026-12-02）
