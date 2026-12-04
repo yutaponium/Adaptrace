@@ -86,9 +86,9 @@ export function slug(status: string): string {
 // The state values that mean finished (ADR-063, ADR-073): the ones given
 // with --done, or the defaults. For Tasks, the Backlog.md statuses in
 // config.yml change them: the ones before the last are taken out of the
-// defaults, and the last is added as sync writes it, even with --done. A
-// status that converts to nothing (only symbols) is left out. The default
-// statuses (no config.yml) change nothing.
+// defaults, and the last is added as sync writes it, even with --done.
+// When the last converts to nothing (only symbols), the statuses are not
+// used. The default statuses (no config.yml) change nothing.
 export function finishedStates(
   given: readonly string[] | undefined,
   config?: BacklogConfig,
@@ -99,7 +99,9 @@ export function finishedStates(
       ? config.statuses.map(slug)
       : [];
   const last = statuses.at(-1) ?? "";
-  const middle = new Set(statuses.slice(0, -1));
+  // A last status that converts to nothing (only symbols) matches no
+  // state: the statuses are not used at all, so the defaults stay.
+  const middle = new Set(last === "" ? [] : statuses.slice(0, -1));
   const base =
     given !== undefined ? all : all.filter((d) => !middle.has(slug(d)));
   const known = base.some((d) => d.trim().toLowerCase() === last);
@@ -114,6 +116,13 @@ export async function finishedConfig(
   warn: (message: string) => void,
 ): Promise<BacklogConfig | undefined> {
   try {
+    // loadBacklogConfig takes a config.yml it cannot read for a missing
+    // one; only a missing one is quiet here.
+    await readFile(posix.join(root, "config.yml"), "utf8").catch(
+      (e: { code?: string }) => {
+        if (e.code !== "ENOENT") throw e;
+      },
+    );
     return await loadBacklogConfig(root);
   } catch (e) {
     warn(

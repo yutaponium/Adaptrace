@@ -2,7 +2,7 @@
 // commands", ADR-063): one test per table, one expectation per row, on
 // tests/fixtures/concepts. Change a row and its expectation together.
 import { afterEach, expect, mock, spyOn, test } from "bun:test";
-import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -262,6 +262,16 @@ test("finished: state", async () => {
       ).code,
     );
     expect(run.err).toContain("could not be read");
+    // A config.yml that is a directory cannot be read either.
+    const dir = await mkdtemp(join(tmpdir(), "adaptrace-backlog-"));
+    try {
+      await mkdir(join(dir, "config.yml"));
+      expect((await cli(["coverage", F, "--backlog", dir])).err).toContain(
+        "could not be read",
+      );
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
     // estimate and board stop on it, as before.
     await expect(
       cli([

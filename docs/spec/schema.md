@@ -877,7 +877,7 @@ adaptrace supersede decisions/adr-0001-sendgrid.md decisions/adr-0002-ses.md
 ADR-063で統一した意味を、コマンドごとにまとめます。完了の値は、`stale`、`coverage`、`board`、`estimate` で同じ規則で決めます（ADR-073）。
 
 - 既定は `done`、`closed`、`implemented` です。`--done`（MCPでは `done`）で置き換えられます
-- Taskでは、Backlog.mdの `config.yml` に `statuses` があれば、最後の値を `sync` と同じ規則で変換して加えます（`In Review` なら `in_review`）。`--done` を渡しても加えます。それより前の値は、既定から除きます。Backlog.mdのステータスはTaskのものなので、ほかの型には使いません
+- Taskでは、Backlog.mdの `config.yml` に `statuses` があれば、最後の値を `sync` と同じ規則で変換して加えます（`In Review` なら `in_review`）。`--done` を渡しても加えます。それより前の値は、既定から除きます。Backlog.mdのステータスはTaskのものなので、ほかの型には使いません。最後の値が記号だけで、変換すると空になるときは、Backlog.mdのステータスを使いません
 - `config.yml` は `--backlog`（既定は `backlog`）から読みます。今のディレクトリから見たパスで、`board`、`estimate`、`sync` と同じです。`stale` と `coverage` は、読めなければ警告して、Backlog.mdの値を使わずに続けます。`--backlog` に指定したパスがディレクトリでないときは、4つのコマンドで警告します
 - 大文字・小文字と前後の空白は区別しません
 

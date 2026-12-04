@@ -870,7 +870,7 @@ The exit code is 1 when the bundle would have errors or a file could not be writ
 What each command does with the meanings ADR-063 unified. `stale`, `coverage`, `board` and `estimate` decide the finished values by the same rule (ADR-073).
 
 - The defaults are `done`, `closed` and `implemented`. `--done` (`done` in MCP) replaces them
-- For Tasks, when a Backlog.md `config.yml` lists `statuses`, the last one, converted as `sync` does (`In Review` becomes `in_review`), is added, even with `--done`. The ones before it are taken out of the defaults. Backlog.md statuses are Task statuses, so other types do not use them
+- For Tasks, when a Backlog.md `config.yml` lists `statuses`, the last one, converted as `sync` does (`In Review` becomes `in_review`), is added, even with `--done`. The ones before it are taken out of the defaults. Backlog.md statuses are Task statuses, so other types do not use them. When the last one is symbols only and converts to nothing, the statuses are not used
 - `config.yml` is read from `--backlog` (default `backlog`), a path from the current directory, as in `board`, `estimate` and `sync`. When it cannot be read, `stale` and `coverage` warn and go on without the Backlog.md statuses. All four commands warn when the path given to `--backlog` is not a directory
 - They are compared without case or surrounding spaces
 

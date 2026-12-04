@@ -6,8 +6,8 @@ depends_on:
   - /decisions/adr-063-semantics.md
   - /decisions/adr-011-backlog-sync.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-04T08:40:12Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-04T08:53:22Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-04T08:53:22Z, sha256: { frontmatter: "v1:3892be4f5db7afd83683795d85634c28443c0a3732979bd5fef002ac0814c331", body: "v1:c210f6a528848565ed3f8e457b8bec0c49005de9267e9de2fdb1b24922ab4a1a" } }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-04T09:06:39Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-04T09:06:39Z, sha256: { frontmatter: "v1:3892be4f5db7afd83683795d85634c28443c0a3732979bd5fef002ac0814c331", body: "v1:8af9e63656d6c433086218cd86eeedb31de38904eaf20e5039cae5e8ba7619fa" } }
 ---
 
 # 完了の判定を、`stale`、`coverage`、`board`、`estimate` でそろえ、Backlog.mdのステータスを加える
@@ -39,7 +39,7 @@ ADR-063は、完了の値の既定を `done`、`closed`、`implemented` に決�
   2. Taskでは、既定を使うとき、Backlog.mdの `config.yml` にある `statuses` のうち、最後より前の値を既定から除く（論点4）
   3. Taskでは、`config.yml` に書かれた `statuses` の最後の値を、`sync` と同じ規則で変換して加える（論点2）。`--done` を渡しても加える（論点3）。最後の値を完了にしたくなければ、`config.yml` を修正する
 - Backlog.mdの `statuses` はTaskのステータスなので、2と3はTaskだけに適用する。Milestone、Risk、変更要求などは、`--done` か既定だけで判定する
-- `config.yml` がないか、`statuses` が書いていなければ、Backlog.mdの値は使わない。既定のステータスの `Done` も加えない
+- `config.yml` がないか、`statuses` が書いていなければ、Backlog.mdの値は使わない。既定のステータスの `Done` も加えない。最後のステータスが記号だけで、変換すると空になる場合も使わない。どの `state` にも一致しないためである
 - `stale` と `coverage` は、`config.yml` を読めなければ警告して、Backlog.mdの値を使わずに続ける。Backlog.mdではない `backlog` ディレクトリがあっても、止まらないためである
 - 比べるときは、大文字・小文字と前後の空白を区別しない（ADR-063）
 - `status: draft` の文書は、`state` が完了の値でも完了にしない（論点1）。`board` の「waiting for」と、`estimate` の `reopens`・期日に響くMilestoneにも適用する。ADR-063の決定3で `board` を「今のまま」としたのは、`status: draft` の文書を列に表示するかどうかの決定として読む
