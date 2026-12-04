@@ -104,7 +104,9 @@ export function finishedStates(
   const middle = new Set(last === "" ? [] : statuses.slice(0, -1));
   const base =
     given !== undefined ? all : all.filter((d) => !middle.has(slug(d)));
-  const known = base.some((d) => slug(d) === last);
+  // Compared as isDoneState compares: "In Review" does not match the
+  // in_review that sync writes, so that one is still added.
+  const known = base.some((d) => d.trim().toLowerCase() === last);
   return { all, tasks: last === "" || known ? base : [...base, last] };
 }
 

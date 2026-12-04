@@ -585,7 +585,7 @@ test("finishedStates: the defaults or --done, with the Backlog.md statuses for T
   ]);
   expect(
     finishedStates(["In Review"], config(["To Do", "In Review"])).tasks,
-  ).toEqual(["In Review"]);
+  ).toEqual(["In Review", "in_review"]);
   // A last status of symbols only: the statuses are not used at all.
   expect(
     finishedStates(undefined, config(["To Do", "Done", "✅"])).tasks,
