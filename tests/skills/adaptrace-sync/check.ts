@@ -2,7 +2,8 @@
 // repository (see README.md). Usage: bun check.ts <repository> [dialog]
 // Exits 1 when a required check fails. "should" checks only warn.
 // The files before the skill ran are repo/ next to this file: setup.sh
-// copies it as it is (no dates to render).
+// copies it as it is (no dates to render), then adds the hash of the
+// content to each latest record, which the comparisons leave out.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { loadBacklog, normalizeId, planSync } from "../../../src/backlog";
@@ -133,7 +134,14 @@ function files(dir: string): string[] {
 }
 const before = files(BASE);
 const after = new Set(files(repo));
-const read = (dir: string, p: string) => readFileSync(join(dir, p), "utf8");
+// The hash setup.sh adds to each latest record, and the modified it
+// writes with it, are not changes the skill made.
+const unhashed = (text: string) =>
+  text
+    .replace(/, sha256: \{ frontmatter: "[^"]*", body: "[^"]*" \}/g, "")
+    .replace(/^modified: \{ by: adaptrace\/test, at: [^}]*\}\n/m, "");
+const read = (dir: string, p: string) =>
+  unhashed(readFileSync(join(dir, p), "utf8"));
 
 check(
   "must",

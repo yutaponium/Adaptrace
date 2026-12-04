@@ -34,7 +34,7 @@ description: Adaptraceのバンドルで、承認された変更要求や、内�
 - `by` は、見直しを判断した人にする。手順0で尋ねたIDを、`human:<id>` の形で書く。文書の担当（`owner`）が別の人でも、判断した人を書く。エージェントが判断を代わりに行ったのではないため
 - `stamp`、`link`、`settle` は、`--at` を付けずに実行し、今の日時で書く。「共通の書き方」のコマンド例の `--at` も付けない。見直した文書の記録が、先に記録した起点や依存先より後になるためである。例外は、上の `generated` も `timestamp` もない文書である
 - `modified` などを手で書くときの日時は、タイムゾーン付きで書く（例：GNUのdateなら `date --iso-8601=seconds`）。差分では `<書き込む日時>` と空けておき、書き込む直前に1回取得して、そのとき書く文書すべてに同じ値を使う
-- 見直す文書に見直しの依頼（`review_requested`）があれば、依頼ごとに、`because` の文書の下でも内容が成り立つかを判断する。判断した依頼は、`adaptrace settle <文書> --because <文書>` で済ませる。依頼は、`settle` で済ませるまで残る（ADR-067）。`stamp` で `verified` や `generated` を書いても、依頼は済まない。判断していない依頼は残す。依頼の扱いは、下の「見直しの依頼のとき」に書いてある
+- 見直す文書に見直しの依頼（`review_requested`）があれば、依頼ごとに、`because` の文書の下でも内容が成り立つかを判断する。判断した依頼は、`adaptrace settle <文書> --because <文書> --by human:<ID>` で済ませる。依頼は、`settle` で済ませるまで残る（ADR-067）。`stamp` で `verified` や `generated` を書いても、依頼は済まない。判断していない依頼は残す。依頼の扱いは、下の「見直しの依頼のとき」に書いてある
 
 ## パスの書き方
 
@@ -85,7 +85,7 @@ Adaptraceのskillに共通の決まり。
   - `stale-generated`、`its content changed after its latest record`：記録のない内容の変更がある。何が変わったかを利用者に確認し、`stamp` で記録してから実行し直す
   - `its latest record has no hash this version reads`：記録がないか、古い形の記録である。`stamp --backfill` では書けない。内容を変えていないと利用者が確認したら `stamp --verified`、そうでなければ `stamp` で記録してから実行し直す
   - `its latest record has no hash`（`this version reads` がないもの）：`adaptrace stamp --backfill` を案内する。バンドルにある、ハッシュのない文書すべてに書くことも伝える。書けなかった文書は、利用者に確認して `stamp` で記録する
-  - `stale cannot read`、`fix it by hand`、`edit it by hand`：その箇所を利用者に示し、手で修正してもらう。フロントマターのコメントや引用符が原因なら、利用者に取り除いてもらってから実行し直す
+  - `stale cannot read`、`fix it by hand`、`edit it by hand`、`fix it first`：その箇所を利用者に示し、手で修正してもらう。フロントマターのコメントや引用符が原因なら、利用者に取り除いてもらってから実行し直す
   - `is a draft`：`link` なら、`--reviewed` を付けずに実行し直す。`settle` なら、`status: draft` の文書は承認してから実行する。承認がこのskillの範囲外なら、報告だけにする
 - **新しいキーの位置と書き方**：skillの手順に、キーの位置や書き方（1つの値か、リストか）の決まりがあれば、それに従う。決まりがなければ、次のとおりにする。フロントマターのキーの順序に、意味はない。既存の文書の並びにそろえる。手本がなければ、このskillの例の並びに従う。例にないキーは、`generated` の直前に置く。既存の文書がリストで書いていれば、値が1つでもリストにする
 - **`log.md`**：日付の見出し（`## YYYY-MM-DD`）は、新しい順に並べる。今日の見出しがなければ、既存の日付の見出しより上に作る。ファイルの題（`# ...`）より上には置かない。行は `* **<ラベル>**: <説明>` の形にする。ラベル（`Creation`、`Update` など）は英語のまま書き、説明はバンドルの文書の本文と同じ言語で書く。`init` が書いた英語の行が既存にあっても、説明は本文の言語でよい。1回の作業は、文書を作ったなら `Creation`、更新したなら `Update` の1行ずつにする。同じ見出しの中では、新しい行を上に書く
@@ -117,7 +117,7 @@ Adaptraceのskillに共通の決まり。
 3. 本文の更新案の差分を示し、承認を得てから書く。差分では `generated` を変えない
 4. 書いた後に、`adaptrace settle <起点> --because <変更要求> --changed --by human:<ID>` で記録する。依頼を済ませ、`generated` を書く。すでに変更要求を指していた起点で、変更要求についての依頼がなければ、`adaptrace stamp <起点> --by human:<ID>` で `generated` を書く。`progress` は、起点が変更要求の `received_at` より新しければ、起点を更新済みとみなす
 
-起点の更新が要らないと利用者が判断した場合も、`derived_from` の追加と `verified` の記録はする。`adaptrace link <起点> --add derived_from=<変更要求> --reviewed --by human:<ID>` で、追加と `verified` の記録を1回で行う。すでに変更要求を指していれば、変更要求についての依頼があるときは `adaptrace settle <起点> --because <変更要求> --by human:<ID>`、ないときは `adaptrace stamp <起点> --verified --by human:<ID>` で記録する。`link` が断ったら、「共通の書き方」の「CLIが断ったとき」に従う。記録しないことになったら、`progress` で起点が見直し済みにならないことを報告で伝える。`verified.at` が `received_at` より新しければ、起点は見直し済みになる。
+起点の更新が要らないと利用者が判断した場合も、`derived_from` の追加と `verified` の記録はする。`adaptrace link <起点> --add derived_from=<変更要求> --reviewed --by human:<ID>` で、追加と `verified` の記録を1回で行う。すでに変更要求を指していれば、変更要求についての依頼があるときは `adaptrace settle <起点> --because <変更要求> --by human:<ID>`、ないときは `adaptrace stamp <起点> --verified --ack <変更要求> --by human:<ID>` で記録する。起点は変更要求に依存し、変更要求の方が新しいことが多いためである。`link` が断ったら、「共通の書き方」の「CLIが断ったとき」に従う。記録しないことになったら、`progress` で起点が見直し済みにならないことを報告で伝える。`verified.at` が `received_at` より新しければ、起点は見直し済みになる。
 
 起点を更新したら、`adaptrace progress <変更要求>` を実行する。以降のステップの番号は、`progress` の番号を使う。`progress` は起点をステップ1と数える。手順1の `impact` は起点を数えないので、番号が1つずれる。
 

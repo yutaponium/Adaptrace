@@ -5,7 +5,8 @@ state: accepted
 status: deprecated
 satisfies: /requirements/req-1-payroll.md
 depends_on: /decisions/adr-0002-db.md
-generated: { by: human:hayashi, at: 2026-10-22T10:00:00+09:00 }
+modified: { by: adaptrace/test, at: 2026-11-26T10:00:00+09:00 }
+generated: { by: human:hayashi, at: 2026-10-22T10:00:00+09:00, sha256: { frontmatter: "v1:5f475664e5e04e9504e72e6a2ce1a79f28cc11c877dd2e386d227a2f42b2e575", body: "v1:78143ae71a2fbc8e45975a037184597eb12101e9db3c391dc9a980a5deeebea3" } }
 ---
 
 # ADR-0003 給与システムへは夜間のCSVバッチで渡す

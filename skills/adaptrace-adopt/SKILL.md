@@ -71,7 +71,7 @@ Adaptraceのskillに共通の決まり。
   - `stale-generated`、`its content changed after its latest record`：記録のない内容の変更がある。何が変わったかを利用者に確認し、`stamp` で記録してから実行し直す
   - `its latest record has no hash this version reads`：記録がないか、古い形の記録である。`stamp --backfill` では書けない。内容を変えていないと利用者が確認したら `stamp --verified`、そうでなければ `stamp` で記録してから実行し直す
   - `its latest record has no hash`（`this version reads` がないもの）：`adaptrace stamp --backfill` を案内する。バンドルにある、ハッシュのない文書すべてに書くことも伝える。書けなかった文書は、利用者に確認して `stamp` で記録する
-  - `stale cannot read`、`fix it by hand`、`edit it by hand`：その箇所を利用者に示し、手で修正してもらう。フロントマターのコメントや引用符が原因なら、利用者に取り除いてもらってから実行し直す
+  - `stale cannot read`、`fix it by hand`、`edit it by hand`、`fix it first`：その箇所を利用者に示し、手で修正してもらう。フロントマターのコメントや引用符が原因なら、利用者に取り除いてもらってから実行し直す
   - `is a draft`：`link` なら、`--reviewed` を付けずに実行し直す。`settle` なら、`status: draft` の文書は承認してから実行する。承認がこのskillの範囲外なら、報告だけにする
 - **新しいキーの位置と書き方**：skillの手順に、キーの位置や書き方（1つの値か、リストか）の決まりがあれば、それに従う。決まりがなければ、次のとおりにする。フロントマターのキーの順序に、意味はない。既存の文書の並びにそろえる。手本がなければ、このskillの例の並びに従う。例にないキーは、`generated` の直前に置く。既存の文書がリストで書いていれば、値が1つでもリストにする
 - **`log.md`**：日付の見出し（`## YYYY-MM-DD`）は、新しい順に並べる。今日の見出しがなければ、既存の日付の見出しより上に作る。ファイルの題（`# ...`）より上には置かない。行は `* **<ラベル>**: <説明>` の形にする。ラベル（`Creation`、`Update` など）は英語のまま書き、説明はバンドルの文書の本文と同じ言語で書く。`init` が書いた英語の行が既存にあっても、説明は本文の言語でよい。1回の作業は、文書を作ったなら `Creation`、更新したなら `Update` の1行ずつにする。同じ見出しの中では、新しい行を上に書く
@@ -144,7 +144,7 @@ generated: { by: human:sato, at: 2026-11-10T10:00:00+09:00 }
   - 新しく作る文書：エージェントが作ったことが分かる値にする（「共通の書き方」の `generated.by`）
 - `status` には、ライフサイクル（`draft`、`stable`、`deprecated`）だけを書く。進み具合は `state` に書く
 - `created` は、文書ができた日時と作った人を表す。`generated` と同じ形で書き、`generated` の直前に置く
-  - 移す文書と、分けた文書：元のファイルを最初にコミットした日時と作者。`git log --diff-filter=A --format="%aI %an" -- <元のパス>` の最後の行から、`generated.by` と同じ決まりで提案する
+  - 移す文書と、分けた文書：元のファイルを最初にコミットした日時と作者。`git log --diff-filter=A --format="%aI %an" -- <元のパス>` の最後の行から、`generated.by` と同じ決まりで提案する。元のファイルをまだコミットしていなければ何も出ないので、`generated` と同じく、今の日時とエージェントにする
   - 新しく作る文書：`generated` と同じ値
 - `modified` は、`generated` と同じ値にする。`created` の次に置く
 - このskillでは、例外として `generated` を手で書く（「共通の書き方」の「日時の記録」）。元のファイルの日時を残すためである。手で書いた `generated` には、内容のハッシュ（`sha256`）がない。ハッシュのない文書は、gitの履歴で更新漏れを調べる。ハッシュは、取り込みをコミットした後に、`adaptrace stamp --backfill --write` で追加できる。手順6で利用者に伝える

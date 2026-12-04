@@ -6,7 +6,8 @@ state: implemented
 due: 2026-12-08
 satisfies: /requirements/req-1-mfa.md
 depends_on: /decisions/adr-0001-idp.md
-generated: { by: human:sato, at: 2026-11-01T10:00:00+09:00 }
+modified: { by: adaptrace/test, at: 2026-11-26T10:00:00+09:00 }
+generated: { by: human:sato, at: 2026-11-01T10:00:00+09:00, sha256: { frontmatter: "v1:9ee221317a2d3ba1d49aec5b82b0a0bdc2c1890c716cf6065fb532935197105b", body: "v1:32e361db8f5bb2df281d996aba686ddc647eb446b02d186667c36fad40104a11" } }
 ---
 
 # ワンタイムコードのAPI

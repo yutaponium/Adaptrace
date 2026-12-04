@@ -31,6 +31,7 @@
 
 ### Changed
 
+- `adaptrace supersede --write` のテキスト出力：見直しの依頼は、手で削除せず `adaptrace settle` で済ませるよう案内する（ADR-072）
 - MCPの `propose_update`：ハッシュのない見直しの依頼（読めるもの）がある文書では、依頼の一部だけを削除する変更を断る。すべてをまとめて削除する（ADR-072）。
 - `adaptrace stamp --verified` と、MCPの `propose_update` の `review: true` と見直しの依頼を削除する変更は、文書が依存先より古いときは断るようにした（ADR-072）。`adaptrace assess` は、`none` と `minor` の判定で、判定した依存先のほかにも新しい依存先があれば、`verified` の更新案を作らずに理由を示す。JSONでは `withheld` に返し、終了コードは変えない。`verified` を書くと、依存先の変更の見直しも済んだことになるためである。依存先の変更も確認したときは、`--ack <依存先>`（MCPでは `ack`）で明示する。見直しの依頼の項目に `because` として書かれた文書と、`propose_update` の変更で外す依存先は除く。日時のない文書は、日時のあるすべての依存先より古いとみなす。どの依存先について見直したかを知らないので、`assess_context` の依存先など、見直した依存先も `ack` に渡す
 - `adaptrace validate` の `stale-generated`：本文に加えて、`title`、依存関係のキー、`sources` の変更も数えるようにした（ADR-063）。`generated` を進めるかの判定と同じ規則で、依存関係の並び順と書き方、`sources` の `sha256` は比べない。`supersede` が付け替えるキー（`depends_on`、`derived_from`、`satisfies`、`blocks`）で、付け替えと同じ形の変更は数えない。`by` が `adaptrace/supersede` の見直しの依頼（`review_requested`）があり、追加した依存先がどれも依頼の `because` の文書で、削除した依存先が1つ以上あり、どれもそれらの文書が置き換えた文書である変更である。依頼が複数あれば、あわせて調べる（ADR-066、ADR-069）。相対パスの依存関係は、各版が当時あったパスから解決する。警告の文言を「the content (…) changed in …」にし、変わった部分（`body`、`title`、キーの名前）を示す。`generated` を変えずに依存関係や根拠を追加した文書は、更新後に警告されることがある。意味を変えたなら `generated` を、変えていないなら `verified` を更新する
