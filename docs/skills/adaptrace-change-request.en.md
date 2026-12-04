@@ -187,15 +187,29 @@ After writing, run `adaptrace validate`. If there are more errors than in step 0
 
 Do not run `estimate` for a change request without starting documents (`changes`). `estimate` fails. In that case, report that the affected documents cannot be shown because there are no starting documents, and go to step 6.
 
-1. Run `adaptrace estimate --request <change request>`. Starting from the documents in `changes`, it shows the documents reached, the count per type, the people involved, the milestones whose due dates are affected, and the finished tasks that would need rework
-2. Read the bodies of the starting documents and the documents reached, and decide the following for each document
+1. Of the `state` values of Tasks and Milestones, decide which mean done. `estimate` uses these values to find the finished tasks that would need rework and the milestones whose due dates are affected (ADR-063, ADR-073)
+   - Check the `state` values Tasks and Milestones use with `adaptrace list --format json --columns type,state`. A document whose `state` is an empty string (`""`) has no `state`
+   - Start from the default values (`done`, `closed`, `implemented`), and add or remove values as follows
+   - If the bundle uses a default value to mean not done, remove it. For example, `implemented` used for "implemented, waiting for tests" is not done. Check the meaning by reading the bodies of the Tasks and Milestones that use the value. If the bodies do not tell, ask the user
+   - If a value outside the default clearly means done by its name (such as `completed`), add it
+   - If you are unsure about a value, ask the user
+   - If the list becomes empty, `--done` cannot be used, so ask the user for the done values
+   - If Tasks and Milestones use the same value with different meanings, one list cannot judge both correctly. Tell the user and ask which meaning to decide the list by. In the report, say that documents using that value may be judged wrongly. But in a bundle where the Backlog.md item below applies, follow that item for the values in `statuses`: do not ask, and do not write this in the report
+   - If the list differs from the default, add `--done <value,...>` to `estimate`. `--done` replaces the default, so list all the values (example: `--done done,closed,completed`)
+   - These values are apart from the settled values of change requests (`--settled` of `conflicts` in step 6)
+   - Whether the bundle is run with Backlog.md is judged by whether `backlog/config.yml` is at the repository root, the directory where the commands run. If the user says it is in another directory, use that directory, and give `--backlog <directory>` to `estimate`. Otherwise this item and the items under it do not apply. They also do not apply when `statuses` has no string value, or when the last status is only symbols. They also do not apply when `estimate` warns `config.yml could not be read` or `is not a directory`. When this warning appears, do not start this step again from 1: run `estimate` again with the list decided without this item, and write the warning in the report. In a bundle run with Backlog.md whose `config.yml` has at least one string value in `statuses`, and whose last status is not only symbols, the done values of Tasks change with them (ADR-073, ADR-074). The last status is finished whatever `--done` says. The ones before it are not finished even in `--done`. Other types do not change
+     - In this bundle, decide whether to take a value in `statuses` out of `--done`, or add it, by how Milestones use it only. For Tasks, follow the judgment of `estimate` whatever that decision is. For values in `statuses`, do not ask the user about a difference between Tasks and Milestones. A value no Milestone uses stays as in the default list. Decide values not in `statuses` by how Tasks and Milestones use them, as before. This item comes before the other items
+     - "Values in `statuses`" means the values of `statuses` in `config.yml` and their conversions as `sync` does (`In Progress` becomes `in_progress`)
+     - If how Tasks are used seems to differ from the order in `config.yml` (such as a middle status used to mean finished), write it in the report. This skill neither judges the difference nor corrects the results
+2. Run `adaptrace estimate --request <change request> [--done <value,...>] [--backlog <directory>]`. Starting from the documents in `changes`, it shows the documents reached, the count per type, the people involved, the milestones whose due dates are affected, and the finished tasks that would need rework
+3. Read the bodies of the starting documents and the documents reached, and decide the following for each document
    - Whether a review is needed (needed, probably needed, probably not needed), and why
    - If needed, the size (small, medium, large) and a rough effort (person-hours)
-3. Before making the table, confirm the assumptions of the estimate with the user
+4. Before making the table, confirm the assumptions of the estimate with the user
    - Assumptions are things that affect the estimate but are not written as decided in either the request or the documents. For example, which system or vendor to use, or how much is in scope this time
    - What the documents show to be possible ("the service we use also has that feature" and so on) is not "what has been decided". Show it as an assumption and get confirmation
    - For each assumption, show what you guessed and the grounds, and ask "May I estimate on this assumption?" If the user has not decided, write in the estimate where the effort changes if the assumption changes
-4. Put the result in a table. Also write the total effort, the assumptions confirmed, and the assumptions not yet decided
+5. Put the result in a table. Also write the total effort, the assumptions confirmed, and the assumptions not yet decided
 
 | Document | Review | Size | Rough effort | Reason |
 |---|---|---|---|---|
