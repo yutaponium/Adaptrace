@@ -617,6 +617,8 @@ Draft updates have the same form as the MCP proposal tools (full text, diff, add
 `generated.by`, `verified.by` and `modified.by` are `--by` (default `adaptrace/<version>`), and `at` is the current datetime.
 The diff can be applied with `patch -p1 -d <bundle>`.
 
+As the `none` and `minor` proposals write `verified`, the "Checks before writing `verified`" are made. When another dependency besides the one judged is newer than the document, no proposal is made, and the reason is shown, with the new body of a `minor` answer that has one. It is no error, so the exit code does not change. In JSON, the reason is in `withheld` of each dependent ([ADR-072](../../.adaptrace/decisions/adr-072-link-and-settle.md)).
+
 Dependents with an unreadable answer, a failed command or a timeout are shown as errors. In that case the exit code is 1. Otherwise it is 0. `--format json` is supported.
 
 ## Creating a bundle (`adaptrace init [bundle]`)

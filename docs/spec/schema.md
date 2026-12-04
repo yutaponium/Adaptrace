@@ -624,6 +624,8 @@ sources:
 `generated.by`、`verified.by`、`modified.by` は `--by`（既定は `adaptrace/<バージョン>`）、`at` は今の日時です。
 差分は `patch -p1 -d <バンドル>` で適用できます。
 
+`none` と `minor` の案は、`verified` を書くので、「`verified` を書く前の確認」を行います。判定した依存先のほかにも、文書より新しい依存先があれば、案を作らずに理由を示します。`minor` で `body` があれば、その本文も示します。エラーではないので、終了コードは変えません。JSONでは、各依存元の `withheld` に理由を返します（[ADR-072](../../.adaptrace/decisions/adr-072-link-and-settle.md)）。
+
 答えが読めない、コマンドが失敗した、時間切れになった依存元は、エラーとして示します。このとき終了コードは1です。それ以外は0です。`--format json` に対応します。
 
 ## バンドルの作成（`adaptrace init [bundle]`）

@@ -485,6 +485,17 @@ export function formatAssess(
       }
     } else if (a.error) {
       lines.push(`  No proposal: ${a.error}`);
+    } else if (a.withheld) {
+      lines.push(`  No proposal: ${a.withheld}`);
+      if (
+        typeof a.judgment.body === "string" &&
+        a.judgment.body.trim() !== ""
+      ) {
+        lines.push(
+          "  The new body it suggested:",
+          ...indent(a.judgment.body, "    "),
+        );
+      }
     }
   }
   lines.push("");
@@ -529,6 +540,9 @@ export function assessToJson(
             // True when the target had not changed, so no LLM was asked.
             unchanged: assessments[i]?.unchanged ?? false,
             ...(assessments[i]?.error ? { error: assessments[i]?.error } : {}),
+            ...(assessments[i]?.withheld
+              ? { withheld: assessments[i]?.withheld }
+              : {}),
             proposal: assessments[i]?.proposal ?? null,
           }),
     })),

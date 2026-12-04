@@ -231,6 +231,10 @@ export interface Assessment {
   // asked.
   unchanged?: boolean;
   error?: string;
+  // Why no verified was proposed: the document is older than another
+  // dependency too (ADR-072). Not an error; a new body (minor) is in the
+  // judgment.
+  withheld?: string;
   // "none": the same document with verified set, to record a review that
   // needed no change (ADR-020); generated stays, so what depends on it is
   // not made out of date.
@@ -326,7 +330,7 @@ export async function assess(
         ...base,
         judgment,
         ...(unchanged ? { unchanged } : {}),
-        error: `no verified proposed: ${item.path} is also older than ${hidden.join(", ")}, which this assessment did not look at; review it against them too, then record the review (adaptrace stamp --verified with --ack, or propose_update with review and ack)`,
+        withheld: `no verified proposed: ${item.path} is also older than ${hidden.join(", ")}, which this assessment did not look at; review it against them too, then record the review (adaptrace stamp --verified with --ack, or propose_update with review and ack)`,
         proposal: null,
       };
     }

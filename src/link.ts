@@ -9,6 +9,7 @@ import { conceptAt, dependencyTargets } from "./graph";
 import { documentHash, recordHash } from "./hash";
 import { reviewRequests } from "./history";
 import { resolvePath } from "./links";
+import { proposeFiles } from "./propose";
 import { hiddenError, planStamp, recordStamp } from "./stamp";
 import { type Stamp, withModified } from "./stamps";
 import { edit, same } from "./supersede";
@@ -114,12 +115,12 @@ function writtenAs(value: string, from: string): string | null {
     : posix.normalize(resolved).replace(/\.md$/, "");
 }
 
-// An option's value as writtenAs compares it.
+// An option's value (from the bundle root) as writtenAs compares it.
 function givenAs(value: string): string {
-  return posix
-    .normalize(value.trim().replace(/^\/+/, ""))
-    .replace(/#.*$/, "")
-    .replace(/\.md$/, "");
+  return (
+    writtenAs(`/${value.trim().replace(/^\/+/, "")}`, "") ??
+    posix.normalize(value.trim().replace(/^\/+/, ""))
+  );
 }
 
 function errorsIn(bundle: Bundle, path: string): boolean {
@@ -245,9 +246,18 @@ export function planLink(
   const removedNames = new Set(
     removed.map((r) => writtenAs(r.from, path)).filter((v) => v !== null),
   );
+  // Under any dependency key, changed or not, as gone is told.
+  const named = (v: string, b: string) => {
+    const t = target(bundle, b, path);
+    return t !== null
+      ? target(bundle, v, path) === t
+      : writtenAs(v, path) === writtenAs(b, path);
+  };
   const stillNamed = (b: string) =>
-    [...lists.values()].some((l) =>
-      l.some((v) => writtenAs(v, path) === writtenAs(b, path)),
+    [...LINK_KEYS, "supersedes"].some((key) =>
+      (lists.get(key) ?? dependencyTargets(fm[key]) ?? []).some((v) =>
+        named(v, b),
+      ),
     );
   const dropped = requests.filter((e) => {
     const b =
@@ -301,11 +311,17 @@ export function planLink(
     if (record === "review_requested") {
       // The request records the content after the change (ADR-070); the
       // latest record needs a hash to tell nobody changed it before.
-      const sides = hashDrift(doc);
+      // Without the requests this change removes (dropped above).
+      const left = requests.filter((e) => !dropped.includes(e));
+      const sides = hashDrift({
+        ...doc,
+        frontmatter: {
+          ...fm,
+          review_requested: left.length > 0 ? left : undefined,
+        },
+      });
       if (sides === null) {
-        const unhashed =
-          Array.isArray(fm.review_requested) &&
-          fm.review_requested.some((e) => recordHash(e).kind !== "hash");
+        const unhashed = left.some((e) => recordHash(e).kind !== "hash");
         return {
           error: unhashed
             ? `${path} has a review request without a hash, so whether its content changed before cannot be told; review it and settle that request first (adaptrace settle)`
@@ -332,7 +348,14 @@ export function planLink(
   }
   // Errors left after the change: one the change fixes (a missing target
   // removed) does not stop it.
-  if (errorsIn(withFiles(bundle, [{ path, text: edited }]), path)) {
+  // A cycle is reported on one of its documents, perhaps another one:
+  // any new error stops it too.
+  if (
+    errorsIn(withFiles(bundle, [{ path, text: edited }]), path) ||
+    proposeFiles(bundle, [{ path, before, text: edited }]).newIssues.some(
+      (i) => i.severity === "error",
+    )
+  ) {
     return {
       error: `validate reports errors in ${path} with this change (a missing target or a cycle, for example); fix them first`,
     };

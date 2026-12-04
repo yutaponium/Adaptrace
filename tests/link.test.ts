@@ -826,5 +826,53 @@ test("round 2: assess proposes no verified while another dependency changed", as
   });
   const result = results.find((r) => r.path === "tasks/account.md");
   expect(result?.proposal).toBeNull();
-  expect(result?.error).toContain("also older than decisions/gate.md");
+  expect(result?.error).toBeUndefined();
+  expect(result?.withheld).toContain("also older than decisions/gate.md");
+});
+
+test("round 3: a request stays while another key still names the dependency; cycles are refused", async () => {
+  const dir = await copy();
+  const path = join(dir, "tasks/account.md");
+  await writeFile(
+    path,
+    (await readFile(path, "utf8")).replace(
+      "depends_on: ../decisions/mail.md",
+      "depends_on:\n  - ../decisions/mail.md\n  - /decisions/gate.md\nderived_from: /decisions/gate.md\nreview_requested:\n  - { by: adaptrace/supersede, at: 2026-11-05T12:00:00+09:00, because: /decisions/gate.md }",
+    ),
+  );
+  await stamped(dir, "tasks/account.md", "2026-11-06T10:00:00+09:00");
+  capture();
+  expect(
+    await run([
+      "link",
+      "tasks/account.md",
+      "--remove",
+      "depends_on=/decisions/gate.md",
+      "--by",
+      "h",
+      "--bundle",
+      dir,
+      "--write",
+    ]),
+  ).toBe(0);
+  mock.restore();
+  expect(
+    ((await fm(dir, "tasks/account.md")).review_requested as unknown[]).length,
+  ).toBe(1);
+  // decisions/mail.md -> tasks/account.md would close a cycle.
+  const io = capture();
+  expect(
+    await run([
+      "link",
+      "decisions/gate.md",
+      "--add",
+      "depends_on=/tasks/account.md",
+      "--reviewed",
+      "--by",
+      "h",
+      "--bundle",
+      dir,
+    ]),
+  ).toBe(2);
+  expect(io.err()).toContain("validate reports errors");
 });
