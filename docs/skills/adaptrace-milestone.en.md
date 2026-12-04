@@ -111,9 +111,10 @@ Rules shared by the Adaptrace skills.
    - If Tasks and Milestones use the same value with different meanings, one list cannot judge both correctly. Tell the user and ask which meaning to decide the list by. In the report, say that documents using that value may be judged wrongly
    - If the list differs from the default, add `--done <value,...>` to both `coverage` and `stale` from here on. `--done` replaces the default, so list all the values (example: `--done done,closed,completed`). `[--done <list>]` in the commands below is this list
    - `--done` is about the done values of Tasks and Milestones. `stale` uses the list as it is for types other than Task too, so read `done` from `stale` only for Tasks and Milestones. Decide the settled values of change requests (`--settled` of `conflicts`) apart, in step 1.6
-   - In a bundle run with Backlog.md, the done values of Tasks change with the `statuses` in `config.yml` (ADR-073, ADR-074). The last status is finished whatever `--done` says. The ones before it are not finished even in `--done`. Other types do not change
-     - If the Backlog.md directory is not `backlog`, give `--backlog <directory>` to `coverage` and `stale`
-     - Check the done values of Tasks in `doneTasks` of the `coverage` result in step 2.1. Case and surrounding spaces do not matter
+   - In a bundle run with Backlog.md whose `config.yml` lists `statuses`, the done values of Tasks change with them (ADR-073, ADR-074). The last status is finished whatever `--done` says. The ones before it are not finished even in `--done`. Other types do not change
+     - In this bundle, decide whether to take a default value out of `--done`, or add a value, by how Milestones use it only. For Tasks, follow `doneTasks` whatever that decision is. Do not ask the user about a difference between Tasks and Milestones
+    - If the Backlog.md directory is not `backlog`, give `--backlog <directory>` to `coverage` and `stale`
+     - Check the done values of Tasks in `doneTasks` of the `coverage` result in step 2.1. If they differ from the list decided above, write the values in the report, and that the command results for Tasks follow them. Case and surrounding spaces do not matter
      - If how Tasks use the statuses seems not to match the order in `config.yml` (such as a middle status used to mean finished), write it in the report. This skill neither judges the mismatch nor corrects the results
 6. Sort the `state` values of the change requests checked in step 1.1 into undecided (submitted, under review and so on) and settled (approved, rejected and so on), for step 2.2. Ask the user about values whose names do not tell
 
