@@ -104,7 +104,7 @@ Rules shared by the Adaptrace skills.
 3. Find in the list the milestone the user named. If you cannot find it, ask instead of guessing
 4. Read the milestone's body. Check its due date (`due`) and `state`. Without `state`, it is not done yet
 5. Of the `state` values of Tasks and Milestones checked in step 1.1, decide which mean done. Start from the default values (`done`, `closed`, `implemented`), and add or remove values as follows (ADR-063)
-   - If the bundle uses a default value to mean not done, remove it. For example, `implemented` used for "implemented, waiting for tests" is not done. Check the meaning by reading the bodies of the Tasks and Milestones that use the value. If the bodies do not tell, ask the user
+   - If the bundle uses a default value to mean not done, remove it (for values in the Backlog.md `statuses`, follow the Backlog.md item below). For example, `implemented` used for "implemented, waiting for tests" is not done. Check the meaning by reading the bodies of the Tasks and Milestones that use the value. If the bodies do not tell, ask the user
    - If a value outside the default clearly means done by its name (such as `completed`), add it
    - If you are unsure about a value, ask the user
    - If the list becomes empty, `--done` cannot be used, so ask the user for the done values.
@@ -113,7 +113,7 @@ Rules shared by the Adaptrace skills.
    - `--done` is about the done values of Tasks and Milestones. `stale` uses the list as it is for types other than Task too, so read `done` from `stale` only for Tasks and Milestones. Decide the settled values of change requests (`--settled` of `conflicts`) apart, in step 1.6
    - In a bundle run with Backlog.md whose `config.yml` lists `statuses`, the done values of Tasks change with them (ADR-073, ADR-074). The last status is finished whatever `--done` says. The ones before it are not finished even in `--done`. Other types do not change
      - In this bundle, decide whether to take a value in `statuses` out of `--done`, or add it, by how Milestones use it only. For Tasks, follow `doneTasks` whatever that decision is. Decide values not in `statuses` by how Tasks and Milestones use them, as before. Do not ask the user about a difference between Tasks and Milestones
-     - If the Backlog.md directory is not `backlog`, give `--backlog <directory>` to `coverage` and `stale`
+     - Read `config.yml` in the Backlog.md directory, and note the values of `statuses` in order. "Values in `statuses`" in this section means these values and their conversions as `sync` does (`In Progress` becomes `in_progress`). If the directory is not `backlog`, even where a command example does not show it, give `--backlog <directory>` to `coverage` and `stale`
      - Check the done values of Tasks in `doneTasks` of the `coverage` result in step 2.1. If they differ from the list decided above, write the values in the report, and that the command results for Tasks follow them. Case and surrounding spaces do not matter
      - If how Tasks use the statuses seems not to match the order in `config.yml` (such as a middle status used to mean finished), write it in the report. This skill neither judges the mismatch nor corrects the results
 6. Sort the `state` values of the change requests checked in step 1.1 into undecided (submitted, under review and so on) and settled (approved, rejected and so on), for step 2.2. Ask the user about values whose names do not tell
