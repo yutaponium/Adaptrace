@@ -181,7 +181,7 @@ For each item in the category, read the body of the related documents, and ask w
 3. After the user answers, report the following together. Report in the conversation, not in a file. Make this report your last reply of the task.
    - For each category, the items fixed and the items left as they are.
    - That the items left as they are will be shown again the next time `health` runs.
-   - The documents that need review: documents whose target was re-pointed or that got a new dependency, without `--reviewed`. They have a review request, so `stale` shows them until they are reviewed. The review can be done with the skill `adaptrace-review`
+   - The documents that need review: documents whose target was re-pointed or that got a new dependency, without `--reviewed` (other than `status: draft` documents). They have a review request, so `stale` shows them until they are reviewed. The review can be done with the skill `adaptrace-review`
    - Documents whose redundant dependency was removed: when the target changes, `stale` first shows the document in the middle of the path.
    - The categories not yet handled, and the number of items in each.
    - If a deprecated task has a person in charge (`owner`), that they should be told it was stopped.
