@@ -134,10 +134,15 @@ function files(dir: string): string[] {
 }
 const before = files(BASE);
 const after = new Set(files(repo));
-// The hash setup.sh adds to each latest record, and the modified it
-// writes with it, are not changes the skill made.
+// The hash setup.sh adds to each latest record, the modified it writes
+// with it, and the one-line form it writes the record in, are not changes
+// the skill made.
 const unhashed = (text: string) =>
   text
+    .replace(
+      /^(generated|verified):\n {2}by: (.*)\n {2}at: (.*)\n/gm,
+      "$1: { by: $2, at: $3 }\n",
+    )
     .replace(/, sha256: \{ frontmatter: "[^"]*", body: "[^"]*" \}/g, "")
     .replace(/^modified: \{ by: adaptrace\/test, at: [^}]*\}\n/m, "");
 const read = (dir: string, p: string) =>

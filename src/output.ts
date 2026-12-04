@@ -1478,7 +1478,7 @@ export function formatSupersede(
   });
   if (plan.review.length > 0) {
     lines.push(
-      `To review: written for ${plan.old}, now pointing at ${plan.new}. Each gets review_requested, so stale lists it until the request is settled. Review each, then settle it with adaptrace settle (--changed when the body changed), or mark the work no longer needed as deprecated`,
+      `To review: written for ${plan.old}, now pointing at ${plan.new}. Each gets review_requested, so stale lists it until the request is settled. Review each, then settle it with adaptrace settle (--changed when the body changed; a status: draft document after it is approved), or mark the work no longer needed as deprecated`,
       ...plan.review.map((p) => `  ${p}`),
       "",
     );
