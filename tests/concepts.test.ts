@@ -112,6 +112,7 @@ test("no value: an explicit null", async () => {
     .filter((f: { code: string }) => f.code === "orphan")
     .map((f: { file: string }) => f.file);
   expect(orphans).not.toContain("change-requests/cr-new.md");
+  expect(orphans).not.toContain("decisions/d-none.md");
   expect(orphans).toContain("decisions/d-sources-null.md");
   // new --set: key=null writes YAML null; sources=null is refused.
   const base = [
@@ -199,29 +200,49 @@ test("finished: state", async () => {
     stale.stale.find((s: { path: string }) => s.path === p)?.done;
   expect(done(closed)).toBe(true);
   expect(done("tasks/t-draft.md")).toBe(false);
-  // coverage: a finished Task covers the requirement.
+  // coverage: a finished Task or Milestone covers the requirement.
   const coverage = await json(["coverage", F]);
-  const req = coverage.requirements.find(
-    (r: { path: string }) => r.path === "requirements/req-a.md",
-  );
-  expect(req.status).toBe("covered");
-  // board: nothing waits for a finished task, in any case.
-  const board = await json(["board", F]);
-  const waiting = board.columns
-    .flatMap((c: { tasks: { path: string }[] }) => c.tasks)
-    .find((t: { path: string }) => t.path === "tasks/t-waiting.md");
-  expect(waiting.waitingFor).toEqual([]);
-  // estimate: a finished task reopens.
+  const status = (p: string) =>
+    coverage.requirements.find((r: { path: string }) => r.path === p).status;
+  expect(status("requirements/req-a.md")).toBe("covered");
+  expect(status("requirements/req-c.md")).toBe("covered");
+  // board: nothing waits for a finished task, in any case, nor for the
+  // last Backlog.md status; a draft is not finished; --done replaces the
+  // defaults.
+  const waitingFor = async (task: string, extra: string[] = []) =>
+    (await json(["board", F, ...extra])).columns
+      .flatMap((c: { tasks: { path: string }[] }) => c.tasks)
+      .find((t: { path: string }) => t.path === task).waitingFor;
+  const backlog = ["--backlog", "tests/fixtures/concepts-backlog"];
+  expect(await waitingFor("tasks/t-waiting.md")).toEqual([]);
+  expect(await waitingFor("tasks/t-after.md")).toEqual([
+    "tasks/t-draft.md",
+    "tasks/t-released.md",
+  ]);
+  expect(await waitingFor("tasks/t-after.md", backlog)).toEqual([
+    "tasks/t-draft.md",
+  ]);
+  expect(await waitingFor("tasks/t-waiting.md", ["--done", "done"])).toEqual([
+    closed,
+  ]);
+  // estimate: a finished task reopens, not a draft; a finished milestone
+  // is not at risk.
+  const reopens = async (p: string, extra: string[] = []) =>
+    (
+      await json(["estimate", "decisions/d-new.md", "--bundle", F, ...extra])
+    ).items.find((i: { path: string }) => i.path === p)?.reopens;
+  expect(await reopens(closed)).toBe(true);
+  expect(await reopens("tasks/t-draft.md")).toBe(false);
+  expect(await reopens("tasks/t-released.md")).toBe(false);
+  expect(await reopens("tasks/t-released.md", backlog)).toBe(true);
+  expect(await reopens(closed, ["--done", "done"])).toBe(false);
   const estimate = await json([
     "estimate",
     "decisions/d-new.md",
     "--bundle",
     F,
   ]);
-  const reopens = (p: string) =>
-    estimate.items.find((i: { path: string }) => i.path === p)?.reopens;
-  expect(reopens(closed)).toBe(true);
-  expect(reopens("tasks/t-waiting.md")).toBe(false);
+  expect(paths(estimate.milestones)).toEqual(["milestones/m-open.md"]);
   // conflicts: its own settled list. cr-b is approved, which is not a
   // finished value, and is still left out.
   const conflicts = await json(["conflicts", F]);
@@ -257,6 +278,7 @@ test("unapproved: status: draft", async () => {
 
 test("content changes and other changes", async () => {
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-concepts-"));
+  const client = new Client({ name: "test", version: "0" });
   try {
     await cp(F, dir, { recursive: true });
     const path = "tasks/t-waiting.md";
@@ -280,10 +302,9 @@ test("content changes and other changes", async () => {
     expect(await staleGenerated()).toBe(true);
     // propose_update: generated moves with the content only; modified
     // always.
-    const client = new Client({ name: "test", version: "0" });
     const [a, b] = InMemoryTransport.createLinkedPair();
     await Promise.all([
-      createServer({ bundle: F, backlog: join(F, "backlog") }).connect(a),
+      createServer({ bundle: dir, backlog: join(dir, "backlog") }).connect(a),
       client.connect(b),
     ]);
     const update = async (args: Record<string, unknown>) => {
@@ -299,12 +320,26 @@ test("content changes and other changes", async () => {
     const state = await update({ set: { state: "done" } });
     expect(state).toMatch(generated);
     expect(state).toMatch(/\nmodified: \{ by: human:ito,/);
+    // board over MCP: done replaces the defaults, as --done.
+    const board = await client.callTool({
+      name: "board",
+      arguments: { done: ["done"] },
+    });
+    const [first] = board.content as { text: string }[];
+    const tasks = (
+      JSON.parse(first?.text ?? "") as {
+        columns: { tasks: { path: string; waitingFor: string[] }[] }[];
+      }
+    ).columns.flatMap((c) => c.tasks);
+    expect(
+      tasks.find((t) => t.path === "tasks/t-waiting.md")?.waitingFor,
+    ).toEqual(["tasks/t-closed.md"]);
     const title = await update({ set: { title: "Closed again" } });
     expect(title).not.toMatch(generated);
     expect(title).toMatch(/\ngenerated: \{ by: human:ito,/);
     expect(title).toMatch(/\nmodified: \{ by: human:ito,/);
-    await client.close();
   } finally {
+    await client.close();
     await rm(dir, { recursive: true, force: true });
   }
 });

@@ -17,11 +17,25 @@ export interface BoardColumn {
   tasks: BoardTask[];
 }
 
-// The states that mean finished: the defaults (ADR-063), and the last
-// Backlog.md status when there is a config.
-export function doneState(config?: BacklogConfig): string[] {
+// The states that mean finished: the defaults (ADR-063) or the ones given
+// with --done, and the last Backlog.md status when there is a config.
+export function doneState(
+  config?: BacklogConfig,
+  done: readonly string[] = DONE_STATES,
+): readonly string[] {
   const last = config?.statuses.at(-1);
-  return last === undefined ? DONE_STATES : [...DONE_STATES, slug(last)];
+  return last === undefined ? [...done] : [...done, slug(last)];
+}
+
+// Finished work: a done state, and not a draft, which is not approved
+// whatever its state (ADR-063), as in stale and coverage.
+export function isFinished(
+  fm: Record<string, unknown> | undefined,
+  done: readonly string[],
+): boolean {
+  return (
+    fm !== undefined && fm.status !== "draft" && isDoneState(fm.state, done)
+  );
 }
 
 // Who waits for whom: `A depends_on B` means A waits for B, and `A blocks B`
@@ -44,10 +58,11 @@ export function board(
   bundle: Bundle,
   graph: Graph,
   config?: BacklogConfig,
+  doneStates: readonly string[] = DONE_STATES,
 ): BoardColumn[] {
   const order = config ? config.statuses.map(slug) : DEFAULT_ORDER;
   const labels = new Map(config?.statuses.map((s) => [slug(s), s]) ?? []);
-  const done = doneState(config);
+  const done = doneState(config, doneStates);
   const tasks = [...bundle.concepts.values()].filter(
     (c) =>
       c.frontmatter.type === "Task" && c.frontmatter.status !== "deprecated",
@@ -69,7 +84,8 @@ export function board(
   const columns = new Map<string | null, BoardTask[]>();
   for (const concept of tasks) {
     const waitingFor = (waits.get(concept.path) ?? []).filter(
-      (p) => isLiveTask(p) && !isDoneState(stateOf(p), done),
+      (p) =>
+        isLiveTask(p) && !isFinished(bundle.concepts.get(p)?.frontmatter, done),
     );
     const state = stateOf(concept.path);
     const list = columns.get(state) ?? [];

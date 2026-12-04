@@ -6,7 +6,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
-import { waitPairs } from "./board";
+import { isFinished, waitPairs } from "./board";
 import type { Bundle } from "./bundle";
 import type { EdgeKind, Graph } from "./graph";
 import { impact, reviewSteps } from "./impact";
@@ -17,7 +17,7 @@ import {
   parseAnswer,
   runCommand,
 } from "./llm";
-import { DONE_STATES, isDoneState } from "./schema";
+import { DONE_STATES } from "./schema";
 
 export interface EstimateItem {
   path: string;
@@ -103,7 +103,7 @@ export function estimate(
       depth,
       via,
       step: 0,
-      reopens: fm.type === "Task" && isDoneState(state, done),
+      reopens: fm.type === "Task" && isFinished(fm, done),
     };
   };
   const deprecated = (p: string) =>
@@ -142,7 +142,7 @@ export function estimate(
     if (!affectedTasks.has(waitee)) continue;
     const fm = bundle.concepts.get(waiter)?.frontmatter;
     if (fm?.type !== "Milestone" || fm.status === "deprecated") continue;
-    if (isDoneState(fm.state, done)) continue;
+    if (isFinished(fm, done)) continue;
     const m = milestones.get(waiter) ?? {
       path: waiter,
       title: text(fm.title) ?? waiter,

@@ -361,10 +361,17 @@ export function createServer(options: McpOptions): McpServer {
             "The documents the change starts from; without them, the request's changes",
           ),
         request: z.string().optional().describe("The change request document"),
+        done: z
+          .array(z.string().trim().min(1))
+          .min(1)
+          .optional()
+          .describe(
+            `state values that mean a Task or a Milestone is finished, in any case (default ${DONE_STATES.join(", ")}, plus the last Backlog.md status); a status: draft one is not finished`,
+          ),
       },
       annotations: READ_ONLY,
     },
-    async ({ documents, request }) => {
+    async ({ documents, request, done }) => {
       const bundle = await open();
       const targets: string[] = [];
       for (const d of documents ?? []) {
@@ -387,7 +394,7 @@ export function createServer(options: McpOptions): McpServer {
       const config = await loadBacklogConfig(options.backlog);
       const report = estimate(bundle, buildGraph(bundle), targets, {
         request: req,
-        done: doneState(config),
+        done: doneState(config, done),
       });
       const ctx = await estimateContext(bundle, report);
       return json({
@@ -600,13 +607,24 @@ export function createServer(options: McpOptions): McpServer {
     {
       title: "Task board",
       description:
-        "Tasks grouped by state, with the unfinished tasks each one waits for.",
+        "Tasks grouped by state, with the unfinished tasks each one waits for. A task is finished when its state is a done value (not a status: draft one), or the last Backlog.md status.",
+      inputSchema: {
+        done: z
+          .array(z.string().trim().min(1))
+          .min(1)
+          .optional()
+          .describe(
+            `state values that mean done, in any case (default ${DONE_STATES.join(", ")})`,
+          ),
+      },
       annotations: READ_ONLY,
     },
-    async () => {
+    async ({ done }) => {
       const bundle = await open();
       const config = await loadBacklogConfig(options.backlog);
-      return json({ columns: board(bundle, buildGraph(bundle), config) });
+      return json({
+        columns: board(bundle, buildGraph(bundle), config, done),
+      });
     },
   );
 
