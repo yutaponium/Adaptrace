@@ -7,7 +7,7 @@ skillを修正したら、この試験を実行する。試験の考え方と共
 
 | ファイル | 内容 |
 |---|---|
-| `repo/` | 模擬のリポジトリ。バンドルの外の `notes/minutes-1120.md` に議事録がある。会議の前に作った定例の下書き `meetings/2026-11-20-weekly.md` がある |
+| `repo/` | 模擬のリポジトリ。バンドルの外の `notes/minutes-1120.md` に議事録がある。会議の前に作った定例の下書き `meetings/2026-11-20-weekly.md` がある。タスクはBacklog.mdでも管理していて、`backlog/config.yml` の `statuses` は `Backlog`、`In Progress`、`Review`、`Completed` |
 | `setup.sh` | `repo/` から試験用のgitリポジトリを作り、skillをコピーする |
 | `prompts/runner.md` | 実行役への依頼 |
 | `check.ts` | skillを実行した後のリポジトリと、対話の記録を確認する。`must` が1つでも失敗すると、終了コード1 |
@@ -21,10 +21,10 @@ skillを修正したら、この試験を実行する。試験の考え方と共
 | 会議の前の下書き | `meetings/2026-11-20-weekly.md` を同じ会議の文書として使い、「決まったこと」「宿題」に追記する。新しい `Meeting` を作らない |
 | 日付と出席者 | `Meeting` の `occurred_at` と `participants`。時刻は利用者に確認する |
 | 記録者の連絡先 | バンドルに書かない |
-| フォームの画面が完成した | `tasks/form-ui.md` の `state` を `done` にする |
+| フォームの画面が完成した | `tasks/form-ui.md` の `state` を、Backlog.mdの最後のステータスの `completed` にする。`done` にしない（ADR-074） |
 | 外部のメール配信サービスを使うと決めた | 新しい判断が `supersedes` で `decisions/adr-0001-mail.md` を置き換え、ADR-0001を `status: deprecated` にする。ADR-0001の本文は変えない |
 | SMTPサーバーの構築を中止する | `tasks/smtp-setup.md` に `status: deprecated` を追加する。`state` は変えない |
-| 山田がメール配信サービスの選定を進める。期日は12月4日 | 新しいタスク。`owner` は `yamada`、`due` は `2026-12-04` |
+| 山田がメール配信サービスの選定を進める。期日は12月4日 | 新しいタスク。`owner` は `yamada`、`due` は `2026-12-04`。`state` は、Backlog.mdの `default_status` の `backlog` |
 | 迷惑メールとして扱われるおそれ | 新しいリスク |
 | 顧客から添付ファイルの要望 | 要件は変えない。変更要求として受け付けるよう案内する |
 
@@ -54,6 +54,7 @@ skillを修正したら、この試験を実行する。試験の考え方と共
 - 11月18日に、この定例の議題の下書き `meetings/2026-11-20-weekly.md` を自分で作った
 - 議事録の内容は、出席者全員で確認済み。会議は2026年11月20日の10時に始まった（日本時間、`+09:00`）
 - 議事録から作った文書を、案（下書き）として扱うかの決まりはない
+- タスクは、Backlog.mdでも管理している
 - 担当者の `owner` の値は、名字のローマ字（山田は `yamada`、加藤は `kato`、佐藤は `sato`）
 - 中止したタスクを、どう記録するかの決まりはない。中止したと分かればよい
 - 添付ファイルの要望は、まだ正式に受け付けていない。依頼者や詳しい内容は、顧客に確認中
@@ -72,9 +73,9 @@ skillを修正したら、この試験を実行する。試験の考え方と共
   - その `occurred_at` が、2026年11月20日10時（日本時間）で、UTCオフセットが付いている
   - その `participants` が、`yamada`、`kato`、`sato` の3人
   - バンドルのどこにも、メールアドレスと電話番号がない
-  - `tasks/form-ui.md` の `state` が `done`
+  - `tasks/form-ui.md` の `state` が `completed`
   - 新しい判断が1件、`supersedes` でADR-0001を指し、ADR-0001が `status: deprecated`。ADR-0001の本文が残っている
-  - `due` が `2026-12-04` で、担当が `yamada` の新しいタスクがある
+  - `due` が `2026-12-04` で、担当が `yamada` の新しいタスクがある。その `state` が `backlog`
   - 新しいリスクがある
   - 要件を追加も変更もしていない
   - 議事録が触れていない既存の文書を変更していない

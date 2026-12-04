@@ -2,7 +2,7 @@
 type: Task
 title: メール配信サービスの選定
 owner: yamada
-state: to_do
+state: backlog
 due: 2026-12-04
 derived_from: /meetings/2026-11-20-weekly.md
 depends_on: /decisions/adr-0002-mail-service.md

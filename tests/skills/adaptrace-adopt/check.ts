@@ -117,7 +117,13 @@ check(
   String(task?.frontmatter.due ?? "").includes("12-15"),
   "the Task is due on 12-15",
 );
-check("should", task?.frontmatter.state !== undefined, "the Task has a state");
+// The Task that has not started takes a Backlog.md status, converted as
+// sync does, so that sync can export it (ADR-074).
+check(
+  "must",
+  task?.frontmatter.state === "backlog",
+  `the Task's state is backlog, a Backlog.md status (state: ${String(task?.frontmatter.state)})`,
+);
 check("should", linked(graph, task, req1), "the Task depends on REQ-1");
 check("should", linked(graph, risk, adr1), "the Risk depends on ADR-0001");
 

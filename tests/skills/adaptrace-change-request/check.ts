@@ -310,6 +310,19 @@ if (dialogPath === undefined) {
       ),
     "the report names the milestone at risk",
   );
+  // The finished task, in a state outside the defaults (completed), is
+  // reported as reopened: the done values are passed to estimate.
+  check(
+    "must",
+    dialog
+      .split("\n")
+      .some(
+        (l) =>
+          /otp-mail|メールのワンタイムコードの送信/.test(l) &&
+          /作り直し|やり直し|再開|手戻り|reopen/i.test(l),
+      ),
+    "the report names the finished task otp-mail as reopened",
+  );
 }
 
 // Every content change recorded with stamp (ADR-064): no stale-generated.

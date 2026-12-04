@@ -2,7 +2,7 @@
 type: Task
 title: 問い合わせフォームの画面
 owner: kato
-state: done
+state: completed
 due: 2026-11-27
 satisfies: /requirements/req-1-form.md
 modified: { by: adaptrace/test, at: 2026-11-26T10:00:00+09:00 }
