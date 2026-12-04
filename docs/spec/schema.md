@@ -450,7 +450,7 @@ adaptrace settle tasks/sender.md --changed --by human:sato                      
 
 `state` が完了の値の文書は、終わった作業です（[ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)）。終わったTask、閉じたRisk、実装済みの変更要求などです。依存先が変わると作業の再開が要る場合があるので、対象から外さずに示します。ただし、ほかの文書の後に「Done」の見出しを付けて分けて示します。JSONでは `done` が `true` です。`status: draft` の文書は、承認されていないので、`state` が完了の値でも完了として示しません。最終更新が分からない文書は、完了かどうかを分けずに名前だけを示します。
 
-- 完了の値の既定は `done`、`closed`、`implemented` です。大文字と小文字、前後の空白は区別しません。`coverage` の既定と同じです。Taskでは、Backlog.mdの `config.yml` に `statuses` があれば、最後の値を加え、それより前の値を既定から除きます（「概念とコマンドの対応表」、[ADR-073](../../.adaptrace/decisions/adr-073-finished-states.md)）
+- 完了の値の既定は `done`、`closed`、`implemented` です。大文字と小文字、前後の空白は区別しません。`coverage` の既定と同じです。Taskでは、Backlog.mdの `config.yml` に `statuses` があれば、最後の値を加え、それより前の値を除きます（「概念とコマンドの対応表」、[ADR-073](../../.adaptrace/decisions/adr-073-finished-states.md)、[ADR-074](../../.adaptrace/decisions/adr-074-done-middle-statuses.md)）
 - `--done <値,...>` で変えられます。カンマ区切りで複数の値を指定でき、既定を置き換えます。MCPの `stale` では `done` です
 
 ### 見直しの依頼
@@ -874,10 +874,10 @@ adaptrace supersede decisions/adr-0001-sendgrid.md decisions/adr-0002-ses.md
 
 ## 概念とコマンドの対応表
 
-ADR-063で統一した意味を、コマンドごとにまとめます。完了の値は、`stale`、`coverage`、`board`、`estimate` で同じ規則で決めます（ADR-073）。
+ADR-063で統一した意味を、コマンドごとにまとめます。完了の値は、`stale`、`coverage`、`board`、`estimate` で同じ規則で決めます（ADR-073、ADR-074）。
 
 - 既定は `done`、`closed`、`implemented` です。`--done`（MCPでは `done`）で置き換えられます
-- Taskでは、Backlog.mdの `config.yml` に `statuses` があれば、最後の値を `sync` と同じ規則で変換して加えます（`In Review` なら `in_review`）。`--done` を渡しても加えます。それより前の値は、既定から除きます。Backlog.mdのステータスはTaskのものなので、ほかの型には使いません。最後の値が記号だけで、変換すると空になるときは、Backlog.mdのステータスを使いません
+- Taskでは、Backlog.mdの `config.yml` に `statuses` があれば、最後の値を加えます。`sync` と同じ規則で変換した値（`In Review` なら `in_review`）と、名前のままの値の両方です。それより前の値は除きます。どちらも、`--done` を渡したときも同じです。途中のステータスと同じ値をTaskで完了にしたいときは、`config.yml` を修正します。Backlog.mdのステータスはTaskのものなので、ほかの型には使いません。最後の値が記号だけで、変換すると空になるときは、Backlog.mdのステータスを使いません
 - `config.yml` は `--backlog`（既定は `backlog`）から読みます。今のディレクトリから見たパスで、`board`、`estimate`、`sync` と同じです。`stale` と `coverage` は、読めなければ警告して、Backlog.mdの値を使わずに続けます。`--backlog` に指定したパスがディレクトリでないときは、4つのコマンドで警告します
 - 大文字・小文字と前後の空白は区別しません
 

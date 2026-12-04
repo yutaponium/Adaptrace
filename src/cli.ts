@@ -242,8 +242,8 @@ Options:
   --milestone <doc>   coverage: only the requirements and work in the scope of this Milestone
   --done <states>     coverage, stale, board, estimate: comma-separated state values that
                       mean done, in any case, in place of done, closed, implemented.
-                      For Tasks, the last Backlog.md status in --backlog is always added;
-                      without --done, the statuses before it are taken out of the defaults
+                      For Tasks, the last Backlog.md status in --backlog is always added,
+                      and the statuses before it are always taken out
                       (default done,closed,implemented)
   --state <state>     list: only documents in this state
   --status <status>   list: only documents with this status (draft | stable | deprecated)

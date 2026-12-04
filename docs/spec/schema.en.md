@@ -443,7 +443,7 @@ Documents whose last update is unknown cannot be compared, so only their names a
 
 A document whose `state` is a done value is finished work ([ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)): a Task done, a Risk closed, a change request implemented and so on. A change upstream may mean reopening the work, so it is not left out. It is shown apart, after the other documents, under a "Done" heading. In JSON, its `done` is `true`. A document with `status: draft` is not approved, so it is not shown as done, whatever its `state`. Documents whose last update is unknown are listed by name only, done or not.
 
-- The default done values are `done`, `closed` and `implemented`. Case and surrounding spaces do not matter. This is the same default as in `coverage`. For Tasks, when a Backlog.md `config.yml` lists `statuses`, the last one is added, and the ones before it are taken out of the default ("Concepts and commands", [ADR-073](../../.adaptrace/decisions/adr-073-finished-states.md))
+- The default done values are `done`, `closed` and `implemented`. Case and surrounding spaces do not matter. This is the same default as in `coverage`. For Tasks, when a Backlog.md `config.yml` lists `statuses`, the last one is added, and the ones before it are taken out ("Concepts and commands", [ADR-073](../../.adaptrace/decisions/adr-073-finished-states.md), [ADR-074](../../.adaptrace/decisions/adr-074-done-middle-statuses.md))
 - Change them with `--done <value,...>`. Give several values separated by commas; they replace the default. In the MCP `stale`, it is `done`
 
 ### Review requests
@@ -867,10 +867,10 @@ The exit code is 1 when the bundle would have errors or a file could not be writ
 
 ## Concepts and commands
 
-What each command does with the meanings ADR-063 unified. `stale`, `coverage`, `board` and `estimate` decide the finished values by the same rule (ADR-073).
+What each command does with the meanings ADR-063 unified. `stale`, `coverage`, `board` and `estimate` decide the finished values by the same rule (ADR-073, ADR-074).
 
 - The defaults are `done`, `closed` and `implemented`. `--done` (`done` in MCP) replaces them
-- For Tasks, when a Backlog.md `config.yml` lists `statuses`, the last one, converted as `sync` does (`In Review` becomes `in_review`), is added, even with `--done`. The ones before it are taken out of the defaults. Backlog.md statuses are Task statuses, so other types do not use them. When the last one is symbols only and converts to nothing, the statuses are not used
+- For Tasks, when a Backlog.md `config.yml` lists `statuses`, the last one is added, both converted as `sync` does (`In Review` becomes `in_review`) and as named. The ones before it are taken out. Both hold with `--done` too. To make a value that is a middle status count as finished for Tasks, fix `config.yml`. Backlog.md statuses are Task statuses, so other types do not use them. When the last one is symbols only and converts to nothing, the statuses are not used
 - `config.yml` is read from `--backlog` (default `backlog`), a path from the current directory, as in `board`, `estimate` and `sync`. When it cannot be read, `stale` and `coverage` warn and go on without the Backlog.md statuses. All four commands warn when the path given to `--backlog` is not a directory
 - They are compared without case or surrounding spaces
 

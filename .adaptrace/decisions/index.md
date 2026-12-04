@@ -73,3 +73,4 @@
 * [ADR-071](adr-071-hash-in-adrs-and-skills.md) - ADRにも内容のハッシュを追加してよい。移行とskillでは、ハッシュを書く場面を限る
 * [ADR-072](adr-072-link-and-settle.md) - 依存関係を変える `link` と、見直しの依頼を済ませる `settle` をCLIに追加する
 * [ADR-073](adr-073-finished-states.md) - 完了の判定を、`stale`、`coverage`、`board`、`estimate` でそろえ、Backlog.mdのステータスを加える
+* [ADR-074](adr-074-done-middle-statuses.md) - Taskの完了の値から、Backlog.mdの途中のステータスを常に除く
