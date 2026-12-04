@@ -26,6 +26,7 @@ import {
   applySync,
   type BacklogConfig,
   type Direction,
+  defaultBacklogConfig,
   finishedStates,
   loadBacklog,
   nowIso,
@@ -518,13 +519,15 @@ const warn = (m: string) => console.error(`warning: ${m}`);
 // The Backlog.md config in --backlog, when the directory is there. The
 // default may well be missing; a path given and missing is a slip, so it
 // is warned about (ADR-073). A config.yml that cannot be read is warned
-// about and left out.
+// about, and the defaults are used as for a directory without one.
 async function backlogConfig(
   dir: string | undefined,
 ): Promise<BacklogConfig | undefined> {
   const backlogDir = dir ?? DEFAULT_BACKLOG;
   if (await isDirectory(backlogDir)) {
-    return await readBacklogConfig(backlogDir, warn);
+    return (
+      (await readBacklogConfig(backlogDir, warn)) ?? defaultBacklogConfig()
+    );
   }
   if (dir !== undefined) {
     warn(

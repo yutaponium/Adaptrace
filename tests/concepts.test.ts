@@ -277,7 +277,9 @@ test("finished: state", async () => {
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
-    // estimate and board go on without it too, with the default states.
+    // estimate and board go on without it too, as with a Backlog.md
+    // directory that has no config.yml.
+    const empty = await mkdtemp(join(tmpdir(), "adaptrace-backlog-"));
     const estimated = await cli([
       "estimate",
       "decisions/d-new.md",
@@ -299,7 +301,7 @@ test("finished: state", async () => {
             "--bundle",
             F,
             "--backlog",
-            "tests/fixtures/concepts-backlog/none",
+            empty,
             "--format",
             "json",
           ])
@@ -309,16 +311,8 @@ test("finished: state", async () => {
     const boarded = await cli(["board", F, "--backlog", broken]);
     expect(boarded.code).toBe(0);
     expect(boarded.err).toContain("could not be read");
-    expect(boarded.out).toBe(
-      (
-        await cli([
-          "board",
-          F,
-          "--backlog",
-          "tests/fixtures/concepts-backlog/none",
-        ])
-      ).out,
-    );
+    expect(boarded.out).toBe((await cli(["board", F, "--backlog", empty])).out);
+    await rm(empty, { recursive: true, force: true });
     // A --backlog that is not a directory is warned about.
     expect(
       (await cli(["coverage", F, "--backlog", join(broken, "nope")])).err,
