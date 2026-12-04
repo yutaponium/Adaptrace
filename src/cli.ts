@@ -512,14 +512,25 @@ function parseSet(pairs: string[]): Record<string, unknown> {
   return out;
 }
 
-// The Backlog.md config in --backlog, when the directory is there.
+const warn = (m: string) => console.error(`warning: ${m}`);
+
+// The Backlog.md config in --backlog, when the directory is there. The
+// default may well be missing; a path given and missing is a slip, so it
+// is warned about (ADR-073). `load` reads config.yml.
 async function backlogConfig(
   dir: string | undefined,
+  load: (
+    root: string,
+  ) => Promise<BacklogConfig | undefined> = loadBacklogConfig,
 ): Promise<BacklogConfig | undefined> {
   const backlogDir = dir ?? DEFAULT_BACKLOG;
-  return (await isDirectory(backlogDir))
-    ? await loadBacklogConfig(backlogDir)
-    : undefined;
+  if (await isDirectory(backlogDir)) return await load(backlogDir);
+  if (dir !== undefined) {
+    warn(
+      `--backlog ${dir} is not a directory, so no Backlog.md statuses are used`,
+    );
+  }
+  return undefined;
 }
 
 // The state values that mean finished for stale and coverage (ADR-063,
@@ -529,20 +540,9 @@ async function doneStates(
   value: string | undefined,
   dir: string | undefined,
 ): Promise<FinishedStates> {
-  const backlogDir = dir ?? DEFAULT_BACKLOG;
-  const warn = (m: string) => console.error(`warning: ${m}`);
-  if (!(await isDirectory(backlogDir))) {
-    // The default may well be missing; a path given and missing is a slip.
-    if (dir !== undefined) {
-      warn(
-        `--backlog ${dir} is not a directory, so no Backlog.md statuses are used for the finished states`,
-      );
-    }
-    return finishedStates(givenDone(value), undefined);
-  }
   return finishedStates(
     givenDone(value),
-    await finishedConfig(backlogDir, warn),
+    await backlogConfig(dir, (root) => finishedConfig(root, warn)),
   );
 }
 

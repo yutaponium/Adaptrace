@@ -377,7 +377,7 @@ export function createServer(options: McpOptions): McpServer {
           .min(1)
           .optional()
           .describe(
-            `state values that mean a Task or a Milestone is finished, in any case (default ${DONE_STATES.join(", ")}). For Tasks, the Backlog.md config.yml statuses change them: the last one is added (even with done) and the ones before it are taken out of the defaults; other types use done or the defaults only. A status: draft document is not finished`,
+            `state values that mean a Task or a Milestone is finished, in any case (default ${DONE_STATES.join(", ")}). For Tasks, the Backlog.md config.yml statuses change them: the last one is added (even with done), and without done the ones before it are taken out of the defaults; other types use done or the defaults only. A status: draft document is not finished`,
           ),
       },
       annotations: READ_ONLY,
@@ -529,7 +529,7 @@ export function createServer(options: McpOptions): McpServer {
           .min(1)
           .optional()
           .describe(
-            `state values that mean done, in any case (default ${DONE_STATES.join(", ")}). For Tasks, the Backlog.md config.yml statuses change them: the last one is added (even with done) and the ones before it are taken out of the defaults; other types use done or the defaults only. A status: draft document is not finished`,
+            `state values that mean done, in any case (default ${DONE_STATES.join(", ")}). For Tasks, the Backlog.md config.yml statuses change them: the last one is added (even with done), and without done the ones before it are taken out of the defaults; other types use done or the defaults only. A status: draft document is not finished`,
           ),
       },
       annotations: READ_ONLY,
@@ -590,7 +590,7 @@ export function createServer(options: McpOptions): McpServer {
           .min(1)
           .optional()
           .describe(
-            `state values that mean a Task or a Milestone is done, in any case (default ${DONE_STATES.join(", ")}), as for stale. For Tasks, the Backlog.md config.yml statuses change them: the last one is added (even with done) and the ones before it are taken out of the defaults; other types use done or the defaults only. A status: draft document is not finished; doneTasks in the result lists the values for Tasks`,
+            `state values that mean a Task or a Milestone is done, in any case (default ${DONE_STATES.join(", ")}), as for stale. For Tasks, the Backlog.md config.yml statuses change them: the last one is added (even with done), and without done the ones before it are taken out of the defaults; other types use done or the defaults only. A status: draft document is not finished; doneTasks in the result lists the values for Tasks`,
           ),
       },
       annotations: READ_ONLY,
@@ -629,7 +629,7 @@ export function createServer(options: McpOptions): McpServer {
           .min(1)
           .optional()
           .describe(
-            `state values that mean done, in any case (default ${DONE_STATES.join(", ")}). For Tasks, the Backlog.md config.yml statuses change them: the last one is added (even with done) and the ones before it are taken out of the defaults; other types use done or the defaults only. A status: draft document is not finished`,
+            `state values that mean done, in any case (default ${DONE_STATES.join(", ")}). For Tasks, the Backlog.md config.yml statuses change them: the last one is added (even with done), and without done the ones before it are taken out of the defaults; other types use done or the defaults only. A status: draft document is not finished`,
           ),
       },
       annotations: READ_ONLY,

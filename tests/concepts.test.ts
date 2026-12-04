@@ -278,6 +278,9 @@ test("finished: state", async () => {
       (await cli(["coverage", F, "--backlog", join(broken, "nope")])).err,
     ).toContain("is not a directory");
     expect(
+      (await cli(["board", F, "--backlog", join(broken, "nope")])).err,
+    ).toContain("is not a directory");
+    expect(
       JSON.parse(run.out).stale.find((s: { path: string }) => s.path === closed)
         .done,
     ).toBe(true);
