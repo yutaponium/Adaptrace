@@ -2,7 +2,7 @@
 
 最新の状況と、次にやること。`AGENTS.md` と食い違う場合はこのファイルを優先する。
 
-最終更新：2026-12-04
+最終更新：2026-12-05
 
 ## 今の状況
 
@@ -48,7 +48,15 @@
 
 - [x] ADR-063の実装と仕様への反映。済：推奨キーの `null`、`coverage` と `progress` での `status: draft`。skill `adaptrace-review` と `adaptrace-weekly` を、`progress` が `status: draft` の文書を見直し済みにしないことに追従させた（2026-12-01）。完了と中止のうち、`coverage` の完了の既定（`done`、`closed`、`implemented`）と、`stale` で完了を分ける表示を実装した（2026-12-01）。skillも追従させた（2026-12-01）。`adaptrace-change-decision` は却下に `status: deprecated` を付ける。`adaptrace-risk`、`adaptrace-weekly`、`adaptrace-milestone` は `stale` の `done` を読み、完了の値を既定（`done`、`closed`、`implemented`）から増減して決める。`adaptrace-change-request` は、`deprecated` の変更要求も見て採番する。日時の記録のうち、`generated` を内容の変更だけで進める規則、`created` と `modified` の追加、`migrate-dates` の拡張、`assess` の `minor` を実装した（2026-12-03）。このリポジトリのバンドルも `migrate-dates` で移行した。ADRに日時のキーを追加してよいこと、`propose_update` で `review: true` と一緒に `body` を渡せることは、ADR-068に記録した。`stale-generated` の対象を `title`、依存関係のキー、`sources` に広げた。依存関係のキーでは、`supersede` の付け替えと同じ形の変更だけを数えない（ADR-066、ADR-069）。`supersede` は、新しい文書に `stale-generated` の警告があれば書き込まない（2026-12-03、ADR-069）。このリポジトリのADR 8件に、根拠を確認した記録として `verified` を追加した。skillも追従させた（2026-12-04、ADR-071）。skillは `created` と `modified` を書き、`stamp --backfill` を案内し、`supersede` が止まったときの対応を `adaptrace-supersede`、`adaptrace-minutes`、`adaptrace-weekly` に書いた。`give a later --at` のときは、メッセージにある日時の1秒後を `--at` に使う。依存関係の変更と、見直しの依頼を済ませる操作は、CLIの `link` と `settle` で行う（ADR-072）。仕様の対応表も、`docs/spec/schema.md` の「概念とコマンドの対応表」に置き、各行を `tests/concepts.test.ts` で確認する（2026-12-04）。
 - [x] `board` と `estimate` の「終わった」の判定を、完了の値の既定にそろえた（2026-12-04、ADR-073）。Taskでは、`stale` と `coverage` も、Backlog.mdの `config.yml` にある `statuses` の最後の値を完了に加え、それより前の値を既定から除く。`status: draft` は、4つのコマンドで完了にしない。ADR-074で、途中の値は `--done` を渡したときも除き、最後の値は名前のままの値も加えるよう改めた
-- [ ] ADR-073のskillの追従。**次のリリースの前に行う。** 追従するまで、skillの中で `stale`、`coverage`、`board` の判定が食い違うことがある。`adaptrace-weekly` は、決めた完了の値を `stale` だけに渡している。`board` と `estimate` にも `--done` で渡し、判定をそろえる。`estimate` を使うほかのskillも同じ。`adaptrace-risk`、`adaptrace-milestone`、`adaptrace-weekly` の「一覧が既定と同じなら `--done` を付けない」手順も見直す。ADR-074で、途中のステータスは `--done` を渡してもTaskで完了にならない。そのため、skillはTaskのために既定の値を `--done` から除かなくてよい。最後のステータスの意味を確認する手順だけを加える。ADR-042に従い、試験の必要度を示して確認を取る
+- [x] ADR-073・ADR-074のskillの追従（2026-12-05）。`adaptrace-weekly` は、決めた完了の値を `board` にも渡す。`adaptrace-weekly` と `adaptrace-milestone` は、Taskの完了の値を `coverage` の `doneTasks` で確認する。`adaptrace-risk` は変えない。Backlog.mdのステータスはRiskに使われないためである
+- [ ] Backlog.mdの `statuses` と、Taskの使い方の食い違いをCLIで検出する（ADRで相談する）。skillの文章で判定しようとしたが、18回レビューしても指摘がなくならなかった。そのため、ADR-026に従いCLIで行う。今のskillは、気づいたら報告に書くだけである。検出したいのは次のものである
+  - 途中のステータスを、終わった意味で使っている
+  - 最後のステータスを、終わっていない意味や別の書き方で使っている
+  - Backlog.mdのディレクトリや `config.yml` の誤り
+  - `statuses` と綴りが少し違う `state`（`In-Progress` など）
+- [ ] `board` と `estimate` は、`config.yml` のYAMLが壊れていると、スタックトレースを出して止まる。読めないとき（権限がないなど）は、警告せずに `statuses` を使わない。`stale` と `coverage` は警告を出して既定の値で続ける。`board` と `estimate` もそろえる。ADR-073の前からある問題である
+- [ ] **次のリリースの前に行う。** `adaptrace-minutes` と `adaptrace-adopt` で、終わったTaskの `state` に、Backlog.mdの最後のステータスを使う。今は、終わったことを表す値が使われていなければ `done` を勧める。ADR-074で、`done` が途中のステータスのバンドルでは、そのTaskが完了にならない。ADR-042に従い、試験の必要度を示して確認を取る
+- [ ] `adaptrace-change-request` で、`estimate` に完了の値と `--backlog` を渡す。今は `--done` を渡さないので、既定の値と `./backlog/config.yml` の `statuses` だけで `reopens` を判定する。そのため、`completed` などで終わったTaskは「作り直しになるタスク」に出ない。ADR-073の前からある問題である。ADR-042に従い、試験の必要度を示して確認を取る
 - [x] ADR-065のskillの追従。CLIは実装した（2026-12-01）。`supersede` が付け替えた文書に `review_requested` を書き、`stale` と `validate` が読む。`supersede` の出力から `newer` を削除した。依頼の追加は、更新漏れの検出で記録として数えない（ADR-066）。ADR-063の日時の記録で依存関係のキーの変更を数えるときは、依頼を追加した変更では、依存関係のキーを変えていても数えない。skillは、ADR-067とあわせて追従させた（2026-12-02）
 - [x] ADR-067のskillの追従。CLIは実装した（2026-12-02）。見直しの依頼は、項目があれば見直していないとし、見直した人が削除して済ませる。日時では済んだとみなさない。`supersede` の日時の調整と関連する誤り、`migrate-dates` の `pendingReview` を削除した。依頼を削除する手段は、新しい機能を加えず、MCPの `propose_update` で、`review: true` と一緒に、または内容の変更と一緒に、`review_requested` の `set` と `unset` を受け付けることにした（ADR-067で実装のときに決めるとした点）。skillも追従させた（2026-12-02）。`adaptrace-supersede` は、付け替えた文書に依頼が付くと伝え、「そのまま」にした文書では、この置き換えの依頼の項目を削除して `verified` を書く。`adaptrace-review` は、`stale` の `review-requested` を見直しのきっかけにし、判断した依頼の項目を削除する。`adaptrace-minutes`、`adaptrace-weekly`、`adaptrace-risk`、`adaptrace-milestone`、`adaptrace-change-request` も、依頼を報告し、理由の区分に加えた
 - [ ] ADR-064とADR-070の実装。ハッシュは、フロントマター側と本文側の2つにする。見直しの依頼にも記録し、ハッシュのある文書では付け替えの推測を使わない。記録を更新するコマンドは `stamp` とする（2026-12-03、ADR-070）。gitの検査は次のメジャーバージョンで削除する。skillの追従は、この実装の後に1回で行う。CLIとMCPは実装した（2026-12-03）。`generated` か `verified` を書く機能が `sha256` を書き、`stale-generated` は最新の記録にハッシュがあればハッシュで調べる。`stamp`（`--verified`、`--backfill`）を追加した。`migrate-dates` はハッシュを書かず、移行の後に `stamp --backfill` を案内する。このリポジトリのバンドルにも `stamp --backfill` でハッシュを追加した。skillの追従は、記録の書き方をskillの文章で決める方法ではレビューが収束しなかったので、先にCLIに `link` と `settle` を追加する（2026-12-04、ADR-072）。CLIとMCPは実装した（2026-12-04）。skillも追従させた（2026-12-04、ADR-071）。skillは、`generated` と `verified` を `stamp` で書き、依存関係を `link` で変え、見直しの依頼を `settle` で済ませる
