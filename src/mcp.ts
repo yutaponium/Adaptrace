@@ -34,12 +34,7 @@ import { textHashedStamp } from "./hash";
 import { health } from "./health";
 import { lastUpdated, reviewRequests } from "./history";
 import { findConcept, impact, stale } from "./impact";
-import {
-  ackedDocuments,
-  removedDependencies,
-  requestedDependencies,
-  settledBecause,
-} from "./link";
+import { ackedDocuments, removedDependencies, settledBecause } from "./link";
 import { withoutFrontmatter } from "./llm";
 import { customerView, MEETING_INSTRUCTIONS, meetingPlan } from "./meeting";
 import {
@@ -809,11 +804,6 @@ export function createServer(options: McpOptions): McpServer {
                 settling.kept ?? [],
               )
             : []),
-          ...requestedDependencies(
-            bundle,
-            found,
-            settling.kept ?? (Array.isArray(current) ? current : []),
-          ),
         ];
         const acked = ackedDocuments(bundle, ack ?? [], "ack");
         if ("error" in acked) return fail(acked.error);
@@ -906,7 +896,6 @@ export function createServer(options: McpOptions): McpServer {
                 Array.isArray(current) ? current : [],
                 settling.kept,
               ),
-              ...requestedDependencies(bundle, found, settling.kept),
             ],
             "ack",
           );

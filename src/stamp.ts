@@ -12,10 +12,11 @@ import {
   frontmatterLines,
   parseDocument,
 } from "./frontmatter";
-import { buildGraph } from "./graph";
+import { buildGraph, conceptAt } from "./graph";
 import { contentHash, recordHash, sameHash, textHashedStamp } from "./hash";
-import { git, lastUpdated } from "./history";
+import { git, lastUpdated, reviewRequests } from "./history";
 import { stale } from "./impact";
+import { resolvePath } from "./links";
 import { DATETIME, DEPENDENCY_KEYS } from "./schema";
 import { type Stamp, withModified } from "./stamps";
 import { validate } from "./validate";
@@ -74,6 +75,17 @@ export function hiddenDependencies(
     staleStates.set(bundle, state);
   }
   const { report, graph, updated } = state;
+  // The documents of its review requests: stale lists the document for
+  // each while the request is there, so a record now hides none of them.
+  const concept = bundle.concepts.get(path);
+  if (concept !== undefined) {
+    for (const r of reviewRequests(concept)) {
+      if (r.because === null) continue;
+      const resolved = resolvePath(r.because, path);
+      const t = resolved === null ? null : conceptAt(bundle, resolved);
+      if (t !== null) left.add(t);
+    }
+  }
   const found = report.unknown.includes(path)
     ? graph.edges
         .filter(
@@ -340,7 +352,7 @@ export function planBackfill(
       skipped.push({
         path: concept.path,
         reason:
-          "it has a review request without a hash: review it, remove the request, and record the review with adaptrace stamp (--verified when nothing changed)",
+          "it has a review request without a hash: review it, then settle the request with adaptrace settle (--changed when the body changed), which removes it and records the review in one write",
       });
       continue;
     }

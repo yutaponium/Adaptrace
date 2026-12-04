@@ -119,25 +119,6 @@ export function removedDependencies(
   return [...names(fm)].filter((t) => !now.has(t));
 }
 
-// The documents the readable review requests in `entries` came from:
-// stale lists the document for each of them while it is there, so a record
-// written now hides none of them.
-export function requestedDependencies(
-  bundle: Bundle,
-  path: string,
-  entries: unknown[],
-): string[] {
-  return settledBecause(
-    bundle,
-    path,
-    entries.filter(
-      (e) =>
-        reviewRequests({ frontmatter: { review_requested: [e] } }).length === 1,
-    ),
-    [],
-  );
-}
-
 // The documents named in --ack (ack in MCP), or an error for one that is
 // not a document.
 export function ackedDocuments(
@@ -374,9 +355,11 @@ export function planLink(
         const unhashed = left.filter((e) => recordHash(e).kind !== "hash");
         // backfill adds a hash only where no latest record has one, nor a
         // review request without one.
+        const latest = latestRecords(fm);
         const backfill =
-          unhashed.length === 0 &&
-          latestRecords(fm).every((e) => recordHash(e).kind === "none");
+          latest.length > 0 &&
+          latest.every((e) => recordHash(e).kind === "none") &&
+          requests.every((e) => recordHash(e).kind === "hash");
         return {
           error: unhashed.some((e) => !readable(e))
             ? `${path} has a review request stale cannot read (no by, or an at without a UTC offset, for example); fix it by hand first`
@@ -580,7 +563,6 @@ export function planSettle(
   const refused = hiddenError(bundle, path, [
     ...ack,
     ...settledBecause(bundle, path, entries, kept),
-    ...requestedDependencies(bundle, path, kept),
   ]);
   if (refused !== null) return { error: refused };
   const before = read(path);
