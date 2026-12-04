@@ -905,7 +905,7 @@ What each command does with the meanings ADR-063 unified. The default finished v
 | Command | Behavior |
 |---|---|
 | `stale` | Shows it, set apart with `done` |
-| `coverage` | A requirement satisfied by a finished Task or Milestone is `covered` |
+| `coverage` | A requirement is `covered` when every Task and Milestone that satisfies it is finished |
 | `board` | Nothing waits for a Task whose `state` is the "finished" value: the last of Backlog.md `statuses` converted as `sync` does (`In Review` becomes `in_review`), or `done` when no `config.yml` lists them. The `state` is compared as written, and `status: draft` makes no difference |
 | `estimate` | Shows a Task whose `state` is the "finished" value with `reopens`; a Milestone whose `state` is that value is not at risk. The "finished" value is the same as in `board` |
 | `conflicts` | Uses its list of settled values (`--settled`), not the finished defaults |

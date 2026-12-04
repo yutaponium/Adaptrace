@@ -912,7 +912,7 @@ ADR-063で統一した意味を、コマンドごとにまとめます。完了�
 | コマンド | 動作 |
 |---|---|
 | `stale` | 示しますが、`done` で分けます |
-| `coverage` | 完了したTaskとMilestoneが満たす要件を、`covered` にします |
+| `coverage` | 要件を満たすTaskとMilestoneがすべて完了していれば、その要件を `covered` にします |
 | `board` | `state` が「終わった」値のTaskを、待つ相手にしません。「終わった」値は、Backlog.mdで `statuses` の最後にある値を、`sync` と同じ規則で変換した値です（`In Review` なら `in_review`）。`config.yml` に `statuses` がなければ `done` です。`state` はそのまま比べ、`status: draft` も区別しません |
 | `estimate` | `state` が「終わった」値のTaskを、`reopens` で示します。`state` が「終わった」値のMilestoneは、期日に響くものに示しません。「終わった」値は `board` と同じです |
 | `conflicts` | 完了の既定ではなく、決着した値の一覧（`--settled`）を使います |
