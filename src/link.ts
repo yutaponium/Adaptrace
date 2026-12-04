@@ -359,12 +359,13 @@ export function planLink(
     // beside it; settle, a review of the whole document, comes first.
     // (One with a hash of a later version's method is settled as well.)
     const unhashed = requests.filter((e) => recordHash(e).kind !== "hash");
-    if (unhashed.length > 0) {
-      const broken = (e: unknown) =>
-        recordHash(e).kind === "invalid" ||
-        reviewRequests({ frontmatter: { review_requested: [e] } }).length !== 1;
+    // An entry stale cannot read, with or without a hash, is fixed first.
+    const broken = (e: unknown) =>
+      recordHash(e).kind === "invalid" ||
+      reviewRequests({ frontmatter: { review_requested: [e] } }).length !== 1;
+    if (unhashed.length > 0 || requests.some(broken)) {
       return {
-        error: unhashed.some(broken)
+        error: requests.some(broken)
           ? `${path} has a review request stale cannot read, or with a sha256 that is not valid; fix it by hand first`
           : `${path} has a review request without a hash, so whether its content changed before cannot be told; review it and settle every request first (adaptrace settle, --changed when its content changed)`,
       };
@@ -593,14 +594,15 @@ export function planSettle(
   if (options.changed) {
     const now = conceptHash(doc);
     if (
-      // Any request: a later link wrote its own, with the latest content.
-      entries.some((e) => {
+      // Any request (a later link wrote its own, with the latest content)
+      // or latest record (link or settle may have recorded it since).
+      [...entries, ...latestRecords(doc.frontmatter)].some((e) => {
         const r = recordHash(e);
         return r.kind === "hash" && sameHash(r.hash, now);
       })
     ) {
       return {
-        error: `${path}: its content has not changed since the review request; leave out --changed to record the review with verified`,
+        error: `${path}: its content has not changed since the review request or the latest record; leave out --changed to record the review with verified`,
       };
     }
   }

@@ -400,7 +400,7 @@ adaptrace settle tasks/sender.md --changed --by human:sato                      
   - An entry to remove that `stale` cannot read (no `by`, an `at` without a UTC offset, and so on): it was never shown as a request, so it is not removed silently. Fix it by hand first
   - Without `--changed`, a document whose content changed after the request (`stale-generated`). If the body was fixed in the review, give `--changed`
   - With `--because`, settling only some requests of a document that has a (readable) request without a hash. The hashes cannot tell what changed beside such a request, so every request is settled together, as a review of the whole document. Whether to give `--changed` is for the reviewer to decide
-  - With `--changed`, a document whose content matches the `generated` of its latest record (as `stamp`), or the hash of one of its requests: nothing changed after the request
+  - With `--changed`, a document whose content matches the hash of its latest record or of one of its requests: nothing changed after the request
 - By default it only shows the diff. `--write` writes it. `--at` follows the same rules as `stamp`
 - `--format json`: returns `path`, `record`, `settled`, `kept`, `written`, `diff`, `newIssues`, `errors` and `writeError`. `settled` holds the `because` of each entry removed (`null` for one without), and `kept` the number of entries kept
 - The exit codes are the same as `stamp`'s
