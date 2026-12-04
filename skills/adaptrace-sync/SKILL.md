@@ -68,10 +68,10 @@ Adaptraceのskillに共通の決まり。
   - `status: draft` の文書では、`--reviewed` を付けない。`link` は `generated` を書く。承認するときに見直すためである
 - **見直しの依頼を済ませるとき**（ADR-067、ADR-072）：見直した文書の依頼は、`adaptrace settle <文書> --by human:<ID> --at <日時>` で済ませる。項目を削除し、同じ書き込みで `verified` を書く。差分を示し、承認を得てから `--write` を付けて実行する
   - `--because <文書>` で、その文書についての依頼だけを済ませる。繰り返し指定できる。付けなければ、すべての依頼を済ませる
-  - 見直しで本文も修正したときは、修正した後に `--changed` を付ける。`verified` の代わりに `generated` を書く
+  - 見直しで本文も修正したときは、修正した後に `--changed` を付ける。`verified` の代わりに `generated` を書く。`--changed` でも、ほかの新しい依存先の確認は行われる
   - 判断できないと言われた文書と、`status: draft` の文書では、実行しない。依頼は残し、見直しが要る文書として報告する
 - **CLIが断ったとき**（ADR-072）：`stamp --verified`、`link`、`settle` は、記録が見直していない変更まで済ませてしまう場合に断る。メッセージに従い、次のように対応する
-  - `is older than <依存先>, which it depends on`：その依存先も文書より新しい。`verified` を書くと、その依存先の変更の見直しも済んだことになる。その変更の下でも本文が成り立つかを利用者に確認する。成り立つなら、依存先ごとに `--ack <依存先>` を付けて実行し直す。判断できなければ実行せず、見直しが要る文書として報告する
+  - `is older than <依存先>, which it depends on`：その依存先も文書より新しい。`verified` を書いても、`settle --changed` で `generated` を書いても、その依存先の変更の見直しも済んだことになる。その変更の下でも本文が成り立つかを利用者に確認する。成り立つなら、依存先ごとに `--ack <依存先>` を付けて実行し直す。判断できなければ実行せず、見直しが要る文書として報告する
   - `has a review request without a hash`：古い見直しの依頼がある。その依頼の横で何が変わったかは分からない。文書全体を見直してから、`settle` で `--because` を付けずに、すべての依頼を済ませる。本文を修正したら `--changed` を付ける。`link` で断られたときは、その後で `link` を実行し直す。`settle --because` で断られたときは、これで済む
   - `stale-generated`、`its content changed after its latest record`：記録のない内容の変更がある。何が変わったかを利用者に確認し、`stamp` で記録してから実行し直す
   - `its latest record has no hash this version reads`：記録がないか、古い形の記録である。`stamp --backfill` では書けない。内容を変えていないと利用者が確認したら `stamp --verified`、そうでなければ `stamp` で記録してから実行し直す
@@ -89,6 +89,7 @@ Adaptraceのskillに共通の決まり。
 4. `backlog/config.yml` を読み、ステータスの一覧（`statuses`）を控える。Adaptraceの `state` は、ステータスを小文字にして、空白などを `_` にした値で対応する（例：`In Progress` と `in_progress`）
 5. `adaptrace validate` を実行し、同期の前からあるエラーと警告を把握しておく
 6. 利用者が片方向だけを望んだときは、以降のすべての `sync` に `--direction import`（取り込むだけ）か `--direction export`（書き出すだけ）を付ける。除外した側の変更は `pending` として示され、書き込まれない。除外した側の新しいタスク（`--direction export` ならBacklog.mdの新しいタスク、`--direction import` ならBacklog.mdと対応付いていないTask）は、計画に出ない。報告では、そのことも伝える
+7. 依存関係のキーを変えることになったら、判断する人のIDを尋ねる（例：`sato`）。`link` の `--by` に使う（`human:<ID>`）
 
 ## 1. 計画を示す
 

@@ -68,10 +68,10 @@ Rules shared by the Adaptrace skills.
   - For a `status: draft` document, do not give `--reviewed`. `link` writes `generated`: the document is reviewed when it is approved
 - **When you settle review requests** (ADR-067, ADR-072): settle the requests of a document you reviewed with `adaptrace settle <document> --by human:<ID> --at <datetime>`. It removes the entries and writes `verified` in the same write. Show the diff, get approval, then run it with `--write`
   - `--because <document>` settles only the requests about that document. It can be given more than once. Without it, every request is settled
-  - When the body was fixed in the review too, give `--changed` after fixing it. It writes `generated` instead of `verified`
+  - When the body was fixed in the review too, give `--changed` after fixing it. It writes `generated` instead of `verified`. With `--changed` too, the other newer dependencies are checked
   - Do not run it for a document the user says they cannot judge, nor for a `status: draft` document. Leave the requests, and report the document as needing review
 - **When the CLI refuses** (ADR-072): `stamp --verified`, `link` and `settle` refuse when the record would also settle changes nobody reviewed. Follow the message
-  - `is older than <dependency>, which it depends on`: that dependency is newer than the document too. Writing `verified` would also count as the review against its change. Ask the user whether the body still holds under that change. If it does, run it again with `--ack <dependency>` for each. If they cannot judge, do not run it, and report the document as needing review
+  - `is older than <dependency>, which it depends on`: that dependency is newer than the document too. Writing `verified`, or `generated` with `settle --changed`, would also count as the review against its change. Ask the user whether the body still holds under that change. If it does, run it again with `--ack <dependency>` for each. If they cannot judge, do not run it, and report the document as needing review
   - `has a review request without a hash`: there is an old review request, and what changed beside it cannot be told. Review the whole document, then settle every request with `settle`, without `--because`; give `--changed` if you fixed the body. If `link` refused, run `link` again after that. If `settle --because` refused, this is all
   - `stale-generated`, `its content changed after its latest record`: the content changed without a record. Check with the user what changed, record it with `stamp`, then run it again
   - `its latest record has no hash this version reads`: the document has no record, or an old form of one, which `stamp --backfill` cannot write. Record it with `stamp --verified` if the user confirms the content did not change, otherwise with `stamp`, then run it again
@@ -91,6 +91,7 @@ Rules shared by the Adaptrace skills.
    - `adaptrace list --format json --columns type,state,owner,depends_on,derived_from,satisfies`: the existing documents, types and dependencies. From here on, the documents listed here are called "existing documents". A new bundle has no existing documents
 5. Use the type names the bundle already uses. If the bundle was made from the PMBOK templates, use those type names
 6. Write the paths of documents passed to commands as paths inside the bundle (`requirements/mfa.md`). Paths outside the bundle are not accepted
+7. Ask for the ID of the person who judges the dependencies of existing documents (example: `sato`). Use it for `--by` of `link` (`human:<ID>`). If no dependency is added to existing documents, there is no need to ask
 
 ## 1. Decide how to bring in each file
 

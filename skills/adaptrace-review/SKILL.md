@@ -77,10 +77,10 @@ Adaptraceのskillに共通の決まり。
   - `status: draft` の文書では、`--reviewed` を付けない。`link` は `generated` を書く。承認するときに見直すためである
 - **見直しの依頼を済ませるとき**（ADR-067、ADR-072）：見直した文書の依頼は、`adaptrace settle <文書> --by human:<ID> --at <日時>` で済ませる。項目を削除し、同じ書き込みで `verified` を書く。差分を示し、承認を得てから `--write` を付けて実行する
   - `--because <文書>` で、その文書についての依頼だけを済ませる。繰り返し指定できる。付けなければ、すべての依頼を済ませる
-  - 見直しで本文も修正したときは、修正した後に `--changed` を付ける。`verified` の代わりに `generated` を書く
+  - 見直しで本文も修正したときは、修正した後に `--changed` を付ける。`verified` の代わりに `generated` を書く。`--changed` でも、ほかの新しい依存先の確認は行われる
   - 判断できないと言われた文書と、`status: draft` の文書では、実行しない。依頼は残し、見直しが要る文書として報告する
 - **CLIが断ったとき**（ADR-072）：`stamp --verified`、`link`、`settle` は、記録が見直していない変更まで済ませてしまう場合に断る。メッセージに従い、次のように対応する
-  - `is older than <依存先>, which it depends on`：その依存先も文書より新しい。`verified` を書くと、その依存先の変更の見直しも済んだことになる。その変更の下でも本文が成り立つかを利用者に確認する。成り立つなら、依存先ごとに `--ack <依存先>` を付けて実行し直す。判断できなければ実行せず、見直しが要る文書として報告する
+  - `is older than <依存先>, which it depends on`：その依存先も文書より新しい。`verified` を書いても、`settle --changed` で `generated` を書いても、その依存先の変更の見直しも済んだことになる。その変更の下でも本文が成り立つかを利用者に確認する。成り立つなら、依存先ごとに `--ack <依存先>` を付けて実行し直す。判断できなければ実行せず、見直しが要る文書として報告する
   - `has a review request without a hash`：古い見直しの依頼がある。その依頼の横で何が変わったかは分からない。文書全体を見直してから、`settle` で `--because` を付けずに、すべての依頼を済ませる。本文を修正したら `--changed` を付ける。`link` で断られたときは、その後で `link` を実行し直す。`settle --because` で断られたときは、これで済む
   - `stale-generated`、`its content changed after its latest record`：記録のない内容の変更がある。何が変わったかを利用者に確認し、`stamp` で記録してから実行し直す
   - `its latest record has no hash this version reads`：記録がないか、古い形の記録である。`stamp --backfill` では書けない。内容を変えていないと利用者が確認したら `stamp --verified`、そうでなければ `stamp` で記録してから実行し直す
@@ -168,7 +168,7 @@ Adaptraceのskillに共通の決まり。
 
 3. 「変更が要る」とした文書には、更新案の差分を示す。「変更は要らない」とした文書には、`verified` を記録することを示す。依頼がある文書では、`settle` で済ませる依頼も示す（上の「内容を変えたときと、変えなかったときの記録」）。`status: draft` の文書は見直さないので、差分を作らない
 4. 利用者に、文書ごとに判断を確認する。利用者が判断を変えたら、それに合わせて差分を作り直す
-5. 承認された差分だけを書く。書いた後に、`adaptrace stamp` か `adaptrace settle` で `generated` か `verified` を書く。内容を変えた文書と変えなかった文書は、別々に実行する。`--verified` と `settle`（`--changed` なし）には、このステップで読んだ上流の文書ごとに `--ack <依存先>` を付ける。その後に `adaptrace validate` を実行する
+5. 承認された差分だけを書く。書いた後に、`adaptrace stamp` か `adaptrace settle` で `generated` か `verified` を書く。内容を変えた文書と変えなかった文書は、別々に実行する。`--verified` と `settle`（`--changed` を含む）には、このステップで読んだ上流の文書ごとに `--ack <依存先>` を付ける。その後に `adaptrace validate` を実行する
 6. 続けて次のステップに進むか、ここで中断するかを尋ねる。次のステップについて、判断の案と差分を一緒に示し、「このまま進めてよいか」と尋ねてもよい
 
 - 判断の案は、このエージェントの判断であり、材料である。決めるのは利用者だと書く
