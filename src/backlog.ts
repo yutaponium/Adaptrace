@@ -83,31 +83,43 @@ export function slug(status: string): string {
     .replace(/^_+|_+$/g, "");
 }
 
-// The state values that mean finished (ADR-063, ADR-073): the ones given
-// with --done, or the defaults. For Tasks, the Backlog.md statuses in
-// config.yml change them: the ones before the last are taken out of the
-// defaults, and the last is added as sync writes it, even with --done.
-// When the last converts to nothing (only symbols), the statuses are not
-// used. The default statuses (no config.yml) change nothing.
+// The state values that mean finished (ADR-063, ADR-073, ADR-074): the
+// ones given with --done, or the defaults. For Tasks, the Backlog.md
+// statuses in config.yml change them: the ones before the last are taken
+// out, with --done too, and the last is added, both as sync writes it and
+// as config.yml names it. When the last converts to nothing (only
+// symbols), the statuses are not used. The default statuses (no
+// config.yml) change nothing.
 export function finishedStates(
   given: readonly string[] | undefined,
   config?: BacklogConfig,
 ): FinishedStates {
   const all = [...(given ?? DONE_STATES)];
-  const statuses =
+  const names =
     config !== undefined && config.statusesRead !== false
-      ? config.statuses.map(slug)
+      ? config.statuses
       : [];
-  const last = statuses.at(-1) ?? "";
-  // A last status that converts to nothing (only symbols) matches no
-  // state: the statuses are not used at all, so the defaults stay.
-  const middle = new Set(last === "" ? [] : statuses.slice(0, -1));
-  const base =
-    given !== undefined ? all : all.filter((d) => !middle.has(slug(d)));
-  // Compared as isDoneState compares: "In Review" does not match the
-  // in_review that sync writes, so that one is still added.
-  const known = base.some((d) => d.trim().toLowerCase() === last);
-  return { all, tasks: last === "" || known ? base : [...base, last] };
+  const lastName = names.at(-1) ?? "";
+  const last = slug(lastName);
+  // A last status that converts to nothing matches no state: the
+  // statuses are not used at all.
+  if (last === "") return { all, tasks: all };
+  // A middle status that converts to nothing matches no state either, so it
+  // takes nothing out (not a given value that is only symbols).
+  const middle = new Set(
+    names
+      .slice(0, -1)
+      .map(slug)
+      .filter((s) => s !== ""),
+  );
+  const tasks = all.filter((d) => !middle.has(slug(d)));
+  // Compared as isDoneState compares, without case or surrounding spaces.
+  for (const v of [last, lastName.trim()]) {
+    if (!tasks.some((d) => d.trim().toLowerCase() === v.toLowerCase())) {
+      tasks.push(v);
+    }
+  }
+  return { all, tasks };
 }
 
 // loadBacklogConfig for the commands that only read the finished statuses

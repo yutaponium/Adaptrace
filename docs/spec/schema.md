@@ -450,8 +450,8 @@ adaptrace settle tasks/sender.md --changed --by human:sato                      
 
 `state` が完了の値の文書は、終わった作業です（[ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)）。終わったTask、閉じたRisk、実装済みの変更要求などです。依存先が変わると作業の再開が要る場合があるので、対象から外さずに示します。ただし、ほかの文書の後に「Done」の見出しを付けて分けて示します。JSONでは `done` が `true` です。`status: draft` の文書は、承認されていないので、`state` が完了の値でも完了として示しません。最終更新が分からない文書は、完了かどうかを分けずに名前だけを示します。
 
-- 完了の値の既定は `done`、`closed`、`implemented` です。大文字と小文字、前後の空白は区別しません。`coverage` の既定と同じです。Taskでは、Backlog.mdの `config.yml` に `statuses` があれば、最後の値を加え、それより前の値を既定から除きます（「概念とコマンドの対応表」、[ADR-073](../../.adaptrace/decisions/adr-073-finished-states.md)）
-- `--done <値,...>` で変えられます。カンマ区切りで複数の値を指定でき、既定を置き換えます。MCPの `stale` では `done` です
+- 完了の値の既定は `done`、`closed`、`implemented` です。大文字と小文字、前後の空白は区別しません。`coverage` の既定と同じです。Taskでは、Backlog.mdの `config.yml` に `statuses` があれば、最後の値を加え、それより前の値を除きます（「概念とコマンドの対応表」、[ADR-073](../../.adaptrace/decisions/adr-073-finished-states.md)、[ADR-074](../../.adaptrace/decisions/adr-074-done-middle-statuses.md)）
+- `--done <値,...>` で変えられます。カンマ区切りで複数の値を指定でき、既定を置き換えます。MCPの `stale` では `done` です。Taskでは、`--done` を渡したときも、Backlog.mdの最後の値を加え、それより前の値を除きます
 
 ### 見直しの依頼
 
@@ -792,7 +792,7 @@ LLMの答えの形：
   - 示す要件は、範囲の要件と、範囲のTaskとMilestoneが `satisfies` で満たす要件です。マイルストーン自身が満たす要件も含みます
   - マイルストーンが待っている要件（範囲の要件）は、満たす文書をすべて数えます。その要件を、どのリリースの作業かにかかわらず、すべて終える必要があるためです。範囲の作業が満たすので示す要件は、範囲のTaskとMilestone（マイルストーン自身を含む）だけを数えます。それ以外のTaskとMilestoneは、別のリリースの作業とみなし、数えません。JSONの `counted` は、その要件に対して数えたかどうかです。示す要件は、範囲の中の作業だけで状況を決めます。示さない要件が、示す要件を満たしている場合は、その要件の作業をすべて数えて、`covered` かどうかを決めます
 - `--milestone` のときは、範囲の文書を近い順に示します（JSONでは `scope`）。担当者（`owner`）と期日（`due`）を示します。終わっていないTaskかMilestoneの期日がマイルストーンの `due` より後なら、`late` が `true` です。`done` を持つのはTaskとMilestoneです。`text` と `markdown` では、TaskとMilestoneを示します
-- JSONの最上位の `done` はMilestoneの完了の値、`doneTasks` はTaskの完了の値です。Backlog.mdの `config.yml` で、2つが違うことがあります（[ADR-073](../../.adaptrace/decisions/adr-073-finished-states.md)）
+- JSONの最上位の `done` はMilestoneの完了の値、`doneTasks` はTaskの完了の値です。Backlog.mdの `config.yml` で、2つが違うことがあります。`doneTasks` には、最後のステータスが、`sync` と同じ規則で変換した値と、名前そのままの値が、どちらも入ります（[ADR-073](../../.adaptrace/decisions/adr-073-finished-states.md)、[ADR-074](../../.adaptrace/decisions/adr-074-done-middle-statuses.md)）
 - `--format` は `text`（既定）、`markdown`、`json` です。`markdown` での文書の示し方は `board` と同じで、`--link-base` でリンクにします
 
 ## 協議の会議の準備（`adaptrace meeting <変更要求>...`）
@@ -874,10 +874,10 @@ adaptrace supersede decisions/adr-0001-sendgrid.md decisions/adr-0002-ses.md
 
 ## 概念とコマンドの対応表
 
-ADR-063で統一した意味を、コマンドごとにまとめます。完了の値は、`stale`、`coverage`、`board`、`estimate` で同じ規則で決めます（ADR-073）。
+ADR-063で統一した意味を、コマンドごとにまとめます。完了の値は、`stale`、`coverage`、`board`、`estimate` で同じ規則で決めます（ADR-073、ADR-074）。
 
 - 既定は `done`、`closed`、`implemented` です。`--done`（MCPでは `done`）で置き換えられます
-- Taskでは、Backlog.mdの `config.yml` に `statuses` があれば、最後の値を `sync` と同じ規則で変換して加えます（`In Review` なら `in_review`）。`--done` を渡しても加えます。それより前の値は、既定から除きます。Backlog.mdのステータスはTaskのものなので、ほかの型には使いません。最後の値が記号だけで、変換すると空になるときは、Backlog.mdのステータスを使いません
+- Taskでは、Backlog.mdの `config.yml` に `statuses` があれば、最後の値を加えます。`sync` と同じ規則で変換した値（`In Review` なら `in_review`）と、名前そのままの値を、どちらも加えます。それより前の値は除きます。どちらも、`--done` を渡したときも同じです。途中のステータスと同じ値をTaskで完了にしたいときは、`config.yml` を修正します。Backlog.mdのステータスはTaskのものなので、ほかの型には使いません。最後の値が記号だけで、変換すると空になるときは、Backlog.mdのステータスを使いません
 - `config.yml` は `--backlog`（既定は `backlog`）から読みます。今のディレクトリから見たパスで、`board`、`estimate`、`sync` と同じです。`stale` と `coverage` は、読めなければ警告して、Backlog.mdの値を使わずに続けます。`--backlog` に指定したパスがディレクトリでないときは、4つのコマンドで警告します
 - 大文字・小文字と前後の空白は区別しません
 

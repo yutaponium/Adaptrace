@@ -443,8 +443,8 @@ Documents whose last update is unknown cannot be compared, so only their names a
 
 A document whose `state` is a done value is finished work ([ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)): a Task done, a Risk closed, a change request implemented and so on. A change upstream may mean reopening the work, so it is not left out. It is shown apart, after the other documents, under a "Done" heading. In JSON, its `done` is `true`. A document with `status: draft` is not approved, so it is not shown as done, whatever its `state`. Documents whose last update is unknown are listed by name only, done or not.
 
-- The default done values are `done`, `closed` and `implemented`. Case and surrounding spaces do not matter. This is the same default as in `coverage`. For Tasks, when a Backlog.md `config.yml` lists `statuses`, the last one is added, and the ones before it are taken out of the default ("Concepts and commands", [ADR-073](../../.adaptrace/decisions/adr-073-finished-states.md))
-- Change them with `--done <value,...>`. Give several values separated by commas; they replace the default. In the MCP `stale`, it is `done`
+- The default done values are `done`, `closed` and `implemented`. Case and surrounding spaces do not matter. This is the same default as in `coverage`. For Tasks, when a Backlog.md `config.yml` lists `statuses`, the last one is added, and the ones before it are taken out ("Concepts and commands", [ADR-073](../../.adaptrace/decisions/adr-073-finished-states.md), [ADR-074](../../.adaptrace/decisions/adr-074-done-middle-statuses.md))
+- Change them with `--done <value,...>`. Give several values separated by commas; they replace the default. In the MCP `stale`, it is `done`. For Tasks, the last Backlog.md status is added and the ones before it are taken out with `--done` too
 
 ### Review requests
 
@@ -785,7 +785,7 @@ For each requirement, shows the documents that satisfy it (the documents that po
   - The requirements shown are the requirements in the scope, and those that the Tasks and Milestones in the scope satisfy with `satisfies`. Requirements the milestone itself satisfies are included
   - For a requirement the milestone waits for (one in the scope), everything that satisfies it counts, because the requirement must be done in full, whichever release does the work. For a requirement shown because the scope's work satisfies it, only the Tasks and Milestones in the scope (the milestone itself included) count. Other Tasks and Milestones are taken as another release's work and do not count. `counted` in JSON says whether a document counted for that requirement. A requirement shown gets its status from the work in the scope only. When a requirement that is not shown satisfies one that is, all of its work counts to decide whether it is `covered`
 - With `--milestone`, the documents in the scope are shown nearest first (`scope` in JSON), with the owner (`owner`) and the due date (`due`). If a Task or a Milestone that is not done is due after the milestone's `due`, `late` is `true`. Only Tasks and Milestones have `done`. `text` and `markdown` show the Tasks and Milestones
-- The top-level `done` in JSON lists the finished values of Milestones, and `doneTasks` those of Tasks. The Backlog.md `config.yml` can make them differ ([ADR-073](../../.adaptrace/decisions/adr-073-finished-states.md))
+- The top-level `done` in JSON lists the finished values of Milestones, and `doneTasks` those of Tasks. The Backlog.md `config.yml` can make them differ. `doneTasks` holds the last status both converted as `sync` does and as named ([ADR-073](../../.adaptrace/decisions/adr-073-finished-states.md), [ADR-074](../../.adaptrace/decisions/adr-074-done-middle-statuses.md))
 - `--format` is `text` (default), `markdown` or `json`. In `markdown`, documents are shown as in `board`, and `--link-base` makes them links
 
 ## Preparing a discussion meeting (`adaptrace meeting <change request>...`)
@@ -867,10 +867,10 @@ The exit code is 1 when the bundle would have errors or a file could not be writ
 
 ## Concepts and commands
 
-What each command does with the meanings ADR-063 unified. `stale`, `coverage`, `board` and `estimate` decide the finished values by the same rule (ADR-073).
+What each command does with the meanings ADR-063 unified. `stale`, `coverage`, `board` and `estimate` decide the finished values by the same rule (ADR-073, ADR-074).
 
 - The defaults are `done`, `closed` and `implemented`. `--done` (`done` in MCP) replaces them
-- For Tasks, when a Backlog.md `config.yml` lists `statuses`, the last one, converted as `sync` does (`In Review` becomes `in_review`), is added, even with `--done`. The ones before it are taken out of the defaults. Backlog.md statuses are Task statuses, so other types do not use them. When the last one is symbols only and converts to nothing, the statuses are not used
+- For Tasks, when a Backlog.md `config.yml` lists `statuses`, the last one is added, both converted as `sync` does (`In Review` becomes `in_review`) and as named. The ones before it are taken out. Both hold with `--done` too. To make a value that is a middle status count as finished for Tasks, fix `config.yml`. Backlog.md statuses are Task statuses, so other types do not use them. When the last one is symbols only and converts to nothing, the statuses are not used
 - `config.yml` is read from `--backlog` (default `backlog`), a path from the current directory, as in `board`, `estimate` and `sync`. When it cannot be read, `stale` and `coverage` warn and go on without the Backlog.md statuses. All four commands warn when the path given to `--backlog` is not a directory
 - They are compared without case or surrounding spaces
 

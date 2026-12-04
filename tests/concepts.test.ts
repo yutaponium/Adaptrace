@@ -222,8 +222,8 @@ test("finished: state", async () => {
     coverage.requirements.find((r: { path: string }) => r.path === p).status;
   expect(status("requirements/req-a.md")).toBe("covered");
   expect(status("requirements/req-c.md")).toBe("covered");
-  // A Backlog.md config.yml: its last status is finished too, even with
-  // --done; the statuses before it are taken out of the defaults.
+  // A Backlog.md config.yml: its last status is finished too, and the
+  // statuses before it are taken out, both even with --done (ADR-074).
   const backlog = ["--backlog", "tests/fixtures/concepts-backlog"];
   const middle = ["--backlog", "tests/fixtures/concepts-backlog-middle"];
   expect(
@@ -239,6 +239,11 @@ test("finished: state", async () => {
   expect(statusOf("requirements/req-c.md")).toBe("covered");
   expect(covered.done).toEqual(["done", "closed", "implemented"]);
   expect(covered.doneTasks).toEqual(["implemented", "verified"]);
+  expect(
+    (await json(["stale", F, ...middle, "--done", "done,closed"])).stale.find(
+      (s: { path: string }) => s.path === closed,
+    ).done,
+  ).toBe(false);
   // A config.yml that cannot be read: stale and coverage go on without it.
   const broken = await mkdtemp(join(tmpdir(), "adaptrace-backlog-"));
   try {
@@ -317,6 +322,9 @@ test("finished: state", async () => {
     closed,
   ]);
   expect(await waitingFor("tasks/t-waiting.md", middle)).toEqual([closed]);
+  expect(
+    await waitingFor("tasks/t-waiting.md", [...middle, "--done", "closed"]),
+  ).toEqual([closed]);
   // estimate: a finished task reopens, not a draft; a finished milestone
   // is not at risk.
   const estimate = async (extra: string[] = []) =>
