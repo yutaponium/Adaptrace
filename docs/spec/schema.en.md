@@ -340,8 +340,8 @@ adaptrace stamp --backfill [bundle]                                   # migratio
 Writing `verified` counts the document as reviewed up to the time of the record. Every `older-than-dependency` in `stale` for a dependency changed before that time goes away. So the commands that write `verified` refuse when the document is older than a dependency ([ADR-072](../../.adaptrace/decisions/adr-072-link-and-settle.md)).
 
 - They are `stamp --verified`, `link` (with `--reviewed`, and when it only removes dependencies), `settle` (with `--changed` too) and the MCP `propose_update` (`review: true`, and an edit that removes review requests). For a `none` or `minor` judgment, `assess` makes no update proposal that writes `verified`, and says why
-- The dependencies the operation deals with are left out: for `link`, the dependencies added and removed, but not one still named under another dependency key; for `assess`, the dependency judged; for `settle` and the MCP `propose_update`, the `because` documents of the requests removed
-- When the user also checked the change of another dependency, name it with `--ack <dependency>`; in MCP, `ack`. Give each one. A dependency is a path from the bundle root. A value that is not a document is a usage error, and so is giving it to an operation that makes no check
+- The dependencies the operation deals with are left out: for `link`, the dependencies added and removed, but not one still named under a key `stale` follows (`depends_on`, `derived_from`, `satisfies`); for the MCP `propose_update`, also the dependencies its edit removes; for `assess`, the dependency judged; for `settle` and the MCP `propose_update`, the `because` documents of the requests removed
+- When the user also checked the change of another dependency, name it with `--ack <dependency>`; in MCP, `ack`. The MCP `propose_update` does not know which dependency the document was reviewed against, so name that one in `ack` too (the target of `assess_context`, for example). Give each one. A dependency is a path from the bundle root. A value that is not a document is a usage error, and so is giving it to an operation that makes no check
 - A refusal names the dependencies not checked
 
 ### Changing dependencies (`adaptrace link <document>`)
@@ -356,7 +356,7 @@ adaptrace link tasks/sender.md --remove depends_on=/decisions/adr-0001-sendgrid.
 
 - `--add <key>=<dependency>` adds and `--remove <key>=<dependency>` removes; both can be given more than once. The keys are `depends_on`, `derived_from`, `satisfies`, `blocks` and `changes`. `supersedes` is changed with `supersede`
 - A dependency is a path from the bundle root, with or without the leading `/`. An added dependency is written as a bundle absolute path starting with `/`. A single value is not made a list when it was a single value or the key is new
-- The body and the other keys are left as they are. `generated` is left too, and `modified` is updated
+- The body and the other keys are left as they are. `generated` is left too, and `modified` is updated, except that a `status: draft` document gets `generated` (below)
 - For each dependency added, an entry is added to `review_requested`: `by` is `adaptrace/link`, `because` the dependency added, and `sha256` the hash of the content after the rewrite. `stale` lists the request until `settle` removes its entry
   - A document whose latest record has no hash is a usage error: the hash of the request would hide a change made before without a record. Run `stamp --backfill` or `stamp` first
 - `--reviewed` is for when the user judges on the spot that the body still holds under the new dependencies. No request is written, and `verified` is added. Without `--add`, it is a usage error
@@ -364,7 +364,7 @@ adaptrace link tasks/sender.md --remove depends_on=/decisions/adr-0001-sendgrid.
 - Review requests about a dependency removed are removed in the same write: nothing is left to review against. A request about a dependency still named under another key stays
 - A dependency can be given as an ID (without `.md`). A document that no longer exists is matched by how the value is written
 - When `verified` is written, the "Checks before writing `verified`" are made
-- For a `status: draft` document, neither a request nor `verified` is written, but `generated`: a `status: draft` document is still being written, and a change of its dependencies is part of writing it
+- For a `status: draft` document, neither a request nor `verified` is written, but `generated` (`--reviewed` and `--ack` are usage errors): a `status: draft` document is still being written, and a change of its dependencies is part of writing it
 - These are usage errors
   - A `status: deprecated` document
   - A document `validate` still reports an error for after the change. An error the change fixes does not count: removing a dependency on a document that no longer exists is accepted. A change that makes a cycle is refused
@@ -389,7 +389,7 @@ adaptrace settle tasks/sender.md --changed --by human:sato                      
 ```
 
 - With `--because`, only the entries whose `because` is that document are removed. It can be given more than once. Without it, every entry is removed. A document that no longer exists is matched by how the entry writes it
-- When no change was needed, `verified` is added. When the body was fixed in the review, give `--changed`: `generated` is written instead of `verified`
+- When no change was needed, `verified` is added, and, as with the MCP `review: true`, the SHA-256 of the files named in `resource` and `sources` is set to what they are now. When the body was fixed in the review, give `--changed`: `generated` is written instead of `verified`
 - The "Checks before writing `verified`" are made, with `--changed` too
 - These are usage errors
   - A `status: draft` document. Approve it first, removing `status` or setting it to `stable`

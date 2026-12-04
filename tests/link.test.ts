@@ -876,3 +876,99 @@ test("round 3: a request stays while another key still names the dependency; cyc
   ).toBe(2);
   expect(io.err()).toContain("validate reports errors");
 });
+
+test("round 4: blocks does not keep a removed dependency checked; --reviewed on a draft is refused", async () => {
+  const dir = await copy();
+  const path = join(dir, "tasks/account.md");
+  await writeFile(
+    path,
+    (await readFile(path, "utf8")).replace(
+      "depends_on: ../decisions/mail.md",
+      "depends_on: ../decisions/mail.md\nblocks: /decisions/mail.md",
+    ),
+  );
+  await stamped(dir, "tasks/account.md", "2026-11-06T10:00:00+09:00");
+  const mail = join(dir, "decisions/mail.md");
+  await writeFile(mail, `${await readFile(mail, "utf8")}\nChanged.\n`);
+  await stamped(dir, "decisions/mail.md", "2026-11-07T10:00:00+09:00");
+  capture();
+  expect(
+    await run([
+      "link",
+      "tasks/account.md",
+      "--remove",
+      "depends_on=/decisions/mail.md",
+      "--by",
+      "h",
+      "--bundle",
+      dir,
+    ]),
+  ).toBe(0);
+  mock.restore();
+  const setup = join(dir, "tasks/setup.md");
+  await writeFile(
+    setup,
+    (await readFile(setup, "utf8")).replace(
+      "state: to_do",
+      "status: draft\nstate: to_do",
+    ),
+  );
+  const io = capture();
+  expect(
+    await run([
+      "link",
+      "tasks/setup.md",
+      "--add",
+      "depends_on=/decisions/sns.md",
+      "--reviewed",
+      "--by",
+      "h",
+      "--bundle",
+      dir,
+    ]),
+  ).toBe(2);
+  expect(io.err()).toContain("leave out --reviewed");
+});
+
+test("round 4: propose_update skips dependencies its edit removes", async () => {
+  const { createServer } = await import("../src/mcp");
+  const { Client } = await import("@modelcontextprotocol/sdk/client/index.js");
+  const { InMemoryTransport } = await import(
+    "@modelcontextprotocol/sdk/inMemory.js"
+  );
+  const dir = await copy();
+  await stamped(dir, "tasks/account.md", "2026-11-06T10:00:00+09:00");
+  capture();
+  expect(
+    await run([
+      "link",
+      "tasks/account.md",
+      "--add",
+      "satisfies=/requirements/notify.md",
+      "--by",
+      "h",
+      "--bundle",
+      dir,
+      "--write",
+    ]),
+  ).toBe(0);
+  mock.restore();
+  const mail = join(dir, "decisions/mail.md");
+  await writeFile(mail, `${await readFile(mail, "utf8")}\nChanged.\n`);
+  await stamped(dir, "decisions/mail.md", "2026-11-07T10:00:00+09:00");
+  const server = createServer({ bundle: dir, backlog: join(dir, "backlog") });
+  const client = new Client({ name: "test", version: "0" });
+  const [x, y] = InMemoryTransport.createLinkedPair();
+  await Promise.all([server.connect(x), client.connect(y)]);
+  const r = (await client.callTool({
+    name: "propose_update",
+    arguments: {
+      path: "tasks/account.md",
+      set: { depends_on: "/decisions/sns.md" },
+      unset: ["review_requested"],
+      body: "# Open an account\n",
+    },
+  })) as { content: { text: string }[]; isError?: boolean };
+  expect(r.isError).not.toBe(true);
+  await client.close();
+});

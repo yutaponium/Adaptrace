@@ -9,8 +9,8 @@ depends_on:
   - /decisions/adr-067-review-request-removal.md
   - /decisions/adr-070-content-hash-split.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-04T01:54:53Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-04T02:15:11Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-04T02:15:11Z, sha256: { frontmatter: "v1:19dcded0caacc4fe5556c019be7e802f354782f06b48379377053a80916a6fd1", body: "v1:6c750c6d7c5fc2486587c6b8f76b96efe3c61536c48f6aa93d8aa8528c67e40a" } }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-04T02:27:12Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-04T02:27:12Z, sha256: { frontmatter: "v1:19dcded0caacc4fe5556c019be7e802f354782f06b48379377053a80916a6fd1", body: "v1:3c51552a5b56777ccd96e6bd1b72677c044a7d36afa6255ba4833f61ef0e93a2" } }
 ---
 
 # 依存関係を変える `link` と、見直しの依頼を済ませる `settle` をCLIに追加する
@@ -43,7 +43,7 @@ MCPの `propose_update` は、`review: true` と `unset: ["review_requested"]` �
 ### `adaptrace settle`：見直しの依頼を済ませる
 
 - 依頼の項目を削除し、同じ書き込みで `verified` を書く。`--because <文書>` を指定すれば、その文書についての項目だけを削除する。本文も修正したときは、`--changed` を付けて、`verified` の代わりに `generated` を書く
-- 項目の削除と記録を1回で行うので、項目だけが消えることはない。MCPの `propose_update` の `review: true` と `unset` と同じ結果になる
+- 項目の削除と記録を1回で行うので、項目だけが消えることはない。`verified` を書くときは、MCPの `propose_update` の `review: true` と同じく、ファイルのSHA-256も記録する
 - `status: draft` の文書では断る。承認して `status` を外してから実行する
 
 ### `verified` を書く前の確認
@@ -52,7 +52,7 @@ MCPの `propose_update` は、`review: true` と `unset: ["review_requested"]` �
 - `link --reviewed`、`link` で依存関係を外すだけのとき、`settle`、`stamp --verified` は、残る `older-than-dependency` があれば断る。`settle --changed` も同じにする
 - 除くのは、その操作が扱う依存先である。`link` では追加した依存先と外した依存先、`settle` では削除する項目の `because` の文書である
 - 利用者がほかの依存先も確認したときは、`--ack <依存先>` で明示する
-- MCPの `propose_update` の `review: true` と、見直しの依頼を削除する変更も、同じ確認をする。`ack` で明示できる
+- MCPの `propose_update` の `review: true` と、見直しの依頼を削除する変更も、同じ確認をする。`propose_update` は、どの依存先について見直したかを知らないので、見直した依存先も `ack` に渡す
 - `assess` は、`none` と `minor` の判定で、ほかの依存先が変わっていれば `verified` の更新案を作らず、理由を示す
 - `stamp --verified` の動作が変わるので、`CHANGELOG.md` に書く
 

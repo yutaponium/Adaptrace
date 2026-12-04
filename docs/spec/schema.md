@@ -347,8 +347,8 @@ adaptrace stamp --backfill [bundle]                                   # 移行�
 `verified` を書くと、文書は記録の日時まで見直したことになります。`stale` の `older-than-dependency` は、記録の日時より前に変わった依存先について、すべて消えます。そのため、`verified` を書くコマンドは、文書が依存先より古いときは断ります（[ADR-072](../../.adaptrace/decisions/adr-072-link-and-settle.md)）。
 
 - 対象は、`stamp --verified`、`link`（`--reviewed` と、依存関係を外すだけのとき）、`settle`（`--changed` のときも含む）、MCPの `propose_update`（`review: true` と、見直しの依頼を削除する変更）です。`assess` は、`none` と `minor` の判定で `verified` を書く更新案を作らず、その理由を示します
-- その操作が扱う依存先は除きます。`link` では追加した依存先と外した依存先です。ただし、ほかの依存関係のキーに残る依存先は除きません。`assess` では、判定した依存先です。`settle` とMCPの `propose_update` では、削除する依頼の `because` の文書です
-- 利用者がほかの依存先の変更も確認したときは、`--ack <依存先>` で明示します。MCPでは `ack` です。複数あれば、それぞれ指定します。依存先は、バンドルのルートからのパスです。文書でない値は、使い方の誤りです。確認を行わない操作に指定するのも、使い方の誤りです
+- その操作が扱う依存先は除きます。`link` では追加した依存先と外した依存先です。ただし、`stale` がたどるキー（`depends_on`、`derived_from`、`satisfies`）に残る依存先は除きません。MCPの `propose_update` では、その変更で外す依存先も除きます。`assess` では、判定した依存先です。`settle` とMCPの `propose_update` では、削除する依頼の `because` の文書です
+- 利用者がほかの依存先の変更も確認したときは、`--ack <依存先>` で明示します。MCPでは `ack` です。MCPの `propose_update` は、どの依存先について見直したかを知らないので、`assess_context` の依存先など、見直した依存先も `ack` に渡します。複数あれば、それぞれ指定します。依存先は、バンドルのルートからのパスです。文書でない値は、使い方の誤りです。確認を行わない操作に指定するのも、使い方の誤りです
 - 断るときは、確認していない依存先を示します
 
 ### 依存関係の変更（`adaptrace link <文書>`）
@@ -363,7 +363,7 @@ adaptrace link tasks/sender.md --remove depends_on=/decisions/adr-0001-sendgrid.
 
 - `--add <キー>=<依存先>` で追加し、`--remove <キー>=<依存先>` で外します。どちらも繰り返し指定できます。キーは `depends_on`、`derived_from`、`satisfies`、`blocks`、`changes` です。`supersedes` は `supersede` で変えます
 - 依存先は、バンドルのルートからのパスです。`/` で始めても、始めなくてもかまいません。追加した依存先は、`/` で始まるバンドル絶対パスで書きます。元の値が1つの値か、キーが新しければ、1つだけの値はリストにしません
-- 本文とほかのキーは変えません。`generated` も変えず、`modified` を更新します
+- 本文とほかのキーは変えません。`generated` も変えず、`modified` を更新します。ただし、`status: draft` の文書では `generated` を書きます（下記）
 - 依存先を追加すると、追加した依存先ごとに `review_requested` に項目を追加します。`by` は `adaptrace/link`、`because` は追加した依存先、`sha256` は書き換えた後の内容のハッシュです。依頼は、`settle` で項目を削除するまで、`stale` に示されます
   - 最新の記録にハッシュがない文書では、使い方の誤りにします。依頼のハッシュが、それまでの記録のない変更を隠すためです。先に `stamp --backfill` か `stamp` を実行してください
 - `--reviewed` は、新しい依存先の下でも本文が成り立つと、利用者がその場で判断したときに付けます。依頼を書かず、`verified` を追加します。`--add` がなければ、使い方の誤りです
@@ -371,7 +371,7 @@ adaptrace link tasks/sender.md --remove depends_on=/decisions/adr-0001-sendgrid.
 - 外した依存先についての見直しの依頼は、同じ書き込みで削除します。見直す相手がなくなるためです。ほかの依存関係のキーに残る依存先の依頼は残します
 - 依存先はIDの形（`.md` なし）でも指定できます。もうない文書は、値の書き方で照合します
 - `verified` を書くときは、「`verified` を書く前の確認」を行います
-- `status: draft` の文書では、依頼も `verified` も書かず、`generated` を書きます。`status: draft` の文書は作成中で、依存関係の変更も作成の一部だからです
+- `status: draft` の文書では、依頼も `verified` も書かず、`generated` を書きます。`--reviewed` と `--ack` は使い方の誤りです。`status: draft` の文書は作成中で、依存関係の変更も作成の一部だからです
 - 次の場合は、使い方の誤りです
   - `status: deprecated` の文書
   - 変更の後も、その文書に `validate` のエラーが残る。変更で解消するエラーは除きます。存在しない依存先を外す変更は受け付けます。循環依存を作る変更は断ります
@@ -396,7 +396,7 @@ adaptrace settle tasks/sender.md --changed --by human:sato                      
 ```
 
 - `--because` を指定すると、`because` がその文書の項目だけを削除します。繰り返し指定できます。指定がなければ、すべての項目を削除します。もうない文書は、項目の書き方で照合します
-- 変更が要らなかったときは、`verified` を追加します。見直しで本文も修正したときは、`--changed` を付けます。`verified` の代わりに `generated` を書きます
+- 変更が要らなかったときは、`verified` を追加します。MCPの `review: true` と同じく、`resource` と `sources` のファイルのSHA-256も今の値にします。見直しで本文も修正したときは、`--changed` を付けます。`verified` の代わりに `generated` を書きます
 - 「`verified` を書く前の確認」を行います。`--changed` のときも行います
 - 次の場合は、使い方の誤りです
   - `status: draft` の文書。承認して `status` を外すか `stable` にしてから実行します

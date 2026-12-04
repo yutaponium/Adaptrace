@@ -10,6 +10,8 @@ import { documentHash, recordHash } from "./hash";
 import { reviewRequests } from "./history";
 import { resolvePath } from "./links";
 import { proposeFiles } from "./propose";
+import { recordResources } from "./resource";
+import { DEPENDENCY_KEY_NAMES, DEPENDENCY_KEYS } from "./schema";
 import { hiddenError, planStamp, recordStamp } from "./stamp";
 import { type Stamp, withModified } from "./stamps";
 import { edit, same } from "./supersede";
@@ -23,6 +25,11 @@ export const LINK_KEYS = [
   "blocks",
   "changes",
 ] as const;
+
+// The dependency keys stale follows (older-than-dependency).
+const PROPAGATING_KEYS = DEPENDENCY_KEY_NAMES.filter(
+  (k) => DEPENDENCY_KEYS[k].propagates,
+);
 
 // Who writes the review requests of link, as supersede does its own.
 export const LINK_BY = "adaptrace/link";
@@ -88,6 +95,29 @@ export function settledBecause(
     .filter((b): b is string => typeof b === "string")
     .map((b) => target(bundle, b, path))
     .filter((b): b is string => b !== null);
+}
+
+// The documents an edit (`set`, `unset`) stops depending on through the
+// keys stale follows: a change of them can no longer make it out of date.
+export function removedDependencies(
+  bundle: Bundle,
+  path: string,
+  fm: Record<string, unknown>,
+  set: Record<string, unknown>,
+  unset: string[],
+): string[] {
+  const names = (f: Record<string, unknown>) =>
+    new Set(
+      PROPAGATING_KEYS.flatMap((k) =>
+        (dependencyTargets(f[k]) ?? [])
+          .map((v) => target(bundle, v, path))
+          .filter((t): t is string => t !== null),
+      ),
+    );
+  const after: Record<string, unknown> = { ...fm, ...set };
+  for (const k of unset) delete after[k];
+  const now = names(after);
+  return [...names(fm)].filter((t) => !now.has(t));
 }
 
 // The documents named in --ack (ack in MCP), or an error for one that is
@@ -224,16 +254,10 @@ export function planLink(
       error: `${path}: a dependency is both removed and added under the same key, which changes nothing`,
     };
   }
-  // A target still named under another key is still a dependency.
-  for (const list of lists.values()) {
-    for (const v of list) {
-      const t = target(bundle, v, path);
-      if (t !== null) gone.delete(t);
-    }
-  }
-  for (const key of LINK_KEYS) {
-    if (lists.has(key)) continue;
-    for (const v of dependencyTargets(fm[key]) ?? []) {
+  // A target still named under a key stale follows is still one that can
+  // make the document out of date.
+  for (const key of PROPAGATING_KEYS) {
+    for (const v of lists.get(key) ?? dependencyTargets(fm[key]) ?? []) {
       const t = target(bundle, v, path);
       if (t !== null) gone.delete(t);
     }
@@ -296,6 +320,11 @@ export function planLink(
     : added.length > 0 && !options.reviewed
       ? "review_requested"
       : "verified";
+  if (draft && options.reviewed) {
+    return {
+      error: `${path} is a draft (status: draft): its change is recorded with generated, and it is reviewed when approved; leave out --reviewed`,
+    };
+  }
   if (record !== "verified" && (options.ack ?? []).length > 0) {
     return {
       error: `--ack is for a record of a review (verified); this change writes ${record === "generated" ? "generated (a draft)" : "review requests"}`,
@@ -322,10 +351,17 @@ export function planLink(
       });
       if (sides === null) {
         const unhashed = left.some((e) => recordHash(e).kind !== "hash");
+        const unreadable = left.some(
+          (e) =>
+            reviewRequests({ frontmatter: { review_requested: [e] } })
+              .length !== 1,
+        );
         return {
-          error: unhashed
-            ? `${path} has a review request without a hash, so whether its content changed before cannot be told; review it and settle that request first (adaptrace settle)`
-            : `${path}: its latest record has no hash; add one first with adaptrace stamp --backfill (or record it with adaptrace stamp)`,
+          error: unreadable
+            ? `${path} has a review request stale cannot read (no by, or an at without a UTC offset, for example); fix it by hand first`
+            : unhashed
+              ? `${path} has a review request without a hash, so whether its content changed before cannot be told; review it and settle that request first (adaptrace settle)`
+              : `${path}: its latest record has no hash; add one first with adaptrace stamp --backfill (or record it with adaptrace stamp)`,
         };
       }
     } else {
@@ -517,7 +553,17 @@ export function planSettle(
       error: `${path}: review_requested cannot be edited safely; edit it by hand`,
     };
   }
-  const plan = planStamp(bundle, [path], () => edited, stamp, {
+  // A review records the files it names as they are now, as propose_update
+  // with review: true does (ADR-022).
+  const resources = options.changed ? {} : recordResources(bundle, doc);
+  const reviewed =
+    Object.keys(resources).length > 0 ? edit(edited, resources) : edited;
+  if (reviewed === null) {
+    return {
+      error: `${path}: the files' SHA-256 cannot be recorded safely; edit it by hand`,
+    };
+  }
+  const plan = planStamp(bundle, [path], () => reviewed, stamp, {
     verified: !options.changed,
     given: options.given ?? false,
     check: false,

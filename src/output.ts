@@ -18,7 +18,7 @@ import {
 } from "./impact";
 import type { LinkChange, SettleChange } from "./link";
 import { type ListReport, NUMBER } from "./list";
-import { type Assessment, fence } from "./llm";
+import { type Assessment, fence, withoutFrontmatter } from "./llm";
 import type { MeetingResult } from "./meeting";
 import type { ProgressReport, ProgressStatus } from "./progress";
 import type { Proposal } from "./propose";
@@ -487,14 +487,12 @@ export function formatAssess(
       lines.push(`  No proposal: ${a.error}`);
     } else if (a.withheld) {
       lines.push(`  No proposal: ${a.withheld}`);
-      if (
-        typeof a.judgment.body === "string" &&
-        a.judgment.body.trim() !== ""
-      ) {
-        lines.push(
-          "  The new body it suggested:",
-          ...indent(a.judgment.body, "    "),
-        );
+      const body =
+        a.judgment.verdict === "minor" && typeof a.judgment.body === "string"
+          ? withoutFrontmatter(a.judgment.body)
+          : "";
+      if (body.trim() !== "") {
+        lines.push("  The new body it suggested:", ...indent(body, "    "));
       }
     }
   }

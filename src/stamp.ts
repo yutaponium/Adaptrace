@@ -45,6 +45,9 @@ function withErrors(bundle: Bundle, paths: string[]): string[] {
   return paths.filter((p) => errors.has(p));
 }
 
+// stale's report of a bundle, which does not change while it is read.
+const staleReports = new WeakMap<Bundle, ReturnType<typeof stale>>();
+
 // The dependencies of the document at `path` that changed after it was
 // last looked at (older-than-dependency in stale), but for `skip`: a new
 // verified would settle them too, though nobody reviewed the document
@@ -56,9 +59,13 @@ export function hiddenDependencies(
   skip: Iterable<string> = [],
 ): string[] {
   const left = new Set(skip);
-  const doc = stale(bundle, buildGraph(bundle), lastUpdated(bundle)).stale.find(
-    (d) => d.path === path,
-  );
+  // Once per bundle: stamp and assess check many documents of one bundle.
+  let report = staleReports.get(bundle);
+  if (report === undefined) {
+    report = stale(bundle, buildGraph(bundle), lastUpdated(bundle));
+    staleReports.set(bundle, report);
+  }
+  const doc = report.stale.find((d) => d.path === path);
   return [
     ...new Set(
       (doc?.reasons ?? [])
