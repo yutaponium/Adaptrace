@@ -330,7 +330,7 @@ export async function assess(
         ...base,
         judgment,
         ...(unchanged ? { unchanged } : {}),
-        withheld: `no verified proposed: ${item.path} is also older than ${hidden.join(", ")}, which this assessment did not look at; review it against them too, then record the review, naming ${ctx.target} and each of them (when it has review requests, adaptrace settle --because with --ack for each, or MCP propose_settle with because and ack; otherwise adaptrace stamp --verified with --ack for each, or MCP propose_stamp with verified: true and ack)`,
+        withheld: `no verified proposed: ${item.path} is also older than ${hidden.join(", ")}, which this assessment did not look at; review it against them too, then record the review, naming ${ctx.target} and each of them (MCP propose_update with review: true, ack and the reworded body if any, unsetting the review requests it settles; or, after applying any wording fix, adaptrace stamp --verified with --ack for each)`,
         proposal: null,
       };
     }
