@@ -770,13 +770,13 @@ function planReviewed(
   };
 }
 
-// Whether the title, a dependency key or sources changed after the latest
-// record: against the latest records, and the review requests written
-// since them (by link or supersede, with the content they left). An older
-// request is not compared: the record after it may have changed them.
+// Whether the title, a dependency key or sources changed after Adaptrace
+// last recorded the content: against the newest of the latest records and
+// the review requests (link and supersede write those with the content
+// they leave). An older one is not compared: what came after it may have
+// changed them, and going back to it by hand is a change too.
 function frontmatterMoved(doc: Concept): boolean {
   const fm = doc.frontmatter;
-  const latest = latestRecords(fm);
   const time = (e: unknown) => {
     const at =
       e !== null && typeof e === "object"
@@ -784,12 +784,14 @@ function frontmatterMoved(doc: Concept): boolean {
         : undefined;
     return typeof at === "string" ? Date.parse(at) : Number.NaN;
   };
-  const since = Math.max(...latest.map(time).filter(Number.isFinite));
-  const requests = Array.isArray(fm.review_requested)
-    ? fm.review_requested.filter((e) => !(time(e) < since))
-    : [];
+  const entries = [
+    ...latestRecords(fm),
+    ...(Array.isArray(fm.review_requested) ? fm.review_requested : []),
+  ];
+  const newest = Math.max(...entries.map(time).filter(Number.isFinite));
   const now = conceptHash(doc).frontmatter;
-  const hashes = [...latest, ...requests]
+  const hashes = entries
+    .filter((e) => time(e) === newest)
     .map(recordHash)
     .flatMap((r) => (r.kind === "hash" ? [r.hash.frontmatter] : []));
   return hashes.length > 0 && !hashes.includes(now);

@@ -443,7 +443,7 @@ adaptrace review tasks/sender.md --files --by human:sato                        
   - `review_requested` がリストでない文書と、`validate` のエラーがある文書。ただし、`settle` と同じく、存在しない依存先（`dependency-target`）は除きます
   - 外す項目に、`stale` が読めない項目がある場合と、ハッシュのない依頼がある文書で `--because` を指定して一部だけを外す場合。`settle` と同じです
   - `--meaning-changed` で、内容が最新の記録か、どれかの依頼のハッシュと同じ文書
-  - `--meaning-changed` がなく、最新の記録の後に、タイトル、依存関係のキー、`sources` が変わっている文書。最新の記録と、その後に書かれた依頼の内容と比べます。これらの変更は、意味の変更として扱います。依存関係は `link` で変えます
+  - `--meaning-changed` がなく、最新の記録の後に、`title`、依存関係のキー、`sources` が変わっている文書。最新の記録と依頼のうち、最も新しいものの内容と比べます。これらの変更は、意味の変更として扱います。依存関係は `link` で変えます
   - `--meaning-changed` がなく、記録（`generated`、`verified`）がない文書。内容が記録されていないためです
   - `--meaning-changed` がなく、最新の記録か見直しの依頼に、読めるハッシュがない文書で、内容が変わっていないことをgitで確認できない場合。gitが変更を見つけた場合と、gitで判定できない場合（gitの外、浅いクローンなど）です。gitでは、変わった部分のすべてを判定できないためです。言い回しだけなら、先に `stamp --verified` で記録します
   - `--files` で、`resource` と `sources` がローカルのファイルを指していない文書と、指しているファイルが読めない文書

@@ -424,3 +424,16 @@ test("a title changed after the latest record is caught past an older request", 
   expect(r.code).toBe(2);
   expect(r.err).toContain("its title, dependency keys or sources changed");
 });
+
+test("a dependency link added, taken back by hand, is not a wording fix", async () => {
+  const dir = await bundle(true);
+  const p = join(dir, TASK);
+  await writeFile(
+    p,
+    (await readFile(p, "utf8")).replace("depends_on: /decisions/sns.md\n", ""),
+  );
+  await editBody(dir);
+  const r = await review(dir);
+  expect(r.code).toBe(2);
+  expect(r.err).toContain("its title, dependency keys or sources changed");
+});
