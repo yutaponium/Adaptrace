@@ -373,7 +373,7 @@ test("only a Stakeholder document with side: internal makes a person internal", 
     "../stakeholders/a-corp.md",
     "/stakeholders/nowhere.md",
   ]);
-  const { formatMeeting } = await import("../src/output");
+  const { formatMeeting } = await import("../src/cli/commands/meeting");
   const text = formatMeeting(
     bundle,
     {

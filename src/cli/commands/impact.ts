@@ -1,0 +1,86 @@
+import { buildGraph } from "../../graph";
+import { lastUpdated } from "../../history";
+import {
+  type Affected,
+  byReviewOrder,
+  findConcept,
+  type ImpactReport,
+  impact,
+  type Order,
+} from "../../impact";
+import { day, impactToJson, plural } from "../../output";
+import {
+  type Context,
+  openBundle,
+  pickFormat,
+  pickOrder,
+  UsageError,
+} from "../shared";
+
+export async function runImpact({
+  dir,
+  bundleDir,
+  values,
+}: Context): Promise<number> {
+  const format = pickFormat(values.format, ["text", "json"]);
+  const order = pickOrder(values.order);
+  if (dir === undefined) throw new UsageError("impact needs a document");
+  const bundle = await openBundle(bundleDir);
+  const target = findConcept(bundle, dir);
+  if (target === null) {
+    throw new UsageError(`'${dir}' is not a document in ${bundle.root}`);
+  }
+  const report = impact(
+    bundle,
+    buildGraph(bundle),
+    lastUpdated(bundle),
+    target,
+  );
+  if (order === "review") report.affected = byReviewOrder(report.affected);
+  console.log(
+    format === "json"
+      ? JSON.stringify(impactToJson(report), null, 2)
+      : formatImpact(report, order),
+  );
+  return 0;
+}
+
+export function formatImpact(
+  report: ImpactReport,
+  order: Order = "depth",
+): string {
+  const lines = [`${report.target} was updated ${day(report.updated)}`];
+  if (report.updated === null) {
+    lines.push("Its update date is unknown, so every dependent needs review.");
+  }
+  const review = report.affected.filter((a) => a.needsReview).length;
+  if (order === "review" && report.affected.length > 0) {
+    const steps = report.affected.reduce((m, a) => Math.max(m, a.step), 0);
+    lines.push("", `Review order, upstream first (${plural(steps, "step")})`);
+    for (const a of byReviewOrder(report.affected)) {
+      lines.push(
+        `  ${String(a.step).padStart(String(steps).length)}  ${a.path}  ${a.depth === 1 ? a.edge.kind : `${a.edge.kind} -> ${a.edge.to}`}  updated ${day(a.updated)}${a.needsReview ? `  needs review${a.requested ? " (review requested)" : ""}` : ""}`,
+      );
+    }
+    lines.push("", `${plural(review, "document")} to review`);
+    return lines.join("\n");
+  }
+  const direct = report.affected.filter((a) => a.depth === 1);
+  const indirect = report.affected.filter((a) => a.depth > 1);
+  const row = (a: Affected, via: string) =>
+    `  ${a.path}  ${via}  updated ${day(a.updated)}${a.needsReview ? `  needs review${a.requested ? " (review requested)" : ""}` : ""}`;
+  if (report.affected.length === 0) {
+    lines.push("", "No documents depend on it.");
+  }
+  if (direct.length > 0) {
+    lines.push("", `Direct (${direct.length})`);
+    for (const a of direct) lines.push(row(a, a.edge.kind));
+  }
+  if (indirect.length > 0) {
+    lines.push("", `Indirect (${indirect.length})`);
+    for (const a of indirect)
+      lines.push(row(a, `${a.edge.kind} -> ${a.edge.to}`));
+  }
+  lines.push("", `${plural(review, "document")} to review`);
+  return lines.join("\n");
+}

@@ -3,11 +3,12 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadBundle, withFiles } from "../src/bundle";
+import { formatStale } from "../src/cli/commands/stale";
 import { addVerified } from "../src/frontmatter";
 import { buildGraph } from "../src/graph";
 import { gitDates, lastUpdated } from "../src/history";
 import { findConcept, impact, stale } from "../src/impact";
-import { formatStale, staleToJson } from "../src/output";
+import { staleToJson } from "../src/output";
 
 const ROOT = "tests/fixtures/history";
 

@@ -1,9 +1,10 @@
 import { afterEach, expect, mock, spyOn, test } from "bun:test";
 import { loadBundle, withFiles } from "../src/bundle";
 import { run } from "../src/cli";
+import { formatProgress } from "../src/cli/commands/progress";
 import { buildGraph } from "../src/graph";
 import { lastUpdated } from "../src/history";
-import { formatProgress, progressToJson } from "../src/output";
+import { progressToJson } from "../src/output";
 import { progress } from "../src/progress";
 
 const BUNDLE = "tests/fixtures/progress";

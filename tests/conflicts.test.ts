@@ -4,6 +4,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { loadBundle, withFiles } from "../src/bundle";
 import { run } from "../src/cli";
+import { formatConflicts } from "../src/cli/commands/conflicts";
 import {
   buildPairPrompt,
   changedBy,
@@ -16,7 +17,6 @@ import {
 import { buildGraph } from "../src/graph";
 import { impact, stale } from "../src/impact";
 import { createServer } from "../src/mcp";
-import { formatConflicts } from "../src/output";
 import { validate } from "../src/validate";
 
 const BUNDLE = "tests/fixtures/conflicts";

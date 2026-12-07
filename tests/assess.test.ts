@@ -4,10 +4,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { assessContext } from "../src/assess";
 import { type Bundle, loadBundle } from "../src/bundle";
+import { formatAssess } from "../src/cli/commands/assess";
 import { buildGraph } from "../src/graph";
 import { lastUpdated } from "../src/history";
 import { assess, buildPrompt, parseJudgment, runCommand } from "../src/llm";
-import { assessToJson, formatAssess } from "../src/output";
+import { assessToJson } from "../src/output";
 
 let dir: string;
 let root: string;

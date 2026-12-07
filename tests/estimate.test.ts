@@ -2,6 +2,7 @@ import { afterEach, expect, mock, spyOn, test } from "bun:test";
 import { join } from "node:path";
 import { loadBundle, withFiles } from "../src/bundle";
 import { run } from "../src/cli";
+import { formatEstimate } from "../src/cli/commands/estimate";
 import {
   buildSizingPrompt,
   estimate,
@@ -9,7 +10,6 @@ import {
   size,
 } from "../src/estimate";
 import { buildGraph } from "../src/graph";
-import { formatEstimate } from "../src/output";
 
 const BUNDLE = "tests/fixtures/estimate";
 // The running bun, so the tests do not depend on bun being on PATH.

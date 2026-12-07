@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadBundle } from "../src/bundle";
 import { run } from "../src/cli";
+import { formatExtract } from "../src/cli/commands/extract";
 import {
   buildExtractPrompt,
   draftDocuments,
@@ -18,7 +19,6 @@ import {
   writeDrafts,
 } from "../src/extract";
 import { init } from "../src/init";
-import { formatExtract } from "../src/output";
 import { validate } from "../src/validate";
 
 let dir: string;

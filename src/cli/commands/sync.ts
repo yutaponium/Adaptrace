@@ -1,0 +1,169 @@
+import { posix, sep } from "node:path";
+import pkg from "../../../package.json";
+import type { SyncAction, SyncPlan } from "../../backlog";
+import {
+  applySync,
+  type Direction,
+  loadBacklog,
+  planSync,
+  resolveTaskSides,
+} from "../../backlog";
+import { plural, syncToJson } from "../../output";
+import {
+  type Context,
+  DEFAULT_BACKLOG,
+  isDirectory,
+  openBundle,
+  pickFormat,
+  pickOption,
+  UsageError,
+} from "../shared";
+
+export async function runSync({ bundleDir, values }: Context): Promise<number> {
+  const format = pickFormat(values.format, ["text", "json"]);
+  const direction = pickOption("--direction", values.direction, [
+    "both",
+    "import",
+    "export",
+  ]);
+  // --resolve <side> for every conflict, or <task>=<side> for one task
+  // (a bundle path or a Backlog.md id); it may be given several times.
+  type Side = "adaptrace" | "backlog";
+  let resolveAll: Side | undefined;
+  const entries: [string, Side][] = [];
+  for (const raw of values.resolve ?? []) {
+    const value = raw.trim();
+    const eq = value.lastIndexOf("=");
+    if (eq === -1) {
+      const side = pickOption("--resolve", value, [
+        "adaptrace",
+        "backlog",
+      ]) as Side;
+      if (resolveAll !== undefined && resolveAll !== side) {
+        throw new UsageError("--resolve <side> is given both ways");
+      }
+      resolveAll = side;
+      continue;
+    }
+    const task = value.slice(0, eq).trim();
+    const side = pickOption("--resolve", value.slice(eq + 1).trim(), [
+      "adaptrace",
+      "backlog",
+    ]) as Side;
+    if (task === "") throw new UsageError(`--resolve ${value}: no task`);
+    entries.push([task, side]);
+  }
+  const bundle = await openBundle(bundleDir);
+  const backlogDir = values.backlog ?? DEFAULT_BACKLOG;
+  if (!(await isDirectory(backlogDir))) {
+    throw new UsageError(`Backlog.md directory '${backlogDir}' not found`);
+  }
+  const backlog = await loadBacklog(backlogDir);
+  // Each named task must be linked on both sides, with one side only:
+  // a typo or a contradiction would otherwise go unnoticed.
+  // A path may be written as ./tasks/a.md, /tasks/a.md or with the
+  // bundle directory in front (.adaptrace/tasks/a.md).
+  const bundlePrefix = `${posix.normalize(bundle.root.split(sep).join("/")).replace(/\/+$/, "")}/`;
+  const keyOf = (task: string) => {
+    const path = posix.normalize(task.split(sep).join("/"));
+    const inBundle = path.startsWith(bundlePrefix)
+      ? path.slice(bundlePrefix.length)
+      : path;
+    return inBundle.replace(/^(\.\/)+/, "").replace(/^\/+/, "");
+  };
+  const resolveTasks = resolveTaskSides(
+    bundle,
+    backlog,
+    entries.map(([task, side]) => [keyOf(task), side]),
+  );
+  if (!(resolveTasks instanceof Map)) {
+    throw new UsageError(resolveTasks.error);
+  }
+  const plan = planSync(bundle, backlog, {
+    direction: direction as Direction,
+    resolve: resolveAll,
+    resolveTasks,
+    generatedBy: `adaptrace/${pkg.version}`,
+  });
+  const write = values.write ?? false;
+  if (write) await applySync(plan, bundle.root, backlogDir);
+  console.log(
+    format === "json"
+      ? JSON.stringify(syncToJson(plan, write), null, 2)
+      : formatSync(plan, write),
+  );
+  const problems = plan.actions.some((a) =>
+    ["conflict", "missing", "unmapped-state", "duplicate-link"].includes(
+      a.kind,
+    ),
+  );
+  return problems || plan.errors.length > 0 ? 1 : 0;
+}
+
+const ACTION_LABELS: Record<SyncAction["kind"], string> = {
+  "export-new": "create in Backlog.md",
+  export: "update Backlog.md",
+  "import-new": "create in Adaptrace",
+  import: "update Adaptrace",
+  link: "record as in sync",
+  conflict: "CONFLICT (changed on both sides)",
+  missing: "MISSING in Backlog.md",
+  archived: "ARCHIVED in Backlog.md",
+  "duplicate-link": "SKIPPED (backlog.id used twice)",
+  pending: "PENDING (excluded by --direction)",
+  "unmapped-state": "SKIPPED (state has no Backlog.md status)",
+};
+
+const CHANGE_KINDS: SyncAction["kind"][] = [
+  "export-new",
+  "export",
+  "import-new",
+  "import",
+  "link",
+];
+
+export function formatSync(plan: SyncPlan, written: boolean): string {
+  const lines: string[] = [];
+  for (const a of plan.actions) {
+    const label = ACTION_LABELS[a.kind].padEnd(22);
+    if (a.kind === "missing") {
+      lines.push(`${label} ${a.adaptrace}  (${a.id})`);
+    } else if (a.kind === "unmapped-state") {
+      lines.push(`${label} ${a.adaptrace}  state '${a.state}'`);
+    } else if (a.kind === "archived") {
+      lines.push(
+        `${label} ${a.adaptrace} <-> ${a.backlogPath} (${a.id})${a.changed ? "  [changed in Adaptrace; not exported]" : ""}`,
+      );
+    } else if (a.kind === "duplicate-link") {
+      lines.push(
+        `${label} ${a.adaptrace}  (${a.id}, also ${a.others.join(", ")})`,
+      );
+    } else {
+      const fields =
+        "fields" in a && a.fields.length > 0
+          ? `  [${a.fields.join(", ")}]`
+          : "";
+      lines.push(
+        `${label} ${a.adaptrace} <-> ${a.backlogPath} (${a.id})${fields}`,
+      );
+    }
+  }
+  for (const e of plan.errors)
+    lines.push(`error                  ${e.path}  ${e.message}`);
+  const changes = plan.actions.filter((a) =>
+    CHANGE_KINDS.includes(a.kind),
+  ).length;
+  const pending = plan.actions.filter((a) => a.kind === "pending").length;
+  const archived = plan.actions.filter((a) => a.kind === "archived").length;
+  const problems = plan.actions.length - changes - pending - archived;
+  lines.push(
+    `${plural(changes, "change")}, ${plural(problems, "problem")}, ${pending} pending, ${plan.inSync} in sync` +
+      (archived > 0 ? `, ${archived} archived` : "") +
+      (changes > 0 && !written
+        ? ". Run again with --write to apply"
+        : written
+          ? ". Written"
+          : ""),
+  );
+  return lines.join("\n");
+}
