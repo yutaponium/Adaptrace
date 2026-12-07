@@ -1,0 +1,7 @@
+project_name: "問い合わせフォーム"
+default_status: "Backlog"
+statuses: ["Backlog", "In Progress", "Review", "Completed"]
+labels: []
+milestones: []
+date_format: yyyy-mm-dd
+task_prefix: "task"

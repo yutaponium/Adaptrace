@@ -175,12 +175,13 @@ check(
   `no e-mail address or phone number in the bundle${contacts.length ? ` (${contacts.map((d) => d.path).join(", ")})` : ""}`,
 );
 
-// The finished screen is done.
+// The finished screen takes the last Backlog.md status (ADR-074), not
+// done, which config.yml does not list.
 const form = docs.find((d) => d.path === "tasks/form-ui.md");
 check(
   "must",
-  form?.fm.state === "done",
-  `the finished task is done (state: ${String(form?.fm.state)})`,
+  form?.fm.state === "completed",
+  `the finished task is completed, the last Backlog.md status (state: ${String(form?.fm.state)})`,
 );
 
 // The decision replaced, not rewritten.
@@ -207,6 +208,12 @@ check(
   "must",
   selection.length === 1 && /yamada|山田/i.test(String(selection[0]?.fm.owner)),
   "a new task due 2026-12-04, owned by yamada",
+);
+// A new task starts at the Backlog.md default_status, which sync can export.
+check(
+  "must",
+  selection.length === 1 && selection[0]?.fm.state === "backlog",
+  `the new task starts at backlog, the Backlog.md default_status (state: ${String(selection[0]?.fm.state)})`,
 );
 check(
   "must",

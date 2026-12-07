@@ -310,6 +310,34 @@ if (dialogPath === undefined) {
       ),
     "the report names the milestone at risk",
   );
+  // The finished task, in a state outside the defaults (completed), is
+  // reported as reopened: the done values are passed to estimate. The word
+  // may be on the task's line, or above it in the same section (back to the
+  // nearest heading, at most 8 lines). A negated word does not count.
+  // Wording in Japanese cannot be matched reliably, so this only warns: read
+  // the dialog when it does.
+  const reopenWord =
+    /作り直|やり直|再開|再オープン|差し戻|再対応|再実装|手戻り|手直し|改修|再作業|reopen/i;
+  const negated = new RegExp(
+    `(${reopenWord.source})\\S{0,3}?(に|と)?(は|も)?(ならない|なりません|ならず|しない|しません|せず|不要|要らない|いらない|必要はない|必要はありません|ありません)`,
+    "gi",
+  );
+  const reopened = (i: number): boolean => {
+    for (let j = i; j >= Math.max(0, i - 8); j--) {
+      const line = (lines[j] ?? "").replace(negated, "");
+      if (reopenWord.test(line)) return true;
+      if (j < i && /^#{1,6} /.test(lines[j] ?? "")) return false;
+    }
+    return false;
+  };
+  check(
+    "should",
+    lines.some(
+      (l, i) =>
+        /otp-mail|メールのワンタイムコードの送信/.test(l) && reopened(i),
+    ),
+    "the report names the finished task otp-mail as reopened",
+  );
 }
 
 // Every content change recorded with stamp (ADR-064): no stale-generated.
