@@ -1,5 +1,9 @@
 # 変更履歴
 
+## 2026-12-08
+
+* **Creation**: v1.1.0の次のリリースをv2.0.0にし、gitの検査と付け替えの推測をv3.0.0で削除し、npmには公開しないことを [ADR-075](/decisions/adr-075-release-v2.md) として記録した（メンテナー承認）。`meeting --write` の互換性のない変更（ADR-056）があるためである
+
 ## 2026-12-04
 
 * **Creation**: Taskの完了の値から、Backlog.mdの途中のステータスを `--done` を渡したときも除くことを [ADR-074](/decisions/adr-074-done-middle-statuses.md) として記録した（メンテナー承認）。ADR-073のskillの追従で、`--done` を渡すと検証待ちのTaskが完了になり、skillの文章では防ぎきれないと分かったためである

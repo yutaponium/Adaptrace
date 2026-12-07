@@ -13,7 +13,7 @@ Instructions alone cannot fully prevent this. So prepare in three layers:
 
 Each layer uses `adaptrace validate --strict`. With `--strict`, it also warns about the recommended keys of each type that a document lacks. It exits 1 on any warning ([the schema specification](../spec/schema.en.md#validation-adaptrace-validate)). The recommended keys of documents with `status: draft` and of deprecated documents (`status: deprecated`) are not checked. These warnings do not change the exit code: `stale-generated-skipped` about the clone, `broken-link` in `log.md`, which is a record, an `occurred_at` that is missing or has only a date, since the time may be unknown, and `missing-content-hash` and `unknown-hash-method`, about records checked with git.
 
-- `validate --strict` is available from the release after v1.1.0
+- `validate --strict` is available from v2.0.0
 - This guide assumes that the bundle is `.adaptrace/` at the root of the repository and that the `adaptrace` command is installed. How to install it is in [the adoption guide](adoption.en.md#1-get-adaptrace-ready-to-use)
 - With `--strict`, a `resource` or `sources` entry that points to a file outside the repository fails as `missing-resource` in CI and other environments. Keep the files that documents refer to in the repository
 - In an existing bundle, run `adaptrace validate .adaptrace --strict` once first. While warnings remain, the hooks ask the agent to fix them every time. If you cannot fix them right away, drop `--strict` in the hooks and CI and use `adaptrace validate .adaptrace`. The hook of the Claude Code plugin cannot be changed, so until they are fixed, turn it off with `"ADAPTRACE_HOOK": "off"` in `env` of the settings

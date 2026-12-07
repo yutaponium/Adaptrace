@@ -13,7 +13,7 @@ Claude Code、Codex、AntigravityなどのAIエージェントに、Adaptraceの
 
 どの層でも、`adaptrace validate --strict` を使います。`--strict` を付けると、通常の検証に加えて、型ごとの推奨キーがないことも警告します。警告が1件でもあれば、終了コードは1です（[スキーマの仕様](../spec/schema.md#検証adaptrace-validate)）。`status: draft` の文書と、廃止した文書（`status: deprecated`）の推奨キーは調べません。次の警告では、終了コードは変わりません。cloneの状態についての `stale-generated-skipped`、記録である `log.md` の `broken-link`、時刻が分からないことがある `occurred_at` の不足と、日付だけの `occurred_at`、gitで調べる記録についての `missing-content-hash` と `unknown-hash-method` です。
 
-- `validate --strict` は、v1.1.0の次のリリースから使えます
+- `validate --strict` は、v2.0.0から使えます
 - このガイドでは、バンドルをリポジトリのルートの `.adaptrace/` に置き、`adaptrace` コマンドをインストールしてあるものとします。インストールの方法は、[既存のリポジトリに導入するガイド](adoption.md#1-adaptraceを使えるようにする) にあります
 - `--strict` では、リポジトリの外のファイルを指す `resource` や `sources` も、CIなど別の環境では `missing-resource` で失敗します。文書から参照するファイルは、リポジトリの中に置いてください
 - 既存のバンドルでは、先に `adaptrace validate .adaptrace --strict` を一度実行してください。警告が残っていると、hookがエージェントに毎回修正を求めます。すぐに修正できない場合は、hookとCIで `--strict` を外し、`adaptrace validate .adaptrace` を使います。Claude Codeのプラグインのhookは変更できないので、修正するまで、設定の `env` に `"ADAPTRACE_HOOK": "off"` を書いて停止します

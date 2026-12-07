@@ -4,6 +4,22 @@
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-08
+
+互換性のない変更が1つあるので、メジャーバージョンを上げました（ADR-075）。
+
+- **`adaptrace meeting --write` に、`--date <会議の予定日>` と `--name <会議体の名前>` が必要になりました**（ADR-056）。v1.1.0と同じ使い方では、使い方の誤り（終了コード2）になります。スクリプトやCIで `meeting --write` を使っている場合は、2つのオプションを追加してください。下書きのパスは `meetings/<予定日>-<名前>.md` になります。v1.1.0で作った下書きは、そのまま使えます。議事録を取り込むskill `adaptrace-minutes` は、v1.1.0の下書きがあるかを利用者に尋ねて探します
+
+v1.1.0から更新するときは、次も確認してください。
+
+- 既存のバンドルでは、使い始める前に `adaptrace migrate-dates --write` を一度実行し、`created` と `modified` を書いてください。書かないと、`validate --strict` とプラグインのhookが `missing-recommended` を示し、`--strict` は失敗します
+- 続けて、`adaptrace stamp --backfill --write` で内容のハッシュを書いてください。書かなくても動きます。`validate --strict` はハッシュの不足を示しますが、終了コードは変えません
+- Claude Codeのプラグインが、MCPサーバーも登録するようになりました（ADR-060）。`claude mcp add` で手動で登録していた場合は、ツールが二重にならないよう、`claude mcp remove adaptrace` で削除してください
+
+### Deprecated
+
+- 内容のハッシュのない文書の更新漏れを、gitの履歴で調べる検査（`stale-generated` のgitの検査と `stale-generated-skipped`）と、付け替えの推測は、v3.0.0で削除します（ADR-064、ADR-070、ADR-075）。それまでに `adaptrace stamp --backfill --write` でハッシュを書いてください
+
 ### Added
 
 - `adaptrace board` と `adaptrace estimate` に `--done`、MCPの `board` と `estimate_context` に `done` を追加した（ADR-073）。`adaptrace stale` と `adaptrace coverage` は、`--backlog`（既定は `backlog`）にあるBacklog.mdの `config.yml` を読む。読めなければ警告して続ける。4つのコマンドとも、`--backlog` に指定したパスがディレクトリでなければ警告する。`coverage` のJSONに、Taskの完了の値 `doneTasks` を追加した
@@ -214,6 +230,7 @@ v0.5 から v0.7 の機能をまとめたリリース。0.5.0 と 0.6.0 は切�
 - スキーマの仕様（`docs/spec/schema.md`）
 - リポジトリの土台（AGENTS.md、CLAUDE.md、TypeScript と Bun の雛形、CI、コントリビュートの文書）
 
-[Unreleased]: https://github.com/yutaponium/Adaptrace/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/yutaponium/Adaptrace/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/yutaponium/Adaptrace/compare/v1.1.0...v2.0.0
 [1.1.0]: https://github.com/yutaponium/Adaptrace/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/yutaponium/Adaptrace/releases/tag/v1.0.0
