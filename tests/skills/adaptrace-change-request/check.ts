@@ -311,16 +311,17 @@ if (dialogPath === undefined) {
     "the report names the milestone at risk",
   );
   // The finished task, in a state outside the defaults (completed), is
-  // reported as reopened: the done values are passed to estimate.
+  // reported as reopened: the done values are passed to estimate. The word
+  // may be on the task's line or in a heading or lead-in up to two lines above.
   check(
     "must",
-    dialog
-      .split("\n")
-      .some(
-        (l) =>
-          /otp-mail|メールのワンタイムコードの送信/.test(l) &&
-          /作り直し|やり直し|再開|手戻り|reopen/i.test(l),
-      ),
+    lines.some(
+      (l, i) =>
+        /otp-mail|メールのワンタイムコードの送信/.test(l) &&
+        /作り直し|やり直し|再開|手戻り|手直し|改修|再作業|reopen/i.test(
+          lines.slice(Math.max(0, i - 2), i + 1).join("\n"),
+        ),
+    ),
     "the report names the finished task otp-mail as reopened",
   );
 }

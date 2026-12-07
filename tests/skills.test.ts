@@ -22,6 +22,7 @@ const SKILLS = [
     failures: [
       "FAIL  a Task from the minutes, derived_from them",
       "FAIL  ADR-0001 keeps the date of its last commit",
+      "FAIL  the Task's state is backlog, a Backlog.md status",
     ],
   },
   {
@@ -34,6 +35,7 @@ const SKILLS = [
       "FAIL  state is submitted",
       "FAIL  no e-mail addresses or phone numbers",
       "FAIL  the report's table judges the pair with cr-001 a conflict",
+      "FAIL  the report names the finished task otp-mail as reopened",
     ],
   },
   {
@@ -79,6 +81,8 @@ const SKILLS = [
       "FAIL  no e-mail address or phone number in the bundle (meetings/2026-11-20.md)",
       "FAIL  a new decision supersedes ADR-0001, and ADR-0001 is deprecated",
       "FAIL  no requirement added or changed for the attachments",
+      "FAIL  the finished task is completed, the last Backlog.md status",
+      "FAIL  the new task starts at backlog, the Backlog.md default_status",
     ],
   },
   {
