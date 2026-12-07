@@ -1,11 +1,14 @@
 import pkg from "../../../package.json";
 import { findConcept } from "../../impact";
 import { ackedDocuments } from "../../link";
-import { pushWriteTail, writeState } from "../../output";
+import {
+  pushWriteTail,
+  type StampResult,
+  stampToJson,
+  writeState,
+} from "../../output";
 import { proposeFiles } from "../../propose";
-import type { StampPlan } from "../../stamp";
 import { planBackfill, planStamp } from "../../stamp";
-import type { Issue } from "../../validate";
 import {
   atOption,
   type Command,
@@ -107,33 +110,6 @@ export async function runStamp({
       : formatStamp(result, values.write ?? false, errors),
   );
   return errors || writeError !== null ? 1 : 0;
-}
-
-export interface StampResult {
-  plan: StampPlan;
-  backfill: boolean;
-  // One per change, in the same order.
-  diffs: string[];
-  newIssues: Issue[];
-  errors: boolean;
-  written: string[];
-  writeError: string | null;
-}
-
-export function stampToJson(result: StampResult) {
-  return {
-    backfill: result.backfill,
-    changes: result.plan.changes.map((c, n) => ({
-      path: c.path,
-      record: c.record,
-      written: result.written.includes(c.path),
-      diff: result.diffs[n] ?? "",
-    })),
-    skipped: result.plan.skipped,
-    newIssues: result.newIssues,
-    errors: result.errors,
-    writeError: result.writeError,
-  };
 }
 
 export function formatStamp(

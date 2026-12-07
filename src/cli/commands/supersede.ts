@@ -1,11 +1,13 @@
 import pkg from "../../../package.json";
 import { findConcept } from "../../impact";
-
-import { pushWriteTail, writeState } from "../../output";
+import {
+  pushWriteTail,
+  type SupersedeResult,
+  supersedeToJson,
+  writeState,
+} from "../../output";
 import { proposeFiles } from "../../propose";
-import type { SupersedePlan } from "../../supersede";
 import { planSupersede } from "../../supersede";
-import type { Issue } from "../../validate";
 import {
   atOption,
   type Command,
@@ -70,47 +72,6 @@ export async function runSupersede({
       : formatSupersede(result, values.write ?? false, errors),
   );
   return errors || writeError !== null ? 1 : 0;
-}
-
-export interface SupersedeResult {
-  plan: SupersedePlan;
-  // One per change, in the same order.
-  diffs: string[];
-  newIssues: Issue[];
-  // Whether the new issues include errors: then nothing is written.
-  errors: boolean;
-  written: string[];
-  writeError: string | null;
-}
-
-export function supersedeToJson(result: SupersedeResult) {
-  const { plan } = result;
-  return {
-    old: plan.old,
-    new: plan.new,
-    changes: plan.changes.map((c, n) => ({
-      path: c.path,
-      written: result.written.includes(c.path),
-      relinked: c.relinked,
-      inherited: c.inherited,
-      notInherited: c.notInherited,
-      dropped: c.dropped,
-      addedSupersedes: c.addedSupersedes,
-      deprecated: c.deprecated,
-      stamped: c.stamped,
-      requested: c.requested,
-      requestAdded: c.requestAdded,
-      diff: result.diffs[n] ?? "",
-    })),
-    review: plan.review,
-    blocking: plan.blocking,
-    waiting: plan.waiting,
-    requests: plan.requests,
-    unreadable: plan.unreadable,
-    newIssues: result.newIssues,
-    errors: result.errors,
-    writeError: result.writeError,
-  };
 }
 
 export function formatSupersede(

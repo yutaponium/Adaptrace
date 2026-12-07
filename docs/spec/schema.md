@@ -976,7 +976,7 @@ stdioのMCPサーバーとして起動します（[ADR-012](../../.adaptrace/dec
 | `propose_stamp` | `adaptrace stamp` の案。`paths`、`verified`、`by`（必須）、`ack`（`verified: true` のときだけ）を受け取る。手で内容を変えた文書の記録に使う |
 | `propose_supersede` | `adaptrace supersede` の案。`old`、`new`、`by` を受け取る |
 
-提案のツールは、次を返します。
+`propose_document` と `propose_update` は、次を返します。
 
 - `content`：変更後の全文
 - `diff`：unified diff（`patch` でそのまま適用できる）
@@ -987,10 +987,11 @@ stdioのMCPサーバーとして起動します（[ADR-012](../../.adaptrace/dec
 
 `propose_link`、`propose_settle`、`propose_stamp`、`propose_supersede` は、CLIの同じ名前のコマンドと同じ処理で案を作ります。日時は今です。複数の文書を変えることがあるので、次を返します。
 
-- `files`：変える文書ごとの `path`、`content`（変更後の全文）、`diff`
-- `newIssues` / `resolvedIssues`：その変更でバンドル全体に新しく出る問題と、消える問題
-- `errors`：新しく出る問題にエラーがあるか。CLIは、このときは書き込みません
-- ツールごとの要約：`record`（書く記録）、`added`・`removed`（`propose_link`）、`settled`・`kept`（`propose_settle`）、`records`・`skipped`（`propose_stamp`）、`review`・`blocking` など（`propose_supersede`）。CLIの `--format json` と同じ名前です
+- CLIの `--format json` と同じ内容：`propose_link` と `propose_settle` は `link`・`settle` の、`propose_stamp` は `stamp` の、`propose_supersede` は `supersede` の出力。何も書き込まないので、`written` は `false`（`stamp` と `supersede` では各 `changes[].written`）、`writeError` は `null` です。`supersede` の `changes[].notInherited` のように、引き継がなかったものと理由も含みます
+- `files`：変える文書ごとの `path`、`content`（変更後の全文）、`issues`（変更後の文書で見つかる問題）
+- `resolvedIssues`：その変更でバンドル全体から消える問題
+
+`errors` が `true` の案は、適用しません。CLIは、このときは書き込みません。
 
 提案では、`modified` を `{ by, at: 今 }` にします。`propose_document` では、`created` と `generated` も同じ値にします。`propose_update` では、内容が変わったときだけ `generated` を `{ by, at: 今 }` にし、古い `timestamp` を削除します（上の「内容の変更」）。`set` や `unset` で渡した `created`、`generated`、`modified`、`timestamp` は使いません。`created` は作成の記録なので、変更では書き換えません。`timestamp` は、`generated` を書くときだけ削除します。内容の日時を失わないためです。これらのキーのほかに変えるものがない指定は、断ります。`review: true` のときは、`generated` を変えずに `verified` を `{ by, at: 今 }` にします。
 `type` は削除できず、空でない文字列だけを受け付けます。

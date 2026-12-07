@@ -51,12 +51,26 @@ async function cli(dir: string, args: string[]): Promise<number> {
   return code;
 }
 
+// The CLI's JSON output, in the bundle at dir.
+async function cliOut(
+  dir: string,
+  args: string[],
+): Promise<{ changes: Record<string, unknown>[] }> {
+  const log = spyOn(console, "log").mockImplementation(() => {});
+  spyOn(console, "error").mockImplementation(() => {});
+  await run([...args, "--bundle", dir]);
+  const out = String(log.mock.calls[0]?.[0]);
+  mock.restore();
+  return JSON.parse(out);
+}
+
 interface Result {
   isError?: boolean;
   text: string;
   value: {
-    files: { path: string; content: string; diff: string }[];
+    files: { path: string; content: string; issues: unknown[] }[];
     errors: boolean;
+    writeError: null;
     [key: string]: unknown;
   };
 }
@@ -92,11 +106,11 @@ const withoutTimes = (text: string) =>
 async function sameAsCli(tool: Result, cliDir: string): Promise<void> {
   expect(tool.isError).not.toBe(true);
   expect(tool.value.errors).toBe(false);
+  expect(tool.value.writeError).toBeNull();
   expect(tool.value.files.length).toBeGreaterThan(0);
   for (const f of tool.value.files) {
     const written = await readFile(join(cliDir, f.path), "utf8");
     expect(withoutTimes(f.content)).toBe(withoutTimes(written));
-    expect(f.diff).toContain(`+++ b/${f.path}`);
   }
 }
 
@@ -180,8 +194,12 @@ test("propose_stamp proposes what stamp writes, and ack needs verified", async (
     by: "human:sato",
   });
   expect(r.isError).not.toBe(true);
-  expect(r.value.records).toEqual([
-    { path: "tasks/setup.md", record: "generated" },
+  expect(r.value.changes).toEqual([
+    expect.objectContaining({
+      path: "tasks/setup.md",
+      record: "generated",
+      written: false,
+    }),
   ]);
   const [file] = r.value.files;
   expect(withoutTimes(file?.content ?? "")).toBe(
@@ -222,6 +240,22 @@ test("propose_supersede proposes what supersede writes", async () => {
   expect(r.value.old).toBe("decisions/mail.md");
   expect(r.value.new).toBe("decisions/sns.md");
   expect((r.value.review as string[]).length).toBeGreaterThan(0);
+  // The same summary of each change as supersede --format json, such as
+  // what the new document does not take over and why.
+  const cliJson = await cliOut(a, [
+    "supersede",
+    "decisions/mail.md",
+    "decisions/sns.md",
+    "--by",
+    "human:sato",
+    "--format",
+    "json",
+  ]);
+  const summary = (changes: Record<string, unknown>[]) =>
+    changes.map(({ diff: _, written: __, ...rest }) => rest);
+  expect(summary(r.value.changes as Record<string, unknown>[])).toEqual(
+    summary(cliJson.changes),
+  );
   await mcp.close();
 });
 
@@ -240,7 +274,8 @@ test("the record tools refuse what the CLI refuses", async () => {
     by: "human:sato",
   });
   expect(nothing.isError).toBe(true);
-  expect(nothing.text).toContain("nothing to change");
+  // The plans name the CLI's options: the tools name their parameters.
+  expect(nothing.text).toBe("nothing to change: give add or remove");
   const same = await mcp.call("propose_supersede", {
     old: "decisions/mail.md",
     new: "decisions/mail.md",

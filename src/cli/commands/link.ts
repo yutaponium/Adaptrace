@@ -1,11 +1,13 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { findConcept } from "../../impact";
-import type { LinkChange, SettleChange } from "../../link";
 import { type LinkOption, planLink, planSettle } from "../../link";
-import { pushWriteTail } from "../../output";
+import {
+  type LinkChangeResult,
+  linkChangeToJson,
+  pushWriteTail,
+} from "../../output";
 import { proposeFiles } from "../../propose";
-import type { Issue } from "../../validate";
 import {
   atOption,
   type Command,
@@ -96,32 +98,6 @@ export async function runLinkSettle({
       : formatLinkChange(result, values.write ?? false),
   );
   return errors || writeError !== null ? 1 : 0;
-}
-
-export interface LinkChangeResult {
-  command: "link" | "settle";
-  change: LinkChange | SettleChange;
-  diff: string;
-  newIssues: Issue[];
-  errors: boolean;
-  written: boolean;
-  writeError: string | null;
-}
-
-export function linkChangeToJson(result: LinkChangeResult) {
-  const c = result.change;
-  return {
-    path: c.path,
-    record: c.record,
-    ...("added" in c
-      ? { added: c.added, removed: c.removed, dropped: c.dropped }
-      : { settled: c.settled, kept: c.kept }),
-    written: result.written,
-    diff: result.diff,
-    newIssues: result.newIssues,
-    errors: result.errors,
-    writeError: result.writeError,
-  };
 }
 
 export function formatLinkChange(

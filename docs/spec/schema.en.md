@@ -969,7 +969,7 @@ No tool writes to files. Each call reads the bundle from disk again.
 | `propose_stamp` | A draft of `adaptrace stamp`. Takes `paths`, `verified`, `by` (required) and `ack` (only with `verified: true`). Use it to record a document whose content was changed by hand |
 | `propose_supersede` | A draft of `adaptrace supersede`. Takes `old`, `new` and `by` |
 
-The proposal tools return the following.
+`propose_document` and `propose_update` return the following.
 
 - `content`: the full text after the change
 - `diff`: a unified diff (can be applied as is with `patch`)
@@ -980,10 +980,11 @@ The proposal tools return the following.
 
 `propose_link`, `propose_settle`, `propose_stamp` and `propose_supersede` make their drafts with the same code as the CLI commands of the same name. The time is now. They may change several documents, so they return the following.
 
-- `files`: for each document to change, its `path`, `content` (the full text after the change) and `diff`
-- `newIssues` / `resolvedIssues`: problems that the change adds to or removes from the whole bundle
-- `errors`: whether the new problems include an error. The CLI does not write in that case
-- A summary for each tool: `record` (the record written), `added` and `removed` (`propose_link`), `settled` and `kept` (`propose_settle`), `records` and `skipped` (`propose_stamp`), `review`, `blocking` and so on (`propose_supersede`). The names are those of the CLI's `--format json`
+- The same as the CLI's `--format json`: the output of `link` or `settle` for `propose_link` and `propose_settle`, of `stamp` for `propose_stamp`, and of `supersede` for `propose_supersede`. As nothing is written, `written` is `false` (each `changes[].written` for `stamp` and `supersede`) and `writeError` is `null`. It includes what was not taken over and why, such as `changes[].notInherited` of `supersede`
+- `files`: for each document to change, its `path`, `content` (the full text after the change) and `issues` (problems found in the changed document)
+- `resolvedIssues`: problems that the change removes from the whole bundle
+
+Do not apply a draft whose `errors` is `true`. The CLI does not write in that case.
 
 A proposal sets `modified` to `{ by, at: now }`. `propose_document` gives `created` and `generated` the same value. `propose_update` sets `generated` to `{ by, at: now }` and deletes the old `timestamp` only when the content changes ("Content changes" above). `created`, `generated`, `modified` and `timestamp` given in `set` or `unset` are not used. `created` is the record of creation, so a change does not rewrite it. `timestamp` is deleted only when `generated` is written, so the date of the content is not lost. A request with nothing else to change is refused. With `review: true`, it leaves `generated` as it is and sets `verified` to `{ by, at: now }`.
 `type` cannot be deleted, and only a non-empty string is accepted.

@@ -5,8 +5,11 @@ import type { Graph } from "./graph";
 import type { HealthFinding } from "./health";
 import type { Updated } from "./history";
 import type { ImpactReport, StaleReport } from "./impact";
+import type { LinkChange, SettleChange } from "./link";
 import type { Assessment } from "./llm";
 import type { ProgressReport } from "./progress";
+import type { StampPlan } from "./stamp";
+import type { SupersedePlan } from "./supersede";
 import type { Issue } from "./validate";
 
 export function plural(n: number, word: string): string {
@@ -315,4 +318,100 @@ export function pushWriteTail(
     );
   }
   if (writeError !== null) lines.push(`Not written: ${writeError}`);
+}
+
+// The JSON of supersede, stamp, link and settle: shared by the CLI and the
+// MCP propose_* tools (ADR-076), so that both report the same.
+export interface SupersedeResult {
+  plan: SupersedePlan;
+  // One per change, in the same order.
+  diffs: string[];
+  newIssues: Issue[];
+  // Whether the new issues include errors: then nothing is written.
+  errors: boolean;
+  written: string[];
+  writeError: string | null;
+}
+
+export function supersedeToJson(result: SupersedeResult) {
+  const { plan } = result;
+  return {
+    old: plan.old,
+    new: plan.new,
+    changes: plan.changes.map((c, n) => ({
+      path: c.path,
+      written: result.written.includes(c.path),
+      relinked: c.relinked,
+      inherited: c.inherited,
+      notInherited: c.notInherited,
+      dropped: c.dropped,
+      addedSupersedes: c.addedSupersedes,
+      deprecated: c.deprecated,
+      stamped: c.stamped,
+      requested: c.requested,
+      requestAdded: c.requestAdded,
+      diff: result.diffs[n] ?? "",
+    })),
+    review: plan.review,
+    blocking: plan.blocking,
+    waiting: plan.waiting,
+    requests: plan.requests,
+    unreadable: plan.unreadable,
+    newIssues: result.newIssues,
+    errors: result.errors,
+    writeError: result.writeError,
+  };
+}
+
+export interface StampResult {
+  plan: StampPlan;
+  backfill: boolean;
+  // One per change, in the same order.
+  diffs: string[];
+  newIssues: Issue[];
+  errors: boolean;
+  written: string[];
+  writeError: string | null;
+}
+
+export function stampToJson(result: StampResult) {
+  return {
+    backfill: result.backfill,
+    changes: result.plan.changes.map((c, n) => ({
+      path: c.path,
+      record: c.record,
+      written: result.written.includes(c.path),
+      diff: result.diffs[n] ?? "",
+    })),
+    skipped: result.plan.skipped,
+    newIssues: result.newIssues,
+    errors: result.errors,
+    writeError: result.writeError,
+  };
+}
+
+export interface LinkChangeResult {
+  command: "link" | "settle";
+  change: LinkChange | SettleChange;
+  diff: string;
+  newIssues: Issue[];
+  errors: boolean;
+  written: boolean;
+  writeError: string | null;
+}
+
+export function linkChangeToJson(result: LinkChangeResult) {
+  const c = result.change;
+  return {
+    path: c.path,
+    record: c.record,
+    ...("added" in c
+      ? { added: c.added, removed: c.removed, dropped: c.dropped }
+      : { settled: c.settled, kept: c.kept }),
+    written: result.written,
+    diff: result.diff,
+    newIssues: result.newIssues,
+    errors: result.errors,
+    writeError: result.writeError,
+  };
 }

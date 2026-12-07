@@ -16,6 +16,7 @@ import {
   planLink,
   planSettle,
 } from "../../link";
+import { linkChangeToJson, stampToJson, supersedeToJson } from "../../output";
 import { proposeFiles } from "../../propose";
 import { planStamp } from "../../stamp";
 import { planSupersede } from "../../supersede";
@@ -44,24 +45,48 @@ function planned<T>(plan: () => T): T | { error: string } {
   }
 }
 
-// What every one of these tools returns besides its own summary: each file
-// as it would be, and what validate would say after the change.
-function proposed(
+// Runs validate on the change, as the CLI does before writing.
+function checked(
   bundle: Bundle,
   changes: { path: string; before: string; text: string }[],
 ) {
   const set = proposeFiles(bundle, changes);
   return {
-    files: set.proposals.map((p) => ({
-      path: p.path,
-      content: p.content,
-      diff: p.diff,
-    })),
+    set,
+    diffs: set.proposals.map((p) => p.diff),
     newIssues: set.newIssues,
-    resolvedIssues: set.resolvedIssues,
     errors: set.newIssues.some((i) => i.severity === "error"),
   };
 }
+
+// The CLI's JSON for the change (nothing written), with what a client
+// needs to apply it: each file's new content and its issues after the
+// change, and the issues the change resolves.
+function withFiles<T extends object>(
+  json: T,
+  set: ReturnType<typeof proposeFiles>,
+) {
+  return {
+    ...json,
+    files: set.proposals.map((p) => ({
+      path: p.path,
+      content: p.content,
+      issues: p.issues,
+    })),
+    resolvedIssues: set.resolvedIssues,
+  };
+}
+
+// The plans name the CLI's options; a client of these tools gives the
+// parameters of the same names.
+const PARAMETERS = /--(add|remove|reviewed|because|changed|ack|verified)\b/g;
+
+function failed(message: string) {
+  return fail(message.replace(PARAMETERS, "$1"));
+}
+
+const NOT_APPLIED =
+  " Do not apply it when errors is true: the CLI does not write it then.";
 
 const BY = z
   .string()
@@ -92,7 +117,8 @@ export function registerProposeLink(
     {
       title: "Propose a change of dependencies",
       description:
-        "Add or remove dependencies of a document, as adaptrace link does: each new dependency gets a review request (review_requested), or, with reviewed: true, a review (verified); a draft gets generated. Returns the new content and what validate would say. Nothing is written.",
+        "Add or remove dependencies of a document, as adaptrace link does: each new dependency gets a review request (review_requested), or, with reviewed: true, a review (verified); a draft gets generated. Returns the new content and what validate would say. Nothing is written." +
+        NOT_APPLIED,
       inputSchema: {
         path: z.string(),
         add: z.array(DEPENDENCY).optional(),
@@ -125,15 +151,22 @@ export function registerProposeLink(
           { reviewed: reviewed ?? false, ack, given: false },
         ),
       );
-      if ("error" in change) return fail(change.error);
-      return json({
-        path: change.path,
-        record: change.record,
-        added: change.added,
-        removed: change.removed,
-        dropped: change.dropped,
-        ...proposed(bundle, [change]),
-      });
+      if ("error" in change) return failed(change.error);
+      const c = checked(bundle, [change]);
+      return json(
+        withFiles(
+          linkChangeToJson({
+            command: "link",
+            change,
+            diff: c.diffs[0] ?? "",
+            newIssues: c.newIssues,
+            errors: c.errors,
+            written: false,
+            writeError: null,
+          }),
+          c.set,
+        ),
+      );
     },
   );
 }
@@ -147,7 +180,8 @@ export function registerProposeSettle(
     {
       title: "Propose settling review requests",
       description:
-        "Settle the review requests of a document after reviewing it, as adaptrace settle does: remove their entries and record the review with verified, or with generated when changed: true. Returns the new content and what validate would say. Nothing is written.",
+        "Settle the review requests of a document after reviewing it, as adaptrace settle does: remove their entries and record the review with verified, or with generated when changed: true. Returns the new content and what validate would say. Nothing is written." +
+        NOT_APPLIED,
       inputSchema: {
         path: z.string(),
         because: z
@@ -179,14 +213,22 @@ export function registerProposeSettle(
           { changed: changed ?? false, ack, given: false },
         ),
       );
-      if ("error" in change) return fail(change.error);
-      return json({
-        path: change.path,
-        record: change.record,
-        settled: change.settled,
-        kept: change.kept,
-        ...proposed(bundle, [change]),
-      });
+      if ("error" in change) return failed(change.error);
+      const c = checked(bundle, [change]);
+      return json(
+        withFiles(
+          linkChangeToJson({
+            command: "settle",
+            change,
+            diff: c.diffs[0] ?? "",
+            newIssues: c.newIssues,
+            errors: c.errors,
+            written: false,
+            writeError: null,
+          }),
+          c.set,
+        ),
+      );
     },
   );
 }
@@ -200,7 +242,8 @@ export function registerProposeStamp(
     {
       title: "Propose recording a change or a review",
       description:
-        "Record that the content of documents was changed (generated) or, with verified: true, reviewed with no change of meaning (verified), with the hash of the content, as adaptrace stamp does. Use it after editing a document's content by hand. Returns the new contents and what validate would say. Nothing is written.",
+        "Record that the content of documents was changed (generated) or, with verified: true, reviewed with no change of meaning (verified), with the hash of the content, as adaptrace stamp does. Use it after editing a document's content by hand. Returns the new contents and what validate would say. Nothing is written." +
+        NOT_APPLIED,
       inputSchema: {
         paths: z.array(z.string()).min(1),
         verified: z.boolean().optional(),
@@ -223,7 +266,7 @@ export function registerProposeStamp(
         found.push(f);
       }
       const acked = ackedDocuments(bundle, ack ?? [], "ack");
-      if ("error" in acked) return fail(acked.error);
+      if ("error" in acked) return failed(acked.error);
       const plan = planned(() =>
         planStamp(
           bundle,
@@ -233,12 +276,22 @@ export function registerProposeStamp(
           { verified: verified ?? false, given: false, ack: acked },
         ),
       );
-      if ("error" in plan) return fail(plan.error);
-      return json({
-        records: plan.changes.map((c) => ({ path: c.path, record: c.record })),
-        skipped: plan.skipped,
-        ...proposed(bundle, plan.changes),
-      });
+      if ("error" in plan) return failed(plan.error);
+      const c = checked(bundle, plan.changes);
+      return json(
+        withFiles(
+          stampToJson({
+            plan,
+            backfill: false,
+            diffs: c.diffs,
+            newIssues: c.newIssues,
+            errors: c.errors,
+            written: [],
+            writeError: null,
+          }),
+          c.set,
+        ),
+      );
     },
   );
 }
@@ -252,7 +305,8 @@ export function registerProposeSupersede(
     {
       title: "Propose replacing a document with a new one",
       description:
-        "Replace an old document (a decision, for example) with a new one, as adaptrace supersede does: the new one supersedes the old one and takes over what it satisfies, depends on and blocks; the old one becomes deprecated; live documents that point at the old one point at the new one and get a review request. Returns the new contents and what validate would say. Nothing is written.",
+        "Replace an old document (a decision, for example) with a new one, as adaptrace supersede does: the new one supersedes the old one and takes over what it satisfies, depends on and blocks; the old one becomes deprecated; live documents that point at the old one point at the new one and get a review request. Returns the new contents and what validate would say. Nothing is written." +
+        NOT_APPLIED,
       inputSchema: {
         old: z.string(),
         new: z.string(),
@@ -278,17 +332,21 @@ export function registerProposeSupersede(
           given: false,
         }),
       );
-      if ("error" in plan) return fail(plan.error);
-      return json({
-        old: plan.old,
-        new: plan.new,
-        review: plan.review,
-        blocking: plan.blocking,
-        waiting: plan.waiting,
-        requests: plan.requests,
-        unreadable: plan.unreadable,
-        ...proposed(bundle, plan.changes),
-      });
+      if ("error" in plan) return failed(plan.error);
+      const c = checked(bundle, plan.changes);
+      return json(
+        withFiles(
+          supersedeToJson({
+            plan,
+            diffs: c.diffs,
+            newIssues: c.newIssues,
+            errors: c.errors,
+            written: [],
+            writeError: null,
+          }),
+          c.set,
+        ),
+      );
     },
   );
 }
