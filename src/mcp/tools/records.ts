@@ -3,7 +3,7 @@
 // tools, they never write files: they return each new content, its diff and
 // what validate would say (ADR-012, design principle 6).
 import { readFileSync } from "node:fs";
-import { posix } from "node:path";
+import { join } from "node:path";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import pkg from "../../../package.json";
@@ -28,7 +28,7 @@ class Unreadable extends Error {}
 function readerOf(bundle: Bundle): (path: string) => string {
   return (p) => {
     try {
-      return readFileSync(posix.join(bundle.root, p), "utf8");
+      return readFileSync(join(bundle.root, p), "utf8");
     } catch (e) {
       throw new Unreadable(`cannot read ${p}: ${(e as Error).message}`);
     }
@@ -255,7 +255,7 @@ export function registerProposeStamp(
       annotations: READ_ONLY,
     },
     async ({ paths, verified, by, ack }) => {
-      if (ack !== undefined && !verified) {
+      if (ack !== undefined && ack.length > 0 && !verified) {
         return fail("ack is for verified: true");
       }
       const bundle = await open();

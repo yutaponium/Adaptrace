@@ -213,6 +213,13 @@ test("propose_stamp proposes what stamp writes, and ack needs verified", async (
   });
   expect(refused.isError).toBe(true);
   expect(refused.text).toBe("ack is for verified: true");
+  // An empty ack names nothing: not refused.
+  const empty = await mcp.call("propose_stamp", {
+    paths: ["tasks/setup.md"],
+    by: "human:sato",
+    ack: [],
+  });
+  expect(empty.isError).not.toBe(true);
   await mcp.close();
 });
 
