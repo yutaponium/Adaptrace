@@ -436,7 +436,7 @@ adaptrace review tasks/sender.md --files --by human:sato                        
   - A document whose `review_requested` is not a list, or that has `validate` errors. As with `settle`, a dependency on a document that does not exist (`dependency-target`) is allowed
   - An entry to remove that `stale` cannot read, and removing only some requests with `--because` while there is a request without a hash. These are as for `settle`
   - `--meaning-changed` for a document whose content matches the hash of its latest record or of a request
-  - Without `--meaning-changed`, a document whose title, dependency keys or `sources` changed after its latest record and every request. Such a change is a change of meaning; dependencies are changed with `link`
+  - Without `--meaning-changed`, a document whose title, dependency keys or `sources` changed after its latest record, compared with the latest record and the requests written since it. Such a change is a change of meaning; dependencies are changed with `link`
   - Without `--meaning-changed`, a document with no record (`generated`, `verified`): its content was never recorded
   - Without `--meaning-changed`, a document whose latest record or a review request has no hash this version reads, unless git confirms that its content did not change: git finds a change, or cannot tell (outside git, or a shallow clone, for example). Git cannot tell every part that changed. For a wording fix, record it with `stamp --verified` first
   - `--files` for a document whose `resource` and `sources` name no local file, or name a file that cannot be read
