@@ -28,6 +28,7 @@ Add the following to `AGENTS.md` in your repository. For Claude Code, write it i
 - Requirements, decisions, tasks, risks and other documents are in `.adaptrace/` (an Adaptrace bundle)
 - Do not write new documents as files directly. Use the MCP tool `propose_document` if it is available. Otherwise, check the content with `adaptrace new <path> --type <type> --title <title> --set key=value`, then create it with `--write`
 - For existing documents, make a proposed update with the MCP tool `propose_update`. A person decides whether to apply it
+- To change dependencies, use the MCP tool `propose_link`. To settle review requests, use `propose_settle`; to record content changed by hand, use `propose_stamp`. If they are not available, use `adaptrace link`, `adaptrace settle` and `adaptrace stamp`
 - After writing or editing a file in `.adaptrace/` directly, run `adaptrace validate .adaptrace --strict` and fix the problems it reports
 - If you do not know the value of a recommended key (an owner, a date, participants and so on), ask the user instead of guessing it. If the user says there is none, write `null` for that key (such as `owner: null`)
 - Write the basis of requirements and decisions. Name documents in the bundle (such as hearing records) with `derived_from`, and material such as an RFP or a proposal with `sources`. If the user says there is none, write `derived_from: null`

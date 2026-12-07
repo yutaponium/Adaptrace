@@ -1,6 +1,7 @@
 // Helpers shared by the tools of the MCP server.
 import type { readBacklogConfig } from "../backlog";
 import type { Bundle } from "../bundle";
+import { DONE_STATES } from "../coverage";
 import { parseDocument } from "../frontmatter";
 import { proposal } from "../propose";
 
@@ -49,3 +50,6 @@ export interface ToolContext {
   open: () => Promise<Bundle>;
   readConfig: () => ReturnType<typeof readBacklogConfig> | Promise<undefined>;
 }
+
+// The done parameter of the tools that tell finished work.
+export const DONE_DESCRIPTION = `state values that mean done, in any case (default ${DONE_STATES.join(", ")}). For Tasks, the statuses in Backlog.md's config.yml adjust them. A draft is never done`;

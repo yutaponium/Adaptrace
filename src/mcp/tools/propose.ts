@@ -174,7 +174,7 @@ export function registerProposeDocument(
     {
       title: "Propose a new document",
       description:
-        "Draft a new concept document. Returns its content, a diff, the validate issues it would have, and missingRecommended: the keys recommended for its type that it lacks (e.g. state and owner for a Task; occurred_at, channel and participants for a Communication). Ask the user for those rather than guessing. For the basis of a Requirement, Decision or Acceptance, ask for the documents in the bundle (derived_from, depends_on) or the material outside it, such as an RFP or a proposal (sources, a list of mappings such as [{title: 'RFP v2'}] or [{resource: '../rfp.pdf'}]); if the user says there is none, set derived_from to null. Likewise, set any other recommended key to null when the user confirms it has no value (no owner yet, or no changes for a request for something new); never null to silence the warning. Nothing is written: apply the content yourself after review.",
+        "Draft a new document. Returns its content, a diff, the validate issues and missingRecommended: the recommended keys of its type it lacks. Ask the user for those rather than guessing. For the basis of a Requirement, Decision or Acceptance, ask for the documents it comes from (derived_from, depends_on) or the material outside the bundle (sources, such as [{title: 'RFP v2'}] or [{resource: '../rfp.pdf'}]). Set a key to null only when the user confirms it has no value (derived_from: null for no basis), never to silence the warning. Nothing is written.",
       inputSchema: {
         path: z
           .string()
@@ -230,7 +230,7 @@ export function registerProposeUpdate(
     {
       title: "Propose a change to a document",
       description:
-        "Draft a change to an existing document: set or remove frontmatter keys and/or replace the body. modified is set to now; generated is set to now only when the content changes: the body, title, a dependency key or sources (ADR-063), not state, owner or tags alone. created, generated, modified and timestamp in set or unset are ignored (timestamp goes when generated is written), and an edit left with nothing else is refused. With review: true, record a review that needed no change of meaning instead: an entry for now is added to verified and generated stays; with it, set or unset may only touch review_requested, to remove the review requests this review settles, and body may fix the wording. With or without review, set of review_requested only keeps entries there now (entries stale cannot read stay; unset is refused while there are any); while a readable request without a sha256 is there, every readable request is removed together (ADR-072), and an edit that removes requests without changing the content is refused: use review: true (ADR-067: a request stays until its entry is removed; dates do not settle it). Either way, the SHA-256 of the local files named in resource and sources (resource_sha256, sources[].sha256) is set to what they are now with review: true, or with resources: true for an edit. generated and verified are written with the sha256 of the content they record (ADR-064). Returns the new content, a diff and the validate issues. Nothing is written. A review (review: true, or an edit that removes review requests) is refused while the document is older than a dependency not named in ack, other than the documents of its review requests (settled or kept) and the dependencies the edit removes: name in ack each dependency the document was reviewed against (the assessed document, for example), after reviewing it against any other one listed (ADR-072).",
+        "Draft a change to an existing document: set or unset frontmatter keys, or replace the body. modified is set to now, and generated too when the content (body, title, dependency keys, sources) changes. With resources: true, or review: true, the SHA-256 of the files in resource and sources is recorded too. Use the other tools for what they do: propose_link to change dependencies (it adds review requests), propose_settle to settle review requests, propose_stamp to record a review; review: true and the review_requested and dependency keys here still work until v3.0.0 (ADR-076). Nothing is written.",
       inputSchema: {
         path: z.string(),
         set: z.record(z.string(), z.unknown()).optional(),
@@ -258,7 +258,7 @@ export function registerProposeUpdate(
           .array(z.string())
           .optional()
           .describe(
-            "With review: true, or an edit that removes review requests: dependencies (bundle paths) that changed after the document and that the person reviewed it against too. Such a call is refused while the document is older than a dependency not named here, other than the documents of its review requests (settled or kept) and the dependencies the edit removes (ADR-072). Refused with other calls",
+            "With review: true, or an edit that removes review requests: the dependencies (bundle paths) that changed after the document and that the person reviewed it against too. A review is refused while another dependency changed after it (ADR-072)",
           ),
       },
       annotations: READ_ONLY,
