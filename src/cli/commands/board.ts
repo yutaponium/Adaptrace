@@ -6,6 +6,7 @@ import { code, docLink } from "../../output";
 
 import {
   backlogConfig,
+  type Command,
   type Context,
   givenDone,
   openBundle,
@@ -70,3 +71,11 @@ export function formatBoard(
   if (columns.length === 0) lines.push("No tasks.");
   return lines.join("\n");
 }
+
+export const boardCommand: Command = {
+  name: "board",
+  takesDocument: false,
+  extraPositionals: 0,
+  options: ["format", "backlog", "link-base", "done"],
+  run: runBoard,
+};

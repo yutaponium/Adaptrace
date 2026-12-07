@@ -3,7 +3,13 @@ import { lastUpdated } from "../../history";
 import { type StaleReport, stale } from "../../impact";
 import { day, plural, staleToJson } from "../../output";
 import { resourceStates } from "../../resource";
-import { type Context, doneStates, openBundle, pickFormat } from "../shared";
+import {
+  type Command,
+  type Context,
+  doneStates,
+  openBundle,
+  pickFormat,
+} from "../shared";
 
 export async function runStale({
   bundleDir,
@@ -67,3 +73,11 @@ export function formatStale(report: StaleReport): string {
   );
   return lines.join("\n");
 }
+
+export const staleCommand: Command = {
+  name: "stale",
+  takesDocument: false,
+  extraPositionals: 0,
+  options: ["format", "backlog", "done"],
+  run: runStale,
+};

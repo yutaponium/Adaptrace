@@ -2,7 +2,7 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { migrateDates } from "../../migrate";
 import { proposeFiles } from "../../propose";
-import { type Context, openBundle, pickFormat } from "../shared";
+import { type Command, type Context, openBundle, pickFormat } from "../shared";
 
 export async function runMigrateDates({
   bundleDir,
@@ -88,3 +88,11 @@ export async function runMigrateDates({
   }
   return failed.length > 0 || plan.refused !== null ? 1 : 0;
 }
+
+export const migrateDatesCommand: Command = {
+  name: "migrate-dates",
+  takesDocument: false,
+  extraPositionals: 0,
+  options: ["format", "write"],
+  run: runMigrateDates,
+};

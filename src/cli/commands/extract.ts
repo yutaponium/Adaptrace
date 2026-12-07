@@ -6,6 +6,7 @@ import { findConcept } from "../../impact";
 import { indent, plural } from "../../output";
 
 import {
+  type Command,
   type Context,
   llmCommand,
   openBundle,
@@ -118,3 +119,11 @@ export function extractToJson(
     dropped: result.dropped,
   };
 }
+
+export const extractCommand: Command = {
+  name: "extract",
+  takesDocument: true,
+  extraPositionals: 0,
+  options: ["format", "write", "llm", "by", "timeout"],
+  run: runExtract,
+};

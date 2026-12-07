@@ -8,6 +8,7 @@ import { planBackfill, planStamp } from "../../stamp";
 import type { Issue } from "../../validate";
 import {
   atOption,
+  type Command,
   type Context,
   openBundle,
   pickFormat,
@@ -22,6 +23,9 @@ export async function runStamp({
   bundleDir,
   values,
 }: Context): Promise<number> {
+  if (values.ack !== undefined && !values.verified) {
+    throw new UsageError("--ack is for stamp --verified");
+  }
   const format = pickFormat(values.format, ["text", "json"]);
   const backfill = values.backfill ?? false;
   const docs = dir === undefined ? [] : [dir, ...rest];
@@ -172,3 +176,11 @@ export function formatStamp(
   pushWriteTail(lines, result.newIssues, result.writeError);
   return lines.join("\n").trimEnd();
 }
+
+export const stampCommand: Command = {
+  name: "stamp",
+  takesDocument: true,
+  extraPositionals: "any",
+  options: ["format", "at", "write", "by", "verified", "backfill", "ack"],
+  run: runStamp,
+};

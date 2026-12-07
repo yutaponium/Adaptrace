@@ -116,8 +116,8 @@ Options:
   --link-base <url>   board, estimate, progress, list, conflicts, meeting, coverage --format markdown: link titles to <url> + path
   --request <doc>     estimate: the change request, given to the LLM as the reason; without
                       documents, the change starts from what it names in changes
-  --type <type>       list: only documents of this type (exact match)
-                      coverage: the type of the requirements (default Requirement)
+  --type <type>       coverage: the type of the requirements (default Requirement)
+                      list: only documents of this type (exact match)
                       new: the type of the new document
   --set <key=value>   new: a frontmatter key; a key given more than once becomes a list;
                       key=null records that there is none (no basis: derived_from=null);
@@ -125,7 +125,7 @@ Options:
                       track is a resource, written by hand)
   --body-file <file>  new: the body ('-' reads stdin; default a heading with the title)
   --milestone <doc>   coverage: only the requirements and work in the scope of this Milestone
-  --done <states>     coverage, stale, board, estimate: comma-separated state values that
+  --done <states>     estimate, stale, board, coverage: comma-separated state values that
                       mean done, in any case, in place of done, closed, implemented.
                       For Tasks, when config.yml in --backlog lists statuses, the last one
                       is added (as sync writes it and as named) and the ones before it

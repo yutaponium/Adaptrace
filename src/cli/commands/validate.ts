@@ -4,7 +4,7 @@ import { failsStrict, validateAll } from "../../drift";
 import { plural } from "../../output";
 import type { Issue } from "../../validate";
 
-import { type Context, openBundle, pickFormat } from "../shared";
+import { type Command, type Context, openBundle, pickFormat } from "../shared";
 
 export async function runValidate({
   bundleDir,
@@ -43,3 +43,11 @@ export function formatIssues(issues: Issue[], bundle: Bundle): string {
   );
   return lines.join("\n");
 }
+
+export const validateCommand: Command = {
+  name: "validate",
+  takesDocument: false,
+  extraPositionals: 0,
+  options: ["format", "strict"],
+  run: runValidate,
+};

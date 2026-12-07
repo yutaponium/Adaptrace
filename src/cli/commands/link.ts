@@ -8,6 +8,7 @@ import { proposeFiles } from "../../propose";
 import type { Issue } from "../../validate";
 import {
   atOption,
+  type Command,
   type Context,
   openBundle,
   pickFormat,
@@ -165,3 +166,19 @@ export function formatLinkChange(
   pushWriteTail(lines, result.newIssues, result.writeError);
   return lines.join("\n").trimEnd();
 }
+
+export const linkCommand: Command = {
+  name: "link",
+  takesDocument: true,
+  extraPositionals: 0,
+  options: ["format", "at", "write", "by", "add", "remove", "reviewed", "ack"],
+  run: runLinkSettle,
+};
+
+export const settleCommand: Command = {
+  name: "settle",
+  takesDocument: true,
+  extraPositionals: 0,
+  options: ["format", "at", "write", "by", "because", "changed", "ack"],
+  run: runLinkSettle,
+};

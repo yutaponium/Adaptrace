@@ -10,6 +10,7 @@ import {
 } from "../../backlog";
 import { plural, syncToJson } from "../../output";
 import {
+  type Command,
   type Context,
   DEFAULT_BACKLOG,
   isDirectory,
@@ -167,3 +168,11 @@ export function formatSync(plan: SyncPlan, written: boolean): string {
   );
   return lines.join("\n");
 }
+
+export const syncCommand: Command = {
+  name: "sync",
+  takesDocument: false,
+  extraPositionals: 0,
+  options: ["format", "backlog", "direction", "write", "resolve"],
+  run: runSync,
+};

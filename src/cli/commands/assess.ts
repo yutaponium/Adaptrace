@@ -8,6 +8,7 @@ import { findConcept } from "../../impact";
 import { type Assessment, assess, withoutFrontmatter } from "../../llm";
 import { assessToJson, day, indent, plural } from "../../output";
 import {
+  type Command,
   type Context,
   llmCommand,
   openBundle,
@@ -140,3 +141,11 @@ export function formatAssess(
   }
   return lines.join("\n");
 }
+
+export const assessCommand: Command = {
+  name: "assess",
+  takesDocument: true,
+  extraPositionals: 0,
+  options: ["format", "llm", "all", "by", "timeout", "jobs"],
+  run: runAssess,
+};

@@ -10,6 +10,7 @@ import {
 } from "../../impact";
 import { day, impactToJson, plural } from "../../output";
 import {
+  type Command,
   type Context,
   openBundle,
   pickFormat,
@@ -84,3 +85,11 @@ export function formatImpact(
   lines.push("", `${plural(review, "document")} to review`);
   return lines.join("\n");
 }
+
+export const impactCommand: Command = {
+  name: "impact",
+  takesDocument: true,
+  extraPositionals: 0,
+  options: ["format", "order"],
+  run: runImpact,
+};

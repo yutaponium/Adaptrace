@@ -1,7 +1,13 @@
 import { stat } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { init } from "../../init";
-import { type Context, DEFAULT_BUNDLE, localDate, UsageError } from "../shared";
+import {
+  type Command,
+  type Context,
+  DEFAULT_BUNDLE,
+  localDate,
+  UsageError,
+} from "../shared";
 
 export async function runInit({ bundleDir, values }: Context): Promise<number> {
   const root = bundleDir ?? DEFAULT_BUNDLE;
@@ -17,3 +23,11 @@ export async function runInit({ bundleDir, values }: Context): Promise<number> {
   for (const p of result.skipped) console.log(`exists  ${join(root, p)}`);
   return 0;
 }
+
+export const initCommand: Command = {
+  name: "init",
+  takesDocument: false,
+  extraPositionals: 0,
+  options: ["title"],
+  run: runInit,
+};

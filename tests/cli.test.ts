@@ -1,5 +1,5 @@
 import { afterEach, expect, mock, spyOn, test } from "bun:test";
-import { cp, mkdtemp, rm } from "node:fs/promises";
+import { cp, mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import pkg from "../package.json";
@@ -275,7 +275,7 @@ test("coverage: options, the milestone and usage errors", async () => {
   expect(await run(["board", COVERAGE, "--milestone", "x.md"])).toBe(2);
   expect(await run(["list", COVERAGE, "--done", "done"])).toBe(2);
   expect(String(error.mock.calls.at(-1)?.[0])).toContain(
-    "--done is only for coverage, stale, board and estimate",
+    "--done is only for estimate, stale, board and coverage",
   );
   expect(await run(["board", COVERAGE, "--done", " , "])).toBe(2);
   // stale takes --done too, and an empty list is refused there as well.
@@ -283,7 +283,7 @@ test("coverage: options, the milestone and usage errors", async () => {
   expect(await run(["stale", COVERAGE, "--done", " , "])).toBe(2);
   expect(await run(["board", COVERAGE, "--type", "Task"])).toBe(2);
   expect(String(error.mock.calls.at(-1)?.[0])).toContain(
-    "--type is only for list, coverage and new",
+    "--type is only for coverage, list and new",
   );
 });
 
@@ -394,5 +394,55 @@ test("sync --resolve: per task, and usage errors", async () => {
     ).toBe(0);
   } finally {
     await rm(parent, { recursive: true, force: true });
+  }
+});
+
+test("each command checks the options it does not read", async () => {
+  const log = captureLog();
+  const error = spyOn(console, "error").mockImplementation(() => {});
+  // An option checked before commands declared theirs: an error that
+  // names the commands that read it, in the order of --help.
+  expect(await run(["health", VALID, "--ack", "x.md"])).toBe(2);
+  expect(String(error.mock.calls.at(-1)?.[0])).toContain(
+    "--ack is only for stamp, link and settle",
+  );
+  // Another one: a warning, and the command runs.
+  expect(await run(["health", VALID, "--write"])).toBe(0);
+  expect(error.mock.calls.at(-1)?.[0]).toBe(
+    "warning: --write is ignored by health",
+  );
+  expect(log).toHaveBeenCalled();
+  // An unknown command is reported before its options.
+  expect(await run(["nope", "--done", "x"])).toBe(2);
+  expect(String(error.mock.calls.at(-1)?.[0])).toContain(
+    "unknown command 'nope'",
+  );
+  // A name of an Object property is not a command.
+  expect(await run(["constructor"])).toBe(2);
+  expect(String(error.mock.calls.at(-1)?.[0])).toContain(
+    "unknown command 'constructor'",
+  );
+});
+
+test("each command declares the options it reads", async () => {
+  // The options a command file reads (values.x, values["x"]) are the ones
+  // its commands declare, so that none is warned about while it is used.
+  const dir = "src/cli/commands";
+  for (const file of await readdir(dir)) {
+    const text = await readFile(join(dir, file), "utf8");
+    const read = new Set(
+      [...text.matchAll(/(?<![\w.])values(?:\.([a-z]+)\b|\["([a-z-]+)"\])/g)]
+        .map((m) => m[1] ?? m[2])
+        .filter((n): n is string => n !== undefined && n !== "bundle"),
+    );
+    const declared = new Set(
+      [...text.matchAll(/options: \[([^\]]*)\]/g)].flatMap((m) =>
+        [...(m[1] ?? "").matchAll(/"([a-z-]+)"/g)].map((o) => o[1]),
+      ),
+    );
+    expect({ file, options: [...declared].sort() }).toEqual({
+      file,
+      options: [...read].sort(),
+    });
   }
 });

@@ -73,6 +73,22 @@ export { parse };
 
 export type Values = ReturnType<typeof parse>["values"];
 
+export type OptionName = keyof typeof OPTIONS;
+
+// A command: what it takes and how it runs. The CLI checks the command
+// line against it before running it.
+export interface Command {
+  name: string;
+  // Whether the positional is a document (or documents); otherwise it is
+  // the bundle.
+  takesDocument: boolean;
+  // Positionals allowed after the first one.
+  extraPositionals: number | "any";
+  // The options it reads, besides --bundle, --help and --version.
+  options: readonly OptionName[];
+  run: (ctx: Context) => Promise<number>;
+}
+
 // What a command is given: the command line, read.
 export interface Context {
   command: string;
