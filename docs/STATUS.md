@@ -58,12 +58,12 @@
 - [x] skill `adaptrace-weekly` で、`config.yml could not be read` の警告を、どのコマンドが出しても同じに扱うようにした（2026-12-05）。`board` と `estimate` も同じ警告を出すようになったためである。`adaptrace-milestone` は `stale` と `coverage` だけを実行するので、変えていない
 - [x] `adaptrace-minutes` と `adaptrace-adopt` で、Backlog.mdで運用するバンドルでは、終わったTaskの `state` に、`statuses` の最後の値を `sync` と同じ規則で変換した値を使うようにした（2026-12-05、ADR-074）。これまでは、終わったことを表す値がなければ `done` を勧めていた
 - [x] `adaptrace-change-request` で、`estimate` に完了の値と `--backlog` を渡すようにした（2026-12-05）。完了の値の決め方は、`adaptrace-milestone` にそろえた。これまでは `--done` を渡さず、`completed` などで終わったTaskが「作り直しになるタスク」に出なかった
-- [x] skillの試験（2026-12-07）で出たSkill issuesのうち、Backlog.mdの完了の値に関わる3件を修正した。`adaptrace-adopt` に、まだ始めていないTaskの値の決め方を書いた。`adaptrace-change-request` に、`state` を持たないMilestoneの扱いと、`estimate` の作り直しの判定とエージェントの判断が違うときの書き方を書いた
+- [x] skillの試験（2026-12-07）で出たSkill issuesのうち、Backlog.mdの完了の値に関わる3件を修正した。`adaptrace-adopt` に、まだ始めていないTaskの値の決め方を書いた。`adaptrace-minutes` とあわせて、`default_status` が `statuses` にないときは、`statuses` の値を使うようにした。`sync` が書き出せないためである。`adaptrace-change-request` に、`state` を持たないMilestoneの扱いと、`estimate` の作り直しの判定とエージェントの判断が違うときの書き方を書いた
 - [ ] skillの試験（2026-12-07）で出た、ほかのSkill issuesに対応する。複数回出たものは次のとおり
   - Backlog.mdの箇条が長く、条件が入れ子で読みにくい（`adaptrace-minutes`、`adaptrace-adopt`、`adaptrace-change-request`）
   - Taskを作った後に `sync` でBacklog.mdに書き出す手順がない（`adaptrace-adopt`、`adaptrace-minutes`）。skillの範囲の決定なので、ADRで相談する
   - `adaptrace-minutes`：`supersede` の例に `--by` がない。承認の時点では新しい判断がなく、`supersede` のプレビューを実行できない
-  - `adaptrace-adopt`：フロントマターを足すと、`git mv` でも移動として扱われないことがある。`state` を書く型が、`schema.md` の推奨キーと食い違う
+  - `adaptrace-adopt`：フロントマターを追加すると、`git mv` でも移動として扱われないことがある。`state` を書く型が、`schema.md` の推奨キーと食い違う
   - `adaptrace-change-request`：「おすすめで」が続いたときの終わり方がない。`meeting` のプレビューの例に `--by` がない。会議の予定日が過去でも確認しない
   - 3つのskillに共通：`log.md` の行の順番と単位、新しい `index.md` の見出しが決まっていない
 - [x] ADR-065のskillの追従。CLIは実装した（2026-12-01）。`supersede` が付け替えた文書に `review_requested` を書き、`stale` と `validate` が読む。`supersede` の出力から `newer` を削除した。依頼の追加は、更新漏れの検出で記録として数えない（ADR-066）。ADR-063の日時の記録で依存関係のキーの変更を数えるときは、依頼を追加した変更では、依存関係のキーを変えていても数えない。skillは、ADR-067とあわせて追従させた（2026-12-02）
