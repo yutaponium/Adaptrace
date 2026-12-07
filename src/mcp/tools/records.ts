@@ -203,7 +203,7 @@ export function registerProposeSettle(
           .boolean()
           .optional()
           .describe(
-            "The review changed the meaning of the body: generated, not verified. For a wording fix, record it with propose_stamp (verified: true) first",
+            "The review changed the meaning of the body: generated, not verified. For a wording fix, record it with propose_stamp (verified: true) first, apply that, then call propose_settle",
           ),
         by: BY,
         ack: ACK,

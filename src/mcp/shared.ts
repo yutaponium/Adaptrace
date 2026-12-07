@@ -52,4 +52,4 @@ export interface ToolContext {
 }
 
 // The done parameter of the tools that tell finished work.
-export const DONE_DESCRIPTION = `state values that mean done, in any case (default ${DONE_STATES.join(", ")}). For Tasks, Backlog.md's config.yml adds its last status and takes out the ones before it. A draft is never done`;
+export const DONE_DESCRIPTION = `state values that mean done, in any case (default ${DONE_STATES.join(", ")}). For Tasks, Backlog.md's config.yml adds its last status and takes out the ones before it, from the given values too. A draft is never done`;
