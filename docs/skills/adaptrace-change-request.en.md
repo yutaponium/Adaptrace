@@ -189,6 +189,7 @@ Do not run `estimate` for a change request without starting documents (`changes`
 
 1. Of the `state` values of Tasks and Milestones, decide which mean done. `estimate` uses these values to find the finished tasks that would need rework and the milestones whose due dates are affected (ADR-063, ADR-073)
    - Check the `state` values Tasks and Milestones use with `adaptrace list --format json --columns type,state`. A document whose `state` is an empty string (`""`) has no `state`
+   - A Milestone with no `state` is judged as not finished, whatever `--done` says. Do not use it to decide the finished values. If no Milestone has a `state`, decide from how the Tasks use the values alone
    - Start from the default values (`done`, `closed`, `implemented`), and add or remove values as follows
    - If the bundle uses a default value to mean not done, remove it. In a bundle where the Backlog.md item below applies, follow that item for the values in `statuses`, both for removing and for asking the user. For example, `implemented` used for "implemented, waiting for tests" is not done. Check the meaning by reading the bodies of the Tasks and Milestones that use the value. If the bodies do not tell, ask the user
    - If a value outside the default clearly means done by its name (such as `completed`), add it
@@ -205,6 +206,7 @@ Do not run `estimate` for a change request without starting documents (`changes`
 3. Read the bodies of the starting documents and the documents reached, and decide the following for each document
    - Whether a review is needed (needed, probably needed, probably not needed), and why
    - If needed, the size (small, medium, large) and a rough effort (person-hours)
+   - Keep in the table every finished task that `estimate` shows as reopened (`reopens`). If you judge that, under some assumption, it does not need rework, still report the `estimate` judgment unchanged: put your own judgment in the review column and the assumption in the reason column
 4. Before making the table, confirm the assumptions of the estimate with the user
    - Assumptions are things that affect the estimate but are not written as decided in either the request or the documents. For example, which system or vendor to use, or how much is in scope this time
    - What the documents show to be possible ("the service we use also has that feature" and so on) is not "what has been decided". Show it as an assumption and get confirmation
