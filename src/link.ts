@@ -663,7 +663,13 @@ function planReviewed(
         error: `${path}: its title, dependency keys or sources changed after its latest record or request; give --meaning-changed if that is part of this review (adaptrace link changes a dependency with a review request)`,
       };
     }
-    if (sides === null && latestRecords(fm).length > 0) {
+    // Never recorded: a review of no recorded content would date it.
+    if (latestRecords(fm).length === 0) {
+      return {
+        error: `${path} has no record of its content (generated); give --meaning-changed to record it with generated, or record it with adaptrace stamp first`,
+      };
+    }
+    if (sides === null) {
       const unsure = new Set<string>();
       const found = driftIssues(bundle, [doc], unsure);
       const changed = found.some((i) => i.code === "stale-generated");
@@ -674,7 +680,7 @@ function planReviewed(
         git(bundle.root, ["rev-parse", "--verify", "-q", "HEAD"]) !== null;
       if (!confirmed) {
         return {
-          error: `${path}: its records have no hash, and ${changed ? "git finds its content changed after its latest record" : "git cannot confirm that its content did not change"}, so whether only the wording changed cannot be told; give --meaning-changed if the meaning changed, or record a wording fix with adaptrace stamp --verified first`,
+          error: `${path}: its latest record or a review request has no hash this version reads, and ${changed ? "git finds its content changed after its latest record" : "git cannot confirm that its content did not change"}, so whether only the wording changed cannot be told; give --meaning-changed if the meaning changed, or record a wording fix with adaptrace stamp --verified first`,
         };
       }
     }

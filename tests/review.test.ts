@@ -389,3 +389,18 @@ test("an empty review_requested goes with the review", async () => {
   expect((await review(dir)).code).toBe(0);
   expect("review_requested" in (await fm(dir))).toBe(false);
 });
+
+test("a document never recorded needs --meaning-changed", async () => {
+  const dir = await bundle(false);
+  const p = join(dir, TASK);
+  await writeFile(
+    p,
+    (await readFile(p, "utf8")).replace(/^generated: .*\n/m, ""),
+  );
+  const r = await review(dir);
+  expect(r.code).toBe(2);
+  expect(r.err).toContain("has no record of its content");
+  const m = await review(dir, "--meaning-changed", "--format", "json");
+  expect(m.code).toBe(0);
+  expect(JSON.parse(m.out).record).toBe("generated");
+});

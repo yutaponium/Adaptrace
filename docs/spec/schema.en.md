@@ -437,7 +437,8 @@ adaptrace review tasks/sender.md --files --by human:sato                        
   - An entry to remove that `stale` cannot read, and removing only some requests with `--because` while there is a request without a hash. These are as for `settle`
   - `--meaning-changed` for a document whose content matches the hash of its latest record or of a request
   - Without `--meaning-changed`, a document whose title, dependency keys or `sources` changed after its latest record and every request. Such a change is a change of meaning; dependencies are changed with `link`
-  - Without `--meaning-changed`, a document whose records have no hash, unless git confirms that its content did not change: git finds a change, or cannot tell (outside git, or a shallow clone, for example). Git cannot tell every part that changed. For a wording fix, record it with `stamp --verified` first
+  - Without `--meaning-changed`, a document with no record (`generated`, `verified`): its content was never recorded
+  - Without `--meaning-changed`, a document whose latest record or a review request has no hash this version reads, unless git confirms that its content did not change: git finds a change, or cannot tell (outside git, or a shallow clone, for example). Git cannot tell every part that changed. For a wording fix, record it with `stamp --verified` first
   - `--files` for a document whose `resource` and `sources` name no local file, or name a file that cannot be read
 - By default it only shows the diff; `--write` writes it. `--at` follows the rules of `stamp`
 - `--format json`: the same fields as `settle`, plus `recorded` (the keys recorded with `--files`: `resource_sha256`, `sources`)
