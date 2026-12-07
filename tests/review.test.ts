@@ -304,6 +304,45 @@ test("without a hash, a change git sees is not taken as a wording fix", async ()
   );
   const r = await review(dir);
   expect(r.code).toBe(2);
-  expect(r.err).toContain("no hash to tell which part");
+  expect(r.err).toContain("its title, dependency keys or sources changed");
   expect((await review(dir, "--meaning-changed")).code).toBe(0);
+});
+
+test("without a hash, a body changed by hand (git tells) is a wording fix", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-review-git-"));
+  dirs.push(dir);
+  await cp("tests/fixtures/supersede", dir, { recursive: true });
+  const git = (...args: string[]) => {
+    const r = Bun.spawnSync(["git", "-C", dir, ...args], {
+      env: {
+        ...process.env,
+        GIT_AUTHOR_NAME: "t",
+        GIT_AUTHOR_EMAIL: "t@example.com",
+        GIT_COMMITTER_NAME: "t",
+        GIT_COMMITTER_EMAIL: "t@example.com",
+      },
+    });
+    if (r.exitCode !== 0) throw new Error(r.stderr.toString());
+  };
+  git("init", "-q");
+  git("add", "-A");
+  git("commit", "-qm", "init");
+  await editBody(dir);
+  const r = await review(dir, "--format", "json");
+  expect(r.code).toBe(0);
+  expect(JSON.parse(r.out).record).toBe("verified");
+});
+
+test("an empty review_requested goes with the review", async () => {
+  const dir = await bundle(false);
+  const p = join(dir, TASK);
+  await writeFile(
+    p,
+    (await readFile(p, "utf8")).replace(
+      "state: to_do",
+      "state: to_do\nreview_requested: []",
+    ),
+  );
+  expect((await review(dir)).code).toBe(0);
+  expect("review_requested" in (await fm(dir))).toBe(false);
 });

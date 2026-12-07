@@ -652,23 +652,26 @@ function planReviewed(
   }
   // review records a hand edit as reviewed only for the body: a change of
   // the title, a dependency key or sources is a change of meaning (link
-  // for a dependency), so it is not recorded as a wording fix. When the
-  // hashes cannot tell the sides (no hash, or a request written without
-  // one), git tells whether the content changed, not where.
+  // for a dependency), so it is not recorded as a wording fix. The hashes
+  // tell the sides; without them, git tells the parts that changed.
   if (!settle && !options.changed) {
+    const frontmatterChanged = {
+      error: `${path}: its title, dependency keys or sources changed after its latest record or request; give --meaning-changed if that is part of this review (adaptrace link changes a dependency with a review request)`,
+    };
     const sides = hashDrift(doc);
-    if (sides?.includes("frontmatter")) {
-      return {
-        error: `${path}: its title, dependency keys or sources changed after its latest record or request; give --meaning-changed if that is part of this review (adaptrace link changes a dependency with a review request)`,
-      };
-    }
-    if (
-      sides === null &&
-      driftIssues(bundle, [doc]).some((i) => i.code === "stale-generated")
-    ) {
-      return {
-        error: `${path}: its content changed after its latest record, and its records have no hash to tell which part; give --meaning-changed if the meaning changed, or record a wording fix with adaptrace stamp --verified first`,
-      };
+    if (sides?.includes("frontmatter")) return frontmatterChanged;
+    if (sides === null) {
+      const parts = new Map<string, string[]>();
+      const changed = driftIssues(bundle, [doc], undefined, parts).some(
+        (i) => i.code === "stale-generated",
+      );
+      const found = parts.get(path);
+      if (changed && found === undefined) {
+        return {
+          error: `${path}: its content changed after its latest record, and neither its hashes nor git tell which part; give --meaning-changed if the meaning changed, or record a wording fix with adaptrace stamp --verified first`,
+        };
+      }
+      if (found?.some((p) => p !== "body")) return frontmatterChanged;
     }
   }
   // --changed is for a body changed in the review: a content that is still
@@ -719,11 +722,13 @@ function planReviewed(
       : kept.length > 0
         ? { review_requested: kept }
         : null;
+  // An empty list goes too: no request is left.
+  const emptyList = entries.length === 0 && Array.isArray(list);
   const edited =
     entries.length === 0
-      ? Object.keys(files).length === 0
+      ? Object.keys(files).length === 0 && !emptyList
         ? before
-        : edit(before, files)
+        : edit(before, files, emptyList ? ["review_requested"] : [])
       : edit(
           before,
           { ...files, ...(requests ?? {}) },
