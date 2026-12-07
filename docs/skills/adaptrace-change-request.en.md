@@ -207,7 +207,7 @@ Do not run `estimate` for a change request without starting documents (`changes`
    - Whether a review is needed (needed, probably needed, probably not needed), and why
    - If needed, the size (small, medium, large) and a rough effort (person-hours)
    - Keep in the table every finished task that `estimate` shows as reopened (`reopens`). In the reason column, write that `estimate` judged it reopened
-     - Even when you judge that it needs no rework, report the `estimate` judgment unchanged. Put your own judgment in the review column. Put its grounds in the reason column
+     - Even when you judge that it needs no rework, report the `estimate` judgment unchanged. Put your own judgment in the review column. Put its grounds in the reason column. Write 0 person-hours as the effort
      - When whether it needs rework depends on an assumption not yet decided, write it, like the other documents, as a place where the effort changes with the assumption
 4. Before making the table, confirm the assumptions of the estimate with the user
    - Assumptions are things that affect the estimate but are not written as decided in either the request or the documents. For example, which system or vendor to use, or how much is in scope this time
