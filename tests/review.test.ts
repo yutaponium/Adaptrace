@@ -121,7 +121,7 @@ test("review records a document with no request, as stamp --verified does", asyn
   const json = JSON.parse(r.out);
   expect(json.record).toBe("verified");
   expect(json.settled).toEqual([]);
-  expect(json.files).toEqual([]);
+  expect(json.recorded).toEqual([]);
   // --because names a request, and there is none.
   const none = await review(dir, "--because", "/decisions/sns.md");
   expect(none.code).toBe(2);
@@ -190,11 +190,11 @@ test("--files records the SHA-256 of the files the document names", async () => 
   expect(await staleKinds(dir)).toContain("resource-unrecorded");
   // Without --files, the files stay as they were.
   const plain = await review(dir, "--format", "json");
-  expect(JSON.parse(plain.out).files).toEqual([]);
+  expect(JSON.parse(plain.out).recorded).toEqual([]);
   expect(await staleKinds(dir)).toContain("resource-unrecorded");
   const r = await review(dir, "--files", "--format", "json");
   expect(r.code).toBe(0);
-  expect(JSON.parse(r.out).files).toEqual(["resource_sha256"]);
+  expect(JSON.parse(r.out).recorded).toEqual(["resource_sha256"]);
   expect(await staleKinds(dir)).toEqual([]);
   expect(await errorsOf(dir)).toEqual([]);
   // A document that names no local file.
@@ -207,6 +207,11 @@ test("--files records the SHA-256 of the files the document names", async () => 
   ]);
   expect(other.code).toBe(2);
   expect(other.err).toContain("names no local file");
+  // A file it names that cannot be read.
+  await rm(join(dir, "spec.txt"));
+  const gone = await review(dir, "--files");
+  expect(gone.code).toBe(2);
+  expect(gone.err).toContain("../spec.txt cannot be read");
 });
 
 test("a dependency whose document is gone does not stop a wording fix", async () => {
@@ -216,4 +221,20 @@ test("a dependency whose document is gone does not stop a wording fix", async ()
   const r = await review(dir);
   expect(r.code).toBe(0);
   expect((await fm(dir)).review_requested).toBeUndefined();
+});
+
+test("a title or dependency changed by hand is not recorded as a wording fix", async () => {
+  const dir = await bundle(false);
+  const p = join(dir, TASK);
+  await writeFile(
+    p,
+    (await readFile(p, "utf8")).replace(
+      "title: Set up the mail server",
+      "title: Set up the SNS topic",
+    ),
+  );
+  const r = await review(dir);
+  expect(r.code).toBe(2);
+  expect(r.err).toContain("give --meaning-changed");
+  expect((await review(dir, "--meaning-changed")).code).toBe(0);
 });

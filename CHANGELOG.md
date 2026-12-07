@@ -6,7 +6,7 @@
 
 ### Added
 
-- `adaptrace review <文書>` とMCPの `propose_review` を追加した（ADR-077）。見直しを記録する。利用者は、見直しで本文の意味が変わったか（`--meaning-changed`）、済ませる依頼（`--because`）、ファイルも見直したか（`--files`）だけを指定し、`verified` と `generated` のどちらを書くかと、どの依頼を外すかは、文書の状態から決める。`settle` と違い、下書きの文書、依頼のない文書、手で言い回しを修正した文書も記録する
+- `adaptrace review <文書>` とMCPの `propose_review` を追加した（ADR-077）。見直しを記録する。利用者は、見直しで本文の意味が変わったか（`--meaning-changed`）、済ませる依頼（`--because`）、ファイルも見直したか（`--files`）だけを指定し、`verified` と `generated` のどちらを書くかと、どの依頼を外すかは、文書の状態から決める。`settle` と違い、`status: draft` の文書、依頼のない文書、手で本文の言い回しを修正した文書も記録する
 - MCPに、`propose_link`、`propose_settle`、`propose_stamp`、`propose_supersede` を追加した（ADR-076）。CLIの `link`、`settle`、`stamp`、`supersede` と同じ処理で案を作り、ファイルには書き込まない。シェルを使えないクライアントでも、依存関係の変更を見直しの依頼として記録し、判断を置き換えられる
 
 ### Changed

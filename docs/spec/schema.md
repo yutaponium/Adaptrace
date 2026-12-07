@@ -430,7 +430,7 @@ adaptrace review tasks/sender.md --files --by human:sato                        
 | 文書の状態 | `--meaning-changed` なし | `--meaning-changed` あり |
 | --- | --- | --- |
 | 最新の記録と依頼の後に変更がない | `verified` | 使い方の誤り |
-| 最新の記録の後に変更がある（`stale-generated`） | `verified`（今のハッシュ） | `generated` |
+| 最新の記録の後に本文の変更がある（`stale-generated`） | `verified`（今のハッシュ） | `generated` |
 
 - 見直しの依頼は、同じ書き込みで外します。`--because` を指定すると、`because` がその文書の項目だけを外します。指定がなければ、すべての項目を外します。依頼がない文書も記録します
 - `--files` を指定すると、`resource` と `sources` のファイルの今のSHA-256を、`resource_sha256` と `sources[].sha256` に記録します。指定がなければ記録しません。`stale` は、ファイルの変更を示し続けます
@@ -443,11 +443,12 @@ adaptrace review tasks/sender.md --files --by human:sato                        
   - `review_requested` がリストでない文書と、`validate` のエラーがある文書。ただし、`settle` と同じく、存在しない依存先（`dependency-target`）は除きます
   - 外す項目に、`stale` が読めない項目がある場合と、ハッシュのない依頼がある文書で `--because` を指定して一部だけを外す場合。`settle` と同じです
   - `--meaning-changed` で、内容が最新の記録か、どれかの依頼のハッシュと同じ文書
-  - `--files` で、`resource` と `sources` がローカルのファイルを指していない文書
+  - `--meaning-changed` がなく、最新の記録とどの依頼の後にも、タイトル、依存関係のキー、`sources` が変わっている文書。これらの変更は、意味の変更として扱います。依存関係は `link` で変えます
+  - `--files` で、`resource` と `sources` がローカルのファイルを指していない文書と、指しているファイルが読めない文書
 - 既定では差分を示すだけです。`--write` を付けると書き込みます。`--at` の決まりは `stamp` と同じです
-- `--format json`：`settle` と同じ項目に、`files`（記録したキー。`resource_sha256`、`sources`）を加えて返します
+- `--format json`：`settle` と同じ項目に、`recorded`（`--files` で記録したキー。`resource_sha256`、`sources`）を加えて返します
 - 終了コードは `stamp` と同じです
-- MCPの `propose_review` は、同じ処理で案を作ります。`body` で、見直しでの本文の修正を渡せます
+- MCPの `propose_review` は、同じ処理で案を作ります。`body` で、見直しでの本文の修正を渡せます。空の本文は断ります
 
 ## 影響分析（`adaptrace impact <文書>`）
 
@@ -1024,7 +1025,7 @@ stdioのMCPサーバーとして起動します（[ADR-012](../../.adaptrace/dec
 
 `propose_link`、`propose_settle`、`propose_review`、`propose_stamp`、`propose_supersede` は、CLIの同じ名前のコマンドと同じ処理で案を作ります。日時は今です。複数の文書を変えることがあるので、次を返します。
 
-- CLIの `--format json` と同じ内容：`propose_link` と `propose_settle` は `link`・`settle` の、`propose_stamp` は `stamp` の、`propose_supersede` は `supersede` の出力。何も書き込まないので、`written` は `false`（`stamp` と `supersede` では各 `changes[].written`）、`writeError` は `null` です。`supersede` の `changes[].notInherited` のように、引き継がなかったものと理由も含みます
+- CLIの `--format json` と同じ内容：`propose_link`、`propose_settle`、`propose_review` は `link`・`settle`・`review` の、`propose_stamp` は `stamp` の、`propose_supersede` は `supersede` の出力。何も書き込まないので、`written` は `false`（`stamp` と `supersede` では各 `changes[].written`）、`writeError` は `null` です。`supersede` の `changes[].notInherited` のように、引き継がなかったものと理由も含みます
 - `files`：変える文書ごとの `path`、`content`（変更後の全文）、`issues`（変更後の文書で見つかる問題）
 - `resolvedIssues`：その変更でバンドル全体から消える問題
 

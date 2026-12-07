@@ -408,7 +408,7 @@ export function linkChangeToJson(result: LinkChangeResult) {
     ...("added" in c
       ? { added: c.added, removed: c.removed, dropped: c.dropped }
       : { settled: c.settled, kept: c.kept }),
-    ...("files" in c ? { files: c.files } : {}),
+    ...("recorded" in c ? { recorded: c.recorded } : {}),
     written: result.written,
     diff: result.diff,
     newIssues: result.newIssues,

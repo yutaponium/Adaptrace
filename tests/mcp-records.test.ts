@@ -321,6 +321,13 @@ test("propose_review proposes what review writes, with a body fixed in the revie
   });
   expect(nothing.isError).toBe(true);
   expect(nothing.text).toContain("leave out meaningChanged: true");
+  const empty = await mcp.call("propose_review", {
+    path: "tasks/setup.md",
+    body: "  ",
+    by: "human:sato",
+  });
+  expect(empty.isError).toBe(true);
+  expect(empty.text).toContain("an empty body");
   await mcp.close();
 });
 

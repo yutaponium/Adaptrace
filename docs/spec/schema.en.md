@@ -423,7 +423,7 @@ adaptrace review tasks/sender.md --files --by human:sato                        
 | The document | Without `--meaning-changed` | With `--meaning-changed` |
 | --- | --- | --- |
 | No change after its latest record and requests | `verified` | A usage error |
-| Changed after its latest record (`stale-generated`) | `verified` (the current hash) | `generated` |
+| Its body changed after its latest record (`stale-generated`) | `verified` (the current hash) | `generated` |
 
 - The review requests are removed in the same write. With `--because`, only the entries whose `because` is that document are removed; without it, all are. A document with no request is recorded too
 - With `--files`, the current SHA-256 of the files in `resource` and `sources` is recorded in `resource_sha256` and `sources[].sha256`. Without it, they are not recorded, and `stale` keeps showing the changed files
@@ -436,11 +436,12 @@ adaptrace review tasks/sender.md --files --by human:sato                        
   - A document whose `review_requested` is not a list, or that has `validate` errors. As with `settle`, a dependency on a document that does not exist (`dependency-target`) is allowed
   - An entry to remove that `stale` cannot read, and removing only some requests with `--because` while there is a request without a hash. These are as for `settle`
   - `--meaning-changed` for a document whose content matches the hash of its latest record or of a request
-  - `--files` for a document whose `resource` and `sources` name no local file
+  - Without `--meaning-changed`, a document whose title, dependency keys or `sources` changed after its latest record and every request. Such a change is a change of meaning; dependencies are changed with `link`
+  - `--files` for a document whose `resource` and `sources` name no local file, or name a file that cannot be read
 - By default it only shows the diff; `--write` writes it. `--at` follows the rules of `stamp`
-- `--format json`: the same fields as `settle`, plus `files` (the keys recorded: `resource_sha256`, `sources`)
+- `--format json`: the same fields as `settle`, plus `recorded` (the keys recorded with `--files`: `resource_sha256`, `sources`)
 - The exit code is the same as for `stamp`
-- The MCP `propose_review` makes its draft with the same code. `body` passes a fix of the body made in the review
+- The MCP `propose_review` makes its draft with the same code. `body` passes a fix of the body made in the review; an empty body is refused
 
 ## Impact analysis (`adaptrace impact <document>`)
 
@@ -1017,7 +1018,7 @@ No tool writes to files. Each call reads the bundle from disk again.
 
 `propose_link`, `propose_settle`, `propose_review`, `propose_stamp` and `propose_supersede` make their drafts with the same code as the CLI commands of the same name. The time is now. They may change several documents, so they return the following.
 
-- The same as the CLI's `--format json`: the output of `link` or `settle` for `propose_link` and `propose_settle`, of `stamp` for `propose_stamp`, and of `supersede` for `propose_supersede`. As nothing is written, `written` is `false` (each `changes[].written` for `stamp` and `supersede`) and `writeError` is `null`. It includes what was not taken over and why, such as `changes[].notInherited` of `supersede`
+- The same as the CLI's `--format json`: the output of `link`, `settle` or `review` for `propose_link`, `propose_settle` and `propose_review`, of `stamp` for `propose_stamp`, and of `supersede` for `propose_supersede`. As nothing is written, `written` is `false` (each `changes[].written` for `stamp` and `supersede`) and `writeError` is `null`. It includes what was not taken over and why, such as `changes[].notInherited` of `supersede`
 - `files`: for each document to change, its `path`, `content` (the full text after the change) and `issues` (problems found in the changed document)
 - `resolvedIssues`: problems that the change removes from the whole bundle
 

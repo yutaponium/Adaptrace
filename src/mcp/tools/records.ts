@@ -19,6 +19,7 @@ import {
   planReview,
   planSettle,
 } from "../../link";
+import { withoutFrontmatter } from "../../llm";
 import { linkChangeToJson, stampToJson, supersedeToJson } from "../../output";
 import { proposeFiles } from "../../propose";
 import { planStamp } from "../../stamp";
@@ -411,8 +412,17 @@ export function registerProposeReview(
       const original = planned(() => read(found));
       if (typeof original !== "string") return failed(original.error);
       // The review works on the document as the fix leaves it.
+      // As for propose_update: an empty body would erase the text, and a
+      // frontmatter given with the body is not part of it.
+      if (body !== undefined && withoutFrontmatter(body).trim() === "") {
+        return fail(
+          "an empty body is no fix; leave out body to record the review",
+        );
+      }
       const fixed =
-        body === undefined ? original : editFrontmatter(original, {}, [], body);
+        body === undefined
+          ? original
+          : editFrontmatter(original, {}, [], withoutFrontmatter(body));
       const bundle =
         fixed === original
           ? opened

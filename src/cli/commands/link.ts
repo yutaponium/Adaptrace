@@ -141,8 +141,8 @@ export function formatLinkChange(
       );
     }
     if (c.kept > 0) lines.push(`  kept     ${c.kept} other request(s)`);
-    if ("files" in c) {
-      for (const k of c.files) {
+    if ("recorded" in c) {
+      for (const k of c.recorded) {
         lines.push(`  recorded ${k}: the SHA-256 of the files as they are now`);
       }
     }

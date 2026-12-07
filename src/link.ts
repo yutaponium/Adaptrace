@@ -10,7 +10,7 @@ import { conceptHash, documentHash, recordHash, sameHash } from "./hash";
 import { reviewRequests } from "./history";
 import { resolvePath } from "./links";
 import { proposeFiles } from "./propose";
-import { localResources, recordResources } from "./resource";
+import { fileSha256, localResources, recordResources } from "./resource";
 import { DEPENDENCY_KEY_NAMES, DEPENDENCY_KEYS } from "./schema";
 import { hiddenError, planStamp, recordStamp } from "./stamp";
 import { type Stamp, withModified } from "./stamps";
@@ -66,7 +66,7 @@ export interface SettleChange {
 // A review recorded by planReview: also the keys it set for the files
 // named in resource and sources (resource_sha256, sources).
 export interface ReviewChange extends SettleChange {
-  files: string[];
+  recorded: string[];
 }
 
 // The document an option names, from the bundle root: "/tasks/a.md",
@@ -523,7 +523,7 @@ export function planSettle(
     command: "settle",
   });
   if ("error" in change) return change;
-  const { files: _, ...settled } = change;
+  const { recorded: _, ...settled } = change;
   return settled;
 }
 
@@ -650,6 +650,23 @@ function planReviewed(
       error: `${path}: its content changed after its latest record or request (stale-generated); if the body was fixed in this review and its meaning changed, give --changed; if only the wording changed, record that first with adaptrace stamp --verified, then adaptrace settle`,
     };
   }
+  // review records a hand edit as reviewed only for the body: a change of
+  // the title, a dependency key or sources is a change of meaning (link
+  // for a dependency), so it is not recorded as a wording fix.
+  if (!settle && !options.changed) {
+    const now = conceptHash(doc);
+    const recorded = [...entries, ...latestRecords(doc.frontmatter)]
+      .map(recordHash)
+      .flatMap((r) => (r.kind === "hash" ? [r.hash] : []));
+    if (
+      recorded.length > 0 &&
+      !recorded.some((h) => h.frontmatter === now.frontmatter)
+    ) {
+      return {
+        error: `${path}: its title, dependency keys or sources changed after its latest record or request; give --meaning-changed if that is part of this review (adaptrace link changes a dependency with a review request)`,
+      };
+    }
+  }
   // --changed is for a body changed in the review: a content that is still
   // what a request recorded changed nothing since.
   if (options.changed) {
@@ -678,10 +695,19 @@ function planReviewed(
   // The files named in resource and sources: recorded only when the
   // person reviewed them too (stale keeps them otherwise).
   const files = options.files ? recordResources(bundle, doc) : {};
-  if (options.files && localResources(bundle, doc).length === 0) {
-    return {
-      error: `${path} names no local file in resource or sources; leave out --files`,
-    };
+  if (options.files) {
+    const named = localResources(bundle, doc);
+    if (named.length === 0) {
+      return {
+        error: `${path} names no local file in resource or sources; leave out --files`,
+      };
+    }
+    const unreadable = named.filter((r) => fileSha256(r.file) === null);
+    if (unreadable.length > 0) {
+      return {
+        error: `${path}: ${unreadable.map((r) => r.raw).join(", ")} cannot be read, so its SHA-256 cannot be recorded; fix resource or sources first`,
+      };
+    }
   }
   const requests =
     entries.length === 0
@@ -720,6 +746,6 @@ function planReviewed(
     settled,
     kept: kept.length,
     record: options.changed ? "generated" : "verified",
-    files: Object.keys(files),
+    recorded: Object.keys(files),
   };
 }
