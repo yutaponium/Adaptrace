@@ -202,7 +202,9 @@ export function registerProposeSettle(
         changed: z
           .boolean()
           .optional()
-          .describe("The body was changed in the review"),
+          .describe(
+            "The review changed the meaning of the body: generated, not verified. For a wording fix, record it with propose_stamp (verified: true) first",
+          ),
         by: BY,
         ack: ACK,
       },

@@ -100,7 +100,8 @@ Options:
   --reviewed          link: the person judged that the body still holds under the new
                       dependencies: verified instead of a review request
   --because <doc>     settle: only the requests because of this document (default all)
-  --changed           settle: the body was changed in the review: generated, not verified
+  --changed           settle: the review changed the meaning of the body: generated,
+                      not verified
   --ack <doc>         stamp --verified, link, settle: a dependency that changed after the
                       document, whose change the person reviewed too; without it, a record
                       that would count as a review of such a change is refused

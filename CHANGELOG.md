@@ -10,7 +10,8 @@
 
 ### Changed
 
-- MCPのツールの説明文を、要点と次に使うツールに絞った（ADR-076）。`tools/list` のツールの一覧（`JSON.stringify`）は、23のツールで約20,900文字になった。ツールを追加する前の19のツールでは、約21,800文字だった。`propose_update` と `stale` の説明文では、依存関係の変更に `propose_link`、見直しの依頼に `propose_settle`、見直しの記録に `propose_stamp` を勧める。`resource` と `sources` のファイルに対する見直しは、今までどおり `propose_update` の `review: true` で記録する。`assess_context` の指示と、`stale-generated` などのメッセージも、新しいツールを示すようにした。`settle` が `stale-generated` で断るときのエラーは、`--changed` を意味が変わったときだけに案内し、言い回しだけの修正は先に `adaptrace stamp --verified` で記録するよう案内する。`propose_update` の `review: true` と、依存関係のキーや `review_requested` の変更は、v3.0.0まで今までどおり動く
+- MCPのツールの説明文を短くした（ADR-076）。見直しの記録の手順を案内する `validate`、`stale`、`progress`、`propose_update`、`assess_context` は、今までの文のままにした。`tools/list` のツールの一覧（`JSON.stringify`）は、23のツールで約26,400文字から約24,000文字になった
+- `settle`、`stamp`、`supersede` のメッセージと `--help` で、`--changed` を勧めるのを、見直しで本文の意味が変わったときだけにした。言い回しだけを修正したときは、先に `adaptrace stamp --verified` で記録してから `settle` を実行するよう案内する。`propose_settle` の `changed` の説明も同じにした
 - コマンドが読まないオプションを指定すると、警告を標準エラーに出すようにした（`warning: --write is ignored by health` など）。コマンドはそのまま実行する。v3.0.0で、使い方の誤り（終了コード2）にする予定である。これまでは黙って無視していた
 - 一部のコマンドにしか使えないオプションのエラーの文で、コマンドの並びを `--help` のコマンドの一覧の順にそろえた。`--help` の `--done` と `--type` の説明も、同じ順にした。たとえば `--done is only for coverage, stale, board and estimate` は `--done is only for estimate, stale, board and coverage` に、`--ack is only for stamp, link, settle` は `--ack is only for stamp, link and settle` になった
 - 存在しないコマンドに、余分な引数や、一部のコマンドにしか使えないオプションを付けたときは、先に `unknown command` を示すようにした
