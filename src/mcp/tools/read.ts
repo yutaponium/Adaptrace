@@ -1,7 +1,4 @@
-// MCP server over stdio (ADR-012). Every tool reads the bundle from disk on
-// each call. Tools never write files: the propose_* tools return the new
-// content, a diff and what validate would say, and a person or the agent's
-// own editor applies them (design principle 6 in AGENTS.md).
+// The MCP tools that read the bundle: validate, list_documents, read_document and graph.
 import { readFile } from "node:fs/promises";
 import { posix } from "node:path";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -16,7 +13,7 @@ import { fail, json, READ_ONLY, type ToolContext } from "../shared";
 
 export function registerValidate(
   server: McpServer,
-  { options, open, readConfig }: ToolContext,
+  { open }: ToolContext,
 ): void {
   server.registerTool(
     "validate",
@@ -39,7 +36,7 @@ export function registerValidate(
 
 export function registerListDocuments(
   server: McpServer,
-  { options, open, readConfig }: ToolContext,
+  { open }: ToolContext,
 ): void {
   server.registerTool(
     "list_documents",
@@ -81,7 +78,7 @@ export function registerListDocuments(
 
 export function registerReadDocument(
   server: McpServer,
-  { options, open, readConfig }: ToolContext,
+  { open }: ToolContext,
 ): void {
   server.registerTool(
     "read_document",
@@ -119,10 +116,7 @@ export function registerReadDocument(
   );
 }
 
-export function registerGraph(
-  server: McpServer,
-  { options, open, readConfig }: ToolContext,
-): void {
+export function registerGraph(server: McpServer, { open }: ToolContext): void {
   server.registerTool(
     "graph",
     {

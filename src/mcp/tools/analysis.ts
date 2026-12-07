@@ -1,7 +1,5 @@
-// MCP server over stdio (ADR-012). Every tool reads the bundle from disk on
-// each call. Tools never write files: the propose_* tools return the new
-// content, a diff and what validate would say, and a person or the agent's
-// own editor applies them (design principle 6 in AGENTS.md).
+// The MCP tools that analyze the bundle: impact, progress, conflicts, stale, health,
+// coverage, board and sync_plan.
 import { stat } from "node:fs/promises";
 import { resolve } from "node:path";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -32,10 +30,7 @@ import { resourceStates } from "../../resource";
 
 import { fail, json, READ_ONLY, type ToolContext } from "../shared";
 
-export function registerImpact(
-  server: McpServer,
-  { options, open, readConfig }: ToolContext,
-): void {
+export function registerImpact(server: McpServer, { open }: ToolContext): void {
   server.registerTool(
     "impact",
     {
@@ -60,7 +55,7 @@ export function registerImpact(
 
 export function registerProgress(
   server: McpServer,
-  { options, open, readConfig }: ToolContext,
+  { open }: ToolContext,
 ): void {
   server.registerTool(
     "progress",
@@ -86,7 +81,7 @@ export function registerProgress(
 
 export function registerConflicts(
   server: McpServer,
-  { options, open, readConfig }: ToolContext,
+  { open }: ToolContext,
 ): void {
   server.registerTool(
     "conflicts",
@@ -114,7 +109,7 @@ export function registerConflicts(
 
 export function registerStale(
   server: McpServer,
-  { options, open, readConfig }: ToolContext,
+  { open, readConfig }: ToolContext,
 ): void {
   server.registerTool(
     "stale",
@@ -151,10 +146,7 @@ export function registerStale(
   );
 }
 
-export function registerHealth(
-  server: McpServer,
-  { options, open, readConfig }: ToolContext,
-): void {
+export function registerHealth(server: McpServer, { open }: ToolContext): void {
   server.registerTool(
     "health",
     {
@@ -172,7 +164,7 @@ export function registerHealth(
 
 export function registerCoverage(
   server: McpServer,
-  { options, open, readConfig }: ToolContext,
+  { open, readConfig }: ToolContext,
 ): void {
   server.registerTool(
     "coverage",
@@ -229,7 +221,7 @@ export function registerCoverage(
 
 export function registerBoard(
   server: McpServer,
-  { options, open, readConfig }: ToolContext,
+  { open, readConfig }: ToolContext,
 ): void {
   server.registerTool(
     "board",
@@ -265,7 +257,7 @@ export function registerBoard(
 
 export function registerSyncPlan(
   server: McpServer,
-  { options, open, readConfig }: ToolContext,
+  { options, open }: ToolContext,
 ): void {
   server.registerTool(
     "sync_plan",

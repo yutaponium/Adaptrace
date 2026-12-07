@@ -1,3 +1,4 @@
+// Helpers shared by the tools of the MCP server.
 import type { readBacklogConfig } from "../backlog";
 import type { Bundle } from "../bundle";
 import { parseDocument } from "../frontmatter";

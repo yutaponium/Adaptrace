@@ -1,7 +1,5 @@
-// MCP server over stdio (ADR-012). Every tool reads the bundle from disk on
-// each call. Tools never write files: the propose_* tools return the new
-// content, a diff and what validate would say, and a person or the agent's
-// own editor applies them (design principle 6 in AGENTS.md).
+// The MCP tools that propose a new document or a change. They never write files: they
+// return the new content, a diff and what validate would say (design principle 6).
 import { readFile } from "node:fs/promises";
 import { posix } from "node:path";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -169,7 +167,7 @@ function keptRequests(written: unknown, sent: unknown): unknown[] | null {
 
 export function registerProposeDocument(
   server: McpServer,
-  { options, open, readConfig }: ToolContext,
+  { open }: ToolContext,
 ): void {
   server.registerTool(
     "propose_document",
@@ -225,7 +223,7 @@ export function registerProposeDocument(
 
 export function registerProposeUpdate(
   server: McpServer,
-  { options, open, readConfig }: ToolContext,
+  { open }: ToolContext,
 ): void {
   server.registerTool(
     "propose_update",

@@ -1,3 +1,5 @@
+// The MCP tools that return what an agent needs to judge with its own model
+// (the *_context tools), in place of the CLI's --llm.
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { assessContext } from "../../assess";
@@ -31,7 +33,7 @@ const ESTIMATE_INSTRUCTIONS =
 
 export function registerAssessContext(
   server: McpServer,
-  { options, open, readConfig }: ToolContext,
+  { open }: ToolContext,
 ): void {
   server.registerTool(
     "assess_context",
@@ -75,7 +77,7 @@ export function registerAssessContext(
 
 export function registerExtractContext(
   server: McpServer,
-  { options, open, readConfig }: ToolContext,
+  { open }: ToolContext,
 ): void {
   server.registerTool(
     "extract_context",
@@ -100,7 +102,7 @@ export function registerExtractContext(
 
 export function registerEstimateContext(
   server: McpServer,
-  { options, open, readConfig }: ToolContext,
+  { open, readConfig }: ToolContext,
 ): void {
   server.registerTool(
     "estimate_context",
@@ -164,7 +166,7 @@ export function registerEstimateContext(
 
 export function registerConflictsContext(
   server: McpServer,
-  { options, open, readConfig }: ToolContext,
+  { open }: ToolContext,
 ): void {
   server.registerTool(
     "conflicts_context",
@@ -211,7 +213,7 @@ export function registerConflictsContext(
 
 export function registerMeetingContext(
   server: McpServer,
-  { options, open, readConfig }: ToolContext,
+  { open }: ToolContext,
 ): void {
   server.registerTool(
     "meeting_context",
