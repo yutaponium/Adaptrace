@@ -14,9 +14,9 @@ All data is stored as Markdown files that conform to the [Open Knowledge Format 
 People and AI agents read and write the same information.
 The goal is to know right away which documents to review when something changes.
 
-> **Status: v1.1.0**
+> **Status: v2.0.0**
 > Every command under "Usage" below works. The data format and the commands change according to [Semantic Versioning](https://semver.org/). A change that breaks compatibility raises the major version.
-> The npm package is not published yet.
+> It is not published to npm. Install it from GitHub.
 >
 > The Japanese README is the original. This English version follows it (ADR-003). The specification and the guides have English versions too. The decision records (`.adaptrace/`) and the skills are in Japanese.
 
@@ -68,7 +68,7 @@ The project was formerly named "Accordant". It was renamed before publication be
 ### Document types
 
 | `type` | Content |
-|---|---|
+| --- | --- |
 | `Requirement` | Requirements and customer requests |
 | `Acceptance` | Acceptance criteria and definitions of done |
 | `Decision` | Records of decisions (like ADRs) |
@@ -93,7 +93,7 @@ See [docs/spec/schema.en.md](docs/spec/schema.en.md) for details.
 Dependencies are written as keys in a document's frontmatter. In the table, "the target document" is the document written as the key's value.
 
 | Key | Meaning | How a change travels |
-|---|---|---|
+| --- | --- | --- |
 | `depends_on` | This document depends on the target document | When the target document changes, review this document |
 | `derived_from` | This document was derived from the target document | When the target document changes, review this document |
 | `satisfies` | This document satisfies the target document (a requirement, for example) | When the target document changes, review this document |
@@ -111,7 +111,7 @@ Ordinary Markdown links in the body are treated as references, kept apart from d
 Besides review, `depends_on` and `blocks` also express **the order of work**: which document waits for which. The two keys wait in opposite directions.
 
 | What you write | Who waits |
-|---|---|
+| --- | --- |
 | `depends_on: B` in A | A waits for B. A cannot proceed until B is done |
 | `blocks: B` in A | B waits for A. B cannot proceed until A is done |
 
@@ -179,7 +179,7 @@ This is the layout of a bundle that contains the Task document above. The bundle
 Adaptrace runs on [Bun](https://bun.sh/). Install Bun, then install Adaptrace directly from GitHub. It is not published on npm. Without Bun, use "Download an executable" below.
 
 ```bash
-bun add -g github:yutaponium/Adaptrace#v1.0.0
+bun add -g github:yutaponium/Adaptrace#v2.0.0
 adaptrace --version
 ```
 
@@ -192,19 +192,19 @@ From [Releases](https://github.com/yutaponium/Adaptrace/releases), download the 
 Extracting it creates a folder with the same name. Put the `adaptrace` inside (`adaptrace.exe` on Windows) in a folder on your PATH.
 
 ```bash
-tar -xzf adaptrace-v1.0.0-linux-x64.tar.gz
-sudo mv adaptrace-v1.0.0-linux-x64/adaptrace /usr/local/bin/
+tar -xzf adaptrace-v2.0.0-linux-x64.tar.gz
+sudo mv adaptrace-v2.0.0-linux-x64/adaptrace /usr/local/bin/
 adaptrace --version
 ```
 
-The executables are not signed. On macOS, run `xattr -d com.apple.quarantine adaptrace-v1.0.0-darwin-arm64/adaptrace` before you move it, because a file downloaded with a browser does not open as it is. If Windows shows a warning, choose "More info" and run it.
+The executables are not signed. On macOS, run `xattr -d com.apple.quarantine adaptrace-v2.0.0-darwin-arm64/adaptrace` before you move it, because a file downloaded with a browser does not open as it is. If Windows shows a warning, choose "More info" and run it.
 
 You can also use a clone of the repository. In that case, read `adaptrace` in this README as `bun <your clone>/src/cli.ts`.
 
 ```bash
 git clone https://github.com/yutaponium/Adaptrace.git ~/tools/adaptrace
 cd ~/tools/adaptrace
-git checkout v1.0.0
+git checkout v2.0.0
 bun install
 ```
 
@@ -332,7 +332,7 @@ For every agent, the command to register is `adaptrace mcp .adaptrace`. `.adaptr
 The ways to register below were checked in each agent's official documentation as of November 2026. Adaptrace has been tested only with Claude Code.
 
 | Agent | How to register | Official documentation |
-|---|---|---|
+| --- | --- | --- |
 | Claude Code | `claude mcp add` | [MCP](https://code.claude.com/docs/en/mcp) |
 | OpenAI Codex CLI | `codex mcp add`, or `.codex/config.toml` | [MCP](https://learn.chatgpt.com/docs/extend/mcp?surface=cli) |
 | Gemini CLI | `gemini mcp add` | [MCP servers](https://geminicli.com/docs/tools/mcp-server/) |
@@ -342,7 +342,7 @@ The ways to register below were checked in each agent's official documentation a
 
 ### Claude Code
 
-From the release after v1.1.0, installing the Claude Code plugin (see "Adding the skills" below) also registers the MCP server. Then the following command is not needed. If you already registered it with the following command, remove it with `claude mcp remove adaptrace`, so that the tools are not listed twice.
+From v2.0.0, installing the Claude Code plugin (see "Adding the skills" below) also registers the MCP server. Then the following command is not needed. If you already registered it with the following command, remove it with `claude mcp remove adaptrace`, so that the tools are not listed twice.
 
 ```bash
 claude mcp add adaptrace -- adaptrace mcp .adaptrace
@@ -401,7 +401,7 @@ Write the same JSON as for Antigravity in the project's `.cursor/mcp.json` (or `
 
 ## Adding the skills
 
-Adaptrace has twelve skills that teach an AI agent the steps of a task. `adaptrace-change-decision`, `adaptrace-milestone`, `adaptrace-risk` and `adaptrace-sync` are available from v1.1.0. `adaptrace-record` is available from the next release. The skills follow the open [Agent Skills](https://agentskills.io/) format.
+Adaptrace has twelve skills that teach an AI agent the steps of a task. `adaptrace-change-decision`, `adaptrace-milestone`, `adaptrace-risk` and `adaptrace-sync` are available from v1.1.0. `adaptrace-record` is available from v2.0.0. The skills follow the open [Agent Skills](https://agentskills.io/) format.
 
 > **The skills are tested only with Claude Code.** How they work with other agents has not been checked. The skills also contain instructions that assume Claude Code features (such as a tool that asks questions with choices). The skills are written in Japanese; English reference translations are in [docs/skills/](docs/skills/).
 
@@ -416,7 +416,7 @@ You can install all the released skills together as a Claude Code plugin.
 
 The skill names get the prefix `adaptrace:` (for example `/adaptrace:adaptrace-adopt`).
 
-From the release after v1.1.0, besides the skills, the plugin has the following two ([ADR-060](.adaptrace/decisions/adr-060-plugin-mcp-hook.md)). Both need the `adaptrace` command installed, of the same version as the plugin or newer. With the v1.1.0 CLI, the MCP server fails to start in projects without a bundle, and the hook cannot check.
+From v2.0.0, besides the skills, the plugin has the following two ([ADR-060](.adaptrace/decisions/adr-060-plugin-mcp-hook.md)). Both need the `adaptrace` command installed, of the same version as the plugin or newer. With the v1.1.0 CLI, the MCP server fails to start in projects without a bundle, and the hook cannot check.
 
 - **MCP server**: it uses `.adaptrace/` in the directory where Claude Code started as the bundle. In a project without a bundle, its tools say to make one with `adaptrace init`. To stop it, turn this server off in `/mcp`
 - **Hook**: after a Claude Code tool changes a file in the project's `.adaptrace/`, it runs `adaptrace validate --strict`. When there are problems, it tells Claude Code to fix them. It compares the files before and after the tool, so a write through a shell command is seen too. But a change the user makes in an editor while the tool runs is also reported as Claude Code's, and writes by commands run in the background are not seen. It reads the bundle's files each time a tool that may write files (a shell command or an MCP tool) is called, so a bundle with many documents adds a little time. To stop it, set `"ADAPTRACE_HOOK": "off"` in `env` of the settings (such as `.claude/settings.json`). The details are in [the guide to having AI agents write documents](docs/guide/agents.en.md)
@@ -430,7 +430,7 @@ Without the plugin, you can copy the directories in `skills/` to the project's `
 Copy the `skills/adaptrace-*` directories of a clone to where each agent reads skills. The locations below were checked in the official documentation as of November 2026. Many agents read the shared `.agents/skills/`.
 
 | Agent | Project location | Personal location | Official documentation |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | OpenAI Codex CLI | `.agents/skills/` | `~/.agents/skills/` | [Skills](https://learn.chatgpt.com/docs/build-skills) |
 | Gemini CLI | `.agents/skills/` or `.gemini/skills/` | `~/.agents/skills/` or `~/.gemini/skills/` | [Skills](https://geminicli.com/docs/cli/skills/) |
 | Google Antigravity | `.agents/skills/` | `~/.gemini/config/skills/` | [Skills](https://antigravity.google/docs/skills) |
@@ -449,7 +449,7 @@ Distribution as plugins or extensions for each agent will be considered later.
 Every skill works in a conversation with you. It changes files only after you approve the diff.
 
 | Work | Skill | English reference |
-|---|---|---|
+| --- | --- | --- |
 | Bring existing files into the bundle and add dependencies. How to use it is in [the adoption guide](docs/guide/adoption.en.md#have-claude-code-help-you-bring-in-files) | `adaptrace-adopt` ([skills/adaptrace-adopt/](skills/adaptrace-adopt/SKILL.md)) | [adaptrace-adopt.en.md](docs/skills/adaptrace-adopt.en.md) |
 | Take a request received by e-mail or chat as a change request | `adaptrace-change-request` ([skills/adaptrace-change-request/](skills/adaptrace-change-request/SKILL.md)) | [adaptrace-change-request.en.md](docs/skills/adaptrace-change-request.en.md) |
 | Record the decision to approve, reject or defer change requests, and show the overlapping change requests and the next steps | `adaptrace-change-decision` ([skills/adaptrace-change-decision/](skills/adaptrace-change-decision/SKILL.md)) | [adaptrace-change-decision.en.md](docs/skills/adaptrace-change-decision.en.md) |

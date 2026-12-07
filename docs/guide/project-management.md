@@ -382,7 +382,7 @@ adaptrace new communications/2026-11-27-call --type Communication --title "顧�
 - その型で書いておくべきキー（Communicationなら `occurred_at`、`channel`、`participants`）がなければ、「Recommended keys missing」に示します
 - 依存先が存在しないなどのエラーがあれば、`--write` を付けても作りません
 
-Claude Codeを使っている場合は、skill `adaptrace-record` で、やり取りの記録を対話しながら作れます。電話のメモやメールの文面を渡すと、日時、手段、参加者を確認して記録を作り、そこで決まった作業や判断を、記録を指す文書にします。電話番号などの連絡先は書きません。要件を変える要望は、要件を書き換えず、変更要求として受け付けるよう案内します。このskillは、次の版から使えます。skillの入手方法は、[既存のリポジトリに導入するガイド](adoption.md#claude-codeに取り込みを手伝ってもらう) と同じです。プラグインでインストールした場合は、すべてのskillがそろっています。フォルダをコピーする場合は、コマンドの `adaptrace-adopt` を `adaptrace-record` に置き換えてください。
+Claude Codeを使っている場合は、skill `adaptrace-record` で、やり取りの記録を対話しながら作れます。電話のメモやメールの文面を渡すと、日時、手段、参加者を確認して記録を作り、そこで決まった作業や判断を、記録を指す文書にします。電話番号などの連絡先は書きません。要件を変える要望は、要件を書き換えず、変更要求として受け付けるよう案内します。このskillは、v2.0.0から使えます。skillの入手方法は、[既存のリポジトリに導入するガイド](adoption.md#claude-codeに取り込みを手伝ってもらう) と同じです。プラグインでインストールした場合は、すべてのskillがそろっています。フォルダをコピーする場合は、コマンドの `adaptrace-adopt` を `adaptrace-record` に置き換えてください。
 
 ### LLMに下書きを作らせる
 
@@ -439,7 +439,7 @@ MCPは、AIエージェントが外部のツールを使うための仕組みで
 claude mcp add adaptrace -- bun /path/to/Adaptrace/src/cli.ts mcp .adaptrace
 ```
 
-v1.1.0の次のリリースからは、Claude CodeでAdaptraceのプラグインを使うと、MCPサーバーも登録されます。このコマンドは要りません。両方で登録すると、ツールが二重になります（[README](../../README.md#skillの追加)）。
+v2.0.0からは、Claude CodeでAdaptraceのプラグインを使うと、MCPサーバーも登録されます。このコマンドは要りません。両方で登録すると、ツールが二重になります（[README](../../README.md#skillの追加)）。
 
 たとえば、次のように頼めます。
 

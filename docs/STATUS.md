@@ -2,7 +2,7 @@
 
 最新の状況と、次にやること。`AGENTS.md` と食い違う場合はこのファイルを優先する。
 
-最終更新：2026-12-05
+最終更新：2026-12-08
 
 ## 今の状況
 
@@ -27,6 +27,7 @@
 - リスクの見直しを支援するskill `adaptrace-risk` を追加した。1件ずつ扱いを利用者と決め、`verified` と `stale_after` に記録する（2026-11-26、ADR-043）
 - `sync --resolve <タスク>=<側>` で、Backlog.mdとの衝突をタスクごとにそろえられるようにした（2026-11-26）。Backlog.mdとの同期を支援するskill `adaptrace-sync` を追加した。衝突などの扱いを利用者と決めてから書き込む（2026-11-26、ADR-045）。Backlog.mdでアーカイブされたタスクを、`sync` が `archived` として知らせ、問題として扱わないようにした（2026-11-26、ADR-046）
 - v1.1.0をリリースした。skill 4つ（`adaptrace-change-decision`、`adaptrace-milestone`、`adaptrace-risk`、`adaptrace-sync`）と、`coverage` を加えた（2026-11-26）
+- v2.0.0をリリースした。`meeting --write` の互換性のない変更（ADR-056）があるので、メジャーバージョンを上げる。gitの検査はv3.0.0で削除する。npmには公開しない（2026-12-08、ADR-075）
 - 記録の新規作成の支援を始めた。`validate` が、依存関係のキーと型の書き間違いを、既知の名前を示して警告するようにした（`key-spelling`、`type-spelling` の拡張。2026-11-28、ADR-047）。会議以外のやり取りを記録する型 `Communication` と、キー `occurred_at`、`channel`、`participants` を追加した（2026-11-28、ADR-048）。型ごとの推奨キーを決め、`propose_document` が新しい文書にないキーを知らせるようにした。`validate` は調べない（2026-11-28、ADR-049）。新しい文書を作るCLIの `new` を追加した。`propose_document` と同じ処理で作り、エラーがあれば書き込まない（2026-11-28、ADR-050）。やり取りを記録するskill `adaptrace-record` を追加した（2026-11-29、ADR-051）。`adaptrace-minutes` が、議事録の `Meeting` に日時と出席者を書くようにした。会議の前に作る下書きには書かない（2026-11-29、ADR-052）
 - 判断の置き換えを簡単にしている。CLIの `supersede` が、古い判断を指していた文書を新しい判断に機械的に付け替え、古い判断を `deprecated` にする。要らなくなった作業は、見直しの中で中止する（2026-11-30、ADR-053）。skill `adaptrace-supersede` と `adaptrace-minutes` がこれを使い、作業の中止を `status: deprecated` にそろえた（2026-11-30、ADR-054）
 - エージェントが `adaptrace new` や `propose_document` を使わずに文書を直接書く場合に備えた。ガイド `docs/guide/agents.md` に、`AGENTS.md` の文例、ハーネスごとのhookの設定例、pre-commitとCIの例を置いた。`validate --strict` で、推奨キーの不足も警告し、警告があれば失敗にする（2026-11-30、ADR-057）。判断と要件の根拠に、RFPや提案書を指す `sources` も認め、根拠がないことは `derived_from: null` で示すようにした（2026-11-30、ADR-058）。`validate --strict` は、`occurred_at` の不足では失敗しない（2026-11-30、ADR-059）。根拠のなかった古いADR 13件に、`sources` か `derived_from` を書いた（2026-11-30、ADR-061）。Claude Codeのプラグインに、MCPサーバーと、`.adaptrace/` に書いた後に検証するhookを含めた。`adaptrace mcp` は、バンドルがなくても起動する（2026-11-30、ADR-060）
@@ -70,11 +71,11 @@
   - `adaptrace-change-request`：Backlog.mdの箇条が当てはまらない条件の書き方が、`adaptrace-minutes` と `adaptrace-adopt` と違う。空白だけの値と、文字列でない値の扱いが書かれていない（レビューで見つかった）
 - [x] ADR-065のskillの追従。CLIは実装した（2026-12-01）。`supersede` が付け替えた文書に `review_requested` を書き、`stale` と `validate` が読む。`supersede` の出力から `newer` を削除した。依頼の追加は、更新漏れの検出で記録として数えない（ADR-066）。ADR-063の日時の記録で依存関係のキーの変更を数えるときは、依頼を追加した変更では、依存関係のキーを変えていても数えない。skillは、ADR-067とあわせて追従させた（2026-12-02）
 - [x] ADR-067のskillの追従。CLIは実装した（2026-12-02）。見直しの依頼は、項目があれば見直していないとし、見直した人が削除して済ませる。日時では済んだとみなさない。`supersede` の日時の調整と関連する誤り、`migrate-dates` の `pendingReview` を削除した。依頼を削除する手段は、新しい機能を加えず、MCPの `propose_update` で、`review: true` と一緒に、または内容の変更と一緒に、`review_requested` の `set` と `unset` を受け付けることにした（ADR-067で実装のときに決めるとした点）。skillも追従させた（2026-12-02）。`adaptrace-supersede` は、付け替えた文書に依頼が付くと伝え、「そのまま」にした文書では、この置き換えの依頼の項目を削除して `verified` を書く。`adaptrace-review` は、`stale` の `review-requested` を見直しのきっかけにし、判断した依頼の項目を削除する。`adaptrace-minutes`、`adaptrace-weekly`、`adaptrace-risk`、`adaptrace-milestone`、`adaptrace-change-request` も、依頼を報告し、理由の区分に加えた
-- [ ] ADR-064とADR-070の実装。ハッシュは、フロントマター側と本文側の2つにする。見直しの依頼にも記録し、ハッシュのある文書では付け替えの推測を使わない。記録を更新するコマンドは `stamp` とする（2026-12-03、ADR-070）。gitの検査は次のメジャーバージョンで削除する。skillの追従は、この実装の後に1回で行う。CLIとMCPは実装した（2026-12-03）。`generated` か `verified` を書く機能が `sha256` を書き、`stale-generated` は最新の記録にハッシュがあればハッシュで調べる。`stamp`（`--verified`、`--backfill`）を追加した。`migrate-dates` はハッシュを書かず、移行の後に `stamp --backfill` を案内する。このリポジトリのバンドルにも `stamp --backfill` でハッシュを追加した。skillの追従は、記録の書き方をskillの文章で決める方法ではレビューが収束しなかったので、先にCLIに `link` と `settle` を追加する（2026-12-04、ADR-072）。CLIとMCPは実装した（2026-12-04）。skillも追従させた（2026-12-04、ADR-071）。skillは、`generated` と `verified` を `stamp` で書き、依存関係を `link` で変え、見直しの依頼を `settle` で済ませる
+- [x] ADR-064とADR-070の実装。ハッシュは、フロントマター側と本文側の2つにする。見直しの依頼にも記録し、ハッシュのある文書では付け替えの推測を使わない。記録を更新するコマンドは `stamp` とする（2026-12-03、ADR-070）。gitの検査の削除は、下の別の項目にした。skillの追従は、この実装の後に1回で行う。CLIとMCPは実装した（2026-12-03）。`generated` か `verified` を書く機能が `sha256` を書き、`stale-generated` は最新の記録にハッシュがあればハッシュで調べる。`stamp`（`--verified`、`--backfill`）を追加した。`migrate-dates` はハッシュを書かず、移行の後に `stamp --backfill` を案内する。このリポジトリのバンドルにも `stamp --backfill` でハッシュを追加した。skillの追従は、記録の書き方をskillの文章で決める方法ではレビューが収束しなかったので、先にCLIに `link` と `settle` を追加する（2026-12-04、ADR-072）。CLIとMCPは実装した（2026-12-04）。skillも追従させた（2026-12-04、ADR-071）。skillは、`generated` と `verified` を `stamp` で書き、依存関係を `link` で変え、見直しの依頼を `settle` で済ませる
+- [ ] gitの検査と付け替えの推測を削除する（ADR-064、ADR-070）。v3.0.0で行う（ADR-075）。削除した後は、`sha256` のない文書を「調べていない」と示す
 
 ## 未確定事項
 
 推測で埋めず、確認を取ること。
 
 - `state` の値の一覧（型ごとに決めるか、共通にするか）。完了の値の既定（`done`、`closed`、`implemented`）だけはADR-063で決めた。Backlog.mdと変換するTaskは、Backlog.mdの `statuses` を小文字にした値（`to_do`、`in_progress`、`done` など）になる
-- npmへの公開の有無とパッケージ名

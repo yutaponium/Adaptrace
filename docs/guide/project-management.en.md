@@ -384,7 +384,7 @@ adaptrace new communications/2026-11-27-call --type Communication --title "Phone
 - Keys that its type should have (`occurred_at`, `channel` and `participants` for a Communication) are listed under "Recommended keys missing" when absent
 - If it has errors, such as a dependency that does not exist, it is not created even with `--write`
 
-If you use Claude Code, the skill `adaptrace-record` lets you create the record in a conversation. Give it notes on a call or the text of an email, and it confirms the date, the channel and the participants, creates the record, and turns the work and decisions settled there into documents that point to the record. It does not write contact details such as phone numbers. For a request that changes a requirement, it does not rewrite the requirement and guides you to take it as a change request. This skill is available from the next release. You get the skill the same way as in [the guide to adopting Adaptrace in an existing repository](adoption.en.md#have-claude-code-help-you-bring-in-files). If you installed the plugin, you already have all the skills. If you copy the folder, replace `adaptrace-adopt` in the command with `adaptrace-record`.
+If you use Claude Code, the skill `adaptrace-record` lets you create the record in a conversation. Give it notes on a call or the text of an email, and it confirms the date, the channel and the participants, creates the record, and turns the work and decisions settled there into documents that point to the record. It does not write contact details such as phone numbers. For a request that changes a requirement, it does not rewrite the requirement and guides you to take it as a change request. This skill is available from v2.0.0. You get the skill the same way as in [the guide to adopting Adaptrace in an existing repository](adoption.en.md#have-claude-code-help-you-bring-in-files). If you installed the plugin, you already have all the skills. If you copy the folder, replace `adaptrace-adopt` in the command with `adaptrace-record`.
 
 ### Let an LLM write drafts
 
@@ -441,7 +441,7 @@ MCP is a mechanism that lets AI agents use external tools.
 claude mcp add adaptrace -- bun /path/to/Adaptrace/src/cli.ts mcp .adaptrace
 ```
 
-From the release after v1.1.0, the Adaptrace plugin for Claude Code registers the MCP server too, so this command is not needed. Registering both lists the tools twice ([README](../../README.en.md#adding-the-skills)).
+From v2.0.0, the Adaptrace plugin for Claude Code registers the MCP server too, so this command is not needed. Registering both lists the tools twice ([README](../../README.en.md#adding-the-skills)).
 
 For example, you can ask:
 

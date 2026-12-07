@@ -15,9 +15,9 @@ Adaptraceは、プロジェクトの要件・意思決定・タスク・リス�
 人とAIエージェントが、同じ情報を読み書きできます。
 何かが変わったときに、どの文書を見直せばよいかをすぐに把握できることを目指しています。
 
-> **ステータス：v1.1.0**
+> **ステータス：v2.0.0**
 > 下の「使い方」にあるコマンドは、すべて使えます。データの形式とコマンドは、[Semantic Versioning](https://semver.org/lang/ja/) に従って変えます。互換性を崩すときは、メジャーバージョンを上げます。
-> npmのパッケージは、まだ公開していません。
+> npmには公開していません。GitHubからインストールします。
 
 ---
 
@@ -67,7 +67,7 @@ Adaptraceは、柔軟な意思決定（要望・合意・判断）と、硬い�
 ### 文書の型
 
 | `type` | 内容 |
-|---|---|
+| --- | --- |
 | `Requirement` | 要件・顧客の要望 |
 | `Acceptance` | 受け入れ基準・成果の定義 |
 | `Decision` | 意思決定の記録（ADRに相当） |
@@ -92,7 +92,7 @@ ADRは、設計上の意思決定を記録する文書の形式です。
 依存関係は、文書のフロントマターにキーで書きます。表の「依存先の文書」は、キーの値に書いた文書です。
 
 | キー | 意味 | 影響の向き |
-|---|---|---|
+| --- | --- | --- |
 | `depends_on` | この文書は依存先の文書に依存している | 依存先の文書が変わったら、この文書を見直す |
 | `derived_from` | この文書は依存先の文書から導かれた | 依存先の文書が変わったら、この文書を見直す |
 | `satisfies` | この文書は依存先の文書（要件など）を満たす | 依存先の文書が変わったら、この文書を見直す |
@@ -109,7 +109,7 @@ ADRは、設計上の意思決定を記録する文書の形式です。
 `depends_on` と `blocks` は、見直しの関係に加えて、**作業の順序**も表します。どの文書がどの文書を待つか、という関係です。待つ向きは、2つのキーで逆になります。
 
 | 書き方 | 待つのは |
-|---|---|
+| --- | --- |
 | Aに `depends_on: B` と書く | AがBを待つ。Bが終わるまで、Aは進めない |
 | Aに `blocks: B` と書く | BがAを待つ。Aが終わるまで、Bは進めない |
 
@@ -177,7 +177,7 @@ depends_on:
 Adaptraceは、[Bun](https://bun.sh/) で動きます。Bunをインストールしてから、GitHubから直接インストールします。npmには公開していません。Bunのない環境では、下の「実行ファイルをダウンロードする」の方法を使います。
 
 ```bash
-bun add -g github:yutaponium/Adaptrace#v1.0.0
+bun add -g github:yutaponium/Adaptrace#v2.0.0
 adaptrace --version
 ```
 
@@ -190,19 +190,19 @@ adaptrace --version
 展開すると、同じ名前のフォルダができます。中の `adaptrace`（Windowsは `adaptrace.exe`）を、PATHの通ったフォルダに置きます。
 
 ```bash
-tar -xzf adaptrace-v1.0.0-linux-x64.tar.gz
-sudo mv adaptrace-v1.0.0-linux-x64/adaptrace /usr/local/bin/
+tar -xzf adaptrace-v2.0.0-linux-x64.tar.gz
+sudo mv adaptrace-v2.0.0-linux-x64/adaptrace /usr/local/bin/
 adaptrace --version
 ```
 
-実行ファイルには署名がありません。macOSでは、移動する前に `xattr -d com.apple.quarantine adaptrace-v1.0.0-darwin-arm64/adaptrace` を実行します。ブラウザーでダウンロードしたファイルは、そのままでは開けないためです。Windowsで警告が出たときは、「詳細情報」から実行します。
+実行ファイルには署名がありません。macOSでは、移動する前に `xattr -d com.apple.quarantine adaptrace-v2.0.0-darwin-arm64/adaptrace` を実行します。ブラウザーでダウンロードしたファイルは、そのままでは開けないためです。Windowsで警告が出たときは、「詳細情報」から実行します。
 
 リポジトリをcloneして使うこともできます。その場合は、このREADMEの `adaptrace` を `bun <cloneした場所>/src/cli.ts` に読み替えてください。
 
 ```bash
 git clone https://github.com/yutaponium/Adaptrace.git ~/tools/adaptrace
 cd ~/tools/adaptrace
-git checkout v1.0.0
+git checkout v2.0.0
 bun install
 ```
 
@@ -330,7 +330,7 @@ AdaptraceのCLIは、MCPサーバーとしても動きます。MCPは、AIエー
 次の登録の方法は、2026年11月時点の各エージェントの公式ドキュメントで確認したものです。Adaptraceで動作を確認したのは、Claude Codeだけです。
 
 | エージェント | 登録の方法 | 公式ドキュメント |
-|---|---|---|
+| --- | --- | --- |
 | Claude Code | `claude mcp add` | [MCP](https://code.claude.com/docs/en/mcp) |
 | OpenAI Codex CLI | `codex mcp add`、または `.codex/config.toml` | [MCP](https://learn.chatgpt.com/docs/extend/mcp?surface=cli) |
 | Gemini CLI | `gemini mcp add` | [MCP servers](https://geminicli.com/docs/tools/mcp-server/) |
@@ -340,7 +340,7 @@ AdaptraceのCLIは、MCPサーバーとしても動きます。MCPは、AIエー
 
 ### Claude Code
 
-v1.1.0の次のリリースからは、Claude Codeのプラグイン（下の「skillの追加」）をインストールすると、MCPサーバーも登録されます。この場合、次のコマンドは要りません。すでに次のコマンドで登録していた場合は、ツールが二重にならないよう、`claude mcp remove adaptrace` で削除してください。
+v2.0.0からは、Claude Codeのプラグイン（下の「skillの追加」）をインストールすると、MCPサーバーも登録されます。この場合、次のコマンドは要りません。すでに次のコマンドで登録していた場合は、ツールが二重にならないよう、`claude mcp remove adaptrace` で削除してください。
 
 ```bash
 claude mcp add adaptrace -- adaptrace mcp .adaptrace
@@ -399,7 +399,7 @@ copilot mcp add adaptrace -- adaptrace mcp .adaptrace
 
 ## skillの追加
 
-Adaptraceには、作業の手順をAIエージェントに教えるskillが12あります。`adaptrace-change-decision`、`adaptrace-milestone`、`adaptrace-risk`、`adaptrace-sync` は、v1.1.0から使えます。`adaptrace-record` は、次の版から使えます。skillは、オープンな標準「[Agent Skills](https://agentskills.io/)」の形式です。
+Adaptraceには、作業の手順をAIエージェントに教えるskillが12あります。`adaptrace-change-decision`、`adaptrace-milestone`、`adaptrace-risk`、`adaptrace-sync` は、v1.1.0から使えます。`adaptrace-record` は、v2.0.0から使えます。skillは、オープンな標準「[Agent Skills](https://agentskills.io/)」の形式です。
 
 > **skillの試験は、Claude Codeでだけ実行しています。** ほかのエージェントでの動作は、確認していません。skillには、Claude Codeの機能を前提にした指示も含まれます（選択肢で尋ねるツールなど）。
 
@@ -414,7 +414,7 @@ Claude Codeのプラグインとして、リリースしたすべてのskillを�
 
 skillの名前には、`adaptrace:` が付きます（例：`/adaptrace:adaptrace-adopt`）。
 
-v1.1.0の次のリリースから、プラグインには、skillのほかに次の2つが含まれます（[ADR-060](.adaptrace/decisions/adr-060-plugin-mcp-hook.md)）。どちらも、プラグインと同じ版以降の `adaptrace` コマンドをインストールしてあることが前提です。v1.1.0のCLIでは、バンドルのないプロジェクトでMCPサーバーの起動に失敗し、hookの検証もできません。
+v2.0.0から、プラグインには、skillのほかに次の2つが含まれます（[ADR-060](.adaptrace/decisions/adr-060-plugin-mcp-hook.md)）。どちらも、プラグインと同じ版以降の `adaptrace` コマンドをインストールしてあることが前提です。v1.1.0のCLIでは、バンドルのないプロジェクトでMCPサーバーの起動に失敗し、hookの検証もできません。
 
 - **MCPサーバー**：Claude Codeを起動したディレクトリの `.adaptrace/` をバンドルとして使います。バンドルのないプロジェクトでは、ツールを呼ぶと「`adaptrace init` で作る」よう示します。停止するには、`/mcp` でこのサーバーをオフにします
 - **hook**：Claude Codeのツールがプロジェクトの `.adaptrace/` のファイルを変更した後に、`adaptrace validate --strict` を実行します。問題があれば、Claude Codeに伝えて修正させます。ツールの実行前後でファイルの内容を比べるので、シェルのコマンドで書いた場合も検出します。ただし、ツールの実行中に利用者がエディターで変更した内容も、Claude Codeの変更として伝わります。バックグラウンドで実行したコマンドの書き込みは、検出できません。ファイルを書きうるツール（シェルのコマンドやMCPのツール）を呼ぶたびに、バンドルのファイルを読むので、文書が多いと少し時間がかかります。停止するには、設定（`.claude/settings.json` など）の `env` に `"ADAPTRACE_HOOK": "off"` を書きます。詳しくは [AIエージェントに文書を作らせるガイド](docs/guide/agents.md) にあります
@@ -428,7 +428,7 @@ hookは、起動したディレクトリに `.adaptrace/` がなければ、git�
 cloneしたリポジトリの `skills/adaptrace-*` のディレクトリを、各エージェントがskillを読む場所にコピーします。次の場所は、2026年11月時点の公式ドキュメントで確認したものです。多くのエージェントが、共通の `.agents/skills/` を読みます。
 
 | エージェント | プロジェクトの場所 | 自分用の場所 | 公式ドキュメント |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | OpenAI Codex CLI | `.agents/skills/` | `~/.agents/skills/` | [Skills](https://learn.chatgpt.com/docs/build-skills) |
 | Gemini CLI | `.agents/skills/` か `.gemini/skills/` | `~/.agents/skills/` か `~/.gemini/skills/` | [Skills](https://geminicli.com/docs/cli/skills/) |
 | Google Antigravity | `.agents/skills/` | `~/.gemini/config/skills/` | [Skills](https://antigravity.google/docs/skills) |
@@ -447,7 +447,7 @@ cp -r ~/tools/adaptrace/skills/adaptrace-* .agents/skills/
 どのskillも、利用者と対話しながら進めます。ファイルを書き換えるのは、利用者が差分を承認した後だけです。
 
 | 作業 | skill | 英語の参考訳 |
-|---|---|---|
+| --- | --- | --- |
 | 既存のファイルを取り込み、依存関係を張る。使い方は、[既存のリポジトリに導入するガイド](docs/guide/adoption.md#claude-codeに取り込みを手伝ってもらう) にある | `adaptrace-adopt`（[skills/adaptrace-adopt/](skills/adaptrace-adopt/SKILL.md)） | [adaptrace-adopt.en.md](docs/skills/adaptrace-adopt.en.md) |
 | メールなどで受けた依頼を、変更要求として受け付ける | `adaptrace-change-request`（[skills/adaptrace-change-request/](skills/adaptrace-change-request/SKILL.md)） | [adaptrace-change-request.en.md](docs/skills/adaptrace-change-request.en.md) |
 | 変更要求の承認、却下、保留の判断を記録し、重なっていた変更要求と次の手順を示す | `adaptrace-change-decision`（[skills/adaptrace-change-decision/](skills/adaptrace-change-decision/SKILL.md)） | [adaptrace-change-decision.en.md](docs/skills/adaptrace-change-decision.en.md) |

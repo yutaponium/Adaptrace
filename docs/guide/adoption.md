@@ -7,7 +7,7 @@
 
 導入のこつは、一度にすべてを移さないことです。変更の影響を追えなくて困っている文書から、小さく始めます。
 
-- 対象は、Adaptrace v1.0.0です。キーとコマンドの正確な決まりは、[スキーマの仕様](../spec/schema.md) にあります
+- 対象は、Adaptrace v2.0.0です。キーとコマンドの正確な決まりは、[スキーマの仕様](../spec/schema.md) にあります
 - このガイドの `adaptrace` は、手順1で `bun add -g` でインストールしたコマンドです。cloneして使う場合は、cloneしたAdaptraceのリポジトリでの `bun src/cli.ts` と読み替えてください
 - 「導入先のリポジトリ」は、Adaptraceを使い始めるプロジェクトのリポジトリです。このガイドでは、`my-project` と書きます
 
@@ -30,7 +30,7 @@ Adaptraceは、次のいずれかの方法でインストールします。GitHu
 **GitHubから直接インストールする**（いちばん簡単）
 
 ```bash
-bun add -g github:yutaponium/Adaptrace#v1.0.0
+bun add -g github:yutaponium/Adaptrace#v2.0.0
 adaptrace --version
 ```
 
@@ -43,12 +43,12 @@ adaptrace --version
 展開すると、同じ名前のフォルダができます。中の `adaptrace`（Windowsは `adaptrace.exe`）を、PATHの通ったフォルダに置きます。
 
 ```bash
-tar -xzf adaptrace-v1.0.0-linux-x64.tar.gz
-sudo mv adaptrace-v1.0.0-linux-x64/adaptrace /usr/local/bin/
+tar -xzf adaptrace-v2.0.0-linux-x64.tar.gz
+sudo mv adaptrace-v2.0.0-linux-x64/adaptrace /usr/local/bin/
 adaptrace --version
 ```
 
-実行ファイルには署名がありません。macOSでは、移動する前に `xattr -d com.apple.quarantine adaptrace-v1.0.0-darwin-arm64/adaptrace` を実行します。ブラウザーでダウンロードしたファイルは、そのままでは開けないためです。Windowsで警告が出たときは、「詳細情報」から実行します。
+実行ファイルには署名がありません。macOSでは、移動する前に `xattr -d com.apple.quarantine adaptrace-v2.0.0-darwin-arm64/adaptrace` を実行します。ブラウザーでダウンロードしたファイルは、そのままでは開けないためです。Windowsで警告が出たときは、「詳細情報」から実行します。
 
 **リポジトリをcloneする**
 
@@ -57,7 +57,7 @@ skillのフォルダをコピーしたい場合や、仕様とガイドを手元
 ```bash
 git clone https://github.com/yutaponium/Adaptrace.git ~/tools/adaptrace
 cd ~/tools/adaptrace
-git checkout v1.0.0
+git checkout v2.0.0
 bun install
 ```
 
@@ -301,16 +301,14 @@ jobs:
       - uses: actions/checkout@v5
         with:
           repository: yutaponium/Adaptrace
-          ref: v1.0.0
+          ref: v2.0.0
           path: .tools/adaptrace
-          token: ${{ secrets.ADAPTRACE_TOKEN }}
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
         working-directory: .tools/adaptrace
       - run: bun .tools/adaptrace/src/cli.ts validate .adaptrace
 ```
 
-- Adaptraceのリポジトリは、今は非公開です。そのため、読み取りの権限を持つトークンをリポジトリのシークレット（`ADAPTRACE_TOKEN`）に登録する必要があります
 - `ref` には、使うバージョンのタグを書きます
 
 変更要求の見直しを終えるまでマージさせたくない場合は、`adaptrace progress <変更要求>` もCIで実行できます。すべての文書を見直すまで、終了コードが1になります。
@@ -324,7 +322,7 @@ MCPは、AIエージェントが外部のツールを使うための仕組みで
 claude mcp add adaptrace -- adaptrace mcp .adaptrace
 ```
 
-v1.1.0の次のリリースからは、Claude CodeでAdaptraceのプラグインを使うと、MCPサーバーも登録されます。このコマンドは要りません。両方で登録すると、ツールが二重になります（[README](../../README.md#skillの追加)）。
+v2.0.0からは、Claude CodeでAdaptraceのプラグインを使うと、MCPサーバーも登録されます。このコマンドは要りません。両方で登録すると、ツールが二重になります（[README](../../README.md#skillの追加)）。
 
 cloneして使う場合は、`adaptrace` を `bun ~/tools/adaptrace/src/cli.ts` に置き換えます。
 
