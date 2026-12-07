@@ -126,7 +126,7 @@ export function registerProposeLink(
     {
       title: "Propose a change of dependencies",
       description:
-        "Add or remove dependencies of a document, as adaptrace link does: each new dependency gets a review request, or, with reviewed: true, a review (verified). Nothing is written; do not apply a draft whose errors is true.",
+        "Add or remove dependencies of a document, as adaptrace link does: each new dependency gets a review request, or, with reviewed: true, a review (verified). Nothing is written; do not apply the result when errors is true (the CLI would not write it).",
       inputSchema: {
         path: z.string(),
         add: z.array(DEPENDENCY).optional(),
@@ -190,7 +190,7 @@ export function registerProposeSettle(
     {
       title: "Propose settling review requests",
       description:
-        "Settle the review requests of a document after reviewing it, as adaptrace settle does: remove their entries and record the review (verified, or generated with changed: true). Nothing is written; do not apply a draft whose errors is true.",
+        "Settle the review requests of a document after reviewing it, as adaptrace settle does: remove their entries and record the review (verified, or generated with changed: true). Nothing is written; do not apply the result when errors is true (the CLI would not write it).",
       inputSchema: {
         path: z.string(),
         because: z
@@ -251,7 +251,7 @@ export function registerProposeStamp(
     {
       title: "Propose recording a change or a review",
       description:
-        "Record that the content of documents was changed (generated) or reviewed with no change of meaning (verified: true), with the hash of the content, as adaptrace stamp does. Use it after editing a document by hand. Nothing is written; do not apply a draft whose errors is true.",
+        "Record that the content of documents was changed (generated) or reviewed with no change of meaning (verified: true), with the hash of the content, as adaptrace stamp does. Use it after editing a document by hand. Nothing is written; do not apply the result when errors is true (the CLI would not write it).",
       inputSchema: {
         paths: z.array(z.string()).min(1),
         verified: z.boolean().optional(),
@@ -313,7 +313,7 @@ export function registerProposeSupersede(
     {
       title: "Propose replacing a document with a new one",
       description:
-        "Replace an old document (a decision, for example) with a new one, as adaptrace supersede does: the new one takes over what the old one satisfies, depends on and blocks; the old one becomes deprecated; live documents that pointed at it point at the new one, with a review request. Nothing is written; do not apply a draft whose errors is true.",
+        "Replace an old document (a decision, for example) with a new one, as adaptrace supersede does: the new one takes over what the old one satisfies, depends on and blocks; the old one becomes deprecated; live documents that pointed at it point at the new one, with a review request. Nothing is written; do not apply the result when errors is true (the CLI would not write it).",
       inputSchema: {
         old: z.string(),
         new: z.string(),

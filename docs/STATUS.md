@@ -74,10 +74,11 @@
 - [x] ADR-064とADR-070の実装。ハッシュは、フロントマター側と本文側の2つにする。見直しの依頼にも記録し、ハッシュのある文書では付け替えの推測を使わない。記録を更新するコマンドは `stamp` とする（2026-12-03、ADR-070）。gitの検査の削除は、下の別の項目にした。skillの追従は、この実装の後に1回で行う。CLIとMCPは実装した（2026-12-03）。`generated` か `verified` を書く機能が `sha256` を書き、`stale-generated` は最新の記録にハッシュがあればハッシュで調べる。`stamp`（`--verified`、`--backfill`）を追加した。`migrate-dates` はハッシュを書かず、移行の後に `stamp --backfill` を案内する。このリポジトリのバンドルにも `stamp --backfill` でハッシュを追加した。skillの追従は、記録の書き方をskillの文章で決める方法ではレビューが収束しなかったので、先にCLIに `link` と `settle` を追加する（2026-12-04、ADR-072）。CLIとMCPは実装した（2026-12-04）。skillも追従させた（2026-12-04、ADR-071）。skillは、`generated` と `verified` を `stamp` で書き、依存関係を `link` で変え、見直しの依頼を `settle` で済ませる
 - [ ] コマンドが読まないオプションを、警告ではなく使い方の誤り（終了コード2）にする。v3.0.0で行う。互換性のない変更なので、v2.xでは警告にとどめた（2026-12-08、メンテナーの判断）
 - [ ] gitの検査と付け替えの推測を削除する（ADR-064、ADR-070）。v3.0.0で行う（ADR-075）。削除した後は、`sha256` のない文書を「調べていない」と示す
-- [x] ADR-076の実装（v2.xの分）。MCPに `propose_link`、`propose_settle`、`propose_stamp`、`propose_supersede` を追加し、すべてのツールの説明文を要点だけに短くする。`propose_update` の依存関係のキー、`review_requested` の変更、`review: true` は、v2.xでは残し、v3.0.0で削除する
+- [x] ADR-076の実装（v2.xでの変更）。MCPに `propose_link`、`propose_settle`、`propose_stamp`、`propose_supersede` を追加し、すべてのツールの説明文を要点だけに短くする。`propose_update` の依存関係のキー、`review_requested` の変更、`review: true` は、v2.xでは残し、v3.0.0で削除する
   - 済：4つの提案のツールを追加した（2026-12-08）
-  - 済：すべてのツールの説明文を短くした（2026-12-08）。23のツールの定義は約20,300文字。ツールを追加する前の19件（約22,400文字）より少なく、ADRの見込み（差し引き約+1,500文字）を下回った
+  - 済：すべてのツールの説明文を短くした（2026-12-08）。`tools/list` のツールの一覧を `JSON.stringify` で計測すると、23のツールで約19,700文字になった。ツールを追加する前の19件（約21,800文字）より少ない。ADRの見込み（追加と短縮でほぼ相殺）より減った
   - 残り：v3.0.0で、`propose_update` から依存関係のキー、`review_requested` の変更、`review: true` を削除する
+  - 残り：`resource` と `sources` のファイルに対する見直しは、今は `propose_update` の `review: true` でしかSHA-256を記録できない。v3.0.0で `review: true` を削除する前に、`propose_stamp` か `propose_settle` で記録できるようにする
 
 ### 機能の追加の計画（2026-12-08）
 

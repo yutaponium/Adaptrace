@@ -42,7 +42,7 @@ export function registerImpact(server: McpServer, { open }: ToolContext): void {
     {
       title: "Impact of a change",
       description:
-        "Documents to review when the given document changes, direct and indirect. needsReview marks those older than it, or with a review request because of it. Review them by ascending step: upstream first, each once.",
+        "Documents to review when the given document changes, direct and indirect. needsReview marks those older than it, or with a review request because of it, of what it supersedes, or of no document in the bundle. Review them by ascending step: upstream first, each once.",
       inputSchema: { document: z.string() },
       annotations: READ_ONLY,
     },
@@ -68,7 +68,7 @@ export function registerProgress(
     {
       title: "Review progress of a change request",
       description:
-        "For each document a change request reaches, upstream first by step: reviewed, to-review (review it now) or waiting (for waitingFor). draft: true marks a draft, which clears only when approved; waitsForDraft marks one that waits on a draft. done is true when all are reviewed. After a review, settle a review request with propose_settle, or record the review with propose_stamp (verified: true).",
+        "For each document a change request reaches, upstream first by step: reviewed, to-review (review it now) or waiting (for waitingFor). draft: true marks a draft, which clears only when approved or deprecated; waitsForDraft marks one that waits on a draft. done is true when all are reviewed. After a review, settle a review request with propose_settle, or record the review with propose_stamp (verified: true).",
       inputSchema: { request: z.string() },
       annotations: READ_ONLY,
     },
