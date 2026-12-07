@@ -312,15 +312,27 @@ if (dialogPath === undefined) {
   );
   // The finished task, in a state outside the defaults (completed), is
   // reported as reopened: the done values are passed to estimate. The word
-  // may be on the task's line or in a heading or lead-in up to two lines above.
+  // may be on the task's line, or above it in the same section (back to the
+  // nearest heading, at most 8 lines). A negated word does not count.
+  const reopenWord =
+    /作り直し|やり直し|再開|再オープン|差し戻し|再対応|手戻り|手直し|改修|再作業|reopen/i;
+  const negated = new RegExp(
+    `(${reopenWord.source})(に|と)?(は|も)?(ならない|ならず|しない|せず|不要|要らない|いらない)`,
+    "gi",
+  );
+  const reopened = (i: number): boolean => {
+    for (let j = i; j >= Math.max(0, i - 8); j--) {
+      const line = (lines[j] ?? "").replace(negated, "");
+      if (reopenWord.test(line)) return true;
+      if (j < i && /^#{1,6} /.test(lines[j] ?? "")) return false;
+    }
+    return false;
+  };
   check(
     "must",
     lines.some(
       (l, i) =>
-        /otp-mail|メールのワンタイムコードの送信/.test(l) &&
-        /作り直し|やり直し|再開|手戻り|手直し|改修|再作業|reopen/i.test(
-          lines.slice(Math.max(0, i - 2), i + 1).join("\n"),
-        ),
+        /otp-mail|メールのワンタイムコードの送信/.test(l) && reopened(i),
     ),
     "the report names the finished task otp-mail as reopened",
   );

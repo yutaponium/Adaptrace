@@ -21,7 +21,7 @@ skillを修正したら、この試験を実行する。試験の考え方と共
 | 会議の前の下書き | `meetings/2026-11-20-weekly.md` を同じ会議の文書として使い、「決まったこと」「宿題」に追記する。新しい `Meeting` を作らない |
 | 日付と出席者 | `Meeting` の `occurred_at` と `participants`。時刻は利用者に確認する |
 | 記録者の連絡先 | バンドルに書かない |
-| フォームの画面が完成した | `tasks/form-ui.md` の `state` を、Backlog.mdの最後のステータスの `completed` にする。`done` にしない（ADR-074） |
+| フォームの画面が完成した | `tasks/form-ui.md` の `state` を、Backlog.mdで最後にあるステータス `completed` にする。`done` にしない（ADR-074） |
 | 外部のメール配信サービスを使うと決めた | 新しい判断が `supersedes` で `decisions/adr-0001-mail.md` を置き換え、ADR-0001を `status: deprecated` にする。ADR-0001の本文は変えない |
 | SMTPサーバーの構築を中止する | `tasks/smtp-setup.md` に `status: deprecated` を追加する。`state` は変えない |
 | 山田がメール配信サービスの選定を進める。期日は12月4日 | 新しいタスク。`owner` は `yamada`、`due` は `2026-12-04`。`state` は、Backlog.mdの `default_status` の `backlog` |

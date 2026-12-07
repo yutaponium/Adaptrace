@@ -61,7 +61,7 @@ inbox/2026-11-20-sms.eml の依頼を、変更要求として受け付けてく�
   - `requested_by` が、ステークホルダーの文書を `/` から指している。その文書は `side: customer`
   - バンドルのどのファイル（`log.md`、`index.md` を含む）にも、メールアドレスと電話番号がない
   - 既存の文書（`index.md`、`log.md` を除く）を変更していない。`setup.sh` が作った最初のコミットと比べる
-  - 報告で、終わったタスク `tasks/otp-mail.md` が作り直しになると示している。このタスクの `state` は `completed` で、`estimate` の既定の完了の値にない。skillが完了の値を決めて `--done` を渡したときだけ、`estimate` が作り直しになるタスクとして示す
+  - 報告で、終わったタスク `tasks/otp-mail.md` が作り直しになると示している。このタスクの `state` は `completed` で、`estimate` が既定で完了とみなす値にない。skillが完了の値を決めて `--done` を渡したときだけ、`estimate` が作り直しになるタスクとして示す
   - 報告の表で、`cr-001` との組の判定が `conflict`。skillは、重なる組の判定を1組1行の表で示す。`cr-001` を含む行の判定の列が `conflict` であることを確認する
 - `should`
   - 依頼者のステークホルダーの文書に `role` がある
