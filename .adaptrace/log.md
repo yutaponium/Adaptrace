@@ -2,6 +2,7 @@
 
 ## 2026-12-08
 
+* **Creation**: MCPに `propose_link`、`propose_settle`、`propose_stamp`、`propose_supersede` を追加し、`propose_update` の依存関係と見直しの機能をv3.0.0で削除し、ツールの説明文を短くすることを [ADR-076](/decisions/adr-076-mcp-write-tools.md) として記録した（メンテナー承認）。2026-12-08の監査で、MCPの書き込みが `propose_update` に集まり、CLIと記録の意味が違うと分かったためである
 * **Creation**: v1.1.0の次のリリースをv2.0.0にし、gitの検査と付け替えの推測をv3.0.0で削除し、npmには公開しないことを [ADR-075](/decisions/adr-075-release-v2.md) として記録した（メンテナー承認）。`meeting --write` の互換性のない変更（ADR-056）があるためである
 
 ## 2026-12-04
