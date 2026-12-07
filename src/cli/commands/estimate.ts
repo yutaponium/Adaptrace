@@ -8,6 +8,7 @@ import { code, counts, docLink, plural } from "../../output";
 
 import {
   backlogConfig,
+  type Command,
   type Context,
   givenDone,
   llmCommand,
@@ -207,3 +208,21 @@ export function formatEstimate(
 export function estimateToJson(report: EstimateReport, sizes: Sizes | null) {
   return { ...report, ...(sizes === null ? {} : { estimate: sizes }) };
 }
+
+export const estimateCommand: Command = {
+  name: "estimate",
+  takesDocument: true,
+  extraPositionals: "any",
+  options: [
+    "format",
+    "backlog",
+    "link-base",
+    "llm",
+    "timeout",
+    "request",
+    "order",
+    "done",
+    "jobs",
+  ],
+  run: runEstimate,
+};

@@ -10,6 +10,7 @@ import { cells, docLink, escapeMarkdown, oneLine, plural } from "../../output";
 
 import { LIFECYCLE_STATUSES } from "../../schema";
 import {
+  type Command,
   type Context,
   openBundle,
   pickFormat,
@@ -142,3 +143,19 @@ export function listToJson(report: ListReport) {
     })),
   };
 }
+
+export const listCommand: Command = {
+  name: "list",
+  takesDocument: false,
+  extraPositionals: 0,
+  options: [
+    "format",
+    "link-base",
+    "type",
+    "state",
+    "status",
+    "columns",
+    "sort",
+  ],
+  run: runList,
+};

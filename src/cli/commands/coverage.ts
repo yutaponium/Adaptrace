@@ -5,6 +5,7 @@ import { findConcept } from "../../impact";
 import { docLink, oneLine, plural, safeWords } from "../../output";
 
 import {
+  type Command,
   type Context,
   doneStates,
   openBundle,
@@ -172,3 +173,11 @@ export function formatCoverage(
   }
   return lines.join("\n");
 }
+
+export const coverageCommand: Command = {
+  name: "coverage",
+  takesDocument: false,
+  extraPositionals: 0,
+  options: ["format", "backlog", "link-base", "type", "milestone", "done"],
+  run: runCoverage,
+};

@@ -2,7 +2,7 @@ import { buildGraph } from "../../graph";
 import type { HealthFinding } from "../../health";
 import { health } from "../../health";
 import { healthToJson, plural } from "../../output";
-import { type Context, openBundle, pickFormat } from "../shared";
+import { type Command, type Context, openBundle, pickFormat } from "../shared";
 
 export async function runHealth({
   bundleDir,
@@ -27,3 +27,11 @@ export function formatHealth(findings: HealthFinding[]): string {
   lines.push(plural(findings.length, "finding"));
   return lines.join("\n");
 }
+
+export const healthCommand: Command = {
+  name: "health",
+  takesDocument: false,
+  extraPositionals: 0,
+  options: ["format"],
+  run: runHealth,
+};

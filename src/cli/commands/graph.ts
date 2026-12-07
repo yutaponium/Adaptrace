@@ -2,7 +2,7 @@ import type { Bundle } from "../../bundle";
 import type { Graph } from "../../graph";
 import { buildGraph } from "../../graph";
 import { graphToJson, title } from "../../output";
-import { type Context, openBundle, pickFormat } from "../shared";
+import { type Command, type Context, openBundle, pickFormat } from "../shared";
 
 export async function runGraph({
   bundleDir,
@@ -44,3 +44,11 @@ export function graphToMermaid(
   }
   return lines.join("\n");
 }
+
+export const graphCommand: Command = {
+  name: "graph",
+  takesDocument: false,
+  extraPositionals: 0,
+  options: ["format", "references"],
+  run: runGraph,
+};

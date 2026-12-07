@@ -10,6 +10,7 @@ import { buildGraph } from "../../graph";
 import { code, docLink, plural, safeWords, title } from "../../output";
 
 import {
+  type Command,
   type Context,
   llmCommand,
   openBundle,
@@ -167,3 +168,11 @@ export function formatConflicts(
   }
   return lines.join("\n");
 }
+
+export const conflictsCommand: Command = {
+  name: "conflicts",
+  takesDocument: false,
+  extraPositionals: 0,
+  options: ["format", "link-base", "llm", "timeout", "settled", "jobs"],
+  run: runConflicts,
+};

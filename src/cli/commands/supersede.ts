@@ -8,6 +8,7 @@ import { planSupersede } from "../../supersede";
 import type { Issue } from "../../validate";
 import {
   atOption,
+  type Command,
   type Context,
   openBundle,
   pickFormat,
@@ -204,3 +205,11 @@ export function formatSupersede(
   pushWriteTail(lines, result.newIssues, result.writeError);
   return lines.join("\n").trimEnd();
 }
+
+export const supersedeCommand: Command = {
+  name: "supersede",
+  takesDocument: true,
+  extraPositionals: 1,
+  options: ["format", "at", "write", "by"],
+  run: runSupersede,
+};

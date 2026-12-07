@@ -4,7 +4,13 @@ import { findConcept } from "../../impact";
 import { code, docLink, plural, progressToJson } from "../../output";
 import type { ProgressReport, ProgressStatus } from "../../progress";
 import { progress } from "../../progress";
-import { type Context, openBundle, pickFormat, UsageError } from "../shared";
+import {
+  type Command,
+  type Context,
+  openBundle,
+  pickFormat,
+  UsageError,
+} from "../shared";
 
 export async function runProgress({
   dir,
@@ -123,3 +129,11 @@ export function formatProgress(
   );
   return lines.join("\n");
 }
+
+export const progressCommand: Command = {
+  name: "progress",
+  takesDocument: true,
+  extraPositionals: 0,
+  options: ["format", "link-base"],
+  run: runProgress,
+};

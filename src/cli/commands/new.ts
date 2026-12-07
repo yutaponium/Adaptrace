@@ -6,6 +6,7 @@ import type { Proposal } from "../../propose";
 import { newDocument } from "../../propose";
 import type { Issue } from "../../validate";
 import {
+  type Command,
   type Context,
   checkBundlePath,
   isDirectory,
@@ -137,3 +138,11 @@ export function formatNew(
   }
   return lines.join("\n");
 }
+
+export const newCommand: Command = {
+  name: "new",
+  takesDocument: true,
+  extraPositionals: 0,
+  options: ["format", "write", "by", "title", "type", "set", "body-file"],
+  run: runNew,
+};

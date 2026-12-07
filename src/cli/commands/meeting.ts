@@ -29,6 +29,7 @@ import {
 
 import { proposeFiles } from "../../propose";
 import {
+  type Command,
   type Context,
   llmCommand,
   localDate,
@@ -439,3 +440,23 @@ export function formatMeeting(
   );
   return lines.join("\n");
 }
+
+export const meetingCommand: Command = {
+  name: "meeting",
+  takesDocument: true,
+  extraPositionals: "any",
+  options: [
+    "format",
+    "date",
+    "name",
+    "write",
+    "link-base",
+    "llm",
+    "by",
+    "timeout",
+    "title",
+    "audience",
+    "jobs",
+  ],
+  run: runMeeting,
+};
