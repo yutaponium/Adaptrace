@@ -55,7 +55,7 @@
   - Backlog.mdのディレクトリや `config.yml` の誤り
   - `statuses` と綴りが少し違う `state`（`In-Progress` など）
 - [x] `board` と `estimate` は、`config.yml` が読めないとき、警告して既定の値で続けるようにした。`stale` と `coverage` にそろえた。MCPの `board` と `estimate_context` も同じにした（2026-12-05）。これまでは、YAMLが壊れているとスタックトレースを出して止まり、権限がないなどで読めないときは警告しなかった
-- [ ] skill `adaptrace-weekly` と `adaptrace-milestone` は、`config.yml could not be read` の警告を `stale` と `coverage` が出すものとして書いている。`board` と `estimate` も同じ警告を出すようになったので、文言をそろえる。`stale` も警告するので、影響は小さい。英語の参考訳も更新する
+- [x] skill `adaptrace-weekly` で、`config.yml could not be read` の警告を、どのコマンドが出しても同じに扱うようにした（2026-12-05）。`board` と `estimate` も同じ警告を出すようになったためである。`adaptrace-milestone` は `stale` と `coverage` だけを実行するので、変えていない
 - [x] `adaptrace-minutes` と `adaptrace-adopt` で、Backlog.mdで運用するバンドルでは、終わったTaskの `state` に、`statuses` の最後の値を `sync` と同じ規則で変換した値を使うようにした（2026-12-05、ADR-074）。これまでは、終わったことを表す値がなければ `done` を勧めていた
 - [x] `adaptrace-change-request` で、`estimate` に完了の値と `--backlog` を渡すようにした（2026-12-05）。完了の値の決め方は、`adaptrace-milestone` にそろえた。これまでは `--done` を渡さず、`completed` などで終わったTaskが「作り直しになるタスク」に出なかった
 - [x] ADR-065のskillの追従。CLIは実装した（2026-12-01）。`supersede` が付け替えた文書に `review_requested` を書き、`stale` と `validate` が読む。`supersede` の出力から `newer` を削除した。依頼の追加は、更新漏れの検出で記録として数えない（ADR-066）。ADR-063の日時の記録で依存関係のキーの変更を数えるときは、依頼を追加した変更では、依存関係のキーを変えていても数えない。skillは、ADR-067とあわせて追従させた（2026-12-02）
