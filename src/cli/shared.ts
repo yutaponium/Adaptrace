@@ -60,6 +60,8 @@ export const OPTIONS = {
   reviewed: { type: "boolean" },
   because: { type: "string", multiple: true },
   changed: { type: "boolean" },
+  "meaning-changed": { type: "boolean" },
+  files: { type: "boolean" },
   ack: { type: "string", multiple: true },
   help: { type: "boolean", short: "h" },
   version: { type: "boolean", short: "v" },

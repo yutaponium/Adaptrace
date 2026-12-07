@@ -10,7 +10,7 @@ import { graphCommand } from "./cli/commands/graph";
 import { healthCommand } from "./cli/commands/health";
 import { impactCommand } from "./cli/commands/impact";
 import { initCommand } from "./cli/commands/init";
-import { linkCommand, settleCommand } from "./cli/commands/link";
+import { linkCommand, reviewCommand, settleCommand } from "./cli/commands/link";
 import { listCommand } from "./cli/commands/list";
 import { mcpCommand } from "./cli/commands/mcp";
 import { meetingCommand } from "./cli/commands/meeting";
@@ -56,6 +56,7 @@ const COMMANDS: readonly Command[] = [
   stampCommand,
   linkCommand,
   settleCommand,
+  reviewCommand,
   mcpCommand,
 ];
 
@@ -80,6 +81,8 @@ const CHECKED: ReadonlySet<OptionName> = new Set<OptionName>([
   "reviewed",
   "because",
   "changed",
+  "meaning-changed",
+  "files",
   "ack",
   "verified",
   "backfill",

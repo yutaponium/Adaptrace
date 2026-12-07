@@ -404,7 +404,11 @@ test("each command checks the options it does not read", async () => {
   // names the commands that read it, in the order of --help.
   expect(await run(["health", VALID, "--ack", "x.md"])).toBe(2);
   expect(String(error.mock.calls.at(-1)?.[0])).toContain(
-    "--ack is only for stamp, link and settle",
+    "--ack is only for stamp, link, settle and review",
+  );
+  expect(await run(["settle", VALID, "--meaning-changed"])).toBe(2);
+  expect(String(error.mock.calls.at(-1)?.[0])).toContain(
+    "--meaning-changed is only for review",
   );
   // Another one: a warning, and the command runs.
   expect(await run(["health", VALID, "--write"])).toBe(0);

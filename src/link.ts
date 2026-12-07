@@ -2,14 +2,15 @@
 // dependencies and for a settled review request, so the skills only ask
 // the person what they judged.
 import { posix } from "node:path";
-import { type Bundle, withFiles } from "./bundle";
+import { type Bundle, type Concept, withFiles } from "./bundle";
 import { driftIssues, hashDrift, latestRecords } from "./drift";
 import { addReviewRequest, comments, parseDocument } from "./frontmatter";
 import { buildGraph, conceptAt, dependencyTargets } from "./graph";
 import { conceptHash, documentHash, recordHash, sameHash } from "./hash";
-import { reviewRequests } from "./history";
+import { git, reviewRequests } from "./history";
 import { resolvePath } from "./links";
 import { proposeFiles } from "./propose";
+import { fileSha256, localResources, recordResources } from "./resource";
 import { DEPENDENCY_KEY_NAMES, DEPENDENCY_KEYS } from "./schema";
 import { hiddenError, planStamp, recordStamp } from "./stamp";
 import { type Stamp, withModified } from "./stamps";
@@ -60,6 +61,12 @@ export interface SettleChange {
   settled: (string | null)[];
   kept: number;
   record: "verified" | "generated";
+}
+
+// A review recorded by planReview: also the keys it set for the files
+// named in resource and sources (resource_sha256, sources).
+export interface ReviewChange extends SettleChange {
+  recorded: string[];
 }
 
 // The document an option names, from the bundle root: "/tasks/a.md",
@@ -511,10 +518,61 @@ export function planSettle(
   stamp: Stamp,
   options: { changed?: boolean; ack?: string[]; given?: boolean } = {},
 ): SettleChange | { error: string } {
+  const change = planReviewed(bundle, path, because, read, stamp, {
+    ...options,
+    command: "settle",
+  });
+  if ("error" in change) return change;
+  const { recorded: _, ...settled } = change;
+  return settled;
+}
+
+// Records the review of the document at `path` (ADR-077): the person says
+// whether the meaning changed (`changed`) and whether the files named in
+// resource and sources were reviewed too (`files`); how it is recorded
+// follows from the document. Its review requests (those for `because`, or
+// all) are settled in the same write. Unlike settle, a document with no
+// request and a draft are recorded too, and a content changed by hand
+// without a change of meaning is recorded with verified.
+export function planReview(
+  bundle: Bundle,
+  path: string,
+  because: string[],
+  read: (path: string) => string,
+  stamp: Stamp,
+  options: {
+    changed?: boolean;
+    files?: boolean;
+    ack?: string[];
+    given?: boolean;
+  } = {},
+): ReviewChange | { error: string } {
+  return planReviewed(bundle, path, because, read, stamp, {
+    ...options,
+    command: "review",
+  });
+}
+
+function planReviewed(
+  bundle: Bundle,
+  path: string,
+  because: string[],
+  read: (path: string) => string,
+  stamp: Stamp,
+  options: {
+    command: "settle" | "review";
+    changed?: boolean;
+    files?: boolean;
+    ack?: string[];
+    given?: boolean;
+  },
+): ReviewChange | { error: string } {
+  const settle = options.command === "settle";
+  const changedOption = settle ? "--changed" : "--meaning-changed";
   const doc = bundle.concepts.get(path);
   if (doc === undefined) return { error: `${path} is not in the bundle` };
   const fm = doc.frontmatter;
-  if (fm.status === "draft") {
+  if (settle && fm.status === "draft") {
     return {
       error: `${path} is a draft (status: draft): approve it first (remove status, or set it to stable), then adaptrace settle`,
     };
@@ -524,11 +582,11 @@ export function planSettle(
     return { error: `review_requested in ${path} is not a list; fix it first` };
   }
   const entries: unknown[] = Array.isArray(list) ? list : [];
-  if (entries.length === 0) {
+  if (entries.length === 0 && (settle || because.length > 0)) {
     return { error: `${path} has no review request` };
   }
   // A dependency whose document is gone is left as it is (link removes
-  // it); settle changes no dependency, so it adds no error.
+  // it); settle and review change no dependency, so they add no error.
   if (
     errorsIn(bundle, path, ["dependency-target"]) ||
     buildGraph(bundle).unresolved.some(
@@ -581,13 +639,51 @@ export function planSettle(
   const kept = entries.filter((_, i) => !picked[i]);
   const partial = partialSettle(path, entries, kept);
   if (partial !== null) return { error: partial };
+  // review records a content changed by hand without a change of meaning
+  // with verified (the person says so); settle asks for stamp first.
   if (
+    settle &&
     !options.changed &&
     driftIssues(bundle, [doc]).some((i) => i.code === "stale-generated")
   ) {
     return {
       error: `${path}: its content changed after its latest record or request (stale-generated); if the body was fixed in this review and its meaning changed, give --changed; if only the wording changed, record that first with adaptrace stamp --verified, then adaptrace settle`,
     };
+  }
+  // review records a hand edit as reviewed only for the body: a change of
+  // the title, a dependency key or sources is a change of meaning (link
+  // for a dependency), so it is not recorded as a wording fix. The hashes
+  // tell the sides. Without them, git tells only whether the content
+  // changed, not every part that did: a wording fix is recorded only when
+  // git confirms that nothing changed, and otherwise the person says.
+  if (!settle && !options.changed) {
+    const sides = hashDrift(doc);
+    if (sides !== null && sides.length > 0 && frontmatterMoved(doc)) {
+      return {
+        error: `${path}: its title, dependency keys or sources changed after its latest record or request; give --meaning-changed if that is part of this review (adaptrace link changes a dependency with a review request)`,
+      };
+    }
+    // Never recorded: a review of no recorded content would date it.
+    if (latestRecords(fm).length === 0) {
+      return {
+        error: `${path} has no record of its content (generated); give --meaning-changed to record it with generated, or record it with adaptrace stamp first`,
+      };
+    }
+    if (sides === null) {
+      const unsure = new Set<string>();
+      const found = driftIssues(bundle, [doc], unsure);
+      const changed = found.some((i) => i.code === "stale-generated");
+      const confirmed =
+        !changed &&
+        !unsure.has(path) &&
+        !found.some((i) => i.code === "stale-generated-skipped") &&
+        git(bundle.root, ["rev-parse", "--verify", "-q", "HEAD"]) !== null;
+      if (!confirmed) {
+        return {
+          error: `${path}: its latest record or a review request has no hash this version reads, and ${changed ? "git finds its content changed after its latest record" : "git cannot confirm that its content did not change"}, so whether only the wording changed cannot be told; give --meaning-changed if the meaning changed, or record a wording fix with adaptrace stamp --verified first`,
+        };
+      }
+    }
   }
   // --changed is for a body changed in the review: a content that is still
   // what a request recorded changed nothing since.
@@ -602,7 +698,7 @@ export function planSettle(
       })
     ) {
       return {
-        error: `${path}: its content has not changed since the review request or the latest record; leave out --changed to record the review with verified`,
+        error: `${path}: its content has not changed since the review request or the latest record; leave out ${changedOption} to record the review with verified`,
       };
     }
   }
@@ -614,17 +710,46 @@ export function planSettle(
   ]);
   if (refused !== null) return { error: refused };
   const before = read(path);
+  // The files named in resource and sources: recorded only when the
+  // person reviewed them too (stale keeps them otherwise).
+  const files = options.files ? recordResources(bundle, doc) : {};
+  if (options.files) {
+    const named = localResources(bundle, doc);
+    if (named.length === 0) {
+      return {
+        error: `${path} names no local file in resource or sources; leave out --files`,
+      };
+    }
+    const unreadable = named.filter((r) => fileSha256(r.file) === null);
+    if (unreadable.length > 0) {
+      return {
+        error: `${path}: ${unreadable.map((r) => r.raw).join(", ")} cannot be read, so its SHA-256 cannot be recorded; fix resource or sources first`,
+      };
+    }
+  }
+  const requests =
+    entries.length === 0
+      ? null
+      : kept.length > 0
+        ? { review_requested: kept }
+        : null;
+  // An empty list goes too: no request is left.
+  const emptyList = entries.length === 0 && list !== undefined;
   const edited =
-    kept.length > 0
-      ? edit(before, { review_requested: kept })
-      : edit(before, {}, ["review_requested"]);
+    entries.length === 0
+      ? Object.keys(files).length === 0 && !emptyList
+        ? before
+        : edit(before, files, emptyList ? ["review_requested"] : [])
+      : edit(
+          before,
+          { ...files, ...(requests ?? {}) },
+          kept.length > 0 ? [] : ["review_requested"],
+        );
   if (edited === null || comments(edited) < comments(before)) {
     return {
-      error: `${path}: review_requested cannot be edited safely; edit it by hand`,
+      error: `${path}: ${Object.keys(files).length > 0 ? "the frontmatter" : "review_requested"} cannot be edited safely; edit it by hand`,
     };
   }
-  // The files it names (resource, sources) are not recorded: the review
-  // was against the requests, not those files (stale keeps them).
   const plan = planStamp(bundle, [path], () => edited, stamp, {
     verified: !options.changed,
     given: options.given ?? false,
@@ -641,5 +766,33 @@ export function planSettle(
     settled,
     kept: kept.length,
     record: options.changed ? "generated" : "verified",
+    recorded: Object.keys(files),
   };
+}
+
+// Whether the title, a dependency key or sources changed after Adaptrace
+// last recorded the content: against the newest of the latest records and
+// the review requests (link and supersede write those with the content
+// they leave). An older one is not compared: what came after it may have
+// changed them, and going back to it by hand is a change too.
+function frontmatterMoved(doc: Concept): boolean {
+  const fm = doc.frontmatter;
+  const time = (e: unknown) => {
+    const at =
+      e !== null && typeof e === "object"
+        ? (e as Record<string, unknown>).at
+        : undefined;
+    return typeof at === "string" ? Date.parse(at) : Number.NaN;
+  };
+  const entries = [
+    ...latestRecords(fm),
+    ...(Array.isArray(fm.review_requested) ? fm.review_requested : []),
+  ];
+  const newest = Math.max(...entries.map(time).filter(Number.isFinite));
+  const now = conceptHash(doc).frontmatter;
+  const hashes = entries
+    .filter((e) => time(e) === newest)
+    .map(recordHash)
+    .flatMap((r) => (r.kind === "hash" ? [r.hash.frontmatter] : []));
+  return hashes.length > 0 && !hashes.includes(now);
 }

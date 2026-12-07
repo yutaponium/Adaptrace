@@ -270,6 +270,67 @@ test("propose_supersede proposes what supersede writes", async () => {
   await mcp.close();
 });
 
+test("propose_review proposes what review writes, with a body fixed in the review", async () => {
+  const [a, b] = [await hashed(), await hashed()];
+  for (const dir of [a, b]) {
+    expect(
+      await cli(dir, [
+        "link",
+        "tasks/setup.md",
+        "--add",
+        "depends_on=/decisions/sns.md",
+        "--by",
+        "human:sato",
+        "--write",
+      ]),
+    ).toBe(0);
+  }
+  const linked = await readFile(join(a, "tasks/setup.md"), "utf8");
+  // The CLI: the wording fixed by hand, then review.
+  const p = join(b, "tasks/setup.md");
+  const fixedBody = "\n# Set up the mail server for notices\n";
+  await writeFile(
+    p,
+    (await readFile(p, "utf8")).replace(
+      "\n# Set up the mail server\n",
+      fixedBody,
+    ),
+  );
+  expect(
+    await cli(b, ["review", "tasks/setup.md", "--by", "human:sato", "--write"]),
+  ).toBe(0);
+  const mcp = await connect(a);
+  const r = await mcp.call("propose_review", {
+    path: "tasks/setup.md",
+    body: fixedBody,
+    by: "human:sato",
+  });
+  expect(r.isError).not.toBe(true);
+  expect(r.value.record).toBe("verified");
+  expect(r.value.settled).toEqual(["/decisions/sns.md"]);
+  const [file] = r.value.files;
+  expect(withoutTimes(file?.content ?? "")).toBe(
+    withoutTimes(await readFile(p, "utf8")),
+  );
+  expect(await readFile(join(a, "tasks/setup.md"), "utf8")).toBe(linked);
+  // meaningChanged with nothing changed names the parameter.
+  const nothing = await mcp.call("propose_review", {
+    path: "tasks/setup.md",
+    meaningChanged: true,
+    by: "human:sato",
+  });
+  expect(nothing.isError).toBe(true);
+  expect(nothing.text).toContain("leave out meaningChanged: true");
+  const empty = await mcp.call("propose_review", {
+    path: "tasks/setup.md",
+    body: "  ",
+    by: "human:sato",
+  });
+  expect(empty.isError).toBe(true);
+  expect(empty.text).toContain("an empty body");
+  await mcp.close();
+});
+
 test("the record tools refuse what the CLI refuses", async () => {
   const dir = await copy();
   const mcp = await connect(dir);
