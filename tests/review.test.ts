@@ -239,7 +239,7 @@ test("a title or dependency changed by hand is not recorded as a wording fix", a
   expect((await review(dir, "--meaning-changed")).code).toBe(0);
 });
 
-test("a request supersede wrote without a hash is settled with verified, as settle does", async () => {
+test("a request supersede wrote without a hash: a hand edit is recorded with stamp --verified first", async () => {
   const dir = await bundle(false);
   const sender = "tasks/sender.md";
   expect(
@@ -268,11 +268,27 @@ test("a request supersede wrote without a hash is settled with verified, as sett
       ])
     ).code,
   ).toBe(0);
-  const settle = await cli(dir, ["settle", sender, "--by", "human:sato"]);
+  // The request has no hash, and outside git nothing confirms that only
+  // the wording changed: the person records it with stamp --verified
+  // first, not with --meaning-changed (which would move generated).
   const r = await cli(dir, ["review", sender, "--by", "human:sato"]);
-  expect(settle.code).toBe(0);
-  expect(r.code).toBe(0);
-  expect(r.out).toContain("verified");
+  expect(r.code).toBe(2);
+  expect(r.err).toContain("adaptrace stamp --verified first");
+  expect(
+    (
+      await cli(dir, [
+        "stamp",
+        sender,
+        "--verified",
+        "--by",
+        "human:sato",
+        "--write",
+      ])
+    ).code,
+  ).toBe(0);
+  const after = await cli(dir, ["review", sender, "--by", "human:sato"]);
+  expect(after.code).toBe(0);
+  expect(after.out).toContain("verified");
 });
 
 test("without a hash, a change git sees is not taken as a wording fix", async () => {
@@ -308,7 +324,7 @@ test("without a hash, a change git sees is not taken as a wording fix", async ()
   expect((await review(dir, "--meaning-changed")).code).toBe(0);
 });
 
-test("without a hash, a body changed by hand is left to the person too; nothing changed needs no --meaning-changed", async () => {
+test("without a hash, a body changed by hand is left to the person; nothing changed, as git confirms, is a review", async () => {
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-review-git-"));
   dirs.push(dir);
   await cp("tests/fixtures/supersede", dir, { recursive: true });
@@ -327,10 +343,8 @@ test("without a hash, a body changed by hand is left to the person too; nothing 
   git("init", "-q");
   git("add", "-A");
   git("commit", "-qm", "init");
-  // Nothing changed: --meaning-changed has nothing to record.
-  const nothing = await review(dir, "--meaning-changed");
-  expect(nothing.code).toBe(2);
-  expect(nothing.err).toContain("git finds no change");
+  // Nothing changed, as git confirms: a review with verified.
+  expect((await cli(dir, ["review", TASK, "--by", "human:sato"])).code).toBe(0);
   await editBody(dir);
   const r = await review(dir);
   expect(r.code).toBe(2);

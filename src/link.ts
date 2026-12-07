@@ -654,40 +654,30 @@ function planReviewed(
   // the title, a dependency key or sources is a change of meaning (link
   // for a dependency), so it is not recorded as a wording fix. The hashes
   // tell the sides. Without them, git tells only whether the content
-  // changed (the parts of its newest change, not of every one), so any
-  // change it finds, or a history it cannot read, needs the person to say.
-  const unsure = new Set<string>();
-  const sides = settle ? [] : hashDrift(doc);
-  const gitIssues = sides === null ? driftIssues(bundle, [doc], unsure) : [];
-  const gitChanged = gitIssues.some((i) => i.code === "stale-generated");
-  const gitUnsure =
-    unsure.has(path) ||
-    gitIssues.some((i) => i.code === "stale-generated-skipped");
+  // changed, not every part that did: a wording fix is recorded only when
+  // git confirms that nothing changed, and otherwise the person says.
   if (!settle && !options.changed) {
+    const sides = hashDrift(doc);
     if (sides?.includes("frontmatter")) {
       return {
         error: `${path}: its title, dependency keys or sources changed after its latest record or request; give --meaning-changed if that is part of this review (adaptrace link changes a dependency with a review request)`,
       };
     }
-    if (gitChanged || gitUnsure) {
-      return {
-        error: `${path}: its records have no hash, and ${gitChanged ? "git finds its content changed after its latest record" : "git cannot tell whether its content changed"}, so whether only the wording changed cannot be told; give --meaning-changed if the meaning changed, or record a wording fix with adaptrace stamp --verified first`,
-      };
+    if (sides === null && latestRecords(fm).length > 0) {
+      const unsure = new Set<string>();
+      const found = driftIssues(bundle, [doc], unsure);
+      const changed = found.some((i) => i.code === "stale-generated");
+      const confirmed =
+        !changed &&
+        !unsure.has(path) &&
+        !found.some((i) => i.code === "stale-generated-skipped") &&
+        git(bundle.root, ["rev-parse", "--verify", "-q", "HEAD"]) !== null;
+      if (!confirmed) {
+        return {
+          error: `${path}: its records have no hash, and ${changed ? "git finds its content changed after its latest record" : "git cannot confirm that its content did not change"}, so whether only the wording changed cannot be told; give --meaning-changed if the meaning changed, or record a wording fix with adaptrace stamp --verified first`,
+        };
+      }
     }
-  }
-  // Without hashes, a content git finds unchanged changed nothing to
-  // record with generated.
-  if (
-    !settle &&
-    options.changed &&
-    sides === null &&
-    !gitChanged &&
-    !gitUnsure &&
-    git(bundle.root, ["rev-parse", "--verify", "-q", "HEAD"]) !== null
-  ) {
-    return {
-      error: `${path}: git finds no change of its content after its latest record; leave out --meaning-changed to record the review with verified`,
-    };
   }
   // --changed is for a body changed in the review: a content that is still
   // what a request recorded changed nothing since.
