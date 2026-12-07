@@ -206,7 +206,7 @@ Do not run `estimate` for a change request without starting documents (`changes`
 3. Read the bodies of the starting documents and the documents reached, and decide the following for each document
    - Whether a review is needed (needed, probably needed, probably not needed), and why
    - If needed, the size (small, medium, large) and a rough effort (person-hours)
-   - Keep in the table every finished task that `estimate` shows as reopened (`reopens`). If you judge that, under some assumption, it does not need rework, still report the `estimate` judgment unchanged: put your own judgment in the review column. In the reason column, write that `estimate` judged it reopened, and the assumption
+   - Keep in the table every finished task that `estimate` shows as reopened (`reopens`). If you judge that, under some assumption, it does not need rework, still report the `estimate` judgment unchanged: put your own judgment in the review column. In the reason column, write that `estimate` judged it reopened, and the assumption. In the effort column, write the effort if it is reworked; leave it out of the total and write it separately as effort that changes with the assumption
 4. Before making the table, confirm the assumptions of the estimate with the user
    - Assumptions are things that affect the estimate but are not written as decided in either the request or the documents. For example, which system or vendor to use, or how much is in scope this time
    - What the documents show to be possible ("the service we use also has that feature" and so on) is not "what has been decided". Show it as an assumption and get confirmation
