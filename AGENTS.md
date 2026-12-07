@@ -76,6 +76,7 @@ examples/        コピーして使うバンドルのテンプレート（pmbok/
 skills/          利用者に配布するClaude Codeのskill（adaptrace-adopt/、adaptrace-change-request/、adaptrace-change-decision/、adaptrace-review/、adaptrace-weekly/、adaptrace-minutes/、adaptrace-record/、adaptrace-supersede/、adaptrace-health/、adaptrace-milestone/、adaptrace-risk/、adaptrace-sync/）
 src/             CLI とコア
   cli/           CLIの共通の関数（shared.ts）と使い方（usage.ts）。commands/ にコマンドごとの処理と表示
+  mcp/           MCPサーバーの共通の関数（shared.ts）。tools/ にツールの組ごとの登録（mcp.ts が一覧の順に呼ぶ）
 hooks/           Claude Codeのプラグインのhook（ADR-060）
 scripts/         リリースのビルドで使うスクリプト（依存パッケージのライセンスの一覧など）
 tests/           テスト。fixtures/ に検証用の OKF バンドル、skills/ にskillの試験
