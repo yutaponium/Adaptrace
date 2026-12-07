@@ -78,6 +78,7 @@
   - 済：4つの提案のツールを追加した（2026-12-08）
   - 済：ツールの説明文を短くした（2026-12-08）。`tools/list` のツールの一覧（`JSON.stringify`）は、23のツールで約26,400文字から約24,500文字になった。ツールを追加する前の19件は約21,800文字
   - [ ] 見送り：見直しの記録の手順を案内する `validate`、`stale`、`progress`、`propose_update`、`assess_context` の説明文は、今までの文のままにした。手順の分岐（依頼の有無、下書き、手の修正、ファイルの見直し）を説明文で案内すると、食い違いが出やすいためである。見直しの記録を1つのツールとコマンドにまとめる案を、ADRで相談する
+  - 残り：存在しない依存先（`dependency-target`）と見直しの依頼がある文書で、言い回しだけを修正した場合の手順がない。`stamp` は検証のエラーがある文書を断り、`settle` は `--changed` なしでは `stale-generated` で断る。見直しの記録をまとめるADRで扱う
   - 残り：skillの共通の書き方と参考訳は、見直しで本文を修正したら `--changed` を付けると案内している。CLIのメッセージは、意味が変わったときだけ `--changed` を付け、言い回しだけなら先に `stamp --verified` で記録すると案内するようになった（2026-12-08）。skillを、見直しの記録をまとめるADRと一緒に、この規則に合わせる
   - 残り：v3.0.0で、`propose_update` から依存関係のキー、`review_requested` の変更、`review: true` を削除する
   - 残り：`resource` と `sources` のファイルに対する見直しは、今は `propose_update` の `review: true` でしかSHA-256を記録できない。v3.0.0で `review: true` を削除する前に、`propose_stamp` か `propose_settle` で記録できるようにする
