@@ -971,8 +971,12 @@ stdioのMCPサーバーとして起動します（[ADR-012](../../.adaptrace/dec
 | `sync_plan` | `adaptrace sync --format json` の計画。書き込まない。Backlog.mdのディレクトリがなければ、エラーを返す |
 | `propose_document` | 新しい文書の案。`path`、`type`、`title`、ほかのキー（`frontmatter`）、本文、`by`（`created`、`modified`、`generated` の `by` にするactor）を受け取る |
 | `propose_update` | 既存の文書の変更案。`set`（キーを設定）、`unset`（キーを削除）、`body`（本文を置き換え）、`by` を受け取る。指定したキーの行だけを書き換える。`review: true` を指定すると、見直して変更が要らなかった記録として、`verified` を今の日時にする案を作る。このとき、`resource` と `sources` のファイルのSHA-256も今の値にする。内容を変える案では、`resources: true` で同じようにする。`review: true` と一緒に指定できるのは、`review_requested` の `set` と `unset` と、`body` だけである。`review_requested` は、見直しで済ませる依頼を削除するのに使う（[ADR-067](../../.adaptrace/decisions/adr-067-review-request-removal.md)）。`body` は、意味を変えない言い回しの修正に使う。本文を置き換え、`generated` は変えない（[ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)、[ADR-068](../../.adaptrace/decisions/adr-068-dates-and-wording-review.md)）。`review: true` と、依頼を削除する変更は、文書が依存先より古いときは断る。依頼の `because` の文書、変更で外す依存先、`ack` に渡した依存先は除く（上の「`verified` を書く前の確認」、[ADR-072](../../.adaptrace/decisions/adr-072-link-and-settle.md)）。ハッシュのない依頼（読めるもの）がある文書では、依頼の一部だけを削除する変更を断る。すべてをまとめて削除する（`settle` と同じ）。空の本文は、文書を消すので断る。本文の先頭のフロントマターは取り除く。`set` では残す依頼を渡す。今ある項目だけを、1件ずつ渡せる。`review: true` を付けない変更でも同じで、`review_requested` は削除しかできない。読めない項目は、`set` では残す。読めない項目があるときの `unset` は、先に手で修正するよう示して断る。`review: true` を付けずに依頼を削除する変更は、内容（本文、`title`、依存関係のキー、`sources`）も変えるときだけ受け付ける。`state` だけを変える場合なども、見直しの記録にならないので断る |
+| `propose_link` | `adaptrace link` の案。`path`、`add` と `remove`（`{ key, to }` のリスト）、`reviewed`、`by`（必須）、`ack` を受け取る（[ADR-076](../../.adaptrace/decisions/adr-076-mcp-write-tools.md)） |
+| `propose_settle` | `adaptrace settle` の案。`path`、`because`、`changed`、`by`（必須）、`ack` を受け取る |
+| `propose_stamp` | `adaptrace stamp` の案。`paths`、`verified`、`by`（必須）、`ack`（`verified: true` のときだけ）を受け取る。手で内容を変えた文書の記録に使う |
+| `propose_supersede` | `adaptrace supersede` の案。`old`、`new`、`by` を受け取る |
 
-提案のツールは、次を返します。
+`propose_document` と `propose_update` は、次を返します。
 
 - `content`：変更後の全文
 - `diff`：unified diff（`patch` でそのまま適用できる）
@@ -980,6 +984,14 @@ stdioのMCPサーバーとして起動します（[ADR-012](../../.adaptrace/dec
 - `newIssues` / `resolvedIssues`：その変更でバンドル全体に新しく出る問題と、消える問題。別の文書で報告される循環なども含む
 - `written: false`
 - `missingRecommended`（`propose_document` だけ）：その型の推奨キーのうち、新しい文書にないもの（下の「推奨キー」）
+
+`propose_link`、`propose_settle`、`propose_stamp`、`propose_supersede` は、CLIの同じ名前のコマンドと同じ処理で案を作ります。日時は今です。複数の文書を変えることがあるので、次を返します。
+
+- CLIの `--format json` と同じ内容：`propose_link` と `propose_settle` は `link`・`settle` の、`propose_stamp` は `stamp` の、`propose_supersede` は `supersede` の出力。何も書き込まないので、`written` は `false`（`stamp` と `supersede` では各 `changes[].written`）、`writeError` は `null` です。`supersede` の `changes[].notInherited` のように、引き継がなかったものと理由も含みます
+- `files`：変える文書ごとの `path`、`content`（変更後の全文）、`issues`（変更後の文書で見つかる問題）
+- `resolvedIssues`：その変更でバンドル全体から消える問題
+
+`errors` が `true` の案は、適用しません。CLIは、このときは書き込みません。
 
 提案では、`modified` を `{ by, at: 今 }` にします。`propose_document` では、`created` と `generated` も同じ値にします。`propose_update` では、内容が変わったときだけ `generated` を `{ by, at: 今 }` にし、古い `timestamp` を削除します（上の「内容の変更」）。`set` や `unset` で渡した `created`、`generated`、`modified`、`timestamp` は使いません。`created` は作成の記録なので、変更では書き換えません。`timestamp` は、`generated` を書くときだけ削除します。内容の日時を失わないためです。これらのキーのほかに変えるものがない指定は、断ります。`review: true` のときは、`generated` を変えずに `verified` を `{ by, at: 今 }` にします。
 `type` は削除できず、空でない文字列だけを受け付けます。

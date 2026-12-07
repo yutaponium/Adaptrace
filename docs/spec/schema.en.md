@@ -964,8 +964,12 @@ No tool writes to files. Each call reads the bundle from disk again.
 | `sync_plan` | The plan of `adaptrace sync --format json`. Does not write. Returns an error when the Backlog.md directory does not exist |
 | `propose_document` | A draft of a new document. Takes `path`, `type`, `title`, other keys (`frontmatter`), the body, and `by` (the actor for the `by` of `created`, `modified` and `generated`) |
 | `propose_update` | A draft change to an existing document. Takes `set` (set keys), `unset` (delete keys), `body` (replace the body) and `by`. Rewrites only the lines of the given keys. With `review: true`, it drafts a record of a review that needed no change, setting `verified` to the current datetime. It also sets the SHA-256 of the `resource` and `sources` files to their current values. For a draft that changes content, `resources: true` does the same. Only `set` and `unset` of `review_requested`, and `body`, may go with `review: true`. `review_requested` is used to remove the requests the review settles ([ADR-067](../../.adaptrace/decisions/adr-067-review-request-removal.md)). `body` is for a wording fix that does not change the meaning: it replaces the body and leaves `generated` as it is ([ADR-063](../../.adaptrace/decisions/adr-063-semantics.md), [ADR-068](../../.adaptrace/decisions/adr-068-dates-and-wording-review.md)). `review: true`, and an edit that removes review requests, are refused when the document is older than a dependency, other than the `because` documents of its requests, the dependencies the edit removes, and the dependencies given in `ack` ("Checks before writing `verified`" above, [ADR-072](../../.adaptrace/decisions/adr-072-link-and-settle.md)). For a document with a (readable) request without a hash, an edit that removes only some requests is refused: every request is removed together (as `settle`). An empty body is refused, since it would erase the document. A frontmatter at the start of the body is dropped. With `set`, pass the requests to keep: only entries there now, each once. The same holds for a change without `review: true`: `review_requested` can only lose entries. Entries that cannot be read stay with `set`; `unset` is refused while there are any, asking to fix them by hand first. A change that removes requests without `review: true` is accepted only when it also changes the content (the body, `title`, the dependency keys, `sources`). A change of only `state`, for example, is refused too, since it is no review record |
+| `propose_link` | A draft of `adaptrace link`. Takes `path`, `add` and `remove` (lists of `{ key, to }`), `reviewed`, `by` (required) and `ack` ([ADR-076](../../.adaptrace/decisions/adr-076-mcp-write-tools.md)) |
+| `propose_settle` | A draft of `adaptrace settle`. Takes `path`, `because`, `changed`, `by` (required) and `ack` |
+| `propose_stamp` | A draft of `adaptrace stamp`. Takes `paths`, `verified`, `by` (required) and `ack` (only with `verified: true`). Use it to record a document whose content was changed by hand |
+| `propose_supersede` | A draft of `adaptrace supersede`. Takes `old`, `new` and `by` |
 
-The proposal tools return the following.
+`propose_document` and `propose_update` return the following.
 
 - `content`: the full text after the change
 - `diff`: a unified diff (can be applied as is with `patch`)
@@ -973,6 +977,14 @@ The proposal tools return the following.
 - `newIssues` / `resolvedIssues`: problems that the change adds to or removes from the whole bundle. This includes cycles reported on other documents
 - `written: false`
 - `missingRecommended` (`propose_document` only): the recommended keys of its type that the new document lacks (see "Recommended keys" below)
+
+`propose_link`, `propose_settle`, `propose_stamp` and `propose_supersede` make their drafts with the same code as the CLI commands of the same name. The time is now. They may change several documents, so they return the following.
+
+- The same as the CLI's `--format json`: the output of `link` or `settle` for `propose_link` and `propose_settle`, of `stamp` for `propose_stamp`, and of `supersede` for `propose_supersede`. As nothing is written, `written` is `false` (each `changes[].written` for `stamp` and `supersede`) and `writeError` is `null`. It includes what was not taken over and why, such as `changes[].notInherited` of `supersede`
+- `files`: for each document to change, its `path`, `content` (the full text after the change) and `issues` (problems found in the changed document)
+- `resolvedIssues`: problems that the change removes from the whole bundle
+
+Do not apply a draft whose `errors` is `true`. The CLI does not write in that case.
 
 A proposal sets `modified` to `{ by, at: now }`. `propose_document` gives `created` and `generated` the same value. `propose_update` sets `generated` to `{ by, at: now }` and deletes the old `timestamp` only when the content changes ("Content changes" above). `created`, `generated`, `modified` and `timestamp` given in `set` or `unset` are not used. `created` is the record of creation, so a change does not rewrite it. `timestamp` is deleted only when `generated` is written, so the date of the content is not lost. A request with nothing else to change is refused. With `review: true`, it leaves `generated` as it is and sets `verified` to `{ by, at: now }`.
 `type` cannot be deleted, and only a non-empty string is accepted.

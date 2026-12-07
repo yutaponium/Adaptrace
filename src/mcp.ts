@@ -37,6 +37,12 @@ import {
   registerReadDocument,
   registerValidate,
 } from "./mcp/tools/read";
+import {
+  registerProposeLink,
+  registerProposeSettle,
+  registerProposeStamp,
+  registerProposeSupersede,
+} from "./mcp/tools/records";
 
 export type { McpOptions } from "./mcp/shared";
 
@@ -95,6 +101,10 @@ export function createServer(options: McpOptions): McpServer {
   registerSyncPlan(server, ctx);
   registerProposeDocument(server, ctx);
   registerProposeUpdate(server, ctx);
+  registerProposeLink(server, ctx);
+  registerProposeSettle(server, ctx);
+  registerProposeStamp(server, ctx);
+  registerProposeSupersede(server, ctx);
   return server;
 }
 

@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- MCPに、`propose_link`、`propose_settle`、`propose_stamp`、`propose_supersede` を追加した（ADR-076）。CLIの `link`、`settle`、`stamp`、`supersede` と同じ処理で案を作り、ファイルには書き込まない。シェルを使えないクライアントでも、依存関係の変更を見直しの依頼として記録し、判断を置き換えられる
+
 ### Changed
 
 - コマンドが読まないオプションを指定すると、警告を標準エラーに出すようにした（`warning: --write is ignored by health` など）。コマンドはそのまま実行する。v3.0.0で、使い方の誤り（終了コード2）にする予定である。これまでは黙って無視していた

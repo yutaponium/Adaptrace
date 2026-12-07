@@ -1,0 +1,315 @@
+// The MCP tools propose_link, propose_settle, propose_stamp and
+// propose_supersede (ADR-076) propose what the CLI's link, settle, stamp
+// and supersede write, and write nothing themselves.
+import { afterEach, expect, mock, spyOn, test } from "bun:test";
+import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { run } from "../src/cli";
+import { createServer } from "../src/mcp";
+
+const dirs: string[] = [];
+
+afterEach(async () => {
+  mock.restore();
+  for (const d of dirs.splice(0)) await rm(d, { recursive: true, force: true });
+});
+
+async function copy(): Promise<string> {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-records-"));
+  dirs.push(dir);
+  await cp("tests/fixtures/supersede", dir, { recursive: true });
+  return dir;
+}
+
+// The bundle with a hash in each latest record, as link and settle need.
+async function hashed(): Promise<string> {
+  const dir = await copy();
+  expect(
+    await cli(dir, [
+      "stamp",
+      "decisions/sns.md",
+      "tasks/setup.md",
+      "--by",
+      "human:sato",
+      "--at",
+      "2026-11-30T10:00:00+09:00",
+      "--write",
+    ]),
+  ).toBe(0);
+  return dir;
+}
+
+// The CLI, quiet, in the bundle at dir.
+async function cli(dir: string, args: string[]): Promise<number> {
+  spyOn(console, "log").mockImplementation(() => {});
+  spyOn(console, "error").mockImplementation(() => {});
+  const code = await run([...args, "--bundle", dir]);
+  mock.restore();
+  return code;
+}
+
+// The CLI's JSON output, in the bundle at dir.
+async function cliOut(
+  dir: string,
+  args: string[],
+): Promise<{ changes: Record<string, unknown>[] }> {
+  const log = spyOn(console, "log").mockImplementation(() => {});
+  spyOn(console, "error").mockImplementation(() => {});
+  await run([...args, "--bundle", dir]);
+  const out = String(log.mock.calls[0]?.[0]);
+  mock.restore();
+  return JSON.parse(out);
+}
+
+interface Result {
+  isError?: boolean;
+  text: string;
+  value: {
+    files: { path: string; content: string; issues: unknown[] }[];
+    errors: boolean;
+    writeError: null;
+    [key: string]: unknown;
+  };
+}
+
+async function connect(dir: string) {
+  const server = createServer({ bundle: dir, backlog: join(dir, "backlog") });
+  const client = new Client({ name: "test", version: "0" });
+  const [x, y] = InMemoryTransport.createLinkedPair();
+  await Promise.all([server.connect(x), client.connect(y)]);
+  const call = async (
+    name: string,
+    args: Record<string, unknown>,
+  ): Promise<Result> => {
+    const r = (await client.callTool({ name, arguments: args })) as {
+      content: { text: string }[];
+      isError?: boolean;
+    };
+    const text = r.content[0]?.text ?? "";
+    return {
+      isError: r.isError,
+      text,
+      value: r.isError ? ({} as Result["value"]) : JSON.parse(text),
+    };
+  };
+  return { call, close: () => client.close() };
+}
+
+// The times differ between two runs: the rest must not.
+const withoutTimes = (text: string) =>
+  text.replace(/\bat: [0-9T:.+Z-]+/g, "at: <now>");
+
+// Each file the tool proposes is what the CLI wrote in cliDir.
+async function sameAsCli(tool: Result, cliDir: string): Promise<void> {
+  expect(tool.isError).not.toBe(true);
+  expect(tool.value.errors).toBe(false);
+  expect(tool.value.writeError).toBeNull();
+  expect(tool.value.files.length).toBeGreaterThan(0);
+  for (const f of tool.value.files) {
+    const written = await readFile(join(cliDir, f.path), "utf8");
+    expect(withoutTimes(f.content)).toBe(withoutTimes(written));
+  }
+}
+
+test("propose_link proposes what link writes", async () => {
+  const [a, b] = [await hashed(), await hashed()];
+  const before = await readFile(join(a, "tasks/setup.md"), "utf8");
+  expect(
+    await cli(b, [
+      "link",
+      "tasks/setup.md",
+      "--add",
+      "depends_on=/decisions/sns.md",
+      "--by",
+      "human:sato",
+      "--write",
+    ]),
+  ).toBe(0);
+  const mcp = await connect(a);
+  const r = await mcp.call("propose_link", {
+    path: "tasks/setup.md",
+    add: [{ key: "depends_on", to: "/decisions/sns.md" }],
+    by: "human:sato",
+  });
+  await sameAsCli(r, b);
+  expect(await readFile(join(a, "tasks/setup.md"), "utf8")).toBe(before);
+  expect(r.value.record).toBe("review_requested");
+  expect(r.value.added).toEqual([
+    { key: "depends_on", to: "/decisions/sns.md" },
+  ]);
+  await mcp.close();
+});
+
+test("propose_settle proposes what settle writes", async () => {
+  const [a, b] = [await hashed(), await hashed()];
+  for (const dir of [a, b]) {
+    expect(
+      await cli(dir, [
+        "link",
+        "tasks/setup.md",
+        "--add",
+        "depends_on=/decisions/sns.md",
+        "--by",
+        "human:sato",
+        "--write",
+      ]),
+    ).toBe(0);
+  }
+  // The settled file starts from the linked one, in both copies.
+  const linked = await readFile(join(a, "tasks/setup.md"), "utf8");
+  expect(
+    await cli(b, ["settle", "tasks/setup.md", "--by", "human:sato", "--write"]),
+  ).toBe(0);
+  const mcp = await connect(a);
+  const r = await mcp.call("propose_settle", {
+    path: "tasks/setup.md",
+    by: "human:sato",
+  });
+  expect(r.isError).not.toBe(true);
+  expect(r.value.settled).toEqual(["/decisions/sns.md"]);
+  const [file] = r.value.files;
+  expect(withoutTimes(file?.content ?? "")).toBe(
+    withoutTimes(await readFile(join(b, "tasks/setup.md"), "utf8")),
+  );
+  expect(await readFile(join(a, "tasks/setup.md"), "utf8")).toBe(linked);
+  await mcp.close();
+});
+
+test("propose_stamp proposes what stamp writes, and ack needs verified", async () => {
+  const [a, b] = [await copy(), await copy()];
+  for (const dir of [a, b]) {
+    const p = join(dir, "tasks/setup.md");
+    await writeFile(p, `${await readFile(p, "utf8")}\nEdited by hand.\n`);
+  }
+  const edited = await readFile(join(a, "tasks/setup.md"), "utf8");
+  expect(
+    await cli(b, ["stamp", "tasks/setup.md", "--by", "human:sato", "--write"]),
+  ).toBe(0);
+  const mcp = await connect(a);
+  const r = await mcp.call("propose_stamp", {
+    paths: ["tasks/setup.md"],
+    by: "human:sato",
+  });
+  expect(r.isError).not.toBe(true);
+  expect(r.value.changes).toEqual([
+    expect.objectContaining({
+      path: "tasks/setup.md",
+      record: "generated",
+      written: false,
+    }),
+  ]);
+  const [file] = r.value.files;
+  expect(withoutTimes(file?.content ?? "")).toBe(
+    withoutTimes(await readFile(join(b, "tasks/setup.md"), "utf8")),
+  );
+  expect(await readFile(join(a, "tasks/setup.md"), "utf8")).toBe(edited);
+  const refused = await mcp.call("propose_stamp", {
+    paths: ["tasks/setup.md"],
+    by: "human:sato",
+    ack: ["/decisions/sns.md"],
+  });
+  expect(refused.isError).toBe(true);
+  expect(refused.text).toBe("ack is for verified: true");
+  // An empty ack names nothing: not refused.
+  const empty = await mcp.call("propose_stamp", {
+    paths: ["tasks/setup.md"],
+    by: "human:sato",
+    ack: [],
+  });
+  expect(empty.isError).not.toBe(true);
+  await mcp.close();
+});
+
+test("propose_supersede proposes what supersede writes", async () => {
+  const [a, b] = [await copy(), await copy()];
+  expect(
+    await cli(b, [
+      "supersede",
+      "decisions/mail.md",
+      "decisions/sns.md",
+      "--by",
+      "human:sato",
+      "--write",
+    ]),
+  ).toBe(0);
+  const mcp = await connect(a);
+  const before = await readFile(join(a, "decisions/sns.md"), "utf8");
+  const r = await mcp.call("propose_supersede", {
+    old: "decisions/mail.md",
+    new: "decisions/sns.md",
+    by: "human:sato",
+  });
+  await sameAsCli(r, b);
+  expect(await readFile(join(a, "decisions/sns.md"), "utf8")).toBe(before);
+  expect(r.value.old).toBe("decisions/mail.md");
+  expect(r.value.new).toBe("decisions/sns.md");
+  expect((r.value.review as string[]).length).toBeGreaterThan(0);
+  // The same summary of each change as supersede --format json, such as
+  // what the new document does not take over and why.
+  const cliJson = await cliOut(a, [
+    "supersede",
+    "decisions/mail.md",
+    "decisions/sns.md",
+    "--by",
+    "human:sato",
+    "--format",
+    "json",
+  ]);
+  const summary = (changes: Record<string, unknown>[]) =>
+    changes.map(({ diff: _, written: __, stamped, ...rest }) => ({
+      ...rest,
+      // The time written: the two runs may differ by a second.
+      stamped: stamped !== null,
+    }));
+  expect(summary(r.value.changes as Record<string, unknown>[])).toEqual(
+    summary(cliJson.changes),
+  );
+  await mcp.close();
+});
+
+test("the record tools refuse what the CLI refuses", async () => {
+  const dir = await copy();
+  const mcp = await connect(dir);
+  const missing = await mcp.call("propose_link", {
+    path: "nope.md",
+    add: [{ key: "depends_on", to: "/decisions/sns.md" }],
+    by: "human:sato",
+  });
+  expect(missing.isError).toBe(true);
+  expect(missing.text).toBe("'nope.md' is not a document");
+  const nothing = await mcp.call("propose_link", {
+    path: "tasks/setup.md",
+    by: "human:sato",
+  });
+  expect(nothing.isError).toBe(true);
+  // The plans name the CLI's options: the tools name their parameters.
+  expect(nothing.text).toBe("nothing to change: give add or remove");
+  // CLI hints become the tools that do the same.
+  const supersedes = await mcp.call("propose_link", {
+    path: "tasks/setup.md",
+    add: [{ key: "supersedes", to: "/decisions/sns.md" }],
+    by: "human:sato",
+  });
+  expect(supersedes.text).toEndWith(": use propose_supersede");
+  const unhashed = await mcp.call("propose_link", {
+    path: "tasks/setup.md",
+    add: [{ key: " depends_on ", to: " /decisions/sns.md " }],
+    by: "human:sato",
+  });
+  expect(unhashed.text).toBe(
+    "tasks/setup.md: its latest record has no hash; add one first with the CLI's adaptrace stamp --backfill (or record it with propose_stamp, verified: true when its content did not change)",
+  );
+  const same = await mcp.call("propose_supersede", {
+    old: "decisions/mail.md",
+    new: "decisions/mail.md",
+  });
+  expect(same.isError).toBe(true);
+  expect(same.text).toBe("the old and the new document are the same");
+  // by is needed, as --by is for the CLI.
+  const noBy = await mcp.call("propose_settle", { path: "tasks/setup.md" });
+  expect(noBy.isError).toBe(true);
+  await mcp.close();
+});
