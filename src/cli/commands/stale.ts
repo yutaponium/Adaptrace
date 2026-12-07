@@ -1,0 +1,69 @@
+import { buildGraph } from "../../graph";
+import { lastUpdated } from "../../history";
+import { type StaleReport, stale } from "../../impact";
+import { day, plural, staleToJson } from "../../output";
+import { resourceStates } from "../../resource";
+import { type Context, doneStates, openBundle, pickFormat } from "../shared";
+
+export async function runStale({
+  bundleDir,
+  values,
+}: Context): Promise<number> {
+  const format = pickFormat(values.format, ["text", "json"]);
+  const done = await doneStates(values.done, values.backlog);
+  const bundle = await openBundle(bundleDir);
+  const report = stale(
+    bundle,
+    buildGraph(bundle),
+    lastUpdated(bundle),
+    new Date(),
+    resourceStates(bundle),
+    done,
+  );
+  console.log(
+    format === "json"
+      ? JSON.stringify(staleToJson(report), null, 2)
+      : formatStale(report),
+  );
+  return 0;
+}
+
+export function formatStale(report: StaleReport): string {
+  const lines: string[] = [];
+  // Open documents first, then finished ones (ADR-063): a change upstream
+  // may mean reopening them, but they are not work in progress.
+  const open = report.stale.filter((d) => !d.done);
+  const done = report.stale.filter((d) => d.done);
+  for (const doc of [...open, ...done]) {
+    if (doc === done[0]) {
+      lines.push(
+        "Done (state is a done value): reopen only if the change needs it",
+      );
+    }
+    lines.push(`${doc.path}  updated ${day(doc.updated)}`);
+    for (const r of doc.reasons) {
+      lines.push(
+        r.kind === "expired"
+          ? `  past stale_after (${r.staleAfterRaw})`
+          : r.kind === "resource-changed"
+            ? `  its file ${r.resource} changed (sha256 now ${r.current}, recorded ${r.recorded})`
+            : r.kind === "resource-unrecorded"
+              ? `  no sha256 recorded for its file ${r.resource} (now ${r.current})`
+              : r.kind === "resource-missing"
+                ? `  its file ${r.resource} is missing or not a readable file`
+                : r.kind === "review-requested"
+                  ? `  rewritten by ${r.requestedBy} at ${r.requestedAt}${r.because ? ` because of ${r.because}` : ""}, review requested`
+                  : `  older than ${r.dependency} (${r.kinds?.join(", ")}, updated ${day(r.dependencyUpdated ?? null)})`,
+      );
+    }
+  }
+  if (report.unknown.length > 0) {
+    lines.push(
+      `Update date unknown, not compared with dependencies: ${report.unknown.join(", ")}`,
+    );
+  }
+  lines.push(
+    `${plural(report.stale.length, "stale document")}${done.length > 0 ? ` (${done.length} done)` : ""}`,
+  );
+  return lines.join("\n");
+}

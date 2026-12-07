@@ -1,0 +1,395 @@
+// Helpers shared by the commands of the CLI.
+import { readFileSync } from "node:fs";
+import { lstat, readdir, stat, writeFile } from "node:fs/promises";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
+import { parseArgs } from "node:util";
+import {
+  type BacklogConfig,
+  defaultBacklogConfig,
+  finishedStates,
+  nowIso,
+  readBacklogConfig,
+} from "../backlog";
+import { loadBundle } from "../bundle";
+import type { Order } from "../impact";
+import { realDay } from "../list";
+import { DEFAULT_JOBS } from "../llm";
+import { conceptPath, isNullText } from "../propose";
+import { DATETIME, type FinishedStates } from "../schema";
+
+export const DEFAULT_BUNDLE = ".adaptrace";
+export const DEFAULT_BACKLOG = "backlog";
+
+// The options of every command, as parseArgs reads them.
+export const OPTIONS = {
+  format: { type: "string" },
+  at: { type: "string" },
+  date: { type: "string" },
+  name: { type: "string" },
+  references: { type: "boolean" },
+  strict: { type: "boolean" },
+  bundle: { type: "string" },
+  backlog: { type: "string" },
+  direction: { type: "string" },
+  write: { type: "boolean" },
+  resolve: { type: "string", multiple: true },
+  "link-base": { type: "string" },
+  llm: { type: "string" },
+  all: { type: "boolean" },
+  by: { type: "string" },
+  timeout: { type: "string" },
+  title: { type: "string" },
+  request: { type: "string" },
+  order: { type: "string" },
+  type: { type: "string" },
+  state: { type: "string" },
+  status: { type: "string" },
+  columns: { type: "string" },
+  sort: { type: "string" },
+  settled: { type: "string" },
+  milestone: { type: "string" },
+  done: { type: "string" },
+  audience: { type: "string" },
+  jobs: { type: "string" },
+  set: { type: "string", multiple: true },
+  "body-file": { type: "string" },
+  verified: { type: "boolean" },
+  backfill: { type: "boolean" },
+  add: { type: "string", multiple: true },
+  remove: { type: "string", multiple: true },
+  reviewed: { type: "boolean" },
+  because: { type: "string", multiple: true },
+  changed: { type: "boolean" },
+  ack: { type: "string", multiple: true },
+  help: { type: "boolean", short: "h" },
+  version: { type: "boolean", short: "v" },
+} as const;
+
+function parse(args: string[]) {
+  return parseArgs({ args, allowPositionals: true, options: OPTIONS });
+}
+
+export { parse };
+
+export type Values = ReturnType<typeof parse>["values"];
+
+// What a command is given: the command line, read.
+export interface Context {
+  command: string;
+  dir: string | undefined;
+  rest: string[];
+  bundleDir: string | undefined;
+  values: Values;
+}
+
+export class UsageError extends Error {}
+
+// --at as given, checked, or now in UTC.
+export function atOption(given: string | undefined): string {
+  const at = given ?? nowIso(new Date());
+  if (
+    !DATETIME.test(at) ||
+    !realDay(at) ||
+    // No 24:00 or 60 minutes: written as given, it would read as another time.
+    !/T([01]\d|2[0-3]):[0-5]\d(:[0-5]\d(\.\d+)?)?(Z|[+-]([01]\d|2[0-3]):?[0-5]\d)$/.test(
+      at,
+    ) ||
+    Number.isNaN(new Date(at).getTime())
+  ) {
+    throw new UsageError(
+      `--at must be a date and time with a UTC offset, such as 2026-11-30T10:00:00+09:00`,
+    );
+  }
+  // Not in the future: a typo there would keep documents stale until that
+  // day. A few minutes of clock difference are allowed.
+  if (new Date(at).getTime() > Date.now() + 10 * 60 * 1000) {
+    throw new UsageError(`--at ${at} is in the future`);
+  }
+  return at;
+}
+
+// Reads a file of the bundle at `root`; a file that cannot be read is a
+// usage error.
+export function readerFor(root: string): (path: string) => string {
+  return (p) => {
+    try {
+      return readFileSync(join(root, p), "utf8");
+    } catch (e) {
+      throw new UsageError(`cannot read ${p}: ${(e as Error).message}`);
+    }
+  };
+}
+
+// Writes the planned changes in order, when asked and without errors,
+// stopping at the first failure.
+export async function writeChanges(
+  root: string,
+  changes: readonly { path: string; text: string }[],
+  write: boolean,
+  errors: boolean,
+): Promise<{ written: string[]; writeError: string | null }> {
+  const written: string[] = [];
+  if (!write) return { written, writeError: null };
+  if (errors) return { written, writeError: "the changes would have errors" };
+  for (const c of changes) {
+    try {
+      await writeFile(join(root, c.path), c.text);
+      written.push(c.path);
+    } catch (e) {
+      return { written, writeError: `${c.path}: ${(e as Error).message}` };
+    }
+  }
+  return { written, writeError: null };
+}
+
+export async function openBundle(dir: string | undefined) {
+  const root = dir ?? DEFAULT_BUNDLE;
+  const info = await stat(root).catch(() => null);
+  if (!info?.isDirectory())
+    throw new UsageError(`bundle directory '${root}' not found`);
+  return loadBundle(root);
+}
+
+export async function isDirectory(path: string): Promise<boolean> {
+  return (await stat(path).catch(() => null))?.isDirectory() ?? false;
+}
+
+export function pickOption(
+  name: string,
+  value: string | undefined,
+  allowed: string[],
+): string {
+  const picked = value ?? allowed[0];
+  if (picked === undefined || !allowed.includes(picked)) {
+    throw new UsageError(`${name} must be one of ${allowed.join(", ")}`);
+  }
+  return picked;
+}
+
+export function pickOrder(value: string | undefined): Order {
+  return pickOption("--order", value, ["depth", "review"]) as Order;
+}
+
+export function pickFormat(
+  value: string | undefined,
+  allowed: string[],
+): string {
+  const format = value ?? allowed[0];
+  if (format === undefined || !allowed.includes(format)) {
+    throw new UsageError(`--format must be one of ${allowed.join(", ")}`);
+  }
+  return format;
+}
+
+// --timeout in milliseconds. setTimeout takes at most 2^31 - 1 ms.
+export function parseTimeout(value: string | undefined): number {
+  const seconds = Number(value ?? "300");
+  if (!Number.isFinite(seconds) || seconds <= 0 || seconds > 2_147_483) {
+    throw new UsageError(
+      "--timeout must be a number of seconds between 0 and 2147483",
+    );
+  }
+  return seconds * 1000;
+}
+
+// YYYY-MM-DD in the local time zone, for the log.md heading.
+export function localDate(now: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+export function parseJobs(value: string | undefined): number {
+  const jobs = Number(value ?? DEFAULT_JOBS);
+  if (!Number.isInteger(jobs) || jobs < 1 || jobs > 64) {
+    throw new UsageError("--jobs must be a whole number from 1 to 64");
+  }
+  return jobs;
+}
+
+// The path for new is a bundle path, as in propose_document. A path given
+// from the current directory (".adaptrace/tasks/x" from the repository)
+// would be read as another place in the bundle: when its first directory
+// is not in the bundle and it lands elsewhere in the bundle on disk, it is
+// refused with the bundle path to give instead.
+export async function checkBundlePath(
+  root: string,
+  arg: string,
+): Promise<void> {
+  const file = conceptPath(arg);
+  if (typeof file !== "string") return;
+  // loadBundle does not follow symbolic links to directories, and a file
+  // it did not list (a link, a directory) is still taken. A name that
+  // differs only in case would be the same entry on macOS and Windows,
+  // and the document would be checked under one path and read under
+  // another.
+  const parts = file.split("/");
+  for (let i = 1; i <= parts.length; i++) {
+    const part = parts[i - 1] ?? "";
+    const names = await readdir(join(root, ...parts.slice(0, i - 1))).catch(
+      () => [] as string[],
+    );
+    if (!names.includes(part)) {
+      // macOS may return names in NFD; compare in NFC as well.
+      const same = (n: string) => n.normalize("NFC").toLowerCase();
+      const other = names.find((n) => same(n) === same(part));
+      if (other !== undefined) {
+        throw new UsageError(
+          `'${file}': '${part}' differs only in case or form from '${other}' in the bundle`,
+        );
+      }
+      break;
+    }
+    const at = join(root, ...parts.slice(0, i));
+    const info = await lstat(at).catch(() => null);
+    if (info === null) break;
+    if (i === parts.length) {
+      throw new UsageError(`'${file}' already exists`);
+    }
+    if (info.isSymbolicLink()) {
+      throw new UsageError(
+        `'${file}' is under a symbolic link, which the bundle does not read`,
+      );
+    }
+    if (!info.isDirectory()) {
+      throw new UsageError(
+        `'${file}' is under '${parts.slice(0, i).join("/")}', a file`,
+      );
+    }
+  }
+  const first = parts[0] ?? "";
+  if (parts.length < 2 || (await isDirectory(join(root, first)))) return;
+  const onDisk = relative(resolve(root), resolve(arg)).split(sep).join("/");
+  if (
+    onDisk === "" ||
+    onDisk === ".." ||
+    onDisk.startsWith("../") ||
+    isAbsolute(onDisk)
+  ) {
+    return;
+  }
+  const meant = onDisk.endsWith(".md") ? onDisk : `${onDisk}.md`;
+  if (meant !== file) {
+    throw new UsageError(
+      `'${arg}' is a bundle path ('${file}'); for the file it names from here, give '${meant}'${isAbsolute(arg) ? "" : `, or '/${file}' to keep it`}`,
+    );
+  }
+}
+
+export const LIST_KEYS = ["tags", "participants"];
+
+// --set key=value, for new: values are strings, and a key given more than
+// once becomes a list. type, title and the dates have their own options.
+// A key set to null alone records that there is none (ADR-058, ADR-063),
+// except sources: no basis is derived_from=null.
+export function parseSet(pairs: string[]): Record<string, unknown> {
+  // A Map: a key such as "constructor" must not read Object.prototype.
+  const fm = new Map<string, string | string[]>();
+  for (const pair of pairs) {
+    const at = pair.indexOf("=");
+    const key = at === -1 ? "" : pair.slice(0, at).trim();
+    const value = at === -1 ? "" : pair.slice(at + 1).trim();
+    if (key === "" || value === "") {
+      throw new UsageError(`--set needs key=value, not '${pair}'`);
+    }
+    if (
+      [
+        "type",
+        "title",
+        "created",
+        "modified",
+        "generated",
+        "timestamp",
+      ].includes(key)
+    ) {
+      throw new UsageError(
+        `--set cannot give '${key}': use --type, --title or --by`,
+      );
+    }
+    const old = fm.get(key);
+    fm.set(
+      key,
+      old === undefined
+        ? value
+        : [...(Array.isArray(old) ? old : [old]), value],
+    );
+  }
+  const out: Record<string, unknown> = Object.fromEntries(fm);
+  // Keys the schema defines as lists stay lists with one value.
+  for (const key of LIST_KEYS) {
+    const value = fm.get(key);
+    if (typeof value === "string") out[key] = [value];
+  }
+  // sources is a list of mappings (ADR-058). Each value is a title, such
+  // as "RFP v2": what a value names is not guessed. A file for stale to
+  // track is written as a resource by hand or with propose_update, which
+  // also records its SHA-256.
+  const sources = fm.get("sources");
+  if (sources !== undefined) {
+    const values = [sources].flat();
+    if (values.some(isNullText)) {
+      throw new UsageError(
+        "--set sources=null names no source; to record that there is no basis, give --set derived_from=null",
+      );
+    }
+    out.sources = values.map((v) => ({ title: v }));
+  }
+  for (const [key, value] of fm) {
+    if (key === "sources") continue;
+    const values = [value].flat();
+    if (values.every(isNullText)) out[key] = null;
+    else if (values.some(isNullText)) {
+      throw new UsageError(`--set ${key}=null cannot go with other values`);
+    }
+  }
+  return out;
+}
+
+export const warn = (m: string) => console.error(`warning: ${m}`);
+
+// The Backlog.md config in --backlog, when the directory is there. The
+// default may well be missing; a path given and missing is a slip, so it
+// is warned about (ADR-073). A config.yml that cannot be read is warned
+// about, and the defaults are used as for a directory without one.
+export async function backlogConfig(
+  dir: string | undefined,
+): Promise<BacklogConfig | undefined> {
+  const backlogDir = dir ?? DEFAULT_BACKLOG;
+  if (await isDirectory(backlogDir)) {
+    return (
+      (await readBacklogConfig(backlogDir, warn)) ?? defaultBacklogConfig()
+    );
+  }
+  if (dir !== undefined) {
+    warn(
+      `--backlog ${dir} is not a directory, so no Backlog.md statuses are used`,
+    );
+  }
+  return undefined;
+}
+
+// The state values that mean finished for stale and coverage (ADR-063,
+// ADR-073): --done, a comma-separated list, or the defaults, with the
+// Backlog.md statuses.
+export async function doneStates(
+  value: string | undefined,
+  dir: string | undefined,
+): Promise<FinishedStates> {
+  return finishedStates(givenDone(value), await backlogConfig(dir));
+}
+
+export function givenDone(value: string | undefined): string[] | undefined {
+  if (value === undefined) return undefined;
+  const done = value
+    .split(",")
+    .map((v) => v.trim())
+    .filter((v) => v !== "");
+  if (done.length === 0) {
+    throw new UsageError("--done needs at least one state value");
+  }
+  return done;
+}
+
+export function llmCommand(value: string | undefined): string | undefined {
+  const command = value ?? process.env.ADAPTRACE_LLM;
+  return command === undefined || command.trim() === "" ? undefined : command;
+}

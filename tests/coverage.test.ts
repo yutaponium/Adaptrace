@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
 import { loadBundle } from "../src/bundle";
+import { formatCoverage } from "../src/cli/commands/coverage";
 import { coverage } from "../src/coverage";
 import { buildGraph } from "../src/graph";
-import { formatCoverage } from "../src/output";
 
 const FIXTURE = "tests/fixtures/requirement-coverage";
 const bundle = await loadBundle(FIXTURE);

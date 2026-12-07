@@ -1,0 +1,142 @@
+import pkg from "../../../package.json";
+import type { AssessContext } from "../../assess";
+import { assessContext } from "../../assess";
+import { nowIso } from "../../backlog";
+import { buildGraph } from "../../graph";
+import { lastUpdated } from "../../history";
+import { findConcept } from "../../impact";
+import { type Assessment, assess, withoutFrontmatter } from "../../llm";
+import { assessToJson, day, indent, plural } from "../../output";
+import {
+  type Context,
+  llmCommand,
+  openBundle,
+  parseJobs,
+  parseTimeout,
+  pickFormat,
+  UsageError,
+} from "../shared";
+
+export async function runAssess({
+  dir,
+  bundleDir,
+  values,
+}: Context): Promise<number> {
+  const format = pickFormat(values.format, ["text", "json"]);
+  if (dir === undefined) throw new UsageError("assess needs a document");
+  const timeout = parseTimeout(values.timeout);
+  const jobs = parseJobs(values.jobs);
+  const bundle = await openBundle(bundleDir);
+  const target = findConcept(bundle, dir);
+  if (target === null) {
+    throw new UsageError(`'${dir}' is not a document in ${bundle.root}`);
+  }
+  const ctx = await assessContext(
+    bundle,
+    buildGraph(bundle),
+    lastUpdated(bundle),
+    target,
+    { all: values.all ?? false },
+  );
+  const command = llmCommand(values.llm);
+  const assessments =
+    command === undefined
+      ? null
+      : await assess(bundle, ctx, {
+          command,
+          by: values.by ?? `adaptrace/${pkg.version}`,
+          now: nowIso(new Date()),
+          timeoutMs: timeout,
+          jobs,
+        });
+  console.log(
+    format === "json"
+      ? JSON.stringify(assessToJson(ctx, assessments), null, 2)
+      : formatAssess(ctx, assessments),
+  );
+  return assessments?.some(
+    (a) => a.judgment === null || (a.error && a.proposal === null),
+  )
+    ? 1
+    : 0;
+}
+
+export function formatAssess(
+  ctx: AssessContext,
+  assessments: Assessment[] | null,
+): string {
+  const lines = [`${ctx.target} was updated ${day(ctx.updated)}`];
+  if (ctx.items.length === 0) {
+    lines.push("", "No direct dependents to assess.");
+    return lines.join("\n");
+  }
+  for (const [i, item] of ctx.items.entries()) {
+    const a = assessments?.[i];
+    lines.push("");
+    const head = `${item.path}  ${item.kinds.join(", ")}  updated ${day(item.updated)}`;
+    if (a === undefined) {
+      lines.push(
+        `${head}${item.needsReview ? `  needs review${item.requested ? " (review requested)" : ""}` : ""}`,
+      );
+      if (item.change === null) {
+        lines.push(
+          `  The earlier version of ${ctx.target} is unknown (${item.path} has no commit, or ${ctx.target} was not in it).`,
+        );
+      } else if (item.change === "") {
+        lines.push(`  ${ctx.target} has not changed since then.`);
+      } else {
+        lines.push(
+          `  Changes since ${item.baseline?.commit.slice(0, 7)} (${item.baseline?.at}):`,
+        );
+        lines.push(...indent(item.change, "    "));
+      }
+      continue;
+    }
+    if (a.judgment === null) {
+      lines.push(`${head}  error`, `  ${a.error}`);
+      continue;
+    }
+    lines.push(`${head}  ${a.judgment.verdict}`);
+    lines.push(...indent(a.judgment.reason, "  "));
+    if (a.proposal !== null) {
+      lines.push(
+        a.judgment.verdict === "none"
+          ? "  Proposal: record the review in verified"
+          : "  Proposal:",
+      );
+      lines.push(...indent(a.proposal.diff, "    "));
+      for (const issue of a.proposal.newIssues) {
+        lines.push(`    ${issue.severity} ${issue.file}  ${issue.message}`);
+      }
+    } else if (a.error) {
+      lines.push(`  No proposal: ${a.error}`);
+    } else if (a.withheld) {
+      lines.push(`  No proposal: ${a.withheld}`);
+      const body =
+        a.judgment.verdict === "minor" && typeof a.judgment.body === "string"
+          ? withoutFrontmatter(a.judgment.body)
+          : "";
+      if (body.trim() !== "") {
+        lines.push("  The new body it suggested:", ...indent(body, "    "));
+      }
+    }
+  }
+  lines.push("");
+  if (assessments === null) {
+    lines.push(
+      `${plural(ctx.items.length, "document")} to assess. Give --llm <command> (or set ADAPTRACE_LLM) to judge them.`,
+    );
+  } else {
+    // A judged document whose proposal could not be made counts as an
+    // error, not under its verdict, so each document is counted once.
+    const failed = (a: Assessment) =>
+      a.judgment === null || Boolean(a.error && a.proposal === null);
+    const count = (v: string) =>
+      assessments.filter((a) => !failed(a) && a.judgment?.verdict === v).length;
+    const errors = assessments.filter(failed).length;
+    lines.push(
+      `${count("major")} major, ${count("minor")} minor, ${count("none")} none${errors > 0 ? `, ${plural(errors, "error")}` : ""}. Nothing was written.`,
+    );
+  }
+  return lines.join("\n");
+}

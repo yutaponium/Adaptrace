@@ -5,11 +5,12 @@ import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { loadBundle } from "../src/bundle";
+import { formatStale } from "../src/cli/commands/stale";
 import { buildGraph } from "../src/graph";
 import { lastUpdated } from "../src/history";
 import { stale } from "../src/impact";
 import { createServer } from "../src/mcp";
-import { formatStale, staleToJson } from "../src/output";
+import { staleToJson } from "../src/output";
 import {
   fileSha256,
   localResources,
