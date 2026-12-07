@@ -652,18 +652,22 @@ function planReviewed(
   }
   // review records a hand edit as reviewed only for the body: a change of
   // the title, a dependency key or sources is a change of meaning (link
-  // for a dependency), so it is not recorded as a wording fix.
+  // for a dependency), so it is not recorded as a wording fix. When the
+  // hashes cannot tell the sides (no hash, or a request written without
+  // one), git tells whether the content changed, not where.
   if (!settle && !options.changed) {
-    const now = conceptHash(doc);
-    const recorded = [...entries, ...latestRecords(doc.frontmatter)]
-      .map(recordHash)
-      .flatMap((r) => (r.kind === "hash" ? [r.hash] : []));
-    if (
-      recorded.length > 0 &&
-      !recorded.some((h) => h.frontmatter === now.frontmatter)
-    ) {
+    const sides = hashDrift(doc);
+    if (sides?.includes("frontmatter")) {
       return {
         error: `${path}: its title, dependency keys or sources changed after its latest record or request; give --meaning-changed if that is part of this review (adaptrace link changes a dependency with a review request)`,
+      };
+    }
+    if (
+      sides === null &&
+      driftIssues(bundle, [doc]).some((i) => i.code === "stale-generated")
+    ) {
+      return {
+        error: `${path}: its content changed after its latest record, and its records have no hash to tell which part; give --meaning-changed if the meaning changed, or record a wording fix with adaptrace stamp --verified first`,
       };
     }
   }
@@ -727,7 +731,7 @@ function planReviewed(
         );
   if (edited === null || comments(edited) < comments(before)) {
     return {
-      error: `${path}: ${entries.length === 0 ? "the frontmatter" : "review_requested"} cannot be edited safely; edit it by hand`,
+      error: `${path}: ${Object.keys(files).length > 0 ? "the frontmatter" : "review_requested"} cannot be edited safely; edit it by hand`,
     };
   }
   const plan = planStamp(bundle, [path], () => edited, stamp, {

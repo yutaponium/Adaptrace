@@ -74,8 +74,8 @@ Commands:
   settle <document>   Settle the review requests of <document> (--because picks them):
                       remove their entries and record the review with verified, or with
                       generated with --changed (shows the change; --write applies it)
-  review <document>   Record the review of <document>: verified, or generated with
-                      --meaning-changed, whether or not its content was edited by hand;
+  review <document>   Record the review of <document>: verified (a body edited by hand
+                      counts as a wording fix), or generated with --meaning-changed;
                       settles its review requests (--because picks them) and, with
                       --files, records the SHA-256 of its files (shows the change;
                       --write applies it)

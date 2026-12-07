@@ -238,3 +238,72 @@ test("a title or dependency changed by hand is not recorded as a wording fix", a
   expect(r.err).toContain("give --meaning-changed");
   expect((await review(dir, "--meaning-changed")).code).toBe(0);
 });
+
+test("a request supersede wrote without a hash is settled with verified, as settle does", async () => {
+  const dir = await bundle(false);
+  const sender = "tasks/sender.md";
+  expect(
+    (
+      await cli(dir, [
+        "stamp",
+        sender,
+        "--by",
+        "human:sato",
+        "--at",
+        "2026-11-30T10:00:00+09:00",
+        "--write",
+      ])
+    ).code,
+  ).toBe(0);
+  await editBody(dir, sender);
+  expect(
+    (
+      await cli(dir, [
+        "supersede",
+        "decisions/mail.md",
+        "decisions/sns.md",
+        "--by",
+        "human:sato",
+        "--write",
+      ])
+    ).code,
+  ).toBe(0);
+  const settle = await cli(dir, ["settle", sender, "--by", "human:sato"]);
+  const r = await cli(dir, ["review", sender, "--by", "human:sato"]);
+  expect(settle.code).toBe(0);
+  expect(r.code).toBe(0);
+  expect(r.out).toContain("verified");
+});
+
+test("without a hash, a change git sees is not taken as a wording fix", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-review-git-"));
+  dirs.push(dir);
+  await cp("tests/fixtures/supersede", dir, { recursive: true });
+  const git = (...args: string[]) => {
+    const r = Bun.spawnSync(["git", "-C", dir, ...args], {
+      env: {
+        ...process.env,
+        GIT_AUTHOR_NAME: "t",
+        GIT_AUTHOR_EMAIL: "t@example.com",
+        GIT_COMMITTER_NAME: "t",
+        GIT_COMMITTER_EMAIL: "t@example.com",
+      },
+    });
+    if (r.exitCode !== 0) throw new Error(r.stderr.toString());
+  };
+  git("init", "-q");
+  git("add", "-A");
+  git("commit", "-qm", "init");
+  const p = join(dir, TASK);
+  await writeFile(
+    p,
+    (await readFile(p, "utf8")).replace(
+      "title: Set up the mail server",
+      "title: Set up the SNS topic",
+    ),
+  );
+  const r = await review(dir);
+  expect(r.code).toBe(2);
+  expect(r.err).toContain("no hash to tell which part");
+  expect((await review(dir, "--meaning-changed")).code).toBe(0);
+});
