@@ -16,7 +16,7 @@ LLMがskillを読んで判断するので、同じ入力でも結果は毎回少
 
 | ファイル | 内容 |
 |---|---|
-| `repo/` | 模擬のリポジトリ。要件定義書（1ファイルに2件）、ADR2件、議事録（宿題とリスクを含む）、Excelのスケジュール（ダミー）、READMEからのリンク、Backlog.mdの `backlog/config.yml`（`statuses` は `Backlog`、`In Progress`、`Review`、`Completed`） |
+| `repo/` | 模擬のリポジトリ。要件定義書（1ファイルに2件）、ADR2件、議事録（宿題とリスクを含む）、Excelのスケジュール（ダミー）、READMEからのリンク、Backlog.mdの `backlog/config.yml`。`statuses` は `Backlog`、`In Progress`、`Review`、`Completed` |
 | `setup.sh` | `repo/` から試験用のgitリポジトリを作り、skillをコピーする。コミットの日付は2026-11-10に固定する |
 | `prompts/runner.md` | 実行役への依頼 |
 | `../run.ts` | すべてのskillで共通の実行役。試験用のリポジトリを作り、実行役と利用者役の2つのエージェント（`claude -p`）でskillを実行し、`check.ts` で確認する。これを指定した回数（既定3回）くり返す |
