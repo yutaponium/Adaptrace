@@ -422,7 +422,7 @@ adaptrace review tasks/sender.md --files --by human:sato                        
 
 | The document | Without `--meaning-changed` | With `--meaning-changed` |
 | --- | --- | --- |
-| No change after its latest record and requests | `verified` | A usage error |
+| No change after its latest record and requests | `verified` | A usage error. For a document whose records have no hash, `generated` is written without telling whether it changed |
 | Its body changed after its latest record (`stale-generated`) | `verified` (the current hash) | `generated` |
 
 - The review requests are removed in the same write. With `--because`, only the entries whose `because` is that document are removed; without it, all are. A document with no request is recorded too

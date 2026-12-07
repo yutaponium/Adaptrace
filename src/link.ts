@@ -2,7 +2,7 @@
 // dependencies and for a settled review request, so the skills only ask
 // the person what they judged.
 import { posix } from "node:path";
-import { type Bundle, withFiles } from "./bundle";
+import { type Bundle, type Concept, withFiles } from "./bundle";
 import { driftIssues, hashDrift, latestRecords } from "./drift";
 import { addReviewRequest, comments, parseDocument } from "./frontmatter";
 import { buildGraph, conceptAt, dependencyTargets } from "./graph";
@@ -658,7 +658,7 @@ function planReviewed(
   // git confirms that nothing changed, and otherwise the person says.
   if (!settle && !options.changed) {
     const sides = hashDrift(doc);
-    if (sides?.includes("frontmatter")) {
+    if (sides !== null && sides.length > 0 && frontmatterMoved(doc)) {
       return {
         error: `${path}: its title, dependency keys or sources changed after its latest record or request; give --meaning-changed if that is part of this review (adaptrace link changes a dependency with a review request)`,
       };
@@ -768,4 +768,29 @@ function planReviewed(
     record: options.changed ? "generated" : "verified",
     recorded: Object.keys(files),
   };
+}
+
+// Whether the title, a dependency key or sources changed after the latest
+// record: against the latest records, and the review requests written
+// since them (by link or supersede, with the content they left). An older
+// request is not compared: the record after it may have changed them.
+function frontmatterMoved(doc: Concept): boolean {
+  const fm = doc.frontmatter;
+  const latest = latestRecords(fm);
+  const time = (e: unknown) => {
+    const at =
+      e !== null && typeof e === "object"
+        ? (e as Record<string, unknown>).at
+        : undefined;
+    return typeof at === "string" ? Date.parse(at) : Number.NaN;
+  };
+  const since = Math.max(...latest.map(time).filter(Number.isFinite));
+  const requests = Array.isArray(fm.review_requested)
+    ? fm.review_requested.filter((e) => !(time(e) < since))
+    : [];
+  const now = conceptHash(doc).frontmatter;
+  const hashes = [...latest, ...requests]
+    .map(recordHash)
+    .flatMap((r) => (r.kind === "hash" ? [r.hash.frontmatter] : []));
+  return hashes.length > 0 && !hashes.includes(now);
 }

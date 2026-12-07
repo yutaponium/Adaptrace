@@ -429,7 +429,7 @@ adaptrace review tasks/sender.md --files --by human:sato                        
 
 | 文書の状態 | `--meaning-changed` なし | `--meaning-changed` あり |
 | --- | --- | --- |
-| 最新の記録と依頼の後に変更がない | `verified` | 使い方の誤り |
+| 最新の記録と依頼の後に変更がない | `verified` | 使い方の誤り。記録にハッシュがない文書では、変更の有無を判定せずに `generated` を書く |
 | 最新の記録の後に本文の変更がある（`stale-generated`） | `verified`（今のハッシュ） | `generated` |
 
 - 見直しの依頼は、同じ書き込みで外します。`--because` を指定すると、`because` がその文書の項目だけを外します。指定がなければ、すべての項目を外します。依頼がない文書も記録します

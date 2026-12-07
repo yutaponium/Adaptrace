@@ -75,7 +75,8 @@ Commands:
                       remove their entries and record the review with verified, or with
                       generated with --changed (shows the change; --write applies it)
   review <document>   Record the review of <document>: verified (a body edited by hand
-                      counts as a wording fix), or generated with --meaning-changed;
+                      counts as a wording fix where the records have a hash), or
+                      generated with --meaning-changed;
                       settles its review requests (--because picks them) and, with
                       --files, records the SHA-256 of its files (shows the change;
                       --write applies it)

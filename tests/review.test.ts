@@ -404,3 +404,23 @@ test("a document never recorded needs --meaning-changed", async () => {
   expect(m.code).toBe(0);
   expect(JSON.parse(m.out).record).toBe("generated");
 });
+
+test("a title changed after the latest record is caught past an older request", async () => {
+  const dir = await bundle(true);
+  const p = join(dir, TASK);
+  const retitle = async (from: string, to: string) =>
+    writeFile(
+      p,
+      (await readFile(p, "utf8")).replace(`title: ${from}`, `title: ${to}`),
+    );
+  await retitle("Set up the mail server", "Set up the SNS topic");
+  expect(
+    (await cli(dir, ["stamp", TASK, "--by", "human:sato", "--write"])).code,
+  ).toBe(0);
+  // Back to the title the old request recorded, and the body edited.
+  await retitle("Set up the SNS topic", "Set up the mail server");
+  await editBody(dir);
+  const r = await review(dir);
+  expect(r.code).toBe(2);
+  expect(r.err).toContain("its title, dependency keys or sources changed");
+});
