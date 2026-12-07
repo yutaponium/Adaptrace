@@ -3,7 +3,7 @@
 // same: the Japanese ones in skills/, and the English reference
 // translations in docs/skills/.
 import { describe, expect, test } from "bun:test";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const ROOT = join(import.meta.dir, "..");
@@ -40,17 +40,26 @@ describe("the shared section of the skills", () => {
   });
   for (const c of cases) {
     test(`is the same in every ${c.name}`, () => {
-      const first = skills[0] as string;
-      const expected = section(readFileSync(c.file(first), "utf8"), c.heading);
-      expect(expected).not.toBeNull();
+      const missingFile = skills.filter((s) => !existsSync(c.file(s)));
+      expect({ missingFile }).toEqual({ missingFile: [] });
+      // The skills grouped by their copy of the section: one group when
+      // all are the same. A failure names the skills of each copy, so the
+      // one that drifted is the small group, whichever skill it is.
+      const groups = new Map<string, string[]>();
+      const missingSection: string[] = [];
       for (const s of skills) {
-        const actual = section(readFileSync(c.file(s), "utf8"), c.heading);
-        // The name of the skill whose copy differs, in the failure.
-        expect({ skill: s, section: actual }).toEqual({
-          skill: s,
-          section: expected,
-        });
+        const text = section(readFileSync(c.file(s), "utf8"), c.heading);
+        if (text === null) {
+          missingSection.push(s);
+          continue;
+        }
+        groups.set(text, [...(groups.get(text) ?? []), s]);
       }
+      expect({ missingSection }).toEqual({ missingSection: [] });
+      const copies = [...groups.values()].sort((a, b) => a.length - b.length);
+      expect({ copies: copies.length > 1 ? copies : [] }).toEqual({
+        copies: [],
+      });
     });
   }
 });
