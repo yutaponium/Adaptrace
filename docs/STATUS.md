@@ -58,7 +58,7 @@
 - [ ] skill `adaptrace-weekly` と `adaptrace-milestone` は、`config.yml could not be read` の警告を `stale` と `coverage` が出すものとして書いている。`board` と `estimate` も同じ警告を出すようになったので、文言をそろえる。`stale` も警告するので、影響は小さい。英語の参考訳も更新する
 - [x] `adaptrace-minutes` と `adaptrace-adopt` で、Backlog.mdで運用するバンドルでは、終わったTaskの `state` に、`statuses` の最後の値を `sync` と同じ規則で変換した値を使うようにした（2026-12-05、ADR-074）。これまでは、終わったことを表す値がなければ `done` を勧めていた
 - [x] `adaptrace-change-request` で、`estimate` に完了の値と `--backlog` を渡すようにした（2026-12-05）。完了の値の決め方は、`adaptrace-milestone` にそろえた。これまでは `--done` を渡さず、`completed` などで終わったTaskが「作り直しになるタスク」に出なかった
-- [x] skillの試験（2026-12-07）で出たSkill issuesのうち、Backlog.mdの完了の値に関わる3件を修正した。`adaptrace-adopt` に、まだ始めていないTaskの値の決め方を書いた。`adaptrace-minutes` とあわせて、`default_status` が `statuses` にないときは、`statuses` の値を使うようにした。`sync` が書き出せないためである。`adaptrace-change-request` に、`state` を持たないMilestoneと `status: draft` のMilestoneの扱いと、`estimate` の作り直しの判定とエージェントの判断が違うときの書き方を書いた
+- [x] skillの試験（2026-12-07）で出たSkill issuesのうち、Backlog.mdの完了の値に関わる3件を修正した。`adaptrace-adopt` に、まだ始めていないTaskの値の決め方を書いた。`adaptrace-minutes` とあわせて、`default_status` が `statuses` にないときは、`statuses` の値を使うようにした。`sync` が書き出せないためである。`adaptrace-change-request` に、`state` を持たないMilestoneと、`status: draft` のMilestoneの扱いを書いた。作り直しの判定がエージェントの判断と違うときの書き方も書いた
 - [ ] skillの試験（2026-12-07）で出た、ほかのSkill issuesに対応する。複数回出たものは次のとおり
   - Backlog.mdの箇条が長く、条件が入れ子で読みにくい（`adaptrace-minutes`、`adaptrace-adopt`、`adaptrace-change-request`）
   - Taskを作った後に `sync` でBacklog.mdに書き出す手順がない（`adaptrace-adopt`、`adaptrace-minutes`）。skillの範囲の決定なので、ADRで相談する
