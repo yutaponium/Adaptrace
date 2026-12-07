@@ -478,7 +478,7 @@ export function driftIssues(
       code: "stale-generated",
       file: concept.path,
       line: 1,
-      message: `the content (${sides.map((s) => (s === "frontmatter" ? "frontmatter: title, dependency keys or sources" : s)).join("; ")}) changed after the last record (its sha256) without a new generated or verified: update generated if the meaning changed, or add verified if it was only wording, with adaptrace stamp, or with MCP propose_stamp (verified: true for wording); when the edit was the review of a review request, with adaptrace settle --changed or MCP propose_settle (changed: true); a generated or verified written by hand keeps the old sha256`,
+      message: `the content (${sides.map((s) => (s === "frontmatter" ? "frontmatter: title, dependency keys or sources" : s)).join("; ")}) changed after the last record (its sha256) without a new generated or verified: update generated if the meaning changed, or add verified if it was only wording, with adaptrace stamp, or with MCP propose_stamp (verified: true for wording); when the edit was the review of a review request and changed the meaning, with adaptrace settle --changed or MCP propose_settle (changed: true); a generated or verified written by hand keeps the old sha256`,
     });
   }
   return [...issues, ...gitDriftIssues(bundle, byGit, unsure)];

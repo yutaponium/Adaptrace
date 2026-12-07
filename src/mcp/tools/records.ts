@@ -126,7 +126,7 @@ export function registerProposeLink(
     {
       title: "Propose a change of dependencies",
       description:
-        "Add or remove dependencies of a document, as adaptrace link does: each new dependency gets a review request, or, with reviewed: true, a review (verified). Nothing is written; do not apply the result when errors is true (the CLI would not write it).",
+        "Add or remove dependencies of a document, as adaptrace link does: each new dependency gets a review request, or, with reviewed: true, a review (verified); a draft gets generated instead, and reviewed is refused for it. Nothing is written; do not apply the result when errors is true (the CLI would not write it).",
       inputSchema: {
         path: z.string(),
         add: z.array(DEPENDENCY).optional(),
@@ -251,7 +251,7 @@ export function registerProposeStamp(
     {
       title: "Propose recording a change or a review",
       description:
-        "Record that the content of documents was changed (generated) or reviewed with no change of meaning (verified: true), with the hash of the content, as adaptrace stamp does. Use it after editing a document by hand. Nothing is written; do not apply the result when errors is true (the CLI would not write it).",
+        "Record that the content of documents was changed (generated) or reviewed with no change of meaning (verified: true), with the hash of the content, as adaptrace stamp does. Use it after editing a document by hand. It does not remove review requests: settle them with propose_settle. Nothing is written; do not apply the result when errors is true (the CLI would not write it).",
       inputSchema: {
         paths: z.array(z.string()).min(1),
         verified: z.boolean().optional(),

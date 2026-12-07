@@ -175,7 +175,7 @@ export function registerCoverage(
     {
       title: "Requirement coverage",
       description:
-        "For each requirement (type Requirement unless types is given), the live documents that satisfy it and its status: uncovered, open (one of them is not done or is a draft) or covered. With milestone, only the milestone's scope: what it waits for through depends_on and blocks, the work under it, and the requirements they satisfy. scope lists those documents with owner, due, late, draft and done.",
+        "For each requirement (type Requirement unless types is given), the live documents that satisfy it and its status: uncovered, open (one of them is not done, is a draft, or is a requirement not covered) or covered. With milestone, only the milestone's scope: what it waits for through depends_on and blocks, the work under it, and the requirements they satisfy. scope lists those documents with owner, due, late, draft and done.",
       inputSchema: {
         milestone: z.string().optional(),
         types: z
@@ -195,7 +195,7 @@ export function registerCoverage(
           .min(1)
           .optional()
           .describe(
-            `${DONE_DESCRIPTION}; doneTasks in the result lists the values for Tasks`,
+            `${DONE_DESCRIPTION}. Only Tasks and Milestones use them; doneTasks in the result lists the values for Tasks`,
           ),
       },
       annotations: READ_ONLY,
