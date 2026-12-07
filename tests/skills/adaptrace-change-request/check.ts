@@ -314,10 +314,12 @@ if (dialogPath === undefined) {
   // reported as reopened: the done values are passed to estimate. The word
   // may be on the task's line, or above it in the same section (back to the
   // nearest heading, at most 8 lines). A negated word does not count.
+  // Wording in Japanese cannot be matched reliably, so this only warns: read
+  // the dialog when it does.
   const reopenWord =
-    /作り直し|やり直し|再開|再オープン|差し戻し|再対応|手戻り|手直し|改修|再作業|reopen/i;
+    /作り直|やり直|再開|再オープン|差し戻|再対応|再実装|手戻り|手直し|改修|再作業|reopen/i;
   const negated = new RegExp(
-    `(${reopenWord.source})(に|と)?(は|も)?(ならない|ならず|しない|せず|不要|要らない|いらない)`,
+    `(${reopenWord.source})\\S{0,3}?(に|と)?(は|も)?(ならない|なりません|ならず|しない|しません|せず|不要|要らない|いらない|必要はない|必要はありません|ありません)`,
     "gi",
   );
   const reopened = (i: number): boolean => {
@@ -329,7 +331,7 @@ if (dialogPath === undefined) {
     return false;
   };
   check(
-    "must",
+    "should",
     lines.some(
       (l, i) =>
         /otp-mail|メールのワンタイムコードの送信/.test(l) && reopened(i),

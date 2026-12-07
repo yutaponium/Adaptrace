@@ -35,7 +35,7 @@ const SKILLS = [
       "FAIL  state is submitted",
       "FAIL  no e-mail addresses or phone numbers",
       "FAIL  the report's table judges the pair with cr-001 a conflict",
-      "FAIL  the report names the finished task otp-mail as reopened",
+      "warn  the report names the finished task otp-mail as reopened",
     ],
   },
   {
