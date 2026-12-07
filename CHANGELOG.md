@@ -12,18 +12,15 @@
 
 v1.1.0から更新するときは、次も確認してください。
 
+- プラグインより先に、CLIをv2.0.0に更新してください（`bun add -g github:yutaponium/Adaptrace#v2.0.0` など）。プラグインのMCPサーバーとhookは、同じ版以降のCLIを前提にします
 - 既存のバンドルでは、使い始める前に `adaptrace migrate-dates --write` を一度実行し、`created` と `modified` を書いてください。書かないと、`validate --strict` とプラグインのhookが `missing-recommended` を示し、`--strict` は失敗します
 - 続けて、`adaptrace stamp --backfill --write` で内容のハッシュを書いてください。書かなくても動きます。`validate --strict` はハッシュの不足を示しますが、終了コードは変えません
 - Claude Codeのプラグインが、MCPサーバーも登録するようになりました（ADR-060）。`claude mcp add` で手動で登録していた場合は、ツールが二重にならないよう、`claude mcp remove adaptrace` で削除してください
 
-### Deprecated
-
-- 内容のハッシュのない文書の更新漏れを、gitの履歴で調べる検査（`stale-generated` のgitの検査と `stale-generated-skipped`）と、付け替えの推測は、v3.0.0で削除します（ADR-064、ADR-070、ADR-075）。それまでに `adaptrace stamp --backfill --write` でハッシュを書いてください
-
 ### Added
 
 - `adaptrace board` と `adaptrace estimate` に `--done`、MCPの `board` と `estimate_context` に `done` を追加した（ADR-073）。`adaptrace stale` と `adaptrace coverage` は、`--backlog`（既定は `backlog`）にあるBacklog.mdの `config.yml` を読む。読めなければ警告して続ける。4つのコマンドとも、`--backlog` に指定したパスがディレクトリでなければ警告する。`coverage` のJSONに、Taskの完了の値 `doneTasks` を追加した
-- 内容のハッシュ：`generated`、`verified` の各項目、`review_requested` の各項目に、記録した時点の内容のハッシュ `sha256: { frontmatter, body }` を書くようにした（ADR-064、ADR-070）。`generated` か `verified` を書くコマンドとMCPのツールが書く。ただし `migrate-dates` は書かない。移行の後に `adaptrace stamp --backfill --write` を実行する。`validate` の `stale-generated` は、最新の記録にハッシュがある文書を、gitを使わずにハッシュで調べる。`review_requested` の項目のハッシュと一致すれば、Adaptraceの書き換えだけなので警告しない。ハッシュのない文書は、これまでどおりgitで調べる。gitの検査は、次のメジャーバージョンで削除する予定
+- 内容のハッシュ：`generated`、`verified` の各項目、`review_requested` の各項目に、記録した時点の内容のハッシュ `sha256: { frontmatter, body }` を書くようにした（ADR-064、ADR-070）。`generated` か `verified` を書くコマンドとMCPのツールが書く。ただし `migrate-dates` は書かない。移行の後に `adaptrace stamp --backfill --write` を実行する。`validate` の `stale-generated` は、最新の記録にハッシュがある文書を、gitを使わずにハッシュで調べる。`review_requested` の項目のハッシュと一致すれば、Adaptraceの書き換えだけなので警告しない。ハッシュのない文書は、これまでどおりgitで調べる。gitの検査は、v3.0.0で削除する予定（ADR-075）
 - `adaptrace stamp <文書>... --by <actor>`：手で修正した文書に、`generated`（`--verified` では `verified`）を、今の内容のハッシュと一緒に書く。`modified` も書く。`--write` を付けたときだけ書き込む。`--backfill` は、最新の記録にハッシュのない文書に、gitの検査で更新漏れがないことを確認してからハッシュを追加する（ADR-064、ADR-070）
 - `adaptrace link <文書> --add <キー>=<依存先> --remove <キー>=<依存先> --by <actor>`：依存関係のキーを変え、記録を書く（ADR-072）。依存先を追加すると、見直しの依頼（`by: adaptrace/link`）を内容のハッシュと一緒に書く。`--reviewed` では、依頼の代わりに `verified` を書く。依存関係を外すだけなら `verified` を書く。`status: draft` の文書では `generated` を書く。`--write` を付けたときだけ書き込む
 - `adaptrace settle <文書> --by <actor>`：見直しの依頼の項目を削除し、同じ書き込みで `verified`（`--changed` では `generated`）を書く（ADR-072）。`--because` で、済ませる依頼を選べる。`status: draft` の文書では断る
@@ -83,6 +80,10 @@ v1.1.0から更新するときは、次も確認してください。
 - skill `adaptrace-minutes`：議事録の `Meeting` の文書に、会議の日時（`occurred_at`）と出席者（`participants`）を書くようにした（ADR-052）。時刻とタイムゾーンが分からなければ、利用者に確認する。会議の前に作る下書き（`meeting --write`、`adaptrace-weekly`）は変えない
 - MCPの `propose_document`：フロントマターの並びを、`type`、`title`、渡したキー、`created`、`modified`、`generated` の順にした。これまでは、渡したキーが先だった。また、`path` に、`/` で終わるパス、`\` や `:` を含むパス、`.git/` と `node_modules/` の下のパスを、受け付けないようにした
 - `adaptrace validate` の `type-spelling`：表の型と1〜2文字だけ違う型（`Decison`、`Tasks`）も警告するようにした（ADR-047）。これまでは、大文字・小文字とハイフンの違いだけを警告していた
+
+### Deprecated
+
+- 内容のハッシュのない文書の更新漏れを、gitの履歴で調べる検査（`stale-generated` のgitの検査と `stale-generated-skipped`）と、付け替えの推測は、v3.0.0で削除します（ADR-064、ADR-070、ADR-075）。それまでに `adaptrace stamp --backfill --write` でハッシュを書いてください
 
 ## [1.1.0] - 2026-11-26
 

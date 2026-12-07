@@ -179,7 +179,7 @@ This is the layout of a bundle that contains the Task document above. The bundle
 Adaptrace runs on [Bun](https://bun.sh/). Install Bun, then install Adaptrace directly from GitHub. It is not published on npm. Without Bun, use "Download an executable" below.
 
 ```bash
-bun add -g github:yutaponium/Adaptrace#v1.0.0
+bun add -g github:yutaponium/Adaptrace#v2.0.0
 adaptrace --version
 ```
 
@@ -192,19 +192,19 @@ From [Releases](https://github.com/yutaponium/Adaptrace/releases), download the 
 Extracting it creates a folder with the same name. Put the `adaptrace` inside (`adaptrace.exe` on Windows) in a folder on your PATH.
 
 ```bash
-tar -xzf adaptrace-v1.0.0-linux-x64.tar.gz
-sudo mv adaptrace-v1.0.0-linux-x64/adaptrace /usr/local/bin/
+tar -xzf adaptrace-v2.0.0-linux-x64.tar.gz
+sudo mv adaptrace-v2.0.0-linux-x64/adaptrace /usr/local/bin/
 adaptrace --version
 ```
 
-The executables are not signed. On macOS, run `xattr -d com.apple.quarantine adaptrace-v1.0.0-darwin-arm64/adaptrace` before you move it, because a file downloaded with a browser does not open as it is. If Windows shows a warning, choose "More info" and run it.
+The executables are not signed. On macOS, run `xattr -d com.apple.quarantine adaptrace-v2.0.0-darwin-arm64/adaptrace` before you move it, because a file downloaded with a browser does not open as it is. If Windows shows a warning, choose "More info" and run it.
 
 You can also use a clone of the repository. In that case, read `adaptrace` in this README as `bun <your clone>/src/cli.ts`.
 
 ```bash
 git clone https://github.com/yutaponium/Adaptrace.git ~/tools/adaptrace
 cd ~/tools/adaptrace
-git checkout v1.0.0
+git checkout v2.0.0
 bun install
 ```
 
