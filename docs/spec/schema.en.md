@@ -323,7 +323,7 @@ adaptrace stamp --backfill [bundle]                                   # migratio
 - Writing `generated` for a document whose content matches the hash of its latest record, a `generated`, is a usage error (when the latest record is a `verified`, it can be written: a change recorded with `--verified` by mistake can be recorded again with `generated`): nothing changed, and its dependents would only look out of date. For a record of a review, use `--verified`
 - Review requests (`review_requested`) are left as they are. To settle one, use `settle` ("Settling review requests" below)
 - `--verified` is a usage error when the document is older than a dependency ("Checks before writing `verified`" below)
-- It does not write to a document `validate` reports an error for
+- It does not write to a document `validate` reports an error for, except a dependency on a document that does not exist (`dependency-target`; a URL or a path outside the bundle is not excepted): a change by hand is recorded first, and `link --remove` takes the dependency out after
 - `--backfill` adds the hash of the content now to the latest record of each document whose latest record has no `sha256`. `modified` is written too. `--by` is the `by` of `modified`; the default is `adaptrace/<version>`
   - It skips a document for which the git check shows `stale-generated`: the hash would hide a change without a record. Write `generated` or `verified` first
   - It skips a document whose latest record is an old `timestamp`. Record it with `stamp`
@@ -422,7 +422,7 @@ adaptrace review tasks/sender.md --files --by human:sato                        
 
 | The document | Without `--meaning-changed` | With `--meaning-changed` |
 | --- | --- | --- |
-| No change after its latest record and requests | `verified` | A usage error. For a document whose records have no hash, `generated` is written without telling whether it changed |
+| No change after its latest record and requests | `verified` | A usage error |
 | Its body changed after its latest record (`stale-generated`) | `verified` (the current hash) | `generated` |
 
 - The review requests are removed in the same write. With `--because`, only the entries whose `because` is that document are removed; without it, all are. A document with no request is recorded too
@@ -436,9 +436,9 @@ adaptrace review tasks/sender.md --files --by human:sato                        
   - A document whose `review_requested` is not a list, or that has `validate` errors. As with `settle`, a dependency on a document that does not exist (`dependency-target`) is allowed
   - An entry to remove that `stale` cannot read, and removing only some requests with `--because` while there is a request without a hash. These are as for `settle`
   - `--meaning-changed` for a document whose content matches the hash of its latest record or of a request
-  - Without `--meaning-changed`, a document whose title, dependency keys or `sources` changed after its latest record, compared with the newest of the latest records and the requests. Such a change is a change of meaning; dependencies are changed with `link`
+  - A document whose `title`, dependency keys or `sources` changed after its latest record without a record, with `--meaning-changed` too. A person edits only the body by hand; these keys are changed with the CLI, the MCP tools or the skills. Record the change with `stamp` first. A dependency edited by hand can also be undone and then changed with `link`. The content is compared with the newest of the latest records and the requests
   - Without `--meaning-changed`, a document with no record (`generated`, `verified`): its content was never recorded
-  - Without `--meaning-changed`, a document whose latest record or a review request has no hash this version reads, unless git confirms that its content did not change: git finds a change, or cannot tell (outside git, or a shallow clone, for example). Git cannot tell every part that changed. For a wording fix, record it with `stamp --verified` first
+  - A document with a record whose newest record or review request has no hash this version reads, with `--meaning-changed` too: what changed cannot be told, and git history cannot tell the parts. When the latest record has no hash, add it with `stamp --backfill` first, which adds it where git shows no change after the record. A document it cannot add one to, and one whose newest entry is a request without a hash, is recorded with `stamp`, with `--verified` for a wording fix
   - `--files` for a document whose `resource` and `sources` name no local file, or name a file that cannot be read
 - By default it only shows the diff; `--write` writes it. `--at` follows the rules of `stamp`
 - `--format json`: the same fields as `settle`, plus `recorded` (the keys recorded with `--files`: `resource_sha256`, `sources`)

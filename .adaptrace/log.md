@@ -2,6 +2,8 @@
 
 ## 2026-12-08
 
+* **Update**: PR #71のレビューで、`review` の判定の穴が、ハッシュのない文書と `supersede --at` の日時に集まったため、次のように決めた（メンテナー承認）。`review` は、最も新しい記録か依頼にハッシュがない文書を断り、先に `stamp --backfill` か `stamp` を求める。`supersede` は、付け替える文書の最新の記録と同じか、より前の `--at` を断る。依頼が最も新しい項目になり、`review` が依頼の内容と比べられるようにするためである。`supersede` の変更は、関係するskillの修正と一緒に、別のPRで行う。`stamp` は、存在しない依存先（`dependency-target`）がある文書にも書く。手の変更を記録してから `link --remove` で外せるようにするためである
+* **Update**: [ADR-078](/decisions/adr-078-frontmatter-by-tools.md) に従い、`review` は、最新の記録の後に記録なしに `title`、依存関係のキー、`sources` が変わった文書を、`--meaning-changed` があっても断ることにした。最も新しい記録か依頼にハッシュがなく、gitで変更がないと確認できない文書も、同じく断る。どちらも、先に `stamp` で記録する
 * **Creation**: 人が手で変更するのは本文だけにし、フロントマターはCLI、MCPのツール、skillで変更すること、CLIに `adaptrace set` を追加することを [ADR-078](/decisions/adr-078-frontmatter-by-tools.md) として記録した（メンテナー承認）。ADR-077の実装で、手の修正の意味をフロントマターについて判断するのが難しいと分かったためである
 * **Update**: [ADR-077](/decisions/adr-077-review-command.md) の実装で、`review` が `--meaning-changed` なしでは記録しない場合を決めた。最新の記録の後にタイトル、依存関係のキー、`sources` が変わった文書、記録のない文書、記録にハッシュがなく、gitで変更がないと確認できない文書である。手の修正を言い回しの修正として誤って記録しないためである。詳細は `docs/spec/schema.md` の「見直しの記録」
 * **Creation**: 見直しの記録を `adaptrace review` と `propose_review` にまとめ、記録の方法を文書の状態からコマンドが決めることを [ADR-077](/decisions/adr-077-review-command.md) として記録した（メンテナー承認）。ADR-076の実装で、見直しの手順を説明文で案内すると食い違いが出続けたためである

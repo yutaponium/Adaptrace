@@ -36,13 +36,20 @@ export interface StampPlan {
 }
 
 // The documents among `paths` that validate reports an error for: they
-// are fixed first, as new and supersede do.
+// are fixed first, as new and supersede do. A dependency whose document is
+// gone is not: the record comes first, and link removes it after (it
+// refuses a document changed without a record), as review records it.
 function withErrors(bundle: Bundle, paths: string[]): string[] {
   const errors = new Set(
     validate(bundle)
-      .filter((i) => i.severity === "error")
+      .filter((i) => i.severity === "error" && i.code !== "dependency-target")
       .map((i) => i.file),
   );
+  // Other dependency-target errors (a URL, a path outside the bundle, a
+  // file that is not a document) still stop it.
+  for (const u of buildGraph(bundle).unresolved) {
+    if (u.kind !== "references" && u.reason !== "missing") errors.add(u.from);
+  }
   return paths.filter((p) => errors.has(p));
 }
 
