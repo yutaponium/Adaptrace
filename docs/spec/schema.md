@@ -444,7 +444,8 @@ adaptrace review tasks/sender.md --files --by human:sato                        
   - 外す項目に、`stale` が読めない項目がある場合と、ハッシュのない依頼がある文書で `--because` を指定して一部だけを外す場合。`settle` と同じです
   - `--meaning-changed` で、内容が最新の記録か、どれかの依頼のハッシュと同じ文書
   - `--meaning-changed` がなく、最新の記録とどの依頼の後にも、タイトル、依存関係のキー、`sources` が変わっている文書。これらの変更は、意味の変更として扱います。依存関係は `link` で変えます
-  - `--meaning-changed` がなく、内容の変更が見つかったのに、変わった部分をハッシュでもgitでも判定できない文書。言い回しだけなら、先に `stamp --verified` で記録します。記録にハッシュがない文書では、gitが示す変わった部分で判定します
+  - `--meaning-changed` がなく、記録にハッシュがない文書で、gitが内容の変更を見つけた場合と、gitで判定できない場合（浅いクローンなど）。変わった部分のすべてをgitで判定できないためです。言い回しだけなら、先に `stamp --verified` で記録します
+  - `--meaning-changed` で、記録にハッシュがなく、gitが内容の変更を見つけない文書
   - `--files` で、`resource` と `sources` がローカルのファイルを指していない文書と、指しているファイルが読めない文書
 - 既定では差分を示すだけです。`--write` を付けると書き込みます。`--at` の決まりは `stamp` と同じです
 - `--format json`：`settle` と同じ項目に、`recorded`（`--files` で記録したキー。`resource_sha256`、`sources`）を加えて返します

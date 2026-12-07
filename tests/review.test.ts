@@ -304,11 +304,11 @@ test("without a hash, a change git sees is not taken as a wording fix", async ()
   );
   const r = await review(dir);
   expect(r.code).toBe(2);
-  expect(r.err).toContain("its title, dependency keys or sources changed");
+  expect(r.err).toContain("git finds its content changed");
   expect((await review(dir, "--meaning-changed")).code).toBe(0);
 });
 
-test("without a hash, a body changed by hand (git tells) is a wording fix", async () => {
+test("without a hash, a body changed by hand is left to the person too; nothing changed needs no --meaning-changed", async () => {
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-review-git-"));
   dirs.push(dir);
   await cp("tests/fixtures/supersede", dir, { recursive: true });
@@ -327,10 +327,29 @@ test("without a hash, a body changed by hand (git tells) is a wording fix", asyn
   git("init", "-q");
   git("add", "-A");
   git("commit", "-qm", "init");
+  // Nothing changed: --meaning-changed has nothing to record.
+  const nothing = await review(dir, "--meaning-changed");
+  expect(nothing.code).toBe(2);
+  expect(nothing.err).toContain("git finds no change");
   await editBody(dir);
-  const r = await review(dir, "--format", "json");
-  expect(r.code).toBe(0);
-  expect(JSON.parse(r.out).record).toBe("verified");
+  const r = await review(dir);
+  expect(r.code).toBe(2);
+  expect(r.err).toContain("adaptrace stamp --verified first");
+  // stamp --verified records the wording fix with a hash; review then
+  // settles the rest.
+  expect(
+    (
+      await cli(dir, [
+        "stamp",
+        TASK,
+        "--verified",
+        "--by",
+        "human:sato",
+        "--write",
+      ])
+    ).code,
+  ).toBe(0);
+  expect((await review(dir)).code).toBe(0);
 });
 
 test("an empty review_requested goes with the review", async () => {
@@ -341,6 +360,16 @@ test("an empty review_requested goes with the review", async () => {
     (await readFile(p, "utf8")).replace(
       "state: to_do",
       "state: to_do\nreview_requested: []",
+    ),
+  );
+  expect((await review(dir)).code).toBe(0);
+  expect("review_requested" in (await fm(dir))).toBe(false);
+  // An empty key, too.
+  await writeFile(
+    p,
+    (await readFile(p, "utf8")).replace(
+      "state: to_do",
+      "state: to_do\nreview_requested:",
     ),
   );
   expect((await review(dir)).code).toBe(0);

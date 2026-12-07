@@ -461,9 +461,6 @@ export function driftIssues(
   // Filled with the documents checked by git whose history did not settle
   // it: not in HEAD, or no record within the commits read (backfill).
   unsure?: Set<string>,
-  // Filled with the parts git found changed (body, or a content key), by
-  // document: what the message names.
-  parts?: Map<string, string[]>,
 ): Issue[] {
   const issues: Issue[] = [];
   const byGit: Concept[] = [];
@@ -484,7 +481,7 @@ export function driftIssues(
       message: `the content (${sides.map((s) => (s === "frontmatter" ? "frontmatter: title, dependency keys or sources" : s)).join("; ")}) changed after the last record (its sha256) without a new generated or verified: update generated if the meaning changed, or add verified if it was only wording, with adaptrace stamp, or with MCP propose_update (review: true for wording); a generated or verified written by hand keeps the old sha256`,
     });
   }
-  return [...issues, ...gitDriftIssues(bundle, byGit, unsure, parts)];
+  return [...issues, ...gitDriftIssues(bundle, byGit, unsure)];
 }
 
 // One issue per document whose content changed after its last record: walking
@@ -497,7 +494,6 @@ function gitDriftIssues(
   bundle: Bundle,
   only: readonly Concept[],
   unsure?: Set<string>,
-  parts?: Map<string, string[]>,
 ): Issue[] {
   const issues: Issue[] = [];
   if (only.length === 0) return issues;
@@ -621,7 +617,6 @@ function gitDriftIssues(
       if (!reached) unsure?.add(file);
     }
     if (where !== null) {
-      parts?.set(file, what);
       issues.push({
         severity: "warning",
         code: "stale-generated",
