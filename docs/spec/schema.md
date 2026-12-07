@@ -966,7 +966,7 @@ stdioのMCPサーバーとして起動します（[ADR-012](../../.adaptrace/dec
 | `conflicts_context` | `conflicts` の内容に、組ごとに読む文書のパス（`materials`）、パスごとの全文（`texts`、1回ずつ）、判定の手順（`instructions`）を加えたもの。判定はエージェントが行う |
 | `estimate_context` | `estimate --format json` の内容に、変更要求の全文（`requestContent`）、届く文書の全文（`contents`）、見積もりの手順を加えたもの。`documents`（起点）、`request`、`done`（完了の `state` の値）を受け取る |
 | `extract_context` | 議事録の全文、既存の文書の一覧、下書きの手順（`instructions`）。下書きは、エージェントが `propose_document` で作る |
-| `assess_context` | `adaptrace assess --format json` の材料に、依存先と依存元の全文と、判定の手順（`instructions`）を加えたもの。判定はエージェントが行い、更新案は `propose_update` で作る。変更が要らない見直しは、`propose_settle` か `propose_stamp` で記録する |
+| `assess_context` | `adaptrace assess --format json` の材料に、依存先と依存元の全文と、判定の手順（`instructions`）を加えたもの。判定はエージェントが行い、更新案は `propose_update` で作る |
 | `board` | `adaptrace board --format json` と同じ。`done`（完了の `state` の値）を受け取る |
 | `sync_plan` | `adaptrace sync --format json` の計画。書き込まない。Backlog.mdのディレクトリがなければ、エラーを返す |
 | `propose_document` | 新しい文書の案。`path`、`type`、`title`、ほかのキー（`frontmatter`）、本文、`by`（`created`、`modified`、`generated` の `by` にするactor）を受け取る |

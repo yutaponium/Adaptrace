@@ -959,7 +959,7 @@ No tool writes to files. Each call reads the bundle from disk again.
 | `conflicts_context` | The content of `conflicts`, plus the paths of the documents to read for each pair (`materials`), the full text per path (`texts`, once each) and the judgment steps (`instructions`). The agent makes the judgment |
 | `estimate_context` | The content of `estimate --format json`, plus the full text of the change request (`requestContent`), the full text of the reached documents (`contents`) and the estimating steps. Takes `documents` (the starting documents), `request` and `done` (the finished `state` values) |
 | `extract_context` | The full minutes, the list of existing documents and the drafting steps (`instructions`). The agent creates the drafts with `propose_document` |
-| `assess_context` | The material of `adaptrace assess --format json`, plus the full text of the targets and dependents and the judgment steps (`instructions`). The agent makes the judgment and creates draft updates with `propose_update`. A review that needs no change is recorded with `propose_settle` or `propose_stamp` |
+| `assess_context` | The material of `adaptrace assess --format json`, plus the full text of the targets and dependents and the judgment steps (`instructions`). The agent makes the judgment and creates draft updates with `propose_update` |
 | `board` | Same as `adaptrace board --format json`. Takes `done` (the finished `state` values) |
 | `sync_plan` | The plan of `adaptrace sync --format json`. Does not write. Returns an error when the Backlog.md directory does not exist |
 | `propose_document` | A draft of a new document. Takes `path`, `type`, `title`, other keys (`frontmatter`), the body, and `by` (the actor for the `by` of `created`, `modified` and `generated`) |

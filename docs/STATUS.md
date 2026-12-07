@@ -76,8 +76,9 @@
 - [ ] gitの検査と付け替えの推測を削除する（ADR-064、ADR-070）。v3.0.0で行う（ADR-075）。削除した後は、`sha256` のない文書を「調べていない」と示す
 - [x] ADR-076の実装（v2.xでの変更）。MCPに `propose_link`、`propose_settle`、`propose_stamp`、`propose_supersede` を追加し、ツールの説明文を要点だけに短くする。`propose_update` の依存関係のキー、`review_requested` の変更、`review: true` は、v2.xでは残し、v3.0.0で削除する
   - 済：4つの提案のツールを追加した（2026-12-08）
-  - 済：ツールの説明文を短くした（2026-12-08）。`tools/list` のツールの一覧（`JSON.stringify`）は、23のツールで約26,400文字から約24,000文字になった。ツールを追加する前の19件は約21,800文字
+  - 済：ツールの説明文を短くした（2026-12-08）。`tools/list` のツールの一覧（`JSON.stringify`）は、23のツールで約26,400文字から約24,300文字になった。ツールを追加する前の19件は約21,800文字
   - 見送り：見直しの記録の手順を案内する `validate`、`stale`、`progress`、`propose_update`、`assess_context` の説明文は、今までの文のままにした。手順の分岐（依頼の有無、下書き、手の修正、ファイルの見直し）を説明文で案内すると、食い違いが出やすいためである。見直しの記録を1つのツールとコマンドにまとめる案を、ADRで相談する
+  - 残り：skillの共通の書き方と参考訳は、見直しで本文を修正したら `--changed` を付けると案内している。CLIのメッセージは、意味が変わったときだけ `--changed` を付け、言い回しだけなら先に `stamp --verified` で記録すると案内するようになった（2026-12-08）。skillを、見直しの記録をまとめるADRと一緒に、この規則に合わせる
   - 残り：v3.0.0で、`propose_update` から依存関係のキー、`review_requested` の変更、`review: true` を削除する
   - 残り：`resource` と `sources` のファイルに対する見直しは、今は `propose_update` の `review: true` でしかSHA-256を記録できない。v3.0.0で `review: true` を削除する前に、`propose_stamp` か `propose_settle` で記録できるようにする
 

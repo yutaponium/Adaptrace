@@ -174,7 +174,7 @@ export function registerProposeDocument(
     {
       title: "Propose a new document",
       description:
-        "Draft a new document. Returns its content, a diff, the validate issues and missingRecommended: the recommended keys of its type it lacks. Ask the user for those rather than guessing. For the basis of a Requirement, Decision or Acceptance, ask for the documents it comes from (derived_from, depends_on) or the material outside the bundle (sources, such as [{title: 'RFP v2'}] or [{resource: '../rfp.pdf'}]). Set a key to null only when the user confirms it has no value (derived_from: null for no basis), never to silence the warning. Nothing is written.",
+        "Draft a new document. Returns its content, a diff, the validate issues and missingRecommended: the recommended keys of its type it lacks. Ask the user for those rather than guessing. For the basis of a Requirement, Decision or Acceptance, ask for the documents it comes from (derived_from, depends_on) or the material outside the bundle (sources, such as [{title: 'RFP v2'}] or [{resource: '../rfp.pdf'}]). Set a key to null only when the user confirms it has no value (derived_from: null for no basis), never to silence the warning. Nothing is written: apply the content after the user reviews it.",
       inputSchema: {
         path: z
           .string()
@@ -258,7 +258,7 @@ export function registerProposeUpdate(
           .array(z.string())
           .optional()
           .describe(
-            "With review: true, or an edit that removes review requests: the dependencies (bundle paths) that changed after the document and that the person reviewed it against too. A review is refused while another dependency changed after it (ADR-072)",
+            "With review: true, or an edit that removes review requests: dependencies (bundle paths) that changed after the document and that the person reviewed it against too. Such a call is refused while the document is older than a dependency not named here, other than the documents of its review requests (settled or kept) and the dependencies the edit removes (ADR-072). Refused with other calls",
           ),
       },
       annotations: READ_ONLY,
