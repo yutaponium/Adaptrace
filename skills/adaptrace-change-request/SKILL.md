@@ -184,7 +184,7 @@ generated: { by: <エージェント>/<モデルのID>, at: <手順0で取得し
 
 1. TaskとMilestoneが使う `state` の値から、終わったことを表す値を決める。`estimate` は、この値で、作り直しになる終わったタスクと、期日に響くマイルストーンを判定する（ADR-063、ADR-073）
    - `adaptrace list --format json --columns type,state` で、TaskとMilestoneが使っている `state` の値を確認する。`state` が空文字（`""`）の文書は、`state` を持たない
-   - `state` を持たないMilestoneは、`--done` にかかわらず、終わっていないものとして判定される。完了の値を決める材料にはしない。すべてのMilestoneが `state` を持たなければ、Taskの使い方だけで決める
+   - `state` を持たないMilestoneは、`--done` にかかわらず、終わっていないものとして判定される。届くタスクを待っていれば、期日に響くマイルストーンに出る。完了の値を決める材料にはしない。すべてのMilestoneが `state` を持たなければ、Taskの使い方だけで決める
    - 既定の値（`done`、`closed`、`implemented`）から始め、次のように増減する
    - バンドルが既定の値を、終わっていない意味で使っていれば除く。下のBacklog.mdの箇条が当てはまるバンドルでは、`statuses` にある値は、除くかどうかも、利用者に尋ねるかどうかも、下のBacklog.mdの箇条に従う。たとえば `implemented` を「実装済み・テスト待ち」の意味で使っていれば、終わっていない。意味は、その値を使っているTaskとMilestoneの本文を読んで確認する。本文から分からなければ、利用者に尋ねる
    - 既定にない値で、終わったことを表すと名前から分かる値（`completed` など）があれば加える
