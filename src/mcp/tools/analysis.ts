@@ -42,7 +42,7 @@ export function registerImpact(server: McpServer, { open }: ToolContext): void {
     {
       title: "Impact of a change",
       description:
-        "Documents to review when the given document changes, direct and indirect. needsReview marks those older than it, or with a review request because of it, of what it supersedes, or of no document in the bundle. Review them by ascending step: upstream first, each once.",
+        "Documents to review when the given document changes, direct and indirect. needsReview marks those older than it, or with a review request because of it, of what it supersedes, with no because, or with one no longer in the bundle. Review them by ascending step: upstream first, each once.",
       inputSchema: { document: z.string() },
       annotations: READ_ONLY,
     },
@@ -68,7 +68,7 @@ export function registerProgress(
     {
       title: "Review progress of a change request",
       description:
-        "For each document a change request reaches, upstream first by step: reviewed, to-review (review it now) or waiting (for waitingFor). draft: true marks a draft, which clears only when approved or deprecated; waitsForDraft marks one that waits on a draft. done is true when all are reviewed. After a review, settle a review request with propose_settle (because: the documents the settled requests name), or record the review with propose_stamp (verified: true).",
+        "For each document a change request reaches, upstream first by step: reviewed, to-review (review it now) or waiting (for waitingFor). requested: true marks a review request left; draft: true marks a draft, which clears only when approved or deprecated; waitsForDraft marks one that waits on a draft. done is true when all are reviewed. After a review, settle a review request with propose_settle (because: the documents the settled requests name; for a draft, which it refuses, propose_update with review: true and unset review_requested), or record the review with propose_stamp (verified: true).",
       inputSchema: { request: z.string() },
       annotations: READ_ONLY,
     },
@@ -122,7 +122,7 @@ export function registerStale(
     {
       title: "Stale documents",
       description:
-        "Documents to review: older than a direct dependency; with local files (resource, sources) changed or not recorded (resource-changed, resource-unrecorded); with a review request left (review-requested, with because); or past stale_after. done marks finished work, still listed. After reviewing, settle a review request with propose_settle (because: the documents the settled requests name); record a review against a dependency with propose_stamp (verified: true), and against a file with propose_update (review: true), which records its SHA-256.",
+        "Documents to review: older than a direct dependency; with local files (resource, sources) changed or not recorded (resource-changed, resource-unrecorded); with a review request left (review-requested, with because); or past stale_after. done marks finished work, still listed. After reviewing, settle a review request with propose_settle (because: the documents the settled requests name; for a draft, which it refuses, propose_update with review: true and unset review_requested); record a review against a dependency with propose_stamp (verified: true), and against a file with propose_update (review: true), which records its SHA-256.",
       inputSchema: {
         done: z
           .array(z.string().trim().min(1))

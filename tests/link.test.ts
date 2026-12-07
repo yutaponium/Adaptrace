@@ -372,7 +372,9 @@ test("settle: --because picks requests, --changed records generated, drafts are 
     ]),
   ).toBe(2);
   expect(io.err()).toContain("give --changed");
-  expect(io.err()).toContain("adaptrace stamp --verified, then settle");
+  expect(io.err()).toContain(
+    "adaptrace stamp --verified, then adaptrace settle",
+  );
   mock.restore();
   capture();
   expect(

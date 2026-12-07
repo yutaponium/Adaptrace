@@ -127,7 +127,7 @@ export function registerEstimateContext(
           .array(z.string().trim().min(1))
           .min(1)
           .optional()
-          .describe(DONE_DESCRIPTION),
+          .describe(`${DONE_DESCRIPTION}. Only Tasks and Milestones use them`),
       },
       annotations: READ_ONLY,
     },
