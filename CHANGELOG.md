@@ -6,16 +6,17 @@
 
 ## [2.0.0] - 2026-12-08
 
-互換性のない変更が1つあるので、メジャーバージョンを上げました（ADR-075）。
+コマンドの使い方が変わる、互換性のない変更があるので、メジャーバージョンを上げた（ADR-075）。
 
-- **`adaptrace meeting --write` に、`--date <会議の予定日>` と `--name <会議体の名前>` が必要になりました**（ADR-056）。v1.1.0と同じ使い方では、使い方の誤り（終了コード2）になります。スクリプトやCIで `meeting --write` を使っている場合は、2つのオプションを追加してください。下書きのパスは `meetings/<予定日>-<名前>.md` になります。v1.1.0で作った下書きは、そのまま使えます。議事録を取り込むskill `adaptrace-minutes` は、v1.1.0の下書きがあるかを利用者に尋ねて探します
+- **`adaptrace meeting --write` に、`--date <会議の予定日>` と `--name <会議体の名前>` が必要になった**（ADR-056）。v1.1.0と同じ使い方では、使い方の誤り（終了コード2）になる。スクリプトやCIで `meeting --write` を使っている場合は、2つのオプションを追加する。下書きのパスは `meetings/<予定日>-<名前>.md` になる。v1.1.0で作った下書きは、そのまま使える。議事録を取り込むskill `adaptrace-minutes` は、v1.1.0の下書きがあるかを利用者に尋ねて探す
 
-v1.1.0から更新するときは、次も確認してください。
+v1.1.0から更新するときは、次も確認する。
 
-- プラグインより先に、CLIをv2.0.0に更新してください（`bun add -g github:yutaponium/Adaptrace#v2.0.0` など）。プラグインのMCPサーバーとhookは、同じ版以降のCLIを前提にします
-- 既存のバンドルでは、使い始める前に `adaptrace migrate-dates --write` を一度実行し、`created` と `modified` を書いてください。書かないと、`validate --strict` とプラグインのhookが `missing-recommended` を示し、`--strict` は失敗します
-- 続けて、`adaptrace stamp --backfill --write` で内容のハッシュを書いてください。書かなくても動きます。`validate --strict` はハッシュの不足を示しますが、終了コードは変えません
-- Claude Codeのプラグインが、MCPサーバーも登録するようになりました（ADR-060）。`claude mcp add` で手動で登録していた場合は、ツールが二重にならないよう、`claude mcp remove adaptrace` で削除してください
+- プラグインより先に、CLIをv2.0.0に更新する（`bun add -g github:yutaponium/Adaptrace#v2.0.0` など）。プラグインのMCPサーバーとhookは、同じ版以降のCLIを前提にする
+- 既存のバンドルでは、使い始める前に `adaptrace migrate-dates --write` を一度実行し、`created` と `modified` を書く。書かないと、`validate --strict` とプラグインのhookが `missing-recommended` を示し、`--strict` は失敗する
+- 続けて、`adaptrace stamp --backfill --write` で内容のハッシュを書く。書かなくても動く。`validate --strict` はハッシュの不足を示すが、終了コードは変えない
+- Claude Codeのプラグインが、MCPサーバーも登録するようになった（ADR-060）。`claude mcp add` で手動で登録していた場合は、ツールが二重にならないよう、`claude mcp remove adaptrace` で削除する
+- エラーの扱いが厳しくなったコマンドがある。`extract --write` と `meeting --write` はエラーのある案や下書きを書き込まず、MCPの `sync_plan` はBacklog.mdがなければエラーを返す。スクリプトやCIで使っている場合は、Changedを確認する
 
 ### Added
 
@@ -83,7 +84,7 @@ v1.1.0から更新するときは、次も確認してください。
 
 ### Deprecated
 
-- 内容のハッシュのない文書の更新漏れを、gitの履歴で調べる検査（`stale-generated` のgitの検査と `stale-generated-skipped`）と、付け替えの推測は、v3.0.0で削除します（ADR-064、ADR-070、ADR-075）。それまでに `adaptrace stamp --backfill --write` でハッシュを書いてください
+- 内容のハッシュのない文書の更新漏れを、gitの履歴で調べる検査（`stale-generated` のgitの検査と `stale-generated-skipped`）と、付け替えの推測は、v3.0.0で削除する（ADR-064、ADR-070、ADR-075）。それまでに `adaptrace stamp --backfill --write` でハッシュを書く
 
 ## [1.1.0] - 2026-11-26
 

@@ -303,14 +303,12 @@ jobs:
           repository: yutaponium/Adaptrace
           ref: v2.0.0
           path: .tools/adaptrace
-          token: ${{ secrets.ADAPTRACE_TOKEN }}
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
         working-directory: .tools/adaptrace
       - run: bun .tools/adaptrace/src/cli.ts validate .adaptrace
 ```
 
-- Adaptraceのリポジトリは、今は非公開です。そのため、読み取りの権限を持つトークンをリポジトリのシークレット（`ADAPTRACE_TOKEN`）に登録する必要があります
 - `ref` には、使うバージョンのタグを書きます
 
 変更要求の見直しを終えるまでマージさせたくない場合は、`adaptrace progress <変更要求>` もCIで実行できます。すべての文書を見直すまで、終了コードが1になります。

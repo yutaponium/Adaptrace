@@ -305,14 +305,12 @@ jobs:
           repository: yutaponium/Adaptrace
           ref: v2.0.0
           path: .tools/adaptrace
-          token: ${{ secrets.ADAPTRACE_TOKEN }}
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
         working-directory: .tools/adaptrace
       - run: bun .tools/adaptrace/src/cli.ts validate .adaptrace
 ```
 
-- The Adaptrace repository is private for now. So you need to register a token with read access as a repository secret (`ADAPTRACE_TOKEN`)
 - In `ref`, write the tag of the version you use
 
 If you do not want PRs merged until the review for a change request is finished, you can also run `adaptrace progress <change request>` in CI. It exits with code 1 until every document has been reviewed.
