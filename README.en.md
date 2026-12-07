@@ -475,8 +475,10 @@ Every skill works in a conversation with you. It changes files only after you ap
 8. **v0.8**: change management support (review order and progress, review records, detecting changes to non-Markdown files, discussing overlapping change requests)
 9. **v0.9**: AI agent skills for the work (bringing in existing files, taking change requests, reviewing, preparing regular meetings, taking in minutes)
 10. **v1.0**: the remaining skills (replacing decisions, bundle health checks), the rename (from Accordant), and publishing the repository
+11. **v1.1**: project management skills (recording change request decisions, judging milestones, reviewing risks, syncing with Backlog.md) and showing requirement coverage (`coverage`)
+12. **v2.0**: record accuracy (detecting missed updates by content hashes, commands to change dependencies, record reviews and replace decisions), creating new documents (`new`), a skill to record communications, and the MCP server and hook in the plugin
 
-Everything through v1.0 is implemented and released as v1.0.0. Up to v0.9.0, the project was released under the name Accordant.
+Everything through v2.0 is implemented and released as v2.0.0. Up to v0.9.0, the project was released under the name Accordant.
 
 ## Non-goals
 
