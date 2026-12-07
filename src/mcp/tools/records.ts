@@ -9,11 +9,14 @@ import { z } from "zod";
 import pkg from "../../../package.json";
 import { nowIso } from "../../backlog";
 import type { Bundle } from "../../bundle";
+import { withFiles as withBundleFiles } from "../../bundle";
+import { editFrontmatter } from "../../frontmatter";
 import { findConcept } from "../../impact";
 import {
   ackedDocuments,
   type LinkOption,
   planLink,
+  planReview,
   planSettle,
 } from "../../link";
 import { linkChangeToJson, stampToJson, supersedeToJson } from "../../output";
@@ -84,6 +87,8 @@ const HINTS: [RegExp, string][] = [
   [/adaptrace stamp --backfill/g, "the CLI's adaptrace stamp --backfill"],
   [/(?<!CLI's )adaptrace stamp/g, "propose_stamp"],
   [/adaptrace settle/g, "propose_settle"],
+  [/(?<![\w-])--meaning-changed\b/g, "meaningChanged: true"],
+  [/(?<![\w-])--files\b/g, "files: true"],
   [/: use supersede\b/g, ": use propose_supersede"],
   [
     /; give a later --at/g,
@@ -350,6 +355,95 @@ export function registerProposeSupersede(
             newIssues: c.newIssues,
             errors: c.errors,
             written: [],
+            writeError: null,
+          }),
+          c.set,
+        ),
+      );
+    },
+  );
+}
+
+export function registerProposeReview(
+  server: McpServer,
+  { open }: ToolContext,
+): void {
+  server.registerTool(
+    "propose_review",
+    {
+      title: "Propose recording a review",
+      description:
+        "Record the review of a document, as adaptrace review does (ADR-077). Say only what the person judged: whether the review changed the meaning (meaningChanged), which requests it settles (because), and whether the files in resource and sources were reviewed too (files); body applies a fix made in the review. How it is recorded follows from the document: verified, or generated when the meaning changed; its review requests are settled in the same write. A draft is recorded too; a content edited by hand before is recorded as reviewed. Nothing is written; do not apply the result when errors is true (the CLI would not write it).",
+      inputSchema: {
+        path: z.string(),
+        body: z
+          .string()
+          .optional()
+          .describe("The body fixed in the review, replacing the old one"),
+        meaningChanged: z
+          .boolean()
+          .optional()
+          .describe(
+            "The review changed the meaning of the body: generated, not verified. Leave it out for no change or a wording fix",
+          ),
+        because: z
+          .array(z.string())
+          .optional()
+          .describe(
+            "Only the review requests because of these documents (default all)",
+          ),
+        files: z
+          .boolean()
+          .optional()
+          .describe(
+            "The files named in resource and sources were reviewed too: record their SHA-256",
+          ),
+        by: BY,
+        ack: ACK,
+      },
+      annotations: READ_ONLY,
+    },
+    async ({ path, body, meaningChanged, because, files, by, ack }) => {
+      const opened = await open();
+      const found = findConcept(opened, path);
+      if (found === null) return fail(`'${path}' is not a document`);
+      const read = readerOf(opened);
+      const original = planned(() => read(found));
+      if (typeof original !== "string") return failed(original.error);
+      // The review works on the document as the fix leaves it.
+      const fixed =
+        body === undefined ? original : editFrontmatter(original, {}, [], body);
+      const bundle =
+        fixed === original
+          ? opened
+          : withBundleFiles(opened, [{ path: found, text: fixed }]);
+      const reviewed = planned(() =>
+        planReview(
+          bundle,
+          found,
+          because ?? [],
+          (p) => (p === found ? fixed : read(p)),
+          { by, at: nowIso(new Date()) },
+          {
+            changed: meaningChanged ?? false,
+            files: files ?? false,
+            ack,
+            given: false,
+          },
+        ),
+      );
+      if ("error" in reviewed) return failed(reviewed.error);
+      const change = { ...reviewed, before: original };
+      const c = checked(opened, [change]);
+      return json(
+        withFiles(
+          linkChangeToJson({
+            command: "review",
+            change,
+            diff: c.diffs[0] ?? "",
+            newIssues: c.newIssues,
+            errors: c.errors,
+            written: false,
             writeError: null,
           }),
           c.set,

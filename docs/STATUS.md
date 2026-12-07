@@ -80,9 +80,9 @@
   - 見送り：見直しの記録の手順を案内する `validate`、`stale`、`progress`、`propose_update`、`assess_context` の説明文は、今までの文のままにした。ADR-077の実装で、`review` を案内する文に変える
   - 残り：v3.0.0で、`propose_update` から依存関係のキー、`review_requested` の変更、`review: true` を削除する
 - [ ] ADR-077の実装。見直しの記録を `adaptrace review` と `propose_review` にまとめる。記録の方法は、文書の状態からコマンドが決める
-  - CLIとMCPの実装、仕様、CHANGELOG
-  - skillの共通の書き方と参考訳、ツールの説明文、`assess_context` の指示、CLIのメッセージで、`review` を案内する。今のskillは、見直しで本文を修正したら `--changed` を付けると案内していて、CLIのメッセージ（意味が変わったときだけ）と食い違っている
-  - 次の場合も `review` で記録できるようにする。`resource` と `sources` のファイルの見直し（今は `propose_update` の `review: true` だけ）。存在しない依存先と見直しの依頼がある文書で、言い回しだけを修正した場合（今は手段がない）
+  - 済：CLIの `review` とMCPの `propose_review`、仕様、CHANGELOG（2026-12-08）
+  - 残り：skillの共通の書き方と参考訳、ツールの説明文、`assess_context` の指示、CLIのメッセージで、`review` を案内する。今のskillは、見直しで本文を修正したら `--changed` を付けると案内していて、CLIのメッセージ（意味が変わったときだけ）と食い違っている
+  - 済：次の場合も `review` で記録できるようにした。`resource` と `sources` のファイルの見直し（今は `propose_update` の `review: true` だけ）。存在しない依存先と見直しの依頼がある文書で、言い回しだけを修正した場合（今は手段がない）
 
 ### 機能の追加の計画（2026-12-08）
 

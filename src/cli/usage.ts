@@ -74,11 +74,16 @@ Commands:
   settle <document>   Settle the review requests of <document> (--because picks them):
                       remove their entries and record the review with verified, or with
                       generated with --changed (shows the change; --write applies it)
+  review <document>   Record the review of <document>: verified, or generated with
+                      --meaning-changed, whether or not its content was edited by hand;
+                      settles its review requests (--because picks them) and, with
+                      --files, records the SHA-256 of its files (shows the change;
+                      --write applies it)
   mcp [bundle]        Run an MCP server over stdio for AI agents (read and propose only)
 
 Options:
   --format <format>   validate, impact, assess, extract, stale, health, sync, migrate-dates,
-                      new, supersede, stamp, link, settle: text | json
+                      new, supersede, stamp, link, settle, review: text | json
                       (default text)
                       graph: mermaid | json (default mermaid)
                       board, estimate, progress: text | markdown | json (default text)
@@ -90,7 +95,7 @@ Options:
   --write             sync: write the changes instead of only showing them
                       extract, meeting, new: create the drafted files
                       migrate-dates: write generated, created and modified into the documents
-                      supersede, stamp, link, settle: write the changes
+                      supersede, stamp, link, settle, review: write the changes
   --verified          stamp: add an entry to verified instead of a new generated
   --backfill          stamp: add the hash to the latest record of documents without one
   --add <key=/path>   link: a dependency to add (depends_on, derived_from, satisfies,
@@ -99,12 +104,18 @@ Options:
                       link: a dependency to remove; can be given more than once
   --reviewed          link: the person judged that the body still holds under the new
                       dependencies: verified instead of a review request
-  --because <doc>     settle: only the requests because of this document (default all)
+  --because <doc>     settle, review: only the requests because of this document (default
+                      all)
   --changed           settle: the review changed the meaning of the body: generated,
                       not verified
-  --ack <doc>         stamp --verified, link, settle: a dependency that changed after the
-                      document, whose change the person reviewed too; without it, a record
-                      that would count as a review of such a change is refused
+  --meaning-changed   review: the review changed the meaning of the body: generated, not
+                      verified
+  --files             review: the files named in resource and sources were reviewed too:
+                      record their SHA-256
+  --ack <doc>         stamp --verified, link, settle, review: a dependency that changed
+                      after the document, whose change the person reviewed too; without
+                      it, a record that would count as a review of such a change is
+                      refused
   --resolve <side>    sync: settle conflicts with adaptrace | backlog; or <task>=<side> for
                       one linked task (a bundle path or a Backlog.md id), one side per task
   --strict            validate: also report the recommended keys of each type that live
@@ -163,11 +174,11 @@ Options:
                       it has none
                       stamp: by of the record and of modified (needed, except with
                       --backfill: by of modified)
-                      link, settle: by of the record and of modified (needed)
+                      link, settle, review: by of the record and of modified (needed)
   --at <datetime>     supersede: generated.at of the new document and modified.at of each one
                       written, with a UTC offset (default now, in UTC)
-                      stamp, link, settle: at of the record and of modified (default now,
-                      in UTC)
+                      stamp, link, settle, review: at of the record and of modified
+                      (default now, in UTC)
   --jobs <n>          assess, estimate, conflicts, meeting: LLM calls at a time (default 4; 1 runs
                       them one by one)
   --timeout <sec>     assess, extract, estimate, conflicts, meeting: time limit for each --llm call

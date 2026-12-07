@@ -57,6 +57,7 @@ bun src/cli.ts new <パス> --type <型> --title <タイトル> # 新しい文�
 bun src/cli.ts supersede <古い文書> <新しい文書> # 判断の置き換え。依存関係を付け替える（--write で書き込む）
 bun src/cli.ts link <文書> --add <キー>=<依存先> --by <actor> # 依存関係の変更と記録（--remove、--reviewed）
 bun src/cli.ts settle <文書> --by <actor>    # 見直しの依頼を済ませ、記録する（--because、--changed）
+bun src/cli.ts review <文書> --by <actor>    # 見直しを記録する。記録の方法は文書の状態から決める（--meaning-changed、--because、--files）
 bun src/cli.ts stamp <文書> --by <actor> # 手で修正した文書の記録（generated、--verified で verified）。--backfill でハッシュを追加
 bun src/cli.ts list --type <型>      # 文書の一覧を表にする（text / markdown / csv / json）
 bun src/cli.ts conflicts            # 影響範囲が重なる未決の変更要求

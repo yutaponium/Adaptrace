@@ -1,7 +1,7 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { findConcept } from "../../impact";
-import { type LinkOption, planLink, planSettle } from "../../link";
+import { type LinkOption, planLink, planReview, planSettle } from "../../link";
 import {
   type LinkChangeResult,
   linkChangeToJson,
@@ -24,8 +24,8 @@ export async function runLinkSettle({
   bundleDir,
   values,
 }: Context): Promise<number> {
-  // Only link and settle are sent here.
-  const command = name as "link" | "settle";
+  // Only link, settle and review are sent here.
+  const command = name as "link" | "settle" | "review";
   const format = pickFormat(values.format, ["text", "json"]);
   if (dir === undefined) {
     throw new UsageError(`${command} needs a document`);
@@ -63,11 +63,18 @@ export async function runLinkSettle({
           stamp,
           { reviewed: values.reviewed ?? false, ack: values.ack, given },
         )
-      : planSettle(bundle, path, values.because ?? [], read, stamp, {
-          changed: values.changed ?? false,
-          ack: values.ack,
-          given,
-        });
+      : command === "settle"
+        ? planSettle(bundle, path, values.because ?? [], read, stamp, {
+            changed: values.changed ?? false,
+            ack: values.ack,
+            given,
+          })
+        : planReview(bundle, path, values.because ?? [], read, stamp, {
+            changed: values["meaning-changed"] ?? false,
+            files: values.files ?? false,
+            ack: values.ack,
+            given,
+          });
   if ("error" in change) throw new UsageError(change.error);
   const set = proposeFiles(bundle, [change]);
   const errors = set.newIssues.some((i) => i.severity === "error");
@@ -134,6 +141,11 @@ export function formatLinkChange(
       );
     }
     if (c.kept > 0) lines.push(`  kept     ${c.kept} other request(s)`);
+    if ("files" in c) {
+      for (const k of c.files) {
+        lines.push(`  recorded ${k}: the SHA-256 of the files as they are now`);
+      }
+    }
   }
   lines.push("");
   if (!result.written) {
@@ -148,6 +160,23 @@ export const linkCommand: Command = {
   takesDocument: true,
   extraPositionals: 0,
   options: ["format", "at", "write", "by", "add", "remove", "reviewed", "ack"],
+  run: runLinkSettle,
+};
+
+export const reviewCommand: Command = {
+  name: "review",
+  takesDocument: true,
+  extraPositionals: 0,
+  options: [
+    "format",
+    "at",
+    "write",
+    "by",
+    "because",
+    "meaning-changed",
+    "files",
+    "ack",
+  ],
   run: runLinkSettle,
 };
 

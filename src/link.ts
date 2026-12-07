@@ -10,6 +10,7 @@ import { conceptHash, documentHash, recordHash, sameHash } from "./hash";
 import { reviewRequests } from "./history";
 import { resolvePath } from "./links";
 import { proposeFiles } from "./propose";
+import { localResources, recordResources } from "./resource";
 import { DEPENDENCY_KEY_NAMES, DEPENDENCY_KEYS } from "./schema";
 import { hiddenError, planStamp, recordStamp } from "./stamp";
 import { type Stamp, withModified } from "./stamps";
@@ -60,6 +61,12 @@ export interface SettleChange {
   settled: (string | null)[];
   kept: number;
   record: "verified" | "generated";
+}
+
+// A review recorded by planReview: also the keys it set for the files
+// named in resource and sources (resource_sha256, sources).
+export interface ReviewChange extends SettleChange {
+  files: string[];
 }
 
 // The document an option names, from the bundle root: "/tasks/a.md",
@@ -511,10 +518,61 @@ export function planSettle(
   stamp: Stamp,
   options: { changed?: boolean; ack?: string[]; given?: boolean } = {},
 ): SettleChange | { error: string } {
+  const change = planReviewed(bundle, path, because, read, stamp, {
+    ...options,
+    command: "settle",
+  });
+  if ("error" in change) return change;
+  const { files: _, ...settled } = change;
+  return settled;
+}
+
+// Records the review of the document at `path` (ADR-077): the person says
+// whether the meaning changed (`changed`) and whether the files named in
+// resource and sources were reviewed too (`files`); how it is recorded
+// follows from the document. Its review requests (those for `because`, or
+// all) are settled in the same write. Unlike settle, a document with no
+// request and a draft are recorded too, and a content changed by hand
+// without a change of meaning is recorded with verified.
+export function planReview(
+  bundle: Bundle,
+  path: string,
+  because: string[],
+  read: (path: string) => string,
+  stamp: Stamp,
+  options: {
+    changed?: boolean;
+    files?: boolean;
+    ack?: string[];
+    given?: boolean;
+  } = {},
+): ReviewChange | { error: string } {
+  return planReviewed(bundle, path, because, read, stamp, {
+    ...options,
+    command: "review",
+  });
+}
+
+function planReviewed(
+  bundle: Bundle,
+  path: string,
+  because: string[],
+  read: (path: string) => string,
+  stamp: Stamp,
+  options: {
+    command: "settle" | "review";
+    changed?: boolean;
+    files?: boolean;
+    ack?: string[];
+    given?: boolean;
+  },
+): ReviewChange | { error: string } {
+  const settle = options.command === "settle";
+  const changedOption = settle ? "--changed" : "--meaning-changed";
   const doc = bundle.concepts.get(path);
   if (doc === undefined) return { error: `${path} is not in the bundle` };
   const fm = doc.frontmatter;
-  if (fm.status === "draft") {
+  if (settle && fm.status === "draft") {
     return {
       error: `${path} is a draft (status: draft): approve it first (remove status, or set it to stable), then adaptrace settle`,
     };
@@ -524,11 +582,11 @@ export function planSettle(
     return { error: `review_requested in ${path} is not a list; fix it first` };
   }
   const entries: unknown[] = Array.isArray(list) ? list : [];
-  if (entries.length === 0) {
+  if (entries.length === 0 && (settle || because.length > 0)) {
     return { error: `${path} has no review request` };
   }
   // A dependency whose document is gone is left as it is (link removes
-  // it); settle changes no dependency, so it adds no error.
+  // it); settle and review change no dependency, so they add no error.
   if (
     errorsIn(bundle, path, ["dependency-target"]) ||
     buildGraph(bundle).unresolved.some(
@@ -581,7 +639,10 @@ export function planSettle(
   const kept = entries.filter((_, i) => !picked[i]);
   const partial = partialSettle(path, entries, kept);
   if (partial !== null) return { error: partial };
+  // review records a content changed by hand without a change of meaning
+  // with verified (the person says so); settle asks for stamp first.
   if (
+    settle &&
     !options.changed &&
     driftIssues(bundle, [doc]).some((i) => i.code === "stale-generated")
   ) {
@@ -602,7 +663,7 @@ export function planSettle(
       })
     ) {
       return {
-        error: `${path}: its content has not changed since the review request or the latest record; leave out --changed to record the review with verified`,
+        error: `${path}: its content has not changed since the review request or the latest record; leave out ${changedOption} to record the review with verified`,
       };
     }
   }
@@ -614,17 +675,35 @@ export function planSettle(
   ]);
   if (refused !== null) return { error: refused };
   const before = read(path);
-  const edited =
-    kept.length > 0
-      ? edit(before, { review_requested: kept })
-      : edit(before, {}, ["review_requested"]);
-  if (edited === null || comments(edited) < comments(before)) {
+  // The files named in resource and sources: recorded only when the
+  // person reviewed them too (stale keeps them otherwise).
+  const files = options.files ? recordResources(bundle, doc) : {};
+  if (options.files && localResources(bundle, doc).length === 0) {
     return {
-      error: `${path}: review_requested cannot be edited safely; edit it by hand`,
+      error: `${path} names no local file in resource or sources; leave out --files`,
     };
   }
-  // The files it names (resource, sources) are not recorded: the review
-  // was against the requests, not those files (stale keeps them).
+  const requests =
+    entries.length === 0
+      ? null
+      : kept.length > 0
+        ? { review_requested: kept }
+        : null;
+  const edited =
+    entries.length === 0
+      ? Object.keys(files).length === 0
+        ? before
+        : edit(before, files)
+      : edit(
+          before,
+          { ...files, ...(requests ?? {}) },
+          kept.length > 0 ? [] : ["review_requested"],
+        );
+  if (edited === null || comments(edited) < comments(before)) {
+    return {
+      error: `${path}: ${entries.length === 0 ? "the frontmatter" : "review_requested"} cannot be edited safely; edit it by hand`,
+    };
+  }
   const plan = planStamp(bundle, [path], () => edited, stamp, {
     verified: !options.changed,
     given: options.given ?? false,
@@ -641,5 +720,6 @@ export function planSettle(
     settled,
     kept: kept.length,
     record: options.changed ? "generated" : "verified",
+    files: Object.keys(files),
   };
 }
