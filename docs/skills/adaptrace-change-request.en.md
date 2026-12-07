@@ -189,7 +189,7 @@ Do not run `estimate` for a change request without starting documents (`changes`
 
 1. Of the `state` values of Tasks and Milestones, decide which mean done. `estimate` uses these values to find the finished tasks that would need rework and the milestones whose due dates are affected (ADR-063, ADR-073)
    - Check the `state` values Tasks and Milestones use with `adaptrace list --format json --columns type,state`. A document whose `state` is an empty string (`""`) has no `state`
-   - A Milestone with no `state` is judged as not finished, whatever `--done` says. Do not use it to decide the finished values. If no Milestone has a `state`, decide from how the Tasks use the values alone
+   - A Milestone with no `state` is judged as not finished, whatever `--done` says. If it waits for a task reached, it is listed among the milestones at risk. Do not use it to decide the finished values. If no Milestone has a `state`, decide from how the Tasks use the values alone
    - Start from the default values (`done`, `closed`, `implemented`), and add or remove values as follows
    - If the bundle uses a default value to mean not done, remove it. In a bundle where the Backlog.md item below applies, follow that item for the values in `statuses`, both for removing and for asking the user. For example, `implemented` used for "implemented, waiting for tests" is not done. Check the meaning by reading the bodies of the Tasks and Milestones that use the value. If the bodies do not tell, ask the user
    - If a value outside the default clearly means done by its name (such as `completed`), add it
