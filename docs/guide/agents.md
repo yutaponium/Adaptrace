@@ -28,7 +28,7 @@ Claude Code、Codex、AntigravityなどのAIエージェントに、Adaptraceの
 - 要件、判断、タスク、リスクなどの文書は `.adaptrace/` にある（Adaptraceのバンドル）
 - 新しい文書は、ファイルを直接書かずに作る。MCPの `propose_document` が使えれば、それを使う。使えなければ `adaptrace new <パス> --type <型> --title <タイトル> --set key=value` で内容を確認し、`--write` を付けて作る
 - 既存の文書は、MCPの `propose_update` で更新案を作る。適用は人が決める
-- 依存関係を変えるときは、MCPの `propose_link` を使う。見直しの依頼を済ませるときは `propose_settle`、手で変えた内容を記録するときは `propose_stamp` を使う。使えなければ、`adaptrace link`、`adaptrace settle`、`adaptrace stamp` を使う
+- 依存関係を変更するときは、MCPの `propose_link` を使う。見直しの依頼を済ませるときは `propose_settle`、手で変更した内容を記録するときは `propose_stamp` を使う。使えなければ、`adaptrace link`、`adaptrace settle`、`adaptrace stamp` を使う
 - `.adaptrace/` のファイルを直接書いたり編集したりしたら、`adaptrace validate .adaptrace --strict` を実行し、出た問題を修正する
 - 推奨キーの値（担当者、日時、参加者など）が分からなければ、推測で書かずに利用者に確認する。値がないと利用者が言ったら、そのキーに `null` と書く（例：`owner: null`）
 - 要件と判断には、根拠を書く。バンドルの文書（ヒアリングの記録など）は `derived_from`、RFPや提案書などの資料は `sources` で指す。根拠がないと利用者が言ったら、`derived_from: null` と書く

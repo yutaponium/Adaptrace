@@ -20,7 +20,7 @@ export function registerValidate(
     {
       title: "Validate the bundle",
       description:
-        "Check the whole bundle: OKF conformance, dependencies (missing targets, cycles, deadlocks) and dates (stale-generated: content changed without a new generated or verified). Run it after editing a document by hand. strict also reports the recommended keys that live documents lack. To clear stale-generated, record the change with propose_stamp (verified: true when only the wording changed). Do not write a sha256 by hand, do not guess a missing occurred_at (ask the user), and do not edit log.md or anything for stale-generated-skipped.",
+        "Check the whole bundle: OKF conformance, dependencies (missing targets, cycles, deadlocks) and dates (stale-generated: content changed without a new generated or verified). Run it after editing a document by hand. strict also reports the recommended keys that live documents lack. To clear stale-generated, record the change with propose_stamp (verified: true when only the wording changed), or with propose_settle (changed: true) when the edit was the review of a review request. Do not write a sha256 by hand, do not guess a missing occurred_at (ask the user), and do not edit log.md or anything for stale-generated-skipped.",
       inputSchema: {
         strict: z
           .boolean()
