@@ -68,7 +68,7 @@ import {
   resourceStates,
 } from "./resource";
 import { hiddenError } from "./stamp";
-import { bodyText, contentChanged, withModified } from "./stamps";
+import { bodyText, canonical, contentChanged, withModified } from "./stamps";
 
 export interface McpOptions {
   bundle: string;
@@ -1160,20 +1160,6 @@ function settleRequests(
   }
   const kept = keptRequests(written, inSet ? set?.review_requested : []);
   return kept === null ? { error: KEPT_REQUESTS_ONLY } : { kept };
-}
-
-// JSON with the keys of objects in order, so the order they were written
-// in does not matter.
-function canonical(value: unknown): string {
-  return JSON.stringify(value, (_, v) =>
-    v !== null && typeof v === "object" && !Array.isArray(v)
-      ? Object.fromEntries(
-          Object.entries(v as Record<string, unknown>).sort(([a], [b]) =>
-            a < b ? -1 : a > b ? 1 : 0,
-          ),
-        )
-      : v,
-  );
 }
 
 // The review_requested to write when `sent` lists the requests to keep

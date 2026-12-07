@@ -318,6 +318,40 @@ function atOption(given: string | undefined): string {
   return at;
 }
 
+// Reads a file of the bundle at `root`; a file that cannot be read is a
+// usage error.
+function readerFor(root: string): (path: string) => string {
+  return (p) => {
+    try {
+      return readFileSync(join(root, p), "utf8");
+    } catch (e) {
+      throw new UsageError(`cannot read ${p}: ${(e as Error).message}`);
+    }
+  };
+}
+
+// Writes the planned changes in order, when asked and without errors,
+// stopping at the first failure.
+async function writeChanges(
+  root: string,
+  changes: readonly { path: string; text: string }[],
+  write: boolean,
+  errors: boolean,
+): Promise<{ written: string[]; writeError: string | null }> {
+  const written: string[] = [];
+  if (!write) return { written, writeError: null };
+  if (errors) return { written, writeError: "the changes would have errors" };
+  for (const c of changes) {
+    try {
+      await writeFile(join(root, c.path), c.text);
+      written.push(c.path);
+    } catch (e) {
+      return { written, writeError: `${c.path}: ${(e as Error).message}` };
+    }
+  }
+  return { written, writeError: null };
+}
+
 async function openBundle(dir: string | undefined) {
   const root = dir ?? DEFAULT_BUNDLE;
   const info = await stat(root).catch(() => null);
@@ -1612,13 +1646,7 @@ export async function run(args: string[]): Promise<number> {
         bundle,
         oldPath,
         newPath,
-        (p) => {
-          try {
-            return readFileSync(join(bundle.root, p), "utf8");
-          } catch (e) {
-            throw new UsageError(`cannot read ${p}: ${(e as Error).message}`);
-          }
-        },
+        readerFor(bundle.root),
         {
           by: values.by ?? `adaptrace/${pkg.version}`,
           at,
@@ -1628,21 +1656,12 @@ export async function run(args: string[]): Promise<number> {
       if ("error" in plan) throw new UsageError(plan.error);
       const set = proposeFiles(bundle, plan.changes);
       const errors = set.newIssues.some((i) => i.severity === "error");
-      const written: string[] = [];
-      let writeError: string | null = null;
-      if (values.write && errors) {
-        writeError = "the changes would have errors";
-      } else if (values.write) {
-        for (const c of plan.changes) {
-          try {
-            await writeFile(join(bundle.root, c.path), c.text);
-            written.push(c.path);
-          } catch (e) {
-            writeError = `${c.path}: ${(e as Error).message}`;
-            break;
-          }
-        }
-      }
+      const { written, writeError } = await writeChanges(
+        bundle.root,
+        plan.changes,
+        values.write ?? false,
+        errors,
+      );
       const result = {
         plan,
         diffs: set.proposals.map((p) => p.diff),
@@ -1686,13 +1705,7 @@ export async function run(args: string[]): Promise<number> {
       }
       const at = atOption(values.at);
       const bundle = await openBundle(stampRoot);
-      const read = (p: string) => {
-        try {
-          return readFileSync(join(bundle.root, p), "utf8");
-        } catch (e) {
-          throw new UsageError(`cannot read ${p}: ${(e as Error).message}`);
-        }
-      };
+      const read = readerFor(bundle.root);
       if (values.by !== undefined && values.by.trim() === "") {
         throw new UsageError("--by must not be empty");
       }
@@ -1725,21 +1738,12 @@ export async function run(args: string[]): Promise<number> {
       if ("error" in plan) throw new UsageError(plan.error);
       const set = proposeFiles(bundle, plan.changes);
       const errors = set.newIssues.some((i) => i.severity === "error");
-      const written: string[] = [];
-      let writeError: string | null = null;
-      if (values.write && errors) {
-        writeError = "the changes would have errors";
-      } else if (values.write) {
-        for (const c of plan.changes) {
-          try {
-            await writeFile(join(bundle.root, c.path), c.text);
-            written.push(c.path);
-          } catch (e) {
-            writeError = `${c.path}: ${(e as Error).message}`;
-            break;
-          }
-        }
-      }
+      const { written, writeError } = await writeChanges(
+        bundle.root,
+        plan.changes,
+        values.write ?? false,
+        errors,
+      );
       const result = {
         plan,
         backfill,
@@ -1772,13 +1776,7 @@ export async function run(args: string[]): Promise<number> {
       if (path === null) {
         throw new UsageError(`'${dir}' is not a document in ${bundle.root}`);
       }
-      const read = (p: string) => {
-        try {
-          return readFileSync(join(bundle.root, p), "utf8");
-        } catch (e) {
-          throw new UsageError(`cannot read ${p}: ${(e as Error).message}`);
-        }
-      };
+      const read = readerFor(bundle.root);
       const pairs = (name: string, list: string[] = []): LinkOption[] =>
         list.map((v) => {
           const i = v.indexOf("=");

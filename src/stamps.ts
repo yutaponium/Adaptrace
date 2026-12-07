@@ -51,8 +51,8 @@ export function withModified(text: string, stamp: Stamp): string {
 }
 
 // JSON with the keys of objects in order, so the order they were written
-// in does not matter.
-function canonical(value: unknown): string {
+// in does not matter. Undefined reads as null.
+export function canonical(value: unknown): string {
   return JSON.stringify(value ?? null, (_, v) =>
     v !== null && typeof v === "object" && !Array.isArray(v)
       ? Object.fromEntries(

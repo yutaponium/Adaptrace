@@ -1413,6 +1413,39 @@ export function supersedeToJson(result: SupersedeResult) {
   };
 }
 
+// The state of a planned write of `all` files, `written` of them written.
+function writeState(
+  written: number,
+  all: number,
+  write: boolean,
+  errors: boolean,
+): string {
+  if (written === all) return "written";
+  if (written > 0) return `${written} of ${all} written`;
+  if (write) return "not written";
+  return errors
+    ? "not written; fix the errors first"
+    : "not written; --write applies them";
+}
+
+// The issues a planned write would cause, and why it was not written.
+function pushWriteTail(
+  lines: string[],
+  newIssues: Issue[],
+  writeError: string | null,
+): void {
+  if (newIssues.length > 0) {
+    lines.push(
+      "New issues",
+      ...newIssues.map(
+        (i) => `  ${i.severity.padEnd(7)} ${i.file}  ${i.message}  [${i.code}]`,
+      ),
+      "",
+    );
+  }
+  if (writeError !== null) lines.push(`Not written: ${writeError}`);
+}
+
 export function formatSupersede(
   result: SupersedeResult,
   write: boolean,
@@ -1420,16 +1453,7 @@ export function formatSupersede(
 ): string {
   const { plan } = result;
   const all = plan.changes.length;
-  const state =
-    result.written.length === all
-      ? "written"
-      : result.written.length > 0
-        ? `${result.written.length} of ${all} written`
-        : write
-          ? "not written"
-          : errors
-            ? "not written; fix the errors first"
-            : "not written; --write applies them";
+  const state = writeState(result.written.length, all, write, errors);
   const lines =
     all === 0
       ? [
@@ -1511,18 +1535,7 @@ export function formatSupersede(
       "",
     );
   }
-  if (result.newIssues.length > 0) {
-    lines.push(
-      "New issues",
-      ...result.newIssues.map(
-        (i) => `  ${i.severity.padEnd(7)} ${i.file}  ${i.message}  [${i.code}]`,
-      ),
-      "",
-    );
-  }
-  if (result.writeError !== null) {
-    lines.push(`Not written: ${result.writeError}`);
-  }
+  pushWriteTail(lines, result.newIssues, result.writeError);
   return lines.join("\n").trimEnd();
 }
 
@@ -1560,16 +1573,7 @@ export function formatStamp(
 ): string {
   const { plan } = result;
   const all = plan.changes.length;
-  const state =
-    result.written.length === all
-      ? "written"
-      : result.written.length > 0
-        ? `${result.written.length} of ${all} written`
-        : write
-          ? "not written"
-          : errors
-            ? "not written; fix the errors first"
-            : "not written; --write applies them";
+  const state = writeState(result.written.length, all, write, errors);
   const lines: string[] =
     all === 0
       ? [
@@ -1599,18 +1603,7 @@ export function formatStamp(
       "",
     );
   }
-  if (result.newIssues.length > 0) {
-    lines.push(
-      "New issues",
-      ...result.newIssues.map(
-        (i) => `  ${i.severity.padEnd(7)} ${i.file}  ${i.message}  [${i.code}]`,
-      ),
-      "",
-    );
-  }
-  if (result.writeError !== null) {
-    lines.push(`Not written: ${result.writeError}`);
-  }
+  pushWriteTail(lines, result.newIssues, result.writeError);
   return lines.join("\n").trimEnd();
 }
 
@@ -1679,17 +1672,6 @@ export function formatLinkChange(
   if (!result.written) {
     lines.push(...result.diff.split("\n").map((l) => `    ${l}`), "");
   }
-  if (result.newIssues.length > 0) {
-    lines.push(
-      "New issues",
-      ...result.newIssues.map(
-        (i) => `  ${i.severity.padEnd(7)} ${i.file}  ${i.message}  [${i.code}]`,
-      ),
-      "",
-    );
-  }
-  if (result.writeError !== null) {
-    lines.push(`Not written: ${result.writeError}`);
-  }
+  pushWriteTail(lines, result.newIssues, result.writeError);
   return lines.join("\n").trimEnd();
 }
