@@ -77,3 +77,4 @@
 * [ADR-075](adr-075-release-v2.md) - v1.1.0の次のリリースをv2.0.0にし、gitの検査はv3.0.0で削除する。npmには公開しない
 * [ADR-076](adr-076-mcp-write-tools.md) - MCPに、依存関係の変更、見直しの依頼を済ませること、見直しの記録、判断の置き換えの提案のツールを追加し、ツールの説明文を短くする
 * [ADR-077](adr-077-review-command.md) - 見直しの記録を、`adaptrace review` と `propose_review` にまとめる
+* [ADR-078](adr-078-frontmatter-by-tools.md) - 人が手で変更するのは本文だけにし、フロントマターはCLI、MCPのツール、skillで変更する

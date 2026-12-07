@@ -2,6 +2,7 @@
 
 ## 2026-12-08
 
+* **Creation**: 人が手で変更するのは本文だけにし、フロントマターはCLI、MCPのツール、skillで変更すること、CLIに `adaptrace set` を追加することを [ADR-078](/decisions/adr-078-frontmatter-by-tools.md) として記録した（メンテナー承認）。ADR-077の実装で、手の修正の意味をフロントマターについて判断するのが難しいと分かったためである
 * **Update**: [ADR-077](/decisions/adr-077-review-command.md) の実装で、`review` が `--meaning-changed` なしでは記録しない場合を決めた。最新の記録の後にタイトル、依存関係のキー、`sources` が変わった文書、記録のない文書、記録にハッシュがなく、gitで変更がないと確認できない文書である。手の修正を言い回しの修正として誤って記録しないためである。詳細は `docs/spec/schema.md` の「見直しの記録」
 * **Creation**: 見直しの記録を `adaptrace review` と `propose_review` にまとめ、記録の方法を文書の状態からコマンドが決めることを [ADR-077](/decisions/adr-077-review-command.md) として記録した（メンテナー承認）。ADR-076の実装で、見直しの手順を説明文で案内すると食い違いが出続けたためである
 * **Creation**: MCPに `propose_link`、`propose_settle`、`propose_stamp`、`propose_supersede` を追加し、`propose_update` の依存関係と見直しの機能をv3.0.0で削除し、ツールの説明文を短くすることを [ADR-076](/decisions/adr-076-mcp-write-tools.md) として記録した（メンテナー承認）。2026-12-08の監査で、MCPの書き込みが `propose_update` に集まり、CLIと記録の意味が違うと分かったためである
