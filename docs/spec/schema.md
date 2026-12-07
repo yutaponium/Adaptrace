@@ -377,7 +377,7 @@ adaptrace link tasks/sender.md --remove depends_on=/decisions/adr-0001-sendgrid.
   - `status: deprecated` の文書
   - 変更の後も、その文書に `validate` のエラーが残る。変更で解消するエラーは除きます。存在しない依存先を外す変更は受け付けます。循環依存を作る変更は断ります
   - 最新の記録の後に、記録なしで内容が変わっている文書（`stale-generated`）。先に `stamp` で記録してください。`status: draft` の文書は除きます
-  - ハッシュのない見直しの依頼がある文書。外す依頼も含みます。その依頼の横で何が変わったかを、ハッシュで判定できないためです。先に、文書全体を見直してから `settle` ですべての依頼を済ませてください。`stale` が読めない依頼と、正しくない `sha256` を持つ依頼は、先に手で修正します。後の版で導入された方式による `sha256` を持つ依頼は、`settle` で済ませます。ハッシュのない依頼と、記録のない変更が両方ある文書でも、先にこの案内をします。`settle --changed` で、両方を1回で記録できるためです。`status: draft` の文書は除きます
+  - ハッシュのない見直しの依頼がある文書。外す依頼も含みます。その依頼の横で何が変わったかを、ハッシュで判定できないためです。先に、文書全体を見直してから `settle` ですべての依頼を済ませてください。`stale` が読めない依頼と、正しくない `sha256` を持つ依頼は、先に手で修正します。後の版で導入された方式による `sha256` を持つ依頼は、`settle` で済ませます。ハッシュのない依頼と、記録のない変更が両方ある文書でも、先にこの案内をします。意味が変わったなら、`settle --changed` で両方を1回で記録できるためです。言い回しだけの修正なら、先に `stamp --verified` で記録してから `settle` を実行します。`status: draft` の文書は除きます
   - 追加する依存先がない、`status: deprecated` である、文書自身である、すでにある
   - 外す依存先がキーにない。同じ依存先が1つのキーに2回書かれていれば、どちらも外します
   - 同じキーで、同じ依存先を外して追加する。何も変わらないためです
@@ -394,18 +394,18 @@ adaptrace link tasks/sender.md --remove depends_on=/decisions/adr-0001-sendgrid.
 ```bash
 adaptrace settle tasks/sender.md --by human:sato                                       # すべての依頼を済ませる：verified
 adaptrace settle tasks/sender.md --because /decisions/adr-0003-sms.md --by human:sato  # その文書についての依頼だけ
-adaptrace settle tasks/sender.md --changed --by human:sato                             # 本文も修正した：generated
+adaptrace settle tasks/sender.md --changed --by human:sato                             # 本文の意味も変わった：generated
 ```
 
 - `--because` を指定すると、`because` がその文書の項目だけを削除します。繰り返し指定できます。指定がなければ、すべての項目を削除します。もうない文書は、項目の書き方で照合します
-- 変更が要らなかったときは、`verified` を追加します。MCPの `review: true` と違い、`resource` と `sources` のファイルのSHA-256は記録しません。見直したのは依頼についてで、それらのファイルではないためです。見直しで本文も修正したときは、`--changed` を付けます。`verified` の代わりに `generated` を書きます
+- 変更が要らなかったときは、`verified` を追加します。MCPの `review: true` と違い、`resource` と `sources` のファイルのSHA-256は記録しません。見直したのは依頼についてで、それらのファイルではないためです。見直しで本文の意味が変わったときは、`--changed` を付けます。`verified` の代わりに `generated` を書きます。言い回しだけを修正したときは、先に `stamp --verified` で記録してから `settle` を実行します
 - 「`verified` を書く前の確認」を行います。`--changed` のときも行います
 - 次の場合は、使い方の誤りです
   - `status: draft` の文書。承認して `status` を外すか `stable` にしてから実行します
   - 依頼がない文書、`review_requested` がリストでない文書、`validate` のエラーがある文書。ただし、依存先の文書がない誤り（`dependency-target` のうち、存在しない依存先）は除きます。`settle` は依存関係を変えないためです。依頼を済ませた後に、`link --remove` で外します
   - `--because` の文書についての依頼がない
   - 削除する項目に、`stale` が読めない項目がある（`by` がない、`at` にUTCオフセットがないなど）。依頼として示されていないので、黙って消さないためです。先に手で修正します
-  - `--changed` がなく、依頼の後に内容が変わっている文書（`stale-generated`）。見直しで本文を修正したなら、`--changed` を付けます
+  - `--changed` がなく、依頼の後に内容が変わっている文書（`stale-generated`）。見直しで本文の意味が変わったなら、`--changed` を付けます。言い回しだけなら、先に `stamp --verified` で記録します
   - ハッシュのない依頼（読めるもの）がある文書で、`--because` で一部の依頼だけを済ませる場合。ハッシュのない依頼の横で何が変わったかは、ハッシュで判定できません。そのため、すべての依頼をまとめて済ませ、文書全体の見直しとして扱います。`--changed` を付けるかは、見直す人が判断します
   - `--changed` で、内容が最新の記録か、どれかの依頼のハッシュと同じ文書。依頼の後に何も変えていないためです
 - 既定では差分を示すだけです。`--write` を付けると書き込みます。`--at` の決まりは `stamp` と同じです

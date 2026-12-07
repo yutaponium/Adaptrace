@@ -13,7 +13,7 @@ import {
 } from "../../backlog";
 import { board } from "../../board";
 import { conflicts, SETTLED_STATES } from "../../conflicts";
-import { coverage, DONE_STATES, isWorkType } from "../../coverage";
+import { coverage, isWorkType } from "../../coverage";
 import { buildGraph } from "../../graph";
 import { health } from "../../health";
 import { lastUpdated } from "../../history";
@@ -28,7 +28,13 @@ import {
 import { progress } from "../../progress";
 import { resourceStates } from "../../resource";
 
-import { fail, json, READ_ONLY, type ToolContext } from "../shared";
+import {
+  DONE_DESCRIPTION,
+  fail,
+  json,
+  READ_ONLY,
+  type ToolContext,
+} from "../shared";
 
 export function registerImpact(server: McpServer, { open }: ToolContext): void {
   server.registerTool(
@@ -36,7 +42,7 @@ export function registerImpact(server: McpServer, { open }: ToolContext): void {
     {
       title: "Impact of a change",
       description:
-        "Documents to review when the given document changes, direct and indirect, with 'needsReview' for those older than it, or with a review request left whose because is the given document or one it supersedes, or that has no because or a because no longer in the bundle (ADR-067). Review them by ascending 'step' (upstream first), so each is reviewed once, after what it depends on.",
+        "Documents to review when the given document changes, direct and indirect. needsReview marks those older than it, or with a review request because of it, of what it supersedes, with no because, or with one no longer in the bundle. Review them by ascending step: upstream first, each once.",
       inputSchema: { document: z.string() },
       annotations: READ_ONLY,
     },
@@ -88,7 +94,7 @@ export function registerConflicts(
     {
       title: "Change requests that overlap",
       description:
-        "Change requests not yet decided (state not in settled) whose changes reach the same documents, through the dependencies: pairs with the documents both would change (sharedTargets) and both reach (overlap). Such requests may contradict each other: read them (read_document) and judge whether they can both be done; to prepare a meeting, the owners of the overlapping documents and each request's requested_by are the people involved. unlinked lists the change requests that name no live document in changes, so they could not be compared; noChanges those with changes: null, which change no existing document (such as a new feature). Nothing is written.",
+        "Change requests not yet decided (state not in settled) whose changes reach the same documents: pairs with sharedTargets (both change them) and overlap (both reach them). Read them and judge whether both can be done; the owners of the overlap and each request's requested_by are the people involved. unlinked lists requests that name no live document in changes; noChanges those with changes: null.",
       inputSchema: {
         settled: z
           .array(z.string())
@@ -122,9 +128,7 @@ export function registerStale(
           .array(z.string().trim().min(1))
           .min(1)
           .optional()
-          .describe(
-            `state values that mean done, in any case (default ${DONE_STATES.join(", ")}). For Tasks, the Backlog.md config.yml statuses change them: the last one is added and the ones before it are taken out, with done too; other types use done or the defaults only. A status: draft document is not finished`,
-          ),
+          .describe(DONE_DESCRIPTION),
       },
       annotations: READ_ONLY,
     },
@@ -152,7 +156,7 @@ export function registerHealth(server: McpServer, { open }: ToolContext): void {
     {
       title: "Health of the dependencies",
       description:
-        "Suggestions to tidy the dependencies, none of them errors: live documents that still point at a deprecated one, supersedes and changes left out (deprecated-target, with replacedBy: the live documents that supersede it), propagating dependencies already reached through a longer path of the same key over live documents, or listed twice (redundant-dependency, with via), and live documents with no dependency to or from another live one, except replacements of deprecated ones and Stakeholders named in owner, requested_by or participants (orphan). Show each to a person; change nothing without their approval.",
+        "Suggestions to tidy the dependencies, none of them errors: live documents that point at a deprecated one, other than through supersedes and changes (deprecated-target, with replacedBy), dependencies already reached through others or listed twice (redundant-dependency, with via), and live documents with no dependency to or from a live one (orphan), except replacements of deprecated ones and Stakeholders named in owner, requested_by or participants. Show each to a person; change nothing without their approval.",
       annotations: READ_ONLY,
     },
     async () => {
@@ -171,7 +175,7 @@ export function registerCoverage(
     {
       title: "Requirement coverage",
       description:
-        "For each requirement (type Requirement unless types is given), the live documents that satisfy it, and its status: uncovered (nothing that counts satisfies it), open (one of them is not done: a Task or a Milestone whose state is not a done one, a requirement not covered (status), or any document with status: draft (draft: true, not approved yet)) or covered. With milestone, only the milestone's scope: what it waits for through depends_on and blocks, followed on through Tasks and Milestones and through the Tasks (not those another Milestone waits for) and requirements that satisfy a requirement in it, and the requirements that work (and the milestone) satisfies. A requirement in the scope counts everything that satisfies it; another shown one counts only Tasks and Milestones in the scope (counted false for the others: another release). scope lists the documents in it, nearest first, with owner, due, late (a Task or a Milestone not done, due after the milestone), draft (status: draft: not approved, so not done whatever its state) and, for Tasks and Milestones, done. Nothing is written.",
+        "For each requirement (type Requirement unless types is given), the live documents that satisfy it and its status: uncovered, open (one of them is not done, is a draft, or is a requirement not covered) or covered. With milestone, only the milestone's scope: what it waits for through depends_on and blocks, the work under it, and the requirements they satisfy. scope lists those documents with owner, due, late, draft and done.",
       inputSchema: {
         milestone: z.string().optional(),
         types: z
@@ -191,7 +195,7 @@ export function registerCoverage(
           .min(1)
           .optional()
           .describe(
-            `state values that mean a Task or a Milestone is done, in any case (default ${DONE_STATES.join(", ")}), as for stale. For Tasks, the Backlog.md config.yml statuses change them: the last one is added and the ones before it are taken out, with done too; other types use done or the defaults only. A status: draft document is not finished; doneTasks in the result lists the values for Tasks`,
+            `${DONE_DESCRIPTION}. Only Tasks and Milestones use them; doneTasks in the result lists the values for Tasks`,
           ),
       },
       annotations: READ_ONLY,
@@ -228,15 +232,13 @@ export function registerBoard(
     {
       title: "Task board",
       description:
-        "Tasks grouped by state, with the unfinished tasks each one waits for. A task is finished when it is not status: draft and its state is a finished value (see done).",
+        "Tasks grouped by state, with the unfinished tasks each one waits for. A draft (status: draft) is never finished.",
       inputSchema: {
         done: z
           .array(z.string().trim().min(1))
           .min(1)
           .optional()
-          .describe(
-            `state values that mean done, in any case (default ${DONE_STATES.join(", ")}). For Tasks, the Backlog.md config.yml statuses change them: the last one is added and the ones before it are taken out, with done too; other types use done or the defaults only. A status: draft document is not finished`,
-          ),
+          .describe(DONE_DESCRIPTION),
       },
       annotations: READ_ONLY,
     },
@@ -264,7 +266,7 @@ export function registerSyncPlan(
     {
       title: "Backlog.md sync plan",
       description:
-        "What `adaptrace sync` would change between Tasks and Backlog.md, including conflicts. Never writes; run `adaptrace sync --write` to apply.",
+        "What adaptrace sync would change between Tasks and Backlog.md, including conflicts. Nothing is written; adaptrace sync --write applies it.",
       inputSchema: {
         direction: z.enum(["both", "import", "export"]).optional(),
       },

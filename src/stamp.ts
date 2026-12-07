@@ -354,7 +354,7 @@ export function planBackfill(
         reason:
           concept.frontmatter.status === "draft"
             ? "it is a draft with a review request without a hash: review it, remove the request, and record it with adaptrace stamp (settle waits for approval)"
-            : "it has a review request without a hash: review it, then settle the request with adaptrace settle (--changed when the body changed), which removes it and records the review in one write",
+            : "it has a review request without a hash: review it, then settle the request with adaptrace settle (--changed when the meaning changed; for a wording fix, adaptrace stamp --verified first), which removes it and records the review in one write",
       });
       continue;
     }

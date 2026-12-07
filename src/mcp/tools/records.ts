@@ -97,9 +97,6 @@ function failed(message: string) {
   return fail(HINTS.reduce((m, [from, to]) => m.replace(from, to), message));
 }
 
-const NOT_APPLIED =
-  " Do not apply it when errors is true: the CLI does not write it then.";
-
 // Written as given, as the CLI's --by; only an empty one is refused.
 const BY = z
   .string()
@@ -129,8 +126,7 @@ export function registerProposeLink(
     {
       title: "Propose a change of dependencies",
       description:
-        "Add or remove dependencies of a document, as adaptrace link does: each new dependency gets a review request (review_requested), or, with reviewed: true, a review (verified); a draft gets generated. Returns the new content and what validate would say. Nothing is written." +
-        NOT_APPLIED,
+        "Add or remove dependencies of a document, as adaptrace link does: each new dependency gets a review request, or, with reviewed: true, a review (verified); a draft gets generated instead, and reviewed is refused for it. Nothing is written; do not apply the result when errors is true (the CLI would not write it).",
       inputSchema: {
         path: z.string(),
         add: z.array(DEPENDENCY).optional(),
@@ -194,8 +190,7 @@ export function registerProposeSettle(
     {
       title: "Propose settling review requests",
       description:
-        "Settle the review requests of a document after reviewing it, as adaptrace settle does: remove their entries and record the review with verified, or with generated when changed: true. Returns the new content and what validate would say. Nothing is written." +
-        NOT_APPLIED,
+        "Settle the review requests of a document after reviewing it, as adaptrace settle does: remove their entries and record the review (verified, or generated with changed: true). Nothing is written; do not apply the result when errors is true (the CLI would not write it).",
       inputSchema: {
         path: z.string(),
         because: z
@@ -207,7 +202,9 @@ export function registerProposeSettle(
         changed: z
           .boolean()
           .optional()
-          .describe("The body was changed in the review"),
+          .describe(
+            "The review changed the meaning of the body: generated, not verified. For a wording fix, record it with propose_stamp (verified: true) first, apply that, then call propose_settle",
+          ),
         by: BY,
         ack: ACK,
       },
@@ -256,8 +253,7 @@ export function registerProposeStamp(
     {
       title: "Propose recording a change or a review",
       description:
-        "Record that the content of documents was changed (generated) or, with verified: true, reviewed with no change of meaning (verified), with the hash of the content, as adaptrace stamp does. Use it after editing a document's content by hand. Returns the new contents and what validate would say. Nothing is written." +
-        NOT_APPLIED,
+        "Record that the content of documents was changed (generated) or reviewed with no change of meaning (verified: true), with the hash of the content, as adaptrace stamp does. Use it after editing a document by hand. It does not remove review requests: settle them with propose_settle. Nothing is written; do not apply the result when errors is true (the CLI would not write it).",
       inputSchema: {
         paths: z.array(z.string()).min(1),
         verified: z.boolean().optional(),
@@ -319,8 +315,7 @@ export function registerProposeSupersede(
     {
       title: "Propose replacing a document with a new one",
       description:
-        "Replace an old document (a decision, for example) with a new one, as adaptrace supersede does: the new one supersedes the old one and takes over what it satisfies, depends on and blocks; the old one becomes deprecated; live documents that point at the old one point at the new one and get a review request. Returns the new contents and what validate would say. Nothing is written." +
-        NOT_APPLIED,
+        "Replace an old document (a decision, for example) with a new one, as adaptrace supersede does: the new one takes over what the old one satisfies, depends on and blocks; the old one becomes deprecated; live documents that pointed at it point at the new one, with a review request. Nothing is written; do not apply the result when errors is true (the CLI would not write it).",
       inputSchema: {
         old: z.string(),
         new: z.string(),

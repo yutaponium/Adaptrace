@@ -367,7 +367,7 @@ export function planLink(
       return {
         error: requests.some(broken)
           ? `${path} has a review request stale cannot read, or with a sha256 that is not valid; fix it by hand first`
-          : `${path} has a review request without a hash, so whether its content changed before cannot be told; review it and settle every request first (adaptrace settle, --changed when its content changed)`,
+          : `${path} has a review request without a hash, so whether its content changed before cannot be told; review it and settle every request first (adaptrace settle, --changed when its meaning changed; for a wording fix, adaptrace stamp --verified first)`,
       };
     }
     // A change made before without a record would be taken as recorded.
@@ -516,7 +516,7 @@ export function planSettle(
   const fm = doc.frontmatter;
   if (fm.status === "draft") {
     return {
-      error: `${path} is a draft (status: draft): approve it first (remove status, or set it to stable), then settle`,
+      error: `${path} is a draft (status: draft): approve it first (remove status, or set it to stable), then adaptrace settle`,
     };
   }
   const list = fm.review_requested;
@@ -586,7 +586,7 @@ export function planSettle(
     driftIssues(bundle, [doc]).some((i) => i.code === "stale-generated")
   ) {
     return {
-      error: `${path}: its content changed after its latest record or request (stale-generated); if the body was fixed in this review, give --changed`,
+      error: `${path}: its content changed after its latest record or request (stale-generated); if the body was fixed in this review and its meaning changed, give --changed; if only the wording changed, record that first with adaptrace stamp --verified, then adaptrace settle`,
     };
   }
   // --changed is for a body changed in the review: a content that is still

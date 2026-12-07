@@ -372,6 +372,9 @@ test("settle: --because picks requests, --changed records generated, drafts are 
     ]),
   ).toBe(2);
   expect(io.err()).toContain("give --changed");
+  expect(io.err()).toContain(
+    "if only the wording changed, record that first with adaptrace stamp --verified",
+  );
   mock.restore();
   capture();
   expect(

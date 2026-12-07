@@ -370,7 +370,7 @@ adaptrace link tasks/sender.md --remove depends_on=/decisions/adr-0001-sendgrid.
   - A `status: deprecated` document
   - A document `validate` still reports an error for after the change. An error the change fixes does not count: removing a dependency on a document that no longer exists is accepted. A change that makes a cycle is refused
   - A document whose content changed without a record after its latest record (`stale-generated`). Record it with `stamp` first. `status: draft` documents are not refused
-  - A document with a review request without a hash, one to be removed included: the hashes cannot tell what changed beside it. Review the whole document and settle every request with `settle` first. A request that `stale` cannot read, or with a `sha256` that is not valid, is fixed by hand first; one with a `sha256` of a later version's method is settled with `settle`. This advice comes first also when the content changed without a record: `settle --changed` records both in one write. `status: draft` documents are not refused
+  - A document with a review request without a hash, one to be removed included: the hashes cannot tell what changed beside it. Review the whole document and settle every request with `settle` first. A request that `stale` cannot read, or with a `sha256` that is not valid, is fixed by hand first; one with a `sha256` of a later version's method is settled with `settle`. This advice comes first also when the content changed without a record: when the meaning changed, `settle --changed` records both in one write. For a wording fix, record it with `stamp --verified` first, then run `settle`. `status: draft` documents are not refused
   - A dependency to add that does not exist, is `status: deprecated`, is the document itself, or is there already
   - A dependency to remove that the key does not have. A dependency written twice under one key is removed whole
   - The same dependency removed and added under the same key: nothing changes
@@ -387,18 +387,18 @@ Removes the entries of review requests and, in the same write, records the revie
 ```bash
 adaptrace settle tasks/sender.md --by human:sato                                       # settles every request: verified
 adaptrace settle tasks/sender.md --because /decisions/adr-0003-sms.md --by human:sato  # only the requests because of that document
-adaptrace settle tasks/sender.md --changed --by human:sato                             # the body was fixed too: generated
+adaptrace settle tasks/sender.md --changed --by human:sato                             # the meaning changed too: generated
 ```
 
 - With `--because`, only the entries whose `because` is that document are removed. It can be given more than once. Without it, every entry is removed. A document that no longer exists is matched by how the entry writes it
-- When no change was needed, `verified` is added. Unlike the MCP `review: true`, the SHA-256 of the files named in `resource` and `sources` is not recorded: the review was about the requests, not those files. When the body was fixed in the review, give `--changed`: `generated` is written instead of `verified`
+- When no change was needed, `verified` is added. Unlike the MCP `review: true`, the SHA-256 of the files named in `resource` and `sources` is not recorded: the review was about the requests, not those files. When the review changed the meaning of the body, give `--changed`: `generated` is written instead of `verified`. When it fixed only the wording, record that first with `stamp --verified`, then run `settle`
 - The "Checks before writing `verified`" are made, with `--changed` too
 - These are usage errors
   - A `status: draft` document. Approve it first, removing `status` or setting it to `stable`
   - A document with no request, whose `review_requested` is not a list, or that `validate` reports an error for, other than a dependency whose document does not exist (`dependency-target`): `settle` changes no dependency. Remove it with `link --remove` after settling
   - No request because of the `--because` document
   - An entry to remove that `stale` cannot read (no `by`, an `at` without a UTC offset, and so on): it was never shown as a request, so it is not removed silently. Fix it by hand first
-  - Without `--changed`, a document whose content changed after the request (`stale-generated`). If the body was fixed in the review, give `--changed`
+  - Without `--changed`, a document whose content changed after the request (`stale-generated`). If the review changed the meaning of the body, give `--changed`. If it fixed only the wording, record that first with `stamp --verified`
   - With `--because`, settling only some requests of a document that has a (readable) request without a hash. The hashes cannot tell what changed beside such a request, so every request is settled together, as a review of the whole document. Whether to give `--changed` is for the reviewer to decide
   - With `--changed`, a document whose content matches the hash of its latest record or of one of its requests: nothing changed after the request
 - By default it only shows the diff. `--write` writes it. `--at` follows the same rules as `stamp`

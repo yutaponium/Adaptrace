@@ -11,7 +11,6 @@ import {
   conflictsContext,
   SETTLED_STATES,
 } from "../../conflicts";
-import { DONE_STATES } from "../../coverage";
 import { estimate, estimateContext } from "../../estimate";
 import { extractContext } from "../../extract";
 import { buildGraph } from "../../graph";
@@ -20,7 +19,13 @@ import { findConcept } from "../../impact";
 import { customerView, MEETING_INSTRUCTIONS, meetingPlan } from "../../meeting";
 import { assessToJson } from "../../output";
 
-import { fail, json, READ_ONLY, type ToolContext } from "../shared";
+import {
+  DONE_DESCRIPTION,
+  fail,
+  json,
+  READ_ONLY,
+  type ToolContext,
+} from "../shared";
 
 const ASSESS_INSTRUCTIONS =
   "For each item, decide whether the document needs an update because of `change`: none (still correct), minor (wording or details) or major (its substance no longer holds). A null change means the earlier version is unknown; compare with `content` of the target. For major, draft the new text with propose_update and body, which moves generated (if the document has review_requested entries the update settles, also unset them, or set the ones to keep, in the same call). For minor, a wording fix that keeps the meaning, propose_update with review: true and body: the body is replaced and the review added to verified, leaving generated as is (ADR-063), with review_requested as for none. For none, propose_update with review: true adds the review to verified, leaving generated as is (if the document has review_requested entries this review settles, also unset them, or set the ones to keep, in the same call); for a document with generated.at (or timestamp), the documents that depend on it are then not made out of date. Show the user the proposals; do not write files without their consent. A review (review: true, or an edit that removes review requests) is refused while the document is older than a dependency not named in ack, other than the documents of its review requests (settled or kept) and the dependencies the edit removes: name in ack each dependency the document was reviewed against (the assessed document, for example), after reviewing it against any other one listed (ADR-072).";
@@ -109,7 +114,7 @@ export function registerEstimateContext(
     {
       title: "Material to estimate a change",
       description:
-        "What changing the given documents would reach (documents, tasks by state, owners, finished tasks to reopen, milestones at risk), with the change request and the documents' text, and instructions to size each document. Each item's 'step' is the order to update and review it, upstream first. Nothing is written.",
+        "What changing the given documents would reach (documents, tasks by state, owners, finished tasks to reopen, milestones at risk), with the change request, the documents' text and instructions to size each document. step is the order to update and review them, upstream first.",
       inputSchema: {
         documents: z
           .array(z.string())
@@ -122,9 +127,7 @@ export function registerEstimateContext(
           .array(z.string().trim().min(1))
           .min(1)
           .optional()
-          .describe(
-            `state values that mean a Task or a Milestone is finished, in any case (default ${DONE_STATES.join(", ")}). For Tasks, the Backlog.md config.yml statuses change them: the last one is added and the ones before it are taken out, with done too; other types use done or the defaults only. A status: draft document is not finished`,
-          ),
+          .describe(`${DONE_DESCRIPTION}. Only Tasks and Milestones use them`),
       },
       annotations: READ_ONLY,
     },
@@ -173,7 +176,7 @@ export function registerConflictsContext(
     {
       title: "Material to judge overlapping change requests",
       description:
-        "The conflicts result with, for each pair (materials), the documents to read in full, and their text once each by path (texts), and instructions to judge whether both can be done. Nothing is written.",
+        "The conflicts result with, for each pair, the documents to read (materials), their text once each (texts) and instructions to judge whether both can be done.",
       inputSchema: {
         settled: z
           .array(z.string())
@@ -220,7 +223,7 @@ export function registerMeetingContext(
     {
       title: "Material to prepare a meeting on change requests",
       description:
-        "For the change requests to settle together: the people to invite (names, sides from Stakeholder documents, roles), what the requests change and reach, where they overlap, the baselines they reach, and instructions to draft the agenda, the invitation and a Meeting document. audience internal is the team's meeting first; customer leaves internal analysis out. No contact details are kept in the bundle, nothing is sent and nothing is written.",
+        "For change requests to settle together: the people to invite (from Stakeholder documents), what the requests change and reach, where they overlap, the baselines they reach, and instructions to draft the agenda, the invitation and a Meeting document. audience customer leaves internal analysis out. Nothing is sent or written, and the bundle keeps no contact details.",
       inputSchema: {
         requests: z.array(z.string()).min(1).describe("The change requests"),
         audience: z

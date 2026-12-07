@@ -174,7 +174,7 @@ export function registerProposeDocument(
     {
       title: "Propose a new document",
       description:
-        "Draft a new concept document. Returns its content, a diff, the validate issues it would have, and missingRecommended: the keys recommended for its type that it lacks (e.g. state and owner for a Task; occurred_at, channel and participants for a Communication). Ask the user for those rather than guessing. For the basis of a Requirement, Decision or Acceptance, ask for the documents in the bundle (derived_from, depends_on) or the material outside it, such as an RFP or a proposal (sources, a list of mappings such as [{title: 'RFP v2'}] or [{resource: '../rfp.pdf'}]); if the user says there is none, set derived_from to null. Likewise, set any other recommended key to null when the user confirms it has no value (no owner yet, or no changes for a request for something new); never null to silence the warning. Nothing is written: apply the content yourself after review.",
+        "Draft a new document. Returns its content, a diff, the validate issues and missingRecommended: the recommended keys of its type it lacks. Ask the user for those rather than guessing. For the basis of a Requirement, Decision or Acceptance, ask for the documents it comes from (derived_from, depends_on) or the material outside the bundle (sources, such as [{title: 'RFP v2'}] or [{resource: '../rfp.pdf'}]). Set a key to null only when the user confirms it has no value (derived_from: null for no basis), never to silence the warning. Nothing is written: apply the content after the user reviews it.",
       inputSchema: {
         path: z
           .string()
