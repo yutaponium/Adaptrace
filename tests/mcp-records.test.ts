@@ -283,6 +283,21 @@ test("the record tools refuse what the CLI refuses", async () => {
   expect(nothing.isError).toBe(true);
   // The plans name the CLI's options: the tools name their parameters.
   expect(nothing.text).toBe("nothing to change: give add or remove");
+  // CLI hints become the tools that do the same.
+  const supersedes = await mcp.call("propose_link", {
+    path: "tasks/setup.md",
+    add: [{ key: "supersedes", to: "/decisions/sns.md" }],
+    by: "human:sato",
+  });
+  expect(supersedes.text).toEndWith(": use propose_supersede");
+  const unhashed = await mcp.call("propose_link", {
+    path: "tasks/setup.md",
+    add: [{ key: " depends_on ", to: " /decisions/sns.md " }],
+    by: "human:sato",
+  });
+  expect(unhashed.text).toBe(
+    "tasks/setup.md: its latest record has no hash; add one first with the CLI's adaptrace stamp --backfill (or record it with propose_stamp, verified: true when its content did not change)",
+  );
   const same = await mcp.call("propose_supersede", {
     old: "decisions/mail.md",
     new: "decisions/mail.md",

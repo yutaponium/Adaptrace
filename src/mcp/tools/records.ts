@@ -77,21 +77,33 @@ function withFiles<T extends object>(
   };
 }
 
-// The plans name the CLI's options; a client of these tools gives the
-// parameters of the same names.
-const PARAMETERS = /--(add|remove|reviewed|because|changed|ack|verified)\b/g;
+// The plans speak to a CLI user: their messages name the CLI's commands
+// and options. A client of these tools gets the tools and parameters of
+// the same names instead.
+const HINTS: [RegExp, string][] = [
+  [/adaptrace stamp --backfill/g, "the CLI's adaptrace stamp --backfill"],
+  [/(?<!CLI's )adaptrace stamp/g, "propose_stamp"],
+  [/adaptrace settle/g, "propose_settle"],
+  [/: use supersede\b/g, ": use propose_supersede"],
+  [
+    /; give a later --at/g,
+    "; the time written is now, so check the dates in the document",
+  ],
+  [/(?<![\w-])--(verified|changed|reviewed)\b/g, "$1: true"],
+  [/(?<![\w-])--(add|remove|because|ack)\b/g, "$1"],
+];
 
 function failed(message: string) {
-  return fail(message.replace(PARAMETERS, "$1"));
+  return fail(HINTS.reduce((m, [from, to]) => m.replace(from, to), message));
 }
 
 const NOT_APPLIED =
   " Do not apply it when errors is true: the CLI does not write it then.";
 
+// Written as given, as the CLI's --by; only an empty one is refused.
 const BY = z
   .string()
-  .trim()
-  .min(1)
+  .refine((s) => s.trim() !== "", "by must not be empty")
   .describe("Who made the change or the review, such as human:sato");
 
 const ACK = z
@@ -139,7 +151,9 @@ export function registerProposeLink(
       const found = findConcept(bundle, path);
       if (found === null) return fail(`'${path}' is not a document`);
       const options = (list: { key: string; to: string }[] = []) =>
-        list.map((d): LinkOption => ({ key: d.key, value: d.to }));
+        list.map(
+          (d): LinkOption => ({ key: d.key.trim(), value: d.to.trim() }),
+        );
       const change = planned(() =>
         planLink(
           bundle,
@@ -312,8 +326,7 @@ export function registerProposeSupersede(
         new: z.string(),
         by: z
           .string()
-          .trim()
-          .min(1)
+          .refine((s) => s.trim() !== "", "by must not be empty")
           .optional()
           .describe("Who replaces it (default adaptrace/<version>)"),
       },
