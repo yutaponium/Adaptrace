@@ -433,7 +433,7 @@ adaptrace review tasks/sender.md --files --by human:sato                        
 | 最新の記録の後に本文の変更がある（`stale-generated`） | `verified`（今のハッシュ） | `generated` |
 
 - 見直しの依頼は、同じ書き込みで外します。`--because` を指定すると、`because` がその文書の項目だけを外します。指定がなければ、すべての項目を外します。依頼がない文書も記録します
-- `--files` を指定すると、`resource` と `sources` のファイルの今のSHA-256を、`resource_sha256` と `sources[].sha256` に記録します。指定がなければ記録しません。`stale` は、ファイルの変更を示し続けます
+- `--files` を指定すると、`resource` と `sources` が指すファイルについて、今のSHA-256を、`resource_sha256` と `sources[].sha256` に記録します。指定がなければ記録しません。`stale` は、ファイルの変更を示し続けます
 - `settle` と違い、次の文書も記録します
   - `status: draft` の文書。`status` は変えません。承認は別の操作です
   - 依頼の後に記録のない変更がある文書。`--meaning-changed` がなければ、言い回しだけの修正として `verified` を書きます
