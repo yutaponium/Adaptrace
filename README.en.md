@@ -244,12 +244,17 @@ adaptrace new tasks/confirm-csv --type Task --title "Confirm the CSV export form
 # Replace a decision: move the documents that pointed at the old one to the new one, and list them for review (--write writes the changes)
 adaptrace supersede decisions/adr-0001-sendgrid.md decisions/adr-0002-ses.md
 
-# Record that you edited a document by hand (--verified for wording only; --write writes it)
-adaptrace stamp decisions/adr-0002-ses.md --by human:sato
-
-# Change dependencies: the document a dependency is added to gets a review request, settled after the review (--write writes it)
+# Change dependencies: the document a dependency is added to gets a review request (--write writes it)
 adaptrace link tasks/sender.md --add depends_on=/decisions/adr-0002-ses.md --by human:sato
-adaptrace settle tasks/sender.md --by human:sato
+
+# Record that you reviewed a document, and settle its review requests; --meaning-changed if the review changed the meaning of the body (--write writes it)
+adaptrace review tasks/sender.md --by human:sato
+
+# Change frontmatter keys; dependency keys are changed with link (--write writes it)
+adaptrace set tasks/sender.md --set state=done --by human:sato
+
+# Record that you edited the body by hand, other than in a review (--write writes it)
+adaptrace stamp decisions/adr-0002-ses.md --by human:sato
 
 # Draft decisions, tasks and risks from meeting minutes (--write creates the new files only)
 adaptrace extract meetings/2026-10-01-kickoff.md --llm "claude -p"
@@ -325,6 +330,7 @@ Once you register it with a coding agent, the agent can read the bundle, find th
 
 - The agent finds the documents to review with `impact`, `progress` and `stale`
 - It gets what changed upstream from `assess_context`, and a draft update from `propose_update`. Each draft comes with the problems the change would add and remove
+- For a document it reviewed, it gets a draft record from `propose_review`
 - The MCP server writes no files. A person, or the agent's own editing tools, applies the changes
 
 For every agent, the command to register is `adaptrace mcp .adaptrace`. `.adaptrace` is the bundle's location from the project root. If you use a clone, replace `adaptrace` with `bun <your clone>/src/cli.ts`.

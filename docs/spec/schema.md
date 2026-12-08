@@ -189,7 +189,7 @@ gitのコミットの日時は使いません。コミットするまで決ま�
 日時は、UTCオフセット付きのISO 8601だけを読みます。
 `2026-10-29` や `2026-10-29 10:00` のような値は、実行する環境のタイムゾーンで結果が変わります。そのため「日時なし」として扱います（validateも警告します）。
 
-見直して変更が要らなかった場合は、`generated` を変えずに、`verified: { by, at }` を今の日時にします（[ADR-020](../../.adaptrace/decisions/adr-020-verified-review.md)、[ADR-021](../../.adaptrace/decisions/adr-021-verified-review-followup.md)）。
+見直して変更が要らなかった場合は、`generated` を変えずに、`verified: { by, at }` を今の日時にします（[ADR-020](../../.adaptrace/decisions/adr-020-verified-review.md)、[ADR-021](../../.adaptrace/decisions/adr-021-verified-review-followup.md)）。見直しの記録には、`adaptrace review` を使います（下の「見直しの記録」、[ADR-077](../../.adaptrace/decisions/adr-077-review-command.md)）。
 
 - 文書の「見直した日時」は、内容の最終更新と `verified.at` のうち、新しい方です。`verified` がリストのときは、最も新しい `at` を使います
 - 文書が古いかどうかは、自分の見直した日時と、依存先の内容の最終更新を比べて判定します。`impact`、`stale`、`progress` で同じです
@@ -263,7 +263,7 @@ gitのコミットの日時は使いません。コミットするまで決ま�
 - どちらとも違えば、`stale-generated` を示します。警告には、変わった側（`frontmatter` か `body`）を示します。最新の記録と依頼のうち、変わった側が最も少ないものと比べます。案内も変わった側で分けます。最新の記録にハッシュがなく、gitで調べた文書では、`stamp` で記録するよう示します。`review` と、`set` で内容のキーを変える操作は、記録のハッシュがないと使えないためです。ハッシュのある文書で、フロントマターなら、変更を元に戻して `set`、`link`、`supersede` のどれかで変えるか、`stamp` で記録するよう示します。本文なら、`review` か `stamp` で記録するよう示します（[ADR-078](../../.adaptrace/decisions/adr-078-frontmatter-by-tools.md)）
 - ハッシュを読めない依頼の項目（`sha256` がない、または知らない方式）があり、どちらとも違うときは、gitで調べます。ハッシュを記録する前の `supersede` の書き換えかもしれないためです
 - 見直した人が依頼の項目を削除したのに、`verified` も `generated` も書かなければ、依頼のハッシュが使えなくなり、警告します
-- `generated` や `verified` を手で書き換えるときは、`adaptrace stamp` を使ってください。`at` だけを書き換えると、古い `sha256` が残るので、警告は消えません。手で書くときは、その項目の `sha256` を削除します。削除した記録は、移行の期間はgitで調べます
+- `generated` や `verified` は手で書き換えず、見直しの記録には `adaptrace review` を、それ以外の記録には `adaptrace stamp` を使ってください。`at` だけを書き換えると、古い `sha256` が残るので、警告は消えません。やむを得ず手で書いた場合は、その項目の `sha256` を削除します。削除した記録は、移行の期間はgitで調べます
 
 最新の記録に `sha256` がない文書は、移行の期間は、次のとおりgitの履歴で調べます。gitの検査は、v3.0.0で削除します（ADR-075）。
 
@@ -328,8 +328,8 @@ adaptrace stamp --backfill [bundle]                                   # 移行�
 
 - 文書を指定すると、`generated` を書きます。`generated` にあるほかの項目は残します。書き直すとフロントマターのコメントが消えるときは、使い方の誤りにします。`--verified` では、`verified` に項目を追加します。どちらも、今の内容の `sha256` を持ちます。`modified` も書きます。古い `timestamp` は、`generated` を書くときに削除します
 - `--by` は必須です。内容を変えた人か、見直した人です。空の値は使い方の誤りです。日時は `--at` で指定できます。指定がなければ今の日時をUTCで書きます。`--at` の決まりは `supersede` と同じです。文書の最新の記録か `modified` より前の日時は、使い方の誤りです。その記録は最新にならず、`modified` も戻るためです
-- 内容が、最新の記録である `generated` のハッシュと同じ文書に `generated` を書くことは、使い方の誤りです。最新の記録が `verified` なら書けます。誤って `--verified` で記録した変更を、`generated` で記録し直せます。内容は変わっていないので、依存元が古くなったと示されるだけだからです。見直しの記録なら `--verified` を使います
-- 見直しの依頼（`review_requested`）は変えません。依頼を済ませるときは、`settle` を使います（下の「見直しの依頼を済ませる」）
+- 内容が、最新の記録である `generated` のハッシュと同じ文書に `generated` を書くことは、使い方の誤りです。最新の記録が `verified` なら書けます。誤って `--verified` で記録した変更を、`generated` で記録し直せます。内容は変わっていないので、依存元が古くなったと示されるだけだからです。見直しの記録には、`review` を使います（[ADR-077](../../.adaptrace/decisions/adr-077-review-command.md)）
+- 見直しの依頼（`review_requested`）は変えません。依頼を済ませるときは、`review` を使います（下の「見直しの記録」）
 - `--verified` は、文書が依存先より古いときは、使い方の誤りにします（下の「`verified` を書く前の確認」）
 - `validate` のエラーがある文書には書きません。ただし、依存先の文書が存在しない誤り（`dependency-target`）は除きます。URLやバンドルの外を指す依存先は除きません。手の変更を先に記録し、その後に `link --remove` で外せるようにするためです
 - `--backfill` は、最新の記録に `sha256` がない文書に、今の内容のハッシュを追加します。追加するのは最新の記録です。`modified` も書きます。`--by` は `modified` の `by` で、既定は `adaptrace/<バージョン>` です
@@ -389,7 +389,7 @@ adaptrace link tasks/sender.md --remove depends_on=/decisions/adr-0001-sendgrid.
 - `--add <キー>=<依存先>` で追加し、`--remove <キー>=<依存先>` で外します。どちらも繰り返し指定できます。キーは `depends_on`、`derived_from`、`satisfies`、`blocks`、`changes` です。`supersedes` は `supersede` で変えます
 - 依存先は、バンドルのルートからのパスです。`/` で始めても、始めなくてもかまいません。追加した依存先は、`/` で始まるバンドル絶対パスで書きます。元の値が1つの値か、キーが新しければ、1つだけの値はリストにしません
 - 本文とほかのキーは変えません。`generated` も変えず、`modified` を更新します。ただし、`status: draft` の文書では `generated` を書きます（下記）
-- 依存先を追加すると、追加した依存先ごとに `review_requested` に項目を追加します。`by` は `adaptrace/link`、`because` は追加した依存先、`sha256` は書き換えた後の内容のハッシュです。依頼は、`settle` で項目を削除するまで、`stale` に示されます
+- 依存先を追加すると、追加した依存先ごとに `review_requested` に項目を追加します。`by` は `adaptrace/link`、`because` は追加した依存先、`sha256` は書き換えた後の内容のハッシュです。依頼は、`review` で項目を削除するまで、`stale` に示されます
   - 最新の記録にハッシュがない文書でも、使い方の誤りにします。依頼のハッシュが、それまでの記録のない変更を隠すためです。先に `stamp --backfill` を実行してください。それで書けない文書は、`stamp` で記録します。内容を変えていなければ `--verified` を付けます
 - `--reviewed` は、新しい依存先の下でも本文が成り立つと、利用者がその場で判断したときに付けます。依頼を書かず、`verified` を追加します。`--add` がなければ、使い方の誤りです
 - 依存関係を外すだけのときは、依頼を書かず、`verified` を追加します。依存関係を外しても、意味は変わらないためです
@@ -413,7 +413,7 @@ adaptrace link tasks/sender.md --remove depends_on=/decisions/adr-0001-sendgrid.
 
 ### 見直しの依頼を済ませる（`adaptrace settle <文書>`）
 
-見直しの依頼の項目を削除し、同じ書き込みで見直しを記録します（[ADR-067](../../.adaptrace/decisions/adr-067-review-request-removal.md)、[ADR-072](../../.adaptrace/decisions/adr-072-link-and-settle.md)）。項目の削除と記録を1回で行うので、項目だけが消えることはありません。
+見直しの依頼の項目を削除し、同じ書き込みで見直しを記録します（[ADR-067](../../.adaptrace/decisions/adr-067-review-request-removal.md)、[ADR-072](../../.adaptrace/decisions/adr-072-link-and-settle.md)）。項目の削除と記録を1回で行うので、項目だけが消えることはありません。見直しの記録には `review` を使います（下の「見直しの記録」、[ADR-077](../../.adaptrace/decisions/adr-077-review-command.md)）。`settle` はv2.xでも動きます。ハッシュのない依頼がある文書など、`review` が断る文書では、CLIのメッセージが `settle` を案内します。
 
 ```bash
 adaptrace settle tasks/sender.md --by human:sato                                       # すべての依頼を済ませる：verified
@@ -526,7 +526,7 @@ review_requested:
 
 - `by` は書き換えた機能、`at` は書き換えた日時、`because` は書き換えの元になった文書のバンドル絶対パスです
 - `review_requested` には、済んでいない依頼だけを置きます。項目があれば、その依頼は見直していません
-- 依頼を済ませるときは、見直した人がその項目を削除します。あわせて、変更が要らなければ `verified` を追加し、内容を変えたら `generated` を更新します。`adaptrace settle` は、項目の削除と記録を1回で行います（上の「見直しの依頼を済ませる」）。MCPの `propose_update` でも項目を削除できます。変更が要らなかったときは、`review: true` と一緒に指定します。内容を変えたときは、その変更と一緒に指定します。残す項目があれば `review_requested` の `set` で渡し、すべて済んだなら `unset` で削除します。`review: true` を付けずに `review_requested` だけを変えることはできません。内容を変えていないときは、`review: true` を使います
+- 依頼を済ませるときは、見直した人がその項目を削除します。あわせて、変更が要らなければ `verified` を追加し、内容を変えたら `generated` を更新します。見直しの記録には `adaptrace review` を使います（MCPは `propose_review`。[ADR-077](../../.adaptrace/decisions/adr-077-review-command.md)）。項目の削除と記録を1回で行います（上の「見直しの記録」）。`adaptrace settle` とMCPの `propose_update` でも項目を削除できます。`propose_update` では、変更が要らなかったときは `review: true` と一緒に指定します。内容を変えたときは、その変更と一緒に指定します。残す項目があれば `review_requested` の `set` で渡し、すべて済んだなら `unset` で削除します。`review: true` を付けずに `review_requested` だけを変えることはできません。内容を変えていないときは、`review: true` を使います
 - `generated.at` と `verified.at` の日時では、依頼が済んだとみなしません。別の目的で書き込んでも、依頼は残ります
 - 依頼があれば、`stale` は日時の比較とは別に、その文書を示します。依頼が複数あれば、1件ずつ1行で示すので、行の数が依頼の件数です。JSONでは `reasons` の `review-requested` の数です。依存関係のキーの種類は問いません。`blocks` で付け替えた文書も示します。理由は「rewritten by」の行で、JSONでは `{ "kind": "review-requested", "by": "<機能>", "at": "<日時>", "because": "<パス>" | null }` です
 - 依頼を記録した変更では、`generated` を進めません。人が内容を確認していないためです
@@ -551,7 +551,7 @@ sources:
 - `stale` は、ファイルの今のSHA-256を記録と比べます。違えば `resource-changed`、記録がなければ `resource-unrecorded` として列挙し、今のSHA-256を示します。ファイルがないか、ディレクトリなどの通常のファイルでないか、読めなければ、`resource-missing` として列挙します。日時もgitも使わないので、cloneやCIでも同じ結果になります
 - 記録は16進数64桁で、小文字で書きます。大文字も読み、大文字と小文字を区別せずに比べます。記録するのは、`stale` が示す値です。テキストのファイルでは、`sha256sum` や PowerShellの `Get-FileHash` の値と違うことがあります
 - テキストのファイルは、改行コードのCRLFをLFとして計算します。テキストかどうかは、先頭の8000バイトにNULがないかで決めます。gitが `core.autocrlf` でテキストとみなすファイルは、ふつうこの規則でもテキストになります。`core.autocrlf` で改行コードが変わっても、同じ値になります。そのため、`sha256sum` などで計算した値と違うことがあります。`stale` が示す値を記録してください
-- ファイルに照らして文書を見直したら、示された値を `resource_sha256` か `sha256` に記録します。あわせて、内容を変えたら `generated` を、変えなかったら `verified` を更新します。MCPの `propose_update` の `review: true` は、この記録の案も作ります
+- ファイルに照らして文書を見直したら、示された値を `resource_sha256` か `sha256` に記録します。あわせて、内容を変えたら `generated` を、変えなかったら `verified` を更新します。記録には `adaptrace review --files` を使います（MCPは `propose_review` の `files`。上の「見直しの記録」）。MCPの `propose_update` の `review: true` も、この記録の案を作ります
 - **ローカルのファイルは、その文書からの相対パスで、`./` か `../` から書きます。** `file:///` で始まる絶対のURIも使えます（ホスト名のある `file://host/...` は対象外です）。`\` は `/` として読みます。バンドルの外のファイルも指せます
 - それ以外の値は、ファイルとして扱いません。`/` で始まる値、`pm/schedule.mpp` のような値、URL、リソース名（`projects/...`、`/subscriptions/...`）、説明の文などです。OKFの `resource` と `sources` には、こうした値も書けるためです
 - `propose_update` の `review: true` や `resources: true` でSHA-256を記録すると、`sources` の部分は書き直されます。その部分のコメントは残りません
@@ -896,7 +896,7 @@ adaptrace new communications/2026-11-27-call --type Communication --title "顧�
 ```
 
 - `--type` と `--title` は必須です。フロントマターは `type`、`title`、`--set` のキー、`created`、`modified`、`generated` の順に並べます
-- `--set key=value` で、ほかのキーを渡します。値は文字列として扱います。ただし、`null`（`~`、`Null`、`NULL`、`!!null` も同じ）だけを渡したキーは、`null` として書きます（ADR-058、ADR-063）。ほかの値と一緒には渡せません。`sources=null` は使い方の誤りです。根拠がないことは `derived_from=null` で示します。`sources` は、値を `title` とするマッピングのリストとして書きます（`- title: RFP v2`）。値がファイルかどうかは推測しません。`stale` で追跡するファイルは、`resource` として手で書くか、MCPの `propose_update` で書きます。同じキーを繰り返すと、リストになります。`tags` と `participants` は、値が1つでもリストにします。`type`、`title`、`created`、`modified`、`generated`、`timestamp` は `--set` で渡せません
+- `--set key=value` で、ほかのキーを渡します。値は文字列として扱います。ただし、`null`（`~`、`Null`、`NULL`、`!!null` も同じ）だけを渡したキーは、`null` として書きます（ADR-058、ADR-063）。ほかの値と一緒には渡せません。`sources=null` は使い方の誤りです。根拠がないことは `derived_from=null` で示します。`sources` は、値を `title` とするマッピングのリストとして書きます（`- title: RFP v2`）。値がファイルかどうかは推測しません。`stale` で追跡するファイルは、`--set resource=<パス>` で `resource` として書きます。作成した後は、`adaptrace set` かMCPの `propose_update` で書きます。同じキーを繰り返すと、リストになります。`tags` と `participants` は、値が1つでもリストにします。`type`、`title`、`created`、`modified`、`generated`、`timestamp` は `--set` で渡せません
 - 本文は `--body-file <ファイル>` で渡します。`-` なら標準入力から読みます。BOMは削除し、改行はLFにそろえます。指定がなければ、タイトルの見出しだけにします
 - `created`、`modified`、`generated` は、どれも `{ by: --by の値, at: 今 }` です
 - パスは、`propose_document` と同じく、バンドルの中のパスです。区切りは `/` で、先頭の `/` は省いてもよいです。今のディレクトリから見たパス（リポジトリから `.adaptrace/tasks/x`）を渡すと、バンドルの別の場所を指すことがあります。そのため、最初のディレクトリがバンドルになく、今のディレクトリから見るとバンドルの別の場所を指すパスは、正しいパスを示して使い方の誤りにします。`.md` がなければ付けます。予約ファイル、バンドルの外のパス、`.git/` と `node_modules/` の下、`/` で終わるパス、`\` や `:` を含むパス、シンボリックリンクのディレクトリの下、既存の名前と大文字・小文字だけが違うパス、既存のファイルは、使い方の誤り（終了コード2）です。`--write` で作ったディレクトリは、書き込みに失敗すると、空であれば削除します
@@ -1032,7 +1032,7 @@ stdioのMCPサーバーとして起動します（[ADR-012](../../.adaptrace/dec
 | `board` | `adaptrace board --format json` と同じ。`done`（完了の `state` の値）を受け取る |
 | `sync_plan` | `adaptrace sync --format json` の計画。書き込まない。Backlog.mdのディレクトリがなければ、エラーを返す |
 | `propose_document` | 新しい文書の案。`path`、`type`、`title`、ほかのキー（`frontmatter`）、本文、`by`（`created`、`modified`、`generated` の `by` にするactor）を受け取る |
-| `propose_update` | 既存の文書の変更案。`set`（キーを設定）、`unset`（キーを削除）、`body`（本文を置き換え）、`by` を受け取る。指定したキーの行だけを書き換える。`review: true` を指定すると、見直して変更が要らなかった記録として、`verified` を今の日時にする案を作る。このとき、`resource` と `sources` のファイルのSHA-256も今の値にする。内容を変える案では、`resources: true` で同じようにする。`review: true` と一緒に指定できるのは、`review_requested` の `set` と `unset` と、`body` だけである。`review_requested` は、見直しで済ませる依頼を削除するのに使う（[ADR-067](../../.adaptrace/decisions/adr-067-review-request-removal.md)）。`body` は、意味を変えない言い回しの修正に使う。本文を置き換え、`generated` は変えない（[ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)、[ADR-068](../../.adaptrace/decisions/adr-068-dates-and-wording-review.md)）。`review: true` と、依頼を削除する変更は、文書が依存先より古いときは断る。依頼の `because` の文書、変更で外す依存先、`ack` に渡した依存先は除く（上の「`verified` を書く前の確認」、[ADR-072](../../.adaptrace/decisions/adr-072-link-and-settle.md)）。ハッシュのない依頼（読めるもの）がある文書では、依頼の一部だけを削除する変更を断る。すべてをまとめて削除する（`settle` と同じ）。空の本文は、文書を消すので断る。本文の先頭のフロントマターは取り除く。`set` では残す依頼を渡す。今ある項目だけを、1件ずつ渡せる。`review: true` を付けない変更でも同じで、`review_requested` は削除しかできない。読めない項目は、`set` では残す。読めない項目があるときの `unset` は、先に手で修正するよう示して断る。`review: true` を付けずに依頼を削除する変更は、内容（本文、`title`、依存関係のキー、`sources`）も変えるときだけ受け付ける。`state` だけを変える場合なども、見直しの記録にならないので断る |
+| `propose_update` | 既存の文書の変更案。`set`（キーを設定）、`unset`（キーを削除）、`body`（本文を置き換え）、`by` を受け取る。指定したキーの行だけを書き換える。`review: true` を指定すると、見直して変更が要らなかった記録として、`verified` を今の日時にする案を作る。このとき、`resource` と `sources` のファイルのSHA-256も今の値にする。内容を変える案では、`resources: true` で同じようにする。`review: true` と一緒に指定できるのは、`review_requested` の `set` と `unset` と、`body` だけである。`review_requested` は、見直しで済ませる依頼を削除するのに使う（[ADR-067](../../.adaptrace/decisions/adr-067-review-request-removal.md)）。見直しの記録には `propose_review` を使う（[ADR-077](../../.adaptrace/decisions/adr-077-review-command.md)）。`review: true` はv2.xでは動くが、案内しない。`body` は、意味を変えない言い回しの修正に使う。本文を置き換え、`generated` は変えない（[ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)、[ADR-068](../../.adaptrace/decisions/adr-068-dates-and-wording-review.md)）。`review: true` と、依頼を削除する変更は、文書が依存先より古いときは断る。依頼の `because` の文書、変更で外す依存先、`ack` に渡した依存先は除く（上の「`verified` を書く前の確認」、[ADR-072](../../.adaptrace/decisions/adr-072-link-and-settle.md)）。ハッシュのない依頼（読めるもの）がある文書では、依頼の一部だけを削除する変更を断る。すべてをまとめて削除する（`settle` と同じ）。空の本文は、文書を消すので断る。本文の先頭のフロントマターは取り除く。`set` では残す依頼を渡す。今ある項目だけを、1件ずつ渡せる。`review: true` を付けない変更でも同じで、`review_requested` は削除しかできない。読めない項目は、`set` では残す。読めない項目があるときの `unset` は、先に手で修正するよう示して断る。`review: true` を付けずに依頼を削除する変更は、内容（本文、`title`、依存関係のキー、`sources`）も変えるときだけ受け付ける。`state` だけを変える場合なども、見直しの記録にならないので断る |
 | `propose_link` | `adaptrace link` の案。`path`、`add` と `remove`（`{ key, to }` のリスト）、`reviewed`、`by`（必須）、`ack` を受け取る（[ADR-076](../../.adaptrace/decisions/adr-076-mcp-write-tools.md)） |
 | `propose_settle` | `adaptrace settle` の案。`path`、`because`、`changed`、`by`（必須）、`ack` を受け取る |
 | `propose_review` | `adaptrace review` の案（[ADR-077](../../.adaptrace/decisions/adr-077-review-command.md)）。`path`、`body`、`meaningChanged`、`because`、`files`、`by`（必須）、`ack` を受け取る |

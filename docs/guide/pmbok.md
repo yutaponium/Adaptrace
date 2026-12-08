@@ -149,7 +149,7 @@ schedule/schedule-baseline.md  updated 2026-10-07T10:00:00+09:00 (generated.at)
   no sha256 recorded for its file ../../pm/schedule.mpp (now 3f2a…c91e)
 ```
 
-表示された値を、`resource_sha256` に記録します。
+代わりの文書とファイルを見直したら、`adaptrace review <文書> --files --by human:<名前> --write` で記録します。`--files` を付けると、ファイルの今のSHA-256を `resource_sha256` に記録します。値は手で書かないでください。代わりの文書が依存先より古いときは、照らして見直した依存先を `--ack <依存先>` で示します。ないと、`review` が断ります。
 
 ```yaml
 resource: ../../pm/schedule.mpp
@@ -157,8 +157,9 @@ resource_sha256: 3f2a…c91e
 ```
 
 これで、実際のファイルを更新すると、`stale` に「its file … changed」と表示されるようになります。
-代わりの文書を見直したら、新しい値を記録し、内容を変えたら `adaptrace stamp <文書> --by human:<名前> --write` で `generated` を更新します。変えなかったら `--verified` を付けて実行し、`verified` を更新します。
-もとにしたファイルが複数あるときは、`sources` に並べ、それぞれに `sha256` を記録します。
+ファイルが変わった後も、同じコマンドで見直しを記録し、新しい値を記録します。代わりの文書の内容を変えなかったら、`verified` を書きます。見直しで内容の意味を変えたら、`--meaning-changed` を付けます。このときは `generated` を書きます。
+最新の記録にハッシュがない文書では、`review` が断ります。先に `adaptrace stamp --backfill --write` でハッシュを追加してください。
+もとにしたファイルが複数あるときは、`sources` に並べます。`review --files` が、それぞれに `sha256` を記録します。
 
 ```yaml
 sources:
@@ -374,11 +375,13 @@ Starts from `requirements/mfa.md` and reaches 16 more documents. 17 documents in
 
 ## 4. 承認されたら、上流から順に更新する
 
-承認されたら、変更要求を `state: approved` にし、起点の文書を更新します。
+承認されたら、変更要求を `state: approved` にし、起点の文書を更新します。`state` は、`adaptrace set <変更要求> --set state=approved --by human:sato --write` で変えます。フロントマターは手で書きません。
 
 Claude Codeを使っている場合は、skill `adaptrace-change-decision` で、承認、却下、保留の判断を記録できます。`state` を変え、変更要求の本文に、判断した日、判断した人、理由を書きます。重なっていた未決の変更要求と、次の手順も示します。複数の変更要求の判断を、まとめて記録することもできます。このskillは、v1.1.0から使えます。skillの入手方法は、[既存のリポジトリに導入するガイド](adoption.md#claude-codeに取り込みを手伝ってもらう) と同じです。プラグインでインストールした場合は、すべてのskillがそろっています。フォルダをコピーする場合は、コマンドの `adaptrace-adopt` を `adaptrace-change-decision` に置き換えてください。
 
-起点の文書には、`derived_from` で変更要求を追加します。その後、`adaptrace stamp <文書> --by human:sato --write` で `generated` を今の日時にします。Adaptraceのコマンドは、記録に内容のハッシュ（`sha256`）を書きます。ハッシュは、内容から計算する短い値です。記録にハッシュがある文書の `generated` を手で書き換えると、古いハッシュが残り、`validate` が警告し続けます。
+起点の文書には、`derived_from` で変更要求を追加します。手で書かずに、`adaptrace link <文書> --add derived_from=/change-requests/cr-002-sms.md --by human:sato --write` で追加します。`link` は、変更要求についての見直しの依頼（`review_requested`）も書きます。
+起点の本文を更新したら、`adaptrace review <文書> --because /change-requests/cr-002-sms.md --meaning-changed --by human:sato --write` で記録します。依頼を済ませ、`generated` を今の日時にします。起点の更新が要らないときは、`link` に `--reviewed` を付けます。依頼を書かずに、`verified` を記録します。
+Adaptraceのコマンドは、記録に内容のハッシュ（`sha256`）を書きます。ハッシュは、内容から計算する短い値です。記録にハッシュがある文書の `generated` を手で書き換えると、古いハッシュが残り、`validate` が警告し続けます。
 
 ```yaml
 generated: { by: human:sato, at: 2026-11-20T10:00:00+09:00 }
@@ -422,7 +425,8 @@ PMBOKの文書なら、計画のプロセスの順がおおむね上流からの
 
 ### 変更が不要だった文書も記録する
 
-見直した結果、内容を変えなくてよい文書もあります。その場合は、`generated` を変えずに、`verified` に見直した人と日時を記録します。`adaptrace stamp <文書> --by human:<名前> --verified --write` で記録できます。
+見直した結果、内容を変えなくてよい文書もあります。その場合は、`generated` を変えずに、`verified` に見直した人と日時を記録します。`adaptrace review <文書> --ack <依存先> --by human:<名前> --write` で記録できます。`--ack` には、照らして見直した依存先を指定します。依存先より古い文書の記録では、`--ack` がないと断られます。見直しの依頼（`review_requested`）は、同じ書き込みで済みます。
+内容を変えた文書は、本文を修正した後に、`--meaning-changed` を付けて記録します。`generated` が今の日時になります。
 
 ```yaml
 generated: { by: human:sato, at: 2026-10-07T10:00:00+09:00 }   # 内容を最後に変えた日時。変えない
@@ -460,7 +464,7 @@ adaptrace progress change-requests/cr-002-sms.md
 
 最後の行に、見直し済みの件数が出ます。**すべて `reviewed` になれば、もれはありません。**
 
-- 起点の文書は、変更要求の `received_at` より新しければ、更新したものとみなします。`derived_from` で変更要求を追加しても、`generated` か `verified` を更新し忘れると `to review` になります
+- 起点の文書は、変更要求の `received_at` より新しければ、更新したものとみなします。`derived_from` で変更要求を追加しても、`review` で記録し忘れると `to review` になります
 - 下流の文書は、上流の文書がすべて見直し済みになるまで `waiting` のままです。先に見直しても、上流が後から更新されれば、もう一度 `to review` になります
 - すべて見直し済みになるまで、CIのチェックは失敗します。変更要求ごとのPRで実行すると、見直しのもれを防げます。ただし、どの文書も変更要求を指していないときは成功します
 - `--format markdown` の出力は、そのままIssueやPRに貼れます。変更要求の文書の本文には貼らないでください。`generated` が進み、起点の文書が古いと判定されます
@@ -472,7 +476,7 @@ adaptrace progress change-requests/cr-002-sms.md
 adaptrace stale
 ```
 
-確認が終わったら、変更要求を `state: implemented` にします。`generated` と `received_at` は変えないでください。起点の文書は `derived_from` で変更要求を指しているので、変更要求の `generated` を新しくすると、`stale` が起点を古いと示します。反映を終えた日時は、`log.md` に記録します。MCPのツール `propose_update` で `state` だけを変える案は、`generated` を変えず、`modified` だけを今の日時にします（ADR-063）。
+確認が終わったら、`adaptrace set change-requests/cr-002-sms.md --set state=implemented --by human:sato --write` で、変更要求を `state: implemented` にします。`generated` と `received_at` は変えないでください。起点の文書は `derived_from` で変更要求を指しているので、変更要求の `generated` を新しくすると、`stale` が起点を古いと示します。`set` は、`state` だけを変えるときは `generated` を変えず、`modified` だけを今の日時にします（ADR-063）。MCPのツール `propose_update` で `state` だけを変える案も同じです。反映を終えた日時は、`log.md` に記録します。
 文書の変更はgitのコミットにまとめ、PRでレビューします。いつ、誰が、どの文書を変えたかが、gitの履歴に残ります。
 
 ## 今の機能でできないこと

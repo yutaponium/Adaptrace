@@ -80,10 +80,10 @@
   - 済：ツールの説明文を短くした（2026-12-08）。`tools/list` のツールの一覧（`JSON.stringify`）は、23のツールで約26,400文字から約24,500文字になった。ツールを追加する前の19件は約21,800文字
   - 済：見直しの記録の手順を案内する `validate`、`stale`、`progress`、`propose_update`、`assess_context` の説明文を、`propose_review` を案内する文に変えた（2026-12-08）
   - 残り：v3.0.0で、`propose_update` から依存関係のキー、`review_requested` の変更、`review: true` を削除する
-- [ ] ADR-077の実装。見直しの記録を `adaptrace review` と `propose_review` にまとめる。記録の方法は、文書の状態からコマンドが決める
+- [x] ADR-077の実装。見直しの記録を `adaptrace review` と `propose_review` にまとめる。記録の方法は、文書の状態からコマンドが決める
   - 済：CLIの `review` とMCPの `propose_review`、仕様、CHANGELOG（2026-12-08）
   - 済：ツールの説明文、`assess_context` の指示、CLIのメッセージ（`link`、`supersede`）で、`review` を案内するようにした（2026-12-08）。ハッシュのない依頼についてのメッセージは、`review` が断るので、今までどおり `settle` を案内する
-  - 残り：仕様（`docs/spec/schema.md` と英語版）で、見直しの依頼を済ませる方法とファイルのハッシュの記録に、`propose_update` の `review: true` を挙げている箇所を、`review` と `propose_review` に変える。利用者向けのガイドの見直しと同じPRで行う
+  - 済：仕様（`docs/spec/schema.md` と英語版）で、見直しの記録の案内を `review` と `propose_review` に変えた（2026-12-08）。v2.xで動く `settle`、`stamp --verified` と、`propose_update` の `review: true` は、動作の説明を残した
   - 済：skillの共通の書き方、手順、参考訳で、見直しの記録に `review` を案内するようにした（2026-12-08）。`--changed` の案内との食い違いもなくなった
   - 済：次の場合も `review` で記録できるようにした。`resource` と `sources` のファイルの見直し（これまでは `propose_update` の `review: true` だけだった）。存在しない依存先と見直しの依頼がある文書で、言い回しだけを修正した場合（これまでは手段がなかった）。ただし、記録にハッシュがない文書は除く
   - 済：記録にハッシュがない文書は、`review` では記録せず、先に `stamp --backfill` か `stamp` を求めるようにした。`stamp` は、依存先の文書が存在しない文書にも書くようにした（メンテナー承認）
@@ -97,7 +97,7 @@
   - 残り：`validate` の `stale-generated` は、最新の記録より前にある見直しの依頼とも、ハッシュの一致を認める。`set` で `title` を変えた後に、手で依頼の時点の値に戻すと、警告が出ない。以前からの動作で、`hashDrift` の比べ方を変えるときに扱う
   - 残り：MCPの `propose_update` を `set` の規則にそろえる。`set` は、依存関係のキーと記録のキー、記録のない変更がある文書やハッシュのない文書で内容のキーを変える操作を断るが、`propose_update` は断らない。`propose_update` の依存関係と見直しの機能をv3.0.0で削除するとき（ADR-076）に、同じ処理を使うようにする
   - 済：skillの共通の書き方と手順で、フロントマターを直接書いているところを `set` に置き換えた（2026-12-08）
-  - 利用者向けのガイドとREADMEの手順の見直し
+  - 済：利用者向けのガイドとREADMEの手順を、`review` と `set` に合わせた（2026-12-08）
 
 ### 機能の追加の計画（2026-12-08）
 

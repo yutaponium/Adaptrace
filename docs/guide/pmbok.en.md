@@ -151,7 +151,7 @@ schedule/schedule-baseline.md  updated 2026-10-07T10:00:00+09:00 (generated.at)
   no sha256 recorded for its file ../../pm/schedule.mpp (now 3f2a…c91e)
 ```
 
-Record the value shown in `resource_sha256`.
+When you have reviewed the stand-in document and the file, record it with `adaptrace review <document> --files --by human:<name> --write`. With `--files`, it records the current SHA-256 of the file in `resource_sha256`. Do not write the value by hand. When the stand-in document is older than its dependencies, name each one you reviewed it against with `--ack <dependency>`; without it, `review` refuses.
 
 ```yaml
 resource: ../../pm/schedule.mpp
@@ -159,8 +159,9 @@ resource_sha256: 3f2a…c91e
 ```
 
 From now on, when the actual file is updated, `stale` shows "its file … changed".
-After you review the stand-in document, record the new value. If you changed its content, update `generated` with `adaptrace stamp <document> --by human:<name> --write`. If you did not, run it with `--verified` to update `verified`.
-If the document is based on more than one file, list them in `sources` and record a `sha256` for each.
+After the file changes, record the review and the new value with the same command. If you did not change the content of the stand-in document, it writes `verified`. If the review changed the meaning of the content, add `--meaning-changed`; then it writes `generated`.
+If the latest record of the document has no hash, `review` refuses. Add the hash first with `adaptrace stamp --backfill --write`.
+If the document is based on more than one file, list them in `sources`. `review --files` records a `sha256` for each.
 
 ```yaml
 sources:
@@ -376,11 +377,13 @@ Starts from `requirements/mfa.md` and reaches 16 more documents. 17 documents in
 
 ## 4. Once approved, update from upstream
 
-Once the change request is approved, set it to `state: approved` and update the starting documents.
+Once the change request is approved, set it to `state: approved` and update the starting documents. Change `state` with `adaptrace set <change request> --set state=approved --by human:sato --write`. Do not write the frontmatter by hand.
 
 If you use Claude Code, the skill `adaptrace-change-decision` records the decision to approve, reject or defer. It changes `state` and writes the date, who decided and the reason in the body of the change request. It also shows the undecided change requests that overlapped and the next steps. It can record the decisions on several change requests together. This skill is available from v1.1.0. You get the skill the same way as in [the guide to adopting Adaptrace in an existing repository](adoption.en.md#have-claude-code-help-you-bring-in-files). If you installed the plugin, you already have all the skills. If you copy the folder, replace `adaptrace-adopt` in the command with `adaptrace-change-decision`.
 
-In each starting document, add the change request to `derived_from`. Then set `generated` to the current date and time with `adaptrace stamp <document> --by human:sato --write`. Adaptrace commands write a hash of the content (`sha256`) in a record. A hash is a short value computed from the content. If a record of the document has a hash, editing `generated` by hand keeps the old hash, and `validate` keeps warning.
+In each starting document, add the change request to `derived_from`. Do not write it by hand; add it with `adaptrace link <document> --add derived_from=/change-requests/cr-002-sms.md --by human:sato --write`. `link` also writes a review request (`review_requested`) about the change request.
+After you update the body of the starting document, record it with `adaptrace review <document> --because /change-requests/cr-002-sms.md --meaning-changed --by human:sato --write`. It settles the request and sets `generated` to the current date and time. If the starting document needs no update, add `--reviewed` to `link`. It writes no request, and records `verified`.
+Adaptrace commands write a hash of the content (`sha256`) in a record. A hash is a short value computed from the content. If a record of the document has a hash, editing `generated` by hand keeps the old hash, and `validate` keeps warning.
 
 ```yaml
 generated: { by: human:sato, at: 2026-11-20T10:00:00+09:00 }
@@ -424,7 +427,8 @@ For PMBOK documents, the order of the planning processes is roughly the order fr
 
 ### Record documents that needed no change
 
-After a review, some documents need no change. In that case, leave `generated` as it is, and record who reviewed it and when in `verified`. `adaptrace stamp <document> --by human:<name> --verified --write` records it.
+After a review, some documents need no change. In that case, leave `generated` as it is, and record who reviewed it and when in `verified`. `adaptrace review <document> --ack <dependency> --by human:<name> --write` records it. In `--ack`, name the dependency you reviewed the document against. For a document older than its dependency, the record is refused without `--ack`. Review requests (`review_requested`) are settled in the same write.
+For a document whose content you changed, edit the body, then record it with `--meaning-changed`. `generated` becomes the current date and time.
 
 ```yaml
 generated: { by: human:sato, at: 2026-10-07T10:00:00+09:00 }   # When the content last changed. Do not change it
@@ -462,7 +466,7 @@ Each document has one of these three statuses.
 
 The last line shows how many documents are reviewed. **When all are `reviewed`, nothing is missed.**
 
-- A starting document counts as updated if it is newer than the change request's `received_at`. If you add the change request to `derived_from` but forget to update `generated` or `verified`, it shows `to review`
+- A starting document counts as updated if it is newer than the change request's `received_at`. If you add the change request to `derived_from` but forget to record it with `review`, it shows `to review`
 - A downstream document stays `waiting` until all its upstream documents are reviewed. Even if you review it early, it becomes `to review` again when an upstream document is updated later
 - The CI check fails until all documents are reviewed. Running it in the PR for each change request prevents missed reviews. However, it succeeds when no document points to the change request yet
 - The `--format markdown` output can be pasted as is into an Issue or a PR. Do not paste it into the body of the change request document: `generated` would move forward, and the origin documents would be judged out of date
@@ -474,7 +478,7 @@ Documents that went out of date because a document outside the impact range was 
 adaptrace stale
 ```
 
-When the checks are done, set the change request to `state: implemented`. Do not change `generated` or `received_at`. The starting documents point to the change request with `derived_from`, so if the change request's `generated` gets newer, `stale` shows the starting documents as out of date. Record the date and time the change was completed in `log.md`. A draft from the MCP tool `propose_update` that changes only `state` does not change `generated`; it sets only `modified` to the current date and time (ADR-063).
+When the checks are done, set the change request to `state: implemented` with `adaptrace set change-requests/cr-002-sms.md --set state=implemented --by human:sato --write`. Do not change `generated` or `received_at`. The starting documents point to the change request with `derived_from`, so if the change request's `generated` gets newer, `stale` shows the starting documents as out of date. When `set` changes only `state`, it does not change `generated`; it sets only `modified` to the current date and time (ADR-063). So does a draft from the MCP tool `propose_update` that changes only `state`. Record the date and time the change was completed in `log.md`.
 Put the document changes into a git commit and review them in a PR. The git history records when, who and which documents were changed.
 
 ## What the current features cannot do
