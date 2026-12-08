@@ -384,7 +384,8 @@ export function planBackfill(
     const hashed = (e: unknown) =>
       textHashedStamp(e as Record<string, unknown>, before, concept.path);
     // Every latest record: generated and verified at the same instant
-    // both get it, or an unhashed one would keep the git check.
+    // both get it, or an unhashed one would leave the document unchecked
+    // (missing-content-hash).
     const set: Record<string, unknown> = {};
     if (latest.includes(fm.generated)) set.generated = hashed(fm.generated);
     if (

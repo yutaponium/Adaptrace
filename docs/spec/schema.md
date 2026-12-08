@@ -125,7 +125,7 @@ Adaptraceのバンドルは、[OKF 0.2](https://github.com/GoogleCloudPlatform/k
 | warning | `missing-recommended` | 型の推奨キーがない（下の「推奨キー」）。`--strict` のときだけ調べる |
 | warning | `invalid-content-hash` | `generated`、`verified`、`review_requested` の項目の `sha256` が、`frontmatter` と `body` の2つのキーを持つマッピングでない。または、`v1:` の値が小文字の16進数64桁でない。どの値も方式名（`v2:` など）で始まらない場合も含む（下の「内容のハッシュ」） |
 | warning | `unknown-hash-method` | 記録の `sha256` が、このバージョンが知らない方式（`v2:` など）。その記録では調べない。`--strict` でも終了コードを変えない。最新の記録で調べられない文書は、`missing-content-hash` でも示す |
-| warning | `missing-content-hash` | 最新の記録（`generated` と `verified` の項目のうち、`at` が最も新しいもの）に `sha256` がない。または、内容が記録と一致せず、ハッシュのない見直しの依頼か、ハッシュのない同じ日時の記録があるので、記録のない変更かを判定できない。記録の `sha256` が知らない方式の場合も示す（`unknown-hash-method` と重ねて示す）。この文書は、記録のない変更を調べない（`stale-generated` を示さない）。`adaptrace stamp --backfill` で追加できる。v2.xまでは `--strict` のときだけ示し、gitで調べていた |
+| warning | `missing-content-hash` | 最新の記録（`generated` と `verified` の項目のうち、`at` が最も新しいもの）に `sha256` がない。または、内容が記録と一致せず、ハッシュのない見直しの依頼か、ハッシュのない同じ日時の記録があるので、記録のない変更かを判定できない。記録の `sha256` が知らない方式の場合も示す（`unknown-hash-method` と重ねて示す）。この文書は、記録のない変更を調べない（`stale-generated` を示さない）。`adaptrace stamp --backfill` で追加できる。追加できない文書は、メッセージの案内に従って `stamp` か `settle` で記録する。v2.xまでは `--strict` のときだけ示し、gitで調べていた |
 
 ### キーの書き間違い
 

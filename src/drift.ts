@@ -444,7 +444,7 @@ export function gitDrift(
         code: "stale-generated-skipped",
         file: ".",
         message:
-          "a shallow clone, so content changed without a new generated is not checked (in CI, check out with fetch-depth: 0)",
+          "a shallow clone, so git cannot show whether the content changed after the record (fetch the whole history with git fetch --unshallow, then run again)",
       },
     ];
   }
@@ -631,7 +631,8 @@ function uncheckedAdvice(fm: Frontmatter): string {
 // Documents the hash cannot check (ADR-064, v3.0.0): a record, but no
 // latest record or review request with a hash this version reads to tell a
 // change made without a record. A document whose latest records all use a
-// method a later version wrote is left to unknown-hash-method.
+// method a later version wrote is reported too, beside unknown-hash-method:
+// nothing checks it in this version.
 export function missingHashIssues(bundle: Bundle): Issue[] {
   return [...bundle.concepts.values()]
     .filter((c) => {

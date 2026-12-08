@@ -130,7 +130,8 @@ Options:
                       documents (not draft or deprecated) lack, and exit 1 on any
                       warning, not only on errors (except broken links in log.md,
                       an occurred_at that is missing or has only a date, and
-                      unknown-hash-method, a record a later version wrote)
+                      unknown-hash-method, a record a later version wrote; a document
+                      nothing checks then fails as missing-content-hash)
   --references        graph: include body links as untyped edges
   --link-base <url>   board, estimate, progress, list, conflicts, meeting, coverage --format markdown: link titles to <url> + path
   --request <doc>     estimate: the change request, given to the LLM as the reason; without
