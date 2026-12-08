@@ -47,7 +47,7 @@
 - `link`、`settle`、`stamp`、`supersede` のメッセージと `--help` で、`--changed` を勧めるのを、見直しで本文の意味が変わったときだけにした。言い回しだけを修正したときは、先に `adaptrace stamp --verified` で記録してから `settle` を実行するよう案内する。`propose_settle` の `changed` の説明も同じにした
 - 一部のコマンドにしか使えないオプションのエラーの文で、コマンドの並びを `--help` のコマンドの一覧の順にそろえた。`--help` の `--done` と `--type` の説明も、同じ順にした。たとえば `--done is only for coverage, stale, board and estimate` は `--done is only for estimate, stale, board and coverage` に、`--ack is only for stamp, link, settle` は `--ack is only for stamp, link and settle` になった
 - 存在しないコマンドに、余分な引数や、一部のコマンドにしか使えないオプションを付けたときは、先に `unknown command` を示すようにした
-- `set` と MCPの `propose_update` が、ハッシュのない文書を断るときの案内を、`link`、`settle`、`supersede` と同じにした。文書の状態で、`stamp --backfill` か `stamp` かを示す。これまでは、旧形式の `timestamp` の文書など `stamp --backfill` で記録できない文書にも、`stamp --backfill` を案内していた。`review` も、`review_requested` がリストでない文書には、`stamp --backfill` ではなく `stamp` を案内する
+- `set` とMCPの `propose_update` が、ハッシュのない文書を断るときの案内を、`link`、`settle`、`supersede` と同じにした。文書の状態で、`stamp --backfill` か `stamp` かを示す。これまでは、旧形式の `timestamp` の文書など `stamp --backfill` で記録できない文書にも、`stamp --backfill` を案内していた。`review` も、`review_requested` がリストでない文書には、`stamp --backfill` ではなく `stamp` を案内する。ハッシュのない依頼がある `status: draft` の文書には、`settle` ではなく、依頼を削除して `stamp` で記録するよう案内する。`settle` は下書きを断るためである
 
 ## [2.0.0] - 2026-12-08
 

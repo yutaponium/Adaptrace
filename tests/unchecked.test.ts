@@ -279,3 +279,31 @@ test("link without --reviewed and review advise stamp --backfill for a record wi
   // The error line only: the help follows it.
   expect(legacyReview.err.split("\n")[0]).not.toContain("--backfill");
 });
+
+test("set advises removing the requests of a draft, which settle refuses", async () => {
+  const dir = await copy();
+  const path = join(dir, "tasks/setup.md");
+  await writeFile(
+    path,
+    (await readFile(path, "utf8")).replace(
+      "\ngenerated:",
+      "\nstatus: draft\nreview_requested:\n  - { by: adaptrace/supersede, at: 2026-11-06T10:00:00+09:00, because: /decisions/sns.md }\ngenerated:",
+    ),
+  );
+  const r = await cli([
+    "set",
+    "tasks/setup.md",
+    "--set",
+    "title=New",
+    "--by",
+    "human:sato",
+    "--bundle",
+    dir,
+  ]);
+  expect(r.code).toBe(2);
+  const line = r.err.split("\n")[0] ?? "";
+  expect(line).toContain(
+    "remove its requests, and record it with adaptrace stamp",
+  );
+  expect(line).not.toContain("settle");
+});
