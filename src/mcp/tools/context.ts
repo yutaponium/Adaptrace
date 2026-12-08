@@ -3,7 +3,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { assessContext } from "../../assess";
-import { defaultBacklogConfig, finishedStates } from "../../backlog";
+import { defaultBacklogConfig, finishedStates } from "../../backlog-files";
 import {
   CONFLICTS_INSTRUCTIONS,
   changedBy,

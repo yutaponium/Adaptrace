@@ -11,16 +11,11 @@ import type { Bundle } from "../../bundle";
 import { withFiles } from "../../bundle";
 import { editFrontmatter } from "../../frontmatter";
 import { findConcept } from "../../impact";
-import {
-  ackedDocuments,
-  type LinkOption,
-  planLink,
-  planReview,
-  planSettle,
-} from "../../link";
+import { ackedDocuments, type LinkOption, planLink } from "../../link";
 import { withoutFrontmatter } from "../../llm";
 import { linkChangeToJson, stampToJson, supersedeToJson } from "../../output";
 import { proposeFiles } from "../../propose";
+import { planReview, planSettle } from "../../review";
 import { planStamp } from "../../stamp";
 import { isoSeconds } from "../../stamps";
 import { planSupersede } from "../../supersede";

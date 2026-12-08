@@ -1,4 +1,4 @@
-import { finishedStates } from "../../backlog";
+import { finishedStates } from "../../backlog-files";
 import { changedBy } from "../../conflicts";
 import type { EstimateReport, Sizes } from "../../estimate";
 import { estimate, estimateContext, size } from "../../estimate";

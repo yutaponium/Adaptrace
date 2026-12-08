@@ -1,11 +1,12 @@
 import { findConcept } from "../../impact";
-import { type LinkOption, planLink, planReview, planSettle } from "../../link";
+import { type LinkOption, planLink } from "../../link";
 import {
   type LinkChangeResult,
   linkChangeToJson,
   pushWriteTail,
 } from "../../output";
 import { proposeFiles } from "../../propose";
+import { planReview, planSettle } from "../../review";
 import {
   atOption,
   type Command,
@@ -17,7 +18,9 @@ import {
   writeChanges,
 } from "../shared";
 
-export async function runLinkSettle({
+// link, settle and review: one runner, as they share their options and
+// output (a change of one document).
+export async function runRecordCommand({
   command: name,
   dir,
   bundleDir,
@@ -156,30 +159,5 @@ export const linkCommand: Command = {
   takesDocument: true,
   extraPositionals: 0,
   options: ["format", "at", "write", "by", "add", "remove", "reviewed", "ack"],
-  run: runLinkSettle,
-};
-
-export const reviewCommand: Command = {
-  name: "review",
-  takesDocument: true,
-  extraPositionals: 0,
-  options: [
-    "format",
-    "at",
-    "write",
-    "by",
-    "because",
-    "meaning-changed",
-    "files",
-    "ack",
-  ],
-  run: runLinkSettle,
-};
-
-export const settleCommand: Command = {
-  name: "settle",
-  takesDocument: true,
-  extraPositionals: 0,
-  options: ["format", "at", "write", "by", "because", "changed", "ack"],
-  run: runLinkSettle,
+  run: runRecordCommand,
 };

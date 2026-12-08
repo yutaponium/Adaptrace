@@ -1,4 +1,4 @@
-import { finishedStates } from "../../backlog";
+import { finishedStates } from "../../backlog-files";
 import type { BoardColumn } from "../../board";
 import { board } from "../../board";
 import { buildGraph } from "../../graph";

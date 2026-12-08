@@ -5,12 +5,12 @@ import { resolve } from "node:path";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import pkg from "../../../package.json";
+import { planSync } from "../../backlog";
 import {
   defaultBacklogConfig,
   finishedStates,
   loadBacklog,
-  planSync,
-} from "../../backlog";
+} from "../../backlog-files";
 import { board } from "../../board";
 import { conflicts, SETTLED_STATES } from "../../conflicts";
 import { coverage, isWorkType } from "../../coverage";

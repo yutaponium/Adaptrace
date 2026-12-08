@@ -8,7 +8,7 @@ import {
   defaultBacklogConfig,
   finishedStates,
   readBacklogConfig,
-} from "../backlog";
+} from "../backlog-files";
 import { loadBundle } from "../bundle";
 import type { Order } from "../impact";
 import { realDay } from "../list";

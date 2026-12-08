@@ -1,4 +1,4 @@
-import { type BacklogConfig, finishedStates, slug } from "./backlog";
+import { type BacklogConfig, finishedStates, slug } from "./backlog-files";
 import type { Bundle } from "./bundle";
 import type { Graph } from "./graph";
 import { isDoneState } from "./schema";

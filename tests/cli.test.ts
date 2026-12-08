@@ -435,22 +435,36 @@ test("each command checks the options it does not read", async () => {
 test("each command declares the options it reads", async () => {
   // The options a command file reads (values.x, values["x"]) are the ones
   // its commands declare, so that none is warned about while it is used.
+  // settle and review run link's runner (runRecordCommand): the three
+  // files are compared as one.
   const dir = "src/cli/commands";
+  const groups = new Map<
+    string,
+    { read: Set<string>; declared: Set<string> }
+  >();
   for (const file of await readdir(dir)) {
     const text = await readFile(join(dir, file), "utf8");
-    const read = new Set(
-      [...text.matchAll(/(?<![\w.])values(?:\.([a-z]+)\b|\["([a-z-]+)"\])/g)]
-        .map((m) => m[1] ?? m[2])
-        .filter((n): n is string => n !== undefined && n !== "bundle"),
-    );
-    const declared = new Set(
-      [...text.matchAll(/options: \[([^\]]*)\]/g)].flatMap((m) =>
-        [...(m[1] ?? "").matchAll(/"([a-z-]+)"/g)].map((o) => o[1]),
-      ),
-    );
-    expect({ file, options: [...declared].sort() }).toEqual({
+    const group = /\brunRecordCommand\b[^;]*from "\.\/link"/.test(text)
+      ? "link.ts"
+      : file;
+    const g = groups.get(group) ?? { read: new Set(), declared: new Set() };
+    groups.set(group, g);
+    for (const m of text.matchAll(
+      /(?<![\w.])values(?:\.([a-z]+)\b|\["([a-z-]+)"\])/g,
+    )) {
+      const n = m[1] ?? m[2];
+      if (n !== undefined && n !== "bundle") g.read.add(n);
+    }
+    for (const m of text.matchAll(/options: \[([^\]]*)\]/g)) {
+      for (const o of (m[1] ?? "").matchAll(/"([a-z-]+)"/g)) {
+        if (o[1] !== undefined) g.declared.add(o[1]);
+      }
+    }
+  }
+  for (const [file, g] of groups) {
+    expect({ file, options: [...g.declared].sort() }).toEqual({
       file,
-      options: [...read].sort(),
+      options: [...g.read].sort(),
     });
   }
 });
