@@ -9,7 +9,7 @@ It assumes that documents such as requirements, design decisions and tasks are s
 
 The key is not to move everything at once. Start small, with the documents where you struggle to follow the impact of changes.
 
-- This guide covers Adaptrace v2.0.0. The exact rules for keys and commands are in [the schema specification](../spec/schema.en.md)
+- This guide covers Adaptrace v3.0.0. The exact rules for keys and commands are in [the schema specification](../spec/schema.en.md)
 - In this guide, `adaptrace` is the command installed with `bun add -g` in step 1. If you use a clone instead, read it as `bun src/cli.ts` run in your clone of the Adaptrace repository
 - The "target repository" is the repository of the project that starts using Adaptrace. This guide calls it `my-project`
 
@@ -32,7 +32,7 @@ If you use the tag of a released version, everyone on the team gets the same beh
 **Install directly from GitHub** (the simplest)
 
 ```bash
-bun add -g github:yutaponium/Adaptrace#v2.0.0
+bun add -g github:yutaponium/Adaptrace#v3.0.0
 adaptrace --version
 ```
 
@@ -45,12 +45,12 @@ From [Releases](https://github.com/yutaponium/Adaptrace/releases), download the 
 Extracting it creates a folder with the same name. Put the `adaptrace` inside (`adaptrace.exe` on Windows) in a folder on your PATH.
 
 ```bash
-tar -xzf adaptrace-v2.0.0-linux-x64.tar.gz
-sudo mv adaptrace-v2.0.0-linux-x64/adaptrace /usr/local/bin/
+tar -xzf adaptrace-v3.0.0-linux-x64.tar.gz
+sudo mv adaptrace-v3.0.0-linux-x64/adaptrace /usr/local/bin/
 adaptrace --version
 ```
 
-The executables are not signed. On macOS, run `xattr -d com.apple.quarantine adaptrace-v2.0.0-darwin-arm64/adaptrace` before you move it, because a file downloaded with a browser does not open as it is. If Windows shows a warning, choose "More info" and run it.
+The executables are not signed. On macOS, run `xattr -d com.apple.quarantine adaptrace-v3.0.0-darwin-arm64/adaptrace` before you move it, because a file downloaded with a browser does not open as it is. If Windows shows a warning, choose "More info" and run it.
 
 **Clone the repository**
 
@@ -59,7 +59,7 @@ Clone the repository if you want to copy the skill folders, or read the specific
 ```bash
 git clone https://github.com/yutaponium/Adaptrace.git ~/tools/adaptrace
 cd ~/tools/adaptrace
-git checkout v2.0.0
+git checkout v3.0.0
 bun install
 ```
 
@@ -303,7 +303,7 @@ jobs:
       - uses: actions/checkout@v5
         with:
           repository: yutaponium/Adaptrace
-          ref: v2.0.0
+          ref: v3.0.0
           path: .tools/adaptrace
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile

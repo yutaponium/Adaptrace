@@ -1,6 +1,6 @@
 {
   "name": "adaptrace",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "description": "Manage requirements, decisions, tasks, risks and their dependencies as OKF-compliant Markdown",
   "license": "MIT",
   "type": "module",

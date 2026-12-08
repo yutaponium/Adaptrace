@@ -2,6 +2,7 @@
 
 ## 2026-12-09
 
+* **Update**: v3.0.0をリリースした（[ADR-075](/decisions/adr-075-release-v2.md)）。`package.json`、`.claude-plugin/plugin.json` の `version` と、`.claude-plugin/marketplace.json` の `ref` をそろえた（ADR-037）。npmには公開しない
 * **Create**: [ADR-081](/decisions/adr-081-supersede-record-time.md) を作成した。[ADR-080](/decisions/adr-080-record-time.md) で対象外とした `supersede` も、新しい文書と付け替える文書の `modified` より前の日時を書かない（メンテナーの判断）。v3.0.0に含めるためである。記録と同じ日時を許すなど、`supersede` の独自の決まりは残す
 * **Create**: [ADR-080](/decisions/adr-080-record-time.md) を作成した。記録を書く機能は、`stamp` と同じ決まりで記録する日時を選ぶ（メンテナー承認）。`assess` の更新案と `sync` が、`modified` と未来の日時を見ずに書いていたためである
 

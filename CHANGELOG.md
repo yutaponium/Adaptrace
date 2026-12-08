@@ -4,7 +4,18 @@
 
 ## [Unreleased]
 
-次のリリースはv3.0.0にする。互換性のない変更があるためである。コマンドが読まないオプションを使い方の誤りにし、MCPの `propose_update` の機能を絞り、gitの検査を削除した（下の「Changed」と「Removed」）。
+## [3.0.0] - 2026-12-09
+
+互換性のない変更があるので、メジャーバージョンを上げた（ADR-075）。v2.0.0で予告したとおり、gitの検査を削除した。
+
+- **記録にハッシュのない文書を、gitの履歴で調べなくなった**（ADR-064、ADR-070、ADR-075）。そうした文書は、`validate` が `missing-content-hash` で示し、`--strict` では失敗にする。`link`、`settle`、`supersede`、`review`、`set` は、ハッシュのない文書に記録を書くことを断る。更新する前に、v2.0.0で `adaptrace stamp --backfill --write` を実行し、ハッシュを書いておく。v3.0.0でも `stamp --backfill` は使える
+- **コマンドが読まないオプションは、すべて使い方の誤り（終了コード2）になった**。v2.0.0では、一部のオプションを黙って無視していた。スクリプトやCIで、使わないオプションを付けている場合は外す
+- **MCPの `propose_update` の機能を絞った**（ADR-076、ADR-078）。`review`、`resources`、依存関係のキー、記録のキーを受け付けず、`by` が必須になった。見直しの記録は `propose_review`、依存関係の変更は `propose_link` か `propose_supersede` で行う
+
+v2.0.0から更新するときは、次も確認する。
+
+- プラグインより先に、CLIをv3.0.0に更新する（`bun add -g github:yutaponium/Adaptrace#v3.0.0` など）。プラグインのskillは、`review` と `set` を使う。v2.0.0のCLIにはこれらのコマンドがないので、skillは作業を中止する
+- 見直しの記録には `adaptrace review`、フロントマターの変更には `adaptrace set` を使う。`settle` と `stamp --verified` は、v3.0.0でも動く
 
 ### Added
 
@@ -289,7 +300,8 @@ v0.5 から v0.7 の機能をまとめたリリース。0.5.0 と 0.6.0 は切�
 - スキーマの仕様（`docs/spec/schema.md`）
 - リポジトリの土台（AGENTS.md、CLAUDE.md、TypeScript と Bun の雛形、CI、コントリビュートの文書）
 
-[Unreleased]: https://github.com/yutaponium/Adaptrace/compare/v2.0.0...HEAD
+[Unreleased]: https://github.com/yutaponium/Adaptrace/compare/v3.0.0...HEAD
+[3.0.0]: https://github.com/yutaponium/Adaptrace/compare/v2.0.0...v3.0.0
 [2.0.0]: https://github.com/yutaponium/Adaptrace/compare/v1.1.0...v2.0.0
 [1.1.0]: https://github.com/yutaponium/Adaptrace/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/yutaponium/Adaptrace/releases/tag/v1.0.0

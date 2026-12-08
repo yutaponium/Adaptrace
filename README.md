@@ -15,7 +15,7 @@ Adaptraceは、プロジェクトの要件・意思決定・タスク・リス�
 人とAIエージェントが、同じ情報を読み書きできます。
 何かが変わったときに、どの文書を見直せばよいかをすぐに把握できることを目指しています。
 
-> **ステータス：v2.0.0**
+> **ステータス：v3.0.0**
 > 下の「使い方」にあるコマンドは、すべて使えます。データの形式とコマンドは、[Semantic Versioning](https://semver.org/lang/ja/) に従って変えます。互換性を崩すときは、メジャーバージョンを上げます。
 > npmには公開していません。GitHubからインストールします。
 
@@ -177,7 +177,7 @@ depends_on:
 Adaptraceは、[Bun](https://bun.sh/) で動きます。Bunをインストールしてから、GitHubから直接インストールします。npmには公開していません。Bunのない環境では、下の「実行ファイルをダウンロードする」の方法を使います。
 
 ```bash
-bun add -g github:yutaponium/Adaptrace#v2.0.0
+bun add -g github:yutaponium/Adaptrace#v3.0.0
 adaptrace --version
 ```
 
@@ -190,19 +190,19 @@ adaptrace --version
 展開すると、同じ名前のフォルダができます。中の `adaptrace`（Windowsは `adaptrace.exe`）を、PATHの通ったフォルダに置きます。
 
 ```bash
-tar -xzf adaptrace-v2.0.0-linux-x64.tar.gz
-sudo mv adaptrace-v2.0.0-linux-x64/adaptrace /usr/local/bin/
+tar -xzf adaptrace-v3.0.0-linux-x64.tar.gz
+sudo mv adaptrace-v3.0.0-linux-x64/adaptrace /usr/local/bin/
 adaptrace --version
 ```
 
-実行ファイルには署名がありません。macOSでは、移動する前に `xattr -d com.apple.quarantine adaptrace-v2.0.0-darwin-arm64/adaptrace` を実行します。ブラウザーでダウンロードしたファイルは、そのままでは開けないためです。Windowsで警告が出たときは、「詳細情報」から実行します。
+実行ファイルには署名がありません。macOSでは、移動する前に `xattr -d com.apple.quarantine adaptrace-v3.0.0-darwin-arm64/adaptrace` を実行します。ブラウザーでダウンロードしたファイルは、そのままでは開けないためです。Windowsで警告が出たときは、「詳細情報」から実行します。
 
 リポジトリをcloneして使うこともできます。その場合は、このREADMEの `adaptrace` を `bun <cloneした場所>/src/cli.ts` に読み替えてください。
 
 ```bash
 git clone https://github.com/yutaponium/Adaptrace.git ~/tools/adaptrace
 cd ~/tools/adaptrace
-git checkout v2.0.0
+git checkout v3.0.0
 bun install
 ```
 
@@ -481,8 +481,9 @@ cp -r ~/tools/adaptrace/skills/adaptrace-* .agents/skills/
 10. **v1.0**：残りのskill（判断の置き換え、バンドルのヘルスチェック）、名前の変更（Accordantから）、リポジトリの公開
 11. **v1.1**：プロジェクト管理のskill（変更要求の判断の記録、マイルストーンの判定、リスクの見直し、Backlog.mdとの同期）と、要件の充足の表示（`coverage`）
 12. **v2.0**：記録の正確さ（内容のハッシュによる更新漏れの検出、依存関係を変えるコマンド、見直しを記録するコマンド、判断を置き換えるコマンド）、新しい文書の作成（`new`）、やり取りの記録のskill、プラグインへのMCPサーバーとhookの追加
+13. **v3.0**：gitの検査の削除（更新漏れを内容のハッシュだけで調べる）、見直しの記録（`review`）とフロントマターの変更（`set`）のコマンド、MCPの提案のツール、記録する日時の決め方の統一
 
-v2.0までを実装し、v2.0.0としてリリースしました。v0.9.0までは、Accordantという名前でリリースしていました。
+v3.0までを実装し、v3.0.0としてリリースしました。v0.9.0までは、Accordantという名前でリリースしていました。
 
 ## やらないこと
 
