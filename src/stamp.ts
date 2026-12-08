@@ -30,6 +30,11 @@ function recordSeen(
   root: string,
   fm: Record<string, unknown>,
 ): string | false | null {
+  // The repository's root, as a path from `root`: git() reads pathspecs
+  // literally, so ":/" is no magic there.
+  const cdup = git(root, ["rev-parse", "--show-cdup"]);
+  if (cdup === null) return null;
+  const top = cdup.trim() === "" ? "." : cdup.trim();
   for (const e of latestRecords(fm)) {
     const at =
       e !== null && typeof e === "object"
@@ -39,12 +44,14 @@ function recordSeen(
     const found = git(root, [
       "log",
       "--all",
+      // Merges too, and the whole repository: a copy from another bundle.
+      "-m",
       "--format=%H",
       "-n",
       "1",
       `-S${at}`,
       "--",
-      ".",
+      top,
     ]);
     if (found === null) return null;
     if (found.trim() !== "") return at;
@@ -369,7 +376,13 @@ export function planBackfill(
       };
     }
     const any = git(bundle.root, ["rev-list", "-n", "1", "--all"]);
-    if (any === null || any.trim() !== "") {
+    if (any === null) {
+      return {
+        error:
+          "git cannot read the repository the bundle is in, so whether a content changed after its record cannot be checked; no hash is added",
+      };
+    }
+    if (any.trim() !== "") {
       return {
         error:
           "HEAD has no commit, but the repository has commits (an orphan branch?), so the history cannot be checked; check out a branch with commits; no hash is added",
@@ -477,7 +490,7 @@ export function planBackfill(
           reason:
             seen === null
               ? "git cannot search its history for the record, so whether this is a recorded document moved or changed cannot be told; record it with adaptrace stamp"
-              : `its record (at ${seen}) is in the git history, so it is a recorded document moved, copied or changed, which git cannot follow; record it with adaptrace stamp`,
+              : `its record's time (${seen}) is in the git history, so it may be a recorded document moved, copied or changed, which git cannot follow; if you wrote it now with the time of its source (adopted from the same commit as another document), record it with adaptrace stamp --verified, which keeps generated; otherwise record it with adaptrace stamp`,
         });
         continue;
       }

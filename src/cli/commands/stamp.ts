@@ -81,7 +81,7 @@ export async function runStamp({
       const path = findConcept(bundle, arg);
       if (path === null) {
         throw new UsageError(
-          named && docs.length === 1
+          named && docs.length === 1 && values.bundle === undefined
             ? `'${arg}' is neither a directory (the bundle) nor a document in ${bundle.root}`
             : `'${arg}' is not a document in ${bundle.root}`,
         );

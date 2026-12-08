@@ -1334,6 +1334,9 @@ test("stamp --backfill <document> does not vouch for a copy of a recorded docume
   const copied = await named("copy.md");
   expect(copied.changes).toEqual([]);
   expect(copied.skipped[0]?.reason).toContain("is in the git history");
+  // Written now from the same source commit as another: stamp --verified
+  // keeps the time of generated.
+  expect(copied.skipped[0]?.reason).toContain("adaptrace stamp --verified");
   // The original deleted in a commit, a changed copy written later.
   git("rm", "-q", "x.md");
   git("commit", "-q", "-m", "remove");
