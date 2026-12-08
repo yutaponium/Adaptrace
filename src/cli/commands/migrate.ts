@@ -1,5 +1,7 @@
-import { statSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import pkg from "../../../package.json";
+import { CONFIG_FILE } from "../../config";
 import { findConcept } from "../../impact";
 import { ackedDocuments } from "../../link";
 import { type MigratePlan, planMigrate } from "../../migration";
@@ -52,6 +54,20 @@ export async function runMigrate({
   }
   if (values.by !== undefined && values.by.trim() === "") {
     throw new UsageError("--by must not be empty");
+  }
+  // A directory inside a bundle taken as the bundle would get its own
+  // adaptrace.yml and dates: refused before anything is written.
+  if (asBundle && values.write) {
+    const parent = dirname(resolve(dir));
+    const inside =
+      existsSync(join(parent, CONFIG_FILE)) ||
+      (existsSync(join(parent, "index.md")) &&
+        existsSync(join(parent, "log.md")));
+    if (inside) {
+      throw new UsageError(
+        `'${dir}' is inside the bundle at ${parent}; give the bundle's root`,
+      );
+    }
   }
   const at = atOption(values.at);
   const bundle = await openBundle(asBundle ? dir : bundleDir);

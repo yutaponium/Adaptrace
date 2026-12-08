@@ -52,14 +52,19 @@ async function exists(path: string): Promise<boolean> {
   return (await stat(path).catch(() => null)) !== null;
 }
 
-// Whether a bundle was there: the root index.md or log.md, or a Markdown
-// file in a directory under the root (OKF does not require the root
-// index.md). A README.md alone at the root is not one. The directories
-// loadBundle skips are not entered.
+// Whether a bundle was there: a Markdown file other than a README.md at
+// the root (index.md, log.md, or a document), or one in a directory under
+// it (OKF does not require the root index.md). The directories loadBundle
+// skips are not entered.
 async function hasBundle(root: string): Promise<boolean> {
   const entries = await readdir(root, { withFileTypes: true }).catch(() => []);
   if (
-    entries.some((e) => e.isFile() && ["index.md", "log.md"].includes(e.name))
+    entries.some(
+      (e) =>
+        e.isFile() &&
+        e.name.endsWith(".md") &&
+        e.name.toLowerCase() !== "readme.md",
+    )
   ) {
     return true;
   }

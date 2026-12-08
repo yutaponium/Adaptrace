@@ -22,6 +22,7 @@ import { backfillable, latestRecords, unhashedRequest } from "./drift";
 import { comments, parseDocument, safeEdit } from "./frontmatter";
 import { dependencyTarget } from "./graph";
 import { textHashedStamp } from "./hash";
+import { git } from "./history";
 import { migrateDates } from "./migrate";
 import { planStamp } from "./stamp";
 import { type Stamp, withModified } from "./stamps";
@@ -96,7 +97,31 @@ function configPlan(
 // unchanged since its last commit, and dates it with that commit: its
 // content is the one recorded, so no git walk is needed (one would find
 // an older commit that changed the body without a record).
-function hashDated(text: string, path: string, stamp: Stamp): string | null {
+function hashDated(
+  root: string,
+  text: string,
+  path: string,
+  at: string,
+  stamp: Stamp,
+): string | null {
+  // The date is of the last commit that named the file, merges left out:
+  // the last commit on the first-parent line that changed it must be that
+  // one, or a merge changed the content after it.
+  const last = git(root, [
+    "log",
+    "-1",
+    "--first-parent",
+    "--format=%aI",
+    "--",
+    path,
+  ])?.trim();
+  if (
+    last === undefined ||
+    last === "" ||
+    new Date(last).getTime() !== new Date(at).getTime()
+  ) {
+    return null;
+  }
   const parsed = parseDocument(text);
   if (!parsed.ok || parsed.frontmatter === null) return null;
   const fm = parsed.frontmatter;
@@ -256,7 +281,7 @@ export function planMigrate(
         const hashed = dates.changes.flatMap((c) => {
           // Only a date taken from a commit vouches for the content.
           if (c.at === null || !c.fromCommit) return [];
-          const text = hashDated(c.text, c.path, stamp);
+          const text = hashDated(bundle.root, c.text, c.path, c.at, stamp);
           return text === null
             ? []
             : [{ path: c.path, before: c.before, text }];
@@ -316,7 +341,10 @@ export function planMigrate(
     named === undefined ? undefined : [...new Set(named)],
   ).map((i) => {
     const reason = noted.get(i.path);
-    return reason === undefined ? i : { ...i, reason, mechanical: false };
+    // validate's errors are fixed first: never hidden.
+    return reason === undefined || i.reason === "validate reports errors in it"
+      ? i
+      : { ...i, reason, mechanical: false };
   });
   return {
     changes: [...changes.values()],

@@ -18,6 +18,7 @@ async function repo() {
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-migrate-"));
   const bundle = join(dir, ".adaptrace");
   await mkdir(join(bundle, "req"), { recursive: true });
+  let date = "2026-11-02T09:00:00+09:00";
   const git = (...args: string[]) =>
     Bun.spawnSync(
       [
@@ -37,8 +38,8 @@ async function repo() {
       {
         env: {
           ...process.env,
-          GIT_AUTHOR_DATE: "2026-11-02T09:00:00+09:00",
-          GIT_COMMITTER_DATE: "2026-11-02T09:00:00+09:00",
+          GIT_AUTHOR_DATE: date,
+          GIT_COMMITTER_DATE: date,
         },
       },
     );
@@ -46,11 +47,15 @@ async function repo() {
   const write = (path: string, text: string) =>
     writeFile(join(bundle, path), text);
   const read = (path: string) => readFile(join(bundle, path), "utf8");
-  const commit = () => {
+  const commit = (at?: string) => {
+    if (at !== undefined) date = at;
     git("add", "-A");
     git("commit", "-q", "-m", "c");
   };
-  return { dir, bundle, write, read, commit };
+  const at = (value: string) => {
+    date = value;
+  };
+  return { dir, bundle, write, read, commit, git, at };
 }
 
 async function cli(args: string[]): Promise<{ code: number; out: string }> {
@@ -517,6 +522,58 @@ test("init creates adaptrace.yml beside a README.md alone", async () => {
     const result = await init(dir, { title: "T", today: "2026-12-09" });
     expect(result.unmigrated).toBe(false);
     expect(readConfig(dir).state).toBe("ok");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("a content a merge changed gets no hash dated before the merge", async () => {
+  const r = await repo();
+  try {
+    await r.write("req/a.md", DOC("", "base"));
+    r.commit("2026-01-01T09:00:00+09:00");
+    r.git("branch", "-q", "-M", "main");
+    r.git("checkout", "-q", "-b", "feature");
+    await r.write("req/a.md", DOC("", "feature"));
+    r.commit("2026-01-02T09:00:00+09:00");
+    r.git("checkout", "-q", "main");
+    await r.write("req/a.md", DOC("", "main"));
+    r.commit("2026-01-03T09:00:00+09:00");
+    r.at("2026-01-10T09:00:00+09:00");
+    r.git("merge", "-q", "feature", "-m", "m");
+    // A conflict, settled with a new content in the merge.
+    await r.write("req/a.md", DOC("", "settled"));
+    r.git("add", "-A");
+    r.git("commit", "-q", "--no-edit");
+    const out = await cli(["migrate", r.bundle]);
+    expect(out.out).not.toContain("req/a.md  dates from git, hash");
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
+test("a CRLF adaptrace.yml with many comments is read at once", () => {
+  const started = performance.now();
+  expect(parseConfig(`${"# c\r\n".repeat(40)}format: 1\r\n`).state).toBe("ok");
+  expect(parseConfig(`format: 1\n---${"\n \t".repeat(20000)}x`).state).toBe(
+    "invalid",
+  );
+  expect(performance.now() - started).toBeLessThan(500);
+  expect(parseConfig("format: 1\n...\n# end\n").state).toBe("ok");
+});
+
+test("init counts a document at the root, and migrate --write refuses a directory inside a bundle", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-init-"));
+  try {
+    await writeFile(join(dir, "goal.md"), DOC(GENERATED));
+    const result = await init(dir, { title: "T", today: "2026-12-09" });
+    expect(result.unmigrated).toBe(true);
+    await mkdir(join(dir, "req"));
+    await writeFile(join(dir, "req/a.md"), DOC(GENERATED));
+    const inside = await cli(["migrate", join(dir, "req"), "--write"]);
+    expect(inside.code).toBe(2);
+    expect(inside.out).toContain("inside the bundle");
+    expect(readConfig(join(dir, "req")).state).toBe("missing");
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

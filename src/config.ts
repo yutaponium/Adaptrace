@@ -41,21 +41,28 @@ export function readConfig(root: string): BundleConfig {
 }
 
 export function parseConfig(text: string): BundleConfig {
-  // The YAML is read as a frontmatter is, without another dependency. A
-  // document start (---) and end (...) marker, as YAML linters add, go.
-  const yaml = text
-    .replace(/^\uFEFF/, "")
-    // Comments, blank lines and directives may come before the marker.
-    .replace(/^(?:[ \t]*(?:[#%][^\n]*)?\r?\n)*---[ \t]*(?:\r?\n|$)/, "")
-    // A closing --- or ..., as a frontmatter is written, with nothing after.
-    .replace(/(^|\n)(---|\.\.\.)[ \t]*\s*$/, "$1");
+  // The YAML is read as a frontmatter is, without another dependency.
+  // Document markers, as YAML linters add them, go: a start marker (---)
+  // after comments, blank lines or directives, and an end marker (--- or
+  // ...) before comments and blank lines. Line by line, in linear time.
+  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
+  const marker = (l: string) => /^(---|\.\.\.)[ \t]*$/.test(l);
+  const aside = (l: string) => /^[ \t]*([#%].*)?$/.test(l);
+  let start = 0;
+  while (start < lines.length && aside(lines[start] ?? "")) start++;
+  start = lines[start]?.match(/^---[ \t]*$/) ? start + 1 : 0;
+  let end = lines.length;
+  while (end > start && /^[ \t]*(#.*)?$/.test(lines[end - 1] ?? "")) end--;
+  if (end > start && marker(lines[end - 1] ?? "")) end--;
+  const body = lines.slice(start, end);
   // Another document marker would end the mapping early: one document only.
-  if (/^(---|\.\.\.)[ \t]*$/m.test(yaml)) {
+  if (body.some(marker)) {
     return {
       state: "invalid",
       message: `${CONFIG_FILE} has more than one YAML document`,
     };
   }
+  const yaml = body.join("\n");
   const parsed = parseDocument(`---\n${yaml.replace(/\n?$/, "\n")}---\n`);
   if (!parsed.ok || parsed.frontmatter === null) {
     return {

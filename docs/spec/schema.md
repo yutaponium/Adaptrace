@@ -330,6 +330,7 @@ generated: { by: human:alice, at: 2026-12-01T10:00:00+09:00, sha256: { frontmatt
 - `adaptrace migrate <文書>... --by <actor>` は、`stamp --backfill <文書>...` と同じく、gitで確認できない文書にも、人の確認を根拠にハッシュを追加します（[ADR-079](../../.adaptrace/decisions/adr-079-backfill-named-documents.md)）。日時は書きません
 - `adaptrace migrate <文書>... --reviewed --by <actor>` は、人が文書の全体を見直したことを記録します。見直しの依頼（`review_requested`）をすべて削除し、今の内容を `verified` にハッシュ付きで記録します。`--meaning-changed` を付けると、`generated` に記録します。規則に合う文書と、`validate` のエラーがある文書は断ります。依存先の文書がないだけの文書は断りません。規則に合う文書の見直しは、`review` で記録します。削除した依頼の依存先は、`--ack` に含めたものとして扱います。それ以外の、文書より新しい依存先は、`stamp --verified` と同じく `--ack` が要ります
 - `adaptrace.yml` の `format` がこのバージョンより新しいときと、`adaptrace.yml` を読めないときは、使い方の誤り（終了コード2）にします
+- バンドルの中のディレクトリを指定して `--write` を付けると、使い方の誤りにします。親のディレクトリに `adaptrace.yml` があるか、`index.md` と `log.md` の両方があるときです。そのディレクトリに `adaptrace.yml` を作らないためです
 - 日時かハッシュの処理を行えなかったときは、終了コードを1にします。移行が済んでいないことを、スクリプトで判定できるようにするためです。規則に合わない文書が残るだけのときは、0です
 - 既定では差分を示すだけです。`--write` を付けると、文書と `adaptrace.yml` を書き込みます。`--by` は `modified` の `by` で、既定は `adaptrace/<バージョン>` です。文書を指定するときは必須です
 - `--format json` は、`documents`（文書ごとの `path`、行った処理の `steps`、`written`）、`config`、`notes`（処理しなかった文書と理由）、`stepErrors`（gitの外などで行わなかった処理）、`remaining`（規則に合わない文書の `path`、`reason`、`mechanical`）を返します
@@ -722,7 +723,7 @@ sources:
   - `log.md`（今日の日付の見出し）
   - `adaptrace.yml`（このバージョンのデータ形式の版）
   - `requirements`・`decisions`・`tasks`・`risks`・`meetings`・`communications` の各ディレクトリの `index.md`
-- すでにあるファイルは上書きせず、`exists` と示します。既存のバンドルがあり、`adaptrace.yml` がないときは、`adaptrace.yml` を作りません。既存のバンドルとは、ルートに `index.md` か `log.md` があるか、ルートの下のディレクトリにMarkdownのファイルがあるものです。ルートの `README.md` だけでは、既存のバンドルとみなしません。文書が古い規則のままかもしれないためです。`adaptrace migrate` を案内します。足りないファイルだけを作るので、何度実行しても構いません
+- すでにあるファイルは上書きせず、`exists` と示します。既存のバンドルがあり、`adaptrace.yml` がないときは、`adaptrace.yml` を作りません。既存のバンドルとは、ルートか、その下のディレクトリにMarkdownのファイルがあるものです。ルートの `README.md` だけでは、既存のバンドルとみなしません。文書が古い規則のままかもしれないためです。`adaptrace migrate` を案内します。足りないファイルだけを作るので、何度実行しても構いません
 - `--title` で `index.md` の題を指定します。既定は、今のディレクトリの名前です
 - 日付は、実行する環境のタイムゾーンでの今日です
 
