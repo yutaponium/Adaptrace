@@ -10,7 +10,13 @@ import { join } from "node:path";
 import { planBackfill } from "./backfill";
 import type { Bundle } from "./bundle";
 import { withFiles } from "./bundle";
-import { CONFIG_FILE, configText, FORMAT, readConfig } from "./config";
+import {
+  CONFIG_FILE,
+  configText,
+  FORMAT,
+  parseConfig,
+  readConfig,
+} from "./config";
 import { type FormIssue, formIssues } from "./conformance";
 import { latestRecords, unhashedRequest } from "./drift";
 import { comments, parseDocument, safeEdit } from "./frontmatter";
@@ -72,11 +78,15 @@ function configPlan(
   }
   // An older format is raised; the other settings stay.
   if (config.format < FORMAT) {
-    const text = readFileSync(join(bundle.root, CONFIG_FILE), "utf8");
-    return {
-      path: CONFIG_FILE,
-      text: text.replace(/^format:.*$/m, `format: ${FORMAT}`),
-    };
+    const before = readFileSync(join(bundle.root, CONFIG_FILE), "utf8");
+    const text = before.replace(/^format:.*$/m, `format: ${FORMAT}`);
+    const raised = parseConfig(text);
+    if (raised.state !== "ok" || raised.format !== FORMAT) {
+      return {
+        error: `${CONFIG_FILE}: format cannot be raised to ${FORMAT} safely; write it by hand`,
+      };
+    }
+    return { path: CONFIG_FILE, text };
   }
   return null;
 }
@@ -114,6 +124,11 @@ function hashDated(text: string, path: string, stamp: Stamp): string | null {
 
 // Advice written for stamp --backfill, which migrate does now.
 function asMigrate(text: string): string {
+  // A request without a hash is settled with a review of the whole
+  // document, which migrate --reviewed records.
+  if (/^it (has|is a draft with) a review request without a hash/.test(text)) {
+    return "it has a review request without a hash: review it, then run adaptrace migrate <document> --reviewed --by <you>";
+  }
   return text.replaceAll("adaptrace stamp --backfill", "adaptrace migrate");
 }
 
@@ -271,7 +286,10 @@ export function planMigrate(
     const backfill = planBackfill(current(), readNow, stamp, named);
     if ("error" in backfill) {
       if (named !== undefined) return { error: asMigrate(backfill.error) };
-      stepErrors.push(`no hash added: ${asMigrate(backfill.error)}`);
+      // Outside git, nothing to hash is no step left undone.
+      if (formIssues(current()).some((i) => i.mechanical)) {
+        stepErrors.push(`no hash added: ${asMigrate(backfill.error)}`);
+      }
     } else {
       merge(changes, backfill.changes, "hash");
       notes.push(

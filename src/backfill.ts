@@ -499,14 +499,6 @@ export function planBackfill(
   const { stale, unsure } = checked;
   const changes: StampChange[] = [];
   for (const concept of candidates) {
-    if (stale.has(concept.path)) {
-      skipped.push({
-        path: concept.path,
-        reason:
-          "stale-generated: its content changed after its latest record; record it with adaptrace stamp (generated, or --verified for wording)",
-      });
-      continue;
-    }
     // A rewrite by supersede from before hashes, not reviewed yet: a hash
     // in its latest record would take the rewrite as recorded, and the
     // request could then be removed without a review (ADR-070).
@@ -519,6 +511,14 @@ export function planBackfill(
           concept.frontmatter.status === "draft"
             ? "it is a draft with a review request without a hash: review it, remove the request, and record it with adaptrace stamp (settle waits for approval)"
             : "it has a review request without a hash: review it, then settle the request with adaptrace settle --changed when the meaning changed; for a wording fix, record it with adaptrace stamp --verified first, then adaptrace settle",
+      });
+      continue;
+    }
+    if (stale.has(concept.path)) {
+      skipped.push({
+        path: concept.path,
+        reason:
+          "stale-generated: its content changed after its latest record; record it with adaptrace stamp (generated, or --verified for wording)",
       });
       continue;
     }

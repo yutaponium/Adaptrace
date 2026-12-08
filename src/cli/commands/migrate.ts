@@ -1,4 +1,4 @@
-import { existsSync, statSync } from "node:fs";
+import { statSync } from "node:fs";
 import pkg from "../../../package.json";
 import { findConcept } from "../../impact";
 import { ackedDocuments } from "../../link";
@@ -40,21 +40,6 @@ export async function runMigrate({
     values.bundle === undefined &&
     isDir(dir);
   const docs = asBundle ? [] : args;
-  // A mistyped bundle directory is told as such, not as a document
-  // without --by.
-  if (
-    args.length === 1 &&
-    dir !== undefined &&
-    !asBundle &&
-    values.bundle === undefined &&
-    values.by === undefined &&
-    !values.reviewed &&
-    !existsSync(dir)
-  ) {
-    throw new UsageError(
-      `'${dir}' is neither a bundle directory nor a document`,
-    );
-  }
   const reviewed = values.reviewed ?? false;
   if (values["meaning-changed"] && !reviewed) {
     throw new UsageError("--meaning-changed is for migrate --reviewed");
@@ -68,12 +53,6 @@ export async function runMigrate({
   if (values.by !== undefined && values.by.trim() === "") {
     throw new UsageError("--by must not be empty");
   }
-  // The person's word is taken for named documents: not guessed.
-  if (docs.length > 0 && values.by === undefined) {
-    throw new UsageError(
-      `migrate <document>... needs --by: who ${reviewed ? "reviewed each document" : "checked that each content is as its record records"}, such as human:sato`,
-    );
-  }
   const at = atOption(values.at);
   const bundle = await openBundle(asBundle ? dir : bundleDir);
   const read = readerFor(bundle.root);
@@ -81,10 +60,21 @@ export async function runMigrate({
   const named = docs.map((arg) => {
     const path = findConcept(bundle, arg);
     if (path === null) {
-      throw new UsageError(`'${arg}' is not a document in ${bundle.root}`);
+      // One positional may be a mistyped bundle directory.
+      throw new UsageError(
+        docs.length === 1 && values.bundle === undefined
+          ? `'${arg}' is neither a bundle directory nor a document in ${bundle.root}`
+          : `'${arg}' is not a document in ${bundle.root}`,
+      );
     }
     return path;
   });
+  // The person's word is taken for named documents: not guessed.
+  if (named.length > 0 && values.by === undefined) {
+    throw new UsageError(
+      `migrate <document>... needs --by: who ${reviewed ? "reviewed each document" : "checked that each content is as its record records"}, such as human:sato`,
+    );
+  }
   const plan = planMigrate(
     bundle,
     read,
@@ -130,7 +120,9 @@ export async function runMigrate({
       ? JSON.stringify(migrateToJson(result), null, 2)
       : formatMigrate(result, values.write ?? false),
   );
-  return errors || writeError !== null ? 1 : 0;
+  // A step not run (outside git, a shallow clone) leaves the bundle
+  // unmigrated: a script is told.
+  return errors || writeError !== null || plan.stepErrors.length > 0 ? 1 : 0;
 }
 
 export interface MigrateResult {

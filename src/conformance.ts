@@ -22,6 +22,18 @@ export interface FormIssue {
 function recordIssue(concept: Concept): FormIssue | null {
   const fm = concept.frontmatter;
   const path = concept.path;
+  // A later version's hash first, anywhere: nothing here may record over
+  // it, whatever else the document has.
+  const listed = Array.isArray(fm.review_requested) ? fm.review_requested : [];
+  for (const entry of [...latestRecords(fm), ...listed]) {
+    if (recordHash(entry).kind === "unknown-method") {
+      return {
+        path,
+        reason: "it has a hash of a method a later version wrote",
+        mechanical: false,
+      };
+    }
+  }
   for (const entry of latestRecords(fm)) {
     if (typeof entry === "string") {
       return {
@@ -43,14 +55,6 @@ function recordIssue(concept: Concept): FormIssue | null {
       return {
         path,
         reason: "its latest record has a sha256 that is not valid",
-        mechanical: false,
-      };
-    }
-    if (r.kind === "unknown-method") {
-      return {
-        path,
-        reason:
-          "its latest record has a hash of a method a later version wrote",
         mechanical: false,
       };
     }
@@ -77,14 +81,6 @@ function recordIssue(concept: Concept): FormIssue | null {
       };
     }
     const r = recordHash(entry);
-    if (r.kind === "unknown-method") {
-      return {
-        path,
-        reason:
-          "it has a review request with a hash of a method a later version wrote",
-        mechanical: false,
-      };
-    }
     if (r.kind !== "hash") {
       return {
         path,

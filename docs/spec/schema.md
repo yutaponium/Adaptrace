@@ -319,7 +319,7 @@ generated: { by: human:alice, at: 2026-12-01T10:00:00+09:00, sha256: { frontmatt
 - `adaptrace migrate [bundle]` は、次を順に行います
   - `migrate-dates` と同じく、gitの履歴から日時を書きます
   - `stamp --backfill` と同じく、最新の記録の後に内容が変わっていないことをgitで確認できる文書に、ハッシュを追加します。日時を書いた文書にも追加します
-  - `adaptrace.yml` がなければ作り、`format` を書きます。古い `format` は上げます。ただし、gitの外や浅いcloneなどで日時かハッシュの処理を行えなかったときは、作りません。文書を指定したときも作りません
+  - `adaptrace.yml` がなければ作り、`format` を書きます。古い `format` は上げます。ただし、gitの外や浅いcloneなどで日時かハッシュの処理を行えなかったときは、作りません。ハッシュを追加する文書がなければ、gitの外でも作ります。文書を指定したときは作りません
 - 移行の後も規則に合わない文書を、理由とともに示します。理由は次のどれかです
   - 最新の記録にハッシュがない。gitで確認できない文書です
   - 最新の記録が古い `timestamp` だけである
@@ -330,6 +330,7 @@ generated: { by: human:alice, at: 2026-12-01T10:00:00+09:00, sha256: { frontmatt
 - `adaptrace migrate <文書>... --by <actor>` は、`stamp --backfill <文書>...` と同じく、gitで確認できない文書にも、人の確認を根拠にハッシュを追加します（[ADR-079](../../.adaptrace/decisions/adr-079-backfill-named-documents.md)）。日時は書きません
 - `adaptrace migrate <文書>... --reviewed --by <actor>` は、人が文書の全体を見直したことを記録します。見直しの依頼（`review_requested`）をすべて削除し、今の内容を `verified` にハッシュ付きで記録します。`--meaning-changed` を付けると、`generated` に記録します。規則に合う文書と、`validate` のエラーがある文書は断ります。依存先の文書がないだけの文書は断りません。規則に合う文書の見直しは、`review` で記録します。削除した依頼の依存先は、`--ack` に含めたものとして扱います。それ以外の、文書より新しい依存先は、`stamp --verified` と同じく `--ack` が要ります
 - `adaptrace.yml` の `format` がこのバージョンより新しいときと、`adaptrace.yml` を読めないときは、使い方の誤り（終了コード2）にします
+- 日時かハッシュの処理を行えなかったときは、終了コードを1にします。移行が済んでいないことを、スクリプトで判定できるようにするためです。規則に合わない文書が残るだけのときは、0です
 - 既定では差分を示すだけです。`--write` を付けると、文書と `adaptrace.yml` を書き込みます。`--by` は `modified` の `by` で、既定は `adaptrace/<バージョン>` です。文書を指定するときは必須です
 - `--format json` は、`documents`（文書ごとの `path`、行った処理の `steps`、`written`）、`config`、`notes`（処理しなかった文書と理由）、`stepErrors`（gitの外などで行わなかった処理）、`remaining`（規則に合わない文書の `path`、`reason`、`mechanical`）を返します
 

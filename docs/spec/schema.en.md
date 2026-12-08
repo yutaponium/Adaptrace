@@ -314,7 +314,7 @@ Brings a bundle to the data format of this version ([ADR-082](../../.adaptrace/d
 - `adaptrace migrate [bundle]` does the following, in order
   - Writes dates from the git history, as `migrate-dates` does
   - Adds the hash to each document whose content git shows unchanged since its latest record, as `stamp --backfill` does. Documents that just got their dates get it too
-  - Creates `adaptrace.yml` with `format` when it is missing, and raises an older `format`. It does not when the dates or the hashes could not be done, such as outside git or in a shallow clone, nor when documents are named
+  - Creates `adaptrace.yml` with `format` when it is missing, and raises an older `format`. It does not when the dates or the hashes could not be done, such as outside git or in a shallow clone. Outside git, it does when no document needs a hash. It does not when documents are named
 - It lists the documents that still do not follow the rules after the migration, with the reason. The reason is one of these
   - The latest record has no hash. Git cannot check the document
   - The latest record is only the legacy `timestamp`
@@ -325,6 +325,7 @@ Brings a bundle to the data format of this version ([ADR-082](../../.adaptrace/d
 - `adaptrace migrate <document>... --by <actor>` adds the hash on the person's word, also to documents git cannot check, as `stamp --backfill <document>...` does ([ADR-079](../../.adaptrace/decisions/adr-079-backfill-named-documents.md)). It writes no dates
 - `adaptrace migrate <document>... --reviewed --by <actor>` records that the person reviewed the whole document. It removes every review request (`review_requested`) and records the content in `verified` with its hash. With `--meaning-changed`, it records it in `generated`. A document that follows the rules, and one with `validate` errors, are refused. A document whose only error is a dependency whose document is gone is not refused. A review of a document that follows the rules is recorded with `review`. The dependencies of the removed requests count as given with `--ack`. Other dependencies newer than the document need `--ack`, as with `stamp --verified`
 - When `format` in `adaptrace.yml` is newer than this version, or `adaptrace.yml` cannot be read, it is a usage error (exit code 2)
+- When the dates or the hashes could not be done, the exit code is 1, so that a script can tell the migration is not done. When only documents that do not follow the rules are left, it is 0
 - By default it only shows the diff. With `--write`, it writes the documents and `adaptrace.yml`. `--by` is the `by` of `modified`, `adaptrace/<version>` by default. It is required with documents
 - `--format json` returns `documents` (per document: `path`, the steps done in `steps`, and `written`), `config`, `notes` (documents left as they are, with the reason), `stepErrors` (steps not run, such as outside git) and `remaining` (documents that do not follow the rules: `path`, `reason` and `mechanical`)
 

@@ -365,8 +365,23 @@ test("adaptrace.yml is not written when a step did not run, nor for named docume
     await writeFile(join(dir, "req/a.md"), DOC(""));
     // Outside git: no dates.
     const out = await cli(["migrate", dir, "--write"]);
+    expect(out.code).toBe(1);
     expect(out.out).toContain("Steps not run");
     expect(readConfig(dir).state).toBe("missing");
+    // With every document recorded with a hash, nothing needs git.
+    await writeFile(join(dir, "req/a.md"), DOC(""));
+    await cli([
+      "stamp",
+      "req/a.md",
+      "--bundle",
+      dir,
+      "--by",
+      "human:sato",
+      "--write",
+    ]);
+    const done = await cli(["migrate", dir, "--write"]);
+    expect(done.code).toBe(0);
+    expect(readConfig(dir).state).toBe("ok");
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
@@ -407,4 +422,51 @@ test("adaptrace.yml may have comments before the document marker", () => {
     state: "ok",
     format: 1,
   });
+});
+
+test("a later version's request hash is told first, and --reviewed does not record over it", async () => {
+  const r = await repo();
+  const v2 = `sha256: { frontmatter: "v2:${"a".repeat(64)}", body: "v2:${"b".repeat(64)}" }`;
+  try {
+    await r.write("req/b.md", DOC(GENERATED));
+    await r.write(
+      "req/a.md",
+      DOC(
+        `${GENERATED}depends_on: /req/b.md\nreview_requested:\n  - { by: adaptrace/link, at: 2026-11-01T11:00:00+09:00, because: /req/b.md, ${v2} }\n`,
+      ),
+    );
+    r.commit();
+    const [issue] = formIssues(await loadBundle(r.bundle), ["req/a.md"]);
+    expect(issue?.reason).toBe(
+      "it has a hash of a method a later version wrote",
+    );
+    const out = await cli([
+      "migrate",
+      "req/a.md",
+      "--bundle",
+      r.bundle,
+      "--reviewed",
+      "--by",
+      "human:sato",
+    ]);
+    expect(out.code).toBe(2);
+    expect(out.out).toContain("update Adaptrace");
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
+test("a document named by its bundle path asks for --by, and a mistyped bundle is told", async () => {
+  const r = await repo();
+  try {
+    await r.write("req/a.md", DOC(GENERATED));
+    r.commit();
+    const noBy = await cli(["migrate", "req/a.md", "--bundle", r.bundle]);
+    expect(noBy.code).toBe(2);
+    expect(noBy.out).toContain("needs --by");
+    const typo = await cli(["migrate", `${r.bundle}x`]);
+    expect(typo.code).toBe(2);
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
 });
