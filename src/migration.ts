@@ -154,6 +154,15 @@ function hashDated(
     : withModified(edited, stamp);
 }
 
+// Whether the dates step must give `fm` its date: a generated with a by
+// and no at. A record without by is fixed by hand.
+function undated(fm: Record<string, unknown>): boolean {
+  const g = fm.generated;
+  if (g === null || typeof g !== "object" || Array.isArray(g)) return false;
+  const { by, at } = g as Record<string, unknown>;
+  return typeof by === "string" && by.trim() !== "" && at === undefined;
+}
+
 // Advice written for stamp --backfill, which migrate does now.
 function asMigrate(text: string): string {
   // A request without a hash is settled with a review of the whole
@@ -301,7 +310,11 @@ export function planMigrate(
     if (named === undefined) {
       const dates = migrateDates(bundle);
       if (dates.refused !== null) {
-        stepErrors.push(`no date taken from git: ${dates.refused}`);
+        // Outside git, nothing to date is no step left undone: only a
+        // generated without its at needs the date.
+        if ([...bundle.concepts.values()].some((c) => undated(c.frontmatter))) {
+          stepErrors.push(`no date taken from git: ${dates.refused}`);
+        }
       } else {
         merge(changes, dates.changes, "dates");
         const hashed = dates.changes.flatMap((c) => {

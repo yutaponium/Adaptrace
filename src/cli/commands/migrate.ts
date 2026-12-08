@@ -22,20 +22,20 @@ import {
   writeChanges,
 } from "../shared";
 
-// A bundle root: adaptrace.yml, an index.md that declares okf_version
-// (OKF §8), or log.md without an index.md. A bundle not migrated yet has
-// no adaptrace.yml, and OKF requires no index.md, so log.md counts; a
-// site with its own index.md and a log.md is not one.
+// A bundle root: adaptrace.yml, the OKF log.md, or an index.md that
+// declares okf_version (OKF §8). A bundle not migrated yet has no
+// adaptrace.yml, and one made by init has no frontmatter in index.md,
+// so log.md counts. A directory under a root has neither.
 function bundleRoot(dir: string): boolean {
-  if (existsSync(join(dir, CONFIG_FILE))) return true;
-  let index: string;
-  try {
-    index = readFileSync(join(dir, "index.md"), "utf8");
-  } catch {
-    return existsSync(join(dir, "log.md"));
+  if (existsSync(join(dir, CONFIG_FILE)) || existsSync(join(dir, "log.md"))) {
+    return true;
   }
-  const parsed = parseDocument(index);
-  return parsed.ok && parsed.frontmatter?.okf_version !== undefined;
+  try {
+    const parsed = parseDocument(readFileSync(join(dir, "index.md"), "utf8"));
+    return parsed.ok && parsed.frontmatter?.okf_version !== undefined;
+  } catch {
+    return false;
+  }
 }
 
 // The bundle `given` is inside, or null. A directory that is a bundle

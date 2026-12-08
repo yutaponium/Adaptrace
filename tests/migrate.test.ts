@@ -374,8 +374,8 @@ test("adaptrace.yml is not written when a step did not run, nor for named docume
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-nogit-"));
   try {
     await mkdir(join(dir, "req"));
-    await writeFile(join(dir, "req/a.md"), DOC(""));
-    // Outside git: no dates.
+    // Outside git: no date for a generated without its at.
+    await writeFile(join(dir, "req/a.md"), DOC("generated: { by: human:x }\n"));
     const out = await cli(["migrate", dir, "--write"]);
     expect(out.code).toBe(1);
     expect(out.out).toContain("Steps not run");
@@ -803,5 +803,30 @@ test("migrate --reviewed refuses a record a review cannot fix", async () => {
     expect(out.out).toContain("by hand first");
   } finally {
     await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
+test("outside git, a new document without a record does not stop adaptrace.yml", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-nogit-"));
+  try {
+    await writeFile(join(dir, "r1.md"), DOC(""));
+    const out = await cli(["migrate", dir, "--write"]);
+    expect(out.code).toBe(0);
+    expect(readConfig(dir).state).toBe("ok");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("a directory of a bundle made by init is refused", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-init-"));
+  try {
+    await init(dir, { title: "T", today: "2026-12-09" });
+    await rm(join(dir, CONFIG_FILE));
+    const out = await cli(["migrate", join(dir, "requirements")]);
+    expect(out.code).toBe(2);
+    expect(out.out).toContain("inside the bundle");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
   }
 });
