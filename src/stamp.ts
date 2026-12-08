@@ -506,7 +506,7 @@ export function planBackfill(
               ? "git cannot search its history for the record, so whether this is a recorded document moved or changed cannot be told; record it with adaptrace stamp"
               : inHead
                 ? "git cannot tell whether its content changed after its latest record (no record in the commits read); check it, then record it with adaptrace stamp"
-                : `its record's time (${seen}) is in the git history, so it may be a recorded document moved, copied or changed, which git cannot follow; if you wrote it now with the time of its source (adopted from the same commit as another document), record it with adaptrace stamp --verified, which keeps generated; otherwise record it with adaptrace stamp`,
+                : `its record's time (${seen}) is in the git history, so it may be a recorded document moved, copied or changed, which git cannot follow; if you wrote it now with the time of its source (adopted from the same commit as another document), record it with adaptrace stamp --verified, which keeps generated (if it asks for --ack, do not give one without a review: record it with adaptrace stamp, which sets generated to now); otherwise record it with adaptrace stamp`,
         });
         continue;
       }
