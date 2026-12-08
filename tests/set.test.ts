@@ -530,3 +530,40 @@ test("set matches a source written as a number, and names a title changed by han
   expect(hand.code).toBe(2);
   expect(hand.err).toContain("record it with adaptrace stamp");
 });
+
+test("set writes generated for a title back at a review request's value, not the latest record's", async () => {
+  const dir = await bundle();
+  const run = (...args: string[]) => cli(dir, [...args, "--by", "human:sato"]);
+  expect(
+    (
+      await run(
+        "link",
+        TASK,
+        "--add",
+        "depends_on=/decisions/mail.md",
+        "--write",
+      )
+    ).code,
+  ).toBe(0);
+  expect(
+    (
+      await run(
+        "set",
+        TASK,
+        "--set",
+        "title=Second title",
+        "--ack",
+        "decisions/mail.md",
+        "--write",
+      )
+    ).code,
+  ).toBe(0);
+  const p = join(dir, TASK);
+  await writeFile(
+    p,
+    (await readFile(p, "utf8")).replace(/^title: .*$/m, "title: Hand edit"),
+  );
+  // The title at the request is not what the latest generated records.
+  const r = await run("set", TASK, "--set", "title=Set up the mail server");
+  expect(r.out).not.toContain(`${TASK}  modified`);
+});

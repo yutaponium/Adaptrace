@@ -4,14 +4,14 @@
 // Dependency keys are changed with link and supersede, and the records
 // with stamp, settle and review.
 import type { Bundle } from "./bundle";
-import { hashDrift } from "./drift";
+import { hashDrift, latestRecords } from "./drift";
 import {
   comments,
   editFrontmatter,
   frontmatterLines,
   parseDocument,
 } from "./frontmatter";
-import { textHashedStamp } from "./hash";
+import { contentHash, recordHash, textHashedStamp } from "./hash";
 import { DEPENDENCY_KEYS } from "./schema";
 import { hiddenError, recordStamp, withErrors } from "./stamp";
 import { contentChanged, type Stamp, withModified } from "./stamps";
@@ -100,7 +100,11 @@ export function planSet(
       if (typeof o === "string" || typeof o === "number") return String(o);
       if (o === null || typeof o !== "object") return null;
       const t = (o as Record<string, unknown>).title;
-      return typeof t === "string" || typeof t === "number" ? String(t) : null;
+      return typeof t === "string" ||
+        typeof t === "number" ||
+        typeof t === "boolean"
+        ? String(t)
+        : null;
     };
     const old = (fm.sources as unknown[]).map((o, at) => ({ o, at }));
     // Each one is matched once: two with one title stay two.
@@ -207,19 +211,21 @@ export function planSet(
   // A content set back to what a record or request holds (undoing a hand
   // edit) is no change of the content: modified only.
   const concept = bundle.concepts.get(path);
-  // A frontmatter set back while the body stays edited counts too: the
-  // body is recorded later with review or stamp, and generated would
-  // record it now.
-  const after = hashDrift({
-    frontmatter: back.frontmatter,
-    body: back.body,
-    path,
-  });
+  // A frontmatter set back to what the latest record holds, while the
+  // body may stay edited (recorded later with review or stamp): undoing a
+  // hand edit, with no new generated. Not a review request's: a later
+  // generated recorded another value since.
+  const recorded = latestRecords(fm)
+    .map(recordHash)
+    .flatMap((r) => (r.kind === "hash" ? [r.hash] : []));
+  const now = (f: typeof fm, body: string) =>
+    contentHash(f, body, path).frontmatter;
   const restored =
-    concept !== undefined &&
-    (hashDrift(concept) ?? []).includes("frontmatter") &&
-    after !== null &&
-    !after.includes("frontmatter");
+    recorded.length > 0 &&
+    !recorded.some((h) => h.frontmatter === now(fm, parsed.body)) &&
+    recorded.some(
+      (h) => h.frontmatter === now(back.frontmatter ?? {}, back.body),
+    );
   const changed = !restored && contentChanged(before, rewritten, path);
   // generated would record a content changed earlier without a record as
   // part of this change.

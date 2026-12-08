@@ -467,13 +467,13 @@ function recordAdvice(
 ): string {
   if (!hashed) {
     return frontmatter
-      ? `record it with adaptrace stamp (generated); set (for title or sources) and review need a hash in the record first${committed ? ", and undoing the change by hand would be one more change without a record" : ", or undo the change before committing it"}`
+      ? `record it with adaptrace stamp (generated); set (for title or sources) and review need the hashes in the record and the review requests first${committed ? ", and undoing the change by hand would be one more change without a record" : ", or undo the change before committing it"}`
       : "record it with adaptrace stamp (--verified when it was only wording)";
   }
   const advice: string[] = [];
   if (frontmatter) {
     advice.push(
-      "the frontmatter is changed with commands: undo the change and make it with adaptrace set (title, sources), adaptrace link (dependency keys) or adaptrace supersede (supersedes), or record it with adaptrace stamp (generated)",
+      "the frontmatter is changed with commands: undo the change and make it with adaptrace set (title, sources; a source with a resource or url is recorded with stamp), adaptrace link (dependency keys) or adaptrace supersede (supersedes), or record it with adaptrace stamp (generated)",
     );
   }
   if (body) {
