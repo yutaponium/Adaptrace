@@ -1,11 +1,11 @@
 ---
 type: Decision
-title: supersede も、modified より前の日時を書かない
+title: "`supersede` も、`modified` より前の日時を書かない"
 state: accepted
 depends_on: /decisions/adr-080-record-time.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-08T16:35:25Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-08T16:35:25Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-08T16:35:25Z, sha256: { frontmatter: "v1:dd19579015f3c3066a7cdac899befc139965c98ee9f30f9ac6061ffc785f5635", body: "v1:619ebb5d98fe950a157db55ae09d7a90a85023e39aa6babc7160e8f70d941a95" } }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-08T16:47:16Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-08T16:47:16Z, sha256: { frontmatter: "v1:ba29b2867083ddfdd4c5c85be9ee755843862b15470a8230729012b0fe83cfa5", body: "v1:619ebb5d98fe950a157db55ae09d7a90a85023e39aa6babc7160e8f70d941a95" } }
 ---
 
 # `supersede` も、`modified` より前の日時を書かない
