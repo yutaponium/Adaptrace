@@ -1107,3 +1107,19 @@ test("a bundle root without marks under a project's log.md is migrated", async (
     await rm(r.dir, { recursive: true, force: true });
   }
 });
+
+test("a directory of a bundle with its own log.md is still inside the bundle", async () => {
+  const r = await repo();
+  try {
+    await r.write("index.md", '---\nokf_version: "0.2"\n---\n\n# B\n');
+    await r.write("req/log.md", "# Log\n");
+    await r.write("req/a.md", DOC(GENERATED));
+    r.commit();
+    const out = await cli(["migrate", join(r.bundle, "req")]);
+    expect(out.code).toBe(2);
+    expect(out.out).toContain("inside the bundle");
+    expect(parseConfig('format: 1\n"format": 5\n').state).toBe("invalid");
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});

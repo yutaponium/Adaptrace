@@ -472,13 +472,10 @@ export function planBackfill(
     // A record without by or a readable at is fixed by hand first: a hash
     // in it would take a record nobody can read as one.
     if (latest.some((e) => typeof e === "object" && !wellFormedRecord(e))) {
-      if (named !== undefined) {
-        skipped.push({
-          path: c.path,
-          reason:
-            "its latest record has no by or no readable at: fix it by hand",
-        });
-      }
+      skipped.push({
+        path: c.path,
+        reason: "its latest record has no by or no readable at: fix it by hand",
+      });
       return false;
     }
     if (latest.some((e) => recordHash(e).kind !== "none")) {

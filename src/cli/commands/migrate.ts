@@ -58,16 +58,15 @@ function sureRoot(dir: string): boolean {
   return existsSync(join(dir, CONFIG_FILE)) || okfIndex(dir);
 }
 
-// The bundle `given` is inside, or null. A directory that is a bundle
-// root itself is not looked above: a log.md or an index.md of the
-// project around it does not make it part of another. Real paths are
+// The bundle `given` is inside, or null. Real paths are
 // compared, as git gives them. In git, the walk goes up to the top of
 // the repository; outside git, to the parent only, since nothing tells
 // where the project ends.
 function enclosingBundle(given: string): string | null {
+  // Every directory is looked above, a root by its own marks too: OKF
+  // allows log.md in any directory of a bundle. Above, only the sure
+  // marks count: a log.md may be the project's own.
   const real = realpathSync(given);
-  if (bundleRoot(real)) return null;
-  // Above, only the sure marks count: a log.md may be a project's own.
   const top = git(real, ["rev-parse", "--show-toplevel"])?.trim();
   if (top === undefined || top === "") {
     const parent = dirname(real);

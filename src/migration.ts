@@ -415,7 +415,9 @@ export function planMigrate(
             ) {
               notes.push({
                 path: c.path,
-                reason: `created or modified not written: ${dates.refused}`,
+                reason: shallow
+                  ? "created or modified not written: a shallow clone; run migrate in a full clone"
+                  : "created or modified not written: outside git",
               });
             }
           }
