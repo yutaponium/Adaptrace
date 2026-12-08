@@ -567,3 +567,31 @@ test("set writes generated for a title back at a review request's value, not the
   const r = await run("set", TASK, "--set", "title=Set up the mail server");
   expect(r.out).not.toContain(`${TASK}  modified`);
 });
+
+test("set takes back a title changed by hand after a review request, and gives title one value", async () => {
+  const dir = await bundle();
+  expect(
+    (
+      await cli(dir, [
+        "link",
+        TASK,
+        "--add",
+        "depends_on=/decisions/mail.md",
+        "--by",
+        "human:sato",
+        "--write",
+      ])
+    ).code,
+  ).toBe(0);
+  const p = join(dir, TASK);
+  await writeFile(
+    p,
+    (await readFile(p, "utf8")).replace(/^title: .*$/m, "title: Hand edit"),
+  );
+  const r = await set(dir, "--set", "title=Set up the mail server", "--write");
+  expect(r.err).toBe("");
+  expect(r.out).toContain(`${TASK}  modified`);
+  const two = await set(dir, "--set", "title=A", "--set", "title=B");
+  expect(two.code).toBe(2);
+  expect(two.err).toContain("'title' takes one value");
+});

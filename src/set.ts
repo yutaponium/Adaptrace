@@ -12,7 +12,7 @@ import {
   parseDocument,
 } from "./frontmatter";
 import { contentHash, recordHash, textHashedStamp } from "./hash";
-import { DEPENDENCY_KEYS } from "./schema";
+import { DATETIME, DEPENDENCY_KEYS } from "./schema";
 import { hiddenError, recordStamp, withErrors } from "./stamp";
 import { contentChanged, type Stamp, withModified } from "./stamps";
 
@@ -73,6 +73,13 @@ export function planSet(
   const both = unset.find((k) => Object.hasOwn(set, k));
   if (both !== undefined) {
     return { error: `'${both}' is given to both --set and --unset` };
+  }
+  // One value: a key given twice would be written as a list.
+  const listed = ["title", "type"].find(
+    (k) => Object.hasOwn(set, k) && typeof set[k] !== "string",
+  );
+  if (listed !== undefined) {
+    return { error: `'${listed}' takes one value` };
   }
   if (unset.includes("type")) {
     return { error: "'type' is required by OKF and cannot be removed" };
@@ -213,9 +220,25 @@ export function planSet(
   const concept = bundle.concepts.get(path);
   // A frontmatter set back to what the latest record holds, while the
   // body may stay edited (recorded later with review or stamp): undoing a
-  // hand edit, with no new generated. Not a review request's: a later
-  // generated recorded another value since.
-  const recorded = latestRecords(fm)
+  // hand edit, with no new generated. A review request counts only when
+  // no record follows it: a later generated recorded another value.
+  const timeOf = (e: unknown): number => {
+    const v =
+      e !== null && typeof e === "object"
+        ? (e as Record<string, unknown>).at
+        : e;
+    const t =
+      typeof v === "string" && DATETIME.test(v) ? new Date(v).getTime() : NaN;
+    return Number.isNaN(t) ? Number.NEGATIVE_INFINITY : t;
+  };
+  const records = latestRecords(fm);
+  const lastRecord = Math.max(...records.map(timeOf), Number.NEGATIVE_INFINITY);
+  const recorded = [
+    ...records,
+    ...(Array.isArray(fm.review_requested) ? fm.review_requested : []).filter(
+      (e) => timeOf(e) >= lastRecord,
+    ),
+  ]
     .map(recordHash)
     .flatMap((r) => (r.kind === "hash" ? [r.hash] : []));
   const now = (f: typeof fm, body: string) =>
