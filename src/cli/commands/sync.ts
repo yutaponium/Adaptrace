@@ -4,10 +4,10 @@ import type { SyncAction, SyncPlan } from "../../backlog";
 import {
   applySync,
   type Direction,
-  loadBacklog,
   planSync,
   resolveTaskSides,
 } from "../../backlog";
+import { loadBacklog } from "../../backlog-files";
 import { plural, syncToJson } from "../../output";
 import {
   type Command,

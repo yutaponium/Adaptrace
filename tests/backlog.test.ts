@@ -9,13 +9,8 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import {
-  applySync,
-  finishedStates,
-  loadBacklog,
-  planSync,
-  slug,
-} from "../src/backlog";
+import { applySync, planSync } from "../src/backlog";
+import { finishedStates, loadBacklog, slug } from "../src/backlog-files";
 import { board } from "../src/board";
 import { loadBundle } from "../src/bundle";
 import { buildGraph } from "../src/graph";

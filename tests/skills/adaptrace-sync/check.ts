@@ -6,7 +6,8 @@
 // content to each latest record, which the comparisons leave out.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
-import { loadBacklog, normalizeId, planSync } from "../../../src/backlog";
+import { planSync } from "../../../src/backlog";
+import { loadBacklog, normalizeId } from "../../../src/backlog-files";
 import { loadBundle } from "../../../src/bundle";
 import { driftIssues } from "../../../src/drift";
 import { parseDocument } from "../../../src/frontmatter";

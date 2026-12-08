@@ -7,7 +7,7 @@ import { resolve } from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import pkg from "../package.json";
-import { readBacklogConfig } from "./backlog";
+import { readBacklogConfig } from "./backlog-files";
 import { loadBundle } from "./bundle";
 import type { McpOptions, ToolContext } from "./mcp/shared";
 import {

@@ -1,5 +1,5 @@
 // Helpers shared by the tools of the MCP server.
-import type { readBacklogConfig } from "../backlog";
+import type { readBacklogConfig } from "../backlog-files";
 import type { Bundle } from "../bundle";
 import { DONE_STATES } from "../coverage";
 import { parseDocument } from "../frontmatter";
