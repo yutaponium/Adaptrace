@@ -5,16 +5,20 @@
 // without a person is listed; a person who reviewed such a document records
 // it with --reviewed.
 
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { planBackfill } from "./backfill";
 import type { Bundle } from "./bundle";
 import { withFiles } from "./bundle";
 import { CONFIG_FILE, configText, FORMAT, readConfig } from "./config";
 import { type FormIssue, formIssues } from "./conformance";
+import { latestRecords } from "./drift";
 import { comments, parseDocument, safeEdit } from "./frontmatter";
 import { dependencyTarget } from "./graph";
+import { textHashedStamp } from "./hash";
 import { migrateDates } from "./migrate";
 import { planStamp } from "./stamp";
-import type { Stamp } from "./stamps";
+import { type Stamp, withModified } from "./stamps";
 
 export type MigrateStep = "dates" | "hash" | "reviewed";
 
@@ -63,9 +67,51 @@ function configPlan(
   if (config.state === "invalid") {
     return { error: `${config.message}; fix it by hand` };
   }
-  return config.state === "missing"
-    ? { path: CONFIG_FILE, text: configText() }
-    : null;
+  if (config.state === "missing") {
+    return { path: CONFIG_FILE, text: configText() };
+  }
+  // An older format is raised; the other settings stay.
+  if (config.format < FORMAT) {
+    const text = readFileSync(join(bundle.root, CONFIG_FILE), "utf8");
+    return {
+      path: CONFIG_FILE,
+      text: text.replace(/^format:.*$/m, `format: ${FORMAT}`),
+    };
+  }
+  return null;
+}
+
+// The text of a document the dates step just dated, with the hash in the
+// generated it wrote, or null. migrate-dates dates only a document
+// unchanged since its last commit, and dates it with that commit: its
+// content is the one recorded, so no git walk is needed (one would find
+// an older commit that changed the body without a record).
+function hashDated(text: string, path: string, stamp: Stamp): string | null {
+  const parsed = parseDocument(text);
+  if (!parsed.ok || parsed.frontmatter === null) return null;
+  const fm = parsed.frontmatter;
+  const latest = latestRecords(fm);
+  // A later verified keeps its own record: left to the git check.
+  if (latest.length !== 1 || latest[0] !== fm.generated) return null;
+  const edited = safeEdit(text, {
+    generated: textHashedStamp(
+      fm.generated as Record<string, unknown>,
+      text,
+      path,
+    ),
+  });
+  if (edited === null || comments(edited) < comments(text)) return null;
+  // modified does not go back (an --at in the past).
+  const m = (fm.modified as Record<string, unknown> | null | undefined)?.at;
+  return typeof m === "string" &&
+    new Date(m).getTime() > new Date(stamp.at).getTime()
+    ? edited
+    : withModified(edited, stamp);
+}
+
+// Advice written for stamp --backfill, which migrate does now.
+function asMigrate(text: string): string {
+  return text.replaceAll("adaptrace stamp --backfill", "adaptrace migrate");
 }
 
 // Merges `next` into `changes`: a later step's text includes the earlier
@@ -177,6 +223,14 @@ export function planMigrate(
         stepErrors.push(`no date taken from git: ${dates.refused}`);
       } else {
         merge(changes, dates.changes, "dates");
+        const hashed = dates.changes.flatMap((c) => {
+          if (c.at === null) return [];
+          const text = hashDated(c.text, c.path, stamp);
+          return text === null
+            ? []
+            : [{ path: c.path, before: c.before, text }];
+        });
+        merge(changes, hashed, "hash");
       }
       for (const path of dates.uncommitted) {
         notes.push({
@@ -201,16 +255,18 @@ export function planMigrate(
     }
     const backfill = planBackfill(current(), readNow, stamp, named);
     if ("error" in backfill) {
-      if (named !== undefined) return backfill;
-      stepErrors.push(`no hash added: ${backfill.error}`);
+      if (named !== undefined) return { error: asMigrate(backfill.error) };
+      stepErrors.push(`no hash added: ${asMigrate(backfill.error)}`);
     } else {
       merge(changes, backfill.changes, "hash");
       notes.push(
-        ...backfill.skipped.filter(
-          (s) =>
-            named !== undefined ||
-            s.reason !== "its latest record has a hash already",
-        ),
+        ...backfill.skipped
+          .filter(
+            (s) =>
+              named !== undefined ||
+              s.reason !== "its latest record has a hash already",
+          )
+          .map((s) => ({ path: s.path, reason: asMigrate(s.reason) })),
       );
     }
   }

@@ -241,12 +241,14 @@ gitのコミットの日時は使いません。コミットするまで決ま�
 | `migrate-dates` | ないときだけ書く | ないとき、または書く `generated` より古いときに書く | ないときだけ書く |
 | `stamp` | 変えない | 進める | 進める。`--verified` では変えず、`verified` を追加する |
 | `stamp --backfill` | 変えない | 進める | 変えない。最新の記録に `sha256` を追加する |
+| `migrate` | `migrate-dates` と同じ | 進める | `migrate-dates` と同じ。最新の記録に `sha256` を追加する |
+| `migrate --reviewed` | 変えない | 進める | 変えない。`verified` を追加する。`--meaning-changed` では進める |
 | `set` | 変えない | 進める | `title` か `sources` が変わったときだけ進める |
 | `link` | 変えない | 進める | 変えない。見直しの依頼か `verified` を追加する。`status: draft` の文書では進める |
 | `settle` | 変えない | 進める | 変えない。`verified` を追加する。`--changed` では進める |
 | `review` | 変えない | 進める | 変えない。`verified` を追加する。`--meaning-changed` では進める |
 
-`by` は、`--by` やMCPの `by` で渡したactorです。既定は `adaptrace/<バージョン>` です。`stamp` に文書を指定するとき、`set`、`link`、`settle`、`review` では、`--by` が必須です。`migrate-dates` だけは例外で、`process:git` か、文書に書かれた `generated`、`verified`、`review_requested` の `by` を使います（下の「日時の移行」）。
+`by` は、`--by` やMCPの `by` で渡したactorです。既定は `adaptrace/<バージョン>` です。`stamp` と `migrate` に文書を指定するとき、`set`、`link`、`settle`、`review` では、`--by` が必須です。`migrate-dates` だけは例外で、`process:git` か、文書に書かれた `generated`、`verified`、`review_requested` の `by` を使います（下の「日時の移行」）。
 
 ### 更新漏れの検出
 
@@ -305,7 +307,7 @@ generated: { by: human:alice, at: 2026-12-01T10:00:00+09:00, sha256: { frontmatt
 - `v1` の本文側
   - 先頭のBOMを除き、改行をLFにそろえます。本文の先頭の空行と、末尾の空白と空行を除きます。UTF-8でハッシュを取ります
   - 行末の空白は除きません。Markdownでは、行末の2つの空白が改行の意味を持つためです。Unicodeの正規化もしません
-- `generated` か `verified` を書く機能は、`sha256` も書きます。`new`、`extract --write`、`meeting --write`、`sync`、`supersede`、`stamp`、`set`、`link`、`settle`、`review`、MCPの `propose_document` と `propose_update`、`assess` の更新案です。`link` は、見直しの依頼にも書きます。`migrate-dates` は書きません（上の「日時の移行」）
+- `generated` か `verified` を書く機能は、`sha256` も書きます。`new`、`extract --write`、`meeting --write`、`sync`、`supersede`、`stamp`、`set`、`link`、`settle`、`review`、`migrate`、MCPの `propose_document` と `propose_update`、`assess` の更新案です。`link` は、見直しの依頼にも書きます。`migrate-dates` は書きません（上の「日時の移行」）
 - 記録を書く機能は、記録する日時を同じ決まりで選びます（[ADR-080](../../.adaptrace/decisions/adr-080-record-time.md)）。最新の記録と `modified` のどちらよりも後にします。今の日時がそれ以前なら、その1秒後にします。記録か `modified` に、10分より先の未来の日時がある文書には書きません。その日時を先に手で修正してください。`stamp`、`set`、`link`、`settle`、`review` は使い方の誤りにします。`assess` はその文書の更新案を作らず、`sync` はそのタスクを同期せず、それぞれ理由を示します。`supersede` も、新しい文書と付け替える文書の `modified` より前の日時を書きません（[ADR-081](../../.adaptrace/decisions/adr-081-supersede-record-time.md)）。ただし、`supersede` は、記録と同じ日時を許すなど、下の決まりに従います。確認するのは記録を書く場合だけです。同期済みのタスクなど、書き込みが不要な場合はエラーにしません
 - `supersede` は、新しい文書の `generated` に `sha256` を書くとき、それより新しい記録（`verified` など）か、同じかより新しい見直しの依頼があれば、使い方の誤りにします。その項目が最新のまま残り、書き換える前の内容のハッシュと比べることになるためです。より後の `--at` を指定してください。`--at` を指定しないときは、記録か `modified` の日時か、依頼の1秒後の日時で書きます
 - `supersede` は、依頼の項目に、書き換えた後の内容の `sha256` を書きます。書き換える前の内容が最新の記録と違うとき（記録のない変更があるとき）は、その変更を隠さないよう、`sha256` を書きません。同じ新しい文書についての依頼が、文書の最も新しい項目として残っていれば、その項目の `sha256` を書き換えた後の値にします。これも、書き換える前の内容が最新の記録か依頼のハッシュと同じときだけです。書き換える前の内容が違うとき（記録のない変更があるとき）は、その項目の `sha256` を削除します。削除するとコメントも消えるときは、その文書を安全に変更できない文書として扱います。書き換える前の内容のハッシュが残ると、`review` が書き換えを手の変更とみなすためです
@@ -326,7 +328,7 @@ generated: { by: human:alice, at: 2026-12-01T10:00:00+09:00, sha256: { frontmatt
   - `validate` のエラーがある。依存先の文書がないだけの文書は含めません。`link` で外せるためです
 - 記録のない文書は、規則に合うものとして扱います。新しく書いた文書は、`stamp` で記録します
 - `adaptrace migrate <文書>... --by <actor>` は、`stamp --backfill <文書>...` と同じく、gitで確認できない文書にも、人の確認を根拠にハッシュを追加します（[ADR-079](../../.adaptrace/decisions/adr-079-backfill-named-documents.md)）。日時は書きません
-- `adaptrace migrate <文書>... --reviewed --by <actor>` は、人が文書の全体を見直したことを記録します。見直しの依頼（`review_requested`）をすべて削除し、今の内容を `verified` にハッシュ付きで記録します。`--meaning-changed` を付けると、`generated` に記録します。規則に合う文書と、`validate` のエラーがある文書は断ります。規則に合う文書の見直しは、`review` で記録します。削除した依頼の依存先は、`--ack` に含めたものとして扱います。それ以外の、文書より新しい依存先は、`stamp --verified` と同じく `--ack` が要ります
+- `adaptrace migrate <文書>... --reviewed --by <actor>` は、人が文書の全体を見直したことを記録します。見直しの依頼（`review_requested`）をすべて削除し、今の内容を `verified` にハッシュ付きで記録します。`--meaning-changed` を付けると、`generated` に記録します。規則に合う文書と、`validate` のエラーがある文書は断ります。依存先の文書がないだけの文書は断りません。規則に合う文書の見直しは、`review` で記録します。削除した依頼の依存先は、`--ack` に含めたものとして扱います。それ以外の、文書より新しい依存先は、`stamp --verified` と同じく `--ack` が要ります
 - `adaptrace.yml` の `format` がこのバージョンより新しいときと、`adaptrace.yml` を読めないときは、使い方の誤り（終了コード2）にします
 - 既定では差分を示すだけです。`--write` を付けると、文書と `adaptrace.yml` を書き込みます。`--by` は `modified` の `by` で、既定は `adaptrace/<バージョン>` です。文書を指定するときは必須です
 - `--format json` は、`documents`（文書ごとの `path`、行った処理の `steps`、`written`）、`config`、`notes`（処理しなかった文書と理由）、`stepErrors`（gitの外などで行わなかった処理）、`remaining`（規則に合わない文書の `path`、`reason`、`mechanical`）を返します
@@ -365,7 +367,7 @@ adaptrace stamp --backfill <文書>... --by human:sato                  # 手で
 
 `verified` を書くと、文書は記録の日時まで見直したことになります。`stale` の `older-than-dependency` は、記録の日時より前に変わった依存先について、すべて消えます。そのため、`verified` を書くコマンドは、文書が依存先より古いときは断ります（[ADR-072](../../.adaptrace/decisions/adr-072-link-and-settle.md)）。
 
-- 対象は、`stamp --verified`、`link`（`--reviewed` と、依存関係を外すだけのとき）、`settle`（`--changed` のときも含む）、`review`（`--meaning-changed` のときも含む）、`set` とMCPの `propose_update`（内容を変えるとき）です。`assess` は、`none` と `minor` の判定で `verified` を書く更新案を作らず、その理由を示します
+- 対象は、`stamp --verified`、`link`（`--reviewed` と、依存関係を外すだけのとき）、`settle`（`--changed` のときも含む）、`review`（`--meaning-changed` のときも含む）、`migrate --reviewed`（`--meaning-changed` のときは除く）、`set` とMCPの `propose_update`（内容を変えるとき）です。`assess` は、`none` と `minor` の判定で `verified` を書く更新案を作らず、その理由を示します
 - その操作が扱う依存先は除きます。`link` では追加した依存先と外した依存先です。ただし、`stale` がたどるキー（`depends_on`、`derived_from`、`satisfies`）に残る依存先は除きません。`assess` では、判定した依存先です。また、どのコマンドでも、見直しの依頼の項目に `because` として書かれた文書は除きます。削除する依頼も、残す依頼も含みます。残す依頼は `stale` に示され続け、削除する依頼はその操作で見直したためです
 - 利用者がほかの依存先の変更も確認したときは、`--ack <依存先>` で明示します。MCPでは `ack` です。複数あれば、それぞれ指定します。依存先は、バンドルのルートからのパスです。文書でない値は、使い方の誤りです。確認を行わない操作に指定するのも、使い方の誤りです
 - 日時のない文書は、日時のあるすべての依存先より古いとみなします
@@ -719,7 +721,7 @@ sources:
   - `log.md`（今日の日付の見出し）
   - `adaptrace.yml`（このバージョンのデータ形式の版）
   - `requirements`・`decisions`・`tasks`・`risks`・`meetings`・`communications` の各ディレクトリの `index.md`
-- すでにあるファイルは上書きせず、`exists` と示します。足りないファイルだけを作るので、何度実行しても構いません
+- すでにあるファイルは上書きせず、`exists` と示します。ルートの `index.md` がすでにあり、`adaptrace.yml` がないときは、`adaptrace.yml` を作りません。文書が古い規則のままかもしれないためです。`adaptrace migrate` を案内します。足りないファイルだけを作るので、何度実行しても構いません
 - `--title` で `index.md` の題を指定します。既定は、今のディレクトリの名前です
 - 日付は、実行する環境のタイムゾーンでの今日です
 

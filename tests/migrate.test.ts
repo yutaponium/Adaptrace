@@ -254,3 +254,85 @@ test("a newer or broken adaptrace.yml stops migrate", async () => {
     await rm(r.dir, { recursive: true, force: true });
   }
 });
+
+test("init does not create adaptrace.yml in a bundle that was there", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-init-"));
+  try {
+    await writeFile(join(dir, "index.md"), "# Old\n");
+    const result = await init(dir, { title: "T", today: "2026-12-09" });
+    expect(result.unmigrated).toBe(true);
+    expect(result.created).not.toContain(CONFIG_FILE);
+    expect(readConfig(dir).state).toBe("missing");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("validate's errors come before a record issue", async () => {
+  const r = await repo();
+  try {
+    // No hash, and a dependency that is not a path: validate's error.
+    await r.write("req/a.md", DOC(`${GENERATED}depends_on: 3\n`));
+    const [issue] = formIssues(await loadBundle(r.bundle));
+    expect(issue).toEqual({
+      path: "req/a.md",
+      reason: "validate reports errors in it",
+      mechanical: false,
+    });
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
+test("a document dated from a later commit than a body change gets its hash", async () => {
+  const r = await repo();
+  try {
+    await r.write("req/a.md", DOC("", "one"));
+    r.commit();
+    await r.write("req/a.md", DOC("", "two"));
+    r.commit();
+    const out = await cli(["migrate", r.bundle, "--write"]);
+    expect(out.code).toBe(0);
+    expect(out.out).toContain("req/a.md  dates from git, hash");
+    expect(formIssues(await loadBundle(r.bundle))).toEqual([]);
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
+test("migrate --reviewed reads --ack as the other commands do", async () => {
+  const r = await repo();
+  try {
+    await r.write(
+      "req/a.md",
+      DOC(
+        `${GENERATED}depends_on: /req/c.md\nreview_requested:\n  - { by: adaptrace/supersede, at: 2026-11-01T11:00:00+09:00, because: /req/b.md }\n`,
+      ),
+    );
+    await r.write("req/b.md", DOC(GENERATED));
+    await r.write(
+      "req/c.md",
+      DOC(GENERATED.replaceAll("2026-11-01T10", "2026-11-05T10")),
+    );
+    r.commit();
+    const args = (...ack: string[]) => [
+      "migrate",
+      "req/a.md",
+      "--bundle",
+      r.bundle,
+      "--reviewed",
+      "--by",
+      "human:sato",
+      ...ack.flatMap((a) => ["--ack", a]),
+    ];
+    // c.md is newer: a review of it is said with --ack.
+    expect((await cli(args())).code).toBe(2);
+    expect((await cli(args("req/c"))).code).toBe(0);
+    expect((await cli(args("/req/c.md"))).code).toBe(0);
+    const missing = await cli(args("req/none.md"));
+    expect(missing.code).toBe(2);
+    expect(missing.out).toContain("is not a document");
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});

@@ -17,6 +17,9 @@ export interface InitResult {
   created: string[];
   // Files that already existed and were left as they were.
   skipped: string[];
+  // A bundle that was there without adaptrace.yml: not created, since its
+  // documents may follow older rules (adaptrace migrate creates it).
+  unmigrated: boolean;
 }
 
 function initFiles(
@@ -52,9 +55,14 @@ export async function init(
   root: string,
   options: { title: string; today: string },
 ): Promise<InitResult> {
-  const result: InitResult = { created: [], skipped: [] };
+  const result: InitResult = { created: [], skipped: [], unmigrated: false };
+  const existing = await exists(join(root, "index.md"));
   for (const file of initFiles(options.title, options.today)) {
     const full = join(root, file.path);
+    if (file.path === CONFIG_FILE && existing && !(await exists(full))) {
+      result.unmigrated = true;
+      continue;
+    }
     if (await exists(full)) {
       result.skipped.push(file.path);
       continue;

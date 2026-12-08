@@ -236,12 +236,14 @@ The features that write set the datetimes as follows.
 | `migrate-dates` | Written only when missing | Written when missing, or when older than the `generated` it writes | Written only when missing |
 | `stamp` | Unchanged | Moved | Moved. With `--verified`, unchanged, and an entry is added to `verified` |
 | `stamp --backfill` | Unchanged | Moved | Unchanged. A `sha256` is added to the latest record |
+| `migrate` | As `migrate-dates` | Moved | As `migrate-dates`. A `sha256` is added to the latest record |
+| `migrate --reviewed` | Unchanged | Moved | Unchanged. A `verified` entry is added. Moved with `--meaning-changed` |
 | `set` | Unchanged | Moved | Moved only when `title` or `sources` changes |
 | `link` | Unchanged | Moved | Unchanged. A review request or `verified` is added. Moved for a `status: draft` document |
 | `settle` | Unchanged | Moved | Unchanged. `verified` is added. Moved with `--changed` |
 | `review` | Unchanged | Moved | Unchanged. `verified` is added. Moved with `--meaning-changed` |
 
-`by` is the actor given with `--by` or the MCP `by`. The default is `adaptrace/<version>`. `stamp` with documents, `set`, `link`, `settle` and `review` need `--by`. The only exception is `migrate-dates`, which uses `process:git` or the `by` of `generated`, `verified` or `review_requested` written in the document ("Migrating dates" below).
+`by` is the actor given with `--by` or the MCP `by`. The default is `adaptrace/<version>`. `stamp` and `migrate` with documents, `set`, `link`, `settle` and `review` need `--by`. The only exception is `migrate-dates`, which uses `process:git` or the `by` of `generated`, `verified` or `review_requested` written in the document ("Migrating dates" below).
 
 ### Detecting missed updates
 
@@ -300,7 +302,7 @@ generated: { by: human:alice, at: 2026-12-01T10:00:00+09:00, sha256: { frontmatt
 - The body side of `v1`
   - A leading BOM is removed and line ends become LF. Blank lines before the body and whitespace and blank lines at its end are removed. It is hashed in UTF-8
   - Spaces at the end of a line are kept: in Markdown, two of them are a line break. No Unicode normalization is applied
-- The features that write `generated` or `verified` write `sha256` too: `new`, `extract --write`, `meeting --write`, `sync`, `supersede`, `stamp`, `set`, `link`, `settle`, `review`, MCP `propose_document` and `propose_update`, and the update proposals of `assess`. `link` writes it in review requests too. `migrate-dates` does not ("Migrating dates" above)
+- The features that write `generated` or `verified` write `sha256` too: `new`, `extract --write`, `meeting --write`, `sync`, `supersede`, `stamp`, `set`, `link`, `settle`, `review`, `migrate`, MCP `propose_document` and `propose_update`, and the update proposals of `assess`. `link` writes it in review requests too. `migrate-dates` does not ("Migrating dates" above)
 - The features that write a record choose its time by one rule ([ADR-080](../../.adaptrace/decisions/adr-080-record-time.md)): after both the latest record and `modified`, one second after them when the current time is not later. A document whose record or `modified` is more than 10 minutes in the future is not written: fix that date by hand first. `stamp`, `set`, `link`, `settle` and `review` take it as a usage error; `assess` makes no proposal for it and `sync` does not sync that task, each saying why. `supersede` also writes no time before the `modified` of the new document and of the documents it rewrites ([ADR-081](../../.adaptrace/decisions/adr-081-supersede-record-time.md)), but follows the rules below, such as allowing the same instant as a record. This is checked only when a record would be written: a task already in sync, for one, is no error
 - When `supersede` writes a `sha256` in the new document's `generated` and the document has a later record (`verified` and so on), or a review request at the same time or later, it is a usage error: that entry would stay the latest, with the hash of the content before. Give a later `--at`. Without `--at`, it writes at the time of the record or `modified`, or one second after the request
 - `supersede` writes the `sha256` of the content after the rewrite in the request's entry. When the content before it differs from the latest record (a change without a record), it writes no `sha256`, so as not to hide that change. When a request for the same new document is still the document's newest entry, its `sha256` becomes the value after the rewrite, again only when the content before it matches the hash of the latest record or of a request. When the content before it differs (a change without a record), its `sha256` is removed: a hash of the content before would make `review` read the rewrite as a change by hand. When removing it would remove a comment, the document is treated as one that cannot be changed safely
@@ -321,7 +323,7 @@ Brings a bundle to the data format of this version ([ADR-082](../../.adaptrace/d
   - `validate` reports errors. A document whose only error is a dependency whose document is gone is not listed, because `link` can remove it
 - A document without a record follows the rules. A new document is recorded with `stamp`
 - `adaptrace migrate <document>... --by <actor>` adds the hash on the person's word, also to documents git cannot check, as `stamp --backfill <document>...` does ([ADR-079](../../.adaptrace/decisions/adr-079-backfill-named-documents.md)). It writes no dates
-- `adaptrace migrate <document>... --reviewed --by <actor>` records that the person reviewed the whole document. It removes every review request (`review_requested`) and records the content in `verified` with its hash. With `--meaning-changed`, it records it in `generated`. A document that follows the rules, and one with `validate` errors, are refused. A review of a document that follows the rules is recorded with `review`. The dependencies of the removed requests count as given with `--ack`. Other dependencies newer than the document need `--ack`, as with `stamp --verified`
+- `adaptrace migrate <document>... --reviewed --by <actor>` records that the person reviewed the whole document. It removes every review request (`review_requested`) and records the content in `verified` with its hash. With `--meaning-changed`, it records it in `generated`. A document that follows the rules, and one with `validate` errors, are refused. A document whose only error is a dependency whose document is gone is not refused. A review of a document that follows the rules is recorded with `review`. The dependencies of the removed requests count as given with `--ack`. Other dependencies newer than the document need `--ack`, as with `stamp --verified`
 - When `format` in `adaptrace.yml` is newer than this version, or `adaptrace.yml` cannot be read, it is a usage error (exit code 2)
 - By default it only shows the diff. With `--write`, it writes the documents and `adaptrace.yml`. `--by` is the `by` of `modified`, `adaptrace/<version>` by default. It is required with documents
 - `--format json` returns `documents` (per document: `path`, the steps done in `steps`, and `written`), `config`, `notes` (documents left as they are, with the reason), `stepErrors` (steps not run, such as outside git) and `remaining` (documents that do not follow the rules: `path`, `reason` and `mechanical`)
@@ -360,7 +362,7 @@ adaptrace stamp --backfill <document>... --by human:sato             # add the h
 
 Writing `verified` counts the document as reviewed up to the time of the record. Every `older-than-dependency` in `stale` for a dependency changed before that time goes away. So the commands that write `verified` refuse when the document is older than a dependency ([ADR-072](../../.adaptrace/decisions/adr-072-link-and-settle.md)).
 
-- They are `stamp --verified`, `link` (with `--reviewed`, and when it only removes dependencies), `settle` (with `--changed` too), `review` (with `--meaning-changed` too), `set` and the MCP `propose_update` (when they change the content). For a `none` or `minor` judgment, `assess` makes no update proposal that writes `verified`, and says why
+- They are `stamp --verified`, `link` (with `--reviewed`, and when it only removes dependencies), `settle` (with `--changed` too), `review` (with `--meaning-changed` too), `migrate --reviewed` (not with `--meaning-changed`), `set` and the MCP `propose_update` (when they change the content). For a `none` or `minor` judgment, `assess` makes no update proposal that writes `verified`, and says why
 - The dependencies the operation deals with are left out: for `link`, the dependencies added and removed, but not one still named under a key `stale` follows (`depends_on`, `derived_from`, `satisfies`); for `assess`, the dependency judged; and, for every command, the `because` documents of the review requests the document has, removed or kept: a kept request keeps the document listed by `stale`, and a removed one is what the operation reviewed
 - When the user also checked the change of another dependency, name it with `--ack <dependency>`; in MCP, `ack`. Give each one. A dependency is a path from the bundle root. A value that is not a document is a usage error, and so is giving it to an operation that makes no check
 - A document with no date counts as older than every dependency that has one
@@ -714,7 +716,7 @@ Creates a new bundle ([ADR-014](../../.adaptrace/decisions/adr-014-init.md)). Th
   - `log.md` (a heading with today's date)
   - `adaptrace.yml` (the data format version of this release)
   - `index.md` in each of the `requirements`, `decisions`, `tasks`, `risks`, `meetings` and `communications` directories
-- Existing files are not overwritten and are shown as `exists`. Only missing files are created, so it is safe to run any number of times
+- Existing files are not overwritten and are shown as `exists`. Only missing files are created, so it is safe to run any number of times. When the root `index.md` is there already and `adaptrace.yml` is not, `adaptrace.yml` is not created, because the documents may follow older rules. It points to `adaptrace migrate`
 - `--title` sets the title of `index.md`. The default is the name of the current directory
 - The date is today in the time zone of the environment
 

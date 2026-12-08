@@ -823,7 +823,7 @@ test("supersede --at writes that time in the new document, the same in the previ
   const other = capture();
   expect(await run(["list", "--bundle", dir, "--at", at])).toBe(2);
   expect(other.err()).toContain(
-    "--at is only for supersede, stamp, set, link, settle, review and migrate",
+    "--at is only for migrate, supersede, stamp, set, link, settle and review",
   );
 });
 

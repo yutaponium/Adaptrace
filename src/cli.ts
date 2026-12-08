@@ -39,6 +39,7 @@ import { USAGE } from "./cli/usage";
 const COMMANDS: readonly Command[] = [
   initCommand,
   validateCommand,
+  migrateCommand,
   migrateDatesCommand,
   graphCommand,
   impactCommand,
@@ -61,7 +62,6 @@ const COMMANDS: readonly Command[] = [
   linkCommand,
   settleCommand,
   reviewCommand,
-  migrateCommand,
   mcpCommand,
 ];
 

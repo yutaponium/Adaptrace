@@ -117,16 +117,18 @@ export function formIssues(
   const issues: FormIssue[] = [];
   for (const concept of bundle.concepts.values()) {
     if (wanted !== null && !wanted.has(concept.path)) continue;
-    const issue = recordIssue(concept);
-    if (issue !== null) {
-      issues.push(issue);
-    } else if (errors.has(concept.path)) {
+    // validate's errors first: they are fixed by hand before anything
+    // else, and a record issue would hide them.
+    if (errors.has(concept.path)) {
       issues.push({
         path: concept.path,
         reason: "validate reports errors in it",
         mechanical: false,
       });
+      continue;
     }
+    const issue = recordIssue(concept);
+    if (issue !== null) issues.push(issue);
   }
   return issues;
 }

@@ -41,8 +41,20 @@ export function readConfig(root: string): BundleConfig {
 }
 
 export function parseConfig(text: string): BundleConfig {
-  // The YAML is read as a frontmatter is, without another dependency.
-  const parsed = parseDocument(`---\n${text.replace(/\n?$/, "\n")}---\n`);
+  // The YAML is read as a frontmatter is, without another dependency. A
+  // document start (---) and end (...) marker, as YAML linters add, go.
+  const yaml = text
+    .replace(/^\uFEFF/, "")
+    .replace(/^---[ \t]*(\r?\n|$)/, "")
+    .replace(/(^|\n)\.\.\.[ \t]*\s*$/, "$1");
+  // Another document marker would end the mapping early: one document only.
+  if (/^(---|\.\.\.)[ \t]*$/m.test(yaml)) {
+    return {
+      state: "invalid",
+      message: `${CONFIG_FILE} has more than one YAML document`,
+    };
+  }
+  const parsed = parseDocument(`---\n${yaml.replace(/\n?$/, "\n")}---\n`);
   if (!parsed.ok || parsed.frontmatter === null) {
     return {
       state: "invalid",
