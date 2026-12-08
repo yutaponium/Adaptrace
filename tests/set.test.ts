@@ -468,3 +468,36 @@ test("set matches a source written as plain text", async () => {
   expect(r.out).toContain("+  - title: Other");
   expect(r.out).not.toContain("-  - Plain");
 });
+
+test("set keeps a source without a title, and reads TRUE for a boolean", async () => {
+  const dir = await bundle();
+  const p = join(dir, TASK);
+  await writeFile(
+    p,
+    (await readFile(p, "utf8")).replace(
+      /^generated:/m,
+      "urgent: false\nsources:\n  - { url: https://example.com/spec }\n  - { title: RFP }\ngenerated:",
+    ),
+  );
+  expect(
+    (await cli(dir, ["stamp", TASK, "--by", "human:sato", "--write"])).code,
+  ).toBe(0);
+  const r = await set(
+    dir,
+    "--set",
+    "sources=RFP",
+    "--set",
+    "sources=Memo",
+    "--set",
+    "urgent=TRUE",
+    "--write",
+  );
+  expect(r.err).toBe("");
+  const after = await fm(dir);
+  expect(after.sources).toEqual([
+    { title: "RFP" },
+    { title: "Memo" },
+    { url: "https://example.com/spec" },
+  ]);
+  expect(after.urgent).toBe(true);
+});

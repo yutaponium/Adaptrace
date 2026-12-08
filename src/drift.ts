@@ -457,14 +457,17 @@ export function hashDrift(
 // edited by hand is recorded.
 // Without a hash (`hashed` false), only stamp records it: set and review
 // need a hash in the record to tell what changed.
+// `committed`: the change is in a commit, so undoing it by hand is one
+// more change without a record.
 function recordAdvice(
   frontmatter: boolean,
   body: boolean,
   hashed = true,
+  committed = false,
 ): string {
   if (!hashed) {
     return frontmatter
-      ? "record it with adaptrace stamp (generated); set (for title or sources) and review need a hash in the record first, and undoing the change by hand would be one more change without a record"
+      ? `record it with adaptrace stamp (generated); set (for title or sources) and review need a hash in the record first${committed ? ", and undoing the change by hand would be one more change without a record" : ", or undo the change before committing it"}`
       : "record it with adaptrace stamp (--verified when it was only wording)";
   }
   const advice: string[] = [];
@@ -656,6 +659,7 @@ function gitDriftIssues(
           what.some((w) => w !== "body"),
           what.includes("body"),
           false,
+          where.startsWith("commit"),
         )}`,
       });
     }

@@ -110,6 +110,19 @@ export function planSet(
         return i === -1 ? n : old.splice(i, 1)[0];
       }),
     };
+    // A source without a title (a url or a resource alone) cannot be
+    // named: it stays, after the ones given.
+    const untitled = old.filter(
+      (o) =>
+        o !== null &&
+        typeof o === "object" &&
+        typeof (o as Record<string, unknown>).title !== "string" &&
+        typeof (o as Record<string, unknown>).title !== "number",
+    );
+    set = {
+      ...set,
+      sources: [...(set.sources as unknown[]), ...untitled],
+    };
   }
   // The hash of the file at its last review goes with the file it was of:
   // resource removed, or naming another file (as propose_update does).
@@ -128,13 +141,14 @@ export function planSet(
     Object.entries(set).map(([k, v]) => {
       const old = Object.hasOwn(fm, k) ? fm[k] : undefined;
       if (typeof v !== "string") return [k, v];
-      if (typeof old === "number" && /^-?\d+(\.\d+)?$/.test(v)) {
-        return [k, Number(v)];
+      if (typeof old !== "number" && typeof old !== "boolean") return [k, v];
+      let read: unknown;
+      try {
+        read = Bun.YAML.parse(v);
+      } catch {
+        return [k, v];
       }
-      if (typeof old === "boolean" && (v === "true" || v === "false")) {
-        return [k, v === "true"];
-      }
-      return [k, v];
+      return [k, typeof read === typeof old ? read : v];
     }),
   );
   // A key given the value it has is no change (a number given as text
