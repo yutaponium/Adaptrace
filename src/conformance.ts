@@ -24,7 +24,13 @@ function recordIssue(concept: Concept): FormIssue | null {
   const path = concept.path;
   // A later version's hash first, anywhere: nothing here may record over
   // it, whatever else the document has.
-  const listed = Array.isArray(fm.review_requested) ? fm.review_requested : [];
+  // A single request written by hand as a mapping counts as one entry.
+  const r = fm.review_requested;
+  const listed = Array.isArray(r)
+    ? r
+    : r !== null && typeof r === "object"
+      ? [r]
+      : [];
   for (const entry of [...latestRecords(fm), ...listed]) {
     if (recordHash(entry).kind === "unknown-method") {
       return {

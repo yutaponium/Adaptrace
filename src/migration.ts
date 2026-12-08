@@ -341,26 +341,29 @@ export function planMigrate(
       }
     } else {
       merge(changes, backfill.changes, "hash");
+      // A document the dates step noted keeps that one note.
+      const dated = new Set(notes.map((n) => n.path));
       notes.push(
         ...backfill.skipped
           .filter(
             (s) =>
-              named !== undefined ||
-              s.reason !== "its latest record has a hash already",
+              (named !== undefined ||
+                s.reason !== "its latest record has a hash already") &&
+              !dated.has(s.path),
           )
           .map((s) => ({ path: s.path, reason: asMigrate(s.reason) })),
       );
     }
   }
   const after = current();
-  // A document a step left with its reason: that reason, not the form's.
   // A document a step left: the issue stays, and why the step left it
   // goes beside it. A step that tried and could not is no mechanical fix.
-  const noted = new Map(
-    notes
-      .filter((n) => n.reason !== "its latest record has a hash already")
-      .map((n) => [n.path, n.reason]),
-  );
+  // The first step's note is kept: the dates step tells what to do first.
+  const noted = new Map<string, string>();
+  for (const n of notes) {
+    if (n.reason === "its latest record has a hash already") continue;
+    if (!noted.has(n.path)) noted.set(n.path, n.reason);
+  }
   const remaining = formIssues(
     after,
     named === undefined ? undefined : [...new Set(named)],

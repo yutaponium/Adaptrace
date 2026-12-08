@@ -1,7 +1,8 @@
-import { existsSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import pkg from "../../../package.json";
 import { CONFIG_FILE } from "../../config";
+import { parseDocument } from "../../frontmatter";
 import { findConcept } from "../../impact";
 import { ackedDocuments } from "../../link";
 import { type MigratePlan, planMigrate } from "../../migration";
@@ -19,6 +20,17 @@ import {
   UsageError,
   writeChanges,
 } from "../shared";
+
+// A bundle root by OKF: its index.md declares okf_version (§8). Other
+// sites with an index.md, such as docs, are not bundles.
+function okfRoot(dir: string): boolean {
+  try {
+    const parsed = parseDocument(readFileSync(join(dir, "index.md"), "utf8"));
+    return parsed.ok && parsed.frontmatter?.okf_version !== undefined;
+  } catch {
+    return false;
+  }
+}
 
 export async function runMigrate({
   dir,
@@ -62,10 +74,7 @@ export async function runMigrate({
   if (values.write) {
     const given = resolve(asBundle ? dir : (bundleDir ?? DEFAULT_BUNDLE));
     for (let up = dirname(given); ; up = dirname(up)) {
-      if (
-        existsSync(join(up, CONFIG_FILE)) ||
-        (existsSync(join(up, "index.md")) && existsSync(join(up, "log.md")))
-      ) {
+      if (existsSync(join(up, CONFIG_FILE)) || okfRoot(up)) {
         throw new UsageError(
           `'${asBundle ? dir : (bundleDir ?? DEFAULT_BUNDLE)}' is inside the bundle at ${up}; give the bundle's root`,
         );

@@ -656,3 +656,43 @@ test("migrate --write refuses a bundle given inside another, at any depth", asyn
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("a later version's hash in a single request is not recorded over", async () => {
+  const r = await repo();
+  try {
+    await r.write(
+      "req/a.md",
+      DOC(
+        `${GENERATED}review_requested: { by: x, at: 2026-11-01T11:00:00+09:00, because: /req/a.md, sha256: { frontmatter: "v2:aa", body: "v2:bb" } }\n`,
+      ),
+    );
+    r.commit();
+    const out = await cli([
+      "migrate",
+      "req/a.md",
+      "--bundle",
+      r.bundle,
+      "--reviewed",
+      "--by",
+      "human:x",
+    ]);
+    expect(out.code).toBe(2);
+    expect(out.out).toContain("update Adaptrace");
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
+test("migrate --write runs in a bundle under a docs site with index.md and log.md", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-site-"));
+  try {
+    await writeFile(join(dir, "index.md"), "# Site\n");
+    await writeFile(join(dir, "log.md"), "# Log\n");
+    await mkdir(join(dir, "b"));
+    await init(join(dir, "b"), { title: "T", today: "2026-12-09" });
+    const out = await cli(["migrate", join(dir, "b"), "--write"]);
+    expect(out.out).not.toContain("inside the bundle");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
