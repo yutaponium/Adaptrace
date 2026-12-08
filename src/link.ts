@@ -623,14 +623,10 @@ function planReviewed(
   if (partial !== null) return { error: partial };
   // review records a content changed by hand without a change of meaning
   // with verified (the person says so); settle asks for stamp first.
-  // Without a hash in the latest record, such a change cannot be told
-  // (v3.0.0). Requests without a hash are settled all at once, as a review
-  // of the whole document (partialSettle above), with a hashed record.
-  if (
-    settle &&
-    !options.changed &&
-    !latestRecords(doc.frontmatter).every((e) => recordHash(e).kind === "hash")
-  ) {
+  // Without a hash to tell it, such a change cannot be told (v3.0.0), in
+  // the latest record or in a request: the content is recorded first with
+  // stamp (--verified for a wording fix), as review asks too.
+  if (settle && !options.changed) {
     const unchecked = uncheckedError(
       doc,
       "run settle again (or give --changed when the review changed the meaning)",

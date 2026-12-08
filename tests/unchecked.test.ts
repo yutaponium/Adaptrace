@@ -141,7 +141,7 @@ test("supersede refuses a new document whose latest record has no hash", async (
   expect((await cli(args)).code).toBe(0);
 });
 
-test("validate reports a document with a hashed record but a request without a hash, and settle is advised", async () => {
+test("validate reports a document with a hashed record but a request without a hash, and stamp then settle is advised", async () => {
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-unchecked-"));
   dirs.push(dir);
   const p = join(dir, "a.md");
@@ -182,19 +182,55 @@ test("validate reports a document with a hashed record but a request without a h
   expect(link.err).toContain("settle");
   // The help text after the error names stamp --backfill too.
   expect(link.err.split("\n")[0]).not.toContain("stamp --backfill");
-  // Settling every request at once is a review of the whole document; the
-  // record has a hash, so settle takes it without --changed.
-  const settle = await cli([
-    "settle",
-    "a.md",
-    "--by",
-    "human:sato",
-    "--bundle",
-    dir,
-    "--write",
-  ]);
-  expect(settle.code).toBe(0);
+  // settle without --changed cannot tell the change either; recorded with
+  // stamp --verified first, the requests are settled.
+  const settle = async () =>
+    await cli([
+      "settle",
+      "a.md",
+      "--by",
+      "human:sato",
+      "--bundle",
+      dir,
+      "--write",
+    ]);
+  const refused = await settle();
+  expect(refused.code).toBe(2);
+  expect(refused.err).toContain(UNCHECKED);
+  expect(refused.err).toContain(
+    "adaptrace stamp (--verified for a wording fix)",
+  );
+  expect(
+    (
+      await cli([
+        "stamp",
+        "a.md",
+        "--verified",
+        "--by",
+        "human:sato",
+        "--bundle",
+        dir,
+        "--write",
+      ])
+    ).code,
+  ).toBe(0);
+  expect((await settle()).code).toBe(0);
   expect((await cli(["validate", dir, "--strict"])).out).not.toContain(
     "a.md:1",
   );
+});
+
+test("a record whose sha256 uses an unknown method is not checked, and fails --strict", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-unchecked-"));
+  dirs.push(dir);
+  const v2 = `"v2:${"0".repeat(64)}"`;
+  await writeFile(
+    join(dir, "a.md"),
+    `---\ntype: Note\ntitle: A\ncreated: { by: human:sato, at: 2026-11-05T10:00:00+09:00 }\nmodified: { by: human:sato, at: 2026-11-05T10:00:00+09:00 }\ngenerated: { by: human:sato, at: 2026-11-05T10:00:00+09:00, sha256: { frontmatter: ${v2}, body: ${v2} } }\n---\n\n# A\n`,
+  );
+  const r = await cli(["validate", dir, "--strict"]);
+  expect(r.out).toContain("[unknown-hash-method]");
+  expect(r.out).toContain("[missing-content-hash]");
+  expect(r.out).toContain("update Adaptrace");
+  expect(r.code).toBe(1);
 });

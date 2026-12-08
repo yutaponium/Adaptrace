@@ -124,8 +124,8 @@ Adaptraceのバンドルは、[OKF 0.2](https://github.com/GoogleCloudPlatform/k
 | warning | `stale-generated` | 内容（本文、`title`、依存関係のキー、`sources`）を変えたのに、`generated` も `verified` も変えていない（下の「更新漏れの検出」）。CLIとMCPの `validate` だけが調べる。最新の記録の `sha256` で調べる。`sha256` がない文書は調べない（`missing-content-hash`） |
 | warning | `missing-recommended` | 型の推奨キーがない（下の「推奨キー」）。`--strict` のときだけ調べる |
 | warning | `invalid-content-hash` | `generated`、`verified`、`review_requested` の項目の `sha256` が、`frontmatter` と `body` の2つのキーを持つマッピングでない。または、`v1:` の値が小文字の16進数64桁でない。どの値も方式名（`v2:` など）で始まらない場合も含む（下の「内容のハッシュ」） |
-| warning | `unknown-hash-method` | 記録の `sha256` が、このバージョンが知らない方式（`v2:` など）。その記録では調べない。`--strict` でも終了コードを変えない |
-| warning | `missing-content-hash` | 最新の記録（`generated` と `verified` の項目のうち、`at` が最も新しいもの）に `sha256` がない。または、内容が記録と一致せず、ハッシュのない見直しの依頼か、ハッシュのない同じ日時の記録があるので、記録のない変更かを判定できない。この文書は、記録のない変更を調べない（`stale-generated` を示さない）。`adaptrace stamp --backfill` で追加できる。v2.xまでは `--strict` のときだけ示し、gitで調べていた |
+| warning | `unknown-hash-method` | 記録の `sha256` が、このバージョンが知らない方式（`v2:` など）。その記録では調べない。`--strict` でも終了コードを変えない。最新の記録で調べられない文書は、`missing-content-hash` でも示す |
+| warning | `missing-content-hash` | 最新の記録（`generated` と `verified` の項目のうち、`at` が最も新しいもの）に `sha256` がない。または、内容が記録と一致せず、ハッシュのない見直しの依頼か、ハッシュのない同じ日時の記録があるので、記録のない変更かを判定できない。記録の `sha256` が知らない方式の場合も示す（`unknown-hash-method` と重ねて示す）。この文書は、記録のない変更を調べない（`stale-generated` を示さない）。`adaptrace stamp --backfill` で追加できる。v2.xまでは `--strict` のときだけ示し、gitで調べていた |
 
 ### キーの書き間違い
 
@@ -424,7 +424,7 @@ adaptrace settle tasks/sender.md --changed --by human:sato                      
   - `--because` の文書についての依頼がない
   - 削除する項目に、`stale` が読めない項目がある（`by` がない、`at` にUTCオフセットがないなど）。依頼として示されていないので、黙って消さないためです。先に手で修正します
   - `--changed` がなく、依頼の後に内容が変わっている文書（`stale-generated`）。見直しで本文の意味が変わったなら、`--changed` を付けます。言い回しだけなら、先に `stamp --verified` で記録します
-  - `--changed` がなく、最新の記録にハッシュがない文書。記録のない変更があるかを判定できないためです。先に `stamp --backfill` か `stamp` でハッシュを書くか、見直しで本文の意味が変わったなら `--changed` を付けます。v2.xまでは、gitで調べていました。ハッシュのない依頼だけなら、断りません。すべての依頼をまとめて済ませる、文書全体の見直しとして扱います（次の項目）
+  - `--changed` がなく、ハッシュで記録のない変更を判定できない文書。最新の記録か見直しの依頼にハッシュがなく、内容がハッシュのある記録と一致しない場合です。`review` と同じく、断ります。言い回しの修正なら、先に `stamp --verified` で記録してから `settle` を実行します。最新の記録にハッシュがないだけなら、`stamp --backfill` も使えます。見直しで本文の意味が変わったなら、`--changed` を付けます。v2.xまでは、gitで調べていました
   - ハッシュのない依頼（読めるもの）がある文書で、`--because` で一部の依頼だけを済ませる場合。ハッシュのない依頼の横で何が変わったかは、ハッシュで判定できません。そのため、すべての依頼をまとめて済ませ、文書全体の見直しとして扱います。`--changed` を付けるかは、見直す人が判断します
   - `--changed` で、内容が最新の記録か、どれかの依頼のハッシュと同じ文書。依頼の後に何も変えていないためです
 - 既定では差分を示すだけです。`--write` を付けると書き込みます。`--at` の決まりは `stamp` と同じです

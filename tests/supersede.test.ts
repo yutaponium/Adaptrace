@@ -1097,7 +1097,9 @@ test("supersede at the same instant refuses a new document whose body changed by
     ]),
   ).toBe(2);
   expect(io.err()).toContain("decisions/sns.md: the content (body) changed");
-  expect(io.err()).toContain("stale-generated; writing over it would mix");
+  expect(io.err()).toContain(
+    "then run again (moving its generated would hide it)",
+  );
   mock.restore();
   expect(await readFile(path, "utf8")).toBe(before);
 });

@@ -611,10 +611,8 @@ function uncheckedAdvice(fm: Frontmatter): string {
     requests !== null &&
     (!Array.isArray(requests) ||
       requests.some((e) => recordHash(e).kind !== "hash"));
-  if (latest.every((e) => recordHash(e).kind === "hash")) {
-    // Only a request lacks one: settling every request at once records a
-    // review of the whole document.
-    return "review it and settle every request with adaptrace settle (--changed when the meaning changed; for a wording fix, record it with adaptrace stamp --verified first)";
+  if (latest.some((e) => recordHash(e).kind === "unknown-method")) {
+    return "update Adaptrace, or record it with adaptrace stamp";
   }
   if (
     !unhashedRequest &&
@@ -622,8 +620,11 @@ function uncheckedAdvice(fm: Frontmatter): string {
   ) {
     return "adaptrace stamp --backfill adds the hash when git shows no missed update; otherwise record it with adaptrace stamp";
   }
-  return latest.some((e) => typeof e !== "object")
-    ? "record it with adaptrace stamp, which writes generated with the hash"
+  if (latest.some((e) => typeof e !== "object")) {
+    return "record it with adaptrace stamp, which writes generated with the hash";
+  }
+  return unhashedRequest
+    ? "review it, record it with adaptrace stamp (--verified for a wording fix), then settle its requests with adaptrace settle"
     : "record it with adaptrace stamp (--verified for a wording fix)";
 }
 
@@ -637,22 +638,20 @@ export function missingHashIssues(bundle: Bundle): Issue[] {
       const latest = latestRecords(c.frontmatter);
       return (
         latest.length > 0 &&
-        // Left to unknown-hash-method and invalid-content-hash.
-        !latest.some((e) => {
-          const kind = recordHash(e).kind;
-          return kind === "invalid";
-        }) &&
-        !latest.every((e) => recordHash(e).kind === "unknown-method") &&
+        // Left to invalid-content-hash, which tells how to fix it.
+        !latest.some((e) => recordHash(e).kind === "invalid") &&
         hashDrift(c) === null
       );
     })
     .map((c) => {
       const latest = latestRecords(c.frontmatter);
-      const what = latest.some((e) => typeof e !== "object")
-        ? "the latest record is the legacy timestamp, with no sha256"
-        : latest.every((e) => recordHash(e).kind === "none")
-          ? "the latest record (generated or verified) has no sha256"
-          : "a review request or a latest record has no sha256 this version reads, and the content differs from the ones that have one";
+      const what = latest.some((e) => recordHash(e).kind === "unknown-method")
+        ? "the latest record has a sha256 of a method this version does not know"
+        : latest.some((e) => typeof e !== "object")
+          ? "the latest record is the legacy timestamp, with no sha256"
+          : latest.every((e) => recordHash(e).kind === "none")
+            ? "the latest record (generated or verified) has no sha256"
+            : "a review request or a latest record has no sha256 this version reads, and the content differs from the ones that have one";
       return {
         severity: "warning" as const,
         code: "missing-content-hash",

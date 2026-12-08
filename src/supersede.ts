@@ -762,7 +762,9 @@ export function planSupersede(
       );
       if (drift !== undefined) {
         return {
-          error: `${newPath}: ${drift.message}, then run again (stale-generated; ${sameInstant ? "writing over it would mix the keys supersede writes into that change" : "moving its generated would hide it"})`,
+          // The skills match this text (at the same instant too, where the
+          // keys written here would mix into that change).
+          error: `${newPath}: ${drift.message}, then run again (moving its generated would hide it)`,
         };
       }
       changes.unshift({
