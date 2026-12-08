@@ -142,7 +142,7 @@ Options:
   --set <key=value>   new: a frontmatter key; a key given more than once becomes a list;
                       key=null records that there is none (no basis: derived_from=null);
                       sources=<value> adds a source with that title (a file to
-                      track is a resource, written by hand)
+                      track is resource=<path>)
                       set: a key to write, read as for new, but sources=<value> replaces
                       the list, keeping a source there with the same title as it is;
                       can be given more than once

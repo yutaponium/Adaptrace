@@ -83,7 +83,7 @@ Link in the body to documents you only want people to read as related material. 
 
 Suppose a customer says, "We want to receive codes by SMS as well." This is where Adaptrace helps most.
 
-The documents in this example have `generated` written by hand. Documents written by hand or moved in have no content hash (`sha256`) in their records, and `link`, `review` and `set` refuse them as they are. After committing them to git, run `adaptrace stamp --backfill --write` once to add the hashes.
+The documents in this example have `generated` written by hand. Documents written by hand or moved in have no content hash (`sha256`) in their records, and as they are, `review`, `link` without `--reviewed`, and `set` when it changes `title` or `sources` refuse them. After committing them to git, run `adaptrace stamp --backfill --write` once to add the hashes.
 
 ### 1. Register the change request
 
