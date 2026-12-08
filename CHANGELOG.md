@@ -26,6 +26,12 @@
 
 ### Changed
 
+- skill `adaptrace-adopt` の手順の不足を補った
+  - 取り込みの後の確認を `validate --strict` にした。型ごとの推奨キーを差分に含める
+  - Decisionにも、元の文書に判断の状態があれば `state` を書く。要件を実現する判断は、`satisfies` に加えて、根拠として同じ要件を `derived_from` でも指す
+  - 新しい型のディレクトリ名と、`index.md` の見出しの決め方を追加した
+  - `resource_sha256` を手で書く場合と、取り込みのために本文を変える場合の扱いを追加した
+  - `git add` の対象を決めた。Backlog.mdで運用しているときは、`sync` で書き出すかを提案する
 - MCPの `propose_update`（互換性のない変更）：`adaptrace set` と同じ処理で案を作るようにした（ADR-076、ADR-078）。`set` と違い、`body` で本文も置き換えられる
   - `review` と `resources` を削除した。見直しの記録は `propose_review`（ファイルのハッシュは `files: true`）で行う。`false` 以外の値を渡すと、無視せずに断る
   - 依存関係のキーは断る。`propose_link` か `propose_supersede` を使う
