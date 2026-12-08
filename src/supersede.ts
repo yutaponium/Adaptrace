@@ -53,17 +53,22 @@ function rehashRequest(
   text: string,
   path: string,
   match: (entry: unknown) => boolean,
+  // The content changed before without a record: the request goes without
+  // a hash, which would hide that change (git checks it, as before).
+  unhash = false,
 ): string | null {
   const parsed = parseDocument(text);
   if (!parsed.ok || parsed.frontmatter === null) return null;
   const list = parsed.frontmatter.review_requested;
   if (!Array.isArray(list)) return null;
-  const sha256 = documentHash(text, path);
-  if (sha256 === null) return null;
+  const sha256 = unhash ? null : documentHash(text, path);
+  if (!unhash && sha256 === null) return null;
   const out = edit(text, {
-    review_requested: list.map((e) =>
-      match(e) ? { ...(e as Record<string, unknown>), sha256 } : e,
-    ),
+    review_requested: list.map((e) => {
+      if (!match(e)) return e;
+      const { sha256: _old, ...rest } = e as Record<string, unknown>;
+      return sha256 === null ? rest : { ...rest, sha256 };
+    }),
   });
   // Not when it would remove a comment.
   return out !== null && comments(out) >= comments(text) ? out : null;
@@ -271,18 +276,72 @@ export function planSupersede(
   }
   // Nor before a verified a little ahead (another writer moved it there):
   // its time, as for generated above.
+  // Its review requests count too: the hashed generated must be its
+  // newest entry, which review compares the content with.
+  // A record may share the instant (any of the newest entries matching
+  // counts); a request may not, as its hash is of the content before.
+  // Only full datetimes with an offset are read, as stale reads dates.
+  const atOf = (e: unknown): string | null => {
+    const v =
+      e !== null && typeof e === "object"
+        ? (e as Record<string, unknown>).at
+        : e;
+    return typeof v === "string" && DATETIME.test(v) ? v : null;
+  };
+  // Ahead of the clock by more than this (less a second, so that a time
+  // moved past it stays within the limit): fixed by hand.
+  const tooFarAhead = (t: number) => t >= Date.now() + CLOCK_AHEAD_MS - 1000;
+  const newTimes = [
+    ...latestRecords(newDoc.frontmatter).map((e) => ({
+      v: atOf(e),
+      request: false,
+    })),
+    ...(Array.isArray(newDoc.frontmatter.review_requested)
+      ? newDoc.frontmatter.review_requested
+      : []
+    ).map((e) => ({ v: atOf(e), request: true })),
+  ].flatMap(({ v, request }) =>
+    v === null ? [] : [{ v, t: new Date(v).getTime(), request }],
+  );
+  const pastNew = (x: { t: number; request: boolean }) =>
+    x.request ? x.t >= new Date(at).getTime() : x.t > new Date(at).getTime();
   if (!stamp.given) {
-    for (const e of latestRecords(newDoc.frontmatter)) {
-      const v =
-        e !== null && typeof e === "object"
-          ? (e as Record<string, unknown>).at
-          : e;
-      if (
-        typeof v === "string" &&
-        new Date(v).getTime() > new Date(at).getTime() &&
-        new Date(v).getTime() <= Date.now() + CLOCK_AHEAD_MS
-      ) {
-        at = v;
+    for (const x of newTimes) {
+      if (!pastNew(x) || tooFarAhead(x.t)) continue;
+      at = x.request
+        ? new Date(x.t + 1000).toISOString().replace(/\.\d{3}Z$/, "Z")
+        : x.v;
+    }
+    // Nor at or before an entry of a document it rewrites (a record or a
+    // request written in the same second, or by a clock a little ahead):
+    // one second after it, as stamp moves its time. Its request must be
+    // the newest entry there (below).
+    for (const doc of bundle.concepts.values()) {
+      if (doc.path === oldPath || doc.path === newPath) continue;
+      if (doc.frontmatter.status === "deprecated") continue;
+      const fm = doc.frontmatter;
+      const relinks = RELINKED_KEYS.some((key) =>
+        (dependencyTargets(fm[key]) ?? []).some(
+          (v) => target(bundle, v, doc.path) === oldPath,
+        ),
+      );
+      if (!relinks) continue;
+      const entries = [
+        ...latestRecords(fm),
+        ...(Array.isArray(fm.review_requested) ? fm.review_requested : []),
+      ];
+      for (const e of entries) {
+        const v =
+          e !== null && typeof e === "object"
+            ? (e as Record<string, unknown>).at
+            : e;
+        if (typeof v !== "string" || !DATETIME.test(v)) continue;
+        const t = new Date(v).getTime();
+        // Not past the clock-ahead limit: a time further ahead is fixed
+        // by hand (below).
+        if (t >= new Date(at).getTime() && !tooFarAhead(t)) {
+          at = new Date(t + 1000).toISOString().replace(/\.\d{3}Z$/, "Z");
+        }
       }
     }
   }
@@ -336,6 +395,9 @@ export function planSupersede(
   const requests: string[] = [];
   // Documents whose frontmatter could not be edited safely.
   const unsafe: string[] = [];
+  // The latest entry at or after --at among the documents it rewrites:
+  // one error names the time every one of them is before.
+  let early: { path: string; at: number } | null = null;
 
   // The new document; written first, but only known to change once the
   // documents that point at the old one are.
@@ -475,14 +537,69 @@ export function planSupersede(
     // One open request for the same new document is enough: a second run,
     // or several old ones replaced by one, adds no other. The request is
     // at the time written; dates do not settle it (ADR-067).
-    const open = openReviewRequests(doc).find(
-      (r) =>
-        r.by === "adaptrace/supersede" &&
-        r.because !== null &&
-        target(bundle, r.because, doc.path) === newPath,
+    const matching = openReviewRequests(doc)
+      .filter(
+        (r) =>
+          r.by === "adaptrace/supersede" &&
+          r.because !== null &&
+          target(bundle, r.because, doc.path) === newPath,
+      )
+      .sort((a, b) => b.at.getTime() - a.at.getTime());
+    const open = matching[0];
+    // The request must be the newest entry, as every record is after the
+    // ones before it: review compares the content with the newest entry.
+    // An open request that is still the newest is kept (and rehashed
+    // below); otherwise a new one is added at --at, which must not be
+    // before any record or request there, as stamp refuses an earlier
+    // one. It may share their instant: the entries at the newest time
+    // count together, and its hash is of the content after the rewrite.
+    // A value that only looks like a datetime (month 13) is not read.
+    const time = (v: unknown) => {
+      const t =
+        typeof v === "string" && DATETIME.test(v)
+          ? new Date(v).getTime()
+          : Number.NaN;
+      return Number.isNaN(t) ? Number.NEGATIVE_INFINITY : t;
+    };
+    const entryTime = (e: unknown) =>
+      time(
+        e !== null && typeof e === "object"
+          ? (e as Record<string, unknown>).at
+          : e,
+      );
+    const requestEntries = Array.isArray(fm.review_requested)
+      ? fm.review_requested
+      : [];
+    const isOpen = (e: unknown) => {
+      if (open === undefined || e === null || typeof e !== "object")
+        return false;
+      const r = e as Record<string, unknown>;
+      return (
+        r.by === open.by &&
+        String(r.at) === open.raw &&
+        r.because === open.because
+      );
+    };
+    const others = Math.max(
+      ...latestRecords(fm).map(entryTime),
+      ...requestEntries.filter((e) => !isOpen(e)).map(entryTime),
+      Number.NEGATIVE_INFINITY,
     );
-    const requested = open !== undefined ? open.raw : at;
-    let requestAdded = open === undefined;
+    const current =
+      open !== undefined && open.at.getTime() > others ? open : undefined;
+    if (current === undefined && tooFarAhead(others)) {
+      return {
+        error: `${doc.path} has a record or request in the future (${new Date(others).toISOString().replace(/\.\d{3}Z$/, "Z")}); fix that date by hand first`,
+      };
+    }
+    if (current === undefined && new Date(at).getTime() < others) {
+      if (early === null || others > early.at) {
+        early = { path: doc.path, at: others };
+      }
+      continue;
+    }
+    const requested = current !== undefined ? current.raw : at;
+    let requestAdded = current === undefined;
     const before = read(doc.path);
     // The request records the content after the rewrite (ADR-070), so
     // stale-generated can tell that nobody changed it since. Only when
@@ -497,19 +614,26 @@ export function planSupersede(
     // When that would remove a comment, a new request with the hash goes
     // with it instead (below).
     let rehashed = false;
-    if (edited !== null && open !== undefined && clean) {
-      const out = rehashRequest(edited, doc.path, (e) => {
+    if (edited !== null && current !== undefined) {
+      const matchCurrent = (e: unknown) => {
         const [r] = reviewRequests({ frontmatter: { review_requested: [e] } });
         return (
           r !== undefined &&
-          r.by === open.by &&
-          r.raw === open.raw &&
-          r.because === open.because
+          r.by === current.by &&
+          r.raw === current.raw &&
+          r.because === current.because
         );
-      });
+      };
+      // Not clean: the kept request's hash is of the content before this
+      // rewrite, which review would read as a change by hand; it goes.
+      const out = rehashRequest(edited, doc.path, matchCurrent, !clean);
       if (out !== null) {
         edited = out;
         rehashed = true;
+      } else if (!clean) {
+        // Its hash of the content before cannot be removed (a comment
+        // would go with it): a hand edit, as for an unsafe frontmatter.
+        edited = null;
       } else {
         // A new request goes with it (below).
         requestAdded = true;
@@ -518,7 +642,7 @@ export function planSupersede(
     const sha256 =
       edited !== null && clean ? documentHash(edited, doc.path) : null;
     const text =
-      edited === null || (open !== undefined && (rehashed || !clean))
+      edited === null || rehashed
         ? edited
         : addReviewRequest(
             edited,
@@ -549,6 +673,21 @@ export function planSupersede(
       stamped: null,
     });
     review.push(doc.path);
+  }
+  if (early !== null) {
+    // One time that clears every entry: the new document's too.
+    const own = newTimes
+      .filter((x) => pastNew(x) && !tooFarAhead(x.t))
+      .reduce<{ t: number } | null>(
+        (a, x) => (a === null || x.t > a.t ? x : a),
+        null,
+      );
+    const latest =
+      own !== null && own.t > early.at ? { path: newPath, at: own.t } : early;
+    return {
+      // The same time is refused only for a request of the new document.
+      error: `${latest.path} has a record or request at ${new Date(latest.at).toISOString().replace(/\.\d{3}Z$/, "Z")}, later than the time to write (${at})${latest.path === newPath ? " or the same" : ""}; give a later --at`,
+    };
   }
   // The new document takes over a role when anything changes, so the moved
   // documents become older than it, and stale lists them.
@@ -617,28 +756,21 @@ export function planSupersede(
     // The hashed generated must be its latest record (ADR-064): a later
     // verified would stay the latest, with the hash of the content before.
     if (written !== null && written !== text) {
-      const later = latestRecords(newDoc.frontmatter)
-        .map((e) =>
-          e !== null && typeof e === "object"
-            ? (e as Record<string, unknown>).at
-            : e,
-        )
-        .find(
-          (v) =>
-            typeof v === "string" &&
-            new Date(v).getTime() > new Date(at).getTime(),
-        );
-      if (
-        later !== undefined &&
-        new Date(String(later)).getTime() > Date.now() + CLOCK_AHEAD_MS
-      ) {
+      // The latest one: a later --at past it clears every entry.
+      const later = newTimes
+        .filter(pastNew)
+        .reduce<{ t: number; v: string } | null>(
+          (a, x) => (a === null || x.t > a.t ? x : a),
+          null,
+        )?.v;
+      if (later !== undefined && tooFarAhead(new Date(later).getTime())) {
         return {
-          error: `${newPath} has a record in the future (${String(later)}); fix that date by hand first`,
+          error: `${newPath} has a record or request in the future (${String(later)}); fix that date by hand first`,
         };
       }
       if (later !== undefined) {
         return {
-          error: `${newPath} has a record at ${String(later)}, later than the time to write (${at}); give a later --at`,
+          error: `${newPath} has a record or request at ${String(later)}, later than the time to write (${at}) or the same; give a later --at`,
         };
       }
     }
