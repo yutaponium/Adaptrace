@@ -5,12 +5,14 @@ import {
   cp,
   mkdir,
   mkdtemp,
+  readFile,
   rm,
   symlink,
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { hashRecords } from "./hashed";
 
 // The hooks of the Claude Code plugin (ADR-060), run as Claude Code runs
 // them: "pre" before the tool, then the check after it, with the tool call
@@ -155,8 +157,16 @@ test("a bundle without problems passes", async () => {
   for (const name of ["no-owner", "quoted"]) {
     await rm(join(root, ".adaptrace", "tasks", `${name}.md`));
   }
-  const edit = () =>
-    appendFile(join(root, ".adaptrace", "tasks", "complete.md"), "\nmore\n");
+  // Records with the hash of their content: one without fails --strict
+  // (v3.0.0).
+  await hashRecords(join(root, ".adaptrace"));
+  // A change of the state, not of the content: no record is needed.
+  const file = join(root, ".adaptrace", "tasks", "complete.md");
+  const edit = async () =>
+    writeFile(
+      file,
+      (await readFile(file, "utf8")).replace("state: to_do", "state: done"),
+    );
   expect(await call(root, edit)).toEqual({ code: 0, stdout: "", stderr: "" });
 });
 

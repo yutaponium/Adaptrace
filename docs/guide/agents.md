@@ -247,12 +247,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-        with:
-          # validate reads each document's last commit (stale-generated).
-          fetch-depth: 0
       - uses: oven-sh/setup-bun@v2
       - run: bun add -g github:yutaponium/Adaptrace#<バージョン>
       - run: adaptrace validate .adaptrace --strict
 ```
 
-`--strict` では、内容（本文、`title`、依存関係のキー、`sources`）を変更したのに `generated` を更新していない文書（`stale-generated`）も、失敗になります。記録にハッシュ（`sha256`）のない文書は、gitの履歴で調べるので、履歴をすべて取得します（`fetch-depth: 0`）。すべての記録と見直しの依頼にハッシュがあれば、履歴は要りません。ハッシュのない見直しの依頼が残っている文書は、gitで調べます。履歴がないと `stale-generated-skipped` になり、更新漏れを見落とします。
+`--strict` では、内容（本文、`title`、依存関係のキー、`sources`）を変更したのに `generated` を更新していない文書（`stale-generated`）も、失敗になります。記録にハッシュ（`sha256`）のない文書は、更新漏れを調べられないので、`missing-content-hash` で失敗します。一度、`adaptrace stamp --backfill --write` でハッシュを追加してください。v2.xまでは、gitの履歴で調べていたので、履歴をすべて取得する必要がありました（`fetch-depth: 0`）。v3.0.0からは、`validate` に履歴は要りません。

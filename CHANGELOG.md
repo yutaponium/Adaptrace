@@ -4,13 +4,21 @@
 
 ## [Unreleased]
 
-次のリリースはv3.0.0にする。互換性のない変更があるためである。コマンドが読まないオプションを使い方の誤りにし、MCPの `propose_update` の機能を絞った（下の「Changed」）。
+次のリリースはv3.0.0にする。互換性のない変更があるためである。コマンドが読まないオプションを使い方の誤りにし、MCPの `propose_update` の機能を絞り、gitの検査を削除した（下の「Changed」と「Removed」）。
 
 ### Added
 
 - `adaptrace set <文書>` を追加した（ADR-078）。フロントマターのキーを、依存関係のキーと記録のキーを除いて、`--set key=value` と `--unset key` で変える。`title` か `sources` が変わったら `generated` を、ほかのキーだけなら `modified` だけを書く。依存関係のキーは `link` を、記録のキーは `stamp` などを案内して断る。人が手で変えるのは本文だけにし、フロントマターをコマンドで変えられるようにするためである
 - `adaptrace review <文書>` とMCPの `propose_review` を追加した（ADR-077）。見直しを記録する。利用者が指定するのは、本文の意味が変わったか（`--meaning-changed`）、済ませる依頼（`--because`）、ファイルも見直したか（`--files`）だけである。`verified` と `generated` のどちらを書くかと、どの依頼を外すかは、文書の状態から決める。`settle` と違い、`status: draft` の文書、依頼のない文書、手で本文の言い回しを修正した文書も記録する。ただし、記録なしに `title`、依存関係のキー、`sources` が変わった文書は、`--meaning-changed` があっても断る。人が手で変更するのは本文だけとし、これらのキーはCLI、MCPのツール、skillで変更するためである（ADR-078）。記録があり、最も新しい記録か依頼にハッシュがない文書も断り、先に `stamp --backfill` か `stamp` で記録するよう求める
 - MCPに、`propose_link`、`propose_settle`、`propose_stamp`、`propose_supersede` を追加した（ADR-076）。CLIの `link`、`settle`、`stamp`、`supersede` と同じ処理で案を作り、ファイルには書き込まない。シェルを使えないクライアントでも、依存関係の変更を見直しの依頼として記録し、判断を置き換えられる
+
+### Removed
+
+- gitの検査（互換性のない変更）：`validate` は、記録にハッシュ（`sha256`）のない文書の更新漏れを、gitの履歴で調べなくなった（ADR-064、ADR-070、ADR-075）。`supersede` の付け替えを見分ける推測と、`stale-generated-skipped` もあわせて削除した。`validate` は、gitの履歴を読まない。CIで `fetch-depth: 0` を指定する必要はない
+  - ハッシュのない文書は、`missing-content-hash` で示す。`--strict` でなくても示し、`--strict` では終了コードを1にする。v2.xでは、`--strict` のときだけ示し、終了コードを変えなかった
+  - `link`（`verified` を書くとき）、`settle`（`--changed` のないとき）、`supersede`（新しい文書に書くとき）は、最新の記録か見直しの依頼にハッシュのない文書を断る。記録のない変更があるかを判定できず、新しい記録がそれを記録済みとして扱ってしまうためである。先に `stamp --backfill` か `stamp` でハッシュを書く
+  - `stamp --backfill` と `migrate-dates` は、移行のために、gitを使うまま残した。`stamp --backfill` は、`supersede` の付け替えを推測で除かなくなった。付け替えのあった文書は、`stamp` で記録する
+  - `supersede` は、HEADの版と比べて日時を1秒後にする調整と、コミットしていない移動の確認を行わなくなった
 
 ### Changed
 

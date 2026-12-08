@@ -1,7 +1,8 @@
 // Checks on dates that validate adds to the structural ones (ADR-029):
-// documents with no date, and content changed without a new date. git is
-// read only here, in migrate-dates and in assess, never for the last update
-// itself.
+// documents with no date, and content changed without a new date, told by
+// the hash in the latest record (ADR-064). A document without one is not
+// checked, and validate says so (v3.0.0). git is read only by stamp
+// --backfill (gitDrift, below), migrate-dates and assess.
 import { existsSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import { type Bundle, type Concept, findLine, SKIPPED_DIRS } from "./bundle";
@@ -13,21 +14,15 @@ import {
   recordHash,
   sameHash,
 } from "./hash";
-import { git, hasContentDate, reviewRequests, verifiedRange } from "./history";
+import { git, hasContentDate, verifiedRange } from "./history";
 import { missingRecommended } from "./propose";
 import {
   DATETIME,
   DEPENDENCY_KEY_NAMES,
-  RELINKED_KEYS,
   RESERVED_FILENAMES,
   writtenNullKeys,
 } from "./schema";
-import {
-  bodyText,
-  CONTENT_KEYS,
-  contentKeysChanged,
-  targetNames,
-} from "./stamps";
+import { bodyText, CONTENT_KEYS, contentKeysChanged } from "./stamps";
 import { DATE_ONLY_OCCURRED_AT, type Issue, validate } from "./validate";
 
 // Documents with no date for their content (a readable generated.at or
@@ -106,19 +101,18 @@ function body(text: string): string {
 // content changed (ADR-063: the body, the title, a dependency key,
 // sources), and whether a date was recorded (one of them moved forward). A
 // new by, a reformatted block or a removed entry is no record. Nor is a
-// review request (ADR-066): nobody checked the content, and it must not
-// hide a content change before it or with it. The rewrite it records is
-// left out instead: a dependency key changed only as supersede relinks it
-// (see relinkOnly). `path` is the document's bundle path in `after`, and
-// `beforePath` the one it had in `before`; null for a version outside the
-// bundle, whose relative dependencies cannot be resolved as the bundle
-// does, so only the other parts are compared.
+// review request (ADR-066): nobody checked the content. A rewrite by
+// supersede counts as a change too: the guess that told it apart was
+// removed in v3.0.0 (ADR-070), so such a document is recorded with stamp.
+// `path` is the document's bundle path in `after`, and `beforePath` the
+// one it had in `before`; null for a version outside the bundle, whose
+// relative dependencies cannot be resolved as the bundle does, so only the
+// other parts are compared.
 function classify(
   before: string,
   after: string,
   path: string | null,
   beforePath: string | null,
-  superseded: (target: string) => Set<string>,
 ): { changed: string[]; record: boolean } {
   const was = recorded(before);
   const now = recorded(after);
@@ -152,118 +146,10 @@ function classify(
       ) {
         continue;
       }
-      // Only the keys supersede relinks: changes and supersedes it leaves
-      // as they are.
-      if (
-        (RELINKED_KEYS as readonly string[]).includes(key) &&
-        relinkOnly(
-          targetNames(a.frontmatter?.[key], beforePath ?? here),
-          targetNames(b.frontmatter?.[key], here),
-          b.frontmatter,
-          here,
-          superseded,
-        )
-      ) {
-        continue;
-      }
       changed.push(key);
     }
   }
   return { changed, record };
-}
-
-// Whether a dependency key changed only as supersede relinks it (ADR-065,
-// ADR-066, ADR-069): the version after has supersede's review requests
-// because of documents among the targets after, each target added is one
-// of them, and each target removed is one they supersede (directly or
-// through the documents they supersede, as the bundle has them now). A second
-// supersede onto the same B adds no request, so the request may be there
-// already. supersede always removes the document it replaces, so a change
-// that removes none is no relinking. Any other change of the key counts,
-// even with a request there.
-function relinkOnly(
-  before: string[] | null,
-  after: string[] | null,
-  fm: Frontmatter | null,
-  path: string,
-  superseded: (target: string) => Set<string>,
-): boolean {
-  if (before === null || after === null) return false;
-  const added = after.filter((t) => !before.includes(t));
-  const removed = before.filter((t) => !after.includes(t));
-  // Every request supersede left, together: two relinkings of the key in
-  // one change (two supersedes, not committed in between) are explained
-  // by their two requests.
-  const because = new Set<string>();
-  for (const r of reviewRequests({ frontmatter: fm ?? {} })) {
-    if (r.by !== SUPERSEDE_BY || r.because === null) continue;
-    const target = targetNames(r.because, path)?.[0];
-    if (target !== undefined && after.includes(target)) because.add(target);
-  }
-  const replaced = new Set<string>();
-  for (const b of because) for (const t of superseded(b)) replaced.add(t);
-  return (
-    removed.length > 0 &&
-    added.every((t) => because.has(t)) &&
-    removed.every((t) => replaced.has(t))
-  );
-}
-
-// The by of the review requests supersede writes.
-const SUPERSEDE_BY = "adaptrace/supersede";
-
-// The documents `target` (`/path` without .md) supersedes, directly or
-// through the documents it supersedes, as `supersedesOf` reads them (the
-// supersedes of a document, resolved, or null when it is not there).
-function supersedeChain(
-  supersedesOf: (target: string) => string[] | null,
-): (target: string) => Set<string> {
-  const cache = new Map<string, Set<string>>();
-  return (target) => {
-    const known = cache.get(target);
-    if (known !== undefined) return known;
-    const out = new Set<string>();
-    const queue = [target];
-    while (queue.length > 0) {
-      const current = queue.shift() as string;
-      for (const t of supersedesOf(current) ?? []) {
-        if (t === target || out.has(t)) continue;
-        out.add(t);
-        queue.push(t);
-      }
-    }
-    cache.set(target, out);
-    return out;
-  };
-}
-
-// As the bundle has them now.
-function supersededIn(bundle: Bundle): (target: string) => Set<string> {
-  return supersedeChain((target) => {
-    const concept = bundle.concepts.get(`${target.slice(1)}.md`);
-    return concept === undefined
-      ? null
-      : targetNames(concept.frontmatter.supersedes, concept.path);
-  });
-}
-
-// As commit `rev` had them: a document superseded then and moved since
-// is still found under the path it had (ADR-069).
-function supersededAt(
-  bundle: Bundle,
-  rev: string,
-  prefix: string,
-): (target: string) => Set<string> {
-  return supersedeChain((target) => {
-    const text = git(bundle.root, [
-      "show",
-      `${rev}:${prefix}${target.slice(1)}.md`,
-    ]);
-    if (text === null) return null;
-    const parsed = parseDocument(text);
-    if (!parsed.ok || parsed.frontmatter === null) return null;
-    return targetNames(parsed.frontmatter.supersedes, `${target.slice(1)}.md`);
-  });
 }
 
 // How far back to look for a content change after the last record.
@@ -406,8 +292,8 @@ export function notBeforeLatest<T extends { at: string }>(
 }
 
 // The hash check of one document (ADR-064, ADR-070). Null when the hash
-// cannot settle it and the git check is used: no latest record has a hash
-// this version reads, or the content differs from it while a review
+// cannot settle it, and the document is not checked: no latest record has
+// a hash this version reads, or the content differs from it while a review
 // request written before hashes (without one) may explain the change.
 // Otherwise the sides changed since the latest record, empty when none:
 // the content is the latest record's, or a review request's (Adaptrace
@@ -417,7 +303,7 @@ export function hashDrift(
 ): ("frontmatter" | "body")[] | null {
   const recorded: ContentHash[] = [];
   // A latest record without a hash this version reads, beside one with:
-  // the content may be what that one recorded, which git can tell.
+  // the content may be what that one recorded, which cannot be told.
   let unread = false;
   for (const entry of latestRecords(concept.frontmatter)) {
     const r = recordHash(entry);
@@ -485,26 +371,19 @@ function recordAdvice(
   return advice.join("; then ");
 }
 
-// One issue per document whose content changed after its last record. A
-// document whose latest record has a hash is checked by it (hashDrift);
-// the others by git (gitDriftIssues).
+// One issue per document whose content changed after its last record, by
+// the hash in that record (hashDrift). A document the hash cannot check is
+// left out: validate reports it as missing-content-hash.
 export function driftIssues(
   bundle: Bundle,
   only?: readonly Concept[],
-  // Filled with the documents checked by git whose history did not settle
-  // it: not in HEAD, or no record within the commits read (backfill).
-  unsure?: Set<string>,
 ): Issue[] {
   const issues: Issue[] = [];
-  const byGit: Concept[] = [];
   for (const concept of only ?? bundle.concepts.values()) {
     // A document without any record is reported as missing-generated.
     if (!hasRecord(concept)) continue;
     const sides = hashDrift(concept);
-    if (sides === null) {
-      byGit.push(concept);
-      continue;
-    }
+    if (sides === null) continue;
     if (sides.length === 0) continue;
     issues.push({
       severity: "warning",
@@ -514,16 +393,37 @@ export function driftIssues(
       message: `the content (${sides.map((s) => (s === "frontmatter" ? "frontmatter: title, dependency keys or sources" : s)).join("; ")}) changed after the last record (its sha256) without a new generated or verified: ${recordAdvice(sides.includes("frontmatter"), sides.includes("body"))}; with MCP, ${sides.includes("frontmatter") ? "propose_stamp" : "propose_review (meaningChanged when the meaning changed) or propose_stamp"}; a generated or verified written by hand keeps the old sha256`,
     });
   }
-  return [...issues, ...gitDriftIssues(bundle, byGit, unsure)];
+  return issues;
 }
 
-// One issue per document whose content changed after its last record: walking
-// back from the working tree through the commits that touched it, newest
-// first, until a change that recorded a newer date. Empty outside git and
-// before the first commit. In a shallow clone, where a commit's parent may
-// be missing, one note says the check was not made. `only` is the
-// documents to check.
-function gitDriftIssues(
+// Why a command cannot write a new record over `concept` (v3.0.0), or
+// null: it has a record, but no hash to tell whether its content changed
+// after it, and a new record would take such a change as recorded.
+// `then` is what to run after.
+export function uncheckedError(
+  concept: Pick<Concept, "frontmatter" | "body" | "path">,
+  then: string,
+): string | null {
+  // No record with a time it can read (a date-only generated.at): no
+  // latest record to compare with, as for a document without a record.
+  // validate reports the time, and supersede writes a readable one over it.
+  if (
+    !hasRecord(concept as Concept) ||
+    latestRecords(concept.frontmatter).length === 0 ||
+    hashDrift(concept) !== null
+  ) {
+    return null;
+  }
+  return `${concept.path}: its latest record or a review request has no hash, so a change made without a record cannot be told; add the hash with adaptrace stamp --backfill, or record the content with adaptrace stamp, then ${then}`;
+}
+
+// For stamp --backfill only (ADR-064): one issue per document whose content
+// changed after its last record, walking back from the working tree through
+// the commits that touched it, newest first, until a change that recorded a
+// newer date. Empty outside git and before the first commit. In a shallow
+// clone, where a commit's parent may be missing, one note says the check
+// was not made. `only` is the documents to check.
+export function gitDrift(
   bundle: Bundle,
   only: readonly Concept[],
   unsure?: Set<string>,
@@ -550,7 +450,6 @@ function gitDriftIssues(
   }
   // Documents git could not read: reported, not taken as fine.
   const failed: string[] = [];
-  const superseded = supersededIn(bundle);
   // The bundle's place in the repository, to turn the paths git gives
   // (from the repository's root) into bundle paths.
   const prefix = git(bundle.root, ["rev-parse", "--show-prefix"])?.trim() ?? "";
@@ -575,7 +474,7 @@ function gitDriftIssues(
       git(bundle.root, ["diff", "--quiet", "HEAD", "--", file]) === null;
     if (head !== null && dirty) {
       const now = readFileSync(join(bundle.root, file), "utf8");
-      const c = classify(head, now, file, inBundle(headPath), superseded);
+      const c = classify(head, now, file, inBundle(headPath));
       if (c.record) settled = true;
       else if (c.changed.length > 0) {
         where = "uncommitted changes";
@@ -629,16 +528,7 @@ function gitDriftIssues(
         }
         // The paths it had in that commit and before it, in the bundle:
         // relative dependencies of each version are resolved from there.
-        // What was superseded then, too: a document moved since keeps
-        // the path it had in that commit.
-        const then = supersededAt(bundle, commit, prefix);
-        const c = classify(
-          before,
-          after,
-          inBundle(newPath),
-          inBundle(oldPath),
-          (t) => new Set([...superseded(t), ...then(t)]),
-        );
+        const c = classify(before, after, inBundle(newPath), inBundle(oldPath));
         if (c.record) break;
         if (c.changed.length > 0) {
           where = `commit ${commit.slice(0, 7)}`;
@@ -675,37 +565,13 @@ function gitDriftIssues(
   return issues;
 }
 
-// What git has of a document in HEAD: its text there, at its path or at
-// the path of an exact move not committed yet (null when HEAD has
-// neither: new, untracked, or outside git), and the documents of HEAD
-// deleted or moved away without a commit when it is not there (it may be
-// one of them, moved and changed; stale-generated follows exact moves
-// only, so its history cannot be checked then).
-export function headVersion(
-  bundle: Bundle,
-  path: string,
-): { text: string | null; unsure: string[] } {
-  const none = { text: null, unsure: [] };
-  if (git(bundle.root, ["rev-parse", "--verify", "-q", "HEAD"]) === null) {
-    return none;
-  }
-  const here = git(bundle.root, ["show", `HEAD:./${path}`]);
-  if (here !== null) return { text: here, unsure: [] };
-  const prefix = git(bundle.root, ["rev-parse", "--show-prefix"])?.trim() ?? "";
-  const moves = uncommittedMoves(bundle, prefix);
-  const from = movedFrom(bundle, path, prefix, moves);
-  if (from !== null) {
-    return { text: git(bundle.root, ["show", `HEAD:${from}`]), unsure: [] };
-  }
-  return {
-    text: null,
-    unsure: [...moves.keys()].map((p) => p.slice(prefix.length)),
-  };
-}
-
-// Both checks, for validate.
+// The checks on dates, for validate.
 export function dateIssues(bundle: Bundle): Issue[] {
-  return [...missingDateIssues(bundle), ...driftIssues(bundle)];
+  return [
+    ...missingDateIssues(bundle),
+    ...driftIssues(bundle),
+    ...missingHashIssues(bundle),
+  ];
 }
 
 // The recommended keys that documents lack, for validate --strict
@@ -732,9 +598,8 @@ export function recommendedIssues(bundle: Bundle): Issue[] {
     );
 }
 
-// Documents whose latest record has no content hash, for validate
-// --strict (ADR-064): stale-generated checks them with git until the hash
-// is added. They do not fail --strict while git is checked as well.
+// Documents whose latest record has no content hash (ADR-064): a change
+// made without a record is not checked in them (v3.0.0).
 export function missingHashIssues(bundle: Bundle): Issue[] {
   return [...bundle.concepts.values()]
     .filter((c) => {
@@ -749,24 +614,20 @@ export function missingHashIssues(bundle: Bundle): Issue[] {
       file: c.path,
       line: 1,
       message: latestRecords(c.frontmatter).some((e) => typeof e !== "object")
-        ? "the latest record is the legacy timestamp, with no sha256, so stale-generated checks this document with git (record it with adaptrace stamp, which writes generated with the hash)"
-        : "the latest record (generated or verified) has no sha256, so stale-generated checks this document with git (adaptrace stamp --backfill adds it when git shows no missed update; otherwise record it with adaptrace stamp)",
+        ? "the latest record is the legacy timestamp, with no sha256, so a change made without a record is not checked (record it with adaptrace stamp, which writes generated with the hash)"
+        : "the latest record (generated or verified) has no sha256, so a change made without a record is not checked (adaptrace stamp --backfill adds it when git shows no missed update; otherwise record it with adaptrace stamp)",
     }));
 }
 
 // Whether an issue fails validate --strict (ADR-057): errors, and warnings
-// about documents. stale-generated-skipped is about the clone (shallow, or
-// git could not compare), and no edit to a document can clear it.
+// about documents.
 // A broken link in a log.md (at any level) does not fail either: log.md is
 // a record, and an old entry may link to a document deleted later. Nor does
 // a missing occurred_at: the time of a meeting or a call may be unknown, and
 // a guess would be worse (ADR-059). missing-resource still fails: ADR-057
 // tells to keep referenced files in the repository.
 export function failsStrict(issue: Issue): boolean {
-  if (issue.code === "stale-generated-skipped") return false;
-  // Not while git checks these documents (ADR-064).
-  if (issue.code === "missing-content-hash") return false;
-  // A method a later version wrote: git checks it here.
+  // A method a later version wrote: no edit here clears it.
   if (issue.code === "unknown-hash-method") return false;
   if (
     issue.code === "missing-recommended" &&
@@ -795,9 +656,7 @@ export function validateAll(
   return [
     ...validate(bundle),
     ...dateIssues(bundle),
-    ...(options.strict
-      ? [...recommendedIssues(bundle), ...missingHashIssues(bundle)]
-      : []),
+    ...(options.strict ? recommendedIssues(bundle) : []),
   ].sort(
     // By code point, not locale: the same order on every machine.
     (a, b) =>

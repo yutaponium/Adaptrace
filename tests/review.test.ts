@@ -9,6 +9,7 @@ import { loadBundle } from "../src/bundle";
 import { run } from "../src/cli";
 import { validateAll } from "../src/drift";
 import { parseDocument } from "../src/frontmatter";
+import { hashRecords } from "./hashed";
 
 const dirs: string[] = [];
 
@@ -674,6 +675,8 @@ test("two supersedes at the same --at rewrite one document, and review takes it"
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-review-"));
   dirs.push(dir);
   await cp("tests/fixtures/supersede", dir, { recursive: true });
+  // The decisions supersede writes need a hash (v3.0.0).
+  await hashRecords(dir, (p) => p.startsWith("decisions/"));
   const sender = "tasks/sender.md";
   const at = new Date(Date.now() + 60 * 1000)
     .toISOString()
@@ -700,6 +703,8 @@ test("a second supersede over a body edited by hand refuses when the old hash ca
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-review-"));
   dirs.push(dir);
   await cp("tests/fixtures/supersede", dir, { recursive: true });
+  // The decisions supersede writes need a hash (v3.0.0).
+  await hashRecords(dir, (p) => p.startsWith("decisions/"));
   const sender = "tasks/sender.md";
   const run = async (...args: string[]) =>
     await cli(dir, [...args, "--by", "human:sato", "--write"]);
@@ -724,6 +729,8 @@ test("supersede keeps one newest request per new document, and review takes the 
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-review-"));
   dirs.push(dir);
   await cp("tests/fixtures/supersede", dir, { recursive: true });
+  // The decisions supersede writes need a hash (v3.0.0).
+  await hashRecords(dir, (p) => p.startsWith("decisions/"));
   const sender = "tasks/sender.md";
   const p = join(dir, sender);
   await writeFile(
@@ -831,6 +838,8 @@ test("supersede dates the new document after a request of its own a little ahead
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-review-"));
   dirs.push(dir);
   await cp("tests/fixtures/supersede", dir, { recursive: true });
+  // The decisions supersede writes need a hash (v3.0.0).
+  await hashRecords(dir, (p) => p.startsWith("decisions/"));
   const sns = "decisions/sns.md";
   const p = join(dir, sns);
   const ahead = new Date(Date.now() + 3 * 60 * 1000)
@@ -874,6 +883,8 @@ test("a second supersede over a body edited by hand leaves the request without a
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-review-"));
   dirs.push(dir);
   await cp("tests/fixtures/supersede", dir, { recursive: true });
+  // The decisions supersede writes need a hash (v3.0.0).
+  await hashRecords(dir, (p) => p.startsWith("decisions/"));
   const sender = "tasks/sender.md";
   const run = async (...args: string[]) =>
     await cli(dir, [...args, "--by", "human:sato", "--write"]);

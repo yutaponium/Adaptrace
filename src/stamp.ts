@@ -4,7 +4,7 @@
 // --backfill adds the hash to the latest record of documents written
 // before hashes, once git shows their content was not changed after it.
 import type { Bundle } from "./bundle";
-import { CLOCK_AHEAD_MS, driftIssues, latestRecords } from "./drift";
+import { CLOCK_AHEAD_MS, gitDrift, latestRecords } from "./drift";
 import {
   addVerified,
   comments,
@@ -326,7 +326,7 @@ export function planBackfill(
     return true;
   });
   const unsure = new Set<string>();
-  const drift = driftIssues(bundle, candidates, unsure);
+  const drift = gitDrift(bundle, candidates, unsure);
   const notChecked = drift.find((i) => i.code === "stale-generated-skipped");
   if (notChecked !== undefined) {
     return { error: `${notChecked.message}; no hash is added` };

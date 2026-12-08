@@ -3,7 +3,7 @@
 // the person what they judged.
 import { posix } from "node:path";
 import { type Bundle, type Concept, withFiles } from "./bundle";
-import { driftIssues, hashDrift, latestRecords } from "./drift";
+import { driftIssues, hashDrift, latestRecords, uncheckedError } from "./drift";
 import { addReviewRequest, comments, parseDocument } from "./frontmatter";
 import { buildGraph, conceptAt, dependencyTargets } from "./graph";
 import { conceptHash, documentHash, recordHash, sameHash } from "./hash";
@@ -360,6 +360,11 @@ export function planLink(
         error: `${path}: its content changed after its latest record (stale-generated); record that first with adaptrace stamp`,
       };
     }
+    // Without a hash, such a change cannot be told (v3.0.0).
+    if (record === "verified") {
+      const unchecked = uncheckedError(doc, "run link again");
+      if (unchecked !== null) return { error: unchecked };
+    }
     if (record === "review_requested") {
       // The request records the content after the change (ADR-070); the
       // latest record needs a hash to tell nobody changed it before.
@@ -618,6 +623,14 @@ function planReviewed(
   if (partial !== null) return { error: partial };
   // review records a content changed by hand without a change of meaning
   // with verified (the person says so); settle asks for stamp first.
+  // Without a hash, such a change cannot be told (v3.0.0).
+  if (settle && !options.changed) {
+    const unchecked = uncheckedError(
+      doc,
+      "run settle again (or give --changed when the review changed the meaning)",
+    );
+    if (unchecked !== null) return { error: unchecked };
+  }
   if (
     settle &&
     !options.changed &&

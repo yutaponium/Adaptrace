@@ -68,16 +68,10 @@ test("lists the read and propose tools, all marked read-only", async () => {
 test("read tools return the same data as the CLI", async () => {
   expect((await call("validate")).value).toEqual([]);
   const strict = (await call("validate", { strict: true })).value;
-  // The fixture's records have no hash yet (ADR-064).
-  expect(
-    strict
-      .map((i: { code: string }) => i.code)
-      .filter((c: string) => c !== "missing-content-hash"),
-  ).toEqual(["missing-recommended", "missing-recommended"]);
-  expect(
-    strict.filter((i: { code: string }) => i.code === "missing-content-hash")
-      .length,
-  ).toBe(3);
+  expect(strict.map((i: { code: string }) => i.code)).toEqual([
+    "missing-recommended",
+    "missing-recommended",
+  ]);
   const docs = (await call("list_documents", { type: "Task" })).value;
   expect(docs.map((d: { path: string }) => d.path)).toEqual([
     "tasks/task-042-mfa-login.md",
@@ -188,14 +182,18 @@ test("propose_update changes only the given keys, as set does", async () => {
   });
   expect(dependency.isError).toBe(true);
   expect(dependency.text).toContain("use propose_link");
-  // The body needs a hash in the latest record, as set's title does.
-  const body = await call("propose_update", {
-    path: "requirements/security-mfa.md",
-    body: "New body.",
-    by: "human:ito",
-  });
-  expect(body.isError).toBe(true);
-  expect(body.text).toContain("the CLI's adaptrace stamp --backfill");
+  // A new body is a change of the content: generated, with the hash.
+  const body = (
+    await call("propose_update", {
+      path: "requirements/security-mfa.md",
+      body: "New body.",
+      by: "human:ito",
+    })
+  ).value;
+  expect(body.content).toEndWith("---\n\nNew body.\n");
+  expect(body.content).toMatch(
+    /\ngenerated: \{ by: human:ito, at: [^,]+, sha256:/,
+  );
   for (const args of [
     { unset: ["type"], by: "human:ito" },
     { set: { state: "accepted" } },

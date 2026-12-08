@@ -4,11 +4,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadBundle } from "../src/bundle";
 import { run } from "../src/cli";
-import { driftIssues } from "../src/drift";
 import { addReviewRequest } from "../src/frontmatter";
 import { openReviewRequests } from "../src/history";
 import { migrateDates } from "../src/migrate";
 import { validate } from "../src/validate";
+import { hashRecords } from "./hashed";
 
 // Review requests for documents Adaptrace rewrote (ADR-065).
 
@@ -171,88 +171,13 @@ test("addReviewRequest adds to the list and keeps the other lines", () => {
   );
 });
 
-test("a review request is no record for stale-generated", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "adaptrace-review-requested-git-"));
-  const git = (...args: string[]) =>
-    Bun.spawnSync(
-      [
-        "git",
-        "-C",
-        dir,
-        "-c",
-        "user.name=t",
-        "-c",
-        "user.email=t@example.com",
-        "-c",
-        "commit.gpgsign=false",
-        "-c",
-        "core.hooksPath=/dev/null",
-        ...args,
-      ],
-      { stdout: "ignore", stderr: "ignore" },
-    );
-  try {
-    git("init", "-q", "--template=");
-    await mkdir(join(dir, "tasks"));
-    await mkdir(join(dir, "decisions"));
-    // decisions/new.md supersedes decisions/old.md.
-    await writeFile(
-      join(dir, "decisions/new.md"),
-      `---\ntype: Decision\ntitle: N\nsupersedes: /decisions/old.md\n${GEN}---\n`,
-    );
-    await writeFile(
-      join(dir, "tasks/a.md"),
-      DOC(`depends_on: /decisions/old.md\n${GEN}`, "one"),
-    );
-    git("add", "-A");
-    git("commit", "-q", "-m", "c");
-    // A dependency moved by supersede, with its request: nothing to report.
-    await writeFile(
-      join(dir, "tasks/a.md"),
-      DOC(
-        `depends_on: /decisions/new.md\n${GEN}${REQ("2026-11-02T10:00:00+09:00")}`,
-        "one",
-      ),
-    );
-    expect(driftIssues(await loadBundle(dir))).toEqual([]);
-    // A body changed by hand in the same change is still reported.
-    await writeFile(
-      join(dir, "tasks/a.md"),
-      DOC(
-        `depends_on: /decisions/new.md\n${GEN}${REQ("2026-11-02T10:00:00+09:00")}`,
-        "two",
-      ),
-    );
-    expect(driftIssues(await loadBundle(dir)).map((i) => i.code)).toEqual([
-      "stale-generated",
-    ]);
-    // And a body changed before a request: the request does not hide it.
-    await writeFile(
-      join(dir, "tasks/a.md"),
-      DOC(`depends_on: /decisions/old.md\n${GEN}`, "two"),
-    );
-    git("add", "-A");
-    git("commit", "-q", "-m", "c");
-    await writeFile(
-      join(dir, "tasks/a.md"),
-      DOC(
-        `depends_on: /decisions/new.md\n${GEN}${REQ("2026-11-02T10:00:00+09:00")}`,
-        "two",
-      ),
-    );
-    expect(driftIssues(await loadBundle(dir)).map((i) => i.code)).toEqual([
-      "stale-generated",
-    ]);
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
-
 test("supersede moves a new document with an open request forward, and the request stays", async () => {
   const dir = await bundle({
     "decisions/old.md": `---\ntype: Decision\ntitle: Old\n${GEN}---\n\n# Old\n`,
     "decisions/new.md": `---\ntype: Decision\ntitle: New\n${GEN}${REQ("2026-11-02T10:00:00+09:00")}---\n\n# New\n`,
   });
+  // supersede needs the hash in the new document's records (v3.0.0).
+  await hashRecords(dir, (p) => p === "decisions/new.md");
   try {
     spyOn(console, "log").mockImplementation(() => {});
     spyOn(console, "error").mockImplementation(() => {});
@@ -330,6 +255,8 @@ test("supersede requests at the time written, and names a review_requested that 
     "decisions/new.md": fresh,
     "tasks/a.md": DOC(`depends_on: /decisions/old.md\n${GEN}`),
   });
+  // supersede needs the hash in the new document's records (v3.0.0).
+  await hashRecords(dir, (p) => p === "decisions/new.md");
   try {
     const log = spyOn(console, "log").mockImplementation(() => {});
     const ahead = new Date(Date.now() + 5 * 60 * 1000);

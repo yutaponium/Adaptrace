@@ -4,8 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadBundle } from "../src/bundle";
 import { run } from "../src/cli";
-import { driftIssues, validateAll } from "../src/drift";
+import { driftIssues, missingHashIssues, validateAll } from "../src/drift";
 import { contentHash, documentHash, recordHash } from "../src/hash";
+import { hashRecords } from "./hashed";
 
 afterEach(() => {
   mock.restore();
@@ -306,6 +307,8 @@ test("supersede records the hash in the review requests, so the rewrite is no st
 
 test("supersede leaves the hash out of a request when the content changed before without a record", async () => {
   const dir = await copy();
+  // The new document needs a hash to be written over (v3.0.0).
+  await hashRecords(dir);
   capture();
   await run([
     "stamp",
@@ -453,10 +456,11 @@ test("stamp --backfill adds the hash where git shows no change after the record"
     new RegExp(`- \\{ by: human:ito, at: [^,]+, ${HASH.source} \\}`),
   );
   expect(await read(dir, "c.md")).not.toMatch(HASH);
-  // Checked by the hash now, and still right.
-  expect(
-    driftIssues(await loadBundle(dir)).map((i) => [i.file, i.code]),
-  ).toEqual([["c.md", "stale-generated"]]);
+  // a and b are checked by the hash now. c, left without one, is not
+  // checked, and validate says so (v3.0.0).
+  const bundle = await loadBundle(dir);
+  expect(driftIssues(bundle)).toEqual([]);
+  expect(missingHashIssues(bundle).map((i) => i.file)).toEqual(["c.md"]);
 });
 
 test("stamp refuses an --at before the latest record or modified, and an empty --by", async () => {
