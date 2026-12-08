@@ -1309,3 +1309,188 @@ test("supersede does not stop on an unrelated deletion when the new document's g
   ).toBe(0);
   expect(JSON.parse(io.out()).changes[0].stamped).toBeNull();
 });
+
+test("supersede writes no time before modified, as stamp chooses it (ADR-081)", async () => {
+  const dir = await copy();
+  // A modified later than the records of a document it rewrites.
+  const account = join(dir, "tasks/account.md");
+  await writeFile(
+    account,
+    (await readFile(account, "utf8")).replace(
+      "\ngenerated:",
+      "\nmodified: { by: human:sato, at: 2026-11-25T11:00:00+09:00 }\ngenerated:",
+    ),
+  );
+  const refused = capture();
+  expect(
+    await run([
+      "supersede",
+      "decisions/mail.md",
+      "decisions/sns.md",
+      "--bundle",
+      dir,
+      "--at",
+      "2026-11-21T10:00:00+09:00",
+      "--write",
+    ]),
+  ).toBe(2);
+  expect(refused.err()).toContain(
+    "tasks/account.md has a record or request at 2026-11-25T02:00:00Z, later than the time to write (2026-11-21T10:00:00+09:00); give a later --at",
+  );
+  // One far in the future is fixed by hand first.
+  await writeFile(
+    account,
+    (await readFile(account, "utf8")).replace(
+      "2026-11-25T11:00:00+09:00",
+      "2099-01-01T00:00:00Z",
+    ),
+  );
+  mock.restore();
+  const future = capture();
+  expect(
+    await run([
+      "supersede",
+      "decisions/mail.md",
+      "decisions/sns.md",
+      "--bundle",
+      dir,
+      "--write",
+    ]),
+  ).toBe(2);
+  expect(future.err()).toContain(
+    "tasks/account.md has a record or request in the future (2099-01-01T00:00:00Z); fix that date by hand first",
+  );
+});
+
+test("supersede without --at writes the new document's time not before its modified (ADR-081)", async () => {
+  const dir = await copy();
+  // modified a minute ahead of the clock, within the allowance.
+  const soon = new Date(Date.now() + 60_000)
+    .toISOString()
+    .replace(/\.\d+Z$/, "Z");
+  const sns = join(dir, "decisions/sns.md");
+  await writeFile(
+    sns,
+    (await readFile(sns, "utf8")).replace(
+      "\ngenerated:",
+      `\nmodified: { by: human:sato, at: ${soon} }\ngenerated:`,
+    ),
+  );
+  capture();
+  expect(
+    await run([
+      "supersede",
+      "decisions/mail.md",
+      "decisions/sns.md",
+      "--bundle",
+      dir,
+      "--write",
+    ]),
+  ).toBe(0);
+  const text = await readFile(sns, "utf8");
+  const at = /\ngenerated: \{ by: [^,]+, at: ([^,]+),/.exec(text)?.[1] ?? "";
+  expect(new Date(at).getTime()).toBeGreaterThanOrEqual(
+    new Date(soon).getTime(),
+  );
+});
+
+test("a kept review request is no reason to refuse an --at before modified (ADR-081)", async () => {
+  const dir = await copy();
+  capture();
+  expect(
+    await run([
+      "supersede",
+      "decisions/mail.md",
+      "decisions/sns.md",
+      "--bundle",
+      dir,
+      "--at",
+      "2026-11-21T10:00:00Z",
+      "--write",
+    ]),
+  ).toBe(0);
+  // Something else moves modified later; the request stays the newest.
+  const sender = join(dir, "tasks/sender.md");
+  await writeFile(
+    sender,
+    (await readFile(sender, "utf8")).replace(
+      /^modified: .*$/m,
+      "modified: { by: human:sato, at: 2026-11-23T10:00:00Z }",
+    ),
+  );
+  // The second old document: the request is kept, nothing is written at --at.
+  expect(
+    await run([
+      "supersede",
+      "decisions/sms.md",
+      "decisions/sns.md",
+      "--bundle",
+      dir,
+      "--at",
+      "2026-11-22T10:00:00Z",
+      "--write",
+    ]),
+  ).toBe(0);
+  const text = await readFile(sender, "utf8");
+  expect(text).toContain(
+    "modified: { by: human:sato, at: 2026-11-23T10:00:00Z }",
+  );
+  expect(text.match(/because: \/decisions\/sns.md/g)?.length).toBe(1);
+});
+
+test("supersede moving only the new document's generated.at writes it not before modified (ADR-081)", async () => {
+  const dir = await copy();
+  // The new document has taken over everything already: only its
+  // generated.at moves, and its hash stays.
+  const sns = join(dir, "decisions/sns.md");
+  await writeFile(
+    sns,
+    "---\ntype: Decision\ntitle: Send all notices with Amazon SNS\nstate: accepted\nsupersedes: /decisions/mail.md\nsatisfies: /requirements/notify.md\ndepends_on:\n  - /requirements/notify.md\nderived_from: /requirements/notify.md\nmodified: { by: human:sato, at: 2026-11-25T10:00:00Z }\ngenerated: { by: human:sato, at: 2026-11-20T10:00:00Z }\n---\n\n# Send all notices with Amazon SNS\n",
+  );
+  await hashRecords(dir, (p) => p === "decisions/sns.md", true);
+  const io = capture();
+  expect(
+    await run([
+      "supersede",
+      "decisions/mail.md",
+      "decisions/sns.md",
+      "--bundle",
+      dir,
+      "--at",
+      "2026-11-21T10:00:00Z",
+      "--write",
+    ]),
+  ).toBe(2);
+  expect(io.err()).toContain(
+    "decisions/sns.md has a record or request at 2026-11-25T10:00:00Z, later than the time to write (2026-11-21T10:00:00Z); give a later --at",
+  );
+});
+
+test("supersede without --at passes a modified with a fraction of a second (ADR-081)", async () => {
+  const dir = await copy();
+  const ahead = new Date(Date.now() + 60_000);
+  ahead.setUTCMilliseconds(500);
+  const soon = ahead.toISOString();
+  const account = join(dir, "tasks/account.md");
+  await writeFile(
+    account,
+    (await readFile(account, "utf8")).replace(
+      "\ngenerated:",
+      `\nmodified: { by: human:sato, at: ${soon} }\ngenerated:`,
+    ),
+  );
+  capture();
+  expect(
+    await run([
+      "supersede",
+      "decisions/mail.md",
+      "decisions/sns.md",
+      "--bundle",
+      dir,
+      "--write",
+    ]),
+  ).toBe(0);
+  const text = await readFile(join(dir, "decisions/sns.md"), "utf8");
+  const at = /\ngenerated: \{ by: [^,]+, at: ([^,]+),/.exec(text)?.[1] ?? "";
+  expect(new Date(at).getTime()).toBeGreaterThanOrEqual(ahead.getTime());
+});
