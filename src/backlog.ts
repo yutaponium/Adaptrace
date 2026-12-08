@@ -17,11 +17,11 @@ import {
 } from "./backlog-files";
 import { serialize } from "./backlog-yaml";
 import type { Bundle, Concept } from "./bundle";
-import { notBeforeLatest } from "./drift";
 import type { Frontmatter } from "./frontmatter";
 import { hashedStamp } from "./hash";
 import { resolvePath } from "./links";
 import { writtenNullKeys } from "./schema";
+import { recordStamp } from "./stamp";
 import {
   bodyText,
   contentKeysChanged,
@@ -372,7 +372,16 @@ function adaptraceFrontmatter(
   if (unmapped.length > 0) backlog.unmapped_dependencies = unmapped;
   fm.backlog = backlog;
   // Not before its latest record (ADR-064).
-  const stamp = notBeforeLatest({ by: generatedBy, at: isoSeconds(now) }, fm);
+  // As stamp, set, link and review choose it (ADR-080): after the latest
+  // record and modified. A date in the future is caught before (planSync).
+  const timed = recordStamp(
+    conceptPath,
+    base,
+    { by: generatedBy, at: isoSeconds(now) },
+    false,
+  );
+  if ("error" in timed) throw new Error(timed.error);
+  const stamp = timed;
   if (write.kind === "new") {
     // A new document: the dates last, in their order.
     for (const key of STAMP_KEYS) delete fm[key];
@@ -615,6 +624,18 @@ export function planSync(
   for (const concept of bundle.concepts.values()) {
     if (!isTask(concept)) continue;
     if (duplicated.has(concept.path)) continue;
+    // A record or modified in the future: no new record can follow it, so
+    // the task is left out until that date is fixed by hand (ADR-080).
+    const timed = recordStamp(
+      concept.path,
+      concept.frontmatter,
+      { by: options.generatedBy, at: isoSeconds(now) },
+      false,
+    );
+    if ("error" in timed) {
+      plan.errors.push({ path: concept.path, message: timed.error });
+      continue;
+    }
     const link = linkInfo(concept);
     if (link === null) {
       const id = exportIds.get(concept.path);

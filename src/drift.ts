@@ -6,7 +6,7 @@
 
 import { posix } from "node:path";
 import { type Bundle, type Concept, findLine } from "./bundle";
-import { type Frontmatter, parseDocument } from "./frontmatter";
+import type { Frontmatter } from "./frontmatter";
 import {
   type ContentHash,
   changedSides,
@@ -17,7 +17,7 @@ import {
 import { hasContentDate } from "./history";
 import { missingRecommended } from "./propose";
 import { DATETIME, writtenNullKeys } from "./schema";
-import { CLOCK_AHEAD_MS, isoSeconds, timeOf } from "./stamps";
+import { timeOf } from "./stamps";
 import { DATE_ONLY_OCCURRED_AT, type Issue, validate } from "./validate";
 
 // Documents with no date for their content (a readable generated.at or
@@ -89,46 +89,6 @@ export function latestRecords(fm: Frontmatter): unknown[] {
   const dated = entries.filter((e) => !Number.isNaN(e.at));
   const latest = Math.max(...dated.map((e) => e.at));
   return dated.filter((e) => e.at === latest).map((e) => e.entry);
-}
-
-// `stamp` for a new record of a document: one second after its latest
-// record when that is not earlier (a record given a later --at, or a
-// clock a little ahead elsewhere), so the new record is the only latest
-// one and its hash is the one compared. Only within the 10 minutes --at
-// allows ahead: a date further on is a mistake, fixed by hand, and the
-// stamp stays now rather than carry it on.
-
-export function notBeforeLatest<T extends { at: string }>(
-  stamp: T,
-  doc: Frontmatter | string | null,
-): T {
-  const fm =
-    typeof doc === "string"
-      ? (() => {
-          const p = parseDocument(doc);
-          return p.ok ? p.frontmatter : null;
-        })()
-      : doc;
-  if (fm === null) return stamp;
-  const at = latestRecords(fm)
-    .map((e) =>
-      e !== null && typeof e === "object"
-        ? (e as Record<string, unknown>).at
-        : e,
-    )
-    .find((v): v is string => typeof v === "string" && DATETIME.test(v));
-  if (at === undefined) return stamp;
-  const latest = new Date(at).getTime();
-  if (
-    latest < new Date(stamp.at).getTime() ||
-    latest > Date.now() + CLOCK_AHEAD_MS
-  ) {
-    return stamp;
-  }
-  return {
-    ...stamp,
-    at: isoSeconds(latest + 1000),
-  };
 }
 
 // The hash check of one document (ADR-064, ADR-070). Null when the hash

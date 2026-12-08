@@ -1,5 +1,9 @@
 # 変更履歴
 
+## 2026-12-09
+
+* **Create**: [ADR-080](/decisions/adr-080-record-time.md) を作成した。記録を書く機能は、`stamp` と同じ決まりで記録する日時を選ぶ（メンテナー承認）。`assess` の更新案と `sync` が、`modified` と未来の日時を見ずに書いていたためである
+
 ## 2026-12-08
 
 * **Create**: [ADR-079](/decisions/adr-079-backfill-named-documents.md) を作成した。`stamp --backfill` に文書を指定したときは、gitで確認できない文書にも、人の確認を根拠にハッシュを追加する（メンテナー承認）。skill `adaptrace-adopt` が、元の日時を残したまま取り込んだ直後にハッシュを追加するためである。あわせて、skillの共通の節から、ハッシュのない文書をgitで調べるという記述を削除した

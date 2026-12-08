@@ -625,3 +625,18 @@ test("a field name YAML would misread is quoted in a Backlog.md file", () => {
   });
   expect(text).toContain("\nplain_key: e\n");
 });
+
+test("a task with a record in the future is left out, with the reason, and the others sync (ADR-080)", async () => {
+  await put(
+    ".adaptrace/tasks/design.md",
+    "---\ntype: Task\ntitle: 設計する\nstate: in_progress\nsatisfies: /requirements/mfa.md\ngenerated: { by: human:sato, at: 2099-01-01T00:00:00Z }\n---\n\nDesign it.\n",
+  );
+  const { plan: p } = await plan();
+  expect(p.errors).toContainEqual({
+    path: "tasks/design.md",
+    message:
+      "tasks/design.md has a record or modified in the future; fix that date by hand first",
+  });
+  expect(kinds(p)).not.toContain("export-new tasks/design.md");
+  expect(kinds(p)).toContain("export-new tasks/build.md");
+});
