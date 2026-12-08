@@ -1465,3 +1465,32 @@ test("supersede moving only the new document's generated.at writes it not before
     "decisions/sns.md has a record or request at 2026-11-25T10:00:00Z, later than the time to write (2026-11-21T10:00:00Z); give a later --at",
   );
 });
+
+test("supersede without --at passes a modified with a fraction of a second (ADR-081)", async () => {
+  const dir = await copy();
+  const ahead = new Date(Date.now() + 60_000);
+  ahead.setUTCMilliseconds(500);
+  const soon = ahead.toISOString();
+  const account = join(dir, "tasks/account.md");
+  await writeFile(
+    account,
+    (await readFile(account, "utf8")).replace(
+      "\ngenerated:",
+      `\nmodified: { by: human:sato, at: ${soon} }\ngenerated:`,
+    ),
+  );
+  capture();
+  expect(
+    await run([
+      "supersede",
+      "decisions/mail.md",
+      "decisions/sns.md",
+      "--bundle",
+      dir,
+      "--write",
+    ]),
+  ).toBe(0);
+  const text = await readFile(join(dir, "decisions/sns.md"), "utf8");
+  const at = /\ngenerated: \{ by: [^,]+, at: ([^,]+),/.exec(text)?.[1] ?? "";
+  expect(new Date(at).getTime()).toBeGreaterThanOrEqual(ahead.getTime());
+});

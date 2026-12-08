@@ -279,7 +279,8 @@ export function planSupersede(
       // when it is later.
       const m = recordTime(fm.modified);
       if (!Number.isNaN(m) && m > new Date(at).getTime() && !tooFarAhead(m)) {
-        at = isoSeconds(m);
+        // Rounded up: a fraction of a second must not leave it before m.
+        at = isoSeconds(Math.ceil(m / 1000) * 1000);
       }
       for (const e of entries) {
         const v =
@@ -641,15 +642,17 @@ export function planSupersede(
     // One time that clears every entry: the new document's too.
     const own = newTimes
       .filter((x) => pastNew(x) && !tooFarAhead(x.t))
-      .reduce<{ t: number } | null>(
+      .reduce<{ t: number; request: boolean } | null>(
         (a, x) => (a === null || x.t > a.t ? x : a),
         null,
       );
     const latest =
-      own !== null && own.t > early.at ? { path: newPath, at: own.t } : early;
+      own !== null && own.t > early.at
+        ? { path: newPath, at: own.t, request: own.request }
+        : { ...early, request: false };
     return {
       // The same time is refused only for a request of the new document.
-      error: `${latest.path} has a record or request at ${isoSeconds(latest.at)}, later than the time to write (${at})${latest.path === newPath ? " or the same" : ""}; give a later --at`,
+      error: `${latest.path} has a record or request at ${isoSeconds(latest.at)}, later than the time to write (${at})${latest.request ? " or the same" : ""}; give a later --at`,
     };
   }
   // The new document takes over a role when anything changes, so the moved
@@ -695,20 +698,22 @@ export function planSupersede(
     // verified would stay the latest, with the hash of the content before.
     if (written !== null && written !== text) {
       // The latest one: a later --at past it clears every entry.
-      const later = newTimes
+      const entry = newTimes
         .filter(pastNew)
-        .reduce<{ t: number; v: string } | null>(
+        .reduce<{ t: number; v: string; request: boolean } | null>(
           (a, x) => (a === null || x.t > a.t ? x : a),
           null,
-        )?.v;
+        );
+      const later = entry?.v;
       if (later !== undefined && tooFarAhead(new Date(later).getTime())) {
         return {
           error: `${newPath} has a record or request in the future (${String(later)}); fix that date by hand first`,
         };
       }
       if (later !== undefined) {
+        // The same time is refused only for a request.
         return {
-          error: `${newPath} has a record or request at ${String(later)}, later than the time to write (${at}) or the same; give a later --at`,
+          error: `${newPath} has a record or request at ${String(later)}, later than the time to write (${at})${entry?.request ? " or the same" : ""}; give a later --at`,
         };
       }
     }
