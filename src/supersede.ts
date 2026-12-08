@@ -161,6 +161,12 @@ export function same(written: unknown, value: string[]): unknown {
 // The latest records and modified: a time written must not be before any
 // of them, as stamp chooses it (ADR-080). modified counts as a record:
 // the same instant is allowed, a later one moves the time.
+// A time as whole seconds, rounded up: one shown or written in place of a
+// time with a fraction of a second is not before it.
+function upToSecond(t: number): string {
+  return isoSeconds(Math.ceil(t / 1000) * 1000);
+}
+
 function timedEntries(fm: Record<string, unknown>): unknown[] {
   const modified = fm.modified;
   return [
@@ -255,7 +261,13 @@ export function planSupersede(
   if (!stamp.given) {
     for (const x of newTimes) {
       if (!pastNew(x) || tooFarAhead(x.t)) continue;
-      at = x.request ? isoSeconds(x.t + 1000) : x.v;
+      // A record keeps its spelling, unless a fraction of a second would
+      // be written: then the whole second after it.
+      at = x.request
+        ? isoSeconds(x.t + 1000)
+        : x.t % 1000 === 0
+          ? x.v
+          : upToSecond(x.t);
     }
     // Nor at or before an entry of a document it rewrites (a record or a
     // request written in the same second, or by a clock a little ahead):
@@ -280,7 +292,7 @@ export function planSupersede(
       const m = recordTime(fm.modified);
       if (!Number.isNaN(m) && m > new Date(at).getTime() && !tooFarAhead(m)) {
         // Rounded up: a fraction of a second must not leave it before m.
-        at = isoSeconds(Math.ceil(m / 1000) * 1000);
+        at = upToSecond(m);
       }
       for (const e of entries) {
         const v =
@@ -545,7 +557,7 @@ export function planSupersede(
       current === undefined ? Math.max(others, modifiedAt) : modifiedAt;
     if (tooFarAhead(notBefore)) {
       return {
-        error: `${doc.path} has a record or request in the future (${isoSeconds(notBefore)}); fix that date by hand first`,
+        error: `${doc.path} has a record or request in the future (${upToSecond(notBefore)}); fix that date by hand first`,
       };
     }
     if (current === undefined && new Date(at).getTime() < notBefore) {
@@ -652,7 +664,7 @@ export function planSupersede(
         : { ...early, request: false };
     return {
       // The same time is refused only for a request of the new document.
-      error: `${latest.path} has a record or request at ${isoSeconds(latest.at)}, later than the time to write (${at})${latest.request ? " or the same" : ""}; give a later --at`,
+      error: `${latest.path} has a record or request at ${upToSecond(latest.at)}, later than the time to write (${at})${latest.request ? " or the same" : ""}; give a later --at`,
     };
   }
   // The new document takes over a role when anything changes, so the moved
@@ -723,12 +735,12 @@ export function planSupersede(
       const m = recordTime(fm.modified);
       if (!Number.isNaN(m) && tooFarAhead(m)) {
         return {
-          error: `${newPath} has a record or request in the future (${isoSeconds(m)}); fix that date by hand first`,
+          error: `${newPath} has a record or request in the future (${upToSecond(m)}); fix that date by hand first`,
         };
       }
       if (!Number.isNaN(m) && m > new Date(at).getTime()) {
         return {
-          error: `${newPath} has a record or request at ${isoSeconds(m)}, later than the time to write (${at}); give a later --at`,
+          error: `${newPath} has a record or request at ${upToSecond(m)}, later than the time to write (${at}); give a later --at`,
         };
       }
     }
