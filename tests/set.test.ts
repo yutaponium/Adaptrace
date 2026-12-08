@@ -531,7 +531,7 @@ test("set matches a source written as a number, and names a title changed by han
   expect(hand.err).toContain("record it with adaptrace stamp");
 });
 
-test("set writes generated for a title back at a review request's value, not the latest record's", async () => {
+test("set does not take a title back at a review request's value that a later record follows", async () => {
   const dir = await bundle();
   const run = (...args: string[]) => cli(dir, [...args, "--by", "human:sato"]);
   expect(
@@ -565,7 +565,8 @@ test("set writes generated for a title back at a review request's value, not the
   );
   // The title at the request is not what the latest generated records.
   const r = await run("set", TASK, "--set", "title=Set up the mail server");
-  expect(r.out).not.toContain(`${TASK}  modified`);
+  expect(r.code).toBe(2);
+  expect(r.err).toContain("its frontmatter changed after its latest record");
 });
 
 test("set takes back a title changed by hand after a review request, and gives title one value", async () => {

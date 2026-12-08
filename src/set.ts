@@ -76,13 +76,15 @@ export function planSet(
   }
   // One value: a key given twice would be written as a list.
   const listed = ["title", "type"].find(
-    (k) => Object.hasOwn(set, k) && typeof set[k] !== "string",
+    (k) =>
+      Object.hasOwn(set, k) &&
+      (typeof set[k] !== "string" || String(set[k]).trim() === ""),
   );
   if (listed !== undefined) {
     return {
       error:
-        set[listed] === null
-          ? `'${listed}' cannot be null`
+        set[listed] === null || typeof set[listed] === "string"
+          ? `'${listed}' cannot be empty or null`
           : `'${listed}' takes one value`,
     };
   }
@@ -151,7 +153,13 @@ export function planSet(
     Object.entries(set).map(([k, v]) => {
       const old = Object.hasOwn(fm, k) ? fm[k] : undefined;
       if (typeof v !== "string") return [k, v];
-      if (typeof old !== "number" && typeof old !== "boolean") return [k, v];
+      // Text with a # is not read as YAML, which would drop it as a comment.
+      if (
+        (typeof old !== "number" && typeof old !== "boolean") ||
+        v.includes("#")
+      ) {
+        return [k, v];
+      }
       let read: unknown;
       try {
         read = Bun.YAML.parse(v);
