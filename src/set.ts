@@ -303,8 +303,7 @@ export function planSet(
   // generated would record a content changed earlier without a record as
   // part of this change.
   if (changed) {
-    // Only a hash tells: git may not decide (outside git, a document not
-    // committed, a shallow clone), and then nothing would be reported.
+    // Only a hash tells whether the content changed without a record.
     if (withErrors(bundle, [path]).length > 0) {
       return { error: `validate reports errors in ${path}; fix them first` };
     }

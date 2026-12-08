@@ -13,8 +13,8 @@ export async function runValidate({
   const format = pickFormat(values.format, ["text", "json"]);
   const bundle = await openBundle(bundleDir);
   // The structure, then the dates (missing, or not updated with the
-  // content), which need git (ADR-029). With --strict, the recommended
-  // keys too, and a warning fails (ADR-057).
+  // content, by the hashes in the records: ADR-064). With --strict, the
+  // recommended keys too, and a warning fails (ADR-057).
   const strict = values.strict ?? false;
   const issues = validateAll(bundle, { strict });
   console.log(

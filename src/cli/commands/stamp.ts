@@ -1,5 +1,6 @@
 import { statSync } from "node:fs";
 import pkg from "../../../package.json";
+import { planBackfill } from "../../backfill";
 import { findConcept } from "../../impact";
 import { ackedDocuments } from "../../link";
 import {
@@ -9,7 +10,7 @@ import {
   writeState,
 } from "../../output";
 import { proposeFiles } from "../../propose";
-import { planBackfill, planStamp } from "../../stamp";
+import { planStamp } from "../../stamp";
 import {
   atOption,
   type Command,
