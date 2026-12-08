@@ -685,7 +685,8 @@ export function planSupersede(
     const latest =
       own !== null && own.t > early.at ? { path: newPath, at: own.t } : early;
     return {
-      error: `${latest.path} has a record or request at ${new Date(latest.at).toISOString().replace(/\.\d{3}Z$/, "Z")}, later than the time to write (${at}) or the same; give a later --at`,
+      // The same time is refused only for a request of the new document.
+      error: `${latest.path} has a record or request at ${new Date(latest.at).toISOString().replace(/\.\d{3}Z$/, "Z")}, later than the time to write (${at})${latest.path === newPath ? " or the same" : ""}; give a later --at`,
     };
   }
   // The new document takes over a role when anything changes, so the moved
@@ -764,7 +765,7 @@ export function planSupersede(
         )?.v;
       if (later !== undefined && tooFarAhead(new Date(later).getTime())) {
         return {
-          error: `${newPath} has a record in the future (${String(later)}); fix that date by hand first`,
+          error: `${newPath} has a record or request in the future (${String(later)}); fix that date by hand first`,
         };
       }
       if (later !== undefined) {
