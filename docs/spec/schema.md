@@ -410,7 +410,7 @@ adaptrace link tasks/sender.md --remove depends_on=/decisions/adr-0001-sendgrid.
 
 ### 見直しの依頼を済ませる（`adaptrace settle <文書>`）
 
-見直しの依頼の項目を削除し、同じ書き込みで見直しを記録します（[ADR-067](../../.adaptrace/decisions/adr-067-review-request-removal.md)、[ADR-072](../../.adaptrace/decisions/adr-072-link-and-settle.md)）。項目の削除と記録を1回で行うので、項目だけが消えることはありません。見直しの記録には `review` を使います（下の「見直しの記録」、[ADR-077](../../.adaptrace/decisions/adr-077-review-command.md)）。`settle` はv2.xでも動きます。ハッシュのない依頼がある文書など、`review` が断る文書では、CLIのメッセージが `settle` を案内します。意味が変わっていなければ、先に `stamp --verified` で記録します（下の「使い方の誤り」）。
+見直しの依頼の項目を削除し、同じ書き込みで見直しを記録します（[ADR-067](../../.adaptrace/decisions/adr-067-review-request-removal.md)、[ADR-072](../../.adaptrace/decisions/adr-072-link-and-settle.md)）。項目の削除と記録を1回で行うので、項目だけが消えることはありません。見直しの記録には `review` を使います（下の「見直しの記録」、[ADR-077](../../.adaptrace/decisions/adr-077-review-command.md)）。`settle` はv3.0.0でも動きます。ハッシュのない依頼がある文書など、`review` が断る文書では、CLIのメッセージが `settle` を案内します。意味が変わっていなければ、先に `stamp --verified` で記録します（下の「使い方の誤り」）。
 
 ```bash
 adaptrace settle tasks/sender.md --by human:sato                                       # すべての依頼を済ませる：verified

@@ -8,7 +8,7 @@
 
 互換性のない変更があるので、メジャーバージョンを上げた（ADR-075）。v2.0.0で予告したとおり、gitの検査を削除した。
 
-- **記録にハッシュのない文書を、gitの履歴で調べなくなった**（ADR-064、ADR-070、ADR-075）。そうした文書は、`validate` が `missing-content-hash` で示し、`--strict` では失敗にする。`link`、`settle`、`supersede`、`review`、`set` は、ハッシュのない文書に記録を書くことを断る。更新する前に、v2.0.0で `adaptrace stamp --backfill --write` を実行し、ハッシュを書いておく。v3.0.0でも `stamp --backfill` は使える
+- **記録にハッシュのない文書を、gitの履歴で調べなくなった**（ADR-064、ADR-070、ADR-075）。そうした文書は、`validate` が `missing-content-hash` で示し、`--strict` では失敗にする。`link`（`verified` を書くとき）、`settle`（`--changed` のないとき）、`supersede`（新しい文書）も、ハッシュのない文書を断る。詳しくは、下の「Removed」を見る。`supersede` は、ハッシュのない依存元を付け替える。付け替えた後は `stamp --backfill` でハッシュを追加できないので、先に実行しておく。更新する前に、v2.0.0で `adaptrace stamp --backfill --write` を実行し、ハッシュを書いておく。v3.0.0でも `stamp --backfill` は使える
 - **コマンドが読まないオプションは、すべて使い方の誤り（終了コード2）になった**。v2.0.0では、一部のオプションを黙って無視していた。スクリプトやCIで、使わないオプションを付けている場合は外す
 - **MCPの `propose_update` の機能を絞った**（ADR-076、ADR-078）。`review`、`resources`、依存関係のキー、記録のキーを受け付けず、`by` が必須になった。見直しの記録は `propose_review`、依存関係の変更は `propose_link` か `propose_supersede` で行う
 

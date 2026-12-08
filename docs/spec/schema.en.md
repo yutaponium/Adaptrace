@@ -405,7 +405,7 @@ adaptrace link tasks/sender.md --remove depends_on=/decisions/adr-0001-sendgrid.
 
 ### Settling review requests (`adaptrace settle <document>`)
 
-Removes the entries of review requests and, in the same write, records the review ([ADR-067](../../.adaptrace/decisions/adr-067-review-request-removal.md), [ADR-072](../../.adaptrace/decisions/adr-072-link-and-settle.md)). As the removal and the record are one write, an entry is never removed alone. A review is recorded with `review` ("Recording a review" below, [ADR-077](../../.adaptrace/decisions/adr-077-review-command.md)); `settle` still works in v2.x. For a document `review` refuses, such as one with a request without a hash, the CLI messages point to `settle`. When the meaning did not change, it is recorded with `stamp --verified` first (the usage errors below).
+Removes the entries of review requests and, in the same write, records the review ([ADR-067](../../.adaptrace/decisions/adr-067-review-request-removal.md), [ADR-072](../../.adaptrace/decisions/adr-072-link-and-settle.md)). As the removal and the record are one write, an entry is never removed alone. A review is recorded with `review` ("Recording a review" below, [ADR-077](../../.adaptrace/decisions/adr-077-review-command.md)); `settle` still works in v3.0.0. For a document `review` refuses, such as one with a request without a hash, the CLI messages point to `settle`. When the meaning did not change, it is recorded with `stamp --verified` first (the usage errors below).
 
 ```bash
 adaptrace settle tasks/sender.md --by human:sato                                       # settles every request: verified
