@@ -10,7 +10,7 @@ import { dependencyTarget, dependencyTargets } from "./graph";
 import { documentHash, textHashedStamp } from "./hash";
 import { contentDate, openReviewRequests, reviewRequests } from "./history";
 import { DATETIME, RELINKED_KEYS } from "./schema";
-import { CLOCK_AHEAD_MS, isoSeconds, recordTime, timeOf } from "./stamps";
+import { CLOCK_AHEAD_MS, isoSeconds, recordTime } from "./stamps";
 
 // Whether nobody changed the content of a document (its text at `path`)
 // since its last record, as the hash shows (ADR-070). False when there is
@@ -491,7 +491,6 @@ export function planSupersede(
     // A value that only looks like a datetime (month 13) is not read.
     const orNever = (t: number) =>
       Number.isNaN(t) ? Number.NEGATIVE_INFINITY : t;
-    const _time = (v: unknown) => orNever(timeOf(v));
     const entryTime = (e: unknown) => orNever(recordTime(e));
     const requestEntries = Array.isArray(fm.review_requested)
       ? fm.review_requested

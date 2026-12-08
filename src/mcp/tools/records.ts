@@ -8,7 +8,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import pkg from "../../../package.json";
 import type { Bundle } from "../../bundle";
-import { withFiles as withBundleFiles } from "../../bundle";
+import { withFiles } from "../../bundle";
 import { editFrontmatter } from "../../frontmatter";
 import { findConcept } from "../../impact";
 import {
@@ -429,7 +429,7 @@ export function registerProposeReview(
       const bundle =
         fixed === original
           ? opened
-          : withBundleFiles(opened, [{ path: found, text: fixed }]);
+          : withFiles(opened, [{ path: found, text: fixed }]);
       const reviewed = planned(() =>
         planReview(
           bundle,
