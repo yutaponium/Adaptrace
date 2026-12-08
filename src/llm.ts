@@ -7,11 +7,10 @@ import { spawn } from "node:child_process";
 import { z } from "zod";
 import type { AssessContext, AssessItem } from "./assess";
 import type { Bundle } from "./bundle";
-import { notBeforeLatest } from "./drift";
 import { addVerified, editFrontmatter, parseDocument } from "./frontmatter";
 import { textHashedStamp } from "./hash";
 import { type Proposal, proposal } from "./propose";
-import { hiddenDependencies } from "./stamp";
+import { hiddenDependencies, recordStamp } from "./stamp";
 import { contentChanged, withModified } from "./stamps";
 import { validate } from "./validate";
 
@@ -306,10 +305,6 @@ export async function assess(
     // An empty body is no new text: it would erase the document.
     if (body !== undefined && body.trim() === "") body = undefined;
     const reviewed = judgment.verdict === "none" || body !== undefined;
-    const stamp = notBeforeLatest(
-      { by: options.by, at: options.now },
-      item.content,
-    );
     const reworded =
       body === undefined
         ? item.content
@@ -319,6 +314,27 @@ export async function assess(
     const moves =
       judgment.verdict === "major" &&
       contentChanged(item.content, reworded, item.path);
+    // As stamp, set, link and review choose it (ADR-080): after the latest
+    // record and modified; a date in the future is fixed by hand first.
+    // Only a proposal that records the review needs a time. Told before
+    // withheld, whose advice would be refused for the same date.
+    const parsedItem = parseDocument(item.content);
+    const timed = recordStamp(
+      item.path,
+      parsedItem.ok ? (parsedItem.frontmatter ?? {}) : {},
+      { by: options.by, at: options.now },
+      false,
+    );
+    if (reviewed && "error" in timed) {
+      return {
+        ...base,
+        judgment,
+        ...(unchanged ? { unchanged } : {}),
+        error: timed.error,
+        proposal: null,
+      };
+    }
+    const stamp = "error" in timed ? null : timed;
     // verified would also count as a review against the other dependencies
     // changed since, which this assessment did not look at (ADR-072).
     const hidden =
@@ -334,19 +350,22 @@ export async function assess(
         proposal: null,
       };
     }
-    const recorded = !reviewed
-      ? reworded
-      : moves
-        ? editFrontmatter(
-            reworded,
-            {
-              generated: textHashedStamp(stamp, reworded, item.path),
-            },
-            ["timestamp"],
-          )
-        : addVerified(reworded, textHashedStamp(stamp, reworded, item.path));
+    const recorded =
+      !reviewed || stamp === null
+        ? reworded
+        : moves
+          ? editFrontmatter(
+              reworded,
+              {
+                generated: textHashedStamp(stamp, reworded, item.path),
+              },
+              ["timestamp"],
+            )
+          : addVerified(reworded, textHashedStamp(stamp, reworded, item.path));
     const text =
-      !reviewed || recorded === null ? null : withModified(recorded, stamp);
+      stamp === null || !reviewed || recorded === null
+        ? null
+        : withModified(recorded, stamp);
     if (reviewed && text === null) {
       return {
         ...base,

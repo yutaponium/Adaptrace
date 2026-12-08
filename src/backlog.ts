@@ -17,11 +17,11 @@ import {
 } from "./backlog-files";
 import { serialize } from "./backlog-yaml";
 import type { Bundle, Concept } from "./bundle";
-import { notBeforeLatest } from "./drift";
 import type { Frontmatter } from "./frontmatter";
 import { hashedStamp } from "./hash";
 import { resolvePath } from "./links";
 import { writtenNullKeys } from "./schema";
+import { recordStamp } from "./stamp";
 import {
   bodyText,
   contentKeysChanged,
@@ -371,8 +371,17 @@ function adaptraceFrontmatter(
   if (Object.keys(view.fields).length > 0) backlog.fields = view.fields;
   if (unmapped.length > 0) backlog.unmapped_dependencies = unmapped;
   fm.backlog = backlog;
-  // Not before its latest record (ADR-064).
-  const stamp = notBeforeLatest({ by: generatedBy, at: isoSeconds(now) }, fm);
+  // As stamp, set, link and review choose it (ADR-080): after the latest
+  // record and modified. planSync leaves out a task dated in the future
+  // (leftOut) before it gets here.
+  const timed = recordStamp(
+    conceptPath,
+    base,
+    { by: generatedBy, at: isoSeconds(now) },
+    false,
+  );
+  if ("error" in timed) throw new Error(timed.error);
+  const stamp = timed;
   if (write.kind === "new") {
     // A new document: the dates last, in their order.
     for (const key of STAMP_KEYS) delete fm[key];
@@ -467,6 +476,24 @@ export function planSync(
     pathsById.set(key, path);
     imports.push(task);
   }
+  // A task with a record or modified in the future gets no new record: it
+  // is left out, with the reason, until that date is fixed by hand
+  // (ADR-080). Checked only where a record would be written.
+  const leftOutPaths = new Set<string>();
+  const leftOut = (path: string, fm: Frontmatter): boolean => {
+    const timed = recordStamp(
+      path,
+      fm,
+      { by: options.generatedBy, at: isoSeconds(now) },
+      false,
+    );
+    if (!("error" in timed)) return false;
+    if (!leftOutPaths.has(path)) {
+      leftOutPaths.add(path);
+      plan.errors.push({ path, message: timed.error });
+    }
+    return true;
+  };
   // Ids for Adaptrace tasks that will be exported for the first time.
   const exportIds = new Map<string, string>();
   const prefixOk = SAFE_ID.test(`${backlog.config.prefix}-1`);
@@ -487,6 +514,8 @@ export function planSync(
       ) {
         continue;
       }
+      // No id for a task left out: others would depend on it in Backlog.md.
+      if (leftOut(concept.path, concept.frontmatter)) continue;
       const id = nextId();
       exportIds.set(concept.path, id);
       ids.set(concept.path, normalizeId(id));
@@ -510,6 +539,7 @@ export function planSync(
       });
       return;
     }
+    if (leftOut(concept.path, concept.frontmatter)) return;
     // Write both sides from the same view, so the next run sees them in sync:
     // a missing state becomes the default status, and a new task records the
     // created_date that Backlog.md keeps.
@@ -571,6 +601,7 @@ export function planSync(
     // The body there now, for a document that exists.
     bodyBefore = "",
   ) => {
+    if (!isNew && leftOut(path, base)) return;
     plan.actions.push(
       isNew
         ? {
@@ -620,7 +651,11 @@ export function planSync(
       const id = exportIds.get(concept.path);
       if (id !== undefined) {
         exportTo(concept, adaptraceView(concept, null, ids), id, null, []);
-      } else if (direction !== "import" && prefixOk) {
+      } else if (
+        direction !== "import" &&
+        prefixOk &&
+        !leftOutPaths.has(concept.path)
+      ) {
         const state = concept.frontmatter.state;
         plan.actions.push({
           kind: "unmapped-state",
@@ -661,7 +696,7 @@ export function planSync(
     if (mineHash === theirsHash) {
       if (link.sync === mineHash) {
         plan.inSync++;
-      } else {
+      } else if (!leftOut(concept.path, concept.frontmatter)) {
         // Same content on both sides but no record of it: just record it.
         plan.actions.push({
           kind: "link",

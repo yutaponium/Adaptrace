@@ -79,3 +79,4 @@
 * [ADR-077](adr-077-review-command.md) - 見直しの記録を、`adaptrace review` と `propose_review` にまとめる
 * [ADR-078](adr-078-frontmatter-by-tools.md) - 人が手で変更するのは本文だけにし、フロントマターはCLI、MCPのツール、skillで変更する
 * [ADR-079](adr-079-backfill-named-documents.md) - `stamp --backfill` に文書を指定したときは、gitで確認できない文書にも、人の確認を根拠にハッシュを追加する
+* [ADR-080](adr-080-record-time.md) - 記録を書く機能は、記録する日時を同じ決まりで選ぶ

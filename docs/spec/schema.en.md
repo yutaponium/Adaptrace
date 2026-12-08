@@ -300,6 +300,7 @@ generated: { by: human:alice, at: 2026-12-01T10:00:00+09:00, sha256: { frontmatt
   - A leading BOM is removed and line ends become LF. Blank lines before the body and whitespace and blank lines at its end are removed. It is hashed in UTF-8
   - Spaces at the end of a line are kept: in Markdown, two of them are a line break. No Unicode normalization is applied
 - The features that write `generated` or `verified` write `sha256` too: `new`, `extract --write`, `meeting --write`, `sync`, `supersede`, `stamp`, `set`, `link`, `settle`, `review`, MCP `propose_document` and `propose_update`, and the update proposals of `assess`. `link` writes it in review requests too. `migrate-dates` does not ("Migrating dates" above)
+- The features that write a record, except `supersede`, choose its time by one rule ([ADR-080](../../.adaptrace/decisions/adr-080-record-time.md)): after both the latest record and `modified`, one second after them when the current time is not later. A document whose record or `modified` is more than 10 minutes in the future is not written: fix that date by hand first. `stamp`, `set`, `link`, `settle` and `review` take it as a usage error; `assess` makes no proposal for it and `sync` does not sync that task, each saying why. This is checked only when a record would be written: a task already in sync, for one, is no error
 - When `supersede` writes a `sha256` in the new document's `generated` and the document has a later record (`verified` and so on), or a review request at the same time or later, it is a usage error: that entry would stay the latest, with the hash of the content before. Give a later `--at`. Without `--at`, it writes at the record's time, or one second after the request
 - `supersede` writes the `sha256` of the content after the rewrite in the request's entry. When the content before it differs from the latest record (a change without a record), it writes no `sha256`, so as not to hide that change. When a request for the same new document is still the document's newest entry, its `sha256` becomes the value after the rewrite, again only when the content before it matches the hash of the latest record or of a request. When the content before it differs (a change without a record), its `sha256` is removed: a hash of the content before would make `review` read the rewrite as a change by hand. When removing it would remove a comment, the document is treated as one that cannot be changed safely
 
@@ -632,7 +633,7 @@ If the task of a `backlog.id` is not in Backlog.md, it is reported. It is neithe
 If that task was archived in Backlog.md (it is in `archive/tasks/` or `archive/drafts/`), it is reported as `archived` instead of `missing`. Nothing is written on either side. If the Adaptrace document changed since the last sync, it gets `changed: true`; that change is not exported. If a task with the same id is also in `drafts/`, it is `missing`.
 If two or more Tasks have the same `backlog.id`, none of them is synced and it is reported. This tends to happen when a document is copied.
 
-The exit code is 1 if there is a conflict, a missing task, an unmapped `state`, a duplicate `backlog.id`, or an unreadable Backlog.md file. If there are only pending and archived tasks, it is 0.
+The exit code is 1 if there is a conflict, a missing task, an unmapped `state`, a duplicate `backlog.id`, an unreadable Backlog.md file, or a task left out for a date in the future. If there are only pending and archived tasks, it is 0.
 
 ## Kanban board (`adaptrace board [bundle]`)
 
@@ -680,7 +681,7 @@ The diff can be applied with `patch -p1 -d <bundle>`.
 
 As the `none` and `minor` proposals write `verified`, the "Checks before writing `verified`" are made. When another dependency besides the one judged is newer than the document, no proposal is made, and the reason is shown, with the new body of a `minor` answer that has one. It is no error, so the exit code does not change. In JSON, the reason is in `withheld` of each dependent ([ADR-072](../../.adaptrace/decisions/adr-072-link-and-settle.md)).
 
-Dependents with an unreadable answer, a failed command or a timeout are shown as errors. In that case the exit code is 1. Otherwise it is 0. `--format json` is supported.
+Dependents with an unreadable answer, a failed command, a timeout, or a date in the future that leaves them without a proposal are shown as errors. In that case the exit code is 1. Otherwise it is 0. `--format json` is supported.
 
 ## Creating a bundle (`adaptrace init [bundle]`)
 

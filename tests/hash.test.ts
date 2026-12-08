@@ -874,22 +874,34 @@ test("a new record is not earlier than a later record (a later --at)", async () 
     "--write",
   ]);
   const path = join(dir, "tasks/sender.md");
-  const { notBeforeLatest } = await import("../src/drift");
+  const { recordStamp } = await import("../src/stamp");
+  const { parseDocument } = await import("../src/frontmatter");
+  const fm = (text: string) => {
+    const parsed = parseDocument(text);
+    return parsed.ok ? (parsed.frontmatter ?? {}) : {};
+  };
   const now = { by: "x", at: new Date().toISOString() };
   // One second after it, so the new record is the only latest one.
-  expect(notBeforeLatest(now, await readFile(path, "utf8")).at).toBe(
-    new Date(new Date(soon).getTime() + 1000)
+  expect(
+    recordStamp("a.md", fm(await readFile(path, "utf8")), now, false),
+  ).toEqual({
+    ...now,
+    at: new Date(new Date(soon).getTime() + 1000)
       .toISOString()
       .replace(/\.\d{3}Z$/, "Z"),
-  );
-  // A date far ahead is not carried on.
-  const far = { by: "x", at: now.at };
+  });
+  // A date far ahead is fixed by hand first (ADR-080), as stamp says.
   expect(
-    notBeforeLatest(
-      far,
-      "---\ngenerated: { by: a, at: 2099-01-01T00:00:00Z }\n---\n",
-    ).at,
-  ).toBe(now.at);
+    recordStamp(
+      "a.md",
+      fm("---\ngenerated: { by: a, at: 2099-01-01T00:00:00Z }\n---\n"),
+      now,
+      false,
+    ),
+  ).toEqual({
+    error:
+      "a.md has a record or modified in the future; fix that date by hand first",
+  });
 });
 
 test("backfill hashes generated and verified at the same instant", async () => {

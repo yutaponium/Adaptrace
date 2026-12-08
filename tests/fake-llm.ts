@@ -108,6 +108,9 @@ if (mode === "fail") {
       "\n# MFA の受け入れ基準\n\n- TOTP のコードでログインできる\n",
     ),
   );
+} else if (mode === "major-nobody") {
+  // major, with no new body: nothing to record.
+  console.log(answer("major", null));
 } else if (mode === "minor") {
   // A wording fix for every document.
   console.log(answer("minor", "\n# Reworded\n\nThe same, in other words.\n"));

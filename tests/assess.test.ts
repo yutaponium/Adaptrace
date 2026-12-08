@@ -289,3 +289,31 @@ test("frontmatter in the LLM's body is dropped", async () => {
   expect(content).toContain("- SMS のコードでもログインできる");
   expect(content).not.toContain("type: Hacked");
 });
+
+test("a dependent with a record in the future gets no proposal, as stamp refuses it (ADR-080)", async () => {
+  const path = join(root, "tasks/login.md");
+  await writeFile(
+    path,
+    (await readFile(path, "utf8")).replace(
+      "\nsatisfies:",
+      "\nmodified: { by: human:sato, at: 2099-01-01T00:00:00Z }\nsatisfies:",
+    ),
+  );
+  const { bundle, ctx } = await context();
+  const results = await run(bundle, ctx, FAKE);
+  const login = results.find((r) => r.path === "tasks/login.md");
+  expect(login?.proposal).toBeNull();
+  expect(login?.error).toBe(
+    "tasks/login.md has a record or modified in the future; fix that date by hand first",
+  );
+  // The others are proposed as before.
+  expect(
+    results.find((r) => r.path === "acceptance/mfa.md")?.proposal,
+  ).not.toBeNull();
+  // A verdict that records nothing is no error.
+  const nobody = await run(bundle, ctx, `${FAKE} major-nobody`);
+  const plain = nobody.find((r) => r.path === "tasks/login.md");
+  expect(plain?.judgment?.verdict).toBe("major");
+  expect(plain?.error).toBeUndefined();
+  expect(plain?.proposal).toBeNull();
+});
