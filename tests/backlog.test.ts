@@ -11,8 +11,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { applySync, planSync } from "../src/backlog";
 import { finishedStates, loadBacklog, slug } from "../src/backlog-files";
+import { serialize } from "../src/backlog-yaml";
 import { board } from "../src/board";
 import { loadBundle } from "../src/bundle";
+import { parseDocument } from "../src/frontmatter";
 import { buildGraph } from "../src/graph";
 
 let dir: string;
@@ -604,4 +606,22 @@ test("finishedStates: the defaults or --done, with the Backlog.md statuses for T
       prefix: "task",
     }).tasks,
   ).toEqual([...DEFAULTS, "shipped"]);
+});
+
+test("a field name YAML would misread is quoted in a Backlog.md file", () => {
+  const fields = {
+    "#k": "a",
+    "a: b": "b",
+    "- x": "c",
+    "[k]": "d",
+    plain_key: "e",
+  };
+  const text = serialize({ id: "task-1", ...fields }, "\n# T\n", "backlog");
+  const parsed = parseDocument(text);
+  expect(parsed.ok).toBe(true);
+  expect(parsed.ok ? parsed.frontmatter : null).toEqual({
+    id: "task-1",
+    ...fields,
+  });
+  expect(text).toContain("\nplain_key: e\n");
 });

@@ -49,6 +49,10 @@
 - 存在しないコマンドに、余分な引数や、一部のコマンドにしか使えないオプションを付けたときは、先に `unknown command` を示すようにした
 - `set` とMCPの `propose_update` が、ハッシュのない文書を断るときの案内を、`link`、`settle`、`supersede` と同じにした。文書の状態で、`stamp --backfill` か `stamp` かを示す。これまでは、旧形式の `timestamp` の文書など `stamp --backfill` で記録できない文書にも、`stamp --backfill` を案内していた。`review` も、`review_requested` がリストでない文書には、`stamp --backfill` ではなく `stamp` を案内する。ハッシュのない依頼がある `status: draft` の文書には、`settle` ではなく、`stamp` で記録した後に `review` で依頼を済ませるよう案内する。`settle` は下書きを断るためである。`review_requested` がリストでない文書には、先に手で修正するよう案内する
 
+### Fixed
+
+- `sync` がBacklog.mdのタスクに書くフィールドの名前を、YAMLが同じ文字列として読めないときは引用符で囲むようにした。これまでは、`#` で始まる名前のフィールドが消え、`: ` を含む名前などではタスクのファイルが壊れていた
+
 ## [2.0.0] - 2026-12-08
 
 コマンドの使い方が変わる、互換性のない変更があるので、メジャーバージョンを上げた（ADR-075）。

@@ -444,7 +444,7 @@ test("each command declares the options it reads", async () => {
   >();
   for (const file of await readdir(dir)) {
     const text = await readFile(join(dir, file), "utf8");
-    const group = text.includes('import { runRecordCommand } from "./link"')
+    const group = /\brunRecordCommand\b[^;]*from "\.\/link"/.test(text)
       ? "link.ts"
       : file;
     const g = groups.get(group) ?? { read: new Set(), declared: new Set() };

@@ -7,6 +7,9 @@ import { type Frontmatter, serializeDocument } from "./frontmatter";
 const NEEDS_QUOTES =
   /^(\d{4}-\d\d?-\d\d?([Tt ].*)?|[-+]?(\d[\d_]*(\.\d*)?|\.\d+)([eE][-+]?\d+)?|0x[\da-fA-F]+|0o?[0-7]+|true|false|yes|no|on|off|y|n|null|~|\.inf|\.nan)$/i;
 
+// A key written plain: letters, digits, _ . - (not first).
+const PLAIN_KEY = /^[\p{L}_][\p{L}\p{N}_.-]*$/u;
+
 function quote(value: string): string {
   return `'${value.replace(/'/g, "''")}'`;
 }
@@ -25,7 +28,10 @@ function backlogYaml(value: unknown, indent = ""): string {
     if (entries.length === 0) return " {}";
     return entries
       .map(([k, v]) => {
-        return `\n${indent}${k}:${backlogYaml(v, `${indent}  `)}`;
+        // A name YAML would not read back as itself ("#k", "a: b") is
+        // quoted, or the field would be lost or the file broken.
+        const key = PLAIN_KEY.test(k) && !NEEDS_QUOTES.test(k) ? k : quote(k);
+        return `\n${indent}${key}:${backlogYaml(v, `${indent}  `)}`;
       })
       .join("");
   }
