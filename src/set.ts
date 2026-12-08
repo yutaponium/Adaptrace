@@ -100,10 +100,29 @@ export function planSet(
           (o) =>
             o !== null &&
             typeof o === "object" &&
-            (o as Record<string, unknown>).title === n.title,
+            String((o as Record<string, unknown>).title) === n.title,
         );
         return i === -1 ? n : old.splice(i, 1)[0];
       }),
+    };
+  }
+  // A key given the value it has is no change (a number given as text
+  // too): it is not written again, nor reported.
+  set = Object.fromEntries(
+    Object.entries(set).filter(([k, v]) => {
+      if (!Object.hasOwn(fm, k)) return true;
+      const old = fm[k];
+      if (JSON.stringify(old) === JSON.stringify(v)) return false;
+      return !(
+        typeof v === "string" &&
+        (typeof old === "number" || typeof old === "boolean") &&
+        String(old) === v
+      );
+    }),
+  );
+  if (Object.keys(set).length === 0 && unset.length === 0) {
+    return {
+      error: `${path}: nothing to change: it already has these values`,
     };
   }
   // A new key goes above modified and generated, as the skills write
@@ -141,7 +160,15 @@ export function planSet(
       error: `${path}: nothing to change: it already has these values`,
     };
   }
-  const changed = contentChanged(before, rewritten, path);
+  // A content set back to what a record or request holds (undoing a hand
+  // edit) is no change of the content: modified only.
+  const concept = bundle.concepts.get(path);
+  const restored =
+    concept !== undefined &&
+    (hashDrift(concept)?.length ?? 0) > 0 &&
+    hashDrift({ frontmatter: back.frontmatter, body: back.body, path })
+      ?.length === 0;
+  const changed = !restored && contentChanged(before, rewritten, path);
   // generated would record a content changed earlier without a record as
   // part of this change.
   if (changed) {
@@ -150,7 +177,6 @@ export function planSet(
     if (withErrors(bundle, [path]).length > 0) {
       return { error: `validate reports errors in ${path}; fix them first` };
     }
-    const concept = bundle.concepts.get(path);
     const sides = concept === undefined ? null : hashDrift(concept);
     if (sides === null) {
       return {

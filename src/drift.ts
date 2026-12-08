@@ -455,7 +455,18 @@ export function hashDrift(
 // What to do about a content changed without a record, by the side that
 // changed (ADR-078): the frontmatter is changed with commands, and a body
 // edited by hand is recorded.
-function recordAdvice(frontmatter: boolean, body: boolean): string {
+// Without a hash (`hashed` false), only stamp records it: set and review
+// need a hash in the record to tell what changed.
+function recordAdvice(
+  frontmatter: boolean,
+  body: boolean,
+  hashed = true,
+): string {
+  if (!hashed) {
+    return frontmatter
+      ? "record it with adaptrace stamp (generated); set and review need a hash in the record first, and undoing the change by hand would be one more change without a record"
+      : "record it with adaptrace stamp (--verified when it was only wording)";
+  }
   const advice: string[] = [];
   if (frontmatter) {
     advice.push(
@@ -496,7 +507,7 @@ export function driftIssues(
       code: "stale-generated",
       file: concept.path,
       line: 1,
-      message: `the content (${sides.map((s) => (s === "frontmatter" ? "frontmatter: title, dependency keys or sources" : s)).join("; ")}) changed after the last record (its sha256) without a new generated or verified: ${recordAdvice(sides.includes("frontmatter"), sides.includes("body"))}; with MCP, propose_update (review: true for wording); a generated or verified written by hand keeps the old sha256`,
+      message: `the content (${sides.map((s) => (s === "frontmatter" ? "frontmatter: title, dependency keys or sources" : s)).join("; ")}) changed after the last record (its sha256) without a new generated or verified: ${recordAdvice(sides.includes("frontmatter"), sides.includes("body"))}; with MCP, ${sides.includes("body") ? "propose_update (review: true for wording)" : "propose_stamp"}; a generated or verified written by hand keeps the old sha256`,
     });
   }
   return [...issues, ...gitDriftIssues(bundle, byGit, unsure)];
@@ -643,6 +654,7 @@ function gitDriftIssues(
         message: `the content (${what.join(", ")}) changed in ${where} without a new generated or verified: ${recordAdvice(
           what.some((w) => w !== "body"),
           what.includes("body"),
+          false,
         )}`,
       });
     }

@@ -319,3 +319,60 @@ test("set keeps two sources with one title as two", async () => {
     { title: "Notes" },
   ]);
 });
+
+test("set undoes a title changed by hand with modified only", async () => {
+  const dir = await bundle();
+  const p = join(dir, TASK);
+  const generated = (await fm(dir)).generated;
+  await writeFile(
+    p,
+    (await readFile(p, "utf8")).replace(
+      /^title: .*$/m,
+      "title: Changed by hand",
+    ),
+  );
+  const r = await set(dir, "--set", "title=Set up the mail server", "--write");
+  expect(r.err).toBe("");
+  expect(r.code).toBe(0);
+  expect(r.out).toContain(`${TASK}  modified`);
+  expect((await fm(dir)).generated).toEqual(generated);
+  expect(await issues(dir)).toEqual([]);
+});
+
+test("set keeps a source whose title reads as a number, and skips a value it has", async () => {
+  const dir = await bundle();
+  const p = join(dir, TASK);
+  await writeFile(
+    p,
+    (await readFile(p, "utf8")).replace(
+      /^generated:/m,
+      "priority: 3\nsources:\n  - { title: 2024, url: https://example.com/2024 }\ngenerated:",
+    ),
+  );
+  expect(
+    (await cli(dir, ["stamp", TASK, "--by", "human:sato", "--write"])).code,
+  ).toBe(0);
+  const same = await set(dir, "--set", "priority=3");
+  expect(same.code).toBe(2);
+  expect(same.err).toContain("nothing to change");
+  const r = await set(
+    dir,
+    "--set",
+    "priority=3",
+    "--set",
+    "sources=2024",
+    "--set",
+    "sources=Other",
+    "--format",
+    "json",
+    "--write",
+  );
+  expect(r.code).toBe(0);
+  expect(JSON.parse(r.out).set).toEqual(["sources"]);
+  const after = await fm(dir);
+  expect(after.priority).toBe(3);
+  expect(after.sources).toEqual([
+    { title: 2024, url: "https://example.com/2024" },
+    { title: "Other" },
+  ]);
+});
