@@ -1,5 +1,3 @@
-import { writeFile } from "node:fs/promises";
-import { join } from "node:path";
 import { findConcept } from "../../impact";
 import { ackedDocuments } from "../../link";
 import { pushWriteTail } from "../../output";
@@ -15,6 +13,7 @@ import {
   pickFormat,
   readerFor,
   UsageError,
+  writeChanges,
 } from "../shared";
 
 export async function runSet({
@@ -79,18 +78,15 @@ export async function runSet({
   if ("error" in change) throw new UsageError(change.error);
   const proposed = proposeFiles(bundle, [change]);
   const errors = proposed.newIssues.some((i) => i.severity === "error");
-  let written = false;
-  let writeError: string | null = null;
-  if (values.write && errors) {
-    writeError = "the change would have errors";
-  } else if (values.write) {
-    try {
-      await writeFile(join(bundle.root, change.path), change.text);
-      written = true;
-    } catch (e) {
-      writeError = `${change.path}: ${(e as Error).message}`;
-    }
-  }
+  const outcome = await writeChanges(
+    bundle.root,
+    [change],
+    values.write ?? false,
+    errors,
+    "the change",
+  );
+  const written = outcome.written.length > 0;
+  const { writeError } = outcome;
   const diff = proposed.proposals[0]?.diff ?? "";
   if (format === "json") {
     console.log(

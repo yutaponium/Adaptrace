@@ -140,16 +140,17 @@ export function readerFor(root: string): (path: string) => string {
 }
 
 // Writes the planned changes in order, when asked and without errors,
-// stopping at the first failure.
+// stopping at the first failure. `what` names them in the message.
 export async function writeChanges(
   root: string,
   changes: readonly { path: string; text: string }[],
   write: boolean,
   errors: boolean,
+  what = "the changes",
 ): Promise<{ written: string[]; writeError: string | null }> {
   const written: string[] = [];
   if (!write) return { written, writeError: null };
-  if (errors) return { written, writeError: "the changes would have errors" };
+  if (errors) return { written, writeError: `${what} would have errors` };
   for (const c of changes) {
     try {
       await writeFile(join(root, c.path), c.text);

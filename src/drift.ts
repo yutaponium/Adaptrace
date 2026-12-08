@@ -276,6 +276,43 @@ export function recommendedIssues(bundle: Bundle): Issue[] {
     );
 }
 
+// Whether `fm` has a review request without a hash this version reads (or
+// review_requested written as no list): nothing tells what changed since.
+export function unhashedRequest(fm: Frontmatter): boolean {
+  const requests = fm.review_requested;
+  return (
+    requests !== undefined &&
+    requests !== null &&
+    (!Array.isArray(requests) ||
+      requests.some((e) => recordHash(e).kind !== "hash"))
+  );
+}
+
+// Whether stamp --backfill can add the hash to `fm`, as planBackfill picks
+// its documents: every latest record is a mapping without a hash (not the
+// legacy timestamp, nor one of a method a later version wrote), and every
+// review request has one.
+export function backfillable(fm: Frontmatter): boolean {
+  const latest = latestRecords(fm);
+  return (
+    latest.length > 0 &&
+    !unhashedRequest(fm) &&
+    latest.every(
+      (e) =>
+        e !== null && typeof e === "object" && recordHash(e).kind === "none",
+    )
+  );
+}
+
+// The stale-generated issue of `doc` (its content changed after its latest
+// record, by the hash), or undefined.
+export function staleGenerated(
+  bundle: Bundle,
+  doc: Concept,
+): Issue | undefined {
+  return driftIssues(bundle, [doc]).find((i) => i.code === "stale-generated");
+}
+
 // What to run so that a document the hash cannot check can be checked:
 // stamp --backfill adds a hash only where every latest record is a mapping
 // without one and every review request has one (as planBackfill picks its
@@ -283,25 +320,16 @@ export function recommendedIssues(bundle: Bundle): Issue[] {
 // without a hash settled with a review of the whole document.
 function uncheckedAdvice(fm: Frontmatter): string {
   const latest = latestRecords(fm);
-  const requests = fm.review_requested;
-  const unhashedRequest =
-    requests !== undefined &&
-    requests !== null &&
-    (!Array.isArray(requests) ||
-      requests.some((e) => recordHash(e).kind !== "hash"));
   if (latest.some((e) => recordHash(e).kind === "unknown-method")) {
     return "update Adaptrace, or record it with adaptrace stamp";
   }
-  if (
-    !unhashedRequest &&
-    latest.every((e) => typeof e === "object" && recordHash(e).kind === "none")
-  ) {
+  if (backfillable(fm)) {
     return "adaptrace stamp --backfill adds the hash when git shows no missed update (name the document with --by <you> when you just wrote it with the time of its source); otherwise record it with adaptrace stamp";
   }
   if (latest.some((e) => typeof e !== "object")) {
     return "record it with adaptrace stamp, which writes generated with the hash";
   }
-  return unhashedRequest
+  return unhashedRequest(fm)
     ? "review it, record it with adaptrace stamp (--verified for a wording fix), then settle its requests with adaptrace settle"
     : "record it with adaptrace stamp (--verified for a wording fix)";
 }

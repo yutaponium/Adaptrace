@@ -281,7 +281,10 @@ test("set refuses a title change in a document whose latest record has no hash",
   await cp("tests/fixtures/supersede", dir, { recursive: true });
   const r = await set(dir, "--set", "title=Prepare the mail relay");
   expect(r.code).toBe(2);
-  expect(r.err).toContain("has no hash this version reads");
+  expect(r.err).toContain("has no hash");
+  // The advice by what the document has, as link gives it.
+  expect(r.err).toContain("adaptrace stamp --backfill adds the hash");
+  expect(r.err).toContain("then run set");
   // A key other than the content is still changed.
   expect((await set(dir, "--set", "state=done")).code).toBe(0);
   const none = await set(dir, "--set", "sources=~");

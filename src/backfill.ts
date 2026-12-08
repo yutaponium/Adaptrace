@@ -6,7 +6,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, posix, resolve } from "node:path";
 import { type Bundle, type Concept, SKIPPED_DIRS } from "./bundle";
-import { latestRecords } from "./drift";
+import { latestRecords, unhashedRequest } from "./drift";
 import { comments, DELIMITER, parseDocument, safeEdit } from "./frontmatter";
 import { recordHash, textHashedStamp } from "./hash";
 import { git, verifiedRange } from "./history";
@@ -512,13 +512,7 @@ export function planBackfill(
     // request could then be removed without a review (ADR-070).
     // A request that is not a list (written by hand) is not read by the
     // hash check either: the same.
-    const requests = concept.frontmatter.review_requested;
-    if (
-      requests !== undefined &&
-      requests !== null &&
-      (!Array.isArray(requests) ||
-        requests.some((e) => recordHash(e).kind !== "hash"))
-    ) {
+    if (unhashedRequest(concept.frontmatter)) {
       skipped.push({
         path: concept.path,
         reason:

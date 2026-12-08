@@ -5,7 +5,7 @@
 // with stamp, settle and review.
 
 import type { Bundle } from "./bundle";
-import { hashDrift, latestRecords } from "./drift";
+import { hashDrift, latestRecords, uncheckedError } from "./drift";
 import {
   comments,
   editFrontmatter,
@@ -314,8 +314,13 @@ export function planSet(
     }
     const sides = concept === undefined ? null : hashDrift(concept);
     if (sides === null) {
+      // The advice by what the document has, as link and supersede give it.
+      const unchecked =
+        concept === undefined ? null : uncheckedError(concept, "run set");
       return {
-        error: `${path}: its latest record or a review request has no hash this version reads, so a change made without a record cannot be told; add the hash with adaptrace stamp --backfill, or record the content with adaptrace stamp, then run set`,
+        error:
+          unchecked ??
+          `${path}: its latest record or a review request has no hash this version reads, so a change made without a record cannot be told; record the content with adaptrace stamp, then run set`,
       };
     }
     if (sides.length > 0) {

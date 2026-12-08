@@ -4,7 +4,13 @@
 
 import { posix } from "node:path";
 import { type Bundle, type Concept, withFiles } from "./bundle";
-import { driftIssues, hashDrift, latestRecords, uncheckedError } from "./drift";
+import {
+  backfillable,
+  hashDrift,
+  latestRecords,
+  staleGenerated,
+  uncheckedError,
+} from "./drift";
 import {
   addReviewRequest,
   comments,
@@ -362,7 +368,7 @@ export function planLink(
       };
     }
     // A change made before without a record would be taken as recorded.
-    if (driftIssues(bundle, [doc]).some((i) => i.code === "stale-generated")) {
+    if (staleGenerated(bundle, doc) !== undefined) {
       return {
         error: `${path}: its content changed after its latest record (stale-generated); record that first with adaptrace stamp`,
       };
@@ -387,18 +393,8 @@ export function planLink(
       if (sides === null) {
         // Every request has a hash here (refused above): the latest
         // record has none this version reads.
-        const latest = latestRecords(fm);
-        // As planBackfill picks its documents: records written as a
-        // mapping (not the legacy timestamp) and requests in a list.
-        const backfill =
-          latest.length > 0 &&
-          latest.every(
-            (e) => typeof e === "object" && recordHash(e).kind === "none",
-          ) &&
-          (fm.review_requested === undefined ||
-            Array.isArray(fm.review_requested));
         return {
-          error: backfill
+          error: backfillable(fm)
             ? `${path}: its latest record has no hash; add one first with adaptrace stamp --backfill (or record it with adaptrace stamp, --verified when its content did not change)`
             : `${path}: its latest record has no hash this version reads; record it first with adaptrace stamp (--verified when its content did not change)`,
         };
@@ -640,11 +636,7 @@ function planReviewed(
     );
     if (unchecked !== null) return { error: unchecked };
   }
-  if (
-    settle &&
-    !options.changed &&
-    driftIssues(bundle, [doc]).some((i) => i.code === "stale-generated")
-  ) {
+  if (settle && !options.changed && staleGenerated(bundle, doc) !== undefined) {
     return {
       error: `${path}: its content changed after its latest record or request (stale-generated); if the body was fixed in this review and its meaning changed, give --changed; if only the wording changed, record that first with adaptrace stamp --verified, then adaptrace settle`,
     };
@@ -670,13 +662,7 @@ function planReviewed(
     // stamp --backfill adds a hash only to latest records without one (not
     // a legacy timestamp, nor one of an unknown method), and skips a
     // document with a request without a hash: otherwise stamp records it.
-    const latest = latestRecords(fm);
-    const backfill =
-      latest.every((e) => typeof e !== "string") &&
-      latest.map(recordHash).every((r) => r.kind === "none") &&
-      (Array.isArray(fm.review_requested) ? fm.review_requested : [])
-        .map(recordHash)
-        .every((r) => r.kind === "hash");
+    const backfill = backfillable(fm);
     // A title, dependency or sources changed by hand is undone first:
     // stamp would record it, and nothing here tells it from a wording fix.
     const undo =
