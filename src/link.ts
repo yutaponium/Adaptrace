@@ -662,7 +662,7 @@ function planReviewed(
   const moved = settle ? false : frontmatterMoved(doc);
   if (moved === true) {
     return {
-      error: `${path}: its title, dependency keys or sources changed after its newest record or request without a record (by hand, or by supersede with an --at before a later record); review records a body edited by hand only: record that change with adaptrace stamp first (--verified when it does not change the meaning, as a supersede rewrite does not), or undo a dependency edited by hand and make it with adaptrace link`,
+      error: `${path}: its title, dependency keys or sources changed after its newest record or request without a record (by hand, or by a supersede rewrite whose review request is dated before a later record); review records a body edited by hand only: record that change with adaptrace stamp first (--verified when it does not change the meaning, as a supersede rewrite does not), or undo a dependency edited by hand and make it with adaptrace link`,
     };
   }
   // Without a hash on the newest record or request, what changed cannot

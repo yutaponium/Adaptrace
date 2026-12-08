@@ -670,7 +670,9 @@ test("after supersede with an --at before a later record, review asks for stamp 
   // rewrite from a hand edit, so nothing is recorded wrongly.
   const r = await cli(dir, ["review", sender, "--by", "human:sato"]);
   expect(r.code).toBe(2);
-  expect(r.err).toContain("by supersede with an --at before a later record");
+  expect(r.err).toContain(
+    "by a supersede rewrite whose review request is dated before a later record",
+  );
   expect(await run("stamp", sender)).toBe(0);
   const after = await cli(dir, ["review", sender, "--by", "human:sato"]);
   expect(after.err).toBe("");
