@@ -158,6 +158,17 @@ export function same(written: unknown, value: string[]): unknown {
 // review request instead (ADR-065), which stale lists until its entry is
 // removed after a review (ADR-067), through any key, even after a run that
 // failed part way.
+// The latest records and modified: a time written must not be before any
+// of them, as stamp chooses it (ADR-080). modified counts as a record:
+// the same instant is allowed, a later one moves the time.
+function timedEntries(fm: Record<string, unknown>): unknown[] {
+  const modified = fm.modified;
+  return [
+    ...latestRecords(fm),
+    ...(modified !== null && typeof modified === "object" ? [modified] : []),
+  ];
+}
+
 export function planSupersede(
   bundle: Bundle,
   oldPath: string,
@@ -228,7 +239,7 @@ export function planSupersede(
   // moved past it stays within the limit): fixed by hand.
   const tooFarAhead = (t: number) => t >= Date.now() + CLOCK_AHEAD_MS - 1000;
   const newTimes = [
-    ...latestRecords(newDoc.frontmatter).map((e) => ({
+    ...timedEntries(newDoc.frontmatter).map((e) => ({
       v: atOf(e),
       request: false,
     })),
@@ -261,7 +272,7 @@ export function planSupersede(
       );
       if (!relinks) continue;
       const entries = [
-        ...latestRecords(fm),
+        ...timedEntries(fm),
         ...(Array.isArray(fm.review_requested) ? fm.review_requested : []),
       ];
       for (const e of entries) {
@@ -517,14 +528,20 @@ export function planSupersede(
     );
     const current =
       open !== undefined && open.at.getTime() > others ? open : undefined;
-    if (current === undefined && tooFarAhead(others)) {
+    // modified is written with the request, so it does not decide which
+    // request is the newest; but the time written must not be before it,
+    // as stamp chooses it (ADR-080), or modified would go back.
+    const modifiedAt = orNever(recordTime(fm.modified));
+    const notBefore =
+      current === undefined ? Math.max(others, modifiedAt) : modifiedAt;
+    if (tooFarAhead(notBefore)) {
       return {
-        error: `${doc.path} has a record or request in the future (${isoSeconds(others)}); fix that date by hand first`,
+        error: `${doc.path} has a record or request in the future (${isoSeconds(notBefore)}); fix that date by hand first`,
       };
     }
-    if (current === undefined && new Date(at).getTime() < others) {
-      if (early === null || others > early.at) {
-        early = { path: doc.path, at: others };
+    if (new Date(at).getTime() < notBefore) {
+      if (early === null || notBefore > early.at) {
+        early = { path: doc.path, at: notBefore };
       }
       continue;
     }

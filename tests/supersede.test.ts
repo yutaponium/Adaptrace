@@ -1309,3 +1309,87 @@ test("supersede does not stop on an unrelated deletion when the new document's g
   ).toBe(0);
   expect(JSON.parse(io.out()).changes[0].stamped).toBeNull();
 });
+
+test("supersede writes no time before modified, as stamp chooses it (ADR-080)", async () => {
+  const dir = await copy();
+  // A modified later than the records of a document it rewrites.
+  const account = join(dir, "tasks/account.md");
+  await writeFile(
+    account,
+    (await readFile(account, "utf8")).replace(
+      "\ngenerated:",
+      "\nmodified: { by: human:sato, at: 2026-11-25T11:00:00+09:00 }\ngenerated:",
+    ),
+  );
+  const refused = capture();
+  expect(
+    await run([
+      "supersede",
+      "decisions/mail.md",
+      "decisions/sns.md",
+      "--bundle",
+      dir,
+      "--at",
+      "2026-11-21T10:00:00+09:00",
+      "--write",
+    ]),
+  ).toBe(2);
+  expect(refused.err()).toContain(
+    "tasks/account.md has a record or request at 2026-11-25T02:00:00Z, later than the time to write (2026-11-21T10:00:00+09:00); give a later --at",
+  );
+  // One far in the future is fixed by hand first.
+  await writeFile(
+    account,
+    (await readFile(account, "utf8")).replace(
+      "2026-11-25T11:00:00+09:00",
+      "2099-01-01T00:00:00Z",
+    ),
+  );
+  mock.restore();
+  const future = capture();
+  expect(
+    await run([
+      "supersede",
+      "decisions/mail.md",
+      "decisions/sns.md",
+      "--bundle",
+      dir,
+      "--write",
+    ]),
+  ).toBe(2);
+  expect(future.err()).toContain(
+    "tasks/account.md has a record or request in the future (2099-01-01T00:00:00Z); fix that date by hand first",
+  );
+});
+
+test("supersede without --at writes the new document's time not before its modified (ADR-080)", async () => {
+  const dir = await copy();
+  // modified a minute ahead of the clock, within the allowance.
+  const soon = new Date(Date.now() + 60_000)
+    .toISOString()
+    .replace(/\.\d+Z$/, "Z");
+  const sns = join(dir, "decisions/sns.md");
+  await writeFile(
+    sns,
+    (await readFile(sns, "utf8")).replace(
+      "\ngenerated:",
+      `\nmodified: { by: human:sato, at: ${soon} }\ngenerated:`,
+    ),
+  );
+  capture();
+  expect(
+    await run([
+      "supersede",
+      "decisions/mail.md",
+      "decisions/sns.md",
+      "--bundle",
+      dir,
+      "--write",
+    ]),
+  ).toBe(0);
+  const text = await readFile(sns, "utf8");
+  const at = /\ngenerated: \{ by: [^,]+, at: ([^,]+),/.exec(text)?.[1] ?? "";
+  expect(new Date(at).getTime()).toBeGreaterThanOrEqual(
+    new Date(soon).getTime(),
+  );
+});
