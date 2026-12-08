@@ -2,6 +2,7 @@
 
 ## 2026-12-08
 
+* **Create**: [ADR-079](/decisions/adr-079-backfill-named-documents.md) を作成した。`stamp --backfill` に文書を指定したときは、gitで確認できない文書にも、人の確認を根拠にハッシュを追加する（メンテナー承認）。skill `adaptrace-adopt` が、元の日時を残したまま取り込んだ直後にハッシュを追加するためである。あわせて、skillの共通の節から、ハッシュのない文書をgitで調べるという記述を削除した
 * **Update**: [ADR-064](/decisions/adr-064-content-hash.md)、[ADR-070](/decisions/adr-070-content-hash-split.md)、[ADR-075](/decisions/adr-075-release-v2.md) に従い、v3.0.0の変更として、`validate` のgitの検査と、`supersede` の付け替えの推測を削除した。ADRで決めていなかった点は、次のとおり決めた（メンテナー承認）。`stamp --backfill` と `migrate-dates` は、移行のためにgitを使うまま残す。`link`、`settle`、`supersede` は、ハッシュのない文書に記録を書くことを断り、先に `stamp --backfill` か `stamp` を求める。あわせて、`missing-content-hash` を `--strict` でなくても示し、`--strict` で失敗にした。調べていない文書を、CIで見落とさないためである
 * **Update**: [ADR-076](/decisions/adr-076-mcp-write-tools.md) と [ADR-078](/decisions/adr-078-frontmatter-by-tools.md) に従い、MCPの `propose_update` を `adaptrace set` と同じ処理にした。`review`、`resources`、依存関係のキー、`review_requested` の変更を削除した。`resources` は、ADR-076の削除の対象になかったが、`set` の規則（`resource_sha256` は記録のキー）にそろえて削除した（メンテナー承認）。v3.0.0の変更である
 * **Update**: READMEとガイド、仕様の手順を、`review` と `set` に合わせた（[ADR-077](/decisions/adr-077-review-command.md)、[ADR-078](/decisions/adr-078-frontmatter-by-tools.md)）

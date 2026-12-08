@@ -60,7 +60,7 @@ Adaptraceのskillに共通の決まり。
   - `set` が `nothing to change` で断ったら、渡した値は今の値と同じである。変えるキーと値を確認する
   - `edit it by hand` で終わるメッセージで断ったら、フロントマターに、コマンドが安全に書き換えられない箇所がある。記録の行にあるコメントや、引用符で囲んだキーなどである。その箇所を利用者に示し、手で修正してもらってから、もう一度実行する。`generated` と `verified` は、このときも手で書かない
   - `--at <日時> is in the future` で断ったら、`--at` に渡した日時が今より先である。取得した日時を確認する。`has a record or modified in the future` で断ったら、その文書の記録か `modified` の日時が、今より先である。正しい日時を利用者に確認し、修正の差分を示して承認を得てから、もう一度実行する
-  - `validate --strict` の `missing-content-hash` と `unknown-hash-method` では、文書を変えない。`sha256` を手で書かない。ハッシュのない文書は、gitで調べられる
+  - `missing-content-hash` は、記録にハッシュがなく、記録のない変更を調べられない文書である。`validate --strict` で失敗する。このskillが作った文書なら、`adaptrace stamp <文書> --by <by> --write` で記録する。`adaptrace new` が作った文書には、ハッシュがある。skillの手順が元の日時を残すと決めた文書は、その手順に従う。既存の文書は変えず、`adaptrace stamp --backfill --write` を利用者に案内する。追加できなかった文書は、`validate` のメッセージの案内を利用者に示す。`unknown-hash-method` では、文書を変えず、Adaptraceを新しい版にするよう利用者に伝える。`sha256` を手で書かない
 - **Adaptraceの版**：`adaptrace --help` のコマンドの一覧（`Commands:`）に、`stamp <document>`、`set <document>`、`link <document>`、`review <document>` の行がなければ、記録を書く前に、Adaptraceを新しい版にするよう利用者に伝えて、作業を中止する
 - **依存関係を変えるとき**（ADR-072）：依存関係のキー（`depends_on`、`derived_from`、`satisfies`、`blocks`、`changes`）は、手で書かない。`adaptrace link <文書> --add <キー>=<依存先> --remove <キー>=<依存先> --by human:<ID> --at <日時>` で変える。`--add` と `--remove` は繰り返し指定できる。差分は、`--write` を付けずに実行した出力で示す。`sha256` の値は省略してよい。依存先を同じ作業で新しく作るときは、まだ実行できないので、差分を手で示す。作った後に `--write` なしで実行し、示した差分と比べる。日時（`at`）と `sha256` の違いは比べない。同じなら改めて尋ねずに書き、違えばプレビューを示して承認を得直す。依存先を同じ作業で作ったか、`--at` なしで更新したときは、`--at` を付けない。依存先の `generated.at` より前の記録になるのを防ぐためである。承認を得てから `--write` を付けて実行する。`by` は判断した人のIDにする。プレビューにも `--by` が要るので、最初の差分を示す前にIDを確定する。gitのユーザー名などから推測しない。既存の記録にある `human:<ID>` は候補として示してよいが、本人に確認する。`--ack`、`--because`、`--add` の依存先は、バンドルの中のパスで書く。先頭の `/` と `.md` は、あってもなくてもよい。skillが新しく作る文書（テンプレートで書く文書、skill `adaptrace-adopt` で取り込む文書）は、依存関係のキーも手で書く。`adaptrace supersede` が自分で行う付け替えは、`link` を使わない
   - 依存先を追加するとき（付け替えを含む）は、新しい依存先の下でも本文が成り立つかを、文書ごとに利用者に尋ねる。プレビューを示す前に尋ね、`--reviewed` を付けるかを決めてからプレビューを示す。利用者が判断を任せたとき（「おすすめで」など）は、おすすめの判断を示して承認を得る。承認を得られなければ、判断できないときと同じく扱う。成り立つと言われたら、`--reviewed` を付ける。`verified` を書く。判断できないと言われたら、付けない。`link` が見直しの依頼を書き、見直すまで `stale` が示す。見直しが要る文書として報告する
@@ -167,7 +167,8 @@ Adaptraceのskillに共通の決まり。
 
 - `missing-generated`：最終更新がない。日時を推測で書かない。gitの履歴から移行するなら `adaptrace migrate-dates` を案内する。移行の後に `adaptrace stamp --backfill --write` を実行すると、記録に内容のハッシュが付く
 - `stale-generated`：内容（本文、`title`、依存関係のキー、`sources`）を変えたのに、`generated` も `verified` も変わっていない。意味を変えたかどうかを利用者に尋ねる。本文だけが変わった警告（`body`）は、`adaptrace review <文書> --by human:<ID> --at <日時>` で記録する。`review` は、`--because` がなければ、その文書の見直しの依頼をすべて済ませる。依頼がある文書では、利用者が判断した依頼の文書だけを `--because` で指定する。`--because` に指定する依頼が1つもなければ、`review` を使わず、下の `stamp` で記録する。意味を変えたなら `--meaning-changed` を付け、言い回しの修正なら付けない。フロントマターが変わった警告（`frontmatter`）は、`review` が断る。手で変えたフロントマターは、元に戻してから `set` か `link` で変える（「共通の書き方」の「CLIが断ったとき」）。手の変更を残すと利用者が決めたときと、gitで調べた警告は、`adaptrace stamp` で記録する。意味を変えたなら `generated` を、言い回しの修正か依存関係を外しただけなら `--verified` を付けて `verified` を書く。何が変わったかは、メッセージで確認する。ハッシュで調べた警告は、変わった側（`frontmatter` か `body`）を示す。gitで調べた警告は、コミット（`changed in commit <sha>`）を示すので、`git show <sha> -- <バンドル>/<文書>` で確認する。コミットしていない変更は、`git diff HEAD -- <バンドル>/<文書>` で確認する。何が変わったかを確認できない警告は、`verified` を勧めず、見直しの対象として報告する
-- `missing-content-hash`、`unknown-hash-method`：`--strict` のときだけ出る、記録の形についての警告。文書は変えない。`missing-content-hash` が多ければ、`adaptrace stamp --backfill --write` を案内する
+- `missing-content-hash`：記録にハッシュがなく、更新漏れを調べられない文書。`--strict` で失敗する。文書は変えない。`adaptrace stamp --backfill --write` を案内する。追加できなかった文書は、`validate` のメッセージの案内を示す
+- `unknown-hash-method`：新しい版が書いた記録。文書は変えない。Adaptraceを新しい版にするよう案内する
 - 上にない警告は、`message` を示し、修正の案を差分で示す
 
 ## 3. 修正する

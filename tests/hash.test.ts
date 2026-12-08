@@ -977,3 +977,97 @@ test("stamp without --at follows a record a second ahead", async () => {
     ]),
   ).toBe(0);
 });
+
+test("stamp --backfill <document> takes the person's word where git cannot tell, and never over a change git shows", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-backfill-"));
+  const git = (...args: string[]) =>
+    Bun.spawnSync([
+      "git",
+      "-C",
+      dir,
+      "-c",
+      "user.name=t",
+      "-c",
+      "user.email=t@example.com",
+      "-c",
+      "commit.gpgsign=false",
+      "-c",
+      "core.hooksPath=/dev/null",
+      ...args,
+    ]);
+  const doc = (title: string) =>
+    `---\ntype: Requirement\ntitle: ${title}\ngenerated: { by: human:sato, at: 2026-11-01T10:00:00+09:00 }\n---\n\n# ${title}\n`;
+  // Outside git: only the documents named, and only with --by.
+  await writeFile(join(dir, "a.md"), doc("A"));
+  await writeFile(join(dir, "b.md"), doc("B"));
+  let io = capture();
+  expect(
+    await run(["stamp", "--backfill", "a.md", "--bundle", dir, "--write"]),
+  ).toBe(2);
+  expect(io.err()).toContain("needs --by");
+  mock.restore();
+  io = capture();
+  expect(
+    await run([
+      "stamp",
+      "--backfill",
+      "a.md",
+      "--by",
+      "human:sato",
+      "--bundle",
+      dir,
+      "--write",
+    ]),
+  ).toBe(0);
+  mock.restore();
+  const a = await readFile(join(dir, "a.md"), "utf8");
+  // The time of the record stays: only the hash is added.
+  expect(a).toMatch(
+    /generated: \{ by: human:sato, at: 2026-11-01T10:00:00\+09:00, sha256: /,
+  );
+  expect(a).toMatch(/modified: \{ by: human:sato, at: /);
+  expect(await readFile(join(dir, "b.md"), "utf8")).toBe(doc("B"));
+  // In git: a document git shows changed after its record is skipped even
+  // when named; one not committed yet takes the person's word.
+  git("init", "-q", "--template=");
+  await writeFile(join(dir, "c.md"), doc("C"));
+  git("add", "-A");
+  git("commit", "-q", "-m", "first");
+  await writeFile(join(dir, "c.md"), `${doc("C")}\nMore.\n`);
+  git("commit", "-q", "-am", "second");
+  await writeFile(join(dir, "d.md"), doc("D"));
+  io = capture();
+  expect(
+    await run([
+      "stamp",
+      "--backfill",
+      "c.md",
+      "d.md",
+      "a.md",
+      "--by",
+      "human:sato",
+      "--bundle",
+      dir,
+      "--write",
+      "--format",
+      "json",
+    ]),
+  ).toBe(0);
+  const result = JSON.parse(io.out()) as {
+    changes: { path: string }[];
+    skipped: { path: string; reason: string }[];
+  };
+  mock.restore();
+  expect(result.changes.map((c) => c.path)).toEqual(["d.md"]);
+  expect(result.skipped.map((s) => s.path).sort()).toEqual(["a.md", "c.md"]);
+  expect(result.skipped.find((s) => s.path === "c.md")?.reason).toContain(
+    "stale-generated",
+  );
+  expect(result.skipped.find((s) => s.path === "a.md")?.reason).toContain(
+    "has a hash already",
+  );
+  // One directory is still the bundle.
+  io = capture();
+  expect(await run(["stamp", "--backfill", dir])).toBe(0);
+  mock.restore();
+});

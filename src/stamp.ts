@@ -299,22 +299,54 @@ export function planStamp(
 // a hash of a content changed without a record would hide that change.
 // modified moves too (ADR-063). Refused outside git, before the first
 // commit, and where git cannot read the history (a shallow clone).
+// `named`: the documents the person named (stamp --backfill <document>...).
+// Git checks them where it can; where it cannot (not committed, outside git,
+// a shallow clone), the person's word that the content is as recorded is
+// taken, as an adopted document written by hand needs (it keeps the times
+// of its source). A change git shows is never taken.
 export function planBackfill(
   bundle: Bundle,
   read: (path: string) => string,
   stamp: Stamp,
+  named?: string[],
 ): StampPlan | { error: string } {
-  if (git(bundle.root, ["rev-parse", "--verify", "-q", "HEAD"]) === null) {
+  const inGit =
+    git(bundle.root, ["rev-parse", "--verify", "-q", "HEAD"]) !== null;
+  if (!inGit && named === undefined) {
     return {
       error:
-        "not in a git repository with a commit, so whether a content changed after its record cannot be checked; record each document you have checked with adaptrace stamp <document>",
+        "not in a git repository with a commit, so whether a content changed after its record cannot be checked; name the documents you have checked (adaptrace stamp --backfill <document>... --by <you>), or record each with adaptrace stamp <document>",
     };
   }
   const skipped: { path: string; reason: string }[] = [];
-  const candidates = [...bundle.concepts.values()].filter((c) => {
+  const pick =
+    named === undefined
+      ? [...bundle.concepts.values()]
+      : named.flatMap((p) => {
+          const c = bundle.concepts.get(p);
+          return c === undefined ? [] : [c];
+        });
+  const candidates = pick.filter((c) => {
     const latest = latestRecords(c.frontmatter);
-    if (latest.length === 0) return false;
-    if (latest.some((e) => recordHash(e).kind !== "none")) return false;
+    if (latest.length === 0) {
+      if (named !== undefined) {
+        skipped.push({
+          path: c.path,
+          reason:
+            "it has no record with a time to add the hash to: record it with adaptrace stamp",
+        });
+      }
+      return false;
+    }
+    if (latest.some((e) => recordHash(e).kind !== "none")) {
+      if (named !== undefined) {
+        skipped.push({
+          path: c.path,
+          reason: "its latest record has a hash already",
+        });
+      }
+      return false;
+    }
     if (latest.some((e) => typeof e !== "object")) {
       skipped.push({
         path: c.path,
@@ -326,9 +358,9 @@ export function planBackfill(
     return true;
   });
   const unsure = new Set<string>();
-  const drift = gitDrift(bundle, candidates, unsure);
+  const drift = inGit ? gitDrift(bundle, candidates, unsure) : [];
   const notChecked = drift.find((i) => i.code === "stale-generated-skipped");
-  if (notChecked !== undefined) {
+  if (notChecked !== undefined && named === undefined) {
     return { error: `${notChecked.message}; no hash is added` };
   }
   const stale = new Set(
@@ -365,7 +397,11 @@ export function planBackfill(
       });
       continue;
     }
-    if (unsure.has(concept.path)) {
+    // Named by the person: their word where git cannot tell.
+    const vouched =
+      named !== undefined &&
+      (!inGit || notChecked !== undefined || unsure.has(concept.path));
+    if (unsure.has(concept.path) && !vouched) {
       skipped.push({
         path: concept.path,
         reason:

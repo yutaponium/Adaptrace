@@ -311,6 +311,7 @@ Writes a record for a document a person edited by hand ([ADR-064](../../.adaptra
 adaptrace stamp decisions/adr-0002-ses.md --by human:sato             # content changed: generated
 adaptrace stamp decisions/adr-0002-ses.md --by human:sato --verified  # wording only: verified
 adaptrace stamp --backfill [bundle]                                   # migration: add the hash
+adaptrace stamp --backfill <document>... --by human:sato             # add the hash to records written by hand
 ```
 
 - Given documents, it writes `generated`, keeping the other fields of the one there. When rewriting it would remove a comment in the frontmatter, it is a usage error. With `--verified`, it adds an entry to `verified`. Both hold the `sha256` of the content now. `modified` is written too. An old `timestamp` is removed when `generated` is written
@@ -326,7 +327,8 @@ adaptrace stamp --backfill [bundle]                                   # migratio
   - It skips a document whose frontmatter comments a rewrite would remove. Edit it by hand
   - It skips a document with a review request without a `sha256`: the hash would take a rewrite by `supersede` from before hashes as recorded. Review it, then settle the request with `settle`, which removes it and writes the record in one write. When the meaning did not change, record it with `stamp --verified` first, then run `settle`. A `status: draft` document cannot be settled: remove the request's entry and record it with `stamp`
   - When `--at` is before the document's `modified`, `modified` is left as it is
-  - It does not run outside a git repository, without a commit, in a shallow clone, or when git cannot read the history
+  - It does not run outside a git repository, without a commit, in a shallow clone, or when git cannot read the history. With documents named, see the next item
+  - With documents named (`stamp --backfill <document>... --by <actor>`), only those are taken, and also where git cannot check them: a document not committed yet, outside a git repository, in a shallow clone and so on. Then the word of the person in `--by` that the content is as recorded is the ground, so `--by` is needed. The time of the record stays; only the hash is added. This is for a document whose `generated` was written by hand with the time of its source (one adopted with the skill `adaptrace-adopt`). A document git shows changed after its record is never written, even when named ([ADR-079](../../.adaptrace/decisions/adr-079-backfill-named-documents.md))
 - By default it only shows the diff. With `--write` it writes. When the changes would bring `validate` errors into the bundle, nothing is written
 - `--format json`: `backfill`, `changes`, `skipped`, `newIssues`, `errors` and `writeError`. `changes` gives per document `path`, `record`, `written` and `diff`; `record` is the record written, `generated` or `verified`. `skipped` gives per document `path` and `reason`
 - The exit code is 1 when there are errors or a write failed, 2 for a wrong use, and 0 otherwise
