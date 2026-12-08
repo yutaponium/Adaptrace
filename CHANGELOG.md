@@ -12,6 +12,7 @@
 
 ### Changed
 
+- コマンドが読まないオプション（互換性のない変更）：これまでは、一部のオプションだけを使い方の誤りにし、ほかは警告を出して無視していた。すべてを使い方の誤り（終了コード2）にした。メッセージは、そのオプションを読むコマンドを挙げる（例：`--write is only for ...`）。v3.0.0で行うと決めていた変更である
 - `estimate --llm` の表示（`text` と `markdown`）で、LLMが返した `work` とエラーの文を、`conflicts` や `meeting` と同じく無害化するようにした。改行と制御文字を除き、Markdownでは記法をエスケープして、URLをコードにする。`json` の値は変えない。あわせて、LLMや文書の文を表示するときに、行区切りと、表示の向きを変える制御文字も除き、Markdownでは `www.` で始まるホストとメールアドレスもコードにするようにした（`conflicts`、`meeting`、`coverage` も同じ）
 - `README.md`、利用者向けのガイド、仕様の手順を、`review` と `set` に合わせた（ADR-077、ADR-078）。MCPの `propose_stamp` の説明文も、依頼を済ませるときは `propose_review` を案内するようにした。`--help` の `new` の `--set` の説明で、追跡するファイルは `resource=<パス>` で書くと案内するようにした
 - skillの手順を、`review` と `set` に合わせた（ADR-077、ADR-078）。見直しの記録は、`settle` と `stamp --verified` の代わりに `review` で書く。既存の文書のフロントマターは、手で書かずに `set` で変える。手順の `supersede` には `--by` を付ける。プラグインのhookの案内も同じく変えた

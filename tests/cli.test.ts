@@ -400,8 +400,8 @@ test("sync --resolve: per task, and usage errors", async () => {
 test("each command checks the options it does not read", async () => {
   const log = captureLog();
   const error = spyOn(console, "error").mockImplementation(() => {});
-  // An option checked before commands declared theirs: an error that
-  // names the commands that read it, in the order of --help.
+  // An option the command does not read: an error that names the
+  // commands that read it, in the order of --help (v3.0.0).
   expect(await run(["health", VALID, "--ack", "x.md"])).toBe(2);
   expect(String(error.mock.calls.at(-1)?.[0])).toContain(
     "--ack is only for stamp, set, link, settle and review",
@@ -410,12 +410,12 @@ test("each command checks the options it does not read", async () => {
   expect(String(error.mock.calls.at(-1)?.[0])).toContain(
     "--meaning-changed is only for review",
   );
-  // Another one: a warning, and the command runs.
-  expect(await run(["health", VALID, "--write"])).toBe(0);
-  expect(error.mock.calls.at(-1)?.[0]).toBe(
-    "warning: --write is ignored by health",
+  // Any other option too, such as --write, which health does not read.
+  expect(await run(["health", VALID, "--write"])).toBe(2);
+  expect(String(error.mock.calls.at(-1)?.[0])).toMatch(
+    /^adaptrace: --write is only for /,
   );
-  expect(log).toHaveBeenCalled();
+  expect(log).not.toHaveBeenCalled();
   // An unknown command is reported before its options.
   expect(await run(["nope", "--done", "x"])).toBe(2);
   expect(String(error.mock.calls.at(-1)?.[0])).toContain(
