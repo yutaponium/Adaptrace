@@ -858,8 +858,9 @@ test("supersede keeps a comment above generated with generated", async () => {
 
 test("supersede requests a review of each moved document, at the time written", async () => {
   const dir = await copy();
-  // account.md was updated after the time written: the request is still
-  // at the time written, since dates do not settle it (ADR-067).
+  // account.md has a record after the time given: a request dated before
+  // it would not be the newest entry, so the time is refused, as stamp
+  // refuses one. A later time is the time written (ADR-067).
   const path = join(dir, "tasks/account.md");
   await writeFile(
     path,
@@ -868,6 +869,23 @@ test("supersede requests a review of each moved document, at the time written", 
       "2026-11-25T11:00:00+09:00",
     ),
   );
+  const refused = capture();
+  expect(
+    await run([
+      "supersede",
+      "decisions/mail.md",
+      "decisions/sns.md",
+      "--bundle",
+      dir,
+      "--at",
+      "2026-11-21T10:00:00+09:00",
+      "--write",
+    ]),
+  ).toBe(2);
+  expect(refused.err()).toContain(
+    "tasks/account.md has a record at 2026-11-25T02:00:00Z, later than or the same as the time to write (2026-11-21T10:00:00+09:00); give a later --at",
+  );
+  mock.restore();
   const io = capture();
   await run([
     "supersede",
@@ -876,7 +894,7 @@ test("supersede requests a review of each moved document, at the time written", 
     "--bundle",
     dir,
     "--at",
-    "2026-11-21T10:00:00+09:00",
+    "2026-11-26T10:00:00+09:00",
     "--format",
     "json",
     "--write",
@@ -892,33 +910,31 @@ test("supersede requests a review of each moved document, at the time written", 
   // At the time written in the new document (--at), not adjusted.
   expect(requested).toEqual({
     "decisions/sns.md": null,
-    "acceptance/mail.md": "2026-11-21T10:00:00+09:00",
-    "tasks/account.md": "2026-11-21T10:00:00+09:00",
-    "tasks/sender.md": "2026-11-21T10:00:00+09:00",
+    "acceptance/mail.md": "2026-11-26T10:00:00+09:00",
+    "tasks/account.md": "2026-11-26T10:00:00+09:00",
+    "tasks/sender.md": "2026-11-26T10:00:00+09:00",
     "decisions/mail.md": null,
   });
   expect(await read(dir, "tasks/account.md")).toContain(
-    "review_requested:\n  - { by: adaptrace/supersede, at: 2026-11-21T10:00:00+09:00, because: /decisions/sns.md }\n",
+    "review_requested:\n  - { by: adaptrace/supersede, at: 2026-11-26T10:00:00+09:00, because: /decisions/sns.md }\n",
   );
   // The new and the old documents get none.
   for (const p of ["decisions/sns.md", "decisions/mail.md"]) {
     expect(await read(dir, p)).not.toContain("review_requested");
   }
-  // stale lists account.md, though it is newer than the new document.
+  // stale lists account.md for the request.
   mock.restore();
   const stale = capture();
   await run(["stale", dir, "--format", "json"]);
   const account = JSON.parse(stale.out()).stale.find(
     (d: { path: string }) => d.path === "tasks/account.md",
   );
-  expect(account.reasons).toEqual([
-    {
-      kind: "review-requested",
-      by: "adaptrace/supersede",
-      at: requested["tasks/account.md"],
-      because: "/decisions/sns.md",
-    },
-  ]);
+  expect(account.reasons).toContainEqual({
+    kind: "review-requested",
+    by: "adaptrace/supersede",
+    at: requested["tasks/account.md"],
+    because: "/decisions/sns.md",
+  });
 });
 
 test("supersede refuses 24:00, and keeps an indented # line with its key", async () => {

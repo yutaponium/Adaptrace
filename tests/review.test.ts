@@ -632,7 +632,7 @@ test("stamp still refuses a dependency on a URL", async () => {
   expect(r.err).toContain("validate reports errors");
 });
 
-test("after supersede with an --at before a later record, review asks for stamp first", async () => {
+test("supersede refuses an --at before a record of a document it rewrites", async () => {
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-review-"));
   dirs.push(dir);
   await cp("tests/fixtures/supersede", dir, { recursive: true });
@@ -657,24 +657,200 @@ test("after supersede with an --at before a later record, review asks for stamp 
       "2026-11-30T12:00:00+09:00",
     ),
   ).toBe(0);
-  expect(
-    await run(
-      "supersede",
-      "decisions/mail.md",
-      "decisions/sns.md",
-      "--at",
-      "2026-11-30T11:00:00+09:00",
+  const r = await cli(dir, [
+    "supersede",
+    "decisions/mail.md",
+    "decisions/sns.md",
+    "--by",
+    "human:sato",
+    "--at",
+    "2026-11-30T11:00:00+09:00",
+    "--write",
+  ]);
+  expect(r.code).toBe(2);
+  expect(r.err).toContain("give a later --at");
+});
+test("supersede keeps one newest request per new document, and review takes the content it left", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-review-"));
+  dirs.push(dir);
+  await cp("tests/fixtures/supersede", dir, { recursive: true });
+  const sender = "tasks/sender.md";
+  const p = join(dir, sender);
+  await writeFile(
+    p,
+    (await readFile(p, "utf8")).replace(
+      "  - /decisions/sms.md\n",
+      "  - /decisions/sms.md\n  - /decisions/gate.md\n",
     ),
-  ).toBe(0);
-  // The request is dated before the verified: review cannot tell the
-  // rewrite from a hand edit, so nothing is recorded wrongly.
+  );
+  const run = async (...args: string[]) =>
+    (await cli(dir, [...args, "--by", "human:sato", "--write"])).code;
+  expect(await run("stamp", sender)).toBe(0);
+  expect(await run("supersede", "decisions/mail.md", "decisions/sns.md")).toBe(
+    0,
+  );
+  // A record after the first request: the next supersede adds one.
+  expect(await run("stamp", sender)).toBe(0);
+  expect(await run("supersede", "decisions/sms.md", "decisions/sns.md")).toBe(
+    0,
+  );
+  // The second request is the newest: the third supersede keeps it.
+  expect(await run("supersede", "decisions/gate.md", "decisions/sns.md")).toBe(
+    0,
+  );
+  const requests = (await fm(dir, sender)).review_requested as unknown[];
+  expect(requests).toHaveLength(2);
   const r = await cli(dir, ["review", sender, "--by", "human:sato"]);
+  expect(r.err).toBe("");
+  expect(r.code).toBe(0);
+});
+test("supersede refuses an --at before a link request of a document it rewrites", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-review-"));
+  dirs.push(dir);
+  await cp("tests/fixtures/supersede", dir, { recursive: true });
+  const sender = "tasks/sender.md";
+  const run = async (...args: string[]) =>
+    await cli(dir, [...args, "--by", "human:sato", "--write"]);
+  expect(
+    (await run("stamp", sender, "--at", "2026-11-30T10:00:00+09:00")).code,
+  ).toBe(0);
+  expect(
+    (
+      await run(
+        "link",
+        sender,
+        "--add",
+        "depends_on=/requirements/notify.md",
+        "--at",
+        "2026-11-30T12:00:00+09:00",
+      )
+    ).code,
+  ).toBe(0);
+  const r = await run(
+    "supersede",
+    "decisions/mail.md",
+    "decisions/sns.md",
+    "--at",
+    "2026-11-30T11:00:00+09:00",
+  );
   expect(r.code).toBe(2);
   expect(r.err).toContain(
-    "by a supersede rewrite whose review request is dated before a later record",
+    "tasks/sender.md has a record at 2026-11-30T03:00:00Z, later than",
   );
-  expect(await run("stamp", sender)).toBe(0);
-  const after = await cli(dir, ["review", sender, "--by", "human:sato"]);
-  expect(after.err).toBe("");
-  expect(after.code).toBe(0);
+});
+test("supersede dates the new document after its own review request", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-review-"));
+  dirs.push(dir);
+  await cp("tests/fixtures/supersede", dir, { recursive: true });
+  const sns = "decisions/sns.md";
+  const run = async (...args: string[]) =>
+    await cli(dir, [...args, "--by", "human:sato", "--write"]);
+  expect((await run("stamp", sns, "--at", "2026-11-21T00:00:00Z")).code).toBe(
+    0,
+  );
+  expect(
+    (
+      await run(
+        "link",
+        sns,
+        "--add",
+        "depends_on=/requirements/notify.md",
+        "--at",
+        "2026-11-25T00:00:00Z",
+      )
+    ).code,
+  ).toBe(0);
+  const r = await run(
+    "supersede",
+    "decisions/mail.md",
+    sns,
+    "--at",
+    "2026-11-23T00:00:00Z",
+  );
+  expect(r.code).toBe(2);
+  expect(r.err).toContain(
+    "decisions/sns.md has a record at 2026-11-25T00:00:00Z, later than",
+  );
+  // Without --at, it is written after the request, and review takes it.
+  expect((await run("supersede", "decisions/mail.md", sns)).code).toBe(0);
+  const review = await cli(dir, ["review", sns, "--by", "human:sato"]);
+  expect(review.err).toBe("");
+  expect(review.code).toBe(0);
+});
+test("supersede dates the new document after a request of its own a little ahead, and skips a date it cannot read", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-review-"));
+  dirs.push(dir);
+  await cp("tests/fixtures/supersede", dir, { recursive: true });
+  const sns = "decisions/sns.md";
+  const p = join(dir, sns);
+  const ahead = new Date(Date.now() + 3 * 60 * 1000)
+    .toISOString()
+    .replace(/\.\d{3}Z$/, "Z");
+  await writeFile(
+    p,
+    (await readFile(p, "utf8")).replace(
+      /^generated: /m,
+      `review_requested:\n  - { by: human:kato, at: ${ahead}, because: /requirements/notify.md }\n  - { by: human:kato, at: 2099-12-31, because: /requirements/notify.md }\ngenerated: `,
+    ),
+  );
+  expect(
+    (
+      await cli(dir, [
+        "supersede",
+        "decisions/mail.md",
+        sns,
+        "--by",
+        "human:sato",
+        "--write",
+      ])
+    ).code,
+  ).toBe(0);
+  const generated = (await fm(dir, sns)).generated as { at: string };
+  expect(Date.parse(generated.at)).toBeGreaterThan(Date.parse(ahead));
+  expect(generated.at).not.toBe("2099-12-31");
+  // review reads every request: the one without a time is fixed by hand.
+  await writeFile(
+    p,
+    (await readFile(p, "utf8")).replace(
+      /\n {2}- \{ by: human:kato, at: 2099-12-31, [^\n]*/,
+      "",
+    ),
+  );
+  const r = await cli(dir, ["review", sns, "--by", "human:sato"]);
+  expect(r.err).toBe("");
+  expect(r.code).toBe(0);
+});
+test("a second supersede over a body edited by hand leaves the request without a hash, not a hand edit of the dependency", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-review-"));
+  dirs.push(dir);
+  await cp("tests/fixtures/supersede", dir, { recursive: true });
+  const sender = "tasks/sender.md";
+  const run = async (...args: string[]) =>
+    await cli(dir, [...args, "--by", "human:sato", "--write"]);
+  expect((await run("stamp", sender)).code).toBe(0);
+  expect(
+    (await run("supersede", "decisions/mail.md", "decisions/sns.md")).code,
+  ).toBe(0);
+  await editBody(dir, sender);
+  expect(
+    (await run("supersede", "decisions/sms.md", "decisions/sns.md")).code,
+  ).toBe(0);
+  const requests = (await fm(dir, sender)).review_requested as Record<
+    string,
+    unknown
+  >[];
+  expect(requests).toHaveLength(1);
+  expect(requests[0]?.sha256).toBeUndefined();
+  const r = await cli(dir, [
+    "review",
+    sender,
+    "--by",
+    "human:sato",
+    "--meaning-changed",
+  ]);
+  expect(r.code).toBe(2);
+  expect(r.err).not.toContain("dependency keys or sources changed");
+  expect(r.err).toContain(
+    "then record the content with adaptrace stamp (--verified for a wording fix)",
+  );
 });
