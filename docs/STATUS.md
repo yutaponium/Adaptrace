@@ -77,11 +77,12 @@
 - [ ] ADR-076の実装（v2.xでの変更）。MCPに `propose_link`、`propose_settle`、`propose_stamp`、`propose_supersede` を追加し、ツールの説明文を要点だけに短くする。`propose_update` の依存関係のキー、`review_requested` の変更、`review: true` は、v2.xでは残し、v3.0.0で削除する
   - 済：4つの提案のツールを追加した（2026-12-08）
   - 済：ツールの説明文を短くした（2026-12-08）。`tools/list` のツールの一覧（`JSON.stringify`）は、23のツールで約26,400文字から約24,500文字になった。ツールを追加する前の19件は約21,800文字
-  - 見送り：見直しの記録の手順を案内する `validate`、`stale`、`progress`、`propose_update`、`assess_context` の説明文は、今までの文のままにした。ADR-077の実装で、`review` を案内する文に変える
+  - 済：見直しの記録の手順を案内する `validate`、`stale`、`progress`、`propose_update`、`assess_context` の説明文を、`propose_review` を案内する文に変えた（2026-12-08）
   - 残り：v3.0.0で、`propose_update` から依存関係のキー、`review_requested` の変更、`review: true` を削除する
 - [ ] ADR-077の実装。見直しの記録を `adaptrace review` と `propose_review` にまとめる。記録の方法は、文書の状態からコマンドが決める
   - 済：CLIの `review` とMCPの `propose_review`、仕様、CHANGELOG（2026-12-08）
-  - 残り：skillの共通の書き方と参考訳、ツールの説明文、`assess_context` の指示、CLIのメッセージで、`review` を案内する。今のskillは、見直しで本文を修正したら `--changed` を付けると案内していて、CLIのメッセージ（意味が変わったときだけ）と食い違っている
+  - 済：ツールの説明文、`assess_context` の指示、CLIのメッセージ（`link`、`supersede`）で、`review` を案内するようにした（2026-12-08）。ハッシュのない依頼についてのメッセージは、`review` が断るので、今までどおり `settle` を案内する
+  - 残り：skillの共通の書き方と参考訳で、`review` を案内する。今のskillは、見直しで本文を修正したら `--changed` を付けると案内していて、CLIのメッセージ（意味が変わったときだけ）と食い違っている
   - 済：次の場合も `review` で記録できるようにした。`resource` と `sources` のファイルの見直し（これまでは `propose_update` の `review: true` だけだった）。存在しない依存先と見直しの依頼がある文書で、言い回しだけを修正した場合（これまでは手段がなかった）。ただし、記録にハッシュがない文書は除く
   - 済：記録にハッシュがない文書は、`review` では記録せず、先に `stamp --backfill` か `stamp` を求めるようにした。`stamp` は、依存先の文書が存在しない文書にも書くようにした（メンテナー承認）
   - 済：`supersede` は、付け替える文書の記録か依頼より前の `--at` を断るようにした。同じ日時は許す。同じ日時の項目は `review` がまとめて比べ、`adaptrace-minutes` が同じ `--at` で `supersede` を2回実行できるようにするためである（メンテナー承認。承認済みの「同じ日時も断る」から変えた）。`--at` がなければ、その1秒後の日時で書く。同じ新しい文書への依頼は、最も新しい項目のときだけ残し、間に記録があれば新しい依頼を追加する（メンテナー承認）。skill（`adaptrace-supersede`、`adaptrace-minutes`、`adaptrace-weekly`）で、`give a later --at` のときの手順を、新しいメッセージに合わせた

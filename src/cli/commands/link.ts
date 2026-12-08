@@ -131,7 +131,7 @@ export function formatLinkChange(
     if (c.record === "review_requested") {
       lines.push(
         "",
-        "Review requests were added: stale lists the document until it is reviewed and the requests are settled (adaptrace settle).",
+        "Review requests were added: stale lists the document until it is reviewed: record the review with adaptrace review, which settles the requests.",
       );
     }
   } else {
