@@ -83,19 +83,19 @@
   - 済：CLIの `review` とMCPの `propose_review`、仕様、CHANGELOG（2026-12-08）
   - 済：ツールの説明文、`assess_context` の指示、CLIのメッセージ（`link`、`supersede`）で、`review` を案内するようにした（2026-12-08）。ハッシュのない依頼についてのメッセージは、`review` が断るので、今までどおり `settle` を案内する
   - 残り：仕様（`docs/spec/schema.md` と英語版）で、見直しの依頼を済ませる方法とファイルのハッシュの記録に、`propose_update` の `review: true` を挙げている箇所を、`review` と `propose_review` に変える。利用者向けのガイドの見直しと同じPRで行う
-  - 残り：skillの共通の書き方と参考訳で、`review` を案内する。今のskillは、見直しで本文を修正したら `--changed` を付けると案内していて、CLIのメッセージ（意味が変わったときだけ）と食い違っている
+  - 済：skillの共通の書き方、手順、参考訳で、見直しの記録に `review` を案内するようにした（2026-12-08）。`--changed` の案内との食い違いもなくなった
   - 済：次の場合も `review` で記録できるようにした。`resource` と `sources` のファイルの見直し（これまでは `propose_update` の `review: true` だけだった）。存在しない依存先と見直しの依頼がある文書で、言い回しだけを修正した場合（これまでは手段がなかった）。ただし、記録にハッシュがない文書は除く
   - 済：記録にハッシュがない文書は、`review` では記録せず、先に `stamp --backfill` か `stamp` を求めるようにした。`stamp` は、依存先の文書が存在しない文書にも書くようにした（メンテナー承認）
   - 済：`supersede` は、付け替える文書の記録か依頼より前の `--at` を断るようにした。同じ日時は許す。同じ日時の項目は `review` がまとめて比べ、`adaptrace-minutes` が同じ `--at` で `supersede` を2回実行できるようにするためである（メンテナー承認。承認済みの「同じ日時も断る」から変えた）。`--at` がなければ、その1秒後の日時で書く。同じ新しい文書への依頼は、最も新しい項目のときだけ残し、間に記録があれば新しい依頼を追加する（メンテナー承認）。skill（`adaptrace-supersede`、`adaptrace-minutes`、`adaptrace-weekly`）で、`give a later --at` のときの手順を、新しいメッセージに合わせた
-  - 残り：skill `adaptrace-minutes` の試験（2026-12-08、3回）のSkill issuesで、3回とも、手順の `supersede` に `--by` がないことが挙がった。置き換えた判断の `modified.by` が `adaptrace/<版>` になり、同じ作業のほかの記録とそろわない。`adaptrace-supersede`、`adaptrace-weekly` も同じである。手順の変更になるので、skillの試験と一緒に別のPRで行う
+  - 済：skill `adaptrace-minutes`、`adaptrace-supersede`、`adaptrace-weekly` の手順で、`supersede` に `--by` を付けるようにした（2026-12-08）。試験のSkill issuesで、3回とも挙がっていた
 
 - [ ] ADR-078の実装。人が手で変更するのは本文だけにし、フロントマターはCLI、MCPのツール、skillで変更する
   - 済：CLIの `adaptrace set`、仕様、CHANGELOG（2026-12-08）
   - 済：`validate` の `stale-generated` の案内を、変わった部分で分けた（2026-12-08）
-  - 残り：プラグインのhook（`hooks/adaptrace-check.sh`）の案内を `set` に合わせる。今は、内容以外のキーを手で変えて `modified` を書くよう案内している。skillの手順の変更と同じPRで行う
+  - 済：プラグインのhook（`hooks/adaptrace-check.sh`）の案内を、`set` と `review` に合わせた（2026-12-08）
   - 残り：`validate` の `stale-generated` は、最新の記録より前にある見直しの依頼とも、ハッシュの一致を認める。`set` で `title` を変えた後に、手で依頼の時点の値に戻すと、警告が出ない。以前からの動作で、`hashDrift` の比べ方を変えるときに扱う
   - 残り：MCPの `propose_update` を `set` の規則にそろえる。`set` は、依存関係のキーと記録のキー、記録のない変更がある文書やハッシュのない文書で内容のキーを変える操作を断るが、`propose_update` は断らない。`propose_update` の依存関係と見直しの機能をv3.0.0で削除するとき（ADR-076）に、同じ処理を使うようにする
-  - skillの手順で、フロントマターを直接書いているところを `set` に置き換える。ADR-077のskillの変更と同じPRで行う
+  - 済：skillの共通の書き方と手順で、フロントマターを直接書いているところを `set` に置き換えた（2026-12-08）
   - 利用者向けのガイドとREADMEの手順の見直し
 
 ### 機能の追加の計画（2026-12-08）

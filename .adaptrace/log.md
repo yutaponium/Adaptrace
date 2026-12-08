@@ -2,6 +2,7 @@
 
 ## 2026-12-08
 
+* **Update**: skillの手順とプラグインのhookを、`review` と `set` に合わせた（[ADR-077](/decisions/adr-077-review-command.md)、[ADR-078](/decisions/adr-078-frontmatter-by-tools.md)）
 * **Update**: MCPのツールの説明文と、`link`、`supersede` のメッセージで、見直しの記録に `review` と `propose_review` を案内するようにした（[ADR-077](/decisions/adr-077-review-command.md)）
 * **Update**: [ADR-078](/decisions/adr-078-frontmatter-by-tools.md)に従い、フロントマターを変える `adaptrace set` を追加し、`validate` の `stale-generated` の案内を、変わった部分（フロントマターか本文か）で分けた
 * **Update**: `supersede` は、付け替える文書の記録か依頼より前の `--at` を断るようにした。同じ日時は許す（メンテナー承認。先に承認した「同じ日時も断る」から、レビューを受けて変えた）。見直しの依頼が文書の最も新しい項目になり、`review` が書き換えを手の変更と区別できるようにするためである。同じ新しい文書への2回目の `supersede` も、間に記録があれば新しい依頼を追加する
