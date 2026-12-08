@@ -1,6 +1,7 @@
 // link and settle (ADR-072): the CLI writes the records for a change of
 // dependencies and for a settled review request, so the skills only ask
 // the person what they judged.
+
 import { posix } from "node:path";
 import { type Bundle, type Concept, withFiles } from "./bundle";
 import { driftIssues, hashDrift, latestRecords, uncheckedError } from "./drift";
@@ -11,9 +12,9 @@ import { reviewRequests } from "./history";
 import { resolvePath } from "./links";
 import { proposeFiles } from "./propose";
 import { fileSha256, localResources, recordResources } from "./resource";
-import { DATETIME, DEPENDENCY_KEY_NAMES, DEPENDENCY_KEYS } from "./schema";
+import { DEPENDENCY_KEY_NAMES, DEPENDENCY_KEYS } from "./schema";
 import { hiddenError, planStamp, recordStamp } from "./stamp";
-import { type Stamp, withModified } from "./stamps";
+import { recordTime, type Stamp, withModified } from "./stamps";
 import { edit, same } from "./supersede";
 import { validate } from "./validate";
 
@@ -782,15 +783,7 @@ function planReviewed(
 function frontmatterMoved(doc: Concept): boolean | null {
   const fm = doc.frontmatter;
   // A legacy timestamp is a datetime string: dated, without a hash.
-  const time = (e: unknown) => {
-    const at =
-      e !== null && typeof e === "object"
-        ? (e as Record<string, unknown>).at
-        : e;
-    return typeof at === "string" && DATETIME.test(at)
-      ? Date.parse(at)
-      : Number.NaN;
-  };
+  const time = recordTime;
   const entries = [
     ...latestRecords(fm),
     ...(Array.isArray(fm.review_requested) ? fm.review_requested : []),

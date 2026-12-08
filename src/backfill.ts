@@ -22,6 +22,7 @@ import {
   CONTENT_KEYS,
   contentKeysChanged,
   type Stamp,
+  timeOf,
   withModified,
 } from "./stamps";
 
@@ -32,10 +33,7 @@ function recorded(text: string): number[] {
   const parsed = parseDocument(text);
   if (!parsed.ok || parsed.frontmatter === null) return [];
   const fm = parsed.frontmatter;
-  const at = (v: unknown) => {
-    if (typeof v !== "string" || !DATETIME.test(v)) return Number.NaN;
-    return new Date(v).getTime();
-  };
+  const at = timeOf;
   const g = fm.generated as Record<string, unknown> | null | undefined;
   const content = Math.max(
     ...[at(g?.at), at(fm.timestamp)].filter((d) => !Number.isNaN(d)),

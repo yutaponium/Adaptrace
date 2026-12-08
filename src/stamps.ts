@@ -9,7 +9,7 @@ import {
 } from "./frontmatter";
 import { dependencyTargets } from "./graph";
 import { resolvePath } from "./links";
-import { DEPENDENCY_KEY_NAMES } from "./schema";
+import { DATETIME, DEPENDENCY_KEY_NAMES } from "./schema";
 
 export interface Stamp {
   by: string;
@@ -20,6 +20,24 @@ export interface Stamp {
 // A time in UTC to the second, as records are written: 2026-11-10T01:00:00Z.
 export function isoSeconds(time: Date | number): string {
   return `${new Date(time).toISOString().slice(0, 19)}Z`;
+}
+
+// The time of a datetime with an offset, in milliseconds; NaN for anything
+// else, a value that only looks like one (month 13) too.
+export function timeOf(value: unknown): number {
+  return typeof value === "string" && DATETIME.test(value)
+    ? Date.parse(value)
+    : Number.NaN;
+}
+
+// The time of a record or request entry ({ by, at, ... }), or of a legacy
+// timestamp (a datetime string).
+export function recordTime(entry: unknown): number {
+  return timeOf(
+    entry !== null && typeof entry === "object"
+      ? (entry as Record<string, unknown>).at
+      : entry,
+  );
 }
 
 // How far ahead of the clock a date may be: another machine's clock.

@@ -3,6 +3,7 @@
 // the hash in the latest record (ADR-064). A document without one is not
 // checked, and validate says so (v3.0.0). git is read only by stamp
 // --backfill (src/backfill.ts), migrate-dates and assess.
+
 import { posix } from "node:path";
 import { type Bundle, type Concept, findLine } from "./bundle";
 import { type Frontmatter, parseDocument } from "./frontmatter";
@@ -16,7 +17,7 @@ import {
 import { hasContentDate } from "./history";
 import { missingRecommended } from "./propose";
 import { DATETIME, writtenNullKeys } from "./schema";
-import { CLOCK_AHEAD_MS, isoSeconds } from "./stamps";
+import { CLOCK_AHEAD_MS, isoSeconds, timeOf } from "./stamps";
 import { DATE_ONLY_OCCURRED_AT, type Issue, validate } from "./validate";
 
 // Documents with no date for their content (a readable generated.at or
@@ -70,10 +71,7 @@ function hasRecord(concept: Concept): boolean {
 // (and the legacy timestamp, which has no hash) with the latest at. More
 // than one when they share it.
 export function latestRecords(fm: Frontmatter): unknown[] {
-  const at = (v: unknown) =>
-    typeof v === "string" && DATETIME.test(v)
-      ? new Date(v).getTime()
-      : Number.NaN;
+  const at = timeOf;
   const entries: { at: number; entry: unknown }[] = [];
   const g = fm.generated;
   if (g !== null && typeof g === "object" && !Array.isArray(g)) {
