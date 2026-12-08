@@ -6,7 +6,7 @@
 import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import type { Bundle } from "./bundle";
-import { CLOCK_AHEAD_MS, gitDrift, latestRecords, recordedGone } from "./drift";
+import { CLOCK_AHEAD_MS, gitDrift, latestRecords } from "./drift";
 import {
   addVerified,
   comments,
@@ -22,6 +22,35 @@ import { resolvePath } from "./links";
 import { DATETIME, DEPENDENCY_KEYS } from "./schema";
 import { type Stamp, withModified } from "./stamps";
 import { validate } from "./validate";
+
+// The time of a latest record of `fm` that a commit of the history (any
+// branch) under `root` added or removed, false for none, or null when git
+// cannot search. A record written by an adoption is new to it.
+function recordSeen(
+  root: string,
+  fm: Record<string, unknown>,
+): string | false | null {
+  for (const e of latestRecords(fm)) {
+    const at =
+      e !== null && typeof e === "object"
+        ? (e as Record<string, unknown>).at
+        : undefined;
+    if (typeof at !== "string") continue;
+    const found = git(root, [
+      "log",
+      "--all",
+      "--format=%H",
+      "-n",
+      "1",
+      `-S${at}`,
+      "--",
+      ".",
+    ]);
+    if (found === null) return null;
+    if (found.trim() !== "") return at;
+  }
+  return false;
+}
 
 // Whether a .git (a directory, or a file for a worktree) is at `dir` or
 // above it.
@@ -395,9 +424,6 @@ export function planBackfill(
   const unsure = new Set<string>();
   const drift = inGit ? gitDrift(bundle, candidates, unsure) : [];
   const notChecked = drift.find((i) => i.code === "stale-generated-skipped");
-  const gone = inGit && named !== undefined ? recordedGone(bundle) : [];
-  const inHead = (path: string) =>
-    git(bundle.root, ["cat-file", "-e", `HEAD:./${path}`]) !== null;
   // In a shallow clone git checks nothing, not even the working tree: the
   // person's word would also go over a change git could show.
   if (notChecked !== undefined) {
@@ -437,40 +463,24 @@ export function planBackfill(
       });
       continue;
     }
-    // Named by the person: their word where git cannot tell, only for what
-    // an adoption writes: outside git, a document not in HEAD, or one whose
-    // version in HEAD has no record. A recorded one in HEAD git could not
-    // follow back to its record (past the commits read) is left out.
-    const headRecorded = (path: string) => {
-      const text = git(bundle.root, ["show", `HEAD:./${path}`]);
-      if (text === null) return false;
-      const parsed = parseDocument(text);
-      return (
-        parsed.ok &&
-        parsed.frontmatter !== null &&
-        latestRecords(parsed.frontmatter).length > 0
-      );
-    };
-    const vouched =
-      named !== undefined &&
-      (!inGit ||
-        (unsure.has(concept.path) &&
-          (!inHead(concept.path) || !headRecorded(concept.path))));
-    // Not for a document not in HEAD while one with a record is gone
-    // without a commit: it may be that one, moved and changed.
-    if (
-      vouched &&
-      (gone === null || gone.length > 0) &&
-      !inHead(concept.path)
-    ) {
-      skipped.push({
-        path: concept.path,
-        reason:
-          gone === null
-            ? "git cannot list the documents gone without a commit, so whether this is one of them, moved and changed, cannot be told; record it with adaptrace stamp"
-            : `a document with a record is gone without a commit (${gone.join(", ")}), and git cannot tell whether this is it, moved and changed; record it with adaptrace stamp`,
-      });
-      continue;
+    // Named by the person: their word where git cannot tell, only for a
+    // record new to git, as an adoption writes it: when the time of its
+    // latest record shows in any commit of the bundle's history, it is a
+    // recorded document moved, copied or changed, whatever its name, and
+    // git could not follow it (ADR-079).
+    const vouched = named !== undefined && (!inGit || unsure.has(concept.path));
+    if (vouched && inGit) {
+      const seen = recordSeen(bundle.root, concept.frontmatter);
+      if (seen !== false) {
+        skipped.push({
+          path: concept.path,
+          reason:
+            seen === null
+              ? "git cannot search its history for the record, so whether this is a recorded document moved or changed cannot be told; record it with adaptrace stamp"
+              : `its record (at ${seen}) is in the git history, so it is a recorded document moved, copied or changed, which git cannot follow; record it with adaptrace stamp`,
+        });
+        continue;
+      }
     }
     if (unsure.has(concept.path) && !vouched) {
       skipped.push({

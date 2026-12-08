@@ -996,7 +996,7 @@ test("stamp --backfill <document> takes the person's word where git cannot tell,
       ...args,
     ]);
   const doc = (title: string) =>
-    `---\ntype: Requirement\ntitle: ${title}\ngenerated: { by: human:sato, at: 2026-11-01T10:00:00+09:00 }\n---\n\n# ${title}\n`;
+    `---\ntype: Requirement\ntitle: ${title}\ngenerated: { by: human:sato, at: 2026-11-01T10:${String(title.charCodeAt(0) % 60).padStart(2, "0")}:00+09:00 }\n---\n\n# ${title}\n`;
   // Outside git: only the documents named, and only with --by.
   await writeFile(join(dir, "a.md"), doc("A"));
   await writeFile(join(dir, "b.md"), doc("B"));
@@ -1023,7 +1023,7 @@ test("stamp --backfill <document> takes the person's word where git cannot tell,
   const a = await readFile(join(dir, "a.md"), "utf8");
   // The time of the record stays: only the hash is added.
   expect(a).toMatch(
-    /generated: \{ by: human:sato, at: 2026-11-01T10:00:00\+09:00, sha256: /,
+    /generated: \{ by: human:sato, at: 2026-11-01T10:05:00\+09:00, sha256: /,
   );
   expect(a).toMatch(/modified: \{ by: human:sato, at: /);
   expect(await readFile(join(dir, "b.md"), "utf8")).toBe(doc("B"));
@@ -1090,7 +1090,7 @@ test("stamp --backfill <document> does not vouch for a document that may be a re
       ...args,
     ]);
   const doc = (title: string) =>
-    `---\ntype: Requirement\ntitle: ${title}\ngenerated: { by: human:sato, at: 2026-11-01T10:00:00+09:00 }\n---\n\n# ${title}\n`;
+    `---\ntype: Requirement\ntitle: ${title}\ngenerated: { by: human:sato, at: 2026-11-01T10:${String(title.charCodeAt(0) % 60).padStart(2, "0")}:00+09:00 }\n---\n\n# ${title}\n`;
   git("init", "-q", "--template=");
   await writeFile(join(dir, "x.md"), doc("X"));
   // A plain file without a record, as an adopted one is before adoption.
@@ -1127,9 +1127,7 @@ test("stamp --backfill <document> does not vouch for a document that may be a re
   expect(moved.code).toBe(0);
   expect(moved.result.changes).toEqual([]);
   expect(moved.result.skipped).toHaveLength(1);
-  expect(moved.result.skipped[0]?.reason).toContain(
-    "a document with a record is gone without a commit (x.md)",
-  );
+  expect(moved.result.skipped[0]?.reason).toContain("is in the git history");
   // With the move committed, git shows the change: still skipped.
   git("add", "-A");
   git("commit", "-q", "-m", "move");
@@ -1241,7 +1239,7 @@ test("stamp --backfill <document>: an orphan HEAD is refused, a quoted name is s
       ...args,
     ]);
   const doc = (title: string) =>
-    `---\ntype: Requirement\ntitle: ${title}\ngenerated: { by: human:sato, at: 2026-11-01T10:00:00+09:00 }\n---\n\n# ${title}\n`;
+    `---\ntype: Requirement\ntitle: ${title}\ngenerated: { by: human:sato, at: 2026-11-01T10:${String(title.charCodeAt(0) % 60).padStart(2, "0")}:00+09:00 }\n---\n\n# ${title}\n`;
   const named = async (...paths: string[]) => {
     const io = capture();
     const code = await run([
@@ -1271,7 +1269,7 @@ test("stamp --backfill <document>: an orphan HEAD is refused, a quoted name is s
   const quoted = await named("y.md");
   expect(quoted.code).toBe(0);
   expect(JSON.parse(quoted.out).changes).toEqual([]);
-  expect(quoted.out).toContain("a document with a record is gone");
+  expect(quoted.out).toContain("is in the git history");
   git("checkout", "-q", "--", ".");
   git("reset", "-q", "--hard");
   // A plain move of another recorded document does not block a new one.
@@ -1287,4 +1285,59 @@ test("stamp --backfill <document>: an orphan HEAD is refused, a quoted name is s
   const orphan = await named("c.md");
   expect(orphan.code).toBe(2);
   expect(orphan.err).toContain("HEAD has no commit");
+});
+
+test("stamp --backfill <document> does not vouch for a copy of a recorded document, its deletion committed or not", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-backfill-"));
+  const git = (...args: string[]) =>
+    Bun.spawnSync([
+      "git",
+      "-C",
+      dir,
+      "-c",
+      "user.name=t",
+      "-c",
+      "user.email=t@example.com",
+      "-c",
+      "commit.gpgsign=false",
+      "-c",
+      "core.hooksPath=/dev/null",
+      ...args,
+    ]);
+  const x = `---\ntype: Requirement\ntitle: X\ngenerated: { by: human:sato, at: 2026-11-01T10:00:00+09:00 }\n---\n\n# X\n`;
+  git("init", "-q", "--template=");
+  await writeFile(join(dir, "x.md"), x);
+  git("add", "-A");
+  git("commit", "-q", "-m", "first");
+  const named = async (path: string) => {
+    const io = capture();
+    await run([
+      "stamp",
+      "--backfill",
+      path,
+      "--by",
+      "human:sato",
+      "--bundle",
+      dir,
+      "--format",
+      "json",
+    ]);
+    const out = io.out();
+    mock.restore();
+    return JSON.parse(out) as {
+      changes: unknown[];
+      skipped: { path: string; reason: string }[];
+    };
+  };
+  // A copy, changed, with the original left in place.
+  await writeFile(join(dir, "copy.md"), `${x}\nChanged.\n`);
+  const copied = await named("copy.md");
+  expect(copied.changes).toEqual([]);
+  expect(copied.skipped[0]?.reason).toContain("is in the git history");
+  // The original deleted in a commit, a changed copy written later.
+  git("rm", "-q", "x.md");
+  git("commit", "-q", "-m", "remove");
+  const after = await named("copy.md");
+  expect(after.changes).toEqual([]);
+  expect(after.skipped[0]?.reason).toContain("is in the git history");
 });

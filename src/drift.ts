@@ -201,68 +201,6 @@ function uncommittedMoves(bundle: Bundle, prefix: string): Map<string, string> {
   return out;
 }
 
-// For stamp --backfill <document> (ADR-079): the documents in HEAD with a
-// record that are gone from the working tree without a commit (from the
-// repository's root). A document not in HEAD may be one of them, moved and
-// changed: git cannot pair them, and the person's word would hide that
-// change. A file without a record (one adopted) is none of them.
-// Null when git cannot list them: the caller then takes none on the word.
-export function recordedGone(bundle: Bundle): string[] | null {
-  const prefix =
-    git(bundle.root, ["rev-parse", "--show-prefix"])?.trim() ?? null;
-  // NUL-separated: git quotes some names even with core.quotePath=false.
-  const deleted = git(bundle.root, [
-    "diff",
-    "-z",
-    "--no-renames",
-    "--name-only",
-    "--diff-filter=D",
-    "HEAD",
-    "--",
-  ]);
-  if (deleted === null || prefix === null) return null;
-  // Moved without a change: the same content as a document in the working
-  // tree, which git pairs (uncommittedMoves).
-  const blobs = new Set(
-    (
-      git(bundle.root, ["hash-object", "--", ...[...bundle.concepts.keys()]]) ??
-      ""
-    )
-      .split("\n")
-      .filter((b) => b !== ""),
-  );
-  return (
-    deleted
-      .split("\0")
-      // What the bundle reads as a document, as uncommittedMoves.
-      .filter((path) => path.startsWith(prefix) && path.endsWith(".md"))
-      .filter(
-        (path) =>
-          !(RESERVED_FILENAMES as readonly string[]).includes(
-            posix.basename(path),
-          ),
-      )
-      .filter((path) => !path.split("/").some((part) => SKIPPED_DIRS.has(part)))
-      .filter(
-        (path) => !existsSync(join(bundle.root, path.slice(prefix.length))),
-      )
-      .filter((path) => {
-        const blob = git(bundle.root, ["rev-parse", `HEAD:${path}`])?.trim();
-        if (blob !== undefined && blobs.has(blob)) return false;
-        const text = git(bundle.root, ["show", `HEAD:${path}`]);
-        if (text === null) return false;
-        const parsed = parseDocument(text);
-        if (!parsed.ok || parsed.frontmatter === null) return false;
-        const latest = latestRecords(parsed.frontmatter);
-        // A record with a hash: the hash tells a change in a copy of it.
-        return (
-          latest.length > 0 &&
-          latest.every((e) => recordHash(e).kind !== "hash")
-        );
-      })
-  );
-}
-
 // The path in HEAD (from the repository's root) that the document at
 // `file` (bundle path) was moved from without a commit: one of `moves`
 // with the same content, as git stores it. Null for none: a document much
