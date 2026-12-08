@@ -1123,3 +1123,25 @@ test("a directory of a bundle with its own log.md is still inside the bundle", a
     await rm(r.dir, { recursive: true, force: true });
   }
 });
+
+test("a migrated bundle's new document without a record is left to stamp", async () => {
+  const r = await repo();
+  try {
+    await r.write("req/a.md", DOC(GENERATED));
+    r.commit();
+    await cli(["migrate", r.bundle, "--write"]);
+    await r.write("req/n.md", DOC(""));
+    r.commit();
+    const out = await cli(["migrate", r.bundle, "--format", "json"]);
+    const json = JSON.parse(out.out);
+    expect(json.documents.map((d: { path: string }) => d.path)).not.toContain(
+      "req/n.md",
+    );
+    expect(
+      parseConfig("format: 1\nrecommended:\n  Task:\n    format: x\n").state,
+    ).toBe("ok");
+    expect(parseConfig('title: "{format}"\nformat: 1\n').state).toBe("ok");
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});

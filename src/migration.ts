@@ -352,7 +352,9 @@ export function planMigrate(
           error: `${path}: its title, dependency keys or sources changed after its newest record or request without a record; record that change with adaptrace stamp first, or undo a dependency edited by hand and make it with adaptrace link`,
         };
       }
-      const withoutRequests = withFiles(bundle, [{ path, text }]);
+      // The documents planned before this one are part of the bundle it
+      // is checked against: a dependency's new record is seen.
+      const withoutRequests = withFiles(current(), [{ path, text }]);
       // A dependency newer than the document is acknowledged, whether
       // the meaning changed or not, as review does.
       const hidden = hiddenError(withoutRequests, path, [
@@ -363,7 +365,7 @@ export function planMigrate(
       const stamped = planStamp(
         withoutRequests,
         [path],
-        (p) => (p === path ? text : read(p)),
+        (p) => (p === path ? text : readNow(p)),
         stamp,
         {
           verified: !options.meaningChanged,
@@ -423,8 +425,18 @@ export function planMigrate(
           }
         }
       } else {
-        merge(changes, dates.changes, "dates");
-        const hashed = dates.changes.flatMap((c) => {
+        // Once the bundle follows this format, a document without a
+        // record is a new one: a person records it with stamp, and git
+        // dates no content for them (the first migration took the dates
+        // a bundle dated by git had).
+        const migrated = config === null;
+        const recorded = (path: string) =>
+          !migrated ||
+          bundle.concepts.get(path)?.frontmatter.generated !== undefined;
+        const dated = dates.changes.filter((c) => recorded(c.path));
+        dates.uncommitted = dates.uncommitted.filter(recorded);
+        merge(changes, dated, "dates");
+        const hashed = dated.flatMap((c) => {
           // Only a date taken from a commit vouches for the content.
           if (c.at === null || !c.fromCommit) return [];
           const text = hashDated(bundle.root, c.text, c.path, c.at, stamp);
@@ -438,7 +450,7 @@ export function planMigrate(
         notes.push({
           path,
           reason:
-            "no date taken from git: not committed, or changed since the last commit",
+            "no date taken from git: not committed, or changed since the last commit; commit it (or undo the change), then run adaptrace migrate on the bundle",
         });
       }
       for (const path of dates.unreadable) {

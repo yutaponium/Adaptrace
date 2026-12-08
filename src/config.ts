@@ -65,8 +65,9 @@ export function parseConfig(text: string): BundleConfig {
   const yaml = body.join("\n");
   // YAML forbids a key twice; readers would take different values.
   if (
-    body.filter((l) => /^[ \t]*(["']?)format\1[ \t]*:/.test(l)).length > 1 ||
-    body.some((l) => /\{[^}]*\bformat\b[^}]*\}/.test(l))
+    // Top-level keys only: a nested format is another setting's.
+    body.filter((l) => /^(["']?)format\1[ \t]*:/.test(l)).length > 1 ||
+    body.some((l) => /^\{.*\bformat\b/.test(l))
   ) {
     return {
       state: "invalid",
