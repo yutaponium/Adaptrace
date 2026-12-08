@@ -55,7 +55,7 @@ export interface Baseline {
 // not a datetime with a UTC offset (validate warns) is passed over. Null when
 // no date is known, and when received_at is written as null: the user
 // confirmed it is unknown (ADR-063), so the last update does not stand in.
-export function requestBaseline(
+function requestBaseline(
   bundle: Bundle,
   updated: Map<string, Updated>,
   request: string,

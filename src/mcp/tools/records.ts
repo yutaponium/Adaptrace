@@ -66,7 +66,7 @@ function checked(
 // The CLI's JSON for the change (nothing written), with what a client
 // needs to apply it: each file's new content and its issues after the
 // change, and the issues the change resolves.
-function withFiles<T extends object>(
+function withProposedFiles<T extends object>(
   json: T,
   set: ReturnType<typeof proposeFiles>,
 ) {
@@ -173,7 +173,7 @@ export function registerProposeLink(
       if ("error" in change) return failed(change.error);
       const c = checked(bundle, [change]);
       return json(
-        withFiles(
+        withProposedFiles(
           linkChangeToJson({
             command: "link",
             change,
@@ -236,7 +236,7 @@ export function registerProposeSettle(
       if ("error" in change) return failed(change.error);
       const c = checked(bundle, [change]);
       return json(
-        withFiles(
+        withProposedFiles(
           linkChangeToJson({
             command: "settle",
             change,
@@ -298,7 +298,7 @@ export function registerProposeStamp(
       if ("error" in plan) return failed(plan.error);
       const c = checked(bundle, plan.changes);
       return json(
-        withFiles(
+        withProposedFiles(
           stampToJson({
             plan,
             backfill: false,
@@ -352,7 +352,7 @@ export function registerProposeSupersede(
       if ("error" in plan) return failed(plan.error);
       const c = checked(bundle, plan.changes);
       return json(
-        withFiles(
+        withProposedFiles(
           supersedeToJson({
             plan,
             diffs: c.diffs,
@@ -449,7 +449,7 @@ export function registerProposeReview(
       const change = { ...reviewed, before: original };
       const c = checked(opened, [change]);
       return json(
-        withFiles(
+        withProposedFiles(
           linkChangeToJson({
             command: "review",
             change,

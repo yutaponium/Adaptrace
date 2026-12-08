@@ -100,7 +100,7 @@ function targetsOf(value: unknown, path: string): unknown {
 // The documents a dependency value names, each as `/path` without .md,
 // resolved from the document at `path`, sorted and without repeats. Null
 // for a value that is not a path or a list of paths.
-export function targetNames(value: unknown, path: string): string[] | null {
+function targetNames(value: unknown, path: string): string[] | null {
   const written = dependencyTargets(value);
   if (written === null) return null;
   const names = written.map((v) => {

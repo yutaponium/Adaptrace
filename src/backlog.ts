@@ -171,7 +171,7 @@ export function defaultBacklogConfig(): BacklogConfig {
   };
 }
 
-export async function loadBacklogConfig(root: string): Promise<BacklogConfig> {
+async function loadBacklogConfig(root: string): Promise<BacklogConfig> {
   const config = defaultBacklogConfig();
   const text = await readFile(posix.join(root, "config.yml"), "utf8").catch(
     () => null,
@@ -416,7 +416,7 @@ function canonical(value: unknown): unknown {
   return value;
 }
 
-export function viewHash(view: TaskView): string {
+function viewHash(view: TaskView): string {
   return createHash("sha256")
     .update(JSON.stringify(canonical(view)))
     .digest("hex")
@@ -1001,7 +1001,7 @@ function quote(value: string): string {
 
 // YAML for Backlog.md files: block style, and quotes on every string that a
 // YAML 1.1 parser would otherwise turn into a date, number or boolean.
-export function backlogYaml(value: unknown, indent = ""): string {
+function backlogYaml(value: unknown, indent = ""): string {
   if (Array.isArray(value)) {
     if (value.length === 0) return " []";
     return value

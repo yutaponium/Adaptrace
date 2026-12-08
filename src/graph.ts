@@ -366,3 +366,14 @@ export function findCycles(graph: Graph): Cycle[] {
   }
   return cycles;
 }
+
+// Where a dependency value written in `from` points, as a concept path,
+// or null.
+export function dependencyTarget(
+  bundle: Bundle,
+  value: string,
+  from: string,
+): string | null {
+  const resolved = resolvePath(value, from);
+  return resolved === null ? null : conceptAt(bundle, resolved);
+}

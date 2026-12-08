@@ -59,7 +59,7 @@ export function day(updated: Updated | null): string {
   return `${updated.raw} (${updated.source})${reviewed}`;
 }
 
-export function updatedJson(updated: Updated | null | undefined) {
+function updatedJson(updated: Updated | null | undefined) {
   return updated
     ? {
         at: updated.raw,

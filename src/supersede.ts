@@ -6,10 +6,9 @@ import {
   parseDocument,
   safeEdit,
 } from "./frontmatter";
-import { conceptAt, dependencyTargets } from "./graph";
+import { dependencyTarget, dependencyTargets } from "./graph";
 import { documentHash, textHashedStamp } from "./hash";
 import { contentDate, openReviewRequests, reviewRequests } from "./history";
-import { resolvePath } from "./links";
 import { DATETIME, RELINKED_KEYS } from "./schema";
 import { CLOCK_AHEAD_MS, isoSeconds, recordTime, timeOf } from "./stamps";
 
@@ -120,12 +119,6 @@ export interface SupersedePlan {
   requests: string[];
   // Markdown files whose frontmatter cannot be read: not checked.
   unreadable: string[];
-}
-
-// Where a dependency value points, as a concept path, or null.
-function target(bundle: Bundle, value: string, from: string): string | null {
-  const resolved = resolvePath(value, from);
-  return resolved === null ? null : conceptAt(bundle, resolved);
 }
 
 // `set` with modified added just before generated, so a generated new to
@@ -258,7 +251,7 @@ export function planSupersede(
       const fm = doc.frontmatter;
       const relinks = RELINKED_KEYS.some((key) =>
         (dependencyTargets(fm[key]) ?? []).some(
-          (v) => target(bundle, v, doc.path) === oldPath,
+          (v) => dependencyTarget(bundle, v, doc.path) === oldPath,
         ),
       );
       if (!relinks) continue;
@@ -348,14 +341,16 @@ export function planSupersede(
       const written = dependencyTargets(fm[key]) ?? [];
       // Pointing at the old document would point at itself once moved.
       const kept = written.filter(
-        (v) => target(bundle, v, newPath) !== oldPath,
+        (v) => dependencyTarget(bundle, v, newPath) !== oldPath,
       );
       for (const v of written) {
         if (!kept.includes(v)) dropped.push({ key, from: v });
       }
       const taken: string[] = [];
       if ((INHERITED_KEYS as readonly string[]).includes(key)) {
-        const has = new Set(kept.map((v) => target(bundle, v, newPath) ?? v));
+        const has = new Set(
+          kept.map((v) => dependencyTarget(bundle, v, newPath) ?? v),
+        );
         const old = dependencyTargets(oldDoc.frontmatter[key]);
         if (old === null) {
           notInherited.push({
@@ -365,7 +360,7 @@ export function planSupersede(
           });
         }
         for (const v of old ?? []) {
-          const to = target(bundle, v, oldPath);
+          const to = dependencyTarget(bundle, v, oldPath);
           if (to === newPath || to === oldPath) continue;
           // A link that is already broken stays with the old document.
           if (to === null) {
@@ -392,7 +387,7 @@ export function planSupersede(
     }
     const supersedes = dependencyTargets(fm.supersedes) ?? [];
     addedSupersedes = !supersedes.some(
-      (v) => target(bundle, v, newPath) === oldPath,
+      (v) => dependencyTarget(bundle, v, newPath) === oldPath,
     );
     if (addedSupersedes) {
       const value = [...supersedes, `/${oldPath}`];
@@ -407,7 +402,7 @@ export function planSupersede(
   const names = (value: unknown, from: string): boolean => {
     const written = dependencyTargets(value);
     if (written !== null) {
-      return written.some((v) => target(bundle, v, from) === oldPath);
+      return written.some((v) => dependencyTarget(bundle, v, from) === oldPath);
     }
     // Every string in it, resolved as a path.
     const strings: string[] = [];
@@ -419,7 +414,7 @@ export function planSupersede(
       }
     };
     walk(value);
-    return strings.some((v) => target(bundle, v, from) === oldPath);
+    return strings.some((v) => dependencyTarget(bundle, v, from) === oldPath);
   };
 
   // The documents that point at it.
@@ -441,15 +436,19 @@ export function planSupersede(
         }
         continue;
       }
-      if (!written.some((v) => target(bundle, v, doc.path) === oldPath)) {
+      if (
+        !written.some((v) => dependencyTarget(bundle, v, doc.path) === oldPath)
+      ) {
         continue;
       }
       // The new document once, where the old one was; one that was there
       // already (several old ones replaced by one) is not written twice.
       const value: string[] = [];
-      let placed = written.some((v) => target(bundle, v, doc.path) === newPath);
+      let placed = written.some(
+        (v) => dependencyTarget(bundle, v, doc.path) === newPath,
+      );
       for (const v of written) {
-        const to = target(bundle, v, doc.path);
+        const to = dependencyTarget(bundle, v, doc.path);
         if (to === oldPath) {
           relinked.push({ key, from: v, to: newValue });
           if (!placed) value.push(newValue);
@@ -478,7 +477,7 @@ export function planSupersede(
         (r) =>
           r.by === "adaptrace/supersede" &&
           r.because !== null &&
-          target(bundle, r.because, doc.path) === newPath,
+          dependencyTarget(bundle, r.because, doc.path) === newPath,
       )
       .sort((a, b) => b.at.getTime() - a.at.getTime());
     const open = matching[0];
@@ -767,7 +766,9 @@ export function planSupersede(
       if (doc.frontmatter.status === "deprecated") continue;
       if (review.includes(doc.path)) continue;
       const blocks = dependencyTargets(doc.frontmatter.blocks) ?? [];
-      if (blocks.some((v) => target(bundle, v, doc.path) === newPath)) {
+      if (
+        blocks.some((v) => dependencyTarget(bundle, v, doc.path) === newPath)
+      ) {
         blocking.push(doc.path);
       }
     }
@@ -775,7 +776,7 @@ export function planSupersede(
   // From the old one's blocks, not only what this run takes over, so a
   // second run after a failed write still lists them.
   const waiting = (dependencyTargets(oldDoc.frontmatter.blocks) ?? [])
-    .map((v) => target(bundle, v, oldPath))
+    .map((v) => dependencyTarget(bundle, v, oldPath))
     .filter(
       (p): p is string =>
         p !== null &&

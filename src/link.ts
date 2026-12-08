@@ -11,7 +11,12 @@ import {
   parseDocument,
   safeEdit,
 } from "./frontmatter";
-import { buildGraph, conceptAt, dependencyTargets } from "./graph";
+import {
+  buildGraph,
+  conceptAt,
+  dependencyTarget,
+  dependencyTargets,
+} from "./graph";
 import { conceptHash, documentHash, recordHash, sameHash } from "./hash";
 import { reviewRequests } from "./history";
 import { resolvePath } from "./links";
@@ -38,7 +43,7 @@ const PROPAGATING_KEYS = DEPENDENCY_KEY_NAMES.filter(
 );
 
 // Who writes the review requests of link, as supersede does its own.
-export const LINK_BY = "adaptrace/link";
+const LINK_BY = "adaptrace/link";
 
 export interface LinkOption {
   key: string;
@@ -83,11 +88,6 @@ export function namedDocument(bundle: Bundle, value: string): string | null {
   return conceptAt(bundle, v);
 }
 
-function target(bundle: Bundle, value: string, from: string): string | null {
-  const resolved = resolvePath(value, from);
-  return resolved === null ? null : conceptAt(bundle, resolved);
-}
-
 // The documents the removed review requests came from (their because), as
 // bundle paths: `entries` as written, `kept` the ones left.
 function settledBecause(
@@ -105,7 +105,7 @@ function settledBecause(
         : undefined,
     )
     .filter((b): b is string => typeof b === "string")
-    .map((b) => target(bundle, b, path))
+    .map((b) => dependencyTarget(bundle, b, path))
     .filter((b): b is string => b !== null);
 }
 
@@ -231,7 +231,7 @@ export function planLink(
     // Every entry that names it: one written twice is removed whole.
     const matches = (v: string) =>
       to !== null
-        ? target(bundle, v, path) === to
+        ? dependencyTarget(bundle, v, path) === to
         : writtenAs(v, path) === want;
     const hits = list.filter(matches);
     if (hits.length === 0) return { error: `${path} has no ${key}: ${value}` };
@@ -249,7 +249,7 @@ export function planLink(
     if (bundle.concepts.get(to)?.frontmatter.status === "deprecated") {
       return { error: `${to} is deprecated` };
     }
-    if (list.some((v) => target(bundle, v, path) === to)) {
+    if (list.some((v) => dependencyTarget(bundle, v, path) === to)) {
       return { error: `${path} already has ${key}: /${to}` };
     }
     list.push(`/${to}`);
@@ -260,7 +260,8 @@ export function planLink(
     added.some((a) =>
       removed.some(
         (r) =>
-          r.key === a.key && target(bundle, r.from, path) === a.to.slice(1),
+          r.key === a.key &&
+          dependencyTarget(bundle, r.from, path) === a.to.slice(1),
       ),
     )
   ) {
@@ -272,7 +273,7 @@ export function planLink(
   // make the document out of date.
   for (const key of PROPAGATING_KEYS) {
     for (const v of lists.get(key) ?? dependencyTargets(fm[key]) ?? []) {
-      const t = target(bundle, v, path);
+      const t = dependencyTarget(bundle, v, path);
       if (t !== null) gone.delete(t);
     }
   }
@@ -286,9 +287,9 @@ export function planLink(
   );
   // Under any dependency key, changed or not, as gone is told.
   const named = (v: string, b: string) => {
-    const t = target(bundle, b, path);
+    const t = dependencyTarget(bundle, b, path);
     return t !== null
-      ? target(bundle, v, path) === t
+      ? dependencyTarget(bundle, v, path) === t
       : writtenAs(v, path) === writtenAs(b, path);
   };
   const stillNamed = (b: string) =>
@@ -600,7 +601,7 @@ function planReviewed(
       const v = from(e);
       if (v === null) return false;
       return to !== null
-        ? target(bundle, v, path) === to
+        ? dependencyTarget(bundle, v, path) === to
         : writtenAs(v, path) === want;
     });
     if (!hits.some(Boolean)) {

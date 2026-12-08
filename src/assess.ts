@@ -44,7 +44,7 @@ export interface AssessContext {
 // the dependent's author saw when they last wrote it. Commit dates are not
 // compared with generated.at, since a document is usually written before it
 // is committed.
-export function textAt(
+function textAt(
   root: string,
   target: string,
   dependent: string,

@@ -244,7 +244,7 @@ export function uncheckedError(
 }
 
 // The checks on dates, for validate.
-export function dateIssues(bundle: Bundle): Issue[] {
+function dateIssues(bundle: Bundle): Issue[] {
   return [
     ...missingDateIssues(bundle),
     ...driftIssues(bundle),

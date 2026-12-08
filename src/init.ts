@@ -18,7 +18,7 @@ export interface InitResult {
   skipped: string[];
 }
 
-export function initFiles(
+function initFiles(
   title: string,
   today: string,
 ): { path: string; text: string }[] {
