@@ -42,14 +42,20 @@ function okfIndex(dir: string): boolean {
 }
 
 // A bundle root by its marks: adaptrace.yml, the OKF log.md, or an
-// index.md that declares okf_version. A bundle with none of them is not
-// told (a known limit): OKF requires none.
+// index.md that declares okf_version. A directory with one is taken as
+// the root given.
 function bundleRoot(dir: string): boolean {
   return (
     existsSync(join(dir, CONFIG_FILE)) ||
     existsSync(join(dir, "log.md")) ||
     okfIndex(dir)
   );
+}
+
+// A bundle root by a mark only a root has: adaptrace.yml, or an index.md
+// that declares okf_version.
+function sureRoot(dir: string): boolean {
+  return existsSync(join(dir, CONFIG_FILE)) || okfIndex(dir);
 }
 
 // The bundle `given` is inside, or null. A directory that is a bundle
@@ -61,10 +67,11 @@ function bundleRoot(dir: string): boolean {
 function enclosingBundle(given: string): string | null {
   const real = realpathSync(given);
   if (bundleRoot(real)) return null;
+  // Above, only the sure marks count: a log.md may be a project's own.
   const top = git(real, ["rev-parse", "--show-toplevel"])?.trim();
   if (top === undefined || top === "") {
     const parent = dirname(real);
-    return parent !== real && bundleRoot(parent) ? parent : null;
+    return parent !== real && sureRoot(parent) ? parent : null;
   }
   const topReal = realpathSync(top);
   for (let up = dirname(real); ; up = dirname(up)) {
@@ -72,7 +79,7 @@ function enclosingBundle(given: string): string | null {
     if (rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
       return null;
     }
-    if (bundleRoot(up)) return up;
+    if (sureRoot(up)) return up;
     if (dirname(up) === up) return null;
   }
 }
@@ -147,7 +154,11 @@ export async function runMigrate({
     }
     // A directory around a bundle, such as the project's root, would get
     // adaptrace.yml in place of the bundle.
-    const below = existsSync(given) ? bundleBelow(given) : null;
+    // A directory that is a root by its own marks is the bundle given.
+    const below =
+      existsSync(given) && !bundleRoot(realpathSync(given))
+        ? bundleBelow(given)
+        : null;
     if (below !== null) {
       throw new UsageError(
         `'${shown}' holds the bundle at ${below}; give the bundle's root`,

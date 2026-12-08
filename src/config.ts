@@ -63,6 +63,13 @@ export function parseConfig(text: string): BundleConfig {
     };
   }
   const yaml = body.join("\n");
+  // YAML forbids a key twice; readers would take different values.
+  if (body.filter((l) => /^format[ \t]*:/.test(l)).length > 1) {
+    return {
+      state: "invalid",
+      message: `${CONFIG_FILE} has format more than once`,
+    };
+  }
   const parsed = parseDocument(`---\n${yaml.replace(/\n?$/, "\n")}---\n`);
   if (!parsed.ok || parsed.frontmatter === null) {
     return {

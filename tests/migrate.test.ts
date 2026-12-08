@@ -747,20 +747,6 @@ test("a record without by or a readable at does not follow the rules, nor gets a
   }
 });
 
-test("a directory of a bundle without index.md and adaptrace.yml is refused", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "adaptrace-bare-"));
-  try {
-    await writeFile(join(dir, "log.md"), "# Log\n");
-    await mkdir(join(dir, "req"));
-    await writeFile(join(dir, "req/a.md"), DOC(GENERATED));
-    const out = await cli(["migrate", join(dir, "req")]);
-    expect(out.code).toBe(2);
-    expect(out.out).toContain("inside the bundle");
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
-
 test("a bundle root under a project's log.md, or reached through a symlink, is judged by its real path", async () => {
   const r = await repo();
   const link = join(tmpdir(), `adaptrace-link-${process.pid}`);
@@ -1103,6 +1089,20 @@ test("a document with a type above a bundle does not make it part of another", a
     r.commit();
     const out = await cli(["migrate", r.bundle]);
     expect(out.out).not.toContain("inside the bundle");
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
+test("a bundle root without marks under a project's log.md is migrated", async () => {
+  const r = await repo();
+  try {
+    await writeFile(join(r.dir, "log.md"), "# Dev log\n");
+    await r.write("req/a.md", DOC(GENERATED));
+    r.commit();
+    const out = await cli(["migrate", r.bundle]);
+    expect(out.out).not.toContain("inside the bundle");
+    expect(parseConfig("format: 1\nformat: 2\n").state).toBe("invalid");
   } finally {
     await rm(r.dir, { recursive: true, force: true });
   }
