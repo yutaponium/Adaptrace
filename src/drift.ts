@@ -201,6 +201,37 @@ function uncommittedMoves(bundle: Bundle, prefix: string): Map<string, string> {
   return out;
 }
 
+// For stamp --backfill <document> (ADR-079): the documents in HEAD with a
+// record that are gone from the working tree without a commit (from the
+// repository's root). A document not in HEAD may be one of them, moved and
+// changed: git cannot pair them, and the person's word would hide that
+// change. A file without a record (one adopted) is none of them.
+export function recordedGone(bundle: Bundle): string[] {
+  const deleted = git(bundle.root, [
+    "diff",
+    "--no-renames",
+    "--name-only",
+    "--diff-filter=D",
+    "HEAD",
+    "--",
+  ]);
+  const root = git(bundle.root, ["rev-parse", "--show-toplevel"])?.trim();
+  return (deleted ?? "")
+    .split("\n")
+    .filter((path) => path.endsWith(".md"))
+    .filter((path) => root === undefined || !existsSync(join(root, path)))
+    .filter((path) => {
+      const text = git(bundle.root, ["show", `HEAD:${path}`]);
+      if (text === null) return false;
+      const parsed = parseDocument(text);
+      return (
+        parsed.ok &&
+        parsed.frontmatter !== null &&
+        latestRecords(parsed.frontmatter).length > 0
+      );
+    });
+}
+
 // The path in HEAD (from the repository's root) that the document at
 // `file` (bundle path) was moved from without a commit: one of `moves`
 // with the same content, as git stores it. Null for none: a document much

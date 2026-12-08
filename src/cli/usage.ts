@@ -69,8 +69,9 @@ Commands:
                       (shows the changes; --write applies them)
   stamp --backfill <document>... --by <actor>
                       The same for the documents named, and also where git cannot tell
-                      (not committed, outside git): the person vouches that the content is
-                      as the record records; never over a change git shows
+                      (not committed, outside git): --by vouches that the content is as the
+                      record records (a person, or the agent that just wrote it); never
+                      over a change git shows
   set <document>      Change frontmatter keys other than the dependency keys and the records
                       with --set key=value and --unset key: generated when title or sources
                       change, modified only for other keys (shows the change; --write

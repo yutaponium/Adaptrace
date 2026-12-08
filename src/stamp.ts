@@ -4,7 +4,7 @@
 // --backfill adds the hash to the latest record of documents written
 // before hashes, once git shows their content was not changed after it.
 import type { Bundle } from "./bundle";
-import { CLOCK_AHEAD_MS, gitDrift, latestRecords } from "./drift";
+import { CLOCK_AHEAD_MS, gitDrift, latestRecords, recordedGone } from "./drift";
 import {
   addVerified,
   comments,
@@ -322,7 +322,7 @@ export function planBackfill(
   const pick =
     named === undefined
       ? [...bundle.concepts.values()]
-      : named.flatMap((p) => {
+      : [...new Set(named)].flatMap((p) => {
           const c = bundle.concepts.get(p);
           return c === undefined ? [] : [c];
         });
@@ -360,6 +360,9 @@ export function planBackfill(
   const unsure = new Set<string>();
   const drift = inGit ? gitDrift(bundle, candidates, unsure) : [];
   const notChecked = drift.find((i) => i.code === "stale-generated-skipped");
+  const gone = inGit && named !== undefined ? recordedGone(bundle) : [];
+  const inHead = (path: string) =>
+    git(bundle.root, ["cat-file", "-e", `HEAD:./${path}`]) !== null;
   if (notChecked !== undefined && named === undefined) {
     return { error: `${notChecked.message}; no hash is added` };
   }
@@ -397,10 +400,19 @@ export function planBackfill(
       });
       continue;
     }
-    // Named by the person: their word where git cannot tell.
+    // Named by the person: their word where git cannot tell. Not for a
+    // document not in HEAD while one with a record is gone without a
+    // commit: it may be that one, moved and changed.
     const vouched =
       named !== undefined &&
       (!inGit || notChecked !== undefined || unsure.has(concept.path));
+    if (vouched && gone.length > 0 && !inHead(concept.path)) {
+      skipped.push({
+        path: concept.path,
+        reason: `a document with a record is gone without a commit (${gone.join(", ")}), and git cannot tell whether this is it, moved and changed; commit the move first, or record it with adaptrace stamp`,
+      });
+      continue;
+    }
     if (unsure.has(concept.path) && !vouched) {
       skipped.push({
         path: concept.path,

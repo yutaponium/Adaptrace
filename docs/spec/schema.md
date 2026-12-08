@@ -333,7 +333,7 @@ adaptrace stamp --backfill <文書>... --by human:sato                  # 手で
   - `sha256` のない見直しの依頼がある文書には書きません。ハッシュを記録する前の `supersede` の書き換えを、記録済みとして扱ってしまうためです。見直してから、`settle` で依頼を済ませてください。依頼の削除と記録を1回で行います。意味が変わっていなければ、先に `stamp --verified` で記録してから `settle` を実行します。`status: draft` の文書は `settle` で済ませられないので、依頼の項目を削除して `stamp` で記録します
   - `--at` が文書の `modified` より前なら、`modified` は変えません
   - gitのリポジトリでないとき、コミットがないとき、浅いcloneやgitが履歴を読めなかったときは、実行しません。文書を指定したときは、次の項目のとおりです
-  - 文書を指定すると（`stamp --backfill <文書>... --by <actor>`）、その文書だけを対象にします。gitで確認できない文書にも書きます。まだコミットしていない文書、gitのリポジトリでないとき、浅いcloneなどです。この場合は、内容が記録のとおりであるという、`--by` の人の確認を根拠にします。そのため、`--by` が必要です。記録の日時は変えず、ハッシュだけを追加します。元のファイルの日時を残して手で `generated` を書いた文書（skill `adaptrace-adopt` で取り込む文書）のためです。gitで記録の後に変更が確認できた文書には、指定しても書きません（[ADR-079](../../.adaptrace/decisions/adr-079-backfill-named-documents.md)）
+  - 文書を指定すると（`stamp --backfill <文書>... --by <actor>`）、その文書だけを対象にします。gitで確認できない文書にも書きます。まだコミットしていない文書、gitのリポジトリでないとき、浅いcloneなどです。この場合は、内容が記録のとおりであるという、`--by` の確認を根拠にします。`--by` は、確認した人か、記録と内容を書いた直後のエージェントです。エージェントは、自分が書いていない文書を確認したことにしません。そのため、`--by` が必要です。記録の日時は変えず、ハッシュだけを追加します。元のファイルの日時を残して手で `generated` を書いた文書（skill `adaptrace-adopt` で取り込む文書）のためです。gitで記録の後に変更が確認できた文書には、指定しても書きません（[ADR-079](../../.adaptrace/decisions/adr-079-backfill-named-documents.md)）
 - 既定では差分を示すだけです。`--write` を付けると書き込みます。変更によってバンドルに `validate` のエラーが出るなら、書き込みません
 - `--format json`：`backfill`、`changes`、`skipped`、`newIssues`、`errors`、`writeError` を返します。`changes` は文書ごとの `path`、`record`、`written`、`diff` です。`record` は書いた記録で、`generated` か `verified` です。`skipped` は文書ごとの `path` と `reason` です
 - 終了コードは、エラーが出るときか書き込めなかったときに1、使い方の誤りなら2、それ以外は0です

@@ -1071,3 +1071,74 @@ test("stamp --backfill <document> takes the person's word where git cannot tell,
   expect(await run(["stamp", "--backfill", dir])).toBe(0);
   mock.restore();
 });
+
+test("stamp --backfill <document> does not vouch for a document that may be a recorded one moved and changed", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-backfill-"));
+  const git = (...args: string[]) =>
+    Bun.spawnSync([
+      "git",
+      "-C",
+      dir,
+      "-c",
+      "user.name=t",
+      "-c",
+      "user.email=t@example.com",
+      "-c",
+      "commit.gpgsign=false",
+      "-c",
+      "core.hooksPath=/dev/null",
+      ...args,
+    ]);
+  const doc = (title: string) =>
+    `---\ntype: Requirement\ntitle: ${title}\ngenerated: { by: human:sato, at: 2026-11-01T10:00:00+09:00 }\n---\n\n# ${title}\n`;
+  git("init", "-q", "--template=");
+  await writeFile(join(dir, "x.md"), doc("X"));
+  // A plain file without a record, as an adopted one is before adoption.
+  await writeFile(join(dir, "notes.md"), "# Notes\n");
+  git("add", "-A");
+  git("commit", "-q", "-m", "first");
+  git("mv", "x.md", "y.md");
+  await writeFile(join(dir, "y.md"), `${doc("X")}\nChanged by hand.\n`);
+  const named = async (...paths: string[]) => {
+    const io = capture();
+    const code = await run([
+      "stamp",
+      "--backfill",
+      ...paths,
+      "--by",
+      "human:sato",
+      "--bundle",
+      dir,
+      "--format",
+      "json",
+    ]);
+    // Read before restoring: restore clears the calls.
+    const out = io.out();
+    mock.restore();
+    return {
+      code,
+      result: JSON.parse(out) as {
+        changes: { path: string }[];
+        skipped: { path: string; reason: string }[];
+      },
+    };
+  };
+  const moved = await named("y.md", "y.md");
+  expect(moved.code).toBe(0);
+  expect(moved.result.changes).toEqual([]);
+  expect(moved.result.skipped).toHaveLength(1);
+  expect(moved.result.skipped[0]?.reason).toContain(
+    "a document with a record is gone without a commit (x.md)",
+  );
+  // With the move committed, git shows the change: still skipped.
+  git("add", "-A");
+  git("commit", "-q", "-m", "move");
+  const committed = await named("y.md");
+  expect(committed.result.changes).toEqual([]);
+  expect(committed.result.skipped[0]?.reason).toContain("stale-generated");
+  // A file without a record, moved and given one (adopted): vouched.
+  git("mv", "notes.md", "n.md");
+  await writeFile(join(dir, "n.md"), doc("Notes"));
+  const adopted = await named("n.md", "n.md");
+  expect(adopted.result.changes.map((c) => c.path)).toEqual(["n.md"]);
+});

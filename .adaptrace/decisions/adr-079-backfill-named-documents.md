@@ -7,8 +7,8 @@ depends_on:
   - /decisions/adr-075-release-v2.md
   - /decisions/adr-063-semantics.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-08T13:44:05Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-08T13:44:05Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-08T13:44:05Z, sha256: { frontmatter: "v1:0d7eb86ddd1623106ec8b48e3684d66e2d72cbf87dd9d874cab1ffcfff97bb82", body: "v1:dd52e11bf4e69ae9312245a6f1cdb7a33e0e7aab237c5a7202846119f20e88c8" } }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-08T13:50:31Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-08T13:50:31Z, sha256: { frontmatter: "v1:0d7eb86ddd1623106ec8b48e3684d66e2d72cbf87dd9d874cab1ffcfff97bb82", body: "v1:6f75dc0ce819a7bbb11219b534d38faa964eff47e8859f053d56024e5b0df237" } }
 ---
 
 # stamp --backfill に文書を指定したときは、gitで確認できない文書にも、人の確認を根拠にハッシュを追加する
@@ -25,7 +25,8 @@ skill `adaptrace-adopt` は、既存の文書を取り込むとき、元のフ�
 
 - 対象は、指定した文書だけにする。文書を指定しない `stamp --backfill` は、これまでどおりgitで確認できる文書にだけ書く
 - gitで確認できない場合とは、まだコミットしていない文書、gitのリポジトリでないとき、浅いcloneなどである
-- `--by` を必須にする。`modified.by` に、確認した人が残る
+- `--by` を必須にする。`modified.by` に、確認した人が残る。`--by` は、確認した人か、記録と内容を書いた直後のエージェントである。エージェントは、自分が書いていない文書を確認したことにしない
+- 記録のある文書が、コミットされずに削除されたか移されたときは、HEADにない文書には書かない。移して変えた文書かもしれず、gitでは対応を判定できないためである
 - 記録の日時と `by` は変えず、ハッシュだけを追加する
 - gitで記録の後に変更が確認できた文書には、指定しても書かない。gitの証拠を、人の確認より優先する
 - 1つだけ渡した引数がディレクトリなら、これまでどおりバンドルとして扱う

@@ -45,6 +45,19 @@ export async function runStamp({
   };
   const backfillBundle =
     backfill && docs.length === 1 && dir !== undefined && isDir(dir);
+  // Neither a directory nor a document: most likely a bundle mistyped.
+  if (
+    backfill &&
+    !backfillBundle &&
+    docs.length === 1 &&
+    dir !== undefined &&
+    !dir.endsWith(".md") &&
+    values.bundle === undefined
+  ) {
+    throw new UsageError(
+      `'${dir}' is not a directory: give the bundle as [bundle], or documents as <document>.md`,
+    );
+  }
   if (backfillBundle && values.bundle !== undefined) {
     throw new UsageError(
       "stamp --backfill takes the bundle as [bundle] or --bundle, not both",
