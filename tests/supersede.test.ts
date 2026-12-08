@@ -1310,7 +1310,7 @@ test("supersede does not stop on an unrelated deletion when the new document's g
   expect(JSON.parse(io.out()).changes[0].stamped).toBeNull();
 });
 
-test("supersede writes no time before modified, as stamp chooses it (ADR-080)", async () => {
+test("supersede writes no time before modified, as stamp chooses it (ADR-081)", async () => {
   const dir = await copy();
   // A modified later than the records of a document it rewrites.
   const account = join(dir, "tasks/account.md");
@@ -1362,7 +1362,7 @@ test("supersede writes no time before modified, as stamp chooses it (ADR-080)", 
   );
 });
 
-test("supersede without --at writes the new document's time not before its modified (ADR-080)", async () => {
+test("supersede without --at writes the new document's time not before its modified (ADR-081)", async () => {
   const dir = await copy();
   // modified a minute ahead of the clock, within the allowance.
   const soon = new Date(Date.now() + 60_000)
@@ -1392,4 +1392,48 @@ test("supersede without --at writes the new document's time not before its modif
   expect(new Date(at).getTime()).toBeGreaterThanOrEqual(
     new Date(soon).getTime(),
   );
+});
+
+test("a kept review request is no reason to refuse an --at before modified (ADR-081)", async () => {
+  const dir = await copy();
+  capture();
+  expect(
+    await run([
+      "supersede",
+      "decisions/mail.md",
+      "decisions/sns.md",
+      "--bundle",
+      dir,
+      "--at",
+      "2026-11-21T10:00:00Z",
+      "--write",
+    ]),
+  ).toBe(0);
+  // Something else moves modified later; the request stays the newest.
+  const sender = join(dir, "tasks/sender.md");
+  await writeFile(
+    sender,
+    (await readFile(sender, "utf8")).replace(
+      /^modified: .*$/m,
+      "modified: { by: human:sato, at: 2026-11-23T10:00:00Z }",
+    ),
+  );
+  // The second old document: the request is kept, nothing is written at --at.
+  expect(
+    await run([
+      "supersede",
+      "decisions/sms.md",
+      "decisions/sns.md",
+      "--bundle",
+      dir,
+      "--at",
+      "2026-11-22T10:00:00Z",
+      "--write",
+    ]),
+  ).toBe(0);
+  const text = await readFile(sender, "utf8");
+  expect(text).toContain(
+    "modified: { by: human:sato, at: 2026-11-23T10:00:00Z }",
+  );
+  expect(text.match(/because: \/decisions\/sns.md/g)?.length).toBe(1);
 });

@@ -165,7 +165,7 @@ function timedEntries(fm: Record<string, unknown>): unknown[] {
   const modified = fm.modified;
   return [
     ...latestRecords(fm),
-    ...(modified !== null && typeof modified === "object" ? [modified] : []),
+    ...(modified === undefined || modified === null ? [] : [modified]),
   ];
 }
 
@@ -272,9 +272,15 @@ export function planSupersede(
       );
       if (!relinks) continue;
       const entries = [
-        ...timedEntries(fm),
+        ...latestRecords(fm),
         ...(Array.isArray(fm.review_requested) ? fm.review_requested : []),
       ];
+      // modified may share the instant (ADR-080): it moves the time only
+      // when it is later.
+      const m = recordTime(fm.modified);
+      if (!Number.isNaN(m) && m > new Date(at).getTime() && !tooFarAhead(m)) {
+        at = isoSeconds(m);
+      }
       for (const e of entries) {
         const v =
           e !== null && typeof e === "object"
@@ -531,6 +537,8 @@ export function planSupersede(
     // modified is written with the request, so it does not decide which
     // request is the newest; but the time written must not be before it,
     // as stamp chooses it (ADR-080), or modified would go back.
+    // A kept request writes nothing at `at`, so only a date in the future
+    // stops it there.
     const modifiedAt = orNever(recordTime(fm.modified));
     const notBefore =
       current === undefined ? Math.max(others, modifiedAt) : modifiedAt;
@@ -539,7 +547,7 @@ export function planSupersede(
         error: `${doc.path} has a record or request in the future (${isoSeconds(notBefore)}); fix that date by hand first`,
       };
     }
-    if (new Date(at).getTime() < notBefore) {
+    if (current === undefined && new Date(at).getTime() < notBefore) {
       if (early === null || notBefore > early.at) {
         early = { path: doc.path, at: notBefore };
       }

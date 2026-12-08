@@ -78,7 +78,7 @@
 - [x] gitの検査と付け替えの推測を削除する（ADR-064、ADR-070）。v3.0.0で行う（ADR-075）。削除した後は、`sha256` のない文書を「調べていない」と示す
   - 済：CLIとMCP、仕様、ガイド、プラグインのhookから削除した（2026-12-08）。`missing-content-hash` は `--strict` でなくても示し、`--strict` で失敗にする。`stamp --backfill` と `migrate-dates` は、gitを使うまま残す。`link`、`settle`、`supersede` は、ハッシュのない文書に記録を書くことを断る（メンテナー承認）
   - 済：skillの共通の節と `adaptrace-health`、`adaptrace-adopt` を修正した。`adaptrace-adopt` は、取り込んだ直後に `stamp --backfill <文書>...` でハッシュを追加する（ADR-079、2026-12-08）
-- [x] 記録する日時の決め方を統一する（ADR-080）。`supersede` も、v3.0.0の前に、`modified` より前の日時を書かないようにした（2026-12-09、メンテナーの判断）。`assess` の更新案と `sync` も、`stamp` と同じく、`modified` より後の日時を選び、未来の日時がある文書には書かない（2026-12-09、メンテナー承認）
+- [x] 記録する日時の決め方を統一する（ADR-080）。`supersede` も、v3.0.0の前に、`modified` より前の日時を書かないようにした（ADR-081、2026-12-09、メンテナーの判断）。`assess` の更新案と `sync` も、`stamp` と同じく、`modified` より後の日時を選び、未来の日時がある文書には書かない（2026-12-09、メンテナー承認）
 - [x] ADR-076の実装（v2.xでの変更）。MCPに `propose_link`、`propose_settle`、`propose_stamp`、`propose_supersede` を追加し、ツールの説明文を要点だけに短くする。`propose_update` の依存関係のキー、`review_requested` の変更、`review: true` は、v2.xでは残し、v3.0.0で削除する
   - 済：4つの提案のツールを追加した（2026-12-08）
   - 済：ツールの説明文を短くした（2026-12-08）。`tools/list` のツールの一覧（`JSON.stringify`）は、23のツールで約26,400文字から約24,500文字になった。ツールを追加する前の19件は約21,800文字
