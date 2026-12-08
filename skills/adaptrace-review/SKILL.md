@@ -119,9 +119,9 @@ Adaptraceのskillに共通の決まり。
 1. 変更要求と起点の文書を読み、起点の更新が要るかを、先に利用者と決める。要るなら、起点の更新案を作る。変更要求が求めていることだけを反映する。要らなければ、2から4の代わりに、下の「起点の更新が要らないと利用者が判断した場合」に従う
 2. 起点の文書の `derived_from` に、変更要求を追加する。`progress` は、変更要求を `derived_from` で指している文書を起点としてたどるため、これがないと見直しの状況を確認できない。手で書かず、`adaptrace link <起点> --add derived_from=<変更要求> --by human:<ID>` で追加する（「共通の書き方」の「依存関係を変えるとき」）。`<ID>` は手順0で尋ねたIDである。すでに変更要求を指していれば、追加しない。`--reviewed` は付けない。`link` が、変更要求についての見直しの依頼を書く
 3. 本文の更新案の差分を示し、承認を得てから書く。差分では `generated` を変えない
-4. 書いた後に、`adaptrace review <起点> --because <変更要求> --meaning-changed --by human:<ID>` で記録する。依頼を済ませ、`generated` を書く。すでに変更要求を指していた起点で、変更要求についての依頼がなければ、`--because <変更要求>` の代わりに `--ack <変更要求>` を付けて実行する。`progress` は、起点が変更要求の `received_at` より新しければ、起点を更新済みとみなす
+4. 書いた後に、`adaptrace review <起点> --because <変更要求> --meaning-changed --by human:<ID>` で記録する。依頼を済ませ、`generated` を書く。すでに変更要求を指していた起点で、変更要求についての依頼がなければ、`--because <変更要求>` の代わりに `--ack <変更要求>` を付けて実行する。`--because` のない `review` は、すべての依頼を済ませる。起点にほかの文書についての依頼があれば（`stale --format json` の `review-requested`）、その依頼も判断し、判断した依頼の文書を `--because` で指定する。判断しない依頼が残るなら、ここでは記録せず、手順3でその依頼と一緒に記録する。`progress` は、起点が変更要求の `received_at` より新しければ、起点を更新済みとみなす
 
-起点の更新が要らないと利用者が判断した場合も、`derived_from` の追加と `verified` の記録はする。`adaptrace link <起点> --add derived_from=<変更要求> --reviewed --by human:<ID>` で、追加と `verified` の記録を1回で行う。すでに変更要求を指していれば、変更要求についての依頼があるときは `adaptrace review <起点> --because <変更要求> --by human:<ID>`、ないときは `adaptrace review <起点> --ack <変更要求> --by human:<ID>` で記録する。起点は変更要求に依存し、変更要求の方が新しいことが多いためである。`link` が断ったら、「共通の書き方」の「CLIが断ったとき」に従う。記録しないことになったら、`progress` で起点が見直し済みにならないことを報告で伝える。`verified.at` が `received_at` より新しければ、起点は見直し済みになる。
+起点の更新が要らないと利用者が判断した場合も、`derived_from` の追加と `verified` の記録はする。`adaptrace link <起点> --add derived_from=<変更要求> --reviewed --by human:<ID>` で、追加と `verified` の記録を1回で行う。すでに変更要求を指していれば、変更要求についての依頼があるときは `adaptrace review <起点> --because <変更要求> --by human:<ID>`、ないときは `adaptrace review <起点> --ack <変更要求> --by human:<ID>` で記録する。ほかの文書についての依頼があるときは、手順2の4と同じく扱う。起点は変更要求に依存し、変更要求の方が新しいことが多いためである。`link` が断ったら、「共通の書き方」の「CLIが断ったとき」に従う。記録しないことになったら、`progress` で起点が見直し済みにならないことを報告で伝える。`verified.at` が `received_at` より新しければ、起点は見直し済みになる。
 
 起点を更新したら、`adaptrace progress <変更要求>` を実行する。以降のステップの番号は、`progress` の番号を使う。`progress` は起点をステップ1と数える。手順1の `impact` は起点を数えないので、番号が1つずれる。
 

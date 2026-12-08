@@ -162,11 +162,11 @@ Check whether a task with the same id is in Backlog.md's `backlog/drafts/`, and 
 - Restore it on the Backlog.md side: tell the user to restore it on the Backlog.md side. After that, start again from step 1
 - Keep the Adaptrace document: change nothing. `sync` reports this task every time, with exit code 1. Setting the lifecycle key `status` to `deprecated` still keeps it reported
 - Delete the Adaptrace document: only when the user says so explicitly. Before deleting, check with `backlinks` from `adaptrace graph --format json` which documents point to it, and show them. If any do, deleting it causes `validate` errors
-- Delete `backlog` and export it as a new task: delete it with `adaptrace set <task> --unset backlog`. The next `sync` creates a task with a new id in Backlog.md
+- Delete `backlog` and export it as a new task: delete it with `adaptrace set <task> --unset backlog --by <agent>/<model ID>`. The next `sync` creates a task with a new id in Backlog.md
 
 ### Duplicated `backlog.id` (`duplicate-link`)
 
-Read the documents with the same id (`adaptrace` and `others`) and show how they differ. Ask the user which one is the original that matches the Backlog.md task. Delete `backlog` from the documents that are not the original, with `adaptrace set <task> --unset backlog`. They are exported as new tasks by the next `sync`. For documents not to export, decide with the user whether to delete them.
+Read the documents with the same id (`adaptrace` and `others`) and show how they differ. Ask the user which one is the original that matches the Backlog.md task. Delete `backlog` from the documents that are not the original, with `adaptrace set <task> --unset backlog --by <agent>/<model ID>`. They are exported as new tasks by the next `sync`. For documents not to export, decide with the user whether to delete them.
 
 ### Rules for editing documents
 

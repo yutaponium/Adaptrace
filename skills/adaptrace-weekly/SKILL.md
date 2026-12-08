@@ -119,7 +119,7 @@ Adaptraceのskillに共通の決まり。
 | 待っているタスク | `board` の `waitingFor` があるタスクと、その相手。終わったタスクは除く | 待ちの相手を先に進める |
 | 見直しが必要な文書 | `stale` の古い文書のうち、終わった作業でないもの（依存先より古い、ファイルが変わった、見直しの依頼がある） | skill `adaptrace-review`、または `adaptrace impact <依存先> --order review`。見直しの依頼なら、依存先の代わりに `because` の文書を使う。コマンドに渡すときは、`because` の先頭の `/` を除く。`because` がないときや、その文書がバンドルにないときは、`impact` を実行せず、依頼の `by` と `at` を示す。依頼は、見直した人が `review` で済ませるまで残る |
 | 終わった作業 | `stale` の `done` が `true` のTaskとMilestoneと、閉じたRisk。依存先より古いものなど | 作業の再開や、閉じた判断の見直しが要るかを、担当者に確認する。見直しの依頼（`review-requested`）がある文書は、依頼を `review` で済ませるまで `stale` に残ることも伝える |
-| 見直し時期を過ぎた文書 | `stale` の `stale_after` を過ぎた文書（リスクなど） | 内容を見直し、`adaptrace review` で記録する。本文の意味を変えたら `--meaning-changed` を付けて `generated` を、変えなければ付けずに `verified` を書く（「共通の書き方」の「見直しを記録するとき」）。あわせて `stale_after` を、`adaptrace set` で次の見直しの日に進める（「日時の記録とフロントマターの変更」）。進めないと、次の定例でも期限切れとして示される |
+| 見直し時期を過ぎた文書 | `stale` の `stale_after` を過ぎた文書（リスクなど） | 内容を見直し、`adaptrace review` で記録する。本文の意味を変えたら `--meaning-changed` を付けて `generated` を、変えなければ付けずに `verified` を書く（「共通の書き方」の「見直しを記録するとき」）。あわせて `stale_after` を、`adaptrace set` で次の見直しの日に進める（「日時の記録とフロントマターの変更」）。進めないと、次の定例でも期限切れとして示される。記録（`generated`）のない文書では `review` が断る。利用者が分かる内容の最終更新日時を `--at` に渡して、先に `stamp` で `generated` を書く |
 | 見直し中の変更要求 | 承認済みで反映済みでない変更要求と、`progress` の見直し済みの数 | skill `adaptrace-review` で続ける |
 | 未決の変更要求 | 受け付けたが決着していない変更要求と、受け付けた日 | 判断の場を決める。重なりがあれば `adaptrace meeting` |
 | 重なる変更要求 | `conflicts` の組 | 協議の会議を準備する（`adaptrace meeting`） |

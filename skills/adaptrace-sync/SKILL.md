@@ -157,11 +157,11 @@ Backlog.mdの `backlog/drafts/` に、同じIDのタスクがあるかを確認�
 - Backlog.mdの側で戻す：利用者に、Backlog.mdの側で戻すよう案内する。戻された後に、手順1からやり直す
 - Adaptraceの文書を残す：変更しない。`sync` は、このタスクを毎回知らせ、終了コードは1になる。ライフサイクルのキー `status` を `deprecated` にしても、知らせ続ける
 - Adaptraceの文書を削除する：利用者が明示したときだけにする。削除する前に、`adaptrace graph --format json` の `backlinks` で、その文書を指している文書を確認して示す。指している文書があれば、削除すると `validate` のエラーになる
-- `backlog` を削除して、新しいタスクとして書き出す：`adaptrace set <タスク> --unset backlog` で削除する。次の `sync` で、新しいIDのタスクがBacklog.mdにできる
+- `backlog` を削除して、新しいタスクとして書き出す：`adaptrace set <タスク> --unset backlog --by <エージェント>/<モデルのID>` で削除する。次の `sync` で、新しいIDのタスクがBacklog.mdにできる
 
 ### 重複した `backlog.id`（`duplicate-link`）
 
-同じIDを持つ文書（`adaptrace` と `others`）を読み、違いを示す。どれがBacklog.mdのタスクと対応する元の文書かを、利用者に尋ねる。元の文書ではない文書から、`adaptrace set <タスク> --unset backlog` で `backlog` を削除する。それらは、次の `sync` で新しいタスクとして書き出される。書き出さない文書は、削除するかを利用者と決める。
+同じIDを持つ文書（`adaptrace` と `others`）を読み、違いを示す。どれがBacklog.mdのタスクと対応する元の文書かを、利用者に尋ねる。元の文書ではない文書から、`adaptrace set <タスク> --unset backlog --by <エージェント>/<モデルのID>` で `backlog` を削除する。それらは、次の `sync` で新しいタスクとして書き出される。書き出さない文書は、削除するかを利用者と決める。
 
 ### 文書を編集するときの決まり
 
