@@ -13,7 +13,13 @@ import {
 import { hashedStamp } from "./hash";
 import { resolvePath } from "./links";
 import { DONE_STATES, type FinishedStates, writtenNullKeys } from "./schema";
-import { bodyText, contentKeysChanged, newStamps, STAMP_KEYS } from "./stamps";
+import {
+  bodyText,
+  contentKeysChanged,
+  isoSeconds,
+  newStamps,
+  STAMP_KEYS,
+} from "./stamps";
 
 // Backlog.md keys that map onto Adaptrace keys. Every other Backlog.md key is
 // carried in the Adaptrace frontmatter under backlog.fields.
@@ -515,10 +521,6 @@ function nextIds(backlog: Backlog): () => string {
   return () => `${prefix.toUpperCase()}-${++max}`;
 }
 
-export function nowIso(now: Date): string {
-  return `${now.toISOString().slice(0, 19)}Z`;
-}
-
 function backlogFrontmatter(
   base: Frontmatter,
   id: string,
@@ -537,7 +539,7 @@ function backlogFrontmatter(
     status,
     labels: view.tags,
     dependencies: view.dependencies,
-    updated_date: nowIso(now),
+    updated_date: isoSeconds(now),
   });
   const ordered: Frontmatter = { id, title: view.title, status };
   for (const [k, v] of Object.entries(fm)) if (!(k in ordered)) ordered[k] = v;
@@ -600,7 +602,7 @@ function adaptraceFrontmatter(
   if (unmapped.length > 0) backlog.unmapped_dependencies = unmapped;
   fm.backlog = backlog;
   // Not before its latest record (ADR-064).
-  const stamp = notBeforeLatest({ by: generatedBy, at: nowIso(now) }, fm);
+  const stamp = notBeforeLatest({ by: generatedBy, at: isoSeconds(now) }, fm);
   if (write.kind === "new") {
     // A new document: the dates last, in their order.
     for (const key of STAMP_KEYS) delete fm[key];
@@ -746,7 +748,7 @@ export function planSync(
       state: slug(status),
       fields:
         existing === null && original.fields.created_date === undefined
-          ? { ...original.fields, created_date: nowIso(now) }
+          ? { ...original.fields, created_date: isoSeconds(now) }
           : original.fields,
     };
     const backlogPath =

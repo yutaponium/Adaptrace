@@ -1,9 +1,9 @@
 import { mkdir, readFile, rmdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import pkg from "../../../package.json";
-import { nowIso } from "../../backlog";
 import type { Proposal } from "../../propose";
 import { newDocument } from "../../propose";
+import { isoSeconds } from "../../stamps";
 import type { Issue } from "../../validate";
 import {
   type Command,
@@ -48,7 +48,7 @@ export async function runNew({
     frontmatter,
     body,
     by: values.by ?? `adaptrace/${pkg.version}`,
-    at: nowIso(new Date()),
+    at: isoSeconds(new Date()),
   });
   if ("error" in drafted) throw new UsageError(drafted.error);
   const { proposal } = drafted;

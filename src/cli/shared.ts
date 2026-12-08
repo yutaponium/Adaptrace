@@ -7,7 +7,6 @@ import {
   type BacklogConfig,
   defaultBacklogConfig,
   finishedStates,
-  nowIso,
   readBacklogConfig,
 } from "../backlog";
 import { loadBundle } from "../bundle";
@@ -16,6 +15,7 @@ import { realDay } from "../list";
 import { DEFAULT_JOBS } from "../llm";
 import { conceptPath, isNullText } from "../propose";
 import { DATETIME, type FinishedStates } from "../schema";
+import { CLOCK_AHEAD_MS, isoSeconds } from "../stamps";
 
 export const DEFAULT_BUNDLE = ".adaptrace";
 export const DEFAULT_BACKLOG = "backlog";
@@ -105,7 +105,7 @@ export class UsageError extends Error {}
 
 // --at as given, checked, or now in UTC.
 export function atOption(given: string | undefined): string {
-  const at = given ?? nowIso(new Date());
+  const at = given ?? isoSeconds(new Date());
   if (
     !DATETIME.test(at) ||
     !realDay(at) ||
@@ -121,7 +121,7 @@ export function atOption(given: string | undefined): string {
   }
   // Not in the future: a typo there would keep documents stale until that
   // day. A few minutes of clock difference are allowed.
-  if (new Date(at).getTime() > Date.now() + 10 * 60 * 1000) {
+  if (new Date(at).getTime() > Date.now() + CLOCK_AHEAD_MS) {
     throw new UsageError(`--at ${at} is in the future`);
   }
   return at;

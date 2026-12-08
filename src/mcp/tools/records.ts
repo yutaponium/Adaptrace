@@ -7,7 +7,6 @@ import { join } from "node:path";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import pkg from "../../../package.json";
-import { nowIso } from "../../backlog";
 import type { Bundle } from "../../bundle";
 import { withFiles as withBundleFiles } from "../../bundle";
 import { editFrontmatter } from "../../frontmatter";
@@ -23,6 +22,7 @@ import { withoutFrontmatter } from "../../llm";
 import { linkChangeToJson, stampToJson, supersedeToJson } from "../../output";
 import { proposeFiles } from "../../propose";
 import { planStamp } from "../../stamp";
+import { isoSeconds } from "../../stamps";
 import { planSupersede } from "../../supersede";
 import { fail, json, READ_ONLY, type ToolContext } from "../shared";
 
@@ -166,7 +166,7 @@ export function registerProposeLink(
           options(add),
           options(remove),
           readerOf(bundle),
-          { by, at: nowIso(new Date()) },
+          { by, at: isoSeconds(new Date()) },
           { reviewed: reviewed ?? false, ack, given: false },
         ),
       );
@@ -229,7 +229,7 @@ export function registerProposeSettle(
           found,
           because ?? [],
           readerOf(bundle),
-          { by, at: nowIso(new Date()) },
+          { by, at: isoSeconds(new Date()) },
           { changed: changed ?? false, ack, given: false },
         ),
       );
@@ -291,7 +291,7 @@ export function registerProposeStamp(
           bundle,
           found,
           readerOf(bundle),
-          { by, at: nowIso(new Date()) },
+          { by, at: isoSeconds(new Date()) },
           { verified: verified ?? false, given: false, ack: acked },
         ),
       );
@@ -345,7 +345,7 @@ export function registerProposeSupersede(
       const plan = planned(() =>
         planSupersede(bundle, oldPath, newPath, readerOf(bundle), {
           by: by ?? `adaptrace/${pkg.version}`,
-          at: nowIso(new Date()),
+          at: isoSeconds(new Date()),
           given: false,
         }),
       );
@@ -436,7 +436,7 @@ export function registerProposeReview(
           found,
           because ?? [],
           (p) => (p === found ? fixed : read(p)),
-          { by, at: nowIso(new Date()) },
+          { by, at: isoSeconds(new Date()) },
           {
             changed: meaningChanged ?? false,
             files: files ?? false,

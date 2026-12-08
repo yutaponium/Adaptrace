@@ -1,11 +1,5 @@
 import type { Bundle } from "./bundle";
-import {
-  CLOCK_AHEAD_MS,
-  driftIssues,
-  hashDrift,
-  latestRecords,
-  uncheckedError,
-} from "./drift";
+import { driftIssues, hashDrift, latestRecords, uncheckedError } from "./drift";
 import {
   addReviewRequest,
   comments,
@@ -18,6 +12,7 @@ import { documentHash, textHashedStamp } from "./hash";
 import { contentDate, openReviewRequests, reviewRequests } from "./history";
 import { resolvePath } from "./links";
 import { DATETIME, RELINKED_KEYS } from "./schema";
+import { CLOCK_AHEAD_MS, isoSeconds } from "./stamps";
 
 // Whether nobody changed the content of a document (its text at `path`)
 // since its last record, as the hash shows (ADR-070). False when there is
@@ -243,7 +238,7 @@ export function planSupersede(
   // itself must be fixed, with or without --at.
   if (
     typeof current === "string" &&
-    new Date(current).getTime() > Date.now() + 10 * 60 * 1000
+    new Date(current).getTime() > Date.now() + CLOCK_AHEAD_MS
   ) {
     return {
       error: `${newPath}'s ${source} (${current}) is in the future; fix it first`,
@@ -257,7 +252,7 @@ export function planSupersede(
   // Measured from the clock, as the check above, not from `at` (whole
   // seconds), so the two agree.
   if (!stamp.given && typeof current === "string" && ahead > 0) {
-    if (new Date(current).getTime() <= Date.now() + 10 * 60 * 1000) {
+    if (new Date(current).getTime() <= Date.now() + CLOCK_AHEAD_MS) {
       at = current;
     }
   }
@@ -295,9 +290,7 @@ export function planSupersede(
   if (!stamp.given) {
     for (const x of newTimes) {
       if (!pastNew(x) || tooFarAhead(x.t)) continue;
-      at = x.request
-        ? new Date(x.t + 1000).toISOString().replace(/\.\d{3}Z$/, "Z")
-        : x.v;
+      at = x.request ? isoSeconds(x.t + 1000) : x.v;
     }
     // Nor at or before an entry of a document it rewrites (a record or a
     // request written in the same second, or by a clock a little ahead):
@@ -327,7 +320,7 @@ export function planSupersede(
         // Not past the clock-ahead limit: a time further ahead is fixed
         // by hand (below).
         if (t >= new Date(at).getTime() && !tooFarAhead(t)) {
-          at = new Date(t + 1000).toISOString().replace(/\.\d{3}Z$/, "Z");
+          at = isoSeconds(t + 1000);
         }
       }
     }
@@ -576,7 +569,7 @@ export function planSupersede(
       open !== undefined && open.at.getTime() > others ? open : undefined;
     if (current === undefined && tooFarAhead(others)) {
       return {
-        error: `${doc.path} has a record or request in the future (${new Date(others).toISOString().replace(/\.\d{3}Z$/, "Z")}); fix that date by hand first`,
+        error: `${doc.path} has a record or request in the future (${isoSeconds(others)}); fix that date by hand first`,
       };
     }
     if (current === undefined && new Date(at).getTime() < others) {
@@ -683,7 +676,7 @@ export function planSupersede(
       own !== null && own.t > early.at ? { path: newPath, at: own.t } : early;
     return {
       // The same time is refused only for a request of the new document.
-      error: `${latest.path} has a record or request at ${new Date(latest.at).toISOString().replace(/\.\d{3}Z$/, "Z")}, later than the time to write (${at})${latest.path === newPath ? " or the same" : ""}; give a later --at`,
+      error: `${latest.path} has a record or request at ${isoSeconds(latest.at)}, later than the time to write (${at})${latest.path === newPath ? " or the same" : ""}; give a later --at`,
     };
   }
   // The new document takes over a role when anything changes, so the moved

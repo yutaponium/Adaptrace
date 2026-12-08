@@ -1,5 +1,9 @@
+// stamp (ADR-064, ADR-070): records, for a document a person edited by
+// hand, that its content was changed (generated) or reviewed with no
+// change of meaning (verified), with the hash of the content as it is now.
+// --backfill is in src/backfill.ts.
 import type { Bundle } from "./bundle";
-import { CLOCK_AHEAD_MS, latestRecords } from "./drift";
+import { latestRecords } from "./drift";
 import {
   addVerified,
   comments,
@@ -13,7 +17,7 @@ import { lastUpdated, reviewRequests } from "./history";
 import { stale } from "./impact";
 import { resolvePath } from "./links";
 import { DATETIME, DEPENDENCY_KEYS } from "./schema";
-import { type Stamp, withModified } from "./stamps";
+import { CLOCK_AHEAD_MS, isoSeconds, type Stamp, withModified } from "./stamps";
 import { validate } from "./validate";
 
 export interface StampChange {
@@ -156,7 +160,7 @@ export function recordStamp(
   ) {
     docStamp = {
       ...stamp,
-      at: new Date(latest + 1000).toISOString().replace(/\.\d{3}Z$/, "Z"),
+      at: isoSeconds(latest + 1000),
     };
   }
   if (new Date(docStamp.at).getTime() < latest) {

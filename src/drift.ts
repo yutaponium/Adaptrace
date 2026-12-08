@@ -1,3 +1,8 @@
+// Checks on dates that validate adds to the structural ones (ADR-029):
+// documents with no date, and content changed without a new date, told by
+// the hash in the latest record (ADR-064). A document without one is not
+// checked, and validate says so (v3.0.0). git is read only by stamp
+// --backfill (src/backfill.ts), migrate-dates and assess.
 import { posix } from "node:path";
 import { type Bundle, type Concept, findLine } from "./bundle";
 import { type Frontmatter, parseDocument } from "./frontmatter";
@@ -11,6 +16,7 @@ import {
 import { hasContentDate } from "./history";
 import { missingRecommended } from "./propose";
 import { DATETIME, writtenNullKeys } from "./schema";
+import { CLOCK_AHEAD_MS, isoSeconds } from "./stamps";
 import { DATE_ONLY_OCCURRED_AT, type Issue, validate } from "./validate";
 
 // Documents with no date for their content (a readable generated.at or
@@ -93,8 +99,6 @@ export function latestRecords(fm: Frontmatter): unknown[] {
 // one and its hash is the one compared. Only within the 10 minutes --at
 // allows ahead: a date further on is a mistake, fixed by hand, and the
 // stamp stays now rather than carry it on.
-// How far ahead of the clock a date may be: another machine's clock.
-export const CLOCK_AHEAD_MS = 10 * 60 * 1000;
 
 export function notBeforeLatest<T extends { at: string }>(
   stamp: T,
@@ -125,7 +129,7 @@ export function notBeforeLatest<T extends { at: string }>(
   }
   return {
     ...stamp,
-    at: new Date(latest + 1000).toISOString().replace(/\.\d{3}Z$/, "Z"),
+    at: isoSeconds(latest + 1000),
   };
 }
 

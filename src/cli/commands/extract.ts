@@ -1,9 +1,9 @@
 import pkg from "../../../package.json";
-import { nowIso } from "../../backlog";
 import type { ExtractResult, WriteOutcome } from "../../extract";
 import { extract, extractContext, writeDrafts } from "../../extract";
 import { findConcept } from "../../impact";
 import { indent, plural } from "../../output";
+import { isoSeconds } from "../../stamps";
 
 import {
   type Command,
@@ -37,7 +37,7 @@ export async function runExtract({
   const outcome = await extract(bundle, await extractContext(bundle, meeting), {
     command: llm,
     by: values.by ?? `adaptrace/${pkg.version}`,
-    now: nowIso(new Date()),
+    now: isoSeconds(new Date()),
     timeoutMs: timeout,
   });
   if (!outcome.ok) {

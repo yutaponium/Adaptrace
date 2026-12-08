@@ -17,6 +17,14 @@ export interface Stamp {
 }
 
 // Written as `{ by, at }` lines, together, in this order.
+// A time in UTC to the second, as records are written: 2026-11-10T01:00:00Z.
+export function isoSeconds(time: Date | number): string {
+  return `${new Date(time).toISOString().slice(0, 19)}Z`;
+}
+
+// How far ahead of the clock a date may be: another machine's clock.
+export const CLOCK_AHEAD_MS = 10 * 60 * 1000;
+
 export const STAMP_KEYS = ["created", "modified", "generated"] as const;
 
 // The keys whose change is a change of the content, with the body
