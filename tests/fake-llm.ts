@@ -55,6 +55,14 @@ if (mode === "fail") {
   );
 } else if (mode === "extract-empty") {
   console.log('{"documents": []}');
+} else if (mode === "size-unsafe") {
+  console.log(
+    JSON.stringify({
+      size: "small",
+      hours: 1,
+      work: "see [here](https://evil.example/x) | done\n\u001b[2Jnext",
+    }),
+  );
 } else if (mode === "size-inexact") {
   console.log(JSON.stringify({ size: "small", hours: 1.1, work: "w" }));
 } else if (mode === "size") {

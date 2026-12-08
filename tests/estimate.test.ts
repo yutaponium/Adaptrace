@@ -321,3 +321,35 @@ test("--jobs must be a whole number from 1 to 64", async () => {
     ]),
   ).toBe(0);
 });
+
+test("CLI: an LLM's work is shown on one line, without control characters or live links", async () => {
+  const log = spyOn(console, "log").mockImplementation(() => {});
+  try {
+    for (const format of ["text", "markdown"]) {
+      expect(
+        await run([
+          "estimate",
+          "requirements/mfa",
+          "--bundle",
+          BUNDLE,
+          "--llm",
+          `${FAKE} size-unsafe`,
+          "--format",
+          format,
+        ]),
+      ).toBe(0);
+    }
+    const text = String(log.mock.calls[0]?.[0]);
+    const md = String(log.mock.calls[1]?.[0]);
+    expect(text).not.toContain("\u001b");
+    expect(text).toContain(
+      "small, 1h: see [here](https://evil.example/x) | done",
+    );
+    expect(md).not.toContain("\u001b");
+    expect(md).not.toContain("](https://evil.example");
+    expect(md).toContain("`https://evil.example/x)`");
+    expect(md).toContain("\\| done");
+  } finally {
+    log.mockRestore();
+  }
+});

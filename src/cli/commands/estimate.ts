@@ -4,7 +4,7 @@ import type { EstimateReport, Sizes } from "../../estimate";
 import { estimate, estimateContext, size } from "../../estimate";
 import { buildGraph } from "../../graph";
 import { byReviewOrder, findConcept, type Order } from "../../impact";
-import { code, counts, docLink, plural } from "../../output";
+import { code, counts, docLink, plural, safeWords } from "../../output";
 
 import {
   backlogConfig,
@@ -124,13 +124,19 @@ export function formatEstimate(
   }
   const cell = (t: string | null | undefined) =>
     (t ?? "").replace(/\|/g, "\\|").replace(/\s*\n\s*/g, " ");
+  // Words from the LLM (or its errors), made safe as in conflicts and
+  // meeting: one line, no control characters, no live links in Markdown.
+  const llmText = (t: string | null | undefined) =>
+    markdown
+      ? safeWords(t ?? "", true).replace(/(?<!\\)\|/g, "\\|")
+      : safeWords(t ?? "", false);
   for (const i of stepped ? byReviewOrder(report.items) : report.items) {
     const via = i.via === null ? "(changed)" : `${i.via.kind} -> ${i.via.to}`;
     const s = sized.get(i.path);
     const sizeText = s?.sizing
       ? s.sizing.size
       : s?.error
-        ? `error: ${s.error}`
+        ? `error: ${llmText(s.error)}`
         : "";
     const hours =
       typeof s?.sizing?.hours === "number" ? String(s.sizing.hours) : "";
@@ -138,7 +144,7 @@ export function formatEstimate(
     if (markdown) {
       lines.push(
         // docLink already escapes the title for Markdown.
-        `|${stepped ? ` ${i.step} |` : ""} ${docLink(i.title, i.path, linkBase, true).replace(/\s*\n\s*/g, " ")} | ${cell(i.type)} | ${cell(state)} | ${cell(i.owners.join(", "))} | ${cell(i.due)} | ${cell(via)} |${sizes ? ` ${cell(sizeText)} | ${hours} | ${cell(s?.sizing?.work)} |` : ""}`,
+        `|${stepped ? ` ${i.step} |` : ""} ${docLink(i.title, i.path, linkBase, true).replace(/\s*\n\s*/g, " ")} | ${cell(i.type)} | ${cell(state)} | ${cell(i.owners.join(", "))} | ${cell(i.due)} | ${cell(via)} |${sizes ? ` ${markdown ? sizeText : cell(sizeText)} | ${hours} | ${llmText(s?.sizing?.work)} |` : ""}`,
       );
     } else {
       const facts = [
@@ -156,9 +162,9 @@ export function formatEstimate(
       const under = " ".repeat(stepped ? stepWidth + 6 : 4);
       if (s?.sizing) {
         lines.push(
-          `${under}${s.sizing.size}${hours ? `, ${hours}h` : ""}: ${s.sizing.work}`,
+          `${under}${s.sizing.size}${hours ? `, ${hours}h` : ""}: ${llmText(s.sizing.work)}`,
         );
-      } else if (s?.error) lines.push(`${under}error: ${s.error}`);
+      } else if (s?.error) lines.push(`${under}error: ${llmText(s.error)}`);
     }
   }
   heading("Tasks");
