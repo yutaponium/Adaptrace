@@ -261,6 +261,7 @@ test("propose_update reads ack and sources as the other tools do", async () => {
       [{ resource: "./x.pdf" }],
       [null],
       ["null"],
+      [],
       "RFP",
     ]) {
       const r = await update({ path: "tasks/a.md", set: { sources } });

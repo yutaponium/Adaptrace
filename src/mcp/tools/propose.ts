@@ -80,7 +80,8 @@ export function registerProposeDocument(
 // The titles of a sources list given as titles (a string, or a mapping
 // with a title only), as {title} mappings; null for any other list.
 function sourceTitles(value: unknown): { title: string }[] | null {
-  if (!Array.isArray(value)) return null;
+  // An empty list names no source either: unset removes them.
+  if (!Array.isArray(value) || value.length === 0) return null;
   const titles: { title: string }[] = [];
   for (const v of value) {
     const t =
