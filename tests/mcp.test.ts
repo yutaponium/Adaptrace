@@ -244,7 +244,8 @@ test("assess_context returns the dependents with their text and instructions", a
     "tasks/task-042-mfa-login.md",
   );
   expect(value.items[0].content).toContain("type: ");
-  expect(value.instructions).toContain("propose_update");
+  expect(value.instructions).toContain("propose_review");
+  expect(value.instructions).toContain("meaningChanged");
   expect((await call("assess_context", { document: "nope" })).isError).toBe(
     true,
   );

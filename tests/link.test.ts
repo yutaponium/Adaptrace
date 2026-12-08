@@ -108,6 +108,7 @@ test("link: a new dependency gets a review request with the hash, settle removes
     ]),
   ).toBe(0);
   expect(io.out()).toContain("review_requested  (written)");
+  expect(io.out()).toContain("record the review with adaptrace review");
   mock.restore();
   const after = await fm(dir, "tasks/setup.md");
   expect(after.depends_on).toBe("/decisions/sns.md");

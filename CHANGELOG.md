@@ -12,6 +12,7 @@
 
 ### Changed
 
+- MCPの `assess_context`、`progress`、`stale` の説明文と、`link` と `supersede` のメッセージで、見直しの記録に `review`（MCPでは `propose_review`）を案内するようにした（ADR-077）。これまでは、`propose_update` の `review: true` や `settle` を案内していた。`propose_update` の説明文とエラーメッセージ、`assess` の `withheld` の文でも、見直しの記録は `review` か `propose_review` で行うことを案内するようにした。ハッシュのない記録や依頼には、今までどおり `settle` や `stamp` を案内する
 - `validate` の `stale-generated` の案内を、変わった部分で分けた（ADR-078）。フロントマターが変わったときは、変更を元に戻して `set` か `link` で変えるか、`stamp` で記録するよう示す。本文が変わったときは、`review` か `stamp` で記録するよう示す
 - `supersede` は、付け替える文書の記録か見直しの依頼より前の `--at` を、使い方の誤り（終了コード2、`<文書> has a record or request at <日時>, later than the time to write (<日時>); give a later --at`）にするようにした。`--at` を指定しないときは、その1秒後の日時で書く。新しい文書も、同じかより新しい依頼があれば同じ扱いにする。同じ新しい文書についての依頼は、文書の最も新しい項目のときだけ残し、その後に記録か別の依頼があれば新しい依頼を追加する。これまでは、依頼が後の記録より古くなり、`review` が書き換えを手の変更と区別できなかった
 - `stamp` は、依存先の文書が存在しない誤り（`dependency-target`）がある文書にも書くようにした。URLやバンドルの外を指す依存先は、今までどおり断る。手の変更を先に記録し、その後に `link --remove` で外せるようにするためである

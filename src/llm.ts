@@ -330,7 +330,7 @@ export async function assess(
         ...base,
         judgment,
         ...(unchanged ? { unchanged } : {}),
-        withheld: `no verified proposed: ${item.path} is also older than ${hidden.join(", ")}, which this assessment did not look at; review it against them too, then record the review, naming ${ctx.target} and each of them (adaptrace stamp --verified with --ack for each, or propose_update with review and ack)`,
+        withheld: `no verified proposed: ${item.path} is also older than ${hidden.join(", ")}, which this assessment did not look at; review it against them too, then record the review, naming ${ctx.target} and each of them (adaptrace review with --ack for each, or propose_review with ack; for a latest record without a hash, which review refuses, adaptrace stamp --verified with --ack)`,
         proposal: null,
       };
     }
