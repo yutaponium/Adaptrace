@@ -637,6 +637,11 @@ export function missingHashIssues(bundle: Bundle): Issue[] {
       const latest = latestRecords(c.frontmatter);
       return (
         latest.length > 0 &&
+        // Left to unknown-hash-method and invalid-content-hash.
+        !latest.some((e) => {
+          const kind = recordHash(e).kind;
+          return kind === "invalid";
+        }) &&
         !latest.every((e) => recordHash(e).kind === "unknown-method") &&
         hashDrift(c) === null
       );

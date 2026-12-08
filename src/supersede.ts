@@ -600,7 +600,7 @@ export function planSupersede(
     );
     if (drift !== undefined) {
       return {
-        error: `${doc.path}: ${drift.message}; then run supersede again (a review request written over it would hide that change)`,
+        error: `${doc.path}: ${drift.message}; then run supersede again (stale-generated; a review request written over it would hide that change)`,
       };
     }
     const clean = cleanByHash(before, doc.path);
@@ -754,17 +754,16 @@ export function planSupersede(
       const unchecked = uncheckedError(newDoc, "run supersede again");
       if (unchecked !== null) return { error: unchecked };
       // A new generated would hide a content change made earlier without a
-      // record (ADR-069): stale-generated stops at the newest record. That
-      // change is settled first.
-      if (!sameInstant) {
-        const drift = driftIssues(bundle, [newDoc]).find(
-          (i) => i.code === "stale-generated",
-        );
-        if (drift !== undefined) {
-          return {
-            error: `${newPath}: ${drift.message}, then run again (moving its generated would hide it)`,
-          };
-        }
+      // record (ADR-069): stale-generated stops at the newest record. At the
+      // same instant, the keys written here would join that change, and its
+      // advice would undo them. That change is settled first.
+      const drift = driftIssues(bundle, [newDoc]).find(
+        (i) => i.code === "stale-generated",
+      );
+      if (drift !== undefined) {
+        return {
+          error: `${newPath}: ${drift.message}, then run again (stale-generated; ${sameInstant ? "writing over it would mix the keys supersede writes into that change" : "moving its generated would hide it"})`,
+        };
       }
       changes.unshift({
         path: newPath,

@@ -651,9 +651,8 @@ function planReviewed(
   // which record the change (ADR-078). review records a review of the
   // body, so such a change left without a record is recorded first, with
   // or without --meaning-changed. The newest record or request tells it by
-  // its hash. Without one, git tells only whether the content changed, not
-  // every part that did, so the review is recorded only when git confirms
-  // that nothing changed on disk; otherwise the change is recorded first.
+  // its hash. Without one, nothing tells what changed (v3.0.0), so the
+  // content is recorded first.
   const recorded = latestRecords(fm).length > 0;
   const moved = settle ? false : frontmatterMoved(doc);
   if (moved === true) {
@@ -662,7 +661,7 @@ function planReviewed(
     };
   }
   // Without a hash on the newest record or request, what changed cannot
-  // be told (git cannot tell the parts): the content is recorded first,
+  // be told: the content is recorded first,
   // with stamp --backfill where git shows it did not change, or stamp.
   if (moved === null && recorded) {
     // stamp --backfill adds a hash only to latest records without one (not

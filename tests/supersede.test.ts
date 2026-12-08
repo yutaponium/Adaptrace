@@ -1076,6 +1076,32 @@ test("supersede at the same instant as the new document's generated keeps it, wi
   ).toEqual([]);
 });
 
+test("supersede at the same instant refuses a new document whose body changed by hand", async () => {
+  // The keys supersede writes would join the change made by hand, and the
+  // advice of stale-generated would undo them: the change is settled first.
+  const dir = await copy();
+  const path = join(dir, "decisions/sns.md");
+  await writeFile(path, `${await readFile(path, "utf8")}\nChanged by hand.\n`);
+  const before = await readFile(path, "utf8");
+  const io = capture();
+  expect(
+    await run([
+      "supersede",
+      "decisions/mail.md",
+      "decisions/sns.md",
+      "--bundle",
+      dir,
+      "--at",
+      "2026-11-20T01:00:00Z",
+      "--write",
+    ]),
+  ).toBe(2);
+  expect(io.err()).toContain("decisions/sns.md: the content (body) changed");
+  expect(io.err()).toContain("stale-generated; writing over it would mix");
+  mock.restore();
+  expect(await readFile(path, "utf8")).toBe(before);
+});
+
 test("supersede writes a readable time over a date-only generated.at", async () => {
   const dir = await copy();
   const path = join(dir, "decisions/sns.md");
