@@ -4,13 +4,7 @@
 // --backfill is in src/backfill.ts.
 import type { Bundle } from "./bundle";
 import { latestRecords } from "./drift";
-import {
-  addVerified,
-  comments,
-  editFrontmatter,
-  frontmatterLines,
-  parseDocument,
-} from "./frontmatter";
+import { addVerified, comments, parseDocument, safeEdit } from "./frontmatter";
 import { buildGraph, conceptAt } from "./graph";
 import { contentHash, recordHash, sameHash, textHashedStamp } from "./hash";
 import { lastUpdated, reviewRequests } from "./history";
@@ -257,27 +251,17 @@ export function planStamp(
         g !== null && typeof g === "object" && !Array.isArray(g)
           ? (g as Record<string, unknown>)
           : {};
-      text = editFrontmatter(before, { generated: { ...kept, ...record } }, [
+      text = safeEdit(before, { generated: { ...kept, ...record } }, [
         "timestamp",
       ]);
-      if (comments(text) < comments(before)) {
+      if (text !== null && comments(text) < comments(before)) {
         return {
           error: `${path}: writing generated would remove a comment in the frontmatter; edit it by hand`,
         };
       }
       // One generated, as intended, and no timestamp left (a quoted key is
       // not edited but added again).
-      const back = parseDocument(text);
-      const keyLines = frontmatterLines(text).filter((l) =>
-        /^(["']?)(generated|timestamp)\1\s*:/.test(l),
-      ).length;
-      if (
-        !back.ok ||
-        keyLines !== 1 ||
-        back.frontmatter?.timestamp !== undefined ||
-        JSON.stringify(back.frontmatter?.generated) !==
-          JSON.stringify({ ...kept, ...record })
-      ) {
+      if (text === null) {
         return {
           error: `${path}: generated cannot be written safely (a quoted key, for example); edit it by hand`,
         };

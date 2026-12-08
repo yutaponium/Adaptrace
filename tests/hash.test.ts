@@ -1347,3 +1347,32 @@ test("stamp --backfill <document> does not vouch for a copy of a recorded docume
   expect(after.changes).toEqual([]);
   expect(after.skipped[0]?.reason).toContain("is in the git history");
 });
+
+test("stamp --backfill <document> skips a record written with a quoted key, which would be added again", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-backfill-"));
+  await writeFile(
+    join(dir, "a.md"),
+    `---\ntype: Requirement\ntitle: A\n"generated": { by: human:sato, at: 2026-11-01T10:00:00+09:00 }\n---\n\n# A\n`,
+  );
+  const io = capture();
+  await run([
+    "stamp",
+    "--backfill",
+    "a.md",
+    "--by",
+    "human:sato",
+    "--bundle",
+    dir,
+    "--write",
+    "--format",
+    "json",
+  ]);
+  const out = io.out();
+  mock.restore();
+  const result = JSON.parse(out) as {
+    changes: unknown[];
+    skipped: { path: string; reason: string }[];
+  };
+  expect(result.changes).toEqual([]);
+  expect(result.skipped[0]?.reason).toContain("cannot be edited safely");
+});

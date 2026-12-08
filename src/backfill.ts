@@ -7,12 +7,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, posix, resolve } from "node:path";
 import { type Bundle, type Concept, SKIPPED_DIRS } from "./bundle";
 import { latestRecords } from "./drift";
-import {
-  comments,
-  DELIMITER,
-  editFrontmatter,
-  parseDocument,
-} from "./frontmatter";
+import { comments, DELIMITER, parseDocument, safeEdit } from "./frontmatter";
 import { recordHash, textHashedStamp } from "./hash";
 import { git, verifiedRange } from "./history";
 import { DATETIME, DEPENDENCY_KEY_NAMES, RESERVED_FILENAMES } from "./schema";
@@ -598,17 +593,10 @@ export function planBackfill(
     }
     const key: "generated" | "verified" =
       "generated" in set ? "generated" : "verified";
-    const edited = editFrontmatter(before, set);
+    const edited = safeEdit(before, set);
     // Only when it reads back as intended, and keeps its comments:
     // nothing else lost.
-    const back = parseDocument(edited);
-    if (
-      !back.ok ||
-      Object.entries(set).some(
-        ([k, v]) => JSON.stringify(back.frontmatter?.[k]) !== JSON.stringify(v),
-      ) ||
-      comments(edited) < comments(before)
-    ) {
+    if (edited === null || comments(edited) < comments(before)) {
       skipped.push({
         path: concept.path,
         reason: `its ${key} cannot be edited safely; edit it by hand`,

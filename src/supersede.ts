@@ -3,9 +3,8 @@ import { driftIssues, hashDrift, latestRecords, uncheckedError } from "./drift";
 import {
   addReviewRequest,
   comments,
-  DELIMITER,
-  editFrontmatter,
   parseDocument,
+  safeEdit,
 } from "./frontmatter";
 import { conceptAt, dependencyTargets } from "./graph";
 import { documentHash, textHashedStamp } from "./hash";
@@ -45,7 +44,7 @@ function rehashRequest(
   if (!Array.isArray(list)) return null;
   const sha256 = unhash ? null : documentHash(text, path);
   if (!unhash && sha256 === null) return null;
-  const out = edit(text, {
+  const out = safeEdit(text, {
     review_requested: list.map((e) => {
       if (!match(e)) return e;
       const { sha256: _old, ...rest } = e as Record<string, unknown>;
@@ -63,7 +62,7 @@ function withNewHash(text: string, path: string): string | null {
   if (!parsed.ok || parsed.frontmatter === null) return null;
   const g = parsed.frontmatter.generated;
   if (g === null || typeof g !== "object" || Array.isArray(g)) return text;
-  const out = edit(text, { generated: textHashedStamp(g, text, path) });
+  const out = safeEdit(text, { generated: textHashedStamp(g, text, path) });
   // Not when it would remove a comment.
   return out !== null && comments(out) >= comments(text) ? out : null;
 }
@@ -127,49 +126,6 @@ export interface SupersedePlan {
 function target(bundle: Bundle, value: string, from: string): string | null {
   const resolved = resolvePath(value, from);
   return resolved === null ? null : conceptAt(bundle, resolved);
-}
-
-// editFrontmatter, checked: the keys read back as set and unset, or null.
-// A list broken by a comment at column 0, for one, is not edited safely.
-export function edit(
-  before: string,
-  set: Record<string, unknown>,
-  unset: string[] = [],
-): string | null {
-  // New keys above generated, as the skills write them.
-  const text = editFrontmatter(before, set, unset, undefined, "generated");
-  // A key written another way ("depends_on": ...) is not edited but added
-  // again; the YAML parser keeps the last, so count the lines.
-  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
-  const end = lines.findIndex((l, i) => i > 0 && DELIMITER.test(l));
-  const head = lines.slice(1, end === -1 ? lines.length : end);
-  for (const k of [...Object.keys(set), ...unset]) {
-    const key = new RegExp(`^(["']?)${k}\\1\\s*:`);
-    if (head.filter((l) => key.test(l)).length > (k in set ? 1 : 0)) {
-      return null;
-    }
-  }
-  const back = parseDocument(text);
-  if (!back.ok || back.frontmatter === null) return null;
-  const fm = back.frontmatter;
-  for (const [k, v] of Object.entries(set)) {
-    if (JSON.stringify(fm[k]) !== JSON.stringify(v)) return null;
-  }
-  // The other keys read back as before: lines left behind by a removed key
-  // must not join the key above them.
-  const was = parseDocument(before);
-  if (!was.ok || was.frontmatter === null) return null;
-  const changed = new Set([...Object.keys(set), ...unset]);
-  for (const k of new Set([
-    ...Object.keys(was.frontmatter),
-    ...Object.keys(fm),
-  ])) {
-    if (changed.has(k)) continue;
-    if (JSON.stringify(fm[k]) !== JSON.stringify(was.frontmatter[k])) {
-      return null;
-    }
-  }
-  return unset.every((k) => fm[k] === undefined) ? text : null;
 }
 
 // `set` with modified added just before generated, so a generated new to
@@ -589,7 +545,7 @@ export function planSupersede(
     }
     const clean = cleanByHash(before, doc.path);
     // modified: any change moves it (ADR-063); generated stays.
-    let edited = edit(before, withModifiedOf(fm, set));
+    let edited = safeEdit(before, withModifiedOf(fm, set));
     // An open request for the same new document records the content after
     // this rewrite as well.
     // When that would remove a comment, a new request with the hash goes
@@ -694,12 +650,12 @@ export function planSupersede(
       set.generated = { ...generated, by, at: sameInstant ? generated.at : at };
     }
     const before = read(newPath);
-    const unmodified = edit(before, set, unset);
+    const unmodified = safeEdit(before, set, unset);
     // modified too, when anything else changes (ADR-063).
     const text =
       unmodified === null || unmodified === before
         ? unmodified
-        : edit(before, withModifiedOf(fm, set), unset);
+        : safeEdit(before, withModifiedOf(fm, set), unset);
     // Its generated records the content as written now (ADR-064): a new
     // generated is checked below first, and one kept at the same instant
     // gets it only when the hash shows nobody changed the content before.
@@ -772,7 +728,7 @@ export function planSupersede(
   // leaves it live, and running again finishes the job.
   if (deprecating) {
     const before = read(oldPath);
-    const text = edit(
+    const text = safeEdit(
       before,
       withModifiedOf(oldDoc.frontmatter, { status: "deprecated" }),
     );

@@ -5,7 +5,12 @@
 import { posix } from "node:path";
 import { type Bundle, type Concept, withFiles } from "./bundle";
 import { driftIssues, hashDrift, latestRecords, uncheckedError } from "./drift";
-import { addReviewRequest, comments, parseDocument } from "./frontmatter";
+import {
+  addReviewRequest,
+  comments,
+  parseDocument,
+  safeEdit,
+} from "./frontmatter";
 import { buildGraph, conceptAt, dependencyTargets } from "./graph";
 import { conceptHash, documentHash, recordHash, sameHash } from "./hash";
 import { reviewRequests } from "./history";
@@ -15,7 +20,7 @@ import { fileSha256, localResources, recordResources } from "./resource";
 import { DEPENDENCY_KEY_NAMES, DEPENDENCY_KEYS } from "./schema";
 import { hiddenError, planStamp, recordStamp } from "./stamp";
 import { recordTime, type Stamp, withModified } from "./stamps";
-import { edit, same } from "./supersede";
+import { same } from "./supersede";
 import { validate } from "./validate";
 
 // The dependency keys link changes. supersedes is supersede's own.
@@ -409,7 +414,7 @@ export function planLink(
     }
   }
   const before = read(path);
-  const edited = edit(before, set, unset);
+  const edited = safeEdit(before, set, unset);
   if (edited === null || comments(edited) < comments(before)) {
     return {
       error: `${path}: its dependencies cannot be changed safely (a comment or a quoted key, for example); edit it by hand`,
@@ -742,8 +747,8 @@ function planReviewed(
     entries.length === 0
       ? Object.keys(files).length === 0 && !emptyList
         ? before
-        : edit(before, files, emptyList ? ["review_requested"] : [])
-      : edit(
+        : safeEdit(before, files, emptyList ? ["review_requested"] : [])
+      : safeEdit(
           before,
           { ...files, ...(requests ?? {}) },
           kept.length > 0 ? [] : ["review_requested"],
