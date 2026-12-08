@@ -71,8 +71,9 @@ Commands:
                       The same for the documents named, and also where git cannot tell
                       (not committed, outside git): --by vouches that the content is as the
                       record records (a person, or the agent that just wrote it); only for
-                      a document not in HEAD or without a record there, and not over a
-                      change git's check shows
+                      a document not in HEAD or without a record there, whose record's
+                      time is not in the git history, and not over a change git's check
+                      shows
   set <document>      Change frontmatter keys other than the dependency keys and the records
                       with --set key=value and --unset key: generated when title or sources
                       change, modified only for other keys (shows the change; --write

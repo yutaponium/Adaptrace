@@ -50,6 +50,10 @@ function recordSeen(
         // The root commit too, whatever log.showRoot says, and merges.
         "--root",
         "-m",
+        // Commits only the reflog holds (a reset), and the raw text, not
+        // what a textconv driver shows.
+        "--reflog",
+        "--no-textconv",
         "--format=%H",
         "-n",
         "1",
@@ -515,7 +519,7 @@ export function planBackfill(
       skipped.push({
         path: concept.path,
         reason:
-          "git cannot tell whether its content changed after its latest record (not committed yet, or no record in the commits read); check it, then record it with adaptrace stamp",
+          "git cannot tell whether its content changed after its latest record (not committed yet, or no record in the commits read); check it, then record it with adaptrace stamp, or, for a document you just wrote with the time of its source, add the hash with adaptrace stamp --backfill <document>... --by <you>",
       });
       continue;
     }
