@@ -1306,6 +1306,9 @@ test("stamp --backfill <document> does not vouch for a copy of a recorded docume
     ]);
   const x = `---\ntype: Requirement\ntitle: X\ngenerated: { by: human:sato, at: 2026-11-01T10:00:00+09:00 }\n---\n\n# X\n`;
   git("init", "-q", "--template=");
+  // The record is only in the root commit, which log.showRoot=false hides
+  // from git log unless --root is given.
+  git("config", "log.showRoot", "false");
   await writeFile(join(dir, "x.md"), x);
   git("add", "-A");
   git("commit", "-q", "-m", "first");

@@ -29,6 +29,7 @@ import { validate } from "./validate";
 function recordSeen(
   root: string,
   fm: Record<string, unknown>,
+  cache: Map<string, boolean | null>,
 ): string | false | null {
   // The repository's root, as a path from `root`: git() reads pathspecs
   // literally, so ":/" is no magic there.
@@ -41,20 +42,26 @@ function recordSeen(
         ? (e as Record<string, unknown>).at
         : undefined;
     if (typeof at !== "string") continue;
-    const found = git(root, [
-      "log",
-      "--all",
-      // Merges too, and the whole repository: a copy from another bundle.
-      "-m",
-      "--format=%H",
-      "-n",
-      "1",
-      `-S${at}`,
-      "--",
-      top,
-    ]);
-    if (found === null) return null;
-    if (found.trim() !== "") return at;
+    let seen = cache.get(at);
+    if (seen === undefined) {
+      const found = git(root, [
+        "log",
+        "--all",
+        // The root commit too, whatever log.showRoot says, and merges.
+        "--root",
+        "-m",
+        "--format=%H",
+        "-n",
+        "1",
+        `-S${at}`,
+        "--",
+        top,
+      ]);
+      seen = found === null ? null : found.trim() !== "";
+      cache.set(at, seen);
+    }
+    if (seen === null) return null;
+    if (seen) return at;
   }
   return false;
 }
@@ -368,7 +375,11 @@ export function planBackfill(
   // installed, dubious ownership) is no ground to skip its checks, nor is
   // a HEAD without a commit in a repository with commits (an orphan
   // branch), whose history git could still show.
-  if (!inGit && insideRepository(bundle.root)) {
+  if (
+    !inGit &&
+    (insideRepository(bundle.root) ||
+      git(bundle.root, ["rev-parse", "--git-dir"]) !== null)
+  ) {
     if (git(bundle.root, ["rev-parse", "--git-dir"]) === null) {
       return {
         error:
@@ -396,6 +407,7 @@ export function planBackfill(
     };
   }
   const skipped: { path: string; reason: string }[] = [];
+  const seenCache = new Map<string, boolean | null>();
   const pick =
     named === undefined
       ? [...bundle.concepts.values()]
@@ -483,14 +495,18 @@ export function planBackfill(
     // git could not follow it (ADR-079).
     const vouched = named !== undefined && (!inGit || unsure.has(concept.path));
     if (vouched && inGit) {
-      const seen = recordSeen(bundle.root, concept.frontmatter);
+      const inHead =
+        git(bundle.root, ["cat-file", "-e", `HEAD:./${concept.path}`]) !== null;
+      const seen = recordSeen(bundle.root, concept.frontmatter, seenCache);
       if (seen !== false) {
         skipped.push({
           path: concept.path,
           reason:
             seen === null
               ? "git cannot search its history for the record, so whether this is a recorded document moved or changed cannot be told; record it with adaptrace stamp"
-              : `its record's time (${seen}) is in the git history, so it may be a recorded document moved, copied or changed, which git cannot follow; if you wrote it now with the time of its source (adopted from the same commit as another document), record it with adaptrace stamp --verified, which keeps generated; otherwise record it with adaptrace stamp`,
+              : inHead
+                ? "git cannot tell whether its content changed after its latest record (no record in the commits read); check it, then record it with adaptrace stamp"
+                : `its record's time (${seen}) is in the git history, so it may be a recorded document moved, copied or changed, which git cannot follow; if you wrote it now with the time of its source (adopted from the same commit as another document), record it with adaptrace stamp --verified, which keeps generated; otherwise record it with adaptrace stamp`,
         });
         continue;
       }

@@ -50,6 +50,9 @@ export async function runStamp({
     dir !== undefined &&
     values.bundle === undefined &&
     isDir(dir);
+  if (backfill && values.verified) {
+    throw new UsageError("give --backfill or --verified, not both");
+  }
   const named = backfill && !backfillBundle && docs.length > 0;
   if (named && (values.by === undefined || values.by.trim() === "")) {
     throw new UsageError(
@@ -57,9 +60,6 @@ export async function runStamp({
     );
   }
   const stampRoot = backfillBundle ? dir : bundleDir;
-  if (backfill && values.verified) {
-    throw new UsageError("give --backfill or --verified, not both");
-  }
   if (!backfill && docs.length === 0) {
     throw new UsageError("stamp needs a document, or --backfill");
   }
