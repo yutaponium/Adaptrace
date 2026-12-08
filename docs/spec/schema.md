@@ -529,7 +529,6 @@ review_requested:
 - `generated.at` と `verified.at` の日時では、依頼が済んだとみなしません。別の目的で書き込んでも、依頼は残ります
 - 依頼があれば、`stale` は日時の比較とは別に、その文書を示します。依頼が複数あれば、1件ずつ1行で示すので、行の数が依頼の件数です。JSONでは `reasons` の `review-requested` の数です。依存関係のキーの種類は問いません。`blocks` で付け替えた文書も示します。理由は「rewritten by」の行で、JSONでは `{ "kind": "review-requested", "by": "<機能>", "at": "<日時>", "because": "<パス>" | null }` です
 - 依頼を記録した変更では、`generated` を進めません。人が内容を確認していないためです
-- `set` や `unset` で `review_requested` を書き直すと、その中のコメントは消えます。引用符で囲んだキーや、リストの途中にある行頭のコメントなど、安全に書き直せない書き方のときは、手で修正するよう示して断ります
 - 済んだ依頼の履歴は、gitの履歴に残ります。必要なら `log.md` にも書きます
 - 依頼があることは、`validate` の警告にしません。見直しの対象を示すのは `stale` の役割です
 
@@ -1030,7 +1029,7 @@ stdioのMCPサーバーとして起動します（[ADR-012](../../.adaptrace/dec
 | `board` | `adaptrace board --format json` と同じ。`done`（完了の `state` の値）を受け取る |
 | `sync_plan` | `adaptrace sync --format json` の計画。書き込まない。Backlog.mdのディレクトリがなければ、エラーを返す |
 | `propose_document` | 新しい文書の案。`path`、`type`、`title`、ほかのキー（`frontmatter`）、本文、`by`（`created`、`modified`、`generated` の `by` にするactor）を受け取る |
-| `propose_update` | 既存の文書の変更案。`adaptrace set` と同じ処理で作る（上の「フロントマターの変更」）。`set`（キーを設定）、`unset`（キーを削除）、`body`（本文を置き換え）、`by`（必須）、`ack` を受け取る。指定したキーの行だけを書き換える。依存関係のキーは断る。`propose_link` か `propose_supersede` を使う。記録のキー（`created`、`generated`、`verified`、`modified`、`timestamp`、`review_requested`、`resource_sha256`）も断る。見直しの記録には `propose_review` を、変更の記録には `propose_stamp` を使う。v2.xの `review` と `resources` は削除した（ADR-076） |
+| `propose_update` | 既存の文書の変更案。`adaptrace set` と同じ処理で作る（上の「フロントマターの変更」）。`set`（キーを設定）、`unset`（キーを削除）、`body`（本文を置き換え）、`by`（必須）、`ack` を受け取る。指定したキーの行だけを書き換える。依存関係のキーは断る。`propose_link` か `propose_supersede` を使う。記録のキー（`created`、`generated`、`verified`、`modified`、`timestamp`、`review_requested`、`resource_sha256`）も断る。見直しの記録には `propose_review` を、変更の記録には `propose_stamp` を使う。`sources` は、題（文字列か、`title` だけのマッピング）のリストだけを受け付ける。`ack` の値は、`propose_review` などと同じく、バンドルのルートからのパスとして読む。v2.xの `review` と `resources` は削除した（ADR-076） |
 | `propose_link` | `adaptrace link` の案。`path`、`add` と `remove`（`{ key, to }` のリスト）、`reviewed`、`by`（必須）、`ack` を受け取る（[ADR-076](../../.adaptrace/decisions/adr-076-mcp-write-tools.md)） |
 | `propose_settle` | `adaptrace settle` の案。`path`、`because`、`changed`、`by`（必須）、`ack` を受け取る |
 | `propose_review` | `adaptrace review` の案（[ADR-077](../../.adaptrace/decisions/adr-077-review-command.md)）。`path`、`body`、`meaningChanged`、`because`、`files`、`by`（必須）、`ack` を受け取る |

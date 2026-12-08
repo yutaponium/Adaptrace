@@ -205,6 +205,72 @@ test("propose_update moves generated only when the content changes, and modified
   }
 });
 
+test("propose_update reads ack and sources as the other tools do", async () => {
+  const hashed = (fm: string, path: string, at: string) => {
+    const text = DOC(fm);
+    return editFrontmatter(text, {
+      generated: textHashedStamp({ by: "human:sato", at }, text, path),
+    });
+  };
+  const dir = await bundle({
+    "tasks/a.md": hashed(
+      "depends_on: /tasks/b.md\nsources:\n  - { title: RFP, resource: ./rfp.pdf }\n",
+      "tasks/a.md",
+      "2026-11-01T10:00:00+09:00",
+    ),
+    // Changed after a: a change of a's content must name it in ack.
+    "tasks/b.md": hashed("", "tasks/b.md", "2026-11-02T10:00:00+09:00"),
+    "tasks/rfp.pdf": "pdf",
+  });
+  const { client, update } = await server(dir);
+  try {
+    const body = { path: "tasks/a.md", body: "\n# A\n\nnew\n" };
+    expect((await update(body)).text).toContain("ack");
+    // A bundle absolute path, or one without .md, names the document.
+    for (const ack of [["/tasks/b.md"], ["tasks/b"], ["tasks/b.md"]]) {
+      expect((await update({ ...body, ack })).isError).toBe(false);
+    }
+    const nope = await update({ ...body, ack: ["nope"] });
+    expect(nope.isError).toBe(true);
+    expect(nope.text).toContain("nope");
+    // sources takes titles; a title there keeps its resource.
+    const titles = await update({
+      path: "tasks/a.md",
+      set: { sources: ["RFP", { title: "Memo" }] },
+      ack: ["/tasks/b.md"],
+    });
+    expect(titles.content).toContain("resource: ./rfp.pdf");
+    expect(titles.content).toContain("Memo");
+    for (const sources of [
+      [{ title: "RFP", resource: "./new.pdf" }],
+      [{ resource: "./x.pdf" }],
+      [null],
+      "RFP",
+    ]) {
+      const r = await update({ path: "tasks/a.md", set: { sources } });
+      expect(r.isError).toBe(true);
+      expect(r.text).toContain("sources takes titles");
+    }
+    // The same body with other spaces around it: nothing to change.
+    const spaced = await update({
+      path: "tasks/a.md",
+      body: "  \n# A\n\ntext  \n",
+    });
+    expect(spaced.isError).toBe(true);
+    expect(spaced.text).toContain("nothing to change");
+    // The messages name the parameters, not the CLI's options.
+    const both = await update({
+      path: "tasks/a.md",
+      set: { state: "x" },
+      unset: ["state"],
+    });
+    expect(both.text).toBe("'state' is given to both set and unset");
+  } finally {
+    await client.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test("propose_document and extract write created, modified and generated alike", async () => {
   const dir = await bundle({ "meetings/m.md": DOC(GEN) });
   const { client } = await server(dir);

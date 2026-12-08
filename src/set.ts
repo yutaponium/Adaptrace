@@ -15,7 +15,7 @@ import { contentHash, recordHash, textHashedStamp } from "./hash";
 import { resolveLocal } from "./resource";
 import { DATETIME, DEPENDENCY_KEYS } from "./schema";
 import { hiddenError, recordStamp, withErrors } from "./stamp";
-import { contentChanged, type Stamp, withModified } from "./stamps";
+import { bodyText, contentChanged, type Stamp, withModified } from "./stamps";
 
 export interface SetChange {
   path: string;
@@ -25,8 +25,6 @@ export interface SetChange {
   record: "generated" | "modified";
   set: string[];
   unset: string[];
-  // Whether the body was replaced.
-  body: boolean;
 }
 
 // Keys set does not change, with the command that does.
@@ -208,10 +206,9 @@ export function planSet(
     }),
   );
   // A body given as it is changes nothing either.
-  // (blank lines around it are not kept: editFrontmatter writes its own)
-  const trimmed = (t: string) => t.replace(/^\n+/, "").replace(/\n*$/, "");
+  // (as the hash reads it: blank lines and spaces around it do not count)
   const newBody =
-    body === undefined || trimmed(body) === trimmed(parsed.body)
+    body === undefined || bodyText(body) === bodyText(parsed.body)
       ? undefined
       : body;
   if (
@@ -371,7 +368,6 @@ export function planSet(
     record: changed ? "generated" : "modified",
     set: Object.keys(set),
     unset,
-    body: back.body !== parsed.body,
   };
 }
 

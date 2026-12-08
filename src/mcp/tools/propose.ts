@@ -7,6 +7,7 @@ import { z } from "zod";
 import pkg from "../../../package.json";
 import { nowIso } from "../../backlog";
 import { findConcept } from "../../impact";
+import { ackedDocuments } from "../../link";
 import { withoutFrontmatter } from "../../llm";
 import { newDocument } from "../../propose";
 import { planSet } from "../../set";
@@ -75,6 +76,28 @@ export function registerProposeDocument(
   );
 }
 
+// The titles of a sources list given as titles (a string, or a mapping
+// with a title only), as {title} mappings; null for any other list.
+function sourceTitles(value: unknown): { title: string }[] | null {
+  if (!Array.isArray(value)) return null;
+  const titles: { title: string }[] = [];
+  for (const v of value) {
+    const t =
+      typeof v === "string"
+        ? v
+        : v !== null &&
+            typeof v === "object" &&
+            !Array.isArray(v) &&
+            Object.keys(v).length === 1 &&
+            typeof (v as { title?: unknown }).title === "string"
+          ? (v as { title: string }).title
+          : null;
+    if (t === null || t.trim() === "") return null;
+    titles.push({ title: t });
+  }
+  return titles;
+}
+
 // propose_update (ADR-076, ADR-078): the frontmatter keys other than the
 // dependency keys and the records, and the body, with the rules and code of
 // the CLI's set. A review is recorded with propose_review, a dependency
@@ -118,24 +141,40 @@ export function registerProposeUpdate(
       ) {
         return fail("give set, unset or body");
       }
-      let change: ReturnType<typeof planSet>;
+      // sources takes titles, as set's --set sources=<title>: a source
+      // with a file or a URL is added by hand and recorded with stamp
+      // (ADR-078), and its sha256 is a record.
+      const given = set ?? {};
+      if (Object.hasOwn(given, "sources")) {
+        const titles = sourceTitles(given.sources);
+        if (titles === null) {
+          return fail(
+            "sources takes titles: a list of strings, or of mappings with a title only; a source with a resource or url is added by hand and recorded with propose_stamp",
+          );
+        }
+        given.sources = titles;
+      }
+      const acked = ackedDocuments(bundle, ack ?? [], "ack");
+      if ("error" in acked) return failed(acked.error);
+      let text: string;
       try {
-        change = planSet(
-          bundle,
-          found,
-          (p) => readFileSync(posix.join(bundle.root, p), "utf8"),
-          { by, at: nowIso(new Date()) },
-          {
-            set: set ?? {},
-            unset: unset ?? [],
-            given: false,
-            ack,
-            body: body === undefined ? undefined : withoutFrontmatter(body),
-          },
-        );
+        text = readFileSync(posix.join(bundle.root, found), "utf8");
       } catch (e) {
         return fail(`cannot read ${found}: ${(e as Error).message}`);
       }
+      const change = planSet(
+        bundle,
+        found,
+        () => text,
+        { by, at: nowIso(new Date()) },
+        {
+          set: given,
+          unset: unset ?? [],
+          given: false,
+          ack: acked,
+          body: body === undefined ? undefined : withoutFrontmatter(body),
+        },
+      );
       if ("error" in change) return failed(change.error);
       return proposeIfReadable(bundle, found, change.before, change.text);
     },

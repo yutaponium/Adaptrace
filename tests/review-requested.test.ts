@@ -19,12 +19,6 @@ afterEach(() => {
 const GEN = "generated: { by: human:sato, at: 2026-11-01T10:00:00+09:00 }\n";
 const REQ = (at: string) =>
   `review_requested:\n  - { by: adaptrace/supersede, at: ${at}, because: /decisions/new.md }\n`;
-// A hash that matches no content: a request written by link (ADR-072).
-const H = {
-  frontmatter:
-    "v1:0000000000000000000000000000000000000000000000000000000000000000",
-  body: "v1:0000000000000000000000000000000000000000000000000000000000000000",
-};
 const DOC = (fm: string, body = "text") =>
   `---\ntype: Task\ntitle: A\n${fm}---\n\n# A\n\n${body}\n`;
 
@@ -395,12 +389,7 @@ test("the fixture: stale lists the requests left, even with a newer verified, an
   ]);
 });
 
-test("an unchanged body is no content change, and impact counts only requests about the target", async () => {
-  const { createServer } = await import("../src/mcp");
-  const { Client } = await import("@modelcontextprotocol/sdk/client/index.js");
-  const { InMemoryTransport } = await import(
-    "@modelcontextprotocol/sdk/inMemory.js"
-  );
+test("impact counts only requests about the target", async () => {
   const later =
     "generated: { by: human:sato, at: 2026-11-10T10:00:00+09:00 }\n";
   const dir = await bundle({
@@ -412,51 +401,6 @@ test("an unchanged body is no content change, and impact counts only requests ab
     ),
   });
   try {
-    const server = createServer({ bundle: dir, backlog: join(dir, "backlog") });
-    const client = new Client({ name: "test", version: "0" });
-    const [x, y] = InMemoryTransport.createLinkedPair();
-    await Promise.all([server.connect(x), client.connect(y)]);
-    const r = (await client.callTool({
-      name: "propose_update",
-      arguments: {
-        path: "tasks/a.md",
-        body: "\n# A\n\ntext\n",
-        unset: ["review_requested"],
-      },
-    })) as { isError?: boolean };
-    expect(r.isError).toBe(true);
-    // The same body without its blank lines is the same body.
-    const trimmed = (await client.callTool({
-      name: "propose_update",
-      arguments: {
-        path: "tasks/a.md",
-        body: "# A\n\ntext",
-        unset: ["review_requested"],
-      },
-    })) as { isError?: boolean };
-    expect(trimmed.isError).toBe(true);
-    // Keeping every request, or adding resources, changes nothing either.
-    for (const args of [
-      {
-        set: {
-          review_requested: [
-            {
-              by: "adaptrace/supersede",
-              at: "2026-11-02T10:00:00+09:00",
-              because: "/decisions/other.md",
-            },
-          ],
-        },
-      },
-      { unset: ["review_requested"], resources: true },
-    ]) {
-      const r2 = (await client.callTool({
-        name: "propose_update",
-        arguments: { path: "tasks/a.md", ...args },
-      })) as { isError?: boolean };
-      expect(r2.isError).toBe(true);
-    }
-    await client.close();
     const log = spyOn(console, "log").mockImplementation(() => {});
     const need = async (target: string) => {
       log.mockClear();
@@ -537,38 +481,6 @@ test("progress and impact count requests about the change, through supersede cha
       needsReview: false,
       requested: false,
     });
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
-
-test("propose_update refuses to settle requests under a quoted key", async () => {
-  const { createServer } = await import("../src/mcp");
-  const { Client } = await import("@modelcontextprotocol/sdk/client/index.js");
-  const { InMemoryTransport } = await import(
-    "@modelcontextprotocol/sdk/inMemory.js"
-  );
-  const dir = await bundle({
-    "tasks/q.md": DOC(
-      `${GEN}"review_requested":\n  - { by: adaptrace/supersede, at: 2026-11-02T10:00:00+09:00, because: /decisions/new.md }\n`,
-    ),
-  });
-  try {
-    const server = createServer({ bundle: dir, backlog: join(dir, "backlog") });
-    const client = new Client({ name: "test", version: "0" });
-    const [x, y] = InMemoryTransport.createLinkedPair();
-    await Promise.all([server.connect(x), client.connect(y)]);
-    for (const args of [
-      { review: true, unset: ["review_requested"] },
-      { unset: ["review_requested"], set: { title: "B" } },
-    ]) {
-      const r = (await client.callTool({
-        name: "propose_update",
-        arguments: { path: "tasks/q.md", ...args },
-      })) as { isError?: boolean };
-      expect(r.isError).toBe(true);
-    }
-    await client.close();
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

@@ -99,7 +99,7 @@ const HINTS: [RegExp, string][] = [
     "; the time written is now, so check the dates in the document",
   ],
   [/(?<![\w-])--(verified|changed|reviewed)\b/g, "$1: true"],
-  [/(?<![\w-])--(add|remove|because|ack)\b/g, "$1"],
+  [/(?<![\w-])--(add|remove|because|ack|set|unset)\b/g, "$1"],
 ];
 
 export function failed(message: string) {

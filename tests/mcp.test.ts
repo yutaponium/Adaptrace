@@ -240,6 +240,7 @@ test("propose_update rejects a type that is not a non-empty string", async () =>
         await call("propose_update", {
           path: "requirements/security-mfa.md",
           set: { type },
+          by: "human:ito",
         })
       ).isError,
     ).toBe(true);
