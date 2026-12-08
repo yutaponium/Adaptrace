@@ -6,8 +6,8 @@ depends_on:
   - /decisions/adr-064-content-hash.md
   - /decisions/adr-063-semantics.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-08T15:35:29Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-08T15:38:45Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-08T15:38:45Z, sha256: { frontmatter: "v1:3e8ee72d36c2ac1ee0f56aff390cc08bed1185e34356ac285ff4331339fd65d3", body: "v1:239f2f7a96bf2fa73fa55dccf31fc006238121c6b734f9a5be4da74c39744c94" } }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-08T15:41:49Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-08T15:41:49Z, sha256: { frontmatter: "v1:3e8ee72d36c2ac1ee0f56aff390cc08bed1185e34356ac285ff4331339fd65d3", body: "v1:bfddc6f9f797322dcf5eef814669f2e86cc41787d25fc27ecc5d4dc77c4e1d99" } }
 ---
 
 # 記録を書く機能は、記録する日時を同じ決まりで選ぶ
@@ -23,7 +23,7 @@ generated: { by: claude-code/claude-opus-5-5, at: 2026-12-08T15:38:45Z, sha256: 
 
 ## 決定
 
-記録を書く機能は、すべて `stamp` と同じ決まり（`recordStamp`）で日時を選ぶ。
+記録を書く機能は、すべて `stamp` と同じ決まり（`recordStamp`）で日時を選ぶ。ただし、`supersede` は今回の対象にしない。依頼と同じ日時を許すなど、独自の決まりがあるためである。そろえるかは、別に検討する。
 
 - 日時は、最新の記録と `modified` のどちらよりも後にする。今の日時がそれ以前なら、その1秒後にする
 - 記録か `modified` に、10分より先の未来の日時がある文書には書かない。その日時を先に手で修正する

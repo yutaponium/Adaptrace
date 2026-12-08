@@ -314,24 +314,10 @@ export async function assess(
     const moves =
       judgment.verdict === "major" &&
       contentChanged(item.content, reworded, item.path);
-    // verified would also count as a review against the other dependencies
-    // changed since, which this assessment did not look at (ADR-072).
-    const hidden =
-      reviewed && !moves
-        ? hiddenDependencies(bundle, item.path, [ctx.target])
-        : [];
-    if (hidden.length > 0) {
-      return {
-        ...base,
-        judgment,
-        ...(unchanged ? { unchanged } : {}),
-        withheld: `no verified proposed: ${item.path} is also older than ${hidden.join(", ")}, which this assessment did not look at; review it against them too, then record the review, naming ${ctx.target} and each of them (adaptrace review with --ack for each, or propose_review with ack; for a latest record without a hash, which review refuses, adaptrace stamp --verified with --ack)`,
-        proposal: null,
-      };
-    }
     // As stamp, set, link and review choose it (ADR-080): after the latest
     // record and modified; a date in the future is fixed by hand first.
-    // Only a proposal that records the review needs a time.
+    // Only a proposal that records the review needs a time. Told before
+    // withheld, whose advice would be refused for the same date.
     const parsedItem = parseDocument(item.content);
     const timed = recordStamp(
       item.path,
@@ -349,6 +335,21 @@ export async function assess(
       };
     }
     const stamp = "error" in timed ? null : timed;
+    // verified would also count as a review against the other dependencies
+    // changed since, which this assessment did not look at (ADR-072).
+    const hidden =
+      reviewed && !moves
+        ? hiddenDependencies(bundle, item.path, [ctx.target])
+        : [];
+    if (hidden.length > 0) {
+      return {
+        ...base,
+        judgment,
+        ...(unchanged ? { unchanged } : {}),
+        withheld: `no verified proposed: ${item.path} is also older than ${hidden.join(", ")}, which this assessment did not look at; review it against them too, then record the review, naming ${ctx.target} and each of them (adaptrace review with --ack for each, or propose_review with ack; for a latest record without a hash, which review refuses, adaptrace stamp --verified with --ack)`,
+        proposal: null,
+      };
+    }
     const recorded =
       !reviewed || stamp === null
         ? reworded
