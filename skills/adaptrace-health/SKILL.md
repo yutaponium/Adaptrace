@@ -70,6 +70,7 @@ Adaptraceのskillに共通の決まり。
 - **見直しを記録するとき**（ADR-077、ADR-067、ADR-072）：見直した文書は、`adaptrace review <文書> --by human:<ID> --at <日時>` で記録する。記録の方法は、コマンドが文書の状態から決める。変更が要らなかったか、言い回しだけを修正したなら `verified` を書く。`--meaning-changed` を付けたら `generated` を書く。見直しの依頼（`review_requested`）も、同じ書き込みで済ませる。差分は `--write` を付けずに実行した出力で示し、承認を得てから `--write` を付けて実行する。本文を修正したときは、承認を得た本文を書いた後でなければ、プレビューを実行できない。本文の差分と一緒に承認を得る。本文を書いた後にプレビューを実行し、日時と `sha256` のほかが承認した内容と同じなら、改めて尋ねずに `--write` を付けて実行する
   - `--meaning-changed` は、見直しで本文の意味を変えたときだけ付ける。下流の文書が、見直しの対象になる。変更が要らなかったときと、言い回しだけを修正したときは付けない
   - `--because <文書>` で、その文書についての依頼だけを済ませる。繰り返し指定できる。付けなければ、すべての依頼を済ませる
+  - 依頼のある文書で、判断した依頼が1つもないまま記録するときは、`review` を使わない。`--because` がないと、判断していない依頼まで済ませるためである。本文の意味を変えたなら `stamp`、変えていなければ `stamp --verified` で記録する。依頼は残る
   - `resource` と `sources` のファイルも見直したときは、`--files` を付ける。ファイルの今のSHA-256を記録する
   - 判断できないと言われた文書では、実行しない。依頼は残し、見直しが要る文書として報告する
   - `settle` と `stamp --verified` も動くが、見直しの記録には `review` を使う。記録の方法を、コマンドが文書の状態から決めるためである（ADR-077）。`settle` を使うのは、メッセージが案内したときだけにする
@@ -164,7 +165,7 @@ Adaptraceのskillに共通の決まり。
 ### そのほかの警告
 
 - `missing-generated`：最終更新がない。日時を推測で書かない。gitの履歴から移行するなら `adaptrace migrate-dates` を案内する。移行の後に `adaptrace stamp --backfill --write` を実行すると、記録に内容のハッシュが付く
-- `stale-generated`：内容（本文、`title`、依存関係のキー、`sources`）を変えたのに、`generated` も `verified` も変わっていない。意味を変えたかどうかを利用者に尋ねる。本文だけが変わった警告（`body`）は、`adaptrace review <文書> --by human:<ID> --at <日時>` で記録する。`review` は、`--because` がなければ、その文書の見直しの依頼をすべて済ませる。依頼がある文書では、利用者が判断した依頼の文書だけを `--because` で指定する。判断しない依頼が残るなら、`review` を使わず、下の `stamp` で記録する。意味を変えたなら `--meaning-changed` を付け、言い回しの修正なら付けない。フロントマターが変わった警告（`frontmatter`）は、`review` が断る。手で変えたフロントマターは、元に戻してから `set` か `link` で変える（「共通の書き方」の「CLIが断ったとき」）。手の変更を残すと利用者が決めたときと、gitで調べた警告は、`adaptrace stamp` で記録する。意味を変えたなら `generated` を、言い回しの修正か依存関係を外しただけなら `--verified` を付けて `verified` を書く。何が変わったかは、メッセージで確認する。ハッシュで調べた警告は、変わった側（`frontmatter` か `body`）を示す。gitで調べた警告は、コミット（`changed in commit <sha>`）を示すので、`git show <sha> -- <バンドル>/<文書>` で確認する。コミットしていない変更は、`git diff HEAD -- <バンドル>/<文書>` で確認する。何が変わったかを確認できない警告は、`verified` を勧めず、見直しの対象として報告する
+- `stale-generated`：内容（本文、`title`、依存関係のキー、`sources`）を変えたのに、`generated` も `verified` も変わっていない。意味を変えたかどうかを利用者に尋ねる。本文だけが変わった警告（`body`）は、`adaptrace review <文書> --by human:<ID> --at <日時>` で記録する。`review` は、`--because` がなければ、その文書の見直しの依頼をすべて済ませる。依頼がある文書では、利用者が判断した依頼の文書だけを `--because` で指定する。`--because` に指定する依頼が1つもなければ、`review` を使わず、下の `stamp` で記録する。意味を変えたなら `--meaning-changed` を付け、言い回しの修正なら付けない。フロントマターが変わった警告（`frontmatter`）は、`review` が断る。手で変えたフロントマターは、元に戻してから `set` か `link` で変える（「共通の書き方」の「CLIが断ったとき」）。手の変更を残すと利用者が決めたときと、gitで調べた警告は、`adaptrace stamp` で記録する。意味を変えたなら `generated` を、言い回しの修正か依存関係を外しただけなら `--verified` を付けて `verified` を書く。何が変わったかは、メッセージで確認する。ハッシュで調べた警告は、変わった側（`frontmatter` か `body`）を示す。gitで調べた警告は、コミット（`changed in commit <sha>`）を示すので、`git show <sha> -- <バンドル>/<文書>` で確認する。コミットしていない変更は、`git diff HEAD -- <バンドル>/<文書>` で確認する。何が変わったかを確認できない警告は、`verified` を勧めず、見直しの対象として報告する
 - `missing-content-hash`、`unknown-hash-method`：`--strict` のときだけ出る、記録の形についての警告。文書は変えない。`missing-content-hash` が多ければ、`adaptrace stamp --backfill --write` を案内する
 - 上にない警告は、`message` を示し、修正の案を差分で示す
 
