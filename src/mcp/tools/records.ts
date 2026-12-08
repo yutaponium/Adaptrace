@@ -89,6 +89,7 @@ const HINTS: [RegExp, string][] = [
   [/(?<!CLI's )adaptrace stamp/g, "propose_stamp"],
   [/adaptrace settle/g, "propose_settle"],
   [/adaptrace link/g, "propose_link"],
+  [/adaptrace review/g, "propose_review"],
   [/(?<![\w-])--meaning-changed\b/g, "meaningChanged: true"],
   [/(?<![\w-])--files\b/g, "files: true"],
   [/: use supersede\b/g, ": use propose_supersede"],

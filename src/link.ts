@@ -662,7 +662,7 @@ function planReviewed(
   const moved = settle ? false : frontmatterMoved(doc);
   if (moved === true) {
     return {
-      error: `${path}: its title, dependency keys or sources changed after its newest record or request without a record (by hand, or by supersede with an --at before a later record); review records a body edited by hand only: record that change with adaptrace stamp first (or undo a dependency edited by hand and make it with adaptrace link)`,
+      error: `${path}: its title, dependency keys or sources changed after its newest record or request without a record (by hand, or by supersede with an --at before a later record); review records a body edited by hand only: record that change with adaptrace stamp first (--verified when it does not change the meaning, as a supersede rewrite does not), or undo a dependency edited by hand and make it with adaptrace link`,
     };
   }
   // Without a hash on the newest record or request, what changed cannot
@@ -679,12 +679,14 @@ function planReviewed(
       (Array.isArray(fm.review_requested) ? fm.review_requested : [])
         .map(recordHash)
         .every((r) => r.kind === "hash");
+    // A title, dependency or sources changed by hand is undone first:
+    // stamp would record it, and nothing here tells it from a wording fix.
+    const undo =
+      "undo a title, dependency or sources changed by hand (adaptrace link changes a dependency)";
     return {
       error: backfill
-        ? `${path}: its latest record has no hash, so what changed cannot be told; add the hash with adaptrace stamp --backfill (where git shows no change since the record), or record the content with adaptrace stamp first (--verified for a wording fix), then record the review`
-        : hashDrift(doc)?.length === 0
-          ? `${path}: its newest record or review request has no hash this version reads, though the content matches an older hash; record the review with adaptrace stamp --verified first, then settle the requests with review`
-          : `${path}: its newest record or review request has no hash this version reads, so what changed cannot be told; record the content with adaptrace stamp first (--verified for a wording fix), then record the review`,
+        ? `${path}: its latest record has no hash, so what changed cannot be told; ${undo}, then add the hash with adaptrace stamp --backfill (every document without one, where git shows no change since its record), or record the content with adaptrace stamp (--verified for a wording fix), then run adaptrace review`
+        : `${path}: its newest record or review request has no hash this version reads, so what changed cannot be told; ${undo}, then record the content with adaptrace stamp (--verified for a wording fix), then run adaptrace review`,
     };
   }
 
