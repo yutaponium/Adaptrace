@@ -62,6 +62,7 @@
 - [x] skillの試験（2026-12-07）で出たSkill issuesのうち、Backlog.mdの完了の値に関わる3件を修正した。レビューで見つかった関連の問題も修正した。`adaptrace-adopt` に、まだ始めていないTaskの値の決め方を書いた。`adaptrace-minutes` とあわせて、`default_status` が `statuses` にないときは、`statuses` の値を使うようにした。`sync` が書き出せないためである。`adaptrace-change-request` に、`state` を持たないMilestoneと、`status: draft` のMilestoneの扱いを書いた。作り直しの判定がエージェントの判断と違うときの書き方も書いた
 - [ ] `adaptrace-record` と `adaptrace-risk` は、Backlog.mdで運用するバンドルでも、始めていないTaskの値に `to_do` を勧めることがある。`statuses` になければ `sync` で書き出せない。`adaptrace-minutes` と `adaptrace-adopt` の規則にそろえる。2026-12-07のレビューで見つかった
 - [ ] skillの試験（2026-12-07）で出た、ほかのSkill issuesに対応する。複数回出たものは次のとおり
+  - 2026-12-08の試験（`adaptrace-review`、`adaptrace-risk`、`adaptrace-supersede`、`adaptrace-minutes`、各3回）でも、次が複数回出た。新しい判断の `created.by` の決め方（`adaptrace-supersede`、3回）、廃止した文書に依存する文書を外す手順がない（`adaptrace-supersede`、3回）、`log.md` の同じ作業の行の順序（4つのskill）、`--at` を付けない実行でタイムゾーンが混ざる（複数）
   - Backlog.mdの箇条が長く、条件が入れ子で読みにくい（`adaptrace-minutes`、`adaptrace-adopt`、`adaptrace-change-request`）
   - Taskを作った後に `sync` でBacklog.mdに書き出す手順がない（`adaptrace-adopt`、`adaptrace-minutes`）。skillの範囲の決定なので、ADRで相談する
   - `adaptrace-minutes`：承認の時点では新しい判断がなく、`supersede` のプレビューを実行できない（`--by` がない件は、2026-12-08に対応した）
