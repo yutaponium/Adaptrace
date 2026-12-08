@@ -28,7 +28,7 @@
 
 - skill `adaptrace-adopt` の手順の不足を補った
   - 取り込みの後の確認を `validate --strict` にした。型ごとの推奨キーを差分に含める
-  - Decisionにも `state` を書く。要件を実現する判断は、`satisfies` に加えて、根拠として同じ要件を `derived_from` でも指す
+  - Decisionにも、元の文書に判断の状態があれば `state` を書く。要件を実現する判断は、`satisfies` に加えて、根拠として同じ要件を `derived_from` でも指す
   - 新しい型のディレクトリ名と、`index.md` の見出しの決め方を追加した
   - `resource_sha256` を手で書く場合と、取り込みのために本文を変える場合の扱いを追加した
   - `git add` の対象を決めた。Backlog.mdで運用しているときは、`sync` で書き出すかを提案する
