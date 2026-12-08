@@ -926,3 +926,64 @@ test("a shallow clone that cannot date a document without a record is a step not
     await rm(r.dir, { recursive: true, force: true });
   }
 });
+
+test("migrate --reviewed refuses a legacy timestamp beside a request, and a document never recorded", async () => {
+  const r = await repo();
+  try {
+    await r.write(
+      "req/f.md",
+      DOC(
+        "timestamp: 2026-01-01T00:00:00Z\nreview_requested:\n  - { by: adaptrace/1, at: 2026-01-02T00:00:00Z }\n",
+      ),
+    );
+    await r.write(
+      "req/d.md",
+      DOC(
+        "review_requested:\n  - { by: adaptrace/1, at: 2026-01-02T00:00:00Z }\n",
+      ),
+    );
+    r.commit();
+    const f = await cli([
+      "migrate",
+      "req/f.md",
+      "--bundle",
+      r.bundle,
+      "--reviewed",
+      "--by",
+      "human:y",
+    ]);
+    expect(f.code).toBe(2);
+    expect(f.out).toContain("legacy timestamp");
+    const d = await cli([
+      "migrate",
+      "req/d.md",
+      "--bundle",
+      r.bundle,
+      "--reviewed",
+      "--by",
+      "human:y",
+    ]);
+    expect(d.code).toBe(2);
+    expect(d.out).toContain("--meaning-changed");
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
+test("the form check on the conformance fixture", async () => {
+  const root = join(import.meta.dir, "fixtures/conformance");
+  expect(readConfig(root)).toEqual({ state: "ok", format: 1 });
+  const issues = new Map(
+    formIssues(await loadBundle(root)).map((i) => [i.path, i]),
+  );
+  expect(issues.has("req/no-record.md")).toBe(false);
+  expect(issues.get("req/no-hash.md")).toMatchObject({
+    reason: "its latest record has no hash",
+    mechanical: true,
+  });
+  expect(issues.get("req/no-by.md")?.reason).toContain("has no by");
+  expect(issues.get("req/unhashed-request.md")?.reason).toContain(
+    "review request without a hash",
+  );
+  expect(issues.get("req/legacy.md")?.reason).toContain("legacy timestamp");
+});

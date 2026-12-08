@@ -22,7 +22,7 @@ import { backfillable, latestRecords, unhashedRequest } from "./drift";
 import { comments, parseDocument, safeEdit } from "./frontmatter";
 import { dependencyTarget } from "./graph";
 import { recordHash, textHashedStamp } from "./hash";
-import { git } from "./history";
+import { git, hasContentDate } from "./history";
 import { migrateDates } from "./migrate";
 import { hiddenError, planStamp } from "./stamp";
 import { type Stamp, withModified } from "./stamps";
@@ -239,13 +239,28 @@ export function planMigrate(
       // A record a review cannot fix: the legacy timestamp would stay the
       // date of its content, and a record without by or a readable at
       // stays one.
-      if (undated(parsedFrontmatter(read(path)))) {
+      const fmNow = parsedFrontmatter(read(path));
+      if (undated(fmNow)) {
         return {
           error: `${path}: its generated has no at; run adaptrace migrate on the whole bundle first, which takes it from git`,
         };
       }
+      // Read from the frontmatter, not the first issue: a request issue
+      // comes before the record's.
+      const latestNow = latestRecords(fmNow);
+      if (latestNow.some((e) => typeof e === "string")) {
+        return {
+          error: `${path}: its latest record is the legacy timestamp; write generated: { by, at } by hand first, then run migrate again`,
+        };
+      }
+      // Never recorded: a review of no recorded content would date it, as
+      // review refuses.
+      if (latestNow.length === 0 && !options.meaningChanged) {
+        return {
+          error: `${path} has no record of its content (generated); give --meaning-changed to record it with generated`,
+        };
+      }
       if (
-        issue.reason.startsWith("its latest record is the legacy timestamp") ||
         / has no by, or no at with a time and a UTC offset$/.test(issue.reason)
       ) {
         return {
@@ -333,9 +348,7 @@ export function planMigrate(
         const shallow = dates.refused.startsWith("a shallow clone");
         if (
           [...bundle.concepts.values()].some(
-            (c) =>
-              undated(c.frontmatter) ||
-              (shallow && c.frontmatter.generated === undefined),
+            (c) => undated(c.frontmatter) || (shallow && !hasContentDate(c)),
           )
         ) {
           stepErrors.push(`no date taken from git: ${dates.refused}`);
@@ -373,6 +386,11 @@ export function planMigrate(
         });
       }
     }
+    // A named document whose generated has no at is dated by the whole
+    // bundle's migrate, from git: not by a stamp with today's date.
+    const undatedNamed = new Set(
+      (named ?? []).filter((p) => undated(parsedFrontmatter(readNow(p)))),
+    );
     const backfill = planBackfill(current(), readNow, stamp, named);
     if ("error" in backfill) {
       if (named !== undefined) return { error: asMigrate(backfill.error) };
@@ -397,7 +415,12 @@ export function planMigrate(
                 s.reason !== "its latest record has a hash already") &&
               !dated.has(s.path),
           )
-          .map((s) => ({ path: s.path, reason: asMigrate(s.reason) })),
+          .map((s) => ({
+            path: s.path,
+            reason: undatedNamed.has(s.path)
+              ? "its generated has no at: run adaptrace migrate on the whole bundle first, which takes it from git"
+              : asMigrate(s.reason),
+          })),
       );
     }
   }
