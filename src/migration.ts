@@ -18,13 +18,19 @@ import {
   readConfig,
 } from "./config";
 import { type FormIssue, formIssues } from "./conformance";
-import { backfillable, latestRecords, unhashedRequest } from "./drift";
+import {
+  backfillable,
+  latestRecords,
+  unhashedRequest,
+  wellFormedRecord,
+} from "./drift";
 import { comments, parseDocument, safeEdit } from "./frontmatter";
 import { dependencyTarget } from "./graph";
 import { recordHash, textHashedStamp } from "./hash";
 import { git, hasContentDate, reviewRequests } from "./history";
 import { migrateDates } from "./migrate";
 import { frontmatterMoved } from "./review";
+import { DATETIME } from "./schema";
 import { hiddenError, planStamp } from "./stamp";
 import { type Stamp, withModified } from "./stamps";
 
@@ -151,6 +157,7 @@ function hashDated(
   // modified does not go back (an --at in the past).
   const m = (fm.modified as Record<string, unknown> | null | undefined)?.at;
   return typeof m === "string" &&
+    DATETIME.test(m) &&
     new Date(m).getTime() > new Date(stamp.at).getTime()
     ? edited
     : withModified(edited, stamp);
@@ -255,6 +262,18 @@ export function planMigrate(
           error: `${path}: its latest record is the legacy timestamp; write generated: { by, at } by hand first, then run migrate again`,
         };
       }
+      // A record without by or a readable at, before the check below:
+      // latestRecords leaves it out, so it would look never recorded.
+      const v = fmNow.verified;
+      const records = [
+        ...(fmNow.generated === undefined ? [] : [fmNow.generated]),
+        ...(Array.isArray(v) ? v : v === undefined ? [] : [v]),
+      ];
+      if (records.some((e) => !wellFormedRecord(e))) {
+        return {
+          error: `${path}: a record has no by, or no at with a time and a UTC offset; write the record as { by, at } by hand first, then run migrate again`,
+        };
+      }
       // Never recorded: a review of no recorded content would date it, as
       // review refuses.
       if (latestNow.length === 0 && !options.meaningChanged) {
@@ -262,11 +281,16 @@ export function planMigrate(
           error: `${path} has no record of its content (generated); give --meaning-changed to record it with generated`,
         };
       }
+      // A review_requested that is no list nor mapping is fixed by hand:
+      // removing it would drop a request nobody can read.
+      const rawRequests = fmNow.review_requested;
       if (
-        / has no by, or no at with a time and a UTC offset$/.test(issue.reason)
+        rawRequests !== undefined &&
+        rawRequests !== null &&
+        typeof rawRequests !== "object"
       ) {
         return {
-          error: `${path}: ${issue.reason}; write the record as { by, at } by hand first, then run migrate again`,
+          error: `${path}: review_requested is not a list; fix it by hand first`,
         };
       }
       // Every review request goes: the person reviewed the whole document.

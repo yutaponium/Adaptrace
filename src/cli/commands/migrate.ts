@@ -1,12 +1,15 @@
 import {
+  type Dirent,
   existsSync,
   readdirSync,
   readFileSync,
   realpathSync,
   statSync,
 } from "node:fs";
+import { homedir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import pkg from "../../../package.json";
+import { SKIPPED_DIRS } from "../../bundle";
 import { CONFIG_FILE } from "../../config";
 import { parseDocument } from "../../frontmatter";
 import { git } from "../../history";
@@ -70,11 +73,53 @@ function hasDocument(dir: string): boolean {
 // project around it does not make it part of another. Real paths are
 // compared, as git gives them. The walk stops at the top of the git
 // repository: a bundle outside the project is not this one.
+// The home directory when `dir` is under it, so that the walk outside git
+// stays below it; null otherwise.
+function homeBoundary(dir: string): string | null {
+  const home = realpathSync(homedir());
+  const rel = relative(home, dir);
+  return rel !== "" && !rel.startsWith("..") && !isAbsolute(rel)
+    ? join(home, rel.split(sep)[0] ?? "")
+    : null;
+}
+
+// A bundle root under `dir`, or null: adaptrace.yml, or an index.md that
+// declares okf_version (only a root's does). The directories loadBundle
+// skips are not entered.
+function bundleBelow(dir: string): string | null {
+  let entries: Dirent[];
+  try {
+    entries = readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return null;
+  }
+  for (const e of entries) {
+    if (!e.isDirectory() || SKIPPED_DIRS.has(e.name)) continue;
+    const sub = join(dir, e.name);
+    if (existsSync(join(sub, CONFIG_FILE)) || okfIndex(sub)) return sub;
+    const deeper = bundleBelow(sub);
+    if (deeper !== null) return deeper;
+  }
+  return null;
+}
+
+function okfIndex(dir: string): boolean {
+  try {
+    const parsed = parseDocument(readFileSync(join(dir, "index.md"), "utf8"));
+    return parsed.ok && parsed.frontmatter?.okf_version !== undefined;
+  } catch {
+    return false;
+  }
+}
+
 function enclosingBundle(given: string): string | null {
   const real = realpathSync(given);
   if (bundleRoot(real)) return null;
   const top = git(real, ["rev-parse", "--show-toplevel"])?.trim();
-  const topReal = top === undefined || top === "" ? null : realpathSync(top);
+  // Outside git, the walk stops below the home directory: notes there
+  // are no part of this bundle.
+  const topReal =
+    top === undefined || top === "" ? homeBoundary(real) : realpathSync(top);
   for (let up = dirname(real); ; up = dirname(up)) {
     const rel = topReal === null ? "" : relative(topReal, up);
     if (rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
@@ -132,6 +177,14 @@ export async function runMigrate({
     if (up !== null) {
       throw new UsageError(
         `'${shown}' is inside the bundle at ${up}; give the bundle's root`,
+      );
+    }
+    // A directory around a bundle, such as the project's root, would get
+    // adaptrace.yml in place of the bundle.
+    const below = existsSync(given) ? bundleBelow(given) : null;
+    if (below !== null) {
+      throw new UsageError(
+        `'${shown}' holds the bundle at ${below}; give the bundle's root`,
       );
     }
   }

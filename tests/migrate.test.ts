@@ -1062,3 +1062,28 @@ test("a file written again after its deletion, not committed, is not dated by an
     await rm(r.dir, { recursive: true, force: true });
   }
 });
+
+test("migrate refuses the directory around a bundle, and --reviewed a review_requested that is a scalar", async () => {
+  const r = await repo();
+  try {
+    await r.write("index.md", '---\nokf_version: "0.2"\n---\n\n# B\n');
+    await r.write("req/a.md", DOC(`${GENERATED}review_requested: /req/a.md\n`));
+    r.commit();
+    const around = await cli(["migrate", r.dir]);
+    expect(around.code).toBe(2);
+    expect(around.out).toContain("holds the bundle");
+    const out = await cli([
+      "migrate",
+      "req/a.md",
+      "--bundle",
+      r.bundle,
+      "--reviewed",
+      "--by",
+      "human:x",
+    ]);
+    expect(out.code).toBe(2);
+    expect(out.out).toContain("not a list");
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
