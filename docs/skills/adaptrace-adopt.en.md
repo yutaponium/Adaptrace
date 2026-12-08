@@ -95,7 +95,7 @@ Rules shared by the Adaptrace skills.
 2. Ask whether to create a working branch. If the adoption goes into one PR, the team can review it more easily
 3. Check where the bundle is. The default is `.adaptrace/` at the root of the repository. If there is none, ask whether you may create it with `adaptrace init --title "<project name>"`. `init` creates only the skeleton of the bundle, so you may run it without waiting for step 5
 4. Check the current state. Both commands fail if there is no bundle, so run them after `init`
-   - `adaptrace validate --strict`: note the errors and warnings that exist before the adoption, so that you can later tell them apart from new ones. With warnings the exit code is 1, but carry on
+   - `adaptrace validate --strict`: note the errors and warnings that exist before the adoption, so that you can later tell them apart from new ones. If warnings make the exit code 1, carry on
    - `adaptrace list --format json --columns type,state,owner,depends_on,derived_from,satisfies`: the existing documents, types and dependencies. From here on, the documents listed here are called "existing documents". A new bundle has no existing documents
 5. Use the type names the bundle already uses. If the bundle was made from the PMBOK templates, use those type names
 6. Write the paths of documents passed to commands as paths inside the bundle (`requirements/mfa.md`). Paths outside the bundle are not accepted
