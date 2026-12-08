@@ -21,7 +21,7 @@ import { type FormIssue, formIssues } from "./conformance";
 import { backfillable, latestRecords, unhashedRequest } from "./drift";
 import { comments, parseDocument, safeEdit } from "./frontmatter";
 import { dependencyTarget } from "./graph";
-import { textHashedStamp } from "./hash";
+import { recordHash, textHashedStamp } from "./hash";
 import { git } from "./history";
 import { migrateDates } from "./migrate";
 import { planStamp } from "./stamp";
@@ -129,6 +129,9 @@ function hashDated(
   const parsed = parseDocument(text);
   if (!parsed.ok || parsed.frontmatter === null) return null;
   const fm = parsed.frontmatter;
+  // A hash written before, of whatever method, is never written over: it
+  // may be a later version's, or tell of a change after it.
+  if (recordHash(fm.generated).kind !== "none") return null;
   // A review request without a hash may be a rewrite nobody reviewed: a
   // hash of the content now would take it as recorded (ADR-070).
   if (unhashedRequest(fm)) return null;
@@ -197,6 +200,7 @@ export function planMigrate(
     );
   const readNow = (path: string) => changes.get(path)?.text ?? read(path);
   const named = options.named;
+  let hashStepFailed = false;
 
   if (options.reviewed) {
     if (named === undefined || named.length === 0) {
@@ -338,6 +342,7 @@ export function planMigrate(
         )
       ) {
         stepErrors.push(`no hash added: ${asMigrate(backfill.error)}`);
+        hashStepFailed = true;
       }
     } else {
       merge(changes, backfill.changes, "hash");
@@ -369,6 +374,14 @@ export function planMigrate(
     named === undefined ? undefined : [...new Set(named)],
   ).map((i) => {
     const note = noted.get(i.path);
+    // A hash step that did not run leaves nothing migrate can do now.
+    if (hashStepFailed && i.mechanical) {
+      return {
+        ...i,
+        ...(note === undefined ? {} : { note }),
+        mechanical: false,
+      };
+    }
     return note === undefined ? i : { ...i, note, mechanical: false };
   });
   return {

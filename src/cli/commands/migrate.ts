@@ -69,9 +69,10 @@ export async function runMigrate({
     throw new UsageError("--by must not be empty");
   }
   // A directory inside a bundle taken as the bundle would get its own
-  // adaptrace.yml, and its documents hashed with other paths: refused
-  // before anything is written, whichever way the bundle is given.
-  if (values.write) {
+  // adaptrace.yml, and its documents hashed with other paths: refused,
+  // whichever way the bundle is given, and in a dry run too, so the plan
+  // shown is one --write can apply.
+  {
     const given = resolve(asBundle ? dir : (bundleDir ?? DEFAULT_BUNDLE));
     for (let up = dirname(given); ; up = dirname(up)) {
       if (existsSync(join(up, CONFIG_FILE)) || okfRoot(up)) {

@@ -330,7 +330,7 @@ generated: { by: human:alice, at: 2026-12-01T10:00:00+09:00, sha256: { frontmatt
 - `adaptrace migrate <文書>... --by <actor>` は、`stamp --backfill <文書>...` と同じく、gitで確認できない文書にも、人の確認を根拠にハッシュを追加します（[ADR-079](../../.adaptrace/decisions/adr-079-backfill-named-documents.md)）。日時は書きません
 - `adaptrace migrate <文書>... --reviewed --by <actor>` は、人が文書の全体を見直したことを記録します。見直しの依頼（`review_requested`）をすべて削除し、今の内容を `verified` にハッシュ付きで記録します。`--meaning-changed` を付けると、`generated` に記録します。規則に合う文書と、`validate` のエラーがある文書は断ります。最新の記録が古い `timestamp` だけの文書も断ります。先に `generated` を手で書きます。依存先の文書がないだけの文書は断りません。規則に合う文書の見直しは、`review` で記録します。削除した依頼の依存先は、`--ack` に含めたものとして扱います。それ以外の、文書より新しい依存先は、`stamp --verified` と同じく `--ack` が要ります
 - `adaptrace.yml` の `format` がこのバージョンより新しいときと、`adaptrace.yml` を読めないときは、使い方の誤り（終了コード2）にします
-- バンドルの中のディレクトリを指定して `--write` を付けると、使い方の誤りにします。上の階層のどれかに `adaptrace.yml` があるか、`okf_version` を書いた `index.md` があるときです。位置引数でも `--bundle` でも同じです。そのディレクトリに `adaptrace.yml` を作らないためです
+- バンドルの中のディレクトリを指定すると、`--write` の有無にかかわらず、使い方の誤りにします。上の階層のどれかに `adaptrace.yml` があるか、`okf_version` を書いた `index.md` があるときです。位置引数でも `--bundle` でも同じです。そのディレクトリに `adaptrace.yml` を作らないためです
 - gitのリポジトリの中で、まだコミットしていない文書にはハッシュを追加できません。これは処理を行えなかったことには当たらず、`adaptrace.yml` を作ります。その文書は、規則に合わない文書として示します。コミットしてから実行し直すか、`migrate <文書> --by` で追加してください
 - 日時かハッシュの処理を行えなかったときは、終了コードを1にします。移行が済んでいないことを、スクリプトで判定できるようにするためです。規則に合わない文書が残るだけのときは、0です
 - 既定では差分を示すだけです。`--write` を付けると、文書と `adaptrace.yml` を書き込みます。`--by` は `modified` の `by` で、既定は `adaptrace/<バージョン>` です。文書を指定するときは必須です

@@ -104,6 +104,7 @@ adaptrace init --title "Member Site"
 .adaptrace/
 ├── index.md                # Table of contents for the whole bundle
 ├── log.md                  # Change log (newest first)
+├── adaptrace.yml           # Data format version (do not delete)
 ├── requirements/index.md
 ├── decisions/index.md
 ├── tasks/index.md
@@ -111,6 +112,8 @@ adaptrace init --title "Member Site"
 ├── meetings/index.md
 └── communications/index.md
 ```
+
+`adaptrace.yml` tells which version of the rules the bundle follows. In a folder that has documents already, `init` does not create it. Run `adaptrace migrate` there instead.
 
 If your project manages documents according to PMBOK, you can copy [the PMBOK document templates](../../examples/pmbok/README.md) instead of running `init`.
 How to use the templates, and how PMBOK documents are divided, are in [Updating PMBOK documents for a change request](pmbok.en.md).

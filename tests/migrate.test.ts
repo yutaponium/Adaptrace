@@ -646,6 +646,7 @@ test("migrate --write refuses a bundle given inside another, at any depth", asyn
     await mkdir(join(dir, "requirements/sub"), { recursive: true });
     for (const args of [
       ["migrate", join(dir, "requirements/sub"), "--write"],
+      ["migrate", join(dir, "requirements/sub")],
       ["migrate", "--bundle", join(dir, "requirements"), "--write"],
     ]) {
       const out = await cli(args);
@@ -694,5 +695,22 @@ test("migrate --write runs in a bundle under a docs site with index.md and log.m
     expect(out.out).not.toContain("inside the bundle");
   } finally {
     await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("the whole-bundle migration never writes over a hash in a generated without at", async () => {
+  const r = await repo();
+  try {
+    await r.write(
+      "req/a.md",
+      DOC(
+        `generated: { by: human:x, sha256: { frontmatter: "v2:aa", body: "v2:bb" } }\n`,
+      ),
+    );
+    r.commit();
+    const out = await cli(["migrate", r.bundle]);
+    expect(out.out).not.toContain("req/a.md  dates from git, hash");
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
   }
 });

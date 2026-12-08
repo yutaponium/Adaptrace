@@ -102,6 +102,7 @@ adaptrace init --title "会員サイト"
 .adaptrace/
 ├── index.md                # 全体の目次
 ├── log.md                  # 変更の記録（新しい順）
+├── adaptrace.yml           # データ形式の版（削除しないでください）
 ├── requirements/index.md
 ├── decisions/index.md
 ├── tasks/index.md
@@ -109,6 +110,8 @@ adaptrace init --title "会員サイト"
 ├── meetings/index.md
 └── communications/index.md
 ```
+
+`adaptrace.yml` は、バンドルが従う規則の版を示すファイルです。すでに文書があるフォルダでは、`init` は `adaptrace.yml` を作りません。その場合は `adaptrace migrate` を実行してください。
 
 PMBOKに沿って文書を管理しているプロジェクトでは、`init` の代わりに、[PMBOKの文書のテンプレート](../../examples/pmbok/README.md) をコピーしても構いません。
 テンプレートの使い方と、PMBOKの文書の分け方は、[PMBOKの文書を変更要求に合わせて更新する](pmbok.md) にあります。

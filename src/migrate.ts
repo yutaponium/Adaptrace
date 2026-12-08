@@ -70,7 +70,8 @@ function lastChange(
   const r = fm.review_requested;
   for (const entry of [
     ...(Array.isArray(v) ? v : [v]),
-    ...(Array.isArray(r) ? r : []),
+    // A single request written by hand as a mapping is one entry.
+    ...(Array.isArray(r) ? r : [r]),
   ]) {
     if (entry === null || typeof entry !== "object") continue;
     const { by, at } = entry as Record<string, unknown>;
