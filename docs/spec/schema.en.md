@@ -256,7 +256,7 @@ A document whose latest record has a `sha256` is checked by the hash, without gi
 - When it matches neither, `stale-generated` is shown, with the side that changed (`frontmatter` or `body`), compared with the latest record or request that differs on the fewest sides. The advice follows the side. For a document checked with git (its latest record has no hash), it is to record it with `stamp`, as `review`, and `set` for a content key, need a hash in the record. Otherwise, for the frontmatter, undo the change and make it with `set`, `link` or `supersede`, or record it with `stamp`; for the body, record it with `review` or `stamp` ([ADR-078](../../.adaptrace/decisions/adr-078-frontmatter-by-tools.md))
 - When it matches neither and an entry of `review_requested` has no `sha256` that can be read (none, or an unknown method), the document is checked with git: it may be a rewrite by `supersede` from before hashes
 - When the person who reviewed the document removes the request's entry without writing `verified` or `generated`, the request's hash is gone, and the warning is shown
-- Do not update `generated` or `verified` by hand: record a review with `adaptrace review`, and other changes with `adaptrace stamp`. Changing only `at` leaves the old `sha256`, so the warning stays. When you write one by hand, remove the `sha256` of that entry. A record without it is checked with git during the migration
+- Do not update `generated` or `verified` by hand: record a review with `adaptrace review`, and other changes with `adaptrace stamp`. Changing only `at` leaves the old `sha256`, so the warning stays. If you still write one by hand, remove the `sha256` of that entry. A record without it is checked with git during the migration
 
 A document whose latest record has no `sha256` is checked with the git history during the migration, as follows. The git check is removed in v3.0.0 (ADR-075).
 
@@ -382,7 +382,7 @@ adaptrace link tasks/sender.md --remove depends_on=/decisions/adr-0001-sendgrid.
 - `--add <key>=<dependency>` adds and `--remove <key>=<dependency>` removes; both can be given more than once. The keys are `depends_on`, `derived_from`, `satisfies`, `blocks` and `changes`. `supersedes` is changed with `supersede`
 - A dependency is a path from the bundle root, with or without the leading `/`. An added dependency is written as a bundle absolute path starting with `/`. A single value is not made a list when it was a single value or the key is new
 - The body and the other keys are left as they are. `generated` is left too, and `modified` is updated, except that a `status: draft` document gets `generated` (below)
-- For each dependency added, an entry is added to `review_requested`: `by` is `adaptrace/link`, `because` the dependency added, and `sha256` the hash of the content after the rewrite. `stale` lists the request until `settle` removes its entry
+- For each dependency added, an entry is added to `review_requested`: `by` is `adaptrace/link`, `because` the dependency added, and `sha256` the hash of the content after the rewrite. `stale` lists the request until `review` removes its entry
   - A document whose latest record has no hash is a usage error too: the hash of the request would hide a change made before without a record. Run `stamp --backfill` first. A document it cannot write is recorded with `stamp`, with `--verified` when the content did not change
 - `--reviewed` is for when the user judges on the spot that the body still holds under the new dependencies. No request is written, and `verified` is added. Without `--add`, it is a usage error
 - When dependencies are only removed, no request is written, and `verified` is added: removing a dependency does not change the meaning
@@ -406,7 +406,7 @@ adaptrace link tasks/sender.md --remove depends_on=/decisions/adr-0001-sendgrid.
 
 ### Settling review requests (`adaptrace settle <document>`)
 
-Removes the entries of review requests and, in the same write, records the review ([ADR-067](../../.adaptrace/decisions/adr-067-review-request-removal.md), [ADR-072](../../.adaptrace/decisions/adr-072-link-and-settle.md)). As the removal and the record are one write, an entry is never removed alone. A review is recorded with `review` ("Recording a review" below, [ADR-077](../../.adaptrace/decisions/adr-077-review-command.md)); `settle` still works in v2.x, but is no longer recommended.
+Removes the entries of review requests and, in the same write, records the review ([ADR-067](../../.adaptrace/decisions/adr-067-review-request-removal.md), [ADR-072](../../.adaptrace/decisions/adr-072-link-and-settle.md)). As the removal and the record are one write, an entry is never removed alone. A review is recorded with `review` ("Recording a review" below, [ADR-077](../../.adaptrace/decisions/adr-077-review-command.md)); `settle` still works in v2.x. For a document `review` refuses, such as one with a request without a hash, the CLI messages point to `settle`.
 
 ```bash
 adaptrace settle tasks/sender.md --by human:sato                                       # settles every request: verified

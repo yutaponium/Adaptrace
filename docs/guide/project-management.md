@@ -81,6 +81,8 @@ Milestoneからタスクへ `depends_on` を張ると、タスクを更新する
 
 顧客から「SMSでもコードを受け取れるようにしてほしい」と言われたとします。Adaptraceが一番役に立つ場面です。
 
+この例の文書は、`generated` を手で書いています。手で書いた文書や、移した文書の記録には、内容のハッシュ（`sha256`）がありません。そのままでは、`link`、`review`、`set` が断ります。gitにコミットした後に、一度だけ `adaptrace stamp --backfill --write` を実行して、ハッシュを追加してください。
+
 ### 1. 変更要求を登録する
 
 バンドルに `change-requests/cr-001-sms.md` を新しく作成し、次のように書きます。
@@ -162,7 +164,7 @@ Direct (3)
 5 documents to review
 ```
 
-1つずつ開いて、修正が必要なら本文を修正し、`adaptrace review <文書> --meaning-changed --ack <依存先> --by human:<名前> --write` で記録します。`generated` が今の日時になります。`--ack` には、照らして見直した依存先を指定します。この例では `requirements/mfa.md` です。依存先より古い文書の記録では、`--ack` がないと断られます。
+1つずつ開いて、修正が必要なら本文を修正し、`adaptrace review <文書> --meaning-changed --ack <依存先> --by human:<名前> --write` で記録します。`generated` が今の日時になります。`--ack` には、その文書が直接依存していて、照らして見直した依存先を指定します。受け入れ基準なら `requirements/mfa.md`、E2Eテストのタスクなら `acceptance/mfa.md` です。依存先より古い文書の記録では、`--ack` がないと断られます。
 **見直した結果、変更が要らなかった場合は、`--meaning-changed` を付けずに実行します。`generated` は変えずに、`verified` に今の日時を記録します。** 言い回しだけを修正した場合も同じです。
 記録しないと、いつまでも `needs review` のまま残ります。
 `verified` で記録すると、その文書に依存する文書は見直しの対象になりません。内容が変わっていないからです。

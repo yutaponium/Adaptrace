@@ -263,7 +263,7 @@ gitのコミットの日時は使いません。コミットするまで決ま�
 - どちらとも違えば、`stale-generated` を示します。警告には、変わった側（`frontmatter` か `body`）を示します。最新の記録と依頼のうち、変わった側が最も少ないものと比べます。案内も変わった側で分けます。最新の記録にハッシュがなく、gitで調べた文書では、`stamp` で記録するよう示します。`review` と、`set` で内容のキーを変える操作は、記録のハッシュがないと使えないためです。ハッシュのある文書で、フロントマターなら、変更を元に戻して `set`、`link`、`supersede` のどれかで変えるか、`stamp` で記録するよう示します。本文なら、`review` か `stamp` で記録するよう示します（[ADR-078](../../.adaptrace/decisions/adr-078-frontmatter-by-tools.md)）
 - ハッシュを読めない依頼の項目（`sha256` がない、または知らない方式）があり、どちらとも違うときは、gitで調べます。ハッシュを記録する前の `supersede` の書き換えかもしれないためです
 - 見直した人が依頼の項目を削除したのに、`verified` も `generated` も書かなければ、依頼のハッシュが使えなくなり、警告します
-- `generated` や `verified` は手で書き換えず、見直しの記録には `adaptrace review` を、それ以外の記録には `adaptrace stamp` を使ってください。`at` だけを書き換えると、古い `sha256` が残るので、警告は消えません。手で書くときは、その項目の `sha256` を削除します。削除した記録は、移行の期間はgitで調べます
+- `generated` や `verified` は手で書き換えず、見直しの記録には `adaptrace review` を、それ以外の記録には `adaptrace stamp` を使ってください。`at` だけを書き換えると、古い `sha256` が残るので、警告は消えません。やむを得ず手で書いた場合は、その項目の `sha256` を削除します。削除した記録は、移行の期間はgitで調べます
 
 最新の記録に `sha256` がない文書は、移行の期間は、次のとおりgitの履歴で調べます。gitの検査は、v3.0.0で削除します（ADR-075）。
 
@@ -389,7 +389,7 @@ adaptrace link tasks/sender.md --remove depends_on=/decisions/adr-0001-sendgrid.
 - `--add <キー>=<依存先>` で追加し、`--remove <キー>=<依存先>` で外します。どちらも繰り返し指定できます。キーは `depends_on`、`derived_from`、`satisfies`、`blocks`、`changes` です。`supersedes` は `supersede` で変えます
 - 依存先は、バンドルのルートからのパスです。`/` で始めても、始めなくてもかまいません。追加した依存先は、`/` で始まるバンドル絶対パスで書きます。元の値が1つの値か、キーが新しければ、1つだけの値はリストにしません
 - 本文とほかのキーは変えません。`generated` も変えず、`modified` を更新します。ただし、`status: draft` の文書では `generated` を書きます（下記）
-- 依存先を追加すると、追加した依存先ごとに `review_requested` に項目を追加します。`by` は `adaptrace/link`、`because` は追加した依存先、`sha256` は書き換えた後の内容のハッシュです。依頼は、`settle` で項目を削除するまで、`stale` に示されます
+- 依存先を追加すると、追加した依存先ごとに `review_requested` に項目を追加します。`by` は `adaptrace/link`、`because` は追加した依存先、`sha256` は書き換えた後の内容のハッシュです。依頼は、`review` で項目を削除するまで、`stale` に示されます
   - 最新の記録にハッシュがない文書でも、使い方の誤りにします。依頼のハッシュが、それまでの記録のない変更を隠すためです。先に `stamp --backfill` を実行してください。それで書けない文書は、`stamp` で記録します。内容を変えていなければ `--verified` を付けます
 - `--reviewed` は、新しい依存先の下でも本文が成り立つと、利用者がその場で判断したときに付けます。依頼を書かず、`verified` を追加します。`--add` がなければ、使い方の誤りです
 - 依存関係を外すだけのときは、依頼を書かず、`verified` を追加します。依存関係を外しても、意味は変わらないためです
@@ -413,7 +413,7 @@ adaptrace link tasks/sender.md --remove depends_on=/decisions/adr-0001-sendgrid.
 
 ### 見直しの依頼を済ませる（`adaptrace settle <文書>`）
 
-見直しの依頼の項目を削除し、同じ書き込みで見直しを記録します（[ADR-067](../../.adaptrace/decisions/adr-067-review-request-removal.md)、[ADR-072](../../.adaptrace/decisions/adr-072-link-and-settle.md)）。項目の削除と記録を1回で行うので、項目だけが消えることはありません。見直しの記録には `review` を使います（下の「見直しの記録」、[ADR-077](../../.adaptrace/decisions/adr-077-review-command.md)）。`settle` はv2.xでは動きますが、案内しません。
+見直しの依頼の項目を削除し、同じ書き込みで見直しを記録します（[ADR-067](../../.adaptrace/decisions/adr-067-review-request-removal.md)、[ADR-072](../../.adaptrace/decisions/adr-072-link-and-settle.md)）。項目の削除と記録を1回で行うので、項目だけが消えることはありません。見直しの記録には `review` を使います（下の「見直しの記録」、[ADR-077](../../.adaptrace/decisions/adr-077-review-command.md)）。`settle` はv2.xでも動きます。ハッシュのない依頼がある文書など、`review` が断る文書では、CLIのメッセージが `settle` を案内します。
 
 ```bash
 adaptrace settle tasks/sender.md --by human:sato                                       # すべての依頼を済ませる：verified

@@ -149,7 +149,7 @@ schedule/schedule-baseline.md  updated 2026-10-07T10:00:00+09:00 (generated.at)
   no sha256 recorded for its file ../../pm/schedule.mpp (now 3f2a…c91e)
 ```
 
-代わりの文書とファイルを見直したら、`adaptrace review <文書> --files --by human:<名前> --write` で記録します。`--files` を付けると、ファイルの今のSHA-256を `resource_sha256` に記録します。値は手で書かないでください。
+代わりの文書とファイルを見直したら、`adaptrace review <文書> --files --by human:<名前> --write` で記録します。`--files` を付けると、ファイルの今のSHA-256を `resource_sha256` に記録します。値は手で書かないでください。代わりの文書が依存先より古いときは、照らして見直した依存先を `--ack <依存先>` で示します。ないと、`review` が断ります。
 
 ```yaml
 resource: ../../pm/schedule.mpp

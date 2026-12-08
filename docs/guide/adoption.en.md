@@ -356,6 +356,8 @@ After adoption, use Adaptrace in these situations.
 | When you check how far the review for a change request has gone | `progress` | [5. Check that nothing is missed](pmbok.en.md#5-check-that-nothing-is-missed) in the PMBOK guide |
 | Before a regular meeting | `stale`, `board`, `list` | [Regular status checks](project-management.en.md#regular-status-checks) in the project management guide |
 
+Documents written by hand or moved in have no content hash (`sha256`) in their records, and `link`, `review` and `set` refuse them as they are. After committing them to git, run `adaptrace stamp --backfill --write` once to add the hashes.
+
 When you update a document, record the change with a command. Change only the body by hand; do not write the frontmatter by hand (ADR-078). Run without `--write`, each command only shows the change.
 
 - When the content changes, `generated` becomes the current date and time. Documents that depend on it become review targets. The content is the body, `title`, the dependency keys and `sources` (ADR-063)

@@ -83,6 +83,8 @@ Link in the body to documents you only want people to read as related material. 
 
 Suppose a customer says, "We want to receive codes by SMS as well." This is where Adaptrace helps most.
 
+The documents in this example have `generated` written by hand. Documents written by hand or moved in have no content hash (`sha256`) in their records, and `link`, `review` and `set` refuse them as they are. After committing them to git, run `adaptrace stamp --backfill --write` once to add the hashes.
+
 ### 1. Register the change request
 
 Create a new file `change-requests/cr-001-sms.md` in the bundle and write the following.
@@ -164,7 +166,7 @@ Direct (3)
 5 documents to review
 ```
 
-Open each one. If it needs a change, change the body and record it with `adaptrace review <document> --meaning-changed --ack <dependency> --by human:<name> --write`. `generated` becomes the current date and time. In `--ack`, name the dependency you reviewed the document against; in this example, `requirements/mfa.md`. For a document older than its dependency, the record is refused without `--ack`.
+Open each one. If it needs a change, change the body and record it with `adaptrace review <document> --meaning-changed --ack <dependency> --by human:<name> --write`. `generated` becomes the current date and time. In `--ack`, name the direct dependency you reviewed the document against: `requirements/mfa.md` for the acceptance criteria, and `acceptance/mfa.md` for the E2E test task. For a document older than its dependency, the record is refused without `--ack`.
 **If the review finds that no change is needed, run it without `--meaning-changed`. It leaves `generated` as it is and records the current date and time in `verified`.** The same goes when you only fixed the wording.
 Without this record, the document stays `needs review` forever.
 When you record the review with `verified`, the documents that depend on it are not marked for review, because its content has not changed.

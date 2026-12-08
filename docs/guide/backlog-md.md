@@ -337,7 +337,7 @@ adaptrace board --format markdown
 ## つまずきやすい点
 
 - **`sync --write` は、決まった人が実行します。** 複数の人が別々のブランチで書き出すと、新しいタスクに同じIDが振られることがあります。PMなど、1人が実行してください
-- **題、本文、依存関係を取り込むと、`generated` が更新されます。** Backlog.mdから取り込んだタスクは、`generated.by` が `adaptrace/<バージョン>` のような値に、`generated.at` が取り込んだ日時になります。そのため、そのタスクに `depends_on` している後続のタスクが、`stale` に「依存先より古い」と表示されます。後続のタスクを見直して変更が要らなければ、`adaptrace review <後続のタスク> --ack <取り込んだタスク> --by human:<名前> --write` で記録すると、表示が消えます。`generated` は変えずに、`verified` を書きます。進み具合（`status`）やラベルだけの変更では、`generated` は変わらず、`modified` だけが変わります（ADR-063）
+- **題、本文、依存関係を取り込むと、`generated` が更新されます。** Backlog.mdから取り込んだタスクは、`generated.by` が `adaptrace/<バージョン>` のような値に、`generated.at` が取り込んだ日時になります。そのため、そのタスクに `depends_on` している後続のタスクが、`stale` に「依存先より古い」と表示されます。後続のタスクを見直して変更が要らなければ、`adaptrace review <後続のタスク> --ack <取り込んだタスク> --by human:<名前> --write` で記録すると、表示が消えます。`generated` は変えずに、`verified` を書きます。後続のタスクの記録にハッシュがなければ、先に `adaptrace stamp --backfill --write` を実行します。進み具合（`status`）やラベルだけの変更では、`generated` は変わらず、`modified` だけが変わります（ADR-063）
 - **削除は伝わりません。** Backlog.mdでタスクのファイルを削除すると、`sync` は `MISSING in Backlog.md` と知らせます。Adaptrace側の文書は削除しません。不要になったら、Adaptraceの文書も手で削除するか、`adaptrace set <文書> --set status=deprecated --by human:<名前> --write` で `status: deprecated` にします
 - **下書きとアーカイブは変換しません。** 対象は `backlog/tasks/` と `backlog/completed/` のタスクです。`backlog/drafts/` と `backlog/archive/` のタスクは変換しません。ただし、そのIDは新しいタスクに使いません
 - **アーカイブしたタスクは、`ARCHIVED in Backlog.md` と表示されます。** Adaptrace側の文書は変えません。問題ではないので、終了コードは0のままです。Adaptraceの文書は、経緯としてそのまま残せます

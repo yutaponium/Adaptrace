@@ -151,7 +151,7 @@ schedule/schedule-baseline.md  updated 2026-10-07T10:00:00+09:00 (generated.at)
   no sha256 recorded for its file ../../pm/schedule.mpp (now 3f2a…c91e)
 ```
 
-When you have reviewed the stand-in document and the file, record it with `adaptrace review <document> --files --by human:<name> --write`. With `--files`, it records the current SHA-256 of the file in `resource_sha256`. Do not write the value by hand.
+When you have reviewed the stand-in document and the file, record it with `adaptrace review <document> --files --by human:<name> --write`. With `--files`, it records the current SHA-256 of the file in `resource_sha256`. Do not write the value by hand. When the stand-in document is older than its dependencies, name each one you reviewed it against with `--ack <dependency>`; without it, `review` refuses.
 
 ```yaml
 resource: ../../pm/schedule.mpp

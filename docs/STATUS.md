@@ -83,7 +83,7 @@
 - [x] ADR-077の実装。見直しの記録を `adaptrace review` と `propose_review` にまとめる。記録の方法は、文書の状態からコマンドが決める
   - 済：CLIの `review` とMCPの `propose_review`、仕様、CHANGELOG（2026-12-08）
   - 済：ツールの説明文、`assess_context` の指示、CLIのメッセージ（`link`、`supersede`）で、`review` を案内するようにした（2026-12-08）。ハッシュのない依頼についてのメッセージは、`review` が断るので、今までどおり `settle` を案内する
-  - 済：仕様（`docs/spec/schema.md` と英語版）で、見直しの記録の案内を `review` と `propose_review` に変えた（2026-12-08）。`settle`、`stamp --verified`、`propose_update` の `review: true` の動作の説明は、v2.xで動くので残した
+  - 済：仕様（`docs/spec/schema.md` と英語版）で、見直しの記録の案内を `review` と `propose_review` に変えた（2026-12-08）。v2.xで動く `settle`、`stamp --verified` と、`propose_update` の `review: true` は、動作の説明を残した
   - 済：skillの共通の書き方、手順、参考訳で、見直しの記録に `review` を案内するようにした（2026-12-08）。`--changed` の案内との食い違いもなくなった
   - 済：次の場合も `review` で記録できるようにした。`resource` と `sources` のファイルの見直し（これまでは `propose_update` の `review: true` だけだった）。存在しない依存先と見直しの依頼がある文書で、言い回しだけを修正した場合（これまでは手段がなかった）。ただし、記録にハッシュがない文書は除く
   - 済：記録にハッシュがない文書は、`review` では記録せず、先に `stamp --backfill` か `stamp` を求めるようにした。`stamp` は、依存先の文書が存在しない文書にも書くようにした（メンテナー承認）
