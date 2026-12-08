@@ -24,7 +24,7 @@ They are all in the Adaptrace repository; "Shared conventions" below says where 
 - Commit and push only when the user asks
 - In steps 1 to 4, only make a plan. Do not change files (except `init` in step 0). Do all writing together in step 5
 - When you ask the user something, use a tool that asks with choices (AskUserQuestion) if one is available. Otherwise, show numbered choices in text and wait for the answer
-- If the user leaves a decision to you ("whatever you recommend"), show the recommended value and the reason in the diff, and get approval. What may be left to you is a choice (the type, the dependency key, whether to remove lines from the body, the vocabulary of values used for `state`). Facts are not written by guessing even when left to you. Facts are `owner`, `participants`, whether there is a basis, and the state of the document (such as whether it is finished). If they are not known, leave them out and report them as what the user decides later. Dates and times taken from the Git history or the date of the minutes, and a `by` made from the Git author by the rules of step 2, are not guesses, so write them
+- If the user leaves a decision to you ("whatever you recommend"), show the recommended value and the reason in the diff, and get approval. What may be left to you is a choice: the type, the dependency key, whether to remove lines from the body, and the vocabulary of values used for `state`. Facts are not written by guessing even when left to you. Facts are `owner`, `participants`, whether there is a basis, and the state of the document (such as whether it is finished). If they are not known, leave them out and report them as what the user decides later. Dates and times taken from the Git history or the date of the minutes, and a `by` proposed from the Git author by the rules of step 2 and confirmed, are not guesses, so write them. When step 2 says to ask, such as for a shared account, ask even when the decision is left to you
 - If a value changes after approval, at the user's request or by the rule above, show the changed parts and get approval again
 
 ## How to write paths
@@ -95,7 +95,7 @@ Rules shared by the Adaptrace skills.
 2. Ask whether to create a working branch. If the adoption goes into one PR, the team can review it more easily
 3. Check where the bundle is. The default is `.adaptrace/` at the root of the repository. If there is none, ask whether you may create it with `adaptrace init --title "<project name>"`. `init` creates only the skeleton of the bundle, so you may run it without waiting for step 5
 4. Check the current state. Both commands fail if there is no bundle, so run them after `init`
-   - `adaptrace validate --strict`: note the errors and warnings that exist before the adoption, so that you can later tell them apart from new ones
+   - `adaptrace validate --strict`: note the errors and warnings that exist before the adoption, so that you can later tell them apart from new ones. With warnings the exit code is 1, but carry on
    - `adaptrace list --format json --columns type,state,owner,depends_on,derived_from,satisfies`: the existing documents, types and dependencies. From here on, the documents listed here are called "existing documents". A new bundle has no existing documents
 5. Use the type names the bundle already uses. If the bundle was made from the PMBOK templates, use those type names
 6. Write the paths of documents passed to commands as paths inside the bundle (`requirements/mfa.md`). Paths outside the bundle are not accepted
@@ -137,12 +137,13 @@ Create the following frontmatter for each document.
 type: Requirement                 # Type. Use the names the bundle uses
 title: Add MFA to login           # From the heading or content of the body
 owner: sato                       # Only when the document says so. Otherwise ask
+derived_from: null                # Basis. Example when the user confirmed there is none
 created: { by: human:tanaka, at: 2026-09-01T10:00:00+09:00 }
 modified: { by: human:sato, at: 2026-11-10T10:00:00+09:00 }
 generated: { by: human:sato, at: 2026-11-10T10:00:00+09:00 }
 ```
 
-- For `type`, list candidates from the body and let the user choose. The type names used for PMBOK (`Schedule Baseline`, `Cost Baseline`, `WBS` and so on) are in the table in "Choose the types" of Adaptrace's guide `docs/guide/pmbok.md`. The `type` of the documents in the template `examples/pmbok/standard/` is also a model. If neither can be read, do not guess the type name; ask the user. The template is in `examples/pmbok/standard/` of the Adaptrace repository (find it as for the specification in "Shared conventions"; on GitHub, `https://github.com/yutaponium/Adaptrace/tree/v<version>/examples`). If it cannot be read, ask the user for the directory and file names too
+- For `type`, list candidates from the body and let the user choose. The type names used for PMBOK (`Schedule Baseline`, `Cost Baseline`, `WBS` and so on) are in the table in "Choose the types" of Adaptrace's guide `docs/guide/pmbok.md`. The `type` of the documents in the template `examples/pmbok/standard/` is also a model. If neither can be read, do not guess the type name; ask the user. The template is in `examples/pmbok/standard/` of the Adaptrace repository. Find it as for the specification in "Shared conventions". On GitHub it is at `https://github.com/yutaponium/Adaptrace/tree/v<version>/examples`. If it cannot be read, ask the user for the directory and file names too
 - For `title`, use the heading of the original document as is. If the original document has an ID (REQ-1, ADR-0001 and so on), keep it in `title` too
 - Write `state` (progress) for the types whose recommended keys include `state`: Task, Risk, Decision and Change Request. If the original document does not give it, ask for the value
   - For a Decision, write the state of the decision (`proposed`, `accepted` and so on). If the original document gives it (such as the "Status" field of an ADR), copy that value
@@ -205,6 +206,8 @@ generated: { by: human:sato, at: 2026-11-10T10:00:00+09:00 }
 type: Requirement
 title: Member site requirements specification
 resource: ../../docs/requirements.md
+sources:
+  - title: Customer RFP            # Basis. Example of material outside the bundle
 resource_sha256: 3b1c2559… (the 64 hex digits that `stale` reported)
 created: { by: claude-code/claude-opus-5-5, at: 2026-11-25T10:00:00+09:00 }
 modified: { by: claude-code/claude-opus-5-5, at: 2026-11-25T10:00:00+09:00 }

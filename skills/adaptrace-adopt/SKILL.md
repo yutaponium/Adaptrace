@@ -19,7 +19,7 @@ description: 既存のリポジトリのファイルをAdaptraceのバンドル�
 - コミットとpushは、利用者に頼まれたときだけ行う
 - 手順1から4では、計画を立てるだけで、ファイルを変えない（手順0の `init` を除く）。書き込みは、手順5でまとめて行う
 - 利用者に尋ねるときは、選択肢で尋ねるツール（AskUserQuestion）があれば使う。なければ、番号付きの選択肢を文章で示して、返事を待つ
-- 利用者が「おすすめで」と判断を任せたら、おすすめの値とその理由を差分の中で示し、承認を得る。任されてよいのは、選び方の判断である（型、依存関係のキー、本文から行を消すか、`state` に使う値の語彙）。事実は、任されても推測で書かない。事実とは、`owner`、`participants`、根拠の有無、文書の状態（終わったかなど）である。分からなければ書かずに、利用者が後で決めることとして報告する。gitの履歴や議事録の日付から得た日時と、手順2の決まりでgitの作者から作った `by` は、推測に当たらないので書く
+- 利用者が「おすすめで」と判断を任せたら、おすすめの値とその理由を差分の中で示し、承認を得る。任されてよいのは、選び方の判断である。型、依存関係のキー、本文から行を消すか、`state` に使う値の語彙が当たる。事実は、任されても推測で書かない。事実とは、`owner`、`participants`、根拠の有無、文書の状態（終わったかなど）である。分からなければ書かずに、利用者が後で決めることとして報告する。gitの履歴や議事録の日付から得た日時と、手順2の決まりでgitの作者から提案し、確認を得た `by` は、推測に当たらないので書く。作者名が共有のアカウントなどで、手順2が尋ねるとしている場合は、任されても尋ねる
 - 承認を得た後に、利用者の求めや上の決まりで値を変えたら、変えた箇所を示して承認を得直す
 
 ## パスの書き方
@@ -90,7 +90,7 @@ Adaptraceのskillに共通の決まり。
 2. 作業用のブランチを作るかを尋ねる。取り込みは1つのPRにまとめると、チームで確認しやすい
 3. バンドルの場所を確認する。既定は、リポジトリのルートの `.adaptrace/` 。なければ、`adaptrace init --title "<プロジェクト名>"` で作ってよいかを尋ねる。`init` はバンドルの土台だけを作るので、手順5を待たずに実行してよい
 4. 今の状態を調べる。バンドルがないと、どちらのコマンドもエラーになるので、`init` の後に実行する
-   - `adaptrace validate --strict`：取り込む前からあるエラーと警告を把握しておく。後で、増えたものと区別するため
+   - `adaptrace validate --strict`：取り込む前からあるエラーと警告を把握しておく。後で、増えたものと区別するため。警告があれば終了コードは1になるが、作業は続ける
    - `adaptrace list --format json --columns type,state,owner,depends_on,derived_from,satisfies`：既存の文書、型、依存関係。ここに出た文書を、以降「既存の文書」と呼ぶ。新しいバンドルでは、既存の文書はない
 5. 型の名前は、バンドルですでに使っている名前にそろえる。PMBOKのテンプレートから作ったバンドルなら、その型の名前を使う
 6. コマンドに渡す文書のパスは、バンドルの中のパス（`requirements/mfa.md`）で書く。バンドルの外のパスは受け付けない
@@ -132,12 +132,13 @@ Adaptraceのskillに共通の決まり。
 type: Requirement                 # 型。バンドルで使っている名前にそろえる
 title: ログインにMFAを入れる       # 本文の見出しや内容から
 owner: sato                       # 文書に書いてあるときだけ。なければ尋ねる
+derived_from: null                # 根拠。根拠がないと利用者が確認したときの例
 created: { by: human:tanaka, at: 2026-09-01T10:00:00+09:00 }
 modified: { by: human:sato, at: 2026-11-10T10:00:00+09:00 }
 generated: { by: human:sato, at: 2026-11-10T10:00:00+09:00 }
 ```
 
-- `type` は、本文から候補を挙げて、利用者に選んでもらう。PMBOKで使う型の名前（`Schedule Baseline`、`Cost Baseline`、`WBS` など）は、Adaptraceのガイド `docs/guide/pmbok.md` にある、「型を決める」の表に載っている。テンプレート `examples/pmbok/standard/` の文書の `type` も手本になる。どちらも読めなければ、型の名前を推測せず、利用者に尋ねる。テンプレートは、Adaptraceのリポジトリの `examples/pmbok/standard/` にある（探し方は「共通の書き方」の仕様と同じ。GitHubでは `https://github.com/yutaponium/Adaptrace/tree/v<版>/examples`）。読めなければ、ディレクトリ名とファイル名も利用者に尋ねる
+- `type` は、本文から候補を挙げて、利用者に選んでもらう。PMBOKで使う型の名前（`Schedule Baseline`、`Cost Baseline`、`WBS` など）は、Adaptraceのガイド `docs/guide/pmbok.md` にある、「型を決める」の表に載っている。テンプレート `examples/pmbok/standard/` の文書の `type` も手本になる。どちらも読めなければ、型の名前を推測せず、利用者に尋ねる。テンプレートは、Adaptraceのリポジトリの `examples/pmbok/standard/` にある。探し方は、「共通の書き方」にある仕様の探し方と同じである。GitHubでは `https://github.com/yutaponium/Adaptrace/tree/v<版>/examples` にある。読めなければ、ディレクトリ名とファイル名も利用者に尋ねる
 - `title` は、元の文書の見出しをそのまま使う。元の文書にID（REQ-1、ADR-0001など）があれば、`title` にも残す
 - `state`（進み具合）は、推奨キーに `state` がある型に書く。Task、Risk、Decision、Change Requestである。元の文書に書いてなければ、値を尋ねる
   - Decisionには、判断の状態（`proposed`、`accepted` など）を書く。元の文書（ADRの「ステータス」の欄など）にあれば、その値を写す
@@ -200,6 +201,8 @@ generated: { by: human:sato, at: 2026-11-10T10:00:00+09:00 }
 type: Requirement
 title: 会員サイトの要件定義書
 resource: ../../docs/requirements.md
+sources:
+  - title: 顧客のRFP                # 根拠。バンドルの外の資料の例
 resource_sha256: 3b1c2559…（`stale` が示した64桁）
 created: { by: claude-code/claude-opus-5-5, at: 2026-11-25T10:00:00+09:00 }
 modified: { by: claude-code/claude-opus-5-5, at: 2026-11-25T10:00:00+09:00 }

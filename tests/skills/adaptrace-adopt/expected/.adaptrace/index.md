@@ -9,4 +9,4 @@ okf_version: "0.2"
 * [Tasks](tasks/index.md)
 * [Risks](risks/index.md)
 * [Meetings](meetings/index.md)
-* [Schedule Baseline](schedule-baseline/index.md)
+* [Schedule](schedule/index.md)
