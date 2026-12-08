@@ -87,7 +87,7 @@ Adaptraceのバンドルは、[OKF 0.2](https://github.com/GoogleCloudPlatform/k
 
 `--strict` を付けると、型の推奨キーの不足も `missing-recommended` の警告として示し、警告が1件でもあれば終了コードを1にします。ただし、次の警告は終了コードを変えません。
 
-- `unknown-hash-method`：新しいバージョンが書いた記録で、このバージョンでは修正できないからです
+- `unknown-hash-method`：新しいバージョンが書いた記録で、このバージョンでは修正できないからです。ただし、その記録のほかに調べる手段がない文書は、`missing-content-hash` で失敗します。調べていない文書を、CIで見落とさないためです
 - `log.md` の `broken-link`：どの階層の `log.md` でも除きます。記録である `log.md` の古い項目が、後で削除した文書を指すことがあるからです（[ADR-057](../../.adaptrace/decisions/adr-057-validate-strict.md)）
 - `occurred_at` の `missing-recommended`：会議ややり取りの時刻が分からないことがあり、推測した時刻を書くよりよいからです（[ADR-059](../../.adaptrace/decisions/adr-059-occurred-at-warning.md)）
 - 日付だけの `occurred_at` の `invalid-datetime`：同じ理由です。時刻が分からなければ、日付だけを残してよいとしているからです（[ADR-052](../../.adaptrace/decisions/adr-052-meeting-keys.md)、[ADR-062](../../.adaptrace/decisions/adr-062-occurred-at-date-only.md)）
@@ -329,7 +329,7 @@ adaptrace stamp --backfill [bundle]                                   # 移行�
   - 最新の記録が古い `timestamp` の文書には書きません。`stamp` で記録してください
   - gitで確認できない文書には書きません。まだコミットしていない文書と、読んだコミット（最大50件）の中に記録が見つからない文書です
   - 書き直すとフロントマターのコメントが消える文書には書きません。手で修正してください
-  - `sha256` のない見直しの依頼がある文書には書きません。ハッシュを記録する前の `supersede` の書き換えを、記録済みとして扱ってしまうためです。見直してから、`settle` で依頼を済ませてください。依頼の削除と記録を1回で行います。`status: draft` の文書は `settle` で済ませられないので、依頼の項目を削除して `stamp` で記録します
+  - `sha256` のない見直しの依頼がある文書には書きません。ハッシュを記録する前の `supersede` の書き換えを、記録済みとして扱ってしまうためです。見直してから、`settle` で依頼を済ませてください。依頼の削除と記録を1回で行います。意味が変わっていなければ、先に `stamp --verified` で記録してから `settle` を実行します。`status: draft` の文書は `settle` で済ませられないので、依頼の項目を削除して `stamp` で記録します
   - `--at` が文書の `modified` より前なら、`modified` は変えません
   - gitのリポジトリでないとき、コミットがないとき、浅いcloneやgitが履歴を読めなかったときは、実行しません
 - 既定では差分を示すだけです。`--write` を付けると書き込みます。変更によってバンドルに `validate` のエラーが出るなら、書き込みません
@@ -394,7 +394,7 @@ adaptrace link tasks/sender.md --remove depends_on=/decisions/adr-0001-sendgrid.
   - `status: deprecated` の文書
   - 変更の後も、その文書に `validate` のエラーが残る。変更で解消するエラーは除きます。存在しない依存先を外す変更は受け付けます。循環依存を作る変更は断ります
   - 最新の記録の後に、記録なしで内容が変わっている文書（`stale-generated`）。先に `stamp` で記録してください。`status: draft` の文書は除きます
-  - `verified` を書くとき（`--reviewed` と、依存関係を外すだけのとき）に、最新の記録にハッシュがない文書。記録のない変更があるかを判定できず、新しい記録がそれを記録済みとして扱ってしまうためです。先に `stamp --backfill` か `stamp` でハッシュを書いてください。ハッシュのない見直しの依頼がある文書は、上の項目のとおり、`settle` で済ませます。`status: draft` の文書は除きます。v2.xまでは、gitで調べていました
+  - `verified` を書くとき（`--reviewed` と、依存関係を外すだけのとき）に、最新の記録にハッシュがない文書。記録のない変更があるかを判定できず、新しい記録がそれを記録済みとして扱ってしまうためです。先に `stamp --backfill` か `stamp` でハッシュを書いてください。ハッシュのない見直しの依頼がある文書は、次の項目のとおり、`settle` で済ませます。`status: draft` の文書は除きます。v2.xまでは、gitで調べていました
   - ハッシュのない見直しの依頼がある文書。外す依頼も含みます。その依頼の横で何が変わったかを、ハッシュで判定できないためです。先に、文書全体を見直してから `settle` ですべての依頼を済ませてください。`stale` が読めない依頼と、正しくない `sha256` を持つ依頼は、先に手で修正します。後の版で導入された方式による `sha256` を持つ依頼は、`settle` で済ませます。ハッシュのない依頼と、記録のない変更が両方ある文書でも、先にこの案内をします。意味が変わったなら、`settle --changed` で両方を1回で記録できるためです。言い回しだけの修正なら、先に `stamp --verified` で記録してから `settle` を実行します。`status: draft` の文書は除きます
   - 追加する依存先がない、`status: deprecated` である、文書自身である、すでにある
   - 外す依存先がキーにない。同じ依存先が1つのキーに2回書かれていれば、どちらも外します
@@ -407,7 +407,7 @@ adaptrace link tasks/sender.md --remove depends_on=/decisions/adr-0001-sendgrid.
 
 ### 見直しの依頼を済ませる（`adaptrace settle <文書>`）
 
-見直しの依頼の項目を削除し、同じ書き込みで見直しを記録します（[ADR-067](../../.adaptrace/decisions/adr-067-review-request-removal.md)、[ADR-072](../../.adaptrace/decisions/adr-072-link-and-settle.md)）。項目の削除と記録を1回で行うので、項目だけが消えることはありません。見直しの記録には `review` を使います（下の「見直しの記録」、[ADR-077](../../.adaptrace/decisions/adr-077-review-command.md)）。`settle` はv2.xでも動きます。ハッシュのない依頼がある文書など、`review` が断る文書では、CLIのメッセージが `settle` を案内します。
+見直しの依頼の項目を削除し、同じ書き込みで見直しを記録します（[ADR-067](../../.adaptrace/decisions/adr-067-review-request-removal.md)、[ADR-072](../../.adaptrace/decisions/adr-072-link-and-settle.md)）。項目の削除と記録を1回で行うので、項目だけが消えることはありません。見直しの記録には `review` を使います（下の「見直しの記録」、[ADR-077](../../.adaptrace/decisions/adr-077-review-command.md)）。`settle` はv2.xでも動きます。ハッシュのない依頼がある文書など、`review` が断る文書では、CLIのメッセージが `settle` を案内します。意味が変わっていなければ、先に `stamp --verified` で記録します（下の「使い方の誤り」）。
 
 ```bash
 adaptrace settle tasks/sender.md --by human:sato                                       # すべての依頼を済ませる：verified
@@ -425,7 +425,7 @@ adaptrace settle tasks/sender.md --changed --by human:sato                      
   - 削除する項目に、`stale` が読めない項目がある（`by` がない、`at` にUTCオフセットがないなど）。依頼として示されていないので、黙って消さないためです。先に手で修正します
   - `--changed` がなく、依頼の後に内容が変わっている文書（`stale-generated`）。見直しで本文の意味が変わったなら、`--changed` を付けます。言い回しだけなら、先に `stamp --verified` で記録します
   - `--changed` がなく、ハッシュで記録のない変更を判定できない文書。最新の記録か見直しの依頼にハッシュがなく、内容がハッシュのある記録と一致しない場合です。`review` と同じく、断ります。言い回しの修正なら、先に `stamp --verified` で記録してから `settle` を実行します。最新の記録にハッシュがないだけなら、`stamp --backfill` も使えます。見直しで本文の意味が変わったなら、`--changed` を付けます。v2.xまでは、gitで調べていました
-  - ハッシュのない依頼（読めるもの）がある文書で、`--because` で一部の依頼だけを済ませる場合。ハッシュのない依頼の横で何が変わったかは、ハッシュで判定できません。そのため、すべての依頼をまとめて済ませ、文書全体の見直しとして扱います。`--changed` を付けるかは、見直す人が判断します
+  - ハッシュのない依頼（読めるもの）がある文書で、`--because` で一部の依頼だけを済ませる場合。ハッシュのない依頼の横で何が変わったかは、ハッシュで判定できません。そのため、すべての依頼をまとめて済ませ、文書全体の見直しとして扱います。`--changed` を付けるかは、見直す人が判断します。付けない場合は、先に `stamp --verified` で記録します（上の項目）
   - `--changed` で、内容が最新の記録か、どれかの依頼のハッシュと同じ文書。依頼の後に何も変えていないためです
 - 既定では差分を示すだけです。`--write` を付けると書き込みます。`--at` の決まりは `stamp` と同じです
 - `--format json`：`path`、`record`、`settled`、`kept`、`written`、`diff`、`newIssues`、`errors`、`writeError` を返します。`settled` は削除した項目の `because`（ない項目は `null`）、`kept` は残した項目の数です
