@@ -32,7 +32,7 @@ const RECORD_KEYS: Record<string, string> = {
   created: "it is the creation record, which no change rewrites",
   generated: "use adaptrace stamp",
   verified: "use adaptrace stamp --verified or adaptrace review",
-  modified: "set writes it",
+  modified: "it is written with every change",
   timestamp: "use adaptrace stamp, which replaces it with generated",
   review_requested: "use adaptrace settle or adaptrace review",
   resource_sha256:
@@ -333,7 +333,9 @@ export function planSet(
     return {
       error: restored
         ? "the content goes back to what is recorded, so no generated is written: leave out --ack"
-        : "--ack is for a change of title, sources or the body, which writes generated",
+        : options.body === undefined
+          ? "--ack is for a change of title or sources, which writes generated"
+          : "--ack is for a change of title, sources or the body, which writes generated",
     };
   }
   const timed = recordStamp(path, fm, stamp, options.given);

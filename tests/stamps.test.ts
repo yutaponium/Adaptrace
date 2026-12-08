@@ -148,8 +148,15 @@ test("propose_update moves generated only when the content changes, and modified
       expect(r.text).toContain(says);
     }
     // The parameters removed in v3.0.0 are no longer read (ADR-076).
-    const review = await update({ path: "tasks/a.md", review: true });
-    expect(review.isError).toBe(true);
+    for (const removed of ["review", "resources"]) {
+      const r = await update({
+        path: "tasks/a.md",
+        set: { state: "done" },
+        [removed]: true,
+      });
+      expect(r.isError).toBe(true);
+      expect(r.text).toContain(`${removed} was removed in v3.0.0`);
+    }
     // A timestamp stays when the content does not change: it is the only
     // date of the content.
     const legacy = await update({ path: "tasks/t.md", set: { state: "done" } });

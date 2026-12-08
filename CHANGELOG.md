@@ -15,7 +15,7 @@
 ### Changed
 
 - MCPの `propose_update`（互換性のない変更）：`adaptrace set` と同じ処理で案を作るようにした（ADR-076、ADR-078）。`set` と違い、`body` で本文も置き換えられる
-  - `review` と `resources` を削除した。見直しの記録は `propose_review`（ファイルのハッシュは `files: true`）で行う
+  - `review` と `resources` を削除した。見直しの記録は `propose_review`（ファイルのハッシュは `files: true`）で行う。渡すと、無視せずに断る
   - 依存関係のキーは断る。`propose_link` か `propose_supersede` を使う
   - 記録のキー（`created`、`generated`、`verified`、`modified`、`timestamp`、`review_requested`、`resource_sha256`）は断る。これまでは、日時のキーを黙って無視し、`review_requested` は削除だけを受け付けていた
   - `by` を必須にした

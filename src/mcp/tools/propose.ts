@@ -111,7 +111,7 @@ export function registerProposeUpdate(
     {
       title: "Propose a change to a document",
       description:
-        "Draft a change to an existing document, as adaptrace set does: set or remove frontmatter keys and/or replace the body. A change of the body, title or sources writes generated; any other key, modified only (ADR-063). Dependency keys are refused (use propose_link or propose_supersede), and so are the records: created, generated, verified, modified, timestamp, review_requested and resource_sha256 (record a review with propose_review, a change with propose_stamp). Refused too while the content changed after its latest record without a record, or while that record has no hash. Returns the new content, a diff and the validate issues. Nothing is written.",
+        "Draft a change to an existing document, as adaptrace set does: set or remove frontmatter keys and/or replace the body. A change of the body, title or sources writes generated; any other key, modified only (ADR-063). Dependency keys are refused (use propose_link or propose_supersede), and so are the records: created, generated, verified, modified, timestamp, review_requested and resource_sha256 (record a review with propose_review, a change with propose_stamp). A change of the body, title or sources is refused while the content changed after its latest record without a record, or while that record has no hash. Returns the new content, a diff and the validate issues. Nothing is written.",
       inputSchema: {
         path: z.string(),
         set: z.record(z.string(), z.unknown()).optional(),
@@ -127,10 +127,30 @@ export function registerProposeUpdate(
           .describe(
             "For a change that writes generated: dependencies (bundle paths) that changed after the document and that the person reviewed it against too (ADR-072)",
           ),
+        // Removed in v3.0.0 (ADR-076): refused, not ignored, so that a
+        // client still sending them is told.
+        review: z
+          .unknown()
+          .optional()
+          .describe("Removed in v3.0.0: use propose_review"),
+        resources: z
+          .unknown()
+          .optional()
+          .describe("Removed in v3.0.0: use propose_review with files: true"),
       },
       annotations: READ_ONLY,
     },
-    async ({ path, set, unset, body, by, ack }) => {
+    async ({ path, set, unset, body, by, ack, review, resources }) => {
+      if (review !== undefined) {
+        return fail(
+          "review was removed in v3.0.0 (ADR-076): record a review with propose_review",
+        );
+      }
+      if (resources !== undefined) {
+        return fail(
+          "resources was removed in v3.0.0 (ADR-076): record the files' sha256 with propose_review and files: true",
+        );
+      }
       const bundle = await open();
       const found = findConcept(bundle, path);
       if (found === null) return fail(`'${path}' is not a document`);
