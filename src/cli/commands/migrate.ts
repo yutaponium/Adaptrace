@@ -6,7 +6,6 @@ import {
   realpathSync,
   statSync,
 } from "node:fs";
-import { homedir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import pkg from "../../../package.json";
 import { SKIPPED_DIRS } from "../../bundle";
@@ -31,14 +30,9 @@ import {
   writeChanges,
 } from "../shared";
 
-// A bundle root: adaptrace.yml, the OKF log.md, or an index.md that
-// declares okf_version (OKF §8). A bundle not migrated yet has no
-// adaptrace.yml, and one made by init has no frontmatter in index.md,
-// so log.md counts. A directory under a root has neither.
-function bundleRoot(dir: string): boolean {
-  if (existsSync(join(dir, CONFIG_FILE)) || existsSync(join(dir, "log.md"))) {
-    return true;
-  }
+// Whether `dir` has an index.md that declares okf_version: only a bundle
+// root's does (OKF §8).
+function okfIndex(dir: string): boolean {
   try {
     const parsed = parseDocument(readFileSync(join(dir, "index.md"), "utf8"));
     return parsed.ok && parsed.frontmatter?.okf_version !== undefined;
@@ -47,45 +41,44 @@ function bundleRoot(dir: string): boolean {
   }
 }
 
-// Whether `dir` holds a document of a bundle (a Markdown file with a type
-// in its frontmatter): OKF requires neither index.md nor log.md at the
-// root, so a bundle may show itself only by its documents.
-function hasDocument(dir: string): boolean {
-  let names: string[];
-  try {
-    names = readdirSync(dir);
-  } catch {
-    return false;
-  }
-  return names.some((n) => {
-    if (!n.endsWith(".md")) return false;
-    try {
-      const parsed = parseDocument(readFileSync(join(dir, n), "utf8"));
-      return parsed.ok && typeof parsed.frontmatter?.type === "string";
-    } catch {
-      return false;
-    }
-  });
+// A bundle root by its marks: adaptrace.yml, the OKF log.md, or an
+// index.md that declares okf_version. A bundle with none of them is not
+// told (a known limit): OKF requires none.
+function bundleRoot(dir: string): boolean {
+  return (
+    existsSync(join(dir, CONFIG_FILE)) ||
+    existsSync(join(dir, "log.md")) ||
+    okfIndex(dir)
+  );
 }
 
 // The bundle `given` is inside, or null. A directory that is a bundle
 // root itself is not looked above: a log.md or an index.md of the
 // project around it does not make it part of another. Real paths are
-// compared, as git gives them. The walk stops at the top of the git
-// repository: a bundle outside the project is not this one.
-// The home directory when `dir` is under it, so that the walk outside git
-// stays below it; null otherwise.
-function homeBoundary(dir: string): string | null {
-  const home = realpathSync(homedir());
-  const rel = relative(home, dir);
-  return rel !== "" && !rel.startsWith("..") && !isAbsolute(rel)
-    ? join(home, rel.split(sep)[0] ?? "")
-    : null;
+// compared, as git gives them. In git, the walk goes up to the top of
+// the repository; outside git, to the parent only, since nothing tells
+// where the project ends.
+function enclosingBundle(given: string): string | null {
+  const real = realpathSync(given);
+  if (bundleRoot(real)) return null;
+  const top = git(real, ["rev-parse", "--show-toplevel"])?.trim();
+  if (top === undefined || top === "") {
+    const parent = dirname(real);
+    return parent !== real && bundleRoot(parent) ? parent : null;
+  }
+  const topReal = realpathSync(top);
+  for (let up = dirname(real); ; up = dirname(up)) {
+    const rel = relative(topReal, up);
+    if (rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
+      return null;
+    }
+    if (bundleRoot(up)) return up;
+    if (dirname(up) === up) return null;
+  }
 }
 
 // A bundle root under `dir`, or null: adaptrace.yml, or an index.md that
-// declares okf_version (only a root's does). The directories loadBundle
-// skips are not entered.
+// declares okf_version. The directories loadBundle skips are not entered.
 function bundleBelow(dir: string): string | null {
   let entries: Dirent[];
   try {
@@ -101,33 +94,6 @@ function bundleBelow(dir: string): string | null {
     if (deeper !== null) return deeper;
   }
   return null;
-}
-
-function okfIndex(dir: string): boolean {
-  try {
-    const parsed = parseDocument(readFileSync(join(dir, "index.md"), "utf8"));
-    return parsed.ok && parsed.frontmatter?.okf_version !== undefined;
-  } catch {
-    return false;
-  }
-}
-
-function enclosingBundle(given: string): string | null {
-  const real = realpathSync(given);
-  if (bundleRoot(real)) return null;
-  const top = git(real, ["rev-parse", "--show-toplevel"])?.trim();
-  // Outside git, the walk stops below the home directory: notes there
-  // are no part of this bundle.
-  const topReal =
-    top === undefined || top === "" ? homeBoundary(real) : realpathSync(top);
-  for (let up = dirname(real); ; up = dirname(up)) {
-    const rel = topReal === null ? "" : relative(topReal, up);
-    if (rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
-      return null;
-    }
-    if (bundleRoot(up) || hasDocument(up)) return up;
-    if (dirname(up) === up) return null;
-  }
 }
 
 export async function runMigrate({

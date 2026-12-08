@@ -649,6 +649,8 @@ test("the remaining list keeps the issue beside a step's note", async () => {
 test("migrate --write refuses a bundle given inside another, at any depth", async () => {
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-nest-"));
   try {
+    // In git, the walk goes up to the top of the repository.
+    Bun.spawnSync(["git", "init", "-q", dir]);
     await init(dir, { title: "T", today: "2026-12-09" });
     await mkdir(join(dir, "requirements/sub"), { recursive: true });
     for (const args of [
@@ -884,20 +886,6 @@ test("migrate --reviewed --meaning-changed asks to acknowledge a newer dependenc
   }
 });
 
-test("a directory of a bundle known only by its documents is refused", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "adaptrace-docs-"));
-  try {
-    await writeFile(join(dir, "goal.md"), DOC(GENERATED));
-    await mkdir(join(dir, "req"));
-    await writeFile(join(dir, "req/a.md"), DOC(GENERATED));
-    const out = await cli(["migrate", join(dir, "req")]);
-    expect(out.code).toBe(2);
-    expect(out.out).toContain("inside the bundle");
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
-
 test("a shallow clone that cannot date a document without a record is a step not run", async () => {
   const r = await repo();
   const clone = await mkdtemp(join(tmpdir(), "adaptrace-shallow-"));
@@ -1083,6 +1071,38 @@ test("migrate refuses the directory around a bundle, and --reviewed a review_req
     ]);
     expect(out.code).toBe(2);
     expect(out.out).toContain("not a list");
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
+test("outside git, documents left without created or modified are told", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-nogit-"));
+  try {
+    await mkdir(join(dir, "req"));
+    await writeFile(join(dir, "req/b.md"), DOC(""));
+    const out = await cli(["migrate", dir, "--format", "json"]);
+    const json = JSON.parse(out.out);
+    expect(json.notes.map((n: { path: string }) => n.path)).toContain(
+      "req/b.md",
+    );
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("a document with a type above a bundle does not make it part of another", async () => {
+  const r = await repo();
+  try {
+    await writeFile(
+      join(r.dir, "_index.md"),
+      "---\ntype: docs\n---\n\n# Site\n",
+    );
+    await r.write("index.md", "# B\n");
+    await r.write("req/a.md", DOC(GENERATED));
+    r.commit();
+    const out = await cli(["migrate", r.bundle]);
+    expect(out.out).not.toContain("inside the bundle");
   } finally {
     await rm(r.dir, { recursive: true, force: true });
   }

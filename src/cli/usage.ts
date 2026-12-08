@@ -214,7 +214,7 @@ Options:
   --timeout <sec>     assess, extract, estimate, conflicts, meeting: time limit for each --llm call
                       (default 300)
   --bundle <dir>      The bundle directory (default ${DEFAULT_BUNDLE}). For
-                      validate, graph, stale, health and stamp --backfill it can also
-                      be given as [bundle]
+                      validate, graph, stale, health, migrate, migrate-dates and
+                      stamp --backfill it can also be given as [bundle]
   -h, --help          Show this help
   -v, --version       Show the version`;

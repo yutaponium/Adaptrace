@@ -404,6 +404,21 @@ export function planMigrate(
           )
         ) {
           stepErrors.push(`no date taken from git: ${dates.refused}`);
+        } else {
+          // created and modified are recommended, not the rules: a
+          // document left without them is told, not counted as a step
+          // not run.
+          for (const c of bundle.concepts.values()) {
+            if (
+              c.frontmatter.created === undefined ||
+              c.frontmatter.modified === undefined
+            ) {
+              notes.push({
+                path: c.path,
+                reason: `created or modified not written: ${dates.refused}`,
+              });
+            }
+          }
         }
       } else {
         merge(changes, dates.changes, "dates");
