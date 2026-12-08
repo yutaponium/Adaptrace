@@ -6,11 +6,13 @@
 
 ### Added
 
+- `adaptrace set <文書>` を追加した（ADR-078）。依存関係のキーと記録のほかのフロントマターのキーを、`--set key=value` と `--unset key` で変える。`title` か `sources` が変わったら `generated` を、ほかのキーだけなら `modified` だけを書く。依存関係のキーは `link` を、記録のキーは `stamp` などを案内して断る。人が手で変えるのは本文だけにし、フロントマターをコマンドで変えられるようにするためである
 - `adaptrace review <文書>` とMCPの `propose_review` を追加した（ADR-077）。見直しを記録する。利用者が指定するのは、本文の意味が変わったか（`--meaning-changed`）、済ませる依頼（`--because`）、ファイルも見直したか（`--files`）だけである。`verified` と `generated` のどちらを書くかと、どの依頼を外すかは、文書の状態から決める。`settle` と違い、`status: draft` の文書、依頼のない文書、手で本文の言い回しを修正した文書も記録する。ただし、記録なしに `title`、依存関係のキー、`sources` が変わった文書は、`--meaning-changed` があっても断る。人が手で変更するのは本文だけとし、これらのキーはCLI、MCPのツール、skillで変更するためである（ADR-078）。記録があり、最も新しい記録か依頼にハッシュがない文書も断り、先に `stamp --backfill` か `stamp` で記録するよう求める
 - MCPに、`propose_link`、`propose_settle`、`propose_stamp`、`propose_supersede` を追加した（ADR-076）。CLIの `link`、`settle`、`stamp`、`supersede` と同じ処理で案を作り、ファイルには書き込まない。シェルを使えないクライアントでも、依存関係の変更を見直しの依頼として記録し、判断を置き換えられる
 
 ### Changed
 
+- `validate` の `stale-generated` の案内を、変わった部分で分けた（ADR-078）。フロントマターが変わったときは、変更を元に戻して `set` か `link` で変えるか、`stamp` で記録するよう示す。本文が変わったときは、`review` か `stamp` で記録するよう示す
 - `supersede` は、付け替える文書の記録か見直しの依頼より前の `--at` を、使い方の誤り（終了コード2、`<文書> has a record or request at <日時>, later than the time to write (<日時>); give a later --at`）にするようにした。`--at` を指定しないときは、その1秒後の日時で書く。新しい文書も、同じかより新しい依頼があれば同じ扱いにする。同じ新しい文書についての依頼は、文書の最も新しい項目のときだけ残し、その後に記録か別の依頼があれば新しい依頼を追加する。これまでは、依頼が後の記録より古くなり、`review` が書き換えを手の変更と区別できなかった
 - `stamp` は、依存先の文書が存在しない誤り（`dependency-target`）がある文書にも書くようにした。URLやバンドルの外を指す依存先は、今までどおり断る。手の変更を先に記録し、その後に `link --remove` で外せるようにするためである
 - MCPのツールの説明文を短くした（ADR-076）。見直しの記録の手順を案内する `validate`、`stale`、`progress`、`propose_update`、`assess_context` は、今までの文のままにした。`tools/list` のツールの一覧（`JSON.stringify`）は、23のツールで約26,400文字から約24,500文字になった

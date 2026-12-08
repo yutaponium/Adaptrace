@@ -59,6 +59,7 @@ bun src/cli.ts link <文書> --add <キー>=<依存先> --by <actor> # 依存関
 bun src/cli.ts settle <文書> --by <actor>    # 見直しの依頼を済ませ、記録する（--because、--changed）
 bun src/cli.ts review <文書> --by <actor>    # 見直しを記録する。記録の方法は文書の状態から決める（--meaning-changed、--because、--files）
 bun src/cli.ts stamp <文書> --by <actor> # 手で修正した文書の記録（generated、--verified で verified）。--backfill でハッシュを追加
+bun src/cli.ts set <文書> --set <キー>=<値> --by <actor> # フロントマターの変更（--unset で削除。依存関係のキーは link）
 bun src/cli.ts list --type <型>      # 文書の一覧を表にする（text / markdown / csv / json）
 bun src/cli.ts conflicts            # 影響範囲が重なる未決の変更要求
 bun src/cli.ts coverage --milestone <マイルストーン> # 要件の充足と、マイルストーンに残っている作業

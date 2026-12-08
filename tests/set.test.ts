@@ -1,0 +1,193 @@
+// adaptrace set (ADR-078): the frontmatter is changed with a command, and a
+// person edits only the body by hand.
+import { afterEach, expect, mock, spyOn, test } from "bun:test";
+import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { loadBundle } from "../src/bundle";
+import { run } from "../src/cli";
+import { validateAll } from "../src/drift";
+import { parseDocument } from "../src/frontmatter";
+
+const dirs: string[] = [];
+
+afterEach(async () => {
+  mock.restore();
+  for (const d of dirs.splice(0)) await rm(d, { recursive: true, force: true });
+});
+
+async function cli(dir: string, args: string[]) {
+  const log = spyOn(console, "log").mockImplementation(() => {});
+  const error = spyOn(console, "error").mockImplementation(() => {});
+  const code = await run([...args, "--bundle", dir]);
+  const out = {
+    code,
+    out: log.mock.calls.map((c) => String(c[0])).join("\n"),
+    err: error.mock.calls.map((c) => String(c[0])).join("\n"),
+  };
+  mock.restore();
+  return out;
+}
+
+const TASK = "tasks/setup.md";
+const AT = "2026-11-30T10:00:00+09:00";
+
+async function fm(dir: string, path = TASK) {
+  const parsed = parseDocument(await readFile(join(dir, path), "utf8"));
+  if (!parsed.ok || parsed.frontmatter === null) throw new Error(path);
+  return parsed.frontmatter;
+}
+
+// The supersede fixture with the task recorded with a hash.
+async function bundle(): Promise<string> {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-set-"));
+  dirs.push(dir);
+  await cp("tests/fixtures/supersede", dir, { recursive: true });
+  const r = await cli(dir, [
+    "stamp",
+    TASK,
+    "--by",
+    "human:sato",
+    "--at",
+    AT,
+    "--write",
+  ]);
+  expect(r.code).toBe(0);
+  return dir;
+}
+
+const set = (dir: string, ...args: string[]) =>
+  cli(dir, ["set", TASK, "--by", "human:kato", ...args]);
+
+async function issues(dir: string, path = TASK) {
+  const b = await loadBundle(dir);
+  return (await validateAll(b)).filter((i) => i.file === path);
+}
+
+test("set changes a key other than the content with modified only", async () => {
+  const dir = await bundle();
+  const generated = (await fm(dir)).generated;
+  const preview = await set(dir, "--set", "state=done", "--set", "owner=kato");
+  expect(preview.code).toBe(0);
+  expect(preview.out).toContain(`${TASK}  modified  (not written`);
+  // Not written without --write.
+  expect((await fm(dir)).state).not.toBe("done");
+  const r = await set(
+    dir,
+    "--set",
+    "state=done",
+    "--set",
+    "owner=kato",
+    "--write",
+  );
+  expect(r.err).toBe("");
+  expect(r.code).toBe(0);
+  const after = await fm(dir);
+  expect(after.state).toBe("done");
+  expect(after.owner).toBe("kato");
+  expect(after.generated).toEqual(generated);
+  expect((after.modified as { by: string }).by).toBe("human:kato");
+  // A new key goes above modified, which stays just above generated.
+  const text = await readFile(join(dir, TASK), "utf8");
+  expect(text.indexOf("owner:")).toBeLessThan(text.indexOf("modified:"));
+  expect(text.indexOf("modified:")).toBeLessThan(text.indexOf("generated:"));
+  expect(await issues(dir)).toEqual([]);
+});
+
+test("set records a title change with generated and its hash", async () => {
+  const dir = await bundle();
+  const r = await set(dir, "--set", "title=Prepare the mail relay", "--write");
+  expect(r.err).toBe("");
+  expect(r.code).toBe(0);
+  expect(r.out).toContain("generated");
+  const after = await fm(dir);
+  expect(after.title).toBe("Prepare the mail relay");
+  const g = after.generated as { by: string; at: string; sha256?: unknown };
+  expect(g.by).toBe("human:kato");
+  expect(g.at).not.toBe(AT);
+  expect(g.sha256).toBeDefined();
+  expect(await issues(dir)).toEqual([]);
+});
+
+test("set removes a key with --unset, and refuses one it does not have", async () => {
+  const dir = await bundle();
+  expect((await set(dir, "--set", "owner=kato", "--write")).code).toBe(0);
+  const r = await set(dir, "--unset", "owner", "--write");
+  expect(r.code).toBe(0);
+  expect((await fm(dir)).owner).toBeUndefined();
+  const missing = await set(dir, "--unset", "owner");
+  expect(missing.code).toBe(2);
+  expect(missing.err).toContain(`${TASK} has no 'owner' to remove`);
+  const type = await set(dir, "--unset", "type");
+  expect(type.code).toBe(2);
+  expect(type.err).toContain("'type' is required by OKF");
+});
+
+test("set refuses dependency keys and records", async () => {
+  const dir = await bundle();
+  for (const [args, message] of [
+    [["--set", "depends_on=/decisions/sns.md"], "use adaptrace link"],
+    [["--unset", "depends_on"], "use adaptrace link"],
+    [["--set", "supersedes=/decisions/mail.md"], "use adaptrace supersede"],
+    [["--set", "generated=x"], "use adaptrace stamp"],
+    [["--unset", "review_requested"], "use adaptrace settle"],
+    [["--set", "modified=x"], "'modified' is a record"],
+  ] as const) {
+    const r = await set(dir, ...args);
+    expect(r.code).toBe(2);
+    expect(r.err).toContain(message);
+  }
+});
+
+test("set needs --by and a change, and refuses one that changes nothing", async () => {
+  const dir = await bundle();
+  const noBy = await cli(dir, ["set", TASK, "--set", "state=done"]);
+  expect(noBy.code).toBe(2);
+  expect(noBy.err).toContain("set needs --by");
+  const nothing = await set(dir);
+  expect(nothing.code).toBe(2);
+  expect(nothing.err).toContain("set needs --set key=value or --unset key");
+  const state = (await fm(dir)).state as string;
+  const same = await set(dir, "--set", `state=${state}`);
+  expect(same.code).toBe(2);
+  expect(same.err).toContain("nothing to change");
+});
+
+test("set does not record a content change with a body edited by hand", async () => {
+  const dir = await bundle();
+  const p = join(dir, TASK);
+  await writeFile(p, `${await readFile(p, "utf8")}\nEdited by hand.\n`);
+  const r = await set(dir, "--set", "title=Another title");
+  expect(r.code).toBe(2);
+  expect(r.err).toContain(
+    "its content changed after its latest record without a record",
+  );
+  // A key other than the content is still changed.
+  const state = await set(dir, "--set", "state=done", "--write");
+  expect(state.code).toBe(0);
+});
+
+test("set refuses an --at before the latest record", async () => {
+  const dir = await bundle();
+  const r = await set(
+    dir,
+    "--set",
+    "state=done",
+    "--at",
+    "2026-11-29T10:00:00+09:00",
+  );
+  expect(r.code).toBe(2);
+  expect(r.err).toContain("give a later --at");
+});
+
+test("set gives the change as JSON", async () => {
+  const dir = await bundle();
+  const r = await set(dir, "--set", "tags=mail", "--format", "json");
+  expect(r.code).toBe(0);
+  const out = JSON.parse(r.out);
+  expect(out.path).toBe(TASK);
+  expect(out.record).toBe("modified");
+  expect(out.set).toEqual(["tags"]);
+  expect(out.written).toBe(false);
+  expect(out.diff).toContain("+tags:");
+});

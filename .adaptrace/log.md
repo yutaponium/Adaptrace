@@ -2,6 +2,7 @@
 
 ## 2026-12-08
 
+* **Update**: [ADR-078](/decisions/adr-078-frontmatter-by-tools.md) に従い、フロントマターを変える `adaptrace set` を追加し、`validate` の `stale-generated` の案内を、変わった部分（フロントマターか本文か）で分けた
 * **Update**: `supersede` は、付け替える文書の記録か依頼より前の `--at` を断るようにした。同じ日時は許す（メンテナー承認。先に承認した「同じ日時も断る」から、レビューを受けて変えた）。見直しの依頼が文書の最も新しい項目になり、`review` が書き換えを手の変更と区別できるようにするためである。同じ新しい文書への2回目の `supersede` も、間に記録があれば新しい依頼を追加する
 * **Update**: PR #71のレビューで、`review` の判定の穴が、ハッシュのない文書と `supersede --at` の日時に集まったため、次のように決めた（メンテナー承認）。`review` は、最も新しい記録か依頼にハッシュがない文書を断り、先に `stamp --backfill` か `stamp` を求める。`supersede` は、付け替える文書の最新の記録か、ほかの依頼と同じか、より前の `--at` を断る。依頼が最も新しい項目になり、`review` が依頼の内容と比べられるようにするためである。`supersede` の変更は、関係するskillの修正と一緒に、別のPRで行う。`stamp` は、存在しない依存先（`dependency-target`）がある文書にも書く。手の変更を記録してから `link --remove` で外せるようにするためである
 * **Update**: [ADR-078](/decisions/adr-078-frontmatter-by-tools.md) に従い、`review` は、最新の記録の後に記録なしに `title`、依存関係のキー、`sources` が変わった文書を、`--meaning-changed` があっても断ることにした。最も新しい記録か依頼にハッシュがない文書も、同じく断る。どちらも、先に `stamp` で記録する

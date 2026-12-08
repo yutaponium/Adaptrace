@@ -452,6 +452,24 @@ export function hashDrift(
   return fewest;
 }
 
+// What to do about a content changed without a record, by the side that
+// changed (ADR-078): the frontmatter is changed with commands, and a body
+// edited by hand is recorded.
+function recordAdvice(frontmatter: boolean, body: boolean): string {
+  const advice: string[] = [];
+  if (frontmatter) {
+    advice.push(
+      "the frontmatter is changed with commands: undo the change and make it with adaptrace set (title, sources) or adaptrace link (dependency keys), or record it with adaptrace stamp (generated)",
+    );
+  }
+  if (body) {
+    advice.push(
+      "record the body edited by hand with adaptrace review (--meaning-changed when the meaning changed) or adaptrace stamp (--verified when it was only wording)",
+    );
+  }
+  return advice.join("; ");
+}
+
 // One issue per document whose content changed after its last record. A
 // document whose latest record has a hash is checked by it (hashDrift);
 // the others by git (gitDriftIssues).
@@ -478,7 +496,7 @@ export function driftIssues(
       code: "stale-generated",
       file: concept.path,
       line: 1,
-      message: `the content (${sides.map((s) => (s === "frontmatter" ? "frontmatter: title, dependency keys or sources" : s)).join("; ")}) changed after the last record (its sha256) without a new generated or verified: update generated if the meaning changed, or add verified if it was only wording, with adaptrace stamp, or with MCP propose_update (review: true for wording); a generated or verified written by hand keeps the old sha256`,
+      message: `the content (${sides.map((s) => (s === "frontmatter" ? "frontmatter: title, dependency keys or sources" : s)).join("; ")}) changed after the last record (its sha256) without a new generated or verified: ${recordAdvice(sides.includes("frontmatter"), sides.includes("body"))}; with MCP, propose_update (review: true for wording); a generated or verified written by hand keeps the old sha256`,
     });
   }
   return [...issues, ...gitDriftIssues(bundle, byGit, unsure)];
@@ -622,7 +640,10 @@ function gitDriftIssues(
         code: "stale-generated",
         file,
         line: 1,
-        message: `the content (${what.join(", ")}) changed in ${where} without a new generated or verified: update generated if the meaning changed, or add verified if it was only wording`,
+        message: `the content (${what.join(", ")}) changed in ${where} without a new generated or verified: ${recordAdvice(
+          what.some((w) => w !== "body"),
+          what.includes("body"),
+        )}`,
       });
     }
   }
