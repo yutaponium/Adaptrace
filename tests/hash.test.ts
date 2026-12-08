@@ -1196,3 +1196,29 @@ test("stamp --backfill <document> does not run in a shallow clone, where git che
   mock.restore();
   expect(await readFile(join(clone, "r.md"), "utf8")).not.toContain("sha256");
 });
+
+test("stamp --backfill <document> refuses where a repository is there but git cannot read it", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-backfill-"));
+  // As git refusing a repository it does not trust: a .git it cannot use.
+  await writeFile(join(dir, ".git"), "gitdir: /no/such/git/dir\n");
+  await writeFile(
+    join(dir, "a.md"),
+    `---\ntype: Requirement\ntitle: A\ngenerated: { by: human:sato, at: 2026-11-01T10:00:00+09:00 }\n---\n\n# A\n`,
+  );
+  const io = capture();
+  expect(
+    await run([
+      "stamp",
+      "--backfill",
+      "a.md",
+      "--by",
+      "human:sato",
+      "--bundle",
+      dir,
+      "--write",
+    ]),
+  ).toBe(2);
+  expect(io.err()).toContain("git cannot read the repository");
+  mock.restore();
+  expect(await readFile(join(dir, "a.md"), "utf8")).not.toContain("sha256");
+});

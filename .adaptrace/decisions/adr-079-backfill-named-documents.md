@@ -7,8 +7,8 @@ depends_on:
   - /decisions/adr-075-release-v2.md
   - /decisions/adr-063-semantics.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-08T13:44:05Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-08T13:57:00Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-08T13:57:00Z, sha256: { frontmatter: "v1:e46f209453ce0c7a4b3801b835bdbeb9c89cf2bd489b1d64bef2b59b24276293", body: "v1:e67242c9cbead00b610860dc9200b78de625c08b737bbb0a229ff61af500ec59" } }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-08T14:00:51Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-08T14:00:51Z, sha256: { frontmatter: "v1:e46f209453ce0c7a4b3801b835bdbeb9c89cf2bd489b1d64bef2b59b24276293", body: "v1:043506e1c6e9e0ce0bb99ad46f0bed9fadd51113965ba5a28f85fa5b6e31a873" } }
 ---
 
 # `stamp --backfill` に文書を指定したときは、gitで確認できない文書にも、人の確認を根拠にハッシュを追加する
@@ -28,7 +28,7 @@ skill `adaptrace-adopt` は、既存の文書を取り込むとき、元のフ�
 - `--by` を必須にする。`modified.by` に、確認した人が残る。`--by` は、確認した人か、記録と内容を書いた直後のエージェントである。エージェントは、自分が書いていない文書を確認したことにしない
 - 記録のある文書が、コミットされずに削除されたか移されたときは、HEADにない文書には書かない。移して変えた文書かもしれず、gitでは対応を判定できないためである
 - 記録の日時と `by` は変えず、ハッシュだけを追加する
-- gitで記録の後に変更が確認できた文書には、指定しても書かない。gitの証拠を、人の確認より優先する
+- gitで記録の後に変更が確認できた文書には、指定しても書かない。gitの証拠を、人の確認より優先する。ただし、gitが除けるのは、gitが示せる変更だけである。削除をコミットした文書を変えて別の場所に書いた場合などは、gitでは対応を判定できない。gitのリポジトリがあるのにgitが読めないときは、実行しない
 - 1つだけ渡した引数がディレクトリなら、これまでどおりバンドルとして扱う
 
 メンテナーの承認：CLIに機能を追加すること、文書を指定する形にすること（2026-12-08）。

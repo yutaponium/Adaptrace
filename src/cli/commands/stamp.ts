@@ -53,7 +53,7 @@ export async function runStamp({
   const named = backfill && !backfillBundle && docs.length > 0;
   if (named && (values.by === undefined || values.by.trim() === "")) {
     throw new UsageError(
-      "stamp --backfill <document>... needs --by: who checked that each content is as its record records, such as human:sato",
+      "stamp --backfill <document>... needs --by: who checked that each content is as its record records, such as human:sato (a bundle is given as a directory that exists, or with --bundle)",
     );
   }
   const stampRoot = backfillBundle ? dir : bundleDir;

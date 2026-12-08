@@ -3,6 +3,8 @@
 // change of meaning (verified), with the hash of the content as it is now.
 // --backfill adds the hash to the latest record of documents written
 // before hashes, once git shows their content was not changed after it.
+import { existsSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import type { Bundle } from "./bundle";
 import { CLOCK_AHEAD_MS, gitDrift, latestRecords, recordedGone } from "./drift";
 import {
@@ -20,6 +22,18 @@ import { resolvePath } from "./links";
 import { DATETIME, DEPENDENCY_KEYS } from "./schema";
 import { type Stamp, withModified } from "./stamps";
 import { validate } from "./validate";
+
+// Whether a .git (a directory, or a file for a worktree) is at `dir` or
+// above it.
+function insideRepository(dir: string): boolean {
+  let current = resolve(dir);
+  for (;;) {
+    if (existsSync(join(current, ".git"))) return true;
+    const parent = dirname(current);
+    if (parent === current) return false;
+    current = parent;
+  }
+}
 
 export interface StampChange {
   path: string;
@@ -301,9 +315,11 @@ export function planStamp(
 // commit, and where git cannot read the history (a shallow clone).
 // `named`: the documents the person named (stamp --backfill <document>...).
 // Git checks them where it can; where it cannot (not committed, outside git,
-// a shallow clone), the person's word that the content is as recorded is
-// taken, as an adopted document written by hand needs (it keeps the times
-// of its source). A change git shows is never taken.
+// no record in the commits read), the word of --by that the content is as
+// recorded is taken, as an adopted document written by hand needs (it keeps
+// the times of its source). The trust is that of stamp: git only keeps out
+// the changes it shows. A shallow clone, where git checks nothing, and a
+// repository git cannot read are refused.
 export function planBackfill(
   bundle: Bundle,
   read: (path: string) => string,
@@ -312,6 +328,16 @@ export function planBackfill(
 ): StampPlan | { error: string } {
   const inGit =
     git(bundle.root, ["rev-parse", "--verify", "-q", "HEAD"]) !== null;
+  // Outside git only when no repository is there: git failing in one (not
+  // installed, dubious ownership) is no ground to skip its checks.
+  if (!inGit && named !== undefined && insideRepository(bundle.root)) {
+    if (git(bundle.root, ["rev-parse", "--git-dir"]) === null) {
+      return {
+        error:
+          "git cannot read the repository the bundle is in, so whether a content changed after its record cannot be checked; no hash is added",
+      };
+    }
+  }
   if (!inGit && named === undefined) {
     return {
       error:
@@ -416,7 +442,7 @@ export function planBackfill(
         reason:
           gone === null
             ? "git cannot list the documents gone without a commit, so whether this is one of them, moved and changed, cannot be told; record it with adaptrace stamp"
-            : `a document with a record is gone without a commit (${gone.join(", ")}), and git cannot tell whether this is it, moved and changed; commit the move first, or record it with adaptrace stamp`,
+            : `a document with a record is gone without a commit (${gone.join(", ")}), and git cannot tell whether this is it, moved and changed; record it with adaptrace stamp`,
       });
       continue;
     }
