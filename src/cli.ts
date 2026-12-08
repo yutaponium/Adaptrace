@@ -29,7 +29,6 @@ import {
   type OptionName,
   parse,
   UsageError,
-  warn,
 } from "./cli/shared";
 import { USAGE } from "./cli/usage";
 
@@ -61,39 +60,6 @@ const COMMANDS: readonly Command[] = [
   reviewCommand,
   mcpCommand,
 ];
-
-// The options checked since before commands declared theirs: given to a
-// command that does not read them, they are an error. Any other option a
-// command does not read is ignored with a warning, to become an error in
-// v3.0.0.
-const CHECKED: ReadonlySet<OptionName> = new Set<OptionName>([
-  "audience",
-  "settled",
-  "milestone",
-  "done",
-  "type",
-  "set",
-  "unset",
-  "body-file",
-  "date",
-  "name",
-  "strict",
-  "at",
-  "add",
-  "remove",
-  "reviewed",
-  "because",
-  "changed",
-  "meaning-changed",
-  "files",
-  "ack",
-  "verified",
-  "backfill",
-  "state",
-  "status",
-  "columns",
-  "sort",
-]);
 
 // "a", "a and b", "a, b and c".
 function andList(words: readonly string[]): string {
@@ -139,10 +105,6 @@ export async function run(args: string[]): Promise<number> {
         name === "version" ||
         spec.options.includes(name)
       ) {
-        continue;
-      }
-      if (!CHECKED.has(name)) {
-        warn(`--${name} is ignored by ${command}`);
         continue;
       }
       const only = COMMANDS.filter((c) => c.options.includes(name));
