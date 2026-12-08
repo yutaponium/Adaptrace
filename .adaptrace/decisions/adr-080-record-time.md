@@ -6,8 +6,8 @@ depends_on:
   - /decisions/adr-064-content-hash.md
   - /decisions/adr-063-semantics.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-08T15:35:29Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-08T15:35:29Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-08T15:35:29Z, sha256: { frontmatter: "v1:3e8ee72d36c2ac1ee0f56aff390cc08bed1185e34356ac285ff4331339fd65d3", body: "v1:98cc7640350bd9408c61b068a747cab7439dc299d846c1f8bd41160e7888e903" } }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-08T15:38:45Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-08T15:38:45Z, sha256: { frontmatter: "v1:3e8ee72d36c2ac1ee0f56aff390cc08bed1185e34356ac285ff4331339fd65d3", body: "v1:239f2f7a96bf2fa73fa55dccf31fc006238121c6b734f9a5be4da74c39744c94" } }
 ---
 
 # 記録を書く機能は、記録する日時を同じ決まりで選ぶ
@@ -28,7 +28,8 @@ generated: { by: claude-code/claude-opus-5-5, at: 2026-12-08T15:35:29Z, sha256: 
 - 日時は、最新の記録と `modified` のどちらよりも後にする。今の日時がそれ以前なら、その1秒後にする
 - 記録か `modified` に、10分より先の未来の日時がある文書には書かない。その日時を先に手で修正する
 - `assess` は、その文書に更新案を作らず、理由を `error` で示す。ほかの文書の更新案は作る
-- `sync` は、そのタスクを同期せず、理由を `errors` で示す。ほかのタスクは同期する。終了コードは1にする
+- `sync` は、そのタスクを同期せず、理由を `errors` で示す。ほかのタスクは同期する。終了コードは1にする。新しいタスクには、Backlog.mdのIDを割り当てない。ほかのタスクの依存関係に、存在しないIDが書かれないようにするためである
+- 確認するのは、記録を書く場合だけである。書き込みが不要な場合はエラーにしない。同期済みのタスクや、更新案のない判定（本文のない `major` など）が該当する
 
 メンテナーの承認：厳しい側に統一すること（2026-12-09）。
 

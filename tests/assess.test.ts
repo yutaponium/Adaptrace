@@ -310,4 +310,10 @@ test("a dependent with a record in the future gets no proposal, as stamp refuses
   expect(
     results.find((r) => r.path === "acceptance/mfa.md")?.proposal,
   ).not.toBeNull();
+  // A verdict that records nothing is no error.
+  const nobody = await run(bundle, ctx, `${FAKE} major-nobody`);
+  const plain = nobody.find((r) => r.path === "tasks/login.md");
+  expect(plain?.judgment?.verdict).toBe("major");
+  expect(plain?.error).toBeUndefined();
+  expect(plain?.proposal).toBeNull();
 });

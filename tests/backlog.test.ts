@@ -639,4 +639,28 @@ test("a task with a record in the future is left out, with the reason, and the o
   });
   expect(kinds(p)).not.toContain("export-new tasks/design.md");
   expect(kinds(p)).toContain("export-new tasks/build.md");
+  // It gets no id, so no other task depends on one in Backlog.md.
+  const written = await sync();
+  expect(written.errors.map((e) => e.path)).toEqual(["tasks/design.md"]);
+  const build = (await loadBacklog(join(dir, "backlog"))).tasks;
+  for (const t of build.values()) {
+    expect(t.frontmatter.title).not.toBe("設計する");
+    const deps = t.frontmatter.dependencies;
+    expect(Array.isArray(deps) ? deps : []).toEqual([]);
+  }
+});
+
+test("a task in sync with a date in the future is no error: nothing is written (ADR-080)", async () => {
+  await sync();
+  const path = join(dir, ".adaptrace/tasks/design.md");
+  await writeFile(
+    path,
+    (await readFile(path, "utf8")).replace(
+      /^modified: .*$/m,
+      "modified: { by: human:sato, at: 2099-01-01T00:00:00Z }",
+    ),
+  );
+  const { plan: p } = await plan();
+  expect(p.errors).toEqual([]);
+  expect(p.actions).toEqual([]);
 });

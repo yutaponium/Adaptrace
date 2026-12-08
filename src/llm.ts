@@ -305,25 +305,6 @@ export async function assess(
     // An empty body is no new text: it would erase the document.
     if (body !== undefined && body.trim() === "") body = undefined;
     const reviewed = judgment.verdict === "none" || body !== undefined;
-    // As stamp, set, link and review choose it (ADR-080): after the latest
-    // record and modified; a date in the future is fixed by hand first.
-    const parsedItem = parseDocument(item.content);
-    const timed = recordStamp(
-      item.path,
-      parsedItem.ok ? (parsedItem.frontmatter ?? {}) : {},
-      { by: options.by, at: options.now },
-      false,
-    );
-    if ("error" in timed) {
-      return {
-        ...base,
-        judgment,
-        ...(unchanged ? { unchanged } : {}),
-        error: timed.error,
-        proposal: null,
-      };
-    }
-    const stamp = timed;
     const reworded =
       body === undefined
         ? item.content
@@ -348,19 +329,42 @@ export async function assess(
         proposal: null,
       };
     }
-    const recorded = !reviewed
-      ? reworded
-      : moves
-        ? editFrontmatter(
-            reworded,
-            {
-              generated: textHashedStamp(stamp, reworded, item.path),
-            },
-            ["timestamp"],
-          )
-        : addVerified(reworded, textHashedStamp(stamp, reworded, item.path));
+    // As stamp, set, link and review choose it (ADR-080): after the latest
+    // record and modified; a date in the future is fixed by hand first.
+    // Only a proposal that records the review needs a time.
+    const parsedItem = parseDocument(item.content);
+    const timed = recordStamp(
+      item.path,
+      parsedItem.ok ? (parsedItem.frontmatter ?? {}) : {},
+      { by: options.by, at: options.now },
+      false,
+    );
+    if (reviewed && "error" in timed) {
+      return {
+        ...base,
+        judgment,
+        ...(unchanged ? { unchanged } : {}),
+        error: timed.error,
+        proposal: null,
+      };
+    }
+    const stamp = "error" in timed ? null : timed;
+    const recorded =
+      !reviewed || stamp === null
+        ? reworded
+        : moves
+          ? editFrontmatter(
+              reworded,
+              {
+                generated: textHashedStamp(stamp, reworded, item.path),
+              },
+              ["timestamp"],
+            )
+          : addVerified(reworded, textHashedStamp(stamp, reworded, item.path));
     const text =
-      !reviewed || recorded === null ? null : withModified(recorded, stamp);
+      stamp === null || !reviewed || recorded === null
+        ? null
+        : withModified(recorded, stamp);
     if (reviewed && text === null) {
       return {
         ...base,
