@@ -3,6 +3,7 @@
 // is recorded with generated, any other key with modified only (ADR-063).
 // Dependency keys are changed with link and supersede, and the records
 // with stamp, settle and review.
+
 import type { Bundle } from "./bundle";
 import { hashDrift, latestRecords } from "./drift";
 import {
@@ -13,9 +14,15 @@ import {
 } from "./frontmatter";
 import { contentHash, recordHash, textHashedStamp } from "./hash";
 import { resolveLocal } from "./resource";
-import { DATETIME, DEPENDENCY_KEYS } from "./schema";
+import { DEPENDENCY_KEYS } from "./schema";
 import { hiddenError, recordStamp, withErrors } from "./stamp";
-import { bodyText, contentChanged, type Stamp, withModified } from "./stamps";
+import {
+  bodyText,
+  contentChanged,
+  recordTime,
+  type Stamp,
+  withModified,
+} from "./stamps";
 
 export interface SetChange {
   path: string;
@@ -270,21 +277,19 @@ export function planSet(
   // body may stay edited (recorded later with review or stamp): undoing a
   // hand edit, with no new generated. A review request counts only when
   // no record follows it: a later generated recorded another value.
-  const timeOf = (e: unknown): number => {
-    const v =
-      e !== null && typeof e === "object"
-        ? (e as Record<string, unknown>).at
-        : e;
-    const t =
-      typeof v === "string" && DATETIME.test(v) ? new Date(v).getTime() : NaN;
+  const entryTime = (e: unknown): number => {
+    const t = recordTime(e);
     return Number.isNaN(t) ? Number.NEGATIVE_INFINITY : t;
   };
   const records = latestRecords(fm);
-  const lastRecord = Math.max(...records.map(timeOf), Number.NEGATIVE_INFINITY);
+  const lastRecord = Math.max(
+    ...records.map(entryTime),
+    Number.NEGATIVE_INFINITY,
+  );
   const recorded = [
     ...records,
     ...(Array.isArray(fm.review_requested) ? fm.review_requested : []).filter(
-      (e) => timeOf(e) >= lastRecord,
+      (e) => entryTime(e) >= lastRecord,
     ),
   ]
     .map(recordHash)
@@ -303,8 +308,7 @@ export function planSet(
   // generated would record a content changed earlier without a record as
   // part of this change.
   if (changed) {
-    // Only a hash tells: git may not decide (outside git, a document not
-    // committed, a shallow clone), and then nothing would be reported.
+    // Only a hash tells whether the content changed without a record.
     if (withErrors(bundle, [path]).length > 0) {
       return { error: `validate reports errors in ${path}; fix them first` };
     }

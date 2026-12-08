@@ -7,9 +7,8 @@ import { join } from "node:path";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import pkg from "../../../package.json";
-import { nowIso } from "../../backlog";
 import type { Bundle } from "../../bundle";
-import { withFiles as withBundleFiles } from "../../bundle";
+import { withFiles } from "../../bundle";
 import { editFrontmatter } from "../../frontmatter";
 import { findConcept } from "../../impact";
 import {
@@ -23,6 +22,7 @@ import { withoutFrontmatter } from "../../llm";
 import { linkChangeToJson, stampToJson, supersedeToJson } from "../../output";
 import { proposeFiles } from "../../propose";
 import { planStamp } from "../../stamp";
+import { isoSeconds } from "../../stamps";
 import { planSupersede } from "../../supersede";
 import { fail, json, READ_ONLY, type ToolContext } from "../shared";
 
@@ -66,7 +66,7 @@ function checked(
 // The CLI's JSON for the change (nothing written), with what a client
 // needs to apply it: each file's new content and its issues after the
 // change, and the issues the change resolves.
-function withFiles<T extends object>(
+function withProposedFiles<T extends object>(
   json: T,
   set: ReturnType<typeof proposeFiles>,
 ) {
@@ -166,14 +166,14 @@ export function registerProposeLink(
           options(add),
           options(remove),
           readerOf(bundle),
-          { by, at: nowIso(new Date()) },
+          { by, at: isoSeconds(new Date()) },
           { reviewed: reviewed ?? false, ack, given: false },
         ),
       );
       if ("error" in change) return failed(change.error);
       const c = checked(bundle, [change]);
       return json(
-        withFiles(
+        withProposedFiles(
           linkChangeToJson({
             command: "link",
             change,
@@ -229,14 +229,14 @@ export function registerProposeSettle(
           found,
           because ?? [],
           readerOf(bundle),
-          { by, at: nowIso(new Date()) },
+          { by, at: isoSeconds(new Date()) },
           { changed: changed ?? false, ack, given: false },
         ),
       );
       if ("error" in change) return failed(change.error);
       const c = checked(bundle, [change]);
       return json(
-        withFiles(
+        withProposedFiles(
           linkChangeToJson({
             command: "settle",
             change,
@@ -291,14 +291,14 @@ export function registerProposeStamp(
           bundle,
           found,
           readerOf(bundle),
-          { by, at: nowIso(new Date()) },
+          { by, at: isoSeconds(new Date()) },
           { verified: verified ?? false, given: false, ack: acked },
         ),
       );
       if ("error" in plan) return failed(plan.error);
       const c = checked(bundle, plan.changes);
       return json(
-        withFiles(
+        withProposedFiles(
           stampToJson({
             plan,
             backfill: false,
@@ -345,14 +345,14 @@ export function registerProposeSupersede(
       const plan = planned(() =>
         planSupersede(bundle, oldPath, newPath, readerOf(bundle), {
           by: by ?? `adaptrace/${pkg.version}`,
-          at: nowIso(new Date()),
+          at: isoSeconds(new Date()),
           given: false,
         }),
       );
       if ("error" in plan) return failed(plan.error);
       const c = checked(bundle, plan.changes);
       return json(
-        withFiles(
+        withProposedFiles(
           supersedeToJson({
             plan,
             diffs: c.diffs,
@@ -429,14 +429,14 @@ export function registerProposeReview(
       const bundle =
         fixed === original
           ? opened
-          : withBundleFiles(opened, [{ path: found, text: fixed }]);
+          : withFiles(opened, [{ path: found, text: fixed }]);
       const reviewed = planned(() =>
         planReview(
           bundle,
           found,
           because ?? [],
           (p) => (p === found ? fixed : read(p)),
-          { by, at: nowIso(new Date()) },
+          { by, at: isoSeconds(new Date()) },
           {
             changed: meaningChanged ?? false,
             files: files ?? false,
@@ -449,7 +449,7 @@ export function registerProposeReview(
       const change = { ...reviewed, before: original };
       const c = checked(opened, [change]);
       return json(
-        withFiles(
+        withProposedFiles(
           linkChangeToJson({
             command: "review",
             change,

@@ -1,23 +1,16 @@
 import type { Bundle } from "./bundle";
-import {
-  CLOCK_AHEAD_MS,
-  driftIssues,
-  hashDrift,
-  latestRecords,
-  uncheckedError,
-} from "./drift";
+import { driftIssues, hashDrift, latestRecords, uncheckedError } from "./drift";
 import {
   addReviewRequest,
   comments,
-  DELIMITER,
-  editFrontmatter,
   parseDocument,
+  safeEdit,
 } from "./frontmatter";
-import { conceptAt, dependencyTargets } from "./graph";
+import { dependencyTarget, dependencyTargets } from "./graph";
 import { documentHash, textHashedStamp } from "./hash";
 import { contentDate, openReviewRequests, reviewRequests } from "./history";
-import { resolvePath } from "./links";
 import { DATETIME, RELINKED_KEYS } from "./schema";
+import { CLOCK_AHEAD_MS, isoSeconds, recordTime } from "./stamps";
 
 // Whether nobody changed the content of a document (its text at `path`)
 // since its last record, as the hash shows (ADR-070). False when there is
@@ -50,7 +43,7 @@ function rehashRequest(
   if (!Array.isArray(list)) return null;
   const sha256 = unhash ? null : documentHash(text, path);
   if (!unhash && sha256 === null) return null;
-  const out = edit(text, {
+  const out = safeEdit(text, {
     review_requested: list.map((e) => {
       if (!match(e)) return e;
       const { sha256: _old, ...rest } = e as Record<string, unknown>;
@@ -68,7 +61,7 @@ function withNewHash(text: string, path: string): string | null {
   if (!parsed.ok || parsed.frontmatter === null) return null;
   const g = parsed.frontmatter.generated;
   if (g === null || typeof g !== "object" || Array.isArray(g)) return text;
-  const out = edit(text, { generated: textHashedStamp(g, text, path) });
+  const out = safeEdit(text, { generated: textHashedStamp(g, text, path) });
   // Not when it would remove a comment.
   return out !== null && comments(out) >= comments(text) ? out : null;
 }
@@ -126,55 +119,6 @@ export interface SupersedePlan {
   requests: string[];
   // Markdown files whose frontmatter cannot be read: not checked.
   unreadable: string[];
-}
-
-// Where a dependency value points, as a concept path, or null.
-function target(bundle: Bundle, value: string, from: string): string | null {
-  const resolved = resolvePath(value, from);
-  return resolved === null ? null : conceptAt(bundle, resolved);
-}
-
-// editFrontmatter, checked: the keys read back as set and unset, or null.
-// A list broken by a comment at column 0, for one, is not edited safely.
-export function edit(
-  before: string,
-  set: Record<string, unknown>,
-  unset: string[] = [],
-): string | null {
-  // New keys above generated, as the skills write them.
-  const text = editFrontmatter(before, set, unset, undefined, "generated");
-  // A key written another way ("depends_on": ...) is not edited but added
-  // again; the YAML parser keeps the last, so count the lines.
-  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
-  const end = lines.findIndex((l, i) => i > 0 && DELIMITER.test(l));
-  const head = lines.slice(1, end === -1 ? lines.length : end);
-  for (const k of [...Object.keys(set), ...unset]) {
-    const key = new RegExp(`^(["']?)${k}\\1\\s*:`);
-    if (head.filter((l) => key.test(l)).length > (k in set ? 1 : 0)) {
-      return null;
-    }
-  }
-  const back = parseDocument(text);
-  if (!back.ok || back.frontmatter === null) return null;
-  const fm = back.frontmatter;
-  for (const [k, v] of Object.entries(set)) {
-    if (JSON.stringify(fm[k]) !== JSON.stringify(v)) return null;
-  }
-  // The other keys read back as before: lines left behind by a removed key
-  // must not join the key above them.
-  const was = parseDocument(before);
-  if (!was.ok || was.frontmatter === null) return null;
-  const changed = new Set([...Object.keys(set), ...unset]);
-  for (const k of new Set([
-    ...Object.keys(was.frontmatter),
-    ...Object.keys(fm),
-  ])) {
-    if (changed.has(k)) continue;
-    if (JSON.stringify(fm[k]) !== JSON.stringify(was.frontmatter[k])) {
-      return null;
-    }
-  }
-  return unset.every((k) => fm[k] === undefined) ? text : null;
 }
 
 // `set` with modified added just before generated, so a generated new to
@@ -243,7 +187,7 @@ export function planSupersede(
   // itself must be fixed, with or without --at.
   if (
     typeof current === "string" &&
-    new Date(current).getTime() > Date.now() + 10 * 60 * 1000
+    new Date(current).getTime() > Date.now() + CLOCK_AHEAD_MS
   ) {
     return {
       error: `${newPath}'s ${source} (${current}) is in the future; fix it first`,
@@ -257,7 +201,7 @@ export function planSupersede(
   // Measured from the clock, as the check above, not from `at` (whole
   // seconds), so the two agree.
   if (!stamp.given && typeof current === "string" && ahead > 0) {
-    if (new Date(current).getTime() <= Date.now() + 10 * 60 * 1000) {
+    if (new Date(current).getTime() <= Date.now() + CLOCK_AHEAD_MS) {
       at = current;
     }
   }
@@ -295,9 +239,7 @@ export function planSupersede(
   if (!stamp.given) {
     for (const x of newTimes) {
       if (!pastNew(x) || tooFarAhead(x.t)) continue;
-      at = x.request
-        ? new Date(x.t + 1000).toISOString().replace(/\.\d{3}Z$/, "Z")
-        : x.v;
+      at = x.request ? isoSeconds(x.t + 1000) : x.v;
     }
     // Nor at or before an entry of a document it rewrites (a record or a
     // request written in the same second, or by a clock a little ahead):
@@ -309,7 +251,7 @@ export function planSupersede(
       const fm = doc.frontmatter;
       const relinks = RELINKED_KEYS.some((key) =>
         (dependencyTargets(fm[key]) ?? []).some(
-          (v) => target(bundle, v, doc.path) === oldPath,
+          (v) => dependencyTarget(bundle, v, doc.path) === oldPath,
         ),
       );
       if (!relinks) continue;
@@ -327,7 +269,7 @@ export function planSupersede(
         // Not past the clock-ahead limit: a time further ahead is fixed
         // by hand (below).
         if (t >= new Date(at).getTime() && !tooFarAhead(t)) {
-          at = new Date(t + 1000).toISOString().replace(/\.\d{3}Z$/, "Z");
+          at = isoSeconds(t + 1000);
         }
       }
     }
@@ -399,14 +341,16 @@ export function planSupersede(
       const written = dependencyTargets(fm[key]) ?? [];
       // Pointing at the old document would point at itself once moved.
       const kept = written.filter(
-        (v) => target(bundle, v, newPath) !== oldPath,
+        (v) => dependencyTarget(bundle, v, newPath) !== oldPath,
       );
       for (const v of written) {
         if (!kept.includes(v)) dropped.push({ key, from: v });
       }
       const taken: string[] = [];
       if ((INHERITED_KEYS as readonly string[]).includes(key)) {
-        const has = new Set(kept.map((v) => target(bundle, v, newPath) ?? v));
+        const has = new Set(
+          kept.map((v) => dependencyTarget(bundle, v, newPath) ?? v),
+        );
         const old = dependencyTargets(oldDoc.frontmatter[key]);
         if (old === null) {
           notInherited.push({
@@ -416,7 +360,7 @@ export function planSupersede(
           });
         }
         for (const v of old ?? []) {
-          const to = target(bundle, v, oldPath);
+          const to = dependencyTarget(bundle, v, oldPath);
           if (to === newPath || to === oldPath) continue;
           // A link that is already broken stays with the old document.
           if (to === null) {
@@ -443,7 +387,7 @@ export function planSupersede(
     }
     const supersedes = dependencyTargets(fm.supersedes) ?? [];
     addedSupersedes = !supersedes.some(
-      (v) => target(bundle, v, newPath) === oldPath,
+      (v) => dependencyTarget(bundle, v, newPath) === oldPath,
     );
     if (addedSupersedes) {
       const value = [...supersedes, `/${oldPath}`];
@@ -458,7 +402,7 @@ export function planSupersede(
   const names = (value: unknown, from: string): boolean => {
     const written = dependencyTargets(value);
     if (written !== null) {
-      return written.some((v) => target(bundle, v, from) === oldPath);
+      return written.some((v) => dependencyTarget(bundle, v, from) === oldPath);
     }
     // Every string in it, resolved as a path.
     const strings: string[] = [];
@@ -470,7 +414,7 @@ export function planSupersede(
       }
     };
     walk(value);
-    return strings.some((v) => target(bundle, v, from) === oldPath);
+    return strings.some((v) => dependencyTarget(bundle, v, from) === oldPath);
   };
 
   // The documents that point at it.
@@ -492,15 +436,19 @@ export function planSupersede(
         }
         continue;
       }
-      if (!written.some((v) => target(bundle, v, doc.path) === oldPath)) {
+      if (
+        !written.some((v) => dependencyTarget(bundle, v, doc.path) === oldPath)
+      ) {
         continue;
       }
       // The new document once, where the old one was; one that was there
       // already (several old ones replaced by one) is not written twice.
       const value: string[] = [];
-      let placed = written.some((v) => target(bundle, v, doc.path) === newPath);
+      let placed = written.some(
+        (v) => dependencyTarget(bundle, v, doc.path) === newPath,
+      );
       for (const v of written) {
-        const to = target(bundle, v, doc.path);
+        const to = dependencyTarget(bundle, v, doc.path);
         if (to === oldPath) {
           relinked.push({ key, from: v, to: newValue });
           if (!placed) value.push(newValue);
@@ -529,7 +477,7 @@ export function planSupersede(
         (r) =>
           r.by === "adaptrace/supersede" &&
           r.because !== null &&
-          target(bundle, r.because, doc.path) === newPath,
+          dependencyTarget(bundle, r.because, doc.path) === newPath,
       )
       .sort((a, b) => b.at.getTime() - a.at.getTime());
     const open = matching[0];
@@ -541,19 +489,9 @@ export function planSupersede(
     // one. It may share their instant: the entries at the newest time
     // count together, and its hash is of the content after the rewrite.
     // A value that only looks like a datetime (month 13) is not read.
-    const time = (v: unknown) => {
-      const t =
-        typeof v === "string" && DATETIME.test(v)
-          ? new Date(v).getTime()
-          : Number.NaN;
-      return Number.isNaN(t) ? Number.NEGATIVE_INFINITY : t;
-    };
-    const entryTime = (e: unknown) =>
-      time(
-        e !== null && typeof e === "object"
-          ? (e as Record<string, unknown>).at
-          : e,
-      );
+    const orNever = (t: number) =>
+      Number.isNaN(t) ? Number.NEGATIVE_INFINITY : t;
+    const entryTime = (e: unknown) => orNever(recordTime(e));
     const requestEntries = Array.isArray(fm.review_requested)
       ? fm.review_requested
       : [];
@@ -576,7 +514,7 @@ export function planSupersede(
       open !== undefined && open.at.getTime() > others ? open : undefined;
     if (current === undefined && tooFarAhead(others)) {
       return {
-        error: `${doc.path} has a record or request in the future (${new Date(others).toISOString().replace(/\.\d{3}Z$/, "Z")}); fix that date by hand first`,
+        error: `${doc.path} has a record or request in the future (${isoSeconds(others)}); fix that date by hand first`,
       };
     }
     if (current === undefined && new Date(at).getTime() < others) {
@@ -605,7 +543,7 @@ export function planSupersede(
     }
     const clean = cleanByHash(before, doc.path);
     // modified: any change moves it (ADR-063); generated stays.
-    let edited = edit(before, withModifiedOf(fm, set));
+    let edited = safeEdit(before, withModifiedOf(fm, set));
     // An open request for the same new document records the content after
     // this rewrite as well.
     // When that would remove a comment, a new request with the hash goes
@@ -683,7 +621,7 @@ export function planSupersede(
       own !== null && own.t > early.at ? { path: newPath, at: own.t } : early;
     return {
       // The same time is refused only for a request of the new document.
-      error: `${latest.path} has a record or request at ${new Date(latest.at).toISOString().replace(/\.\d{3}Z$/, "Z")}, later than the time to write (${at})${latest.path === newPath ? " or the same" : ""}; give a later --at`,
+      error: `${latest.path} has a record or request at ${isoSeconds(latest.at)}, later than the time to write (${at})${latest.path === newPath ? " or the same" : ""}; give a later --at`,
     };
   }
   // The new document takes over a role when anything changes, so the moved
@@ -710,12 +648,12 @@ export function planSupersede(
       set.generated = { ...generated, by, at: sameInstant ? generated.at : at };
     }
     const before = read(newPath);
-    const unmodified = edit(before, set, unset);
+    const unmodified = safeEdit(before, set, unset);
     // modified too, when anything else changes (ADR-063).
     const text =
       unmodified === null || unmodified === before
         ? unmodified
-        : edit(before, withModifiedOf(fm, set), unset);
+        : safeEdit(before, withModifiedOf(fm, set), unset);
     // Its generated records the content as written now (ADR-064): a new
     // generated is checked below first, and one kept at the same instant
     // gets it only when the hash shows nobody changed the content before.
@@ -788,7 +726,7 @@ export function planSupersede(
   // leaves it live, and running again finishes the job.
   if (deprecating) {
     const before = read(oldPath);
-    const text = edit(
+    const text = safeEdit(
       before,
       withModifiedOf(oldDoc.frontmatter, { status: "deprecated" }),
     );
@@ -827,7 +765,9 @@ export function planSupersede(
       if (doc.frontmatter.status === "deprecated") continue;
       if (review.includes(doc.path)) continue;
       const blocks = dependencyTargets(doc.frontmatter.blocks) ?? [];
-      if (blocks.some((v) => target(bundle, v, doc.path) === newPath)) {
+      if (
+        blocks.some((v) => dependencyTarget(bundle, v, doc.path) === newPath)
+      ) {
         blocking.push(doc.path);
       }
     }
@@ -835,7 +775,7 @@ export function planSupersede(
   // From the old one's blocks, not only what this run takes over, so a
   // second run after a failed write still lists them.
   const waiting = (dependencyTargets(oldDoc.frontmatter.blocks) ?? [])
-    .map((v) => target(bundle, v, oldPath))
+    .map((v) => dependencyTarget(bundle, v, oldPath))
     .filter(
       (p): p is string =>
         p !== null &&

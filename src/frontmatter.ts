@@ -385,3 +385,46 @@ export function comments(text: string): number {
     .map((l) => l.replace(/"(?:[^"\\]|\\.)*"|'(?:[^']|'')*'/g, '""'))
     .filter((l) => /(^|\s)#/.test(l)).length;
 }
+
+// editFrontmatter, checked: the keys read back as set and unset, or null.
+// A list broken by a comment at column 0, for one, is not edited safely.
+export function safeEdit(
+  before: string,
+  set: Record<string, unknown>,
+  unset: string[] = [],
+): string | null {
+  // New keys above generated, as the skills write them.
+  const text = editFrontmatter(before, set, unset, undefined, "generated");
+  // A key written another way ("depends_on": ...) is not edited but added
+  // again; the YAML parser keeps the last, so count the lines.
+  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
+  const end = lines.findIndex((l, i) => i > 0 && DELIMITER.test(l));
+  const head = lines.slice(1, end === -1 ? lines.length : end);
+  for (const k of [...Object.keys(set), ...unset]) {
+    const key = new RegExp(`^(["']?)${k}\\1\\s*:`);
+    if (head.filter((l) => key.test(l)).length > (k in set ? 1 : 0)) {
+      return null;
+    }
+  }
+  const back = parseDocument(text);
+  if (!back.ok || back.frontmatter === null) return null;
+  const fm = back.frontmatter;
+  for (const [k, v] of Object.entries(set)) {
+    if (JSON.stringify(fm[k]) !== JSON.stringify(v)) return null;
+  }
+  // The other keys read back as before: lines left behind by a removed key
+  // must not join the key above them.
+  const was = parseDocument(before);
+  if (!was.ok || was.frontmatter === null) return null;
+  const changed = new Set([...Object.keys(set), ...unset]);
+  for (const k of new Set([
+    ...Object.keys(was.frontmatter),
+    ...Object.keys(fm),
+  ])) {
+    if (changed.has(k)) continue;
+    if (JSON.stringify(fm[k]) !== JSON.stringify(was.frontmatter[k])) {
+      return null;
+    }
+  }
+  return unset.every((k) => fm[k] === undefined) ? text : null;
+}

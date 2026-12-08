@@ -1,20 +1,31 @@
 // link and settle (ADR-072): the CLI writes the records for a change of
 // dependencies and for a settled review request, so the skills only ask
 // the person what they judged.
+
 import { posix } from "node:path";
 import { type Bundle, type Concept, withFiles } from "./bundle";
 import { driftIssues, hashDrift, latestRecords, uncheckedError } from "./drift";
-import { addReviewRequest, comments, parseDocument } from "./frontmatter";
-import { buildGraph, conceptAt, dependencyTargets } from "./graph";
+import {
+  addReviewRequest,
+  comments,
+  parseDocument,
+  safeEdit,
+} from "./frontmatter";
+import {
+  buildGraph,
+  conceptAt,
+  dependencyTarget,
+  dependencyTargets,
+} from "./graph";
 import { conceptHash, documentHash, recordHash, sameHash } from "./hash";
 import { reviewRequests } from "./history";
 import { resolvePath } from "./links";
 import { proposeFiles } from "./propose";
 import { fileSha256, localResources, recordResources } from "./resource";
-import { DATETIME, DEPENDENCY_KEY_NAMES, DEPENDENCY_KEYS } from "./schema";
+import { DEPENDENCY_KEY_NAMES, DEPENDENCY_KEYS } from "./schema";
 import { hiddenError, planStamp, recordStamp } from "./stamp";
-import { type Stamp, withModified } from "./stamps";
-import { edit, same } from "./supersede";
+import { recordTime, type Stamp, withModified } from "./stamps";
+import { same } from "./supersede";
 import { validate } from "./validate";
 
 // The dependency keys link changes. supersedes is supersede's own.
@@ -32,7 +43,7 @@ const PROPAGATING_KEYS = DEPENDENCY_KEY_NAMES.filter(
 );
 
 // Who writes the review requests of link, as supersede does its own.
-export const LINK_BY = "adaptrace/link";
+const LINK_BY = "adaptrace/link";
 
 export interface LinkOption {
   key: string;
@@ -77,11 +88,6 @@ export function namedDocument(bundle: Bundle, value: string): string | null {
   return conceptAt(bundle, v);
 }
 
-function target(bundle: Bundle, value: string, from: string): string | null {
-  const resolved = resolvePath(value, from);
-  return resolved === null ? null : conceptAt(bundle, resolved);
-}
-
 // The documents the removed review requests came from (their because), as
 // bundle paths: `entries` as written, `kept` the ones left.
 function settledBecause(
@@ -99,7 +105,7 @@ function settledBecause(
         : undefined,
     )
     .filter((b): b is string => typeof b === "string")
-    .map((b) => target(bundle, b, path))
+    .map((b) => dependencyTarget(bundle, b, path))
     .filter((b): b is string => b !== null);
 }
 
@@ -225,7 +231,7 @@ export function planLink(
     // Every entry that names it: one written twice is removed whole.
     const matches = (v: string) =>
       to !== null
-        ? target(bundle, v, path) === to
+        ? dependencyTarget(bundle, v, path) === to
         : writtenAs(v, path) === want;
     const hits = list.filter(matches);
     if (hits.length === 0) return { error: `${path} has no ${key}: ${value}` };
@@ -243,7 +249,7 @@ export function planLink(
     if (bundle.concepts.get(to)?.frontmatter.status === "deprecated") {
       return { error: `${to} is deprecated` };
     }
-    if (list.some((v) => target(bundle, v, path) === to)) {
+    if (list.some((v) => dependencyTarget(bundle, v, path) === to)) {
       return { error: `${path} already has ${key}: /${to}` };
     }
     list.push(`/${to}`);
@@ -254,7 +260,8 @@ export function planLink(
     added.some((a) =>
       removed.some(
         (r) =>
-          r.key === a.key && target(bundle, r.from, path) === a.to.slice(1),
+          r.key === a.key &&
+          dependencyTarget(bundle, r.from, path) === a.to.slice(1),
       ),
     )
   ) {
@@ -266,7 +273,7 @@ export function planLink(
   // make the document out of date.
   for (const key of PROPAGATING_KEYS) {
     for (const v of lists.get(key) ?? dependencyTargets(fm[key]) ?? []) {
-      const t = target(bundle, v, path);
+      const t = dependencyTarget(bundle, v, path);
       if (t !== null) gone.delete(t);
     }
   }
@@ -280,9 +287,9 @@ export function planLink(
   );
   // Under any dependency key, changed or not, as gone is told.
   const named = (v: string, b: string) => {
-    const t = target(bundle, b, path);
+    const t = dependencyTarget(bundle, b, path);
     return t !== null
-      ? target(bundle, v, path) === t
+      ? dependencyTarget(bundle, v, path) === t
       : writtenAs(v, path) === writtenAs(b, path);
   };
   const stillNamed = (b: string) =>
@@ -408,7 +415,7 @@ export function planLink(
     }
   }
   const before = read(path);
-  const edited = edit(before, set, unset);
+  const edited = safeEdit(before, set, unset);
   if (edited === null || comments(edited) < comments(before)) {
     return {
       error: `${path}: its dependencies cannot be changed safely (a comment or a quoted key, for example); edit it by hand`,
@@ -594,7 +601,7 @@ function planReviewed(
       const v = from(e);
       if (v === null) return false;
       return to !== null
-        ? target(bundle, v, path) === to
+        ? dependencyTarget(bundle, v, path) === to
         : writtenAs(v, path) === want;
     });
     if (!hits.some(Boolean)) {
@@ -741,8 +748,8 @@ function planReviewed(
     entries.length === 0
       ? Object.keys(files).length === 0 && !emptyList
         ? before
-        : edit(before, files, emptyList ? ["review_requested"] : [])
-      : edit(
+        : safeEdit(before, files, emptyList ? ["review_requested"] : [])
+      : safeEdit(
           before,
           { ...files, ...(requests ?? {}) },
           kept.length > 0 ? [] : ["review_requested"],
@@ -782,15 +789,7 @@ function planReviewed(
 function frontmatterMoved(doc: Concept): boolean | null {
   const fm = doc.frontmatter;
   // A legacy timestamp is a datetime string: dated, without a hash.
-  const time = (e: unknown) => {
-    const at =
-      e !== null && typeof e === "object"
-        ? (e as Record<string, unknown>).at
-        : e;
-    return typeof at === "string" && DATETIME.test(at)
-      ? Date.parse(at)
-      : Number.NaN;
-  };
+  const time = recordTime;
   const entries = [
     ...latestRecords(fm),
     ...(Array.isArray(fm.review_requested) ? fm.review_requested : []),

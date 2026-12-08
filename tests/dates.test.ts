@@ -9,9 +9,10 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { gitCheck } from "../src/backfill";
 import { loadBundle } from "../src/bundle";
 import { run } from "../src/cli";
-import { gitDrift, missingDateIssues } from "../src/drift";
+import { missingDateIssues } from "../src/drift";
 import { migrateDates } from "../src/migrate";
 
 const DOC = (fm: string, body: string) =>
@@ -74,7 +75,7 @@ async function repo() {
   // The git walk stamp --backfill makes (validate no longer reads git).
   const drift = async () => {
     const b = await loadBundle(bundle);
-    return gitDrift(b, [...b.concepts.values()]).map((i) => i.file);
+    return [...gitCheck(b, [...b.concepts.values()]).stale.keys()];
   };
   return { dir, bundle, write, commit, drift };
 }
@@ -253,8 +254,9 @@ test("a shallow clone says the check was not made", async () => {
       clone,
     ]);
     const cloned = await loadBundle(join(clone, ".adaptrace"));
-    const issues = gitDrift(cloned, [...cloned.concepts.values()]);
-    expect(issues.map((i) => i.code)).toEqual(["stale-generated-skipped"]);
+    const checked = gitCheck(cloned, [...cloned.concepts.values()]);
+    expect(checked.refused).toContain("a shallow clone");
+    expect(checked.stale.size).toBe(0);
   } finally {
     await rm(r.dir, { recursive: true, force: true });
     await rm(clone, { recursive: true, force: true });
@@ -379,7 +381,12 @@ test("outside git, nothing is reported", async () => {
     await mkdir(join(dir, "req"));
     await writeFile(join(dir, "req/a.md"), DOC(GENERATED, "one"));
     const b = await loadBundle(dir);
-    expect(gitDrift(b, [...b.concepts.values()])).toEqual([]);
+    const checked = gitCheck(b, [...b.concepts.values()]);
+    expect([checked.stale.size, checked.unsure.size, checked.refused]).toEqual([
+      0,
+      0,
+      null,
+    ]);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
@@ -627,10 +634,11 @@ test("the git walk counts the title, dependency keys and sources, and a dependen
   const r = await repo();
   const A = (fm: string, title = "A") =>
     `---\ntype: Requirement\ntitle: ${title}\n${fm}${GENERATED}---\n\n# A\n\none\n`;
-  const message = async () =>
-    gitDrift(await loadBundle(r.bundle), [
+  const message = async () => [
+    ...gitCheck(await loadBundle(r.bundle), [
       ...(await loadBundle(r.bundle)).concepts.values(),
-    ]).map((i) => i.message);
+    ]).stale.values(),
+  ];
   try {
     await r.write(
       "req/a.md",
@@ -657,7 +665,10 @@ test("the git walk counts the title, dependency keys and sources, and a dependen
       ),
     );
     expect(await message()).toEqual([
-      "the content (title, depends_on, sources) changed in uncommitted changes without a new generated or verified: record it with adaptrace stamp (generated); set (for title or sources) and review need the hashes in the record and the review requests first, or undo the change before committing it",
+      {
+        where: "uncommitted changes",
+        changed: ["title", "depends_on", "sources"],
+      },
     ]);
     // A dependency moved with supersede's review request counts too: the
     // guess that told such a rewrite apart was removed in v3.0.0 (ADR-070).

@@ -1,7 +1,6 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import pkg from "../../../package.json";
-import { nowIso } from "../../backlog";
 import type { Bundle } from "../../bundle";
 import { conflictsContext, type JudgedPair, judgePairs } from "../../conflicts";
 import { buildGraph } from "../../graph";
@@ -26,8 +25,8 @@ import {
   safeWords,
   title,
 } from "../../output";
-
 import { proposeFiles } from "../../propose";
+import { isoSeconds } from "../../stamps";
 import {
   type Command,
   type Context,
@@ -190,7 +189,7 @@ export async function runMeeting({
   let draft = meetingDraft(view, {
     today: localDate(now),
     by: values.by ?? `adaptrace/${pkg.version}`,
-    now: nowIso(now),
+    now: isoSeconds(now),
     decide,
     date: meetingDate,
     name: meetingName,

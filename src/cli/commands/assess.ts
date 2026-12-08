@@ -1,12 +1,12 @@
 import pkg from "../../../package.json";
 import type { AssessContext } from "../../assess";
 import { assessContext } from "../../assess";
-import { nowIso } from "../../backlog";
 import { buildGraph } from "../../graph";
 import { lastUpdated } from "../../history";
 import { findConcept } from "../../impact";
 import { type Assessment, assess, withoutFrontmatter } from "../../llm";
 import { assessToJson, day, indent, plural } from "../../output";
+import { isoSeconds } from "../../stamps";
 import {
   type Command,
   type Context,
@@ -46,7 +46,7 @@ export async function runAssess({
       : await assess(bundle, ctx, {
           command,
           by: values.by ?? `adaptrace/${pkg.version}`,
-          now: nowIso(new Date()),
+          now: isoSeconds(new Date()),
           timeoutMs: timeout,
           jobs,
         });
