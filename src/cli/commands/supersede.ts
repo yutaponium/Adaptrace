@@ -130,7 +130,7 @@ export function formatSupersede(
   });
   if (plan.review.length > 0) {
     lines.push(
-      `To review: written for ${plan.old}, now pointing at ${plan.new}. Each gets review_requested, so stale lists it until the request is settled. Review each, then record the review with adaptrace review (--meaning-changed when the meaning changed), which settles the request (for a request without a hash, which review refuses, adaptrace settle; for a wording fix, adaptrace stamp --verified first), or mark the work no longer needed as deprecated`,
+      `To review: written for ${plan.old}, now pointing at ${plan.new}. Each gets review_requested, so stale lists it until the request is settled. Review each, then record the review with adaptrace review (--meaning-changed when the meaning changed), which settles the request (for a request without a hash, which review refuses, adaptrace settle, after adaptrace stamp --verified for a wording fix), or mark the work no longer needed as deprecated`,
       ...plan.review.map((p) => `  ${p}`),
       "",
     );

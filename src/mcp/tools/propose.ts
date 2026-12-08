@@ -477,7 +477,7 @@ export function registerProposeUpdate(
           resources
             ? "resources records the files' sha256 along with an edit; to record them with a review, use propose_review with files: true"
             : settling.kept !== undefined
-              ? "keeping every review request changes nothing: record the review with propose_review, which settles the requests (because picks them)"
+              ? "keeping every review request changes nothing: record the review with propose_review, which settles the requests (because picks them; for a request without a hash, which it refuses, propose_settle)"
               : "nothing to change: created, modified, generated and timestamp are set by Adaptrace (fix a malformed created or modified by hand); give the keys or the body to change",
         );
       }
@@ -568,7 +568,7 @@ export function registerProposeUpdate(
         (settles || rewritten === before)
       ) {
         return fail(
-          "this edit changes no content (body, title, dependency keys or sources), so it records no review: settle review_requested with propose_review, and make the other changes in another call",
+          "this edit changes no content (body, title, dependency keys or sources), so it records no review: settle review_requested with propose_review (for a request or latest record without a hash, which propose_review refuses: propose_settle, or propose_stamp), and make the other changes in another call",
         );
       }
       return proposeIfReadable(bundle, found, before, text);
