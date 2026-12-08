@@ -76,7 +76,10 @@ Commands:
                       generated with --changed (shows the change; --write applies it)
   review <document>   Record the review of <document>: verified (a body edited by hand
                       counts as a wording fix where the records have a hash), or
-                      generated with --meaning-changed;
+                      generated with --meaning-changed; a title, dependency or sources
+                      changed without a record, or, in a recorded document, a newest
+                      record or request without a hash (stamp --backfill adds it), is
+                      refused;
                       settles its review requests (--because picks them) and, with
                       --files, records the SHA-256 of its files (shows the change;
                       --write applies it)

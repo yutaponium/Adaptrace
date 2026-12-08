@@ -330,7 +330,7 @@ adaptrace stamp --backfill [bundle]                                   # 移行�
 - 内容が、最新の記録である `generated` のハッシュと同じ文書に `generated` を書くことは、使い方の誤りです。最新の記録が `verified` なら書けます。誤って `--verified` で記録した変更を、`generated` で記録し直せます。内容は変わっていないので、依存元が古くなったと示されるだけだからです。見直しの記録なら `--verified` を使います
 - 見直しの依頼（`review_requested`）は変えません。依頼を済ませるときは、`settle` を使います（下の「見直しの依頼を済ませる」）
 - `--verified` は、文書が依存先より古いときは、使い方の誤りにします（下の「`verified` を書く前の確認」）
-- `validate` のエラーがある文書には書きません
+- `validate` のエラーがある文書には書きません。ただし、依存先の文書が存在しない誤り（`dependency-target`）は除きます。URLやバンドルの外を指す依存先は除きません。手の変更を先に記録し、その後に `link --remove` で外せるようにするためです
 - `--backfill` は、最新の記録に `sha256` がない文書に、今の内容のハッシュを追加します。追加するのは最新の記録です。`modified` も書きます。`--by` は `modified` の `by` で、既定は `adaptrace/<バージョン>` です
   - gitの検査で `stale-generated` が出ている文書には書きません。記録のない変更を隠すためです。先に `generated` か `verified` を書いてください
   - 最新の記録が古い `timestamp` の文書には書きません。`stamp` で記録してください
@@ -429,7 +429,7 @@ adaptrace review tasks/sender.md --files --by human:sato                        
 
 | 文書の状態 | `--meaning-changed` なし | `--meaning-changed` あり |
 | --- | --- | --- |
-| 最新の記録と依頼の後に変更がない | `verified` | 使い方の誤り。記録にハッシュがない文書では、変更の有無を判定せずに `generated` を書く |
+| 最新の記録と依頼の後に変更がない | `verified` | 使い方の誤り |
 | 最新の記録の後に本文の変更がある（`stale-generated`） | `verified`（今のハッシュ） | `generated` |
 
 - 見直しの依頼は、同じ書き込みで外します。`--because` を指定すると、`because` がその文書の項目だけを外します。指定がなければ、すべての項目を外します。依頼がない文書も記録します
@@ -443,9 +443,9 @@ adaptrace review tasks/sender.md --files --by human:sato                        
   - `review_requested` がリストでない文書と、`validate` のエラーがある文書。ただし、`settle` と同じく、存在しない依存先（`dependency-target`）は除きます
   - 外す項目に、`stale` が読めない項目がある場合と、ハッシュのない依頼がある文書で `--because` を指定して一部だけを外す場合。`settle` と同じです
   - `--meaning-changed` で、内容が最新の記録か、どれかの依頼のハッシュと同じ文書
-  - `--meaning-changed` がなく、最新の記録の後に、`title`、依存関係のキー、`sources` が変わっている文書。最新の記録と依頼のうち、最も新しいものの内容と比べます。これらの変更は、意味の変更として扱います。依存関係は `link` で変えます
+  - 最新の記録の後に、`title`、依存関係のキー、`sources` が記録なしに変わっている文書。`--meaning-changed` があっても断ります。人が手で変更するのは本文だけとし、これらのキーはCLI、MCPのツール、skillで変更するためです。先に `stamp` で記録してください。手で変えた依存関係は、元に戻してから `link` で変更することもできます。最新の記録と依頼のうち、最も新しいものの内容と比べます
   - `--meaning-changed` がなく、記録（`generated`、`verified`）がない文書。内容が記録されていないためです
-  - `--meaning-changed` がなく、最新の記録か見直しの依頼に、読めるハッシュがない文書で、内容が変わっていないことをgitで確認できない場合。gitが変更を見つけた場合と、gitで判定できない場合（gitの外、浅いクローンなど）です。gitでは、変わった部分のすべてを判定できないためです。言い回しだけなら、先に `stamp --verified` で記録します
+  - 記録があり、最も新しい記録か見直しの依頼に読めるハッシュがない文書。`--meaning-changed` があっても断ります。何が変わったかを判定できないためです。gitの履歴では、変わった部分までは判定できません。最新の記録にハッシュがなければ、先に `stamp --backfill` でハッシュを追加してください。gitで記録の後に変更がないと確認できる文書に追加します。追加できない文書と、ハッシュのない依頼が最も新しい文書は、`stamp` で記録します。言い回しだけなら `--verified` を付けます。手で変えた `title`、依存関係、`sources` は、その前に元に戻します。`stamp` は見直しの依頼を外しません。記録の後に、`review` を `--meaning-changed` なしで実行して、依頼を済ませます
   - `--files` で、`resource` と `sources` がローカルのファイルを指していない文書と、指しているファイルが読めない文書
 - 既定では差分を示すだけです。`--write` を付けると書き込みます。`--at` の決まりは `stamp` と同じです
 - `--format json`：`settle` と同じ項目に、`recorded`（`--files` で記録したキー。`resource_sha256`、`sources`）を加えて返します

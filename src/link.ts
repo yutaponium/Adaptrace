@@ -7,11 +7,11 @@ import { driftIssues, hashDrift, latestRecords } from "./drift";
 import { addReviewRequest, comments, parseDocument } from "./frontmatter";
 import { buildGraph, conceptAt, dependencyTargets } from "./graph";
 import { conceptHash, documentHash, recordHash, sameHash } from "./hash";
-import { git, reviewRequests } from "./history";
+import { reviewRequests } from "./history";
 import { resolvePath } from "./links";
 import { proposeFiles } from "./propose";
 import { fileSha256, localResources, recordResources } from "./resource";
-import { DEPENDENCY_KEY_NAMES, DEPENDENCY_KEYS } from "./schema";
+import { DATETIME, DEPENDENCY_KEY_NAMES, DEPENDENCY_KEYS } from "./schema";
 import { hiddenError, planStamp, recordStamp } from "./stamp";
 import { type Stamp, withModified } from "./stamps";
 import { edit, same } from "./supersede";
@@ -650,40 +650,51 @@ function planReviewed(
       error: `${path}: its content changed after its latest record or request (stale-generated); if the body was fixed in this review and its meaning changed, give --changed; if only the wording changed, record that first with adaptrace stamp --verified, then adaptrace settle`,
     };
   }
-  // review records a hand edit as reviewed only for the body: a change of
-  // the title, a dependency key or sources is a change of meaning (link
-  // for a dependency), so it is not recorded as a wording fix. The hashes
-  // tell the sides. Without them, git tells only whether the content
-  // changed, not every part that did: a wording fix is recorded only when
-  // git confirms that nothing changed, and otherwise the person says.
-  if (!settle && !options.changed) {
-    const sides = hashDrift(doc);
-    if (sides !== null && sides.length > 0 && frontmatterMoved(doc)) {
-      return {
-        error: `${path}: its title, dependency keys or sources changed after its latest record or request; give --meaning-changed if that is part of this review (adaptrace link changes a dependency with a review request)`,
-      };
-    }
-    // Never recorded: a review of no recorded content would date it.
-    if (latestRecords(fm).length === 0) {
-      return {
-        error: `${path} has no record of its content (generated); give --meaning-changed to record it with generated, or record it with adaptrace stamp first`,
-      };
-    }
-    if (sides === null) {
-      const unsure = new Set<string>();
-      const found = driftIssues(bundle, [doc], unsure);
-      const changed = found.some((i) => i.code === "stale-generated");
-      const confirmed =
-        !changed &&
-        !unsure.has(path) &&
-        !found.some((i) => i.code === "stale-generated-skipped") &&
-        git(bundle.root, ["rev-parse", "--verify", "-q", "HEAD"]) !== null;
-      if (!confirmed) {
-        return {
-          error: `${path}: its latest record or a review request has no hash this version reads, and ${changed ? "git finds its content changed after its latest record" : "git cannot confirm that its content did not change"}, so whether only the wording changed cannot be told; give --meaning-changed if the meaning changed, or record a wording fix with adaptrace stamp --verified first`,
-        };
-      }
-    }
+  // A person edits only the body by hand; the title, the dependency keys
+  // and sources are changed with the CLI, the MCP tools or the skills,
+  // which record the change (ADR-078). review records a review of the
+  // body, so such a change left without a record is recorded first, with
+  // or without --meaning-changed. The newest record or request tells it by
+  // its hash. Without one, git tells only whether the content changed, not
+  // every part that did, so the review is recorded only when git confirms
+  // that nothing changed on disk; otherwise the change is recorded first.
+  const recorded = latestRecords(fm).length > 0;
+  const moved = settle ? false : frontmatterMoved(doc);
+  if (moved === true) {
+    return {
+      error: `${path}: its title, dependency keys or sources changed after its newest record or request without a record (by hand, or by a supersede rewrite whose review request is dated before a later record); review records a body edited by hand only: record that change with adaptrace stamp first (--verified when it does not change the meaning, as a supersede rewrite does not), or undo a dependency edited by hand and make it with adaptrace link`,
+    };
+  }
+  // Without a hash on the newest record or request, what changed cannot
+  // be told (git cannot tell the parts): the content is recorded first,
+  // with stamp --backfill where git shows it did not change, or stamp.
+  if (moved === null && recorded) {
+    // stamp --backfill adds a hash only to latest records without one (not
+    // a legacy timestamp, nor one of an unknown method), and skips a
+    // document with a request without a hash: otherwise stamp records it.
+    const latest = latestRecords(fm);
+    const backfill =
+      latest.every((e) => typeof e !== "string") &&
+      latest.map(recordHash).every((r) => r.kind === "none") &&
+      (Array.isArray(fm.review_requested) ? fm.review_requested : [])
+        .map(recordHash)
+        .every((r) => r.kind === "hash");
+    // A title, dependency or sources changed by hand is undone first:
+    // stamp would record it, and nothing here tells it from a wording fix.
+    const undo =
+      "undo a title, dependency or sources changed by hand (adaptrace link changes a dependency)";
+    return {
+      error: backfill
+        ? `${path}: its latest record has no hash, so what changed cannot be told; ${undo}, then add the hash with adaptrace stamp --backfill (every document without one, where git shows no change since its record), or record the content with adaptrace stamp (--verified for a wording fix), then run adaptrace review`
+        : `${path}: its newest record or review request has no hash this version reads, so what changed cannot be told; ${undo}, then record the content with adaptrace stamp (--verified for a wording fix), then run adaptrace review`,
+    };
+  }
+
+  // Never recorded: a review of no recorded content would date it.
+  if (!settle && !options.changed && !recorded) {
+    return {
+      error: `${path} has no record of its content (generated); give --meaning-changed to record it with generated, or record it with adaptrace stamp first`,
+    };
   }
   // --changed is for a body changed in the review: a content that is still
   // what a request recorded changed nothing since.
@@ -773,26 +784,32 @@ function planReviewed(
 // Whether the title, a dependency key or sources changed after Adaptrace
 // last recorded the content: against the newest of the latest records and
 // the review requests (link and supersede write those with the content
-// they leave). An older one is not compared: what came after it may have
-// changed them, and going back to it by hand is a change too.
-function frontmatterMoved(doc: Concept): boolean {
+// they leave, dated after the latest record, so the newest is the last).
+// An older one is not compared: what came after it may have changed them,
+// and going back to it by hand is a change too. null when the newest has
+// no hash this version reads.
+function frontmatterMoved(doc: Concept): boolean | null {
   const fm = doc.frontmatter;
+  // A legacy timestamp is a datetime string: dated, without a hash.
   const time = (e: unknown) => {
     const at =
       e !== null && typeof e === "object"
         ? (e as Record<string, unknown>).at
-        : undefined;
-    return typeof at === "string" ? Date.parse(at) : Number.NaN;
+        : e;
+    return typeof at === "string" && DATETIME.test(at)
+      ? Date.parse(at)
+      : Number.NaN;
   };
   const entries = [
     ...latestRecords(fm),
     ...(Array.isArray(fm.review_requested) ? fm.review_requested : []),
   ];
-  const newest = Math.max(...entries.map(time).filter(Number.isFinite));
+  const times = entries.map(time).filter(Number.isFinite);
+  if (times.length === 0) return null;
+  const newest = entries
+    .filter((e) => time(e) === Math.max(...times))
+    .map(recordHash);
+  if (newest.some((r) => r.kind !== "hash")) return null;
   const now = conceptHash(doc).frontmatter;
-  const hashes = entries
-    .filter((e) => time(e) === newest)
-    .map(recordHash)
-    .flatMap((r) => (r.kind === "hash" ? [r.hash.frontmatter] : []));
-  return hashes.length > 0 && !hashes.includes(now);
+  return !newest.some((r) => r.kind === "hash" && r.hash.frontmatter === now);
 }

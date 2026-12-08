@@ -89,6 +89,7 @@ const HINTS: [RegExp, string][] = [
   [/(?<!CLI's )adaptrace stamp/g, "propose_stamp"],
   [/adaptrace settle/g, "propose_settle"],
   [/adaptrace link/g, "propose_link"],
+  [/adaptrace review/g, "propose_review"],
   [/(?<![\w-])--meaning-changed\b/g, "meaningChanged: true"],
   [/(?<![\w-])--files\b/g, "files: true"],
   [/: use supersede\b/g, ": use propose_supersede"],
@@ -375,7 +376,7 @@ export function registerProposeReview(
     {
       title: "Propose recording a review",
       description:
-        "Record the review of a document, as adaptrace review does (ADR-077). Say only what the person judged: whether the review changed the meaning (meaningChanged), which requests it settles (because), and whether the files in resource and sources were reviewed too (files); body applies a fix made in the review. How it is recorded follows from the document: verified, or generated when the meaning changed; its review requests are settled in the same write. A draft is recorded too; a body edited by hand before is recorded as a wording fix unless meaningChanged (a title, dependency or sources edited by hand needs meaningChanged; so does any edit by hand in a document whose records have no hash, or record a wording fix with propose_stamp first). Nothing is written; do not apply the result when errors is true (the CLI would not write it).",
+        "Record the review of a document, as adaptrace review does (ADR-077). Say only what the person judged: whether the review changed the meaning (meaningChanged), which requests it settles (because), and whether the files in resource and sources were reviewed too (files); body applies a fix made in the review. How it is recorded follows from the document: verified, or generated when the meaning changed; its review requests are settled in the same write. A draft is recorded too; a body edited by hand before is recorded as a wording fix unless meaningChanged. Refused, with meaningChanged too: a title, dependency or sources changed without a record, and a document whose newest record or request has no hash; record it with propose_stamp first (adaptrace stamp --backfill adds a hash to a latest record without one). Nothing is written; do not apply the result when errors is true (the CLI would not write it).",
       inputSchema: {
         path: z.string(),
         body: z

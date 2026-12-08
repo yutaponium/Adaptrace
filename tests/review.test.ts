@@ -223,7 +223,7 @@ test("a dependency whose document is gone does not stop a wording fix", async ()
   expect((await fm(dir)).review_requested).toBeUndefined();
 });
 
-test("a title or dependency changed by hand is not recorded as a wording fix", async () => {
+test("a title changed without a record is recorded with stamp first, not by review", async () => {
   const dir = await bundle(false);
   const p = join(dir, TASK);
   await writeFile(
@@ -233,10 +233,16 @@ test("a title or dependency changed by hand is not recorded as a wording fix", a
       "title: Set up the SNS topic",
     ),
   );
-  const r = await review(dir);
-  expect(r.code).toBe(2);
-  expect(r.err).toContain("give --meaning-changed");
-  expect((await review(dir, "--meaning-changed")).code).toBe(0);
+  // A person edits only the body by hand: with --meaning-changed too.
+  for (const more of [[], ["--meaning-changed"]]) {
+    const r = await review(dir, ...more);
+    expect(r.code).toBe(2);
+    expect(r.err).toContain("record that change with adaptrace stamp first");
+  }
+  expect(
+    (await cli(dir, ["stamp", TASK, "--by", "human:sato", "--write"])).code,
+  ).toBe(0);
+  expect((await review(dir)).code).toBe(0);
 });
 
 test("a request supersede wrote without a hash: a hand edit is recorded with stamp --verified first", async () => {
@@ -273,7 +279,9 @@ test("a request supersede wrote without a hash: a hand edit is recorded with sta
   // first, not with --meaning-changed (which would move generated).
   const r = await cli(dir, ["review", sender, "--by", "human:sato"]);
   expect(r.code).toBe(2);
-  expect(r.err).toContain("adaptrace stamp --verified first");
+  expect(r.err).toContain(
+    "its newest record or review request has no hash this version reads",
+  );
   expect(
     (
       await cli(dir, [
@@ -291,7 +299,7 @@ test("a request supersede wrote without a hash: a hand edit is recorded with sta
   expect(after.out).toContain("verified");
 });
 
-test("without a hash, a change git sees is not taken as a wording fix", async () => {
+test("without a hash, a change is recorded with stamp first, with --meaning-changed too", async () => {
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-review-git-"));
   dirs.push(dir);
   await cp("tests/fixtures/supersede", dir, { recursive: true });
@@ -320,11 +328,19 @@ test("without a hash, a change git sees is not taken as a wording fix", async ()
   );
   const r = await review(dir);
   expect(r.code).toBe(2);
-  expect(r.err).toContain("git finds its content changed");
-  expect((await review(dir, "--meaning-changed")).code).toBe(0);
+  expect(r.err).toContain("has no hash");
+  // --meaning-changed does not take a change git cannot tell apart either:
+  // it is recorded with stamp first.
+  const m = await review(dir, "--meaning-changed");
+  expect(m.code).toBe(2);
+  expect(m.err).toContain("has no hash");
+  expect(
+    (await cli(dir, ["stamp", TASK, "--by", "human:sato", "--write"])).code,
+  ).toBe(0);
+  expect((await review(dir)).code).toBe(0);
 });
 
-test("without a hash, a body changed by hand is left to the person; nothing changed, as git confirms, is a review", async () => {
+test("without a hash, review asks for stamp --backfill or stamp first", async () => {
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-review-git-"));
   dirs.push(dir);
   await cp("tests/fixtures/supersede", dir, { recursive: true });
@@ -343,12 +359,30 @@ test("without a hash, a body changed by hand is left to the person; nothing chan
   git("init", "-q");
   git("add", "-A");
   git("commit", "-qm", "init");
-  // Nothing changed, as git confirms: a review with verified.
+  // Nothing changed, as git confirms: stamp --backfill adds the hash, and
+  // review records the review.
+  expect((await review(dir)).code).toBe(2);
+  expect(
+    (await cli(dir, ["stamp", "--backfill", "--by", "human:sato", "--write"]))
+      .code,
+  ).toBe(0);
   expect((await cli(dir, ["review", TASK, "--by", "human:sato"])).code).toBe(0);
+  // A document without a hash again: a body edited by hand after a record
+  // written without one.
+  const p = join(dir, TASK);
+  await writeFile(
+    p,
+    (await readFile(p, "utf8"))
+      .replace(/^verified: .*\n/m, "")
+      .replace(
+        /^generated: .*\n/m,
+        "generated: { by: human:sato, at: 2026-12-01T10:00:00+09:00 }\n",
+      ),
+  );
   await editBody(dir);
   const r = await review(dir);
   expect(r.code).toBe(2);
-  expect(r.err).toContain("adaptrace stamp --verified first");
+  expect(r.err).toContain("add the hash with adaptrace stamp --backfill");
   // stamp --verified records the wording fix with a hash; review then
   // settles the rest.
   expect(
@@ -433,7 +467,214 @@ test("a dependency link added, taken back by hand, is not a wording fix", async 
     (await readFile(p, "utf8")).replace("depends_on: /decisions/sns.md\n", ""),
   );
   await editBody(dir);
+  for (const more of [[], ["--meaning-changed"]]) {
+    const r = await review(dir, ...more);
+    expect(r.code).toBe(2);
+    expect(r.err).toContain("its title, dependency keys or sources changed");
+  }
+});
+
+test("sources changed by hand are recorded with stamp first, with --meaning-changed too", async () => {
+  const dir = await bundle(false);
+  const p = join(dir, TASK);
+  await writeFile(
+    p,
+    (await readFile(p, "utf8")).replace(
+      "state: to_do\n",
+      "state: to_do\nsources:\n  - title: Mail from the customer\n",
+    ),
+  );
+  for (const more of [[], ["--meaning-changed"]]) {
+    const r = await review(dir, ...more);
+    expect(r.code).toBe(2);
+    expect(r.err).toContain("record that change with adaptrace stamp first");
+  }
+});
+
+test("content taken back by hand to an older request is not a review of nothing", async () => {
+  const dir = await bundle(true);
+  // link writes modified with its request, so a record written later is
+  // dated after the request: the newest entry is the last write.
+  const first = await fm(dir);
+  expect((first.review_requested as { at: string }[])[0]?.at).toBe(
+    (first.modified as { at: string }).at,
+  );
+  expect(
+    (
+      await cli(dir, [
+        "link",
+        TASK,
+        "--add",
+        "depends_on=/decisions/sms.md",
+        "--by",
+        "human:sato",
+        "--write",
+      ])
+    ).code,
+  ).toBe(0);
+  expect(
+    (
+      await cli(dir, [
+        "settle",
+        TASK,
+        "--because",
+        "/decisions/sms.md",
+        "--by",
+        "human:sato",
+        "--write",
+      ])
+    ).code,
+  ).toBe(0);
+  // The first request is kept; the second dependency is removed by hand,
+  // so the content matches that request again.
+  const p = join(dir, TASK);
+  const text = await readFile(p, "utf8");
+  const back = text.replace(/\n {2}- \/decisions\/sms\.md/, "");
+  expect(back).not.toBe(text);
+  await writeFile(p, back);
   const r = await review(dir);
   expect(r.code).toBe(2);
   expect(r.err).toContain("its title, dependency keys or sources changed");
+});
+
+test("a legacy timestamp newer than a hashed request is a record without a hash", async () => {
+  const dir = await bundle(true);
+  const p = join(dir, TASK);
+  const text = await readFile(p, "utf8");
+  // A timestamp after the request, as an older version wrote it.
+  await writeFile(
+    p,
+    text
+      .replace("title: Set up the mail server", "title: Set up the SNS topic")
+      .replace(/^generated: .*\n/m, "timestamp: 2099-01-01T00:00:00+09:00\n"),
+  );
+  const r = await review(dir, "--meaning-changed");
+  expect(r.code).toBe(2);
+  expect(r.err).toContain(
+    "its newest record or review request has no hash this version reads",
+  );
+});
+
+test("a dependency taken back by hand past a request without a hash is refused", async () => {
+  const dir = await bundle(false);
+  const git = (...args: string[]) => {
+    const r = Bun.spawnSync(["git", "-C", dir, ...args], {
+      env: {
+        ...process.env,
+        GIT_AUTHOR_NAME: "t",
+        GIT_AUTHOR_EMAIL: "t@example.com",
+        GIT_COMMITTER_NAME: "t",
+        GIT_COMMITTER_EMAIL: "t@example.com",
+      },
+    });
+    if (r.exitCode !== 0) throw new Error(r.stderr.toString());
+  };
+  const p = join(dir, TASK);
+  // An older version rewrote it with a request without a hash.
+  await writeFile(
+    p,
+    (await readFile(p, "utf8")).replace(
+      "state: to_do\n",
+      "state: to_do\ndepends_on: /decisions/sns.md\nreview_requested:\n  - { by: adaptrace/supersede, at: 2026-12-01T10:00:00+09:00, because: /decisions/sns.md }\n",
+    ),
+  );
+  git("init", "-q");
+  git("add", "-A");
+  git("commit", "-qm", "init");
+  // Back to the hashed record's content by hand.
+  await writeFile(
+    p,
+    (await readFile(p, "utf8")).replace("depends_on: /decisions/sns.md\n", ""),
+  );
+  const r = await review(dir);
+  expect(r.code).toBe(2);
+  expect(r.err).toContain("has no hash this version reads");
+});
+
+test("stamp records a hand edit beside a dependency whose document is gone, and link removes it after", async () => {
+  const dir = await bundle(false);
+  const p = join(dir, TASK);
+  await writeFile(
+    p,
+    (await readFile(p, "utf8")).replace(
+      "state: to_do\n",
+      "state: to_do\ndepends_on: /decisions/gone.md\n",
+    ),
+  );
+  expect(
+    (await cli(dir, ["stamp", TASK, "--by", "human:sato", "--write"])).code,
+  ).toBe(0);
+  const r = await cli(dir, [
+    "link",
+    TASK,
+    "--remove",
+    "depends_on=/decisions/gone.md",
+    "--by",
+    "human:sato",
+    "--write",
+  ]);
+  expect(r.code).toBe(0);
+  expect((await fm(dir)).depends_on).toBeUndefined();
+});
+
+test("stamp still refuses a dependency on a URL", async () => {
+  const dir = await bundle(false);
+  const p = join(dir, TASK);
+  await writeFile(
+    p,
+    (await readFile(p, "utf8")).replace(
+      "state: to_do\n",
+      "state: to_do\ndepends_on: https://example.com/spec\n",
+    ),
+  );
+  const r = await cli(dir, ["stamp", TASK, "--by", "human:sato", "--write"]);
+  expect(r.code).toBe(2);
+  expect(r.err).toContain("validate reports errors");
+});
+
+test("after supersede with an --at before a later record, review asks for stamp first", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-review-"));
+  dirs.push(dir);
+  await cp("tests/fixtures/supersede", dir, { recursive: true });
+  const sender = "tasks/sender.md";
+  const run = async (...args: string[]) =>
+    (await cli(dir, [...args, "--by", "human:sato", "--write"])).code;
+  expect(
+    await run(
+      "stamp",
+      sender,
+      "decisions/sns.md",
+      "--at",
+      "2026-11-30T10:00:00+09:00",
+    ),
+  ).toBe(0);
+  expect(
+    await run(
+      "stamp",
+      sender,
+      "--verified",
+      "--at",
+      "2026-11-30T12:00:00+09:00",
+    ),
+  ).toBe(0);
+  expect(
+    await run(
+      "supersede",
+      "decisions/mail.md",
+      "decisions/sns.md",
+      "--at",
+      "2026-11-30T11:00:00+09:00",
+    ),
+  ).toBe(0);
+  // The request is dated before the verified: review cannot tell the
+  // rewrite from a hand edit, so nothing is recorded wrongly.
+  const r = await cli(dir, ["review", sender, "--by", "human:sato"]);
+  expect(r.code).toBe(2);
+  expect(r.err).toContain(
+    "by a supersede rewrite whose review request is dated before a later record",
+  );
+  expect(await run("stamp", sender)).toBe(0);
+  const after = await cli(dir, ["review", sender, "--by", "human:sato"]);
+  expect(after.err).toBe("");
+  expect(after.code).toBe(0);
 });
