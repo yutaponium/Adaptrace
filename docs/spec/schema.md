@@ -365,8 +365,9 @@ adaptrace set tasks/sender.md --unset due --by human:sato                       
 ```
 
 - `--set key=value` でキーに値を書き、`--unset key` でキーを削除します。どちらも繰り返し指定できます。値の読み方は `new` の `--set` と同じです。同じキーを2回以上指定するとリストになり、`tags` と `participants` は1つでもリストです。`sources=<値>` は、値を題とする出典のリストになり、今の `sources` を置き換えます。同じ題の出典が今あれば、その項目（`resource`、`sha256`、`url` など）をそのまま残します。`key=null` は、値がないことを記録します。ほかの値と一緒には使えません
-- 依存関係のキー（`depends_on`、`derived_from`、`satisfies`、`blocks`、`changes`）は、使い方の誤りです。`link` で変えます。`supersedes` は `supersede` で変えます。記録のキー（`created`、`generated`、`verified`、`modified`、`timestamp`、`review_requested`）も、使い方の誤りです。`type` は変えられますが、削除できません
+- 依存関係のキー（`depends_on`、`derived_from`、`satisfies`、`blocks`、`changes`）は、使い方の誤りです。`link` で変えます。`supersedes` は `supersede` で変えます。記録のキー（`created`、`generated`、`verified`、`modified`、`timestamp`、`review_requested`、`resource_sha256`）も、使い方の誤りです。`type` は変えられますが、削除できません
 - 内容のキー（`title`、`sources`）が変わったときは、`generated` を書きます。今の内容の `sha256` を持ちます。`generated` にあるほかの項目は残し、古い `timestamp` は削除します。ほかのキーだけが変わったときは、`modified` だけを書きます（[ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)）。どちらも `modified` を書きます
+- 今の値が数値か真偽値のキーでは、渡した値をその型として読める限り、その型で書きます（`priority: 2` に `3` を渡すと数値の `3`）。
 - 今と同じ値を渡したキーは、変更として扱わず、書き直しません。数値を文字列で渡した場合も同じです。手で変えた `title` などを、記録の値に戻す変更は、`modified` だけを書きます。内容が記録と同じに戻るためです
 - 内容が、最新の記録の後に記録なしに変わっている文書で、内容のキーを変えることは、使い方の誤りです。`generated` が、記録のない変更もあわせて記録してしまうためです。先に記録してください。本文の変更は `review` か `stamp` で、フロントマターの変更は `stamp` で記録するか、元に戻します。最新の記録か依頼に読めるハッシュがない文書と、`validate` のエラーがある文書でも、内容のキーの変更は使い方の誤りです。記録のない変更は、ハッシュでしか確認できないためです。`stamp --backfill` か `stamp` でハッシュを書くか、エラーを修正してください。内容以外のキーは変えられます
 - 新しいキーは、`modified` の上に書きます。`modified` がなければ `generated` の上です。フロントマターのコメントが消える変更と、引用符で囲んだキーのように安全に書き換えられない変更は、使い方の誤りです。値が今と同じで、何も変わらない変更も、使い方の誤りです。持っていないキーの `--unset` も同じです

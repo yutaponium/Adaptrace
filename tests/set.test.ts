@@ -376,3 +376,37 @@ test("set keeps a source whose title reads as a number, and skips a value it has
     { title: "Other" },
   ]);
 });
+
+test("set keeps a number a number, refuses resource_sha256, and lists a key once", async () => {
+  const dir = await bundle();
+  const p = join(dir, TASK);
+  await writeFile(
+    p,
+    (await readFile(p, "utf8")).replace(
+      /^generated:/m,
+      "priority: 2\nurgent: false\ngenerated:",
+    ),
+  );
+  const r = await set(
+    dir,
+    "--set",
+    "priority=3",
+    "--set",
+    "urgent=true",
+    "--unset",
+    "state",
+    "--unset",
+    "state",
+    "--format",
+    "json",
+    "--write",
+  );
+  expect(r.err).toBe("");
+  expect(JSON.parse(r.out).unset).toEqual(["state"]);
+  const after = await fm(dir);
+  expect(after.priority).toBe(3);
+  expect(after.urgent).toBe(true);
+  const hash = await set(dir, "--set", "resource_sha256=abc");
+  expect(hash.code).toBe(2);
+  expect(hash.err).toContain("adaptrace review --files");
+});

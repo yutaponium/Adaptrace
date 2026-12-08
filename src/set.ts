@@ -34,6 +34,8 @@ const RECORD_KEYS: Record<string, string> = {
   modified: "set writes it",
   timestamp: "use adaptrace stamp, which replaces it with generated",
   review_requested: "use adaptrace settle or adaptrace review",
+  resource_sha256:
+    "the hash of the file at its last review; use adaptrace review --files",
 };
 
 // Why `key` cannot be given to set, or null.
@@ -62,7 +64,7 @@ export function planSet(
     ack?: string[];
   },
 ): SetChange | { error: string } {
-  const { unset } = options;
+  const unset = [...new Set(options.unset)];
   let set = options.set;
   for (const key of [...Object.keys(set), ...unset]) {
     const refused = refusedKey(key);
@@ -100,12 +102,29 @@ export function planSet(
           (o) =>
             o !== null &&
             typeof o === "object" &&
+            (typeof (o as Record<string, unknown>).title === "string" ||
+              typeof (o as Record<string, unknown>).title === "number") &&
             String((o as Record<string, unknown>).title) === n.title,
         );
         return i === -1 ? n : old.splice(i, 1)[0];
       }),
     };
   }
+  // A number or a boolean stays one: the text given is read as that type
+  // when it can be (3 for priority: 2), as YAML would read it.
+  set = Object.fromEntries(
+    Object.entries(set).map(([k, v]) => {
+      const old = Object.hasOwn(fm, k) ? fm[k] : undefined;
+      if (typeof v !== "string") return [k, v];
+      if (typeof old === "number" && /^-?\d+(\.\d+)?$/.test(v)) {
+        return [k, Number(v)];
+      }
+      if (typeof old === "boolean" && (v === "true" || v === "false")) {
+        return [k, v === "true"];
+      }
+      return [k, v];
+    }),
+  );
   // A key given the value it has is no change (a number given as text
   // too): it is not written again, nor reported.
   set = Object.fromEntries(
@@ -200,8 +219,9 @@ export function planSet(
     if (hidden !== null) return { error: hidden };
   } else if ((options.ack ?? []).length > 0) {
     return {
-      error:
-        "--ack is for a change of title or sources, which writes generated",
+      error: restored
+        ? "the content goes back to what is recorded, so no generated is written: leave out --ack"
+        : "--ack is for a change of title or sources, which writes generated",
     };
   }
   const timed = recordStamp(path, fm, stamp, options.given);

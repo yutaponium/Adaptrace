@@ -507,7 +507,7 @@ export function driftIssues(
       code: "stale-generated",
       file: concept.path,
       line: 1,
-      message: `the content (${sides.map((s) => (s === "frontmatter" ? "frontmatter: title, dependency keys or sources" : s)).join("; ")}) changed after the last record (its sha256) without a new generated or verified: ${recordAdvice(sides.includes("frontmatter"), sides.includes("body"))}; with MCP, ${sides.includes("body") ? "propose_update (review: true for wording)" : "propose_stamp"}; a generated or verified written by hand keeps the old sha256`,
+      message: `the content (${sides.map((s) => (s === "frontmatter" ? "frontmatter: title, dependency keys or sources" : s)).join("; ")}) changed after the last record (its sha256) without a new generated or verified: ${recordAdvice(sides.includes("frontmatter"), sides.includes("body"))}; with MCP, ${sides.includes("frontmatter") ? "propose_stamp" : "propose_update (review: true for wording)"}; a generated or verified written by hand keeps the old sha256`,
     });
   }
   return [...issues, ...gitDriftIssues(bundle, byGit, unsure)];
