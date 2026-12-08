@@ -356,7 +356,7 @@ After adoption, use Adaptrace in these situations.
 | When you check how far the review for a change request has gone | `progress` | [5. Check that nothing is missed](pmbok.en.md#5-check-that-nothing-is-missed) in the PMBOK guide |
 | Before a regular meeting | `stale`, `board`, `list` | [Regular status checks](project-management.en.md#regular-status-checks) in the project management guide |
 
-Documents written by hand or moved in have no content hash (`sha256`) in their records, and as they are, `validate --strict` fails with `missing-content-hash`, and `review`, `link`, and `set` when it changes `title` or `sources` refuse them. After committing them to git, run `adaptrace stamp --backfill --write` once to add the hashes. Before committing, you can also name the documents you checked are as recorded: `adaptrace stamp --backfill <document>... --by human:<ID> --write`.
+Documents written by hand or moved in have no content hash (`sha256`) in their records, and as they are, `validate --strict` fails with `missing-content-hash`, and `review`, `link`, and `set` when it changes `title` or `sources` refuse them. After committing them to git, run `adaptrace stamp --backfill --write` once to add the hashes. Before committing, you can also name the documents you have checked are as their records say: `adaptrace stamp --backfill <document>... --by human:<ID> --write`.
 
 When you update a document, record the change with a command. Change only the body by hand; do not write the frontmatter by hand (ADR-078). Run without `--write`, each command only shows the change.
 

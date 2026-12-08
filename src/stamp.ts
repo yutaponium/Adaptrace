@@ -26,42 +26,73 @@ import { validate } from "./validate";
 // The time of a latest record of `fm` that a commit of the history (any
 // branch) under `root` added or removed, false for none, or null when git
 // cannot search. A record written by an adoption is new to it.
-function recordSeen(
-  root: string,
-  fm: Record<string, unknown>,
-  cache: Map<string, boolean | null>,
-): string | false | null {
+function recordTimes(fm: Record<string, unknown>): string[] {
+  return latestRecords(fm).flatMap((e) => {
+    const at =
+      e !== null && typeof e === "object"
+        ? (e as Record<string, unknown>).at
+        : undefined;
+    return typeof at === "string" ? [at] : [];
+  });
+}
+
+// Whether a commit of the history (any branch) under `root` added or
+// removed text matching `pattern`, or null when git cannot search.
+function historyHas(root: string, pattern: string[]): boolean | null {
   // The repository's root, as a path from `root`: git() reads pathspecs
   // literally, so ":/" is no magic there.
   const cdup = git(root, ["rev-parse", "--show-cdup"]);
   if (cdup === null) return null;
   const top = cdup.trim() === "" ? "." : cdup.trim();
-  for (const e of latestRecords(fm)) {
-    const at =
-      e !== null && typeof e === "object"
-        ? (e as Record<string, unknown>).at
-        : undefined;
-    if (typeof at !== "string") continue;
+  const found = git(root, [
+    "log",
+    "--all",
+    // The root commit too, whatever log.showRoot says, and merges.
+    "--root",
+    "-m",
+    // Commits only the reflog holds (a reset), and the raw text, not
+    // what a textconv driver shows.
+    "--reflog",
+    "--no-textconv",
+    "--format=%H",
+    "-n",
+    "1",
+    ...pattern,
+    "--",
+    top,
+  ]);
+  return found === null ? null : found.trim() !== "";
+}
+
+// One search for all the times: in the usual adoption none is found, and
+// then each needs no search of its own.
+function seedSeen(
+  root: string,
+  times: string[],
+  cache: Map<string, boolean | null>,
+): void {
+  const fresh = [...new Set(times)].filter((t) => !cache.has(t));
+  if (fresh.length === 0) return;
+  const alternation = fresh
+    .map((t) => t.replace(/[.+*?()|^$\\[\]{}]/g, "\\$&"))
+    .join("|");
+  if (historyHas(root, ["--pickaxe-regex", `-S(${alternation})`]) === false) {
+    for (const t of fresh) cache.set(t, false);
+  }
+}
+
+// The time of a latest record of `fm` that a commit of the history added
+// or removed, false for none, or null when git cannot search. A record
+// written by an adoption is new to it.
+function recordSeen(
+  root: string,
+  fm: Record<string, unknown>,
+  cache: Map<string, boolean | null>,
+): string | false | null {
+  for (const at of recordTimes(fm)) {
     let seen = cache.get(at);
     if (seen === undefined) {
-      const found = git(root, [
-        "log",
-        "--all",
-        // The root commit too, whatever log.showRoot says, and merges.
-        "--root",
-        "-m",
-        // Commits only the reflog holds (a reset), and the raw text, not
-        // what a textconv driver shows.
-        "--reflog",
-        "--no-textconv",
-        "--format=%H",
-        "-n",
-        "1",
-        `-S${at}`,
-        "--",
-        top,
-      ]);
-      seen = found === null ? null : found.trim() !== "";
+      seen = historyHas(root, [`-S${at}`]);
       cache.set(at, seen);
     }
     if (seen === null) return null;
@@ -412,6 +443,7 @@ export function planBackfill(
   }
   const skipped: { path: string; reason: string }[] = [];
   const seenCache = new Map<string, boolean | null>();
+  let seeded = false;
   const pick =
     named === undefined
       ? [...bundle.concepts.values()]
@@ -501,6 +533,14 @@ export function planBackfill(
     if (vouched && inGit) {
       const inHead =
         git(bundle.root, ["cat-file", "-e", `HEAD:./${concept.path}`]) !== null;
+      if (!seeded) {
+        seeded = true;
+        seedSeen(
+          bundle.root,
+          pick.flatMap((c) => recordTimes(c.frontmatter)),
+          seenCache,
+        );
+      }
       const seen = recordSeen(bundle.root, concept.frontmatter, seenCache);
       if (seen !== false) {
         skipped.push({
