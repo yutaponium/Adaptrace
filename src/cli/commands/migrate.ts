@@ -12,6 +12,7 @@ import {
   atOption,
   type Command,
   type Context,
+  DEFAULT_BUNDLE,
   openBundle,
   pickFormat,
   readerFor,
@@ -56,17 +57,20 @@ export async function runMigrate({
     throw new UsageError("--by must not be empty");
   }
   // A directory inside a bundle taken as the bundle would get its own
-  // adaptrace.yml and dates: refused before anything is written.
-  if (asBundle && values.write) {
-    const parent = dirname(resolve(dir));
-    const inside =
-      existsSync(join(parent, CONFIG_FILE)) ||
-      (existsSync(join(parent, "index.md")) &&
-        existsSync(join(parent, "log.md")));
-    if (inside) {
-      throw new UsageError(
-        `'${dir}' is inside the bundle at ${parent}; give the bundle's root`,
-      );
+  // adaptrace.yml, and its documents hashed with other paths: refused
+  // before anything is written, whichever way the bundle is given.
+  if (values.write) {
+    const given = resolve(asBundle ? dir : (bundleDir ?? DEFAULT_BUNDLE));
+    for (let up = dirname(given); ; up = dirname(up)) {
+      if (
+        existsSync(join(up, CONFIG_FILE)) ||
+        (existsSync(join(up, "index.md")) && existsSync(join(up, "log.md")))
+      ) {
+        throw new UsageError(
+          `'${asBundle ? dir : (bundleDir ?? DEFAULT_BUNDLE)}' is inside the bundle at ${up}; give the bundle's root`,
+        );
+      }
+      if (dirname(up) === up) break;
     }
   }
   const at = atOption(values.at);
@@ -223,7 +227,10 @@ export function formatMigrate(result: MigrateResult, write: boolean): string {
   if (plan.remaining.length > 0) {
     lines.push(
       "Still not following the rules after this (fix validate's errors by hand; for a content you checked is as recorded, run adaptrace migrate <document> --by <you>; otherwise review it, then run adaptrace migrate <document> --reviewed --by <you>, with --meaning-changed when the meaning changed; for a hash of a method a later version wrote, update Adaptrace)",
-      ...plan.remaining.map((i) => `  ${i.path}  ${i.reason}`),
+      ...plan.remaining.map(
+        (i) =>
+          `  ${i.path}  ${i.reason}${i.note === undefined ? "" : ` (${i.note})`}`,
+      ),
       "",
     );
   }

@@ -578,3 +578,81 @@ test("init counts a document at the root, and migrate --write refuses a director
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("a merge that kept the dated content lets it get its hash", async () => {
+  const r = await repo();
+  try {
+    await r.write("req/a.md", DOC("", "base"));
+    await r.write("req/b.md", DOC("", "base"));
+    r.commit("2026-01-01T09:00:00+09:00");
+    r.git("branch", "-q", "-M", "main");
+    r.git("checkout", "-q", "-b", "feature");
+    await r.write("req/a.md", DOC("", "feature"));
+    r.commit("2026-01-02T09:00:00+09:00");
+    r.git("checkout", "-q", "main");
+    await r.write("req/b.md", DOC("", "main"));
+    r.commit("2026-01-03T09:00:00+09:00");
+    r.at("2026-01-10T09:00:00+09:00");
+    r.git("merge", "-q", "--no-ff", "feature", "-m", "m");
+    const out = await cli(["migrate", r.bundle]);
+    expect(out.out).toContain("req/a.md  dates from git, hash");
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
+test("the remaining list keeps the issue beside a step's note", async () => {
+  const r = await repo();
+  try {
+    await r.write("req/b.md", DOC(GENERATED));
+    r.commit();
+    await cli([
+      "stamp",
+      "req/b.md",
+      "--bundle",
+      r.bundle,
+      "--by",
+      "human:sato",
+      "--write",
+    ]);
+    const b = await r.read("req/b.md");
+    await r.write(
+      "req/b.md",
+      b.replace(
+        "---\n\n",
+        "review_requested:\n  - { by: adaptrace/supersede, at: 2026-11-01T11:00:00+09:00, because: /req/b.md }\n---\n\n",
+      ),
+    );
+    const out = await cli([
+      "migrate",
+      "req/b.md",
+      "--bundle",
+      r.bundle,
+      "--by",
+      "human:sato",
+    ]);
+    expect(out.out).toContain(
+      "req/b.md  it has a review request without a hash",
+    );
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
+test("migrate --write refuses a bundle given inside another, at any depth", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-nest-"));
+  try {
+    await init(dir, { title: "T", today: "2026-12-09" });
+    await mkdir(join(dir, "requirements/sub"), { recursive: true });
+    for (const args of [
+      ["migrate", join(dir, "requirements/sub"), "--write"],
+      ["migrate", "--bundle", join(dir, "requirements"), "--write"],
+    ]) {
+      const out = await cli(args);
+      expect(out.code).toBe(2);
+      expect(out.out).toContain("inside the bundle");
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

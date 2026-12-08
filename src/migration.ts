@@ -44,8 +44,9 @@ export interface MigratePlan {
   notes: { path: string; reason: string }[];
   // Why a whole step did not run (outside git, for example).
   stepErrors: string[];
-  // What still does not follow the rules after these changes.
-  remaining: FormIssue[];
+  // What still does not follow the rules after these changes, with why a
+  // step left it, if one did.
+  remaining: (FormIssue & { note?: string })[];
 }
 
 export interface MigrateOptions {
@@ -104,24 +105,27 @@ function hashDated(
   at: string,
   stamp: Stamp,
 ): string | null {
-  // The date is of the last commit that named the file, merges left out:
-  // the last commit on the first-parent line that changed it must be that
-  // one, or a merge changed the content after it.
-  const last = git(root, [
-    "log",
-    "-1",
-    "--first-parent",
-    "--format=%aI",
-    "--",
-    path,
-  ])?.trim();
+  // The date is of the last commit that named the file, merges left out
+  // (migrate-dates): the content at that commit must be the one now, or a
+  // merge changed it after.
+  const commit = git(root, ["log", "-1", "--format=%H%x00%aI", "--", path])
+    ?.trim()
+    .split("\0");
   if (
-    last === undefined ||
-    last === "" ||
-    new Date(last).getTime() !== new Date(at).getTime()
+    commit === undefined ||
+    commit.length !== 2 ||
+    new Date(commit[1] ?? "").getTime() !== new Date(at).getTime()
   ) {
     return null;
   }
+  const then = git(root, [
+    "rev-parse",
+    "-q",
+    "--verify",
+    `${commit[0]}:./${path}`,
+  ]);
+  const now = git(root, ["rev-parse", "-q", "--verify", `HEAD:./${path}`]);
+  if (then === null || now === null || then.trim() !== now.trim()) return null;
   const parsed = parseDocument(text);
   if (!parsed.ok || parsed.frontmatter === null) return null;
   const fm = parsed.frontmatter;
@@ -214,6 +218,14 @@ export function planMigrate(
       if (issue.reason === "validate reports errors in it") {
         return { error: `validate reports errors in ${path}; fix them first` };
       }
+      // The legacy timestamp would stay the date of its content.
+      if (
+        issue.reason.startsWith("its latest record is the legacy timestamp")
+      ) {
+        return {
+          error: `${path}: its latest record is the legacy timestamp; write generated: { by, at } by hand first, then run migrate again`,
+        };
+      }
       // Every review request goes: the person reviewed the whole document.
       const before = read(path);
       const parsed = parseDocument(before);
@@ -221,7 +233,14 @@ export function planMigrate(
         return { error: `${path} cannot be read; fix its frontmatter first` };
       }
       const requests = parsed.frontmatter.review_requested;
-      const settled = (Array.isArray(requests) ? requests : [])
+      // A single mapping written by hand goes too: read it as one entry.
+      const settled = (
+        Array.isArray(requests)
+          ? requests
+          : requests !== null && typeof requests === "object"
+            ? [requests]
+            : []
+      )
         .map((e) =>
           e !== null && typeof e === "object"
             ? (e as Record<string, unknown>).because
@@ -335,16 +354,19 @@ export function planMigrate(
   }
   const after = current();
   // A document a step left with its reason: that reason, not the form's.
-  const noted = new Map(notes.map((n) => [n.path, n.reason]));
+  // A document a step left: the issue stays, and why the step left it
+  // goes beside it. A step that tried and could not is no mechanical fix.
+  const noted = new Map(
+    notes
+      .filter((n) => n.reason !== "its latest record has a hash already")
+      .map((n) => [n.path, n.reason]),
+  );
   const remaining = formIssues(
     after,
     named === undefined ? undefined : [...new Set(named)],
   ).map((i) => {
-    const reason = noted.get(i.path);
-    // validate's errors are fixed first: never hidden.
-    return reason === undefined || i.reason === "validate reports errors in it"
-      ? i
-      : { ...i, reason, mechanical: false };
+    const note = noted.get(i.path);
+    return note === undefined ? i : { ...i, note, mechanical: false };
   });
   return {
     changes: [...changes.values()],
