@@ -22,8 +22,9 @@ import { backfillable, latestRecords, unhashedRequest } from "./drift";
 import { comments, parseDocument, safeEdit } from "./frontmatter";
 import { dependencyTarget } from "./graph";
 import { recordHash, textHashedStamp } from "./hash";
-import { git, hasContentDate } from "./history";
+import { git, hasContentDate, reviewRequests } from "./history";
 import { migrateDates } from "./migrate";
+import { frontmatterMoved } from "./review";
 import { hiddenError, planStamp } from "./stamp";
 import { type Stamp, withModified } from "./stamps";
 
@@ -38,8 +39,9 @@ export interface MigrateChange {
 
 export interface MigratePlan {
   changes: MigrateChange[];
-  // adaptrace.yml to create, or null when the bundle has it.
-  config: { path: string; text: string } | null;
+  // adaptrace.yml to create (or whose format to raise), or null when the
+  // bundle has it.
+  config: { path: string; text: string; raised?: boolean } | null;
   // Documents a step left as they are, with why.
   notes: { path: string; reason: string }[];
   // Why a whole step did not run (outside git, for example).
@@ -65,7 +67,7 @@ export interface MigrateOptions {
 // The settings file to create, or why the bundle cannot be migrated.
 function configPlan(
   bundle: Bundle,
-): { path: string; text: string } | null | { error: string } {
+): { path: string; text: string; raised?: boolean } | null | { error: string } {
   const config = readConfig(bundle.root);
   if (config.state === "newer") {
     return {
@@ -88,7 +90,7 @@ function configPlan(
         error: `${CONFIG_FILE}: format cannot be raised to ${FORMAT} safely; write it by hand`,
       };
     }
-    return { path: CONFIG_FILE, text };
+    return { path: CONFIG_FILE, text, raised: true };
   }
   return null;
 }
@@ -299,6 +301,32 @@ export function planMigrate(
           };
         }
         text = edited;
+      }
+      // An entry stale cannot read was never shown as a request: removing
+      // it would drop it without anyone being told, as review refuses.
+      const entries = Array.isArray(requests)
+        ? requests
+        : requests !== null && typeof requests === "object"
+          ? [requests]
+          : [];
+      if (
+        entries.some(
+          (e) =>
+            reviewRequests({ frontmatter: { review_requested: [e] } })
+              .length !== 1,
+        )
+      ) {
+        return {
+          error: `${path} has a review request stale cannot read (no by, or an at without a UTC offset, for example); fix it by hand first`,
+        };
+      }
+      // A title, dependency key or sources changed by hand after a hashed
+      // record is recorded first, as review refuses (ADR-078).
+      const concept = bundle.concepts.get(path);
+      if (concept !== undefined && frontmatterMoved(concept) === true) {
+        return {
+          error: `${path}: its title, dependency keys or sources changed after its newest record or request without a record; record that change with adaptrace stamp first, or undo a dependency edited by hand and make it with adaptrace link`,
+        };
       }
       const withoutRequests = withFiles(bundle, [{ path, text }]);
       // A dependency newer than the document is acknowledged, whether

@@ -5,7 +5,7 @@ import {
   realpathSync,
   statSync,
 } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import pkg from "../../../package.json";
 import { CONFIG_FILE } from "../../config";
 import { parseDocument } from "../../frontmatter";
@@ -76,7 +76,8 @@ function enclosingBundle(given: string): string | null {
   const top = git(real, ["rev-parse", "--show-toplevel"])?.trim();
   const topReal = top === undefined || top === "" ? null : realpathSync(top);
   for (let up = dirname(real); ; up = dirname(up)) {
-    if (topReal !== null && relative(topReal, up).startsWith("..")) {
+    const rel = topReal === null ? "" : relative(topReal, up);
+    if (rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
       return null;
     }
     if (bundleRoot(up) || hasDocument(up)) return up;
@@ -227,6 +228,7 @@ export function migrateToJson(result: MigrateResult): unknown {
         ? null
         : {
             path: plan.config.path,
+            raised: plan.config.raised ?? false,
             written: result.written.includes(plan.config.path),
           },
     notes: plan.notes,
@@ -271,7 +273,7 @@ export function formatMigrate(result: MigrateResult, write: boolean): string {
   if (plan.config !== null) {
     const done = result.written.includes(plan.config.path);
     lines.push(
-      `${plan.config.path}  created with the data format${done ? "  (written)" : pending}`,
+      `${plan.config.path}  ${plan.config.raised ? "format raised" : "created with the data format"}${done ? "  (written)" : pending}`,
       "",
     );
   }

@@ -151,10 +151,14 @@ export function migrateDates(bundle: Bundle): DateMigration {
       // (ADR-021). A document changed since its last commit has no date to
       // take.
       const date = dates.get(concept.path);
+      // A path that is not in HEAD (deleted, then written again without
+      // a commit) has no commit of its content either.
       const dirty =
         date !== undefined &&
-        git(bundle.root, ["diff", "--quiet", "HEAD", "--", concept.path]) ===
-          null;
+        (git(bundle.root, ["diff", "--quiet", "HEAD", "--", concept.path]) ===
+          null ||
+          git(bundle.root, ["cat-file", "-e", `HEAD:./${concept.path}`]) ===
+            null);
       const at = dirty
         ? undefined
         : (date?.raw ?? verifiedRange(concept)?.earliest.raw);

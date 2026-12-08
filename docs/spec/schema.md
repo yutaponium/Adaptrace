@@ -241,7 +241,7 @@ gitのコミットの日時は使いません。コミットするまで決ま�
 | `migrate-dates` | ないときだけ書く | ないとき、または書く `generated` より古いときに書く | ないときだけ書く |
 | `stamp` | 変えない | 進める | 進める。`--verified` では変えず、`verified` を追加する |
 | `stamp --backfill` | 変えない | 進める | 変えない。最新の記録に `sha256` を追加する |
-| `migrate` | `migrate-dates` と同じ | 進める | `migrate-dates` と同じ。最新の記録に `sha256` を追加する |
+| `migrate` | `migrate-dates` と同じ | `migrate-dates` と同じ。ハッシュを追加した文書では進める | `migrate-dates` と同じ。最新の記録に `sha256` を追加する |
 | `migrate --reviewed` | 変えない | 進める | 変えない。`verified` を追加する。`--meaning-changed` では進める |
 | `set` | 変えない | 進める | `title` か `sources` が変わったときだけ進める |
 | `link` | 変えない | 進める | 変えない。見直しの依頼か `verified` を追加する。`status: draft` の文書では進める |
@@ -328,7 +328,7 @@ generated: { by: human:alice, at: 2026-12-01T10:00:00+09:00, sha256: { frontmatt
   - `validate` のエラーがある。依存先の文書がないだけの文書は含めません。`link` で外せるためです
 - 記録のない文書は、規則に合う文書として扱います。新しく書いた文書は、`stamp` で記録します
 - `adaptrace migrate <文書>... --by <actor>` は、`stamp --backfill <文書>...` と同じく、gitで確認できない文書にも、人の確認を根拠にハッシュを追加します（[ADR-079](../../.adaptrace/decisions/adr-079-backfill-named-documents.md)）。日時は書きません
-- `adaptrace migrate <文書>... --reviewed --by <actor>` は、人が文書の全体を見直したことを記録します。見直しの依頼（`review_requested`）をすべて削除し、今の内容を `verified` にハッシュ付きで記録します。`--meaning-changed` を付けると、`generated` に記録します。規則に合う文書と、`validate` のエラーがある文書は断ります。内容の記録がない文書は、`--meaning-changed` を付けないと断ります。最新の記録が古い `timestamp` だけの文書と、`by` か読める `at` のない記録がある文書も断ります。先に記録を `{ by, at }` の形で手で書きます。依存先の文書がないだけの文書は断りません。規則に合う文書の見直しは、`review` で記録します。削除した依頼の依存先は、`--ack` に指定した依存先として扱います。それ以外の、文書より新しい依存先は、`stamp --verified` と同じく `--ack` が要ります
+- `adaptrace migrate <文書>... --reviewed --by <actor>` は、人が文書の全体を見直したことを記録します。見直しの依頼（`review_requested`）をすべて削除し、今の内容を `verified` にハッシュ付きで記録します。`--meaning-changed` を付けると、`generated` に記録します。規則に合う文書と、`validate` のエラーがある文書は断ります。内容の記録がない文書は、`--meaning-changed` を付けないと断ります。最新の記録が古い `timestamp` だけの文書と、`by` か読める `at` のない記録がある文書も断ります。先に記録を `{ by, at }` の形で手で書きます。`stale` が読めない依頼がある文書と、ハッシュのある記録の後にタイトル、依存関係のキー、`sources` を手で変えた文書も、`review` と同じく断ります。依存先の文書がないだけの文書は断りません。規則に合う文書の見直しは、`review` で記録します。削除した依頼の依存先は、`--ack` に指定した依存先として扱います。それ以外の、文書より新しい依存先は、`stamp --verified` と同じく `--ack` が要ります
 - `adaptrace.yml` の `format` がこのバージョンより新しいときと、`adaptrace.yml` を読めないときは、使い方の誤り（終了コード2）にします
 - バンドルの中のディレクトリを指定すると、`--write` の有無にかかわらず、使い方の誤りにします。指定したディレクトリがバンドルのルートに見えず、上の階層のどれかがバンドルのルートに見えるときです。`adaptrace.yml`、`log.md`、`okf_version` を書いた `index.md` のどれかがあるディレクトリを、バンドルのルートとみなします。上の階層に `type` を書いた文書があるときも、バンドルの中とみなします。gitのリポジトリの中では、リポジトリのルートより上はたどりません。パスはシンボリックリンクを解決してから比べます。位置引数でも `--bundle` でも同じです。そのディレクトリに `adaptrace.yml` を作らないためです
 - gitの外では、日時を書く処理を行いません。`at` のない `generated` があるときだけ、処理を行えなかったと判定し、`adaptrace.yml` を作りません

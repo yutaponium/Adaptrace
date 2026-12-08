@@ -987,3 +987,78 @@ test("the form check on the conformance fixture", async () => {
   );
   expect(issues.get("req/legacy.md")?.reason).toContain("legacy timestamp");
 });
+
+test("migrate --reviewed refuses a request stale cannot read, and a dependency edited after a hashed record", async () => {
+  const r = await repo();
+  try {
+    await r.write("req/b.md", DOC(GENERATED));
+    await r.write(
+      "req/x.md",
+      DOC(
+        `${GENERATED}review_requested:\n  - { at: 2026-01-02, because: /req/b.md }\n`,
+      ),
+    );
+    await r.write("req/y.md", DOC(GENERATED));
+    r.commit();
+    const x = await cli([
+      "migrate",
+      "req/x.md",
+      "--bundle",
+      r.bundle,
+      "--reviewed",
+      "--by",
+      "human:y",
+    ]);
+    expect(x.code).toBe(2);
+    expect(x.out).toContain("stale cannot read");
+    await cli([
+      "stamp",
+      "req/y.md",
+      "--bundle",
+      r.bundle,
+      "--by",
+      "human:y",
+      "--write",
+    ]);
+    const y = await r.read("req/y.md");
+    await r.write(
+      "req/y.md",
+      y.replace(
+        "---\n\n",
+        "depends_on: /req/b.md\nreview_requested:\n  - { by: adaptrace/1, at: 2026-01-02T00:00:00Z }\n---\n\n",
+      ),
+    );
+    const out = await cli([
+      "migrate",
+      "req/y.md",
+      "--bundle",
+      r.bundle,
+      "--reviewed",
+      "--by",
+      "human:y",
+    ]);
+    expect(out.code).toBe(2);
+    expect(out.out).toContain("adaptrace link");
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
+test("a file written again after its deletion, not committed, is not dated by an old commit", async () => {
+  const r = await repo();
+  try {
+    await r.write("req/a.md", DOC("generated: { by: human:x }\n"));
+    await r.write("req/b.md", DOC(GENERATED));
+    r.commit("2026-01-01T09:00:00+09:00");
+    r.git("rm", "-q", ".adaptrace/req/a.md");
+    r.commit("2026-01-02T09:00:00+09:00");
+    await r.write("req/a.md", DOC("generated: { by: human:x }\n"));
+    const out = await cli(["migrate", r.bundle, "--format", "json"]);
+    const json = JSON.parse(out.out);
+    expect(json.documents.map((d: { path: string }) => d.path)).not.toContain(
+      "req/a.md",
+    );
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});

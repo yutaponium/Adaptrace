@@ -362,7 +362,7 @@ function planReviewed(
 // An older one is not compared: what came after it may have changed them,
 // and going back to it by hand is a change too. null when the newest has
 // no hash this version reads.
-function frontmatterMoved(doc: Concept): boolean | null {
+export function frontmatterMoved(doc: Concept): boolean | null {
   const fm = doc.frontmatter;
   // A legacy timestamp is a datetime string: dated, without a hash.
   const time = recordTime;
