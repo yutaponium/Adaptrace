@@ -712,6 +712,21 @@ export function planSupersede(
         };
       }
     }
+    // A generated moved to `at` with its hash unchanged skips the check
+    // above, but must not be before modified either (ADR-081).
+    if (written !== null && written === text && !sameInstant) {
+      const m = recordTime(fm.modified);
+      if (!Number.isNaN(m) && tooFarAhead(m)) {
+        return {
+          error: `${newPath} has a record or request in the future (${isoSeconds(m)}); fix that date by hand first`,
+        };
+      }
+      if (!Number.isNaN(m) && m > new Date(at).getTime()) {
+        return {
+          error: `${newPath} has a record or request at ${isoSeconds(m)}, later than the time to write (${at}); give a later --at`,
+        };
+      }
+    }
     if (written === null) unsafe.unshift(newPath);
     // Nothing to change in it after all (the same time, nothing taken over).
     else if (text !== before) {

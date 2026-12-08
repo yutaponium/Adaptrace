@@ -1437,3 +1437,31 @@ test("a kept review request is no reason to refuse an --at before modified (ADR-
   );
   expect(text.match(/because: \/decisions\/sns.md/g)?.length).toBe(1);
 });
+
+test("supersede moving only the new document's generated.at writes it not before modified (ADR-081)", async () => {
+  const dir = await copy();
+  // The new document has taken over everything already: only its
+  // generated.at moves, and its hash stays.
+  const sns = join(dir, "decisions/sns.md");
+  await writeFile(
+    sns,
+    "---\ntype: Decision\ntitle: Send all notices with Amazon SNS\nstate: accepted\nsupersedes: /decisions/mail.md\nsatisfies: /requirements/notify.md\ndepends_on:\n  - /requirements/notify.md\nderived_from: /requirements/notify.md\nmodified: { by: human:sato, at: 2026-11-25T10:00:00Z }\ngenerated: { by: human:sato, at: 2026-11-20T10:00:00Z }\n---\n\n# Send all notices with Amazon SNS\n",
+  );
+  await hashRecords(dir, (p) => p === "decisions/sns.md", true);
+  const io = capture();
+  expect(
+    await run([
+      "supersede",
+      "decisions/mail.md",
+      "decisions/sns.md",
+      "--bundle",
+      dir,
+      "--at",
+      "2026-11-21T10:00:00Z",
+      "--write",
+    ]),
+  ).toBe(2);
+  expect(io.err()).toContain(
+    "decisions/sns.md has a record or request at 2026-11-25T10:00:00Z, later than the time to write (2026-11-21T10:00:00Z); give a later --at",
+  );
+});
