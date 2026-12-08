@@ -459,7 +459,7 @@ function recordAdvice(frontmatter: boolean, body: boolean): string {
   const advice: string[] = [];
   if (frontmatter) {
     advice.push(
-      "the frontmatter is changed with commands: undo the change and make it with adaptrace set (title, sources) or adaptrace link (dependency keys), or record it with adaptrace stamp (generated)",
+      "the frontmatter is changed with commands: undo the change and make it with adaptrace set (title, sources), adaptrace link (dependency keys) or adaptrace supersede (supersedes), or record it with adaptrace stamp (generated)",
     );
   }
   if (body) {

@@ -274,3 +274,48 @@ test("set refuses a title change over a dependency changed since, until --ack na
   expect(acked.err).toBe("");
   expect(acked.code).toBe(0);
 });
+
+test("set refuses a title change in a document whose latest record has no hash", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-set-"));
+  dirs.push(dir);
+  await cp("tests/fixtures/supersede", dir, { recursive: true });
+  const r = await set(dir, "--set", "title=Prepare the mail relay");
+  expect(r.code).toBe(2);
+  expect(r.err).toContain("has no hash this version reads");
+  // A key other than the content is still changed.
+  expect((await set(dir, "--set", "state=done")).code).toBe(0);
+  const none = await set(dir, "--set", "sources=~");
+  expect(none.code).toBe(2);
+  expect(none.err).toContain("--unset sources");
+});
+
+test("set keeps two sources with one title as two", async () => {
+  const dir = await bundle();
+  const p = join(dir, TASK);
+  await writeFile(
+    p,
+    (await readFile(p, "utf8")).replace(
+      /^generated:/m,
+      "sources:\n  - { title: Spec, url: https://example.com/a }\n  - { title: Spec, url: https://example.com/b }\ngenerated:",
+    ),
+  );
+  expect(
+    (await cli(dir, ["stamp", TASK, "--by", "human:sato", "--write"])).code,
+  ).toBe(0);
+  const r = await set(
+    dir,
+    "--set",
+    "sources=Spec",
+    "--set",
+    "sources=Spec",
+    "--set",
+    "sources=Notes",
+    "--write",
+  );
+  expect(r.err).toBe("");
+  expect((await fm(dir)).sources).toEqual([
+    { title: "Spec", url: "https://example.com/a" },
+    { title: "Spec", url: "https://example.com/b" },
+    { title: "Notes" },
+  ]);
+});

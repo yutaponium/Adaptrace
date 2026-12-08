@@ -143,7 +143,9 @@ Options:
                       key=null records that there is none (no basis: derived_from=null);
                       sources=<value> adds a source with that title (a file to
                       track is a resource, written by hand)
-                      set: a key to write, read as for new; can be given more than once
+                      set: a key to write, read as for new, but sources=<value> replaces
+                      the list, keeping a source there with the same title as it is;
+                      can be given more than once
   --unset <key>       set: a key to remove; can be given more than once
   --body-file <file>  new: the body ('-' reads stdin; default a heading with the title)
   --milestone <doc>   coverage: only the requirements and work in the scope of this Milestone

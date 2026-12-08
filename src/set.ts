@@ -4,7 +4,7 @@
 // Dependency keys are changed with link and supersede, and the records
 // with stamp, settle and review.
 import type { Bundle } from "./bundle";
-import { driftIssues } from "./drift";
+import { hashDrift } from "./drift";
 import {
   comments,
   editFrontmatter,
@@ -13,7 +13,7 @@ import {
 } from "./frontmatter";
 import { textHashedStamp } from "./hash";
 import { DEPENDENCY_KEYS } from "./schema";
-import { hiddenError, recordStamp } from "./stamp";
+import { hiddenError, recordStamp, withErrors } from "./stamp";
 import { contentChanged, type Stamp, withModified } from "./stamps";
 
 export interface SetChange {
@@ -91,18 +91,19 @@ export function planSet(
   // A source already there with the same title keeps what it records
   // (a resource and its sha256, a url): only the list is replaced.
   if (Array.isArray(set.sources) && Array.isArray(fm.sources)) {
-    const old = fm.sources as unknown[];
+    // Each one is matched once: two with one title stay two.
+    const old = [...(fm.sources as unknown[])];
     set = {
       ...set,
-      sources: (set.sources as { title: unknown }[]).map(
-        (n) =>
-          old.find(
-            (o) =>
-              o !== null &&
-              typeof o === "object" &&
-              (o as Record<string, unknown>).title === n.title,
-          ) ?? n,
-      ),
+      sources: (set.sources as { title: unknown }[]).map((n) => {
+        const i = old.findIndex(
+          (o) =>
+            o !== null &&
+            typeof o === "object" &&
+            (o as Record<string, unknown>).title === n.title,
+        );
+        return i === -1 ? n : old.splice(i, 1)[0];
+      }),
     };
   }
   // A new key goes above modified and generated, as the skills write
@@ -144,16 +145,21 @@ export function planSet(
   // generated would record a content changed earlier without a record as
   // part of this change.
   if (changed) {
+    // Only a hash tells: git may not decide (outside git, a document not
+    // committed, a shallow clone), and then nothing would be reported.
+    if (withErrors(bundle, [path]).length > 0) {
+      return { error: `validate reports errors in ${path}; fix them first` };
+    }
     const concept = bundle.concepts.get(path);
-    const drift =
-      concept === undefined
-        ? undefined
-        : driftIssues(bundle, [concept]).find(
-            (i) => i.code === "stale-generated",
-          );
-    if (drift !== undefined) {
+    const sides = concept === undefined ? null : hashDrift(concept);
+    if (sides === null) {
+      return {
+        error: `${path}: its latest record or a review request has no hash this version reads, so a change made without a record cannot be told; add the hash with adaptrace stamp --backfill, or record the content with adaptrace stamp, then run set`,
+      };
+    }
+    if (sides.length > 0) {
       // review refuses a frontmatter changed without a record (ADR-078).
-      const bodyOnly = drift.message.startsWith("the content (body)");
+      const bodyOnly = !sides.includes("frontmatter");
       return {
         error: bodyOnly
           ? `${path}: its body changed after its latest record without a record; record that first with adaptrace review or adaptrace stamp, then run set`

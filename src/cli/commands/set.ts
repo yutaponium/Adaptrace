@@ -4,6 +4,7 @@ import { findConcept } from "../../impact";
 import { ackedDocuments } from "../../link";
 import { pushWriteTail } from "../../output";
 import { proposeFiles } from "../../propose";
+import { isNullText } from "../../schema";
 import { planSet, refusedKey } from "../../set";
 import {
   atOption,
@@ -40,7 +41,14 @@ export async function runSet({
   }
   // No source: the key goes (new's advice, derived_from=null, is a
   // dependency key, which set does not change).
-  if ((values.set ?? []).some((p) => /^\s*sources\s*=\s*null\s*$/i.test(p))) {
+  if (
+    (values.set ?? []).some((p) => {
+      const i = p.indexOf("=");
+      return (
+        p.slice(0, i).trim() === "sources" && isNullText(p.slice(i + 1).trim())
+      );
+    })
+  ) {
     throw new UsageError(
       "--set sources=null names no source; to remove sources, give --unset sources (derived_from=null, which records that there is no basis, is a dependency key, which set does not change)",
     );
