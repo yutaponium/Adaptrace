@@ -19,7 +19,7 @@ description: Adaptraceのバンドルで、変更要求の承認、却下、保�
 - 利用者が「おすすめで」と判断を任せても、それは書き込みの承認ではない。おすすめの内容を差分で示し、書き込んでよいかを改めて尋ねる。差分には選択肢を含めず、決まった内容だけを書く
 - **変更要求を、自分で承認、却下、保留にしない。** 記録するのは、利用者が伝えた判断だけにする。判断が伝えられていない変更要求は、変更しない
 - **判断の理由、日付、判断した人を、推測で書かない。** 分からなければ尋ねる。利用者が分からないと答えたら、その項目を書かずに、後で書くよう伝える。否定（「条件はない」など）は書かない。確認の質問に利用者が「ない」と答えた項目も書かない
-- 変更要求の文書で変えるのは、`state`、`generated`、`modified`、本文の末尾に追加する「判断」の見出しだけにする。`generated` は `adaptrace stamp` で書く（「共通の書き方」の「日時の記録」）。却下のときは、`status` を `deprecated` にする。`status: draft` の変更要求を承認するときは、`status` を削除するかを利用者に尋ねる（手順4）。却下した変更要求を判断し直すときは、`status` を削除するか、`draft` に戻す（手順4）。`received_at`、`changes`、`requested_by`、受け付けたときの本文は変えない
+- 変更要求の文書で変えるのは、`state`、`generated`、`modified`、本文の末尾に追加する「判断」の見出しだけにする。`state` と `status` は `adaptrace set` で変え、`generated` は `adaptrace stamp` で書く（「共通の書き方」の「日時の記録とフロントマターの変更」）。却下のときは、`status` を `deprecated` にする。`status: draft` の変更要求を承認するときは、`status` を削除するかを利用者に尋ねる（手順4）。却下した変更要求を判断し直すときは、`status` を削除するか、`draft` に戻す（手順4）。`received_at`、`changes`、`requested_by`、受け付けたときの本文は変えない
 - ほかの文書（要件、判断、タスク、ほかの変更要求、`index.md` など）は変更しない。新しい文書も作らない。起点への `derived_from` の追加は、skill `adaptrace-review` が行う。変更が必要だと思ったら、報告に書く（`index.md` に変更要求の状態を書いている場合など）
 - 依頼者への連絡は、人が行う。利用者が望めば、連絡の文案を会話の中で示す。文案は、バンドルに書かない
 - コミットとpushは、利用者に頼まれたときだけ行う
@@ -45,38 +45,45 @@ Adaptraceのskillに共通の決まり。
   - 型、キー、`state` の値の決まりに迷ったら、文書を書く前に仕様を読む
 - **`generated.by`**：skillの手順に `by` の決まりがあれば、それに従う（例：見直しの記録は、判断した人にする）。決まりがなければ、エージェントが書いた文書は `<エージェント>/<モデルのID>` にする（例：`claude-code/claude-opus-5-5`）。モデルのIDは、表示名ではなく、APIで使う識別子である。分からなければ、`<エージェント>` だけにする（例：`claude-code`）。利用者が自分の名前を希望したら、`human:<ID>` にする
 - **日時**：`generated.at` などの日時は、タイムゾーン付きのISO 8601で書く（例：`2026-11-26T10:00:00+09:00`）。GNUのdateなら、`date --iso-8601=seconds` で取得できる。`--at` を付けずに実行すると、CLIはUTC（`Z`）で書く。正しい形なので、書き直さない
-- **日時の記録**（ADR-063、ADR-064）：`generated` と `verified` は、手で書かない。`adaptrace stamp` で書く。`stamp` は、内容のハッシュ（`sha256`）を記録に書き、`modified` も更新する。ハッシュに入るのは、本文、`title`、`sources`、依存関係のキーである。ほかのキー（`state`、`status`、`owner`、`due`、`stale_after`、評価のキーなど）は入らない。差分を示すときは、`stamp` が `generated`（`--verified` では `verified` の項目）を `sha256` と一緒に書き、`modified` を更新することを添える。手で書くと、ハッシュがないか古いハッシュが残り、`validate` が `stale-generated` を出し続ける
-  - 文書の内容（本文、`title`、`sources`。新しく作る文書では依存関係のキーも）を手で書いたり変えたりしたら、書き終えた後に `adaptrace stamp <文書>... --by <by> --at <日時> --write` を実行する。`generated` を書く。`by` と `at` は、skillの手順が `generated` に書くと決めた値にする
-  - 見直して内容を変えなかった文書は、`--verified` を付けて実行する。`verified` に記録を追加し、`generated` は変えない
-  - 新しい文書を手で作るときは、フロントマターに `created: { by, at }` を書く。値は `generated` に書く値と同じにする。その後に `stamp` を実行する。テンプレートの `generated` は、`stamp` が書き直す
-  - 内容以外のキー（`state`、`owner`、`due`、`status`、`stale_after` など）だけを変えたときは、`stamp` を使わない。`modified` だけを `{ by: <by>, at: <日時> }` にする。`by` は、skillの手順に決まりがなければ、そのskillが `generated` に書く `by` と同じにする。`modified` がなければ、`generated` の直前に追加する
-  - 見直しの依頼（`review_requested`）の項目は、手で削除しない。「見直しの依頼を済ませるとき」に従い、`adaptrace settle` で済ませる（ADR-072）
-  - `adaptrace new`、`supersede`、`sync`、`stamp`、`link`、`settle` など、`--write` で書き込むコマンドは、これらを自分で書く。その後に内容を手で変えたら、`stamp` を実行する
-  - `stamp`、`link`、`settle` が `give a later --at` で断ったら、その文書には `--at` より後の記録がある。`--at` を付けずに実行し直す。今の日時で書く。ただし、skillの手順が `--at` を外さないと決めている場合は、その手順に従う
+- **日時の記録とフロントマターの変更**（ADR-063、ADR-064、ADR-078）：既存の文書で手で書くのは、本文だけである。フロントマターは、コマンドで変える。`generated` と `verified` は、コマンドが内容のハッシュ（`sha256`）と一緒に書き、`modified` も更新する。ハッシュに入るのは、本文、`title`、`sources`、依存関係のキーである。ほかのキー（`state`、`status`、`owner`、`due`、`stale_after`、評価のキーなど）は入らない。手で書くと、ハッシュがないか古いハッシュが残り、`validate` が `stale-generated` を出し続ける
+  - 既存の文書でフロントマターのキーを変えるときは、`adaptrace set <文書> --set <キー>=<値> --unset <キー> --by <by> --at <日時>` を使う。`--set` と `--unset` は繰り返し指定できる。差分は、`--write` を付けずに実行した出力で示す。承認を得てから `--write` を付けて実行する。`title` か `sources` が変わると `generated` を書き、ほかのキーだけなら `modified` だけを書く。`by` は、skillの手順に決まりがなければ、そのskillが `generated` に書く `by` と同じにする
+  - `sources` は、題ごとに `--set sources=<題>` を繰り返す。一覧全体を置き換え、同じ題の出典は `resource` などを残す。`resource` や `url` のある出典を新しく追加するときだけは、手で書き、`stamp` で記録する
+  - 依存関係のキーは `adaptrace link`（下の「依存関係を変えるとき」）、`supersedes` は `adaptrace supersede` で変える。`set` は、これらのキーと記録のキー（`generated`、`verified`、`modified`、`created`、`timestamp`、`review_requested`、`resource_sha256`）を断る。`resource_sha256` は、`review --files` で記録する
+  - 既存の文書の本文を手で変えたら、書き終えた後に記録する。見直しの記録は、下の「見直しを記録するとき」に従い、`adaptrace review` で書く。見直しでない変更（skillの手順で本文に追記したときなど）は、`adaptrace stamp <文書>... --by <by> --at <日時> --write` で `generated` を書く。`by` と `at` は、skillの手順が `generated` に書くと決めた値にする
+  - 新しい文書を手で作るときは、フロントマターも手で書く。`created: { by, at }` を書き、値は `generated` に書く値と同じにする。その後に `stamp` を実行する。テンプレートの `generated` は、`stamp` が書き直す
+  - 見直しの依頼（`review_requested`）の項目は、手で削除しない。「見直しを記録するとき」に従い、`adaptrace review` で済ませる（ADR-072）
+  - `adaptrace new`、`supersede`、`sync`、`stamp`、`set`、`link`、`review`、`settle` など、`--write` で書き込むコマンドは、記録を自分で書く。その後に本文を手で変えたら、上のとおり記録する
+  - `stamp`、`set`、`link`、`review` が `give a later --at` で断ったら、その文書には `--at` より後の記録がある。`--at` を付けずに実行し直す。今の日時で書く。ただし、skillの手順が `--at` を外さないと決めている場合は、その手順に従う
   - `validate reports errors in <文書> with this change` で断ったら、変更した後の文書にエラーがある。もともとあるエラーでも出る。`adaptrace validate` でその文書のエラーを確認し、もともとあるエラーなら、先に修正する。なければ、その変更で依存先がなくなるか、循環依存になる。変更の内容を利用者と見直す。`with this change` のない `validate reports errors` で断ったら、そのエラーを先に修正する
-  - `stamp` が `its content has not changed since its latest record` で断ったら、内容は最新の記録から変わっていない。内容以外のキーだけを変えたなら、`modified` だけを更新する。見直しの記録なら、`--verified` を付けて実行し直す
-  - `stamp` が `edit it by hand` で終わるメッセージで断ったら、フロントマターに `stamp` が安全に書き換えられない箇所がある。記録の行にあるコメントや、引用符で囲んだキーなどである。その箇所を利用者に示し、手で修正してもらってから、もう一度実行する。`generated` と `verified` は、このときも手で書かない
-  - `stamp` が `--at <日時> is in the future` で断ったら、`--at` に渡した日時が今より先である。取得した日時を確認する。`has a record or modified in the future` で断ったら、その文書の記録か `modified` の日時が、今より先である。正しい日時を利用者に確認し、修正の差分を示して承認を得てから、もう一度実行する
+  - `stamp` が `its content has not changed since its latest record` で断ったら、内容は最新の記録から変わっていない。内容以外のキーは `set` で変える。見直しの記録なら、`review` で書く
+  - `set` が `nothing to change` で断ったら、渡した値は今の値と同じである。変えるキーと値を確認する
+  - `edit it by hand` で終わるメッセージで断ったら、フロントマターに、コマンドが安全に書き換えられない箇所がある。記録の行にあるコメントや、引用符で囲んだキーなどである。その箇所を利用者に示し、手で修正してもらってから、もう一度実行する。`generated` と `verified` は、このときも手で書かない
+  - `--at <日時> is in the future` で断ったら、`--at` に渡した日時が今より先である。取得した日時を確認する。`has a record or modified in the future` で断ったら、その文書の記録か `modified` の日時が、今より先である。正しい日時を利用者に確認し、修正の差分を示して承認を得てから、もう一度実行する
   - `validate --strict` の `missing-content-hash` と `unknown-hash-method` では、文書を変えない。`sha256` を手で書かない。ハッシュのない文書は、gitで調べられる
-- **Adaptraceの版**：`adaptrace --help` の一覧に `stamp`、`link`、`settle` がなければ、記録を書く前に、Adaptraceを新しい版にするよう利用者に伝えて、作業を中止する
+- **Adaptraceの版**：`adaptrace --help` のコマンドの一覧（`Commands:`）に、`stamp <document>`、`set <document>`、`link <document>`、`review <document>` の行がなければ、記録を書く前に、Adaptraceを新しい版にするよう利用者に伝えて、作業を中止する
 - **依存関係を変えるとき**（ADR-072）：依存関係のキー（`depends_on`、`derived_from`、`satisfies`、`blocks`、`changes`）は、手で書かない。`adaptrace link <文書> --add <キー>=<依存先> --remove <キー>=<依存先> --by human:<ID> --at <日時>` で変える。`--add` と `--remove` は繰り返し指定できる。差分は、`--write` を付けずに実行した出力で示す。`sha256` の値は省略してよい。依存先を同じ作業で新しく作るときは、まだ実行できないので、差分を手で示す。作った後に `--write` なしで実行し、示した差分と比べる。日時（`at`）と `sha256` の違いは比べない。同じなら改めて尋ねずに書き、違えばプレビューを示して承認を得直す。依存先を同じ作業で作ったか、`--at` なしで更新したときは、`--at` を付けない。依存先の `generated.at` より前の記録になるのを防ぐためである。承認を得てから `--write` を付けて実行する。`by` は判断した人のIDにする。プレビューにも `--by` が要るので、最初の差分を示す前にIDを確定する。gitのユーザー名などから推測しない。既存の記録にある `human:<ID>` は候補として示してよいが、本人に確認する。`--ack`、`--because`、`--add` の依存先は、バンドルの中のパスで書く。先頭の `/` と `.md` は、あってもなくてもよい。skillが新しく作る文書（テンプレートで書く文書、skill `adaptrace-adopt` で取り込む文書）は、依存関係のキーも手で書く。`adaptrace supersede` が自分で行う付け替えは、`link` を使わない
   - 依存先を追加するとき（付け替えを含む）は、新しい依存先の下でも本文が成り立つかを、文書ごとに利用者に尋ねる。プレビューを示す前に尋ね、`--reviewed` を付けるかを決めてからプレビューを示す。利用者が判断を任せたとき（「おすすめで」など）は、おすすめの判断を示して承認を得る。承認を得られなければ、判断できないときと同じく扱う。成り立つと言われたら、`--reviewed` を付ける。`verified` を書く。判断できないと言われたら、付けない。`link` が見直しの依頼を書き、見直すまで `stale` が示す。見直しが要る文書として報告する
-  - 本文の修正も要ると言われたら、skillの手順が本文の変更を認めているときだけ、本文を修正する。先に `--reviewed` を付けずに `link` を実行し、本文を修正した後に、`adaptrace settle <文書> --because <追加した依存先> --changed --by human:<ID>` で記録する。`--because` を付けないと、ほかの文書についての依頼まで済ませてしまう。`status: draft` の文書では、`settle` の代わりに `adaptrace stamp <文書> --by <by>` で記録する。本文の変更を認めていないskillでは、「判断できない」と同じく扱い、本文の修正が要ることを報告する
+  - 本文の修正も要ると言われたら、skillの手順が本文の変更を認めているときだけ、本文を修正する。先に `--reviewed` を付けずに `link` を実行し、本文を修正した後に、`adaptrace review <文書> --because <追加した依存先> --by human:<ID>` で記録する。本文の意味を変えたときは `--meaning-changed` を付ける。`--because` を付けないと、ほかの文書についての依頼まで済ませてしまう。`status: draft` の文書では、`review` の代わりに `adaptrace stamp <文書> --by <by>` で記録する。`review` は、`--because` がなければ、承認するときに判断する依頼まで済ませるためである。本文の変更を認めていないskillでは、「判断できない」と同じく扱い、本文の修正が要ることを報告する
   - 依存関係を外すだけなら、`--reviewed` は付けない。付けると断られる。`link` が `verified` を書く。外した依存先についての見直しの依頼も、`link` が削除する。ただし、ほかの依存関係のキーにその依存先が残れば、依頼も残る。依存関係を外すときも、その文書より新しいほかの依存先があれば、`link` は断る（「CLIが断ったとき」の `is older than`）
   - `status: draft` の文書では、`--reviewed` を付けない。`link` は `generated` を書く。承認するときに見直すためである
-- **見直しの依頼を済ませるとき**（ADR-067、ADR-072）：見直した文書の依頼は、`adaptrace settle <文書> --by human:<ID> --at <日時>` で済ませる。項目を削除し、同じ書き込みで `verified` を書く。差分は `--write` を付けずに実行した出力で示し、承認を得てから `--write` を付けて実行する。`--changed` のプレビューは、承認を得た本文を書いた後でなければ実行できない。本文の差分と一緒に承認を得る。本文を書いた後にプレビューを実行し、日時と `sha256` のほかが承認した内容と同じなら、改めて尋ねずに `--write` を付けて実行する
+- **見直しを記録するとき**（ADR-077、ADR-067、ADR-072）：見直した文書は、`adaptrace review <文書> --by human:<ID> --at <日時>` で記録する。記録の方法は、コマンドが文書の状態から決める。変更が要らなかったか、言い回しだけを修正したなら `verified` を書く。`--meaning-changed` を付けたら `generated` を書く。見直しの依頼（`review_requested`）も、同じ書き込みで済ませる。差分は `--write` を付けずに実行した出力で示し、承認を得てから `--write` を付けて実行する。本文を修正したときは、承認を得た本文を書いた後でなければ、プレビューを実行できない。本文の差分と一緒に承認を得る。本文を書いた後にプレビューを実行し、日時と `sha256` のほかが承認した内容と同じなら、改めて尋ねずに `--write` を付けて実行する
+  - `--meaning-changed` は、見直しで本文の意味を変えたときだけ付ける。下流の文書が、見直しの対象になる。変更が要らなかったときと、言い回しだけを修正したときは付けない
   - `--because <文書>` で、その文書についての依頼だけを済ませる。繰り返し指定できる。付けなければ、すべての依頼を済ませる
-  - 見直しで本文も修正したときは、修正した後に `--changed` を付ける。`verified` の代わりに `generated` を書く。`--changed` でも、ほかの新しい依存先の確認は行われる
-  - 判断できないと言われた文書と、`status: draft` の文書では、実行しない。依頼は残し、見直しが要る文書として報告する
-- **CLIが断ったとき**（ADR-072）：`stamp --verified`、`link`、`settle` は、記録が見直していない変更まで済ませてしまう場合に断る。`--verified` のない `stamp` は確認しないので、依存先の変更を読んだうえで記録する。メッセージに従い、次のように対応する
-  - `is older than <依存先>, which it depends on`：その依存先も文書より新しい。`verified` を書いても、`settle --changed` で `generated` を書いても、その依存先の変更の見直しも済んだことになる。その変更の下でも本文が成り立つかを利用者に確認する。成り立つなら、すでに付けた `--ack` に加えて、メッセージに挙がった依存先ごとに `--ack <依存先>` を付けて実行し直す。判断できなければ実行せず、見直しが要る文書として報告する
-  - `has a review request without a hash`：古い見直しの依頼がある。その依頼の横で何が変わったかは分からない。文書全体を見直してから、`settle` で `--because` を付けずに、すべての依頼を済ませる。本文を修正したら `--changed` を付ける。`link` で断られたときは、その後で `link` を実行し直す。`settle --because` で断られたときは、これで済む
-  - `stale-generated`、`its content changed after its latest record`：記録のない内容の変更がある。`settle` で断られ、このskillの見直しで本文を修正したのなら、`--changed` を付けて実行し直す。それ以外は、何が変わったかを利用者に確認し、`stamp` で記録してから実行し直す
-  - `its latest record has no hash this version reads`：この版が読めるハッシュの記録がない。記録がない、古い形の記録である、新しい版のハッシュである、のどれかである。`stamp --backfill` では書けない。内容を変えていないと利用者が確認したら `stamp --verified`、そうでなければ `stamp` で記録してから実行し直す
-  - `its latest record has no hash`（`this version reads` がないもの）：その文書だけを記録してから実行し直す。最新の記録の後に内容を変えていないと利用者が確認したら、`adaptrace stamp <文書> --verified` で記録する。`generated` は変わらない。内容を変えていたときだけ、`--verified` を付けずに `stamp` で記録する。下流の文書が見直しの対象になる。バンドル全体には `adaptrace stamp --backfill` を案内してよい。ただし、バンドルにある、ハッシュのない文書すべてに書くので、このskillの範囲外の文書も変わることを伝え、承認を得てから実行する。書けなかった文書は、利用者に確認して `stamp` で記録する
+  - 依頼のある文書で、判断した依頼が1つもないまま記録するときは、`review` を使わない。`--because` がないと、判断していない依頼まで済ませるためである。本文の意味を変えたなら `stamp`、変えていなければ `stamp --verified` で記録する。依頼は残る
+  - `resource` と `sources` のファイルも見直したときは、`--files` を付ける。ファイルの今のSHA-256を記録する
+  - 判断できないと言われた文書では、実行しない。依頼は残し、見直しが要る文書として報告する
+  - `settle` と `stamp --verified` も動くが、見直しの記録には `review` を使う。記録の方法を、コマンドが文書の状態から決めるためである（ADR-077）。`settle` を使うのは、メッセージが案内したときだけにする
+  - `status: draft` の文書も記録できる。`status` は変わらない。承認は、`set` で `status` を変える別の操作である
+  - `review` は、記録のないまま手で変えられた本文を断らず、言い回しの修正として `verified` で記録する。`--meaning-changed` を付ければ `generated` で記録する。このskillで本文を変えていない文書でも、先に `adaptrace validate` でその文書の `stale-generated` を確認する。作業の初めに実行した結果で足りる。その後に書き込んだ文書は、このskillが記録している。本文が変わっていたら、何が変わったかを示し、意味を変えたかを利用者に尋ねてから、`--meaning-changed` を付けるかを決める
+- **CLIが断ったとき**（ADR-072）：`review`、`stamp --verified`、`link`、`set`（`title` か `sources` を変えるとき）は、記録が見直していない変更まで済ませてしまう場合に断る。`--verified` のない `stamp` は確認しないので、依存先の変更を読んだうえで記録する。メッセージに従い、次のように対応する
+  - `is older than <依存先>, which it depends on`：その依存先も文書より新しい。記録すると、その依存先の変更の見直しも済んだことになる。その変更の下でも本文が成り立つかを利用者に確認する。成り立つなら、すでに付けた `--ack` に加えて、メッセージに挙がった依存先ごとに `--ack <依存先>` を付けて実行し直す。判断できなければ実行せず、見直しが要る文書として報告する
+  - `has a review request without a hash`：古い見直しの依頼がある。その依頼の横で何が変わったかは分からない。文書全体を見直してから、メッセージが案内するコマンドで記録し、もう一度実行する
+  - `stale-generated`、`its content changed after its latest record`、`its body changed after`、`its frontmatter changed after`、`its title, dependency keys or sources changed`：記録のない内容の変更がある。何が変わったかを利用者に確認する。手で変えたフロントマターは、元に戻してから `set` か `link` で変える。手で変えた本文は、`review` か `stamp` で記録してから、`set` などをもう一度実行する。それ以外は、メッセージが案内するコマンドで記録してから、もう一度実行する
+  - `has no hash`、`no hash this version reads`：この版が読めるハッシュの記録がない。メッセージが案内するコマンド（`stamp --backfill` か `stamp`）で記録してから、もう一度実行する。内容を変えていないと利用者が確認したら、`stamp` に `--verified` を付ける。`stamp --backfill` は、バンドルにある、ハッシュのない文書すべてに書く。このskillの範囲外の文書も変わることを伝え、承認を得てから実行する
   - `stale cannot read`、`fix it by hand`、`edit it by hand`、`fix it first`：その箇所を利用者に示し、手で修正してもらう。フロントマターのコメントや引用符が原因なら、利用者に取り除いてもらってから実行し直す
-  - `is a draft`：`link` なら、`--reviewed` を付けずに実行し直す。`settle` なら、`status: draft` の文書は承認してから実行する。承認がこのskillの範囲外なら、報告だけにする
-- **新しいキーの位置と書き方**：skillの手順に、キーの位置や書き方（1つの値か、リストか）の決まりがあれば、それに従う。決まりがなければ、次のとおりにする。`new`、`supersede`、`sync`、`stamp`、`link`、`settle` が書くキーの位置は、CLIに任せ、手で並べ替えない。フロントマターのキーの順序に、意味はない。既存の文書の並びにそろえる。手本がなければ、このskillの例の並びに従う。例にないキーは、`generated` の直前に置く。既存の文書がリストで書いていれば、値が1つでもリストにする
+  - `is a draft`：`link` なら、`--reviewed` を付けずに実行し直す
+  - `has no record of its content (generated)`：`review` は、記録のない文書に `verified` を書かない。本文の意味を変えたなら、`--meaning-changed` を付けて実行し直す。変えていなければ、先に `stamp` で `generated` を書いてから、`--meaning-changed` を付けずに実行し直す。`--at` の決め方は、skill `adaptrace-review` の手順に従う
+- **新しいキーの位置と書き方**：skillの手順に、キーの位置や書き方（1つの値か、リストか）の決まりがあれば、それに従う。決まりがなければ、次のとおりにする。`new`、`supersede`、`sync`、`stamp`、`set`、`link`、`review` が書くキーの位置は、CLIに任せ、手で並べ替えない。フロントマターのキーの順序に、意味はない。既存の文書の並びにそろえる。手本がなければ、このskillの例の並びに従う。例にないキーは、`generated` の直前に置く。手で書くキーは、既存の文書がリストで書いていれば、値が1つでもリストにする。`set` が書く形は、そのままにする
 - **`log.md`**：日付の見出し（`## YYYY-MM-DD`）は、新しい順に並べる。今日の見出しがなければ、既存の日付の見出しより上に作る。ファイルの題（`# ...`）より上には置かない。行は `* **<ラベル>**: <説明>` の形にする。ラベル（`Creation`、`Update` など）は英語のまま書き、説明はバンドルの文書の本文と同じ言語で書く。`init` が書いた英語の行が既存にあっても、説明は本文の言語でよい。1回の作業は、文書を作ったなら `Creation`、更新したなら `Update` の1行ずつにする。同じ見出しの中では、新しい行を上に書く
 
 ## 0. 準備
@@ -125,10 +132,10 @@ Adaptraceのskillに共通の決まり。
 
 ## 4. 変更要求の文書を更新する
 
-変更要求ごとに、差分を示し、承認を得てから書く。差分は、変える行（`state`、変えるときは `status`）と、追加する「判断」の見出しを示す。変えない本文は省いてよい。`generated` と `modified` は、書いた後に `stamp` が書く（下の `generated` の箇条）。差分では、そのことを1文で示す。
+変更要求ごとに、差分を示し、承認を得てから書く。フロントマターの差分は、`adaptrace set <変更要求> --set state=<値> --by human:<ID> --at <手順0で取得した日時>` を `--write` を付けずに実行した出力で示す。`status` を変えるときは `--set status=<値>` を、削除するときは `--unset status` を加える。`by` は、下の `generated` の箇条と同じ人にする。本文の差分は、追加する「判断」の見出しを示す。変えない本文は省いてよい。`generated` は、本文を書いた後に `stamp` が書く（下の `generated` の箇条）。差分では、そのことを1文で示す。承認を得たら、`set` を `--write` を付けて実行し、本文を書き、`stamp` を実行する順にする。`set` のプレビューと、書き込む内容をそろえるためである。
 
 - `state` を、手順2で決めた値にする
-- 却下のときは、`status` を `deprecated` にする（ADR-063）。却下した変更要求は、もう有効でないためである。`coverage` などのコマンドは、`deprecated` の文書を除く。`status` のキーがあれば、その値を変える。なければ、`state` の次の行に書く。`state` の却下の値は、判断の記録として残す。保留は、後で判断するので `deprecated` にしない
+- 却下のときは、`status` を `deprecated` にする（ADR-063）。却下した変更要求は、もう有効でないためである。`coverage` などのコマンドは、`deprecated` の文書を除く。`set` の `--set status=deprecated` で書く。`state` の却下の値は、判断の記録として残す。保留は、後で判断するので `deprecated` にしない
 - `status: draft` の変更要求を却下するときは、却下の前は `status: draft` だったことを、本文の言語で1文書く（日本語なら「却下の前は `status: draft` だった」）。必ず `status: draft` の文字を含める。判断し直すときに、元に戻すためである。書く場所は「判断」の見出しにする。下の、本文を変えない変更要求では、手順5の `log.md` の行に書く
 - `status: draft` の変更要求を承認するときは、`status` のキーを削除するかを利用者に尋ねる。`stable` とは書かない。`draft` は「承認されていない文書」を表すので、承認した変更要求に残すと、記録が食い違う
 - 却下した変更要求（`status: deprecated`）を承認や保留に判断し直すときは、`status` のキーを削除する。`stable` とは書かない。ただし、直前の却下のときの「判断」の見出しか `log.md` の行に、却下の前は `status: draft` だったという記録があれば、次のようにする
@@ -138,8 +145,8 @@ Adaptraceのskillに共通の決まり。
   - 1文目に、いつ、誰が、どう判断したかを書く
   - 理由を書く。条件付きの承認なら条件を、保留なら再検討の時期か条件を書く
   - 会議の議事録の文書があれば、本文から相対パスでリンクする。`derived_from` などの依存関係にはしない
-- 差分を書いた後に、`adaptrace stamp <変更要求>... --by human:<ID> --at <手順0で取得した日時> --write` で `generated` を書く。同じ `by` の変更要求は、まとめて渡せる。`by` は、このskillで判断を記録するよう依頼した利用者にする（`human:<ID>`）。議長など、判断した人が別にいても、依頼した利用者にする。判断の記録は、利用者が伝えた判断を書いたものだからである。IDの書き方は、既存の文書にそろえる。分からなければ尋ねる。受け付けたときの `by` は上書きしてよい。受け付けた日時は `received_at` に残る
-- 手順3の2で、すでに変更要求を見直しの連鎖のキーで指す文書があった変更要求は、`state` と、却下、判断し直し、`status: draft` の承認のときの `status` だけを変える。本文と `generated` は変えない。`stamp` は使わず、`modified` だけを `{ by: human:<ID>, at: <手順0で取得した日時> }` にする。変更要求の `generated` を新しくすると、見直した起点が古いと示されるため。判断の内容は、手順5の `log.md` に書く
+- 本文を書いた後に、`adaptrace stamp <変更要求>... --by human:<ID> --at <手順0で取得した日時> --write` で `generated` を書く。同じ `by` の変更要求は、まとめて渡せる。`by` は、このskillで判断を記録するよう依頼した利用者にする（`human:<ID>`）。議長など、判断した人が別にいても、依頼した利用者にする。判断の記録は、利用者が伝えた判断を書いたものだからである。IDの書き方は、既存の文書にそろえる。分からなければ尋ねる。受け付けたときの `by` は上書きしてよい。受け付けた日時は `received_at` に残る
+- 手順3の2で、すでに変更要求を見直しの連鎖のキーで指す文書があった変更要求は、`state` と、却下、判断し直し、`status: draft` の承認のときの `status` だけを変える。本文と `generated` は変えない。`stamp` は使わず、`set` だけで変える。`set` は `modified` だけを書く。変更要求の `generated` を新しくすると、見直した起点が古いと示されるため。判断の内容は、手順5の `log.md` に書く
 - `received_at`、`changes`、`requested_by`、ほかのキー、受け付けたときの本文は変えない
 
 ```markdown
@@ -162,7 +169,7 @@ generated: { by: human:sato, at: 2026-11-10T09:30:00+09:00 }
 2026-11-26の変更管理の会議（議長：田中）で、承認した。営業部門からの要望が多く、出力の機能は既存の帳票の仕組みで作れるため。
 ```
 
-- 例の `generated` は、受け付けたときのままである。書いた後に `stamp` を実行すると、`generated` が手順0の日時と記録を依頼した利用者になり、`modified` も書かれる
+- 例の `state` は、`set` で変えた後の値である。例の `generated` は、受け付けたときのままである。書いた後に `stamp` を実行すると、`generated` が手順0の日時と記録を依頼した利用者になり、`modified` も書かれる
 
 ## 5. 記録する
 
