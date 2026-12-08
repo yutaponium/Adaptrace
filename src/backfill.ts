@@ -6,7 +6,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, posix, resolve } from "node:path";
 import { type Bundle, type Concept, SKIPPED_DIRS } from "./bundle";
-import { latestRecords, unhashedRequest } from "./drift";
+import { latestRecords, unhashedRequest, wellFormedRecord } from "./drift";
 import { comments, DELIMITER, parseDocument, safeEdit } from "./frontmatter";
 import { recordHash, textHashedStamp } from "./hash";
 import { git, verifiedRange } from "./history";
@@ -465,6 +465,18 @@ export function planBackfill(
           path: c.path,
           reason:
             "it has no record with a time to add the hash to: record it with adaptrace stamp",
+        });
+      }
+      return false;
+    }
+    // A record without by or a readable at is fixed by hand first: a hash
+    // in it would take a record nobody can read as one.
+    if (latest.some((e) => typeof e === "object" && !wellFormedRecord(e))) {
+      if (named !== undefined) {
+        skipped.push({
+          path: c.path,
+          reason:
+            "its latest record has no by or no readable at: fix it by hand",
         });
       }
       return false;

@@ -4,7 +4,7 @@
 // follows them; the commands deal with that. A document with no record yet
 // (new, written by hand) follows them too: stamp records it.
 import type { Bundle, Concept } from "./bundle";
-import { backfillable, latestRecords } from "./drift";
+import { backfillable, latestRecords, wellFormedRecord } from "./drift";
 import { recordHash } from "./hash";
 import { reviewRequests } from "./history";
 import { withErrors } from "./stamp";
@@ -36,6 +36,22 @@ function recordIssue(concept: Concept): FormIssue | null {
       return {
         path,
         reason: "it has a hash of a method a later version wrote",
+        mechanical: false,
+      };
+    }
+  }
+  // Every record entry, latest or not, in the form the commands read: one
+  // without by, or with an at that has no time or UTC offset, is not
+  // read as a record at all.
+  const v = fm.verified;
+  for (const [key, entries] of [
+    ["generated", fm.generated === undefined ? [] : [fm.generated]],
+    ["verified", Array.isArray(v) ? v : v === undefined ? [] : [v]],
+  ] as const) {
+    if (entries.some((e) => !wellFormedRecord(e))) {
+      return {
+        path,
+        reason: `its ${key} has no by, or no at with a time and a UTC offset`,
         mechanical: false,
       };
     }

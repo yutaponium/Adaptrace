@@ -714,3 +714,40 @@ test("the whole-bundle migration never writes over a hash in a generated without
     await rm(r.dir, { recursive: true, force: true });
   }
 });
+
+test("a record without by or a readable at does not follow the rules, nor gets a hash", async () => {
+  const r = await repo();
+  try {
+    await r.write("req/a.md", DOC("generated: { at: 2026-01-01T00:00:00Z }\n"));
+    await r.write(
+      "req/b.md",
+      DOC("generated: { by: human:x, at: 2026-01-01 }\n"),
+    );
+    r.commit();
+    const out = await cli(["migrate", r.bundle, "--format", "json"]);
+    const json = JSON.parse(out.out);
+    expect(json.documents.map((d: { path: string }) => d.path)).not.toContain(
+      "req/a.md",
+    );
+    expect(json.remaining.map((i: { path: string }) => i.path).sort()).toEqual([
+      "req/a.md",
+      "req/b.md",
+    ]);
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
+test("a directory of a bundle without index.md and adaptrace.yml is refused", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-bare-"));
+  try {
+    await writeFile(join(dir, "log.md"), "# Log\n");
+    await mkdir(join(dir, "req"));
+    await writeFile(join(dir, "req/a.md"), DOC(GENERATED));
+    const out = await cli(["migrate", join(dir, "req")]);
+    expect(out.code).toBe(2);
+    expect(out.out).toContain("inside the bundle");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

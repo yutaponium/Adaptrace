@@ -252,15 +252,24 @@ export function unhashedRequest(fm: Frontmatter): boolean {
 // its documents: every latest record is a mapping without a hash (not the
 // legacy timestamp, nor one of a method a later version wrote), and every
 // review request has one.
+// A record entry with the form the commands read: a mapping with a
+// non-empty by and an at with a time and a UTC offset.
+export function wellFormedRecord(entry: unknown): boolean {
+  if (entry === null || typeof entry !== "object" || Array.isArray(entry)) {
+    return false;
+  }
+  const { by, at } = entry as Record<string, unknown>;
+  return (
+    typeof by === "string" && by.trim() !== "" && !Number.isNaN(timeOf(at))
+  );
+}
+
 export function backfillable(fm: Frontmatter): boolean {
   const latest = latestRecords(fm);
   return (
     latest.length > 0 &&
     !unhashedRequest(fm) &&
-    latest.every(
-      (e) =>
-        e !== null && typeof e === "object" && recordHash(e).kind === "none",
-    )
+    latest.every((e) => wellFormedRecord(e) && recordHash(e).kind === "none")
   );
 }
 

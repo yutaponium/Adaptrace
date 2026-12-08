@@ -1,8 +1,9 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import pkg from "../../../package.json";
 import { CONFIG_FILE } from "../../config";
 import { parseDocument } from "../../frontmatter";
+import { git } from "../../history";
 import { findConcept } from "../../impact";
 import { ackedDocuments } from "../../link";
 import { type MigratePlan, planMigrate } from "../../migration";
@@ -21,14 +22,32 @@ import {
   writeChanges,
 } from "../shared";
 
-// A bundle root by OKF: its index.md declares okf_version (§8). Other
-// sites with an index.md, such as docs, are not bundles.
-function okfRoot(dir: string): boolean {
+// A bundle root: adaptrace.yml, an index.md that declares okf_version
+// (OKF §8), or log.md without another index.md. A bundle not migrated yet
+// has no adaptrace.yml, and OKF requires no index.md, so log.md counts;
+// a site with its own index.md and a log.md is not one.
+function bundleRoot(dir: string): boolean {
+  if (existsSync(join(dir, CONFIG_FILE))) return true;
+  let index: string;
   try {
-    const parsed = parseDocument(readFileSync(join(dir, "index.md"), "utf8"));
-    return parsed.ok && parsed.frontmatter?.okf_version !== undefined;
+    index = readFileSync(join(dir, "index.md"), "utf8");
   } catch {
-    return false;
+    return existsSync(join(dir, "log.md"));
+  }
+  const parsed = parseDocument(index);
+  return parsed.ok && parsed.frontmatter?.okf_version !== undefined;
+}
+
+// The bundle `given` is inside, or null. The walk stops at the top of
+// the git repository: a bundle outside the project is not this one.
+function enclosingBundle(given: string): string | null {
+  const top = git(given, ["rev-parse", "--show-toplevel"])?.trim();
+  for (let up = dirname(given); ; up = dirname(up)) {
+    if (top !== undefined && top !== "" && relative(top, up).startsWith("..")) {
+      return null;
+    }
+    if (bundleRoot(up)) return up;
+    if (dirname(up) === up) return null;
   }
 }
 
@@ -73,14 +92,13 @@ export async function runMigrate({
   // whichever way the bundle is given, and in a dry run too, so the plan
   // shown is one --write can apply.
   {
-    const given = resolve(asBundle ? dir : (bundleDir ?? DEFAULT_BUNDLE));
-    for (let up = dirname(given); ; up = dirname(up)) {
-      if (existsSync(join(up, CONFIG_FILE)) || okfRoot(up)) {
-        throw new UsageError(
-          `'${asBundle ? dir : (bundleDir ?? DEFAULT_BUNDLE)}' is inside the bundle at ${up}; give the bundle's root`,
-        );
-      }
-      if (dirname(up) === up) break;
+    const shown = asBundle ? dir : (bundleDir ?? DEFAULT_BUNDLE);
+    const given = resolve(shown);
+    const up = existsSync(given) ? enclosingBundle(given) : null;
+    if (up !== null) {
+      throw new UsageError(
+        `'${shown}' is inside the bundle at ${up}; give the bundle's root`,
+      );
     }
   }
   const at = atOption(values.at);
