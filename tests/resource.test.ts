@@ -157,34 +157,6 @@ test("validate warns about a missing file and a malformed sha256, not for deprec
   }
 });
 
-test("MCP propose_update with review records the files' sha256 too", async () => {
-  const { dir, root } = await copy();
-  const client = new Client({ name: "test", version: "0" });
-  try {
-    const [a, b] = InMemoryTransport.createLinkedPair();
-    await createServer({ bundle: root, backlog: "no/such/backlog" }).connect(a);
-    await client.connect(b);
-    const result = await client.callTool({
-      name: "propose_update",
-      arguments: {
-        path: "schedule/baseline.md",
-        review: true,
-        by: "human:sato",
-      },
-    });
-    const [first] = result.content as { text: string }[];
-    const value = JSON.parse(first?.text ?? "{}");
-    expect(value.content).toContain(`resource_sha256: ${sha("v1")}`);
-    expect(value.content).toContain(`sha256: ${sha("v1")}`);
-    expect(value.content).toMatch(
-      /\nverified: \{ by: human:sato, at: [^,]+, sha256: \{ frontmatter: "v1:[0-9a-f]{64}", body: "v1:[0-9a-f]{64}" \} \}\n/,
-    );
-  } finally {
-    await client.close();
-    await rm(dir, { recursive: true, force: true });
-  }
-});
-
 test("a directory, a missing file, uppercase and CRLF", async () => {
   const { dir, doc, root } = await copy();
   try {
@@ -245,37 +217,6 @@ test("a Windows absolute path is not taken as a file; a non-string sha256 warns"
   }
 });
 
-test("MCP propose_update with resources hashes the files the edit names", async () => {
-  const { dir, root } = await copy();
-  const client = new Client({ name: "test", version: "0" });
-  try {
-    const [a, b] = InMemoryTransport.createLinkedPair();
-    await createServer({ bundle: root, backlog: "no/such/backlog" }).connect(a);
-    await client.connect(b);
-    const result = await client.callTool({
-      name: "propose_update",
-      arguments: {
-        path: "schedule/baseline.md",
-        set: { sources: [{ resource: "../../pm/wbs.xlsx" }] },
-        unset: ["resource"],
-        resources: true,
-      },
-    });
-    const [first] = result.content as { text: string }[];
-    const value = JSON.parse(first?.text ?? "{}");
-    // The caller's new sources, hashed; nothing recorded for the resource
-    // the edit removes.
-    expect(value.content).toContain(
-      `sources:\n  - resource: ../../pm/wbs.xlsx\n    sha256: ${sha("v1")}\n`,
-    );
-    expect(value.content).not.toContain("resource_sha256");
-    expect(value.content).not.toContain("GA4");
-  } finally {
-    await client.close();
-    await rm(dir, { recursive: true, force: true });
-  }
-});
-
 test("a file named twice uses whichever SHA-256 is recorded; every record is checked", async () => {
   const { dir, root } = await copy();
   try {
@@ -288,33 +229,6 @@ test("a file named twice uses whichever SHA-256 is recorded; every record is che
       "invalid-sha256",
     ]);
   } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
-
-test("MCP: removing resource with resources: true drops its resource_sha256", async () => {
-  const { dir, root } = await copy();
-  const client = new Client({ name: "test", version: "0" });
-  try {
-    await writeFile(
-      join(dir, DOC),
-      `---\ntype: Plan\nresource: ../../pm/wbs.xlsx\nresource_sha256: ${sha("v1")}\n---\n`,
-    );
-    const [a, b] = InMemoryTransport.createLinkedPair();
-    await createServer({ bundle: root, backlog: "no/such/backlog" }).connect(a);
-    await client.connect(b);
-    const result = await client.callTool({
-      name: "propose_update",
-      arguments: {
-        path: "schedule/baseline.md",
-        unset: ["resource"],
-        resources: true,
-      },
-    });
-    const [first] = result.content as { text: string }[];
-    expect(JSON.parse(first?.text ?? "{}").content).not.toContain("resource");
-  } finally {
-    await client.close();
     await rm(dir, { recursive: true, force: true });
   }
 });
@@ -359,43 +273,6 @@ test("recordResources updates every entry naming the same file; recorded is show
   }
 });
 
-test("MCP: repointing resource to a renamed file keeps a record that still matches", async () => {
-  const { dir, root } = await copy();
-  const client = new Client({ name: "test", version: "0" });
-  try {
-    await writeFile(
-      join(dir, DOC),
-      `---\ntype: Plan\nresource: ../../pm/wbs.xlsx\nresource_sha256: ${sha("v1")}\n---\n`,
-    );
-    await writeFile(join(dir, "pm/wbs-renamed.xlsx"), "v1");
-    const [a, b] = InMemoryTransport.createLinkedPair();
-    await createServer({ bundle: root, backlog: "no/such/backlog" }).connect(a);
-    await client.connect(b);
-    const call = async (resource: string) => {
-      const result = await client.callTool({
-        name: "propose_update",
-        arguments: {
-          path: "schedule/baseline.md",
-          set: { resource },
-          resources: true,
-        },
-      });
-      const [first] = result.content as { text: string }[];
-      return JSON.parse(first?.text ?? "{}").content as string;
-    };
-    expect(await call("../../pm/wbs-renamed.xlsx")).toContain(
-      `resource_sha256: ${sha("v1")}`,
-    );
-    // A file not there yet: the old record goes.
-    expect(await call("../../pm/not-yet.xlsx")).not.toContain(
-      "resource_sha256",
-    );
-  } finally {
-    await client.close();
-    await rm(dir, { recursive: true, force: true });
-  }
-});
-
 test("a resource naming the document itself is not tracked", async () => {
   const { dir, root } = await copy();
   try {
@@ -428,39 +305,6 @@ test("a sha256 next to a value that is not a local file warns; self is never has
   }
 });
 
-test("MCP: resources alone is refused; moving resource without it drops the old record", async () => {
-  const { dir, root } = await copy();
-  const client = new Client({ name: "test", version: "0" });
-  try {
-    await writeFile(
-      join(dir, DOC),
-      `---\ntype: Plan\nresource: ../../pm/wbs.xlsx\nresource_sha256: ${sha("v1")}\n---\n`,
-    );
-    const [a, b] = InMemoryTransport.createLinkedPair();
-    await createServer({ bundle: root, backlog: "no/such/backlog" }).connect(a);
-    await client.connect(b);
-    const alone = await client.callTool({
-      name: "propose_update",
-      arguments: { path: "schedule/baseline.md", resources: true },
-    });
-    expect(alone.isError).toBe(true);
-    const moved = await client.callTool({
-      name: "propose_update",
-      arguments: {
-        path: "schedule/baseline.md",
-        set: { resource: "../../pm/schedule.mpp" },
-      },
-    });
-    const [first] = moved.content as { text: string }[];
-    expect(JSON.parse(first?.text ?? "{}").content).not.toContain(
-      "resource_sha256",
-    );
-  } finally {
-    await client.close();
-    await rm(dir, { recursive: true, force: true });
-  }
-});
-
 test("MCP: an edit that leaves resource alone keeps its record, however it is written", async () => {
   const { dir, root } = await copy();
   const client = new Client({ name: "test", version: "0" });
@@ -475,7 +319,7 @@ test("MCP: an edit that leaves resource alone keeps its record, however it is wr
     const call = async (args: Record<string, unknown>) => {
       const result = await client.callTool({
         name: "propose_update",
-        arguments: { path: "schedule/baseline.md", ...args },
+        arguments: { path: "schedule/baseline.md", by: "human:ito", ...args },
       });
       const [first] = result.content as { text: string }[];
       return JSON.parse(first?.text ?? "{}").content as string;
@@ -489,13 +333,17 @@ test("MCP: an edit that leaves resource alone keeps its record, however it is wr
     expect(
       await call({ set: { resource: "./../../pm/schedule.mpp" } }),
     ).toContain("resource_sha256");
+    // Another file: the hash of the old one goes.
+    expect(
+      await call({ set: { resource: "../../pm/wbs.xlsx" } }),
+    ).not.toContain("resource_sha256");
   } finally {
     await client.close();
     await rm(dir, { recursive: true, force: true });
   }
 });
 
-test("MCP refuses a proposal whose frontmatter would not read back", async () => {
+test("MCP refuses a change it cannot write safely", async () => {
   const { dir, root } = await copy();
   const client = new Client({ name: "test", version: "0" });
   try {
@@ -510,11 +358,15 @@ test("MCP refuses a proposal whose frontmatter would not read back", async () =>
     await client.connect(b);
     const result = await client.callTool({
       name: "propose_update",
-      arguments: { path: "schedule/baseline.md", review: true },
+      arguments: {
+        path: "schedule/baseline.md",
+        set: { sources: [{ title: "WBS" }] },
+        by: "human:ito",
+      },
     });
     expect(result.isError).toBe(true);
     const [first] = result.content as { text: string }[];
-    expect(first?.text).toContain("would not read back as YAML");
+    expect(first?.text).toContain("cannot be changed safely");
   } finally {
     await client.close();
     await rm(dir, { recursive: true, force: true });

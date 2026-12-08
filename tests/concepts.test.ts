@@ -479,8 +479,21 @@ test("content changes and other changes", async () => {
       "milestones/m-done.md",
       "milestones/m-open.md",
     ]);
+    // A title needs a hash in the latest record, as set needs it: record
+    // the content first.
+    const refused = await client.callTool({
+      name: "propose_update",
+      arguments: {
+        by: "human:ito",
+        path: "tasks/t-closed.md",
+        set: { title: "Closed again" },
+      },
+    });
+    expect(refused.isError).toBe(true);
+    const closed = ["stamp", "tasks/t-closed.md", "--bundle", dir];
+    expect((await cli([...closed, "--by", "human:t", "--write"])).code).toBe(0);
     const title = await update({ set: { title: "Closed again" } });
-    expect(title).not.toMatch(generated);
+    expect(title).not.toMatch(/\ngenerated: \{ by: human:t,/);
     expect(title).toMatch(/\ngenerated: \{ by: human:ito,/);
     expect(title).toMatch(/\nmodified: \{ by: human:ito,/);
   } finally {

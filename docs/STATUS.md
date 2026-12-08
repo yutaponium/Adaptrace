@@ -76,15 +76,15 @@
 - [x] ADR-064とADR-070の実装。ハッシュは、フロントマター側と本文側の2つにする。見直しの依頼にも記録し、ハッシュのある文書では付け替えの推測を使わない。記録を更新するコマンドは `stamp` とする（2026-12-03、ADR-070）。gitの検査の削除は、下の別の項目にした。skillの追従は、この実装の後に1回で行う。CLIとMCPは実装した（2026-12-03）。`generated` か `verified` を書く機能が `sha256` を書き、`stale-generated` は最新の記録にハッシュがあればハッシュで調べる。`stamp`（`--verified`、`--backfill`）を追加した。`migrate-dates` はハッシュを書かず、移行の後に `stamp --backfill` を案内する。このリポジトリのバンドルにも `stamp --backfill` でハッシュを追加した。skillの追従は、記録の書き方をskillの文章で決める方法ではレビューが収束しなかったので、先にCLIに `link` と `settle` を追加する（2026-12-04、ADR-072）。CLIとMCPは実装した（2026-12-04）。skillも追従させた（2026-12-04、ADR-071）。skillは、`generated` と `verified` を `stamp` で書き、依存関係を `link` で変え、見直しの依頼を `settle` で済ませる
 - [x] コマンドが読まないオプションを、使い方の誤り（終了コード2）にする。v3.0.0の変更である。2026-12-08に、`main` で、すべてを使い方の誤りにした。リリースしたv2.0.0は、一部のオプションを黙って無視する
 - [ ] gitの検査と付け替えの推測を削除する（ADR-064、ADR-070）。v3.0.0で行う（ADR-075）。削除した後は、`sha256` のない文書を「調べていない」と示す
-- [ ] ADR-076の実装（v2.xでの変更）。MCPに `propose_link`、`propose_settle`、`propose_stamp`、`propose_supersede` を追加し、ツールの説明文を要点だけに短くする。`propose_update` の依存関係のキー、`review_requested` の変更、`review: true` は、v2.xでは残し、v3.0.0で削除する
+- [x] ADR-076の実装（v2.xでの変更）。MCPに `propose_link`、`propose_settle`、`propose_stamp`、`propose_supersede` を追加し、ツールの説明文を要点だけに短くする。`propose_update` の依存関係のキー、`review_requested` の変更、`review: true` は、v2.xでは残し、v3.0.0で削除する
   - 済：4つの提案のツールを追加した（2026-12-08）
   - 済：ツールの説明文を短くした（2026-12-08）。`tools/list` のツールの一覧（`JSON.stringify`）は、23のツールで約26,400文字から約24,500文字になった。ツールを追加する前の19件は約21,800文字
   - 済：見直しの記録の手順を案内する `validate`、`stale`、`progress`、`propose_update`、`assess_context` の説明文を、`propose_review` を案内する文に変えた（2026-12-08）
-  - 残り：v3.0.0で、`propose_update` から依存関係のキー、`review_requested` の変更、`review: true` を削除する
+  - 済：v3.0.0の変更として、`propose_update` から依存関係のキー、`review_requested` の変更、`review: true` を削除した（2026-12-08）。`resources: true` も、`set` の規則にそろえて削除した（メンテナー承認）
 - [x] ADR-077の実装。見直しの記録を `adaptrace review` と `propose_review` にまとめる。記録の方法は、文書の状態からコマンドが決める
   - 済：CLIの `review` とMCPの `propose_review`、仕様、CHANGELOG（2026-12-08）
   - 済：ツールの説明文、`assess_context` の指示、CLIのメッセージ（`link`、`supersede`）で、`review` を案内するようにした（2026-12-08）。ハッシュのない依頼についてのメッセージは、`review` が断るので、今までどおり `settle` を案内する
-  - 済：仕様（`docs/spec/schema.md` と英語版）で、見直しの記録の案内を `review` と `propose_review` に変えた（2026-12-08）。v2.xで動く `settle`、`stamp --verified` と、`propose_update` の `review: true` は、動作の説明を残した
+  - 済：仕様（`docs/spec/schema.md` と英語版）で、見直しの記録の案内を `review` と `propose_review` に変えた（2026-12-08）。v2.xで動く `settle` と `stamp --verified` は、動作の説明を残した。`propose_update` の `review: true` の説明は、v3.0.0で機能とともに削除した
   - 済：skillの共通の書き方、手順、参考訳で、見直しの記録に `review` を案内するようにした（2026-12-08）。`--changed` の案内との食い違いもなくなった
   - 済：次の場合も `review` で記録できるようにした。`resource` と `sources` のファイルの見直し（これまでは `propose_update` の `review: true` だけだった）。存在しない依存先と見直しの依頼がある文書で、言い回しだけを修正した場合（これまでは手段がなかった）。ただし、記録にハッシュがない文書は除く
   - 済：記録にハッシュがない文書は、`review` では記録せず、先に `stamp --backfill` か `stamp` を求めるようにした。`stamp` は、依存先の文書が存在しない文書にも書くようにした（メンテナー承認）
@@ -96,7 +96,7 @@
   - 済：`validate` の `stale-generated` の案内を、変わった部分で分けた（2026-12-08）
   - 済：プラグインのhook（`hooks/adaptrace-check.sh`）の案内を、`set` と `review` に合わせた（2026-12-08）
   - 残り：`validate` の `stale-generated` は、最新の記録より前にある見直しの依頼とも、ハッシュの一致を認める。`set` で `title` を変えた後に、手で依頼の時点の値に戻すと、警告が出ない。以前からの動作で、`hashDrift` の比べ方を変えるときに扱う
-  - 残り：MCPの `propose_update` を `set` の規則にそろえる。`set` は、依存関係のキーと記録のキー、記録のない変更がある文書やハッシュのない文書で内容のキーを変える操作を断るが、`propose_update` は断らない。`propose_update` の依存関係と見直しの機能をv3.0.0で削除するとき（ADR-076）に、同じ処理を使うようにする
+  - 済：MCPの `propose_update` を `set` と同じ処理にした（2026-12-08）。`set` と違い、`body` で本文も置き換えられる。本文の変更は内容の変更として扱い、断る条件も内容のキーと同じにした
   - 済：skillの共通の書き方と手順で、フロントマターを直接書いているところを `set` に置き換えた（2026-12-08）
   - 済：利用者向けのガイドとREADMEの手順を、`review` と `set` に合わせた（2026-12-08）
 

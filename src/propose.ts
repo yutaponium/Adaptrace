@@ -224,7 +224,7 @@ export function conceptPath(path: string): string | { error: string } {
   return file;
 }
 
-export function withoutKeys(
+function withoutKeys(
   record: Record<string, unknown>,
   keys: string[],
 ): Record<string, unknown> {

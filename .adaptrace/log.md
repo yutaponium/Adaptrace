@@ -2,6 +2,7 @@
 
 ## 2026-12-08
 
+* **Update**: [ADR-076](/decisions/adr-076-mcp-write-tools.md) と [ADR-078](/decisions/adr-078-frontmatter-by-tools.md) に従い、MCPの `propose_update` を `adaptrace set` と同じ処理にした。`review`、`resources`、依存関係のキー、`review_requested` の変更を削除した。`resources` は、ADR-076の削除の対象になかったが、`set` の規則（`resource_sha256` は記録のキー）にそろえて削除した（メンテナー承認）。v3.0.0の変更である
 * **Update**: READMEとガイド、仕様の手順を、`review` と `set` に合わせた（[ADR-077](/decisions/adr-077-review-command.md)、[ADR-078](/decisions/adr-078-frontmatter-by-tools.md)）
 * **Update**: skillの手順とプラグインのhookを、`review` と `set` に合わせた（[ADR-077](/decisions/adr-077-review-command.md)、[ADR-078](/decisions/adr-078-frontmatter-by-tools.md)）
 * **Update**: MCPのツールの説明文と、`link`、`supersede` のメッセージで、見直しの記録に `review` と `propose_review` を案内するようにした（[ADR-077](/decisions/adr-077-review-command.md)）
