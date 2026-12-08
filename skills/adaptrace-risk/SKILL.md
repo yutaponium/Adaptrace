@@ -72,8 +72,9 @@ Adaptraceのskillに共通の決まり。
   - `--because <文書>` で、その文書についての依頼だけを済ませる。繰り返し指定できる。付けなければ、すべての依頼を済ませる
   - `resource` と `sources` のファイルも見直したときは、`--files` を付ける。ファイルの今のSHA-256を記録する
   - 判断できないと言われた文書では、実行しない。依頼は残し、見直しが要る文書として報告する
+  - `settle` と `stamp --verified` も動くが、見直しの記録には `review` を使う。記録の方法を、コマンドが文書の状態から決めるためである（ADR-077）。`settle` を使うのは、メッセージが案内したときだけにする
   - `status: draft` の文書も記録できる。`status` は変わらない。承認は、`set` で `status` を変える別の操作である
-  - `review` は、記録のないまま手で変えられた本文を断らず、言い回しの修正として `verified` で記録する。`--meaning-changed` を付ければ `generated` で記録する。このskillで本文を変えていない文書でも、先に `adaptrace validate` でその文書の `stale-generated` を確認する。本文が変わっていたら、何が変わったかを示し、意味を変えたかを利用者に尋ねてから、`--meaning-changed` を付けるかを決める
+  - `review` は、記録のないまま手で変えられた本文を断らず、言い回しの修正として `verified` で記録する。`--meaning-changed` を付ければ `generated` で記録する。このskillで本文を変えていない文書でも、先に `adaptrace validate` でその文書の `stale-generated` を確認する。作業の初めに実行した結果で足りる。その後に書き込んだ文書は、このskillが記録している。本文が変わっていたら、何が変わったかを示し、意味を変えたかを利用者に尋ねてから、`--meaning-changed` を付けるかを決める
 - **CLIが断ったとき**（ADR-072）：`review`、`stamp --verified`、`link`、`set`（`title` か `sources` を変えるとき）は、記録が見直していない変更まで済ませてしまう場合に断る。`--verified` のない `stamp` は確認しないので、依存先の変更を読んだうえで記録する。メッセージに従い、次のように対応する
   - `is older than <依存先>, which it depends on`：その依存先も文書より新しい。記録すると、その依存先の変更の見直しも済んだことになる。その変更の下でも本文が成り立つかを利用者に確認する。成り立つなら、すでに付けた `--ack` に加えて、メッセージに挙がった依存先ごとに `--ack <依存先>` を付けて実行し直す。判断できなければ実行せず、見直しが要る文書として報告する
   - `has a review request without a hash`：古い見直しの依頼がある。その依頼の横で何が変わったかは分からない。文書全体を見直してから、メッセージが案内するコマンドで記録し、もう一度実行する
@@ -141,7 +142,7 @@ Adaptraceのskillに共通の決まり。
 ### 記録の書き方
 
 - フロントマターのキー（`state`、`stale_after`、`status`、評価のキーなど）は、手で書かない（「共通の書き方」の「日時の記録とフロントマターの変更」）。`adaptrace set <リスク> --set <キー>=<値> --unset <キー> --by human:<ID> --at <手順0で取得した日時>` で変える。`--write` を付けずに実行した出力で差分を示し、承認を得てから `--write` を付けて実行する。キーだけを変えると、`set` は `modified` だけを書く
-- `generated` と `verified` も、手で書かない。本文を書き、`set` を実行した後に、`adaptrace review <リスク> --by human:<ID> --at <手順0で取得した日時> --write` で書く。本文の意味を変えたときは `--meaning-changed` を付け、`generated` を書く。付けなければ `verified` を書く。言い回しだけを修正したときは付けない。`review` は `modified` も更新する。`--meaning-changed` を付けたときも、そのリスクより新しい依存先ごとに `--ack` が要る（表の「変更なしで続ける」の行）
+- `generated` と `verified` も、手で書かない。`set` を実行し、本文を書いた後に、`adaptrace review <リスク> --by human:<ID> --at <手順0で取得した日時> --write` で書く。本文の意味を変えたときは `--meaning-changed` を付け、`generated` を書く。付けなければ `verified` を書く。言い回しだけを修正したときは付けない。`review` は `modified` も更新する。`--meaning-changed` を付けたときも、そのリスクより新しい依存先ごとに `--ack` が要る（表の「変更なしで続ける」の行）。`review` のプレビューは、`set` と本文を書いた後でなければ、最終の形にならない。承認は、`set` のプレビューと本文の差分と一緒に得て、`review` が書く記録（`verified` か `generated`）を手で示しておく。書いた後に `review` のプレビューを実行し、日時と `sha256` のほかが示した内容と同じなら、改めて尋ねずに `--write` を付けて実行する
 - 見直しの依頼のあるリスクでは、`review` に `--because <判断した依頼の文書>` を付ける。依頼を済ませ、同じ書き込みで記録する。`--because` の文書には、`--ack` は要らない。`status: draft` のまま残すリスクでは、`review` を使わず、依頼を残す。承認するときに見直すためである。本文を変えたときだけ `stamp` で `generated` を書き、そうでなければ `set` で `modified` だけを更新する（`verified` は書かない。次の項目）。承認して `status` を削除した後なら、`review` で依頼を済ませる
 - `verified` を書くのは「変更なしで続ける」とき、評価のキーだけを変えたとき、「`status: draft` の閉じたリスクを承認する」ときだけにする。`status: draft` の閉じていないリスクでは、「変更なしで続ける」と評価のキーだけを変えたときも `verified` を書かない。`status: draft` の文書は、承認するときに見直すためである。`stale_after` などのキーを `set` で変え、`modified` だけを更新して、承認を待っていることを報告する。言い回しだけを修正したときも、`review` で `verified` を書く。本文の意味を変えたとき、閉じたとき、顕在化したときは、`review --meaning-changed` で `generated` を書けば見直した記録になる。ただし、`status: draft` のまま残すリスクでは、上の箇条のとおり `review` を使わず、`stamp` で `generated` を書く。既存の `verified` は消さない
 - 評価のキーを変えるときは、値だけを変える。キーの位置は `set` に任せる
