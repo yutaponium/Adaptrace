@@ -12,6 +12,7 @@ Adaptraceのバンドルは、[OKF 0.2](https://github.com/GoogleCloudPlatform/k
 - ルートの `index.md` には、フロントマターで `okf_version: "0.2"` を書けます。それ以外の `index.md` にはフロントマターを書きません
 - `log.md` は日付ごとの見出し（`## YYYY-MM-DD`）で、新しい順に書きます
 - 上記以外の `.md` ファイルはすべて概念の文書で、YAMLフロントマターと空でない `type` が必要です
+- ルートには、設定のファイル `adaptrace.yml` を置きます（[ADR-082](../../.adaptrace/decisions/adr-082-entry-check.md)）。キー `format` に、データ形式の版を整数で書きます。このバージョンの版は `1` です。Markdownのファイルではないので、概念の文書にはなりません。OKFでは、`index.md` のフロントマターに `okf_version` のほかのキーを書けないためです
 
 ## フロントマター
 
@@ -308,6 +309,27 @@ generated: { by: human:alice, at: 2026-12-01T10:00:00+09:00, sha256: { frontmatt
 - 記録を書く機能は、記録する日時を同じ決まりで選びます（[ADR-080](../../.adaptrace/decisions/adr-080-record-time.md)）。最新の記録と `modified` のどちらよりも後にします。今の日時がそれ以前なら、その1秒後にします。記録か `modified` に、10分より先の未来の日時がある文書には書きません。その日時を先に手で修正してください。`stamp`、`set`、`link`、`settle`、`review` は使い方の誤りにします。`assess` はその文書の更新案を作らず、`sync` はそのタスクを同期せず、それぞれ理由を示します。`supersede` も、新しい文書と付け替える文書の `modified` より前の日時を書きません（[ADR-081](../../.adaptrace/decisions/adr-081-supersede-record-time.md)）。ただし、`supersede` は、記録と同じ日時を許すなど、下の決まりに従います。確認するのは記録を書く場合だけです。同期済みのタスクなど、書き込みが不要な場合はエラーにしません
 - `supersede` は、新しい文書の `generated` に `sha256` を書くとき、それより新しい記録（`verified` など）か、同じかより新しい見直しの依頼があれば、使い方の誤りにします。その項目が最新のまま残り、書き換える前の内容のハッシュと比べることになるためです。より後の `--at` を指定してください。`--at` を指定しないときは、記録か `modified` の日時か、依頼の1秒後の日時で書きます
 - `supersede` は、依頼の項目に、書き換えた後の内容の `sha256` を書きます。書き換える前の内容が最新の記録と違うとき（記録のない変更があるとき）は、その変更を隠さないよう、`sha256` を書きません。同じ新しい文書についての依頼が、文書の最も新しい項目として残っていれば、その項目の `sha256` を書き換えた後の値にします。これも、書き換える前の内容が最新の記録か依頼のハッシュと同じときだけです。書き換える前の内容が違うとき（記録のない変更があるとき）は、その項目の `sha256` を削除します。削除するとコメントも消えるときは、その文書を安全に変更できない文書として扱います。書き換える前の内容のハッシュが残ると、`review` が書き換えを手の変更とみなすためです
+
+### バンドルの移行（`adaptrace migrate`）
+
+バンドルを、このバージョンのデータ形式にそろえます（[ADR-082](../../.adaptrace/decisions/adr-082-entry-check.md)）。`migrate-dates` と `stamp --backfill` の処理を、1つの計画にまとめて行います。
+
+- `adaptrace migrate [bundle]` は、次を順に行います
+  - `migrate-dates` と同じく、gitの履歴から日時を書きます
+  - `stamp --backfill` と同じく、最新の記録の後に内容が変わっていないことをgitで確認できる文書に、ハッシュを追加します。日時を書いた文書にも追加します
+  - `adaptrace.yml` がなければ作り、`format` を書きます
+- 移行の後も規則に合わない文書を、理由とともに示します。理由は次のどれかです
+  - 最新の記録にハッシュがない。gitで確認できない文書です
+  - 最新の記録が古い `timestamp` だけである
+  - `sha256` の形が正しくないか、新しいバージョンの方式である
+  - `review_requested` が一覧でないか、読めない項目かハッシュのない項目がある
+  - `validate` のエラーがある。依存先の文書がないだけの文書は含めません。`link` で外せるためです
+- 記録のない文書は、規則に合うものとして扱います。新しく書いた文書は、`stamp` で記録します
+- `adaptrace migrate <文書>... --by <actor>` は、`stamp --backfill <文書>...` と同じく、gitで確認できない文書にも、人の確認を根拠にハッシュを追加します（[ADR-079](../../.adaptrace/decisions/adr-079-backfill-named-documents.md)）。日時は書きません
+- `adaptrace migrate <文書>... --reviewed --by <actor>` は、人が文書の全体を見直したことを記録します。見直しの依頼（`review_requested`）をすべて削除し、今の内容を `verified` にハッシュ付きで記録します。`--meaning-changed` を付けると、`generated` に記録します。規則に合う文書と、`validate` のエラーがある文書は断ります。規則に合う文書の見直しは、`review` で記録します。削除した依頼の依存先は、`--ack` に含めたものとして扱います。それ以外の、文書より新しい依存先は、`stamp --verified` と同じく `--ack` が要ります
+- `adaptrace.yml` の `format` がこのバージョンより新しいときと、`adaptrace.yml` を読めないときは、使い方の誤り（終了コード2）にします
+- 既定では差分を示すだけです。`--write` を付けると、文書と `adaptrace.yml` を書き込みます。`--by` は `modified` の `by` で、既定は `adaptrace/<バージョン>` です。文書を指定するときは必須です
+- `--format json` は、`documents`（文書ごとの `path`、行った処理の `steps`、`written`）、`config`、`notes`（処理しなかった文書と理由）、`stepErrors`（gitの外などで行わなかった処理）、`remaining`（規則に合わない文書の `path`、`reason`、`mechanical`）を返します
 
 ### 記録の更新（`adaptrace stamp`）
 
@@ -695,6 +717,7 @@ sources:
 - 次のファイルを作ります
   - ルートの `index.md`（`okf_version: "0.2"` と各ディレクトリへの目次）
   - `log.md`（今日の日付の見出し）
+  - `adaptrace.yml`（このバージョンのデータ形式の版）
   - `requirements`・`decisions`・`tasks`・`risks`・`meetings`・`communications` の各ディレクトリの `index.md`
 - すでにあるファイルは上書きせず、`exists` と示します。足りないファイルだけを作るので、何度実行しても構いません
 - `--title` で `index.md` の題を指定します。既定は、今のディレクトリの名前です

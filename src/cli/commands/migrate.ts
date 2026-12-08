@@ -1,0 +1,208 @@
+import { statSync } from "node:fs";
+import pkg from "../../../package.json";
+import { findConcept } from "../../impact";
+import { type MigratePlan, planMigrate } from "../../migration";
+import { pushWriteTail } from "../../output";
+import { proposeFiles } from "../../propose";
+import type { Issue } from "../../validate";
+import {
+  atOption,
+  type Command,
+  type Context,
+  openBundle,
+  pickFormat,
+  readerFor,
+  UsageError,
+  writeChanges,
+} from "../shared";
+
+export async function runMigrate({
+  dir,
+  rest,
+  bundleDir,
+  values,
+}: Context): Promise<number> {
+  const format = pickFormat(values.format, ["text", "json"]);
+  const args = dir === undefined ? [] : [dir, ...rest];
+  const isDir = (p: string) => {
+    try {
+      return statSync(p).isDirectory();
+    } catch {
+      return false;
+    }
+  };
+  // One positional that is a directory is the bundle, as validate's;
+  // otherwise, or with --bundle, the positionals are documents.
+  const asBundle =
+    args.length === 1 &&
+    dir !== undefined &&
+    values.bundle === undefined &&
+    isDir(dir);
+  const docs = asBundle ? [] : args;
+  const reviewed = values.reviewed ?? false;
+  if (values["meaning-changed"] && !reviewed) {
+    throw new UsageError("--meaning-changed is for migrate --reviewed");
+  }
+  if (values.ack !== undefined && !reviewed) {
+    throw new UsageError("--ack is for migrate --reviewed");
+  }
+  if (reviewed && docs.length === 0) {
+    throw new UsageError("migrate --reviewed needs the documents you reviewed");
+  }
+  if (values.by !== undefined && values.by.trim() === "") {
+    throw new UsageError("--by must not be empty");
+  }
+  // The person's word is taken for named documents: not guessed.
+  if (docs.length > 0 && values.by === undefined) {
+    throw new UsageError(
+      `migrate <document>... needs --by: who ${reviewed ? "reviewed each document" : "checked that each content is as its record records"}, such as human:sato`,
+    );
+  }
+  const at = atOption(values.at);
+  const bundle = await openBundle(asBundle ? dir : bundleDir);
+  const read = readerFor(bundle.root);
+  const by = values.by ?? `adaptrace/${pkg.version}`;
+  const named = docs.map((arg) => {
+    const path = findConcept(bundle, arg);
+    if (path === null) {
+      throw new UsageError(`'${arg}' is not a document in ${bundle.root}`);
+    }
+    return path;
+  });
+  const plan = planMigrate(
+    bundle,
+    read,
+    { by, at },
+    {
+      ...(named.length > 0 ? { named } : {}),
+      reviewed,
+      meaningChanged: values["meaning-changed"] ?? false,
+      ...(values.ack !== undefined ? { ack: values.ack } : {}),
+      given: values.at !== undefined,
+    },
+  );
+  if ("error" in plan) throw new UsageError(plan.error);
+  const set = proposeFiles(bundle, plan.changes);
+  const errors = set.newIssues.some((i) => i.severity === "error");
+  const files = [
+    ...plan.changes,
+    ...(plan.config === null ? [] : [plan.config]),
+  ];
+  const { written, writeError } = await writeChanges(
+    bundle.root,
+    files,
+    values.write ?? false,
+    errors,
+  );
+  const result: MigrateResult = {
+    plan,
+    diffs: set.proposals.map((p) => p.diff),
+    newIssues: set.newIssues,
+    written,
+    writeError,
+  };
+  console.log(
+    format === "json"
+      ? JSON.stringify(migrateToJson(result), null, 2)
+      : formatMigrate(result, values.write ?? false),
+  );
+  return errors || writeError !== null ? 1 : 0;
+}
+
+export interface MigrateResult {
+  plan: MigratePlan;
+  diffs: string[];
+  newIssues: Issue[];
+  written: string[];
+  writeError: string | null;
+}
+
+export function migrateToJson(result: MigrateResult): unknown {
+  const { plan } = result;
+  return {
+    documents: plan.changes.map((c) => ({
+      path: c.path,
+      steps: c.steps,
+      written: result.written.includes(c.path),
+    })),
+    config:
+      plan.config === null
+        ? null
+        : {
+            path: plan.config.path,
+            written: result.written.includes(plan.config.path),
+          },
+    notes: plan.notes,
+    stepErrors: plan.stepErrors,
+    remaining: plan.remaining,
+    newIssues: result.newIssues,
+    writeError: result.writeError,
+  };
+}
+
+const STEP_NAMES = {
+  dates: "dates from git",
+  hash: "hash",
+  reviewed: "reviewed",
+} as const;
+
+export function formatMigrate(result: MigrateResult, write: boolean): string {
+  const { plan } = result;
+  const lines: string[] = [];
+  const pending = write ? "" : "  (not written; --write applies it)";
+  if (plan.changes.length === 0 && plan.config === null) {
+    lines.push("Nothing to migrate.", "");
+  }
+  plan.changes.forEach((c, n) => {
+    const done = result.written.includes(c.path);
+    lines.push(
+      `${c.path}  ${c.steps.map((s) => STEP_NAMES[s]).join(", ")}${done ? "  (written)" : pending}`,
+    );
+    if (!done) {
+      lines.push(...(result.diffs[n] ?? "").split("\n").map((l) => `    ${l}`));
+    }
+    lines.push("");
+  });
+  if (plan.config !== null) {
+    const done = result.written.includes(plan.config.path);
+    lines.push(
+      `${plan.config.path}  created with the data format${done ? "  (written)" : pending}`,
+      "",
+    );
+  }
+  if (plan.stepErrors.length > 0) {
+    lines.push("Steps not run", ...plan.stepErrors.map((e) => `  ${e}`), "");
+  }
+  if (plan.notes.length > 0) {
+    lines.push(
+      "Left as they are",
+      ...plan.notes.map((s) => `  ${s.path}  ${s.reason}`),
+      "",
+    );
+  }
+  if (plan.remaining.length > 0) {
+    lines.push(
+      "Still not following the rules after this (fix validate's errors by hand; review the others, then run adaptrace migrate <document> --reviewed --by <you>, with --meaning-changed when the meaning changed)",
+      ...plan.remaining.map((i) => `  ${i.path}  ${i.reason}`),
+      "",
+    );
+  }
+  pushWriteTail(lines, result.newIssues, result.writeError);
+  return lines.join("\n").trimEnd();
+}
+
+export const migrateCommand: Command = {
+  name: "migrate",
+  takesDocument: true,
+  extraPositionals: "any",
+  options: [
+    "format",
+    "at",
+    "write",
+    "by",
+    "reviewed",
+    "meaning-changed",
+    "ack",
+  ],
+  run: runMigrate,
+};

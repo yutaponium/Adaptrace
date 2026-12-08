@@ -1,0 +1,132 @@
+// Whether documents follow the rules of the data format (ADR-082): the
+// form of their records and review requests, not their state. A document
+// changed by hand after its record, or with a review request left, still
+// follows them; the commands deal with that. A document with no record yet
+// (new, written by hand) follows them too: stamp records it.
+import type { Bundle, Concept } from "./bundle";
+import { latestRecords } from "./drift";
+import { recordHash } from "./hash";
+import { reviewRequests } from "./history";
+import { withErrors } from "./stamp";
+
+export interface FormIssue {
+  path: string;
+  // What does not follow the rules, for a person.
+  reason: string;
+  // Whether adaptrace migrate can fix it without a person: a latest
+  // record without a hash, where git shows no change since.
+  mechanical: boolean;
+}
+
+// The form issue of one document, or null, apart from validate's errors.
+function recordIssue(concept: Concept): FormIssue | null {
+  const fm = concept.frontmatter;
+  const path = concept.path;
+  for (const entry of latestRecords(fm)) {
+    if (typeof entry === "string") {
+      return {
+        path,
+        reason:
+          "its latest record is the legacy timestamp, without by or a hash",
+        mechanical: false,
+      };
+    }
+    const r = recordHash(entry);
+    if (r.kind === "none") {
+      return {
+        path,
+        reason: "its latest record has no hash",
+        mechanical: true,
+      };
+    }
+    if (r.kind === "invalid") {
+      return {
+        path,
+        reason: "its latest record has a sha256 that is not valid",
+        mechanical: false,
+      };
+    }
+    if (r.kind === "unknown-method") {
+      return {
+        path,
+        reason:
+          "its latest record has a hash of a method a later version wrote",
+        mechanical: false,
+      };
+    }
+  }
+  const requests = fm.review_requested;
+  if (requests === undefined || requests === null) return null;
+  if (!Array.isArray(requests)) {
+    return {
+      path,
+      reason: "review_requested is not a list",
+      mechanical: false,
+    };
+  }
+  for (const entry of requests) {
+    if (
+      reviewRequests({ frontmatter: { review_requested: [entry] } }).length !==
+      1
+    ) {
+      return {
+        path,
+        reason:
+          "it has a review request that cannot be read (no by, or an at without a UTC offset, for example)",
+        mechanical: false,
+      };
+    }
+    const r = recordHash(entry);
+    if (r.kind === "unknown-method") {
+      return {
+        path,
+        reason:
+          "it has a review request with a hash of a method a later version wrote",
+        mechanical: false,
+      };
+    }
+    if (r.kind !== "hash") {
+      return {
+        path,
+        reason:
+          r.kind === "none"
+            ? "it has a review request without a hash (written before hashes)"
+            : "it has a review request with a sha256 that is not valid",
+        mechanical: false,
+      };
+    }
+  }
+  return null;
+}
+
+// The documents among `paths` (all when omitted) that do not follow the
+// rules: their records and requests, then validate's errors. A dependency
+// whose document is gone is not one: link removes it, as the record
+// commands leave it (withErrors).
+export function formIssues(
+  bundle: Bundle,
+  paths?: readonly string[],
+): FormIssue[] {
+  const wanted = paths === undefined ? null : new Set(paths);
+  const errors = new Set(
+    withErrors(
+      bundle,
+      paths === undefined ? [...bundle.concepts.keys()] : [...paths],
+    ),
+  );
+  const issues: FormIssue[] = [];
+  for (const concept of bundle.concepts.values()) {
+    if (wanted !== null && !wanted.has(concept.path)) continue;
+    const issue = recordIssue(concept);
+    if (issue !== null) {
+      issues.push(issue);
+    } else if (errors.has(concept.path)) {
+      issues.push({
+        path: concept.path,
+        reason: "validate reports errors in it",
+        mechanical: false,
+      });
+    }
+  }
+  return issues;
+}

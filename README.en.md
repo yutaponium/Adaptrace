@@ -286,6 +286,9 @@ adaptrace list --type Risk --columns state,probability,impact,owner --format mar
 # For a bundle that relied on git dates: write each document's last commit date into generated, and also write created and modified where they are missing (once; --write writes)
 adaptrace migrate-dates
 
+# Bring the bundle to the data format of this version (dates and hashes, and adaptrace.yml; --write writes)
+adaptrace migrate
+
 # Print the dependency graph as Mermaid
 adaptrace graph --format mermaid
 

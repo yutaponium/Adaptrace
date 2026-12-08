@@ -2,6 +2,7 @@
 // common type (ADR-014). Only creates what is missing; never overwrites.
 import { mkdir, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { CONFIG_FILE, configText } from "./config";
 
 export const FOLDERS = [
   { dir: "requirements", title: "Requirements" },
@@ -30,6 +31,8 @@ function initFiles(
       path: "index.md",
       text: `---\nokf_version: "0.2"\n---\n\n# ${title}\n\n${toc}\n`,
     },
+    // The data format (ADR-082): a new bundle follows this version's rules.
+    { path: CONFIG_FILE, text: configText() },
     {
       path: "log.md",
       text: `# Log\n\n## ${today}\n\n* **Initialization**: created the bundle with \`adaptrace init\`\n`,

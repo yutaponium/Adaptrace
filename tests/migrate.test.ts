@@ -1,0 +1,256 @@
+import { expect, spyOn, test } from "bun:test";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { loadBundle } from "../src/bundle";
+import { run } from "../src/cli";
+import { CONFIG_FILE, FORMAT, parseConfig, readConfig } from "../src/config";
+import { formIssues } from "../src/conformance";
+import { init } from "../src/init";
+
+const DOC = (fm: string, body = "body") =>
+  `---\ntype: Requirement\ntitle: A\n${fm}---\n\n# A\n\n${body}\n`;
+const GENERATED =
+  "created: { by: human:sato, at: 2026-11-01T10:00:00+09:00 }\nmodified: { by: human:sato, at: 2026-11-01T10:00:00+09:00 }\ngenerated: { by: human:sato, at: 2026-11-01T10:00:00+09:00 }\n";
+
+// A git repository with a bundle at .adaptrace.
+async function repo() {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-migrate-"));
+  const bundle = join(dir, ".adaptrace");
+  await mkdir(join(bundle, "req"), { recursive: true });
+  const git = (...args: string[]) =>
+    Bun.spawnSync(
+      [
+        "git",
+        "-C",
+        dir,
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@example.com",
+        "-c",
+        "commit.gpgsign=false",
+        "-c",
+        "core.hooksPath=/dev/null",
+        ...args,
+      ],
+      {
+        env: {
+          ...process.env,
+          GIT_AUTHOR_DATE: "2026-11-02T09:00:00+09:00",
+          GIT_COMMITTER_DATE: "2026-11-02T09:00:00+09:00",
+        },
+      },
+    );
+  git("init", "-q", "--template=");
+  const write = (path: string, text: string) =>
+    writeFile(join(bundle, path), text);
+  const read = (path: string) => readFile(join(bundle, path), "utf8");
+  const commit = () => {
+    git("add", "-A");
+    git("commit", "-q", "-m", "c");
+  };
+  return { dir, bundle, write, read, commit };
+}
+
+async function cli(args: string[]): Promise<{ code: number; out: string }> {
+  const lines: string[] = [];
+  const log = spyOn(console, "log").mockImplementation((...a: unknown[]) => {
+    lines.push(a.join(" "));
+  });
+  const error = spyOn(console, "error").mockImplementation(
+    (...a: unknown[]) => {
+      lines.push(a.join(" "));
+    },
+  );
+  try {
+    const code = await run(args);
+    return { code, out: lines.join("\n") };
+  } finally {
+    log.mockRestore();
+    error.mockRestore();
+  }
+}
+
+test("the settings file is read: format, newer and invalid", () => {
+  expect(parseConfig("# c\nformat: 1\n")).toEqual({ state: "ok", format: 1 });
+  expect(parseConfig(`format: ${FORMAT + 1}\n`)).toEqual({
+    state: "newer",
+    format: FORMAT + 1,
+  });
+  for (const text of [
+    "",
+    "format: x\n",
+    "format: 1.5\n",
+    "format: 0\n",
+    "- a\n",
+  ]) {
+    expect(parseConfig(text).state).toBe("invalid");
+  }
+});
+
+test("init writes adaptrace.yml with the format of this version", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-init-"));
+  try {
+    const result = await init(dir, { title: "T", today: "2026-12-09" });
+    expect(result.created).toContain(CONFIG_FILE);
+    expect(readConfig(dir)).toEqual({ state: "ok", format: FORMAT });
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("a document without a record, or with hashed records, follows the rules", async () => {
+  const r = await repo();
+  try {
+    await r.write("req/new.md", DOC(""));
+    await r.write("req/old.md", DOC(GENERATED));
+    await r.write(
+      "req/legacy.md",
+      DOC("timestamp: 2026-11-01T10:00:00+09:00\n"),
+    );
+    const issues = formIssues(await loadBundle(r.bundle));
+    expect(issues.map((i) => [i.path, i.mechanical]).sort()).toEqual([
+      ["req/legacy.md", false],
+      ["req/old.md", true],
+    ]);
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
+test("migrate dates and hashes the bundle and writes adaptrace.yml", async () => {
+  const r = await repo();
+  try {
+    await r.write("req/undated.md", DOC(""));
+    await r.write("req/old.md", DOC(GENERATED));
+    r.commit();
+    const preview = await cli(["migrate", r.bundle]);
+    expect(preview.code).toBe(0);
+    expect(preview.out).toContain("req/undated.md  dates from git, hash");
+    expect(preview.out).toContain("req/old.md  hash");
+    expect(preview.out).toContain(
+      "adaptrace.yml  created with the data format",
+    );
+    expect(readConfig(r.bundle).state).toBe("missing");
+
+    const written = await cli(["migrate", r.bundle, "--write"]);
+    expect(written.code).toBe(0);
+    expect(readConfig(r.bundle)).toEqual({ state: "ok", format: FORMAT });
+    expect(await r.read("req/undated.md")).toContain("sha256");
+    expect(await r.read("req/old.md")).toContain("sha256");
+    expect(formIssues(await loadBundle(r.bundle))).toEqual([]);
+
+    // Run again: nothing left.
+    r.commit();
+    const again = await cli(["migrate", r.bundle]);
+    expect(again.out).toContain("Nothing to migrate.");
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
+test("a review request without a hash is left to a person, who records the review with --reviewed", async () => {
+  const r = await repo();
+  const doc = DOC(
+    `${GENERATED}review_requested:\n  - { by: adaptrace/supersede, at: 2026-11-01T11:00:00+09:00, because: /req/b.md }\n`,
+  );
+  try {
+    await r.write("req/a.md", doc);
+    await r.write("req/b.md", DOC(GENERATED));
+    r.commit();
+    const out = await cli(["migrate", r.bundle, "--write"]);
+    expect(out.code).toBe(0);
+    expect(out.out).toContain("Still not following the rules");
+    expect(out.out).toContain(
+      "req/a.md  it has a review request without a hash",
+    );
+
+    // --by is needed with documents.
+    const noBy = await cli([
+      "migrate",
+      "req/a.md",
+      "--bundle",
+      r.bundle,
+      "--reviewed",
+    ]);
+    expect(noBy.code).toBe(2);
+
+    const reviewed = await cli([
+      "migrate",
+      "req/a.md",
+      "--bundle",
+      r.bundle,
+      "--reviewed",
+      "--by",
+      "human:sato",
+      "--write",
+    ]);
+    expect(reviewed.code).toBe(0);
+    expect(reviewed.out).toContain("req/a.md  reviewed  (written)");
+    const text = await r.read("req/a.md");
+    expect(text).not.toContain("review_requested");
+    expect(text).toMatch(/verified: .*by: human:sato.*sha256/);
+    expect(formIssues(await loadBundle(r.bundle))).toEqual([]);
+
+    // A document that follows the rules is reviewed with review.
+    const again = await cli([
+      "migrate",
+      "req/a.md",
+      "--bundle",
+      r.bundle,
+      "--reviewed",
+      "--by",
+      "human:sato",
+    ]);
+    expect(again.code).toBe(2);
+    expect(again.out).toContain("follows the rules already");
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
+test("a named document gets its hash on the person's word where git cannot tell", async () => {
+  const r = await repo();
+  try {
+    await r.write("req/b.md", DOC(GENERATED));
+    r.commit();
+    // Written now with the time of its source: git has no record of it.
+    await r.write(
+      "req/a.md",
+      DOC(GENERATED.replaceAll("10:00:00", "08:00:00")),
+    );
+    const out = await cli([
+      "migrate",
+      "req/a.md",
+      "--bundle",
+      r.bundle,
+      "--by",
+      "human:sato",
+      "--write",
+    ]);
+    expect(out.code).toBe(0);
+    expect(out.out).toContain("req/a.md  hash  (written)");
+    expect(await r.read("req/a.md")).toContain("sha256");
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
+test("a newer or broken adaptrace.yml stops migrate", async () => {
+  const r = await repo();
+  try {
+    await r.write("req/a.md", DOC(GENERATED));
+    r.commit();
+    await writeFile(join(r.bundle, CONFIG_FILE), `format: ${FORMAT + 1}\n`);
+    const newer = await cli(["migrate", r.bundle]);
+    expect(newer.code).toBe(2);
+    expect(newer.out).toContain("update Adaptrace");
+    await writeFile(join(r.bundle, CONFIG_FILE), "format: x\n");
+    const broken = await cli(["migrate", r.bundle]);
+    expect(broken.code).toBe(2);
+    expect(broken.out).toContain("fix it by hand");
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});

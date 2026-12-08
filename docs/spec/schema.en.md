@@ -14,6 +14,7 @@ This document defines the rules that Adaptrace adds on top of OKF. The reasons f
 - The root `index.md` may have `okf_version: "0.2"` in its frontmatter. Other `index.md` files have no frontmatter
 - `log.md` has one heading per date (`## YYYY-MM-DD`), newest first
 - Every other `.md` file is a concept document. It needs YAML frontmatter and a non-empty `type`
+- The root has a settings file, `adaptrace.yml` ([ADR-082](../../.adaptrace/decisions/adr-082-entry-check.md)). Its key `format` holds the data format version as a whole number. The version of this release is `1`. It is not a Markdown file, so it is not a concept document. OKF allows no key but `okf_version` in the frontmatter of `index.md`
 
 ## Frontmatter
 
@@ -303,6 +304,27 @@ generated: { by: human:alice, at: 2026-12-01T10:00:00+09:00, sha256: { frontmatt
 - The features that write a record choose its time by one rule ([ADR-080](../../.adaptrace/decisions/adr-080-record-time.md)): after both the latest record and `modified`, one second after them when the current time is not later. A document whose record or `modified` is more than 10 minutes in the future is not written: fix that date by hand first. `stamp`, `set`, `link`, `settle` and `review` take it as a usage error; `assess` makes no proposal for it and `sync` does not sync that task, each saying why. `supersede` also writes no time before the `modified` of the new document and of the documents it rewrites ([ADR-081](../../.adaptrace/decisions/adr-081-supersede-record-time.md)), but follows the rules below, such as allowing the same instant as a record. This is checked only when a record would be written: a task already in sync, for one, is no error
 - When `supersede` writes a `sha256` in the new document's `generated` and the document has a later record (`verified` and so on), or a review request at the same time or later, it is a usage error: that entry would stay the latest, with the hash of the content before. Give a later `--at`. Without `--at`, it writes at the time of the record or `modified`, or one second after the request
 - `supersede` writes the `sha256` of the content after the rewrite in the request's entry. When the content before it differs from the latest record (a change without a record), it writes no `sha256`, so as not to hide that change. When a request for the same new document is still the document's newest entry, its `sha256` becomes the value after the rewrite, again only when the content before it matches the hash of the latest record or of a request. When the content before it differs (a change without a record), its `sha256` is removed: a hash of the content before would make `review` read the rewrite as a change by hand. When removing it would remove a comment, the document is treated as one that cannot be changed safely
+
+### Migrating a bundle (`adaptrace migrate`)
+
+Brings a bundle to the data format of this version ([ADR-082](../../.adaptrace/decisions/adr-082-entry-check.md)). It does what `migrate-dates` and `stamp --backfill` do, in one plan.
+
+- `adaptrace migrate [bundle]` does the following, in order
+  - Writes dates from the git history, as `migrate-dates` does
+  - Adds the hash to each document whose content git shows unchanged since its latest record, as `stamp --backfill` does. Documents that just got their dates get it too
+  - Creates `adaptrace.yml` with `format` when it is missing
+- It lists the documents that still do not follow the rules after the migration, with the reason. The reason is one of these
+  - The latest record has no hash. Git cannot check the document
+  - The latest record is only the legacy `timestamp`
+  - A `sha256` has a wrong shape, or a method of a later version
+  - `review_requested` is not a list, or has an entry that cannot be read or has no hash
+  - `validate` reports errors. A document whose only error is a dependency whose document is gone is not listed, because `link` can remove it
+- A document without a record follows the rules. A new document is recorded with `stamp`
+- `adaptrace migrate <document>... --by <actor>` adds the hash on the person's word, also to documents git cannot check, as `stamp --backfill <document>...` does ([ADR-079](../../.adaptrace/decisions/adr-079-backfill-named-documents.md)). It writes no dates
+- `adaptrace migrate <document>... --reviewed --by <actor>` records that the person reviewed the whole document. It removes every review request (`review_requested`) and records the content in `verified` with its hash. With `--meaning-changed`, it records it in `generated`. A document that follows the rules, and one with `validate` errors, are refused. A review of a document that follows the rules is recorded with `review`. The dependencies of the removed requests count as given with `--ack`. Other dependencies newer than the document need `--ack`, as with `stamp --verified`
+- When `format` in `adaptrace.yml` is newer than this version, or `adaptrace.yml` cannot be read, it is a usage error (exit code 2)
+- By default it only shows the diff. With `--write`, it writes the documents and `adaptrace.yml`. `--by` is the `by` of `modified`, `adaptrace/<version>` by default. It is required with documents
+- `--format json` returns `documents` (per document: `path`, the steps done in `steps`, and `written`), `config`, `notes` (documents left as they are, with the reason), `stepErrors` (steps not run, such as outside git) and `remaining` (documents that do not follow the rules: `path`, `reason` and `mechanical`)
 
 ### Recording an update (`adaptrace stamp`)
 
@@ -690,6 +712,7 @@ Creates a new bundle ([ADR-014](../../.adaptrace/decisions/adr-014-init.md)). Th
 - It creates these files
   - The root `index.md` (`okf_version: "0.2"` and a table of contents for each directory)
   - `log.md` (a heading with today's date)
+  - `adaptrace.yml` (the data format version of this release)
   - `index.md` in each of the `requirements`, `decisions`, `tasks`, `risks`, `meetings` and `communications` directories
 - Existing files are not overwritten and are shown as `exists`. Only missing files are created, so it is safe to run any number of times
 - `--title` sets the title of `index.md`. The default is the name of the current directory

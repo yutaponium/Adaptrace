@@ -2,6 +2,7 @@
 
 ## 2026-12-09
 
+* **Update**: [ADR-082](/decisions/adr-082-entry-check.md) に従い、`adaptrace migrate` と設定のファイル `adaptrace.yml` を追加した。このバンドルにも `adaptrace.yml` を置いた
 * **Create**: [ADR-082](/decisions/adr-082-entry-check.md) を作成した。書き込むコマンドは、入口で文書の形式を1回だけ検査し、規則に合わない文書を来歴に関係なく同じ案内で断る。規則は、バンドルの `adaptrace.yml` に書くデータ形式の版で選ぶ（メンテナーの判断）。規則に合わない文書の扱いが、コマンドごとに違っていたためである。v3.0.0のリリースを遅らせて、一度に導入する
 * **Create**: [ADR-081](/decisions/adr-081-supersede-record-time.md) を作成した。[ADR-080](/decisions/adr-080-record-time.md) で対象外とした `supersede` も、新しい文書と付け替える文書の `modified` より前の日時を書かない（メンテナーの判断）。v3.0.0に含めるためである。記録と同じ日時を許すなど、`supersede` の独自の決まりは残す
 * **Create**: [ADR-080](/decisions/adr-080-record-time.md) を作成した。記録を書く機能は、`stamp` と同じ決まりで記録する日時を選ぶ（メンテナー承認）。`assess` の更新案と `sync` が、`modified` と未来の日時を見ずに書いていたためである
