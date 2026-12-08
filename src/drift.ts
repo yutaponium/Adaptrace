@@ -210,8 +210,10 @@ function uncommittedMoves(bundle: Bundle, prefix: string): Map<string, string> {
 export function recordedGone(bundle: Bundle): string[] | null {
   const prefix =
     git(bundle.root, ["rev-parse", "--show-prefix"])?.trim() ?? null;
+  // NUL-separated: git quotes some names even with core.quotePath=false.
   const deleted = git(bundle.root, [
     "diff",
+    "-z",
     "--no-renames",
     "--name-only",
     "--diff-filter=D",
@@ -219,9 +221,19 @@ export function recordedGone(bundle: Bundle): string[] | null {
     "--",
   ]);
   if (deleted === null || prefix === null) return null;
+  // Moved without a change: the same content as a document in the working
+  // tree, which git pairs (uncommittedMoves).
+  const blobs = new Set(
+    (
+      git(bundle.root, ["hash-object", "--", ...[...bundle.concepts.keys()]]) ??
+      ""
+    )
+      .split("\n")
+      .filter((b) => b !== ""),
+  );
   return (
     deleted
-      .split("\n")
+      .split("\0")
       // What the bundle reads as a document, as uncommittedMoves.
       .filter((path) => path.startsWith(prefix) && path.endsWith(".md"))
       .filter(
@@ -235,13 +247,17 @@ export function recordedGone(bundle: Bundle): string[] | null {
         (path) => !existsSync(join(bundle.root, path.slice(prefix.length))),
       )
       .filter((path) => {
+        const blob = git(bundle.root, ["rev-parse", `HEAD:${path}`])?.trim();
+        if (blob !== undefined && blobs.has(blob)) return false;
         const text = git(bundle.root, ["show", `HEAD:${path}`]);
         if (text === null) return false;
         const parsed = parseDocument(text);
+        if (!parsed.ok || parsed.frontmatter === null) return false;
+        const latest = latestRecords(parsed.frontmatter);
+        // A record with a hash: the hash tells a change in a copy of it.
         return (
-          parsed.ok &&
-          parsed.frontmatter !== null &&
-          latestRecords(parsed.frontmatter).length > 0
+          latest.length > 0 &&
+          latest.every((e) => recordHash(e).kind !== "hash")
         );
       })
   );

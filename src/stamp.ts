@@ -329,12 +329,21 @@ export function planBackfill(
   const inGit =
     git(bundle.root, ["rev-parse", "--verify", "-q", "HEAD"]) !== null;
   // Outside git only when no repository is there: git failing in one (not
-  // installed, dubious ownership) is no ground to skip its checks.
-  if (!inGit && named !== undefined && insideRepository(bundle.root)) {
+  // installed, dubious ownership) is no ground to skip its checks, nor is
+  // a HEAD without a commit in a repository with commits (an orphan
+  // branch), whose history git could still show.
+  if (!inGit && insideRepository(bundle.root)) {
     if (git(bundle.root, ["rev-parse", "--git-dir"]) === null) {
       return {
         error:
           "git cannot read the repository the bundle is in, so whether a content changed after its record cannot be checked; no hash is added",
+      };
+    }
+    const any = git(bundle.root, ["rev-list", "-n", "1", "--all"]);
+    if (any === null || any.trim() !== "") {
+      return {
+        error:
+          "HEAD has no commit, but the repository has commits (an orphan branch?), so the history cannot be checked; check out a branch with commits; no hash is added",
       };
     }
   }
@@ -428,10 +437,27 @@ export function planBackfill(
       });
       continue;
     }
-    // Named by the person: their word where git cannot tell. Not for a
-    // document not in HEAD while one with a record is gone without a
-    // commit: it may be that one, moved and changed.
-    const vouched = named !== undefined && (!inGit || unsure.has(concept.path));
+    // Named by the person: their word where git cannot tell, only for what
+    // an adoption writes: outside git, a document not in HEAD, or one whose
+    // version in HEAD has no record. A recorded one in HEAD git could not
+    // follow back to its record (past the commits read) is left out.
+    const headRecorded = (path: string) => {
+      const text = git(bundle.root, ["show", `HEAD:./${path}`]);
+      if (text === null) return false;
+      const parsed = parseDocument(text);
+      return (
+        parsed.ok &&
+        parsed.frontmatter !== null &&
+        latestRecords(parsed.frontmatter).length > 0
+      );
+    };
+    const vouched =
+      named !== undefined &&
+      (!inGit ||
+        (unsure.has(concept.path) &&
+          (!inHead(concept.path) || !headRecorded(concept.path))));
+    // Not for a document not in HEAD while one with a record is gone
+    // without a commit: it may be that one, moved and changed.
     if (
       vouched &&
       (gone === null || gone.length > 0) &&

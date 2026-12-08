@@ -1222,3 +1222,69 @@ test("stamp --backfill <document> refuses where a repository is there but git ca
   mock.restore();
   expect(await readFile(join(dir, "a.md"), "utf8")).not.toContain("sha256");
 });
+
+test("stamp --backfill <document>: an orphan HEAD is refused, a quoted name is still seen, and a plain move blocks nothing", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-backfill-"));
+  const git = (...args: string[]) =>
+    Bun.spawnSync([
+      "git",
+      "-C",
+      dir,
+      "-c",
+      "user.name=t",
+      "-c",
+      "user.email=t@example.com",
+      "-c",
+      "commit.gpgsign=false",
+      "-c",
+      "core.hooksPath=/dev/null",
+      ...args,
+    ]);
+  const doc = (title: string) =>
+    `---\ntype: Requirement\ntitle: ${title}\ngenerated: { by: human:sato, at: 2026-11-01T10:00:00+09:00 }\n---\n\n# ${title}\n`;
+  const named = async (...paths: string[]) => {
+    const io = capture();
+    const code = await run([
+      "stamp",
+      "--backfill",
+      ...paths,
+      "--by",
+      "human:sato",
+      "--bundle",
+      dir,
+      "--format",
+      "json",
+    ]);
+    const out = io.out();
+    const err = io.err();
+    mock.restore();
+    return { code, out, err };
+  };
+  git("init", "-q", "--template=");
+  await writeFile(join(dir, 'a"b.md'), doc("Quoted"));
+  await writeFile(join(dir, "c.md"), doc("C"));
+  git("add", "-A");
+  git("commit", "-q", "-m", "first");
+  // A recorded document with a quoted name, moved and changed.
+  git("mv", 'a"b.md', "y.md");
+  await writeFile(join(dir, "y.md"), `${doc("Quoted")}\nChanged.\n`);
+  const quoted = await named("y.md");
+  expect(quoted.code).toBe(0);
+  expect(JSON.parse(quoted.out).changes).toEqual([]);
+  expect(quoted.out).toContain("a document with a record is gone");
+  git("checkout", "-q", "--", ".");
+  git("reset", "-q", "--hard");
+  // A plain move of another recorded document does not block a new one.
+  git("mv", "c.md", "d.md");
+  await writeFile(join(dir, "new.md"), doc("New"));
+  const plain = await named("new.md");
+  expect(
+    (JSON.parse(plain.out).changes as { path: string }[]).map((c) => c.path),
+  ).toEqual(["new.md"]);
+  // An orphan HEAD in a repository with commits: the history is there.
+  git("reset", "-q", "--hard");
+  git("checkout", "-q", "--orphan", "other");
+  const orphan = await named("c.md");
+  expect(orphan.code).toBe(2);
+  expect(orphan.err).toContain("HEAD has no commit");
+});
