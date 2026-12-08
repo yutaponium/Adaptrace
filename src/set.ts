@@ -79,7 +79,12 @@ export function planSet(
     (k) => Object.hasOwn(set, k) && typeof set[k] !== "string",
   );
   if (listed !== undefined) {
-    return { error: `'${listed}' takes one value` };
+    return {
+      error:
+        set[listed] === null
+          ? `'${listed}' cannot be null`
+          : `'${listed}' takes one value`,
+    };
   }
   if (unset.includes("type")) {
     return { error: "'type' is required by OKF and cannot be removed" };
@@ -123,7 +128,7 @@ export function planSet(
     // A source without a title stays where it was: naming the sources
     // there in their order leaves the list as it is.
     for (const x of old) {
-      if (titleOf(x.o) === null && x.o !== null && typeof x.o === "object") {
+      if (titleOf(x.o) === null) {
         given.splice(Math.min(x.at, given.length), 0, x.o);
       }
     }

@@ -90,6 +90,8 @@
 - [ ] ADR-078の実装。人が手で変更するのは本文だけにし、フロントマターはCLI、MCPのツール、skillで変更する
   - 済：CLIの `adaptrace set`、仕様、CHANGELOG（2026-12-08）
   - 済：`validate` の `stale-generated` の案内を、変わった部分で分けた（2026-12-08）
+  - 残り：プラグインのhook（`hooks/adaptrace-check.sh`）の案内を `set` に合わせる。今は、内容以外のキーを手で変えて `modified` を書くよう案内している。skillの手順の変更と同じPRで行う
+  - 残り：`validate` の `stale-generated` は、最新の記録より前の見直しの依頼のハッシュとも一致を認める。`set` で `title` を変えた後に、手で依頼の時点の値に戻すと、警告が出ない。以前からの動作で、`hashDrift` の比べ方を変えるときに扱う
   - 残り：MCPの `propose_update` を `set` の規則にそろえる。`set` は、依存関係のキーと記録のキー、記録のない変更がある文書やハッシュのない文書で内容のキーを変える操作を断るが、`propose_update` は断らない。`propose_update` の依存関係と見直しの機能をv3.0.0で削除するとき（ADR-076）に、同じ処理を使うようにする
   - skillの手順で、フロントマターを直接書いているところを `set` に置き換える。ADR-077のskillの変更と同じPRで行う
   - 利用者向けのガイドとREADMEの手順の見直し
