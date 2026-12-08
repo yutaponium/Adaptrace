@@ -248,10 +248,6 @@ export function unhashedRequest(fm: Frontmatter): boolean {
   );
 }
 
-// Whether stamp --backfill can add the hash to `fm`, as planBackfill picks
-// its documents: every latest record is a mapping without a hash (not the
-// legacy timestamp, nor one of a method a later version wrote), and every
-// review request has one.
 // A record entry with the form the commands read: a mapping with a
 // non-empty by and an at with a time and a UTC offset.
 export function wellFormedRecord(entry: unknown): boolean {
@@ -264,6 +260,10 @@ export function wellFormedRecord(entry: unknown): boolean {
   );
 }
 
+// Whether stamp --backfill can add the hash to `fm`, as planBackfill picks
+// its documents: every latest record is a mapping without a hash (not the
+// legacy timestamp, nor one of a method a later version wrote), and every
+// review request has one.
 export function backfillable(fm: Frontmatter): boolean {
   const latest = latestRecords(fm);
   return (

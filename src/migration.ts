@@ -222,12 +222,15 @@ export function planMigrate(
       if (issue.reason === "validate reports errors in it") {
         return { error: `validate reports errors in ${path}; fix them first` };
       }
-      // The legacy timestamp would stay the date of its content.
+      // A record a review cannot fix: the legacy timestamp would stay the
+      // date of its content, and a record without by or a readable at
+      // stays one.
       if (
-        issue.reason.startsWith("its latest record is the legacy timestamp")
+        issue.reason.startsWith("its latest record is the legacy timestamp") ||
+        / has no by, or no at with a time and a UTC offset$/.test(issue.reason)
       ) {
         return {
-          error: `${path}: its latest record is the legacy timestamp; write generated: { by, at } by hand first, then run migrate again`,
+          error: `${path}: ${issue.reason}; write the record as { by, at } by hand first, then run migrate again`,
         };
       }
       // Every review request goes: the person reviewed the whole document.

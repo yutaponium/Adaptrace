@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import pkg from "../../../package.json";
 import { CONFIG_FILE } from "../../config";
@@ -23,9 +23,9 @@ import {
 } from "../shared";
 
 // A bundle root: adaptrace.yml, an index.md that declares okf_version
-// (OKF §8), or log.md without another index.md. A bundle not migrated yet
-// has no adaptrace.yml, and OKF requires no index.md, so log.md counts;
-// a site with its own index.md and a log.md is not one.
+// (OKF §8), or log.md without an index.md. A bundle not migrated yet has
+// no adaptrace.yml, and OKF requires no index.md, so log.md counts; a
+// site with its own index.md and a log.md is not one.
 function bundleRoot(dir: string): boolean {
   if (existsSync(join(dir, CONFIG_FILE))) return true;
   let index: string;
@@ -38,12 +38,18 @@ function bundleRoot(dir: string): boolean {
   return parsed.ok && parsed.frontmatter?.okf_version !== undefined;
 }
 
-// The bundle `given` is inside, or null. The walk stops at the top of
-// the git repository: a bundle outside the project is not this one.
+// The bundle `given` is inside, or null. A directory that is a bundle
+// root itself is not looked above: a log.md or an index.md of the
+// project around it does not make it part of another. Real paths are
+// compared, as git gives them. The walk stops at the top of the git
+// repository: a bundle outside the project is not this one.
 function enclosingBundle(given: string): string | null {
-  const top = git(given, ["rev-parse", "--show-toplevel"])?.trim();
-  for (let up = dirname(given); ; up = dirname(up)) {
-    if (top !== undefined && top !== "" && relative(top, up).startsWith("..")) {
+  const real = realpathSync(given);
+  if (bundleRoot(real)) return null;
+  const top = git(real, ["rev-parse", "--show-toplevel"])?.trim();
+  const topReal = top === undefined || top === "" ? null : realpathSync(top);
+  for (let up = dirname(real); ; up = dirname(up)) {
+    if (topReal !== null && relative(topReal, up).startsWith("..")) {
       return null;
     }
     if (bundleRoot(up)) return up;
@@ -254,7 +260,7 @@ export function formatMigrate(result: MigrateResult, write: boolean): string {
   }
   if (plan.remaining.length > 0) {
     lines.push(
-      "Still not following the rules after this (fix validate's errors by hand; for a content you checked is as recorded, run adaptrace migrate <document> --by <you>; otherwise review it, then run adaptrace migrate <document> --reviewed --by <you>, with --meaning-changed when the meaning changed; for a hash of a method a later version wrote, update Adaptrace)",
+      "Still not following the rules after this (fix validate's errors, and a record without by or a readable at, by hand; for a content you checked is as recorded, run adaptrace migrate <document> --by <you>; otherwise review it, then run adaptrace migrate <document> --reviewed --by <you>, with --meaning-changed when the meaning changed; for a hash of a method a later version wrote, update Adaptrace)",
       ...plan.remaining.map(
         (i) =>
           `  ${i.path}  ${i.reason}${i.note === undefined ? "" : ` (${i.note})`}`,

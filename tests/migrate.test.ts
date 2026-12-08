@@ -1,7 +1,14 @@
 import { expect, spyOn, test } from "bun:test";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { loadBundle } from "../src/bundle";
 import { run } from "../src/cli";
 import { CONFIG_FILE, FORMAT, parseConfig, readConfig } from "../src/config";
@@ -749,5 +756,52 @@ test("a directory of a bundle without index.md and adaptrace.yml is refused", as
     expect(out.out).toContain("inside the bundle");
   } finally {
     await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("a bundle root under a project's log.md, or reached through a symlink, is judged by its real path", async () => {
+  const r = await repo();
+  const link = join(tmpdir(), `adaptrace-link-${process.pid}`);
+  try {
+    await writeFile(join(r.dir, "log.md"), "# Dev log\n");
+    await r.write("index.md", '---\nokf_version: "0.2"\n---\n\n# B\n');
+    await r.write("req/a.md", DOC(GENERATED));
+    r.commit();
+    const root = await cli(["migrate", r.bundle]);
+    expect(root.out).not.toContain("inside the bundle");
+    await symlink(r.dir, link);
+    const inside = await cli([
+      "migrate",
+      join(link, relative(r.dir, r.bundle), "req"),
+    ]);
+    expect(inside.code).toBe(2);
+    expect(inside.out).toContain("inside the bundle");
+  } finally {
+    await rm(link, { force: true });
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
+test("migrate --reviewed refuses a record a review cannot fix", async () => {
+  const r = await repo();
+  try {
+    await r.write(
+      "req/a.md",
+      DOC("generated: { at: 2026-11-01T10:00:00+09:00 }\n"),
+    );
+    r.commit();
+    const out = await cli([
+      "migrate",
+      "req/a.md",
+      "--bundle",
+      r.bundle,
+      "--reviewed",
+      "--by",
+      "human:x",
+    ]);
+    expect(out.code).toBe(2);
+    expect(out.out).toContain("by hand first");
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
   }
 });
