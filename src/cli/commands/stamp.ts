@@ -50,19 +50,6 @@ export async function runStamp({
     dir !== undefined &&
     values.bundle === undefined &&
     isDir(dir);
-  // Neither a directory nor a document: most likely a bundle mistyped.
-  if (
-    backfill &&
-    !backfillBundle &&
-    docs.length === 1 &&
-    dir !== undefined &&
-    !dir.endsWith(".md") &&
-    values.bundle === undefined
-  ) {
-    throw new UsageError(
-      `'${dir}' is not a directory: give the bundle as [bundle], or documents as <document>.md`,
-    );
-  }
   const named = backfill && !backfillBundle && docs.length > 0;
   if (named && (values.by === undefined || values.by.trim() === "")) {
     throw new UsageError(
@@ -93,7 +80,11 @@ export async function runStamp({
     docs.map((arg) => {
       const path = findConcept(bundle, arg);
       if (path === null) {
-        throw new UsageError(`'${arg}' is not a document in ${bundle.root}`);
+        throw new UsageError(
+          named && docs.length === 1
+            ? `'${arg}' is neither a directory (the bundle) nor a document in ${bundle.root}`
+            : `'${arg}' is not a document in ${bundle.root}`,
+        );
       }
       return path;
     });

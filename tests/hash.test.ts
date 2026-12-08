@@ -1142,3 +1142,57 @@ test("stamp --backfill <document> does not vouch for a document that may be a re
   const adopted = await named("n.md", "n.md");
   expect(adopted.result.changes.map((c) => c.path)).toEqual(["n.md"]);
 });
+
+test("stamp --backfill <document> does not run in a shallow clone, where git checks nothing", async () => {
+  const origin = await mkdtemp(join(tmpdir(), "adaptrace-backfill-"));
+  const git = (dir: string, ...args: string[]) =>
+    Bun.spawnSync([
+      "git",
+      "-C",
+      dir,
+      "-c",
+      "user.name=t",
+      "-c",
+      "user.email=t@example.com",
+      "-c",
+      "commit.gpgsign=false",
+      "-c",
+      "core.hooksPath=/dev/null",
+      ...args,
+    ]);
+  const doc = `---\ntype: Requirement\ntitle: R\ngenerated: { by: human:sato, at: 2026-11-01T10:00:00+09:00 }\n---\n\n# R\n`;
+  git(origin, "init", "-q", "--template=");
+  await writeFile(join(origin, "r.md"), doc);
+  git(origin, "add", "-A");
+  git(origin, "commit", "-q", "-m", "first");
+  await writeFile(join(origin, "r.md"), `${doc}\nMore.\n`);
+  git(origin, "commit", "-q", "-am", "second");
+  const clone = await mkdtemp(join(tmpdir(), "adaptrace-backfill-"));
+  Bun.spawnSync([
+    "git",
+    "clone",
+    "-q",
+    "--depth",
+    "1",
+    `file://${origin}`,
+    clone,
+  ]);
+  // A change only the working tree shows, besides the history git lacks.
+  await writeFile(join(clone, "r.md"), `${doc}\nMore.\nAnd more.\n`);
+  const io = capture();
+  expect(
+    await run([
+      "stamp",
+      "--backfill",
+      "r.md",
+      "--by",
+      "human:sato",
+      "--bundle",
+      clone,
+      "--write",
+    ]),
+  ).toBe(2);
+  expect(io.err()).toContain("no hash is added");
+  mock.restore();
+  expect(await readFile(join(clone, "r.md"), "utf8")).not.toContain("sha256");
+});

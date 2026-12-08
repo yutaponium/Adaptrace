@@ -363,7 +363,9 @@ export function planBackfill(
   const gone = inGit && named !== undefined ? recordedGone(bundle) : [];
   const inHead = (path: string) =>
     git(bundle.root, ["cat-file", "-e", `HEAD:./${path}`]) !== null;
-  if (notChecked !== undefined && named === undefined) {
+  // In a shallow clone git checks nothing, not even the working tree: the
+  // person's word would also go over a change git could show.
+  if (notChecked !== undefined) {
     return { error: `${notChecked.message}; no hash is added` };
   }
   const stale = new Set(
@@ -403,13 +405,18 @@ export function planBackfill(
     // Named by the person: their word where git cannot tell. Not for a
     // document not in HEAD while one with a record is gone without a
     // commit: it may be that one, moved and changed.
-    const vouched =
-      named !== undefined &&
-      (!inGit || notChecked !== undefined || unsure.has(concept.path));
-    if (vouched && gone.length > 0 && !inHead(concept.path)) {
+    const vouched = named !== undefined && (!inGit || unsure.has(concept.path));
+    if (
+      vouched &&
+      (gone === null || gone.length > 0) &&
+      !inHead(concept.path)
+    ) {
       skipped.push({
         path: concept.path,
-        reason: `a document with a record is gone without a commit (${gone.join(", ")}), and git cannot tell whether this is it, moved and changed; commit the move first, or record it with adaptrace stamp`,
+        reason:
+          gone === null
+            ? "git cannot list the documents gone without a commit, so whether this is one of them, moved and changed, cannot be told; record it with adaptrace stamp"
+            : `a document with a record is gone without a commit (${gone.join(", ")}), and git cannot tell whether this is it, moved and changed; commit the move first, or record it with adaptrace stamp`,
       });
       continue;
     }

@@ -7,8 +7,8 @@ depends_on:
   - /decisions/adr-075-release-v2.md
   - /decisions/adr-063-semantics.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-08T13:44:05Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-08T13:53:14Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-08T13:53:14Z, sha256: { frontmatter: "v1:e46f209453ce0c7a4b3801b835bdbeb9c89cf2bd489b1d64bef2b59b24276293", body: "v1:e2225f7181196818678f890853899e5dc3f2aa66052b703e3bb66a70c067f27b" } }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-08T13:57:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-08T13:57:00Z, sha256: { frontmatter: "v1:e46f209453ce0c7a4b3801b835bdbeb9c89cf2bd489b1d64bef2b59b24276293", body: "v1:e67242c9cbead00b610860dc9200b78de625c08b737bbb0a229ff61af500ec59" } }
 ---
 
 # `stamp --backfill` に文書を指定したときは、gitで確認できない文書にも、人の確認を根拠にハッシュを追加する
@@ -24,7 +24,7 @@ skill `adaptrace-adopt` は、既存の文書を取り込むとき、元のフ�
 `stamp --backfill <文書>... --by <actor>` のように文書を指定したときは、gitで確認できない文書にもハッシュを追加する。根拠は、内容が記録のとおりであるという、`--by` の人の確認である。
 
 - 対象は、指定した文書だけにする。文書を指定しない `stamp --backfill` は、これまでどおりgitで確認できる文書にだけ書く
-- gitで確認できない場合とは、まだコミットしていない文書、gitのリポジトリでないとき、浅いcloneなどである
+- gitで確認できない場合とは、まだコミットしていない文書、gitのリポジトリでないとき、読んだコミットの中に記録が見つからない文書である。浅いcloneでは実行しない。作業ツリーの変更も調べられず、gitが示せる変更にハッシュを付けてしまうためである
 - `--by` を必須にする。`modified.by` に、確認した人が残る。`--by` は、確認した人か、記録と内容を書いた直後のエージェントである。エージェントは、自分が書いていない文書を確認したことにしない
 - 記録のある文書が、コミットされずに削除されたか移されたときは、HEADにない文書には書かない。移して変えた文書かもしれず、gitでは対応を判定できないためである
 - 記録の日時と `by` は変えず、ハッシュだけを追加する

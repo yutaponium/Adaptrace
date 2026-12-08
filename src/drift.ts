@@ -206,7 +206,10 @@ function uncommittedMoves(bundle: Bundle, prefix: string): Map<string, string> {
 // repository's root). A document not in HEAD may be one of them, moved and
 // changed: git cannot pair them, and the person's word would hide that
 // change. A file without a record (one adopted) is none of them.
-export function recordedGone(bundle: Bundle): string[] {
+// Null when git cannot list them: the caller then takes none on the word.
+export function recordedGone(bundle: Bundle): string[] | null {
+  const prefix =
+    git(bundle.root, ["rev-parse", "--show-prefix"])?.trim() ?? null;
   const deleted = git(bundle.root, [
     "diff",
     "--no-renames",
@@ -215,21 +218,33 @@ export function recordedGone(bundle: Bundle): string[] {
     "HEAD",
     "--",
   ]);
-  const root = git(bundle.root, ["rev-parse", "--show-toplevel"])?.trim();
-  return (deleted ?? "")
-    .split("\n")
-    .filter((path) => path.endsWith(".md"))
-    .filter((path) => root === undefined || !existsSync(join(root, path)))
-    .filter((path) => {
-      const text = git(bundle.root, ["show", `HEAD:${path}`]);
-      if (text === null) return false;
-      const parsed = parseDocument(text);
-      return (
-        parsed.ok &&
-        parsed.frontmatter !== null &&
-        latestRecords(parsed.frontmatter).length > 0
-      );
-    });
+  if (deleted === null || prefix === null) return null;
+  return (
+    deleted
+      .split("\n")
+      // What the bundle reads as a document, as uncommittedMoves.
+      .filter((path) => path.startsWith(prefix) && path.endsWith(".md"))
+      .filter(
+        (path) =>
+          !(RESERVED_FILENAMES as readonly string[]).includes(
+            posix.basename(path),
+          ),
+      )
+      .filter((path) => !path.split("/").some((part) => SKIPPED_DIRS.has(part)))
+      .filter(
+        (path) => !existsSync(join(bundle.root, path.slice(prefix.length))),
+      )
+      .filter((path) => {
+        const text = git(bundle.root, ["show", `HEAD:${path}`]);
+        if (text === null) return false;
+        const parsed = parseDocument(text);
+        return (
+          parsed.ok &&
+          parsed.frontmatter !== null &&
+          latestRecords(parsed.frontmatter).length > 0
+        );
+      })
+  );
 }
 
 // The path in HEAD (from the repository's root) that the document at
