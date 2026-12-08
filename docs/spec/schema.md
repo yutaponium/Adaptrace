@@ -316,6 +316,7 @@ generated: { by: human:alice, at: 2026-12-01T10:00:00+09:00, sha256: { frontmatt
 adaptrace stamp decisions/adr-0002-ses.md --by human:sato             # 内容を変えた：generated
 adaptrace stamp decisions/adr-0002-ses.md --by human:sato --verified  # 言い回しだけ：verified
 adaptrace stamp --backfill [bundle]                                   # 移行：ハッシュの追加
+adaptrace stamp --backfill <文書>... --by human:sato                  # 手で書いた記録へのハッシュの追加
 ```
 
 - 文書を指定すると、`generated` を書きます。`generated` にあるほかの項目は残します。書き直すとフロントマターのコメントが消えるときは、使い方の誤りにします。`--verified` では、`verified` に項目を追加します。どちらも、今の内容の `sha256` を持ちます。`modified` も書きます。古い `timestamp` は、`generated` を書くときに削除します
@@ -331,7 +332,8 @@ adaptrace stamp --backfill [bundle]                                   # 移行�
   - 書き直すとフロントマターのコメントが消える文書には書きません。手で修正してください
   - `sha256` のない見直しの依頼がある文書には書きません。ハッシュを記録する前の `supersede` の書き換えを、記録済みとして扱ってしまうためです。見直してから、`settle` で依頼を済ませてください。依頼の削除と記録を1回で行います。意味が変わっていなければ、先に `stamp --verified` で記録してから `settle` を実行します。`status: draft` の文書は `settle` で済ませられないので、依頼の項目を削除して `stamp` で記録します
   - `--at` が文書の `modified` より前なら、`modified` は変えません
-  - gitのリポジトリでないとき、コミットがないとき、浅いcloneやgitが履歴を読めなかったときは、実行しません
+  - gitのリポジトリでないとき、コミットがないとき、浅いcloneやgitが履歴を読めなかったときは、実行しません。文書を指定したときは、gitのリポジトリでないときとコミットがないときも実行します（次の項目）
+  - 文書を指定すると（`stamp --backfill <文書>... --by <actor>`）、その文書だけを対象にします。gitで確認できない文書にも書きます。まだコミットしていない文書、HEADの版に記録がない文書、gitのリポジトリでないときです。HEADの版に記録がある文書は、gitで確認できなければ書きません。この場合は、内容が記録のとおりであるという、`--by` の確認を根拠にします。`--by` は、確認した人か、記録と内容を書いた直後のエージェントです。エージェントは、自分が書いていない文書を確認したことにしません。そのため、`--by` が必要です。記録の日時は変えず、ハッシュだけを追加します。元のファイルの日時を残して手で `generated` を書いた文書（skill `adaptrace-adopt` で取り込む文書）のためです。gitで記録の後に変更が確認できた文書には、指定しても書きません。最新の記録の日時（`at` の値）が、バンドルのgitの履歴（すべてのブランチ）に現れる文書にも書きません。以前からある記録なので、記録のある文書を移したか、写したか、変えた文書であるためです。取り込みで書く記録は、新しい記録なので、履歴に現れません。調べる範囲は、リポジトリ全体とマージのコミットです。同じ元のコミットから取り込みを2回に分けると、後の回の文書は日時が同じなので除かれます。今書いた文書なら、`stamp --verified` で記録します。`generated` の元の日時は変わりません。依存先が新しいため `--ack` を求められたら、先にその依存先の変更を見直します。見直さずに `--ack` を付けません。gitのリポジトリがあるのにgitが読めないとき（gitがない、所有者が違うなど）、リポジトリにコミットがあるのにHEADにコミットがないとき（orphanのブランチ）、浅いcloneでは、実行しません（[ADR-079](../../.adaptrace/decisions/adr-079-backfill-named-documents.md)）
 - 既定では差分を示すだけです。`--write` を付けると書き込みます。変更によってバンドルに `validate` のエラーが出るなら、書き込みません
 - `--format json`：`backfill`、`changes`、`skipped`、`newIssues`、`errors`、`writeError` を返します。`changes` は文書ごとの `path`、`record`、`written`、`diff` です。`record` は書いた記録で、`generated` か `verified` です。`skipped` は文書ごとの `path` と `reason` です
 - 終了コードは、エラーが出るときか書き込めなかったときに1、使い方の誤りなら2、それ以外は0です

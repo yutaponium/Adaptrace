@@ -81,7 +81,7 @@ Milestoneからタスクへ `depends_on` を張ると、タスクを更新する
 
 顧客から「SMSでもコードを受け取れるようにしてほしい」と言われたとします。Adaptraceが一番役に立つ場面です。
 
-この例の文書は、`generated` を手で書いています。手で書いた文書や、移行した文書の記録には、内容のハッシュ（`sha256`）がありません。そのままでは、`review` と、`--reviewed` のない `link`、`title` か `sources` を変える `set` が断ります。gitにコミットした後に、一度だけ `adaptrace stamp --backfill --write` を実行して、ハッシュを追加してください。
+この例の文書は、`generated` を手で書いています。手で書いた文書や、移行した文書の記録には、内容のハッシュ（`sha256`）がありません。そのままでは、`validate --strict` が `missing-content-hash` で失敗します。`review`、`link`、`title` か `sources` を変える `set` も断ります。gitにコミットした後に、一度だけ `adaptrace stamp --backfill --write` を実行して、ハッシュを追加してください。コミットする前なら、内容が記録のとおりであることを確認した文書を指定して、`adaptrace stamp --backfill <文書>... --by human:<ID> --write` でも追加できます。
 
 ### 1. 変更要求を登録する
 

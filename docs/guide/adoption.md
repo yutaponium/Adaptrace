@@ -354,7 +354,7 @@ MCPサーバーは、ファイルに書き込みません。エージェント�
 | 変更要求の見直しの状況を確認するとき | `progress` | [もれがないことを確認する](pmbok.md#5-もれがないことを確認する) |
 | 定例の会議の前 | `stale`、`board`、`list` | [定例の点検](project-management.md#定例の点検) |
 
-手で書いた文書や、移行した文書の記録には、内容のハッシュ（`sha256`）がありません。そのままでは、`review` と、`--reviewed` のない `link`、`title` か `sources` を変える `set` が断ります。gitにコミットした後に、一度だけ `adaptrace stamp --backfill --write` を実行して、ハッシュを追加してください。
+手で書いた文書や、移行した文書の記録には、内容のハッシュ（`sha256`）がありません。そのままでは、`validate --strict` が `missing-content-hash` で失敗します。`review`、`link`、`title` か `sources` を変える `set` も断ります。gitにコミットした後に、一度だけ `adaptrace stamp --backfill --write` を実行して、ハッシュを追加してください。コミットする前なら、内容が記録のとおりであることを確認した文書を指定して、`adaptrace stamp --backfill <文書>... --by human:<ID> --write` でも追加できます。
 
 文書を更新したときは、変更をコマンドで記録します。手で変えるのは本文だけです。フロントマターは手で書きません（ADR-078）。どのコマンドも、`--write` を付けずに実行すると差分を示すだけです。
 

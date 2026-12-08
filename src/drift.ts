@@ -618,7 +618,7 @@ function uncheckedAdvice(fm: Frontmatter): string {
     !unhashedRequest &&
     latest.every((e) => typeof e === "object" && recordHash(e).kind === "none")
   ) {
-    return "adaptrace stamp --backfill adds the hash when git shows no missed update; otherwise record it with adaptrace stamp";
+    return "adaptrace stamp --backfill adds the hash when git shows no missed update (name the document with --by <you> when you just wrote it with the time of its source); otherwise record it with adaptrace stamp";
   }
   if (latest.some((e) => typeof e !== "object")) {
     return "record it with adaptrace stamp, which writes generated with the hash";

@@ -977,3 +977,373 @@ test("stamp without --at follows a record a second ahead", async () => {
     ]),
   ).toBe(0);
 });
+
+test("stamp --backfill <document> takes the person's word where git cannot tell, and never over a change git shows", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-backfill-"));
+  const git = (...args: string[]) =>
+    Bun.spawnSync([
+      "git",
+      "-C",
+      dir,
+      "-c",
+      "user.name=t",
+      "-c",
+      "user.email=t@example.com",
+      "-c",
+      "commit.gpgsign=false",
+      "-c",
+      "core.hooksPath=/dev/null",
+      ...args,
+    ]);
+  const doc = (title: string) =>
+    `---\ntype: Requirement\ntitle: ${title}\ngenerated: { by: human:sato, at: 2026-11-01T10:${String(title.charCodeAt(0) % 60).padStart(2, "0")}:00+09:00 }\n---\n\n# ${title}\n`;
+  // Outside git: only the documents named, and only with --by.
+  await writeFile(join(dir, "a.md"), doc("A"));
+  await writeFile(join(dir, "b.md"), doc("B"));
+  let io = capture();
+  expect(
+    await run(["stamp", "--backfill", "a.md", "--bundle", dir, "--write"]),
+  ).toBe(2);
+  expect(io.err()).toContain("needs --by");
+  mock.restore();
+  io = capture();
+  expect(
+    await run([
+      "stamp",
+      "--backfill",
+      "a.md",
+      "--by",
+      "human:sato",
+      "--bundle",
+      dir,
+      "--write",
+    ]),
+  ).toBe(0);
+  mock.restore();
+  const a = await readFile(join(dir, "a.md"), "utf8");
+  // The time of the record stays: only the hash is added.
+  expect(a).toMatch(
+    /generated: \{ by: human:sato, at: 2026-11-01T10:05:00\+09:00, sha256: /,
+  );
+  expect(a).toMatch(/modified: \{ by: human:sato, at: /);
+  expect(await readFile(join(dir, "b.md"), "utf8")).toBe(doc("B"));
+  // In git: a document git shows changed after its record is skipped even
+  // when named; one not committed yet takes the person's word.
+  git("init", "-q", "--template=");
+  await writeFile(join(dir, "c.md"), doc("C"));
+  git("add", "-A");
+  git("commit", "-q", "-m", "first");
+  await writeFile(join(dir, "c.md"), `${doc("C")}\nMore.\n`);
+  git("commit", "-q", "-am", "second");
+  await writeFile(join(dir, "d.md"), doc("D"));
+  io = capture();
+  expect(
+    await run([
+      "stamp",
+      "--backfill",
+      "c.md",
+      "d.md",
+      "a.md",
+      "--by",
+      "human:sato",
+      "--bundle",
+      dir,
+      "--write",
+      "--format",
+      "json",
+    ]),
+  ).toBe(0);
+  const result = JSON.parse(io.out()) as {
+    changes: { path: string }[];
+    skipped: { path: string; reason: string }[];
+  };
+  mock.restore();
+  expect(result.changes.map((c) => c.path)).toEqual(["d.md"]);
+  expect(result.skipped.map((s) => s.path).sort()).toEqual(["a.md", "c.md"]);
+  expect(result.skipped.find((s) => s.path === "c.md")?.reason).toContain(
+    "stale-generated",
+  );
+  expect(result.skipped.find((s) => s.path === "a.md")?.reason).toContain(
+    "has a hash already",
+  );
+  // One directory is still the bundle.
+  io = capture();
+  expect(await run(["stamp", "--backfill", dir])).toBe(0);
+  mock.restore();
+});
+
+test("stamp --backfill <document> does not vouch for a document that may be a recorded one moved and changed", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-backfill-"));
+  const git = (...args: string[]) =>
+    Bun.spawnSync([
+      "git",
+      "-C",
+      dir,
+      "-c",
+      "user.name=t",
+      "-c",
+      "user.email=t@example.com",
+      "-c",
+      "commit.gpgsign=false",
+      "-c",
+      "core.hooksPath=/dev/null",
+      ...args,
+    ]);
+  const doc = (title: string) =>
+    `---\ntype: Requirement\ntitle: ${title}\ngenerated: { by: human:sato, at: 2026-11-01T10:${String(title.charCodeAt(0) % 60).padStart(2, "0")}:00+09:00 }\n---\n\n# ${title}\n`;
+  git("init", "-q", "--template=");
+  await writeFile(join(dir, "x.md"), doc("X"));
+  // A plain file without a record, as an adopted one is before adoption.
+  await writeFile(join(dir, "notes.md"), "# Notes\n");
+  git("add", "-A");
+  git("commit", "-q", "-m", "first");
+  git("mv", "x.md", "y.md");
+  await writeFile(join(dir, "y.md"), `${doc("X")}\nChanged by hand.\n`);
+  const named = async (...paths: string[]) => {
+    const io = capture();
+    const code = await run([
+      "stamp",
+      "--backfill",
+      ...paths,
+      "--by",
+      "human:sato",
+      "--bundle",
+      dir,
+      "--format",
+      "json",
+    ]);
+    // Read before restoring: restore clears the calls.
+    const out = io.out();
+    mock.restore();
+    return {
+      code,
+      result: JSON.parse(out) as {
+        changes: { path: string }[];
+        skipped: { path: string; reason: string }[];
+      },
+    };
+  };
+  const moved = await named("y.md", "y.md");
+  expect(moved.code).toBe(0);
+  expect(moved.result.changes).toEqual([]);
+  expect(moved.result.skipped).toHaveLength(1);
+  expect(moved.result.skipped[0]?.reason).toContain("is in the git history");
+  // With the move committed, git shows the change: still skipped.
+  git("add", "-A");
+  git("commit", "-q", "-m", "move");
+  const committed = await named("y.md");
+  expect(committed.result.changes).toEqual([]);
+  expect(committed.result.skipped[0]?.reason).toContain("stale-generated");
+  // A file without a record, moved and given one (adopted): vouched.
+  git("mv", "notes.md", "n.md");
+  await writeFile(join(dir, "n.md"), doc("Notes"));
+  const adopted = await named("n.md", "n.md");
+  expect(adopted.result.changes.map((c) => c.path)).toEqual(["n.md"]);
+});
+
+test("stamp --backfill <document> does not run in a shallow clone, where git checks nothing", async () => {
+  const origin = await mkdtemp(join(tmpdir(), "adaptrace-backfill-"));
+  const git = (dir: string, ...args: string[]) =>
+    Bun.spawnSync([
+      "git",
+      "-C",
+      dir,
+      "-c",
+      "user.name=t",
+      "-c",
+      "user.email=t@example.com",
+      "-c",
+      "commit.gpgsign=false",
+      "-c",
+      "core.hooksPath=/dev/null",
+      ...args,
+    ]);
+  const doc = `---\ntype: Requirement\ntitle: R\ngenerated: { by: human:sato, at: 2026-11-01T10:00:00+09:00 }\n---\n\n# R\n`;
+  git(origin, "init", "-q", "--template=");
+  await writeFile(join(origin, "r.md"), doc);
+  git(origin, "add", "-A");
+  git(origin, "commit", "-q", "-m", "first");
+  await writeFile(join(origin, "r.md"), `${doc}\nMore.\n`);
+  git(origin, "commit", "-q", "-am", "second");
+  const clone = await mkdtemp(join(tmpdir(), "adaptrace-backfill-"));
+  Bun.spawnSync([
+    "git",
+    "clone",
+    "-q",
+    "--depth",
+    "1",
+    `file://${origin}`,
+    clone,
+  ]);
+  // A change only the working tree shows, besides the history git lacks.
+  await writeFile(join(clone, "r.md"), `${doc}\nMore.\nAnd more.\n`);
+  const io = capture();
+  expect(
+    await run([
+      "stamp",
+      "--backfill",
+      "r.md",
+      "--by",
+      "human:sato",
+      "--bundle",
+      clone,
+      "--write",
+    ]),
+  ).toBe(2);
+  expect(io.err()).toContain("no hash is added");
+  mock.restore();
+  expect(await readFile(join(clone, "r.md"), "utf8")).not.toContain("sha256");
+});
+
+test("stamp --backfill <document> refuses where a repository is there but git cannot read it", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-backfill-"));
+  // As git refusing a repository it does not trust: a .git it cannot use.
+  await writeFile(join(dir, ".git"), "gitdir: /no/such/git/dir\n");
+  await writeFile(
+    join(dir, "a.md"),
+    `---\ntype: Requirement\ntitle: A\ngenerated: { by: human:sato, at: 2026-11-01T10:00:00+09:00 }\n---\n\n# A\n`,
+  );
+  const io = capture();
+  expect(
+    await run([
+      "stamp",
+      "--backfill",
+      "a.md",
+      "--by",
+      "human:sato",
+      "--bundle",
+      dir,
+      "--write",
+    ]),
+  ).toBe(2);
+  expect(io.err()).toContain("git cannot read the repository");
+  mock.restore();
+  expect(await readFile(join(dir, "a.md"), "utf8")).not.toContain("sha256");
+});
+
+test("stamp --backfill <document>: an orphan HEAD is refused, a quoted name is still seen, and a plain move blocks nothing", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-backfill-"));
+  const git = (...args: string[]) =>
+    Bun.spawnSync([
+      "git",
+      "-C",
+      dir,
+      "-c",
+      "user.name=t",
+      "-c",
+      "user.email=t@example.com",
+      "-c",
+      "commit.gpgsign=false",
+      "-c",
+      "core.hooksPath=/dev/null",
+      ...args,
+    ]);
+  const doc = (title: string) =>
+    `---\ntype: Requirement\ntitle: ${title}\ngenerated: { by: human:sato, at: 2026-11-01T10:${String(title.charCodeAt(0) % 60).padStart(2, "0")}:00+09:00 }\n---\n\n# ${title}\n`;
+  const named = async (...paths: string[]) => {
+    const io = capture();
+    const code = await run([
+      "stamp",
+      "--backfill",
+      ...paths,
+      "--by",
+      "human:sato",
+      "--bundle",
+      dir,
+      "--format",
+      "json",
+    ]);
+    const out = io.out();
+    const err = io.err();
+    mock.restore();
+    return { code, out, err };
+  };
+  git("init", "-q", "--template=");
+  await writeFile(join(dir, 'a"b.md'), doc("Quoted"));
+  await writeFile(join(dir, "c.md"), doc("C"));
+  git("add", "-A");
+  git("commit", "-q", "-m", "first");
+  // A recorded document with a quoted name, moved and changed.
+  git("mv", 'a"b.md', "y.md");
+  await writeFile(join(dir, "y.md"), `${doc("Quoted")}\nChanged.\n`);
+  const quoted = await named("y.md");
+  expect(quoted.code).toBe(0);
+  expect(JSON.parse(quoted.out).changes).toEqual([]);
+  expect(quoted.out).toContain("is in the git history");
+  git("checkout", "-q", "--", ".");
+  git("reset", "-q", "--hard");
+  // A plain move of another recorded document does not block a new one.
+  git("mv", "c.md", "d.md");
+  await writeFile(join(dir, "new.md"), doc("New"));
+  const plain = await named("new.md");
+  expect(
+    (JSON.parse(plain.out).changes as { path: string }[]).map((c) => c.path),
+  ).toEqual(["new.md"]);
+  // An orphan HEAD in a repository with commits: the history is there.
+  git("reset", "-q", "--hard");
+  git("checkout", "-q", "--orphan", "other");
+  const orphan = await named("c.md");
+  expect(orphan.code).toBe(2);
+  expect(orphan.err).toContain("HEAD has no commit");
+});
+
+test("stamp --backfill <document> does not vouch for a copy of a recorded document, its deletion committed or not", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-backfill-"));
+  const git = (...args: string[]) =>
+    Bun.spawnSync([
+      "git",
+      "-C",
+      dir,
+      "-c",
+      "user.name=t",
+      "-c",
+      "user.email=t@example.com",
+      "-c",
+      "commit.gpgsign=false",
+      "-c",
+      "core.hooksPath=/dev/null",
+      ...args,
+    ]);
+  const x = `---\ntype: Requirement\ntitle: X\ngenerated: { by: human:sato, at: 2026-11-01T10:00:00+09:00 }\n---\n\n# X\n`;
+  git("init", "-q", "--template=");
+  // The record is only in the root commit, which log.showRoot=false hides
+  // from git log unless --root is given.
+  git("config", "log.showRoot", "false");
+  await writeFile(join(dir, "x.md"), x);
+  git("add", "-A");
+  git("commit", "-q", "-m", "first");
+  const named = async (path: string) => {
+    const io = capture();
+    await run([
+      "stamp",
+      "--backfill",
+      path,
+      "--by",
+      "human:sato",
+      "--bundle",
+      dir,
+      "--format",
+      "json",
+    ]);
+    const out = io.out();
+    mock.restore();
+    return JSON.parse(out) as {
+      changes: unknown[];
+      skipped: { path: string; reason: string }[];
+    };
+  };
+  // A copy, changed, with the original left in place.
+  await writeFile(join(dir, "copy.md"), `${x}\nChanged.\n`);
+  const copied = await named("copy.md");
+  expect(copied.changes).toEqual([]);
+  expect(copied.skipped[0]?.reason).toContain("is in the git history");
+  // Written now from the same source commit as another: stamp --verified
+  // keeps the time of generated.
+  expect(copied.skipped[0]?.reason).toContain("adaptrace stamp --verified");
+  // The original deleted in a commit, a changed copy written later.
+  git("rm", "-q", "x.md");
+  git("commit", "-q", "-m", "remove");
+  const after = await named("copy.md");
+  expect(after.changes).toEqual([]);
+  expect(after.skipped[0]?.reason).toContain("is in the git history");
+});

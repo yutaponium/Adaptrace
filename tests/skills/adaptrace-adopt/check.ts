@@ -4,6 +4,7 @@
 // depend on choices the skill leaves to the user.
 import { join } from "node:path";
 import { type Bundle, type Concept, loadBundle } from "../../../src/bundle";
+import { driftIssues, missingHashIssues } from "../../../src/drift";
 import { buildGraph, type Graph } from "../../../src/graph";
 import { validate } from "../../../src/validate";
 
@@ -91,6 +92,20 @@ check(
     (adr1?.frontmatter.generated as { at?: unknown } | undefined)?.at ?? "",
   ).startsWith("2026-11-10"),
   "ADR-0001 keeps the date of its last commit in generated.at",
+);
+// The records written by hand get the hash at once (ADR-079), so nothing
+// is left that validate cannot check, and nothing changed after it.
+const unhashed = missingHashIssues(bundle).map((i) => i.file);
+check(
+  "must",
+  unhashed.length === 0,
+  `every record has the content hash${unhashed.length ? ` (missing: ${unhashed.join(", ")})` : ""}`,
+);
+const drifted = driftIssues(bundle).map((i) => i.file);
+check(
+  "must",
+  drifted.length === 0,
+  `no content changed after its record${drifted.length ? ` (stale-generated: ${drifted.join(", ")})` : ""}`,
 );
 
 const meeting = find(bundle, /^Meeting$/i, /定例/);

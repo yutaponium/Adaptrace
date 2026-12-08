@@ -84,6 +84,8 @@ skillが何をすべきかのヒントは書かない。書くのは、実際の
   - 要件定義書が、2件のRequirementに分かれている
   - ADR-0001がREQ-1に、ADR-0002がREQ-2に、見直しを伝えるキーで依存している
   - 移したADR-0001の `generated.at` が、元ファイルの最終コミットの日付（2026-11-10）と同じ
+  - すべての文書の記録に、内容のハッシュがある（`missing-content-hash` がない）。記録の後に内容が変わっていない（`stale-generated` がない）（ADR-079）
+    - `expected/` の文書は、記録にハッシュだけを追加している。実際の実行では、`stamp --backfill` が `modified` も今の日時で書く
   - 議事録がMeetingになり、宿題がTaskに、リスクがRiskになって、それぞれ `derived_from` で議事録を指している
   - Excelの代わりの文書があり、`resource_sha256` を記録している
   - `stale` が何も示さない

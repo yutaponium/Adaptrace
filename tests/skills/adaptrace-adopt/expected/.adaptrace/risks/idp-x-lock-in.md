@@ -4,7 +4,7 @@ title: IdP-Xの契約が年単位で、乗り換えにくい
 state: open
 derived_from: /meetings/2026-11-10-weekly.md
 depends_on: /decisions/adr-0001-idp.md
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-25T19:51:11+09:00 }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-25T19:51:11+09:00, sha256: { frontmatter: "v1:271e467b027531e8abdab894ec348db785cb54d367d7ada6de53940f610e848c", body: "v1:eab5ac084408674223befc66a76346cd133237d6090fb2ec65e3f1491af7f1a5" } }
 ---
 
 # IdP-Xの契約が年単位で、乗り換えにくい
