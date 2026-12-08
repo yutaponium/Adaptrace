@@ -1,17 +1,17 @@
 ---
 type: Decision
-title: stamp --backfill に文書を指定したときは、gitで確認できない文書にも、人の確認を根拠にハッシュを追加する
+title: "`stamp --backfill` に文書を指定したときは、gitで確認できない文書にも、人の確認を根拠にハッシュを追加する"
 state: accepted
 depends_on:
   - /decisions/adr-064-content-hash.md
   - /decisions/adr-075-release-v2.md
   - /decisions/adr-063-semantics.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-08T13:44:05Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-08T13:50:31Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-08T13:50:31Z, sha256: { frontmatter: "v1:0d7eb86ddd1623106ec8b48e3684d66e2d72cbf87dd9d874cab1ffcfff97bb82", body: "v1:6f75dc0ce819a7bbb11219b534d38faa964eff47e8859f053d56024e5b0df237" } }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-08T13:53:14Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-08T13:53:14Z, sha256: { frontmatter: "v1:e46f209453ce0c7a4b3801b835bdbeb9c89cf2bd489b1d64bef2b59b24276293", body: "v1:e2225f7181196818678f890853899e5dc3f2aa66052b703e3bb66a70c067f27b" } }
 ---
 
-# stamp --backfill に文書を指定したときは、gitで確認できない文書にも、人の確認を根拠にハッシュを追加する
+# `stamp --backfill` に文書を指定したときは、gitで確認できない文書にも、人の確認を根拠にハッシュを追加する
 
 ## 背景
 

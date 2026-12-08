@@ -43,8 +43,13 @@ export async function runStamp({
       return false;
     }
   };
+  // With --bundle given, the positionals are documents.
   const backfillBundle =
-    backfill && docs.length === 1 && dir !== undefined && isDir(dir);
+    backfill &&
+    docs.length === 1 &&
+    dir !== undefined &&
+    values.bundle === undefined &&
+    isDir(dir);
   // Neither a directory nor a document: most likely a bundle mistyped.
   if (
     backfill &&
@@ -56,11 +61,6 @@ export async function runStamp({
   ) {
     throw new UsageError(
       `'${dir}' is not a directory: give the bundle as [bundle], or documents as <document>.md`,
-    );
-  }
-  if (backfillBundle && values.bundle !== undefined) {
-    throw new UsageError(
-      "stamp --backfill takes the bundle as [bundle] or --bundle, not both",
     );
   }
   const named = backfill && !backfillBundle && docs.length > 0;
