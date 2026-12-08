@@ -74,10 +74,10 @@ Adaptraceのskillに共通の決まり。
   - 判断できないと言われた文書では、実行しない。依頼は残し、見直しが要る文書として報告する
   - `status: draft` の文書も記録できる。`status` は変わらない。承認は、`set` で `status` を変える別の操作である
   - `review` は、記録のないまま手で変えられた本文を断らず、言い回しの修正として `verified` で記録する。`--meaning-changed` を付ければ `generated` で記録する。このskillで本文を変えていない文書でも、先に `adaptrace validate` でその文書の `stale-generated` を確認する。本文が変わっていたら、何が変わったかを示し、意味を変えたかを利用者に尋ねてから、`--meaning-changed` を付けるかを決める
-- **CLIが断ったとき**（ADR-072）：`review`、`link`、`set`（`title` か `sources` を変えるとき）は、記録が見直していない変更まで済ませてしまう場合に断る。`stamp` は確認しないので、依存先の変更を読んだうえで記録する。メッセージに従い、次のように対応する
+- **CLIが断ったとき**（ADR-072）：`review`、`stamp --verified`、`link`、`set`（`title` か `sources` を変えるとき）は、記録が見直していない変更まで済ませてしまう場合に断る。`--verified` のない `stamp` は確認しないので、依存先の変更を読んだうえで記録する。メッセージに従い、次のように対応する
   - `is older than <依存先>, which it depends on`：その依存先も文書より新しい。記録すると、その依存先の変更の見直しも済んだことになる。その変更の下でも本文が成り立つかを利用者に確認する。成り立つなら、すでに付けた `--ack` に加えて、メッセージに挙がった依存先ごとに `--ack <依存先>` を付けて実行し直す。判断できなければ実行せず、見直しが要る文書として報告する
   - `has a review request without a hash`：古い見直しの依頼がある。その依頼の横で何が変わったかは分からない。文書全体を見直してから、メッセージが案内するコマンドで記録し、もう一度実行する
-  - `stale-generated`、`its content changed after its latest record`、`its title, dependency keys or sources changed`：記録のない内容の変更がある。何が変わったかを利用者に確認する。手で変えたフロントマターは、元に戻してから `set` か `link` で変える。それ以外は、メッセージが案内するコマンドで記録してから、もう一度実行する
+  - `stale-generated`、`its content changed after its latest record`、`its body changed after`、`its frontmatter changed after`、`its title, dependency keys or sources changed`：記録のない内容の変更がある。何が変わったかを利用者に確認する。手で変えたフロントマターは、元に戻してから `set` か `link` で変える。手で変えた本文は、`review` か `stamp` で記録してから、`set` などをもう一度実行する。それ以外は、メッセージが案内するコマンドで記録してから、もう一度実行する
   - `has no hash`、`no hash this version reads`：この版が読めるハッシュの記録がない。メッセージが案内するコマンド（`stamp --backfill` か `stamp`）で記録してから、もう一度実行する。内容を変えていないと利用者が確認したら、`stamp` に `--verified` を付ける。`stamp --backfill` は、バンドルにある、ハッシュのない文書すべてに書く。このskillの範囲外の文書も変わることを伝え、承認を得てから実行する
   - `stale cannot read`、`fix it by hand`、`edit it by hand`、`fix it first`：その箇所を利用者に示し、手で修正してもらう。フロントマターのコメントや引用符が原因なら、利用者に取り除いてもらってから実行し直す
   - `is a draft`：`link` なら、`--reviewed` を付けずに実行し直す
@@ -126,7 +126,7 @@ Adaptraceのskillに共通の決まり。
 
 | 扱い | 向いている場合 | 変更 |
 |---|---|---|
-| 変更なしで続ける | 評価も本文も今のままでよい | `verified` に見直した記録を追加する。`stale_after` を次の見直し日にする。`generated` と本文は変えない。`stale_after` を `set` で変えた後に、`review` で記録する。見直しの記録なので、`set` の `modified` だけで終えない。ただし、閉じていない `status: draft` のリスクは除く（「記録の書き方」）。依存先が更新されたリスクも、`verified` の日時が依存先の更新より新しくなるので、`stale` に出なくなる。このとき、そのリスクより新しい依存先（`stale` の `older-than-dependency`）ごとに `--ack <依存先>` を付ける。付けないと、依存先より古いことで断られる。その依存先を読み、変更の下でもリスクが成り立つかを利用者に確認してから付ける。記録（`generated`）のないリスクでは、`review` が断る。`set` より前に、skill `adaptrace-review` と同じく、利用者が分かる内容の最終更新日時を `--at` に渡して、`stamp` で `generated` を書く。分からなければ今の日時で書き、下流の文書も見直しの対象になると伝える。`set` が先に `modified` を書くと、過去の `--at` は断られるためである。その後に `set` と `review` を実行する |
+| 変更なしで続ける | 評価も本文も今のままでよい | `verified` に見直した記録を追加する。`stale_after` を次の見直し日にする。`generated` と本文は変えない。`stale_after` を `set` で変えた後に、`review` で記録する。見直しの記録なので、`set` の `modified` だけで終えない。ただし、閉じていない `status: draft` のリスクは除く（「記録の書き方」）。依存先が更新されたリスクも、`verified` の日時が依存先の更新より新しくなるので、`stale` に出なくなる。このとき、そのリスクより新しい依存先（`stale` の `older-than-dependency`）ごとに `--ack <依存先>` を付ける。付けないと、依存先より古いことで断られる。その依存先を読み、変更の下でもリスクが成り立つかを利用者に確認してから付ける。記録（`generated`）のないリスクでは、`--meaning-changed` のない `review` が断る。`set` より前に、skill `adaptrace-review` と同じく、利用者が分かる内容の最終更新日時を `--at` に渡して、`stamp` で `generated` を書く。分からなければ手順0で取得した日時を `--at` に渡し、下流の文書も見直しの対象になると伝える。`set` が先に `modified` を書くと、過去の `--at` は断られるためである。その後に `set` と `review` を実行する |
 | 評価や本文を更新する | 発生の可能性、影響、対応方針などが変わった | 決めたキーを `set` で変え、本文を変える。評価のキーだけを変えたときは、`review` で見直しを記録する。ただし、閉じていない `status: draft` のリスクは除く（「記録の書き方」）。評価のキーは内容に含まれないので、`generated` は変えない。本文の意味も変えたときは、`review --meaning-changed` で `generated` を書く。`stale_after` も `set` で次の見直し日にする |
 | 対応策のタスクを作る | 新しい対応が必要になった | 新しいTaskの文書を作る。上の2つのどちらかと組み合わせる |
 | 閉じる | 原因がなくなった、期間が過ぎたなど、リスクではなくなった | `set` で `state` を閉じた値にし、`stale_after` を削除する（`--unset stale_after`）。閉じた理由を本文に書き、`review --meaning-changed` で `generated` を書く。`depends_on` などの依存関係は、経緯として残す。依存先が後で更新されると `stale` に出るが、閉じたリスクは見直しの対象にしない（手順1の2）。`status: draft` のリスクなら、同じ `set` で `status` のキーを削除する（`--unset status`）かも尋ねる。`stable` とは書かない。残すなら、記録は「記録の書き方」に従う。残すと、次の見直しでも承認されていない閉じたリスクとして尋ねることになる |

@@ -61,10 +61,10 @@ Adaptraceのskillに共通の決まり。
   - 判断できないと言われた文書では、実行しない。依頼は残し、見直しが要る文書として報告する
   - `status: draft` の文書も記録できる。`status` は変わらない。承認は、`set` で `status` を変える別の操作である
   - `review` は、記録のないまま手で変えられた本文を断らず、言い回しの修正として `verified` で記録する。`--meaning-changed` を付ければ `generated` で記録する。このskillで本文を変えていない文書でも、先に `adaptrace validate` でその文書の `stale-generated` を確認する。本文が変わっていたら、何が変わったかを示し、意味を変えたかを利用者に尋ねてから、`--meaning-changed` を付けるかを決める
-- **CLIが断ったとき**（ADR-072）：`review`、`link`、`set`（`title` か `sources` を変えるとき）は、記録が見直していない変更まで済ませてしまう場合に断る。`stamp` は確認しないので、依存先の変更を読んだうえで記録する。メッセージに従い、次のように対応する
+- **CLIが断ったとき**（ADR-072）：`review`、`stamp --verified`、`link`、`set`（`title` か `sources` を変えるとき）は、記録が見直していない変更まで済ませてしまう場合に断る。`--verified` のない `stamp` は確認しないので、依存先の変更を読んだうえで記録する。メッセージに従い、次のように対応する
   - `is older than <依存先>, which it depends on`：その依存先も文書より新しい。記録すると、その依存先の変更の見直しも済んだことになる。その変更の下でも本文が成り立つかを利用者に確認する。成り立つなら、すでに付けた `--ack` に加えて、メッセージに挙がった依存先ごとに `--ack <依存先>` を付けて実行し直す。判断できなければ実行せず、見直しが要る文書として報告する
   - `has a review request without a hash`：古い見直しの依頼がある。その依頼の横で何が変わったかは分からない。文書全体を見直してから、メッセージが案内するコマンドで記録し、もう一度実行する
-  - `stale-generated`、`its content changed after its latest record`、`its title, dependency keys or sources changed`：記録のない内容の変更がある。何が変わったかを利用者に確認する。手で変えたフロントマターは、元に戻してから `set` か `link` で変える。それ以外は、メッセージが案内するコマンドで記録してから、もう一度実行する
+  - `stale-generated`、`its content changed after its latest record`、`its body changed after`、`its frontmatter changed after`、`its title, dependency keys or sources changed`：記録のない内容の変更がある。何が変わったかを利用者に確認する。手で変えたフロントマターは、元に戻してから `set` か `link` で変える。手で変えた本文は、`review` か `stamp` で記録してから、`set` などをもう一度実行する。それ以外は、メッセージが案内するコマンドで記録してから、もう一度実行する
   - `has no hash`、`no hash this version reads`：この版が読めるハッシュの記録がない。メッセージが案内するコマンド（`stamp --backfill` か `stamp`）で記録してから、もう一度実行する。内容を変えていないと利用者が確認したら、`stamp` に `--verified` を付ける。`stamp --backfill` は、バンドルにある、ハッシュのない文書すべてに書く。このskillの範囲外の文書も変わることを伝え、承認を得てから実行する
   - `stale cannot read`、`fix it by hand`、`edit it by hand`、`fix it first`：その箇所を利用者に示し、手で修正してもらう。フロントマターのコメントや引用符が原因なら、利用者に取り除いてもらってから実行し直す
   - `is a draft`：`link` なら、`--reviewed` を付けずに実行し直す
@@ -120,7 +120,7 @@ Adaptraceのskillに共通の決まり。
 | 待っているタスク | `board` の `waitingFor` があるタスクと、その相手。終わったタスクは除く | 待ちの相手を先に進める |
 | 見直しが必要な文書 | `stale` の古い文書のうち、終わった作業でないもの（依存先より古い、ファイルが変わった、見直しの依頼がある） | skill `adaptrace-review`、または `adaptrace impact <依存先> --order review`。見直しの依頼なら、依存先の代わりに `because` の文書を使う。コマンドに渡すときは、`because` の先頭の `/` を除く。`because` がないときや、その文書がバンドルにないときは、`impact` を実行せず、依頼の `by` と `at` を示す。依頼は、見直した人が `review` で済ませるまで残る |
 | 終わった作業 | `stale` の `done` が `true` のTaskとMilestoneと、閉じたRisk。依存先より古いものなど | 作業の再開や、閉じた判断の見直しが要るかを、担当者に確認する。見直しの依頼（`review-requested`）がある文書は、依頼を `review` で済ませるまで `stale` に残ることも伝える |
-| 見直し時期を過ぎた文書 | `stale` の `stale_after` を過ぎた文書（リスクなど） | 内容を見直し、`adaptrace review` で記録する。本文の意味を変えたら `--meaning-changed` を付けて `generated` を、変えなければ付けずに `verified` を書く（「共通の書き方」の「見直しを記録するとき」）。あわせて `stale_after` を、`adaptrace set` で次の見直しの日に進める（「日時の記録とフロントマターの変更」）。進めないと、次の定例でも期限切れとして示される。記録（`generated`）のない文書では `review` が断る。利用者が分かる内容の最終更新日時を `--at` に渡して、`set` より前に `stamp` で `generated` を書く。`set` が先に `modified` を書くと、過去の `--at` は断られる |
+| 見直し時期を過ぎた文書 | `stale` の `stale_after` を過ぎた文書（リスクなど） | 内容を見直し、`adaptrace review` で記録する。本文の意味を変えたら `--meaning-changed` を付けて `generated` を、変えなければ付けずに `verified` を書く（「共通の書き方」の「見直しを記録するとき」）。あわせて `stale_after` を、`adaptrace set` で次の見直しの日に進める（「日時の記録とフロントマターの変更」）。進めないと、次の定例でも期限切れとして示される。記録（`generated`）のない文書では、`--meaning-changed` のない `review` が断る。利用者が分かる内容の最終更新日時を `--at` に渡して、`set` より前に `stamp` で `generated` を書く。`set` が先に `modified` を書くと、過去の `--at` は断られる |
 | 見直し中の変更要求 | 承認済みで反映済みでない変更要求と、`progress` の見直し済みの数 | skill `adaptrace-review` で続ける |
 | 未決の変更要求 | 受け付けたが決着していない変更要求と、受け付けた日 | 判断の場を決める。重なりがあれば `adaptrace meeting` |
 | 重なる変更要求 | `conflicts` の組 | 協議の会議を準備する（`adaptrace meeting`） |
