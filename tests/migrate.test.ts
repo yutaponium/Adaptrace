@@ -336,3 +336,75 @@ test("migrate --reviewed reads --ack as the other commands do", async () => {
     await rm(r.dir, { recursive: true, force: true });
   }
 });
+
+test("a dated document with a review request without a hash gets no hash", async () => {
+  const r = await repo();
+  try {
+    await r.write("req/b.md", DOC(GENERATED));
+    await r.write(
+      "req/a.md",
+      DOC(
+        "depends_on: /req/b.md\nreview_requested:\n  - { by: adaptrace/supersede, at: 2026-11-01T11:00:00+09:00, because: /req/b.md }\n",
+      ),
+    );
+    r.commit();
+    const out = await cli(["migrate", r.bundle]);
+    expect(out.out).toContain("req/a.md  dates from git  (not written");
+    expect(out.out).toContain(
+      "req/a.md  it has a review request without a hash",
+    );
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
+test("adaptrace.yml is not written when a step did not run, nor for named documents", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-nogit-"));
+  try {
+    await mkdir(join(dir, "req"));
+    await writeFile(join(dir, "req/a.md"), DOC(""));
+    // Outside git: no dates.
+    const out = await cli(["migrate", dir, "--write"]);
+    expect(out.out).toContain("Steps not run");
+    expect(readConfig(dir).state).toBe("missing");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+  const r = await repo();
+  try {
+    await r.write("req/a.md", DOC(GENERATED));
+    r.commit();
+    await cli([
+      "migrate",
+      "req/a.md",
+      "--bundle",
+      r.bundle,
+      "--by",
+      "human:sato",
+      "--write",
+    ]);
+    expect(readConfig(r.bundle).state).toBe("missing");
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
+test("init leaves adaptrace.yml out of a bundle without a root index.md", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-init-"));
+  try {
+    await mkdir(join(dir, "req"));
+    await writeFile(join(dir, "req/a.md"), DOC(GENERATED));
+    const result = await init(dir, { title: "T", today: "2026-12-09" });
+    expect(result.unmigrated).toBe(true);
+    expect(readConfig(dir).state).toBe("missing");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("adaptrace.yml may have comments before the document marker", () => {
+  expect(parseConfig("# settings\n\n%YAML 1.2\n---\nformat: 1\n")).toEqual({
+    state: "ok",
+    format: 1,
+  });
+});

@@ -12,7 +12,7 @@ import type { Bundle } from "./bundle";
 import { withFiles } from "./bundle";
 import { CONFIG_FILE, configText, FORMAT, readConfig } from "./config";
 import { type FormIssue, formIssues } from "./conformance";
-import { latestRecords } from "./drift";
+import { latestRecords, unhashedRequest } from "./drift";
 import { comments, parseDocument, safeEdit } from "./frontmatter";
 import { dependencyTarget } from "./graph";
 import { textHashedStamp } from "./hash";
@@ -90,6 +90,9 @@ function hashDated(text: string, path: string, stamp: Stamp): string | null {
   const parsed = parseDocument(text);
   if (!parsed.ok || parsed.frontmatter === null) return null;
   const fm = parsed.frontmatter;
+  // A review request without a hash may be a rewrite nobody reviewed: a
+  // hash of the content now would take it as recorded (ADR-070).
+  if (unhashedRequest(fm)) return null;
   const latest = latestRecords(fm);
   // A later verified keeps its own record: left to the git check.
   if (latest.length !== 1 || latest[0] !== fm.generated) return null;
@@ -163,6 +166,11 @@ export function planMigrate(
           error: `${path} follows the rules already; record a review with adaptrace review`,
         };
       }
+      if (issue.reason.includes("a later version wrote")) {
+        return {
+          error: `${path}: ${issue.reason}; update Adaptrace instead of recording over it`,
+        };
+      }
       if (issue.reason === "validate reports errors in it") {
         return { error: `validate reports errors in ${path}; fix them first` };
       }
@@ -205,7 +213,14 @@ export function planMigrate(
           ack: [...(options.ack ?? []), ...settled],
         },
       );
-      if ("error" in stamped) return stamped;
+      if ("error" in stamped) {
+        return {
+          error: stamped.error.replace(
+            "to record a review, use --verified",
+            "to record the review, leave out --meaning-changed",
+          ),
+        };
+      }
       for (const c of stamped.changes) {
         changes.set(c.path, {
           path: c.path,
@@ -273,7 +288,10 @@ export function planMigrate(
   const after = current();
   return {
     changes: [...changes.values()],
-    config,
+    // The data format is declared once the mechanical steps ran on the
+    // whole bundle (ADR-082): not for named documents, nor when git could
+    // not date or check them.
+    config: named === undefined && stepErrors.length === 0 ? config : null,
     notes,
     stepErrors,
     remaining: formIssues(

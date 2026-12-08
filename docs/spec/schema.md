@@ -319,7 +319,7 @@ generated: { by: human:alice, at: 2026-12-01T10:00:00+09:00, sha256: { frontmatt
 - `adaptrace migrate [bundle]` は、次を順に行います
   - `migrate-dates` と同じく、gitの履歴から日時を書きます
   - `stamp --backfill` と同じく、最新の記録の後に内容が変わっていないことをgitで確認できる文書に、ハッシュを追加します。日時を書いた文書にも追加します
-  - `adaptrace.yml` がなければ作り、`format` を書きます
+  - `adaptrace.yml` がなければ作り、`format` を書きます。古い `format` は上げます。ただし、gitの外や浅いcloneなどで日時かハッシュの処理を行えなかったときは、作りません。文書を指定したときも作りません
 - 移行の後も規則に合わない文書を、理由とともに示します。理由は次のどれかです
   - 最新の記録にハッシュがない。gitで確認できない文書です
   - 最新の記録が古い `timestamp` だけである
@@ -721,7 +721,7 @@ sources:
   - `log.md`（今日の日付の見出し）
   - `adaptrace.yml`（このバージョンのデータ形式の版）
   - `requirements`・`decisions`・`tasks`・`risks`・`meetings`・`communications` の各ディレクトリの `index.md`
-- すでにあるファイルは上書きせず、`exists` と示します。ルートの `index.md` がすでにあり、`adaptrace.yml` がないときは、`adaptrace.yml` を作りません。文書が古い規則のままかもしれないためです。`adaptrace migrate` を案内します。足りないファイルだけを作るので、何度実行しても構いません
+- すでにあるファイルは上書きせず、`exists` と示します。Markdownのファイルがすでにあり、`adaptrace.yml` がないときは、`adaptrace.yml` を作りません。文書が古い規則のままかもしれないためです。`adaptrace migrate` を案内します。足りないファイルだけを作るので、何度実行しても構いません
 - `--title` で `index.md` の題を指定します。既定は、今のディレクトリの名前です
 - 日付は、実行する環境のタイムゾーンでの今日です
 

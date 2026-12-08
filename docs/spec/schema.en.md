@@ -314,7 +314,7 @@ Brings a bundle to the data format of this version ([ADR-082](../../.adaptrace/d
 - `adaptrace migrate [bundle]` does the following, in order
   - Writes dates from the git history, as `migrate-dates` does
   - Adds the hash to each document whose content git shows unchanged since its latest record, as `stamp --backfill` does. Documents that just got their dates get it too
-  - Creates `adaptrace.yml` with `format` when it is missing
+  - Creates `adaptrace.yml` with `format` when it is missing, and raises an older `format`. It does not when the dates or the hashes could not be done, such as outside git or in a shallow clone, nor when documents are named
 - It lists the documents that still do not follow the rules after the migration, with the reason. The reason is one of these
   - The latest record has no hash. Git cannot check the document
   - The latest record is only the legacy `timestamp`
@@ -716,7 +716,7 @@ Creates a new bundle ([ADR-014](../../.adaptrace/decisions/adr-014-init.md)). Th
   - `log.md` (a heading with today's date)
   - `adaptrace.yml` (the data format version of this release)
   - `index.md` in each of the `requirements`, `decisions`, `tasks`, `risks`, `meetings` and `communications` directories
-- Existing files are not overwritten and are shown as `exists`. Only missing files are created, so it is safe to run any number of times. When the root `index.md` is there already and `adaptrace.yml` is not, `adaptrace.yml` is not created, because the documents may follow older rules. It points to `adaptrace migrate`
+- Existing files are not overwritten and are shown as `exists`. Only missing files are created, so it is safe to run any number of times. When Markdown files are there already and `adaptrace.yml` is not, `adaptrace.yml` is not created, because the documents may follow older rules. It points to `adaptrace migrate`
 - `--title` sets the title of `index.md`. The default is the name of the current directory
 - The date is today in the time zone of the environment
 

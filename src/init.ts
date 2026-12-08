@@ -1,6 +1,6 @@
 // `adaptrace init`: a new bundle with the OKF reserved files and a folder per
 // common type (ADR-014). Only creates what is missing; never overwrites.
-import { mkdir, stat, writeFile } from "node:fs/promises";
+import { mkdir, readdir, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { CONFIG_FILE, configText } from "./config";
 
@@ -56,7 +56,11 @@ export async function init(
   options: { title: string; today: string },
 ): Promise<InitResult> {
   const result: InitResult = { created: [], skipped: [], unmigrated: false };
-  const existing = await exists(join(root, "index.md"));
+  // A bundle that was there: any Markdown file in it, since OKF does not
+  // require the root index.md.
+  const existing = (
+    await readdir(root, { recursive: true }).catch(() => [] as string[])
+  ).some((f) => String(f).endsWith(".md"));
   for (const file of initFiles(options.title, options.today)) {
     const full = join(root, file.path);
     if (file.path === CONFIG_FILE && existing && !(await exists(full))) {

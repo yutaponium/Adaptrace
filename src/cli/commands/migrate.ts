@@ -1,4 +1,4 @@
-import { statSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import pkg from "../../../package.json";
 import { findConcept } from "../../impact";
 import { ackedDocuments } from "../../link";
@@ -40,6 +40,21 @@ export async function runMigrate({
     values.bundle === undefined &&
     isDir(dir);
   const docs = asBundle ? [] : args;
+  // A mistyped bundle directory is told as such, not as a document
+  // without --by.
+  if (
+    args.length === 1 &&
+    dir !== undefined &&
+    !asBundle &&
+    values.bundle === undefined &&
+    values.by === undefined &&
+    !values.reviewed &&
+    !existsSync(dir)
+  ) {
+    throw new UsageError(
+      `'${dir}' is neither a bundle directory nor a document`,
+    );
+  }
   const reviewed = values.reviewed ?? false;
   if (values["meaning-changed"] && !reviewed) {
     throw new UsageError("--meaning-changed is for migrate --reviewed");
@@ -163,7 +178,8 @@ export function formatMigrate(result: MigrateResult, write: boolean): string {
     plan.changes.length === 0 &&
     plan.config === null &&
     plan.stepErrors.length === 0 &&
-    plan.remaining.length === 0
+    plan.remaining.length === 0 &&
+    plan.notes.length === 0
   ) {
     lines.push("Nothing to migrate.", "");
   } else if (plan.changes.length === 0 && plan.config === null) {
@@ -198,7 +214,7 @@ export function formatMigrate(result: MigrateResult, write: boolean): string {
   }
   if (plan.remaining.length > 0) {
     lines.push(
-      "Still not following the rules after this (fix validate's errors by hand; for a content you checked is as recorded, run adaptrace migrate <document> --by <you>; otherwise review it, then run adaptrace migrate <document> --reviewed --by <you>, with --meaning-changed when the meaning changed)",
+      "Still not following the rules after this (fix validate's errors by hand; for a content you checked is as recorded, run adaptrace migrate <document> --by <you>; otherwise review it, then run adaptrace migrate <document> --reviewed --by <you>, with --meaning-changed when the meaning changed; for a hash of a method a later version wrote, update Adaptrace)",
       ...plan.remaining.map((i) => `  ${i.path}  ${i.reason}`),
       "",
     );

@@ -45,7 +45,8 @@ export function parseConfig(text: string): BundleConfig {
   // document start (---) and end (...) marker, as YAML linters add, go.
   const yaml = text
     .replace(/^\uFEFF/, "")
-    .replace(/^---[ \t]*(\r?\n|$)/, "")
+    // Comments, blank lines and directives may come before the marker.
+    .replace(/^(?:[ \t]*(?:[#%][^\n]*)?\r?\n)*---[ \t]*(?:\r?\n|$)/, "")
     .replace(/(^|\n)\.\.\.[ \t]*\s*$/, "$1");
   // Another document marker would end the mapping early: one document only.
   if (/^(---|\.\.\.)[ \t]*$/m.test(yaml)) {
