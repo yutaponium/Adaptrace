@@ -464,7 +464,7 @@ function recordAdvice(
 ): string {
   if (!hashed) {
     return frontmatter
-      ? "record it with adaptrace stamp (generated); set and review need a hash in the record first, and undoing the change by hand would be one more change without a record"
+      ? "record it with adaptrace stamp (generated); set (for title or sources) and review need a hash in the record first, and undoing the change by hand would be one more change without a record"
       : "record it with adaptrace stamp (--verified when it was only wording)";
   }
   const advice: string[] = [];
@@ -478,7 +478,8 @@ function recordAdvice(
       "record the body edited by hand with adaptrace review (--meaning-changed when the meaning changed) or adaptrace stamp (--verified when it was only wording)",
     );
   }
-  return advice.join("; ");
+  // The frontmatter first: review refuses while it changed without a record.
+  return advice.join("; then ");
 }
 
 // One issue per document whose content changed after its last record. A

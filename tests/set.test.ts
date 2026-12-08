@@ -410,3 +410,61 @@ test("set keeps a number a number, refuses resource_sha256, and lists a key once
   expect(hash.code).toBe(2);
   expect(hash.err).toContain("adaptrace review --files");
 });
+
+test("set removes resource_sha256 with the resource it was of", async () => {
+  const dir = await bundle();
+  const p = join(dir, TASK);
+  await writeFile(
+    p,
+    (await readFile(p, "utf8")).replace(
+      /^generated:/m,
+      "resource: ../notes.txt\nresource_sha256: abc\ngenerated:",
+    ),
+  );
+  const r = await set(
+    dir,
+    "--unset",
+    "resource",
+    "--format",
+    "json",
+    "--write",
+  );
+  expect(r.err).toBe("");
+  expect(JSON.parse(r.out).unset).toEqual(["resource", "resource_sha256"]);
+  expect((await fm(dir)).resource_sha256).toBeUndefined();
+});
+
+test("set takes back a title changed by hand while the body stays edited", async () => {
+  const dir = await bundle();
+  const p = join(dir, TASK);
+  await writeFile(
+    p,
+    `${(await readFile(p, "utf8")).replace(/^title: .*$/m, "title: Changed by hand")}\nEdited by hand.\n`,
+  );
+  const r = await set(dir, "--set", "title=Set up the mail server", "--write");
+  expect(r.err).toBe("");
+  expect(r.out).toContain(`${TASK}  modified`);
+  // The body is recorded after it.
+  const review = await cli(dir, ["review", TASK, "--by", "human:sato"]);
+  expect(review.err).toBe("");
+  expect(review.code).toBe(0);
+});
+
+test("set matches a source written as plain text", async () => {
+  const dir = await bundle();
+  const p = join(dir, TASK);
+  await writeFile(
+    p,
+    (await readFile(p, "utf8")).replace(
+      /^generated:/m,
+      "sources:\n  - Plain\ngenerated:",
+    ),
+  );
+  expect(
+    (await cli(dir, ["stamp", TASK, "--by", "human:sato", "--write"])).code,
+  ).toBe(0);
+  const r = await set(dir, "--set", "sources=Plain", "--set", "sources=Other");
+  expect(r.code).toBe(0);
+  expect(r.out).toContain("+  - title: Other");
+  expect(r.out).not.toContain("-  - Plain");
+});

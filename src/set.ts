@@ -64,7 +64,7 @@ export function planSet(
     ack?: string[];
   },
 ): SetChange | { error: string } {
-  const unset = [...new Set(options.unset)];
+  let unset = [...new Set(options.unset)];
   let set = options.set;
   for (const key of [...Object.keys(set), ...unset]) {
     const refused = refusedKey(key);
@@ -100,15 +100,27 @@ export function planSet(
       sources: (set.sources as { title: unknown }[]).map((n) => {
         const i = old.findIndex(
           (o) =>
-            o !== null &&
-            typeof o === "object" &&
-            (typeof (o as Record<string, unknown>).title === "string" ||
-              typeof (o as Record<string, unknown>).title === "number") &&
-            String((o as Record<string, unknown>).title) === n.title,
+            o === n.title ||
+            (o !== null &&
+              typeof o === "object" &&
+              (typeof (o as Record<string, unknown>).title === "string" ||
+                typeof (o as Record<string, unknown>).title === "number") &&
+              String((o as Record<string, unknown>).title) === n.title),
         );
         return i === -1 ? n : old.splice(i, 1)[0];
       }),
     };
+  }
+  // The hash of the file at its last review goes with the file it was of:
+  // resource removed, or naming another file (as propose_update does).
+  if (
+    Object.hasOwn(fm, "resource_sha256") &&
+    (unset.includes("resource") ||
+      (Object.hasOwn(set, "resource") &&
+        JSON.stringify(set.resource) !== JSON.stringify(fm.resource))) &&
+    !unset.includes("resource_sha256")
+  ) {
+    unset = [...unset, "resource_sha256"];
   }
   // A number or a boolean stays one: the text given is read as that type
   // when it can be (3 for priority: 2), as YAML would read it.
@@ -182,11 +194,19 @@ export function planSet(
   // A content set back to what a record or request holds (undoing a hand
   // edit) is no change of the content: modified only.
   const concept = bundle.concepts.get(path);
+  // A frontmatter set back while the body stays edited counts too: the
+  // body is recorded later with review or stamp, and generated would
+  // record it now.
+  const after = hashDrift({
+    frontmatter: back.frontmatter,
+    body: back.body,
+    path,
+  });
   const restored =
     concept !== undefined &&
-    (hashDrift(concept)?.length ?? 0) > 0 &&
-    hashDrift({ frontmatter: back.frontmatter, body: back.body, path })
-      ?.length === 0;
+    (hashDrift(concept) ?? []).includes("frontmatter") &&
+    after !== null &&
+    !after.includes("frontmatter");
   const changed = !restored && contentChanged(before, rewritten, path);
   // generated would record a content changed earlier without a record as
   // part of this change.
