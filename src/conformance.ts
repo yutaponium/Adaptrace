@@ -4,7 +4,7 @@
 // follows them; the commands deal with that. A document with no record yet
 // (new, written by hand) follows them too: stamp records it.
 import type { Bundle, Concept } from "./bundle";
-import { latestRecords } from "./drift";
+import { backfillable, latestRecords } from "./drift";
 import { recordHash } from "./hash";
 import { reviewRequests } from "./history";
 import { withErrors } from "./stamp";
@@ -34,6 +34,42 @@ function recordIssue(concept: Concept): FormIssue | null {
       };
     }
   }
+  // The review requests before the latest records: a request without a
+  // hash stops stamp --backfill too, so it decides what migrate can do.
+  const requests = fm.review_requested;
+  if (requests !== undefined && requests !== null) {
+    if (!Array.isArray(requests)) {
+      return {
+        path,
+        reason: "review_requested is not a list",
+        mechanical: false,
+      };
+    }
+    for (const entry of requests) {
+      if (
+        reviewRequests({ frontmatter: { review_requested: [entry] } })
+          .length !== 1
+      ) {
+        return {
+          path,
+          reason:
+            "it has a review request that cannot be read (no by, or an at without a UTC offset, for example)",
+          mechanical: false,
+        };
+      }
+      const r = recordHash(entry);
+      if (r.kind !== "hash") {
+        return {
+          path,
+          reason:
+            r.kind === "none"
+              ? "it has a review request without a hash (written before hashes)"
+              : "it has a review request with a sha256 that is not valid",
+          mechanical: false,
+        };
+      }
+    }
+  }
   for (const entry of latestRecords(fm)) {
     if (typeof entry === "string") {
       return {
@@ -48,46 +84,15 @@ function recordIssue(concept: Concept): FormIssue | null {
       return {
         path,
         reason: "its latest record has no hash",
-        mechanical: true,
+        // As stamp --backfill picks its documents: every latest record a
+        // mapping without a hash.
+        mechanical: backfillable(fm),
       };
     }
     if (r.kind === "invalid") {
       return {
         path,
         reason: "its latest record has a sha256 that is not valid",
-        mechanical: false,
-      };
-    }
-  }
-  const requests = fm.review_requested;
-  if (requests === undefined || requests === null) return null;
-  if (!Array.isArray(requests)) {
-    return {
-      path,
-      reason: "review_requested is not a list",
-      mechanical: false,
-    };
-  }
-  for (const entry of requests) {
-    if (
-      reviewRequests({ frontmatter: { review_requested: [entry] } }).length !==
-      1
-    ) {
-      return {
-        path,
-        reason:
-          "it has a review request that cannot be read (no by, or an at without a UTC offset, for example)",
-        mechanical: false,
-      };
-    }
-    const r = recordHash(entry);
-    if (r.kind !== "hash") {
-      return {
-        path,
-        reason:
-          r.kind === "none"
-            ? "it has a review request without a hash (written before hashes)"
-            : "it has a review request with a sha256 that is not valid",
         mechanical: false,
       };
     }

@@ -47,7 +47,8 @@ export function parseConfig(text: string): BundleConfig {
     .replace(/^\uFEFF/, "")
     // Comments, blank lines and directives may come before the marker.
     .replace(/^(?:[ \t]*(?:[#%][^\n]*)?\r?\n)*---[ \t]*(?:\r?\n|$)/, "")
-    .replace(/(^|\n)\.\.\.[ \t]*\s*$/, "$1");
+    // A closing --- or ..., as a frontmatter is written, with nothing after.
+    .replace(/(^|\n)(---|\.\.\.)[ \t]*\s*$/, "$1");
   // Another document marker would end the mapping early: one document only.
   if (/^(---|\.\.\.)[ \t]*$/m.test(yaml)) {
     return {

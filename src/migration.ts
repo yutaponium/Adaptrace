@@ -18,7 +18,7 @@ import {
   readConfig,
 } from "./config";
 import { type FormIssue, formIssues } from "./conformance";
-import { latestRecords, unhashedRequest } from "./drift";
+import { backfillable, latestRecords, unhashedRequest } from "./drift";
 import { comments, parseDocument, safeEdit } from "./frontmatter";
 import { dependencyTarget } from "./graph";
 import { textHashedStamp } from "./hash";
@@ -254,7 +254,8 @@ export function planMigrate(
       } else {
         merge(changes, dates.changes, "dates");
         const hashed = dates.changes.flatMap((c) => {
-          if (c.at === null) return [];
+          // Only a date taken from a commit vouches for the content.
+          if (c.at === null || !c.fromCommit) return [];
           const text = hashDated(c.text, c.path, stamp);
           return text === null
             ? []
@@ -287,7 +288,11 @@ export function planMigrate(
     if ("error" in backfill) {
       if (named !== undefined) return { error: asMigrate(backfill.error) };
       // Outside git, nothing to hash is no step left undone.
-      if (formIssues(current()).some((i) => i.mechanical)) {
+      if (
+        [...current().concepts.values()].some((c) =>
+          backfillable(c.frontmatter),
+        )
+      ) {
         stepErrors.push(`no hash added: ${asMigrate(backfill.error)}`);
       }
     } else {
@@ -304,6 +309,15 @@ export function planMigrate(
     }
   }
   const after = current();
+  // A document a step left with its reason: that reason, not the form's.
+  const noted = new Map(notes.map((n) => [n.path, n.reason]));
+  const remaining = formIssues(
+    after,
+    named === undefined ? undefined : [...new Set(named)],
+  ).map((i) => {
+    const reason = noted.get(i.path);
+    return reason === undefined ? i : { ...i, reason, mechanical: false };
+  });
   return {
     changes: [...changes.values()],
     // The data format is declared once the mechanical steps ran on the
@@ -312,9 +326,6 @@ export function planMigrate(
     config: named === undefined && stepErrors.length === 0 ? config : null,
     notes,
     stepErrors,
-    remaining: formIssues(
-      after,
-      named === undefined ? undefined : [...new Set(named)],
-    ),
+    remaining,
   };
 }

@@ -470,3 +470,54 @@ test("a document named by its bundle path asks for --by, and a mistyped bundle i
     await rm(r.dir, { recursive: true, force: true });
   }
 });
+
+test("outside git, a review request without a hash alone does not stop adaptrace.yml", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-nogit-"));
+  try {
+    await mkdir(join(dir, "req"));
+    await writeFile(join(dir, "req/b.md"), DOC(""));
+    await writeFile(
+      join(dir, "req/a.md"),
+      DOC(
+        "depends_on: /req/b.md\nreview_requested:\n  - { by: adaptrace/supersede, at: 2026-11-01T11:00:00+09:00, because: /req/b.md }\n",
+      ),
+    );
+    await cli([
+      "stamp",
+      "req/b.md",
+      "--bundle",
+      dir,
+      "--by",
+      "human:sato",
+      "--write",
+    ]);
+    // a.md: an unhashed generated beside the unhashed request.
+    const a = await readFile(join(dir, "req/a.md"), "utf8");
+    await writeFile(
+      join(dir, "req/a.md"),
+      a.replace("depends_on:", `${GENERATED}depends_on:`),
+    );
+    const [issue] = formIssues(await loadBundle(dir), ["req/a.md"]);
+    expect(issue?.mechanical).toBe(false);
+    expect(issue?.reason).toContain("review request without a hash");
+    const out = await cli(["migrate", dir, "--write"]);
+    expect(out.code).toBe(0);
+    expect(readConfig(dir).state).toBe("ok");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("init creates adaptrace.yml beside a README.md alone", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-init-"));
+  try {
+    await writeFile(join(dir, "README.md"), "# Project\n");
+    await mkdir(join(dir, "node_modules/x"), { recursive: true });
+    await writeFile(join(dir, "node_modules/x/README.md"), "# x\n");
+    const result = await init(dir, { title: "T", today: "2026-12-09" });
+    expect(result.unmigrated).toBe(false);
+    expect(readConfig(dir).state).toBe("ok");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

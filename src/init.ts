@@ -52,22 +52,44 @@ async function exists(path: string): Promise<boolean> {
   return (await stat(path).catch(() => null)) !== null;
 }
 
+// Whether a bundle was there: the root index.md or log.md, or a Markdown
+// file in a directory under the root (OKF does not require the root
+// index.md). A README.md alone at the root is not one. The directories
+// loadBundle skips are not entered.
+async function hasBundle(root: string): Promise<boolean> {
+  const entries = await readdir(root, { withFileTypes: true }).catch(() => []);
+  if (
+    entries.some((e) => e.isFile() && ["index.md", "log.md"].includes(e.name))
+  ) {
+    return true;
+  }
+  const below = async (dir: string): Promise<boolean> => {
+    for (const e of await readdir(dir, { withFileTypes: true }).catch(
+      () => [],
+    )) {
+      if (e.isDirectory()) {
+        if (SKIPPED_DIRS.has(e.name)) continue;
+        if (await below(join(dir, e.name))) return true;
+      } else if (e.isFile() && e.name.endsWith(".md")) {
+        return true;
+      }
+    }
+    return false;
+  };
+  for (const e of entries) {
+    if (e.isDirectory() && !SKIPPED_DIRS.has(e.name)) {
+      if (await below(join(root, e.name))) return true;
+    }
+  }
+  return false;
+}
+
 export async function init(
   root: string,
   options: { title: string; today: string },
 ): Promise<InitResult> {
   const result: InitResult = { created: [], skipped: [], unmigrated: false };
-  // A bundle that was there: any Markdown file in it, since OKF does not
-  // require the root index.md.
-  const existing = (
-    await readdir(root, { recursive: true }).catch(() => [] as string[])
-  ).some(
-    (f) =>
-      String(f).endsWith(".md") &&
-      !String(f)
-        .split(/[\\/]/)
-        .some((part) => SKIPPED_DIRS.has(part)),
-  );
+  const existing = await hasBundle(root);
   for (const file of initFiles(options.title, options.today)) {
     const full = join(root, file.path);
     if (file.path === CONFIG_FILE && existing && !(await exists(full))) {
