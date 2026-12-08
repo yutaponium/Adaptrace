@@ -144,7 +144,7 @@ export function formatEstimate(
     if (markdown) {
       lines.push(
         // docLink already escapes the title for Markdown.
-        `|${stepped ? ` ${i.step} |` : ""} ${docLink(i.title, i.path, linkBase, true).replace(/\s*\n\s*/g, " ")} | ${cell(i.type)} | ${cell(state)} | ${cell(i.owners.join(", "))} | ${cell(i.due)} | ${cell(via)} |${sizes ? ` ${markdown ? sizeText : cell(sizeText)} | ${hours} | ${llmText(s?.sizing?.work)} |` : ""}`,
+        `|${stepped ? ` ${i.step} |` : ""} ${docLink(i.title, i.path, linkBase, true).replace(/\s*\n\s*/g, " ")} | ${cell(i.type)} | ${cell(state)} | ${cell(i.owners.join(", "))} | ${cell(i.due)} | ${cell(via)} |${sizes ? ` ${sizeText} | ${hours} | ${llmText(s?.sizing?.work)} |` : ""}`,
       );
     } else {
       const facts = [

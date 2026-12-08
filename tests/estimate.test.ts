@@ -353,3 +353,33 @@ test("CLI: an LLM's work is shown on one line, without control characters or liv
     log.mockRestore();
   }
 });
+
+test("CLI: an LLM's error is shown on one line, without control characters or live links", async () => {
+  const log = spyOn(console, "log").mockImplementation(() => {});
+  try {
+    for (const format of ["text", "markdown"]) {
+      await run([
+        "estimate",
+        "requirements/mfa",
+        "--bundle",
+        BUNDLE,
+        "--llm",
+        `${FAKE} size-error`,
+        "--format",
+        format,
+      ]);
+    }
+    const text = String(log.mock.calls[0]?.[0]);
+    const md = String(log.mock.calls[1]?.[0]);
+    for (const out of [text, md]) {
+      expect(out).not.toContain("\u001b");
+      expect(out).not.toContain("\u202E");
+    }
+    expect(text).toContain("error: ");
+    expect(md).not.toContain("](https://evil.example");
+    expect(md).toContain("`www.evil.example`");
+    expect(md).not.toMatch(/[^\\]\| \[x\]/);
+  } finally {
+    log.mockRestore();
+  }
+});
