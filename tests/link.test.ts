@@ -1200,22 +1200,13 @@ test("round 11: settle a request for a gone dependency, then remove it; a partia
   expect(io.err()).toContain("settle every request together");
   mock.restore();
   await rm(join(dir, "decisions/gate.md"));
-  // The request without a hash cannot tell the title changed by hand:
-  // without --changed, settle refuses (v3.0.0).
-  io = capture();
-  expect(
-    await run(["settle", "tasks/account.md", "--by", "h", "--bundle", dir]),
-  ).toBe(2);
-  expect(io.err()).toContain(
-    "has no hash, so a change made without a record cannot be told",
-  );
-  mock.restore();
+  // Settling every request at once is a review of the whole document,
+  // as on main: the record has a hash, so --changed is the person's call.
   io = capture();
   expect(
     await run([
       "settle",
       "tasks/account.md",
-      "--changed",
       "--by",
       "h",
       "--bundle",

@@ -246,7 +246,7 @@ test("a title changed without a record is recorded with stamp first, not by revi
   expect((await review(dir)).code).toBe(0);
 });
 
-test("a request supersede wrote without a hash: a hand edit is recorded with stamp --verified first", async () => {
+test("supersede refuses to relink a dependency whose body was edited by hand, until it is recorded", async () => {
   const dir = await bundle(false);
   const sender = "tasks/sender.md";
   expect(
@@ -263,26 +263,23 @@ test("a request supersede wrote without a hash: a hand edit is recorded with sta
     ).code,
   ).toBe(0);
   await editBody(dir, sender);
-  expect(
-    (
-      await cli(dir, [
-        "supersede",
-        "decisions/mail.md",
-        "decisions/sns.md",
-        "--by",
-        "human:sato",
-        "--write",
-      ])
-    ).code,
-  ).toBe(0);
-  // The request has no hash, and outside git nothing confirms that only
-  // the wording changed: the person records it with stamp --verified
-  // first, not with --meaning-changed (which would move generated).
-  const r = await cli(dir, ["review", sender, "--by", "human:sato"]);
-  expect(r.code).toBe(2);
-  expect(r.err).toContain(
-    "its newest record or review request has no hash this version reads",
-  );
+  const before = await readFile(join(dir, sender), "utf8");
+  const supersede = async () =>
+    await cli(dir, [
+      "supersede",
+      "decisions/mail.md",
+      "decisions/sns.md",
+      "--by",
+      "human:sato",
+      "--write",
+    ]);
+  // A review request written over the edit would hide it from validate
+  // (v3.0.0 has no git check to fall back on).
+  const refused = await supersede();
+  expect(refused.code).toBe(2);
+  expect(refused.err).toContain(`${sender}: the content (body) changed`);
+  expect(refused.err).toContain("then run supersede again");
+  expect(await readFile(join(dir, sender), "utf8")).toBe(before);
   expect(
     (
       await cli(dir, [
@@ -295,6 +292,13 @@ test("a request supersede wrote without a hash: a hand edit is recorded with sta
       ])
     ).code,
   ).toBe(0);
+  expect((await supersede()).code).toBe(0);
+  // The request now records the content after the rewrite.
+  const requests = (await fm(dir, sender)).review_requested as Record<
+    string,
+    unknown
+  >[];
+  expect(requests[0]?.sha256).toBeDefined();
   const after = await cli(dir, ["review", sender, "--by", "human:sato"]);
   expect(after.code).toBe(0);
   expect(after.out).toContain("verified");
@@ -699,7 +703,7 @@ test("two supersedes at the same --at rewrite one document, and review takes it"
   expect(r.err).toBe("");
   expect(r.code).toBe(0);
 });
-test("a second supersede over a body edited by hand refuses when the old hash cannot go without a comment", async () => {
+test("a second supersede over a body edited by hand refuses, with a comment by the request too", async () => {
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-review-"));
   dirs.push(dir);
   await cp("tests/fixtures/supersede", dir, { recursive: true });
@@ -721,9 +725,12 @@ test("a second supersede over a body edited by hand refuses when the old hash ca
       "review_requested:\n  # kept by hand\n",
     ),
   );
+  const before = await readFile(p, "utf8");
   const r = await run("supersede", "decisions/sms.md", "decisions/sns.md");
   expect(r.code).toBe(2);
-  expect(r.err).toContain(`cannot change the frontmatter of ${sender} safely`);
+  // The body edited by hand is refused first: the request would hide it.
+  expect(r.err).toContain(`${sender}: the content (body) changed`);
+  expect(await readFile(p, "utf8")).toBe(before);
 });
 test("supersede keeps one newest request per new document, and review takes the content it left", async () => {
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-review-"));
@@ -879,7 +886,7 @@ test("supersede dates the new document after a request of its own a little ahead
   expect(r.err).toBe("");
   expect(r.code).toBe(0);
 });
-test("a second supersede over a body edited by hand leaves the request without a hash, not a hand edit of the dependency", async () => {
+test("a second supersede over a body edited by hand refuses and keeps the hash of the open request", async () => {
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-review-"));
   dirs.push(dir);
   await cp("tests/fixtures/supersede", dir, { recursive: true });
@@ -893,25 +900,16 @@ test("a second supersede over a body edited by hand leaves the request without a
     (await run("supersede", "decisions/mail.md", "decisions/sns.md")).code,
   ).toBe(0);
   await editBody(dir, sender);
-  expect(
-    (await run("supersede", "decisions/sms.md", "decisions/sns.md")).code,
-  ).toBe(0);
+  const before = await readFile(join(dir, sender), "utf8");
+  const r = await run("supersede", "decisions/sms.md", "decisions/sns.md");
+  expect(r.code).toBe(2);
+  expect(r.err).toContain(`${sender}: the content (body) changed`);
+  expect(await readFile(join(dir, sender), "utf8")).toBe(before);
+  // The open request keeps its hash, so validate still shows the edit.
   const requests = (await fm(dir, sender)).review_requested as Record<
     string,
     unknown
   >[];
   expect(requests).toHaveLength(1);
-  expect(requests[0]?.sha256).toBeUndefined();
-  const r = await cli(dir, [
-    "review",
-    sender,
-    "--by",
-    "human:sato",
-    "--meaning-changed",
-  ]);
-  expect(r.code).toBe(2);
-  expect(r.err).not.toContain("dependency keys or sources changed");
-  expect(r.err).toContain(
-    "then record the content with adaptrace stamp (--verified for a wording fix)",
-  );
+  expect(requests[0]?.sha256).toBeDefined();
 });

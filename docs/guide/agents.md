@@ -11,7 +11,7 @@ Claude Code、Codex、AntigravityなどのAIエージェントに、Adaptraceの
 2. hook：エージェントがファイルを書いた直後に検証し、問題があればエージェントに修正させる
 3. コミットとCI：コミットとPRで検証し、問題のある文書を取り込まない
 
-どの層でも、`adaptrace validate --strict` を使います。`--strict` を付けると、通常の検証に加えて、型ごとの推奨キーがないことも警告します。警告が1件でもあれば、終了コードは1です（[スキーマの仕様](../spec/schema.md#検証adaptrace-validate)）。`status: draft` の文書と、廃止した文書（`status: deprecated`）の推奨キーは調べません。次の警告では、終了コードは変わりません。cloneの状態についての `stale-generated-skipped`、記録である `log.md` の `broken-link`、時刻が分からないことがある `occurred_at` の不足と、日付だけの `occurred_at`、gitで調べる記録についての `missing-content-hash` と `unknown-hash-method` です。
+どの層でも、`adaptrace validate --strict` を使います。`--strict` を付けると、通常の検証に加えて、型ごとの推奨キーがないことも警告します。警告が1件でもあれば、終了コードは1です（[スキーマの仕様](../spec/schema.md#検証adaptrace-validate)）。`status: draft` の文書と、廃止した文書（`status: deprecated`）の推奨キーは調べません。次の警告では、終了コードは変わりません。記録である `log.md` の `broken-link`、時刻が分からないことがある `occurred_at` の不足と、日付だけの `occurred_at`、新しいバージョンが書いた記録についての `unknown-hash-method` です。記録にハッシュのない文書（`missing-content-hash`）では、終了コードが1になります。`adaptrace stamp --backfill --write` で、一度ハッシュを追加してください。
 
 - `validate --strict` は、v2.0.0から使えます
 - このガイドでは、バンドルをリポジトリのルートの `.adaptrace/` に置き、`adaptrace` コマンドをインストールしてあるものとします。インストールの方法は、[既存のリポジトリに導入するガイド](adoption.md#1-adaptraceを使えるようにする) にあります
@@ -83,7 +83,6 @@ exit 2
 - コマンドに `.adaptrace/` という文字列がない書き込みは、検証しません。`cd .adaptrace` してから書いた場合や、`adaptrace new --write` などです。`adaptrace new` と `supersede` は、エラーになる文書を書き込みません。そのほかは、コミットとCIで検出します
 - `jq` がなければ、終了コード1で利用者に知らせます
 - 問題には、以前からある問題も含まれます。そのため、自分が書いた文書だけを修正し、ほかは利用者に伝えるよう指示します。推奨キーの警告を `status: draft` で消さないようにも指示します。`status: draft` の文書は、推奨キーを調べないためです
-- `validate --strict` は、gitの履歴も調べます。文書が多いバンドルでは時間がかかるので、タイムアウトは長めにします
 
 ### Claude Code
 

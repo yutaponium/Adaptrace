@@ -140,3 +140,61 @@ test("supersede refuses a new document whose latest record has no hash", async (
   await hashRecords(dir, (p) => p === "decisions/sns.md");
   expect((await cli(args)).code).toBe(0);
 });
+
+test("validate reports a document with a hashed record but a request without a hash, and settle is advised", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-unchecked-"));
+  dirs.push(dir);
+  const p = join(dir, "a.md");
+  await writeFile(
+    p,
+    "---\ntype: Note\ntitle: A\ncreated: { by: human:sato, at: 2026-11-05T10:00:00+09:00 }\nmodified: { by: human:sato, at: 2026-11-05T10:00:00+09:00 }\ngenerated: { by: human:sato, at: 2026-11-05T10:00:00+09:00 }\n---\n\n# A\n",
+  );
+  await hashRecords(dir);
+  // A request written by hand (or by v2.x supersede) without a hash, then
+  // a body changed by hand: the hash cannot tell which of the two it is.
+  const text = await readFile(p, "utf8");
+  await writeFile(
+    p,
+    `${text.replace(
+      "---\n\n# A",
+      "review_requested:\n  - { by: human:sato, at: 2026-11-06T10:00:00+09:00, because: /b.md }\n---\n\n# A",
+    )}\nChanged by hand.\n`,
+  );
+  const r = await cli(["validate", dir, "--strict"]);
+  expect(r.code).toBe(1);
+  expect(r.out).toContain("[missing-content-hash]");
+  expect(r.out).toContain("adaptrace settle");
+  expect(r.out).not.toContain("stamp --backfill");
+  await writeFile(join(dir, "b.md"), "---\ntype: Note\ntitle: B\n---\n\n# B\n");
+  const link = await cli([
+    "link",
+    "a.md",
+    "--add",
+    "depends_on=/b.md",
+    "--reviewed",
+    "--by",
+    "human:sato",
+    "--bundle",
+    dir,
+  ]);
+  expect(link.code).toBe(2);
+  expect(link.err).toContain("a.md");
+  expect(link.err).toContain("settle");
+  // The help text after the error names stamp --backfill too.
+  expect(link.err.split("\n")[0]).not.toContain("stamp --backfill");
+  // Settling every request at once is a review of the whole document; the
+  // record has a hash, so settle takes it without --changed.
+  const settle = await cli([
+    "settle",
+    "a.md",
+    "--by",
+    "human:sato",
+    "--bundle",
+    dir,
+    "--write",
+  ]);
+  expect(settle.code).toBe(0);
+  expect((await cli(["validate", dir, "--strict"])).out).not.toContain(
+    "a.md:1",
+  );
+});

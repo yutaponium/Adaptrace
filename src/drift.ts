@@ -414,7 +414,7 @@ export function uncheckedError(
   ) {
     return null;
   }
-  return `${concept.path}: its latest record or a review request has no hash, so a change made without a record cannot be told; add the hash with adaptrace stamp --backfill, or record the content with adaptrace stamp, then ${then}`;
+  return `${concept.path}: its latest record or a review request has no hash, so a change made without a record cannot be told; ${uncheckedAdvice(concept.frontmatter)}, then ${then}`;
 }
 
 // For stamp --backfill only (ADR-064): one issue per document whose content
@@ -598,25 +598,64 @@ export function recommendedIssues(bundle: Bundle): Issue[] {
     );
 }
 
-// Documents whose latest record has no content hash (ADR-064): a change
-// made without a record is not checked in them (v3.0.0).
+// What to run so that a document the hash cannot check can be checked:
+// stamp --backfill adds a hash only where every latest record is a mapping
+// without one and every review request has one (as planBackfill picks its
+// documents); otherwise the content is recorded with stamp, or a request
+// without a hash settled with a review of the whole document.
+function uncheckedAdvice(fm: Frontmatter): string {
+  const latest = latestRecords(fm);
+  const requests = fm.review_requested;
+  const unhashedRequest =
+    requests !== undefined &&
+    requests !== null &&
+    (!Array.isArray(requests) ||
+      requests.some((e) => recordHash(e).kind !== "hash"));
+  if (latest.every((e) => recordHash(e).kind === "hash")) {
+    // Only a request lacks one: settling every request at once records a
+    // review of the whole document.
+    return "review it and settle every request with adaptrace settle (--changed when the meaning changed; for a wording fix, record it with adaptrace stamp --verified first)";
+  }
+  if (
+    !unhashedRequest &&
+    latest.every((e) => typeof e === "object" && recordHash(e).kind === "none")
+  ) {
+    return "adaptrace stamp --backfill adds the hash when git shows no missed update; otherwise record it with adaptrace stamp";
+  }
+  return latest.some((e) => typeof e !== "object")
+    ? "record it with adaptrace stamp, which writes generated with the hash"
+    : "record it with adaptrace stamp (--verified for a wording fix)";
+}
+
+// Documents the hash cannot check (ADR-064, v3.0.0): a record, but no
+// latest record or review request with a hash this version reads to tell a
+// change made without a record. A document whose latest records all use a
+// method a later version wrote is left to unknown-hash-method.
 export function missingHashIssues(bundle: Bundle): Issue[] {
   return [...bundle.concepts.values()]
     .filter((c) => {
       const latest = latestRecords(c.frontmatter);
       return (
-        latest.length > 0 && latest.every((e) => recordHash(e).kind === "none")
+        latest.length > 0 &&
+        !latest.every((e) => recordHash(e).kind === "unknown-method") &&
+        hashDrift(c) === null
       );
     })
-    .map((c) => ({
-      severity: "warning" as const,
-      code: "missing-content-hash",
-      file: c.path,
-      line: 1,
-      message: latestRecords(c.frontmatter).some((e) => typeof e !== "object")
-        ? "the latest record is the legacy timestamp, with no sha256, so a change made without a record is not checked (record it with adaptrace stamp, which writes generated with the hash)"
-        : "the latest record (generated or verified) has no sha256, so a change made without a record is not checked (adaptrace stamp --backfill adds it when git shows no missed update; otherwise record it with adaptrace stamp)",
-    }));
+    .map((c) => {
+      const latest = latestRecords(c.frontmatter);
+      const what = latest.some((e) => typeof e !== "object")
+        ? "the latest record is the legacy timestamp, with no sha256"
+        : latest.every((e) => recordHash(e).kind === "none")
+          ? "the latest record (generated or verified) has no sha256"
+          : "a review request or a latest record has no sha256 this version reads, and the content differs from the ones that have one";
+      return {
+        severity: "warning" as const,
+        code: "missing-content-hash",
+        file: c.path,
+        line: 1,
+        message: `${what}, so a change made without a record is not checked (${uncheckedAdvice(c.frontmatter)})`,
+      };
+    });
 }
 
 // Whether an issue fails validate --strict (ADR-057): errors, and warnings

@@ -305,27 +305,31 @@ test("supersede records the hash in the review requests, so the rewrite is no st
   expect((await drift()).map((i) => i.file)).toEqual(["tasks/sender.md"]);
 });
 
-test("supersede leaves the hash out of a request when the content changed before without a record", async () => {
+test("supersede refuses to relink a document whose content changed before without a record", async () => {
   const dir = await copy();
-  // The new document needs a hash to be written over (v3.0.0).
-  await hashRecords(dir);
+  // The new document needs a hash to be written over (v3.0.0); stamp
+  // writes the dependency's.
+  await hashRecords(dir, (p) => p !== "tasks/sender.md");
   capture();
-  await run([
-    "stamp",
-    "tasks/sender.md",
-    "--by",
-    "human:sato",
-    "--at",
-    "2026-11-25T10:00:00+09:00",
-    "--bundle",
-    dir,
-    "--write",
-  ]);
+  expect(
+    await run([
+      "stamp",
+      "tasks/sender.md",
+      "--by",
+      "human:sato",
+      "--at",
+      "2026-11-25T10:00:00+09:00",
+      "--bundle",
+      dir,
+      "--write",
+    ]),
+  ).toBe(0);
   const sender = join(dir, "tasks/sender.md");
   await writeFile(
     sender,
     `${await readFile(sender, "utf8")}\nChanged by hand.\n`,
   );
+  const before = await readFile(sender, "utf8");
   expect(
     await run([
       "supersede",
@@ -337,11 +341,9 @@ test("supersede leaves the hash out of a request when the content changed before
       dir,
       "--write",
     ]),
-  ).toBe(0);
-  const text = await read(dir, "tasks/sender.md");
-  expect(text).toMatch(
-    /- \{ by: adaptrace\/supersede, at: [^,]+, because: \/decisions\/sns.md \}/,
-  );
+  ).toBe(2);
+  // A request without a hash would hide the change (no git check in v3.0.0).
+  expect(await readFile(sender, "utf8")).toBe(before);
 });
 
 test("a new document and supersede at the same time, as the skills run them, leave no stale-generated", async () => {

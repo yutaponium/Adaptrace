@@ -40,8 +40,8 @@ function rehashRequest(
   text: string,
   path: string,
   match: (entry: unknown) => boolean,
-  // The content changed before without a record: the request goes without
-  // a hash, which would hide that change (git checks it, as before).
+  // The hash cannot check the document (no hash in its records): the
+  // request goes without one, as validate reports the document anyway.
   unhash = false,
 ): string | null {
   const parsed = parseDocument(text);
@@ -590,9 +590,19 @@ export function planSupersede(
     const before = read(doc.path);
     // The request records the content after the rewrite (ADR-070), so
     // stale-generated can tell that nobody changed it since. Only when
-    // nobody changed it before either, as its hash shows: otherwise the
-    // hash would hide that change, and the request goes without one (git
-    // checks the document, as before hashes).
+    // nobody changed it before either, as its hash shows. A change the hash
+    // shows is recorded first: a request without a hash would stop the
+    // check, and one with the hash would take the change as Adaptrace's.
+    // A document the hash cannot check gets a request without one, and
+    // validate reports it as missing-content-hash.
+    const drift = driftIssues(bundle, [doc]).find(
+      (i) => i.code === "stale-generated",
+    );
+    if (drift !== undefined) {
+      return {
+        error: `${doc.path}: ${drift.message}; then run supersede again (a review request written over it would hide that change)`,
+      };
+    }
     const clean = cleanByHash(before, doc.path);
     // modified: any change moves it (ADR-063); generated stays.
     let edited = edit(before, withModifiedOf(fm, set));
