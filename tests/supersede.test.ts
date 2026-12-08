@@ -883,7 +883,7 @@ test("supersede requests a review of each moved document, at the time written", 
     ]),
   ).toBe(2);
   expect(refused.err()).toContain(
-    "tasks/account.md has a record at 2026-11-25T02:00:00Z, later than or the same as the time to write (2026-11-21T10:00:00+09:00); give a later --at",
+    "tasks/account.md has a record or request at 2026-11-25T02:00:00Z, later than the time to write (2026-11-21T10:00:00+09:00) or the same; give a later --at",
   );
   mock.restore();
   const io = capture();

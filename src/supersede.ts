@@ -549,13 +549,18 @@ export function planSupersede(
     // The request must be the newest entry, as every record is after the
     // ones before it: review compares the content with the newest entry.
     // An open request that is still the newest is kept (and rehashed
-    // below); otherwise a new one is added at --at, which must be later
-    // than every record and request there, as stamp refuses an earlier
-    // one.
-    const time = (v: unknown) =>
-      typeof v === "string" && DATETIME.test(v)
-        ? new Date(v).getTime()
-        : Number.NEGATIVE_INFINITY;
+    // below); otherwise a new one is added at --at, which must not be
+    // before any record or request there, as stamp refuses an earlier
+    // one. It may share their instant: the entries at the newest time
+    // count together, and its hash is of the content after the rewrite.
+    // A value that only looks like a datetime (month 13) is not read.
+    const time = (v: unknown) => {
+      const t =
+        typeof v === "string" && DATETIME.test(v)
+          ? new Date(v).getTime()
+          : Number.NaN;
+      return Number.isNaN(t) ? Number.NEGATIVE_INFINITY : t;
+    };
     const entryTime = (e: unknown) =>
       time(
         e !== null && typeof e === "object"
@@ -587,7 +592,7 @@ export function planSupersede(
         error: `${doc.path} has a record or request in the future (${new Date(others).toISOString().replace(/\.\d{3}Z$/, "Z")}); fix that date by hand first`,
       };
     }
-    if (current === undefined && new Date(at).getTime() <= others) {
+    if (current === undefined && new Date(at).getTime() < others) {
       if (early === null || others > early.at) {
         early = { path: doc.path, at: others };
       }
@@ -626,8 +631,9 @@ export function planSupersede(
         edited = out;
         rehashed = true;
       } else if (!clean) {
-        // Left as it is, as before.
-        rehashed = true;
+        // Its hash of the content before cannot be removed (a comment
+        // would go with it): a hand edit, as for an unsafe frontmatter.
+        edited = null;
       } else {
         // A new request goes with it (below).
         requestAdded = true;
@@ -636,9 +642,7 @@ export function planSupersede(
     const sha256 =
       edited !== null && clean ? documentHash(edited, doc.path) : null;
     const text =
-      edited === null ||
-      rehashed ||
-      (open !== undefined && current !== undefined && !clean)
+      edited === null || rehashed
         ? edited
         : addReviewRequest(
             edited,
@@ -671,8 +675,17 @@ export function planSupersede(
     review.push(doc.path);
   }
   if (early !== null) {
+    // One time that clears every entry: the new document's too.
+    const own = newTimes
+      .filter((x) => pastNew(x) && !tooFarAhead(x.t))
+      .reduce<{ t: number } | null>(
+        (a, x) => (a === null || x.t > a.t ? x : a),
+        null,
+      );
+    const latest =
+      own !== null && own.t > early.at ? { path: newPath, at: own.t } : early;
     return {
-      error: `${early.path} has a record at ${new Date(early.at).toISOString().replace(/\.\d{3}Z$/, "Z")}, later than or the same as the time to write (${at}); give a later --at`,
+      error: `${latest.path} has a record or request at ${new Date(latest.at).toISOString().replace(/\.\d{3}Z$/, "Z")}, later than the time to write (${at}) or the same; give a later --at`,
     };
   }
   // The new document takes over a role when anything changes, so the moved
@@ -742,7 +755,13 @@ export function planSupersede(
     // The hashed generated must be its latest record (ADR-064): a later
     // verified would stay the latest, with the hash of the content before.
     if (written !== null && written !== text) {
-      const later = newTimes.find(pastNew)?.v;
+      // The latest one: a later --at past it clears every entry.
+      const later = newTimes
+        .filter(pastNew)
+        .reduce<{ t: number; v: string } | null>(
+          (a, x) => (a === null || x.t > a.t ? x : a),
+          null,
+        )?.v;
       if (later !== undefined && tooFarAhead(new Date(later).getTime())) {
         return {
           error: `${newPath} has a record in the future (${String(later)}); fix that date by hand first`,
@@ -750,7 +769,7 @@ export function planSupersede(
       }
       if (later !== undefined) {
         return {
-          error: `${newPath} has a record at ${String(later)}, later than the time to write (${at}); give a later --at`,
+          error: `${newPath} has a record or request at ${String(later)}, later than the time to write (${at}) or the same; give a later --at`,
         };
       }
     }

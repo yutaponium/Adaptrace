@@ -11,7 +11,7 @@
 
 ### Changed
 
-- `supersede` は、付け替える文書の記録か見直しの依頼と同じか、より前の `--at` を、使い方の誤り（終了コード2、`<文書> has a record at <日時>, later than or the same as the time to write (<日時>); give a later --at`）にするようにした。`--at` を指定しないときは、その1秒後の日時で書く。新しい文書も、同じかより新しい依頼があれば同じ扱いにする。同じ新しい文書についての依頼は、文書の最も新しい項目のときだけ残し、その後に記録か別の依頼があれば新しい依頼を追加する。これまでは、依頼が後の記録より古くなり、`review` が書き換えを手の変更と区別できなかった
+- `supersede` は、付け替える文書の記録か見直しの依頼より前の `--at` を、使い方の誤り（終了コード2、`<文書> has a record or request at <日時>, later than the time to write (<日時>) or the same; give a later --at`）にするようにした。`--at` を指定しないときは、その1秒後の日時で書く。新しい文書も、同じかより新しい依頼があれば同じ扱いにする。同じ新しい文書についての依頼は、文書の最も新しい項目のときだけ残し、その後に記録か別の依頼があれば新しい依頼を追加する。これまでは、依頼が後の記録より古くなり、`review` が書き換えを手の変更と区別できなかった
 - `stamp` は、依存先の文書が存在しない誤り（`dependency-target`）がある文書にも書くようにした。URLやバンドルの外を指す依存先は、今までどおり断る。手の変更を先に記録し、その後に `link --remove` で外せるようにするためである
 - MCPのツールの説明文を短くした（ADR-076）。見直しの記録の手順を案内する `validate`、`stale`、`progress`、`propose_update`、`assess_context` は、今までの文のままにした。`tools/list` のツールの一覧（`JSON.stringify`）は、23のツールで約26,400文字から約24,500文字になった
 - `link`、`settle`、`stamp`、`supersede` のメッセージと `--help` で、`--changed` を勧めるのを、見直しで本文の意味が変わったときだけにした。言い回しだけを修正したときは、先に `adaptrace stamp --verified` で記録してから `settle` を実行するよう案内する。`propose_settle` の `changed` の説明も同じにした

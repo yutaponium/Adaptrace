@@ -130,7 +130,7 @@ generated: { by: <エージェント>/<モデルのID>, at: <手順0で取得し
 1. `adaptrace supersede <古い判断> <新しい判断> --at <手順0で取得した日時> --format json` を実行する。書き込まずに、変更の一覧を返す。以降、`supersede` には毎回同じ `--at` を付ける。表示した差分と、書き込む内容の日時をそろえるためである
    - 終了コード2で、`cannot change the frontmatter of <文書> safely` と出たら、その文書のフロントマターを、利用者に手で修正してもらう。更新案を示してよいが、書くのは承認を得てからにする。修正の後で、もう一度実行する
    - `errors` が `true` なら、`newIssues` のエラーの原因を説明する。そのままでは書き込めない
-   - 終了コード2で、`give a later --at` で終わるメッセージが出たら、新しい判断か付け替える文書に、`--at` より後か同じ日時の記録か依頼がある。`is before <新しい判断>'s`、`is <新しい判断>'s generated.at`、`<文書> has a record at <日時>, later than` のどれかである。メッセージにある日時の1秒後を、以降の `--at` に使う。以降の手順で `--at <手順0で取得した日時>` と書いた箇所も、この日時に置き換える。同じ日時を使うと、同じエラーになる
+   - 終了コード2で、`give a later --at` で終わるメッセージが出たら、新しい判断か付け替える文書に、`--at` より後の記録か依頼がある。`is before <新しい判断>'s`、`is <新しい判断>'s generated.at`、`<文書> has a record or request at <日時>, later than` のどれかである。メッセージにある日時の1秒後を、以降の `--at` に使う。以降の手順で `--at <手順0で取得した日時>` と書いた箇所も、この日時に置き換える。同じ日時を使うと、同じエラーになる
    - `was deleted or moved without a commit` と出たら、コミットしていない文書の削除か移動がある。新しい判断が移動した文書かどうかを判定できない。利用者にコミットしてもらってから、もう一度実行する
    - `then run again (moving its generated would hide it)` と出たら、新しい判断の内容が記録のないまま変わっている。変わった内容を利用者に確認する。承認を得たら、`adaptrace stamp <新しい判断> --by <by> --write` を `--at` なしで実行して記録する。以降の `--at` には、`stamp` が書いた `generated.at` の1秒後を使い、もう一度実行する。以降の手順で `--at <手順0で取得した日時>` と書いた箇所も、この日時に置き換える。`by` は、変更した人が分かればその人、分からなければ利用者の `human:<ID>` にする
    - `is in the future; fix it first`、`has a record in the future`、`has a record or request in the future` のどれかが出たら、新しい判断の日時か、記録か依頼の日時が今より先である。入力の誤りと考えられるので、正しい日時を利用者に確認し、修正の差分を示して承認を得る

@@ -84,7 +84,7 @@
   - 残り：skillの共通の書き方と参考訳、ツールの説明文、`assess_context` の指示、CLIのメッセージで、`review` を案内する。今のskillは、見直しで本文を修正したら `--changed` を付けると案内していて、CLIのメッセージ（意味が変わったときだけ）と食い違っている
   - 済：次の場合も `review` で記録できるようにした。`resource` と `sources` のファイルの見直し（これまでは `propose_update` の `review: true` だけだった）。存在しない依存先と見直しの依頼がある文書で、言い回しだけを修正した場合（これまでは手段がなかった）。ただし、記録にハッシュがない文書は除く
   - 済：記録にハッシュがない文書は、`review` では記録せず、先に `stamp --backfill` か `stamp` を求めるようにした。`stamp` は、依存先の文書が存在しない文書にも書くようにした（メンテナー承認）
-  - 済：`supersede` は、付け替える文書の記録か依頼と同じか、より前の `--at` を断るようにした。`--at` がなければ、その1秒後の日時で書く。同じ新しい文書への依頼は、最も新しい項目のときだけ残し、間に記録があれば新しい依頼を追加する（メンテナー承認）。skill（`adaptrace-supersede`、`adaptrace-minutes`、`adaptrace-weekly`）で、`give a later --at` のときの手順を、新しいメッセージに合わせた
+  - 済：`supersede` は、付け替える文書の記録か依頼より前の `--at` を断るようにした。`--at` がなければ、その1秒後の日時で書く。同じ新しい文書への依頼は、最も新しい項目のときだけ残し、間に記録があれば新しい依頼を追加する（メンテナー承認）。skill（`adaptrace-supersede`、`adaptrace-minutes`、`adaptrace-weekly`）で、`give a later --at` のときの手順を、新しいメッセージに合わせた
 
 - [ ] ADR-078の実装。人が手で変更するのは本文だけにし、フロントマターはCLI、MCPのツール、skillで変更する
   - CLIの `adaptrace set`、仕様、CHANGELOG
