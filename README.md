@@ -242,12 +242,17 @@ adaptrace new tasks/confirm-csv --type Task --title "CSVの出力の仕様を確
 # 判断を置き換える。古い判断を指していた文書を新しい判断に付け替え、見直しの対象を示す（--write で書き込む）
 adaptrace supersede decisions/adr-0001-sendgrid.md decisions/adr-0002-ses.md
 
-# 手で修正した文書に、修正したことを記録する（言い回しだけなら --verified。--write で書き込む）
-adaptrace stamp decisions/adr-0002-ses.md --by human:sato
-
-# 依存関係を変える。依存先を追加した文書に見直しの依頼を書き、見直したらその依頼を済ませる（--write で書き込む）
+# 依存関係を変える。依存先を追加した文書には、見直しの依頼を書く（--write で書き込む）
 adaptrace link tasks/sender.md --add depends_on=/decisions/adr-0002-ses.md --by human:sato
-adaptrace settle tasks/sender.md --by human:sato
+
+# 文書を見直したことを記録し、見直しの依頼を済ませる。見直しで本文の意味を変えたら --meaning-changed（--write で書き込む）
+adaptrace review tasks/sender.md --by human:sato
+
+# フロントマターのキーを変える。依存関係のキーは link で変える（--write で書き込む）
+adaptrace set tasks/sender.md --set state=done --by human:sato
+
+# 見直し以外で、手で本文を修正したことを記録する（--write で書き込む）
+adaptrace stamp decisions/adr-0002-ses.md --by human:sato
 
 # 議事録から、決定事項・タスク・リスクの下書きを作る（--write で新しいファイルだけを作る）
 adaptrace extract meetings/2026-10-01-kickoff.md --llm "claude -p"
@@ -323,6 +328,7 @@ AdaptraceのCLIは、MCPサーバーとしても動きます。MCPは、AIエー
 
 - エージェントは、`impact`、`progress`、`stale` で見直す文書を調べます
 - `assess_context` で依存先の変化を受け取り、`propose_update` で更新案を受け取ります。更新案には、その変更で増える問題と減る問題が付きます
+- 見直した文書は、`propose_review` で記録の案を受け取ります
 - MCPサーバーは、ファイルに書き込みません。変更を適用するのは、人か、エージェント自身の編集の機能です
 
 登録するコマンドは、どのエージェントでも `adaptrace mcp .adaptrace` です。`.adaptrace` は、プロジェクトのルートから見たバンドルの場所です。cloneして使う場合は、`adaptrace` を `bun <cloneした場所>/src/cli.ts` に置き換えます。

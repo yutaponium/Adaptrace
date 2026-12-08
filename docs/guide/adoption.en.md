@@ -337,8 +337,8 @@ If the target repository has a `CLAUDE.md` or `AGENTS.md`, adding instructions f
 
 - Requirements, design decisions, tasks and risks are in `.adaptrace/` (an Adaptrace bundle)
 - When you change a requirement or decision, check the affected documents with `impact` and show draft updates
-- When you change the body, `title`, the dependency keys or `sources`, update `generated`. When you review it and no change is needed, update `verified`. If you change only `state` or `owner`, do not change `generated`
-- If you change anything, set `modified` to the current date and time
+- In an existing document, change only the body by hand. Change frontmatter keys with `adaptrace set`, and dependency keys with `adaptrace link`. Do not write `generated`, `verified` or `modified` by hand
+- Record a review with `adaptrace review`. If the review changed the meaning of the body, add `--meaning-changed`. Record a change to the body that is not a review with `adaptrace stamp`
 ```
 
 Settings for when an agent writes documents directly (instructions, hooks, CI) are in [the guide to having AI agents write documents](agents.en.md).
@@ -356,11 +356,14 @@ After adoption, use Adaptrace in these situations.
 | When you check how far the review for a change request has gone | `progress` | [5. Check that nothing is missed](pmbok.en.md#5-check-that-nothing-is-missed) in the PMBOK guide |
 | Before a regular meeting | `stale`, `board`, `list` | [Regular status checks](project-management.en.md#regular-status-checks) in the project management guide |
 
-When you update a document, update its frontmatter too.
+When you update a document, record the change with a command. Change only the body by hand; do not write the frontmatter by hand (ADR-078). Run without `--write`, each command only shows the change.
 
-- If you changed the content, set `generated` to the current date and time. Documents that depend on it become review targets. The content is the body, `title`, the dependency keys and `sources`. If you changed only `state` or `owner`, do not change `generated` (ADR-063)
-- If you changed anything, content or not, set `modified` to the current date and time
-- If you reviewed it and no change was needed, leave `generated` as it is and set `verified: { by, at }` to the current date and time. Documents that depend on it do not become review targets
+- When the content changes, `generated` becomes the current date and time. Documents that depend on it become review targets. The content is the body, `title`, the dependency keys and `sources` (ADR-063)
+- If a review changed the meaning of the body, record it with `adaptrace review <document> --meaning-changed --by human:sato --write`. Record a change to the body that is not a review with `adaptrace stamp <document> --by human:sato --write`. Both write `generated`
+- If you reviewed it and no change was needed, record it with `adaptrace review <document> --by human:sato --write`. It leaves `generated` as it is and writes `verified`. The same goes for a fix to the wording only. Documents that depend on it do not become review targets. The same write settles its review requests (`review_requested`) (ADR-077)
+- When you record the review of a document older than a dependency, name the dependency you reviewed it against with `--ack <dependency>`. Without it, `review` refuses
+- Change keys such as `state` and `owner` with `adaptrace set <document> --set state=done --by human:sato --write`. A change to only `state` or `owner` does not change `generated`. A change to `title` or `sources` writes `generated`. Change dependency keys with `adaptrace link`
+- Every one of these commands sets `modified` to the current date and time
 
 ## Common pitfalls
 

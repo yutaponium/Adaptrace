@@ -2,6 +2,7 @@
 
 ## 2026-12-08
 
+* **Update**: READMEとガイド、仕様の手順を、`review` と `set` に合わせた（[ADR-077](/decisions/adr-077-review-command.md)、[ADR-078](/decisions/adr-078-frontmatter-by-tools.md)）
 * **Update**: skillの手順とプラグインのhookを、`review` と `set` に合わせた（[ADR-077](/decisions/adr-077-review-command.md)、[ADR-078](/decisions/adr-078-frontmatter-by-tools.md)）
 * **Update**: MCPのツールの説明文と、`link`、`supersede` のメッセージで、見直しの記録に `review` と `propose_review` を案内するようにした（[ADR-077](/decisions/adr-077-review-command.md)）
 * **Update**: [ADR-078](/decisions/adr-078-frontmatter-by-tools.md)に従い、フロントマターを変える `adaptrace set` を追加し、`validate` の `stale-generated` の案内を、変わった部分（フロントマターか本文か）で分けた

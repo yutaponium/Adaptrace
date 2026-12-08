@@ -136,8 +136,9 @@ adaptrace estimate requirements/mfa.md --request change-requests/cr-001-sms.md -
 
 ### 3. 受け入れたら、要件を更新する
 
-変更要求を `state: accepted` にします。
-次に、要件の `derived_from` に変更要求を追加します。その後、`adaptrace stamp <文書> --by human:sato --write` で `generated` を今の日時にします。Adaptraceのコマンドは、記録に内容のハッシュ（`sha256`）を書きます。ハッシュは、内容から計算する短い値です。記録にハッシュがある文書の `generated` を手で書き換えると、古いハッシュが残り、`validate` が警告し続けます。
+`adaptrace set change-requests/cr-001-sms.md --set state=accepted --by human:sato --write` で、変更要求を `state: accepted` にします。既存の文書のフロントマターは、手で書かずにコマンドで変えます。
+次に、要件の `derived_from` に変更要求を追加します。`adaptrace link requirements/mfa.md --add derived_from=/change-requests/cr-001-sms.md --by human:sato --write` で追加します。`link` は、変更要求についての見直しの依頼（`review_requested`）も書きます。
+要件の本文を更新したら、`adaptrace review requirements/mfa.md --because /change-requests/cr-001-sms.md --meaning-changed --by human:sato --write` で記録します。依頼を済ませ、`generated` を今の日時にします。Adaptraceのコマンドは、記録に内容のハッシュ（`sha256`）を書きます。ハッシュは、内容から計算する短い値です。記録にハッシュがある文書の `generated` を手で書き換えると、古いハッシュが残り、`validate` が警告し続けます。
 
 ```yaml
 generated: { by: human:sato, at: 2026-10-29T10:00:00+09:00 }
@@ -161,8 +162,8 @@ Direct (3)
 5 documents to review
 ```
 
-1つずつ開いて、修正が必要なら修正し、`adaptrace stamp <文書> --by human:<名前> --write` で `generated` を更新します。
-**見直した結果、変更が要らなかった場合は、`--verified` を付けて実行します。`generated` は変えずに、`verified` に今の日時を記録します。**
+1つずつ開いて、修正が必要なら本文を修正し、`adaptrace review <文書> --meaning-changed --ack <依存先> --by human:<名前> --write` で記録します。`generated` が今の日時になります。`--ack` には、照らして見直した依存先を指定します。この例では `requirements/mfa.md` です。依存先より古い文書の記録では、`--ack` がないと断られます。
+**見直した結果、変更が要らなかった場合は、`--meaning-changed` を付けずに実行します。`generated` は変えずに、`verified` に今の日時を記録します。** 言い回しだけを修正した場合も同じです。
 記録しないと、いつまでも `needs review` のまま残ります。
 `verified` で記録すると、その文書に依存する文書は見直しの対象になりません。内容が変わっていないからです。
 
@@ -195,7 +196,7 @@ decisions/auth-provider.md  depends_on  updated 2026-10-05T10:00:00+09:00 (gener
 ```
 
 - LLMが読むのは、次の2つです。1つは、その文書を最後にコミットしてから要件のどこが変わったかを示す差分です。もう1つは、その文書の全文です。`--llm` を付けなければ、差分だけを表示します。差分は、人が見直すときの材料にもなります
-- **ファイルには書きません。** 判定を読み、案が妥当なら適用します。`--format json` の `proposal.diff` は、`patch -p1 -d .adaptrace` で適用できます
+- **ファイルには書きません。** 判定を読み、案が妥当なら適用します。`--format json` の `proposal.diff` は、`patch -p1 -d .adaptrace` で適用できます。案を使わずに本文を自分で修正したときは、4と同じく `adaptrace review` で記録します
 - `none` の案は、`verified` を追加して「見直した」記録を残すものです。本文と `generated` は変えません。`minor` の案は、言い回しの修正なので、本文を変えて `verified` を追加し、`generated` は変えません（ADR-063）。`major` の案は、本文を変えて `generated` を更新します。上の例は、受け入れ基準を1行追加するので `major` です。どの案も、`modified` を今の日時にします。理由の中に、確認すべき点が書かれていることがあります。上の例では、IdP-XがSMSに対応しているかどうかです。理由を読んでから適用してください
 - 対象は、直接の依存元だけです。受け入れ基準を更新したら、次は `adaptrace assess acceptance/mfa.md` でE2Eテストのタスクを確認します
 - 案の `generated.by`、`verified.by`、`modified.by` は、既定で `adaptrace/<バージョン>` です。`--by claude-code/1.0` のように判定したツールを書いておくと、区別できます
@@ -260,7 +261,7 @@ risks/idp-lockin.md  updated 2026-10-05T11:00:00+09:00 (generated.at)
   past stale_after (2026-10-26T00:00:00+09:00)
 ```
 
-見直したら、`stale_after` を次の見直し日にします。内容を変えたら `adaptrace stamp` で `generated` を更新します。変えなかったら `--verified` を付けて実行し、`verified` に見直した人と日時を記録します。
+見直したら、`adaptrace set <文書> --set stale_after=<次の見直し日> --by human:<名前> --write` で、`stale_after` を次の見直し日にします。見直しは `adaptrace review <文書> --by human:<名前> --write` で記録します。`generated` は変えずに、`verified` に見直した人と日時を記録します。本文の意味を変えたら、`--meaning-changed` を付けます。`generated` を更新します。
 
 リスクを `depends_on` で判断につないでおけば、判断が変わったときにも `stale` に表示されます。
 
@@ -287,7 +288,7 @@ adaptrace supersede decisions/auth-provider.md decisions/auth-provider-y.md
 
 最初は変更の一覧を表示するだけです。内容を確認してから、`--write` を付けて書き込みます。
 
-付け替えた文書は、古いDecisionを前提に書かれています。内容を見直し、新しいDecisionに合わせて修正します。要らなくなった作業（たとえば、IdP-Xの契約の手続き）は、`status: deprecated` にして中止します。
+付け替えた文書は、古いDecisionを前提に書かれています。内容を見直し、新しいDecisionに合わせて修正します。見直したら、`adaptrace review <文書> --by human:<名前> --write` で記録し、見直しの依頼を済ませます。本文の意味を変えたときは、`--meaning-changed` を付けます。要らなくなった作業（たとえば、IdP-Xの契約の手続き）は、`adaptrace set <文書> --set status=deprecated --by human:<名前> --write` で `status: deprecated` にして中止します。
 
 判断の一部を変えるだけなら、置き換えずに、古いDecisionを更新して、本文に経緯を書いてください。
 
@@ -393,7 +394,7 @@ adaptrace extract meetings/2026-10-01-kickoff.md --llm "claude -p"           # �
 adaptrace extract meetings/2026-10-01-kickoff.md --llm "claude -p" --write   # 新しいファイルを作る
 ```
 
-- 下書きは、すべて `status: draft` で、`derived_from` で議事録を指します。内容を確認したら、`status` を削除するか `stable` にします
+- 下書きは、すべて `status: draft` で、`derived_from` で議事録を指します。内容を確認したら、`adaptrace set <文書> --unset status --by human:<名前> --write` で `status` を削除するか、`--set status=stable` で `stable` にします
 - 既存の文書の一覧もLLMに渡します。そのため、すでにある要件や判断は作り直さず、`depends_on` や `satisfies` でつなぎます
 - `--write` を付けても、既存のファイルは変更しません。新しいファイルを作るだけです
 - 担当者や期日が議事録に書いてあれば、`owner` や `due` に入ります
@@ -452,7 +453,7 @@ v2.0.0からは、Claude CodeでAdaptraceのプラグインを使うと、MCPサ
 
 1. `impact`、`stale`、`board` で状況を調べる
 2. `assess_context` で、変わった文書の差分と、依存元の全文を受け取って判定する
-3. `propose_document` と `propose_update` で更新案を作る
+3. `propose_document` と `propose_update` で更新案を作る。見直した文書は、`propose_review` で記録の案を作る
 
 更新案には、差分と、その変更で増える・減る `validate` の問題が付きます。
 **MCPサーバーはファイルに書きません。** 適用するかどうかは、人が決めます。
@@ -467,7 +468,7 @@ v2.0.0からは、Claude CodeでAdaptraceのプラグインを使うと、MCPサ
 - 要件や判断の変更もPRにすると、差分が残ります。誰がいつ合意したかを、gitの履歴でたどれます
 - 最終更新は、フロントマターの `generated.at` だけで決まります。gitのコミットの日時は使わないので、いつコミットしたか、どこで実行したかで結果は変わりません
 - CIで `adaptrace validate` を実行すると、壊れた依存先や循環を、PRの段階で止められます。CIは、変更のたびに検査を自動で実行する仕組みです。エラーがあれば終了コードが1になり、警告だけなら0です
-- 内容（本文、`title`、依存関係のキー、`sources`）を変えたのに、`generated` も `verified` も更新し忘れると、`validate` が警告します。Adaptraceのコマンドは、記録に内容のハッシュ（`sha256`）を書きます。ハッシュは、内容から計算する短い値で、内容が少しでも変わると値が変わります。この検査は、記録のハッシュと今の内容を比べます。文書を手で修正したときは、`adaptrace stamp <文書> --by human:<名前> --write` で記録してください。言い回しの修正だけなら、`--verified` も付けます。`--write` を付けなければ、変更の内容を示すだけです
+- 内容（本文、`title`、依存関係のキー、`sources`）を変えたのに、`generated` も `verified` も更新し忘れると、`validate` が警告します。Adaptraceのコマンドは、記録に内容のハッシュ（`sha256`）を書きます。ハッシュは、内容から計算する短い値で、内容が少しでも変わると値が変わります。この検査は、記録のハッシュと今の内容を比べます。文書を見直して本文を手で修正したときは、`adaptrace review <文書> --by human:<名前> --write` で記録してください。意味を変えたときは、`--meaning-changed` も付けます。見直しでない修正は、`adaptrace stamp <文書> --by human:<名前> --write` で記録します。`--write` を付けなければ、変更の内容を示すだけです
 - ハッシュのない記録は、gitの履歴で調べます。その場合、CIでは履歴をすべて取得する設定にしてください（GitHub Actionsなら `actions/checkout` の `fetch-depth: 0`）。既存のバンドルは、`adaptrace stamp --backfill --write` でハッシュを追加できます
 
 ## つまずきやすい点

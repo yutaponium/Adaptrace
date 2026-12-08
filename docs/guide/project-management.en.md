@@ -138,8 +138,9 @@ adaptrace estimate requirements/mfa.md --request change-requests/cr-001-sms.md -
 
 ### 3. After accepting, update the requirement
 
-Set the change request to `state: accepted`.
-Then add the change request to the requirement's `derived_from`, and set `generated` to the current date and time with `adaptrace stamp <document> --by human:sato --write`. Adaptrace commands write a hash of the content (`sha256`) in a record. A hash is a short value computed from the content. If a record of the document has a hash, editing `generated` by hand keeps the old hash, and `validate` keeps warning.
+Set the change request to `state: accepted` with `adaptrace set change-requests/cr-001-sms.md --set state=accepted --by human:sato --write`. Change the frontmatter of an existing document with commands, not by hand.
+Then add the change request to the requirement's `derived_from` with `adaptrace link requirements/mfa.md --add derived_from=/change-requests/cr-001-sms.md --by human:sato --write`. `link` also writes a review request (`review_requested`) about the change request.
+After you update the body of the requirement, record it with `adaptrace review requirements/mfa.md --because /change-requests/cr-001-sms.md --meaning-changed --by human:sato --write`. It settles the request and sets `generated` to the current date and time. Adaptrace commands write a hash of the content (`sha256`) in a record. A hash is a short value computed from the content. If a record of the document has a hash, editing `generated` by hand keeps the old hash, and `validate` keeps warning.
 
 ```yaml
 generated: { by: human:sato, at: 2026-10-29T10:00:00+09:00 }
@@ -163,8 +164,8 @@ Direct (3)
 5 documents to review
 ```
 
-Open each one. If it needs a change, change it and update `generated` with `adaptrace stamp <document> --by human:<name> --write`.
-**If the review finds that no change is needed, run it with `--verified`. It leaves `generated` as it is and records the current date and time in `verified`.**
+Open each one. If it needs a change, change the body and record it with `adaptrace review <document> --meaning-changed --ack <dependency> --by human:<name> --write`. `generated` becomes the current date and time. In `--ack`, name the dependency you reviewed the document against; in this example, `requirements/mfa.md`. For a document older than its dependency, the record is refused without `--ack`.
+**If the review finds that no change is needed, run it without `--meaning-changed`. It leaves `generated` as it is and records the current date and time in `verified`.** The same goes when you only fixed the wording.
 Without this record, the document stays `needs review` forever.
 When you record the review with `verified`, the documents that depend on it are not marked for review, because its content has not changed.
 
@@ -197,7 +198,7 @@ decisions/auth-provider.md  depends_on  updated 2026-10-05T10:00:00+09:00 (gener
 ```
 
 - The LLM reads two things. One is a diff of what changed in the requirement since the document was last committed. The other is the full text of the document. Without `--llm`, only the diff is shown. The diff is also useful material when a person does the review
-- **It writes no files.** Read the judgment, and apply the draft if it makes sense. The `proposal.diff` in `--format json` can be applied with `patch -p1 -d .adaptrace`
+- **It writes no files.** Read the judgment, and apply the draft if it makes sense. The `proposal.diff` in `--format json` can be applied with `patch -p1 -d .adaptrace`. If you edit the body yourself instead of using the draft, record it with `adaptrace review` as in step 4
 - A `none` draft adds `verified` to record that the document was reviewed. It does not change the body or `generated`. A `minor` draft is a wording fix, so it changes the body, adds `verified` and does not change `generated` (ADR-063). A `major` draft changes the body and updates `generated`. The example above adds one line to the acceptance criteria, so it is `major`. Every draft sets `modified` to the current date and time. The reason may mention points to check. In the example above, it is whether IdP-X supports SMS. Read the reason before you apply the draft
 - Only direct dependents are covered. After you update the acceptance criteria, run `adaptrace assess acceptance/mfa.md` next to check the E2E test task
 - The draft's `generated.by`, `verified.by` and `modified.by` are `adaptrace/<version>` by default. If you name the tool that made the judgment, as in `--by claude-code/1.0`, you can tell them apart
@@ -262,7 +263,7 @@ risks/idp-lockin.md  updated 2026-10-05T11:00:00+09:00 (generated.at)
   past stale_after (2026-10-26T00:00:00+09:00)
 ```
 
-After the review, set `stale_after` to the next review date. If you changed the content, update `generated` with `adaptrace stamp`. If not, run it with `--verified` to record who reviewed it and when in `verified`.
+After the review, set `stale_after` to the next review date with `adaptrace set <document> --set stale_after=<next review date> --by human:<name> --write`. Record the review with `adaptrace review <document> --by human:<name> --write`. It leaves `generated` as it is and records who reviewed it and when in `verified`. If you changed the meaning of the body, add `--meaning-changed`; then it updates `generated`.
 
 If the risk is linked to a decision with `depends_on`, it also appears in `stale` when the decision changes.
 
@@ -289,7 +290,7 @@ adaptrace supersede decisions/auth-provider.md decisions/auth-provider-y.md
 
 At first it only shows the changes. Check them, then run it again with `--write` to write them.
 
-The moved documents were written for the old Decision. Review their content and update it for the new Decision. Mark work that is no longer needed (the contract with IdP-X, for example) as `status: deprecated` to stop it.
+The moved documents were written for the old Decision. Review their content and update it for the new Decision. After the review, record it with `adaptrace review <document> --by human:<name> --write`, which settles the review request. If you changed the meaning of the body, add `--meaning-changed`. Mark work that is no longer needed (the contract with IdP-X, for example) as `status: deprecated` with `adaptrace set <document> --set status=deprecated --by human:<name> --write` to stop it.
 
 If only part of a decision changes, do not replace it. Update the old Decision and write the history in its body.
 
@@ -395,7 +396,7 @@ adaptrace extract meetings/2026-10-01-kickoff.md --llm "claude -p"           # o
 adaptrace extract meetings/2026-10-01-kickoff.md --llm "claude -p" --write   # creates new files
 ```
 
-- Every draft has `status: draft` and points to the minutes with `derived_from`. After checking the content, remove `status` or set it to `stable`
+- Every draft has `status: draft` and points to the minutes with `derived_from`. After checking the content, remove `status` with `adaptrace set <document> --unset status --by human:<name> --write`, or set it to `stable` with `--set status=stable`
 - The list of existing documents is also passed to the LLM. So it does not recreate existing requirements or decisions, and links to them with `depends_on` or `satisfies` instead
 - Even with `--write`, it does not change existing files. It only creates new ones
 - If the minutes name a person in charge or a due date, they go into `owner` or `due`
@@ -454,7 +455,7 @@ The agent works in this order.
 
 1. It checks the situation with `impact`, `stale` and `board`
 2. With `assess_context`, it gets the diff of the changed document and the full text of each dependent, and makes a judgment
-3. It creates draft updates with `propose_document` and `propose_update`
+3. It creates draft updates with `propose_document` and `propose_update`, and drafts the record of each review with `propose_review`
 
 Each draft update comes with the diff and the `validate` problems the change would add or remove.
 **The MCP server writes no files.** A person decides whether to apply the changes.
@@ -469,7 +470,7 @@ A bundle is just Markdown. So you can keep it in the same repository as the code
 - If changes to requirements and decisions also go through PRs, the diffs are kept. You can trace who agreed to what, and when, in the git history
 - The last update is decided only by `generated.at` in the frontmatter. Git commit dates are not used, so the results do not depend on when you committed or where you run the command
 - If CI runs `adaptrace validate`, broken targets and cycles are stopped at the PR stage. CI is a system that runs checks automatically on every change. The exit code is 1 if there are errors, and 0 if there are only warnings
-- If you change the content (the body, `title`, a dependency key, `sources`) but update neither `generated` nor `verified`, `validate` gives a warning. Adaptrace's commands write a hash of the content (`sha256`) in the record. A hash is a short value computed from the content, which changes if the content changes even a little. This check compares the record's hash with the content now. When you edit a document by hand, record it with `adaptrace stamp <document> --by human:<name> --write`. Add `--verified` too if you only fixed the wording. Without `--write`, it only shows the change
+- If you change the content (the body, `title`, a dependency key, `sources`) but update neither `generated` nor `verified`, `validate` gives a warning. Adaptrace's commands write a hash of the content (`sha256`) in the record. A hash is a short value computed from the content, which changes if the content changes even a little. This check compares the record's hash with the content now. When you review a document and edit its body by hand, record it with `adaptrace review <document> --by human:<name> --write`. Add `--meaning-changed` too if you changed the meaning. Record an edit that is not a review with `adaptrace stamp <document> --by human:<name> --write`. Without `--write`, it only shows the change
 - A record without a hash is checked with the git history. Then, in CI, configure it to fetch the full history (for GitHub Actions, `fetch-depth: 0` in `actions/checkout`). For an existing bundle, `adaptrace stamp --backfill --write` adds the hashes
 
 ## Common pitfalls

@@ -335,8 +335,8 @@ MCPサーバーは、ファイルに書き込みません。エージェント�
 
 - 要件、設計の判断、タスク、リスクは `.adaptrace/` にある（Adaptraceのバンドル）
 - 要件や判断を変更したら、`impact` で影響を受ける文書を確認し、更新案を示す
-- 本文、`title`、依存関係のキー、`sources` を変更したら `generated` を、見直して変更が要らなかったら `verified` を更新する。`state` や `owner` だけの変更では `generated` を変えない
-- 何かを変更したら、`modified` を今の日時にする
+- 既存の文書で手で変えるのは、本文だけにする。フロントマターのキーは `adaptrace set`、依存関係のキーは `adaptrace link` で変える。`generated`、`verified`、`modified` は手で書かない
+- 見直した文書は `adaptrace review` で記録する。見直しで本文の意味を変えたら、`--meaning-changed` を付ける。見直しでない本文の変更は、`adaptrace stamp` で記録する
 ```
 
 エージェントが文書を直接書いた場合に備える設定（指示の文例、hook、CI）は、[AIエージェントに文書を作らせるガイド](agents.md) にあります。
@@ -354,11 +354,14 @@ MCPサーバーは、ファイルに書き込みません。エージェント�
 | 変更要求の見直しの状況を確認するとき | `progress` | [もれがないことを確認する](pmbok.md#5-もれがないことを確認する) |
 | 定例の会議の前 | `stale`、`board`、`list` | [定例の点検](project-management.md#定例の点検) |
 
-文書を更新したときは、フロントマターも更新します。
+文書を更新したときは、変更をコマンドで記録します。手で変えるのは本文だけです。フロントマターは手で書きません（ADR-078）。どのコマンドも、`--write` を付けずに実行すると差分を示すだけです。
 
-- 内容を変えたら、`generated` を今の日時にします。その文書に依存する文書が、見直しの対象になります。内容とは、本文、`title`、依存関係のキー、`sources` です。`state` や `owner` だけを変えたときは、`generated` を変えません（ADR-063）
-- 何かを変えたら、内容かどうかにかかわらず、`modified` を今の日時にします
-- 見直して、変更が要らなかったら、`generated` は変えずに、`verified: { by, at }` を今の日時にします。依存する文書は、見直しの対象になりません
+- 内容を変えたら、`generated` が今の日時になります。その文書に依存する文書が、見直しの対象になります。内容とは、本文、`title`、依存関係のキー、`sources` です（ADR-063）
+- 見直して本文の意味を変えたら、`adaptrace review <文書> --meaning-changed --by human:sato --write` で記録します。見直しでない本文の変更は、`adaptrace stamp <文書> --by human:sato --write` で記録します。どちらも `generated` を書きます
+- 見直して、変更が要らなかったら、`adaptrace review <文書> --by human:sato --write` で記録します。`generated` は変えずに、`verified` を書きます。言い回しだけを修正したときも同じです。依存する文書は、見直しの対象になりません。見直しの依頼（`review_requested`）も、同じ書き込みで済ませます（ADR-077）
+- 依存先より古い文書の見直しを記録するときは、照らして見直した依存先を `--ack <依存先>` で示します。ないと、`review` が断ります
+- `state` や `owner` などのキーは、`adaptrace set <文書> --set state=done --by human:sato --write` で変えます。`state` や `owner` だけを変えたときは、`generated` を変えません。`title` と `sources` を変えたときは、`generated` を書きます。依存関係のキーは `adaptrace link` で変えます
+- どのコマンドも、`modified` を今の日時にします
 
 ## つまずきやすい点
 
