@@ -244,11 +244,12 @@ gitのコミットの日時は使いません。コミットするまで決ま�
 | `migrate-dates` | ないときだけ書く | ないとき、または書く `generated` より古いときに書く | ないときだけ書く |
 | `stamp` | 変えない | 進める | 進める。`--verified` では変えず、`verified` を追加する |
 | `stamp --backfill` | 変えない | 進める | 変えない。最新の記録に `sha256` を追加する |
+| `set` | 変えない | 進める | `title` か `sources` が変わったときだけ進める |
 | `link` | 変えない | 進める | 変えない。見直しの依頼か `verified` を追加する。`status: draft` の文書では進める |
 | `settle` | 変えない | 進める | 変えない。`verified` を追加する。`--changed` では進める |
 | `review` | 変えない | 進める | 変えない。`verified` を追加する。`--meaning-changed` では進める |
 
-`by` は、`--by` やMCPの `by` で渡したactorです。既定は `adaptrace/<バージョン>` です。`stamp` に文書を指定するとき、`link`、`settle`、`review` では、`--by` が必須です。`migrate-dates` だけは例外で、`process:git` か、文書に書かれた `generated`、`verified`、`review_requested` の `by` を使います（下の「日時の移行」）。
+`by` は、`--by` やMCPの `by` で渡したactorです。既定は `adaptrace/<バージョン>` です。`stamp` に文書を指定するとき、`set`、`link`、`settle`、`review` では、`--by` が必須です。`migrate-dates` だけは例外で、`process:git` か、文書に書かれた `generated`、`verified`、`review_requested` の `by` を使います（下の「日時の移行」）。
 
 ### 更新漏れの検出
 
@@ -259,7 +260,7 @@ gitのコミットの日時は使いません。コミットするまで決ま�
 - 最新の記録とは、`generated` と `verified` の項目のうち、`at` が最も新しいものです。同じ日時の項目が複数あれば、どれかと一致すればよいとします。ただし、その中にハッシュを読めない項目があれば、一致しないときはgitで調べます
 - 今の内容のハッシュが、最新の記録の `sha256` と同じなら、警告しません
 - 違っても、`review_requested` にハッシュが同じ項目があれば、警告しません。Adaptraceが書き換えた後に、だれも内容を変えていないためです。依頼は、日時ではなく値の一致で使います
-- どちらとも違えば、`stale-generated` を示します。警告には、変わった側（`frontmatter` か `body`）を示します。最新の記録と依頼のうち、変わった側が最も少ないものと比べます
+- どちらとも違えば、`stale-generated` を示します。警告には、変わった側（`frontmatter` か `body`）を示します。最新の記録と依頼のうち、変わった側が最も少ないものと比べます。案内も変わった側で分けます。最新の記録にハッシュがなく、gitで調べた文書では、`stamp` で記録するよう示します。`review` と、`set` で内容のキーを変える操作は、記録のハッシュがないと使えないためです。ハッシュのある文書で、フロントマターなら、変更を元に戻して `set`、`link`、`supersede` のどれかで変えるか、`stamp` で記録するよう示します。本文なら、`review` か `stamp` で記録するよう示します（[ADR-078](../../.adaptrace/decisions/adr-078-frontmatter-by-tools.md)）
 - ハッシュを読めない依頼の項目（`sha256` がない、または知らない方式）があり、どちらとも違うときは、gitで調べます。ハッシュを記録する前の `supersede` の書き換えかもしれないためです
 - 見直した人が依頼の項目を削除したのに、`verified` も `generated` も書かなければ、依頼のハッシュが使えなくなり、警告します
 - `generated` や `verified` を手で書き換えるときは、`adaptrace stamp` を使ってください。`at` だけを書き換えると、古い `sha256` が残るので、警告は消えません。手で書くときは、その項目の `sha256` を削除します。削除した記録は、移行の期間はgitで調べます
@@ -311,7 +312,7 @@ generated: { by: human:alice, at: 2026-12-01T10:00:00+09:00, sha256: { frontmatt
 - `v1` の本文側
   - 先頭のBOMを除き、改行をLFにそろえます。本文の先頭の空行と、末尾の空白と空行を除きます。UTF-8でハッシュを取ります
   - 行末の空白は除きません。Markdownでは、行末の2つの空白が改行の意味を持つためです。Unicodeの正規化もしません
-- `generated` か `verified` を書く機能は、`sha256` も書きます。`new`、`extract --write`、`meeting --write`、`sync`、`supersede`、`stamp`、`link`、`settle`、`review`、MCPの `propose_document` と `propose_update`、`assess` の更新案です。`link` は、見直しの依頼にも書きます。`migrate-dates` は書きません（上の「日時の移行」）
+- `generated` か `verified` を書く機能は、`sha256` も書きます。`new`、`extract --write`、`meeting --write`、`sync`、`supersede`、`stamp`、`set`、`link`、`settle`、`review`、MCPの `propose_document` と `propose_update`、`assess` の更新案です。`link` は、見直しの依頼にも書きます。`migrate-dates` は書きません（上の「日時の移行」）
 - `supersede` は、新しい文書の `generated` に `sha256` を書くとき、それより新しい記録（`verified` など）か、同じかより新しい見直しの依頼があれば、使い方の誤りにします。その項目が最新のまま残り、書き換える前の内容のハッシュと比べることになるためです。より後の `--at` を指定してください。`--at` を指定しないときは、記録の日時か、依頼の1秒後の日時で書きます
 - `supersede` は、依頼の項目に、書き換えた後の内容の `sha256` を書きます。書き換える前の内容が最新の記録と違うとき（記録のない変更があるとき）は、その変更を隠さないよう、`sha256` を書きません。同じ新しい文書についての依頼が、文書の最も新しい項目として残っていれば、その項目の `sha256` を書き換えた後の値にします。これも、書き換える前の内容が最新の記録か依頼のハッシュと同じときだけです。書き換える前の内容が違うとき（記録のない変更があるとき）は、その項目の `sha256` を削除します。削除するとコメントも消えるときは、その文書を安全に変更できない文書として扱います。書き換える前の内容のハッシュが残ると、`review` が書き換えを手の変更とみなすためです
 
@@ -347,11 +348,33 @@ adaptrace stamp --backfill [bundle]                                   # 移行�
 
 `verified` を書くと、文書は記録の日時まで見直したことになります。`stale` の `older-than-dependency` は、記録の日時より前に変わった依存先について、すべて消えます。そのため、`verified` を書くコマンドは、文書が依存先より古いときは断ります（[ADR-072](../../.adaptrace/decisions/adr-072-link-and-settle.md)）。
 
-- 対象は、`stamp --verified`、`link`（`--reviewed` と、依存関係を外すだけのとき）、`settle`（`--changed` のときも含む）、`review`（`--meaning-changed` のときも含む）、MCPの `propose_update`（`review: true` と、見直しの依頼を削除する変更）です。`assess` は、`none` と `minor` の判定で `verified` を書く更新案を作らず、その理由を示します
+- 対象は、`stamp --verified`、`link`（`--reviewed` と、依存関係を外すだけのとき）、`settle`（`--changed` のときも含む）、`review`（`--meaning-changed` のときも含む）、`set`（内容のキーを変えるとき）、MCPの `propose_update`（`review: true` と、見直しの依頼を削除する変更）です。`assess` は、`none` と `minor` の判定で `verified` を書く更新案を作らず、その理由を示します
 - その操作が扱う依存先は除きます。`link` では追加した依存先と外した依存先です。ただし、`stale` がたどるキー（`depends_on`、`derived_from`、`satisfies`）に残る依存先は除きません。MCPの `propose_update` では、その変更で外す依存先も除きます。`assess` では、判定した依存先です。また、どのコマンドでも、見直しの依頼の項目に `because` として書かれた文書は除きます。削除する依頼も、残す依頼も含みます。残す依頼は `stale` に示され続け、削除する依頼はその操作で見直したためです
 - 利用者がほかの依存先の変更も確認したときは、`--ack <依存先>` で明示します。MCPでは `ack` です。MCPの `propose_update` は、どの依存先について見直したかを知らないので、`assess_context` の依存先など、見直した依存先も `ack` に渡します。複数あれば、それぞれ指定します。依存先は、バンドルのルートからのパスです。文書でない値は、使い方の誤りです。確認を行わない操作に指定するのも、使い方の誤りです
 - 日時のない文書は、日時のあるすべての依存先より古いとみなします
 - 断るときは、確認していない依存先を示します
+
+### フロントマターの変更（`adaptrace set <文書>`）
+
+既存の文書で、フロントマターのキーを変えます。依存関係のキーと記録のキーは除きます（[ADR-078](../../.adaptrace/decisions/adr-078-frontmatter-by-tools.md)）。人が手で変えるのは本文だけにし、フロントマターはこのコマンドなどで変えます。変更の記録は、このコマンドが書きます。
+
+```bash
+adaptrace set tasks/sender.md --set state=done --set owner=kato --by human:sato  # 内容以外：modified だけ
+adaptrace set tasks/sender.md --set "title=送信機能の構築" --by human:sato       # 内容（title）：generated
+adaptrace set tasks/sender.md --unset due --by human:sato                        # キーの削除
+```
+
+- `--set key=value` でキーに値を書き、`--unset key` でキーを削除します。どちらも繰り返し指定できます。値の読み方は `new` の `--set` と同じです。同じキーを2回以上指定するとリストになり、`tags` と `participants` は1つでもリストです。`sources=<値>` は、値を題とする出典のリストになり、今の `sources` を置き換えます。同じ題の出典が今あれば、その項目（`resource`、`sha256`、`url` など）をそのまま残します。題のない出典は名前で指定できないので、元の位置に残します。`resource` や `url` を持つ出典を新しく加えることはできません。手で加えた場合は、`stamp` で記録します。`key=null` は、値がないことを記録します。ほかの値と一緒には使えません
+- 依存関係のキー（`depends_on`、`derived_from`、`satisfies`、`blocks`、`changes`）は、使い方の誤りです。`link` で変えます。`supersedes` は `supersede` で変えます。記録のキー（`created`、`generated`、`verified`、`modified`、`timestamp`、`review_requested`、`resource_sha256`）も、使い方の誤りです。`type` は変えられますが、削除できません。`title` と `type` には、値を1つだけ渡します
+- 内容のキー（`title`、`sources`）が変わったときは、`generated` を書きます。今の内容の `sha256` を持ちます。`generated` にあるほかの項目は残し、古い `timestamp` は削除します。ほかのキーだけが変わったときは、`modified` だけを書きます（[ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)）。どちらも `modified` を書きます
+- 今の値が数値か真偽値のキーでは、渡した値をその型として読める限り、その型で書きます（`priority: 2` に `3` を渡すと数値の `3`）。
+- 今と同じ値を渡したキーは、変更として扱わず、書き直しません。数値を文字列で渡した場合も同じです。手で変えた `title` などを、最新の記録の値に戻す変更は、`modified` だけを書きます。記録より後の見直しの依頼に書かれた値に戻す場合も同じです。フロントマターが記録と同じに戻るためです。本文も手で変えている場合は、その後で本文を記録します
+- `resource` を削除するか、別のファイルに変えると、`resource_sha256` も削除します。前に見直したファイルのハッシュだからです
+- 内容が、最新の記録の後に記録なしに変わっている文書で、内容のキーを変えることは、使い方の誤りです。上の、記録の値に戻す変更は除きます。`generated` が、記録のない変更もあわせて記録してしまうためです。先に記録してください。本文の変更は `review` か `stamp` で、フロントマターの変更は `stamp` で記録するか、元に戻します。最新の記録か依頼に読めるハッシュがない文書と、`validate` のエラーがある文書でも、内容のキーの変更は使い方の誤りです。記録のない変更は、ハッシュでしか確認できないためです。`stamp --backfill` か `stamp` でハッシュを書くか、エラーを修正してください。内容以外のキーは変えられます
+- 新しいキーは、`modified` の上に書きます。`modified` がなければ `generated` の上です。フロントマターのコメントが消える変更と、引用符で囲んだキーのように安全に書き換えられない変更は、使い方の誤りです。値が今と同じで、何も変わらない変更も、使い方の誤りです。持っていないキーの `--unset` も同じです
+- 内容のキーを変えると `generated` が進み、文書が依存先より新しくなります。そのため、文書より後に変わった依存先があれば、使い方の誤りにします。その変更が見直されないまま、`stale` に出なくなるためです。依存先に照らして文書を見直したら、`--ack <依存先>` で示します（[ADR-072](../../.adaptrace/decisions/adr-072-link-and-settle.md)）。内容のキーを変えないときの `--ack` は、使い方の誤りです
+- `--by` は必須です。日時の決まり（`--at`）は `stamp` と同じです
+- 既定では差分を示すだけで、`--write` で書き込みます。変更で `validate` のエラーが増えるときは、書き込みません。`--format json` では、`path`、`record`（`generated` か `modified`）、`set`、`unset`、`diff`、`newIssues`、`errors`、`written`、`writeError` を返します
 
 ### 依存関係の変更（`adaptrace link <文書>`）
 

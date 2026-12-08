@@ -650,7 +650,7 @@ test("stale-generated counts the title, dependency keys and sources, but not a d
       ),
     );
     expect(await message()).toEqual([
-      "the content (title, depends_on, sources) changed in uncommitted changes without a new generated or verified: update generated if the meaning changed, or add verified if it was only wording",
+      "the content (title, depends_on, sources) changed in uncommitted changes without a new generated or verified: record it with adaptrace stamp (generated); set (for title or sources) and review need the hashes in the record and the review requests first, or undo the change before committing it",
     ]);
     // A dependency moved with a new review request (supersede): not counted
     // (ADR-066). The title changed with it still is.
@@ -678,7 +678,7 @@ test("stale-generated counts the title, dependency keys and sources, but not a d
       ),
     );
     expect(await message()).toEqual([
-      "the content (title) changed in uncommitted changes without a new generated or verified: update generated if the meaning changed, or add verified if it was only wording",
+      "the content (title) changed in uncommitted changes without a new generated or verified: record it with adaptrace stamp (generated); set (for title or sources) and review need the hashes in the record and the review requests first, or undo the change before committing it",
     ]);
     // A dependency changed by hand later, with the request already there,
     // is counted.

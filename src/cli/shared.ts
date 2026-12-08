@@ -63,6 +63,7 @@ export const OPTIONS = {
   "meaning-changed": { type: "boolean" },
   files: { type: "boolean" },
   ack: { type: "string", multiple: true },
+  unset: { type: "string", multiple: true },
   help: { type: "boolean", short: "h" },
   version: { type: "boolean", short: "v" },
 } as const;
@@ -299,7 +300,18 @@ export const LIST_KEYS = ["tags", "participants"];
 // once becomes a list. type, title and the dates have their own options.
 // A key set to null alone records that there is none (ADR-058, ADR-063),
 // except sources: no basis is derived_from=null.
-export function parseSet(pairs: string[]): Record<string, unknown> {
+export function parseSet(
+  pairs: string[],
+  // Keys given with their own options (new): --type, --title and --by.
+  own: readonly string[] = [
+    "type",
+    "title",
+    "created",
+    "modified",
+    "generated",
+    "timestamp",
+  ],
+): Record<string, unknown> {
   // A Map: a key such as "constructor" must not read Object.prototype.
   const fm = new Map<string, string | string[]>();
   for (const pair of pairs) {
@@ -309,16 +321,7 @@ export function parseSet(pairs: string[]): Record<string, unknown> {
     if (key === "" || value === "") {
       throw new UsageError(`--set needs key=value, not '${pair}'`);
     }
-    if (
-      [
-        "type",
-        "title",
-        "created",
-        "modified",
-        "generated",
-        "timestamp",
-      ].includes(key)
-    ) {
+    if (own.includes(key)) {
       throw new UsageError(
         `--set cannot give '${key}': use --type, --title or --by`,
       );

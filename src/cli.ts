@@ -17,6 +17,7 @@ import { meetingCommand } from "./cli/commands/meeting";
 import { migrateDatesCommand } from "./cli/commands/migrate-dates";
 import { newCommand } from "./cli/commands/new";
 import { progressCommand } from "./cli/commands/progress";
+import { setCommand } from "./cli/commands/set";
 import { staleCommand } from "./cli/commands/stale";
 import { stampCommand } from "./cli/commands/stamp";
 import { supersedeCommand } from "./cli/commands/supersede";
@@ -54,6 +55,7 @@ const COMMANDS: readonly Command[] = [
   newCommand,
   supersedeCommand,
   stampCommand,
+  setCommand,
   linkCommand,
   settleCommand,
   reviewCommand,
@@ -71,6 +73,7 @@ const CHECKED: ReadonlySet<OptionName> = new Set<OptionName>([
   "done",
   "type",
   "set",
+  "unset",
   "body-file",
   "date",
   "name",

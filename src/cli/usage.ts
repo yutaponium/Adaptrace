@@ -67,6 +67,10 @@ Commands:
                       Add the hash of the content to the latest record of each document
                       without one, where git shows the content did not change after it
                       (shows the changes; --write applies them)
+  set <document>      Change frontmatter keys other than the dependency keys and the records
+                      with --set key=value and --unset key: generated when title or sources
+                      change, modified only for other keys (shows the change; --write
+                      applies it)
   link <document>     Change the dependencies of <document> with --add and --remove
                       (key=/path): a new dependency gets a review request, or, with
                       --reviewed, a review (verified); removing alone is recorded with
@@ -87,7 +91,7 @@ Commands:
 
 Options:
   --format <format>   validate, impact, assess, extract, stale, health, sync, migrate-dates,
-                      new, supersede, stamp, link, settle, review: text | json
+                      new, supersede, stamp, set, link, settle, review: text | json
                       (default text)
                       graph: mermaid | json (default mermaid)
                       board, estimate, progress: text | markdown | json (default text)
@@ -99,7 +103,7 @@ Options:
   --write             sync: write the changes instead of only showing them
                       extract, meeting, new: create the drafted files
                       migrate-dates: write generated, created and modified into the documents
-                      supersede, stamp, link, settle, review: write the changes
+                      supersede, stamp, set, link, settle, review: write the changes
   --verified          stamp: add an entry to verified instead of a new generated
   --backfill          stamp: add the hash to the latest record of documents without one
   --add <key=/path>   link: a dependency to add (depends_on, derived_from, satisfies,
@@ -116,7 +120,7 @@ Options:
                       verified
   --files             review: the files named in resource and sources were reviewed too:
                       record their SHA-256
-  --ack <doc>         stamp --verified, link, settle, review: a dependency that changed
+  --ack <doc>         stamp --verified, set, link, settle, review: a dependency that changed
                       after the document, whose change the person reviewed too; without
                       it, a record that would count as a review of such a change is
                       refused
@@ -139,6 +143,10 @@ Options:
                       key=null records that there is none (no basis: derived_from=null);
                       sources=<value> adds a source with that title (a file to
                       track is a resource, written by hand)
+                      set: a key to write, read as for new, but sources=<value> replaces
+                      the list, keeping a source there with the same title as it is;
+                      can be given more than once
+  --unset <key>       set: a key to remove; can be given more than once
   --body-file <file>  new: the body ('-' reads stdin; default a heading with the title)
   --milestone <doc>   coverage: only the requirements and work in the scope of this Milestone
   --done <states>     estimate, stale, board, coverage: comma-separated state values that
@@ -178,10 +186,10 @@ Options:
                       it has none
                       stamp: by of the record and of modified (needed, except with
                       --backfill: by of modified)
-                      link, settle, review: by of the record and of modified (needed)
+                      set, link, settle, review: by of the record and of modified (needed)
   --at <datetime>     supersede: generated.at of the new document and modified.at of each one
                       written, with a UTC offset (default now, in UTC)
-                      stamp, link, settle, review: at of the record and of modified
+                      stamp, set, link, settle, review: at of the record and of modified
                       (default now, in UTC)
   --jobs <n>          assess, estimate, conflicts, meeting: LLM calls at a time (default 4; 1 runs
                       them one by one)

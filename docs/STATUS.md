@@ -8,7 +8,7 @@
 
 - v1.0の機能（残りのskill、名前の変更）を実装した。v1.0.0から安定版とし、データの形式とコマンドはSemantic Versioningに従って変える
 - データモデル（型の一覧と依存関係のキー）は、v1.0.0で確定した。仕様は `docs/spec/schema.md`（v1.0）。型は、OKFの方針に従い、プロジェクトごとに追加できる。依存関係のキーを変えるときは、メジャーバージョンを上げる
-- CLIは `init`、`validate`、`graph`、`impact`、`assess`、`extract`、`estimate`、`progress`、`stale`、`health`、`list`、`conflicts`、`coverage`、`meeting`、`new`、`supersede`、`stamp`、`link`、`settle`、`review`、`migrate-dates`、`sync`、`board`、`mcp`。スキーマは `docs/spec/schema.md`
+- CLIは `init`、`validate`、`graph`、`impact`、`assess`、`extract`、`estimate`、`progress`、`stale`、`health`、`list`、`conflicts`、`coverage`、`meeting`、`new`、`supersede`、`stamp`、`set`、`link`、`settle`、`review`、`migrate-dates`、`sync`、`board`、`mcp`。スキーマは `docs/spec/schema.md`
 - v0.9.0までは、Accordantという名前でリリースした（GitHub Releaseのみ。npmには公開していない）
 - v1.0.0を、公開用の新しいリポジトリ（`yutaponium/Adaptrace`）でリリースし、publicにした。履歴は移していない。`main` にブランチ保護（PRとCIの成功が必須、承認の数は0）を設定し、Private vulnerability reportingを有効にした。旧リポジトリ（`yutaponium/Accordant`）は、privateのままアーカイブした。プラグインのインストール（7つのskill）と、`bun add -g github:yutaponium/Adaptrace#v1.0.0` でのインストールを確認した（2026-11-26）
 - 名称はAdaptraceにした（Accordantから変更、ADR-036）。ロゴを `docs/images/logo/` に置き、名称とロゴの使い方の方針を `TRADEMARKS.md` に書いた。名称とロゴはMIT Licenseの対象外（2026-11-26）
@@ -88,8 +88,11 @@
   - 残り：skill `adaptrace-minutes` の試験（2026-12-08、3回）のSkill issuesで、3回とも、手順の `supersede` に `--by` がないことが挙がった。置き換えた判断の `modified.by` が `adaptrace/<版>` になり、同じ作業のほかの記録とそろわない。`adaptrace-supersede`、`adaptrace-weekly` も同じである。手順の変更になるので、skillの試験と一緒に別のPRで行う
 
 - [ ] ADR-078の実装。人が手で変更するのは本文だけにし、フロントマターはCLI、MCPのツール、skillで変更する
-  - CLIの `adaptrace set`、仕様、CHANGELOG
-  - `validate` の `stale-generated` の案内を、変わった部分で分ける
+  - 済：CLIの `adaptrace set`、仕様、CHANGELOG（2026-12-08）
+  - 済：`validate` の `stale-generated` の案内を、変わった部分で分けた（2026-12-08）
+  - 残り：プラグインのhook（`hooks/adaptrace-check.sh`）の案内を `set` に合わせる。今は、内容以外のキーを手で変えて `modified` を書くよう案内している。skillの手順の変更と同じPRで行う
+  - 残り：`validate` の `stale-generated` は、最新の記録より前にある見直しの依頼とも、ハッシュの一致を認める。`set` で `title` を変えた後に、手で依頼の時点の値に戻すと、警告が出ない。以前からの動作で、`hashDrift` の比べ方を変えるときに扱う
+  - 残り：MCPの `propose_update` を `set` の規則にそろえる。`set` は、依存関係のキーと記録のキー、記録のない変更がある文書やハッシュのない文書で内容のキーを変える操作を断るが、`propose_update` は断らない。`propose_update` の依存関係と見直しの機能をv3.0.0で削除するとき（ADR-076）に、同じ処理を使うようにする
   - skillの手順で、フロントマターを直接書いているところを `set` に置き換える。ADR-077のskillの変更と同じPRで行う
   - 利用者向けのガイドとREADMEの手順の見直し
 

@@ -39,7 +39,7 @@ export interface StampPlan {
 // are fixed first, as new and supersede do. A dependency whose document is
 // gone is not: the record comes first, and link removes it after (it
 // refuses a document changed without a record), as review records it.
-function withErrors(bundle: Bundle, paths: string[]): string[] {
+export function withErrors(bundle: Bundle, paths: string[]): string[] {
   const errors = new Set(
     validate(bundle)
       .filter((i) => i.severity === "error" && i.code !== "dependency-target")
