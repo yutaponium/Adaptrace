@@ -12,7 +12,7 @@
 
 ### Changed
 
-- コマンドが読まないオプション（互換性のない変更）：これまでは、一部のオプションだけを使い方の誤りにし、ほかは警告を出して無視していた。すべてを使い方の誤り（終了コード2）にした。メッセージは、そのオプションを読むコマンドを挙げる（例：`--write is only for ...`）。v3.0.0で行うと決めていた変更である
+- コマンドが読まないオプション（互換性のない変更）：すべてを使い方の誤り（終了コード2）にした。v2.0.0では、一部のオプションだけを使い方の誤りにし、ほかは黙って無視していた。メッセージは、そのオプションを読むコマンドを挙げる（例：`--write is only for ...`）。v3.0.0で行うと決めていた変更である
 - `estimate --llm` の表示（`text` と `markdown`）で、LLMが返した `work` とエラーの文を、`conflicts` や `meeting` と同じく無害化するようにした。改行と制御文字を除き、Markdownでは記法をエスケープして、URLをコードにする。`json` の値は変えない。あわせて、LLMや文書の文を表示するときに、行区切りと、表示の向きを変える制御文字も除き、Markdownでは `www.` で始まるホストとメールアドレスもコードにするようにした（`conflicts`、`meeting`、`coverage` も同じ）
 - `README.md`、利用者向けのガイド、仕様の手順を、`review` と `set` に合わせた（ADR-077、ADR-078）。MCPの `propose_stamp` の説明文も、依頼を済ませるときは `propose_review` を案内するようにした。`--help` の `new` の `--set` の説明で、追跡するファイルは `resource=<パス>` で書くと案内するようにした
 - skillの手順を、`review` と `set` に合わせた（ADR-077、ADR-078）。見直しの記録は、`settle` と `stamp --verified` の代わりに `review` で書く。既存の文書のフロントマターは、手で書かずに `set` で変える。手順の `supersede` には `--by` を付ける。プラグインのhookの案内も同じく変えた
@@ -22,7 +22,6 @@
 - `stamp` は、依存先の文書が存在しない誤り（`dependency-target`）がある文書にも書くようにした。URLやバンドルの外を指す依存先は、今までどおり断る。手の変更を先に記録し、その後に `link --remove` で外せるようにするためである
 - MCPのツールの説明文を短くした（ADR-076）。見直しの記録の手順を案内する `validate`、`stale`、`progress`、`propose_update`、`assess_context` は、今までの文のままにした。`tools/list` のツールの一覧（`JSON.stringify`）は、23のツールで約26,400文字から約24,500文字になった
 - `link`、`settle`、`stamp`、`supersede` のメッセージと `--help` で、`--changed` を勧めるのを、見直しで本文の意味が変わったときだけにした。言い回しだけを修正したときは、先に `adaptrace stamp --verified` で記録してから `settle` を実行するよう案内する。`propose_settle` の `changed` の説明も同じにした
-- コマンドが読まないオプションを指定すると、警告を標準エラーに出すようにした（`warning: --write is ignored by health` など）。コマンドはそのまま実行する。v3.0.0で、使い方の誤り（終了コード2）にする予定である。これまでは黙って無視していた
 - 一部のコマンドにしか使えないオプションのエラーの文で、コマンドの並びを `--help` のコマンドの一覧の順にそろえた。`--help` の `--done` と `--type` の説明も、同じ順にした。たとえば `--done is only for coverage, stale, board and estimate` は `--done is only for estimate, stale, board and coverage` に、`--ack is only for stamp, link, settle` は `--ack is only for stamp, link and settle` になった
 - 存在しないコマンドに、余分な引数や、一部のコマンドにしか使えないオプションを付けたときは、先に `unknown command` を示すようにした
 
