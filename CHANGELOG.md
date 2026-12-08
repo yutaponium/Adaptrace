@@ -4,7 +4,7 @@
 
 ## [Unreleased]
 
-次のリリースはv3.0.0にする。コマンドが読まないオプションを使い方の誤りにする、互換性のない変更があるためである（下の「Changed」）。
+次のリリースはv3.0.0にする。互換性のない変更があるためである。コマンドが読まないオプションを使い方の誤りにし、MCPの `propose_update` の機能を絞った（下の「Changed」）。
 
 ### Added
 
@@ -14,6 +14,14 @@
 
 ### Changed
 
+- MCPの `propose_update`（互換性のない変更）：`adaptrace set` と同じ処理で案を作るようにした（ADR-076、ADR-078）。`set` と違い、`body` で本文も置き換えられる
+  - `review` と `resources` を削除した。見直しの記録は `propose_review`（ファイルのハッシュは `files: true`）で行う
+  - 依存関係のキーは断る。`propose_link` か `propose_supersede` を使う
+  - 記録のキー（`created`、`generated`、`verified`、`modified`、`timestamp`、`review_requested`、`resource_sha256`）は断る。これまでは、日時のキーを黙って無視し、`review_requested` は削除だけを受け付けていた
+  - `by` を必須にした
+  - 本文、`title`、`sources` の変更は、`set` と同じ条件で断る。最新の記録の後に記録なしに内容が変わった文書と、最新の記録か依頼にハッシュがない文書である。文書より後に変わった依存先があるときは、`ack` で示す
+  - メッセージは、CLIのコマンドではなく、MCPのツールの名前で案内する
+- `adaptrace set`：`resource` を同じファイルの別の書き方（`./` を付けるなど）に変えたときは、`resource_sha256` を残すようにした。これまでは、別のファイルへの変更として削除していた
 - コマンドが読まないオプション（互換性のない変更）：すべてを使い方の誤り（終了コード2）にした。v2.0.0では、一部のオプションだけを使い方の誤りにし、ほかは黙って無視していた。メッセージは、そのオプションを読むコマンドを挙げる（例：`--write is only for ...`）。v3.0.0で行うと決めていた変更である
 - `estimate --llm` の表示（`text` と `markdown`）で、LLMが返した `work` とエラーの文を、`conflicts` や `meeting` と同じく無害化するようにした。改行と制御文字を除き、Markdownでは記法をエスケープして、URLをコードにする。`json` の値は変えない。あわせて、LLMや文書の文を表示するときに、行区切りと、表示の向きを変える制御文字も除き、Markdownでは `www.` で始まるホストとメールアドレスもコードにするようにした（`conflicts`、`meeting`、`coverage` も同じ）
 - `README.md`、利用者向けのガイド、仕様の手順を、`review` と `set` に合わせた（ADR-077、ADR-078）。MCPの `propose_stamp` の説明文も、依頼を済ませるときは `propose_review` を案内するようにした。`--help` の `new` の `--set` の説明で、追跡するファイルは `resource=<パス>` で書くと案内するようにした

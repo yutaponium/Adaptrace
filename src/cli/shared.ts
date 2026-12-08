@@ -342,8 +342,8 @@ export function parseSet(
   }
   // sources is a list of mappings (ADR-058). Each value is a title, such
   // as "RFP v2": what a value names is not guessed. A file for stale to
-  // track is written as a resource by hand or with propose_update, which
-  // also records its SHA-256.
+  // track is written as resource=<path>, and its SHA-256 is recorded with
+  // a review (review --files).
   const sources = fm.get("sources");
   if (sources !== undefined) {
     const values = [sources].flat();

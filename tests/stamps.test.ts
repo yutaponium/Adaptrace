@@ -6,6 +6,8 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { loadBundle } from "../src/bundle";
 import { draftDocuments } from "../src/extract";
+import { editFrontmatter } from "../src/frontmatter";
+import { textHashedStamp } from "../src/hash";
 import { createServer } from "../src/mcp";
 import { contentChanged } from "../src/stamps";
 import { validate } from "../src/validate";
@@ -93,39 +95,64 @@ test("contentChanged reads the body, title, dependency keys and sources only", (
 });
 
 test("propose_update moves generated only when the content changes, and modified always", async () => {
+  // A document whose latest record holds the hash of its content, as stamp
+  // writes it: a change of the content can be told from it.
+  const hashed = (fm: string) => {
+    const text = DOC(fm);
+    return editFrontmatter(text, {
+      generated: textHashedStamp(
+        { by: "human:sato", at: "2026-11-01T10:00:00+09:00" },
+        text,
+        "tasks/a.md",
+      ),
+    });
+  };
   const dir = await bundle({
-    "tasks/a.md": DOC(`state: to_do\ndepends_on: /tasks/b.md\n${GEN}`),
+    "tasks/a.md": hashed("state: to_do\ndepends_on: /tasks/b.md\n"),
     "tasks/b.md": DOC(GEN),
     "tasks/t.md": DOC("state: to_do\ntimestamp: 2026-11-01T10:00:00+09:00\n"),
   });
   const { client, update } = await server(dir);
   try {
     const modified = /\nmodified: \{ by: human:ito, at: [^}]+ \}\n/;
+    const kept =
+      /\ngenerated: \{ by: human:sato, at: 2026-11-01T10:00:00\+09:00, sha256:/;
     // The state alone: generated stays; modified goes above it.
     const state = await update({ path: "tasks/a.md", set: { state: "done" } });
     expect(state.content).toContain("state: done");
     expect(state.content).toMatch(modified);
     expect(state.content).toMatch(/\nmodified: [^\n]+\ngenerated:/);
-    expect(state.content).toContain(GEN);
-    // Nor generated or modified given by the caller.
-    const given = await update({
-      path: "tasks/a.md",
-      set: {
-        state: "done",
-        generated: { by: "x", at: "2026-12-01T10:00:00+09:00" },
-        modified: { by: "x", at: "2026-12-01T10:00:00+09:00" },
-      },
-      unset: ["generated"],
-    });
-    expect(given.content).toContain(GEN);
-    expect(given.content).toMatch(modified);
-    // A timestamp stays when the content does not change, even when asked
-    // to go: it is the only date of the content.
-    const legacy = await update({
-      path: "tasks/t.md",
-      set: { state: "done" },
-      unset: ["timestamp"],
-    });
+    expect(state.content).toMatch(kept);
+    // A record given by the caller is refused, as set refuses it.
+    for (const [args, says] of [
+      [
+        { set: { generated: { by: "y", at: "2027-01-01T00:00:00Z" } } },
+        "'generated' is a record",
+      ],
+      [
+        { set: { created: { by: "y", at: "2027-01-01T00:00:00Z" } } },
+        "'created' is a record",
+      ],
+      [{ unset: ["modified"] }, "'modified' is a record"],
+      [
+        { set: { state: "done" }, unset: ["timestamp"] },
+        "'timestamp' is a record",
+      ],
+      [{ set: { review_requested: [] } }, "'review_requested' is a record"],
+      [{ set: { resource_sha256: "x" } }, "'resource_sha256' is a record"],
+      [{ set: { depends_on: "/tasks/t.md" } }, "use propose_link"],
+      [{ unset: ["depends_on"] }, "use propose_link"],
+    ] as const) {
+      const r = await update({ path: "tasks/a.md", ...args });
+      expect(r.isError).toBe(true);
+      expect(r.text).toContain(says);
+    }
+    // The parameters removed in v3.0.0 are no longer read (ADR-076).
+    const review = await update({ path: "tasks/a.md", review: true });
+    expect(review.isError).toBe(true);
+    // A timestamp stays when the content does not change: it is the only
+    // date of the content.
+    const legacy = await update({ path: "tasks/t.md", set: { state: "done" } });
     expect(legacy.content).toContain("timestamp: 2026-11-01T10:00:00+09:00");
     expect(legacy.content).not.toContain("generated:");
     // A value it has already: nothing to change, so modified stays.
@@ -133,29 +160,16 @@ test("propose_update moves generated only when the content changes, and modified
     expect(same.isError).toBe(true);
     expect(same.text).toContain("nothing to change");
     // The same body written another way, or an empty one: refused.
-    const reflowed = await update({ path: "tasks/b.md", body: "# A\n\ntext" });
+    const reflowed = await update({ path: "tasks/a.md", body: "# A\n\ntext" });
     expect(reflowed.isError).toBe(true);
-    const erased = await update({ path: "tasks/b.md", body: "" });
+    expect(reflowed.text).toContain("nothing to change");
+    const erased = await update({ path: "tasks/a.md", body: "" });
     expect(erased.isError).toBe(true);
-    // Only the dates: nothing to change.
-    for (const args of [
-      { set: { generated: { by: "y", at: "2027-01-01T00:00:00Z" } } },
-      {
-        set: { created: { by: "y", at: "2027-01-01T00:00:00Z" } },
-        resources: true,
-      },
-      { unset: ["modified"] },
-    ]) {
-      expect((await update({ path: "tasks/a.md", ...args })).isError).toBe(
-        true,
-      );
-    }
-    // The body, the title, a dependency key, sources: generated moves.
+    expect(erased.text).toContain("would erase the document");
+    // The body, the title, sources: generated moves, with the hash.
     for (const args of [
       { body: "\n# A\n\nnew text\n" },
       { set: { title: "B" } },
-      { set: { depends_on: "/tasks/t.md" } },
-      { unset: ["depends_on"] },
       { set: { sources: [{ title: "RFP" }] } },
     ]) {
       const r = await update({ path: "tasks/a.md", ...args });
@@ -164,101 +178,27 @@ test("propose_update moves generated only when the content changes, and modified
       );
       expect(r.content).toMatch(modified);
     }
-    const reworded = await update({
-      path: "tasks/t.md",
-      body: "\n# A\n\nnew\n",
-    });
-    // generated replaces the legacy timestamp, as before.
-    expect(reworded.content).not.toContain("timestamp:");
-  } finally {
-    await client.close();
-    await rm(dir, { recursive: true, force: true });
-  }
-});
-
-test("propose_update with review sets verified and modified, and may fix the wording", async () => {
-  const dir = await bundle({
-    "tasks/a.md": DOC(
-      `${GEN}review_requested:\n  - { by: adaptrace/supersede, at: 2026-11-02T10:00:00+09:00, because: /decisions/new.md }\n`,
-    ),
-  });
-  const { client, update } = await server(dir);
-  try {
-    const review = await update({ path: "tasks/a.md", review: true });
-    expect(review.content).toMatch(
-      /\nverified: \{ by: human:ito, at: [^}]+ \}/,
-    );
-    expect(review.content).toMatch(
-      /\nmodified: \{ by: human:ito, at: [^}]+ \}/,
-    );
-    expect(review.content).toContain(GEN);
-    // A wording fix: the body changes, generated stays (ADR-063).
-    const worded = await update({
-      path: "tasks/a.md",
-      review: true,
-      body: "\n# A\n\nThe same text, in other words.\n",
-      unset: ["review_requested"],
-    });
-    expect(worded.isError).toBe(false);
-    expect(worded.content).toContain("The same text, in other words.");
-    expect(worded.content).toContain(GEN);
-    expect(worded.content).toMatch(/\nverified: /);
-    expect(worded.content).not.toContain("review_requested");
-    // An empty body is no wording fix: it would erase the document.
-    for (const empty of ["", "  \n"]) {
-      const erased = await update({
-        path: "tasks/a.md",
-        review: true,
-        body: empty,
-      });
-      expect(erased.isError).toBe(true);
+    // A record without a hash cannot tell a change made without a record:
+    // a change of the content is refused, as set refuses it.
+    for (const path of ["tasks/b.md", "tasks/t.md"]) {
+      const r = await update({ path, body: "\n# A\n\nnew\n" });
+      expect(r.isError).toBe(true);
+      expect(r.text).toContain("the CLI's adaptrace stamp --backfill");
     }
-    // Still not other keys.
-    const state = await update({
-      path: "tasks/a.md",
-      review: true,
-      set: { state: "done" },
-    });
-    expect(state.isError).toBe(true);
-    // Naming the requests but keeping them all: an ordinary edit.
-    const kept = await update({
-      path: "tasks/a.md",
-      set: {
-        state: "done",
-        review_requested: [
-          {
-            by: "adaptrace/supersede",
-            at: "2026-11-02T10:00:00+09:00",
-            because: "/decisions/new.md",
-          },
-        ],
-      },
-    });
-    expect(kept.isError).toBe(false);
-    expect(kept.content).toContain("state: done");
-    expect(kept.content).toContain("review_requested:");
-    // created is the creation record: an edit does not rewrite it.
-    const created = await update({
-      path: "tasks/a.md",
-      set: { state: "done", created: { by: "x", at: "2020-01-01T00:00:00Z" } },
-    });
-    expect(created.content).not.toContain("created:");
-    // A request is not settled by an edit that changes no content: that
-    // records no review (ADR-067).
-    const settle = await update({
-      path: "tasks/a.md",
-      set: { state: "done" },
-      unset: ["review_requested"],
-    });
-    expect(settle.isError).toBe(true);
-    expect(settle.text).toContain("changes no content");
-    const changed = await update({
-      path: "tasks/a.md",
-      body: "\n# A\n\nNew meaning.\n",
-      unset: ["review_requested"],
-    });
-    expect(changed.isError).toBe(false);
-    expect(changed.content).toMatch(/\ngenerated: \{ by: human:ito/);
+    // A body edited by hand after the record: recorded first.
+    await writeFile(
+      join(dir, "tasks/a.md"),
+      hashed("state: to_do\ndepends_on: /tasks/b.md\n").replace(
+        "\ntext\n",
+        "\nhand\n",
+      ),
+    );
+    const hand = await update({ path: "tasks/a.md", body: "\n# A\n\nnew\n" });
+    expect(hand.isError).toBe(true);
+    expect(hand.text).toContain("its body changed after its latest record");
+    expect(hand.text).toContain(
+      "record that first with propose_review or propose_stamp, then call propose_update",
+    );
   } finally {
     await client.close();
     await rm(dir, { recursive: true, force: true });

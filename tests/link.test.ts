@@ -476,34 +476,6 @@ test("link on a draft records generated; bad keys and targets are refused", asyn
   }
 });
 
-test("propose_update with review is refused while another dependency changed, unless ack names it", async () => {
-  const { createServer } = await import("../src/mcp");
-  const { Client } = await import("@modelcontextprotocol/sdk/client/index.js");
-  const { InMemoryTransport } = await import(
-    "@modelcontextprotocol/sdk/inMemory.js"
-  );
-  const dir = await copy();
-  await stamped(dir, "tasks/account.md", "2026-11-06T10:00:00+09:00");
-  const mail = join(dir, "decisions/mail.md");
-  await writeFile(mail, `${await readFile(mail, "utf8")}\nChanged.\n`);
-  await stamped(dir, "decisions/mail.md", "2026-11-07T10:00:00+09:00");
-  const server = createServer({ bundle: dir, backlog: join(dir, "backlog") });
-  const client = new Client({ name: "test", version: "0" });
-  const [x, y] = InMemoryTransport.createLinkedPair();
-  await Promise.all([server.connect(x), client.connect(y)]);
-  const review = async (args: Record<string, unknown>) =>
-    (await client.callTool({
-      name: "propose_update",
-      arguments: { path: "tasks/account.md", review: true, ...args },
-    })) as { content: { text: string }[]; isError?: boolean };
-  const refused = await review({});
-  expect(refused.isError).toBe(true);
-  expect(refused.content[0]?.text).toContain("give ack for each");
-  const acked = await review({ ack: ["/decisions/mail.md"] });
-  expect(acked.isError).not.toBe(true);
-  await client.close();
-});
-
 test("round 1: --ack is resolved as a path, unreadable requests and duplicates are handled", async () => {
   const dir = await copy();
   await stamped(dir, "tasks/account.md", "2026-11-06T10:00:00+09:00");
@@ -646,60 +618,6 @@ test("round 1: a dependency written twice is removed whole", async () => {
   expect((await fm(dir, "tasks/account.md")).depends_on).toEqual([
     "/decisions/gate.md",
   ]);
-});
-
-test("round 1: propose_update settling requests with an edit is checked too", async () => {
-  const { createServer } = await import("../src/mcp");
-  const { Client } = await import("@modelcontextprotocol/sdk/client/index.js");
-  const { InMemoryTransport } = await import(
-    "@modelcontextprotocol/sdk/inMemory.js"
-  );
-  const dir = await copy();
-  await stamped(dir, "tasks/account.md", "2026-11-06T10:00:00+09:00");
-  capture();
-  expect(
-    await run([
-      "link",
-      "tasks/account.md",
-      "--add",
-      "satisfies=/requirements/notify.md",
-      "--by",
-      "h",
-      "--bundle",
-      dir,
-      "--write",
-    ]),
-  ).toBe(0);
-  mock.restore();
-  const mail = join(dir, "decisions/mail.md");
-  await writeFile(mail, `${await readFile(mail, "utf8")}\nChanged.\n`);
-  await stamped(dir, "decisions/mail.md", "2026-11-07T10:00:00+09:00");
-  const server = createServer({ bundle: dir, backlog: join(dir, "backlog") });
-  const client = new Client({ name: "test", version: "0" });
-  const [x, y] = InMemoryTransport.createLinkedPair();
-  await Promise.all([server.connect(x), client.connect(y)]);
-  const edit = async (args: Record<string, unknown>) =>
-    (await client.callTool({
-      name: "propose_update",
-      arguments: {
-        path: "tasks/account.md",
-        body: "# Open it\n",
-        unset: ["review_requested"],
-        ...args,
-      },
-    })) as { content: { text: string }[]; isError?: boolean };
-  expect((await edit({})).content[0]?.text).toContain("give ack for each");
-  expect((await edit({ ack: ["/decisions/mail.md"] })).isError).not.toBe(true);
-  const plain = (await client.callTool({
-    name: "propose_update",
-    arguments: {
-      path: "tasks/account.md",
-      set: { owner: "x" },
-      ack: ["/decisions/mail.md"],
-    },
-  })) as { content: { text: string }[]; isError?: boolean };
-  expect(plain.content[0]?.text).toContain("ack is for a review");
-  await client.close();
 });
 
 test("round 1 (Gemini): a dependency on a document that no longer exists can be removed", async () => {
@@ -932,49 +850,6 @@ test("round 4: blocks does not keep a removed dependency checked; --reviewed on 
     ]),
   ).toBe(2);
   expect(io.err()).toContain("leave out --reviewed");
-});
-
-test("round 4: propose_update skips dependencies its edit removes", async () => {
-  const { createServer } = await import("../src/mcp");
-  const { Client } = await import("@modelcontextprotocol/sdk/client/index.js");
-  const { InMemoryTransport } = await import(
-    "@modelcontextprotocol/sdk/inMemory.js"
-  );
-  const dir = await copy();
-  await stamped(dir, "tasks/account.md", "2026-11-06T10:00:00+09:00");
-  capture();
-  expect(
-    await run([
-      "link",
-      "tasks/account.md",
-      "--add",
-      "satisfies=/requirements/notify.md",
-      "--by",
-      "h",
-      "--bundle",
-      dir,
-      "--write",
-    ]),
-  ).toBe(0);
-  mock.restore();
-  const mail = join(dir, "decisions/mail.md");
-  await writeFile(mail, `${await readFile(mail, "utf8")}\nChanged.\n`);
-  await stamped(dir, "decisions/mail.md", "2026-11-07T10:00:00+09:00");
-  const server = createServer({ bundle: dir, backlog: join(dir, "backlog") });
-  const client = new Client({ name: "test", version: "0" });
-  const [x, y] = InMemoryTransport.createLinkedPair();
-  await Promise.all([server.connect(x), client.connect(y)]);
-  const r = (await client.callTool({
-    name: "propose_update",
-    arguments: {
-      path: "tasks/account.md",
-      set: { depends_on: "/decisions/sns.md" },
-      unset: ["review_requested"],
-      body: "# Open an account\n",
-    },
-  })) as { content: { text: string }[]; isError?: boolean };
-  expect(r.isError).not.toBe(true);
-  await client.close();
 });
 
 test("round 6: settling one request leaves the other's dependency to its own request; --changed needs a change", async () => {
@@ -1383,19 +1258,11 @@ test("simple rule: a request without a hash is settled with every other one, in 
   const [a, b] = InMemoryTransport.createLinkedPair();
   await Promise.all([server.connect(a), client.connect(b)]);
   const kept = (await client.callTool({
-    name: "propose_update",
+    name: "propose_settle",
     arguments: {
       path: "tasks/account.md",
-      review: true,
-      set: {
-        review_requested: [
-          {
-            by: "adaptrace/supersede",
-            at: "2026-11-06T11:00:00+09:00",
-            because: "/decisions/gate.md",
-          },
-        ],
-      },
+      because: ["/decisions/mail.md"],
+      by: "h",
     },
   })) as { content: { text: string }[]; isError?: boolean };
   expect(kept.isError).toBe(true);

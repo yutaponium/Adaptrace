@@ -12,6 +12,7 @@ import {
   parseDocument,
 } from "./frontmatter";
 import { contentHash, recordHash, textHashedStamp } from "./hash";
+import { resolveLocal } from "./resource";
 import { DATETIME, DEPENDENCY_KEYS } from "./schema";
 import { hiddenError, recordStamp, withErrors } from "./stamp";
 import { contentChanged, type Stamp, withModified } from "./stamps";
@@ -24,6 +25,8 @@ export interface SetChange {
   record: "generated" | "modified";
   set: string[];
   unset: string[];
+  // Whether the body was replaced.
+  body: boolean;
 }
 
 // Keys set does not change, with the command that does.
@@ -62,6 +65,9 @@ export function planSet(
     // Dependencies changed after the document that the person reviewed
     // it against too (--ack).
     ack?: string[];
+    // A new body, without frontmatter (MCP's propose_update): a change of
+    // the content, recorded with generated.
+    body?: string;
   },
 ): SetChange | { error: string } {
   let unset = [...new Set(options.unset)];
@@ -91,8 +97,20 @@ export function planSet(
   if (unset.includes("type")) {
     return { error: "'type' is required by OKF and cannot be removed" };
   }
-  if (Object.keys(set).length === 0 && unset.length === 0) {
+  const body = options.body;
+  if (
+    Object.keys(set).length === 0 &&
+    unset.length === 0 &&
+    body === undefined
+  ) {
     return { error: "set needs --set key=value or --unset key" };
+  }
+  // An empty body erases the document: no edit means that.
+  if (body !== undefined && body.trim() === "") {
+    return {
+      error:
+        "an empty body would erase the document; give the new body, or leave it out to change only keys",
+    };
   }
   const before = read(path);
   const parsed = parseDocument(before);
@@ -137,12 +155,18 @@ export function planSet(
     set = { ...set, sources: given };
   }
   // The hash of the file at its last review goes with the file it was of:
-  // resource removed, or naming another file (as propose_update does).
+  // resource removed, or naming another file (the same file written
+  // another way is not moved).
+  const at = bundle.concepts.get(path);
+  const fileOf = (v: unknown) =>
+    at === undefined
+      ? JSON.stringify(v)
+      : (resolveLocal(bundle, at, v) ?? JSON.stringify(v));
   if (
     Object.hasOwn(fm, "resource_sha256") &&
     (unset.includes("resource") ||
       (Object.hasOwn(set, "resource") &&
-        JSON.stringify(set.resource) !== JSON.stringify(fm.resource))) &&
+        fileOf(set.resource) !== fileOf(fm.resource))) &&
     !unset.includes("resource_sha256")
   ) {
     unset = [...unset, "resource_sha256"];
@@ -183,7 +207,18 @@ export function planSet(
       );
     }),
   );
-  if (Object.keys(set).length === 0 && unset.length === 0) {
+  // A body given as it is changes nothing either.
+  // (blank lines around it are not kept: editFrontmatter writes its own)
+  const trimmed = (t: string) => t.replace(/^\n+/, "").replace(/\n*$/, "");
+  const newBody =
+    body === undefined || trimmed(body) === trimmed(parsed.body)
+      ? undefined
+      : body;
+  if (
+    Object.keys(set).length === 0 &&
+    unset.length === 0 &&
+    newBody === undefined
+  ) {
     const concept = bundle.concepts.get(path);
     return {
       error:
@@ -199,7 +234,7 @@ export function planSet(
     before,
     set,
     unset,
-    undefined,
+    newBody,
     "modified" in fm ? "modified" : "generated",
   );
   if (comments(rewritten) < comments(before)) {
@@ -223,7 +258,10 @@ export function planSet(
       error: `${path}: the frontmatter cannot be changed safely (a quoted key, for example); edit it by hand`,
     };
   }
-  if (JSON.stringify(back.frontmatter) === JSON.stringify(fm)) {
+  if (
+    JSON.stringify(back.frontmatter) === JSON.stringify(fm) &&
+    back.body === parsed.body
+  ) {
     return {
       error: `${path}: nothing to change: it already has these values`,
     };
@@ -256,7 +294,9 @@ export function planSet(
     .flatMap((r) => (r.kind === "hash" ? [r.hash] : []));
   const now = (f: typeof fm, body: string) =>
     contentHash(f, body, path).frontmatter;
+  // A new body is a change of the content whatever the frontmatter does.
   const restored =
+    back.body === parsed.body &&
     recorded.length > 0 &&
     !recorded.some((h) => h.frontmatter === now(fm, parsed.body)) &&
     recorded.some(
@@ -296,7 +336,7 @@ export function planSet(
     return {
       error: restored
         ? "the content goes back to what is recorded, so no generated is written: leave out --ack"
-        : "--ack is for a change of title or sources, which writes generated",
+        : "--ack is for a change of title, sources or the body, which writes generated",
     };
   }
   const timed = recordStamp(path, fm, stamp, options.given);
@@ -331,6 +371,7 @@ export function planSet(
     record: changed ? "generated" : "modified",
     set: Object.keys(set),
     unset,
+    body: back.body !== parsed.body,
   };
 }
 

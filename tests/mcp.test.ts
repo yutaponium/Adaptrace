@@ -165,39 +165,51 @@ test("propose_document drafts a file, reports its issues and writes nothing", as
   ).toBe(true);
 });
 
-test("propose_update changes only the given keys and shows new cycles", async () => {
+test("propose_update changes only the given keys, as set does", async () => {
   const path = `${BUNDLE}/requirements/security-mfa.md`;
   const before = await readFile(path, "utf8");
   const result = (
     await call("propose_update", {
       path: "requirements/security-mfa.md",
-      set: { depends_on: ["/tasks/task-042-mfa-login.md"] },
+      set: { state: "accepted" },
+      by: "human:ito",
     })
   ).value;
-  // The task satisfies this requirement, so this would close a review cycle.
-  expect(result.newIssues.map((i: { code: string }) => i.code)).toEqual([
-    "dependency-cycle",
-  ]);
-  expect(result.diff).toContain("+depends_on:");
-  expect(result.diff).toContain("+  - /tasks/task-042-mfa-login.md");
+  expect(result.diff).toContain("+state: accepted");
+  expect(result.diff).toContain("+modified: { by: human:ito,");
   expect(result.diff).not.toContain("-title:");
+  expect(result.diff).not.toContain("-generated:");
   expect(await readFile(path, "utf8")).toBe(before);
-
-  const body = (
-    await call("propose_update", {
-      path: "requirements/security-mfa.md",
-      body: "New body.",
-    })
-  ).value;
-  expect(body.content).toEndWith("---\n\nNew body.\n");
-  expect(
-    (
-      await call("propose_update", {
-        path: "requirements/security-mfa.md",
-        unset: ["type"],
-      })
-    ).isError,
-  ).toBe(true);
+  // A dependency is changed with propose_link (ADR-076).
+  const dependency = await call("propose_update", {
+    path: "requirements/security-mfa.md",
+    set: { depends_on: ["/tasks/task-042-mfa-login.md"] },
+    by: "human:ito",
+  });
+  expect(dependency.isError).toBe(true);
+  expect(dependency.text).toContain("use propose_link");
+  // The body needs a hash in the latest record, as set's title does.
+  const body = await call("propose_update", {
+    path: "requirements/security-mfa.md",
+    body: "New body.",
+    by: "human:ito",
+  });
+  expect(body.isError).toBe(true);
+  expect(body.text).toContain("the CLI's adaptrace stamp --backfill");
+  for (const args of [
+    { unset: ["type"], by: "human:ito" },
+    { set: { state: "accepted" } },
+    { by: "human:ito" },
+  ]) {
+    expect(
+      (
+        await call("propose_update", {
+          path: "requirements/security-mfa.md",
+          ...args,
+        })
+      ).isError,
+    ).toBe(true);
+  }
 });
 
 test("sync_plan says a missing Backlog.md directory is not synced, not a plan to export", async () => {
@@ -290,37 +302,6 @@ test("progress returns the review status of each reached document", async () => 
   expect((await call("progress", { request: "no/such.md" })).isError).toBe(
     true,
   );
-});
-
-test("propose_update with review records verified and keeps generated", async () => {
-  const { value } = await call("propose_update", {
-    path: "tasks/task-042-mfa-login.md",
-    review: true,
-    by: "human:sato",
-  });
-  expect(value.diff).toMatch(
-    /\n\+verified: \{ by: human:sato, at: [^,]+, sha256: \{ frontmatter: "v1:[0-9a-f]{64}", body: "v1:[0-9a-f]{64}" \} \}\n/,
-  );
-  expect(value.diff).not.toContain("-generated");
-  expect(value.written).toBe(false);
-  const both = await call("propose_update", {
-    path: "tasks/task-042-mfa-login.md",
-    review: true,
-    set: { state: "done" },
-  });
-  expect(both.isError).toBe(true);
-  expect(both.text).toContain("set or unset nothing but review_requested");
-});
-
-test("propose_update with review accepts empty set and unset", async () => {
-  const { isError, value } = await call("propose_update", {
-    path: "tasks/task-042-mfa-login.md",
-    review: true,
-    set: {},
-    unset: [],
-  });
-  expect(isError).toBe(false);
-  expect(value.diff).toContain("+verified:");
 });
 
 test("a missing bundle starts the server, and each tool says how to make one", async () => {

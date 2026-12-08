@@ -84,7 +84,7 @@ function target(bundle: Bundle, value: string, from: string): string | null {
 
 // The documents the removed review requests came from (their because), as
 // bundle paths: `entries` as written, `kept` the ones left.
-export function settledBecause(
+function settledBecause(
   bundle: Bundle,
   path: string,
   entries: unknown[],
@@ -103,34 +103,11 @@ export function settledBecause(
     .filter((b): b is string => b !== null);
 }
 
-// The documents an edit (`set`, `unset`) stops depending on through the
-// keys stale follows: a change of them can no longer make it out of date.
-export function removedDependencies(
-  bundle: Bundle,
-  path: string,
-  fm: Record<string, unknown>,
-  set: Record<string, unknown>,
-  unset: string[],
-): string[] {
-  const names = (f: Record<string, unknown>) =>
-    new Set(
-      PROPAGATING_KEYS.flatMap((k) =>
-        (dependencyTargets(f[k]) ?? [])
-          .map((v) => target(bundle, v, path))
-          .filter((t): t is string => t !== null),
-      ),
-    );
-  const after: Record<string, unknown> = { ...fm, ...set };
-  for (const k of unset) delete after[k];
-  const now = names(after);
-  return [...names(fm)].filter((t) => !now.has(t));
-}
-
 // A review request without a hash (by supersede before hashes, or over a
 // change without a record) cannot tell what changed beside it: it is
 // settled with every other request, as a review of the whole document
 // (ADR-072). The refusal when `kept` is left of `entries`, or null.
-export function partialSettle(
+function partialSettle(
   path: string,
   entries: readonly unknown[],
   kept: readonly unknown[],
@@ -623,7 +600,7 @@ function planReviewed(
     picked = picked.map((p, i) => p || (hits[i] ?? false));
   }
   // An entry stale cannot read was never shown as a request: removing it
-  // would drop it without anyone being told (as propose_update refuses).
+  // would drop it without anyone being told.
   if (
     entries.some(
       (e, i) =>
