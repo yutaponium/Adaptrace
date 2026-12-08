@@ -280,7 +280,7 @@ test("link without --reviewed and review advise stamp --backfill for a record wi
   expect(legacyReview.err.split("\n")[0]).not.toContain("--backfill");
 });
 
-test("set advises removing the requests of a draft, which settle refuses", async () => {
+test("set advises review, not settle, to settle the requests of a draft", async () => {
   const dir = await copy();
   const path = join(dir, "tasks/setup.md");
   await writeFile(
@@ -303,7 +303,7 @@ test("set advises removing the requests of a draft, which settle refuses", async
   expect(r.code).toBe(2);
   const line = r.err.split("\n")[0] ?? "";
   expect(line).toContain(
-    "remove its requests, and record it with adaptrace stamp",
+    "record it with adaptrace stamp, then settle its requests with adaptrace review",
   );
-  expect(line).not.toContain("settle");
+  expect(line).not.toContain("adaptrace settle");
 });

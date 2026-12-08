@@ -329,9 +329,14 @@ function uncheckedAdvice(fm: Frontmatter): string {
   if (latest.some((e) => typeof e !== "object")) {
     return "record it with adaptrace stamp, which writes generated with the hash";
   }
-  // settle waits for a draft's approval: its requests are removed by hand.
+  // settle and review read only a list of requests: fixed by hand first.
+  const requests = fm.review_requested;
+  if (requests !== undefined && requests !== null && !Array.isArray(requests)) {
+    return "fix review_requested by hand first (it is not a list)";
+  }
+  // settle waits for a draft's approval; review settles its requests.
   if (unhashedRequest(fm) && fm.status === "draft") {
-    return "review it, remove its requests, and record it with adaptrace stamp";
+    return "record it with adaptrace stamp, then settle its requests with adaptrace review";
   }
   return unhashedRequest(fm)
     ? "review it, record it with adaptrace stamp (--verified for a wording fix), then settle its requests with adaptrace settle"
