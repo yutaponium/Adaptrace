@@ -146,7 +146,7 @@ test("validate --strict: live documents lacking recommended keys, not drafts or 
   );
 });
 
-test("validate --strict does not fail on warnings about the clone", () => {
+test("validate --strict fails on warnings about documents, with its exemptions", () => {
   const issue = (code: string) => ({
     severity: "warning" as const,
     code,
@@ -171,7 +171,10 @@ test("validate --strict does not fail on warnings about the clone", () => {
   expect(
     failsStrict(missing("no 'participants': recommended for a Meeting")),
   ).toBe(true);
-  expect(failsStrict(issue("stale-generated-skipped"))).toBe(false);
+  // A record without a hash is no longer checked by git, so it fails
+  // (v3.0.0); a method of a later version does not: no edit clears it.
+  expect(failsStrict(issue("missing-content-hash"))).toBe(true);
+  expect(failsStrict(issue("unknown-hash-method"))).toBe(false);
   expect(failsStrict(issue("broken-link"))).toBe(true);
   expect(failsStrict({ ...issue("broken-link"), file: "log.md" })).toBe(false);
   expect(

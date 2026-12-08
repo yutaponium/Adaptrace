@@ -9,6 +9,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { run } from "../src/cli";
 import { createServer } from "../src/mcp";
+import { hashRecords } from "./hashed";
 
 const dirs: string[] = [];
 
@@ -225,6 +226,10 @@ test("propose_stamp proposes what stamp writes, and ack needs verified", async (
 
 test("propose_supersede proposes what supersede writes", async () => {
   const [a, b] = [await copy(), await copy()];
+  // supersede needs the hash in the new document's record (v3.0.0).
+  for (const d of [a, b]) {
+    await hashRecords(d, (p) => p === "decisions/sns.md");
+  }
   expect(
     await cli(b, [
       "supersede",

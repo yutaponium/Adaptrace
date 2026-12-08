@@ -87,9 +87,7 @@ Adaptraceのバンドルは、[OKF 0.2](https://github.com/GoogleCloudPlatform/k
 
 `--strict` を付けると、型の推奨キーの不足も `missing-recommended` の警告として示し、警告が1件でもあれば終了コードを1にします。ただし、次の警告は終了コードを変えません。
 
-- `stale-generated-skipped`：文書ではなく、cloneの状態についての警告だからです
-- `missing-content-hash`：移行の期間は、ハッシュのない文書もgitで調べるからです（[ADR-064](../../.adaptrace/decisions/adr-064-content-hash.md)）
-- `unknown-hash-method`：新しいバージョンが書いた記録で、gitで調べるからです
+- `unknown-hash-method`：新しいバージョンが書いた記録で、このバージョンでは修正できないからです。ただし、その記録のほかに調べる手段がない文書は、`missing-content-hash` で失敗します。調べていない文書を、CIで見落とさないためです
 - `log.md` の `broken-link`：どの階層の `log.md` でも除きます。記録である `log.md` の古い項目が、後で削除した文書を指すことがあるからです（[ADR-057](../../.adaptrace/decisions/adr-057-validate-strict.md)）
 - `occurred_at` の `missing-recommended`：会議ややり取りの時刻が分からないことがあり、推測した時刻を書くよりよいからです（[ADR-059](../../.adaptrace/decisions/adr-059-occurred-at-warning.md)）
 - 日付だけの `occurred_at` の `invalid-datetime`：同じ理由です。時刻が分からなければ、日付だけを残してよいとしているからです（[ADR-052](../../.adaptrace/decisions/adr-052-meeting-keys.md)、[ADR-062](../../.adaptrace/decisions/adr-062-occurred-at-date-only.md)）
@@ -123,12 +121,11 @@ Adaptraceのバンドルは、[OKF 0.2](https://github.com/GoogleCloudPlatform/k
 | warning | `missing-generated` | `generated.at` も `timestamp` もない。内容の最終更新が分からない（下の「最終更新」）。`verified` だけがある文書と、`generated` に `at` がない文書も含む。`at` の形式が違う文書は、`invalid-datetime` が示す。CLIとMCPの `validate` だけが調べる |
 | warning | `invalid-created` / `invalid-modified` | `created` か `modified` が、空でない `by` とUTCオフセット付きの `at` を持つマッピングでない。`null` と書いた場合は警告しない。`migrate-dates` と `propose_update` は書き換えないので、手で修正する（下の「作成と変更の日時」） |
 | warning | `invalid-review-requested` | `review_requested` がリストでない。または、空でない `by` か、UTCオフセット付きの `at` がない項目や、`/` で始まらない `because` がある。`because` は省略するか `null` にしてもよい。`because` の文書が今ないことは警告しない（[ADR-065](../../.adaptrace/decisions/adr-065-review-requested.md)） |
-| warning | `stale-generated` | 内容（本文、`title`、依存関係のキー、`sources`）を変えたのに、`generated` も `verified` も変えていない（下の「更新漏れの検出」）。CLIとMCPの `validate` だけが調べる。最新の記録に `sha256` があればハッシュで、なければgitのリポジトリで調べる |
+| warning | `stale-generated` | 内容（本文、`title`、依存関係のキー、`sources`）を変えたのに、`generated` も `verified` も変えていない（下の「更新漏れの検出」）。CLIとMCPの `validate` だけが調べる。最新の記録の `sha256` で調べる。`sha256` がない文書は調べない（`missing-content-hash`） |
 | warning | `missing-recommended` | 型の推奨キーがない（下の「推奨キー」）。`--strict` のときだけ調べる |
 | warning | `invalid-content-hash` | `generated`、`verified`、`review_requested` の項目の `sha256` が、`frontmatter` と `body` の2つのキーを持つマッピングでない。または、`v1:` の値が小文字の16進数64桁でない。どの値も方式名（`v2:` など）で始まらない場合も含む（下の「内容のハッシュ」） |
-| warning | `unknown-hash-method` | 記録の `sha256` が、このバージョンが知らない方式（`v2:` など）。その記録は、gitで調べる。`--strict` でも終了コードを変えない |
-| warning | `missing-content-hash` | `--strict` のときだけ。最新の記録（`generated` と `verified` の項目のうち、`at` が最も新しいもの）に `sha256` がない。この文書は、gitで更新漏れを調べる。`adaptrace stamp --backfill` で追加できる。`--strict` でも終了コードを変えない |
-| warning | `stale-generated-skipped` | 浅いcloneなので、`stale-generated` を調べなかった。または、gitが比べられなかった文書がある |
+| warning | `unknown-hash-method` | 記録の `sha256` が、このバージョンが知らない方式（`v2:` など）。その記録では調べない。`--strict` でも終了コードを変えない。最新の記録で調べられない文書は、`missing-content-hash` でも示す |
+| warning | `missing-content-hash` | 最新の記録（`generated` と `verified` の項目のうち、`at` が最も新しいもの）に `sha256` がない。または、内容が記録と一致せず、ハッシュのない見直しの依頼か、ハッシュのない同じ日時の記録があるので、記録のない変更かを判定できない。記録の `sha256` が知らない方式の場合も示す（`unknown-hash-method` と重ねて示す）。この文書は、記録のない変更を調べない（`stale-generated` を示さない）。`adaptrace stamp --backfill` で追加できる。追加できない文書は、メッセージの案内に従って `stamp` か `settle` で記録する。v2.xまでは `--strict` のときだけ示し、gitで調べていた |
 
 ### キーの書き間違い
 
@@ -256,22 +253,18 @@ gitのコミットの日時は使いません。コミットするまで決ま�
 
 最新の記録に `sha256` がある文書は、ハッシュで調べます。gitは使いません（[ADR-064](../../.adaptrace/decisions/adr-064-content-hash.md)、[ADR-070](../../.adaptrace/decisions/adr-070-content-hash-split.md)）。
 
-- 最新の記録とは、`generated` と `verified` の項目のうち、`at` が最も新しいものです。同じ日時の項目が複数あれば、どれかと一致すればよいとします。ただし、その中にハッシュを読めない項目があれば、一致しないときはgitで調べます
+- 最新の記録とは、`generated` と `verified` の項目のうち、`at` が最も新しいものです。同じ日時の項目が複数あれば、どれかと一致すればよいとします。ただし、その中にハッシュを読めない項目があれば、一致しないときは調べません
 - 今の内容のハッシュが、最新の記録の `sha256` と同じなら、警告しません
 - 違っても、`review_requested` にハッシュが同じ項目があれば、警告しません。Adaptraceが書き換えた後に、だれも内容を変えていないためです。依頼は、日時ではなく値の一致で使います
-- どちらとも違えば、`stale-generated` を示します。警告には、変わった側（`frontmatter` か `body`）を示します。最新の記録と依頼のうち、変わった側が最も少ないものと比べます。案内も変わった側で分けます。最新の記録にハッシュがなく、gitで調べた文書では、`stamp` で記録するよう示します。`review` と、`set` で内容のキーを変える操作は、記録のハッシュがないと使えないためです。ハッシュのある文書で、フロントマターなら、変更を元に戻して `set`、`link`、`supersede` のどれかで変えるか、`stamp` で記録するよう示します。本文なら、`review` か `stamp` で記録するよう示します（[ADR-078](../../.adaptrace/decisions/adr-078-frontmatter-by-tools.md)）
-- ハッシュを読めない依頼の項目（`sha256` がない、または知らない方式）があり、どちらとも違うときは、gitで調べます。ハッシュを記録する前の `supersede` の書き換えかもしれないためです
+- どちらとも違えば、`stale-generated` を示します。警告には、変わった側（`frontmatter` か `body`）を示します。最新の記録と依頼のうち、変わった側が最も少ないものと比べます。案内も変わった側で分けます。フロントマターなら、変更を元に戻して `set`、`link`、`supersede` のどれかで変えるか、`stamp` で記録するよう示します。本文なら、`review` か `stamp` で記録するよう示します（[ADR-078](../../.adaptrace/decisions/adr-078-frontmatter-by-tools.md)）
+- ハッシュを読めない依頼の項目（`sha256` がない、または知らない方式）があり、どちらとも違うときは、調べません。ハッシュを記録する前の `supersede` の書き換えかもしれず、手の変更と区別できないためです。見直して依頼を済ませると、調べられるようになります
 - 見直した人が依頼の項目を削除したのに、`verified` も `generated` も書かなければ、依頼のハッシュが使えなくなり、警告します
-- `generated` や `verified` は手で書き換えず、見直しの記録には `adaptrace review` を、それ以外の記録には `adaptrace stamp` を使ってください。`at` だけを書き換えると、古い `sha256` が残るので、警告は消えません。やむを得ず手で書いた場合は、その項目の `sha256` を削除します。削除した記録は、移行の期間はgitで調べます
+- `generated` や `verified` は手で書き換えず、見直しの記録には `adaptrace review` を、それ以外の記録には `adaptrace stamp` を使ってください。`at` だけを書き換えると、古い `sha256` が残るので、警告は消えません。やむを得ず手で書いた場合は、その項目の `sha256` を削除します。削除すると、その文書は調べなくなります（`missing-content-hash`）。`stamp` で記録し直してください
 
-最新の記録に `sha256` がない文書は、移行の期間は、次のとおりgitの履歴で調べます。gitの検査は、v3.0.0で削除します（ADR-075）。
+最新の記録に `sha256` がない文書は、記録のない変更を調べません。`validate` は、`missing-content-hash` で示し、`--strict` では終了コードを1にします。`adaptrace stamp --backfill` でハッシュを追加してください（下の「記録の更新」）。v2.xまでは、gitの履歴で調べていました。この検査と、`supersede` の付け替えを見分ける推測は、v3.0.0で削除しました（[ADR-064](../../.adaptrace/decisions/adr-064-content-hash.md)、[ADR-070](../../.adaptrace/decisions/adr-070-content-hash-split.md)、[ADR-075](../../.adaptrace/decisions/adr-075-release-v2.md)）。
 
-- 変更の前後の版をそれぞれ読み、内容が同じかを比べます。gitの差分の設定には左右されません。`generated` を進めるかの判定（上の「内容の変更」）と同じ規則です。本文の前の空行と末尾の空白、依存関係の並び順と書き方、`sources` の `sha256` は比べません。相対パスの依存関係は、各版が当時あったパスから解決するので、文書を移動して書き方だけを変えた場合は数えません。依存先の文書を移動し、指すパスを書き換えた場合は、依存関係のキーの値が変わるので数えます。意味を変えていなければ、`verified` を追加してください。警告には、変わった部分（`body`、`title`、キーの名前）を示します
-- コミットしていない変更と、その文書を変えたコミットを、新しい順にさかのぼります。コミットしていない移動（`git mv` や `mv`）は、内容が同じものだけをたどります。`generated.at`、`timestamp`、最新の `verified.at` のどれかを新しい日時にした変更に行き当たったら、そこで止めます。見直しの依頼（`review_requested`）を追加した変更は、記録として数えません。誰も内容を確認していないので、それより前や同じ変更の内容の変更を隠さないためです。その代わり、`supersede` が付け替えるキー（`depends_on`、`derived_from`、`satisfies`、`blocks`）で、付け替えと同じ形の変更は数えません。変更後の版に `by` が `adaptrace/supersede` の依頼があり、追加した依存先がどれも依頼の `because` の文書で、削除した依存先が1つ以上あり、どれもそれらの文書が置き換えた文書である変更です。依頼が複数あれば、あわせて調べます。1つの変更で2回の付け替えをした場合のためです。置き換えは、今のバンドルの `supersedes` をたどって調べます。そのコミットの時点の `supersedes` もあわせて読むので、後で古い文書を移動しても、過去の付け替えは警告しません。今のバンドルと、そのコミットの時点のどちらかで置き換えていれば、付け替えとみなします。依頼は、その変更で追加したものでなくてもかまいません。同じ新しい文書で2回目の `supersede` を実行すると、依頼は追加されないためです。依存関係について、これ以外の形の変更と、同じ変更での本文、`title`、`sources` の変更は数えます（[ADR-066](../../.adaptrace/decisions/adr-066-review-request-not-record.md)、[ADR-069](../../.adaptrace/decisions/adr-069-stale-generated-before-supersede.md)）。`by` だけの変更や書き方の変更は、記録として数えません。それまでに、記録を変えずに内容を変えた変更があれば、警告します。さかのぼるのは、最大50件のコミットです
-- 内容でないキー（`state`、`owner`、`status` など）だけの変更は数えません。フロントマターを読めない版では、本文だけを比べます。マージのコミットは、1つ目の親と比べます
 - 内容の意味を変えたなら `generated` を、言い回しの修正だけなら `verified` を更新すると、警告は消えます
-- gitのリポジトリでないときは調べません。浅いclone（`git clone --depth 1`）では、文書を最後に変えたコミットの前の版がないことがあるので調べず、`stale-generated-skipped` を1件示します。CIでは、`actions/checkout` に `fetch-depth: 0` を指定してください
-- この検査と `missing-generated` は、CLIとMCPの `validate` が加えます。MCPの更新案の検査には含めません
+- この検査と `missing-generated`、`missing-content-hash` は、CLIとMCPの `validate` が加えます。MCPの更新案の検査には含めません
 
 ### 日時の移行（`adaptrace migrate-dates [bundle]`）
 
@@ -287,7 +280,7 @@ gitの日時で最終更新を補っていたバンドルを、一度だけ移�
 - `generated` に `by` だけがあり `at` がない文書は、`by` を残して日時を書きます。`generated` の日時が読めない文書（`at` の形式が違うなど）と、`by` が空の文書は、書き換えず、別に示します。手で修正してください
 - `verified` だけがある文書も、最後のコミットの日時を書きます。コミットのない文書だけは、最も古い `verified.at` を書きます。どちらも、これまで最終更新にしていた日時です
 - `generated` のほかの項目は残します
-- `sha256` は書きません。書く日時がgitの履歴から取ったものなので、内容がその後に変わっていないかを、gitの検査で確認してから書きます。移行の後に `adaptrace stamp --backfill` を実行してください
+- `sha256` は書きません。書く日時がgitの履歴から取ったものなので、内容がその後に変わっていないかを、`stamp --backfill` がgitの履歴で確認してから書きます。移行の後に `adaptrace stamp --backfill` を実行してください
 - 浅いcloneでは実行しません。どのファイルも同じコミットの日時になるためです。gitのリポジトリの外では、`generated` のない文書があれば実行しません。すべての文書に `generated` があれば、コミットのない文書と同じく、`created` を `generated` と同じ値にします。`modified` は、ほかの場合と同じく、`generated` か、それより新しい `verified` や `review_requested` の最新の項目です
 - 終了コードは、実行を断ったときと、書き込みに失敗した文書があったときに1、それ以外は0です
 - `--format` は `text`（既定）と `json` です
@@ -332,11 +325,11 @@ adaptrace stamp --backfill [bundle]                                   # 移行�
 - `--verified` は、文書が依存先より古いときは、使い方の誤りにします（下の「`verified` を書く前の確認」）
 - `validate` のエラーがある文書には書きません。ただし、依存先の文書が存在しない誤り（`dependency-target`）は除きます。URLやバンドルの外を指す依存先は除きません。手の変更を先に記録し、その後に `link --remove` で外せるようにするためです
 - `--backfill` は、最新の記録に `sha256` がない文書に、今の内容のハッシュを追加します。追加するのは最新の記録です。`modified` も書きます。`--by` は `modified` の `by` で、既定は `adaptrace/<バージョン>` です
-  - gitの検査で `stale-generated` が出ている文書には書きません。記録のない変更を隠すためです。先に `generated` か `verified` を書いてください
+  - 記録の後に内容が変わっていないかを、gitの履歴で確認します。`validate` はgitを使いませんが、ハッシュのない記録を確認できるのはgitだけなので、このオプションだけが使います。コミットしていない変更と、その文書を変えたコミットを、新しい順にさかのぼります（最大50件）。コミットしていない移動は、内容が同じものだけをたどります。`generated.at`、`timestamp`、最新の `verified.at` のどれかを新しい日時にした変更に行き当たったら、そこで止めます。それまでに、記録を変えずに内容を変えた変更があれば書きません。記録のない変更を隠すためです。先に `stamp` で記録してください。内容の比べ方は、`generated` を進めるかの判定（上の「内容の変更」）と同じです。見直しの依頼を追加した変更は、記録として数えません。`supersede` の付け替えも、内容の変更として数えます。v2.xまでは、付け替えと同じ形の変更を推測で除いていました
   - 最新の記録が古い `timestamp` の文書には書きません。`stamp` で記録してください
   - gitで確認できない文書には書きません。まだコミットしていない文書と、読んだコミット（最大50件）の中に記録が見つからない文書です
   - 書き直すとフロントマターのコメントが消える文書には書きません。手で修正してください
-  - `sha256` のない見直しの依頼がある文書には書きません。ハッシュを記録する前の `supersede` の書き換えを、記録済みとして扱ってしまうためです。見直してから、`settle` で依頼を済ませてください。依頼の削除と記録を1回で行います。`status: draft` の文書は `settle` で済ませられないので、依頼の項目を削除して `stamp` で記録します
+  - `sha256` のない見直しの依頼がある文書には書きません。ハッシュを記録する前の `supersede` の書き換えを、記録済みとして扱ってしまうためです。見直してから、`settle` で依頼を済ませてください。依頼の削除と記録を1回で行います。意味が変わっていなければ、先に `stamp --verified` で記録してから `settle` を実行します。`status: draft` の文書は `settle` で済ませられないので、依頼の項目を削除して `stamp` で記録します
   - `--at` が文書の `modified` より前なら、`modified` は変えません
   - gitのリポジトリでないとき、コミットがないとき、浅いcloneやgitが履歴を読めなかったときは、実行しません
 - 既定では差分を示すだけです。`--write` を付けると書き込みます。変更によってバンドルに `validate` のエラーが出るなら、書き込みません
@@ -401,6 +394,7 @@ adaptrace link tasks/sender.md --remove depends_on=/decisions/adr-0001-sendgrid.
   - `status: deprecated` の文書
   - 変更の後も、その文書に `validate` のエラーが残る。変更で解消するエラーは除きます。存在しない依存先を外す変更は受け付けます。循環依存を作る変更は断ります
   - 最新の記録の後に、記録なしで内容が変わっている文書（`stale-generated`）。先に `stamp` で記録してください。`status: draft` の文書は除きます
+  - `verified` を書くとき（`--reviewed` と、依存関係を外すだけのとき）に、最新の記録にハッシュがない文書。記録のない変更があるかを判定できず、新しい記録がそれを記録済みとして扱ってしまうためです。先に `stamp --backfill` か `stamp` でハッシュを書いてください。ハッシュのない見直しの依頼がある文書は、次の項目のとおり、`settle` で済ませます。`status: draft` の文書は除きます。v2.xまでは、gitで調べていました
   - ハッシュのない見直しの依頼がある文書。外す依頼も含みます。その依頼の横で何が変わったかを、ハッシュで判定できないためです。先に、文書全体を見直してから `settle` ですべての依頼を済ませてください。`stale` が読めない依頼と、正しくない `sha256` を持つ依頼は、先に手で修正します。後の版で導入された方式による `sha256` を持つ依頼は、`settle` で済ませます。ハッシュのない依頼と、記録のない変更が両方ある文書でも、先にこの案内をします。意味が変わったなら、`settle --changed` で両方を1回で記録できるためです。言い回しだけの修正なら、先に `stamp --verified` で記録してから `settle` を実行します。`status: draft` の文書は除きます
   - 追加する依存先がない、`status: deprecated` である、文書自身である、すでにある
   - 外す依存先がキーにない。同じ依存先が1つのキーに2回書かれていれば、どちらも外します
@@ -413,7 +407,7 @@ adaptrace link tasks/sender.md --remove depends_on=/decisions/adr-0001-sendgrid.
 
 ### 見直しの依頼を済ませる（`adaptrace settle <文書>`）
 
-見直しの依頼の項目を削除し、同じ書き込みで見直しを記録します（[ADR-067](../../.adaptrace/decisions/adr-067-review-request-removal.md)、[ADR-072](../../.adaptrace/decisions/adr-072-link-and-settle.md)）。項目の削除と記録を1回で行うので、項目だけが消えることはありません。見直しの記録には `review` を使います（下の「見直しの記録」、[ADR-077](../../.adaptrace/decisions/adr-077-review-command.md)）。`settle` はv2.xでも動きます。ハッシュのない依頼がある文書など、`review` が断る文書では、CLIのメッセージが `settle` を案内します。
+見直しの依頼の項目を削除し、同じ書き込みで見直しを記録します（[ADR-067](../../.adaptrace/decisions/adr-067-review-request-removal.md)、[ADR-072](../../.adaptrace/decisions/adr-072-link-and-settle.md)）。項目の削除と記録を1回で行うので、項目だけが消えることはありません。見直しの記録には `review` を使います（下の「見直しの記録」、[ADR-077](../../.adaptrace/decisions/adr-077-review-command.md)）。`settle` はv2.xでも動きます。ハッシュのない依頼がある文書など、`review` が断る文書では、CLIのメッセージが `settle` を案内します。意味が変わっていなければ、先に `stamp --verified` で記録します（下の「使い方の誤り」）。
 
 ```bash
 adaptrace settle tasks/sender.md --by human:sato                                       # すべての依頼を済ませる：verified
@@ -430,7 +424,8 @@ adaptrace settle tasks/sender.md --changed --by human:sato                      
   - `--because` の文書についての依頼がない
   - 削除する項目に、`stale` が読めない項目がある（`by` がない、`at` にUTCオフセットがないなど）。依頼として示されていないので、黙って消さないためです。先に手で修正します
   - `--changed` がなく、依頼の後に内容が変わっている文書（`stale-generated`）。見直しで本文の意味が変わったなら、`--changed` を付けます。言い回しだけなら、先に `stamp --verified` で記録します
-  - ハッシュのない依頼（読めるもの）がある文書で、`--because` で一部の依頼だけを済ませる場合。ハッシュのない依頼の横で何が変わったかは、ハッシュで判定できません。そのため、すべての依頼をまとめて済ませ、文書全体の見直しとして扱います。`--changed` を付けるかは、見直す人が判断します
+  - `--changed` がなく、ハッシュで記録のない変更を判定できない文書。最新の記録か見直しの依頼にハッシュがなく、内容がハッシュのある記録と一致しない場合です。`review` と同じく、断ります。言い回しの修正なら、先に `stamp --verified` で記録してから `settle` を実行します。最新の記録にハッシュがないだけなら、`stamp --backfill` も使えます。見直しで本文の意味が変わったなら、`--changed` を付けます。v2.xまでは、gitで調べていました
+  - ハッシュのない依頼（読めるもの）がある文書で、`--because` で一部の依頼だけを済ませる場合。ハッシュのない依頼の横で何が変わったかは、ハッシュで判定できません。そのため、すべての依頼をまとめて済ませ、文書全体の見直しとして扱います。`--changed` を付けるかは、見直す人が判断します。付けない場合は、先に `stamp --verified` で記録します（上の項目）
   - `--changed` で、内容が最新の記録か、どれかの依頼のハッシュと同じ文書。依頼の後に何も変えていないためです
 - 既定では差分を示すだけです。`--write` を付けると書き込みます。`--at` の決まりは `stamp` と同じです
 - `--format json`：`path`、`record`、`settled`、`kept`、`written`、`diff`、`newIssues`、`errors`、`writeError` を返します。`settled` は削除した項目の `because`（ない項目は `null`）、`kept` は残した項目の数です
@@ -467,7 +462,7 @@ adaptrace review tasks/sender.md --files --by human:sato                        
   - `--meaning-changed` で、内容が最新の記録か、どれかの依頼のハッシュと同じ文書
   - 最新の記録の後に、`title`、依存関係のキー、`sources` が記録なしに変わっている文書。`--meaning-changed` があっても断ります。人が手で変更するのは本文だけとし、これらのキーはCLI、MCPのツール、skillで変更するためです。先に `stamp` で記録してください。手で変えた依存関係は、元に戻してから `link` で変更することもできます。最新の記録と依頼のうち、最も新しいものの内容と比べます
   - `--meaning-changed` がなく、記録（`generated`、`verified`）がない文書。内容が記録されていないためです
-  - 記録があり、最も新しい記録か見直しの依頼に読めるハッシュがない文書。`--meaning-changed` があっても断ります。何が変わったかを判定できないためです。gitの履歴では、変わった部分までは判定できません。最新の記録にハッシュがなければ、先に `stamp --backfill` でハッシュを追加してください。gitで記録の後に変更がないと確認できる文書に追加します。追加できない文書と、ハッシュのない依頼が最も新しい文書は、`stamp` で記録します。言い回しだけなら `--verified` を付けます。手で変えた `title`、依存関係、`sources` は、その前に元に戻します。`stamp` は見直しの依頼を外しません。記録の後に、`review` を `--meaning-changed` なしで実行して、依頼を済ませます
+  - 記録があり、最も新しい記録か見直しの依頼に読めるハッシュがない文書。`--meaning-changed` があっても断ります。何が変わったかを判定できないためです。最新の記録にハッシュがなければ、先に `stamp --backfill` でハッシュを追加してください。gitで記録の後に変更がないと確認できる文書に追加します。追加できない文書と、ハッシュのない依頼が最も新しい文書は、`stamp` で記録します。言い回しだけなら `--verified` を付けます。手で変えた `title`、依存関係、`sources` は、その前に元に戻します。`stamp` は見直しの依頼を外しません。記録の後に、`review` を `--meaning-changed` なしで実行して、依頼を済ませます
   - `--files` で、`resource` と `sources` がローカルのファイルを指していない文書と、指しているファイルが読めない文書
 - 既定では差分を示すだけです。`--write` を付けると書き込みます。`--at` の決まりは `stamp` と同じです
 - `--format json`：`settle` と同じ項目に、`recorded`（`--files` で記録したキー。`resource_sha256`、`sources`）を加えて返します
@@ -924,7 +919,7 @@ adaptrace supersede decisions/adr-0001-sendgrid.md decisions/adr-0002-ses.md
 - 書き換える文書には、どれも `modified` を書きます。`by` は `--by` の値（既定は `adaptrace/<バージョン>`）、`at` は新しい文書に書く日時と同じです。その文書に今書かれている `modified.at` が新しいときは、`modified` を変えません。過去の `--at` で、最後の変更の記録を戻さないためです（[ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)）
 - 新しい文書のほかは、`generated` を変えません。新しい文書が新しくなるので、もともと新しい文書に依存していた文書も、`stale` に示されることがあります。付け替えた文書は、「To review」に示し、`review_requested` に見直しの依頼を追加します（上の「見直しの依頼」、[ADR-065](../../.adaptrace/decisions/adr-065-review-requested.md)）。`by` は `adaptrace/supersede`、`because` は新しい文書です。`at` は書く日時で、新しい文書に書く日時（`--at`）と同じです。依頼は、付け替えた文書の記録と依頼のどれより前にもならない日時にします。`review` が、文書の内容を最も新しい項目と比べるためです。同じ日時の項目は、あわせて最も新しい項目として比べるので、同じ日時でもかまいません。`--at` がそれらより前の日時なら、使い方の誤りにします（`<文書> has a record or request at <日時>, later than the time to write (<日時>); give a later --at`。新しい文書の依頼が同じ日時のときは、`or the same` が付きます）。メッセージの日時は、付け替えた文書と新しい文書の項目のうち最も新しいものです。`--at` を指定しないときは、それらの1秒後の日時で書きます。今より10分を超えて先の記録か依頼があれば、その日時を修正するよう示して、使い方の誤りにします。日付だけの値など、タイムゾーン付きの日時でない値は比べません。日時を比べるのは項目の順序のためで、日時では依頼が済んだとみなさない点は変わりません（[ADR-067](../../.adaptrace/decisions/adr-067-review-request-removal.md)）。`stale` は、どのキーで付け替えた文書も、依頼の項目を削除するまで示します。`review_requested` がリストでない文書（値のないキーや `null` を含む）は、修正するよう示して、使い方の誤りにします。同じ新しい文書についての依頼が、文書の最も新しい項目として残っていれば、2つ目は書きません。同じ新しい文書についての依頼とは、`by` が `adaptrace/supersede` で、`because` が新しい文書の項目です。その依頼の後に記録か別の依頼があれば、新しい依頼を追加します。新しい文書に依頼があっても、`generated.at` を進めて依頼が済むことはないので、誤りにしません。新しい文書が古い文書から引き継いだ `blocks` の相手は、「Waiting for」に示します。古い判断のための作業かもしれないので、まだ必要かを確認してください。これらの文書は書き換えないので、`stale` には示されません。要らなくなった作業は、見直しの中で `status: deprecated` にしてください
 - 変更しないキーの行とコメントは、そのまま残します。変更するキーの中のコメントは消えます。新しく追加するキーは、`generated` の直前に置きます。`generated` のすぐ上のコメントは、`generated` の側に残します。キーを削除するとき、そのすぐ上に書いたコメントは残ります。1つの値で書かれたキーは、付け替えた後も1つの値で書きます。行頭のコメントで区切られたリストや、パスでもパスのリストでもない依存関係のキーのように、安全に変更できない文書があれば、使い方の誤りにして、手で修正するよう示します。引用符で囲んだキー（`"depends_on":`）も、これに当たります。フロントマターを読めない文書は確認できないので、「Not checked」に示します
-- 古い文書と新しい文書は、`impact` と同じく、バンドルの中のパスか、今のディレクトリから見たパスで渡します。同じ文書、見つからない文書、`deprecated` の新しい文書、`supersedes`、`depends_on`、`derived_from`、`satisfies`、`blocks` のどれかがパスでもパスのリストでも `null` でもない新しい文書は、使い方の誤り（終了コード2）です。新しい文書の `generated.at` を進めるとき、その文書に `stale-generated` の警告があれば、これも使い方の誤りにします。`generated` を進めると、記録なしで変えた内容が警告されなくなるためです。`generated` か `verified` を更新してから、もう一度実行してください。gitのリポジトリでないとき、浅いclone、gitが履歴を読めなかったときは、`validate` と同じく調べません。HEADの版の `generated.at` が書く日時と同じで、`supersedes` などを書き込むときは、その1秒後を書く日時にします。同じ秒に2回実行した場合などに、新しい文書自身が警告されないためです。`--at` を指定したときは、使い方の誤りにして、より後の日時を求めます。まだコミットしていない新しい文書と、コミットしていない変更で `generated` をすでに進めた文書は、警告されないので、`generated` をそのまま残します。skillが新しい文書を作り、同じ日時を `--at` に渡す場合などです。新しい文書の `generated.at` を進めるとき、新しい文書がHEADになく、HEADの文書がコミットされずに削除されていれば、使い方の誤りにします。文書は、フロントマターのあるファイルで、`index.md` と `log.md` を除きます。移動して内容も変えたのかを判断できず、履歴を調べられないためです。先にコミットしてください（[ADR-069](../../.adaptrace/decisions/adr-069-stale-generated-before-supersede.md)）
+- 古い文書と新しい文書は、`impact` と同じく、バンドルの中のパスか、今のディレクトリから見たパスで渡します。同じ文書、見つからない文書、`deprecated` の新しい文書、`supersedes`、`depends_on`、`derived_from`、`satisfies`、`blocks` のどれかがパスでもパスのリストでも `null` でもない新しい文書は、使い方の誤り（終了コード2）です。新しい文書の `generated.at` を進めるとき、その文書に `stale-generated` の警告があれば、これも使い方の誤りにします。`generated` を進めると、記録なしで変えた内容が警告されなくなるためです。`generated.at` が書く日時と同じで、`generated` を進めないときも、使い方の誤りにします。`supersede` が書くキーが、その変更に混ざるためです。`generated` か `verified` を更新してから、もう一度実行してください。最新の記録か見直しの依頼にハッシュがない新しい文書に書き込むことも、使い方の誤りです。記録のない変更があるかを判定できないためです。先に、案内に従って `stamp --backfill`、`stamp`、`settle` のどれかを実行してください。付け替える依存元に、ハッシュで分かる記録のない変更（`stale-generated`）があるときも、使い方の誤りです。見直しの依頼がその変更を隠すためです。ハッシュのない依存元は付け替え、ハッシュのない依頼を書きます。付け替えた後は、`stamp --backfill` でハッシュを追加できません。付け替えも内容の変更として数えるためです。移行の途中なら、先に `stamp --backfill` を実行してください。v2.xまでは、gitで調べていました。HEADの版と比べる日時の調整と、コミットしていない移動の確認も、v3.0.0で削除しました（[ADR-069](../../.adaptrace/decisions/adr-069-stale-generated-before-supersede.md)）
 - 既定では表示するだけです。`--write` を付けると書き込みます。古い文書は最後に書きます。途中で書き込みに失敗しても、古い文書は `deprecated` にならないので、もう一度実行すれば残りを書き込めます。古い文書がまだ `deprecated` でないとき、`blocks` で新しい文書を指している文書は、「Already blocking」に示します。前回の実行で付け替えた文書か、新しい文書のために書いた文書です。前回の実行で付け替えた文書は、見直しの依頼があるので `stale` に示されます
 - 変更によってバンドルに `validate` のエラーが出るなら、`--write` を付けても書き込みません。引き継いだ `depends_on` で循環ができる場合などです
 - `--format json`：`old`、`new`、`changes`（文書ごとの `path`、`written`、`relinked`、`inherited`、`notInherited`、`dropped`、`addedSupersedes`、`deprecated`、`stamped`、`requested`、`requestAdded`、`diff`）、`review`、`blocking`、`waiting`、`requests`、`unreadable`、`newIssues`、`errors`（エラーがあり、書き込まないか）、`writeError`。`stamped` は、新しく書く `generated.at` です。変わらなければ `null` です。`requested` は、見直しの依頼の `at` です。付け替えた文書だけに値があり、ほかの文書では `null` です。`requestAdded` は、この実行で依頼を追加したかです。同じ新しい文書についての依頼がすでにあれば `false` で、出力には「requested already」と示します

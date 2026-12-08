@@ -6,8 +6,8 @@ Commands:
   init [bundle]       Create a bundle (index.md, log.md, a folder per type); never overwrites
   validate [bundle]   Check OKF conformance and dependencies (default bundle: ${DEFAULT_BUNDLE}),
                       and dates: documents without generated, content changed without a
-                      new generated or verified (by the hash in the record, or
-                      in git for a record without one); --strict also checks the
+                      new generated or verified (by the hash in the record; a record
+                      without one is not checked, and is reported); --strict also checks the
                       recommended keys of each type and fails on warnings
   migrate-dates [bundle]
                       Once, for a bundle dated by git: write each undated document's last
@@ -128,10 +128,10 @@ Options:
                       one linked task (a bundle path or a Backlog.md id), one side per task
   --strict            validate: also report the recommended keys of each type that live
                       documents (not draft or deprecated) lack, and exit 1 on any
-                      warning, not only on errors (except stale-generated-skipped,
-                      which is about the clone, broken links in log.md, an
-                      occurred_at that is missing or has only a date, and
-                      missing-content-hash and unknown-hash-method, checked with git)
+                      warning, not only on errors (except broken links in log.md,
+                      an occurred_at that is missing or has only a date, and
+                      unknown-hash-method, a record a later version wrote; a document
+                      nothing checks then fails as missing-content-hash)
   --references        graph: include body links as untyped edges
   --link-base <url>   board, estimate, progress, list, conflicts, meeting, coverage --format markdown: link titles to <url> + path
   --request <doc>     estimate: the change request, given to the LLM as the reason; without

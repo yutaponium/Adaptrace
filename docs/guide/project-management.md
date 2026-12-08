@@ -471,7 +471,7 @@ v2.0.0からは、Claude CodeでAdaptraceのプラグインを使うと、MCPサ
 - 最終更新は、フロントマターの `generated.at` だけで決まります。gitのコミットの日時は使わないので、いつコミットしたか、どこで実行したかで結果は変わりません
 - CIで `adaptrace validate` を実行すると、壊れた依存先や循環を、PRの段階で止められます。CIは、変更のたびに検査を自動で実行する仕組みです。エラーがあれば終了コードが1になり、警告だけなら0です
 - 内容（本文、`title`、依存関係のキー、`sources`）を変えたのに、`generated` も `verified` も更新し忘れると、`validate` が警告します。Adaptraceのコマンドは、記録に内容のハッシュ（`sha256`）を書きます。ハッシュは、内容から計算する短い値で、内容が少しでも変わると値が変わります。この検査は、記録のハッシュと今の内容を比べます。文書を見直して本文を手で修正したときは、`adaptrace review <文書> --by human:<名前> --write` で記録してください。意味を変えたときは、`--meaning-changed` も付けます。見直しでない修正は、`adaptrace stamp <文書> --by human:<名前> --write` で記録します。`--write` を付けなければ、変更の内容を示すだけです
-- ハッシュのない記録は、gitの履歴で調べます。その場合、CIでは履歴をすべて取得する設定にしてください（GitHub Actionsなら `actions/checkout` の `fetch-depth: 0`）。既存のバンドルは、`adaptrace stamp --backfill --write` でハッシュを追加できます
+- ハッシュのない記録は、更新漏れを調べられません。`validate` は `missing-content-hash` で示し、`--strict` では失敗にします。既存のバンドルは、`adaptrace stamp --backfill --write` でハッシュを追加できます
 
 ## つまずきやすい点
 

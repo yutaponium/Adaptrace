@@ -3,7 +3,7 @@
 // the person what they judged.
 import { posix } from "node:path";
 import { type Bundle, type Concept, withFiles } from "./bundle";
-import { driftIssues, hashDrift, latestRecords } from "./drift";
+import { driftIssues, hashDrift, latestRecords, uncheckedError } from "./drift";
 import { addReviewRequest, comments, parseDocument } from "./frontmatter";
 import { buildGraph, conceptAt, dependencyTargets } from "./graph";
 import { conceptHash, documentHash, recordHash, sameHash } from "./hash";
@@ -360,6 +360,11 @@ export function planLink(
         error: `${path}: its content changed after its latest record (stale-generated); record that first with adaptrace stamp`,
       };
     }
+    // Without a hash, such a change cannot be told (v3.0.0).
+    if (record === "verified") {
+      const unchecked = uncheckedError(doc, "run link again");
+      if (unchecked !== null) return { error: unchecked };
+    }
     if (record === "review_requested") {
       // The request records the content after the change (ADR-070); the
       // latest record needs a hash to tell nobody changed it before.
@@ -618,6 +623,16 @@ function planReviewed(
   if (partial !== null) return { error: partial };
   // review records a content changed by hand without a change of meaning
   // with verified (the person says so); settle asks for stamp first.
+  // Without a hash to tell it, such a change cannot be told (v3.0.0), in
+  // the latest record or in a request: the content is recorded first with
+  // stamp (--verified for a wording fix), as review asks too.
+  if (settle && !options.changed) {
+    const unchecked = uncheckedError(
+      doc,
+      "run settle again (or give --changed when the review changed the meaning)",
+    );
+    if (unchecked !== null) return { error: unchecked };
+  }
   if (
     settle &&
     !options.changed &&
@@ -632,9 +647,8 @@ function planReviewed(
   // which record the change (ADR-078). review records a review of the
   // body, so such a change left without a record is recorded first, with
   // or without --meaning-changed. The newest record or request tells it by
-  // its hash. Without one, git tells only whether the content changed, not
-  // every part that did, so the review is recorded only when git confirms
-  // that nothing changed on disk; otherwise the change is recorded first.
+  // its hash. Without one, nothing tells what changed (v3.0.0), so the
+  // content is recorded first.
   const recorded = latestRecords(fm).length > 0;
   const moved = settle ? false : frontmatterMoved(doc);
   if (moved === true) {
@@ -643,7 +657,7 @@ function planReviewed(
     };
   }
   // Without a hash on the newest record or request, what changed cannot
-  // be told (git cannot tell the parts): the content is recorded first,
+  // be told: the content is recorded first,
   // with stamp --backfill where git shows it did not change, or stamp.
   if (moved === null && recorded) {
     // stamp --backfill adds a hash only to latest records without one (not

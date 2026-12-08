@@ -10,6 +10,7 @@ import { buildGraph } from "../src/graph";
 import { recordHash } from "../src/hash";
 import { lastUpdated } from "../src/history";
 import { stale } from "../src/impact";
+import { hashRecords } from "./hashed";
 
 afterEach(() => {
   mock.restore();
@@ -67,9 +68,11 @@ async function staleOf(dir: string, path: string) {
   );
 }
 
+// The issues validate reports, but the fixture's records without a hash
+// (missing-content-hash): only the documents a test stamps have one.
 async function issues(dir: string) {
   return validateAll(await loadBundle(dir)).filter(
-    (i) => i.code !== "stale-generated-skipped",
+    (i) => i.code !== "missing-content-hash",
   );
 }
 
@@ -781,7 +784,9 @@ test("round 3: a request stays while another key still names the dependency; cyc
   expect(
     ((await fm(dir, "tasks/account.md")).review_requested as unknown[]).length,
   ).toBe(1);
-  // decisions/mail.md -> tasks/account.md would close a cycle.
+  // decisions/mail.md -> tasks/account.md would close a cycle. gate's
+  // record gets a hash first, which link needs (v3.0.0).
+  await hashRecords(dir);
   const io = capture();
   expect(
     await run([
@@ -1026,7 +1031,9 @@ test("final Gemini: a change without a record is refused when an unhashed reques
       dir,
     ]),
   ).toBe(2);
-  expect(io.err()).toContain("stale-generated");
+  // The request without a hash is settled first: it cannot tell the
+  // change made without a record from the rewrite.
+  expect(io.err()).toContain("has a review request without a hash");
 });
 
 test("round 9: re-pointing after link is accepted; link waits for settle beside an unhashed request", async () => {
@@ -1193,11 +1200,22 @@ test("round 11: settle a request for a gone dependency, then remove it; a partia
   expect(io.err()).toContain("settle every request together");
   mock.restore();
   await rm(join(dir, "decisions/gate.md"));
+  // The request without a hash cannot tell the title changed by hand:
+  // without --changed, settle refuses (v3.0.0), as review does.
+  io = capture();
+  expect(
+    await run(["settle", "tasks/account.md", "--by", "h", "--bundle", dir]),
+  ).toBe(2);
+  expect(io.err()).toContain(
+    "has no hash, so a change made without a record cannot be told",
+  );
+  mock.restore();
   io = capture();
   expect(
     await run([
       "settle",
       "tasks/account.md",
+      "--changed",
       "--by",
       "h",
       "--bundle",

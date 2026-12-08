@@ -4,7 +4,7 @@
 // --backfill adds the hash to the latest record of documents written
 // before hashes, once git shows their content was not changed after it.
 import type { Bundle } from "./bundle";
-import { CLOCK_AHEAD_MS, driftIssues, latestRecords } from "./drift";
+import { CLOCK_AHEAD_MS, gitDrift, latestRecords } from "./drift";
 import {
   addVerified,
   comments,
@@ -326,7 +326,7 @@ export function planBackfill(
     return true;
   });
   const unsure = new Set<string>();
-  const drift = driftIssues(bundle, candidates, unsure);
+  const drift = gitDrift(bundle, candidates, unsure);
   const notChecked = drift.find((i) => i.code === "stale-generated-skipped");
   if (notChecked !== undefined) {
     return { error: `${notChecked.message}; no hash is added` };
@@ -361,7 +361,7 @@ export function planBackfill(
         reason:
           concept.frontmatter.status === "draft"
             ? "it is a draft with a review request without a hash: review it, remove the request, and record it with adaptrace stamp (settle waits for approval)"
-            : "it has a review request without a hash: review it, then settle the request with adaptrace settle (--changed when the meaning changed; for a wording fix, adaptrace stamp --verified first), which removes it and records the review in one write",
+            : "it has a review request without a hash: review it, then settle the request with adaptrace settle --changed when the meaning changed; for a wording fix, record it with adaptrace stamp --verified first, then adaptrace settle",
       });
       continue;
     }
@@ -384,7 +384,8 @@ export function planBackfill(
     const hashed = (e: unknown) =>
       textHashedStamp(e as Record<string, unknown>, before, concept.path);
     // Every latest record: generated and verified at the same instant
-    // both get it, or an unhashed one would keep the git check.
+    // both get it, or an unhashed one would leave the document unchecked
+    // (missing-content-hash).
     const set: Record<string, unknown> = {};
     if (latest.includes(fm.generated)) set.generated = hashed(fm.generated);
     if (

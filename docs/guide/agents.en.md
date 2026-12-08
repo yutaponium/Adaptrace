@@ -11,7 +11,7 @@ Instructions alone cannot fully prevent this. So prepare in three layers:
 2. Hooks: check the bundle right after the agent writes a file, and have the agent fix any problems
 3. Commits and CI: check on commit and in pull requests, so that documents with problems are not merged
 
-Each layer uses `adaptrace validate --strict`. With `--strict`, it also warns about the recommended keys of each type that a document lacks. It exits 1 on any warning ([the schema specification](../spec/schema.en.md#validation-adaptrace-validate)). The recommended keys of documents with `status: draft` and of deprecated documents (`status: deprecated`) are not checked. These warnings do not change the exit code: `stale-generated-skipped` about the clone, `broken-link` in `log.md`, which is a record, an `occurred_at` that is missing or has only a date, since the time may be unknown, and `missing-content-hash` and `unknown-hash-method`, about records checked with git.
+Each layer uses `adaptrace validate --strict`. With `--strict`, it also warns about the recommended keys of each type that a document lacks. It exits 1 on any warning ([the schema specification](../spec/schema.en.md#validation-adaptrace-validate)). The recommended keys of documents with `status: draft` and of deprecated documents (`status: deprecated`) are not checked. These warnings do not change the exit code: `broken-link` in `log.md`, which is a record, an `occurred_at` that is missing or has only a date, since the time may be unknown, and `unknown-hash-method`, about a record a later version wrote. A document whose record has no hash, or only one of an unknown method (`missing-content-hash`), makes it exit 1: add the hashes once with `adaptrace stamp --backfill --write`. Record a document it could not add one to with `stamp` or `settle`, as the message of `validate` says.
 
 - `validate --strict` is available from v2.0.0
 - This guide assumes that the bundle is `.adaptrace/` at the root of the repository and that the `adaptrace` command is installed. How to install it is in [the adoption guide](adoption.en.md#1-get-adaptrace-ready-to-use)
@@ -83,7 +83,6 @@ exit 2
 - A write whose command does not contain the text `.adaptrace/` is not checked, such as one after `cd .adaptrace`, or `adaptrace new --write`. `adaptrace new` and `supersede` do not write documents with errors. Commits and CI catch the rest
 - Without `jq`, the script exits 1 to let the user know
 - The problems may include ones that were there before. So the agent is told to fix only what it wrote and to tell the user about the rest. It is also told not to silence recommended-key warnings with `status: draft`, since documents with `status: draft` are not checked for them
-- `validate --strict` also reads the git history. In a bundle with many documents it takes time, so give the hook a long timeout
 
 ### Claude Code
 
@@ -247,12 +246,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-        with:
-          # validate reads each document's last commit (stale-generated).
-          fetch-depth: 0
       - uses: oven-sh/setup-bun@v2
       - run: bun add -g github:yutaponium/Adaptrace#<version>
       - run: adaptrace validate .adaptrace --strict
 ```
 
-With `--strict`, a document whose content (the body, `title`, a dependency key, `sources`) changed without a new `generated` (`stale-generated`) also fails. A document whose record has no hash (`sha256`) is checked with the git history, so the whole history is fetched (`fetch-depth: 0`). When every record and review request has a hash, the history is not needed. A document with a review request without a hash is checked with git; without the history it gets `stale-generated-skipped`, and a missed update goes unnoticed.
+With `--strict`, a document whose content (the body, `title`, a dependency key, `sources`) changed without a new `generated` (`stale-generated`) also fails. A document whose record has no hash (`sha256`) cannot be checked for missed updates, so it fails with `missing-content-hash`. Add the hashes once with `adaptrace stamp --backfill --write`. Up to v2.x, such documents were checked with the git history, which needed the whole history (`fetch-depth: 0`). From v3.0.0, `validate` needs no history.

@@ -230,7 +230,7 @@ function checkConcept(concept: Concept, issues: Issue[]) {
         key,
         r.kind === "invalid"
           ? `'sha256' in '${key}' must be a mapping of 'frontmatter' and 'body', each '${HASH_METHOD}:' and 64 lowercase hexadecimal digits`
-          : `'sha256' in '${key}' uses a method this version does not know (it reads '${HASH_METHOD}'), so the content is checked with git; update Adaptrace`,
+          : `'sha256' in '${key}' uses a method this version does not know (it reads '${HASH_METHOD}'), so a change made without a record is not checked; update Adaptrace`,
       );
     }
   }

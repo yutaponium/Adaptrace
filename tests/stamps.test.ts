@@ -11,6 +11,7 @@ import { textHashedStamp } from "../src/hash";
 import { createServer } from "../src/mcp";
 import { contentChanged } from "../src/stamps";
 import { validate } from "../src/validate";
+import { hashRecords } from "./hashed";
 
 // created, modified, and generated moved only by a change of the content
 // (ADR-063).
@@ -393,6 +394,8 @@ test("supersede --at in the past does not move a later modified back", async () 
     "decisions/new.md":
       "---\ntype: Decision\ntitle: New\ngenerated: { by: human:sato, at: 2026-11-01T10:00:00+09:00 }\n---\n\n# New\n",
   });
+  // supersede needs the hash in the new document's record (v3.0.0).
+  await hashRecords(dir);
   try {
     const { spyOn } = await import("bun:test");
     spyOn(console, "log").mockImplementation(() => {});
