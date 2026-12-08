@@ -140,7 +140,7 @@ generated: { by: human:sato, at: 2026-11-10T10:00:00+09:00 }
 
 - `type` は、本文から候補を挙げて、利用者に選んでもらう。PMBOKで使う型の名前（`Schedule Baseline`、`Cost Baseline`、`WBS` など）は、Adaptraceのガイド `docs/guide/pmbok.md` にある、「型を決める」の表に載っている。テンプレート `examples/pmbok/standard/` の文書の `type` も手本になる。どちらも読めなければ、型の名前を推測せず、利用者に尋ねる。テンプレートは、Adaptraceのリポジトリの `examples/pmbok/standard/` にある。探し方は、「共通の書き方」にある仕様の探し方と同じである。GitHubでは `https://github.com/yutaponium/Adaptrace/tree/v<版>/examples` にある。読めなければ、ディレクトリ名とファイル名も利用者に尋ねる
 - `title` は、元の文書の見出しをそのまま使う。元の文書にID（REQ-1、ADR-0001など）があれば、`title` にも残す
-- `state`（進み具合）は、推奨キーに `state` がある型に書く。Task、Risk、Decision、Change Requestである。元の文書に書いてなければ、値を尋ねる
+- `state`（進み具合）は、推奨キーに `state` がある型に書く。Task、Risk、Decision、Change Requestである。Milestoneなど、ほかの型でも、元の文書に進み具合が書いてあれば書く。`coverage` と `board` が読むためである。元の文書に書いてなければ、値を尋ねる
   - Decisionには、判断の状態（`proposed`、`accepted` など）を書く。元の文書（ADRの「ステータス」の欄など）にあれば、その値を写す
   - バンドルで使っている値があれば、それにそろえる。なければ、Taskは `to_do`、`in_progress`、`done` を勧める。`adaptrace board` が、この値を列として表示するため
   - Taskでは、次の箇条を上の箇条より優先する。Backlog.mdで運用しているかは、リポジトリのルートに `backlog/config.yml` があるかで判断する。リポジトリのルートは、コマンドを実行するディレクトリである。ほかのディレクトリだと利用者が言ったときは、そのディレクトリを使う。どちらでもなければ、この箇条とその下の箇条は当てはまらない。`statuses` に文字列の値がないときや、最後の文字列の値を下の規則で変換すると空になるとき（記号や空白だけの値）も当てはまらない。文字列でない値は、ないものとして扱う。`config.yml` を読めないときや、YAMLとして読めないときも当てはまらない。そのことを報告に書く
@@ -150,7 +150,8 @@ generated: { by: human:sato, at: 2026-11-10T10:00:00+09:00 }
     - 手順0の4の既存の文書で、途中のステータスを終わった意味で使っているように見えるTaskがあれば、報告に書く。このskillでは書き換えない。ADR-074で、そのTaskは完了にならない
   - Riskなどの値は、プロジェクトで決める。候補（`open`、`closed` など）を示して尋ねる
 - 型ごとの推奨キーを、仕様（`docs/spec/schema.md`）の「推奨キー」の表で確認し、差分に含める。ないと、`validate --strict` が `missing-recommended` を示す。値は推測で埋めない
-  - Meeting：`occurred_at` は議事録の日付から、`participants` は出席者の欄から提案する。時刻が分からなければ、日付だけを書く。出席者の欄がなければ、本文の人名から推測せず、利用者に尋ねる。分からなければ書かない
+  - Meeting：`occurred_at` は議事録の日付から、`participants` は出席者の欄から提案する。時刻が分からなければ、日付だけを書く。出席者の欄がなければ、本文の人名から推測せず、利用者に尋ねる。分からなければ書かない。時刻も、議事録になければ利用者に尋ねる。分からなければ日付だけを書く
+  - Communication：`occurred_at` と `participants` は、Meetingと同じ決まりで書く。`channel` は、やり取りの手段（メール、チャットなど）から提案する
   - Task、Risk：`owner` を尋ねる。担当がいないと利用者が確認したら、`owner: null` と書く
   - Requirement、Decision：根拠を `derived_from`、`depends_on`、`sources` のどれかで書く。根拠となる文書や資料がないと利用者が確認したら、`derived_from: null` と書く。根拠の有無は、手順4で依存関係の候補と一緒に尋ねる。Decisionの根拠には `satisfies` を数えない（手順3の「キーの選び方」）
   - Change Request：`received_at`、`requested_by`、`changes`、`state` を書く。既存の文書を変えない変更要求なら、利用者が確認してから `changes: null` と書く
@@ -285,7 +286,7 @@ generated: { by: claude-code/claude-opus-5-5, at: 2026-11-25T10:00:00+09:00 }
 
 1. `adaptrace validate --strict`：SHA-256を記録した後に実行する。手順0の時点と比べる
    - 増えたエラーと `missing-content-hash`：原因を説明して、修正の差分を示す
-   - 増えた `missing-recommended`：文書とキーを一覧にして報告する。値が分かれば、埋めるかを利用者と決める。`owner` などは `adaptrace set` で書く。根拠のうち、文書を指す `derived_from` と `depends_on` は `adaptrace link --add`、`sources` は `set --set sources=<題>` で書く。既存の文書に、依存関係のキーの `null`（`derived_from: null`、`depends_on: null`、`changes: null`）を書くコマンドはない。手順5の差分で確定させ、書いた後に残ったら、利用者が後で決めることとして報告する。`occurred_at` の `missing-recommended` と、日付だけの `occurred_at` の `invalid-datetime` は、終了コードを変えない
+   - 増えた `missing-recommended`：文書とキーを一覧にして報告する。値が分かれば、埋めるかを利用者と決める。`owner` などは `adaptrace set` で書く。根拠のうち、文書を指す `derived_from` と `depends_on` は `adaptrace link --add` で書く。`sources` と、依存関係のキーの `null`（`derived_from: null`、`depends_on: null`、`changes: null`）は、手順5の差分で確定させる。書いた後に残ったら、利用者が後で決めることとして報告する。`set` で `sources` を書くと、`generated` が今の日時に変わり、元の日時が失われる。依存元も見直しの対象になる。`null` を既存の文書に書くコマンドはない。`occurred_at` の `missing-recommended` と、日付だけの `occurred_at` の `invalid-datetime` は、終了コードを変えない
    - 利用者が値を決めていない推奨キーの警告が残り、終了コードが1のまま終わるのは、正常な結果である。報告に残った警告を書き、CIで `validate --strict` を使っているなら、値を埋めるまで失敗することを伝える
 2. `adaptrace stale`：新しく張った依存関係のため、古いと示される文書があれば知らせる。依存先の方が新しいためで、手順5で `link --reviewed` で記録した文書のほかは、見直しの対象として報告する
 3. 上流の文書を1つ選び、`adaptrace impact <文書> --order review` を実行して、並んだ文書が意図どおりかを利用者と確認する。`needs review` が付くのは、その文書より古い文書だけなので、「0 documents to review」でも問題ない。確認するのは、並んだ文書の顔ぶれである
