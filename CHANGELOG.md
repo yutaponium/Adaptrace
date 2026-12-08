@@ -12,6 +12,7 @@
 
 ### Changed
 
+- `estimate --llm` の表示（`text` と `markdown`）で、LLMが返した `work` とエラーの文を、`conflicts` や `meeting` と同じく無害化するようにした。改行と制御文字を除き、Markdownでは記法をエスケープして、URLをコードにする。`json` の値は変えない。あわせて、LLMや文書の文を表示するときに、行区切りと、表示の向きを変える制御文字も除き、Markdownでは `www.` で始まるホストとメールアドレスもコードにするようにした（`conflicts`、`meeting`、`coverage` も同じ）
 - `README.md`、利用者向けのガイド、仕様の手順を、`review` と `set` に合わせた（ADR-077、ADR-078）。MCPの `propose_stamp` の説明文も、依頼を済ませるときは `propose_review` を案内するようにした。`--help` の `new` の `--set` の説明で、追跡するファイルは `resource=<パス>` で書くと案内するようにした
 - skillの手順を、`review` と `set` に合わせた（ADR-077、ADR-078）。見直しの記録は、`settle` と `stamp --verified` の代わりに `review` で書く。既存の文書のフロントマターは、手で書かずに `set` で変える。手順の `supersede` には `--by` を付ける。プラグインのhookの案内も同じく変えた
 - MCPの `assess_context`、`progress`、`stale` の説明文と、`link` と `supersede` のメッセージで、見直しの記録に `review`（MCPでは `propose_review`）を案内するようにした（ADR-077）。これまでは、`propose_update` の `review: true` や `settle` を案内していた。`propose_update` の説明文とエラーメッセージ、`assess` の `withheld` の文でも、見直しの記録は `review` か `propose_review` で行うことを案内するようにした。ハッシュのない記録や依頼には、今までどおり `settle` や `stamp` を案内する
