@@ -230,7 +230,7 @@ export function registerProposeUpdate(
     {
       title: "Propose a change to a document",
       description:
-        "Draft a change to an existing document: set or remove frontmatter keys and/or replace the body. To record a review, use propose_review (ADR-077); review: true here stays until v3.0.0 (ADR-076). modified is set to now; generated is set to now only when the content changes: the body, title, a dependency key or sources (ADR-063), not state, owner or tags alone. created, generated, modified and timestamp in set or unset are ignored (timestamp goes when generated is written), and an edit left with nothing else is refused. With review: true, record a review that needed no change of meaning instead: an entry for now is added to verified and generated stays; with it, set or unset may only touch review_requested, to remove the review requests this review settles, and body may fix the wording. With or without review, set of review_requested only keeps entries there now (entries stale cannot read stay; unset is refused while there are any); while a readable request without a sha256 is there, every readable request is removed together (ADR-072), and an edit that removes requests without changing the content is refused: use review: true (ADR-067: a request stays until its entry is removed; dates do not settle it). Either way, the SHA-256 of the local files named in resource and sources (resource_sha256, sources[].sha256) is set to what they are now with review: true, or with resources: true for an edit. generated and verified are written with the sha256 of the content they record (ADR-064). Returns the new content, a diff and the validate issues. Nothing is written. A review (review: true, or an edit that removes review requests) is refused while the document is older than a dependency not named in ack, other than the documents of its review requests (settled or kept) and the dependencies the edit removes: name in ack each dependency the document was reviewed against (the assessed document, for example), after reviewing it against any other one listed (ADR-072).",
+        "Draft a change to an existing document: set or remove frontmatter keys and/or replace the body. To record a review, use propose_review (ADR-077); review: true here stays until v3.0.0 (ADR-076). modified is set to now; generated is set to now only when the content changes: the body, title, a dependency key or sources (ADR-063), not state, owner or tags alone. created, generated, modified and timestamp in set or unset are ignored (timestamp goes when generated is written), and an edit left with nothing else is refused. With review: true, record a review that needed no change of meaning instead: an entry for now is added to verified and generated stays; with it, set or unset may only touch review_requested, to remove the review requests this review settles, and body may fix the wording. With or without review, set of review_requested only keeps entries there now (entries stale cannot read stay; unset is refused while there are any); while a readable request without a sha256 is there, every readable request is removed together (ADR-072), and an edit that removes requests without changing the content is refused: record the review with propose_review (ADR-067: a request stays until its entry is removed; dates do not settle it). Either way, the SHA-256 of the local files named in resource and sources (resource_sha256, sources[].sha256) is set to what they are now with review: true, or with resources: true for an edit. generated and verified are written with the sha256 of the content they record (ADR-064). Returns the new content, a diff and the validate issues. Nothing is written. A review (review: true, or an edit that removes review requests) is refused while the document is older than a dependency not named in ack, other than the documents of its review requests (settled or kept) and the dependencies the edit removes: name in ack each dependency the document was reviewed against (the assessed document, for example), after reviewing it against any other one listed (ADR-072).",
       inputSchema: {
         path: z.string(),
         set: z.record(z.string(), z.unknown()).optional(),
@@ -475,9 +475,9 @@ export function registerProposeUpdate(
       ) {
         return fail(
           resources
-            ? "resources records the files' sha256 along with an edit; to record them without one, use review: true"
+            ? "resources records the files' sha256 along with an edit; to record them with a review, use propose_review with files: true"
             : settling.kept !== undefined
-              ? "keeping every review request changes nothing: remove the requests a review settles, with review: true when nothing else changes"
+              ? "keeping every review request changes nothing: record the review with propose_review, which settles the requests (because picks them)"
               : "nothing to change: created, modified, generated and timestamp are set by Adaptrace (fix a malformed created or modified by hand); give the keys or the body to change",
         );
       }
@@ -568,7 +568,7 @@ export function registerProposeUpdate(
         (settles || rewritten === before)
       ) {
         return fail(
-          "this edit changes no content (body, title, dependency keys or sources), so it records no review: settle review_requested with review: true, and make the other changes in another call",
+          "this edit changes no content (body, title, dependency keys or sources), so it records no review: settle review_requested with propose_review, and make the other changes in another call",
         );
       }
       return proposeIfReadable(bundle, found, before, text);

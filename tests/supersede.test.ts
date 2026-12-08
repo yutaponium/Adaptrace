@@ -48,6 +48,7 @@ test("supersede shows the changes and writes nothing", async () => {
     "  depends_on: ../decisions/mail.md -> /decisions/sns.md",
   );
   expect(out).toContain("  status: deprecated");
+  expect(out).toContain("record the review with adaptrace review");
   expect(out).toMatch(
     /To review: [^\n]*\n {2}acceptance\/mail.md\n {2}tasks\/account.md\n {2}tasks\/sender.md\n/,
   );
