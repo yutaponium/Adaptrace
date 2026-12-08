@@ -234,3 +234,76 @@ test("a record whose sha256 uses an unknown method is not checked, and fails --s
   expect(r.out).toContain("update Adaptrace");
   expect(r.code).toBe(1);
 });
+
+test("link without --reviewed and review advise stamp --backfill for a record without a hash, and stamp for a legacy timestamp", async () => {
+  const dir = await copy();
+  const path = join(dir, "tasks/setup.md");
+  const link = () =>
+    cli([
+      "link",
+      "tasks/setup.md",
+      "--add",
+      "depends_on=/decisions/sns.md",
+      "--by",
+      "human:sato",
+      "--bundle",
+      dir,
+    ]);
+  const review = () =>
+    cli(["review", "tasks/setup.md", "--by", "human:sato", "--bundle", dir]);
+  // A record without a hash: backfill adds one.
+  const linked = await link();
+  expect(linked.code).toBe(2);
+  expect(linked.err).toContain("add one first with adaptrace stamp --backfill");
+  const reviewed = await review();
+  expect(reviewed.code).toBe(2);
+  expect(reviewed.err).toContain(
+    "then add the hash with adaptrace stamp --backfill",
+  );
+  // A legacy timestamp: backfill skips it, so stamp records it.
+  const text = await readFile(path, "utf8");
+  await writeFile(
+    path,
+    text.replace(/^generated: .*$/m, "timestamp: 2026-11-01T10:00:00+09:00"),
+  );
+  const legacyLink = await link();
+  expect(legacyLink.code).toBe(2);
+  expect(legacyLink.err).toContain("record it first with adaptrace stamp");
+  // The error line only: the help follows it.
+  expect(legacyLink.err.split("\n")[0]).not.toContain("--backfill");
+  const legacyReview = await review();
+  expect(legacyReview.code).toBe(2);
+  expect(legacyReview.err).toContain(
+    "then record the content with adaptrace stamp",
+  );
+  // The error line only: the help follows it.
+  expect(legacyReview.err.split("\n")[0]).not.toContain("--backfill");
+});
+
+test("set advises review, not settle, to settle the requests of a draft", async () => {
+  const dir = await copy();
+  const path = join(dir, "tasks/setup.md");
+  await writeFile(
+    path,
+    (await readFile(path, "utf8")).replace(
+      "\ngenerated:",
+      "\nstatus: draft\nreview_requested:\n  - { by: adaptrace/supersede, at: 2026-11-06T10:00:00+09:00, because: /decisions/sns.md }\ngenerated:",
+    ),
+  );
+  const r = await cli([
+    "set",
+    "tasks/setup.md",
+    "--set",
+    "title=New",
+    "--by",
+    "human:sato",
+    "--bundle",
+    dir,
+  ]);
+  expect(r.code).toBe(2);
+  const line = r.err.split("\n")[0] ?? "";
+  expect(line).toContain(
+    "record it with adaptrace stamp, then settle its requests with adaptrace review",
+  );
+  expect(line).not.toContain("adaptrace settle");
+});

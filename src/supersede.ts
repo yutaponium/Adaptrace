@@ -1,5 +1,10 @@
 import type { Bundle } from "./bundle";
-import { driftIssues, hashDrift, latestRecords, uncheckedError } from "./drift";
+import {
+  hashDrift,
+  latestRecords,
+  staleGenerated,
+  uncheckedError,
+} from "./drift";
 import {
   addReviewRequest,
   comments,
@@ -533,9 +538,7 @@ export function planSupersede(
     // check, and one with the hash would take the change as Adaptrace's.
     // A document the hash cannot check gets a request without one, and
     // validate reports it as missing-content-hash.
-    const drift = driftIssues(bundle, [doc]).find(
-      (i) => i.code === "stale-generated",
-    );
+    const drift = staleGenerated(bundle, doc);
     if (drift !== undefined) {
       return {
         error: `${doc.path}: ${drift.message}; then run supersede again (stale-generated; a review request written over it would hide that change)`,
@@ -695,9 +698,7 @@ export function planSupersede(
       // record (ADR-069): stale-generated stops at the newest record. At the
       // same instant, the keys written here would join that change, and its
       // advice would undo them. That change is settled first.
-      const drift = driftIssues(bundle, [newDoc]).find(
-        (i) => i.code === "stale-generated",
-      );
+      const drift = staleGenerated(bundle, newDoc);
       if (drift !== undefined) {
         return {
           // The skills match this text (at the same instant too, where the

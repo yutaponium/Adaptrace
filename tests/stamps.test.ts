@@ -196,10 +196,15 @@ test("propose_update moves generated only when the content changes, and modified
     }
     // A record without a hash cannot tell a change made without a record:
     // a change of the content is refused, as set refuses it.
-    for (const path of ["tasks/b.md", "tasks/t.md"]) {
+    // The advice by what it has: a hash added with backfill, or a legacy
+    // timestamp, which backfill skips, recorded with propose_stamp.
+    for (const [path, advice] of [
+      ["tasks/b.md", "the CLI's adaptrace stamp --backfill"],
+      ["tasks/t.md", "record it with propose_stamp"],
+    ] as const) {
       const r = await update({ path, body: "\n# A\n\nnew\n" });
       expect(r.isError).toBe(true);
-      expect(r.text).toContain("the CLI's adaptrace stamp --backfill");
+      expect(r.text).toContain(advice);
     }
     // A body edited by hand after the record: recorded first.
     await writeFile(
