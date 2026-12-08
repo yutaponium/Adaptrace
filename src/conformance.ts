@@ -138,6 +138,16 @@ export function formIssues(
     ),
   );
   const issues: FormIssue[] = [];
+  // A file whose frontmatter cannot be read is no concept: validate
+  // reports it, and it is fixed by hand first.
+  for (const e of bundle.invalid) {
+    if (wanted !== null && !wanted.has(e.path)) continue;
+    issues.push({
+      path: e.path,
+      reason: "validate reports errors in it",
+      mechanical: false,
+    });
+  }
   for (const concept of bundle.concepts.values()) {
     if (wanted !== null && !wanted.has(concept.path)) continue;
     // validate's errors first: they are fixed by hand before anything

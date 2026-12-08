@@ -1,4 +1,10 @@
-import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
+import {
+  existsSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+} from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import pkg from "../../../package.json";
 import { CONFIG_FILE } from "../../config";
@@ -38,6 +44,27 @@ function bundleRoot(dir: string): boolean {
   }
 }
 
+// Whether `dir` holds a document of a bundle (a Markdown file with a type
+// in its frontmatter): OKF requires neither index.md nor log.md at the
+// root, so a bundle may show itself only by its documents.
+function hasDocument(dir: string): boolean {
+  let names: string[];
+  try {
+    names = readdirSync(dir);
+  } catch {
+    return false;
+  }
+  return names.some((n) => {
+    if (!n.endsWith(".md")) return false;
+    try {
+      const parsed = parseDocument(readFileSync(join(dir, n), "utf8"));
+      return parsed.ok && typeof parsed.frontmatter?.type === "string";
+    } catch {
+      return false;
+    }
+  });
+}
+
 // The bundle `given` is inside, or null. A directory that is a bundle
 // root itself is not looked above: a log.md or an index.md of the
 // project around it does not make it part of another. Real paths are
@@ -52,7 +79,7 @@ function enclosingBundle(given: string): string | null {
     if (topReal !== null && relative(topReal, up).startsWith("..")) {
       return null;
     }
-    if (bundleRoot(up)) return up;
+    if (bundleRoot(up) || hasDocument(up)) return up;
     if (dirname(up) === up) return null;
   }
 }

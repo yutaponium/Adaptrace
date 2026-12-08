@@ -24,7 +24,7 @@ import { dependencyTarget } from "./graph";
 import { recordHash, textHashedStamp } from "./hash";
 import { git } from "./history";
 import { migrateDates } from "./migrate";
-import { planStamp } from "./stamp";
+import { hiddenError, planStamp } from "./stamp";
 import { type Stamp, withModified } from "./stamps";
 
 export type MigrateStep = "dates" | "hash" | "reviewed";
@@ -154,6 +154,11 @@ function hashDated(
     : withModified(edited, stamp);
 }
 
+function parsedFrontmatter(text: string): Record<string, unknown> {
+  const parsed = parseDocument(text);
+  return parsed.ok && parsed.frontmatter !== null ? parsed.frontmatter : {};
+}
+
 // Whether the dates step must give `fm` its date: a generated with a by
 // and no at. A record without by is fixed by hand.
 function undated(fm: Record<string, unknown>): boolean {
@@ -234,6 +239,11 @@ export function planMigrate(
       // A record a review cannot fix: the legacy timestamp would stay the
       // date of its content, and a record without by or a readable at
       // stays one.
+      if (undated(parsedFrontmatter(read(path)))) {
+        return {
+          error: `${path}: its generated has no at; run adaptrace migrate on the whole bundle first, which takes it from git`,
+        };
+      }
       if (
         issue.reason.startsWith("its latest record is the legacy timestamp") ||
         / has no by, or no at with a time and a UTC offset$/.test(issue.reason)
@@ -276,6 +286,13 @@ export function planMigrate(
         text = edited;
       }
       const withoutRequests = withFiles(bundle, [{ path, text }]);
+      // A dependency newer than the document is acknowledged, whether
+      // the meaning changed or not, as review does.
+      const hidden = hiddenError(withoutRequests, path, [
+        ...(options.ack ?? []),
+        ...settled,
+      ]);
+      if (hidden !== null) return { error: hidden };
       const stamped = planStamp(
         withoutRequests,
         [path],
@@ -311,8 +328,16 @@ export function planMigrate(
       const dates = migrateDates(bundle);
       if (dates.refused !== null) {
         // Outside git, nothing to date is no step left undone: only a
-        // generated without its at needs the date.
-        if ([...bundle.concepts.values()].some((c) => undated(c.frontmatter))) {
+        // generated without its at needs the date. In a shallow clone, a
+        // full clone would date every document without a record too.
+        const shallow = dates.refused.startsWith("a shallow clone");
+        if (
+          [...bundle.concepts.values()].some(
+            (c) =>
+              undated(c.frontmatter) ||
+              (shallow && c.frontmatter.generated === undefined),
+          )
+        ) {
           stepErrors.push(`no date taken from git: ${dates.refused}`);
         }
       } else {

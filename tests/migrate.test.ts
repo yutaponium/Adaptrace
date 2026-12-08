@@ -830,3 +830,99 @@ test("a directory of a bundle made by init is refused", async () => {
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("a file whose frontmatter cannot be read stays in the remaining list", async () => {
+  const r = await repo();
+  try {
+    await r.write("req/bad.md", "# no frontmatter\n");
+    await r.write("req/a.md", DOC(GENERATED));
+    r.commit();
+    const out = await cli(["migrate", r.bundle, "--format", "json"]);
+    const json = JSON.parse(out.out);
+    expect(json.remaining.map((i: { path: string }) => i.path)).toContain(
+      "req/bad.md",
+    );
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
+test("migrate --reviewed --meaning-changed asks to acknowledge a newer dependency", async () => {
+  const r = await repo();
+  try {
+    await r.write("req/b.md", DOC(""));
+    await r.write(
+      "req/a.md",
+      DOC(
+        "generated: { by: human:x, at: 2026-01-01T00:00:00Z }\ndepends_on: /req/b.md\nreview_requested:\n  - { by: adaptrace/x, at: 2026-01-02T00:00:00Z, because: /req/a.md }\n",
+      ),
+    );
+    r.commit();
+    await cli([
+      "stamp",
+      "req/b.md",
+      "--bundle",
+      r.bundle,
+      "--by",
+      "human:x",
+      "--write",
+    ]);
+    const out = await cli([
+      "migrate",
+      "req/a.md",
+      "--bundle",
+      r.bundle,
+      "--reviewed",
+      "--meaning-changed",
+      "--by",
+      "human:x",
+    ]);
+    expect(out.code).toBe(2);
+    expect(out.out).toContain("--ack");
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
+test("a directory of a bundle known only by its documents is refused", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-docs-"));
+  try {
+    await writeFile(join(dir, "goal.md"), DOC(GENERATED));
+    await mkdir(join(dir, "req"));
+    await writeFile(join(dir, "req/a.md"), DOC(GENERATED));
+    const out = await cli(["migrate", join(dir, "req")]);
+    expect(out.code).toBe(2);
+    expect(out.out).toContain("inside the bundle");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("a shallow clone that cannot date a document without a record is a step not run", async () => {
+  const r = await repo();
+  const clone = await mkdtemp(join(tmpdir(), "adaptrace-shallow-"));
+  try {
+    await r.write("req/a.md", DOC(""));
+    r.commit("2026-01-01T09:00:00+09:00");
+    await r.write("req/b.md", DOC(""));
+    r.commit("2026-01-02T09:00:00+09:00");
+    Bun.spawnSync([
+      "git",
+      "clone",
+      "-q",
+      "--depth",
+      "1",
+      `file://${r.dir}`,
+      join(clone, "c"),
+    ]);
+    const out = await cli([
+      "migrate",
+      join(clone, "c", relative(r.dir, r.bundle)),
+    ]);
+    expect(out.code).toBe(1);
+    expect(out.out).toContain("Steps not run");
+  } finally {
+    await rm(clone, { recursive: true, force: true });
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
