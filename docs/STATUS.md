@@ -64,7 +64,7 @@
 - [ ] skillの試験（2026-12-07）で出た、ほかのSkill issuesに対応する。複数回出たものは次のとおり
   - Backlog.mdの箇条が長く、条件が入れ子で読みにくい（`adaptrace-minutes`、`adaptrace-adopt`、`adaptrace-change-request`）
   - Taskを作った後に `sync` でBacklog.mdに書き出す手順がない（`adaptrace-adopt`、`adaptrace-minutes`）。skillの範囲の決定なので、ADRで相談する
-  - `adaptrace-minutes`：`supersede` の例に `--by` がない。承認の時点では新しい判断がなく、`supersede` のプレビューを実行できない
+  - `adaptrace-minutes`：承認の時点では新しい判断がなく、`supersede` のプレビューを実行できない（`--by` がない件は、2026-12-08に対応した）
   - `adaptrace-adopt`：フロントマターを追加すると、`git mv` でも移動として扱われないことがある。`state` を書く型が、`schema.md` の推奨キーと食い違う
   - `adaptrace-change-request`：「おすすめで」が続いたときの終わり方がない。`meeting` のプレビューの例に `--by` がない。会議の予定日が過去でも確認しない
   - 3つのskillに共通：`log.md` の行の順番と単位、新しい `index.md` の見出しが決まっていない
