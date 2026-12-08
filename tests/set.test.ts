@@ -160,7 +160,7 @@ test("set does not record a content change with a body edited by hand", async ()
   const r = await set(dir, "--set", "title=Another title");
   expect(r.code).toBe(2);
   expect(r.err).toContain(
-    "its content changed after its latest record without a record",
+    "its body changed after its latest record without a record; record that first with adaptrace review or adaptrace stamp",
   );
   // A key other than the content is still changed.
   const state = await set(dir, "--set", "state=done", "--write");
@@ -190,4 +190,87 @@ test("set gives the change as JSON", async () => {
   expect(out.set).toEqual(["tags"]);
   expect(out.written).toBe(false);
   expect(out.diff).toContain("+tags:");
+});
+
+test("set refuses a quoted key it would write twice, and keeps comments of the records", async () => {
+  const dir = await bundle();
+  const p = join(dir, TASK);
+  const text = await readFile(p, "utf8");
+  await writeFile(p, text.replace(/^state:/m, '"state":'));
+  const quoted = await set(dir, "--set", "state=done");
+  expect(quoted.code).toBe(2);
+  expect(quoted.err).toContain("cannot be changed safely");
+  await writeFile(p, text.replace(/^(generated: .*)$/m, "$1  # by sato"));
+  const comment = await set(dir, "--set", "title=Prepare the mail relay");
+  expect(comment.code).toBe(2);
+  expect(comment.err).toContain("would remove a comment");
+});
+
+test("set keeps a source with the same title as it is", async () => {
+  const dir = await bundle();
+  const p = join(dir, TASK);
+  await writeFile(
+    p,
+    (await readFile(p, "utf8")).replace(
+      /^generated:/m,
+      "sources:\n  - { title: RFP, url: https://example.com/rfp }\ngenerated:",
+    ),
+  );
+  expect(
+    (await cli(dir, ["stamp", TASK, "--by", "human:sato", "--write"])).code,
+  ).toBe(0);
+  const r = await set(
+    dir,
+    "--set",
+    "sources=RFP",
+    "--set",
+    "sources=RFP v2",
+    "--write",
+  );
+  expect(r.err).toBe("");
+  expect(r.code).toBe(0);
+  expect((await fm(dir)).sources).toEqual([
+    { title: "RFP", url: "https://example.com/rfp" },
+    { title: "RFP v2" },
+  ]);
+  const none = await set(dir, "--set", "sources=null");
+  expect(none.code).toBe(2);
+  expect(none.err).toContain("--unset sources");
+});
+
+test("set reads a key named like an object property as any other", async () => {
+  const dir = await bundle();
+  const r = await set(dir, "--set", "toString=x");
+  expect(r.err).toBe("");
+  expect(r.code).toBe(0);
+  const missing = await set(dir, "--unset", "constructor");
+  expect(missing.code).toBe(2);
+  expect(missing.err).toContain("has no 'constructor' to remove");
+});
+
+test("set refuses a title change over a dependency changed since, until --ack names it", async () => {
+  const dir = await bundle();
+  const sender = "tasks/sender.md";
+  const run = (...args: string[]) => cli(dir, [...args, "--by", "human:sato"]);
+  expect((await run("stamp", sender, "--at", AT, "--write")).code).toBe(0);
+  // A dependency changed after it.
+  expect((await run("stamp", "decisions/mail.md", "--write")).code).toBe(0);
+  const r = await run("set", sender, "--set", "title=Build the mail sender");
+  expect(r.code).toBe(2);
+  expect(r.err).toContain("give --ack for each");
+  // A key other than the content does not move generated.
+  expect(
+    (await run("set", sender, "--set", "state=done", "--write")).code,
+  ).toBe(0);
+  const acked = await run(
+    "set",
+    sender,
+    "--set",
+    "title=Build the mail sender",
+    "--ack",
+    "decisions/mail.md",
+    "--write",
+  );
+  expect(acked.err).toBe("");
+  expect(acked.code).toBe(0);
 });

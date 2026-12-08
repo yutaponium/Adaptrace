@@ -5,10 +5,15 @@
 // with stamp, settle and review.
 import type { Bundle } from "./bundle";
 import { driftIssues } from "./drift";
-import { comments, editFrontmatter, parseDocument } from "./frontmatter";
+import {
+  comments,
+  editFrontmatter,
+  frontmatterLines,
+  parseDocument,
+} from "./frontmatter";
 import { textHashedStamp } from "./hash";
 import { DEPENDENCY_KEYS } from "./schema";
-import { recordStamp } from "./stamp";
+import { hiddenError, recordStamp } from "./stamp";
 import { contentChanged, type Stamp, withModified } from "./stamps";
 
 export interface SetChange {
@@ -36,10 +41,10 @@ export function refusedKey(key: string): string | null {
   if (key === "supersedes") {
     return `'supersedes' is a dependency key: use adaptrace supersede`;
   }
-  if (key in DEPENDENCY_KEYS) {
+  if (Object.hasOwn(DEPENDENCY_KEYS, key)) {
     return `'${key}' is a dependency key: use adaptrace link`;
   }
-  const why = RECORD_KEYS[key];
+  const why = Object.hasOwn(RECORD_KEYS, key) ? RECORD_KEYS[key] : undefined;
   return why === undefined ? null : `'${key}' is a record: ${why}`;
 }
 
@@ -52,14 +57,18 @@ export function planSet(
     set: Record<string, unknown>;
     unset: string[];
     given: boolean;
+    // Dependencies changed after the document that the person reviewed
+    // it against too (--ack).
+    ack?: string[];
   },
 ): SetChange | { error: string } {
-  const { set, unset } = options;
+  const { unset } = options;
+  let set = options.set;
   for (const key of [...Object.keys(set), ...unset]) {
     const refused = refusedKey(key);
     if (refused !== null) return { error: refused };
   }
-  const both = unset.find((k) => k in set);
+  const both = unset.find((k) => Object.hasOwn(set, k));
   if (both !== undefined) {
     return { error: `'${both}' is given to both --set and --unset` };
   }
@@ -75,9 +84,26 @@ export function planSet(
     return { error: `${path} cannot be read; fix its frontmatter first` };
   }
   const fm = parsed.frontmatter;
-  const missing = unset.find((k) => !(k in fm));
+  const missing = unset.find((k) => !Object.hasOwn(fm, k));
   if (missing !== undefined) {
     return { error: `${path} has no '${missing}' to remove` };
+  }
+  // A source already there with the same title keeps what it records
+  // (a resource and its sha256, a url): only the list is replaced.
+  if (Array.isArray(set.sources) && Array.isArray(fm.sources)) {
+    const old = fm.sources as unknown[];
+    set = {
+      ...set,
+      sources: (set.sources as { title: unknown }[]).map(
+        (n) =>
+          old.find(
+            (o) =>
+              o !== null &&
+              typeof o === "object" &&
+              (o as Record<string, unknown>).title === n.title,
+          ) ?? n,
+      ),
+    };
   }
   // A new key goes above modified and generated, as the skills write
   // one (modified stays just above generated).
@@ -101,7 +127,9 @@ export function planSet(
     Object.entries(set).some(
       ([k, v]) => JSON.stringify(back.frontmatter?.[k]) !== JSON.stringify(v),
     ) ||
-    unset.some((k) => back.frontmatter !== null && k in back.frontmatter)
+    unset.some(
+      (k) => back.frontmatter !== null && Object.hasOwn(back.frontmatter, k),
+    )
   ) {
     return {
       error: `${path}: the frontmatter cannot be changed safely (a quoted key, for example); edit it by hand`,
@@ -117,14 +145,32 @@ export function planSet(
   // part of this change.
   if (changed) {
     const concept = bundle.concepts.get(path);
-    if (
-      concept !== undefined &&
-      driftIssues(bundle, [concept]).some((i) => i.code === "stale-generated")
-    ) {
+    const drift =
+      concept === undefined
+        ? undefined
+        : driftIssues(bundle, [concept]).find(
+            (i) => i.code === "stale-generated",
+          );
+    if (drift !== undefined) {
+      // review refuses a frontmatter changed without a record (ADR-078).
+      const bodyOnly = drift.message.startsWith("the content (body)");
       return {
-        error: `${path}: its content changed after its latest record without a record; record that first (adaptrace stamp, or adaptrace review), then run set`,
+        error: bodyOnly
+          ? `${path}: its body changed after its latest record without a record; record that first with adaptrace review or adaptrace stamp, then run set`
+          : `${path}: its frontmatter changed after its latest record without a record; undo that change, or record it with adaptrace stamp, then run set`,
       };
     }
+  }
+  // generated moves the document past every dependency: one changed since
+  // must have been looked at too, as for a review (ADR-072).
+  if (changed) {
+    const hidden = hiddenError(bundle, path, options.ack ?? []);
+    if (hidden !== null) return { error: hidden };
+  } else if ((options.ack ?? []).length > 0) {
+    return {
+      error:
+        "--ack is for a change of title or sources, which writes generated",
+    };
   }
   const timed = recordStamp(path, fm, stamp, options.given);
   if ("error" in timed) return timed;
@@ -148,12 +194,55 @@ export function planSet(
       ["timestamp"],
     );
   }
+  const final = withModified(text, timed);
+  const unsafe = unsafeResult(before, final, set, unset, changed);
+  if (unsafe !== null) return { error: `${path}: ${unsafe}` };
   return {
     path,
     before,
-    text: withModified(text, timed),
+    text: final,
     record: changed ? "generated" : "modified",
     set: Object.keys(set),
     unset,
   };
+}
+
+// Why the text written is not what was asked, or null: a comment removed,
+// or a key written twice or left (a quoted key is not edited but added,
+// and a YAML reader takes the last one).
+function unsafeResult(
+  before: string,
+  text: string,
+  set: Record<string, unknown>,
+  unset: string[],
+  changed: boolean,
+): string | null {
+  if (comments(text) < comments(before)) {
+    return "the change would remove a comment in the frontmatter; edit it by hand";
+  }
+  const lines = frontmatterLines(text);
+  const count = (key: string) =>
+    lines.filter((l) => {
+      const m = /^(["']?)([^"':]+)\1\s*:/.exec(l);
+      return m?.[2] === key;
+    }).length;
+  const once = [
+    ...Object.keys(set),
+    "modified",
+    ...(changed ? ["generated"] : []),
+  ];
+  const none = [...unset, ...(changed ? ["timestamp"] : [])];
+  const back = parseDocument(text);
+  if (
+    once.some((k) => count(k) !== 1) ||
+    none.some((k) => count(k) !== 0) ||
+    !back.ok ||
+    back.frontmatter === null ||
+    Object.entries(set).some(
+      ([k, v]) => JSON.stringify(back.frontmatter?.[k]) !== JSON.stringify(v),
+    )
+  ) {
+    return "the frontmatter cannot be changed safely (a quoted key, for example); edit it by hand";
+  }
+  return null;
 }

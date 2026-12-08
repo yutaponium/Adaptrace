@@ -1,6 +1,7 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { findConcept } from "../../impact";
+import { ackedDocuments } from "../../link";
 import { pushWriteTail } from "../../output";
 import { proposeFiles } from "../../propose";
 import { planSet, refusedKey } from "../../set";
@@ -37,6 +38,13 @@ export async function runSet({
   if (unset.some((k) => k === "")) {
     throw new UsageError("--unset needs a key");
   }
+  // No source: the key goes (new's advice, derived_from=null, is a
+  // dependency key, which set does not change).
+  if ((values.set ?? []).some((p) => /^\s*sources\s*=\s*null\s*$/i.test(p))) {
+    throw new UsageError(
+      "--set sources=null names no source; to remove sources, give --unset sources (derived_from=null, which records that there is no basis, is a dependency key, which set does not change)",
+    );
+  }
   const set = parseSet(values.set ?? [], []);
   const at = atOption(values.at);
   const bundle = await openBundle(bundleDir);
@@ -49,7 +57,16 @@ export async function runSet({
     path,
     readerFor(bundle.root),
     { by: values.by, at },
-    { set, unset, given: values.at !== undefined },
+    {
+      set,
+      unset,
+      given: values.at !== undefined,
+      ack: (() => {
+        const acked = ackedDocuments(bundle, values.ack ?? []);
+        if ("error" in acked) throw new UsageError(acked.error);
+        return acked;
+      })(),
+    },
   );
   if ("error" in change) throw new UsageError(change.error);
   const proposed = proposeFiles(bundle, [change]);
@@ -114,6 +131,6 @@ export const setCommand: Command = {
   name: "set",
   takesDocument: true,
   extraPositionals: 0,
-  options: ["format", "at", "write", "by", "set", "unset"],
+  options: ["format", "at", "write", "by", "set", "unset", "ack"],
   run: runSet,
 };

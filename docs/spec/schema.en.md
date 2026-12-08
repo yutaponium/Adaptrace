@@ -237,11 +237,12 @@ The features that write set the datetimes as follows.
 | `migrate-dates` | Written only when missing | Written when missing, or when older than the `generated` it writes | Written only when missing |
 | `stamp` | Unchanged | Moved | Moved. With `--verified`, unchanged, and an entry is added to `verified` |
 | `stamp --backfill` | Unchanged | Moved | Unchanged. A `sha256` is added to the latest record |
+| `set` | Unchanged | Moved | Moved only when `title` or `sources` changes |
 | `link` | Unchanged | Moved | Unchanged. A review request or `verified` is added. Moved for a `status: draft` document |
 | `settle` | Unchanged | Moved | Unchanged. `verified` is added. Moved with `--changed` |
 | `review` | Unchanged | Moved | Unchanged. `verified` is added. Moved with `--meaning-changed` |
 
-`by` is the actor given with `--by` or the MCP `by`. The default is `adaptrace/<version>`. `stamp` with documents, `link`, `settle` and `review` need `--by`. The only exception is `migrate-dates`, which uses `process:git` or the `by` of `generated`, `verified` or `review_requested` written in the document ("Migrating dates" below).
+`by` is the actor given with `--by` or the MCP `by`. The default is `adaptrace/<version>`. `stamp` with documents, `set`, `link`, `settle` and `review` need `--by`. The only exception is `migrate-dates`, which uses `process:git` or the `by` of `generated`, `verified` or `review_requested` written in the document ("Migrating dates" below).
 
 ### Detecting missed updates
 
@@ -304,7 +305,7 @@ generated: { by: human:alice, at: 2026-12-01T10:00:00+09:00, sha256: { frontmatt
 - The body side of `v1`
   - A leading BOM is removed and line ends become LF. Blank lines before the body and whitespace and blank lines at its end are removed. It is hashed in UTF-8
   - Spaces at the end of a line are kept: in Markdown, two of them are a line break. No Unicode normalization is applied
-- The features that write `generated` or `verified` write `sha256` too: `new`, `extract --write`, `meeting --write`, `sync`, `supersede`, `stamp`, `link`, `settle`, `review`, MCP `propose_document` and `propose_update`, and the update proposals of `assess`. `link` writes it in review requests too. `migrate-dates` does not ("Migrating dates" above)
+- The features that write `generated` or `verified` write `sha256` too: `new`, `extract --write`, `meeting --write`, `sync`, `supersede`, `stamp`, `set`, `link`, `settle`, `review`, MCP `propose_document` and `propose_update`, and the update proposals of `assess`. `link` writes it in review requests too. `migrate-dates` does not ("Migrating dates" above)
 - When `supersede` writes a `sha256` in the new document's `generated` and the document has a later record (`verified` and so on), or a review request at the same time or later, it is a usage error: that entry would stay the latest, with the hash of the content before. Give a later `--at`. Without `--at`, it writes at the record's time, or one second after the request
 - `supersede` writes the `sha256` of the content after the rewrite in the request's entry. When the content before it differs from the latest record (a change without a record), it writes no `sha256`, so as not to hide that change. When a request for the same new document is still the document's newest entry, its `sha256` becomes the value after the rewrite, again only when the content before it matches the hash of the latest record or of a request. When the content before it differs (a change without a record), its `sha256` is removed: a hash of the content before would make `review` read the rewrite as a change by hand. When removing it would remove a comment, the document is treated as one that cannot be changed safely
 
@@ -356,11 +357,12 @@ adaptrace set tasks/sender.md --set "title=Build the sender" --by human:sato    
 adaptrace set tasks/sender.md --unset due --by human:sato                        # remove a key
 ```
 
-- `--set key=value` writes a value to a key, and `--unset key` removes a key. Both can be given more than once. Values are read as with `new --set`: a key given more than once becomes a list, and `tags` and `participants` are lists even with one value. `sources=<value>` is a list of sources with those titles, replacing `sources` as it is. `key=null` records that there is no value, and cannot go with other values
+- `--set key=value` writes a value to a key, and `--unset key` removes a key. Both can be given more than once. Values are read as with `new --set`: a key given more than once becomes a list, and `tags` and `participants` are lists even with one value. `sources=<value>` is a list of sources with those titles, replacing `sources` as it is. A source there now with the same title is kept as it is (its `resource`, `sha256`, `url` and so on). `key=null` records that there is no value, and cannot go with other values
 - A dependency key (`depends_on`, `derived_from`, `satisfies`, `blocks`, `changes`) is a usage error: use `link`. `supersedes` is changed with `supersede`. A record key (`created`, `generated`, `verified`, `modified`, `timestamp`, `review_requested`) is a usage error too. `type` can be changed but not removed
 - When a content key (`title`, `sources`) changes, `generated` is written with the `sha256` of the content now. Its other items stay, and a legacy `timestamp` is removed. When only other keys change, only `modified` is written ([ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)). Both write `modified`
-- Changing a content key of a document whose content changed after its latest record without a record is a usage error: `generated` would record that change too. Record it first with `stamp` or `review`. Other keys can still be changed
+- Changing a content key of a document whose content changed after its latest record without a record is a usage error: `generated` would record that change too. Record it first: a body change with `review` or `stamp`, and a frontmatter change with `stamp`, or undo it. Other keys can still be changed
 - A new key is written above `modified`, or above `generated` when there is no `modified`. A change that would remove a comment in the frontmatter, or cannot be made safely (a quoted key, for example), is a usage error, and so is a change that leaves the values as they are, or an `--unset` of a key the document does not have
+- A change of a content key moves `generated`, so the document becomes newer than its dependencies. A dependency changed after the document is therefore a usage error: that change would drop out of `stale` without a review. After reviewing the document against it, name it with `--ack <dependency>` ([ADR-072](../../.adaptrace/decisions/adr-072-link-and-settle.md)). `--ack` without a change of a content key is a usage error
 - `--by` is required. The time (`--at`) follows the same rules as `stamp`
 - By default it shows the diff only, and `--write` writes it. It is not written when the document would have `validate` errors. `--format json` returns `path`, `record` (`generated` or `modified`), `set`, `unset`, `diff`, `newIssues`, `errors`, `written` and `writeError`
 
