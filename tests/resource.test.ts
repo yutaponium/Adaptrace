@@ -333,6 +333,10 @@ test("MCP: an edit that leaves resource alone keeps its record, however it is wr
     expect(
       await call({ set: { resource: "./../../pm/schedule.mpp" } }),
     ).toContain("resource_sha256");
+    // Another file: the hash of the old one goes.
+    expect(
+      await call({ set: { resource: "../../pm/wbs.xlsx" } }),
+    ).not.toContain("resource_sha256");
   } finally {
     await client.close();
     await rm(dir, { recursive: true, force: true });

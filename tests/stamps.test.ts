@@ -157,6 +157,14 @@ test("propose_update moves generated only when the content changes, and modified
       expect(r.isError).toBe(true);
       expect(r.text).toContain(`${removed} was removed in v3.0.0`);
     }
+    // false never did anything: it is let through.
+    const off = await update({
+      path: "tasks/a.md",
+      set: { state: "done" },
+      review: false,
+      resources: false,
+    });
+    expect(off.isError).toBe(false);
     // A timestamp stays when the content does not change: it is the only
     // date of the content.
     const legacy = await update({ path: "tasks/t.md", set: { state: "done" } });
@@ -243,7 +251,7 @@ test("propose_update reads ack and sources as the other tools do", async () => {
     // sources takes titles; a title there keeps its resource.
     const titles = await update({
       path: "tasks/a.md",
-      set: { sources: ["RFP", { title: "Memo" }] },
+      set: { sources: [" RFP ", { title: "Memo" }] },
       ack: ["/tasks/b.md"],
     });
     expect(titles.content).toContain("resource: ./rfp.pdf");
@@ -252,6 +260,7 @@ test("propose_update reads ack and sources as the other tools do", async () => {
       [{ title: "RFP", resource: "./new.pdf" }],
       [{ resource: "./x.pdf" }],
       [null],
+      ["null"],
       "RFP",
     ]) {
       const r = await update({ path: "tasks/a.md", set: { sources } });

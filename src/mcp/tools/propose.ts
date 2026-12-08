@@ -10,6 +10,7 @@ import { findConcept } from "../../impact";
 import { ackedDocuments } from "../../link";
 import { withoutFrontmatter } from "../../llm";
 import { newDocument } from "../../propose";
+import { isNullText } from "../../schema";
 import { planSet } from "../../set";
 import {
   fail,
@@ -84,15 +85,16 @@ function sourceTitles(value: unknown): { title: string }[] | null {
   for (const v of value) {
     const t =
       typeof v === "string"
-        ? v
+        ? v.trim()
         : v !== null &&
             typeof v === "object" &&
             !Array.isArray(v) &&
             Object.keys(v).length === 1 &&
             typeof (v as { title?: unknown }).title === "string"
-          ? (v as { title: string }).title
+          ? (v as { title: string }).title.trim()
           : null;
-    if (t === null || t.trim() === "") return null;
+    // "null" names no source, as set's sources=null: unset removes them.
+    if (t === null || t === "" || isNullText(t)) return null;
     titles.push({ title: t });
   }
   return titles;
@@ -111,7 +113,7 @@ export function registerProposeUpdate(
     {
       title: "Propose a change to a document",
       description:
-        "Draft a change to an existing document, as adaptrace set does: set or remove frontmatter keys and/or replace the body. A change of the body, title or sources writes generated; any other key, modified only (ADR-063). Dependency keys are refused (use propose_link or propose_supersede), and so are the records: created, generated, verified, modified, timestamp, review_requested and resource_sha256 (record a review with propose_review, a change with propose_stamp). A change of the body, title or sources is refused while the content changed after its latest record without a record, or while that record has no hash. Returns the new content, a diff and the validate issues. Nothing is written.",
+        "Draft a change to an existing document, as adaptrace set does: set or remove frontmatter keys and/or replace the body. A change of the body, title or sources writes generated; any other key, modified only (ADR-063). Dependency keys are refused (use propose_link or propose_supersede), and so are the records: created, generated, verified, modified, timestamp, review_requested and resource_sha256 (record a review with propose_review, a change with propose_stamp). A change of the body, title or sources is refused while the content changed after its latest record without a record, while that record has no hash, while validate reports errors in the document, and while a dependency changed after the document is not named in ack. Returns the new content, a diff and the validate issues. Nothing is written.",
       inputSchema: {
         path: z.string(),
         set: z.record(z.string(), z.unknown()).optional(),
@@ -141,12 +143,13 @@ export function registerProposeUpdate(
       annotations: READ_ONLY,
     },
     async ({ path, set, unset, body, by, ack, review, resources }) => {
-      if (review !== undefined) {
+      // false, which never did anything, is let through.
+      if (review !== undefined && review !== false) {
         return fail(
           "review was removed in v3.0.0 (ADR-076): record a review with propose_review",
         );
       }
-      if (resources !== undefined) {
+      if (resources !== undefined && resources !== false) {
         return fail(
           "resources was removed in v3.0.0 (ADR-076): record the files' sha256 with propose_review and files: true",
         );
@@ -169,7 +172,7 @@ export function registerProposeUpdate(
         const titles = sourceTitles(given.sources);
         if (titles === null) {
           return fail(
-            "sources takes titles: a list of strings, or of mappings with a title only; a source with a resource or url is added by hand and recorded with propose_stamp",
+            "sources takes titles: a list of strings, or of mappings with a title only; a source with a resource or url is added by hand and recorded with propose_stamp (to remove sources, unset them)",
           );
         }
         given.sources = titles;
