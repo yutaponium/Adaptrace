@@ -260,7 +260,7 @@ gitのコミットの日時は使いません。コミットするまで決ま�
 - 最新の記録とは、`generated` と `verified` の項目のうち、`at` が最も新しいものです。同じ日時の項目が複数あれば、どれかと一致すればよいとします。ただし、その中にハッシュを読めない項目があれば、一致しないときはgitで調べます
 - 今の内容のハッシュが、最新の記録の `sha256` と同じなら、警告しません
 - 違っても、`review_requested` にハッシュが同じ項目があれば、警告しません。Adaptraceが書き換えた後に、だれも内容を変えていないためです。依頼は、日時ではなく値の一致で使います
-- どちらとも違えば、`stale-generated` を示します。警告には、変わった側（`frontmatter` か `body`）を示します。最新の記録と依頼のうち、変わった側が最も少ないものと比べます。案内も変わった側で分けます。最新の記録にハッシュがなく、gitで調べた文書では、`stamp` で記録するよう示します。`review` と、`set` での内容のキーの変更は、記録のハッシュがないと使えないためです。ハッシュのある文書で、フロントマターなら、変更を元に戻して `set`、`link`、`supersede` のどれかで変えるか、`stamp` で記録するよう示します。本文なら、`review` か `stamp` で記録するよう示します（[ADR-078](../../.adaptrace/decisions/adr-078-frontmatter-by-tools.md)）
+- どちらとも違えば、`stale-generated` を示します。警告には、変わった側（`frontmatter` か `body`）を示します。最新の記録と依頼のうち、変わった側が最も少ないものと比べます。案内も変わった側で分けます。最新の記録にハッシュがなく、gitで調べた文書では、`stamp` で記録するよう示します。`review` と、`set` で内容のキーを変える操作は、記録のハッシュがないと使えないためです。ハッシュのある文書で、フロントマターなら、変更を元に戻して `set`、`link`、`supersede` のどれかで変えるか、`stamp` で記録するよう示します。本文なら、`review` か `stamp` で記録するよう示します（[ADR-078](../../.adaptrace/decisions/adr-078-frontmatter-by-tools.md)）
 - ハッシュを読めない依頼の項目（`sha256` がない、または知らない方式）があり、どちらとも違うときは、gitで調べます。ハッシュを記録する前の `supersede` の書き換えかもしれないためです
 - 見直した人が依頼の項目を削除したのに、`verified` も `generated` も書かなければ、依頼のハッシュが使えなくなり、警告します
 - `generated` や `verified` を手で書き換えるときは、`adaptrace stamp` を使ってください。`at` だけを書き換えると、古い `sha256` が残るので、警告は消えません。手で書くときは、その項目の `sha256` を削除します。削除した記録は、移行の期間はgitで調べます
@@ -364,7 +364,7 @@ adaptrace set tasks/sender.md --set "title=送信機能の構築" --by human:sat
 adaptrace set tasks/sender.md --unset due --by human:sato                        # キーの削除
 ```
 
-- `--set key=value` でキーに値を書き、`--unset key` でキーを削除します。どちらも繰り返し指定できます。値の読み方は `new` の `--set` と同じです。同じキーを2回以上指定するとリストになり、`tags` と `participants` は1つでもリストです。`sources=<値>` は、値を題とする出典のリストになり、今の `sources` を置き換えます。同じ題の出典が今あれば、その項目（`resource`、`sha256`、`url` など）をそのまま残します。題のない出典は名前で指定できないので、渡した出典の後に残します。`key=null` は、値がないことを記録します。ほかの値と一緒には使えません
+- `--set key=value` でキーに値を書き、`--unset key` でキーを削除します。どちらも繰り返し指定できます。値の読み方は `new` の `--set` と同じです。同じキーを2回以上指定するとリストになり、`tags` と `participants` は1つでもリストです。`sources=<値>` は、値を題とする出典のリストになり、今の `sources` を置き換えます。同じ題の出典が今あれば、その項目（`resource`、`sha256`、`url` など）をそのまま残します。題のない出典は名前で指定できないので、元の位置に残します。`key=null` は、値がないことを記録します。ほかの値と一緒には使えません
 - 依存関係のキー（`depends_on`、`derived_from`、`satisfies`、`blocks`、`changes`）は、使い方の誤りです。`link` で変えます。`supersedes` は `supersede` で変えます。記録のキー（`created`、`generated`、`verified`、`modified`、`timestamp`、`review_requested`、`resource_sha256`）も、使い方の誤りです。`type` は変えられますが、削除できません
 - 内容のキー（`title`、`sources`）が変わったときは、`generated` を書きます。今の内容の `sha256` を持ちます。`generated` にあるほかの項目は残し、古い `timestamp` は削除します。ほかのキーだけが変わったときは、`modified` だけを書きます（[ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)）。どちらも `modified` を書きます
 - 今の値が数値か真偽値のキーでは、渡した値をその型として読める限り、その型で書きます（`priority: 2` に `3` を渡すと数値の `3`）。

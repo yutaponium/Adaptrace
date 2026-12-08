@@ -93,36 +93,30 @@ export function planSet(
   // A source already there with the same title keeps what it records
   // (a resource and its sha256, a url): only the list is replaced.
   if (Array.isArray(set.sources) && Array.isArray(fm.sources)) {
+    // The title of a source there now: a mapping's title, or the source
+    // written as plain text or a number. Null for one without a title (a
+    // url or a resource alone), which cannot be named.
+    const titleOf = (o: unknown): string | null => {
+      if (typeof o === "string" || typeof o === "number") return String(o);
+      if (o === null || typeof o !== "object") return null;
+      const t = (o as Record<string, unknown>).title;
+      return typeof t === "string" || typeof t === "number" ? String(t) : null;
+    };
+    const old = (fm.sources as unknown[]).map((o, at) => ({ o, at }));
     // Each one is matched once: two with one title stay two.
-    const old = [...(fm.sources as unknown[])];
-    set = {
-      ...set,
-      sources: (set.sources as { title: unknown }[]).map((n) => {
-        const i = old.findIndex(
-          (o) =>
-            o === n.title ||
-            (o !== null &&
-              typeof o === "object" &&
-              (typeof (o as Record<string, unknown>).title === "string" ||
-                typeof (o as Record<string, unknown>).title === "number") &&
-              String((o as Record<string, unknown>).title) === n.title),
-        );
-        return i === -1 ? n : old.splice(i, 1)[0];
-      }),
-    };
-    // A source without a title (a url or a resource alone) cannot be
-    // named: it stays, after the ones given.
-    const untitled = old.filter(
-      (o) =>
-        o !== null &&
-        typeof o === "object" &&
-        typeof (o as Record<string, unknown>).title !== "string" &&
-        typeof (o as Record<string, unknown>).title !== "number",
-    );
-    set = {
-      ...set,
-      sources: [...(set.sources as unknown[]), ...untitled],
-    };
+    const pool = old.filter((x) => titleOf(x.o) !== null);
+    const given: unknown[] = (set.sources as { title: string }[]).map((n) => {
+      const i = pool.findIndex((x) => titleOf(x.o) === n.title);
+      return i === -1 ? n : pool.splice(i, 1)[0]?.o;
+    });
+    // A source without a title stays where it was: naming the sources
+    // there in their order leaves the list as it is.
+    for (const x of old) {
+      if (titleOf(x.o) === null && x.o !== null && typeof x.o === "object") {
+        given.splice(Math.min(x.at, given.length), 0, x.o);
+      }
+    }
+    set = { ...set, sources: given };
   }
   // The hash of the file at its last review goes with the file it was of:
   // resource removed, or naming another file (as propose_update does).
@@ -166,8 +160,13 @@ export function planSet(
     }),
   );
   if (Object.keys(set).length === 0 && unset.length === 0) {
+    const concept = bundle.concepts.get(path);
     return {
-      error: `${path}: nothing to change: it already has these values`,
+      error:
+        concept !== undefined &&
+        (hashDrift(concept) ?? []).includes("frontmatter")
+          ? `${path}: nothing to change: it already has these values, but its frontmatter changed after its latest record without a record; record it with adaptrace stamp, or set the keys back to their recorded values`
+          : `${path}: nothing to change: it already has these values`,
     };
   }
   // A new key goes above modified and generated, as the skills write

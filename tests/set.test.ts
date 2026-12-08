@@ -495,9 +495,38 @@ test("set keeps a source without a title, and reads TRUE for a boolean", async (
   expect(r.err).toBe("");
   const after = await fm(dir);
   expect(after.sources).toEqual([
+    { url: "https://example.com/spec" },
     { title: "RFP" },
     { title: "Memo" },
-    { url: "https://example.com/spec" },
   ]);
+  // Naming the sources there in their order changes nothing.
+  const same = await set(dir, "--set", "sources=RFP", "--set", "sources=Memo");
+  expect(same.code).toBe(2);
+  expect(same.err).toContain("nothing to change");
   expect(after.urgent).toBe(true);
+});
+
+test("set matches a source written as a number, and names a title changed by hand", async () => {
+  const dir = await bundle();
+  const p = join(dir, TASK);
+  await writeFile(
+    p,
+    (await readFile(p, "utf8")).replace(
+      /^generated:/m,
+      "sources:\n  - 2024\n  - RFP\ngenerated:",
+    ),
+  );
+  expect(
+    (await cli(dir, ["stamp", TASK, "--by", "human:sato", "--write"])).code,
+  ).toBe(0);
+  const same = await set(dir, "--set", "sources=2024", "--set", "sources=RFP");
+  expect(same.code).toBe(2);
+  expect(same.err).toContain("nothing to change");
+  await writeFile(
+    p,
+    (await readFile(p, "utf8")).replace(/^title: .*$/m, "title: Hand edit"),
+  );
+  const hand = await set(dir, "--set", "title=Hand edit");
+  expect(hand.code).toBe(2);
+  expect(hand.err).toContain("record it with adaptrace stamp");
 });
