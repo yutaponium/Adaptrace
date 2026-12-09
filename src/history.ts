@@ -15,6 +15,10 @@ export function git(root: string, args: string[]): string | null {
         // Signature lines would mix into log output (log.showSignature).
         "-c",
         "log.showSignature=false",
+        // log.follow would follow one path past the history simplification
+        // gitDate depends on.
+        "-c",
+        "log.follow=false",
         // Paths from the repository's root, which the callers expect, even
         // with diff.relative set.
         "-c",
@@ -109,60 +113,66 @@ export function contentDate(
   return null;
 }
 
-// Last commit date per file under the bundle root, in one git call. Uses the
-// author date, which rebase and cherry-pick keep, rather than the committer
-// date. Returns an empty map when the bundle is not in a git repository.
-export function gitDates(root: string): GitDates {
-  const dates: GitDates = new Map();
-  const output = git(root, [
-    "log",
-    "--name-only",
-    "--format=%x00%aI",
-    "--relative",
-    "--",
-    ".",
-  ]);
-  if (output === null) return dates;
-  for (const entry of output.split("\0")) {
-    const [header, ...files] = entry.split("\n");
-    const raw = header?.trim() ?? "";
-    const at = parseDate(raw);
-    if (!at) continue;
-    for (const file of files) {
-      const path = file.trim();
-      if (path !== "" && !dates.has(path)) dates.set(path, { at, raw });
-    }
-  }
-  return dates;
+// Date of the last commit that changed the file, from the file's own
+// history: a merge counts when it left the file unlike every parent (a
+// conflict settled anew, a file it alone added); a merge that took one
+// side's content leaves the date of the commit that wrote it, as a clean
+// merge does. Uses the author date, which rebase and cherry-pick keep,
+// rather than the committer date. Undefined when no commit has the file or
+// the bundle is not in a git repository.
+export function gitDate(
+  root: string,
+  path: string,
+): { at: Date; raw: string; commit: string } | undefined {
+  const [commit, raw] =
+    git(root, ["log", "-1", "--format=%H%x00%aI", "--", path])
+      ?.trim()
+      .split("\0") ?? [];
+  const at = parseDate(raw);
+  return at && raw && commit ? { at, raw, commit } : undefined;
 }
 
 // First commit date per file under the bundle root, in one git call: when
-// it was added, by the author date, as gitDates. A renamed file counts from
+// it was added, by the author date, as gitDate. A renamed file counts from
 // the rename (renames are not detected, so the new path is added there).
 // Empty when the bundle is not in a git repository.
 export function firstGitDates(root: string): GitDates {
-  const dates: GitDates = new Map();
-  const output = git(root, [
+  return datesOf(root, [
     "log",
     "--no-renames",
     "--name-only",
     "--diff-filter=A",
+    // A file a merge alone added is added there; without this, a merge
+    // names none.
+    "--cc",
     "--format=%x00%aI",
-    "--relative",
     "--",
     ".",
   ]);
+}
+
+// The first date git log gives each file. The log is newest first, so for
+// firstGitDates that is the last add (a path used again after a delete is
+// dated from that add). Paths are read from the repository's root
+// (--relative does not apply to the files a merge names) and made relative
+// to the bundle root here.
+function datesOf(root: string, args: string[]): GitDates {
+  const dates: GitDates = new Map();
+  const prefix = git(root, ["rev-parse", "--show-prefix"]);
+  if (prefix === null) return dates;
+  const under = prefix.trim();
+  const output = git(root, args);
   if (output === null) return dates;
-  // Newest first: the first one seen is the add the file there now comes
-  // from (a path used again after a delete is dated from its last add).
   for (const entry of output.split("\0")) {
     const [header, ...files] = entry.split("\n");
     const raw = header?.trim() ?? "";
     const at = parseDate(raw);
     if (!at) continue;
     for (const file of files) {
-      const path = file.trim();
-      if (path !== "" && !dates.has(path)) dates.set(path, { at, raw });
+      const full = file.trim();
+      if (full === "" || !full.startsWith(under)) continue;
+      const path = full.slice(under.length);
+      if (!dates.has(path)) dates.set(path, { at, raw });
     }
   }
   return dates;
