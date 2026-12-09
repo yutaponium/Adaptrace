@@ -21,7 +21,7 @@ import { type FormIssue, formIssues } from "./conformance";
 import { backfillable, latestRecords, unhashedRequest } from "./drift";
 import { comments, parseDocument, safeEdit } from "./frontmatter";
 import { recordHash, textHashedStamp } from "./hash";
-import { git, hasContentDate } from "./history";
+import { git } from "./history";
 import { migrateDates } from "./migrate";
 import { planReview } from "./review";
 import { DATETIME } from "./schema";
@@ -43,8 +43,6 @@ export interface MigratePlan {
   config: { path: string; text: string; raised?: boolean } | null;
   // Documents a step left as they are, with why.
   notes: { path: string; reason: string }[];
-  // Why a whole step did not run (outside git, for example).
-  stepErrors: string[];
   // What still does not follow the rules after these changes, with why a
   // step left it, if one did.
   remaining: (FormIssue & { note?: string })[];
@@ -198,6 +196,43 @@ function merge(
   }
 }
 
+// Whether git can date and check the whole bundle (ADR-082): a full
+// clone with a commit, and the bundle committed, so every document is the
+// one its last commit holds. Anything else is refused before a change, so
+// a migration is done whole or not at all. Outside git, inGit is false.
+function gitReady(root: string): { inGit: boolean } | { error: string } {
+  if (git(root, ["rev-parse", "--git-dir"]) === null) return { inGit: false };
+  if (git(root, ["rev-parse", "-q", "--verify", "HEAD"]) === null) {
+    return {
+      error:
+        "the git repository has no commit yet: commit the bundle, then run adaptrace migrate",
+    };
+  }
+  if (git(root, ["rev-parse", "--is-shallow-repository"])?.trim() === "true") {
+    return {
+      error:
+        "a shallow clone, whose commit dates are not each file's own: fetch the whole history with git fetch --unshallow, then run adaptrace migrate",
+    };
+  }
+  const status = git(root, [
+    "status",
+    "--porcelain",
+    "--untracked-files=all",
+    "--",
+    ".",
+  ]);
+  if (status === null) {
+    return { error: "git status failed in the bundle; run it to see why" };
+  }
+  if (status.trim() !== "") {
+    return {
+      error:
+        "the bundle has changes not committed: commit or stash them, then run adaptrace migrate, so the migration is a change of its own",
+    };
+  }
+  return { inGit: true };
+}
+
 export function planMigrate(
   bundle: Bundle,
   read: (path: string) => string,
@@ -208,7 +243,6 @@ export function planMigrate(
   if (config !== null && "error" in config) return config;
   const changes = new Map<string, MigrateChange>();
   const notes: { path: string; reason: string }[] = [];
-  const stepErrors: string[] = [];
   const current = () =>
     withFiles(
       bundle,
@@ -216,7 +250,6 @@ export function planMigrate(
     );
   const readNow = (path: string) => changes.get(path)?.text ?? read(path);
   const named = options.named;
-  let hashStepFailed = false;
   // Once the bundle follows this format, migrate on the whole bundle only
   // lists what does not follow the rules: a document without a record is
   // a new one a person records with stamp, and git dates no content for
@@ -284,40 +317,27 @@ export function planMigrate(
   } else if (!rerun) {
     // The dates first: the hash goes into the generated they write.
     if (named === undefined) {
-      const dates = migrateDates(bundle);
-      if (dates.refused !== null) {
-        // Outside git, nothing to date is no step left undone: only a
-        // generated without its at needs the date. In a shallow clone, a
-        // full clone would date every document without a record too.
-        const shallow = dates.refused.startsWith("a shallow clone");
-        if (
-          [...bundle.concepts.values()].some(
-            (c) => undated(c.frontmatter) || (shallow && !hasContentDate(c)),
-          )
-        ) {
-          stepErrors.push(`no date taken from git: ${dates.refused}`);
-        } else {
-          // created and modified are recommended, not the rules: a
-          // document left without them is told, not counted as a step
-          // not run.
-          for (const c of bundle.concepts.values()) {
-            if (
-              c.frontmatter.created === undefined ||
-              c.frontmatter.modified === undefined
-            ) {
-              notes.push({
-                path: c.path,
-                reason: shallow
-                  ? "created or modified not written: a shallow clone; run migrate in a full clone"
-                  : "created or modified not written: outside git",
-              });
-            }
-          }
+      const ready = gitReady(bundle.root);
+      if ("error" in ready) return ready;
+      if (!ready.inGit) {
+        // Outside git, nothing is dated or hashed: a document that needs
+        // either is refused before anything is written, so a migration is
+        // done whole or not at all.
+        const need = [...bundle.concepts.values()]
+          .filter((c) => undated(c.frontmatter) || backfillable(c.frontmatter))
+          .map((c) => c.path);
+        if (need.length > 0) {
+          return {
+            error: `not a git repository, and these documents need a date or a hash from git: ${need.join(", ")}; migrate the bundle in a git clone, or write generated: { by, at } by hand and add the hash with adaptrace migrate <document> --by <you>`,
+          };
         }
       } else {
-        const dated = dates.changes;
-        merge(changes, dated, "dates");
-        const hashed = dated.flatMap((c) => {
+        const dates = migrateDates(bundle);
+        if (dates.refused !== null) {
+          return { error: `no date taken from git: ${dates.refused}` };
+        }
+        merge(changes, dates.changes, "dates");
+        const hashed = dates.changes.flatMap((c) => {
           // Only a date taken from a commit vouches for the content.
           if (c.at === null || !c.fromCommit) return [];
           const text = hashDated(bundle.root, c.text, c.path, c.at, stamp);
@@ -326,40 +346,28 @@ export function planMigrate(
             : [{ path: c.path, before: c.before, text }];
         });
         merge(changes, hashed, "hash");
-      }
-      // A generated without its at needs the date git could not take: the
-      // bundle is not declared migrated, so a run after the commit dates
-      // it, as outside git.
-      const needsDate = (path: string) => {
-        const c = bundle.concepts.get(path);
-        return c !== undefined && undated(c.frontmatter);
-      };
-      const waiting = dates.uncommitted.filter(needsDate);
-      if (waiting.length > 0) {
-        stepErrors.push(
-          `no date taken from git: ${waiting.join(", ")} not committed, or changed since the last commit; commit them (or undo the change), then run adaptrace migrate again`,
-        );
-      }
-      for (const path of dates.uncommitted) {
-        notes.push({
-          path,
-          reason: needsDate(path)
-            ? "no date taken from git: not committed, or changed since the last commit; commit it (or undo the change), then run adaptrace migrate again"
-            : "no date taken from git: not committed, or changed since the last commit; record it with adaptrace stamp",
-        });
-      }
-      for (const path of dates.unreadable) {
-        notes.push({
-          path,
-          reason: "generated has no by or no readable at: fix it by hand",
-        });
-      }
-      for (const path of dates.timestampOnly) {
-        notes.push({
-          path,
-          reason:
-            "only the legacy timestamp: write generated: { by, at } by hand",
-        });
+        // gitReady saw the bundle committed: a document git gives no
+        // date has no commit nor review to take one from.
+        for (const path of dates.uncommitted) {
+          notes.push({
+            path,
+            reason:
+              "no date taken from git: no commit has it; record it with adaptrace stamp",
+          });
+        }
+        for (const path of dates.unreadable) {
+          notes.push({
+            path,
+            reason: "generated has no by or no readable at: fix it by hand",
+          });
+        }
+        for (const path of dates.timestampOnly) {
+          notes.push({
+            path,
+            reason:
+              "only the legacy timestamp: write generated: { by, at } by hand",
+          });
+        }
       }
     }
     // A named document whose generated has no at is dated by the whole
@@ -369,15 +377,14 @@ export function planMigrate(
     );
     const backfill = planBackfill(current(), readNow, stamp, named);
     if ("error" in backfill) {
-      if (named !== undefined) return { error: asMigrate(backfill.error) };
-      // Outside git, nothing to hash is no step left undone.
+      // Outside git with nothing to hash, there is nothing to add.
       if (
+        named !== undefined ||
         [...current().concepts.values()].some((c) =>
           backfillable(c.frontmatter),
         )
       ) {
-        stepErrors.push(`no hash added: ${asMigrate(backfill.error)}`);
-        hashStepFailed = true;
+        return { error: asMigrate(backfill.error) };
       }
     } else {
       merge(changes, backfill.changes, "hash");
@@ -417,7 +424,7 @@ export function planMigrate(
   ).map((i) => {
     const note = noted.get(i.path);
     // A hash step that did not run leaves nothing migrate can do now.
-    if ((hashStepFailed || rerun) && i.mechanical) {
+    if (rerun && i.mechanical) {
       return {
         ...i,
         ...(note === undefined ? {} : { note }),
@@ -429,11 +436,10 @@ export function planMigrate(
   return {
     changes: [...changes.values()],
     // The data format is declared once the mechanical steps ran on the
-    // whole bundle (ADR-082): not for named documents, nor when git could
-    // not date or check them.
-    config: named === undefined && stepErrors.length === 0 ? config : null,
+    // whole bundle (ADR-082), not for named documents: a run that cannot
+    // do them all is refused before.
+    config: named === undefined ? config : null,
     notes,
-    stepErrors,
     remaining,
   };
 }

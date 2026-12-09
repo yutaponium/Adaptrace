@@ -13,7 +13,7 @@ Commands:
                       from git, the hash where git shows no change since the record, and
                       adaptrace.yml; lists what needs a person (shows the plan; --write
                       applies). migrate <document>... --by <you>: add the hash on your word
-                      that the content is as recorded; with --reviewed, you reviewed each
+                      that the content is as recorded; migrate <document> --reviewed: you reviewed it
                       whole: its review requests go and the content is recorded
   migrate-dates [bundle]
                       Once, for a bundle dated by git: write each undated document's last
@@ -127,7 +127,7 @@ Options:
                       link: a dependency to remove; can be given more than once
   --reviewed          link: the person judged that the body still holds under the new
                       dependencies: verified instead of a review request
-                      migrate: the person reviewed each named document whole
+                      migrate: the person reviewed the named document whole
   --because <doc>     settle, review: only the requests because of this document (default
                       all)
   --changed           settle: the review changed the meaning of the body: generated,

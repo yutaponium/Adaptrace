@@ -370,15 +370,15 @@ test("a dated document with a review request without a hash gets no hash", async
   }
 });
 
-test("adaptrace.yml is not written when a step did not run, nor for named documents", async () => {
+test("outside git, a document that needs a date is refused before anything, and named documents declare no format", async () => {
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-nogit-"));
   try {
     await mkdir(join(dir, "req"));
     // Outside git: no date for a generated without its at.
     await writeFile(join(dir, "req/a.md"), DOC("generated: { by: human:x }\n"));
     const out = await cli(["migrate", dir, "--write"]);
-    expect(out.code).toBe(1);
-    expect(out.out).toContain("Steps not run");
+    expect(out.code).toBe(2);
+    expect(out.out).toContain("not a git repository");
     expect(readConfig(dir).state).toBe("missing");
     // With every document recorded with a hash, nothing needs git.
     await writeFile(join(dir, "req/a.md"), DOC(""));
@@ -872,7 +872,7 @@ test("migrate --reviewed --meaning-changed asks to acknowledge a newer dependenc
   }
 });
 
-test("a shallow clone that cannot date a document without a record is a step not run", async () => {
+test("a shallow clone is refused before anything", async () => {
   const r = await repo();
   const clone = await mkdtemp(join(tmpdir(), "adaptrace-shallow-"));
   try {
@@ -893,8 +893,11 @@ test("a shallow clone that cannot date a document without a record is a step not
       "migrate",
       join(clone, "c", relative(r.dir, r.bundle)),
     ]);
-    expect(out.code).toBe(1);
-    expect(out.out).toContain("Steps not run");
+    expect(out.code).toBe(2);
+    expect(out.out).toContain("shallow clone");
+    expect(readConfig(join(clone, "c", relative(r.dir, r.bundle))).state).toBe(
+      "missing",
+    );
   } finally {
     await rm(clone, { recursive: true, force: true });
     await rm(r.dir, { recursive: true, force: true });
@@ -1018,7 +1021,7 @@ test("migrate --reviewed refuses a request stale cannot read, and a dependency e
   }
 });
 
-test("a file written again after its deletion, not committed, is not dated by an old commit", async () => {
+test("a bundle with changes not committed is refused before anything", async () => {
   const r = await repo();
   try {
     await r.write("req/a.md", DOC("generated: { by: human:x }\n"));
@@ -1026,12 +1029,13 @@ test("a file written again after its deletion, not committed, is not dated by an
     r.commit("2026-01-01T09:00:00+09:00");
     r.git("rm", "-q", ".adaptrace/req/a.md");
     r.commit("2026-01-02T09:00:00+09:00");
+    // Written again after its deletion: no commit has this file.
     await r.write("req/a.md", DOC("generated: { by: human:x }\n"));
-    const out = await cli(["migrate", r.bundle, "--format", "json"]);
-    const json = JSON.parse(out.out);
-    expect(json.documents.map((d: { path: string }) => d.path)).not.toContain(
-      "req/a.md",
-    );
+    const out = await cli(["migrate", r.bundle, "--write"]);
+    expect(out.code).toBe(2);
+    expect(out.out).toContain("not committed");
+    expect(readConfig(r.bundle).state).toBe("missing");
+    expect(await r.read("req/a.md")).not.toContain("at:");
   } finally {
     await rm(r.dir, { recursive: true, force: true });
   }
@@ -1062,16 +1066,15 @@ test("migrate refuses the directory around a bundle, and --reviewed a review_req
   }
 });
 
-test("outside git, documents left without created or modified are told", async () => {
+test("outside git, a bundle that needs neither a date nor a hash is migrated", async () => {
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-nogit-"));
   try {
     await mkdir(join(dir, "req"));
     await writeFile(join(dir, "req/b.md"), DOC(""));
-    const out = await cli(["migrate", dir, "--format", "json"]);
-    const json = JSON.parse(out.out);
-    expect(json.notes.map((n: { path: string }) => n.path)).toContain(
-      "req/b.md",
-    );
+    const out = await cli(["migrate", dir, "--write", "--format", "json"]);
+    expect(out.code).toBe(0);
+    expect(JSON.parse(out.out).documents).toEqual([]);
+    expect(readConfig(dir).state).toBe("ok");
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
@@ -1161,20 +1164,19 @@ test("a project root whose only mark is its own log.md is no bundle root above a
   }
 });
 
-test("a migrated bundle is only listed again: an uncommitted document is told to stamp, and a shallow clone is no failure", async () => {
+test("a migrated bundle is only listed again, in a shallow clone too", async () => {
   const r = await repo();
   const clone = await mkdtemp(join(tmpdir(), "adaptrace-shallow-"));
   try {
     await r.write("req/a.md", DOC(GENERATED));
     r.commit();
-    await r.write("req/n.md", DOC(""));
-    const first = await cli(["migrate", r.bundle, "--write"]);
-    expect(first.out).toContain("req/n.md");
-    expect(first.out).toContain("adaptrace stamp");
+    expect((await cli(["migrate", r.bundle, "--write"])).code).toBe(0);
+    await r.write("req/n.md", DOC("generated: { by: human:x }\n"));
     r.commit();
     const again = await cli(["migrate", r.bundle, "--write"]);
     expect(again.code).toBe(0);
-    expect(again.out).toContain("Nothing to migrate.");
+    expect(again.out).not.toContain("(written)");
+    expect(await r.read("req/n.md")).not.toContain("at:");
     Bun.spawnSync([
       "git",
       "clone",
@@ -1189,22 +1191,20 @@ test("a migrated bundle is only listed again: an uncommitted document is told to
       join(clone, "c", relative(r.dir, r.bundle)),
     ]);
     expect(shallow.code).toBe(0);
-    expect(shallow.out).not.toContain("Steps not run");
   } finally {
     await rm(clone, { recursive: true, force: true });
     await rm(r.dir, { recursive: true, force: true });
   }
 });
 
-test("an uncommitted generated without its at keeps the bundle unmigrated, so a run after the commit dates it", async () => {
+test("a refused migration dates the document once it is committed", async () => {
   const r = await repo();
   try {
     await r.write("req/a.md", DOC(GENERATED));
     r.commit();
     await r.write("req/c.md", DOC("generated: { by: human:x }\n"));
     const first = await cli(["migrate", r.bundle, "--write"]);
-    expect(first.code).toBe(1);
-    expect(first.out).toContain("Steps not run");
+    expect(first.code).toBe(2);
     expect(readConfig(r.bundle).state).toBe("missing");
     r.commit("2026-11-05T09:00:00+09:00");
     const again = await cli(["migrate", r.bundle, "--write"]);
@@ -1213,5 +1213,43 @@ test("an uncommitted generated without its at keeps the bundle unmigrated, so a 
     expect(readConfig(r.bundle).state).toBe("ok");
   } finally {
     await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
+test("migrate --reviewed takes one document, as review does", async () => {
+  const r = await repo();
+  try {
+    await r.write("req/a.md", DOC(GENERATED));
+    await r.write("req/b.md", DOC(GENERATED));
+    r.commit();
+    const out = await cli([
+      "migrate",
+      "req/a.md",
+      "req/b.md",
+      "--bundle",
+      r.bundle,
+      "--reviewed",
+      "--meaning-changed",
+      "--by",
+      "human:y",
+    ]);
+    expect(out.code).toBe(2);
+    expect(out.out).toContain("takes the one document");
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
+test("outside git, a directory deep inside a bundle is refused", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-nogit-"));
+  try {
+    await mkdir(join(dir, "req", "sub"), { recursive: true });
+    await writeFile(join(dir, "index.md"), '---\nokf_version: "0.2"\n---\n');
+    await writeFile(join(dir, "req/sub/s.md"), DOC(""));
+    const out = await cli(["migrate", join(dir, "req", "sub")]);
+    expect(out.code).toBe(2);
+    expect(out.out).toContain("inside the bundle");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
   }
 });

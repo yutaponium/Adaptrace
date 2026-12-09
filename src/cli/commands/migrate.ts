@@ -50,21 +50,19 @@ function sureRoot(dir: string): boolean {
 
 // The bundle `given` is inside, or null. Real paths are
 // compared, as git gives them. In git, the walk goes up to the top of
-// the repository; outside git, to the parent only, since nothing tells
-// where the project ends.
+// the repository; outside git, to the filesystem root: the marks are
+// sure ones (ADR-083).
 function enclosingBundle(given: string): string | null {
   // Every directory is looked above, a root by its own marks too.
   const real = realpathSync(given);
   const top = git(real, ["rev-parse", "--show-toplevel"])?.trim();
-  if (top === undefined || top === "") {
-    const parent = dirname(real);
-    return parent !== real && sureRoot(parent) ? parent : null;
-  }
-  const topReal = realpathSync(top);
+  const topReal = top === undefined || top === "" ? null : realpathSync(top);
   for (let up = dirname(real); ; up = dirname(up)) {
-    const rel = relative(topReal, up);
-    if (rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
-      return null;
+    if (topReal !== null) {
+      const rel = relative(topReal, up);
+      if (rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
+        return null;
+      }
     }
     if (sureRoot(up)) return up;
     if (dirname(up) === up) return null;
@@ -120,8 +118,12 @@ export async function runMigrate({
   if (values.ack !== undefined && !reviewed) {
     throw new UsageError("--ack is for migrate --reviewed");
   }
-  if (reviewed && docs.length === 0) {
-    throw new UsageError("migrate --reviewed needs the documents you reviewed");
+  // One document, as review takes: documents reviewed together would be
+  // checked against each other in the order given.
+  if (reviewed && docs.length !== 1) {
+    throw new UsageError(
+      "migrate --reviewed takes the one document you reviewed, as review does",
+    );
   }
   if (values.by !== undefined && values.by.trim() === "") {
     throw new UsageError("--by must not be empty");
@@ -219,9 +221,7 @@ export async function runMigrate({
       ? JSON.stringify(migrateToJson(result), null, 2)
       : formatMigrate(result, values.write ?? false),
   );
-  // A step not run (outside git, a shallow clone) leaves the bundle
-  // unmigrated: a script is told.
-  return errors || writeError !== null || plan.stepErrors.length > 0 ? 1 : 0;
+  return errors || writeError !== null ? 1 : 0;
 }
 
 export interface MigrateResult {
@@ -249,7 +249,6 @@ export function migrateToJson(result: MigrateResult): unknown {
             written: result.written.includes(plan.config.path),
           },
     notes: plan.notes,
-    stepErrors: plan.stepErrors,
     remaining: plan.remaining,
     newIssues: result.newIssues,
     writeError: result.writeError,
@@ -269,7 +268,6 @@ export function formatMigrate(result: MigrateResult, write: boolean): string {
   if (
     plan.changes.length === 0 &&
     plan.config === null &&
-    plan.stepErrors.length === 0 &&
     plan.remaining.length === 0 &&
     plan.notes.length === 0
   ) {
@@ -293,9 +291,6 @@ export function formatMigrate(result: MigrateResult, write: boolean): string {
       `${plan.config.path}  ${plan.config.raised ? "format raised" : "created with the data format"}${done ? "  (written)" : pending}`,
       "",
     );
-  }
-  if (plan.stepErrors.length > 0) {
-    lines.push("Steps not run", ...plan.stepErrors.map((e) => `  ${e}`), "");
   }
   if (plan.notes.length > 0) {
     lines.push(
