@@ -84,3 +84,4 @@
 * [ADR-082](adr-082-entry-check.md) - 書き込みの入口で文書の形式を1回だけ検査し、規則はバンドルのデータ形式の版で選ぶ
 * [ADR-083](adr-083-bundle-root.md) - `adaptrace.yml` があるディレクトリを、バンドルのルートとする
 * [ADR-084](adr-084-remedies.md) - 規則に合わない文書の対処は理由ごとに1か所で決め、修正するコマンドは `migrate` だけとする
+* [ADR-085](adr-085-git-first-migration.md) - gitは初回の移行だけで使い、移行した後はgitの状態でコマンドの動作を変えない

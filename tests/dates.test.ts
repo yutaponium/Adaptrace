@@ -330,17 +330,7 @@ test("a fix in the working tree, and a later frontmatter-only commit", async () 
   }
 });
 
-test("migrate-dates refuses outside git and in a shallow clone", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "adaptrace-nogit-"));
-  try {
-    await mkdir(join(dir, "req"));
-    await writeFile(join(dir, "req/a.md"), DOC("", "one"));
-    expect(migrateDates(await loadBundle(dir)).refused).toContain(
-      "not a git repository",
-    );
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
+test("migrate-dates refuses a shallow clone", async () => {
   const r = await repo();
   const clone = await mkdtemp(join(tmpdir(), "adaptrace-shallow-"));
   try {
@@ -579,11 +569,12 @@ test("migrate-dates dates a renamed document from the rename, and needs no git f
       ["req/a.md", "2026-11-01T10:00:00+09:00", "2026-11-01T10:00:00+09:00"],
     ]);
     expect(plan.unreadable).toEqual(["req/b.md"]);
-    // Without generated, there is no date to take outside git.
+    // Without generated, there is no date to take outside git: it is
+    // left as it is, for a person (migrate --no-git, ADR-085).
     await writeFile(join(dir, "req/c.md"), DOC("", "one"));
-    expect(migrateDates(await loadBundle(dir)).refused).toContain(
-      "not a git repository",
-    );
+    const left = migrateDates(await loadBundle(dir));
+    expect(left.refused).toBeNull();
+    expect(left.changes.map((c) => c.path)).not.toContain("req/c.md");
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

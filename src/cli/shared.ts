@@ -60,6 +60,7 @@ export const OPTIONS = {
   because: { type: "string", multiple: true },
   changed: { type: "boolean" },
   "meaning-changed": { type: "boolean" },
+  "no-git": { type: "boolean" },
   files: { type: "boolean" },
   ack: { type: "string", multiple: true },
   unset: { type: "string", multiple: true },

@@ -18,9 +18,6 @@ export interface FormIssue {
   path: string;
   // What does not follow the rules, for a person.
   reason: string;
-  // Whether adaptrace migrate can fix it without a person: a latest
-  // record without a hash, where git shows no change since.
-  mechanical: boolean;
   // What brings it to the rules (ADR-084): every advice is told from it,
   // and a test runs each to see the entry check then passes.
   remedy: Remedy;
@@ -29,10 +26,11 @@ export interface FormIssue {
 // How a document is brought to the rules. Only migrate writes over a
 // document that does not follow them; stamp records one that does.
 export type Remedy =
-  // A latest record without a hash: migrate adds it (from git, or on the
-  // word of --by for a content checked to be as recorded).
-  // whole: migrate on the whole bundle, before it is migrated (the date of
-  // a generated without at, from git).
+  // A latest record without a hash, in a migrated bundle: migrate adds it
+  // on the word of --by for a content checked to be as recorded, or the
+  // person reviews it (ADR-085).
+  // whole: any issue before the bundle is migrated: migrate on the whole
+  // bundle takes dates and hashes from git first.
   | { kind: "migrate"; whole?: boolean }
   // Every other record or request the rules do not read (no hash, no by,
   // no readable at, a sha256 that is not valid, the legacy timestamp, a
@@ -45,10 +43,9 @@ export type Remedy =
   // A record a later version wrote: that version reads it.
   | { kind: "update" };
 
-// The form issue of one document, or null, apart from validate's errors.
-// `unmigrated`: the bundle is not migrated yet, so migrate on the whole
-// bundle still takes dates from git.
-function recordIssue(concept: Concept, unmigrated = false): FormIssue | null {
+// The form issue of one document, or null, apart from validate's errors,
+// as in a migrated bundle.
+function recordIssue(concept: Concept): FormIssue | null {
   const fm = concept.frontmatter;
   const path = concept.path;
   // A later version's hash first, anywhere: nothing here may record over
@@ -65,7 +62,6 @@ function recordIssue(concept: Concept, unmigrated = false): FormIssue | null {
       return {
         path,
         reason: "it has a hash of a method a later version wrote",
-        mechanical: false,
         remedy: { kind: "update" },
       };
     }
@@ -79,31 +75,9 @@ function recordIssue(concept: Concept, unmigrated = false): FormIssue | null {
     ["verified", Array.isArray(v) ? v : v === undefined ? [] : [v]],
   ] as const) {
     if (entries.some((e) => !wellFormedRecord(e))) {
-      // A generated with its by and no at, before the bundle is migrated:
-      // migrate on the whole bundle dates it from git, which a review
-      // with today's date would lose.
-      const g = fm.generated as Record<string, unknown> | null | undefined;
-      if (
-        key === "generated" &&
-        unmigrated &&
-        g !== null &&
-        typeof g === "object" &&
-        !Array.isArray(g) &&
-        typeof g.by === "string" &&
-        g.by.trim() !== "" &&
-        g.at === undefined
-      ) {
-        return {
-          path,
-          reason: "its generated has no at",
-          mechanical: false,
-          remedy: { kind: "migrate", whole: true },
-        };
-      }
       return {
         path,
         reason: `its ${key} has no by, or no at with a time and a UTC offset`,
-        mechanical: false,
         remedy: { kind: "reviewed" },
       };
     }
@@ -116,7 +90,6 @@ function recordIssue(concept: Concept, unmigrated = false): FormIssue | null {
       return {
         path,
         reason: "review_requested is not a list",
-        mechanical: false,
         remedy: { kind: "reviewed" },
       };
     }
@@ -129,7 +102,6 @@ function recordIssue(concept: Concept, unmigrated = false): FormIssue | null {
           path,
           reason:
             "it has a review request that cannot be read (no by, or an at without a UTC offset, for example)",
-          mechanical: false,
           remedy: { kind: "reviewed" },
         };
       }
@@ -141,7 +113,6 @@ function recordIssue(concept: Concept, unmigrated = false): FormIssue | null {
             r.kind === "none"
               ? "it has a review request without a hash (written before hashes)"
               : "it has a review request with a sha256 that is not valid",
-          mechanical: false,
           remedy: { kind: "reviewed" },
         };
       }
@@ -153,7 +124,6 @@ function recordIssue(concept: Concept, unmigrated = false): FormIssue | null {
         path,
         reason:
           "its latest record is the legacy timestamp, without by or a hash",
-        mechanical: false,
         remedy: { kind: "reviewed" },
       };
     }
@@ -164,7 +134,6 @@ function recordIssue(concept: Concept, unmigrated = false): FormIssue | null {
         reason: "its latest record has no hash",
         // As migrate's hash step picks its documents: every latest record a
         // mapping without a hash.
-        mechanical: backfillable(fm),
         // migrate's hash step adds the hash only where every latest
         // record lacks one: beside a hashed record at the same time, the
         // review records the content anew.
@@ -175,7 +144,6 @@ function recordIssue(concept: Concept, unmigrated = false): FormIssue | null {
       return {
         path,
         reason: "its latest record has a sha256 that is not valid",
-        mechanical: false,
         remedy: { kind: "reviewed" },
       };
     }
@@ -190,7 +158,9 @@ function recordIssue(concept: Concept, unmigrated = false): FormIssue | null {
 export function formIssues(
   bundle: Bundle,
   paths?: readonly string[],
-  options: { errors?: boolean } = {},
+  // migrated: the issues as they are once the bundle is migrated, for
+  // migrate's own plan, which declares the format as it writes.
+  options: { errors?: boolean; migrated?: boolean } = {},
 ): FormIssue[] {
   const wanted = paths === undefined ? null : new Set(paths);
   const errors = new Set(
@@ -202,7 +172,7 @@ export function formIssues(
         ),
   );
   const issues: FormIssue[] = [];
-  const notMigrated = unmigrated(bundle.root);
+  const notMigrated = options.migrated !== true && unmigrated(bundle.root);
   // A file whose frontmatter cannot be read is no concept: validate
   // reports it, and it is fixed by hand first.
   for (const e of bundle.invalid) {
@@ -210,7 +180,6 @@ export function formIssues(
     issues.push({
       path: e.path,
       reason: VALIDATE_ERRORS,
-      mechanical: false,
       remedy: { kind: "hand", fix: "fix them first" },
     });
   }
@@ -222,13 +191,13 @@ export function formIssues(
       issues.push({
         path: concept.path,
         reason: VALIDATE_ERRORS,
-        mechanical: false,
         remedy: { kind: "hand", fix: "fix them first" },
       });
       continue;
     }
-    const issue = recordIssue(concept, notMigrated);
-    if (issue !== null) issues.push(issue);
+    const issue = recordIssue(concept);
+    if (issue !== null)
+      issues.push(notMigrated ? beforeMigration(issue) : issue);
   }
   return issues;
 }
@@ -287,7 +256,6 @@ export function recordsCheck(
         issues.push({
           path: p.path,
           reason: "its frontmatter cannot be read",
-          mechanical: false,
           remedy: { kind: "hand", fix: "fix its frontmatter" },
         });
         continue;
@@ -345,10 +313,10 @@ export const reviewedAdvice =
   "review it, then run adaptrace migrate <document> --reviewed --by <you> (--meaning-changed when the meaning changed)";
 
 export const wholeMigrateAdvice =
-  "run adaptrace migrate on the whole bundle, which takes the date of its generated from git (outside git, it lists what to do)";
+  "run adaptrace migrate on the whole bundle first, which takes dates and hashes from git (outside git, with --no-git), then follow what it lists";
 
 export const migrateAdvice =
-  "bring it to the rules with adaptrace migrate (adaptrace migrate <document> --by <you> for a content you checked is as recorded, --reviewed for one you reviewed)";
+  "if you checked that its content is as its record records, add the hash with adaptrace migrate <document> --by <you>; otherwise review it, then run adaptrace migrate <document> --reviewed --by <you> (--meaning-changed when the meaning changed)";
 
 // The advice for an issue, from its remedy alone.
 export function adviceOf(issue: { remedy: Remedy }): string {
@@ -369,8 +337,19 @@ export function adviceOf(issue: { remedy: Remedy }): string {
 // validate's errors): for validate's messages.
 export function formAdviceOf(
   concept: Concept,
-  unmigrated = false,
+  notMigrated = false,
 ): string | null {
-  const issue = recordIssue(concept, unmigrated);
-  return issue === null ? null : adviceOf(issue);
+  const issue = recordIssue(concept);
+  if (issue === null) return null;
+  return adviceOf(notMigrated ? beforeMigration(issue) : issue);
+}
+
+// An issue in a bundle not migrated yet (ADR-085): migrate on the whole
+// bundle comes first, whatever the issue, as it takes dates and hashes
+// from git that a record made now would lose. A later version's hash is
+// still read by that version.
+function beforeMigration(issue: FormIssue): FormIssue {
+  return issue.remedy.kind === "update"
+    ? issue
+    : { ...issue, remedy: { kind: "migrate", whole: true } };
 }

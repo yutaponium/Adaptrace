@@ -9,11 +9,13 @@ Commands:
                       new generated or verified (by the hash in the record; a record
                       without one is not checked, and is reported); --strict also checks the
                       recommended keys of each type and fails on warnings
-  migrate [bundle]    Bring a bundle to the data format of this version (ADR-082): dates
-                      from git, the hash where git shows no change since the record, and
-                      adaptrace.yml; lists what needs a person (shows the plan; --write
-                      applies). migrate <document>... --by <you>: add the hash on your word
-                      that the content is as recorded; migrate <document> --reviewed: you reviewed it
+  migrate [bundle]    Bring a bundle to the data format of this version (ADR-082, ADR-085):
+                      the first time, dates from git, the hash where git shows no change
+                      since the record, and adaptrace.yml (outside git, --no-git); then it
+                      lists what needs a person (shows the plan; --write applies).
+                      In a migrated bundle: migrate <document>... --by <you>: add the hash
+                      on your word that the content is as recorded; migrate <document>
+                      --reviewed: you reviewed it
                       whole: its records are made anew (review requests, the legacy timestamp
                       and records without by or a readable at go) and the content is recorded
   graph [bundle]      Print the dependency graph
@@ -114,6 +116,8 @@ Options:
                       not verified
   --meaning-changed   review, migrate --reviewed: the review changed the meaning of the
                       body: generated, not verified
+  --no-git            migrate: migrate a bundle outside git without dates and hashes
+                      from git
   --files             review: the files named in resource and sources were reviewed too:
                       record their SHA-256
   --ack <doc>         stamp --verified, set, link, settle, review, migrate --reviewed: a

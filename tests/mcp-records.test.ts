@@ -370,7 +370,7 @@ test("the record tools refuse what the CLI refuses", async () => {
   await raw.close();
   expect(unhashed.isError).toBe(true);
   expect(unhashed.text).toStartWith(
-    "tasks/setup.md: its latest record has no hash: bring it to the rules with the CLI's adaptrace migrate",
+    "tasks/setup.md: its latest record has no hash: if you checked that its content is as its record records, add the hash with the CLI's adaptrace migrate <document> --by <you>",
   );
   const same = await mcp.call("propose_supersede", {
     old: "decisions/mail.md",

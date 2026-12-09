@@ -11,6 +11,7 @@ import {
   formAdviceOf,
   migrateAdvice,
   unmigrated,
+  wholeMigrateAdvice,
 } from "./conformance";
 import type { Frontmatter } from "./frontmatter";
 import {
@@ -187,6 +188,13 @@ export function driftIssues(
   only?: readonly Concept[],
 ): Issue[] {
   const issues: Issue[] = [];
+  // Before the bundle is migrated, review and stamp refuse it: migrate on
+  // the whole bundle comes first (ADR-085).
+  let before: boolean | undefined;
+  const notMigrated = () => {
+    before ??= unmigrated(bundle.root);
+    return before;
+  };
   for (const concept of only ?? bundle.concepts.values()) {
     // A document without any record is reported as missing-generated.
     if (!hasRecord(concept)) continue;
@@ -198,7 +206,7 @@ export function driftIssues(
       code: "stale-generated",
       file: concept.path,
       line: 1,
-      message: `the content (${sides.map((s) => (s === "frontmatter" ? "frontmatter: title, dependency keys or sources" : s)).join("; ")}) changed after the last record (its sha256) without a new generated or verified: ${recordAdvice(sides.includes("frontmatter"), sides.includes("body"))}; with MCP, ${sides.includes("frontmatter") ? "propose_stamp" : "propose_review (meaningChanged when the meaning changed) or propose_stamp"}; a generated or verified written by hand keeps the old sha256`,
+      message: `the content (${sides.map((s) => (s === "frontmatter" ? "frontmatter: title, dependency keys or sources" : s)).join("; ")}) changed after the last record (its sha256) without a new generated or verified: ${notMigrated() ? wholeMigrateAdvice : recordAdvice(sides.includes("frontmatter"), sides.includes("body"))}; with MCP, ${sides.includes("frontmatter") ? "propose_stamp" : "propose_review (meaningChanged when the meaning changed) or propose_stamp"}; a generated or verified written by hand keeps the old sha256`,
     });
   }
   return issues;
@@ -285,8 +293,10 @@ export function staleGenerated(
 
 // What brings a document the hash cannot check to the rules (ADR-084),
 // as the entry check tells it.
-function uncheckedAdvice(concept: Concept): string {
-  return formAdviceOf(concept) ?? migrateAdvice;
+function uncheckedAdvice(concept: Concept, notMigrated: boolean): string {
+  return notMigrated
+    ? wholeMigrateAdvice
+    : (formAdviceOf(concept) ?? migrateAdvice);
 }
 
 // Documents the hash cannot check (ADR-064, v3.0.0): a record, but no
@@ -295,6 +305,11 @@ function uncheckedAdvice(concept: Concept): string {
 // method a later version wrote is reported too, beside unknown-hash-method:
 // nothing checks it in this version.
 export function missingHashIssues(bundle: Bundle): Issue[] {
+  let before: boolean | undefined;
+  const notMigrated = () => {
+    before ??= unmigrated(bundle.root);
+    return before;
+  };
   return [...bundle.concepts.values()]
     .filter((c) => {
       const latest = latestRecords(c.frontmatter);
@@ -319,7 +334,7 @@ export function missingHashIssues(bundle: Bundle): Issue[] {
         code: "missing-content-hash",
         file: c.path,
         line: 1,
-        message: `${what}, so a change made without a record is not checked (${uncheckedAdvice(c)})`,
+        message: `${what}, so a change made without a record is not checked (${uncheckedAdvice(c, notMigrated())})`,
       };
     });
 }

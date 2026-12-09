@@ -5,7 +5,7 @@
 // before hashes).
 import { readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { planBackfill } from "../src/backfill";
+import { planBackfill, planVouched } from "../src/backfill";
 import { loadBundle } from "../src/bundle";
 import { run } from "../src/cli";
 import { formatStamp } from "../src/cli/commands/stamp";
@@ -133,12 +133,12 @@ export async function runWithBackfill(argv: string[]): Promise<number> {
           return path;
         })
       : undefined;
-    const plan = planBackfill(
-      bundle,
-      readerFor(bundle.root),
-      { by: by ?? "adaptrace/test", at: atOption(atGiven) },
-      paths,
-    );
+    const stamp = { by: by ?? "adaptrace/test", at: atOption(atGiven) };
+    // Named: on the word of --by, without git (ADR-085).
+    const plan =
+      paths === undefined
+        ? planBackfill(bundle, readerFor(bundle.root), stamp)
+        : planVouched(bundle, paths, readerFor(bundle.root), stamp);
     if ("error" in plan) throw new UsageError(plan.error);
     const set = proposeFiles(bundle, plan.changes);
     const errors = set.newIssues.some((i) => i.severity === "error");

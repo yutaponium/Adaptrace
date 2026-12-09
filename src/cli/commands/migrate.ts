@@ -116,6 +116,9 @@ export async function runMigrate({
   if (values["meaning-changed"] && !reviewed) {
     throw new UsageError("--meaning-changed is for migrate --reviewed");
   }
+  if (values["no-git"] && docs.length > 0) {
+    throw new UsageError("--no-git is for migrate on the whole bundle");
+  }
   if (values.ack !== undefined && !reviewed) {
     throw new UsageError("--ack is for migrate --reviewed");
   }
@@ -192,6 +195,7 @@ export async function runMigrate({
           }
         : {}),
       given: values.at !== undefined,
+      noGit: values["no-git"] ?? false,
     },
   );
   if ("error" in plan) throw new UsageError(plan.error);
@@ -356,6 +360,7 @@ export const migrateCommand: Command = {
     "by",
     "reviewed",
     "meaning-changed",
+    "no-git",
     "ack",
   ],
   run: runMigrate,

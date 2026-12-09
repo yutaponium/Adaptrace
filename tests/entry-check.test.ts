@@ -225,7 +225,7 @@ test("supersede refuses a new document never recorded whose content changed afte
   }
 });
 
-test("migrate on a bundle made by init adds the hash to a document written by hand and committed", async () => {
+test("in a bundle made by init, a document written by hand gets its hash on the word of migrate --by", async () => {
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-entry-"));
   const git = (...args: string[]) =>
     Bun.spawnSync([
@@ -252,7 +252,23 @@ test("migrate on a bundle made by init adds the hash to a document written by ha
     );
     git("add", "-A");
     git("commit", "-q", "-m", "adopt");
+    // A migrated bundle: git adds no hash; the person's word does
+    // (ADR-085).
     expect(await run(["migrate", dir, "--write"])).toBe(0);
+    expect(
+      await readFile(join(dir, "requirements/r.md"), "utf8"),
+    ).not.toContain("sha256");
+    expect(
+      await run([
+        "migrate",
+        "requirements/r.md",
+        "--bundle",
+        dir,
+        "--by",
+        "human:sato",
+        "--write",
+      ]),
+    ).toBe(0);
     expect(await readFile(join(dir, "requirements/r.md"), "utf8")).toMatch(
       /generated: \{ by: human:sato, at: 2026-11-01T10:00:00\+09:00, sha256: /,
     );
