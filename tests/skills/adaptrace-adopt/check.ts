@@ -4,7 +4,7 @@
 // depend on choices the skill leaves to the user.
 import { join } from "node:path";
 import { type Bundle, type Concept, loadBundle } from "../../../src/bundle";
-import { readConfig } from "../../../src/config";
+import { FORMAT, readConfig } from "../../../src/config";
 import { driftIssues, missingHashIssues } from "../../../src/drift";
 import { buildGraph, type Graph } from "../../../src/graph";
 import { validate } from "../../../src/validate";
@@ -96,9 +96,10 @@ check(
 );
 // The bundle is migrated: adaptrace.yml holds this version's data format
 // (ADR-082), so the commands take it without asking for a migration.
+const config = readConfig(bundle.root);
 check(
   "must",
-  readConfig(bundle.root).state === "ok",
+  config.state === "ok" && config.format === FORMAT,
   "adaptrace.yml holds this version's data format (the bundle is migrated)",
 );
 // The records written by hand get the hash at once (migrate <document> --by, ADR-085), so nothing
