@@ -297,9 +297,7 @@ export function formatMigrate(result: MigrateResult, write: boolean): string {
   // A dry run of the first migration: the commands advised below refuse
   // the bundle until --write migrates it (ADR-085).
   const after =
-    plan.config !== null && !result.written.includes(plan.config.path)
-      ? " (once --write migrates the bundle)"
-      : "";
+    !write && plan.config !== null ? " (once --write migrates the bundle)" : "";
   // A document listed below with its note is not told twice.
   const listed = new Set(
     plan.remaining.filter((i) => i.note !== undefined).map((i) => i.path),

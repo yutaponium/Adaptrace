@@ -262,6 +262,11 @@ function gitReady(bundle: Bundle): { inGit: boolean } | { error: string } {
   return { inGit: true };
 }
 
+// The note of migrate --no-git on a document that follows the rules but
+// has no date of its content, which git may have given (ADR-085).
+const NO_CONTENT_DATE =
+  "no date of its content (generated), which git could have given: if git dated it, migrate the bundle where it is in git, not this copy; otherwise record it with adaptrace stamp <document> --by <you>";
+
 export function planMigrate(
   bundle: Bundle,
   read: (path: string) => string,
@@ -344,9 +349,9 @@ export function planMigrate(
         if (hasContentDate(c)) continue;
         notes.push({
           path: c.path,
-          // It follows the rules: no remedy, but what a person decides.
-          reason:
-            "no date of its content (generated), which git could have given: if git dated it, migrate the bundle in a git clone instead, before writing this; otherwise record it with adaptrace stamp <document> --by <you>",
+          // No remedy, but what a person decides; a document that does
+          // not follow the rules is listed with its own remedy instead.
+          reason: NO_CONTENT_DATE,
         });
       }
     }
@@ -388,7 +393,11 @@ export function planMigrate(
     { migrated: true },
   ).map((i) => {
     const left = noted.get(i.path);
-    return left === undefined || i.reason === VALIDATE_ERRORS
+    // The note on a document without a content date is for one that
+    // follows the rules: one that does not is told its own remedy.
+    return left === undefined ||
+      i.reason === VALIDATE_ERRORS ||
+      left.reason === NO_CONTENT_DATE
       ? i
       : {
           ...i,
@@ -406,6 +415,10 @@ export function planMigrate(
     notes: notes.filter(
       (n) =>
         n.reason !== "its latest record has a hash already" &&
+        !(
+          n.reason === NO_CONTENT_DATE &&
+          remaining.some((i) => i.path === n.path)
+        ) &&
         !remaining.some(
           (i) => i.path === n.path && i.reason === VALIDATE_ERRORS,
         ),

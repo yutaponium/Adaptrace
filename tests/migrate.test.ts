@@ -1890,3 +1890,36 @@ test("validate on a bundle not migrated yet tells migrate once for a document wi
     await rm(r.dir, { recursive: true, force: true });
   }
 });
+
+test("migrate --no-git tells a document that breaks the rules only its own remedy, not stamp", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-nogit-"));
+  try {
+    await writeFile(
+      join(dir, "r1.md"),
+      DOC("verified:\n  - { by: human:a, at: 2026-01-01T00:00:00Z }\n"),
+    );
+    const out = await cli(["migrate", dir, "--no-git"]);
+    expect(out.out).toContain("r1.md");
+    expect(out.out).not.toContain("adaptrace stamp");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("validate on a bundle not migrated yet keeps update Adaptrace for a later version's hash", async () => {
+  const r = await repo();
+  try {
+    await r.write(
+      "req/a.md",
+      DOC(
+        'verified:\n  - { by: human:a, at: 2026-01-01T00:00:00Z, sha256: { frontmatter: "v9:00", body: "v9:00" } }\n',
+      ),
+    );
+    const out = await cli(["validate", r.bundle]);
+    const line =
+      out.out.split("\n").find((l) => l.includes("missing-generated")) ?? "";
+    expect(line).toContain("update Adaptrace");
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
