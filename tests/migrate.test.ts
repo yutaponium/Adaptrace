@@ -1679,3 +1679,63 @@ test("a document the hash step leaves for a review is told about --meaning-chang
     await rm(r.dir, { recursive: true, force: true });
   }
 });
+
+test("outside git, a generated without at is sent to migrate --reviewed, not back to the whole bundle's migrate", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-nogit-"));
+  try {
+    await writeFile(join(dir, "t.md"), DOC("generated: { by: human:a }\n"));
+    const named = await cli([
+      "migrate",
+      "t.md",
+      "--bundle",
+      dir,
+      "--by",
+      "human:a",
+    ]);
+    expect(named.out).toContain("adaptrace migrate <document> --reviewed");
+    expect(named.out).not.toContain("on the whole bundle first");
+    expect(
+      (
+        await cli([
+          "migrate",
+          "t.md",
+          "--bundle",
+          dir,
+          "--reviewed",
+          "--by",
+          "human:a",
+          "--write",
+        ])
+      ).code,
+    ).toBe(0);
+    expect((await cli(["migrate", dir, "--write"])).code).toBe(0);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("migrate's text tells the fix by hand of a document its hash step left", async () => {
+  const r = await repo();
+  try {
+    await writeFile(join(r.bundle, "adaptrace.yml"), "format: 1\n");
+    await r.write(
+      "req/a.md",
+      DOC(
+        "generated: # note\n  by: human:a\n  at: 2026-11-01T10:00:00+09:00\n",
+      ),
+    );
+    r.commit();
+    const out = await cli([
+      "migrate",
+      "req/a.md",
+      "--bundle",
+      r.bundle,
+      "--by",
+      "human:a",
+    ]);
+    expect(out.out).toContain("cannot be edited safely");
+    expect(out.out).toContain("by hand on one line");
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});

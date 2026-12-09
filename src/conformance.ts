@@ -312,7 +312,7 @@ export const migrateAdvice =
   "bring it to the rules with adaptrace migrate (adaptrace migrate <document> --by <you> for a content you checked is as recorded, --reviewed for one you reviewed)";
 
 // The advice for an issue, from its remedy alone.
-export function adviceOf(issue: FormIssue): string {
+export function adviceOf(issue: { remedy: Remedy }): string {
   const { remedy } = issue;
   switch (remedy.kind) {
     case "migrate":

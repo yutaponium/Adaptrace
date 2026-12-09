@@ -349,11 +349,17 @@ export function planWholeReview(
   const generated = changed || !generatedKept || frontmatterMoved(doc) === true;
   // A meaning changed in the review changed the content: one still what
   // generated recorded changed nothing.
+  // The latest records too: a later verified may hold the content now.
   if (changed && generatedKept) {
-    const r = recordHash(fm.generated);
-    if (r.kind === "hash" && sameHash(r.hash, conceptHash(doc))) {
+    const now = conceptHash(doc);
+    if (
+      [fm.generated, ...latestRecords(fm)].some((e) => {
+        const r = usable(e) ? recordHash(e) : { kind: "none" as const };
+        return r.kind === "hash" && sameHash(r.hash, now);
+      })
+    ) {
       return {
-        error: `${path}: its content has not changed since its generated; leave out --meaning-changed to record the review with verified`,
+        error: `${path}: its content has not changed since its generated or latest record; leave out --meaning-changed to record the review with verified`,
       };
     }
   }

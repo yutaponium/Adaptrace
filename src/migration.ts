@@ -424,6 +424,9 @@ export function planMigrate(
     }
     // A named document whose generated has no at is dated by the whole
     // bundle's migrate, from git: not by a stamp with today's date.
+    const inRepository =
+      git(bundle.root, ["rev-parse", "--git-dir"]) !== null ||
+      insideRepository(bundle.root);
     const undatedNamed = new Set(
       (named ?? []).filter((p) => undated(parsedFrontmatter(readNow(p)))),
     );
@@ -453,7 +456,9 @@ export function planMigrate(
           .map(
             (s): Skipped =>
               undatedNamed.has(s.path)
-                ? config === null
+                ? // Outside git, migrate on the whole bundle takes no date
+                  // from git, and refuses this document.
+                  config === null || !inRepository
                   ? {
                       path: s.path,
                       reason: `its generated has no at: ${reviewedAdvice}`,

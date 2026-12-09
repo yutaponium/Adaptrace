@@ -10,7 +10,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import pkg from "../../../package.json";
 import { SKIPPED_DIRS } from "../../bundle";
 import { CONFIG_FILE } from "../../config";
-import { adviceOf } from "../../conformance";
+import { adviceOf, type Remedy } from "../../conformance";
 import { parseDocument } from "../../frontmatter";
 import { git } from "../../history";
 import { findConcept } from "../../impact";
@@ -298,7 +298,7 @@ export function formatMigrate(result: MigrateResult, write: boolean): string {
   if (left.length > 0) {
     lines.push(
       "Left as they are",
-      ...left.map((s) => `  ${s.path}  ${s.reason}`),
+      ...left.map((s) => `  ${s.path}  ${withAdvice(s.reason, s.remedy)}`),
       "",
     );
   }
@@ -315,9 +315,10 @@ export function formatMigrate(result: MigrateResult, write: boolean): string {
         const text =
           i.note === undefined
             ? `${i.reason}: ${adviceOf(i)}`
-            : i.note.startsWith(head)
-              ? i.note
-              : `${i.reason} (${i.note})`;
+            : withAdvice(
+                i.note.startsWith(head) ? i.note : `${i.reason} (${i.note})`,
+                i.remedy,
+              );
         return `  ${i.path}  ${text}`;
       }),
       "",
@@ -333,6 +334,15 @@ export function formatMigrate(result: MigrateResult, write: boolean): string {
     );
   }
   return lines.join("\n").trimEnd();
+}
+
+// `text` with the advice of `remedy` after it, unless it tells that
+// advice already (ADR-084): a note that only says why still says what to
+// do.
+function withAdvice(text: string, remedy: Remedy | undefined): string {
+  if (remedy === undefined) return text;
+  const advice = adviceOf({ remedy });
+  return text.includes(advice) ? text : `${text}: ${advice}`;
 }
 
 export const migrateCommand: Command = {
