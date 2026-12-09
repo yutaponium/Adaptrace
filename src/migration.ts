@@ -427,7 +427,9 @@ export function planMigrate(
     // validate's errors is fixed by hand first, whatever a step said.
     notes: notes.filter(
       (n) =>
-        n.reason !== "its latest record has a hash already" &&
+        // Told for a document named, which the person asked about.
+        (named !== undefined ||
+          n.reason !== "its latest record has a hash already") &&
         !(
           n.reason === NO_CONTENT_DATE &&
           remaining.some((i) => i.path === n.path)

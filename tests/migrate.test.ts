@@ -2104,3 +2104,23 @@ test("stale-generated tells the entry check's remedy, without commands it refuse
     await rm(r.dir, { recursive: true, force: true });
   }
 });
+
+test("migrate <document> --by tells a named document that has a hash already", async () => {
+  const r = await repo();
+  try {
+    await writeFile(join(r.bundle, "adaptrace.yml"), "format: 1\n");
+    await r.write("req/a.md", DOC(""));
+    await stamp(r.bundle, "req/a.md", "human:x");
+    const out = await cli([
+      "migrate",
+      "req/a.md",
+      "--bundle",
+      r.bundle,
+      "--by",
+      "human:x",
+    ]);
+    expect(out.out).toContain("has a hash already");
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});

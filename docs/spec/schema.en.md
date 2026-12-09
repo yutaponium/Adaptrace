@@ -342,7 +342,7 @@ A whole-bundle `migrate` writes dates into documents whose last update was fille
 - `created` and `modified` are placed just above `generated`. A key written as `null` and a value with a wrong form are not rewritten. `validate` reports the values with a wrong form
 - A document with no `generated` and only an old `timestamp` has no `by` to copy, so it is not rewritten. It is listed as a document that does not follow the rules. Review it, then record it with `migrate <document> --reviewed --by <actor>`
 - For a document whose `generated` has `by` but no `at`, it keeps `by` and writes the datetime. A document whose `generated` datetime cannot be read (a wrong `at` format, for example), and a document whose `by` is empty, are not rewritten. Review it, then record it with `migrate <document> --reviewed --by <actor>`
-- A document with only `verified` also gets the datetime of its last commit. Only a document with no commit gets the oldest `verified.at`. Both are the datetimes used as the last update until now
+- A document with only `verified` also gets the datetime of its last commit, the datetime used as the last update until now. The first migration refuses a document not committed, so every document has a commit
 - Other fields of `generated` are kept
 
 #### Adding hashes
@@ -372,7 +372,7 @@ Every command that writes first runs the entry check ([ADR-082](../../.adaptrace
   - A document with no record follows the rules. It is recorded with `stamp`
   - A document whose content changed after its record, and one with review requests, follow the rules too. Each command decides how to deal with that state
 - The documents checked are those the command writes
-  - `validate`'s errors (a cycle, for example) are not part of this check. As in v2.x, each command decides about them: `stamp`, `set` when it writes `generated` (a change of `title` or `sources`), `review` and `settle` refuse a document with errors (for `review` and `settle`, except a dependency whose document does not exist, `dependency-target`); the other commands refuse a change that adds errors, so that a change that clears one, such as `link` removing a dependency in a cycle, can be made
+  - `validate`'s errors (a cycle, for example) are not part of this check. As in v2.x, each command decides about them: `stamp`, `set` when it writes `generated` (a change of `title` or `sources`), `review` and `settle` refuse a document with errors (for `stamp`, `review` and `settle`, except a dependency whose document does not exist, `dependency-target`); the other commands refuse a change that adds errors, so that a change that clears one, such as `link` removing a dependency in a cycle, can be made
   - `supersede` checks the new document, the old one, and every document it relinks (not `status: deprecated`)
   - `new`, `extract --write`, `meeting --write` and the MCP `propose_document` check the content to be written, records given with `--set` included. In `extract --write` and `meeting --write`, a record in a draft the LLM made that does not follow the rules ends with exit code 1, as other failures to write do: it is no error in the user's input
   - `sync --write` checks the bundle's `adaptrace.yml`, then leaves out only the tasks that do not follow the rules, with the reason. It syncs the others
