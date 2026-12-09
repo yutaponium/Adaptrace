@@ -48,7 +48,7 @@ Adaptraceのskillに共通の決まり。
   - `sources` は、題ごとに `--set sources=<題>` を繰り返す。一覧全体を置き換え、同じ題の出典は `resource` などを残す。`resource` や `url` のある出典を新しく追加するときだけは、手で書き、`stamp` で記録する
   - 依存関係のキーは `adaptrace link`（下の「依存関係を変えるとき」）、`supersedes` は `adaptrace supersede` で変える。`set` は、これらのキーと記録のキー（`generated`、`verified`、`modified`、`created`、`timestamp`、`review_requested`、`resource_sha256`）を断る。`resource_sha256` は、`review --files` で記録する
   - 既存の文書の本文を手で変えたら、書き終えた後に記録する。見直しの記録は、下の「見直しを記録するとき」に従い、`adaptrace review` で書く。見直しでない変更（skillの手順で本文に追記したときなど）は、`adaptrace stamp <文書>... --by <by> --at <日時> --write` で `generated` を書く。`by` と `at` は、skillの手順が `generated` に書くと決めた値にする
-  - 新しい文書を手で作るときは、フロントマターも手で書く。`created: { by, at }` を書き、値は `generated` に書く値と同じにする。その後に `stamp` を実行する。テンプレートの `generated` は、`stamp` が書き直す
+  - 新しい文書を手で作るときは、フロントマターも手で書く。`created: { by, at }` を書き、値は `stamp` に渡す `--by` と `--at` と同じにする。`generated` と `modified` は書かない。その後に `stamp` を実行し、ハッシュ付きの `generated` と `modified` を書かせる。手で書いた `generated` には、ハッシュがない。`stamp` は、その文書を共通の検査で断る
   - 見直しの依頼（`review_requested`）の項目は、手で削除しない。「見直しを記録するとき」に従い、`adaptrace review` で済ませる（ADR-072）
   - `adaptrace new`、`supersede`、`sync`、`stamp`、`set`、`link`、`review`、`settle` など、`--write` で書き込むコマンドは、記録を自分で書く。その後に本文を手で変えたら、上のとおり記録する
   - `stamp`、`set`、`link`、`review` が `give a later --at` で断ったら、その文書には `--at` より後の記録がある。`--at` を付けずに実行し直す。今の日時で書く。ただし、skillの手順が `--at` を外さないと決めている場合は、その手順に従う
@@ -57,7 +57,7 @@ Adaptraceのskillに共通の決まり。
   - `set` が `nothing to change` で断ったら、渡した値は今の値と同じである。変えるキーと値を確認する
   - `edit it by hand` で終わるメッセージで断ったら、フロントマターに、コマンドが安全に書き換えられない箇所がある。記録の行にあるコメントや、引用符で囲んだキーなどである。その箇所を利用者に示し、手で修正してもらってから、もう一度実行する。`generated` と `verified` は、このときも手で書かない
   - `--at <日時> is in the future` で断ったら、`--at` に渡した日時が今より先である。取得した日時を確認する。`has a record or modified in the future` で断ったら、その文書の記録か `modified` の日時が、今より先である。正しい日時を利用者に確認し、修正の差分を示して承認を得てから、もう一度実行する
-  - `missing-content-hash` は、記録にハッシュがなく、記録のない変更を調べられない文書である。`validate --strict` で失敗する。このskillが作った文書なら、`adaptrace stamp <文書> --by <by> --write` で記録する。skillの手順が `--at` の日時を決めていれば、`--at` も付ける。`adaptrace new` が作った文書には、ハッシュがある。skillの手順が元の日時を残すと決めた文書は、その手順に従う。既存の文書は変えず、`validate` のメッセージの案内を利用者に示す。案内の `adaptrace migrate <文書> --by` は、内容が記録のとおりだと利用者が確認した文書にだけ使う。エージェントは、自分が書いていない文書を確認したことにしない。`unknown-hash-method` では、文書を変えず、Adaptraceを新しい版にするよう利用者に伝える。`sha256` を手で書かない
+  - `missing-content-hash` は、記録にハッシュがなく、記録のない変更を調べられない文書である。`validate --strict` で失敗する。このskillが手で `generated` を書いた文書なら、内容が記録のとおりであることを確認してから、`adaptrace migrate <文書> --by <by> --write` でハッシュを追加する。記録の日時は変わらない。`adaptrace new` が作った文書には、ハッシュがある。skillの手順が元の日時を残すと決めた文書は、その手順に従う。既存の文書は変えず、`validate` のメッセージの案内を利用者に示す。案内の `adaptrace migrate <文書> --by` は、内容が記録のとおりだと利用者が確認した文書にだけ使う。エージェントは、自分が書いていない文書を確認したことにしない。`unknown-hash-method` では、文書を変えず、Adaptraceを新しい版にするよう利用者に伝える。`sha256` を手で書かない
 - **Adaptraceの版**：`adaptrace --help` のコマンドの一覧（`Commands:`）に、`stamp <document>`、`set <document>`、`link <document>`、`review <document>` の行がなければ、記録を書く前に、Adaptraceを新しい版にするよう利用者に伝えて、作業を中止する
 - **依存関係を変えるとき**（ADR-072）：依存関係のキー（`depends_on`、`derived_from`、`satisfies`、`blocks`、`changes`）は、手で書かない。`adaptrace link <文書> --add <キー>=<依存先> --remove <キー>=<依存先> --by human:<ID> --at <日時>` で変える。`--add` と `--remove` は繰り返し指定できる。差分は、`--write` を付けずに実行した出力で示す。`sha256` の値は省略してよい。依存先を同じ作業で新しく作るときは、まだ実行できないので、差分を手で示す。作った後に `--write` なしで実行し、示した差分と比べる。日時（`at`）と `sha256` の違いは比べない。同じなら改めて尋ねずに書き、違えばプレビューを示して承認を得直す。依存先を同じ作業で作ったか、`--at` なしで更新したときは、`--at` を付けない。依存先の `generated.at` より前の記録になるのを防ぐためである。承認を得てから `--write` を付けて実行する。`by` は判断した人のIDにする。プレビューにも `--by` が要るので、最初の差分を示す前にIDを確定する。gitのユーザー名などから推測しない。既存の記録にある `human:<ID>` は候補として示してよいが、本人に確認する。`--ack`、`--because`、`--add` の依存先は、バンドルの中のパスで書く。先頭の `/` と `.md` は、あってもなくてもよい。skillが新しく作る文書（テンプレートで書く文書、skill `adaptrace-adopt` で取り込む文書）は、依存関係のキーも手で書く。`adaptrace supersede` が自分で行う付け替えは、`link` を使わない
   - 依存先を追加するとき（付け替えを含む）は、新しい依存先の下でも本文が成り立つかを、文書ごとに利用者に尋ねる。プレビューを示す前に尋ね、`--reviewed` を付けるかを決めてからプレビューを示す。利用者が判断を任せたとき（「おすすめで」など）は、おすすめの判断を示して承認を得る。承認を得られなければ、判断できないときと同じく扱う。成り立つと言われたら、`--reviewed` を付ける。`verified` を書く。判断できないと言われたら、付けない。`link` が見直しの依頼を書き、見直すまで `stale` が示す。見直しが要る文書として報告する
@@ -77,8 +77,9 @@ Adaptraceのskillに共通の決まり。
   - `is older than <依存先>, which it depends on`：その依存先も文書より新しい。記録すると、その依存先の変更の見直しも済んだことになる。その変更の下でも本文が成り立つかを利用者に確認する。成り立つなら、すでに付けた `--ack` に加えて、メッセージに挙がった依存先ごとに `--ack <依存先>` を付けて実行し直す。判断できなければ実行せず、見直しが要る文書として報告する
   - `has a review request without a hash`：古い見直しの依頼がある。その依頼の横で何が変わったかは分からない。文書全体を見直してから、メッセージが案内するコマンドで記録し、もう一度実行する
   - `stale-generated`、`its content changed after its latest record`、`its body changed after`、`its frontmatter changed after`、`its title, dependency keys or sources changed`：記録のない内容の変更がある。何が変わったかを利用者に確認する。手で変えたフロントマターは、元に戻してから `set` か `link` で変える。手で変えた本文は、`review` か `stamp` で記録してから、`set` などをもう一度実行する。それ以外は、メッセージが案内するコマンドで記録してから、もう一度実行する
-  - `its latest record has no hash`、`its latest record is the legacy timestamp`、`has no by, or no at`、`a sha256 that is not valid`、`a review request that cannot be read`：記録か見直しの依頼が、今の規則に合わない（共通の検査、ADR-082）。文書を変えず、メッセージの案内を利用者に示す。`adaptrace migrate <文書> --by` は、内容が記録のとおりだと利用者が確認したときだけ実行する。そうでなければ、利用者が文書の全体を見直してから、`adaptrace migrate <文書> --reviewed --by <利用者>` で記録する。意味を変えたなら `--meaning-changed` を付ける。記録してから、もう一度実行する
-  - `has no adaptrace.yml`、`older than`（`adaptrace.yml` の `format`）、`the bundle is not migrated yet`：バンドルが、まだこの版の形式に移行されていない。バンドル全体の `adaptrace migrate --write` は多くの文書を書き換えるので、エージェントは実行しない。利用者に移行を案内し、移行が済んでから実行し直す
+  - `its latest record has no hash`、`its latest record is the legacy timestamp`、`has no by, or no at`、`a sha256 that is not valid`、`a review request that cannot be read`、`review_requested is not a list`：記録か見直しの依頼が、今の規則に合わない（共通の検査、ADR-082）。文書を変えず、メッセージの案内を利用者に示す。`adaptrace migrate <文書> --by` は、内容が記録のとおりだと利用者が確認したときだけ実行する。そうでなければ、利用者が文書の全体を見直してから、`adaptrace migrate <文書> --reviewed --by <利用者>` で記録する。意味を変えたなら `--meaning-changed` を付ける。記録してから、もう一度実行する
+  - `has no adaptrace.yml`、`adaptrace.yml has format … older than`、`the bundle is not migrated yet`：バンドルが、まだこの版の形式に移行されていない。バンドル全体の `adaptrace migrate --write` は多くの文書を書き換えるので、エージェントは実行しない。利用者に移行を案内し、移行が済んでから実行し直す
+  - `newer than`（`adaptrace.yml` の `format`）、`a hash of a method a later version wrote`：後の版のAdaptraceが書いたバンドルか文書である。文書と `adaptrace.yml` を変えず、Adaptraceを新しい版にするよう利用者に伝える
   - `stale cannot read`、`fix it by hand`、`edit it by hand`、`fix it first`：その箇所を利用者に示し、手で修正してもらう。フロントマターのコメントや引用符が原因なら、利用者に取り除いてもらってから実行し直す
   - `is a draft`：`link` なら、`--reviewed` を付けずに実行し直す
   - `has no record of its content (generated)`：`review` は、記録のない文書に `verified` を書かない。本文の意味を変えたなら、`--meaning-changed` を付けて実行し直す。変えていなければ、先に `stamp` で `generated` を書いてから、`--meaning-changed` を付けずに実行し直す。`--at` の決め方は、skill `adaptrace-review` の手順に従う
@@ -89,7 +90,7 @@ Adaptraceのskillに共通の決まり。
 
 1. Adaptraceの実行方法を確認する。`adaptrace --version` が動かなければ、利用者に尋ねる（例：`bun ~/tools/adaptrace/src/cli.ts`）。以降、ここで決めたコマンドを `adaptrace` と書く（「共通の書き方」）
 2. 作業用のブランチを作るかを尋ねる。取り込みは1つのPRにまとめると、チームで確認しやすい
-3. バンドルの場所を確認する。既定は、リポジトリのルートの `.adaptrace/` 。なければ、`adaptrace init --title "<プロジェクト名>"` で作ってよいかを尋ねる。`init` はバンドルの土台だけを作るので、手順5を待たずに実行してよい。既存のバンドルに `adaptrace.yml` がなければ、まだ移行されていない。文書を書く前に、利用者にバンドル全体の `adaptrace migrate --write` を案内する。移行は、バンドルにコミットしていない変更があると断るので、文書を書いた後では実行しにくい
+3. バンドルの場所を確認する。既定は、リポジトリのルートの `.adaptrace/` 。なければ、`adaptrace init --title "<プロジェクト名>"` で作ってよいかを尋ねる。`init` はバンドルの土台だけを作るので、手順5を待たずに実行してよい。既存のバンドルに `adaptrace.yml` がなければ、まだ移行されていない。文書を書く前に、利用者にバンドル全体の `adaptrace migrate --write` を案内し、移行が済むまで手順1に進まない。移行は、バンドルにコミットしていない変更があると断るので、文書を書いた後では実行しにくい。移行前のバンドルでは、`link` もハッシュの追加も断られる。利用者が移行しないと決めたら、このskillでは取り込めないことを伝えて、作業を中止する
 4. 今の状態を調べる。バンドルがないと、どちらのコマンドもエラーになるので、`init` の後に実行する
    - `adaptrace validate --strict`：取り込む前からあるエラーと警告を把握しておく。後で、増えたものと区別するため。警告で終了コードが1になっても、作業は続ける
    - `adaptrace list --format json --columns type,state,owner,depends_on,derived_from,satisfies`：既存の文書、型、依存関係。ここに出た文書を、以降「既存の文書」と呼ぶ。新しいバンドルでは、既存の文書はない
@@ -170,8 +171,8 @@ generated: { by: human:sato, at: 2026-11-10T10:00:00+09:00 }
 - `created` は、文書ができた日時と作った人を表す。`generated` と同じ形で書く
   - 移す文書と、分けた文書：元のファイルを最初にコミットした日時と作者。`git log --diff-filter=A --format="%aI %an" -- <元のパス>` の最後の行から、`generated.by` と同じ決まりで提案する。元のファイルをまだコミットしていなければ何も出ないので、日時は今の日時、`by` は `generated.by` と同じ決まりにする
   - 新しく作る文書：`generated` と同じ値
-- `modified` は、`generated` と同じ値にする。手順6の `migrate <文書> --by` が、今の日時（UTCの `Z`）に書き換える。差分では、そのことを添えて示す
-- このskillでは、例外として `generated` を手で書く（「共通の書き方」の「日時の記録とフロントマターの変更」）。元のファイルの日時を残すためである。手で書いた `generated` には、内容のハッシュ（`sha256`）がない。ハッシュのない文書は、更新漏れを調べられず、`validate --strict` で失敗する（`missing-content-hash`）。そのため、書いた直後に `adaptrace migrate <文書>... --by` でハッシュを追加する（手順6）。`adaptrace stamp <文書>` は使わない。記録の日時を今の日時にしてしまうためである
+- `modified` は、`generated` と同じ値にする。手順5の6の `migrate <文書> --by` が、今の日時（UTCの `Z`）に書き換える。差分では、そのことを添えて示す
+- このskillでは、例外として `generated` を手で書く（「共通の書き方」の「日時の記録とフロントマターの変更」）。元のファイルの日時を残すためである。手で書いた `generated` には、内容のハッシュ（`sha256`）がない。ハッシュのない文書は、更新漏れを調べられず、`validate --strict` で失敗する（`missing-content-hash`）。そのため、書いた直後に `adaptrace migrate <文書>... --by` でハッシュを追加する（手順5の6）。`adaptrace stamp <文書>` は使わない。記録の日時を今の日時にしてしまうためである
 
 ### 置き場所とファイル名
 
@@ -196,7 +197,7 @@ generated: { by: human:sato, at: 2026-11-10T10:00:00+09:00 }
 - `resource` で元のファイルを指す。**パスは代わりの文書からの相対パスで、`./` か `../` から書く**
 - SHA-256の記録は、代わりの文書を書いた後に、`adaptrace stale --format json` を実行して得る。その文書の理由（`reasons`）のうち、`kind` が `resource-unrecorded` のものの `current` の値を、`resource_sha256` に書く。この追記は、代わりの文書の差分を承認したときに、あわせて承認されたものとして扱ってよい。差分には「SHA-256は書き込みの後に記録する」と書いておく
 - `stale` の値を使う理由：テキストのファイルは、改行コードのCRLFをLFとして計算するので、`sha256sum` の値と違うことがある
-- `resource_sha256` は、このskillが新しく作る代わりの文書に限り、手で書く。「共通の書き方」の「`review --files` で記録する」は、既存の文書の決まりである。`resource_sha256` は内容のハッシュの対象ではない。手順5で、手順6の `migrate` の前に書く
+- `resource_sha256` は、このskillが新しく作る代わりの文書に限り、手で書く。「共通の書き方」の「`review --files` で記録する」は、既存の文書の決まりである。`resource_sha256` は内容のハッシュの対象ではない。手順5で、6の `migrate` の前に書く
 - `stale` が `resource-missing` と示したら、パスが誤っているか、ファイルが読めない。パスを確認し、利用者に知らせる
 
 ```yaml
