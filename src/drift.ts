@@ -31,21 +31,6 @@ import { DATE_ONLY_OCCURRED_AT, type Issue, validate } from "./validate";
 // timestamp). impact, stale and progress cannot compare them, or, with only
 // verified, use the first review for the content. migrate writes one.
 export function missingDateIssues(bundle: Bundle): Issue[] {
-  // A bundle stamp refuses is told what lets it record (ADR-084). Read
-  // once, and only for a document that needs it: validate runs often.
-  let config: { issue: string | null } | undefined;
-  const configOf = () => {
-    config ??= { issue: configIssue(bundle) };
-    return config.issue;
-  };
-  const stampAdvice = () => configOf() ?? "record it with 'adaptrace stamp'";
-  // migrate dates a bundle only before it is migrated: not one with a
-  // newer format, nor an adaptrace.yml it cannot read.
-  let before: boolean | undefined;
-  const notMigrated = () => {
-    before ??= unmigrated(bundle.root);
-    return before;
-  };
   return (
     [...bundle.concepts.values()]
       // Not when validate already warns about generated (invalid-generated,
@@ -56,9 +41,10 @@ export function missingDateIssues(bundle: Bundle): Issue[] {
         code: "missing-generated",
         file: c.path,
         line: 1,
-        // A record that does not follow the rules is fixed as the entry
-        // check tells it (ADR-084); one never recorded is recorded by stamp.
-        message: `no readable 'generated.at' with the date of the content, so it cannot be compared (${notMigrated() ? (formAdviceOf(c, true) ?? wholeMigrateAdvice) : (formAdviceOf(c) ?? stampAdvice())})`,
+        // What the bundle needs comes first, as in the entry check; then a
+        // record that does not follow the rules is fixed as the entry check
+        // tells it (ADR-084), and one never recorded is recorded by stamp.
+        message: `no readable 'generated.at' with the date of the content, so it cannot be compared (${bundleAdvice(bundle, c) ?? formAdviceOf(c) ?? "record it with 'adaptrace stamp'"})`,
       }))
   );
 }

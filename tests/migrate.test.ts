@@ -1943,3 +1943,46 @@ test("validate tells update Adaptrace for a later version's hash in every warnin
     await rm(r.dir, { recursive: true, force: true });
   }
 });
+
+test("migrate --reviewed writes created for a document the migration of dates left", async () => {
+  const r = await repo();
+  try {
+    await writeFile(join(r.bundle, "adaptrace.yml"), "format: 1\n");
+    await r.write("req/a.md", DOC("timestamp: 2026-01-01T00:00:00Z\n"));
+    r.commit();
+    const out = await cli([
+      "migrate",
+      "req/a.md",
+      "--bundle",
+      r.bundle,
+      "--reviewed",
+      "--by",
+      "human:x",
+      "--write",
+    ]);
+    expect(out.code).toBe(0);
+    const text = await Bun.file(join(r.bundle, "req/a.md")).text();
+    expect(text).toMatch(/created: \{ by: human:x, at: /);
+    expect(text.indexOf("created:")).toBeLessThan(text.indexOf("generated:"));
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
+test("validate tells a newer adaptrace.yml first for a document without generated", async () => {
+  const r = await repo();
+  try {
+    await writeFile(join(r.bundle, "adaptrace.yml"), `format: ${FORMAT + 1}\n`);
+    await r.write(
+      "req/a.md",
+      DOC("review_requested:\n  - { by: human:a, at: 2026-01-01T00:00:00Z }\n"),
+    );
+    const out = await cli(["validate", r.bundle]);
+    const line =
+      out.out.split("\n").find((l) => l.includes("missing-generated")) ?? "";
+    expect(line).toContain("update Adaptrace");
+    expect(line).not.toContain("--reviewed");
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});

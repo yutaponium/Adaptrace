@@ -4,7 +4,7 @@
 import type { Bundle, Concept } from "./bundle";
 import { entryCheck } from "./conformance";
 import { latestRecords, staleGenerated, wellFormedRecord } from "./drift";
-import { comments, safeEdit } from "./frontmatter";
+import { comments, editFrontmatter, safeEdit } from "./frontmatter";
 import { buildGraph, dependencyTarget } from "./graph";
 import { conceptHash, recordHash, sameHash } from "./hash";
 import { reviewRequests } from "./history";
@@ -389,10 +389,23 @@ export function planWholeReview(
   if ("error" in plan) return plan;
   const [change] = plan.changes;
   if (change === undefined) return { error: `${path}: nothing to record` };
+  // A document the migration of dates left (no date of its content) has
+  // no created either, and no command writes it after the migration: the
+  // review writes it, as stamp writes a new document's.
+  const text =
+    fm.created === undefined
+      ? editFrontmatter(
+          change.text,
+          { created: { by: stamp.by, at: stamp.at } },
+          [],
+          undefined,
+          "modified",
+        )
+      : change.text;
   return {
     path,
     before,
-    text: change.text,
+    text,
     settled: entries.map((e) =>
       e !== null &&
       typeof e === "object" &&

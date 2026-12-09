@@ -81,7 +81,7 @@ Milestoneからタスクへ `depends_on` を張ると、タスクを更新する
 
 顧客から「SMSでもコードを受け取れるようにしてほしい」と言われたとします。Adaptraceが一番役に立つ場面です。
 
-この例の文書は、`generated` を手で書いています。手で書いた文書や、移行した文書の記録には、内容のハッシュ（`sha256`）がありません。そのままでは、`validate --strict` が `missing-content-hash` で失敗します。文書を書き込むコマンドも、規則に合わない文書として断ります（ADR-082）。内容が記録のとおりであることを確認した文書を指定して、`adaptrace migrate <文書>... --by human:<ID> --write` でハッシュを追加してください。確認できない文書は、見直してから `adaptrace migrate <文書> --reviewed --by human:<ID> --write` で記録します。v2.x以前のバージョンで作ったバンドルでは、gitにコミットしてから一度だけ `adaptrace migrate --write` を実行すると、gitで確認できる文書にまとめて追加できます（ADR-085）。
+この例の文書は、`generated` を手で書いています。手で書いた文書や、移行した文書の記録には、内容のハッシュ（`sha256`）がありません。そのままでは、`validate --strict` が `missing-content-hash` で失敗します。文書を書き込むコマンドも、規則に合わない文書として断ります（ADR-082）。v2.x以前のバージョンで作ったバンドルでは、先にgitにコミットしてから、一度だけ `adaptrace migrate --write` を実行してください。gitで確認できる文書に、まとめてハッシュを追加します（ADR-085）。その後に残った文書と、移行した後に手で書いた文書は、文書を指定します。内容が記録のとおりであることを確認した文書は、`adaptrace migrate <文書>... --by human:<ID> --write` でハッシュを追加します。確認できない文書は、見直してから `adaptrace migrate <文書> --reviewed --by human:<ID> --write` で記録します。
 
 ### 1. 変更要求を登録する
 
