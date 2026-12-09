@@ -11,7 +11,7 @@ import {
   firstGitDates,
   type GitDates,
   git,
-  gitDates,
+  gitDate,
   hasContentDate,
   verifiedRange,
 } from "./history";
@@ -117,7 +117,6 @@ export function migrateDates(bundle: Bundle): DateMigration {
       "a shallow clone, whose commit dates are not each file's own: run it in a full clone";
     return result;
   }
-  const dates: GitDates = inGit ? gitDates(bundle.root) : new Map();
   const firsts: GitDates = inGit ? firstGitDates(bundle.root) : new Map();
   for (const concept of missing) {
     const fm = concept.frontmatter;
@@ -155,7 +154,9 @@ export function migrateDates(bundle: Bundle): DateMigration {
       const date =
         git(bundle.root, ["cat-file", "-e", `HEAD:./${concept.path}`]) === null
           ? undefined
-          : dates.get(concept.path);
+          : inGit
+            ? gitDate(bundle.root, concept.path)
+            : undefined;
       const dirty =
         date !== undefined &&
         git(bundle.root, ["diff", "--quiet", "HEAD", "--", concept.path]) ===

@@ -6,7 +6,7 @@ import { loadBundle, withFiles } from "../src/bundle";
 import { formatStale } from "../src/cli/commands/stale";
 import { addVerified } from "../src/frontmatter";
 import { buildGraph } from "../src/graph";
-import { gitDates, lastUpdated } from "../src/history";
+import { gitDate, lastUpdated } from "../src/history";
 import { findConcept, impact, stale } from "../src/impact";
 import { staleToJson } from "../src/output";
 
@@ -85,7 +85,7 @@ test("the git date is never the last update (ADR-029)", async () => {
   expect(updated.get("requirements/r.md")?.source).toBe("generated.at");
 });
 
-test("gitDates reads the author date per file, including non-ASCII names", async () => {
+test("gitDate reads the author date per file, including non-ASCII names", async () => {
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-git-"));
   try {
     const git = (args: string[], authored: string, committed: string) =>
@@ -113,13 +113,13 @@ test("gitDates reads the author date per file, including non-ASCII names", async
       "2026-02-01T00:00:00Z",
       "2026-03-01T00:00:00Z",
     );
-    const dates = gitDates(dir);
-    expect(dates.get("a.md")?.at).toEqual(new Date("2026-02-01T00:00:00Z"));
-    expect(dates.get("要件.md")?.at).toEqual(new Date(jan));
+    expect(gitDate(dir, "a.md")?.at).toEqual(new Date("2026-02-01T00:00:00Z"));
+    expect(gitDate(dir, "要件.md")?.at).toEqual(new Date(jan));
+    expect(gitDate(dir, "none.md")).toBeUndefined();
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
-  expect(gitDates(tmpdir()).size).toBe(0);
+  expect(gitDate(tmpdir(), "a.md")).toBeUndefined();
 });
 
 test("impact lists direct and indirect dependents and marks older ones", async () => {

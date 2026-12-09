@@ -583,6 +583,43 @@ test("a content a merge changed is dated at the merge, not before it", async () 
   }
 });
 
+test("a merge that took one side's content dates it from that side", async () => {
+  const r = await repo();
+  try {
+    await r.write("req/a.md", DOC("", "base"));
+    r.commit("2026-01-01T09:00:00+09:00");
+    r.git("branch", "-q", "-M", "main");
+    r.git("checkout", "-q", "-b", "feature");
+    await r.write("req/a.md", DOC("", "feature"));
+    r.commit("2026-01-02T09:00:00+09:00");
+    r.git("checkout", "-q", "main");
+    await r.write("req/a.md", DOC("", "main"));
+    // Another file main alone changed keeps the merge unlike both parents
+    // in the bundle as a whole, so a walk of the bundle sees main's commit.
+    await r.write("req/b.md", DOC("", "b"));
+    r.commit("2026-01-03T09:00:00+09:00");
+    r.at("2026-01-10T09:00:00+09:00");
+    r.git("merge", "-q", "feature", "-m", "m");
+    // The conflict settled with the feature's content as it was.
+    await r.write("req/a.md", DOC("", "feature"));
+    r.git("add", "-A");
+    r.git("commit", "-q", "--no-edit");
+    const out = await cli(["migrate", r.bundle, "--write"]);
+    expect(out.code).toBe(0);
+    // Dated by the commit that wrote the content, as a clean merge of the
+    // feature would be, never by main's discarded one; hashed, since the
+    // content at that commit is the one now.
+    expect(out.out).toContain("req/a.md  dates, hash");
+    const a = await r.read("req/a.md");
+    expect(a).toContain(
+      "generated: { by: process:git, at: 2026-01-02T09:00:00+09:00",
+    );
+    expect(a).not.toContain("2026-01-03");
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
 test("a CRLF adaptrace.yml with many comments is read at once", () => {
   const started = performance.now();
   expect(parseConfig(`${"# c\r\n".repeat(40)}format: 1\r\n`).state).toBe("ok");

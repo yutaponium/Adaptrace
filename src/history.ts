@@ -109,25 +109,24 @@ export function contentDate(
   return null;
 }
 
-// Last commit date per file under the bundle root, in one git call,
-// merges included where they changed the file themselves. Uses the
-// author date, which rebase and cherry-pick keep, rather than the committer
-// date. Returns an empty map when the bundle is not in a git repository.
-export function gitDates(root: string): GitDates {
-  return datesOf(root, [
-    "log",
-    "--name-only",
-    // A merge names the files it changed itself (a conflict settled, a
-    // file it alone added); without this, a merge names none.
-    "--cc",
-    "--format=%x00%aI",
-    "--",
-    ".",
-  ]);
+// Date of the last commit that changed the file, from the file's own
+// history: a merge counts when it left the file unlike every parent (a
+// conflict settled anew, a file it alone added); a merge that took one
+// side's content leaves the date of the commit that wrote it, as a clean
+// merge does. Uses the author date, which rebase and cherry-pick keep,
+// rather than the committer date. Undefined when no commit has the file or
+// the bundle is not in a git repository.
+export function gitDate(
+  root: string,
+  path: string,
+): { at: Date; raw: string } | undefined {
+  const raw = git(root, ["log", "-1", "--format=%aI", "--", path])?.trim();
+  const at = parseDate(raw);
+  return at && raw ? { at, raw } : undefined;
 }
 
 // First commit date per file under the bundle root, in one git call: when
-// it was added, by the author date, as gitDates. A renamed file counts from
+// it was added, by the author date, as gitDate. A renamed file counts from
 // the rename (renames are not detected, so the new path is added there).
 // Empty when the bundle is not in a git repository.
 export function firstGitDates(root: string): GitDates {
@@ -136,7 +135,8 @@ export function firstGitDates(root: string): GitDates {
     "--no-renames",
     "--name-only",
     "--diff-filter=A",
-    // As gitDates: a file a merge alone added is added there.
+    // A file a merge alone added is added there; without this, a merge
+    // names none.
     "--cc",
     "--format=%x00%aI",
     "--",
@@ -144,8 +144,8 @@ export function firstGitDates(root: string): GitDates {
   ]);
 }
 
-// The first date git log gives each file: newest first, so the last
-// commit, or the last add the file there now comes from. Paths are read
+// The first date git log gives each file: newest first, so the last add
+// the file there now comes from. Paths are read
 // from the repository's root (--relative does not apply to the files a
 // merge names) and made relative to the bundle root here.
 function datesOf(root: string, args: string[]): GitDates {
