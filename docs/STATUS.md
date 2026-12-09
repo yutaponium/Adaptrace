@@ -98,7 +98,7 @@
   - 済：CLIの `adaptrace set`、仕様、CHANGELOG（2026-12-08）
   - 済：`validate` の `stale-generated` の案内を、変わった部分で分けた（2026-12-08）
   - 済：プラグインのhook（`hooks/adaptrace-check.sh`）の案内を、`set` と `review` に合わせた（2026-12-08）
-  - 残り：`validate` の `stale-generated` は、最新の記録より前にある見直しの依頼とも、ハッシュの一致を認める。`set` で `title` を変えた後に、手で依頼の時点の値に戻すと、警告が出ない。以前からの動作で、`hashDrift` の比べ方を変えるときに扱う
+  - 済：`validate` の `stale-generated` は、`content_sha256` だけと比べる。手で以前の記録の時点に戻した内容も警告する（ADR-086、2026-12-10）
   - 済：MCPの `propose_update` を `set` と同じ処理にした（2026-12-08）。`set` と違い、`body` で本文も置き換えられる。本文の変更は内容の変更として扱い、断る条件も内容のキーと同じにした
   - 済：skillの共通の書き方と手順で、フロントマターを直接書いているところを `set` に置き換えた（2026-12-08）
   - 済：利用者向けのガイドとREADMEの手順を、`review` と `set` に合わせた（2026-12-08）
@@ -110,7 +110,7 @@
   - gitは、移行前のバンドルに対する初回の `migrate` だけで使う。移行した後は、どのコマンドもgitを見ない。gitの外では `--no-git` で移行する。`migrate <文書> --by` は人の確認だけを根拠にし、ADR-079の確認をやめた（ADR-085、2026-12-09、メンテナーの判断）
   - 済：`adaptrace migrate` と `adaptrace.yml` を追加した（2026-12-09）。`migrate-dates` と `stamp --backfill` は、共通の検査のPRで削除する。規則に合うかの判定は `src/conformance.ts` にまとめ、共通の検査でも使う
   - 済：書き込むコマンドの共通の検査を追加した（2026-12-09）。`adaptrace.yml` のないバンドルと、規則に合わない文書への書き込みを断る。`sync` は規則に合わないタスクだけを除き、`assess` は更新案を出さない。来歴による分岐と、`migrate-dates`、`stamp --backfill` を削除した。`supersede` は、記録のない文書への見直しの依頼にもハッシュを書く。skillとskillの試験の追従は、次のPRで行う。ただし、試験の一式の `setup.sh` は `stamp --backfill` の代わりに `migrate` を実行し、期待する結果に `created` を追加した
-  - 別に決める：「今の内容は記録済みか」の判定が、`hashDrift`、`set`、`review` で3通りある。上の「残り」の `stale-generated` の件は、この一部である
+  - 済：「今の内容は記録済みか」の判定を、文書のキー `content_sha256` の1つにまとめた。記録と依頼の項目には `sha256` を書かない。移行は、項目の `sha256` から `content_sha256` を作る（ADR-086、2026-12-10、メンテナーの判断）
 
 ### 機能の追加の計画（2026-12-08）
 

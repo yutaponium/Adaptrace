@@ -139,13 +139,8 @@ const CASES: [string, string, string[]][] = [
     ["reviewed"],
   ],
   [
-    "a latest record with a sha256 that is not valid",
-    `generated: { by: human:sato, at: ${AT}, sha256: "v1:abc" }\n`,
-    ["reviewed"],
-  ],
-  [
-    "a review request with a sha256 that is not valid",
-    `${GENERATED}review_requested:\n  - { by: adaptrace/supersede, at: 2026-11-02T10:00:00+09:00, because: /req/b.md, sha256: "v1:abc" }\n`,
+    "a content_sha256 that is not valid",
+    `${GENERATED}content_sha256: "v1:abc"\n`,
     ["reviewed"],
   ],
 ];
@@ -163,9 +158,7 @@ for (const [name, frontmatter, kinds] of CASES) {
 
 test("a hash a later version wrote is told to update Adaptrace", async () => {
   const { dir } = await bundleWith(
-    doc(
-      `generated: { by: human:sato, at: ${AT}, sha256: { frontmatter: v9:x, body: v9:y } }\n`,
-    ),
+    doc(`${GENERATED}content_sha256: { frontmatter: v9:x, body: v9:y }\n`),
   );
   try {
     const [issue] = formIssues(await loadBundle(dir), ["req/a.md"]);
@@ -173,40 +166,6 @@ test("a hash a later version wrote is told to update Adaptrace", async () => {
     expect(adviceOf(issue as NonNullable<typeof issue>)).toContain(
       "update Adaptrace",
     );
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
-
-test("the remedies for a hashed record beside one without a hash at the same time bring it to the rules", async () => {
-  const { dir, commit } = await bundleWith(doc(""));
-  try {
-    quiet();
-    expect(
-      await run([
-        "stamp",
-        "req/a.md",
-        "--bundle",
-        dir,
-        "--by",
-        "human:sato",
-        "--write",
-      ]),
-    ).toBe(0);
-    mock.restore();
-    const file = join(dir, "req/a.md");
-    const text = await readFile(file, "utf8");
-    const at = /^generated: \{ by: [^,]+, at: ([^,]+),/m.exec(text)?.[1];
-    expect(at).toBeDefined();
-    await writeFile(
-      file,
-      text.replace(
-        /^generated: .*$/m,
-        (g) => `${g}\nverified: { by: human:sato, at: ${at} }`,
-      ),
-    );
-    commit();
-    expect(await follow(dir, commit)).toEqual(["reviewed"]);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

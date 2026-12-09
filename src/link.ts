@@ -13,7 +13,7 @@ import {
   safeEdit,
 } from "./frontmatter";
 import { conceptAt, dependencyTarget, dependencyTargets } from "./graph";
-import { documentHash } from "./hash";
+import { documentHash, withBaseline } from "./hash";
 import { reviewRequests } from "./history";
 import { resolvePath } from "./links";
 import { proposeFiles } from "./propose";
@@ -290,25 +290,16 @@ export function planLink(
     // A change made before without a record would be taken as recorded.
     if (staleGenerated(bundle, doc) !== undefined) {
       return {
-        error: `${path}: its content changed after its latest record (stale-generated); record that first with adaptrace stamp`,
+        error: `${path}: its content changed after Adaptrace last wrote or recorded it (stale-generated); record that first with adaptrace stamp`,
       };
     }
     if (record === "review_requested") {
-      // The request records the content after the change (ADR-070); the
-      // latest record needs a hash to tell nobody changed it before.
-      // Without the requests this change removes (dropped above).
-      const left = requests.filter((e) => !dropped.includes(e));
-      const sides = hashDrift({
-        ...doc,
-        frontmatter: {
-          ...fm,
-          review_requested: left.length > 0 ? left : undefined,
-        },
-      });
-      if (sides === null) {
+      // content_sha256 takes the content after the change (ADR-086); the
+      // one before needs it to tell nobody changed it before.
+      if (hashDrift(doc) === null) {
         // After the entry check, only a document never recorded.
         return {
-          error: `${path} has no record of its content (generated); record it with adaptrace stamp first`,
+          error: `${path} has no record of its content (generated, content_sha256); record it with adaptrace stamp first`,
         };
       }
     } else {
@@ -374,8 +365,7 @@ export function planLink(
     options.given ?? false,
   );
   if ("error" in timed) return timed;
-  const sha256 = documentHash(edited, path);
-  if (sha256 === null) {
+  if (documentHash(edited, path) === null) {
     return { error: `${path} cannot be read; fix its frontmatter first` };
   }
   let text: string | null = edited;
@@ -383,7 +373,7 @@ export function planLink(
     if (text === null) break;
     text = addReviewRequest(
       text,
-      { by: LINK_BY, at: timed.at, because: a.to, sha256 },
+      { by: LINK_BY, at: timed.at, because: a.to },
       "generated",
     );
   }
@@ -395,7 +385,8 @@ export function planLink(
   return {
     path,
     before,
-    text: withModified(text, timed),
+    // The content Adaptrace wrote, in content_sha256 (ADR-086).
+    text: withBaseline(withModified(text, timed), path),
     added,
     removed,
     dropped: droppedBecause,

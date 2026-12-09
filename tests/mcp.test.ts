@@ -192,7 +192,7 @@ test("propose_update changes only the given keys, as set does", async () => {
   ).value;
   expect(body.content).toEndWith("---\n\nNew body.\n");
   expect(body.content).toMatch(
-    /\ngenerated: \{ by: human:ito, at: [^,]+, sha256:/,
+    /\ngenerated: \{ by: human:ito, at: [^,]+ \}\n(?:[^\n]*\n)*content_sha256: \{/,
   );
   for (const args of [
     { unset: ["type"], by: "human:ito" },

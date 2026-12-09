@@ -9,8 +9,9 @@ depends_on:
   - /decisions/adr-067-review-request-removal.md
   - /decisions/adr-070-content-hash-split.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-04T01:54:53Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-04T03:19:37Z }
+modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-04T03:19:37Z, sha256: { frontmatter: "v1:19dcded0caacc4fe5556c019be7e802f354782f06b48379377053a80916a6fd1", body: "v1:ac0c2b64d44c21429b6f12ceb98750e785bd9faf6544e47c449b8398460933a9" } }
+content_sha256: { frontmatter: "v1:19dcded0caacc4fe5556c019be7e802f354782f06b48379377053a80916a6fd1", body: "v1:ac0c2b64d44c21429b6f12ceb98750e785bd9faf6544e47c449b8398460933a9" }
 ---
 
 # 依存関係を変える `link` と、見直しの依頼を済ませる `settle` をCLIに追加する

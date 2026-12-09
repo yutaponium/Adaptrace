@@ -57,6 +57,8 @@ export const KNOWN_KEYS = [
   "verified",
   // Rewrites by Adaptrace waiting for a review (ADR-065).
   "review_requested",
+  // The hash of the content Adaptrace last wrote or recorded (ADR-086).
+  "content_sha256",
   "stale_after",
   "resource",
   "resource_sha256",

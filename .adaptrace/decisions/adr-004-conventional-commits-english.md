@@ -6,11 +6,12 @@ sources:
   - title: Conventional Commits
     resource: https://www.conventionalcommits.org/
 created: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00 }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-03T14:48:42Z }
+modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
 generated: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00 }
 verified:
   - { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00 }
   - { by: claude-code/claude-opus-5-5, at: 2026-12-03T09:00:00+09:00, sha256: { frontmatter: "v1:a0f302d162cb1505772b2210631d581953d786935d997277c7514f3d0f9d70a0", body: "v1:d0862c8f058f5b7246d4387c77f52cee1a4089fb639da3557d966fc7fc6ea2ce" } }
+content_sha256: { frontmatter: "v1:a0f302d162cb1505772b2210631d581953d786935d997277c7514f3d0f9d70a0", body: "v1:d0862c8f058f5b7246d4387c77f52cee1a4089fb639da3557d966fc7fc6ea2ce" }
 ---
 
 # コミットメッセージは英語のConventional Commitsにする

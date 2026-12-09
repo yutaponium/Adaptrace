@@ -6,8 +6,9 @@ depends_on:
   - /decisions/adr-063-semantics.md
   - /decisions/adr-011-backlog-sync.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-04T08:40:12Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-04T09:06:39Z }
+modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-04T09:06:39Z, sha256: { frontmatter: "v1:3892be4f5db7afd83683795d85634c28443c0a3732979bd5fef002ac0814c331", body: "v1:8af9e63656d6c433086218cd86eeedb31de38904eaf20e5039cae5e8ba7619fa" } }
+content_sha256: { frontmatter: "v1:3892be4f5db7afd83683795d85634c28443c0a3732979bd5fef002ac0814c331", body: "v1:8af9e63656d6c433086218cd86eeedb31de38904eaf20e5039cae5e8ba7619fa" }
 ---
 
 # 完了の判定を、`stale`、`coverage`、`board`、`estimate` でそろえ、Backlog.mdのステータスを加える

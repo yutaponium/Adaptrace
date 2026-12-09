@@ -308,11 +308,11 @@ if (existsSync(join(repo, ".git"))) {
   // The three documents the minutes speak of: only the keys they change.
   const ALLOWED: Record<string, RegExp> = {
     "tasks/form-ui.md":
-      /^(state|generated|modified):|^\s+(by|at|because|sha256|frontmatter|body):/,
+      /^(content_sha256|state|generated|modified):|^\s+(by|at|because|sha256|frontmatter|body):/,
     "tasks/smtp-setup.md":
-      /^(state|status|generated|modified):|^\s+(by|at|because|sha256|frontmatter|body):/,
+      /^(content_sha256|state|status|generated|modified):|^\s+(by|at|because|sha256|frontmatter|body):/,
     "decisions/adr-0001-mail.md":
-      /^(status|generated|modified):|^\s+(by|at|because|sha256|frontmatter|body):/,
+      /^(content_sha256|status|generated|modified):|^\s+(by|at|because|sha256|frontmatter|body):/,
   };
   for (const [path, allowed] of Object.entries(ALLOWED)) {
     // The allowed keys in the frontmatter only; the body must not change.

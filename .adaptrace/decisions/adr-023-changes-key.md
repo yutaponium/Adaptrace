@@ -3,12 +3,13 @@ type: Decision
 title: 変更要求が変える文書はchangesで指し、影響範囲が重なる未決の変更要求を示す
 state: accepted
 created: { by: claude-code/opus-5.5, at: 2026-11-25T18:30:00+09:00 }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-03T14:48:42Z }
+modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
 generated: { by: claude-code/opus-5.5, at: 2026-11-25T18:30:00+09:00 }
 depends_on:
   - /decisions/adr-016-estimate.md
   - /decisions/adr-018-progress.md
 verified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00, sha256: { frontmatter: "v1:e351f8c5572c9389408b41c762d070f011e5ee8d06b7d71f3c29d5b7adeb2690", body: "v1:023f6e5a6e56256911bc24b02cf173b5bf98e567e2ce4fdce72201f61446b616" } }
+content_sha256: { frontmatter: "v1:e351f8c5572c9389408b41c762d070f011e5ee8d06b7d71f3c29d5b7adeb2690", body: "v1:023f6e5a6e56256911bc24b02cf173b5bf98e567e2ce4fdce72201f61446b616" }
 ---
 
 # 変更要求が変える文書はchangesで指し、影響範囲が重なる未決の変更要求を示す

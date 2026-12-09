@@ -14,7 +14,7 @@ import {
 } from "./conflicts";
 import { serializeDocument } from "./frontmatter";
 import type { Graph } from "./graph";
-import { withGeneratedHash } from "./hash";
+import { withBaseline } from "./hash";
 import { findConcept } from "./impact";
 import { fence, parseAnswer, runCommand } from "./llm";
 import { safeWords } from "./output";
@@ -337,7 +337,7 @@ export function meetingDraft(
   }
   lines.push("", "## Decisions", "", "", "## Actions", "");
   // Created, modified and generated at once (ADR-063).
-  const text = withGeneratedHash(
+  const text = withBaseline(
     serializeDocument(
       {
         type: "Meeting",

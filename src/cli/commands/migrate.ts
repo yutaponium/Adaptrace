@@ -259,6 +259,7 @@ export function migrateToJson(result: MigrateResult): unknown {
 
 const STEP_NAMES = {
   dates: "dates",
+  baseline: "hash from the records",
   hash: "hash",
   reviewed: "reviewed",
 } as const;

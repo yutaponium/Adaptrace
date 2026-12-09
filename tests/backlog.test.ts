@@ -474,7 +474,7 @@ test("sync moves generated only for a change of the content, and modified always
   const first = "{ by: adaptrace/test, at: 2026-10-29T00:00:00Z }";
   // A new document: created, modified and generated at once.
   expect(await readFile(docs, "utf8")).toContain(
-    `created: ${first}\nmodified: ${first}\ngenerated: ${first.slice(0, -2)}, sha256: { frontmatter: "v1:`,
+    `created: ${first}\nmodified: ${first}\ngenerated: ${first}\ncontent_sha256: { frontmatter: "v1:`,
   );
   // An export only records the sync: modified moves, generated stays.
   const build = await readFile(join(dir, ".adaptrace/tasks/build.md"), "utf8");
@@ -496,7 +496,7 @@ test("sync moves generated only for a change of the content, and modified always
   let text = await readFile(docs, "utf8");
   expect(text).toContain("state: in_progress");
   expect(text).toContain(
-    `created: ${first}\nmodified: ${second}\ngenerated: ${first.slice(0, -2)}, sha256: {`,
+    `created: ${first}\nmodified: ${second}\ngenerated: ${first}\ncontent_sha256: {`,
   );
   // The title is content.
   await edit("title: Write docs", "title: Write user docs");
@@ -507,7 +507,7 @@ test("sync moves generated only for a change of the content, and modified always
   const third = "{ by: adaptrace/test, at: 2026-10-31T00:00:00Z }";
   text = await readFile(docs, "utf8");
   expect(text).toContain(
-    `created: ${first}\nmodified: ${third}\ngenerated: ${third.slice(0, -2)}, sha256: {`,
+    `created: ${first}\nmodified: ${third}\ngenerated: ${third}\ncontent_sha256: {`,
   );
 });
 
@@ -538,7 +538,7 @@ test("sync keeps the dates where they are, and a reordered depends_on is no cont
   build = await readFile(join(dir, ".adaptrace/tasks/build.md"), "utf8");
   expect(build).toContain("state: done");
   expect(build).toContain(
-    "generated: { by: human:sato, at: 2026-10-01T10:00:00+09:00, sha256:",
+    "generated: { by: human:sato, at: 2026-10-01T10:00:00+09:00 }",
   );
 });
 
@@ -677,7 +677,7 @@ test("a task that does not follow the rules is left out, with the reason, and th
   );
   const { plan: p } = await plan();
   const error = p.errors.find((e) => e.path === "tasks/design.md");
-  expect(error?.message).toContain("its latest record has no hash");
+  expect(error?.message).toContain("it has no content_sha256");
   expect(error?.message).toContain("adaptrace migrate");
   expect(kinds(p)).not.toContain("export-new tasks/design.md");
   expect(kinds(p)).toContain("export-new tasks/build.md");

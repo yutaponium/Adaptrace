@@ -3,11 +3,12 @@ type: Decision
 title: ヘルスチェックの結果は、skillが項目ごとに扱いを利用者と決め、承認された修正だけを書く
 state: accepted
 created: { by: claude-code/opus-5.5, at: 2026-11-26T10:19:55+09:00 }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-03T14:48:42Z }
+modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
 generated: { by: claude-code/opus-5.5, at: 2026-11-26T10:19:55+09:00, sha256: { frontmatter: "v1:2f5de97ab0e4967cda4bdc35ab4960f6e658baa0382e79bddc4595c1cf270e07", body: "v1:34d64844878b8852f93bf08a49a572fe9e9a8a6c35cfea2520e7c2cdc4543b7c" } }
 depends_on:
   - /decisions/adr-032-supersede-skill.md
   - /decisions/adr-033-health.md
+content_sha256: { frontmatter: "v1:2f5de97ab0e4967cda4bdc35ab4960f6e658baa0382e79bddc4595c1cf270e07", body: "v1:34d64844878b8852f93bf08a49a572fe9e9a8a6c35cfea2520e7c2cdc4543b7c" }
 ---
 
 # ヘルスチェックの結果は、skillが項目ごとに扱いを利用者と決め、承認された修正だけを書く

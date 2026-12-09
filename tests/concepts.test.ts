@@ -459,7 +459,7 @@ test("content changes and other changes", async () => {
       return (JSON.parse(first?.text ?? "") as { content: string }).content;
     };
     const generated =
-      /\ngenerated: \{ by: human:t, at: 2026-11-05T10:00:00\+09:00, sha256: [^\n]+ \}\n/;
+      /\ngenerated: \{ by: human:t, at: 2026-11-05T10:00:00\+09:00 \}\ncontent_sha256: \{ [^\n]+ \}\n/;
     const state = await update({ set: { state: "done" } });
     expect(state).toMatch(generated);
     expect(state).toMatch(/\nmodified: \{ by: human:ito,/);

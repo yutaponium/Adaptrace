@@ -7,7 +7,13 @@ import { entryCheck } from "./conformance";
 import { latestRecords } from "./drift";
 import { addVerified, comments, parseDocument, safeEdit } from "./frontmatter";
 import { buildGraph, conceptAt } from "./graph";
-import { contentHash, recordHash, sameHash, textHashedStamp } from "./hash";
+import {
+  baselineHash,
+  contentHash,
+  documentHash,
+  sameHash,
+  withBaseline,
+} from "./hash";
 import { lastUpdated, reviewRequests } from "./history";
 import { stale } from "./impact";
 import { resolvePath } from "./links";
@@ -137,7 +143,10 @@ export function recordStamp(
       (fm.modified as Record<string, unknown> | null | undefined)?.at,
     ]
       .filter((v): v is string => typeof v === "string" && DATETIME.test(v))
-      .map((v) => new Date(v).getTime()),
+      .map((v) => new Date(v).getTime())
+      // A date of the right form that is no day (month 13) is left out,
+      // or Math.max would be NaN and every check below would pass.
+      .filter(Number.isFinite),
     Number.NEGATIVE_INFINITY,
   );
   // A date ahead of the clock cannot be passed: --at must not be in the
@@ -211,17 +220,19 @@ export function planStamp(
       // generated for a content that has not changed since its record
       // would make what depends on it look out of date for nothing.
       if (!options.verified) {
-        // The latest record's hash only: a content that matches a review
-        // request (rewritten by supersede) has changed since the record.
-        // A latest verified that matches is a review: the meaning change
-        // it may have missed is still recorded with generated.
-        const now = contentHash(fm, parsed.body, path);
+        // Refused when the content is what Adaptrace last wrote or
+        // recorded (content_sha256, ADR-086), generated is the latest
+        // record, and no review request is left. A request left tells of a
+        // rewrite or a dependency changed since generated, which the person
+        // may record as a change. A newer verified is a review: the meaning
+        // change it may have missed is still recorded with generated.
+        const base = baselineHash(fm);
+        const requests = fm.review_requested;
         if (
-          latestRecords(fm).some((e) => {
-            if (e !== fm.generated) return false;
-            const r = recordHash(e);
-            return r.kind === "hash" && sameHash(r.hash, now);
-          })
+          base.kind === "hash" &&
+          sameHash(base.hash, contentHash(fm, parsed.body, path)) &&
+          latestRecords(fm).includes(fm.generated) &&
+          !(Array.isArray(requests) && requests.length > 0)
         ) {
           return {
             error: `${path}: its content has not changed since its latest record: no record is needed for a change of other keys (set only modified); to record a review, use --verified`,
@@ -238,10 +249,10 @@ export function planStamp(
       const refused = hiddenError(bundle, path, options.ack ?? []);
       if (refused !== null) return { error: refused };
     }
-    const record = textHashedStamp({ ...docStamp }, before, path);
-    if (!("sha256" in record)) {
+    if (documentHash(before, path) === null) {
       return { error: `${path} cannot be read; fix its frontmatter first` };
     }
+    const record = { ...docStamp };
     let text: string | null;
     if (options.verified) {
       text = addVerified(before, record);
@@ -254,7 +265,8 @@ export function planStamp(
       // A new generated takes the place of the one there, keeping its
       // other items (as supersede does), and of the legacy timestamp.
       const g = parsed.ok ? parsed.frontmatter?.generated : undefined;
-      const kept =
+      // Not its sha256: the hash is kept in content_sha256 (ADR-086).
+      const { sha256: _, ...kept } =
         g !== null && typeof g === "object" && !Array.isArray(g)
           ? (g as Record<string, unknown>)
           : {};
@@ -277,7 +289,8 @@ export function planStamp(
     changes.push({
       path,
       before,
-      text: withModified(text, docStamp),
+      // The content recorded, in content_sha256 (ADR-086).
+      text: withBaseline(withModified(text, docStamp), path),
       record: options.verified ? "verified" : "generated",
     });
   }

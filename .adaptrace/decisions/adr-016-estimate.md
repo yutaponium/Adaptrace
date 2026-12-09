@@ -3,10 +3,11 @@ type: Decision
 title: 変更要求の見積もりは、影響の範囲と作業の手がかりを示し、LLMの目安を添える
 state: accepted
 created: { by: claude-code/opus-5.5, at: 2026-10-29T18:00:00+09:00 }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-03T14:48:42Z }
+modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
 generated: { by: claude-code/opus-5.5, at: 2026-10-29T18:00:00+09:00 }
 depends_on: /decisions/adr-013-llm-assess.md
 verified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00, sha256: { frontmatter: "v1:b39953da5d9d3c2446b49df0cf31be8a437ea6d33624467729276d1f3e8fbe59", body: "v1:3a725e3687fc8df80c527c5caa0ef22e1c9157d8b34ee3b1b1b83b0d56cb0502" } }
+content_sha256: { frontmatter: "v1:b39953da5d9d3c2446b49df0cf31be8a437ea6d33624467729276d1f3e8fbe59", body: "v1:3a725e3687fc8df80c527c5caa0ef22e1c9157d8b34ee3b1b1b83b0d56cb0502" }
 ---
 
 # 変更要求の見積もりは、影響の範囲と作業の手がかりを示し、LLMの目安を添える

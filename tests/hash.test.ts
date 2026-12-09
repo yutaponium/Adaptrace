@@ -136,7 +136,7 @@ test("stamp needs --by, and records generated with the hash and modified", async
   const text = await read(dir, "tasks/sender.md");
   expect(text).toMatch(
     new RegExp(
-      `\\nmodified: \\{ by: human:ito, at: ${at.replace("+", "\\+")} \\}\\ngenerated: \\{ by: human:ito, at: ${at.replace("+", "\\+")}, ${HASH.source} \\}\\n`,
+      `\\nmodified: \\{ by: human:ito, at: ${at.replace("+", "\\+")} \\}\\ngenerated: \\{ by: human:ito, at: ${at.replace("+", "\\+")} \\}\\ncontent_${HASH.source}\\n`,
     ),
   );
   // The hash is the content's: no stale-generated, without git.
@@ -188,14 +188,12 @@ test("outside git, a content changed after a hashed record is stale-generated, b
     ]),
   ).toBe(0);
   expect(await drift()).toEqual([]);
-  expect(await read(dir, "tasks/sender.md")).toMatch(
-    new RegExp(
-      `\\nverified: \\{ by: human:ito, at: [^,]+, ${HASH.source} \\}\\n`,
-    ),
-  );
+  const verified = await read(dir, "tasks/sender.md");
+  expect(verified).toMatch(/\nverified: \{ by: human:ito, at: [^ ]+ \}\n/);
+  expect(verified).toMatch(new RegExp(`\\ncontent_${HASH.source}\\n`));
 });
 
-test("validate warns about a malformed sha256 and, with --strict, a record without one", async () => {
+test("validate warns about a malformed content_sha256 and, with --strict, a record without one", async () => {
   const dir = await copy(undefined, false);
   const path = join(dir, "tasks/sender.md");
   const text = await readFile(path, "utf8");
@@ -203,7 +201,7 @@ test("validate warns about a malformed sha256 and, with --strict, a record witho
     path,
     text.replace(
       "generated: { by: human:sato, at: 2026-11-05T10:00:00+09:00 }",
-      'generated: { by: human:sato, at: 2026-11-05T10:00:00+09:00, sha256: "v1:abc" }',
+      'generated: { by: human:sato, at: 2026-11-05T10:00:00+09:00 }\ncontent_sha256: "v1:abc"',
     ),
   );
   let issues = validateAll(await loadBundle(dir));
@@ -216,7 +214,7 @@ test("validate warns about a malformed sha256 and, with --strict, a record witho
     path,
     text.replace(
       "generated: { by: human:sato, at: 2026-11-05T10:00:00+09:00 }",
-      "generated: { by: human:sato, at: 2026-11-05T10:00:00+09:00, sha256: { frontmatter: v2:x, body: v2:y } }",
+      "generated: { by: human:sato, at: 2026-11-05T10:00:00+09:00 }\ncontent_sha256: { frontmatter: v2:x, body: v2:y }",
     ),
   );
   issues = validateAll(await loadBundle(dir));
@@ -240,7 +238,7 @@ test("validate warns about a malformed sha256 and, with --strict, a record witho
   ).toBe(true);
 });
 
-test("supersede records the hash in the review requests, so the rewrite is no stale-generated", async () => {
+test("supersede records the rewrite in content_sha256, so it is no stale-generated", async () => {
   const dir = await copy(undefined, false);
   await hashRecords(
     dir,
@@ -276,16 +274,12 @@ test("supersede records the hash in the review requests, so the rewrite is no st
   ).toBe(0);
   for (const p of relinked) {
     expect(await read(dir, p)).toMatch(
-      new RegExp(
-        `- \\{ by: adaptrace/supersede, at: [^,]+, because: /decisions/sns.md, ${HASH.source} \\}`,
-      ),
+      /- \{ by: adaptrace\/supersede, at: [^,]+, because: \/decisions\/sns.md \}/,
     );
   }
   // The new document's generated records its new content.
   expect(await read(dir, "decisions/sns.md")).toMatch(
-    new RegExp(
-      `generated: \\{ by: human:sato, at: 2026-11-30T10:00:00\\+09:00, ${HASH.source} \\}`,
-    ),
+    /generated: \{ by: human:sato, at: 2026-11-30T10:00:00\+09:00 \}/,
   );
   const drift = async () =>
     driftIssues(await loadBundle(dir)).filter((i) =>
@@ -296,15 +290,15 @@ test("supersede records the hash in the review requests, so the rewrite is no st
   const sender = join(dir, "tasks/sender.md");
   await writeFile(sender, `${await readFile(sender, "utf8")}\nMore.\n`);
   expect((await drift()).map((i) => i.file)).toEqual(["tasks/sender.md"]);
-  // Removing the request without a record leaves the rewrite unrecorded
-  // (ADR-067: remove it with verified or generated).
+  // Removing the request by hand is no change of the content: the rewrite
+  // is in content_sha256 (ADR-086), so drift does not tell it.
   await writeFile(
     sender,
     (await readFile(sender, "utf8"))
       .replace(/review_requested:\n {2}- [^\n]+\n/, "")
       .replace("\nMore.\n", ""),
   );
-  expect((await drift()).map((i) => i.file)).toEqual(["tasks/sender.md"]);
+  expect(await drift()).toEqual([]);
 });
 
 test("supersede refuses to relink a document whose content changed before without a record", async () => {
@@ -360,7 +354,7 @@ test("a new document and supersede at the same time, as the skills run them, lea
     ]),
   ).toBe(0);
   // new writes now; give the same instant to supersede, as the skills do.
-  const created = /generated: \{ by: human:sato, at: ([^,]+),/.exec(
+  const created = /generated: \{ by: human:sato, at: ([^,} ]+)/.exec(
     await read(dir, "decisions/push.md"),
   )?.[1];
   expect(created).toBeDefined();
@@ -440,7 +434,9 @@ test("stamp --backfill adds the hash where git shows no change after the record"
   expect(await read(dir, "a.md")).toMatch(HASH);
   // The latest record gets it: the review in b, not its generated.
   expect(await read(dir, "b.md")).toMatch(
-    new RegExp(`- \\{ by: human:ito, at: [^,]+, ${HASH.source} \\}`),
+    new RegExp(
+      `- \\{ by: human:ito, at: [^ ]+ \\}\\n(?:[^\\n]*\\n)*content_${HASH.source}`,
+    ),
   );
   expect(await read(dir, "c.md")).not.toMatch(HASH);
   // a and b are checked by the hash now. c, left without one, is not
@@ -473,7 +469,7 @@ test("stamp refuses an --at before the latest record or modified, and an empty -
   expect(io.err()).toContain("stamp needs --by");
 });
 
-test("stamp --backfill skips what git cannot check, and comments a rewrite would remove", async () => {
+test("stamp --backfill skips what git cannot check, and keeps the comments of the records", async () => {
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-backfill-"));
   const git = (...args: string[]) =>
     Bun.spawnSync([
@@ -521,10 +517,14 @@ test("stamp --backfill skips what git cannot check, and comments a rewrite would
     changes: { path: string }[];
     skipped: { path: string; reason: string }[];
   };
-  expect(result.changes.map((c) => c.path)).toEqual(["b.md"]);
-  expect(result.skipped.map((s) => s.path).sort()).toEqual(["a.md", "u.md"]);
+  // content_sha256 is a line of its own: the records and their comments
+  // stay as they are (ADR-086).
+  expect(result.changes.map((c) => c.path).sort()).toEqual(["a.md", "b.md"]);
+  expect(result.skipped.map((s) => s.path)).toEqual(["u.md"]);
   expect(await read(dir, "u.md")).not.toMatch(HASH);
   expect(await read(dir, "a.md")).toContain("# kept");
+  expect(await read(dir, "a.md")).toContain("# first review");
+  expect(await read(dir, "a.md")).toMatch(HASH);
 });
 
 test("propose_document records the hash of the body as the file reads back, CRLF and all", async () => {
@@ -599,7 +599,7 @@ test("after supersede's rewrite, a body change is reported as the body only", as
   expect(issue?.message).toContain("the content (body)");
 });
 
-test("stamp --backfill skips a document with a review request without a hash", async () => {
+test("stamp --backfill leaves a document with a review request to the person", async () => {
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-backfill-"));
   const git = (...args: string[]) =>
     Bun.spawnSync([
@@ -645,8 +645,10 @@ test("stamp --backfill skips a document with a review request without a hash", a
     changes: { path: string }[];
     skipped: { path: string }[];
   };
+  // A rewrite nobody reviewed may be in t.md: it is no candidate, and the
+  // entry check lists it with migrate --reviewed (ADR-086).
   expect(result.changes.map((c) => c.path)).toEqual(["u.md"]);
-  expect(result.skipped.map((s) => s.path)).toEqual(["t.md"]);
+  expect(await read(dir, "t.md")).not.toMatch(HASH);
   // modified does not go back to an --at in the past.
   expect(await read(dir, "u.md")).toContain(
     "modified: { by: human:sato, at: 2026-12-01T10:00:00+09:00 }",
@@ -859,7 +861,7 @@ test("a new record is not earlier than a later record (a later --at)", async () 
   });
 });
 
-test("backfill hashes generated and verified at the same instant", async () => {
+test("backfill takes content_sha256 from generated and verified at the same instant", async () => {
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-backfill-"));
   const git = (...args: string[]) =>
     Bun.spawnSync([
@@ -887,8 +889,9 @@ test("backfill hashes generated and verified at the same instant", async () => {
   capture();
   expect(await run(["stamp", "--backfill", dir, "--write"])).toBe(0);
   const after = await readFile(join(dir, "a.md"), "utf8");
-  expect(after).toMatch(/^generated: .*sha256/m);
-  expect(after).toMatch(/^verified: .*sha256/m);
+  expect(after).toMatch(new RegExp(`\\ncontent_${HASH.source}\\n`));
+  expect(after).toContain(`generated: { by: human:sato, at: ${at} }\n`);
+  expect(after).toContain(`verified: { by: human:ito, at: ${at} }\n`);
 });
 
 test("stamp records generated after a wrong --verified", async () => {
@@ -951,17 +954,24 @@ test("stamp without --at follows a record a second ahead", async () => {
   ).toBe(0);
 });
 
-test("stamp --backfill <document> skips a record written with a quoted key, which would be added again", async () => {
+test("stamp --backfill <document> keeps a record with a quoted key, and skips a quoted content_sha256, which would be added again", async () => {
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-backfill-"));
+  const generated =
+    '"generated": { by: human:sato, at: 2026-11-01T10:00:00+09:00 }';
   await writeFile(
     join(dir, "a.md"),
-    `---\ntype: Requirement\ntitle: A\n"generated": { by: human:sato, at: 2026-11-01T10:00:00+09:00 }\n---\n\n# A\n`,
+    `---\ntype: Requirement\ntitle: A\n${generated}\n---\n\n# A\n`,
+  );
+  await writeFile(
+    join(dir, "b.md"),
+    `---\ntype: Requirement\ntitle: B\n${generated}\n"content_sha256": x\n---\n\n# B\n`,
   );
   const io = capture();
   await run([
     "stamp",
     "--backfill",
     "a.md",
+    "b.md",
     "--by",
     "human:sato",
     "--bundle",
@@ -973,9 +983,13 @@ test("stamp --backfill <document> skips a record written with a quoted key, whic
   const out = io.out();
   mock.restore();
   const result = JSON.parse(out) as {
-    changes: unknown[];
+    changes: { path: string }[];
     skipped: { path: string; reason: string }[];
   };
-  expect(result.changes).toEqual([]);
-  expect(result.skipped[0]?.reason).toContain("cannot be edited safely");
+  // content_sha256 is a line of its own: the record stays as written.
+  expect(result.changes.map((c) => c.path)).toEqual(["a.md"]);
+  const a = await readFile(join(dir, "a.md"), "utf8");
+  expect(a).toContain(`${generated}\n`);
+  expect(a).toMatch(new RegExp(`\\ncontent_${HASH.source}\\n`));
+  expect(result.skipped.map((s) => s.path)).toEqual(["b.md"]);
 });

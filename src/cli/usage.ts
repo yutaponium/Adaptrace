@@ -6,12 +6,15 @@ Commands:
   init [bundle]       Create a bundle (index.md, log.md, a folder per type); never overwrites
   validate [bundle]   Check OKF conformance and dependencies (default bundle: ${DEFAULT_BUNDLE}),
                       and dates: documents without generated, content changed without a
-                      new generated or verified (by the hash in the record; a record
-                      without one is not checked, and is reported); --strict also checks the
+                      new generated or verified (by content_sha256, the hash of the
+                      content Adaptrace last wrote or recorded; a document without it is
+                      not checked, and is reported); --strict also checks the
                       recommended keys of each type and fails on warnings
   migrate [bundle]    Bring a bundle to the data format of this version (ADR-082, ADR-085):
                       the first time, dates from git, the hash where git shows no change
-                      since the record, and adaptrace.yml (outside git, --no-git); then it
+                      since the record, and adaptrace.yml (outside git, --no-git); each
+                      time, content_sha256 from the sha256 an earlier version wrote in the
+                      newest record or request, where the content matches it; then it
                       lists what needs a person (shows the plan; --write applies).
                       In a migrated bundle: migrate <document>... --by <you>: add the hash
                       on your word that the content is as recorded; migrate <document>
@@ -65,8 +68,9 @@ Commands:
                       documents that point at <old> point at <new> (shows the changes;
                       --write applies them, not when they would have errors)
   stamp <document>... Record that the content was changed (generated) or, with --verified,
-                      reviewed with no change of meaning, with the hash of the content as it
-                      is now; modified too (shows the changes; --write applies them)
+                      reviewed with no change of meaning; content_sha256 becomes the hash
+                      of the content as it is now; modified too (shows the changes; --write
+                      applies them)
   set <document>      Change frontmatter keys other than the dependency keys and the records
                       with --set key=value and --unset key: generated when title or sources
                       change, modified only for other keys (shows the change; --write
@@ -79,7 +83,7 @@ Commands:
                       remove their entries and record the review with verified, or with
                       generated with --changed (shows the change; --write applies it)
   review <document>   Record the review of <document>: verified (a body edited by hand
-                      counts as a wording fix where the records have a hash), or
+                      counts as a wording fix where it has content_sha256), or
                       generated with --meaning-changed; a title, dependency or sources
                       changed without a record is refused;
                       settles its review requests (--because picks them) and, with
@@ -130,7 +134,7 @@ Options:
                       documents (not draft or deprecated) lack, and exit 1 on any
                       warning, not only on errors (except broken links in log.md,
                       an occurred_at that is missing or has only a date, and
-                      unknown-hash-method, a record a later version wrote; a document
+                      unknown-hash-method, a content_sha256 a later version wrote; a document
                       nothing checks then fails as missing-content-hash)
   --references        graph: include body links as untyped edges
   --link-base <url>   board, estimate, progress, list, conflicts, meeting, coverage --format markdown: link titles to <url> + path

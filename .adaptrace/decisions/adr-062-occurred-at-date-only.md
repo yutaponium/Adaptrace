@@ -3,11 +3,12 @@ type: Decision
 title: 日付だけの `occurred_at` も、`validate --strict` で失敗にしない
 state: accepted
 created: { by: process:git, at: 2026-11-30T20:53:15+09:00 }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-03T14:48:42Z }
+modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T20:58:32+09:00, sha256: { frontmatter: "v1:ad5ff0c6298846f5d10b21eaa0a5f13932407b4d21403a2d57d67231792baffa", body: "v1:23e09855a9bdca87df597dbc6ce1c645d1ae554096941ca777134c4d257cbfaa" } }
 depends_on:
   - /decisions/adr-052-meeting-keys.md
   - /decisions/adr-059-occurred-at-warning.md
+content_sha256: { frontmatter: "v1:ad5ff0c6298846f5d10b21eaa0a5f13932407b4d21403a2d57d67231792baffa", body: "v1:23e09855a9bdca87df597dbc6ce1c645d1ae554096941ca777134c4d257cbfaa" }
 ---
 
 # 日付だけの `occurred_at` も、`validate --strict` で失敗にしない

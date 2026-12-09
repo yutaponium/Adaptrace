@@ -9,7 +9,7 @@ import { loadBundle } from "../src/bundle";
 import { run } from "../src/cli";
 import { validateAll } from "../src/drift";
 import { editFrontmatter, parseDocument } from "../src/frontmatter";
-import { textHashedStamp } from "../src/hash";
+import { withBaseline } from "../src/hash";
 import { hashRecords, stampFixture } from "./hashed";
 
 const dirs: string[] = [];
@@ -296,7 +296,8 @@ test("supersede refuses to relink a dependency whose body was edited by hand, un
     string,
     unknown
   >[];
-  expect(requests[0]?.sha256).toBeDefined();
+  expect(requests[0]?.sha256).toBeUndefined();
+  expect((await fm(dir, sender)).content_sha256).toBeDefined();
   const after = await cli(dir, ["review", sender, "--by", "human:sato"]);
   expect(after.code).toBe(0);
   expect(after.out).toContain("verified");
@@ -329,9 +330,12 @@ test("an empty review_requested goes with the review", async () => {
 test("a document never recorded needs --meaning-changed", async () => {
   const dir = await bundle(false);
   const p = join(dir, TASK);
+  // Written by hand, never recorded: no generated, nor content_sha256.
   await writeFile(
     p,
-    (await readFile(p, "utf8")).replace(/^generated: .*\n/m, ""),
+    (await readFile(p, "utf8"))
+      .replace(/^generated: .*\n/m, "")
+      .replace(/^content_sha256: .*\n/m, ""),
   );
   const r = await review(dir);
   expect(r.code).toBe(2);
@@ -672,18 +676,17 @@ test("supersede dates the new document after a request of its own a little ahead
   expect(refused.err).toContain(
     "decisions/sns.md: it has a review request that cannot be read",
   );
-  // A request a little ahead, with its hash.
+  // A request a little ahead, with the hash of the content.
   await writeFile(
     p,
-    editFrontmatter(text, {
-      review_requested: [
-        textHashedStamp(
+    withBaseline(
+      editFrontmatter(text, {
+        review_requested: [
           { by: "human:kato", at: ahead, because: "/requirements/notify.md" },
-          text,
-          sns,
-        ),
-      ],
-    }),
+        ],
+      }),
+      sns,
+    ),
   );
   const r = await supersede();
   expect(r.err).toBe("");
@@ -694,7 +697,7 @@ test("supersede dates the new document after a request of its own a little ahead
   expect(review.err).toBe("");
   expect(review.code).toBe(0);
 });
-test("a second supersede over a body edited by hand refuses and keeps the hash of the open request", async () => {
+test("a second supersede over a body edited by hand refuses and keeps content_sha256", async () => {
   const sender = "tasks/sender.md";
   const dir = await recorded([[sender, now()]]);
   const run = async (...args: string[]) =>
@@ -708,11 +711,12 @@ test("a second supersede over a body edited by hand refuses and keeps the hash o
   expect(r.code).toBe(2);
   expect(r.err).toContain(`${sender}: the content (body) changed`);
   expect(await readFile(join(dir, sender), "utf8")).toBe(before);
-  // The open request keeps its hash, so validate still shows the edit.
+  // content_sha256 stays as it was, so validate still shows the edit.
   const requests = (await fm(dir, sender)).review_requested as Record<
     string,
     unknown
   >[];
   expect(requests).toHaveLength(1);
-  expect(requests[0]?.sha256).toBeDefined();
+  expect(requests[0]?.sha256).toBeUndefined();
+  expect((await fm(dir, sender)).content_sha256).toBeDefined();
 });

@@ -9,7 +9,7 @@ import type { AssessContext, AssessItem } from "./assess";
 import type { Bundle } from "./bundle";
 import { adviceOf, configIssue, formIssueOf } from "./conformance";
 import { addVerified, editFrontmatter, parseDocument } from "./frontmatter";
-import { textHashedStamp } from "./hash";
+import { withBaseline } from "./hash";
 import { type Proposal, proposal } from "./propose";
 import { hiddenDependencies, recordStamp } from "./stamp";
 import { contentChanged, withModified } from "./stamps";
@@ -378,18 +378,13 @@ export async function assess(
       !reviewed || stamp === null
         ? reworded
         : moves
-          ? editFrontmatter(
-              reworded,
-              {
-                generated: textHashedStamp(stamp, reworded, item.path),
-              },
-              ["timestamp"],
-            )
-          : addVerified(reworded, textHashedStamp(stamp, reworded, item.path));
+          ? editFrontmatter(reworded, { generated: stamp }, ["timestamp"])
+          : addVerified(reworded, stamp);
+    // The content recorded, in content_sha256 (ADR-086).
     const text =
       stamp === null || !reviewed || recorded === null
         ? null
-        : withModified(recorded, stamp);
+        : withBaseline(withModified(recorded, stamp), item.path);
     if (reviewed && text === null) {
       return {
         ...base,

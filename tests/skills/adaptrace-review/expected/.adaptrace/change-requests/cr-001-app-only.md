@@ -6,7 +6,8 @@ requested_by: /stakeholders/business.md
 received_at: 2026-11-12T14:00:00+09:00
 changes: /requirements/req-1-mfa.md
 modified: { by: adaptrace/test, at: 2026-11-24T18:00:00+09:00 }
-generated: { by: human:sato, at: 2026-11-24T16:00:00+09:00, sha256: { frontmatter: "v1:a5899df7df61e917b6f3f4dcb91d65d811ec41db15da004254ed6d4ad22ff292", body: "v1:d93e9957814e7e8fa7ba611af6ff35e318bd3bbc75cf8da064376c48348b34ad" } }
+generated: { by: human:sato, at: 2026-11-24T16:00:00+09:00 }
+content_sha256: { frontmatter: "v1:a5899df7df61e917b6f3f4dcb91d65d811ec41db15da004254ed6d4ad22ff292", body: "v1:d93e9957814e7e8fa7ba611af6ff35e318bd3bbc75cf8da064376c48348b34ad" }
 ---
 
 # ワンタイムコードは認証アプリだけにする

@@ -85,3 +85,4 @@
 * [ADR-083](adr-083-bundle-root.md) - `adaptrace.yml` があるディレクトリを、バンドルのルートとする
 * [ADR-084](adr-084-remedies.md) - 規則に合わない文書の対処は理由ごとに1か所で決め、修正するコマンドは `migrate` だけとする
 * [ADR-085](adr-085-git-first-migration.md) - gitは初回の移行だけで使い、移行した後はgitの状態でコマンドの動作を変えない
+* [ADR-086](adr-086-content-baseline.md) - 記録のない変更を、Adaptraceが最後に書いた内容のハッシュ1つで判定する

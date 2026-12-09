@@ -7,7 +7,7 @@ import { run } from "../src/cli";
 import { validateAll } from "../src/drift";
 import { addReviewRequest, parseDocument } from "../src/frontmatter";
 import { buildGraph } from "../src/graph";
-import { documentHash, recordHash } from "../src/hash";
+import { baselineHash, documentHash } from "../src/hash";
 import { lastUpdated } from "../src/history";
 import { stale } from "../src/impact";
 import { hashRecords, stampFixture } from "./hashed";
@@ -79,7 +79,7 @@ test("link: a new dependency gets a review request with the hash, settle removes
       dir,
     ]),
   ).toBe(2);
-  expect(io.err()).toContain("its latest record has no hash");
+  expect(io.err()).toContain("it has no content_sha256");
   mock.restore();
   await stamped(dir, "tasks/setup.md", "2026-11-06T10:00:00+09:00");
   io = capture();
@@ -104,7 +104,8 @@ test("link: a new dependency gets a review request with the hash, settle removes
   const [request] = after.review_requested as Record<string, unknown>[];
   expect(request?.by).toBe("adaptrace/link");
   expect(request?.because).toBe("/decisions/sns.md");
-  expect(recordHash(request).kind).toBe("hash");
+  expect(request?.sha256).toBeUndefined();
+  expect(baselineHash(after).kind).toBe("hash");
   expect((after.modified as Record<string, unknown>).by).toBe("human:sato");
   // generated stays; the rewrite is not a missed record.
   expect((after.generated as Record<string, unknown>).at).toBe(
@@ -150,7 +151,7 @@ test("link: a new dependency gets a review request with the hash, settle removes
   expect(settled.review_requested).toBeUndefined();
   const verified = settled.verified as Record<string, unknown>;
   expect(verified.by).toBe("human:kato");
-  expect(recordHash(verified).kind).toBe("hash");
+  expect(baselineHash(settled).kind).toBe("hash");
   expect(await staleOf(dir, "tasks/setup.md")).toEqual([]);
   expect(await issues(dir)).toEqual([]);
 });
@@ -180,7 +181,7 @@ test("link --reviewed writes verified, not a request; removing alone writes veri
     "../decisions/mail.md",
     "/decisions/sns.md",
   ]);
-  expect(recordHash(after.verified).kind).toBe("hash");
+  expect(baselineHash(after).kind).toBe("hash");
   expect(await staleOf(dir, "tasks/account.md")).toEqual([]);
   capture();
   expect(
@@ -436,7 +437,7 @@ test("link on a draft records generated; bad keys and targets are refused", asyn
   const after = await fm(dir, "tasks/setup.md");
   expect(after.review_requested).toBeUndefined();
   expect((after.generated as Record<string, unknown>).by).toBe("human:sato");
-  expect(recordHash(after.generated).kind).toBe("hash");
+  expect(baselineHash(after).kind).toBe("hash");
   for (const [args, message] of [
     [["--add", "supersedes=/decisions/sns.md"], "use supersede"],
     [["--add", "depends_on=/decisions/sns.md"], "already has depends_on"],
@@ -1031,9 +1032,9 @@ test("final Gemini: a change without a record is refused when an unhashed reques
       dir,
     ]),
   ).toBe(2);
-  // The request without a hash is settled first: it cannot tell the
-  // change made without a record from the rewrite.
-  expect(io.err()).toContain("has a review request without a hash");
+  // content_sha256 tells the change made without a record, whatever the
+  // requests hold (ADR-086).
+  expect(io.err()).toContain("(stale-generated)");
 });
 
 test("round 9: re-pointing after link is accepted", async () => {
@@ -1072,16 +1073,19 @@ test("round 9: re-pointing after link is accepted", async () => {
   mock.restore();
 });
 
-test("a request without a hash is refused at the entry check, in the CLI and in MCP (ADR-082)", async () => {
+test("requests on a document without content_sha256 are refused at the entry check, in the CLI and in MCP (ADR-082, ADR-086)", async () => {
   const dir = await copy();
   const path = join(dir, "tasks/account.md");
   await stamped(dir, "tasks/account.md", "2026-11-06T10:00:00+09:00");
+  // Requests an earlier version wrote, and no content_sha256.
   await writeFile(
     path,
-    (await readFile(path, "utf8")).replace(
-      "\ngenerated:",
-      "\nreview_requested:\n  - { by: adaptrace/supersede, at: 2026-11-06T11:00:00+09:00, because: /decisions/gate.md }\n  - { by: adaptrace/supersede, at: 2026-11-06T11:00:00+09:00, because: /decisions/mail.md }\ngenerated:",
-    ),
+    (await readFile(path, "utf8"))
+      .replace(/^content_sha256: .*\n/m, "")
+      .replace(
+        "\ngenerated:",
+        "\nreview_requested:\n  - { by: adaptrace/supersede, at: 2026-11-06T11:00:00+09:00, because: /decisions/gate.md }\n  - { by: adaptrace/supersede, at: 2026-11-06T11:00:00+09:00, because: /decisions/mail.md }\ngenerated:",
+      ),
   );
   for (const args of [
     ["settle", "tasks/account.md", "--because", "/decisions/mail.md"],
@@ -1089,7 +1093,7 @@ test("a request without a hash is refused at the entry check, in the CLI and in 
   ]) {
     const io = capture();
     expect(await run([...args, "--by", "h", "--bundle", dir])).toBe(2);
-    expect(io.err()).toContain("a review request without a hash");
+    expect(io.err()).toContain("it has no content_sha256");
     expect(io.err()).toContain("adaptrace migrate");
     mock.restore();
   }
@@ -1111,6 +1115,6 @@ test("a request without a hash is refused at the entry check, in the CLI and in 
     },
   })) as { content: { text: string }[]; isError?: boolean };
   expect(kept.isError).toBe(true);
-  expect(kept.content[0]?.text).toContain("a review request without a hash");
+  expect(kept.content[0]?.text).toContain("it has no content_sha256");
   expect(kept.content[0]?.text).toContain("the CLI's adaptrace migrate");
 });

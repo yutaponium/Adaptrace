@@ -8,7 +8,8 @@ depends_on:
   - /tasks/session-api.md
   - /tasks/session-api.md
 modified: { by: adaptrace/test, at: 2026-11-26T10:00:00+09:00 }
-generated: { by: human:sato, at: 2026-10-24T10:00:00+09:00, sha256: { frontmatter: "v1:197557c71b666df126aa15c6e13a5220edc9a75905485e541ca35785168209f6", body: "v1:7ad1d60147db8fed84461e7c7a51f1c684d67549747ecf788b8ccfd23b8e243e" } }
+generated: { by: human:sato, at: 2026-10-24T10:00:00+09:00 }
+content_sha256: { frontmatter: "v1:197557c71b666df126aa15c6e13a5220edc9a75905485e541ca35785168209f6", body: "v1:7ad1d60147db8fed84461e7c7a51f1c684d67549747ecf788b8ccfd23b8e243e" }
 ---
 
 # ログイン画面の仕上げ

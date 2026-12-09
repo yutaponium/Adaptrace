@@ -6,7 +6,8 @@ requested_by: /stakeholders/a-corp.md
 received_at: 2026-11-20T10:15:00+09:00
 changes: /requirements/req-1-mfa.md
 modified: { by: adaptrace/test, at: 2026-11-24T18:00:00+09:00 }
-generated: { by: human:sato, at: 2026-11-24T16:00:00+09:00, sha256: { frontmatter: "v1:3363ce45893a36a1f7cc1bfbc05fdb30ca57b14dc6b5b6ef1ca3657dc2762073", body: "v1:57fc4dd892e2d776cf9ccf36ccb15063e4cd0d59e37612a29477ccc4e8217dd5" } }
+generated: { by: human:sato, at: 2026-11-24T16:00:00+09:00 }
+content_sha256: { frontmatter: "v1:3363ce45893a36a1f7cc1bfbc05fdb30ca57b14dc6b5b6ef1ca3657dc2762073", body: "v1:57fc4dd892e2d776cf9ccf36ccb15063e4cd0d59e37612a29477ccc4e8217dd5" }
 ---
 
 # ワンタイムコードをSMSでも受け取れるようにする

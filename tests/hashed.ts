@@ -1,8 +1,7 @@
-// A test helper: adds the content hash to the latest records of the
-// documents of a bundle copied for a test, as stamp --backfill does, but
-// without the git check. Since v3.0.0, commands that write a record refuse
-// a document whose latest record has no hash (the fixtures were written
-// before hashes).
+// A test helper: adds content_sha256 to the documents of a bundle copied
+// for a test, as migrate's hash step does, but without the git check.
+// Since v3.0.0, commands that write a record refuse a document with a
+// record but no content_sha256 (the fixtures were written before it).
 import { readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { planBackfill, planVouched } from "../src/backfill";
@@ -17,16 +16,17 @@ import {
   writeChanges,
 } from "../src/cli/shared";
 import { latestRecords } from "../src/drift";
-import { editFrontmatter, parseDocument } from "../src/frontmatter";
-import { recordHash, textHashedStamp } from "../src/hash";
+import { parseDocument } from "../src/frontmatter";
+import { baselineHash, withBaseline } from "../src/hash";
 import { findConcept } from "../src/impact";
 import { stampToJson } from "../src/output";
 import { proposeFiles } from "../src/propose";
 import { planStamp } from "../src/stamp";
 
-// `only` picks the documents (bundle paths); default all. With `again`, a
-// hash there is replaced with the one of the content now, as for a fixture
-// edited by the test before it runs the command.
+// `only` picks the documents (bundle paths); default all. Each document
+// with a record gets content_sha256, the hash of its content now (ADR-086).
+// With `again`, one there is replaced with the one of the content now, as
+// for a fixture edited by the test before it runs the command.
 export async function hashRecords(
   dir: string,
   only: (path: string) => boolean = () => true,
@@ -41,27 +41,10 @@ export async function hashRecords(
     if (!parsed.ok || parsed.frontmatter === null) continue;
     const fm = parsed.frontmatter;
     const latest = latestRecords(fm);
-    if (latest.length === 0) continue;
+    if (latest.length === 0 && fm.review_requested === undefined) continue;
     if (latest.some((e) => typeof e !== "object")) continue;
-    if (!again && latest.some((e) => recordHash(e).kind !== "none")) continue;
-    const hashed = (e: unknown) =>
-      textHashedStamp(e as Record<string, unknown>, before, c.path);
-    const set: Record<string, unknown> = {};
-    if (latest.includes(fm.generated)) set.generated = hashed(fm.generated);
-    const v = fm.verified;
-    if (
-      Array.isArray(v) ? v.some((e) => latest.includes(e)) : latest.includes(v)
-    ) {
-      set.verified = Array.isArray(v)
-        ? v.map((e) => (latest.includes(e) ? hashed(e) : e))
-        : hashed(v);
-    }
-    // A review request among the latest records takes the hash as well.
-    const r = fm.review_requested;
-    if (Array.isArray(r) && r.some((e) => latest.includes(e))) {
-      set.review_requested = r.map((e) => (latest.includes(e) ? hashed(e) : e));
-    }
-    writeFileSync(file, editFrontmatter(before, set));
+    if (!again && baselineHash(fm).kind !== "none") continue;
+    writeFileSync(file, withBaseline(before, c.path));
   }
 }
 

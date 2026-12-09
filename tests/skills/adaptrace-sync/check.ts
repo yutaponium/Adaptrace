@@ -145,6 +145,7 @@ const unhashed = (text: string) =>
       "$1: { by: $2, at: $3 }\n",
     )
     .replace(/, sha256: \{ frontmatter: "[^"]*", body: "[^"]*" \}/g, "")
+    .replace(/^content_sha256: .*\n/m, "")
     .replace(/^modified: \{ by: adaptrace\/test, at: [^}]*\}\n/m, "");
 const read = (dir: string, p: string) =>
   unhashed(readFileSync(join(dir, p), "utf8"));

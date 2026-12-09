@@ -8,8 +8,9 @@ depends_on:
   - /decisions/adr-070-content-hash-split.md
   - /decisions/adr-072-link-and-settle.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-04T09:18:35+09:00 }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-04T04:12:50Z }
+modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-04T04:12:50Z, sha256: { frontmatter: "v1:f66cf8893256aa8b83753578e58984cccd1005e33ff5b144e7cd1874db96ca0d", body: "v1:58ab0fb190bd33d47609c6598ec69e947734d9ee7237d043c0d1f7903e86deac" } }
+content_sha256: { frontmatter: "v1:f66cf8893256aa8b83753578e58984cccd1005e33ff5b144e7cd1874db96ca0d", body: "v1:58ab0fb190bd33d47609c6598ec69e947734d9ee7237d043c0d1f7903e86deac" }
 ---
 
 # ADRにも内容のハッシュを追加してよい。移行とskillでは、ハッシュを書く場面を限る

@@ -68,6 +68,17 @@ async function repo() {
 
 // A setup record, as stamp writes it, without the entry check (ADR-082):
 // the bundles here are not migrated yet.
+// A document as versions before ADR-086 wrote it: content_sha256 moved
+// into the sha256 of its generated entry.
+async function legacy(text: Promise<string>): Promise<string> {
+  const t = await text;
+  const base = /^content_sha256: (\{[^\n]*\})\n/m.exec(t)?.[1];
+  if (base === undefined) throw new Error("no content_sha256");
+  return t
+    .replace(/^content_sha256: .*\n/m, "")
+    .replace(/^(generated: \{[^\n]*?) \}$/m, `$1, sha256: ${base} }`);
+}
+
 async function stamp(bundle: string, path: string, by: string) {
   await stampFixture(bundle, [path], {
     by,
@@ -186,9 +197,8 @@ test("a review request without a hash is left to a person, who records the revie
     const out = await cli(["migrate", r.bundle, "--write"]);
     expect(out.code).toBe(0);
     expect(out.out).toContain("Still not following the rules");
-    expect(out.out).toContain(
-      "req/a.md  it has a review request without a hash",
-    );
+    expect(out.out).toContain("req/a.md  it has no content_sha256");
+    expect(out.out).toContain("--reviewed");
 
     // --by is needed with documents.
     const noBy = await cli([
@@ -214,7 +224,8 @@ test("a review request without a hash is left to a person, who records the revie
     expect(reviewed.out).toContain("req/a.md  reviewed  (written)");
     const text = await r.read("req/a.md");
     expect(text).not.toContain("review_requested");
-    expect(text).toMatch(/verified: .*by: human:sato.*sha256/);
+    expect(text).toMatch(/verified: .*by: human:sato/);
+    expect(text).toMatch(/\ncontent_sha256: \{/);
     expect(formIssues(await loadBundle(r.bundle))).toEqual([]);
 
     // A document that follows the rules is reviewed with review.
@@ -378,9 +389,7 @@ test("a dated document with a review request without a hash gets no hash", async
     r.commit();
     const out = await cli(["migrate", r.bundle]);
     expect(out.out).toContain("req/a.md  dates  (not written");
-    expect(out.out).toContain(
-      "req/a.md  it has a review request without a hash",
-    );
+    expect(out.out).toContain("req/a.md  it has no content_sha256");
   } finally {
     await rm(r.dir, { recursive: true, force: true });
   }
@@ -448,9 +457,9 @@ test("adaptrace.yml may have comments before the document marker", () => {
   });
 });
 
-test("a later version's request hash is told first, and --reviewed does not record over it", async () => {
+test("a later version's content_sha256 is told first, and --reviewed does not record over it", async () => {
   const r = await repo();
-  const v2 = `sha256: { frontmatter: "v2:${"a".repeat(64)}", body: "v2:${"b".repeat(64)}" }`;
+  const v2 = `content_sha256: { frontmatter: "v2:${"a".repeat(64)}", body: "v2:${"b".repeat(64)}" }`;
   try {
     // A migrated bundle: named documents are taken (ADR-085).
     await writeFile(join(r.bundle, "adaptrace.yml"), "format: 1\n");
@@ -458,7 +467,7 @@ test("a later version's request hash is told first, and --reviewed does not reco
     await r.write(
       "req/a.md",
       DOC(
-        `${GENERATED}depends_on: /req/b.md\nreview_requested:\n  - { by: adaptrace/link, at: 2026-11-01T11:00:00+09:00, because: /req/b.md, ${v2} }\n`,
+        `${GENERATED}depends_on: /req/b.md\nreview_requested:\n  - { by: adaptrace/link, at: 2026-11-01T11:00:00+09:00, because: /req/b.md }\n${v2}\n`,
       ),
     );
     r.commit();
@@ -516,7 +525,7 @@ test("outside git, a review request without a hash alone does not stop adaptrace
       a.replace("depends_on:", `${GENERATED}depends_on:`),
     );
     const [issue] = formIssues(await loadBundle(dir), ["req/a.md"]);
-    expect(issue?.reason).toContain("review request without a hash");
+    expect(issue?.reason).toContain("it has no content_sha256");
     const out = await cli(["migrate", dir, "--no-git", "--write"]);
     expect(out.code).toBe(0);
     expect(readConfig(dir).state).toBe("ok");
@@ -736,7 +745,8 @@ test("the remaining list keeps the issue beside a step's note", async () => {
     await r.write("req/b.md", DOC(GENERATED));
     r.commit();
     await stamp(r.bundle, "req/b.md", "human:sato");
-    const b = await r.read("req/b.md");
+    // A request an earlier version wrote, before content_sha256.
+    const b = (await r.read("req/b.md")).replace(/^content_sha256: .*\n/m, "");
     await r.write(
       "req/b.md",
       b.replace(
@@ -752,9 +762,7 @@ test("the remaining list keeps the issue beside a step's note", async () => {
       "--by",
       "human:sato",
     ]);
-    expect(out.out).toContain(
-      "req/b.md  it has a review request without a hash",
-    );
+    expect(out.out).toContain("req/b.md  it has no content_sha256");
   } finally {
     await rm(r.dir, { recursive: true, force: true });
   }
@@ -781,34 +789,6 @@ test("migrate --write refuses a bundle given inside another, at any depth", asyn
   }
 });
 
-test("a later version's hash in a single request is not recorded over", async () => {
-  const r = await repo();
-  try {
-    // A migrated bundle: named documents are taken (ADR-085).
-    await writeFile(join(r.bundle, "adaptrace.yml"), "format: 1\n");
-    await r.write(
-      "req/a.md",
-      DOC(
-        `${GENERATED}review_requested: { by: x, at: 2026-11-01T11:00:00+09:00, because: /req/a.md, sha256: { frontmatter: "v2:aa", body: "v2:bb" } }\n`,
-      ),
-    );
-    r.commit();
-    const out = await cli([
-      "migrate",
-      "req/a.md",
-      "--bundle",
-      r.bundle,
-      "--reviewed",
-      "--by",
-      "human:x",
-    ]);
-    expect(out.code).toBe(2);
-    expect(out.out).toContain("update Adaptrace");
-  } finally {
-    await rm(r.dir, { recursive: true, force: true });
-  }
-});
-
 test("migrate --write runs in a bundle under a docs site with index.md and log.md", async () => {
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-site-"));
   try {
@@ -823,7 +803,7 @@ test("migrate --write runs in a bundle under a docs site with index.md and log.m
   }
 });
 
-test("the whole-bundle migration never writes over a hash in a generated without at", async () => {
+test("the whole-bundle migration keeps a legacy hash in a generated without at, and takes content_sha256 from git", async () => {
   const r = await repo();
   try {
     await r.write(
@@ -834,7 +814,12 @@ test("the whole-bundle migration never writes over a hash in a generated without
     );
     r.commit();
     const out = await cli(["migrate", r.bundle]);
-    expect(out.out).not.toContain("req/a.md  dates, hash");
+    // The entry's hash is legacy: kept as it is, and not read (ADR-086).
+    expect(out.out).toContain("req/a.md  dates, hash");
+    expect(out.out).toContain(
+      'sha256: { frontmatter: "v2:aa", body: "v2:bb" }, at:',
+    );
+    expect(out.out).toContain('+content_sha256: { frontmatter: "v1:');
   } finally {
     await rm(r.dir, { recursive: true, force: true });
   }
@@ -1074,14 +1059,19 @@ test("the form check on the conformance fixture", async () => {
     formIssues(await loadBundle(root)).map((i) => [i.path, i]),
   );
   expect(issues.has("req/no-record.md")).toBe(false);
-  expect(issues.get("req/no-hash.md")).toMatchObject({
-    reason: "its latest record has no hash",
-    remedy: { kind: "migrate" },
-  });
-  expect(issues.get("req/no-by.md")?.reason).toContain("has no by");
-  expect(issues.get("req/unhashed-request.md")?.reason).toContain(
-    "review request without a hash",
+  expect(issues.get("req/no-hash.md")?.reason).toContain(
+    "it has no content_sha256",
   );
+  expect(issues.get("req/no-hash.md")?.remedy).toEqual({ kind: "migrate" });
+  expect(issues.get("req/no-by.md")?.reason).toContain("has no by");
+  // A request with no content_sha256: a rewrite nobody reviewed may be in
+  // it, so the person reviews it.
+  expect(issues.get("req/unhashed-request.md")?.reason).toContain(
+    "it has no content_sha256",
+  );
+  expect(issues.get("req/unhashed-request.md")?.remedy).toEqual({
+    kind: "reviewed",
+  });
   expect(issues.get("req/legacy.md")?.reason).toContain("legacy timestamp");
 });
 
@@ -1114,7 +1104,8 @@ test("migrate --reviewed removes a request stale cannot read, and takes a depend
     expect(x.out).toContain("-review_requested:");
     expect(x.out).toContain("verified");
     await stamp(r.bundle, "req/y.md", "human:y");
-    const y = await r.read("req/y.md");
+    // As an earlier version left it: no content_sha256.
+    const y = (await r.read("req/y.md")).replace(/^content_sha256: .*\n/m, "");
     await r.write(
       "req/y.md",
       y.replace(
@@ -1530,12 +1521,12 @@ test("a rerun lists each document left with the advice of its remedy (ADR-084)",
     await r.write(
       "req/a.md",
       DOC(
-        "generated: { by: human:x, at: 2026-01-01T00:00:00Z, sha256: v1:abc }\n",
+        "generated: { by: human:x, at: 2026-01-01T00:00:00Z }\ncontent_sha256: v1:abc\n",
       ),
     );
     r.commit();
     const out = await cli(["migrate", r.bundle]);
-    expect(out.out).toContain("req/a.md  its latest record has a sha256");
+    expect(out.out).toContain("req/a.md  its content_sha256");
     expect(out.out).toContain(
       "adaptrace migrate <document> --reviewed --by <you>",
     );
@@ -1552,7 +1543,7 @@ test("a migrated bundle is only listed: git adds no hash after the first migrati
     r.commit();
     const out = await cli(["migrate", r.bundle, "--write"]);
     expect(out.code).toBe(0);
-    expect(out.out).toContain("req/a.md  its latest record has no hash");
+    expect(out.out).toContain("req/a.md  it has no content_sha256");
     expect(out.out).toContain("adaptrace migrate <document> --by <you>");
     expect(await r.read("req/a.md")).not.toContain("sha256");
   } finally {
@@ -1636,7 +1627,8 @@ test("migrate --reviewed makes every record anew that the rules do not read, kee
     // The entry the rules read stays; no usable generated was left, so
     // the review is recorded with generated.
     expect(text).toContain("- { by: human:a, at: 2026-01-03T00:00:00Z }");
-    expect(text).toMatch(/\ngenerated: \{ by: human:z, at: [^,]+, sha256: /);
+    expect(text).toMatch(/\ngenerated: \{ by: human:z, at: [^ ]+ \}\n/);
+    expect(text).toMatch(/\ncontent_sha256: \{/);
     expect(
       formIssues(await loadBundle(r.bundle), ["req/a.md"], { errors: false }),
     ).toEqual([]);
@@ -1728,9 +1720,9 @@ test("outside git, a document without a content date is recorded with migrate --
       "--write",
     ]);
     expect(reviewed.code).toBe(0);
-    expect(await readFile(join(dir, "r1.md"), "utf8")).toMatch(
-      /\ngenerated: \{ by: human:x, at: [^,]+, sha256: /,
-    );
+    const r1 = await readFile(join(dir, "r1.md"), "utf8");
+    expect(r1).toMatch(/\ngenerated: \{ by: human:x, at: [^ ]+ \}\n/);
+    expect(r1).toMatch(/\ncontent_sha256: \{/);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
@@ -1744,7 +1736,8 @@ test("migrate --reviewed records sources changed by hand with generated", async 
     await r.write("req/a.md", DOC(GENERATED));
     r.commit();
     await stamp(r.bundle, "req/a.md", "human:y");
-    const a = await r.read("req/a.md");
+    // As an earlier version left it: the hash in the generated entry.
+    const a = await legacy(r.read("req/a.md"));
     await r.write(
       "req/a.md",
       a.replace(
@@ -1863,7 +1856,7 @@ test("outside git, a generated without at is listed for migrate --reviewed after
   }
 });
 
-test("migrate's text tells the fix by hand of a document its hash step left", async () => {
+test("migrate <document> --by adds content_sha256 beside a record with a comment, keeping it", async () => {
   const r = await repo();
   try {
     await writeFile(join(r.bundle, "adaptrace.yml"), "format: 1\n");
@@ -1882,8 +1875,11 @@ test("migrate's text tells the fix by hand of a document its hash step left", as
       "--by",
       "human:a",
     ]);
-    expect(out.out).toContain("cannot be edited safely");
-    expect(out.out).toContain("by hand on one line");
+    // content_sha256 is a line of its own: the record is not edited
+    // (ADR-086).
+    expect(out.out).toContain("req/a.md  hash");
+    expect(out.out).toContain("     generated: # note\n");
+    expect(out.out).toContain("+content_sha256: {");
   } finally {
     await rm(r.dir, { recursive: true, force: true });
   }
@@ -2032,7 +2028,7 @@ test("validate on a bundle not migrated yet keeps update Adaptrace for a later v
     await r.write(
       "req/a.md",
       DOC(
-        'verified:\n  - { by: human:a, at: 2026-01-01T00:00:00Z, sha256: { frontmatter: "v9:00", body: "v9:00" } }\n',
+        'verified:\n  - { by: human:a, at: 2026-01-01T00:00:00Z }\ncontent_sha256: { frontmatter: "v9:00", body: "v9:00" }\n',
       ),
     );
     const out = await cli(["validate", r.bundle]);
@@ -2050,7 +2046,7 @@ test("validate tells update Adaptrace for a later version's hash in every warnin
     await r.write(
       "req/a.md",
       DOC(
-        'verified:\n  - { by: human:a, at: 2026-01-01T00:00:00Z, sha256: { frontmatter: "v9:00", body: "v9:00" } }\n',
+        'verified:\n  - { by: human:a, at: 2026-01-01T00:00:00Z }\ncontent_sha256: { frontmatter: "v9:00", body: "v9:00" }\n',
       ),
     );
     const out = await cli(["validate", r.bundle]);
@@ -2220,7 +2216,7 @@ test("stale-generated tells the entry check's remedy, without commands it refuse
   }
 });
 
-test("migrate <document> --by tells a named document that has a hash already", async () => {
+test("migrate <document> --by tells a named document that has content_sha256 already", async () => {
   const r = await repo();
   try {
     await writeFile(join(r.bundle, "adaptrace.yml"), "format: 1\n");
@@ -2235,7 +2231,7 @@ test("migrate <document> --by tells a named document that has a hash already", a
       "human:x",
     ]);
     expect(out.code).toBe(0);
-    expect(out.out).toContain("has a hash already");
+    expect(out.out).toContain("it has content_sha256 already");
   } finally {
     await rm(r.dir, { recursive: true, force: true });
   }

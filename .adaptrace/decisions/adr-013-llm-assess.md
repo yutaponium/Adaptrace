@@ -3,10 +3,11 @@ type: Decision
 title: LLMによる影響の判定は、ユーザーが指定するコマンドを呼んで行う
 state: accepted
 created: { by: claude-code/opus-5.5, at: 2026-10-29T12:00:00+09:00 }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-03T14:48:42Z }
+modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
 generated: { by: claude-code/opus-5.5, at: 2026-10-29T12:00:00+09:00 }
 depends_on: /decisions/adr-012-mcp-server.md
 verified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00, sha256: { frontmatter: "v1:33bc0486c3926e4dc4f6fe7f8fd1ba486ff3186d03a22517803c159f2bc71bf3", body: "v1:06f38ad569cca1ddeee70caacf2055021d1208e50a73b1408bb440f89043a68f" } }
+content_sha256: { frontmatter: "v1:33bc0486c3926e4dc4f6fe7f8fd1ba486ff3186d03a22517803c159f2bc71bf3", body: "v1:06f38ad569cca1ddeee70caacf2055021d1208e50a73b1408bb440f89043a68f" }
 ---
 
 # LLMによる影響の判定は、ユーザーが指定するコマンドを呼んで行う
