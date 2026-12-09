@@ -352,7 +352,7 @@ generated: { by: human:alice, at: 2026-12-01T10:00:00+09:00, sha256: { frontmatt
 
 書き込むコマンドは、最初に共通の検査を行います（[ADR-082](../../.adaptrace/decisions/adr-082-entry-check.md)）。バンドルがこのバージョンの読めるデータ形式であることと、書き込む文書が規則に合うことを確認します。満たさなければ、何も書き込まずに使い方の誤り（終了コード2）にします。
 
-- 対象は、`stamp`、`set`、`link`、`settle`、`review`、`supersede`、`new`、`extract --write`、`meeting --write`、`sync --write` と、MCPの `propose_*` のツールです。`init` と `migrate` は対象外です。`migrate` は、規則に合わない文書をそろえるコマンドだからです
+- 対象は、`stamp`、`set`、`link`、`settle`、`review`、`supersede`、`new`、`extract --write`、`meeting --write`、`sync --write` と、MCPの `propose_*` のツールです。`--write` のない `new` は、`adaptrace.yml` を調べず、記録だけを調べます。`extract` と同じく、書き込まないプレビューを示すためです。`init` と `migrate` は対象外です。`migrate` は、規則に合わない文書をそろえるコマンドだからです
 - 最初に、バンドルのルートの `adaptrace.yml` を読みます（上の「バンドルの移行」）。次のときは断ります
   - `adaptrace.yml` がない。古いバージョンの規則に従う文書があるかもしれないためです。`adaptrace migrate` を案内します
   - `adaptrace.yml` を読めない。手で修正するよう案内します

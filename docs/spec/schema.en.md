@@ -347,7 +347,7 @@ A whole-bundle `migrate` writes dates into documents whose last update was fille
 
 Every command that writes first runs the entry check ([ADR-082](../../.adaptrace/decisions/adr-082-entry-check.md)). It checks that the bundle declares a data format this version reads, and that the documents it writes follow the rules. When they do not, nothing is written, and it is a usage error (exit code 2).
 
-- It covers `stamp`, `set`, `link`, `settle`, `review`, `supersede`, `new`, `extract --write`, `meeting --write`, `sync --write`, and the MCP `propose_*` tools. `init` and `migrate` are exempt: `migrate` is the command that brings documents to the rules
+- It covers `stamp`, `set`, `link`, `settle`, `review`, `supersede`, `new`, `extract --write`, `meeting --write`, `sync --write`, and the MCP `propose_*` tools. `new` without `--write` checks the records only, not `adaptrace.yml`, to show a preview that writes nothing, as `extract` does. `init` and `migrate` are exempt: `migrate` is the command that brings documents to the rules
 - First, it reads `adaptrace.yml` at the bundle root ("Migrating a bundle" above). It refuses when
   - There is no `adaptrace.yml`: the documents may follow the rules of an older version. It points to `adaptrace migrate`
   - `adaptrace.yml` cannot be read. It asks to fix it by hand

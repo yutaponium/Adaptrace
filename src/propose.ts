@@ -13,7 +13,7 @@ import {
 
 export { isNullText, writtenNullKeys };
 
-import { entryCheck } from "./conformance";
+import { entryCheck, recordsCheck } from "./conformance";
 import { textHashedStamp } from "./hash";
 import { canonical } from "./spelling";
 import { newStamps, STAMP_KEYS } from "./stamps";
@@ -243,6 +243,9 @@ export interface NewDocumentInput {
   // by and at of created, modified and generated.
   by: string;
   at: string;
+  // A preview that writes nothing (new without --write): the bundle's
+  // adaptrace.yml is checked only when writing, as extract does.
+  preview?: boolean;
 }
 
 export interface NewDocument {
@@ -300,7 +303,11 @@ export function newDocument(
   const text = serializeDocument(written, body);
   // The entry check (ADR-082) on the new document as it would be written:
   // a record given with --set must follow the rules too.
-  const refused = entryCheck(bundle, [], [{ path: file, text }]);
+  const refused = (input.preview ? recordsCheck : entryCheck)(
+    bundle,
+    [],
+    [{ path: file, text }],
+  );
   if (refused !== null) return { error: refused };
   return {
     proposal: proposal(bundle, file, "", text, now),

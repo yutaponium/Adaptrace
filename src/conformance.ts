@@ -10,6 +10,10 @@ import { recordHash } from "./hash";
 import { reviewRequests } from "./history";
 import { withErrors } from "./stamp";
 
+// The reason of a document with validate's errors: fixed by hand first,
+// whatever a step of migrate says about it.
+export const VALIDATE_ERRORS = "validate reports errors in it";
+
 export interface FormIssue {
   path: string;
   // What does not follow the rules, for a person.
@@ -196,7 +200,7 @@ export function formIssues(
     if (wanted !== null && !wanted.has(e.path)) continue;
     issues.push({
       path: e.path,
-      reason: "validate reports errors in it",
+      reason: VALIDATE_ERRORS,
       mechanical: false,
       remedy: { kind: "hand", fix: "fix them first" },
     });
@@ -208,7 +212,7 @@ export function formIssues(
     if (errors.has(concept.path)) {
       issues.push({
         path: concept.path,
-        reason: "validate reports errors in it",
+        reason: VALIDATE_ERRORS,
         mechanical: false,
         remedy: { kind: "hand", fix: "fix them first" },
       });
@@ -248,8 +252,17 @@ export function entryCheck(
   paths: readonly string[],
   proposed: readonly { path: string; text: string }[] = [],
 ): string | null {
-  const refused = configIssue(bundle);
-  if (refused !== null) return refused;
+  return configIssue(bundle) ?? recordsCheck(bundle, paths, proposed);
+}
+
+// The entry check without the bundle's adaptrace.yml: for a preview, which
+// writes nothing (new without --write), as extract and meeting show
+// theirs.
+export function recordsCheck(
+  bundle: Bundle,
+  paths: readonly string[],
+  proposed: readonly { path: string; text: string }[] = [],
+): string | null {
   // The records only: validate's errors are each command's to judge, as
   // before ADR-082 (a command that fixes one, or that adds one).
   const issues = formIssues(bundle, paths, { errors: false });
@@ -259,7 +272,16 @@ export function entryCheck(
     const checked = withFiles(bundle, [...proposed]);
     for (const p of proposed) {
       const concept = checked.concepts.get(p.path);
-      const issue = concept === undefined ? null : recordIssue(concept);
+      // A frontmatter that cannot be read has no records to check: it is
+      // refused as one.
+      const issue =
+        concept === undefined
+          ? {
+              path: p.path,
+              reason: "its frontmatter cannot be read",
+              mechanical: false,
+            }
+          : recordIssue(concept);
       // Not in the bundle yet: migrate cannot act on it, and the records
       // given with it are what to change.
       if (issue !== null) {

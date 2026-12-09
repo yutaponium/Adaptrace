@@ -18,7 +18,7 @@ import {
   parseConfig,
   readConfig,
 } from "./config";
-import { type FormIssue, formIssues } from "./conformance";
+import { type FormIssue, formIssues, VALIDATE_ERRORS } from "./conformance";
 import { backfillable, latestRecords, unhashedRequest } from "./drift";
 import { comments, parseDocument, safeEdit } from "./frontmatter";
 import { recordHash, textHashedStamp } from "./hash";
@@ -480,7 +480,7 @@ export function planMigrate(
       );
     }
   }
-  if (rerun && !options.reviewed) {
+  if (rerun) {
     // As the first migration: changes not committed are refused before
     // the hash is written, so a write that stops part way can be undone
     // with git restore without losing them. Here the bundle is only
@@ -492,11 +492,13 @@ export function planMigrate(
       rerunHashed = true;
       merge(changes, backfill.changes, "hash");
       notes.push(
-        ...backfill.skipped
-          .filter((s) => s.reason !== "its latest record has a hash already")
-          .map((s) => s),
+        ...backfill.skipped.filter(
+          (s) => s.reason !== "its latest record has a hash already",
+        ),
       );
     } else {
+      // The error says what lets it run (commit, fetch the history):
+      // then migrate adds the hash, so the remedy stays migrate.
       rerunSkipped = `no hash added: ${backfill.error}`;
     }
   }
@@ -516,7 +518,7 @@ export function planMigrate(
     const left = noted.get(i.path);
     // A hash step that did not run leaves nothing migrate can do now; the
     // remedy stays migrate, once what stopped it is fixed.
-    if (rerun && !options.reviewed && !rerunHashed && i.mechanical) {
+    if (rerun && !rerunHashed && i.mechanical) {
       const why = left?.reason ?? rerunSkipped ?? undefined;
       return {
         ...i,
@@ -527,7 +529,8 @@ export function planMigrate(
     }
     // The step that left it tells what to do (ADR-084): its remedy goes
     // in place of the entry check's, which would send it back to migrate.
-    return left === undefined
+    // validate's errors are fixed first, whatever the step said.
+    return left === undefined || i.reason === VALIDATE_ERRORS
       ? i
       : {
           ...i,

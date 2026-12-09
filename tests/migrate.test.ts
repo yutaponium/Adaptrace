@@ -1413,3 +1413,31 @@ test("a document the hash step leaves takes that step's remedy in the JSON (ADR-
     await rm(r.dir, { recursive: true, force: true });
   }
 });
+
+test("a document with validate's errors keeps its remedy, whatever a step's note says", async () => {
+  const r = await repo();
+  try {
+    await writeFile(join(r.bundle, "adaptrace.yml"), "format: 1\n");
+    await r.write("req/b.md", DOC(GENERATED));
+    r.commit();
+    // Not committed, with an error: the hash step leaves it with a note.
+    await r.write("req/a.md", DOC(`${GENERATED}depends_on: 3\n`));
+    const out = await cli([
+      "migrate",
+      "req/a.md",
+      "--bundle",
+      r.bundle,
+      "--by",
+      "human:x",
+      "--format",
+      "json",
+    ]);
+    const left = JSON.parse(out.out).remaining.find(
+      (i: { path: string }) => i.path === "req/a.md",
+    );
+    expect(left.reason).toBe("validate reports errors in it");
+    expect(left.remedy).toEqual({ kind: "hand", fix: "fix them first" });
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});

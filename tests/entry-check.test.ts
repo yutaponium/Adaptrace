@@ -290,3 +290,30 @@ test("link removes a dependency that closes a cycle: validate's errors are check
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("new shows its preview in a bundle without adaptrace.yml, and refuses to write there", async () => {
+  const dir = await copy("tests/fixtures/supersede");
+  try {
+    await rm(join(dir, "adaptrace.yml"));
+    const args = [
+      "new",
+      "tasks/x.md",
+      "--type",
+      "Task",
+      "--title",
+      "X",
+      "--by",
+      "human:sato",
+      "--bundle",
+      dir,
+    ];
+    capture();
+    expect(await run(args)).toBe(0);
+    mock.restore();
+    const err = capture();
+    expect(await run([...args, "--write"])).toBe(2);
+    expect(err()).toContain("the bundle has no adaptrace.yml");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
