@@ -397,8 +397,8 @@ export function planWholeReview(
   if (change === undefined) return { error: `${path}: nothing to record` };
   // A document the migration of dates left has no created, and no
   // command writes it after the migration: the review writes it, with the
-  // earliest record the document keeps (as the migration of dates never
-  // puts created after the content's date), the new one included.
+  // earliest record the document had or now has (as the migration of
+  // dates never puts created after the content's date).
   const text =
     fm.created === undefined
       ? withCreated(change.text, fm, stamp)
@@ -454,13 +454,18 @@ function withCreated(text: string, had: Frontmatter, stamp: Stamp): string {
   const now = doc.ok && doc.frontmatter !== null ? doc.frontmatter : {};
   const records: unknown[] = [had.generated, now.generated];
   for (const fm of [had, now]) {
-    if (Array.isArray(fm.verified)) records.push(...fm.verified);
+    if (fm.verified !== undefined) {
+      records.push(
+        ...(Array.isArray(fm.verified) ? fm.verified : [fm.verified]),
+      );
+    }
   }
   let earliest: { by: string; at: string } | null = null;
   for (const r of records) {
     if (r === null || typeof r !== "object") continue;
     const { by, at } = r as Record<string, unknown>;
-    if (typeof by !== "string" || by === "" || typeof at !== "string") continue;
+    if (typeof by !== "string" || by.trim() === "" || typeof at !== "string")
+      continue;
     if (Number.isNaN(timeOf(at))) continue;
     if (earliest === null || timeOf(at) < timeOf(earliest.at)) {
       earliest = { by, at };

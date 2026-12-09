@@ -1901,6 +1901,7 @@ test("migrate --no-git tells a document that breaks the rules only its own remed
     const out = await cli(["migrate", dir, "--no-git"]);
     const line = out.out.split("\n").find((l) => l.includes("r1.md")) ?? "";
     expect(line).toContain("where it is in git");
+    expect(line).toContain("--reviewed records a date; --by does not");
     expect(line).toContain("adaptrace migrate <document> --by");
     expect(out.out).not.toContain("adaptrace stamp");
   } finally {
@@ -2044,6 +2045,37 @@ test("migrate --reviewed --meaning-changed keeps the old generated's date in cre
     const text = await Bun.file(join(r.bundle, "req/a.md")).text();
     expect(text).toContain(
       "created: { by: human:sato, at: 2026-11-01T10:00:00+09:00 }",
+    );
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
+test("migrate --reviewed takes created from a verified mapping the document had", async () => {
+  const r = await repo();
+  try {
+    await writeFile(join(r.bundle, "adaptrace.yml"), "format: 1\n");
+    await r.write(
+      "req/a.md",
+      DOC(
+        "verified: { by: human:a, at: 2026-10-01T00:00:00+09:00 }\ntimestamp: 2026-11-02T00:00:00Z\n",
+      ),
+    );
+    r.commit();
+    const out = await cli([
+      "migrate",
+      "req/a.md",
+      "--bundle",
+      r.bundle,
+      "--reviewed",
+      "--by",
+      "human:x",
+      "--write",
+    ]);
+    expect(out.code).toBe(0);
+    const text = await Bun.file(join(r.bundle, "req/a.md")).text();
+    expect(text).toContain(
+      "created: { by: human:a, at: 2026-10-01T00:00:00+09:00 }",
     );
   } finally {
     await rm(r.dir, { recursive: true, force: true });
