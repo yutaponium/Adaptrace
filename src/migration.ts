@@ -279,6 +279,14 @@ export function planMigrate(
     );
   const readNow = (path: string) => changes.get(path)?.text ?? read(path);
   const named = options.named;
+  // --no-git is for the first migration of a bundle outside git: after
+  // it, no command looks at git (ADR-085).
+  if (options.noGit && (config === null || named !== undefined)) {
+    return {
+      error:
+        "--no-git is for the first migration of a bundle outside git; a migrated bundle does not look at git",
+    };
+  }
 
   if (named !== undefined) {
     // Before the first migration, every document is brought to the rules
@@ -378,9 +386,14 @@ export function planMigrate(
     // The data format is declared by the migration of the whole bundle
     // (ADR-082), not for named documents.
     config: named === undefined ? config : null,
-    // A document that follows the rules needs no note.
+    // A document that follows the rules needs no note, and one with
+    // validate's errors is fixed by hand first, whatever a step said.
     notes: notes.filter(
-      (n) => n.reason !== "its latest record has a hash already",
+      (n) =>
+        n.reason !== "its latest record has a hash already" &&
+        !remaining.some(
+          (i) => i.path === n.path && i.reason === VALIDATE_ERRORS,
+        ),
     ),
     remaining,
   };

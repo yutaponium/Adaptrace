@@ -79,14 +79,16 @@ export function planSet(
 ): SetChange | { error: string } {
   let unset = [...new Set(options.unset)];
   let set = options.set;
-  for (const key of [...Object.keys(set), ...unset]) {
-    const refused = refusedKey(key);
-    if (refused !== null) return { error: refused };
-  }
-  // The entry check (ADR-082): a document that follows the rules has a
-  // hash in every record, so a change made without one can be told.
+  // The entry check (ADR-082) first: a bundle not migrated yet is told to
+  // migrate before a key's own advice, which needs a migrated bundle. A
+  // document that follows the rules has a hash in every record, so a
+  // change made without one can be told.
   const refused = entryCheck(bundle, [path]);
   if (refused !== null) return { error: refused };
+  for (const key of [...Object.keys(set), ...unset]) {
+    const why = refusedKey(key);
+    if (why !== null) return { error: why };
+  }
   const both = unset.find((k) => Object.hasOwn(set, k));
   if (both !== undefined) {
     return { error: `'${both}' is given to both --set and --unset` };

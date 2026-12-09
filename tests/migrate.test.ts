@@ -1772,3 +1772,67 @@ test("migrate's text tells the fix by hand of a document its hash step left", as
     await rm(r.dir, { recursive: true, force: true });
   }
 });
+
+test("a document with validate's errors is told once, to fix them first, whatever the hash step said", async () => {
+  const r = await repo();
+  try {
+    await r.write("req/a.md", DOC(`${GENERATED}depends_on: 3\n`));
+    r.commit();
+    await r.write("req/a.md", DOC(`${GENERATED}depends_on: 3\n`, "changed"));
+    r.commit();
+    const out = await cli(["migrate", r.bundle]);
+    expect(out.out).not.toContain("Left as they are");
+    expect(out.out).toContain("req/a.md  validate reports errors in it");
+    expect(out.out).not.toContain("--reviewed");
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
+test("--no-git is refused on a migrated bundle, and with named documents", async () => {
+  const r = await repo();
+  try {
+    await writeFile(join(r.bundle, "adaptrace.yml"), "format: 1\n");
+    await r.write("req/a.md", DOC(GENERATED));
+    r.commit();
+    const whole = await cli(["migrate", r.bundle, "--no-git"]);
+    expect(whole.code).toBe(2);
+    expect(whole.out).toContain("--no-git is for the first migration");
+    const named = await cli([
+      "migrate",
+      "req/a.md",
+      "--bundle",
+      r.bundle,
+      "--by",
+      "human:x",
+      "--no-git",
+    ]);
+    expect(named.code).toBe(2);
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
+test("set --unset timestamp in a bundle not migrated yet is told to migrate first", async () => {
+  const r = await repo();
+  try {
+    await r.write("req/a.md", DOC("timestamp: 2026-01-01T00:00:00Z\n"));
+    r.commit();
+    const out = await cli([
+      "set",
+      "req/a.md",
+      "--unset",
+      "timestamp",
+      "--by",
+      "human:x",
+      "--bundle",
+      r.bundle,
+    ]);
+    expect(out.code).toBe(2);
+    const first = out.out.split("\n")[0] ?? "";
+    expect(first).toContain("run adaptrace migrate");
+    expect(first).not.toContain("--reviewed");
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
