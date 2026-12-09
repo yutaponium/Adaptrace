@@ -222,7 +222,7 @@ export function entryCheck(
     }
   }
   if (issues.length === 0) return null;
-  return `${issues.map((i) => `${i.path}: ${i.reason}`).join("; ")}; ${refusalAdvice}`;
+  return `${issues.map((i) => `${i.path}: ${i.reason}`).join("; ")}; ${adviceFor(issues)}`;
 }
 
 // How a document that does not follow the rules of the data format is
@@ -233,3 +233,11 @@ export const migrateAdvice =
 
 // What to do with a document the entry check refuses, whatever made it so.
 export const refusalAdvice = `fix validate's errors, or ${migrateAdvice}`;
+
+// The advice for these issues: a record a later version wrote is not
+// brought to the rules by migrate, but read by that version.
+export function adviceFor(issues: readonly FormIssue[]): string {
+  return issues.every((i) => i.reason.includes("a later version wrote"))
+    ? "update Adaptrace to the version that wrote it"
+    : refusalAdvice;
+}

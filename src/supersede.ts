@@ -390,7 +390,11 @@ export function planSupersede(
       bundle.concepts.get(oldPath)?.frontmatter.status === "deprecated"
         ? []
         : [oldPath];
-    const refused = entryCheck(bundle, [newPath, ...old, ...relinked]);
+    // validate's errors already there are left, as before: only a change
+    // that adds errors is refused, after the change.
+    const refused = entryCheck(bundle, [newPath, ...old, ...relinked], [], {
+      errors: false,
+    });
     if (refused !== null) return { error: refused };
   }
   const changes: SupersedeChange[] = [];
@@ -629,6 +633,11 @@ export function planSupersede(
     }
     // Checked above: a request written now would hide a change made
     // without a record, so one the hash shows is never written over.
+    if (parseDocument(before).ok === false) {
+      return {
+        error: `${doc.path}: its frontmatter cannot be read; fix it first`,
+      };
+    }
     if (!cleanByHash(before, doc.path)) {
       return {
         error: `${doc.path}: its content changed without a record; record it, then run supersede again`,

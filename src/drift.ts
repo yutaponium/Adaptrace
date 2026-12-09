@@ -1,8 +1,8 @@
 // Checks on dates that validate adds to the structural ones (ADR-029):
 // documents with no date, and content changed without a new date, told by
 // the hash in the latest record (ADR-064). A document without one is not
-// checked, and validate says so (v3.0.0). git is read only by stamp
-// migrate (src/migration.ts) and assess.
+// checked, and validate says so (v3.0.0). git is read only by migrate
+// (src/migration.ts) and assess.
 
 import { posix } from "node:path";
 import { type Bundle, type Concept, findLine } from "./bundle";
@@ -36,7 +36,9 @@ export function missingDateIssues(bundle: Bundle): Issue[] {
         file: c.path,
         line: 1,
         message:
-          "no readable 'generated.at' with the date of the content, so it cannot be compared (record it with 'adaptrace stamp'; a bundle dated by git before v3.0.0 is dated with 'adaptrace migrate')",
+          c.frontmatter.timestamp !== undefined
+            ? "no readable 'generated.at' with the date of the content, so it cannot be compared (only the legacy timestamp: write generated: { by, at } by hand; a bundle dated by git before v3.0.0 is dated with 'adaptrace migrate')"
+            : "no readable 'generated.at' with the date of the content, so it cannot be compared (record it with 'adaptrace stamp'; a bundle dated by git before v3.0.0 is dated with 'adaptrace migrate')",
       }))
   );
 }

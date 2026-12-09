@@ -84,7 +84,10 @@ export function planSet(
   }
   // The entry check (ADR-082): a document that follows the rules has a
   // hash in every record, so a change made without one can be told.
-  const refused = entryCheck(bundle, [path]);
+  // validate's errors are checked after the change (the CLI and MCP do
+  // not write one that leaves errors): set fixes a key in error, such as
+  // a missing type, which a hand edit must not (ADR-078).
+  const refused = entryCheck(bundle, [path], [], { errors: false });
   if (refused !== null) return { error: refused };
   const both = unset.find((k) => Object.hasOwn(set, k));
   if (both !== undefined) {
@@ -313,6 +316,10 @@ export function planSet(
   // generated would record a content changed earlier without a record as
   // part of this change.
   if (changed) {
+    // A new generated over validate's errors would record them as part of
+    // the content: they are fixed first (as before ADR-082).
+    const refused = entryCheck(bundle, [path]);
+    if (refused !== null) return { error: refused };
     // After the entry check, only a document never recorded has no hash
     // to tell a change made without a record by.
     const sides = concept === undefined ? null : hashDrift(concept);

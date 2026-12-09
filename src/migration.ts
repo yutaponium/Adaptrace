@@ -306,6 +306,8 @@ export function planMigrate(
   // Whether the hash step ran on a rerun: outside git or in a shallow
   // clone, it does not, and the bundle is only listed.
   let rerunHashed = false;
+  // Why it did not run, told beside each document it would have hashed.
+  let rerunSkipped: string | null = null;
 
   if (options.reviewed) {
     if (named === undefined || named.length === 0) {
@@ -478,6 +480,8 @@ export function planMigrate(
           .filter((s) => s.reason !== "its latest record has a hash already")
           .map((s) => ({ path: s.path, reason: asMigrate(s.reason) })),
       );
+    } else {
+      rerunSkipped = `no hash added: ${backfill.error}`;
     }
   }
   const after = current();
@@ -496,9 +500,10 @@ export function planMigrate(
     const note = noted.get(i.path);
     // A hash step that did not run leaves nothing migrate can do now.
     if (rerun && !rerunHashed && i.mechanical) {
+      const why = note ?? rerunSkipped ?? undefined;
       return {
         ...i,
-        ...(note === undefined ? {} : { note }),
+        ...(why === undefined ? {} : { note: why }),
         mechanical: false,
       };
     }

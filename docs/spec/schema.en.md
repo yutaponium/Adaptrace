@@ -357,7 +357,8 @@ Every command that writes first runs the entry check ([ADR-082](../../.adaptrace
   - A document with no record follows the rules. It is recorded with `stamp`
   - A document whose content changed after its record, and one with review requests, follow the rules too. Each command decides how to deal with that state
 - The documents checked are those the command writes
-  - `link` checks `validate`'s errors after the change, so that removing a dependency can clear an error such as a cycle ("Changing dependencies" below)
+  - `link`, `set` and `supersede` check `validate`'s errors after the change and refuse a change that adds errors, so that an error can be cleared: `link` removes a dependency in a cycle, and `set` writes a missing `type` ("Changing dependencies" below). `set` still refuses a document with errors for a change that writes `generated` (`title` or `sources`)
+  - When the only reason is a hash of a method a later version wrote, it advises updating Adaptrace instead of `migrate`
   - `supersede` checks the new document, the old one, and every document it relinks (not `status: deprecated`)
   - `new`, `extract --write`, `meeting --write` and the MCP `propose_document` check the content to be written, records given with `--set` included
   - `sync --write` checks the bundle's `adaptrace.yml`, then leaves out only the tasks that do not follow the rules, with the reason. It syncs the others
