@@ -423,13 +423,11 @@ export function planMigrate(
     // The data format is declared by the migration of the whole bundle
     // (ADR-082), not for named documents.
     config: named === undefined ? config : null,
-    // A document that follows the rules needs no note, and one with
-    // validate's errors is fixed by hand first, whatever a step said.
+    // A note of a document named that has a hash already is told (the
+    // person asked about it); one with validate's errors is fixed by hand
+    // first, whatever a step said.
     notes: notes.filter(
       (n) =>
-        // Told for a document named, which the person asked about.
-        (named !== undefined ||
-          n.reason !== "its latest record has a hash already") &&
         !(
           n.reason === NO_CONTENT_DATE &&
           remaining.some((i) => i.path === n.path)

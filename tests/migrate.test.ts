@@ -2119,7 +2119,10 @@ test("migrate <document> --by tells a named document that has a hash already", a
       "--by",
       "human:x",
     ]);
+    expect(out.code).toBe(0);
     expect(out.out).toContain("has a hash already");
+    const whole = await cli(["migrate", r.bundle]);
+    expect(whole.out).not.toContain("has a hash already");
   } finally {
     await rm(r.dir, { recursive: true, force: true });
   }
