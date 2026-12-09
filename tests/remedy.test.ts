@@ -70,7 +70,6 @@ async function follow(dir: string, commit: () => void): Promise<string[]> {
     }
     kinds.push(issue.remedy.kind);
     const advice = adviceOf(issue);
-    const file = join(dir, "req/a.md");
     quiet();
     switch (issue.remedy.kind) {
       case "migrate":

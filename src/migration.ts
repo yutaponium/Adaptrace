@@ -311,11 +311,14 @@ export function planMigrate(
       const concept = before.concepts.get(path);
       // A document with no content date follows the rules, but outside git
       // nothing else dates it before adaptrace.yml lets stamp run: the
-      // review records it with generated (ADR-084).
+      // review records it with generated (ADR-084). A legacy timestamp
+      // behind a later record follows them too, and no other command
+      // removes it.
       if (
         issue === undefined &&
         concept !== undefined &&
-        hasContentDate(concept)
+        hasContentDate(concept) &&
+        concept.frontmatter.timestamp === undefined
       ) {
         return {
           error: `${path} follows the rules already; record a review with adaptrace review`,

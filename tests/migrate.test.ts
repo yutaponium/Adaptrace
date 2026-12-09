@@ -1616,3 +1616,48 @@ test("migrate --reviewed records sources changed by hand with generated", async 
     await rm(r.dir, { recursive: true, force: true });
   }
 });
+
+test("migrate --reviewed removes a legacy timestamp behind a later record, which set points to", async () => {
+  const r = await repo();
+  try {
+    await r.write("req/a.md", DOC(GENERATED));
+    r.commit();
+    await stamp(r.bundle, "req/a.md", "human:y");
+    const a = await r.read("req/a.md");
+    await r.write(
+      "req/a.md",
+      a.replace("---\n\n", "timestamp: 2020-01-01T00:00:00Z\n---\n\n"),
+    );
+    r.commit();
+    await writeFile(join(r.bundle, "adaptrace.yml"), "format: 1\n");
+    const set = await cli([
+      "set",
+      "req/a.md",
+      "--unset",
+      "timestamp",
+      "--by",
+      "human:z",
+      "--bundle",
+      r.bundle,
+    ]);
+    expect(set.code).toBe(2);
+    expect(set.out).toContain("adaptrace migrate <document> --reviewed");
+    const out = await cli([
+      "migrate",
+      "req/a.md",
+      "--bundle",
+      r.bundle,
+      "--reviewed",
+      "--by",
+      "human:z",
+      "--write",
+    ]);
+    expect(out.code).toBe(0);
+    const after = await r.read("req/a.md");
+    expect(after).not.toContain("timestamp:");
+    expect(after).toContain("generated: { by: human:y");
+    expect(after).toMatch(/\nverified:[\s\S]*by: human:z/);
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
