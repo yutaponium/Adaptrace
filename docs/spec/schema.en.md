@@ -315,7 +315,7 @@ Brings a bundle to the data format of this version ([ADR-082](../../.adaptrace/d
 - When a directory above has a mark, the directory given is inside a bundle: a usage error (exit code 2). When a directory below has a mark, the directory given holds another bundle: a usage error too, whether the directory given has a mark or not. This holds with or without `--write`, and for a positional and for `--bundle`. This keeps `adaptrace.yml` out of it
 - Above, the walk stops at the top of the git repository; outside git, up to the filesystem root. Paths are compared after resolving symbolic links. A directory inside an older bundle with neither mark is not told
 - By default it only shows the diff. With `--write`, it writes the documents and `adaptrace.yml`. `--by` is the `by` of `modified`, `adaptrace/<version>` by default. It is required with documents
-- `--format json` returns `documents` (per document: `path`, the steps done in `steps`, and `written`), `config`, `notes` (documents left as they are, with the reason) and `remaining` (documents that do not follow the rules: `path`, `reason` and `mechanical`, and for one a step left, why in `note`)
+- `--format json` returns `documents` (per document: `path`, the steps done in `steps`, and `written`), `config`, `notes` (documents left as they are, with the reason) and `remaining` (documents that do not follow the rules: `path`, `reason`, `mechanical` and `remedy`, the remedy of ADR-084 whose `kind` is `migrate`, `reviewed`, `hand` or `update`, with the fix by hand in `fix` for `hand`, and for one a step left, why in `note`)
 
 #### Writing dates
 

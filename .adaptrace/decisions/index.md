@@ -83,4 +83,4 @@
 * [ADR-081](adr-081-supersede-record-time.md) - `supersede` も、`modified` より前の日時を書かない
 * [ADR-082](adr-082-entry-check.md) - 書き込みの入口で文書の形式を1回だけ検査し、規則はバンドルのデータ形式の版で選ぶ
 * [ADR-083](adr-083-bundle-root.md) - `adaptrace.yml` があるディレクトリを、バンドルのルートとする
-* [ADR-084](adr-084-remedies.md) - 規則に合わない文書の対処は理由ごとに1か所で決め、直すコマンドは `migrate` だけとする
+* [ADR-084](adr-084-remedies.md) - 規則に合わない文書の対処は理由ごとに1か所で決め、修正するコマンドは `migrate` だけとする

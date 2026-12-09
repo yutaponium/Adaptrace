@@ -320,7 +320,7 @@ generated: { by: human:alice, at: 2026-12-01T10:00:00+09:00, sha256: { frontmatt
 - 上の階層に印があるとき、指定したディレクトリはバンドルの中のディレクトリなので、使い方の誤り（終了コード2）にします。下の階層に印があるときも、別のバンドルを含むディレクトリなので、使い方の誤りにします。指定したディレクトリに印があっても同じです。`--write` の有無にかかわらず、位置引数でも `--bundle` でも同じです。そのディレクトリに `adaptrace.yml` を作らないためです
 - 上の階層は、gitのリポジトリの中ではリポジトリのルートまで、gitの外ではファイルシステムのルートまで確認します。パスはシンボリックリンクを解決してから比べます。どちらの印もない古いバンドルの中のディレクトリを指定した場合は、検出できません
 - 既定では差分を示すだけです。`--write` を付けると、文書と `adaptrace.yml` を書き込みます。`--by` は `modified` の `by` で、既定は `adaptrace/<バージョン>` です。文書を指定するときは必須です
-- `--format json` は、`documents`（文書ごとの `path`、行った処理の `steps`、`written`）、`config`、`notes`（処理しなかった文書と理由）、`remaining` を返します。`remaining` は規則に合わない文書の一覧で、`path`、`reason`、`mechanical` を持ちます。処理が残した文書には、その理由を `note` に書きます
+- `--format json` は、`documents`（文書ごとの `path`、行った処理の `steps`、`written`）、`config`、`notes`（処理しなかった文書と理由）、`remaining` を返します。`remaining` は規則に合わない文書の一覧で、`path`、`reason`、`mechanical`、`remedy` を持ちます。`remedy` は対処の種類です（ADR-084）。`kind` は `migrate`、`reviewed`、`hand`、`update` のどれかで、`hand` では手で修正する内容を `fix` に書きます。処理が残した文書には、その理由を `note` に書きます
 
 #### 日時の書き方
 
@@ -375,7 +375,7 @@ bring it to the rules with adaptrace migrate (adaptrace migrate <document> --by 
 ```
 
   - ハッシュのない見直しの依頼：見直してから `migrate <文書> --reviewed --by <actor>` で記録するよう示します
-  - 旧形式の `timestamp`、`by` か `at` のない記録、読めない依頼、リストでない `review_requested`、正しくない `sha256`：`migrate` では直せないので、手で修正するよう示します。正しくない `sha256` は、削除してから `migrate <文書> --by` で追加します
+  - 旧形式の `timestamp`、`by` か `at` のない記録、読めない依頼、リストでない `review_requested`、正しくない `sha256`：`migrate` では修正できないので、手で修正するよう示します。正しくない `sha256` は、削除してから `migrate <文書> --by` で追加します
   - 後のバージョンが書いた方式のハッシュ：Adaptraceの更新を示します
 
 - v2.xまでは、ハッシュのない記録や依頼、古い `timestamp` について、各コマンドが個別に判定し、案内していました。v3.0.0で、この検査に置き換えました

@@ -213,6 +213,14 @@ export function planSupersede(
       error: `supersedes in ${newPath} is not a path or a list of paths; fix it first`,
     };
   }
+  // The generated written on the new document takes its content now: a
+  // hand edit after a hashed request (an earlier supersede relinked it)
+  // would be recorded as this supersede's.
+  if (requestDrift(newDoc)) {
+    return {
+      error: `${newPath}: its content changed after its review request, with no record; record it with adaptrace stamp, then run supersede again`,
+    };
+  }
   // Not back in time: the moved documents must end up older than it.
   // Read as stale reads it: a full datetime with an offset, or none.
   const dated = contentDate(newDoc);

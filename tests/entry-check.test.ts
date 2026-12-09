@@ -183,6 +183,48 @@ test("supersede refuses a document never recorded whose content changed after it
   }
 });
 
+test("supersede refuses a new document never recorded whose content changed after its request", async () => {
+  const dir = await copy("tests/fixtures/supersede");
+  try {
+    const sender = join(dir, "tasks/sender.md");
+    await writeFile(
+      sender,
+      (await readFile(sender, "utf8")).replace(/^generated: .*\n/m, ""),
+    );
+    capture();
+    expect(
+      await run([
+        "supersede",
+        "decisions/mail.md",
+        "decisions/sns.md",
+        "--bundle",
+        dir,
+        "--write",
+      ]),
+    ).toBe(0);
+    // Changed by hand after the hashed request: supersede would record
+    // that edit in the generated it writes on the new document.
+    await writeFile(sender, `${await readFile(sender, "utf8")}\nBy hand.\n`);
+    mock.restore();
+    const err = capture();
+    expect(
+      await run([
+        "supersede",
+        "tasks/old.md",
+        "tasks/sender.md",
+        "--bundle",
+        dir,
+        "--write",
+      ]),
+    ).toBe(2);
+    expect(err()).toContain(
+      "tasks/sender.md: its content changed after its review request, with no record",
+    );
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test("migrate on a bundle made by init adds the hash to a document written by hand and committed", async () => {
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-entry-"));
   const git = (...args: string[]) =>

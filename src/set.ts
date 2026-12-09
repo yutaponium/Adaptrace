@@ -42,7 +42,7 @@ const RECORD_KEYS: Record<string, string> = {
   verified: "use adaptrace stamp --verified or adaptrace review",
   modified: "it is written with every change",
   timestamp:
-    "adaptrace stamp removes it when the document has a generated; otherwise write generated: { by, at } by hand in its place (the legacy timestamp is no record of this version)",
+    "adaptrace stamp removes it when a generated is the latest record; otherwise write generated: { by, at } by hand in its place (the legacy timestamp is no record of this version)",
   review_requested: "use adaptrace settle or adaptrace review",
   resource_sha256:
     "the hash of the file at its last review; use adaptrace review --files",

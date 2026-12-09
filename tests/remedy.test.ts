@@ -208,3 +208,37 @@ test("a hash a later version wrote is told to update Adaptrace", async () => {
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("the remedies for a hashed record beside one without a hash at the same time bring it to the rules", async () => {
+  const { dir, commit } = await bundleWith(doc(""));
+  try {
+    quiet();
+    expect(
+      await run([
+        "stamp",
+        "req/a.md",
+        "--bundle",
+        dir,
+        "--by",
+        "human:sato",
+        "--write",
+      ]),
+    ).toBe(0);
+    mock.restore();
+    const file = join(dir, "req/a.md");
+    const text = await readFile(file, "utf8");
+    const at = /^generated: \{ by: [^,]+, at: ([^,]+),/m.exec(text)?.[1];
+    expect(at).toBeDefined();
+    await writeFile(
+      file,
+      text.replace(
+        /^generated: .*$/m,
+        (g) => `${g}\nverified: { by: human:sato, at: ${at} }`,
+      ),
+    );
+    commit();
+    expect(await follow(dir, commit)).toEqual(["reviewed"]);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

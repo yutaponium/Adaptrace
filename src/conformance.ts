@@ -150,7 +150,10 @@ function recordIssue(concept: Concept): FormIssue | null {
         // As migrate's hash step picks its documents: every latest record a
         // mapping without a hash.
         mechanical: backfillable(fm),
-        remedy: { kind: "migrate" },
+        // migrate's hash step adds the hash only where every latest
+        // record lacks one: beside a hashed record at the same time, the
+        // review records the content anew.
+        remedy: backfillable(fm) ? { kind: "migrate" } : { kind: "reviewed" },
       };
     }
     if (r.kind === "invalid") {
@@ -257,7 +260,17 @@ export function entryCheck(
     for (const p of proposed) {
       const concept = checked.concepts.get(p.path);
       const issue = concept === undefined ? null : recordIssue(concept);
-      if (issue !== null) issues.push(issue);
+      // Not in the bundle yet: migrate cannot act on it, and the records
+      // given with it are what to change.
+      if (issue !== null) {
+        issues.push({
+          ...issue,
+          remedy: {
+            kind: "hand",
+            fix: "change the records given for it (a new document needs none: adaptrace stamp records it once written)",
+          },
+        });
+      }
     }
   }
   if (issues.length === 0) return null;
