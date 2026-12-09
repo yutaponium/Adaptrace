@@ -1870,9 +1870,9 @@ test("a dry run of the first migration says its advice holds once --write migrat
     await r.write("req/a.md", DOC("timestamp: 2026-01-01T00:00:00Z\n"));
     r.commit();
     const out = await cli(["migrate", r.bundle]);
-    expect(out.out).toContain("(once --write migrates the bundle)");
+    expect(out.out).toContain("(once the bundle is migrated)");
     const written = await cli(["migrate", r.bundle, "--write"]);
-    expect(written.out).not.toContain("(once --write migrates the bundle)");
+    expect(written.out).not.toContain("(once the bundle is migrated)");
   } finally {
     await rm(r.dir, { recursive: true, force: true });
   }
@@ -1899,7 +1899,9 @@ test("migrate --no-git tells a document that breaks the rules only its own remed
       DOC("verified:\n  - { by: human:a, at: 2026-01-01T00:00:00Z }\n"),
     );
     const out = await cli(["migrate", dir, "--no-git"]);
-    expect(out.out).toContain("r1.md");
+    const line = out.out.split("\n").find((l) => l.includes("r1.md")) ?? "";
+    expect(line).toContain("where it is in git");
+    expect(line).toContain("adaptrace migrate <document> --by");
     expect(out.out).not.toContain("adaptrace stamp");
   } finally {
     await rm(dir, { recursive: true, force: true });
@@ -1919,6 +1921,24 @@ test("validate on a bundle not migrated yet keeps update Adaptrace for a later v
     const line =
       out.out.split("\n").find((l) => l.includes("missing-generated")) ?? "";
     expect(line).toContain("update Adaptrace");
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
+test("validate tells update Adaptrace for a later version's hash in every warning before the migration", async () => {
+  const r = await repo();
+  try {
+    await r.write(
+      "req/a.md",
+      DOC(
+        'verified:\n  - { by: human:a, at: 2026-01-01T00:00:00Z, sha256: { frontmatter: "v9:00", body: "v9:00" } }\n',
+      ),
+    );
+    const out = await cli(["validate", r.bundle]);
+    const lines = out.out.split("\n").filter((l) => l.includes("req/a.md"));
+    expect(lines.length).toBeGreaterThan(0);
+    for (const l of lines) expect(l).not.toContain("on the whole bundle");
   } finally {
     await rm(r.dir, { recursive: true, force: true });
   }

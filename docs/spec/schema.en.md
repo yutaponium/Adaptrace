@@ -308,7 +308,7 @@ Brings a bundle to the data format of this version ([ADR-082](../../.adaptrace/d
   - `review_requested` is not a list, or has an entry that cannot be read or has no hash
   - `validate` reports errors. A document whose only error is a dependency whose document is gone is not listed, because `link` can remove it
 - A document without a record follows the rules. A new document is recorded with `stamp`
-- A first migration without `--write` says in its headings that the advice listed is for after the migration
+- When a first migration does not write `adaptrace.yml` (without `--write`, or when writing fails), its headings say that the advice listed is for after the migration
 - In a bundle not migrated yet, naming documents is a usage error: run `migrate` on the whole bundle first, so the dates and hashes from git come before a person's records
 - In a migrated bundle (its `adaptrace.yml` has this version's format), `migrate` on the whole bundle writes nothing. It only lists the documents that do not follow the rules, each with the advice of its remedy (ADR-084). A new document is recorded with `stamp`
 - `adaptrace migrate <document>... --by <actor>` adds the hash on the person's word, in a migrated bundle ("Adding hashes" below). Git is not asked. It writes no dates

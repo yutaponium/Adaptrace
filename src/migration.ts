@@ -264,8 +264,9 @@ function gitReady(bundle: Bundle): { inGit: boolean } | { error: string } {
 
 // The note of migrate --no-git on a document that follows the rules but
 // has no date of its content, which git may have given (ADR-085).
-const NO_CONTENT_DATE =
-  "no date of its content (generated), which git could have given: if git dated it, migrate the bundle where it is in git, not this copy; otherwise record it with adaptrace stamp <document> --by <you>";
+const GIT_COULD_DATE =
+  "no date of its content (generated), which git could have given: if git dated it, migrate the bundle where it is in git, not this copy";
+const NO_CONTENT_DATE = `${GIT_COULD_DATE}; otherwise record it with adaptrace stamp <document> --by <you>`;
 
 export function planMigrate(
   bundle: Bundle,
@@ -393,11 +394,12 @@ export function planMigrate(
     { migrated: true },
   ).map((i) => {
     const left = noted.get(i.path);
-    // The note on a document without a content date is for one that
-    // follows the rules: one that does not is told its own remedy.
-    return left === undefined ||
-      i.reason === VALIDATE_ERRORS ||
-      left.reason === NO_CONTENT_DATE
+    // A document without a content date that does not follow the rules
+    // is told that git could date it, beside its own remedy (not stamp).
+    if (left?.reason === NO_CONTENT_DATE && i.reason !== VALIDATE_ERRORS) {
+      return { ...i, note: GIT_COULD_DATE };
+    }
+    return left === undefined || i.reason === VALIDATE_ERRORS
       ? i
       : {
           ...i,

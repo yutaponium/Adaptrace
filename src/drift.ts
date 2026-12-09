@@ -201,7 +201,7 @@ export function driftIssues(
       code: "stale-generated",
       file: concept.path,
       line: 1,
-      message: `the content (${sides.map((s) => (s === "frontmatter" ? "frontmatter: title, dependency keys or sources" : s)).join("; ")}) changed after the last record (its sha256) without a new generated or verified: ${bundleAdvice(bundle) ?? recordAdvice(sides.includes("frontmatter"), sides.includes("body"))}; with MCP, ${sides.includes("frontmatter") ? "propose_stamp" : "propose_review (meaningChanged when the meaning changed) or propose_stamp"}; a generated or verified written by hand keeps the old sha256`,
+      message: `the content (${sides.map((s) => (s === "frontmatter" ? "frontmatter: title, dependency keys or sources" : s)).join("; ")}) changed after the last record (its sha256) without a new generated or verified: ${bundleAdvice(bundle, concept) ?? recordAdvice(sides.includes("frontmatter"), sides.includes("body"))}; with MCP, ${sides.includes("frontmatter") ? "propose_stamp" : "propose_review (meaningChanged when the meaning changed) or propose_stamp"}; a generated or verified written by hand keeps the old sha256`,
     });
   }
   return issues;
@@ -212,7 +212,7 @@ export function driftIssues(
 // adaptrace.yml tells (a newer format, one that cannot be read). Read once
 // per bundle: validate runs often.
 const bundleAdvices = new WeakMap<Bundle, { advice: string | null }>();
-function bundleAdvice(bundle: Bundle): string | null {
+function bundleAdvice(bundle: Bundle, concept: Concept): string | null {
   let cached = bundleAdvices.get(bundle);
   if (cached === undefined) {
     cached = {
@@ -222,7 +222,11 @@ function bundleAdvice(bundle: Bundle): string | null {
     };
     bundleAdvices.set(bundle, cached);
   }
-  return cached.advice;
+  // Before the migration, a later version's hash is still told to update
+  // Adaptrace, as the entry check tells it: migrating does not help.
+  return cached.advice === wholeMigrateAdvice
+    ? (formAdviceOf(concept, true) ?? wholeMigrateAdvice)
+    : cached.advice;
 }
 
 // The checks on dates, for validate.
@@ -307,7 +311,9 @@ export function staleGenerated(
 // What brings a document the hash cannot check to the rules (ADR-084),
 // as the entry check tells it.
 function uncheckedAdvice(bundle: Bundle, concept: Concept): string {
-  return bundleAdvice(bundle) ?? formAdviceOf(concept) ?? migrateAdvice;
+  return (
+    bundleAdvice(bundle, concept) ?? formAdviceOf(concept) ?? migrateAdvice
+  );
 }
 
 // Documents the hash cannot check (ADR-064, v3.0.0): a record, but no
