@@ -380,3 +380,78 @@ test("supersede compares every request of the latest time, not only the first", 
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("supersede refuses a content taken back by hand to an earlier request of the same time", async () => {
+  const dir = await copy("tests/fixtures/supersede");
+  try {
+    const sender = join(dir, "tasks/sender.md");
+    await writeFile(
+      sender,
+      (await readFile(sender, "utf8")).replace(/^generated: .*\n/m, ""),
+    );
+    capture();
+    expect(
+      await run([
+        "supersede",
+        "decisions/mail.md",
+        "decisions/sns.md",
+        "--bundle",
+        dir,
+        "--write",
+      ]),
+    ).toBe(0);
+    // A later request of the same time, with another hash, listed last:
+    // the content matches only the earlier one.
+    const text = await readFile(sender, "utf8");
+    const entry = text.match(/^ {2}- \{ by: [^\n]*sha256[^\n]*\}\n/m)?.[0];
+    expect(entry).toBeDefined();
+    const other = (entry ?? "").replace(
+      /v1:[0-9a-f]{64}/g,
+      `v1:${"0".repeat(64)}`,
+    );
+    await writeFile(sender, text.replace(entry ?? "", `${entry}${other}`));
+    mock.restore();
+    const err = capture();
+    expect(
+      await run([
+        "supersede",
+        "tasks/old.md",
+        "tasks/sender.md",
+        "--bundle",
+        dir,
+      ]),
+    ).toBe(2);
+    expect(err()).toContain("its content changed after its review request");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("supersede tells the entry check's remedy for a request without a hash, not stamp", async () => {
+  const dir = await copy("tests/fixtures/supersede");
+  try {
+    await writeFile(join(dir, "adaptrace.yml"), "format: 1\n");
+    const sender = join(dir, "tasks/sender.md");
+    await writeFile(
+      sender,
+      (await readFile(sender, "utf8")).replace(
+        /^generated: .*\n/m,
+        "review_requested:\n  - { by: human:a, at: 2026-01-01T00:00:00Z }\n",
+      ),
+    );
+    const err = capture();
+    expect(
+      await run([
+        "supersede",
+        "tasks/old.md",
+        "tasks/sender.md",
+        "--bundle",
+        dir,
+      ]),
+    ).toBe(2);
+    expect(err()).toContain("--reviewed");
+    expect(err()).not.toContain("record it with adaptrace stamp");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

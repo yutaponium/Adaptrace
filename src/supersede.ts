@@ -33,14 +33,14 @@ function requestDrift(doc: Concept): boolean {
   if (times.some(Number.isNaN) || hashes.some((h) => h.kind !== "hash")) {
     return true;
   }
-  // The latest requests (all of the same latest time, as supersede may
-  // write two in one second): the content when they were written. An
-  // earlier one matching would take a change back by hand as no change.
+  // The latest request: the content when it was written. Of requests of
+  // the same latest time (supersede may write two in one second), the last
+  // in the list, as requests are appended. An earlier one matching would
+  // take a change back by hand as no change.
   const latest = Math.max(...times);
-  const now = conceptHash(doc);
-  return !hashes.some(
-    (h, i) => times[i] === latest && h.kind === "hash" && sameHash(h.hash, now),
-  );
+  const last = times.lastIndexOf(latest);
+  const hash = hashes[last];
+  return !(hash?.kind === "hash" && sameHash(hash.hash, conceptHash(doc)));
 }
 
 // Whether nobody changed the content of a document (its text at `path`)
