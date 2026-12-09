@@ -24,16 +24,23 @@ import { CLOCK_AHEAD_MS, isoSeconds, recordTime } from "./stamps";
 function requestDrift(doc: Concept): boolean {
   if (latestRecords(doc.frontmatter).length > 0) return false;
   const requests = doc.frontmatter.review_requested;
-  // The latest request: the content when it was written. An earlier one
-  // matching would take a change back by hand as no change.
-  let latest: unknown;
-  for (const e of Array.isArray(requests) ? requests : []) {
-    if (latest === undefined || recordTime(e) > recordTime(latest)) latest = e;
+  const entries = Array.isArray(requests) ? requests : [];
+  if (entries.length === 0) return false;
+  // An entry without a readable time or a hash cannot tell: the entry
+  // check refuses it, and the caller asks it before telling the drift.
+  const times = entries.map((e) => recordTime(e));
+  const hashes = entries.map((e) => recordHash(e));
+  if (times.some(Number.isNaN) || hashes.some((h) => h.kind !== "hash")) {
+    return true;
   }
-  if (latest === undefined) return false;
-  const hash = recordHash(latest);
-  if (hash.kind !== "hash") return false;
-  return !sameHash(hash.hash, conceptHash(doc));
+  // The latest requests (all of the same latest time, as supersede may
+  // write two in one second): the content when they were written. An
+  // earlier one matching would take a change back by hand as no change.
+  const latest = Math.max(...times);
+  const now = conceptHash(doc);
+  return !hashes.some(
+    (h, i) => times[i] === latest && h.kind === "hash" && sameHash(h.hash, now),
+  );
 }
 
 // Whether nobody changed the content of a document (its text at `path`)
