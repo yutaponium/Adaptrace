@@ -120,6 +120,9 @@ export function planReview(
     files?: boolean;
     ack?: string[];
     given?: boolean;
+    // migrate --reviewed (ADR-082): the person reviewed the whole document,
+    // so a content without a hash this version reads is recorded too.
+    whole?: boolean;
   } = {},
 ): ReviewChange | { error: string } {
   return planReviewed(bundle, path, because, read, stamp, {
@@ -140,6 +143,7 @@ function planReviewed(
     files?: boolean;
     ack?: string[];
     given?: boolean;
+    whole?: boolean;
   },
 ): ReviewChange | { error: string } {
   const settle = options.command === "settle";
@@ -248,7 +252,9 @@ function planReviewed(
   // Without a hash on the newest record or request, what changed cannot
   // be told: the content is recorded first,
   // with stamp --backfill where git shows it did not change, or stamp.
-  if (moved === null && recorded) {
+  // A review of the whole document (migrate --reviewed) needs no hash to
+  // tell what changed: the person reviewed all of it.
+  if (moved === null && recorded && !options.whole) {
     // stamp --backfill adds a hash only to latest records without one (not
     // a legacy timestamp, nor one of an unknown method), and skips a
     // document with a request without a hash: otherwise stamp records it.
@@ -362,7 +368,7 @@ function planReviewed(
 // An older one is not compared: what came after it may have changed them,
 // and going back to it by hand is a change too. null when the newest has
 // no hash this version reads.
-export function frontmatterMoved(doc: Concept): boolean | null {
+function frontmatterMoved(doc: Concept): boolean | null {
   const fm = doc.frontmatter;
   // A legacy timestamp is a datetime string: dated, without a hash.
   const time = recordTime;

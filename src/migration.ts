@@ -18,20 +18,13 @@ import {
   readConfig,
 } from "./config";
 import { type FormIssue, formIssues } from "./conformance";
-import {
-  backfillable,
-  latestRecords,
-  unhashedRequest,
-  wellFormedRecord,
-} from "./drift";
+import { backfillable, latestRecords, unhashedRequest } from "./drift";
 import { comments, parseDocument, safeEdit } from "./frontmatter";
-import { dependencyTarget } from "./graph";
 import { recordHash, textHashedStamp } from "./hash";
-import { git, hasContentDate, reviewRequests } from "./history";
+import { git, hasContentDate } from "./history";
 import { migrateDates } from "./migrate";
-import { frontmatterMoved } from "./review";
+import { planReview } from "./review";
 import { DATETIME } from "./schema";
-import { hiddenError, planStamp } from "./stamp";
 import { type Stamp, withModified } from "./stamps";
 
 export type MigrateStep = "dates" | "hash" | "reviewed";
@@ -224,14 +217,21 @@ export function planMigrate(
   const readNow = (path: string) => changes.get(path)?.text ?? read(path);
   const named = options.named;
   let hashStepFailed = false;
+  // Once the bundle follows this format, migrate on the whole bundle only
+  // lists what does not follow the rules: a document without a record is
+  // a new one a person records with stamp, and git dates no content for
+  // them (the first migration took the dates a bundle dated by git had).
+  const rerun = named === undefined && config === null;
 
   if (options.reviewed) {
     if (named === undefined || named.length === 0) {
       return { error: "--reviewed needs the documents you reviewed" };
     }
-    const issues = new Map(formIssues(bundle, named).map((i) => [i.path, i]));
     for (const path of [...new Set(named)]) {
-      const issue = issues.get(path);
+      // The documents planned before this one are part of the bundle it
+      // is checked against: a dependency's new record is seen.
+      const before = current();
+      const [issue] = formIssues(before, [path]);
       if (issue === undefined) {
         return {
           error: `${path} follows the rules already; record a review with adaptrace review`,
@@ -242,156 +242,46 @@ export function planMigrate(
           error: `${path}: ${issue.reason}; update Adaptrace instead of recording over it`,
         };
       }
-      if (issue.reason === "validate reports errors in it") {
-        return { error: `validate reports errors in ${path}; fix them first` };
-      }
-      // A record a review cannot fix: the legacy timestamp would stay the
-      // date of its content, and a record without by or a readable at
-      // stays one.
-      const fmNow = parsedFrontmatter(read(path));
-      if (undated(fmNow)) {
-        return {
-          error: `${path}: its generated has no at; run adaptrace migrate on the whole bundle first, which takes it from git`,
-        };
-      }
-      // Read from the frontmatter, not the first issue: a request issue
-      // comes before the record's.
-      const latestNow = latestRecords(fmNow);
-      if (latestNow.some((e) => typeof e === "string")) {
+      // The legacy timestamp would stay the date of the content under the
+      // verified a review writes: the record is written by hand first.
+      if (
+        latestRecords(parsedFrontmatter(readNow(path))).some(
+          (e) => typeof e === "string",
+        )
+      ) {
         return {
           error: `${path}: its latest record is the legacy timestamp; write generated: { by, at } by hand first, then run migrate again`,
         };
       }
-      // A record without by or a readable at, before the check below:
-      // latestRecords leaves it out, so it would look never recorded.
-      const v = fmNow.verified;
-      const records = [
-        ...(fmNow.generated === undefined ? [] : [fmNow.generated]),
-        ...(Array.isArray(v) ? v : v === undefined ? [] : [v]),
-      ];
-      if (records.some((e) => !wellFormedRecord(e))) {
-        return {
-          error: `${path}: a record has no by, or no at with a time and a UTC offset; write the record as { by, at } by hand first, then run migrate again`,
-        };
-      }
-      // Never recorded: a review of no recorded content would date it, as
-      // review refuses.
-      if (latestNow.length === 0 && !options.meaningChanged) {
-        return {
-          error: `${path} has no record of its content (generated); give --meaning-changed to record it with generated`,
-        };
-      }
-      // A review_requested that is no list nor mapping is fixed by hand:
-      // removing it would drop a request nobody can read.
-      const rawRequests = fmNow.review_requested;
-      if (
-        rawRequests !== undefined &&
-        rawRequests !== null &&
-        typeof rawRequests !== "object"
-      ) {
-        return {
-          error: `${path}: review_requested is not a list; fix it by hand first`,
-        };
-      }
-      // Every review request goes: the person reviewed the whole document.
-      const before = read(path);
-      const parsed = parseDocument(before);
-      if (!parsed.ok || parsed.frontmatter === null) {
-        return { error: `${path} cannot be read; fix its frontmatter first` };
-      }
-      const requests = parsed.frontmatter.review_requested;
-      // A single mapping written by hand goes too: read it as one entry.
-      const settled = (
-        Array.isArray(requests)
-          ? requests
-          : requests !== null && typeof requests === "object"
-            ? [requests]
-            : []
-      )
-        .map((e) =>
-          e !== null && typeof e === "object"
-            ? (e as Record<string, unknown>).because
-            : undefined,
-        )
-        .filter((b): b is string => typeof b === "string")
-        .map((b) => dependencyTarget(bundle, b, path))
-        .filter((b): b is string => b !== null);
-      let text = before;
-      if (requests !== undefined) {
-        const edited = safeEdit(before, {}, ["review_requested"]);
-        if (edited === null || comments(edited) < comments(before)) {
-          return {
-            error: `${path}: review_requested cannot be removed safely; edit it by hand`,
-          };
-        }
-        text = edited;
-      }
-      // An entry stale cannot read was never shown as a request: removing
-      // it would drop it without anyone being told, as review refuses.
-      const entries = Array.isArray(requests)
-        ? requests
-        : requests !== null && typeof requests === "object"
-          ? [requests]
-          : [];
-      if (
-        entries.some(
-          (e) =>
-            reviewRequests({ frontmatter: { review_requested: [e] } })
-              .length !== 1,
-        )
-      ) {
-        return {
-          error: `${path} has a review request stale cannot read (no by, or an at without a UTC offset, for example); fix it by hand first`,
-        };
-      }
-      // A title, dependency key or sources changed by hand after a hashed
-      // record is recorded first, as review refuses (ADR-078).
-      const concept = bundle.concepts.get(path);
-      if (concept !== undefined && frontmatterMoved(concept) === true) {
-        return {
-          error: `${path}: its title, dependency keys or sources changed after its newest record or request without a record; record that change with adaptrace stamp first, or undo a dependency edited by hand and make it with adaptrace link`,
-        };
-      }
-      // The documents planned before this one are part of the bundle it
-      // is checked against: a dependency's new record is seen.
-      const withoutRequests = withFiles(current(), [{ path, text }]);
-      // A dependency newer than the document is acknowledged, whether
-      // the meaning changed or not, as review does.
-      const hidden = hiddenError(withoutRequests, path, [
-        ...(options.ack ?? []),
-        ...settled,
-      ]);
-      if (hidden !== null) return { error: hidden };
-      const stamped = planStamp(
-        withoutRequests,
+      // What review refuses is refused here too: the same planner, told
+      // that the person reviewed the whole document.
+      const change = planReview(before, path, [], readNow, stamp, {
+        changed: options.meaningChanged ?? false,
+        ack: options.ack ?? [],
+        given: options.given ?? false,
+        whole: true,
+      });
+      if ("error" in change) return { error: change.error };
+      // A review that leaves the document not following the rules (a
+      // record without by or a readable at, for example) is fixed by hand
+      // first.
+      const [left] = formIssues(
+        withFiles(before, [{ path, text: change.text }]),
         [path],
-        (p) => (p === path ? text : readNow(p)),
-        stamp,
-        {
-          verified: !options.meaningChanged,
-          given: options.given ?? false,
-          // The requests settled here were reviewed with the document.
-          ack: [...(options.ack ?? []), ...settled],
-        },
       );
-      if ("error" in stamped) {
+      if (left !== undefined) {
         return {
-          error: stamped.error.replace(
-            "to record a review, use --verified",
-            "to record the review, leave out --meaning-changed",
-          ),
+          error: `${path}: ${left.reason}, and a review does not fix it; fix it by hand first, then run migrate again`,
         };
       }
-      for (const c of stamped.changes) {
-        changes.set(c.path, {
-          path: c.path,
-          before,
-          text: c.text,
-          steps: ["reviewed"],
-        });
-      }
+      changes.set(path, {
+        path,
+        before: changes.get(path)?.before ?? change.before,
+        text: change.text,
+        steps: ["reviewed"],
+      });
     }
-  } else {
+  } else if (!rerun) {
     // The dates first: the hash goes into the generated they write.
     if (named === undefined) {
       const dates = migrateDates(bundle);
@@ -425,16 +315,7 @@ export function planMigrate(
           }
         }
       } else {
-        // Once the bundle follows this format, a document without a
-        // record is a new one: a person records it with stamp, and git
-        // dates no content for them (the first migration took the dates
-        // a bundle dated by git had).
-        const migrated = config === null;
-        const recorded = (path: string) =>
-          !migrated ||
-          bundle.concepts.get(path)?.frontmatter.generated !== undefined;
-        const dated = dates.changes.filter((c) => recorded(c.path));
-        dates.uncommitted = dates.uncommitted.filter(recorded);
+        const dated = dates.changes;
         merge(changes, dated, "dates");
         const hashed = dated.flatMap((c) => {
           // Only a date taken from a commit vouches for the content.
@@ -450,7 +331,7 @@ export function planMigrate(
         notes.push({
           path,
           reason:
-            "no date taken from git: not committed, or changed since the last commit; commit it (or undo the change), then run adaptrace migrate on the bundle",
+            "no date taken from git: not committed, or changed since the last commit; record it with adaptrace stamp, or commit it (or undo the change) and run adaptrace migrate again before the bundle is migrated",
         });
       }
       for (const path of dates.unreadable) {
@@ -499,7 +380,9 @@ export function planMigrate(
           .map((s) => ({
             path: s.path,
             reason: undatedNamed.has(s.path)
-              ? "its generated has no at: run adaptrace migrate on the whole bundle first, which takes it from git"
+              ? config === null
+                ? "its generated has no at: write it by hand"
+                : "its generated has no at: run adaptrace migrate on the whole bundle first, which takes it from git"
               : asMigrate(s.reason),
           })),
       );
@@ -520,7 +403,7 @@ export function planMigrate(
   ).map((i) => {
     const note = noted.get(i.path);
     // A hash step that did not run leaves nothing migrate can do now.
-    if (hashStepFailed && i.mechanical) {
+    if ((hashStepFailed || rerun) && i.mechanical) {
       return {
         ...i,
         ...(note === undefined ? {} : { note }),

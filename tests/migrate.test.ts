@@ -1145,3 +1145,53 @@ test("a migrated bundle's new document without a record is left to stamp", async
     await rm(r.dir, { recursive: true, force: true });
   }
 });
+
+test("a project root whose only mark is its own log.md is no bundle root above a marked one", async () => {
+  const r = await repo();
+  try {
+    await writeFile(join(r.dir, "log.md"), "# Dev log\n");
+    await r.write("index.md", '---\nokf_version: "0.2"\n---\n\n# B\n');
+    await r.write("req/a.md", DOC(GENERATED));
+    r.commit();
+    const out = await cli(["migrate", r.dir]);
+    expect(out.code).toBe(2);
+    expect(out.out).toContain("holds the bundle");
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
+test("a migrated bundle is only listed again: an uncommitted document is told to stamp, and a shallow clone is no failure", async () => {
+  const r = await repo();
+  const clone = await mkdtemp(join(tmpdir(), "adaptrace-shallow-"));
+  try {
+    await r.write("req/a.md", DOC(GENERATED));
+    r.commit();
+    await r.write("req/n.md", DOC(""));
+    const first = await cli(["migrate", r.bundle, "--write"]);
+    expect(first.out).toContain("req/n.md");
+    expect(first.out).toContain("adaptrace stamp");
+    r.commit();
+    const again = await cli(["migrate", r.bundle, "--write"]);
+    expect(again.code).toBe(0);
+    expect(again.out).toContain("Nothing to migrate.");
+    Bun.spawnSync([
+      "git",
+      "clone",
+      "-q",
+      "--depth",
+      "1",
+      `file://${r.dir}`,
+      join(clone, "c"),
+    ]);
+    const shallow = await cli([
+      "migrate",
+      join(clone, "c", relative(r.dir, r.bundle)),
+    ]);
+    expect(shallow.code).toBe(0);
+    expect(shallow.out).not.toContain("Steps not run");
+  } finally {
+    await rm(clone, { recursive: true, force: true });
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});

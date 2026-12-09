@@ -41,19 +41,9 @@ function okfIndex(dir: string): boolean {
   }
 }
 
-// A bundle root by its marks: adaptrace.yml, the OKF log.md, or an
-// index.md that declares okf_version. A directory with one is taken as
-// the root given.
-function bundleRoot(dir: string): boolean {
-  return (
-    existsSync(join(dir, CONFIG_FILE)) ||
-    existsSync(join(dir, "log.md")) ||
-    okfIndex(dir)
-  );
-}
-
-// A bundle root by a mark only a root has: adaptrace.yml, or an index.md
-// that declares okf_version.
+// A bundle root by a mark only a root has (ADR-083): adaptrace.yml, or an
+// index.md that declares okf_version. A log.md is no mark: OKF allows it
+// in any directory, and a project may have its own.
 function sureRoot(dir: string): boolean {
   return existsSync(join(dir, CONFIG_FILE)) || okfIndex(dir);
 }
@@ -63,9 +53,7 @@ function sureRoot(dir: string): boolean {
 // the repository; outside git, to the parent only, since nothing tells
 // where the project ends.
 function enclosingBundle(given: string): string | null {
-  // Every directory is looked above, a root by its own marks too: OKF
-  // allows log.md in any directory of a bundle. Above, only the sure
-  // marks count: a log.md may be the project's own.
+  // Every directory is looked above, a root by its own marks too.
   const real = realpathSync(given);
   const top = git(real, ["rev-parse", "--show-toplevel"])?.trim();
   if (top === undefined || top === "") {
@@ -155,7 +143,7 @@ export async function runMigrate({
     // adaptrace.yml in place of the bundle.
     // A directory that is a root by its own marks is the bundle given.
     const below =
-      existsSync(given) && !bundleRoot(realpathSync(given))
+      existsSync(given) && !sureRoot(realpathSync(given))
         ? bundleBelow(given)
         : null;
     if (below !== null) {
