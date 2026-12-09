@@ -93,7 +93,7 @@ check(
   ).startsWith("2026-11-10"),
   "ADR-0001 keeps the date of its last commit in generated.at",
 );
-// The records written by hand get the hash at once (ADR-079), so nothing
+// The records written by hand get the hash at once (migrate <document> --by, ADR-085), so nothing
 // is left that validate cannot check, and nothing changed after it.
 const unhashed = missingHashIssues(bundle).map((i) => i.file);
 check(
