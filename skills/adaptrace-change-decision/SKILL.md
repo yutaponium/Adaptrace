@@ -159,7 +159,7 @@ state: approved
 requested_by: /stakeholders/sales.md
 received_at: 2026-11-10T09:30:00+09:00
 changes: /requirements/req-7-report.md
-generated: { by: human:sato, at: 2026-11-10T09:30:00+09:00 }
+generated: { by: human:sato, at: 2026-11-10T09:30:00+09:00, sha256: { frontmatter: "v1:…", body: "v1:…" } }
 ---
 
 # 検索結果をCSVで出力できるようにする
@@ -171,7 +171,7 @@ generated: { by: human:sato, at: 2026-11-10T09:30:00+09:00 }
 2026-11-26の変更管理の会議（議長：田中）で、承認した。営業部門からの要望が多く、出力の機能は既存の帳票の仕組みで作れるため。
 ```
 
-- 例の `state` は、`set` で変えた後の値である。例の `generated` は、受け付けたときのままである。書いた後に `stamp` を実行すると、`generated` が手順0の日時と記録を依頼した利用者になり、`modified` も書かれる
+- 例の `state` は、`set` で変えた後の値である。例の `generated` は、受け付けたときのままである。`sha256` の値と、`created`、`modified` は省略した。書いた後に `stamp` を実行すると、`generated` が手順0の日時と記録を依頼した利用者になり、`modified` も書かれる
 
 ## 5. 記録する
 
