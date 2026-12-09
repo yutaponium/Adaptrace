@@ -14,6 +14,8 @@ This document defines the rules that Adaptrace adds on top of OKF. The reasons f
 - The root `index.md` may have `okf_version: "0.2"` in its frontmatter. Other `index.md` files have no frontmatter
 - `log.md` has one heading per date (`## YYYY-MM-DD`), newest first
 - Every other `.md` file is a concept document. It needs YAML frontmatter and a non-empty `type`
+- The root has a settings file, `adaptrace.yml` ([ADR-082](../../.adaptrace/decisions/adr-082-entry-check.md)). Its key `format` holds the data format version as a whole number. The version of this release is `1`. It is not a Markdown file, so it is not a concept document. OKF allows no key but `okf_version` in the frontmatter of `index.md`
+- A directory with `adaptrace.yml` is an Adaptrace bundle root ([ADR-083](../../.adaptrace/decisions/adr-083-bundle-root.md)), since OKF has no file every root must have. A bundle of v2.x or earlier has no `adaptrace.yml`; `adaptrace migrate` creates it
 
 ## Frontmatter
 
@@ -235,12 +237,14 @@ The features that write set the datetimes as follows.
 | `migrate-dates` | Written only when missing | Written when missing, or when older than the `generated` it writes | Written only when missing |
 | `stamp` | Unchanged | Moved | Moved. With `--verified`, unchanged, and an entry is added to `verified` |
 | `stamp --backfill` | Unchanged | Moved | Unchanged. A `sha256` is added to the latest record |
+| `migrate` | As `migrate-dates` | As `migrate-dates`. Moved in a document that gets a hash | As `migrate-dates`. A `sha256` is added to the latest record |
+| `migrate --reviewed` | Unchanged | Moved | Unchanged. A `verified` entry is added. Moved with `--meaning-changed` |
 | `set` | Unchanged | Moved | Moved only when `title` or `sources` changes |
 | `link` | Unchanged | Moved | Unchanged. A review request or `verified` is added. Moved for a `status: draft` document |
 | `settle` | Unchanged | Moved | Unchanged. `verified` is added. Moved with `--changed` |
 | `review` | Unchanged | Moved | Unchanged. `verified` is added. Moved with `--meaning-changed` |
 
-`by` is the actor given with `--by` or the MCP `by`. The default is `adaptrace/<version>`. `stamp` with documents, `set`, `link`, `settle` and `review` need `--by`. The only exception is `migrate-dates`, which uses `process:git` or the `by` of `generated`, `verified` or `review_requested` written in the document ("Migrating dates" below).
+`by` is the actor given with `--by` or the MCP `by`. The default is `adaptrace/<version>`. `stamp` and `migrate` with documents, `set`, `link`, `settle` and `review` need `--by`. The exceptions are `migrate-dates` and the dates a whole-bundle `migrate` writes, which use `process:git` or the `by` of `generated`, `verified` or `review_requested` written in the document ("Migrating dates" below).
 
 ### Detecting missed updates
 
@@ -299,10 +303,40 @@ generated: { by: human:alice, at: 2026-12-01T10:00:00+09:00, sha256: { frontmatt
 - The body side of `v1`
   - A leading BOM is removed and line ends become LF. Blank lines before the body and whitespace and blank lines at its end are removed. It is hashed in UTF-8
   - Spaces at the end of a line are kept: in Markdown, two of them are a line break. No Unicode normalization is applied
-- The features that write `generated` or `verified` write `sha256` too: `new`, `extract --write`, `meeting --write`, `sync`, `supersede`, `stamp`, `set`, `link`, `settle`, `review`, MCP `propose_document` and `propose_update`, and the update proposals of `assess`. `link` writes it in review requests too. `migrate-dates` does not ("Migrating dates" above)
+- The features that write `generated` or `verified` write `sha256` too: `new`, `extract --write`, `meeting --write`, `sync`, `supersede`, `stamp`, `set`, `link`, `settle`, `review`, `migrate`, MCP `propose_document` and `propose_update`, and the update proposals of `assess`. `link` writes it in review requests too. `migrate-dates` does not ("Migrating dates" above)
 - The features that write a record choose its time by one rule ([ADR-080](../../.adaptrace/decisions/adr-080-record-time.md)): after both the latest record and `modified`, one second after them when the current time is not later. A document whose record or `modified` is more than 10 minutes in the future is not written: fix that date by hand first. `stamp`, `set`, `link`, `settle` and `review` take it as a usage error; `assess` makes no proposal for it and `sync` does not sync that task, each saying why. `supersede` also writes no time before the `modified` of the new document and of the documents it rewrites ([ADR-081](../../.adaptrace/decisions/adr-081-supersede-record-time.md)), but follows the rules below, such as allowing the same instant as a record. This is checked only when a record would be written: a task already in sync, for one, is no error
 - When `supersede` writes a `sha256` in the new document's `generated` and the document has a later record (`verified` and so on), or a review request at the same time or later, it is a usage error: that entry would stay the latest, with the hash of the content before. Give a later `--at`. Without `--at`, it writes at the time of the record or `modified`, or one second after the request
 - `supersede` writes the `sha256` of the content after the rewrite in the request's entry. When the content before it differs from the latest record (a change without a record), it writes no `sha256`, so as not to hide that change. When a request for the same new document is still the document's newest entry, its `sha256` becomes the value after the rewrite, again only when the content before it matches the hash of the latest record or of a request. When the content before it differs (a change without a record), its `sha256` is removed: a hash of the content before would make `review` read the rewrite as a change by hand. When removing it would remove a comment, the document is treated as one that cannot be changed safely
+
+### Migrating a bundle (`adaptrace migrate`)
+
+Brings a bundle to the data format of this version ([ADR-082](../../.adaptrace/decisions/adr-082-entry-check.md)). It does what `migrate-dates` and `stamp --backfill` do, in one plan.
+
+- `adaptrace migrate [bundle]` does the following, in order
+  - Writes dates from the git history, as `migrate-dates` does
+  - Adds the hash to each document whose content git shows unchanged since its latest record, as `stamp --backfill` does. Documents that just got their dates get it too
+  - A document without `generated` gets `generated: { by: process:git, at: <its last commit date> }` with the hash. Up to v2.x, such a document was taken as recorded at its last commit (ADR-021); the migration only puts that in a hash (the maintainer's decision, 2026-12-09)
+  - Creates `adaptrace.yml` with `format` when it is missing, and raises an older `format`. It does not when documents are named
+- A migration of the whole bundle is never done in part. When the following does not hold, it writes nothing and is a usage error (exit code 2). When it holds, the migration is done whole and `adaptrace.yml` is created
+  - In a git repository: it has a commit, it is not a shallow clone, and the bundle has no change not committed. No document is in a file git ignores. A repository git cannot read is refused too. Commit or stash such changes first; the migration then shows as a change of its own
+  - Outside git, no date nor hash comes from git. A document without the date of its `generated`, or one that needs a hash, makes it refused, since the bundle may have been dated by git. When it holds, `created` and `modified` are written from each document's records, as `migrate-dates` does
+- It lists the documents that still do not follow the rules after the migration, with the reason. The reason is one of these
+  - The latest record has no hash. Git cannot check the document
+  - The latest record is only the legacy `timestamp`
+  - A `generated` or `verified` has no `by`, or no `at` with a time and a UTC offset
+  - A `sha256` has a wrong shape, or a method of a later version
+  - `review_requested` is not a list, or has an entry that cannot be read or has no hash
+  - `validate` reports errors. A document whose only error is a dependency whose document is gone is not listed, because `link` can remove it
+- A document without a record follows the rules. A new document is recorded with `stamp`
+- In a migrated bundle (its `adaptrace.yml` has this version's format), `migrate` on the whole bundle takes no dates and adds no hashes: it only lists the documents that do not follow the rules. A new document's content is not taken as recorded by a git date without a person. A new document is recorded with `stamp`
+- `adaptrace migrate <document>... --by <actor>` adds the hash on the person's word, also to documents git cannot check, as `stamp --backfill <document>...` does ([ADR-079](../../.adaptrace/decisions/adr-079-backfill-named-documents.md)). It writes no dates
+- `adaptrace migrate <document> --reviewed --by <actor>` records that the person reviewed the whole document. It takes one document, as `review` does. It removes every review request (`review_requested`) and records the content in `verified` with its hash. With `--meaning-changed`, it records it in `generated`. It checks and records as `review` does, with the same process, and refuses what `review` refuses. The only difference is that it does not refuse a document whose latest record or request has no hash it can read, since the person reviewed the whole document. The review covers the title, the dependency keys and `sources` too: where it cannot be told whether they were changed by hand, the word of `--by` is taken (the maintainer's decision, 2026-12-09). A document that follows the rules is refused: its review is recorded with `review`. So is one whose latest record is only the legacy `timestamp`, and one that would still not follow the rules after the review, such as one with a record without `by` or a readable `at`: write the record as `{ by, at }` by hand first
+- When `format` in `adaptrace.yml` is newer than this version, or `adaptrace.yml` cannot be read, it is a usage error (exit code 2)
+- The directory given is taken as the bundle root. The marks of a bundle root are `adaptrace.yml` and an `index.md` that declares `okf_version` ([ADR-083](../../.adaptrace/decisions/adr-083-bundle-root.md)). `log.md` is no mark: OKF allows it in any directory, and it may be the project's own
+- When a directory above has a mark, the directory given is inside a bundle: a usage error (exit code 2). When a directory below has a mark, the directory given holds another bundle: a usage error too, whether the directory given has a mark or not. This holds with or without `--write`, and for a positional and for `--bundle`. This keeps `adaptrace.yml` out of it
+- Above, the walk stops at the top of the git repository; outside git, up to the filesystem root. Paths are compared after resolving symbolic links. A directory inside an older bundle with neither mark is not told
+- By default it only shows the diff. With `--write`, it writes the documents and `adaptrace.yml`. `--by` is the `by` of `modified`, `adaptrace/<version>` by default. It is required with documents
+- `--format json` returns `documents` (per document: `path`, the steps done in `steps`, and `written`), `config`, `notes` (documents left as they are, with the reason) and `remaining` (documents that do not follow the rules: `path`, `reason` and `mechanical`, and for one a step left, why in `note`)
 
 ### Recording an update (`adaptrace stamp`)
 
@@ -338,7 +372,7 @@ adaptrace stamp --backfill <document>... --by human:sato             # add the h
 
 Writing `verified` counts the document as reviewed up to the time of the record. Every `older-than-dependency` in `stale` for a dependency changed before that time goes away. So the commands that write `verified` refuse when the document is older than a dependency ([ADR-072](../../.adaptrace/decisions/adr-072-link-and-settle.md)).
 
-- They are `stamp --verified`, `link` (with `--reviewed`, and when it only removes dependencies), `settle` (with `--changed` too), `review` (with `--meaning-changed` too), `set` and the MCP `propose_update` (when they change the content). For a `none` or `minor` judgment, `assess` makes no update proposal that writes `verified`, and says why
+- They are `stamp --verified`, `link` (with `--reviewed`, and when it only removes dependencies), `settle` (with `--changed` too), `review` (with `--meaning-changed` too), `migrate --reviewed` (with `--meaning-changed` too), `set` and the MCP `propose_update` (when they change the content). For a `none` or `minor` judgment, `assess` makes no update proposal that writes `verified`, and says why
 - The dependencies the operation deals with are left out: for `link`, the dependencies added and removed, but not one still named under a key `stale` follows (`depends_on`, `derived_from`, `satisfies`); for `assess`, the dependency judged; and, for every command, the `because` documents of the review requests the document has, removed or kept: a kept request keeps the document listed by `stale`, and a removed one is what the operation reviewed
 - When the user also checked the change of another dependency, name it with `--ack <dependency>`; in MCP, `ack`. Give each one. A dependency is a path from the bundle root. A value that is not a document is a usage error, and so is giving it to an operation that makes no check
 - A document with no date counts as older than every dependency that has one
@@ -690,8 +724,9 @@ Creates a new bundle ([ADR-014](../../.adaptrace/decisions/adr-014-init.md)). Th
 - It creates these files
   - The root `index.md` (`okf_version: "0.2"` and a table of contents for each directory)
   - `log.md` (a heading with today's date)
+  - `adaptrace.yml` (the data format version of this release)
   - `index.md` in each of the `requirements`, `decisions`, `tasks`, `risks`, `meetings` and `communications` directories
-- Existing files are not overwritten and are shown as `exists`. Only missing files are created, so it is safe to run any number of times
+- Existing files are not overwritten and are shown as `exists`. Only missing files are created, so it is safe to run any number of times. When a bundle is there already and `adaptrace.yml` is not, `adaptrace.yml` is not created, because the documents may follow older rules. It points to `adaptrace migrate`. A bundle is there when the root or a directory under it has a Markdown file other than a `README.md`
 - `--title` sets the title of `index.md`. The default is the name of the current directory
 - The date is today in the time zone of the environment
 

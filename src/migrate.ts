@@ -25,6 +25,9 @@ export interface DateChange {
   at: string | null;
   created: string | null;
   modified: string | null;
+  // Whether `at` is the date of the last commit of a document unchanged
+  // since: its content is the one that commit holds.
+  fromCommit: boolean;
 }
 
 export interface DateMigration {
@@ -67,7 +70,8 @@ function lastChange(
   const r = fm.review_requested;
   for (const entry of [
     ...(Array.isArray(v) ? v : [v]),
-    ...(Array.isArray(r) ? r : []),
+    // A single request written by hand as a mapping is one entry.
+    ...(Array.isArray(r) ? r : [r]),
   ]) {
     if (entry === null || typeof entry !== "object") continue;
     const { by, at } = entry as Record<string, unknown>;
@@ -123,6 +127,7 @@ export function migrateDates(bundle: Bundle): DateMigration {
     // copy: { by, at } as written, or as this run writes it.
     let generated: Record<string, unknown> | null = null;
     let base: { by: string; at: string };
+    let fromCommit = false;
     if (!hasContentDate(concept)) {
       // A generated with by and no at gets an at, keeping its other fields;
       // any other generated (no by, an at that cannot be read) is fixed by
@@ -145,7 +150,13 @@ export function migrateDates(bundle: Bundle): DateMigration {
       // commit, or, for a document never committed, its first review
       // (ADR-021). A document changed since its last commit has no date to
       // take.
-      const date = dates.get(concept.path);
+      // A path that is not in HEAD (deleted, then written again without
+      // a commit) has no commit of its content: it is dated as one never
+      // committed.
+      const date =
+        git(bundle.root, ["cat-file", "-e", `HEAD:./${concept.path}`]) === null
+          ? undefined
+          : dates.get(concept.path);
       const dirty =
         date !== undefined &&
         git(bundle.root, ["diff", "--quiet", "HEAD", "--", concept.path]) ===
@@ -159,6 +170,7 @@ export function migrateDates(bundle: Bundle): DateMigration {
       }
       generated = { ...fields, at };
       base = { by: String(fields.by), at };
+      fromCommit = date !== undefined;
     } else if (
       g !== null &&
       typeof g === "object" &&
@@ -215,6 +227,7 @@ export function migrateDates(bundle: Bundle): DateMigration {
       at: generated === null ? null : String(generated.at),
       created: created?.at ?? null,
       modified: modified?.at ?? null,
+      fromCommit,
     });
   }
   return result;

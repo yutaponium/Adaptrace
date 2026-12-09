@@ -8,7 +8,7 @@
 
 - v1.0の機能（残りのskill、名前の変更）を実装した。v1.0.0から安定版とし、データの形式とコマンドはSemantic Versioningに従って変える
 - データモデル（型の一覧と依存関係のキー）は、v1.0.0で確定した。仕様は `docs/spec/schema.md`（v1.0）。型は、OKFの方針に従い、プロジェクトごとに追加できる。依存関係のキーを変えるときは、メジャーバージョンを上げる
-- CLIは `init`、`validate`、`graph`、`impact`、`assess`、`extract`、`estimate`、`progress`、`stale`、`health`、`list`、`conflicts`、`coverage`、`meeting`、`new`、`supersede`、`stamp`、`set`、`link`、`settle`、`review`、`migrate-dates`、`sync`、`board`、`mcp`。スキーマは `docs/spec/schema.md`
+- CLIは `init`、`validate`、`graph`、`impact`、`assess`、`extract`、`estimate`、`progress`、`stale`、`health`、`list`、`conflicts`、`coverage`、`meeting`、`new`、`supersede`、`stamp`、`set`、`link`、`settle`、`review`、`migrate`、`migrate-dates`、`sync`、`board`、`mcp`。スキーマは `docs/spec/schema.md`
 - v0.9.0までは、Accordantという名前でリリースした（GitHub Releaseのみ。npmには公開していない）
 - v1.0.0を、公開用の新しいリポジトリ（`yutaponium/Adaptrace`）でリリースし、publicにした。履歴は移していない。`main` にブランチ保護（PRとCIの成功が必須、承認の数は0）を設定し、Private vulnerability reportingを有効にした。旧リポジトリ（`yutaponium/Accordant`）は、privateのままアーカイブした。プラグインのインストール（7つのskill）と、`bun add -g github:yutaponium/Adaptrace#v1.0.0` でのインストールを確認した（2026-11-26）
 - 名称はAdaptraceにした（Accordantから変更、ADR-036）。ロゴを `docs/images/logo/` に置き、名称とロゴの使い方の方針を `TRADEMARKS.md` に書いた。名称とロゴはMIT Licenseの対象外（2026-11-26）
@@ -104,7 +104,9 @@
   - 済：利用者向けのガイドとREADMEの手順を、`review` と `set` に合わせた（2026-12-08）
 - [ ] ADR-082の実装。書き込むコマンドは、入口で文書の形式を1回だけ検査し、来歴による分岐を持たない。規則は、バンドルの `adaptrace.yml` の `format` で選ぶ（2026-12-09、メンテナーの判断）
   - v3.0.0で一度に導入し、v3.0.0のリリースをこの実装の後にする（メンテナーの判断）。リリースのPR #90は、マージせずに残し、最後に更新する
-  - 順に、設定のファイルと共通の検査、移行のコマンド `adaptrace migrate`（`migrate-dates` と `stamp --backfill` を置き換える）、skillの追従を、別々のPRにする
+  - 順に、移行のコマンドと設定のファイル、書き込むコマンドを実行する前の共通検査、skillの追従を、別々のPRにする。共通の検査で断る文書に、移行のコマンドを案内するため、移行のコマンドを先にする
+  - `adaptrace.yml` があるディレクトリを、バンドルのルートとする（ADR-083、2026-12-09、メンテナーの判断）。ほかのコマンドが上の階層へ `adaptrace.yml` を探してバンドルを見つける機能は、別に決める
+  - 済：`adaptrace migrate` と `adaptrace.yml` を追加した（2026-12-09）。`migrate-dates` と `stamp --backfill` は、共通の検査のPRで削除する。規則に合うかの判定は `src/conformance.ts` にまとめ、共通の検査でも使う
   - 別に決める：「今の内容は記録済みか」の判定が、`hashDrift`、`set`、`review` で3通りある。上の「残り」の `stale-generated` の件は、この一部である
 
 ### 機能の追加の計画（2026-12-08）

@@ -21,6 +21,11 @@ export async function runInit({ bundleDir, values }: Context): Promise<number> {
   });
   for (const p of result.created) console.log(`created ${join(root, p)}`);
   for (const p of result.skipped) console.log(`exists  ${join(root, p)}`);
+  if (result.unmigrated) {
+    console.log(
+      `not created ${join(root, "adaptrace.yml")}: the bundle was there already; run adaptrace migrate to bring it to the data format of this version`,
+    );
+  }
   return 0;
 }
 

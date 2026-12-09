@@ -9,6 +9,12 @@ Commands:
                       new generated or verified (by the hash in the record; a record
                       without one is not checked, and is reported); --strict also checks the
                       recommended keys of each type and fails on warnings
+  migrate [bundle]    Bring a bundle to the data format of this version (ADR-082): dates
+                      from git, the hash where git shows no change since the record, and
+                      adaptrace.yml; lists what needs a person (shows the plan; --write
+                      applies). migrate <document>... --by <you>: add the hash on your word
+                      that the content is as recorded; migrate <document> --reviewed: you reviewed it
+                      whole: its review requests go and the content is recorded
   migrate-dates [bundle]
                       Once, for a bundle dated by git: write each undated document's last
                       commit date into generated, and created (its first commit) and
@@ -97,8 +103,9 @@ Commands:
   mcp [bundle]        Run an MCP server over stdio for AI agents (read and propose only)
 
 Options:
-  --format <format>   validate, impact, assess, extract, stale, health, sync, migrate-dates,
-                      new, supersede, stamp, set, link, settle, review: text | json
+  --format <format>   validate, impact, assess, extract, stale, health, sync, migrate,
+                      migrate-dates, new, supersede, stamp, set, link, settle, review:
+                      text | json
                       (default text)
                       graph: mermaid | json (default mermaid)
                       board, estimate, progress: text | markdown | json (default text)
@@ -110,6 +117,7 @@ Options:
   --write             sync: write the changes instead of only showing them
                       extract, meeting, new: create the drafted files
                       migrate-dates: write generated, created and modified into the documents
+                      migrate: write the documents and adaptrace.yml
                       supersede, stamp, set, link, settle, review: write the changes
   --verified          stamp: add an entry to verified instead of a new generated
   --backfill          stamp: add the hash to the latest record of documents without one
@@ -119,18 +127,19 @@ Options:
                       link: a dependency to remove; can be given more than once
   --reviewed          link: the person judged that the body still holds under the new
                       dependencies: verified instead of a review request
+                      migrate: the person reviewed the named document whole
   --because <doc>     settle, review: only the requests because of this document (default
                       all)
   --changed           settle: the review changed the meaning of the body: generated,
                       not verified
-  --meaning-changed   review: the review changed the meaning of the body: generated, not
-                      verified
+  --meaning-changed   review, migrate --reviewed: the review changed the meaning of the
+                      body: generated, not verified
   --files             review: the files named in resource and sources were reviewed too:
                       record their SHA-256
-  --ack <doc>         stamp --verified, set, link, settle, review: a dependency that changed
-                      after the document, whose change the person reviewed too; without
-                      it, a record that would count as a review of such a change is
-                      refused
+  --ack <doc>         stamp --verified, set, link, settle, review, migrate --reviewed: a
+                      dependency that changed after the document, whose change the person
+                      reviewed too; without it, a record that would count as a review of
+                      such a change is refused
   --resolve <side>    sync: settle conflicts with adaptrace | backlog; or <task>=<side> for
                       one linked task (a bundle path or a Backlog.md id), one side per task
   --strict            validate: also report the recommended keys of each type that live
@@ -194,16 +203,18 @@ Options:
                       stamp: by of the record and of modified (needed, except with
                       --backfill: by of modified, needed with documents)
                       set, link, settle, review: by of the record and of modified (needed)
+                      migrate: by of modified (default adaptrace/<version>); with documents,
+                      who checked or reviewed them (needed)
   --at <datetime>     supersede: generated.at of the new document and modified.at of each one
                       written, with a UTC offset (default now, in UTC)
-                      stamp, set, link, settle, review: at of the record and of modified
-                      (default now, in UTC)
+                      stamp, set, link, settle, review, migrate: at of the record and of
+                      modified (default now, in UTC)
   --jobs <n>          assess, estimate, conflicts, meeting: LLM calls at a time (default 4; 1 runs
                       them one by one)
   --timeout <sec>     assess, extract, estimate, conflicts, meeting: time limit for each --llm call
                       (default 300)
   --bundle <dir>      The bundle directory (default ${DEFAULT_BUNDLE}). For
-                      validate, graph, stale, health and stamp --backfill it can also
-                      be given as [bundle]
+                      validate, graph, stale, health, migrate, migrate-dates and
+                      stamp --backfill it can also be given as [bundle]
   -h, --help          Show this help
   -v, --version       Show the version`;

@@ -8,6 +8,8 @@
 
 ### Added
 
+- `adaptrace migrate` を追加した（ADR-082）。バンドルを、このバージョンのデータ形式にそろえる。`migrate-dates` と `stamp --backfill` の処理を1つの計画で行い、バンドルのルートに設定のファイル `adaptrace.yml`（`format: 1`）を作る。移行の後も規則に合わない文書を、理由とともに示す。`migrate <文書>... --by` は人の確認を根拠にハッシュを追加し、`migrate <文書> --reviewed --by` は人が文書の全体を見直したことを記録する。見直しの依頼をすべて削除し、内容を `verified`（`--meaning-changed` では `generated`）に記録する。バンドル全体の移行は途中まで行わない。gitの中では、浅いcloneでなく、バンドルにコミットしていない変更がないことを前提とし、満たさなければ何も書き込まずに断る。`adaptrace.yml` があるディレクトリをバンドルのルートとする（ADR-083）
+- `adaptrace init` が、`adaptrace.yml` も作るようにした。既存のバンドルでは作らず、`adaptrace migrate` を案内する行を出力する
 - `stamp --backfill <文書>... --by <actor>`：指定した文書だけに、記録のハッシュを追加する。gitで確認できない文書にも追加する。まだコミットしていない文書などである。内容が記録のとおりであるという、`--by` の人の確認を根拠にする。記録の日時は変えない。gitで記録の後に変更が確認できた文書には、指定しても書かない（ADR-079）
 - skill `adaptrace-adopt` は、元のファイルの日時を残して手で書いた記録に、取り込んだ直後に `stamp --backfill` でハッシュを追加する。コミットを待たずに、`missing-content-hash` が出なくなる（ADR-079）
 - `adaptrace set <文書>` を追加した（ADR-078）。フロントマターのキーを、依存関係のキーと記録のキーを除いて、`--set key=value` と `--unset key` で変える。`title` か `sources` が変わったら `generated` を、ほかのキーだけなら `modified` だけを書く。依存関係のキーは `link` を、記録のキーは `stamp` などを案内して断る。人が手で変えるのは本文だけにし、フロントマターをコマンドで変えられるようにするためである
@@ -26,6 +28,7 @@
 
 ### Changed
 
+- `stamp --backfill` は、`by` か読める `at` のない記録にハッシュを追加しなくなった。その文書はスキップし、理由を示す。`migrate-dates` は、1件だけ書いた `review_requested` も `modified` の日時に数える。HEADにない文書には、古いコミットの日時を書かない。削除した後に書き直し、まだコミットしていない文書などである。`stamp --backfill` は、ハッシュのない依頼があり、記録の後に変更もある文書に、依頼の方の理由を示す
 - skill `adaptrace-adopt` の手順の不足を補った
   - 取り込みの後の確認を `validate --strict` にした。型ごとの推奨キーを差分に含める
   - Decisionにも、元の文書に判断の状態があれば `state` を書く。要件を実現する判断は、`satisfies` に加えて、根拠として同じ要件を `derived_from` でも指す

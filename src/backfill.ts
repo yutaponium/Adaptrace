@@ -6,7 +6,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, posix, resolve } from "node:path";
 import { type Bundle, type Concept, SKIPPED_DIRS } from "./bundle";
-import { latestRecords, unhashedRequest } from "./drift";
+import { latestRecords, unhashedRequest, wellFormedRecord } from "./drift";
 import { comments, DELIMITER, parseDocument, safeEdit } from "./frontmatter";
 import { recordHash, textHashedStamp } from "./hash";
 import { git, verifiedRange } from "./history";
@@ -382,7 +382,7 @@ function recordSeen(
 
 // Whether a .git (a directory, or a file for a worktree) is at `dir` or
 // above it.
-function insideRepository(dir: string): boolean {
+export function insideRepository(dir: string): boolean {
   let current = resolve(dir);
   for (;;) {
     if (existsSync(join(current, ".git"))) return true;
@@ -469,6 +469,15 @@ export function planBackfill(
       }
       return false;
     }
+    // A record without by or a readable at is fixed by hand first: a hash
+    // in it would take a record nobody can read as one.
+    if (latest.some((e) => typeof e === "object" && !wellFormedRecord(e))) {
+      skipped.push({
+        path: c.path,
+        reason: "its latest record has no by or no readable at: fix it by hand",
+      });
+      return false;
+    }
     if (latest.some((e) => recordHash(e).kind !== "none")) {
       if (named !== undefined) {
         skipped.push({
@@ -499,14 +508,6 @@ export function planBackfill(
   const { stale, unsure } = checked;
   const changes: StampChange[] = [];
   for (const concept of candidates) {
-    if (stale.has(concept.path)) {
-      skipped.push({
-        path: concept.path,
-        reason:
-          "stale-generated: its content changed after its latest record; record it with adaptrace stamp (generated, or --verified for wording)",
-      });
-      continue;
-    }
     // A rewrite by supersede from before hashes, not reviewed yet: a hash
     // in its latest record would take the rewrite as recorded, and the
     // request could then be removed without a review (ADR-070).
@@ -519,6 +520,14 @@ export function planBackfill(
           concept.frontmatter.status === "draft"
             ? "it is a draft with a review request without a hash: review it, remove the request, and record it with adaptrace stamp (settle waits for approval)"
             : "it has a review request without a hash: review it, then settle the request with adaptrace settle --changed when the meaning changed; for a wording fix, record it with adaptrace stamp --verified first, then adaptrace settle",
+      });
+      continue;
+    }
+    if (stale.has(concept.path)) {
+      skipped.push({
+        path: concept.path,
+        reason:
+          "stale-generated: its content changed after its latest record; record it with adaptrace stamp (generated, or --verified for wording)",
       });
       continue;
     }

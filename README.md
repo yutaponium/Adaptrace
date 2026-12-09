@@ -284,6 +284,9 @@ adaptrace list --type Risk --columns state,probability,impact,owner --format mar
 # gitの日時に頼っていたバンドルに、最後のコミットの日時でgeneratedを書き、createdとmodifiedのない文書にも書く（一度だけ。--writeで書き込む）
 adaptrace migrate-dates
 
+# バンドルを、このバージョンのデータ形式にそろえる（日時とハッシュの追加、adaptrace.ymlの作成。--writeで書き込む）
+adaptrace migrate
+
 # 依存グラフを Mermaid 形式で出力する
 adaptrace graph --format mermaid
 

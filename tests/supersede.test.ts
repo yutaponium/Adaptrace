@@ -822,7 +822,9 @@ test("supersede --at writes that time in the new document, the same in the previ
   mock.restore();
   const other = capture();
   expect(await run(["list", "--bundle", dir, "--at", at])).toBe(2);
-  expect(other.err()).toContain("--at is only for supersede");
+  expect(other.err()).toContain(
+    "--at is only for migrate, supersede, stamp, set, link, settle and review",
+  );
 });
 
 test("supersede refuses an --at before the new document's date, or not a real day", async () => {
