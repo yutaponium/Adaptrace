@@ -333,6 +333,7 @@ Brings a bundle to the data format of this version ([ADR-082](../../.adaptrace/d
 - Above, the walk stops at the top of the git repository; outside git, only the parent is checked. Paths are compared after resolving symbolic links. A directory inside an older bundle with neither mark is not told
 - Outside git, no date is taken. Only a `generated` without `at` makes it a step left undone, and `adaptrace.yml` is not created
 - In a shallow clone, a `generated` without `at`, or a document without a content date, makes it a step left undone
+- In a git repository, a document with a `generated` without `at` that is not committed yet makes it a step left undone, and `adaptrace.yml` is not created. Run it again after the commit to write the date
 - In a git repository, a document not committed yet cannot get a hash. This is not a step left undone, so `adaptrace.yml` is created. The document is listed as not following the rules. Add the hash with `migrate <document> --by`, or record it with `stamp`
 - When the dates or the hashes could not be done, the exit code is 1, so that a script can tell the migration is not done. When only documents that do not follow the rules are left, it is 0
 - By default it only shows the diff. With `--write`, it writes the documents and `adaptrace.yml`. `--by` is the `by` of `modified`, `adaptrace/<version>` by default. It is required with documents

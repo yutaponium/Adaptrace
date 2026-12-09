@@ -327,11 +327,25 @@ export function planMigrate(
         });
         merge(changes, hashed, "hash");
       }
+      // A generated without its at needs the date git could not take: the
+      // bundle is not declared migrated, so a run after the commit dates
+      // it, as outside git.
+      const needsDate = (path: string) => {
+        const c = bundle.concepts.get(path);
+        return c !== undefined && undated(c.frontmatter);
+      };
+      const waiting = dates.uncommitted.filter(needsDate);
+      if (waiting.length > 0) {
+        stepErrors.push(
+          `no date taken from git: ${waiting.join(", ")} not committed, or changed since the last commit; commit them (or undo the change), then run adaptrace migrate again`,
+        );
+      }
       for (const path of dates.uncommitted) {
         notes.push({
           path,
-          reason:
-            "no date taken from git: not committed, or changed since the last commit; record it with adaptrace stamp, or commit it (or undo the change) and run adaptrace migrate again before the bundle is migrated",
+          reason: needsDate(path)
+            ? "no date taken from git: not committed, or changed since the last commit; commit it (or undo the change), then run adaptrace migrate again"
+            : "no date taken from git: not committed, or changed since the last commit; record it with adaptrace stamp",
         });
       }
       for (const path of dates.unreadable) {

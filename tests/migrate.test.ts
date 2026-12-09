@@ -1195,3 +1195,23 @@ test("a migrated bundle is only listed again: an uncommitted document is told to
     await rm(r.dir, { recursive: true, force: true });
   }
 });
+
+test("an uncommitted generated without its at keeps the bundle unmigrated, so a run after the commit dates it", async () => {
+  const r = await repo();
+  try {
+    await r.write("req/a.md", DOC(GENERATED));
+    r.commit();
+    await r.write("req/c.md", DOC("generated: { by: human:x }\n"));
+    const first = await cli(["migrate", r.bundle, "--write"]);
+    expect(first.code).toBe(1);
+    expect(first.out).toContain("Steps not run");
+    expect(readConfig(r.bundle).state).toBe("missing");
+    r.commit("2026-11-05T09:00:00+09:00");
+    const again = await cli(["migrate", r.bundle, "--write"]);
+    expect(again.code).toBe(0);
+    expect(await r.read("req/c.md")).toContain("at: 2026-11-05T09:00:00+09:00");
+    expect(readConfig(r.bundle).state).toBe("ok");
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
