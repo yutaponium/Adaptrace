@@ -775,6 +775,24 @@ test("migrate-dates dates a path used again from its last add, and takes modifie
   }
 });
 
+test("migrate-dates takes no created from an add of a path used again without a commit", async () => {
+  const r = await repo();
+  try {
+    await r.write("req/a.md", DOC(GENERATED, "first"));
+    r.commit("2026-03-01T09:00:00+09:00");
+    await rm(join(r.bundle, "req/a.md"));
+    r.commit("2026-04-01T09:00:00+09:00");
+    // Written again, not committed: the add on 03-01 was another document.
+    await r.write("req/a.md", DOC(GENERATED, "second"));
+    const plan = migrateDates(await loadBundle(r.bundle));
+    expect(plan.changes.map((c) => [c.path, c.created])).toEqual([
+      ["req/a.md", "2026-11-01T10:00:00+09:00"],
+    ]);
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
 test("migrate-dates moves an older modified up to the generated it writes", async () => {
   const r = await repo();
   try {
