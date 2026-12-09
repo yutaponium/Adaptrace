@@ -153,9 +153,9 @@ export function firstGitDates(root: string): GitDates {
 
 // The first date git log gives each file. The log is newest first, so for
 // firstGitDates that is the last add (a path used again after a delete is
-// dated from that add). Paths are read
-// from the repository's root (--relative does not apply to the files a
-// merge names) and made relative to the bundle root here.
+// dated from that add). Paths are read from the repository's root
+// (--relative does not apply to the files a merge names) and made relative
+// to the bundle root here.
 function datesOf(root: string, args: string[]): GitDates {
   const dates: GitDates = new Map();
   const prefix = git(root, ["rev-parse", "--show-prefix"]);
