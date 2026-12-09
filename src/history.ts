@@ -130,51 +130,38 @@ export function gitDate(
   return at && raw && commit ? { at, raw, commit } : undefined;
 }
 
-export type GitDates = Map<string, { at: Date; raw: string }>;
-
-// Date of the last commit that added each file under the bundle root, in
-// one git call, by the author date, as gitDate: a path used again after a
+// Date of the last commit that added the file, by the author date, as
+// gitDate and from the file's own history: a path used again after a
 // delete is dated from that add. A renamed file counts from the rename
-// (renames are not detected, so the new path is added there). Empty when
-// the bundle is not in a git repository.
-export function firstGitDates(root: string): GitDates {
-  const dates: GitDates = new Map();
-  const prefix = git(root, ["rev-parse", "--show-prefix"]);
-  if (prefix === null) return dates;
-  const under = prefix.trim();
+// (renames are not detected, so the new path is added there). Undefined
+// when no commit added it or the bundle is not in a git repository. One
+// walk per path, not one for the bundle: only the file's own history
+// drops a side branch whose add of the path did not survive a merge.
+export function firstGitDate(
+  root: string,
+  path: string,
+): { at: Date; raw: string } | undefined {
   const output = git(root, [
     "log",
     "--no-renames",
     "--diff-filter=A",
     // A file a merge alone added is added there; without this, a merge
-    // names none.
+    // shows no files. A merge that did not add it is still listed, with
+    // no file: the add is the first entry naming one.
     "--cc",
     "--name-only",
-    // -z: paths as they are, never quoted, each ended by a NUL. The
-    // paths are from the repository's root (--relative does not apply to
-    // the files a merge names).
-    "-z",
-    "--format=%x01%aI",
+    "--format=%x00%aI",
     "--",
-    ".",
+    path,
   ]);
-  if (output === null) return dates;
-  // Newest first: the first date seen for a path is its last add.
-  let current: { at: Date; raw: string } | null = null;
-  for (const token of output.split("\0")) {
-    if (token.startsWith("\x01")) {
-      const raw = token.slice(1).trim();
-      const at = parseDate(raw);
-      current = at ? { at, raw } : null;
-      continue;
-    }
-    // The first path of a commit follows a newline.
-    const full = token.startsWith("\n") ? token.slice(1) : token;
-    if (current === null || full === "" || !full.startsWith(under)) continue;
-    const path = full.slice(under.length);
-    if (!dates.has(path)) dates.set(path, current);
+  for (const entry of output?.split("\0") ?? []) {
+    const [header, ...files] = entry.split("\n");
+    if (!files.some((f) => f.trim() !== "")) continue;
+    const raw = header?.trim() ?? "";
+    const at = parseDate(raw);
+    return at ? { at, raw } : undefined;
   }
-  return dates;
+  return undefined;
 }
 
 // When each concept was last updated: generated.at, then the legacy

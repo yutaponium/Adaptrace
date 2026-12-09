@@ -8,8 +8,7 @@ import { join } from "node:path";
 import type { Bundle } from "./bundle";
 import { editFrontmatter } from "./frontmatter";
 import {
-  firstGitDates,
-  type GitDates,
+  firstGitDate,
   git,
   gitDate,
   hasContentDate,
@@ -117,7 +116,6 @@ export function migrateDates(bundle: Bundle): DateMigration {
       "a shallow clone, whose commit dates are not each file's own: run it in a full clone";
     return result;
   }
-  const firsts: GitDates = inGit ? firstGitDates(bundle.root) : new Map();
   for (const concept of missing) {
     const fm = concept.frontmatter;
     const g = fm.generated as Record<string, unknown> | null | undefined;
@@ -129,9 +127,13 @@ export function migrateDates(bundle: Bundle): DateMigration {
     // A path that is not in HEAD (deleted, then written again without a
     // commit) has no commit of its content: it is dated as one never
     // committed, and no add of the path before is its own.
-    const inHead =
-      inGit &&
-      git(bundle.root, ["cat-file", "-e", `HEAD:./${concept.path}`]) !== null;
+    let headChecked: boolean | undefined;
+    const inHead = () => {
+      headChecked ??=
+        inGit &&
+        git(bundle.root, ["cat-file", "-e", `HEAD:./${concept.path}`]) !== null;
+      return headChecked;
+    };
     if (!hasContentDate(concept)) {
       // A generated with by and no at gets an at, keeping its other fields;
       // any other generated (no by, an at that cannot be read) is fixed by
@@ -154,7 +156,7 @@ export function migrateDates(bundle: Bundle): DateMigration {
       // commit, or, for a document never committed, its first review
       // (ADR-021). A document changed since its last commit has no date to
       // take.
-      const date = inHead ? gitDate(bundle.root, concept.path) : undefined;
+      const date = inHead() ? gitDate(bundle.root, concept.path) : undefined;
       const dirty =
         date !== undefined &&
         git(bundle.root, ["diff", "--quiet", "HEAD", "--", concept.path]) ===
@@ -205,7 +207,9 @@ export function migrateDates(bundle: Bundle): DateMigration {
     // created when its content was.
     let created: { by: string; at: string } | null = null;
     if (fm.created === undefined) {
-      const first = inHead ? firsts.get(concept.path) : undefined;
+      const first = inHead()
+        ? firstGitDate(bundle.root, concept.path)
+        : undefined;
       created =
         first !== undefined && first.at.getTime() < new Date(base.at).getTime()
           ? { by: "process:git", at: first.raw }
