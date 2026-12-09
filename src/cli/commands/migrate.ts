@@ -294,6 +294,12 @@ export function formatMigrate(result: MigrateResult, write: boolean): string {
       "",
     );
   }
+  // A dry run of the first migration: the commands advised below refuse
+  // the bundle until --write migrates it (ADR-085).
+  const after =
+    plan.config !== null && !result.written.includes(plan.config.path)
+      ? " (once --write migrates the bundle)"
+      : "";
   // A document listed below with its note is not told twice.
   const listed = new Set(
     plan.remaining.filter((i) => i.note !== undefined).map((i) => i.path),
@@ -301,7 +307,7 @@ export function formatMigrate(result: MigrateResult, write: boolean): string {
   const left = plan.notes.filter((s) => !listed.has(s.path));
   if (left.length > 0) {
     lines.push(
-      "Left as they are",
+      `Left as they are${after}`,
       ...left.map((s) => `  ${s.path}  ${withAdvice(s.reason, s.remedy)}`),
       "",
     );
@@ -310,7 +316,7 @@ export function formatMigrate(result: MigrateResult, write: boolean): string {
     lines.push(
       // Each with the advice of its remedy (ADR-084), as the entry check
       // tells it; a note from a step that left it says why first.
-      "Still not following the rules after this",
+      `Still not following the rules after this${after}`,
       ...plan.remaining.map((i) => {
         // A note that tells the same issue stands for both.
         const head = i.reason.replace(/ \(.*\)$/, "");
@@ -320,7 +326,7 @@ export function formatMigrate(result: MigrateResult, write: boolean): string {
           i.note === undefined
             ? `${i.reason}: ${adviceOf(i)}`
             : withAdvice(
-                i.note.startsWith(head) ? i.note : `${i.reason} (${i.note})`,
+                i.note.startsWith(head) ? i.note : `${i.reason}; ${i.note}`,
                 i.remedy,
               );
         return `  ${i.path}  ${text}`;

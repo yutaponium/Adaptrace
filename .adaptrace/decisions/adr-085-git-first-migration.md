@@ -7,8 +7,8 @@ depends_on:
   - /decisions/adr-084-remedies.md
   - /decisions/adr-079-backfill-named-documents.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-09T05:58:02Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-09T05:58:02Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T05:58:02Z, sha256: { frontmatter: "v1:db0ba5415b6cd9d8defb85d7aef7ee397c590e5b8f56decdeb29340eabc3dacf", body: "v1:2e9f9335447cac89cbb4456fdddf94b19b59871e24049d0c92e68ccb1dae45fb" } }
+modified: { by: agent:claude, at: 2026-12-09T06:32:18Z }
+generated: { by: agent:claude, at: 2026-12-09T06:32:18Z, sha256: { frontmatter: "v1:db0ba5415b6cd9d8defb85d7aef7ee397c590e5b8f56decdeb29340eabc3dacf", body: "v1:899454c0e1e95dd140645942c1b266078c4014893bf561e0f2b8096e18ee8cd3" } }
 ---
 
 # gitは初回の移行だけで使い、移行した後はgitの状態でコマンドの動作を変えない
@@ -32,7 +32,7 @@ gitは、次の場面で使っていた。
 
 - gitを使うのは、移行前のバンドルに対する、バンドル全体の初回の `migrate` だけとする
   - gitの中では、これまでどおり日時とハッシュをgitから取る。前提（コミットしていない変更がない、浅いcloneでないなど）も変えない
-  - gitの外では、`--no-git` を付けたときだけ移行する。gitの日時とハッシュを使わずに `adaptrace.yml` を作り、日時やハッシュのない文書は規則に合わない文書として示す。gitの外へ誤ってコピーしたバンドルで、gitの日時を失わないようにするためである
+  - gitの外では、`--no-git` を付けたときだけ移行する。gitの日時とハッシュを使わずに `adaptrace.yml` を作り、ハッシュのない文書は規則に合わない文書として示す。内容の日時のない文書は、処理しなかった文書として示す。gitの外へ誤ってコピーしたバンドルで、gitの日時を失わないようにするためである
 - 移行前のバンドルでは、どの文書の対処も「バンドル全体の `migrate`」とする。文書を指定した `migrate` は断る
 - 移行した後は、どのコマンドもgitを見ない
   - バンドル全体の `migrate` は、規則に合わない文書を示すだけにする。ハッシュは追加しない
@@ -53,3 +53,4 @@ gitは、次の場面で使っていた。
 - ADR-079の安全策をやめる。移した文書、写した文書、変えた文書に、エージェントが `--by` でハッシュを追加するのを、gitの履歴で防いでいた。これからは `--by` の人の確認だけが根拠になる。ADR-082の「人の確認を信頼する」と同じ考え方である
 - 移行した後に手で書いた記録に、gitで確認してハッシュを自動で追加する機能はなくなる。`migrate <文書> --by` で追加する
 - 対処の種類は、移行の前か後かだけで決まり、gitの状態には依存しない
+- 初回の移行でgitが「記録の後に変わった」と示した文書も、移行した後は `--by` でハッシュを追加できる。移行した後はgitを見ないので、この区別は残らない。初回の移行の出力が `--reviewed` を案内するので、人はその案内に従う。`--by` の案内は「内容が記録のとおりなら」を条件にしている

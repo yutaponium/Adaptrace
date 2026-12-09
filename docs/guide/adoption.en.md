@@ -113,7 +113,7 @@ adaptrace init --title "Member Site"
 └── communications/index.md
 ```
 
-`adaptrace.yml` tells which version of the rules the bundle follows. In a folder that has documents already, `init` does not create it. Run `adaptrace migrate` there instead.
+`adaptrace.yml` tells which version of the rules the bundle follows. In a folder that has documents already, `init` does not create it. Run `adaptrace migrate` there instead, with `--no-git` for a folder not managed with git.
 
 If your project manages documents according to PMBOK, you can copy [the PMBOK document templates](../../examples/pmbok/README.md) instead of running `init`.
 How to use the templates, and how PMBOK documents are divided, are in [Updating PMBOK documents for a change request](pmbok.en.md).

@@ -294,14 +294,14 @@ export function unmigrated(root: string): boolean {
 export function configIssue(bundle: Bundle): string | null {
   const config = readConfig(bundle.root);
   if (config.state === "missing") {
-    return `the bundle has no ${CONFIG_FILE}, so its documents may follow the rules of an older version: run adaptrace migrate`;
+    return `the bundle has no ${CONFIG_FILE}, so its documents may follow the rules of an older version: run adaptrace migrate (outside git, with --no-git)`;
   }
   if (config.state === "invalid") return `${config.message}; fix it by hand`;
   if (config.state === "newer") {
     return `${CONFIG_FILE} has format ${config.format}, newer than ${FORMAT} of this version: update Adaptrace`;
   }
   if (config.format < FORMAT) {
-    return `${CONFIG_FILE} has format ${config.format}, older than ${FORMAT} of this version: run adaptrace migrate`;
+    return `${CONFIG_FILE} has format ${config.format}, older than ${FORMAT} of this version: run adaptrace migrate (outside git, with --no-git)`;
   }
   return null;
 }

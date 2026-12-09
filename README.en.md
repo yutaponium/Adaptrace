@@ -226,7 +226,7 @@ adaptrace validate
 
 How to bring in existing requirements and design documents is in [the adoption guide](docs/guide/adoption.en.md).
 
-For a bundle made with v2.x or earlier, run `adaptrace migrate --write` once. It brings the documents to the data format of this version and creates the settings file `adaptrace.yml`. Until then, the commands that write documents refuse to write to the bundle.
+For a bundle made with v2.x or earlier, run `adaptrace migrate --write` once. It brings the documents to the data format of this version and creates the settings file `adaptrace.yml`. For a folder not managed with git, add `--no-git`. Until then, the commands that write documents refuse to write to the bundle.
 
 ### Main commands
 

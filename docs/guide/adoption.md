@@ -111,7 +111,7 @@ adaptrace init --title "会員サイト"
 └── communications/index.md
 ```
 
-`adaptrace.yml` は、バンドルが従う規則の版を示すファイルです。すでに文書があるフォルダでは、`init` は `adaptrace.yml` を作りません。その場合は `adaptrace migrate` を実行してください。
+`adaptrace.yml` は、バンドルが従う規則の版を示すファイルです。すでに文書があるフォルダでは、`init` は `adaptrace.yml` を作りません。その場合は `adaptrace migrate` を実行してください。gitで管理していないフォルダでは、`--no-git` を付けます。
 
 PMBOKに沿って文書を管理しているプロジェクトでは、`init` の代わりに、[PMBOKの文書のテンプレート](../../examples/pmbok/README.md) をコピーしても構いません。
 テンプレートの使い方と、PMBOKの文書の分け方は、[PMBOKの文書を変更要求に合わせて更新する](pmbok.md) にあります。

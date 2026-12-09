@@ -58,7 +58,7 @@ export function missingDateIssues(bundle: Bundle): Issue[] {
         line: 1,
         // A record that does not follow the rules is fixed as the entry
         // check tells it (ADR-084); one never recorded is recorded by stamp.
-        message: `no readable 'generated.at' with the date of the content, so it cannot be compared (${formAdviceOf(c, notMigrated()) ?? stampAdvice()}${notMigrated() ? "; a bundle dated by git before v3.0.0 is dated with 'adaptrace migrate'" : ""})`,
+        message: `no readable 'generated.at' with the date of the content, so it cannot be compared (${notMigrated() ? wholeMigrateAdvice : (formAdviceOf(c) ?? stampAdvice())})`,
       }))
   );
 }

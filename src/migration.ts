@@ -344,9 +344,9 @@ export function planMigrate(
         if (hasContentDate(c)) continue;
         notes.push({
           path: c.path,
+          // It follows the rules: no remedy, but what a person decides.
           reason:
-            "no date of its content (generated), which git could have given; if it was dated by git, migrate the bundle in a git clone instead",
-          remedy: { kind: "reviewed" },
+            "no date of its content (generated), which git could have given: if git dated it, migrate the bundle in a git clone instead, before writing this; otherwise record it with adaptrace stamp <document> --by <you>",
         });
       }
     }

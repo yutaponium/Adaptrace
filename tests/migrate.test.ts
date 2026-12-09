@@ -1863,3 +1863,30 @@ test("validate tells a newer adaptrace.yml before a hash to add", async () => {
     await rm(r.dir, { recursive: true, force: true });
   }
 });
+
+test("a dry run of the first migration says its advice holds once --write migrates the bundle", async () => {
+  const r = await repo();
+  try {
+    await r.write("req/a.md", DOC("timestamp: 2026-01-01T00:00:00Z\n"));
+    r.commit();
+    const out = await cli(["migrate", r.bundle]);
+    expect(out.out).toContain("(once --write migrates the bundle)");
+    const written = await cli(["migrate", r.bundle, "--write"]);
+    expect(written.out).not.toContain("(once --write migrates the bundle)");
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
+test("validate on a bundle not migrated yet tells migrate once for a document without generated", async () => {
+  const r = await repo();
+  try {
+    await r.write("req/a.md", DOC(""));
+    const out = await cli(["validate", r.bundle]);
+    const line =
+      out.out.split("\n").find((l) => l.includes("missing-generated")) ?? "";
+    expect(line.match(/adaptrace migrate/g)?.length).toBe(1);
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
