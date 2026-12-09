@@ -3,7 +3,7 @@
 // only ask the person what they judged.
 import type { Bundle, Concept } from "./bundle";
 import { entryCheck } from "./conformance";
-import { latestRecords, staleGenerated } from "./drift";
+import { latestRecords, staleGenerated, wellFormedRecord } from "./drift";
 import { comments, safeEdit } from "./frontmatter";
 import { buildGraph, dependencyTarget } from "./graph";
 import { conceptHash, recordHash, sameHash } from "./hash";
@@ -95,9 +95,6 @@ export function planReview(
     files?: boolean;
     ack?: string[];
     given?: boolean;
-    // migrate --reviewed (ADR-082): the person reviewed the whole document,
-    // which migrate brings to the rules: no entry check.
-    whole?: boolean;
   } = {},
 ): ReviewChange | { error: string } {
   return planReviewed(bundle, path, because, read, stamp, {
@@ -118,26 +115,15 @@ function planReviewed(
     files?: boolean;
     ack?: string[];
     given?: boolean;
-    whole?: boolean;
   },
 ): ReviewChange | { error: string } {
   const settle = options.command === "settle";
   const changedOption = settle ? "--changed" : "--meaning-changed";
   const doc = bundle.concepts.get(path);
   if (doc === undefined) return { error: `${path} is not in the bundle` };
-  // migrate --reviewed on a document never recorded (ADR-084): the person
-  // reviewed its whole content, so the review records it with generated,
-  // as stamp records a new document; no --meaning-changed to claim.
-  const forced =
-    options.whole === true &&
-    !options.changed &&
-    latestRecords(doc.frontmatter).length === 0;
-  if (forced) options = { ...options, changed: true };
-  // The entry check (ADR-082), except for migrate --reviewed.
-  if (!options.whole) {
-    const refused = entryCheck(bundle, [path]);
-    if (refused !== null) return { error: refused };
-  }
+  // The entry check (ADR-082).
+  const refusedEntry = entryCheck(bundle, [path]);
+  if (refusedEntry !== null) return { error: refusedEntry };
   const fm = doc.frontmatter;
   if (settle && fm.status === "draft") {
     return {
@@ -214,21 +200,15 @@ function planReviewed(
   // which record the change (ADR-078). review records a review of the
   // body, so such a change left without a record is recorded first, with
   // or without --meaning-changed. The newest record or request tells it by
-  // its hash (the entry check saw one; migrate --reviewed takes the
-  // person's word where there is none).
+  // its hash (the entry check saw one).
   const recorded = latestRecords(fm).length > 0;
-  // migrate --reviewed: the person reviewed the whole document, keys
-  // changed by hand too (ADR-084); --meaning-changed records them with
-  // generated. stamp would refuse a document that does not follow the
-  // rules, so nothing here sends it there.
-  const moved = settle || options.whole ? false : frontmatterMoved(doc);
+  const moved = settle ? false : frontmatterMoved(doc);
   if (moved === true) {
     return {
       error: `${path}: its title, dependency keys or sources changed after its newest record or request without a record (by hand, or by a supersede rewrite of an earlier version whose review request is dated before a later record); review records a body edited by hand only: record that change with adaptrace stamp first (--verified when it does not change the meaning, as a supersede rewrite does not), or undo a dependency edited by hand and make it with adaptrace link`,
     };
   }
-  // Never recorded: a review of no recorded content would date it
-  // (migrate --reviewed records it with generated, above).
+  // Never recorded: a review of no recorded content would date it.
   if (!settle && !options.changed && !recorded) {
     return {
       error: `${path} has no record of its content (generated); give --meaning-changed to record it with generated, or record it with adaptrace stamp first`,
@@ -236,9 +216,7 @@ function planReviewed(
   }
   // --changed is for a body changed in the review: a content that is still
   // what a request recorded changed nothing since.
-  // Not when migrate --reviewed chose generated itself: no
-  // --meaning-changed to leave out.
-  if (options.changed && !forced) {
+  if (options.changed) {
     const now = conceptHash(doc);
     if (
       // Any request (a later link wrote its own, with the latest content)
@@ -318,6 +296,104 @@ function planReviewed(
     kept: kept.length,
     record: options.changed ? "generated" : "verified",
     recorded: Object.keys(files),
+  };
+}
+
+// migrate <document> --reviewed (ADR-084): the person reviewed the whole
+// document, so its records are made anew from that review, whatever form
+// the old ones had. Every review request goes (one not in a list, or one
+// stale cannot read, too), the legacy timestamp goes, a generated without
+// by or a readable at (or with a sha256 that is not valid) goes, and so do
+// such entries of verified. The content is then recorded with the hash:
+// with generated when the meaning changed (`changed`) or no generated is
+// left, with verified otherwise. Unlike review, no change made without a
+// record is looked for: the person's review covers it (ADR-082). The
+// caller refuses a document with validate's errors or a later version's
+// hash.
+export function planWholeReview(
+  bundle: Bundle,
+  path: string,
+  read: (path: string) => string,
+  stamp: Stamp,
+  options: { changed?: boolean; ack?: string[]; given?: boolean } = {},
+): ReviewChange | { error: string } {
+  const doc = bundle.concepts.get(path);
+  if (doc === undefined) return { error: `${path} is not in the bundle` };
+  const fm = doc.frontmatter;
+  const usable = (e: unknown) =>
+    wellFormedRecord(e) && recordHash(e).kind !== "invalid";
+  const unset: string[] = [];
+  const set: Record<string, unknown> = {};
+  const list = fm.review_requested;
+  const entries: unknown[] =
+    list === undefined || list === null
+      ? []
+      : Array.isArray(list)
+        ? list
+        : [list];
+  if (list !== undefined) unset.push("review_requested");
+  if (fm.timestamp !== undefined) unset.push("timestamp");
+  const generatedKept = fm.generated !== undefined && usable(fm.generated);
+  if (fm.generated !== undefined && !generatedKept) unset.push("generated");
+  const v = fm.verified;
+  if (v !== undefined) {
+    const all = Array.isArray(v) ? v : [v];
+    const kept = all.filter(usable);
+    if (kept.length === 0) unset.push("verified");
+    else if (kept.length < all.length) set.verified = kept;
+  }
+  const changed = options.changed === true;
+  const generated = changed || !generatedKept;
+  // A meaning changed in the review changed the content: one still what
+  // generated recorded changed nothing.
+  if (changed && generatedKept) {
+    const r = recordHash(fm.generated);
+    if (r.kind === "hash" && sameHash(r.hash, conceptHash(doc))) {
+      return {
+        error: `${path}: its content has not changed since its generated; leave out --meaning-changed to record the review with verified`,
+      };
+    }
+  }
+  const ack = ackedDocuments(bundle, options.ack ?? []);
+  if ("error" in ack) return ack;
+  const refused = hiddenError(bundle, path, [
+    ...ack,
+    ...settledBecause(bundle, path, entries, []),
+  ]);
+  if (refused !== null) return { error: refused };
+  const before = read(path);
+  const edited =
+    unset.length === 0 && Object.keys(set).length === 0
+      ? before
+      : safeEdit(before, set, unset);
+  if (edited === null || comments(edited) < comments(before)) {
+    return {
+      error: `${path}: its records cannot be rewritten safely (a comment, a quoted key or another form the edit would change); edit the frontmatter by hand`,
+    };
+  }
+  const plan = planStamp(bundle, [path], () => edited, stamp, {
+    verified: !generated,
+    given: options.given ?? false,
+    check: false,
+    errors: false,
+  });
+  if ("error" in plan) return plan;
+  const [change] = plan.changes;
+  if (change === undefined) return { error: `${path}: nothing to record` };
+  return {
+    path,
+    before,
+    text: change.text,
+    settled: entries.map((e) =>
+      e !== null &&
+      typeof e === "object" &&
+      typeof (e as Record<string, unknown>).because === "string"
+        ? ((e as Record<string, unknown>).because as string)
+        : null,
+    ),
+    kept: 0,
+    record: generated ? "generated" : "verified",
+    recorded: [],
   };
 }
 

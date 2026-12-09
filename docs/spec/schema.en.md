@@ -236,7 +236,7 @@ The features that write set the datetimes as follows.
 | `supersede` (moved documents, old document) | Not changed | Moved forward | Not changed |
 | `stamp` | Unchanged | Moved | Moved. With `--verified`, unchanged, and an entry is added to `verified` |
 | `migrate` | Written only when missing | Written when missing, or when older than the `generated` it writes. Moved in a document that gets a hash | Written only when missing. A `sha256` is added to the latest record |
-| `migrate --reviewed` | Unchanged | Moved | Unchanged. A `verified` entry is added. Moved with `--meaning-changed` |
+| `migrate --reviewed` | Unchanged | Moved | Unchanged. A `verified` entry is added. Moved with `--meaning-changed`, and where no usable `generated` is left |
 | `set` | Unchanged | Moved | Moved only when `title` or `sources` changes |
 | `link` | Unchanged | Moved | Unchanged. A review request or `verified` is added. Moved for a `status: draft` document |
 | `settle` | Unchanged | Moved | Unchanged. `verified` is added. Moved with `--changed` |
@@ -309,7 +309,15 @@ Brings a bundle to the data format of this version ([ADR-082](../../.adaptrace/d
 - A document without a record follows the rules. A new document is recorded with `stamp`
 - In a migrated bundle (its `adaptrace.yml` has this version's format), `migrate` on the whole bundle takes no dates: a new document's content is not taken as recorded by a git date without a person. A new document is recorded with `stamp`. It still adds the hash to a document whose content git shows unchanged since its record, such as one written by hand and committed after `init`. Outside git, in a shallow clone, or while the bundle has changes not committed, it adds none, and only lists the documents that do not follow the rules. Each is listed with the advice of its remedy (ADR-084)
 - `adaptrace migrate <document>... --by <actor>` adds the hash on the person's word, also to documents git cannot check ("Adding hashes" below, [ADR-079](../../.adaptrace/decisions/adr-079-backfill-named-documents.md)). It writes no dates
-- `adaptrace migrate <document> --reviewed --by <actor>` records that the person reviewed the whole document. It takes one document, as `review` does. It removes every review request (`review_requested`) and records the content in `verified` with its hash. With `--meaning-changed`, it records it in `generated`. A document never recorded is recorded in `generated` without `--meaning-changed`, as `stamp` records a new document, since the person reviewed its whole content (ADR-084). It checks and records as `review` does, with the same process, and refuses what `review` refuses. The only differences are that it does not refuse a document whose latest record or request has no hash it can read, nor one whose title, dependency keys or `sources` were changed by hand after its record, since the person reviewed the whole document. The review covers the title, the dependency keys and `sources` too: where it cannot be told whether they were changed by hand, the word of `--by` is taken (the maintainer's decision, 2026-12-09). It does not ask for `stamp` first, since `stamp` refuses a document that does not follow the rules (ADR-084). A document that follows the rules is refused: its review is recorded with `review`. So is one whose latest record is only the legacy `timestamp`, and one that would still not follow the rules after the review, such as one with a record without `by` or a readable `at`: write the record as `{ by, at }` by hand first
+- `adaptrace migrate <document> --reviewed --by <actor>` makes the records anew, on the ground that the person reviewed the whole document (ADR-084). It takes one document, as `review` does
+  - It removes every review request (`review_requested`), including a `review_requested` that is not a list and a request that cannot be read
+  - It removes the legacy `timestamp`
+  - It removes a `generated` without `by` or a readable `at`, or with a `sha256` that is not valid. From `verified`, it removes only the entries that match the same conditions, and keeps the others
+  - It then records the content as it is, with its hash. With `--meaning-changed`, and where no usable `generated` is left, it records it in `generated`; so is a document never recorded. Otherwise it records it in `verified`
+  - Unlike `review`, it does not look for content or keys changed by hand after the record, since the person reviewed the whole document. The review covers the title, the dependency keys and `sources` too (the maintainer's decision, 2026-12-09)
+  - It refuses a document that follows the rules (its review is recorded with `review`), one with `validate` errors (fixed by hand), one with a hash a later version wrote (update Adaptrace), and one whose frontmatter cannot be rewritten safely (a comment or a quoted key, for example; fixed by hand)
+  - Where a dependency changed after the record, it asks for `--ack`, also when it records in `generated` ("Checks before writing `verified`" below)
+  - With `--meaning-changed`, a document whose content matches the hash of its `generated` is refused too
 - When `format` in `adaptrace.yml` is newer than this version, or `adaptrace.yml` cannot be read, it is a usage error (exit code 2)
 - The directory given is taken as the bundle root. The marks of a bundle root are `adaptrace.yml` and an `index.md` that declares `okf_version` ([ADR-083](../../.adaptrace/decisions/adr-083-bundle-root.md)). `log.md` is no mark: OKF allows it in any directory, and it may be the project's own
 - When a directory above has a mark, the directory given is inside a bundle: a usage error (exit code 2). When a directory below has a mark, the directory given holds another bundle: a usage error too, whether the directory given has a mark or not. This holds with or without `--write`, and for a positional and for `--bundle`. This keeps `adaptrace.yml` out of it
@@ -369,8 +377,8 @@ Every command that writes first runs the entry check ([ADR-082](../../.adaptrace
 bring it to the rules with adaptrace migrate (adaptrace migrate <document> --by <you> for a content you checked is as recorded, --reviewed for one you reviewed)
 ```
 
-  - A review request without a hash: review the document, then record it with `migrate <document> --reviewed --by <actor>`
-  - The legacy `timestamp`, a record without `by` or `at`, a request that cannot be read, a `review_requested` that is not a list, or a `sha256` that is not valid: `migrate` cannot fix these, so it says to fix them by hand. A `sha256` that is not valid is removed, then added with `migrate <document> --by`
+  - Any other problem of the records and requests: review the document, then record it with `migrate <document> --reviewed --by <actor>`. That is a review request without a hash, the legacy `timestamp`, a record without `by` or `at`, a request that cannot be read, a `review_requested` that is not a list, or a `sha256` that is not valid. `migrate --reviewed` makes the records anew
+  - `validate` errors, a frontmatter that cannot be read, and the records given for a document to create: it says to fix them by hand
   - A hash of a method a later version wrote: update Adaptrace
 
 - Up to v2.x, each command judged and advised on its own about records and requests without a hash and the old `timestamp`. v3.0.0 replaced that with this check

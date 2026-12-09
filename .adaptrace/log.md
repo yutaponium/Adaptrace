@@ -2,6 +2,7 @@
 
 ## 2026-12-09
 
+* **Update**: [ADR-084](/decisions/adr-084-remedies.md) に追記した。`migrate <文書> --reviewed` を、人の見直しを根拠に記録を作り直すコマンドにし、記録と依頼の問題の対処をほぼすべて `--reviewed` にする（メンテナーの判断）。案内が指す `--reviewed` が、`review` と共有する判定で断られる行き止まりが、レビューで続いたためである
 * **Create**: [ADR-084](/decisions/adr-084-remedies.md) を作成した。規則に合わない文書の対処を、理由ごとに4つの種類（`migrate`、`--reviewed`、手での修正、Adaptraceの更新）で1か所に決め、すべての案内をそこから作る。修正するコマンドは `migrate` だけとする（メンテナーの判断）。案内が手で書かれて散らばり、案内どおりに実行すると別のコマンドに断られる誤りが、レビューで続いたためである
 * **Create**: [ADR-083](/decisions/adr-083-bundle-root.md) を作成した。`adaptrace.yml` があるディレクトリを、Adaptraceのバンドルのルートとする。ルートの印は `adaptrace.yml` と、`okf_version` を書いた `index.md` だけにし、`log.md` は使わない（メンテナーの判断）。OKFにはルートに必ず置くファイルがなく、`adaptrace migrate` の入れ子の検出が推測になり、レビューで収束しなかったためである
 * **Update**: [ADR-082](/decisions/adr-082-entry-check.md) に従い、`adaptrace migrate` と設定のファイル `adaptrace.yml` を追加した。このバンドルにも `adaptrace.yml` を置いた

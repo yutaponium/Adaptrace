@@ -32,10 +32,13 @@ export type Remedy =
   // A latest record without a hash: migrate adds it (from git, or on the
   // word of --by for a content checked to be as recorded).
   | { kind: "migrate" }
-  // A review request without a hash: the person reviews the whole
-  // document, and migrate --reviewed records it.
+  // Every other record or request the rules do not read (no hash, no by,
+  // no readable at, a sha256 that is not valid, the legacy timestamp, a
+  // review_requested that is not a list): the person reviews the whole
+  // document, and migrate --reviewed makes its records anew.
   | { kind: "reviewed" }
-  // What no command can fix: a person edits the frontmatter.
+  // What no command can fix: validate's errors, a frontmatter that cannot
+  // be read or edited safely, the records given for a new document.
   | { kind: "hand"; fix: string }
   // A record a later version wrote: that version reads it.
   | { kind: "update" };
@@ -76,10 +79,7 @@ function recordIssue(concept: Concept): FormIssue | null {
         path,
         reason: `its ${key} has no by, or no at with a time and a UTC offset`,
         mechanical: false,
-        remedy: {
-          kind: "hand",
-          fix: `write the by of its ${key}, and its at with a time and a UTC offset, by hand`,
-        },
+        remedy: { kind: "reviewed" },
       };
     }
   }
@@ -92,7 +92,7 @@ function recordIssue(concept: Concept): FormIssue | null {
         path,
         reason: "review_requested is not a list",
         mechanical: false,
-        remedy: { kind: "hand", fix: "make review_requested a list by hand" },
+        remedy: { kind: "reviewed" },
       };
     }
     for (const entry of requests) {
@@ -105,10 +105,7 @@ function recordIssue(concept: Concept): FormIssue | null {
           reason:
             "it has a review request that cannot be read (no by, or an at without a UTC offset, for example)",
           mechanical: false,
-          remedy: {
-            kind: "hand",
-            fix: "write the by of that request, and its at with a time and a UTC offset, by hand",
-          },
+          remedy: { kind: "reviewed" },
         };
       }
       const r = recordHash(entry);
@@ -120,15 +117,7 @@ function recordIssue(concept: Concept): FormIssue | null {
               ? "it has a review request without a hash (written before hashes)"
               : "it has a review request with a sha256 that is not valid",
           mechanical: false,
-          // A request's hash is never written by hand: one that is not
-          // valid goes, and the review settles the request.
-          remedy:
-            r.kind === "none"
-              ? { kind: "reviewed" }
-              : {
-                  kind: "hand",
-                  fix: "remove the sha256 of that request by hand, then review the document and run adaptrace migrate <document> --reviewed --by <you>",
-                },
+          remedy: { kind: "reviewed" },
         };
       }
     }
@@ -140,10 +129,7 @@ function recordIssue(concept: Concept): FormIssue | null {
         reason:
           "its latest record is the legacy timestamp, without by or a hash",
         mechanical: false,
-        remedy: {
-          kind: "hand",
-          fix: "write generated: { by, at } by hand in place of the timestamp",
-        },
+        remedy: { kind: "reviewed" },
       };
     }
     const r = recordHash(entry);
@@ -165,10 +151,7 @@ function recordIssue(concept: Concept): FormIssue | null {
         path,
         reason: "its latest record has a sha256 that is not valid",
         mechanical: false,
-        remedy: {
-          kind: "hand",
-          fix: "remove that sha256 by hand (never write one), then add it with adaptrace migrate <document> --by <you> for a content you checked is as recorded",
-        },
+        remedy: { kind: "reviewed" },
       };
     }
   }

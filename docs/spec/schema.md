@@ -241,7 +241,7 @@ gitのコミットの日時は使いません。コミットするまで決ま�
 | `supersede`（付け替えた文書、古い文書） | 変えない | 進める | 変えない |
 | `stamp` | 変えない | 進める | 進める。`--verified` では変えず、`verified` を追加する |
 | `migrate` | ないときだけ書く | ないとき、または書く `generated` より古いときに書く。ハッシュを追加した文書では進める | ないときだけ書く。最新の記録に `sha256` を追加する |
-| `migrate --reviewed` | 変えない | 進める | 変えない。`verified` を追加する。`--meaning-changed` では進める |
+| `migrate --reviewed` | 変えない | 進める | 変えない。`verified` を追加する。`--meaning-changed` のときと、使える `generated` がないときは進める |
 | `set` | 変えない | 進める | `title` か `sources` が変わったときだけ進める |
 | `link` | 変えない | 進める | 変えない。見直しの依頼か `verified` を追加する。`status: draft` の文書では進める |
 | `settle` | 変えない | 進める | 変えない。`verified` を追加する。`--changed` では進める |
@@ -314,7 +314,15 @@ generated: { by: human:alice, at: 2026-12-01T10:00:00+09:00, sha256: { frontmatt
 - 記録のない文書は、規則に合う文書として扱います。新しく書いた文書は、`stamp` で記録します
 - 移行が済んだバンドル（`adaptrace.yml` がこのバージョンの版）では、バンドル全体の `migrate` は日時を書きません。新しい文書の内容を、gitの日時で人の確認なしに記録済みにしないためです。新しい文書は、`stamp` で記録します。ハッシュは、記録の後に内容が変わっていないことをgitで確認できる文書に追加します。`init` の後に手で書いてコミットした文書などです。gitの外、浅いclone、バンドルにコミットしていない変更があるときは追加せず、規則に合わない文書を示すだけです。示す文書には、理由ごとの対処の案内を付けます（ADR-084）
 - `adaptrace migrate <文書>... --by <actor>` は、gitで確認できない文書にも、人の確認を根拠にハッシュを追加します（下の「ハッシュの追加」、[ADR-079](../../.adaptrace/decisions/adr-079-backfill-named-documents.md)）。日時は書きません
-- `adaptrace migrate <文書> --reviewed --by <actor>` は、人が文書の全体を見直したことを記録します。`review` と同じく、文書は1つだけ指定します。見直しの依頼（`review_requested`）をすべて削除し、今の内容を `verified` にハッシュ付きで記録します。`--meaning-changed` を付けると、`generated` に記録します。記録のない文書は、`--meaning-changed` がなくても `generated` に記録します。新しい文書を `stamp` が記録するのと同じく、人が内容の全体を見直したためです（ADR-084）。判定と記録は `review` と同じ処理で行い、`review` が断る文書は同じく断ります。`review` と違うのは、最新の記録か依頼に読めるハッシュがなくても断らないことと、記録の後にタイトル、依存関係のキー、`sources` を手で変えた文書も断らないことです。人が文書の全体を見直したためです。見直しには、タイトル、依存関係のキー、`sources` も含みます。手で変えたかを判定できなくても、`--by` の人の確認を根拠に記録します（メンテナーの判断、2026-12-09）。`stamp` は規則に合わない文書を断るので、先に `stamp` を求めません（ADR-084）。規則に合う文書は断ります。その見直しは `review` で記録します。最新の記録が古い `timestamp` だけの文書と、見直しを記録しても規則に合わない文書も断ります。`by` か読める `at` のない記録がある文書などです。先に記録を `{ by, at }` の形で手で書きます
+- `adaptrace migrate <文書> --reviewed --by <actor>` は、人が文書の全体を見直したことを根拠に、記録を作り直します（ADR-084）。`review` と同じく、文書は1つだけ指定します
+  - 見直しの依頼（`review_requested`）をすべて削除します。リストでない `review_requested` と、読めない依頼も削除します
+  - 旧形式の `timestamp` を削除します
+  - `by` か読める `at` のない `generated` と、正しくない `sha256` を持つ `generated` を削除します。`verified` は、同じ条件に合う項目だけを削除し、ほかの項目を残します
+  - そのうえで、今の内容をハッシュ付きで記録します。`--meaning-changed` を付けたときと、使える `generated` が残らないときは `generated` に記録します。記録のない文書も同じです。それ以外は `verified` に記録します
+  - `review` と違い、記録の後に手で変えた内容やキーを探しません。人が文書の全体を見直したためです。見直しには、タイトル、依存関係のキー、`sources` も含みます（メンテナーの判断、2026-12-09）
+  - 断るのは次の文書です。規則に合う文書（見直しは `review` で記録します）、`validate` のエラーがある文書（手で修正します）、後のバージョンが書いたハッシュがある文書（Adaptraceを更新します）、フロントマターを安全に書き換えられない文書（コメントや引用符のあるキーなど。手で修正します）です
+  - 記録の後に変わった依存先があれば、`--ack` で確認を求めます。`generated` に記録するときも同じです（下の「`verified` を書く前の確認」）
+  - `--meaning-changed` を付けたのに、内容が `generated` のハッシュと同じ文書も断ります
 - `adaptrace.yml` の `format` がこのバージョンより新しいときと、`adaptrace.yml` を読めないときは、使い方の誤り（終了コード2）にします
 - 指定したディレクトリを、バンドルのルートとして扱います。バンドルのルートの印は、`adaptrace.yml` と、`okf_version` を書いた `index.md` です（[ADR-083](../../.adaptrace/decisions/adr-083-bundle-root.md)）。`log.md` は、OKFではどの階層にも置け、プロジェクトのファイルの場合もあるので、印として使いません
 - 上の階層に印があるとき、指定したディレクトリはバンドルの中のディレクトリなので、使い方の誤り（終了コード2）にします。下の階層に印があるときも、別のバンドルを含むディレクトリなので、使い方の誤りにします。指定したディレクトリに印があっても同じです。`--write` の有無にかかわらず、位置引数でも `--bundle` でも同じです。そのディレクトリに `adaptrace.yml` を作らないためです
@@ -374,8 +382,8 @@ generated: { by: human:alice, at: 2026-12-01T10:00:00+09:00, sha256: { frontmatt
 bring it to the rules with adaptrace migrate (adaptrace migrate <document> --by <you> for a content you checked is as recorded, --reviewed for one you reviewed)
 ```
 
-  - ハッシュのない見直しの依頼：見直してから `migrate <文書> --reviewed --by <actor>` で記録するよう示します
-  - 旧形式の `timestamp`、`by` か `at` のない記録、読めない依頼、リストでない `review_requested`、正しくない `sha256`：`migrate` では修正できないので、手で修正するよう示します。正しくない `sha256` は、削除してから `migrate <文書> --by` で追加します
+  - そのほかの記録と依頼の問題：見直してから `migrate <文書> --reviewed --by <actor>` で記録するよう示します。ハッシュのない依頼、旧形式の `timestamp`、`by` か `at` のない記録、読めない依頼、リストでない `review_requested`、正しくない `sha256` です。`migrate --reviewed` が記録を作り直します
+  - `validate` のエラー、読めないフロントマター、作る文書に渡した記録：手で修正するよう示します
   - 後のバージョンが書いた方式のハッシュ：Adaptraceの更新を示します
 
 - v2.xまでは、ハッシュのない記録や依頼、古い `timestamp` について、各コマンドが個別に判定し、案内していました。v3.0.0で、この検査に置き換えました

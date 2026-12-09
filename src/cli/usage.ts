@@ -14,7 +14,8 @@ Commands:
                       adaptrace.yml; lists what needs a person (shows the plan; --write
                       applies). migrate <document>... --by <you>: add the hash on your word
                       that the content is as recorded; migrate <document> --reviewed: you reviewed it
-                      whole: its review requests go and the content is recorded
+                      whole: its records are made anew (review requests, the legacy timestamp
+                      and records without by or a readable at go) and the content is recorded
   graph [bundle]      Print the dependency graph
   impact <document>   List documents to review when <document> changes
   assess <document>   Show what changed for each direct dependent of <document>;

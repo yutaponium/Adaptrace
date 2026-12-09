@@ -757,7 +757,7 @@ test("a bundle root under a project's log.md, or reached through a symlink, is j
   }
 });
 
-test("migrate --reviewed refuses a record a review cannot fix", async () => {
+test("migrate --reviewed makes a record without by anew (ADR-084)", async () => {
   const r = await repo();
   try {
     await r.write(
@@ -774,8 +774,10 @@ test("migrate --reviewed refuses a record a review cannot fix", async () => {
       "--by",
       "human:x",
     ]);
-    expect(out.code).toBe(2);
-    expect(out.out).toContain("by hand first");
+    // The person reviewed the whole document: the record nobody can read
+    // goes, and the content is recorded with generated.
+    expect(out.code).toBe(0);
+    expect(out.out).toContain("generated: { by: human:x");
   } finally {
     await rm(r.dir, { recursive: true, force: true });
   }
@@ -884,7 +886,7 @@ test("a shallow clone is refused before anything", async () => {
   }
 });
 
-test("migrate --reviewed refuses a legacy timestamp beside a request, and records a document never recorded with generated", async () => {
+test("migrate --reviewed records a legacy timestamp beside a request, and a document never recorded, with generated", async () => {
   const r = await repo();
   try {
     await r.write(
@@ -909,8 +911,10 @@ test("migrate --reviewed refuses a legacy timestamp beside a request, and record
       "--by",
       "human:y",
     ]);
-    expect(f.code).toBe(2);
-    expect(f.out).toContain("legacy timestamp");
+    // The timestamp and the request go (ADR-084).
+    expect(f.code).toBe(0);
+    expect(f.out).toContain("-timestamp:");
+    expect(f.out).toContain("generated: { by: human:y");
     const d = await cli([
       "migrate",
       "req/d.md",
@@ -947,7 +951,7 @@ test("the form check on the conformance fixture", async () => {
   expect(issues.get("req/legacy.md")?.reason).toContain("legacy timestamp");
 });
 
-test("migrate --reviewed refuses a request stale cannot read, and takes a dependency edited after a hashed record as reviewed", async () => {
+test("migrate --reviewed removes a request stale cannot read, and takes a dependency edited after a hashed record as reviewed", async () => {
   const r = await repo();
   try {
     await r.write("req/b.md", DOC(GENERATED));
@@ -968,8 +972,11 @@ test("migrate --reviewed refuses a request stale cannot read, and takes a depend
       "--by",
       "human:y",
     ]);
-    expect(x.code).toBe(2);
-    expect(x.out).toContain("stale cannot read");
+    // The request goes with the others, and the review is recorded with
+    // verified over the generated that is there (ADR-084).
+    expect(x.code).toBe(0);
+    expect(x.out).toContain("-review_requested:");
+    expect(x.out).toContain("verified");
     await stamp(r.bundle, "req/y.md", "human:y");
     const y = await r.read("req/y.md");
     await r.write(
@@ -1017,7 +1024,7 @@ test("a bundle with changes not committed is refused before anything", async () 
   }
 });
 
-test("migrate refuses the directory around a bundle, and --reviewed a review_requested that is a scalar", async () => {
+test("migrate refuses the directory around a bundle, and --reviewed removes a review_requested that is a scalar", async () => {
   const r = await repo();
   try {
     await r.write("index.md", '---\nokf_version: "0.2"\n---\n\n# B\n');
@@ -1035,8 +1042,8 @@ test("migrate refuses the directory around a bundle, and --reviewed a review_req
       "--by",
       "human:x",
     ]);
-    expect(out.code).toBe(2);
-    expect(out.out).toContain("not a list");
+    expect(out.code).toBe(0);
+    expect(out.out).toContain("-review_requested: /req/a.md");
   } finally {
     await rm(r.dir, { recursive: true, force: true });
   }
@@ -1236,7 +1243,7 @@ test("outside git, a directory deep inside a bundle is refused", async () => {
   }
 });
 
-test("migrate --reviewed asks for the date of a generated without its at", async () => {
+test("migrate --reviewed records a generated without its at anew", async () => {
   const r = await repo();
   try {
     await r.write("req/a.md", DOC("generated: { by: human:a }\n"));
@@ -1250,8 +1257,8 @@ test("migrate --reviewed asks for the date of a generated without its at", async
       "--by",
       "human:x",
     ]);
-    expect(out.code).toBe(2);
-    expect(out.out).toContain("its generated has no at");
+    expect(out.code).toBe(0);
+    expect(out.out).toContain("generated: { by: human:x");
   } finally {
     await rm(r.dir, { recursive: true, force: true });
   }
@@ -1377,7 +1384,9 @@ test("a rerun lists each document left with the advice of its remedy (ADR-084)",
     r.commit();
     const out = await cli(["migrate", r.bundle]);
     expect(out.out).toContain("req/a.md  its latest record has a sha256");
-    expect(out.out).toContain("remove that sha256 by hand");
+    expect(out.out).toContain(
+      "adaptrace migrate <document> --reviewed --by <you>",
+    );
   } finally {
     await rm(r.dir, { recursive: true, force: true });
   }
@@ -1439,6 +1448,108 @@ test("a document with validate's errors keeps its remedy, whatever a step's note
     );
     expect(left.reason).toBe("validate reports errors in it");
     expect(left.remedy).toEqual({ kind: "hand", fix: "fix them first" });
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
+test("migrate --reviewed makes every record anew that the rules do not read, keeping the ones they do (ADR-084)", async () => {
+  const r = await repo();
+  try {
+    await r.write(
+      "req/a.md",
+      DOC(
+        "timestamp: 2026-01-01T00:00:00Z\ngenerated: { at: 2026-01-01T00:00:00Z }\nverified:\n  - { by: human:a, at: 2026-01-03T00:00:00Z }\n  - { at: bad }\nreview_requested: { by: x }\n",
+      ),
+    );
+    await r.write("req/b.md", DOC(GENERATED));
+    r.commit();
+    const out = await cli([
+      "migrate",
+      "req/a.md",
+      "--bundle",
+      r.bundle,
+      "--reviewed",
+      "--by",
+      "human:z",
+      "--write",
+    ]);
+    expect(out.code).toBe(0);
+    const text = await r.read("req/a.md");
+    expect(text).not.toContain("timestamp:");
+    expect(text).not.toContain("review_requested");
+    expect(text).not.toContain("at: bad");
+    // The entry the rules read stays; no usable generated was left, so
+    // the review is recorded with generated.
+    expect(text).toContain("- { by: human:a, at: 2026-01-03T00:00:00Z }");
+    expect(text).toMatch(/\ngenerated: \{ by: human:z, at: [^,]+, sha256: /);
+    expect(
+      formIssues(await loadBundle(r.bundle), ["req/a.md"], { errors: false }),
+    ).toEqual([]);
+    // A usable generated stays, and the review goes to verified; with
+    // --meaning-changed on a content generated already records, refused.
+    await stamp(r.bundle, "req/b.md", "human:y");
+    const b = await r.read("req/b.md");
+    await r.write(
+      "req/b.md",
+      b.replace(
+        "---\n\n",
+        "review_requested:\n  - { by: adaptrace/1, at: 2099-01-01 }\n---\n\n",
+      ),
+    );
+    r.commit();
+    const same = await cli([
+      "migrate",
+      "req/b.md",
+      "--bundle",
+      r.bundle,
+      "--reviewed",
+      "--meaning-changed",
+      "--by",
+      "human:z",
+    ]);
+    expect(same.code).toBe(2);
+    expect(same.out).toContain("leave out --meaning-changed");
+    const kept = await cli([
+      "migrate",
+      "req/b.md",
+      "--bundle",
+      r.bundle,
+      "--reviewed",
+      "--by",
+      "human:z",
+      "--write",
+    ]);
+    expect(kept.code).toBe(0);
+    const after = await r.read("req/b.md");
+    expect(after).toContain("generated: { by: human:y");
+    expect(after).toMatch(/\nverified:[\s\S]*by: human:z/);
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
+test("migrate --reviewed refuses a document with validate's errors", async () => {
+  const r = await repo();
+  try {
+    await r.write(
+      "req/a.md",
+      DOC(
+        `${GENERATED}depends_on: /req/a.md\nreview_requested:\n  - { by: adaptrace/1, at: 2026-01-02T00:00:00Z }\n`,
+      ),
+    );
+    r.commit();
+    const out = await cli([
+      "migrate",
+      "req/a.md",
+      "--bundle",
+      r.bundle,
+      "--reviewed",
+      "--by",
+      "human:z",
+    ]);
+    expect(out.code).toBe(2);
+    expect(out.out).toContain("validate reports errors");
   } finally {
     await rm(r.dir, { recursive: true, force: true });
   }

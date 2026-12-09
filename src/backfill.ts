@@ -481,11 +481,8 @@ export function planBackfill(
             ? {
                 path: c.path,
                 reason:
-                  "it has no record with a time to add the hash to: write the at of its record by hand",
-                remedy: {
-                  kind: "hand",
-                  fix: "write the at of its record by hand",
-                },
+                  "it has no record with a time to add the hash to: review it, then record the review with adaptrace migrate <document> --reviewed --by <you>, which makes its records anew",
+                remedy: { kind: "reviewed" },
               }
             : {
                 path: c.path,
@@ -501,11 +498,9 @@ export function planBackfill(
     if (latest.some((e) => typeof e === "object" && !wellFormedRecord(e))) {
       skipped.push({
         path: c.path,
-        reason: "its latest record has no by or no readable at: fix it by hand",
-        remedy: {
-          kind: "hand",
-          fix: "write the by and the at of its latest record by hand",
-        },
+        reason:
+          "its latest record has no by or no readable at: review it, then record the review with adaptrace migrate <document> --reviewed --by <you>, which makes its records anew",
+        remedy: { kind: "reviewed" },
       });
       return false;
     }
@@ -522,11 +517,8 @@ export function planBackfill(
       skipped.push({
         path: c.path,
         reason:
-          "its latest record is the legacy timestamp: write generated: { by, at } by hand",
-        remedy: {
-          kind: "hand",
-          fix: "write generated: { by, at } by hand in place of the timestamp",
-        },
+          "its latest record is the legacy timestamp: review it, then record the review with adaptrace migrate <document> --reviewed --by <you>, which makes its records anew",
+        remedy: { kind: "reviewed" },
       });
       return false;
     }

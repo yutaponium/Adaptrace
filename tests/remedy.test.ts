@@ -58,36 +58,6 @@ const quiet = () => {
   spyOn(console, "error").mockImplementation(() => {});
 };
 
-// What a person does for each fix by hand the advice names.
-const HAND: [RegExp, (text: string) => string][] = [
-  [
-    /write the by of its generated, and its at/,
-    (t) => t.replace(/^generated: .*$/m, GENERATED.trimEnd()),
-  ],
-  [
-    /write generated: \{ by, at \} by hand in place of the timestamp/,
-    (t) => t.replace(/^timestamp: .*$/m, GENERATED.trimEnd()),
-  ],
-  [
-    /make review_requested a list by hand/,
-    (t) =>
-      t.replace(/^review_requested: (\{.*\})$/m, "review_requested:\n  - $1"),
-  ],
-  [
-    /write the by of that request, and its at/,
-    (t) =>
-      t.replace(
-        /^ {2}- \{ at: [^,]+, because/m,
-        `  - { by: human:sato, at: ${AT}, because`,
-      ),
-  ],
-  [
-    /remove the sha256 of that request by hand/,
-    (t) => t.replace(/, sha256: "[^"]*"/, ""),
-  ],
-  [/remove that sha256 by hand/, (t) => t.replace(/, sha256: "[^"]*"/, "")],
-];
-
 // Follows the remedies until the entry check passes; returns the kinds.
 async function follow(dir: string, commit: () => void): Promise<string[]> {
   const kinds: string[] = [];
@@ -132,12 +102,10 @@ async function follow(dir: string, commit: () => void): Promise<string[]> {
           ]),
         ).toBe(0);
         break;
-      case "hand": {
-        const fix = HAND.find(([pattern]) => pattern.test(advice));
-        if (fix === undefined) throw new Error(`no hand fix for: ${advice}`);
-        await writeFile(file, fix[1](await readFile(file, "utf8")));
-        break;
-      }
+      case "hand":
+        // Only validate's errors and a frontmatter that cannot be read or
+        // edited are left to a person (ADR-084).
+        throw new Error(`a record or request left to a hand fix: ${advice}`);
       case "update":
         throw new Error("a later version's record is read by that version");
     }
@@ -159,31 +127,27 @@ const CASES: [string, string, string[]][] = [
     `${GENERATED}review_requested:\n  - { by: adaptrace/supersede, at: 2026-11-02T10:00:00+09:00, because: /req/b.md }\n`,
     ["reviewed"],
   ],
-  [
-    "a generated without at",
-    "generated: { by: human:sato }\n",
-    ["hand", "migrate"],
-  ],
-  ["the legacy timestamp", `timestamp: ${AT}\n`, ["hand", "migrate"]],
+  ["a generated without at", "generated: { by: human:sato }\n", ["reviewed"]],
+  ["the legacy timestamp", `timestamp: ${AT}\n`, ["reviewed"]],
   [
     "a review_requested that is not a list",
     `${GENERATED}review_requested: { by: adaptrace/supersede, at: 2026-11-02T10:00:00+09:00, because: /req/b.md }\n`,
-    ["hand", "reviewed"],
+    ["reviewed"],
   ],
   [
     "a review request that cannot be read",
     `${GENERATED}review_requested:\n  - { at: 2026-11-02, because: /req/b.md }\n`,
-    ["hand", "reviewed"],
+    ["reviewed"],
   ],
   [
     "a latest record with a sha256 that is not valid",
     `generated: { by: human:sato, at: ${AT}, sha256: "v1:abc" }\n`,
-    ["hand", "migrate"],
+    ["reviewed"],
   ],
   [
     "a review request with a sha256 that is not valid",
     `${GENERATED}review_requested:\n  - { by: adaptrace/supersede, at: 2026-11-02T10:00:00+09:00, because: /req/b.md, sha256: "v1:abc" }\n`,
-    ["hand", "reviewed"],
+    ["reviewed"],
   ],
 ];
 

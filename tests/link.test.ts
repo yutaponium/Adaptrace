@@ -558,7 +558,7 @@ test("round 1: --ack is resolved as a path, unreadable requests and duplicates a
   // The entry check refuses it (ADR-082).
   expect(io.err()).toContain("a review request that cannot be read");
   expect(io.err()).toContain(
-    "of that request, and its at with a time and a UTC offset, by hand",
+    "adaptrace migrate <document> --reviewed --by <you>",
   );
   mock.restore();
   // A because that no longer exists is matched as written.

@@ -134,7 +134,8 @@ test("the write commands refuse a review request without a hash, and a legacy ti
     dir,
     "it has a review request without a hash (written before hashes)",
   );
-  // A legacy timestamp is fixed by hand.
+  // A legacy timestamp: the person reviews it, and migrate --reviewed
+  // makes the record anew (ADR-084).
   await writeFile(
     path,
     hashed.replace(/^generated: .*$/m, "timestamp: 2026-11-01T10:00:00+09:00"),
@@ -142,7 +143,7 @@ test("the write commands refuse a review request without a hash, and a legacy ti
   await refusedEverywhere(
     dir,
     "its latest record is the legacy timestamp, without by or a hash",
-    "write generated: { by, at } by hand",
+    "adaptrace migrate <document> --reviewed --by <you>",
   );
 });
 
