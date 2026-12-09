@@ -5,6 +5,7 @@ state: approved
 requested_by: /stakeholders/business.md
 received_at: 2026-11-18T09:30:00+09:00
 changes: /requirements/req-1-mfa.md
+created: { by: human:sato, at: 2026-11-18T09:30:00+09:00 }
 generated: { by: human:hayashi, at: 2026-11-26T17:00:00+09:00 }
 ---
 

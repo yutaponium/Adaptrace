@@ -15,7 +15,6 @@ import { listCommand } from "./cli/commands/list";
 import { mcpCommand } from "./cli/commands/mcp";
 import { meetingCommand } from "./cli/commands/meeting";
 import { migrateCommand } from "./cli/commands/migrate";
-import { migrateDatesCommand } from "./cli/commands/migrate-dates";
 import { newCommand } from "./cli/commands/new";
 import { progressCommand } from "./cli/commands/progress";
 import { reviewCommand } from "./cli/commands/review";
@@ -40,7 +39,6 @@ const COMMANDS: readonly Command[] = [
   initCommand,
   validateCommand,
   migrateCommand,
-  migrateDatesCommand,
   graphCommand,
   impactCommand,
   assessCommand,

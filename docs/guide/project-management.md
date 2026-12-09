@@ -81,7 +81,7 @@ Milestoneからタスクへ `depends_on` を張ると、タスクを更新する
 
 顧客から「SMSでもコードを受け取れるようにしてほしい」と言われたとします。Adaptraceが一番役に立つ場面です。
 
-この例の文書は、`generated` を手で書いています。手で書いた文書や、移行した文書の記録には、内容のハッシュ（`sha256`）がありません。そのままでは、`validate --strict` が `missing-content-hash` で失敗します。`review`、`link`、`title` か `sources` を変える `set` も断ります。gitにコミットした後に、一度だけ `adaptrace stamp --backfill --write` を実行して、ハッシュを追加してください。コミットする前なら、内容が記録のとおりであることを確認した文書を指定して、`adaptrace stamp --backfill <文書>... --by human:<ID> --write` でも追加できます。
+この例の文書は、`generated` を手で書いています。手で書いた文書や、移行した文書の記録には、内容のハッシュ（`sha256`）がありません。そのままでは、`validate --strict` が `missing-content-hash` で失敗します。文書を書き込むコマンドも、規則に合わない文書として断ります（ADR-082）。v2.x以前のバージョンで作ったバンドルでは、先にgitにコミットしてから、一度だけ `adaptrace migrate --write` を実行してください。gitで確認できる文書に、まとめてハッシュを追加します（ADR-085）。その後に残った文書と、移行した後に手で書いた文書は、文書を指定します。内容が記録のとおりであることを確認した文書は、`adaptrace migrate <文書>... --by human:<ID> --write` でハッシュを追加します。確認できない文書は、見直してから `adaptrace migrate <文書> --reviewed --by human:<ID> --write` で記録します。
 
 ### 1. 変更要求を登録する
 
@@ -471,7 +471,7 @@ v2.0.0からは、Claude CodeでAdaptraceのプラグインを使うと、MCPサ
 - 最終更新は、フロントマターの `generated.at` だけで決まります。gitのコミットの日時は使わないので、いつコミットしたか、どこで実行したかで結果は変わりません
 - CIで `adaptrace validate` を実行すると、壊れた依存先や循環を、PRの段階で止められます。CIは、変更のたびに検査を自動で実行する仕組みです。エラーがあれば終了コードが1になり、警告だけなら0です
 - 内容（本文、`title`、依存関係のキー、`sources`）を変えたのに、`generated` も `verified` も更新し忘れると、`validate` が警告します。Adaptraceのコマンドは、記録に内容のハッシュ（`sha256`）を書きます。ハッシュは、内容から計算する短い値で、内容が少しでも変わると値が変わります。この検査は、記録のハッシュと今の内容を比べます。文書を見直して本文を手で修正したときは、`adaptrace review <文書> --by human:<名前> --write` で記録してください。意味を変えたときは、`--meaning-changed` も付けます。見直しでない修正は、`adaptrace stamp <文書> --by human:<名前> --write` で記録します。`--write` を付けなければ、変更の内容を示すだけです
-- ハッシュのない記録は、更新漏れを調べられません。`validate` は `missing-content-hash` で示し、`--strict` では失敗にします。既存のバンドルは、`adaptrace stamp --backfill --write` でハッシュを追加できます
+- ハッシュのない記録は、更新漏れを調べられません。`validate` は `missing-content-hash` で示し、`--strict` では失敗にします。v2.x以前のバンドルは、一度だけ `adaptrace migrate --write` でハッシュを追加できます。その後は、確認した文書を指定して `adaptrace migrate <文書>... --by human:<ID> --write` で追加します
 
 ## つまずきやすい点
 

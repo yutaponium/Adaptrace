@@ -8,7 +8,7 @@
 
 - v1.0の機能（残りのskill、名前の変更）を実装した。v1.0.0から安定版とし、データの形式とコマンドはSemantic Versioningに従って変える
 - データモデル（型の一覧と依存関係のキー）は、v1.0.0で確定した。仕様は `docs/spec/schema.md`（v1.0）。型は、OKFの方針に従い、プロジェクトごとに追加できる。依存関係のキーを変えるときは、メジャーバージョンを上げる
-- CLIは `init`、`validate`、`graph`、`impact`、`assess`、`extract`、`estimate`、`progress`、`stale`、`health`、`list`、`conflicts`、`coverage`、`meeting`、`new`、`supersede`、`stamp`、`set`、`link`、`settle`、`review`、`migrate`、`migrate-dates`、`sync`、`board`、`mcp`。スキーマは `docs/spec/schema.md`
+- CLIは `init`、`validate`、`graph`、`impact`、`assess`、`extract`、`estimate`、`progress`、`stale`、`health`、`list`、`conflicts`、`coverage`、`meeting`、`new`、`supersede`、`stamp`、`set`、`link`、`settle`、`review`、`migrate`、`sync`、`board`、`mcp`。スキーマは `docs/spec/schema.md`
 - v0.9.0までは、Accordantという名前でリリースした（GitHub Releaseのみ。npmには公開していない）
 - v1.0.0を、公開用の新しいリポジトリ（`yutaponium/Adaptrace`）でリリースし、publicにした。履歴は移していない。`main` にブランチ保護（PRとCIの成功が必須、承認の数は0）を設定し、Private vulnerability reportingを有効にした。旧リポジトリ（`yutaponium/Accordant`）は、privateのままアーカイブした。プラグインのインストール（7つのskill）と、`bun add -g github:yutaponium/Adaptrace#v1.0.0` でのインストールを確認した（2026-11-26）
 - 名称はAdaptraceにした（Accordantから変更、ADR-036）。ロゴを `docs/images/logo/` に置き、名称とロゴの使い方の方針を `TRADEMARKS.md` に書いた。名称とロゴはMIT Licenseの対象外（2026-11-26）
@@ -106,7 +106,10 @@
   - v3.0.0で一度に導入し、v3.0.0のリリースをこの実装の後にする（メンテナーの判断）。リリースのPR #90は、マージせずに残し、最後に更新する
   - 順に、移行のコマンドと設定のファイル、書き込むコマンドを実行する前の共通検査、skillの追従を、別々のPRにする。共通の検査で断る文書に、移行のコマンドを案内するため、移行のコマンドを先にする
   - `adaptrace.yml` があるディレクトリを、バンドルのルートとする（ADR-083、2026-12-09、メンテナーの判断）。ほかのコマンドが上の階層へ `adaptrace.yml` を探してバンドルを見つける機能は、別に決める
+  - 規則に合わない文書の対処は、理由ごとに1か所で決め、すべての案内をそこから作る。修正するコマンドは `migrate` だけとする（ADR-084、2026-12-09、メンテナーの判断）。`migrate <文書> --reviewed` は、人の見直しを根拠に記録を作り直す。手での修正は、`validate` のエラーと、読めないか安全に書き換えられないフロントマターに限る（ADR-084の追記、2026-12-09、メンテナーの判断）
+  - gitは、移行前のバンドルに対する初回の `migrate` だけで使う。移行した後は、どのコマンドもgitを見ない。gitの外では `--no-git` で移行する。`migrate <文書> --by` は人の確認だけを根拠にし、ADR-079の確認をやめた（ADR-085、2026-12-09、メンテナーの判断）
   - 済：`adaptrace migrate` と `adaptrace.yml` を追加した（2026-12-09）。`migrate-dates` と `stamp --backfill` は、共通の検査のPRで削除する。規則に合うかの判定は `src/conformance.ts` にまとめ、共通の検査でも使う
+  - 済：書き込むコマンドの共通の検査を追加した（2026-12-09）。`adaptrace.yml` のないバンドルと、規則に合わない文書への書き込みを断る。`sync` は規則に合わないタスクだけを除き、`assess` は更新案を出さない。来歴による分岐と、`migrate-dates`、`stamp --backfill` を削除した。`supersede` は、記録のない文書への見直しの依頼にもハッシュを書く。skillとskillの試験の追従は、次のPRで行う。ただし、試験の一式の `setup.sh` は `stamp --backfill` の代わりに `migrate` を実行し、期待する結果に `created` を追加した
   - 別に決める：「今の内容は記録済みか」の判定が、`hashDrift`、`set`、`review` で3通りある。上の「残り」の `stale-generated` の件は、この一部である
 
 ### 機能の追加の計画（2026-12-08）

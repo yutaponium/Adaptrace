@@ -16,10 +16,9 @@ afterEach(() => {
 async function copy(): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-supersede-"));
   await cp(FIXTURE, dir, { recursive: true });
-  // The decisions, which supersede writes over as new documents, get a
-  // hash (v3.0.0 refuses a record without one); the documents pointing at
-  // them stay as the fixture has them.
-  await hashRecords(dir, (p) => p.startsWith("decisions/"));
+  // Every document gets a hash: the entry check (ADR-082) refuses a
+  // record without one.
+  await hashRecords(dir);
   return dir;
 }
 
@@ -174,7 +173,7 @@ test("supersede with one new document for two old ones writes it once", async ()
   }
   // One review request: the second run asks for the same review.
   expect(await read(dir, "tasks/sender.md")).toMatch(
-    /depends_on:\n {2}- \/decisions\/sns.md\nmodified: [^\n]+\nreview_requested:\n {2}- \{ by: adaptrace\/supersede, at: [^}]+, because: \/decisions\/sns.md \}\ngenerated:/,
+    /depends_on:\n {2}- \/decisions\/sns.md\nmodified: [^\n]+\nreview_requested:\n {2}- \{ by: adaptrace\/supersede, at: [^}]+, because: \/decisions\/sns.md, sha256: \{[^\n]+\} \}\ngenerated:/,
   );
   expect(await read(dir, "decisions/sns.md")).toContain(
     "supersedes:\n  - /decisions/mail.md\n  - /decisions/sms.md\n",
@@ -205,6 +204,7 @@ test("supersede takes over blocks and lists what now waits for the new one", asy
     join(dir, "tasks/survey.md"),
     "---\ntype: Task\ntitle: Survey\nblocks: /decisions/gate.md\ngenerated: { by: human:sato, at: 2026-11-05T10:00:00+09:00 }\n---\n\n# Survey\n",
   );
+  await hashRecords(dir);
   const first = capture();
   expect(
     await run([
@@ -298,6 +298,17 @@ generated: { by: human:sato, at: 2026-11-01T10:00:00+09:00 }
 # Notify users
 `,
   );
+  // Not derived from the old one: the cycle comes only with the change.
+  const sns = join(dir, "decisions/sns.md");
+  await writeFile(
+    sns,
+    (await readFile(sns, "utf8")).replace(
+      "derived_from: /decisions/mail.md\n",
+      "",
+    ),
+  );
+  await hashRecords(dir, (p) => p === "decisions/sns.md", true);
+  await hashRecords(dir);
   const before = await read(dir, "decisions/sns.md");
   const io = capture();
   const code = await run([
@@ -512,8 +523,21 @@ test("supersede keeps the other items of generated, and skips deprecated targets
       "  - ../requirements/notify.md\n  - /tasks/old.md\n",
     ),
   );
+  // The deprecated task no longer depends on it: no cycle through it.
+  const old = join(dir, "tasks/old.md");
+  await writeFile(
+    old,
+    (await readFile(old, "utf8")).replace(
+      "depends_on: /decisions/mail.md\n",
+      "",
+    ),
+  );
   // The fixture as recorded: the hashes follow the edits.
-  await hashRecords(dir, (p) => p.startsWith("decisions/"), true);
+  await hashRecords(
+    dir,
+    (p) => p.startsWith("decisions/") || p === "tasks/old.md",
+    true,
+  );
   const io = capture();
   expect(
     await run([
@@ -833,6 +857,7 @@ test("supersede refuses an --at before the new document's date, or not a real da
     ["2026-02-30T10:00:00+09:00", "--at must be a date and time"],
     ["2099-11-30T10:00:00+09:00", "is in the future"],
   ] as const) {
+    const dir = await copy();
     const io = capture();
     expect(
       await run([
@@ -840,7 +865,7 @@ test("supersede refuses an --at before the new document's date, or not a real da
         "decisions/mail.md",
         "decisions/sns.md",
         "--bundle",
-        FIXTURE,
+        dir,
         "--at",
         at,
       ]),
@@ -934,7 +959,7 @@ test("supersede requests a review of each moved document, at the time written", 
     "decisions/mail.md": null,
   });
   expect(await read(dir, "tasks/account.md")).toContain(
-    "review_requested:\n  - { by: adaptrace/supersede, at: 2026-11-26T10:00:00+09:00, because: /decisions/sns.md }\n",
+    "review_requested:\n  - { by: adaptrace/supersede, at: 2026-11-26T10:00:00+09:00, because: /decisions/sns.md, sha256: {",
   );
   // The new and the old documents get none.
   for (const p of ["decisions/sns.md", "decisions/mail.md"]) {
@@ -995,17 +1020,17 @@ test("supersede refuses 24:00, and keeps an indented # line with its key", async
   );
 });
 
-test("supersede does not compare a date-only generated.at", async () => {
+test("supersede refuses a date-only generated.at at the entry check", async () => {
   const dir = await copy();
   const path = join(dir, "decisions/sns.md");
   await writeFile(
     path,
     (await readFile(path, "utf8")).replace(
       "at: 2026-11-20T10:00:00+09:00",
-      "at: 2099-11-30",
+      "at: 2026-11-20",
     ),
   );
-  capture();
+  const io = capture();
   expect(
     await run([
       "supersede",
@@ -1013,8 +1038,13 @@ test("supersede does not compare a date-only generated.at", async () => {
       "decisions/sns.md",
       "--bundle",
       dir,
+      "--write",
     ]),
-  ).toBe(0);
+  ).toBe(2);
+  expect(io.err()).toContain(
+    "decisions/sns.md: its generated has no by, or no at with a time and a UTC offset",
+  );
+  expect(io.err()).toContain("by hand");
 });
 
 test("supersede asks to fix a new document dated far ahead, with or without --at", async () => {
@@ -1104,32 +1134,6 @@ test("supersede at the same instant refuses a new document whose body changed by
   );
   mock.restore();
   expect(await readFile(path, "utf8")).toBe(before);
-});
-
-test("supersede writes a readable time over a date-only generated.at", async () => {
-  const dir = await copy();
-  const path = join(dir, "decisions/sns.md");
-  await writeFile(
-    path,
-    (await readFile(path, "utf8")).replace(
-      "at: 2026-11-20T10:00:00+09:00",
-      "at: 2026-11-20",
-    ),
-  );
-  capture();
-  await run([
-    "supersede",
-    "decisions/mail.md",
-    "decisions/sns.md",
-    "--bundle",
-    dir,
-    "--at",
-    "2026-11-20T00:00:00Z",
-    "--write",
-  ]);
-  expect(await read(dir, "decisions/sns.md")).toContain(
-    "\ngenerated: { by: human:sato, at: 2026-11-20T00:00:00Z, sha256: {",
-  );
 });
 
 test("supersede leaves the new document out when nothing in it changes", async () => {

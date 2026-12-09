@@ -1,8 +1,9 @@
 // stamp (ADR-064, ADR-070): records, for a document a person edited by
 // hand, that its content was changed (generated) or reviewed with no
 // change of meaning (verified), with the hash of the content as it is now.
-// --backfill is in src/backfill.ts.
+// Adding the hash to a record without one is migrate's (src/backfill.ts).
 import type { Bundle } from "./bundle";
+import { entryCheck } from "./conformance";
 import { latestRecords } from "./drift";
 import { addVerified, comments, parseDocument, safeEdit } from "./frontmatter";
 import { buildGraph, conceptAt } from "./graph";
@@ -185,11 +186,17 @@ export function planStamp(
     errors?: boolean;
   } = {},
 ): StampPlan | { error: string } {
-  const broken = options.errors === false ? [] : withErrors(bundle, paths);
-  if (broken.length > 0) {
-    return {
-      error: `validate reports errors in ${broken.join(", ")}; fix them first`,
-    };
+  // The entry check (ADR-082), unless the caller ran it on the text it
+  // passes.
+  if (options.errors !== false) {
+    const refused = entryCheck(bundle, paths);
+    if (refused !== null) return { error: refused };
+    const broken = withErrors(bundle, paths);
+    if (broken.length > 0) {
+      return {
+        error: `validate reports errors in ${broken.join(", ")}; fix them first`,
+      };
+    }
   }
   const changes: StampChange[] = [];
   for (const path of [...new Set(paths)]) {

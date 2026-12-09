@@ -5,7 +5,8 @@
 // with stamp, settle and review.
 
 import type { Bundle } from "./bundle";
-import { hashDrift, latestRecords, uncheckedError } from "./drift";
+import { entryCheck } from "./conformance";
+import { hashDrift, latestRecords } from "./drift";
 import {
   comments,
   editFrontmatter,
@@ -40,7 +41,8 @@ const RECORD_KEYS: Record<string, string> = {
   generated: "use adaptrace stamp",
   verified: "use adaptrace stamp --verified or adaptrace review",
   modified: "it is written with every change",
-  timestamp: "use adaptrace stamp, which replaces it with generated",
+  timestamp:
+    "review the document and run adaptrace migrate <document> --reviewed --by <you>, which removes it (the legacy timestamp is no record of this version)",
   review_requested: "use adaptrace settle or adaptrace review",
   resource_sha256:
     "the hash of the file at its last review; use adaptrace review --files",
@@ -77,9 +79,15 @@ export function planSet(
 ): SetChange | { error: string } {
   let unset = [...new Set(options.unset)];
   let set = options.set;
+  // The entry check (ADR-082) first: a bundle not migrated yet is told to
+  // migrate before a key's own advice, which needs a migrated bundle. A
+  // document that follows the rules has a hash in every record, so a
+  // change made without one can be told.
+  const refused = entryCheck(bundle, [path]);
+  if (refused !== null) return { error: refused };
   for (const key of [...Object.keys(set), ...unset]) {
-    const refused = refusedKey(key);
-    if (refused !== null) return { error: refused };
+    const why = refusedKey(key);
+    if (why !== null) return { error: why };
   }
   const both = unset.find((k) => Object.hasOwn(set, k));
   if (both !== undefined) {
@@ -308,19 +316,17 @@ export function planSet(
   // generated would record a content changed earlier without a record as
   // part of this change.
   if (changed) {
-    // Only a hash tells whether the content changed without a record.
+    // A new generated over validate's errors would record them as part of
+    // the content: they are fixed first.
     if (withErrors(bundle, [path]).length > 0) {
       return { error: `validate reports errors in ${path}; fix them first` };
     }
+    // After the entry check, only a document never recorded has no hash
+    // to tell a change made without a record by.
     const sides = concept === undefined ? null : hashDrift(concept);
     if (sides === null) {
-      // The advice by what the document has, as link and supersede give it.
-      const unchecked =
-        concept === undefined ? null : uncheckedError(concept, "run set");
       return {
-        error:
-          unchecked ??
-          `${path}: its latest record or a review request has no hash this version reads, so a change made without a record cannot be told; record the content with adaptrace stamp, then run set`,
+        error: `${path} has no record of its content (generated); record it with adaptrace stamp, then run set`,
       };
     }
     if (sides.length > 0) {

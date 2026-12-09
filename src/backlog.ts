@@ -17,6 +17,7 @@ import {
 } from "./backlog-files";
 import { serialize } from "./backlog-yaml";
 import type { Bundle, Concept } from "./bundle";
+import { adviceOf, formIssueOf } from "./conformance";
 import type { Frontmatter } from "./frontmatter";
 import { hashedStamp } from "./hash";
 import { resolvePath } from "./links";
@@ -481,6 +482,21 @@ export function planSync(
   // (ADR-080). Checked only where a record would be written.
   const leftOutPaths = new Set<string>();
   const leftOut = (path: string, fm: Frontmatter): boolean => {
+    // A task that does not follow the rules is left out too (ADR-082):
+    // only that task, not the whole run.
+    const issue = bundle.concepts.has(path)
+      ? formIssueOf(bundle, path)
+      : undefined;
+    if (issue !== undefined) {
+      if (!leftOutPaths.has(path)) {
+        leftOutPaths.add(path);
+        plan.errors.push({
+          path,
+          message: `${issue.reason}; ${adviceOf(issue)}`,
+        });
+      }
+      return true;
+    }
     const timed = recordStamp(
       path,
       fm,

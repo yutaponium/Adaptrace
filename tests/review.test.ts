@@ -8,8 +8,9 @@ import { join } from "node:path";
 import { loadBundle } from "../src/bundle";
 import { run } from "../src/cli";
 import { validateAll } from "../src/drift";
-import { parseDocument } from "../src/frontmatter";
-import { hashRecords } from "./hashed";
+import { editFrontmatter, parseDocument } from "../src/frontmatter";
+import { textHashedStamp } from "../src/hash";
+import { hashRecords, stampFixture } from "./hashed";
 
 const dirs: string[] = [];
 
@@ -43,27 +44,20 @@ async function fm(dir: string, path = TASK) {
   return parsed.frontmatter;
 }
 
-// The supersede fixture with a hash in the latest records, and, with
+// The supersede fixture with a hash in every latest record, and, with
 // `request`, a review request on the task because of decisions/sns.md.
 async function bundle(request: boolean): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-review-"));
   dirs.push(dir);
   await cp("tests/fixtures/supersede", dir, { recursive: true });
   const at = "2026-11-30T10:00:00+09:00";
-  expect(
-    (
-      await cli(dir, [
-        "stamp",
-        "decisions/sns.md",
-        TASK,
-        "--by",
-        "human:sato",
-        "--at",
-        at,
-        "--write",
-      ])
-    ).code,
-  ).toBe(0);
+  await stampFixture(dir, ["decisions/sns.md", TASK], {
+    by: "human:sato",
+    at,
+  });
+  // The other documents follow the rules too (ADR-082), as migrate leaves
+  // them: their latest records get the hash.
+  await hashRecords(dir);
   if (request) {
     const r = await cli(dir, [
       "link",
@@ -78,6 +72,23 @@ async function bundle(request: boolean): Promise<string> {
   }
   return dir;
 }
+
+// The supersede fixture as migrate leaves it, with `stamped` recorded by
+// a person at `at` (generated, or verified) first.
+async function recorded(
+  stamped: [string, string, boolean?][] = [],
+): Promise<string> {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-review-"));
+  dirs.push(dir);
+  await cp("tests/fixtures/supersede", dir, { recursive: true });
+  for (const [path, at, verified] of stamped) {
+    await stampFixture(dir, [path], { by: "human:sato", at }, { verified });
+  }
+  await hashRecords(dir);
+  return dir;
+}
+
+const now = () => new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
 
 async function editBody(dir: string, path = TASK) {
   const p = join(dir, path);
@@ -249,19 +260,6 @@ test("a title changed without a record is recorded with stamp first, not by revi
 test("supersede refuses to relink a dependency whose body was edited by hand, until it is recorded", async () => {
   const dir = await bundle(false);
   const sender = "tasks/sender.md";
-  expect(
-    (
-      await cli(dir, [
-        "stamp",
-        sender,
-        "--by",
-        "human:sato",
-        "--at",
-        "2026-11-30T10:00:00+09:00",
-        "--write",
-      ])
-    ).code,
-  ).toBe(0);
   await editBody(dir, sender);
   const before = await readFile(join(dir, sender), "utf8");
   const supersede = async () =>
@@ -302,107 +300,6 @@ test("supersede refuses to relink a dependency whose body was edited by hand, un
   const after = await cli(dir, ["review", sender, "--by", "human:sato"]);
   expect(after.code).toBe(0);
   expect(after.out).toContain("verified");
-});
-
-test("without a hash, a change is recorded with stamp first, with --meaning-changed too", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "adaptrace-review-git-"));
-  dirs.push(dir);
-  await cp("tests/fixtures/supersede", dir, { recursive: true });
-  const git = (...args: string[]) => {
-    const r = Bun.spawnSync(["git", "-C", dir, ...args], {
-      env: {
-        ...process.env,
-        GIT_AUTHOR_NAME: "t",
-        GIT_AUTHOR_EMAIL: "t@example.com",
-        GIT_COMMITTER_NAME: "t",
-        GIT_COMMITTER_EMAIL: "t@example.com",
-      },
-    });
-    if (r.exitCode !== 0) throw new Error(r.stderr.toString());
-  };
-  git("init", "-q");
-  git("add", "-A");
-  git("commit", "-qm", "init");
-  const p = join(dir, TASK);
-  await writeFile(
-    p,
-    (await readFile(p, "utf8")).replace(
-      "title: Set up the mail server",
-      "title: Set up the SNS topic",
-    ),
-  );
-  const r = await review(dir);
-  expect(r.code).toBe(2);
-  expect(r.err).toContain("has no hash");
-  // --meaning-changed does not take a change git cannot tell apart either:
-  // it is recorded with stamp first.
-  const m = await review(dir, "--meaning-changed");
-  expect(m.code).toBe(2);
-  expect(m.err).toContain("has no hash");
-  expect(
-    (await cli(dir, ["stamp", TASK, "--by", "human:sato", "--write"])).code,
-  ).toBe(0);
-  expect((await review(dir)).code).toBe(0);
-});
-
-test("without a hash, review asks for stamp --backfill or stamp first", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "adaptrace-review-git-"));
-  dirs.push(dir);
-  await cp("tests/fixtures/supersede", dir, { recursive: true });
-  const git = (...args: string[]) => {
-    const r = Bun.spawnSync(["git", "-C", dir, ...args], {
-      env: {
-        ...process.env,
-        GIT_AUTHOR_NAME: "t",
-        GIT_AUTHOR_EMAIL: "t@example.com",
-        GIT_COMMITTER_NAME: "t",
-        GIT_COMMITTER_EMAIL: "t@example.com",
-      },
-    });
-    if (r.exitCode !== 0) throw new Error(r.stderr.toString());
-  };
-  git("init", "-q");
-  git("add", "-A");
-  git("commit", "-qm", "init");
-  // Nothing changed, as git confirms: stamp --backfill adds the hash, and
-  // review records the review.
-  expect((await review(dir)).code).toBe(2);
-  expect(
-    (await cli(dir, ["stamp", "--backfill", "--by", "human:sato", "--write"]))
-      .code,
-  ).toBe(0);
-  expect((await cli(dir, ["review", TASK, "--by", "human:sato"])).code).toBe(0);
-  // A document without a hash again: a body edited by hand after a record
-  // written without one.
-  const p = join(dir, TASK);
-  await writeFile(
-    p,
-    (await readFile(p, "utf8"))
-      .replace(/^verified: .*\n/m, "")
-      .replace(
-        /^generated: .*\n/m,
-        "generated: { by: human:sato, at: 2026-12-01T10:00:00+09:00 }\n",
-      ),
-  );
-  await editBody(dir);
-  const r = await review(dir);
-  expect(r.code).toBe(2);
-  expect(r.err).toContain("add the hash with adaptrace stamp --backfill");
-  // stamp --verified records the wording fix with a hash; review then
-  // settles the rest.
-  expect(
-    (
-      await cli(dir, [
-        "stamp",
-        TASK,
-        "--verified",
-        "--by",
-        "human:sato",
-        "--write",
-      ])
-    ).code,
-  ).toBe(0);
-  expect((await review(dir)).code).toBe(0);
 });
 
 test("an empty review_requested goes with the review", async () => {
@@ -542,60 +439,6 @@ test("content taken back by hand to an older request is not a review of nothing"
   expect(r.err).toContain("its title, dependency keys or sources changed");
 });
 
-test("a legacy timestamp newer than a hashed request is a record without a hash", async () => {
-  const dir = await bundle(true);
-  const p = join(dir, TASK);
-  const text = await readFile(p, "utf8");
-  // A timestamp after the request, as an older version wrote it.
-  await writeFile(
-    p,
-    text
-      .replace("title: Set up the mail server", "title: Set up the SNS topic")
-      .replace(/^generated: .*\n/m, "timestamp: 2099-01-01T00:00:00+09:00\n"),
-  );
-  const r = await review(dir, "--meaning-changed");
-  expect(r.code).toBe(2);
-  expect(r.err).toContain(
-    "its newest record or review request has no hash this version reads",
-  );
-});
-
-test("a dependency taken back by hand past a request without a hash is refused", async () => {
-  const dir = await bundle(false);
-  const git = (...args: string[]) => {
-    const r = Bun.spawnSync(["git", "-C", dir, ...args], {
-      env: {
-        ...process.env,
-        GIT_AUTHOR_NAME: "t",
-        GIT_AUTHOR_EMAIL: "t@example.com",
-        GIT_COMMITTER_NAME: "t",
-        GIT_COMMITTER_EMAIL: "t@example.com",
-      },
-    });
-    if (r.exitCode !== 0) throw new Error(r.stderr.toString());
-  };
-  const p = join(dir, TASK);
-  // An older version rewrote it with a request without a hash.
-  await writeFile(
-    p,
-    (await readFile(p, "utf8")).replace(
-      "state: to_do\n",
-      "state: to_do\ndepends_on: /decisions/sns.md\nreview_requested:\n  - { by: adaptrace/supersede, at: 2026-12-01T10:00:00+09:00, because: /decisions/sns.md }\n",
-    ),
-  );
-  git("init", "-q");
-  git("add", "-A");
-  git("commit", "-qm", "init");
-  // Back to the hashed record's content by hand.
-  await writeFile(
-    p,
-    (await readFile(p, "utf8")).replace("depends_on: /decisions/sns.md\n", ""),
-  );
-  const r = await review(dir);
-  expect(r.code).toBe(2);
-  expect(r.err).toContain("has no hash this version reads");
-});
-
 test("stamp records a hand edit beside a dependency whose document is gone, and link removes it after", async () => {
   const dir = await bundle(false);
   const p = join(dir, TASK);
@@ -638,30 +481,12 @@ test("stamp still refuses a dependency on a URL", async () => {
 });
 
 test("supersede refuses an --at before a record of a document it rewrites", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "adaptrace-review-"));
-  dirs.push(dir);
-  await cp("tests/fixtures/supersede", dir, { recursive: true });
   const sender = "tasks/sender.md";
-  const run = async (...args: string[]) =>
-    (await cli(dir, [...args, "--by", "human:sato", "--write"])).code;
-  expect(
-    await run(
-      "stamp",
-      sender,
-      "decisions/sns.md",
-      "--at",
-      "2026-11-30T10:00:00+09:00",
-    ),
-  ).toBe(0);
-  expect(
-    await run(
-      "stamp",
-      sender,
-      "--verified",
-      "--at",
-      "2026-11-30T12:00:00+09:00",
-    ),
-  ).toBe(0);
+  const dir = await recorded([
+    [sender, "2026-11-30T10:00:00+09:00"],
+    ["decisions/sns.md", "2026-11-30T10:00:00+09:00"],
+    [sender, "2026-11-30T12:00:00+09:00", true],
+  ]);
   const r = await cli(dir, [
     "supersede",
     "decisions/mail.md",
@@ -676,18 +501,13 @@ test("supersede refuses an --at before a record of a document it rewrites", asyn
   expect(r.err).toContain("give a later --at");
 });
 test("two supersedes at the same --at rewrite one document, and review takes it", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "adaptrace-review-"));
-  dirs.push(dir);
-  await cp("tests/fixtures/supersede", dir, { recursive: true });
-  // The decisions supersede writes need a hash (v3.0.0).
-  await hashRecords(dir, (p) => p.startsWith("decisions/"));
   const sender = "tasks/sender.md";
+  const dir = await recorded([[sender, now()]]);
   const at = new Date(Date.now() + 60 * 1000)
     .toISOString()
     .replace(/\.\d{3}Z$/, "Z");
   const run = async (...args: string[]) =>
     await cli(dir, [...args, "--by", "human:sato", "--write"]);
-  expect((await run("stamp", sender)).code).toBe(0);
   // The second one meets the request the first wrote at the same time.
   for (const [from, to] of [
     ["decisions/mail.md", "decisions/sns.md"],
@@ -704,15 +524,10 @@ test("two supersedes at the same --at rewrite one document, and review takes it"
   expect(r.code).toBe(0);
 });
 test("a second supersede over a body edited by hand refuses, with a comment by the request too", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "adaptrace-review-"));
-  dirs.push(dir);
-  await cp("tests/fixtures/supersede", dir, { recursive: true });
-  // The decisions supersede writes need a hash (v3.0.0).
-  await hashRecords(dir, (p) => p.startsWith("decisions/"));
   const sender = "tasks/sender.md";
+  const dir = await recorded([[sender, now()]]);
   const run = async (...args: string[]) =>
     await cli(dir, [...args, "--by", "human:sato", "--write"]);
-  expect((await run("stamp", sender)).code).toBe(0);
   expect(
     (await run("supersede", "decisions/mail.md", "decisions/sns.md")).code,
   ).toBe(0);
@@ -733,12 +548,8 @@ test("a second supersede over a body edited by hand refuses, with a comment by t
   expect(await readFile(p, "utf8")).toBe(before);
 });
 test("supersede keeps one newest request per new document, and review takes the content it left", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "adaptrace-review-"));
-  dirs.push(dir);
-  await cp("tests/fixtures/supersede", dir, { recursive: true });
-  // The decisions supersede writes need a hash (v3.0.0).
-  await hashRecords(dir, (p) => p.startsWith("decisions/"));
   const sender = "tasks/sender.md";
+  const dir = await recorded([[sender, now()]]);
   const p = join(dir, sender);
   await writeFile(
     p,
@@ -769,15 +580,10 @@ test("supersede keeps one newest request per new document, and review takes the 
   expect(r.code).toBe(0);
 });
 test("supersede refuses an --at before a link request of a document it rewrites", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "adaptrace-review-"));
-  dirs.push(dir);
-  await cp("tests/fixtures/supersede", dir, { recursive: true });
   const sender = "tasks/sender.md";
+  const dir = await recorded([[sender, "2026-11-30T10:00:00+09:00"]]);
   const run = async (...args: string[]) =>
     await cli(dir, [...args, "--by", "human:sato", "--write"]);
-  expect(
-    (await run("stamp", sender, "--at", "2026-11-30T10:00:00+09:00")).code,
-  ).toBe(0);
   expect(
     (
       await run(
@@ -803,15 +609,10 @@ test("supersede refuses an --at before a link request of a document it rewrites"
   );
 });
 test("supersede dates the new document after its own review request", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "adaptrace-review-"));
-  dirs.push(dir);
-  await cp("tests/fixtures/supersede", dir, { recursive: true });
   const sns = "decisions/sns.md";
+  const dir = await recorded([[sns, "2026-11-21T00:00:00Z"]]);
   const run = async (...args: string[]) =>
     await cli(dir, [...args, "--by", "human:sato", "--write"]);
-  expect((await run("stamp", sns, "--at", "2026-11-21T00:00:00Z")).code).toBe(
-    0,
-  );
   expect(
     (
       await run(
@@ -841,61 +642,63 @@ test("supersede dates the new document after its own review request", async () =
   expect(review.err).toBe("");
   expect(review.code).toBe(0);
 });
-test("supersede dates the new document after a request of its own a little ahead, and skips a date it cannot read", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "adaptrace-review-"));
-  dirs.push(dir);
-  await cp("tests/fixtures/supersede", dir, { recursive: true });
-  // The decisions supersede writes need a hash (v3.0.0).
-  await hashRecords(dir, (p) => p.startsWith("decisions/"));
+test("supersede dates the new document after a request of its own a little ahead, and refuses a request it cannot read", async () => {
+  const dir = await recorded();
   const sns = "decisions/sns.md";
   const p = join(dir, sns);
   const ahead = new Date(Date.now() + 3 * 60 * 1000)
     .toISOString()
     .replace(/\.\d{3}Z$/, "Z");
+  const text = await readFile(p, "utf8");
+  const supersede = () =>
+    cli(dir, [
+      "supersede",
+      "decisions/mail.md",
+      sns,
+      "--by",
+      "human:sato",
+      "--write",
+    ]);
+  // A request without a time is refused at the entry (ADR-082).
   await writeFile(
     p,
-    (await readFile(p, "utf8")).replace(
+    text.replace(
       /^generated: /m,
-      `review_requested:\n  - { by: human:kato, at: ${ahead}, because: /requirements/notify.md }\n  - { by: human:kato, at: 2099-12-31, because: /requirements/notify.md }\ngenerated: `,
+      `review_requested:\n  - { by: human:kato, at: 2099-12-31, because: /requirements/notify.md }\ngenerated: `,
     ),
   );
-  expect(
-    (
-      await cli(dir, [
-        "supersede",
-        "decisions/mail.md",
-        sns,
-        "--by",
-        "human:sato",
-        "--write",
-      ])
-    ).code,
-  ).toBe(0);
-  const generated = (await fm(dir, sns)).generated as { at: string };
-  expect(Date.parse(generated.at)).toBeGreaterThan(Date.parse(ahead));
-  expect(generated.at).not.toBe("2099-12-31");
-  // review reads every request: the one without a time is fixed by hand.
+  const refused = await supersede();
+  expect(refused.code).toBe(2);
+  expect(refused.err).toContain(
+    "decisions/sns.md: it has a review request that cannot be read",
+  );
+  // A request a little ahead, with its hash.
   await writeFile(
     p,
-    (await readFile(p, "utf8")).replace(
-      /\n {2}- \{ by: human:kato, at: 2099-12-31, [^\n]*/,
-      "",
-    ),
+    editFrontmatter(text, {
+      review_requested: [
+        textHashedStamp(
+          { by: "human:kato", at: ahead, because: "/requirements/notify.md" },
+          text,
+          sns,
+        ),
+      ],
+    }),
   );
-  const r = await cli(dir, ["review", sns, "--by", "human:sato"]);
+  const r = await supersede();
   expect(r.err).toBe("");
   expect(r.code).toBe(0);
+  const generated = (await fm(dir, sns)).generated as { at: string };
+  expect(Date.parse(generated.at)).toBeGreaterThan(Date.parse(ahead));
+  const review = await cli(dir, ["review", sns, "--by", "human:sato"]);
+  expect(review.err).toBe("");
+  expect(review.code).toBe(0);
 });
 test("a second supersede over a body edited by hand refuses and keeps the hash of the open request", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "adaptrace-review-"));
-  dirs.push(dir);
-  await cp("tests/fixtures/supersede", dir, { recursive: true });
-  // The decisions supersede writes need a hash (v3.0.0).
-  await hashRecords(dir, (p) => p.startsWith("decisions/"));
   const sender = "tasks/sender.md";
+  const dir = await recorded([[sender, now()]]);
   const run = async (...args: string[]) =>
     await cli(dir, [...args, "--by", "human:sato", "--write"]);
-  expect((await run("stamp", sender)).code).toBe(0);
   expect(
     (await run("supersede", "decisions/mail.md", "decisions/sns.md")).code,
   ).toBe(0);

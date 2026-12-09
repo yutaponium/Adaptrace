@@ -16,6 +16,7 @@ import { board } from "../src/board";
 import { loadBundle } from "../src/bundle";
 import { parseDocument } from "../src/frontmatter";
 import { buildGraph } from "../src/graph";
+import { hashRecords } from "./hashed";
 
 let dir: string;
 const NOW = new Date("2026-10-29T00:00:00Z");
@@ -515,6 +516,8 @@ test("sync keeps the dates where they are, and a reordered depends_on is no cont
     ".adaptrace/tasks/build.md",
     "---\ntype: Task\ntitle: Build MFA\ngenerated: { by: human:sato, at: 2026-10-01T10:00:00+09:00 }\ndepends_on:\n  - /tasks/design.md\n  - /requirements/mfa.md\n---\n\nBuild it.\n",
   );
+  // Recorded with the hash, as the entry check needs (ADR-082).
+  await hashRecords(join(dir, ".adaptrace"));
   await sync();
   let build = await readFile(join(dir, ".adaptrace/tasks/build.md"), "utf8");
   // modified goes above generated, which stays below the title.
@@ -535,7 +538,7 @@ test("sync keeps the dates where they are, and a reordered depends_on is no cont
   build = await readFile(join(dir, ".adaptrace/tasks/build.md"), "utf8");
   expect(build).toContain("state: done");
   expect(build).toContain(
-    "generated: { by: human:sato, at: 2026-10-01T10:00:00+09:00 }",
+    "generated: { by: human:sato, at: 2026-10-01T10:00:00+09:00, sha256:",
   );
 });
 
@@ -631,6 +634,8 @@ test("a task with a record in the future is left out, with the reason, and the o
     ".adaptrace/tasks/design.md",
     "---\ntype: Task\ntitle: 設計する\nstate: in_progress\nsatisfies: /requirements/mfa.md\ngenerated: { by: human:sato, at: 2099-01-01T00:00:00Z }\n---\n\nDesign it.\n",
   );
+  // Recorded with the hash, as the entry check needs (ADR-082).
+  await hashRecords(join(dir, ".adaptrace"));
   const { plan: p } = await plan();
   expect(p.errors).toContainEqual({
     path: "tasks/design.md",
@@ -663,4 +668,17 @@ test("a task in sync with a date in the future is no error: nothing is written (
   const { plan: p } = await plan();
   expect(p.errors).toEqual([]);
   expect(p.actions).toEqual([]);
+});
+
+test("a task that does not follow the rules is left out, with the reason, and the others sync (ADR-082)", async () => {
+  await put(
+    ".adaptrace/tasks/design.md",
+    "---\ntype: Task\ntitle: 設計する\nstate: in_progress\nsatisfies: /requirements/mfa.md\ngenerated: { by: human:sato, at: 2026-10-01T10:00:00+09:00 }\n---\n\nDesign it.\n",
+  );
+  const { plan: p } = await plan();
+  const error = p.errors.find((e) => e.path === "tasks/design.md");
+  expect(error?.message).toContain("its latest record has no hash");
+  expect(error?.message).toContain("adaptrace migrate");
+  expect(kinds(p)).not.toContain("export-new tasks/design.md");
+  expect(kinds(p)).toContain("export-new tasks/build.md");
 });

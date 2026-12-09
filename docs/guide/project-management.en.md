@@ -83,7 +83,7 @@ Link in the body to documents you only want people to read as related material. 
 
 Suppose a customer says, "We want to receive codes by SMS as well." This is where Adaptrace helps most.
 
-The documents in this example have `generated` written by hand. Documents written by hand or moved in have no content hash (`sha256`) in their records, and as they are, `validate --strict` fails with `missing-content-hash`, and `review`, `link`, and `set` when it changes `title` or `sources` refuse them. After committing them to git, run `adaptrace stamp --backfill --write` once to add the hashes. Before committing, you can also name the documents you have checked are as their records say: `adaptrace stamp --backfill <document>... --by human:<ID> --write`.
+The documents in this example have `generated` written by hand. Documents written by hand or moved in have no content hash (`sha256`) in their records, and as they are, `validate --strict` fails with `missing-content-hash`, and the commands that write documents refuse them as documents that do not follow the rules (ADR-082). In a bundle made with v2.x or earlier, commit it to git first and run `adaptrace migrate --write` once: it adds the hashes to the documents git can check (ADR-085). After that, name the documents left, and those written by hand after the migration. For a document you have checked is as its record says, add the hash with `adaptrace migrate <document>... --by human:<ID> --write`. For one you cannot check, review it, then record it with `adaptrace migrate <document> --reviewed --by human:<ID> --write`.
 
 ### 1. Register the change request
 
@@ -473,7 +473,7 @@ A bundle is just Markdown. So you can keep it in the same repository as the code
 - The last update is decided only by `generated.at` in the frontmatter. Git commit dates are not used, so the results do not depend on when you committed or where you run the command
 - If CI runs `adaptrace validate`, broken targets and cycles are stopped at the PR stage. CI is a system that runs checks automatically on every change. The exit code is 1 if there are errors, and 0 if there are only warnings
 - If you change the content (the body, `title`, a dependency key, `sources`) but update neither `generated` nor `verified`, `validate` gives a warning. Adaptrace's commands write a hash of the content (`sha256`) in the record. A hash is a short value computed from the content, which changes if the content changes even a little. This check compares the record's hash with the content now. When you review a document and edit its body by hand, record it with `adaptrace review <document> --by human:<name> --write`. Add `--meaning-changed` too if you changed the meaning. Record an edit that is not a review with `adaptrace stamp <document> --by human:<name> --write`. Without `--write`, it only shows the change
-- A record without a hash cannot be checked for missed updates. `validate` shows it as `missing-content-hash`, which fails `--strict`. For an existing bundle, `adaptrace stamp --backfill --write` adds the hashes
+- A record without a hash cannot be checked for missed updates. `validate` shows it as `missing-content-hash`, which fails `--strict`. For a bundle made with v2.x or earlier, `adaptrace migrate --write` adds the hashes once. After that, name the documents you checked: `adaptrace migrate <document>... --by human:<ID> --write`
 
 ## Common pitfalls
 

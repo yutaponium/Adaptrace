@@ -224,6 +224,8 @@ adaptrace validate
 
 既存の要件定義書や設計の文書を取り込む手順は、[既存のリポジトリに導入するガイド](docs/guide/adoption.md) にあります。
 
+v2.x以前のバージョンで作ったバンドルには、一度だけ `adaptrace migrate --write` を実行してください。文書をこのバージョンのデータ形式にそろえ、設定のファイル `adaptrace.yml` を作ります。それまでは、文書を書き込むコマンドが、バンドルへの書き込みを断ります。gitで管理していないフォルダでは、`--no-git` を付けます。
+
 ### 主なコマンド
 
 ```bash
@@ -280,9 +282,6 @@ adaptrace meeting change-requests/cr-001-sms.md change-requests/cr-002-email.md
 
 # リスクの一覧を表にする（CSVで保存すると、Excelなどで開ける）
 adaptrace list --type Risk --columns state,probability,impact,owner --format markdown
-
-# gitの日時に頼っていたバンドルに、最後のコミットの日時でgeneratedを書き、createdとmodifiedのない文書にも書く（一度だけ。--writeで書き込む）
-adaptrace migrate-dates
 
 # バンドルを、このバージョンのデータ形式にそろえる（日時とハッシュの追加、adaptrace.ymlの作成。--writeで書き込む）
 adaptrace migrate

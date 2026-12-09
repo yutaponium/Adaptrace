@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import pkg from "../../../package.json";
 import type { Bundle } from "../../bundle";
 import { conflictsContext, type JudgedPair, judgePairs } from "../../conflicts";
+import { entryCheck } from "../../conformance";
 import { buildGraph } from "../../graph";
 import { findConcept } from "../../impact";
 import { realDay } from "../../list";
@@ -121,6 +122,12 @@ export async function runMeeting({
   // the LLM for the invitation is the view (ADR-025).
   const plan = meetingPlan(bundle, graph, [...new Set(requests)], audience);
   const view = customerView(plan);
+  // The entry check (ADR-082) on the bundle before any LLM call, as
+  // extract does; the draft itself is checked before it is written.
+  if (values.write) {
+    const refused = entryCheck(bundle, []);
+    if (refused !== null) throw new UsageError(refused);
+  }
   // A taken path refuses --write: say so before any LLM call, with the
   // plan, in the same shape as the usual output.
   if (values.write && takenMessage !== null) {
@@ -245,8 +252,15 @@ export async function runMeeting({
   if (!values.write && elsewhere && audience === "customer") {
     console.error(`adaptrace: ${errorNote}`);
   }
+  // The entry check (ADR-082) on the draft as it would be written.
+  const refused =
+    values.write && proposal
+      ? entryCheck(bundle, [], [{ path: draft.path, text: draft.text }])
+      : null;
   if (values.write && proposal && draftErrors) {
     writeError = errorNote;
+  } else if (refused !== null) {
+    writeError = refused;
   } else if (values.write && proposal) {
     const full = join(bundle.root, draft.path);
     try {

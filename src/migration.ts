@@ -1,5 +1,6 @@
 // `adaptrace migrate` (ADR-082): brings a bundle to the data format of this
-// version. It does what migrate-dates and stamp --backfill did, in one
+// version. It does what migrate-dates and stamp --backfill did before
+// v3.0.0, in one
 // plan: the dates taken from git, the hash added where git shows no change
 // since the record, and adaptrace.yml with the format. What cannot be done
 // without a person is listed; a person who reviewed such a document records
@@ -7,7 +8,12 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { insideRepository, planBackfill } from "./backfill";
+import {
+  insideRepository,
+  planBackfill,
+  planVouched,
+  type Skipped,
+} from "./backfill";
 import type { Bundle } from "./bundle";
 import { withFiles } from "./bundle";
 import {
@@ -17,13 +23,13 @@ import {
   parseConfig,
   readConfig,
 } from "./config";
-import { type FormIssue, formIssues } from "./conformance";
-import { backfillable, latestRecords, unhashedRequest } from "./drift";
+import { type FormIssue, formIssues, VALIDATE_ERRORS } from "./conformance";
+import { latestRecords, unhashedRequest } from "./drift";
 import { comments, parseDocument, safeEdit } from "./frontmatter";
 import { recordHash, textHashedStamp } from "./hash";
 import { git, hasContentDate } from "./history";
 import { migrateDates } from "./migrate";
-import { planReview } from "./review";
+import { planWholeReview } from "./review";
 import { DATETIME } from "./schema";
 import { type Stamp, withModified } from "./stamps";
 
@@ -42,7 +48,7 @@ export interface MigratePlan {
   // bundle has it.
   config: { path: string; text: string; raised?: boolean } | null;
   // Documents a step left as they are, with why.
-  notes: { path: string; reason: string }[];
+  notes: Skipped[];
   // What still does not follow the rules after these changes, with why a
   // step left it, if one did.
   remaining: (FormIssue & { note?: string })[];
@@ -59,6 +65,8 @@ export interface MigrateOptions {
   meaningChanged?: boolean;
   ack?: string[];
   given?: boolean;
+  // Outside git: migrate without dates and hashes from git (ADR-085).
+  noGit?: boolean;
 }
 
 // The settings file to create, or why the bundle cannot be migrated.
@@ -152,30 +160,6 @@ function hashDated(
     new Date(m).getTime() > new Date(stamp.at).getTime()
     ? edited
     : withModified(edited, stamp);
-}
-
-function parsedFrontmatter(text: string): Record<string, unknown> {
-  const parsed = parseDocument(text);
-  return parsed.ok && parsed.frontmatter !== null ? parsed.frontmatter : {};
-}
-
-// Whether the dates step must give `fm` its date: a generated with a by
-// and no at. A record without by is fixed by hand.
-function undated(fm: Record<string, unknown>): boolean {
-  const g = fm.generated;
-  if (g === null || typeof g !== "object" || Array.isArray(g)) return false;
-  const { by, at } = g as Record<string, unknown>;
-  return typeof by === "string" && by.trim() !== "" && at === undefined;
-}
-
-// Advice written for stamp --backfill, which migrate does now.
-function asMigrate(text: string): string {
-  // A request without a hash is settled with a review of the whole
-  // document, which migrate --reviewed records.
-  if (/^it (has|is a draft with) a review request without a hash/.test(text)) {
-    return "it has a review request without a hash: review it, then run adaptrace migrate <document> --reviewed --by <you>";
-  }
-  return text.replaceAll("adaptrace stamp --backfill", "adaptrace migrate");
 }
 
 // Merges `next` into `changes`: a later step's text includes the earlier
@@ -278,6 +262,15 @@ function gitReady(bundle: Bundle): { inGit: boolean } | { error: string } {
   return { inGit: true };
 }
 
+// The note of migrate --no-git on a document that follows the rules but
+// has no date of its content, which git may have given (ADR-085).
+const GIT_COULD_DATE =
+  "no date of its content (generated), which git could have given: if git dated it, migrate the bundle where it is in git, not this copy";
+// Beside a remedy that records: which of them dates the document.
+const GIT_COULD_DATE_RECORDS = `${GIT_COULD_DATE} (once the bundle is migrated, adaptrace migrate <document> --reviewed records a date; --by does not)`;
+const NO_CONTENT_DATE =
+  "no date of its content (generated), which git could have given: if git dated it, migrate the bundle where it is in git, not this copy; if not, once the bundle is migrated, record it with adaptrace migrate <document> --reviewed --by <you>, which writes created too";
+
 export function planMigrate(
   bundle: Bundle,
   read: (path: string) => string,
@@ -287,7 +280,7 @@ export function planMigrate(
   const config = configPlan(bundle);
   if (config !== null && "error" in config) return config;
   const changes = new Map<string, MigrateChange>();
-  const notes: { path: string; reason: string }[] = [];
+  const notes: Skipped[] = [];
   const current = () =>
     withFiles(
       bundle,
@@ -295,105 +288,78 @@ export function planMigrate(
     );
   const readNow = (path: string) => changes.get(path)?.text ?? read(path);
   const named = options.named;
-  // Once the bundle follows this format, migrate on the whole bundle only
-  // lists what does not follow the rules: a document without a record is
-  // a new one a person records with stamp, and git dates no content for
-  // them (the first migration took the dates a bundle dated by git had).
-  const rerun = named === undefined && config === null;
+  // --no-git is for the first migration of a bundle outside git: after
+  // it, no command looks at git (ADR-085).
+  if (options.noGit && (config === null || named !== undefined)) {
+    return {
+      error:
+        "--no-git is for the first migration of a bundle outside git; a migrated bundle does not look at git",
+    };
+  }
 
-  if (options.reviewed) {
-    if (named === undefined || named.length === 0) {
-      return { error: "--reviewed needs the documents you reviewed" };
+  if (named !== undefined) {
+    // Before the first migration, every document is brought to the rules
+    // by migrate on the whole bundle (ADR-085): it takes dates and hashes
+    // from git, which a record made now would lose.
+    if (config !== null) {
+      return {
+        error:
+          "the bundle is not migrated yet: run adaptrace migrate on the whole bundle first, then name the documents it lists",
+      };
     }
-    for (const path of [...new Set(named)]) {
-      // The documents planned before this one are part of the bundle it
-      // is checked against: a dependency's new record is seen.
-      const before = current();
-      const [issue] = formIssues(before, [path]);
-      if (issue === undefined) {
-        return {
-          error: `${path} follows the rules already; record a review with adaptrace review`,
-        };
+    if (options.reviewed) {
+      for (const path of [...new Set(named)]) {
+        const refused = planReviewed(current(), path, readNow, stamp, options);
+        if ("error" in refused) return refused;
+        changes.set(path, {
+          path,
+          before: changes.get(path)?.before ?? refused.before,
+          text: refused.text,
+          steps: ["reviewed"],
+        });
       }
-      if (issue.reason.includes("a later version wrote")) {
-        return {
-          error: `${path}: ${issue.reason}; update Adaptrace instead of recording over it`,
-        };
-      }
-      // A generated without its at is dated by the whole bundle's migrate:
-      // review would take it as no record at all.
-      if (undated(parsedFrontmatter(readNow(path)))) {
-        return {
-          error:
-            config === null
-              ? `${path}: its generated has no at; write it by hand`
-              : `${path}: its generated has no at; run adaptrace migrate on the whole bundle first, which takes it from git, or write the at by hand`,
-        };
-      }
-      // The legacy timestamp would stay the date of the content under the
-      // verified a review writes: the record is written by hand first.
-      if (
-        latestRecords(parsedFrontmatter(readNow(path))).some(
-          (e) => typeof e === "string",
-        )
-      ) {
-        return {
-          error: `${path}: its latest record is the legacy timestamp; write generated: { by, at } by hand first, then run migrate again`,
-        };
-      }
-      // What review refuses is refused here too: the same planner, told
-      // that the person reviewed the whole document.
-      const change = planReview(before, path, [], readNow, stamp, {
-        changed: options.meaningChanged ?? false,
-        ack: options.ack ?? [],
-        given: options.given ?? false,
-        whole: true,
-      });
-      if ("error" in change) return { error: change.error };
-      // A review that leaves the document not following the rules (a
-      // record without by or a readable at, for example) is fixed by hand
-      // first.
-      const [left] = formIssues(
-        withFiles(before, [{ path, text: change.text }]),
-        [path],
-      );
-      if (left !== undefined) {
-        return {
-          error: `${path}: ${left.reason}, and a review does not fix it; fix it by hand first, then run migrate again`,
-        };
-      }
-      changes.set(path, {
-        path,
-        before: changes.get(path)?.before ?? change.before,
-        text: change.text,
-        steps: ["reviewed"],
-      });
+    } else {
+      const vouched = planVouched(current(), named, readNow, stamp);
+      merge(changes, vouched.changes, "hash");
+      notes.push(...vouched.skipped);
     }
-  } else if (!rerun) {
-    // The dates first: the hash goes into the generated they write.
-    if (named === undefined) {
-      const ready = gitReady(bundle);
-      if ("error" in ready) return ready;
-      if (!ready.inGit) {
-        // Outside git, no date nor hash comes from git: a document that
-        // needs either is refused before anything is written, so a
-        // migration is done whole or not at all. created and modified are
-        // then taken from each document's own record, as migrate-dates
-        // does.
-        const need = [...bundle.concepts.values()]
-          .filter((c) => !hasContentDate(c) || backfillable(c.frontmatter))
-          .map((c) => c.path);
-        if (need.length > 0) {
-          return {
-            error: `not a git repository, and these documents need a date or a hash from git: ${need.join(", ")}; migrate the bundle in a git clone, or record each with adaptrace stamp`,
-          };
-        }
+  } else if (config !== null) {
+    // The first migration: dates and hashes from git (ADR-085).
+    const ready = gitReady(bundle);
+    if ("error" in ready) return ready;
+    if (!ready.inGit && !options.noGit) {
+      return {
+        error:
+          "not a git repository: migrate the bundle in a git clone, which takes the dates and the hashes from git; or give --no-git to migrate it without them (a document left without a date or a hash is listed, for a person to record)",
+      };
+    }
+    if (ready.inGit && options.noGit) {
+      return {
+        error:
+          "--no-git is for a bundle outside git; in git, migrate takes the dates and the hashes from it",
+      };
+    }
+    const dates = migrateDates(bundle);
+    if (dates.refused !== null) {
+      return { error: `no date taken from git: ${dates.refused}` };
+    }
+    merge(changes, dates.changes, "dates");
+    if (!ready.inGit) {
+      // Outside git, nothing dates a document without a content date: it
+      // follows the rules (stamp records it as new), but it may have been
+      // dated by git before the bundle was copied out of it, so it is
+      // told, for a person to record (ADR-085).
+      for (const c of bundle.concepts.values()) {
+        if (hasContentDate(c)) continue;
+        notes.push({
+          path: c.path,
+          // No remedy, but what a person decides; a document that does
+          // not follow the rules is listed with its own remedy instead.
+          reason: NO_CONTENT_DATE,
+        });
       }
-      const dates = migrateDates(bundle);
-      if (dates.refused !== null) {
-        return { error: `no date taken from git: ${dates.refused}` };
-      }
-      merge(changes, dates.changes, "dates");
+    }
+    if (ready.inGit) {
       const hashed = dates.changes.flatMap((c) => {
         // Only a date taken from a commit vouches for the content.
         if (c.at === null || !c.fromCommit) return [];
@@ -406,93 +372,124 @@ export function planMigrate(
       // whole.
       if (dates.uncommitted.length > 0) {
         return {
-          error: `no date taken from git for these documents, which no commit has (ignored by git?): ${dates.uncommitted.join(", ")}; commit them, or move them out of the bundle, then run adaptrace migrate`,
+          error: `no date taken from git for these documents, which no commit has (ignored by git, or added only in a merge commit?): ${dates.uncommitted.join(", ")}; commit them, or move them out of the bundle, then run adaptrace migrate`,
         };
       }
-      for (const path of dates.unreadable) {
-        notes.push({
-          path,
-          reason: "generated has no by or no readable at: fix it by hand",
-        });
-      }
-      for (const path of dates.timestampOnly) {
-        notes.push({
-          path,
-          reason:
-            "only the legacy timestamp: write generated: { by, at } by hand",
-        });
-      }
-    }
-    // A named document whose generated has no at is dated by the whole
-    // bundle's migrate, from git: not by a stamp with today's date.
-    const undatedNamed = new Set(
-      (named ?? []).filter((p) => undated(parsedFrontmatter(readNow(p)))),
-    );
-    const backfill = planBackfill(current(), readNow, stamp, named);
-    if ("error" in backfill) {
-      // Outside git with nothing to hash, there is nothing to add.
-      if (
-        named !== undefined ||
-        [...current().concepts.values()].some((c) =>
-          backfillable(c.frontmatter),
-        )
-      ) {
-        return { error: asMigrate(backfill.error) };
-      }
-    } else {
+      const backfill = planBackfill(current(), readNow, stamp);
+      if ("error" in backfill) return backfill;
       merge(changes, backfill.changes, "hash");
-      // A document the dates step noted keeps that one note.
-      const dated = new Set(notes.map((n) => n.path));
-      notes.push(
-        ...backfill.skipped
-          .filter(
-            (s) =>
-              (named !== undefined ||
-                s.reason !== "its latest record has a hash already") &&
-              !dated.has(s.path),
-          )
-          .map((s) => ({
-            path: s.path,
-            reason: undatedNamed.has(s.path)
-              ? config === null
-                ? "its generated has no at: write it by hand"
-                : "its generated has no at: run adaptrace migrate on the whole bundle first, which takes it from git"
-              : asMigrate(s.reason),
-          })),
-      );
+      notes.push(...backfill.skipped);
     }
   }
+  // A migrated bundle is only listed: git is not asked after the first
+  // migration (ADR-085).
   const after = current();
   // A document a step left: the issue stays, and why the step left it
-  // goes beside it. A step that tried and could not is no mechanical fix.
-  // The first step's note is kept: the dates step tells what to do first.
-  const noted = new Map<string, string>();
+  // goes beside it, with the remedy the step tells (ADR-084). validate's
+  // errors are fixed first, whatever the step said.
+  const noted = new Map<string, Skipped>();
   for (const n of notes) {
+    // Not a note of a document that follows the rules beside another issue.
     if (n.reason === "its latest record has a hash already") continue;
-    if (!noted.has(n.path)) noted.set(n.path, n.reason);
+    if (!noted.has(n.path)) noted.set(n.path, n);
   }
   const remaining = formIssues(
     after,
     named === undefined ? undefined : [...new Set(named)],
+    { migrated: true },
   ).map((i) => {
-    const note = noted.get(i.path);
-    // A hash step that did not run leaves nothing migrate can do now.
-    if (rerun && i.mechanical) {
+    const left = noted.get(i.path);
+    // A document without a content date that does not follow the rules
+    // is told that git could date it, beside its own remedy (not stamp).
+    if (left?.reason === NO_CONTENT_DATE && i.reason !== VALIDATE_ERRORS) {
       return {
         ...i,
-        ...(note === undefined ? {} : { note }),
-        mechanical: false,
+        note:
+          i.remedy.kind === "migrate" || i.remedy.kind === "reviewed"
+            ? GIT_COULD_DATE_RECORDS
+            : GIT_COULD_DATE,
       };
     }
-    return note === undefined ? i : { ...i, note, mechanical: false };
+    return left === undefined || i.reason === VALIDATE_ERRORS
+      ? i
+      : {
+          ...i,
+          note: left.reason,
+          ...(left.remedy === undefined ? {} : { remedy: left.remedy }),
+        };
   });
   return {
     changes: [...changes.values()],
-    // The data format is declared once the mechanical steps ran on the
-    // whole bundle (ADR-082), not for named documents: a run that cannot
-    // do them all is refused before.
+    // The data format is declared by the migration of the whole bundle
+    // (ADR-082), not for named documents.
     config: named === undefined ? config : null,
-    notes,
+    // A note of a document named that has a hash already is told (the
+    // person asked about it); one with validate's errors is fixed by hand
+    // first, whatever a step said.
+    notes: notes.filter(
+      (n) =>
+        !(
+          n.reason === NO_CONTENT_DATE &&
+          remaining.some((i) => i.path === n.path)
+        ) &&
+        !remaining.some(
+          (i) => i.path === n.path && i.reason === VALIDATE_ERRORS,
+        ),
+    ),
     remaining,
   };
+}
+
+// migrate <document> --reviewed (ADR-084): the records made anew from the
+// person's review of the whole document, in a migrated bundle.
+function planReviewed(
+  bundle: Bundle,
+  path: string,
+  read: (path: string) => string,
+  stamp: Stamp,
+  options: MigrateOptions,
+): { before: string; text: string } | { error: string } {
+  const [issue] = formIssues(bundle, [path]);
+  const concept = bundle.concepts.get(path);
+  // A document with no content date, or a legacy timestamp behind a later
+  // record, follows the rules, and no other command records it anew.
+  if (
+    issue === undefined &&
+    concept !== undefined &&
+    hasContentDate(concept) &&
+    concept.frontmatter.timestamp === undefined
+  ) {
+    return {
+      error: `${path} follows the rules already; record a review with adaptrace review`,
+    };
+  }
+  // validate's errors are fixed by hand first, and a later version's hash
+  // is read by that version: nothing else stops the review.
+  if (issue?.reason === VALIDATE_ERRORS) {
+    return {
+      error: `${path}: ${issue.reason}; fix them by hand first, then run migrate again`,
+    };
+  }
+  if (issue?.remedy.kind === "update") {
+    return {
+      error: `${path}: ${issue.reason}; update Adaptrace instead of recording over it`,
+    };
+  }
+  const change = planWholeReview(bundle, path, read, stamp, {
+    changed: options.meaningChanged ?? false,
+    ack: options.ack ?? [],
+    given: options.given ?? false,
+  });
+  if ("error" in change) return change;
+  // A review that leaves the document not following the rules is fixed by
+  // hand first.
+  const [left] = formIssues(withFiles(bundle, [{ path, text: change.text }]), [
+    path,
+  ]);
+  if (left !== undefined) {
+    return {
+      error: `${path}: ${left.reason}, and a review does not fix it; fix it by hand first, then run migrate again`,
+    };
+  }
+  return change;
 }

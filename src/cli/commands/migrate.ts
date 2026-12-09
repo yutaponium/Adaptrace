@@ -10,6 +10,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import pkg from "../../../package.json";
 import { SKIPPED_DIRS } from "../../bundle";
 import { CONFIG_FILE } from "../../config";
+import { adviceOf, type Remedy } from "../../conformance";
 import { parseDocument } from "../../frontmatter";
 import { git } from "../../history";
 import { findConcept } from "../../impact";
@@ -115,6 +116,9 @@ export async function runMigrate({
   if (values["meaning-changed"] && !reviewed) {
     throw new UsageError("--meaning-changed is for migrate --reviewed");
   }
+  if (values["no-git"] && docs.length > 0) {
+    throw new UsageError("--no-git is for migrate on the whole bundle");
+  }
   if (values.ack !== undefined && !reviewed) {
     throw new UsageError("--ack is for migrate --reviewed");
   }
@@ -191,6 +195,7 @@ export async function runMigrate({
           }
         : {}),
       given: values.at !== undefined,
+      noGit: values["no-git"] ?? false,
     },
   );
   if ("error" in plan) throw new UsageError(plan.error);
@@ -289,6 +294,13 @@ export function formatMigrate(result: MigrateResult, write: boolean): string {
       "",
     );
   }
+  // While adaptrace.yml is not written (a dry run, or a --write that was
+  // refused or failed), the commands advised below refuse the bundle
+  // until it is migrated (ADR-085).
+  const after =
+    plan.config !== null && !result.written.includes(plan.config.path)
+      ? " (once the bundle is migrated)"
+      : "";
   // A document listed below with its note is not told twice.
   const listed = new Set(
     plan.remaining.filter((i) => i.note !== undefined).map((i) => i.path),
@@ -296,23 +308,28 @@ export function formatMigrate(result: MigrateResult, write: boolean): string {
   const left = plan.notes.filter((s) => !listed.has(s.path));
   if (left.length > 0) {
     lines.push(
-      "Left as they are",
-      ...left.map((s) => `  ${s.path}  ${s.reason}`),
+      `Left as they are${after}`,
+      ...left.map((s) => `  ${s.path}  ${withAdvice(s.reason, s.remedy)}`),
       "",
     );
   }
   if (plan.remaining.length > 0) {
     lines.push(
-      "Still not following the rules after this (fix validate's errors, and a record without by or a readable at, by hand; for a content you checked is as recorded, run adaptrace migrate <document> --by <you>; otherwise review it, then run adaptrace migrate <document> --reviewed --by <you>, with --meaning-changed when the meaning changed; for a hash of a method a later version wrote, update Adaptrace)",
+      // Each with the advice of its remedy (ADR-084), as the entry check
+      // tells it; a note from a step that left it says why first.
+      `Still not following the rules after this${after}`,
       ...plan.remaining.map((i) => {
         // A note that tells the same issue stands for both.
         const head = i.reason.replace(/ \(.*\)$/, "");
+        // The note of the step that left it tells what to do; otherwise
+        // the remedy does.
         const text =
           i.note === undefined
-            ? i.reason
-            : i.note.startsWith(head)
-              ? i.note
-              : `${i.reason} (${i.note})`;
+            ? `${i.reason}: ${adviceOf(i)}`
+            : withAdvice(
+                i.note.startsWith(head) ? i.note : `${i.reason}; ${i.note}`,
+                i.remedy,
+              );
         return `  ${i.path}  ${text}`;
       }),
       "",
@@ -330,6 +347,15 @@ export function formatMigrate(result: MigrateResult, write: boolean): string {
   return lines.join("\n").trimEnd();
 }
 
+// `text` with the advice of `remedy` after it, unless it tells that
+// advice already (ADR-084): a note that only says why still says what to
+// do.
+function withAdvice(text: string, remedy: Remedy | undefined): string {
+  if (remedy === undefined) return text;
+  const advice = adviceOf({ remedy });
+  return text.includes(advice) ? text : `${text}: ${advice}`;
+}
+
 export const migrateCommand: Command = {
   name: "migrate",
   takesDocument: true,
@@ -341,6 +367,7 @@ export const migrateCommand: Command = {
     "by",
     "reviewed",
     "meaning-changed",
+    "no-git",
     "ack",
   ],
   run: runMigrate,

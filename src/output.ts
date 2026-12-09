@@ -372,7 +372,6 @@ export function supersedeToJson(result: SupersedeResult) {
 
 export interface StampResult {
   plan: StampPlan;
-  backfill: boolean;
   // One per change, in the same order.
   diffs: string[];
   newIssues: Issue[];
@@ -383,7 +382,6 @@ export interface StampResult {
 
 export function stampToJson(result: StampResult) {
   return {
-    backfill: result.backfill,
     changes: result.plan.changes.map((c, n) => ({
       path: c.path,
       record: c.record,

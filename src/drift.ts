@@ -1,11 +1,18 @@
 // Checks on dates that validate adds to the structural ones (ADR-029):
 // documents with no date, and content changed without a new date, told by
 // the hash in the latest record (ADR-064). A document without one is not
-// checked, and validate says so (v3.0.0). git is read only by stamp
-// --backfill (src/backfill.ts), migrate-dates and assess.
+// checked, and validate says so (v3.0.0). git is read only by migrate
+// (src/migration.ts) and assess.
 
 import { posix } from "node:path";
 import { type Bundle, type Concept, findLine } from "./bundle";
+import {
+  configIssue,
+  formAdviceOf,
+  migrateAdvice,
+  unmigrated,
+  wholeMigrateAdvice,
+} from "./conformance";
 import type { Frontmatter } from "./frontmatter";
 import {
   type ContentHash,
@@ -22,7 +29,7 @@ import { DATE_ONLY_OCCURRED_AT, type Issue, validate } from "./validate";
 
 // Documents with no date for their content (a readable generated.at or
 // timestamp). impact, stale and progress cannot compare them, or, with only
-// verified, use the first review for the content. migrate-dates writes one.
+// verified, use the first review for the content. migrate writes one.
 export function missingDateIssues(bundle: Bundle): Issue[] {
   return (
     [...bundle.concepts.values()]
@@ -34,8 +41,10 @@ export function missingDateIssues(bundle: Bundle): Issue[] {
         code: "missing-generated",
         file: c.path,
         line: 1,
-        message:
-          "no readable 'generated.at' with the date of the content, so it cannot be compared (for a bundle dated by git, run 'adaptrace migrate-dates' once)",
+        // What the bundle needs comes first, as in the entry check; then a
+        // record that does not follow the rules is fixed as the entry check
+        // tells it (ADR-084), and one never recorded is recorded by stamp.
+        message: `no readable 'generated.at' with the date of the content, so it cannot be compared (${bundleAdvice(bundle, c) ?? formAdviceOf(c) ?? "record it with 'adaptrace stamp'"})`,
       }))
   );
 }
@@ -165,6 +174,8 @@ export function driftIssues(
   only?: readonly Concept[],
 ): Issue[] {
   const issues: Issue[] = [];
+  // Before the bundle is migrated, or with an adaptrace.yml this version
+  // does not take, review and stamp refuse it: that comes first.
   for (const concept of only ?? bundle.concepts.values()) {
     // A document without any record is reported as missing-generated.
     if (!hasRecord(concept)) continue;
@@ -176,31 +187,47 @@ export function driftIssues(
       code: "stale-generated",
       file: concept.path,
       line: 1,
-      message: `the content (${sides.map((s) => (s === "frontmatter" ? "frontmatter: title, dependency keys or sources" : s)).join("; ")}) changed after the last record (its sha256) without a new generated or verified: ${recordAdvice(sides.includes("frontmatter"), sides.includes("body"))}; with MCP, ${sides.includes("frontmatter") ? "propose_stamp" : "propose_review (meaningChanged when the meaning changed) or propose_stamp"}; a generated or verified written by hand keeps the old sha256`,
+      message: `the content (${sides.map((s) => (s === "frontmatter" ? "frontmatter: title, dependency keys or sources" : s)).join("; ")}) changed after the last record (its sha256) without a new generated or verified: ${staleAdvice(bundle, concept, sides)}; a generated or verified written by hand keeps the old sha256`,
     });
   }
   return issues;
 }
 
-// Why a command cannot write a new record over `concept` (v3.0.0), or
-// null: it has a record, but no hash to tell whether its content changed
-// after it, and a new record would take such a change as recorded.
-// `then` is what to run after.
-export function uncheckedError(
-  concept: Pick<Concept, "frontmatter" | "body" | "path">,
-  then: string,
-): string | null {
-  // No record with a time it can read (a date-only generated.at): no
-  // latest record to compare with, as for a document without a record.
-  // validate reports the time, and supersede writes a readable one over it.
-  if (
-    !hasRecord(concept as Concept) ||
-    latestRecords(concept.frontmatter).length === 0 ||
-    hashDrift(concept) !== null
-  ) {
-    return null;
+// How a document changed after its record is recorded: first what its
+// bundle needs, then a record the entry check refuses (ADR-084), each
+// without the commands they refuse; otherwise review or stamp.
+function staleAdvice(
+  bundle: Bundle,
+  concept: Concept,
+  sides: string[],
+): string {
+  const first = bundleAdvice(bundle, concept) ?? formAdviceOf(concept);
+  if (first !== null) return first;
+  const frontmatter = sides.includes("frontmatter");
+  return `${recordAdvice(frontmatter, sides.includes("body"))}; with MCP, ${frontmatter ? "propose_stamp" : "propose_review (meaningChanged when the meaning changed) or propose_stamp"}`;
+}
+
+// What a document needs from its bundle before it is recorded, or null:
+// migrate on the whole bundle before it is migrated (ADR-085), unless its
+// hash is a later version's (update Adaptrace), or what its adaptrace.yml
+// tells (a newer format, one that cannot be read). The bundle's part is
+// read once per bundle (validate runs often); the document's is not.
+const bundleAdvices = new WeakMap<Bundle, { advice: string | null }>();
+function bundleAdvice(bundle: Bundle, concept: Concept): string | null {
+  let cached = bundleAdvices.get(bundle);
+  if (cached === undefined) {
+    cached = {
+      advice: unmigrated(bundle.root)
+        ? wholeMigrateAdvice
+        : configIssue(bundle),
+    };
+    bundleAdvices.set(bundle, cached);
   }
-  return `${concept.path}: its latest record or a review request has no hash, so a change made without a record cannot be told; ${uncheckedAdvice(concept.frontmatter)}, then ${then}`;
+  // Before the migration, a later version's hash is still told to update
+  // Adaptrace, as the entry check tells it: migrating does not help.
+  return cached.advice === wholeMigrateAdvice
+    ? (formAdviceOf(concept, true) ?? wholeMigrateAdvice)
+    : cached.advice;
 }
 
 // The checks on dates, for validate.
@@ -260,7 +287,7 @@ export function wellFormedRecord(entry: unknown): boolean {
   );
 }
 
-// Whether stamp --backfill can add the hash to `fm`, as planBackfill picks
+// Whether migrate's hash step can add the hash to `fm`, as planBackfill picks
 // its documents: every latest record is a mapping without a hash (not the
 // legacy timestamp, nor one of a method a later version wrote), and every
 // review request has one.
@@ -282,34 +309,12 @@ export function staleGenerated(
   return driftIssues(bundle, [doc]).find((i) => i.code === "stale-generated");
 }
 
-// What to run so that a document the hash cannot check can be checked:
-// stamp --backfill adds a hash only where every latest record is a mapping
-// without one and every review request has one (as planBackfill picks its
-// documents); otherwise the content is recorded with stamp, or a request
-// without a hash settled with a review of the whole document.
-function uncheckedAdvice(fm: Frontmatter): string {
-  const latest = latestRecords(fm);
-  if (latest.some((e) => recordHash(e).kind === "unknown-method")) {
-    return "update Adaptrace, or record it with adaptrace stamp";
-  }
-  if (backfillable(fm)) {
-    return "adaptrace stamp --backfill adds the hash when git shows no missed update (name the document with --by <you> when you just wrote it with the time of its source); otherwise record it with adaptrace stamp";
-  }
-  if (latest.some((e) => typeof e !== "object")) {
-    return "record it with adaptrace stamp, which writes generated with the hash";
-  }
-  // settle and review read only a list of requests: fixed by hand first.
-  const requests = fm.review_requested;
-  if (requests !== undefined && requests !== null && !Array.isArray(requests)) {
-    return "fix review_requested by hand first (it is not a list)";
-  }
-  // settle waits for a draft's approval; review settles its requests.
-  if (unhashedRequest(fm) && fm.status === "draft") {
-    return "record it with adaptrace stamp, then settle its requests with adaptrace review";
-  }
-  return unhashedRequest(fm)
-    ? "review it, record it with adaptrace stamp (--verified for a wording fix), then settle its requests with adaptrace settle"
-    : "record it with adaptrace stamp (--verified for a wording fix)";
+// What brings a document the hash cannot check to the rules (ADR-084),
+// as the entry check tells it.
+function uncheckedAdvice(bundle: Bundle, concept: Concept): string {
+  return (
+    bundleAdvice(bundle, concept) ?? formAdviceOf(concept) ?? migrateAdvice
+  );
 }
 
 // Documents the hash cannot check (ADR-064, v3.0.0): a record, but no
@@ -342,7 +347,7 @@ export function missingHashIssues(bundle: Bundle): Issue[] {
         code: "missing-content-hash",
         file: c.path,
         line: 1,
-        message: `${what}, so a change made without a record is not checked (${uncheckedAdvice(c.frontmatter)})`,
+        message: `${what}, so a change made without a record is not checked (${uncheckedAdvice(bundle, c)})`,
       };
     });
 }

@@ -160,7 +160,7 @@ resource_sha256: 3f2a…c91e
 
 From now on, when the actual file is updated, `stale` shows "its file … changed".
 After the file changes, record the review and the new value with the same command. If you did not change the content of the stand-in document, it writes `verified`. If the review changed the meaning of the content, add `--meaning-changed`; then it writes `generated`.
-If the latest record of the document has no hash, `review` refuses. Add the hash first with `adaptrace stamp --backfill --write`.
+If the latest record of the document has no hash, `review` refuses. Check that its content is as its record says, then add the hash with `adaptrace migrate <document> --by human:<ID> --write`.
 If the document is based on more than one file, list them in `sources`. `review --files` records a `sha256` for each.
 
 ```yaml
