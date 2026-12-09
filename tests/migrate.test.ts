@@ -1846,6 +1846,7 @@ test("migrate --no-git tells each document without a content date, which git may
     const out = await cli(["migrate", dir, "--no-git"]);
     expect(out.code).toBe(0);
     expect(out.out).toContain("r1.md  no date of its content");
+    expect(out.out).toContain("writes created too");
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

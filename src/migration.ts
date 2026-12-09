@@ -269,7 +269,7 @@ const GIT_COULD_DATE =
 // Beside a remedy that records: which of them dates the document.
 const GIT_COULD_DATE_RECORDS = `${GIT_COULD_DATE} (once the bundle is migrated, adaptrace migrate <document> --reviewed records a date; --by does not)`;
 const NO_CONTENT_DATE =
-  "no date of its content (generated), which git could have given: if git dated it, migrate the bundle where it is in git, not this copy; if not, record it with adaptrace stamp <document> --by <you>";
+  "no date of its content (generated), which git could have given: if git dated it, migrate the bundle where it is in git, not this copy; if not, once the bundle is migrated, record it with adaptrace migrate <document> --reviewed --by <you>, which writes created too";
 
 export function planMigrate(
   bundle: Bundle,
