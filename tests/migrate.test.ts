@@ -300,6 +300,7 @@ test("validate's errors come before a record issue", async () => {
       path: "req/a.md",
       reason: "validate reports errors in it",
       mechanical: false,
+      remedy: { kind: "hand", fix: "fix them first" },
     });
   } finally {
     await rm(r.dir, { recursive: true, force: true });
@@ -944,7 +945,7 @@ test("the form check on the conformance fixture", async () => {
   expect(issues.get("req/legacy.md")?.reason).toContain("legacy timestamp");
 });
 
-test("migrate --reviewed refuses a request stale cannot read, and a dependency edited after a hashed record", async () => {
+test("migrate --reviewed refuses a request stale cannot read, and takes a dependency edited after a hashed record as reviewed", async () => {
   const r = await repo();
   try {
     await r.write("req/b.md", DOC(GENERATED));
@@ -985,8 +986,10 @@ test("migrate --reviewed refuses a request stale cannot read, and a dependency e
       "--by",
       "human:y",
     ]);
-    expect(out.code).toBe(2);
-    expect(out.out).toContain("adaptrace link");
+    // The person reviewed the whole document, the key edited by hand
+    // too (ADR-084): no stamp first, which would refuse it.
+    expect(out.code).toBe(0);
+    expect(out.out).not.toContain("adaptrace stamp");
   } finally {
     await rm(r.dir, { recursive: true, force: true });
   }

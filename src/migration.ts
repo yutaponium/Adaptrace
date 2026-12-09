@@ -169,17 +169,6 @@ function undated(fm: Record<string, unknown>): boolean {
   return typeof by === "string" && by.trim() !== "" && at === undefined;
 }
 
-// The advice of the hash step, with a request without a hash told as
-// migrate --reviewed settles it.
-function asMigrate(text: string): string {
-  // A request without a hash is settled with a review of the whole
-  // document, which migrate --reviewed records.
-  if (/^it (has|is a draft with) a review request without a hash/.test(text)) {
-    return "it has a review request without a hash: review it, then run adaptrace migrate <document> --reviewed --by <you>";
-  }
-  return text;
-}
-
 // Merges `next` into `changes`: a later step's text includes the earlier
 // one's, as it read it.
 function merge(
@@ -446,7 +435,7 @@ export function planMigrate(
           backfillable(c.frontmatter),
         )
       ) {
-        return { error: asMigrate(backfill.error) };
+        return { error: backfill.error };
       }
     } else {
       merge(changes, backfill.changes, "hash");
@@ -466,7 +455,7 @@ export function planMigrate(
               ? config === null
                 ? "its generated has no at: write it by hand"
                 : "its generated has no at: run adaptrace migrate on the whole bundle first, which takes it from git"
-              : asMigrate(s.reason),
+              : s.reason,
           })),
       );
     }
@@ -479,7 +468,7 @@ export function planMigrate(
       notes.push(
         ...backfill.skipped
           .filter((s) => s.reason !== "its latest record has a hash already")
-          .map((s) => ({ path: s.path, reason: asMigrate(s.reason) })),
+          .map((s) => ({ path: s.path, reason: s.reason })),
       );
     } else {
       rerunSkipped = `no hash added: ${backfill.error}`;

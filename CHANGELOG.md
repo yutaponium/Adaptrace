@@ -8,7 +8,7 @@
 
 ### Added
 
-- `adaptrace migrate` を追加した（ADR-082）。バンドルを、このバージョンのデータ形式にそろえる。`migrate-dates` と `stamp --backfill` の処理を1つの計画で行い、バンドルのルートに設定のファイル `adaptrace.yml`（`format: 1`）を作る。移行の後も規則に合わない文書を、理由とともに示す。`migrate <文書>... --by` は人の確認を根拠にハッシュを追加し、`migrate <文書> --reviewed --by` は人が文書の全体を見直したことを記録する。見直しの依頼をすべて削除し、内容を `verified`（`--meaning-changed` では `generated`）に記録する。バンドル全体の移行は途中まで行わない。gitの中では、浅いcloneでなく、バンドルにコミットしていない変更がないことを前提とし、満たさなければ何も書き込まずに断る。`adaptrace.yml` があるディレクトリをバンドルのルートとする（ADR-083）
+- `adaptrace migrate` を追加した（ADR-082）。バンドルを、このバージョンのデータ形式にそろえる。`migrate-dates` と `stamp --backfill` の処理を1つの計画で行い、バンドルのルートに設定のファイル `adaptrace.yml`（`format: 1`）を作る。移行の後も規則に合わない文書を、理由とともに示す。`migrate <文書>... --by` は人の確認を根拠にハッシュを追加し、`migrate <文書> --reviewed --by` は人が文書の全体を見直したことを記録する。記録の後に手で変えたタイトルや依存関係のキーも、見直したものとして記録する（ADR-084）。見直しの依頼をすべて削除し、内容を `verified`（`--meaning-changed` では `generated`）に記録する。バンドル全体の移行は途中まで行わない。gitの中では、浅いcloneでなく、バンドルにコミットしていない変更がないことを前提とし、満たさなければ何も書き込まずに断る。`adaptrace.yml` があるディレクトリをバンドルのルートとする（ADR-083）
 - `adaptrace init` が、`adaptrace.yml` も作るようにした。既存のバンドルでは作らず、`adaptrace migrate` を案内する行を出力する
 - skill `adaptrace-adopt` は、元のファイルの日時を残して手で書いた記録に、取り込んだ直後に `migrate <文書>... --by` でハッシュを追加する。コミットを待たずに、`missing-content-hash` が出なくなる（ADR-079）
 - `adaptrace set <文書>` を追加した（ADR-078）。フロントマターのキーを、依存関係のキーと記録のキーを除いて、`--set key=value` と `--unset key` で変える。`title` か `sources` が変わったら `generated` を、ほかのキーだけなら `modified` だけを書く。依存関係のキーは `link` を、記録のキーは `stamp` などを案内して断る。人が手で変えるのは本文だけにし、フロントマターをコマンドで変えられるようにするためである
@@ -27,7 +27,7 @@
 
 ### Changed
 
-- 書き込むコマンドの共通の検査（互換性のない変更）：文書を書き込むコマンドは、最初にバンドルの `adaptrace.yml` を読み、規則に合うかを検査するようにした（ADR-082）。`adaptrace.yml` がないか、読めないか、`format` がこのバージョンと違うバンドルには書き込まない。書き込む文書が規則に合わなければ、理由と `adaptrace migrate` の案内を示して断る。対象は `stamp`、`set`、`link`、`settle`、`review`、`supersede`、`new`、`extract --write`、`meeting --write`、`sync --write` と、MCPの `propose_*` のツールである。`new`、`extract`、`meeting`、`propose_document` は、作る文書の内容を検査する。`supersede` は、新しい文書、古い文書、付け替える文書を検査する。`sync` は、規則に合わないタスクだけを除き、ほかのタスクは変換する。`assess` は断らず、規則に合わない文書に更新案を出さない（`withheld`）。`init` と `migrate` は対象外である。検査するのは記録と見直しの依頼の形式で、`validate` のエラーは、これまでどおり各コマンドが判定する。検査で断るので、文書の来歴で処理を分ける分岐は削除した。ハッシュのない依頼や記録を扱う分岐と、その案内である
+- 書き込むコマンドの共通の検査（互換性のない変更）：文書を書き込むコマンドは、最初にバンドルの `adaptrace.yml` を読み、規則に合うかを検査するようにした（ADR-082）。`adaptrace.yml` がないか、読めないか、`format` がこのバージョンと違うバンドルには書き込まない。書き込む文書が規則に合わなければ、理由と対処の案内を示して断る。案内は、理由ごとに決めた対処の種類（`migrate`、`migrate --reviewed`、手での修正、Adaptraceの更新）から作り、`validate`、`migrate`、`sync`、`assess`、MCPのツールでも同じにする（ADR-084）。対象は `stamp`、`set`、`link`、`settle`、`review`、`supersede`、`new`、`extract --write`、`meeting --write`、`sync --write` と、MCPの `propose_*` のツールである。`new`、`extract`、`meeting`、`propose_document` は、作る文書の内容を検査する。`supersede` は、新しい文書、古い文書、付け替える文書を検査する。`sync` は、規則に合わないタスクだけを除き、ほかのタスクは変換する。`assess` は断らず、規則に合わない文書に更新案を出さない（`withheld`）。`init` と `migrate` は対象外である。検査するのは記録と見直しの依頼の形式で、`validate` のエラーは、これまでどおり各コマンドが判定する。検査で断るので、文書の来歴で処理を分ける分岐は削除した。ハッシュのない依頼や記録を扱う分岐と、その案内である
 - skill `adaptrace-adopt` の手順の不足を補った
   - 取り込みの後の確認を `validate --strict` にした。型ごとの推奨キーを差分に含める
   - Decisionにも、元の文書に判断の状態があれば `state` を書く。要件を実現する判断は、`satisfies` に加えて、根拠として同じ要件を `derived_from` でも指す

@@ -17,7 +17,24 @@ export interface FormIssue {
   // Whether adaptrace migrate can fix it without a person: a latest
   // record without a hash, where git shows no change since.
   mechanical: boolean;
+  // What brings it to the rules (ADR-084): every advice is told from it,
+  // and a test runs each to see the entry check then passes.
+  remedy: Remedy;
 }
+
+// How a document is brought to the rules. Only migrate writes over a
+// document that does not follow them; stamp records one that does.
+export type Remedy =
+  // A latest record without a hash: migrate adds it (from git, or on the
+  // word of --by for a content checked to be as recorded).
+  | { kind: "migrate" }
+  // A review request without a hash: the person reviews the whole
+  // document, and migrate --reviewed records it.
+  | { kind: "reviewed" }
+  // What no command can fix: a person edits the frontmatter.
+  | { kind: "hand"; fix: string }
+  // A record a later version wrote: that version reads it.
+  | { kind: "update" };
 
 // The form issue of one document, or null, apart from validate's errors.
 function recordIssue(concept: Concept): FormIssue | null {
@@ -38,6 +55,7 @@ function recordIssue(concept: Concept): FormIssue | null {
         path,
         reason: "it has a hash of a method a later version wrote",
         mechanical: false,
+        remedy: { kind: "update" },
       };
     }
   }
@@ -54,6 +72,10 @@ function recordIssue(concept: Concept): FormIssue | null {
         path,
         reason: `its ${key} has no by, or no at with a time and a UTC offset`,
         mechanical: false,
+        remedy: {
+          kind: "hand",
+          fix: `write the by of its ${key}, and its at with a time and a UTC offset, by hand`,
+        },
       };
     }
   }
@@ -66,6 +88,7 @@ function recordIssue(concept: Concept): FormIssue | null {
         path,
         reason: "review_requested is not a list",
         mechanical: false,
+        remedy: { kind: "hand", fix: "make review_requested a list by hand" },
       };
     }
     for (const entry of requests) {
@@ -78,6 +101,10 @@ function recordIssue(concept: Concept): FormIssue | null {
           reason:
             "it has a review request that cannot be read (no by, or an at without a UTC offset, for example)",
           mechanical: false,
+          remedy: {
+            kind: "hand",
+            fix: "write the by of that request, and its at with a time and a UTC offset, by hand",
+          },
         };
       }
       const r = recordHash(entry);
@@ -89,6 +116,15 @@ function recordIssue(concept: Concept): FormIssue | null {
               ? "it has a review request without a hash (written before hashes)"
               : "it has a review request with a sha256 that is not valid",
           mechanical: false,
+          // A request's hash is never written by hand: one that is not
+          // valid goes, and the review settles the request.
+          remedy:
+            r.kind === "none"
+              ? { kind: "reviewed" }
+              : {
+                  kind: "hand",
+                  fix: "remove the sha256 of that request by hand, then review the document and run adaptrace migrate <document> --reviewed --by <you>",
+                },
         };
       }
     }
@@ -100,6 +136,10 @@ function recordIssue(concept: Concept): FormIssue | null {
         reason:
           "its latest record is the legacy timestamp, without by or a hash",
         mechanical: false,
+        remedy: {
+          kind: "hand",
+          fix: "write generated: { by, at } by hand in place of the timestamp",
+        },
       };
     }
     const r = recordHash(entry);
@@ -110,6 +150,7 @@ function recordIssue(concept: Concept): FormIssue | null {
         // As migrate's hash step picks its documents: every latest record a
         // mapping without a hash.
         mechanical: backfillable(fm),
+        remedy: { kind: "migrate" },
       };
     }
     if (r.kind === "invalid") {
@@ -117,6 +158,10 @@ function recordIssue(concept: Concept): FormIssue | null {
         path,
         reason: "its latest record has a sha256 that is not valid",
         mechanical: false,
+        remedy: {
+          kind: "hand",
+          fix: "remove that sha256 by hand (never write one), then add it with adaptrace migrate <document> --by <you> for a content you checked is as recorded",
+        },
       };
     }
   }
@@ -150,6 +195,7 @@ export function formIssues(
       path: e.path,
       reason: "validate reports errors in it",
       mechanical: false,
+      remedy: { kind: "hand", fix: "fix them first" },
     });
   }
   for (const concept of bundle.concepts.values()) {
@@ -161,6 +207,7 @@ export function formIssues(
         path: concept.path,
         reason: "validate reports errors in it",
         mechanical: false,
+        remedy: { kind: "hand", fix: "fix them first" },
       });
       continue;
     }
@@ -229,35 +276,30 @@ export function entryCheck(
 // How a document that does not follow the rules of the data format is
 // brought to them (ADR-082): what the entry check and validate advise.
 // Literals only: drift.ts and stamp.ts import this module in a cycle.
+export const reviewedAdvice =
+  "review it, then run adaptrace migrate <document> --reviewed --by <you> (--meaning-changed when the meaning changed)";
+
 export const migrateAdvice =
   "bring it to the rules with adaptrace migrate (adaptrace migrate <document> --by <you> for a content you checked is as recorded, --reviewed for one you reviewed)";
 
-// What to do about an issue, by its reason: migrate adds a hash, and
-// --reviewed settles a request without one; what migrate cannot fix is
-// fixed by hand, and a record a later version wrote is read by that version.
+// The advice for an issue, from its remedy alone.
 export function adviceOf(issue: FormIssue): string {
-  const { reason } = issue;
-  if (reason.includes("a later version wrote")) {
-    return "update Adaptrace to the version that wrote it";
+  const { remedy } = issue;
+  switch (remedy.kind) {
+    case "migrate":
+      return migrateAdvice;
+    case "reviewed":
+      return reviewedAdvice;
+    case "hand":
+      return remedy.fix;
+    case "update":
+      return "update Adaptrace to the version that wrote it";
   }
-  if (reason === "validate reports errors in it") return "fix them first";
-  if (reason.includes("legacy timestamp")) {
-    return "write generated: { by, at } by hand in its place";
-  }
-  if (reason.includes("no by, or no at")) {
-    return "write its by, and its at with a time and a UTC offset, by hand";
-  }
-  if (reason === "review_requested is not a list") {
-    return "make review_requested a list by hand";
-  }
-  if (reason.includes("review request that cannot be read")) {
-    return "fix that request by hand";
-  }
-  if (reason.includes("review request without a hash")) {
-    return "review it, then run adaptrace migrate <document> --reviewed --by <you>";
-  }
-  if (reason.includes("not valid")) {
-    return "remove that sha256 by hand (never write one), then add it with adaptrace migrate <document> --by <you> for a content you checked is as recorded";
-  }
-  return migrateAdvice;
+}
+
+// The advice for `concept`, or null when it follows the rules (apart from
+// validate's errors): for validate's messages.
+export function formAdviceOf(concept: Concept): string | null {
+  const issue = recordIssue(concept);
+  return issue === null ? null : adviceOf(issue);
 }

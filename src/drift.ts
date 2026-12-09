@@ -6,7 +6,7 @@
 
 import { posix } from "node:path";
 import { type Bundle, type Concept, findLine } from "./bundle";
-import { migrateAdvice } from "./conformance";
+import { formAdviceOf, migrateAdvice } from "./conformance";
 import type { Frontmatter } from "./frontmatter";
 import {
   type ContentHash,
@@ -35,10 +35,9 @@ export function missingDateIssues(bundle: Bundle): Issue[] {
         code: "missing-generated",
         file: c.path,
         line: 1,
-        message:
-          c.frontmatter.timestamp !== undefined
-            ? "no readable 'generated.at' with the date of the content, so it cannot be compared (only the legacy timestamp: write generated: { by, at } by hand; a bundle dated by git before v3.0.0 is dated with 'adaptrace migrate')"
-            : "no readable 'generated.at' with the date of the content, so it cannot be compared (record it with 'adaptrace stamp'; a bundle dated by git before v3.0.0 is dated with 'adaptrace migrate')",
+        // A record that does not follow the rules is fixed as the entry
+        // check tells it (ADR-084); one never recorded is recorded by stamp.
+        message: `no readable 'generated.at' with the date of the content, so it cannot be compared (${formAdviceOf(c) ?? "record it with 'adaptrace stamp'"}; a bundle dated by git before v3.0.0 is dated with 'adaptrace migrate')`,
       }))
   );
 }
@@ -264,17 +263,10 @@ export function staleGenerated(
   return driftIssues(bundle, [doc]).find((i) => i.code === "stale-generated");
 }
 
-function uncheckedAdvice(fm: Frontmatter): string {
-  const requests = Array.isArray(fm.review_requested)
-    ? fm.review_requested
-    : [];
-  return [...latestRecords(fm), ...requests].some(
-    (e) => recordHash(e).kind === "unknown-method",
-  )
-    ? "update Adaptrace"
-    : latestRecords(fm).some((e) => typeof e === "string")
-      ? "write generated: { by, at } by hand in place of the legacy timestamp"
-      : migrateAdvice;
+// What brings a document the hash cannot check to the rules (ADR-084),
+// as the entry check tells it.
+function uncheckedAdvice(concept: Concept): string {
+  return formAdviceOf(concept) ?? migrateAdvice;
 }
 
 // Documents the hash cannot check (ADR-064, v3.0.0): a record, but no
@@ -307,7 +299,7 @@ export function missingHashIssues(bundle: Bundle): Issue[] {
         code: "missing-content-hash",
         file: c.path,
         line: 1,
-        message: `${what}, so a change made without a record is not checked (${uncheckedAdvice(c.frontmatter)})`,
+        message: `${what}, so a change made without a record is not checked (${uncheckedAdvice(c)})`,
       };
     });
 }

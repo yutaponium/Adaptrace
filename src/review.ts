@@ -209,7 +209,11 @@ function planReviewed(
   // its hash (the entry check saw one; migrate --reviewed takes the
   // person's word where there is none).
   const recorded = latestRecords(fm).length > 0;
-  const moved = settle ? false : frontmatterMoved(doc);
+  // migrate --reviewed: the person reviewed the whole document, keys
+  // changed by hand too (ADR-084); --meaning-changed records them with
+  // generated. stamp would refuse a document that does not follow the
+  // rules, so nothing here sends it there.
+  const moved = settle || options.whole ? false : frontmatterMoved(doc);
   if (moved === true) {
     return {
       error: `${path}: its title, dependency keys or sources changed after its newest record or request without a record (by hand, or by a supersede rewrite of an earlier version whose review request is dated before a later record); review records a body edited by hand only: record that change with adaptrace stamp first (--verified when it does not change the meaning, as a supersede rewrite does not), or undo a dependency edited by hand and make it with adaptrace link`,
@@ -218,7 +222,9 @@ function planReviewed(
   // Never recorded: a review of no recorded content would date it.
   if (!settle && !options.changed && !recorded) {
     return {
-      error: `${path} has no record of its content (generated); give --meaning-changed to record it with generated, or record it with adaptrace stamp first`,
+      error: options.whole
+        ? `${path} has no record of its content (generated); give --meaning-changed to record it with generated`
+        : `${path} has no record of its content (generated); give --meaning-changed to record it with generated, or record it with adaptrace stamp first`,
     };
   }
   // --changed is for a body changed in the review: a content that is still

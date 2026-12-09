@@ -2,6 +2,7 @@
 
 ## 2026-12-09
 
+* **Create**: [ADR-084](/decisions/adr-084-remedies.md) を作成した。規則に合わない文書の対処を、理由ごとに4つの種類（`migrate`、`--reviewed`、手での修正、Adaptraceの更新）で1か所に決め、すべての案内をそこから作る。直すコマンドは `migrate` だけとする（メンテナーの判断）。案内が手で書かれて散らばり、案内どおりに実行すると別のコマンドに断られる誤りが、レビューで続いたためである
 * **Create**: [ADR-083](/decisions/adr-083-bundle-root.md) を作成した。`adaptrace.yml` があるディレクトリを、Adaptraceのバンドルのルートとする。ルートの印は `adaptrace.yml` と、`okf_version` を書いた `index.md` だけにし、`log.md` は使わない（メンテナーの判断）。OKFにはルートに必ず置くファイルがなく、`adaptrace migrate` の入れ子の検出が推測になり、レビューで収束しなかったためである
 * **Update**: [ADR-082](/decisions/adr-082-entry-check.md) に従い、`adaptrace migrate` と設定のファイル `adaptrace.yml` を追加した。このバンドルにも `adaptrace.yml` を置いた
 * **Create**: [ADR-082](/decisions/adr-082-entry-check.md) を作成した。書き込むコマンドは、入口で文書の形式を1回だけ検査し、規則に合わない文書を来歴に関係なく同じ案内で断る。規則は、バンドルの `adaptrace.yml` に書くデータ形式の版で選ぶ（メンテナーの判断）。規則に合わない文書の扱いが、コマンドごとに違っていたためである。v3.0.0のリリースを遅らせて、一度に導入する

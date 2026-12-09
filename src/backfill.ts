@@ -7,6 +7,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, posix, resolve } from "node:path";
 import { type Bundle, type Concept, SKIPPED_DIRS } from "./bundle";
+import { reviewedAdvice } from "./conformance";
 import { latestRecords, unhashedRequest, wellFormedRecord } from "./drift";
 import { comments, DELIMITER, parseDocument, safeEdit } from "./frontmatter";
 import { recordHash, textHashedStamp } from "./hash";
@@ -517,10 +518,7 @@ export function planBackfill(
     if (unhashedRequest(concept.frontmatter)) {
       skipped.push({
         path: concept.path,
-        reason:
-          concept.frontmatter.status === "draft"
-            ? "it is a draft with a review request without a hash: review it, remove the request, and record it with adaptrace stamp (settle waits for approval)"
-            : "it has a review request without a hash: review it, then settle the request with adaptrace settle --changed when the meaning changed; for a wording fix, record it with adaptrace stamp --verified first, then adaptrace settle",
+        reason: `it has a review request without a hash: ${reviewedAdvice}`,
       });
       continue;
     }

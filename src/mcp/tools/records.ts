@@ -9,7 +9,6 @@ import { z } from "zod";
 import pkg from "../../../package.json";
 import type { Bundle } from "../../bundle";
 import { withFiles } from "../../bundle";
-import { migrateAdvice } from "../../conformance";
 import { editFrontmatter } from "../../frontmatter";
 import { findConcept } from "../../impact";
 import { ackedDocuments, type LinkOption, planLink } from "../../link";
@@ -97,24 +96,19 @@ const HINTS: [RegExp, string][] = [
   [/(?<![\w-])--(add|remove|because|ack|set|unset)\b/g, "$1"],
 ];
 
-// The advice to run migrate names a CLI command with no tool (ADR-082):
-// it stays as the CLI's, its options too.
-const MIGRATE = migrateAdvice.replace(
-  "with adaptrace migrate (",
-  "with the CLI's adaptrace migrate (",
-);
-
+// The advice to run migrate names a CLI command with no tool (ADR-082,
+// ADR-084): from "adaptrace migrate" to the end of its clause, it stays
+// as the CLI's, its options too. The rest names the tools.
 export function failed(message: string) {
   return fail(
     message
-      .split(migrateAdvice)
-      .map((part) =>
-        HINTS.reduce((m, [from, to]) => m.replace(from, to), part).replace(
-          /adaptrace migrate/g,
-          "the CLI's adaptrace migrate",
-        ),
+      .split(/(adaptrace migrate[^;]*)/)
+      .map((part, n) =>
+        n % 2 === 1
+          ? `the CLI's ${part}`
+          : HINTS.reduce((m, [from, to]) => m.replace(from, to), part),
       )
-      .join(MIGRATE),
+      .join(""),
   );
 }
 

@@ -557,7 +557,9 @@ test("round 1: --ack is resolved as a path, unreadable requests and duplicates a
   ).toBe(2);
   // The entry check refuses it (ADR-082).
   expect(io.err()).toContain("a review request that cannot be read");
-  expect(io.err()).toContain("fix that request by hand");
+  expect(io.err()).toContain(
+    "of that request, and its at with a time and a UTC offset, by hand",
+  );
   mock.restore();
   // A because that no longer exists is matched as written.
   await writeFile(
