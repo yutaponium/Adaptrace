@@ -263,7 +263,12 @@ export function staleGenerated(
 }
 
 function uncheckedAdvice(fm: Frontmatter): string {
-  return latestRecords(fm).some((e) => recordHash(e).kind === "unknown-method")
+  const requests = Array.isArray(fm.review_requested)
+    ? fm.review_requested
+    : [];
+  return [...latestRecords(fm), ...requests].some(
+    (e) => recordHash(e).kind === "unknown-method",
+  )
     ? "update Adaptrace"
     : migrateAdvice;
 }

@@ -130,13 +130,16 @@ function recordIssue(concept: Concept): FormIssue | null {
 export function formIssues(
   bundle: Bundle,
   paths?: readonly string[],
+  options: { errors?: boolean } = {},
 ): FormIssue[] {
   const wanted = paths === undefined ? null : new Set(paths);
   const errors = new Set(
-    withErrors(
-      bundle,
-      paths === undefined ? [...bundle.concepts.keys()] : [...paths],
-    ),
+    options.errors === false
+      ? []
+      : withErrors(
+          bundle,
+          paths === undefined ? [...bundle.concepts.keys()] : [...paths],
+        ),
   );
   const issues: FormIssue[] = [];
   // A file whose frontmatter cannot be read is no concept: validate
@@ -167,15 +170,34 @@ export function formIssues(
   return issues;
 }
 
+// The issue of the document at `path`, or undefined, from one check of
+// the whole bundle: for a command that asks about many documents (sync,
+// assess), each of which would otherwise validate the bundle again.
+const issueMaps = new WeakMap<Bundle, Map<string, FormIssue>>();
+export function formIssueOf(
+  bundle: Bundle,
+  path: string,
+): FormIssue | undefined {
+  let map = issueMaps.get(bundle);
+  if (map === undefined) {
+    map = new Map(formIssues(bundle).map((i) => [i.path, i]));
+    issueMaps.set(bundle, map);
+  }
+  return map.get(path);
+}
+
 // The check every command that writes runs first (ADR-082): the bundle
 // declares a data format this version reads, and the documents it writes
 // follow its rules. `proposed` holds the text of documents not written yet
-// (new ones), checked as they would be. Only adaptrace migrate goes
+// (new ones), whose records are checked as they would be. With `errors`
+// false, validate's errors are left to the command, which refuses a
+// change that leaves them (link, which removes a dependency in error). Only adaptrace migrate goes
 // without it. null when the command may go on, or why it may not.
 export function entryCheck(
   bundle: Bundle,
   paths: readonly string[],
   proposed: readonly { path: string; text: string }[] = [],
+  options: { errors?: boolean } = {},
 ): string | null {
   const config = readConfig(bundle.root);
   if (config.state === "missing") {
@@ -188,11 +210,17 @@ export function entryCheck(
   if (config.format < FORMAT) {
     return `${CONFIG_FILE} has format ${config.format}, older than ${FORMAT} of this version: run adaptrace migrate`;
   }
-  const checked =
-    proposed.length === 0 ? bundle : withFiles(bundle, [...proposed]);
-  const issues = formIssues(checked, [
-    ...new Set([...paths, ...proposed.map((p) => p.path)]),
-  ]);
+  const issues = formIssues(bundle, paths, options);
+  // A new document's records only: validate's errors in it are the
+  // command's to show, with its diff, as a change that would add errors.
+  if (proposed.length > 0) {
+    const checked = withFiles(bundle, [...proposed]);
+    for (const p of proposed) {
+      const concept = checked.concepts.get(p.path);
+      const issue = concept === undefined ? null : recordIssue(concept);
+      if (issue !== null) issues.push(issue);
+    }
+  }
   if (issues.length === 0) return null;
   return `${issues.map((i) => `${i.path}: ${i.reason}`).join("; ")}; ${refusalAdvice}`;
 }

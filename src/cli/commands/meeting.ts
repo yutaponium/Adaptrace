@@ -122,6 +122,12 @@ export async function runMeeting({
   // the LLM for the invitation is the view (ADR-025).
   const plan = meetingPlan(bundle, graph, [...new Set(requests)], audience);
   const view = customerView(plan);
+  // The entry check (ADR-082) on the bundle before any LLM call, as
+  // extract does; the draft itself is checked before it is written.
+  if (values.write) {
+    const refused = entryCheck(bundle, []);
+    if (refused !== null) throw new UsageError(refused);
+  }
   // A taken path refuses --write: say so before any LLM call, with the
   // plan, in the same shape as the usual output.
   if (values.write && takenMessage !== null) {

@@ -104,3 +104,147 @@ test("supersede writes a hashed request on a relinked document never recorded", 
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("a new document is checked for its records, and validate's errors in it are shown with the diff", async () => {
+  const dir = await copy("tests/fixtures/valid");
+  try {
+    const log = spyOn(console, "log").mockImplementation(() => {});
+    spyOn(console, "error").mockImplementation(() => {});
+    expect(
+      await run([
+        "new",
+        "tasks/zz.md",
+        "--type",
+        "Task",
+        "--title",
+        "X",
+        "--set",
+        "depends_on=/tasks/zz.md",
+        "--by",
+        "human:sato",
+        "--bundle",
+        dir,
+      ]),
+    ).toBe(1);
+    const out = log.mock.calls.map((c) => String(c[0])).join("\n");
+    expect(out).toContain("[dependency-cycle]");
+    expect(out).not.toContain("adaptrace migrate");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("supersede refuses a document never recorded whose content changed after its request", async () => {
+  const dir = await copy("tests/fixtures/supersede");
+  try {
+    const sender = join(dir, "tasks/sender.md");
+    await writeFile(
+      sender,
+      (await readFile(sender, "utf8")).replace(/^generated: .*\n/m, ""),
+    );
+    capture();
+    expect(
+      await run([
+        "supersede",
+        "decisions/mail.md",
+        "decisions/sns.md",
+        "--bundle",
+        dir,
+        "--write",
+      ]),
+    ).toBe(0);
+    // Changed by hand after the hashed request, then relinked again.
+    await writeFile(sender, `${await readFile(sender, "utf8")}\nBy hand.\n`);
+    const text = await readFile(sender, "utf8");
+    await writeFile(
+      sender,
+      text.replace(
+        "  - /decisions/sns.md\n",
+        "  - /decisions/sns.md\n  - /decisions/sms.md\n",
+      ),
+    );
+    mock.restore();
+    const err = capture();
+    expect(
+      await run([
+        "supersede",
+        "decisions/sms.md",
+        "decisions/sns.md",
+        "--bundle",
+        dir,
+        "--write",
+      ]),
+    ).toBe(2);
+    expect(err()).toContain(
+      "tasks/sender.md: its content changed after its review request, with no record",
+    );
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("migrate on a bundle made by init adds the hash to a document written by hand and committed", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-entry-"));
+  const git = (...args: string[]) =>
+    Bun.spawnSync([
+      "git",
+      "-C",
+      dir,
+      "-c",
+      "user.name=t",
+      "-c",
+      "user.email=t@example.com",
+      "-c",
+      "commit.gpgsign=false",
+      "-c",
+      "core.hooksPath=/dev/null",
+      ...args,
+    ]);
+  try {
+    git("init", "-q", "--template=");
+    capture();
+    expect(await run(["init", dir])).toBe(0);
+    await writeFile(
+      join(dir, "requirements/r.md"),
+      "---\ntype: Requirement\ntitle: R\ngenerated: { by: human:sato, at: 2026-11-01T10:00:00+09:00 }\n---\n\n# R\n",
+    );
+    git("add", "-A");
+    git("commit", "-q", "-m", "adopt");
+    expect(await run(["migrate", dir, "--write"])).toBe(0);
+    expect(await readFile(join(dir, "requirements/r.md"), "utf8")).toMatch(
+      /generated: \{ by: human:sato, at: 2026-11-01T10:00:00\+09:00, sha256: /,
+    );
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("link removes a dependency that closes a cycle: validate's errors are checked after the change", async () => {
+  const dir = await copy("tests/fixtures/valid");
+  try {
+    const doc = (name: string, other: string) =>
+      `---\ntype: Task\ntitle: ${name}\ndepends_on: /tasks/${other}.md\ngenerated: { by: human:sato, at: 2026-11-01T10:00:00+09:00 }\n---\n\n# ${name}\n`;
+    await writeFile(join(dir, "tasks/ca.md"), doc("CA", "cb"));
+    await writeFile(join(dir, "tasks/cb.md"), doc("CB", "ca"));
+    await hashRecords(dir);
+    capture();
+    expect(
+      await run([
+        "link",
+        "tasks/ca.md",
+        "--remove",
+        "depends_on=/tasks/cb.md",
+        "--by",
+        "human:sato",
+        "--bundle",
+        dir,
+        "--write",
+      ]),
+    ).toBe(0);
+    expect(await readFile(join(dir, "tasks/ca.md"), "utf8")).not.toContain(
+      "depends_on",
+    );
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

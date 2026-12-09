@@ -63,7 +63,7 @@ export function registerProposeDocument(
         at: isoSeconds(new Date()),
       });
       if ("error" in drafted) {
-        return fail(
+        return failed(
           drafted.exists
             ? `${drafted.error}; use propose_update`
             : drafted.error,

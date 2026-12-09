@@ -150,15 +150,7 @@ test("stamp needs --by, and records generated with the hash and modified", async
 test("outside git, a content changed after a hashed record is stale-generated, by side", async () => {
   const dir = await copy();
   capture();
-  await run([
-    "stamp",
-    "tasks/sender.md",
-    "--by",
-    "human:ito",
-    "--bundle",
-    dir,
-    "--write",
-  ]);
+  // The fixture's records have the hash already (copy).
   const path = join(dir, "tasks/sender.md");
   const stamped = await readFile(path, "utf8");
   const drift = async () =>
@@ -597,18 +589,6 @@ test("after supersede's rewrite, a body change is reported as the body only", as
   const dir = await copy();
   capture();
   await run([
-    "stamp",
-    "tasks/sender.md",
-    "decisions/sns.md",
-    "--by",
-    "human:sato",
-    "--at",
-    "2026-11-25T10:00:00+09:00",
-    "--bundle",
-    dir,
-    "--write",
-  ]);
-  await run([
     "supersede",
     "decisions/mail.md",
     "decisions/sns.md",
@@ -761,17 +741,6 @@ test("stamp counts only real comments, and names a date in the future", async ()
 test("stamp refuses a generated for an unchanged content, and a quoted key", async () => {
   const dir = await copy();
   const io = capture();
-  await run([
-    "stamp",
-    "tasks/sender.md",
-    "--by",
-    "human:ito",
-    "--at",
-    "2026-11-25T10:00:00+09:00",
-    "--bundle",
-    dir,
-    "--write",
-  ]);
   expect(
     await run([
       "stamp",
@@ -809,18 +778,6 @@ test("stamp refuses a generated for an unchanged content, and a quoted key", asy
 test("stamp records generated after supersede's rewrite, and reads only the frontmatter's keys", async () => {
   const dir = await copy();
   capture();
-  await run([
-    "stamp",
-    "tasks/sender.md",
-    "decisions/sns.md",
-    "--by",
-    "human:sato",
-    "--at",
-    "2026-11-25T10:00:00+09:00",
-    "--bundle",
-    dir,
-    "--write",
-  ]);
   await run([
     "supersede",
     "decisions/mail.md",
@@ -1362,7 +1319,9 @@ test("stamp --backfill <document> does not vouch for a copy of a recorded docume
   expect(copied.skipped[0]?.reason).toContain("is in the git history");
   // Written now from the same source commit as another: stamp --verified
   // keeps the time of generated.
-  expect(copied.skipped[0]?.reason).toContain("adaptrace stamp --verified");
+  expect(copied.skipped[0]?.reason).toContain(
+    "adaptrace migrate <document> --reviewed",
+  );
   // The original deleted in a commit, a changed copy written later.
   git("rm", "-q", "x.md");
   git("commit", "-q", "-m", "remove");

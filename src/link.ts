@@ -130,7 +130,9 @@ export function planLink(
   if (doc === undefined) return { error: `${path} is not in the bundle` };
   // The entry check (ADR-082): every record and request has a hash, so a
   // change made before without a record can be told.
-  const refused = entryCheck(bundle, [path]);
+  // validate's errors are checked after the change below: link removes a
+  // dependency in error (a cycle), which a hand edit must not (ADR-078).
+  const refused = entryCheck(bundle, [path], [], { errors: false });
   if (refused !== null) return { error: refused };
   const fm = doc.frontmatter;
   if (fm.status === "deprecated") return { error: `${path} is deprecated` };

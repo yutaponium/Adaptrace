@@ -1,4 +1,4 @@
-import type { Bundle } from "./bundle";
+import type { Bundle, Concept } from "./bundle";
 import { entryCheck } from "./conformance";
 import { hashDrift, latestRecords, staleGenerated } from "./drift";
 import {
@@ -8,10 +8,29 @@ import {
   safeEdit,
 } from "./frontmatter";
 import { dependencyTarget, dependencyTargets } from "./graph";
-import { documentHash, textHashedStamp } from "./hash";
+import {
+  conceptHash,
+  documentHash,
+  recordHash,
+  sameHash,
+  textHashedStamp,
+} from "./hash";
 import { contentDate, openReviewRequests, reviewRequests } from "./history";
 import { DATETIME, RELINKED_KEYS } from "./schema";
 import { CLOCK_AHEAD_MS, isoSeconds, recordTime } from "./stamps";
+
+// Whether a document never recorded has review requests with a hash, none
+// of the content now: it changed after the request, by hand.
+function requestDrift(doc: Concept): boolean {
+  if (latestRecords(doc.frontmatter).length > 0) return false;
+  const requests = doc.frontmatter.review_requested;
+  const hashes = (Array.isArray(requests) ? requests : [])
+    .map((e) => recordHash(e))
+    .flatMap((r) => (r.kind === "hash" ? [r.hash] : []));
+  if (hashes.length === 0) return false;
+  const now = conceptHash(doc);
+  return !hashes.some((h) => sameHash(h, now));
+}
 
 // Whether nobody changed the content of a document (its text at `path`)
 // since its last record, as the hash shows (ADR-070). After the entry
@@ -36,21 +55,18 @@ function rehashRequest(
   text: string,
   path: string,
   match: (entry: unknown) => boolean,
-  // The hash cannot check the document (no hash in its records): the
-  // request goes without one, as validate reports the document anyway.
-  unhash = false,
 ): string | null {
   const parsed = parseDocument(text);
   if (!parsed.ok || parsed.frontmatter === null) return null;
   const list = parsed.frontmatter.review_requested;
   if (!Array.isArray(list)) return null;
-  const sha256 = unhash ? null : documentHash(text, path);
-  if (!unhash && sha256 === null) return null;
+  const sha256 = documentHash(text, path);
+  if (sha256 === null) return null;
   const out = safeEdit(text, {
     review_requested: list.map((e) => {
       if (!match(e)) return e;
       const { sha256: _old, ...rest } = e as Record<string, unknown>;
-      return sha256 === null ? rest : { ...rest, sha256 };
+      return { ...rest, sha256 };
     }),
   });
   // Not when it would remove a comment.
@@ -368,7 +384,13 @@ export function planSupersede(
           ),
       )
       .map((doc) => doc.path);
-    const refused = entryCheck(bundle, [newPath, oldPath, ...relinked]);
+    // The old one only when it is deprecated now: one deprecated before
+    // (a run that stopped) is not written again.
+    const old =
+      bundle.concepts.get(oldPath)?.frontmatter.status === "deprecated"
+        ? []
+        : [oldPath];
+    const refused = entryCheck(bundle, [newPath, ...old, ...relinked]);
     if (refused !== null) return { error: refused };
   }
   const changes: SupersedeChange[] = [];
@@ -597,7 +619,21 @@ export function planSupersede(
         error: `${doc.path}: ${drift.message}; then run supersede again (stale-generated; a review request written over it would hide that change)`,
       };
     }
-    const clean = cleanByHash(before, doc.path);
+    // Never recorded, but a request with a hash (an earlier supersede):
+    // a content changed since is a change by hand, which a request with
+    // the hash of the content now would take as Adaptrace's.
+    if (requestDrift(doc)) {
+      return {
+        error: `${doc.path}: its content changed after its review request, with no record; record it with adaptrace stamp, then run supersede again`,
+      };
+    }
+    // Checked above: a request written now would hide a change made
+    // without a record, so one the hash shows is never written over.
+    if (!cleanByHash(before, doc.path)) {
+      return {
+        error: `${doc.path}: its content changed without a record; record it, then run supersede again`,
+      };
+    }
     // modified: any change moves it (ADR-063); generated stays.
     let edited = safeEdit(before, withModifiedOf(fm, set));
     // An open request for the same new document records the content after
@@ -615,23 +651,16 @@ export function planSupersede(
           r.because === current.because
         );
       };
-      // Not clean: the kept request's hash is of the content before this
-      // rewrite, which review would read as a change by hand; it goes.
-      const out = rehashRequest(edited, doc.path, matchCurrent, !clean);
+      const out = rehashRequest(edited, doc.path, matchCurrent);
       if (out !== null) {
         edited = out;
         rehashed = true;
-      } else if (!clean) {
-        // Its hash of the content before cannot be removed (a comment
-        // would go with it): a hand edit, as for an unsafe frontmatter.
-        edited = null;
       } else {
         // A new request goes with it (below).
         requestAdded = true;
       }
     }
-    const sha256 =
-      edited !== null && clean ? documentHash(edited, doc.path) : null;
+    const sha256 = edited !== null ? documentHash(edited, doc.path) : null;
     const text =
       edited === null || rehashed
         ? edited

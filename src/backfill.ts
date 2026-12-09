@@ -444,7 +444,7 @@ export function planBackfill(
   if (!inGit && named === undefined) {
     return {
       error:
-        "not in a git repository with a commit, so whether a content changed after its record cannot be checked; name the documents you have checked (adaptrace migrate <document>... --by <you>), or record each with adaptrace stamp <document>",
+        "not in a git repository with a commit, so whether a content changed after its record cannot be checked; name the documents you have checked (adaptrace migrate <document>... --by <you>), or review each and record it with adaptrace migrate <document> --reviewed --by <you>",
     };
   }
   const skipped: { path: string; reason: string }[] = [];
@@ -464,7 +464,7 @@ export function planBackfill(
         skipped.push({
           path: c.path,
           reason:
-            "it has no record with a time to add the hash to: record it with adaptrace stamp",
+            "it has no record with a time to add the hash to: write the at of its record by hand; a document never recorded follows the rules, and adaptrace stamp records it once the bundle is migrated",
         });
       }
       return false;
@@ -491,7 +491,7 @@ export function planBackfill(
       skipped.push({
         path: c.path,
         reason:
-          "its latest record is the legacy timestamp: record it with adaptrace stamp",
+          "its latest record is the legacy timestamp: write generated: { by, at } by hand",
       });
       return false;
     }
@@ -527,7 +527,7 @@ export function planBackfill(
       skipped.push({
         path: concept.path,
         reason:
-          "stale-generated: its content changed after its latest record; record it with adaptrace stamp (generated, or --verified for wording)",
+          "stale-generated: its content changed after its latest record; review it, then record the review with adaptrace migrate <document> --reviewed --by <you> (--meaning-changed when the meaning changed)",
       });
       continue;
     }
@@ -554,10 +554,10 @@ export function planBackfill(
           path: concept.path,
           reason:
             seen === null
-              ? "git cannot search its history for the record, so whether this is a recorded document moved or changed cannot be told; record it with adaptrace stamp"
+              ? "git cannot search its history for the record, so whether this is a recorded document moved or changed cannot be told; review it, then record the review with adaptrace migrate <document> --reviewed --by <you>"
               : inHead
-                ? "git cannot tell whether its content changed after its latest record (no record in the commits read); check it, then record it with adaptrace stamp"
-                : `its record's time (${seen}) is in the git history, so it may be a recorded document moved, copied or changed, which git cannot follow; if you wrote it now with the time of its source (adopted from the same commit as another document), record it with adaptrace stamp --verified, which keeps generated (if it asks for --ack, review the newer dependencies first; do not give --ack without a review); otherwise record it with adaptrace stamp`,
+                ? "git cannot tell whether its content changed after its latest record (no record in the commits read); review it, then record the review with adaptrace migrate <document> --reviewed --by <you>"
+                : `its record's time (${seen}) is in the git history, so it may be a recorded document moved, copied or changed, which git cannot follow; if you wrote it now with the time of its source (adopted from the same commit as another document), review it and record the review with adaptrace migrate <document> --reviewed --by <you>, which keeps generated (if it asks for --ack, review the newer dependencies first; do not give --ack without a review)`,
         });
         continue;
       }
@@ -566,7 +566,7 @@ export function planBackfill(
       skipped.push({
         path: concept.path,
         reason:
-          "git cannot tell whether its content changed after its latest record (not committed yet, or no record in the commits read); check it, then record it with adaptrace stamp, or, for a document you just wrote with the time of its source, add the hash with adaptrace migrate <document>... --by <you>",
+          "git cannot tell whether its content changed after its latest record (not committed yet, or no record in the commits read); review it, then record the review with adaptrace migrate <document> --reviewed --by <you>, or, for a document you just wrote with the time of its source, add the hash with adaptrace migrate <document>... --by <you>",
       });
       continue;
     }

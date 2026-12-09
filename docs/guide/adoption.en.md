@@ -148,7 +148,7 @@ generated: { by: human:sato, at: 2026-11-10T10:00:00+09:00 }
 - If one file contains several requirements, split them into one file each. Dependencies are added per document, so splitting lets you follow the impact in finer detail
 - `type` is required. Write `Requirement`, `Decision`, `Task`, `Risk` and so on
 - In `generated`, write who wrote the content and the date and time of its last update. For a document you only moved without changing its content, use the author and date of the last commit that changed the original file (`git log -1 --format='%an %aI' -- <original path>`). If you use the date you brought it in, you can no longer tell which documents are newer
-- In `created`, write who created the document and when. In `modified`, write who last changed anything in it and when. For a document you only moved, you may give both the same value as `generated`. After moving the files, commit them to git and run `adaptrace migrate --write` to write them all at once in the documents that lack them (ADR-063, ADR-082)
+- In `created`, write who created the document and when. In `modified`, write who last changed anything in it and when. For a document you only moved, you may give both the same value as `generated`. After moving the files, in a bundle made with v2.x or earlier, commit them to git and run `adaptrace migrate --write` to write them all at once in the documents that lack them (ADR-063, ADR-082)
 - Add a time zone to dates and times, such as `+09:00`
 - Leave one line at the original location that points to the new location. Then people following links from other documents will not get lost
 

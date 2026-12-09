@@ -46,7 +46,7 @@ bun run format       # 整形を適用する
 bun run typecheck    # 型チェック
 bun test             # テスト
 bun src/cli.ts validate .adaptrace   # このリポジトリ自身のバンドルを検証する（CI でも実行）
-bun src/cli.ts migrate <バンドル>    # バンドルをこのバージョンのデータ形式にそろえる（ADR-082。`--reviewed` で人の見直しを記録）
+bun src/cli.ts migrate <バンドル>    # バンドルをこのバージョンのデータ形式にそろえる（ADR-082。`<文書>... --by` で人の確認からハッシュを追加、`--reviewed` で人の見直しを記録）
 bun src/cli.ts impact <文書> / stale # 影響分析と陳腐化の検出
 bun src/cli.ts health               # 依存関係を整理する提案（廃止した文書への依存、冗長な依存、孤立した文書）
 bun src/cli.ts progress <変更要求>  # 変更要求ごとの見直しの状況

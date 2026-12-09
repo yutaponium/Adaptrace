@@ -1,7 +1,7 @@
 // stamp (ADR-064, ADR-070): records, for a document a person edited by
 // hand, that its content was changed (generated) or reviewed with no
 // change of meaning (verified), with the hash of the content as it is now.
-// --backfill is in src/backfill.ts.
+// Adding the hash to a record without one is migrate's (src/backfill.ts).
 import type { Bundle } from "./bundle";
 import { entryCheck } from "./conformance";
 import { latestRecords } from "./drift";

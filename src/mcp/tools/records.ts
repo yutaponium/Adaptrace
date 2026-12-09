@@ -274,7 +274,7 @@ export function registerProposeStamp(
     {
       title: "Propose recording a change or a review",
       description:
-        "Record that the content of documents was changed (generated) or reviewed with no change of meaning (verified: true), with the hash of the content, as adaptrace stamp does. Use it after editing a document by hand. It does not remove review requests: record the review with propose_review, which settles them (for a request without a hash, which it refuses, propose_settle). Nothing is written; do not apply the result when errors is true (the CLI would not write it).",
+        "Record that the content of documents was changed (generated) or reviewed with no change of meaning (verified: true), with the hash of the content, as adaptrace stamp does. Use it after editing a document by hand. It does not remove review requests: record the review with propose_review, which settles them. Nothing is written; do not apply the result when errors is true (the CLI would not write it).",
       inputSchema: {
         paths: z.array(z.string()).min(1),
         verified: z.boolean().optional(),

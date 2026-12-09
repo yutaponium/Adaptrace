@@ -17,7 +17,7 @@ import {
 } from "./backlog-files";
 import { serialize } from "./backlog-yaml";
 import type { Bundle, Concept } from "./bundle";
-import { formIssues, refusalAdvice } from "./conformance";
+import { formIssueOf, refusalAdvice } from "./conformance";
 import type { Frontmatter } from "./frontmatter";
 import { hashedStamp } from "./hash";
 import { resolvePath } from "./links";
@@ -484,7 +484,9 @@ export function planSync(
   const leftOut = (path: string, fm: Frontmatter): boolean => {
     // A task that does not follow the rules is left out too (ADR-082):
     // only that task, not the whole run.
-    const [issue] = bundle.concepts.has(path) ? formIssues(bundle, [path]) : [];
+    const issue = bundle.concepts.has(path)
+      ? formIssueOf(bundle, path)
+      : undefined;
     if (issue !== undefined) {
       if (!leftOutPaths.has(path)) {
         leftOutPaths.add(path);

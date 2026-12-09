@@ -296,11 +296,16 @@ export function planMigrate(
     );
   const readNow = (path: string) => changes.get(path)?.text ?? read(path);
   const named = options.named;
-  // Once the bundle follows this format, migrate on the whole bundle only
-  // lists what does not follow the rules: a document without a record is
-  // a new one a person records with stamp, and git dates no content for
-  // them (the first migration took the dates a bundle dated by git had).
+  // Once the bundle follows this format, migrate on the whole bundle
+  // dates nothing: a document without a record is a new one a person
+  // records with stamp, and git dates no content for them (the first
+  // migration took the dates a bundle dated by git had). It still adds
+  // the hash where git shows no change since the record, as to documents
+  // written by hand after init, and lists what does not follow the rules.
   const rerun = named === undefined && config === null;
+  // Whether the hash step ran on a rerun: outside git or in a shallow
+  // clone, it does not, and the bundle is only listed.
+  let rerunHashed = false;
 
   if (options.reviewed) {
     if (named === undefined || named.length === 0) {
@@ -386,7 +391,7 @@ export function planMigrate(
           .map((c) => c.path);
         if (need.length > 0) {
           return {
-            error: `not a git repository, and these documents need a date or a hash from git: ${need.join(", ")}; migrate the bundle in a git clone, or record each with adaptrace stamp`,
+            error: `not a git repository, and these documents need a date or a hash from git: ${need.join(", ")}; migrate the bundle in a git clone; outside git, write generated: { by, at } by hand where it has none, and add the hash of each document you checked with adaptrace migrate <document>... --by <you>`,
           };
         }
       }
@@ -463,6 +468,18 @@ export function planMigrate(
       );
     }
   }
+  if (rerun && !options.reviewed) {
+    const backfill = planBackfill(current(), readNow, stamp);
+    if (!("error" in backfill)) {
+      rerunHashed = true;
+      merge(changes, backfill.changes, "hash");
+      notes.push(
+        ...backfill.skipped
+          .filter((s) => s.reason !== "its latest record has a hash already")
+          .map((s) => ({ path: s.path, reason: asMigrate(s.reason) })),
+      );
+    }
+  }
   const after = current();
   // A document a step left: the issue stays, and why the step left it
   // goes beside it. A step that tried and could not is no mechanical fix.
@@ -478,7 +495,7 @@ export function planMigrate(
   ).map((i) => {
     const note = noted.get(i.path);
     // A hash step that did not run leaves nothing migrate can do now.
-    if (rerun && i.mechanical) {
+    if (rerun && !rerunHashed && i.mechanical) {
       return {
         ...i,
         ...(note === undefined ? {} : { note }),
