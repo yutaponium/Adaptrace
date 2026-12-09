@@ -342,7 +342,7 @@ A whole-bundle `migrate` writes dates into documents whose last update was fille
 - `created` and `modified` are placed just above `generated`. A key written as `null` and a value with a wrong form are not rewritten. `validate` reports the values with a wrong form
 - A document with no `generated` and only an old `timestamp` has no `by` to copy, so it is not rewritten. It is listed as a document that does not follow the rules. Review it, then record it with `migrate <document> --reviewed --by <actor>`
 - For a document whose `generated` has `by` but no `at`, it keeps `by` and writes the datetime. A document whose `generated` datetime cannot be read (a wrong `at` format, for example), and a document whose `by` is empty, are not rewritten. Review it, then record it with `migrate <document> --reviewed --by <actor>`
-- A document with only `verified` also gets the datetime of its last commit. Only a document git gives no date (one added only in a merge commit, for example) gets the oldest `verified.at`. Both are the datetimes used as the last update until now
+- A document with only `verified` also gets the datetime of its last commit. Only a document git gives no date (one added only in a merge commit, for example) gets the oldest `verified.at`. If such a document has no `verified` either, the migration is refused. Both are the datetimes used as the last update until now
 - Other fields of `generated` are kept
 
 #### Adding hashes
