@@ -384,7 +384,7 @@ export function planSupersede(
           ),
       )
       .map((doc) => doc.path);
-    // The old one only when it is deprecated now: one deprecated before
+    // The old one only when it is not deprecated yet: one deprecated before
     // (a run that stopped) is not written again.
     const old =
       bundle.concepts.get(oldPath)?.frontmatter.status === "deprecated"

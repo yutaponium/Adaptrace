@@ -5,8 +5,8 @@ state: accepted
 depends_on:
   - /decisions/adr-082-entry-check.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-09T02:39:34Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-09T02:39:50Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T02:39:50Z, sha256: { frontmatter: "v1:7ff7de33653019031fec374bedc4f2a817afd8143f64dc7bf0b2809103ce57f9", body: "v1:e894576f3c9e803e7c850979ecae8ab28f520b078ff5fd0e22161d4552b9e56a" } }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-09T02:47:47Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T02:47:47Z, sha256: { frontmatter: "v1:7ff7de33653019031fec374bedc4f2a817afd8143f64dc7bf0b2809103ce57f9", body: "v1:c7e84943c43f7b68470f5a18d752b4375821430cfc0cf95b60384b66aba15a1b" } }
 ---
 
 # 規則に合わない文書の対処は理由ごとに1か所で決め、直すコマンドは `migrate` だけとする
@@ -51,4 +51,4 @@ PR B（共通の検査）のレビューで、案内の誤りが1回目から5�
 
 - 案内の文は、対処の種類を変えない限り、コマンドの間で食い違わない
 - 新しい理由を追加するときは、対処の種類を決め、試験に1件追加する
-- `review` の `--reviewed` と違い、`migrate --reviewed` は手で変えたキーも記録する。人が文書全体を見直したことが前提である
+- `review` と違い、`migrate --reviewed` は手で変えたキーも記録する。人が文書全体を見直したことが前提である

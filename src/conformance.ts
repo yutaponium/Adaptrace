@@ -245,17 +245,8 @@ export function entryCheck(
   paths: readonly string[],
   proposed: readonly { path: string; text: string }[] = [],
 ): string | null {
-  const config = readConfig(bundle.root);
-  if (config.state === "missing") {
-    return `the bundle has no ${CONFIG_FILE}, so its documents may follow the rules of an older version: run adaptrace migrate`;
-  }
-  if (config.state === "invalid") return `${config.message}; fix it by hand`;
-  if (config.state === "newer") {
-    return `${CONFIG_FILE} has format ${config.format}, newer than ${FORMAT} of this version: update Adaptrace`;
-  }
-  if (config.format < FORMAT) {
-    return `${CONFIG_FILE} has format ${config.format}, older than ${FORMAT} of this version: run adaptrace migrate`;
-  }
+  const refused = configIssue(bundle);
+  if (refused !== null) return refused;
   // The records only: validate's errors are each command's to judge, as
   // before ADR-082 (a command that fixes one, or that adds one).
   const issues = formIssues(bundle, paths, { errors: false });
@@ -271,6 +262,24 @@ export function entryCheck(
   }
   if (issues.length === 0) return null;
   return issues.map((i) => `${i.path}: ${i.reason}: ${adviceOf(i)}`).join("; ");
+}
+
+// Why no document of the bundle may be written, from its adaptrace.yml,
+// with what to do; or null. For the entry check, and for what tells a
+// command to run (assess, validate), so none points to one that refuses.
+export function configIssue(bundle: Bundle): string | null {
+  const config = readConfig(bundle.root);
+  if (config.state === "missing") {
+    return `the bundle has no ${CONFIG_FILE}, so its documents may follow the rules of an older version: run adaptrace migrate`;
+  }
+  if (config.state === "invalid") return `${config.message}; fix it by hand`;
+  if (config.state === "newer") {
+    return `${CONFIG_FILE} has format ${config.format}, newer than ${FORMAT} of this version: update Adaptrace`;
+  }
+  if (config.format < FORMAT) {
+    return `${CONFIG_FILE} has format ${config.format}, older than ${FORMAT} of this version: run adaptrace migrate`;
+  }
+  return null;
 }
 
 // How a document that does not follow the rules of the data format is

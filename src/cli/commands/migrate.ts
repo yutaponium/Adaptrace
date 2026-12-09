@@ -10,6 +10,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import pkg from "../../../package.json";
 import { SKIPPED_DIRS } from "../../bundle";
 import { CONFIG_FILE } from "../../config";
+import { adviceOf } from "../../conformance";
 import { parseDocument } from "../../frontmatter";
 import { git } from "../../history";
 import { findConcept } from "../../impact";
@@ -303,13 +304,17 @@ export function formatMigrate(result: MigrateResult, write: boolean): string {
   }
   if (plan.remaining.length > 0) {
     lines.push(
-      "Still not following the rules after this (fix validate's errors, and a record without by or a readable at, by hand; for a content you checked is as recorded, run adaptrace migrate <document> --by <you>; otherwise review it, then run adaptrace migrate <document> --reviewed --by <you>, with --meaning-changed when the meaning changed; for a hash of a method a later version wrote, update Adaptrace)",
+      // Each with the advice of its remedy (ADR-084), as the entry check
+      // tells it; a note from a step that left it says why first.
+      "Still not following the rules after this",
       ...plan.remaining.map((i) => {
         // A note that tells the same issue stands for both.
         const head = i.reason.replace(/ \(.*\)$/, "");
+        // The note of the step that left it tells what to do; otherwise
+        // the remedy does.
         const text =
           i.note === undefined
-            ? i.reason
+            ? `${i.reason}: ${adviceOf(i)}`
             : i.note.startsWith(head)
               ? i.note
               : `${i.reason} (${i.note})`;

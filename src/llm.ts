@@ -7,7 +7,7 @@ import { spawn } from "node:child_process";
 import { z } from "zod";
 import type { AssessContext, AssessItem } from "./assess";
 import type { Bundle } from "./bundle";
-import { adviceOf, formIssueOf } from "./conformance";
+import { adviceOf, configIssue, formIssueOf } from "./conformance";
 import { addVerified, editFrontmatter, parseDocument } from "./frontmatter";
 import { textHashedStamp } from "./hash";
 import { type Proposal, proposal } from "./propose";
@@ -338,6 +338,17 @@ export async function assess(
     const stamp = "error" in timed ? null : timed;
     // A document that does not follow the rules gets no proposal: the
     // commands that record it would refuse it (ADR-082).
+    // A bundle no command writes to withholds every proposal.
+    const refused = reviewed ? configIssue(bundle) : null;
+    if (refused !== null) {
+      return {
+        ...base,
+        judgment,
+        ...(unchanged ? { unchanged } : {}),
+        withheld: `no record proposed: ${refused}`,
+        proposal: null,
+      };
+    }
     const issue = reviewed ? formIssueOf(bundle, item.path) : undefined;
     if (issue !== undefined) {
       return {

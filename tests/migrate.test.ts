@@ -1361,3 +1361,37 @@ test("a rename not committed is named by its new path once", async () => {
     await rm(r.dir, { recursive: true, force: true });
   }
 });
+
+test("a rerun lists each document left with the advice of its remedy (ADR-084)", async () => {
+  const r = await repo();
+  try {
+    await writeFile(join(r.bundle, "adaptrace.yml"), "format: 1\n");
+    await r.write(
+      "req/a.md",
+      DOC(
+        "generated: { by: human:x, at: 2026-01-01T00:00:00Z, sha256: v1:abc }\n",
+      ),
+    );
+    r.commit();
+    const out = await cli(["migrate", r.bundle]);
+    expect(out.out).toContain("req/a.md  its latest record has a sha256");
+    expect(out.out).toContain("remove that sha256 by hand");
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
+test("a rerun adds no hash while the bundle has changes not committed", async () => {
+  const r = await repo();
+  try {
+    await writeFile(join(r.bundle, "adaptrace.yml"), "format: 1\n");
+    await r.write("req/a.md", DOC(GENERATED));
+    r.commit();
+    await r.write("req/b.md", DOC(""));
+    const out = await cli(["migrate", r.bundle, "--write"]);
+    expect(out.out).toContain("no hash added");
+    expect(await r.read("req/a.md")).not.toContain("sha256");
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});

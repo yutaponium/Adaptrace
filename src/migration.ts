@@ -313,7 +313,7 @@ export function planMigrate(
           error: `${path} follows the rules already; record a review with adaptrace review`,
         };
       }
-      if (issue.reason.includes("a later version wrote")) {
+      if (issue.remedy.kind === "update") {
         return {
           error: `${path}: ${issue.reason}; update Adaptrace instead of recording over it`,
         };
@@ -461,7 +461,13 @@ export function planMigrate(
     }
   }
   if (rerun && !options.reviewed) {
-    const backfill = planBackfill(current(), readNow, stamp);
+    // As the first migration: changes not committed are refused before
+    // the hash is written, so a write that stops part way can be undone
+    // with git restore without losing them. Here the bundle is only
+    // listed, with the reason beside each document left.
+    const ready = gitReady(bundle);
+    const backfill =
+      "error" in ready ? ready : planBackfill(current(), readNow, stamp);
     if (!("error" in backfill)) {
       rerunHashed = true;
       merge(changes, backfill.changes, "hash");
@@ -489,7 +495,7 @@ export function planMigrate(
   ).map((i) => {
     const note = noted.get(i.path);
     // A hash step that did not run leaves nothing migrate can do now.
-    if (rerun && !rerunHashed && i.mechanical) {
+    if (rerun && !options.reviewed && !rerunHashed && i.mechanical) {
       const why = note ?? rerunSkipped ?? undefined;
       return {
         ...i,

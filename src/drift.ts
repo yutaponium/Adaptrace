@@ -6,7 +6,7 @@
 
 import { posix } from "node:path";
 import { type Bundle, type Concept, findLine } from "./bundle";
-import { formAdviceOf, migrateAdvice } from "./conformance";
+import { configIssue, formAdviceOf, migrateAdvice } from "./conformance";
 import type { Frontmatter } from "./frontmatter";
 import {
   type ContentHash,
@@ -25,6 +25,10 @@ import { DATE_ONLY_OCCURRED_AT, type Issue, validate } from "./validate";
 // timestamp). impact, stale and progress cannot compare them, or, with only
 // verified, use the first review for the content. migrate writes one.
 export function missingDateIssues(bundle: Bundle): Issue[] {
+  // A bundle stamp refuses is told what lets it record (ADR-084).
+  const refused = configIssue(bundle);
+  const record =
+    refused === null ? "record it with 'adaptrace stamp'" : refused;
   return (
     [...bundle.concepts.values()]
       // Not when validate already warns about generated (invalid-generated,
@@ -37,7 +41,7 @@ export function missingDateIssues(bundle: Bundle): Issue[] {
         line: 1,
         // A record that does not follow the rules is fixed as the entry
         // check tells it (ADR-084); one never recorded is recorded by stamp.
-        message: `no readable 'generated.at' with the date of the content, so it cannot be compared (${formAdviceOf(c) ?? "record it with 'adaptrace stamp'"}; a bundle dated by git before v3.0.0 is dated with 'adaptrace migrate')`,
+        message: `no readable 'generated.at' with the date of the content, so it cannot be compared (${formAdviceOf(c) ?? record}; a bundle dated by git before v3.0.0 is dated with 'adaptrace migrate')`,
       }))
   );
 }
