@@ -39,7 +39,7 @@
   - 依存関係のキーは断る。`propose_link` か `propose_supersede` を使う
   - 記録のキー（`created`、`generated`、`verified`、`modified`、`timestamp`、`review_requested`、`resource_sha256`）は断る。これまでは、日時のキーを黙って無視し、`review_requested` は削除だけを受け付けていた
   - `by` を必須にした
-  - 本文、`title`、`sources` の変更は、`set` と同じ条件で断る。最新の記録の後に記録なしに内容が変わった文書と、規則に合わない文書（共通の検査）である。文書より後に変わった依存先があるときは、`ack` で示す
+  - 本文、`title`、`sources` の変更は、`set` と同じ条件で断る。最新の記録の後に記録なしに内容が変わった文書、`validate` のエラーがある文書、規則に合わない文書（共通の検査）である。文書より後に変わった依存先があるときは、`ack` で示す
   - メッセージは、CLIのコマンドではなく、MCPのツールの名前で案内する
   - `sources` は、題（文字列か、`title` だけのマッピング）のリストだけを受け付ける。`resource` や `url` を持つ出典は、`set` と同じく手で加え、`propose_stamp` で記録する
 - `adaptrace set`：`resource` を同じファイルの別の書き方（`./` を付けるなど）に変えたときは、`resource_sha256` を残すようにした。これまでは、別のファイルへの変更として削除していた
