@@ -236,7 +236,7 @@ The features that write set the datetimes as follows.
 | `supersede` (moved documents, old document) | Not changed | Moved forward | Not changed |
 | `stamp` | Unchanged | Moved | Moved. With `--verified`, unchanged, and an entry is added to `verified` |
 | `migrate` | Written only when missing | Written when missing, or when older than the `generated` it writes. Moved in a document that gets a hash | Written only when missing. A `sha256` is added to the latest record |
-| `migrate --reviewed` | Unchanged | Moved | Unchanged. A `verified` entry is added. Moved with `--meaning-changed`, and where no usable `generated` is left |
+| `migrate --reviewed` | Unchanged | Moved | Unchanged. A `verified` entry is added. Moved with `--meaning-changed`, where no usable `generated` is left, and where a key was changed by hand |
 | `set` | Unchanged | Moved | Moved only when `title` or `sources` changes |
 | `link` | Unchanged | Moved | Unchanged. A review request or `verified` is added. Moved for a `status: draft` document |
 | `settle` | Unchanged | Moved | Unchanged. `verified` is added. Moved with `--changed` |
@@ -313,9 +313,12 @@ Brings a bundle to the data format of this version ([ADR-082](../../.adaptrace/d
   - It removes every review request (`review_requested`), including a `review_requested` that is not a list and a request that cannot be read
   - It removes the legacy `timestamp`
   - It removes a `generated` without `by` or a readable `at`, or with a `sha256` that is not valid. From `verified`, it removes only the entries that match the same conditions, and keeps the others
-  - It then records the content as it is, with its hash. With `--meaning-changed`, and where no usable `generated` is left, it records it in `generated`; so is a document never recorded. Otherwise it records it in `verified`
-  - Unlike `review`, it does not look for content or keys changed by hand after the record, since the person reviewed the whole document. The review covers the title, the dependency keys and `sources` too (the maintainer's decision, 2026-12-09)
-  - It refuses a document that follows the rules (its review is recorded with `review`), one with `validate` errors (fixed by hand), one with a hash a later version wrote (update Adaptrace), and one whose frontmatter cannot be rewritten safely (a comment or a quoted key, for example; fixed by hand)
+  - It then records the content as it is, with its hash: in `generated` in the cases below, and in `verified` otherwise
+    - With `--meaning-changed`
+    - Where no usable `generated` is left, including a document never recorded
+    - Where the title, a dependency key or `sources` was changed by hand after the record, as `set` records a change of `title` and `sources` in `generated` (ADR-078)
+  - Unlike `review`, it does not refuse content or keys changed by hand after the record, since the person reviewed the whole document (the maintainer's decision, 2026-12-09)
+  - It refuses a document that follows the rules and has a content date (`generated` or `timestamp`; its review is recorded with `review`), one with `validate` errors (fixed by hand), one with a hash a later version wrote (update Adaptrace), and one whose frontmatter cannot be rewritten safely (a comment or a quoted key, for example; fixed by hand)
   - Where a dependency changed after the record, it asks for `--ack`, also when it records in `generated` ("Checks before writing `verified`" below)
   - With `--meaning-changed`, a document whose content matches the hash of its `generated` is refused too
 - When `format` in `adaptrace.yml` is newer than this version, or `adaptrace.yml` cannot be read, it is a usage error (exit code 2)

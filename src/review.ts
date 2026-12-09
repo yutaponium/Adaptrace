@@ -343,7 +343,10 @@ export function planWholeReview(
     else if (kept.length < all.length) set.verified = kept;
   }
   const changed = options.changed === true;
-  const generated = changed || !generatedKept;
+  // A title, dependency key or sources changed by hand after the record
+  // is recorded with generated, as set records title and sources
+  // (ADR-078): what depends on it is shown out of date.
+  const generated = changed || !generatedKept || frontmatterMoved(doc) === true;
   // A meaning changed in the review changed the content: one still what
   // generated recorded changed nothing.
   if (changed && generatedKept) {

@@ -1554,3 +1554,65 @@ test("migrate --reviewed refuses a document with validate's errors", async () =>
     await rm(r.dir, { recursive: true, force: true });
   }
 });
+
+test("outside git, a document without a content date is recorded with migrate --reviewed, and the bundle is then migrated", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-nogit-"));
+  try {
+    await writeFile(join(dir, "r1.md"), DOC(""));
+    const refused = await cli(["migrate", dir, "--write"]);
+    expect(refused.code).toBe(2);
+    expect(refused.out).toContain("adaptrace migrate <document> --reviewed");
+    const reviewed = await cli([
+      "migrate",
+      "r1.md",
+      "--bundle",
+      dir,
+      "--reviewed",
+      "--by",
+      "human:x",
+      "--write",
+    ]);
+    expect(reviewed.code).toBe(0);
+    expect(await readFile(join(dir, "r1.md"), "utf8")).toMatch(
+      /\ngenerated: \{ by: human:x, at: [^,]+, sha256: /,
+    );
+    expect((await cli(["migrate", dir, "--write"])).code).toBe(0);
+    expect(readConfig(dir).state).toBe("ok");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("migrate --reviewed records sources changed by hand with generated", async () => {
+  const r = await repo();
+  try {
+    await r.write("req/a.md", DOC(GENERATED));
+    r.commit();
+    await stamp(r.bundle, "req/a.md", "human:y");
+    const a = await r.read("req/a.md");
+    await r.write(
+      "req/a.md",
+      a.replace(
+        "---\n\n",
+        "sources:\n  - title: the RFP\nreview_requested:\n  - { by: adaptrace/1, at: 2026-01-02T00:00:00Z }\n---\n\n",
+      ),
+    );
+    r.commit();
+    const out = await cli([
+      "migrate",
+      "req/a.md",
+      "--bundle",
+      r.bundle,
+      "--reviewed",
+      "--by",
+      "human:z",
+      "--write",
+    ]);
+    expect(out.code).toBe(0);
+    const after = await r.read("req/a.md");
+    expect(after).toContain("generated: { by: human:z");
+    expect(after).not.toContain("verified:");
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});

@@ -308,7 +308,15 @@ export function planMigrate(
       // is checked against: a dependency's new record is seen.
       const before = current();
       const [issue] = formIssues(before, [path]);
-      if (issue === undefined) {
+      const concept = before.concepts.get(path);
+      // A document with no content date follows the rules, but outside git
+      // nothing else dates it before adaptrace.yml lets stamp run: the
+      // review records it with generated (ADR-084).
+      if (
+        issue === undefined &&
+        concept !== undefined &&
+        hasContentDate(concept)
+      ) {
         return {
           error: `${path} follows the rules already; record a review with adaptrace review`,
         };
@@ -316,12 +324,12 @@ export function planMigrate(
       // validate's errors are fixed by hand first, and a later version's
       // hash is read by that version: nothing else stops the review from
       // making the records anew (ADR-084).
-      if (issue.reason === VALIDATE_ERRORS) {
+      if (issue?.reason === VALIDATE_ERRORS) {
         return {
           error: `${path}: ${issue.reason}; fix them by hand first, then run migrate again`,
         };
       }
-      if (issue.remedy.kind === "update") {
+      if (issue?.remedy.kind === "update") {
         return {
           error: `${path}: ${issue.reason}; update Adaptrace instead of recording over it`,
         };
