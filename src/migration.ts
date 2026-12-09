@@ -200,7 +200,8 @@ function merge(
 // clone with a commit, and the bundle committed, so every document is the
 // one its last commit holds. Anything else is refused before a change, so
 // a migration is done whole or not at all. Outside git, inGit is false.
-function gitReady(root: string): { inGit: boolean } | { error: string } {
+function gitReady(bundle: Bundle): { inGit: boolean } | { error: string } {
+  const root = bundle.root;
   if (git(root, ["rev-parse", "--git-dir"]) === null) {
     // A .git above that git cannot read (another owner, a broken gitdir,
     // no git installed) is no outside of git.
@@ -238,6 +239,29 @@ function gitReady(root: string): { inGit: boolean } | { error: string } {
     return {
       error:
         "the bundle has changes not committed: commit or stash them, then run adaptrace migrate, so the migration is a change of its own",
+    };
+  }
+  // A document git ignores has no commit, whatever records it has: git
+  // vouches for none of it.
+  const ignored = git(root, [
+    "ls-files",
+    "--others",
+    "--ignored",
+    "--exclude-standard",
+    "--",
+    ".",
+  ]);
+  if (ignored === null) {
+    return { error: "git ls-files failed in the bundle; run it to see why" };
+  }
+  const outside = ignored
+    .split("\n")
+    .filter(
+      (p) => bundle.concepts.has(p) || bundle.invalid.some((e) => e.path === p),
+    );
+  if (outside.length > 0) {
+    return {
+      error: `these documents are in files git ignores: ${outside.join(", ")}; commit them, or move them out of the bundle, then run adaptrace migrate`,
     };
   }
   return { inGit: true };
@@ -334,7 +358,7 @@ export function planMigrate(
   } else if (!rerun) {
     // The dates first: the hash goes into the generated they write.
     if (named === undefined) {
-      const ready = gitReady(bundle.root);
+      const ready = gitReady(bundle);
       if ("error" in ready) return ready;
       if (!ready.inGit) {
         // Outside git, no date nor hash comes from git: a document that

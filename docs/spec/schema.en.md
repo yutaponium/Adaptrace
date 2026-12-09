@@ -726,7 +726,7 @@ Creates a new bundle ([ADR-014](../../.adaptrace/decisions/adr-014-init.md)). Th
   - `log.md` (a heading with today's date)
   - `adaptrace.yml` (the data format version of this release)
   - `index.md` in each of the `requirements`, `decisions`, `tasks`, `risks`, `meetings` and `communications` directories
-- Existing files are not overwritten and are shown as `exists`. Only missing files are created, so it is safe to run any number of times. When a bundle is there already and `adaptrace.yml` is not, `adaptrace.yml` is not created, because the documents may follow older rules. It points to `adaptrace migrate`. A bundle is there when the root or a directory under it has a Markdown file. A `README.md` alone at the root is not one
+- Existing files are not overwritten and are shown as `exists`. Only missing files are created, so it is safe to run any number of times. When a bundle is there already and `adaptrace.yml` is not, `adaptrace.yml` is not created, because the documents may follow older rules. It points to `adaptrace migrate`. A bundle is there when the root or a directory under it has a Markdown file other than a `README.md`
 - `--title` sets the title of `index.md`. The default is the name of the current directory
 - The date is today in the time zone of the environment
 

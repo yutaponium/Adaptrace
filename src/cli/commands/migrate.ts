@@ -307,10 +307,17 @@ export function formatMigrate(result: MigrateResult, write: boolean): string {
   if (plan.remaining.length > 0) {
     lines.push(
       "Still not following the rules after this (fix validate's errors, and a record without by or a readable at, by hand; for a content you checked is as recorded, run adaptrace migrate <document> --by <you>; otherwise review it, then run adaptrace migrate <document> --reviewed --by <you>, with --meaning-changed when the meaning changed; for a hash of a method a later version wrote, update Adaptrace)",
-      ...plan.remaining.map(
-        (i) =>
-          `  ${i.path}  ${i.reason}${i.note === undefined ? "" : ` (${i.note})`}`,
-      ),
+      ...plan.remaining.map((i) => {
+        // A note that tells the same issue stands for both.
+        const head = i.reason.replace(/ \(.*\)$/, "");
+        const text =
+          i.note === undefined
+            ? i.reason
+            : i.note.startsWith(head)
+              ? i.note
+              : `${i.reason} (${i.note})`;
+        return `  ${i.path}  ${text}`;
+      }),
       "",
     );
   }
@@ -320,7 +327,7 @@ export function formatMigrate(result: MigrateResult, write: boolean): string {
   if (result.writeError !== null && result.written.length > 0) {
     lines.push(
       "",
-      "Some files were written before the error: undo them with git restore (or git checkout --) on the bundle, fix the cause, then run adaptrace migrate again",
+      "Some files were written before the error: undo them (in git, with git restore on the bundle; outside git, by hand), fix the cause, then run adaptrace migrate again",
     );
   }
   return lines.join("\n").trimEnd();

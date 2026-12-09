@@ -1329,3 +1329,21 @@ test("init takes a README.md in a directory below for no bundle", async () => {
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("a document git ignores is refused whatever records it has", async () => {
+  const r = await repo();
+  try {
+    await r.write("req/a.md", DOC(GENERATED));
+    await writeFile(join(r.dir, ".gitignore"), "ign.md\n");
+    r.commit();
+    await r.write(
+      "req/ign.md",
+      DOC("verified: { by: human:x, at: 2026-01-01T00:00:00Z }\n"),
+    );
+    const out = await cli(["migrate", r.bundle]);
+    expect(out.code).toBe(2);
+    expect(out.out).toContain("req/ign.md");
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});

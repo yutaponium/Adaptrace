@@ -731,7 +731,7 @@ sources:
   - `log.md`（今日の日付の見出し）
   - `adaptrace.yml`（このバージョンのデータ形式の版）
   - `requirements`・`decisions`・`tasks`・`risks`・`meetings`・`communications` の各ディレクトリの `index.md`
-- すでにあるファイルは上書きせず、`exists` と示します。既存のバンドルがあり、`adaptrace.yml` がないときは、`adaptrace.yml` を作りません。既存のバンドルとは、ルートか、その下のディレクトリにMarkdownのファイルがあるものです。ルートの `README.md` だけでは、既存のバンドルとみなしません。文書が古い規則のままかもしれないためです。`adaptrace migrate` を案内します。足りないファイルだけを作るので、何度実行しても構いません
+- すでにあるファイルは上書きせず、`exists` と示します。既存のバンドルがあり、`adaptrace.yml` がないときは、`adaptrace.yml` を作りません。ルートか、その下のディレクトリに、`README.md` 以外のMarkdownのファイルがあれば、既存のバンドルとみなします。文書が古い規則のままかもしれないためです。`adaptrace migrate` を案内します。足りないファイルだけを作るので、何度実行しても構いません
 - `--title` で `index.md` の題を指定します。既定は、今のディレクトリの名前です
 - 日付は、実行する環境のタイムゾーンでの今日です
 
