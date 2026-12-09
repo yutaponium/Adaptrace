@@ -884,7 +884,7 @@ test("a shallow clone is refused before anything", async () => {
   }
 });
 
-test("migrate --reviewed refuses a legacy timestamp beside a request, and a document never recorded", async () => {
+test("migrate --reviewed refuses a legacy timestamp beside a request, and records a document never recorded with generated", async () => {
   const r = await repo();
   try {
     await r.write(
@@ -920,8 +920,10 @@ test("migrate --reviewed refuses a legacy timestamp beside a request, and a docu
       "--by",
       "human:y",
     ]);
-    expect(d.code).toBe(2);
-    expect(d.out).toContain("--meaning-changed");
+    // The whole content reviewed: recorded with generated, with no
+    // --meaning-changed to claim (ADR-084).
+    expect(d.code).toBe(0);
+    expect(d.out).toContain("generated");
   } finally {
     await rm(r.dir, { recursive: true, force: true });
   }

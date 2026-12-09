@@ -125,6 +125,12 @@ function planReviewed(
   const changedOption = settle ? "--changed" : "--meaning-changed";
   const doc = bundle.concepts.get(path);
   if (doc === undefined) return { error: `${path} is not in the bundle` };
+  // migrate --reviewed on a document never recorded (ADR-084): the person
+  // reviewed its whole content, so the review records it with generated,
+  // as stamp records a new document; no --meaning-changed to claim.
+  if (options.whole && latestRecords(doc.frontmatter).length === 0) {
+    options = { ...options, changed: true };
+  }
   // The entry check (ADR-082), except for migrate --reviewed.
   if (!options.whole) {
     const refused = entryCheck(bundle, [path]);
@@ -219,12 +225,11 @@ function planReviewed(
       error: `${path}: its title, dependency keys or sources changed after its newest record or request without a record (by hand, or by a supersede rewrite of an earlier version whose review request is dated before a later record); review records a body edited by hand only: record that change with adaptrace stamp first (--verified when it does not change the meaning, as a supersede rewrite does not), or undo a dependency edited by hand and make it with adaptrace link`,
     };
   }
-  // Never recorded: a review of no recorded content would date it.
+  // Never recorded: a review of no recorded content would date it
+  // (migrate --reviewed records it with generated, above).
   if (!settle && !options.changed && !recorded) {
     return {
-      error: options.whole
-        ? `${path} has no record of its content (generated); give --meaning-changed to record it with generated`
-        : `${path} has no record of its content (generated); give --meaning-changed to record it with generated, or record it with adaptrace stamp first`,
+      error: `${path} has no record of its content (generated); give --meaning-changed to record it with generated, or record it with adaptrace stamp first`,
     };
   }
   // --changed is for a body changed in the review: a content that is still

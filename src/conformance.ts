@@ -274,14 +274,16 @@ export function recordsCheck(
       const concept = checked.concepts.get(p.path);
       // A frontmatter that cannot be read has no records to check: it is
       // refused as one.
-      const issue =
-        concept === undefined
-          ? {
-              path: p.path,
-              reason: "its frontmatter cannot be read",
-              mechanical: false,
-            }
-          : recordIssue(concept);
+      if (concept === undefined) {
+        issues.push({
+          path: p.path,
+          reason: "its frontmatter cannot be read",
+          mechanical: false,
+          remedy: { kind: "hand", fix: "fix its frontmatter" },
+        });
+        continue;
+      }
+      const issue = recordIssue(concept);
       // Not in the bundle yet: migrate cannot act on it, and the records
       // given with it are what to change.
       if (issue !== null) {

@@ -8,7 +8,7 @@
 
 ### Added
 
-- `adaptrace migrate` を追加した（ADR-082）。バンドルを、このバージョンのデータ形式にそろえる。`migrate-dates` と `stamp --backfill` の処理を1つの計画で行い、バンドルのルートに設定のファイル `adaptrace.yml`（`format: 1`）を作る。移行の後も規則に合わない文書を、理由と対処の案内とともに示す。`--format json` では、文書ごとの対処の種類を `remedy` に示す（ADR-084）。`migrate <文書>... --by` は人の確認を根拠にハッシュを追加し、`migrate <文書> --reviewed --by` は人が文書の全体を見直したことを記録する。記録の後に手で変えたタイトルや依存関係のキーも、見直したものとして記録する（ADR-084）。見直しの依頼をすべて削除し、内容を `verified`（`--meaning-changed` では `generated`）に記録する。バンドル全体の移行は途中まで行わない。gitの中では、浅いcloneでなく、バンドルにコミットしていない変更がないことを前提とし、満たさなければ何も書き込まずに断る。`adaptrace.yml` があるディレクトリをバンドルのルートとする（ADR-083）
+- `adaptrace migrate` を追加した（ADR-082）。バンドルを、このバージョンのデータ形式にそろえる。`migrate-dates` と `stamp --backfill` の処理を1つの計画で行い、バンドルのルートに設定のファイル `adaptrace.yml`（`format: 1`）を作る。移行の後も規則に合わない文書を、理由と対処の案内とともに示す。`--format json` では、文書ごとの対処の種類を `remedy` に示す（ADR-084）。`migrate <文書>... --by` は人の確認を根拠にハッシュを追加し、`migrate <文書> --reviewed --by` は人が文書の全体を見直したことを記録する。記録の後に手で変えたタイトルや依存関係のキーも、見直したものとして記録する。記録のない文書は、`--meaning-changed` がなくても `generated` に記録する（ADR-084）。見直しの依頼をすべて削除し、内容を `verified`（`--meaning-changed` では `generated`）に記録する。バンドル全体の移行は途中まで行わない。gitの中では、浅いcloneでなく、バンドルにコミットしていない変更がないことを前提とし、満たさなければ何も書き込まずに断る。`adaptrace.yml` があるディレクトリをバンドルのルートとする（ADR-083）
 - `adaptrace init` が、`adaptrace.yml` も作るようにした。既存のバンドルでは作らず、`adaptrace migrate` を案内する行を出力する
 - skill `adaptrace-adopt` は、元のファイルの日時を残して手で書いた記録に、取り込んだ直後に `migrate <文書>... --by` でハッシュを追加する。コミットを待たずに、`missing-content-hash` が出なくなる（ADR-079）
 - `adaptrace set <文書>` を追加した（ADR-078）。フロントマターのキーを、依存関係のキーと記録のキーを除いて、`--set key=value` と `--unset key` で変える。`title` か `sources` が変わったら `generated` を、ほかのキーだけなら `modified` だけを書く。依存関係のキーは `link` を、記録のキーは `stamp` などを案内して断る。人が手で変えるのは本文だけにし、フロントマターをコマンドで変えられるようにするためである

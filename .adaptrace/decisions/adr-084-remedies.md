@@ -5,8 +5,8 @@ state: accepted
 depends_on:
   - /decisions/adr-082-entry-check.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-09T02:39:34Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-09T02:57:14Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T02:57:14Z, sha256: { frontmatter: "v1:9694f71a6db86829b8cb4bec70c97c541f2225983d5e114cdc9ce2e74aae471f", body: "v1:afc95a579cfd18870e8e0b975d4fb51086eccc02b5fb42024d51688b2eb16cc0" } }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-09T03:22:20Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T03:22:20Z, sha256: { frontmatter: "v1:9694f71a6db86829b8cb4bec70c97c541f2225983d5e114cdc9ce2e74aae471f", body: "v1:8713b8f8c2387454c5966c9c6eb0b09d055d28226a62d8ca0b47a1a2eb498e9c" } }
 ---
 
 # 規則に合わない文書の対処は理由ごとに1か所で決め、修正するコマンドは `migrate` だけとする
@@ -36,7 +36,7 @@ PR B（共通の検査）のレビューで、案内の誤りが1回目から5�
 - 共通の検査、`validate`、`migrate`、`sync`、`assess`、MCPのツールの案内は、すべてこの種類から作る。個別に案内を書かない
 - 規則に合わない文書を修正するコマンドは、`migrate` だけとする。`stamp` は、記録のない文書と、規則に合う文書だけを記録する
 - 移行が済んだバンドルで `migrate` を実行すると、日時は書かないが、gitで確認できる文書にはハッシュを追加する
-- `migrate --reviewed` は、人が文書全体を見直したことの記録とする。手で変えたタイトルや依存関係のキーも見直したものとして扱い、`stamp` を先に求めない
+- `migrate --reviewed` は、人が文書全体を見直したことの記録とする。手で変えたタイトルや依存関係のキーも見直したものとして扱い、`stamp` を先に求めない。記録のない文書は、`--meaning-changed` がなくても `generated` に記録する
 - MCPのツールは、`migrate` の案内をCLIのコマンドのまま示す。`migrate` にはツールがないからである
 - 理由ごとに文書を作り、案内された対処を順に実行すると共通の検査を通ることを、試験（`tests/remedy.test.ts`）で確認する。案内が行き止まりになれば、試験が失敗する
 

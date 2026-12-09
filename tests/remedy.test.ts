@@ -149,6 +149,11 @@ async function follow(dir: string, commit: () => void): Promise<string[]> {
 const CASES: [string, string, string[]][] = [
   ["a latest record without a hash", GENERATED, ["migrate"]],
   [
+    "a review request without a hash on a document never recorded",
+    "review_requested:\n  - { by: adaptrace/supersede, at: 2026-11-02T10:00:00+09:00, because: /req/b.md }\n",
+    ["reviewed"],
+  ],
+  [
     "a review request without a hash",
     `${GENERATED}review_requested:\n  - { by: adaptrace/supersede, at: 2026-11-02T10:00:00+09:00, because: /req/b.md }\n`,
     ["reviewed"],
