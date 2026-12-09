@@ -109,26 +109,16 @@ function hashDated(
   root: string,
   text: string,
   path: string,
-  at: string,
+  commit: string,
   stamp: Stamp,
 ): string | null {
-  // The date is of the last commit in the file's own history (gitDate),
-  // the one this finds: the content at that commit must be the one now.
-  const commit = git(root, ["log", "-1", "--format=%H%x00%aI", "--", path])
-    ?.trim()
-    .split("\0");
-  if (
-    commit === undefined ||
-    commit.length !== 2 ||
-    new Date(commit[1] ?? "").getTime() !== new Date(at).getTime()
-  ) {
-    return null;
-  }
+  // The commit the date was taken from (gitDate): the content at that
+  // commit must be the one now.
   const then = git(root, [
     "rev-parse",
     "-q",
     "--verify",
-    `${commit[0]}:./${path}`,
+    `${commit}:./${path}`,
   ]);
   const now = git(root, ["rev-parse", "-q", "--verify", `HEAD:./${path}`]);
   if (then === null || now === null || then.trim() !== now.trim()) return null;
@@ -361,8 +351,8 @@ export function planMigrate(
     if (ready.inGit) {
       const hashed = dates.changes.flatMap((c) => {
         // Only a date taken from a commit vouches for the content.
-        if (c.at === null || !c.fromCommit) return [];
-        const text = hashDated(bundle.root, c.text, c.path, c.at, stamp);
+        if (c.at === null || c.commit === null) return [];
+        const text = hashDated(bundle.root, c.text, c.path, c.commit, stamp);
         return text === null ? [] : [{ path: c.path, before: c.before, text }];
       });
       merge(changes, hashed, "hash");

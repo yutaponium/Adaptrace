@@ -604,6 +604,8 @@ test("a merge that took one side's content dates it from that side", async () =>
     await r.write("req/a.md", DOC("", "feature"));
     r.git("add", "-A");
     r.git("commit", "-q", "--no-edit");
+    // log.follow would walk past the history simplification.
+    r.git("config", "log.follow", "true");
     const out = await cli(["migrate", r.bundle, "--write"]);
     expect(out.code).toBe(0);
     // Dated by the commit that wrote the content, as a clean merge of the

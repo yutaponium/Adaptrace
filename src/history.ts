@@ -15,6 +15,10 @@ export function git(root: string, args: string[]): string | null {
         // Signature lines would mix into log output (log.showSignature).
         "-c",
         "log.showSignature=false",
+        // log.follow would follow one path past the history simplification
+        // gitDate depends on.
+        "-c",
+        "log.follow=false",
         // Paths from the repository's root, which the callers expect, even
         // with diff.relative set.
         "-c",
@@ -119,10 +123,13 @@ export function contentDate(
 export function gitDate(
   root: string,
   path: string,
-): { at: Date; raw: string } | undefined {
-  const raw = git(root, ["log", "-1", "--format=%aI", "--", path])?.trim();
+): { at: Date; raw: string; commit: string } | undefined {
+  const [commit, raw] =
+    git(root, ["log", "-1", "--format=%H%x00%aI", "--", path])
+      ?.trim()
+      .split("\0") ?? [];
   const at = parseDate(raw);
-  return at && raw ? { at, raw } : undefined;
+  return at && raw && commit ? { at, raw, commit } : undefined;
 }
 
 // First commit date per file under the bundle root, in one git call: when
