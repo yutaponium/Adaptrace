@@ -7,6 +7,7 @@ import { latestRecords, staleGenerated, wellFormedRecord } from "./drift";
 import {
   comments,
   editFrontmatter,
+  type Frontmatter,
   parseDocument,
   safeEdit,
 } from "./frontmatter";
@@ -399,7 +400,9 @@ export function planWholeReview(
   // earliest record the document keeps (as the migration of dates never
   // puts created after the content's date), the new one included.
   const text =
-    fm.created === undefined ? withCreated(change.text) : change.text;
+    fm.created === undefined
+      ? withCreated(change.text, fm, stamp)
+      : change.text;
   return {
     path,
     before,
@@ -442,28 +445,32 @@ function frontmatterMoved(doc: Concept): boolean | null {
   return !newest.some((r) => r.kind === "hash" && r.hash.frontmatter === now);
 }
 
-// The text with created: the by and at of its earliest record (generated,
-// a verified entry, or modified), as written.
-function withCreated(text: string): string {
+// The text with created: the by and at of the earliest record, of those
+// the document had (generated, verified entries) and those written. The
+// legacy timestamp has no by to copy, so it is not taken. With no record
+// to read, the stamp of the review.
+function withCreated(text: string, had: Frontmatter, stamp: Stamp): string {
   const doc = parseDocument(text);
-  if (!doc.ok || doc.frontmatter === null) return text;
-  const fm = doc.frontmatter;
-  const records: unknown[] = [
-    fm.generated,
-    ...(Array.isArray(fm.verified) ? fm.verified : []),
-    fm.modified,
-  ];
+  const now = doc.ok && doc.frontmatter !== null ? doc.frontmatter : {};
+  const records: unknown[] = [had.generated, now.generated];
+  for (const fm of [had, now]) {
+    if (Array.isArray(fm.verified)) records.push(...fm.verified);
+  }
   let earliest: { by: string; at: string } | null = null;
   for (const r of records) {
     if (r === null || typeof r !== "object") continue;
     const { by, at } = r as Record<string, unknown>;
-    if (typeof by !== "string" || typeof at !== "string") continue;
+    if (typeof by !== "string" || by === "" || typeof at !== "string") continue;
     if (Number.isNaN(timeOf(at))) continue;
     if (earliest === null || timeOf(at) < timeOf(earliest.at)) {
       earliest = { by, at };
     }
   }
-  return earliest === null
-    ? text
-    : editFrontmatter(text, { created: earliest }, [], undefined, "modified");
+  return editFrontmatter(
+    text,
+    { created: earliest ?? { by: stamp.by, at: stamp.at } },
+    [],
+    undefined,
+    "modified",
+  );
 }
