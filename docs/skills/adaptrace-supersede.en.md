@@ -95,7 +95,7 @@ Rules shared by the Adaptrace skills.
 ## 0. Preparation
 
 1. Check how to run Adaptrace. If `adaptrace --version` does not work, ask the user (example: `bun ~/tools/adaptrace/src/cli.ts`). From here on, the command decided here is written as `adaptrace` ("Shared conventions").
-   - If any of `supersede`, `stamp`, `set`, `link` and `review` is not in the list of `adaptrace --help`, tell the user to update Adaptrace, and stop the work.
+   - If any of `supersede`, `stamp`, `set`, `link`, `review` and `migrate` is not in the list of `adaptrace --help`, tell the user to update Adaptrace, and stop the work.
 2. Check where the bundle is. The default is `.adaptrace/` at the root of the repository. If it is elsewhere, add `--bundle <directory>` to every command from here on.
 3. Run `adaptrace validate`, and note the errors and warnings that exist before the replacement.
 4. Get the current date and time with the time zone, once (example: with GNU date, `date --iso-8601=seconds`). Use it for `generated.at` of new documents and for `--at` of `adaptrace supersede`. The exceptions are `link` in step 4.4 and `review` in step 4.5: run them without `--at`, and they write the current date and time
