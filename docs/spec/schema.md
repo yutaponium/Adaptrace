@@ -323,7 +323,7 @@ generated: { by: human:alice, at: 2026-12-01T10:00:00+09:00, sha256: { frontmatt
     - 使える `generated` が残らないとき。記録のない文書も含みます
     - 記録の後に、タイトル、依存関係のキー、`sources` を手で変えたとき。`set` が `title` と `sources` の変更を `generated` で記録するのと同じです（ADR-078）。判定には、最新の記録か依頼のハッシュを使います。ハッシュがなく判定できないときは、`verified` に記録します。キーを変えたなら `--meaning-changed` を付けます
   - `review` と違い、記録の後に手で変えた内容やキーがあっても断りません。人が文書の全体を見直したためです（メンテナーの判断、2026-12-09）
-  - 断るのは次の文書です。規則に合い、内容の日時（`generated` か `timestamp`）があり、旧形式の `timestamp` がない文書（見直しは `review` で記録します）、`validate` のエラーがある文書（手で修正します）、後のバージョンが書いたハッシュがある文書（Adaptraceを更新します）、フロントマターを安全に書き換えられない文書（コメントや引用符のあるキーなど。手で修正します）です
+  - 断るのは次の文書です。規則に合い、内容の日時（`generated` か `timestamp`）があり、旧形式の `timestamp` がない文書（見直しは `review` で記録します）、`validate` のエラーがある文書（手で修正します）、後のバージョンが書いたハッシュがある文書（Adaptraceを更新します）、gitの中の移行前のバンドルで `at` のない `generated` がある文書（バンドル全体の `migrate` が日時を書きます）、フロントマターを安全に書き換えられない文書（コメントや引用符のあるキーなど。手で修正します）です
   - 記録の後に変わった依存先があれば、`--ack` で確認を求めます。`generated` に記録するときも同じです（下の「`verified` を書く前の確認」）
   - `--meaning-changed` を付けたのに、内容が `generated` か最新の記録のハッシュと同じ文書も断ります
 - `adaptrace.yml` の `format` がこのバージョンより新しいときと、`adaptrace.yml` を読めないときは、使い方の誤り（終了コード2）にします
@@ -331,7 +331,7 @@ generated: { by: human:alice, at: 2026-12-01T10:00:00+09:00, sha256: { frontmatt
 - 上の階層に印があるとき、指定したディレクトリはバンドルの中のディレクトリなので、使い方の誤り（終了コード2）にします。下の階層に印があるときも、別のバンドルを含むディレクトリなので、使い方の誤りにします。指定したディレクトリに印があっても同じです。`--write` の有無にかかわらず、位置引数でも `--bundle` でも同じです。そのディレクトリに `adaptrace.yml` を作らないためです
 - 上の階層は、gitのリポジトリの中ではリポジトリのルートまで、gitの外ではファイルシステムのルートまで確認します。パスはシンボリックリンクを解決してから比べます。どちらの印もない古いバンドルの中のディレクトリを指定した場合は、検出できません
 - 既定では差分を示すだけです。`--write` を付けると、文書と `adaptrace.yml` を書き込みます。`--by` は `modified` の `by` で、既定は `adaptrace/<バージョン>` です。文書を指定するときは必須です
-- `--format json` は、`documents`（文書ごとの `path`、行った処理の `steps`、`written`）、`config`、`notes`（処理しなかった文書と理由）、`remaining` を返します。`remaining` は規則に合わない文書の一覧で、`path`、`reason`、`mechanical`、`remedy` を持ちます。`remedy` は対処の種類です（ADR-084）。`kind` は `migrate`、`reviewed`、`hand`、`update` のどれかで、`hand` では手で修正する内容を `fix` に書きます。処理が残した文書では、`note` の理由に合う対処を書きます。処理が残した文書には、その理由を `note` に書きます
+- `--format json` は、`documents`（文書ごとの `path`、行った処理の `steps`、`written`）、`config`、`notes`（処理しなかった文書と理由）、`remaining` を返します。`remaining` は規則に合わない文書の一覧で、`path`、`reason`、`mechanical`、`remedy` を持ちます。`remedy` は対処の種類です（ADR-084）。`kind` は `migrate`、`reviewed`、`hand`、`update` のどれかで、`hand` では手で修正する内容を `fix` に書きます。`migrate` の `whole` が `true` のときは、バンドル全体の `migrate` を実行します。処理が残した文書では、`note` の理由に合う対処を書きます。処理が残した文書には、その理由を `note` に書きます
 
 #### 日時の書き方
 
@@ -386,6 +386,7 @@ bring it to the rules with adaptrace migrate (adaptrace migrate <document> --by 
 ```
 
   - そのほかの記録と依頼の問題：見直してから `migrate <文書> --reviewed --by <actor>` で記録するよう示します。ハッシュのない依頼、旧形式の `timestamp`、`by` か `at` のない記録、読めない依頼、リストでない `review_requested`、正しくない `sha256` です。`migrate --reviewed` が記録を作り直します
+  - 移行前のバンドルで、`at` のない `generated`：バンドル全体の `migrate` を示します。gitの日時を `at` に書くためです。`migrate --reviewed` で記録すると、今の日時になります
   - `validate` のエラー、読めないフロントマター、作る文書に渡した記録：手で修正するよう示します
   - 後のバージョンが書いた方式のハッシュ：Adaptraceの更新を示します
 

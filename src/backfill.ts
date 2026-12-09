@@ -7,8 +7,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, posix, resolve } from "node:path";
 import { type Bundle, type Concept, SKIPPED_DIRS } from "./bundle";
-import { readConfig } from "./config";
-import { type Remedy, reviewedAdvice } from "./conformance";
+import { type Remedy, reviewedAdvice, unmigrated } from "./conformance";
 import { latestRecords, unhashedRequest, wellFormedRecord } from "./drift";
 import { comments, DELIMITER, parseDocument, safeEdit } from "./frontmatter";
 import { recordHash, textHashedStamp } from "./hash";
@@ -480,7 +479,7 @@ export function planBackfill(
           // Outside git, a bundle not migrated has no other way to record
           // it: stamp needs adaptrace.yml, and migrate on the whole bundle
           // refuses a document git does not date.
-          unread || (!inGit && readConfig(bundle.root).state === "missing")
+          unread || (!inGit && unmigrated(bundle.root))
             ? {
                 path: c.path,
                 reason: `it has no record with a time to add the hash to: ${reviewedAdvice}`,

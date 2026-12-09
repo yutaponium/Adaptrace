@@ -1243,11 +1243,11 @@ test("outside git, a directory deep inside a bundle is refused", async () => {
   }
 });
 
-test("migrate --reviewed records a generated without its at anew", async () => {
+test("migrate --reviewed leaves a generated without its at to the whole bundle's migrate in git, which dates it", async () => {
   const r = await repo();
   try {
     await r.write("req/a.md", DOC("generated: { by: human:a }\n"));
-    r.commit();
+    r.commit("2025-01-02T03:04:05Z");
     const out = await cli([
       "migrate",
       "req/a.md",
@@ -1257,8 +1257,22 @@ test("migrate --reviewed records a generated without its at anew", async () => {
       "--by",
       "human:x",
     ]);
-    expect(out.code).toBe(0);
-    expect(out.out).toContain("generated: { by: human:x");
+    expect(out.code).toBe(2);
+    expect(out.out).toContain("adaptrace migrate on the whole bundle");
+    const named = await cli([
+      "migrate",
+      "req/a.md",
+      "--bundle",
+      r.bundle,
+      "--by",
+      "human:x",
+    ]);
+    expect(named.out).toContain("adaptrace migrate on the whole bundle");
+    expect(named.out).not.toContain("adaptrace migrate <document> --by");
+    expect((await cli(["migrate", r.bundle, "--write"])).code).toBe(0);
+    expect(await r.read("req/a.md")).toContain(
+      "generated: { by: human:a, at: 2025-01-02T03:04:05Z",
+    );
   } finally {
     await rm(r.dir, { recursive: true, force: true });
   }

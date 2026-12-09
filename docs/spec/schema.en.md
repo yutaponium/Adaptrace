@@ -318,7 +318,7 @@ Brings a bundle to the data format of this version ([ADR-082](../../.adaptrace/d
     - Where no usable `generated` is left, including a document never recorded
     - Where the title, a dependency key or `sources` was changed by hand after the record, as `set` records a change of `title` and `sources` in `generated` (ADR-078). The hash of the newest record or request tells it. Where there is none, it records in `verified`: give `--meaning-changed` when such a key was changed
   - Unlike `review`, it does not refuse content or keys changed by hand after the record, since the person reviewed the whole document (the maintainer's decision, 2026-12-09)
-  - It refuses a document that follows the rules, has a content date (`generated` or `timestamp`) and no legacy `timestamp` (its review is recorded with `review`), one with `validate` errors (fixed by hand), one with a hash a later version wrote (update Adaptrace), and one whose frontmatter cannot be rewritten safely (a comment or a quoted key, for example; fixed by hand)
+  - It refuses a document that follows the rules, has a content date (`generated` or `timestamp`) and no legacy `timestamp` (its review is recorded with `review`), one with `validate` errors (fixed by hand), one with a hash a later version wrote (update Adaptrace), one with a `generated` without `at` in a bundle in git not migrated yet (migrate on the whole bundle dates it), and one whose frontmatter cannot be rewritten safely (a comment or a quoted key, for example; fixed by hand)
   - Where a dependency changed after the record, it asks for `--ack`, also when it records in `generated` ("Checks before writing `verified`" below)
   - With `--meaning-changed`, a document whose content matches the hash of its `generated` or of its latest record is refused too
 - When `format` in `adaptrace.yml` is newer than this version, or `adaptrace.yml` cannot be read, it is a usage error (exit code 2)
@@ -326,7 +326,7 @@ Brings a bundle to the data format of this version ([ADR-082](../../.adaptrace/d
 - When a directory above has a mark, the directory given is inside a bundle: a usage error (exit code 2). When a directory below has a mark, the directory given holds another bundle: a usage error too, whether the directory given has a mark or not. This holds with or without `--write`, and for a positional and for `--bundle`. This keeps `adaptrace.yml` out of it
 - Above, the walk stops at the top of the git repository; outside git, up to the filesystem root. Paths are compared after resolving symbolic links. A directory inside an older bundle with neither mark is not told
 - By default it only shows the diff. With `--write`, it writes the documents and `adaptrace.yml`. `--by` is the `by` of `modified`, `adaptrace/<version>` by default. It is required with documents
-- `--format json` returns `documents` (per document: `path`, the steps done in `steps`, and `written`), `config`, `notes` (documents left as they are, with the reason) and `remaining` (documents that do not follow the rules: `path`, `reason`, `mechanical` and `remedy`, the remedy of ADR-084 whose `kind` is `migrate`, `reviewed`, `hand` or `update`, with the fix by hand in `fix` for `hand`; for one a step left, the remedy that step tells, and for one a step left, why in `note`)
+- `--format json` returns `documents` (per document: `path`, the steps done in `steps`, and `written`), `config`, `notes` (documents left as they are, with the reason) and `remaining` (documents that do not follow the rules: `path`, `reason`, `mechanical` and `remedy`, the remedy of ADR-084 whose `kind` is `migrate`, `reviewed`, `hand` or `update`, with the fix by hand in `fix` for `hand`, and `whole: true` on `migrate` for migrate on the whole bundle; for one a step left, the remedy that step tells, and for one a step left, why in `note`)
 
 #### Writing dates
 
@@ -381,6 +381,7 @@ bring it to the rules with adaptrace migrate (adaptrace migrate <document> --by 
 ```
 
   - Any other problem of the records and requests: review the document, then record it with `migrate <document> --reviewed --by <actor>`. That is a review request without a hash, the legacy `timestamp`, a record without `by` or `at`, a request that cannot be read, a `review_requested` that is not a list, or a `sha256` that is not valid. `migrate --reviewed` makes the records anew
+  - A `generated` without `at`, in a bundle not migrated yet: migrate on the whole bundle, which writes the date from git in `at`. A record by `migrate --reviewed` would take today's date
   - `validate` errors, a frontmatter that cannot be read, and the records given for a document to create: it says to fix them by hand
   - A hash of a method a later version wrote: update Adaptrace
 

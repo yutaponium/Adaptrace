@@ -19,6 +19,7 @@ import {
   readConfig,
 } from "./config";
 import {
+  adviceOf,
   type FormIssue,
   formIssues,
   reviewedAdvice,
@@ -274,6 +275,14 @@ function gitReady(bundle: Bundle): { inGit: boolean } | { error: string } {
   return { inGit: true };
 }
 
+// Whether the bundle at `root` is in a git repository, even one git
+// cannot read.
+function repositoryAt(root: string): boolean {
+  return (
+    git(root, ["rev-parse", "--git-dir"]) !== null || insideRepository(root)
+  );
+}
+
 export function planMigrate(
   bundle: Bundle,
   read: (path: string) => string,
@@ -332,6 +341,18 @@ export function planMigrate(
       // validate's errors are fixed by hand first, and a later version's
       // hash is read by that version: nothing else stops the review from
       // making the records anew (ADR-084).
+      // A generated without at, before the bundle is migrated: in git, the
+      // whole bundle's migrate takes its date from the commits, which a
+      // review with today's date would lose. Outside git nothing does.
+      if (
+        issue?.remedy.kind === "migrate" &&
+        issue.remedy.whole === true &&
+        repositoryAt(bundle.root)
+      ) {
+        return {
+          error: `${path}: ${issue.reason}: ${adviceOf(issue)}, before you record a review of it`,
+        };
+      }
       if (issue?.reason === VALIDATE_ERRORS) {
         return {
           error: `${path}: ${issue.reason}; fix them by hand first, then run migrate again`,
@@ -424,9 +445,7 @@ export function planMigrate(
     }
     // A named document whose generated has no at is dated by the whole
     // bundle's migrate, from git: not by a stamp with today's date.
-    const inRepository =
-      git(bundle.root, ["rev-parse", "--git-dir"]) !== null ||
-      insideRepository(bundle.root);
+    const inRepository = repositoryAt(bundle.root);
     const undatedNamed = new Set(
       (named ?? []).filter((p) => undated(parsedFrontmatter(readNow(p)))),
     );
@@ -466,9 +485,8 @@ export function planMigrate(
                     }
                   : {
                       path: s.path,
-                      reason:
-                        "its generated has no at: run adaptrace migrate on the whole bundle first, which takes it from git",
-                      remedy: { kind: "migrate" },
+                      reason: "its generated has no at",
+                      remedy: { kind: "migrate", whole: true },
                     }
                 : s,
           ),

@@ -31,7 +31,9 @@ export interface FormIssue {
 export type Remedy =
   // A latest record without a hash: migrate adds it (from git, or on the
   // word of --by for a content checked to be as recorded).
-  | { kind: "migrate" }
+  // whole: migrate on the whole bundle, before it is migrated (the date of
+  // a generated without at, from git).
+  | { kind: "migrate"; whole?: boolean }
   // Every other record or request the rules do not read (no hash, no by,
   // no readable at, a sha256 that is not valid, the legacy timestamp, a
   // review_requested that is not a list): the person reviews the whole
@@ -44,7 +46,9 @@ export type Remedy =
   | { kind: "update" };
 
 // The form issue of one document, or null, apart from validate's errors.
-function recordIssue(concept: Concept): FormIssue | null {
+// `unmigrated`: the bundle is not migrated yet, so migrate on the whole
+// bundle still takes dates from git.
+function recordIssue(concept: Concept, unmigrated = false): FormIssue | null {
   const fm = concept.frontmatter;
   const path = concept.path;
   // A later version's hash first, anywhere: nothing here may record over
@@ -75,6 +79,27 @@ function recordIssue(concept: Concept): FormIssue | null {
     ["verified", Array.isArray(v) ? v : v === undefined ? [] : [v]],
   ] as const) {
     if (entries.some((e) => !wellFormedRecord(e))) {
+      // A generated with its by and no at, before the bundle is migrated:
+      // migrate on the whole bundle dates it from git, which a review
+      // with today's date would lose.
+      const g = fm.generated as Record<string, unknown> | null | undefined;
+      if (
+        key === "generated" &&
+        unmigrated &&
+        g !== null &&
+        typeof g === "object" &&
+        !Array.isArray(g) &&
+        typeof g.by === "string" &&
+        g.by.trim() !== "" &&
+        g.at === undefined
+      ) {
+        return {
+          path,
+          reason: "its generated has no at",
+          mechanical: false,
+          remedy: { kind: "migrate", whole: true },
+        };
+      }
       return {
         path,
         reason: `its ${key} has no by, or no at with a time and a UTC offset`,
@@ -177,6 +202,7 @@ export function formIssues(
         ),
   );
   const issues: FormIssue[] = [];
+  const notMigrated = unmigrated(bundle.root);
   // A file whose frontmatter cannot be read is no concept: validate
   // reports it, and it is fixed by hand first.
   for (const e of bundle.invalid) {
@@ -201,7 +227,7 @@ export function formIssues(
       });
       continue;
     }
-    const issue = recordIssue(concept);
+    const issue = recordIssue(concept, notMigrated);
     if (issue !== null) issues.push(issue);
   }
   return issues;
@@ -284,6 +310,16 @@ export function recordsCheck(
   return issues.map((i) => `${i.path}: ${i.reason}: ${adviceOf(i)}`).join("; ");
 }
 
+// Whether the bundle at `root` is not migrated yet: no adaptrace.yml, or
+// an older format. migrate on the whole bundle dates it from git then.
+export function unmigrated(root: string): boolean {
+  const config = readConfig(root);
+  return (
+    config.state === "missing" ||
+    (config.state === "ok" && config.format < FORMAT)
+  );
+}
+
 // Why no document of the bundle may be written, from its adaptrace.yml,
 // with what to do; or null. For the entry check, and for what tells a
 // command to run (assess, validate), so none points to one that refuses.
@@ -308,6 +344,9 @@ export function configIssue(bundle: Bundle): string | null {
 export const reviewedAdvice =
   "review it, then run adaptrace migrate <document> --reviewed --by <you> (--meaning-changed when the meaning changed)";
 
+export const wholeMigrateAdvice =
+  "run adaptrace migrate on the whole bundle, which takes the date of its generated from git (outside git, it lists what to do)";
+
 export const migrateAdvice =
   "bring it to the rules with adaptrace migrate (adaptrace migrate <document> --by <you> for a content you checked is as recorded, --reviewed for one you reviewed)";
 
@@ -316,7 +355,7 @@ export function adviceOf(issue: { remedy: Remedy }): string {
   const { remedy } = issue;
   switch (remedy.kind) {
     case "migrate":
-      return migrateAdvice;
+      return remedy.whole === true ? wholeMigrateAdvice : migrateAdvice;
     case "reviewed":
       return reviewedAdvice;
     case "hand":
@@ -328,7 +367,10 @@ export function adviceOf(issue: { remedy: Remedy }): string {
 
 // The advice for `concept`, or null when it follows the rules (apart from
 // validate's errors): for validate's messages.
-export function formAdviceOf(concept: Concept): string | null {
-  const issue = recordIssue(concept);
+export function formAdviceOf(
+  concept: Concept,
+  unmigrated = false,
+): string | null {
+  const issue = recordIssue(concept, unmigrated);
   return issue === null ? null : adviceOf(issue);
 }

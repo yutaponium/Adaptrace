@@ -6,8 +6,12 @@
 
 import { posix } from "node:path";
 import { type Bundle, type Concept, findLine } from "./bundle";
-import { FORMAT, readConfig } from "./config";
-import { configIssue, formAdviceOf, migrateAdvice } from "./conformance";
+import {
+  configIssue,
+  formAdviceOf,
+  migrateAdvice,
+  unmigrated,
+} from "./conformance";
 import type { Frontmatter } from "./frontmatter";
 import {
   type ContentHash,
@@ -36,9 +40,10 @@ export function missingDateIssues(bundle: Bundle): Issue[] {
   const stampAdvice = () => configOf() ?? "record it with 'adaptrace stamp'";
   // migrate dates a bundle only before it is migrated: not one with a
   // newer format, nor an adaptrace.yml it cannot read.
-  const unmigrated = () => {
-    const c = readConfig(bundle.root);
-    return c.state === "missing" || (c.state === "ok" && c.format < FORMAT);
+  let before: boolean | undefined;
+  const notMigrated = () => {
+    before ??= unmigrated(bundle.root);
+    return before;
   };
   return (
     [...bundle.concepts.values()]
@@ -52,7 +57,7 @@ export function missingDateIssues(bundle: Bundle): Issue[] {
         line: 1,
         // A record that does not follow the rules is fixed as the entry
         // check tells it (ADR-084); one never recorded is recorded by stamp.
-        message: `no readable 'generated.at' with the date of the content, so it cannot be compared (${formAdviceOf(c) ?? stampAdvice()}${unmigrated() ? "; a bundle dated by git before v3.0.0 is dated with 'adaptrace migrate'" : ""})`,
+        message: `no readable 'generated.at' with the date of the content, so it cannot be compared (${formAdviceOf(c, notMigrated()) ?? stampAdvice()}${notMigrated() ? "; a bundle dated by git before v3.0.0 is dated with 'adaptrace migrate'" : ""})`,
       }))
   );
 }
