@@ -334,7 +334,7 @@ test("new shows its preview in a bundle without adaptrace.yml, and refuses to wr
   }
 });
 
-test("supersede compares every request of the latest time, not only the first", async () => {
+test("supersede compares the last request of the latest time, not the first", async () => {
   const dir = await copy("tests/fixtures/supersede");
   try {
     const sender = join(dir, "tasks/sender.md");
