@@ -180,7 +180,9 @@ export function formIssueOf(
 ): FormIssue | undefined {
   let map = issueMaps.get(bundle);
   if (map === undefined) {
-    map = new Map(formIssues(bundle).map((i) => [i.path, i]));
+    map = new Map(
+      formIssues(bundle, undefined, { errors: false }).map((i) => [i.path, i]),
+    );
     issueMaps.set(bundle, map);
   }
   return map.get(path);
@@ -189,15 +191,12 @@ export function formIssueOf(
 // The check every command that writes runs first (ADR-082): the bundle
 // declares a data format this version reads, and the documents it writes
 // follow its rules. `proposed` holds the text of documents not written yet
-// (new ones), whose records are checked as they would be. With `errors`
-// false, validate's errors are left to the command, which refuses a
-// change that leaves them (link, which removes a dependency in error). Only adaptrace migrate goes
+// (new ones), whose records are checked as they would be. Only adaptrace migrate goes
 // without it. null when the command may go on, or why it may not.
 export function entryCheck(
   bundle: Bundle,
   paths: readonly string[],
   proposed: readonly { path: string; text: string }[] = [],
-  options: { errors?: boolean } = {},
 ): string | null {
   const config = readConfig(bundle.root);
   if (config.state === "missing") {
@@ -210,7 +209,9 @@ export function entryCheck(
   if (config.format < FORMAT) {
     return `${CONFIG_FILE} has format ${config.format}, older than ${FORMAT} of this version: run adaptrace migrate`;
   }
-  const issues = formIssues(bundle, paths, options);
+  // The records only: validate's errors are each command's to judge, as
+  // before ADR-082 (a command that fixes one, or that adds one).
+  const issues = formIssues(bundle, paths, { errors: false });
   // A new document's records only: validate's errors in it are the
   // command's to show, with its diff, as a change that would add errors.
   if (proposed.length > 0) {

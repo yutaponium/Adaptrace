@@ -191,6 +191,12 @@ export function planStamp(
   if (options.errors !== false) {
     const refused = entryCheck(bundle, paths);
     if (refused !== null) return { error: refused };
+    const broken = withErrors(bundle, paths);
+    if (broken.length > 0) {
+      return {
+        error: `validate reports errors in ${broken.join(", ")}; fix them first`,
+      };
+    }
   }
   const changes: StampChange[] = [];
   for (const path of [...new Set(paths)]) {

@@ -262,10 +262,11 @@ test("propose_supersede proposes what supersede writes", async () => {
     "json",
   ]);
   const summary = (changes: Record<string, unknown>[]) =>
-    changes.map(({ diff: _, written: __, stamped, ...rest }) => ({
+    changes.map(({ diff: _, written: __, stamped, requested, ...rest }) => ({
       ...rest,
       // The time written: the two runs may differ by a second.
       stamped: stamped !== null,
+      requested: requested !== null,
     }));
   expect(summary(r.value.changes as Record<string, unknown>[])).toEqual(
     summary(cliJson.changes),

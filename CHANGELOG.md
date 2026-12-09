@@ -27,7 +27,7 @@
 
 ### Changed
 
-- 書き込むコマンドの共通の検査（互換性のない変更）：文書を書き込むコマンドは、最初にバンドルの `adaptrace.yml` を読み、規則に合うかを検査するようにした（ADR-082）。`adaptrace.yml` がないか、読めないか、`format` がこのバージョンと違うバンドルには書き込まない。書き込む文書が規則に合わなければ、理由と `adaptrace migrate` の案内を示して断る。対象は `stamp`、`set`、`link`、`settle`、`review`、`supersede`、`new`、`extract --write`、`meeting --write`、`sync --write` と、MCPの `propose_*` のツールである。`new`、`extract`、`meeting`、`propose_document` は、作る文書の内容を検査する。`supersede` は、新しい文書、古い文書、付け替える文書を検査する。`sync` は、規則に合わないタスクだけを除き、ほかのタスクは変換する。`assess` は断らず、規則に合わない文書に更新案を出さない（`withheld`）。`init` と `migrate` は対象外である。検査で断るので、文書の来歴で処理を分ける分岐は削除した。ハッシュのない依頼や記録を扱う分岐と、その案内である
+- 書き込むコマンドの共通の検査（互換性のない変更）：文書を書き込むコマンドは、最初にバンドルの `adaptrace.yml` を読み、規則に合うかを検査するようにした（ADR-082）。`adaptrace.yml` がないか、読めないか、`format` がこのバージョンと違うバンドルには書き込まない。書き込む文書が規則に合わなければ、理由と `adaptrace migrate` の案内を示して断る。対象は `stamp`、`set`、`link`、`settle`、`review`、`supersede`、`new`、`extract --write`、`meeting --write`、`sync --write` と、MCPの `propose_*` のツールである。`new`、`extract`、`meeting`、`propose_document` は、作る文書の内容を検査する。`supersede` は、新しい文書、古い文書、付け替える文書を検査する。`sync` は、規則に合わないタスクだけを除き、ほかのタスクは変換する。`assess` は断らず、規則に合わない文書に更新案を出さない（`withheld`）。`init` と `migrate` は対象外である。検査するのは記録と見直しの依頼の形式で、`validate` のエラーは、これまでどおり各コマンドが判定する。検査で断るので、文書の来歴で処理を分ける分岐は削除した。ハッシュのない依頼や記録を扱う分岐と、その案内である
 - skill `adaptrace-adopt` の手順の不足を補った
   - 取り込みの後の確認を `validate --strict` にした。型ごとの推奨キーを差分に含める
   - Decisionにも、元の文書に判断の状態があれば `state` を書く。要件を実現する判断は、`satisfies` に加えて、根拠として同じ要件を `derived_from` でも指す

@@ -16,7 +16,7 @@ import {
 import { contentHash, recordHash, textHashedStamp } from "./hash";
 import { resolveLocal } from "./resource";
 import { DEPENDENCY_KEYS } from "./schema";
-import { hiddenError, recordStamp } from "./stamp";
+import { hiddenError, recordStamp, withErrors } from "./stamp";
 import {
   bodyText,
   contentChanged,
@@ -41,7 +41,8 @@ const RECORD_KEYS: Record<string, string> = {
   generated: "use adaptrace stamp",
   verified: "use adaptrace stamp --verified or adaptrace review",
   modified: "it is written with every change",
-  timestamp: "use adaptrace stamp, which replaces it with generated",
+  timestamp:
+    "write generated: { by, at } by hand in its place (the legacy timestamp is no record of this version)",
   review_requested: "use adaptrace settle or adaptrace review",
   resource_sha256:
     "the hash of the file at its last review; use adaptrace review --files",
@@ -84,10 +85,7 @@ export function planSet(
   }
   // The entry check (ADR-082): a document that follows the rules has a
   // hash in every record, so a change made without one can be told.
-  // validate's errors are checked after the change (the CLI and MCP do
-  // not write one that leaves errors): set fixes a key in error, such as
-  // a missing type, which a hand edit must not (ADR-078).
-  const refused = entryCheck(bundle, [path], [], { errors: false });
+  const refused = entryCheck(bundle, [path]);
   if (refused !== null) return { error: refused };
   const both = unset.find((k) => Object.hasOwn(set, k));
   if (both !== undefined) {
@@ -317,9 +315,10 @@ export function planSet(
   // part of this change.
   if (changed) {
     // A new generated over validate's errors would record them as part of
-    // the content: they are fixed first (as before ADR-082).
-    const refused = entryCheck(bundle, [path]);
-    if (refused !== null) return { error: refused };
+    // the content: they are fixed first.
+    if (withErrors(bundle, [path]).length > 0) {
+      return { error: `validate reports errors in ${path}; fix them first` };
+    }
     // After the entry check, only a document never recorded has no hash
     // to tell a change made without a record by.
     const sides = concept === undefined ? null : hashDrift(concept);

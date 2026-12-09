@@ -390,11 +390,7 @@ export function planSupersede(
       bundle.concepts.get(oldPath)?.frontmatter.status === "deprecated"
         ? []
         : [oldPath];
-    // validate's errors already there are left, as before: only a change
-    // that adds errors is refused, after the change.
-    const refused = entryCheck(bundle, [newPath, ...old, ...relinked], [], {
-      errors: false,
-    });
+    const refused = entryCheck(bundle, [newPath, ...old, ...relinked]);
     if (refused !== null) return { error: refused };
   }
   const changes: SupersedeChange[] = [];

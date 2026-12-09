@@ -353,11 +353,11 @@ Every command that writes first runs the entry check ([ADR-082](../../.adaptrace
   - `adaptrace.yml` cannot be read. It asks to fix it by hand
   - Its `format` is newer than this version's. It asks to update Adaptrace
   - Its `format` is older than this version's. It points to `adaptrace migrate`
-- Then, it checks whether the documents it writes follow the rules. The rules are those behind the reasons `migrate` lists after a migration ("Migrating a bundle" above). A document whose only issue is a dependency on a document that does not exist follows them: `link` removes it
+- Then, it checks whether the records and review requests of the documents it writes follow the rules. The rules are those behind the reasons `migrate` lists after a migration that are about records and requests ("Migrating a bundle" above): the hash, `by` and `at`, the legacy `timestamp`, and the shape of `review_requested`. A frontmatter that cannot be read is refused too
   - A document with no record follows the rules. It is recorded with `stamp`
   - A document whose content changed after its record, and one with review requests, follow the rules too. Each command decides how to deal with that state
 - The documents checked are those the command writes
-  - `link`, `set` and `supersede` check `validate`'s errors after the change and refuse a change that adds errors, so that an error can be cleared: `link` removes a dependency in a cycle, and `set` writes a missing `type` ("Changing dependencies" below). `set` still refuses a document with errors for a change that writes `generated` (`title` or `sources`)
+  - `validate`'s errors (a cycle, for example) are not part of this check. As in v2.x, each command decides about them: `stamp`, and `set` when it writes `generated` (a change of `title` or `sources`), refuse a document with errors; the other commands refuse a change that adds errors, so that a change that clears one, such as `link` removing a dependency in a cycle, can be made
   - When the only reason is a hash of a method a later version wrote, it advises updating Adaptrace instead of `migrate`
   - `supersede` checks the new document, the old one, and every document it relinks (not `status: deprecated`)
   - `new`, `extract --write`, `meeting --write` and the MCP `propose_document` check the content to be written, records given with `--set` included
