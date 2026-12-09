@@ -1382,3 +1382,17 @@ test("a document git ignores is found by its name as it is, quotes and all", asy
     await rm(r.dir, { recursive: true, force: true });
   }
 });
+
+test("a rename not committed is named by its new path once", async () => {
+  const r = await repo();
+  try {
+    await r.write("req/a.md", DOC(GENERATED));
+    r.commit();
+    r.git("mv", ".adaptrace/req/a.md", ".adaptrace/req/b.md");
+    const out = await cli(["migrate", r.bundle]);
+    expect(out.code).toBe(2);
+    expect(out.out).toContain("(.adaptrace/req/b.md)");
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});

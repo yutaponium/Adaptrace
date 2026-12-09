@@ -237,11 +237,16 @@ function gitReady(bundle: Bundle): { inGit: boolean } | { error: string } {
     return { error: "git status failed in the bundle; run it to see why" };
   }
   if (status.trim() !== "") {
-    // -z: paths as they are, not quoted.
-    const files = status
-      .split("\0")
-      .filter((l) => l.length > 3)
-      .map((l) => l.slice(3));
+    // -z: paths as they are, not quoted. A rename or copy gives its
+    // source as the next entry, without a status.
+    const entries = status.split("\0");
+    const files: string[] = [];
+    for (let n = 0; n < entries.length; n++) {
+      const e = entries[n] ?? "";
+      if (e.length <= 3) continue;
+      files.push(e.slice(3));
+      if (/^[RC]/.test(e)) n++;
+    }
     return {
       error: `the bundle has changes not committed (${files.slice(0, 5).join(", ")}${files.length > 5 ? ", ..." : ""}): commit or stash them, then run adaptrace migrate, so the migration is a change of its own`,
     };
