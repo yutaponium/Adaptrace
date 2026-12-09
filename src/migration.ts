@@ -151,11 +151,6 @@ function hashDated(
     : withModified(edited, stamp);
 }
 
-// The entries whose sha256 a version before ADR-086 compared the content
-// with: of the latest records and the review requests, those with the
-// newest at. Of requests with that at, the last in the list (requests are
-// appended). Empty when an at cannot be read, as nothing tells which entry
-// is the newest then.
 // content_sha256 taken from the sha256 that versions before ADR-086 wrote
 // in records and review requests (ADR-086): written only where the content
 // is the one the newest of them holds, so a change made without a record
@@ -421,8 +416,12 @@ export function planMigrate(
     const based = planBaselines(current(), readNow, stamp);
     merge(changes, based, "baseline");
     const done = new Set(based.map((c) => c.path));
+    // Only the hash steps' notes: one on a missing content date stands.
     for (let n = notes.length - 1; n >= 0; n--) {
-      if (done.has(notes[n]?.path ?? "")) notes.splice(n, 1);
+      const note = notes[n];
+      if (note !== undefined && done.has(note.path)) {
+        if (note.reason !== NO_CONTENT_DATE) notes.splice(n, 1);
+      }
     }
   }
   // A migrated bundle is only listed: git is not asked after the first

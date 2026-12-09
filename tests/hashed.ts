@@ -18,6 +18,14 @@ import {
 import { latestRecords } from "../src/drift";
 import { parseDocument } from "../src/frontmatter";
 import { baselineHash, withBaseline } from "../src/hash";
+
+// withBaseline, for a text the test knows it can take.
+export function baselined(text: string, path: string): string {
+  const out = withBaseline(text, path);
+  if (out === null) throw new Error(`cannot write content_sha256 in ${path}`);
+  return out;
+}
+
 import { findConcept } from "../src/impact";
 import { stampToJson } from "../src/output";
 import { proposeFiles } from "../src/propose";
@@ -44,7 +52,7 @@ export async function hashRecords(
     if (latest.length === 0 && fm.review_requested === undefined) continue;
     if (latest.some((e) => typeof e !== "object")) continue;
     if (!again && baselineHash(fm).kind !== "none") continue;
-    writeFileSync(file, withBaseline(before, c.path));
+    writeFileSync(file, baselined(before, c.path));
   }
 }
 

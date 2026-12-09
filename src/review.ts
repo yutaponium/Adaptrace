@@ -17,7 +17,13 @@ import {
   safeEdit,
 } from "./frontmatter";
 import { buildGraph, dependencyTarget } from "./graph";
-import { baselineHash, conceptHash, recordHash, sameHash } from "./hash";
+import {
+  baselineHash,
+  type ContentHash,
+  conceptHash,
+  recordHash,
+  sameHash,
+} from "./hash";
 import { reviewRequests } from "./history";
 import {
   ackedDocuments,
@@ -416,16 +422,27 @@ function frontmatterMoved(doc: Concept): boolean | null {
   const base = baselineHash(fm);
   if (base.kind === "hash") return base.hash.frontmatter !== now;
   if (base.kind !== "none") return null;
-  const legacy = newestEntries(fm)
-    .map(recordHash)
-    .flatMap((r) => (r.kind === "hash" ? [r.hash.frontmatter] : []));
+  const legacy = legacyHashes(doc).map((h) => h.frontmatter);
   return legacy.length === 0 ? null : !legacy.includes(now);
 }
 
+// The sha256 that versions before ADR-086 wrote in the newest entries, for
+// migrate --reviewed on a document without content_sha256. A request whose
+// at cannot be read is passed over: these judgements err toward a change.
+function legacyHashes(doc: Concept): ContentHash[] {
+  return newestEntries(doc.frontmatter, { skipUnreadable: true })
+    .map(recordHash)
+    .flatMap((r) => (r.kind === "hash" ? [r.hash] : []));
+}
+
 // Whether the content is the one Adaptrace last wrote or recorded.
+// Without content_sha256, as frontmatterMoved: the newest entries' sha256.
 function unchangedSinceBaseline(doc: Concept): boolean {
   const base = baselineHash(doc.frontmatter);
-  return base.kind === "hash" && sameHash(base.hash, conceptHash(doc));
+  const now = conceptHash(doc);
+  if (base.kind === "hash") return sameHash(base.hash, now);
+  if (base.kind !== "none") return false;
+  return legacyHashes(doc).some((h) => sameHash(h, now));
 }
 
 // The text with created: the by and at of the earliest record, of those

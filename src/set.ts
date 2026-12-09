@@ -13,7 +13,12 @@ import {
   frontmatterLines,
   parseDocument,
 } from "./frontmatter";
-import { baselineHash, contentHash, withBaseline } from "./hash";
+import {
+  baselineHash,
+  contentHash,
+  UNSAFE_BASELINE,
+  withBaseline,
+} from "./hash";
 import { resolveLocal } from "./resource";
 import { DEPENDENCY_KEYS } from "./schema";
 import { hiddenError, recordStamp, withErrors } from "./stamp";
@@ -350,6 +355,7 @@ export function planSet(
   const final = changed
     ? withBaseline(withModified(text, timed), path)
     : withModified(text, timed);
+  if (final === null) return { error: `${path}: ${UNSAFE_BASELINE}` };
   const unsafe = unsafeResult(before, final, set, unset, changed);
   if (unsafe !== null) return { error: `${path}: ${unsafe}` };
   return {

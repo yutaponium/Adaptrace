@@ -5,8 +5,14 @@
 // (new, written by hand) follows them too: stamp records it.
 import { type Bundle, type Concept, withFiles } from "./bundle";
 import { CONFIG_FILE, FORMAT, readConfig } from "./config";
-import { backfillable, latestRecords, wellFormedRecord } from "./drift";
-import { BASELINE_KEY, baselineHash } from "./hash";
+import {
+  backfillable,
+  hasRequests,
+  latestRecords,
+  newestEntries,
+  wellFormedRecord,
+} from "./drift";
+import { BASELINE_KEY, baselineHash, recordHash } from "./hash";
 import { reviewRequests } from "./history";
 import { withErrors } from "./stamp";
 
@@ -120,7 +126,28 @@ function recordIssue(concept: Concept): FormIssue | null {
   // request left, a rewrite nobody reviewed may be in the content: the
   // review records it anew; otherwise the person's word that the content
   // is as recorded adds it, as migrate's hash step does (backfillable).
-  if (base.kind === "none" && (latest.length > 0 || requested)) {
+  // The sha256 an earlier version wrote in the newest entries, when there
+  // is no content_sha256 yet: one of a method this version does not know
+  // is a later version's; one that cannot be read, a person reviews.
+  if (base.kind === "none") {
+    const legacy = newestEntries(fm).map(recordHash);
+    if (legacy.some((r) => r.kind === "unknown-method")) {
+      return {
+        path,
+        reason:
+          "the sha256 in its newest record is of a method this version does not know",
+        remedy: { kind: "update" },
+      };
+    }
+    if (legacy.some((r) => r.kind === "invalid")) {
+      return {
+        path,
+        reason: "the sha256 in its newest record is not valid",
+        remedy: { kind: "reviewed" },
+      };
+    }
+  }
+  if (base.kind === "none" && (latest.length > 0 || hasRequests(fm))) {
     return {
       path,
       reason: `it has no ${BASELINE_KEY} (the hash of the content Adaptrace last wrote or recorded)`,

@@ -7,11 +7,10 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { loadBundle } from "../src/bundle";
 import { draftDocuments } from "../src/extract";
 import { editFrontmatter } from "../src/frontmatter";
-import { withBaseline } from "../src/hash";
 import { createServer } from "../src/mcp";
 import { contentChanged } from "../src/stamps";
 import { validate } from "../src/validate";
-import { hashRecords } from "./hashed";
+import { baselined, hashRecords } from "./hashed";
 
 // created, modified, and generated moved only by a change of the content
 // (ADR-063).
@@ -104,7 +103,7 @@ test("propose_update moves generated only when the content changes, and modified
   // writes it: a change of the content can be told from it.
   const hashed = (fm: string) => {
     const text = DOC(fm);
-    return withBaseline(
+    return baselined(
       editFrontmatter(text, {
         generated: { by: "human:sato", at: "2026-11-01T10:00:00+09:00" },
       }),
@@ -233,7 +232,7 @@ test("propose_update moves generated only when the content changes, and modified
 test("propose_update reads ack and sources as the other tools do", async () => {
   const hashed = (fm: string, path: string, at: string) => {
     const text = DOC(fm);
-    return withBaseline(
+    return baselined(
       editFrontmatter(text, { generated: { by: "human:sato", at } }),
       path,
     );

@@ -292,7 +292,9 @@ export function newDocument(
   const body = input.body ?? `\n# ${heading}\n`;
   // With the hash of its content in content_sha256 (ADR-086), as the file
   // will read back (line ends and all): the hash does not cover it.
-  const text = withBaseline(serializeDocument(frontmatter, body), file);
+  // Without it when it cannot be written: the entry check below refuses.
+  const serialized = serializeDocument(frontmatter, body);
+  const text = withBaseline(serialized, file) ?? serialized;
   const written = parseDocument(text);
   // The entry check (ADR-082) on the new document as it would be written:
   // a record given with --set must follow the rules too.

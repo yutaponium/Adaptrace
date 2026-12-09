@@ -225,10 +225,12 @@ export function draftDocuments(
       typeof item.body === "string" && item.body.trim() !== ""
         ? withoutFrontmatter(item.body)
         : `\n# ${item.title}\n`;
+    // Without it when it cannot be written: the entry check refuses.
+    const serialized = serializeDocument(frontmatter, body);
     return {
       path,
       before: "",
-      text: withBaseline(serializeDocument(frontmatter, body), path),
+      text: withBaseline(serialized, path) ?? serialized,
     };
   });
   return { ...proposeFiles(bundle, files), skipped, dropped };

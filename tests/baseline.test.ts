@@ -124,16 +124,17 @@ test("settle --changed refuses a title changed by hand, as review does", async (
   expect(await stale(dir)).toBe(false);
 });
 
+// As versions before ADR-086 wrote them: the hash in the record.
+function legacy(text: string, path: string): string {
+  const h = documentHash(text, path);
+  if (h === null) throw new Error(`cannot hash ${path}`);
+  return text.replace(
+    `at: ${AT} }`,
+    `at: ${AT}, sha256: { frontmatter: "${h.frontmatter}", body: "${h.body}" } }`,
+  );
+}
+
 test("migrate takes content_sha256 from the hash of the newest entry, only where the content matches it", async () => {
-  // As versions before ADR-086 wrote them: the hash in the record.
-  const legacy = (text: string, path: string) => {
-    const h = documentHash(text, path);
-    if (h === null) throw new Error(`cannot hash ${path}`);
-    return text.replace(
-      `at: ${AT} }`,
-      `at: ${AT}, sha256: { frontmatter: "${h.frontmatter}", body: "${h.body}" } }`,
-    );
-  };
   const matched = legacy(doc("M"), "m.md");
   const changed = `${legacy(doc("C"), "c.md")}\nChanged by hand.\n`;
   // An older record matches, but a later request holds another content.
@@ -218,4 +219,128 @@ test("a body that shows a content_sha256 line takes content_sha256 in the frontm
   expect(await stale(dir)).toBe(false);
   const text = await readFile(join(dir, "a.md"), "utf8");
   expect(text).toEndWith(body);
+});
+
+test("a command that cannot write content_sha256 safely refuses, not leaving the old hash", async () => {
+  const text = hashed(doc("A"), "a.md").replace(
+    /(content_sha256: \{[^\n]*\})/,
+    "$1 # kept",
+  );
+  const dir = await bundle({ "a.md": `${text}\nEdited by hand.\n` });
+  const path = join(dir, "a.md");
+  const before = await readFile(path, "utf8");
+  const out = await cli([
+    "stamp",
+    "a.md",
+    "--by",
+    "human:ito",
+    "--bundle",
+    dir,
+    "--write",
+  ]);
+  expect(out.code).not.toBe(0);
+  expect(out.err).toContain("content_sha256 cannot be written safely");
+  expect(await readFile(path, "utf8")).toBe(before);
+});
+
+test("migrate --reviewed tells a title changed by hand from the legacy hash, past a request it cannot read", async () => {
+  const text = legacy(doc("A"), "a.md")
+    .replace("title: A", "title: Changed")
+    .replace(
+      "\n---\n\n",
+      "\nreview_requested:\n  - { by: adaptrace/supersede, at: 2026-10-01, because: /b.md }\n---\n\n",
+    );
+  const dir = await bundle({ "a.md": text });
+  const path = join(dir, "a.md");
+  const out = await cli([
+    "migrate",
+    "a.md",
+    "--bundle",
+    dir,
+    "--reviewed",
+    "--by",
+    "human:ito",
+    "--write",
+  ]);
+  expect(out.code).toBe(0);
+  const after = await readFile(path, "utf8");
+  expect(after).not.toContain("verified");
+  expect(after).toContain("generated: { by: human:ito");
+});
+
+test("migrate --reviewed --meaning-changed refuses a content still what the legacy hash holds", async () => {
+  const dir = await bundle({ "a.md": legacy(doc("A"), "a.md") });
+  const out = await cli([
+    "migrate",
+    "a.md",
+    "--bundle",
+    dir,
+    "--reviewed",
+    "--meaning-changed",
+    "--by",
+    "human:ito",
+  ]);
+  expect(out.code).not.toBe(0);
+  expect(out.err).toContain("has not changed since");
+});
+
+test("a legacy hash that cannot be read is reviewed, not vouched for", async () => {
+  const text = doc("A").replace(
+    `at: ${AT} }`,
+    `at: ${AT}, sha256: "garbage" }`,
+  );
+  const dir = await bundle({ "a.md": text });
+  const listed = await cli(["migrate", dir]);
+  const line = listed.out.split("\n").find((l) => l.includes("a.md  ")) ?? "";
+  expect(line).toContain("not valid");
+  expect(line).toContain("--reviewed");
+  await cli([
+    "migrate",
+    "a.md",
+    "--bundle",
+    dir,
+    "--by",
+    "human:ito",
+    "--write",
+  ]);
+  expect(await readFile(join(dir, "a.md"), "utf8")).not.toContain(
+    "content_sha256",
+  );
+});
+
+test("an empty or null review_requested is no request", async () => {
+  for (const value of ["[]", ""]) {
+    const dir = await bundle({
+      "a.md": `---\ntype: Requirement\ntitle: A\nreview_requested: ${value}\n---\n\n# A\n`,
+    });
+    const strict = await cli(["validate", dir, "--strict"]);
+    expect(strict.out).not.toContain("missing-content-hash");
+    const out = await cli([
+      "stamp",
+      "a.md",
+      "--by",
+      "human:ito",
+      "--bundle",
+      dir,
+      "--write",
+    ]);
+    expect(out.err).toBe("");
+    expect(out.code).toBe(0);
+  }
+});
+
+test("the first migration outside git keeps the note on a missing content date where content_sha256 is added", async () => {
+  const base = `---\ntype: Requirement\ntitle: A\n---\n\n# A\n`;
+  const h = documentHash(base, "a.md");
+  if (h === null) throw new Error("cannot hash a.md");
+  const text = base.replace(
+    "\n---\n\n",
+    `\nreview_requested:\n  - { by: adaptrace/supersede, at: ${AT}, because: /b.md, sha256: { frontmatter: "${h.frontmatter}", body: "${h.body}" } }\n---\n\n`,
+  );
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-baseline-"));
+  dirs.push(dir);
+  await writeFile(join(dir, "a.md"), text);
+  const out = await cli(["migrate", dir, "--no-git"]);
+  expect(out.out).toContain("+content_sha256:");
+  expect(out.out).toContain("no date of its content (generated)");
 });

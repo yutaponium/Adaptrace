@@ -400,10 +400,10 @@ content_sha256: { frontmatter: "v1:3a7f...", body: "v1:9c1e..." }
 if you checked that its content is as its record records, add the hash with adaptrace migrate <document> --by <you>; otherwise review it, then run adaptrace migrate <document> --reviewed --by <you> (--meaning-changed when the meaning changed)
 ```
 
-  - そのほかの記録と依頼の問題：見直してから `migrate <文書> --reviewed --by <actor>` で記録するよう示します。見直しの依頼があり `content_sha256` がない文書、項目の `sha256` が今の内容と違う文書、旧形式の `timestamp`、`by` か `at` のない記録、読めない依頼、リストでない `review_requested`、正しくない `content_sha256` です。`migrate --reviewed` が記録を作り直します
-  - 移行前のバンドルでは、どの問題にもバンドル全体の `migrate` を示します（ADR-085）。gitの日時とハッシュを、人の記録より先に取るためです。後のバージョンが書いた `content_sha256` だけは、Adaptraceの更新を示します
+  - そのほかの記録と依頼の問題：見直してから `migrate <文書> --reviewed --by <actor>` で記録するよう示します。見直しの依頼があり `content_sha256` がない文書、項目の `sha256` が今の内容と違うか読めない文書、旧形式の `timestamp`、`by` か `at` のない記録、読めない依頼、リストでない `review_requested`、正しくない `content_sha256` です。`migrate --reviewed` が記録を作り直します
+  - 移行前のバンドルでは、どの問題にもバンドル全体の `migrate` を示します（ADR-085）。gitの日時とハッシュを、人の記録より先に取るためです。後のバージョンが書いた方式のハッシュだけは、Adaptraceの更新を示します
   - `validate` のエラー、読めないフロントマター、作る文書に渡した記録：手で修正するよう示します
-  - 後のバージョンが書いた方式の `content_sha256`：Adaptraceの更新を示します
+  - 後のバージョンが書いた方式の `content_sha256`：Adaptraceの更新を示します。`content_sha256` がなく、最も新しい項目の `sha256` が後のバージョンの方式の文書も同じです
 
 - v2.xまでは、ハッシュのない記録や依頼、古い `timestamp` について、各コマンドが個別に判定し、案内していました。v3.0.0で、この検査に置き換えました
 
@@ -447,7 +447,7 @@ adaptrace set tasks/sender.md --unset due --by human:sato                       
 ```
 
 - `--set key=value` でキーに値を書き、`--unset key` でキーを削除します。どちらも繰り返し指定できます。値の読み方は `new` の `--set` と同じです。同じキーを2回以上指定するとリストになり、`tags` と `participants` は1つでもリストです。`sources=<値>` は、値を題とする出典のリストになり、今の `sources` を置き換えます。同じ題の出典が今あれば、その項目（`resource`、`sha256`、`url` など）をそのまま残します。題のない出典は名前で指定できないので、元の位置に残します。`resource` や `url` を持つ出典を新しく加えることはできません。手で加えた場合は、`stamp` で記録します。`key=null` は、値がないことを記録します。ほかの値と一緒には使えません
-- 依存関係のキー（`depends_on`、`derived_from`、`satisfies`、`blocks`、`changes`）は、使い方の誤りです。`link` で変えます。`supersedes` は `supersede` で変えます。記録のキー（`created`、`generated`、`verified`、`modified`、`timestamp`、`review_requested`、`resource_sha256`）も、使い方の誤りです。`type` は変えられますが、削除できません。`title` と `type` には、値を1つだけ渡します
+- 依存関係のキー（`depends_on`、`derived_from`、`satisfies`、`blocks`、`changes`）は、使い方の誤りです。`link` で変えます。`supersedes` は `supersede` で変えます。記録のキー（`created`、`generated`、`verified`、`modified`、`timestamp`、`review_requested`、`resource_sha256`、`content_sha256`）も、使い方の誤りです。`type` は変えられますが、削除できません。`title` と `type` には、値を1つだけ渡します
 - 内容のキー（`title`、`sources`）が変わったときは、`generated` を書き、`content_sha256` を今の内容のハッシュにします。`generated` にあるほかの項目は残し、古い `timestamp` は削除します。ほかのキーだけが変わったときは、`modified` だけを書きます（[ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)）。どちらも `modified` を書きます
 - 今の値が数値か真偽値のキーでは、渡した値をその型として読める限り、その型で書きます（`priority: 2` に `3` を渡すと数値の `3`）。
 - 今と同じ値を渡したキーは、変更として扱わず、書き直しません。数値を文字列で渡した場合も同じです。手で変えた `title` などを、`content_sha256` の時点の値に戻す変更は、`modified` だけを書きます。フロントマターが記録と同じに戻るためです。本文も手で変えている場合は、その後で本文を記録します
@@ -1116,7 +1116,7 @@ stdioのMCPサーバーとして起動します（[ADR-012](../../.adaptrace/dec
 | `board` | `adaptrace board --format json` と同じ。`done`（完了の `state` の値）を受け取る |
 | `sync_plan` | `adaptrace sync --format json` の計画。書き込まない。Backlog.mdのディレクトリがなければ、エラーを返す |
 | `propose_document` | 新しい文書の案。`path`、`type`、`title`、ほかのキー（`frontmatter`）、本文、`by`（`created`、`modified`、`generated` の `by` にするactor）を受け取る |
-| `propose_update` | 既存の文書の変更案。`adaptrace set` と同じ処理で作る（上の「フロントマターの変更」）。`set`（キーを設定）、`unset`（キーを削除）、`body`（本文を置き換え）、`by`（必須）、`ack` を受け取る。指定したキーの行だけを書き換える。依存関係のキーは断る。`propose_link` か `propose_supersede` を使う。記録のキー（`created`、`generated`、`verified`、`modified`、`timestamp`、`review_requested`、`resource_sha256`）も断る。見直しの記録には `propose_review` を、変更の記録には `propose_stamp` を使う。`sources` は、題（文字列か、`title` だけのマッピング）のリストだけを受け付ける。`ack` の値は、`propose_review` などと同じく、バンドルのルートからのパスとして読む。v2.xの `review` と `resources` は削除した（ADR-076） |
+| `propose_update` | 既存の文書の変更案。`adaptrace set` と同じ処理で作る（上の「フロントマターの変更」）。`set`（キーを設定）、`unset`（キーを削除）、`body`（本文を置き換え）、`by`（必須）、`ack` を受け取る。指定したキーの行だけを書き換える。依存関係のキーは断る。`propose_link` か `propose_supersede` を使う。記録のキー（`created`、`generated`、`verified`、`modified`、`timestamp`、`review_requested`、`resource_sha256`、`content_sha256`）も断る。見直しの記録には `propose_review` を、変更の記録には `propose_stamp` を使う。`sources` は、題（文字列か、`title` だけのマッピング）のリストだけを受け付ける。`ack` の値は、`propose_review` などと同じく、バンドルのルートからのパスとして読む。v2.xの `review` と `resources` は削除した（ADR-076） |
 | `propose_link` | `adaptrace link` の案。`path`、`add` と `remove`（`{ key, to }` のリスト）、`reviewed`、`by`（必須）、`ack` を受け取る（[ADR-076](../../.adaptrace/decisions/adr-076-mcp-write-tools.md)） |
 | `propose_settle` | `adaptrace settle` の案。`path`、`because`、`changed`、`by`（必須）、`ack` を受け取る |
 | `propose_review` | `adaptrace review` の案（[ADR-077](../../.adaptrace/decisions/adr-077-review-command.md)）。`path`、`body`、`meaningChanged`、`because`、`files`、`by`（必須）、`ack` を受け取る |

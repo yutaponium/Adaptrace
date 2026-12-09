@@ -156,10 +156,14 @@ export function sameHash(a: ContentHash, b: ContentHash): boolean {
 
 // The document with content_sha256 set to the hash of its content: every
 // command that writes the content, or records it, writes it so (ADR-086).
-// The text as it is when it cannot be read.
-export function withBaseline(text: string, path: string): string {
-  return safeBaseline(text, path) ?? text;
+// null when it cannot be written safely: the command refuses, as writing
+// the content without it would leave the hash of an older one.
+export function withBaseline(text: string, path: string): string | null {
+  return safeBaseline(text, path);
 }
+
+export const UNSAFE_BASELINE =
+  "content_sha256 cannot be written safely (a comment on it or a quoted key, for example); edit it by hand";
 
 // The document with content_sha256 set to the hash of its content, at the
 // end of the frontmatter when it is new; null when it cannot be read, or

@@ -2,7 +2,7 @@
 
 最新の状況と、次にやること。`AGENTS.md` と食い違う場合はこのファイルを優先する。
 
-最終更新：2026-12-09
+最終更新：2026-12-10
 
 ## 今の状況
 
@@ -94,7 +94,7 @@
   - 済：`supersede` は、付け替える文書の記録か依頼より前の `--at` を断るようにした。同じ日時は許す。同じ日時の項目は `review` がまとめて比べ、`adaptrace-minutes` が同じ `--at` で `supersede` を2回実行できるようにするためである（メンテナー承認。承認済みの「同じ日時も断る」から変えた）。`--at` がなければ、その1秒後の日時で書く。同じ新しい文書への依頼は、最も新しい項目のときだけ残し、間に記録があれば新しい依頼を追加する（メンテナー承認）。skill（`adaptrace-supersede`、`adaptrace-minutes`、`adaptrace-weekly`）で、`give a later --at` のときの手順を、新しいメッセージに合わせた
   - 済：skill `adaptrace-minutes`、`adaptrace-supersede`、`adaptrace-weekly` の手順で、`supersede` に `--by` を付けるようにした（2026-12-08）。試験のSkill issuesで、3回とも挙がっていた
 
-- [ ] ADR-078の実装。人が手で変更するのは本文だけにし、フロントマターはCLI、MCPのツール、skillで変更する
+- [x] ADR-078の実装。人が手で変更するのは本文だけにし、フロントマターはCLI、MCPのツール、skillで変更する
   - 済：CLIの `adaptrace set`、仕様、CHANGELOG（2026-12-08）
   - 済：`validate` の `stale-generated` の案内を、変わった部分で分けた（2026-12-08）
   - 済：プラグインのhook（`hooks/adaptrace-check.sh`）の案内を、`set` と `review` に合わせた（2026-12-08）

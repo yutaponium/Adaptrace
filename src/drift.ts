@@ -100,15 +100,30 @@ export function latestRecords(fm: Frontmatter): unknown[] {
   return dated.filter((e) => e.at === latest).map((e) => e.entry);
 }
 
+// Whether `fm` has a review request left: null and an empty list have
+// none. One that is not a list counts (the entry check tells it).
+export function hasRequests(fm: Frontmatter): boolean {
+  const r = fm.review_requested;
+  return r !== undefined && r !== null && !(Array.isArray(r) && r.length === 0);
+}
+
 // The newest entries of records and review requests, for the sha256 that
 // versions before ADR-086 wrote in them: the records of the latest time,
 // or the last request when it is later, or both at the same time. Only
 // migration reads it (ADR-086); none when a request's at cannot be read.
-export function newestEntries(fm: Frontmatter): unknown[] {
+// With `skipUnreadable`, a request whose at cannot be read is passed over
+// instead: for a judgement that errs toward a change (migrate --reviewed),
+// not for taking the content as recorded.
+export function newestEntries(
+  fm: Frontmatter,
+  options: { skipUnreadable?: boolean } = {},
+): unknown[] {
   const records = latestRecords(fm);
   const requests = fm.review_requested;
-  const list = Array.isArray(requests) ? requests : [];
-  if (list.some((e) => !Number.isFinite(recordTime(e)))) return [];
+  const all = Array.isArray(requests) ? requests : [];
+  const readable = all.filter((e) => Number.isFinite(recordTime(e)));
+  if (readable.length < all.length && !options.skipUnreadable) return [];
+  const list = readable;
   const recordAt = records.length > 0 ? recordTime(records[0]) : Number.NaN;
   let request: unknown;
   let requestAt = Number.NaN;
@@ -270,7 +285,7 @@ export function wellFormedRecord(entry: unknown): boolean {
 // record is a mapping (not the legacy timestamp), no review request is
 // left (a rewrite nobody reviewed is not vouched for by git), and no
 // sha256 an earlier version wrote in its newest entries tells a change
-// after them.
+// after them, or cannot be read.
 export function backfillable(
   concept: Pick<Concept, "frontmatter" | "body" | "path">,
 ): boolean {
@@ -292,9 +307,13 @@ export function backfillable(
   // The sha256 an earlier version wrote in the record tells a change made
   // after it: that content is not as recorded, whatever git or a person's
   // word says.
-  const legacy = newestEntries(fm)
-    .map(recordHash)
-    .flatMap((r) => (r.kind === "hash" ? [r.hash] : []));
+  // One it cannot read (not valid, or of a method this version does not
+  // know) tells nothing either way: a person reviews it.
+  const newest = newestEntries(fm).map(recordHash);
+  if (newest.some((r) => r.kind === "invalid" || r.kind === "unknown-method")) {
+    return false;
+  }
+  const legacy = newest.flatMap((r) => (r.kind === "hash" ? [r.hash] : []));
   const now = conceptHash(concept);
   return legacy.length === 0 || legacy.some((h) => sameHash(h, now));
 }
@@ -326,7 +345,7 @@ export function missingHashIssues(bundle: Bundle): Issue[] {
     .filter((c) => {
       const kind = baselineHash(c.frontmatter).kind;
       return (
-        (hasRecord(c) || c.frontmatter.review_requested !== undefined) &&
+        (hasRecord(c) || hasRequests(c.frontmatter)) &&
         (kind === "none" || kind === "unknown-method")
       );
     })

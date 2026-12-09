@@ -803,7 +803,7 @@ test("migrate --write runs in a bundle under a docs site with index.md and log.m
   }
 });
 
-test("the whole-bundle migration keeps a legacy hash in a generated without at, and takes content_sha256 from git", async () => {
+test("the whole-bundle migration keeps a legacy hash of an unknown method in a generated without at, and git does not vouch over it", async () => {
   const r = await repo();
   try {
     await r.write(
@@ -814,12 +814,16 @@ test("the whole-bundle migration keeps a legacy hash in a generated without at, 
     );
     r.commit();
     const out = await cli(["migrate", r.bundle]);
-    // The entry's hash is legacy: kept as it is, and not read (ADR-086).
-    expect(out.out).toContain("req/a.md  dates, hash");
+    // The entry's hash is kept as it is; a later version's tells nothing
+    // here, so git does not vouch over it (ADR-086).
+    expect(out.out).toContain("req/a.md  dates  (not written");
     expect(out.out).toContain(
       'sha256: { frontmatter: "v2:aa", body: "v2:bb" }, at:',
     );
-    expect(out.out).toContain('+content_sha256: { frontmatter: "v1:');
+    expect(out.out).not.toContain("+content_sha256:");
+    expect(out.out).toContain(
+      "req/a.md  the sha256 in its newest record is of a method this version does not know: update Adaptrace",
+    );
   } finally {
     await rm(r.dir, { recursive: true, force: true });
   }

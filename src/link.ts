@@ -13,7 +13,7 @@ import {
   safeEdit,
 } from "./frontmatter";
 import { conceptAt, dependencyTarget, dependencyTargets } from "./graph";
-import { documentHash, withBaseline } from "./hash";
+import { documentHash, UNSAFE_BASELINE, withBaseline } from "./hash";
 import { reviewRequests } from "./history";
 import { resolvePath } from "./links";
 import { proposeFiles } from "./propose";
@@ -382,11 +382,13 @@ export function planLink(
       error: `${path}: a review request cannot be added safely; edit it by hand`,
     };
   }
+  // The content Adaptrace wrote, in content_sha256 (ADR-086).
+  const written = withBaseline(withModified(text, timed), path);
+  if (written === null) return { error: `${path}: ${UNSAFE_BASELINE}` };
   return {
     path,
     before,
-    // The content Adaptrace wrote, in content_sha256 (ADR-086).
-    text: withBaseline(withModified(text, timed), path),
+    text: written,
     added,
     removed,
     dropped: droppedBecause,

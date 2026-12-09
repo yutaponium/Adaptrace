@@ -12,6 +12,7 @@ import {
   contentHash,
   documentHash,
   sameHash,
+  UNSAFE_BASELINE,
   withBaseline,
 } from "./hash";
 import { lastUpdated, reviewRequests } from "./history";
@@ -286,11 +287,13 @@ export function planStamp(
         };
       }
     }
+    // The content recorded, in content_sha256 (ADR-086).
+    const recorded = withBaseline(withModified(text, docStamp), path);
+    if (recorded === null) return { error: `${path}: ${UNSAFE_BASELINE}` };
     changes.push({
       path,
       before,
-      // The content recorded, in content_sha256 (ADR-086).
-      text: withBaseline(withModified(text, docStamp), path),
+      text: recorded,
       record: options.verified ? "verified" : "generated",
     });
   }

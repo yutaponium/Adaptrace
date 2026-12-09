@@ -9,9 +9,9 @@ depends_on:
   - /decisions/adr-082-entry-check.md
   - /decisions/adr-085-git-first-migration.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-09T17:30:13Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-09T17:30:13Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T17:30:13Z }
-content_sha256: { frontmatter: "v1:f7984b54181cbc050ba203408131529cc679e160367f98dcf2261a13b34c76b7", body: "v1:a02297041a568d85a6c7726b298bf2e1cdd7d187e84ef402975ce98ce3dfccb9" }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-09T23:56:50Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T23:56:50Z }
+content_sha256: { frontmatter: "v1:f7984b54181cbc050ba203408131529cc679e160367f98dcf2261a13b34c76b7", body: "v1:dbe8e6d58a0a41093a7037d58efec038e755a5e13c564ea0a3480a8ece649b06" }
 ---
 
 # 記録のない変更を、Adaptraceが最後に書いた内容のハッシュ1つで判定する
@@ -64,7 +64,7 @@ content_sha256: { frontmatter: "v1:3a7f...", body: "v1:9c1e..." }
 ### 移行
 
 - `migrate` は、`content_sha256` のない文書に、次の順で値を入れる
-  1. 項目の `sha256` が今の内容と一致するとき：今の内容のハッシュ。比べるのは最も新しい項目である。最新の記録と、それより新しい見直しの依頼の最後の項目を使う。同じ日時なら両方と比べる
+  1. 項目の `sha256` が今の内容と一致するとき：今の内容のハッシュ。比べるのは最も新しい項目である。最新の記録と、それより新しい依頼の最後の項目を使う。同じ日時なら両方と比べる
   2. 初めての移行で、gitで記録の後に変更がないと分かるとき：今の内容のハッシュ（ADR-085）
   3. それ以外：入れない。`missing-content-hash` を示し、人が確認して `migrate <文書> --by` または `--reviewed` で入れる（ADR-082）
 - 1は、バンドル全体の `migrate` のたびに実行する。移行した後のバンドルでも実行する。gitは読まない
@@ -90,5 +90,6 @@ content_sha256: { frontmatter: "v1:3a7f...", body: "v1:9c1e..." }
 - v3.0.0に入れる。ADR-064とADR-070の「検査」の節は、この決定で置き換える
 - 記録を手で書いた場合、`content_sha256` は変わらないので、`stale-generated` は残る（今と同じ）
 - 内容を手で以前の記録の時点に戻した場合も、`stale-generated` になる。以前は、古い項目の `sha256` と一致して見逃すことがあった
+- このバンドルも移行し、ADRを含むすべての文書に `content_sha256` を追加して、`modified` を更新した。どちらも記録のキーで、ADRの本文と判断は変えていない。ADRを後から書き換えない決まりの例外として扱う。ADR-029の `verified`、ADR-068の日時のキーと同じである
 - 見直しの依頼（`review_requested`）を手で削除しても、検出しない。依頼は内容ではなく、`supersede` などの書き換えは `content_sha256` に記録済みのためである。ADR-067の「依頼を記録なしで削除すると検出する」動作は、この決定でなくなる
 - skillの説明のうち、項目の `sha256` に触れている箇所を修正する

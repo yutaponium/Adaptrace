@@ -9,8 +9,7 @@ import { loadBundle } from "../src/bundle";
 import { run } from "../src/cli";
 import { validateAll } from "../src/drift";
 import { editFrontmatter, parseDocument } from "../src/frontmatter";
-import { withBaseline } from "../src/hash";
-import { hashRecords, stampFixture } from "./hashed";
+import { baselined, hashRecords, stampFixture } from "./hashed";
 
 const dirs: string[] = [];
 
@@ -679,7 +678,7 @@ test("supersede dates the new document after a request of its own a little ahead
   // A request a little ahead, with the hash of the content.
   await writeFile(
     p,
-    withBaseline(
+    baselined(
       editFrontmatter(text, {
         review_requested: [
           { by: "human:kato", at: ahead, because: "/requirements/notify.md" },
