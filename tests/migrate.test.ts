@@ -1864,7 +1864,7 @@ test("validate tells a newer adaptrace.yml before a hash to add", async () => {
   }
 });
 
-test("a dry run of the first migration says its advice holds once --write migrates the bundle", async () => {
+test("a dry run of the first migration says its advice holds once the bundle is migrated", async () => {
   const r = await repo();
   try {
     await r.write("req/a.md", DOC("timestamp: 2026-01-01T00:00:00Z\n"));

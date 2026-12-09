@@ -207,10 +207,11 @@ export function driftIssues(
   return issues;
 }
 
-// What a bundle needs before its documents are recorded, or null: migrate
-// on the whole bundle before it is migrated (ADR-085), or what its
-// adaptrace.yml tells (a newer format, one that cannot be read). Read once
-// per bundle: validate runs often.
+// What a document needs from its bundle before it is recorded, or null:
+// migrate on the whole bundle before it is migrated (ADR-085), unless its
+// hash is a later version's (update Adaptrace), or what its adaptrace.yml
+// tells (a newer format, one that cannot be read). The bundle's part is
+// read once per bundle (validate runs often); the document's is not.
 const bundleAdvices = new WeakMap<Bundle, { advice: string | null }>();
 function bundleAdvice(bundle: Bundle, concept: Concept): string | null {
   let cached = bundleAdvices.get(bundle);

@@ -334,7 +334,7 @@ generated: { by: human:alice, at: 2026-12-01T10:00:00+09:00, sha256: { frontmatt
 - 上の階層に印があるとき、指定したディレクトリはバンドルの中のディレクトリなので、使い方の誤り（終了コード2）にします。下の階層に印があるときも、別のバンドルを含むディレクトリなので、使い方の誤りにします。指定したディレクトリに印があっても同じです。`--write` の有無にかかわらず、位置引数でも `--bundle` でも同じです。そのディレクトリに `adaptrace.yml` を作らないためです
 - 上の階層は、gitのリポジトリの中ではリポジトリのルートまで、gitの外ではファイルシステムのルートまで確認します。パスはシンボリックリンクを解決してから比べます。どちらの印もない古いバンドルの中のディレクトリを指定した場合は、検出できません
 - 既定では差分を示すだけです。`--write` を付けると、文書と `adaptrace.yml` を書き込みます。`--by` は `modified` の `by` で、既定は `adaptrace/<バージョン>` です。文書を指定するときは必須です
-- `--format json` は、`documents`（文書ごとの `path`、行った処理の `steps`、`written`）、`config`、`notes`（処理しなかった文書と理由）、`remaining` を返します。`remaining` は規則に合わない文書の一覧で、`path`、`reason`、`remedy` を持ちます。`remedy` は対処の種類です（ADR-084）。`kind` は `migrate`、`reviewed`、`hand`、`update` のどれかで、`hand` では手で修正する内容を `fix` に書きます。`migrate` の `whole` が `true` のときは、バンドル全体の `migrate` を実行します。処理が残した文書では、`note` の理由に合う対処を書きます。処理が残した文書には、その理由を `note` に書きます
+- `--format json` は、`documents`（文書ごとの `path`、行った処理の `steps`、`written`）、`config`、`notes`（処理しなかった文書と理由）、`remaining` を返します。`remaining` は規則に合わない文書の一覧で、`path`、`reason`、`remedy` を持ちます。`remedy` は対処の種類です（ADR-084）。`kind` は `migrate`、`reviewed`、`hand`、`update` のどれかで、`hand` では手で修正する内容を `fix` に書きます。`migrate` の `whole` が `true` のときは、バンドル全体の `migrate` を実行します。処理が残した文書では、`note` の理由に合う対処を書きます。処理が残した文書には、その理由を `note` に書きます。`config` の `written` が `false` のときは、移行がまだ済んでいないので、`remedy` は移行の後に使います
 
 #### 日時の書き方
 

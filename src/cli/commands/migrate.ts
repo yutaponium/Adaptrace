@@ -294,8 +294,9 @@ export function formatMigrate(result: MigrateResult, write: boolean): string {
       "",
     );
   }
-  // A dry run of the first migration: the commands advised below refuse
-  // the bundle until --write migrates it (ADR-085).
+  // While adaptrace.yml is not written (a dry run, or a --write that was
+  // refused or failed), the commands advised below refuse the bundle
+  // until it is migrated (ADR-085).
   const after =
     plan.config !== null && !result.written.includes(plan.config.path)
       ? " (once the bundle is migrated)"
