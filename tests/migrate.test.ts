@@ -659,6 +659,8 @@ test("a document whose name git quotes gets its dates", async () => {
   try {
     // git log quotes a path with a double quote even with core.quotePath
     // off: the dates are read without parsing the paths it prints.
+    // log.showRoot off would list the first commit with no files.
+    r.git("config", "log.showRoot", "false");
     await r.write('req/a"b.md', DOC("", "one"));
     r.commit("2026-01-01T09:00:00+09:00");
     await r.write('req/a"b.md', DOC("", "two"));

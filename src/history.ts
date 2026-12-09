@@ -19,6 +19,9 @@ export function git(root: string, args: string[]): string | null {
         // gitDate depends on.
         "-c",
         "log.follow=false",
+        // log.showRoot=false would list the first commit with no files.
+        "-c",
+        "log.showRoot=true",
         // Paths from the repository's root, which the callers expect, even
         // with diff.relative set.
         "-c",
@@ -136,7 +139,10 @@ export function gitDate(
 // (renames are not detected, so the new path is added there). Undefined
 // when no commit added it or the bundle is not in a git repository. One
 // walk per path, not one for the bundle: only the file's own history
-// drops a side branch whose add of the path did not survive a merge.
+// drops a side branch whose add of the path did not survive a merge. A
+// merge that settled two adds of the path unlike both keeps both branches:
+// the later add is taken. Slower than one walk for the bundle, and run
+// only in the first migration.
 export function firstGitDate(
   root: string,
   path: string,
