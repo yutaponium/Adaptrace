@@ -1836,3 +1836,30 @@ test("set --unset timestamp in a bundle not migrated yet is told to migrate firs
     await rm(r.dir, { recursive: true, force: true });
   }
 });
+
+test("migrate --no-git tells each document without a content date, which git may have dated", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-nogit-"));
+  try {
+    await writeFile(join(dir, "r1.md"), DOC(""));
+    await writeFile(join(dir, "r2.md"), DOC(GENERATED));
+    const out = await cli(["migrate", dir, "--no-git"]);
+    expect(out.code).toBe(0);
+    expect(out.out).toContain("r1.md  no date of its content");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("validate tells a newer adaptrace.yml before a hash to add", async () => {
+  const r = await repo();
+  try {
+    await writeFile(join(r.bundle, "adaptrace.yml"), `format: ${FORMAT + 1}\n`);
+    await r.write("req/a.md", DOC(GENERATED));
+    const out = await cli(["validate", r.bundle]);
+    expect(out.out).toContain("missing-content-hash");
+    expect(out.out).toContain("update Adaptrace");
+    expect(out.out).not.toContain("adaptrace migrate <document> --by");
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});

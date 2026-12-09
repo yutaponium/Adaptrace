@@ -335,6 +335,21 @@ export function planMigrate(
       return { error: `no date taken from git: ${dates.refused}` };
     }
     merge(changes, dates.changes, "dates");
+    if (!ready.inGit) {
+      // Outside git, nothing dates a document without a content date: it
+      // follows the rules (stamp records it as new), but it may have been
+      // dated by git before the bundle was copied out of it, so it is
+      // told, for a person to record (ADR-085).
+      for (const c of bundle.concepts.values()) {
+        if (hasContentDate(c)) continue;
+        notes.push({
+          path: c.path,
+          reason:
+            "no date of its content (generated), which git could have given; if it was dated by git, migrate the bundle in a git clone instead",
+          remedy: { kind: "reviewed" },
+        });
+      }
+    }
     if (ready.inGit) {
       const hashed = dates.changes.flatMap((c) => {
         // Only a date taken from a commit vouches for the content.

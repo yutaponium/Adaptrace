@@ -369,7 +369,7 @@ export function hashLatest(
       reason: `its ${key} cannot be edited safely (a comment, a quoted key or another form the edit would change)`,
       remedy: {
         kind: "hand",
-        fix: `write ${key}: { by, at } by hand on one line, with an unquoted key and no comment (never write a sha256), then run adaptrace migrate again`,
+        fix: `write ${key}: { by, at } by hand on one line, with an unquoted key and no comment (never write a sha256), then add the hash with adaptrace migrate <document> --by <you>`,
       },
     };
   }

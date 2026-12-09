@@ -188,13 +188,8 @@ export function driftIssues(
   only?: readonly Concept[],
 ): Issue[] {
   const issues: Issue[] = [];
-  // Before the bundle is migrated, review and stamp refuse it: migrate on
-  // the whole bundle comes first (ADR-085).
-  let before: boolean | undefined;
-  const notMigrated = () => {
-    before ??= unmigrated(bundle.root);
-    return before;
-  };
+  // Before the bundle is migrated, or with an adaptrace.yml this version
+  // does not take, review and stamp refuse it: that comes first.
   for (const concept of only ?? bundle.concepts.values()) {
     // A document without any record is reported as missing-generated.
     if (!hasRecord(concept)) continue;
@@ -206,10 +201,28 @@ export function driftIssues(
       code: "stale-generated",
       file: concept.path,
       line: 1,
-      message: `the content (${sides.map((s) => (s === "frontmatter" ? "frontmatter: title, dependency keys or sources" : s)).join("; ")}) changed after the last record (its sha256) without a new generated or verified: ${notMigrated() ? wholeMigrateAdvice : recordAdvice(sides.includes("frontmatter"), sides.includes("body"))}; with MCP, ${sides.includes("frontmatter") ? "propose_stamp" : "propose_review (meaningChanged when the meaning changed) or propose_stamp"}; a generated or verified written by hand keeps the old sha256`,
+      message: `the content (${sides.map((s) => (s === "frontmatter" ? "frontmatter: title, dependency keys or sources" : s)).join("; ")}) changed after the last record (its sha256) without a new generated or verified: ${bundleAdvice(bundle) ?? recordAdvice(sides.includes("frontmatter"), sides.includes("body"))}; with MCP, ${sides.includes("frontmatter") ? "propose_stamp" : "propose_review (meaningChanged when the meaning changed) or propose_stamp"}; a generated or verified written by hand keeps the old sha256`,
     });
   }
   return issues;
+}
+
+// What a bundle needs before its documents are recorded, or null: migrate
+// on the whole bundle before it is migrated (ADR-085), or what its
+// adaptrace.yml tells (a newer format, one that cannot be read). Read once
+// per bundle: validate runs often.
+const bundleAdvices = new WeakMap<Bundle, { advice: string | null }>();
+function bundleAdvice(bundle: Bundle): string | null {
+  let cached = bundleAdvices.get(bundle);
+  if (cached === undefined) {
+    cached = {
+      advice: unmigrated(bundle.root)
+        ? wholeMigrateAdvice
+        : configIssue(bundle),
+    };
+    bundleAdvices.set(bundle, cached);
+  }
+  return cached.advice;
 }
 
 // The checks on dates, for validate.
@@ -293,10 +306,8 @@ export function staleGenerated(
 
 // What brings a document the hash cannot check to the rules (ADR-084),
 // as the entry check tells it.
-function uncheckedAdvice(concept: Concept, notMigrated: boolean): string {
-  return notMigrated
-    ? wholeMigrateAdvice
-    : (formAdviceOf(concept) ?? migrateAdvice);
+function uncheckedAdvice(bundle: Bundle, concept: Concept): string {
+  return bundleAdvice(bundle) ?? formAdviceOf(concept) ?? migrateAdvice;
 }
 
 // Documents the hash cannot check (ADR-064, v3.0.0): a record, but no
@@ -305,11 +316,6 @@ function uncheckedAdvice(concept: Concept, notMigrated: boolean): string {
 // method a later version wrote is reported too, beside unknown-hash-method:
 // nothing checks it in this version.
 export function missingHashIssues(bundle: Bundle): Issue[] {
-  let before: boolean | undefined;
-  const notMigrated = () => {
-    before ??= unmigrated(bundle.root);
-    return before;
-  };
   return [...bundle.concepts.values()]
     .filter((c) => {
       const latest = latestRecords(c.frontmatter);
@@ -334,7 +340,7 @@ export function missingHashIssues(bundle: Bundle): Issue[] {
         code: "missing-content-hash",
         file: c.path,
         line: 1,
-        message: `${what}, so a change made without a record is not checked (${uncheckedAdvice(c, notMigrated())})`,
+        message: `${what}, so a change made without a record is not checked (${uncheckedAdvice(bundle, c)})`,
       };
     });
 }
