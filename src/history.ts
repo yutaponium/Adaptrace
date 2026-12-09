@@ -109,31 +109,21 @@ export function contentDate(
   return null;
 }
 
-// Last commit date per file under the bundle root, in one git call. Uses the
+// Last commit date per file under the bundle root, in one git call,
+// merges included where they changed the file themselves. Uses the
 // author date, which rebase and cherry-pick keep, rather than the committer
 // date. Returns an empty map when the bundle is not in a git repository.
 export function gitDates(root: string): GitDates {
-  const dates: GitDates = new Map();
-  const output = git(root, [
+  return datesOf(root, [
     "log",
     "--name-only",
+    // A merge names the files it changed itself (a conflict settled, a
+    // file it alone added); without this, a merge names none.
+    "--cc",
     "--format=%x00%aI",
-    "--relative",
     "--",
     ".",
   ]);
-  if (output === null) return dates;
-  for (const entry of output.split("\0")) {
-    const [header, ...files] = entry.split("\n");
-    const raw = header?.trim() ?? "";
-    const at = parseDate(raw);
-    if (!at) continue;
-    for (const file of files) {
-      const path = file.trim();
-      if (path !== "" && !dates.has(path)) dates.set(path, { at, raw });
-    }
-  }
-  return dates;
 }
 
 // First commit date per file under the bundle root, in one git call: when
@@ -141,28 +131,40 @@ export function gitDates(root: string): GitDates {
 // the rename (renames are not detected, so the new path is added there).
 // Empty when the bundle is not in a git repository.
 export function firstGitDates(root: string): GitDates {
-  const dates: GitDates = new Map();
-  const output = git(root, [
+  return datesOf(root, [
     "log",
     "--no-renames",
     "--name-only",
     "--diff-filter=A",
+    // As gitDates: a file a merge alone added is added there.
+    "--cc",
     "--format=%x00%aI",
-    "--relative",
     "--",
     ".",
   ]);
+}
+
+// The first date git log gives each file: newest first, so the last
+// commit, or the last add the file there now comes from. Paths are read
+// from the repository's root (--relative does not apply to the files a
+// merge names) and made relative to the bundle root here.
+function datesOf(root: string, args: string[]): GitDates {
+  const dates: GitDates = new Map();
+  const prefix = git(root, ["rev-parse", "--show-prefix"]);
+  if (prefix === null) return dates;
+  const under = prefix.trim();
+  const output = git(root, args);
   if (output === null) return dates;
-  // Newest first: the first one seen is the add the file there now comes
-  // from (a path used again after a delete is dated from its last add).
   for (const entry of output.split("\0")) {
     const [header, ...files] = entry.split("\n");
     const raw = header?.trim() ?? "";
     const at = parseDate(raw);
     if (!at) continue;
     for (const file of files) {
-      const path = file.trim();
-      if (path !== "" && !dates.has(path)) dates.set(path, { at, raw });
+      const full = file.trim();
+      if (full === "" || !full.startsWith(under)) continue;
+      const path = full.slice(under.length);
+      if (!dates.has(path)) dates.set(path, { at, raw });
     }
   }
   return dates;

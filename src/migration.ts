@@ -372,7 +372,7 @@ export function planMigrate(
       // whole.
       if (dates.uncommitted.length > 0) {
         return {
-          error: `no date taken from git for these documents, which no commit has (ignored by git, or added only in a merge commit?): ${dates.uncommitted.join(", ")}; commit them, or move them out of the bundle, then run adaptrace migrate`,
+          error: `no date taken from git for these documents, which no commit has (ignored by git?): ${dates.uncommitted.join(", ")}; commit them, or move them out of the bundle, then run adaptrace migrate`,
         };
       }
       const backfill = planBackfill(current(), readNow, stamp);

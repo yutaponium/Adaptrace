@@ -539,7 +539,7 @@ test("init creates adaptrace.yml beside a README.md alone", async () => {
   }
 });
 
-test("a content a merge changed gets no hash dated before the merge", async () => {
+test("a content a merge changed is dated at the merge, not before it", async () => {
   const r = await repo();
   try {
     await r.write("req/a.md", DOC("", "base"));
@@ -556,9 +556,18 @@ test("a content a merge changed gets no hash dated before the merge", async () =
     // A conflict, settled with a new content in the merge.
     await r.write("req/a.md", DOC("", "settled"));
     r.git("add", "-A");
+    // A file the merge alone added has a date too.
+    await r.write("req/c.md", DOC("", "c"));
+    r.git("add", "-A");
     r.git("commit", "-q", "--no-edit");
     const out = await cli(["migrate", r.bundle]);
-    expect(out.out).not.toContain("req/a.md  dates, hash");
+    expect(out.code).toBe(0);
+    expect(out.out).toContain("req/a.md  dates, hash");
+    expect(out.out).toContain(
+      "generated: { by: process:git, at: 2026-01-10T09:00:00+09:00",
+    );
+    expect(out.out).not.toContain("at: 2026-01-03T09:00:00+09:00");
+    expect(out.out).toContain("req/c.md  dates, hash");
   } finally {
     await rm(r.dir, { recursive: true, force: true });
   }
