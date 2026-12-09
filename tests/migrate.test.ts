@@ -622,6 +622,63 @@ test("a merge that took one side's content dates it from that side", async () =>
   }
 });
 
+test("created is not taken from a side branch's add of a path the merge did not keep", async () => {
+  const r = await repo();
+  try {
+    await r.write("req/base.md", DOC("", "base"));
+    r.commit("2026-01-01T09:00:00+09:00");
+    r.git("branch", "-q", "-M", "main");
+    r.git("checkout", "-q", "-b", "side");
+    r.git("checkout", "-q", "main");
+    await r.write("req/x.md", DOC("", "main"));
+    r.commit("2026-02-01T09:00:00+09:00");
+    r.git("checkout", "-q", "side");
+    await r.write("req/x.md", DOC("", "side"));
+    await r.write("req/s.md", DOC("", "s"));
+    r.commit("2026-03-01T09:00:00+09:00");
+    await rm(join(r.bundle, "req/x.md"));
+    r.commit("2026-03-02T09:00:00+09:00");
+    r.git("checkout", "-q", "main");
+    // Changed after the side's add: created is not held back by it.
+    await r.write("req/x.md", DOC("", "main, changed"));
+    r.commit("2026-03-05T09:00:00+09:00");
+    r.at("2026-03-10T09:00:00+09:00");
+    r.git("merge", "-q", "--no-edit", "side");
+    const out = await cli(["migrate", r.bundle, "--write"]);
+    expect(out.code).toBe(0);
+    expect(await r.read("req/x.md")).toContain(
+      "created: { by: process:git, at: 2026-02-01T09:00:00+09:00 }",
+    );
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
+test("a document whose name git quotes gets its dates", async () => {
+  const r = await repo();
+  try {
+    // git log quotes a path with a double quote even with core.quotePath
+    // off: the dates are read without parsing the paths it prints.
+    // log.showRoot off would list the first commit with no files.
+    r.git("config", "log.showRoot", "false");
+    await r.write('req/a"b.md', DOC("", "one"));
+    r.commit("2026-01-01T09:00:00+09:00");
+    await r.write('req/a"b.md', DOC("", "two"));
+    r.commit("2026-01-05T09:00:00+09:00");
+    const out = await cli(["migrate", r.bundle, "--write"]);
+    expect(out.code).toBe(0);
+    const a = await r.read('req/a"b.md');
+    expect(a).toContain(
+      "created: { by: process:git, at: 2026-01-01T09:00:00+09:00 }",
+    );
+    expect(a).toContain(
+      "generated: { by: process:git, at: 2026-01-05T09:00:00+09:00",
+    );
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
 test("a CRLF adaptrace.yml with many comments is read at once", () => {
   const started = performance.now();
   expect(parseConfig(`${"# c\r\n".repeat(40)}format: 1\r\n`).state).toBe("ok");

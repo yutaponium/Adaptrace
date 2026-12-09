@@ -19,6 +19,9 @@ export function git(root: string, args: string[]): string | null {
         // gitDate depends on.
         "-c",
         "log.follow=false",
+        // log.showRoot=false would list the first commit with no files.
+        "-c",
+        "log.showRoot=true",
         // Paths from the repository's root, which the callers expect, even
         // with diff.relative set.
         "-c",
@@ -79,8 +82,6 @@ export function verifiedRange(concept: Pick<Concept, "frontmatter">): {
   return range;
 }
 
-export type GitDates = Map<string, { at: Date; raw: string }>;
-
 // Only full datetimes with a UTC offset, so the result does not depend on the
 // machine's time zone. Anything else counts as no date.
 function parseDate(value: unknown): Date | null {
@@ -132,50 +133,41 @@ export function gitDate(
   return at && raw && commit ? { at, raw, commit } : undefined;
 }
 
-// First commit date per file under the bundle root, in one git call: when
-// it was added, by the author date, as gitDate. A renamed file counts from
-// the rename (renames are not detected, so the new path is added there).
-// Empty when the bundle is not in a git repository.
-export function firstGitDates(root: string): GitDates {
-  return datesOf(root, [
+// Date of the last commit that added the file, by the author date, as
+// gitDate and from the file's own history: a path used again after a
+// delete is dated from that add. A renamed file counts from the rename
+// (renames are not detected, so the new path is added there). Undefined
+// when no commit added it or the bundle is not in a git repository. One
+// walk per path, not one for the bundle: only the file's own history
+// drops a side branch whose add of the path did not survive a merge. A
+// merge that settled two adds of the path unlike both keeps both branches:
+// the add git lists first (by commit date) is taken. Slower than one walk for the bundle, and run
+// only in the first migration.
+export function firstGitDate(
+  root: string,
+  path: string,
+): { at: Date; raw: string } | undefined {
+  const output = git(root, [
     "log",
     "--no-renames",
-    "--name-only",
     "--diff-filter=A",
     // A file a merge alone added is added there; without this, a merge
-    // names none.
+    // shows no files. A merge that did not add it is still listed, with
+    // no file: the add is the first entry naming one.
     "--cc",
+    "--name-only",
     "--format=%x00%aI",
     "--",
-    ".",
+    path,
   ]);
-}
-
-// The first date git log gives each file. The log is newest first, so for
-// firstGitDates that is the last add (a path used again after a delete is
-// dated from that add). Paths are read from the repository's root
-// (--relative does not apply to the files a merge names) and made relative
-// to the bundle root here.
-function datesOf(root: string, args: string[]): GitDates {
-  const dates: GitDates = new Map();
-  const prefix = git(root, ["rev-parse", "--show-prefix"]);
-  if (prefix === null) return dates;
-  const under = prefix.trim();
-  const output = git(root, args);
-  if (output === null) return dates;
-  for (const entry of output.split("\0")) {
+  for (const entry of output?.split("\0") ?? []) {
     const [header, ...files] = entry.split("\n");
+    if (!files.some((f) => f.trim() !== "")) continue;
     const raw = header?.trim() ?? "";
     const at = parseDate(raw);
-    if (!at) continue;
-    for (const file of files) {
-      const full = file.trim();
-      if (full === "" || !full.startsWith(under)) continue;
-      const path = full.slice(under.length);
-      if (!dates.has(path)) dates.set(path, { at, raw });
-    }
+    return at ? { at, raw } : undefined;
   }
-  return dates;
+  return undefined;
 }
 
 // When each concept was last updated: generated.at, then the legacy

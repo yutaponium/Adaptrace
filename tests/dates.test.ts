@@ -227,6 +227,45 @@ test("a rename keeps the history, and an old verified is no record", async () =>
   }
 });
 
+test("the git walk reads names git quotes, across a rename and a move not committed", async () => {
+  const r = await repo();
+  // The walk reads each path: nothing left unsure or refused.
+  const check = async () => {
+    const b = await loadBundle(r.bundle);
+    const c = gitCheck(b, [...b.concepts.values()]);
+    return {
+      stale: [...c.stale.keys()],
+      unsure: [...c.unsure],
+      refused: c.refused,
+    };
+  };
+  const clean = { stale: [], unsure: [], refused: null };
+  try {
+    await r.write('req/a"b.md', DOC(GENERATED, "one"));
+    r.commit();
+    // A key outside the content: the walk reads the commit, no change.
+    await r.write('req/a"b.md', DOC(`state: done\n${GENERATED}`, "one"));
+    r.commit();
+    expect(await check()).toEqual(clean);
+    // Renamed in a commit: the walk follows it back.
+    Bun.spawnSync([
+      "git",
+      "-C",
+      r.dir,
+      "mv",
+      '.adaptrace/req/a"b.md',
+      '.adaptrace/req/c"d.md',
+    ]);
+    r.commit();
+    expect(await check()).toEqual(clean);
+    // Moved without a commit: found by its blob, from the quoted path.
+    await rename(join(r.bundle, 'req/c"d.md'), join(r.bundle, "req/e.md"));
+    expect(await check()).toEqual(clean);
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
 test("a shallow clone says the check was not made", async () => {
   const r = await repo();
   const clone = await mkdtemp(join(tmpdir(), "adaptrace-shallow-"));
@@ -769,6 +808,24 @@ test("migrate-dates dates a path used again from its last add, and takes modifie
     const plan = migrateDates(await loadBundle(r.bundle));
     expect(plan.changes.map((c) => [c.path, c.created, c.modified])).toEqual([
       ["req/a.md", "2026-10-15T09:00:00+09:00", "2026-11-20T09:00:00+09:00"],
+    ]);
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
+test("migrate-dates takes no created from an add of a path used again without a commit", async () => {
+  const r = await repo();
+  try {
+    await r.write("req/a.md", DOC(GENERATED, "first"));
+    r.commit("2026-03-01T09:00:00+09:00");
+    await rm(join(r.bundle, "req/a.md"));
+    r.commit("2026-04-01T09:00:00+09:00");
+    // Written again, not committed: the add on 03-01 was another document.
+    await r.write("req/a.md", DOC(GENERATED, "second"));
+    const plan = migrateDates(await loadBundle(r.bundle));
+    expect(plan.changes.map((c) => [c.path, c.created])).toEqual([
+      ["req/a.md", "2026-11-01T10:00:00+09:00"],
     ]);
   } finally {
     await rm(r.dir, { recursive: true, force: true });

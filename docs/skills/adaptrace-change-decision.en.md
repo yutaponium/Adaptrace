@@ -164,7 +164,7 @@ state: approved
 requested_by: /stakeholders/sales.md
 received_at: 2026-11-10T09:30:00+09:00
 changes: /requirements/req-7-report.md
-generated: { by: human:sato, at: 2026-11-10T09:30:00+09:00 }
+generated: { by: human:sato, at: 2026-11-10T09:30:00+09:00, sha256: { frontmatter: "v1:…", body: "v1:…" } }
 ---
 
 # 検索結果をCSVで出力できるようにする
@@ -176,7 +176,7 @@ generated: { by: human:sato, at: 2026-11-10T09:30:00+09:00 }
 2026-11-26の変更管理の会議（議長：田中）で、承認した。営業部門からの要望が多く、出力の機能は既存の帳票の仕組みで作れるため。
 ```
 
-- The `state` in the example is the value after `set` changes it. The `generated` in the example is still as it was when the request was taken in. When you run `stamp` after writing, `generated` becomes the date and time from step 0 and the user who asked for the record, and `modified` is written too
+- The `state` in the example is the value after `set` changes it. The `generated` in the example is still as it was when the request was taken in. The `sha256` values, `created` and `modified` are left out. When you run `stamp` after writing, `generated` becomes the date and time from step 0 and the user who asked for the record, and `modified` is updated too
 
 ## 5. Record
 

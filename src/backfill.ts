@@ -131,10 +131,12 @@ function uncommittedMoves(bundle: Bundle, prefix: string): Map<string, string> {
     "--no-renames",
     "--name-only",
     "--diff-filter=D",
+    // Paths as they are, never quoted, each ended by a NUL.
+    "-z",
     "HEAD",
     "--",
   ]);
-  for (const path of (deleted ?? "").split("\n")) {
+  for (const path of (deleted ?? "").split("\0")) {
     if (!path.startsWith(prefix) || !path.endsWith(".md")) continue;
     // index.md and log.md are no documents of the bundle.
     if (
@@ -259,7 +261,10 @@ export function gitCheck(bundle: Bundle, only: readonly Concept[]): GitCheck {
         "--follow",
         "--first-parent",
         "--name-status",
-        "--format=%x00%H %P",
+        // Paths as they are, never quoted: each field ends with a NUL,
+        // and each commit starts with \x01.
+        "-z",
+        "--format=%x01%H %P",
         "--",
         // From the bundle's root, where git runs: pathspecs are literal.
         posix.relative(prefix.replace(/\/$/, ""), headPath),
@@ -271,13 +276,21 @@ export function gitCheck(bundle: Bundle, only: readonly Concept[]): GitCheck {
       // Whether the walk reached an answer: a record, a change, or the
       // commit that added the document. Not when it ran out of commits.
       let reached = false;
-      for (const entry of log.split("\0").filter((e) => e.trim() !== "")) {
+      for (const entry of log.split("\x01").filter((e) => e.trim() !== "")) {
         reached = true;
-        const [header, ...rest] = entry.split("\n");
+        // The header, then the status and its paths: one path, or the old
+        // and the new for a rename.
+        const [header, ...fields] = entry.split("\0");
         const [commit, parent] = (header ?? "").trim().split(/\s+/);
         // No parent: the first commit, which added the file with its record.
         if (!commit || !parent) break;
-        const status = rest.find((l) => /^[A-Z]/.test(l))?.split("\t") ?? [];
+        // Only the status follows the newline after the header: a path is
+        // taken as it is.
+        const [first, ...paths] = fields;
+        const code = first?.replace(/^\n/, "");
+        const status = /^[A-Z]/.test(code ?? "")
+          ? [code, ...paths.filter((p) => p !== "")]
+          : [];
         // Paths from the repository's root: the old one for a rename.
         const newPath = status.at(-1);
         const oldPath = status[0]?.startsWith("R") ? status[1] : newPath;
