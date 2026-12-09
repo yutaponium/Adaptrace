@@ -112,9 +112,10 @@ function hashDated(
   at: string,
   stamp: Stamp,
 ): string | null {
-  // The date is of the last commit that named the file, merges left out
-  // (migrate-dates): the content at that commit must be the one now, or a
-  // merge changed it after.
+  // The date is of the last commit that changed the file, a merge
+  // included when it changed the file itself (gitDates). git log -1 gives
+  // that merge too: history simplification keeps a merge that differs from
+  // every parent. The content at that commit must be the one now.
   const commit = git(root, ["log", "-1", "--format=%H%x00%aI", "--", path])
     ?.trim()
     .split("\0");

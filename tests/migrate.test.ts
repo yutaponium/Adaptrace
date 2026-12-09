@@ -560,14 +560,24 @@ test("a content a merge changed is dated at the merge, not before it", async () 
     await r.write("req/c.md", DOC("", "c"));
     r.git("add", "-A");
     r.git("commit", "-q", "--no-edit");
-    const out = await cli(["migrate", r.bundle]);
+    const out = await cli(["migrate", r.bundle, "--write"]);
     expect(out.code).toBe(0);
     expect(out.out).toContain("req/a.md  dates, hash");
-    expect(out.out).toContain(
-      "generated: { by: process:git, at: 2026-01-10T09:00:00+09:00",
-    );
-    expect(out.out).not.toContain("at: 2026-01-03T09:00:00+09:00");
     expect(out.out).toContain("req/c.md  dates, hash");
+    const merged = "{ by: process:git, at: 2026-01-10T09:00:00+09:00";
+    // a.md: the merge date, not a branch's (01-02) or main's (01-03);
+    // created stays at its first add.
+    const a = await r.read("req/a.md");
+    expect(a).toContain(`generated: ${merged}`);
+    expect(a).toContain(
+      "created: { by: process:git, at: 2026-01-01T09:00:00+09:00 }",
+    );
+    expect(a).not.toContain("2026-01-02");
+    expect(a).not.toContain("2026-01-03");
+    // c.md: added by the merge alone, so created is the merge too.
+    const c = await r.read("req/c.md");
+    expect(c).toContain(`generated: ${merged}`);
+    expect(c).toContain(`created: ${merged} }`);
   } finally {
     await rm(r.dir, { recursive: true, force: true });
   }

@@ -341,13 +341,13 @@ generated: { by: human:alice, at: 2026-12-01T10:00:00+09:00, sha256: { frontmatt
 
 バンドル全体の `migrate` は、gitの日時で最終更新を補っていた文書に、日時を書きます（[ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)）。
 
-- `missing-generated` の文書に、その文書を最後に変えたコミットのauthor dateで、`generated: { by: process:git, at }` を書きます
+- `missing-generated` の文書に、その文書を最後に変えたコミットのauthor dateで、`generated: { by: process:git, at }` を書きます。マージのコミットが自分で追加・変更した文書（衝突の解消など）は、そのマージのコミットの日時になります
 - `modified` のない文書には、`generated` と同じ `by` と `at` を書きます。`generated` を書く文書で、今の `modified` がそれより古いときも、書き直します。それより新しい `verified` か `review_requested` の項目があれば、最も新しい項目の `by` と `at` を書きます。見直しと、Adaptraceによる書き換えも、何かを変えたことに当たるためです（[ADR-068](../../.adaptrace/decisions/adr-068-dates-and-wording-review.md)）
-- `created` のない文書には、その文書を追加したコミットのauthor dateで、`created: { by: process:git, at }` を書きます。名前を変えた文書は、名前を変えたコミットの日時になります。そのコミットが `generated.at` より後なら、`generated` と同じ値にします。コミットのない文書も、`generated` と同じ値にします。マージのコミットの中でだけ追加した文書は、追加したコミットが見つからないので、`generated` と同じ値になります。削除した後に同じパスで作り直した文書は、最後に追加したコミットの日時になります
+- `created` のない文書には、その文書を追加したコミットのauthor dateで、`created: { by: process:git, at }` を書きます。名前を変えた文書は、名前を変えたコミットの日時になります。そのコミットが `generated.at` より後なら、`generated` と同じ値にします。コミットのない文書も、`generated` と同じ値にします。マージのコミットの中でだけ追加した文書は、そのマージのコミットの日時になります。削除した後に同じパスで作り直した文書は、最後に追加したコミットの日時になります
 - `created` と `modified` は、`generated` の直前に置きます。`null` と書いたキーや、形の正しくない値は書き換えません。形の正しくない値は、`validate` が示します
 - `generated` がなく古い `timestamp` だけがある文書は、`by` を写せないので、書き換えません。規則に合わない文書として示します。見直してから `migrate <文書> --reviewed --by <actor>` で記録します
 - `generated` に `by` だけがあり `at` がない文書は、`by` を残して日時を書きます。`generated` の日時が読めない文書（`at` の形式が違うなど）と、`by` が空の文書は、書き換えません。見直してから `migrate <文書> --reviewed --by <actor>` で記録します
-- `verified` だけがある文書も、最後のコミットの日時を書きます。gitから日時を取れない文書だけは、最も古い `verified.at` を書きます。マージのコミットが追加・変更した文書も、そのマージのコミットの日時を書きます。`verified` もない文書があれば、移行を断ります。どちらも、これまで最終更新にしていた日時です
+- `verified` だけがある文書も、最後のコミットの日時を書きます。gitから日時を取れない文書だけは、最も古い `verified.at` を書きます。`verified` もない文書があれば、移行を断ります。どちらも、これまで最終更新にしていた日時です
 - `generated` のほかの項目は残します
 
 #### ハッシュの追加
