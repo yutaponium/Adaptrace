@@ -284,7 +284,10 @@ export function gitCheck(bundle: Bundle, only: readonly Concept[]): GitCheck {
         const [commit, parent] = (header ?? "").trim().split(/\s+/);
         // No parent: the first commit, which added the file with its record.
         if (!commit || !parent) break;
-        const [code, ...paths] = fields.map((f) => f.replace(/^\n/, ""));
+        // Only the status follows the newline after the header: a path is
+        // taken as it is.
+        const [first, ...paths] = fields;
+        const code = first?.replace(/^\n/, "");
         const status = /^[A-Z]/.test(code ?? "")
           ? [code, ...paths.filter((p) => p !== "")]
           : [];

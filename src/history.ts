@@ -141,7 +141,7 @@ export function gitDate(
 // walk per path, not one for the bundle: only the file's own history
 // drops a side branch whose add of the path did not survive a merge. A
 // merge that settled two adds of the path unlike both keeps both branches:
-// the later add is taken. Slower than one walk for the bundle, and run
+// the add git lists first (by commit date) is taken. Slower than one walk for the bundle, and run
 // only in the first migration.
 export function firstGitDate(
   root: string,
