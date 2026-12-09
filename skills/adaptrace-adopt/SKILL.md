@@ -48,7 +48,7 @@ Adaptraceのskillに共通の決まり。
   - `sources` は、題ごとに `--set sources=<題>` を繰り返す。一覧全体を置き換え、同じ題の出典は `resource` などを残す。`resource` や `url` のある出典を新しく追加するときだけは、手で書き、`stamp` で記録する
   - 依存関係のキーは `adaptrace link`（下の「依存関係を変えるとき」）、`supersedes` は `adaptrace supersede` で変える。`set` は、これらのキーと記録のキー（`generated`、`verified`、`modified`、`created`、`timestamp`、`review_requested`、`resource_sha256`）を断る。`resource_sha256` は、`review --files` で記録する
   - 既存の文書の本文を手で変えたら、書き終えた後に記録する。見直しの記録は、下の「見直しを記録するとき」に従い、`adaptrace review` で書く。見直しでない変更（skillの手順で本文に追記したときなど）は、`adaptrace stamp <文書>... --by <by> --at <日時> --write` で `generated` を書く。`by` と `at` は、skillの手順が `generated` に書くと決めた値にする
-  - 新しい文書を手で作るときは、フロントマターも手で書く。`created: { by, at }` を書き、値は `stamp` に渡す `--by` と `--at` と同じにする。`generated` と `modified` は書かない。その後に `stamp` を実行し、ハッシュ付きの `generated` と `modified` を書かせる。手で書いた `generated` には、ハッシュがない。`stamp` は、その文書を共通の検査で断る
+  - 新しい文書を手で作るときは、フロントマターも手で書く。`created: { by, at }` を書き、値は `stamp` に渡す `--by` と `--at` と同じにする。`generated` と `modified` は書かない。その後に `stamp` を実行し、ハッシュ付きの `generated` と `modified` を書かせる。手で書いた `generated` には、ハッシュがない。`stamp` は、その文書を共通の検査で断る。skillの手順が、元の日時を残すために `generated` を手で書くと決めているときは、その手順に従う
   - 見直しの依頼（`review_requested`）の項目は、手で削除しない。「見直しを記録するとき」に従い、`adaptrace review` で済ませる（ADR-072）
   - `adaptrace new`、`supersede`、`sync`、`stamp`、`set`、`link`、`review`、`settle` など、`--write` で書き込むコマンドは、記録を自分で書く。その後に本文を手で変えたら、上のとおり記録する
   - `stamp`、`set`、`link`、`review` が `give a later --at` で断ったら、その文書には `--at` より後の記録がある。`--at` を付けずに実行し直す。今の日時で書く。ただし、skillの手順が `--at` を外さないと決めている場合は、その手順に従う
@@ -136,7 +136,6 @@ title: ログインにMFAを入れる       # 本文の見出しや内容から
 owner: sato                       # 文書に書いてあるときだけ。なければ尋ねる
 derived_from: null                # 根拠。根拠がないと利用者が確認したときの例
 created: { by: human:tanaka, at: 2026-09-01T10:00:00+09:00 }
-modified: { by: human:sato, at: 2026-11-10T10:00:00+09:00 }
 generated: { by: human:sato, at: 2026-11-10T10:00:00+09:00 }
 ```
 
@@ -167,11 +166,11 @@ generated: { by: human:sato, at: 2026-11-10T10:00:00+09:00 }
   - 移す文書と、分けた文書：内容を書いたのは人なので、元のファイルを最後に変えたコミットの作者（`git log -1 --format=%an -- <元のパス>`）から `human:<id>` を提案し、確認を取る。`<id>` は、英小文字、数字、`-` にする。作者名に空白や日本語が含まれるときや、共有のアカウントのときは、利用者に尋ねる
   - 新しく作る文書：エージェントが作ったことが分かる値にする（「共通の書き方」の `generated.by`）
 - `status` には、ライフサイクル（`draft`、`stable`、`deprecated`）だけを書く。進み具合は `state` に書く
-- キーの位置：`created`、`modified`、`generated` を、この順でフロントマターの最後に置く。ほかのキー（`state`、`owner`、依存関係のキー、`resource` など）は、その前に置く。この決まりは、手で書くフロントマターについて、「共通の書き方」にある「新しいキーの位置と書き方」より優先する。`set` や `link` が書いたキーの位置は、そのままにする
+- キーの位置：`created` と `generated` を、この順でフロントマターの最後に置く。`modified` は、手順5の6の `migrate` が `generated` の直前に書く。ほかのキー（`state`、`owner`、依存関係のキー、`resource` など）は、その前に置く。この決まりは、手で書くフロントマターについて、「共通の書き方」にある「新しいキーの位置と書き方」より優先する。`set` や `link` が書いたキーの位置は、そのままにする
 - `created` は、文書ができた日時と作った人を表す。`generated` と同じ形で書く
   - 移す文書と、分けた文書：元のファイルを最初にコミットした日時と作者。`git log --diff-filter=A --format="%aI %an" -- <元のパス>` の最後の行から、`generated.by` と同じ決まりで提案する。元のファイルをまだコミットしていなければ何も出ないので、日時は今の日時、`by` は `generated.by` と同じ決まりにする
   - 新しく作る文書：`generated` と同じ値
-- `modified` は、`generated` と同じ値にする。手順5の6の `migrate <文書> --by` が、今の日時（UTCの `Z`）に書き換える。差分では、そのことを添えて示す
+- `modified` は手で書かない。手順5の6の `migrate <文書> --by` が、`--by` の値と今の日時（UTCの `Z`）で書く。差分では、そのことを添えて示す
 - このskillでは、例外として `generated` を手で書く（「共通の書き方」の「日時の記録とフロントマターの変更」）。元のファイルの日時を残すためである。手で書いた `generated` には、内容のハッシュ（`sha256`）がない。ハッシュのない文書は、更新漏れを調べられず、`validate --strict` で失敗する（`missing-content-hash`）。そのため、書いた直後に `adaptrace migrate <文書>... --by` でハッシュを追加する（手順5の6）。`adaptrace stamp <文書>` は使わない。記録の日時を今の日時にしてしまうためである
 
 ### 置き場所とファイル名
@@ -208,7 +207,6 @@ sources:
   - title: 顧客のRFP                # 根拠。バンドルの外の資料の例
 resource_sha256: 3b1c2559…（`stale` が示した64桁）
 created: { by: claude-code/claude-opus-5-5, at: 2026-11-25T10:00:00+09:00 }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-11-25T10:00:00+09:00 }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-25T10:00:00+09:00 }
 ```
 
@@ -273,7 +271,7 @@ generated: { by: claude-code/claude-opus-5-5, at: 2026-11-25T10:00:00+09:00 }
 3. 依存関係を書く。既存の文書への追加は、手で書かず、`adaptrace link` で行う（下の決まり）
 4. `index.md` と `log.md` を更新する
 5. 代わりの文書のSHA-256を、`stale` の値で記録する（「代わりの文書を置く場合」）。6の `migrate` より前に行う
-6. `generated` を手で書いたすべての文書に、`adaptrace migrate <文書>... --by <エージェント>/<モデルのID> --write` で内容のハッシュを追加する。移した文書、分けた文書、新しく作った文書、フロントマターを追加した文書である。`generated` と `created` の日時は変わらない。`modified` は、`--by` の値と今の日時（UTCの `Z`）に変わる。`created` と `generated` の日時と、表記がそろわないことがあるが、正しい形なので書き直さない。追加するハッシュと `modified` の変更は、上で示す差分に含めず、書いた後に行うことを差分と一緒に伝えて、承認を得る。「記録の日時は変わらない」とだけ伝えない。`--by` は「共通の書き方」の `generated.by` と同じ決まりにする。書いた内容が記録のとおりであることを、書いたエージェントが確認するためである。バンドルがまだ移行されていないと、`migrate` は文書の指定を断る（ADR-085）。その場合は、利用者にバンドル全体の移行を案内し、`missing-content-hash` が残ることを伝える。出力の `Left as they are` に示された文書があれば、その理由と案内を利用者に示し、`missing-content-hash` が残ることを伝える
+6. `generated` を手で書いたすべての文書に、`adaptrace migrate <文書>... --by <エージェント>/<モデルのID> --write` で内容のハッシュを追加する。移した文書、分けた文書、新しく作った文書、フロントマターを追加した文書である。`generated` と `created` の日時は変わらない。`modified` は、`--by` の値と今の日時（UTCの `Z`）で書かれる。`created` と `generated` の日時と、表記がそろわないことがあるが、正しい形なので書き直さない。追加するハッシュと `modified` の変更は、上で示す差分に含めず、書いた後に行うことを差分と一緒に伝えて、承認を得る。「記録の日時は変わらない」とだけ伝えない。`--by` は「共通の書き方」の `generated.by` と同じ決まりにする。書いた内容が記録のとおりであることを、書いたエージェントが確認するためである。バンドルがまだ移行されていないと、`migrate` は文書の指定を断る（ADR-085）。その場合は、利用者にバンドル全体の移行を案内し、`missing-content-hash` が残ることを伝える。出力の `Left as they are` に示された文書があれば、その理由と案内を利用者に示し、`missing-content-hash` が残ることを伝える
 7. このskillが作成・変更したファイルを `git add` するかを尋ねる。おすすめは、追加することである。対象は、手順0の `init` が作ったファイル、新しく作ったファイル、移した文書、フロントマターを追加した文書、`link` で依存関係を追加した既存の文書、更新した `index.md` と `log.md`、案内を残した元のファイルである。`git mv` でステージされるのは移動だけで、その後に追加したフロントマターと `migrate` の変更はステージされない。追加しないと、移動だけがステージされた状態になることを伝える。ファイルを1つずつ挙げて追加する。`git add -A` や `git add .` は使わない。ほかの作業中のファイルまでステージするため。書いた後の確認で `set` や `link` を実行してファイルを変えたら、そのファイルをもう一度 `git add` するかを尋ねる
 
 書くときの決まり：
