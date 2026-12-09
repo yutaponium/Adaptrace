@@ -453,8 +453,7 @@ export function planBackfill(
   }
   if (!inGit && named === undefined) {
     return {
-      error:
-        "not in a git repository with a commit, so whether a content changed after its record cannot be checked; name the documents you have checked (adaptrace migrate <document>... --by <you>), or review each and record it with adaptrace migrate <document> --reviewed --by <you>",
+      error: `not in a git repository with a commit, so whether a content changed after its record cannot be checked; name the documents you have checked (adaptrace migrate <document>... --by <you>), or, for each of the others, ${reviewedAdvice}`,
     };
   }
   const skipped: Skipped[] = [];
@@ -480,14 +479,13 @@ export function planBackfill(
           unread
             ? {
                 path: c.path,
-                reason:
-                  "it has no record with a time to add the hash to: review it, then record the review with adaptrace migrate <document> --reviewed --by <you>, which makes its records anew",
+                reason: `it has no record with a time to add the hash to: ${reviewedAdvice}`,
                 remedy: { kind: "reviewed" },
               }
             : {
                 path: c.path,
                 reason:
-                  "it has no record to add the hash to: a document never recorded follows the rules, and adaptrace stamp records it once the bundle is migrated",
+                  "it has no record to add the hash to: a document never recorded follows the rules: adaptrace stamp records it in a bundle with adaptrace.yml",
               },
         );
       }
@@ -498,8 +496,7 @@ export function planBackfill(
     if (latest.some((e) => typeof e === "object" && !wellFormedRecord(e))) {
       skipped.push({
         path: c.path,
-        reason:
-          "its latest record has no by or no readable at: review it, then record the review with adaptrace migrate <document> --reviewed --by <you>, which makes its records anew",
+        reason: `its latest record has no by or no readable at: ${reviewedAdvice}`,
         remedy: { kind: "reviewed" },
       });
       return false;
@@ -516,8 +513,7 @@ export function planBackfill(
     if (latest.some((e) => typeof e !== "object")) {
       skipped.push({
         path: c.path,
-        reason:
-          "its latest record is the legacy timestamp: review it, then record the review with adaptrace migrate <document> --reviewed --by <you>, which makes its records anew",
+        reason: `its latest record is the legacy timestamp: ${reviewedAdvice}`,
         remedy: { kind: "reviewed" },
       });
       return false;
@@ -551,8 +547,7 @@ export function planBackfill(
     if (stale.has(concept.path)) {
       skipped.push({
         path: concept.path,
-        reason:
-          "stale-generated: its content changed after its latest record; review it, then record the review with adaptrace migrate <document> --reviewed --by <you> (--meaning-changed when the meaning changed)",
+        reason: `stale-generated: its content changed after its latest record; ${reviewedAdvice}`,
         remedy: { kind: "reviewed" },
       });
       continue;
@@ -580,10 +575,10 @@ export function planBackfill(
           path: concept.path,
           reason:
             seen === null
-              ? "git cannot search its history for the record, so whether this is a recorded document moved or changed cannot be told; review it, then record the review with adaptrace migrate <document> --reviewed --by <you>"
+              ? `git cannot search its history for the record, so whether this is a recorded document moved or changed cannot be told; ${reviewedAdvice}`
               : inHead
-                ? "git cannot tell whether its content changed after its latest record (no record in the commits read); review it, then record the review with adaptrace migrate <document> --reviewed --by <you>"
-                : `its record's time (${seen}) is in the git history, so it may be a recorded document moved, copied or changed, which git cannot follow; if you wrote it now with the time of its source (adopted from the same commit as another document), review it and record the review with adaptrace migrate <document> --reviewed --by <you>, which keeps generated (if it asks for --ack, review the newer dependencies first; do not give --ack without a review)`,
+                ? `git cannot tell whether its content changed after its latest record (no record in the commits read); ${reviewedAdvice}`
+                : `its record's time (${seen}) is in the git history, so it may be a recorded document moved, copied or changed, which git cannot follow; ${reviewedAdvice}; without --meaning-changed it keeps generated, as for a document you wrote now with the time of its source (adopted from the same commit as another document) (if it asks for --ack, review the newer dependencies first; do not give --ack without a review)`,
           remedy: { kind: "reviewed" },
         });
         continue;
@@ -592,8 +587,7 @@ export function planBackfill(
     if (unsure.has(concept.path) && !vouched) {
       skipped.push({
         path: concept.path,
-        reason:
-          "git cannot tell whether its content changed after its latest record (not committed yet, or no record in the commits read); review it, then record the review with adaptrace migrate <document> --reviewed --by <you>, or, for a document you just wrote with the time of its source, add the hash with adaptrace migrate <document>... --by <you>",
+        reason: `git cannot tell whether its content changed after its latest record (not committed yet, or no record in the commits read); ${reviewedAdvice}, or, for a document you just wrote with the time of its source, add the hash with adaptrace migrate <document>... --by <you>`,
         remedy: { kind: "reviewed" },
       });
       continue;

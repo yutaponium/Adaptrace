@@ -18,7 +18,12 @@ import {
   parseConfig,
   readConfig,
 } from "./config";
-import { type FormIssue, formIssues, VALIDATE_ERRORS } from "./conformance";
+import {
+  type FormIssue,
+  formIssues,
+  reviewedAdvice,
+  VALIDATE_ERRORS,
+} from "./conformance";
 import { backfillable, latestRecords, unhashedRequest } from "./drift";
 import { comments, parseDocument, safeEdit } from "./frontmatter";
 import { recordHash, textHashedStamp } from "./hash";
@@ -378,7 +383,7 @@ export function planMigrate(
           .map((c) => c.path);
         if (need.length > 0) {
           return {
-            error: `not a git repository, and these documents need a date or a hash from git: ${need.join(", ")}; migrate the bundle in a git clone; outside git, record each document you reviewed with adaptrace migrate <document> --reviewed --by <you>, and add the hash of each document you checked with adaptrace migrate <document>... --by <you>`,
+            error: `not a git repository, and these documents need a date or a hash from git: ${need.join(", ")}; migrate the bundle in a git clone; outside git, add the hash of each document you checked with adaptrace migrate <document>... --by <you>, and for each of the others, ${reviewedAdvice}`,
           };
         }
       }
@@ -405,16 +410,14 @@ export function planMigrate(
       for (const path of dates.unreadable) {
         notes.push({
           path,
-          reason:
-            "generated has no by or no readable at: review it, then record the review with adaptrace migrate <document> --reviewed --by <you>, which makes its records anew",
+          reason: `generated has no by or no readable at: ${reviewedAdvice}`,
           remedy: { kind: "reviewed" },
         });
       }
       for (const path of dates.timestampOnly) {
         notes.push({
           path,
-          reason:
-            "only the legacy timestamp: review it, then record the review with adaptrace migrate <document> --reviewed --by <you>, which makes its records anew",
+          reason: `only the legacy timestamp: ${reviewedAdvice}`,
           remedy: { kind: "reviewed" },
         });
       }
@@ -453,8 +456,7 @@ export function planMigrate(
                 ? config === null
                   ? {
                       path: s.path,
-                      reason:
-                        "its generated has no at: review it, then record the review with adaptrace migrate <document> --reviewed --by <you>, which makes its records anew",
+                      reason: `its generated has no at: ${reviewedAdvice}`,
                       remedy: { kind: "reviewed" },
                     }
                   : {

@@ -27,11 +27,12 @@ import { DATE_ONLY_OCCURRED_AT, type Issue, validate } from "./validate";
 export function missingDateIssues(bundle: Bundle): Issue[] {
   // A bundle stamp refuses is told what lets it record (ADR-084). Read
   // once, and only for a document that needs it: validate runs often.
-  let record: string | undefined;
-  const stampAdvice = () => {
-    record ??= configIssue(bundle) ?? "record it with 'adaptrace stamp'";
-    return record;
+  let config: { issue: string | null } | undefined;
+  const configOf = () => {
+    config ??= { issue: configIssue(bundle) };
+    return config.issue;
   };
+  const stampAdvice = () => configOf() ?? "record it with 'adaptrace stamp'";
   return (
     [...bundle.concepts.values()]
       // Not when validate already warns about generated (invalid-generated,
@@ -44,7 +45,7 @@ export function missingDateIssues(bundle: Bundle): Issue[] {
         line: 1,
         // A record that does not follow the rules is fixed as the entry
         // check tells it (ADR-084); one never recorded is recorded by stamp.
-        message: `no readable 'generated.at' with the date of the content, so it cannot be compared (${formAdviceOf(c) ?? stampAdvice()}; a bundle dated by git before v3.0.0 is dated with 'adaptrace migrate')`,
+        message: `no readable 'generated.at' with the date of the content, so it cannot be compared (${formAdviceOf(c) ?? stampAdvice()}${configOf() !== null ? "; a bundle dated by git before v3.0.0 is dated with 'adaptrace migrate'" : ""})`,
       }))
   );
 }

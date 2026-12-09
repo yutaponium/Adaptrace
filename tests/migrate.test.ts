@@ -1661,3 +1661,21 @@ test("migrate --reviewed removes a legacy timestamp behind a later record, which
     await rm(r.dir, { recursive: true, force: true });
   }
 });
+
+test("a document the hash step leaves for a review is told about --meaning-changed (ADR-084)", async () => {
+  const r = await repo();
+  try {
+    await r.write("req/a.md", DOC(GENERATED));
+    r.commit("2026-11-02T09:00:00+09:00");
+    await r.write("req/a.md", DOC(GENERATED, "changed without a record"));
+    r.commit("2026-11-03T09:00:00+09:00");
+    const out = await cli(["migrate", r.bundle]);
+    expect(out.out).toContain("req/a.md");
+    expect(out.out).toContain("stale-generated");
+    expect(out.out).toContain(
+      "--reviewed --by <you> (--meaning-changed when the meaning changed)",
+    );
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
