@@ -228,6 +228,7 @@ function gitReady(bundle: Bundle): { inGit: boolean } | { error: string } {
   const status = git(root, [
     "status",
     "--porcelain",
+    "-z",
     "--untracked-files=all",
     "--",
     ".",
@@ -236,9 +237,10 @@ function gitReady(bundle: Bundle): { inGit: boolean } | { error: string } {
     return { error: "git status failed in the bundle; run it to see why" };
   }
   if (status.trim() !== "") {
+    // -z: paths as they are, not quoted.
     const files = status
-      .split("\n")
-      .filter((l) => l.trim() !== "")
+      .split("\0")
+      .filter((l) => l.length > 3)
       .map((l) => l.slice(3));
     return {
       error: `the bundle has changes not committed (${files.slice(0, 5).join(", ")}${files.length > 5 ? ", ..." : ""}): commit or stash them, then run adaptrace migrate, so the migration is a change of its own`,
@@ -248,6 +250,7 @@ function gitReady(bundle: Bundle): { inGit: boolean } | { error: string } {
   // vouches for none of it.
   const ignored = git(root, [
     "ls-files",
+    "-z",
     "--others",
     "--ignored",
     "--exclude-standard",
@@ -258,7 +261,7 @@ function gitReady(bundle: Bundle): { inGit: boolean } | { error: string } {
     return { error: "git ls-files failed in the bundle; run it to see why" };
   }
   const outside = ignored
-    .split("\n")
+    .split("\0")
     .filter(
       (p) => bundle.concepts.has(p) || bundle.invalid.some((e) => e.path === p),
     );

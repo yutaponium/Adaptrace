@@ -1364,3 +1364,21 @@ test("a bundle root with another bundle inside is refused", async () => {
     await rm(r.dir, { recursive: true, force: true });
   }
 });
+
+test("a document git ignores is found by its name as it is, quotes and all", async () => {
+  const r = await repo();
+  try {
+    await r.write("req/a.md", DOC(GENERATED));
+    await writeFile(join(r.dir, ".gitignore"), "*ign*.md\n");
+    r.commit();
+    await r.write(
+      'req/ign"q.md',
+      DOC("verified: { by: human:x, at: 2026-01-01T00:00:00Z }\n"),
+    );
+    const out = await cli(["migrate", r.bundle]);
+    expect(out.code).toBe(2);
+    expect(out.out).toContain('req/ign"q.md');
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
