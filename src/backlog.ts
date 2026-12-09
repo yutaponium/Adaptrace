@@ -17,7 +17,7 @@ import {
 } from "./backlog-files";
 import { serialize } from "./backlog-yaml";
 import type { Bundle, Concept } from "./bundle";
-import { adviceFor, formIssueOf } from "./conformance";
+import { adviceOf, formIssueOf } from "./conformance";
 import type { Frontmatter } from "./frontmatter";
 import { hashedStamp } from "./hash";
 import { resolvePath } from "./links";
@@ -492,7 +492,7 @@ export function planSync(
         leftOutPaths.add(path);
         plan.errors.push({
           path,
-          message: `${issue.reason}; ${adviceFor([issue])}`,
+          message: `${issue.reason}; ${adviceOf(issue)}`,
         });
       }
       return true;

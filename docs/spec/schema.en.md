@@ -358,16 +358,20 @@ Every command that writes first runs the entry check ([ADR-082](../../.adaptrace
   - A document whose content changed after its record, and one with review requests, follow the rules too. Each command decides how to deal with that state
 - The documents checked are those the command writes
   - `validate`'s errors (a cycle, for example) are not part of this check. As in v2.x, each command decides about them: `stamp`, and `set` when it writes `generated` (a change of `title` or `sources`), refuse a document with errors; the other commands refuse a change that adds errors, so that a change that clears one, such as `link` removing a dependency in a cycle, can be made
-  - When the only reason is a hash of a method a later version wrote, it advises updating Adaptrace instead of `migrate`
   - `supersede` checks the new document, the old one, and every document it relinks (not `status: deprecated`)
   - `new`, `extract --write`, `meeting --write` and the MCP `propose_document` check the content to be written, records given with `--set` included
   - `sync --write` checks the bundle's `adaptrace.yml`, then leaves out only the tasks that do not follow the rules, with the reason. It syncs the others
   - `assess` does not refuse. It proposes no update for a document that does not follow the rules, and gives the reason in that dependent's `withheld`
-- A refusal names each document as `<path>: <reason>`, then gives this advice
+- A refusal names each document as `<path>: <reason>: <advice>`. The advice follows from the reason
+  - A record without a hash:
 
 ```text
-fix validate's errors, or bring it to the rules with adaptrace migrate (adaptrace migrate <document> --by <you> for a content you checked is as recorded, --reviewed for one you reviewed)
+bring it to the rules with adaptrace migrate (adaptrace migrate <document> --by <you> for a content you checked is as recorded, --reviewed for one you reviewed)
 ```
+
+  - A review request without a hash: review the document, then record it with `migrate <document> --reviewed --by <actor>`
+  - The legacy `timestamp`, a record without `by` or `at`, a request that cannot be read, a `review_requested` that is not a list, or a `sha256` that is not valid: `migrate` cannot fix these, so it says to fix them by hand. A `sha256` that is not valid is removed, then added with `migrate <document> --by`
+  - A hash of a method a later version wrote: update Adaptrace
 
 - Up to v2.x, each command judged and advised on its own about records and requests without a hash and the old `timestamp`. v3.0.0 replaced that with this check
 

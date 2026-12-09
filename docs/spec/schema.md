@@ -363,16 +363,20 @@ generated: { by: human:alice, at: 2026-12-01T10:00:00+09:00, sha256: { frontmatt
   - 記録の後に内容が変わった文書と、見直しの依頼がある文書も、規則に合います。状態の扱いは、それぞれのコマンドが決めます
 - 調べる文書は、コマンドが書き込む文書です
   - `validate` のエラー（循環依存など）は、この検査では調べません。エラーの扱いは、v2.xと同じく各コマンドが決めます。`stamp` と、`generated` を書く `set`（`title` か `sources` の変更）は、エラーのある文書を断ります。ほかのコマンドは、変更でエラーが増えるときに断ります。`link` で循環依存を外すなど、エラーを解消する変更ができるようにするためです
-  - 後のバージョンが書いた方式のハッシュだけが理由なら、`migrate` ではなく、Adaptraceの更新を案内します
   - `supersede` では、新しい文書、古い文書、付け替えるすべての文書（`status: deprecated` を除く）です
   - `new`、`extract --write`、`meeting --write`、MCPの `propose_document` では、書き込む予定の内容を調べます。`--set` で渡した記録も含みます
   - `sync --write` は、バンドルの `adaptrace.yml` を調べた後、規則に合わないタスクだけを同期から外し、理由を示します。ほかのタスクは同期します
   - `assess` は断りません。規則に合わない文書には更新案を作らず、各依存元の `withheld` に理由を示します
-- 断るときは、文書ごとに `<パス>: <理由>` を示し、最後に次の案内を付けます
+- 断るときは、文書ごとに `<パス>: <理由>: <案内>` を示します。案内は理由で決まります
+  - 記録にハッシュがない：次の文を示します
 
 ```text
-fix validate's errors, or bring it to the rules with adaptrace migrate (adaptrace migrate <document> --by <you> for a content you checked is as recorded, --reviewed for one you reviewed)
+bring it to the rules with adaptrace migrate (adaptrace migrate <document> --by <you> for a content you checked is as recorded, --reviewed for one you reviewed)
 ```
+
+  - ハッシュのない見直しの依頼：見直してから `migrate <文書> --reviewed --by <actor>` で記録するよう示します
+  - 旧形式の `timestamp`、`by` か `at` のない記録、読めない依頼、リストでない `review_requested`、正しくない `sha256`：`migrate` では直せないので、手で修正するよう示します。正しくない `sha256` は、削除してから `migrate <文書> --by` で追加します
+  - 後のバージョンが書いた方式のハッシュ：Adaptraceの更新を示します
 
 - v2.xまでは、ハッシュのない記録や依頼、古い `timestamp` について、各コマンドが個別に判定し、案内していました。v3.0.0で、この検査に置き換えました
 

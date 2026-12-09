@@ -242,7 +242,7 @@ export function wellFormedRecord(entry: unknown): boolean {
   );
 }
 
-// Whether stamp --backfill can add the hash to `fm`, as planBackfill picks
+// Whether migrate's hash step can add the hash to `fm`, as planBackfill picks
 // its documents: every latest record is a mapping without a hash (not the
 // legacy timestamp, nor one of a method a later version wrote), and every
 // review request has one.
@@ -272,7 +272,9 @@ function uncheckedAdvice(fm: Frontmatter): string {
     (e) => recordHash(e).kind === "unknown-method",
   )
     ? "update Adaptrace"
-    : migrateAdvice;
+    : latestRecords(fm).some((e) => typeof e === "string")
+      ? "write generated: { by, at } by hand in place of the legacy timestamp"
+      : migrateAdvice;
 }
 
 // Documents the hash cannot check (ADR-064, v3.0.0): a record, but no

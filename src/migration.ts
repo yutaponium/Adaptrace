@@ -1,5 +1,6 @@
 // `adaptrace migrate` (ADR-082): brings a bundle to the data format of this
-// version. It does what migrate-dates and stamp --backfill did, in one
+// version. It does what migrate-dates and stamp --backfill did before
+// v3.0.0, in one
 // plan: the dates taken from git, the hash added where git shows no change
 // since the record, and adaptrace.yml with the format. What cannot be done
 // without a person is listed; a person who reviewed such a document records

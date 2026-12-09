@@ -74,7 +74,11 @@ const WRITES: [string, string[]][] = [
 
 // Every write command refuses tasks/setup.md with `reason`, and writes
 // nothing.
-async function refusedEverywhere(dir: string, reason: string) {
+async function refusedEverywhere(
+  dir: string,
+  reason: string,
+  advice = "adaptrace migrate",
+) {
   const path = join(dir, "tasks/setup.md");
   const before = await readFile(path, "utf8");
   for (const [name, args] of WRITES) {
@@ -89,7 +93,7 @@ async function refusedEverywhere(dir: string, reason: string) {
     expect([name, r.code]).toEqual([name, 2]);
     const line = r.err.split("\n")[0] ?? "";
     expect(line).toContain(`tasks/setup.md: ${reason}`);
-    expect(line).toContain("adaptrace migrate");
+    expect(line).toContain(advice);
     expect(await readFile(path, "utf8")).toBe(before);
   }
 }
@@ -138,6 +142,7 @@ test("the write commands refuse a review request without a hash, and a legacy ti
   await refusedEverywhere(
     dir,
     "its latest record is the legacy timestamp, without by or a hash",
+    "write generated: { by, at } by hand",
   );
 });
 

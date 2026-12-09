@@ -7,7 +7,7 @@ import { spawn } from "node:child_process";
 import { z } from "zod";
 import type { AssessContext, AssessItem } from "./assess";
 import type { Bundle } from "./bundle";
-import { adviceFor, formIssueOf } from "./conformance";
+import { adviceOf, formIssueOf } from "./conformance";
 import { addVerified, editFrontmatter, parseDocument } from "./frontmatter";
 import { textHashedStamp } from "./hash";
 import { type Proposal, proposal } from "./propose";
@@ -344,7 +344,7 @@ export async function assess(
         ...base,
         judgment,
         ...(unchanged ? { unchanged } : {}),
-        withheld: `no record proposed: ${item.path}: ${issue.reason}; ${adviceFor([issue])}`,
+        withheld: `no record proposed: ${item.path}: ${issue.reason}; ${adviceOf(issue)}`,
         proposal: null,
       };
     }

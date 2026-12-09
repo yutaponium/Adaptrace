@@ -1044,7 +1044,7 @@ test("supersede refuses a date-only generated.at at the entry check", async () =
   expect(io.err()).toContain(
     "decisions/sns.md: its generated has no by, or no at with a time and a UTC offset",
   );
-  expect(io.err()).toContain("adaptrace migrate");
+  expect(io.err()).toContain("by hand");
 });
 
 test("supersede asks to fix a new document dated far ahead, with or without --at", async () => {

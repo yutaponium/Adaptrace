@@ -1,4 +1,4 @@
-// migrate-dates (ADR-029, ADR-063): a bundle that relied on git dates gets
+// The date step of migrate (ADR-029, ADR-063, ADR-082): a bundle that relied on git dates gets
 // them written into generated once, so it keeps comparing the same way now
 // that the git date is no longer read; and every document gets created and
 // modified, recommended since ADR-063. Run it once; afterwards update

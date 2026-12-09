@@ -1,4 +1,5 @@
-// stamp --backfill (ADR-064, ADR-079): the hash added to a latest record
+// The hash step of migrate (ADR-064, ADR-079, ADR-082): the hash added
+// to a latest record
 // without one, where git shows the content was not changed after it, or
 // on the word of --by for a document git cannot follow. The only part of
 // Adaptrace that reads git history to tell a change: validate does not.
@@ -180,7 +181,7 @@ export interface GitCheck {
   refused: string | null;
 }
 
-// For stamp --backfill only (ADR-064): walking back from the working tree
+// For migrate's hash step only (ADR-064): walking back from the working tree
 // through the commits that touched each document, newest first, until a
 // change that recorded a newer date. Nothing outside git and before the
 // first commit. In a shallow clone, where a commit's parent may be missing,
@@ -397,7 +398,7 @@ export function insideRepository(dir: string): boolean {
 // a hash of a content changed without a record would hide that change.
 // modified moves too (ADR-063). Refused outside git, before the first
 // commit, and where git cannot read the history (a shallow clone).
-// `named`: the documents the person named (stamp --backfill <document>...).
+// `named`: the documents the person named (migrate <document>... --by).
 // Git checks them where it can; where it cannot (not committed, outside git,
 // no record in the commits read), the word of --by that the content is as
 // recorded is taken, as an adopted document written by hand needs (it keeps

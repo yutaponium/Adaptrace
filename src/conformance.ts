@@ -223,7 +223,7 @@ export function entryCheck(
     }
   }
   if (issues.length === 0) return null;
-  return `${issues.map((i) => `${i.path}: ${i.reason}`).join("; ")}; ${adviceFor(issues)}`;
+  return issues.map((i) => `${i.path}: ${i.reason}: ${adviceOf(i)}`).join("; ");
 }
 
 // How a document that does not follow the rules of the data format is
@@ -232,13 +232,32 @@ export function entryCheck(
 export const migrateAdvice =
   "bring it to the rules with adaptrace migrate (adaptrace migrate <document> --by <you> for a content you checked is as recorded, --reviewed for one you reviewed)";
 
-// What to do with a document the entry check refuses, whatever made it so.
-export const refusalAdvice = `fix validate's errors, or ${migrateAdvice}`;
-
-// The advice for these issues: a record a later version wrote is not
-// brought to the rules by migrate, but read by that version.
-export function adviceFor(issues: readonly FormIssue[]): string {
-  return issues.every((i) => i.reason.includes("a later version wrote"))
-    ? "update Adaptrace to the version that wrote it"
-    : refusalAdvice;
+// What to do about an issue, by its reason: migrate adds a hash, and
+// --reviewed settles a request without one; what migrate cannot fix is
+// fixed by hand, and a record a later version wrote is read by that version.
+export function adviceOf(issue: FormIssue): string {
+  const { reason } = issue;
+  if (reason.includes("a later version wrote")) {
+    return "update Adaptrace to the version that wrote it";
+  }
+  if (reason === "validate reports errors in it") return "fix them first";
+  if (reason.includes("legacy timestamp")) {
+    return "write generated: { by, at } by hand in its place";
+  }
+  if (reason.includes("no by, or no at")) {
+    return "write its by, and its at with a time and a UTC offset, by hand";
+  }
+  if (reason === "review_requested is not a list") {
+    return "make review_requested a list by hand";
+  }
+  if (reason.includes("review request that cannot be read")) {
+    return "fix that request by hand";
+  }
+  if (reason.includes("review request without a hash")) {
+    return "review it, then run adaptrace migrate <document> --reviewed --by <you>";
+  }
+  if (reason.includes("not valid")) {
+    return "remove that sha256 by hand (never write one), then add it with adaptrace migrate <document> --by <you> for a content you checked is as recorded";
+  }
+  return migrateAdvice;
 }
