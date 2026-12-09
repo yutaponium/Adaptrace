@@ -128,9 +128,11 @@ function planReviewed(
   // migrate --reviewed on a document never recorded (ADR-084): the person
   // reviewed its whole content, so the review records it with generated,
   // as stamp records a new document; no --meaning-changed to claim.
-  if (options.whole && latestRecords(doc.frontmatter).length === 0) {
-    options = { ...options, changed: true };
-  }
+  const forced =
+    options.whole === true &&
+    !options.changed &&
+    latestRecords(doc.frontmatter).length === 0;
+  if (forced) options = { ...options, changed: true };
   // The entry check (ADR-082), except for migrate --reviewed.
   if (!options.whole) {
     const refused = entryCheck(bundle, [path]);
@@ -234,7 +236,9 @@ function planReviewed(
   }
   // --changed is for a body changed in the review: a content that is still
   // what a request recorded changed nothing since.
-  if (options.changed) {
+  // Not when migrate --reviewed chose generated itself: no
+  // --meaning-changed to leave out.
+  if (options.changed && !forced) {
     const now = conceptHash(doc);
     if (
       // Any request (a later link wrote its own, with the latest content)

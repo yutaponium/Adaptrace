@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { loadBundle } from "../src/bundle";
 import { run } from "../src/cli";
 import { adviceOf, entryCheck, formIssues } from "../src/conformance";
+import { conceptHash } from "../src/hash";
 
 afterEach(() => {
   mock.restore();
@@ -239,6 +240,32 @@ test("the remedies for a hashed record beside one without a hash at the same tim
       text.replace(
         /^generated: .*$/m,
         (g) => `${g}\nverified: { by: human:sato, at: ${at} }`,
+      ),
+    );
+    commit();
+    expect(await follow(dir, commit)).toEqual(["reviewed"]);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("the remedies for a request without a hash beside one that matches the content, on a document never recorded, bring it to the rules", async () => {
+  const unhashed =
+    "  - { by: human:sato, at: 2026-11-02T10:00:00+09:00, because: /req/b.md }\n";
+  const { dir, commit } = await bundleWith(
+    doc(`review_requested:\n${unhashed}`),
+  );
+  try {
+    const file = join(dir, "req/a.md");
+    const concept = (await loadBundle(dir)).concepts.get("req/a.md");
+    if (concept === undefined) throw new Error("no req/a.md");
+    const h = conceptHash(concept);
+    // An earlier supersede's request, with the hash of the content now.
+    await writeFile(
+      file,
+      (await readFile(file, "utf8")).replace(
+        unhashed,
+        `  - { by: adaptrace/supersede, at: 2026-11-01T10:00:00+09:00, because: /req/b.md, sha256: { frontmatter: "${h.frontmatter}", body: "${h.body}" } }\n${unhashed}`,
       ),
     );
     commit();

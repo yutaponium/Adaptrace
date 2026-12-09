@@ -471,12 +471,28 @@ export function planBackfill(
     const latest = latestRecords(c.frontmatter);
     if (latest.length === 0) {
       if (named !== undefined) {
-        skipped.push({
-          path: c.path,
-          reason:
-            "it has no record with a time to add the hash to: write the at of its record by hand; a document never recorded follows the rules, and adaptrace stamp records it once the bundle is migrated",
-          remedy: { kind: "hand", fix: "write the at of its record by hand" },
-        });
+        // A record whose at cannot be read is no record of a time; none
+        // at all is a new document, which follows the rules.
+        const unread =
+          c.frontmatter.generated !== undefined ||
+          c.frontmatter.verified !== undefined;
+        skipped.push(
+          unread
+            ? {
+                path: c.path,
+                reason:
+                  "it has no record with a time to add the hash to: write the at of its record by hand",
+                remedy: {
+                  kind: "hand",
+                  fix: "write the at of its record by hand",
+                },
+              }
+            : {
+                path: c.path,
+                reason:
+                  "it has no record to add the hash to: a document never recorded follows the rules, and adaptrace stamp records it once the bundle is migrated",
+              },
+        );
       }
       return false;
     }
@@ -626,8 +642,11 @@ export function planBackfill(
     if (edited === null || comments(edited) < comments(before)) {
       skipped.push({
         path: concept.path,
-        reason: `its ${key} cannot be edited safely; edit it by hand`,
-        remedy: { kind: "hand", fix: `edit its ${key} by hand` },
+        reason: `its ${key} cannot be edited safely (a comment, a quoted key or another form the edit would change)`,
+        remedy: {
+          kind: "hand",
+          fix: `write ${key}: { by, at } by hand on one line, with an unquoted key and no comment (never write a sha256), then run adaptrace migrate again`,
+        },
       });
       continue;
     }
