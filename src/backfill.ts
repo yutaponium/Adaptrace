@@ -7,7 +7,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, posix, resolve } from "node:path";
 import { type Bundle, type Concept, SKIPPED_DIRS } from "./bundle";
-import { reviewedAdvice } from "./conformance";
+import { type Remedy, reviewedAdvice } from "./conformance";
 import { latestRecords, unhashedRequest, wellFormedRecord } from "./drift";
 import { comments, DELIMITER, parseDocument, safeEdit } from "./frontmatter";
 import { recordHash, textHashedStamp } from "./hash";
@@ -22,6 +22,14 @@ import {
   timeOf,
   withModified,
 } from "./stamps";
+
+// A document the hash step left, with why, and what brings it to the rules
+// (ADR-084): migrate tells it in place of the entry check's remedy.
+export interface Skipped {
+  path: string;
+  reason: string;
+  remedy?: Remedy;
+}
 
 // What a version records: each date on its own, so moving any one forward
 // counts, even below another (a generated.at newer than before but older
@@ -449,7 +457,7 @@ export function planBackfill(
         "not in a git repository with a commit, so whether a content changed after its record cannot be checked; name the documents you have checked (adaptrace migrate <document>... --by <you>), or review each and record it with adaptrace migrate <document> --reviewed --by <you>",
     };
   }
-  const skipped: { path: string; reason: string }[] = [];
+  const skipped: Skipped[] = [];
   const seenCache = new Map<string, boolean | null>();
   let seeded = false;
   const pick =
@@ -467,6 +475,7 @@ export function planBackfill(
           path: c.path,
           reason:
             "it has no record with a time to add the hash to: write the at of its record by hand; a document never recorded follows the rules, and adaptrace stamp records it once the bundle is migrated",
+          remedy: { kind: "hand", fix: "write the at of its record by hand" },
         });
       }
       return false;
@@ -477,6 +486,10 @@ export function planBackfill(
       skipped.push({
         path: c.path,
         reason: "its latest record has no by or no readable at: fix it by hand",
+        remedy: {
+          kind: "hand",
+          fix: "write the by and the at of its latest record by hand",
+        },
       });
       return false;
     }
@@ -494,6 +507,10 @@ export function planBackfill(
         path: c.path,
         reason:
           "its latest record is the legacy timestamp: write generated: { by, at } by hand",
+        remedy: {
+          kind: "hand",
+          fix: "write generated: { by, at } by hand in place of the timestamp",
+        },
       });
       return false;
     }
@@ -519,6 +536,7 @@ export function planBackfill(
       skipped.push({
         path: concept.path,
         reason: `it has a review request without a hash: ${reviewedAdvice}`,
+        remedy: { kind: "reviewed" },
       });
       continue;
     }
@@ -527,6 +545,7 @@ export function planBackfill(
         path: concept.path,
         reason:
           "stale-generated: its content changed after its latest record; review it, then record the review with adaptrace migrate <document> --reviewed --by <you> (--meaning-changed when the meaning changed)",
+        remedy: { kind: "reviewed" },
       });
       continue;
     }
@@ -557,6 +576,7 @@ export function planBackfill(
               : inHead
                 ? "git cannot tell whether its content changed after its latest record (no record in the commits read); review it, then record the review with adaptrace migrate <document> --reviewed --by <you>"
                 : `its record's time (${seen}) is in the git history, so it may be a recorded document moved, copied or changed, which git cannot follow; if you wrote it now with the time of its source (adopted from the same commit as another document), review it and record the review with adaptrace migrate <document> --reviewed --by <you>, which keeps generated (if it asks for --ack, review the newer dependencies first; do not give --ack without a review)`,
+          remedy: { kind: "reviewed" },
         });
         continue;
       }
@@ -566,13 +586,18 @@ export function planBackfill(
         path: concept.path,
         reason:
           "git cannot tell whether its content changed after its latest record (not committed yet, or no record in the commits read); review it, then record the review with adaptrace migrate <document> --reviewed --by <you>, or, for a document you just wrote with the time of its source, add the hash with adaptrace migrate <document>... --by <you>",
+        remedy: { kind: "reviewed" },
       });
       continue;
     }
     const before = read(concept.path);
     const parsed = parseDocument(before);
     if (!parsed.ok || parsed.frontmatter === null) {
-      skipped.push({ path: concept.path, reason: "cannot be read" });
+      skipped.push({
+        path: concept.path,
+        reason: "cannot be read",
+        remedy: { kind: "hand", fix: "fix its frontmatter by hand" },
+      });
       continue;
     }
     const fm = parsed.frontmatter;
@@ -602,6 +627,7 @@ export function planBackfill(
       skipped.push({
         path: concept.path,
         reason: `its ${key} cannot be edited safely; edit it by hand`,
+        remedy: { kind: "hand", fix: `edit its ${key} by hand` },
       });
       continue;
     }

@@ -50,28 +50,26 @@ export async function runExtract({
     console.error(`adaptrace: ${outcome.error}`);
     return 1;
   }
-  // The drafts as they would be written follow the rules too.
-  const refused = values.write
-    ? entryCheck(
-        bundle,
-        [],
-        outcome.result.proposals.map((p) => ({
-          path: p.path,
-          text: p.content,
-        })),
+  // The drafts as they would be written follow the rules too: each is
+  // told its own refusal, and the others why they were not written.
+  const refusals = values.write
+    ? outcome.result.proposals.map((p) =>
+        entryCheck(bundle, [], [{ path: p.path, text: p.content }]),
       )
-    : null;
-  const write =
-    refused !== null
-      ? {
-          failed: outcome.result.proposals.map((p) => ({
-            path: p.path,
-            error: refused,
-          })),
-        }
-      : values.write
-        ? await writeDrafts(bundle.root, outcome.result)
-        : null;
+    : [];
+  const refused = refusals.some((r) => r !== null);
+  const write = refused
+    ? {
+        failed: outcome.result.proposals.map((p, n) => ({
+          path: p.path,
+          error:
+            refusals[n] ??
+            "another draft was refused, and the drafts are written together",
+        })),
+      }
+    : values.write
+      ? await writeDrafts(bundle.root, outcome.result)
+      : null;
   console.log(
     format === "json"
       ? JSON.stringify(extractToJson(meeting, outcome.result, write), null, 2)

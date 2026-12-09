@@ -1395,3 +1395,21 @@ test("a rerun adds no hash while the bundle has changes not committed", async ()
     await rm(r.dir, { recursive: true, force: true });
   }
 });
+
+test("a document the hash step leaves takes that step's remedy in the JSON (ADR-084)", async () => {
+  const r = await repo();
+  try {
+    await writeFile(join(r.bundle, "adaptrace.yml"), "format: 1\n");
+    await r.write("req/a.md", DOC(GENERATED));
+    r.commit();
+    await r.write("req/a.md", DOC(GENERATED, "changed by hand"));
+    r.commit();
+    const out = await cli(["migrate", r.bundle, "--format", "json"]);
+    const [left] = JSON.parse(out.out).remaining;
+    expect(left.path).toBe("req/a.md");
+    expect(left.note).toContain("stale-generated");
+    expect(left.remedy).toEqual({ kind: "reviewed" });
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
