@@ -1986,3 +1986,34 @@ test("validate tells a newer adaptrace.yml first for a document without generate
     await rm(r.dir, { recursive: true, force: true });
   }
 });
+
+test("migrate --reviewed writes created no later than the generated it keeps", async () => {
+  const r = await repo();
+  try {
+    await writeFile(join(r.bundle, "adaptrace.yml"), "format: 1\n");
+    await r.write(
+      "req/a.md",
+      DOC(
+        "generated: { by: human:sato, at: 2026-11-01T10:00:00+09:00 }\ntimestamp: 2026-11-02T00:00:00Z\n",
+      ),
+    );
+    r.commit();
+    const out = await cli([
+      "migrate",
+      "req/a.md",
+      "--bundle",
+      r.bundle,
+      "--reviewed",
+      "--by",
+      "human:x",
+      "--write",
+    ]);
+    expect(out.code).toBe(0);
+    const text = await Bun.file(join(r.bundle, "req/a.md")).text();
+    const created = text.match(/created: \{ by: ([^,]+), at: ([^ }]+)/);
+    const generated = text.match(/generated: \{ by: [^,]+, at: ([^ ,}]+)/);
+    expect(created?.[2]).toBe(generated?.[1]);
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});

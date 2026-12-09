@@ -321,7 +321,7 @@ Brings a bundle to the data format of this version ([ADR-082](../../.adaptrace/d
     - Where no usable `generated` is left, including a document never recorded
     - Where the title, a dependency key or `sources` was changed by hand after the record, as `set` records a change of `title` and `sources` in `generated` (ADR-078). The hash of the newest record or request tells it. Where there is none, it records in `verified`: give `--meaning-changed` when such a key was changed
   - Unlike `review`, it does not refuse content or keys changed by hand after the record, since the person reviewed the whole document (the maintainer's decision, 2026-12-09)
-  - A document without `created` gets `created` with the `by` and `at` of the record: no other command writes it for a document whose dates could not be migrated
+  - A document without `created` gets `created` with the `by` and `at` of its earliest record, the new one included, so `created` is never after the date of the content: no other command writes it for a document whose dates could not be migrated
   - It refuses a document that follows the rules, has a content date (`generated` or `timestamp`) and no legacy `timestamp` (its review is recorded with `review`), one with `validate` errors (fixed by hand), one with a hash a later version wrote (update Adaptrace), and one whose frontmatter cannot be rewritten safely (a comment or a quoted key, for example; fixed by hand)
   - Where a dependency changed after the record, it asks for `--ack`, also when it records in `generated` ("Checks before writing `verified`" below)
   - With `--meaning-changed`, a document whose content matches the hash of its `generated` or of its latest record is refused too

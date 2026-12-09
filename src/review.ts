@@ -4,7 +4,12 @@
 import type { Bundle, Concept } from "./bundle";
 import { entryCheck } from "./conformance";
 import { latestRecords, staleGenerated, wellFormedRecord } from "./drift";
-import { comments, editFrontmatter, safeEdit } from "./frontmatter";
+import {
+  comments,
+  editFrontmatter,
+  parseDocument,
+  safeEdit,
+} from "./frontmatter";
 import { buildGraph, dependencyTarget } from "./graph";
 import { conceptHash, recordHash, sameHash } from "./hash";
 import { reviewRequests } from "./history";
@@ -17,7 +22,7 @@ import {
 } from "./link";
 import { fileSha256, localResources, recordResources } from "./resource";
 import { hiddenError, planStamp } from "./stamp";
-import { recordTime, type Stamp } from "./stamps";
+import { recordTime, type Stamp, timeOf } from "./stamps";
 
 export interface SettleChange {
   path: string;
@@ -389,19 +394,12 @@ export function planWholeReview(
   if ("error" in plan) return plan;
   const [change] = plan.changes;
   if (change === undefined) return { error: `${path}: nothing to record` };
-  // A document the migration of dates left (no date of its content) has
-  // no created either, and no command writes it after the migration: the
-  // review writes it, as stamp writes a new document's.
+  // A document the migration of dates left has no created, and no
+  // command writes it after the migration: the review writes it, with the
+  // earliest record the document keeps (as the migration of dates never
+  // puts created after the content's date), the new one included.
   const text =
-    fm.created === undefined
-      ? editFrontmatter(
-          change.text,
-          { created: { by: stamp.by, at: stamp.at } },
-          [],
-          undefined,
-          "modified",
-        )
-      : change.text;
+    fm.created === undefined ? withCreated(change.text) : change.text;
   return {
     path,
     before,
@@ -442,4 +440,30 @@ function frontmatterMoved(doc: Concept): boolean | null {
   if (newest.some((r) => r.kind !== "hash")) return null;
   const now = conceptHash(doc).frontmatter;
   return !newest.some((r) => r.kind === "hash" && r.hash.frontmatter === now);
+}
+
+// The text with created: the by and at of its earliest record (generated,
+// a verified entry, or modified), as written.
+function withCreated(text: string): string {
+  const doc = parseDocument(text);
+  if (!doc.ok || doc.frontmatter === null) return text;
+  const fm = doc.frontmatter;
+  const records: unknown[] = [
+    fm.generated,
+    ...(Array.isArray(fm.verified) ? fm.verified : []),
+    fm.modified,
+  ];
+  let earliest: { by: string; at: string } | null = null;
+  for (const r of records) {
+    if (r === null || typeof r !== "object") continue;
+    const { by, at } = r as Record<string, unknown>;
+    if (typeof by !== "string" || typeof at !== "string") continue;
+    if (Number.isNaN(timeOf(at))) continue;
+    if (earliest === null || timeOf(at) < timeOf(earliest.at)) {
+      earliest = { by, at };
+    }
+  }
+  return earliest === null
+    ? text
+    : editFrontmatter(text, { created: earliest }, [], undefined, "modified");
 }

@@ -265,7 +265,7 @@ function gitReady(bundle: Bundle): { inGit: boolean } | { error: string } {
 // The note of migrate --no-git on a document that follows the rules but
 // has no date of its content, which git may have given (ADR-085).
 const GIT_COULD_DATE =
-  "no date of its content (generated), which git could have given: if git dated it, migrate the bundle where it is in git, not this copy (of the remedies below, only adaptrace migrate <document> --reviewed records a date)";
+  "no date of its content (generated), which git could have given: if git dated it, migrate the bundle where it is in git, not this copy";
 const NO_CONTENT_DATE =
   "no date of its content (generated), which git could have given: if git dated it, migrate the bundle where it is in git, not this copy; if not, record it with adaptrace stamp <document> --by <you>";
 
