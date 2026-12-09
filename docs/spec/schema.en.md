@@ -317,7 +317,7 @@ Brings a bundle to the data format of this version ([ADR-082](../../.adaptrace/d
   - Adds the hash to each document whose content git shows unchanged since its latest record, as `stamp --backfill` does. Documents that just got their dates get it too
   - Creates `adaptrace.yml` with `format` when it is missing, and raises an older `format`. It does not when documents are named
 - A migration of the whole bundle is never done in part. When the following does not hold, it writes nothing and is a usage error (exit code 2). When it holds, the migration is done whole and `adaptrace.yml` is created
-  - In a git repository: it has a commit, it is not a shallow clone, and the bundle has no change not committed. Commit or stash such changes first; the migration then shows as a change of its own
+  - In a git repository: it has a commit, it is not a shallow clone, and the bundle has no change not committed. No document is in a file git ignores. A repository git cannot read is refused too. Commit or stash such changes first; the migration then shows as a change of its own
   - Outside git, no date nor hash comes from git. A document without the date of its `generated`, or one that needs a hash, makes it refused, since the bundle may have been dated by git. When it holds, `created` and `modified` are written from each document's records, as `migrate-dates` does
 - It lists the documents that still do not follow the rules after the migration, with the reason. The reason is one of these
   - The latest record has no hash. Git cannot check the document

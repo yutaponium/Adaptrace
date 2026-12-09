@@ -315,6 +315,14 @@ export function formatMigrate(result: MigrateResult, write: boolean): string {
     );
   }
   pushWriteTail(lines, result.newIssues, result.writeError);
+  // A write that stopped part way leaves the bundle half migrated, and
+  // the next run refuses its changes not committed.
+  if (result.writeError !== null && result.written.length > 0) {
+    lines.push(
+      "",
+      "Some files were written before the error: undo them with git restore (or git checkout --) on the bundle, fix the cause, then run adaptrace migrate again",
+    );
+  }
   return lines.join("\n").trimEnd();
 }
 

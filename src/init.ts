@@ -75,7 +75,11 @@ async function hasBundle(root: string): Promise<boolean> {
       if (e.isDirectory()) {
         if (SKIPPED_DIRS.has(e.name)) continue;
         if (await below(join(dir, e.name))) return true;
-      } else if (e.isFile() && e.name.endsWith(".md")) {
+      } else if (
+        e.isFile() &&
+        e.name.endsWith(".md") &&
+        e.name.toLowerCase() !== "readme.md"
+      ) {
         return true;
       }
     }

@@ -1289,3 +1289,43 @@ test("migrate --reviewed asks for the date of a generated without its at", async
     await rm(r.dir, { recursive: true, force: true });
   }
 });
+
+test("a document git ignores, and a repository git cannot read, are refused before anything", async () => {
+  const r = await repo();
+  try {
+    await r.write("req/a.md", DOC(GENERATED));
+    await writeFile(join(r.dir, ".gitignore"), "local.md\n");
+    r.commit();
+    await r.write("req/local.md", DOC("generated: { by: human:a }\n"));
+    const ignored = await cli(["migrate", r.bundle, "--write"]);
+    expect(ignored.code).toBe(2);
+    expect(ignored.out).toContain("req/local.md");
+    expect(readConfig(r.bundle).state).toBe("missing");
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-badgit-"));
+  try {
+    await writeFile(join(dir, ".git"), "gitdir: /nonexistent/gitdir\n");
+    await mkdir(join(dir, "b", "req"), { recursive: true });
+    await writeFile(join(dir, "b/req/a.md"), DOC(""));
+    const out = await cli(["migrate", join(dir, "b")]);
+    expect(out.code).toBe(2);
+    expect(out.out).toContain("git cannot read");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("init takes a README.md in a directory below for no bundle", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-init-"));
+  try {
+    await mkdir(join(dir, "templates"));
+    await writeFile(join(dir, "templates/README.md"), "# T\n");
+    const result = await init(dir, { title: "T", today: "2026-12-09" });
+    expect(result.unmigrated).toBe(false);
+    expect(readConfig(dir).state).toBe("ok");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

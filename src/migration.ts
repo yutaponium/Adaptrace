@@ -7,7 +7,7 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { planBackfill } from "./backfill";
+import { insideRepository, planBackfill } from "./backfill";
 import type { Bundle } from "./bundle";
 import { withFiles } from "./bundle";
 import {
@@ -201,7 +201,17 @@ function merge(
 // one its last commit holds. Anything else is refused before a change, so
 // a migration is done whole or not at all. Outside git, inGit is false.
 function gitReady(root: string): { inGit: boolean } | { error: string } {
-  if (git(root, ["rev-parse", "--git-dir"]) === null) return { inGit: false };
+  if (git(root, ["rev-parse", "--git-dir"]) === null) {
+    // A .git above that git cannot read (another owner, a broken gitdir,
+    // no git installed) is no outside of git.
+    if (insideRepository(root)) {
+      return {
+        error:
+          "git cannot read the repository the bundle is in; run git status there to see why",
+      };
+    }
+    return { inGit: false };
+  }
   if (git(root, ["rev-parse", "-q", "--verify", "HEAD"]) === null) {
     return {
       error:
@@ -353,14 +363,13 @@ export function planMigrate(
         return text === null ? [] : [{ path: c.path, before: c.before, text }];
       });
       merge(changes, hashed, "hash");
-      // gitReady saw the bundle committed: a document git gives no
-      // date has no commit nor review to take one from.
-      for (const path of dates.uncommitted) {
-        notes.push({
-          path,
-          reason:
-            "no date taken from git: no commit has it; record it with adaptrace stamp",
-        });
+      // gitReady saw the bundle committed: a document git still gives
+      // no date is one git ignores. Refused, so the migration stays
+      // whole.
+      if (dates.uncommitted.length > 0) {
+        return {
+          error: `no date taken from git for these documents, which no commit has (ignored by git?): ${dates.uncommitted.join(", ")}; commit them, or move them out of the bundle, then run adaptrace migrate`,
+        };
       }
       for (const path of dates.unreadable) {
         notes.push({

@@ -382,7 +382,7 @@ function recordSeen(
 
 // Whether a .git (a directory, or a file for a worktree) is at `dir` or
 // above it.
-function insideRepository(dir: string): boolean {
+export function insideRepository(dir: string): boolean {
   let current = resolve(dir);
   for (;;) {
     if (existsSync(join(current, ".git"))) return true;
