@@ -187,10 +187,24 @@ export function driftIssues(
       code: "stale-generated",
       file: concept.path,
       line: 1,
-      message: `the content (${sides.map((s) => (s === "frontmatter" ? "frontmatter: title, dependency keys or sources" : s)).join("; ")}) changed after the last record (its sha256) without a new generated or verified: ${bundleAdvice(bundle, concept) ?? recordAdvice(sides.includes("frontmatter"), sides.includes("body"))}; with MCP, ${sides.includes("frontmatter") ? "propose_stamp" : "propose_review (meaningChanged when the meaning changed) or propose_stamp"}; a generated or verified written by hand keeps the old sha256`,
+      message: `the content (${sides.map((s) => (s === "frontmatter" ? "frontmatter: title, dependency keys or sources" : s)).join("; ")}) changed after the last record (its sha256) without a new generated or verified: ${staleAdvice(bundle, concept, sides)}; a generated or verified written by hand keeps the old sha256`,
     });
   }
   return issues;
+}
+
+// How a document changed after its record is recorded: first what its
+// bundle needs, then a record the entry check refuses (ADR-084), each
+// without the commands they refuse; otherwise review or stamp.
+function staleAdvice(
+  bundle: Bundle,
+  concept: Concept,
+  sides: string[],
+): string {
+  const first = bundleAdvice(bundle, concept) ?? formAdviceOf(concept);
+  if (first !== null) return first;
+  const frontmatter = sides.includes("frontmatter");
+  return `${recordAdvice(frontmatter, sides.includes("body"))}; with MCP, ${frontmatter ? "propose_stamp" : "propose_review (meaningChanged when the meaning changed) or propose_stamp"}`;
 }
 
 // What a document needs from its bundle before it is recorded, or null:

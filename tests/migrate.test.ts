@@ -844,6 +844,7 @@ test("a file whose frontmatter cannot be read stays in the remaining list", asyn
 test("migrate --reviewed --meaning-changed asks to acknowledge a newer dependency", async () => {
   const r = await repo();
   try {
+    await writeFile(join(r.bundle, "adaptrace.yml"), "format: 1\n");
     await r.write("req/b.md", DOC(""));
     await r.write(
       "req/a.md",
@@ -864,7 +865,7 @@ test("migrate --reviewed --meaning-changed asks to acknowledge a newer dependenc
       "human:x",
     ]);
     expect(out.code).toBe(2);
-    expect(out.out).toContain("--ack");
+    expect(out.out.split("\n")[0]).toContain("--ack");
   } finally {
     await rm(r.dir, { recursive: true, force: true });
   }
@@ -2077,6 +2078,27 @@ test("migrate --reviewed takes created from a verified mapping the document had"
     expect(text).toContain(
       "created: { by: human:a, at: 2026-10-01T00:00:00+09:00 }",
     );
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
+test("stale-generated tells the entry check's remedy, without commands it refuses", async () => {
+  const r = await repo();
+  try {
+    await writeFile(join(r.bundle, "adaptrace.yml"), "format: 1\n");
+    await r.write("req/a.md", DOC(""));
+    await stamp(r.bundle, "req/a.md", "human:x");
+    const text = await Bun.file(join(r.bundle, "req/a.md")).text();
+    await writeFile(
+      join(r.bundle, "req/a.md"),
+      `${text.replace("---\n", "---\nreview_requested: yes\n")}changed\n`,
+    );
+    const out = await cli(["validate", r.bundle]);
+    const line =
+      out.out.split("\n").find((l) => l.includes("stale-generated")) ?? "";
+    expect(line).toContain("--reviewed");
+    expect(line).not.toContain("propose_stamp");
   } finally {
     await rm(r.dir, { recursive: true, force: true });
   }

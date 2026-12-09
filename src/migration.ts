@@ -389,6 +389,8 @@ export function planMigrate(
   // errors are fixed first, whatever the step said.
   const noted = new Map<string, Skipped>();
   for (const n of notes) {
+    // Not a note of a document that follows the rules beside another issue.
+    if (n.reason === "its latest record has a hash already") continue;
     if (!noted.has(n.path)) noted.set(n.path, n);
   }
   const remaining = formIssues(

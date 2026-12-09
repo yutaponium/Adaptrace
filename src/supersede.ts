@@ -24,12 +24,16 @@ import { CLOCK_AHEAD_MS, isoSeconds, recordTime } from "./stamps";
 function requestDrift(doc: Concept): boolean {
   if (latestRecords(doc.frontmatter).length > 0) return false;
   const requests = doc.frontmatter.review_requested;
-  const hashes = (Array.isArray(requests) ? requests : [])
-    .map((e) => recordHash(e))
-    .flatMap((r) => (r.kind === "hash" ? [r.hash] : []));
-  if (hashes.length === 0) return false;
-  const now = conceptHash(doc);
-  return !hashes.some((h) => sameHash(h, now));
+  // The latest request: the content when it was written. An earlier one
+  // matching would take a change back by hand as no change.
+  let latest: unknown;
+  for (const e of Array.isArray(requests) ? requests : []) {
+    if (latest === undefined || recordTime(e) > recordTime(latest)) latest = e;
+  }
+  if (latest === undefined) return false;
+  const hash = recordHash(latest);
+  if (hash.kind !== "hash") return false;
+  return !sameHash(hash.hash, conceptHash(doc));
 }
 
 // Whether nobody changed the content of a document (its text at `path`)
@@ -217,6 +221,9 @@ export function planSupersede(
   // hand edit after a hashed request (an earlier supersede relinked it)
   // would be recorded as this supersede's.
   if (requestDrift(newDoc)) {
+    // A document the entry check refuses is told its remedy, not stamp.
+    const refused = entryCheck(bundle, [newPath]);
+    if (refused !== null) return { error: refused };
     return {
       error: `${newPath}: its content changed after its review request, with no record; record it with adaptrace stamp, then run supersede again`,
     };
@@ -631,6 +638,8 @@ export function planSupersede(
     // a content changed since is a change by hand, which a request with
     // the hash of the content now would take as Adaptrace's.
     if (requestDrift(doc)) {
+      const refused = entryCheck(bundle, [doc.path]);
+      if (refused !== null) return { error: refused };
       return {
         error: `${doc.path}: its content changed after its review request, with no record; record it with adaptrace stamp, then run supersede again`,
       };
