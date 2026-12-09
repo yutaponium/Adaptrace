@@ -622,6 +622,29 @@ test("a merge that took one side's content dates it from that side", async () =>
   }
 });
 
+test("a document whose name git quotes gets its dates", async () => {
+  const r = await repo();
+  try {
+    // git log quotes a path with a double quote even with core.quotePath
+    // off: the dates are read without parsing the paths it prints.
+    await r.write('req/a"b.md', DOC("", "one"));
+    r.commit("2026-01-01T09:00:00+09:00");
+    await r.write('req/a"b.md', DOC("", "two"));
+    r.commit("2026-01-05T09:00:00+09:00");
+    const out = await cli(["migrate", r.bundle, "--write"]);
+    expect(out.code).toBe(0);
+    const a = await r.read('req/a"b.md');
+    expect(a).toContain(
+      "created: { by: process:git, at: 2026-01-01T09:00:00+09:00 }",
+    );
+    expect(a).toContain(
+      "generated: { by: process:git, at: 2026-01-05T09:00:00+09:00",
+    );
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
 test("a CRLF adaptrace.yml with many comments is read at once", () => {
   const started = performance.now();
   expect(parseConfig(`${"# c\r\n".repeat(40)}format: 1\r\n`).state).toBe("ok");

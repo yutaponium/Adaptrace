@@ -8,8 +8,7 @@ import { join } from "node:path";
 import type { Bundle } from "./bundle";
 import { editFrontmatter } from "./frontmatter";
 import {
-  firstGitDates,
-  type GitDates,
+  firstGitDate,
   git,
   gitDate,
   hasContentDate,
@@ -117,7 +116,6 @@ export function migrateDates(bundle: Bundle): DateMigration {
       "a shallow clone, whose commit dates are not each file's own: run it in a full clone";
     return result;
   }
-  const firsts: GitDates = inGit ? firstGitDates(bundle.root) : new Map();
   for (const concept of missing) {
     const fm = concept.frontmatter;
     const g = fm.generated as Record<string, unknown> | null | undefined;
@@ -205,7 +203,7 @@ export function migrateDates(bundle: Bundle): DateMigration {
     // created when its content was.
     let created: { by: string; at: string } | null = null;
     if (fm.created === undefined) {
-      const first = firsts.get(concept.path);
+      const first = inGit ? firstGitDate(bundle.root, concept.path) : undefined;
       created =
         first !== undefined && first.at.getTime() < new Date(base.at).getTime()
           ? { by: "process:git", at: first.raw }
