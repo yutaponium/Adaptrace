@@ -8,6 +8,7 @@ import {
   resolveTaskSides,
 } from "../../backlog";
 import { loadBacklog } from "../../backlog-files";
+import { entryCheck } from "../../conformance";
 import { plural, syncToJson } from "../../output";
 import {
   type Command,
@@ -79,6 +80,12 @@ export async function runSync({ bundleDir, values }: Context): Promise<number> {
   );
   if (!(resolveTasks instanceof Map)) {
     throw new UsageError(resolveTasks.error);
+  }
+  // The entry check (ADR-082) on the bundle; each task that does not
+  // follow the rules is left out of the plan.
+  if (values.write) {
+    const refused = entryCheck(bundle, []);
+    if (refused !== null) throw new UsageError(refused);
   }
   const plan = planSync(bundle, backlog, {
     direction: direction as Direction,

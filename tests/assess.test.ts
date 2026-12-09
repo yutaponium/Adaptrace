@@ -9,6 +9,7 @@ import { buildGraph } from "../src/graph";
 import { lastUpdated } from "../src/history";
 import { assess, buildPrompt, parseJudgment, runCommand } from "../src/llm";
 import { assessToJson } from "../src/output";
+import { hashRecords } from "./hashed";
 
 let dir: string;
 let root: string;
@@ -41,6 +42,8 @@ beforeEach(async () => {
   root = join(dir, ".adaptrace");
   git(["init", "-q"]);
   await cp(join(import.meta.dir, "fixtures/assess"), root, { recursive: true });
+  // The records get the hash, as migrate adds it (ADR-082).
+  await hashRecords(root);
   git(["add", "-A"]);
   // Committed after the documents were written, as usual.
   git(["commit", "-qm", "init"], "2026-10-28T18:00:00+09:00");
@@ -316,4 +319,18 @@ test("a dependent with a record in the future gets no proposal, as stamp refuses
   expect(plain?.judgment?.verdict).toBe("major");
   expect(plain?.error).toBeUndefined();
   expect(plain?.proposal).toBeNull();
+});
+
+test("a dependent that does not follow the rules gets no proposal, with the reason (ADR-082)", async () => {
+  // As the fixture has it: its latest record has no hash.
+  await cp(
+    join(import.meta.dir, "fixtures/assess/acceptance/mfa.md"),
+    join(root, "acceptance/mfa.md"),
+  );
+  const { bundle, ctx } = await context();
+  const [acceptance] = await run(bundle, ctx, FAKE);
+  expect(acceptance?.path).toBe("acceptance/mfa.md");
+  expect(acceptance?.proposal).toBeNull();
+  expect(acceptance?.withheld).toContain("its latest record has no hash");
+  expect(acceptance?.withheld).toContain("adaptrace migrate");
 });

@@ -8,6 +8,7 @@ import { loadBundle } from "../src/bundle";
 import { run } from "../src/cli";
 import { validateAll } from "../src/drift";
 import { parseDocument } from "../src/frontmatter";
+import { stampFixture } from "./hashed";
 
 const dirs: string[] = [];
 
@@ -43,16 +44,7 @@ async function bundle(): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-set-"));
   dirs.push(dir);
   await cp("tests/fixtures/supersede", dir, { recursive: true });
-  const r = await cli(dir, [
-    "stamp",
-    TASK,
-    "--by",
-    "human:sato",
-    "--at",
-    AT,
-    "--write",
-  ]);
-  expect(r.code).toBe(0);
+  await stampFixture(dir, [TASK], { by: "human:sato", at: AT });
   return dir;
 }
 
@@ -252,9 +244,12 @@ test("set refuses a title change over a dependency changed since, until --ack na
   const dir = await bundle();
   const sender = "tasks/sender.md";
   const run = (...args: string[]) => cli(dir, [...args, "--by", "human:sato"]);
-  expect((await run("stamp", sender, "--at", AT, "--write")).code).toBe(0);
+  await stampFixture(dir, [sender], { by: "human:sato", at: AT });
   // A dependency changed after it.
-  expect((await run("stamp", "decisions/mail.md", "--write")).code).toBe(0);
+  await stampFixture(dir, ["decisions/mail.md"], {
+    by: "human:sato",
+    at: "2026-12-01T10:00:00+09:00",
+  });
   const r = await run("set", sender, "--set", "title=Build the mail sender");
   expect(r.code).toBe(2);
   expect(r.err).toContain("give --ack for each");
@@ -275,18 +270,16 @@ test("set refuses a title change over a dependency changed since, until --ack na
   expect(acked.code).toBe(0);
 });
 
-test("set refuses a title change in a document whose latest record has no hash", async () => {
+test("set refuses any change in a document whose latest record has no hash (ADR-082)", async () => {
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-set-"));
   dirs.push(dir);
   await cp("tests/fixtures/supersede", dir, { recursive: true });
-  const r = await set(dir, "--set", "title=Prepare the mail relay");
-  expect(r.code).toBe(2);
-  expect(r.err).toContain("has no hash");
-  // The advice by what the document has, as link gives it.
-  expect(r.err).toContain("adaptrace stamp --backfill adds the hash");
-  expect(r.err).toContain("then run set");
-  // A key other than the content is still changed.
-  expect((await set(dir, "--set", "state=done")).code).toBe(0);
+  for (const change of ["title=Prepare the mail relay", "state=done"]) {
+    const r = await set(dir, "--set", change);
+    expect(r.code).toBe(2);
+    expect(r.err).toContain("its latest record has no hash");
+    expect(r.err).toContain("adaptrace migrate");
+  }
   const none = await set(dir, "--set", "sources=~");
   expect(none.code).toBe(2);
   expect(none.err).toContain("--unset sources");

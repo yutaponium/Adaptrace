@@ -168,14 +168,15 @@ function undated(fm: Record<string, unknown>): boolean {
   return typeof by === "string" && by.trim() !== "" && at === undefined;
 }
 
-// Advice written for stamp --backfill, which migrate does now.
+// The advice of the hash step, with a request without a hash told as
+// migrate --reviewed settles it.
 function asMigrate(text: string): string {
   // A request without a hash is settled with a review of the whole
   // document, which migrate --reviewed records.
   if (/^it (has|is a draft with) a review request without a hash/.test(text)) {
     return "it has a review request without a hash: review it, then run adaptrace migrate <document> --reviewed --by <you>";
   }
-  return text.replaceAll("adaptrace stamp --backfill", "adaptrace migrate");
+  return text;
 }
 
 // Merges `next` into `changes`: a later step's text includes the earlier

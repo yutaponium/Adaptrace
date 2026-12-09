@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import pkg from "../../../package.json";
 import type { Bundle } from "../../bundle";
 import { conflictsContext, type JudgedPair, judgePairs } from "../../conflicts";
+import { entryCheck } from "../../conformance";
 import { buildGraph } from "../../graph";
 import { findConcept } from "../../impact";
 import { realDay } from "../../list";
@@ -245,8 +246,15 @@ export async function runMeeting({
   if (!values.write && elsewhere && audience === "customer") {
     console.error(`adaptrace: ${errorNote}`);
   }
+  // The entry check (ADR-082) on the draft as it would be written.
+  const refused =
+    values.write && proposal
+      ? entryCheck(bundle, [], [{ path: draft.path, text: draft.text }])
+      : null;
   if (values.write && proposal && draftErrors) {
     writeError = errorNote;
+  } else if (refused !== null) {
+    writeError = refused;
   } else if (values.write && proposal) {
     const full = join(bundle.root, draft.path);
     try {

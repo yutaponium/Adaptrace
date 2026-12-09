@@ -7,6 +7,7 @@ probability: 高
 impact: 中
 stale_after: 2026-12-10T10:00:00+09:00
 depends_on: /decisions/adr-0002-sms.md
+created: { by: human:hayashi, at: 2026-11-06T10:00:00+09:00 }
 generated: { by: human:hayashi, at: 2026-11-26T11:00:00+09:00 }
 ---
 

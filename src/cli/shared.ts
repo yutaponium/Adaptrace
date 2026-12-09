@@ -54,7 +54,6 @@ export const OPTIONS = {
   set: { type: "string", multiple: true },
   "body-file": { type: "string" },
   verified: { type: "boolean" },
-  backfill: { type: "boolean" },
   add: { type: "string", multiple: true },
   remove: { type: "string", multiple: true },
   reviewed: { type: "boolean" },

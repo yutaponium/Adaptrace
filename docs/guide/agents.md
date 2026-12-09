@@ -11,7 +11,7 @@ Claude Code、Codex、AntigravityなどのAIエージェントに、Adaptraceの
 2. hook：エージェントがファイルを書いた直後に検証し、問題があればエージェントに修正させる
 3. コミットとCI：コミットとPRで検証し、問題のある文書を取り込まない
 
-どの層でも、`adaptrace validate --strict` を使います。`--strict` を付けると、通常の検証に加えて、型ごとの推奨キーがないことも警告します。警告が1件でもあれば、終了コードは1です（[スキーマの仕様](../spec/schema.md#検証adaptrace-validate)）。`status: draft` の文書と、廃止した文書（`status: deprecated`）の推奨キーは調べません。次の警告では、終了コードは変わりません。記録である `log.md` の `broken-link`、時刻が分からないことがある `occurred_at` の不足と、日付だけの `occurred_at`、新しいバージョンが書いた記録についての `unknown-hash-method` です。記録にハッシュのない文書と、知らない方式のハッシュだけを持つ文書（`missing-content-hash`）では、終了コードが1になります。`adaptrace stamp --backfill --write` で、一度ハッシュを追加してください。追加できなかった文書は、`validate` のメッセージの案内に従って、`stamp` か `settle` で記録します。
+どの層でも、`adaptrace validate --strict` を使います。`--strict` を付けると、通常の検証に加えて、型ごとの推奨キーがないことも警告します。警告が1件でもあれば、終了コードは1です（[スキーマの仕様](../spec/schema.md#検証adaptrace-validate)）。`status: draft` の文書と、廃止した文書（`status: deprecated`）の推奨キーは調べません。次の警告では、終了コードは変わりません。記録である `log.md` の `broken-link`、時刻が分からないことがある `occurred_at` の不足と、日付だけの `occurred_at`、新しいバージョンが書いた記録についての `unknown-hash-method` です。記録にハッシュのない文書と、知らない方式のハッシュだけを持つ文書（`missing-content-hash`）では、終了コードが1になります。`adaptrace migrate --write` で、一度ハッシュを追加してください。追加できなかった文書は、`migrate` が一覧にします。人が確認して、`migrate <文書> --by` か `migrate <文書> --reviewed --by` で記録します。
 
 - `validate --strict` は、v2.0.0から使えます
 - このガイドでは、バンドルをリポジトリのルートの `.adaptrace/` に置き、`adaptrace` コマンドをインストールしてあるものとします。インストールの方法は、[既存のリポジトリに導入するガイド](adoption.md#1-adaptraceを使えるようにする) にあります
@@ -251,4 +251,4 @@ jobs:
       - run: adaptrace validate .adaptrace --strict
 ```
 
-`--strict` では、内容（本文、`title`、依存関係のキー、`sources`）を変更したのに `generated` を更新していない文書（`stale-generated`）も、失敗になります。記録にハッシュ（`sha256`）のない文書は、更新漏れを調べられないので、`missing-content-hash` で失敗します。一度、`adaptrace stamp --backfill --write` でハッシュを追加してください。v2.xまでは、gitの履歴で調べていたので、履歴をすべて取得する必要がありました（`fetch-depth: 0`）。v3.0.0からは、`validate` に履歴は要りません。
+`--strict` では、内容（本文、`title`、依存関係のキー、`sources`）を変更したのに `generated` を更新していない文書（`stale-generated`）も、失敗になります。記録にハッシュ（`sha256`）のない文書は、更新漏れを調べられないので、`missing-content-hash` で失敗します。一度、`adaptrace migrate --write` でハッシュを追加してください。v2.xまでは、gitの履歴で調べていたので、履歴をすべて取得する必要がありました（`fetch-depth: 0`）。v3.0.0からは、`validate` に履歴は要りません。

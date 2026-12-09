@@ -444,7 +444,7 @@ export function planBackfill(
   if (!inGit && named === undefined) {
     return {
       error:
-        "not in a git repository with a commit, so whether a content changed after its record cannot be checked; name the documents you have checked (adaptrace stamp --backfill <document>... --by <you>), or record each with adaptrace stamp <document>",
+        "not in a git repository with a commit, so whether a content changed after its record cannot be checked; name the documents you have checked (adaptrace migrate <document>... --by <you>), or record each with adaptrace stamp <document>",
     };
   }
   const skipped: { path: string; reason: string }[] = [];
@@ -566,7 +566,7 @@ export function planBackfill(
       skipped.push({
         path: concept.path,
         reason:
-          "git cannot tell whether its content changed after its latest record (not committed yet, or no record in the commits read); check it, then record it with adaptrace stamp, or, for a document you just wrote with the time of its source, add the hash with adaptrace stamp --backfill <document>... --by <you>",
+          "git cannot tell whether its content changed after its latest record (not committed yet, or no record in the commits read); check it, then record it with adaptrace stamp, or, for a document you just wrote with the time of its source, add the hash with adaptrace migrate <document>... --by <you>",
       });
       continue;
     }

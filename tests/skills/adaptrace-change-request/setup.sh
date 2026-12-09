@@ -22,7 +22,7 @@ GIT_AUTHOR_DATE=2026-11-15T10:00:00+09:00 \
     -c commit.gpgsign=false -c core.hooksPath=/dev/null commit -q -m init
 # A bundle of the current version: the hash of the content in each latest
 # record (ADR-064), amended into the same commit.
-bun "$root/src/cli.ts" stamp --backfill --bundle .adaptrace --by adaptrace/test --at 2026-11-15T10:00:00+09:00 --write >/dev/null
+bun "$root/src/cli.ts" migrate .adaptrace --by adaptrace/test --at 2026-11-15T10:00:00+09:00 --write >/dev/null
 git -c core.excludesFile=/dev/null add -f .
 GIT_AUTHOR_DATE=2026-11-15T10:00:00+09:00 \
   GIT_COMMITTER_DATE=2026-11-15T10:00:00+09:00 \

@@ -3,7 +3,8 @@
 // changed by hand after its record, or with a review request left, still
 // follows them; the commands deal with that. A document with no record yet
 // (new, written by hand) follows them too: stamp records it.
-import type { Bundle, Concept } from "./bundle";
+import { type Bundle, type Concept, withFiles } from "./bundle";
+import { CONFIG_FILE, FORMAT, readConfig } from "./config";
 import { backfillable, latestRecords, wellFormedRecord } from "./drift";
 import { recordHash } from "./hash";
 import { reviewRequests } from "./history";
@@ -57,7 +58,7 @@ function recordIssue(concept: Concept): FormIssue | null {
     }
   }
   // The review requests before the latest records: a request without a
-  // hash stops stamp --backfill too, so it decides what migrate can do.
+  // hash stops migrate's hash step too, so it decides what migrate can do.
   const requests = fm.review_requested;
   if (requests !== undefined && requests !== null) {
     if (!Array.isArray(requests)) {
@@ -106,7 +107,7 @@ function recordIssue(concept: Concept): FormIssue | null {
       return {
         path,
         reason: "its latest record has no hash",
-        // As stamp --backfill picks its documents: every latest record a
+        // As migrate's hash step picks its documents: every latest record a
         // mapping without a hash.
         mechanical: backfillable(fm),
       };
@@ -165,3 +166,42 @@ export function formIssues(
   }
   return issues;
 }
+
+// The check every command that writes runs first (ADR-082): the bundle
+// declares a data format this version reads, and the documents it writes
+// follow its rules. `proposed` holds the text of documents not written yet
+// (new ones), checked as they would be. Only adaptrace migrate goes
+// without it. null when the command may go on, or why it may not.
+export function entryCheck(
+  bundle: Bundle,
+  paths: readonly string[],
+  proposed: readonly { path: string; text: string }[] = [],
+): string | null {
+  const config = readConfig(bundle.root);
+  if (config.state === "missing") {
+    return `the bundle has no ${CONFIG_FILE}, so its documents may follow the rules of an older version: run adaptrace migrate`;
+  }
+  if (config.state === "invalid") return `${config.message}; fix it by hand`;
+  if (config.state === "newer") {
+    return `${CONFIG_FILE} has format ${config.format}, newer than ${FORMAT} of this version: update Adaptrace`;
+  }
+  if (config.format < FORMAT) {
+    return `${CONFIG_FILE} has format ${config.format}, older than ${FORMAT} of this version: run adaptrace migrate`;
+  }
+  const checked =
+    proposed.length === 0 ? bundle : withFiles(bundle, [...proposed]);
+  const issues = formIssues(checked, [
+    ...new Set([...paths, ...proposed.map((p) => p.path)]),
+  ]);
+  if (issues.length === 0) return null;
+  return `${issues.map((i) => `${i.path}: ${i.reason}`).join("; ")}; ${refusalAdvice}`;
+}
+
+// How a document that does not follow the rules of the data format is
+// brought to them (ADR-082): what the entry check and validate advise.
+// Literals only: drift.ts and stamp.ts import this module in a cycle.
+export const migrateAdvice =
+  "bring it to the rules with adaptrace migrate (adaptrace migrate <document> --by <you> for a content you checked is as recorded, --reviewed for one you reviewed)";
+
+// What to do with a document the entry check refuses, whatever made it so.
+export const refusalAdvice = `fix validate's errors, or ${migrateAdvice}`;

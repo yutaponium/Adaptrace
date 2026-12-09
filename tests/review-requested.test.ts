@@ -1,10 +1,11 @@
 import { afterEach, expect, mock, spyOn, test } from "bun:test";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadBundle } from "../src/bundle";
 import { run } from "../src/cli";
 import { addReviewRequest } from "../src/frontmatter";
+import { documentHash } from "../src/hash";
 import { openReviewRequests } from "../src/history";
 import { migrateDates } from "../src/migrate";
 import { validate } from "../src/validate";
@@ -28,6 +29,8 @@ async function bundle(files: Record<string, string>): Promise<string> {
     await mkdir(join(dir, path, ".."), { recursive: true });
     await writeFile(join(dir, path), text);
   }
+  // A bundle of this version's data format (ADR-082).
+  await writeFile(join(dir, "adaptrace.yml"), "format: 1\n");
   return dir;
 }
 
@@ -174,10 +177,26 @@ test("addReviewRequest adds to the list and keeps the other lines", () => {
 test("supersede moves a new document with an open request forward, and the request stays", async () => {
   const dir = await bundle({
     "decisions/old.md": `---\ntype: Decision\ntitle: Old\n${GEN}---\n\n# Old\n`,
-    "decisions/new.md": `---\ntype: Decision\ntitle: New\n${GEN}${REQ("2026-11-02T10:00:00+09:00")}---\n\n# New\n`,
+    "decisions/new.md": `---\ntype: Decision\ntitle: New\n${GEN}---\n\n# New\n`,
   });
-  // supersede needs the hash in the new document's records (v3.0.0).
-  await hashRecords(dir, (p) => p === "decisions/new.md");
+  // The documents follow the rules (ADR-082): hashed records, and an open
+  // request with the hash of the content.
+  await hashRecords(dir);
+  const newPath = join(dir, "decisions/new.md");
+  const recorded = await readFile(newPath, "utf8");
+  await writeFile(
+    newPath,
+    addReviewRequest(
+      recorded,
+      {
+        by: "adaptrace/supersede",
+        at: "2026-11-02T10:00:00+09:00",
+        because: "/decisions/new.md",
+        sha256: documentHash(recorded, "decisions/new.md"),
+      },
+      "generated",
+    ) ?? recorded,
+  );
   try {
     spyOn(console, "log").mockImplementation(() => {});
     spyOn(console, "error").mockImplementation(() => {});
@@ -255,8 +274,8 @@ test("supersede requests at the time written, and names a review_requested that 
     "decisions/new.md": fresh,
     "tasks/a.md": DOC(`depends_on: /decisions/old.md\n${GEN}`),
   });
-  // supersede needs the hash in the new document's records (v3.0.0).
-  await hashRecords(dir, (p) => p === "decisions/new.md");
+  // The documents follow the rules (ADR-082): hashed records and requests.
+  await hashRecords(dir);
   try {
     const log = spyOn(console, "log").mockImplementation(() => {});
     const ahead = new Date(Date.now() + 5 * 60 * 1000);
@@ -284,6 +303,7 @@ test("supersede requests at the time written, and names a review_requested that 
         `depends_on: /decisions/old.md\n${GEN}review_requested: { by: x, at: 2026-11-02T10:00:00+09:00 }\n`,
       ),
     );
+    await hashRecords(dir, (p) => p === "tasks/a.md");
     spyOn(console, "log").mockImplementation(() => {});
     const error = spyOn(console, "error").mockImplementation(() => {});
     expect(
@@ -296,7 +316,7 @@ test("supersede requests at the time written, and names a review_requested that 
       ]),
     ).toBe(2);
     expect(error.mock.calls.map((c) => String(c[0])).join("\n")).toContain(
-      "review_requested in tasks/a.md is not a list",
+      "tasks/a.md: review_requested is not a list",
     );
   } finally {
     await rm(dir, { recursive: true, force: true });

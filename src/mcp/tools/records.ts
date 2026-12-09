@@ -9,6 +9,7 @@ import { z } from "zod";
 import pkg from "../../../package.json";
 import type { Bundle } from "../../bundle";
 import { withFiles } from "../../bundle";
+import { migrateAdvice } from "../../conformance";
 import { editFrontmatter } from "../../frontmatter";
 import { findConcept } from "../../impact";
 import { ackedDocuments, type LinkOption, planLink } from "../../link";
@@ -80,7 +81,6 @@ function withProposedFiles<T extends object>(
 // and options. A client of these tools gets the tools and parameters of
 // the same names instead.
 const HINTS: [RegExp, string][] = [
-  [/adaptrace stamp --backfill/g, "the CLI's adaptrace stamp --backfill"],
   [/(?<!CLI's )adaptrace stamp/g, "propose_stamp"],
   [/adaptrace settle/g, "propose_settle"],
   [/adaptrace link/g, "propose_link"],
@@ -97,8 +97,25 @@ const HINTS: [RegExp, string][] = [
   [/(?<![\w-])--(add|remove|because|ack|set|unset)\b/g, "$1"],
 ];
 
+// The advice to run migrate names a CLI command with no tool (ADR-082):
+// it stays as the CLI's, its options too.
+const MIGRATE = migrateAdvice.replace(
+  "with adaptrace migrate (",
+  "with the CLI's adaptrace migrate (",
+);
+
 export function failed(message: string) {
-  return fail(HINTS.reduce((m, [from, to]) => m.replace(from, to), message));
+  return fail(
+    message
+      .split(migrateAdvice)
+      .map((part) =>
+        HINTS.reduce((m, [from, to]) => m.replace(from, to), part).replace(
+          /adaptrace migrate/g,
+          "the CLI's adaptrace migrate",
+        ),
+      )
+      .join(MIGRATE),
+  );
 }
 
 // Written as given, as the CLI's --by; only an empty one is refused.
@@ -296,7 +313,6 @@ export function registerProposeStamp(
         withProposedFiles(
           stampToJson({
             plan,
-            backfill: false,
             diffs: c.diffs,
             newIssues: c.newIssues,
             errors: c.errors,
@@ -372,7 +388,7 @@ export function registerProposeReview(
     {
       title: "Propose recording a review",
       description:
-        "Record the review of a document, as adaptrace review does (ADR-077). Say only what the person judged: whether the review changed the meaning (meaningChanged), which requests it settles (because), and whether the files in resource and sources were reviewed too (files); body applies a fix made in the review. How it is recorded follows from the document: verified, or generated when the meaning changed; its review requests are settled in the same write. A draft is recorded too; a body edited by hand before is recorded as a wording fix unless meaningChanged. Refused, with meaningChanged too: a title, dependency or sources changed without a record, and a document whose newest record or request has no hash; record it with propose_stamp first (adaptrace stamp --backfill adds a hash to a latest record without one). Nothing is written; do not apply the result when errors is true (the CLI would not write it).",
+        "Record the review of a document, as adaptrace review does (ADR-077). Say only what the person judged: whether the review changed the meaning (meaningChanged), which requests it settles (because), and whether the files in resource and sources were reviewed too (files); body applies a fix made in the review. How it is recorded follows from the document: verified, or generated when the meaning changed; its review requests are settled in the same write. A draft is recorded too; a body edited by hand before is recorded as a wording fix unless meaningChanged. Refused, with meaningChanged too: a title, dependency or sources changed without a record, and a document that does not follow the rules of the bundle's data format (bring it to them with the CLI's adaptrace migrate). Nothing is written; do not apply the result when errors is true (the CLI would not write it).",
       inputSchema: {
         path: z.string(),
         body: z

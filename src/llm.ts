@@ -7,6 +7,7 @@ import { spawn } from "node:child_process";
 import { z } from "zod";
 import type { AssessContext, AssessItem } from "./assess";
 import type { Bundle } from "./bundle";
+import { formIssues, refusalAdvice } from "./conformance";
 import { addVerified, editFrontmatter, parseDocument } from "./frontmatter";
 import { textHashedStamp } from "./hash";
 import { type Proposal, proposal } from "./propose";
@@ -335,6 +336,18 @@ export async function assess(
       };
     }
     const stamp = "error" in timed ? null : timed;
+    // A document that does not follow the rules gets no proposal: the
+    // commands that record it would refuse it (ADR-082).
+    const [issue] = reviewed ? formIssues(bundle, [item.path]) : [];
+    if (issue !== undefined) {
+      return {
+        ...base,
+        judgment,
+        ...(unchanged ? { unchanged } : {}),
+        withheld: `no record proposed: ${item.path}: ${issue.reason}; ${refusalAdvice}`,
+        proposal: null,
+      };
+    }
     // verified would also count as a review against the other dependencies
     // changed since, which this assessment did not look at (ADR-072).
     const hidden =
@@ -346,7 +359,7 @@ export async function assess(
         ...base,
         judgment,
         ...(unchanged ? { unchanged } : {}),
-        withheld: `no verified proposed: ${item.path} is also older than ${hidden.join(", ")}, which this assessment did not look at; review it against them too, then record the review, naming ${ctx.target} and each of them (adaptrace review with --ack for each, or propose_review with ack; for a latest record without a hash, which review refuses, adaptrace stamp --verified with --ack)`,
+        withheld: `no verified proposed: ${item.path} is also older than ${hidden.join(", ")}, which this assessment did not look at; review it against them too, then record the review, naming ${ctx.target} and each of them (adaptrace review with --ack for each, or propose_review with ack)`,
         proposal: null,
       };
     }

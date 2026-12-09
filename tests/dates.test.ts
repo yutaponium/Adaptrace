@@ -1,17 +1,9 @@
-import { expect, spyOn, test } from "bun:test";
-import {
-  mkdir,
-  mkdtemp,
-  readFile,
-  rename,
-  rm,
-  writeFile,
-} from "node:fs/promises";
+import { expect, test } from "bun:test";
+import { mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gitCheck } from "../src/backfill";
 import { loadBundle } from "../src/bundle";
-import { run } from "../src/cli";
 import { missingDateIssues } from "../src/drift";
 import { migrateDates } from "../src/migrate";
 
@@ -392,7 +384,7 @@ test("outside git, nothing is reported", async () => {
   }
 });
 
-test("migrate-dates writes the last commit date into undated documents", async () => {
+test("the date step writes the last commit date into undated documents", async () => {
   const r = await repo();
   try {
     await r.write("req/a.md", DOC("", "one"));
@@ -435,15 +427,8 @@ test("migrate-dates writes the last commit date into undated documents", async (
     );
     expect(plan.uncommitted).toEqual(["req/c.md", "req/f.md"]);
     expect(plan.unreadable).toEqual([]);
-    const log = spyOn(console, "log").mockImplementation(() => {});
-    expect(await run(["migrate-dates", r.bundle])).toBe(0);
-    expect(String(log.mock.calls[0]?.[0])).toContain("not written");
-    expect(await readFile(join(r.bundle, "req/a.md"), "utf8")).not.toContain(
-      "generated",
-    );
-    expect(await run(["migrate-dates", r.bundle, "--write"])).toBe(0);
-    log.mockRestore();
-    expect(await readFile(join(r.bundle, "req/a.md"), "utf8")).toContain(
+    // The text migrate writes (its date step).
+    expect(plan.changes.find((c) => c.path === "req/a.md")?.text).toContain(
       "created: { by: process:git, at: 2026-10-05T09:00:00+09:00 }\nmodified: { by: process:git, at: 2026-10-05T09:00:00+09:00 }\ngenerated: { by: process:git, at: 2026-10-05T09:00:00+09:00 }\n",
     );
   } finally {

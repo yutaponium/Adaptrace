@@ -158,7 +158,7 @@ resource_sha256: 3f2a…c91e
 
 これで、実際のファイルを更新すると、`stale` に「its file … changed」と表示されるようになります。
 ファイルが変わった後も、同じコマンドで見直しを記録し、新しい値を記録します。代わりの文書の内容を変えなかったら、`verified` を書きます。見直しで内容の意味を変えたら、`--meaning-changed` を付けます。このときは `generated` を書きます。
-最新の記録にハッシュがない文書では、`review` が断ります。先に `adaptrace stamp --backfill --write` でハッシュを追加してください。
+最新の記録にハッシュがない文書では、`review` が断ります。先に `adaptrace migrate --write` でハッシュを追加してください。
 もとにしたファイルが複数あるときは、`sources` に並べます。`review --files` が、それぞれに `sha256` を記録します。
 
 ```yaml

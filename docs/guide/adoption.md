@@ -146,7 +146,7 @@ generated: { by: human:sato, at: 2026-11-10T10:00:00+09:00 }
 - 1つのファイルに複数の要件が書いてある場合は、1件1ファイルに分けます。依存関係は文書の単位で張るので、分けておくと影響の範囲を細かく追えます
 - `type` は必須です。`Requirement`、`Decision`、`Task`、`Risk` などを書きます
 - `generated` には、内容を書いた人と、内容の最終更新の日時を書きます。移しただけで内容を変えていない文書は、元のファイルを最後に変えたコミットの作者と日時にします（`git log -1 --format='%an %aI' -- <元のパス>`）。取り込んだ日時にすると、文書どうしの新旧が分からなくなります
-- `created` には、文書を作った人と日時を書きます。`modified` には、最後に何かを変えた人と日時を書きます。移しただけの文書は、どちらも `generated` と同じ値にしてかまいません。移した後、`adaptrace migrate-dates --write` を実行すると、ない文書にまとめて書けます（ADR-063）
+- `created` には、文書を作った人と日時を書きます。`modified` には、最後に何かを変えた人と日時を書きます。移しただけの文書は、どちらも `generated` と同じ値にしてかまいません。移した後、gitにコミットしてから `adaptrace migrate --write` を実行すると、ない文書にまとめて書けます（ADR-063、ADR-082）
 - 日時には、`+09:00` のようにタイムゾーンを付けます
 - 元の場所には、移した先を案内する1行を残しておくと、ほかの文書からのリンクをたどる人が迷いません
 
@@ -357,7 +357,7 @@ MCPサーバーは、ファイルに書き込みません。エージェント�
 | 変更要求の見直しの状況を確認するとき | `progress` | [もれがないことを確認する](pmbok.md#5-もれがないことを確認する) |
 | 定例の会議の前 | `stale`、`board`、`list` | [定例の点検](project-management.md#定例の点検) |
 
-手で書いた文書や、移行した文書の記録には、内容のハッシュ（`sha256`）がありません。そのままでは、`validate --strict` が `missing-content-hash` で失敗します。`review`、`link`、`title` か `sources` を変える `set` も断ります。gitにコミットした後に、一度だけ `adaptrace stamp --backfill --write` を実行して、ハッシュを追加してください。コミットする前なら、内容が記録のとおりであることを確認した文書を指定して、`adaptrace stamp --backfill <文書>... --by human:<ID> --write` でも追加できます。
+手で書いた文書や、移行した文書の記録には、内容のハッシュ（`sha256`）がありません。そのままでは、`validate --strict` が `missing-content-hash` で失敗します。文書を書き込むコマンドも、規則に合わない文書として断ります（ADR-082）。gitにコミットした後に、一度だけ `adaptrace migrate --write` を実行して、ハッシュを追加してください。コミットする前なら、内容が記録のとおりであることを確認した文書を指定して、`adaptrace migrate <文書>... --by human:<ID> --write` でも追加できます。
 
 文書を更新したときは、変更をコマンドで記録します。手で変えるのは本文だけです。フロントマターは手で書きません（ADR-078）。どのコマンドも、`--write` を付けずに実行すると差分を示すだけです。
 
@@ -374,5 +374,5 @@ MCPサーバーは、ファイルに書き込みません。エージェント�
 - **日時にはタイムゾーンを書きます。** `2026-11-25` や `2026-11-25 10:00` は「日時なし」として扱われ、比較できません。`2026-11-25T10:00:00+09:00` のように書きます
 - **`status` に進み具合を書かないでください。** `status` は、ライフサイクル（`draft`、`stable`、`deprecated`）だけに使います。進み具合は `state` に書きます
 - **整形ツールの設定を確認します。** リポジトリでMarkdownの整形ツールやlintを使っている場合は、フロントマターを書き換えないかを確認します。書き換える場合は、`.adaptrace/` を対象から外します
-- **すべての文書に `generated` を書きます。** v0.9.0から、最終更新は `generated.at` だけで決まり、gitのコミットの日時は使いません。`generated` のない文書は比べられないので、`adaptrace validate` が警告します。これまでgitの日時に頼っていたバンドルは、`adaptrace migrate-dates --write` で一度だけ移行できます
-- **`created` と `modified` のない文書は、一度だけ移行します。** 推奨キーなので、ないと `validate --strict` とプラグインのhookが警告します。`adaptrace migrate-dates --write` を実行すると、`created` には文書を追加したコミットの日時を、`modified` には `generated` か、それより新しい `verified` や `review_requested` の最も新しい日時を書きます
+- **すべての文書に `generated` を書きます。** v0.9.0から、最終更新は `generated.at` だけで決まり、gitのコミットの日時は使いません。`generated` のない文書は比べられないので、`adaptrace validate` が警告します。これまでgitの日時に頼っていたバンドルは、`adaptrace migrate --write` で一度だけ移行できます
+- **`created` と `modified` のない文書は、一度だけ移行します。** 推奨キーなので、ないと `validate --strict` とプラグインのhookが警告します。`adaptrace migrate --write` を実行すると、`created` には文書を追加したコミットの日時を、`modified` には `generated` か、それより新しい `verified` や `review_requested` の最も新しい日時を書きます

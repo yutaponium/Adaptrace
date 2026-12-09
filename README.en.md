@@ -226,6 +226,8 @@ adaptrace validate
 
 How to bring in existing requirements and design documents is in [the adoption guide](docs/guide/adoption.en.md).
 
+For a bundle made with v2.x or earlier, run `adaptrace migrate --write` once. It brings the documents to the data format of this version and creates the settings file `adaptrace.yml`. Until then, the commands that write documents refuse to write to the bundle.
+
 ### Main commands
 
 ```bash
@@ -282,9 +284,6 @@ adaptrace meeting change-requests/cr-001-sms.md change-requests/cr-002-email.md
 
 # A table of risks (saved as CSV, it opens in Excel and the like)
 adaptrace list --type Risk --columns state,probability,impact,owner --format markdown
-
-# For a bundle that relied on git dates: write each document's last commit date into generated, and also write created and modified where they are missing (once; --write writes)
-adaptrace migrate-dates
 
 # Bring the bundle to the data format of this version (dates and hashes, and adaptrace.yml; --write writes)
 adaptrace migrate

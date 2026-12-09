@@ -5,7 +5,8 @@
 // with stamp, settle and review.
 
 import type { Bundle } from "./bundle";
-import { hashDrift, latestRecords, uncheckedError } from "./drift";
+import { entryCheck } from "./conformance";
+import { hashDrift, latestRecords } from "./drift";
 import {
   comments,
   editFrontmatter,
@@ -15,7 +16,7 @@ import {
 import { contentHash, recordHash, textHashedStamp } from "./hash";
 import { resolveLocal } from "./resource";
 import { DEPENDENCY_KEYS } from "./schema";
-import { hiddenError, recordStamp, withErrors } from "./stamp";
+import { hiddenError, recordStamp } from "./stamp";
 import {
   bodyText,
   contentChanged,
@@ -81,6 +82,10 @@ export function planSet(
     const refused = refusedKey(key);
     if (refused !== null) return { error: refused };
   }
+  // The entry check (ADR-082): a document that follows the rules has a
+  // hash in every record, so a change made without one can be told.
+  const refused = entryCheck(bundle, [path]);
+  if (refused !== null) return { error: refused };
   const both = unset.find((k) => Object.hasOwn(set, k));
   if (both !== undefined) {
     return { error: `'${both}' is given to both --set and --unset` };
@@ -308,19 +313,12 @@ export function planSet(
   // generated would record a content changed earlier without a record as
   // part of this change.
   if (changed) {
-    // Only a hash tells whether the content changed without a record.
-    if (withErrors(bundle, [path]).length > 0) {
-      return { error: `validate reports errors in ${path}; fix them first` };
-    }
+    // After the entry check, only a document never recorded has no hash
+    // to tell a change made without a record by.
     const sides = concept === undefined ? null : hashDrift(concept);
     if (sides === null) {
-      // The advice by what the document has, as link and supersede give it.
-      const unchecked =
-        concept === undefined ? null : uncheckedError(concept, "run set");
       return {
-        error:
-          unchecked ??
-          `${path}: its latest record or a review request has no hash this version reads, so a change made without a record cannot be told; record the content with adaptrace stamp, then run set`,
+        error: `${path} has no record of its content (generated); record it with adaptrace stamp, then run set`,
       };
     }
     if (sides.length > 0) {

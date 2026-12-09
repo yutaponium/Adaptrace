@@ -2,12 +2,8 @@
 // of a review and settles the review requests it answers, so the skills
 // only ask the person what they judged.
 import type { Bundle, Concept } from "./bundle";
-import {
-  backfillable,
-  latestRecords,
-  staleGenerated,
-  uncheckedError,
-} from "./drift";
+import { entryCheck } from "./conformance";
+import { latestRecords, staleGenerated } from "./drift";
 import { comments, safeEdit } from "./frontmatter";
 import { buildGraph, dependencyTarget } from "./graph";
 import { conceptHash, recordHash, sameHash } from "./hash";
@@ -60,27 +56,6 @@ function settledBecause(
     .filter((b): b is string => b !== null);
 }
 
-// A review request without a hash (by supersede before hashes, or over a
-// change without a record) cannot tell what changed beside it: it is
-// settled with every other request, as a review of the whole document
-// (ADR-072). The refusal when `kept` is left of `entries`, or null.
-function partialSettle(
-  path: string,
-  entries: readonly unknown[],
-  kept: readonly unknown[],
-  how = "leave out --because",
-): string | null {
-  if (kept.length === 0) return null;
-  // An entry stale cannot read is not settled here (fixed by hand).
-  const readable = (e: unknown) =>
-    reviewRequests({ frontmatter: { review_requested: [e] } }).length === 1;
-  if (!entries.some((e) => readable(e) && recordHash(e).kind !== "hash")) {
-    return null;
-  }
-  if (kept.every((e) => !readable(e))) return null;
-  return `${path} has a review request without a hash: settle every request together, as a review of the whole document (${how})`;
-}
-
 // Settles the review requests of the document at `path` (ADR-067,
 // ADR-072): removes their entries (those for `because`, or all) and, in
 // the same write, records the review with verified, or with generated when
@@ -121,7 +96,7 @@ export function planReview(
     ack?: string[];
     given?: boolean;
     // migrate --reviewed (ADR-082): the person reviewed the whole document,
-    // so a content without a hash this version reads is recorded too.
+    // which migrate brings to the rules: no entry check.
     whole?: boolean;
   } = {},
 ): ReviewChange | { error: string } {
@@ -150,6 +125,11 @@ function planReviewed(
   const changedOption = settle ? "--changed" : "--meaning-changed";
   const doc = bundle.concepts.get(path);
   if (doc === undefined) return { error: `${path} is not in the bundle` };
+  // The entry check (ADR-082), except for migrate --reviewed.
+  if (!options.whole) {
+    const refused = entryCheck(bundle, [path]);
+    if (refused !== null) return { error: refused };
+  }
   const fm = doc.frontmatter;
   if (settle && fm.status === "draft") {
     return {
@@ -216,20 +196,6 @@ function planReviewed(
   }
   const settled = entries.filter((_, i) => picked[i]).map(from);
   const kept = entries.filter((_, i) => !picked[i]);
-  const partial = partialSettle(path, entries, kept);
-  if (partial !== null) return { error: partial };
-  // review records a content changed by hand without a change of meaning
-  // with verified (the person says so); settle asks for stamp first.
-  // Without a hash to tell it, such a change cannot be told (v3.0.0), in
-  // the latest record or in a request: the content is recorded first with
-  // stamp (--verified for a wording fix), as review asks too.
-  if (settle && !options.changed) {
-    const unchecked = uncheckedError(
-      doc,
-      "run settle again (or give --changed when the review changed the meaning)",
-    );
-    if (unchecked !== null) return { error: unchecked };
-  }
   if (settle && !options.changed && staleGenerated(bundle, doc) !== undefined) {
     return {
       error: `${path}: its content changed after its latest record or request (stale-generated); if the body was fixed in this review and its meaning changed, give --changed; if only the wording changed, record that first with adaptrace stamp --verified, then adaptrace settle`,
@@ -240,8 +206,8 @@ function planReviewed(
   // which record the change (ADR-078). review records a review of the
   // body, so such a change left without a record is recorded first, with
   // or without --meaning-changed. The newest record or request tells it by
-  // its hash. Without one, nothing tells what changed (v3.0.0), so the
-  // content is recorded first.
+  // its hash (the entry check saw one; migrate --reviewed takes the
+  // person's word where there is none).
   const recorded = latestRecords(fm).length > 0;
   const moved = settle ? false : frontmatterMoved(doc);
   if (moved === true) {
@@ -249,27 +215,6 @@ function planReviewed(
       error: `${path}: its title, dependency keys or sources changed after its newest record or request without a record (by hand, or by a supersede rewrite of an earlier version whose review request is dated before a later record); review records a body edited by hand only: record that change with adaptrace stamp first (--verified when it does not change the meaning, as a supersede rewrite does not), or undo a dependency edited by hand and make it with adaptrace link`,
     };
   }
-  // Without a hash on the newest record or request, what changed cannot
-  // be told: the content is recorded first,
-  // with stamp --backfill where git shows it did not change, or stamp.
-  // A review of the whole document (migrate --reviewed) needs no hash to
-  // tell what changed: the person reviewed all of it.
-  if (moved === null && recorded && !options.whole) {
-    // stamp --backfill adds a hash only to latest records without one (not
-    // a legacy timestamp, nor one of an unknown method), and skips a
-    // document with a request without a hash: otherwise stamp records it.
-    const backfill = backfillable(fm);
-    // A title, dependency or sources changed by hand is undone first:
-    // stamp would record it, and nothing here tells it from a wording fix.
-    const undo =
-      "undo a title, dependency or sources changed by hand (adaptrace link changes a dependency)";
-    return {
-      error: backfill
-        ? `${path}: its latest record has no hash, so what changed cannot be told; ${undo}, then add the hash with adaptrace stamp --backfill (every document without one, where git shows no change since its record), or record the content with adaptrace stamp (--verified for a wording fix), then run adaptrace review`
-        : `${path}: its newest record or review request has no hash this version reads, so what changed cannot be told; ${undo}, then record the content with adaptrace stamp (--verified for a wording fix), then run adaptrace review`,
-    };
-  }
-
   // Never recorded: a review of no recorded content would date it.
   if (!settle && !options.changed && !recorded) {
     return {

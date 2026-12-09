@@ -3,10 +3,9 @@ import { cp, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadBundle } from "../src/bundle";
-import { run } from "../src/cli";
 import { driftIssues, missingHashIssues, validateAll } from "../src/drift";
 import { contentHash, documentHash, recordHash } from "../src/hash";
-import { hashRecords } from "./hashed";
+import { hashRecords, runWithBackfill as run, stampFixture } from "./hashed";
 
 afterEach(() => {
   mock.restore();
@@ -23,10 +22,16 @@ function capture() {
 
 const read = (dir: string, path: string) => readFile(join(dir, path), "utf8");
 
-// A bundle outside git: the hash is checked without it.
-async function copy(fixture = "tests/fixtures/supersede"): Promise<string> {
+// A bundle outside git: the hash is checked without it. The fixture's
+// records get the hash, as migrate adds it (the entry check refuses a
+// record without one), unless `hashed` is false.
+async function copy(
+  fixture = "tests/fixtures/supersede",
+  hashed = true,
+): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-hash-"));
   await cp(fixture, dir, { recursive: true });
+  if (hashed) await hashRecords(dir);
   return dir;
 }
 
@@ -109,6 +114,11 @@ test("stamp needs --by, and records generated with the hash and modified", async
   expect(io.err()).toContain("stamp needs --by");
   mock.restore();
   io = capture();
+  // Changed after its record: stamp records the change.
+  await writeFile(
+    join(dir, "tasks/sender.md"),
+    `${await read(dir, "tasks/sender.md")}\nMore.\n`,
+  );
   const at = "2026-11-30T10:00:00+09:00";
   expect(
     await run([
@@ -194,7 +204,7 @@ test("outside git, a content changed after a hashed record is stale-generated, b
 });
 
 test("validate warns about a malformed sha256 and, with --strict, a record without one", async () => {
-  const dir = await copy();
+  const dir = await copy(undefined, false);
   const path = join(dir, "tasks/sender.md");
   const text = await readFile(path, "utf8");
   await writeFile(
@@ -239,27 +249,27 @@ test("validate warns about a malformed sha256 and, with --strict, a record witho
 });
 
 test("supersede records the hash in the review requests, so the rewrite is no stale-generated", async () => {
-  const dir = await copy();
+  const dir = await copy(undefined, false);
+  await hashRecords(
+    dir,
+    (p) =>
+      ![
+        "tasks/sender.md",
+        "tasks/account.md",
+        "acceptance/mail.md",
+        "decisions/sns.md",
+      ].includes(p),
+  );
   capture();
   const relinked = [
     "tasks/sender.md",
     "tasks/account.md",
     "acceptance/mail.md",
   ];
-  expect(
-    await run([
-      "stamp",
-      ...relinked,
-      "decisions/sns.md",
-      "--by",
-      "human:sato",
-      "--at",
-      "2026-11-25T10:00:00+09:00",
-      "--bundle",
-      dir,
-      "--write",
-    ]),
-  ).toBe(0);
+  await stampFixture(dir, [...relinked, "decisions/sns.md"], {
+    by: "human:sato",
+    at: "2026-11-25T10:00:00+09:00",
+  });
   expect(
     await run([
       "supersede",
@@ -306,24 +316,14 @@ test("supersede records the hash in the review requests, so the rewrite is no st
 });
 
 test("supersede refuses to relink a document whose content changed before without a record", async () => {
-  const dir = await copy();
-  // The new document needs a hash to be written over (v3.0.0); stamp
-  // writes the dependency's.
+  const dir = await copy(undefined, false);
   await hashRecords(dir, (p) => p !== "tasks/sender.md");
+  // The documents follow the rules (ADR-082); the dependency is recorded.
   capture();
-  expect(
-    await run([
-      "stamp",
-      "tasks/sender.md",
-      "--by",
-      "human:sato",
-      "--at",
-      "2026-11-25T10:00:00+09:00",
-      "--bundle",
-      dir,
-      "--write",
-    ]),
-  ).toBe(0);
+  await stampFixture(dir, ["tasks/sender.md"], {
+    by: "human:sato",
+    at: "2026-11-25T10:00:00+09:00",
+  });
   const sender = join(dir, "tasks/sender.md");
   await writeFile(
     sender,
@@ -716,16 +716,23 @@ test("a later method with other sides is an unknown method, not an invalid hash"
 });
 
 test("stamp counts only real comments, and names a date in the future", async () => {
-  const dir = await copy();
+  const dir = await copy(undefined, false);
+  await hashRecords(dir, (p) => p !== "tasks/sender.md");
   const path = join(dir, "tasks/sender.md");
   const text = await readFile(path, "utf8");
-  await writeFile(
-    path,
-    text.replace(
-      "generated: { by: human:sato, at: 2026-11-05T10:00:00+09:00 }",
-      'generated: { by: "ci#42", at: 2026-11-05T10:00:00+09:00 }',
-    ),
-  );
+  // Recorded with the hash, then changed.
+  const recorded = async (generated: string) => {
+    await writeFile(
+      path,
+      text.replace(
+        "generated: { by: human:sato, at: 2026-11-05T10:00:00+09:00 }",
+        generated,
+      ),
+    );
+    await hashRecords(dir, (p) => p === "tasks/sender.md");
+    await writeFile(path, `${await readFile(path, "utf8")}\nMore.\n`);
+  };
+  await recorded('generated: { by: "ci#42", at: 2026-11-05T10:00:00+09:00 }');
   const io = capture();
   expect(
     await run([
@@ -737,13 +744,7 @@ test("stamp counts only real comments, and names a date in the future", async ()
       dir,
     ]),
   ).toBe(0);
-  await writeFile(
-    path,
-    text.replace(
-      "generated: { by: human:sato, at: 2026-11-05T10:00:00+09:00 }",
-      "generated: { by: human:sato, at: 2099-01-01T00:00:00Z }",
-    ),
-  );
+  await recorded("generated: { by: human:sato, at: 2099-01-01T00:00:00Z }");
   expect(
     await run([
       "stamp",
@@ -784,7 +785,11 @@ test("stamp refuses a generated for an unchanged content, and a quoted key", asy
   expect(io.err()).toContain("use --verified");
   const path = join(dir, "tasks/account.md");
   const text = await readFile(path, "utf8");
-  await writeFile(path, text.replace(/^generated:/m, '"generated":'));
+  // Changed after its record, so the record is written over the key.
+  await writeFile(
+    path,
+    `${text.replace(/^generated:/m, '"generated":')}\nMore.\n`,
+  );
   expect(
     await run([
       "stamp",
@@ -975,8 +980,14 @@ test("stamp without --at follows a record a second ahead", async () => {
   const text = await readFile(path, "utf8");
   await writeFile(
     path,
-    `${text.replace(/^generated: .*$/m, `generated: { by: human:sato, at: ${ahead} }`)}\nMore.\n`,
+    text.replace(
+      /^generated: .*$/m,
+      `generated: { by: human:sato, at: ${ahead} }`,
+    ),
   );
+  // Recorded with the hash, then changed.
+  await hashRecords(dir);
+  await writeFile(path, `${await readFile(path, "utf8")}\nMore.\n`);
   expect(
     await run([
       "stamp",

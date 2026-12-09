@@ -13,6 +13,7 @@ import {
 
 export { isNullText, writtenNullKeys };
 
+import { entryCheck } from "./conformance";
 import { textHashedStamp } from "./hash";
 import { canonical } from "./spelling";
 import { newStamps, STAMP_KEYS } from "./stamps";
@@ -297,6 +298,10 @@ export function newDocument(
     ),
   };
   const text = serializeDocument(written, body);
+  // The entry check (ADR-082) on the new document as it would be written:
+  // a record given with --set must follow the rules too.
+  const refused = entryCheck(bundle, [], [{ path: file, text }]);
+  if (refused !== null) return { error: refused };
   return {
     proposal: proposal(bundle, file, "", text, now),
     frontmatter: written,

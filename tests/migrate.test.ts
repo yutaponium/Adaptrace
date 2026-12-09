@@ -14,6 +14,7 @@ import { run } from "../src/cli";
 import { CONFIG_FILE, FORMAT, parseConfig, readConfig } from "../src/config";
 import { formIssues } from "../src/conformance";
 import { init } from "../src/init";
+import { stampFixture } from "./hashed";
 
 const DOC = (fm: string, body = "body") =>
   `---\ntype: Requirement\ntitle: A\n${fm}---\n\n# A\n\n${body}\n`;
@@ -63,6 +64,15 @@ async function repo() {
     date = value;
   };
   return { dir, bundle, write, read, commit, git, at };
+}
+
+// A setup record, as stamp writes it, without the entry check (ADR-082):
+// the bundles here are not migrated yet.
+async function stamp(bundle: string, path: string, by: string) {
+  await stampFixture(bundle, [path], {
+    by,
+    at: new Date().toISOString().replace(/\.\d{3}Z$/, "Z"),
+  });
 }
 
 async function cli(args: string[]): Promise<{ code: number; out: string }> {
@@ -382,15 +392,7 @@ test("outside git, a document that needs a date is refused before anything, and 
     expect(readConfig(dir).state).toBe("missing");
     // With every document recorded with a hash, nothing needs git.
     await writeFile(join(dir, "req/a.md"), DOC(""));
-    await cli([
-      "stamp",
-      "req/a.md",
-      "--bundle",
-      dir,
-      "--by",
-      "human:sato",
-      "--write",
-    ]);
+    await stamp(dir, "req/a.md", "human:sato");
     const done = await cli(["migrate", dir, "--write"]);
     expect(done.code).toBe(0);
     expect(readConfig(dir).state).toBe("ok");
@@ -494,15 +496,7 @@ test("outside git, a review request without a hash alone does not stop adaptrace
         "depends_on: /req/b.md\nreview_requested:\n  - { by: adaptrace/supersede, at: 2026-11-01T11:00:00+09:00, because: /req/b.md }\n",
       ),
     );
-    await cli([
-      "stamp",
-      "req/b.md",
-      "--bundle",
-      dir,
-      "--by",
-      "human:sato",
-      "--write",
-    ]);
+    await stamp(dir, "req/b.md", "human:sato");
     // a.md: an unhashed generated beside the unhashed request.
     const a = await readFile(join(dir, "req/a.md"), "utf8");
     await writeFile(
@@ -613,15 +607,7 @@ test("the remaining list keeps the issue beside a step's note", async () => {
   try {
     await r.write("req/b.md", DOC(GENERATED));
     r.commit();
-    await cli([
-      "stamp",
-      "req/b.md",
-      "--bundle",
-      r.bundle,
-      "--by",
-      "human:sato",
-      "--write",
-    ]);
+    await stamp(r.bundle, "req/b.md", "human:sato");
     const b = await r.read("req/b.md");
     await r.write(
       "req/b.md",
@@ -847,15 +833,7 @@ test("migrate --reviewed --meaning-changed asks to acknowledge a newer dependenc
       ),
     );
     r.commit();
-    await cli([
-      "stamp",
-      "req/b.md",
-      "--bundle",
-      r.bundle,
-      "--by",
-      "human:x",
-      "--write",
-    ]);
+    await stamp(r.bundle, "req/b.md", "human:x");
     const out = await cli([
       "migrate",
       "req/a.md",
@@ -989,15 +967,7 @@ test("migrate --reviewed refuses a request stale cannot read, and a dependency e
     ]);
     expect(x.code).toBe(2);
     expect(x.out).toContain("stale cannot read");
-    await cli([
-      "stamp",
-      "req/y.md",
-      "--bundle",
-      r.bundle,
-      "--by",
-      "human:y",
-      "--write",
-    ]);
+    await stamp(r.bundle, "req/y.md", "human:y");
     const y = await r.read("req/y.md");
     await r.write(
       "req/y.md",
@@ -1072,15 +1042,7 @@ test("outside git, a bundle that needs neither a date nor a hash is migrated, wi
   try {
     await mkdir(join(dir, "req"));
     await writeFile(join(dir, "req/b.md"), DOC(""));
-    await cli([
-      "stamp",
-      "req/b.md",
-      "--bundle",
-      dir,
-      "--by",
-      "human:sato",
-      "--write",
-    ]);
+    await stamp(dir, "req/b.md", "human:sato");
     const before = await readFile(join(dir, "req/b.md"), "utf8");
     const cleared = before.replace(/^(created|modified):.*\n/gm, "");
     await writeFile(join(dir, "req/b.md"), cleared);
