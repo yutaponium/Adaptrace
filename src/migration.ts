@@ -21,7 +21,7 @@ import { type FormIssue, formIssues } from "./conformance";
 import { backfillable, latestRecords, unhashedRequest } from "./drift";
 import { comments, parseDocument, safeEdit } from "./frontmatter";
 import { recordHash, textHashedStamp } from "./hash";
-import { git } from "./history";
+import { git, hasContentDate } from "./history";
 import { migrateDates } from "./migrate";
 import { planReview } from "./review";
 import { DATETIME } from "./schema";
@@ -275,6 +275,13 @@ export function planMigrate(
           error: `${path}: ${issue.reason}; update Adaptrace instead of recording over it`,
         };
       }
+      // A generated without its at is dated by the whole bundle's migrate:
+      // review would take it as no record at all.
+      if (undated(parsedFrontmatter(readNow(path)))) {
+        return {
+          error: `${path}: its generated has no at; run adaptrace migrate on the whole bundle first, which takes it from git, or write the at by hand`,
+        };
+      }
       // The legacy timestamp would stay the date of the content under the
       // verified a review writes: the record is written by hand first.
       if (
@@ -320,54 +327,53 @@ export function planMigrate(
       const ready = gitReady(bundle.root);
       if ("error" in ready) return ready;
       if (!ready.inGit) {
-        // Outside git, nothing is dated or hashed: a document that needs
-        // either is refused before anything is written, so a migration is
-        // done whole or not at all.
+        // Outside git, no date nor hash comes from git: a document that
+        // needs either is refused before anything is written, so a
+        // migration is done whole or not at all. created and modified are
+        // then taken from each document's own record, as migrate-dates
+        // does.
         const need = [...bundle.concepts.values()]
-          .filter((c) => undated(c.frontmatter) || backfillable(c.frontmatter))
+          .filter((c) => !hasContentDate(c) || backfillable(c.frontmatter))
           .map((c) => c.path);
         if (need.length > 0) {
           return {
-            error: `not a git repository, and these documents need a date or a hash from git: ${need.join(", ")}; migrate the bundle in a git clone, or write generated: { by, at } by hand and add the hash with adaptrace migrate <document> --by <you>`,
+            error: `not a git repository, and these documents need a date or a hash from git: ${need.join(", ")}; migrate the bundle in a git clone, or record each with adaptrace stamp`,
           };
         }
-      } else {
-        const dates = migrateDates(bundle);
-        if (dates.refused !== null) {
-          return { error: `no date taken from git: ${dates.refused}` };
-        }
-        merge(changes, dates.changes, "dates");
-        const hashed = dates.changes.flatMap((c) => {
-          // Only a date taken from a commit vouches for the content.
-          if (c.at === null || !c.fromCommit) return [];
-          const text = hashDated(bundle.root, c.text, c.path, c.at, stamp);
-          return text === null
-            ? []
-            : [{ path: c.path, before: c.before, text }];
+      }
+      const dates = migrateDates(bundle);
+      if (dates.refused !== null) {
+        return { error: `no date taken from git: ${dates.refused}` };
+      }
+      merge(changes, dates.changes, "dates");
+      const hashed = dates.changes.flatMap((c) => {
+        // Only a date taken from a commit vouches for the content.
+        if (c.at === null || !c.fromCommit) return [];
+        const text = hashDated(bundle.root, c.text, c.path, c.at, stamp);
+        return text === null ? [] : [{ path: c.path, before: c.before, text }];
+      });
+      merge(changes, hashed, "hash");
+      // gitReady saw the bundle committed: a document git gives no
+      // date has no commit nor review to take one from.
+      for (const path of dates.uncommitted) {
+        notes.push({
+          path,
+          reason:
+            "no date taken from git: no commit has it; record it with adaptrace stamp",
         });
-        merge(changes, hashed, "hash");
-        // gitReady saw the bundle committed: a document git gives no
-        // date has no commit nor review to take one from.
-        for (const path of dates.uncommitted) {
-          notes.push({
-            path,
-            reason:
-              "no date taken from git: no commit has it; record it with adaptrace stamp",
-          });
-        }
-        for (const path of dates.unreadable) {
-          notes.push({
-            path,
-            reason: "generated has no by or no readable at: fix it by hand",
-          });
-        }
-        for (const path of dates.timestampOnly) {
-          notes.push({
-            path,
-            reason:
-              "only the legacy timestamp: write generated: { by, at } by hand",
-          });
-        }
+      }
+      for (const path of dates.unreadable) {
+        notes.push({
+          path,
+          reason: "generated has no by or no readable at: fix it by hand",
+        });
+      }
+      for (const path of dates.timestampOnly) {
+        notes.push({
+          path,
+          reason:
+            "only the legacy timestamp: write generated: { by, at } by hand",
+        });
       }
     }
     // A named document whose generated has no at is dated by the whole

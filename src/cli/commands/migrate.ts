@@ -256,7 +256,7 @@ export function migrateToJson(result: MigrateResult): unknown {
 }
 
 const STEP_NAMES = {
-  dates: "dates from git",
+  dates: "dates",
   hash: "hash",
   reviewed: "reviewed",
 } as const;
@@ -292,10 +292,15 @@ export function formatMigrate(result: MigrateResult, write: boolean): string {
       "",
     );
   }
-  if (plan.notes.length > 0) {
+  // A document listed below with its note is not told twice.
+  const listed = new Set(
+    plan.remaining.filter((i) => i.note !== undefined).map((i) => i.path),
+  );
+  const left = plan.notes.filter((s) => !listed.has(s.path));
+  if (left.length > 0) {
     lines.push(
       "Left as they are",
-      ...plan.notes.map((s) => `  ${s.path}  ${s.reason}`),
+      ...left.map((s) => `  ${s.path}  ${s.reason}`),
       "",
     );
   }

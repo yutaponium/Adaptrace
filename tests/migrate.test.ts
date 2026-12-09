@@ -139,7 +139,7 @@ test("migrate dates and hashes the bundle and writes adaptrace.yml", async () =>
     r.commit();
     const preview = await cli(["migrate", r.bundle]);
     expect(preview.code).toBe(0);
-    expect(preview.out).toContain("req/undated.md  dates from git, hash");
+    expect(preview.out).toContain("req/undated.md  dates, hash");
     expect(preview.out).toContain("req/old.md  hash");
     expect(preview.out).toContain(
       "adaptrace.yml  created with the data format",
@@ -305,7 +305,7 @@ test("a document dated from a later commit than a body change gets its hash", as
     r.commit();
     const out = await cli(["migrate", r.bundle, "--write"]);
     expect(out.code).toBe(0);
-    expect(out.out).toContain("req/a.md  dates from git, hash");
+    expect(out.out).toContain("req/a.md  dates, hash");
     expect(formIssues(await loadBundle(r.bundle))).toEqual([]);
   } finally {
     await rm(r.dir, { recursive: true, force: true });
@@ -361,7 +361,7 @@ test("a dated document with a review request without a hash gets no hash", async
     );
     r.commit();
     const out = await cli(["migrate", r.bundle]);
-    expect(out.out).toContain("req/a.md  dates from git  (not written");
+    expect(out.out).toContain("req/a.md  dates  (not written");
     expect(out.out).toContain(
       "req/a.md  it has a review request without a hash",
     );
@@ -553,7 +553,7 @@ test("a content a merge changed gets no hash dated before the merge", async () =
     r.git("add", "-A");
     r.git("commit", "-q", "--no-edit");
     const out = await cli(["migrate", r.bundle]);
-    expect(out.out).not.toContain("req/a.md  dates from git, hash");
+    expect(out.out).not.toContain("req/a.md  dates, hash");
   } finally {
     await rm(r.dir, { recursive: true, force: true });
   }
@@ -602,7 +602,7 @@ test("a merge that kept the dated content lets it get its hash", async () => {
     r.at("2026-01-10T09:00:00+09:00");
     r.git("merge", "-q", "--no-ff", "feature", "-m", "m");
     const out = await cli(["migrate", r.bundle]);
-    expect(out.out).toContain("req/a.md  dates from git, hash");
+    expect(out.out).toContain("req/a.md  dates, hash");
   } finally {
     await rm(r.dir, { recursive: true, force: true });
   }
@@ -718,7 +718,7 @@ test("the whole-bundle migration never writes over a hash in a generated without
     );
     r.commit();
     const out = await cli(["migrate", r.bundle]);
-    expect(out.out).not.toContain("req/a.md  dates from git, hash");
+    expect(out.out).not.toContain("req/a.md  dates, hash");
   } finally {
     await rm(r.dir, { recursive: true, force: true });
   }
@@ -794,13 +794,14 @@ test("migrate --reviewed refuses a record a review cannot fix", async () => {
   }
 });
 
-test("outside git, a new document without a record does not stop adaptrace.yml", async () => {
+test("outside git, a document without a content date is refused, as git may have dated it", async () => {
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-nogit-"));
   try {
     await writeFile(join(dir, "r1.md"), DOC(""));
     const out = await cli(["migrate", dir, "--write"]);
-    expect(out.code).toBe(0);
-    expect(readConfig(dir).state).toBe("ok");
+    expect(out.code).toBe(2);
+    expect(out.out).toContain("r1.md");
+    expect(readConfig(dir).state).toBe("missing");
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
@@ -1066,15 +1067,29 @@ test("migrate refuses the directory around a bundle, and --reviewed a review_req
   }
 });
 
-test("outside git, a bundle that needs neither a date nor a hash is migrated", async () => {
+test("outside git, a bundle that needs neither a date nor a hash is migrated, with created and modified from its records", async () => {
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-nogit-"));
   try {
     await mkdir(join(dir, "req"));
     await writeFile(join(dir, "req/b.md"), DOC(""));
-    const out = await cli(["migrate", dir, "--write", "--format", "json"]);
+    await cli([
+      "stamp",
+      "req/b.md",
+      "--bundle",
+      dir,
+      "--by",
+      "human:sato",
+      "--write",
+    ]);
+    const before = await readFile(join(dir, "req/b.md"), "utf8");
+    const cleared = before.replace(/^(created|modified):.*\n/gm, "");
+    await writeFile(join(dir, "req/b.md"), cleared);
+    const out = await cli(["migrate", dir, "--write"]);
     expect(out.code).toBe(0);
-    expect(JSON.parse(out.out).documents).toEqual([]);
     expect(readConfig(dir).state).toBe("ok");
+    const after = await readFile(join(dir, "req/b.md"), "utf8");
+    expect(after).toContain("created:");
+    expect(after).toContain("modified:");
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
@@ -1251,5 +1266,26 @@ test("outside git, a directory deep inside a bundle is refused", async () => {
     expect(out.out).toContain("inside the bundle");
   } finally {
     await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("migrate --reviewed asks for the date of a generated without its at", async () => {
+  const r = await repo();
+  try {
+    await r.write("req/a.md", DOC("generated: { by: human:a }\n"));
+    r.commit();
+    const out = await cli([
+      "migrate",
+      "req/a.md",
+      "--bundle",
+      r.bundle,
+      "--reviewed",
+      "--by",
+      "human:x",
+    ]);
+    expect(out.code).toBe(2);
+    expect(out.out).toContain("its generated has no at");
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
   }
 });
