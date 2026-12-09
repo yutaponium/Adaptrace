@@ -142,12 +142,9 @@ export async function runMigrate({
       );
     }
     // A directory around a bundle, such as the project's root, would get
-    // adaptrace.yml in place of the bundle.
-    // A directory that is a root by its own marks is the bundle given.
-    const below =
-      existsSync(given) && !sureRoot(realpathSync(given))
-        ? bundleBelow(given)
-        : null;
+    // adaptrace.yml in place of the bundle; a root with a bundle inside
+    // would hash that bundle's documents with its own paths (ADR-083).
+    const below = existsSync(given) ? bundleBelow(given) : null;
     if (below !== null) {
       throw new UsageError(
         `'${shown}' holds the bundle at ${below}; give the bundle's root`,

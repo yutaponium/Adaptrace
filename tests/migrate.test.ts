@@ -1347,3 +1347,20 @@ test("a document git ignores is refused whatever records it has", async () => {
     await rm(r.dir, { recursive: true, force: true });
   }
 });
+
+test("a bundle root with another bundle inside is refused", async () => {
+  const r = await repo();
+  try {
+    await r.write("index.md", '---\nokf_version: "0.2"\n---\n\n# B\n');
+    await r.write("req/a.md", DOC(GENERATED));
+    await mkdir(join(r.bundle, "sub", "req"), { recursive: true });
+    await r.write("sub/index.md", '---\nokf_version: "0.2"\n---\n\n# S\n');
+    await r.write("sub/req/s.md", DOC(GENERATED));
+    r.commit();
+    const out = await cli(["migrate", r.bundle]);
+    expect(out.code).toBe(2);
+    expect(out.out).toContain("holds the bundle");
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});

@@ -236,9 +236,12 @@ function gitReady(bundle: Bundle): { inGit: boolean } | { error: string } {
     return { error: "git status failed in the bundle; run it to see why" };
   }
   if (status.trim() !== "") {
+    const files = status
+      .split("\n")
+      .filter((l) => l.trim() !== "")
+      .map((l) => l.slice(3));
     return {
-      error:
-        "the bundle has changes not committed: commit or stash them, then run adaptrace migrate, so the migration is a change of its own",
+      error: `the bundle has changes not committed (${files.slice(0, 5).join(", ")}${files.length > 5 ? ", ..." : ""}): commit or stash them, then run adaptrace migrate, so the migration is a change of its own`,
     };
   }
   // A document git ignores has no commit, whatever records it has: git
@@ -313,7 +316,10 @@ export function planMigrate(
       // review would take it as no record at all.
       if (undated(parsedFrontmatter(readNow(path)))) {
         return {
-          error: `${path}: its generated has no at; run adaptrace migrate on the whole bundle first, which takes it from git, or write the at by hand`,
+          error:
+            config === null
+              ? `${path}: its generated has no at; write it by hand`
+              : `${path}: its generated has no at; run adaptrace migrate on the whole bundle first, which takes it from git, or write the at by hand`,
         };
       }
       // The legacy timestamp would stay the date of the content under the
