@@ -8,9 +8,9 @@ depends_on:
   - /decisions/adr-078-frontmatter-by-tools.md
   - /decisions/adr-082-entry-check.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-10T03:02:20Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-10T06:09:35Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T06:09:35Z }
-content_sha256: { frontmatter: "v1:b4583eebcbcaa3ff0fd22e71965094a89ada1b2a42dcb818c959b635a3d0513c", body: "v1:29a7bb7a270b9d9321db872c837a4dc6d5c2698b45c897cef30ffe3943dfd97a" }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-10T06:26:46Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T06:26:46Z }
+content_sha256: { frontmatter: "v1:b4583eebcbcaa3ff0fd22e71965094a89ada1b2a42dcb818c959b635a3d0513c", body: "v1:b7e772621a8ffd6bbbd0911c726fd282d2303305cac0247e6e3c35fc0922ae31" }
 dependency_sha256:
   /decisions/adr-072-link-and-settle.md: v1:683c70d426d87bc0d046defa1f820b316f1195d540e7c208e061f3fe1683fb95
   /decisions/adr-078-frontmatter-by-tools.md: v1:c95b2ffc7f351e2e367a7b1349742693f5c8b165e53dcc3272727f962afc001b
@@ -44,6 +44,7 @@ dependency_sha256:
 - キーは、`stale` が追う依存関係のキー（`depends_on`、`derived_from`、`satisfies`）が指す、バンドルの中の文書のバンドル絶対パスである
 - 値は、依存先の最新の `generated` の `by` と `at` から作る1つのハッシュである。`by` と `at` を改行でつないだ文字列の、SHA-256である。`generated` は意味の変更の記録なので、版は意味の変更だけで変わる。依存先の記録のない変更は、今と同じく依存先の `stale-generated` で示す
 - 版は、依存先に `content_sha256` があるときだけ作る。まだ移行していない文書とは比べない
+- `generated` がなく `verified` だけの依存先は、最も古い `verified` から版を作る。v2の `stale` が、これを内容の日時としていたためである
 - このキーは内容に含めない。`content_sha256` は変わらない
 - 意味を変えない書き込みは、依存元に変更を伝えない。`verified` を書く見直し、依頼を書く `link`、`supersede` が付け替える依存元は、`generated` を書かないので、内容が変わっても版は変わらない。v2でこれらの書き込みが `generated` を動かさず、依存元が古くならなかったのと同じ結果になる。`--meaning-changed` で、依存元に変更を伝えるかを選べる
 - 当初は、版を `content_sha256` から作り、意味を変えない書き込みで前の版をキー `meaning_sha256` に残す形にした。内容と意味の変更がずれる場面ごとに例外が要り、レビューの指摘が続いたため、`generated` から作る形に改めた

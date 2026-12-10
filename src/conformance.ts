@@ -328,7 +328,7 @@ export function compareWarning(root: string): string | null {
     config.state === "missing" ||
     (config.state === "ok" && config.format < FORMAT)
   ) {
-    return `the bundle is not migrated to data format ${FORMAT}, so dependency_sha256 is missing and documents are listed as older than each dependency: run adaptrace migrate`;
+    return `the bundle is not migrated to data format ${FORMAT}, so dependency_sha256 is missing: a document with content_sha256 is listed as older than each dependency, and one without it is not compared: run adaptrace migrate`;
   }
   return null;
 }

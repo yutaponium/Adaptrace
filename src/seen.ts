@@ -36,18 +36,46 @@ export const PROPAGATING_KEYS = (
 // review (verified), a review request or a change of other keys does not.
 // Compared for equality alone, never by date. Null, and not compared, when
 // the document has no content_sha256 this version reads (not yet migrated,
-// ADR-082), or no generated the commands read (a by, and an at with a
-// time and a UTC offset): a review makes that one anew, and the document
-// gets its first version then.
+// ADR-082), or no record the commands read (a by, and an at with a time
+// and a UTC offset): a review makes one anew, and the document gets its
+// first version then. A document with no generated has the version of its
+// earliest verified, as stale took that for the date of its content
+// before; later reviews leave it, and a generated written moves it.
 export function versionOf(fm: Frontmatter | null | undefined): string | null {
   if (baselineHash(fm).kind !== "hash") return null;
-  const g = fm?.generated;
-  if (g === null || typeof g !== "object" || Array.isArray(g)) return null;
-  const { by, at } = g as Record<string, unknown>;
-  // As wellFormedRecord (drift.ts) reads it.
+  if (fm?.generated !== undefined) {
+    const g = usableRecord(fm.generated);
+    if (g === null) return null;
+    return hashOf(`${g.by}\n${g.at}`);
+  }
+  const v = fm?.verified;
+  let earliest: { by: string; at: string; time: number } | null = null;
+  for (const entry of Array.isArray(v) ? v : [v]) {
+    const r = usableRecord(entry);
+    if (r === null) continue;
+    const time = timeOf(r.at);
+    if (earliest === null || time < earliest.time) earliest = { ...r, time };
+  }
+  // Marked, so a generated later written with the same by and at moves it.
+  return earliest === null
+    ? null
+    : hashOf(`verified\n${earliest.by}\n${earliest.at}`);
+}
+
+function hashOf(text: string): string {
+  return `v1:${createHash("sha256").update(text, "utf8").digest("hex")}`;
+}
+
+// A record entry as wellFormedRecord (drift.ts) reads it: a non-empty by,
+// and an at with a time and a UTC offset.
+function usableRecord(entry: unknown): { by: string; at: string } | null {
+  if (entry === null || typeof entry !== "object" || Array.isArray(entry)) {
+    return null;
+  }
+  const { by, at } = entry as Record<string, unknown>;
   if (typeof by !== "string" || by.trim() === "") return null;
   if (typeof at !== "string" || Number.isNaN(timeOf(at))) return null;
-  return `v1:${createHash("sha256").update(`${by}\n${at}`, "utf8").digest("hex")}`;
+  return { by, at };
 }
 
 // Whether the document has a record (generated, timestamp or verified) a

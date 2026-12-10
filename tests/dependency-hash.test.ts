@@ -263,6 +263,8 @@ test("migrate raises format 1 to 2 and takes dependency_sha256 from the dates, o
   // Read commands tell that the bundle is not migrated.
   const before = await cli(dir, ["stale"]);
   expect(before.err).toContain("not migrated to data format 2");
+  // It tells that a document without content_sha256 is not compared.
+  expect(before.err).toContain("one without it is not compared");
   const plan = await cli(dir, ["migrate", "--write"]);
   expect(plan.err).toBe("");
   expect(plan.code).toBe(0);
@@ -1226,4 +1228,54 @@ test("a record with the by and at generated has is refused: the version would no
     "--write",
   ]);
   expect(own.err).not.toContain("has a generated with this by and at");
+});
+
+test("a dependency with only verified has the version of its earliest verified; a generated written moves it", async () => {
+  const dir = await bundle(1);
+  await writeFile(
+    join(dir, "requirements/v.md"),
+    baselined(
+      doc(
+        "Requirement",
+        "V",
+        "verified: { by: human:sato, at: 2026-11-03T10:00:00+09:00 }\n",
+      ),
+      "requirements/v.md",
+    ),
+  );
+  await writeFile(
+    join(dir, "tasks/w.md"),
+    baselined(
+      doc(
+        "Task",
+        "W",
+        `depends_on: /requirements/v.md\n${gen("2026-11-01T10:00:00+09:00")}`,
+      ),
+      "tasks/w.md",
+    ),
+  );
+  // Older than v before the migration, and after it.
+  expect(await staleKinds(dir, "tasks/w.md")).toEqual([
+    "older-than-dependency",
+  ]);
+  expect((await cli(dir, ["migrate", "--write"])).code).toBe(0);
+  expect(await staleKinds(dir, "tasks/w.md")).toEqual([
+    "older-than-dependency",
+  ]);
+  // Reviewed against v, then v changes its meaning.
+  expect((await review(dir, "tasks/w.md", "requirements/v.md")).code).toBe(0);
+  expect(await staleKinds(dir, "tasks/w.md")).toEqual([]);
+  const path = join(dir, "requirements/v.md");
+  await writeFile(path, `${await readFile(path, "utf8")}\nChanged.\n`);
+  const r = await cli(dir, [
+    "stamp",
+    "requirements/v.md",
+    "--by",
+    "human:sato",
+    "--write",
+  ]);
+  expect(r.err).toBe("");
+  expect(await staleKinds(dir, "tasks/w.md")).toEqual([
+    "older-than-dependency",
+  ]);
 });
