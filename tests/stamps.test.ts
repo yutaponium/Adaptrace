@@ -173,7 +173,7 @@ test("propose_update moves generated only when the content changes, and modified
     const legacy = await update({ path: "tasks/t.md", set: { state: "done" } });
     expect(legacy.isError).toBe(true);
     expect(legacy.text).toContain("tasks/t.md:");
-    expect(legacy.text).toContain("adaptrace migrate <document> --reviewed");
+    expect(legacy.text).toContain("propose_migrate with reviewed: true");
     // A value it has already: nothing to change, so modified stays.
     const same = await update({ path: "tasks/a.md", set: { state: "to_do" } });
     expect(same.isError).toBe(true);
@@ -200,8 +200,8 @@ test("propose_update moves generated only when the content changes, and modified
     // A record without a hash, or a legacy timestamp, does not follow the
     // rules (ADR-082): a change is refused, with the way to fix it.
     for (const [path, advice] of [
-      ["tasks/b.md", "the CLI's adaptrace migrate"],
-      ["tasks/t.md", "the CLI's adaptrace migrate <document> --reviewed"],
+      ["tasks/b.md", "add the hash: call propose_migrate with by"],
+      ["tasks/t.md", "call propose_migrate with reviewed: true and by"],
     ] as const) {
       const r = await update({ path, body: "\n# A\n\nnew\n" });
       expect(r.isError).toBe(true);

@@ -155,7 +155,11 @@ export function hashDrift(
 // What to do about a content changed without a record, by the side that
 // changed (ADR-078): the frontmatter is changed with commands, and a body
 // edited by hand is recorded.
-function recordAdvice(frontmatter: boolean, body: boolean): string {
+function recordAdvice(
+  frontmatter: boolean,
+  body: boolean,
+  requested: boolean,
+): string {
   const advice: string[] = [];
   if (frontmatter) {
     advice.push(
@@ -164,7 +168,7 @@ function recordAdvice(frontmatter: boolean, body: boolean): string {
   }
   if (body) {
     advice.push(
-      "record the body edited by hand with adaptrace review (--meaning-changed when the meaning changed), or with adaptrace stamp when it was no review",
+      `record the body edited by hand with adaptrace review (--meaning-changed when the meaning changed${requested ? "; --keep-requests to leave its review requests that were not judged" : ""}), or with adaptrace stamp when it was no review`,
     );
   }
   // The frontmatter first: review refuses while it changed without a record.
@@ -209,7 +213,11 @@ function staleAdvice(
   const first = bundleAdvice(bundle, concept) ?? formAdviceOf(concept);
   if (first !== null) return first;
   const frontmatter = sides.includes("frontmatter");
-  return `${recordAdvice(frontmatter, sides.includes("body"))}; with MCP, ${frontmatter ? "propose_stamp" : "propose_review (meaningChanged when the meaning changed) or propose_stamp"}`;
+  // review settles every request by default: one not judged is kept with
+  // --keep-requests (ADR-089).
+  const list = concept.frontmatter.review_requested;
+  const requested = Array.isArray(list) && list.length > 0;
+  return `${recordAdvice(frontmatter, sides.includes("body"), requested)}; with MCP, ${frontmatter ? "propose_stamp" : `propose_review (meaningChanged when the meaning changed${requested ? "; keepRequests to leave the requests" : ""}) or propose_stamp`}`;
 }
 
 // What a document needs from its bundle before it is recorded, or null:

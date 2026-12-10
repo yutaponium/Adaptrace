@@ -247,8 +247,9 @@ function planReviewed(
         : null;
   // An empty list goes too: no request is left.
   const emptyList = entries.length === 0 && list !== undefined;
+  // --keep-requests settles none: review_requested is left as written.
   const edited =
-    entries.length === 0
+    entries.length === 0 || options.keepRequests
       ? Object.keys(files).length === 0 && !emptyList
         ? before
         : safeEdit(before, files, emptyList ? ["review_requested"] : [])

@@ -98,19 +98,34 @@ const HINTS: [RegExp, string][] = [
   [/(?<![\w-])--(add|remove|because|ack|set|unset)\b/g, "$1"],
 ];
 
-// The advice to run migrate names a CLI command with no tool (ADR-082,
-// ADR-084): from "adaptrace migrate" to the end of its clause, it stays
-// as the CLI's, its options too. The rest names the tools.
+// The advice to run migrate on one document names propose_migrate
+// (ADR-089). Migrating the whole bundle has no tool (ADR-082, ADR-084):
+// from "adaptrace migrate" to the end of its clause, it stays as the
+// CLI's, its options too. The rest names the tools.
 export function failed(message: string) {
+  const tools = (m: string) =>
+    HINTS.reduce((t, [from, to]) => t.replace(from, to), m);
   return fail(
     message
       .split(/(adaptrace migrate[^;]*)/)
       .map((part, n) =>
-        n % 2 === 1
-          ? `the CLI's ${part}`
-          : HINTS.reduce((m, [from, to]) => m.replace(from, to), part),
+        n % 2 === 0
+          ? tools(part)
+          : part.startsWith("adaptrace migrate <document>")
+            ? tools(
+                part.replace(
+                  /^adaptrace migrate <document>((?: --[\w-]+(?: <you>)?)*)/,
+                  (_, options: string) =>
+                    `propose_migrate with ${[...options.matchAll(/--([\w-]+)/g)]
+                      .map(([, o]) => (o === "by" ? "by" : `${o}: true`))
+                      .join(" and ")}`,
+                ),
+              )
+            : `the CLI's ${part}`,
       )
-      .join(""),
+      .join("")
+      .replace(/\brun propose_migrate\b/g, "call propose_migrate")
+      .replace(/ with propose_migrate with\b/g, ": call propose_migrate with"),
   );
 }
 
@@ -474,13 +489,19 @@ export function registerProposeMigrate(
       const c = checked(bundle, plan.changes);
       return json(
         withProposedFiles(
-          migrateToJson({
-            plan,
+          {
+            ...migrateToJson({
+              plan,
+              diffs: c.diffs,
+              newIssues: c.newIssues,
+              written: [],
+              writeError: null,
+            }),
             diffs: c.diffs,
-            newIssues: c.newIssues,
-            written: [],
-            writeError: null,
-          }),
+            // As the other propose_* tools: a client applies no draft
+            // with errors, as the CLI writes none.
+            errors: c.errors,
+          },
           c.set,
         ),
       );

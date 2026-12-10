@@ -177,6 +177,9 @@ test("propose_migrate proposes what migrate <document> --reviewed writes, for on
     by: "human:sato",
   });
   expect(r.isError).not.toBe(true);
+  // As the other propose_* tools: errors tells a draft not to apply.
+  expect(r.value.errors).toBe(false);
+  expect(r.value.diffs).toHaveLength(1);
   expect(r.value.documents).toEqual([
     expect.objectContaining({ path: "tasks/setup.md", steps: ["reviewed"] }),
   ]);
@@ -367,7 +370,7 @@ test("the record tools refuse what the CLI refuses", async () => {
   });
   expect(supersedes.text).toEndWith(": use propose_supersede");
   // A record without a hash does not follow the rules (ADR-082): the
-  // tools refuse it, as the CLI does, and name the CLI's migrate.
+  // tools refuse it, as the CLI does, and name propose_migrate (ADR-089).
   const raw = await connect(await copy(true));
   const unhashed = await raw.call("propose_link", {
     path: "tasks/setup.md",
@@ -377,7 +380,7 @@ test("the record tools refuse what the CLI refuses", async () => {
   await raw.close();
   expect(unhashed.isError).toBe(true);
   expect(unhashed.text).toStartWith(
-    "tasks/setup.md: it has no content_sha256 (the hash of the content Adaptrace last wrote or recorded): if you checked that its content is as its record records, add the hash with the CLI's adaptrace migrate <document> --by <you>",
+    "tasks/setup.md: it has no content_sha256 (the hash of the content Adaptrace last wrote or recorded): if you checked that its content is as its record records, add the hash: call propose_migrate with by; otherwise review it, then call propose_migrate with reviewed: true and by (meaningChanged: true when the meaning changed)",
   );
   const same = await mcp.call("propose_supersede", {
     old: "decisions/mail.md",

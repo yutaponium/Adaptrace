@@ -1075,5 +1075,7 @@ test("requests on a document without content_sha256 are refused at the entry che
   })) as { content: { text: string }[]; isError?: boolean };
   expect(kept.isError).toBe(true);
   expect(kept.content[0]?.text).toContain("it has no content_sha256");
-  expect(kept.content[0]?.text).toContain("the CLI's adaptrace migrate");
+  expect(kept.content[0]?.text).toContain(
+    "call propose_migrate with reviewed: true and by",
+  );
 });

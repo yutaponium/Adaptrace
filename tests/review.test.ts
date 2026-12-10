@@ -740,3 +740,42 @@ test("--keep-requests records a wording fix with verified and settles no request
   expect(none.code).toBe(2);
   expect(none.err).toContain("has no review request");
 });
+
+test("--keep-requests leaves review_requested as written, a comment in it too", async () => {
+  const dir = await bundle(true);
+  const p = join(dir, TASK);
+  // A comment on the key: the list is never rewritten, so it stays.
+  await writeFile(
+    p,
+    (await readFile(p, "utf8")).replace(
+      /^review_requested:/m,
+      "review_requested: # pending",
+    ),
+  );
+  await editBody(dir);
+  const block = (text: string) =>
+    /^review_requested:[^\n]*\n(?:[ -][^\n]*\n)*/m.exec(text)?.[0];
+  const before = block(await readFile(p, "utf8"));
+  expect(before).toContain("# pending");
+  const r = await review(dir, "--keep-requests", "--write");
+  expect(r.err).toBe("");
+  expect(r.code).toBe(0);
+  expect(block(await readFile(p, "utf8"))).toBe(before);
+});
+
+test("validate advises --keep-requests for a body edited by hand with requests left", async () => {
+  const dir = await bundle(true);
+  await editBody(dir);
+  const advice = validateAll(await loadBundle(dir))
+    .filter((i) => i.file === TASK && i.code === "stale-generated")
+    .map((i) => i.message);
+  expect(advice.join("\n")).toContain("--keep-requests");
+  expect(advice.join("\n")).toContain("keepRequests");
+  const plain = await bundle(false);
+  await editBody(plain);
+  const none = validateAll(await loadBundle(plain))
+    .filter((i) => i.file === TASK && i.code === "stale-generated")
+    .map((i) => i.message);
+  expect(none.length).toBe(1);
+  expect(none.join("\n")).not.toContain("keep-requests");
+});
