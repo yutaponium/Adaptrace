@@ -1207,4 +1207,23 @@ test("a record with the by and at generated has is refused: the version would no
   ]);
   expect(r.code).toBe(2);
   expect(r.err).toContain("has a generated with this by and at");
+  // A record that writes no generated is not refused.
+  const same = ["--by", "human:sato", "--at", "2026-11-01T10:00:00+09:00"];
+  const verified = await cli(dir, [
+    "stamp",
+    "tasks/t.md",
+    "--verified",
+    ...same.slice(0, 2),
+    "--at",
+    "2026-11-02T10:00:00+09:00",
+    "--write",
+  ]);
+  expect(verified.err).toBe("");
+  const own = await cli(dir, [
+    "review",
+    "requirements/r.md",
+    ...same,
+    "--write",
+  ]);
+  expect(own.err).not.toContain("has a generated with this by and at");
 });

@@ -146,6 +146,8 @@ export function recordStamp(
   fm: Record<string, unknown>,
   stamp: Stamp,
   given: boolean,
+  // Whether the write writes generated (a change of meaning).
+  writesGenerated = false,
 ): Stamp | { error: string } {
   const latest = Math.max(
     ...[
@@ -191,6 +193,7 @@ export function recordStamp(
   const g = fm.generated as Record<string, unknown> | null | undefined;
   if (
     given &&
+    writesGenerated &&
     typeof g === "object" &&
     g !== null &&
     g.by === docStamp.by &&
@@ -279,7 +282,13 @@ export function planStamp(
           };
         }
       }
-      const timed = recordStamp(path, fm, stamp, options.given ?? false);
+      const timed = recordStamp(
+        path,
+        fm,
+        stamp,
+        options.given ?? false,
+        !options.verified,
+      );
       if ("error" in timed) return timed;
       docStamp = timed;
     }

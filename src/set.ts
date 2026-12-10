@@ -318,7 +318,7 @@ export function planSet(
   }
   // An edit, not a review: the dependencies stay as last reviewed in
   // dependency_sha256, so none is hidden and no --ack is asked (ADR-088).
-  const timed = recordStamp(path, fm, stamp, options.given);
+  const timed = recordStamp(path, fm, stamp, options.given, changed);
   if ("error" in timed) return timed;
   let text = rewritten;
   if (changed) {
