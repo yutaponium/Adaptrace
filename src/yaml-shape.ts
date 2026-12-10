@@ -496,7 +496,7 @@ class Reader {
         (indent === n && !compact && /^-([ \t]|$)/.test(next))
       ) {
         this.nextContentLine();
-        return this.blockNode(indent, indent === n);
+        return this.blockNode(indent, n, indent === n);
       }
       return null;
     }
@@ -517,7 +517,8 @@ class Reader {
   }
 
   // A node starting on a new line at `indent`.
-  blockNode(indent: number, seqOnly: boolean): unknown {
+  // `n` is the parent's indent: a scalar's lines are measured from it.
+  blockNode(indent: number, n: number, seqOnly: boolean): unknown {
     const start = this.col;
     this.properties(false);
     if (this.ch === "-" && /[ \t\n]/.test(this.at(1))) {
@@ -532,7 +533,7 @@ class Reader {
       this.col = save;
       return this.mapping(start);
     }
-    return this.inline(indent - 1);
+    return this.inline(n);
   }
 
   // A scalar, a flow collection or an alias, on the current line.

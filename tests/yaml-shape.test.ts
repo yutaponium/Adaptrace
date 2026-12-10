@@ -60,6 +60,11 @@ test("content keys in the shape JSON has pass, however they are written (ADR-091
     "{type: Task, title: a, 2024: note, true: b, null: c}",
     "type: Task\nnotes:\n- &a k: v\n  k2: v2\n- b\ntitle: x",
     "notes:\n- !t k: v\n  k2: v2\ntitle: x",
+    // A value on its own line: measured from its key.
+    "title:\n  |\n a\n",
+    "title:\n  |1\n   a\n",
+    "title:\n  foo\n bar\n",
+    "depends_on:\n  -\n    foo\n   bar",
     "type: Task\ntitle: |+\n  a\n",
     "sources:\n  - { title: a, __proto__: b }",
     "sources:\n  - title: a\n    __proto__: b",
