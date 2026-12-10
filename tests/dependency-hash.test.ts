@@ -923,3 +923,39 @@ test("migrate --reviewed of a wording fix by hand, with generated made anew, kee
   expect(await meaning(dir, "requirements/r.md")).toMatch(/^v1:/);
   expect(await staleKinds(dir, "tasks/t.md")).toEqual([]);
 });
+
+test("migrate --reviewed that hashes a document first and makes its generated anew compares its dependents with the date before", async () => {
+  const dir = await bundle();
+  await writeFile(
+    join(dir, "requirements/q.md"),
+    doc(
+      "Requirement",
+      "Export",
+      "generated: { at: 2026-11-03T10:00:00+09:00 }\n",
+    ),
+  );
+  await put(
+    dir,
+    "tasks/q.md",
+    doc(
+      "Task",
+      "Build export",
+      `satisfies: /requirements/q.md\n${gen("2026-11-04T10:00:00+09:00")}`,
+    ),
+  );
+  expect(await staleKinds(dir, "tasks/q.md")).toEqual([]);
+  const r = await cli(dir, [
+    "migrate",
+    "requirements/q.md",
+    "--reviewed",
+    "--by",
+    "human:sato",
+    "--write",
+  ]);
+  expect(r.err).toBe("");
+  expect(r.code).toBe(0);
+  expect(Object.keys((await seen(dir, "tasks/q.md")) ?? {})).toEqual([
+    "/requirements/q.md",
+  ]);
+  expect(await staleKinds(dir, "tasks/q.md")).toEqual([]);
+});

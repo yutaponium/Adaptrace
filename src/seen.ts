@@ -196,6 +196,9 @@ export function seenFromDates(
   bundle: Bundle,
   // The frontmatter of a document as the migration leaves it.
   frontmatterOf: (path: string) => Frontmatter | undefined,
+  // The one its date is read from: before a review the migration records,
+  // which dates it now (by default the same).
+  datedOf: (path: string) => Frontmatter | undefined = frontmatterOf,
 ): Record<string, string> | null {
   const own = updatedOf({ frontmatter: fm });
   if (own === null) return null;
@@ -203,7 +206,8 @@ export function seenFromDates(
   for (const t of propagatingTargets(bundle, fm, path)) {
     const tfm = frontmatterOf(t);
     const version = versionOf(tfm);
-    const at = tfm === undefined ? null : updatedOf({ frontmatter: tfm });
+    const dated = datedOf(t);
+    const at = dated === undefined ? null : updatedOf({ frontmatter: dated });
     if (version === null || at === null) continue;
     if (reviewedAt(own) < at.at) continue;
     next[seenKey(t)] = version;

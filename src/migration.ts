@@ -198,6 +198,9 @@ function planSeen(
   read: (path: string) => string,
   notes: Skipped[],
   hashed?: Set<string>,
+  // Where the dates of the documents hashed are read: before the review
+  // that recorded them (migrate --reviewed), not as it dates them now.
+  datesFrom: Bundle = bundle,
 ): { path: string; before: string; text: string }[] {
   const out: { path: string; before: string; text: string }[] = [];
   const frontmatterOf = (p: string) => bundle.concepts.get(p)?.frontmatter;
@@ -205,7 +208,15 @@ function planSeen(
     const fm = concept.frontmatter;
     const had = Object.hasOwn(fm, SEEN_KEY);
     if (hashed === undefined && had) continue;
-    const dated = seenFromDates(fm, concept.path, bundle, frontmatterOf);
+    const dated = seenFromDates(
+      fm,
+      concept.path,
+      bundle,
+      frontmatterOf,
+      (p) =>
+        (hashed?.has(p) === true ? datesFrom : bundle).concepts.get(p)
+          ?.frontmatter,
+    );
     if (dated === null) continue;
     const old = seenOf(fm);
     const next: Record<string, string> = Object.fromEntries(old);
@@ -407,7 +418,7 @@ export function planMigrate(
       if (hashed.size > 0) {
         merge(
           changes,
-          planSeen(current(), readNow, notes, hashed),
+          planSeen(current(), readNow, notes, hashed, bundle),
           "dependencies",
         );
       }
