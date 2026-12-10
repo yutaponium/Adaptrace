@@ -959,3 +959,37 @@ test("migrate --reviewed that hashes a document first and makes its generated an
   ]);
   expect(await staleKinds(dir, "tasks/q.md")).toEqual([]);
 });
+
+test("migrate --reviewed --meaning-changed that hashes a document first leaves its dependents to review", async () => {
+  const dir = await bundle();
+  await writeFile(
+    join(dir, "requirements/q.md"),
+    doc("Requirement", "Export", gen("2026-11-03T10:00:00+09:00")),
+  );
+  await put(
+    dir,
+    "tasks/q.md",
+    doc(
+      "Task",
+      "Build export",
+      `satisfies: /requirements/q.md\n${gen("2026-11-04T10:00:00+09:00")}`,
+    ),
+  );
+  const path = join(dir, "requirements/q.md");
+  await writeFile(path, `${await readFile(path, "utf8")}\nCSV too.\n`);
+  const r = await cli(dir, [
+    "migrate",
+    "requirements/q.md",
+    "--reviewed",
+    "--meaning-changed",
+    "--by",
+    "human:sato",
+    "--write",
+  ]);
+  expect(r.err).toBe("");
+  expect(r.code).toBe(0);
+  expect(await seen(dir, "tasks/q.md")).toBeUndefined();
+  expect(await staleKinds(dir, "tasks/q.md")).toEqual([
+    "older-than-dependency",
+  ]);
+});

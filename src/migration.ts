@@ -29,6 +29,7 @@ import { comments, parseDocument } from "./frontmatter";
 import { BASELINE_KEY, baselineHash, safeBaseline } from "./hash";
 import { git, hasContentDate } from "./history";
 import { migrateDates } from "./migrate";
+import { RECORD_RULES, type RecordKind } from "./record-kind";
 import { planWholeReview } from "./review";
 import { DATETIME } from "./schema";
 import {
@@ -198,9 +199,10 @@ function planSeen(
   read: (path: string) => string,
   notes: Skipped[],
   hashed?: Set<string>,
-  // Where the dates of the documents hashed are read: before the review
-  // that recorded them (migrate --reviewed), not as it dates them now.
-  datesFrom: Bundle = bundle,
+  // Documents whose date is read as it was before this migration (in
+  // `before`): a review that keeps the version dependents compare with
+  // (ADR-088) is no change after them, though it dates the document now.
+  datedBefore?: { bundle: Bundle; paths: Set<string> },
 ): { path: string; before: string; text: string }[] {
   const out: { path: string; before: string; text: string }[] = [];
   const frontmatterOf = (p: string) => bundle.concepts.get(p)?.frontmatter;
@@ -214,8 +216,10 @@ function planSeen(
       bundle,
       frontmatterOf,
       (p) =>
-        (hashed?.has(p) === true ? datesFrom : bundle).concepts.get(p)
-          ?.frontmatter,
+        (datedBefore?.paths.has(p) === true
+          ? datedBefore.bundle
+          : bundle
+        ).concepts.get(p)?.frontmatter,
     );
     if (dated === null) continue;
     const old = seenOf(fm);
@@ -405,9 +409,17 @@ export function planMigrate(
             baselineHash(bundle.concepts.get(p)?.frontmatter).kind !== "hash",
         ),
       );
+      // Reviews that keep the version dependents compare with (ADR-088).
+      const keeping = new Set<string>();
       for (const path of [...new Set(named)]) {
         const refused = planReviewed(current(), path, readNow, stamp, options);
         if ("error" in refused) return refused;
+        if (
+          refused.kind !== undefined &&
+          RECORD_RULES[refused.kind].dependents === "keep"
+        ) {
+          keeping.add(path);
+        }
         changes.set(path, {
           path,
           before: changes.get(path)?.before ?? refused.before,
@@ -418,7 +430,10 @@ export function planMigrate(
       if (hashed.size > 0) {
         merge(
           changes,
-          planSeen(current(), readNow, notes, hashed, bundle),
+          planSeen(current(), readNow, notes, hashed, {
+            bundle,
+            paths: keeping,
+          }),
           "dependencies",
         );
       }
@@ -582,7 +597,7 @@ function planReviewed(
   read: (path: string) => string,
   stamp: Stamp,
   options: MigrateOptions,
-): { before: string; text: string } | { error: string } {
+): { before: string; text: string; kind?: RecordKind } | { error: string } {
   const [issue] = formIssues(bundle, [path]);
   const concept = bundle.concepts.get(path);
   // A document with no content date, or a legacy timestamp behind a later
