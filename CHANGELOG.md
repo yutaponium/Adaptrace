@@ -21,7 +21,7 @@
 
 ### Removed
 
-- `adaptrace settle` と `stamp --verified`、`stamp --ack` を削除した（ADR-089、互換性のない変更）。見直しの記録は `review` で書く。`settle --because <文書>` は `review --because <文書>`、`settle --changed` は `review --meaning-changed`、`stamp --verified` は `review` で置き換える。依頼を残したまま言い回しの修正を記録するときは `review --keep-requests` を使う。循環依存で `supersedes` を外すときは、`link --remove supersedes=<文書>` を使う。`stamp` は、見直しでない内容の変更を `generated` で記録する。MCPでは、`propose_settle` と、`propose_stamp` の `verified` と `ack` を削除した
+- `adaptrace settle` と `stamp --verified`、`stamp --ack` を削除した（ADR-089、互換性のない変更）。見直しの記録は `review` で書く。`settle --because <文書>` は `review --because <文書>`、`settle --changed` は `review --meaning-changed`、`stamp --verified` は `review` で置き換える。依頼を残したまま言い回しの修正を記録するときは `review --keep-requests` を使う。循環依存で `supersedes` を外すときは、`link --remove supersedes=<文書>` を使う。`stamp` は、見直しでない内容の変更を `generated` で記録する。MCPでは、`propose_settle` と、`propose_stamp` の `verified` と `ack` を削除した。`propose_stamp` に `verified` か `ack` を指定すると断る
 - `set` の `--ack` と、MCPの `propose_update` の `ack` を削除した（ADR-088）。内容を変えても編集の記録なので、依存先の見直しを記録せず、確認も要らない。指定すると使い方の誤りにする
 - gitの検査（互換性のない変更）：`validate` は、記録にハッシュ（`sha256`）のない文書の更新漏れを、gitの履歴で調べなくなった（ADR-064、ADR-070、ADR-075）。`supersede` の付け替えを見分ける推測と、`stale-generated-skipped` もあわせて削除した。`validate` は、gitの履歴を読まない。CIで `fetch-depth: 0` を指定する必要はない
   - ハッシュで調べられない文書は、`missing-content-hash` で示す。記録か見直しの依頼があり、`content_sha256` がない文書である（ADR-086）。`--strict` でなくても示し、`--strict` では終了コードを1にする。v2.xでは、`--strict` のときだけ示し、終了コードを変えなかった

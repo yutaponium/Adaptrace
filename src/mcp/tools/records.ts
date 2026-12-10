@@ -226,10 +226,31 @@ export function registerProposeStamp(
       inputSchema: {
         paths: z.array(z.string()).min(1),
         by: BY,
+        // Removed in v3.0.0 (ADR-089): refused, not ignored, so that a
+        // client still sending them gets no generated for a review.
+        verified: z
+          .unknown()
+          .optional()
+          .describe("Removed in v3.0.0: use propose_review"),
+        ack: z
+          .unknown()
+          .optional()
+          .describe("Removed in v3.0.0: use propose_review"),
       },
       annotations: READ_ONLY,
     },
-    async ({ paths, by }) => {
+    async ({ paths, by, verified, ack }) => {
+      // false and an empty list, which never did anything, are let through.
+      if (verified !== undefined && verified !== false) {
+        return fail(
+          "verified was removed in v3.0.0 (ADR-089): record a review, a wording fix included, with propose_review",
+        );
+      }
+      if (ack !== undefined && !(Array.isArray(ack) && ack.length === 0)) {
+        return fail(
+          "ack was removed in v3.0.0 (ADR-089): propose_stamp records no review; record a review with propose_review",
+        );
+      }
       const bundle = await open();
       const found: string[] = [];
       for (const p of paths) {

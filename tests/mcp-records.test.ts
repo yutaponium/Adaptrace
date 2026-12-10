@@ -229,6 +229,24 @@ test("propose_stamp proposes what stamp writes", async () => {
     withoutTimes(await readFile(join(b, "tasks/setup.md"), "utf8")),
   );
   expect(await readFile(join(a, "tasks/setup.md"), "utf8")).toBe(edited);
+  // verified and ack were removed (ADR-089): refused, so that a client of
+  // v2.x gets no generated for a review.
+  for (const removed of [{ verified: true }, { ack: ["decisions/sns.md"] }]) {
+    const refused = await mcp.call("propose_stamp", {
+      paths: ["tasks/setup.md"],
+      by: "human:sato",
+      ...removed,
+    });
+    expect(refused.isError).toBe(true);
+    expect(refused.text).toContain("removed in v3.0.0 (ADR-089)");
+  }
+  const off = await mcp.call("propose_stamp", {
+    paths: ["tasks/setup.md"],
+    by: "human:sato",
+    verified: false,
+    ack: [],
+  });
+  expect(off.isError).not.toBe(true);
   await mcp.close();
 });
 
