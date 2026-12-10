@@ -1444,3 +1444,32 @@ test("removing alone asks no --ack and hides no change of another dependency (AD
     "older-than-dependency",
   ]);
 });
+
+test("removing alone from a document with no record is refused, as set refuses it (ADR-090)", async () => {
+  const dir = await bundle();
+  await writeFile(
+    join(dir, "requirements/s.md"),
+    baselined(
+      doc("Requirement", "Signup", gen("2026-11-01T10:00:00+09:00")),
+      "requirements/s.md",
+    ),
+  );
+  await writeFile(
+    join(dir, "tasks/u.md"),
+    doc(
+      "Task",
+      "Unrecorded",
+      "depends_on:\n  - /requirements/r.md\n  - /requirements/s.md\n",
+    ),
+  );
+  const r = await cli(dir, [
+    "link",
+    "tasks/u.md",
+    "--remove",
+    "depends_on=/requirements/s.md",
+    "--by",
+    "human:sato",
+  ]);
+  expect(r.code).toBe(2);
+  expect(r.err).toContain("has no record of its content");
+});

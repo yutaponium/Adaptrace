@@ -7,9 +7,9 @@ depends_on:
   - /decisions/adr-088-dependency-hash.md
   - /decisions/adr-089-record-commands.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:20:00Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:20:00Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:20:00Z }
-content_sha256: { frontmatter: "v1:d8b9602ef31703427ad4cbd9680c0cc9fd4ecdc8213de372cfa972fb280cdf58", body: "v1:20950de035e340dd702ee59367089ed16172d838b2a80c7bcefe8d79fa4e4a57" }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:24:09Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:24:09Z }
+content_sha256: { frontmatter: "v1:d8b9602ef31703427ad4cbd9680c0cc9fd4ecdc8213de372cfa972fb280cdf58", body: "v1:18cca4fcc0b0217ac2c7295498de01658f1f82e35e5e491bb8c63bbba2e0ffd2" }
 dependency_sha256:
   /decisions/adr-072-link-and-settle.md: v1:683c70d426d87bc0d046defa1f820b316f1195d540e7c208e061f3fe1683fb95
   /decisions/adr-088-dependency-hash.md: v1:8c19227b5493470edaf9ec63a37d2d86527c8668a9fd674ac7b3be3e4cb85b46
@@ -32,6 +32,7 @@ dependency_sha256:
 - 依存関係を外すだけの `link` は、編集として記録する。`verified` も `generated` も書かず、`modified` と `content_sha256` だけを更新する
 - `dependency_sha256` は、外した依存先の項目を削除し、ほかの項目は残す。依存元が比べる版は変わらないので、依存元は見直しの対象にならない
 - 「`verified` を書く前の確認」は行わない。`--ack` は使い方の誤りにする
+- 記録（`generated`、`content_sha256`）のない文書は、`set` と同じく断る。編集の記録は、前の記録との差で手の変更を見分けるためである。先に `stamp` で記録する
 - 外した依存先についての見直しの依頼は、今までどおり同じ書き込みで削除する
 - 下書き（`status: draft`）の文書では、今までどおり `generated` を書く
 - `--add` と一緒に外す場合は、今までどおり追加の記録（依頼か、`--reviewed` の `verified`）に従う
