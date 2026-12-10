@@ -615,7 +615,7 @@ adaptrace review tasks/sender.md --files --by human:sato                        
 
 - `depends_on`・`derived_from`・`satisfies` を逆にたどります。`blocks` と `supersedes` はたどりません
 - 1段目を「Direct」、2段目以降を「Indirect」とし、近いものから並べます
-- 変更された文書から届く依存先の経路で、見直しが要る文書に `needs review` を付けます（[ADR-088](../../.adaptrace/decisions/adr-088-dependency-hash.md)）。経路上の依存先が最後の見直しの後に変わった文書と、経路上の依存先が `needs review` の文書です。依存先と比べられない文書（記録がないか、依存先に `content_sha256` がない）にも付けます。変更された文書か、それが `supersedes` で置き換えた文書（置き換えの連鎖をたどる）を `because` とする見直しの依頼が残る文書にも付けます。`because` がない依頼と、`because` の文書がもうない依頼も、この変更についての依頼かもしれないので数えます。依頼で付けたときは、出力に「(review requested)」と示し、JSONでは `requested` が `true` です（[ADR-067](../../.adaptrace/decisions/adr-067-review-request-removal.md)）。変更された文書に `content_sha256` がないときは、比較できないので、すべてに付けます
+- 変更された文書から届く依存先の経路で、見直しが要る文書に `needs review` を付けます（[ADR-088](../../.adaptrace/decisions/adr-088-dependency-hash.md)）。経路上の依存先が最後の見直しの後に変わった文書と、経路上の依存先が `needs review` の文書です。依存先と比べられない文書（記録がないか、依存先に `content_sha256` がない）にも付けます。ただし、依存先に `content_sha256` がないことは、依存元には伝えません。`stale` と同じく、見直しで解消できる変更ではないためです。変更された文書か、それが `supersedes` で置き換えた文書（置き換えの連鎖をたどる）を `because` とする見直しの依頼が残る文書にも付けます。`because` がない依頼と、`because` の文書がもうない依頼も、この変更についての依頼かもしれないので数えます。依頼で付けたときは、出力に「(review requested)」と示し、JSONでは `requested` が `true` です（[ADR-067](../../.adaptrace/decisions/adr-067-review-request-removal.md)）。変更された文書に `content_sha256` がないときは、比較できないので、すべてに付けます
 - `status: deprecated` の文書は列挙しませんが、その先はたどります。deprecatedの文書に依存している文書は列挙します
 - 文書は、次のどれでも指定できます。バンドルからのパス、`/` で始めるパス、概念ID（`.md` なし）、今のディレクトリからのパス、絶対パスです
 - バンドルは `--bundle` で指定します。`validate`・`graph`・`stale` も `--bundle` を受け付けます（`[bundle]` と同時には指定できません）

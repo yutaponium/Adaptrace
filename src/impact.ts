@@ -279,8 +279,10 @@ export function impact(
   }
   // Whether a document still has to be reviewed for this change: one of
   // its dependencies toward the target (those reached) changed since it
-  // was reviewed against it (or cannot be compared), or that dependency
-  // has to be reviewed first. A deprecated document passes no change on
+  // was reviewed against it, or that dependency has to be reviewed first.
+  // One that cannot be compared with a dependency (no content_sha256 on
+  // it) is marked too, but passes nothing on: as in stale, it is no change
+  // its dependents could clear by a review. A deprecated document passes no change on
   // and is not compared with, as in stale and progress (ADR-088): nobody
   // reviews it; the target too, when it is deprecated. Taken to a fixed
   // point, so neither the order documents are reached in nor a cycle
@@ -296,7 +298,7 @@ export function impact(
       path,
       updated.get(path) === undefined ||
         hasRequestsAbout(bundle, path, about) ||
-        toward(path).some((d) => dependencyChanged(bundle, path, d) !== false),
+        toward(path).some((d) => dependencyChanged(bundle, path, d) === true),
     );
   }
   for (let moved = true; moved; ) {
@@ -310,7 +312,9 @@ export function impact(
       }
     }
   }
-  const needs = (path: string) => pending.get(path) === true;
+  const needs = (path: string) =>
+    pending.get(path) === true ||
+    toward(path).some((d) => dependencyChanged(bundle, path, d) === null);
   for (const { edge, depth } of reached) {
     if (isDeprecated(bundle, edge.from)) continue;
     affected.push({

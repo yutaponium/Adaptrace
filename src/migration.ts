@@ -521,8 +521,10 @@ export function planMigrate(
   // content_sha256 from the hashes an earlier version wrote (ADR-086), on
   // what the steps above left: no git, so in a migrated bundle too. A
   // document it brings to the rules is no longer one a step left.
+  const baselined = new Set<string>();
   if (named === undefined) {
     const based = planBaselines(current(), readNow, stamp);
+    for (const c of based) baselined.add(c.path);
     merge(changes, based, "baseline");
     const done = new Set(based.map((c) => c.path));
     // Only the hash steps' notes: one on a missing content date stands.
@@ -538,6 +540,15 @@ export function planMigrate(
   // other steps, so a version is that of the content they leave.
   if (named === undefined && config !== null) {
     merge(changes, planSeen(current(), readNow, notes), "dependencies");
+  } else if (named === undefined && baselined.size > 0) {
+    // In a migrated bundle, the documents it hashes now are compared from
+    // now on: their dependents get an entry from the dates, as for
+    // migrate <document> --by.
+    merge(
+      changes,
+      planSeen(current(), readNow, notes, baselined),
+      "dependencies",
+    );
   }
   // A migrated bundle is only listed: git is not asked after the first
   // migration (ADR-085).

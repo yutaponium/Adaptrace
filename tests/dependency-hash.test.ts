@@ -9,6 +9,7 @@ import { loadBundle } from "../src/bundle";
 import { run } from "../src/cli";
 import { parseDocument } from "../src/frontmatter";
 import { buildGraph } from "../src/graph";
+import { documentHash } from "../src/hash";
 import { lastUpdated } from "../src/history";
 import { impact, stale } from "../src/impact";
 import { planMigrate } from "../src/migration";
@@ -1007,5 +1008,71 @@ test("planMigrate takes one document for --reviewed, whoever calls it", async ()
   expect(plan).toEqual({
     error:
       "migrate --reviewed takes the one document you reviewed, as review does",
+  });
+});
+
+test("migrate in a migrated bundle gives dependents an entry for a document it hashes from an earlier version's sha256", async () => {
+  const dir = await bundle();
+  // q.md came from a v2.x branch: the hash in its record, no content_sha256.
+  const plain = doc("Requirement", "Export", "");
+  const h = documentHash(plain, "requirements/q.md");
+  await writeFile(
+    join(dir, "requirements/q.md"),
+    doc(
+      "Requirement",
+      "Export",
+      `generated: { by: human:sato, at: 2026-11-03T10:00:00+09:00, sha256: { frontmatter: "${h?.frontmatter}", body: "${h?.body}" } }\n`,
+    ),
+  );
+  await put(
+    dir,
+    "tasks/q.md",
+    doc(
+      "Task",
+      "Build export",
+      `satisfies: /requirements/q.md\n${gen("2026-11-04T10:00:00+09:00")}`,
+    ),
+  );
+  const r = await cli(dir, ["migrate", "--write"]);
+  expect(r.code).toBe(0);
+  expect(
+    (await loadBundle(dir)).concepts.get("requirements/q.md")?.frontmatter
+      .content_sha256,
+  ).toBeDefined();
+  expect(Object.keys((await seen(dir, "tasks/q.md")) ?? {})).toEqual([
+    "/requirements/q.md",
+  ]);
+  expect(await staleKinds(dir, "tasks/q.md")).toEqual([]);
+});
+
+test("impact marks a document it cannot compare with a dependency, but does not pass it on", async () => {
+  const dir = await bundle();
+  // b has no content_sha256: a depends on it, c on a.
+  await writeFile(
+    join(dir, "tasks/b.md"),
+    doc("Task", "B", gen("2026-11-03T10:00:00+09:00")),
+  );
+  await put(
+    dir,
+    "tasks/a.md",
+    doc(
+      "Task",
+      "A",
+      `depends_on: /tasks/b.md\n${gen("2026-11-04T10:00:00+09:00")}`,
+    ),
+  );
+  await put(
+    dir,
+    "tasks/c.md",
+    doc(
+      "Task",
+      "C",
+      `depends_on: /tasks/a.md\n${gen("2026-11-05T10:00:00+09:00")}`,
+    ),
+  );
+  expect((await review(dir, "tasks/c.md", "tasks/a.md")).code).toBe(0);
+  expect(await needsOf(dir, "tasks/b.md")).toEqual({
+    "tasks/a.md": true,
+    "tasks/c.md": false,
   });
 });
