@@ -124,6 +124,13 @@ test("v1: the values Bun's YAML parser reads, as the spec lists them", () => {
   );
   expect(read("a: { 1: x, 01: y, true: t }")).toBe('{"1":"y","true":"t"}');
   expect(read("b: &b { q: 1 }\na: { <<: *b, r: 2 }")).toBe('{"q":1,"r":2}');
+  expect(read("a: [-0x1f, +0o17, !!int '12', !!bool yes, !!str ~]")).toBe(
+    '[-31,15,"12","yes","~"]',
+  );
+  expect(read("b: &b { q: 1 }\na: { q: 2, <<: *b }")).toBe('{"q":2}');
+  expect(
+    read("b: &b { q: 1 }\nc: &c { q: 3, s: 4 }\na: { <<: [*b, *c] }"),
+  ).toBe('{"q":1,"s":4}');
   expect(read("a: !!set { x, y }")).toBe('{"x":null,"y":null}');
   expect(read("a: !!binary |\n  aGVs\n  bG8=\n")).toBe('"aGVs\\nbG8=\\n"');
 });
