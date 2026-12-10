@@ -551,6 +551,67 @@ test("a draft's link is an edit: it records the dependency it adds, and no revie
   ).toEqual([["older-than-dependency", "requirements/r.md"]]);
 });
 
+test("a dependency added again under another key is not taken as reviewed", async () => {
+  const dir = await bundle();
+  const t = await readFile(join(dir, "tasks/t.md"), "utf8");
+  await writeFile(
+    join(dir, "tasks/t.md"),
+    baselined(
+      t.replace("type: Task\n", "type: Task\nstatus: draft\n"),
+      "tasks/t.md",
+    ),
+  );
+  expect((await retitle(dir, "requirements/r.md", "Login v2")).code).toBe(0);
+  const before = await seen(dir, "tasks/t.md");
+  for (const key of ["derived_from", "blocks"]) {
+    expect(
+      (
+        await cli(dir, [
+          "link",
+          "tasks/t.md",
+          "--add",
+          `${key}=/requirements/r.md`,
+          "--by",
+          "human:sato",
+        ])
+      ).code,
+    ).toBe(0);
+  }
+  expect(
+    (
+      await cli(dir, [
+        "link",
+        "tasks/t.md",
+        "--add",
+        "derived_from=/requirements/r.md",
+        "--by",
+        "human:sato",
+        "--write",
+      ])
+    ).code,
+  ).toBe(0);
+  expect(await seen(dir, "tasks/t.md")).toEqual(before);
+  expect(await staleKinds(dir, "tasks/t.md")).toEqual([
+    "older-than-dependency",
+  ]);
+});
+
+test("link --reviewed asks about a dependency added again under another key", async () => {
+  const dir = await bundle();
+  expect((await retitle(dir, "requirements/r.md", "Login v2")).code).toBe(0);
+  const r = await cli(dir, [
+    "link",
+    "tasks/t.md",
+    "--add",
+    "blocks=/requirements/r.md",
+    "--reviewed",
+    "--by",
+    "human:sato",
+  ]);
+  expect(r.code).toBe(2);
+  expect(r.err).toContain("requirements/r.md");
+});
+
 test("set refuses dependency_sha256, a record", async () => {
   const dir = await bundle();
   for (const args of [
