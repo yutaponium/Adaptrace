@@ -1334,3 +1334,70 @@ test("the version of the earliest verified does not depend on the order of the e
   expect(versionOf(fm([0, 1]))).toBe(versionOf(fm([1, 0])));
   expect(versionOf(fm([0, 1]))).not.toBeNull();
 });
+
+test("migrate --reviewed that moves a verified-based version carries only the entries that held it", async () => {
+  const dir = await bundle();
+  await writeFile(
+    join(dir, "requirements/v.md"),
+    baselined(
+      doc(
+        "Requirement",
+        "V",
+        "verified: { by: human:sato, at: 2026-11-03T10:00:00+09:00 }\n",
+      ),
+      "requirements/v.md",
+    ),
+  );
+  // w was never reviewed against v; x was, though dated before v.
+  await put(
+    dir,
+    "tasks/w.md",
+    doc(
+      "Task",
+      "W",
+      `depends_on: /requirements/v.md\n${gen("2026-11-04T10:00:00+09:00")}`,
+    ),
+  );
+  await put(
+    dir,
+    "tasks/x.md",
+    doc(
+      "Task",
+      "X",
+      `depends_on: /requirements/v.md\n${gen("2026-11-04T10:00:00+09:00")}`,
+    ),
+  );
+  expect((await review(dir, "tasks/x.md", "requirements/v.md")).code).toBe(0);
+  const w = join(dir, "tasks/w.md");
+  await writeFile(
+    w,
+    (await readFile(w, "utf8")).replace(
+      /\n {2}\/requirements\/v\.md: [^\n]+/,
+      "",
+    ),
+  );
+  const x = join(dir, "tasks/x.md");
+  await writeFile(
+    x,
+    (await readFile(x, "utf8")).replaceAll(
+      "2026-11-04T10:00:00+09:00",
+      "2026-11-02T10:00:00+09:00",
+    ),
+  );
+  const staleOf = async () => ({
+    w: await staleKinds(dir, "tasks/w.md"),
+    x: await staleKinds(dir, "tasks/x.md"),
+  });
+  expect(await staleOf()).toEqual({ w: ["older-than-dependency"], x: [] });
+  const r = await cli(dir, [
+    "migrate",
+    "requirements/v.md",
+    "--reviewed",
+    "--by",
+    "human:ito",
+    "--write",
+  ]);
+  expect(r.err).toBe("");
+  expect(r.code).toBe(0);
+  expect(await staleOf()).toEqual({ w: ["older-than-dependency"], x: [] });
+});

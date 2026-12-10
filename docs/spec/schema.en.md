@@ -332,7 +332,7 @@ dependency_sha256:
 
   - A review that writes every dependency at its version now checks first, as in "Checks before writing `verified`" below
   - A write that keeps the values still gives a document without a record before every dependency at its version now: it is taken as written against them. `link` on a draft takes the dependencies new to it at their version now, and an `assess` proposal that writes `generated` the dependency judged
-  - When `migrate --reviewed` makes anew a `generated` that cannot be used, the document gets its first version. Its dependents did not compare with it before, so their entries for it are written from the dates, as in the migration. When a `migrate --reviewed` that changes no meaning writes `generated` in a document that had only `verified`, the version moves, and the entries are written from the dates the same way
+  - When `migrate --reviewed` makes anew a `generated` that cannot be used, the document gets its first version. Its dependents did not compare with it before, so their entries for it are written from the dates, as in the migration. When a `migrate --reviewed` that changes no meaning writes `generated` in a document that had only `verified`, the version moves. Then no date is used: only the dependents' entries that held the old version get the new one
   - Every command removes the entries for documents no longer depended on, and writes none for a dependency without a version. When no entry is left, the key is removed
 - Do not write it by hand. `validate` warns about a value of another shape with `invalid-dependency-hash`. An entry that cannot be read counts as missing
 - `progress` compares the starting documents and the change request by the datetime of `received_at` ("Review progress" below)

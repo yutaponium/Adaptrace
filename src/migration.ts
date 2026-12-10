@@ -35,6 +35,7 @@ import { DATETIME } from "./schema";
 import {
   SEEN_KEY,
   seenFromDates,
+  seenKey,
   seenOf,
   UNSAFE_SEEN,
   versionOf,
@@ -256,6 +257,36 @@ function planSeen(
   return out;
 }
 
+// The dependents' entries for `path` that hold `old`, given `now`: a
+// review that kept the meaning moved its version (ADR-088).
+function planCarried(
+  bundle: Bundle,
+  read: (path: string) => string,
+  notes: Skipped[],
+  path: string,
+  old: string,
+  now: string,
+): { path: string; before: string; text: string }[] {
+  const out: { path: string; before: string; text: string }[] = [];
+  const key = seenKey(path);
+  for (const concept of bundle.concepts.values()) {
+    const seen = seenOf(concept.frontmatter);
+    if (seen.get(key) !== old) continue;
+    const next = { ...Object.fromEntries(seen), [key]: now };
+    const before = read(concept.path);
+    const text = writeSeen(before, next, concept.frontmatter[SEEN_KEY]);
+    if (text === null) {
+      notes.push({
+        path: concept.path,
+        reason: `${UNSAFE_SEEN}; until then, stale lists it against ${path}`,
+      });
+      continue;
+    }
+    out.push({ path: concept.path, before, text });
+  }
+  return out;
+}
+
 // Merges `next` into `changes`: a later step's text includes the earlier
 // one's, as it read it.
 function merge(
@@ -439,17 +470,19 @@ export function planMigrate(
           steps: ["reviewed"],
         });
       }
-      // A review that keeps the meaning but writes generated anew (one
-      // that could not be used, or none beside verified) moves the
-      // version: its dependents compare from the dates too.
+      // A review that keeps the meaning but writes generated beside
+      // verified alone moves the version: the dependents' entries that
+      // held the old one get the new one, and no other (ADR-088).
       const after = current();
       for (const path of keeping) {
-        if (
-          versionOf(bundle.concepts.get(path)?.frontmatter) !==
-          versionOf(after.concepts.get(path)?.frontmatter)
-        ) {
-          hashed.add(path);
-        }
+        const old = versionOf(bundle.concepts.get(path)?.frontmatter);
+        const now = versionOf(after.concepts.get(path)?.frontmatter);
+        if (old === null || now === null || old === now) continue;
+        merge(
+          changes,
+          planCarried(after, readNow, notes, path, old, now),
+          "dependencies",
+        );
       }
       if (hashed.size > 0) {
         merge(
