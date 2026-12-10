@@ -164,7 +164,7 @@ function recordAdvice(frontmatter: boolean, body: boolean): string {
   }
   if (body) {
     advice.push(
-      "record the body edited by hand with adaptrace review (--meaning-changed when the meaning changed) or adaptrace stamp (--verified when it was only wording)",
+      "record the body edited by hand with adaptrace review (--meaning-changed when the meaning changed), or with adaptrace stamp when it was no review",
     );
   }
   // The frontmatter first: review refuses while it changed without a record.

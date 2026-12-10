@@ -1,5 +1,5 @@
-// The MCP tools that propose what the CLI's link, settle, stamp and
-// supersede write (ADR-076), with the same code. Like the other propose_*
+// The MCP tools that propose what the CLI's link, review, stamp, migrate
+// and supersede write (ADR-076, ADR-089), with the same code. Like the other propose_*
 // tools, they never write files: they return each new content, its diff and
 // what validate would say (ADR-012, design principle 6).
 import { readFileSync } from "node:fs";
@@ -9,13 +9,15 @@ import { z } from "zod";
 import pkg from "../../../package.json";
 import type { Bundle } from "../../bundle";
 import { withFiles } from "../../bundle";
+import { migrateToJson } from "../../cli/commands/migrate";
 import { editFrontmatter } from "../../frontmatter";
 import { findConcept } from "../../impact";
 import { ackedDocuments, type LinkOption, planLink } from "../../link";
 import { withoutFrontmatter } from "../../llm";
+import { planMigrate } from "../../migration";
 import { linkChangeToJson, stampToJson, supersedeToJson } from "../../output";
 import { proposeFiles } from "../../propose";
-import { planReview, planSettle } from "../../review";
+import { planReview } from "../../review";
 import { planStamp } from "../../stamp";
 import { isoSeconds } from "../../stamps";
 import { planSupersede } from "../../supersede";
@@ -81,11 +83,11 @@ function withProposedFiles<T extends object>(
 // the same names instead.
 const HINTS: [RegExp, string][] = [
   [/(?<!CLI's )adaptrace stamp/g, "propose_stamp"],
-  [/adaptrace settle/g, "propose_settle"],
   [/adaptrace link/g, "propose_link"],
   [/adaptrace review/g, "propose_review"],
   [/(?<![\w-])--meaning-changed\b/g, "meaningChanged: true"],
   [/(?<![\w-])--files\b/g, "files: true"],
+  [/(?<![\w-])--keep-requests\b/g, "keepRequests: true"],
   [/: use (?:adaptrace )?supersede\b/g, ": use propose_supersede"],
   [/, then run set\b/g, ", then call propose_update"],
   [
@@ -196,69 +198,6 @@ export function registerProposeLink(
   );
 }
 
-export function registerProposeSettle(
-  server: McpServer,
-  { open }: ToolContext,
-): void {
-  server.registerTool(
-    "propose_settle",
-    {
-      title: "Propose settling review requests",
-      description:
-        "Settle the review requests of a document after reviewing it, as adaptrace settle does: remove their entries and record the review (verified, or generated with changed: true). Nothing is written; do not apply the result when errors is true (the CLI would not write it).",
-      inputSchema: {
-        path: z.string(),
-        because: z
-          .array(z.string())
-          .optional()
-          .describe(
-            "Only the requests because of these documents (default all)",
-          ),
-        changed: z
-          .boolean()
-          .optional()
-          .describe(
-            "The review changed the meaning of the body: generated, not verified. For a wording fix, record it with propose_stamp (verified: true) first, apply that, then call propose_settle",
-          ),
-        by: BY,
-        ack: ACK,
-      },
-      annotations: READ_ONLY,
-    },
-    async ({ path, because, changed, by, ack }) => {
-      const bundle = await open();
-      const found = findConcept(bundle, path);
-      if (found === null) return fail(`'${path}' is not a document`);
-      const change = planned(() =>
-        planSettle(
-          bundle,
-          found,
-          because ?? [],
-          readerOf(bundle),
-          { by, at: isoSeconds(new Date()) },
-          { changed: changed ?? false, ack, given: false },
-        ),
-      );
-      if ("error" in change) return failed(change.error);
-      const c = checked(bundle, [change]);
-      return json(
-        withProposedFiles(
-          linkChangeToJson({
-            command: "settle",
-            change,
-            diff: c.diffs[0] ?? "",
-            newIssues: c.newIssues,
-            errors: c.errors,
-            written: false,
-            writeError: null,
-          }),
-          c.set,
-        ),
-      );
-    },
-  );
-}
-
 export function registerProposeStamp(
   server: McpServer,
   { open }: ToolContext,
@@ -266,23 +205,16 @@ export function registerProposeStamp(
   server.registerTool(
     "propose_stamp",
     {
-      title: "Propose recording a change or a review",
+      title: "Propose recording a change of the content",
       description:
-        "Record that the content of documents was changed (generated) or reviewed with no change of meaning (verified: true), and content_sha256 with the hash of the content, as adaptrace stamp does. Use it after editing a document by hand. It does not remove review requests: record the review with propose_review, which settles them. Nothing is written; do not apply the result when errors is true (the CLI would not write it).",
+        "Record that the content of documents was changed (generated), and content_sha256 with the hash of the content, as adaptrace stamp does. Use it after editing a document by hand when the change is no review. To record a review, a wording fix included, use propose_review (ADR-089), which also settles review requests. Nothing is written; do not apply the result when errors is true (the CLI would not write it).",
       inputSchema: {
         paths: z.array(z.string()).min(1),
-        verified: z.boolean().optional(),
         by: BY,
-        ack: ACK.describe(
-          "With verified: true, dependencies (bundle paths) that changed after the document and that the person reviewed too (ADR-072)",
-        ),
       },
       annotations: READ_ONLY,
     },
-    async ({ paths, verified, by, ack }) => {
-      if (ack !== undefined && ack.length > 0 && !verified) {
-        return fail("ack is for verified: true");
-      }
+    async ({ paths, by }) => {
       const bundle = await open();
       const found: string[] = [];
       for (const p of paths) {
@@ -290,15 +222,13 @@ export function registerProposeStamp(
         if (f === null) return fail(`'${p}' is not a document`);
         found.push(f);
       }
-      const acked = ackedDocuments(bundle, ack ?? [], "ack");
-      if ("error" in acked) return failed(acked.error);
       const plan = planned(() =>
         planStamp(
           bundle,
           found,
           readerOf(bundle),
           { by, at: isoSeconds(new Date()) },
-          { verified: verified ?? false, given: false, ack: acked },
+          { verified: false, given: false },
         ),
       );
       if ("error" in plan) return failed(plan.error);
@@ -407,12 +337,27 @@ export function registerProposeReview(
           .describe(
             "The files named in resource and sources were reviewed too: record their SHA-256",
           ),
+        keepRequests: z
+          .boolean()
+          .optional()
+          .describe(
+            "A wording fix while the review requests wait for their review: verified, and no request is settled",
+          ),
         by: BY,
         ack: ACK,
       },
       annotations: READ_ONLY,
     },
-    async ({ path, body, meaningChanged, because, files, by, ack }) => {
+    async ({
+      path,
+      body,
+      meaningChanged,
+      because,
+      files,
+      keepRequests,
+      by,
+      ack,
+    }) => {
       const opened = await open();
       const found = findConcept(opened, path);
       if (found === null) return fail(`'${path}' is not a document`);
@@ -447,6 +392,7 @@ export function registerProposeReview(
             files: files ?? false,
             ack,
             given: false,
+            keepRequests: keepRequests ?? false,
           },
         ),
       );
@@ -462,6 +408,77 @@ export function registerProposeReview(
             newIssues: c.newIssues,
             errors: c.errors,
             written: false,
+            writeError: null,
+          }),
+          c.set,
+        ),
+      );
+    },
+  );
+}
+
+export function registerProposeMigrate(
+  server: McpServer,
+  { open }: ToolContext,
+): void {
+  server.registerTool(
+    "propose_migrate",
+    {
+      title: "Propose bringing one document to the rules",
+      description:
+        "Bring one document of a migrated bundle to the rules of its data format, as adaptrace migrate <document> --by does (ADR-079, ADR-089): the person checked that its content is as its record records, and content_sha256 is added. With reviewed: true, as adaptrace migrate <document> --reviewed does: the person reviewed the document whole; its review requests go, and the review is recorded (verified, or generated with meaningChanged: true). Use it for a document review and stamp refuse for not following the rules. Migrating the whole bundle is for the CLI. Nothing is written; do not apply the result when errors is true (the CLI would not write it).",
+      inputSchema: {
+        path: z.string(),
+        reviewed: z
+          .boolean()
+          .optional()
+          .describe("The person reviewed the document whole"),
+        meaningChanged: z
+          .boolean()
+          .optional()
+          .describe(
+            "With reviewed: true, the review changed the meaning of the body: generated, not verified",
+          ),
+        by: BY,
+        ack: ACK,
+      },
+      annotations: READ_ONLY,
+    },
+    async ({ path, reviewed, meaningChanged, by, ack }) => {
+      if (meaningChanged && !reviewed) {
+        return fail("meaningChanged is for reviewed: true");
+      }
+      if (ack !== undefined && ack.length > 0 && !reviewed) {
+        return fail("ack is for reviewed: true");
+      }
+      const bundle = await open();
+      const found = findConcept(bundle, path);
+      if (found === null) return fail(`'${path}' is not a document`);
+      const acked = ackedDocuments(bundle, ack ?? [], "ack");
+      if ("error" in acked) return failed(acked.error);
+      const plan = planned(() =>
+        planMigrate(
+          bundle,
+          readerOf(bundle),
+          { by, at: isoSeconds(new Date()) },
+          {
+            named: [found],
+            reviewed: reviewed ?? false,
+            meaningChanged: meaningChanged ?? false,
+            ack: acked,
+            given: false,
+          },
+        ),
+      );
+      if ("error" in plan) return failed(plan.error);
+      const c = checked(bundle, plan.changes);
+      return json(
+        withProposedFiles(
+          migrateToJson({
+            plan,
+            diffs: c.diffs,
+            newIssues: c.newIssues,
+            written: [],
             writeError: null,
           }),
           c.set,

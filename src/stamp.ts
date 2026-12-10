@@ -78,7 +78,7 @@ const staleStates = new WeakMap<Bundle, StaleState>();
 // The dependencies of the document at `path` that changed after it was
 // last looked at (older-than-dependency in stale), but for `skip`: a new
 // verified would settle them too, though nobody reviewed the document
-// against them (ADR-072). So would settle's generated, which is checked
+// against them (ADR-072). So would review's generated, which is checked
 // too; stamp's generated records an edit, and is not. A document with no
 // date is older than every dependency that has one.
 export function hiddenDependencies(
@@ -278,7 +278,7 @@ export function planStamp(
           !(Array.isArray(requests) && requests.length > 0)
         ) {
           return {
-            error: `${path}: its content has not changed since its latest record: no record is needed for a change of other keys (set only modified); to record a review, use --verified`,
+            error: `${path}: its content has not changed since its latest record: no record is needed for a change of other keys (set only modified); to record a review, use adaptrace review`,
           };
         }
       }

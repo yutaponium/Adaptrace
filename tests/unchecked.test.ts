@@ -55,7 +55,7 @@ test("validate reports a record without a hash, and --strict fails on it", async
 
 // Each command that writes a record, run on tasks/setup.md.
 const WRITES: [string, string[]][] = [
-  ["stamp", ["stamp", "tasks/setup.md", "--verified"]],
+  ["stamp", ["stamp", "tasks/setup.md"]],
   ["set", ["set", "tasks/setup.md", "--set", "title=New"]],
   ["link", ["link", "tasks/setup.md", "--add", "depends_on=/decisions/sns.md"]],
   [
@@ -68,7 +68,7 @@ const WRITES: [string, string[]][] = [
       "--reviewed",
     ],
   ],
-  ["settle", ["settle", "tasks/setup.md", "--changed"]],
+  ["review", ["review", "tasks/setup.md", "--meaning-changed"]],
   ["review", ["review", "tasks/setup.md"]],
 ];
 
@@ -104,9 +104,8 @@ test("the write commands refuse a document whose latest record has no hash, and 
   await refusedEverywhere(dir, "it has no content_sha256");
   await hashRecords(dir, (p) => p === "tasks/setup.md");
   const r = await cli([
-    "stamp",
+    "review",
     "tasks/setup.md",
-    "--verified",
     "--by",
     "human:sato",
     "--bundle",

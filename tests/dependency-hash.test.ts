@@ -672,28 +672,6 @@ test("stamp of several documents takes a dependency recorded in the same write a
   expect(await staleKinds(dir, "tasks/u.md")).toEqual([]);
 });
 
-test("stamp --verified of several documents: a dependency recorded without a change of meaning asks nothing of its dependents", async () => {
-  const dir = await bundle();
-  // r's body is edited by hand: its recorded version is unchanged, so t is
-  // not stale yet.
-  const r = await readFile(join(dir, "requirements/r.md"), "utf8");
-  await writeFile(join(dir, "requirements/r.md"), `${r}\nMore.\n`);
-  expect(
-    (
-      await cli(dir, [
-        "stamp",
-        "tasks/t.md",
-        "requirements/r.md",
-        "--verified",
-        "--by",
-        "human:sato",
-        "--write",
-      ])
-    ).code,
-  ).toBe(0);
-  expect(await staleKinds(dir, "tasks/t.md")).toEqual([]);
-});
-
 test("a review without a change of meaning keeps the version dependents compare with; an edit or --meaning-changed gives them the new one", async () => {
   const dir = await bundle();
   const typo = async () => {
@@ -753,7 +731,7 @@ test("an edit after a review without a change of meaning gives dependents the ne
   ]);
 });
 
-test("stamp of a change of meaning after stamp --verified gives dependents the new version", async () => {
+test("stamp of a change of meaning after a review gives dependents the new version", async () => {
   const dir = await bundle();
   const r = await readFile(join(dir, "requirements/r.md"), "utf8");
   await writeFile(join(dir, "requirements/r.md"), `${r}\nMore.\n`);
@@ -766,7 +744,7 @@ test("stamp of a change of meaning after stamp --verified gives dependents the n
       "human:sato",
       "--write",
     ]);
-  expect((await stamp("--verified")).code).toBe(0);
+  expect((await review(dir, "requirements/r.md")).code).toBe(0);
   expect(await staleKinds(dir, "tasks/t.md")).toEqual([]);
   const second = await stamp();
   expect(second.err).toBe("");
@@ -1212,9 +1190,8 @@ test("a record with the by and at generated has is refused: the version would no
   // A record that writes no generated is not refused.
   const same = ["--by", "human:sato", "--at", "2026-11-01T10:00:00+09:00"];
   const verified = await cli(dir, [
-    "stamp",
+    "review",
     "tasks/t.md",
-    "--verified",
     ...same.slice(0, 2),
     "--at",
     "2026-11-02T10:00:00+09:00",

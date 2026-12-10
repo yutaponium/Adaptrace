@@ -1,6 +1,6 @@
 // link (ADR-072): the CLI writes the records for a change of dependencies,
-// so the skills only ask the person what they judged. settle and review
-// are in src/review.ts.
+// so the skills only ask the person what they judged. review is in
+// src/review.ts.
 
 import { posix } from "node:path";
 import { type Bundle, withFiles } from "./bundle";
@@ -115,7 +115,7 @@ export function errorsIn(
 // Changes the dependency keys of the document at `path` (ADR-072): adds
 // and removes targets, and leaves the body and the other keys. A new
 // dependency gets a review request (by adaptrace/link), which stays until
-// its entry is removed (settle); with `reviewed`, the person judged that
+// its entry is removed (review); with `reviewed`, the person judged that
 // the body still holds, so verified is written instead. Removing alone
 // does not change the meaning, so it is recorded with verified. A draft
 // is still being written: the change is recorded with generated.

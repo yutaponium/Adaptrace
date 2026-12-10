@@ -39,8 +39,8 @@ import {
 } from "./mcp/tools/read";
 import {
   registerProposeLink,
+  registerProposeMigrate,
   registerProposeReview,
-  registerProposeSettle,
   registerProposeStamp,
   registerProposeSupersede,
 } from "./mcp/tools/records";
@@ -103,9 +103,9 @@ export function createServer(options: McpOptions): McpServer {
   registerProposeDocument(server, ctx);
   registerProposeUpdate(server, ctx);
   registerProposeLink(server, ctx);
-  registerProposeSettle(server, ctx);
   registerProposeReview(server, ctx);
   registerProposeStamp(server, ctx);
+  registerProposeMigrate(server, ctx);
   registerProposeSupersede(server, ctx);
   return server;
 }

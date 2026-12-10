@@ -234,7 +234,7 @@ export interface MigrateResult {
   writeError: string | null;
 }
 
-export function migrateToJson(result: MigrateResult): unknown {
+export function migrateToJson(result: MigrateResult): Record<string, unknown> {
   const { plan } = result;
   return {
     documents: plan.changes.map((c) => ({

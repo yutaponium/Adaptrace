@@ -19,7 +19,6 @@ import { newCommand } from "./cli/commands/new";
 import { progressCommand } from "./cli/commands/progress";
 import { reviewCommand } from "./cli/commands/review";
 import { setCommand } from "./cli/commands/set";
-import { settleCommand } from "./cli/commands/settle";
 import { staleCommand } from "./cli/commands/stale";
 import { stampCommand } from "./cli/commands/stamp";
 import { supersedeCommand } from "./cli/commands/supersede";
@@ -58,7 +57,6 @@ const COMMANDS: readonly Command[] = [
   stampCommand,
   setCommand,
   linkCommand,
-  settleCommand,
   reviewCommand,
   mcpCommand,
 ];

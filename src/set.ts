@@ -2,7 +2,7 @@
 // edits only the body by hand. A change of the content (title, sources)
 // is recorded with generated, any other key with modified only (ADR-063).
 // Dependency keys are changed with link and supersede, and the records
-// with stamp, settle and review.
+// with stamp and review.
 
 import type { Bundle } from "./bundle";
 import { entryCheck } from "./conformance";
@@ -35,11 +35,11 @@ export interface SetChange {
 const RECORD_KEYS: Record<string, string> = {
   created: "it is the creation record, which no change rewrites",
   generated: "use adaptrace stamp",
-  verified: "use adaptrace stamp --verified or adaptrace review",
+  verified: "use adaptrace review",
   modified: "it is written with every change",
   timestamp:
     "review the document and run adaptrace migrate <document> --reviewed --by <you>, which removes it (the legacy timestamp is no record of this version)",
-  review_requested: "use adaptrace settle or adaptrace review",
+  review_requested: "use adaptrace review",
   content_sha256:
     "the hash of the content Adaptrace last wrote or recorded, written with every record; use adaptrace stamp or adaptrace review",
   resource_sha256:
