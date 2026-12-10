@@ -104,6 +104,8 @@ class Reader {
 
   constructor(text: string) {
     this.lines = text.split(/\r?\n/);
+    // A text ending in a break has no empty line after it.
+    if (this.lines.length > 1 && this.lines.at(-1) === "") this.lines.pop();
   }
 
   get text(): string {
@@ -320,11 +322,17 @@ class Reader {
       if (q === '"' && c === "\\") {
         const e = this.at(1);
         if (e === "\n") {
-          // An escaped break: joined without a space.
+          // An escaped break: joined without a space; the empty lines
+          // after it are breaks.
           this.line++;
           this.col = 0;
+          while (!this.eof && this.text.trim() === "") {
+            out += "\n";
+            this.line++;
+          }
           if (this.eof) fail("a quoted scalar is not closed");
           this.skipSpaces();
+          kept = out.length;
           continue;
         }
         const hex = { x: 2, u: 4, U: 8 }[e];
@@ -428,7 +436,8 @@ class Reader {
 
   // A key read and checked; returns its string.
   key(k: { name: string; plain: boolean }, seen: Set<string>): string {
-    if (k.plain && k.name === "<<") this.sink.add("merge-key");
+    // Bun merges a quoted '<<' too.
+    if (k.name === "<<") this.sink.add("merge-key");
     else if (k.plain && typeof resolvePlain(k.name) !== "string") {
       this.sink.add("non-string-key");
     }
@@ -524,7 +533,8 @@ class Reader {
   }
 
   mapping(indent: number): Record<string, unknown> {
-    const out: Record<string, unknown> = {};
+    // No prototype: a key '__proto__' is an own key, as Bun makes it.
+    const out: Record<string, unknown> = Object.create(null);
     const seen = new Set<string>();
     for (;;) {
       let name: string;
@@ -532,7 +542,7 @@ class Reader {
         this.sink.add("explicit-key");
         this.col++;
         const k = this.value(indent, true);
-        name = String(k);
+        name = nameOf(k);
         if (this.peekIndent() === indent && this.peekLine().startsWith(":")) {
           this.nextContentLine();
           this.col++;
@@ -641,7 +651,7 @@ class Reader {
     const close = open === "[" ? "]" : "}";
     this.col++;
     const list: unknown[] = [];
-    const map: Record<string, unknown> = {};
+    const map: Record<string, unknown> = Object.create(null);
     const seen = new Set<string>();
     for (;;) {
       this.flowSpace();
@@ -665,9 +675,9 @@ class Reader {
           );
         } else {
           this.sink.add("non-string-key");
-          name = String(e.key);
+          name = nameOf(e.key);
         }
-        if (e.plain && typeof e.key === "string" && e.key === "<<") {
+        if (typeof e.key === "string" && e.key === "<<") {
           this.sink.add("merge-key");
         }
         if (open === "{") map[name] = value;
@@ -692,6 +702,14 @@ class Reader {
       if (this.ch !== close) fail(`expected '${close}'`);
     }
   }
+}
+
+// A key that is not a string, as a name: as ECMAScript makes one of it.
+// The objects read here have no prototype, so String() cannot be used.
+function nameOf(value: unknown): string {
+  if (Array.isArray(value)) return value.map(nameOf).join(",");
+  if (value !== null && typeof value === "object") return "[object Object]";
+  return String(value);
 }
 
 function hasNonFinite(value: unknown): boolean {
@@ -725,6 +743,19 @@ export function contentShapeIssues(
   fm: Record<string, unknown> | null,
   keys: readonly string[],
 ): ShapeIssue[] {
+  // A mistake here must not stop validate: what it cannot read is reported.
+  try {
+    return shapeIssues(yaml, fm, keys);
+  } catch {
+    return ["unreadable"];
+  }
+}
+
+function shapeIssues(
+  yaml: string,
+  fm: Record<string, unknown> | null,
+  keys: readonly string[],
+): ShapeIssue[] {
   const found = new Set<ShapeIssue>();
   let r: Reader;
   try {
@@ -746,7 +777,7 @@ export function contentShapeIssues(
     }
     const last = new Map<string, { v: unknown } | null>();
     for (const e of r.entries) {
-      if (e.plain && e.name === "<<") found.add("merge-key");
+      if (e.name === "<<") found.add("merge-key");
       if (e.hidden) found.add("unreadable");
       if (!isContent(e.name)) continue;
       if (last.has(e.name)) found.add("duplicate-key");
@@ -764,6 +795,8 @@ export function contentShapeIssues(
   const seen = new Set<string>();
   const values = new Map<string, { v: unknown } | null>();
   for (;;) {
+    // The document end marker: Bun reads no more.
+    if (/^\.\.\.(?:\s|$)/.test(r.text)) break;
     if (r.ch === "?" && /\s|\n/.test(r.at(1))) {
       // A top-level explicit key may set a content key.
       return [...found, "explicit-key"];
@@ -780,7 +813,7 @@ export function contentShapeIssues(
       // content key.
       return [...found, "unreadable"];
     }
-    if (k.plain && k.name === "<<") found.add("merge-key");
+    if (k.name === "<<") found.add("merge-key");
     const content = isContent(k.name);
     if (content && seen.has(k.name)) found.add("duplicate-key");
     seen.add(k.name);
