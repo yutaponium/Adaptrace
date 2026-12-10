@@ -196,12 +196,15 @@ export function seenFromDates(
   bundle: Bundle,
   // The frontmatter of a document as the migration leaves it.
   frontmatterOf: (path: string) => Frontmatter | undefined,
-  // The one its date is read from: before a review the migration records,
-  // which dates it now (by default the same).
+  // The one a date is read from, the document's and its dependencies':
+  // as stale read them before the migration wrote dates from git or a
+  // review dated them now (by default the same).
   datedOf: (path: string) => Frontmatter | undefined = frontmatterOf,
 ): Record<string, string> | null {
-  const own = updatedOf({ frontmatter: fm });
-  if (own === null) return null;
+  if (updatedOf({ frontmatter: fm }) === null) return null;
+  // Its date as stale read it before: one without was not compared with
+  // its dependencies, so it is taken as written against them as they are.
+  const own = updatedOf({ frontmatter: datedOf(path) ?? fm });
   const next: Record<string, string> = {};
   for (const t of propagatingTargets(bundle, fm, path)) {
     const tfm = frontmatterOf(t);
@@ -211,7 +214,7 @@ export function seenFromDates(
     if (version === null) continue;
     // One without a date was not compared before: it is taken as it is,
     // so stale shows no more than it did.
-    if (at !== null && reviewedAt(own) < at.at) continue;
+    if (own !== null && at !== null && reviewedAt(own) < at.at) continue;
     next[seenKey(t)] = version;
   }
   return next;

@@ -539,7 +539,16 @@ export function planMigrate(
   // raised to 2: what stale showed by the dates stays. Written after the
   // other steps, so a version is that of the content they leave.
   if (named === undefined && config !== null) {
-    merge(changes, planSeen(current(), readNow, notes), "dependencies");
+    // The dates as stale read them before this migration: one git gives
+    // now was not compared (ADR-029).
+    merge(
+      changes,
+      planSeen(current(), readNow, notes, undefined, {
+        bundle,
+        paths: new Set(bundle.concepts.keys()),
+      }),
+      "dependencies",
+    );
   } else if (named === undefined && baselined.size > 0) {
     // In a migrated bundle, the documents it hashes now are compared from
     // now on: their dependents get an entry from the dates, as for
