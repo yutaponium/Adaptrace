@@ -71,7 +71,7 @@ Adaptraceのskillに共通の決まり。
   - `newer than`（`adaptrace.yml` の `format`）、`a hash of a method a later version wrote`：後の版のAdaptraceが書いたバンドルか文書である。文書と `adaptrace.yml` を変えず、Adaptraceを新しい版にするよう利用者に伝える
   - `stale cannot read`、`fix it by hand`、`edit it by hand`、`fix it first`：その箇所を利用者に示し、手で修正してもらう。フロントマターのコメントや引用符が原因なら、利用者に取り除いてもらってから実行し直す
   - `is a draft`：`link` なら、`--reviewed` を付けずに実行し直す
-  - `has no record of its content`：`review` は、記録のない文書に `verified` を書かない。本文の意味を変えたなら、`--meaning-changed` を付けて実行し直す。変えていなければ、先に `stamp` で `generated` を書いてから、`--meaning-changed` を付けずに実行し直す。`--at` の決め方は、skill `adaptrace-review` の手順に従う
+  - `has no record of its content`：`review` は、記録のない文書に `verified` を書かない。本文の意味を変えたなら、`--meaning-changed` を付けて実行し直す。変えていなければ、先に `stamp` で `generated` を書いてから、`--meaning-changed` を付けずに実行し直す。`--at` の決め方は、skill `adaptrace-review` の手順に従う。`link` と `set` が同じメッセージで断ったときは、先に `stamp` で記録してから、同じコマンドを実行し直す（ADR-090）
 - **新しいキーの位置と書き方**：skillの手順に、キーの位置や書き方（1つの値か、リストか）の決まりがあれば、それに従う。決まりがなければ、次のとおりにする。`new`、`supersede`、`sync`、`stamp`、`set`、`link`、`review` が書くキーの位置は、CLIに任せ、手で並べ替えない。フロントマターのキーの順序に、意味はない。既存の文書の並びにそろえる。手本がなければ、このskillの例の並びに従う。例にないキーは、`generated` の直前に置く。手で書くキーは、既存の文書がリストで書いていれば、値が1つでもリストにする。`set` が書く形は、そのままにする
 - **`log.md`**：日付の見出し（`## YYYY-MM-DD`）は、新しい順に並べる。今日の見出しがなければ、既存の日付の見出しより上に作る。ファイルの題（`# ...`）より上には置かない。行は `* **<ラベル>**: <説明>` の形にする。ラベル（`Creation`、`Update` など）は英語のまま書き、説明はバンドルの文書の本文と同じ言語で書く。`init` が書いた英語の行が既存にあっても、説明は本文の言語でよい。1回の作業は、文書を作ったなら `Creation`、更新したなら `Update` の1行ずつにする。同じ見出しの中では、新しい行を上に書く
 
