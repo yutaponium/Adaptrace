@@ -114,6 +114,7 @@
   - 済：`sync` は、記録のない変更があるタスクに、内容を変える取り込みをしない。`--resolve backlog` を付けても同じで、そのタスクだけを外して理由を示す。`state` やタグだけの取り込みは行う（ADR-087、2026-12-10、メンテナーの判断）
   - 済：依存先を見直した時点の版を `dependency_sha256` に記録し、`stale`、`impact`、`progress`、記録の前の確認を、日時でなくハッシュで比べる。見直しの記録はすべての依存先の版を書き、編集の記録は残す。`set` と `propose_update` の `ack` を削除した。データ形式の版を2にした（ADR-088、2026-12-10、メンテナーの判断）
   - 済：記録の手段を `review`、`stamp`、`migrate` の3つにした。`settle`、`stamp --verified`、`stamp --ack`、`propose_settle`、`propose_stamp` の `verified` と `ack` を削除した。依頼を残したまま言い回しの修正を記録する `review --keep-requests`（MCPでは `keepRequests`）、`supersedes` を外す `link --remove`、文書を1つ規則に合わせるMCPの `propose_migrate` を追加した（ADR-089、2026-12-10、メンテナーの判断）。skillの試験は、リリース（#90）の前にまとめて実行する
+  - 済：依存関係を外すだけの `link` を、見直しでなく編集として記録するようにした（ADR-090、2026-12-10、メンテナーの判断）。2回目の設計のレビューの指摘で、残りの指摘（`content_sha256` の規則、`dependency_sha256` の形とマージ）もリリースの前に修正する
 
 ### 機能の追加の計画（2026-12-08）
 

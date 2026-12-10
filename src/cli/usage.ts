@@ -77,8 +77,8 @@ Commands:
                       applies it)
   link <document>     Change the dependencies of <document> with --add and --remove
                       (key=/path): a new dependency gets a review request, or, with
-                      --reviewed, a review (verified); removing alone is recorded with
-                      verified; a draft gets generated; supersedes is only removed
+                      --reviewed, a review (verified); removing alone is an edit
+                      (modified only); a draft gets generated; supersedes is only removed
                       (shows the change; --write applies it)
   review <document>   Record the review of <document>: verified (a body edited by hand
                       counts as a wording fix where it has content_sha256), or

@@ -322,15 +322,16 @@ dependency_sha256:
 
   | Kind | Commands | `dependency_sha256` | `generated` (the version dependents compare with) |
   |---|---|---|---|
-  | Review | `review` (`--keep-requests` too), `link --reviewed`, `link` that only removes dependencies, `migrate --reviewed`, an `assess` proposal that writes `verified` | Every dependency at its version now | Not written |
+  | Review | `review` (`--keep-requests` too), `link --reviewed`, `migrate --reviewed`, an `assess` proposal that writes `verified` | Every dependency at its version now | Not written |
   | Review with a change of meaning | `review --meaning-changed`, `migrate --reviewed --meaning-changed`, and `migrate --reviewed` of a document whose title, dependencies or `sources` were changed by hand | Every dependency at its version now | Written |
   | Change of meaning | `stamp`, `link` on a draft, an `assess` proposal that writes `generated` | Values kept | Written |
   | Review request | `link` that writes requests, the documents `supersede` relinks | Values kept | Not written |
   | Edit | `set`, the `sync` import, the MCP `propose_update`, the new document of `supersede` | Values kept | Written when the content changes |
+  | Removing alone | A `link` that only removes dependencies ([ADR-090](../../.adaptrace/decisions/adr-090-link-remove-edit.md)) | The removed dependency's entry goes, the others are kept | Not written |
   | New document | `new`, `extract --write`, `meeting --write`, a new task of `sync`, the MCP `propose_document` | Every dependency at its version now | Written |
 
   - A review that writes every dependency at its version now checks first, as in "Checks before writing `verified`" below
-  - A write that keeps the values still gives a document without a record before every dependency at its version now: it is taken as written against them. `link` on a draft takes the dependencies new to it at their version now, and an `assess` proposal that writes `generated` the dependency judged
+  - A write that keeps the values still gives a document without a record before each dependency it has no entry for at its version now when it writes the document's first record (`generated`): it is taken as written against them. An entry it has stays. A write that leaves the document with no record (`set` of keys outside the content, `link` writing review requests, and so on) does not: it judges nothing about the dependencies ([ADR-090](../../.adaptrace/decisions/adr-090-link-remove-edit.md)). `link` on a draft takes the dependencies new to it at their version now, and an `assess` proposal that writes `generated` the dependency judged
   - When `migrate --reviewed` makes anew a `generated` that cannot be used, the document gets its first version. Its dependents did not compare with it before, so their entries for it are written from the dates, as in the migration. When a `migrate --reviewed` that changes no meaning writes `generated` in a document that had only `verified`, the version moves. Then no date is used: only the dependents' entries that held the old version get the new one
   - Every command removes the entries for documents no longer depended on, and writes none for a dependency without a version. When no entry is left, the key is removed
 - Do not write it by hand. `validate` warns about a value of another shape with `invalid-dependency-hash`. An entry that cannot be read counts as missing
@@ -474,7 +475,7 @@ adaptrace stamp decisions/adr-0002-ses.md --by human:sato  # content changed: ge
 
 A record of a review writes the version now of every dependency in `dependency_sha256` ("Dependency review record" above), and every `older-than-dependency` in `stale` goes away. So the commands that record a review refuse when a dependency changed after the document was last reviewed ([ADR-072](../../.adaptrace/decisions/adr-072-link-and-settle.md), [ADR-088](../../.adaptrace/decisions/adr-088-dependency-hash.md)).
 
-- They are `link` (with `--reviewed`, and when it only removes dependencies), `review` (with `--meaning-changed` and `--keep-requests` too), `migrate --reviewed` (with `--meaning-changed` too). Records of an edit (`stamp`, `set`, the MCP `propose_update`) record no review of the dependencies, and make no check. For a `none` or `minor` judgment, `assess` makes no update proposal that writes `verified`, and says why
+- They are `link --reviewed`, `review` (with `--meaning-changed` and `--keep-requests` too), `migrate --reviewed` (with `--meaning-changed` too). Records of an edit (`stamp`, `set`, the MCP `propose_update`) record no review of the dependencies, and make no check. For a `none` or `minor` judgment, `assess` makes no update proposal that writes `verified`, and says why
 - The dependencies the operation deals with are left out: for `link`, a dependency newly added under a key `stale` follows (`depends_on`, `derived_from`, `satisfies`), and one removed. One already followed under another key is not left out when added, nor one removed that is still named under such a key; for `assess`, the dependency judged; and, for every command, the `because` documents of the review requests the document has, removed or kept: a kept request keeps the document listed by `stale`, and a removed one is what the operation reviewed
 - When the user also checked the change of another dependency, name it with `--ack <dependency>`; in MCP, `ack`. Give each one. A dependency is a path from the bundle root. A value that is not a document is a usage error, and so is giving it to an operation that makes no check
 - A document without a record counts as not reviewed against every dependency that has `content_sha256`
@@ -512,7 +513,7 @@ Changes the dependency keys of an existing document ([ADR-072](../../.adaptrace/
 ```bash
 adaptrace link tasks/sender.md --add depends_on=/decisions/adr-0003-sms.md --by human:sato             # writes a review request
 adaptrace link tasks/sender.md --add depends_on=/decisions/adr-0003-sms.md --reviewed --by human:sato  # reviewed on the spot: verified
-adaptrace link tasks/sender.md --remove depends_on=/decisions/adr-0001-sendgrid.md --by human:sato     # only removed: verified
+adaptrace link tasks/sender.md --remove depends_on=/decisions/adr-0001-sendgrid.md --by human:sato     # only removed: modified only
 ```
 
 - `--add <key>=<dependency>` adds and `--remove <key>=<dependency>` removes; both can be given more than once. The keys are `depends_on`, `derived_from`, `satisfies`, `blocks` and `changes`. `supersedes` can be given with `--remove` only, to break a cycle, for example; it is added with `supersede` ([ADR-089](../../.adaptrace/decisions/adr-089-record-commands.md))
@@ -521,7 +522,7 @@ adaptrace link tasks/sender.md --remove depends_on=/decisions/adr-0001-sendgrid.
 - For each dependency added, an entry is added to `review_requested`: `by` is `adaptrace/link`, and `because` the dependency added. `content_sha256` is set to the hash of the content after the rewrite. `stale` lists the request until `review` removes its entry
   - Writing a request on a document with neither a record nor `content_sha256` is a usage error: the `content_sha256` after the rewrite would take the content never recorded as recorded. Record it with `stamp` first. `status: draft` documents are not refused
 - `--reviewed` is for when the user judges on the spot that the body still holds under the new dependencies. No request is written, and `verified` is added. Without `--add`, it is a usage error
-- When dependencies are only removed, no request is written, and `verified` is added: removing a dependency does not change the meaning
+- When dependencies are only removed, neither a request, `verified` nor `generated` is written; only `modified` and `content_sha256` are updated ([ADR-090](../../.adaptrace/decisions/adr-090-link-remove-edit.md)): removing alone is neither a review nor a change of meaning. As with `set`, a document with no record (`generated`, `content_sha256`) is refused: record it with `stamp` first. `dependency_sha256` loses the removed dependency's entry and keeps the others. The dependents do not become review targets. The "Checks before writing `verified`" are not made, and `--ack` is a usage error
 - Review requests about a dependency removed are removed in the same write: nothing is left to review against. A request about a dependency still named under another key stays
 - A dependency can be given as an ID (without `.md`). A document that no longer exists is matched by how the value is written
 - When `verified` is written, the "Checks before writing `verified`" are made
@@ -537,7 +538,7 @@ adaptrace link tasks/sender.md --remove depends_on=/decisions/adr-0001-sendgrid.
   - A key whose value is not a path or a list of paths
   - A frontmatter that cannot be rewritten safely (a comment would be lost, a quoted key, and so on)
 - By default it only shows the diff. `--write` writes it. When the change would bring `validate` errors to the bundle, it is not written. `--at` follows the same rules as `stamp`
-- `--format json`: returns `path`, `record`, `added`, `removed`, `dropped`, `written`, `diff`, `newIssues`, `errors` and `writeError`. `record` is the record written: `review_requested`, `verified` or `generated`. `dropped` holds the `because` of the requests removed with their dependency
+- `--format json`: returns `path`, `record`, `added`, `removed`, `dropped`, `written`, `diff`, `newIssues`, `errors` and `writeError`. `record` is the record written: `review_requested`, `verified`, `modified` (when it only removes dependencies) or `generated`. `dropped` holds the `because` of the requests removed with their dependency
 - The exit codes are the same as `stamp`'s
 
 ### Recording a review (`adaptrace review <document>`)

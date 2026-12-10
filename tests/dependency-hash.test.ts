@@ -206,13 +206,13 @@ test("a dependency removed loses its entry; one added is not reviewed by the lin
       ])
     ).code,
   ).toBe(0);
-  // r.md's entry goes. Removing alone records a review (verified); the
-  // request about s.md stays, and stale lists the task for it until it is
-  // settled.
-  expect(Object.keys((await seen(dir, "tasks/t.md")) ?? {})).toEqual([
-    "/requirements/s.md",
+  // r.md's entry goes. Removing alone is an edit (ADR-090): no review of
+  // s.md is recorded, and the request about it stays.
+  expect(Object.keys((await seen(dir, "tasks/t.md")) ?? {})).toEqual([]);
+  expect((await staleKinds(dir, "tasks/t.md")).sort()).toEqual([
+    "older-than-dependency",
+    "review-requested",
   ]);
-  expect(await staleKinds(dir, "tasks/t.md")).toEqual(["review-requested"]);
 });
 
 test("a new document is written against its dependencies as they are", async () => {
@@ -1377,4 +1377,196 @@ test("migrate --reviewed that moves a verified-based version carries only the en
   expect(r.err).toBe("");
   expect(r.code).toBe(0);
   expect(await staleOf()).toEqual({ w: ["older-than-dependency"], x: [] });
+});
+
+test("removing alone asks no --ack and hides no change of another dependency (ADR-090)", async () => {
+  const dir = await bundle();
+  await writeFile(
+    join(dir, "requirements/s.md"),
+    baselined(
+      doc("Requirement", "Signup", gen("2026-11-01T10:00:00+09:00")),
+      "requirements/s.md",
+    ),
+  );
+  const add = await cli(dir, [
+    "link",
+    "tasks/t.md",
+    "--add",
+    "depends_on=/requirements/s.md",
+    "--reviewed",
+    "--by",
+    "human:sato",
+    "--write",
+  ]);
+  expect(add.code).toBe(0);
+  // r.md changes its meaning after the task was reviewed against it.
+  const r = join(dir, "requirements/r.md");
+  await writeFile(r, `${await readFile(r, "utf8")}\nChanged.\n`);
+  expect(
+    (
+      await cli(dir, [
+        "stamp",
+        "requirements/r.md",
+        "--by",
+        "human:sato",
+        "--write",
+      ])
+    ).code,
+  ).toBe(0);
+  expect(await staleKinds(dir, "tasks/t.md")).toEqual([
+    "older-than-dependency",
+  ]);
+  // --ack is for a review: removing alone is none.
+  const acked = await cli(dir, [
+    "link",
+    "tasks/t.md",
+    "--remove",
+    "depends_on=/requirements/s.md",
+    "--ack",
+    "requirements/r.md",
+    "--by",
+    "human:sato",
+  ]);
+  expect(acked.code).toBe(2);
+  expect(acked.err).toContain("removing alone is no review");
+  const removed = await cli(dir, [
+    "link",
+    "tasks/t.md",
+    "--remove",
+    "depends_on=/requirements/s.md",
+    "--by",
+    "human:sato",
+    "--write",
+  ]);
+  expect(removed.code).toBe(0);
+  // The change of r.md is still to review.
+  expect(await staleKinds(dir, "tasks/t.md")).toEqual([
+    "older-than-dependency",
+  ]);
+});
+
+test("removing alone from a document with no record is refused, as set refuses it (ADR-090)", async () => {
+  const dir = await bundle();
+  await writeFile(
+    join(dir, "requirements/s.md"),
+    baselined(
+      doc("Requirement", "Signup", gen("2026-11-01T10:00:00+09:00")),
+      "requirements/s.md",
+    ),
+  );
+  await writeFile(
+    join(dir, "tasks/u.md"),
+    doc(
+      "Task",
+      "Unrecorded",
+      "depends_on:\n  - /requirements/r.md\n  - /requirements/s.md\n",
+    ),
+  );
+  const r = await cli(dir, [
+    "link",
+    "tasks/u.md",
+    "--remove",
+    "depends_on=/requirements/s.md",
+    "--by",
+    "human:sato",
+  ]);
+  expect(r.code).toBe(2);
+  expect(r.err).toContain("has no record of its content");
+});
+
+test("removing alone from a document whose generated was deleted by hand is refused, and takes no version (ADR-090)", async () => {
+  const dir = await bundle();
+  const t = join(dir, "tasks/t.md");
+  // content_sha256 stays; generated is no content, so no drift is told.
+  await writeFile(
+    t,
+    (await readFile(t, "utf8")).replace(/^generated: [^\n]*\n/m, ""),
+  );
+  const before = await readFile(t, "utf8");
+  const r = await cli(dir, [
+    "link",
+    "tasks/t.md",
+    "--remove",
+    "depends_on=/requirements/r.md",
+    "--by",
+    "human:sato",
+    "--write",
+  ]);
+  expect(r.code).toBe(2);
+  expect(r.err).toContain("has no record of its content");
+  expect(await readFile(t, "utf8")).toBe(before);
+});
+
+test("an edit or a request on a document whose generated was deleted by hand takes no dependency as reviewed (ADR-090)", async () => {
+  for (const args of [
+    ["link", "tasks/t.md", "--add", "depends_on=/requirements/s.md"],
+    // A key outside the content: no generated, so still no record.
+    ["set", "tasks/t.md", "--set", "state=done"],
+    // The first record: the entry it has stays.
+    ["set", "tasks/t.md", "--set", "title=Build the login"],
+  ]) {
+    const dir = await bundle();
+    await writeFile(
+      join(dir, "requirements/s.md"),
+      baselined(
+        doc("Requirement", "Signup", gen("2026-11-01T10:00:00+09:00")),
+        "requirements/s.md",
+      ),
+    );
+    // r.md changes its meaning after the task was written against it.
+    const r = join(dir, "requirements/r.md");
+    await writeFile(r, `${await readFile(r, "utf8")}\nChanged.\n`);
+    expect(
+      (
+        await cli(dir, [
+          "stamp",
+          "requirements/r.md",
+          "--by",
+          "human:sato",
+          "--write",
+        ])
+      ).code,
+    ).toBe(0);
+    const t = join(dir, "tasks/t.md");
+    const seenBefore = await seen(dir, "tasks/t.md");
+    await writeFile(
+      t,
+      (await readFile(t, "utf8")).replace(/^generated: [^\n]*\n/m, ""),
+    );
+    const w = await cli(dir, [...args, "--by", "human:sato", "--write"]);
+    expect(w.err).toBe("");
+    expect(w.code).toBe(0);
+    // r.md's entry is still the version the task was written against.
+    expect((await seen(dir, "tasks/t.md"))?.["/requirements/r.md"]).toBe(
+      seenBefore?.["/requirements/r.md"],
+    );
+  }
+});
+
+test("a write that gives a document its first record takes every dependency at its version now (ADR-090)", async () => {
+  const dir = await bundle();
+  // content_sha256 and no record, as supersede leaves a document it
+  // relinks: no dependency_sha256 either.
+  await writeFile(
+    join(dir, "tasks/u.md"),
+    baselined(
+      doc("Task", "Unrecorded", "depends_on: /requirements/r.md\n"),
+      "tasks/u.md",
+    ),
+  );
+  const w = await cli(dir, [
+    "set",
+    "tasks/u.md",
+    "--set",
+    "title=Recorded now",
+    "--by",
+    "human:sato",
+    "--write",
+  ]);
+  expect(w.err).toBe("");
+  expect(w.code).toBe(0);
+  expect(Object.keys((await seen(dir, "tasks/u.md")) ?? {})).toEqual([
+    "/requirements/r.md",
+  ]);
+  expect(await staleKinds(dir, "tasks/u.md")).toEqual([]);
 });

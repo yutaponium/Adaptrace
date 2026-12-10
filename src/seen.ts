@@ -156,7 +156,9 @@ export function dependencyChanged(
 // - review: every dependency is recorded as reviewed now (the check before
 //   a review, --ack, made sure each changed one was looked at);
 // - edit: none is, but for `also`; a document without a record before the
-//   write (`before`) gets them all, as its writer wrote it against them;
+//   write (`before`) gets those it has no entry for when the write gives
+//   it its first record (generated), as its writer wrote it against them;
+//   a write that leaves it with no record takes none (ADR-090);
 // either way, entries for documents it no longer depends on are dropped.
 export type SeenMode =
   | { kind: "review" }
@@ -170,17 +172,25 @@ export function nextSeen(
   bundle: Bundle,
   mode: SeenMode,
 ): Record<string, string> {
-  const all =
-    mode.kind === "review" ||
-    mode.before === null ||
-    !hasRecord({ frontmatter: mode.before });
+  const all = mode.kind === "review" || mode.before === null;
+  // The first record of a document written before: the dependencies it
+  // has no entry for are taken as it was written against them; an entry
+  // it has stays, as it tells what it was written against (ADR-090).
+  const first =
+    !all &&
+    mode.before !== null &&
+    !hasRecord({ frontmatter: mode.before }) &&
+    hasRecord({ frontmatter: fm });
   const also = new Set(mode.kind === "edit" ? (mode.also ?? []) : []);
   const old = seenOf(fm);
   const next: Record<string, string> = {};
   for (const t of propagatingTargets(bundle, fm, path)) {
     const key = seenKey(t);
     const now = versionOf(bundle.concepts.get(t)?.frontmatter);
-    const value = all || also.has(t) ? (now ?? old.get(key)) : old.get(key);
+    const value =
+      all || also.has(t)
+        ? (now ?? old.get(key))
+        : (old.get(key) ?? (first ? (now ?? undefined) : undefined));
     if (value !== undefined) next[key] = value;
   }
   return next;

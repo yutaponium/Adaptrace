@@ -11,8 +11,8 @@ import { type SeenMode, withSeen } from "./seen";
 
 export type RecordKind =
   // The person reviewed the document against its dependencies, with no
-  // change of meaning: review, link --reviewed, a link
-  // that only removes, migrate --reviewed, assess's verified proposal.
+  // change of meaning: review, link --reviewed, migrate --reviewed,
+  // assess's verified proposal.
   | "reviewed"
   // Reviewed, and the meaning changed: review --meaning-changed, migrate
   // --reviewed --meaning-changed or with a title, dependency or sources
@@ -24,7 +24,8 @@ export type RecordKind =
   // A review request written: link without --reviewed, the documents
   // supersede relinks. No change of meaning, no review.
   | "requested"
-  // Another edit: set, the sync import, propose_update.
+  // Another edit: set, the sync import, propose_update, a link that only
+  // removes (ADR-090).
   | "edited"
   // A new document: new, extract, meeting, sync's new tasks,
   // propose_document, supersede's new document.

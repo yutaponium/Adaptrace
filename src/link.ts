@@ -19,7 +19,7 @@ import { resolvePath } from "./links";
 import { proposeFiles } from "./propose";
 import { withRecord } from "./record-kind";
 import { DEPENDENCY_KEY_NAMES, DEPENDENCY_KEYS } from "./schema";
-import { propagatingTargets, UNSAFE_SEEN } from "./seen";
+import { hasRecord, propagatingTargets, UNSAFE_SEEN } from "./seen";
 import { hiddenError, planStamp, recordStamp } from "./stamp";
 import { type Stamp, withModified } from "./stamps";
 import { same } from "./supersede";
@@ -58,8 +58,9 @@ export interface LinkChange {
   // Review requests removed with their dependency, by their because.
   dropped: string[];
   // What was written for it: a review request for each new dependency, a
-  // review (verified), or, for a draft, generated.
-  record: "review_requested" | "verified" | "generated";
+  // review (verified), only modified for removing alone (ADR-090), or,
+  // for a draft, generated.
+  record: "review_requested" | "verified" | "modified" | "generated";
 }
 
 // The document an option names, from the bundle root: "/tasks/a.md",
@@ -118,8 +119,10 @@ export function errorsIn(
 // dependency gets a review request (by adaptrace/link), which stays until
 // its entry is removed (review); with `reviewed`, the person judged that
 // the body still holds, so verified is written instead. Removing alone
-// does not change the meaning, so it is recorded with verified. A draft
-// is still being written: the change is recorded with generated.
+// is an edit, with no review and no change of meaning (ADR-090): only
+// modified and content_sha256 are written, and the dependents keep their
+// version. A draft is still being written: the change is recorded with
+// generated.
 export function planLink(
   bundle: Bundle,
   path: string,
@@ -306,9 +309,11 @@ export function planLink(
   const draft = fm.status === "draft";
   const record: LinkChange["record"] = draft
     ? "generated"
-    : added.length > 0 && !options.reviewed
-      ? "review_requested"
-      : "verified";
+    : added.length === 0
+      ? "modified"
+      : options.reviewed
+        ? "verified"
+        : "review_requested";
   if (draft && options.reviewed) {
     return {
       error: `${path} is a draft (status: draft): its change is recorded with generated, and it is reviewed when approved; leave out --reviewed`,
@@ -316,7 +321,7 @@ export function planLink(
   }
   if (record !== "verified" && (options.ack ?? []).length > 0) {
     return {
-      error: `--ack is for a record of a review (verified); this change writes ${record === "generated" ? "generated (a draft)" : "review requests"}`,
+      error: `--ack is for a record of a review (verified); this change writes ${record === "generated" ? "generated (a draft)" : record === "modified" ? "only modified (removing alone is no review)" : "review requests"}`,
     };
   }
   if (!draft) {
@@ -326,10 +331,15 @@ export function planLink(
         error: `${path}: its content changed after Adaptrace last wrote or recorded it (stale-generated); record that first with adaptrace stamp`,
       };
     }
-    if (record === "review_requested") {
+    if (record !== "verified") {
       // content_sha256 takes the content after the change (ADR-086); the
       // one before needs it to tell nobody changed it before.
-      if (hashDrift(doc) === null) {
+      // Removing alone needs a record too: with none, the edit would take
+      // every dependency at its version now (ADR-088, ADR-090).
+      if (
+        hashDrift(doc) === null ||
+        (record === "modified" && !hasRecord(doc))
+      ) {
         // After the entry check, only a document never recorded.
         return {
           error: `${path} has no record of its content (generated, content_sha256); record it with adaptrace stamp first`,
@@ -363,13 +373,13 @@ export function planLink(
       error: `validate reports errors in ${path} with this change (a missing target or a cycle, for example); fix them first`,
     };
   }
-  if (record !== "review_requested") {
+  if (record === "verified" || record === "generated") {
     const plan = planStamp(bundle, [path], () => edited, stamp, {
       verified: record === "verified",
       given: options.given ?? false,
       check: false,
       errors: false,
-      // --reviewed, or removing alone: a review, checked above (ADR-088).
+      // --reviewed: a review, checked above (ADR-088).
       // A draft's generated is a change of meaning, with no check: only
       // the dependencies new to it are taken at their version now, as it
       // is written against them (not one it followed under another key).
@@ -418,13 +428,14 @@ export function planLink(
     };
   }
   // The content Adaptrace wrote, in content_sha256 (ADR-086). A review
-  // request (ADR-088): a dependency added is not recorded as reviewed, one
-  // removed loses its entry, and dependents keep their version.
+  // request, or removing alone (ADR-088, ADR-090): a dependency added is
+  // not recorded as reviewed, one removed loses its entry, and dependents
+  // keep their version.
   const recorded = withRecord(
     withModified(text, timed),
     path,
     bundle,
-    "requested",
+    record === "modified" ? "edited" : "requested",
     parsed.frontmatter,
   );
   if ("error" in recorded) {
