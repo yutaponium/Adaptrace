@@ -19,7 +19,7 @@ import { resolvePath } from "./links";
 import { proposeFiles } from "./propose";
 import { withRecord } from "./record-kind";
 import { DEPENDENCY_KEY_NAMES, DEPENDENCY_KEYS } from "./schema";
-import { propagatingTargets, UNSAFE_SEEN } from "./seen";
+import { hasRecord, propagatingTargets, UNSAFE_SEEN } from "./seen";
 import { hiddenError, planStamp, recordStamp } from "./stamp";
 import { type Stamp, withModified } from "./stamps";
 import { same } from "./supersede";
@@ -334,7 +334,12 @@ export function planLink(
     if (record !== "verified") {
       // content_sha256 takes the content after the change (ADR-086); the
       // one before needs it to tell nobody changed it before.
-      if (hashDrift(doc) === null) {
+      // Removing alone needs a record too: with none, the edit would take
+      // every dependency at its version now (ADR-088, ADR-090).
+      if (
+        hashDrift(doc) === null ||
+        (record === "modified" && !hasRecord(doc))
+      ) {
         // After the entry check, only a document never recorded.
         return {
           error: `${path} has no record of its content (generated, content_sha256); record it with adaptrace stamp first`,

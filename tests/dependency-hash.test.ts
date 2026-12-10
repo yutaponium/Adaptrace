@@ -1473,3 +1473,26 @@ test("removing alone from a document with no record is refused, as set refuses i
   expect(r.code).toBe(2);
   expect(r.err).toContain("has no record of its content");
 });
+
+test("removing alone from a document whose generated was deleted by hand is refused, and takes no version (ADR-090)", async () => {
+  const dir = await bundle();
+  const t = join(dir, "tasks/t.md");
+  // content_sha256 stays; generated is no content, so no drift is told.
+  await writeFile(
+    t,
+    (await readFile(t, "utf8")).replace(/^generated: [^\n]*\n/m, ""),
+  );
+  const before = await readFile(t, "utf8");
+  const r = await cli(dir, [
+    "link",
+    "tasks/t.md",
+    "--remove",
+    "depends_on=/requirements/r.md",
+    "--by",
+    "human:sato",
+    "--write",
+  ]);
+  expect(r.code).toBe(2);
+  expect(r.err).toContain("has no record of its content");
+  expect(await readFile(t, "utf8")).toBe(before);
+});
