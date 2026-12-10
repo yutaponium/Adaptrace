@@ -71,7 +71,9 @@ export function seenModeOf(
 ): SeenMode {
   return RECORD_RULES[kind].dependencies === "all"
     ? { kind: "review" }
-    : { kind: "edit", before, also };
+    : // Only a change of meaning is written against the dependencies as
+      // they are: an edit or a request is no claim about them (ADR-090).
+      { kind: "edit", before, also, fresh: kind === "changed" };
 }
 
 // The document with dependency_sha256 written as the write records it,

@@ -156,11 +156,18 @@ export function dependencyChanged(
 // - review: every dependency is recorded as reviewed now (the check before
 //   a review, --ack, made sure each changed one was looked at);
 // - edit: none is, but for `also`; a document without a record before the
-//   write (`before`) gets them all, as its writer wrote it against them;
+//   write (`before`) gets them all when the write records its content as
+//   written now (`fresh`: a change of meaning), as its writer wrote it
+//   against them; an edit or a review request takes none (ADR-090);
 // either way, entries for documents it no longer depends on are dropped.
 export type SeenMode =
   | { kind: "review" }
-  | { kind: "edit"; before: Frontmatter | null; also?: string[] };
+  | {
+      kind: "edit";
+      before: Frontmatter | null;
+      also?: string[];
+      fresh?: boolean;
+    };
 
 // dependency_sha256 as a write with `mode` leaves the frontmatter `fm` of
 // the document at `path`: one entry per dependency with a version.
@@ -173,7 +180,7 @@ export function nextSeen(
   const all =
     mode.kind === "review" ||
     mode.before === null ||
-    !hasRecord({ frontmatter: mode.before });
+    (mode.fresh === true && !hasRecord({ frontmatter: mode.before }));
   const also = new Set(mode.kind === "edit" ? (mode.also ?? []) : []);
   const old = seenOf(fm);
   const next: Record<string, string> = {};

@@ -1496,3 +1496,46 @@ test("removing alone from a document whose generated was deleted by hand is refu
   expect(r.err).toContain("has no record of its content");
   expect(await readFile(t, "utf8")).toBe(before);
 });
+
+test("an edit or a request on a document whose generated was deleted by hand takes no dependency as reviewed (ADR-090)", async () => {
+  for (const args of [
+    ["link", "tasks/t.md", "--add", "depends_on=/requirements/s.md"],
+    ["set", "tasks/t.md", "--set", "title=Build the login"],
+  ]) {
+    const dir = await bundle();
+    await writeFile(
+      join(dir, "requirements/s.md"),
+      baselined(
+        doc("Requirement", "Signup", gen("2026-11-01T10:00:00+09:00")),
+        "requirements/s.md",
+      ),
+    );
+    // r.md changes its meaning after the task was written against it.
+    const r = join(dir, "requirements/r.md");
+    await writeFile(r, `${await readFile(r, "utf8")}\nChanged.\n`);
+    expect(
+      (
+        await cli(dir, [
+          "stamp",
+          "requirements/r.md",
+          "--by",
+          "human:sato",
+          "--write",
+        ])
+      ).code,
+    ).toBe(0);
+    const t = join(dir, "tasks/t.md");
+    const seenBefore = await seen(dir, "tasks/t.md");
+    await writeFile(
+      t,
+      (await readFile(t, "utf8")).replace(/^generated: [^\n]*\n/m, ""),
+    );
+    const w = await cli(dir, [...args, "--by", "human:sato", "--write"]);
+    expect(w.err).toBe("");
+    expect(w.code).toBe(0);
+    // r.md's entry is still the version the task was written against.
+    expect((await seen(dir, "tasks/t.md"))?.["/requirements/r.md"]).toBe(
+      seenBefore?.["/requirements/r.md"],
+    );
+  }
+});
