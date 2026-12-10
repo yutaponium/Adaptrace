@@ -759,3 +759,114 @@ test("an edit after a review without a change of meaning gives dependents the ne
 
 const meaning = async (dir: string, path: string) =>
   (await loadBundle(dir)).concepts.get(path)?.frontmatter.meaning_sha256;
+
+test("stamp of a change of meaning after stamp --verified gives dependents the new version", async () => {
+  const dir = await bundle();
+  const r = await readFile(join(dir, "requirements/r.md"), "utf8");
+  await writeFile(join(dir, "requirements/r.md"), `${r}\nMore.\n`);
+  const stamp = (...extra: string[]) =>
+    cli(dir, [
+      "stamp",
+      "requirements/r.md",
+      ...extra,
+      "--by",
+      "human:sato",
+      "--write",
+    ]);
+  expect((await stamp("--verified")).code).toBe(0);
+  expect(await meaning(dir, "requirements/r.md")).toMatch(/^v1:/);
+  expect(await staleKinds(dir, "tasks/t.md")).toEqual([]);
+  const second = await stamp();
+  expect(second.err).toBe("");
+  expect(second.code).toBe(0);
+  expect(await meaning(dir, "requirements/r.md")).toBeUndefined();
+  expect(await staleKinds(dir, "tasks/t.md")).toEqual([
+    "older-than-dependency",
+  ]);
+});
+
+test("impact in a cycle does not depend on the order of the dependencies", async () => {
+  const results: Record<string, boolean>[] = [];
+  for (const order of [
+    ["/tasks/a.md", "/requirements/r.md"],
+    ["/requirements/r.md", "/tasks/a.md"],
+  ]) {
+    const dir = await bundle();
+    await put(
+      dir,
+      "tasks/b.md",
+      doc(
+        "Task",
+        "B",
+        `depends_on: /requirements/r.md\n${gen("2026-11-03T10:00:00+09:00")}`,
+      ),
+    );
+    await put(
+      dir,
+      "tasks/a.md",
+      doc(
+        "Task",
+        "A",
+        `depends_on: /tasks/b.md\n${gen("2026-11-03T10:00:00+09:00")}`,
+      ),
+    );
+    expect((await review(dir, "tasks/b.md", "requirements/r.md")).code).toBe(0);
+    expect((await review(dir, "tasks/a.md", "tasks/b.md")).code).toBe(0);
+    // A merge closes the cycle: b depends on a too, reviewed against it.
+    const a = versionOf(
+      (await loadBundle(dir)).concepts.get("tasks/a.md")?.frontmatter,
+    );
+    const path = join(dir, "tasks/b.md");
+    await writeFile(
+      path,
+      (await readFile(path, "utf8"))
+        .replace(
+          "depends_on: /requirements/r.md\n",
+          `depends_on:\n${order.map((o) => `  - ${o}\n`).join("")}`,
+        )
+        .replace(`${SEEN_KEY}:\n`, `${SEEN_KEY}:\n  /tasks/a.md: ${a}\n`),
+    );
+    expect((await retitle(dir, "requirements/r.md", "Login v2")).code).toBe(0);
+    const n = await needsOf(dir, "requirements/r.md");
+    results.push({ a: n["tasks/a.md"] ?? false, b: n["tasks/b.md"] ?? false });
+  }
+  expect(results).toEqual([
+    { a: true, b: true },
+    { a: true, b: true },
+  ]);
+});
+
+test("a review request written by link or supersede keeps the version the dependents compare with", async () => {
+  const dir = await bundle();
+  // u depends on t, and is reviewed against it.
+  await put(
+    dir,
+    "tasks/u.md",
+    doc(
+      "Task",
+      "Test login",
+      `depends_on: /tasks/t.md\n${gen("2026-11-03T10:00:00+09:00")}`,
+    ),
+  );
+  expect((await review(dir, "tasks/u.md", "tasks/t.md")).code).toBe(0);
+  await put(
+    dir,
+    "requirements/s.md",
+    doc("Requirement", "Signup", gen("2026-11-01T10:00:00+09:00")),
+  );
+  expect(
+    (
+      await cli(dir, [
+        "link",
+        "tasks/t.md",
+        "--add",
+        "depends_on=/requirements/s.md",
+        "--by",
+        "human:sato",
+        "--write",
+      ])
+    ).code,
+  ).toBe(0);
+  expect(await meaning(dir, "tasks/t.md")).toMatch(/^v1:/);
+  expect(await staleKinds(dir, "tasks/u.md")).toEqual([]);
+});

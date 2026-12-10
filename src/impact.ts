@@ -278,30 +278,39 @@ export function impact(
     frontier = next.sort();
   }
   // Whether a document still has to be reviewed for this change: one of
-  // its dependencies toward the target (those reached) changed since it was reviewed
-  // against it (or cannot be compared), or that dependency has to be
-  // reviewed first. Computed from the dependencies up, whatever the order
-  // documents are reached in; in a cycle, one being computed counts as not.
+  // its dependencies toward the target (those reached) changed since it
+  // was reviewed against it (or cannot be compared), or that dependency
+  // has to be reviewed first. A deprecated document passes no change on
+  // and is not compared with, as in stale and progress (ADR-088): nobody
+  // reviews it; the target too, when it is deprecated. Taken to a fixed
+  // point, so neither the order documents are reached in nor a cycle
+  // changes it: a document only turns to needing review.
+  const toward = (path: string) =>
+    (outgoing.get(path) ?? []).filter(
+      (d) => seen.has(d) && !isDeprecated(bundle, d),
+    );
   const pending = new Map<string, boolean>([[target, false]]);
-  const computing = new Set<string>();
-  const needs = (path: string): boolean => {
-    const known = pending.get(path);
-    if (known !== undefined) return known;
-    if (computing.has(path)) return false;
-    computing.add(path);
-    const result =
+  for (const { edge } of reached) {
+    const path = edge.from;
+    pending.set(
+      path,
       updated.get(path) === undefined ||
-      hasRequestsAbout(bundle, path, about) ||
-      (outgoing.get(path) ?? [])
-        // A deprecated document passes no change on and is not compared
-        // with, as in stale and progress (ADR-088): nobody reviews it.
-        // The target too, when it is deprecated.
-        .filter((d) => seen.has(d) && !isDeprecated(bundle, d))
-        .some((d) => dependencyChanged(bundle, path, d) !== false || needs(d));
-    computing.delete(path);
-    pending.set(path, result);
-    return result;
-  };
+        hasRequestsAbout(bundle, path, about) ||
+        toward(path).some((d) => dependencyChanged(bundle, path, d) !== false),
+    );
+  }
+  for (let moved = true; moved; ) {
+    moved = false;
+    for (const { edge } of reached) {
+      const path = edge.from;
+      if (pending.get(path) === true) continue;
+      if (toward(path).some((d) => pending.get(d) === true)) {
+        pending.set(path, true);
+        moved = true;
+      }
+    }
+  }
+  const needs = (path: string) => pending.get(path) === true;
   for (const { edge, depth } of reached) {
     if (isDeprecated(bundle, edge.from)) continue;
     affected.push({

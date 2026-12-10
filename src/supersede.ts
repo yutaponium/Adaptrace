@@ -624,7 +624,11 @@ export function planSupersede(
     // dependency_sha256, so stale lists it until reviewed, and the old
     // one's entry goes.
     const baselined =
-      requestedText === null ? null : withBaseline(requestedText, doc.path);
+      requestedText === null
+        ? null
+        : // Relinked with a review request: no change of meaning, so its
+          // dependents keep the version they compare with.
+          withBaseline(requestedText, doc.path, "keep");
     const text =
       baselined === null
         ? null

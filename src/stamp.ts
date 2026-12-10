@@ -303,7 +303,7 @@ export function planStamp(
     const baselined = withBaseline(
       withModified(text, docStamp),
       path,
-      options.verified ? "review" : "edit",
+      options.verified ? "keep" : "changed",
     );
     if (baselined === null) return { error: `${path}: ${UNSAFE_BASELINE}` };
     changes.push({

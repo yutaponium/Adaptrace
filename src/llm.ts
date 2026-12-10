@@ -404,7 +404,7 @@ export async function assess(
         : withBaseline(
             withModified(recorded, stamp),
             item.path,
-            moves ? "edit" : "review",
+            moves ? "changed" : "keep",
           );
     // The dependencies reviewed, in dependency_sha256 (ADR-088): all for a
     // verified (none other is hidden, as checked above); for an update,

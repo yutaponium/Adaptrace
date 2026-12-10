@@ -398,7 +398,9 @@ export function planLink(
     };
   }
   // The content Adaptrace wrote, in content_sha256 (ADR-086).
-  const baselined = withBaseline(withModified(text, timed), path);
+  // A review request: no change of meaning, so dependents keep the
+  // version they compare with (ADR-088).
+  const baselined = withBaseline(withModified(text, timed), path, "keep");
   if (baselined === null) return { error: `${path}: ${UNSAFE_BASELINE}` };
   // Not a review (ADR-088): a dependency added is not recorded as
   // reviewed, and one removed loses its entry.

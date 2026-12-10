@@ -319,8 +319,8 @@ dependency_sha256:
 
 - キーは、依存先のバンドル絶対パスです。対象は、`stale` がたどるキー（`depends_on`、`derived_from`、`satisfies`）の依存先です。`status: deprecated` の依存先も、その文書の版を記録します。ただし、`stale`、`impact`、`progress` は、廃止した依存先とも、その先の依存先とも、`dependency_sha256` で比べません。`impact` の対象が廃止した文書のときも同じです。このとき `impact` と `assess` は、そのことを警告し、`health` を案内します（MCPでは `warning`）。廃止した文書は見直さないので、変更を伝えません。廃止した文書への依存は、`health` が示します。`progress` は、廃止した依存先の先の依存先の見直しを待ちます。その先が変更要求なら、変更要求の `received_at` と比べます
 - 値は、依存先の版です。依存先に `meaning_sha256` があれば、その値です。なければ、依存先の `content_sha256` から作ります。`frontmatter` の値と `body` の値をLFでつないだ文字列の、UTF-8でのSHA-256を、`v1:` に続けて小文字の16進数で書きます
-- `meaning_sha256` は、意味を変えない見直しで、依存元に変更を伝えないためのキーです。`verified` を書く記録で `content_sha256` が変わると、前の版を `meaning_sha256` に残します。すでにあれば、そのまま残します。誤字の修正を `review` で記録しても、依存元は古くなりません
-- 内容を変える編集の記録（`generated` を書く記録、`set`、`review --meaning-changed` など）は、`meaning_sha256` を削除します。依存元は、新しい版と比べます。内容が変わらない書き込みは、`meaning_sha256` を変えません
+- `meaning_sha256` は、意味を変えない書き込みで、依存元に変更を伝えないためのキーです。次の書き込みで `content_sha256` が変わると、前の版を `meaning_sha256` に残します。すでにあれば、そのまま残します。`verified` を書く記録、依頼を書く `link`、`supersede` が付け替える依存元です。誤字の修正を `review` で記録しても、依存元は古くなりません。v2では、これらの書き込みは `generated` を動かさず、依存元は古くなりませんでした
+- 意味の変更の記録は、内容が前の記録と同じでも、`meaning_sha256` を削除します。`generated` を書く `stamp`、`review --meaning-changed`、下書きの `link`、`assess` の `generated` の更新案です。依存元は、内容の版と比べます。ほかの編集（`set`、`sync` の取り込みなど）は、内容が変わったときに削除します。内容が変わらない書き込みは、それ以外で `meaning_sha256` を変えません
 - 記録（`generated`、`timestamp`、`verified`）のある文書で、依存先に `content_sha256` があれば比べます。項目の値が依存先の今の版と違うか、項目がなければ、最後の見直しの後に依存先が変わったとみなします
 - 記録のない文書と、`content_sha256` のない依存先は比べません
 - 書くコマンドは、記録の種類で値を決めます
