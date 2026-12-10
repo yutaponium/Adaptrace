@@ -12,7 +12,13 @@ import {
   newestEntries,
   wellFormedRecord,
 } from "./drift";
-import { BASELINE_KEY, baselineHash, recordHash } from "./hash";
+import {
+  BASELINE_KEY,
+  baselineHash,
+  conceptHash,
+  recordHash,
+  sameHash,
+} from "./hash";
 import { reviewRequests } from "./history";
 import { withErrors } from "./stamp";
 
@@ -144,6 +150,16 @@ function recordIssue(concept: Concept): FormIssue | null {
         path,
         reason: "the sha256 in its newest record is not valid",
         remedy: { kind: "reviewed" },
+      };
+    }
+    // One that matches the content now: migrate on the whole bundle adds
+    // content_sha256 from it, with no one's word or review (ADR-086).
+    const now = conceptHash(concept);
+    if (legacy.some((r) => r.kind === "hash" && sameHash(r.hash, now))) {
+      return {
+        path,
+        reason: `it has no ${BASELINE_KEY}, which the sha256 in its newest record gives`,
+        remedy: { kind: "migrate", whole: true },
       };
     }
   }

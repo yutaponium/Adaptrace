@@ -344,3 +344,53 @@ test("the first migration outside git keeps the note on a missing content date w
   expect(out.out).toContain("+content_sha256:");
   expect(out.out).toContain("no date of its content (generated)");
 });
+
+test("a document never recorded, with content_sha256 from a request, is checked: a hand edit is stale, and link refuses it", async () => {
+  const dir = await bundle({
+    "a.md": hashed(doc("A"), "a.md"),
+    "c.md": hashed(doc("C"), "c.md"),
+    "b.md": hashed(doc("B"), "b.md"),
+    "d.md": "---\ntype: Task\ntitle: D\ndepends_on: [/a.md]\n---\n\n# D\n",
+  });
+  const sup = await cli([
+    "supersede",
+    "a.md",
+    "c.md",
+    "--by",
+    "human:ito",
+    "--bundle",
+    dir,
+    "--write",
+  ]);
+  expect(sup.code).toBe(0);
+  const path = join(dir, "d.md");
+  const written = await readFile(path, "utf8");
+  expect(written).toContain("content_sha256:");
+  expect(await stale(dir)).toBe(false);
+  await writeFile(path, `${written}\nEdited by hand.\n`);
+  expect(await stale(dir)).toBe(true);
+  const before = await readFile(path, "utf8");
+  const link = await cli([
+    "link",
+    "d.md",
+    "--add",
+    "depends_on=/b.md",
+    "--by",
+    "human:ito",
+    "--bundle",
+    dir,
+    "--write",
+  ]);
+  expect(link.code).not.toBe(0);
+  expect(await readFile(path, "utf8")).toBe(before);
+});
+
+test("a document whose newest legacy hash matches is told to migrate the whole bundle, which adds content_sha256", async () => {
+  const dir = await bundle({ "a.md": legacy(doc("A"), "a.md") });
+  const out = await cli(["validate", dir]);
+  expect(out.out).toContain("run adaptrace migrate on the whole bundle");
+  await cli(["migrate", dir, "--write"]);
+  expect(await readFile(join(dir, "a.md"), "utf8")).toContain(
+    "\ncontent_sha256: {",
+  );
+});

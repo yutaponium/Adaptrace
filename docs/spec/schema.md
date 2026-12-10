@@ -392,7 +392,7 @@ content_sha256: { frontmatter: "v1:3a7f...", body: "v1:9c1e..." }
   - `supersede` では、新しい文書、古い文書、付け替えるすべての文書（`status: deprecated` を除く）です
   - `new`、`extract --write`、`meeting --write`、MCPの `propose_document` では、書き込む予定の内容を調べます。`--set` で渡した記録も含みます。`extract --write` と `meeting --write` では、LLMが作った下書きの記録が規則に合わないとき、ほかの書き込みの失敗と同じく終了コード1にします。利用者の入力の誤りではないためです
   - `sync --write` は、バンドルの `adaptrace.yml` を調べた後、規則に合わないタスクだけを同期から外し、理由を示します。ほかのタスクは同期します
-  - `assess` は断りません。規則に合わない文書には更新案を作らず、各依存元の `withheld` に理由を示します
+  - `assess` は断りません。規則に合わない文書と、記録のない変更がある文書（`stale-generated`）には更新案を作らず、各依存元の `withheld` に理由を示します
 - 断るときは、文書ごとに `<パス>: <理由>: <案内>` を示します。案内は、理由ごとに決めた対処の種類から作ります（[ADR-084](../../.adaptrace/decisions/adr-084-remedies.md)）。`validate`、`migrate`、`sync`、`assess` も、同じ案内を示します。MCPのツールは、`migrate` の案内をCLIのコマンドのまま示します
   - `content_sha256` がなく、記録が規則に合い、見直しの依頼がなく、項目の `sha256` が今の内容と違うと示していない：次の文を示します
 
@@ -403,6 +403,7 @@ if you checked that its content is as its record records, add the hash with adap
   - そのほかの記録と依頼の問題：見直してから `migrate <文書> --reviewed --by <actor>` で記録するよう示します。見直しの依頼があり `content_sha256` がない文書、項目の `sha256` が今の内容と違うか読めない文書、旧形式の `timestamp`、`by` か `at` のない記録、読めない依頼、リストでない `review_requested`、正しくない `content_sha256` です。`migrate --reviewed` が記録を作り直します
   - 移行前のバンドルでは、どの問題にもバンドル全体の `migrate` を示します（ADR-085）。gitの日時とハッシュを、人の記録より先に取るためです。後のバージョンが書いた方式のハッシュだけは、Adaptraceの更新を示します
   - `validate` のエラー、読めないフロントマター、作る文書に渡した記録：手で修正するよう示します
+  - `content_sha256` がなく、最も新しい項目の `sha256` が今の内容と一致する文書：バンドル全体の `migrate` を示します。`migrate` が、その `sha256` から `content_sha256` を追加します
   - 後のバージョンが書いた方式の `content_sha256`：Adaptraceの更新を示します。`content_sha256` がなく、最も新しい項目の `sha256` が後のバージョンの方式の文書も同じです
 
 - v2.xまでは、ハッシュのない記録や依頼、古い `timestamp` について、各コマンドが個別に判定し、案内していました。v3.0.0で、この検査に置き換えました

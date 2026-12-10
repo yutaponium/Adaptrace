@@ -310,8 +310,8 @@ function planReviewed(
 // document, so its records are made anew from that review, whatever form
 // the old ones had. Every review request goes (one not in a list, or one
 // stale cannot read, too), the legacy timestamp goes, a generated without
-// by or a readable at (or with a sha256 that is not valid) goes, and so do
-// such entries of verified. The content is then recorded with the hash:
+// by or a readable at goes, and so do such entries of verified. A legacy
+// sha256 in an entry stays, as migrate never removes it (ADR-086). The content is then recorded with the hash:
 // with generated when the meaning changed (`changed`) or no generated is
 // left, with verified otherwise. Unlike review, no change made without a
 // record is looked for: the person's review covers it (ADR-082). The

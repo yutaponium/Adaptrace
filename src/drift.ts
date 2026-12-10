@@ -182,8 +182,8 @@ export function driftIssues(
   // Before the bundle is migrated, or with an adaptrace.yml this version
   // does not take, review and stamp refuse it: that comes first.
   for (const concept of only ?? bundle.concepts.values()) {
-    // A document without any record is reported as missing-generated.
-    if (!hasRecord(concept)) continue;
+    // With or without a record: content_sha256 alone tells a change, as
+    // one Adaptrace wrote with a review request and no record has it too.
     const sides = hashDrift(concept);
     if (sides === null) continue;
     if (sides.length === 0) continue;

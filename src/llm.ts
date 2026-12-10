@@ -8,6 +8,7 @@ import { z } from "zod";
 import type { AssessContext, AssessItem } from "./assess";
 import type { Bundle } from "./bundle";
 import { adviceOf, configIssue, formIssueOf } from "./conformance";
+import { staleGenerated } from "./drift";
 import { addVerified, editFrontmatter, parseDocument } from "./frontmatter";
 import { UNSAFE_BASELINE, withBaseline } from "./hash";
 import { type Proposal, proposal } from "./propose";
@@ -356,6 +357,20 @@ export async function assess(
         judgment,
         ...(unchanged ? { unchanged } : {}),
         withheld: `no record proposed: ${item.path}: ${issue.reason}; ${adviceOf(issue)}`,
+        proposal: null,
+      };
+    }
+    // A change made without a record would be taken as recorded by the
+    // content_sha256 written with this record (ADR-086): told first.
+    const concept = reviewed ? bundle.concepts.get(item.path) : undefined;
+    const drift =
+      concept === undefined ? undefined : staleGenerated(bundle, concept);
+    if (drift !== undefined) {
+      return {
+        ...base,
+        judgment,
+        ...(unchanged ? { unchanged } : {}),
+        withheld: `no record proposed: ${item.path}: ${drift.message}`,
         proposal: null,
       };
     }

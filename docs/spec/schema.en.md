@@ -387,7 +387,7 @@ Every command that writes first runs the entry check ([ADR-082](../../.adaptrace
   - `supersede` checks the new document, the old one, and every document it relinks (not `status: deprecated`)
   - `new`, `extract --write`, `meeting --write` and the MCP `propose_document` check the content to be written, records given with `--set` included. In `extract --write` and `meeting --write`, a record in a draft the LLM made that does not follow the rules ends with exit code 1, as other failures to write do: it is no error in the user's input
   - `sync --write` checks the bundle's `adaptrace.yml`, then leaves out only the tasks that do not follow the rules, with the reason. It syncs the others
-  - `assess` does not refuse. It proposes no update for a document that does not follow the rules, and gives the reason in that dependent's `withheld`
+  - `assess` does not refuse. It proposes no update for a document that does not follow the rules or changed without a record (`stale-generated`), and gives the reason in that dependent's `withheld`
 - A refusal names each document as `<path>: <reason>: <advice>`. The advice is told from the remedy set for each reason ([ADR-084](../../.adaptrace/decisions/adr-084-remedies.md)). `validate`, `migrate`, `sync` and `assess` give the same advice. The MCP tools give the `migrate` advice as the CLI command
   - No `content_sha256`, the records follow the rules, no review request, and the `sha256` of the entries does not show the content now differs:
 
@@ -398,6 +398,7 @@ if you checked that its content is as its record records, add the hash with adap
   - Any other problem of the records and requests: review the document, then record it with `migrate <document> --reviewed --by <actor>`. That is a document with a review request and without `content_sha256`, a document whose entry `sha256` differs from the content now or cannot be read, the legacy `timestamp`, a record without `by` or `at`, a request that cannot be read, a `review_requested` that is not a list, or a `content_sha256` that is not valid. `migrate --reviewed` makes the records anew
   - In a bundle not migrated yet, migrate on the whole bundle for any issue (ADR-085), so the dates and hashes from git come before a person's records. Only a hash of a method a later version wrote is told to update Adaptrace
   - `validate` errors, a frontmatter that cannot be read, and the records given for a document to create: it says to fix them by hand
+  - A document without `content_sha256` whose newest entry has a `sha256` that matches the content now: migrate on the whole bundle, which adds `content_sha256` from that `sha256`
   - A `content_sha256` of a method a later version wrote: update Adaptrace. So is a document without `content_sha256` whose newest entry has a `sha256` of a later version's method
 
 - Up to v2.x, each command judged and advised on its own about records and requests without a hash and the old `timestamp`. v3.0.0 replaced that with this check

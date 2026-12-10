@@ -179,7 +179,7 @@ test("supersede refuses a document never recorded whose content changed after it
       ]),
     ).toBe(2);
     expect(err()).toContain(
-      "tasks/sender.md: its content changed after Adaptrace last wrote it (content_sha256) with no record",
+      "tasks/sender.md: the content (body) changed after Adaptrace last wrote or recorded it (content_sha256)",
     );
   } finally {
     await rm(dir, { recursive: true, force: true });

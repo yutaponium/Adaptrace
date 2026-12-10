@@ -334,3 +334,15 @@ test("a dependent that does not follow the rules gets no proposal, with the reas
   expect(acceptance?.withheld).toContain("it has no content_sha256");
   expect(acceptance?.withheld).toContain("adaptrace migrate");
 });
+
+test("a dependent changed without a record gets no proposal: its content_sha256 would take the change as recorded (ADR-086)", async () => {
+  const path = join(root, "acceptance/mfa.md");
+  await writeFile(path, `${await readFile(path, "utf8")}\nEdited by hand.\n`);
+  const { bundle, ctx } = await context();
+  const results = await run(bundle, ctx, FAKE);
+  const acceptance = results.find((r) => r.path === "acceptance/mfa.md");
+  expect(acceptance?.proposal).toBeNull();
+  expect(acceptance?.withheld).toContain(
+    "changed after Adaptrace last wrote or recorded it",
+  );
+});

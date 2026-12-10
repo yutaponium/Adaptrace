@@ -9,9 +9,9 @@ depends_on:
   - /decisions/adr-082-entry-check.md
   - /decisions/adr-085-git-first-migration.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-09T17:30:13Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-09T23:56:50Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T23:56:50Z }
-content_sha256: { frontmatter: "v1:f7984b54181cbc050ba203408131529cc679e160367f98dcf2261a13b34c76b7", body: "v1:dbe8e6d58a0a41093a7037d58efec038e755a5e13c564ea0a3480a8ece649b06" }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-10T00:10:02Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T00:10:02Z }
+content_sha256: { frontmatter: "v1:f7984b54181cbc050ba203408131529cc679e160367f98dcf2261a13b34c76b7", body: "v1:9d056121dbeb184f5029562a026a79dfa9e184dfea2246e7459b4632d0c018ae" }
 ---
 
 # 記録のない変更を、Adaptraceが最後に書いた内容のハッシュ1つで判定する
@@ -48,7 +48,7 @@ content_sha256: { frontmatter: "v1:3a7f...", body: "v1:9c1e..." }
 ### 書き込むコマンド
 
 - 書き込む前の内容が `content_sha256` と同じなら、書いた後の内容のハッシュを `content_sha256` に書く
-- 違えば（記録のない変更があれば）、その変更を記録するコマンドだけが書ける。`stamp`（`generated`、`--verified`）、`review`、`settle --changed`、`migrate --reviewed` である。ほかのコマンド（`set`、`link`、`supersede`、`sync`、`assess`）は、今と同じく断る
+- 違えば（記録のない変更があれば）、その変更を記録するコマンドだけが書ける。`stamp`（`generated`、`--verified`）、`review`、`settle --changed`、`migrate --reviewed` である。ほかのコマンド（`set`、`link`、`supersede`、`assess`）は断る。`sync` の取り込みは、この決定では扱わない（下の「結果」）
 - 内容を変えない書き込み（`state` の `set` など）は、`content_sha256` を変えない
 
 ### 記録と依頼の項目
@@ -91,5 +91,6 @@ content_sha256: { frontmatter: "v1:3a7f...", body: "v1:9c1e..." }
 - 記録を手で書いた場合、`content_sha256` は変わらないので、`stale-generated` は残る（今と同じ）
 - 内容を手で以前の記録の時点に戻した場合も、`stale-generated` になる。以前は、古い項目の `sha256` と一致して見逃すことがあった
 - このバンドルも移行し、ADRを含むすべての文書に `content_sha256` を追加して、`modified` を更新した。どちらも記録のキーで、ADRの本文と判断は変えていない。ADRを後から書き換えない決まりの例外として扱う。ADR-029の `verified`、ADR-068の日時のキーと同じである
+- `sync` の取り込みは、記録のない変更があるタスクにも書き込み、`content_sha256` を更新する。`--resolve backlog` で手の変更を上書きする使い方があるため、一律には断らない。扱いは別に決める
 - 見直しの依頼（`review_requested`）を手で削除しても、検出しない。依頼は内容ではなく、`supersede` などの書き換えは `content_sha256` に記録済みのためである。ADR-067の「依頼を記録なしで削除すると検出する」動作は、この決定でなくなる
 - skillの説明のうち、項目の `sha256` に触れている箇所を修正する
