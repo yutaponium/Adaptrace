@@ -327,11 +327,12 @@ dependency_sha256:
 
   | 種類 | コマンド | `dependency_sha256` | `generated`（依存元が比べる版） |
   |---|---|---|---|
-  | 見直し | `review`（`--keep-requests` も含む）、`link --reviewed`、依存関係を外すだけの `link`、`migrate --reviewed`、`assess` の `verified` の更新案 | すべての依存先の今の版 | 書かない |
+  | 見直し | `review`（`--keep-requests` も含む）、`link --reviewed`、`migrate --reviewed`、`assess` の `verified` の更新案 | すべての依存先の今の版 | 書かない |
   | 意味の変わった見直し | `review --meaning-changed`、`migrate --reviewed --meaning-changed`。タイトル、依存関係、`sources` を手で変えた文書の `migrate --reviewed` | すべての依存先の今の版 | 書く |
   | 意味の変更 | `stamp`、下書きの `link`、`assess` の `generated` の更新案 | 今の値を残す | 書く |
   | 見直しの依頼 | 依頼を書く `link`、`supersede` が付け替える依存元 | 今の値を残す | 書かない |
   | 編集 | `set`、`sync` の取り込み、MCPの `propose_update`、`supersede` の新しい文書 | 今の値を残す | 内容が変われば書く |
+  | 依存関係を外すだけ | 外すだけの `link`（[ADR-090](../../.adaptrace/decisions/adr-090-link-remove-edit.md)） | 外した依存先の項目を削除し、ほかは残す | 書かない |
   | 新しい文書 | `new`、`extract --write`、`meeting --write`、`sync` の新しいタスク、MCPの `propose_document` | すべての依存先の今の版 | 書く |
 
   - 「すべての依存先の今の版」を書く見直しは、書く前に、下の「`verified` を書く前の確認」で確認します
@@ -479,7 +480,7 @@ adaptrace stamp decisions/adr-0002-ses.md --by human:sato  # 内容を変えた�
 
 見直しの記録は、すべての依存先の今の版を `dependency_sha256` に書きます（上の「依存先の見直しの記録」）。`stale` の `older-than-dependency` は、すべて消えます。そのため、見直しを記録するコマンドは、最後の見直しの後に変わった依存先があれば断ります（[ADR-072](../../.adaptrace/decisions/adr-072-link-and-settle.md)、[ADR-088](../../.adaptrace/decisions/adr-088-dependency-hash.md)）。
 
-- 対象は、`link`（`--reviewed` と、依存関係を外すだけのとき）、`review`（`--meaning-changed` と `--keep-requests` のときも含む）、`migrate --reviewed`（`--meaning-changed` のときも含む）です。編集の記録（`stamp`、`set`、MCPの `propose_update`）は、依存先の見直しを記録しないので、確認しません。`assess` は、`none` と `minor` の判定で `verified` を書く更新案を作らず、その理由を示します
+- 対象は、`link --reviewed`、`review`（`--meaning-changed` と `--keep-requests` のときも含む）、`migrate --reviewed`（`--meaning-changed` のときも含む）です。編集の記録（`stamp`、`set`、MCPの `propose_update`）は、依存先の見直しを記録しないので、確認しません。`assess` は、`none` と `minor` の判定で `verified` を書く更新案を作らず、その理由を示します
 - その操作が扱う依存先は除きます。`link` では、`stale` がたどるキー（`depends_on`、`derived_from`、`satisfies`）に新しく加えた依存先と、外した依存先です。それまで別のキーでたどっていた依存先を加えても、除きません。外した後も、たどるキーに残る依存先も除きません。`assess` では、判定した依存先です。また、どのコマンドでも、見直しの依頼の項目に `because` として書かれた文書は除きます。削除する依頼も、残す依頼も含みます。残す依頼は `stale` に示され続け、削除する依頼はその操作で見直したためです
 - 利用者がほかの依存先の変更も確認したときは、`--ack <依存先>` で明示します。MCPでは `ack` です。複数あれば、それぞれ指定します。依存先は、バンドルのルートからのパスです。文書でない値は、使い方の誤りです。確認を行わない操作に指定するのも、使い方の誤りです
 - 記録のない文書は、`content_sha256` のあるすべての依存先を見直していないとみなします
@@ -517,7 +518,7 @@ adaptrace set tasks/sender.md --unset due --by human:sato                       
 ```bash
 adaptrace link tasks/sender.md --add depends_on=/decisions/adr-0003-sms.md --by human:sato             # 見直しの依頼を書く
 adaptrace link tasks/sender.md --add depends_on=/decisions/adr-0003-sms.md --reviewed --by human:sato  # その場で見直した：verified
-adaptrace link tasks/sender.md --remove depends_on=/decisions/adr-0001-sendgrid.md --by human:sato     # 外すだけ：verified
+adaptrace link tasks/sender.md --remove depends_on=/decisions/adr-0001-sendgrid.md --by human:sato     # 外すだけ：modified だけ
 ```
 
 - `--add <キー>=<依存先>` で追加し、`--remove <キー>=<依存先>` で外します。どちらも繰り返し指定できます。キーは `depends_on`、`derived_from`、`satisfies`、`blocks`、`changes` です。`supersedes` は `--remove` だけで指定できます。循環依存を外すときなどに使います。`supersedes` の追加は `supersede` で行います（[ADR-089](../../.adaptrace/decisions/adr-089-record-commands.md)）
@@ -526,7 +527,7 @@ adaptrace link tasks/sender.md --remove depends_on=/decisions/adr-0001-sendgrid.
 - 依存先を追加すると、追加した依存先ごとに `review_requested` に項目を追加します。`by` は `adaptrace/link`、`because` は追加した依存先です。`content_sha256` を書き換えた後の内容のハッシュにします。依頼は、`review` で項目を削除するまで、`stale` に示されます
   - 記録も `content_sha256` もない文書に依頼を書くことは、使い方の誤りにします。書き換えた後の `content_sha256` が、それまでの記録のない内容を記録済みとして扱うためです。先に `stamp` で記録します。`status: draft` の文書は除きます
 - `--reviewed` は、新しい依存先の下でも本文が成り立つと、利用者がその場で判断したときに付けます。依頼を書かず、`verified` を追加します。`--add` がなければ、使い方の誤りです
-- 依存関係を外すだけのときは、依頼を書かず、`verified` を追加します。依存関係を外しても、意味は変わらないためです
+- 依存関係を外すだけのときは、依頼も `verified` も `generated` も書かず、`modified` と `content_sha256` だけを更新します（[ADR-090](../../.adaptrace/decisions/adr-090-link-remove-edit.md)）。外すだけの変更は見直しでも意味の変更でもないためです。`dependency_sha256` は外した依存先の項目を削除し、ほかの項目は残します。依存元は見直しの対象になりません。「`verified` を書く前の確認」は行わず、`--ack` は使い方の誤りです
 - 外した依存先についての見直しの依頼は、同じ書き込みで削除します。見直す相手がなくなるためです。ほかの依存関係のキーに残る依存先の依頼は残します
 - 依存先はIDの形（`.md` なし）でも指定できます。もうない文書は、値の書き方で照合します
 - `verified` を書くときは、「`verified` を書く前の確認」を行います

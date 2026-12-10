@@ -206,13 +206,13 @@ test("a dependency removed loses its entry; one added is not reviewed by the lin
       ])
     ).code,
   ).toBe(0);
-  // r.md's entry goes. Removing alone records a review (verified); the
-  // request about s.md stays, and stale lists the task for it until it is
-  // settled.
-  expect(Object.keys((await seen(dir, "tasks/t.md")) ?? {})).toEqual([
-    "/requirements/s.md",
+  // r.md's entry goes. Removing alone is an edit (ADR-090): no review of
+  // s.md is recorded, and the request about it stays.
+  expect(Object.keys((await seen(dir, "tasks/t.md")) ?? {})).toEqual([]);
+  expect((await staleKinds(dir, "tasks/t.md")).sort()).toEqual([
+    "older-than-dependency",
+    "review-requested",
   ]);
-  expect(await staleKinds(dir, "tasks/t.md")).toEqual(["review-requested"]);
 });
 
 test("a new document is written against its dependencies as they are", async () => {
@@ -1377,4 +1377,70 @@ test("migrate --reviewed that moves a verified-based version carries only the en
   expect(r.err).toBe("");
   expect(r.code).toBe(0);
   expect(await staleOf()).toEqual({ w: ["older-than-dependency"], x: [] });
+});
+
+test("removing alone asks no --ack and hides no change of another dependency (ADR-090)", async () => {
+  const dir = await bundle();
+  await writeFile(
+    join(dir, "requirements/s.md"),
+    baselined(
+      doc("Requirement", "Signup", gen("2026-11-01T10:00:00+09:00")),
+      "requirements/s.md",
+    ),
+  );
+  const add = await cli(dir, [
+    "link",
+    "tasks/t.md",
+    "--add",
+    "depends_on=/requirements/s.md",
+    "--reviewed",
+    "--by",
+    "human:sato",
+    "--write",
+  ]);
+  expect(add.code).toBe(0);
+  // r.md changes its meaning after the task was reviewed against it.
+  const r = join(dir, "requirements/r.md");
+  await writeFile(r, `${await readFile(r, "utf8")}\nChanged.\n`);
+  expect(
+    (
+      await cli(dir, [
+        "stamp",
+        "requirements/r.md",
+        "--by",
+        "human:sato",
+        "--write",
+      ])
+    ).code,
+  ).toBe(0);
+  expect(await staleKinds(dir, "tasks/t.md")).toEqual([
+    "older-than-dependency",
+  ]);
+  // --ack is for a review: removing alone is none.
+  const acked = await cli(dir, [
+    "link",
+    "tasks/t.md",
+    "--remove",
+    "depends_on=/requirements/s.md",
+    "--ack",
+    "requirements/r.md",
+    "--by",
+    "human:sato",
+  ]);
+  expect(acked.code).toBe(2);
+  expect(acked.err).toContain("removing alone is no review");
+  const removed = await cli(dir, [
+    "link",
+    "tasks/t.md",
+    "--remove",
+    "depends_on=/requirements/s.md",
+    "--by",
+    "human:sato",
+    "--write",
+  ]);
+  expect(removed.code).toBe(0);
+  // The change of r.md is still to review.
+  expect(await staleKinds(dir, "tasks/t.md")).toEqual([
+    "older-than-dependency",
+  ]);
 });

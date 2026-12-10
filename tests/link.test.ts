@@ -161,7 +161,7 @@ test("link: a new dependency gets a review request with the hash, review removes
   expect(await issues(dir)).toEqual([]);
 });
 
-test("link --reviewed writes verified, not a request; removing alone writes verified", async () => {
+test("link --reviewed writes verified, not a request; removing alone writes only modified (ADR-090)", async () => {
   const dir = await copy();
   await stamped(dir, "tasks/account.md", "2026-11-06T10:00:00+09:00");
   capture();
@@ -188,6 +188,9 @@ test("link --reviewed writes verified, not a request; removing alone writes veri
   ]);
   expect(baselineHash(after).kind).toBe("hash");
   expect(await staleOf(dir, "tasks/account.md")).toEqual([]);
+  const reviewed = after.verified;
+  const generated = after.generated;
+  const modified = after.modified;
   capture();
   expect(
     await run([
@@ -205,7 +208,11 @@ test("link --reviewed writes verified, not a request; removing alone writes veri
   mock.restore();
   after = await fm(dir, "tasks/account.md");
   expect(after.depends_on).toEqual(["/decisions/sns.md"]);
-  expect(Array.isArray(after.verified)).toBe(true);
+  // An edit: no review and no change of meaning.
+  expect(after.verified).toEqual(reviewed);
+  expect(after.generated).toEqual(generated);
+  expect(after.modified).not.toEqual(modified);
+  expect(await staleOf(dir, "tasks/account.md")).toEqual([]);
   expect(await issues(dir)).toEqual([]);
 });
 
@@ -1080,7 +1087,7 @@ test("requests on a document without content_sha256 are refused at the entry che
   );
 });
 
-test("link --remove takes supersedes off with verified, so the dependents keep their review; --add does not (ADR-089)", async () => {
+test("link --remove takes supersedes off as an edit, so the dependents keep their review; --add does not (ADR-089, ADR-090)", async () => {
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-link-"));
   await cp("tests/fixtures/health", dir, { recursive: true });
   await hashRecords(dir);
@@ -1119,7 +1126,7 @@ test("link --remove takes supersedes off with verified, so the dependents keep t
   const after = await fm(dir, "decisions/new.md");
   expect(after.supersedes).toBeUndefined();
   expect(after.generated).toEqual(generated);
-  expect(after.verified).toBeDefined();
+  expect(after.verified).toBeUndefined();
   expect((await staleOf(dir, "tasks/d.md")).map((x) => x.kind)).not.toContain(
     "older-than-dependency",
   );
