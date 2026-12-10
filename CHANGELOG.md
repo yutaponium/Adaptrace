@@ -31,6 +31,7 @@
 ### Changed
 
 - `stale` の `older-than-dependency`、`impact` の `needsReview`、`progress` の依存先との比較、記録の前の確認（`--ack`）は、日時でなく `dependency_sha256` で比べる（ADR-088）。依存先の今の版が記録と違うか、記録がなければ、最後の見直しの後に変わったとみなす。これまでは、ブランチのマージ、`stamp`、`sync` の取り込みで記録の日時が依存先を追い越すと、見直していない変更が示されなかった。`impact` は、経路上の依存先が見直しを待つ文書にも `needsReview` を付ける。変更要求の `received_at` との比較は、日時のまま残す
+- `--verified` のない `stamp`、`review --meaning-changed`、`settle --changed` は、内容が `content_sha256` と同じで `meaning_sha256` がない文書を断る（ADR-088）。版が変わらず、依存元に変更を伝えられないため。これまでは、最新の記録が `verified` のときと、見直しの依頼が残っているときは `stamp` が書けた
 - 内容のハッシュの置き場所（互換性のない変更）：記録のない変更は、文書のキー `content_sha256` だけで判定するようにした（ADR-086）。値は、Adaptraceが最後に書いた、または記録した時点の内容のハッシュである。`generated`、`verified`、`review_requested` の項目には `sha256` を書かない。最も新しい項目を日時で推測する判定がなくなり、同じ日時の記録と依頼、読めない日時の場合分けもなくなった
   - 内容を書き換えるか記録するコマンドは、書いた後の内容のハッシュを `content_sha256` に書く。書き込む前に記録のない変更があれば、その変更を記録するコマンド（`stamp`、`review`、`settle --changed`、`migrate --reviewed`）だけが書ける
   - `content_sha256` は独立した1行なので、記録の項目を書き換えない。コメントや引用符で囲んだキーがある記録にも追加できる

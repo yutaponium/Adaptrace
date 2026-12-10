@@ -318,8 +318,9 @@ test("propose_review proposes what review writes, with a body fixed in the revie
   );
   expect(await readFile(join(a, "tasks/setup.md"), "utf8")).toBe(linked);
   // meaningChanged with nothing changed names the parameter.
+  // On a document with nothing changed and no older version kept.
   const nothing = await mcp.call("propose_review", {
-    path: "tasks/setup.md",
+    path: "decisions/sns.md",
     meaningChanged: true,
     by: "human:sato",
   });

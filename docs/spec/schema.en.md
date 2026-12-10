@@ -377,7 +377,7 @@ Brings a bundle to the data format of this version ([ADR-082](../../.adaptrace/d
   - A document without `created` gets `created` with the `by` and `at` of its earliest record among those it had (`generated` and `verified`, removed ones included) and the new one (the legacy `timestamp` has no `by` and is not taken), so `created` is never after the date of the content: no other command writes it for a document whose dates could not be migrated
   - It refuses a document that follows the rules, has a content date (`generated` or `timestamp`) and no legacy `timestamp` (its review is recorded with `review`), one with `validate` errors (fixed by hand), one with a `content_sha256` a later version wrote (update Adaptrace), and one whose frontmatter cannot be rewritten safely (a comment or a quoted key, for example; fixed by hand)
   - Where a dependency changed after the record, it asks for `--ack`, also when it records in `generated` ("Checks before writing `verified`" below)
-  - With `--meaning-changed`, a document whose content matches `content_sha256` is refused too
+  - With `--meaning-changed`, a document whose content matches `content_sha256` is refused too, unless it has `meaning_sha256`: its dependents can still be told
 - When `format` in `adaptrace.yml` is newer than this version, or `adaptrace.yml` cannot be read, it is a usage error (exit code 2)
 - The directory given is taken as the bundle root. The marks of a bundle root are `adaptrace.yml` and an `index.md` that declares `okf_version` ([ADR-083](../../.adaptrace/decisions/adr-083-bundle-root.md)). `log.md` is no mark: OKF allows it in any directory, and it may be the project's own
 - When a directory above has a mark, the directory given is inside a bundle: a usage error (exit code 2). When a directory below has a mark, the directory given holds another bundle: a usage error too, whether the directory given has a mark or not. This holds with or without `--write`, and for a positional and for `--bundle`. This keeps `adaptrace.yml` out of it
@@ -462,7 +462,7 @@ adaptrace stamp decisions/adr-0002-ses.md --by human:sato --verified  # wording 
 
 - Given documents, it writes `generated`, keeping the other fields of the one there. When rewriting it would remove a comment in the frontmatter, it is a usage error. With `--verified`, it adds an entry to `verified`. Both set `content_sha256` to the hash of the content now. `modified` is written too. An old `timestamp` is removed when `generated` is written. A `sha256` that v2.x wrote in `generated` is removed when it is rewritten
 - `--by` is required: the person who changed or reviewed the content. An empty value is a wrong use. The datetime can be given with `--at`; otherwise now is written in UTC. `--at` follows the same rules as for `supersede`. A datetime before the document's latest record or its `modified` is a wrong use: the record would not be the latest, and `modified` would go back
-- Writing `generated` for a document whose content matches `content_sha256`, whose latest record is a `generated`, and with no review request left, is a usage error. When the latest record is a `verified`, it can be written: a change recorded with `--verified` by mistake can be recorded again with `generated`. When a request is left, it can be written: the rewrite behind the request can be recorded as a change of the content. Nothing changed, and its dependents would only look out of date. For a record of a review, use `review` ([ADR-077](../../.adaptrace/decisions/adr-077-review-command.md))
+- Writing `generated` for a document whose content matches `content_sha256` is a usage error ([ADR-088](../../.adaptrace/decisions/adr-088-dependency-hash.md)): its version would not change, so its dependents would not be told. A document with `meaning_sha256` can get it: its content changed in a record that kept the older version, and `generated` tells the dependents. In v2 it could also be written when the latest record was a `verified` or a review request was left. To record a review, use `review` ([ADR-077](../../.adaptrace/decisions/adr-077-review-command.md))
 - Review requests (`review_requested`) are left as they are. To settle one, use `review` ("Recording a review" below)
 - `--verified` is a usage error when the document is older than a dependency ("Checks before writing `verified`" below)
 - It runs the entry check first ("The entry check" above). It does not write to a document `validate` reports an error for, except a dependency on a document that does not exist (`dependency-target`; a URL or a path outside the bundle is not excepted): a change by hand is recorded first, and `link --remove` takes the dependency out after
@@ -560,7 +560,7 @@ adaptrace settle tasks/sender.md --changed --by human:sato                      
   - No request because of the `--because` document
   - A document with an entry that cannot be read (no `by`, an `at` without a UTC offset, and so on) is refused by the entry check: review it, then record it with `migrate <document> --reviewed --by <actor>` ("The entry check" above)
   - Without `--changed`, a document whose content changed after the request (`stale-generated`). If the review changed the meaning of the body, give `--changed`. If it fixed only the wording, record that first with `stamp --verified`
-  - With `--changed`, a document whose content matches `content_sha256`: nothing changed after the request
+  - With `--changed`, a document whose content matches `content_sha256` and that has no `meaning_sha256`: nothing changed after the request, and nothing is left to tell the dependents
   - With `--changed`, a document whose `title`, dependency keys or `sources` changed after `content_sha256` without a record. As with `review`, `settle` records only a body edited by hand. Record the change with `stamp` first
 - By default it only shows the diff. `--write` writes it. `--at` follows the same rules as `stamp`
 - `--format json`: returns `path`, `record`, `settled`, `kept`, `written`, `diff`, `newIssues`, `errors` and `writeError`. `settled` holds the `because` of each entry removed (`null` for one without), and `kept` the number of entries kept
@@ -594,7 +594,7 @@ adaptrace review tasks/sender.md --files --by human:sato                        
   - `--because` for a document with no request, or with no request because of that document
   - A document whose `review_requested` is not a list, or that has `validate` errors. As with `settle`, a dependency on a document that does not exist (`dependency-target`) is allowed
   - A document with an entry that cannot be read: the entry check refuses it, as for `settle`
-  - `--meaning-changed` for a document whose content matches `content_sha256`
+  - `--meaning-changed` for a document whose content matches `content_sha256` and that has no `meaning_sha256`
   - A document whose `title`, dependency keys or `sources` changed after `content_sha256` without a record, with `--meaning-changed` too. A person edits only the body by hand; these keys are changed with the CLI, the MCP tools or the skills. Record the change with `stamp` first. A dependency edited by hand can also be undone and then changed with `link`. The content is compared with `content_sha256`
   - Without `--meaning-changed`, a document with no record (`generated`, `verified`): its content was never recorded
   - A document that does not follow the rules ("The entry check" above), with `--meaning-changed` too. When the whole document was reviewed, record it with `migrate <document> --reviewed --by <actor>`
@@ -1141,7 +1141,7 @@ The content is the body, `title`, the dependency keys and `sources` ("Content ch
 |---|---|
 | `propose_update` | Moves `generated` only when the content changes; `modified` always moves |
 | `validate` | `stale-generated` counts content changes only, not a change of `state` and the like alone |
-| `stamp` | Refuses without `--verified` when the latest record is `generated`, the content matches `content_sha256`, and there is no review request |
+| `stamp` | Refuses without `--verified` when the content matches `content_sha256` and there is no `meaning_sha256` |
 
 ## MCP server (`adaptrace mcp [bundle]`)
 

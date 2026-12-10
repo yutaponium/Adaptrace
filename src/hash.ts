@@ -176,6 +176,14 @@ export function contentVersion(
     .digest("hex")}`;
 }
 
+// Whether the document keeps an older version for its dependents in
+// meaning_sha256 (ADR-088): a change of meaning recorded now gives them
+// the content's, though the content is as recorded.
+export function keepsOlderVersion(fm: Frontmatter | null | undefined): boolean {
+  const meaning = fm?.[MEANING_KEY];
+  return typeof meaning === "string" && VERSION_VALUE.test(meaning);
+}
+
 // The version of a document, as its dependents record it (ADR-088): the
 // one in meaning_sha256, or else its content's.
 export function documentVersion(

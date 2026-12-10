@@ -72,17 +72,16 @@ test("a content taken back by hand to an earlier recorded one is a change withou
   expect(await stale(dir)).toBe(true);
 });
 
-test("stamp refuses generated for a content content_sha256 holds, unless a later verified or a request is left", async () => {
+test("stamp refuses generated for a content content_sha256 holds, unless an older version is kept for the dependents (ADR-088)", async () => {
   const dir = await bundle({ "a.md": hashed(doc("A"), "a.md") });
   const stamp = ["stamp", "a.md", "--by", "human:ito", "--bundle", dir];
   const same = await cli(stamp);
   expect(same.code).toBe(2);
   expect(same.err).toContain("its content has not changed");
-  // A review recorded with --verified: generated after it records the
-  // meaning change the review may have missed.
+  // A review with nothing changed, or a request left, changes no version:
+  // a generated would tell the dependents nothing.
   expect((await cli([...stamp, "--verified", "--write"])).code).toBe(0);
-  expect((await cli(stamp)).code).toBe(0);
-  // A request left: the person may record the rewrite as a change.
+  expect((await cli(stamp)).code).toBe(2);
   const path = join(dir, "a.md");
   const text = (await readFile(path, "utf8")).replace(/\nverified: [^\n]+/, "");
   await writeFile(
@@ -92,6 +91,11 @@ test("stamp refuses generated for a content content_sha256 holds, unless a later
       "\nreview_requested:\n  - { by: adaptrace/link, at: 2026-11-02T10:00:00+09:00, because: /b.md }\n---\n\n",
     ),
   );
+  expect((await cli(stamp)).code).toBe(2);
+  // A wording fix recorded with --verified keeps the older version: a
+  // generated after it tells the dependents of the change.
+  await writeFile(path, `${await readFile(path, "utf8")}\nReworded.\n`);
+  expect((await cli([...stamp, "--verified", "--write"])).code).toBe(0);
   expect((await cli(stamp)).code).toBe(0);
 });
 
