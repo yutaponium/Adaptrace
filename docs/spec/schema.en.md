@@ -538,7 +538,7 @@ adaptrace link tasks/sender.md --remove depends_on=/decisions/adr-0001-sendgrid.
   - A key whose value is not a path or a list of paths
   - A frontmatter that cannot be rewritten safely (a comment would be lost, a quoted key, and so on)
 - By default it only shows the diff. `--write` writes it. When the change would bring `validate` errors to the bundle, it is not written. `--at` follows the same rules as `stamp`
-- `--format json`: returns `path`, `record`, `added`, `removed`, `dropped`, `written`, `diff`, `newIssues`, `errors` and `writeError`. `record` is the record written: `review_requested`, `verified` or `generated`. `dropped` holds the `because` of the requests removed with their dependency
+- `--format json`: returns `path`, `record`, `added`, `removed`, `dropped`, `written`, `diff`, `newIssues`, `errors` and `writeError`. `record` is the record written: `review_requested`, `verified`, `modified` (when it only removes dependencies) or `generated`. `dropped` holds the `because` of the requests removed with their dependency
 - The exit codes are the same as `stamp`'s
 
 ### Recording a review (`adaptrace review <document>`)

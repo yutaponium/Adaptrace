@@ -543,7 +543,7 @@ adaptrace link tasks/sender.md --remove depends_on=/decisions/adr-0001-sendgrid.
   - キーの値がパスやパスのリストでない
   - フロントマターを安全に書き換えられない（コメントが消える、引用符で囲んだキーなど）
 - 既定では差分を示すだけです。`--write` を付けると書き込みます。変更によってバンドルに `validate` のエラーが出るなら、書き込みません。`--at` の決まりは `stamp` と同じです
-- `--format json`：`path`、`record`、`added`、`removed`、`dropped`、`written`、`diff`、`newIssues`、`errors`、`writeError` を返します。`record` は書いた記録で、`review_requested`、`verified`、`generated` のどれかです。`dropped` は、依存先と一緒に削除した依頼の `because` です
+- `--format json`：`path`、`record`、`added`、`removed`、`dropped`、`written`、`diff`、`newIssues`、`errors`、`writeError` を返します。`record` は書いた記録で、`review_requested`、`verified`、`modified`（依存関係を外すだけのとき）、`generated` のどれかです。`dropped` は、依存先と一緒に削除した依頼の `because` です
 - 終了コードは `stamp` と同じです
 
 ### 見直しの記録（`adaptrace review <文書>`）
