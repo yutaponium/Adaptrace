@@ -58,6 +58,8 @@ test("content keys in the shape JSON has pass, however they are written (ADR-091
     "title: |\n  a\n \t \nstate: x",
     "{title: a, state: !foo x}",
     "{type: Task, title: a, 2024: note, true: b, null: c}",
+    "type: Task\nnotes:\n- &a k: v\n  k2: v2\n- b\ntitle: x",
+    "notes:\n- !t k: v\n  k2: v2\ntitle: x",
     "type: Task\ntitle: |+\n  a\n",
     "sources:\n  - { title: a, __proto__: b }",
     "sources:\n  - title: a\n    __proto__: b",
@@ -75,6 +77,9 @@ test("the YAML features whose result differs between parsers are found in the co
   const cases: [string, ShapeIssue[]][] = [
     ["title: !!str 12", ["tag"]],
     ["\ufefftitle: !!float 1", ["tag"]],
+    ["type: Task\nx: &a [1]\rtitle: *a\n", ["anchor"]],
+    ["x: 1\r<<: {title: a}", ["merge-key"]],
+    ["x: 1\rdepends_on: .inf", ["non-finite-number"]],
     ["\ufeff{title: !foo 1}", ["tag"]],
     ["depends_on: &d [/a]", ["anchor"]],
     ["sources:\n  - &s { title: a }\n  - *s", ["anchor"]],

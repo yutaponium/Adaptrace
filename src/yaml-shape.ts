@@ -118,7 +118,8 @@ class Reader {
   sink = new Set<ShapeIssue>();
 
   constructor(text: string) {
-    this.lines = text.split(/\r?\n/);
+    // A lone CR is a line break too, to YAML and Bun.
+    this.lines = text.split(/\r\n|\r|\n/);
     // A text ending in a break has no empty line after it.
     if (this.lines.length > 1 && this.lines.at(-1) === "") this.lines.pop();
   }
@@ -484,6 +485,8 @@ class Reader {
   // same line, at its column.
   value(n: number, compact: boolean): unknown {
     this.skipSpaces();
+    // A compact mapping's keys line up with its properties, if any.
+    const start = this.col;
     this.properties(false);
     if (this.atLineEnd()) {
       const indent = this.peekIndent();
@@ -504,10 +507,10 @@ class Reader {
       const save = this.col;
       if (this.tryKey(false) !== null) {
         this.col = save;
-        return this.mapping(this.col);
+        return this.mapping(start);
       }
       if (this.ch === "?" && /[ \t\n]/.test(this.at(1))) {
-        return this.mapping(this.col);
+        return this.mapping(start);
       }
     }
     return this.inline(n);
@@ -515,6 +518,7 @@ class Reader {
 
   // A node starting on a new line at `indent`.
   blockNode(indent: number, seqOnly: boolean): unknown {
+    const start = this.col;
     this.properties(false);
     if (this.ch === "-" && /[ \t\n]/.test(this.at(1))) {
       return this.sequence(indent);
@@ -526,7 +530,7 @@ class Reader {
       this.tryKey(false) !== null
     ) {
       this.col = save;
-      return this.mapping(this.col);
+      return this.mapping(start);
     }
     return this.inline(indent - 1);
   }
@@ -828,6 +832,16 @@ function shapeIssues(
         found.add("parser-difference");
       }
     }
+    for (const k of keys) {
+      if (
+        fm !== null &&
+        Object.hasOwn(fm, k) &&
+        !last.has(k) &&
+        !found.has("merge-key")
+      ) {
+        found.add("unreadable");
+      }
+    }
     return [...found];
   }
   const seen = new Set<string>();
@@ -872,7 +886,12 @@ function shapeIssues(
       let l = start + 1;
       while (l < r.lines.length) {
         const t = r.lines[l] as string;
-        if (hasContent(t) && lead(t) <= indent) {
+        // A sequence item at the top indent is the failed key's value.
+        if (
+          hasContent(t) &&
+          lead(t) <= indent &&
+          !(lead(t) === indent && /^-([ \t]|$)/.test(t.slice(indent)))
+        ) {
           break;
         }
         l++;
@@ -903,6 +922,18 @@ function shapeIssues(
   }
   for (const [k, read] of values) {
     if (read !== null && !same(read.v, fm?.[k])) found.add("parser-difference");
+  }
+  // A content key Bun read that this reader did not: not checked (but
+  // for one a merge key, reported, gave).
+  for (const k of keys) {
+    if (
+      fm !== null &&
+      Object.hasOwn(fm, k) &&
+      !values.has(k) &&
+      !found.has("merge-key")
+    ) {
+      found.add("unreadable");
+    }
   }
   return [...found];
 }
