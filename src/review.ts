@@ -436,13 +436,17 @@ function legacyHashes(doc: Concept): ContentHash[] {
 }
 
 // Whether the content is the one Adaptrace last wrote or recorded.
-// Without content_sha256, as frontmatterMoved: the newest entries' sha256.
+// Without content_sha256, the newest entries' sha256; not past a request
+// whose at cannot be read, which may be newer (this takes the content as
+// recorded, so it does not skip, as frontmatterMoved does).
 function unchangedSinceBaseline(doc: Concept): boolean {
   const base = baselineHash(doc.frontmatter);
   const now = conceptHash(doc);
   if (base.kind === "hash") return sameHash(base.hash, now);
   if (base.kind !== "none") return false;
-  return legacyHashes(doc).some((h) => sameHash(h, now));
+  return newestEntries(doc.frontmatter)
+    .map(recordHash)
+    .some((r) => r.kind === "hash" && sameHash(r.hash, now));
 }
 
 // The text with created: the by and at of the earliest record, of those

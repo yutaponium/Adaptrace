@@ -9,7 +9,7 @@ import type { AssessContext, AssessItem } from "./assess";
 import type { Bundle } from "./bundle";
 import { adviceOf, configIssue, formIssueOf } from "./conformance";
 import { addVerified, editFrontmatter, parseDocument } from "./frontmatter";
-import { withBaseline } from "./hash";
+import { UNSAFE_BASELINE, withBaseline } from "./hash";
 import { type Proposal, proposal } from "./propose";
 import { hiddenDependencies, recordStamp } from "./stamp";
 import { contentChanged, withModified } from "./stamps";
@@ -391,7 +391,9 @@ export async function assess(
         judgment,
         ...(unchanged ? { unchanged } : {}),
         error:
-          "could not add to verified without losing an earlier entry; edit it by hand",
+          recorded === null || stamp === null
+            ? "could not add to verified without losing an earlier entry; edit it by hand"
+            : UNSAFE_BASELINE,
         proposal: null,
       };
     }
