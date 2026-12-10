@@ -19,6 +19,7 @@ import { baselineHash } from "./hash";
 import { reviewedAt, updatedOf } from "./history";
 import { resolvePath } from "./links";
 import { DEPENDENCY_KEYS } from "./schema";
+import { timeOf } from "./stamps";
 
 export const SEEN_KEY = "dependency_sha256";
 export const SEEN_VALUE = /^v1:[0-9a-f]{64}$/;
@@ -35,13 +36,17 @@ export const PROPAGATING_KEYS = (
 // review (verified), a review request or a change of other keys does not.
 // Compared for equality alone, never by date. Null, and not compared, when
 // the document has no content_sha256 this version reads (not yet migrated,
-// ADR-082), or no generated with a by and an at.
+// ADR-082), or no generated the commands read (a by, and an at with a
+// time and a UTC offset): a review makes that one anew, and the document
+// gets its first version then.
 export function versionOf(fm: Frontmatter | null | undefined): string | null {
   if (baselineHash(fm).kind !== "hash") return null;
   const g = fm?.generated;
   if (g === null || typeof g !== "object" || Array.isArray(g)) return null;
   const { by, at } = g as Record<string, unknown>;
-  if (typeof by !== "string" || typeof at !== "string") return null;
+  // As wellFormedRecord (drift.ts) reads it.
+  if (typeof by !== "string" || by.trim() === "") return null;
+  if (typeof at !== "string" || Number.isNaN(timeOf(at))) return null;
   return `v1:${createHash("sha256").update(`${by}\n${at}`, "utf8").digest("hex")}`;
 }
 

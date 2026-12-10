@@ -186,6 +186,20 @@ export function recordStamp(
       error: `${path} has a record or modified later than ${stamp.at}; give a later --at`,
     };
   }
+  // The version dependents compare with is made from generated's by and
+  // at (ADR-088): a record with both as they are would not move it.
+  const g = fm.generated as Record<string, unknown> | null | undefined;
+  if (
+    given &&
+    typeof g === "object" &&
+    g !== null &&
+    g.by === docStamp.by &&
+    g.at === docStamp.at
+  ) {
+    return {
+      error: `${path} has a generated with this by and at; give a later --at`,
+    };
+  }
   return docStamp;
 }
 

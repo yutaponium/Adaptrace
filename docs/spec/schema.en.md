@@ -315,9 +315,9 @@ dependency_sha256:
 - A value is the dependency's version, made from its latest `generated`, its `by` and its `at`: `v1:` and the SHA-256, in lowercase hexadecimal, of `by` and `at` joined by LF, in UTF-8. `at` is used as the string written
 - Only a record that writes `generated` moves the version. `generated` records a change of meaning, so only a change of meaning reaches the dependents. A record of `verified`, a `link` that writes review requests, and the documents `supersede` relinks leave the version as it was, even when the content changes. A typo fix recorded with `review` leaves the dependents as they were, as with the dates of v2
 - Versions are compared for equality alone, never by date, so a merge that swaps the order of dates changes nothing
-- Writing `generated` moves the version even when the content is as recorded before. A change by hand without a record is found by `content_sha256` (`stale-generated`), not by the version
+- Writing `generated` moves the version even when the content is as recorded before. A record given with `--at` the same `by` and `at` as the `generated` now is refused, as it would not move the version. A change by hand without a record is found by `content_sha256` (`stale-generated`), not by the version
 - A document with a record (`generated`, `timestamp`, `verified`) is compared with each dependency that has a version. When the entry differs from the dependency's version now, or there is none, the dependency changed after the document was last reviewed
-- A document without a record, and a dependency without a version, are not compared. A dependency has no version without `content_sha256` (not migrated yet) or without a `generated` with a `by` and an `at`
+- A document without a record, and a dependency without a version, are not compared. A dependency has no version without `content_sha256` (not migrated yet) or without a usable `generated`: one with a non-empty `by` and an `at` with a time and a UTC offset
 - The commands that write decide what goes in `dependency_sha256` by the kind of thing the person did. The version dependents compare with follows from whether the write writes `generated`. The table is in one place (`src/record-kind.ts`), and every command follows it
 
   | Kind | Commands | `dependency_sha256` | `generated` (the version dependents compare with) |
@@ -331,7 +331,7 @@ dependency_sha256:
 
   - A review that writes every dependency at its version now checks first, as in "Checks before writing `verified`" below
   - A write that keeps the values still gives a document without a record before every dependency at its version now: it is taken as written against them. `link` on a draft takes the dependencies new to it at their version now, and an `assess` proposal that writes `generated` the dependency judged
-  - When `migrate --reviewed` makes anew a `generated` without `by` or the like, the document gets its first version. Its dependents did not compare with it before, so their entries for it are written from the dates, as in the migration
+  - When `migrate --reviewed` makes anew a `generated` that cannot be used, the document gets its first version. Its dependents did not compare with it before, so their entries for it are written from the dates, as in the migration
   - Every command removes the entries for documents no longer depended on, and writes none for a dependency without a version. When no entry is left, the key is removed
 - Do not write it by hand. `validate` warns about a value of another shape with `invalid-dependency-hash`. An entry that cannot be read counts as missing
 - `progress` compares the starting documents and the change request by the datetime of `received_at` ("Review progress" below)

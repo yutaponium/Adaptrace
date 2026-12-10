@@ -1168,3 +1168,43 @@ test("migrate --reviewed makes anew a generated without by, though the content i
   expect(r.code).toBe(0);
   expect(await staleKinds(dir, "tasks/t.md")).toEqual([]);
 });
+
+test("migrate --reviewed of a generated with a date only gives the document its first version, and its dependents compare from the dates", async () => {
+  const dir = await bundle();
+  const path = join(dir, "requirements/r.md");
+  await writeFile(
+    path,
+    (await readFile(path, "utf8")).replace(
+      "at: 2026-11-01T10:00:00+09:00",
+      "at: 2026-11-01",
+    ),
+  );
+  const r = await cli(dir, [
+    "migrate",
+    "requirements/r.md",
+    "--reviewed",
+    "--by",
+    "human:ito",
+    "--write",
+  ]);
+  expect(r.err).toBe("");
+  expect(r.code).toBe(0);
+  expect(await staleKinds(dir, "tasks/t.md")).toEqual([]);
+});
+
+test("a record with the by and at generated has is refused: the version would not move", async () => {
+  const dir = await bundle();
+  const path = join(dir, "requirements/r.md");
+  await writeFile(path, `${await readFile(path, "utf8")}\nChanged.\n`);
+  const r = await cli(dir, [
+    "stamp",
+    "requirements/r.md",
+    "--by",
+    "human:sato",
+    "--at",
+    "2026-11-01T10:00:00+09:00",
+    "--write",
+  ]);
+  expect(r.code).toBe(2);
+  expect(r.err).toContain("has a generated with this by and at");
+});
