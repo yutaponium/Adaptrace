@@ -208,8 +208,10 @@ export function seenFromDates(
     const version = versionOf(tfm);
     const dated = datedOf(t);
     const at = dated === undefined ? null : updatedOf({ frontmatter: dated });
-    if (version === null || at === null) continue;
-    if (reviewedAt(own) < at.at) continue;
+    if (version === null) continue;
+    // One without a date was not compared before: it is taken as it is,
+    // so stale shows no more than it did.
+    if (at !== null && reviewedAt(own) < at.at) continue;
     next[seenKey(t)] = version;
   }
   return next;

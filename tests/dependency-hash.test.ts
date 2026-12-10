@@ -1128,3 +1128,26 @@ test("impact of a document without content_sha256 marks every document it reache
     "tasks/c.md": true,
   });
 });
+
+test("the migration to format 2 records a dependency without a date, which stale did not compare", async () => {
+  const dir = await bundle(1);
+  // x has a hash but no date; d depends on it.
+  await writeFile(
+    join(dir, "tasks/x.md"),
+    baselined(doc("Task", "X", ""), "tasks/x.md"),
+  );
+  await writeFile(
+    join(dir, "tasks/d.md"),
+    doc(
+      "Task",
+      "D",
+      `depends_on: /tasks/x.md\n${gen("2026-11-05T10:00:00+09:00")}`,
+    ),
+  );
+  const r = await cli(dir, ["migrate", "--write"]);
+  expect(r.code).toBe(0);
+  expect(Object.keys((await seen(dir, "tasks/d.md")) ?? {})).toEqual([
+    "/tasks/x.md",
+  ]);
+  expect(await staleKinds(dir, "tasks/d.md")).toEqual([]);
+});

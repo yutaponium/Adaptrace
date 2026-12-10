@@ -8,9 +8,9 @@ depends_on:
   - /decisions/adr-078-frontmatter-by-tools.md
   - /decisions/adr-082-entry-check.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-10T03:02:20Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-10T04:44:24Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T04:44:24Z }
-content_sha256: { frontmatter: "v1:b4583eebcbcaa3ff0fd22e71965094a89ada1b2a42dcb818c959b635a3d0513c", body: "v1:2fc1a66857528d7b7067e6b9bb969128b0b502bef4f7f4ace7507788eb07b3fd" }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-10T05:26:05Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T05:26:05Z }
+content_sha256: { frontmatter: "v1:b4583eebcbcaa3ff0fd22e71965094a89ada1b2a42dcb818c959b635a3d0513c", body: "v1:7aff341b800c100ba98cd2b87f555c7677b106da90950c5c1f7735f47d4c7f69" }
 dependency_sha256:
   /decisions/adr-072-link-and-settle.md: v1:015510e2fe8df8470b6913c877082b469c232031c5efc88cab003f5e43f6d636
   /decisions/adr-078-frontmatter-by-tools.md: v1:6510e6f7d900758e4332ac99ae5f65816db00230bb2bde2d52741716ae5d80b5
@@ -73,7 +73,7 @@ dependency_sha256:
 ### 移行
 
 - データの形式を変えるので、`adaptrace.yml` の `format` を2にする。`format: 1` はリリースしていない
-- `format` が2より古いバンドルの `migrate` は、`dependency_sha256` のない文書に、今の日時の比較で値を入れる。依存先より新しい記録がある依存先だけに入れる。古い依存先は入れず、`older-than-dependency` のまま残す。移行の前に `stale` に出ていたものは、移行の後も出る
+- `format` が2より古いバンドルの `migrate` は、`dependency_sha256` のない文書に、今の日時の比較で値を入れる。依存先より新しい記録がある依存先だけに入れる。日時のない依存先は、それまで比べていなかったので、今の版を入れる。古い依存先は入れず、`older-than-dependency` のまま残す。移行の前に `stale` に出ていたものは、移行の後も出る
 - 日時で値を入れるのは、この1回だけである。移行した後は、日時を読まない
 - `validate` は、形が正しくない `dependency_sha256` を警告する
 - 書き込みが2つの値（自分の `dependency_sha256` と、依存元が比べる版）をどう決めるかは、利用者がしたことの種類（見直し、意味の変わった見直し、意味の変更、見直しの依頼、編集、新しい文書）だけで決める。この表は1か所に置き、どのコマンドも種類だけを渡す。コマンドごとに決めると、レビューで組み合わせの誤りが続いたためである（ADR-086と同じ）
