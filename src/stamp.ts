@@ -3,7 +3,7 @@
 // change of meaning (verified), with the hash of the content as it is now.
 // Adding the hash to a record without one is migrate's (src/backfill.ts).
 
-import type { Bundle } from "./bundle";
+import { type Bundle, withFiles } from "./bundle";
 import { entryCheck } from "./conformance";
 import { latestRecords } from "./drift";
 import { addVerified, comments, parseDocument, safeEdit } from "./frontmatter";
@@ -20,7 +20,7 @@ import { lastUpdated, reviewRequests } from "./history";
 import { stale } from "./impact";
 import { resolvePath } from "./links";
 import { DATETIME, DEPENDENCY_KEYS } from "./schema";
-import { UNSAFE_SEEN, withSeen } from "./seen";
+import { type SeenMode, UNSAFE_SEEN, withSeen } from "./seen";
 import { CLOCK_AHEAD_MS, isoSeconds, type Stamp, withModified } from "./stamps";
 import { validate } from "./validate";
 
@@ -215,6 +215,7 @@ export function planStamp(
     }
   }
   const changes: StampChange[] = [];
+  const modes: SeenMode[] = [];
   for (const path of [...new Set(paths)]) {
     const before = read(path);
     // Not before the latest record, nor before modified: an older record
@@ -296,26 +297,34 @@ export function planStamp(
     // The content recorded, in content_sha256 (ADR-086).
     const baselined = withBaseline(withModified(text, docStamp), path);
     if (baselined === null) return { error: `${path}: ${UNSAFE_BASELINE}` };
-    // The versions of the dependencies reviewed (ADR-088): all for a
-    // review, none for an edit but on a first record.
-    const recorded = withSeen(
-      baselined,
-      path,
-      bundle,
-      (options.review ?? options.verified)
-        ? { kind: "review" }
-        : {
-            kind: "edit",
-            before: parsed.ok ? parsed.frontmatter : null,
-          },
-    );
-    if (recorded === null) return { error: `${path}: ${UNSAFE_SEEN}` };
     changes.push({
       path,
       before,
-      text: recorded,
+      text: baselined,
       record: options.verified ? "verified" : "generated",
     });
+    modes.push(
+      (options.review ?? options.verified)
+        ? { kind: "review" }
+        : { kind: "edit", before: parsed.ok ? parsed.frontmatter : null },
+    );
+  }
+  // The versions of the dependencies reviewed (ADR-088): all for a review,
+  // none for an edit but on a first record. From the bundle as this call
+  // leaves it, so a dependency recorded in the same write is taken at its
+  // new version, whichever order the documents are named in.
+  const after = withFiles(
+    bundle,
+    changes.map((c) => ({ path: c.path, text: c.text })),
+  );
+  for (const [n, change] of changes.entries()) {
+    const mode = modes[n];
+    if (mode === undefined) continue;
+    const recorded = withSeen(change.text, change.path, after, mode);
+    if (recorded === null) {
+      return { error: `${change.path}: ${UNSAFE_SEEN}` };
+    }
+    change.text = recorded;
   }
   return { changes, skipped: [] };
 }

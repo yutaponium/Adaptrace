@@ -341,9 +341,9 @@ export function planLink(
       given: options.given ?? false,
       check: false,
       errors: false,
-      // --reviewed, or a draft being written (ADR-088): its dependencies
-      // as they are now, as the record moved it past them before.
-      review: true,
+      // --reviewed, or removing alone: a review, checked above (ADR-088).
+      // A draft's generated is an edit: no check, so nothing reviewed.
+      review: record === "verified",
     });
     if ("error" in plan) return plan;
     const [change] = plan.changes;

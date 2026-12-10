@@ -249,16 +249,12 @@ export function impact(
   const about = withReplaced(bundle, [target]);
   const affected: Affected[] = [];
   const seen = new Set([target]);
-  // Whether each document reached still has to be reviewed for this
-  // change (ADR-088): one of its dependencies toward the target changed
-  // since it was reviewed against it (or cannot be compared), or that
-  // dependency itself has to be reviewed. The target has nothing to.
-  const pending = new Map<string, boolean>([[target, false]]);
   const outgoing = new Map<string, string[]>();
   for (const edge of graph.edges) {
     if (!propagates(edge)) continue;
     outgoing.set(edge.from, [...(outgoing.get(edge.from) ?? []), edge.to]);
   }
+  const reached: { edge: Edge; depth: number }[] = [];
   let frontier = [target];
   for (let depth = 1; frontier.length > 0; depth++) {
     const next: string[] = [];
@@ -267,33 +263,56 @@ export function impact(
         if (!propagates(edge) || seen.has(edge.from)) continue;
         seen.add(edge.from);
         next.push(edge.from);
-        const own = updated.get(edge.from) ?? null;
-        const requested = hasRequestsAbout(bundle, edge.from, about);
-        const toward = (outgoing.get(edge.from) ?? []).filter((d) =>
-          pending.has(d),
-        );
-        const needsReview =
-          own === null ||
-          requested ||
-          toward.some(
-            (d) =>
-              dependencyChanged(bundle, edge.from, d) !== false ||
-              pending.get(d) === true,
-          );
-        pending.set(edge.from, needsReview);
-        if (isDeprecated(bundle, edge.from)) continue;
-        affected.push({
-          path: edge.from,
-          edge,
-          depth,
-          step: 0,
-          updated: own,
-          needsReview,
-          requested,
-        });
+        reached.push({ edge, depth });
       }
     }
     frontier = next.sort();
+  }
+  // The dependencies of a document toward the target: those reached, and
+  // through a deprecated one, its own (nobody reviews it, ADR-088).
+  const toward = (path: string, out = new Set<string>()): Set<string> => {
+    for (const d of outgoing.get(path) ?? []) {
+      if (!seen.has(d) || out.has(d)) continue;
+      out.add(d);
+      if (d !== target && isDeprecated(bundle, d)) toward(d, out);
+    }
+    return out;
+  };
+  // Whether a document still has to be reviewed for this change: one of
+  // its dependencies toward the target changed since it was reviewed
+  // against it (or cannot be compared), or that dependency has to be
+  // reviewed first. Computed from the dependencies up, whatever the order
+  // documents are reached in; in a cycle, one being computed counts as not.
+  const pending = new Map<string, boolean>([[target, false]]);
+  const computing = new Set<string>();
+  const needs = (path: string): boolean => {
+    const known = pending.get(path);
+    if (known !== undefined) return known;
+    if (computing.has(path)) return false;
+    computing.add(path);
+    const result =
+      updated.get(path) === undefined ||
+      hasRequestsAbout(bundle, path, about) ||
+      [...toward(path)].some(
+        (d) =>
+          (!isDeprecated(bundle, d) || d === target) &&
+          (dependencyChanged(bundle, path, d) !== false || needs(d)),
+      );
+    computing.delete(path);
+    pending.set(path, result);
+    return result;
+  };
+  for (const { edge, depth } of reached) {
+    if (isDeprecated(bundle, edge.from)) continue;
+    affected.push({
+      path: edge.from,
+      edge,
+      depth,
+      step: 0,
+      updated: updated.get(edge.from) ?? null,
+      needsReview: needs(edge.from),
+      requested: hasRequestsAbout(bundle, edge.from, about),
+    });
   }
   const steps = reviewSteps(
     graph,

@@ -311,7 +311,7 @@ dependency_sha256:
   /requirements/login.md: "v1:3a7f…"
 ```
 
-- A key is the dependency's bundle absolute path, for the keys `stale` follows (`depends_on`, `derived_from`, `satisfies`)
+- A key is the dependency's bundle absolute path, for the keys `stale` follows (`depends_on`, `derived_from`, `satisfies`). For a dependency with `status: deprecated`, its own dependencies are taken too, since `impact` and `progress` compare past a deprecated document. Nobody reviews a deprecated document, so nothing waits for it
 - A value is the version made from the dependency's `content_sha256`: `v1:` and the SHA-256, in lowercase hexadecimal, of its `frontmatter` and `body` values joined by LF, in UTF-8
 - A document with a record (`generated`, `timestamp`, `verified`) is compared with each dependency that has `content_sha256`. When the entry differs from the dependency's version now, or there is none, the dependency changed after the document was last reviewed
 - A document without a record, and a dependency without `content_sha256`, are not compared

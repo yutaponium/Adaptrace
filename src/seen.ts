@@ -48,20 +48,28 @@ export function hasRecord(concept: Pick<Concept, "frontmatter">): boolean {
 }
 
 // The documents in the bundle a document depends on through the
-// propagating keys, as concept paths, sorted and without repeats.
+// propagating keys, as concept paths, sorted and without repeats. Through
+// a deprecated one, its own are taken too, as impact and progress compare
+// the document with them: nobody reviews a deprecated document.
 export function propagatingTargets(
   bundle: Bundle,
   fm: Frontmatter,
   path: string,
 ): string[] {
   const out = new Set<string>();
-  for (const key of PROPAGATING_KEYS) {
-    for (const t of dependencyTargets(fm[key]) ?? []) {
-      const resolved = resolvePath(t, path);
-      const at = resolved === null ? null : conceptAt(bundle, resolved);
-      if (at !== null && at !== path) out.add(at);
+  const walk = (from: Frontmatter, fromPath: string) => {
+    for (const key of PROPAGATING_KEYS) {
+      for (const t of dependencyTargets(from[key]) ?? []) {
+        const resolved = resolvePath(t, fromPath);
+        const at = resolved === null ? null : conceptAt(bundle, resolved);
+        if (at === null || at === path || out.has(at)) continue;
+        out.add(at);
+        const next = bundle.concepts.get(at)?.frontmatter;
+        if (next?.status === "deprecated") walk(next, at);
+      }
     }
-  }
+  };
+  walk(fm, path);
   return [...out].sort();
 }
 

@@ -316,7 +316,7 @@ dependency_sha256:
   /requirements/login.md: "v1:3a7f…"
 ```
 
-- キーは、依存先のバンドル絶対パスです。対象は、`stale` がたどるキー（`depends_on`、`derived_from`、`satisfies`）の依存先です
+- キーは、依存先のバンドル絶対パスです。対象は、`stale` がたどるキー（`depends_on`、`derived_from`、`satisfies`）の依存先です。`status: deprecated` の依存先は、その先の依存先も対象にします。`impact` と `progress` は、廃止した文書を通り越して比べるためです。廃止した文書は見直さないので、それを待つことはありません
 - 値は、依存先の `content_sha256` から作る版です。`frontmatter` の値と `body` の値をLFでつないだ文字列の、UTF-8でのSHA-256を、`v1:` に続けて小文字の16進数で書きます
 - 記録（`generated`、`timestamp`、`verified`）のある文書で、依存先に `content_sha256` があれば比べます。項目の値が依存先の今の版と違うか、項目がなければ、最後の見直しの後に依存先が変わったとみなします
 - 記録のない文書と、`content_sha256` のない依存先は比べません
