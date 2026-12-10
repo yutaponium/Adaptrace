@@ -26,7 +26,7 @@ import {
 import { type FormIssue, formIssues, VALIDATE_ERRORS } from "./conformance";
 import { backfillable, latestRecords, legacyBaseline } from "./drift";
 import { comments, parseDocument } from "./frontmatter";
-import { BASELINE_KEY, safeBaseline } from "./hash";
+import { BASELINE_KEY, baselineHash, safeBaseline } from "./hash";
 import { git, hasContentDate } from "./history";
 import { migrateDates } from "./migrate";
 import { planWholeReview } from "./review";
@@ -390,10 +390,8 @@ export function planMigrate(
         [...new Set(named)].filter(
           (p) =>
             bundle.concepts.get(p) !== undefined &&
-            !Object.hasOwn(
-              bundle.concepts.get(p)?.frontmatter ?? {},
-              BASELINE_KEY,
-            ),
+            // None, or one this version cannot read.
+            baselineHash(bundle.concepts.get(p)?.frontmatter).kind !== "hash",
         ),
       );
       for (const path of [...new Set(named)]) {

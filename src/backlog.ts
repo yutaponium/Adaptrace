@@ -20,7 +20,7 @@ import { type Bundle, type Concept, withFiles } from "./bundle";
 import { adviceOf, formIssueOf } from "./conformance";
 import { hashDrift, staleGenerated } from "./drift";
 import type { Frontmatter } from "./frontmatter";
-import { BASELINE_KEY, contentHash } from "./hash";
+import { BASELINE_KEY, contentHash, MEANING_KEY } from "./hash";
 import { resolvePath } from "./links";
 import { writtenNullKeys } from "./schema";
 import { nextSeen, SEEN_KEY } from "./seen";
@@ -391,6 +391,8 @@ function adaptraceFrontmatter(
     Object.assign(fm, newStamps(stamp));
     fm.generated = stamp;
     fm[BASELINE_KEY] = contentHash(fm, write.body, conceptPath);
+    // An edit: dependents compare with the new content (ADR-088).
+    delete fm[MEANING_KEY];
     delete fm.timestamp;
     return fm;
   }
@@ -404,6 +406,8 @@ function adaptraceFrontmatter(
     if (content) {
       fm.generated = stamp;
       fm[BASELINE_KEY] = contentHash(fm, write.body, conceptPath);
+      // An edit: dependents compare with the new content (ADR-088).
+      delete fm[MEANING_KEY];
       delete fm.timestamp;
     }
     return fm;
@@ -411,6 +415,8 @@ function adaptraceFrontmatter(
   if (content) {
     fm.generated = stamp;
     fm[BASELINE_KEY] = contentHash(fm, write.body, conceptPath);
+    // An edit: dependents compare with the new content (ADR-088).
+    delete fm[MEANING_KEY];
     delete fm.timestamp;
   }
   const placed: Frontmatter = {};
