@@ -596,7 +596,12 @@ class Reader {
   }
 
   // A flow key: the node, and whether a ':' follows (moved past it).
-  flowEntry(): { key: unknown; plain: boolean; isPair: boolean } {
+  flowEntry(): {
+    key: unknown;
+    plain: boolean;
+    isPair: boolean;
+    hidden: boolean;
+  } {
     this.flowSpace();
     if (this.ch === "?" && /\s|\n/.test(this.at(1))) {
       this.sink.add("explicit-key");
@@ -606,23 +611,27 @@ class Reader {
     const c = this.ch;
     const quoted = c === '"' || c === "'";
     const plain = this.plainStarts(true);
+    const alias = c === "*";
     const key = this.flowNode();
+    // An alias or a collection as a key: its name, as Bun makes it a
+    // string, may be a content key.
+    const hidden = alias || (key !== null && typeof key === "object");
     this.flowSpace();
     if (
       this.ch === ":" &&
       (quoted || !plain || this.valueIndicator(true) || this.at(1) === "\n")
     ) {
       this.col++;
-      return { key, plain, isPair: true };
+      return { key, plain, isPair: true, hidden };
     }
-    return { key, plain, isPair: false };
+    return { key, plain, isPair: false, hidden };
   }
 
   // The entries of a top-level flow mapping, each with its own issues.
   entries: {
     name: string;
     plain: boolean;
-    stringKey: boolean;
+    hidden: boolean;
     value: unknown;
     issues: Set<ShapeIssue>;
   }[] = [];
@@ -667,7 +676,7 @@ class Reader {
           this.entries.push({
             name,
             plain: e.plain,
-            stringKey: typeof e.key === "string",
+            hidden: e.hidden,
             value,
             issues: this.sink,
           });
@@ -738,8 +747,7 @@ export function contentShapeIssues(
     const last = new Map<string, { v: unknown } | null>();
     for (const e of r.entries) {
       if (e.plain && e.name === "<<") found.add("merge-key");
-      // A key that is not a string (an alias) may set a content key.
-      if (!e.stringKey) found.add("unreadable");
+      if (e.hidden) found.add("unreadable");
       if (!isContent(e.name)) continue;
       if (last.has(e.name)) found.add("duplicate-key");
       for (const i of e.issues) found.add(i);
