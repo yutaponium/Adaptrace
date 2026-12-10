@@ -11,8 +11,8 @@ depends_on:
 verified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00, sha256: { frontmatter: "v1:0d239e684452b7815262bfb01adbbd7250c811daa44c0dbd2e09f5a064a164bd", body: "v1:3fc086f8951cd7b3bfe53971c6e1b962fcf0b493c64565a0d0a20a2fe35649a4" } }
 content_sha256: { frontmatter: "v1:0d239e684452b7815262bfb01adbbd7250c811daa44c0dbd2e09f5a064a164bd", body: "v1:3fc086f8951cd7b3bfe53971c6e1b962fcf0b493c64565a0d0a20a2fe35649a4" }
 dependency_sha256:
-  /decisions/adr-008-okf-alignment.md: v1:2b3c13054395aad9d6858b4ebcf6bc8ed2edb07f0c1a0e989976b782647a9e04
-  /decisions/adr-012-mcp-server.md: v1:10fda82855ab90ccede3eca279ccea7595191c03745106745499abeb6580d486
+  /decisions/adr-008-okf-alignment.md: v1:ab67187723e3681dfa1be14f164edd75fe8cea5ef4219ece71270c81ba0ffa54
+  /decisions/adr-012-mcp-server.md: v1:ab67187723e3681dfa1be14f164edd75fe8cea5ef4219ece71270c81ba0ffa54
 ---
 
 # Markdown以外のファイルは、OKFのresourceとsourcesで指し、SHA-256で変更を知らせる

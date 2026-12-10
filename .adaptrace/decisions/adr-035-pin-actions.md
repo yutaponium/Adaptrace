@@ -8,7 +8,7 @@ generated: { by: claude-code/opus-5.5, at: 2026-11-26T10:51:06+09:00, sha256: { 
 depends_on: /decisions/adr-006-dco.md
 content_sha256: { frontmatter: "v1:5da4aacabf47f2cccbbe6df03477810b6cecbef734dc2b5f87fce28441f3c1f2", body: "v1:10c02c861f698fa08b57cf39cf1ea3a93f1b9d3e078c96a8e2272e94ce7ee155" }
 dependency_sha256:
-  /decisions/adr-006-dco.md: v1:eadcec85b5c72df12d5380eef4c5e64bbb322ceb147c0ac22beab02e7280d202
+  /decisions/adr-006-dco.md: v1:ab67187723e3681dfa1be14f164edd75fe8cea5ef4219ece71270c81ba0ffa54
 ---
 
 # GitHub ActionsをSHAで固定してDependabotで更新し、DependabotのコミットはDCOの対象外にする

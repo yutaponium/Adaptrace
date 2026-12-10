@@ -156,12 +156,10 @@ test("a wording fix by hand: verified with the new hash, the requests settled in
 });
 
 test("--meaning-changed: generated, and refused when nothing changed", async () => {
-  // Nothing changed and no older version kept (ADR-088): refused.
-  const plain = await bundle(false);
-  const nothing = await review(plain, "--meaning-changed");
+  const dir = await bundle(true);
+  const nothing = await review(dir, "--meaning-changed");
   expect(nothing.code).toBe(2);
   expect(nothing.err).toContain("leave out --meaning-changed");
-  const dir = await bundle(true);
   await editBody(dir);
   const r = await review(dir, "--meaning-changed", "--format", "json");
   expect(r.code).toBe(0);

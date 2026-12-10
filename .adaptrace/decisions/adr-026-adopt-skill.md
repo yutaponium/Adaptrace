@@ -11,8 +11,8 @@ depends_on:
 verified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00, sha256: { frontmatter: "v1:4b4f31e216298eab1f08ae667698f58ca9446ea2b9df6c8cafec31dd31e6f472", body: "v1:f413b00f18d37271b2894d71f6a47ed1b6f570cd07b5bcb65dcc4ac3eabc1d63" } }
 content_sha256: { frontmatter: "v1:4b4f31e216298eab1f08ae667698f58ca9446ea2b9df6c8cafec31dd31e6f472", body: "v1:f413b00f18d37271b2894d71f6a47ed1b6f570cd07b5bcb65dcc4ac3eabc1d63" }
 dependency_sha256:
-  /decisions/adr-012-mcp-server.md: v1:10fda82855ab90ccede3eca279ccea7595191c03745106745499abeb6580d486
-  /decisions/adr-022-resource-freshness.md: v1:41981af7ac4b0865aee625940524e7b8bfe08f0096f4fe4d602497296d2a315f
+  /decisions/adr-012-mcp-server.md: v1:ab67187723e3681dfa1be14f164edd75fe8cea5ef4219ece71270c81ba0ffa54
+  /decisions/adr-022-resource-freshness.md: v1:3446f535b0a5ae5d401ea4d440efdcaac63a6c0a309749cb3451cdfff877610e
 ---
 
 # 既存のファイルの取り込みと依存関係の作成は、Claude Codeのskillで対話しながら支援し、リポジトリで配布する

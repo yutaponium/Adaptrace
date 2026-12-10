@@ -8,7 +8,7 @@ modified: { by: adaptrace/test, at: 2026-11-26T00:00:00+09:00 }
 generated: { by: human:sato, at: 2026-09-27T10:00:00+09:00 }
 content_sha256: { frontmatter: "v1:3a2d5ce7ca0b2300889cad65db2ba11dd8d923ef155029aaf2a6dc94613ab8a0", body: "v1:bcc5272e94ee8c025d06552e466ec342bc1035e8c74a44ecec0302404b5a908d" }
 dependency_sha256:
-  /requirements/req-1-mfa.md: v1:afe94e279843f7594b3f8892959f793e96ecd21d1822a2d6eab932f63e269356
+  /requirements/req-1-mfa.md: v1:e89a698f1a3964496a9e48babfa98786e5c021885836a81aa6cf967312fdddd2
 ---
 
 # ADR-0001 認証基盤にIdP-Xを使う

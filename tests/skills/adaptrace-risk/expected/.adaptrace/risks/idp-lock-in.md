@@ -13,7 +13,7 @@ generated: { by: human:sato, at: 2026-10-27T10:00:00+09:00 }
 verified: { by: human:hayashi, at: 2026-11-26T11:00:00+09:00 }
 content_sha256: { frontmatter: "v1:77d6b912bbf7d0de90f0e83bc453e58787a097958cf48fa410f642292210c5fa", body: "v1:7fd9e39f5d11943d5862c7e734f53886829633c73264a0dfc30e2f2caf691867" }
 dependency_sha256:
-  /decisions/adr-0001-idp.md: v1:7a95360ce4b26fefa561bde83c417d331f77aca17da81813c911bb19d639e347
+  /decisions/adr-0001-idp.md: v1:e89a698f1a3964496a9e48babfa98786e5c021885836a81aa6cf967312fdddd2
 ---
 
 # IdP-Xの契約が年単位で、乗り換えにくい

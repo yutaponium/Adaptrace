@@ -44,8 +44,6 @@ const RECORD_KEYS: Record<string, string> = {
     "the hash of the content Adaptrace last wrote or recorded, written with every record; use adaptrace stamp or adaptrace review",
   resource_sha256:
     "the hash of the file at its last review; use adaptrace review --files",
-  meaning_sha256:
-    "the version dependents compare with, kept by a review that changed no meaning (ADR-088); use adaptrace review",
   dependency_sha256:
     "the versions of the dependencies at the last review (ADR-088); use adaptrace review",
 };

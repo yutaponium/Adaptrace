@@ -11,9 +11,9 @@ depends_on:
   - /decisions/adr-031-minutes-skill.md
 content_sha256: { frontmatter: "v1:2b929ba6815fa2ee0b975f3730bb2ff43e99f52933c5d745f054b80008a1a08b", body: "v1:8e2a2bdd946c31935e49ffe2a49b87ca9cb934613f78b242631827eff85de4c9" }
 dependency_sha256:
-  /decisions/adr-026-adopt-skill.md: v1:746822ccbdddb4940975818a2a69dff35089d077a7f81247151425a9d9722746
-  /decisions/adr-029-no-git-dates.md: v1:2bfe464a2ca3d1cab5e21444e4c3e20aee34bfd1de55d524fcc56e3429b2f3be
-  /decisions/adr-031-minutes-skill.md: v1:568185fb62f4546867c36af3472bfe143ee0d1c67bd5b80358163f4283905ead
+  /decisions/adr-026-adopt-skill.md: v1:ee0fa89b2991870b8eace3d51eb9eb13ec97394d9cea4831d1eeaf2f4837fd95
+  /decisions/adr-029-no-git-dates.md: v1:9ad1b91bc1e210890f50c19914627d55298184962e9dc121d1bfccc62928a9dd
+  /decisions/adr-031-minutes-skill.md: v1:784a0607b2ffebd6e78f8e64e956ac944a07dd4d29ad06eebf73fe334630437c
 ---
 
 # 判断の置き換えは、skillが新しい判断を作り、依存していた文書を1件ずつ利用者と決める

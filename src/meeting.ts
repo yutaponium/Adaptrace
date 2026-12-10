@@ -348,7 +348,7 @@ export function meetingDraft(
     `\n${lines.join("\n")}\n`,
   );
   // Without it when it cannot be written: the entry check refuses.
-  const text = withRecordedContent(serialized, path, "created") ?? serialized;
+  const text = withRecordedContent(serialized, path) ?? serialized;
   return { path, text };
 }
 

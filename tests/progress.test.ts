@@ -1,5 +1,5 @@
 import { afterEach, expect, mock, spyOn, test } from "bun:test";
-import { loadBundle, withFiles } from "../src/bundle";
+import { loadBundle } from "../src/bundle";
 import { run } from "../src/cli";
 import { formatProgress } from "../src/cli/commands/progress";
 import { buildGraph } from "../src/graph";

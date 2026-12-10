@@ -10,8 +10,8 @@ depends_on:
   - /decisions/adr-057-validate-strict.md
 content_sha256: { frontmatter: "v1:0c639b93cec66bb9434ae7b508233302ad7a2c68cb0483cf7d867a275dfeef9d", body: "v1:aeb9cf05b465eb70d6df41d834d33421c2229b745bcb3ca1e00cee98b7c2641a" }
 dependency_sha256:
-  /decisions/adr-037-plugin.md: v1:33057fc214a01e19bdc5a8603c18dd497cc8c151013aceb666ab5b527c809ddb
-  /decisions/adr-057-validate-strict.md: v1:527c6338d5094204ac4a7a1111ea32a561e3a939311513c345460c83ef68576e
+  /decisions/adr-037-plugin.md: v1:c545a514917b80d26b4c2bbddfb2ac86ab9de4dd44b0ae0a3c4a2cd3d381771c
+  /decisions/adr-057-validate-strict.md: v1:9bfbf3537baab1e40a8fa5572b2f3b14bc99855f10f3690f054994dffe075605
 ---
 
 # Claude Codeのプラグインに、MCPサーバーと、書いた後に検証するhookを含める

@@ -9,7 +9,7 @@ depends_on:
   - /decisions/adr-008-okf-alignment.md
 content_sha256: { frontmatter: "v1:e13b24763c981a7ea47da84c9268e8cf357bd12ac2561601eb3172ea8c060302", body: "v1:75a942a43f65eeb17673b3eef459b8b939f1418d2f4e9b0f0d4db8b24f9fba54" }
 dependency_sha256:
-  /decisions/adr-008-okf-alignment.md: v1:2b3c13054395aad9d6858b4ebcf6bc8ed2edb07f0c1a0e989976b782647a9e04
+  /decisions/adr-008-okf-alignment.md: v1:ab67187723e3681dfa1be14f164edd75fe8cea5ef4219ece71270c81ba0ffa54
 ---
 
 # 会議以外のやり取りは、型 `Communication` に、日時、手段、参加者を書いて記録する

@@ -183,7 +183,7 @@ if (existsSync(join(repo, ".git"))) {
       let skipping = false;
       for (const l of front.split("\n")) {
         if (
-          /^(state|generated|modified|status|content_sha256|dependency_sha256|meaning_sha256):/.test(
+          /^(state|generated|modified|status|content_sha256|dependency_sha256):/.test(
             l,
           )
         )

@@ -5,6 +5,7 @@
 // content_sha256 now; no date is read, so the order records were written
 // in, branches and clocks do not matter.
 
+import { createHash } from "node:crypto";
 import type { Bundle, Concept } from "./bundle";
 import type { Frontmatter } from "./frontmatter";
 import {
@@ -14,7 +15,7 @@ import {
   parseDocument,
 } from "./frontmatter";
 import { conceptAt, dependencyTargets } from "./graph";
-import { documentVersion } from "./hash";
+import { baselineHash } from "./hash";
 import { reviewedAt, updatedOf } from "./history";
 import { resolvePath } from "./links";
 import { DEPENDENCY_KEYS } from "./schema";
@@ -28,11 +29,20 @@ export const PROPAGATING_KEYS = (
   Object.keys(DEPENDENCY_KEYS) as (keyof typeof DEPENDENCY_KEYS)[]
 ).filter((k) => DEPENDENCY_KEYS[k].propagates);
 
-// The version of a document, as its dependents record it: one hash of its
-// content_sha256, or null when it has none this version reads (never
-// recorded, or a later method), and is not compared.
+// The version of a document, as its dependents record it (ADR-088): one
+// hash of its generated record, its by and its at, as written. Only a
+// record of a change of meaning writes generated, so only one moves it: a
+// review (verified), a review request or a change of other keys does not.
+// Compared for equality alone, never by date. Null, and not compared, when
+// the document has no content_sha256 this version reads (not yet migrated,
+// ADR-082), or no generated with a by and an at.
 export function versionOf(fm: Frontmatter | null | undefined): string | null {
-  return documentVersion(fm);
+  if (baselineHash(fm).kind !== "hash") return null;
+  const g = fm?.generated;
+  if (g === null || typeof g !== "object" || Array.isArray(g)) return null;
+  const { by, at } = g as Record<string, unknown>;
+  if (typeof by !== "string" || typeof at !== "string") return null;
+  return `v1:${createHash("sha256").update(`${by}\n${at}`, "utf8").digest("hex")}`;
 }
 
 // Whether the document has a record (generated, timestamp or verified) a

@@ -10,8 +10,8 @@ depends_on:
   - /decisions/adr-035-pin-actions.md
 content_sha256: { frontmatter: "v1:3707e63dff58b85faa2998dc86722b3cde964f6f13d90a649860723ff080a74e", body: "v1:abb6dafe6132da041ac164231b7801658f655cbee2f906cbac446523aae49cf3" }
 dependency_sha256:
-  /decisions/adr-001-typescript-bun.md: v1:94cc6b4ad60fc63d0dada8001bfede9f870d925f20a45a90714a49a3f9990dba
-  /decisions/adr-035-pin-actions.md: v1:52673af5085f443244dfbe8182adedf668ad5fa69f966ee11d73e7abfcc45ac2
+  /decisions/adr-001-typescript-bun.md: v1:ab67187723e3681dfa1be14f164edd75fe8cea5ef4219ece71270c81ba0ffa54
+  /decisions/adr-035-pin-actions.md: v1:01000aa3f6c51411af70e361304a89110eb26fb049239f6b192e4aa322e88ae7
 ---
 
 # CLIを1つの実行ファイルにして、タグを付けたときにGitHub Actionsで作り、Releaseに添付する

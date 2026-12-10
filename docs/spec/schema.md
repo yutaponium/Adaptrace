@@ -30,7 +30,6 @@ Adaptraceのバンドルは、[OKF 0.2](https://github.com/GoogleCloudPlatform/k
 | `verified` | | `{ by, at }` またはそのリスト。見直して変更が要らなかった記録 | OKF |
 | `content_sha256` | | `{ frontmatter, body }`。Adaptraceが最後に書いた、または記録した時点の内容のハッシュ（下の「内容のハッシュ」）。手で書かない | Adaptrace |
 | `dependency_sha256` | | 依存先ごとの、最後に見直した時点の版（下の「依存先の見直しの記録」）。手で書かない | Adaptrace |
-| `meaning_sha256` | | 依存元が比べる版。意味を変えない見直しの記録で内容が変わったときに、前の版を残す（下の「依存先の見直しの記録」）。手で書かない | Adaptrace |
 | `stale_after` | | この日時以降は古いとみなす | OKF |
 | `review_requested` | | `{ by, at, because }` のリスト。Adaptraceが自動で書き換えた文書の、まだ済んでいない見直しの依頼（下の「見直しの依頼」） | Adaptrace |
 | `resource` | | その文書が表しているもの（URIかパス）。ローカルのファイルなら、`stale` が変更を知らせる | OKF |
@@ -128,7 +127,7 @@ Adaptraceのバンドルは、[OKF 0.2](https://github.com/GoogleCloudPlatform/k
 | warning | `invalid-review-requested` | `review_requested` がリストでない。または、空でない `by` か、UTCオフセット付きの `at` がない項目や、`/` で始まらない `because` がある。`because` は省略するか `null` にしてもよい。`because` の文書が今ないことは警告しない（[ADR-065](../../.adaptrace/decisions/adr-065-review-requested.md)） |
 | warning | `stale-generated` | 内容（本文、`title`、依存関係のキー、`sources`）を変えたのに、`generated` も `verified` も変えていない（下の「更新漏れの検出」）。CLIとMCPの `validate` だけが調べる。`content_sha256` で調べる。`content_sha256` がない文書は調べない（`missing-content-hash`） |
 | warning | `missing-recommended` | 型の推奨キーがない（下の「推奨キー」）。`--strict` のときだけ調べる |
-| warning | `invalid-dependency-hash` | `dependency_sha256` が、`/` で始まるパスから `v1:` と小文字の16進数64桁への写像でない。または、`meaning_sha256` が `v1:` と小文字の16進数64桁でない（下の「依存先の見直しの記録」） |
+| warning | `invalid-dependency-hash` | `dependency_sha256` が、`/` で始まるパスから `v1:` と小文字の16進数64桁への写像でない（下の「依存先の見直しの記録」） |
 | warning | `invalid-content-hash` | `content_sha256` が、`frontmatter` と `body` の2つのキーを持つマッピングでない。または、`v1:` の値が小文字の16進数64桁でない。どの値も方式名（`v2:` など）で始まらない場合も含む（下の「内容のハッシュ」） |
 | warning | `unknown-hash-method` | `content_sha256` が、このバージョンが知らない方式（`v2:` など）。その文書は調べない。`--strict` でも終了コードを変えない。その文書は、`missing-content-hash` でも示す |
 | warning | `missing-content-hash` | 記録（`generated`、`verified`）か見直しの依頼がある文書に、`content_sha256` がない。`content_sha256` が知らない方式の場合も示す（`unknown-hash-method` と重ねて示す）。この文書は、記録のない変更を調べない（`stale-generated` を示さない）。`adaptrace migrate` で追加する（下の「バンドルの移行」）。書き込むコマンドは、この文書を断る（下の「共通の検査」）。v2.xまでは `--strict` のときだけ示し、gitで調べていた |
@@ -318,26 +317,28 @@ dependency_sha256:
 ```
 
 - キーは、依存先のバンドル絶対パスです。対象は、`stale` がたどるキー（`depends_on`、`derived_from`、`satisfies`）の依存先です。`status: deprecated` の依存先も、その文書の版を記録します。ただし、`stale`、`impact`、`progress` は、廃止した依存先とも、その先の依存先とも、`dependency_sha256` で比べません。`impact` の対象が廃止した文書のときも同じです。このとき `impact` と `assess` は、そのことを警告し、`health` を案内します（MCPでは `warning`）。廃止した文書は見直さないので、変更を伝えません。廃止した文書への依存は、`health` が示します。`progress` は、廃止した依存先の先の依存先の見直しを待ちます。その先が変更要求なら、変更要求の `received_at` と比べます
-- 値は、依存先の版です。依存先に `meaning_sha256` があれば、その値です。なければ、依存先の `content_sha256` から作ります。`frontmatter` の値と `body` の値をLFでつないだ文字列の、UTF-8でのSHA-256を、`v1:` に続けて小文字の16進数で書きます
-- `meaning_sha256` は、意味を変えない書き込みで、依存元に変更を伝えないためのキーです。次の書き込みで `content_sha256` が変わると、前の版を `meaning_sha256` に残します。すでにあれば、そのまま残します。`verified` を書く記録、依頼を書く `link`、`supersede` が付け替える依存元です。誤字の修正を `review` で記録しても、依存元は古くなりません。v2では、これらの書き込みは `generated` を動かさず、依存元は古くなりませんでした
-- 意味の変更の記録は、内容が前の記録と同じでも、`meaning_sha256` を削除します。`generated` を書く `stamp`、`review --meaning-changed`、下書きの `link`、`assess` の `generated` の更新案です。依存元は、内容の版と比べます。ほかの編集（`set`、`sync` の取り込みなど）は、内容が変わったときに削除します。内容が変わらない書き込みは、それ以外で `meaning_sha256` を変えません
-- 記録（`generated`、`timestamp`、`verified`）のある文書で、依存先に `content_sha256` があれば比べます。項目の値が依存先の今の版と違うか、項目がなければ、最後の見直しの後に依存先が変わったとみなします
-- 記録のない文書と、`content_sha256` のない依存先は比べません
-- 書くコマンドは、利用者がしたことの種類で、2つの値を決めます。表は1か所（`src/record-kind.ts`）にあり、どのコマンドもこれに従います
+- 値は、依存先の版です。版は、依存先の最新の `generated` の `by` と `at` から作ります。`by` と `at` をLFでつないだ文字列の、UTF-8でのSHA-256を、`v1:` に続けて小文字の16進数で書きます。`at` は、書かれた文字列のまま使います
+- 版は、`generated` を書く記録だけで変わります。`generated` は意味の変更の記録なので、依存元には意味の変更だけが伝わります。`verified` を書く見直し、依頼を書く `link`、`supersede` が付け替える依存元は、内容が変わっても版を変えません。誤字の修正を `review` で記録しても、依存元は古くなりません。v2で日時を比べていたときと同じです
+- 版は、等しいかどうかだけで比べます。日時の前後は使いません。そのため、マージで日時の前後が入れ替わっても、結果は変わりません
+- 内容が前の記録と同じでも、`generated` を書けば版は変わります。記録のない手での変更は、版ではなく `content_sha256` の `stale-generated` で検出します
+- 記録（`generated`、`timestamp`、`verified`）のある文書で、依存先に版があれば比べます。項目の値が依存先の今の版と違うか、項目がなければ、最後の見直しの後に依存先が変わったとみなします
+- 記録のない文書と、版のない依存先は比べません。`content_sha256` のない依存先（まだ移行していない文書）と、`by` と `at` のある `generated` のない依存先には、版がありません
+- 書くコマンドは、利用者がしたことの種類で、`dependency_sha256` に書く値を決めます。依存元が比べる版は、その書き込みが `generated` を書くかで決まります。表は1か所（`src/record-kind.ts`）にあり、どのコマンドもこれに従います
 
-  | 種類 | コマンド | `dependency_sha256` | 依存元が比べる版（`meaning_sha256`） |
+  | 種類 | コマンド | `dependency_sha256` | `generated`（依存元が比べる版） |
   |---|---|---|---|
-  | 見直し | `review`、`settle`、`stamp --verified`、`link --reviewed`、依存関係を外すだけの `link`、`migrate --reviewed`、`assess` の `verified` の更新案 | すべての依存先の今の版 | 残す |
-  | 意味の変わった見直し | `review --meaning-changed`、`settle --changed`、`migrate --reviewed --meaning-changed`。タイトル、依存関係、`sources` を手で変えた文書の `migrate --reviewed` | すべての依存先の今の版 | 内容の版にする |
-  | 意味の変更 | `--verified` のない `stamp`、下書きの `link`、`assess` の `generated` の更新案 | 今の値を残す | 内容の版にする |
-  | 見直しの依頼 | 依頼を書く `link`、`supersede` が付け替える依存元 | 今の値を残す | 残す |
-  | 編集 | `set`、`sync` の取り込み、MCPの `propose_update`、`supersede` の新しい文書 | 今の値を残す | 内容が変われば、内容の版にする |
-  | 新しい文書 | `new`、`extract --write`、`meeting --write`、`sync` の新しいタスク、MCPの `propose_document` | すべての依存先の今の版 | なし |
+  | 見直し | `review`、`settle`、`stamp --verified`、`link --reviewed`、依存関係を外すだけの `link`、`migrate --reviewed`、`assess` の `verified` の更新案 | すべての依存先の今の版 | 書かない |
+  | 意味の変わった見直し | `review --meaning-changed`、`settle --changed`、`migrate --reviewed --meaning-changed`。タイトル、依存関係、`sources` を手で変えた文書の `migrate --reviewed` | すべての依存先の今の版 | 書く |
+  | 意味の変更 | `--verified` のない `stamp`、下書きの `link`、`assess` の `generated` の更新案 | 今の値を残す | 書く |
+  | 見直しの依頼 | 依頼を書く `link`、`supersede` が付け替える依存元 | 今の値を残す | 書かない |
+  | 編集 | `set`、`sync` の取り込み、MCPの `propose_update`、`supersede` の新しい文書 | 今の値を残す | 内容が変われば書く |
+  | 新しい文書 | `new`、`extract --write`、`meeting --write`、`sync` の新しいタスク、MCPの `propose_document` | すべての依存先の今の版 | 書く |
 
   - 「すべての依存先の今の版」を書く見直しは、書く前に、下の「`verified` を書く前の確認」で確認します
   - 「今の値を残す」書き込みでも、記録のなかった文書には、すべての依存先の今の版を書きます。その版に照らして書いたとみなします。下書きの `link` は、新しく加えた依存先を今の版にします。`assess` の `generated` の更新案は、判定した依存先を今の版にします
-  - どのコマンドも、依存しなくなった依存先の項目を削除します。`content_sha256` のない依存先の項目は書きません。項目が残らなければ、キーを削除します
-- 手で書かないでください。`validate` は、形の違う値を `invalid-dependency-hash` で警告します。`meaning_sha256` も同じです。読めない項目は、ないものとして扱います
+  - `migrate --reviewed` が、`by` のない `generated` などを作り直すと、その文書に初めて版ができます。それまで依存元はこの文書と比べていなかったので、依存元の項目は、移行のときと同じく日時から書きます
+  - どのコマンドも、依存しなくなった依存先の項目を削除します。版のない依存先の項目は書きません。項目が残らなければ、キーを削除します
+- 手で書かないでください。`validate` は、形の違う値を `invalid-dependency-hash` で警告します。読めない項目は、ないものとして扱います
 - `progress` の起点と変更要求の比較は、`received_at` の日時で行います（下の「見直しの状況」）
 
 ### バンドルの移行（`adaptrace migrate`）
@@ -382,7 +383,7 @@ dependency_sha256:
   - `created` のない文書には、元の記録（`generated` と `verified`）と新しい記録のうち、最も古い記録の `by` と `at` で `created` を書きます。削除する記録も含めます。旧形式の `timestamp` は `by` がないので含めません。`created` は内容の日時より後にしないためです。日時を移行できなかった文書に、ほかに `created` を書くコマンドがないためです
   - 断るのは次の文書です。規則に合い、内容の日時（`generated` か `timestamp`）があり、旧形式の `timestamp` がない文書（見直しは `review` で記録します）、`validate` のエラーがある文書（手で修正します）、後のバージョンが書いた `content_sha256` がある文書（Adaptraceを更新します）、フロントマターを安全に書き換えられない文書（コメントや引用符のあるキーなど。手で修正します）です
   - 記録の後に変わった依存先があれば、`--ack` で確認を求めます。`generated` に記録するときも同じです（下の「`verified` を書く前の確認」）
-  - `--meaning-changed` を付けたのに、内容が `content_sha256` と同じ文書も断ります。ただし、`meaning_sha256` がある文書は断りません。依存元に変更を伝えられるためです
+  - `--meaning-changed` を付けたのに、内容が `content_sha256` と同じ文書も断ります
 - `adaptrace.yml` の `format` がこのバージョンより新しいときと、`adaptrace.yml` を読めないときは、使い方の誤り（終了コード2）にします
 - 指定したディレクトリを、バンドルのルートとして扱います。バンドルのルートの印は、`adaptrace.yml` と、`okf_version` を書いた `index.md` です（[ADR-083](../../.adaptrace/decisions/adr-083-bundle-root.md)）。`log.md` は、OKFではどの階層にも置け、プロジェクトのファイルの場合もあるので、印として使いません
 - 上の階層に印があるとき、指定したディレクトリはバンドルの中のディレクトリなので、使い方の誤り（終了コード2）にします。下の階層に印があるときも、別のバンドルを含むディレクトリなので、使い方の誤りにします。指定したディレクトリに印があっても同じです。`--write` の有無にかかわらず、位置引数でも `--bundle` でも同じです。そのディレクトリに `adaptrace.yml` を作らないためです
@@ -467,7 +468,7 @@ adaptrace stamp decisions/adr-0002-ses.md --by human:sato --verified  # 言い�
 
 - 文書を指定すると、`generated` を書きます。`generated` にあるほかの項目は残します。書き直すとフロントマターのコメントが消えるときは、使い方の誤りにします。`--verified` では、`verified` に項目を追加します。どちらも、`content_sha256` を今の内容のハッシュにします。`modified` も書きます。古い `timestamp` は、`generated` を書くときに削除します。v2.xが `generated` に書いた `sha256` は、書き直すときに削除します
 - `--by` は必須です。内容を変えた人か、見直した人です。空の値は使い方の誤りです。日時は `--at` で指定できます。指定がなければ今の日時をUTCで書きます。`--at` の決まりは `supersede` と同じです。文書の最新の記録か `modified` より前の日時は、使い方の誤りです。その記録は最新にならず、`modified` も戻るためです
-- `generated` のある文書で、内容が `content_sha256` と同じなら、`stamp` で `generated` を書くことは使い方の誤りです（[ADR-088](../../.adaptrace/decisions/adr-088-dependency-hash.md)）。版が変わらないので、依存元に変更を伝えられないためです。ただし、`meaning_sha256` がある文書には書けます。意味を変えない記録で内容が変わった後なので、`generated` で依存元に変更を伝えられます。v2では、最新の記録が `verified` のときと、見直しの依頼が残っているときも書けました。見直しの記録には、`review` を使います（[ADR-077](../../.adaptrace/decisions/adr-077-review-command.md)）
+- 内容が `content_sha256` と同じで、最新の記録が `generated` で、見直しの依頼が残っていない文書に `generated` を書くことは、使い方の誤りです。最新の記録が `verified` なら書けます。誤って `--verified` で記録した変更を、`generated` で記録し直せます。依頼が残っていれば書けます。依頼の元になった書き換えを、内容の変更として記録できます。内容は変わっていないので、依存元が古くなったと示されるだけだからです。見直しの記録には、`review` を使います（[ADR-077](../../.adaptrace/decisions/adr-077-review-command.md)）
 - 見直しの依頼（`review_requested`）は変えません。依頼を済ませるときは、`review` を使います（下の「見直しの記録」）
 - `--verified` は、文書が依存先より古いときは、使い方の誤りにします（下の「`verified` を書く前の確認」）
 - 最初に共通の検査を行います（上の「共通の検査」）。`validate` のエラーがある文書には書きません。ただし、依存先の文書が存在しない誤り（`dependency-target`）は除きます。URLやバンドルの外を指す依存先は除きません。手の変更を先に記録し、その後に `link --remove` で外せるようにするためです
@@ -565,7 +566,7 @@ adaptrace settle tasks/sender.md --changed --by human:sato                      
   - `--because` の文書についての依頼がない
   - 読めない項目（`by` がない、`at` にUTCオフセットがないなど）がある文書は、共通の検査で断ります。見直してから `migrate <文書> --reviewed --by <actor>` で記録します（上の「共通の検査」）
   - `--changed` がなく、依頼の後に内容が変わっている文書（`stale-generated`）。見直しで本文の意味が変わったなら、`--changed` を付けます。言い回しだけなら、先に `stamp --verified` で記録します
-  - `--changed` で、内容が `content_sha256` と同じで、`meaning_sha256` がない文書。依頼の後に何も変えておらず、依存元に伝える変更がないためです
+  - `--changed` で、内容が `content_sha256` と同じ文書。依頼の後に何も変えていないためです
   - `--changed` で、`content_sha256` の後に `title`、依存関係のキー、`sources` が記録なしに変わっている文書。`review` と同じく、`settle` が記録するのは手で修正した本文だけです。先に `stamp` で記録してください
 - 既定では差分を示すだけです。`--write` を付けると書き込みます。`--at` の決まりは `stamp` と同じです
 - `--format json`：`path`、`record`、`settled`、`kept`、`written`、`diff`、`newIssues`、`errors`、`writeError` を返します。`settled` は削除した項目の `because`（ない項目は `null`）、`kept` は残した項目の数です
@@ -599,7 +600,7 @@ adaptrace review tasks/sender.md --files --by human:sato                        
   - 依頼がない文書で `--because` を指定した場合と、`--because` の文書についての依頼がない場合
   - `review_requested` がリストでない文書と、`validate` のエラーがある文書。ただし、`settle` と同じく、存在しない依存先（`dependency-target`）は除きます
   - 読めない項目がある文書。`settle` と同じく、共通の検査で断ります
-  - `--meaning-changed` で、内容が `content_sha256` と同じで、`meaning_sha256` がない文書
+  - `--meaning-changed` で、内容が `content_sha256` と同じ文書
   - `content_sha256` の後に、`title`、依存関係のキー、`sources` が記録なしに変わっている文書。`--meaning-changed` があっても断ります。人が手で変更するのは本文だけとし、これらのキーはCLI、MCPのツール、skillで変更するためです。先に `stamp` で記録してください。手で変えた依存関係は、元に戻してから `link` で変更することもできます。`content_sha256` と比べます
   - `--meaning-changed` がなく、記録（`generated`、`verified`）がない文書。内容が記録されていないためです
   - 規則に合わない文書（上の「共通の検査」）。`--meaning-changed` があっても断ります。文書の全体を見直したなら、`migrate <文書> --reviewed --by <actor>` で記録します
@@ -1146,7 +1147,7 @@ ADR-063で統一した意味を、コマンドごとにまとめます。完了�
 |---|---|
 | `propose_update` | 内容が変わったときだけ、`generated` を進めます。`modified` は常に進めます |
 | `validate` | `stale-generated` は、内容の変更だけを数えます。`state` などだけの変更では出しません |
-| `stamp` | `generated` があり、内容が `content_sha256` と同じで、`meaning_sha256` がなければ、`--verified` なしでは断ります |
+| `stamp` | 最新の記録が `generated` で、内容が `content_sha256` と同じで、見直しの依頼がなければ、`--verified` なしでは断ります |
 
 ## MCPサーバー（`adaptrace mcp [bundle]`）
 

@@ -11,9 +11,9 @@ depends_on:
   - /decisions/adr-050-new-command.md
 content_sha256: { frontmatter: "v1:f1ec80466f4483eda9394ddc93d06c6690286546a0d1ccaba75f45d46a34a426", body: "v1:e7a9e1dc8680a3f31006d652995143fce7e7bdf76cc7e894c1383db878c9eff0" }
 dependency_sha256:
-  /decisions/adr-048-communication-type.md: v1:e330a2f8edfa733432c93b4d45f005029d69aac293b9ed2bcc9673d58bf362f7
-  /decisions/adr-049-recommended-keys.md: v1:0bc4f4c473d33d4a3ed564d847a0dcd76c4563d2e4e9b99cac335b3497d706c6
-  /decisions/adr-050-new-command.md: v1:cb49e6124fd8c8094303a62b9ef7574a940e90082aeece007c7424a9b3d8d1ed
+  /decisions/adr-048-communication-type.md: v1:e5c1b20b04c6b4eff9d9fb704cb421329ee179ef47f2fe8db9f32673148c33ac
+  /decisions/adr-049-recommended-keys.md: v1:e5c1b20b04c6b4eff9d9fb704cb421329ee179ef47f2fe8db9f32673148c33ac
+  /decisions/adr-050-new-command.md: v1:22001c924b67de8bbedd0f417275d307bfa762ffd565a3764d266a52de43388b
 ---
 
 # やり取りの記録は、skill `adaptrace-record` が `adaptrace new` で作り、そこから生まれた文書を `derived_from` でつなぐ

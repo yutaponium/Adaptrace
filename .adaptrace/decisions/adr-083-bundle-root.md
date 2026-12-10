@@ -11,8 +11,8 @@ generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T00:02:13Z, sha256: 
 verified: { by: claude-code/claude-opus-5-5, at: 2026-12-09T00:17:40Z, sha256: { frontmatter: "v1:74e32c9ba9cabc8895d746f7ff0ba962d0ec1b397c2b03bf0cc8d78ad7eb9e9c", body: "v1:228847e3d2243a839a167d1891bacb321a450c4afc1b280d2f76e5d14eab4d53" } }
 content_sha256: { frontmatter: "v1:74e32c9ba9cabc8895d746f7ff0ba962d0ec1b397c2b03bf0cc8d78ad7eb9e9c", body: "v1:228847e3d2243a839a167d1891bacb321a450c4afc1b280d2f76e5d14eab4d53" }
 dependency_sha256:
-  /decisions/adr-008-okf-alignment.md: v1:2b3c13054395aad9d6858b4ebcf6bc8ed2edb07f0c1a0e989976b782647a9e04
-  /decisions/adr-082-entry-check.md: v1:a05f847e402e74a80a004bff89d983e43baad839b812e12dd27a68d51f0faf80
+  /decisions/adr-008-okf-alignment.md: v1:ab67187723e3681dfa1be14f164edd75fe8cea5ef4219ece71270c81ba0ffa54
+  /decisions/adr-082-entry-check.md: v1:4cf8d495bf71877506b81caaa29d19df8a5a58260fd9059e5ec2ea8744d6e14f
 ---
 
 # `adaptrace.yml` があるディレクトリを、バンドルのルートとする

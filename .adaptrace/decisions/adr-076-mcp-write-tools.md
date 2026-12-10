@@ -10,8 +10,8 @@ modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-07T16:50:26Z, sha256: { frontmatter: "v1:21136820236aa22828cfe0a36c6ebfb21467b72424efb1809639713342175b5e", body: "v1:51a8949397d448ee9debbe736cc890ba576e8b64e94f946b0658a749c8bc16bb" } }
 content_sha256: { frontmatter: "v1:21136820236aa22828cfe0a36c6ebfb21467b72424efb1809639713342175b5e", body: "v1:51a8949397d448ee9debbe736cc890ba576e8b64e94f946b0658a749c8bc16bb" }
 dependency_sha256:
-  /decisions/adr-012-mcp-server.md: v1:10fda82855ab90ccede3eca279ccea7595191c03745106745499abeb6580d486
-  /decisions/adr-072-link-and-settle.md: v1:015510e2fe8df8470b6913c877082b469c232031c5efc88cab003f5e43f6d636
+  /decisions/adr-012-mcp-server.md: v1:ab67187723e3681dfa1be14f164edd75fe8cea5ef4219ece71270c81ba0ffa54
+  /decisions/adr-072-link-and-settle.md: v1:683c70d426d87bc0d046defa1f820b316f1195d540e7c208e061f3fe1683fb95
 ---
 
 # MCPに、依存関係の変更、見直しの依頼を済ませること、見直しの記録、判断の置き換えの提案のツールを追加し、ツールの説明文を短くする

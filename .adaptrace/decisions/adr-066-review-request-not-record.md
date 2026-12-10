@@ -12,9 +12,9 @@ depends_on:
   - /decisions/adr-065-review-requested.md
 content_sha256: { frontmatter: "v1:0b6e36f59129919a146cb8a7b3ae08ac40ea3e168a0358da2c2e9b6718207099", body: "v1:6518bc6ffc930b2a9cd7748cac2e9a873ff40cbe42af82b8654a774498e40f5d" }
 dependency_sha256:
-  /decisions/adr-029-no-git-dates.md: v1:2bfe464a2ca3d1cab5e21444e4c3e20aee34bfd1de55d524fcc56e3429b2f3be
-  /decisions/adr-063-semantics.md: v1:eae3d642b2191d9e6a889fa97ebcd9a684a999bb392332416009dccb2d6ee909
-  /decisions/adr-065-review-requested.md: v1:64f70501aee5a37d61bbf7a860db7d4d3daca3ffee4834778f03f3b895cbe322
+  /decisions/adr-029-no-git-dates.md: v1:9ad1b91bc1e210890f50c19914627d55298184962e9dc121d1bfccc62928a9dd
+  /decisions/adr-063-semantics.md: v1:9b125e778484181bc0a42765daad937c6f2aa1489ffa973bcd2a6b89d74b73e8
+  /decisions/adr-065-review-requested.md: v1:9a32f55e2dd4b6d6f971792fa687408515f1c3e3632d1e5aa758cd40a8e9fb81
 ---
 
 # 見直しの依頼を追加した変更は、更新漏れの検出で記録として数えない

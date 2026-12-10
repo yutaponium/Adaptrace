@@ -10,8 +10,8 @@ depends_on:
   - /decisions/adr-033-health.md
 content_sha256: { frontmatter: "v1:2f5de97ab0e4967cda4bdc35ab4960f6e658baa0382e79bddc4595c1cf270e07", body: "v1:34d64844878b8852f93bf08a49a572fe9e9a8a6c35cfea2520e7c2cdc4543b7c" }
 dependency_sha256:
-  /decisions/adr-032-supersede-skill.md: v1:d20710bf0614a9dcf87fe1617284bdb4a856cf4766b702d0c3d13d8ec0980ebc
-  /decisions/adr-033-health.md: v1:6fe096df4442c3651c2d2bd65f3dc425379a3e1b771cf7789eff663aa7502825
+  /decisions/adr-032-supersede-skill.md: v1:4a4bdfd7ef39d968ef1d0c481db431f9db4914a86f2c1f0f9cd7cb27f39cc74b
+  /decisions/adr-033-health.md: v1:ea8b3abf1dfa7f0c80d2d2631ecdf65d40980c13ebd5d1ba55022fc7395eab72
 ---
 
 # ヘルスチェックの結果は、skillが項目ごとに扱いを利用者と決め、承認された修正だけを書く

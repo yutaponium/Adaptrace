@@ -9,7 +9,7 @@ depends_on:
   - /decisions/adr-058-basis-keys.md
 content_sha256: { frontmatter: "v1:483a72cb0c004997901290ad163ddc7f6495c9e0b91b0fd3936505ee80487b58", body: "v1:f3f3740cc456282edb17451989affddf5ebb43c99a7e5d0964a366935a8cc413" }
 dependency_sha256:
-  /decisions/adr-058-basis-keys.md: v1:ca79885ffaea9860839556b2cfd656ab9281da545938f62f5f74d7d1acdfd65a
+  /decisions/adr-058-basis-keys.md: v1:02b6f588bd83886fc4983c756741bd4b545fe50a2d0991824cbc601c9c7edc3d
 ---
 
 # 根拠のないADRに、後から根拠を追加してよい

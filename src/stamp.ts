@@ -18,7 +18,6 @@ import {
   baselineHash,
   contentHash,
   documentHash,
-  keepsOlderVersion,
   sameHash,
   UNSAFE_BASELINE,
 } from "./hash";
@@ -242,23 +241,27 @@ export function planStamp(
     let docStamp = stamp;
     if (parsed.ok && parsed.frontmatter !== null) {
       const fm = parsed.frontmatter;
-      // generated records a change of meaning, which its dependents see
-      // by its version (ADR-088). Refused when the content is what
-      // Adaptrace last wrote or recorded (content_sha256, ADR-086) and no
-      // older version is kept for them (meaning_sha256): the version would
-      // not change, so the record would tell them nothing.
-      // Only stamp's own record of a change of meaning: a review (migrate
-      // --reviewed) is checked by its command, and a document with no
-      // generated gets its content date, which changes no version.
-      if (kind === "changed" && fm.generated !== undefined) {
+      // generated for a content that has not changed since its record
+      // would make what depends on it look out of date for nothing.
+      if (!options.verified) {
+        // Refused when the content is what Adaptrace last wrote or
+        // recorded (content_sha256, ADR-086), generated is the latest
+        // record, and no review request is left. A request left tells of a
+        // rewrite or a dependency changed since generated, which the person
+        // may record as a change. A newer verified is a review: the meaning
+        // change it may have missed is still recorded with generated.
+        // generated moves the version its dependents compare with
+        // (ADR-088), whether or not the content changed.
         const base = baselineHash(fm);
+        const requests = fm.review_requested;
         if (
           base.kind === "hash" &&
           sameHash(base.hash, contentHash(fm, parsed.body, path)) &&
-          !keepsOlderVersion(fm)
+          latestRecords(fm).includes(fm.generated) &&
+          !(Array.isArray(requests) && requests.length > 0)
         ) {
           return {
-            error: `${path}: its content has not changed since its latest record, so a generated would change nothing its dependents compare with: no record is needed for a change of other keys (set only modified); to record a review, use --verified`,
+            error: `${path}: its content has not changed since its latest record: no record is needed for a change of other keys (set only modified); to record a review, use --verified`,
           };
         }
       }
@@ -311,11 +314,7 @@ export function planStamp(
     }
     // The content recorded, in content_sha256 (ADR-086), and what the
     // dependents compare with (ADR-088).
-    const baselined = withRecordedContent(
-      withModified(text, docStamp),
-      path,
-      kind,
-    );
+    const baselined = withRecordedContent(withModified(text, docStamp), path);
     if (baselined === null) return { error: `${path}: ${UNSAFE_BASELINE}` };
     changes.push({
       path,

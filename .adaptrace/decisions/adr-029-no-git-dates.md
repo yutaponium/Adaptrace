@@ -11,9 +11,9 @@ depends_on:
   - /decisions/adr-028-review-skill.md
 content_sha256: { frontmatter: "v1:c9485ac71c57871f66d7d68a3fa18369ae18847dc40130e7ac625137b2a72667", body: "v1:0365270aac81cb60e400e0107d03e06ff7c92b3790709ed2aa5973f8f850d2b4" }
 dependency_sha256:
-  /decisions/adr-010-last-updated.md: v1:0944e4b4db86bbd61cf0af18e7ddcd4c5a6cd8f88a0b07f611d246a21285b7d1
-  /decisions/adr-021-verified-review-followup.md: v1:7965d88e31f5020448e6b0c61aa904896eac5b4d6ea77b66cbcbe1f254c8540c
-  /decisions/adr-028-review-skill.md: v1:5ca3a05ef1c6218fccb64ac870890d9f4faf91db6bed912a3aa53d14619b804b
+  /decisions/adr-010-last-updated.md: v1:ab67187723e3681dfa1be14f164edd75fe8cea5ef4219ece71270c81ba0ffa54
+  /decisions/adr-021-verified-review-followup.md: v1:efa36a951f29dcec2a2e4afdd55a0bffdc8f0627e054bdd4ca53d3683869ab16
+  /decisions/adr-028-review-skill.md: v1:864d85970013c98371c9b704205e4c4292555ea64979ca6be52b852d193d380f
 ---
 
 # 最終更新にgitの日時を使わず、gitは更新漏れの検出と移行にだけ使う

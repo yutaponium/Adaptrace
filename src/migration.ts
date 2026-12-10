@@ -26,10 +26,10 @@ import {
 import { type FormIssue, formIssues, VALIDATE_ERRORS } from "./conformance";
 import { backfillable, latestRecords, legacyBaseline } from "./drift";
 import { comments, parseDocument } from "./frontmatter";
-import { BASELINE_KEY, baselineHash, safeBaseline } from "./hash";
+import { BASELINE_KEY, safeBaseline } from "./hash";
 import { git, hasContentDate } from "./history";
 import { migrateDates } from "./migrate";
-import { RECORD_RULES, type RecordKind } from "./record-kind";
+import type { RecordKind } from "./record-kind";
 import { planWholeReview } from "./review";
 import { DATETIME } from "./schema";
 import {
@@ -37,6 +37,7 @@ import {
   seenFromDates,
   seenOf,
   UNSAFE_SEEN,
+  versionOf,
   writeSeen,
 } from "./seen";
 import { type Stamp, withModified } from "./stamps";
@@ -189,9 +190,11 @@ function planBaselines(
 }
 
 // dependency_sha256 from the dates (ADR-088): in each document with a
-// record that has none, when the format is raised; or, with `hashed`, the
-// entries missing for the documents that just got content_sha256 (they
-// were not compared before): in those documents, and in their dependents.
+// record that has none, when the format is raised; or, with `hashed`, for
+// the documents that had no version before (no content_sha256, or no
+// generated with a by and an at), so were not compared: the entries missing
+// in those documents, and their dependents' entries for them, which were
+// not compared either.
 // One that cannot be written safely is noted: stale lists it against each
 // dependency until it is reviewed.
 function planSeen(
@@ -224,8 +227,10 @@ function planSeen(
     if (dated === null) continue;
     const old = seenOf(fm);
     const next: Record<string, string> = Object.fromEntries(old);
+    let moved = false;
     for (const [key, value] of Object.entries(dated)) {
-      if (old.has(key)) continue;
+      if (old.has(key) && hashed?.has(key.slice(1)) !== true) continue;
+      if (old.get(key) === value) continue;
       if (
         hashed !== undefined &&
         !hashed.has(concept.path) &&
@@ -234,8 +239,9 @@ function planSeen(
         continue;
       }
       next[key] = value;
+      moved = true;
     }
-    if (Object.keys(next).length === old.size) continue;
+    if (!moved) continue;
     const before = read(concept.path);
     const text = writeSeen(before, next, had ? fm[SEEN_KEY] : undefined);
     if (text === null) {
@@ -408,25 +414,22 @@ export function planMigrate(
             "migrate --reviewed takes the one document you reviewed, as review does",
         };
       }
-      // Those given their first content_sha256: their dependents could not
-      // record them before (ADR-088).
+      // Those with no version before (ADR-088): their dependents could
+      // not compare with them, and compare from the dates now.
       const hashed = new Set(
         [...new Set(named)].filter(
           (p) =>
             bundle.concepts.get(p) !== undefined &&
-            // None, or one this version cannot read.
-            baselineHash(bundle.concepts.get(p)?.frontmatter).kind !== "hash",
+            versionOf(bundle.concepts.get(p)?.frontmatter) === null,
         ),
       );
-      // Reviews that keep the version dependents compare with (ADR-088).
+      // Reviews that keep the version dependents compare with: those that
+      // write no generated (ADR-088).
       const keeping = new Set<string>();
       for (const path of [...new Set(named)]) {
         const refused = planReviewed(current(), path, readNow, stamp, options);
         if ("error" in refused) return refused;
-        if (
-          refused.kind !== undefined &&
-          RECORD_RULES[refused.kind].dependents === "keep"
-        ) {
+        if (refused.kind === "reviewed") {
           keeping.add(path);
         }
         changes.set(path, {

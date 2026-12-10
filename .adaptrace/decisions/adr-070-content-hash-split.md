@@ -13,11 +13,11 @@ modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T23:40:00+09:00, sha256: { frontmatter: "v1:8e74a0636ff6dd0fcfd58b07284243891533442a0170753e7c397e0a2fd47f0a", body: "v1:5f30f507878e6dc52a3f22094a29e5a917f6131c2b7724b8b29e194fbc5a009a" } }
 content_sha256: { frontmatter: "v1:8e74a0636ff6dd0fcfd58b07284243891533442a0170753e7c397e0a2fd47f0a", body: "v1:5f30f507878e6dc52a3f22094a29e5a917f6131c2b7724b8b29e194fbc5a009a" }
 dependency_sha256:
-  /decisions/adr-064-content-hash.md: v1:76503173654e0ca38a4cef21c2fcbee925cfef83b6fcb8204524322daaf540fb
-  /decisions/adr-065-review-requested.md: v1:64f70501aee5a37d61bbf7a860db7d4d3daca3ffee4834778f03f3b895cbe322
-  /decisions/adr-066-review-request-not-record.md: v1:8a3ef008c7d0e8428b6f1c3f9d1bb1481f8a6feb0afa2a9bdaa8d284647f94de
-  /decisions/adr-067-review-request-removal.md: v1:4c8d2e7b529bfd1f294ad4663230981589405da46f2fefe3b6b51906e18e3e37
-  /decisions/adr-069-stale-generated-before-supersede.md: v1:95ca742efc17b20162640a21db0745d133f82eae536c477959df612cd8858f39
+  /decisions/adr-064-content-hash.md: v1:9b125e778484181bc0a42765daad937c6f2aa1489ffa973bcd2a6b89d74b73e8
+  /decisions/adr-065-review-requested.md: v1:9a32f55e2dd4b6d6f971792fa687408515f1c3e3632d1e5aa758cd40a8e9fb81
+  /decisions/adr-066-review-request-not-record.md: v1:4fc3e75bbd79de90e552852b4aa3ec51beb39af040345a492c91bb8b9b7a10cf
+  /decisions/adr-067-review-request-removal.md: v1:aa26e0f1ea552c4c77a4f8477043d84dc4ebb49b651b79300e1d67babaab667f
+  /decisions/adr-069-stale-generated-before-supersede.md: v1:022c1def3bd6dce45b7effc4a8002719aec29c618ea2b05b314d85b0995758ff
 ---
 
 # 内容のハッシュをフロントマター側と本文側の2つにし、見直しの依頼にも記録する

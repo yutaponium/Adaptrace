@@ -690,7 +690,6 @@ test("stamp --verified of several documents: a dependency recorded without a cha
     ).code,
   ).toBe(0);
   expect(await staleKinds(dir, "tasks/t.md")).toEqual([]);
-  expect(await meaning(dir, "requirements/r.md")).toMatch(/^v1:/);
 });
 
 test("a review without a change of meaning keeps the version dependents compare with; an edit or --meaning-changed gives them the new one", async () => {
@@ -702,15 +701,12 @@ test("a review without a change of meaning keeps the version dependents compare 
   // A wording fix, reviewed: t stays as it was.
   await typo();
   expect((await review(dir, "requirements/r.md")).code).toBe(0);
-  expect(await meaning(dir, "requirements/r.md")).toMatch(/^v1:/);
   expect(await staleKinds(dir, "tasks/t.md")).toEqual([]);
-  // Another, still: the version kept is the one before both.
-  const kept = await meaning(dir, "requirements/r.md");
+  // Another, still: the version is the one before both.
   await typo();
   expect((await review(dir, "requirements/r.md")).code).toBe(0);
-  expect(await meaning(dir, "requirements/r.md")).toBe(kept);
   expect(await staleKinds(dir, "tasks/t.md")).toEqual([]);
-  // A change of meaning: t is to review, and the key is gone.
+  // A change of meaning: t is to review.
   await typo();
   expect(
     (
@@ -724,7 +720,6 @@ test("a review without a change of meaning keeps the version dependents compare 
       ])
     ).code,
   ).toBe(0);
-  expect(await meaning(dir, "requirements/r.md")).toBeUndefined();
   expect(await staleKinds(dir, "tasks/t.md")).toEqual([
     "older-than-dependency",
   ]);
@@ -735,7 +730,6 @@ test("an edit after a review without a change of meaning gives dependents the ne
   const r = await readFile(join(dir, "requirements/r.md"), "utf8");
   await writeFile(join(dir, "requirements/r.md"), `${r}\nTypo fixed.\n`);
   expect((await review(dir, "requirements/r.md")).code).toBe(0);
-  expect(await meaning(dir, "requirements/r.md")).toMatch(/^v1:/);
   // set of a key out of the content: nothing changes for t.
   expect(
     (
@@ -750,17 +744,12 @@ test("an edit after a review without a change of meaning gives dependents the ne
       ])
     ).code,
   ).toBe(0);
-  expect(await meaning(dir, "requirements/r.md")).toMatch(/^v1:/);
   expect(await staleKinds(dir, "tasks/t.md")).toEqual([]);
   expect((await retitle(dir, "requirements/r.md", "Login v2")).code).toBe(0);
-  expect(await meaning(dir, "requirements/r.md")).toBeUndefined();
   expect(await staleKinds(dir, "tasks/t.md")).toEqual([
     "older-than-dependency",
   ]);
 });
-
-const meaning = async (dir: string, path: string) =>
-  (await loadBundle(dir)).concepts.get(path)?.frontmatter.meaning_sha256;
 
 test("stamp of a change of meaning after stamp --verified gives dependents the new version", async () => {
   const dir = await bundle();
@@ -776,12 +765,10 @@ test("stamp of a change of meaning after stamp --verified gives dependents the n
       "--write",
     ]);
   expect((await stamp("--verified")).code).toBe(0);
-  expect(await meaning(dir, "requirements/r.md")).toMatch(/^v1:/);
   expect(await staleKinds(dir, "tasks/t.md")).toEqual([]);
   const second = await stamp();
   expect(second.err).toBe("");
   expect(second.code).toBe(0);
-  expect(await meaning(dir, "requirements/r.md")).toBeUndefined();
   expect(await staleKinds(dir, "tasks/t.md")).toEqual([
     "older-than-dependency",
   ]);
@@ -869,7 +856,6 @@ test("a review request written by link or supersede keeps the version the depend
       ])
     ).code,
   ).toBe(0);
-  expect(await meaning(dir, "tasks/t.md")).toMatch(/^v1:/);
   expect(await staleKinds(dir, "tasks/u.md")).toEqual([]);
 });
 
@@ -878,8 +864,6 @@ test("migrate --reviewed that only makes generated anew keeps the version depend
   const path = join(dir, "requirements/r.md");
   await writeFile(path, `${await readFile(path, "utf8")}\nTypo fixed.\n`);
   expect((await review(dir, "requirements/r.md")).code).toBe(0);
-  const kept = await meaning(dir, "requirements/r.md");
-  expect(kept).toMatch(/^v1:/);
   // generated loses its by by hand: migrate --reviewed makes it anew.
   await writeFile(
     path,
@@ -898,7 +882,6 @@ test("migrate --reviewed that only makes generated anew keeps the version depend
   ]);
   expect(r.err).toBe("");
   expect(r.code).toBe(0);
-  expect(await meaning(dir, "requirements/r.md")).toBe(kept);
   expect(await staleKinds(dir, "tasks/t.md")).toEqual([]);
 });
 
@@ -922,7 +905,6 @@ test("migrate --reviewed of a wording fix by hand, with generated made anew, kee
   ]);
   expect(r.err).toBe("");
   expect(r.code).toBe(0);
-  expect(await meaning(dir, "requirements/r.md")).toMatch(/^v1:/);
   expect(await staleKinds(dir, "tasks/t.md")).toEqual([]);
 });
 
@@ -1129,7 +1111,7 @@ test("impact of a document without content_sha256 marks every document it reache
   });
 });
 
-test("the migration to format 2 records a dependency without a date, which stale did not compare", async () => {
+test("the migration to format 2 records no entry for a dependency without generated, which has no version and is not compared", async () => {
   const dir = await bundle(1);
   // x has a hash but no date; d depends on it.
   await writeFile(
@@ -1146,9 +1128,7 @@ test("the migration to format 2 records a dependency without a date, which stale
   );
   const r = await cli(dir, ["migrate", "--write"]);
   expect(r.code).toBe(0);
-  expect(Object.keys((await seen(dir, "tasks/d.md")) ?? {})).toEqual([
-    "/tasks/x.md",
-  ]);
+  expect(Object.keys((await seen(dir, "tasks/d.md")) ?? {})).toEqual([]);
   expect(await staleKinds(dir, "tasks/d.md")).toEqual([]);
 });
 

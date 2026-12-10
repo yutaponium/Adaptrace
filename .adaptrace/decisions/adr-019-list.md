@@ -10,7 +10,7 @@ depends_on:
 verified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00, sha256: { frontmatter: "v1:b0046e2c0de424a45b40767ef201d1f7b599ba719bd2cbcac8cbc3bc0bfd3ffe", body: "v1:7b898fb22862e29a37dd36c82d3f41eade75e0edae7a49ca75ac3693d11bdb79" } }
 content_sha256: { frontmatter: "v1:b0046e2c0de424a45b40767ef201d1f7b599ba719bd2cbcac8cbc3bc0bfd3ffe", body: "v1:7b898fb22862e29a37dd36c82d3f41eade75e0edae7a49ca75ac3693d11bdb79" }
 dependency_sha256:
-  /decisions/adr-010-last-updated.md: v1:0944e4b4db86bbd61cf0af18e7ddcd4c5a6cd8f88a0b07f611d246a21285b7d1
+  /decisions/adr-010-last-updated.md: v1:ab67187723e3681dfa1be14f164edd75fe8cea5ef4219ece71270c81ba0ffa54
 ---
 
 # 文書の一覧は、フロントマターのキーを列にした表として出力する

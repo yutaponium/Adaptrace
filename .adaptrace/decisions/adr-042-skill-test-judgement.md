@@ -9,7 +9,7 @@ depends_on:
   - /decisions/adr-026-adopt-skill.md
 content_sha256: { frontmatter: "v1:8a147f4b2360cc54a8d76509037251727a3cfae6c7c73a3bed98ac9a6b34edab", body: "v1:de56978017aecf58252b09ccbcfe085a9f57d1872e32a961c97bc1c5df628af3" }
 dependency_sha256:
-  /decisions/adr-026-adopt-skill.md: v1:746822ccbdddb4940975818a2a69dff35089d077a7f81247151425a9d9722746
+  /decisions/adr-026-adopt-skill.md: v1:ee0fa89b2991870b8eace3d51eb9eb13ec97394d9cea4831d1eeaf2f4837fd95
 ---
 
 # skillの試験は変更の内容から必要度を判断し、根拠と推奨案を示してメンテナーの確認を取る

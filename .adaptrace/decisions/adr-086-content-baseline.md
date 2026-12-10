@@ -13,11 +13,11 @@ modified: { by: claude-code/claude-opus-5-5, at: 2026-12-10T00:10:02Z }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T00:10:02Z }
 content_sha256: { frontmatter: "v1:f7984b54181cbc050ba203408131529cc679e160367f98dcf2261a13b34c76b7", body: "v1:9d056121dbeb184f5029562a026a79dfa9e184dfea2246e7459b4632d0c018ae" }
 dependency_sha256:
-  /decisions/adr-064-content-hash.md: v1:76503173654e0ca38a4cef21c2fcbee925cfef83b6fcb8204524322daaf540fb
-  /decisions/adr-067-review-request-removal.md: v1:4c8d2e7b529bfd1f294ad4663230981589405da46f2fefe3b6b51906e18e3e37
-  /decisions/adr-070-content-hash-split.md: v1:e7dfc4bedced644ed530bd7a4fc82bd0ae1699c80bc05c354d12736507746b0d
-  /decisions/adr-082-entry-check.md: v1:a05f847e402e74a80a004bff89d983e43baad839b812e12dd27a68d51f0faf80
-  /decisions/adr-085-git-first-migration.md: v1:6d95d78bec7ccebdbb49e43f7f379ebda7e6b2852565a49a0f1a1053c2591da3
+  /decisions/adr-064-content-hash.md: v1:9b125e778484181bc0a42765daad937c6f2aa1489ffa973bcd2a6b89d74b73e8
+  /decisions/adr-067-review-request-removal.md: v1:aa26e0f1ea552c4c77a4f8477043d84dc4ebb49b651b79300e1d67babaab667f
+  /decisions/adr-070-content-hash-split.md: v1:8900e7ae1dd8b223fc4d085aff056f4b55598dc080ac8ac92f7d609089f70d4f
+  /decisions/adr-082-entry-check.md: v1:4cf8d495bf71877506b81caaa29d19df8a5a58260fd9059e5ec2ea8744d6e14f
+  /decisions/adr-085-git-first-migration.md: v1:dcf9201f012bf67640b916f40c516e821e581b8a3b75a2d5007b96d206338e1b
 ---
 
 # 記録のない変更を、Adaptraceが最後に書いた内容のハッシュ1つで判定する

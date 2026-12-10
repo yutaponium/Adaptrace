@@ -21,7 +21,6 @@ import {
   baselineHash,
   type ContentHash,
   conceptHash,
-  keepsOlderVersion,
   recordHash,
   sameHash,
 } from "./hash";
@@ -237,11 +236,7 @@ function planReviewed(
   }
   // --changed is for a body changed in the review: a content that is still
   // what Adaptrace last wrote or recorded changed nothing since (ADR-086).
-  if (
-    options.changed &&
-    unchangedSinceBaseline(doc) &&
-    !keepsOlderVersion(doc.frontmatter)
-  ) {
+  if (options.changed && unchangedSinceBaseline(doc)) {
     return {
       error: `${path}: its content has not changed since Adaptrace last wrote or recorded it; leave out ${changedOption} to record the review with verified`,
     };
@@ -365,11 +360,7 @@ export function planWholeReview(
   const generated = changed || !generatedKept || frontmatterMoved(doc) === true;
   // A meaning changed in the review changed the content: one still what
   // Adaptrace last wrote or recorded changed nothing (ADR-086).
-  if (
-    changed &&
-    unchangedSinceBaseline(doc) &&
-    !keepsOlderVersion(doc.frontmatter)
-  ) {
+  if (changed && unchangedSinceBaseline(doc)) {
     return {
       error: `${path}: its content has not changed since Adaptrace last wrote or recorded it; leave out --meaning-changed to record the review with verified`,
     };

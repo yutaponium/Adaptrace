@@ -9,7 +9,7 @@ depends_on:
   - /decisions/adr-017-gemini-review.md
 content_sha256: { frontmatter: "v1:2e8394c8cb1fe52ee429daa07624e7e557d2f4167949917dab81606e49338610", body: "v1:6d1569797c97f974a27f3e02a28532d00c92788e0e850a8a3caedb295913d2e0" }
 dependency_sha256:
-  /decisions/adr-017-gemini-review.md: v1:102766c50ae1855ae3d21208ae5c768ccfd2b0c681010575d2346712066155e9
+  /decisions/adr-017-gemini-review.md: v1:cab2933f73ba775edd9f3560f3e124bbf18e6b5ca311c7038ce1511b81e64f7d
 ---
 
 # 重い指摘があるうちはClaudeのレビューだけを繰り返し、なくなってからGeminiのレビューを実行する

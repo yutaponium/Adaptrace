@@ -11,7 +11,7 @@ created: { by: human:hayashi, at: 2026-11-06T10:00:00+09:00 }
 generated: { by: human:hayashi, at: 2026-11-26T11:00:00+09:00 }
 content_sha256: { frontmatter: "v1:0537c662d80ad2460760f278ef950e6305d337b78e27d83a7fc6651ac5247c84", body: "v1:527fad6134c1910f9a9a227e13d26464e9212023b3143614d1ffd2a00ff44d94" }
 dependency_sha256:
-  /decisions/adr-0002-sms.md: v1:56c1b365753a5617d4f64ecb3df9dfd88d3d34425aedddc62f2171cf4dc96b76
+  /decisions/adr-0002-sms.md: v1:069db597201bfedfa784aa624c079d0066ca638c4768a97cf4eec41b39b9e119
 ---
 
 # SMSの送信費用が予算を超える

@@ -10,7 +10,7 @@ modified: { by: adaptrace/test, at: 2026-11-26T00:00:00+09:00 }
 generated: { by: human:sato, at: 2026-11-01T10:00:00+09:00 }
 content_sha256: { frontmatter: "v1:479aeea7c2b72549a40a732ef6377037a76d53643273755e70bc971a8bdefd07", body: "v1:95892eac66c18a576dd369bd7f6dca4df1343fabf930e77700741091563af73a" }
 dependency_sha256:
-  /tasks/audit-log.md: v1:50b6492f58eccc91849c2fae710d22bbad3e2fbf0ce1e7760f2341b6eb266809
+  /tasks/audit-log.md: v1:03427c3921258c213a83333df5a993b9a26a443328751bf1adeda70a68e07943
 ---
 
 # 第2期リリース

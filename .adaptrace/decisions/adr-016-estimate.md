@@ -9,7 +9,7 @@ depends_on: /decisions/adr-013-llm-assess.md
 verified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00, sha256: { frontmatter: "v1:b39953da5d9d3c2446b49df0cf31be8a437ea6d33624467729276d1f3e8fbe59", body: "v1:3a725e3687fc8df80c527c5caa0ef22e1c9157d8b34ee3b1b1b83b0d56cb0502" } }
 content_sha256: { frontmatter: "v1:b39953da5d9d3c2446b49df0cf31be8a437ea6d33624467729276d1f3e8fbe59", body: "v1:3a725e3687fc8df80c527c5caa0ef22e1c9157d8b34ee3b1b1b83b0d56cb0502" }
 dependency_sha256:
-  /decisions/adr-013-llm-assess.md: v1:4a400b741d24cb2bfb50b60a63d27b27d35a261225f7f968df761be76f492797
+  /decisions/adr-013-llm-assess.md: v1:578b4101ac8d9b710f569732348190bdc2787b34741330b8613275bd3dbd3f42
 ---
 
 # 変更要求の見積もりは、影響の範囲と作業の手がかりを示し、LLMの目安を添える

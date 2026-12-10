@@ -10,7 +10,7 @@ modified: { by: adaptrace/test, at: 2026-11-26T00:00:00+09:00 }
 generated: { by: human:sato, at: 2026-10-27T10:00:00+09:00 }
 content_sha256: { frontmatter: "v1:fde289c8f5f01b2b810b792d1191e54e0d903e890c60a6306761c44d02cb86ef", body: "v1:d999e6f6196fac837cbf5bfbdca2c0d552791885e639fc3d36594e57a36ce2e9" }
 dependency_sha256:
-  /requirements/req-1-mfa.md: v1:afe94e279843f7594b3f8892959f793e96ecd21d1822a2d6eab932f63e269356
+  /requirements/req-1-mfa.md: v1:e89a698f1a3964496a9e48babfa98786e5c021885836a81aa6cf967312fdddd2
 ---
 
 # ログイン画面のMFA対応

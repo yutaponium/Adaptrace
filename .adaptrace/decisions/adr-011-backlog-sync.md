@@ -10,7 +10,7 @@ depends_on:
 verified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00, sha256: { frontmatter: "v1:5135e8092554be55e951a20bfc3f8243b245e2b06e78ecec97b02f66e7769de5", body: "v1:397e84a5ff9512edaeda547dd7f14d63f9b3e5175d1aff5fa68e573d5169e6fe" } }
 content_sha256: { frontmatter: "v1:5135e8092554be55e951a20bfc3f8243b245e2b06e78ecec97b02f66e7769de5", body: "v1:397e84a5ff9512edaeda547dd7f14d63f9b3e5175d1aff5fa68e573d5169e6fe" }
 dependency_sha256:
-  /decisions/adr-002-backlog-md-format-only.md: v1:7dc57fee4da07bd27c9fe61f05ec4cb9f73690b97dfd7414865b3e543f0830d5
+  /decisions/adr-002-backlog-md-format-only.md: v1:ab67187723e3681dfa1be14f164edd75fe8cea5ef4219ece71270c81ba0ffa54
 ---
 
 # Backlog.mdとは内容のハッシュで変化を見分けて双方向に変換する

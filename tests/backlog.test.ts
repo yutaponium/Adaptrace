@@ -747,35 +747,3 @@ test("an import that would take a change made without a record into content_sha2
   expect(p.errors).toEqual([]);
   expect(await readFile(docs, "utf8")).toContain("title: Write user docs");
 });
-
-test("an import that changes the content removes meaning_sha256; one that does not keeps it (ADR-088)", async () => {
-  await sync();
-  const docs = join(dir, ".adaptrace/tasks/back-7.md");
-  const kept = `v1:${"a".repeat(64)}`;
-  // As a review without a change of meaning leaves it.
-  await writeFile(
-    docs,
-    (await readFile(docs, "utf8")).replace(
-      "content_sha256:",
-      `meaning_sha256: ${kept}\ncontent_sha256:`,
-    ),
-  );
-  const backlogDocs = join(dir, "backlog/tasks/back-7 - Write-docs.md");
-  const edit = async (from: string, to: string) =>
-    writeFile(
-      backlogDocs,
-      (await readFile(backlogDocs, "utf8")).replace(from, to),
-    );
-  await edit("status: To Do", "status: In Progress");
-  await sync({
-    generatedBy: "adaptrace/test",
-    now: new Date("2026-10-30T00:00:00Z"),
-  });
-  expect(await readFile(docs, "utf8")).toContain(`meaning_sha256: ${kept}`);
-  await edit("title: Write docs", "title: Write user docs");
-  await sync({
-    generatedBy: "adaptrace/test",
-    now: new Date("2026-10-31T00:00:00Z"),
-  });
-  expect(await readFile(docs, "utf8")).not.toContain("meaning_sha256");
-});

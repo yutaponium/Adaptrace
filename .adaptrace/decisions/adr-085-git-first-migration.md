@@ -11,9 +11,9 @@ modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T06:32:18Z, sha256: { frontmatter: "v1:db0ba5415b6cd9d8defb85d7aef7ee397c590e5b8f56decdeb29340eabc3dacf", body: "v1:899454c0e1e95dd140645942c1b266078c4014893bf561e0f2b8096e18ee8cd3" } }
 content_sha256: { frontmatter: "v1:db0ba5415b6cd9d8defb85d7aef7ee397c590e5b8f56decdeb29340eabc3dacf", body: "v1:899454c0e1e95dd140645942c1b266078c4014893bf561e0f2b8096e18ee8cd3" }
 dependency_sha256:
-  /decisions/adr-079-backfill-named-documents.md: v1:846612381e78f2dddb88e8da41d1736bc7752c7954d4af4b6491646eae913410
-  /decisions/adr-082-entry-check.md: v1:a05f847e402e74a80a004bff89d983e43baad839b812e12dd27a68d51f0faf80
-  /decisions/adr-084-remedies.md: v1:6ab6650d4ad18a1de22d4e05dc2cc5b4901a82dfaf5c5259637afa2d2a9aafbe
+  /decisions/adr-079-backfill-named-documents.md: v1:da06f415ff102fe2124cadbed8ff3429c1c2af6cb01284ec66518429c51abcbb
+  /decisions/adr-082-entry-check.md: v1:4cf8d495bf71877506b81caaa29d19df8a5a58260fd9059e5ec2ea8744d6e14f
+  /decisions/adr-084-remedies.md: v1:0bc97d2ca7d274c80200131f2fb14231892c43b51e86640a0f97bf4592917800
 ---
 
 # gitは初回の移行だけで使い、移行した後はgitの状態でコマンドの動作を変えない

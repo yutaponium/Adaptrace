@@ -863,7 +863,7 @@ test("round 4: blocks does not keep a removed dependency checked; --reviewed on 
   expect(io.err()).toContain("leave out --reviewed");
 });
 
-test("round 6: settling one request leaves the other's dependency to its own request; --changed can tell the dependents of the rewrite", async () => {
+test("round 6: settling one request leaves the other's dependency to its own request; --changed needs a change", async () => {
   const dir = await copy();
   await stamped(dir, "tasks/setup.md", "2026-11-06T10:00:00+09:00");
   for (const d of ["/decisions/sns.md", "/requirements/notify.md"]) {
@@ -900,9 +900,8 @@ test("round 6: settling one request leaves the other's dependency to its own req
       "--bundle",
       dir,
     ]),
-  ).toBe(0);
-  // The link's rewrite kept the older version for its dependents
-  // (ADR-088): --changed can tell them, though the content is as written.
+  ).toBe(2);
+  expect(io.err()).toContain("leave out --changed");
   mock.restore();
   io = capture();
   expect(

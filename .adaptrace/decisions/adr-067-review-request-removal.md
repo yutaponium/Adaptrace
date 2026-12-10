@@ -11,9 +11,9 @@ depends_on:
   - /decisions/adr-066-review-request-not-record.md
 content_sha256: { frontmatter: "v1:8c30511dc5318277d583190bf1355a70a51c49e329d8e2379c550e69be48e619", body: "v1:a90157f771b1be5000183a352616da736dea831a170a3a9e2f1761d1b307710a" }
 dependency_sha256:
-  /decisions/adr-020-verified-review.md: v1:275f78da0e61bf4b21df2da9e20b417297be849e59c6877307f215d5e786337f
-  /decisions/adr-065-review-requested.md: v1:64f70501aee5a37d61bbf7a860db7d4d3daca3ffee4834778f03f3b895cbe322
-  /decisions/adr-066-review-request-not-record.md: v1:8a3ef008c7d0e8428b6f1c3f9d1bb1481f8a6feb0afa2a9bdaa8d284647f94de
+  /decisions/adr-020-verified-review.md: v1:5beeb58d2c6b85b0fc8e27740fbc758ef86093da39376ac61b5d07a9de8ed360
+  /decisions/adr-065-review-requested.md: v1:9a32f55e2dd4b6d6f971792fa687408515f1c3e3632d1e5aa758cd40a8e9fb81
+  /decisions/adr-066-review-request-not-record.md: v1:4fc3e75bbd79de90e552852b4aa3ec51beb39af040345a492c91bb8b9b7a10cf
 ---
 
 # 見直しの依頼は、見直した人が項目を削除して済ませる

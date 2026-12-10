@@ -11,9 +11,9 @@ depends_on:
   - /decisions/adr-053-supersede-command.md
 content_sha256: { frontmatter: "v1:aecadb381cf57b08c291ccd2c38537f6ebdc66b0010af071616d516173e7777f", body: "v1:95e57faa7fa3149ac7114ecf97263ee424c825de0e2fdf7dcd1f324253ab1273" }
 dependency_sha256:
-  /decisions/adr-031-minutes-skill.md: v1:568185fb62f4546867c36af3472bfe143ee0d1c67bd5b80358163f4283905ead
-  /decisions/adr-032-supersede-skill.md: v1:d20710bf0614a9dcf87fe1617284bdb4a856cf4766b702d0c3d13d8ec0980ebc
-  /decisions/adr-053-supersede-command.md: v1:7be057d09a5f8f9c542f2f8ff87a09a2596b98cbc551937f16ac9a8ec483ed2a
+  /decisions/adr-031-minutes-skill.md: v1:784a0607b2ffebd6e78f8e64e956ac944a07dd4d29ad06eebf73fe334630437c
+  /decisions/adr-032-supersede-skill.md: v1:4a4bdfd7ef39d968ef1d0c481db431f9db4914a86f2c1f0f9cd7cb27f39cc74b
+  /decisions/adr-053-supersede-command.md: v1:edecc52c6b4bce4e5529d472838c87495ef8e3f17b34f89e5864addee1b74cd3
 ---
 
 # 判断の置き換えでは、skillが `supersede` を使い、作業の中止は `status: deprecated` にそろえる

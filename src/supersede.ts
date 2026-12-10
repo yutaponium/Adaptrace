@@ -709,7 +709,7 @@ export function planSupersede(
       text === null || text === before
         ? text
         : !sameInstant || cleanByHash(before, newPath)
-          ? withRecordedContent(text, newPath, "edited")
+          ? withRecordedContent(text, newPath)
           : text;
     // An edit (ADR-088): its dependencies stay as last reviewed; on its
     // first record, they are taken as written against.

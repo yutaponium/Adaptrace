@@ -9,7 +9,7 @@ depends_on: /decisions/adr-012-mcp-server.md
 verified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00, sha256: { frontmatter: "v1:33bc0486c3926e4dc4f6fe7f8fd1ba486ff3186d03a22517803c159f2bc71bf3", body: "v1:06f38ad569cca1ddeee70caacf2055021d1208e50a73b1408bb440f89043a68f" } }
 content_sha256: { frontmatter: "v1:33bc0486c3926e4dc4f6fe7f8fd1ba486ff3186d03a22517803c159f2bc71bf3", body: "v1:06f38ad569cca1ddeee70caacf2055021d1208e50a73b1408bb440f89043a68f" }
 dependency_sha256:
-  /decisions/adr-012-mcp-server.md: v1:10fda82855ab90ccede3eca279ccea7595191c03745106745499abeb6580d486
+  /decisions/adr-012-mcp-server.md: v1:ab67187723e3681dfa1be14f164edd75fe8cea5ef4219ece71270c81ba0ffa54
 ---
 
 # LLMによる影響の判定は、ユーザーが指定するコマンドを呼んで行う

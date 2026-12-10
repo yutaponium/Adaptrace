@@ -32,7 +32,6 @@ This document defines the rules that Adaptrace adds on top of OKF. The reasons f
 | `verified` | | `{ by, at }` or a list of them. A record of a review that needed no change | OKF |
 | `content_sha256` | | `{ frontmatter, body }`. The hash of the content when Adaptrace last wrote or recorded it ("Content hash" below). Not written by hand | Adaptrace |
 | `dependency_sha256` | | The version of each dependency when the document was last reviewed ("Dependency review record" below). Not written by hand | Adaptrace |
-| `meaning_sha256` | | The version dependents compare with. Kept from before when a review that changed no meaning records new content ("Dependency review record" below). Not written by hand | Adaptrace |
 | `stale_after` | | The document is treated as old after this datetime | OKF |
 | `review_requested` | | A list of `{ by, at, because }`: the review requests, not settled yet, for a document Adaptrace rewrote on its own ("Review requests" below) | Adaptrace |
 | `resource` | | What the document represents (a URI or a path). If it is a local file, `stale` reports changes to it | OKF |
@@ -123,7 +122,7 @@ It reads links of the form `[text](target)` and reference-style links (`[text][1
 | warning | `invalid-review-requested` | `review_requested` is not a list, or has an entry without a non-empty `by` or without an `at` with a UTC offset, or a `because` that does not start with `/`. `because` may be left out or `null`. A `because` naming a document that no longer exists is not warned about ([ADR-065](../../.adaptrace/decisions/adr-065-review-requested.md)) |
 | warning | `stale-generated` | The content (the body, `title`, a dependency key, `sources`) changed, but neither `generated` nor `verified` changed ("Detecting missed updates" below). Only `validate` in the CLI and MCP checks this, by `content_sha256`. A document without `content_sha256` is not checked (`missing-content-hash`) |
 | warning | `missing-recommended` | A recommended key of the type is missing (see "Recommended keys" below). Checked only with `--strict` |
-| warning | `invalid-dependency-hash` | `dependency_sha256` is not a mapping from paths starting with `/` to `v1:` and 64 lowercase hexadecimal digits, or `meaning_sha256` is not `v1:` and 64 lowercase hexadecimal digits ("Dependency review record" below) |
+| warning | `invalid-dependency-hash` | `dependency_sha256` is not a mapping from paths starting with `/` to `v1:` and 64 lowercase hexadecimal digits ("Dependency review record" below) |
 | warning | `invalid-content-hash` | `content_sha256` is not a mapping with the two keys `frontmatter` and `body`, or a `v1:` value is not followed by 64 lowercase hexadecimal digits, or a value does not start with a method name (`v2:` and so on) ("Content hash" below) |
 | warning | `unknown-hash-method` | `content_sha256` uses a method this version does not know (`v2:` and so on). That document is not checked. It does not change the exit code, even with `--strict`. That document is shown as `missing-content-hash` too |
 | warning | `missing-content-hash` | A document with a record (`generated`, `verified`) or a review request has no `content_sha256`. Also shown when `content_sha256` uses an unknown method (with `unknown-hash-method`). A change without a record is not checked in this document (no `stale-generated`). `adaptrace migrate` adds it ("Migrating a bundle" below). The commands that write refuse this document ("The entry check" below). Up to v2.x, it was shown only with `--strict`, and the document was checked with git |
@@ -313,26 +312,28 @@ dependency_sha256:
 ```
 
 - A key is the dependency's bundle absolute path, for the keys `stale` follows (`depends_on`, `derived_from`, `satisfies`). A dependency with `status: deprecated` is recorded too. But `stale`, `impact` and `progress` compare a document by `dependency_sha256` neither with a deprecated dependency nor with the dependencies behind it, including when the target of `impact` is deprecated. Then `impact` and `assess` warn so and point to `health` (`warning` in MCP). Nobody reviews a deprecated document, so it passes no change on. `health` reports dependencies on deprecated documents. `progress` waits for the review of the dependencies behind a deprecated one; when one of them is the change request, it compares with the request's `received_at`
-- A value is the dependency's version: its `meaning_sha256` if it has one, or else one made from its `content_sha256`: `v1:` and the SHA-256, in lowercase hexadecimal, of its `frontmatter` and `body` values joined by LF, in UTF-8
-- `meaning_sha256` keeps a write that changes no meaning from passing a change on to dependents. When a record of `verified`, a `link` that writes review requests, or a document `supersede` relinks changes `content_sha256`, the version before is kept in `meaning_sha256`, or the one already there stays. A typo fix recorded with `review` leaves the dependents as they were. In v2 these writes did not move `generated`, and dependents did not become stale either
-- A record of a change of meaning (`stamp` writing `generated`, `review --meaning-changed`, `link` on a draft, the `generated` proposal of `assess`) removes `meaning_sha256`, even when the content is as recorded before, and dependents compare with the content's version. Another edit (`set`, the `sync` import and so on) removes it when the content changes. A write that leaves the content as it was does not change it otherwise
-- A document with a record (`generated`, `timestamp`, `verified`) is compared with each dependency that has `content_sha256`. When the entry differs from the dependency's version now, or there is none, the dependency changed after the document was last reviewed
-- A document without a record, and a dependency without `content_sha256`, are not compared
-- The commands that write decide both values by the kind of thing the person did. The table is in one place (`src/record-kind.ts`), and every command follows it
+- A value is the dependency's version, made from its latest `generated`, its `by` and its `at`: `v1:` and the SHA-256, in lowercase hexadecimal, of `by` and `at` joined by LF, in UTF-8. `at` is used as the string written
+- Only a record that writes `generated` moves the version. `generated` records a change of meaning, so only a change of meaning reaches the dependents. A record of `verified`, a `link` that writes review requests, and the documents `supersede` relinks leave the version as it was, even when the content changes. A typo fix recorded with `review` leaves the dependents as they were, as with the dates of v2
+- Versions are compared for equality alone, never by date, so a merge that swaps the order of dates changes nothing
+- Writing `generated` moves the version even when the content is as recorded before. A change by hand without a record is found by `content_sha256` (`stale-generated`), not by the version
+- A document with a record (`generated`, `timestamp`, `verified`) is compared with each dependency that has a version. When the entry differs from the dependency's version now, or there is none, the dependency changed after the document was last reviewed
+- A document without a record, and a dependency without a version, are not compared. A dependency has no version without `content_sha256` (not migrated yet) or without a `generated` with a `by` and an `at`
+- The commands that write decide what goes in `dependency_sha256` by the kind of thing the person did. The version dependents compare with follows from whether the write writes `generated`. The table is in one place (`src/record-kind.ts`), and every command follows it
 
-  | Kind | Commands | `dependency_sha256` | Version dependents compare with (`meaning_sha256`) |
+  | Kind | Commands | `dependency_sha256` | `generated` (the version dependents compare with) |
   |---|---|---|---|
-  | Review | `review`, `settle`, `stamp --verified`, `link --reviewed`, `link` that only removes dependencies, `migrate --reviewed`, an `assess` proposal that writes `verified` | Every dependency at its version now | Kept |
-  | Review with a change of meaning | `review --meaning-changed`, `settle --changed`, `migrate --reviewed --meaning-changed`, and `migrate --reviewed` of a document whose title, dependencies or `sources` were changed by hand | Every dependency at its version now | The content's version |
-  | Change of meaning | `stamp` without `--verified`, `link` on a draft, an `assess` proposal that writes `generated` | Values kept | The content's version |
-  | Review request | `link` that writes requests, the documents `supersede` relinks | Values kept | Kept |
-  | Edit | `set`, the `sync` import, the MCP `propose_update`, the new document of `supersede` | Values kept | The content's version when the content changes |
-  | New document | `new`, `extract --write`, `meeting --write`, a new task of `sync`, the MCP `propose_document` | Every dependency at its version now | None |
+  | Review | `review`, `settle`, `stamp --verified`, `link --reviewed`, `link` that only removes dependencies, `migrate --reviewed`, an `assess` proposal that writes `verified` | Every dependency at its version now | Not written |
+  | Review with a change of meaning | `review --meaning-changed`, `settle --changed`, `migrate --reviewed --meaning-changed`, and `migrate --reviewed` of a document whose title, dependencies or `sources` were changed by hand | Every dependency at its version now | Written |
+  | Change of meaning | `stamp` without `--verified`, `link` on a draft, an `assess` proposal that writes `generated` | Values kept | Written |
+  | Review request | `link` that writes requests, the documents `supersede` relinks | Values kept | Not written |
+  | Edit | `set`, the `sync` import, the MCP `propose_update`, the new document of `supersede` | Values kept | Written when the content changes |
+  | New document | `new`, `extract --write`, `meeting --write`, a new task of `sync`, the MCP `propose_document` | Every dependency at its version now | Written |
 
   - A review that writes every dependency at its version now checks first, as in "Checks before writing `verified`" below
   - A write that keeps the values still gives a document without a record before every dependency at its version now: it is taken as written against them. `link` on a draft takes the dependencies new to it at their version now, and an `assess` proposal that writes `generated` the dependency judged
-  - Every command removes the entries for documents no longer depended on, and writes none for a dependency without `content_sha256`. When no entry is left, the key is removed
-- Do not write it by hand. `validate` warns about a value of another shape with `invalid-dependency-hash`, and about `meaning_sha256` too. An entry that cannot be read counts as missing
+  - When `migrate --reviewed` makes anew a `generated` without `by` or the like, the document gets its first version. Its dependents did not compare with it before, so their entries for it are written from the dates, as in the migration
+  - Every command removes the entries for documents no longer depended on, and writes none for a dependency without a version. When no entry is left, the key is removed
+- Do not write it by hand. `validate` warns about a value of another shape with `invalid-dependency-hash`. An entry that cannot be read counts as missing
 - `progress` compares the starting documents and the change request by the datetime of `received_at` ("Review progress" below)
 
 ### Migrating a bundle (`adaptrace migrate`)
@@ -377,7 +378,7 @@ Brings a bundle to the data format of this version ([ADR-082](../../.adaptrace/d
   - A document without `created` gets `created` with the `by` and `at` of its earliest record among those it had (`generated` and `verified`, removed ones included) and the new one (the legacy `timestamp` has no `by` and is not taken), so `created` is never after the date of the content: no other command writes it for a document whose dates could not be migrated
   - It refuses a document that follows the rules, has a content date (`generated` or `timestamp`) and no legacy `timestamp` (its review is recorded with `review`), one with `validate` errors (fixed by hand), one with a `content_sha256` a later version wrote (update Adaptrace), and one whose frontmatter cannot be rewritten safely (a comment or a quoted key, for example; fixed by hand)
   - Where a dependency changed after the record, it asks for `--ack`, also when it records in `generated` ("Checks before writing `verified`" below)
-  - With `--meaning-changed`, a document whose content matches `content_sha256` is refused too, unless it has `meaning_sha256`: its dependents can still be told
+  - With `--meaning-changed`, a document whose content matches `content_sha256` is refused too
 - When `format` in `adaptrace.yml` is newer than this version, or `adaptrace.yml` cannot be read, it is a usage error (exit code 2)
 - The directory given is taken as the bundle root. The marks of a bundle root are `adaptrace.yml` and an `index.md` that declares `okf_version` ([ADR-083](../../.adaptrace/decisions/adr-083-bundle-root.md)). `log.md` is no mark: OKF allows it in any directory, and it may be the project's own
 - When a directory above has a mark, the directory given is inside a bundle: a usage error (exit code 2). When a directory below has a mark, the directory given holds another bundle: a usage error too, whether the directory given has a mark or not. This holds with or without `--write`, and for a positional and for `--bundle`. This keeps `adaptrace.yml` out of it
@@ -462,7 +463,7 @@ adaptrace stamp decisions/adr-0002-ses.md --by human:sato --verified  # wording 
 
 - Given documents, it writes `generated`, keeping the other fields of the one there. When rewriting it would remove a comment in the frontmatter, it is a usage error. With `--verified`, it adds an entry to `verified`. Both set `content_sha256` to the hash of the content now. `modified` is written too. An old `timestamp` is removed when `generated` is written. A `sha256` that v2.x wrote in `generated` is removed when it is rewritten
 - `--by` is required: the person who changed or reviewed the content. An empty value is a wrong use. The datetime can be given with `--at`; otherwise now is written in UTC. `--at` follows the same rules as for `supersede`. A datetime before the document's latest record or its `modified` is a wrong use: the record would not be the latest, and `modified` would go back
-- For a document with `generated` whose content matches `content_sha256`, writing `generated` with `stamp` is a usage error ([ADR-088](../../.adaptrace/decisions/adr-088-dependency-hash.md)): its version would not change, so its dependents would not be told. A document with `meaning_sha256` can get it: its content changed in a record that kept the older version, and `generated` tells the dependents. In v2 it could also be written when the latest record was a `verified` or a review request was left. To record a review, use `review` ([ADR-077](../../.adaptrace/decisions/adr-077-review-command.md))
+- Writing `generated` for a document whose content matches `content_sha256`, whose latest record is a `generated`, and with no review request left, is a usage error. When the latest record is a `verified`, it can be written: a change recorded with `--verified` by mistake can be recorded again with `generated`. When a request is left, it can be written: the rewrite behind the request can be recorded as a change of the content. Nothing changed, and its dependents would only look out of date. For a record of a review, use `review` ([ADR-077](../../.adaptrace/decisions/adr-077-review-command.md))
 - Review requests (`review_requested`) are left as they are. To settle one, use `review` ("Recording a review" below)
 - `--verified` is a usage error when the document is older than a dependency ("Checks before writing `verified`" below)
 - It runs the entry check first ("The entry check" above). It does not write to a document `validate` reports an error for, except a dependency on a document that does not exist (`dependency-target`; a URL or a path outside the bundle is not excepted): a change by hand is recorded first, and `link --remove` takes the dependency out after
@@ -560,7 +561,7 @@ adaptrace settle tasks/sender.md --changed --by human:sato                      
   - No request because of the `--because` document
   - A document with an entry that cannot be read (no `by`, an `at` without a UTC offset, and so on) is refused by the entry check: review it, then record it with `migrate <document> --reviewed --by <actor>` ("The entry check" above)
   - Without `--changed`, a document whose content changed after the request (`stale-generated`). If the review changed the meaning of the body, give `--changed`. If it fixed only the wording, record that first with `stamp --verified`
-  - With `--changed`, a document whose content matches `content_sha256` and that has no `meaning_sha256`: nothing changed after the request, and nothing is left to tell the dependents
+  - With `--changed`, a document whose content matches `content_sha256`: nothing changed after the request
   - With `--changed`, a document whose `title`, dependency keys or `sources` changed after `content_sha256` without a record. As with `review`, `settle` records only a body edited by hand. Record the change with `stamp` first
 - By default it only shows the diff. `--write` writes it. `--at` follows the same rules as `stamp`
 - `--format json`: returns `path`, `record`, `settled`, `kept`, `written`, `diff`, `newIssues`, `errors` and `writeError`. `settled` holds the `because` of each entry removed (`null` for one without), and `kept` the number of entries kept
@@ -594,7 +595,7 @@ adaptrace review tasks/sender.md --files --by human:sato                        
   - `--because` for a document with no request, or with no request because of that document
   - A document whose `review_requested` is not a list, or that has `validate` errors. As with `settle`, a dependency on a document that does not exist (`dependency-target`) is allowed
   - A document with an entry that cannot be read: the entry check refuses it, as for `settle`
-  - `--meaning-changed` for a document whose content matches `content_sha256` and that has no `meaning_sha256`
+  - `--meaning-changed` for a document whose content matches `content_sha256`
   - A document whose `title`, dependency keys or `sources` changed after `content_sha256` without a record, with `--meaning-changed` too. A person edits only the body by hand; these keys are changed with the CLI, the MCP tools or the skills. Record the change with `stamp` first. A dependency edited by hand can also be undone and then changed with `link`. The content is compared with `content_sha256`
   - Without `--meaning-changed`, a document with no record (`generated`, `verified`): its content was never recorded
   - A document that does not follow the rules ("The entry check" above), with `--meaning-changed` too. When the whole document was reviewed, record it with `migrate <document> --reviewed --by <actor>`
@@ -1141,7 +1142,7 @@ The content is the body, `title`, the dependency keys and `sources` ("Content ch
 |---|---|
 | `propose_update` | Moves `generated` only when the content changes; `modified` always moves |
 | `validate` | `stale-generated` counts content changes only, not a change of `state` and the like alone |
-| `stamp` | Refuses without `--verified` when the document has `generated`, the content matches `content_sha256`, and there is no `meaning_sha256` |
+| `stamp` | Refuses without `--verified` when the latest record is `generated`, the content matches `content_sha256`, and there is no review request |
 
 ## MCP server (`adaptrace mcp [bundle]`)
 

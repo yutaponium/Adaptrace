@@ -21,7 +21,7 @@ import { baselineHash, withBaseline } from "../src/hash";
 
 // withBaseline, for a text the test knows it can take.
 export function baselined(text: string, path: string): string {
-  const out = withBaseline(text, path, "edit");
+  const out = withBaseline(text, path);
   if (out === null) throw new Error(`cannot write content_sha256 in ${path}`);
   return out;
 }
@@ -89,7 +89,7 @@ export function migrated(
     const latest = latestRecords(fm);
     if (latest.length === 0 && fm.review_requested === undefined) continue;
     if (latest.some((e) => typeof e !== "object")) continue;
-    const out = withBaseline(disk(c.path), c.path, "edit");
+    const out = withBaseline(disk(c.path), c.path);
     if (out !== null) hashed.push({ path: c.path, text: out });
   }
   const next = withFiles(bundle, hashed);

@@ -10,8 +10,8 @@ depends_on:
   - /decisions/adr-059-occurred-at-warning.md
 content_sha256: { frontmatter: "v1:ad5ff0c6298846f5d10b21eaa0a5f13932407b4d21403a2d57d67231792baffa", body: "v1:23e09855a9bdca87df597dbc6ce1c645d1ae554096941ca777134c4d257cbfaa" }
 dependency_sha256:
-  /decisions/adr-052-meeting-keys.md: v1:1f4439b4569b3985fce5aeabb69c402e87ad85d65d7067864e02609cbcc4ec12
-  /decisions/adr-059-occurred-at-warning.md: v1:ee705e53b0250d038fd665f7e2665abc9b7f015c66a4d80187f3e9672c86f57a
+  /decisions/adr-052-meeting-keys.md: v1:f4134437ea0a801878abcaf7a4780cdce3e53bbc94b0e859b368e7455aa664fc
+  /decisions/adr-059-occurred-at-warning.md: v1:c4f9e764063f56936310b48cc6ba173b97c5c5ca956ec0fe3d1fcf238f71465b
 ---
 
 # 日付だけの `occurred_at` も、`validate --strict` で失敗にしない

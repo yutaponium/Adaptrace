@@ -1,13 +1,12 @@
 // How each write records its change (ADR-088): the one table every command
 // that writes a document goes through. A write names what the person did;
-// the table decides both what it records of the document's own
-// dependencies (dependency_sha256) and what it gives the documents that
-// depend on it (meaning_sha256, through content_sha256). No command
-// decides either alone.
+// the table decides what it records of the document's own dependencies
+// (dependency_sha256). What the documents that depend on it see is its
+// version, which only a generated written moves (versionOf in seen.ts).
 
 import type { Bundle } from "./bundle";
 import type { Frontmatter } from "./frontmatter";
-import { type BaselineKind, withBaseline } from "./hash";
+import { withBaseline } from "./hash";
 import { type SeenMode, withSeen } from "./seen";
 
 export type RecordKind =
@@ -37,17 +36,15 @@ interface Rule {
   // at); "kept", the entries as they were, but for `also` and for a
   // document with no record before, which gets them all.
   dependencies: "all" | "kept";
-  // meaning_sha256: what the dependents compare with (see withBaseline).
-  dependents: BaselineKind;
 }
 
 export const RECORD_RULES: Record<RecordKind, Rule> = {
-  reviewed: { dependencies: "all", dependents: "keep" },
-  "reviewed-changed": { dependencies: "all", dependents: "changed" },
-  changed: { dependencies: "kept", dependents: "changed" },
-  requested: { dependencies: "kept", dependents: "keep" },
-  edited: { dependencies: "kept", dependents: "edit" },
-  created: { dependencies: "all", dependents: "edit" },
+  reviewed: { dependencies: "all" },
+  "reviewed-changed": { dependencies: "all" },
+  changed: { dependencies: "kept" },
+  requested: { dependencies: "kept" },
+  edited: { dependencies: "kept" },
+  created: { dependencies: "all" },
 };
 
 // Whether the write records a review of every dependency: the check
@@ -56,15 +53,10 @@ export function reviewsDependencies(kind: RecordKind): boolean {
   return RECORD_RULES[kind].dependencies === "all" && kind !== "created";
 }
 
-// The document with content_sha256 written, and meaning_sha256 as the
-// write gives the dependents. `text` still holds the content_sha256 from
-// before the write. Null when it cannot be written safely.
-export function withRecordedContent(
-  text: string,
-  path: string,
-  kind: RecordKind,
-): string | null {
-  return withBaseline(text, path, RECORD_RULES[kind].dependents);
+// The document with content_sha256 written. Null when it cannot be
+// written safely.
+export function withRecordedContent(text: string, path: string): string | null {
+  return withBaseline(text, path);
 }
 
 // What the write records in dependency_sha256. `before` is the
@@ -105,7 +97,7 @@ export function withRecord(
   before: Frontmatter | null,
   also: string[] = [],
 ): { text: string } | { error: "content" | "dependencies" } {
-  const content = withRecordedContent(text, path, kind);
+  const content = withRecordedContent(text, path);
   if (content === null) return { error: "content" };
   const recorded = withRecordedDependencies(
     content,

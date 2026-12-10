@@ -8,14 +8,14 @@ depends_on:
   - /decisions/adr-078-frontmatter-by-tools.md
   - /decisions/adr-082-entry-check.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-10T03:02:20Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-10T05:43:33Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T05:43:33Z }
-content_sha256: { frontmatter: "v1:b4583eebcbcaa3ff0fd22e71965094a89ada1b2a42dcb818c959b635a3d0513c", body: "v1:0c17ae0b43f7ba6299a3f0b7a2f62971e0e4343068af1d4f368f1262344318f8" }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-10T06:00:50Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T06:00:50Z }
+content_sha256: { frontmatter: "v1:b4583eebcbcaa3ff0fd22e71965094a89ada1b2a42dcb818c959b635a3d0513c", body: "v1:18971337ac3b2a03ed7eb07d3e81eb8b9703d0cab95f90eb7d01904fffb947d7" }
 dependency_sha256:
-  /decisions/adr-072-link-and-settle.md: v1:015510e2fe8df8470b6913c877082b469c232031c5efc88cab003f5e43f6d636
-  /decisions/adr-078-frontmatter-by-tools.md: v1:6510e6f7d900758e4332ac99ae5f65816db00230bb2bde2d52741716ae5d80b5
-  /decisions/adr-082-entry-check.md: v1:a05f847e402e74a80a004bff89d983e43baad839b812e12dd27a68d51f0faf80
-  /decisions/adr-086-content-baseline.md: v1:c8b4c04f58b9baee8d994a558f7ee41893444962604fdbbbe3bb07cab12b110a
+  /decisions/adr-072-link-and-settle.md: v1:683c70d426d87bc0d046defa1f820b316f1195d540e7c208e061f3fe1683fb95
+  /decisions/adr-078-frontmatter-by-tools.md: v1:c95b2ffc7f351e2e367a7b1349742693f5c8b165e53dcc3272727f962afc001b
+  /decisions/adr-082-entry-check.md: v1:4cf8d495bf71877506b81caaa29d19df8a5a58260fd9059e5ec2ea8744d6e14f
+  /decisions/adr-086-content-baseline.md: v1:3e3d1e134824446c3ac3271e9c38c238d7db932ac5f9efdf064a851defb78474
 ---
 
 # 依存先を見直した時点の版をハッシュで記録し、日時で比べない
@@ -42,16 +42,18 @@ dependency_sha256:
 ```
 
 - キーは、`stale` が追う依存関係のキー（`depends_on`、`derived_from`、`satisfies`）が指す、バンドルの中の文書のバンドル絶対パスである
-- 値は、依存先の `content_sha256` から作る1つのハッシュである。`frontmatter` と `body` の値を改行でつないだ文字列の、SHA-256である。依存先の今の内容ではなく、記録済みの内容と比べる。依存先の記録のない変更は、今と同じく依存先の `stale-generated` で示す
+- 値は、依存先の最新の `generated` の `by` と `at` から作る1つのハッシュである。`by` と `at` を改行でつないだ文字列の、SHA-256である。`generated` は意味の変更の記録なので、版は意味の変更だけで変わる。依存先の記録のない変更は、今と同じく依存先の `stale-generated` で示す
+- 版は、依存先に `content_sha256` があるときだけ作る。まだ移行していない文書とは比べない
 - このキーは内容に含めない。`content_sha256` は変わらない
-- 意味を変えない見直しは、依存元に変更を伝えない。`verified` を書く記録で `content_sha256` が変わると、前の版をキー `meaning_sha256` に残す。依存先の版は、`meaning_sha256` があればその値、なければ `content_sha256` から作る値である。依頼を書く `link` と、`supersede` が付け替える依存元も、同じく前の版を残す。意味の変更の記録（`generated` を書く `stamp`、`--meaning-changed` など）は、内容が同じでも `meaning_sha256` を削除する。ほかの編集の記録は、内容が変わったときに削除する。v2でこれらの書き込みが `generated` を動かさず、依存元が古くならなかったのと同じ結果になる。`--meaning-changed` で、依存元に変更を伝えるかを選べる。内容が前の記録と同じで `meaning_sha256` もない文書には、意味の変更を記録できない。版が変わらず、依存元に伝わらないためである
+- 意味を変えない書き込みは、依存元に変更を伝えない。`verified` を書く見直し、依頼を書く `link`、`supersede` が付け替える依存元は、`generated` を書かないので、内容が変わっても版は変わらない。v2でこれらの書き込みが `generated` を動かさず、依存元が古くならなかったのと同じ結果になる。`--meaning-changed` で、依存元に変更を伝えるかを選べる
+- 当初は、版を `content_sha256` から作り、意味を変えない書き込みで前の版をキー `meaning_sha256` に残す形にした。内容と意味の変更がずれる場面ごとに例外が要り、レビューの指摘が続いたため、`generated` から作る形に改めた
 
 ### 判定
 
 - 依存先が変わったとは、`dependency_sha256` の値が、依存先の今の値と違うことである。項目がない依存先も、変わったとみなす。日時は使わない
 - 次の場合は比べない。今の「日時がなければ比べない」と同じである
   - 文書に記録（`generated`、`verified`、`timestamp`）がない。今と同じく、`stale` の `unknown` に示す
-  - 依存先に `content_sha256` がない
+  - 依存先に版がない（`content_sha256` がない、または `by` と `at` のある `generated` がない）
 - この判定を、`stale` の `older-than-dependency`、`impact` の見直しの要否、`progress` の依存先の比較、記録の前の確認（`--ack`）で使う
 - `impact` は、間接の依存元も示す。間接の依存元は、たどった道の途中の依存先が変わっているか、見直しが要るときに、見直しが要るとする。依存先から順に決めるので、たどる順番で結果は変わらない
 - 廃止した文書（`status: deprecated`）は、変更を伝えない。見直しをしないためである。`stale`、`impact`、`progress` は、廃止した依存先とも、その先の依存先とも、`dependency_sha256` で比べない。`impact` の対象が廃止した文書のときも同じである。`progress` は、その先の依存先の見直しを待ち、その先が変更要求なら `received_at` と比べる。`stale` がこれまで廃止した依存先を比べなかったのと、そろえる。廃止した文書への依存は、`health` が示す
@@ -76,7 +78,7 @@ dependency_sha256:
 - `format` が2より古いバンドルの `migrate` は、`dependency_sha256` のない文書に、今の日時の比較で値を入れる。依存先より新しい記録がある依存先だけに入れる。日時は移行の前の値で読み、この移行がgitから書いた日時では比べない。日時のない文書と依存先は、それまで比べていなかったので、今の版を入れる。古い依存先は入れず、`older-than-dependency` のまま残す。移行の前に `stale` に出ていたものは、移行の後も出る
 - 日時で値を入れるのは、この1回だけである。移行した後は、日時を読まない
 - `validate` は、形が正しくない `dependency_sha256` を警告する
-- 書き込みが2つの値（自分の `dependency_sha256` と、依存元が比べる版）をどう決めるかは、利用者がしたことの種類（見直し、意味の変わった見直し、意味の変更、見直しの依頼、編集、新しい文書）だけで決める。この表は1か所に置き、どのコマンドも種類だけを渡す。コマンドごとに決めると、レビューで組み合わせの誤りが続いたためである（ADR-086と同じ）
+- 書き込みが自分の `dependency_sha256` をどう決めるかは、利用者がしたことの種類（見直し、意味の変わった見直し、意味の変更、見直しの依頼、編集、新しい文書）だけで決める。この表は1か所に置き、どのコマンドも種類だけを渡す。コマンドごとに決めると、レビューで組み合わせの誤りが続いたためである（ADR-086と同じ）
 
 ## 理由
 
@@ -85,6 +87,8 @@ dependency_sha256:
 - 変更を、v3.0.0（未リリース）のデータ形式の変更にまとめられる
 
 ## 検討した他の案
+
+- 依存先の版を `content_sha256` から作り、意味を変えない書き込みで前の版を `meaning_sha256` に残す：内容は変わったが意味は変わらない書き込みと、意味は変わったが内容は変わらない記録のそれぞれに例外が要る
 
 - `stamp` に `--ack` を加え、`sync` の取り込みで見直しの依頼を書く：マージの見落としは残る。編集の記録のたびに確認が要る
 - 依存先の版を1つのハッシュにまとめる：どの依存先が変わったかを示せない

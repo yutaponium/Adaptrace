@@ -231,7 +231,7 @@ export function draftDocuments(
     return {
       path,
       before: "",
-      text: withRecordedContent(serialized, path, "created") ?? serialized,
+      text: withRecordedContent(serialized, path) ?? serialized,
     };
   });
   // Their dependencies as they are with every draft written (ADR-088): a

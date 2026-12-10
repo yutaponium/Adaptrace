@@ -12,10 +12,10 @@ depends_on:
   - /decisions/adr-026-adopt-skill.md
 content_sha256: { frontmatter: "v1:633669e7ecb4dcdb232e1a63d2436c2c6db0e3c6832e81998158352c03acd5ce", body: "v1:4efd75de1fefc9a4bf09b442ef62c3cf6ca7586a2fa58225d6e0d7b195346645" }
 dependency_sha256:
-  /decisions/adr-023-changes-key.md: v1:aa0dc8e8c779efdd12f2cccb7af6083cbc9d1d07b06bb2b8389f7da3f78646a5
-  /decisions/adr-024-conflicts-llm.md: v1:01a29470bd29c4166c14718448cc087dcdeec8cddee65f473ae178c09f70a77d
-  /decisions/adr-025-meeting.md: v1:042ccb58db72651321f104ce61d5cb7298e1558d41f829bddfe19e465a072f35
-  /decisions/adr-026-adopt-skill.md: v1:746822ccbdddb4940975818a2a69dff35089d077a7f81247151425a9d9722746
+  /decisions/adr-023-changes-key.md: v1:99361be308c95a135f903028cf4973fe5566898b702f2e9fa6ed31ed4315e43a
+  /decisions/adr-024-conflicts-llm.md: v1:0749fe0ffb27581b6ff2db06e3d545e786507afc3249d93ac6f524e0ceb8ea53
+  /decisions/adr-025-meeting.md: v1:0d3ac94de1041f9b3379dfd9e1dab8dbb9905bd99183731acb52251194c37346
+  /decisions/adr-026-adopt-skill.md: v1:ee0fa89b2991870b8eace3d51eb9eb13ec97394d9cea4831d1eeaf2f4837fd95
 ---
 
 # 変更要求の受付は、skillで文書を作り、影響範囲と重なりを示すまでを支援する
