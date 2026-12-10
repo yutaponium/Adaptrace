@@ -43,6 +43,9 @@ test("content keys in the shape JSON has pass, however they are written (ADR-091
     'title: "a\\t\n  b"',
     "title: |\n  a\n    \nstate: x",
     "title: |-\n  foo",
+    "title: |\n  foo",
+    'title: "Release \u{1F600}"',
+    "title: 'a \u{1F680}'",
     "title: |\n  foo\n",
     'title: "\\x01 and \\U0001F600"',
     "title: |\n  a\n \t \nstate: x",
@@ -83,8 +86,6 @@ test("the YAML features whose result differs between parsers are found in the co
     ["{title: .inf}", ["non-finite-number"]],
     ["{x: &k title, *k : y, depends_on: [/a]}", ["unreadable"]],
     ["{[title]: y, depends_on: [/a]}", ["non-string-key", "unreadable"]],
-    ["title: |\n  foo", ["ambiguous-text"]],
-    ["sources:\n  - note: |+\n      a", ["ambiguous-text"]],
     ['title: "\\ud83d\\ude00"', ["ambiguous-text"]],
     ["title: a\x01b", ["ambiguous-text"]],
     ['title: "a\x7fb"', ["ambiguous-text"]],
@@ -121,6 +122,30 @@ test("validate reports a content key written with a tag as an error (ADR-091)", 
       ["error", "tasks/t.md"],
     ]);
     expect(found[0]?.message).toContain("a tag (!)");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("a block scalar last in the frontmatter is read as the spec reads the text, each line ended with a break (ADR-091)", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-shape-"));
+  try {
+    await mkdir(join(dir, "tasks"));
+    // Keep: the blank line before the delimiter is a break of the value
+    // to a parser that reads the text so; Bun does not keep it.
+    await writeFile(
+      join(dir, "tasks/k.md"),
+      "---\ntype: Task\ntitle: |+\n  a\n\n---\n\n# K\n",
+    );
+    // Clip: the same for every parser.
+    await writeFile(
+      join(dir, "tasks/c.md"),
+      "---\ntype: Task\ntitle: |\n  a\n\n---\n\n# C\n",
+    );
+    const found = validate(await loadBundle(dir))
+      .filter((i) => i.code === "non-json-content")
+      .map((i) => i.file);
+    expect(found).toEqual(["tasks/k.md"]);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

@@ -7,9 +7,9 @@ depends_on:
   - /decisions/adr-070-content-hash-split.md
   - /decisions/adr-086-content-baseline.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-10T16:59:39Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-10T18:10:40Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T18:10:40Z }
-content_sha256: { frontmatter: "v1:cff0de72d9bd0a5223aea61cd2a7bab99382de8d72d1adbf9321a62ba281959b", body: "v1:7f631e1639b533c119e0ddc57eda0b49be87c16863cedc9f7ef911b317884f1e" }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-10T18:14:40Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T18:14:40Z }
+content_sha256: { frontmatter: "v1:cff0de72d9bd0a5223aea61cd2a7bab99382de8d72d1adbf9321a62ba281959b", body: "v1:46e1b3ba053fdf145ef35451db9ed091c0ddaf4adeae1c929d4dcae9be01a340" }
 dependency_sha256:
   /decisions/adr-064-content-hash.md: v1:9b125e778484181bc0a42765daad937c6f2aa1489ffa973bcd2a6b89d74b73e8
   /decisions/adr-070-content-hash-split.md: v1:8900e7ae1dd8b223fc4d085aff056f4b55598dc080ac8ac92f7d609089f70d4f
@@ -35,7 +35,8 @@ dependency_sha256:
   - 有限でない数
   - コアスキーマとBunで読んだ値が違うもの（`-0x1f` はBunでは数、コアスキーマでは文字列。2の64乗を超える16進数はその逆）
   - 最上位のマージキーと明示的なキー、タグやアンカーを付けた最上位のキー。内容のキーを設定しうるため
-  - パーサーによって読み方が違う文字列（YAMLが許さない制御文字、サロゲートのエスケープ、フロントマターの最後にある `|`・`>` のブロックスカラー）
+  - パーサーによって読み方が違う文字列（YAMLが許さない制御文字、サロゲートのエスケープ）
+- YAMLのテキストは、区切りの行の間の各行に改行を付けたものとする。Bunは最後の改行のないテキストを読むので、フロントマターの最後の `|+`・`>+` の値が違うことがある。その違いは、読み直した値との比較で見つかる
   - 検査が読めない書き方
 - 検査は、フロントマターをYAML 1.2のコアスキーマで読み直す小さなパーサーで行う。タグなどは、読んだ後の値に跡が残らないため、文字列から調べる。内容のキーは、読み直した値をBunの値と比べ、違えばエラーにする。検査の誤りは、見逃しでなく、値の違いとして現れる。内容のキーの外は調べない
 - 仕様から、Bun固有の結果の例を削除する。ハッシュの計算の規則（`JSON.stringify`、キーの順、数の書き方）は変えない。記録済みの `v1` の値は、そのまま使える
@@ -43,7 +44,7 @@ dependency_sha256:
 ## 結果
 
 - ほかの実装は、YAML 1.2のコアスキーマとJSONの規則だけで、同じハッシュを計算できる
-- これらの書き方を内容のキーに使っていた文書は、`validate` のエラーになる。`stamp`、`review`、`generated` を書く `set` は、その文書を断る。手で修正してから記録する
+- これらの書き方を内容のキーに使っていた文書は、`validate` のエラーになる。記録済みの `v1` の値は、手で修正して記録し直すまで使えない。`stamp`、`review`、`generated` を書く `set` は、その文書を断る。手で修正してから記録する
 - 内容のキーの外（`state` など）には、タグやアンカーを使ってよい
 
 ## 検討した案

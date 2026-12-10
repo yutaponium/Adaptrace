@@ -14,7 +14,7 @@ import {
   parseDocument,
 } from "./frontmatter";
 import { bodyText, contentOf } from "./stamps";
-import { contentShapeIssues } from "./yaml-shape";
+import { contentShapeIssues, yamlText } from "./yaml-shape";
 
 // The keys v1 covers, pinned: a key added to the content later goes into
 // a new method, so the v1 values recorded stay valid. Their rule is
@@ -72,7 +72,7 @@ export function hashable(text: string): boolean {
   if (!parsed.ok) return false;
   return (
     contentShapeIssues(
-      frontmatterLines(text).join("\n"),
+      yamlText(frontmatterLines(text)),
       parsed.frontmatter,
       V1_KEYS,
     ).length === 0

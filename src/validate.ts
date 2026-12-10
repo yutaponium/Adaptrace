@@ -17,7 +17,7 @@ import {
 } from "./schema";
 import { SEEN_KEY, SEEN_VALUE } from "./seen";
 import { canonical, suggestKey, suggestType } from "./spelling";
-import { contentShapeIssues, shapeMessage } from "./yaml-shape";
+import { contentShapeIssues, shapeMessage, yamlText } from "./yaml-shape";
 
 export type Severity = "error" | "warning";
 
@@ -50,7 +50,7 @@ function checkConcept(concept: Concept, issues: Issue[]) {
   // The content keys in the shape JSON has (ADR-091): the content hash is
   // defined for it only, so another YAML parser gives the same hash.
   const shape = contentShapeIssues(
-    concept.frontmatterLines.slice(1, -1).join("\n"),
+    yamlText(concept.frontmatterLines.slice(1, -1)),
     fm,
     V1_KEYS,
   );

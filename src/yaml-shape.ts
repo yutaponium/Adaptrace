@@ -28,12 +28,18 @@ const SHAPE_MESSAGES: Record<ShapeIssue, string> = {
   "duplicate-key": "a key given twice",
   "non-finite-number": "a number that is not finite (.inf, .nan)",
   "ambiguous-text":
-    "text YAML parsers read differently (a character YAML does not allow, an escaped surrogate such as \\ud83d, or a | or > block scalar last in the frontmatter without a line break after it; use |- or >-)",
+    "text YAML parsers read differently (a character YAML does not allow, or an escaped surrogate such as \\ud83d)",
   "parser-difference":
     "a value read otherwise by the YAML 1.2 core schema (such as -0x1f, or a hexadecimal number above 2^64)",
   unreadable:
     "a form this check cannot read (write the content keys more simply)",
 };
+
+// The YAML text of a frontmatter, as the spec reads it: the lines between
+// the delimiters, each ended with a line break.
+export function yamlText(lines: readonly string[]): string {
+  return lines.map((l) => `${l}\n`).join("");
+}
 
 export function shapeMessage(issue: ShapeIssue): string {
   return SHAPE_MESSAGES[issue];
@@ -110,13 +116,11 @@ class Reader {
   line = 0;
   col = 0;
   sink = new Set<ShapeIssue>();
-  finalBreak = false;
 
   constructor(text: string) {
     this.lines = text.split(/\r?\n/);
     // A text ending in a break has no empty line after it.
-    this.finalBreak = this.lines.length > 1 && this.lines.at(-1) === "";
-    if (this.finalBreak) this.lines.pop();
+    if (this.lines.length > 1 && this.lines.at(-1) === "") this.lines.pop();
   }
 
   get text(): string {
@@ -300,6 +304,13 @@ class Reader {
     let out = "";
     // What an escape wrote stays when a break folds (YAML keeps it).
     let kept = 0;
+    // The characters written as they are, checked whole: a pair of
+    // surrogates is one character.
+    let raw = "";
+    const done = (): string => {
+      if (NOT_PRINTABLE.test(raw)) this.sink.add("ambiguous-text");
+      return out;
+    };
     for (;;) {
       if (this.eof) fail("a quoted scalar is not closed");
       const c = this.ch;
@@ -326,11 +337,11 @@ class Reader {
           continue;
         }
         this.col++;
-        return out;
+        return done();
       }
       if (q === '"' && c === '"') {
         this.col++;
-        return out;
+        return done();
       }
       if (q === '"' && c === "\\") {
         const e = this.at(1);
@@ -369,7 +380,7 @@ class Reader {
         this.col += 2;
         continue;
       }
-      if (NOT_PRINTABLE.test(c)) this.sink.add("ambiguous-text");
+      raw += c;
       out += c;
       this.col++;
     }
@@ -409,16 +420,6 @@ class Reader {
     }
     if (body.some((t) => NOT_PRINTABLE.test(t)))
       this.sink.add("ambiguous-text");
-    // Last in a text without a final break: Bun adds the break that clip
-    // and keep end with, another parser does not.
-    if (
-      l >= this.lines.length &&
-      !this.finalBreak &&
-      chomp !== "strip" &&
-      body.some((t) => t.trim() !== "")
-    ) {
-      this.sink.add("ambiguous-text");
-    }
     this.line = l - 1;
     this.col = (this.lines[this.line] as string).length;
     if (indent === -1) indent = Math.max(n + 1, 0);
