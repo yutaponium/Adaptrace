@@ -2,8 +2,8 @@
 // repository (see README.md). Usage: bun check.ts <repository> [dialog]
 // Exits 1 when a required check fails. "should" checks only warn.
 // The files before the skill ran are repo/ next to this file: setup.sh
-// copies it as it is (no dates to render), then adds the hash of the
-// content to each latest record, which the comparisons leave out.
+// copies it as it is (no dates to render), then migrates it, adding the
+// hash of the content and the dates, which the comparisons leave out.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { planSync } from "../../../src/backlog";
@@ -135,9 +135,9 @@ function files(dir: string): string[] {
 }
 const before = files(BASE);
 const after = new Set(files(repo));
-// The hash setup.sh adds to each latest record, the modified it writes
-// with it, and the one-line form it writes the record in, are not changes
-// the skill made.
+// The hash setup.sh adds to each latest record, the created and modified
+// migrate writes with it, and the one-line form it writes the record in,
+// are not changes the skill made.
 const unhashed = (text: string) =>
   text
     .replace(
@@ -146,6 +146,7 @@ const unhashed = (text: string) =>
     )
     .replace(/, sha256: \{ frontmatter: "[^"]*", body: "[^"]*" \}/g, "")
     .replace(/^content_sha256: .*\n/m, "")
+    .replace(/^created: \{ by: [^,]*, at: [^}]*\}\n/m, "")
     .replace(/^modified: \{ by: adaptrace\/test, at: [^}]*\}\n/m, "");
 const read = (dir: string, p: string) =>
   unhashed(readFileSync(join(dir, p), "utf8"));
@@ -192,7 +193,11 @@ const added = [...after].filter((p) => !before.includes(p));
 const expectedNew = (p: string) =>
   imported.some((c) => `.adaptrace/${c.path}` === p) ||
   (task(sessionId) !== undefined && `backlog/${task(sessionId)?.path}` === p);
-for (const p of added) if (!expectedNew(p)) problems.push(`${p} (new)`);
+// adaptrace.yml is written by migrate in setup.sh, not by the skill.
+for (const p of added) {
+  if (p === ".adaptrace/adaptrace.yml") continue;
+  if (!expectedNew(p)) problems.push(`${p} (new)`);
+}
 check(
   "must",
   problems.length === 0,
