@@ -95,15 +95,16 @@ test("v1: the frontmatter side is JSON.stringify of the values, as the spec writ
     `v1:${new Bun.CryptoHasher("sha256").update(json).digest("hex")}`;
   const keys = (title: string, sources: string) =>
     `{"blocks":[],"changes":[],"depends_on":[],"derived_from":[],"satisfies":[],"sources":${sources},"supersedes":[],"title":${title}}`;
-  // Integer-like keys first, in numeric order; .inf and .nan as null; 1.0
+  // Array-index keys first, in numeric order ("-1" and 2^32-1 are not
+  // indexes); .inf and .nan as null; 1.0
   // as 1; a date as a string; " and \ escaped, other characters as they are.
   const doc =
-    '---\ntitle: "a\\"b\\\\c é"\nsources:\n  - { title: x, "10": 1, "2": 2, b: .inf, a: .nan, c: 1.0, d: 2026-12-01 }\n---\n';
+    '---\ntitle: "a\\"b\\\\c é"\nsources:\n  - { title: x, "10": 1, "2": 2, "-1": 3, "4294967295": 4, b: .inf, a: .nan, c: 1.0, d: 2026-12-01 }\n---\n';
   expect(documentHash(doc, "a.md")?.frontmatter).toBe(
     sha(
       keys(
         '"a\\"b\\\\c é"',
-        '[{"2":2,"10":1,"a":null,"b":null,"c":1,"d":"2026-12-01","title":"x"}]',
+        '[{"2":2,"10":1,"-1":3,"4294967295":4,"a":null,"b":null,"c":1,"d":"2026-12-01","title":"x"}]',
       ),
     ),
   );

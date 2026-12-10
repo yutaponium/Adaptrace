@@ -276,11 +276,15 @@ content_sha256: { frontmatter: "v1:3a7f...", body: "v1:9c1e..." }
 - It is computed by the same rule as whether `generated` moves ("Content changes" above). Changing only `state` and the like does not change it. Moving the document does not change it either when its dependencies are bundle absolute paths. A relative dependency is resolved from where the document moved to, so a move to another level points it at another document and changes the hash
 - The frontmatter side of `v1`
   - It covers `title`, the dependency keys and `sources`, without the `sha256` of each entry of `sources`
-  - It uses the values as parsed with the YAML 1.2 core schema. A value that looks like a date stays a string. For `title` and `sources`, a missing key and `null` are both `null`
-  - The values become JSON without whitespace, as ECMAScript's `JSON.stringify` writes it, hashed in UTF-8. The `v1` values are fixed by this rule
-  - The keys of a mapping are in the order of UTF-16 code units. Keys that look like integers (`"2"`, `"10"` and so on) come first, in numeric order, as ECMAScript orders an object's properties. This holds for the keys covered and for mappings inside a key
-  - `"`, `\` and control characters are escaped as JSON escapes them. Characters outside ASCII are not escaped
-  - Numbers are written as ECMAScript writes them: `1.0` and `1` are the same. `.inf`, `-.inf` and `.nan` become `null`
+  - It uses the values Bun's YAML parser (`Bun.YAML.parse`) reads from the frontmatter. For `title` and `sources`, a missing key and `null` are both `null`
+  - The values become JSON without whitespace, as ECMAScript's `JSON.stringify` writes it, with the keys of each object put in the order of UTF-16 code units first. It is hashed in UTF-8
+  - The `v1` values are fixed by what these two steps give. Another implementation must give the same. The main results are:
+    - A value that looks like a date stays a string
+    - YAML 1.1 forms are read too: a merge key (`<<`) is expanded, `!!set` becomes a mapping with `null` values, and `!!binary` becomes the base64 string
+    - A key that is not a string becomes an ECMAScript string: `1` and `01` are both `"1"`, and `true` is `"true"`. Of keys that become the same, the last one stays
+    - Keys that are array indexes (`"0"` to `"4294967294"`, with no sign and no leading `0`) come before the other keys, in numeric order, as ECMAScript orders an object's properties. `"-1"` and `"01"` are in UTF-16 order like the other keys
+    - Numbers are read as IEEE 754 doubles and written as ECMAScript writes them: `1.0` and `1` are the same, a large integer loses precision, `-0` becomes `0`, and `.inf`, `-.inf` and `.nan` become `null`
+    - `"`, `\` and control characters are escaped as JSON escapes them. Characters outside ASCII are not escaped
   - A dependency key becomes the list of bundle absolute paths (without `.md`) resolved from the document's path, without repeats, in the order of UTF-16 code units. One value and a list, a relative and an absolute path, are the same. A missing key, `null` and an empty list are all an empty list (`[]`). A value that is not a path is used as written
   - Example: `title: 仕様` and `depends_on: [b.md]` in `a.md` become `{"blocks":[],"changes":[],"depends_on":["/b"],"derived_from":[],"satisfies":[],"sources":null,"supersedes":[],"title":"仕様"}`
   - The keys `v1` covers are fixed to these eight. Adding a content key means a new method
