@@ -121,7 +121,7 @@ Adaptraceのskillに共通の決まり。
    - 表の列は、タスク（`adaptrace`）、ID（`id`）、Backlog.mdのファイル（`backlogPath`）、変わった項目（`fields`）にする。`kind` によって出ない値は、空欄にする
    - 項目の名前は、`title`、`state`、`tags`、`dependencies`（`depends_on` のうちタスクへのもの）、`body`、`fields` である。`body` は本文で、先頭の見出し行（`# <題>`）も含む。題を変えて見出しも変えると、`body` も変わったと出る。`fields` は、`assignee`、`priority` など、Adaptraceに対応する項目がないキーである。どのキーが違うかは計画に出ないので、Backlog.mdのファイルのキーと、Adaptraceの文書の `backlog.fields` を比べて示す
    - `import` と `export` は、Adaptraceの文書とBacklog.mdのファイルを読み、変わった項目の前後の値を示す。`import-new` と `export-new` は、題、ステータス、担当（`assignee`）、ラベルを示す
-   - `errors` があれば、ファイルと内容を示す。読めないBacklog.mdのファイルや、`task_prefix` の誤りである。Backlog.mdの側で直すよう案内する
+   - `errors` があれば、ファイルと内容を示す。読めないBacklog.mdのファイルや、`task_prefix` の誤りである。Backlog.mdの側で直すよう案内する。`not imported` で始まるものは、Adaptraceの文書の記録のない変更のため、取り込まなかったタスクである。手順2の「記録のない変更で取り込まなかったタスク」で扱いを決める
    - `archived` は問題ではないので、扱いを尋ねなくてよい。Adaptraceの文書は変えず、`sync` も何も書き込まない。Backlog.mdのファイル（`backlogPath`）と、Adaptraceの文書の `state` を示す。`changed` が `true` なら、前回の同期の後にAdaptraceの文書が変わっている。その変更はBacklog.mdに書き出されないことを伝える。Backlog.mdの側に反映したいときは、利用者に、Backlog.mdでタスクをアーカイブから戻すよう案内する。Adaptraceの文書の `state` や本文を変えたいと利用者が言ったときだけ、差分を示して変える（手順2の「文書を編集するときの決まり」）。`sync` は、次も `archived` として知らせるが、終了コードは0のままである。
 3. 問題がなければ、手順3に進む。`pending` と `archived` は問題ではない
 
@@ -138,13 +138,22 @@ Adaptraceのskillに共通の決まり。
 
 | 扱い | 変更 |
 |---|---|
-| Backlog.mdの側にそろえる | `--resolve <タスク>=backlog` を付ける。Adaptraceの側の変更は失われる |
+| Backlog.mdの側にそろえる | `--resolve <タスク>=backlog` を付ける。Adaptraceの側の変更は失われる。Adaptraceの文書に記録のない変更があると、`sync` は取り込まない（下の「記録のない変更で取り込まなかったタスク」） |
 | Adaptraceの側にそろえる | `--resolve <タスク>=adaptrace` を付ける。Backlog.mdの側の変更は失われる |
 | 両方の変更を残す | Backlog.mdの側の変更のうち残すものを、Adaptraceの文書に書いてから、`--resolve <タスク>=adaptrace` を付ける。書く内容は、利用者と項目ごとに決める。残せるのは、`title`、`state`、`tags`、`depends_on`、本文だけである。`fields` の項目（`assignee` など）は `backlog.fields` にあり、手で書き換えないので、この扱いでは残せない。`fields` の変更を残したいときは、Backlog.mdの側にそろえるか、同期した後にBacklog.mdの側で設定し直すよう案内する |
 | 今回はそろえない | `--resolve` を付けない。衝突のまま残り、次の `sync` でも知らせる |
 
 - `<タスク>` は、バンドルの中のパス（`tasks/manual.md`）か、Backlog.mdのID（`back-3`）で書く。IDの大文字と小文字は区別しない。タスクごとに `--resolve` を1つ付ける
 - 全体の `--resolve adaptrace` や `--resolve backlog` は、利用者がすべての衝突を同じ側にそろえると決めたときだけ使う
+
+### 記録のない変更で取り込まなかったタスク（`errors` の `not imported`）
+
+Adaptraceの文書の題、本文、依存関係のキー、`sources` が、記録のないまま変わっている。`sync` は、`--resolve backlog` を付けても、このタスクに内容を変える取り込みをしない。取り込むと、その変更が記録済みとして扱われるためである（ADR-087）。
+`adaptrace validate <バンドル> --format json` で、その文書の `stale-generated` を確認し、変わった側（フロントマターか本文か）を示す。gitの履歴があれば、`git diff -- <文書>` で変更を示してよい。扱いを尋ねる。
+
+- 手の変更を残す：その変更を記録する。メッセージの案内のとおり、`adaptrace stamp` か `adaptrace review` を使う（「共通の書き方」）。記録した後に、手順1からやり直す。衝突していれば、あらためて扱いを決める
+- 手の変更を捨てて、Backlog.mdの内容にそろえる：利用者が自分で元に戻すよう案内する。このskillは、`git checkout` などで変更を捨てない。戻された後に、手順1からやり直す
+- 今回は取り込まない：そのまま残す。次の `sync` でも知らせ、終了コードは1になる
 
 ### 対応しない `state`（`unmapped-state`）
 

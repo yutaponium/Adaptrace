@@ -722,12 +722,20 @@ sources:
 | 変わっていない | 変わった | Adaptraceへ取り込む |
 | 変わった | 変わった | 衝突。上書きせずに知らせる。`--resolve adaptrace` か `--resolve backlog` でどちらかにそろえる。タスクごとに `--resolve <タスク>=<側>` でもそろえられる |
 
+記録のない変更があるタスク（`content_sha256` と今の内容が違うタスク）には、内容を変える取り込みをしません（[ADR-087](../../.adaptrace/decisions/adr-087-sync-import-drift.md)）。取り込むと、その変更が `content_sha256` に入り、記録済みとして扱われるためです。
+
+- `--resolve backlog` や `--resolve <タスク>=backlog` を付けても同じです
+- そのタスクだけを同期から外し、理由を `errors` に示します。ほかのタスクは同期します
+- 手の変更を元に戻すか、`stamp` や `review` で記録してから、もう一度 `sync` を実行します
+- `state`、タグ、`backlog.fields` だけの取り込みは、内容を変えないので行います。`content_sha256` は変えません
+- 取り込んだ後の内容が `content_sha256` と同じになる場合も行います。記録のない変更は残らないためです
+
 両側の内容が同じで、`backlog.sync` だけがないときは、記録だけします。
 `backlog.id` のタスクがBacklog.mdにないときは知らせ、作り直しも削除もしません。
 そのタスクがBacklog.mdでアーカイブされている（`archive/tasks/` か `archive/drafts/` にある）ときは、`missing` ではなく `archived` として知らせます。どちらの側にも書き込みません。前回の同期の後にAdaptraceの文書が変わっていれば、`changed: true` を付けます。その変更は書き出されません。同じIDのタスクが `drafts/` にもあれば、`missing` です。
 同じ `backlog.id` を持つTaskが2つ以上あるときは、どれも同期せずに知らせます。文書をコピーしたときに起きやすい状態です。
 
-衝突、見つからないタスク、対応しない `state`、重複した `backlog.id`、読めないBacklog.mdのファイル、未来の日時のため同期しなかったタスクのどれかがあると、終了コードは1です。`pending` と `archived` だけなら0です。
+衝突、見つからないタスク、対応しない `state`、重複した `backlog.id`、読めないBacklog.mdのファイル、未来の日時のため同期しなかったタスク、記録のない変更のため取り込まなかったタスクのどれかがあると、終了コードは1です。`pending` と `archived` だけなら0です。
 
 ## カンバン（`adaptrace board [bundle]`）
 

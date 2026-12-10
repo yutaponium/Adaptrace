@@ -126,7 +126,7 @@ Rules shared by the Adaptrace skills.
    - The table columns are the task (`adaptrace`), the id (`id`), the Backlog.md file (`backlogPath`) and the fields that changed (`fields`). Leave a cell empty when the `kind` has no such value
    - The field names are `title`, `state`, `tags`, `dependencies` (the `depends_on` to tasks), `body` and `fields`. `body` is the body, including the heading line at the top (`# <title>`). If the title changed and the heading too, `body` shows as changed as well. `fields` are keys with no Adaptrace counterpart, such as `assignee` and `priority`. The plan does not say which key differs, so compare the keys in the Backlog.md file with `backlog.fields` in the Adaptrace document and show them
    - For `import` and `export`, read the Adaptrace document and the Backlog.md file, and show the values before and after for the fields that changed. For `import-new` and `export-new`, show the title, status, assignee (`assignee`) and labels
-   - If there are `errors`, show the file and the message. They are unreadable Backlog.md files or a wrong `task_prefix`. Tell the user to fix them on the Backlog.md side
+   - If there are `errors`, show the file and the message. They are unreadable Backlog.md files or a wrong `task_prefix`. Tell the user to fix them on the Backlog.md side. One that starts with `not imported` is a task not imported because of a change made without a record in the Adaptrace document. Decide how to handle it in "Task not imported for a change without a record" in step 2
    - `archived` is not a problem, so you need not ask how to handle it. The Adaptrace document is not changed, and `sync` writes nothing. Show the Backlog.md file (`backlogPath`) and the `state` of the Adaptrace document. If `changed` is `true`, the Adaptrace document changed since the last sync. Tell the user that the change is not exported to Backlog.md. To have it in Backlog.md, tell the user to restore the task from the archive in Backlog.md. Only when the user says they want to change the document's `state` or body, show the diff and change it ("Rules for editing documents" in step 2). The next `sync` reports it as `archived` again, but the exit code stays 0.
 3. If there are no problems, go to step 3. `pending` and `archived` are not problems
 
@@ -143,13 +143,22 @@ For each problem, show the material and ask how to handle it. You may add a reco
 
 | Handling | Change |
 |---|---|
-| Keep the Backlog.md side | Add `--resolve <task>=backlog`. The changes on the Adaptrace side are lost |
+| Keep the Backlog.md side | Add `--resolve <task>=backlog`. The changes on the Adaptrace side are lost. If the Adaptrace document has a change made without a record, `sync` does not import it (see "Task not imported for a change without a record" below) |
 | Keep the Adaptrace side | Add `--resolve <task>=adaptrace`. The changes on the Backlog.md side are lost |
 | Keep the changes of both | Write the Backlog.md changes to keep into the Adaptrace document, then add `--resolve <task>=adaptrace`. Decide what to write with the user, field by field. Only `title`, `state`, `tags`, `depends_on` and the body can be kept. Items in `fields` (`assignee` and so on) are in `backlog.fields`, which is not edited by hand, so this handling cannot keep them. To keep a change in `fields`, keep the Backlog.md side, or tell the user to set it again on the Backlog.md side after the sync |
 | Do not settle it now | Add no `--resolve`. It stays a conflict and the next `sync` reports it again |
 
 - Write `<task>` as the path inside the bundle (`tasks/manual.md`) or the Backlog.md id (`back-3`). The id is not case-sensitive. Add one `--resolve` per task
 - Use the global `--resolve adaptrace` or `--resolve backlog` only when the user decides to settle every conflict to the same side
+
+### Task not imported for a change without a record (`not imported` in `errors`)
+
+The title, body, dependency keys or `sources` of the Adaptrace document changed without a record. Even with `--resolve backlog`, `sync` does not import into this task anything that changes its content. Importing it would treat that change as recorded (ADR-087).
+Check that document's `stale-generated` with `adaptrace validate <bundle> --format json`, and show which side changed (frontmatter or body). If there is git history, you may show the change with `git diff -- <document>`. Ask how to handle it.
+
+- Keep the change made by hand: record it, with `adaptrace stamp` or `adaptrace review` as the message advises ("Shared conventions"). After recording, start again from step 1. If it is a conflict, decide its handling again
+- Drop the change and keep the Backlog.md side: tell the user to undo it themselves. This skill does not drop changes with `git checkout` or the like. After it is undone, start again from step 1
+- Do not import it now: leave it as it is. The next `sync` reports it again, and the exit code is 1
 
 ### State with no status (`unmapped-state`)
 

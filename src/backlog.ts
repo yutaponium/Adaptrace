@@ -18,6 +18,7 @@ import {
 import { serialize } from "./backlog-yaml";
 import type { Bundle, Concept } from "./bundle";
 import { adviceOf, formIssueOf } from "./conformance";
+import { hashDrift, staleGenerated } from "./drift";
 import type { Frontmatter } from "./frontmatter";
 import { BASELINE_KEY, contentHash } from "./hash";
 import { resolvePath } from "./links";
@@ -621,6 +622,52 @@ export function planSync(
     bodyBefore = "",
   ) => {
     if (!isNew && leftOut(path, base)) return;
+    const frontmatter = adaptraceFrontmatter(
+      base,
+      path,
+      view,
+      task.id,
+      viewHash(view),
+      pathsById,
+      options.generatedBy,
+      now,
+      isNew
+        ? { kind: "new", body: `\n${view.body}\n` }
+        : {
+            kind: "import",
+            bodyChanged: bodyText(bodyBefore) !== bodyText(view.body),
+            body: `\n${view.body}\n`,
+          },
+      nulls,
+    );
+    // A content changed without a record would be taken into the new
+    // content_sha256 as if Adaptrace wrote it: as set, an import that
+    // changes the content of such a task is left out, --resolve backlog
+    // too (ADR-087). One that only takes the content back to what was
+    // recorded takes nothing in.
+    const concept = isNew ? undefined : bundle.concepts.get(path);
+    if (
+      concept !== undefined &&
+      frontmatter[BASELINE_KEY] !== base[BASELINE_KEY] &&
+      (hashDrift(concept) ?? []).length > 0 &&
+      (
+        hashDrift({
+          path,
+          frontmatter: { ...frontmatter, [BASELINE_KEY]: base[BASELINE_KEY] },
+          body: `\n${view.body}\n`,
+        }) ?? []
+      ).length > 0
+    ) {
+      const issue = staleGenerated(bundle, concept);
+      if (!leftOutPaths.has(path)) {
+        leftOutPaths.add(path);
+        plan.errors.push({
+          path,
+          message: `not imported: it would take a change made without a record into content_sha256; undo that change, or record it, then run sync again${issue === undefined ? "" : `: ${issue.message}`}`,
+        });
+      }
+      return;
+    }
     plan.actions.push(
       isNew
         ? {
@@ -640,24 +687,7 @@ export function planSync(
     plan.writes.push({
       side: "adaptrace",
       path,
-      frontmatter: adaptraceFrontmatter(
-        base,
-        path,
-        view,
-        task.id,
-        viewHash(view),
-        pathsById,
-        options.generatedBy,
-        now,
-        isNew
-          ? { kind: "new", body: `\n${view.body}\n` }
-          : {
-              kind: "import",
-              bodyChanged: bodyText(bodyBefore) !== bodyText(view.body),
-              body: `\n${view.body}\n`,
-            },
-        nulls,
-      ),
+      frontmatter,
       body: `\n${view.body}\n`,
     });
   };
