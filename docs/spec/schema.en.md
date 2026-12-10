@@ -311,7 +311,7 @@ dependency_sha256:
   /requirements/login.md: "v1:3a7f…"
 ```
 
-- A key is the dependency's bundle absolute path, for the keys `stale` follows (`depends_on`, `derived_from`, `satisfies`). A dependency with `status: deprecated` is recorded as itself. A deprecated document passes no change on: its content does not change, and nobody reviews it. `stale`, `impact` and `progress` do not compare a document with the dependencies behind a deprecated one
+- A key is the dependency's bundle absolute path, for the keys `stale` follows (`depends_on`, `derived_from`, `satisfies`). A dependency with `status: deprecated` is recorded too. But `stale`, `impact` and `progress` compare a document neither with a deprecated dependency nor with the dependencies behind it. Nobody reviews a deprecated document, so it passes no change on. `health` reports dependencies on deprecated documents
 - A value is the version made from the dependency's `content_sha256`: `v1:` and the SHA-256, in lowercase hexadecimal, of its `frontmatter` and `body` values joined by LF, in UTF-8
 - A document with a record (`generated`, `timestamp`, `verified`) is compared with each dependency that has `content_sha256`. When the entry differs from the dependency's version now, or there is none, the dependency changed after the document was last reviewed
 - A document without a record, and a dependency without `content_sha256`, are not compared

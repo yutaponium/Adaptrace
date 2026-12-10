@@ -284,14 +284,12 @@ export function impact(
       updated.get(path) === undefined ||
       hasRequestsAbout(bundle, path, about) ||
       (outgoing.get(path) ?? [])
-        .filter((d) => seen.has(d))
-        .some(
-          (d) =>
-            dependencyChanged(bundle, path, d) !== false ||
-            // A deprecated document passes no change on: nobody reviews it
-            // (ADR-088).
-            (!isDeprecated(bundle, d) && needs(d)),
-        );
+        // A deprecated document passes no change on and is not compared
+        // with, as in stale and progress (ADR-088): nobody reviews it.
+        .filter(
+          (d) => seen.has(d) && (d === target || !isDeprecated(bundle, d)),
+        )
+        .some((d) => dependencyChanged(bundle, path, d) !== false || needs(d));
     computing.delete(path);
     pending.set(path, result);
     return result;

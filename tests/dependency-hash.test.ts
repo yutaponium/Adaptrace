@@ -397,7 +397,7 @@ test("impact: a dependency toward the target that waits for a review counts, whi
   });
 });
 
-test("a deprecated dependency passes no change on: the document is compared with it, not with what is behind it", async () => {
+test("a deprecated dependency passes no change on: impact and stale compare with neither it nor what is behind it", async () => {
   const dir = await bundle();
   await put(
     dir,
@@ -424,6 +424,10 @@ test("a deprecated dependency passes no change on: the document is compared with
   expect((await retitle(dir, "requirements/r.md", "Login v2")).code).toBe(0);
   // Listed, as reached, but its own dependency did not change; stale
   // agrees.
+  expect((await needsOf(dir, "requirements/r.md"))["tasks/x.md"]).toBe(false);
+  expect(await staleKinds(dir, "tasks/x.md")).toEqual([]);
+  // Nor when the deprecated document itself changes.
+  expect((await retitle(dir, "tasks/old.md", "Old v2")).code).toBe(0);
   expect((await needsOf(dir, "requirements/r.md"))["tasks/x.md"]).toBe(false);
   expect(await staleKinds(dir, "tasks/x.md")).toEqual([]);
 });
