@@ -351,8 +351,8 @@ export function planLink(
       errors: false,
       // --reviewed, or removing alone: a review, checked above (ADR-088).
       // A draft's generated is an edit, with no check: only the
-      // dependencies it adds are taken as reviewed, as it is written
-      // against them.
+      // dependencies new to it are taken as reviewed, as it is written
+      // against them (not one it already followed under another key).
       review: record === "verified",
       also: fresh(),
     });
