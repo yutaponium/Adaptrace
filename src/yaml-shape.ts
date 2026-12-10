@@ -15,6 +15,7 @@ export type ShapeIssue =
   | "non-string-key"
   | "duplicate-key"
   | "non-finite-number"
+  | "ambiguous-text"
   | "parser-difference"
   | "unreadable";
 
@@ -26,6 +27,8 @@ const SHAPE_MESSAGES: Record<ShapeIssue, string> = {
   "non-string-key": "a key that is not a string (a number, true, null)",
   "duplicate-key": "a key given twice",
   "non-finite-number": "a number that is not finite (.inf, .nan)",
+  "ambiguous-text":
+    "text YAML parsers read differently (a character YAML does not allow, an escaped surrogate such as \\ud83d, or a | or > block scalar last in the frontmatter without a line break after it; use |- or >-)",
   "parser-difference":
     "a value read otherwise by the YAML 1.2 core schema (such as -0x1f, or a hexadecimal number above 2^64)",
   unreadable:
@@ -37,6 +40,12 @@ export function shapeMessage(issue: ShapeIssue): string {
 }
 
 class Unreadable extends Error {}
+
+// Characters outside YAML's c-printable set, written as they are (an
+// escape may give them): parsers reject them or read them otherwise.
+const NOT_PRINTABLE =
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: the control characters YAML does not allow are what it finds
+  /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x84\x86-\x9F\uFFFE\uFFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
 
 // The indent of a line: its leading spaces (a tab is not indentation).
 const lead = (t: string): number => /^ */.exec(t)?.[0].length ?? 0;
@@ -101,11 +110,13 @@ class Reader {
   line = 0;
   col = 0;
   sink = new Set<ShapeIssue>();
+  finalBreak = false;
 
   constructor(text: string) {
     this.lines = text.split(/\r?\n/);
     // A text ending in a break has no empty line after it.
-    if (this.lines.length > 1 && this.lines.at(-1) === "") this.lines.pop();
+    this.finalBreak = this.lines.length > 1 && this.lines.at(-1) === "";
+    if (this.finalBreak) this.lines.pop();
   }
 
   get text(): string {
@@ -249,7 +260,9 @@ class Reader {
       if (flow && FLOW_INDICATORS.includes(c)) break;
       this.col++;
     }
-    return this.text.slice(start, this.col).trimEnd();
+    const text = this.text.slice(start, this.col).trimEnd();
+    if (NOT_PRINTABLE.test(text)) this.sink.add("ambiguous-text");
+    return text;
   }
 
   // A plain scalar, over lines more indented than `n`.
@@ -341,7 +354,10 @@ class Reader {
           if (!new RegExp(`^[0-9a-fA-F]{${hex}}$`).test(digits)) {
             fail("a bad escape");
           }
-          out += String.fromCodePoint(Number.parseInt(digits, 16));
+          const code = Number.parseInt(digits, 16);
+          // A surrogate escaped: Bun joins a pair, YAML 1.2 does not.
+          if (code >= 0xd800 && code <= 0xdfff) this.sink.add("ambiguous-text");
+          out += String.fromCodePoint(code);
           kept = out.length;
           this.col += 2 + hex;
           continue;
@@ -353,6 +369,7 @@ class Reader {
         this.col += 2;
         continue;
       }
+      if (NOT_PRINTABLE.test(c)) this.sink.add("ambiguous-text");
       out += c;
       this.col++;
     }
@@ -390,8 +407,18 @@ class Reader {
       if (first < indent) break;
       body.push(t);
     }
-    // Blank lines at the end that belong to what follows are not ours,
-    // but they only count for keep, as breaks; fine either way.
+    if (body.some((t) => NOT_PRINTABLE.test(t)))
+      this.sink.add("ambiguous-text");
+    // Last in a text without a final break: Bun adds the break that clip
+    // and keep end with, another parser does not.
+    if (
+      l >= this.lines.length &&
+      !this.finalBreak &&
+      chomp !== "strip" &&
+      body.some((t) => t.trim() !== "")
+    ) {
+      this.sink.add("ambiguous-text");
+    }
     this.line = l - 1;
     this.col = (this.lines[this.line] as string).length;
     if (indent === -1) indent = Math.max(n + 1, 0);

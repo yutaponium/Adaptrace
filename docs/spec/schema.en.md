@@ -284,6 +284,7 @@ content_sha256: { frontmatter: "v1:3a7f...", body: "v1:9c1e..." }
     - Keys that are not strings (such as `1:` and `true:`), and a key given twice in the same mapping
     - Numbers that are not finite (`.inf`, `.nan`)
     - A value the YAML 1.2 core schema and the implementation's parser read differently (such as `-0x1f`, or a hexadecimal number above 2^64)
+    - Text YAML parsers read differently: a control character YAML does not allow, an escaped surrogate (such as `\ud83d`), and a `|` or `>` block scalar last in the frontmatter. Write the last one as `|-` or `>-`
     - A merge key or an explicit key at the top level, and a top-level key with a tag or an anchor, as they may set a content key
     - A form the check cannot read. Write the content keys more simply
   - The check reads the content keys again by the YAML 1.2 core schema, and compares them with what the implementation's parser read
