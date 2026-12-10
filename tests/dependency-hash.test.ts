@@ -1500,7 +1500,8 @@ test("removing alone from a document whose generated was deleted by hand is refu
 test("an edit or a request on a document whose generated was deleted by hand takes no dependency as reviewed (ADR-090)", async () => {
   for (const args of [
     ["link", "tasks/t.md", "--add", "depends_on=/requirements/s.md"],
-    ["set", "tasks/t.md", "--set", "title=Build the login"],
+    // A key outside the content: no generated, so still no record.
+    ["set", "tasks/t.md", "--set", "state=done"],
   ]) {
     const dir = await bundle();
     await writeFile(
@@ -1538,4 +1539,32 @@ test("an edit or a request on a document whose generated was deleted by hand tak
       seenBefore?.["/requirements/r.md"],
     );
   }
+});
+
+test("a write that gives a document its first record takes every dependency at its version now (ADR-090)", async () => {
+  const dir = await bundle();
+  // content_sha256 and no record, as supersede leaves a document it
+  // relinks: no dependency_sha256 either.
+  await writeFile(
+    join(dir, "tasks/u.md"),
+    baselined(
+      doc("Task", "Unrecorded", "depends_on: /requirements/r.md\n"),
+      "tasks/u.md",
+    ),
+  );
+  const w = await cli(dir, [
+    "set",
+    "tasks/u.md",
+    "--set",
+    "title=Recorded now",
+    "--by",
+    "human:sato",
+    "--write",
+  ]);
+  expect(w.err).toBe("");
+  expect(w.code).toBe(0);
+  expect(Object.keys((await seen(dir, "tasks/u.md")) ?? {})).toEqual([
+    "/requirements/r.md",
+  ]);
+  expect(await staleKinds(dir, "tasks/u.md")).toEqual([]);
 });
