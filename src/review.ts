@@ -313,10 +313,10 @@ function planReviewed(
 // by or a readable at goes, and so do such entries of verified. A legacy
 // sha256 in an entry stays, as migrate never removes it (ADR-086). The
 // content is then recorded with the hash: with generated when the meaning
-// changed (`changed`) or no generated is left, with verified otherwise. Unlike review, no change made without a
-// record is looked for: the person's review covers it (ADR-082). The
-// caller refuses a document with validate's errors or a later version's
-// hash.
+// changed (`changed`) or no generated is left, with verified otherwise.
+// Unlike review, no change made without a record is looked for: the
+// person's review covers it (ADR-082). The caller refuses a document with
+// validate's errors or a later version's hash.
 export function planWholeReview(
   bundle: Bundle,
   path: string,

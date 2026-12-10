@@ -151,7 +151,17 @@ function recordIssue(concept: Concept): FormIssue | null {
     // content_sha256 from it, with no one's word or review (ADR-086), as
     // planBaselines decides it, where it can be written safely.
     const text = [...concept.frontmatterLines, ""].join("\n") + concept.body;
-    if (legacyBaseline(concept) && safeBaseline(text, path) !== null) {
+    if (legacyBaseline(concept) && safeBaseline(text, path) === null) {
+      return {
+        path,
+        reason: `${BASELINE_KEY} cannot be written safely (a comment, a quoted key or another form the edit would change)`,
+        remedy: {
+          kind: "hand",
+          fix: "fix that form of the frontmatter by hand (never write a hash), then run adaptrace migrate on the whole bundle",
+        },
+      };
+    }
+    if (legacyBaseline(concept)) {
       return {
         path,
         reason: `it has no ${BASELINE_KEY}, which the sha256 in its newest record gives`,

@@ -155,11 +155,7 @@ export function hashDrift(
 // What to do about a content changed without a record, by the side that
 // changed (ADR-078): the frontmatter is changed with commands, and a body
 // edited by hand is recorded.
-function recordAdvice(
-  frontmatter: boolean,
-  body: boolean,
-  recorded = true,
-): string {
+function recordAdvice(frontmatter: boolean, body: boolean): string {
   const advice: string[] = [];
   if (frontmatter) {
     advice.push(
@@ -168,11 +164,7 @@ function recordAdvice(
   }
   if (body) {
     advice.push(
-      // Never recorded: verified would count as a review against every
-      // dependency, which stamp --verified refuses without --ack.
-      recorded
-        ? "record the body edited by hand with adaptrace review (--meaning-changed when the meaning changed) or adaptrace stamp (--verified when it was only wording)"
-        : "record the body edited by hand with adaptrace review (--meaning-changed when the meaning changed) or adaptrace stamp",
+      "record the body edited by hand with adaptrace review (--meaning-changed when the meaning changed) or adaptrace stamp (--verified when it was only wording)",
     );
   }
   // The frontmatter first: review refuses while it changed without a record.
@@ -217,8 +209,7 @@ function staleAdvice(
   const first = bundleAdvice(bundle, concept) ?? formAdviceOf(concept);
   if (first !== null) return first;
   const frontmatter = sides.includes("frontmatter");
-  const recorded = hasRecord(concept);
-  return `${recordAdvice(frontmatter, sides.includes("body"), recorded)}; with MCP, ${frontmatter ? "propose_stamp" : "propose_review (meaningChanged when the meaning changed) or propose_stamp"}`;
+  return `${recordAdvice(frontmatter, sides.includes("body"))}; with MCP, ${frontmatter ? "propose_stamp" : "propose_review (meaningChanged when the meaning changed) or propose_stamp"}`;
 }
 
 // What a document needs from its bundle before it is recorded, or null:
