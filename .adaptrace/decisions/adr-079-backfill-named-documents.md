@@ -10,6 +10,10 @@ created: { by: claude-code/claude-opus-5-5, at: 2026-12-08T13:44:05Z }
 modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-08T14:17:17Z, sha256: { frontmatter: "v1:e46f209453ce0c7a4b3801b835bdbeb9c89cf2bd489b1d64bef2b59b24276293", body: "v1:2bc499ce6304ac5cefb9be1c8f2bfe674852d8b0076cbc661eb115c170fa422a" } }
 content_sha256: { frontmatter: "v1:e46f209453ce0c7a4b3801b835bdbeb9c89cf2bd489b1d64bef2b59b24276293", body: "v1:2bc499ce6304ac5cefb9be1c8f2bfe674852d8b0076cbc661eb115c170fa422a" }
+dependency_sha256:
+  /decisions/adr-063-semantics.md: v1:eae3d642b2191d9e6a889fa97ebcd9a684a999bb392332416009dccb2d6ee909
+  /decisions/adr-064-content-hash.md: v1:76503173654e0ca38a4cef21c2fcbee925cfef83b6fcb8204524322daaf540fb
+  /decisions/adr-075-release-v2.md: v1:e1b76cbcc619310dd50a0af44a07ab226351bff01f83090e799b46406f916b2c
 ---
 
 # `stamp --backfill` に文書を指定したときは、gitで確認できない文書にも、人の確認を根拠にハッシュを追加する

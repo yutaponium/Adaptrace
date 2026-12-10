@@ -11,6 +11,10 @@ depends_on:
   - /decisions/adr-013-llm-assess.md
 verified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00, sha256: { frontmatter: "v1:cbe02318a17a2d6e6f32a4c00e0db70049b0fb658a1c65e14a2e571a4c57993b", body: "v1:35cb9d3f92a6c2b1d42bc53f92d05df53a9f3a9d6a5d4d02f1a50f949e591e1c" } }
 content_sha256: { frontmatter: "v1:cbe02318a17a2d6e6f32a4c00e0db70049b0fb658a1c65e14a2e571a4c57993b", body: "v1:35cb9d3f92a6c2b1d42bc53f92d05df53a9f3a9d6a5d4d02f1a50f949e591e1c" }
+dependency_sha256:
+  /decisions/adr-010-last-updated.md: v1:0944e4b4db86bbd61cf0af18e7ddcd4c5a6cd8f88a0b07f611d246a21285b7d1
+  /decisions/adr-012-mcp-server.md: v1:10fda82855ab90ccede3eca279ccea7595191c03745106745499abeb6580d486
+  /decisions/adr-013-llm-assess.md: v1:4a400b741d24cb2bfb50b60a63d27b27d35a261225f7f968df761be76f492797
 ---
 
 # 見直して変更が要らなかったことはverifiedに記録し、下流の文書を古くしない

@@ -11,6 +11,11 @@ depends_on:
   - /decisions/adr-027-change-request-skill.md
   - /decisions/adr-028-review-skill.md
 content_sha256: { frontmatter: "v1:bfabde3cfb62293eff2289c1090f71916b8ca8c0c3954c73b78aa2ab14c2d4e4", body: "v1:d06cba810d5e3e4a3e42c0d46529eb8419c50eb5d968ae9bb576e1bc194ef317" }
+dependency_sha256:
+  /decisions/adr-023-changes-key.md: v1:aa0dc8e8c779efdd12f2cccb7af6083cbc9d1d07b06bb2b8389f7da3f78646a5
+  /decisions/adr-026-adopt-skill.md: v1:746822ccbdddb4940975818a2a69dff35089d077a7f81247151425a9d9722746
+  /decisions/adr-027-change-request-skill.md: v1:626d6e74fd5d4d208f3cdfa6103bdf81e453ce69b4b4d38c94a32b5be93b95ee
+  /decisions/adr-028-review-skill.md: v1:5ca3a05ef1c6218fccb64ac870890d9f4faf91db6bed912a3aa53d14619b804b
 ---
 
 # 変更要求の判断は、skillが変更要求の文書に記録し、次の手順と影響を受ける変更要求を示す

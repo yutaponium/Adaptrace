@@ -11,6 +11,11 @@ created: { by: claude-code/claude-opus-5-5, at: 2026-12-04T09:18:35+09:00 }
 modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-04T04:12:50Z, sha256: { frontmatter: "v1:f66cf8893256aa8b83753578e58984cccd1005e33ff5b144e7cd1874db96ca0d", body: "v1:58ab0fb190bd33d47609c6598ec69e947734d9ee7237d043c0d1f7903e86deac" } }
 content_sha256: { frontmatter: "v1:f66cf8893256aa8b83753578e58984cccd1005e33ff5b144e7cd1874db96ca0d", body: "v1:58ab0fb190bd33d47609c6598ec69e947734d9ee7237d043c0d1f7903e86deac" }
+dependency_sha256:
+  /decisions/adr-064-content-hash.md: v1:76503173654e0ca38a4cef21c2fcbee925cfef83b6fcb8204524322daaf540fb
+  /decisions/adr-068-dates-and-wording-review.md: v1:9d6d2f2b9787f1842fe88ba7e99371f7f606baf7287685e7299bfb2c09386f6c
+  /decisions/adr-070-content-hash-split.md: v1:e7dfc4bedced644ed530bd7a4fc82bd0ae1699c80bc05c354d12736507746b0d
+  /decisions/adr-072-link-and-settle.md: v1:015510e2fe8df8470b6913c877082b469c232031c5efc88cab003f5e43f6d636
 ---
 
 # ADRにも内容のハッシュを追加してよい。移行とskillでは、ハッシュを書く場面を限る

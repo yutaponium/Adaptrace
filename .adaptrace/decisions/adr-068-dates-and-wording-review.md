@@ -10,6 +10,10 @@ depends_on:
   - /decisions/adr-061-basis-for-old-adrs.md
   - /decisions/adr-063-semantics.md
 content_sha256: { frontmatter: "v1:0eea3ea79cbd75619463ddbf26b366c106e6c2e38d53cefa6a487d9873c30586", body: "v1:6050e1489f7fe9bf9b6fa0dc333eeb4649575c1bd6509861a8d4f942ed4bd920" }
+dependency_sha256:
+  /decisions/adr-029-no-git-dates.md: v1:2bfe464a2ca3d1cab5e21444e4c3e20aee34bfd1de55d524fcc56e3429b2f3be
+  /decisions/adr-061-basis-for-old-adrs.md: v1:93a302cf07e44a8e8a1773b651409676a87f6dbf37209a1e1fe95e48889a66ae
+  /decisions/adr-063-semantics.md: v1:eae3d642b2191d9e6a889fa97ebcd9a684a999bb392332416009dccb2d6ee909
 ---
 
 # ADRに日時のキーを追加してよい。言い回しの修正は、見直しの記録と一緒に提案できる

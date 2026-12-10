@@ -10,6 +10,10 @@ depends_on:
   - /decisions/adr-026-adopt-skill.md
   - /decisions/adr-030-weekly-skill.md
 content_sha256: { frontmatter: "v1:7f0b7b8ec18b480b2d705eb2be4479ce0251382a98f561ccc7de55b602ff12e6", body: "v1:2aebfc8a482fe0463ea5d832cc163ffdb73db6390473a531571299cb8748458f" }
+dependency_sha256:
+  /decisions/adr-020-verified-review.md: v1:275f78da0e61bf4b21df2da9e20b417297be849e59c6877307f215d5e786337f
+  /decisions/adr-026-adopt-skill.md: v1:746822ccbdddb4940975818a2a69dff35089d077a7f81247151425a9d9722746
+  /decisions/adr-030-weekly-skill.md: v1:c78cfb72c2744faa2ecef4fd637be4f544eea7d70620913a490ebd97e1185570
 ---
 
 # リスクの見直しは、skillが見直しの対象を1件ずつ示し、評価、対応策、次の見直し日を利用者と決めて記録する

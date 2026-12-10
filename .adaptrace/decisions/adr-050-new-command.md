@@ -9,6 +9,9 @@ depends_on:
   - /decisions/adr-026-adopt-skill.md
   - /decisions/adr-049-recommended-keys.md
 content_sha256: { frontmatter: "v1:6e25bbd15177521fedcc8701970f8cf4089eab533573d978156d611630f3e0d0", body: "v1:1c59dc27f6f3c573cf1e02d4c4a210274483049ed1ae6db044a3e0d6fecaad0a" }
+dependency_sha256:
+  /decisions/adr-026-adopt-skill.md: v1:746822ccbdddb4940975818a2a69dff35089d077a7f81247151425a9d9722746
+  /decisions/adr-049-recommended-keys.md: v1:0bc4f4c473d33d4a3ed564d847a0dcd76c4563d2e4e9b99cac335b3497d706c6
 ---
 
 # 新しい文書は、CLIの `new` が `propose_document` と同じ処理で作り、誤りがあれば書き込まない

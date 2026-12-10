@@ -10,6 +10,10 @@ depends_on:
   - /decisions/adr-049-recommended-keys.md
   - /decisions/adr-057-validate-strict.md
 content_sha256: { frontmatter: "v1:9491dc5f7fa89ca3f45c56263dff86e1003a97afda472b7060129c2cb5f26ba0", body: "v1:4da275c28344f59e9f03a2e7459fef4879c4b52833482b087f7f5fb5216a6514" }
+dependency_sha256:
+  /decisions/adr-022-resource-freshness.md: v1:41981af7ac4b0865aee625940524e7b8bfe08f0096f4fe4d602497296d2a315f
+  /decisions/adr-049-recommended-keys.md: v1:0bc4f4c473d33d4a3ed564d847a0dcd76c4563d2e4e9b99cac335b3497d706c6
+  /decisions/adr-057-validate-strict.md: v1:527c6338d5094204ac4a7a1111ea32a561e3a939311513c345460c83ef68576e
 ---
 
 # 判断と要件の根拠に `sources` も認め、根拠がないことは `derived_from: null` で示す

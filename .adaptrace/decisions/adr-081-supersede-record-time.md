@@ -7,6 +7,8 @@ created: { by: claude-code/claude-opus-5-5, at: 2026-12-08T16:35:25Z }
 modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-08T16:47:16Z, sha256: { frontmatter: "v1:ba29b2867083ddfdd4c5c85be9ee755843862b15470a8230729012b0fe83cfa5", body: "v1:619ebb5d98fe950a157db55ae09d7a90a85023e39aa6babc7160e8f70d941a95" } }
 content_sha256: { frontmatter: "v1:ba29b2867083ddfdd4c5c85be9ee755843862b15470a8230729012b0fe83cfa5", body: "v1:619ebb5d98fe950a157db55ae09d7a90a85023e39aa6babc7160e8f70d941a95" }
+dependency_sha256:
+  /decisions/adr-080-record-time.md: v1:c6e71a860e1c7e3ab8e53ccf0a3cb318417d7a6edcb458e6c21c2cc0c349c3f3
 ---
 
 # `supersede` も、`modified` より前の日時を書かない

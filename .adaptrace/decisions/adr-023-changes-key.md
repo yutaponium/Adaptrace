@@ -10,6 +10,9 @@ depends_on:
   - /decisions/adr-018-progress.md
 verified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00, sha256: { frontmatter: "v1:e351f8c5572c9389408b41c762d070f011e5ee8d06b7d71f3c29d5b7adeb2690", body: "v1:023f6e5a6e56256911bc24b02cf173b5bf98e567e2ce4fdce72201f61446b616" } }
 content_sha256: { frontmatter: "v1:e351f8c5572c9389408b41c762d070f011e5ee8d06b7d71f3c29d5b7adeb2690", body: "v1:023f6e5a6e56256911bc24b02cf173b5bf98e567e2ce4fdce72201f61446b616" }
+dependency_sha256:
+  /decisions/adr-016-estimate.md: v1:1f9f26f82798d1ccbbc8e4700ace83d3f2cae267eb004ec81f4c163b94c17d51
+  /decisions/adr-018-progress.md: v1:a8ee0aebc73bb06cca3b8169c8acc3b61033d0bba33c5d4c554a1333b3e9a952
 ---
 
 # 変更要求が変える文書はchangesで指し、影響範囲が重なる未決の変更要求を示す

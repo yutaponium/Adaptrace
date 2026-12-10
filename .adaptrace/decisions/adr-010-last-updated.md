@@ -14,6 +14,8 @@ verified:
   - { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00 }
   - { by: claude-code/claude-opus-5-5, at: 2026-12-03T09:00:00+09:00, sha256: { frontmatter: "v1:080ef98cdf3de01b9b140ebf62d4ac373414dccb089d9a1e7ce5a588fd0a8c12", body: "v1:16e25354d98889951b002d26b2230402743530cb2def88f2461613f0660c57ad" } }
 content_sha256: { frontmatter: "v1:080ef98cdf3de01b9b140ebf62d4ac373414dccb089d9a1e7ce5a588fd0a8c12", body: "v1:16e25354d98889951b002d26b2230402743530cb2def88f2461613f0660c57ad" }
+dependency_sha256:
+  /decisions/adr-008-okf-alignment.md: v1:2b3c13054395aad9d6858b4ebcf6bc8ed2edb07f0c1a0e989976b782647a9e04
 ---
 
 # 最終更新はgenerated.atを基本にし、なければgitから取る

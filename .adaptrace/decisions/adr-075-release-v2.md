@@ -13,6 +13,10 @@ verified:
   - { by: claude-code/claude-opus-5-5, at: 2026-12-07T15:14:40Z, sha256: { frontmatter: "v1:dcf1f8f62e02fb89d8926dbfd095cb07b16c0b4a93b8eb622a50b3b7eb5cb766", body: "v1:a3b7dfa303643f8e7d5231942fc123c901d9778cb3ab05413430e82997b56506" } }
   - { by: claude-code/claude-opus-5-5, at: 2026-12-07T15:14:41Z, sha256: { frontmatter: "v1:90a79a7ae8a033c80dc75e26749b5a44ce1b9529d8d8f57dec88041f5513ea6d", body: "v1:a3b7dfa303643f8e7d5231942fc123c901d9778cb3ab05413430e82997b56506" } }
 content_sha256: { frontmatter: "v1:90a79a7ae8a033c80dc75e26749b5a44ce1b9529d8d8f57dec88041f5513ea6d", body: "v1:a3b7dfa303643f8e7d5231942fc123c901d9778cb3ab05413430e82997b56506" }
+dependency_sha256:
+  /decisions/adr-056-meeting-path.md: v1:00a5ba232c5465c83f725e6f1181f8e17b3d8d5ebbb7a5cec9246d0693c952d1
+  /decisions/adr-064-content-hash.md: v1:76503173654e0ca38a4cef21c2fcbee925cfef83b6fcb8204524322daaf540fb
+  /decisions/adr-070-content-hash-split.md: v1:e7dfc4bedced644ed530bd7a4fc82bd0ae1699c80bc05c354d12736507746b0d
 ---
 
 # v1.1.0の次のリリースをv2.0.0にし、gitの検査はv3.0.0で削除する。npmには公開しない

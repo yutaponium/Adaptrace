@@ -9,6 +9,9 @@ depends_on:
   - /decisions/adr-034-health-skill.md
   - /decisions/adr-054-supersede-in-skills.md
 content_sha256: { frontmatter: "v1:5ee69460c130951c2dcfba42ae84c8eeacb65be13098e169a20c28f676845734", body: "v1:4def7d55a5ec98d32d24292eed7cbc248b0e6891fb6f68fcf3761bddc7e3fd09" }
+dependency_sha256:
+  /decisions/adr-034-health-skill.md: v1:771b4a020b6fbb082d3462c20ab98531aee1a74ee0563a1693b22d578f12d945
+  /decisions/adr-054-supersede-in-skills.md: v1:f2a0107476ba9f10c8ed40ee8b41709e0864da0ea37095b9e27c795d60d97c11
 ---
 
 # skill `adaptrace-health` も、中止を `status: deprecated` で記録する

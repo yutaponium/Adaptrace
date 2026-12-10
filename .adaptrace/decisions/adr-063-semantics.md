@@ -14,6 +14,14 @@ depends_on:
   - /decisions/adr-054-supersede-in-skills.md
   - /decisions/adr-058-basis-keys.md
 content_sha256: { frontmatter: "v1:799c380ac20d55a020a68f58d284f1811780c71a8b22d34246d398207d0e42b8", body: "v1:5cb3995642b2dbc8f69d7a3b0959ca13eda826f5e41d45feba004adf6f1a9099" }
+dependency_sha256:
+  /decisions/adr-008-okf-alignment.md: v1:2b3c13054395aad9d6858b4ebcf6bc8ed2edb07f0c1a0e989976b782647a9e04
+  /decisions/adr-020-verified-review.md: v1:275f78da0e61bf4b21df2da9e20b417297be849e59c6877307f215d5e786337f
+  /decisions/adr-029-no-git-dates.md: v1:2bfe464a2ca3d1cab5e21444e4c3e20aee34bfd1de55d524fcc56e3429b2f3be
+  /decisions/adr-043-risk-skill.md: v1:18a26a36c11801506499efd530cb8fe94e88701c63a2c3ccd820cf4deef8910e
+  /decisions/adr-049-recommended-keys.md: v1:0bc4f4c473d33d4a3ed564d847a0dcd76c4563d2e4e9b99cac335b3497d706c6
+  /decisions/adr-054-supersede-in-skills.md: v1:f2a0107476ba9f10c8ed40ee8b41709e0864da0ea37095b9e27c795d60d97c11
+  /decisions/adr-058-basis-keys.md: v1:ca79885ffaea9860839556b2cfd656ab9281da545938f62f5f74d7d1acdfd65a
 ---
 
 # 値がないこと、完了と中止、下書き、内容の更新の意味を、すべてのコマンドで統一する

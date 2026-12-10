@@ -10,6 +10,10 @@ depends_on:
   - /decisions/adr-065-review-requested.md
   - /decisions/adr-066-review-request-not-record.md
 content_sha256: { frontmatter: "v1:8c30511dc5318277d583190bf1355a70a51c49e329d8e2379c550e69be48e619", body: "v1:a90157f771b1be5000183a352616da736dea831a170a3a9e2f1761d1b307710a" }
+dependency_sha256:
+  /decisions/adr-020-verified-review.md: v1:275f78da0e61bf4b21df2da9e20b417297be849e59c6877307f215d5e786337f
+  /decisions/adr-065-review-requested.md: v1:64f70501aee5a37d61bbf7a860db7d4d3daca3ffee4834778f03f3b895cbe322
+  /decisions/adr-066-review-request-not-record.md: v1:8a3ef008c7d0e8428b6f1c3f9d1bb1481f8a6feb0afa2a9bdaa8d284647f94de
 ---
 
 # 見直しの依頼は、見直した人が項目を削除して済ませる

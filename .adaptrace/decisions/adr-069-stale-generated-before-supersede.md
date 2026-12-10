@@ -13,6 +13,13 @@ created: { by: claude-code/claude-opus-5-5, at: 2026-12-02T23:58:39Z }
 modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T23:15:26+09:00, sha256: { frontmatter: "v1:8bc22a223720a487dd3d799c3ca9b8a034bf259ae11b44156b07873e21544ea7", body: "v1:1f483b31c634814c12c0971b9de9c63f5c876cd6266357bb94048c2540a76a60" } }
 content_sha256: { frontmatter: "v1:8bc22a223720a487dd3d799c3ca9b8a034bf259ae11b44156b07873e21544ea7", body: "v1:1f483b31c634814c12c0971b9de9c63f5c876cd6266357bb94048c2540a76a60" }
+dependency_sha256:
+  /decisions/adr-029-no-git-dates.md: v1:2bfe464a2ca3d1cab5e21444e4c3e20aee34bfd1de55d524fcc56e3429b2f3be
+  /decisions/adr-053-supersede-command.md: v1:7be057d09a5f8f9c542f2f8ff87a09a2596b98cbc551937f16ac9a8ec483ed2a
+  /decisions/adr-061-basis-for-old-adrs.md: v1:93a302cf07e44a8e8a1773b651409676a87f6dbf37209a1e1fe95e48889a66ae
+  /decisions/adr-063-semantics.md: v1:eae3d642b2191d9e6a889fa97ebcd9a684a999bb392332416009dccb2d6ee909
+  /decisions/adr-065-review-requested.md: v1:64f70501aee5a37d61bbf7a860db7d4d3daca3ffee4834778f03f3b895cbe322
+  /decisions/adr-066-review-request-not-record.md: v1:8a3ef008c7d0e8428b6f1c3f9d1bb1481f8a6feb0afa2a9bdaa8d284647f94de
 ---
 
 # supersedeは更新漏れを隠さず、更新漏れの検出は付け替えだけを除く

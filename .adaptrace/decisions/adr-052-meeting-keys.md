@@ -10,6 +10,10 @@ depends_on:
   - /decisions/adr-048-communication-type.md
   - /decisions/adr-049-recommended-keys.md
 content_sha256: { frontmatter: "v1:6552425e6fa6330253cb3ec68cdb89e52ebd755bc33df1430b63fff991e46af0", body: "v1:d368124b6476a40837440385626b78391160a98b9a39cb8ff86af05d596a9ba8" }
+dependency_sha256:
+  /decisions/adr-031-minutes-skill.md: v1:568185fb62f4546867c36af3472bfe143ee0d1c67bd5b80358163f4283905ead
+  /decisions/adr-048-communication-type.md: v1:e330a2f8edfa733432c93b4d45f005029d69aac293b9ed2bcc9673d58bf362f7
+  /decisions/adr-049-recommended-keys.md: v1:0bc4f4c473d33d4a3ed564d847a0dcd76c4563d2e4e9b99cac335b3497d706c6
 ---
 
 # 議事録を取り込むとき、`Meeting` に会議の日時と出席者を書く。会議の前に作る下書きには書かない

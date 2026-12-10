@@ -9,6 +9,9 @@ depends_on:
   - /decisions/adr-052-meeting-keys.md
   - /decisions/adr-058-basis-keys.md
 content_sha256: { frontmatter: "v1:2e313b6d593cdd2b002e25482ed14f3015dcdd644c1822c2294356e7555c0e18", body: "v1:e46d55fdb43bd7f3828d02f383621149ab3fba5ef3939355741c39f7b089fd51" }
+dependency_sha256:
+  /decisions/adr-052-meeting-keys.md: v1:1f4439b4569b3985fce5aeabb69c402e87ad85d65d7067864e02609cbcc4ec12
+  /decisions/adr-058-basis-keys.md: v1:ca79885ffaea9860839556b2cfd656ab9281da545938f62f5f74d7d1acdfd65a
 ---
 
 # `validate --strict` は、`occurred_at` の不足を警告だけにし、失敗にしない

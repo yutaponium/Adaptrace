@@ -10,6 +10,10 @@ created: { by: claude-code/claude-opus-5-5, at: 2026-12-08T17:56:27Z }
 modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-08T17:58:45Z, sha256: { frontmatter: "v1:cf59a06955463403f42b5e9b79c344272b47fee6f3d8793e4ea12df353ea5e69", body: "v1:920623bde6cd2c5e93a6c2832bf22a694b2ff91f2fc2a87ed2d20753caebe4b8" } }
 content_sha256: { frontmatter: "v1:cf59a06955463403f42b5e9b79c344272b47fee6f3d8793e4ea12df353ea5e69", body: "v1:920623bde6cd2c5e93a6c2832bf22a694b2ff91f2fc2a87ed2d20753caebe4b8" }
+dependency_sha256:
+  /decisions/adr-008-okf-alignment.md: v1:2b3c13054395aad9d6858b4ebcf6bc8ed2edb07f0c1a0e989976b782647a9e04
+  /decisions/adr-064-content-hash.md: v1:76503173654e0ca38a4cef21c2fcbee925cfef83b6fcb8204524322daaf540fb
+  /decisions/adr-075-release-v2.md: v1:e1b76cbcc619310dd50a0af44a07ab226351bff01f83090e799b46406f916b2c
 ---
 
 # 書き込みの入口で文書の形式を1回だけ検査し、規則はバンドルのデータ形式の版で選ぶ

@@ -9,6 +9,9 @@ depends_on:
   - /decisions/adr-001-typescript-bun.md
   - /decisions/adr-035-pin-actions.md
 content_sha256: { frontmatter: "v1:3707e63dff58b85faa2998dc86722b3cde964f6f13d90a649860723ff080a74e", body: "v1:abb6dafe6132da041ac164231b7801658f655cbee2f906cbac446523aae49cf3" }
+dependency_sha256:
+  /decisions/adr-001-typescript-bun.md: v1:94cc6b4ad60fc63d0dada8001bfede9f870d925f20a45a90714a49a3f9990dba
+  /decisions/adr-035-pin-actions.md: v1:52673af5085f443244dfbe8182adedf668ad5fa69f966ee11d73e7abfcc45ac2
 ---
 
 # CLIを1つの実行ファイルにして、タグを付けたときにGitHub Actionsで作り、Releaseに添付する

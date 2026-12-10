@@ -9,6 +9,9 @@ depends_on:
   - /decisions/adr-026-adopt-skill.md
   - /decisions/adr-033-health.md
 content_sha256: { frontmatter: "v1:b0dc2cb66de329f9f47ffb822e981d98adb9c60bbb75d5d3ea34a78b4bc4524a", body: "v1:03df39010b47644cf19db3ed6043c16e7cbd98d4e4f47eb91d1e767c5f22a59d" }
+dependency_sha256:
+  /decisions/adr-026-adopt-skill.md: v1:746822ccbdddb4940975818a2a69dff35089d077a7f81247151425a9d9722746
+  /decisions/adr-033-health.md: v1:6fe096df4442c3651c2d2bd65f3dc425379a3e1b771cf7789eff663aa7502825
 ---
 
 # 要件の充足は、CLIの `coverage` で依存関係から計算し、マイルストーンの範囲は待っている文書をたどって決める

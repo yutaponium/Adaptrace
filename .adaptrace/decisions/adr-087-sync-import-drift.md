@@ -10,6 +10,10 @@ created: { by: claude-code/claude-opus-5-5, at: 2026-12-10T02:14:57Z }
 modified: { by: claude-code/claude-opus-5-5, at: 2026-12-10T02:14:57Z }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T02:14:57Z }
 content_sha256: { frontmatter: "v1:f9cb8f051e4a7a6b4ca8a45f45dc243dee7bf631956e6d8a4a271550b3af4192", body: "v1:da33150cc46cb66f85364fc41359737c7a56596dcb06fe404a488f167b90c2ce" }
+dependency_sha256:
+  /decisions/adr-011-backlog-sync.md: v1:ecfd16b5da26e7b0c184fed752a562f778e7616bd1aad47a00bfe2c6289a628b
+  /decisions/adr-082-entry-check.md: v1:a05f847e402e74a80a004bff89d983e43baad839b812e12dd27a68d51f0faf80
+  /decisions/adr-086-content-baseline.md: v1:c8b4c04f58b9baee8d994a558f7ee41893444962604fdbbbe3bb07cab12b110a
 ---
 
 # 記録のない変更があるタスクには、内容を変える取り込みをしない

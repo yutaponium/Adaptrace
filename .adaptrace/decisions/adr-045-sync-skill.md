@@ -9,6 +9,9 @@ depends_on:
   - /decisions/adr-011-backlog-sync.md
   - /decisions/adr-026-adopt-skill.md
 content_sha256: { frontmatter: "v1:9a79c24642f7af696d90da0cfce1790744b23f31861e8977522eb8577d61f678", body: "v1:7a6909ac898d5b626e24854f3c0feb51ebd1b01f33d1da524381f248b5bfe37a" }
+dependency_sha256:
+  /decisions/adr-011-backlog-sync.md: v1:ecfd16b5da26e7b0c184fed752a562f778e7616bd1aad47a00bfe2c6289a628b
+  /decisions/adr-026-adopt-skill.md: v1:746822ccbdddb4940975818a2a69dff35089d077a7f81247151425a9d9722746
 ---
 
 # Backlog.mdとの同期は、skillが `sync` の計画を項目ごとに示し、衝突や問題の扱いを利用者と決めてから書き込む

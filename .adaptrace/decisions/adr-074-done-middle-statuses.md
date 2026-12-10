@@ -7,6 +7,8 @@ created: { by: claude-code/claude-opus-5-5, at: 2026-12-04T11:08:38Z }
 modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-04T11:11:48Z, sha256: { frontmatter: "v1:5911bee3139a265f8c543addb7aeaf07e21c6870d2561889d5818e753419f589", body: "v1:d20aac6bde97f4fe7b4af5742bf8d72627bc3acde496be90c3849c59a3d97d81" } }
 content_sha256: { frontmatter: "v1:5911bee3139a265f8c543addb7aeaf07e21c6870d2561889d5818e753419f589", body: "v1:d20aac6bde97f4fe7b4af5742bf8d72627bc3acde496be90c3849c59a3d97d81" }
+dependency_sha256:
+  /decisions/adr-073-finished-states.md: v1:561c70ac835d66c542f36abb2100282e7ab560da7b50bd18dde1aa061ae87f11
 ---
 
 # Taskの完了の値から、Backlog.mdの途中のステータスを常に除く
