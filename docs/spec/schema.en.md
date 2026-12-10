@@ -276,7 +276,11 @@ content_sha256: { frontmatter: "v1:3a7f...", body: "v1:9c1e..." }
 - It is computed by the same rule as whether `generated` moves ("Content changes" above). Changing only `state` and the like does not change it. Moving the document does not change it either when its dependencies are bundle absolute paths. A relative dependency is resolved from where the document moved to, so a move to another level points it at another document and changes the hash
 - The frontmatter side of `v1`
   - It covers `title`, the dependency keys and `sources`, without the `sha256` of each entry of `sources`
-  - It uses the values as parsed with the YAML 1.2 core schema: the keys covered, in the order of their names, as JSON without whitespace and without escaping characters, hashed in UTF-8. For `title` and `sources`, a missing key and `null` are both `null`. Mappings inside a key are ordered by key name too
+  - It uses the values as parsed with the YAML 1.2 core schema. A value that looks like a date stays a string. For `title` and `sources`, a missing key and `null` are both `null`
+  - The values become JSON without whitespace, as ECMAScript's `JSON.stringify` writes it, hashed in UTF-8. The `v1` values are fixed by this rule
+  - The keys of a mapping are in the order of UTF-16 code units. Keys that look like integers (`"2"`, `"10"` and so on) come first, in numeric order, as ECMAScript orders an object's properties. This holds for the keys covered and for mappings inside a key
+  - `"`, `\` and control characters are escaped as JSON escapes them. Characters outside ASCII are not escaped
+  - Numbers are written as ECMAScript writes them: `1.0` and `1` are the same. `.inf`, `-.inf` and `.nan` become `null`
   - A dependency key becomes the list of bundle absolute paths (without `.md`) resolved from the document's path, without repeats, in the order of UTF-16 code units. One value and a list, a relative and an absolute path, are the same. A missing key, `null` and an empty list are all an empty list (`[]`). A value that is not a path is used as written
   - Example: `title: 仕様` and `depends_on: [b.md]` in `a.md` become `{"blocks":[],"changes":[],"depends_on":["/b"],"derived_from":[],"satisfies":[],"sources":null,"supersedes":[],"title":"仕様"}`
   - The keys `v1` covers are fixed to these eight. Adding a content key means a new method
