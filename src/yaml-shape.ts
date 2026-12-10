@@ -38,6 +38,14 @@ export function shapeMessage(issue: ShapeIssue): string {
 
 class Unreadable extends Error {}
 
+// The indent of a line: its leading spaces (a tab is not indentation).
+const lead = (t: string): number => /^ */.exec(t)?.[0].length ?? 0;
+// Whether a line has content: not blank, not only a comment.
+const hasContent = (t: string): boolean => {
+  const rest = t.trimStart();
+  return rest !== "" && !rest.startsWith("#");
+};
+
 const fail = (why: string): never => {
   throw new Unreadable(why);
 };
@@ -96,9 +104,6 @@ class Reader {
 
   constructor(text: string) {
     this.lines = text.split(/\r?\n/);
-    for (const l of this.lines) {
-      if (/^ *\t/.test(l) && l.trim() !== "") fail("a tab in the indent");
-    }
   }
 
   get text(): string {
@@ -131,11 +136,9 @@ class Reader {
     this.col = 0;
     while (!this.eof) {
       const t = this.text;
-      const indent = t.length - t.trimStart().length;
-      const rest = t.slice(indent);
-      if (rest !== "" && !rest.startsWith("#")) {
-        this.col = indent;
-        return indent;
+      if (hasContent(t)) {
+        this.col = lead(t);
+        return this.col;
       }
       this.line++;
     }
@@ -145,9 +148,7 @@ class Reader {
   peekIndent(): number {
     for (let l = this.line + 1; l < this.lines.length; l++) {
       const t = this.lines[l] as string;
-      const indent = t.length - t.trimStart().length;
-      const rest = t.slice(indent);
-      if (rest !== "" && !rest.startsWith("#")) return indent;
+      if (hasContent(t)) return lead(t);
     }
     return -1;
   }
@@ -264,12 +265,13 @@ class Reader {
       }
       if (l >= this.lines.length) return out;
       const t = this.lines[l] as string;
-      const indent = t.length - t.trimStart().length;
-      const rest = t.slice(indent);
+      const indent = lead(t);
+      const rest = t.trimStart();
       if ((!flow && indent <= n) || rest.startsWith("#")) return out;
       if (flow && FLOW_INDICATORS.includes(rest[0] as string)) return out;
       this.line = l;
       this.col = indent;
+      this.skipSpaces();
       const more = this.plainLine(flow);
       if (more === "") return out;
       out += empty === 0 ? ` ${more}` : "\n".repeat(empty) + more;
@@ -281,13 +283,15 @@ class Reader {
     const q = this.ch;
     this.col++;
     let out = "";
+    // What an escape wrote stays when a break folds (YAML keeps it).
+    let kept = 0;
     for (;;) {
       if (this.eof) fail("a quoted scalar is not closed");
       const c = this.ch;
       if (c === "\n") {
         // Folding: trailing spaces go; one break is a space, more are
         // breaks; the next line's leading spaces go.
-        out = out.replace(/[ \t]+$/, "");
+        out = out.slice(0, kept) + out.slice(kept).replace(/[ \t]+$/, "");
         let empty = 0;
         this.line++;
         this.col = 0;
@@ -330,12 +334,14 @@ class Reader {
             fail("a bad escape");
           }
           out += String.fromCodePoint(Number.parseInt(digits, 16));
+          kept = out.length;
           this.col += 2 + hex;
           continue;
         }
         const s = ESCAPES[e];
         if (s === undefined) fail("a bad escape");
         out += s;
+        kept = out.length;
         this.col += 2;
         continue;
       }
@@ -364,16 +370,16 @@ class Reader {
     let l = this.line + 1;
     for (; l < this.lines.length; l++) {
       const t = this.lines[l] as string;
-      const lead = t.length - t.trimStart().length;
+      const first = lead(t);
       if (t.trim() === "") {
         body.push(t);
         continue;
       }
       if (indent === -1) {
-        if (lead <= n) break;
-        indent = lead;
+        if (first <= n) break;
+        indent = first;
       }
-      if (lead < indent) break;
+      if (first < indent) break;
       body.push(t);
     }
     // Blank lines at the end that belong to what follows are not ours,
@@ -381,11 +387,10 @@ class Reader {
     this.line = l - 1;
     this.col = (this.lines[this.line] as string).length;
     if (indent === -1) indent = Math.max(n + 1, 0);
-    const texts = body.map((t) =>
-      t.trim() === "" ? t.slice(indent) : t.slice(indent),
-    );
+    // A line of spaces up to the indent is empty; one past it is content.
+    const texts = body.map((t) => t.slice(indent));
     let last = texts.length;
-    while (last > 0 && (texts[last - 1] as string).trim() === "") last--;
+    while (last > 0 && texts[last - 1] === "") last--;
     const content = texts.slice(0, last);
     const trailing = texts.length - last;
     let out: string;
@@ -397,7 +402,7 @@ class Reader {
       let started = false;
       let prevMore = false;
       for (const t of content) {
-        if (t === "" || (t.trim() === "" && !/^[ \t]/.test(t))) {
+        if (t === "") {
           empty++;
           continue;
         }
@@ -611,7 +616,15 @@ class Reader {
     return { key, plain, isPair: false };
   }
 
-  flow(): unknown {
+  // The entries of a top-level flow mapping, each with its own issues.
+  entries: {
+    name: string;
+    plain: boolean;
+    value: unknown;
+    issues: Set<ShapeIssue>;
+  }[] = [];
+
+  flow(root = false): unknown {
     const open = this.ch;
     const close = open === "[" ? "]" : "}";
     this.col++;
@@ -624,6 +637,7 @@ class Reader {
         this.col++;
         return open === "[" ? list : map;
       }
+      if (root) this.sink = new Set();
       const e = this.flowEntry();
       let value: unknown = null;
       if (e.isPair) {
@@ -646,6 +660,9 @@ class Reader {
         }
         if (open === "{") map[name] = value;
         else list.push({ [name]: value });
+        if (root) {
+          this.entries.push({ name, plain: e.plain, value, issues: this.sink });
+        }
       } else {
         list.push(e.key);
       }
@@ -705,14 +722,23 @@ export function contentShapeIssues(
   // cannot follow: its content keys are compared whole.
   if (r.ch === "{") {
     try {
-      const v = r.flow() as Record<string, unknown>;
-      if (!Object.keys(v).some(isContent)) return [];
-      for (const i of r.sink) found.add(i);
-      for (const k of keys) {
-        if (k in v && !same(v[k], fm?.[k])) found.add("parser-difference");
-      }
+      r.flow(true);
     } catch {
       return ["unreadable"];
+    }
+    const last = new Map<string, { v: unknown } | null>();
+    for (const e of r.entries) {
+      if (e.plain && e.name === "<<") found.add("merge-key");
+      if (!isContent(e.name)) continue;
+      if (last.has(e.name)) found.add("duplicate-key");
+      for (const i of e.issues) found.add(i);
+      if (hasNonFinite(e.value)) found.add("non-finite-number");
+      last.set(e.name, e.issues.size === 0 ? { v: e.value } : null);
+    }
+    for (const [k, read] of last) {
+      if (read !== null && !same(read.v, fm?.[k])) {
+        found.add("parser-difference");
+      }
     }
     return [...found];
   }
@@ -756,12 +782,7 @@ export function contentShapeIssues(
       let l = start + 1;
       while (l < r.lines.length) {
         const t = r.lines[l] as string;
-        const lead = t.length - t.trimStart().length;
-        if (
-          t.trim() !== "" &&
-          !t.trimStart().startsWith("#") &&
-          lead <= indent
-        ) {
+        if (hasContent(t) && lead(t) <= indent) {
           break;
         }
         l++;
@@ -777,7 +798,7 @@ export function contentShapeIssues(
       r.nextContentLine();
       while (!r.eof) {
         const t = r.text;
-        if (t.length - t.trimStart().length <= indent) break;
+        if (lead(t) <= indent) break;
         r.nextContentLine();
       }
       if (r.eof) break;

@@ -38,6 +38,12 @@ test("content keys in the shape JSON has pass, however they are written (ADR-091
     "{}",
     "  title: a\n  type: Task",
     "title: 'it''s'\nsources: [{title: \"a\\tb\", url: 'x'}]",
+    "title: a\ndescription: |\n  \tindented with tab",
+    "title: a\nnote: x\n  \tcontinued",
+    'title: "a\\t\n  b"',
+    "title: |\n  a\n    \nstate: x",
+    "{title: a, state: !foo x}",
+    "{title: a, meta: &x 1, other: *x}",
     // Outside the content keys, YAML is not checked.
     "title: x\nstate: !foo y\nmeta: &a 1\nother: *a",
   ]) {
@@ -61,6 +67,9 @@ test("the YAML features whose result differs between parsers are found in the co
     ["sources:\n  - size: .inf", ["non-finite-number"]],
     ["? title\n: x", ["explicit-key"]],
     ["{title: !!str x}", ["tag"]],
+    ["{<<: {title: x}, type: Task}", ["merge-key"]],
+    ["{title: .inf}", ["non-finite-number"]],
+    ["{sources: [{size: .nan}]}", ["non-finite-number"]],
     ["&k title: x", ["unreadable"]],
     ["sources:\n  - title: |\n      text\n    resource: !!binary x", ["tag"]],
     [
