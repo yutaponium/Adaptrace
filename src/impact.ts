@@ -282,7 +282,8 @@ export function impact(
   // was reviewed against it, or that dependency has to be reviewed first.
   // One that cannot be compared with a dependency (no content_sha256 on
   // it) is marked too, but passes nothing on: as in stale, it is no change
-  // its dependents could clear by a review. A deprecated document passes no change on
+  // its dependents could clear by a review. The target without one is the
+  // exception: every document it reaches is marked. A deprecated document passes no change on
   // and is not compared with, as in stale and progress (ADR-088): nobody
   // reviews it; the target too, when it is deprecated. Taken to a fixed
   // point, so neither the order documents are reached in nor a cycle
@@ -298,7 +299,12 @@ export function impact(
       path,
       updated.get(path) === undefined ||
         hasRequestsAbout(bundle, path, about) ||
-        toward(path).some((d) => dependencyChanged(bundle, path, d) === true),
+        toward(path).some((d) => {
+          const changed = dependencyChanged(bundle, path, d);
+          // The target itself without a version: nothing can be compared
+          // with it, so every document it reaches is marked.
+          return changed === true || (changed === null && d === target);
+        }),
     );
   }
   for (let moved = true; moved; ) {

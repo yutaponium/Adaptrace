@@ -1071,8 +1071,60 @@ test("impact marks a document it cannot compare with a dependency, but does not 
     ),
   );
   expect((await review(dir, "tasks/c.md", "tasks/a.md")).code).toBe(0);
+  // r, which b depends on, changes: a cannot be compared with b, and is
+  // marked; c is not, as a's mark is not passed on.
+  const bPath = join(dir, "tasks/b.md");
+  await writeFile(
+    bPath,
+    (await readFile(bPath, "utf8")).replace(
+      "type: Task\n",
+      "type: Task\ndepends_on: /requirements/r.md\n",
+    ),
+  );
+  expect((await retitle(dir, "requirements/r.md", "Login v2")).code).toBe(0);
+  // b was reviewed against r as it is now.
+  const r = versionOf(
+    (await loadBundle(dir)).concepts.get("requirements/r.md")?.frontmatter,
+  );
+  await writeFile(
+    bPath,
+    (await readFile(bPath, "utf8")).replace(
+      "type: Task\n",
+      `type: Task\n${SEEN_KEY}:\n  /requirements/r.md: ${r}\n`,
+    ),
+  );
+  const n = await needsOf(dir, "requirements/r.md");
+  expect([n["tasks/a.md"], n["tasks/c.md"]]).toEqual([true, false]);
+});
+
+test("impact of a document without content_sha256 marks every document it reaches", async () => {
+  const dir = await bundle();
+  await writeFile(
+    join(dir, "tasks/b.md"),
+    doc("Task", "B", gen("2026-11-03T10:00:00+09:00")),
+  );
+  await put(
+    dir,
+    "tasks/a.md",
+    doc(
+      "Task",
+      "A",
+      `depends_on: /tasks/b.md\n${gen("2026-11-04T10:00:00+09:00")}`,
+    ),
+  );
+  await put(
+    dir,
+    "tasks/c.md",
+    doc(
+      "Task",
+      "C",
+      `depends_on: /tasks/a.md\n${gen("2026-11-05T10:00:00+09:00")}`,
+    ),
+  );
+  expect((await review(dir, "tasks/c.md", "tasks/a.md")).code).toBe(0);
+  // b is the target: c is marked through a.
   expect(await needsOf(dir, "tasks/b.md")).toEqual({
     "tasks/a.md": true,
-    "tasks/c.md": false,
+    "tasks/c.md": true,
   });
 });
