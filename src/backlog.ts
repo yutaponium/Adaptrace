@@ -17,8 +17,10 @@ import {
 } from "./backlog-files";
 import { serialize } from "./backlog-yaml";
 import type { Bundle, Concept } from "./bundle";
+import { adviceOf, formIssueOf } from "./conformance";
+import { hashDrift, staleGenerated } from "./drift";
 import type { Frontmatter } from "./frontmatter";
-import { hashedStamp } from "./hash";
+import { BASELINE_KEY, contentHash } from "./hash";
 import { resolvePath } from "./links";
 import { writtenNullKeys } from "./schema";
 import { recordStamp } from "./stamp";
@@ -386,7 +388,8 @@ function adaptraceFrontmatter(
     // A new document: the dates last, in their order.
     for (const key of STAMP_KEYS) delete fm[key];
     Object.assign(fm, newStamps(stamp));
-    fm.generated = hashedStamp(stamp, fm, write.body, conceptPath);
+    fm.generated = stamp;
+    fm[BASELINE_KEY] = contentHash(fm, write.body, conceptPath);
     delete fm.timestamp;
     return fm;
   }
@@ -398,13 +401,15 @@ function adaptraceFrontmatter(
   if ("modified" in fm || !("generated" in fm)) {
     fm.modified = stamp;
     if (content) {
-      fm.generated = hashedStamp(stamp, fm, write.body, conceptPath);
+      fm.generated = stamp;
+      fm[BASELINE_KEY] = contentHash(fm, write.body, conceptPath);
       delete fm.timestamp;
     }
     return fm;
   }
   if (content) {
-    fm.generated = hashedStamp(stamp, fm, write.body, conceptPath);
+    fm.generated = stamp;
+    fm[BASELINE_KEY] = contentHash(fm, write.body, conceptPath);
     delete fm.timestamp;
   }
   const placed: Frontmatter = {};
@@ -481,6 +486,21 @@ export function planSync(
   // (ADR-080). Checked only where a record would be written.
   const leftOutPaths = new Set<string>();
   const leftOut = (path: string, fm: Frontmatter): boolean => {
+    // A task that does not follow the rules is left out too (ADR-082):
+    // only that task, not the whole run.
+    const issue = bundle.concepts.has(path)
+      ? formIssueOf(bundle, path)
+      : undefined;
+    if (issue !== undefined) {
+      if (!leftOutPaths.has(path)) {
+        leftOutPaths.add(path);
+        plan.errors.push({
+          path,
+          message: `${issue.reason}; ${adviceOf(issue)}`,
+        });
+      }
+      return true;
+    }
     const timed = recordStamp(
       path,
       fm,
@@ -602,6 +622,52 @@ export function planSync(
     bodyBefore = "",
   ) => {
     if (!isNew && leftOut(path, base)) return;
+    const frontmatter = adaptraceFrontmatter(
+      base,
+      path,
+      view,
+      task.id,
+      viewHash(view),
+      pathsById,
+      options.generatedBy,
+      now,
+      isNew
+        ? { kind: "new", body: `\n${view.body}\n` }
+        : {
+            kind: "import",
+            bodyChanged: bodyText(bodyBefore) !== bodyText(view.body),
+            body: `\n${view.body}\n`,
+          },
+      nulls,
+    );
+    // A content changed without a record would be taken into the new
+    // content_sha256 as if Adaptrace wrote it: as set, an import that
+    // changes the content of such a task is left out, --resolve backlog
+    // too (ADR-087). One that only takes the content back to what was
+    // recorded takes nothing in.
+    const concept = isNew ? undefined : bundle.concepts.get(path);
+    if (
+      concept !== undefined &&
+      frontmatter[BASELINE_KEY] !== base[BASELINE_KEY] &&
+      (hashDrift(concept) ?? []).length > 0 &&
+      (
+        hashDrift({
+          path,
+          frontmatter: { ...frontmatter, [BASELINE_KEY]: base[BASELINE_KEY] },
+          body: `\n${view.body}\n`,
+        }) ?? []
+      ).length > 0
+    ) {
+      const issue = staleGenerated(bundle, concept);
+      if (!leftOutPaths.has(path)) {
+        leftOutPaths.add(path);
+        plan.errors.push({
+          path,
+          message: `not imported: it would take a change made without a record into content_sha256; undo that change, or record it, then run sync again${issue === undefined ? "" : `: ${issue.message}`}`,
+        });
+      }
+      return;
+    }
     plan.actions.push(
       isNew
         ? {
@@ -621,24 +687,7 @@ export function planSync(
     plan.writes.push({
       side: "adaptrace",
       path,
-      frontmatter: adaptraceFrontmatter(
-        base,
-        path,
-        view,
-        task.id,
-        viewHash(view),
-        pathsById,
-        options.generatedBy,
-        now,
-        isNew
-          ? { kind: "new", body: `\n${view.body}\n` }
-          : {
-              kind: "import",
-              bodyChanged: bodyText(bodyBefore) !== bodyText(view.body),
-              body: `\n${view.body}\n`,
-            },
-        nulls,
-      ),
+      frontmatter,
       body: `\n${view.body}\n`,
     });
   };

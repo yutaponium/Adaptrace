@@ -1,15 +1,13 @@
 // v3.0.0: validate no longer reads git. A record without a hash is not
 // checked, so validate always reports it, --strict fails on it, and the
-// commands that would take the content as reviewed refuse such a document.
+// entry check of every command that writes refuses such a document
+// (ADR-082): migrate brings it to the rules.
 import { afterEach, expect, mock, spyOn, test } from "bun:test";
 import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { run } from "../src/cli";
 import { hashRecords } from "./hashed";
-
-const UNCHECKED =
-  "has no hash, so a change made without a record cannot be told";
 
 const dirs: string[] = [];
 afterEach(async () => {
@@ -55,68 +53,107 @@ test("validate reports a record without a hash, and --strict fails on it", async
   expect(strict.code).toBe(0);
 });
 
-test("link --reviewed refuses a document whose latest record has no hash", async () => {
-  const dir = await copy();
-  const before = await readFile(join(dir, "tasks/setup.md"), "utf8");
-  const r = await cli([
-    "link",
-    "tasks/setup.md",
-    "--add",
-    "depends_on=/decisions/sns.md",
-    "--reviewed",
-    "--by",
-    "human:sato",
-    "--bundle",
-    dir,
-    "--write",
-  ]);
-  expect(r.code).toBe(2);
-  expect(r.err).toContain(
-    `tasks/setup.md: its latest record or a review request ${UNCHECKED}`,
-  );
-  expect(r.err).toContain("then run link again");
-  expect(await readFile(join(dir, "tasks/setup.md"), "utf8")).toBe(before);
-});
-
-test("settle without --changed refuses a request without a hash; --changed is accepted", async () => {
-  const dir = await copy();
-  const path = join(dir, "tasks/setup.md");
-  // A request written by hand, without a hash, after the record.
-  await writeFile(
-    path,
-    (await readFile(path, "utf8")).replace(
-      "\ngenerated:",
-      "\nreview_requested:\n  - { by: adaptrace/supersede, at: 2026-11-06T10:00:00+09:00, because: /decisions/sns.md }\ngenerated:",
-    ),
-  );
-  const settle = (...more: string[]) =>
-    cli([
-      "settle",
+// Each command that writes a record, run on tasks/setup.md.
+const WRITES: [string, string[]][] = [
+  ["stamp", ["stamp", "tasks/setup.md", "--verified"]],
+  ["set", ["set", "tasks/setup.md", "--set", "title=New"]],
+  ["link", ["link", "tasks/setup.md", "--add", "depends_on=/decisions/sns.md"]],
+  [
+    "link --reviewed",
+    [
+      "link",
       "tasks/setup.md",
-      ...more,
+      "--add",
+      "depends_on=/decisions/sns.md",
+      "--reviewed",
+    ],
+  ],
+  ["settle", ["settle", "tasks/setup.md", "--changed"]],
+  ["review", ["review", "tasks/setup.md"]],
+];
+
+// Every write command refuses tasks/setup.md with `reason`, and writes
+// nothing.
+async function refusedEverywhere(
+  dir: string,
+  reason: string,
+  advice = "adaptrace migrate",
+) {
+  const path = join(dir, "tasks/setup.md");
+  const before = await readFile(path, "utf8");
+  for (const [name, args] of WRITES) {
+    const r = await cli([
+      ...args,
       "--by",
       "human:sato",
       "--bundle",
       dir,
       "--write",
     ]);
-  const refused = await settle();
-  expect(refused.code).toBe(2);
-  expect(refused.err).toContain(UNCHECKED);
-  expect(refused.err).toContain(
-    "then run settle again (or give --changed when the review changed the meaning)",
+    expect([name, r.code]).toEqual([name, 2]);
+    const line = r.err.split("\n")[0] ?? "";
+    expect(line).toContain(`tasks/setup.md: ${reason}`);
+    expect(line).toContain(advice);
+    expect(await readFile(path, "utf8")).toBe(before);
+  }
+}
+
+test("the write commands refuse a document whose latest record has no hash, and go on once it has one", async () => {
+  const dir = await copy();
+  await hashRecords(dir, (p) => p !== "tasks/setup.md");
+  await refusedEverywhere(dir, "it has no content_sha256");
+  await hashRecords(dir, (p) => p === "tasks/setup.md");
+  const r = await cli([
+    "stamp",
+    "tasks/setup.md",
+    "--verified",
+    "--by",
+    "human:sato",
+    "--bundle",
+    dir,
+    "--write",
+  ]);
+  expect(r.err).toBe("");
+  expect(r.code).toBe(0);
+});
+
+test("the write commands refuse a review request without content_sha256, and a legacy timestamp", async () => {
+  const dir = await copy();
+  await hashRecords(dir);
+  const path = join(dir, "tasks/setup.md");
+  const hashed = await readFile(path, "utf8");
+  // A request written by v2.x supersede, before content_sha256: a rewrite
+  // nobody reviewed may be in the content, so the person reviews it.
+  await writeFile(
+    path,
+    hashed
+      .replace(/^content_sha256: .*\n/m, "")
+      .replace(
+        "\ngenerated:",
+        "\nreview_requested:\n  - { by: adaptrace/supersede, at: 2026-11-06T10:00:00+09:00, because: /decisions/sns.md }\ngenerated:",
+      ),
   );
-  // --changed records the content as it is now, with generated and its hash.
-  const changed = await settle("--changed");
-  expect(changed.err).toBe("");
-  expect(changed.code).toBe(0);
-  const text = await readFile(path, "utf8");
-  expect(text).not.toContain("review_requested");
-  expect(text).toMatch(/\ngenerated: \{ by: human:sato, at: [^,]+, sha256: /);
+  await refusedEverywhere(
+    dir,
+    "it has no content_sha256",
+    "adaptrace migrate <document> --reviewed --by <you>",
+  );
+  // A legacy timestamp: the person reviews it, and migrate --reviewed
+  // makes the record anew (ADR-084).
+  await writeFile(
+    path,
+    hashed.replace(/^generated: .*$/m, "timestamp: 2026-11-01T10:00:00+09:00"),
+  );
+  await refusedEverywhere(
+    dir,
+    "its latest record is the legacy timestamp, without by or a hash",
+    "adaptrace migrate <document> --reviewed --by <you>",
+  );
 });
 
 test("supersede refuses a new document whose latest record has no hash", async () => {
   const dir = await copy();
+  await hashRecords(dir, (p) => p !== "decisions/sns.md");
   const before = await readFile(join(dir, "tasks/sender.md"), "utf8");
   const args = [
     "supersede",
@@ -130,10 +167,8 @@ test("supersede refuses a new document whose latest record has no hash", async (
   ];
   const r = await cli(args);
   expect(r.code).toBe(2);
-  expect(r.err).toContain(
-    `decisions/sns.md: its latest record or a review request ${UNCHECKED}`,
-  );
-  expect(r.err).toContain("then run supersede again");
+  expect(r.err).toContain("decisions/sns.md: it has no content_sha256");
+  expect(r.err).toContain("adaptrace migrate");
   // Nothing written.
   expect(await readFile(join(dir, "tasks/sender.md"), "utf8")).toBe(before);
   // With the hash, supersede goes on.
@@ -141,7 +176,7 @@ test("supersede refuses a new document whose latest record has no hash", async (
   expect((await cli(args)).code).toBe(0);
 });
 
-test("validate reports a document with a hashed record but a request without a hash, and stamp then settle is advised", async () => {
+test("validate tells a body changed by hand after a review request (ADR-086)", async () => {
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-unchecked-"));
   dirs.push(dir);
   const p = join(dir, "a.md");
@@ -150,8 +185,8 @@ test("validate reports a document with a hashed record but a request without a h
     "---\ntype: Note\ntitle: A\ncreated: { by: human:sato, at: 2026-11-05T10:00:00+09:00 }\nmodified: { by: human:sato, at: 2026-11-05T10:00:00+09:00 }\ngenerated: { by: human:sato, at: 2026-11-05T10:00:00+09:00 }\n---\n\n# A\n",
   );
   await hashRecords(dir);
-  // A request written by hand (or by v2.x supersede) without a hash, then
-  // a body changed by hand: the hash cannot tell which of the two it is.
+  // A request (no hash in it), then a body changed by hand: content_sha256
+  // tells the change.
   const text = await readFile(p, "utf8");
   await writeFile(
     p,
@@ -162,148 +197,21 @@ test("validate reports a document with a hashed record but a request without a h
   );
   const r = await cli(["validate", dir, "--strict"]);
   expect(r.code).toBe(1);
-  expect(r.out).toContain("[missing-content-hash]");
-  expect(r.out).toContain("adaptrace settle");
-  expect(r.out).not.toContain("stamp --backfill");
-  await writeFile(join(dir, "b.md"), "---\ntype: Note\ntitle: B\n---\n\n# B\n");
-  const link = await cli([
-    "link",
-    "a.md",
-    "--add",
-    "depends_on=/b.md",
-    "--reviewed",
-    "--by",
-    "human:sato",
-    "--bundle",
-    dir,
-  ]);
-  expect(link.code).toBe(2);
-  expect(link.err).toContain("a.md");
-  expect(link.err).toContain("settle");
-  // The help text after the error names stamp --backfill too.
-  expect(link.err.split("\n")[0]).not.toContain("stamp --backfill");
-  // settle without --changed cannot tell the change either; recorded with
-  // stamp --verified first, the requests are settled.
-  const settle = async () =>
-    await cli([
-      "settle",
-      "a.md",
-      "--by",
-      "human:sato",
-      "--bundle",
-      dir,
-      "--write",
-    ]);
-  const refused = await settle();
-  expect(refused.code).toBe(2);
-  expect(refused.err).toContain(UNCHECKED);
-  expect(refused.err).toContain(
-    "adaptrace stamp (--verified for a wording fix)",
-  );
-  expect(
-    (
-      await cli([
-        "stamp",
-        "a.md",
-        "--verified",
-        "--by",
-        "human:sato",
-        "--bundle",
-        dir,
-        "--write",
-      ])
-    ).code,
-  ).toBe(0);
-  expect((await settle()).code).toBe(0);
-  expect((await cli(["validate", dir, "--strict"])).out).not.toContain(
-    "a.md:1",
-  );
+  expect(r.out).toContain("[stale-generated]");
+  expect(r.out).not.toContain("[missing-content-hash]");
 });
 
-test("a record whose sha256 uses an unknown method is not checked, and fails --strict", async () => {
+test("a content_sha256 of an unknown method is not checked, and fails --strict", async () => {
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-unchecked-"));
   dirs.push(dir);
   const v2 = `"v2:${"0".repeat(64)}"`;
   await writeFile(
     join(dir, "a.md"),
-    `---\ntype: Note\ntitle: A\ncreated: { by: human:sato, at: 2026-11-05T10:00:00+09:00 }\nmodified: { by: human:sato, at: 2026-11-05T10:00:00+09:00 }\ngenerated: { by: human:sato, at: 2026-11-05T10:00:00+09:00, sha256: { frontmatter: ${v2}, body: ${v2} } }\n---\n\n# A\n`,
+    `---\ntype: Note\ntitle: A\ncreated: { by: human:sato, at: 2026-11-05T10:00:00+09:00 }\nmodified: { by: human:sato, at: 2026-11-05T10:00:00+09:00 }\ngenerated: { by: human:sato, at: 2026-11-05T10:00:00+09:00 }\ncontent_sha256: { frontmatter: ${v2}, body: ${v2} }\n---\n\n# A\n`,
   );
   const r = await cli(["validate", dir, "--strict"]);
   expect(r.out).toContain("[unknown-hash-method]");
   expect(r.out).toContain("[missing-content-hash]");
   expect(r.out).toContain("update Adaptrace");
   expect(r.code).toBe(1);
-});
-
-test("link without --reviewed and review advise stamp --backfill for a record without a hash, and stamp for a legacy timestamp", async () => {
-  const dir = await copy();
-  const path = join(dir, "tasks/setup.md");
-  const link = () =>
-    cli([
-      "link",
-      "tasks/setup.md",
-      "--add",
-      "depends_on=/decisions/sns.md",
-      "--by",
-      "human:sato",
-      "--bundle",
-      dir,
-    ]);
-  const review = () =>
-    cli(["review", "tasks/setup.md", "--by", "human:sato", "--bundle", dir]);
-  // A record without a hash: backfill adds one.
-  const linked = await link();
-  expect(linked.code).toBe(2);
-  expect(linked.err).toContain("add one first with adaptrace stamp --backfill");
-  const reviewed = await review();
-  expect(reviewed.code).toBe(2);
-  expect(reviewed.err).toContain(
-    "then add the hash with adaptrace stamp --backfill",
-  );
-  // A legacy timestamp: backfill skips it, so stamp records it.
-  const text = await readFile(path, "utf8");
-  await writeFile(
-    path,
-    text.replace(/^generated: .*$/m, "timestamp: 2026-11-01T10:00:00+09:00"),
-  );
-  const legacyLink = await link();
-  expect(legacyLink.code).toBe(2);
-  expect(legacyLink.err).toContain("record it first with adaptrace stamp");
-  // The error line only: the help follows it.
-  expect(legacyLink.err.split("\n")[0]).not.toContain("--backfill");
-  const legacyReview = await review();
-  expect(legacyReview.code).toBe(2);
-  expect(legacyReview.err).toContain(
-    "then record the content with adaptrace stamp",
-  );
-  // The error line only: the help follows it.
-  expect(legacyReview.err.split("\n")[0]).not.toContain("--backfill");
-});
-
-test("set advises review, not settle, to settle the requests of a draft", async () => {
-  const dir = await copy();
-  const path = join(dir, "tasks/setup.md");
-  await writeFile(
-    path,
-    (await readFile(path, "utf8")).replace(
-      "\ngenerated:",
-      "\nstatus: draft\nreview_requested:\n  - { by: adaptrace/supersede, at: 2026-11-06T10:00:00+09:00, because: /decisions/sns.md }\ngenerated:",
-    ),
-  );
-  const r = await cli([
-    "set",
-    "tasks/setup.md",
-    "--set",
-    "title=New",
-    "--by",
-    "human:sato",
-    "--bundle",
-    dir,
-  ]);
-  expect(r.code).toBe(2);
-  const line = r.err.split("\n")[0] ?? "";
-  expect(line).toContain(
-    "record it with adaptrace stamp, then settle its requests with adaptrace review",
-  );
-  expect(line).not.toContain("adaptrace settle");
 });

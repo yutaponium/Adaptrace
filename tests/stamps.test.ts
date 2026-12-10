@@ -7,11 +7,10 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { loadBundle } from "../src/bundle";
 import { draftDocuments } from "../src/extract";
 import { editFrontmatter } from "../src/frontmatter";
-import { textHashedStamp } from "../src/hash";
 import { createServer } from "../src/mcp";
 import { contentChanged } from "../src/stamps";
 import { validate } from "../src/validate";
-import { hashRecords } from "./hashed";
+import { baselined, hashRecords } from "./hashed";
 
 // created, modified, and generated moved only by a change of the content
 // (ADR-063).
@@ -24,9 +23,13 @@ const GEN = "generated: { by: human:sato, at: 2026-11-01T10:00:00+09:00 }\n";
 const DOC = (fm: string, body = "text") =>
   `---\ntype: Task\ntitle: A\n${fm}---\n\n# A\n\n${body}\n`;
 
+// A bundle of this version's data format (ADR-082).
 async function bundle(files: Record<string, string>): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-stamps-"));
-  for (const [path, text] of Object.entries(files)) {
+  for (const [path, text] of Object.entries({
+    "adaptrace.yml": "format: 1\n",
+    ...files,
+  })) {
     await mkdir(join(dir, path, ".."), { recursive: true });
     await writeFile(join(dir, path), text);
   }
@@ -100,13 +103,12 @@ test("propose_update moves generated only when the content changes, and modified
   // writes it: a change of the content can be told from it.
   const hashed = (fm: string) => {
     const text = DOC(fm);
-    return editFrontmatter(text, {
-      generated: textHashedStamp(
-        { by: "human:sato", at: "2026-11-01T10:00:00+09:00" },
-        text,
-        "tasks/a.md",
-      ),
-    });
+    return baselined(
+      editFrontmatter(text, {
+        generated: { by: "human:sato", at: "2026-11-01T10:00:00+09:00" },
+      }),
+      "tasks/a.md",
+    );
   };
   const dir = await bundle({
     "tasks/a.md": hashed("state: to_do\ndepends_on: /tasks/b.md\n"),
@@ -117,7 +119,7 @@ test("propose_update moves generated only when the content changes, and modified
   try {
     const modified = /\nmodified: \{ by: human:ito, at: [^}]+ \}\n/;
     const kept =
-      /\ngenerated: \{ by: human:sato, at: 2026-11-01T10:00:00\+09:00, sha256:/;
+      /\ngenerated: \{ by: human:sato, at: 2026-11-01T10:00:00\+09:00 \}\n/;
     // The state alone: generated stays; modified goes above it.
     const state = await update({ path: "tasks/a.md", set: { state: "done" } });
     expect(state.content).toContain("state: done");
@@ -166,11 +168,12 @@ test("propose_update moves generated only when the content changes, and modified
       resources: false,
     });
     expect(off.isError).toBe(false);
-    // A timestamp stays when the content does not change: it is the only
-    // date of the content.
+    // A legacy timestamp does not follow the rules (ADR-082): refused,
+    // with the way to bring it to them.
     const legacy = await update({ path: "tasks/t.md", set: { state: "done" } });
-    expect(legacy.content).toContain("timestamp: 2026-11-01T10:00:00+09:00");
-    expect(legacy.content).not.toContain("generated:");
+    expect(legacy.isError).toBe(true);
+    expect(legacy.text).toContain("tasks/t.md:");
+    expect(legacy.text).toContain("adaptrace migrate <document> --reviewed");
     // A value it has already: nothing to change, so modified stays.
     const same = await update({ path: "tasks/a.md", set: { state: "to_do" } });
     expect(same.isError).toBe(true);
@@ -190,17 +193,15 @@ test("propose_update moves generated only when the content changes, and modified
     ]) {
       const r = await update({ path: "tasks/a.md", ...args });
       expect(r.content).toMatch(
-        /\ngenerated: \{ by: human:ito, at: 20\d\d-[^,]+, sha256: \{ frontmatter: "v1:[0-9a-f]{64}", body: "v1:[0-9a-f]{64}" \} \}\n/,
+        /\ngenerated: \{ by: human:ito, at: 20\d\d-[^ ]+ \}\n(?:[^\n]*\n)*content_sha256: \{ frontmatter: "v1:[0-9a-f]{64}", body: "v1:[0-9a-f]{64}" \}\n/,
       );
       expect(r.content).toMatch(modified);
     }
-    // A record without a hash cannot tell a change made without a record:
-    // a change of the content is refused, as set refuses it.
-    // The advice by what it has: a hash added with backfill, or a legacy
-    // timestamp, which backfill skips, recorded with propose_stamp.
+    // A record without a hash, or a legacy timestamp, does not follow the
+    // rules (ADR-082): a change is refused, with the way to fix it.
     for (const [path, advice] of [
-      ["tasks/b.md", "the CLI's adaptrace stamp --backfill"],
-      ["tasks/t.md", "record it with propose_stamp"],
+      ["tasks/b.md", "the CLI's adaptrace migrate"],
+      ["tasks/t.md", "the CLI's adaptrace migrate <document> --reviewed"],
     ] as const) {
       const r = await update({ path, body: "\n# A\n\nnew\n" });
       expect(r.isError).toBe(true);
@@ -216,7 +217,9 @@ test("propose_update moves generated only when the content changes, and modified
     );
     const hand = await update({ path: "tasks/a.md", body: "\n# A\n\nnew\n" });
     expect(hand.isError).toBe(true);
-    expect(hand.text).toContain("its body changed after its latest record");
+    expect(hand.text).toContain(
+      "its body changed after Adaptrace last wrote or recorded it",
+    );
     expect(hand.text).toContain(
       "record that first with propose_review or propose_stamp, then call propose_update",
     );
@@ -229,9 +232,10 @@ test("propose_update moves generated only when the content changes, and modified
 test("propose_update reads ack and sources as the other tools do", async () => {
   const hashed = (fm: string, path: string, at: string) => {
     const text = DOC(fm);
-    return editFrontmatter(text, {
-      generated: textHashedStamp({ by: "human:sato", at }, text, path),
-    });
+    return baselined(
+      editFrontmatter(text, { generated: { by: "human:sato", at } }),
+      path,
+    );
   };
   const dir = await bundle({
     "tasks/a.md": hashed(
@@ -315,7 +319,7 @@ test("propose_document and extract write created, modified and generated alike",
     const content = (JSON.parse(first?.text ?? "") as { content: string })
       .content;
     expect(content).toMatch(
-      /\ncreated: \{ by: human:ito, at: (?<at>[^ ]+) \}\nmodified: \{ by: human:ito, at: \k<at> \}\ngenerated: \{ by: human:ito, at: \k<at>, sha256: \{ frontmatter: "v1:[0-9a-f]{64}", body: "v1:[0-9a-f]{64}" \} \}\n---/,
+      /\ncreated: \{ by: human:ito, at: (?<at>[^ ]+) \}\nmodified: \{ by: human:ito, at: \k<at> \}\ngenerated: \{ by: human:ito, at: \k<at> \}\ncontent_sha256: \{ frontmatter: "v1:[0-9a-f]{64}", body: "v1:[0-9a-f]{64}" \}\n---/,
     );
     const drafted = draftDocuments(
       await loadBundle(dir),
@@ -325,8 +329,9 @@ test("propose_document and extract write created, modified and generated alike",
     );
     const stamp = "{ by: human:ito, at: 2026-11-05T10:00:00+09:00 }";
     expect(drafted.proposals[0]?.content).toContain(
-      `created: ${stamp}\nmodified: ${stamp}\ngenerated: ${stamp.slice(0, -2)}, sha256: {`,
+      `created: ${stamp}\nmodified: ${stamp}\ngenerated: ${stamp}\n`,
     );
+    expect(drafted.proposals[0]?.content).toContain("\ncontent_sha256: {");
   } finally {
     await client.close();
     await rm(dir, { recursive: true, force: true });
@@ -385,7 +390,9 @@ test("supersede puts a new modified before a new generated", async () => {
       "--write",
     ]);
     const text = await Bun.file(join(dir, "decisions/new.md")).text();
-    expect(text).toMatch(/\nmodified: [^\n]+\ngenerated: [^\n]+\n---/);
+    expect(text).toMatch(
+      /\nmodified: [^\n]+\ngenerated: [^\n]+\ncontent_sha256: [^\n]+\n---/,
+    );
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

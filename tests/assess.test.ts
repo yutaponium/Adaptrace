@@ -9,6 +9,7 @@ import { buildGraph } from "../src/graph";
 import { lastUpdated } from "../src/history";
 import { assess, buildPrompt, parseJudgment, runCommand } from "../src/llm";
 import { assessToJson } from "../src/output";
+import { hashRecords } from "./hashed";
 
 let dir: string;
 let root: string;
@@ -41,6 +42,8 @@ beforeEach(async () => {
   root = join(dir, ".adaptrace");
   git(["init", "-q"]);
   await cp(join(import.meta.dir, "fixtures/assess"), root, { recursive: true });
+  // The records get the hash, as migrate adds it (ADR-082).
+  await hashRecords(root);
   git(["add", "-A"]);
   // Committed after the documents were written, as usual.
   git(["commit", "-qm", "init"], "2026-10-28T18:00:00+09:00");
@@ -117,14 +120,14 @@ test("an LLM verdict becomes a proposal and nothing is written", async () => {
   const [major, none] = results;
   expect(major?.proposal?.diff).toContain("+- SMS のコードでもログインできる");
   expect(major?.proposal?.content).toContain(
-    "generated: { by: adaptrace/test, at: 2026-10-29T12:00:00+09:00, sha256: {",
+    "generated: { by: adaptrace/test, at: 2026-10-29T12:00:00+09:00 }",
   );
   expect(major?.proposal?.content).toContain(
     "derived_from: /requirements/mfa.md",
   );
   // "none" records the review in verified; generated stays (ADR-020).
   expect(none?.proposal?.diff).toContain(
-    "+verified: { by: adaptrace/test, at: 2026-10-29T12:00:00+09:00, sha256: {",
+    "+verified: { by: adaptrace/test, at: 2026-10-29T12:00:00+09:00 }",
   );
   expect(none?.proposal?.diff).not.toContain("-generated:");
   expect(none?.proposal?.content).toContain("# Login");
@@ -146,7 +149,7 @@ test("assess sets modified; a wording fix adds verified and keeps generated (ADR
     const content = r.proposal?.content ?? "";
     expect(content).toContain("The same, in other words.");
     expect(content).toMatch(
-      /\nverified: \{ by: adaptrace\/test, at: 2026-10-29T12:00:00\+09:00, sha256: \{ frontmatter: "v1:[0-9a-f]{64}", body: "v1:[0-9a-f]{64}" \} \}\n/,
+      /\nverified: \{ by: adaptrace\/test, at: 2026-10-29T12:00:00\+09:00 \}\n/,
     );
     expect(content).toContain(`modified: ${stamp}`);
     expect(r.proposal?.diff).not.toContain("-generated:");
@@ -316,4 +319,30 @@ test("a dependent with a record in the future gets no proposal, as stamp refuses
   expect(plain?.judgment?.verdict).toBe("major");
   expect(plain?.error).toBeUndefined();
   expect(plain?.proposal).toBeNull();
+});
+
+test("a dependent that does not follow the rules gets no proposal, with the reason (ADR-082)", async () => {
+  // As the fixture has it: it has no content_sha256.
+  await cp(
+    join(import.meta.dir, "fixtures/assess/acceptance/mfa.md"),
+    join(root, "acceptance/mfa.md"),
+  );
+  const { bundle, ctx } = await context();
+  const [acceptance] = await run(bundle, ctx, FAKE);
+  expect(acceptance?.path).toBe("acceptance/mfa.md");
+  expect(acceptance?.proposal).toBeNull();
+  expect(acceptance?.withheld).toContain("it has no content_sha256");
+  expect(acceptance?.withheld).toContain("adaptrace migrate");
+});
+
+test("a dependent changed without a record gets no proposal: its content_sha256 would take the change as recorded (ADR-086)", async () => {
+  const path = join(root, "acceptance/mfa.md");
+  await writeFile(path, `${await readFile(path, "utf8")}\nEdited by hand.\n`);
+  const { bundle, ctx } = await context();
+  const results = await run(bundle, ctx, FAKE);
+  const acceptance = results.find((r) => r.path === "acceptance/mfa.md");
+  expect(acceptance?.proposal).toBeNull();
+  expect(acceptance?.withheld).toContain(
+    "changed after Adaptrace last wrote or recorded it",
+  );
 });

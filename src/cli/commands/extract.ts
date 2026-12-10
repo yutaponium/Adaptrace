@@ -1,10 +1,10 @@
 import pkg from "../../../package.json";
+import { entryCheck } from "../../conformance";
 import type { ExtractResult, WriteOutcome } from "../../extract";
 import { extract, extractContext, writeDrafts } from "../../extract";
 import { findConcept } from "../../impact";
 import { indent, plural } from "../../output";
 import { isoSeconds } from "../../stamps";
-
 import {
   type Command,
   type Context,
@@ -34,6 +34,12 @@ export async function runExtract({
   if (meeting === null) {
     throw new UsageError(`'${dir}' is not a document in ${bundle.root}`);
   }
+  // The entry check (ADR-082) before any LLM call: a bundle that cannot
+  // take the drafts is told first.
+  if (values.write) {
+    const refused = entryCheck(bundle, []);
+    if (refused !== null) throw new UsageError(refused);
+  }
   const outcome = await extract(bundle, await extractContext(bundle, meeting), {
     command: llm,
     by: values.by ?? `adaptrace/${pkg.version}`,
@@ -44,9 +50,26 @@ export async function runExtract({
     console.error(`adaptrace: ${outcome.error}`);
     return 1;
   }
-  const write = values.write
-    ? await writeDrafts(bundle.root, outcome.result)
-    : null;
+  // The drafts as they would be written follow the rules too: each is
+  // told its own refusal, and the others why they were not written.
+  const refusals = values.write
+    ? outcome.result.proposals.map((p) =>
+        entryCheck(bundle, [], [{ path: p.path, text: p.content }]),
+      )
+    : [];
+  const refused = refusals.some((r) => r !== null);
+  const write = refused
+    ? {
+        failed: outcome.result.proposals.map((p, n) => ({
+          path: p.path,
+          error:
+            refusals[n] ??
+            "another draft was refused, and the drafts are written together",
+        })),
+      }
+    : values.write
+      ? await writeDrafts(bundle.root, outcome.result)
+      : null;
   console.log(
     format === "json"
       ? JSON.stringify(extractToJson(meeting, outcome.result, write), null, 2)

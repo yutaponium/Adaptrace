@@ -3,11 +3,12 @@ type: Decision
 title: 要件の充足は、CLIの `coverage` で依存関係から計算し、マイルストーンの範囲は待っている文書をたどって決める
 state: accepted
 created: { by: process:git, at: 2026-11-26T17:28:39+09:00 }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-03T14:48:42Z }
+modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T18:38:34+09:00, sha256: { frontmatter: "v1:b0dc2cb66de329f9f47ffb822e981d98adb9c60bbb75d5d3ea34a78b4bc4524a", body: "v1:03df39010b47644cf19db3ed6043c16e7cbd98d4e4f47eb91d1e767c5f22a59d" } }
 depends_on:
   - /decisions/adr-026-adopt-skill.md
   - /decisions/adr-033-health.md
+content_sha256: { frontmatter: "v1:b0dc2cb66de329f9f47ffb822e981d98adb9c60bbb75d5d3ea34a78b4bc4524a", body: "v1:03df39010b47644cf19db3ed6043c16e7cbd98d4e4f47eb91d1e767c5f22a59d" }
 ---
 
 # 要件の充足は、CLIの `coverage` で依存関係から計算し、マイルストーンの範囲は待っている文書をたどって決める

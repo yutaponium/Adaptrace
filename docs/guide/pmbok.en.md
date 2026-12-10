@@ -160,7 +160,7 @@ resource_sha256: 3f2a…c91e
 
 From now on, when the actual file is updated, `stale` shows "its file … changed".
 After the file changes, record the review and the new value with the same command. If you did not change the content of the stand-in document, it writes `verified`. If the review changed the meaning of the content, add `--meaning-changed`; then it writes `generated`.
-If the latest record of the document has no hash, `review` refuses. Add the hash first with `adaptrace stamp --backfill --write`.
+If the document has no content hash (`content_sha256`), `review` refuses. Check that its content is as its record says, then add it with `adaptrace migrate <document> --by human:<ID> --write`.
 If the document is based on more than one file, list them in `sources`. `review --files` records a `sha256` for each.
 
 ```yaml
@@ -383,7 +383,7 @@ If you use Claude Code, the skill `adaptrace-change-decision` records the decisi
 
 In each starting document, add the change request to `derived_from`. Do not write it by hand; add it with `adaptrace link <document> --add derived_from=/change-requests/cr-002-sms.md --by human:sato --write`. `link` also writes a review request (`review_requested`) about the change request.
 After you update the body of the starting document, record it with `adaptrace review <document> --because /change-requests/cr-002-sms.md --meaning-changed --by human:sato --write`. It settles the request and sets `generated` to the current date and time. If the starting document needs no update, add `--reviewed` to `link`. It writes no request, and records `verified`.
-Adaptrace commands write a hash of the content (`sha256`) in a record. A hash is a short value computed from the content. If a record of the document has a hash, editing `generated` by hand keeps the old hash, and `validate` keeps warning.
+Adaptrace commands write a hash of the content as they wrote it in `content_sha256`. A hash is a short value computed from the content. Editing `generated` by hand leaves `content_sha256` as it was, so `validate` keeps warning.
 
 ```yaml
 generated: { by: human:sato, at: 2026-11-20T10:00:00+09:00 }

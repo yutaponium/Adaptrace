@@ -4,12 +4,8 @@
 
 import { posix } from "node:path";
 import { type Bundle, withFiles } from "./bundle";
-import {
-  backfillable,
-  hashDrift,
-  staleGenerated,
-  uncheckedError,
-} from "./drift";
+import { entryCheck } from "./conformance";
+import { hashDrift, staleGenerated } from "./drift";
 import {
   addReviewRequest,
   comments,
@@ -17,7 +13,7 @@ import {
   safeEdit,
 } from "./frontmatter";
 import { conceptAt, dependencyTarget, dependencyTargets } from "./graph";
-import { documentHash, recordHash } from "./hash";
+import { documentHash, UNSAFE_BASELINE, withBaseline } from "./hash";
 import { reviewRequests } from "./history";
 import { resolvePath } from "./links";
 import { proposeFiles } from "./propose";
@@ -132,6 +128,10 @@ export function planLink(
 ): LinkChange | { error: string } {
   const doc = bundle.concepts.get(path);
   if (doc === undefined) return { error: `${path} is not in the bundle` };
+  // The entry check (ADR-082): every record and request has a hash, so a
+  // change made before without a record can be told.
+  const refused = entryCheck(bundle, [path]);
+  if (refused !== null) return { error: refused };
   const fm = doc.frontmatter;
   if (fm.status === "deprecated") return { error: `${path} is deprecated` };
   if (add.length === 0 && remove.length === 0) {
@@ -287,51 +287,19 @@ export function planLink(
     };
   }
   if (!draft) {
-    // A request without a hash (left or dropped) cannot tell what changed
-    // beside it; settle, a review of the whole document, comes first.
-    // (One with a hash of a later version's method is settled as well.)
-    const unhashed = requests.filter((e) => recordHash(e).kind !== "hash");
-    // An entry stale cannot read, with or without a hash, is fixed first.
-    const broken = (e: unknown) =>
-      recordHash(e).kind === "invalid" ||
-      reviewRequests({ frontmatter: { review_requested: [e] } }).length !== 1;
-    if (unhashed.length > 0 || requests.some(broken)) {
-      return {
-        error: requests.some(broken)
-          ? `${path} has a review request stale cannot read, or with a sha256 that is not valid; fix it by hand first`
-          : `${path} has a review request without a hash, so whether its content changed before cannot be told; review it and settle every request first (adaptrace settle, --changed when its meaning changed; for a wording fix, adaptrace stamp --verified first)`,
-      };
-    }
     // A change made before without a record would be taken as recorded.
     if (staleGenerated(bundle, doc) !== undefined) {
       return {
-        error: `${path}: its content changed after its latest record (stale-generated); record that first with adaptrace stamp`,
+        error: `${path}: its content changed after Adaptrace last wrote or recorded it (stale-generated); record that first with adaptrace stamp`,
       };
     }
-    // Without a hash, such a change cannot be told (v3.0.0).
-    if (record === "verified") {
-      const unchecked = uncheckedError(doc, "run link again");
-      if (unchecked !== null) return { error: unchecked };
-    }
     if (record === "review_requested") {
-      // The request records the content after the change (ADR-070); the
-      // latest record needs a hash to tell nobody changed it before.
-      // Without the requests this change removes (dropped above).
-      const left = requests.filter((e) => !dropped.includes(e));
-      const sides = hashDrift({
-        ...doc,
-        frontmatter: {
-          ...fm,
-          review_requested: left.length > 0 ? left : undefined,
-        },
-      });
-      if (sides === null) {
-        // Every request has a hash here (refused above): the latest
-        // record has none this version reads.
+      // content_sha256 takes the content after the change (ADR-086); the
+      // one before needs it to tell nobody changed it before.
+      if (hashDrift(doc) === null) {
+        // After the entry check, only a document never recorded.
         return {
-          error: backfillable(fm)
-            ? `${path}: its latest record has no hash; add one first with adaptrace stamp --backfill (or record it with adaptrace stamp, --verified when its content did not change)`
-            : `${path}: its latest record has no hash this version reads; record it first with adaptrace stamp (--verified when its content did not change)`,
+          error: `${path} has no record of its content (generated, content_sha256); record it with adaptrace stamp first`,
         };
       }
     } else {
@@ -397,8 +365,7 @@ export function planLink(
     options.given ?? false,
   );
   if ("error" in timed) return timed;
-  const sha256 = documentHash(edited, path);
-  if (sha256 === null) {
+  if (documentHash(edited, path) === null) {
     return { error: `${path} cannot be read; fix its frontmatter first` };
   }
   let text: string | null = edited;
@@ -406,7 +373,7 @@ export function planLink(
     if (text === null) break;
     text = addReviewRequest(
       text,
-      { by: LINK_BY, at: timed.at, because: a.to, sha256 },
+      { by: LINK_BY, at: timed.at, because: a.to },
       "generated",
     );
   }
@@ -415,10 +382,13 @@ export function planLink(
       error: `${path}: a review request cannot be added safely; edit it by hand`,
     };
   }
+  // The content Adaptrace wrote, in content_sha256 (ADR-086).
+  const written = withBaseline(withModified(text, timed), path);
+  if (written === null) return { error: `${path}: ${UNSAFE_BASELINE}` };
   return {
     path,
     before,
-    text: withModified(text, timed),
+    text: written,
     added,
     removed,
     dropped: droppedBecause,

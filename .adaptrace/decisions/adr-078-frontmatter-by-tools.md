@@ -7,8 +7,9 @@ depends_on:
   - /decisions/adr-063-semantics.md
   - /decisions/adr-072-link-and-settle.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-07T18:41:55Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-07T18:41:55Z }
+modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-07T18:41:55Z, sha256: { frontmatter: "v1:a87664886173e8149071e87e1fa98ac21225208e182c3fba8fc7e84c6bae7284", body: "v1:1de0cc68115e084d8d7861de6a5b10547b64dc92c3c3be642c715c1ebf0e254e" } }
+content_sha256: { frontmatter: "v1:a87664886173e8149071e87e1fa98ac21225208e182c3fba8fc7e84c6bae7284", body: "v1:1de0cc68115e084d8d7861de6a5b10547b64dc92c3c3be642c715c1ebf0e254e" }
 ---
 
 # 人が手で変更するのは本文だけにし、フロントマターはCLI、MCPのツール、skillで変更する

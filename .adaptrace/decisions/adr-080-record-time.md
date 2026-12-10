@@ -6,8 +6,9 @@ depends_on:
   - /decisions/adr-064-content-hash.md
   - /decisions/adr-063-semantics.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-08T15:35:29Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-08T15:41:49Z }
+modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-08T15:41:49Z, sha256: { frontmatter: "v1:3e8ee72d36c2ac1ee0f56aff390cc08bed1185e34356ac285ff4331339fd65d3", body: "v1:bfddc6f9f797322dcf5eef814669f2e86cc41787d25fc27ecc5d4dc77c4e1d99" } }
+content_sha256: { frontmatter: "v1:3e8ee72d36c2ac1ee0f56aff390cc08bed1185e34356ac285ff4331339fd65d3", body: "v1:bfddc6f9f797322dcf5eef814669f2e86cc41787d25fc27ecc5d4dc77c4e1d99" }
 ---
 
 # 記録を書く機能は、記録する日時を同じ決まりで選ぶ

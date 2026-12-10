@@ -5,12 +5,12 @@ import { join } from "node:path";
 import { loadBundle } from "../src/bundle";
 import { run } from "../src/cli";
 import { validateAll } from "../src/drift";
-import { parseDocument } from "../src/frontmatter";
+import { addReviewRequest, parseDocument } from "../src/frontmatter";
 import { buildGraph } from "../src/graph";
-import { recordHash } from "../src/hash";
+import { baselineHash, documentHash } from "../src/hash";
 import { lastUpdated } from "../src/history";
 import { stale } from "../src/impact";
-import { hashRecords } from "./hashed";
+import { hashRecords, stampFixture } from "./hashed";
 
 afterEach(() => {
   mock.restore();
@@ -42,21 +42,7 @@ async function copy(): Promise<string> {
 
 // The latest record of the document gets a hash, as after stamp --backfill.
 async function stamped(dir: string, path: string, at: string) {
-  capture();
-  expect(
-    await run([
-      "stamp",
-      path,
-      "--by",
-      "human:sato",
-      "--at",
-      at,
-      "--bundle",
-      dir,
-      "--write",
-    ]),
-  ).toBe(0);
-  mock.restore();
+  await stampFixture(dir, [path], { by: "human:sato", at });
 }
 
 async function staleOf(dir: string, path: string) {
@@ -93,7 +79,7 @@ test("link: a new dependency gets a review request with the hash, settle removes
       dir,
     ]),
   ).toBe(2);
-  expect(io.err()).toContain("its latest record has no hash");
+  expect(io.err()).toContain("it has no content_sha256");
   mock.restore();
   await stamped(dir, "tasks/setup.md", "2026-11-06T10:00:00+09:00");
   io = capture();
@@ -118,7 +104,8 @@ test("link: a new dependency gets a review request with the hash, settle removes
   const [request] = after.review_requested as Record<string, unknown>[];
   expect(request?.by).toBe("adaptrace/link");
   expect(request?.because).toBe("/decisions/sns.md");
-  expect(recordHash(request).kind).toBe("hash");
+  expect(request?.sha256).toBeUndefined();
+  expect(baselineHash(after).kind).toBe("hash");
   expect((after.modified as Record<string, unknown>).by).toBe("human:sato");
   // generated stays; the rewrite is not a missed record.
   expect((after.generated as Record<string, unknown>).at).toBe(
@@ -164,7 +151,7 @@ test("link: a new dependency gets a review request with the hash, settle removes
   expect(settled.review_requested).toBeUndefined();
   const verified = settled.verified as Record<string, unknown>;
   expect(verified.by).toBe("human:kato");
-  expect(recordHash(verified).kind).toBe("hash");
+  expect(baselineHash(settled).kind).toBe("hash");
   expect(await staleOf(dir, "tasks/setup.md")).toEqual([]);
   expect(await issues(dir)).toEqual([]);
 });
@@ -194,7 +181,7 @@ test("link --reviewed writes verified, not a request; removing alone writes veri
     "../decisions/mail.md",
     "/decisions/sns.md",
   ]);
-  expect(recordHash(after.verified).kind).toBe("hash");
+  expect(baselineHash(after).kind).toBe("hash");
   expect(await staleOf(dir, "tasks/account.md")).toEqual([]);
   capture();
   expect(
@@ -430,6 +417,8 @@ test("link on a draft records generated; bad keys and targets are refused", asyn
       "status: draft\nstate: to_do",
     ),
   );
+  // The draft follows the rules (ADR-082): its record has the hash.
+  await hashRecords(dir, (p) => p === "tasks/setup.md");
   capture();
   expect(
     await run([
@@ -448,7 +437,7 @@ test("link on a draft records generated; bad keys and targets are refused", asyn
   const after = await fm(dir, "tasks/setup.md");
   expect(after.review_requested).toBeUndefined();
   expect((after.generated as Record<string, unknown>).by).toBe("human:sato");
-  expect(recordHash(after.generated).kind).toBe("hash");
+  expect(baselineHash(after).kind).toBe("hash");
   for (const [args, message] of [
     [["--add", "supersedes=/decisions/sns.md"], "use supersede"],
     [["--add", "depends_on=/decisions/sns.md"], "already has depends_on"],
@@ -567,15 +556,25 @@ test("round 1: --ack is resolved as a path, unreadable requests and duplicates a
   expect(
     await run(["settle", "tasks/account.md", "--by", "h", "--bundle", dir]),
   ).toBe(2);
-  expect(io.err()).toContain("stale cannot read");
+  // The entry check refuses it (ADR-082).
+  expect(io.err()).toContain("a review request that cannot be read");
+  expect(io.err()).toContain(
+    "adaptrace migrate <document> --reviewed --by <you>",
+  );
   mock.restore();
   // A because that no longer exists is matched as written.
   await writeFile(
     path,
-    text.replace(
-      "\ngenerated:",
-      "\nreview_requested:\n  - { by: adaptrace/supersede, at: 2026-11-01T10:00:00+09:00, because: /decisions/gone.md }\ngenerated:",
-    ),
+    addReviewRequest(
+      text,
+      {
+        by: "adaptrace/supersede",
+        at: "2026-11-01T10:00:00+09:00",
+        because: "/decisions/gone.md",
+        sha256: documentHash(text, "tasks/account.md"),
+      },
+      "generated",
+    ) ?? text,
   );
   io = capture();
   await run([
@@ -590,6 +589,7 @@ test("round 1: --ack is resolved as a path, unreadable requests and duplicates a
   ]);
   expect(io.err()).not.toContain("is not a document");
   expect(io.err()).not.toContain("no review request");
+  expect(io.err()).not.toContain("adaptrace migrate");
 });
 
 test("round 1: a dependency written twice is removed whole", async () => {
@@ -840,6 +840,7 @@ test("round 4: blocks does not keep a removed dependency checked; --reviewed on 
       "status: draft\nstate: to_do",
     ),
   );
+  await hashRecords(dir, (p) => p === "tasks/setup.md");
   const io = capture();
   expect(
     await run([
@@ -1031,13 +1032,13 @@ test("final Gemini: a change without a record is refused when an unhashed reques
       dir,
     ]),
   ).toBe(2);
-  // The request without a hash is settled first: it cannot tell the
-  // change made without a record from the rewrite.
-  expect(io.err()).toContain("has a review request without a hash");
+  // content_sha256 tells the change made without a record, whatever the
+  // requests hold (ADR-086).
+  expect(io.err()).toContain("(stale-generated)");
 });
 
-test("round 9: re-pointing after link is accepted; link waits for settle beside an unhashed request", async () => {
-  let dir = await copy();
+test("round 9: re-pointing after link is accepted", async () => {
+  const dir = await copy();
   await stamped(dir, "tasks/account.md", "2026-11-06T10:00:00+09:00");
   capture();
   expect(
@@ -1070,202 +1071,32 @@ test("round 9: re-pointing after link is accepted; link waits for settle beside 
     ]),
   ).toBe(0);
   mock.restore();
-
-  dir = await copy();
-  const path = join(dir, "tasks/account.md");
-  await writeFile(
-    path,
-    (await readFile(path, "utf8")).replace(
-      "depends_on: ../decisions/mail.md",
-      "depends_on:\n  - ../decisions/mail.md\n  - /decisions/gate.md",
-    ),
-  );
-  await stamped(dir, "tasks/account.md", "2026-11-06T10:00:00+09:00");
-  await writeFile(
-    path,
-    (await readFile(path, "utf8"))
-      .replace(
-        "\ngenerated:",
-        "\nreview_requested:\n  - { by: adaptrace/supersede, at: 2026-11-06T11:00:00+09:00, because: /decisions/gate.md }\ngenerated:",
-      )
-      .concat("\nChanged without a record.\n"),
-  );
-  // link waits for settle; settle is the review of the whole document,
-  // where the person decides on --changed.
-  const io = capture();
-  expect(
-    await run([
-      "link",
-      "tasks/account.md",
-      "--remove",
-      "depends_on=/decisions/gate.md",
-      "--by",
-      "h",
-      "--bundle",
-      dir,
-    ]),
-  ).toBe(2);
-  expect(io.err().split("\n")[0]).toContain("adaptrace settle");
-  mock.restore();
 });
 
-test("round 10: a frontmatter edit beside an unhashed request: link waits for settle", async () => {
+test("requests on a document without content_sha256 are refused at the entry check, in the CLI and in MCP (ADR-082, ADR-086)", async () => {
   const dir = await copy();
   const path = join(dir, "tasks/account.md");
-  await writeFile(
-    path,
-    (await readFile(path, "utf8")).replace(
-      "depends_on: ../decisions/mail.md",
-      "depends_on:\n  - ../decisions/mail.md\n  - /decisions/gate.md",
-    ),
-  );
   await stamped(dir, "tasks/account.md", "2026-11-06T10:00:00+09:00");
+  // Requests an earlier version wrote, and no content_sha256.
   await writeFile(
     path,
     (await readFile(path, "utf8"))
-      .replace(/^title: .*$/m, "title: Open a Mailgun account")
+      .replace(/^content_sha256: .*\n/m, "")
       .replace(
         "\ngenerated:",
-        "\nreview_requested:\n  - { by: adaptrace/supersede, at: 2026-11-06T11:00:00+09:00, because: /decisions/gate.md }\ngenerated:",
+        "\nreview_requested:\n  - { by: adaptrace/supersede, at: 2026-11-06T11:00:00+09:00, because: /decisions/gate.md }\n  - { by: adaptrace/supersede, at: 2026-11-06T11:00:00+09:00, because: /decisions/mail.md }\ngenerated:",
       ),
   );
-  for (const add of [[], ["--add", "depends_on=/requirements/notify.md"]]) {
+  for (const args of [
+    ["settle", "tasks/account.md", "--because", "/decisions/mail.md"],
+    ["link", "tasks/account.md", "--remove", "depends_on=/decisions/mail.md"],
+  ]) {
     const io = capture();
-    expect(
-      await run([
-        "link",
-        "tasks/account.md",
-        "--remove",
-        "depends_on=/decisions/gate.md",
-        ...add,
-        "--by",
-        "h",
-        "--bundle",
-        dir,
-      ]),
-    ).toBe(2);
-    expect(io.err().split("\n")[0]).toContain("adaptrace settle");
+    expect(await run([...args, "--by", "h", "--bundle", dir])).toBe(2);
+    expect(io.err()).toContain("it has no content_sha256");
+    expect(io.err()).toContain("adaptrace migrate");
     mock.restore();
   }
-});
-
-test("round 11: settle a request for a gone dependency, then remove it; a partial settle leaves no unhashed request behind", async () => {
-  const dir = await copy();
-  const path = join(dir, "tasks/account.md");
-  await writeFile(
-    path,
-    (await readFile(path, "utf8")).replace(
-      "depends_on: ../decisions/mail.md",
-      "depends_on:\n  - ../decisions/mail.md\n  - /decisions/gate.md",
-    ),
-  );
-  await stamped(dir, "tasks/account.md", "2026-11-06T10:00:00+09:00");
-  capture();
-  expect(
-    await run([
-      "link",
-      "tasks/account.md",
-      "--add",
-      "depends_on=/requirements/notify.md",
-      "--by",
-      "h",
-      "--bundle",
-      dir,
-      "--write",
-    ]),
-  ).toBe(0);
-  mock.restore();
-  await writeFile(
-    path,
-    (await readFile(path, "utf8"))
-      .replace(/^title: .*$/m, "title: Open a Mailgun account")
-      .replace(
-        "\nreview_requested:\n",
-        "\nreview_requested:\n  - { by: adaptrace/supersede, at: 2026-11-06T11:00:00+09:00, because: /decisions/gate.md }\n",
-      ),
-  );
-  let io = capture();
-  expect(
-    await run([
-      "settle",
-      "tasks/account.md",
-      "--because",
-      "/requirements/notify.md",
-      "--by",
-      "h",
-      "--bundle",
-      dir,
-    ]),
-  ).toBe(2);
-  expect(io.err()).toContain("settle every request together");
-  mock.restore();
-  await rm(join(dir, "decisions/gate.md"));
-  // The request without a hash cannot tell the title changed by hand:
-  // without --changed, settle refuses (v3.0.0), as review does.
-  io = capture();
-  expect(
-    await run(["settle", "tasks/account.md", "--by", "h", "--bundle", dir]),
-  ).toBe(2);
-  expect(io.err()).toContain(
-    "has no hash, so a change made without a record cannot be told",
-  );
-  mock.restore();
-  io = capture();
-  expect(
-    await run([
-      "settle",
-      "tasks/account.md",
-      "--changed",
-      "--by",
-      "h",
-      "--bundle",
-      dir,
-      "--write",
-    ]),
-  ).toBe(0);
-  mock.restore();
-  capture();
-  expect(
-    await run([
-      "link",
-      "tasks/account.md",
-      "--remove",
-      "depends_on=/decisions/gate.md",
-      "--by",
-      "h",
-      "--bundle",
-      dir,
-    ]),
-  ).toBe(0);
-  mock.restore();
-});
-
-test("simple rule: a request without a hash is settled with every other one, in the CLI and in MCP", async () => {
-  const dir = await copy();
-  const path = join(dir, "tasks/account.md");
-  await stamped(dir, "tasks/account.md", "2026-11-06T10:00:00+09:00");
-  await writeFile(
-    path,
-    (await readFile(path, "utf8")).replace(
-      "\ngenerated:",
-      "\nreview_requested:\n  - { by: adaptrace/supersede, at: 2026-11-06T11:00:00+09:00, because: /decisions/gate.md }\n  - { by: adaptrace/supersede, at: 2026-11-06T11:00:00+09:00, because: /decisions/mail.md }\ngenerated:",
-    ),
-  );
-  const io = capture();
-  expect(
-    await run([
-      "settle",
-      "tasks/account.md",
-      "--because",
-      "/decisions/mail.md",
-      "--by",
-      "h",
-      "--bundle",
-      dir,
-    ]),
-  ).toBe(2);
-  expect(io.err()).toContain("settle every request together");
-  mock.restore();
   const { createServer } = await import("../src/mcp");
   const { Client } = await import("@modelcontextprotocol/sdk/client/index.js");
   const { InMemoryTransport } = await import(
@@ -1284,10 +1115,6 @@ test("simple rule: a request without a hash is settled with every other one, in 
     },
   })) as { content: { text: string }[]; isError?: boolean };
   expect(kept.isError).toBe(true);
-  expect(kept.content[0]?.text).toContain("settle every request together");
-  capture();
-  expect(
-    await run(["settle", "tasks/account.md", "--by", "h", "--bundle", dir]),
-  ).toBe(0);
-  mock.restore();
+  expect(kept.content[0]?.text).toContain("it has no content_sha256");
+  expect(kept.content[0]?.text).toContain("the CLI's adaptrace migrate");
 });

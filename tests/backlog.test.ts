@@ -16,6 +16,7 @@ import { board } from "../src/board";
 import { loadBundle } from "../src/bundle";
 import { parseDocument } from "../src/frontmatter";
 import { buildGraph } from "../src/graph";
+import { hashRecords } from "./hashed";
 
 let dir: string;
 const NOW = new Date("2026-10-29T00:00:00Z");
@@ -345,7 +346,9 @@ test("--resolve per task settles each conflict to its own side", async () => {
     const file = join(dir, path);
     await writeFile(file, (await readFile(file, "utf8")).replace(from, to));
   };
-  await edit(".adaptrace/tasks/back-7.md", "title: Write docs", "title: A");
+  // The state, not the content: a content changed without a record is not
+  // imported over (ADR-087).
+  await edit(".adaptrace/tasks/back-7.md", "state: to_do", "state: done");
   await edit(
     "backlog/tasks/back-7 - Write-docs.md",
     "title: Write docs",
@@ -473,7 +476,7 @@ test("sync moves generated only for a change of the content, and modified always
   const first = "{ by: adaptrace/test, at: 2026-10-29T00:00:00Z }";
   // A new document: created, modified and generated at once.
   expect(await readFile(docs, "utf8")).toContain(
-    `created: ${first}\nmodified: ${first}\ngenerated: ${first.slice(0, -2)}, sha256: { frontmatter: "v1:`,
+    `created: ${first}\nmodified: ${first}\ngenerated: ${first}\ncontent_sha256: { frontmatter: "v1:`,
   );
   // An export only records the sync: modified moves, generated stays.
   const build = await readFile(join(dir, ".adaptrace/tasks/build.md"), "utf8");
@@ -495,7 +498,7 @@ test("sync moves generated only for a change of the content, and modified always
   let text = await readFile(docs, "utf8");
   expect(text).toContain("state: in_progress");
   expect(text).toContain(
-    `created: ${first}\nmodified: ${second}\ngenerated: ${first.slice(0, -2)}, sha256: {`,
+    `created: ${first}\nmodified: ${second}\ngenerated: ${first}\ncontent_sha256: {`,
   );
   // The title is content.
   await edit("title: Write docs", "title: Write user docs");
@@ -506,7 +509,7 @@ test("sync moves generated only for a change of the content, and modified always
   const third = "{ by: adaptrace/test, at: 2026-10-31T00:00:00Z }";
   text = await readFile(docs, "utf8");
   expect(text).toContain(
-    `created: ${first}\nmodified: ${third}\ngenerated: ${third.slice(0, -2)}, sha256: {`,
+    `created: ${first}\nmodified: ${third}\ngenerated: ${third}\ncontent_sha256: {`,
   );
 });
 
@@ -515,6 +518,8 @@ test("sync keeps the dates where they are, and a reordered depends_on is no cont
     ".adaptrace/tasks/build.md",
     "---\ntype: Task\ntitle: Build MFA\ngenerated: { by: human:sato, at: 2026-10-01T10:00:00+09:00 }\ndepends_on:\n  - /tasks/design.md\n  - /requirements/mfa.md\n---\n\nBuild it.\n",
   );
+  // Recorded with the hash, as the entry check needs (ADR-082).
+  await hashRecords(join(dir, ".adaptrace"));
   await sync();
   let build = await readFile(join(dir, ".adaptrace/tasks/build.md"), "utf8");
   // modified goes above generated, which stays below the title.
@@ -631,6 +636,8 @@ test("a task with a record in the future is left out, with the reason, and the o
     ".adaptrace/tasks/design.md",
     "---\ntype: Task\ntitle: 設計する\nstate: in_progress\nsatisfies: /requirements/mfa.md\ngenerated: { by: human:sato, at: 2099-01-01T00:00:00Z }\n---\n\nDesign it.\n",
   );
+  // Recorded with the hash, as the entry check needs (ADR-082).
+  await hashRecords(join(dir, ".adaptrace"));
   const { plan: p } = await plan();
   expect(p.errors).toContainEqual({
     path: "tasks/design.md",
@@ -663,4 +670,80 @@ test("a task in sync with a date in the future is no error: nothing is written (
   const { plan: p } = await plan();
   expect(p.errors).toEqual([]);
   expect(p.actions).toEqual([]);
+});
+
+test("a task that does not follow the rules is left out, with the reason, and the others sync (ADR-082)", async () => {
+  await put(
+    ".adaptrace/tasks/design.md",
+    "---\ntype: Task\ntitle: 設計する\nstate: in_progress\nsatisfies: /requirements/mfa.md\ngenerated: { by: human:sato, at: 2026-10-01T10:00:00+09:00 }\n---\n\nDesign it.\n",
+  );
+  const { plan: p } = await plan();
+  const error = p.errors.find((e) => e.path === "tasks/design.md");
+  expect(error?.message).toContain("it has no content_sha256");
+  expect(error?.message).toContain("adaptrace migrate");
+  expect(kinds(p)).not.toContain("export-new tasks/design.md");
+  expect(kinds(p)).toContain("export-new tasks/build.md");
+});
+
+test("an import that would take a change made without a record into content_sha256 is left out, --resolve backlog too (ADR-087)", async () => {
+  // A migrated bundle, as the CLI needs: the advice names the record.
+  await put(".adaptrace/adaptrace.yml", "format: 1\n");
+  await sync();
+  const docs = join(dir, ".adaptrace/tasks/back-7.md");
+  const backlogDocs = join(dir, "backlog/tasks/back-7 - Write-docs.md");
+  const edit = async (file: string, from: string, to: string) =>
+    writeFile(file, (await readFile(file, "utf8")).replace(from, to));
+  // A key sync does not map, changed by hand without a record.
+  await edit(
+    docs,
+    "title: Write docs\n",
+    "title: Write docs\nsources:\n  - rfp\n",
+  );
+  const handEdited = await readFile(docs, "utf8");
+
+  // Only the status in Backlog.md: no content change, so it is imported
+  // and content_sha256 stays, still telling the change.
+  await edit(backlogDocs, "status: To Do", "status: In Progress");
+  let p = await sync();
+  expect(kinds(p)).toEqual(["import tasks/back-7.md"]);
+  expect(p.errors).toEqual([]);
+  let text = await readFile(docs, "utf8");
+  expect(text).toContain("state: in_progress");
+  expect(text).toContain("sources:\n  - rfp\n");
+  const baseline = (t: string) => {
+    const doc = parseDocument(t);
+    return doc.ok ? JSON.stringify(doc.frontmatter?.content_sha256) : null;
+  };
+  expect(baseline(text)).toContain("v1:");
+  expect(baseline(text)).toBe(baseline(handEdited));
+
+  // The title in Backlog.md: a change of the content, left out.
+  await edit(backlogDocs, "title: Write docs", "title: Write user docs");
+  const before = await readFile(docs, "utf8");
+  p = await sync();
+  expect(kinds(p)).toEqual([]);
+  expect(p.errors.map((e) => e.path)).toEqual(["tasks/back-7.md"]);
+  expect(p.errors[0]?.message).toContain("not imported");
+  expect(p.errors[0]?.message).toContain("adaptrace stamp");
+  expect(await readFile(docs, "utf8")).toBe(before);
+
+  // In a conflict, --resolve backlog does not take it in either.
+  await edit(docs, "title: Write docs", "title: Write the docs");
+  expect(kinds((await plan()).plan)).toEqual(["conflict tasks/back-7.md"]);
+  p = await sync({ generatedBy: "adaptrace/test", resolve: "backlog" });
+  expect(kinds(p)).toEqual([]);
+  expect(p.errors.map((e) => e.path)).toEqual(["tasks/back-7.md"]);
+  text = await readFile(docs, "utf8");
+  expect(text).toContain("title: Write the docs");
+
+  // Undone by hand, the import goes through.
+  await edit(
+    docs,
+    "title: Write the docs\nsources:\n  - rfp\n",
+    "title: Write docs\n",
+  );
+  p = await sync();
+  expect(kinds(p)).toEqual(["import tasks/back-7.md"]);
+  expect(p.errors).toEqual([]);
+  expect(await readFile(docs, "utf8")).toContain("title: Write user docs");
 });

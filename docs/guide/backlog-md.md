@@ -303,6 +303,8 @@ adaptrace sync --resolve tasks/design.md=adaptrace --resolve back-7=backlog --wr
 `--resolve` でも、`--write` を付けなければ確認だけです。
 選ばなかった側の変更は失われます。必要な変更は、そろえた後で手で戻してください。
 
+Adaptraceの文書の題、本文、依存関係、`sources` を手で変えて、まだ記録していない場合、Backlog.mdの内容は取り込みません。`--resolve backlog` を付けても同じです。取り込むと、手の変更が記録済みとして扱われるためです。手の変更を元に戻すか、`adaptrace stamp` や `adaptrace review` で記録してから、もう一度 `sync` を実行してください。
+
 Claude Codeを使っている場合は、skill `adaptrace-sync` が、衝突ごとに両側の内容を並べて示し、どちらにそろえるかを一緒に決めます。両方の変更を残すときは、Adaptraceの文書に書いてから、Adaptraceの側にそろえます。このskillは、v1.1.0から使えます。skillの入手方法は、[既存のリポジトリに導入するガイド](adoption.md#claude-codeに取り込みを手伝ってもらう) と同じです。プラグインでインストールした場合は、すべてのskillがそろっています。フォルダをコピーする場合は、コマンドの `adaptrace-adopt` を `adaptrace-sync` に置き換えてください。
 
 片方向だけにしたいときは、`--direction import`（取り込むだけ）か `--direction export`（書き出すだけ）を付けます。
@@ -337,7 +339,7 @@ adaptrace board --format markdown
 ## つまずきやすい点
 
 - **`sync --write` は、決まった人が実行します。** 複数の人が別々のブランチで書き出すと、新しいタスクに同じIDが振られることがあります。PMなど、1人が実行してください
-- **題、本文、依存関係を取り込むと、`generated` が更新されます。** Backlog.mdから取り込んだタスクは、`generated.by` が `adaptrace/<バージョン>` のような値に、`generated.at` が取り込んだ日時になります。そのため、そのタスクに `depends_on` している後続のタスクが、`stale` に「依存先より古い」と表示されます。後続のタスクを見直して変更が要らなければ、`adaptrace review <後続のタスク> --ack <取り込んだタスク> --by human:<名前> --write` で記録すると、表示が消えます。`generated` は変えずに、`verified` を書きます。後続のタスクの記録にハッシュがなければ、先に `adaptrace stamp --backfill --write` を実行します。進み具合（`status`）やラベルだけの変更では、`generated` は変わらず、`modified` だけが変わります（ADR-063）
+- **題、本文、依存関係を取り込むと、`generated` が更新されます。** Backlog.mdから取り込んだタスクは、`generated.by` が `adaptrace/<バージョン>` のような値に、`generated.at` が取り込んだ日時になります。そのため、そのタスクに `depends_on` している後続のタスクが、`stale` に「依存先より古い」と表示されます。後続のタスクを見直して変更が要らなければ、`adaptrace review <後続のタスク> --ack <取り込んだタスク> --by human:<名前> --write` で記録すると、表示が消えます。`generated` は変えずに、`verified` を書きます。後続のタスクに内容のハッシュ（`content_sha256`）がなければ、内容が記録のとおりであることを確認してから、先に `adaptrace migrate <文書> --by human:<ID> --write` で追加します。v2.x以前のバンドルでは、先にバンドル全体の `adaptrace migrate --write` を実行します。進み具合（`status`）やラベルだけの変更では、`generated` は変わらず、`modified` だけが変わります（ADR-063）
 - **削除は伝わりません。** Backlog.mdでタスクのファイルを削除すると、`sync` は `MISSING in Backlog.md` と知らせます。Adaptrace側の文書は削除しません。不要になったら、Adaptraceの文書も手で削除するか、`adaptrace set <文書> --set status=deprecated --by human:<名前> --write` で `status: deprecated` にします
 - **下書きとアーカイブは変換しません。** 対象は `backlog/tasks/` と `backlog/completed/` のタスクです。`backlog/drafts/` と `backlog/archive/` のタスクは変換しません。ただし、そのIDは新しいタスクに使いません
 - **アーカイブしたタスクは、`ARCHIVED in Backlog.md` と表示されます。** Adaptrace側の文書は変えません。問題ではないので、終了コードは0のままです。Adaptraceの文書は、経緯としてそのまま残せます

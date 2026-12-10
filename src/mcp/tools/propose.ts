@@ -63,7 +63,7 @@ export function registerProposeDocument(
         at: isoSeconds(new Date()),
       });
       if ("error" in drafted) {
-        return fail(
+        return failed(
           drafted.exists
             ? `${drafted.error}; use propose_update`
             : drafted.error,
@@ -114,7 +114,7 @@ export function registerProposeUpdate(
     {
       title: "Propose a change to a document",
       description:
-        "Draft a change to an existing document, as adaptrace set does: set or remove frontmatter keys and/or replace the body. A change of the body, title or sources writes generated; any other key, modified only (ADR-063). Dependency keys are refused (use propose_link or propose_supersede), and so are the records: created, generated, verified, modified, timestamp, review_requested and resource_sha256 (record a review with propose_review, a change with propose_stamp). A change of the body, title or sources is refused while the content changed after its latest record without a record, while that record has no hash, while validate reports errors in the document, and while a dependency changed after the document is not named in ack. Returns the new content, a diff and the validate issues. Nothing is written.",
+        "Draft a change to an existing document, as adaptrace set does: set or remove frontmatter keys and/or replace the body. A change of the body, title or sources writes generated; any other key, modified only (ADR-063). Dependency keys are refused (use propose_link or propose_supersede), and so are the records: created, generated, verified, modified, timestamp, review_requested and resource_sha256 (record a review with propose_review, a change with propose_stamp). Any change is refused on a document that does not follow the rules of the bundle's data format (ADR-082; the message says how to bring it to them). A change of the body, title or sources is also refused while the content changed after its latest record without a record, while validate reports errors in the document, and while a dependency changed after the document is not named in ack. Returns the new content, a diff and the validate issues. Nothing is written.",
       inputSchema: {
         path: z.string(),
         set: z.record(z.string(), z.unknown()).optional(),

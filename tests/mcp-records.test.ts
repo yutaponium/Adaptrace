@@ -9,7 +9,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { run } from "../src/cli";
 import { createServer } from "../src/mcp";
-import { hashRecords } from "./hashed";
+import { hashRecords, stampFixture } from "./hashed";
 
 const dirs: string[] = [];
 
@@ -18,28 +18,26 @@ afterEach(async () => {
   for (const d of dirs.splice(0)) await rm(d, { recursive: true, force: true });
 });
 
-async function copy(): Promise<string> {
+// The fixture with a hash in each latest record, as migrate adds it: the
+// entry check (ADR-082) refuses a record without one. With `raw`, as the
+// fixture has it.
+async function copy(raw = false): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-records-"));
   dirs.push(dir);
   await cp("tests/fixtures/supersede", dir, { recursive: true });
+  if (!raw) await hashRecords(dir);
   return dir;
 }
 
-// The bundle with a hash in each latest record, as link and settle need.
+// The bundle with the new decision and the setup task recorded at
+// 2026-11-30, the others with a hash.
 async function hashed(): Promise<string> {
-  const dir = await copy();
-  expect(
-    await cli(dir, [
-      "stamp",
-      "decisions/sns.md",
-      "tasks/setup.md",
-      "--by",
-      "human:sato",
-      "--at",
-      "2026-11-30T10:00:00+09:00",
-      "--write",
-    ]),
-  ).toBe(0);
+  const dir = await copy(true);
+  await stampFixture(dir, ["decisions/sns.md", "tasks/setup.md"], {
+    by: "human:sato",
+    at: "2026-11-30T10:00:00+09:00",
+  });
+  await hashRecords(dir);
   return dir;
 }
 
@@ -264,10 +262,11 @@ test("propose_supersede proposes what supersede writes", async () => {
     "json",
   ]);
   const summary = (changes: Record<string, unknown>[]) =>
-    changes.map(({ diff: _, written: __, stamped, ...rest }) => ({
+    changes.map(({ diff: _, written: __, stamped, requested, ...rest }) => ({
       ...rest,
       // The time written: the two runs may differ by a second.
       stamped: stamped !== null,
+      requested: requested !== null,
     }));
   expect(summary(r.value.changes as Record<string, unknown>[])).toEqual(
     summary(cliJson.changes),
@@ -360,13 +359,18 @@ test("the record tools refuse what the CLI refuses", async () => {
     by: "human:sato",
   });
   expect(supersedes.text).toEndWith(": use propose_supersede");
-  const unhashed = await mcp.call("propose_link", {
+  // A record without a hash does not follow the rules (ADR-082): the
+  // tools refuse it, as the CLI does, and name the CLI's migrate.
+  const raw = await connect(await copy(true));
+  const unhashed = await raw.call("propose_link", {
     path: "tasks/setup.md",
     add: [{ key: " depends_on ", to: " /decisions/sns.md " }],
     by: "human:sato",
   });
-  expect(unhashed.text).toBe(
-    "tasks/setup.md: its latest record has no hash; add one first with the CLI's adaptrace stamp --backfill (or record it with propose_stamp, verified: true when its content did not change)",
+  await raw.close();
+  expect(unhashed.isError).toBe(true);
+  expect(unhashed.text).toStartWith(
+    "tasks/setup.md: it has no content_sha256 (the hash of the content Adaptrace last wrote or recorded): if you checked that its content is as its record records, add the hash with the CLI's adaptrace migrate <document> --by <you>",
   );
   const same = await mcp.call("propose_supersede", {
     old: "decisions/mail.md",

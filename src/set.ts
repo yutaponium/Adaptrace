@@ -5,24 +5,24 @@
 // with stamp, settle and review.
 
 import type { Bundle } from "./bundle";
-import { hashDrift, latestRecords, uncheckedError } from "./drift";
+import { entryCheck } from "./conformance";
+import { hashDrift } from "./drift";
 import {
   comments,
   editFrontmatter,
   frontmatterLines,
   parseDocument,
 } from "./frontmatter";
-import { contentHash, recordHash, textHashedStamp } from "./hash";
+import {
+  baselineHash,
+  contentHash,
+  UNSAFE_BASELINE,
+  withBaseline,
+} from "./hash";
 import { resolveLocal } from "./resource";
 import { DEPENDENCY_KEYS } from "./schema";
 import { hiddenError, recordStamp, withErrors } from "./stamp";
-import {
-  bodyText,
-  contentChanged,
-  recordTime,
-  type Stamp,
-  withModified,
-} from "./stamps";
+import { bodyText, contentChanged, type Stamp, withModified } from "./stamps";
 
 export interface SetChange {
   path: string;
@@ -40,8 +40,11 @@ const RECORD_KEYS: Record<string, string> = {
   generated: "use adaptrace stamp",
   verified: "use adaptrace stamp --verified or adaptrace review",
   modified: "it is written with every change",
-  timestamp: "use adaptrace stamp, which replaces it with generated",
+  timestamp:
+    "review the document and run adaptrace migrate <document> --reviewed --by <you>, which removes it (the legacy timestamp is no record of this version)",
   review_requested: "use adaptrace settle or adaptrace review",
+  content_sha256:
+    "the hash of the content Adaptrace last wrote or recorded, written with every record; use adaptrace stamp or adaptrace review",
   resource_sha256:
     "the hash of the file at its last review; use adaptrace review --files",
 };
@@ -77,9 +80,15 @@ export function planSet(
 ): SetChange | { error: string } {
   let unset = [...new Set(options.unset)];
   let set = options.set;
+  // The entry check (ADR-082) first: a bundle not migrated yet is told to
+  // migrate before a key's own advice, which needs a migrated bundle. A
+  // document that follows the rules has a hash in every record, so a
+  // change made without one can be told.
+  const refused = entryCheck(bundle, [path]);
+  if (refused !== null) return { error: refused };
   for (const key of [...Object.keys(set), ...unset]) {
-    const refused = refusedKey(key);
-    if (refused !== null) return { error: refused };
+    const why = refusedKey(key);
+    if (why !== null) return { error: why };
   }
   const both = unset.find((k) => Object.hasOwn(set, k));
   if (both !== undefined) {
@@ -228,7 +237,7 @@ export function planSet(
       error:
         concept !== undefined &&
         (hashDrift(concept) ?? []).includes("frontmatter")
-          ? `${path}: nothing to change: it already has these values, but its frontmatter changed after its latest record without a record; record it with adaptrace stamp, or set the keys back to their recorded values`
+          ? `${path}: nothing to change: it already has these values, but its frontmatter changed after Adaptrace last wrote or recorded it, without a record; record it with adaptrace stamp, or set the keys back to their recorded values`
           : `${path}: nothing to change: it already has these values`,
     };
   }
@@ -270,57 +279,35 @@ export function planSet(
       error: `${path}: nothing to change: it already has these values`,
     };
   }
-  // A content set back to what a record or request holds (undoing a hand
-  // edit) is no change of the content: modified only.
   const concept = bundle.concepts.get(path);
-  // A frontmatter set back to what the latest record holds, while the
-  // body may stay edited (recorded later with review or stamp): undoing a
-  // hand edit, with no new generated. A review request counts only when
-  // no record follows it: a later generated recorded another value.
-  const entryTime = (e: unknown): number => {
-    const t = recordTime(e);
-    return Number.isNaN(t) ? Number.NEGATIVE_INFINITY : t;
-  };
-  const records = latestRecords(fm);
-  const lastRecord = Math.max(
-    ...records.map(entryTime),
-    Number.NEGATIVE_INFINITY,
-  );
-  const recorded = [
-    ...records,
-    ...(Array.isArray(fm.review_requested) ? fm.review_requested : []).filter(
-      (e) => entryTime(e) >= lastRecord,
-    ),
-  ]
-    .map(recordHash)
-    .flatMap((r) => (r.kind === "hash" ? [r.hash] : []));
+  // A frontmatter set back to what Adaptrace last wrote or recorded
+  // (content_sha256, ADR-086), while the body may stay edited (recorded
+  // later with review or stamp): undoing a hand edit, with no new
+  // generated, modified only.
+  const base = baselineHash(fm);
   const now = (f: typeof fm, body: string) =>
     contentHash(f, body, path).frontmatter;
   // A new body is a change of the content whatever the frontmatter does.
   const restored =
     back.body === parsed.body &&
-    recorded.length > 0 &&
-    !recorded.some((h) => h.frontmatter === now(fm, parsed.body)) &&
-    recorded.some(
-      (h) => h.frontmatter === now(back.frontmatter ?? {}, back.body),
-    );
+    base.kind === "hash" &&
+    base.hash.frontmatter !== now(fm, parsed.body) &&
+    base.hash.frontmatter === now(back.frontmatter ?? {}, back.body);
   const changed = !restored && contentChanged(before, rewritten, path);
   // generated would record a content changed earlier without a record as
   // part of this change.
   if (changed) {
-    // Only a hash tells whether the content changed without a record.
+    // A new generated over validate's errors would record them as part of
+    // the content: they are fixed first.
     if (withErrors(bundle, [path]).length > 0) {
       return { error: `validate reports errors in ${path}; fix them first` };
     }
+    // After the entry check, only a document never recorded has no hash
+    // to tell a change made without a record by.
     const sides = concept === undefined ? null : hashDrift(concept);
     if (sides === null) {
-      // The advice by what the document has, as link and supersede give it.
-      const unchecked =
-        concept === undefined ? null : uncheckedError(concept, "run set");
       return {
-        error:
-          unchecked ??
-          `${path}: its latest record or a review request has no hash this version reads, so a change made without a record cannot be told; record the content with adaptrace stamp, then run set`,
+        error: `${path} has no record of its content (generated, content_sha256); record it with adaptrace stamp, then run set`,
       };
     }
     if (sides.length > 0) {
@@ -328,8 +315,8 @@ export function planSet(
       const bodyOnly = !sides.includes("frontmatter");
       return {
         error: bodyOnly
-          ? `${path}: its body changed after its latest record without a record; record that first with adaptrace review or adaptrace stamp, then run set`
-          : `${path}: its frontmatter changed after its latest record without a record; undo that change, or record it with adaptrace stamp, then run set`,
+          ? `${path}: its body changed after Adaptrace last wrote or recorded it, without a record; record that first with adaptrace review or adaptrace stamp, then run set`
+          : `${path}: its frontmatter changed after Adaptrace last wrote or recorded it, without a record; undo that change, or record it with adaptrace stamp, then run set`,
       };
     }
   }
@@ -353,23 +340,22 @@ export function planSet(
   if (changed) {
     // A new generated takes the place of the one there, keeping its other
     // items, as stamp writes it, and of the legacy timestamp.
+    // Not its sha256: the hash is kept in content_sha256 (ADR-086).
     const g = fm.generated;
-    const kept =
+    const { sha256: _, ...kept } =
       g !== null && typeof g === "object" && !Array.isArray(g)
         ? (g as Record<string, unknown>)
         : {};
-    text = editFrontmatter(
-      rewritten,
-      {
-        generated: {
-          ...kept,
-          ...textHashedStamp({ ...timed }, rewritten, path),
-        },
-      },
-      ["timestamp"],
-    );
+    text = editFrontmatter(rewritten, { generated: { ...kept, ...timed } }, [
+      "timestamp",
+    ]);
   }
-  const final = withModified(text, timed);
+  // A change of the content is recorded, and written to content_sha256
+  // with it; a change of other keys leaves it as it was (ADR-086).
+  const final = changed
+    ? withBaseline(withModified(text, timed), path)
+    : withModified(text, timed);
+  if (final === null) return { error: `${path}: ${UNSAFE_BASELINE}` };
   const unsafe = unsafeResult(before, final, set, unset, changed);
   if (unsafe !== null) return { error: `${path}: ${unsafe}` };
   return {

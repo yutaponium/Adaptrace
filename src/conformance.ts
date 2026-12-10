@@ -1,0 +1,385 @@
+// Whether documents follow the rules of the data format (ADR-082): the
+// form of their records and review requests, not their state. A document
+// changed by hand after its record, or with a review request left, still
+// follows them; the commands deal with that. A document with no record yet
+// (new, written by hand) follows them too: stamp records it.
+import { type Bundle, type Concept, withFiles } from "./bundle";
+import { CONFIG_FILE, FORMAT, readConfig } from "./config";
+import {
+  backfillable,
+  hasRequests,
+  latestRecords,
+  legacyBaseline,
+  newestEntries,
+  wellFormedRecord,
+} from "./drift";
+import { BASELINE_KEY, baselineHash, recordHash, safeBaseline } from "./hash";
+import { reviewRequests } from "./history";
+import { withErrors } from "./stamp";
+
+// The reason of a document with validate's errors: fixed by hand first,
+// whatever a step of migrate says about it.
+export const VALIDATE_ERRORS = "validate reports errors in it";
+
+export interface FormIssue {
+  path: string;
+  // What does not follow the rules, for a person.
+  reason: string;
+  // What brings it to the rules (ADR-084): every advice is told from it,
+  // and a test runs each to see the entry check then passes.
+  remedy: Remedy;
+}
+
+// How a document is brought to the rules. Only migrate writes over a
+// document that does not follow them; stamp records one that does.
+export type Remedy =
+  // A latest record without a hash, in a migrated bundle: migrate adds it
+  // on the word of --by for a content checked to be as recorded, or the
+  // person reviews it (ADR-085).
+  // whole: any issue before the bundle is migrated: migrate on the whole
+  // bundle takes dates and hashes from git first.
+  | { kind: "migrate"; whole?: boolean }
+  // Every other record or request the rules do not read (no hash, no by,
+  // no readable at, a sha256 that is not valid, the legacy timestamp, a
+  // review_requested that is not a list): the person reviews the whole
+  // document, and migrate --reviewed makes its records anew.
+  | { kind: "reviewed" }
+  // What no command can fix: validate's errors, a frontmatter that cannot
+  // be read or edited safely, the records given for a new document.
+  | { kind: "hand"; fix: string }
+  // A record a later version wrote: that version reads it.
+  | { kind: "update" };
+
+// The form issue of one document, or null, apart from validate's errors,
+// as in a migrated bundle. The sha256 of a record or review request (what
+// versions before ADR-086 wrote) is not read: content_sha256 holds the
+// hash.
+function recordIssue(concept: Concept): FormIssue | null {
+  const fm = concept.frontmatter;
+  const path = concept.path;
+  const base = baselineHash(fm);
+  // A later version's hash first: nothing here may record over it,
+  // whatever else the document has.
+  if (base.kind === "unknown-method") {
+    return {
+      path,
+      reason: "it has a hash of a method a later version wrote",
+      remedy: { kind: "update" },
+    };
+  }
+  // Every record entry, latest or not, in the form the commands read: one
+  // without by, or with an at that has no time or UTC offset, is not
+  // read as a record at all.
+  const v = fm.verified;
+  for (const [key, entries] of [
+    ["generated", fm.generated === undefined ? [] : [fm.generated]],
+    ["verified", Array.isArray(v) ? v : v === undefined ? [] : [v]],
+  ] as const) {
+    if (entries.some((e) => !wellFormedRecord(e))) {
+      return {
+        path,
+        reason: `its ${key} has no by, or no at with a time and a UTC offset`,
+        remedy: { kind: "reviewed" },
+      };
+    }
+  }
+  const requests = fm.review_requested;
+  const requested = requests !== undefined && requests !== null;
+  if (requested) {
+    if (!Array.isArray(requests)) {
+      return {
+        path,
+        reason: "review_requested is not a list",
+        remedy: { kind: "reviewed" },
+      };
+    }
+    for (const entry of requests) {
+      if (
+        reviewRequests({ frontmatter: { review_requested: [entry] } })
+          .length !== 1
+      ) {
+        return {
+          path,
+          reason:
+            "it has a review request that cannot be read (no by, or an at without a UTC offset, for example)",
+          remedy: { kind: "reviewed" },
+        };
+      }
+    }
+  }
+  const latest = latestRecords(fm);
+  if (latest.some((e) => typeof e === "string")) {
+    return {
+      path,
+      reason: "its latest record is the legacy timestamp, without by or a hash",
+      remedy: { kind: "reviewed" },
+    };
+  }
+  if (base.kind === "invalid") {
+    return {
+      path,
+      reason: `its ${BASELINE_KEY} is not valid`,
+      remedy: { kind: "reviewed" },
+    };
+  }
+  // A record or a request, but no hash of the content Adaptrace last wrote
+  // or recorded: nothing tells a change made without a record. With a
+  // request left, a rewrite nobody reviewed may be in the content: the
+  // review records it anew; otherwise the person's word that the content
+  // is as recorded adds it, as migrate's hash step does (backfillable).
+  // The sha256 an earlier version wrote in the newest entries, when there
+  // is no content_sha256 yet: one of a method this version does not know
+  // is a later version's; one that cannot be read, a person reviews.
+  if (base.kind === "none") {
+    const legacy = newestEntries(fm).map(recordHash);
+    if (legacy.some((r) => r.kind === "unknown-method")) {
+      return {
+        path,
+        reason:
+          "the sha256 in its newest record is of a method this version does not know",
+        remedy: { kind: "update" },
+      };
+    }
+    if (legacy.some((r) => r.kind === "invalid")) {
+      return {
+        path,
+        reason: "the sha256 in its newest record is not valid",
+        remedy: { kind: "reviewed" },
+      };
+    }
+    // One that matches the content now: migrate on the whole bundle adds
+    // content_sha256 from it, with no one's word or review (ADR-086), as
+    // planBaselines decides it, where it can be written safely.
+    const text = [...concept.frontmatterLines, ""].join("\n") + concept.body;
+    if (legacyBaseline(concept) && safeBaseline(text, path) === null) {
+      return {
+        path,
+        reason: `${BASELINE_KEY} cannot be written safely (a comment, a quoted key or another form the edit would change)`,
+        remedy: {
+          kind: "hand",
+          fix: "fix that form of the frontmatter by hand (never write a hash), then run adaptrace migrate on the whole bundle",
+        },
+      };
+    }
+    if (legacyBaseline(concept)) {
+      return {
+        path,
+        reason: `it has no ${BASELINE_KEY}, which the sha256 in its newest record gives`,
+        remedy: { kind: "migrate", whole: true },
+      };
+    }
+  }
+  if (base.kind === "none" && (latest.length > 0 || hasRequests(fm))) {
+    return {
+      path,
+      reason: `it has no ${BASELINE_KEY} (the hash of the content Adaptrace last wrote or recorded)`,
+      remedy: backfillable(concept)
+        ? { kind: "migrate" }
+        : { kind: "reviewed" },
+    };
+  }
+  return null;
+}
+
+// The documents among `paths` (all when omitted) that do not follow the
+// rules: their records and requests, then validate's errors. A dependency
+// whose document is gone is not one: link removes it, as the record
+// commands leave it (withErrors).
+export function formIssues(
+  bundle: Bundle,
+  paths?: readonly string[],
+  // migrated: the issues as they are once the bundle is migrated, for
+  // migrate's own plan, which declares the format as it writes.
+  options: { errors?: boolean; migrated?: boolean } = {},
+): FormIssue[] {
+  const wanted = paths === undefined ? null : new Set(paths);
+  const errors = new Set(
+    options.errors === false
+      ? []
+      : withErrors(
+          bundle,
+          paths === undefined ? [...bundle.concepts.keys()] : [...paths],
+        ),
+  );
+  const issues: FormIssue[] = [];
+  const notMigrated = options.migrated !== true && unmigrated(bundle.root);
+  // A file whose frontmatter cannot be read is no concept: validate
+  // reports it, and it is fixed by hand first.
+  for (const e of bundle.invalid) {
+    if (wanted !== null && !wanted.has(e.path)) continue;
+    issues.push({
+      path: e.path,
+      reason: VALIDATE_ERRORS,
+      remedy: { kind: "hand", fix: "fix them first" },
+    });
+  }
+  for (const concept of bundle.concepts.values()) {
+    if (wanted !== null && !wanted.has(concept.path)) continue;
+    // validate's errors first: they are fixed by hand before anything
+    // else, and a record issue would hide them.
+    if (errors.has(concept.path)) {
+      issues.push({
+        path: concept.path,
+        reason: VALIDATE_ERRORS,
+        remedy: { kind: "hand", fix: "fix them first" },
+      });
+      continue;
+    }
+    const issue = recordIssue(concept);
+    if (issue !== null)
+      issues.push(notMigrated ? beforeMigration(issue) : issue);
+  }
+  return issues;
+}
+
+// The issue of the document at `path`, or undefined, from one check of
+// the whole bundle: for a command that asks about many documents (sync,
+// assess), each of which would otherwise validate the bundle again.
+const issueMaps = new WeakMap<Bundle, Map<string, FormIssue>>();
+export function formIssueOf(
+  bundle: Bundle,
+  path: string,
+): FormIssue | undefined {
+  let map = issueMaps.get(bundle);
+  if (map === undefined) {
+    map = new Map(
+      formIssues(bundle, undefined, { errors: false }).map((i) => [i.path, i]),
+    );
+    issueMaps.set(bundle, map);
+  }
+  return map.get(path);
+}
+
+// The check every command that writes runs first (ADR-082): the bundle
+// declares a data format this version reads, and the documents it writes
+// follow its rules. `proposed` holds the text of documents not written yet
+// (new ones), whose records are checked as they would be. Only adaptrace migrate goes
+// without it. null when the command may go on, or why it may not.
+export function entryCheck(
+  bundle: Bundle,
+  paths: readonly string[],
+  proposed: readonly { path: string; text: string }[] = [],
+): string | null {
+  return configIssue(bundle) ?? recordsCheck(bundle, paths, proposed);
+}
+
+// The entry check without the bundle's adaptrace.yml: for a preview, which
+// writes nothing (new without --write), as extract and meeting show
+// theirs.
+export function recordsCheck(
+  bundle: Bundle,
+  paths: readonly string[],
+  proposed: readonly { path: string; text: string }[] = [],
+): string | null {
+  // The records only: validate's errors are each command's to judge, as
+  // before ADR-082 (a command that fixes one, or that adds one).
+  const issues = formIssues(bundle, paths, { errors: false });
+  // A new document's records only: validate's errors in it are the
+  // command's to show, with its diff, as a change that would add errors.
+  if (proposed.length > 0) {
+    const checked = withFiles(bundle, [...proposed]);
+    for (const p of proposed) {
+      const concept = checked.concepts.get(p.path);
+      // A frontmatter that cannot be read has no records to check: it is
+      // refused as one.
+      if (concept === undefined) {
+        issues.push({
+          path: p.path,
+          reason: "its frontmatter cannot be read",
+          remedy: { kind: "hand", fix: "fix its frontmatter" },
+        });
+        continue;
+      }
+      const issue = recordIssue(concept);
+      // Not in the bundle yet: migrate cannot act on it, and the records
+      // given with it are what to change.
+      if (issue !== null) {
+        issues.push({
+          ...issue,
+          remedy: {
+            kind: "hand",
+            fix: "change the records given for it (a new document needs none: adaptrace stamp records it once written)",
+          },
+        });
+      }
+    }
+  }
+  if (issues.length === 0) return null;
+  return issues.map((i) => `${i.path}: ${i.reason}: ${adviceOf(i)}`).join("; ");
+}
+
+// Whether the bundle at `root` is not migrated yet: no adaptrace.yml, or
+// an older format. migrate on the whole bundle dates it from git then.
+export function unmigrated(root: string): boolean {
+  const config = readConfig(root);
+  return (
+    config.state === "missing" ||
+    (config.state === "ok" && config.format < FORMAT)
+  );
+}
+
+// Why no document of the bundle may be written, from its adaptrace.yml,
+// with what to do; or null. For the entry check, and for what tells a
+// command to run (assess, validate), so none points to one that refuses.
+export function configIssue(bundle: Bundle): string | null {
+  const config = readConfig(bundle.root);
+  if (config.state === "missing") {
+    return `the bundle has no ${CONFIG_FILE}, so its documents may follow the rules of an older version: run adaptrace migrate (outside git, with --no-git)`;
+  }
+  if (config.state === "invalid") return `${config.message}; fix it by hand`;
+  if (config.state === "newer") {
+    return `${CONFIG_FILE} has format ${config.format}, newer than ${FORMAT} of this version: update Adaptrace`;
+  }
+  if (config.format < FORMAT) {
+    return `${CONFIG_FILE} has format ${config.format}, older than ${FORMAT} of this version: run adaptrace migrate (outside git, with --no-git)`;
+  }
+  return null;
+}
+
+// How a document that does not follow the rules of the data format is
+// brought to them (ADR-082): what the entry check and validate advise.
+// Literals only: drift.ts and stamp.ts import this module in a cycle.
+export const reviewedAdvice =
+  "review it, then run adaptrace migrate <document> --reviewed --by <you> (--meaning-changed when the meaning changed)";
+
+export const wholeMigrateAdvice =
+  "run adaptrace migrate on the whole bundle first, which takes dates and hashes from git (outside git, with --no-git), then follow what it lists";
+
+export const migrateAdvice =
+  "if you checked that its content is as its record records, add the hash with adaptrace migrate <document> --by <you>; otherwise review it, then run adaptrace migrate <document> --reviewed --by <you> (--meaning-changed when the meaning changed)";
+
+// The advice for an issue, from its remedy alone.
+export function adviceOf(issue: { remedy: Remedy }): string {
+  const { remedy } = issue;
+  switch (remedy.kind) {
+    case "migrate":
+      return remedy.whole === true ? wholeMigrateAdvice : migrateAdvice;
+    case "reviewed":
+      return reviewedAdvice;
+    case "hand":
+      return remedy.fix;
+    case "update":
+      return "update Adaptrace to the version that wrote it";
+  }
+}
+
+// The advice for `concept`, or null when it follows the rules (apart from
+// validate's errors): for validate's messages.
+export function formAdviceOf(
+  concept: Concept,
+  notMigrated = false,
+): string | null {
+  const issue = recordIssue(concept);
+  if (issue === null) return null;
+  return adviceOf(notMigrated ? beforeMigration(issue) : issue);
+}
+
+// An issue in a bundle not migrated yet (ADR-085): migrate on the whole
+// bundle comes first, whatever the issue, as it takes dates and hashes
+// from git that a record made now would lose. A later version's hash is
+// still read by that version.
+function beforeMigration(issue: FormIssue): FormIssue {
+  return issue.remedy.kind === "update"
+    ? issue
+    : { ...issue, remedy: { kind: "migrate", whole: true } };
+}

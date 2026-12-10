@@ -1,8 +1,20 @@
 # 変更履歴
 
-## 2026-12-09
+## 2026-12-10
 
 * **Update**: v3.0.0をリリースした（[ADR-075](/decisions/adr-075-release-v2.md)）。`package.json`、`.claude-plugin/plugin.json` の `version` と、`.claude-plugin/marketplace.json` の `ref` をそろえた（ADR-037）。npmには公開しない
+* **Create**: [ADR-087](/decisions/adr-087-sync-import-drift.md) を作成した。記録のない変更があるタスクには、`sync` が内容を変える取り込みをしない。`--resolve backlog` を付けても同じである（メンテナーの判断）。取り込むと、手の変更が `content_sha256` に入り、記録済みとして扱われるためである
+* **Create**: [ADR-086](/decisions/adr-086-content-baseline.md) を作成した。記録のない変更は、文書のキー `content_sha256` だけで判定する。値はAdaptraceが最後に書いた、または記録した時点の内容のハッシュで、記録と依頼の項目には `sha256` を書かない（メンテナーの判断）。項目の `sha256` から最も新しいものを日時で推測する判定が、8か所で食い違い、レビューで重い指摘が続いたためである
+* **Update**: [ADR-086](/decisions/adr-086-content-baseline.md) に従い、このバンドルを `adaptrace migrate` で移行し、すべての文書に `content_sha256` を追加した
+
+## 2026-12-09
+
+* **Create**: [ADR-085](/decisions/adr-085-git-first-migration.md) を作成した。gitは移行前のバンドルに対する初回の `migrate` だけで使い、移行した後はどのコマンドもgitを見ない。gitの外では `--no-git` で移行する（メンテナーの判断）。gitの中か外か、移行の前か後かの組み合わせで、案内の行き止まりがレビューで続いたためである
+* **Update**: [ADR-084](/decisions/adr-084-remedies.md) に追記した。`migrate <文書> --reviewed` を、人の見直しを根拠に記録を作り直すコマンドにし、記録と依頼の問題の対処をほぼすべて `--reviewed` にする（メンテナーの判断）。案内が指す `--reviewed` が、`review` と共有する判定で断られる行き止まりが、レビューで続いたためである
+* **Create**: [ADR-084](/decisions/adr-084-remedies.md) を作成した。規則に合わない文書の対処を、理由ごとに4つの種類（`migrate`、`--reviewed`、手での修正、Adaptraceの更新）で1か所に決め、すべての案内をそこから作る。修正するコマンドは `migrate` だけとする（メンテナーの判断）。案内が手で書かれて散らばり、案内どおりに実行すると別のコマンドに断られる誤りが、レビューで続いたためである
+* **Create**: [ADR-083](/decisions/adr-083-bundle-root.md) を作成した。`adaptrace.yml` があるディレクトリを、Adaptraceのバンドルのルートとする。ルートの印は `adaptrace.yml` と、`okf_version` を書いた `index.md` だけにし、`log.md` は使わない（メンテナーの判断）。OKFにはルートに必ず置くファイルがなく、`adaptrace migrate` の入れ子の検出が推測になり、レビューで収束しなかったためである
+* **Update**: [ADR-082](/decisions/adr-082-entry-check.md) に従い、`adaptrace migrate` と設定のファイル `adaptrace.yml` を追加した。このバンドルにも `adaptrace.yml` を置いた
+* **Create**: [ADR-082](/decisions/adr-082-entry-check.md) を作成した。書き込むコマンドは、入口で文書の形式を1回だけ検査し、規則に合わない文書を来歴に関係なく同じ案内で断る。規則は、バンドルの `adaptrace.yml` に書くデータ形式の版で選ぶ（メンテナーの判断）。規則に合わない文書の扱いが、コマンドごとに違っていたためである。v3.0.0のリリースを遅らせて、一度に導入する
 * **Create**: [ADR-081](/decisions/adr-081-supersede-record-time.md) を作成した。[ADR-080](/decisions/adr-080-record-time.md) で対象外とした `supersede` も、新しい文書と付け替える文書の `modified` より前の日時を書かない（メンテナーの判断）。v3.0.0に含めるためである。記録と同じ日時を許すなど、`supersede` の独自の決まりは残す
 * **Create**: [ADR-080](/decisions/adr-080-record-time.md) を作成した。記録を書く機能は、`stamp` と同じ決まりで記録する日時を選ぶ（メンテナー承認）。`assess` の更新案と `sync` が、`modified` と未来の日時を見ずに書いていたためである
 

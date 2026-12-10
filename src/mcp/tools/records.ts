@@ -80,7 +80,6 @@ function withProposedFiles<T extends object>(
 // and options. A client of these tools gets the tools and parameters of
 // the same names instead.
 const HINTS: [RegExp, string][] = [
-  [/adaptrace stamp --backfill/g, "the CLI's adaptrace stamp --backfill"],
   [/(?<!CLI's )adaptrace stamp/g, "propose_stamp"],
   [/adaptrace settle/g, "propose_settle"],
   [/adaptrace link/g, "propose_link"],
@@ -97,8 +96,20 @@ const HINTS: [RegExp, string][] = [
   [/(?<![\w-])--(add|remove|because|ack|set|unset)\b/g, "$1"],
 ];
 
+// The advice to run migrate names a CLI command with no tool (ADR-082,
+// ADR-084): from "adaptrace migrate" to the end of its clause, it stays
+// as the CLI's, its options too. The rest names the tools.
 export function failed(message: string) {
-  return fail(HINTS.reduce((m, [from, to]) => m.replace(from, to), message));
+  return fail(
+    message
+      .split(/(adaptrace migrate[^;]*)/)
+      .map((part, n) =>
+        n % 2 === 1
+          ? `the CLI's ${part}`
+          : HINTS.reduce((m, [from, to]) => m.replace(from, to), part),
+      )
+      .join(""),
+  );
 }
 
 // Written as given, as the CLI's --by; only an empty one is refused.
@@ -257,7 +268,7 @@ export function registerProposeStamp(
     {
       title: "Propose recording a change or a review",
       description:
-        "Record that the content of documents was changed (generated) or reviewed with no change of meaning (verified: true), with the hash of the content, as adaptrace stamp does. Use it after editing a document by hand. It does not remove review requests: record the review with propose_review, which settles them (for a request without a hash, which it refuses, propose_settle). Nothing is written; do not apply the result when errors is true (the CLI would not write it).",
+        "Record that the content of documents was changed (generated) or reviewed with no change of meaning (verified: true), and content_sha256 with the hash of the content, as adaptrace stamp does. Use it after editing a document by hand. It does not remove review requests: record the review with propose_review, which settles them. Nothing is written; do not apply the result when errors is true (the CLI would not write it).",
       inputSchema: {
         paths: z.array(z.string()).min(1),
         verified: z.boolean().optional(),
@@ -296,7 +307,6 @@ export function registerProposeStamp(
         withProposedFiles(
           stampToJson({
             plan,
-            backfill: false,
             diffs: c.diffs,
             newIssues: c.newIssues,
             errors: c.errors,
@@ -372,7 +382,7 @@ export function registerProposeReview(
     {
       title: "Propose recording a review",
       description:
-        "Record the review of a document, as adaptrace review does (ADR-077). Say only what the person judged: whether the review changed the meaning (meaningChanged), which requests it settles (because), and whether the files in resource and sources were reviewed too (files); body applies a fix made in the review. How it is recorded follows from the document: verified, or generated when the meaning changed; its review requests are settled in the same write. A draft is recorded too; a body edited by hand before is recorded as a wording fix unless meaningChanged. Refused, with meaningChanged too: a title, dependency or sources changed without a record, and a document whose newest record or request has no hash; record it with propose_stamp first (adaptrace stamp --backfill adds a hash to a latest record without one). Nothing is written; do not apply the result when errors is true (the CLI would not write it).",
+        "Record the review of a document, as adaptrace review does (ADR-077). Say only what the person judged: whether the review changed the meaning (meaningChanged), which requests it settles (because), and whether the files in resource and sources were reviewed too (files); body applies a fix made in the review. How it is recorded follows from the document: verified, or generated when the meaning changed; its review requests are settled in the same write. A draft is recorded too; a body edited by hand before is recorded as a wording fix unless meaningChanged. Refused, with meaningChanged too: a title, dependency or sources changed without a record, and a document that does not follow the rules of the bundle's data format (bring it to them with the CLI's adaptrace migrate). Nothing is written; do not apply the result when errors is true (the CLI would not write it).",
       inputSchema: {
         path: z.string(),
         body: z

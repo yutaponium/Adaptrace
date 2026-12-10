@@ -3,13 +3,14 @@ type: Decision
 title: 内容のハッシュを記録し、更新漏れの検出をgitに頼らないようにする
 state: accepted
 created: { by: claude-code/claude-opus-5-5, at: 2026-11-30T21:52:23+09:00 }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-03T14:48:42Z }
+modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T21:52:23+09:00, sha256: { frontmatter: "v1:8f601895dd65c362fd8b584c48ce0dfbaa6c11631fb8042c70b80e962d68d02b", body: "v1:cec64f01dd9dd05879a19ff2e91254b85b8b9406b605fa7a5c4c0702a5a92100" } }
 depends_on:
   - /decisions/adr-020-verified-review.md
   - /decisions/adr-022-resource-freshness.md
   - /decisions/adr-029-no-git-dates.md
   - /decisions/adr-063-semantics.md
+content_sha256: { frontmatter: "v1:8f601895dd65c362fd8b584c48ce0dfbaa6c11631fb8042c70b80e962d68d02b", body: "v1:cec64f01dd9dd05879a19ff2e91254b85b8b9406b605fa7a5c4c0702a5a92100" }
 ---
 
 # 内容のハッシュを記録し、更新漏れの検出をgitに頼らないようにする

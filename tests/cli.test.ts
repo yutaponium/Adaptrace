@@ -316,6 +316,7 @@ test("sync --resolve: per task, and usage errors", async () => {
   };
   try {
     await put("b/index.md", "# B\n");
+    await put("b/adaptrace.yml", "format: 1\n");
     await put("b/tasks/a.md", "---\ntype: Task\ntitle: A\n---\n");
     await put("b/requirements/r.md", "---\ntype: Requirement\ntitle: R\n---\n");
     await put(
@@ -404,20 +405,20 @@ test("each command checks the options it does not read", async () => {
   // commands that read it, in the order of --help (v3.0.0).
   expect(await run(["health", VALID, "--ack", "x.md"])).toBe(2);
   expect(String(error.mock.calls.at(-1)?.[0])).toContain(
-    "--ack is only for stamp, set, link, settle and review",
+    "--ack is only for migrate, stamp, set, link, settle and review",
   );
   expect(await run(["settle", VALID, "--meaning-changed"])).toBe(2);
   expect(String(error.mock.calls.at(-1)?.[0])).toContain(
-    "--meaning-changed is only for review",
+    "--meaning-changed is only for migrate and review",
   );
   // Any other option too, such as --write, which health does not read.
   expect(await run(["health", VALID, "--write"])).toBe(2);
   expect(String(error.mock.calls.at(-1)?.[0])).toContain(
-    "--write is only for migrate-dates, extract, sync, meeting, new, supersede, stamp, set, link, settle and review",
+    "--write is only for migrate, extract, sync, meeting, new, supersede, stamp, set, link, settle and review",
   );
   expect(await run(["init", "--format", "json"])).toBe(2);
   expect(String(error.mock.calls.at(-1)?.[0])).toContain(
-    "--format is only for validate, migrate-dates, graph,",
+    "--format is only for validate, migrate, graph,",
   );
   expect(log).not.toHaveBeenCalled();
   // An unknown command is reported before its options.

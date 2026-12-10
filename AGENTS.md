@@ -46,7 +46,7 @@ bun run format       # 整形を適用する
 bun run typecheck    # 型チェック
 bun test             # テスト
 bun src/cli.ts validate .adaptrace   # このリポジトリ自身のバンドルを検証する（CI でも実行）
-bun src/cli.ts migrate-dates <バンドル> # gitの日時に頼っていたバンドルにgeneratedを書く（一度だけ）
+bun src/cli.ts migrate <バンドル>    # バンドルをこのバージョンのデータ形式にそろえる（ADR-082。`<文書>... --by` で人の確認からハッシュを追加、`--reviewed` で人の見直しを記録）
 bun src/cli.ts impact <文書> / stale # 影響分析と陳腐化の検出
 bun src/cli.ts health               # 依存関係を整理する提案（廃止した文書への依存、冗長な依存、孤立した文書）
 bun src/cli.ts progress <変更要求>  # 変更要求ごとの見直しの状況
@@ -58,7 +58,7 @@ bun src/cli.ts supersede <古い文書> <新しい文書> # 判断の置き換�
 bun src/cli.ts link <文書> --add <キー>=<依存先> --by <actor> # 依存関係の変更と記録（--remove、--reviewed）
 bun src/cli.ts settle <文書> --by <actor>    # 見直しの依頼を済ませ、記録する（--because、--changed）
 bun src/cli.ts review <文書> --by <actor>    # 見直しを記録する。記録の方法は文書の状態から決める（--meaning-changed、--because、--files）
-bun src/cli.ts stamp <文書> --by <actor> # 手で修正した文書の記録（generated、--verified で verified）。--backfill でハッシュを追加
+bun src/cli.ts stamp <文書> --by <actor> # 手で修正した文書の記録（generated、--verified で verified）
 bun src/cli.ts set <文書> --set <キー>=<値> --by <actor> # フロントマターの変更（--unset で削除。依存関係のキーは link）
 bun src/cli.ts list --type <型>      # 文書の一覧を表にする（text / markdown / csv / json）
 bun src/cli.ts conflicts            # 影響範囲が重なる未決の変更要求
@@ -113,7 +113,7 @@ tests/           テスト。fixtures/ に検証用の OKF バンドル、skills
 
 ### 既存の記述との関係
 
-- 意思決定の記録（`.adaptrace/decisions/` のADR）、`.adaptrace/log.md`、`CHANGELOG.md` は記録なので、後から書き換えない。ただし、`CHANGELOG.md` のまだリリースしていない節（Unreleased）は、リリースまで書き換えてよい（ADR-036）。古い用語は下の用語集で読み替える。ただし、ADRのフロントマターに見直しの記録（`verified`）を追加するのは、書き換えに当たらない（ADR-029）。根拠（`sources`、`derived_from`、`depends_on`）のないADRに、根拠を追加するのも同じである（ADR-061）。日時のキー（`created`、`modified`）の追加も同じである（ADR-068）
+- 意思決定の記録（`.adaptrace/decisions/` のADR）、`.adaptrace/log.md`、`CHANGELOG.md` は記録なので、後から書き換えない。ただし、`CHANGELOG.md` のまだリリースしていない節（Unreleased）は、リリースまで書き換えてよい（ADR-036）。古い用語は下の用語集で読み替える。ただし、ADRのフロントマターに見直しの記録（`verified`）を追加するのは、書き換えに当たらない（ADR-029）。根拠（`sources`、`derived_from`、`depends_on`）のないADRに、根拠を追加するのも同じである（ADR-061）。日時のキー（`created`、`modified`）の追加も同じである（ADR-068）。`content_sha256` の追加と、それに伴う `modified` の更新も同じである（ADR-086）
 - `CODE_OF_CONDUCT.md` はContributor Covenantの翻訳に従う。この決まりで書き換えない
 - CLIの出力、エラーメッセージ、MCPのツール名は英語のまま。ドキュメントで引用するときは、コードの文言をそのまま引用する
 - 文言を修正するときも、ADRの番号、コマンド、識別子、見出しへのリンクは変えない

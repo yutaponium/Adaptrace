@@ -1,14 +1,16 @@
-// stamp --backfill (ADR-064, ADR-079): the hash added to a latest record
-// without one, where git shows the content was not changed after it, or
-// on the word of --by for a document git cannot follow. The only part of
-// Adaptrace that reads git history to tell a change: validate does not.
+// The hash step of migrate (ADR-064, ADR-082, ADR-085): in the first
+// migration of a bundle in git, the hash added to a latest record without
+// one where git shows the content was not changed after it; after that,
+// on the word of --by alone. The only part of Adaptrace that reads git
+// history to tell a change: validate does not.
 
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, posix, resolve } from "node:path";
 import { type Bundle, type Concept, SKIPPED_DIRS } from "./bundle";
-import { latestRecords, unhashedRequest } from "./drift";
-import { comments, DELIMITER, parseDocument, safeEdit } from "./frontmatter";
-import { recordHash, textHashedStamp } from "./hash";
+import { formIssues, type Remedy, reviewedAdvice } from "./conformance";
+import { backfillable, latestRecords } from "./drift";
+import { DELIMITER, parseDocument } from "./frontmatter";
+import { BASELINE_KEY, safeBaseline } from "./hash";
 import { git, verifiedRange } from "./history";
 import { DATETIME, DEPENDENCY_KEY_NAMES, RESERVED_FILENAMES } from "./schema";
 import type { StampChange, StampPlan } from "./stamp";
@@ -20,6 +22,14 @@ import {
   timeOf,
   withModified,
 } from "./stamps";
+
+// A document the hash step left, with why, and what brings it to the rules
+// (ADR-084): migrate tells it in place of the entry check's remedy.
+export interface Skipped {
+  path: string;
+  reason: string;
+  remedy?: Remedy;
+}
 
 // What a version records: each date on its own, so moving any one forward
 // counts, even below another (a generated.at newer than before but older
@@ -121,10 +131,12 @@ function uncommittedMoves(bundle: Bundle, prefix: string): Map<string, string> {
     "--no-renames",
     "--name-only",
     "--diff-filter=D",
+    // Paths as they are, never quoted, each ended by a NUL.
+    "-z",
     "HEAD",
     "--",
   ]);
-  for (const path of (deleted ?? "").split("\n")) {
+  for (const path of (deleted ?? "").split("\0")) {
     if (!path.startsWith(prefix) || !path.endsWith(".md")) continue;
     // index.md and log.md are no documents of the bundle.
     if (
@@ -180,7 +192,7 @@ export interface GitCheck {
   refused: string | null;
 }
 
-// For stamp --backfill only (ADR-064): walking back from the working tree
+// For migrate's hash step only (ADR-064): walking back from the working tree
 // through the commits that touched each document, newest first, until a
 // change that recorded a newer date. Nothing outside git and before the
 // first commit. In a shallow clone, where a commit's parent may be missing,
@@ -249,7 +261,10 @@ export function gitCheck(bundle: Bundle, only: readonly Concept[]): GitCheck {
         "--follow",
         "--first-parent",
         "--name-status",
-        "--format=%x00%H %P",
+        // Paths as they are, never quoted: each field ends with a NUL,
+        // and each commit starts with \x01.
+        "-z",
+        "--format=%x01%H %P",
         "--",
         // From the bundle's root, where git runs: pathspecs are literal.
         posix.relative(prefix.replace(/\/$/, ""), headPath),
@@ -261,13 +276,21 @@ export function gitCheck(bundle: Bundle, only: readonly Concept[]): GitCheck {
       // Whether the walk reached an answer: a record, a change, or the
       // commit that added the document. Not when it ran out of commits.
       let reached = false;
-      for (const entry of log.split("\0").filter((e) => e.trim() !== "")) {
+      for (const entry of log.split("\x01").filter((e) => e.trim() !== "")) {
         reached = true;
-        const [header, ...rest] = entry.split("\n");
+        // The header, then the status and its paths: one path, or the old
+        // and the new for a rename.
+        const [header, ...fields] = entry.split("\0");
         const [commit, parent] = (header ?? "").trim().split(/\s+/);
         // No parent: the first commit, which added the file with its record.
         if (!commit || !parent) break;
-        const status = rest.find((l) => /^[A-Z]/.test(l))?.split("\t") ?? [];
+        // Only the status follows the newline after the header: a path is
+        // taken as it is.
+        const [first, ...paths] = fields;
+        const code = first?.replace(/^\n/, "");
+        const status = /^[A-Z]/.test(code ?? "")
+          ? [code, ...paths.filter((p) => p !== "")]
+          : [];
         // Paths from the repository's root: the old one for a rename.
         const newPath = status.at(-1);
         const oldPath = status[0]?.startsWith("R") ? status[1] : newPath;
@@ -304,85 +327,9 @@ export function gitCheck(bundle: Bundle, only: readonly Concept[]): GitCheck {
   return result;
 }
 
-// The times of the latest records of `fm`.
-function recordTimes(fm: Record<string, unknown>): string[] {
-  return latestRecords(fm).flatMap((e) => {
-    const at =
-      e !== null && typeof e === "object"
-        ? (e as Record<string, unknown>).at
-        : undefined;
-    return typeof at === "string" ? [at] : [];
-  });
-}
-
-// Whether a commit of the history (any branch) under `root` added or
-// removed text matching `pattern`, or null when git cannot search.
-function historyHas(root: string, pattern: string[]): boolean | null {
-  // The repository's root, as a path from `root`: git() reads pathspecs
-  // literally, so ":/" is no magic there.
-  const cdup = git(root, ["rev-parse", "--show-cdup"]);
-  if (cdup === null) return null;
-  const top = cdup.trim() === "" ? "." : cdup.trim();
-  const found = git(root, [
-    "log",
-    "--all",
-    // The root commit too, whatever log.showRoot says, and merges.
-    "--root",
-    "-m",
-    // Commits only the reflog holds (a reset), and the raw text, not
-    // what a textconv driver shows.
-    "--reflog",
-    "--no-textconv",
-    "--format=%H",
-    "-n",
-    "1",
-    ...pattern,
-    "--",
-    top,
-  ]);
-  return found === null ? null : found.trim() !== "";
-}
-
-// One search for all the times: in the usual adoption none is found, and
-// then each needs no search of its own.
-function seedSeen(
-  root: string,
-  times: string[],
-  cache: Map<string, boolean | null>,
-): void {
-  const fresh = [...new Set(times)].filter((t) => !cache.has(t));
-  if (fresh.length === 0) return;
-  const alternation = fresh
-    .map((t) => t.replace(/[.+*?()|^$\\[\]{}]/g, "\\$&"))
-    .join("|");
-  if (historyHas(root, ["--pickaxe-regex", `-S(${alternation})`]) === false) {
-    for (const t of fresh) cache.set(t, false);
-  }
-}
-
-// The time of a latest record of `fm` that a commit of the history added
-// or removed, false for none, or null when git cannot search. A record
-// written by an adoption is new to it.
-function recordSeen(
-  root: string,
-  fm: Record<string, unknown>,
-  cache: Map<string, boolean | null>,
-): string | false | null {
-  for (const at of recordTimes(fm)) {
-    let seen = cache.get(at);
-    if (seen === undefined) {
-      seen = historyHas(root, [`-S${at}`]);
-      cache.set(at, seen);
-    }
-    if (seen === null) return null;
-    if (seen) return at;
-  }
-  return false;
-}
-
 // Whether a .git (a directory, or a file for a worktree) is at `dir` or
 // above it.
-function insideRepository(dir: string): boolean {
+export function insideRepository(dir: string): boolean {
   let current = resolve(dir);
   for (;;) {
     if (existsSync(join(current, ".git"))) return true;
@@ -392,223 +339,132 @@ function insideRepository(dir: string): boolean {
   }
 }
 
-// The hash added to the latest record of each document that has none yet
-// (ADR-064), when git shows its content was not changed after that record:
-// a hash of a content changed without a record would hide that change.
-// modified moves too (ADR-063). Refused outside git, before the first
-// commit, and where git cannot read the history (a shallow clone).
-// `named`: the documents the person named (stamp --backfill <document>...).
-// Git checks them where it can; where it cannot (not committed, outside git,
-// no record in the commits read), the word of --by that the content is as
-// recorded is taken, as an adopted document written by hand needs (it keeps
-// the times of its source). The trust is that of stamp: git only keeps out
-// the changes it shows. A shallow clone, where git checks nothing, and a
-// repository git cannot read are refused.
+// The document `concept` with content_sha256, the hash of the content now
+// (ADR-086), and modified (not moved back by an --at in the past), or why
+// it cannot be written: the edit must read back as intended and keep its
+// comments.
+export function hashLatest(
+  concept: Concept,
+  before: string,
+  stamp: Stamp,
+): StampChange | Skipped {
+  const parsed = parseDocument(before);
+  if (!parsed.ok || parsed.frontmatter === null) {
+    return {
+      path: concept.path,
+      reason: "cannot be read",
+      remedy: { kind: "hand", fix: "fix its frontmatter by hand" },
+    };
+  }
+  const fm = parsed.frontmatter;
+  const key: "generated" | "verified" = latestRecords(fm).includes(fm.generated)
+    ? "generated"
+    : "verified";
+  const edited = safeBaseline(before, concept.path);
+  if (edited === null) {
+    return {
+      path: concept.path,
+      reason: `${BASELINE_KEY} cannot be written safely (a comment, a quoted key or another form the edit would change)`,
+      remedy: {
+        kind: "hand",
+        fix: "fix that form of the frontmatter by hand (never write a hash), then add it with adaptrace migrate <document> --by <you>",
+      },
+    };
+  }
+  const m = (fm.modified as Record<string, unknown> | null | undefined)?.at;
+  const later =
+    typeof m === "string" &&
+    DATETIME.test(m) &&
+    new Date(m).getTime() > new Date(stamp.at).getTime();
+  return {
+    path: concept.path,
+    before,
+    text: later ? edited : withModified(edited, stamp),
+    record: key,
+  };
+}
+
+// The hash added, in the first migration of a bundle in git (ADR-085), to
+// the latest record of each document that has none yet (ADR-064), where
+// git shows its content was not changed after that record: a hash of a
+// content changed without a record would hide that change. The caller
+// checked that git can read the bundle's history (gitReady). What it
+// leaves is listed with its remedy: the person's word, or a review.
 export function planBackfill(
   bundle: Bundle,
   read: (path: string) => string,
   stamp: Stamp,
-  named?: string[],
 ): StampPlan | { error: string } {
-  const inGit =
-    git(bundle.root, ["rev-parse", "--verify", "-q", "HEAD"]) !== null;
-  // Outside git only when no repository is there: git failing in one (not
-  // installed, dubious ownership) is no ground to skip its checks, nor is
-  // a HEAD without a commit in a repository with commits (an orphan
-  // branch), whose history git could still show.
-  if (
-    !inGit &&
-    (insideRepository(bundle.root) ||
-      git(bundle.root, ["rev-parse", "--git-dir"]) !== null)
-  ) {
-    if (git(bundle.root, ["rev-parse", "--git-dir"]) === null) {
-      return {
-        error:
-          "git cannot read the repository the bundle is in, so whether a content changed after its record cannot be checked; no hash is added",
-      };
-    }
-    const any = git(bundle.root, ["rev-list", "-n", "1", "--all"]);
-    if (any === null) {
-      return {
-        error:
-          "git cannot read the repository the bundle is in, so whether a content changed after its record cannot be checked; no hash is added",
-      };
-    }
-    if (any.trim() !== "") {
-      return {
-        error:
-          "HEAD has no commit, but the repository has commits (an orphan branch?), so the history cannot be checked; check out a branch with commits; no hash is added",
-      };
-    }
-  }
-  if (!inGit && named === undefined) {
-    return {
-      error:
-        "not in a git repository with a commit, so whether a content changed after its record cannot be checked; name the documents you have checked (adaptrace stamp --backfill <document>... --by <you>), or record each with adaptrace stamp <document>",
-    };
-  }
-  const skipped: { path: string; reason: string }[] = [];
-  const seenCache = new Map<string, boolean | null>();
-  let seeded = false;
-  const pick =
-    named === undefined
-      ? [...bundle.concepts.values()]
-      : [...new Set(named)].flatMap((p) => {
-          const c = bundle.concepts.get(p);
-          return c === undefined ? [] : [c];
-        });
-  const candidates = pick.filter((c) => {
-    const latest = latestRecords(c.frontmatter);
-    if (latest.length === 0) {
-      if (named !== undefined) {
-        skipped.push({
-          path: c.path,
-          reason:
-            "it has no record with a time to add the hash to: record it with adaptrace stamp",
-        });
-      }
-      return false;
-    }
-    if (latest.some((e) => recordHash(e).kind !== "none")) {
-      if (named !== undefined) {
-        skipped.push({
-          path: c.path,
-          reason: "its latest record has a hash already",
-        });
-      }
-      return false;
-    }
-    if (latest.some((e) => typeof e !== "object")) {
-      skipped.push({
-        path: c.path,
-        reason:
-          "its latest record is the legacy timestamp: record it with adaptrace stamp",
-      });
-      return false;
-    }
-    return true;
-  });
-  const checked: GitCheck = inGit
-    ? gitCheck(bundle, candidates)
-    : { stale: new Map(), unsure: new Set(), refused: null };
-  // In a shallow clone git checks nothing, not even the working tree: the
-  // person's word would also go over a change git could show.
+  const skipped: Skipped[] = [];
+  // As backfillable picks them; the others are listed by the form check.
+  const candidates = [...bundle.concepts.values()].filter((c) =>
+    backfillable(c),
+  );
+  const checked = gitCheck(bundle, candidates);
   if (checked.refused !== null) {
     return { error: `${checked.refused}; no hash is added` };
   }
-  const { stale, unsure } = checked;
   const changes: StampChange[] = [];
   for (const concept of candidates) {
-    if (stale.has(concept.path)) {
+    if (checked.stale.has(concept.path)) {
+      skipped.push({
+        path: concept.path,
+        reason: `stale-generated: its content changed after its latest record; ${reviewedAdvice}`,
+        remedy: { kind: "reviewed" },
+      });
+      continue;
+    }
+    // The person's word, or a review: git cannot tell (not committed in
+    // the commits read, or no record in them).
+    if (checked.unsure.has(concept.path)) {
       skipped.push({
         path: concept.path,
         reason:
-          "stale-generated: its content changed after its latest record; record it with adaptrace stamp (generated, or --verified for wording)",
+          "git cannot tell whether its content changed after its latest record (no record in the commits read)",
+        remedy: { kind: "migrate" },
       });
       continue;
     }
-    // A rewrite by supersede from before hashes, not reviewed yet: a hash
-    // in its latest record would take the rewrite as recorded, and the
-    // request could then be removed without a review (ADR-070).
-    // A request that is not a list (written by hand) is not read by the
-    // hash check either: the same.
-    if (unhashedRequest(concept.frontmatter)) {
+    const change = hashLatest(concept, read(concept.path), stamp);
+    if ("text" in change) changes.push(change);
+    else skipped.push(change);
+  }
+  return { changes, skipped };
+}
+
+// The hash added on the word of --by (migrate <document>... --by, ADR-085):
+// the person checked that each content is as its latest record records.
+// git is not asked. A document whose records the rules read already, or
+// whose issue is not a missing hash, is left with why and its remedy.
+export function planVouched(
+  bundle: Bundle,
+  named: string[],
+  read: (path: string) => string,
+  stamp: Stamp,
+): StampPlan {
+  const skipped: Skipped[] = [];
+  const changes: StampChange[] = [];
+  for (const path of [...new Set(named)]) {
+    const concept = bundle.concepts.get(path);
+    if (concept === undefined) continue;
+    const [issue] = formIssues(bundle, [path]);
+    if (issue === undefined) {
       skipped.push({
-        path: concept.path,
+        path,
         reason:
-          concept.frontmatter.status === "draft"
-            ? "it is a draft with a review request without a hash: review it, remove the request, and record it with adaptrace stamp (settle waits for approval)"
-            : "it has a review request without a hash: review it, then settle the request with adaptrace settle --changed when the meaning changed; for a wording fix, record it with adaptrace stamp --verified first, then adaptrace settle",
+          latestRecords(concept.frontmatter).length === 0
+            ? "it has no record to add the hash to: a document never recorded follows the rules, and adaptrace stamp records it"
+            : `it has ${BASELINE_KEY} already`,
       });
       continue;
     }
-    // Named by the person: their word where git cannot tell, only for a
-    // record new to git, as an adoption writes it: when the time of its
-    // latest record shows in any commit of the bundle's history, it is a
-    // recorded document moved, copied or changed, whatever its name, and
-    // git could not follow it (ADR-079).
-    const vouched = named !== undefined && (!inGit || unsure.has(concept.path));
-    if (vouched && inGit) {
-      const inHead =
-        git(bundle.root, ["cat-file", "-e", `HEAD:./${concept.path}`]) !== null;
-      if (!seeded) {
-        seeded = true;
-        seedSeen(
-          bundle.root,
-          pick.flatMap((c) => recordTimes(c.frontmatter)),
-          seenCache,
-        );
-      }
-      const seen = recordSeen(bundle.root, concept.frontmatter, seenCache);
-      if (seen !== false) {
-        skipped.push({
-          path: concept.path,
-          reason:
-            seen === null
-              ? "git cannot search its history for the record, so whether this is a recorded document moved or changed cannot be told; record it with adaptrace stamp"
-              : inHead
-                ? "git cannot tell whether its content changed after its latest record (no record in the commits read); check it, then record it with adaptrace stamp"
-                : `its record's time (${seen}) is in the git history, so it may be a recorded document moved, copied or changed, which git cannot follow; if you wrote it now with the time of its source (adopted from the same commit as another document), record it with adaptrace stamp --verified, which keeps generated (if it asks for --ack, review the newer dependencies first; do not give --ack without a review); otherwise record it with adaptrace stamp`,
-        });
-        continue;
-      }
-    }
-    if (unsure.has(concept.path) && !vouched) {
-      skipped.push({
-        path: concept.path,
-        reason:
-          "git cannot tell whether its content changed after its latest record (not committed yet, or no record in the commits read); check it, then record it with adaptrace stamp, or, for a document you just wrote with the time of its source, add the hash with adaptrace stamp --backfill <document>... --by <you>",
-      });
+    if (issue.remedy.kind !== "migrate") {
+      skipped.push({ path, reason: issue.reason, remedy: issue.remedy });
       continue;
     }
-    const before = read(concept.path);
-    const parsed = parseDocument(before);
-    if (!parsed.ok || parsed.frontmatter === null) {
-      skipped.push({ path: concept.path, reason: "cannot be read" });
-      continue;
-    }
-    const fm = parsed.frontmatter;
-    const latest = latestRecords(fm);
-    const hashed = (e: unknown) =>
-      textHashedStamp(e as Record<string, unknown>, before, concept.path);
-    // Every latest record: generated and verified at the same instant
-    // both get it, or an unhashed one would leave the document unchecked
-    // (missing-content-hash).
-    const set: Record<string, unknown> = {};
-    if (latest.includes(fm.generated)) set.generated = hashed(fm.generated);
-    if (
-      Array.isArray(fm.verified)
-        ? fm.verified.some((e) => latest.includes(e))
-        : latest.includes(fm.verified)
-    ) {
-      set.verified = Array.isArray(fm.verified)
-        ? fm.verified.map((e) => (latest.includes(e) ? hashed(e) : e))
-        : hashed(fm.verified);
-    }
-    const key: "generated" | "verified" =
-      "generated" in set ? "generated" : "verified";
-    const edited = safeEdit(before, set);
-    // Only when it reads back as intended, and keeps its comments:
-    // nothing else lost.
-    if (edited === null || comments(edited) < comments(before)) {
-      skipped.push({
-        path: concept.path,
-        reason: `its ${key} cannot be edited safely; edit it by hand`,
-      });
-      continue;
-    }
-    // modified does not go back (an --at in the past).
-    const m = (fm.modified as Record<string, unknown> | null | undefined)?.at;
-    const later =
-      typeof m === "string" &&
-      DATETIME.test(m) &&
-      new Date(m).getTime() > new Date(stamp.at).getTime();
-    changes.push({
-      path: concept.path,
-      before,
-      text: later ? edited : withModified(edited, stamp),
-      record: key,
-    });
+    const change = hashLatest(concept, read(path), stamp);
+    if ("text" in change) changes.push(change);
+    else skipped.push(change);
   }
   return { changes, skipped };
 }

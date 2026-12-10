@@ -104,6 +104,7 @@ adaptrace init --title "Member Site"
 .adaptrace/
 ├── index.md                # Table of contents for the whole bundle
 ├── log.md                  # Change log (newest first)
+├── adaptrace.yml           # Data format version (do not delete)
 ├── requirements/index.md
 ├── decisions/index.md
 ├── tasks/index.md
@@ -111,6 +112,8 @@ adaptrace init --title "Member Site"
 ├── meetings/index.md
 └── communications/index.md
 ```
+
+`adaptrace.yml` tells which version of the rules the bundle follows. In a folder that has documents already, `init` does not create it. Run `adaptrace migrate` there instead, with `--no-git` for a folder not managed with git.
 
 If your project manages documents according to PMBOK, you can copy [the PMBOK document templates](../../examples/pmbok/README.md) instead of running `init`.
 How to use the templates, and how PMBOK documents are divided, are in [Updating PMBOK documents for a change request](pmbok.en.md).
@@ -145,7 +148,7 @@ generated: { by: human:sato, at: 2026-11-10T10:00:00+09:00 }
 - If one file contains several requirements, split them into one file each. Dependencies are added per document, so splitting lets you follow the impact in finer detail
 - `type` is required. Write `Requirement`, `Decision`, `Task`, `Risk` and so on
 - In `generated`, write who wrote the content and the date and time of its last update. For a document you only moved without changing its content, use the author and date of the last commit that changed the original file (`git log -1 --format='%an %aI' -- <original path>`). If you use the date you brought it in, you can no longer tell which documents are newer
-- In `created`, write who created the document and when. In `modified`, write who last changed anything in it and when. For a document you only moved, you may give both the same value as `generated`. After moving the files, run `adaptrace migrate-dates --write` to write them all at once in the documents that lack them (ADR-063)
+- In `created`, write who created the document and when. In `modified`, write who last changed anything in it and when. For a document you only moved, you may give both the same value as `generated`. After moving the files, in a bundle made with v2.x or earlier, commit them to git and run `adaptrace migrate --write` to write them all at once in the documents that lack them (ADR-063, ADR-082)
 - Add a time zone to dates and times, such as `+09:00`
 - Leave one line at the original location that points to the new location. Then people following links from other documents will not get lost
 
@@ -356,7 +359,7 @@ After adoption, use Adaptrace in these situations.
 | When you check how far the review for a change request has gone | `progress` | [5. Check that nothing is missed](pmbok.en.md#5-check-that-nothing-is-missed) in the PMBOK guide |
 | Before a regular meeting | `stale`, `board`, `list` | [Regular status checks](project-management.en.md#regular-status-checks) in the project management guide |
 
-Documents written by hand or moved in have no content hash (`sha256`) in their records, and as they are, `validate --strict` fails with `missing-content-hash`, and `review`, `link`, and `set` when it changes `title` or `sources` refuse them. After committing them to git, run `adaptrace stamp --backfill --write` once to add the hashes. Before committing, you can also name the documents you have checked are as their records say: `adaptrace stamp --backfill <document>... --by human:<ID> --write`.
+Documents written by hand or moved in have no content hash (`content_sha256`), and as they are, `validate --strict` fails with `missing-content-hash`, and the commands that write documents refuse them as documents that do not follow the rules (ADR-082). In a bundle made with v2.x or earlier, commit it to git first and run `adaptrace migrate --write` once: it adds the hashes to the documents git can check, and to those whose records hold a hash an earlier version wrote (ADR-085, ADR-086). After that, name the documents left, and those written by hand after the migration. For a document you have checked is as its record says, add the hash with `adaptrace migrate <document>... --by human:<ID> --write`. For one you cannot check, review it, then record it with `adaptrace migrate <document> --reviewed --by human:<ID> --write`.
 
 When you update a document, record the change with a command. Change only the body by hand; do not write the frontmatter by hand (ADR-078). Run without `--write`, each command only shows the change.
 
@@ -373,5 +376,5 @@ When you update a document, record the change with a command. Change only the bo
 - **Write a time zone in dates and times.** `2026-11-25` and `2026-11-25 10:00` are treated as "no date and time" and cannot be compared. Write them like `2026-11-25T10:00:00+09:00`
 - **Do not write progress in `status`.** `status` is used only for the lifecycle (`draft`, `stable`, `deprecated`). Write progress in `state`
 - **Check your formatter settings.** If the repository uses a Markdown formatter or linter, check whether it rewrites frontmatter. If it does, exclude `.adaptrace/` from it
-- **Write `generated` in every document.** Since v0.9.0, the last update is decided only by `generated.at`, and git commit dates are not used. Documents without `generated` cannot be compared, so `adaptrace validate` warns about them. A bundle that relied on git dates can be migrated once with `adaptrace migrate-dates --write`
-- **Migrate documents without `created` and `modified` once.** They are recommended keys, so if they are missing, `validate --strict` and the plugin's hook warn about them. Run `adaptrace migrate-dates --write`. It writes the date of the commit that added the document in `created`, and in `modified` the value of `generated`, or of the newest `verified` or review request entry if that is later
+- **Write `generated` in every document.** Since v0.9.0, the last update is decided only by `generated.at`, and git commit dates are not used. Documents without `generated` cannot be compared, so `adaptrace validate` warns about them. A bundle that relied on git dates can be migrated once with `adaptrace migrate --write`
+- **Migrate documents without `created` and `modified` once.** They are recommended keys, so if they are missing, `validate --strict` and the plugin's hook warn about them. In a bundle made with v2.x or earlier, the first `adaptrace migrate --write` writes the date of the commit that added the document in `created`, and in `modified` the value of `generated`, or of the newest `verified` or review request entry if that is later. After the migration, no command looks at git. For a document still without `created` whose `generated` is missing or cannot be read, review it and record it with `adaptrace migrate <document> --reviewed --by human:<ID> --write`, which writes `created` too (ADR-085)

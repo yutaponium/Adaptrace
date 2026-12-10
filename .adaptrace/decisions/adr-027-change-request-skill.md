@@ -3,13 +3,14 @@ type: Decision
 title: 変更要求の受付は、skillで文書を作り、影響範囲と重なりを示すまでを支援する
 state: accepted
 created: { by: claude-code/opus-5.5, at: 2026-11-25T23:59:00+09:00 }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-03T14:48:42Z }
+modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
 generated: { by: claude-code/opus-5.5, at: 2026-11-25T23:59:00+09:00, sha256: { frontmatter: "v1:633669e7ecb4dcdb232e1a63d2436c2c6db0e3c6832e81998158352c03acd5ce", body: "v1:4efd75de1fefc9a4bf09b442ef62c3cf6ca7586a2fa58225d6e0d7b195346645" } }
 depends_on:
   - /decisions/adr-023-changes-key.md
   - /decisions/adr-024-conflicts-llm.md
   - /decisions/adr-025-meeting.md
   - /decisions/adr-026-adopt-skill.md
+content_sha256: { frontmatter: "v1:633669e7ecb4dcdb232e1a63d2436c2c6db0e3c6832e81998158352c03acd5ce", body: "v1:4efd75de1fefc9a4bf09b442ef62c3cf6ca7586a2fa58225d6e0d7b195346645" }
 ---
 
 # 変更要求の受付は、skillで文書を作り、影響範囲と重なりを示すまでを支援する

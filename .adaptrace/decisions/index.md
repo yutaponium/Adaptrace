@@ -81,3 +81,9 @@
 * [ADR-079](adr-079-backfill-named-documents.md) - `stamp --backfill` に文書を指定したときは、gitで確認できない文書にも、人の確認を根拠にハッシュを追加する
 * [ADR-080](adr-080-record-time.md) - 記録を書く機能は、記録する日時を同じ決まりで選ぶ
 * [ADR-081](adr-081-supersede-record-time.md) - `supersede` も、`modified` より前の日時を書かない
+* [ADR-082](adr-082-entry-check.md) - 書き込みの入口で文書の形式を1回だけ検査し、規則はバンドルのデータ形式の版で選ぶ
+* [ADR-083](adr-083-bundle-root.md) - `adaptrace.yml` があるディレクトリを、バンドルのルートとする
+* [ADR-084](adr-084-remedies.md) - 規則に合わない文書の対処は理由ごとに1か所で決め、修正するコマンドは `migrate` だけとする
+* [ADR-085](adr-085-git-first-migration.md) - gitは初回の移行だけで使い、移行した後はgitの状態でコマンドの動作を変えない
+* [ADR-086](adr-086-content-baseline.md) - 記録のない変更を、Adaptraceが最後に書いた内容のハッシュ1つで判定する
+* [ADR-087](adr-087-sync-import-drift.md) - 記録のない変更があるタスクには、内容を変える取り込みをしない

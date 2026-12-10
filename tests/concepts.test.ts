@@ -11,6 +11,7 @@ import { loadBundle } from "../src/bundle";
 import { run } from "../src/cli";
 import { buildGraph } from "../src/graph";
 import { createServer } from "../src/mcp";
+import { hashRecords, stampFixture } from "./hashed";
 
 const F = "tests/fixtures/concepts";
 
@@ -419,9 +420,12 @@ test("content changes and other changes", async () => {
   try {
     await cp(F, dir, { recursive: true });
     const path = "tasks/t-waiting.md";
-    // stamp: a record with a hash for the content as it is.
+    // A record with a hash for the content as it is, as migrate leaves it.
+    await stampFixture(dir, [path], {
+      by: "human:t",
+      at: `${new Date().toISOString().slice(0, 19)}Z`,
+    });
     const stamp = ["stamp", path, "--bundle", dir, "--by", "human:t"];
-    expect((await cli([...stamp, "--write"])).code).toBe(0);
     // A change of state alone: no new record without --verified.
     const file = join(dir, path);
     const text = await readFile(file, "utf8");
@@ -439,6 +443,8 @@ test("content changes and other changes", async () => {
     expect(await staleGenerated()).toBe(true);
     // propose_update: generated moves with the content only; modified
     // always.
+    // The task it changes follows the rules (ADR-082), as migrate leaves it.
+    await hashRecords(dir, (p) => p === "tasks/t-closed.md");
     const [a, b] = InMemoryTransport.createLinkedPair();
     await Promise.all([
       createServer({ bundle: dir, backlog: join(dir, "backlog") }).connect(a),
@@ -453,7 +459,7 @@ test("content changes and other changes", async () => {
       return (JSON.parse(first?.text ?? "") as { content: string }).content;
     };
     const generated =
-      /\ngenerated: \{ by: human:t, at: 2026-11-05T10:00:00\+09:00 \}\n/;
+      /\ngenerated: \{ by: human:t, at: 2026-11-05T10:00:00\+09:00 \}\ncontent_sha256: \{ [^\n]+ \}\n/;
     const state = await update({ set: { state: "done" } });
     expect(state).toMatch(generated);
     expect(state).toMatch(/\nmodified: \{ by: human:ito,/);
@@ -479,20 +485,12 @@ test("content changes and other changes", async () => {
       "milestones/m-done.md",
       "milestones/m-open.md",
     ]);
-    // A title needs a hash in the latest record, as set needs it: record
-    // the content first.
-    const refused = await client.callTool({
-      name: "propose_update",
-      arguments: {
-        by: "human:ito",
-        path: "tasks/t-closed.md",
-        set: { title: "Closed again" },
-      },
+    // A title is content: generated moves with it, as a review against the
+    // dependencies changed since, which ack names.
+    const title = await update({
+      set: { title: "Closed again" },
+      ack: ["decisions/d-new.md", "requirements/req-a.md"],
     });
-    expect(refused.isError).toBe(true);
-    const closed = ["stamp", "tasks/t-closed.md", "--bundle", dir];
-    expect((await cli([...closed, "--by", "human:t", "--write"])).code).toBe(0);
-    const title = await update({ set: { title: "Closed again" } });
     expect(title).not.toMatch(/\ngenerated: \{ by: human:t,/);
     expect(title).toMatch(/\ngenerated: \{ by: human:ito,/);
     expect(title).toMatch(/\nmodified: \{ by: human:ito,/);

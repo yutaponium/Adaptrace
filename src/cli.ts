@@ -14,7 +14,7 @@ import { linkCommand } from "./cli/commands/link";
 import { listCommand } from "./cli/commands/list";
 import { mcpCommand } from "./cli/commands/mcp";
 import { meetingCommand } from "./cli/commands/meeting";
-import { migrateDatesCommand } from "./cli/commands/migrate-dates";
+import { migrateCommand } from "./cli/commands/migrate";
 import { newCommand } from "./cli/commands/new";
 import { progressCommand } from "./cli/commands/progress";
 import { reviewCommand } from "./cli/commands/review";
@@ -38,7 +38,7 @@ import { USAGE } from "./cli/usage";
 const COMMANDS: readonly Command[] = [
   initCommand,
   validateCommand,
-  migrateDatesCommand,
+  migrateCommand,
   graphCommand,
   impactCommand,
   assessCommand,

@@ -2,13 +2,13 @@
 
 最新の状況と、次にやること。`AGENTS.md` と食い違う場合はこのファイルを優先する。
 
-最終更新：2026-12-09
+最終更新：2026-12-10
 
 ## 今の状況
 
 - v1.0の機能（残りのskill、名前の変更）を実装した。v1.0.0から安定版とし、データの形式とコマンドはSemantic Versioningに従って変える
 - データモデル（型の一覧と依存関係のキー）は、v1.0.0で確定した。仕様は `docs/spec/schema.md`（v1.0）。型は、OKFの方針に従い、プロジェクトごとに追加できる。依存関係のキーを変えるときは、メジャーバージョンを上げる
-- CLIは `init`、`validate`、`graph`、`impact`、`assess`、`extract`、`estimate`、`progress`、`stale`、`health`、`list`、`conflicts`、`coverage`、`meeting`、`new`、`supersede`、`stamp`、`set`、`link`、`settle`、`review`、`migrate-dates`、`sync`、`board`、`mcp`。スキーマは `docs/spec/schema.md`
+- CLIは `init`、`validate`、`graph`、`impact`、`assess`、`extract`、`estimate`、`progress`、`stale`、`health`、`list`、`conflicts`、`coverage`、`meeting`、`new`、`supersede`、`stamp`、`set`、`link`、`settle`、`review`、`migrate`、`sync`、`board`、`mcp`。スキーマは `docs/spec/schema.md`
 - v0.9.0までは、Accordantという名前でリリースした（GitHub Releaseのみ。npmには公開していない）
 - v1.0.0を、公開用の新しいリポジトリ（`yutaponium/Adaptrace`）でリリースし、publicにした。履歴は移していない。`main` にブランチ保護（PRとCIの成功が必須、承認の数は0）を設定し、Private vulnerability reportingを有効にした。旧リポジトリ（`yutaponium/Accordant`）は、privateのままアーカイブした。プラグインのインストール（7つのskill）と、`bun add -g github:yutaponium/Adaptrace#v1.0.0` でのインストールを確認した（2026-11-26）
 - 名称はAdaptraceにした（Accordantから変更、ADR-036）。ロゴを `docs/images/logo/` に置き、名称とロゴの使い方の方針を `TRADEMARKS.md` に書いた。名称とロゴはMIT Licenseの対象外（2026-11-26）
@@ -29,7 +29,7 @@
 - v1.1.0をリリースした。skill 4つ（`adaptrace-change-decision`、`adaptrace-milestone`、`adaptrace-risk`、`adaptrace-sync`）と、`coverage` を加えた（2026-11-26）
 - v2.0.0をリリースした。`meeting --write` の互換性のない変更（ADR-056）があるので、メジャーバージョンを上げる。gitの検査はv3.0.0で削除する。npmには公開しない（2026-12-08、ADR-075）
 - v2.0.0の次のリリースはv3.0.0にした。v3.0.0で削除すると決めた変更を、v2.xのリリースを挟まずに、順に `main` に入れた（2026-12-08、メンテナーの判断）。v2.0.0の後に入れた `review`、`set`、MCPの提案のツールも、v3.0.0でリリースした。仕様やこのファイルで「v2.xでは残す」「v2.xで動く」と書いた機能は、v3.0.0で削除すると決めたもの以外、v3.0.0でも残る
-- v3.0.0をリリースした。gitの検査を削除し、コマンドが読まないオプションを使い方の誤りにし、MCPの `propose_update` の機能を絞った。`review`、`set`、MCPの提案のツールを加えた。npmには公開しない（2026-12-09、ADR-075）
+- v3.0.0をリリースした。記録のない変更を `content_sha256` だけで調べ、gitの検査を削除した。バンドルの移行（`migrate`）と、書き込む前の共通の検査を加えた。コマンドが読まないオプションを使い方の誤りにし、MCPの `propose_update` の機能を絞った。`review`、`set`、MCPの提案のツールも加えた。npmには公開しない（2026-12-10、ADR-075）
 - 記録の新規作成の支援を始めた。`validate` が、依存関係のキーと型の書き間違いを、既知の名前を示して警告するようにした（`key-spelling`、`type-spelling` の拡張。2026-11-28、ADR-047）。会議以外のやり取りを記録する型 `Communication` と、キー `occurred_at`、`channel`、`participants` を追加した（2026-11-28、ADR-048）。型ごとの推奨キーを決め、`propose_document` が新しい文書にないキーを知らせるようにした。`validate` は調べない（2026-11-28、ADR-049）。新しい文書を作るCLIの `new` を追加した。`propose_document` と同じ処理で作り、エラーがあれば書き込まない（2026-11-28、ADR-050）。やり取りを記録するskill `adaptrace-record` を追加した（2026-11-29、ADR-051）。`adaptrace-minutes` が、議事録の `Meeting` に日時と出席者を書くようにした。会議の前に作る下書きには書かない（2026-11-29、ADR-052）
 - 判断の置き換えを簡単にしている。CLIの `supersede` が、古い判断を指していた文書を新しい判断に機械的に付け替え、古い判断を `deprecated` にする。要らなくなった作業は、見直しの中で中止する（2026-11-30、ADR-053）。skill `adaptrace-supersede` と `adaptrace-minutes` がこれを使い、作業の中止を `status: deprecated` にそろえた（2026-11-30、ADR-054）
 - エージェントが `adaptrace new` や `propose_document` を使わずに文書を直接書く場合に備えた。ガイド `docs/guide/agents.md` に、`AGENTS.md` の文例、ハーネスごとのhookの設定例、pre-commitとCIの例を置いた。`validate --strict` で、推奨キーの不足も警告し、警告があれば失敗にする（2026-11-30、ADR-057）。判断と要件の根拠に、RFPや提案書を指す `sources` も認め、根拠がないことは `derived_from: null` で示すようにした（2026-11-30、ADR-058）。`validate --strict` は、`occurred_at` の不足では失敗しない（2026-11-30、ADR-059）。根拠のなかった古いADR 13件に、`sources` か `derived_from` を書いた（2026-11-30、ADR-061）。Claude Codeのプラグインに、MCPサーバーと、`.adaptrace/` に書いた後に検証するhookを含めた。`adaptrace mcp` は、バンドルがなくても起動する（2026-11-30、ADR-060）
@@ -95,14 +95,24 @@
   - 済：`supersede` は、付け替える文書の記録か依頼より前の `--at` を断るようにした。同じ日時は許す。同じ日時の項目は `review` がまとめて比べ、`adaptrace-minutes` が同じ `--at` で `supersede` を2回実行できるようにするためである（メンテナー承認。承認済みの「同じ日時も断る」から変えた）。`--at` がなければ、その1秒後の日時で書く。同じ新しい文書への依頼は、最も新しい項目のときだけ残し、間に記録があれば新しい依頼を追加する（メンテナー承認）。skill（`adaptrace-supersede`、`adaptrace-minutes`、`adaptrace-weekly`）で、`give a later --at` のときの手順を、新しいメッセージに合わせた
   - 済：skill `adaptrace-minutes`、`adaptrace-supersede`、`adaptrace-weekly` の手順で、`supersede` に `--by` を付けるようにした（2026-12-08）。試験のSkill issuesで、3回とも挙がっていた
 
-- [ ] ADR-078の実装。人が手で変更するのは本文だけにし、フロントマターはCLI、MCPのツール、skillで変更する
+- [x] ADR-078の実装。人が手で変更するのは本文だけにし、フロントマターはCLI、MCPのツール、skillで変更する
   - 済：CLIの `adaptrace set`、仕様、CHANGELOG（2026-12-08）
   - 済：`validate` の `stale-generated` の案内を、変わった部分で分けた（2026-12-08）
   - 済：プラグインのhook（`hooks/adaptrace-check.sh`）の案内を、`set` と `review` に合わせた（2026-12-08）
-  - 残り：`validate` の `stale-generated` は、最新の記録より前にある見直しの依頼とも、ハッシュの一致を認める。`set` で `title` を変えた後に、手で依頼の時点の値に戻すと、警告が出ない。以前からの動作で、`hashDrift` の比べ方を変えるときに扱う
+  - 済：`validate` の `stale-generated` は、`content_sha256` だけと比べる。手で以前の記録の時点に戻した内容も警告する（ADR-086、2026-12-10）
   - 済：MCPの `propose_update` を `set` と同じ処理にした（2026-12-08）。`set` と違い、`body` で本文も置き換えられる。本文の変更は内容の変更として扱い、断る条件も内容のキーと同じにした
   - 済：skillの共通の書き方と手順で、フロントマターを直接書いているところを `set` に置き換えた（2026-12-08）
   - 済：利用者向けのガイドとREADMEの手順を、`review` と `set` に合わせた（2026-12-08）
+- [x] ADR-082の実装。書き込むコマンドは、入口で文書の形式を1回だけ検査し、来歴による分岐を持たない。規則は、バンドルの `adaptrace.yml` の `format` で選ぶ（2026-12-09、メンテナーの判断）
+  - v3.0.0で一度に導入し、v3.0.0のリリースをこの実装の後にする（メンテナーの判断）。リリースのPR #90は、マージせずに残し、最後に更新した（2026-12-10）
+  - 順に、移行のコマンドと設定のファイル、書き込むコマンドを実行する前の共通検査、skillの追従を、別々のPRにする。共通の検査で断る文書に、移行のコマンドを案内するため、移行のコマンドを先にする
+  - `adaptrace.yml` があるディレクトリを、バンドルのルートとする（ADR-083、2026-12-09、メンテナーの判断）。ほかのコマンドが上の階層へ `adaptrace.yml` を探してバンドルを見つける機能は、別に決める
+  - 規則に合わない文書の対処は、理由ごとに1か所で決め、すべての案内をそこから作る。修正するコマンドは `migrate` だけとする（ADR-084、2026-12-09、メンテナーの判断）。`migrate <文書> --reviewed` は、人の見直しを根拠に記録を作り直す。手での修正は、`validate` のエラーと、読めないか安全に書き換えられないフロントマターに限る（ADR-084の追記、2026-12-09、メンテナーの判断）
+  - gitは、移行前のバンドルに対する初回の `migrate` だけで使う。移行した後は、どのコマンドもgitを見ない。gitの外では `--no-git` で移行する。`migrate <文書> --by` は人の確認だけを根拠にし、ADR-079の確認をやめた（ADR-085、2026-12-09、メンテナーの判断）
+  - 済：`adaptrace migrate` と `adaptrace.yml` を追加した（2026-12-09）。`migrate-dates` と `stamp --backfill` は、共通の検査のPRで削除する。規則に合うかの判定は `src/conformance.ts` にまとめ、共通の検査でも使う
+  - 済：書き込むコマンドの共通の検査を追加した（2026-12-09）。`adaptrace.yml` のないバンドルと、規則に合わない文書への書き込みを断る。`sync` は規則に合わないタスクだけを除き、`assess` は更新案を出さない。来歴による分岐と、`migrate-dates`、`stamp --backfill` を削除した。`supersede` は、記録のない文書への見直しの依頼にもハッシュを書く。skillとskillの試験の追従は、次のPRで行う。ただし、試験の一式の `setup.sh` は `stamp --backfill` の代わりに `migrate` を実行し、期待する結果に `created` を追加した
+  - 済：「今の内容は記録済みか」の判定を、文書のキー `content_sha256` の1つにまとめた。記録と依頼の項目には `sha256` を書かない。移行は、項目の `sha256` から `content_sha256` を作る（ADR-086、2026-12-10、メンテナーの判断）
+  - 済：`sync` は、記録のない変更があるタスクに、内容を変える取り込みをしない。`--resolve backlog` を付けても同じで、そのタスクだけを外して理由を示す。`state` やタグだけの取り込みは行う（ADR-087、2026-12-10、メンテナーの判断）
 
 ### 機能の追加の計画（2026-12-08）
 
@@ -122,7 +132,7 @@ ADRの「残る課題」と「使われ方を見てから検討する」とし�
 
 - [x] MCPに `link`、`settle`、`stamp`、`supersede` に当たるツールを追加するか（ADR-072）。追加することにした（2026-12-08、ADR-076）
 - [ ] 根拠が `null` の文書を `list` で探す（ADR-058）
-- [ ] 推奨キーをバンドルごとに設定する。設定の置き場所はOKFの拡張で決める（ADR-049）
+- [ ] 推奨キーをバンドルごとに設定する（ADR-049）。設定の置き場所は、ADR-082の `adaptrace.yml` にする（2026-12-09）
 - [ ] `new --set` の値をYAMLとして読む（ADR-050）。今は、リストを書くには `--set` を繰り返す。`--set depends_on=[...]` のようなYAMLの書き方は使えない
 - [ ] プラグインのMCPサーバーとhookで、バンドルの場所を環境変数で変える（ADR-060）
 - [ ] 2つのブランチで同じ文書を変えると、記録の行で衝突しやすい（ADR-064）。複数人で運用するときに、ブランチ間の意味的なコンフリクトを検出する機能と一緒に検討する

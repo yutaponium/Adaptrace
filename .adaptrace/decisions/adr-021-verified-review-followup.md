@@ -3,9 +3,10 @@ type: Decision
 title: 見直しの記録で、gitの日時をgeneratedに書き込まない
 state: accepted
 created: { by: claude-code/opus-5.5, at: 2026-11-25T21:00:00+09:00 }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-03T14:48:42Z }
+modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
 generated: { by: claude-code/opus-5.5, at: 2026-11-25T21:00:00+09:00, sha256: { frontmatter: "v1:f78f5af6f9038415ac711e77603756cb345011cbedf4c05c0415bb4bdbd6e79d", body: "v1:657ca17850b3f97312cd55d33a76efe168b015fb07c8bbe7d7ad724b20919acd" } }
 depends_on: /decisions/adr-020-verified-review.md
+content_sha256: { frontmatter: "v1:f78f5af6f9038415ac711e77603756cb345011cbedf4c05c0415bb4bdbd6e79d", body: "v1:657ca17850b3f97312cd55d33a76efe168b015fb07c8bbe7d7ad724b20919acd" }
 ---
 
 # 見直しの記録で、gitの日時をgeneratedに書き込まない

@@ -4,10 +4,11 @@ title: PRの前に、/code-reviewと同時にGeminiのレビューも実行す�
 state: accepted
 derived_from: null
 created: { by: claude-code/opus-5.5, at: 2026-11-06T03:50:00+09:00 }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-03T14:48:42Z }
+modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
 generated: { by: claude-code/opus-5.5, at: 2026-11-06T03:50:00+09:00 }
 supersedes: /decisions/adr-007-review-before-pr.md
 verified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00, sha256: { frontmatter: "v1:bd6eabdfd984c79ba60a84ebe06e7ae9577f388ceb54bba05fa38cd32f7d7d3b", body: "v1:b94d35a37f2a0c1cd5501588f027d4cbb3eb1817754d15d6291391284c50778f" } }
+content_sha256: { frontmatter: "v1:bd6eabdfd984c79ba60a84ebe06e7ae9577f388ceb54bba05fa38cd32f7d7d3b", body: "v1:b94d35a37f2a0c1cd5501588f027d4cbb3eb1817754d15d6291391284c50778f" }
 ---
 
 # PRの前に、/code-reviewと同時にGeminiのレビューも実行する

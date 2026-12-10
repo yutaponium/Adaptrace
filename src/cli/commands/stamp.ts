@@ -1,6 +1,3 @@
-import { statSync } from "node:fs";
-import pkg from "../../../package.json";
-import { planBackfill } from "../../backfill";
 import { findConcept } from "../../impact";
 import { ackedDocuments } from "../../link";
 import {
@@ -32,80 +29,41 @@ export async function runStamp({
     throw new UsageError("--ack is for stamp --verified");
   }
   const format = pickFormat(values.format, ["text", "json"]);
-  const backfill = values.backfill ?? false;
   const docs = dir === undefined ? [] : [dir, ...rest];
-  // With --backfill, one positional that is a directory is the bundle, as
-  // validate's; otherwise the positionals are the documents the person
-  // vouches for where git cannot tell (needs --by).
-  const isDir = (p: string) => {
-    try {
-      return statSync(p).isDirectory();
-    } catch {
-      return false;
-    }
-  };
-  // With --bundle given, the positionals are documents.
-  const backfillBundle =
-    backfill &&
-    docs.length === 1 &&
-    dir !== undefined &&
-    values.bundle === undefined &&
-    isDir(dir);
-  if (backfill && values.verified) {
-    throw new UsageError("give --backfill or --verified, not both");
-  }
-  const named = backfill && !backfillBundle && docs.length > 0;
-  if (named && (values.by === undefined || values.by.trim() === "")) {
-    throw new UsageError(
-      "stamp --backfill <document>... needs --by: who checked that each content is as its record records, such as human:sato (a bundle is given as a directory that exists, or with --bundle)",
-    );
-  }
-  const stampRoot = backfillBundle ? dir : bundleDir;
-  if (!backfill && docs.length === 0) {
-    throw new UsageError("stamp needs a document, or --backfill");
-  }
+  if (docs.length === 0) throw new UsageError("stamp needs a document");
   // The person who changed or reviewed the content: not guessed.
-  if (!backfill && (values.by === undefined || values.by.trim() === "")) {
+  if (values.by === undefined || values.by.trim() === "") {
     throw new UsageError(
       "stamp needs --by: who changed or reviewed the content, such as human:sato",
     );
   }
   const at = atOption(values.at);
-  const bundle = await openBundle(stampRoot);
+  const bundle = await openBundle(bundleDir);
   const read = readerFor(bundle.root);
-  if (values.by !== undefined && values.by.trim() === "") {
-    throw new UsageError("--by must not be empty");
-  }
-  const by = values.by ?? `adaptrace/${pkg.version}`;
+  const by = values.by;
   const paths = () =>
     docs.map((arg) => {
       const path = findConcept(bundle, arg);
       if (path === null) {
-        throw new UsageError(
-          named && docs.length === 1 && values.bundle === undefined
-            ? `'${arg}' is neither a directory (the bundle) nor a document in ${bundle.root}`
-            : `'${arg}' is not a document in ${bundle.root}`,
-        );
+        throw new UsageError(`'${arg}' is not a document in ${bundle.root}`);
       }
       return path;
     });
-  const plan = backfill
-    ? planBackfill(bundle, read, { by, at }, named ? paths() : undefined)
-    : planStamp(
-        bundle,
-        paths(),
-        read,
-        { by, at },
-        {
-          verified: values.verified ?? false,
-          given: values.at !== undefined,
-          ack: (() => {
-            const acked = ackedDocuments(bundle, values.ack ?? []);
-            if ("error" in acked) throw new UsageError(acked.error);
-            return acked;
-          })(),
-        },
-      );
+  const plan = planStamp(
+    bundle,
+    paths(),
+    read,
+    { by, at },
+    {
+      verified: values.verified ?? false,
+      given: values.at !== undefined,
+      ack: (() => {
+        const acked = ackedDocuments(bundle, values.ack ?? []);
+        if ("error" in acked) throw new UsageError(acked.error);
+        return acked;
+      })(),
+    },
+  );
   if ("error" in plan) throw new UsageError(plan.error);
   const set = proposeFiles(bundle, plan.changes);
   const errors = set.newIssues.some((i) => i.severity === "error");
@@ -117,7 +75,6 @@ export async function runStamp({
   );
   const result = {
     plan,
-    backfill,
     diffs: set.proposals.map((p) => p.diff),
     newIssues: set.newIssues,
     errors,
@@ -142,16 +99,9 @@ export function formatStamp(
   const state = writeState(result.written.length, all, write, errors);
   const lines: string[] =
     all === 0
-      ? [
-          result.backfill
-            ? "No document to add a hash to."
-            : "Nothing to record.",
-          "",
-        ]
+      ? ["Nothing to record.", ""]
       : [
-          result.backfill
-            ? `The hash of the content added to the latest record of ${all} ${all === 1 ? "document" : "documents"}  (${state})`
-            : `${all === 1 ? "1 document" : `${all} documents`} recorded with the hash of the content  (${state})`,
+          `${all === 1 ? "1 document" : `${all} documents`} recorded with the hash of the content  (${state})`,
           "",
         ];
   plan.changes.forEach((c, n) => {
@@ -177,6 +127,6 @@ export const stampCommand: Command = {
   name: "stamp",
   takesDocument: true,
   extraPositionals: "any",
-  options: ["format", "at", "write", "by", "verified", "backfill", "ack"],
+  options: ["format", "at", "write", "by", "verified", "ack"],
   run: runStamp,
 };

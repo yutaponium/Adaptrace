@@ -49,6 +49,7 @@ export async function runNew({
     body,
     by: values.by ?? `adaptrace/${pkg.version}`,
     at: isoSeconds(new Date()),
+    preview: values.write !== true,
   });
   if ("error" in drafted) throw new UsageError(drafted.error);
   const { proposal } = drafted;

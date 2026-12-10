@@ -4,6 +4,7 @@
 // depend on choices the skill leaves to the user.
 import { join } from "node:path";
 import { type Bundle, type Concept, loadBundle } from "../../../src/bundle";
+import { FORMAT, readConfig } from "../../../src/config";
 import { driftIssues, missingHashIssues } from "../../../src/drift";
 import { buildGraph, type Graph } from "../../../src/graph";
 import { validate } from "../../../src/validate";
@@ -93,7 +94,15 @@ check(
   ).startsWith("2026-11-10"),
   "ADR-0001 keeps the date of its last commit in generated.at",
 );
-// The records written by hand get the hash at once (ADR-079), so nothing
+// The bundle is migrated: adaptrace.yml holds this version's data format
+// (ADR-082), so the commands take it without asking for a migration.
+const config = readConfig(bundle.root);
+check(
+  "must",
+  config.state === "ok" && config.format === FORMAT,
+  "adaptrace.yml holds this version's data format (the bundle is migrated)",
+);
+// The records written by hand get the hash at once (migrate <document> --by, ADR-085), so nothing
 // is left that validate cannot check, and nothing changed after it.
 const unhashed = missingHashIssues(bundle).map((i) => i.file);
 check(

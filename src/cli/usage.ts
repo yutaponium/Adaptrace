@@ -6,14 +6,21 @@ Commands:
   init [bundle]       Create a bundle (index.md, log.md, a folder per type); never overwrites
   validate [bundle]   Check OKF conformance and dependencies (default bundle: ${DEFAULT_BUNDLE}),
                       and dates: documents without generated, content changed without a
-                      new generated or verified (by the hash in the record; a record
-                      without one is not checked, and is reported); --strict also checks the
+                      new generated or verified (by content_sha256, the hash of the
+                      content Adaptrace last wrote or recorded; a document without it is
+                      not checked, and is reported); --strict also checks the
                       recommended keys of each type and fails on warnings
-  migrate-dates [bundle]
-                      Once, for a bundle dated by git: write each undated document's last
-                      commit date into generated, and created (its first commit) and
-                      modified (generated, or a later review) where missing (shows the plan;
-                      --write applies)
+  migrate [bundle]    Bring a bundle to the data format of this version (ADR-082, ADR-085):
+                      the first time, dates from git, the hash where git shows no change
+                      since the record, and adaptrace.yml (outside git, --no-git); each
+                      time, content_sha256 from the sha256 an earlier version wrote in the
+                      newest record or request, where the content matches it; then it
+                      lists what needs a person (shows the plan; --write applies).
+                      In a migrated bundle: migrate <document>... --by <you>: add the hash
+                      on your word that the content is as recorded; migrate <document>
+                      --reviewed: you reviewed it whole: its records are made anew (review
+                      requests, the legacy timestamp and records without by or a readable
+                      at go) and the content is recorded
   graph [bundle]      Print the dependency graph
   impact <document>   List documents to review when <document> changes
   assess <document>   Show what changed for each direct dependent of <document>;
@@ -61,19 +68,9 @@ Commands:
                       documents that point at <old> point at <new> (shows the changes;
                       --write applies them, not when they would have errors)
   stamp <document>... Record that the content was changed (generated) or, with --verified,
-                      reviewed with no change of meaning, with the hash of the content as it
-                      is now; modified too (shows the changes; --write applies them)
-  stamp --backfill [bundle]
-                      Add the hash of the content to the latest record of each document
-                      without one, where git shows the content did not change after it
-                      (shows the changes; --write applies them)
-  stamp --backfill <document>... --by <actor>
-                      The same for the documents named, and also where git cannot tell
-                      (not committed, outside git): --by vouches that the content is as the
-                      record records (a person, or the agent that just wrote it); only for
-                      a document not in HEAD or without a record there, whose record's
-                      time is not text in any commit, and not over a change git's check
-                      shows
+                      reviewed with no change of meaning; content_sha256 becomes the hash
+                      of the content as it is now; modified too (shows the changes; --write
+                      applies them)
   set <document>      Change frontmatter keys other than the dependency keys and the records
                       with --set key=value and --unset key: generated when title or sources
                       change, modified only for other keys (shows the change; --write
@@ -86,18 +83,16 @@ Commands:
                       remove their entries and record the review with verified, or with
                       generated with --changed (shows the change; --write applies it)
   review <document>   Record the review of <document>: verified (a body edited by hand
-                      counts as a wording fix where the records have a hash), or
+                      counts as a wording fix where it has content_sha256), or
                       generated with --meaning-changed; a title, dependency or sources
-                      changed without a record, or, in a recorded document, a newest
-                      record or request without a hash (stamp --backfill adds it), is
-                      refused;
+                      changed without a record is refused;
                       settles its review requests (--because picks them) and, with
                       --files, records the SHA-256 of its files (shows the change;
                       --write applies it)
   mcp [bundle]        Run an MCP server over stdio for AI agents (read and propose only)
 
 Options:
-  --format <format>   validate, impact, assess, extract, stale, health, sync, migrate-dates,
+  --format <format>   validate, impact, assess, extract, stale, health, sync, migrate,
                       new, supersede, stamp, set, link, settle, review: text | json
                       (default text)
                       graph: mermaid | json (default mermaid)
@@ -109,35 +104,37 @@ Options:
   --direction <dir>   sync: both | import | export (default both)
   --write             sync: write the changes instead of only showing them
                       extract, meeting, new: create the drafted files
-                      migrate-dates: write generated, created and modified into the documents
+                      migrate: write the documents and adaptrace.yml
                       supersede, stamp, set, link, settle, review: write the changes
   --verified          stamp: add an entry to verified instead of a new generated
-  --backfill          stamp: add the hash to the latest record of documents without one
   --add <key=/path>   link: a dependency to add (depends_on, derived_from, satisfies,
                       blocks, changes); can be given more than once
   --remove <key=/path>
                       link: a dependency to remove; can be given more than once
   --reviewed          link: the person judged that the body still holds under the new
                       dependencies: verified instead of a review request
+                      migrate: the person reviewed the named document whole
   --because <doc>     settle, review: only the requests because of this document (default
                       all)
   --changed           settle: the review changed the meaning of the body: generated,
                       not verified
-  --meaning-changed   review: the review changed the meaning of the body: generated, not
-                      verified
+  --meaning-changed   review, migrate --reviewed: the review changed the meaning of the
+                      body: generated, not verified
+  --no-git            migrate: migrate a bundle outside git without dates and hashes
+                      from git
   --files             review: the files named in resource and sources were reviewed too:
                       record their SHA-256
-  --ack <doc>         stamp --verified, set, link, settle, review: a dependency that changed
-                      after the document, whose change the person reviewed too; without
-                      it, a record that would count as a review of such a change is
-                      refused
+  --ack <doc>         stamp --verified, set, link, settle, review, migrate --reviewed: a
+                      dependency that changed after the document, whose change the person
+                      reviewed too; without it, a record that would count as a review of
+                      such a change is refused
   --resolve <side>    sync: settle conflicts with adaptrace | backlog; or <task>=<side> for
                       one linked task (a bundle path or a Backlog.md id), one side per task
   --strict            validate: also report the recommended keys of each type that live
                       documents (not draft or deprecated) lack, and exit 1 on any
                       warning, not only on errors (except broken links in log.md,
                       an occurred_at that is missing or has only a date, and
-                      unknown-hash-method, a record a later version wrote; a document
+                      unknown-hash-method, a content_sha256 a later version wrote; a document
                       nothing checks then fails as missing-content-hash)
   --references        graph: include body links as untyped edges
   --link-base <url>   board, estimate, progress, list, conflicts, meeting, coverage --format markdown: link titles to <url> + path
@@ -191,19 +188,20 @@ Options:
                       (default adaptrace/<version>)
                       supersede: by of modified, and generated.by of the new document when
                       it has none
-                      stamp: by of the record and of modified (needed, except with
-                      --backfill: by of modified, needed with documents)
-                      set, link, settle, review: by of the record and of modified (needed)
+                      stamp, set, link, settle, review: by of the record and of modified
+                      (needed)
+                      migrate: by of modified (default adaptrace/<version>); with documents,
+                      who checked or reviewed them (needed)
   --at <datetime>     supersede: generated.at of the new document and modified.at of each one
                       written, with a UTC offset (default now, in UTC)
-                      stamp, set, link, settle, review: at of the record and of modified
-                      (default now, in UTC)
+                      stamp, set, link, settle, review, migrate: at of the record and of
+                      modified (default now, in UTC)
   --jobs <n>          assess, estimate, conflicts, meeting: LLM calls at a time (default 4; 1 runs
                       them one by one)
   --timeout <sec>     assess, extract, estimate, conflicts, meeting: time limit for each --llm call
                       (default 300)
   --bundle <dir>      The bundle directory (default ${DEFAULT_BUNDLE}). For
-                      validate, graph, stale, health and stamp --backfill it can also
-                      be given as [bundle]
+                      validate, graph, stale, health and migrate it can also be given as
+                      [bundle]
   -h, --help          Show this help
   -v, --version       Show the version`;
