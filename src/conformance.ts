@@ -61,6 +61,28 @@ export type Remedy =
 // versions before ADR-086 wrote) is not read: content_sha256 holds the
 // hash.
 function recordIssue(concept: Concept): FormIssue | null {
+  const issue = recordIssueOf(concept);
+  // Content keys outside the shape JSON has get no hash (ADR-091): a
+  // review or migrate would be refused, so the shape is fixed by hand
+  // first, as validate shows.
+  if (
+    issue !== null &&
+    (issue.remedy.kind === "reviewed" || issue.remedy.kind === "migrate") &&
+    !hashable([...concept.frontmatterLines, ""].join("\n") + concept.body)
+  ) {
+    return {
+      path: concept.path,
+      reason: `${issue.reason}, and its content keys are not in the shape JSON has (non-json-content)`,
+      remedy: {
+        kind: "hand",
+        fix: "fix the content keys by hand as adaptrace validate shows, then follow the advice for the rest",
+      },
+    };
+  }
+  return issue;
+}
+
+function recordIssueOf(concept: Concept): FormIssue | null {
   const fm = concept.frontmatter;
   const path = concept.path;
   const base = baselineHash(fm);
@@ -157,21 +179,6 @@ function recordIssue(concept: Concept): FormIssue | null {
     // content_sha256 from it, with no one's word or review (ADR-086), as
     // planBaselines decides it, where it can be written safely.
     const text = [...concept.frontmatterLines, ""].join("\n") + concept.body;
-    // Content keys outside the shape JSON has get no hash (ADR-091): the
-    // shape is fixed by hand first, as validate shows.
-    if (
-      !hashable(text) &&
-      (legacyBaseline(concept) || latest.length > 0 || hasRequests(fm))
-    ) {
-      return {
-        path,
-        reason: `its content keys are not in the shape JSON has (non-json-content), so ${BASELINE_KEY} cannot be written`,
-        remedy: {
-          kind: "hand",
-          fix: "fix them by hand as adaptrace validate shows, then run adaptrace migrate",
-        },
-      };
-    }
     if (legacyBaseline(concept) && safeBaseline(text, path) === null) {
       return {
         path,

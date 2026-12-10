@@ -2321,6 +2321,14 @@ test("migrate writes no hash for content keys outside the shape JSON has, from g
     const issues = formIssues(await loadBundle(r.bundle), undefined, {
       errors: false,
     });
+    // A legacy timestamp, which a review would otherwise bring to the rules.
+    await r.write("req/c.md", tagged("generated: 2026-11-01T10:00:00+09:00\n"));
+    const issues2 = formIssues(await loadBundle(r.bundle), undefined, {
+      errors: false,
+    });
+    expect(issues2.find((x) => x.path === "req/c.md")?.remedy.kind).toBe(
+      "hand",
+    );
     for (const p of ["req/a.md", "req/b.md"]) {
       const i = issues.find((x) => x.path === p);
       expect(i?.reason).toContain("not in the shape JSON has");
