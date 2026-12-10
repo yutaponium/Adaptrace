@@ -16,11 +16,12 @@
 - `adaptrace set <文書>` を追加した（ADR-078）。フロントマターのキーを、依存関係のキーと記録のキーを除いて、`--set key=value` と `--unset key` で変える。`title` か `sources` が変わったら `generated` を、ほかのキーだけなら `modified` だけを書く。依存関係のキーは `link` を、記録のキーは `stamp` などを案内して断る。人が手で変えるのは本文だけにし、フロントマターをコマンドで変えられるようにするためである
 - `adaptrace review <文書>` とMCPの `propose_review` を追加した（ADR-077）。見直しを記録する。利用者が指定するのは、本文の意味が変わったか（`--meaning-changed`）、済ませる依頼（`--because`）、ファイルも見直したか（`--files`）だけである。`verified` と `generated` のどちらを書くかと、どの依頼を外すかは、文書の状態から決める。`status: draft` の文書、依頼のない文書、手で本文の言い回しを修正した文書も記録する。`--keep-requests`（MCPでは `keepRequests`）では、依頼を残したまま言い回しの修正を記録する（ADR-089）。ただし、記録なしに `title`、依存関係のキー、`sources` が変わった文書は、`--meaning-changed` があっても断る。人が手で変更するのは本文だけとし、これらのキーはCLI、MCPのツール、skillで変更するためである（ADR-078）。規則に合わない文書は、ほかの書き込むコマンドと同じく、共通の検査で断る（ADR-082）
 - MCPに、`propose_link`、`propose_stamp`、`propose_supersede` を追加した（ADR-076）。CLIの `link`、`stamp`、`supersede` と同じ処理で案を作り、ファイルには書き込まない。シェルを使えないクライアントでも、依存関係の変更を見直しの依頼として記録し、判断を置き換えられる
+- `link --remove` で `supersedes` を外せるようにした（ADR-089）。外すだけなので `verified` で記録し、依存元を見直しの対象にしない。`supersedes` の追加は、今までどおり `supersede` で行う
 - MCPに `propose_migrate` を追加した（ADR-089）。CLIの `migrate <文書> --by` と `--reviewed` と同じ処理で、文書を1つ規則に合わせる案を作る。MCPだけのクライアントでも、`review` と `stamp` が断る文書を規則に合わせられる。バンドル全体の移行は、CLIで行う
 
 ### Removed
 
-- `adaptrace settle` と `stamp --verified`、`stamp --ack` を削除した（ADR-089、互換性のない変更）。見直しの記録は `review` で書く。`settle --because <文書>` は `review --because <文書>`、`settle --changed` は `review --meaning-changed`、`stamp --verified` は `review` で置き換える。依頼を残したまま言い回しの修正を記録するときは `review --keep-requests` を使う。`stamp` は、見直しでない内容の変更を `generated` で記録する。MCPでは、`propose_settle` と、`propose_stamp` の `verified` と `ack` を削除した
+- `adaptrace settle` と `stamp --verified`、`stamp --ack` を削除した（ADR-089、互換性のない変更）。見直しの記録は `review` で書く。`settle --because <文書>` は `review --because <文書>`、`settle --changed` は `review --meaning-changed`、`stamp --verified` は `review` で置き換える。依頼を残したまま言い回しの修正を記録するときは `review --keep-requests` を使う。循環依存で `supersedes` を外すときは、`link --remove supersedes=<文書>` を使う。`stamp` は、見直しでない内容の変更を `generated` で記録する。MCPでは、`propose_settle` と、`propose_stamp` の `verified` と `ack` を削除した
 - `set` の `--ack` と、MCPの `propose_update` の `ack` を削除した（ADR-088）。内容を変えても編集の記録なので、依存先の見直しを記録せず、確認も要らない。指定すると使い方の誤りにする
 - gitの検査（互換性のない変更）：`validate` は、記録にハッシュ（`sha256`）のない文書の更新漏れを、gitの履歴で調べなくなった（ADR-064、ADR-070、ADR-075）。`supersede` の付け替えを見分ける推測と、`stale-generated-skipped` もあわせて削除した。`validate` は、gitの履歴を読まない。CIで `fetch-depth: 0` を指定する必要はない
   - ハッシュで調べられない文書は、`missing-content-hash` で示す。記録か見直しの依頼があり、`content_sha256` がない文書である（ADR-086）。`--strict` でなくても示し、`--strict` では終了コードを1にする。v2.xでは、`--strict` のときだけ示し、終了コードを変えなかった

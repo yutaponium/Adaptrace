@@ -113,7 +113,7 @@ async function errorsOf(dir: string) {
 const review = (dir: string, ...more: string[]) =>
   cli(dir, ["review", TASK, "--by", "human:sato", "--write", ...more]);
 
-test("review settles the requests with verified, as settle does", async () => {
+test("review settles the requests with verified", async () => {
   const dir = await bundle(true);
   expect(await staleKinds(dir)).toContain("review-requested");
   const r = await review(dir);

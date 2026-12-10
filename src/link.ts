@@ -25,7 +25,8 @@ import { type Stamp, withModified } from "./stamps";
 import { same } from "./supersede";
 import { validate } from "./validate";
 
-// The dependency keys link changes. supersedes is supersede's own.
+// The dependency keys link changes. supersedes is supersede's own; link
+// only removes it, to break a cycle, for example (ADR-089).
 export const LINK_KEYS = [
   "depends_on",
   "derived_from",
@@ -145,10 +146,17 @@ export function planLink(
   if (options.reviewed && add.length === 0) {
     return { error: "--reviewed is for a new dependency (--add)" };
   }
-  for (const { key } of [...add, ...remove]) {
+  for (const { key } of add) {
     if (!(LINK_KEYS as readonly string[]).includes(key)) {
       return {
-        error: `link changes ${LINK_KEYS.join(", ")}, not '${key}'${key === "supersedes" ? ": use supersede" : ""}`,
+        error: `link adds ${LINK_KEYS.join(", ")}, not '${key}'${key === "supersedes" ? ": use supersede" : ""}`,
+      };
+    }
+  }
+  for (const { key } of remove) {
+    if (![...LINK_KEYS, "supersedes"].includes(key)) {
+      return {
+        error: `link removes ${LINK_KEYS.join(", ")} and supersedes, not '${key}'`,
       };
     }
   }

@@ -158,7 +158,7 @@ export function registerProposeLink(
     {
       title: "Propose a change of dependencies",
       description:
-        "Add or remove dependencies of a document, as adaptrace link does: each new dependency gets a review request, or, with reviewed: true, a review (verified); a draft gets generated instead, and reviewed is refused for it. Nothing is written; do not apply the result when errors is true (the CLI would not write it).",
+        "Add or remove dependencies of a document, as adaptrace link does (supersedes is only removed; propose_supersede adds it): each new dependency gets a review request, or, with reviewed: true, a review (verified); a draft gets generated instead, and reviewed is refused for it. Nothing is written; do not apply the result when errors is true (the CLI would not write it).",
       inputSchema: {
         path: z.string(),
         add: z.array(DEPENDENCY).optional(),

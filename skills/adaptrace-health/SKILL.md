@@ -21,7 +21,7 @@ description: Adaptraceのバンドルについて、ヘルスチェックの結�
 - 既存の文書の `generated` は変えない。依存関係のキーや `status` だけを変えても、本文の意味は変わらないため。`generated` を変えると、依存する文書が見直しの対象になる
 - 書き方と記録は、変えたキーで決める
   - `status` だけを変えた文書：手で書かず、`adaptrace set <文書> --set status=<値> --by human:<ID> --at <日時>` で変える。`--at` は手順0の日時にする。`set` が `modified` だけを書く（「共通の書き方」の「日時の記録とフロントマターの変更」）
-  - 依存関係を変えた文書：手で書かず、`adaptrace link` で変える（「共通の書き方」の「依存関係を変えるとき」）。`supersedes` は `link` で変えられないので、循環依存で `supersedes` を外すときだけは手で書き、`stamp` で記録する。`review` は手で変えた依存関係のキーを断るためである。`stamp` は `generated` を書くので、下流の文書が見直しの対象になる。そのことを差分と一緒に伝える。同じキーに2回書いた依存先の重複も手で外す（「冗長な依存」）。`--at` は手順0の日時にする。外すだけ（冗長な依存、循環依存、デッドロック、廃止した文書への依存の「外す」）なら、`link` が `verified` を書く。`status: draft` の文書では `generated` を書くので、下流の文書が見直しの対象になる。そのことを差分と一緒に伝える。付け替えと新しい依存関係では、新しい依存先の下でも本文が成り立つかを利用者に尋ねる。このskillは本文を変えないので、本文の修正が要ると言われたら、判断できないときと同じく扱う
+  - 依存関係を変えた文書：手で書かず、`adaptrace link` で変える（「共通の書き方」の「依存関係を変えるとき」）。循環依存で `supersedes` を外すときも、`adaptrace link <文書> --remove supersedes=<依存先>` で外す。`link` で追加できるのは `supersedes` 以外のキーだけである。同じキーに2回書いた依存先の重複も手で外す（「冗長な依存」）。`--at` は手順0の日時にする。外すだけ（冗長な依存、循環依存、デッドロック、廃止した文書への依存の「外す」）なら、`link` が `verified` を書く。`status: draft` の文書では `generated` を書くので、下流の文書が見直しの対象になる。そのことを差分と一緒に伝える。付け替えと新しい依存関係では、新しい依存先の下でも本文が成り立つかを利用者に尋ねる。このskillは本文を変えないので、本文の修正が要ると言われたら、判断できないときと同じく扱う
 - コミットとpushは、利用者に頼まれたときだけ行う
 - 差分は、文書ごとに示す。複数の文書の差分をまとめて示し、1回で承認を得てもよい。その場合も、どの文書を書くかを一覧にして確認する
 - 利用者に尋ねるときは、選択肢で尋ねるツール（AskUserQuestion）があれば使う。なければ、番号付きの選択肢を文章で示して、返事を待つ
@@ -49,7 +49,7 @@ Adaptraceのskillに共通の決まり。
 - **日時の記録とフロントマターの変更**（ADR-063、ADR-064、ADR-078）：既存の文書で手で書くのは、本文だけである。フロントマターは、コマンドで変える。`generated` と `verified` は、コマンドが書く。コマンドは、内容のハッシュを `content_sha256` に書き、`modified` も更新する。ハッシュに入るのは、本文、`title`、`sources`、依存関係のキーである。ほかのキー（`state`、`status`、`owner`、`due`、`stale_after`、評価のキーなど）は入らない。記録を手で書いても `content_sha256` は変わらないので、`validate` が `stale-generated` を出し続ける
   - 既存の文書でフロントマターのキーを変えるときは、`adaptrace set <文書> --set <キー>=<値> --unset <キー> --by <by> --at <日時>` を使う。`--set` と `--unset` は繰り返し指定できる。差分は、`--write` を付けずに実行した出力で示す。承認を得てから `--write` を付けて実行する。`title` か `sources` が変わると `generated` を書き、ほかのキーだけなら `modified` だけを書く。`by` は、skillの手順に決まりがなければ、そのskillが `generated` に書く `by` と同じにする
   - `sources` は、題ごとに `--set sources=<題>` を繰り返す。一覧全体を置き換え、同じ題の出典は `resource` などを残す。`resource` や `url` のある出典を新しく追加するときだけは、手で書き、`stamp` で記録する
-  - 依存関係のキーは `adaptrace link`（下の「依存関係を変えるとき」）、`supersedes` は `adaptrace supersede` で変える。`set` は、これらのキーと記録のキー（`generated`、`verified`、`modified`、`created`、`timestamp`、`review_requested`、`resource_sha256`、`content_sha256`）を断る。`resource_sha256` は、`review --files` で記録する
+  - 依存関係のキーは `adaptrace link`（下の「依存関係を変えるとき」）、`supersedes` は `adaptrace supersede` で追加し、`adaptrace link --remove` で外す。`set` は、これらのキーと記録のキー（`generated`、`verified`、`modified`、`created`、`timestamp`、`review_requested`、`resource_sha256`、`content_sha256`）を断る。`resource_sha256` は、`review --files` で記録する
   - 既存の文書の本文を手で変えたら、書き終えた後に記録する。見直しの記録は、下の「見直しを記録するとき」に従い、`adaptrace review` で書く。見直しでない変更（skillの手順で本文に追記したときなど）は、`adaptrace stamp <文書>... --by <by> --at <日時> --write` で `generated` を書く。`by` と `at` は、skillの手順が `generated` に書くと決めた値にする
   - 新しい文書を手で作るときは、フロントマターも手で書く。`created: { by, at }` を書き、値は `stamp` に渡す `--by` と `--at` と同じにする。`generated` と `modified` は書かない。その後に `stamp` を実行し、`generated`、`modified`、`content_sha256` を書かせる。手で `generated` を書いた文書には、`content_sha256` がない。`stamp` は、その文書を共通の検査で断る。skillの手順が、元の日時を残すために `generated` を手で書くと決めているときは、その手順に従う
   - 見直しの依頼（`review_requested`）の項目は、手で削除しない。「見直しを記録するとき」に従い、`adaptrace review` で済ませる（ADR-072）
@@ -175,7 +175,7 @@ Adaptraceのskillに共通の決まり。
 ## 3. 修正する
 
 1. 扱いを決めた項目の差分を、文書ごとに示し、承認を得てから書く。「2. 項目ごとに扱いを決める」で扱いを決めても、差分の承認は別に得る。承認した差分にないキーは追加しない
-2. 変えるのは、決めたキーだけにする。`generated` は変えない（「そのほかの警告」の `stale-generated` と、`supersedes` を手で外した文書を除く）。依存関係のキーは `link` で、`status` などのほかのキーは `set` で変える。手で書くのは、「守ること」の例外（`supersedes` と、重複した記述）だけである
+2. 変えるのは、決めたキーだけにする。`generated` は変えない（「そのほかの警告」の `stale-generated` を除く）。依存関係のキーは `link` で、`status` などのほかのキーは `set` で変える。手で書くのは、「守ること」の例外（重複した記述）だけである
 3. `index.md` は、依存関係の整理では変えない。文書を廃止しても、リンクは残す。`log.md` には、行を追加するだけにする。既存の行は変えない
 
 ## 4. 記録して報告する

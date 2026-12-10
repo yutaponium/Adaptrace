@@ -163,7 +163,7 @@ function recordAdvice(
   const advice: string[] = [];
   if (frontmatter) {
     advice.push(
-      "the frontmatter is changed with commands: undo the change and make it with adaptrace set (title, sources; a source with a resource or url is recorded with stamp), adaptrace link (dependency keys) or adaptrace supersede (supersedes), or record it with adaptrace stamp (generated)",
+      "the frontmatter is changed with commands: undo the change and make it with adaptrace set (title, sources; a source with a resource or url is recorded with stamp), adaptrace link (dependency keys; it removes supersedes) or adaptrace supersede (adds supersedes), or record it with adaptrace stamp (generated)",
     );
   }
   if (body) {

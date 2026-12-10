@@ -62,7 +62,7 @@ async function issues(dir: string) {
   );
 }
 
-test("link: a new dependency gets a review request with the hash, settle removes it with verified", async () => {
+test("link: a new dependency gets a review request with the hash, review removes it with verified", async () => {
   const dir = await copy();
   // Without a hash in the latest record, the request could not tell a
   // change made before from the rewrite.
@@ -1078,4 +1078,60 @@ test("requests on a document without content_sha256 are refused at the entry che
   expect(kept.content[0]?.text).toContain(
     "call propose_migrate with reviewed: true and by",
   );
+});
+
+test("link --remove takes supersedes off with verified, so the dependents keep their review; --add does not (ADR-089)", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-link-"));
+  await cp("tests/fixtures/health", dir, { recursive: true });
+  await hashRecords(dir);
+  const cli = async (...args: string[]) => {
+    const io = capture();
+    const code = await run([...args, "--bundle", dir]);
+    const err = io.err();
+    mock.restore();
+    return { code, err };
+  };
+  // A dependent that reviewed the decision as it is now.
+  const r = await cli(
+    "link",
+    "tasks/d.md",
+    "--add",
+    "depends_on=/decisions/new.md",
+    "--reviewed",
+    "--by",
+    "human:sato",
+    "--write",
+  );
+  expect(r.err).toBe("");
+  expect(r.code).toBe(0);
+  const generated = (await fm(dir, "decisions/new.md")).generated;
+  const removed = await cli(
+    "link",
+    "decisions/new.md",
+    "--remove",
+    "supersedes=/decisions/old.md",
+    "--by",
+    "human:sato",
+    "--write",
+  );
+  expect(removed.err).toBe("");
+  expect(removed.code).toBe(0);
+  const after = await fm(dir, "decisions/new.md");
+  expect(after.supersedes).toBeUndefined();
+  expect(after.generated).toEqual(generated);
+  expect(after.verified).toBeDefined();
+  expect((await staleOf(dir, "tasks/d.md")).map((x) => x.kind)).not.toContain(
+    "older-than-dependency",
+  );
+  const added = await cli(
+    "link",
+    "decisions/new.md",
+    "--add",
+    "supersedes=/decisions/old.md",
+    "--by",
+    "human:sato",
+  );
+  expect(added.code).toBe(2);
+  expect(added.err).toContain("use supersede");
+  await rm(dir, { recursive: true, force: true });
 });

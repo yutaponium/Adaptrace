@@ -515,7 +515,7 @@ adaptrace link tasks/sender.md --add depends_on=/decisions/adr-0003-sms.md --rev
 adaptrace link tasks/sender.md --remove depends_on=/decisions/adr-0001-sendgrid.md --by human:sato     # only removed: verified
 ```
 
-- `--add <key>=<dependency>` adds and `--remove <key>=<dependency>` removes; both can be given more than once. The keys are `depends_on`, `derived_from`, `satisfies`, `blocks` and `changes`. `supersedes` is changed with `supersede`
+- `--add <key>=<dependency>` adds and `--remove <key>=<dependency>` removes; both can be given more than once. The keys are `depends_on`, `derived_from`, `satisfies`, `blocks` and `changes`. `supersedes` can be given with `--remove` only, to break a cycle, for example; it is added with `supersede` ([ADR-089](../../.adaptrace/decisions/adr-089-record-commands.md))
 - A dependency is a path from the bundle root, with or without the leading `/`. An added dependency is written as a bundle absolute path starting with `/`. A single value is not made a list when it was a single value or the key is new
 - The body and the other keys are left as they are. `generated` is left too, and `modified` is updated, except that a `status: draft` document gets `generated` (below)
 - For each dependency added, an entry is added to `review_requested`: `by` is `adaptrace/link`, and `because` the dependency added. `content_sha256` is set to the hash of the content after the rewrite. `stale` lists the request until `review` removes its entry
