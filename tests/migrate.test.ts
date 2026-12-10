@@ -2323,11 +2323,27 @@ test("migrate writes no hash for content keys outside the shape JSON has, from g
     });
     // A legacy timestamp, which a review would otherwise bring to the rules.
     await r.write("req/c.md", tagged("generated: 2026-11-01T10:00:00+09:00\n"));
+    // A legacy sha256 in a form the edit cannot write (a comment).
+    const d = tagged(GENERATED).replace(
+      "type: Requirement\n",
+      "type: Requirement # x\n",
+    );
+    const dh = documentHash(d, "req/d.md");
+    await r.write(
+      "req/d.md",
+      d.replace(
+        /^(generated: \{[^\n]*?) \}$/m,
+        `$1, sha256: { frontmatter: "${dh?.frontmatter}", body: "${dh?.body}" } }`,
+      ),
+    );
     const issues2 = formIssues(await loadBundle(r.bundle), undefined, {
       errors: false,
     });
     expect(issues2.find((x) => x.path === "req/c.md")?.remedy.kind).toBe(
       "hand",
+    );
+    expect(issues2.find((x) => x.path === "req/d.md")?.reason).toContain(
+      "not in the shape JSON has",
     );
     for (const p of ["req/a.md", "req/b.md"]) {
       const i = issues.find((x) => x.path === p);

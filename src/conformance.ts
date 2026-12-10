@@ -64,10 +64,10 @@ function recordIssue(concept: Concept): FormIssue | null {
   const issue = recordIssueOf(concept);
   // Content keys outside the shape JSON has get no hash (ADR-091): a
   // review or migrate would be refused, so the shape is fixed by hand
-  // first, as validate shows.
+  // first, as validate shows. A later version's hash is told as it is.
   if (
     issue !== null &&
-    (issue.remedy.kind === "reviewed" || issue.remedy.kind === "migrate") &&
+    issue.remedy.kind !== "update" &&
     !hashable([...concept.frontmatterLines, ""].join("\n") + concept.body)
   ) {
     return {
@@ -75,7 +75,10 @@ function recordIssue(concept: Concept): FormIssue | null {
       reason: `${issue.reason}, and its content keys are not in the shape JSON has (non-json-content)`,
       remedy: {
         kind: "hand",
-        fix: "fix the content keys by hand as adaptrace validate shows, then follow the advice for the rest",
+        fix:
+          issue.remedy.kind === "hand"
+            ? `fix the content keys by hand as adaptrace validate shows; also ${issue.remedy.fix}`
+            : "fix the content keys by hand as adaptrace validate shows, then follow the advice for the rest",
       },
     };
   }
