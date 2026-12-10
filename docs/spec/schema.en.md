@@ -280,9 +280,10 @@ content_sha256: { frontmatter: "v1:3a7f...", body: "v1:9c1e..." }
   - It covers `title`, the dependency keys and `sources`, without the `sha256` of each entry of `sources`
   - The content keys are written in the simple forms only ([ADR-091](../../.adaptrace/decisions/adr-091-hash-json-shape.md)), which every YAML 1.2 parser reads alike
     - On a top-level line, starting at column 0
-    - The value is a one-line scalar (plain, `"…"` or `'…'`), a one-line list of such scalars (`[a, b]`), or a block list (`- …`) whose items are either
-    - An item of `sources` may also be a mapping, on one line (`{ title: a }`) or as a block (lines of `title: a`). Its values are one-line scalars or one-line lists
+    - The value is a one-line scalar (plain, `"…"` or `'…'`), a one-line list of such scalars (`[a, b]`), or a block list (`- …`) of such scalars. A list cannot be an item of a list
+    - An item of `sources` may also be a mapping, on one line (`{ title: a }`) or as a block (lines of `title: a`). Its values are one-line scalars, one-line lists, or block lists of scalars. Adaptrace writes the lists in it as block lists
     - Keys are strings, not given twice in the same mapping
+    - A content key is written as `key:` only, not quoted, not as an explicit key starting with `?`, and without a space before `:`
     - A comment at the end of a line, and lines of comments only, may be written
   - Scalars are read by the YAML 1.2 core schema: `yes`, `on` and a value that looks like a date are strings, `017` is decimal 17, `0o17` is 15 and `0x1F` is 31. For `title` and `sources`, a missing key and `null` are both `null`
   - A document not in the simple forms is a `validate` error (`non-json-content`); fix it by hand. Multi-line scalars, block scalars (`|`, `>`), tags, anchors, aliases, merge keys, explicit keys and multi-line flows are all outside them

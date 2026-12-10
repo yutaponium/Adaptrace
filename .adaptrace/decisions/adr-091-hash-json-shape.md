@@ -7,9 +7,9 @@ depends_on:
   - /decisions/adr-070-content-hash-split.md
   - /decisions/adr-086-content-baseline.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-10T16:59:39Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-10T23:45:13Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T23:45:13Z }
-content_sha256: { frontmatter: "v1:749559ed8b531c0981021d47efc7ae5bafad4b8253000ca05b3499b63437c013", body: "v1:af8d94849d77a39f62938df782271ea3dfdb2c218b1ecf9434e00d280540f0e7" }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-10T23:55:19Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T23:55:19Z }
+content_sha256: { frontmatter: "v1:749559ed8b531c0981021d47efc7ae5bafad4b8253000ca05b3499b63437c013", body: "v1:136b38569cc843892b389756197d38a3bbdb883837564cc456e778198550bb80" }
 dependency_sha256:
   /decisions/adr-064-content-hash.md: v1:9b125e778484181bc0a42765daad937c6f2aa1489ffa973bcd2a6b89d74b73e8
   /decisions/adr-070-content-hash-split.md: v1:8900e7ae1dd8b223fc4d085aff056f4b55598dc080ac8ac92f7d609089f70d4f
@@ -31,8 +31,9 @@ dependency_sha256:
 
 - `v1` の内容のキーは、次の単純な書き方だけで書く（メンテナーの判断）
   - 列0から始まる最上位の行に書く
-  - 値は、1行のスカラー（引用符なし、`"…"`、`'…'`）、そのスカラーの1行のリスト（`[a, b]`）、そのどちらかを項目とするブロック形式のリスト（`- …`）のどれか
-  - `sources` の項目は、マッピングでもよい。1行（`{ title: a }`）か、ブロック形式（`title: a` の行の並び）で書く。値は、1行のスカラーか1行のリストにする
+  - 値は、1行のスカラー（引用符なし、`"…"`、`'…'`）、そのスカラーの1行のリスト（`[a, b]`）、そのスカラーを項目とするブロック形式のリスト（`- …`）のどれか。リストの項目にリストは書かない
+  - `sources` の項目は、マッピングでもよい。1行（`{ title: a }`）か、ブロック形式（`title: a` の行の並び）で書く。値は、1行のスカラー、1行のリスト、スカラーのブロック形式のリストのどれかにする。Adaptraceは、この中のリストをブロック形式で書く
+  - 内容のキーは、`key:` の形だけで書く。引用符を付けたキー、`?` で始まる明示的なキー、`:` の前に空白があるキーは使わない
   - キーは文字列で、同じマッピングで重複しない
 - この書き方に合わない文書は、`validate` のエラー（`non-json-content`）にする。手で修正する。複数行のスカラー、ブロックスカラー（`|`、`>`）、タグ、アンカー、エイリアス、マージキー、明示的なキー、複数行のフローは、どれも合わない
 - 単純な書き方の中でも、次のものはエラーにする

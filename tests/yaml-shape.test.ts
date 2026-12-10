@@ -35,7 +35,10 @@ test("the simple forms pass (ADR-091)", () => {
     "sources:\n- title: a\n  sha256: x",
     "sources: [{ title: a, resource: r.pdf }, rfp]",
     "sources:\n  - { title: a, authors: [x, y] }\n  - title: b\n    authors: [z]",
-    "sources:\n  - rfp\n  - [a, b]",
+    "sources:\n  - rfp\n  - { title: b }",
+    // As Adaptrace writes a list in an item of sources.
+    'sources:\n  - title: a\n    authors:\n      - x\n      - "y"\n    empty: []\n  - rfp',
+    "sources:\n- title: a\n  authors:\n  - x\n  note:",
     "title: 12",
     "title: 2026-12-01",
     // As Adaptrace writes values: one line, escaped.
@@ -72,7 +75,16 @@ test("other forms in the content keys are reported (ADR-091)", () => {
     ["depends_on:\n  - - /a", ["form"]],
     ["depends_on:\n  - /a\n   - /b", ["form"]],
     ["depends_on: [[/a]]", ["form"]],
-    ["sources:\n  - title: a\n    nested:\n      - x", ["form"]],
+    ["depends_on:\n  - [/a, /b]", ["form"]],
+    ["sources:\n  - rfp\n  - [a, b]", ["form"]],
+    ["sources:\n  - title: a\n    authors:\n      - [x]", ["form"]],
+    ["sources:\n  - title: a\n    authors:\n      - x\n     - y", ["form"]],
+    // A content key spelled otherwise, beside a simple line.
+    ['"title": y\ntitle: x', ["form"]],
+    ["'title': y\ntitle: x", ["form"]],
+    ["title : y\ntitle: x", ["form"]],
+    ["? title\n: y\ntitle: x", ["form"]],
+    ["sources:\n  - title: a\n    nested:\n      k: v", ["form"]],
     ["sources:\n  - <<: *s\n    title: a", ["form"]],
     ["sources:\n  - ? title\n    : a", ["form"]],
     ["base: &b { title: x }\n<<: *b", ["form"]],
@@ -118,5 +130,30 @@ test("validate reports a content key in another form as an error (ADR-091)", asy
     expect(found[0]?.message).toContain("one-line scalar");
   } finally {
     await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("what Adaptrace writes for content keys is in the simple forms (ADR-091)", async () => {
+  const { serializeDocument, editFrontmatter } = await import(
+    "../src/frontmatter"
+  );
+  const fm = {
+    type: "Task",
+    title: 'a: "b" #c\nd',
+    depends_on: ["/a", "/b"],
+    sources: [
+      { title: "yes", authors: ["x", "y"], size: 12, empty: [] },
+      "rfp",
+    ],
+  };
+  for (const text of [
+    serializeDocument(fm, ""),
+    editFrontmatter("---\ntype: Task\ntitle: A\n---\n", fm),
+  ]) {
+    const lines = text.split("\n");
+    const end = lines.indexOf("---", 1);
+    const yaml = yamlText(lines.slice(1, end));
+    const read = Bun.YAML.parse(yaml) as Record<string, unknown>;
+    expect(contentShapeIssues(yaml, read, V1_KEYS)).toEqual([]);
   }
 });

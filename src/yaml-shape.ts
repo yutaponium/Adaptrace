@@ -4,10 +4,11 @@
 // column 0 whose value is
 // - a one-line scalar (plain, "double-quoted" or 'single-quoted'),
 // - a one-line flow list of such scalars ([a, b]),
-// - or a block list (- item) of those;
+// - or a block list (- item) of such scalars;
 // and an item of sources may also be a mapping, one line ({ k: v }) or a
-// block (k: v lines), whose values are scalars or one-line lists. Keys are
-// strings, given once. The value read here by the YAML 1.2 core schema is
+// block (k: v lines), whose values are scalars, one-line lists or block
+// lists of scalars. No list is an item of a list. Keys are strings, given
+// once, and a content key is spelled `key:` only. The value read here by the YAML 1.2 core schema is
 // compared with what Bun read, so a mistake shows as a difference.
 
 export type ShapeIssue =
@@ -363,15 +364,37 @@ function entryValue(
     return v;
   }
   if (lines.length === 0) return null;
-  // A block list, its items at one indent.
+  // A block list, its items at one indent. An item is a scalar, or for
+  // sources a mapping; a list is no item, so no list nests in another.
   const out: unknown[] = [];
   const indent = indentOf(lines[0] as string);
   let map: { col: number; value: Record<string, unknown> } | null = null;
+  // A key of that mapping without a value on its line: a block list of
+  // scalars may follow, at its indent or more (as Adaptrace writes lists).
+  let open: { col: number; name: string; at: number } | null = null;
+  // A key and its value, the rest of `line`.
+  const pair = (line: Line, col: number, value: Record<string, unknown>) => {
+    const k = line.key(false);
+    if (k === null) form();
+    const name = k as string;
+    if (Object.hasOwn(value, name)) issues.add("duplicate-key");
+    line.spaces();
+    open = null;
+    if (line.atEnd()) {
+      value[name] = null;
+      open = { col, name, at: -1 };
+    } else {
+      value[name] = line.mapValue(false);
+      line.end();
+    }
+  };
   for (const l of lines) {
     if (/^ *\t/.test(l)) form();
     const at = indentOf(l);
-    if (at === indent && /^-(?:[ \t]|$)/.test(l.slice(at))) {
+    const dash = /^-(?:[ \t]|$)/.test(l.slice(at));
+    if (at === indent && dash) {
       map = null;
+      open = null;
       const item = new Line(l, issues);
       item.i = at + 1;
       item.spaces();
@@ -380,31 +403,48 @@ function entryValue(
         continue;
       }
       const col = item.i;
-      if (sources) {
-        const k = item.key(false);
-        if (k !== null) {
+      if (sources && item.peek() !== "{" && item.peek() !== "[") {
+        const start = item.i;
+        if (item.key(false) !== null) {
+          item.i = start;
           const value: Record<string, unknown> = Object.create(null);
-          value[k] = item.mapValue(false);
-          item.end();
+          pair(item, col, value);
           map = { col, value };
           out.push(value);
           continue;
         }
       }
+      if (item.peek() === "[") form();
       out.push(item.value(false, sources));
+      item.end();
+      continue;
+    }
+    // An item of the block list under a key of that mapping.
+    const o = open as { col: number; name: string; at: number } | null;
+    if (map !== null && o !== null && at >= o.col && dash) {
+      if (o.at === -1) {
+        o.at = at;
+        map.value[o.name] = [];
+      }
+      if (at !== o.at) form();
+      const item = new Line(l, issues);
+      item.i = at + 1;
+      item.spaces();
+      const list = map.value[o.name] as unknown[];
+      if (item.atEnd()) {
+        list.push(null);
+        continue;
+      }
+      if (item.peek() === "[" || item.peek() === "{") form();
+      list.push(item.scalar(false).value);
       item.end();
       continue;
     }
     // A key of the block mapping an item started.
     if (map !== null && at === map.col) {
-      const pair = new Line(l, issues);
-      pair.i = at;
-      const k = pair.key(false);
-      if (k === null) form();
-      const name = k as string;
-      if (Object.hasOwn(map.value, name)) issues.add("duplicate-key");
-      map.value[name] = pair.mapValue(false);
-      pair.end();
+      const line = new Line(l, issues);
+      line.i = at;
+      pair(line, at, map.value);
       continue;
     }
     form();
@@ -436,6 +476,25 @@ function same(a: unknown, b: unknown): boolean {
   return JSON.stringify(norm(a)) === JSON.stringify(norm(b));
 }
 
+// Whether a top-level line gives a content key in a spelling other than
+// `key:` at column 0.
+function otherSpelling(text: string, keys: readonly string[]): boolean {
+  const line = new Line(text, new Set());
+  try {
+    if (text.startsWith("?") && blank(text[1])) {
+      line.i = 1;
+      line.spaces();
+      const k = line.scalar(false).value;
+      return typeof k === "string" && keys.includes(k);
+    }
+    const k = line.key(false);
+    return k !== null && keys.includes(k);
+  } catch (e) {
+    if (e instanceof Form) return false;
+    throw e;
+  }
+}
+
 // The issues in the content keys `keys` of a frontmatter: `yaml` its text
 // between the delimiters, `fm` what Bun read.
 export function contentShapeIssues(
@@ -451,7 +510,12 @@ export function contentShapeIssues(
   const values = new Map<string, { v: unknown } | null>();
   for (let i = 0; i < lines.length; i++) {
     const m = /^([^\s#"'][^:]*?):(?=[ \t]|$)(.*)$/.exec(lines[i] as string);
-    if (m === null || !keys.includes(m[1] as string)) continue;
+    if (m === null || !keys.includes(m[1] as string)) {
+      // A content key spelled otherwise (quoted, explicit, or with a space
+      // before ':'): not a simple form, even beside a simple line.
+      if (otherSpelling(lines[i] as string, keys)) found.add("form");
+      continue;
+    }
     const key = m[1] as string;
     // Its lines: indented ones, block list items at column 0, comments
     // and blank lines, up to the next top-level line.
