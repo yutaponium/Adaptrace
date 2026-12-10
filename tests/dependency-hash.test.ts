@@ -263,8 +263,8 @@ test("migrate raises format 1 to 2 and takes dependency_sha256 from the dates, o
   // Read commands tell that the bundle is not migrated.
   const before = await cli(dir, ["stale"]);
   expect(before.err).toContain("not migrated to data format 2");
-  // It tells that a document without content_sha256 is not compared.
-  expect(before.err).toContain("one without it is not compared");
+  // It tells that a dependency without content_sha256 is not compared.
+  expect(before.err).toContain("a dependency without it is not compared");
   const plan = await cli(dir, ["migrate", "--write"]);
   expect(plan.err).toBe("");
   expect(plan.code).toBe(0);
@@ -1278,4 +1278,59 @@ test("a dependency with only verified has the version of its earliest verified; 
   expect(await staleKinds(dir, "tasks/w.md")).toEqual([
     "older-than-dependency",
   ]);
+});
+
+test("migrate --reviewed that writes generated beside verified alone keeps the dependents as they were", async () => {
+  const dir = await bundle();
+  await writeFile(
+    join(dir, "requirements/v.md"),
+    baselined(
+      doc(
+        "Requirement",
+        "V",
+        "verified: { by: human:sato, at: 2026-11-03T10:00:00+09:00 }\n",
+      ),
+      "requirements/v.md",
+    ),
+  );
+  await put(
+    dir,
+    "tasks/w.md",
+    doc(
+      "Task",
+      "W",
+      `depends_on: /requirements/v.md\n${gen("2026-11-04T10:00:00+09:00")}`,
+    ),
+  );
+  expect((await review(dir, "tasks/w.md", "requirements/v.md")).code).toBe(0);
+  expect(await staleKinds(dir, "tasks/w.md")).toEqual([]);
+  const r = await cli(dir, [
+    "migrate",
+    "requirements/v.md",
+    "--reviewed",
+    "--by",
+    "human:ito",
+    "--write",
+  ]);
+  expect(r.err).toBe("");
+  expect(r.code).toBe(0);
+  expect(await staleKinds(dir, "tasks/w.md")).toEqual([]);
+});
+
+test("the version of the earliest verified does not depend on the order of the entries", () => {
+  const fm = (order: number[]) => {
+    const entries = [
+      { by: "human:b", at: "2026-11-03T10:00:00+09:00" },
+      { by: "human:a", at: "2026-11-03T01:00:00Z" },
+    ];
+    return {
+      content_sha256: {
+        frontmatter: `v1:${"a".repeat(64)}`,
+        body: `v1:${"b".repeat(64)}`,
+      },
+      verified: order.map((i) => entries[i]),
+    };
+  };
+  expect(versionOf(fm([0, 1]))).toBe(versionOf(fm([1, 0])));
+  expect(versionOf(fm([0, 1]))).not.toBeNull();
 });

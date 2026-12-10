@@ -54,7 +54,16 @@ export function versionOf(fm: Frontmatter | null | undefined): string | null {
     const r = usableRecord(entry);
     if (r === null) continue;
     const time = timeOf(r.at);
-    if (earliest === null || time < earliest.time) earliest = { ...r, time };
+    // Ties are broken by by, then at, so the order of the list (a merge
+    // may change it) does not change the version.
+    if (
+      earliest === null ||
+      time < earliest.time ||
+      (time === earliest.time &&
+        (r.by < earliest.by || (r.by === earliest.by && r.at < earliest.at)))
+    ) {
+      earliest = { ...r, time };
+    }
   }
   // Marked, so a generated later written with the same by and at moves it.
   return earliest === null

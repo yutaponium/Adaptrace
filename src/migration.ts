@@ -439,6 +439,18 @@ export function planMigrate(
           steps: ["reviewed"],
         });
       }
+      // A review that keeps the meaning but writes generated anew (one
+      // that could not be used, or none beside verified) moves the
+      // version: its dependents compare from the dates too.
+      const after = current();
+      for (const path of keeping) {
+        if (
+          versionOf(bundle.concepts.get(path)?.frontmatter) !==
+          versionOf(after.concepts.get(path)?.frontmatter)
+        ) {
+          hashed.add(path);
+        }
+      }
       if (hashed.size > 0) {
         merge(
           changes,
