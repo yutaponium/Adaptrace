@@ -388,7 +388,9 @@ class Reader {
     this.col = (this.lines[this.line] as string).length;
     if (indent === -1) indent = Math.max(n + 1, 0);
     // A line of spaces up to the indent is empty; one past it is content.
-    const texts = body.map((t) => t.slice(indent));
+    const texts = body.map((t) =>
+      t.trim() === "" && lead(t) < indent ? "" : t.slice(indent),
+    );
     let last = texts.length;
     while (last > 0 && texts[last - 1] === "") last--;
     const content = texts.slice(0, last);
@@ -620,6 +622,7 @@ class Reader {
   entries: {
     name: string;
     plain: boolean;
+    stringKey: boolean;
     value: unknown;
     issues: Set<ShapeIssue>;
   }[] = [];
@@ -661,7 +664,13 @@ class Reader {
         if (open === "{") map[name] = value;
         else list.push({ [name]: value });
         if (root) {
-          this.entries.push({ name, plain: e.plain, value, issues: this.sink });
+          this.entries.push({
+            name,
+            plain: e.plain,
+            stringKey: typeof e.key === "string",
+            value,
+            issues: this.sink,
+          });
         }
       } else {
         list.push(e.key);
@@ -729,6 +738,8 @@ export function contentShapeIssues(
     const last = new Map<string, { v: unknown } | null>();
     for (const e of r.entries) {
       if (e.plain && e.name === "<<") found.add("merge-key");
+      // A key that is not a string (an alias) may set a content key.
+      if (!e.stringKey) found.add("unreadable");
       if (!isContent(e.name)) continue;
       if (last.has(e.name)) found.add("duplicate-key");
       for (const i of e.issues) found.add(i);
