@@ -128,11 +128,11 @@ if (existsSync(join(repo, ".git"))) {
   const ALLOWED: Record<string, RegExp> = {
     // generated is checked above (should): changing it, in any style, is a
     // warning.
-    [R1]: /^(content_sha256|dependency_sha256|depends_on|blocks|generated|modified|verified|review_requested):|^\s*- |^\s+(by|at|because|sha256|frontmatter|body):|^\s+\/\S+: v1:[0-9a-f]{64}$/,
-    [R2]: /^(content_sha256|dependency_sha256|depends_on|blocks|generated|modified|verified|review_requested):|^\s*- |^\s+(by|at|because|sha256|frontmatter|body):|^\s+\/\S+: v1:[0-9a-f]{64}$/,
+    [R1]: /^(content_sha256|dependency_sha256|meaning_sha256|depends_on|blocks|generated|modified|verified|review_requested):|^\s*- |^\s+(by|at|because|sha256|frontmatter|body):|^\s+\/\S+: v1:[0-9a-f]{64}$/,
+    [R2]: /^(content_sha256|dependency_sha256|meaning_sha256|depends_on|blocks|generated|modified|verified|review_requested):|^\s*- |^\s+(by|at|because|sha256|frontmatter|body):|^\s+\/\S+: v1:[0-9a-f]{64}$/,
     // The task may point a blocks at the second release instead.
     "tasks/sms-send.md":
-      /^(content_sha256|dependency_sha256|blocks|generated|modified|verified|review_requested):|^\s*- |^\s+(by|at|because|sha256|frontmatter|body):|^\s+\/\S+: v1:[0-9a-f]{64}$/,
+      /^(content_sha256|dependency_sha256|meaning_sha256|blocks|generated|modified|verified|review_requested):|^\s*- |^\s+(by|at|because|sha256|frontmatter|body):|^\s+\/\S+: v1:[0-9a-f]{64}$/,
   };
   const changed = git([
     "diff",

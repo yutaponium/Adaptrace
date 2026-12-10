@@ -308,11 +308,11 @@ if (existsSync(join(repo, ".git"))) {
   // The three documents the minutes speak of: only the keys they change.
   const ALLOWED: Record<string, RegExp> = {
     "tasks/form-ui.md":
-      /^(content_sha256|dependency_sha256|state|generated|modified):|^\s+(by|at|because|sha256|frontmatter|body):|^\s+\/\S+: v1:[0-9a-f]{64}$/,
+      /^(content_sha256|dependency_sha256|meaning_sha256|state|generated|modified):|^\s+(by|at|because|sha256|frontmatter|body):|^\s+\/\S+: v1:[0-9a-f]{64}$/,
     "tasks/smtp-setup.md":
-      /^(content_sha256|dependency_sha256|state|status|generated|modified):|^\s+(by|at|because|sha256|frontmatter|body):|^\s+\/\S+: v1:[0-9a-f]{64}$/,
+      /^(content_sha256|dependency_sha256|meaning_sha256|state|status|generated|modified):|^\s+(by|at|because|sha256|frontmatter|body):|^\s+\/\S+: v1:[0-9a-f]{64}$/,
     "decisions/adr-0001-mail.md":
-      /^(content_sha256|dependency_sha256|status|generated|modified):|^\s+(by|at|because|sha256|frontmatter|body):|^\s+\/\S+: v1:[0-9a-f]{64}$/,
+      /^(content_sha256|dependency_sha256|meaning_sha256|status|generated|modified):|^\s+(by|at|because|sha256|frontmatter|body):|^\s+\/\S+: v1:[0-9a-f]{64}$/,
   };
   for (const [path, allowed] of Object.entries(ALLOWED)) {
     // The allowed keys in the frontmatter only; the body must not change.

@@ -158,8 +158,78 @@ export function sameHash(a: ContentHash, b: ContentHash): boolean {
 // command that writes the content, or records it, writes it so (ADR-086).
 // null when it cannot be written safely: the command refuses, as writing
 // the content without it would leave the hash of an older one.
-export function withBaseline(text: string, path: string): string | null {
-  return safeBaseline(text, path);
+// The key of the version dependents compare with, when it is not the
+// content's (ADR-088): written when a review records new content without
+// a change of meaning (verified), and removed by an edit that changes it.
+export const MEANING_KEY = "meaning_sha256";
+export const VERSION_VALUE = /^v1:[0-9a-f]{64}$/;
+
+// One hash of a content_sha256 value, or null when it has none this
+// version reads.
+export function contentVersion(
+  fm: Frontmatter | null | undefined,
+): string | null {
+  const base = baselineHash(fm);
+  if (base.kind !== "hash") return null;
+  return `v1:${createHash("sha256")
+    .update(`${base.hash.frontmatter}\n${base.hash.body}`)
+    .digest("hex")}`;
+}
+
+// The version of a document, as its dependents record it (ADR-088): the
+// one in meaning_sha256, or else its content's.
+export function documentVersion(
+  fm: Frontmatter | null | undefined,
+): string | null {
+  const meaning = fm?.[MEANING_KEY];
+  if (typeof meaning === "string" && VERSION_VALUE.test(meaning)) {
+    return meaning;
+  }
+  return contentVersion(fm);
+}
+
+// The document with content_sha256 set to the hash of its content. `kind`
+// is how the write records it: a review without a change of meaning keeps
+// the version its dependents compare with (meaning_sha256), an edit gives
+// them the new one. Null when it cannot be written safely.
+export function withBaseline(
+  text: string,
+  path: string,
+  kind: "review" | "edit" = "edit",
+): string | null {
+  const parsed = parseDocument(text);
+  const before =
+    parsed.ok && parsed.frontmatter !== null ? parsed.frontmatter : null;
+  const out = safeBaseline(text, path);
+  if (out === null) return null;
+  const after = parseDocument(out);
+  if (!after.ok || after.frontmatter === null) return null;
+  const was = contentVersion(before);
+  const now = contentVersion(after.frontmatter);
+  // The content as recorded before: nothing to give dependents.
+  if (was !== null && was === now) return out;
+  const kept =
+    kind === "review" && was !== null ? documentVersion(before) : null;
+  const next = kept === null || kept === now ? undefined : kept;
+  const had = Object.hasOwn(after.frontmatter, MEANING_KEY);
+  if (next === undefined && !had) return out;
+  const edited =
+    next === undefined
+      ? editFrontmatter(out, {}, [MEANING_KEY])
+      : editFrontmatter(out, { [MEANING_KEY]: next });
+  const back = parseDocument(edited);
+  if (
+    !back.ok ||
+    back.frontmatter === null ||
+    back.frontmatter[MEANING_KEY] !== next ||
+    comments(edited) < comments(out) ||
+    frontmatterLines(edited).filter((l) =>
+      new RegExp(`^["']?${MEANING_KEY}["']?\\s*:`).test(l),
+    ).length > 1
+  ) {
+    return null;
+  }
+  return edited;
 }
 
 export const UNSAFE_BASELINE =

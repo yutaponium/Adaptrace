@@ -228,6 +228,7 @@ if (git) {
       "modified",
       "content_sha256",
       "dependency_sha256",
+      "meaning_sha256",
     ],
     [SMS]: [
       "probability",
@@ -236,6 +237,7 @@ if (git) {
       "modified",
       "content_sha256",
       "dependency_sha256",
+      "meaning_sha256",
     ],
     [OLD]: [
       "state",
@@ -244,6 +246,7 @@ if (git) {
       "modified",
       "content_sha256",
       "dependency_sha256",
+      "meaning_sha256",
     ],
   };
   const changed = run([

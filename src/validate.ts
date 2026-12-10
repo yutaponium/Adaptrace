@@ -1,6 +1,12 @@
 import { type Bundle, type Concept, findLine } from "./bundle";
 import { buildGraph, findCycles, type Graph } from "./graph";
-import { BASELINE_KEY, baselineHash, HASH_METHOD } from "./hash";
+import {
+  BASELINE_KEY,
+  baselineHash,
+  HASH_METHOD,
+  MEANING_KEY,
+  VERSION_VALUE,
+} from "./hash";
 import { forEachProseLine } from "./links";
 import { realDay } from "./list";
 import {
@@ -245,6 +251,22 @@ function checkConcept(concept: Concept, issues: Issue[]) {
       "warning",
       SEEN_KEY,
       `'${SEEN_KEY}' must be a mapping from a bundle path starting with '/' to '${HASH_METHOD}:' and 64 lowercase hexadecimal digits; adaptrace review writes it`,
+    );
+  }
+
+  // The version dependents compare with, when a review kept it (ADR-088):
+  // 'v1:' and 64 hexadecimal digits. Another value is not read, and the
+  // content's version is used.
+  const meaning = fm[MEANING_KEY];
+  if (
+    meaning !== undefined &&
+    (typeof meaning !== "string" || !VERSION_VALUE.test(meaning))
+  ) {
+    at(
+      "invalid-dependency-hash",
+      "warning",
+      MEANING_KEY,
+      `'${MEANING_KEY}' must be '${HASH_METHOD}:' and 64 lowercase hexadecimal digits; adaptrace review writes it`,
     );
   }
 

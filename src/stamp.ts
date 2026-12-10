@@ -298,7 +298,13 @@ export function planStamp(
       }
     }
     // The content recorded, in content_sha256 (ADR-086).
-    const baselined = withBaseline(withModified(text, docStamp), path);
+    // A review without a change of meaning keeps the version dependents
+    // compare with (ADR-088).
+    const baselined = withBaseline(
+      withModified(text, docStamp),
+      path,
+      options.verified ? "review" : "edit",
+    );
     if (baselined === null) return { error: `${path}: ${UNSAFE_BASELINE}` };
     changes.push({
       path,

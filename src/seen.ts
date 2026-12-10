@@ -5,7 +5,6 @@
 // content_sha256 now; no date is read, so the order records were written
 // in, branches and clocks do not matter.
 
-import { createHash } from "node:crypto";
 import type { Bundle, Concept } from "./bundle";
 import type { Frontmatter } from "./frontmatter";
 import {
@@ -15,7 +14,7 @@ import {
   parseDocument,
 } from "./frontmatter";
 import { conceptAt, dependencyTargets } from "./graph";
-import { baselineHash } from "./hash";
+import { documentVersion } from "./hash";
 import { reviewedAt, updatedOf } from "./history";
 import { resolvePath } from "./links";
 import { DEPENDENCY_KEYS } from "./schema";
@@ -33,11 +32,7 @@ export const PROPAGATING_KEYS = (
 // content_sha256, or null when it has none this version reads (never
 // recorded, or a later method), and is not compared.
 export function versionOf(fm: Frontmatter | null | undefined): string | null {
-  const base = baselineHash(fm);
-  if (base.kind !== "hash") return null;
-  return `v1:${createHash("sha256")
-    .update(`${base.hash.frontmatter}\n${base.hash.body}`)
-    .digest("hex")}`;
+  return documentVersion(fm);
 }
 
 // Whether the document has a record (generated, timestamp or verified) a

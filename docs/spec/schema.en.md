@@ -32,6 +32,7 @@ This document defines the rules that Adaptrace adds on top of OKF. The reasons f
 | `verified` | | `{ by, at }` or a list of them. A record of a review that needed no change | OKF |
 | `content_sha256` | | `{ frontmatter, body }`. The hash of the content when Adaptrace last wrote or recorded it ("Content hash" below). Not written by hand | Adaptrace |
 | `dependency_sha256` | | The version of each dependency when the document was last reviewed ("Dependency review record" below). Not written by hand | Adaptrace |
+| `meaning_sha256` | | The version dependents compare with. Kept from before when a review that changed no meaning records new content ("Dependency review record" below). Not written by hand | Adaptrace |
 | `stale_after` | | The document is treated as old after this datetime | OKF |
 | `review_requested` | | A list of `{ by, at, because }`: the review requests, not settled yet, for a document Adaptrace rewrote on its own ("Review requests" below) | Adaptrace |
 | `resource` | | What the document represents (a URI or a path). If it is a local file, `stale` reports changes to it | OKF |
@@ -122,7 +123,7 @@ It reads links of the form `[text](target)` and reference-style links (`[text][1
 | warning | `invalid-review-requested` | `review_requested` is not a list, or has an entry without a non-empty `by` or without an `at` with a UTC offset, or a `because` that does not start with `/`. `because` may be left out or `null`. A `because` naming a document that no longer exists is not warned about ([ADR-065](../../.adaptrace/decisions/adr-065-review-requested.md)) |
 | warning | `stale-generated` | The content (the body, `title`, a dependency key, `sources`) changed, but neither `generated` nor `verified` changed ("Detecting missed updates" below). Only `validate` in the CLI and MCP checks this, by `content_sha256`. A document without `content_sha256` is not checked (`missing-content-hash`) |
 | warning | `missing-recommended` | A recommended key of the type is missing (see "Recommended keys" below). Checked only with `--strict` |
-| warning | `invalid-dependency-hash` | `dependency_sha256` is not a mapping from paths starting with `/` to `v1:` and 64 lowercase hexadecimal digits ("Dependency review record" below) |
+| warning | `invalid-dependency-hash` | `dependency_sha256` is not a mapping from paths starting with `/` to `v1:` and 64 lowercase hexadecimal digits, or `meaning_sha256` is not `v1:` and 64 lowercase hexadecimal digits ("Dependency review record" below) |
 | warning | `invalid-content-hash` | `content_sha256` is not a mapping with the two keys `frontmatter` and `body`, or a `v1:` value is not followed by 64 lowercase hexadecimal digits, or a value does not start with a method name (`v2:` and so on) ("Content hash" below) |
 | warning | `unknown-hash-method` | `content_sha256` uses a method this version does not know (`v2:` and so on). That document is not checked. It does not change the exit code, even with `--strict`. That document is shown as `missing-content-hash` too |
 | warning | `missing-content-hash` | A document with a record (`generated`, `verified`) or a review request has no `content_sha256`. Also shown when `content_sha256` uses an unknown method (with `unknown-hash-method`). A change without a record is not checked in this document (no `stale-generated`). `adaptrace migrate` adds it ("Migrating a bundle" below). The commands that write refuse this document ("The entry check" below). Up to v2.x, it was shown only with `--strict`, and the document was checked with git |
@@ -312,7 +313,9 @@ dependency_sha256:
 ```
 
 - A key is the dependency's bundle absolute path, for the keys `stale` follows (`depends_on`, `derived_from`, `satisfies`). A dependency with `status: deprecated` is recorded too. But `stale`, `impact` and `progress` compare a document by `dependency_sha256` neither with a deprecated dependency nor with the dependencies behind it, including when the target of `impact` is deprecated. Then `impact` and `assess` warn so and point to `health` (`warning` in MCP). Nobody reviews a deprecated document, so it passes no change on. `health` reports dependencies on deprecated documents. `progress` waits for the review of the dependencies behind a deprecated one; when one of them is the change request, it compares with the request's `received_at`
-- A value is the version made from the dependency's `content_sha256`: `v1:` and the SHA-256, in lowercase hexadecimal, of its `frontmatter` and `body` values joined by LF, in UTF-8
+- A value is the dependency's version: its `meaning_sha256` if it has one, or else one made from its `content_sha256`: `v1:` and the SHA-256, in lowercase hexadecimal, of its `frontmatter` and `body` values joined by LF, in UTF-8
+- `meaning_sha256` keeps a review that changed no meaning from passing a change on to dependents. When a write that records `verified` changes `content_sha256`, the version before is kept in `meaning_sha256`, or the one already there stays. A typo fix recorded with `review` leaves the dependents as they were
+- An edit that changes the content (a record that writes `generated`, `set`, `review --meaning-changed` and so on) removes `meaning_sha256`, and dependents compare with the new version. A write that leaves the content as it was does not change `meaning_sha256`
 - A document with a record (`generated`, `timestamp`, `verified`) is compared with each dependency that has `content_sha256`. When the entry differs from the dependency's version now, or there is none, the dependency changed after the document was last reviewed
 - A document without a record, and a dependency without `content_sha256`, are not compared
 - The commands that write decide the values by the kind of record
@@ -322,7 +325,7 @@ dependency_sha256:
   - An `assess` proposal that writes `generated` sets the version now of the dependency judged only
   - A new document gets the version now of every dependency: `new`, `extract --write`, `meeting --write`, a new task of `sync`, and the MCP `propose_document`
   - Every command removes the entries for documents no longer depended on, and writes none for a dependency without `content_sha256`. When no entry is left, the key is removed
-- Do not write it by hand. `validate` warns about a value of another shape with `invalid-dependency-hash`. An entry that cannot be read counts as missing
+- Do not write it by hand. `validate` warns about a value of another shape with `invalid-dependency-hash`, and about `meaning_sha256` too. An entry that cannot be read counts as missing
 - `progress` compares the starting documents and the change request by the datetime of `received_at` ("Review progress" below)
 
 ### Migrating a bundle (`adaptrace migrate`)

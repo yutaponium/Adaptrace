@@ -401,7 +401,11 @@ export async function assess(
     const baselined =
       stamp === null || !reviewed || recorded === null
         ? null
-        : withBaseline(withModified(recorded, stamp), item.path);
+        : withBaseline(
+            withModified(recorded, stamp),
+            item.path,
+            moves ? "edit" : "review",
+          );
     // The dependencies reviewed, in dependency_sha256 (ADR-088): all for a
     // verified (none other is hidden, as checked above); for an update,
     // only the one assessed, which the update answers.

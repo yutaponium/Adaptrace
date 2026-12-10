@@ -572,25 +572,94 @@ test("stamp of several documents takes a dependency recorded in the same write a
   expect(await staleKinds(dir, "tasks/u.md")).toEqual([]);
 });
 
-test("stamp --verified of several documents asks about a dependency that changes in the same write", async () => {
+test("stamp --verified of several documents: a dependency recorded without a change of meaning asks nothing of its dependents", async () => {
   const dir = await bundle();
   // r's body is edited by hand: its recorded version is unchanged, so t is
   // not stale yet.
   const r = await readFile(join(dir, "requirements/r.md"), "utf8");
   await writeFile(join(dir, "requirements/r.md"), `${r}\nMore.\n`);
-  const args = [
-    "stamp",
-    "tasks/t.md",
-    "requirements/r.md",
-    "--verified",
-    "--by",
-    "human:sato",
-  ];
-  const refused = await cli(dir, args);
-  expect(refused.code).toBe(2);
-  expect(refused.err).toContain("requirements/r.md");
   expect(
-    (await cli(dir, [...args, "--ack", "requirements/r.md", "--write"])).code,
+    (
+      await cli(dir, [
+        "stamp",
+        "tasks/t.md",
+        "requirements/r.md",
+        "--verified",
+        "--by",
+        "human:sato",
+        "--write",
+      ])
+    ).code,
   ).toBe(0);
   expect(await staleKinds(dir, "tasks/t.md")).toEqual([]);
+  expect(await meaning(dir, "requirements/r.md")).toMatch(/^v1:/);
 });
+
+test("a review without a change of meaning keeps the version dependents compare with; an edit or --meaning-changed gives them the new one", async () => {
+  const dir = await bundle();
+  const typo = async () => {
+    const r = await readFile(join(dir, "requirements/r.md"), "utf8");
+    await writeFile(join(dir, "requirements/r.md"), `${r}\nTypo fixed.\n`);
+  };
+  // A wording fix, reviewed: t stays as it was.
+  await typo();
+  expect((await review(dir, "requirements/r.md")).code).toBe(0);
+  expect(await meaning(dir, "requirements/r.md")).toMatch(/^v1:/);
+  expect(await staleKinds(dir, "tasks/t.md")).toEqual([]);
+  // Another, still: the version kept is the one before both.
+  const kept = await meaning(dir, "requirements/r.md");
+  await typo();
+  expect((await review(dir, "requirements/r.md")).code).toBe(0);
+  expect(await meaning(dir, "requirements/r.md")).toBe(kept);
+  expect(await staleKinds(dir, "tasks/t.md")).toEqual([]);
+  // A change of meaning: t is to review, and the key is gone.
+  await typo();
+  expect(
+    (
+      await cli(dir, [
+        "review",
+        "requirements/r.md",
+        "--meaning-changed",
+        "--by",
+        "human:sato",
+        "--write",
+      ])
+    ).code,
+  ).toBe(0);
+  expect(await meaning(dir, "requirements/r.md")).toBeUndefined();
+  expect(await staleKinds(dir, "tasks/t.md")).toEqual([
+    "older-than-dependency",
+  ]);
+});
+
+test("an edit after a review without a change of meaning gives dependents the new version", async () => {
+  const dir = await bundle();
+  const r = await readFile(join(dir, "requirements/r.md"), "utf8");
+  await writeFile(join(dir, "requirements/r.md"), `${r}\nTypo fixed.\n`);
+  expect((await review(dir, "requirements/r.md")).code).toBe(0);
+  expect(await meaning(dir, "requirements/r.md")).toMatch(/^v1:/);
+  // set of a key out of the content: nothing changes for t.
+  expect(
+    (
+      await cli(dir, [
+        "set",
+        "requirements/r.md",
+        "--set",
+        "owner=sato",
+        "--by",
+        "human:sato",
+        "--write",
+      ])
+    ).code,
+  ).toBe(0);
+  expect(await meaning(dir, "requirements/r.md")).toMatch(/^v1:/);
+  expect(await staleKinds(dir, "tasks/t.md")).toEqual([]);
+  expect((await retitle(dir, "requirements/r.md", "Login v2")).code).toBe(0);
+  expect(await meaning(dir, "requirements/r.md")).toBeUndefined();
+  expect(await staleKinds(dir, "tasks/t.md")).toEqual([
+    "older-than-dependency",
+  ]);
+});
+
+const meaning = async (dir: string, path: string) =>
+  (await loadBundle(dir)).concepts.get(path)?.frontmatter.meaning_sha256;
