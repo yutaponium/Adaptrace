@@ -527,7 +527,7 @@ adaptrace link tasks/sender.md --remove depends_on=/decisions/adr-0001-sendgrid.
 - When `verified` is written, the "Checks before writing `verified`" are made
 - For a `status: draft` document, neither a request nor `verified` is written, but `generated` (`--reviewed` and `--ack` are usage errors): a `status: draft` document is still being written, and a change of its dependencies is part of writing it
 - These are usage errors
-  - A `status: deprecated` document
+  - A `status: deprecated` document, except a change that only removes `supersedes`: one written back to its new document makes a cycle
   - A document `validate` still reports an error for after the change. An error the change fixes does not count: removing a dependency on a document that no longer exists is accepted. A change that makes a cycle is refused
   - A document whose content changed without a record after its latest record (`stale-generated`). Record it with `stamp` first. `status: draft` documents are not refused
   - A document that does not follow the rules ("The entry check" above)

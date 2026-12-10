@@ -136,7 +136,18 @@ export function planLink(
   const refused = entryCheck(bundle, [path]);
   if (refused !== null) return { error: refused };
   const fm = doc.frontmatter;
-  if (fm.status === "deprecated") return { error: `${path} is deprecated` };
+  // A deprecated document changes no dependency, but for taking a
+  // supersedes off: one written back to its new document makes a cycle.
+  if (
+    fm.status === "deprecated" &&
+    !(
+      add.length === 0 &&
+      remove.length > 0 &&
+      remove.every((r) => r.key === "supersedes")
+    )
+  ) {
+    return { error: `${path} is deprecated` };
+  }
   // The dependencies whose changes it is compared with now (ADR-088): one
   // added again under another key is not new to it.
   const tracked = new Set(propagatingTargets(bundle, fm, path));

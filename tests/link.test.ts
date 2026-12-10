@@ -1133,5 +1133,29 @@ test("link --remove takes supersedes off with verified, so the dependents keep t
   );
   expect(added.code).toBe(2);
   expect(added.err).toContain("use supersede");
+  // A deprecated document: only a supersedes is taken off, as one written
+  // back to its new document makes a cycle.
+  const deprecated = await cli(
+    "link",
+    "decisions/old.md",
+    "--remove",
+    "supersedes=/decisions/older.md",
+    "--by",
+    "human:sato",
+    "--write",
+  );
+  expect(deprecated.err).toBe("");
+  expect(deprecated.code).toBe(0);
+  expect((await fm(dir, "decisions/old.md")).supersedes).toBeUndefined();
+  const other = await cli(
+    "link",
+    "decisions/old.md",
+    "--add",
+    "depends_on=/requirements/r.md",
+    "--by",
+    "human:sato",
+  );
+  expect(other.code).toBe(2);
+  expect(other.err).toContain("decisions/old.md is deprecated");
   await rm(dir, { recursive: true, force: true });
 });

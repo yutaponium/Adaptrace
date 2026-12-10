@@ -532,7 +532,7 @@ adaptrace link tasks/sender.md --remove depends_on=/decisions/adr-0001-sendgrid.
 - `verified` を書くときは、「`verified` を書く前の確認」を行います
 - `status: draft` の文書では、依頼も `verified` も書かず、`generated` を書きます。`--reviewed` と `--ack` は使い方の誤りです。`status: draft` の文書は作成中で、依存関係の変更も作成の一部だからです
 - 次の場合は、使い方の誤りです
-  - `status: deprecated` の文書
+  - `status: deprecated` の文書。ただし、`supersedes` を外すだけの変更は除きます。新しい文書を指す `supersedes` を書き戻すと、循環依存になるためです
   - 変更の後も、その文書に `validate` のエラーが残る。変更で解消するエラーは除きます。存在しない依存先を外す変更は受け付けます。循環依存を作る変更は断ります
   - 最新の記録の後に、記録なしで内容が変わっている文書（`stale-generated`）。先に `stamp` で記録してください。`status: draft` の文書は除きます
   - 規則に合わない文書（上の「共通の検査」）
