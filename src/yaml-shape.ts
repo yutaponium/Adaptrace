@@ -795,7 +795,9 @@ function shapeIssues(
   const found = new Set<ShapeIssue>();
   let r: Reader;
   try {
-    r = new Reader(yaml);
+    // A byte order mark at the start of the stream is not text: YAML and
+    // Bun drop it.
+    r = new Reader(yaml.replace(/^\uFEFF/, ""));
   } catch {
     return ["unreadable"];
   }

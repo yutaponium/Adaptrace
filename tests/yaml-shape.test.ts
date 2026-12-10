@@ -74,6 +74,8 @@ test("content keys in the shape JSON has pass, however they are written (ADR-091
 test("the YAML features whose result differs between parsers are found in the content keys (ADR-091)", () => {
   const cases: [string, ShapeIssue[]][] = [
     ["title: !!str 12", ["tag"]],
+    ["\ufefftitle: !!float 1", ["tag"]],
+    ["\ufeff{title: !foo 1}", ["tag"]],
     ["depends_on: &d [/a]", ["anchor"]],
     ["sources:\n  - &s { title: a }\n  - *s", ["anchor"]],
     ["base: &b { title: x }\n<<: *b", ["merge-key"]],
