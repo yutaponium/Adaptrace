@@ -7,6 +7,7 @@ depends_on:
   - /decisions/adr-076-mcp-write-tools.md
   - /decisions/adr-084-remedies.md
   - /decisions/adr-088-dependency-hash.md
+created: { by: claude-code/claude-opus-5-5, at: 2026-12-10T07:18:05Z }
 modified: { by: claude-code/claude-opus-5-5, at: 2026-12-10T07:32:59Z }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T07:32:59Z }
 content_sha256: { frontmatter: "v1:46958e97136c014fefc4cfce9bd5ebbbb04344dc0a439d7af7cc556552629848", body: "v1:f54d3a12ea8a9f32be027ae1662c662484273cb59fe332fd6dc66be6bdf10666" }

@@ -14,7 +14,7 @@ All data is stored as Markdown files that conform to the [Open Knowledge Format 
 People and AI agents read and write the same information.
 The goal is to know right away which documents to review when something changes.
 
-> **Status: v2.0.0**
+> **Status: v3.0.0**
 > Every command under "Usage" below works. The data format and the commands change according to [Semantic Versioning](https://semver.org/). A change that breaks compatibility raises the major version.
 > It is not published to npm. Install it from GitHub.
 >
@@ -179,7 +179,7 @@ This is the layout of a bundle that contains the Task document above. The bundle
 Adaptrace runs on [Bun](https://bun.sh/). Install Bun, then install Adaptrace directly from GitHub. It is not published on npm. Without Bun, use "Download an executable" below.
 
 ```bash
-bun add -g github:yutaponium/Adaptrace#v2.0.0
+bun add -g github:yutaponium/Adaptrace#v3.0.0
 adaptrace --version
 ```
 
@@ -192,19 +192,19 @@ From [Releases](https://github.com/yutaponium/Adaptrace/releases), download the 
 Extracting it creates a folder with the same name. Put the `adaptrace` inside (`adaptrace.exe` on Windows) in a folder on your PATH.
 
 ```bash
-tar -xzf adaptrace-v2.0.0-linux-x64.tar.gz
-sudo mv adaptrace-v2.0.0-linux-x64/adaptrace /usr/local/bin/
+tar -xzf adaptrace-v3.0.0-linux-x64.tar.gz
+sudo mv adaptrace-v3.0.0-linux-x64/adaptrace /usr/local/bin/
 adaptrace --version
 ```
 
-The executables are not signed. On macOS, run `xattr -d com.apple.quarantine adaptrace-v2.0.0-darwin-arm64/adaptrace` before you move it, because a file downloaded with a browser does not open as it is. If Windows shows a warning, choose "More info" and run it.
+The executables are not signed. On macOS, run `xattr -d com.apple.quarantine adaptrace-v3.0.0-darwin-arm64/adaptrace` before you move it, because a file downloaded with a browser does not open as it is. If Windows shows a warning, choose "More info" and run it.
 
 You can also use a clone of the repository. In that case, read `adaptrace` in this README as `bun <your clone>/src/cli.ts`.
 
 ```bash
 git clone https://github.com/yutaponium/Adaptrace.git ~/tools/adaptrace
 cd ~/tools/adaptrace
-git checkout v2.0.0
+git checkout v3.0.0
 bun install
 ```
 
@@ -485,8 +485,9 @@ Every skill works in a conversation with you. It changes files only after you ap
 10. **v1.0**: the remaining skills (replacing decisions, bundle health checks), the rename (from Accordant), and publishing the repository
 11. **v1.1**: project management skills (recording change request decisions, judging milestones, reviewing risks, syncing with Backlog.md) and showing requirement coverage (`coverage`)
 12. **v2.0**: record accuracy (detecting missed updates by content hashes, commands to change dependencies, record reviews and replace decisions), creating new documents (`new`), a skill to record communications, and the MCP server and hook in the plugin
+13. **v3.0**: removing the Git checks (missed updates are found by the content hash `content_sha256` only), migrating a bundle (`migrate`) and one check before every write, commands to record reviews (`review`) and change frontmatter (`set`), the version of each dependency as last reviewed (`dependency_sha256`), three commands to record (`review`, `stamp`, `migrate`), MCP tools that propose changes, and one rule for the time of a record
 
-Everything through v2.0 is implemented and released as v2.0.0. Up to v0.9.0, the project was released under the name Accordant.
+Everything through v3.0 is implemented and released as v3.0.0. Up to v0.9.0, the project was released under the name Accordant.
 
 ## Non-goals
 

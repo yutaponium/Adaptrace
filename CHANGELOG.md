@@ -4,7 +4,25 @@
 
 ## [Unreleased]
 
-次のリリースはv3.0.0にする。互換性のない変更があるためである。コマンドが読まないオプションを使い方の誤りにし、MCPの `propose_update` の機能を絞り、gitの検査、`settle`、`stamp --verified` を削除した（下の「Changed」と「Removed」）。
+## [3.0.0] - 2026-12-10
+
+互換性のない変更があるので、メジャーバージョンを上げた（ADR-075）。v2.0.0で予告したとおり、gitの検査を削除した。
+
+- **記録のない変更を、文書のキー `content_sha256` だけで調べるようになった**（ADR-082、ADR-086）。gitの履歴は読まない。`content_sha256` のない文書は、`validate` が `missing-content-hash` で示し、`--strict` では失敗にする。記録と依頼の項目には `sha256` を書かなくなった
+- **書き込むコマンドは、移行していないバンドルと、規則に合わない文書を断るようになった**（ADR-082、ADR-084）。バンドルのルートに `adaptrace.yml` が必要である。断るときは、理由と対処を示す
+- **`migrate-dates` と `stamp --backfill` を削除し、`adaptrace migrate` にまとめた**（ADR-082、ADR-085）
+- **コマンドが読まないオプションは、すべて使い方の誤り（終了コード2）になった**。v2.0.0では、一部のオプションを黙って無視していた。スクリプトやCIで、使わないオプションを付けている場合は外す
+- **依存先を見直した時点の版を、文書のキー `dependency_sha256` に記録するようになった**（ADR-088）。`stale`、`impact`、`progress`、記録の前の確認は、日時でなくこの版で比べる。データ形式の版（`adaptrace.yml` の `format`）は2である
+- **記録の手段を、`review`（見直し）、`stamp`（見直しでない変更）、`migrate`（移行と修正）の3つにした**（ADR-089）。`settle`、`stamp --verified`、`stamp --ack`、MCPの `propose_settle` を削除した。`settle --because` は `review --because`、`settle --changed` は `review --meaning-changed`、`stamp --verified` は `review` で置き換える。依頼を残したまま言い回しの修正を記録するときは `review --keep-requests` を使う
+- **MCPの `propose_update` の機能を絞った**（ADR-076、ADR-078）。`review`、`resources`、依存関係のキー、記録のキーを受け付けず、`by` が必須になった。見直しの記録は `propose_review`、依存関係の変更は `propose_link` か `propose_supersede` で行う
+
+v2.0.0から更新するときは、次の順で進める。
+
+1. CLIをv3.0.0に更新する（`bun add -g github:yutaponium/Adaptrace#v3.0.0` など）。プラグインより先に更新する。プラグインのskillは、v2.0.0のCLIにない `review`、`set`、`migrate` を使うためである
+2. バンドルごとに、`adaptrace migrate <バンドル>` で差分を確認してから、`--write` を付けて実行する。gitのリポジトリの中では、先にバンドルの変更をコミットする。浅いcloneでは実行できない。gitの外のバンドルは `--no-git` を付ける。移行の差分は、1つのコミットにまとめるとよい
+3. 移行の後も規則に合わない文書が示されたら、示された対処に従う。内容が記録のとおりだと確認した文書は `adaptrace migrate <文書> --by <actor> --write`、見直した文書は `adaptrace migrate <文書> --reviewed --by <actor> --write` で記録する
+4. プラグインを更新する。見直しの記録には `adaptrace review`、フロントマターの変更には `adaptrace set` を使う
+5. `settle` か `stamp --verified` を使うスクリプトがあれば、`review` に書き換える。MCPのクライアントで `propose_settle` を使っていれば `propose_review` に、`propose_stamp` の `verified: true` を使っていれば `propose_review` に変える
 
 ### Added
 
@@ -309,7 +327,8 @@ v0.5 から v0.7 の機能をまとめたリリース。0.5.0 と 0.6.0 は切�
 - スキーマの仕様（`docs/spec/schema.md`）
 - リポジトリの土台（AGENTS.md、CLAUDE.md、TypeScript と Bun の雛形、CI、コントリビュートの文書）
 
-[Unreleased]: https://github.com/yutaponium/Adaptrace/compare/v2.0.0...HEAD
+[Unreleased]: https://github.com/yutaponium/Adaptrace/compare/v3.0.0...HEAD
+[3.0.0]: https://github.com/yutaponium/Adaptrace/compare/v2.0.0...v3.0.0
 [2.0.0]: https://github.com/yutaponium/Adaptrace/compare/v1.1.0...v2.0.0
 [1.1.0]: https://github.com/yutaponium/Adaptrace/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/yutaponium/Adaptrace/releases/tag/v1.0.0
