@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { loadBundle } from "../src/bundle";
 import { driftIssues, missingHashIssues, validateAll } from "../src/drift";
 import { contentHash, documentHash, recordHash } from "../src/hash";
+import { canonical } from "../src/stamps";
 import { hashRecords, runWithBackfill as run, stampFixture } from "./hashed";
 
 afterEach(() => {
@@ -108,6 +109,23 @@ test("v1: the frontmatter side is JSON.stringify of the values, as the spec writ
       ),
     ),
   );
+});
+
+test("v1: the values Bun's YAML parser reads, as the spec lists them", () => {
+  // A newer Bun that reads one of these otherwise would change v1 hashes
+  // already recorded.
+  const read = (yaml: string) =>
+    canonical((Bun.YAML.parse(yaml) as Record<string, unknown>).a);
+  expect(
+    read("a: [yes, on, 017, 0o17, 0x1f, ~, Null, TRUE, True, 1.0, -0]"),
+  ).toBe('["yes","on",17,15,31,null,null,true,true,1,0]');
+  expect(read("a: [.inf, -.inf, .nan, 12345678901234567890, 2026-12-01]")).toBe(
+    '[null,null,null,12345678901234567000,"2026-12-01"]',
+  );
+  expect(read("a: { 1: x, 01: y, true: t }")).toBe('{"1":"y","true":"t"}');
+  expect(read("b: &b { q: 1 }\na: { <<: *b, r: 2 }")).toBe('{"q":1,"r":2}');
+  expect(read("a: !!set { x, y }")).toBe('{"x":null,"y":null}');
+  expect(read("a: !!binary |\n  aGVs\n  bG8=\n")).toBe('"aGVs\\nbG8=\\n"');
 });
 
 test("recordHash reads the two values, and tells an unknown method", () => {
