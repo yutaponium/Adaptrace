@@ -179,13 +179,15 @@ export function withBaseline(text: string, path: string): string | null {
 }
 
 export const UNSAFE_BASELINE =
-  "content_sha256 cannot be written safely (a comment on it or a quoted key, for example); edit it by hand";
+  "content_sha256 cannot be written safely (a comment on it or a quoted key, for example), or the content keys are not in the shape JSON has (validate reports non-json-content); edit it by hand";
 
 // The document with content_sha256 set to the hash of its content, at the
 // end of the frontmatter when it is new; null when it cannot be read, or
 // the edit would not read back as that alone (a quoted key) or would
 // remove a comment.
 export function safeBaseline(text: string, path: string): string | null {
+  // No v1 hash for content keys outside the shape JSON has (ADR-091).
+  if (!hashable(text)) return null;
   const hash = documentHash(text, path);
   if (hash === null) return null;
   const out = editFrontmatter(text, { [BASELINE_KEY]: hash });
