@@ -140,7 +140,8 @@ test("impact lists direct and indirect dependents and marks older ones", async (
     // may change it (ADR-088).
     ["tasks/t.md", "depends_on", 2, true],
     // Reached through the deprecated tasks/old.md, which is not listed.
-    ["tasks/after-old.md", "depends_on", 2, true],
+    // The deprecated old.md passes no change on (ADR-088).
+    ["tasks/after-old.md", "depends_on", 2, false],
   ]);
 });
 

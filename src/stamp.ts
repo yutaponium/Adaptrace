@@ -200,6 +200,9 @@ export function planStamp(
     // dependency_sha256. By default a verified is one and a generated, an
     // edit, is not; review --meaning-changed records a review in generated.
     review?: boolean;
+    // For an edit: dependencies taken as reviewed too (a draft's link
+    // records the ones it adds, as the draft is written against them).
+    also?: string[];
   } = {},
 ): StampPlan | { error: string } {
   // The entry check (ADR-082), unless the caller ran it on the text it
@@ -306,7 +309,11 @@ export function planStamp(
     modes.push(
       (options.review ?? options.verified)
         ? { kind: "review" }
-        : { kind: "edit", before: parsed.ok ? parsed.frontmatter : null },
+        : {
+            kind: "edit",
+            before: parsed.ok ? parsed.frontmatter : null,
+            also: options.also ?? [],
+          },
     );
   }
   // The versions of the dependencies reviewed (ADR-088): all for a review,
@@ -320,6 +327,16 @@ export function planStamp(
   for (const [n, change] of changes.entries()) {
     const mode = modes[n];
     if (mode === undefined) continue;
+    // A review takes each dependency at its version after this write: one
+    // that changes in this write must be looked at too.
+    if (
+      mode.kind === "review" &&
+      changes.length > 1 &&
+      options.check !== false
+    ) {
+      const refused = hiddenError(after, change.path, options.ack ?? []);
+      if (refused !== null) return { error: refused };
+    }
     const recorded = withSeen(change.text, change.path, after, mode);
     if (recorded === null) {
       return { error: `${change.path}: ${UNSAFE_SEEN}` };

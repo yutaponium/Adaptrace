@@ -197,15 +197,17 @@ export function progress(
       const startsChange = members.some((m) => resolved.get(m)?.origin);
       const own = updated.get(path) ?? null;
       const waitingFor = deps.filter((d) => status.get(d) !== "reviewed");
-      // A dependency that changed since a member that depends on it was
-      // reviewed against it (ADR-088): no date is compared.
+      // A direct dependency that changed since a member that depends on it
+      // was reviewed against it (ADR-088): no date is compared. One reached
+      // through a deprecated document is waited for, not compared: the
+      // deprecated one passes no change on.
       const newer =
         own === null
           ? []
           : deps.filter((d) =>
               members.some(
                 (m) =>
-                  (resolved.get(m)?.deps ?? []).includes(d) &&
+                  (direct.get(m) ?? []).includes(d) &&
                   dependencyChanged(bundle, m, d) === true,
               ),
             );

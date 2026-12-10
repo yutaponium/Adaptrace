@@ -342,8 +342,11 @@ export function planLink(
       check: false,
       errors: false,
       // --reviewed, or removing alone: a review, checked above (ADR-088).
-      // A draft's generated is an edit: no check, so nothing reviewed.
+      // A draft's generated is an edit, with no check: only the
+      // dependencies it adds are taken as reviewed, as it is written
+      // against them.
       review: record === "verified",
+      also: added.map((a) => a.to.slice(1)),
     });
     if ("error" in plan) return plan;
     const [change] = plan.changes;

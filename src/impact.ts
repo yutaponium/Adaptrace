@@ -268,18 +268,8 @@ export function impact(
     }
     frontier = next.sort();
   }
-  // The dependencies of a document toward the target: those reached, and
-  // through a deprecated one, its own (nobody reviews it, ADR-088).
-  const toward = (path: string, out = new Set<string>()): Set<string> => {
-    for (const d of outgoing.get(path) ?? []) {
-      if (!seen.has(d) || out.has(d)) continue;
-      out.add(d);
-      if (d !== target && isDeprecated(bundle, d)) toward(d, out);
-    }
-    return out;
-  };
   // Whether a document still has to be reviewed for this change: one of
-  // its dependencies toward the target changed since it was reviewed
+  // its dependencies toward the target (those reached) changed since it was reviewed
   // against it (or cannot be compared), or that dependency has to be
   // reviewed first. Computed from the dependencies up, whatever the order
   // documents are reached in; in a cycle, one being computed counts as not.
@@ -293,11 +283,15 @@ export function impact(
     const result =
       updated.get(path) === undefined ||
       hasRequestsAbout(bundle, path, about) ||
-      [...toward(path)].some(
-        (d) =>
-          (!isDeprecated(bundle, d) || d === target) &&
-          (dependencyChanged(bundle, path, d) !== false || needs(d)),
-      );
+      (outgoing.get(path) ?? [])
+        .filter((d) => seen.has(d))
+        .some(
+          (d) =>
+            dependencyChanged(bundle, path, d) !== false ||
+            // A deprecated document passes no change on: nobody reviews it
+            // (ADR-088).
+            (!isDeprecated(bundle, d) && needs(d)),
+        );
     computing.delete(path);
     pending.set(path, result);
     return result;
