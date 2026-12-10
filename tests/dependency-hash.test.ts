@@ -426,9 +426,10 @@ test("a deprecated dependency passes no change on: impact and stale compare with
   // agrees.
   expect((await needsOf(dir, "requirements/r.md"))["tasks/x.md"]).toBe(false);
   expect(await staleKinds(dir, "tasks/x.md")).toEqual([]);
-  // Nor when the deprecated document itself changes.
+  // Nor when the deprecated document itself changes, even as the target.
   expect((await retitle(dir, "tasks/old.md", "Old v2")).code).toBe(0);
   expect((await needsOf(dir, "requirements/r.md"))["tasks/x.md"]).toBe(false);
+  expect((await needsOf(dir, "tasks/old.md"))["tasks/x.md"]).toBe(false);
   expect(await staleKinds(dir, "tasks/x.md")).toEqual([]);
 });
 

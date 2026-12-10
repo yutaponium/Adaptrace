@@ -286,9 +286,8 @@ export function impact(
       (outgoing.get(path) ?? [])
         // A deprecated document passes no change on and is not compared
         // with, as in stale and progress (ADR-088): nobody reviews it.
-        .filter(
-          (d) => seen.has(d) && (d === target || !isDeprecated(bundle, d)),
-        )
+        // The target too, when it is deprecated.
+        .filter((d) => seen.has(d) && !isDeprecated(bundle, d))
         .some((d) => dependencyChanged(bundle, path, d) !== false || needs(d));
     computing.delete(path);
     pending.set(path, result);

@@ -8,9 +8,9 @@ depends_on:
   - /decisions/adr-078-frontmatter-by-tools.md
   - /decisions/adr-082-entry-check.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-10T03:02:20Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-10T03:39:54Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T03:39:54Z }
-content_sha256: { frontmatter: "v1:b4583eebcbcaa3ff0fd22e71965094a89ada1b2a42dcb818c959b635a3d0513c", body: "v1:772751b6e541e633bbb7e1bcf6d58f5cedc3dd82be7d14bffd8c688132965faa" }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-10T03:41:54Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T03:41:54Z }
+content_sha256: { frontmatter: "v1:b4583eebcbcaa3ff0fd22e71965094a89ada1b2a42dcb818c959b635a3d0513c", body: "v1:a39f843665b95421b90745d3ae7eae53080fd3cc5c458dc5e3b2de59239462f6" }
 dependency_sha256:
   /decisions/adr-072-link-and-settle.md: v1:015510e2fe8df8470b6913c877082b469c232031c5efc88cab003f5e43f6d636
   /decisions/adr-078-frontmatter-by-tools.md: v1:6510e6f7d900758e4332ac99ae5f65816db00230bb2bde2d52741716ae5d80b5
@@ -53,7 +53,7 @@ dependency_sha256:
   - 依存先に `content_sha256` がない
 - この判定を、`stale` の `older-than-dependency`、`impact` の見直しの要否、`progress` の依存先の比較、記録の前の確認（`--ack`）で使う
 - `impact` は、間接の依存元も示す。間接の依存元は、たどった道の途中の依存先が変わっているか、見直しが要るときに、見直しが要るとする。依存先から順に決めるので、たどる順番で結果は変わらない
-- 廃止した文書（`status: deprecated`）は、変更を伝えない。見直しをしないためである。`stale`、`impact`、`progress` は、廃止した依存先とも、その先の依存先とも比べない。`stale` がこれまで廃止した依存先を比べなかったのと、そろえる。廃止した文書への依存は、`health` が示す
+- 廃止した文書（`status: deprecated`）は、変更を伝えない。見直しをしないためである。`stale`、`impact`、`progress` は、廃止した依存先とも、その先の依存先とも、`dependency_sha256` で比べない。`impact` の対象が廃止した文書のときも同じである。`progress` は、その先の依存先の見直しを待ち、その先が変更要求なら `received_at` と比べる。`stale` がこれまで廃止した依存先を比べなかったのと、そろえる。廃止した文書への依存は、`health` が示す
 - 変更要求の `received_at` との比較（`progress`）は、日時のまま残す。利用者が書く業務上の日時で、記録の順番ではないためである
 
 ### 書き込むコマンド
