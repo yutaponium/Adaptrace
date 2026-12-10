@@ -2284,7 +2284,7 @@ test("the first migration in git keeps stale as it was: a date git gives now is 
   }
 });
 
-test("migrate writes no hash for content keys outside the shape JSON has, from git or from a legacy sha256 (ADR-091)", async () => {
+test("migrate writes no hash for content keys outside the simple forms, from git or from a legacy sha256 (ADR-091)", async () => {
   const r = await repo();
   try {
     const tagged = (fm: string) =>
@@ -2343,11 +2343,11 @@ test("migrate writes no hash for content keys outside the shape JSON has, from g
       "hand",
     );
     expect(issues2.find((x) => x.path === "req/d.md")?.reason).toContain(
-      "not in the shape JSON has",
+      "not in the simple forms",
     );
     for (const p of ["req/a.md", "req/b.md"]) {
       const i = issues.find((x) => x.path === p);
-      expect(i?.reason).toContain("not in the shape JSON has");
+      expect(i?.reason).toContain("not in the simple forms");
       expect(i?.remedy.kind).toBe("hand");
     }
     expect(await r.read("req/a.md")).not.toContain("content_sha256");

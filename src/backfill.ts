@@ -364,7 +364,7 @@ export function hashLatest(
     return {
       path: concept.path,
       reason:
-        "its content keys are not in the shape JSON has (non-json-content), which the hash is defined for",
+        "its content keys are not in the simple forms (non-json-content), which the hash is defined for",
       remedy: {
         kind: "hand",
         fix: "fix them by hand as adaptrace validate shows, then add the hash with adaptrace migrate <document> --by <you>",

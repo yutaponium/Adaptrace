@@ -1519,6 +1519,6 @@ test("supersede writes no content_sha256 into a dependent whose content keys are
     "--write",
   ]);
   expect(code).not.toBe(0);
-  expect(io.err()).toContain("not in the shape JSON has");
+  expect(io.err()).toContain("not in the simple forms");
   expect(await read(dir, "tasks/sender.md")).toBe(before);
 });

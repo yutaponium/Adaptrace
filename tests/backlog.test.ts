@@ -749,7 +749,7 @@ test("an import that would take a change made without a record into content_sha2
   expect(await readFile(docs, "utf8")).toContain("title: Write user docs");
 });
 
-test("an import that would write content_sha256 for content keys outside the shape JSON has is left out (ADR-091)", async () => {
+test("an import that would write content_sha256 for content keys outside the simple forms is left out (ADR-091)", async () => {
   await put(".adaptrace/adaptrace.yml", "format: 2\n");
   await sync();
   const docs = join(dir, ".adaptrace/tasks/back-7.md");
@@ -776,6 +776,6 @@ test("an import that would write content_sha256 for content keys outside the sha
   const p = await sync();
   expect(kinds(p)).toEqual([]);
   expect(p.errors.map((e) => e.path)).toEqual(["tasks/back-7.md"]);
-  expect(p.errors[0]?.message).toContain("not be in the shape JSON has");
+  expect(p.errors[0]?.message).toContain("not be in the simple forms");
   expect(await readFile(docs, "utf8")).toBe(text);
 });

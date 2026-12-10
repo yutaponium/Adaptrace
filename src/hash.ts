@@ -64,7 +64,7 @@ export function contentHash(
   };
 }
 
-// Whether a document's content keys are in the shape JSON has, which v1 is
+// Whether a document's content keys are in the simple forms, which v1 is
 // defined for (ADR-091). A hash is not written for another: validate
 // reports it, and it is fixed by hand first.
 export function hashable(text: string): boolean {
@@ -179,14 +179,14 @@ export function withBaseline(text: string, path: string): string | null {
 }
 
 export const UNSAFE_BASELINE =
-  "content_sha256 cannot be written safely (a comment on it or a quoted key, for example), or the content keys are not in the shape JSON has (validate reports non-json-content); edit it by hand";
+  "content_sha256 cannot be written safely (a comment on it or a quoted key, for example), or the content keys are not in the simple forms (validate reports non-json-content); edit it by hand";
 
 // The document with content_sha256 set to the hash of its content, at the
 // end of the frontmatter when it is new; null when it cannot be read, or
 // the edit would not read back as that alone (a quoted key) or would
 // remove a comment.
 export function safeBaseline(text: string, path: string): string | null {
-  // No v1 hash for content keys outside the shape JSON has (ADR-091).
+  // No v1 hash for content keys outside the simple forms (ADR-091).
   if (!hashable(text)) return null;
   const hash = documentHash(text, path);
   if (hash === null) return null;

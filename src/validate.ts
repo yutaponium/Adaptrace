@@ -47,7 +47,7 @@ function checkConcept(concept: Concept, issues: Issue[]) {
       message,
     });
 
-  // The content keys in the shape JSON has (ADR-091): the content hash is
+  // The content keys in the simple forms (ADR-091): the content hash is
   // defined for it only, so another YAML parser gives the same hash.
   const shape = contentShapeIssues(
     yamlText(concept.frontmatterLines.slice(1, -1)),
@@ -60,7 +60,7 @@ function checkConcept(concept: Concept, issues: Issue[]) {
       code: "non-json-content",
       file: concept.path,
       line: 1,
-      message: `the content keys (${V1_KEYS.join(", ")}) must be written in the shape JSON has, without ${shape.map(shapeMessage).join("; ")}: fix it by hand`,
+      message: `the content keys (${V1_KEYS.join(", ")}) must be written in the simple forms, without ${shape.map(shapeMessage).join("; ")}: fix it by hand`,
     });
   }
 

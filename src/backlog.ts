@@ -670,7 +670,7 @@ export function planSync(
       }
       return;
     }
-    // No v1 hash for content keys outside the shape JSON has (ADR-091), as
+    // No v1 hash for content keys outside the simple forms (ADR-091), as
     // the other commands write none: such a task is left out.
     if (
       frontmatter[BASELINE_KEY] !== undefined &&
@@ -682,7 +682,7 @@ export function planSync(
         plan.errors.push({
           path,
           message:
-            "not imported: its content keys would not be in the shape JSON has (non-json-content), which content_sha256 is defined for; fix them on either side, then run sync again",
+            "not imported: its content keys would not be in the simple forms (non-json-content), which content_sha256 is defined for; fix them on either side, then run sync again",
         });
       }
       return;

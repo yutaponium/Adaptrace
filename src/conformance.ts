@@ -62,7 +62,7 @@ export type Remedy =
 // hash.
 function recordIssue(concept: Concept): FormIssue | null {
   const issue = recordIssueOf(concept);
-  // Content keys outside the shape JSON has get no hash (ADR-091): a
+  // Content keys outside the simple forms get no hash (ADR-091): a
   // review or migrate would be refused, so the shape is fixed by hand
   // first, as validate shows. A later version's hash is told as it is.
   if (
@@ -72,7 +72,7 @@ function recordIssue(concept: Concept): FormIssue | null {
   ) {
     return {
       path: concept.path,
-      reason: `${issue.reason}, and its content keys are not in the shape JSON has (non-json-content)`,
+      reason: `${issue.reason}, and its content keys are not in the simple forms (non-json-content)`,
       remedy: {
         kind: "hand",
         fix:
