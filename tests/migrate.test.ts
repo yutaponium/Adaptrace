@@ -2317,6 +2317,15 @@ test("migrate writes no hash for content keys outside the shape JSON has, from g
       "--write",
     ]);
     expect(named.out).toContain("validate reports errors");
+    // What the commands advise: the shape by hand, not migrate again.
+    const issues = formIssues(await loadBundle(r.bundle), undefined, {
+      errors: false,
+    });
+    for (const p of ["req/a.md", "req/b.md"]) {
+      const i = issues.find((x) => x.path === p);
+      expect(i?.reason).toContain("not in the shape JSON has");
+      expect(i?.remedy.kind).toBe("hand");
+    }
     expect(await r.read("req/a.md")).not.toContain("content_sha256");
   } finally {
     await rm(r.dir, { recursive: true, force: true });
