@@ -462,7 +462,7 @@ adaptrace stamp decisions/adr-0002-ses.md --by human:sato --verified  # wording 
 
 - Given documents, it writes `generated`, keeping the other fields of the one there. When rewriting it would remove a comment in the frontmatter, it is a usage error. With `--verified`, it adds an entry to `verified`. Both set `content_sha256` to the hash of the content now. `modified` is written too. An old `timestamp` is removed when `generated` is written. A `sha256` that v2.x wrote in `generated` is removed when it is rewritten
 - `--by` is required: the person who changed or reviewed the content. An empty value is a wrong use. The datetime can be given with `--at`; otherwise now is written in UTC. `--at` follows the same rules as for `supersede`. A datetime before the document's latest record or its `modified` is a wrong use: the record would not be the latest, and `modified` would go back
-- Writing `generated` for a document whose content matches `content_sha256` is a usage error ([ADR-088](../../.adaptrace/decisions/adr-088-dependency-hash.md)): its version would not change, so its dependents would not be told. A document with `meaning_sha256` can get it: its content changed in a record that kept the older version, and `generated` tells the dependents. In v2 it could also be written when the latest record was a `verified` or a review request was left. To record a review, use `review` ([ADR-077](../../.adaptrace/decisions/adr-077-review-command.md))
+- For a document with `generated` whose content matches `content_sha256`, writing `generated` with `stamp` is a usage error ([ADR-088](../../.adaptrace/decisions/adr-088-dependency-hash.md)): its version would not change, so its dependents would not be told. A document with `meaning_sha256` can get it: its content changed in a record that kept the older version, and `generated` tells the dependents. In v2 it could also be written when the latest record was a `verified` or a review request was left. To record a review, use `review` ([ADR-077](../../.adaptrace/decisions/adr-077-review-command.md))
 - Review requests (`review_requested`) are left as they are. To settle one, use `review` ("Recording a review" below)
 - `--verified` is a usage error when the document is older than a dependency ("Checks before writing `verified`" below)
 - It runs the entry check first ("The entry check" above). It does not write to a document `validate` reports an error for, except a dependency on a document that does not exist (`dependency-target`; a URL or a path outside the bundle is not excepted): a change by hand is recorded first, and `link --remove` takes the dependency out after
@@ -1141,7 +1141,7 @@ The content is the body, `title`, the dependency keys and `sources` ("Content ch
 |---|---|
 | `propose_update` | Moves `generated` only when the content changes; `modified` always moves |
 | `validate` | `stale-generated` counts content changes only, not a change of `state` and the like alone |
-| `stamp` | Refuses without `--verified` when the content matches `content_sha256` and there is no `meaning_sha256` |
+| `stamp` | Refuses without `--verified` when the document has `generated`, the content matches `content_sha256`, and there is no `meaning_sha256` |
 
 ## MCP server (`adaptrace mcp [bundle]`)
 

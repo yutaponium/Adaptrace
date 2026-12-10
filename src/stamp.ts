@@ -247,7 +247,10 @@ export function planStamp(
       // Adaptrace last wrote or recorded (content_sha256, ADR-086) and no
       // older version is kept for them (meaning_sha256): the version would
       // not change, so the record would tell them nothing.
-      if (!options.verified) {
+      // Only stamp's own record of a change of meaning: a review (migrate
+      // --reviewed) is checked by its command, and a document with no
+      // generated gets its content date, which changes no version.
+      if (kind === "changed" && fm.generated !== undefined) {
         const base = baselineHash(fm);
         if (
           base.kind === "hash" &&
@@ -255,7 +258,7 @@ export function planStamp(
           !keepsOlderVersion(fm)
         ) {
           return {
-            error: `${path}: its content has not changed since Adaptrace last wrote or recorded it, so a generated would change nothing its dependents compare with: change the content first; for a change of other keys, set writes only modified; to record a review, use --verified`,
+            error: `${path}: its content has not changed since its latest record, so a generated would change nothing its dependents compare with: no record is needed for a change of other keys (set only modified); to record a review, use --verified`,
           };
         }
       }

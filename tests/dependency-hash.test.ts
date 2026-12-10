@@ -1151,3 +1151,40 @@ test("the migration to format 2 records a dependency without a date, which stale
   ]);
   expect(await staleKinds(dir, "tasks/d.md")).toEqual([]);
 });
+
+test("stamp gives a document with content_sha256 and no generated its content date", async () => {
+  const dir = await bundle();
+  await put(dir, "tasks/n.md", doc("Task", "N", ""));
+  const r = await cli(dir, [
+    "stamp",
+    "tasks/n.md",
+    "--by",
+    "human:sato",
+    "--write",
+  ]);
+  expect(r.err).toBe("");
+  expect(r.code).toBe(0);
+});
+
+test("migrate --reviewed makes anew a generated without by, though the content is as recorded", async () => {
+  const dir = await bundle();
+  const path = join(dir, "requirements/r.md");
+  await writeFile(
+    path,
+    (await readFile(path, "utf8")).replace(
+      "generated: { by: human:sato, at:",
+      "generated: { at:",
+    ),
+  );
+  const r = await cli(dir, [
+    "migrate",
+    "requirements/r.md",
+    "--reviewed",
+    "--by",
+    "human:sato",
+    "--write",
+  ]);
+  expect(r.err).toBe("");
+  expect(r.code).toBe(0);
+  expect(await staleKinds(dir, "tasks/t.md")).toEqual([]);
+});

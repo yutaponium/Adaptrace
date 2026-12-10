@@ -467,7 +467,7 @@ adaptrace stamp decisions/adr-0002-ses.md --by human:sato --verified  # 言い�
 
 - 文書を指定すると、`generated` を書きます。`generated` にあるほかの項目は残します。書き直すとフロントマターのコメントが消えるときは、使い方の誤りにします。`--verified` では、`verified` に項目を追加します。どちらも、`content_sha256` を今の内容のハッシュにします。`modified` も書きます。古い `timestamp` は、`generated` を書くときに削除します。v2.xが `generated` に書いた `sha256` は、書き直すときに削除します
 - `--by` は必須です。内容を変えた人か、見直した人です。空の値は使い方の誤りです。日時は `--at` で指定できます。指定がなければ今の日時をUTCで書きます。`--at` の決まりは `supersede` と同じです。文書の最新の記録か `modified` より前の日時は、使い方の誤りです。その記録は最新にならず、`modified` も戻るためです
-- 内容が `content_sha256` と同じ文書に `generated` を書くことは、使い方の誤りです（[ADR-088](../../.adaptrace/decisions/adr-088-dependency-hash.md)）。版が変わらないので、依存元に変更を伝えられないためです。ただし、`meaning_sha256` がある文書には書けます。意味を変えない記録で内容が変わった後なので、`generated` で依存元に変更を伝えられます。v2では、最新の記録が `verified` のときと、見直しの依頼が残っているときも書けました。見直しの記録には、`review` を使います（[ADR-077](../../.adaptrace/decisions/adr-077-review-command.md)）
+- `generated` のある文書で、内容が `content_sha256` と同じなら、`stamp` で `generated` を書くことは使い方の誤りです（[ADR-088](../../.adaptrace/decisions/adr-088-dependency-hash.md)）。版が変わらないので、依存元に変更を伝えられないためです。ただし、`meaning_sha256` がある文書には書けます。意味を変えない記録で内容が変わった後なので、`generated` で依存元に変更を伝えられます。v2では、最新の記録が `verified` のときと、見直しの依頼が残っているときも書けました。見直しの記録には、`review` を使います（[ADR-077](../../.adaptrace/decisions/adr-077-review-command.md)）
 - 見直しの依頼（`review_requested`）は変えません。依頼を済ませるときは、`review` を使います（下の「見直しの記録」）
 - `--verified` は、文書が依存先より古いときは、使い方の誤りにします（下の「`verified` を書く前の確認」）
 - 最初に共通の検査を行います（上の「共通の検査」）。`validate` のエラーがある文書には書きません。ただし、依存先の文書が存在しない誤り（`dependency-target`）は除きます。URLやバンドルの外を指す依存先は除きません。手の変更を先に記録し、その後に `link --remove` で外せるようにするためです
@@ -1146,7 +1146,7 @@ ADR-063で統一した意味を、コマンドごとにまとめます。完了�
 |---|---|
 | `propose_update` | 内容が変わったときだけ、`generated` を進めます。`modified` は常に進めます |
 | `validate` | `stale-generated` は、内容の変更だけを数えます。`state` などだけの変更では出しません |
-| `stamp` | 内容が `content_sha256` と同じで、`meaning_sha256` がなければ、`--verified` なしでは断ります |
+| `stamp` | `generated` があり、内容が `content_sha256` と同じで、`meaning_sha256` がなければ、`--verified` なしでは断ります |
 
 ## MCPサーバー（`adaptrace mcp [bundle]`）
 
