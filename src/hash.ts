@@ -14,6 +14,7 @@ import {
   parseDocument,
 } from "./frontmatter";
 import { bodyText, contentOf } from "./stamps";
+import { contentShapeIssues } from "./yaml-shape";
 
 // The keys v1 covers, pinned: a key added to the content later goes into
 // a new method, so the v1 values recorded stay valid. Their rule is
@@ -61,6 +62,21 @@ export function contentHash(
     frontmatter: `${HASH_METHOD}:${sha256(contentOf(frontmatter, path, V1_KEYS))}`,
     body: `${HASH_METHOD}:${sha256(bodyText(body))}`,
   };
+}
+
+// Whether a document's content keys are in the shape JSON has, which v1 is
+// defined for (ADR-091). A hash is not written for another: validate
+// reports it, and it is fixed by hand first.
+export function hashable(text: string): boolean {
+  const parsed = parseDocument(text);
+  if (!parsed.ok) return false;
+  return (
+    contentShapeIssues(
+      frontmatterLines(text).join("\n"),
+      parsed.frontmatter,
+      V1_KEYS,
+    ).length === 0
+  );
 }
 
 // The hash of a document's text; null when it cannot be read.

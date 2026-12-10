@@ -13,6 +13,7 @@ import { loadBundle } from "../src/bundle";
 import { run } from "../src/cli";
 import { CONFIG_FILE, FORMAT, parseConfig, readConfig } from "../src/config";
 import { formIssues } from "../src/conformance";
+import { documentHash } from "../src/hash";
 import { init } from "../src/init";
 import { baselined, stampFixture } from "./hashed";
 
@@ -2278,6 +2279,45 @@ test("the first migration in git keeps stale as it was: a date git gives now is 
       .filter((s) => s.reasons.some((x) => x.kind === "older-than-dependency"))
       .map((s) => s.path);
     expect(listed).toEqual([]);
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
+test("migrate writes no hash for content keys outside the shape JSON has, from git or from a legacy sha256 (ADR-091)", async () => {
+  const r = await repo();
+  try {
+    const tagged = (fm: string) =>
+      DOC(fm).replace("title: A\n", "title: !!str 12\n");
+    // From git: recorded and committed, unchanged since.
+    await r.write("req/a.md", tagged(GENERATED));
+    // From a legacy sha256 in the generated entry, matching the content.
+    const b = tagged(GENERATED);
+    const hash = documentHash(b, "req/b.md");
+    await r.write(
+      "req/b.md",
+      b.replace(
+        /^(generated: \{[^\n]*?) \}$/m,
+        `$1, sha256: { frontmatter: "${hash?.frontmatter}", body: "${hash?.body}" } }`,
+      ),
+    );
+    r.commit();
+    const out = await cli(["migrate", "--bundle", r.bundle, "--write"]);
+    expect(out.out).toContain("req/a.md");
+    expect(await r.read("req/a.md")).not.toContain("content_sha256");
+    expect(await r.read("req/b.md")).not.toContain("content_sha256");
+    // Named, with the person's word: refused, to be fixed by hand.
+    const named = await cli([
+      "migrate",
+      "req/a.md",
+      "--bundle",
+      r.bundle,
+      "--by",
+      "human:z",
+      "--write",
+    ]);
+    expect(named.out).toContain("validate reports errors");
+    expect(await r.read("req/a.md")).not.toContain("content_sha256");
   } finally {
     await rm(r.dir, { recursive: true, force: true });
   }

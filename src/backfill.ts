@@ -10,7 +10,7 @@ import { type Bundle, type Concept, SKIPPED_DIRS } from "./bundle";
 import { formIssues, type Remedy, reviewedAdvice } from "./conformance";
 import { backfillable, latestRecords } from "./drift";
 import { DELIMITER, parseDocument } from "./frontmatter";
-import { BASELINE_KEY, safeBaseline } from "./hash";
+import { BASELINE_KEY, hashable, safeBaseline } from "./hash";
 import { git, verifiedRange } from "./history";
 import { DATETIME, DEPENDENCY_KEY_NAMES, RESERVED_FILENAMES } from "./schema";
 import type { StampChange, StampPlan } from "./stamp";
@@ -360,6 +360,17 @@ export function hashLatest(
   const key: "generated" | "verified" = latestRecords(fm).includes(fm.generated)
     ? "generated"
     : "verified";
+  if (!hashable(before)) {
+    return {
+      path: concept.path,
+      reason:
+        "its content keys are not in the shape JSON has (non-json-content), which the hash is defined for",
+      remedy: {
+        kind: "hand",
+        fix: "fix them by hand as adaptrace validate shows, then add the hash with adaptrace migrate <document> --by <you>",
+      },
+    };
+  }
   const edited = safeBaseline(before, concept.path);
   if (edited === null) {
     return {
