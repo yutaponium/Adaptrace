@@ -9,6 +9,9 @@ depends_on:
   - /decisions/adr-047-key-spelling.md
   - /decisions/adr-048-communication-type.md
 content_sha256: { frontmatter: "v1:7f7867acf8f493d5c0390ec136ae306572769fb6edce2c6abba29fd803d26c8f", body: "v1:ff86c97ffcc193f602bb71f229c6cfe1f92ff1fc5422fb7c943021b7bb966b8d" }
+dependency_sha256:
+  /decisions/adr-047-key-spelling.md: v1:c70ab694df8b6f6501394c91c3599969525d27ad99215cd9cd486b893a9a9647
+  /decisions/adr-048-communication-type.md: v1:e5c1b20b04c6b4eff9d9fb704cb421329ee179ef47f2fe8db9f32673148c33ac
 ---
 
 # 型ごとに推奨キーを決め、新しい文書を作るときだけ、ないキーを知らせる

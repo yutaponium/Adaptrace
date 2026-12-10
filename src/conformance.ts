@@ -318,6 +318,21 @@ export function unmigrated(root: string): boolean {
   );
 }
 
+// For the commands that compare a document with its dependencies (stale,
+// impact, progress): a bundle not migrated to this format has no
+// dependency_sha256 (ADR-088), so its documents are listed against every
+// dependency. Null when it is migrated, or newer.
+export function compareWarning(root: string): string | null {
+  const config = readConfig(root);
+  if (
+    config.state === "missing" ||
+    (config.state === "ok" && config.format < FORMAT)
+  ) {
+    return `the bundle is not migrated to data format ${FORMAT}, so dependency_sha256 is missing: a document is listed as older than each dependency with content_sha256, and a dependency without it is not compared: run adaptrace migrate`;
+  }
+  return null;
+}
+
 // Why no document of the bundle may be written, from its adaptrace.yml,
 // with what to do; or null. For the entry check, and for what tells a
 // command to run (assess, validate), so none points to one that refuses.
@@ -331,7 +346,7 @@ export function configIssue(bundle: Bundle): string | null {
     return `${CONFIG_FILE} has format ${config.format}, newer than ${FORMAT} of this version: update Adaptrace`;
   }
   if (config.format < FORMAT) {
-    return `${CONFIG_FILE} has format ${config.format}, older than ${FORMAT} of this version: run adaptrace migrate (outside git, with --no-git)`;
+    return `${CONFIG_FILE} has format ${config.format}, older than ${FORMAT} of this version: run adaptrace migrate`;
   }
   return null;
 }

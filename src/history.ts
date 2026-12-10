@@ -177,28 +177,36 @@ export function firstGitDate(
 export function lastUpdated(bundle: Bundle): Map<string, Updated> {
   const updated = new Map<string, Updated>();
   for (const concept of bundle.concepts.values()) {
-    const content = contentDate(concept);
-    const verified = verifiedRange(concept);
-    if (content) {
-      updated.set(
-        concept.path,
-        verified && verified.latest.at > content.at
-          ? { ...content, reviewed: verified.latest }
-          : content,
-      );
-    } else if (verified) {
-      // No date for the content at all: the first review stands in for it,
-      // so later reviews do not move it.
-      updated.set(concept.path, {
-        ...verified.earliest,
-        source: "verified.at",
-        ...(verified.latest.at > verified.earliest.at
-          ? { reviewed: verified.latest }
-          : {}),
-      });
-    }
+    const u = updatedOf(concept);
+    if (u !== null) updated.set(concept.path, u);
   }
   return updated;
+}
+
+// When one document was last updated, as lastUpdated reads it, or null
+// when it has neither a content date nor verified.
+export function updatedOf(
+  concept: Pick<Concept, "frontmatter">,
+): Updated | null {
+  const content = contentDate(concept);
+  const verified = verifiedRange(concept);
+  if (content) {
+    return verified && verified.latest.at > content.at
+      ? { ...content, reviewed: verified.latest }
+      : content;
+  }
+  if (verified) {
+    // No date for the content at all: the first review stands in for it,
+    // so later reviews do not move it.
+    return {
+      ...verified.earliest,
+      source: "verified.at",
+      ...(verified.latest.at > verified.earliest.at
+        ? { reviewed: verified.latest }
+        : {}),
+    };
+  }
+  return null;
 }
 
 // A request to review a document that Adaptrace rewrote on its own, such

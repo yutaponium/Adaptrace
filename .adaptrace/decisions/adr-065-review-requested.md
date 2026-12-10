@@ -11,6 +11,11 @@ depends_on:
   - /decisions/adr-063-semantics.md
   - /decisions/adr-064-content-hash.md
 content_sha256: { frontmatter: "v1:2db8dfc2e112121f1c2662b6c2737966525a0103ee61b7219548b2baed84dcfa", body: "v1:6cde8e904518b7cc475f36b5c10efb6a59e144d749a17540ffb62552c2277153" }
+dependency_sha256:
+  /decisions/adr-020-verified-review.md: v1:5beeb58d2c6b85b0fc8e27740fbc758ef86093da39376ac61b5d07a9de8ed360
+  /decisions/adr-053-supersede-command.md: v1:edecc52c6b4bce4e5529d472838c87495ef8e3f17b34f89e5864addee1b74cd3
+  /decisions/adr-063-semantics.md: v1:9b125e778484181bc0a42765daad937c6f2aa1489ffa973bcd2a6b89d74b73e8
+  /decisions/adr-064-content-hash.md: v1:9b125e778484181bc0a42765daad937c6f2aa1489ffa973bcd2a6b89d74b73e8
 ---
 
 # Adaptraceが自動で書き換えた文書は、見直しの依頼をフロントマターに記録する

@@ -485,7 +485,7 @@ Every skill works in a conversation with you. It changes files only after you ap
 10. **v1.0**: the remaining skills (replacing decisions, bundle health checks), the rename (from Accordant), and publishing the repository
 11. **v1.1**: project management skills (recording change request decisions, judging milestones, reviewing risks, syncing with Backlog.md) and showing requirement coverage (`coverage`)
 12. **v2.0**: record accuracy (detecting missed updates by content hashes, commands to change dependencies, record reviews and replace decisions), creating new documents (`new`), a skill to record communications, and the MCP server and hook in the plugin
-13. **v3.0**: removing the Git checks (missed updates are found by the content hash `content_sha256` only), migrating a bundle (`migrate`) and one check before every write, commands to record reviews (`review`) and change frontmatter (`set`), MCP tools that propose changes, and one rule for the time of a record
+13. **v3.0**: removing the Git checks (missed updates are found by the content hash `content_sha256` only), migrating a bundle (`migrate`) and one check before every write, commands to record reviews (`review`) and change frontmatter (`set`), the version of each dependency as last reviewed (`dependency_sha256`), three commands to record (`review`, `stamp`, `migrate`), MCP tools that propose changes, and one rule for the time of a record
 
 Everything through v3.0 is implemented and released as v3.0.0. Up to v0.9.0, the project was released under the name Accordant.
 

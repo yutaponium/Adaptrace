@@ -9,6 +9,9 @@ depends_on:
   - /decisions/adr-009-deadlock-warning.md
   - /decisions/adr-026-adopt-skill.md
 content_sha256: { frontmatter: "v1:2da0744cfdb81b4847da9a1437c29ce9163a39429ec75541c40d7a9aee943a9d", body: "v1:9768c08f974539f9e6785935e91deb27def23ca125848e7182e6a7ebb1b65f0f" }
+dependency_sha256:
+  /decisions/adr-009-deadlock-warning.md: v1:ab67187723e3681dfa1be14f164edd75fe8cea5ef4219ece71270c81ba0ffa54
+  /decisions/adr-026-adopt-skill.md: v1:ee0fa89b2991870b8eace3d51eb9eb13ec97394d9cea4831d1eeaf2f4837fd95
 ---
 
 # 依存関係のヘルスチェックをCLIの `health` に作り、エラーにせず提案として示す

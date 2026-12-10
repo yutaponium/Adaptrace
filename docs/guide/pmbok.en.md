@@ -279,7 +279,7 @@ generated: { by: human:sato, at: 2026-11-18T10:00:00+09:00 }
 
 In `received_at`, write the date and time the change request was received.
 Later, `progress` uses it to decide whether the starting documents were updated for this change request.
-Do not change `received_at` later. Once a starting document points to this change request with `derived_from`, do not change the change request's body or title either. Otherwise `generated.at` moves forward and the starting document is judged out of date. Changing only `state` does not move `generated` (ADR-063). If you create a change request by copying an old one, rewrite `received_at`.
+Do not change `received_at` later. Once a starting document points to this change request with `derived_from`, do not change the change request's body or title either. Otherwise its content changes, and the starting document needs a review again. Changing only `state` does not move `generated` (ADR-063). If you create a change request by copying an old one, rewrite `received_at`.
 
 The project decides the values of `state`. For example: `submitted`, `approved`, `rejected`, `deferred`, `implemented` and `closed`.
 

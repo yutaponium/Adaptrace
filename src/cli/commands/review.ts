@@ -14,6 +14,7 @@ export const reviewCommand: Command = {
     "meaning-changed",
     "files",
     "ack",
+    "keep-requests",
   ],
   run: runRecordCommand,
 };

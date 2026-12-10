@@ -10,6 +10,10 @@ depends_on:
   - /decisions/adr-040-coverage.md
   - /decisions/adr-039-change-decision-skill.md
 content_sha256: { frontmatter: "v1:3e8f11b76fc70965db92b53b5f8d7d39169b634e154c64de1f140301766fb61b", body: "v1:1f8ecb35d4712cc7cb8aaab0926e9d98237d5e009cee3263b355a1070ac5cebd" }
+dependency_sha256:
+  /decisions/adr-026-adopt-skill.md: v1:ee0fa89b2991870b8eace3d51eb9eb13ec97394d9cea4831d1eeaf2f4837fd95
+  /decisions/adr-039-change-decision-skill.md: v1:0debbbd84fcacf0ca2a3c78c2267656643220ad501bbb513705d19a5a5fa11b3
+  /decisions/adr-040-coverage.md: v1:f6b62777e43983e755898cb2b89404795faeaab8dd81c190cb48a0a3a646dfbb
 ---
 
 # マイルストーンの判定は、skillが残っている作業と要件を示し、扱いを利用者と決めて、マイルストーンの計画だけを変える

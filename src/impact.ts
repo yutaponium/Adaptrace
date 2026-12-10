@@ -7,7 +7,7 @@ import {
   type EdgeKind,
   type Graph,
 } from "./graph";
-import { openReviewRequests, reviewedAt, type Updated } from "./history";
+import { openReviewRequests, type Updated } from "./history";
 import { resolvePath } from "./links";
 import type { ResourceState } from "./resource";
 import {
@@ -17,6 +17,7 @@ import {
   isDoneState,
   statesFor,
 } from "./schema";
+import { dependencyChanged } from "./seen";
 
 export function propagates(edge: Edge): boolean {
   return edge.kind !== "references" && DEPENDENCY_KEYS[edge.kind].propagates;
@@ -163,8 +164,9 @@ export interface Affected {
   // Its place in the review order (see reviewSteps), from 1.
   step: number;
   updated: Updated | null;
-  // Older than the changed document, or its update date is unknown, or a
-  // review request about it is left (requested).
+  // A dependency toward the changed document changed since it was
+  // reviewed against it, or has to be reviewed itself (ADR-088), or it has
+  // no record, or a review request about it is left (requested).
   needsReview: boolean;
   requested: boolean;
 }
@@ -234,6 +236,15 @@ export function hasRequestsAbout(
   });
 }
 
+// For a deprecated target: no dependent is compared with it (ADR-088), so
+// none is marked to review for it; health lists those that still depend on
+// it. Null otherwise.
+export function deprecatedNote(bundle: Bundle, target: string): string | null {
+  return isDeprecated(bundle, target)
+    ? `${target} is deprecated: no dependent is compared with it (ADR-088); run adaptrace health for the documents that still depend on it`
+    : null;
+}
+
 // Documents that may need review when `target` changes: everything that
 // reaches it through depends_on, derived_from or satisfies, nearest first.
 // Deprecated documents are not listed, but the walk continues through them.
@@ -247,6 +258,12 @@ export function impact(
   const about = withReplaced(bundle, [target]);
   const affected: Affected[] = [];
   const seen = new Set([target]);
+  const outgoing = new Map<string, string[]>();
+  for (const edge of graph.edges) {
+    if (!propagates(edge)) continue;
+    outgoing.set(edge.from, [...(outgoing.get(edge.from) ?? []), edge.to]);
+  }
+  const reached: { edge: Edge; depth: number }[] = [];
   let frontier = [target];
   for (let depth = 1; frontier.length > 0; depth++) {
     const next: string[] = [];
@@ -255,27 +272,66 @@ export function impact(
         if (!propagates(edge) || seen.has(edge.from)) continue;
         seen.add(edge.from);
         next.push(edge.from);
-        if (isDeprecated(bundle, edge.from)) continue;
-        const own = updated.get(edge.from) ?? null;
-        const requested = hasRequestsAbout(bundle, edge.from, about);
-        affected.push({
-          path: edge.from,
-          edge,
-          depth,
-          step: 0,
-          updated: own,
-          // Without a date on either side the comparison cannot clear it,
-          // and a review request left keeps it (ADR-067).
-          needsReview:
-            own === null ||
-            targetUpdated === null ||
-            reviewedAt(own) < targetUpdated.at ||
-            requested,
-          requested,
-        });
+        reached.push({ edge, depth });
       }
     }
     frontier = next.sort();
+  }
+  // Whether a document still has to be reviewed for this change: one of
+  // its dependencies toward the target (those reached) changed since it
+  // was reviewed against it, or that dependency has to be reviewed first.
+  // One that cannot be compared with a dependency (no content_sha256 on
+  // it) is marked too, but passes nothing on: as in stale, it is no change
+  // its dependents could clear by a review. The target without one is the
+  // exception: every document it reaches is marked. A deprecated document passes no change on
+  // and is not compared with, as in stale and progress (ADR-088): nobody
+  // reviews it; the target too, when it is deprecated. Taken to a fixed
+  // point, so neither the order documents are reached in nor a cycle
+  // changes it: a document only turns to needing review.
+  const toward = (path: string) =>
+    (outgoing.get(path) ?? []).filter(
+      (d) => seen.has(d) && !isDeprecated(bundle, d),
+    );
+  const pending = new Map<string, boolean>([[target, false]]);
+  for (const { edge } of reached) {
+    const path = edge.from;
+    pending.set(
+      path,
+      updated.get(path) === undefined ||
+        hasRequestsAbout(bundle, path, about) ||
+        toward(path).some((d) => {
+          const changed = dependencyChanged(bundle, path, d);
+          // The target itself without a version: nothing can be compared
+          // with it, so every document it reaches is marked.
+          return changed === true || (changed === null && d === target);
+        }),
+    );
+  }
+  for (let moved = true; moved; ) {
+    moved = false;
+    for (const { edge } of reached) {
+      const path = edge.from;
+      if (pending.get(path) === true) continue;
+      if (toward(path).some((d) => pending.get(d) === true)) {
+        pending.set(path, true);
+        moved = true;
+      }
+    }
+  }
+  const needs = (path: string) =>
+    pending.get(path) === true ||
+    toward(path).some((d) => dependencyChanged(bundle, path, d) === null);
+  for (const { edge, depth } of reached) {
+    if (isDeprecated(bundle, edge.from)) continue;
+    affected.push({
+      path: edge.from,
+      edge,
+      depth,
+      step: 0,
+      updated: updated.get(edge.from) ?? null,
+      needsReview: needs(edge.from),
+      requested: hasRequestsAbout(bundle, edge.from, about),
+    });
   }
   const steps = reviewSteps(
     graph,
@@ -378,13 +434,15 @@ export function stale(
         byDependency.set(edge.to, edges);
       }
       for (const [dependency, edges] of byDependency) {
-        const dependencyUpdated = updated.get(dependency);
-        if (dependencyUpdated && reviewedAt(own) < dependencyUpdated.at) {
+        // Changed since the document was last reviewed against it, by the
+        // version recorded in dependency_sha256 (ADR-088): no date.
+        if (dependencyChanged(bundle, concept.path, dependency) === true) {
+          const dependencyUpdated = updated.get(dependency);
           reasons.push({
             kind: "older-than-dependency",
             dependency,
             kinds: edges.map((e) => e.kind),
-            dependencyUpdated,
+            ...(dependencyUpdated ? { dependencyUpdated } : {}),
           });
         }
       }

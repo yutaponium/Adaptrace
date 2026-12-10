@@ -5,7 +5,7 @@
 import { readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { planBackfill, planVouched } from "../src/backfill";
-import { loadBundle } from "../src/bundle";
+import { type Bundle, loadBundle, withFiles } from "../src/bundle";
 import { run } from "../src/cli";
 import { formatStamp } from "../src/cli/commands/stamp";
 import {
@@ -29,6 +29,7 @@ export function baselined(text: string, path: string): string {
 import { findConcept } from "../src/impact";
 import { stampToJson } from "../src/output";
 import { proposeFiles } from "../src/propose";
+import { SEEN_KEY, seenFromDates, writeSeen } from "../src/seen";
 import { planStamp } from "../src/stamp";
 
 // `only` picks the documents (bundle paths); default all. Each document
@@ -54,6 +55,68 @@ export async function hashRecords(
     if (!again && baselineHash(fm).kind !== "none") continue;
     writeFileSync(file, baselined(before, c.path));
   }
+  await seenRecords(dir);
+}
+
+// A test helper: adds dependency_sha256 from the dates to each document
+// with a record that has none, as migrate does when it raises the format
+// to 2 (ADR-088), so a fixture's documents are stale as their dates tell.
+export async function seenRecords(dir: string): Promise<void> {
+  const bundle = await loadBundle(dir);
+  for (const [path, text] of seenTexts(bundle, (p) =>
+    readFileSync(join(bundle.root, p), "utf8"),
+  )) {
+    writeFileSync(join(bundle.root, path), text);
+  }
+}
+
+// The same in memory: the bundle with content_sha256 in each document with
+// a record that has none (the hash of its content now), then
+// dependency_sha256 from the dates, as a migrated bundle has them.
+// `files` replace or add documents first, as withFiles does.
+export function migrated(
+  loaded: Bundle,
+  files: { path: string; text: string }[] = [],
+): Bundle {
+  const bundle = files.length > 0 ? withFiles(loaded, files) : loaded;
+  const given = new Map(files.map((f) => [f.path, f.text]));
+  const hashed: { path: string; text: string }[] = [];
+  const disk = (p: string) =>
+    given.get(p) ?? readFileSync(join(bundle.root, p), "utf8");
+  for (const c of bundle.concepts.values()) {
+    const fm = c.frontmatter;
+    if (baselineHash(fm).kind !== "none") continue;
+    const latest = latestRecords(fm);
+    if (latest.length === 0 && fm.review_requested === undefined) continue;
+    if (latest.some((e) => typeof e !== "object")) continue;
+    const out = withBaseline(disk(c.path), c.path);
+    if (out !== null) hashed.push({ path: c.path, text: out });
+  }
+  const next = withFiles(bundle, hashed);
+  const texts = new Map(hashed.map((h) => [h.path, h.text]));
+  return withFiles(
+    next,
+    [...seenTexts(next, (p) => texts.get(p) ?? disk(p))].map(
+      ([path, text]) => ({ path, text }),
+    ),
+  );
+}
+
+function seenTexts(
+  bundle: Bundle,
+  read: (path: string) => string,
+): Map<string, string> {
+  const out = new Map<string, string>();
+  const frontmatterOf = (p: string) => bundle.concepts.get(p)?.frontmatter;
+  for (const c of bundle.concepts.values()) {
+    if (Object.hasOwn(c.frontmatter, SEEN_KEY)) continue;
+    const next = seenFromDates(c.frontmatter, c.path, bundle, frontmatterOf);
+    if (next === null || Object.keys(next).length === 0) continue;
+    const text = writeSeen(read(c.path), next, undefined);
+    if (text === null) throw new Error(`cannot write ${SEEN_KEY} in ${c.path}`);
+    out.set(c.path, text);
+  }
+  return out;
 }
 
 // A test helper: records the documents as stamp does, without the entry

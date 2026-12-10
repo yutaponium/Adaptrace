@@ -10,6 +10,10 @@ depends_on:
   - /decisions/adr-052-meeting-keys.md
   - /decisions/adr-053-supersede-command.md
 content_sha256: { frontmatter: "v1:fb24030ef8e0e5dd27bbdf4f3258b84c25990bd2b136b6a580bd57da2c2cddb3", body: "v1:3f064ec90a1cf347deda3bd9620f4d40c18b7e5ac8fe3219abc4ff66707b1e2b" }
+dependency_sha256:
+  /decisions/adr-025-meeting.md: v1:0d3ac94de1041f9b3379dfd9e1dab8dbb9905bd99183731acb52251194c37346
+  /decisions/adr-052-meeting-keys.md: v1:f4134437ea0a801878abcaf7a4780cdce3e53bbc94b0e859b368e7455aa664fc
+  /decisions/adr-053-supersede-command.md: v1:edecc52c6b4bce4e5529d472838c87495ef8e3f17b34f89e5864addee1b74cd3
 ---
 
 # 会議の前に作る下書きは、会議の予定日と会議体の名前でパスを付け、変えるときは置き換える

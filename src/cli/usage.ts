@@ -67,10 +67,10 @@ Commands:
                       it satisfies, depends on and blocks; <old> becomes deprecated; live
                       documents that point at <old> point at <new> (shows the changes;
                       --write applies them, not when they would have errors)
-  stamp <document>... Record that the content was changed (generated) or, with --verified,
-                      reviewed with no change of meaning; content_sha256 becomes the hash
-                      of the content as it is now; modified too (shows the changes; --write
-                      applies them)
+  stamp <document>... Record that the content was changed, with no review (generated);
+                      content_sha256 becomes the hash of the content as it is now;
+                      modified too (shows the changes; --write applies them). To record a
+                      review, a wording fix included, use review
   set <document>      Change frontmatter keys other than the dependency keys and the records
                       with --set key=value and --unset key: generated when title or sources
                       change, modified only for other keys (shows the change; --write
@@ -78,22 +78,20 @@ Commands:
   link <document>     Change the dependencies of <document> with --add and --remove
                       (key=/path): a new dependency gets a review request, or, with
                       --reviewed, a review (verified); removing alone is recorded with
-                      verified; a draft gets generated (shows the change; --write applies it)
-  settle <document>   Settle the review requests of <document> (--because picks them):
-                      remove their entries and record the review with verified, or with
-                      generated with --changed (shows the change; --write applies it)
+                      verified; a draft gets generated; supersedes is only removed
+                      (shows the change; --write applies it)
   review <document>   Record the review of <document>: verified (a body edited by hand
                       counts as a wording fix where it has content_sha256), or
                       generated with --meaning-changed; a title, dependency or sources
                       changed without a record is refused;
-                      settles its review requests (--because picks them) and, with
-                      --files, records the SHA-256 of its files (shows the change;
-                      --write applies it)
+                      settles its review requests (--because picks them;
+                      --keep-requests settles none) and, with --files, records the
+                      SHA-256 of its files (shows the change; --write applies it)
   mcp [bundle]        Run an MCP server over stdio for AI agents (read and propose only)
 
 Options:
   --format <format>   validate, impact, assess, extract, stale, health, sync, migrate,
-                      new, supersede, stamp, set, link, settle, review: text | json
+                      new, supersede, stamp, set, link, review: text | json
                       (default text)
                       graph: mermaid | json (default mermaid)
                       board, estimate, progress: text | markdown | json (default text)
@@ -105,8 +103,7 @@ Options:
   --write             sync: write the changes instead of only showing them
                       extract, meeting, new: create the drafted files
                       migrate: write the documents and adaptrace.yml
-                      supersede, stamp, set, link, settle, review: write the changes
-  --verified          stamp: add an entry to verified instead of a new generated
+                      supersede, stamp, set, link, review: write the changes
   --add <key=/path>   link: a dependency to add (depends_on, derived_from, satisfies,
                       blocks, changes); can be given more than once
   --remove <key=/path>
@@ -114,17 +111,16 @@ Options:
   --reviewed          link: the person judged that the body still holds under the new
                       dependencies: verified instead of a review request
                       migrate: the person reviewed the named document whole
-  --because <doc>     settle, review: only the requests because of this document (default
-                      all)
-  --changed           settle: the review changed the meaning of the body: generated,
-                      not verified
+  --because <doc>     review: only the requests because of this document (default all)
   --meaning-changed   review, migrate --reviewed: the review changed the meaning of the
                       body: generated, not verified
   --no-git            migrate: migrate a bundle outside git without dates and hashes
                       from git
+  --keep-requests     review: a wording fix while the review requests wait for their
+                      review: verified, and no request is settled
   --files             review: the files named in resource and sources were reviewed too:
                       record their SHA-256
-  --ack <doc>         stamp --verified, set, link, settle, review, migrate --reviewed: a
+  --ack <doc>         link, review, migrate --reviewed: a
                       dependency that changed after the document, whose change the person
                       reviewed too; without it, a record that would count as a review of
                       such a change is refused
@@ -188,13 +184,13 @@ Options:
                       (default adaptrace/<version>)
                       supersede: by of modified, and generated.by of the new document when
                       it has none
-                      stamp, set, link, settle, review: by of the record and of modified
+                      stamp, set, link, review: by of the record and of modified
                       (needed)
                       migrate: by of modified (default adaptrace/<version>); with documents,
                       who checked or reviewed them (needed)
   --at <datetime>     supersede: generated.at of the new document and modified.at of each one
                       written, with a UTC offset (default now, in UTC)
-                      stamp, set, link, settle, review, migrate: at of the record and of
+                      stamp, set, link, review, migrate: at of the record and of
                       modified (default now, in UTC)
   --jobs <n>          assess, estimate, conflicts, meeting: LLM calls at a time (default 4; 1 runs
                       them one by one)

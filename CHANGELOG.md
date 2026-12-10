@@ -12,6 +12,8 @@
 - **書き込むコマンドは、移行していないバンドルと、規則に合わない文書を断るようになった**（ADR-082、ADR-084）。バンドルのルートに `adaptrace.yml` が必要である。断るときは、理由と対処を示す
 - **`migrate-dates` と `stamp --backfill` を削除し、`adaptrace migrate` にまとめた**（ADR-082、ADR-085）
 - **コマンドが読まないオプションは、すべて使い方の誤り（終了コード2）になった**。v2.0.0では、一部のオプションを黙って無視していた。スクリプトやCIで、使わないオプションを付けている場合は外す
+- **依存先を見直した時点の版を、文書のキー `dependency_sha256` に記録するようになった**（ADR-088）。`stale`、`impact`、`progress`、記録の前の確認は、日時でなくこの版で比べる。データ形式の版（`adaptrace.yml` の `format`）は2である
+- **記録の手段を、`review`（見直し）、`stamp`（見直しでない変更）、`migrate`（移行と修正）の3つにした**（ADR-089）。`settle`、`stamp --verified`、`stamp --ack`、MCPの `propose_settle` を削除した。`settle --because` は `review --because`、`settle --changed` は `review --meaning-changed`、`stamp --verified` は `review` で置き換える。依頼を残したまま言い回しの修正を記録するときは `review --keep-requests` を使う
 - **MCPの `propose_update` の機能を絞った**（ADR-076、ADR-078）。`review`、`resources`、依存関係のキー、記録のキーを受け付けず、`by` が必須になった。見直しの記録は `propose_review`、依存関係の変更は `propose_link` か `propose_supersede` で行う
 
 v2.0.0から更新するときは、次の順で進める。
@@ -19,20 +21,26 @@ v2.0.0から更新するときは、次の順で進める。
 1. CLIをv3.0.0に更新する（`bun add -g github:yutaponium/Adaptrace#v3.0.0` など）。プラグインより先に更新する。プラグインのskillは、v2.0.0のCLIにない `review`、`set`、`migrate` を使うためである
 2. バンドルごとに、`adaptrace migrate <バンドル>` で差分を確認してから、`--write` を付けて実行する。gitのリポジトリの中では、先にバンドルの変更をコミットする。浅いcloneでは実行できない。gitの外のバンドルは `--no-git` を付ける。移行の差分は、1つのコミットにまとめるとよい
 3. 移行の後も規則に合わない文書が示されたら、示された対処に従う。内容が記録のとおりだと確認した文書は `adaptrace migrate <文書> --by <actor> --write`、見直した文書は `adaptrace migrate <文書> --reviewed --by <actor> --write` で記録する
-4. プラグインを更新する。見直しの記録には `adaptrace review`、フロントマターの変更には `adaptrace set` を使う。`settle` と `stamp --verified` は、v3.0.0でも動く
+4. プラグインを更新する。見直しの記録には `adaptrace review`、フロントマターの変更には `adaptrace set` を使う
+5. `settle` か `stamp --verified` を使うスクリプトがあれば、`review` に書き換える。MCPのクライアントで `propose_settle` を使っていれば `propose_review` に、`propose_stamp` の `verified: true` を使っていれば `propose_review` に変える
 
 ### Added
 
-- `adaptrace migrate` を追加した（ADR-082）。バンドルを、このバージョンのデータ形式にそろえる。`migrate-dates` と `stamp --backfill` の処理を1つの計画で行い、バンドルのルートに設定のファイル `adaptrace.yml`（`format: 1`）を作る。移行の後も規則に合わない文書を、理由と対処の案内とともに示す。gitを使うのは、移行前のバンドルに対する初回の移行だけで、移行した後のバンドル全体の `migrate` は、v2.xが記録に書いたハッシュから `content_sha256` を追加するほかは、一覧を示すだけにする（ADR-085、ADR-086）。gitの外のバンドルは `--no-git` で移行する。`--format json` では、文書ごとの対処の種類を `remedy` に示す（ADR-084）。移行が済んだバンドルで、`migrate <文書>... --by` は人の確認を根拠にハッシュを追加し（gitでは確認しない）、`migrate <文書> --reviewed --by` は、人が文書の全体を見直したことを根拠に記録を作り直す（ADR-084）。見直しの依頼、旧形式の `timestamp`、`by` か読める `at` のない記録を削除し、今の内容を `verified` に記録して `content_sha256` を書く（ADR-086）。`--meaning-changed` のとき、使える `generated` が残らないとき、記録の後にタイトルや依存関係のキーを手で変えたことがハッシュで分かるときは `generated` に記録する。旧形式の `timestamp` は、最新の記録でなくても削除する。`created` のない文書には、最も古い記録の日時で `created` を書く。記録のない文書も記録できる。バンドル全体の移行は途中まで行わない。gitの中では、浅いcloneでなく、バンドルにコミットしていない変更がないことを前提とし、満たさなければ何も書き込まずに断る。`adaptrace.yml` があるディレクトリをバンドルのルートとする（ADR-083）
+- 文書のキー `dependency_sha256` を追加した（ADR-088）。依存先ごとに、文書を最後に見直した時点の版を記録する。版は、依存先の最新の `generated` の `by` と `at` から作るハッシュで、`generated` を書く記録（意味の変更）だけで変わる。等しいかどうかだけで比べ、日時の前後は使わない。見直しの記録（`review`、`link --reviewed`、依存関係を外すだけの `link`、`migrate --reviewed`）は、すべての依存先の今の版を書く。編集の記録（`--verified` のない `stamp`、`set`、依頼を書く `link`、`supersede`、`sync` の取り込み）は、今の値を残す。新しい文書と、記録のなかった文書には、すべての依存先の今の版を書く。`assess` の `generated` の更新案は、判定した依存先だけを今の版にする。データ形式の版（`adaptrace.yml` の `format`）を2にした。`migrate` は、版を2に上げるときに一度だけ日時から値を入れ、`migrate <文書> --by` は、ハッシュを追加した文書とその依存元に、欠けた値を日時から入れる。意味を変えない書き込み（`verified` の記録、依頼を書く `link`、`supersede` が付け替える依存元）は、内容が変わっても依存元を古くしない。`content_sha256` のない依存先とは比べない。`generated` のない依存先は、最も古い `verified` から版を作る。使える記録のない依存先とは比べない。今の `generated` と同じ `by` と `at` の記録は断る。`validate` は、形の違う値を `invalid-dependency-hash` で警告する。`stale`、`impact`、`progress` は、版が2より古いバンドルで `migrate` を案内する警告を出す（MCPでは `warning`）
+- `adaptrace migrate` を追加した（ADR-082）。バンドルを、このバージョンのデータ形式にそろえる。`migrate-dates` と `stamp --backfill` の処理を1つの計画で行い、バンドルのルートに設定のファイル `adaptrace.yml`（`format: 2`）を作る。移行の後も規則に合わない文書を、理由と対処の案内とともに示す。gitを使うのは、移行前のバンドルに対する初回の移行だけで、移行した後のバンドル全体の `migrate` は、v2.xが記録に書いたハッシュから `content_sha256` を追加するほかは、一覧を示すだけにする（ADR-085、ADR-086）。gitの外のバンドルは `--no-git` で移行する。`--format json` では、文書ごとの対処の種類を `remedy` に示す（ADR-084）。移行が済んだバンドルで、`migrate <文書>... --by` は人の確認を根拠にハッシュを追加し（gitでは確認しない）、`migrate <文書> --reviewed --by` は、人が文書の全体を見直したことを根拠に記録を作り直す（ADR-084）。見直しの依頼、旧形式の `timestamp`、`by` か読める `at` のない記録を削除し、今の内容を `verified` に記録して `content_sha256` を書く（ADR-086）。`--meaning-changed` のとき、使える `generated` が残らないとき、記録の後にタイトルや依存関係のキーを手で変えたことがハッシュで分かるときは `generated` に記録する。旧形式の `timestamp` は、最新の記録でなくても削除する。`created` のない文書には、最も古い記録の日時で `created` を書く。記録のない文書も記録できる。バンドル全体の移行は途中まで行わない。gitの中では、浅いcloneでなく、バンドルにコミットしていない変更がないことを前提とし、満たさなければ何も書き込まずに断る。`adaptrace.yml` があるディレクトリをバンドルのルートとする（ADR-083）
 - `adaptrace init` が、`adaptrace.yml` も作るようにした。既存のバンドルでは作らず、`adaptrace migrate` を案内する行を出力する
 - skill `adaptrace-adopt` は、元のファイルの日時を残して手で書いた記録に、取り込んだ直後に `migrate <文書>... --by` でハッシュを追加する。コミットを待たずに、`missing-content-hash` が出なくなる（ADR-079、ADR-085）。移行前の既存のバンドルでは、文書を書く前にバンドル全体の移行を案内し、移行が済むまで進まない。`modified` は手で書かず、`migrate` に書かせる
 - skillの共通の書き方：削除した `stamp --backfill` と `migrate-dates` の案内を、`migrate` の案内に置き換えた。書き込むコマンドが共通の検査で断ったときは、メッセージの案内を利用者に示す。`migrate <文書> --by` は、内容が記録のとおりだと利用者が確認した文書にだけ使う。各skillは、文書を書く前に `migrate --bundle <バンドル> --format json` を `--write` なしで実行し、`config` が `null` でなければ、バンドル全体の `migrate` を実行せずに利用者に移行を案内する。新しい文書を手で作るときは `created` だけを書き、`generated` と `content_sha256` は `stamp` に書かせる。手で `generated` を書いた文書には `content_sha256` がなく、`stamp` が共通の検査で断るためである。skillの例からも、手で書く `generated` を削除した
 - `adaptrace set <文書>` を追加した（ADR-078）。フロントマターのキーを、依存関係のキーと記録のキーを除いて、`--set key=value` と `--unset key` で変える。`title` か `sources` が変わったら `generated` を、ほかのキーだけなら `modified` だけを書く。依存関係のキーは `link` を、記録のキーは `stamp` などを案内して断る。人が手で変えるのは本文だけにし、フロントマターをコマンドで変えられるようにするためである
-- `adaptrace review <文書>` とMCPの `propose_review` を追加した（ADR-077）。見直しを記録する。利用者が指定するのは、本文の意味が変わったか（`--meaning-changed`）、済ませる依頼（`--because`）、ファイルも見直したか（`--files`）だけである。`verified` と `generated` のどちらを書くかと、どの依頼を外すかは、文書の状態から決める。`settle` と違い、`status: draft` の文書、依頼のない文書、手で本文の言い回しを修正した文書も記録する。ただし、記録なしに `title`、依存関係のキー、`sources` が変わった文書は、`--meaning-changed` があっても断る。人が手で変更するのは本文だけとし、これらのキーはCLI、MCPのツール、skillで変更するためである（ADR-078）。規則に合わない文書は、ほかの書き込むコマンドと同じく、共通の検査で断る（ADR-082）
-- MCPに、`propose_link`、`propose_settle`、`propose_stamp`、`propose_supersede` を追加した（ADR-076）。CLIの `link`、`settle`、`stamp`、`supersede` と同じ処理で案を作り、ファイルには書き込まない。シェルを使えないクライアントでも、依存関係の変更を見直しの依頼として記録し、判断を置き換えられる
+- `adaptrace review <文書>` とMCPの `propose_review` を追加した（ADR-077）。見直しを記録する。利用者が指定するのは、本文の意味が変わったか（`--meaning-changed`）、済ませる依頼（`--because`）、ファイルも見直したか（`--files`）だけである。`verified` と `generated` のどちらを書くかと、どの依頼を外すかは、文書の状態から決める。`status: draft` の文書、依頼のない文書、手で本文の言い回しを修正した文書も記録する。`--keep-requests`（MCPでは `keepRequests`）では、依頼を残したまま言い回しの修正を記録する（ADR-089）。ただし、記録なしに `title`、依存関係のキー、`sources` が変わった文書は、`--meaning-changed` があっても断る。人が手で変更するのは本文だけとし、これらのキーはCLI、MCPのツール、skillで変更するためである（ADR-078）。規則に合わない文書は、ほかの書き込むコマンドと同じく、共通の検査で断る（ADR-082）
+- MCPに、`propose_link`、`propose_stamp`、`propose_supersede` を追加した（ADR-076）。CLIの `link`、`stamp`、`supersede` と同じ処理で案を作り、ファイルには書き込まない。シェルを使えないクライアントでも、依存関係の変更を見直しの依頼として記録し、判断を置き換えられる
+- `link --remove` で `supersedes` を外せるようにした（ADR-089）。外すだけなので `verified` で記録し、依存元を見直しの対象にしない。`supersedes` の追加は、今までどおり `supersede` で行う
+- MCPに `propose_migrate` を追加した（ADR-089）。CLIの `migrate <文書> --by` と `--reviewed` と同じ処理で、文書を1つ規則に合わせる案を作る。MCPだけのクライアントでも、`review` と `stamp` が断る文書を規則に合わせられる。バンドル全体の移行は、CLIで行う
 
 ### Removed
 
+- `adaptrace settle` と `stamp --verified`、`stamp --ack` を削除した（ADR-089、互換性のない変更）。見直しの記録は `review` で書く。`settle --because <文書>` は `review --because <文書>`、`settle --changed` は `review --meaning-changed`、`stamp --verified` は `review` で置き換える。依頼を残したまま言い回しの修正を記録するときは `review --keep-requests` を使う。循環依存で `supersedes` を外すときは、`link --remove supersedes=<文書>` を使う。`stamp` は、見直しでない内容の変更を `generated` で記録する。MCPでは、`propose_settle` と、`propose_stamp` の `verified` と `ack` を削除した。`propose_stamp` に `verified` か `ack` を指定すると断る
+- `set` の `--ack` と、MCPの `propose_update` の `ack` を削除した（ADR-088）。内容を変えても編集の記録なので、依存先の見直しを記録せず、確認も要らない。指定すると使い方の誤りにする
 - gitの検査（互換性のない変更）：`validate` は、記録にハッシュ（`sha256`）のない文書の更新漏れを、gitの履歴で調べなくなった（ADR-064、ADR-070、ADR-075）。`supersede` の付け替えを見分ける推測と、`stale-generated-skipped` もあわせて削除した。`validate` は、gitの履歴を読まない。CIで `fetch-depth: 0` を指定する必要はない
   - ハッシュで調べられない文書は、`missing-content-hash` で示す。記録か見直しの依頼があり、`content_sha256` がない文書である（ADR-086）。`--strict` でなくても示し、`--strict` では終了コードを1にする。v2.xでは、`--strict` のときだけ示し、終了コードを変えなかった
   - 書き込むコマンドは、ハッシュで記録のない変更を判定できない文書を断る（下の「Changed」にある共通の検査）。記録のない変更があるかを判定できず、新しい記録がそれを記録済みとして扱ってしまうためである。先に `adaptrace migrate` でハッシュを書く
@@ -43,17 +51,17 @@ v2.0.0から更新するときは、次の順で進める。
 
 ### Changed
 
+- `stale` の `older-than-dependency`、`impact` の `needsReview`、`progress` の依存先との比較、記録の前の確認（`--ack`）は、日時でなく `dependency_sha256` で比べる（ADR-088）。依存先の今の版が記録と違うか、記録がなければ、最後の見直しの後に変わったとみなす。これまでは、ブランチのマージ、`stamp`、`sync` の取り込みで記録の日時が依存先を追い越すと、見直していない変更が示されなかった。`impact` は、経路上の依存先が見直しを待つ文書にも `needsReview` を付ける。変更要求の `received_at` との比較は、日時のまま残す
 - 内容のハッシュの置き場所（互換性のない変更）：記録のない変更は、文書のキー `content_sha256` だけで判定するようにした（ADR-086）。値は、Adaptraceが最後に書いた、または記録した時点の内容のハッシュである。`generated`、`verified`、`review_requested` の項目には `sha256` を書かない。最も新しい項目を日時で推測する判定がなくなり、同じ日時の記録と依頼、読めない日時の場合分けもなくなった
-  - 内容を書き換えるか記録するコマンドは、書いた後の内容のハッシュを `content_sha256` に書く。書き込む前に記録のない変更があれば、その変更を記録するコマンド（`stamp`、`review`、`settle --changed`、`migrate --reviewed`）だけが書ける
+  - 内容を書き換えるか記録するコマンドは、書いた後の内容のハッシュを `content_sha256` に書く。書き込む前に記録のない変更があれば、その変更を記録するコマンド（`stamp`、`review`、`migrate --reviewed`）だけが書ける
   - `content_sha256` は独立した1行なので、記録の項目を書き換えない。コメントや引用符で囲んだキーがある記録にも追加できる
   - `content_sha256` を安全に書き換えられない文書（`content_sha256` の行にコメントがあるなど）は、書き込むコマンドが断る。古いハッシュを残したまま書き込まないためである
   - `migrate` は、v2.xが項目に書いた `sha256` のうち、最も新しい項目が今の内容と一致する文書に `content_sha256` を追加する。移行が済んだバンドルでも、バンドル全体の `migrate` のたびに行う。項目の `sha256` は削除しない。最も新しい項目の `sha256` が今の内容と違うか読めない文書は、gitや人の確認でも追加せず、見直して `--reviewed` で記録するよう示す。後のバージョンの方式の `sha256` なら、Adaptraceの更新を示す
-  - `settle --changed` は、`review` と同じく、手で変えた `title`、依存関係のキー、`sources` を断る
   - `assess` は、記録のない変更がある依存元に更新案を出さない（`withheld`）。更新案の記録が、その変更を記録済みにしてしまうためである
   - `content_sha256` があれば、記録のない文書も `stale-generated` で調べる。`supersede` が見直しの依頼とともに書いた文書である
   - 内容を手で以前の記録の時点に戻した場合も、`stale-generated` を示す。見直しの依頼を手で削除しても、警告しなくなった（ADR-067の動作の変更）
   - `sync` は、記録のない変更があるタスクに、内容を変える取り込みをしない（ADR-087）。`--resolve backlog` を付けても同じである。そのタスクだけを外し、`errors` に理由と対処を示す。`state`、タグ、`backlog.fields` だけの取り込みと、書き出しは行う。これまでは取り込み、手の変更を `content_sha256` に入れて記録済みにしていた
-- 書き込むコマンドの共通の検査（互換性のない変更）：文書を書き込むコマンドは、最初にバンドルの `adaptrace.yml` を読み、規則に合うかを検査するようにした（ADR-082）。`adaptrace.yml` がないか、読めないか、`format` がこのバージョンと違うバンドルには書き込まない。書き込む文書が規則に合わなければ、理由と対処の案内を示して断る。案内は、理由ごとに決めた対処の種類（`migrate`、`migrate --reviewed`、手での修正、Adaptraceの更新）から作る。記録と依頼の問題は、ハッシュの追加を除いて `migrate --reviewed` で修正する。手での修正は、`validate` のエラーと、読めないか安全に書き換えられないフロントマターだけにする。案内は、`validate`、`migrate`、`sync`、`assess`、MCPのツールでも同じにする（ADR-084）。対象は `stamp`、`set`、`link`、`settle`、`review`、`supersede`、`new`、`extract --write`、`meeting --write`、`sync --write` と、MCPの `propose_*` のツールである。`new`、`extract`、`meeting`、`propose_document` は、作る文書の内容を検査する。`supersede` は、新しい文書、古い文書、付け替える文書を検査する。`sync` は、規則に合わないタスクだけを除き、ほかのタスクは変換する。`assess` は断らず、規則に合わない文書に更新案を出さない（`withheld`）。`init` と `migrate` は対象外である。検査するのは記録と見直しの依頼の形式で、`validate` のエラーは、これまでどおり各コマンドが判定する。検査で断るので、文書の来歴で処理を分ける分岐は削除した。ハッシュのない依頼や記録を扱う分岐と、その案内である
+- 書き込むコマンドの共通の検査（互換性のない変更）：文書を書き込むコマンドは、最初にバンドルの `adaptrace.yml` を読み、規則に合うかを検査するようにした（ADR-082）。`adaptrace.yml` がないか、読めないか、`format` がこのバージョンと違うバンドルには書き込まない。書き込む文書が規則に合わなければ、理由と対処の案内を示して断る。案内は、理由ごとに決めた対処の種類（`migrate`、`migrate --reviewed`、手での修正、Adaptraceの更新）から作る。記録と依頼の問題は、ハッシュの追加を除いて `migrate --reviewed` で修正する。手での修正は、`validate` のエラーと、読めないか安全に書き換えられないフロントマターだけにする。案内は、`validate`、`migrate`、`sync`、`assess`、MCPのツールでも同じにする（ADR-084）。対象は `stamp`、`set`、`link`、`review`、`supersede`、`new`、`extract --write`、`meeting --write`、`sync --write` と、MCPの `propose_*` のツールである。`new`、`extract`、`meeting`、`propose_document` は、作る文書の内容を検査する。`supersede` は、新しい文書、古い文書、付け替える文書を検査する。`sync` は、規則に合わないタスクだけを除き、ほかのタスクは変換する。`assess` は断らず、規則に合わない文書に更新案を出さない（`withheld`）。`init` と `migrate` は対象外である。検査するのは記録と見直しの依頼の形式で、`validate` のエラーは、これまでどおり各コマンドが判定する。検査で断るので、文書の来歴で処理を分ける分岐は削除した。ハッシュのない依頼や記録を扱う分岐と、その案内である
 - skill `adaptrace-adopt` の手順の不足を補った
   - 取り込みの後の確認を `validate --strict` にした。型ごとの推奨キーを差分に含める
   - Decisionにも、元の文書に判断の状態があれば `state` を書く。要件を実現する判断は、`satisfies` に加えて、根拠として同じ要件を `derived_from` でも指す
@@ -78,8 +86,7 @@ v2.0.0から更新するときは、次の順で進める。
 - `supersede` は、付け替える文書の記録か見直しの依頼より前の `--at` を、使い方の誤り（終了コード2、`<文書> has a record or request at <日時>, later than the time to write (<日時>); give a later --at`）にするようにした。`--at` を指定しないときは、その1秒後の日時で書く。新しい文書も、同じかより新しい依頼があれば同じ扱いにする。同じ新しい文書についての依頼は、文書の最も新しい項目のときだけ残し、その後に記録か別の依頼があれば新しい依頼を追加する。これまでは、依頼が後の記録より古くなり、`review` が書き換えを手の変更と区別できなかった
 - `stamp` は、依存先の文書が存在しない誤り（`dependency-target`）がある文書にも書くようにした。URLやバンドルの外を指す依存先は、今までどおり断る。手の変更を先に記録し、その後に `link --remove` で外せるようにするためである
 - MCPのツールの説明文を短くした（ADR-076）。見直しの記録の手順を案内する `validate`、`stale`、`progress`、`propose_update`、`assess_context` は、今までの文のままにした。`tools/list` のツールの一覧（`JSON.stringify`）は、23のツールで約26,400文字から約24,500文字になった
-- `link`、`settle`、`stamp`、`supersede` のメッセージと `--help` で、`--changed` を勧めるのを、見直しで本文の意味が変わったときだけにした。言い回しだけを修正したときは、先に `adaptrace stamp --verified` で記録してから `settle` を実行するよう案内する。`propose_settle` の `changed` の説明も同じにした
-- 一部のコマンドにしか使えないオプションのエラーの文で、コマンドの並びを `--help` のコマンドの一覧の順にそろえた。`--help` の `--done` と `--type` の説明も、同じ順にした。たとえば `--done is only for coverage, stale, board and estimate` は `--done is only for estimate, stale, board and coverage` に、`--ack is only for stamp, link, settle` は `--ack is only for stamp, link and settle` になった
+- 一部のコマンドにしか使えないオプションのエラーの文で、コマンドの並びを `--help` のコマンドの一覧の順にそろえた。`--help` の `--done` と `--type` の説明も、同じ順にした。たとえば `--done is only for coverage, stale, board and estimate` は `--done is only for estimate, stale, board and coverage` になった
 - 存在しないコマンドに、余分な引数や、一部のコマンドにしか使えないオプションを付けたときは、先に `unknown command` を示すようにした
 
 ### Fixed

@@ -9,6 +9,9 @@ depends_on:
   - /decisions/adr-049-recommended-keys.md
   - /decisions/adr-050-new-command.md
 content_sha256: { frontmatter: "v1:87713e42afc939d80e32f5da051d5132feea230bd5fb872d7cbb3f4e697497c1", body: "v1:577c8cbc0e5199c44a469158dbd673cf9aff0eba2dcfda9f61f5b7203dac0600" }
+dependency_sha256:
+  /decisions/adr-049-recommended-keys.md: v1:e5c1b20b04c6b4eff9d9fb704cb421329ee179ef47f2fe8db9f32673148c33ac
+  /decisions/adr-050-new-command.md: v1:22001c924b67de8bbedd0f417275d307bfa762ffd565a3764d266a52de43388b
 ---
 
 # エージェントが直接書いた文書は、作成の機能へ誘導し、書いた後に `validate --strict` で検出する

@@ -1,6 +1,6 @@
 // link (ADR-072): the CLI writes the records for a change of dependencies,
-// so the skills only ask the person what they judged. settle and review
-// are in src/review.ts.
+// so the skills only ask the person what they judged. review is in
+// src/review.ts.
 
 import { posix } from "node:path";
 import { type Bundle, withFiles } from "./bundle";
@@ -13,17 +13,20 @@ import {
   safeEdit,
 } from "./frontmatter";
 import { conceptAt, dependencyTarget, dependencyTargets } from "./graph";
-import { documentHash, UNSAFE_BASELINE, withBaseline } from "./hash";
+import { documentHash, UNSAFE_BASELINE } from "./hash";
 import { reviewRequests } from "./history";
 import { resolvePath } from "./links";
 import { proposeFiles } from "./propose";
+import { withRecord } from "./record-kind";
 import { DEPENDENCY_KEY_NAMES, DEPENDENCY_KEYS } from "./schema";
+import { propagatingTargets, UNSAFE_SEEN } from "./seen";
 import { hiddenError, planStamp, recordStamp } from "./stamp";
 import { type Stamp, withModified } from "./stamps";
 import { same } from "./supersede";
 import { validate } from "./validate";
 
-// The dependency keys link changes. supersedes is supersede's own.
+// The dependency keys link changes. supersedes is supersede's own; link
+// only removes it, to break a cycle, for example (ADR-089).
 export const LINK_KEYS = [
   "depends_on",
   "derived_from",
@@ -113,7 +116,7 @@ export function errorsIn(
 // Changes the dependency keys of the document at `path` (ADR-072): adds
 // and removes targets, and leaves the body and the other keys. A new
 // dependency gets a review request (by adaptrace/link), which stays until
-// its entry is removed (settle); with `reviewed`, the person judged that
+// its entry is removed (review); with `reviewed`, the person judged that
 // the body still holds, so verified is written instead. Removing alone
 // does not change the meaning, so it is recorded with verified. A draft
 // is still being written: the change is recorded with generated.
@@ -133,17 +136,38 @@ export function planLink(
   const refused = entryCheck(bundle, [path]);
   if (refused !== null) return { error: refused };
   const fm = doc.frontmatter;
-  if (fm.status === "deprecated") return { error: `${path} is deprecated` };
+  // A deprecated document changes no dependency, but for taking a
+  // supersedes off: one written back to its new document makes a cycle.
+  if (
+    fm.status === "deprecated" &&
+    !(
+      add.length === 0 &&
+      remove.length > 0 &&
+      remove.every((r) => r.key === "supersedes")
+    )
+  ) {
+    return { error: `${path} is deprecated` };
+  }
+  // The dependencies whose changes it is compared with now (ADR-088): one
+  // added again under another key is not new to it.
+  const tracked = new Set(propagatingTargets(bundle, fm, path));
   if (add.length === 0 && remove.length === 0) {
     return { error: "nothing to change: give --add or --remove" };
   }
   if (options.reviewed && add.length === 0) {
     return { error: "--reviewed is for a new dependency (--add)" };
   }
-  for (const { key } of [...add, ...remove]) {
+  for (const { key } of add) {
     if (!(LINK_KEYS as readonly string[]).includes(key)) {
       return {
-        error: `link changes ${LINK_KEYS.join(", ")}, not '${key}'${key === "supersedes" ? ": use supersede" : ""}`,
+        error: `link adds ${LINK_KEYS.join(", ")}, not '${key}'${key === "supersedes" ? ": use supersede" : ""}`,
+      };
+    }
+  }
+  for (const { key } of remove) {
+    if (![...LINK_KEYS, "supersedes"].includes(key)) {
+      return {
+        error: `link removes ${LINK_KEYS.join(", ")} and supersedes, not '${key}'`,
       };
     }
   }
@@ -181,6 +205,15 @@ export function planLink(
     if (to !== null) gone.add(to);
   }
   const added: { key: string; to: string }[] = [];
+  // Added, and not compared with before: written against as it is now.
+  const fresh = () =>
+    added
+      .filter(
+        (a) =>
+          (PROPAGATING_KEYS as readonly string[]).includes(a.key) &&
+          !tracked.has(a.to.slice(1)),
+      )
+      .map((a) => a.to.slice(1));
   for (const { key, value } of add) {
     const list = listOf(key);
     if ("error" in list) return list;
@@ -305,11 +338,7 @@ export function planLink(
     } else {
       const ack = ackedDocuments(bundle, options.ack ?? []);
       if ("error" in ack) return ack;
-      const refused = hiddenError(bundle, path, [
-        ...ack,
-        ...gone,
-        ...added.map((a) => a.to.slice(1)),
-      ]);
+      const refused = hiddenError(bundle, path, [...ack, ...gone, ...fresh()]);
       if (refused !== null) return { error: refused };
     }
   }
@@ -340,6 +369,12 @@ export function planLink(
       given: options.given ?? false,
       check: false,
       errors: false,
+      // --reviewed, or removing alone: a review, checked above (ADR-088).
+      // A draft's generated is a change of meaning, with no check: only
+      // the dependencies new to it are taken at their version now, as it
+      // is written against them (not one it followed under another key).
+      kind: record === "verified" ? "reviewed" : "changed",
+      also: fresh(),
     });
     if ("error" in plan) return plan;
     const [change] = plan.changes;
@@ -382,9 +417,22 @@ export function planLink(
       error: `${path}: a review request cannot be added safely; edit it by hand`,
     };
   }
-  // The content Adaptrace wrote, in content_sha256 (ADR-086).
-  const written = withBaseline(withModified(text, timed), path);
-  if (written === null) return { error: `${path}: ${UNSAFE_BASELINE}` };
+  // The content Adaptrace wrote, in content_sha256 (ADR-086). A review
+  // request (ADR-088): a dependency added is not recorded as reviewed, one
+  // removed loses its entry, and dependents keep their version.
+  const recorded = withRecord(
+    withModified(text, timed),
+    path,
+    bundle,
+    "requested",
+    parsed.frontmatter,
+  );
+  if ("error" in recorded) {
+    return {
+      error: `${path}: ${recorded.error === "content" ? UNSAFE_BASELINE : UNSAFE_SEEN}`,
+    };
+  }
+  const written = recorded.text;
   return {
     path,
     before,

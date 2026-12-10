@@ -12,6 +12,12 @@ created: { by: claude-code/claude-opus-5-5, at: 2026-12-09T17:30:13Z }
 modified: { by: claude-code/claude-opus-5-5, at: 2026-12-10T00:10:02Z }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T00:10:02Z }
 content_sha256: { frontmatter: "v1:f7984b54181cbc050ba203408131529cc679e160367f98dcf2261a13b34c76b7", body: "v1:9d056121dbeb184f5029562a026a79dfa9e184dfea2246e7459b4632d0c018ae" }
+dependency_sha256:
+  /decisions/adr-064-content-hash.md: v1:9b125e778484181bc0a42765daad937c6f2aa1489ffa973bcd2a6b89d74b73e8
+  /decisions/adr-067-review-request-removal.md: v1:aa26e0f1ea552c4c77a4f8477043d84dc4ebb49b651b79300e1d67babaab667f
+  /decisions/adr-070-content-hash-split.md: v1:8900e7ae1dd8b223fc4d085aff056f4b55598dc080ac8ac92f7d609089f70d4f
+  /decisions/adr-082-entry-check.md: v1:4cf8d495bf71877506b81caaa29d19df8a5a58260fd9059e5ec2ea8744d6e14f
+  /decisions/adr-085-git-first-migration.md: v1:dcf9201f012bf67640b916f40c516e821e581b8a3b75a2d5007b96d206338e1b
 ---
 
 # 記録のない変更を、Adaptraceが最後に書いた内容のハッシュ1つで判定する

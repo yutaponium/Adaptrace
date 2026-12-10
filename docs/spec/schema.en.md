@@ -14,7 +14,7 @@ This document defines the rules that Adaptrace adds on top of OKF. The reasons f
 - The root `index.md` may have `okf_version: "0.2"` in its frontmatter. Other `index.md` files have no frontmatter
 - `log.md` has one heading per date (`## YYYY-MM-DD`), newest first
 - Every other `.md` file is a concept document. It needs YAML frontmatter and a non-empty `type`
-- The root has a settings file, `adaptrace.yml` ([ADR-082](../../.adaptrace/decisions/adr-082-entry-check.md)). Its key `format` holds the data format version as a whole number. The version of this release is `1`. It is not a Markdown file, so it is not a concept document. OKF allows no key but `okf_version` in the frontmatter of `index.md`
+- The root has a settings file, `adaptrace.yml` ([ADR-082](../../.adaptrace/decisions/adr-082-entry-check.md)). Its key `format` holds the data format version as a whole number. The version of this release is `2`; `2` added `dependency_sha256` ([ADR-088](../../.adaptrace/decisions/adr-088-dependency-hash.md)). It is not a Markdown file, so it is not a concept document. OKF allows no key but `okf_version` in the frontmatter of `index.md`
 - A directory with `adaptrace.yml` is an Adaptrace bundle root ([ADR-083](../../.adaptrace/decisions/adr-083-bundle-root.md)), since OKF has no file every root must have. A bundle of v2.x or earlier has no `adaptrace.yml`; `adaptrace migrate` creates it
 
 ## Frontmatter
@@ -31,6 +31,7 @@ This document defines the rules that Adaptrace adds on top of OKF. The reasons f
 | `modified` | | `{ by, at }`. Who last changed anything, content or not, and when. Used only for records and display | Adaptrace |
 | `verified` | | `{ by, at }` or a list of them. A record of a review that needed no change | OKF |
 | `content_sha256` | | `{ frontmatter, body }`. The hash of the content when Adaptrace last wrote or recorded it ("Content hash" below). Not written by hand | Adaptrace |
+| `dependency_sha256` | | The version of each dependency when the document was last reviewed ("Dependency review record" below). Not written by hand | Adaptrace |
 | `stale_after` | | The document is treated as old after this datetime | OKF |
 | `review_requested` | | A list of `{ by, at, because }`: the review requests, not settled yet, for a document Adaptrace rewrote on its own ("Review requests" below) | Adaptrace |
 | `resource` | | What the document represents (a URI or a path). If it is a local file, `stale` reports changes to it | OKF |
@@ -121,6 +122,7 @@ It reads links of the form `[text](target)` and reference-style links (`[text][1
 | warning | `invalid-review-requested` | `review_requested` is not a list, or has an entry without a non-empty `by` or without an `at` with a UTC offset, or a `because` that does not start with `/`. `because` may be left out or `null`. A `because` naming a document that no longer exists is not warned about ([ADR-065](../../.adaptrace/decisions/adr-065-review-requested.md)) |
 | warning | `stale-generated` | The content (the body, `title`, a dependency key, `sources`) changed, but neither `generated` nor `verified` changed ("Detecting missed updates" below). Only `validate` in the CLI and MCP checks this, by `content_sha256`. A document without `content_sha256` is not checked (`missing-content-hash`) |
 | warning | `missing-recommended` | A recommended key of the type is missing (see "Recommended keys" below). Checked only with `--strict` |
+| warning | `invalid-dependency-hash` | `dependency_sha256` is not a mapping from paths starting with `/` to `v1:` and 64 lowercase hexadecimal digits ("Dependency review record" below) |
 | warning | `invalid-content-hash` | `content_sha256` is not a mapping with the two keys `frontmatter` and `body`, or a `v1:` value is not followed by 64 lowercase hexadecimal digits, or a value does not start with a method name (`v2:` and so on) ("Content hash" below) |
 | warning | `unknown-hash-method` | `content_sha256` uses a method this version does not know (`v2:` and so on). That document is not checked. It does not change the exit code, even with `--strict`. That document is shown as `missing-content-hash` too |
 | warning | `missing-content-hash` | A document with a record (`generated`, `verified`) or a review request has no `content_sha256`. Also shown when `content_sha256` uses an unknown method (with `unknown-hash-method`). A change without a record is not checked in this document (no `stale-generated`). `adaptrace migrate` adds it ("Migrating a bundle" below). The commands that write refuse this document ("The entry check" below). Up to v2.x, it was shown only with `--strict`, and the document was checked with git |
@@ -235,15 +237,14 @@ The features that write set the datetimes as follows.
 | `assess` (`major`) | Not changed | Moved forward | Moved forward |
 | `supersede` (new document) | Not changed | Moved forward | Moved forward ("Replacing a decision" below) |
 | `supersede` (moved documents, old document) | Not changed | Moved forward | Not changed |
-| `stamp` | Unchanged | Moved | Moved. With `--verified`, unchanged, and an entry is added to `verified` |
+| `stamp` | Unchanged | Moved | Moved |
 | `migrate` | Written only when missing | Written when missing, or when older than the `generated` it writes. Moved in a document that gets `content_sha256` | Written only when missing. `content_sha256` is added |
 | `migrate --reviewed` | Written when missing (the earliest record) | Moved | Unchanged. A `verified` entry is added. Moved with `--meaning-changed`, where no usable `generated` is left, and where a key was changed by hand |
 | `set` | Unchanged | Moved | Moved only when `title` or `sources` changes |
 | `link` | Unchanged | Moved | Unchanged. A review request or `verified` is added. Moved for a `status: draft` document |
-| `settle` | Unchanged | Moved | Unchanged. `verified` is added. Moved with `--changed` |
 | `review` | Unchanged | Moved | Unchanged. `verified` is added. Moved with `--meaning-changed` |
 
-`by` is the actor given with `--by` or the MCP `by`. The default is `adaptrace/<version>`. `stamp` and `migrate` with documents, `set`, `link`, `settle` and `review` need `--by`. The exception is the dates a whole-bundle `migrate` writes, which use `process:git` or the `by` of `generated`, `verified` or `review_requested` written in the document ("Writing dates" below).
+`by` is the actor given with `--by` or the MCP `by`. The default is `adaptrace/<version>`. `stamp` and `migrate` with documents, `set`, `link` and `review` need `--by`. The exception is the dates a whole-bundle `migrate` writes, which use `process:git` or the `by` of `generated`, `verified` or `review_requested` written in the document ("Writing dates" below).
 
 ### Detecting missed updates
 
@@ -276,20 +277,64 @@ content_sha256: { frontmatter: "v1:3a7f...", body: "v1:9c1e..." }
 - It is computed by the same rule as whether `generated` moves ("Content changes" above). Changing only `state` and the like does not change it. Moving the document does not change it either when its dependencies are bundle absolute paths. A relative dependency is resolved from where the document moved to, so a move to another level points it at another document and changes the hash
 - The frontmatter side of `v1`
   - It covers `title`, the dependency keys and `sources`, without the `sha256` of each entry of `sources`
-  - It uses the values as parsed with the YAML 1.2 core schema: the keys covered, in the order of their names, as JSON without whitespace and without escaping characters, hashed in UTF-8. For `title` and `sources`, a missing key and `null` are both `null`. Mappings inside a key are ordered by key name too
+  - It uses the values Bun's YAML parser (`Bun.YAML.parse`) reads from the frontmatter. For `title` and `sources`, a missing key and `null` are both `null`
+  - The values become JSON without whitespace, as ECMAScript's `JSON.stringify` writes it, with the keys of each object put in the order of UTF-16 code units first. It is hashed in UTF-8
+  - The `v1` values are fixed by what these two steps give with Bun 1.4.4 (`packageManager` in `package.json`). Bun's result is the rule; the list below gives the main examples, not every case. Another implementation, and a newer Bun, must give the same. `tests/hash.test.ts` checks the examples
+    - `yes` and `on` are strings, `017` is decimal 17, `0o17` is 15 and `-0x1f` is -31. `true`, `True` and `TRUE` are booleans, and `~`, `null` and `Null` are `null`. A value that looks like a date stays a string
+    - A tag on a scalar also gives what Bun gives; there is no general rule. For example, `!!str 12`, `!foo 12`, `!!int '12'` and `!!bool 12` are the string `"12"`, `!!int 12` is 12, `!!int ~` is `"~"`, `!foo` with no value is `null` and `!!str` with no value is `""`
+    - A merge key (`<<`) is expanded. Of the same key, the mapping's own key wins, then the earlier source in the `<<` list. `!!set` becomes a mapping with `null` values. `!!binary` stays the scalar text as written, line breaks included
+    - A key that is not a string becomes an ECMAScript string: `1` and `01` are both `"1"`, and `true` is `"true"`. Of keys that become the same, the last one stays
+    - Keys that are array indexes (`"0"` to `"4294967294"`, with no sign and no leading `0`) come before the other keys, in numeric order, as ECMAScript orders an object's properties. `"-1"` and `"01"` are in UTF-16 order like the other keys
+    - Numbers are read as IEEE 754 doubles and written as ECMAScript writes them: `1.0` and `1` are the same, a large integer loses precision, `-0` becomes `0`, and `.inf`, `-.inf` and `.nan` become `null`
+    - `"`, `\` and control characters are escaped as JSON escapes them. Characters outside ASCII are not escaped
   - A dependency key becomes the list of bundle absolute paths (without `.md`) resolved from the document's path, without repeats, in the order of UTF-16 code units. One value and a list, a relative and an absolute path, are the same. A missing key, `null` and an empty list are all an empty list (`[]`). A value that is not a path is used as written
   - Example: `title: 仕様` and `depends_on: [b.md]` in `a.md` become `{"blocks":[],"changes":[],"depends_on":["/b"],"derived_from":[],"satisfies":[],"sources":null,"supersedes":[],"title":"仕様"}`
   - The keys `v1` covers are fixed to these eight. Adding a content key means a new method
 - The body side of `v1`
   - A leading BOM is removed and line ends become LF. Blank lines before the body and whitespace and blank lines at its end are removed. It is hashed in UTF-8
   - Spaces at the end of a line are kept: in Markdown, two of them are a line break. No Unicode normalization is applied
-- The features that rewrite or record the content write the hash of the content after writing in `content_sha256`: `new`, `extract --write`, `meeting --write`, `sync`, `supersede`, `stamp`, `set`, `link`, `settle`, `review`, `migrate`, MCP `propose_document` and `propose_update`, and the update proposals of `assess`
-  - A document with a change without a record before the write (`stale-generated`) can be written only by the features that record that change: `stamp`, `review`, `settle --changed` and `migrate --reviewed`. The other features take it as a usage error, so as not to hide a change without a record as a write by Adaptrace
+- The features that rewrite or record the content write the hash of the content after writing in `content_sha256`: `new`, `extract --write`, `meeting --write`, `sync`, `supersede`, `stamp`, `set`, `link`, `review`, `migrate`, MCP `propose_document` and `propose_update`, and the update proposals of `assess`
+  - A document with a change without a record before the write (`stale-generated`) can be written only by the features that record that change: `stamp`, `review` and `migrate --reviewed`. The other features take it as a usage error, so as not to hide a change without a record as a write by Adaptrace
   - A write that does not change the content (`set` of `state`, for example) does not change `content_sha256`
 - No `sha256` is written in the entries of `generated`, `verified` and `review_requested`. The `sha256` that v2.x wrote in entries is read only by `migrate` ("Migrating a bundle" below). `validate` does not warn when it is left, and `migrate` does not remove it
-- The features that write a record choose its time by one rule ([ADR-080](../../.adaptrace/decisions/adr-080-record-time.md)): after both the latest record and `modified`, one second after them when the current time is not later. A document whose record or `modified` is more than 10 minutes in the future is not written: fix that date by hand first. `stamp`, `set`, `link`, `settle` and `review` take it as a usage error; `assess` makes no proposal for it and `sync` does not sync that task, each saying why. `supersede` also writes no time before the `modified` of the new document and of the documents it rewrites ([ADR-081](../../.adaptrace/decisions/adr-081-supersede-record-time.md)), but follows the rules below, such as allowing the same instant as a record. This is checked only when a record would be written: a task already in sync, for one, is no error
+- The features that write a record choose its time by one rule ([ADR-080](../../.adaptrace/decisions/adr-080-record-time.md)): after both the latest record and `modified`, one second after them when the current time is not later. A document whose record or `modified` is more than 10 minutes in the future is not written: fix that date by hand first. `stamp`, `set`, `link` and `review` take it as a usage error; `assess` makes no proposal for it and `sync` does not sync that task, each saying why. `supersede` also writes no time before the `modified` of the new document and of the documents it rewrites ([ADR-081](../../.adaptrace/decisions/adr-081-supersede-record-time.md)), but follows the rules below, such as allowing the same instant as a record. This is checked only when a record would be written: a task already in sync, for one, is no error
 - When `supersede` writes the new document's `generated` and the document has a later record (`verified` and so on), or a review request at the same time or later, it is a usage error: `generated` would not be the latest record. Give a later `--at`. Without `--at`, it writes at the time of the record or `modified`, or one second after the request
 - `supersede` adds a request entry to each document it relinks, and sets `content_sha256` to the value after the rewrite, also in a document with no record: with no record, there is no change to hide. A document whose content before the rewrite differs from `content_sha256` is a usage error, so as not to hide that change ("Superseding a decision" below). When a request for the same new document is still there, it adds no request, and only sets `content_sha256` to the value after the rewrite
+
+### Dependency review record (`dependency_sha256`)
+
+`dependency_sha256` holds, for each dependency, its version when the document was last reviewed ([ADR-088](../../.adaptrace/decisions/adr-088-dependency-hash.md)). `stale`, `impact`, `progress` and the check before a review read it to tell a dependency changed since. No date is used: a merge of branches or a clock behind puts the times of records out of the order of the content.
+
+```yaml
+dependency_sha256:
+  /requirements/login.md: "v1:3a7f…"
+```
+
+- A key is the dependency's bundle absolute path, for the keys `stale` follows (`depends_on`, `derived_from`, `satisfies`). A dependency with `status: deprecated` is recorded too. But `stale`, `impact` and `progress` compare a document by `dependency_sha256` neither with a deprecated dependency nor with the dependencies behind it, including when the target of `impact` is deprecated. Then `impact` and `assess` warn so and point to `health` (`warning` in MCP). Nobody reviews a deprecated document, so it passes no change on. `health` reports dependencies on deprecated documents. `progress` waits for the review of the dependencies behind a deprecated one; when one of them is the change request, it compares with the request's `received_at`
+- A value is the dependency's version, made from its latest `generated`, its `by` and its `at`: `v1:` and the SHA-256, in lowercase hexadecimal, of `by` and `at` joined by LF, in UTF-8. `at` is used as the string written
+- A dependency with no `generated`, only `verified`, has the version of its earliest `verified`, which the `stale` of v2 took for the date of its content. Among entries at the same time, the first by `by`, then by the `at` string, is taken, whatever the order of the list. `verified` and LF go before the string, so it differs from a `generated` version. Later reviews leave it; writing `generated` moves it
+- Only a record that writes `generated` moves the version. `generated` records a change of meaning, so only a change of meaning reaches the dependents. A record of `verified`, a `link` that writes review requests, and the documents `supersede` relinks leave the version as it was, even when the content changes. A typo fix recorded with `review` leaves the dependents as they were, as with the dates of v2
+- Versions are compared for equality alone, never by date, so a merge that swaps the order of dates changes nothing
+- Writing `generated` moves the version even when the content is as recorded before. A record given with `--at` the same `by` and `at` as the `generated` now is refused, as it would not move the version. A change by hand without a record is found by `content_sha256` (`stale-generated`), not by the version
+- A document with a record (`generated`, `timestamp`, `verified`) is compared with each dependency that has a version. When the entry differs from the dependency's version now, or there is none, the dependency changed after the document was last reviewed
+- A document without a record, and a dependency without a version, are not compared. A dependency has no version without `content_sha256` (not migrated yet), with a `generated` that cannot be used, or with no `generated` and no usable `verified`. A usable record has a non-empty `by` and an `at` with a time and a UTC offset
+- The commands that write decide what goes in `dependency_sha256` by the kind of thing the person did. The version dependents compare with follows from whether the write writes `generated`. The table is in one place (`src/record-kind.ts`), and every command follows it
+
+  | Kind | Commands | `dependency_sha256` | `generated` (the version dependents compare with) |
+  |---|---|---|---|
+  | Review | `review` (`--keep-requests` too), `link --reviewed`, `link` that only removes dependencies, `migrate --reviewed`, an `assess` proposal that writes `verified` | Every dependency at its version now | Not written |
+  | Review with a change of meaning | `review --meaning-changed`, `migrate --reviewed --meaning-changed`, and `migrate --reviewed` of a document whose title, dependencies or `sources` were changed by hand | Every dependency at its version now | Written |
+  | Change of meaning | `stamp`, `link` on a draft, an `assess` proposal that writes `generated` | Values kept | Written |
+  | Review request | `link` that writes requests, the documents `supersede` relinks | Values kept | Not written |
+  | Edit | `set`, the `sync` import, the MCP `propose_update`, the new document of `supersede` | Values kept | Written when the content changes |
+  | New document | `new`, `extract --write`, `meeting --write`, a new task of `sync`, the MCP `propose_document` | Every dependency at its version now | Written |
+
+  - A review that writes every dependency at its version now checks first, as in "Checks before writing `verified`" below
+  - A write that keeps the values still gives a document without a record before every dependency at its version now: it is taken as written against them. `link` on a draft takes the dependencies new to it at their version now, and an `assess` proposal that writes `generated` the dependency judged
+  - When `migrate --reviewed` makes anew a `generated` that cannot be used, the document gets its first version. Its dependents did not compare with it before, so their entries for it are written from the dates, as in the migration. When a `migrate --reviewed` that changes no meaning writes `generated` in a document that had only `verified`, the version moves. Then no date is used: only the dependents' entries that held the old version get the new one
+  - Every command removes the entries for documents no longer depended on, and writes none for a dependency without a version. When no entry is left, the key is removed
+- Do not write it by hand. `validate` warns about a value of another shape with `invalid-dependency-hash`. An entry that cannot be read counts as missing
+- `progress` compares the starting documents and the change request by the datetime of `received_at` ("Review progress" below)
 
 ### Migrating a bundle (`adaptrace migrate`)
 
@@ -302,6 +347,10 @@ Brings a bundle to the data format of this version ([ADR-082](../../.adaptrace/d
   - A document without `generated` gets `generated: { by: process:git, at: <its last commit date> }` and `content_sha256`. Up to v2.x, such a document was taken as recorded at its last commit (ADR-021); the migration only puts that in a hash (the maintainer's decision, 2026-12-09)
   - Adds `content_sha256` from the `sha256` that v2.x wrote in the entries of records and requests ("Adding hashes" below)
   - Creates `adaptrace.yml` with `format` when it is missing, and raises an older `format`. It does not when documents are named
+- A bundle of `format: 1`, a version only during the development of v3.0.0, gets only the following, without git
+  - `content_sha256` from the `sha256` of v2.x
+  - `dependency_sha256` below, and `format` raised to `2`
+- When `format` is raised to `2` (the first migration too), each document with a record gets `dependency_sha256` once ([ADR-088](../../.adaptrace/decisions/adr-088-dependency-hash.md)), with the dependencies not newer than the document by the dates. The dates are read as they were before the migration, not as this migration writes them from git. A document or dependency without a date was not compared, so the versions now are written. The `older-than-dependency` of `stale` is the same before and after. One that cannot be written safely is listed with the reason
 - A migration of the whole bundle is never done in part. When the following does not hold, it writes nothing and is a usage error (exit code 2). When it holds, the migration is done whole and `adaptrace.yml` is created
   - In a git repository: it has a commit, it is not a shallow clone, and the bundle has no change not committed. No document is in a file git ignores. A repository git cannot read is refused too. Commit or stash such changes first; the migration then shows as a change of its own
   - Outside git, it migrates only with `--no-git`, since the bundle may have been dated by git and copied out of it by mistake. With `--no-git`, no date nor hash comes from git. For a document with a readable `generated`, `created` and `modified` are written from its records (one with only the legacy `timestamp` has no `by` to copy and is left as it is, as in "Writing dates" below): `created` is the same as `generated`, and `modified` is `generated` or the newest `verified` or `review_requested` entry if that is later. A document that cannot get `content_sha256` from the `sha256` of its entries is listed as one that does not follow the rules. A document without a content date follows them, but is listed as left, since git may have dated it: if git dated it, migrate in a git clone before writing; otherwise, after the migration, record it with `migrate <document> --reviewed`, which writes `created` too, unlike `stamp`. A document that does not follow the rules is told this beside its own remedy; when that remedy records, it also tells that `migrate <document> --reviewed` records a date and `migrate <document> --by` does not. `--no-git` in git is a usage error, and so is it on a migrated bundle or with documents named
@@ -372,7 +421,7 @@ A whole-bundle `migrate` writes dates into documents whose last update was fille
 
 Every command that writes first runs the entry check ([ADR-082](../../.adaptrace/decisions/adr-082-entry-check.md)). It checks that the bundle declares a data format this version reads, and that the documents it writes follow the rules. When they do not, nothing is written, and it is a usage error (exit code 2).
 
-- It covers `stamp`, `set`, `link`, `settle`, `review`, `supersede`, `new`, `extract --write`, `meeting --write`, `sync --write`, and the MCP `propose_*` tools. `new` without `--write` checks the records only, not `adaptrace.yml`, to show a preview that writes nothing, as `extract` does. `init` and `migrate` are exempt: `migrate` is the command that brings documents to the rules
+- It covers `stamp`, `set`, `link`, `review`, `supersede`, `new`, `extract --write`, `meeting --write`, `sync --write`, and the MCP `propose_*` tools. `new` without `--write` checks the records only, not `adaptrace.yml`, to show a preview that writes nothing, as `extract` does. `init` and `migrate` are exempt: `migrate` is the command that brings documents to the rules
 - First, it reads `adaptrace.yml` at the bundle root ("Migrating a bundle" above). It refuses when
   - There is no `adaptrace.yml`: the documents may follow the rules of an older version. It points to `adaptrace migrate`
   - `adaptrace.yml` cannot be read. It asks to fix it by hand
@@ -383,7 +432,7 @@ Every command that writes first runs the entry check ([ADR-082](../../.adaptrace
   - A document with a record or a review request and without `content_sha256` does not follow the rules
   - A document whose content changed after its record, and one with review requests, follow the rules too when they have `content_sha256`. Each command decides how to deal with that state
 - The documents checked are those the command writes
-  - `validate`'s errors (a cycle, for example) are not part of this check. As in v2.x, each command decides about them: `stamp`, `set` when it writes `generated` (a change of `title` or `sources`), `review` and `settle` refuse a document with errors (for `stamp`, `set` writing `generated`, `review` and `settle`, except a dependency whose document does not exist, `dependency-target`); the other commands refuse a change that adds errors, so that a change that clears one, such as `link` removing a dependency in a cycle, can be made
+  - `validate`'s errors (a cycle, for example) are not part of this check. As in v2.x, each command decides about them: `stamp`, `set` when it writes `generated` (a change of `title` or `sources`), `review` refuse a document with errors (for `stamp`, `set` writing `generated` and `review`, except a dependency whose document does not exist, `dependency-target`); the other commands refuse a change that adds errors, so that a change that clears one, such as `link` removing a dependency in a cycle, can be made
   - `supersede` checks the new document, the old one, and every document it relinks (not `status: deprecated`)
   - `new`, `extract --write`, `meeting --write` and the MCP `propose_document` check the content to be written, records given with `--set` included. In `extract --write` and `meeting --write`, a record in a draft the LLM made that does not follow the rules ends with exit code 1, as other failures to write do: it is no error in the user's input
   - `sync --write` checks the bundle's `adaptrace.yml`, then leaves out only the tasks that do not follow the rules, with the reason. It syncs the others
@@ -405,18 +454,17 @@ if you checked that its content is as its record records, add the hash with adap
 
 ### Recording an update (`adaptrace stamp`)
 
-Writes a record for a document a person edited by hand ([ADR-064](../../.adaptrace/decisions/adr-064-content-hash.md)).
+Writes `generated` for a change of the content by a person that is no review ([ADR-064](../../.adaptrace/decisions/adr-064-content-hash.md), [ADR-089](../../.adaptrace/decisions/adr-089-record-commands.md)). A review, a wording-only fix included, is recorded with `review` ("Recording a review" below).
 
 ```bash
-adaptrace stamp decisions/adr-0002-ses.md --by human:sato             # content changed: generated
-adaptrace stamp decisions/adr-0002-ses.md --by human:sato --verified  # wording only: verified
+adaptrace stamp decisions/adr-0002-ses.md --by human:sato  # content changed: generated
 ```
 
-- Given documents, it writes `generated`, keeping the other fields of the one there. When rewriting it would remove a comment in the frontmatter, it is a usage error. With `--verified`, it adds an entry to `verified`. Both set `content_sha256` to the hash of the content now. `modified` is written too. An old `timestamp` is removed when `generated` is written. A `sha256` that v2.x wrote in `generated` is removed when it is rewritten
-- `--by` is required: the person who changed or reviewed the content. An empty value is a wrong use. The datetime can be given with `--at`; otherwise now is written in UTC. `--at` follows the same rules as for `supersede`. A datetime before the document's latest record or its `modified` is a wrong use: the record would not be the latest, and `modified` would go back
-- Writing `generated` for a document whose content matches `content_sha256`, whose latest record is a `generated`, and with no review request left, is a usage error. When the latest record is a `verified`, it can be written: a change recorded with `--verified` by mistake can be recorded again with `generated`. When a request is left, it can be written: the rewrite behind the request can be recorded as a change of the content. Nothing changed, and its dependents would only look out of date. For a record of a review, use `review` ([ADR-077](../../.adaptrace/decisions/adr-077-review-command.md))
+- Given documents, it writes `generated`, keeping the other fields of the one there. When rewriting it would remove a comment in the frontmatter, it is a usage error. It sets `content_sha256` to the hash of the content now. `modified` is written too. An old `timestamp` is removed when `generated` is written. A `sha256` that v2.x wrote in `generated` is removed when it is rewritten
+- `--by` is required: the person who changed the content. An empty value is a wrong use. The datetime can be given with `--at`; otherwise now is written in UTC. `--at` follows the same rules as for `supersede`. A datetime before the document's latest record or its `modified` is a wrong use: the record would not be the latest, and `modified` would go back
+- Writing `generated` for a document whose content matches `content_sha256`, whose latest record is a `generated`, and with no review request left, is a usage error. When the latest record is a `verified`, it can be written: a change recorded as a review can be recorded again with `generated`. When a request is left, it can be written: the rewrite behind the request can be recorded as a change of the content. Nothing changed, and its dependents would only look out of date. For a record of a review, use `review` ([ADR-077](../../.adaptrace/decisions/adr-077-review-command.md))
 - Review requests (`review_requested`) are left as they are. To settle one, use `review` ("Recording a review" below)
-- `--verified` is a usage error when the document is older than a dependency ("Checks before writing `verified`" below)
+- As it records no review of the dependencies, the "Checks before writing `verified`" are not made. The `--verified` and `--ack` of v2.x were removed (ADR-089)
 - It runs the entry check first ("The entry check" above). It does not write to a document `validate` reports an error for, except a dependency on a document that does not exist (`dependency-target`; a URL or a path outside the bundle is not excepted): a change by hand is recorded first, and `link --remove` takes the dependency out after
 - By default it only shows the diff. With `--write` it writes. When the changes would bring `validate` errors into the bundle, nothing is written
 - `--format json`: `changes`, `skipped`, `newIssues`, `errors` and `writeError`. `changes` gives per document `path`, `record`, `written` and `diff`; `record` is the record written, `generated` or `verified`. `skipped` gives per document `path` and `reason`
@@ -424,12 +472,12 @@ adaptrace stamp decisions/adr-0002-ses.md --by human:sato --verified  # wording 
 
 ### Checks before writing `verified`
 
-Writing `verified` counts the document as reviewed up to the time of the record. Every `older-than-dependency` in `stale` for a dependency changed before that time goes away. So the commands that write `verified` refuse when the document is older than a dependency ([ADR-072](../../.adaptrace/decisions/adr-072-link-and-settle.md)).
+A record of a review writes the version now of every dependency in `dependency_sha256` ("Dependency review record" above), and every `older-than-dependency` in `stale` goes away. So the commands that record a review refuse when a dependency changed after the document was last reviewed ([ADR-072](../../.adaptrace/decisions/adr-072-link-and-settle.md), [ADR-088](../../.adaptrace/decisions/adr-088-dependency-hash.md)).
 
-- They are `stamp --verified`, `link` (with `--reviewed`, and when it only removes dependencies), `settle` (with `--changed` too), `review` (with `--meaning-changed` too), `migrate --reviewed` (with `--meaning-changed` too), `set` and the MCP `propose_update` (when they change the content). For a `none` or `minor` judgment, `assess` makes no update proposal that writes `verified`, and says why
-- The dependencies the operation deals with are left out: for `link`, the dependencies added and removed, but not one still named under a key `stale` follows (`depends_on`, `derived_from`, `satisfies`); for `assess`, the dependency judged; and, for every command, the `because` documents of the review requests the document has, removed or kept: a kept request keeps the document listed by `stale`, and a removed one is what the operation reviewed
+- They are `link` (with `--reviewed`, and when it only removes dependencies), `review` (with `--meaning-changed` and `--keep-requests` too), `migrate --reviewed` (with `--meaning-changed` too). Records of an edit (`stamp`, `set`, the MCP `propose_update`) record no review of the dependencies, and make no check. For a `none` or `minor` judgment, `assess` makes no update proposal that writes `verified`, and says why
+- The dependencies the operation deals with are left out: for `link`, a dependency newly added under a key `stale` follows (`depends_on`, `derived_from`, `satisfies`), and one removed. One already followed under another key is not left out when added, nor one removed that is still named under such a key; for `assess`, the dependency judged; and, for every command, the `because` documents of the review requests the document has, removed or kept: a kept request keeps the document listed by `stale`, and a removed one is what the operation reviewed
 - When the user also checked the change of another dependency, name it with `--ack <dependency>`; in MCP, `ack`. Give each one. A dependency is a path from the bundle root. A value that is not a document is a usage error, and so is giving it to an operation that makes no check
-- A document with no date counts as older than every dependency that has one
+- A document without a record counts as not reviewed against every dependency that has `content_sha256`
 - A refusal names the dependencies not checked
 
 ### Changing frontmatter keys (`adaptrace set <document>`)
@@ -452,7 +500,7 @@ adaptrace set tasks/sender.md --unset due --by human:sato                       
 - A document that does not follow the rules is refused, whatever keys change ("The entry check" above)
 - Changing a content key of a document with `validate` errors is a usage error: `generated` would record the errors as part of the content. Fix them first
 - A new key is written above `modified`, or above `generated` when there is no `modified`. A change that would remove a comment in the frontmatter, or cannot be made safely (a quoted key, for example), is a usage error, and so is a change that leaves the values as they are, or an `--unset` of a key the document does not have
-- A change of a content key moves `generated`, so the document becomes newer than its dependencies. A dependency changed after the document is therefore a usage error: that change would drop out of `stale` without a review. After reviewing the document against it, name it with `--ack <dependency>` ([ADR-072](../../.adaptrace/decisions/adr-072-link-and-settle.md)). `--ack` without a change of a content key is a usage error
+- A change of a content key moves `generated`, but it is a record of an edit, so `dependency_sha256` stays ([ADR-088](../../.adaptrace/decisions/adr-088-dependency-hash.md)). A dependency changed after the document was last reviewed stays listed by `stale`. After reviewing the document against it, record that with `review`. `--ack` was removed in v3.0.0
 - `--by` is required. The time (`--at`) follows the same rules as `stamp`
 - The MCP `propose_update` drafts its change with the same code ([ADR-076](../../.adaptrace/decisions/adr-076-mcp-write-tools.md)). Unlike this command, it can also replace the body with `body`. A change of the body is a change of the content: it writes `generated`, and is refused on the same conditions as a content key
 - By default it shows the diff only, and `--write` writes it. It is not written when the change would add `validate` errors. `--format json` returns `path`, `record` (`generated` or `modified`), `set`, `unset`, `diff`, `newIssues`, `errors`, `written` and `writeError`
@@ -467,7 +515,7 @@ adaptrace link tasks/sender.md --add depends_on=/decisions/adr-0003-sms.md --rev
 adaptrace link tasks/sender.md --remove depends_on=/decisions/adr-0001-sendgrid.md --by human:sato     # only removed: verified
 ```
 
-- `--add <key>=<dependency>` adds and `--remove <key>=<dependency>` removes; both can be given more than once. The keys are `depends_on`, `derived_from`, `satisfies`, `blocks` and `changes`. `supersedes` is changed with `supersede`
+- `--add <key>=<dependency>` adds and `--remove <key>=<dependency>` removes; both can be given more than once. The keys are `depends_on`, `derived_from`, `satisfies`, `blocks` and `changes`. `supersedes` can be given with `--remove` only, to break a cycle, for example; it is added with `supersede` ([ADR-089](../../.adaptrace/decisions/adr-089-record-commands.md))
 - A dependency is a path from the bundle root, with or without the leading `/`. An added dependency is written as a bundle absolute path starting with `/`. A single value is not made a list when it was a single value or the key is new
 - The body and the other keys are left as they are. `generated` is left too, and `modified` is updated, except that a `status: draft` document gets `generated` (below)
 - For each dependency added, an entry is added to `review_requested`: `by` is `adaptrace/link`, and `because` the dependency added. `content_sha256` is set to the hash of the content after the rewrite. `stale` lists the request until `review` removes its entry
@@ -479,7 +527,7 @@ adaptrace link tasks/sender.md --remove depends_on=/decisions/adr-0001-sendgrid.
 - When `verified` is written, the "Checks before writing `verified`" are made
 - For a `status: draft` document, neither a request nor `verified` is written, but `generated` (`--reviewed` and `--ack` are usage errors): a `status: draft` document is still being written, and a change of its dependencies is part of writing it
 - These are usage errors
-  - A `status: deprecated` document
+  - A `status: deprecated` document, except a change that only removes `supersedes`: one written back to its new document makes a cycle
   - A document `validate` still reports an error for after the change. An error the change fixes does not count: removing a dependency on a document that no longer exists is accepted. A change that makes a cycle is refused
   - A document whose content changed without a record after its latest record (`stale-generated`). Record it with `stamp` first. `status: draft` documents are not refused
   - A document that does not follow the rules ("The entry check" above)
@@ -492,41 +540,16 @@ adaptrace link tasks/sender.md --remove depends_on=/decisions/adr-0001-sendgrid.
 - `--format json`: returns `path`, `record`, `added`, `removed`, `dropped`, `written`, `diff`, `newIssues`, `errors` and `writeError`. `record` is the record written: `review_requested`, `verified` or `generated`. `dropped` holds the `because` of the requests removed with their dependency
 - The exit codes are the same as `stamp`'s
 
-### Settling review requests (`adaptrace settle <document>`)
-
-Removes the entries of review requests and, in the same write, records the review ([ADR-067](../../.adaptrace/decisions/adr-067-review-request-removal.md), [ADR-072](../../.adaptrace/decisions/adr-072-link-and-settle.md)). As the removal and the record are one write, an entry is never removed alone. A review is recorded with `review` ("Recording a review" below, [ADR-077](../../.adaptrace/decisions/adr-077-review-command.md)); `settle` still works in v3.0.0.
-
-```bash
-adaptrace settle tasks/sender.md --by human:sato                                       # settles every request: verified
-adaptrace settle tasks/sender.md --because /decisions/adr-0003-sms.md --by human:sato  # only the requests because of that document
-adaptrace settle tasks/sender.md --changed --by human:sato                             # the meaning changed too: generated
-```
-
-- With `--because`, only the entries whose `because` is that document are removed. It can be given more than once. Without it, every entry is removed. A document that no longer exists is matched by how the entry writes it
-- When no change was needed, `verified` is added. Unlike `review --files`, the SHA-256 of the files named in `resource` and `sources` is not recorded: the review was about the requests, not those files. When the review changed the meaning of the body, give `--changed`: `generated` is written instead of `verified`. When it fixed only the wording, record that first with `stamp --verified`, then run `settle`
-- The "Checks before writing `verified`" are made, with `--changed` too
-- These are usage errors
-  - A `status: draft` document. Approve it first, removing `status` or setting it to `stable`
-  - A document that does not follow the rules ("The entry check" above), including one whose `review_requested` is not a list or that has a request and no `content_sha256`
-  - A document with no request, or that `validate` reports an error for, other than a dependency whose document does not exist (`dependency-target`): `settle` changes no dependency. Remove it with `link --remove` after settling
-  - No request because of the `--because` document
-  - A document with an entry that cannot be read (no `by`, an `at` without a UTC offset, and so on) is refused by the entry check: review it, then record it with `migrate <document> --reviewed --by <actor>` ("The entry check" above)
-  - Without `--changed`, a document whose content changed after the request (`stale-generated`). If the review changed the meaning of the body, give `--changed`. If it fixed only the wording, record that first with `stamp --verified`
-  - With `--changed`, a document whose content matches `content_sha256`: nothing changed after the request
-  - With `--changed`, a document whose `title`, dependency keys or `sources` changed after `content_sha256` without a record. As with `review`, `settle` records only a body edited by hand. Record the change with `stamp` first
-- By default it only shows the diff. `--write` writes it. `--at` follows the same rules as `stamp`
-- `--format json`: returns `path`, `record`, `settled`, `kept`, `written`, `diff`, `newIssues`, `errors` and `writeError`. `settled` holds the `because` of each entry removed (`null` for one without), and `kept` the number of entries kept
-- The exit codes are the same as `stamp`'s
-
 ### Recording a review (`adaptrace review <document>`)
 
-Records a review ([ADR-077](../../.adaptrace/decisions/adr-077-review-command.md)). The user gives only what the reviewer judged. The command decides from the document whether to write `verified` or `generated`, and which requests to remove.
+Records a review and, in the same write, settles review requests ([ADR-067](../../.adaptrace/decisions/adr-067-review-request-removal.md), [ADR-077](../../.adaptrace/decisions/adr-077-review-command.md), [ADR-089](../../.adaptrace/decisions/adr-089-record-commands.md)). As the removal and the record are one write, an entry is never removed alone. The `settle` of v2.x was removed: `settle --changed` is replaced with `review --meaning-changed`. The user gives only what the reviewer judged. The command decides from the document whether to write `verified` or `generated`, and which requests to remove.
 
 ```bash
 adaptrace review tasks/sender.md --by human:sato                                       # no change needed, or only the wording was fixed
 adaptrace review tasks/sender.md --meaning-changed --by human:sato                     # the review changed the meaning of the body: generated
 adaptrace review tasks/sender.md --because /decisions/adr-0003-sms.md --by human:sato  # settle only the requests because of that document
 adaptrace review tasks/sender.md --files --by human:sato                               # the files in resource and sources were reviewed too
+adaptrace review tasks/sender.md --keep-requests --by human:sato                       # a wording fix, with the requests left
 ```
 
 - How it is recorded
@@ -536,25 +559,27 @@ adaptrace review tasks/sender.md --files --by human:sato                        
 | No change after `content_sha256` | `verified` | A usage error |
 | Its body changed after `content_sha256` (`stale-generated`) | `verified` (`content_sha256` set to the current hash) | `generated` |
 
-- The review requests are removed in the same write. With `--because`, only the entries whose `because` is that document are removed; without it, all are. A document with no request is recorded too
+- The review requests are removed in the same write. With `--because`, only the entries whose `because` is that document are removed; without it, all are. A document with no request is recorded too. A document that no longer exists is matched by how the entry is written
+- With `--keep-requests`, `verified` is written and no request is removed: a wording fix is recorded on a document whose requests are not judged yet. It cannot be given with `--meaning-changed` or `--because`. A change of meaning with the requests left is recorded with `stamp`
 - With `--files`, the current SHA-256 of the files in `resource` and `sources` is recorded in `resource_sha256` and `sources[].sha256`. Without it, they are not recorded, and `stale` keeps showing the changed files
-- Unlike `settle`, these documents are recorded too
+- These documents are recorded too
   - A `status: draft` document. `status` is left as it is; approving is another step
   - A document whose content changed after the request without a record. Without `--meaning-changed`, `verified` is written, as a wording fix
 - The "Checks before writing `verified`" are made, with `--meaning-changed` too
 - These are usage errors
   - `--because` for a document with no request, or with no request because of that document
-  - A document whose `review_requested` is not a list, or that has `validate` errors. As with `settle`, a dependency on a document that does not exist (`dependency-target`) is allowed
-  - A document with an entry that cannot be read: the entry check refuses it, as for `settle`
+  - A document whose `review_requested` is not a list, or that has `validate` errors. A dependency on a document that does not exist (`dependency-target`) is allowed: `review` changes no dependency. Remove it with `link --remove` after the record
+  - A document with an entry that cannot be read (no `by`, or an `at` without a UTC offset, for example): the entry check refuses it. Review it, then record it with `migrate <document> --reviewed --by <actor>`
+  - `--keep-requests` for a document with no request, and `--keep-requests` with `--meaning-changed` or `--because`
   - `--meaning-changed` for a document whose content matches `content_sha256`
   - A document whose `title`, dependency keys or `sources` changed after `content_sha256` without a record, with `--meaning-changed` too. A person edits only the body by hand; these keys are changed with the CLI, the MCP tools or the skills. Record the change with `stamp` first. A dependency edited by hand can also be undone and then changed with `link`. The content is compared with `content_sha256`
   - Without `--meaning-changed`, a document with no record (`generated`, `verified`): its content was never recorded
   - A document that does not follow the rules ("The entry check" above), with `--meaning-changed` too. When the whole document was reviewed, record it with `migrate <document> --reviewed --by <actor>`
   - `--files` for a document whose `resource` and `sources` name no local file, or name a file that cannot be read
 - By default it only shows the diff; `--write` writes it. `--at` follows the rules of `stamp`
-- `--format json`: the same fields as `settle`, plus `recorded` (the keys recorded with `--files`: `resource_sha256`, `sources`)
+- `--format json`: returns `path`, `record`, `settled`, `kept`, `recorded`, `written`, `diff`, `newIssues`, `errors` and `writeError`. `settled` is the `because` of each removed entry (`null` when it has none), `kept` the number of entries left, and `recorded` the keys recorded with `--files` (`resource_sha256`, `sources`)
 - The exit code is the same as for `stamp`
-- The MCP `propose_review` makes its draft with the same code. `body` passes a fix of the body made in the review; an empty body is refused
+- The MCP `propose_review` makes its draft with the same code. `body` passes a fix of the body made in the review; an empty body is refused. `keepRequests` stands for `--keep-requests`
 
 ## Impact analysis (`adaptrace impact <document>`)
 
@@ -562,7 +587,7 @@ Lists the review candidates when a document changes.
 
 - It follows `depends_on`, `derived_from` and `satisfies` in reverse. It does not follow `blocks` or `supersedes`
 - The first level is "Direct" and later levels are "Indirect", nearest first
-- Documents older than the changed document, and documents whose last update is unknown, are marked `needs review`. So are documents with a review request left whose `because` is the changed document, or a document it replaces with `supersedes`, following the chain of replacements; requests without `because`, or whose `because` document is no longer there, count too, since they may be about this change. When a request is the reason, the output says "(review requested)" and in JSON `requested` is `true` ([ADR-067](../../.adaptrace/decisions/adr-067-review-request-removal.md)). If the last update of the changed document is unknown, nothing can be compared, so all are marked
+- Documents that need a review along the dependencies from the changed document are marked `needs review` ([ADR-088](../../.adaptrace/decisions/adr-088-dependency-hash.md)): a document whose dependency on the way changed after its last review, a document whose dependency on the way is marked `needs review`, and a document that cannot be compared with it (no record, or a dependency without `content_sha256`). A dependency without `content_sha256` is not passed on to dependents, though: as in `stale`, it is no change a review could clear. So are documents with a review request left whose `because` is the changed document, or a document it replaces with `supersedes`, following the chain of replacements; requests without `because`, or whose `because` document is no longer there, count too, since they may be about this change. When a request is the reason, the output says "(review requested)" and in JSON `requested` is `true` ([ADR-067](../../.adaptrace/decisions/adr-067-review-request-removal.md)). If the changed document has no `content_sha256`, nothing can be compared, so all are marked
 - Documents with `status: deprecated` are not listed, but the traversal continues past them. Documents that depend on a deprecated document are listed
 - A document can be given as any of: a path from the bundle, a path starting with `/`, a concept ID (without `.md`), a path from the current directory, or an absolute path
 - The bundle is given with `--bundle`. `validate`, `graph` and `stale` also accept `--bundle` (it cannot be combined with `[bundle]`)
@@ -582,14 +607,14 @@ With `--order review`, documents are ordered upstream first. Each document comes
 
 Lists documents that match any of the following. The exit code is 0 even if old documents are found.
 
-- The last update is older than a direct target of `depends_on`, `derived_from` or `satisfies` (check indirect effects with `impact`)
+- A direct target of `depends_on`, `derived_from` or `satisfies` changed after the document was last reviewed ("Dependency review record" above). Check indirect effects with `impact`
 - The local file that `resource` or `sources[].resource` points to differs from the recorded SHA-256, or nothing is recorded ("Non-Markdown files" below)
 - `review_requested` has a review request not settled yet ("Review requests" below)
 - `stale_after` has passed. A value in a form `validate` warns about (a date alone, a datetime without a UTC offset) is still used if it reads as a time, so that a review date is not dropped silently. A date alone counts from 00:00 UTC, and a datetime without an offset is read in the machine's time zone, so the result may differ between machines. Write a time and a UTC offset, as `validate` asks
 
 Documents with `status: deprecated` are excluded, both as old documents and as newer targets.
 If the same target is pointed to by several keys, the reasons are merged into one.
-Documents whose last update is unknown cannot be compared, so only their names are shown.
+Documents without a record cannot be compared, so only their names are shown.
 
 A document whose `state` is a done value is finished work ([ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)): a Task done, a Risk closed, a change request implemented and so on. A change upstream may mean reopening the work, so it is not left out. It is shown apart, after the other documents, under a "Done" heading. In JSON, its `done` is `true`. A document with `status: draft` is not approved, so it is not shown as done, whatever its `state`. Documents whose last update is unknown are listed by name only, done or not.
 
@@ -607,7 +632,7 @@ review_requested:
 
 - `by` is the function that rewrote it, `at` the time of the rewrite, and `because` the bundle absolute path of the document the rewrite came from
 - `review_requested` holds only requests not settled yet. An entry there means the request has not been reviewed
-- The person who reviews the document settles a request by removing its entry, and also adds `verified` if no change was needed, or updates `generated` if the content changed. A review is recorded with `adaptrace review` (the MCP `propose_review`, [ADR-077](../../.adaptrace/decisions/adr-077-review-command.md)), which removes the entries and writes the record in one write ("Recording a review" above). `adaptrace settle` and the MCP `propose_settle` can remove entries too. The MCP `propose_update` refuses `review_requested`
+- The person who reviews the document settles a request by removing its entry, and also adds `verified` if no change was needed, or updates `generated` if the content changed. A review is recorded with `adaptrace review` (the MCP `propose_review`, [ADR-077](../../.adaptrace/decisions/adr-077-review-command.md)), which removes the entries and writes the record in one write ("Recording a review" above). The MCP `propose_update` refuses `review_requested`
 - `generated.at` and `verified.at` do not settle a request by their dates. Writing them for another reason leaves the requests as they are
 - While there is a request, `stale` lists the document, one line per request (in JSON, one `review-requested` reason each, so their number is the count of requests), apart from the date comparison and whatever the dependency key. Documents moved through `blocks` are listed too. The reason is a "rewritten by" line; in JSON it is `{ "kind": "review-requested", "by": "<function>", "at": "<datetime>", "because": "<path>" | null }`
 - A change that records a request does not move `generated` forward, since no one has checked the content yet
@@ -858,8 +883,8 @@ For one change request, shows how far the documents it reaches have been reviewe
 - The baseline datetime is the change request's `received_at`. Write it when you create the change request. Without `received_at`, the change request's last update is used. In that case, changing the change request's content moves `generated.at` forward and puts the starting documents back to `to review`. A change to `state` alone does not move `generated` ("Content changes")
 - If `received_at` has a wrong format, `validate` warns. `progress` prints a warning and uses the change request's last update as the baseline datetime. If the baseline datetime is unknown, it says so and does not compare the starting documents with it
 - The baseline datetime is shown at the top of the output. In JSON it is `baseline`, and `source` is one of `received_at`, `generated.at`, `timestamp` or `verified.at`
-- Every document is compared with its direct targets within the reached documents. Starting documents are also compared with the baseline datetime. Staleness caused by targets outside the reached documents is checked with `stale`
-- Documents with `status: deprecated` are not listed. A dependency through a `deprecated` document is compared with the targets beyond it. If all reached documents are `deprecated`, it says so
+- Every document is compared with its direct targets within the reached documents, by `dependency_sha256` ("Dependency review record" above). Starting documents are also compared with the baseline datetime. Staleness caused by targets outside the reached documents is checked with `stale`
+- Documents with `status: deprecated` are not listed. A dependency through a `deprecated` document waits for the review of the targets beyond it, but is not compared with them ("Dependency review record" above). If all reached documents are `deprecated`, it says so
 - If there is a cycle, the cycle is judged as one unit. Documents in the cycle share a step and are not compared with each other. Each is compared with the targets outside the cycle that all members of the cycle have. If a starting document is in the cycle, all members are also compared with the baseline datetime. While any document in the cycle is not `reviewed`, the others are `waiting`. A cycle is a `validate` error
 - A document that needed no change after review becomes `reviewed` when `verified` is updated. `generated` is not changed, so downstream documents do not become old ([ADR-020](../../.adaptrace/decisions/adr-020-verified-review.md))
 - A document with a review request left (`review_requested`) whose `because` is a document the change request reaches, or one they replace with `supersedes`, does not become `reviewed`; a request about another document is left to that document's review. Requests without `because`, or whose `because` document is gone, count. Such a document stays to review however new its `verified` or `generated` is. Removing the entry settles the request ([ADR-067](../../.adaptrace/decisions/adr-067-review-request-removal.md)). The output says "a review request left (review_requested)", and in JSON `requested` is `true`. `needsReview` of `impact` is also `true` when the request's `because` is the changed document or one it replaces, or the request has no `because` or one no longer in the bundle
@@ -1093,7 +1118,7 @@ The content is the body, `title`, the dependency keys and `sources` ("Content ch
 |---|---|
 | `propose_update` | Moves `generated` only when the content changes; `modified` always moves |
 | `validate` | `stale-generated` counts content changes only, not a change of `state` and the like alone |
-| `stamp` | Refuses without `--verified` when the latest record is `generated`, the content matches `content_sha256`, and there is no review request |
+| `stamp` | Refuses when the latest record is `generated`, the content matches `content_sha256`, and there is no review request. A review is recorded with `review` |
 
 ## MCP server (`adaptrace mcp [bundle]`)
 
@@ -1120,11 +1145,11 @@ No tool writes to files. Each call reads the bundle from disk again.
 | `board` | Same as `adaptrace board --format json`. Takes `done` (the finished `state` values) |
 | `sync_plan` | The plan of `adaptrace sync --format json`. Does not write. Returns an error when the Backlog.md directory does not exist |
 | `propose_document` | A draft of a new document. Takes `path`, `type`, `title`, other keys (`frontmatter`), the body, and `by` (the actor for the `by` of `created`, `modified` and `generated`) |
-| `propose_update` | A draft change to an existing document, made with the code of `adaptrace set` ("Changing frontmatter keys" above). Takes `set` (set keys), `unset` (delete keys), `body` (replace the body), `by` (required) and `ack`. Rewrites only the lines of the given keys. A dependency key is refused: use `propose_link` or `propose_supersede`. So are the records (`created`, `generated`, `verified`, `modified`, `timestamp`, `review_requested`, `resource_sha256`, `content_sha256`): record a review with `propose_review`, and a change with `propose_stamp`. `sources` takes a list of titles only (strings, or mappings with a title only). `ack` is read as paths from the bundle root, as in `propose_review`. `review` and `resources` of v2.x were removed (ADR-076) |
+| `propose_update` | A draft change to an existing document, made with the code of `adaptrace set` ("Changing frontmatter keys" above). Takes `set` (set keys), `unset` (delete keys), `body` (replace the body) and `by` (required). `ack` was removed in v3.0.0 and is refused (ADR-088). Rewrites only the lines of the given keys. A dependency key is refused: use `propose_link` or `propose_supersede`. So are the records (`created`, `generated`, `verified`, `modified`, `timestamp`, `review_requested`, `resource_sha256`, `content_sha256`): record a review with `propose_review`, and a change with `propose_stamp`. `sources` takes a list of titles only (strings, or mappings with a title only). `ack` is read as paths from the bundle root, as in `propose_review`. `review` and `resources` of v2.x were removed (ADR-076) |
 | `propose_link` | A draft of `adaptrace link`. Takes `path`, `add` and `remove` (lists of `{ key, to }`), `reviewed`, `by` (required) and `ack` ([ADR-076](../../.adaptrace/decisions/adr-076-mcp-write-tools.md)) |
-| `propose_settle` | A draft of `adaptrace settle`. Takes `path`, `because`, `changed`, `by` (required) and `ack` |
-| `propose_review` | A draft of `adaptrace review` ([ADR-077](../../.adaptrace/decisions/adr-077-review-command.md)). Takes `path`, `body`, `meaningChanged`, `because`, `files`, `by` (required) and `ack` |
-| `propose_stamp` | A draft of `adaptrace stamp`. Takes `paths`, `verified`, `by` (required) and `ack` (only with `verified: true`). Use it to record a document whose content was changed by hand |
+| `propose_review` | A draft of `adaptrace review` ([ADR-077](../../.adaptrace/decisions/adr-077-review-command.md)). Takes `path`, `body`, `meaningChanged`, `because`, `files`, `keepRequests`, `by` (required) and `ack`. Use it in place of the `propose_settle` of v2.x ([ADR-089](../../.adaptrace/decisions/adr-089-record-commands.md)) |
+| `propose_stamp` | A draft of `adaptrace stamp`. Takes `paths` and `by` (required). Use it to record a change of the content that is no review. The `verified` and `ack` of v2.x were removed, and are refused when given (ADR-089) |
+| `propose_migrate` | A draft of `adaptrace migrate <document> --by`, or of `--reviewed` ([ADR-089](../../.adaptrace/decisions/adr-089-record-commands.md)). Takes `path` (one document), `reviewed`, `meaningChanged`, `by` (required) and `ack`. `meaningChanged` and `ack` are only for `reviewed: true`. Use it to bring a document that does not follow the rules to them with MCP alone. A whole bundle is migrated with the CLI's `migrate`. Returns the content of `migrate --format json`, plus `diffs` and `errors` |
 | `propose_supersede` | A draft of `adaptrace supersede`. Takes `old`, `new` and `by` |
 
 `propose_document` and `propose_update` return the following.
@@ -1136,9 +1161,9 @@ No tool writes to files. Each call reads the bundle from disk again.
 - `written: false`
 - `missingRecommended` (`propose_document` only): the recommended keys of its type that the new document lacks (see "Recommended keys" below)
 
-`propose_link`, `propose_settle`, `propose_review`, `propose_stamp` and `propose_supersede` make their drafts with the same code as the CLI commands of the same name. The time is now. They may change several documents, so they return the following.
+`propose_link`, `propose_review`, `propose_stamp`, `propose_migrate` and `propose_supersede` make their drafts with the same code as the CLI commands of the same name. The time is now. They may change several documents, so they return the following.
 
-- The same as the CLI's `--format json`: the output of `link`, `settle` or `review` for `propose_link`, `propose_settle` and `propose_review`, of `stamp` for `propose_stamp`, and of `supersede` for `propose_supersede`. As nothing is written, `written` is `false` (each `changes[].written` for `stamp` and `supersede`) and `writeError` is `null`. It includes what was not taken over and why, such as `changes[].notInherited` of `supersede`
+- The same as the CLI's `--format json`: the output of `link` or `review` for `propose_link` and `propose_review`, of `stamp` for `propose_stamp`, of `migrate` for `propose_migrate`, and of `supersede` for `propose_supersede`. As nothing is written, `written` is `false` (each `changes[].written` for `stamp` and `supersede`, and an empty `written` for `migrate`) and `writeError` is `null`. It includes what was not taken over and why, such as `changes[].notInherited` of `supersede`
 - `files`: for each document to change, its `path`, `content` (the full text after the change) and `issues` (problems found in the changed document)
 - `resolvedIssues`: problems that the change removes from the whole bundle
 

@@ -3,7 +3,7 @@ import type { AssessContext } from "../../assess";
 import { assessContext } from "../../assess";
 import { buildGraph } from "../../graph";
 import { lastUpdated } from "../../history";
-import { findConcept } from "../../impact";
+import { deprecatedNote, findConcept } from "../../impact";
 import { type Assessment, assess, withoutFrontmatter } from "../../llm";
 import { assessToJson, day, indent, plural } from "../../output";
 import { isoSeconds } from "../../stamps";
@@ -16,6 +16,7 @@ import {
   parseTimeout,
   pickFormat,
   UsageError,
+  warn,
 } from "../shared";
 
 export async function runAssess({
@@ -39,6 +40,8 @@ export async function runAssess({
     target,
     { all: values.all ?? false },
   );
+  const note = deprecatedNote(bundle, target);
+  if (note !== null) warn(note);
   const command = llmCommand(values.llm);
   const assessments =
     command === undefined

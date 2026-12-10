@@ -62,7 +62,7 @@ async function issues(dir: string) {
   );
 }
 
-test("link: a new dependency gets a review request with the hash, settle removes it with verified", async () => {
+test("link: a new dependency gets a review request with the hash, review removes it with verified", async () => {
   const dir = await copy();
   // Without a hash in the latest record, the request could not tell a
   // change made before from the rewrite.
@@ -82,6 +82,8 @@ test("link: a new dependency gets a review request with the hash, settle removes
   expect(io.err()).toContain("it has no content_sha256");
   mock.restore();
   await stamped(dir, "tasks/setup.md", "2026-11-06T10:00:00+09:00");
+  // The new dependency has a hash, so it is compared (ADR-088).
+  await hashRecords(dir, (p) => p === "decisions/sns.md");
   io = capture();
   expect(
     await run([
@@ -130,14 +132,17 @@ test("link: a new dependency gets a review request with the hash, settle removes
     ]),
   ).toBe(0);
   mock.restore();
+  // Nor does it review the new dependency: a generated records an edit
+  // (ADR-088).
   expect((await staleOf(dir, "tasks/setup.md")).map((r) => r.kind)).toEqual([
+    "older-than-dependency",
     "review-requested",
   ]);
   // settle: the new dependency is the one reviewed, so no --ack.
   io = capture();
   expect(
     await run([
-      "settle",
+      "review",
       "tasks/setup.md",
       "--by",
       "human:kato",
@@ -212,7 +217,7 @@ test("a record that would cover a change of another dependency is refused withou
   await writeFile(mail, `${await readFile(mail, "utf8")}\nChanged.\n`);
   await stamped(dir, "decisions/mail.md", "2026-11-07T10:00:00+09:00");
   for (const args of [
-    ["stamp", "tasks/account.md", "--verified"],
+    ["review", "tasks/account.md"],
     [
       "link",
       "tasks/account.md",
@@ -247,7 +252,7 @@ test("a record that would cover a change of another dependency is refused withou
   let io = capture();
   expect(
     await run([
-      "settle",
+      "review",
       "tasks/account.md",
       "--by",
       "human:sato",
@@ -260,7 +265,7 @@ test("a record that would cover a change of another dependency is refused withou
   io = capture();
   expect(
     await run([
-      "settle",
+      "review",
       "tasks/account.md",
       "--ack",
       "/decisions/mail.md",
@@ -273,7 +278,7 @@ test("a record that would cover a change of another dependency is refused withou
   ).toBe(0);
   mock.restore();
   expect(await staleOf(dir, "tasks/account.md")).toEqual([]);
-  // --ack only for stamp --verified.
+  // stamp records no review, so it takes no --ack (ADR-089).
   io = capture();
   expect(
     await run([
@@ -287,10 +292,10 @@ test("a record that would cover a change of another dependency is refused withou
       dir,
     ]),
   ).toBe(2);
-  expect(io.err()).toContain("--ack is for stamp --verified");
+  expect(io.err()).toContain("--ack is only for migrate, link and review");
 });
 
-test("settle: --because picks requests, --changed records generated, drafts are refused", async () => {
+test("review: --because picks requests, --meaning-changed records generated", async () => {
   const dir = await copy();
   await stamped(dir, "tasks/setup.md", "2026-11-21T10:00:00+09:00");
   capture();
@@ -313,10 +318,10 @@ test("settle: --because picks requests, --changed records generated, drafts are 
   expect(
     ((await fm(dir, "tasks/setup.md")).review_requested as unknown[]).length,
   ).toBe(2);
-  let io = capture();
+  const io = capture();
   expect(
     await run([
-      "settle",
+      "review",
       "tasks/setup.md",
       "--because",
       "/decisions/gate.md",
@@ -331,7 +336,7 @@ test("settle: --because picks requests, --changed records generated, drafts are 
   capture();
   expect(
     await run([
-      "settle",
+      "review",
       "tasks/setup.md",
       "--because",
       "decisions/sns.md",
@@ -348,31 +353,15 @@ test("settle: --because picks requests, --changed records generated, drafts are 
     unknown
   >[];
   expect(left.map((r) => r.because)).toEqual(["/requirements/notify.md"]);
-  // The body changed in the review: verified would record it as no change.
+  // The body changed in the review, with its meaning.
   const path = join(dir, "tasks/setup.md");
   await writeFile(path, `${await readFile(path, "utf8")}\nFor SMS too.\n`);
-  io = capture();
-  expect(
-    await run([
-      "settle",
-      "tasks/setup.md",
-      "--by",
-      "human:sato",
-      "--bundle",
-      dir,
-    ]),
-  ).toBe(2);
-  expect(io.err()).toContain("give --changed");
-  expect(io.err()).toContain(
-    "if only the wording changed, record that first with adaptrace stamp --verified",
-  );
-  mock.restore();
   capture();
   expect(
     await run([
-      "settle",
+      "review",
       "tasks/setup.md",
-      "--changed",
+      "--meaning-changed",
       "--by",
       "human:sato",
       "--bundle",
@@ -385,26 +374,6 @@ test("settle: --because picks requests, --changed records generated, drafts are 
   expect(done.review_requested).toBeUndefined();
   expect((done.generated as Record<string, unknown>).by).toBe("human:sato");
   expect(await issues(dir)).toEqual([]);
-  // A draft is settled when it is approved.
-  await writeFile(
-    path,
-    (await readFile(path, "utf8")).replace(
-      "state: to_do",
-      "status: draft\nstate: to_do",
-    ),
-  );
-  io = capture();
-  expect(
-    await run([
-      "settle",
-      "tasks/setup.md",
-      "--by",
-      "human:sato",
-      "--bundle",
-      dir,
-    ]),
-  ).toBe(2);
-  expect(io.err()).toContain("is a draft");
 });
 
 test("link on a draft records generated; bad keys and targets are refused", async () => {
@@ -474,13 +443,12 @@ test("round 1: --ack is resolved as a path, unreadable requests and duplicates a
   const mail = join(dir, "decisions/mail.md");
   await writeFile(mail, `${await readFile(mail, "utf8")}\nChanged.\n`);
   await stamped(dir, "decisions/mail.md", "2026-11-07T10:00:00+09:00");
-  // stamp --ack takes /path as link and settle do, and refuses a typo.
+  // review --ack takes /path as link does, and refuses a typo.
   let io = capture();
   expect(
     await run([
-      "stamp",
+      "review",
       "tasks/account.md",
-      "--verified",
       "--ack",
       "nope.md",
       "--by",
@@ -494,9 +462,8 @@ test("round 1: --ack is resolved as a path, unreadable requests and duplicates a
   capture();
   expect(
     await run([
-      "stamp",
+      "review",
       "tasks/account.md",
-      "--verified",
       "--ack",
       "/decisions/mail.md",
       "--by",
@@ -554,7 +521,7 @@ test("round 1: --ack is resolved as a path, unreadable requests and duplicates a
   );
   io = capture();
   expect(
-    await run(["settle", "tasks/account.md", "--by", "h", "--bundle", dir]),
+    await run(["review", "tasks/account.md", "--by", "h", "--bundle", dir]),
   ).toBe(2);
   // The entry check refuses it (ADR-082).
   expect(io.err()).toContain("a review request that cannot be read");
@@ -578,7 +545,7 @@ test("round 1: --ack is resolved as a path, unreadable requests and duplicates a
   );
   io = capture();
   await run([
-    "settle",
+    "review",
     "tasks/account.md",
     "--because",
     "/decisions/gone.md",
@@ -858,7 +825,7 @@ test("round 4: blocks does not keep a removed dependency checked; --reviewed on 
   expect(io.err()).toContain("leave out --reviewed");
 });
 
-test("round 6: settling one request leaves the other's dependency to its own request; --changed needs a change", async () => {
+test("round 6: reviewing one request leaves the other's dependency to its own request; --meaning-changed needs a change", async () => {
   const dir = await copy();
   await stamped(dir, "tasks/setup.md", "2026-11-06T10:00:00+09:00");
   for (const d of ["/decisions/sns.md", "/requirements/notify.md"]) {
@@ -885,23 +852,23 @@ test("round 6: settling one request leaves the other's dependency to its own req
   let io = capture();
   expect(
     await run([
-      "settle",
+      "review",
       "tasks/setup.md",
       "--because",
       "/decisions/sns.md",
-      "--changed",
+      "--meaning-changed",
       "--by",
       "h",
       "--bundle",
       dir,
     ]),
   ).toBe(2);
-  expect(io.err()).toContain("leave out --changed");
+  expect(io.err()).toContain("leave out --meaning-changed");
   mock.restore();
   io = capture();
   expect(
     await run([
-      "settle",
+      "review",
       "tasks/setup.md",
       "--because",
       "/decisions/sns.md",
@@ -928,9 +895,9 @@ test("round 6: a document with no date is older than every dated dependency", as
   const io = capture();
   expect(
     await run([
-      "stamp",
+      "review",
       "tasks/account.md",
-      "--verified",
+      "--meaning-changed",
       "--by",
       "h",
       "--bundle",
@@ -940,7 +907,7 @@ test("round 6: a document with no date is older than every dated dependency", as
   expect(io.err()).toContain("older than decisions/mail.md");
 });
 
-test("round 8: a dependency with an open request is left out for stamp --verified; link's advice fits the document", async () => {
+test("round 8: a dependency with an open request is left out for review; link's advice fits the document", async () => {
   const dir = await copy();
   await stamped(dir, "tasks/account.md", "2026-11-06T10:00:00+09:00");
   capture();
@@ -961,15 +928,7 @@ test("round 8: a dependency with an open request is left out for stamp --verifie
   // sns is newer than the document, but its request keeps it listed.
   capture();
   expect(
-    await run([
-      "stamp",
-      "tasks/account.md",
-      "--verified",
-      "--by",
-      "h",
-      "--bundle",
-      dir,
-    ]),
+    await run(["review", "tasks/account.md", "--by", "h", "--bundle", dir]),
   ).toBe(0);
   mock.restore();
   // No record at all: backfill cannot help, so it is not advised.
@@ -1088,7 +1047,7 @@ test("requests on a document without content_sha256 are refused at the entry che
       ),
   );
   for (const args of [
-    ["settle", "tasks/account.md", "--because", "/decisions/mail.md"],
+    ["review", "tasks/account.md", "--because", "/decisions/mail.md"],
     ["link", "tasks/account.md", "--remove", "depends_on=/decisions/mail.md"],
   ]) {
     const io = capture();
@@ -1107,7 +1066,7 @@ test("requests on a document without content_sha256 are refused at the entry che
   const [a, b] = InMemoryTransport.createLinkedPair();
   await Promise.all([server.connect(a), client.connect(b)]);
   const kept = (await client.callTool({
-    name: "propose_settle",
+    name: "propose_review",
     arguments: {
       path: "tasks/account.md",
       because: ["/decisions/mail.md"],
@@ -1116,5 +1075,87 @@ test("requests on a document without content_sha256 are refused at the entry che
   })) as { content: { text: string }[]; isError?: boolean };
   expect(kept.isError).toBe(true);
   expect(kept.content[0]?.text).toContain("it has no content_sha256");
-  expect(kept.content[0]?.text).toContain("the CLI's adaptrace migrate");
+  expect(kept.content[0]?.text).toContain(
+    "call propose_migrate with reviewed: true and by",
+  );
+});
+
+test("link --remove takes supersedes off with verified, so the dependents keep their review; --add does not (ADR-089)", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-link-"));
+  await cp("tests/fixtures/health", dir, { recursive: true });
+  await hashRecords(dir);
+  const cli = async (...args: string[]) => {
+    const io = capture();
+    const code = await run([...args, "--bundle", dir]);
+    const err = io.err();
+    mock.restore();
+    return { code, err };
+  };
+  // A dependent that reviewed the decision as it is now.
+  const r = await cli(
+    "link",
+    "tasks/d.md",
+    "--add",
+    "depends_on=/decisions/new.md",
+    "--reviewed",
+    "--by",
+    "human:sato",
+    "--write",
+  );
+  expect(r.err).toBe("");
+  expect(r.code).toBe(0);
+  const generated = (await fm(dir, "decisions/new.md")).generated;
+  const removed = await cli(
+    "link",
+    "decisions/new.md",
+    "--remove",
+    "supersedes=/decisions/old.md",
+    "--by",
+    "human:sato",
+    "--write",
+  );
+  expect(removed.err).toBe("");
+  expect(removed.code).toBe(0);
+  const after = await fm(dir, "decisions/new.md");
+  expect(after.supersedes).toBeUndefined();
+  expect(after.generated).toEqual(generated);
+  expect(after.verified).toBeDefined();
+  expect((await staleOf(dir, "tasks/d.md")).map((x) => x.kind)).not.toContain(
+    "older-than-dependency",
+  );
+  const added = await cli(
+    "link",
+    "decisions/new.md",
+    "--add",
+    "supersedes=/decisions/old.md",
+    "--by",
+    "human:sato",
+  );
+  expect(added.code).toBe(2);
+  expect(added.err).toContain("use supersede");
+  // A deprecated document: only a supersedes is taken off, as one written
+  // back to its new document makes a cycle.
+  const deprecated = await cli(
+    "link",
+    "decisions/old.md",
+    "--remove",
+    "supersedes=/decisions/older.md",
+    "--by",
+    "human:sato",
+    "--write",
+  );
+  expect(deprecated.err).toBe("");
+  expect(deprecated.code).toBe(0);
+  expect((await fm(dir, "decisions/old.md")).supersedes).toBeUndefined();
+  const other = await cli(
+    "link",
+    "decisions/old.md",
+    "--add",
+    "depends_on=/requirements/r.md",
+    "--by",
+    "human:sato",
+  );
+  expect(other.code).toBe(2);
+  expect(other.err).toContain("decisions/old.md is deprecated");
+  await rm(dir, { recursive: true, force: true });
 });

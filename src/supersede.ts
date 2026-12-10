@@ -3,8 +3,12 @@ import { entryCheck } from "./conformance";
 import { hashDrift, latestRecords, staleGenerated } from "./drift";
 import { addReviewRequest, parseDocument, safeEdit } from "./frontmatter";
 import { dependencyTarget, dependencyTargets } from "./graph";
-import { withBaseline } from "./hash";
 import { contentDate, openReviewRequests } from "./history";
+import {
+  withRecord,
+  withRecordedContent,
+  withRecordedDependencies,
+} from "./record-kind";
 import { DATETIME, RELINKED_KEYS } from "./schema";
 import { CLOCK_AHEAD_MS, isoSeconds, recordTime } from "./stamps";
 
@@ -619,8 +623,17 @@ export function planSupersede(
             "generated",
           );
     // The content Adaptrace wrote, in content_sha256 (ADR-086).
+    // An edit (ADR-088): the new document gets no entry in
+    // dependency_sha256, so stale lists it until reviewed, and the old
+    // one's entry goes.
+    // Relinked with a review request: no change of meaning, so its
+    // dependents keep the version they compare with.
+    const recorded =
+      requestedText === null
+        ? null
+        : withRecord(requestedText, doc.path, bundle, "requested", fm);
     const text =
-      requestedText === null ? null : withBaseline(requestedText, doc.path);
+      recorded === null || "error" in recorded ? null : recorded.text;
     if (text === null) {
       unsafe.push(doc.path);
       continue;
@@ -692,12 +705,24 @@ export function planSupersede(
     // Its generated records the content as written now (ADR-064): a new
     // generated is checked below first, and one kept at the same instant
     // gets it only when the hash shows nobody changed the content before.
-    const written =
+    const hashed =
       text === null || text === before
         ? text
         : !sameInstant || cleanByHash(before, newPath)
-          ? withBaseline(text, newPath)
+          ? withRecordedContent(text, newPath)
           : text;
+    // An edit (ADR-088): its dependencies stay as last reviewed; on its
+    // first record, they are taken as written against.
+    const written =
+      hashed === null || hashed === text
+        ? hashed
+        : withRecordedDependencies(
+            hashed,
+            newPath,
+            bundle,
+            "edited",
+            newDoc.frontmatter,
+          );
     // The hashed generated must be its latest record (ADR-064): a later
     // verified would stay the latest, with the hash of the content before.
     if (written !== null && written !== text) {

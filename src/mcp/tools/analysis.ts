@@ -1,5 +1,6 @@
 // The MCP tools that analyze the bundle: impact, progress, conflicts, stale, health,
 // coverage, board and sync_plan.
+
 import { stat } from "node:fs/promises";
 import { resolve } from "node:path";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -13,11 +14,12 @@ import {
 } from "../../backlog-files";
 import { board } from "../../board";
 import { conflicts, SETTLED_STATES } from "../../conflicts";
+import { compareWarning } from "../../conformance";
 import { coverage, isWorkType } from "../../coverage";
 import { buildGraph } from "../../graph";
 import { health } from "../../health";
 import { lastUpdated } from "../../history";
-import { findConcept, impact, stale } from "../../impact";
+import { deprecatedNote, findConcept, impact, stale } from "../../impact";
 import {
   healthToJson,
   impactToJson,
@@ -51,8 +53,12 @@ export function registerImpact(server: McpServer, { open }: ToolContext): void {
       const target = findConcept(bundle, document);
       if (target === null) return fail(`'${document}' is not a document`);
       return json(
-        impactToJson(
-          impact(bundle, buildGraph(bundle), lastUpdated(bundle), target),
+        withWarning(
+          bundle,
+          impactToJson(
+            impact(bundle, buildGraph(bundle), lastUpdated(bundle), target),
+          ),
+          deprecatedNote(bundle, target),
         ),
       );
     },
@@ -77,8 +83,11 @@ export function registerProgress(
       const found = findConcept(bundle, request);
       if (found === null) return fail(`'${request}' is not a document`);
       return json(
-        progressToJson(
-          progress(bundle, buildGraph(bundle), lastUpdated(bundle), found),
+        withWarning(
+          bundle,
+          progressToJson(
+            progress(bundle, buildGraph(bundle), lastUpdated(bundle), found),
+          ),
         ),
       );
     },
@@ -122,7 +131,7 @@ export function registerStale(
     {
       title: "Stale documents",
       description:
-        "Documents older than a direct dependency, whose local files named in resource or sources[].resource changed since their SHA-256 was recorded or have none recorded (kind resource-changed / resource-unrecorded: review the document against the file, then propose_review with files: true, which records the SHA-256 with the review), rewritten by Adaptrace (supersede moving a dependency, for example) with a review request still there (kind review-requested, with by, at and because: the document the rewrite came from), or past their stale_after. A request stays until its entry in review_requested is removed; a newer generated or verified does not settle it (ADR-067). Review the document, then record the review with propose_review, which settles the request in the same write (because picks the requests it settles); for a request without a hash, which propose_review refuses, the CLI's adaptrace migrate <document> --reviewed --by <you> records the review. done is true for a document whose state is a done one (finished work, such as a Task done or a Risk closed): it is still listed, as a change upstream may mean reopening it, but it is not work in progress. propose_review is refused while the document is older than a dependency that is neither named in ack nor the document of a review request it settles: name in ack each dependency the document was reviewed against (the assessed document, for example), after reviewing it against any other one listed (ADR-072).",
+        "Documents older than a direct dependency, whose local files named in resource or sources[].resource changed since their SHA-256 was recorded or have none recorded (kind resource-changed / resource-unrecorded: review the document against the file, then propose_review with files: true, which records the SHA-256 with the review), rewritten by Adaptrace (supersede moving a dependency, for example) with a review request still there (kind review-requested, with by, at and because: the document the rewrite came from), or past their stale_after. A request stays until its entry in review_requested is removed; a newer generated or verified does not settle it (ADR-067). Review the document, then record the review with propose_review, which settles the request in the same write (because picks the requests it settles); for a request without a hash, which propose_review refuses, propose_migrate with reviewed: true records the review. done is true for a document whose state is a done one (finished work, such as a Task done or a Risk closed): it is still listed, as a change upstream may mean reopening it, but it is not work in progress. propose_review is refused while the document is older than a dependency that is neither named in ack nor the document of a review request it settles: name in ack each dependency the document was reviewed against (the assessed document, for example), after reviewing it against any other one listed (ADR-072).",
       inputSchema: {
         done: z
           .array(z.string().trim().min(1))
@@ -135,14 +144,17 @@ export function registerStale(
     async ({ done }) => {
       const bundle = await open();
       return json(
-        staleToJson(
-          stale(
-            bundle,
-            buildGraph(bundle),
-            lastUpdated(bundle),
-            new Date(),
-            resourceStates(bundle),
-            finishedStates(done, await readConfig()),
+        withWarning(
+          bundle,
+          staleToJson(
+            stale(
+              bundle,
+              buildGraph(bundle),
+              lastUpdated(bundle),
+              new Date(),
+              resourceStates(bundle),
+              finishedStates(done, await readConfig()),
+            ),
           ),
         ),
       );
@@ -290,4 +302,20 @@ export function registerSyncPlan(
       return json(syncToJson(plan, false));
     },
   );
+}
+
+// The result with a warning when the bundle is not migrated to this data
+// format (ADR-088): its documents are listed against every dependency.
+// `also`, another warning, is joined to it.
+function withWarning<T extends object>(
+  bundle: { root: string },
+  result: T,
+  also: string | null = null,
+): T | (T & { warning: string }) {
+  const warnings = [compareWarning(bundle.root), also].filter(
+    (w): w is string => w !== null,
+  );
+  return warnings.length === 0
+    ? result
+    : { ...result, warning: warnings.join("\n") };
 }

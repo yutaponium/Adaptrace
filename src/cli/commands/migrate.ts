@@ -234,7 +234,7 @@ export interface MigrateResult {
   writeError: string | null;
 }
 
-export function migrateToJson(result: MigrateResult): unknown {
+export function migrateToJson(result: MigrateResult): Record<string, unknown> {
   const { plan } = result;
   return {
     documents: plan.changes.map((c) => ({
@@ -262,6 +262,7 @@ const STEP_NAMES = {
   baseline: "hash from the records",
   hash: "hash",
   reviewed: "reviewed",
+  dependencies: "dependency versions",
 } as const;
 
 export function formatMigrate(result: MigrateResult, write: boolean): string {

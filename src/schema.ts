@@ -59,6 +59,8 @@ export const KNOWN_KEYS = [
   "review_requested",
   // The hash of the content Adaptrace last wrote or recorded (ADR-086).
   "content_sha256",
+  // The version of each dependency last reviewed (ADR-088).
+  "dependency_sha256",
   "stale_after",
   "resource",
   "resource_sha256",

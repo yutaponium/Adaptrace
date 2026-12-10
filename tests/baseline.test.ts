@@ -20,7 +20,7 @@ const AT = "2026-11-01T10:00:00+09:00";
 async function bundle(docs: Record<string, string>): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-baseline-"));
   dirs.push(dir);
-  await writeFile(join(dir, "adaptrace.yml"), "format: 1\n");
+  await writeFile(join(dir, "adaptrace.yml"), "format: 2\n");
   for (const [path, text] of Object.entries(docs)) {
     await writeFile(join(dir, path), text);
   }
@@ -78,9 +78,21 @@ test("stamp refuses generated for a content content_sha256 holds, unless a later
   const same = await cli(stamp);
   expect(same.code).toBe(2);
   expect(same.err).toContain("its content has not changed");
-  // A review recorded with --verified: generated after it records the
+  // A review recorded with verified: generated after it records the
   // meaning change the review may have missed.
-  expect((await cli([...stamp, "--verified", "--write"])).code).toBe(0);
+  expect(
+    (
+      await cli([
+        "review",
+        "a.md",
+        "--by",
+        "human:ito",
+        "--bundle",
+        dir,
+        "--write",
+      ])
+    ).code,
+  ).toBe(0);
   expect((await cli(stamp)).code).toBe(0);
   // A request left: the person may record the rewrite as a change.
   const path = join(dir, "a.md");
@@ -95,7 +107,7 @@ test("stamp refuses generated for a content content_sha256 holds, unless a later
   expect((await cli(stamp)).code).toBe(0);
 });
 
-test("settle --changed refuses a title changed by hand, as review does", async () => {
+test("review --meaning-changed refuses a title changed by hand", async () => {
   const dir = await bundle({
     "a.md": hashed(doc("A"), "a.md"),
     "b.md": hashed(doc("B"), "b.md"),
@@ -110,17 +122,19 @@ test("settle --changed refuses a title changed by hand, as review does", async (
     (await readFile(path, "utf8")).replace("title: A", "title: A2"),
   );
   const before = await readFile(path, "utf8");
-  const settled = await cli(["settle", "a.md", "--changed", ...by]);
+  const settled = await cli(["review", "a.md", "--meaning-changed", ...by]);
   expect(settled.code).toBe(2);
   expect(settled.err).toContain("changed by hand");
-  expect(settled.err).toContain("settle records a body edited by hand only");
+  expect(settled.err).toContain("review records a body edited by hand only");
   expect(await readFile(path, "utf8")).toBe(before);
-  // A body edited by hand in the review is what --changed records.
+  // A body edited by hand in the review is what --meaning-changed records.
   await writeFile(
     path,
     `${before.replace("title: A2", "title: A")}\nRewritten.\n`,
   );
-  expect((await cli(["settle", "a.md", "--changed", ...by])).code).toBe(0);
+  expect((await cli(["review", "a.md", "--meaning-changed", ...by])).code).toBe(
+    0,
+  );
   expect(await stale(dir)).toBe(false);
 });
 

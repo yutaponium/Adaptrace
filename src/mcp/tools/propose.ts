@@ -6,7 +6,6 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import pkg from "../../../package.json";
 import { findConcept } from "../../impact";
-import { ackedDocuments } from "../../link";
 import { withoutFrontmatter } from "../../llm";
 import { newDocument } from "../../propose";
 import { isNullText } from "../../schema";
@@ -114,7 +113,7 @@ export function registerProposeUpdate(
     {
       title: "Propose a change to a document",
       description:
-        "Draft a change to an existing document, as adaptrace set does: set or remove frontmatter keys and/or replace the body. A change of the body, title or sources writes generated; any other key, modified only (ADR-063). Dependency keys are refused (use propose_link or propose_supersede), and so are the records: created, generated, verified, modified, timestamp, review_requested and resource_sha256 (record a review with propose_review, a change with propose_stamp). Any change is refused on a document that does not follow the rules of the bundle's data format (ADR-082; the message says how to bring it to them). A change of the body, title or sources is also refused while the content changed after its latest record without a record, while validate reports errors in the document, and while a dependency changed after the document is not named in ack. Returns the new content, a diff and the validate issues. Nothing is written.",
+        "Draft a change to an existing document, as adaptrace set does: set or remove frontmatter keys and/or replace the body. A change of the body, title or sources writes generated; any other key, modified only (ADR-063). Dependency keys are refused (use propose_link or propose_supersede), and so are the records: created, generated, verified, modified, timestamp, review_requested and resource_sha256 (record a review with propose_review, a change with propose_stamp). Any change is refused on a document that does not follow the rules of the bundle's data format (ADR-082; the message says how to bring it to them). A change of the body, title or sources is also refused while the content changed after its latest record without a record, and while validate reports errors in the document. Returns the new content, a diff and the validate issues. Nothing is written.",
       inputSchema: {
         path: z.string(),
         set: z.record(z.string(), z.unknown()).optional(),
@@ -124,12 +123,12 @@ export function registerProposeUpdate(
           .string()
           .refine((s) => s.trim() !== "", "by must not be empty")
           .describe("Who made the change, such as human:sato"),
+        // Removed in v3.0.0 (ADR-088): a change is not a review, so no
+        // dependency is acknowledged. Refused, not ignored.
         ack: z
-          .array(z.string())
+          .unknown()
           .optional()
-          .describe(
-            "For a change that writes generated: dependencies (bundle paths) that changed after the document and that the person reviewed it against too (ADR-072)",
-          ),
+          .describe("Removed in v3.0.0: a change is no review (ADR-088)"),
         // Removed in v3.0.0 (ADR-076): refused, not ignored, so that a
         // client still sending them is told.
         review: z
@@ -148,6 +147,11 @@ export function registerProposeUpdate(
       if (review !== undefined && review !== false) {
         return fail(
           "review was removed in v3.0.0 (ADR-076): record a review with propose_review",
+        );
+      }
+      if (ack !== undefined && !(Array.isArray(ack) && ack.length === 0)) {
+        return fail(
+          "ack was removed in v3.0.0 (ADR-088): a change is no review, and leaves the dependencies as last reviewed; record a review with propose_review",
         );
       }
       if (resources !== undefined && resources !== false) {
@@ -178,8 +182,6 @@ export function registerProposeUpdate(
         }
         given.sources = titles;
       }
-      const acked = ackedDocuments(bundle, ack ?? [], "ack");
-      if ("error" in acked) return failed(acked.error);
       let text: string;
       try {
         text = readFileSync(posix.join(bundle.root, found), "utf8");
@@ -195,7 +197,6 @@ export function registerProposeUpdate(
           set: given,
           unset: unset ?? [],
           given: false,
-          ack: acked,
           body: body === undefined ? undefined : withoutFrontmatter(body),
         },
       );

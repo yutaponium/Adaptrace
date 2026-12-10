@@ -14,10 +14,10 @@ import {
 } from "./conflicts";
 import { serializeDocument } from "./frontmatter";
 import type { Graph } from "./graph";
-import { withBaseline } from "./hash";
 import { findConcept } from "./impact";
 import { fence, parseAnswer, runCommand } from "./llm";
 import { safeWords } from "./output";
+import { withRecordedContent } from "./record-kind";
 import { newStamps } from "./stamps";
 
 export type Audience = "internal" | "customer";
@@ -348,7 +348,7 @@ export function meetingDraft(
     `\n${lines.join("\n")}\n`,
   );
   // Without it when it cannot be written: the entry check refuses.
-  const text = withBaseline(serialized, path) ?? serialized;
+  const text = withRecordedContent(serialized, path) ?? serialized;
   return { path, text };
 }
 

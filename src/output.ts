@@ -8,7 +8,7 @@ import type { ImpactReport, StaleReport } from "./impact";
 import type { LinkChange } from "./link";
 import type { Assessment } from "./llm";
 import type { ProgressReport } from "./progress";
-import type { ReviewChange, SettleChange } from "./review";
+import type { ReviewChange } from "./review";
 import type { StampPlan } from "./stamp";
 import type { SupersedePlan } from "./supersede";
 import type { Issue } from "./validate";
@@ -327,7 +327,7 @@ export function pushWriteTail(
   if (writeError !== null) lines.push(`Not written: ${writeError}`);
 }
 
-// The JSON of supersede, stamp, link and settle: shared by the CLI and the
+// The JSON of supersede, stamp, link and review: shared by the CLI and the
 // MCP propose_* tools (ADR-076), so that both report the same.
 export interface SupersedeResult {
   plan: SupersedePlan;
@@ -396,8 +396,8 @@ export function stampToJson(result: StampResult) {
 }
 
 export interface LinkChangeResult {
-  command: "link" | "settle" | "review";
-  change: LinkChange | SettleChange | ReviewChange;
+  command: "link" | "review";
+  change: LinkChange | ReviewChange;
   diff: string;
   newIssues: Issue[];
   errors: boolean;

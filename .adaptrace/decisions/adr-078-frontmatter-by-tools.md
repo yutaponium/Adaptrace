@@ -10,6 +10,10 @@ created: { by: claude-code/claude-opus-5-5, at: 2026-12-07T18:41:55Z }
 modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-07T18:41:55Z, sha256: { frontmatter: "v1:a87664886173e8149071e87e1fa98ac21225208e182c3fba8fc7e84c6bae7284", body: "v1:1de0cc68115e084d8d7861de6a5b10547b64dc92c3c3be642c715c1ebf0e254e" } }
 content_sha256: { frontmatter: "v1:a87664886173e8149071e87e1fa98ac21225208e182c3fba8fc7e84c6bae7284", body: "v1:1de0cc68115e084d8d7861de6a5b10547b64dc92c3c3be642c715c1ebf0e254e" }
+dependency_sha256:
+  /decisions/adr-063-semantics.md: v1:9b125e778484181bc0a42765daad937c6f2aa1489ffa973bcd2a6b89d74b73e8
+  /decisions/adr-072-link-and-settle.md: v1:683c70d426d87bc0d046defa1f820b316f1195d540e7c208e061f3fe1683fb95
+  /decisions/adr-077-review-command.md: v1:eb19c19957d0e6ad7ad95a07a7cde9fe3ca7e16929b67e208fe40a950b8c02d1
 ---
 
 # 人が手で変更するのは本文だけにし、フロントマターはCLI、MCPのツール、skillで変更する

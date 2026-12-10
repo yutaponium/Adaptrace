@@ -10,7 +10,8 @@ export const CONFIG_FILE = "adaptrace.yml";
 
 // The data format this version writes and reads (ADR-082). Raised only
 // when the data format changes, not with the major version.
-export const FORMAT = 1;
+// 2: dependency_sha256 (ADR-088).
+export const FORMAT = 2;
 
 export type BundleConfig =
   | { state: "missing" }

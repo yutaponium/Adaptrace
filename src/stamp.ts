@@ -2,10 +2,17 @@
 // hand, that its content was changed (generated) or reviewed with no
 // change of meaning (verified), with the hash of the content as it is now.
 // Adding the hash to a record without one is migrate's (src/backfill.ts).
-import type { Bundle } from "./bundle";
+
+import { type Bundle, withFiles } from "./bundle";
 import { entryCheck } from "./conformance";
 import { latestRecords } from "./drift";
-import { addVerified, comments, parseDocument, safeEdit } from "./frontmatter";
+import {
+  addVerified,
+  comments,
+  type Frontmatter,
+  parseDocument,
+  safeEdit,
+} from "./frontmatter";
 import { buildGraph, conceptAt } from "./graph";
 import {
   baselineHash,
@@ -13,12 +20,18 @@ import {
   documentHash,
   sameHash,
   UNSAFE_BASELINE,
-  withBaseline,
 } from "./hash";
 import { lastUpdated, reviewRequests } from "./history";
 import { stale } from "./impact";
 import { resolvePath } from "./links";
+import {
+  type RecordKind,
+  reviewsDependencies,
+  withRecordedContent,
+  withRecordedDependencies,
+} from "./record-kind";
 import { DATETIME, DEPENDENCY_KEYS } from "./schema";
+import { UNSAFE_SEEN } from "./seen";
 import { CLOCK_AHEAD_MS, isoSeconds, type Stamp, withModified } from "./stamps";
 import { validate } from "./validate";
 
@@ -65,7 +78,7 @@ const staleStates = new WeakMap<Bundle, StaleState>();
 // The dependencies of the document at `path` that changed after it was
 // last looked at (older-than-dependency in stale), but for `skip`: a new
 // verified would settle them too, though nobody reviewed the document
-// against them (ADR-072). So would settle's generated, which is checked
+// against them (ADR-072). So would review's generated, which is checked
 // too; stamp's generated records an edit, and is not. A document with no
 // date is older than every dependency that has one.
 export function hiddenDependencies(
@@ -133,6 +146,8 @@ export function recordStamp(
   fm: Record<string, unknown>,
   stamp: Stamp,
   given: boolean,
+  // Whether the write writes generated (a change of meaning).
+  writesGenerated = false,
 ): Stamp | { error: string } {
   const latest = Math.max(
     ...[
@@ -173,6 +188,21 @@ export function recordStamp(
       error: `${path} has a record or modified later than ${stamp.at}; give a later --at`,
     };
   }
+  // The version dependents compare with is made from generated's by and
+  // at (ADR-088): a record with both as they are would not move it.
+  const g = fm.generated as Record<string, unknown> | null | undefined;
+  if (
+    given &&
+    writesGenerated &&
+    typeof g === "object" &&
+    g !== null &&
+    g.by === docStamp.by &&
+    g.at === docStamp.at
+  ) {
+    return {
+      error: `${path} has a generated with this by and at; give a later --at`,
+    };
+  }
   return docStamp;
 }
 
@@ -194,6 +224,13 @@ export function planStamp(
     check?: boolean;
     // false: the caller checked the errors of the text it passes.
     errors?: boolean;
+    // What the person did, which the table in record-kind decides the
+    // hashes by (ADR-088). By default "reviewed" for verified, "changed"
+    // for generated.
+    kind?: RecordKind;
+    // For a "changed" write: dependencies taken at their version now (a
+    // draft's link records the ones new to it, written against them).
+    also?: string[];
   } = {},
 ): StampPlan | { error: string } {
   // The entry check (ADR-082), unless the caller ran it on the text it
@@ -209,6 +246,9 @@ export function planStamp(
     }
   }
   const changes: StampChange[] = [];
+  const befores: (Frontmatter | null)[] = [];
+  const kind: RecordKind =
+    options.kind ?? (options.verified ? "reviewed" : "changed");
   for (const path of [...new Set(paths)]) {
     const before = read(path);
     // Not before the latest record, nor before modified: an older record
@@ -227,6 +267,8 @@ export function planStamp(
         // rewrite or a dependency changed since generated, which the person
         // may record as a change. A newer verified is a review: the meaning
         // change it may have missed is still recorded with generated.
+        // generated moves the version its dependents compare with
+        // (ADR-088), whether or not the content changed.
         const base = baselineHash(fm);
         const requests = fm.review_requested;
         if (
@@ -236,11 +278,17 @@ export function planStamp(
           !(Array.isArray(requests) && requests.length > 0)
         ) {
           return {
-            error: `${path}: its content has not changed since its latest record: no record is needed for a change of other keys (set only modified); to record a review, use --verified`,
+            error: `${path}: its content has not changed since its latest record: no record is needed for a change of other keys (set only modified); to record a review, use adaptrace review`,
           };
         }
       }
-      const timed = recordStamp(path, fm, stamp, options.given ?? false);
+      const timed = recordStamp(
+        path,
+        fm,
+        stamp,
+        options.given ?? false,
+        !options.verified,
+      );
       if ("error" in timed) return timed;
       docStamp = timed;
     }
@@ -287,15 +335,49 @@ export function planStamp(
         };
       }
     }
-    // The content recorded, in content_sha256 (ADR-086).
-    const recorded = withBaseline(withModified(text, docStamp), path);
-    if (recorded === null) return { error: `${path}: ${UNSAFE_BASELINE}` };
+    // The content recorded, in content_sha256 (ADR-086), and what the
+    // dependents compare with (ADR-088).
+    const baselined = withRecordedContent(withModified(text, docStamp), path);
+    if (baselined === null) return { error: `${path}: ${UNSAFE_BASELINE}` };
     changes.push({
       path,
       before,
-      text: recorded,
+      text: baselined,
       record: options.verified ? "verified" : "generated",
     });
+    befores.push(parsed.ok ? parsed.frontmatter : null);
+  }
+  // The versions of the dependencies reviewed (ADR-088): all for a review,
+  // none for an edit but on a first record. From the bundle as this call
+  // leaves it, so a dependency recorded in the same write is taken at its
+  // new version, whichever order the documents are named in.
+  const after = withFiles(
+    bundle,
+    changes.map((c) => ({ path: c.path, text: c.text })),
+  );
+  for (const [n, change] of changes.entries()) {
+    // A review takes each dependency at its version after this write: one
+    // that changes in this write must be looked at too.
+    if (
+      reviewsDependencies(kind) &&
+      changes.length > 1 &&
+      options.check !== false
+    ) {
+      const refused = hiddenError(after, change.path, options.ack ?? []);
+      if (refused !== null) return { error: refused };
+    }
+    const recorded = withRecordedDependencies(
+      change.text,
+      change.path,
+      after,
+      kind,
+      befores[n] ?? null,
+      options.also,
+    );
+    if (recorded === null) {
+      return { error: `${change.path}: ${UNSAFE_SEEN}` };
+    }
+    change.text = recorded;
   }
   return { changes, skipped: [] };
 }
