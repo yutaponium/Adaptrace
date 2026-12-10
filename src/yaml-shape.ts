@@ -57,7 +57,7 @@ const NOT_PRINTABLE =
 const lead = (t: string): number => /^ */.exec(t)?.[0].length ?? 0;
 // Whether a line has content: not blank, not only a comment.
 const hasContent = (t: string): boolean => {
-  const rest = t.trimStart();
+  const rest = t.replace(/^[ \t]+/, "");
   return rest !== "" && !rest.startsWith("#");
 };
 
@@ -143,7 +143,7 @@ class Reader {
   atLineEnd(): boolean {
     return (
       this.ch === "\n" ||
-      (this.ch === "#" && (this.col === 0 || /\s/.test(this.at(-1))))
+      (this.ch === "#" && (this.col === 0 || /[ \t\n]/.test(this.at(-1))))
     );
   }
   // To the next line with content (not blank, not only a comment);
@@ -171,7 +171,7 @@ class Reader {
   }
   peekLine(): string {
     for (let l = this.line + 1; l < this.lines.length; l++) {
-      const t = (this.lines[l] as string).trimStart();
+      const t = (this.lines[l] as string).replace(/^[ \t]+/, "");
       if (t !== "" && !t.startsWith("#")) return t;
     }
     return "";
@@ -188,7 +188,7 @@ class Reader {
       else if (this.ch === "&") this.sink.add("anchor");
       else return;
       while (
-        !/\s/.test(this.at(0)) &&
+        !/[ \t\n]/.test(this.at(0)) &&
         this.at(0) !== "\n" &&
         !(flow && FLOW_INDICATORS.includes(this.at(0)))
       ) {
@@ -215,7 +215,7 @@ class Reader {
       this.skipSpaces();
       if (
         this.at(0) === ":" &&
-        (flow || /\s/.test(this.at(1)) || this.at(1) === "\n")
+        (flow || /[ \t\n]/.test(this.at(1)) || this.at(1) === "\n")
       ) {
         this.col++;
         return { name, plain };
@@ -236,7 +236,9 @@ class Reader {
 
   valueIndicator(flow: boolean): boolean {
     const n = this.at(1);
-    return n === "\n" || /\s/.test(n) || (flow && FLOW_INDICATORS.includes(n));
+    return (
+      n === "\n" || /[ \t\n]/.test(n) || (flow && FLOW_INDICATORS.includes(n))
+    );
   }
 
   plainStarts(flow: boolean): boolean {
@@ -246,11 +248,11 @@ class Reader {
       const n = this.at(1);
       return !(
         n === "\n" ||
-        /\s/.test(n) ||
+        /[ \t\n]/.test(n) ||
         (flow && FLOW_INDICATORS.includes(n))
       );
     }
-    return !",[]{}#&*!|>'\"%@`".includes(c) && !/\s/.test(c);
+    return !",[]{}#&*!|>'\"%@`".includes(c) && !/[ \t\n]/.test(c);
   }
 
   // A plain scalar's text on the current line.
@@ -260,11 +262,11 @@ class Reader {
       const c = this.ch;
       if (c === "\n") break;
       if (c === ":" && this.valueIndicator(flow)) break;
-      if (c === "#" && /\s/.test(this.at(-1))) break;
+      if (c === "#" && /[ \t\n]/.test(this.at(-1))) break;
       if (flow && FLOW_INDICATORS.includes(c)) break;
       this.col++;
     }
-    const text = this.text.slice(start, this.col).trimEnd();
+    const text = this.text.slice(start, this.col).replace(/[ \t]+$/, "");
     if (NOT_PRINTABLE.test(text)) this.sink.add("ambiguous-text");
     return text;
   }
@@ -278,14 +280,17 @@ class Reader {
       // Lines after it, more indented, not a comment, continue it.
       let l = this.line + 1;
       let empty = 0;
-      while (l < this.lines.length && (this.lines[l] as string).trim() === "") {
+      while (
+        l < this.lines.length &&
+        /^[ \t]*$/.test(this.lines[l] as string)
+      ) {
         l++;
         empty++;
       }
       if (l >= this.lines.length) return out;
       const t = this.lines[l] as string;
       const indent = lead(t);
-      const rest = t.trimStart();
+      const rest = t.replace(/^[ \t]+/, "");
       if ((!flow && indent <= n) || rest.startsWith("#")) return out;
       if (flow && FLOW_INDICATORS.includes(rest[0] as string)) return out;
       this.line = l;
@@ -321,7 +326,7 @@ class Reader {
         let empty = 0;
         this.line++;
         this.col = 0;
-        while (!this.eof && this.text.trim() === "") {
+        while (!this.eof && /^[ \t]*$/.test(this.text)) {
           empty++;
           this.line++;
         }
@@ -350,7 +355,7 @@ class Reader {
           // after it are breaks.
           this.line++;
           this.col = 0;
-          while (!this.eof && this.text.trim() === "") {
+          while (!this.eof && /^[ \t]*$/.test(this.text)) {
             out += "\n";
             this.line++;
           }
@@ -407,7 +412,7 @@ class Reader {
     for (; l < this.lines.length; l++) {
       const t = this.lines[l] as string;
       const first = lead(t);
-      if (t.trim() === "") {
+      if (/^[ \t]*$/.test(t)) {
         body.push(t);
         continue;
       }
@@ -425,7 +430,7 @@ class Reader {
     if (indent === -1) indent = Math.max(n + 1, 0);
     // A line of spaces up to the indent is empty; one past it is content.
     const texts = body.map((t) =>
-      t.trim() === "" && lead(t) < indent ? "" : t.slice(indent),
+      /^[ \t]*$/.test(t) && lead(t) < indent ? "" : t.slice(indent),
     );
     let last = texts.length;
     while (last > 0 && texts[last - 1] === "") last--;
@@ -483,14 +488,17 @@ class Reader {
     if (this.atLineEnd()) {
       const indent = this.peekIndent();
       const next = this.peekLine();
-      if (indent > n || (indent === n && !compact && /^-(\s|$)/.test(next))) {
+      if (
+        indent > n ||
+        (indent === n && !compact && /^-([ \t]|$)/.test(next))
+      ) {
         this.nextContentLine();
         return this.blockNode(indent, indent === n);
       }
       return null;
     }
     if (compact) {
-      if (this.ch === "-" && /\s|\n/.test(this.at(1))) {
+      if (this.ch === "-" && /[ \t\n]/.test(this.at(1))) {
         return this.sequence(this.col);
       }
       const save = this.col;
@@ -498,7 +506,7 @@ class Reader {
         this.col = save;
         return this.mapping(this.col);
       }
-      if (this.ch === "?" && /\s|\n/.test(this.at(1))) {
+      if (this.ch === "?" && /[ \t\n]/.test(this.at(1))) {
         return this.mapping(this.col);
       }
     }
@@ -508,13 +516,13 @@ class Reader {
   // A node starting on a new line at `indent`.
   blockNode(indent: number, seqOnly: boolean): unknown {
     this.properties(false);
-    if (this.ch === "-" && /\s|\n/.test(this.at(1))) {
+    if (this.ch === "-" && /[ \t\n]/.test(this.at(1))) {
       return this.sequence(indent);
     }
     if (seqOnly) fail("a node at the indent of its parent");
     const save = this.col;
     if (
-      (this.ch === "?" && /\s|\n/.test(this.at(1))) ||
+      (this.ch === "?" && /[ \t\n]/.test(this.at(1))) ||
       this.tryKey(false) !== null
     ) {
       this.col = save;
@@ -528,7 +536,7 @@ class Reader {
     const c = this.ch;
     if (c === "*") {
       this.sink.add("anchor");
-      while (!/\s/.test(this.ch) && this.ch !== "\n") this.col++;
+      while (!/[ \t\n]/.test(this.ch) && this.ch !== "\n") this.col++;
       this.endLine();
       return undefined;
     }
@@ -548,11 +556,11 @@ class Reader {
   sequence(indent: number): unknown[] {
     const out: unknown[] = [];
     for (;;) {
-      if (this.ch !== "-" || !/\s|\n/.test(this.at(1))) fail("not an item");
+      if (this.ch !== "-" || !/[ \t\n]/.test(this.at(1))) fail("not an item");
       this.col++;
       out.push(this.value(indent, true));
       const next = this.peekIndent();
-      if (next !== indent || !/^-(\s|$)/.test(this.peekLine())) {
+      if (next !== indent || !/^-([ \t]|$)/.test(this.peekLine())) {
         if (next > indent) fail("a line more indented than its item");
         return out;
       }
@@ -566,7 +574,7 @@ class Reader {
     const seen = new Set<string>();
     for (;;) {
       let name: string;
-      if (this.ch === "?" && /\s|\n/.test(this.at(1))) {
+      if (this.ch === "?" && /[ \t\n]/.test(this.at(1))) {
         this.sink.add("explicit-key");
         this.col++;
         const k = this.value(indent, true);
@@ -592,7 +600,7 @@ class Reader {
   // Whether the mapping at `indent` goes on; moves to its next key.
   more(indent: number): boolean {
     const next = this.peekIndent();
-    if (next === indent && !/^-(\s|$)/.test(this.peekLine())) {
+    if (next === indent && !/^-([ \t]|$)/.test(this.peekLine())) {
       this.nextContentLine();
       return true;
     }
@@ -621,7 +629,7 @@ class Reader {
     const c = this.ch;
     if (c === "*") {
       this.sink.add("anchor");
-      while (!/\s/.test(this.ch) && !FLOW_INDICATORS.includes(this.ch)) {
+      while (!/[ \t\n]/.test(this.ch) && !FLOW_INDICATORS.includes(this.ch)) {
         this.col++;
       }
       return undefined;
@@ -641,7 +649,7 @@ class Reader {
     hidden: boolean;
   } {
     this.flowSpace();
-    if (this.ch === "?" && /\s|\n/.test(this.at(1))) {
+    if (this.ch === "?" && /[ \t\n]/.test(this.at(1))) {
       this.sink.add("explicit-key");
       this.col++;
     }
@@ -824,8 +832,8 @@ function shapeIssues(
   const values = new Map<string, { v: unknown } | null>();
   for (;;) {
     // The document end marker: Bun reads no more.
-    if (/^\.\.\.(?:\s|$)/.test(r.text)) break;
-    if (r.ch === "?" && /\s|\n/.test(r.at(1))) {
+    if (/^\.\.\.(?:[ \t]|$)/.test(r.text)) break;
+    if (r.ch === "?" && /[ \t\n]/.test(r.at(1))) {
       // A top-level explicit key may set a content key.
       return [...found, "explicit-key"];
     }
@@ -885,7 +893,7 @@ function shapeIssues(
       continue;
     }
     r.nextContentLine();
-    if (/^-(\s|$)/.test(r.text.slice(indent))) {
+    if (/^-([ \t]|$)/.test(r.text.slice(indent))) {
       // A sequence at the top level's indent belongs to the key before,
       // read above; a stray one is not ours to follow.
       return [...found, "unreadable"];

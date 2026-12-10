@@ -43,6 +43,13 @@ test("content keys in the shape JSON has pass, however they are written (ADR-091
     'title: "a\\t\n  b"',
     "title: |\n  a\n    \nstate: x",
     "title: |-\n  foo",
+    // A full-width space is text, not YAML whitespace.
+    "title: タスク\u3000#12",
+    "title: 対応:\u3000詳細",
+    "title: \u3000先頭",
+    "title: 仕様\u3000",
+    "depends_on: [/a.md,\u3000/b.md]",
+    "title: a\u00a0#b",
     "title: |\n  foo",
     'title: "Release \u{1F600}"',
     "title: 'a \u{1F680}'",
