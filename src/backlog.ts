@@ -20,7 +20,7 @@ import { type Bundle, type Concept, withFiles } from "./bundle";
 import { adviceOf, formIssueOf } from "./conformance";
 import { hashDrift, staleGenerated } from "./drift";
 import type { Frontmatter } from "./frontmatter";
-import { BASELINE_KEY, contentHash } from "./hash";
+import { BASELINE_KEY, contentHash, hashable } from "./hash";
 import { resolvePath } from "./links";
 import { seenModeOf } from "./record-kind";
 import { writtenNullKeys } from "./schema";
@@ -666,6 +666,23 @@ export function planSync(
         plan.errors.push({
           path,
           message: `not imported: it would take a change made without a record into content_sha256; undo that change, or record it, then run sync again${issue === undefined ? "" : `: ${issue.message}`}`,
+        });
+      }
+      return;
+    }
+    // No v1 hash for content keys outside the shape JSON has (ADR-091), as
+    // the other commands write none: such a task is left out.
+    if (
+      frontmatter[BASELINE_KEY] !== undefined &&
+      (isNew || frontmatter[BASELINE_KEY] !== base[BASELINE_KEY]) &&
+      !hashable(serialize(frontmatter, `\n${view.body}\n`, "adaptrace"))
+    ) {
+      if (!leftOutPaths.has(path)) {
+        leftOutPaths.add(path);
+        plan.errors.push({
+          path,
+          message:
+            "not imported: its content keys would not be in the shape JSON has (non-json-content), which content_sha256 is defined for; fix them on either side, then run sync again",
         });
       }
       return;

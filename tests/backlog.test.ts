@@ -16,6 +16,7 @@ import { board } from "../src/board";
 import { loadBundle } from "../src/bundle";
 import { parseDocument } from "../src/frontmatter";
 import { buildGraph } from "../src/graph";
+import { documentHash } from "../src/hash";
 import { hashRecords } from "./hashed";
 
 let dir: string;
@@ -746,4 +747,35 @@ test("an import that would take a change made without a record into content_sha2
   expect(kinds(p)).toEqual(["import tasks/back-7.md"]);
   expect(p.errors).toEqual([]);
   expect(await readFile(docs, "utf8")).toContain("title: Write user docs");
+});
+
+test("an import that would write content_sha256 for content keys outside the shape JSON has is left out (ADR-091)", async () => {
+  await put(".adaptrace/adaptrace.yml", "format: 2\n");
+  await sync();
+  const docs = join(dir, ".adaptrace/tasks/back-7.md");
+  const backlogDocs = join(dir, "backlog/tasks/back-7 - Write-docs.md");
+  // A source with a number that is not finite, with content_sha256 of it
+  // as Bun reads it, so no change without a record is told.
+  let text = (await readFile(docs, "utf8")).replace(
+    "title: Write docs\n",
+    "title: Write docs\nsources:\n  - { title: rfp, n: .inf }\n",
+  );
+  const hash = documentHash(text, "tasks/back-7.md");
+  text = text.replace(
+    /^content_sha256: .*$/m,
+    `content_sha256: { frontmatter: "${hash?.frontmatter}", body: "${hash?.body}" }`,
+  );
+  await writeFile(docs, text);
+  await writeFile(
+    backlogDocs,
+    (await readFile(backlogDocs, "utf8")).replace(
+      "title: Write docs",
+      "title: Write user docs",
+    ),
+  );
+  const p = await sync();
+  expect(kinds(p)).toEqual([]);
+  expect(p.errors.map((e) => e.path)).toEqual(["tasks/back-7.md"]);
+  expect(p.errors[0]?.message).toContain("not be in the shape JSON has");
+  expect(await readFile(docs, "utf8")).toBe(text);
 });
