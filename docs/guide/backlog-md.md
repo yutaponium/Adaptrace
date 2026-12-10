@@ -303,6 +303,8 @@ adaptrace sync --resolve tasks/design.md=adaptrace --resolve back-7=backlog --wr
 `--resolve` でも、`--write` を付けなければ確認だけです。
 選ばなかった側の変更は失われます。必要な変更は、そろえた後で手で戻してください。
 
+Adaptraceの文書の題、本文、依存関係、`sources` を手で変えて、まだ記録していない場合、Backlog.mdの内容は取り込みません。`--resolve backlog` を付けても同じです。取り込むと、手の変更が記録済みとして扱われるためです。手の変更を元に戻すか、`adaptrace stamp` や `adaptrace review` で記録してから、もう一度 `sync` を実行してください。
+
 Claude Codeを使っている場合は、skill `adaptrace-sync` が、衝突ごとに両側の内容を並べて示し、どちらにそろえるかを一緒に決めます。両方の変更を残すときは、Adaptraceの文書に書いてから、Adaptraceの側にそろえます。このskillは、v1.1.0から使えます。skillの入手方法は、[既存のリポジトリに導入するガイド](adoption.md#claude-codeに取り込みを手伝ってもらう) と同じです。プラグインでインストールした場合は、すべてのskillがそろっています。フォルダをコピーする場合は、コマンドの `adaptrace-adopt` を `adaptrace-sync` に置き換えてください。
 
 片方向だけにしたいときは、`--direction import`（取り込むだけ）か `--direction export`（書き出すだけ）を付けます。

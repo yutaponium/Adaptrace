@@ -717,12 +717,20 @@ The current content on each side (the fields in the table above) is hashed and c
 | Unchanged | Changed | Import to Adaptrace |
 | Changed | Changed | Conflict. Reported without overwriting. Resolve to one side with `--resolve adaptrace` or `--resolve backlog`, or per task with `--resolve <task>=<side>` |
 
+A task with a change made without a record (its content differs from `content_sha256`) gets no import that changes its content ([ADR-087](../../.adaptrace/decisions/adr-087-sync-import-drift.md)). The import would take that change into `content_sha256`, as if it were recorded.
+
+- The same holds with `--resolve backlog` or `--resolve <task>=backlog`
+- Only that task is left out of the sync, with the reason in `errors`. The other tasks are synced
+- Undo the change by hand, or record it with `stamp` or `review`, then run `sync` again
+- An import of only `state`, tags or `backlog.fields` does not change the content, so it is done. `content_sha256` stays as it is
+- An import that leaves the content the same as `content_sha256` is done too, as no change without a record remains
+
 If both sides have the same content and only `backlog.sync` is missing, only the record is written.
 If the task of a `backlog.id` is not in Backlog.md, it is reported. It is neither recreated nor deleted.
 If that task was archived in Backlog.md (it is in `archive/tasks/` or `archive/drafts/`), it is reported as `archived` instead of `missing`. Nothing is written on either side. If the Adaptrace document changed since the last sync, it gets `changed: true`; that change is not exported. If a task with the same id is also in `drafts/`, it is `missing`.
 If two or more Tasks have the same `backlog.id`, none of them is synced and it is reported. This tends to happen when a document is copied.
 
-The exit code is 1 if there is a conflict, a missing task, an unmapped `state`, a duplicate `backlog.id`, an unreadable Backlog.md file, or a task left out for a date in the future. If there are only pending and archived tasks, it is 0.
+The exit code is 1 if there is a conflict, a missing task, an unmapped `state`, a duplicate `backlog.id`, an unreadable Backlog.md file, a task left out for a date in the future, or a task not imported for a change made without a record. If there are only pending and archived tasks, it is 0.
 
 ## Kanban board (`adaptrace board [bundle]`)
 

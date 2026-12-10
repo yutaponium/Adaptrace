@@ -346,7 +346,9 @@ test("--resolve per task settles each conflict to its own side", async () => {
     const file = join(dir, path);
     await writeFile(file, (await readFile(file, "utf8")).replace(from, to));
   };
-  await edit(".adaptrace/tasks/back-7.md", "title: Write docs", "title: A");
+  // The state, not the content: a content changed without a record is not
+  // imported over (ADR-087).
+  await edit(".adaptrace/tasks/back-7.md", "state: to_do", "state: done");
   await edit(
     "backlog/tasks/back-7 - Write-docs.md",
     "title: Write docs",
@@ -681,4 +683,67 @@ test("a task that does not follow the rules is left out, with the reason, and th
   expect(error?.message).toContain("adaptrace migrate");
   expect(kinds(p)).not.toContain("export-new tasks/design.md");
   expect(kinds(p)).toContain("export-new tasks/build.md");
+});
+
+test("an import that would take a change made without a record into content_sha256 is left out, --resolve backlog too (ADR-087)", async () => {
+  // A migrated bundle, as the CLI needs: the advice names the record.
+  await put(".adaptrace/adaptrace.yml", "format: 1\n");
+  await sync();
+  const docs = join(dir, ".adaptrace/tasks/back-7.md");
+  const backlogDocs = join(dir, "backlog/tasks/back-7 - Write-docs.md");
+  const edit = async (file: string, from: string, to: string) =>
+    writeFile(file, (await readFile(file, "utf8")).replace(from, to));
+  // A key sync does not map, changed by hand without a record.
+  await edit(
+    docs,
+    "title: Write docs\n",
+    "title: Write docs\nsources:\n  - rfp\n",
+  );
+  const handEdited = await readFile(docs, "utf8");
+
+  // Only the status in Backlog.md: no content change, so it is imported
+  // and content_sha256 stays, still telling the change.
+  await edit(backlogDocs, "status: To Do", "status: In Progress");
+  let p = await sync();
+  expect(kinds(p)).toEqual(["import tasks/back-7.md"]);
+  expect(p.errors).toEqual([]);
+  let text = await readFile(docs, "utf8");
+  expect(text).toContain("state: in_progress");
+  expect(text).toContain("sources:\n  - rfp\n");
+  const baseline = (t: string) => {
+    const doc = parseDocument(t);
+    return doc.ok ? JSON.stringify(doc.frontmatter?.content_sha256) : null;
+  };
+  expect(baseline(text)).toContain("v1:");
+  expect(baseline(text)).toBe(baseline(handEdited));
+
+  // The title in Backlog.md: a change of the content, left out.
+  await edit(backlogDocs, "title: Write docs", "title: Write user docs");
+  const before = await readFile(docs, "utf8");
+  p = await sync();
+  expect(kinds(p)).toEqual([]);
+  expect(p.errors.map((e) => e.path)).toEqual(["tasks/back-7.md"]);
+  expect(p.errors[0]?.message).toContain("not imported");
+  expect(p.errors[0]?.message).toContain("adaptrace stamp");
+  expect(await readFile(docs, "utf8")).toBe(before);
+
+  // In a conflict, --resolve backlog does not take it in either.
+  await edit(docs, "title: Write docs", "title: Write the docs");
+  expect(kinds((await plan()).plan)).toEqual(["conflict tasks/back-7.md"]);
+  p = await sync({ generatedBy: "adaptrace/test", resolve: "backlog" });
+  expect(kinds(p)).toEqual([]);
+  expect(p.errors.map((e) => e.path)).toEqual(["tasks/back-7.md"]);
+  text = await readFile(docs, "utf8");
+  expect(text).toContain("title: Write the docs");
+
+  // Undone by hand, the import goes through.
+  await edit(
+    docs,
+    "title: Write the docs\nsources:\n  - rfp\n",
+    "title: Write docs\n",
+  );
+  p = await sync();
+  expect(kinds(p)).toEqual(["import tasks/back-7.md"]);
+  expect(p.errors).toEqual([]);
+  expect(await readFile(docs, "utf8")).toContain("title: Write user docs");
 });

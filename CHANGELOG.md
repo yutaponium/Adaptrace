@@ -37,6 +37,7 @@
   - `assess` は、記録のない変更がある依存元に更新案を出さない（`withheld`）。更新案の記録が、その変更を記録済みにしてしまうためである
   - `content_sha256` があれば、記録のない文書も `stale-generated` で調べる。`supersede` が見直しの依頼とともに書いた文書である
   - 内容を手で以前の記録の時点に戻した場合も、`stale-generated` を示す。見直しの依頼を手で削除しても、警告しなくなった（ADR-067の動作の変更）
+  - `sync` は、記録のない変更があるタスクに、内容を変える取り込みをしない（ADR-087）。`--resolve backlog` を付けても同じである。そのタスクだけを外し、`errors` に理由と対処を示す。`state`、タグ、`backlog.fields` だけの取り込みと、書き出しは行う。これまでは取り込み、手の変更を `content_sha256` に入れて記録済みにしていた
 - 書き込むコマンドの共通の検査（互換性のない変更）：文書を書き込むコマンドは、最初にバンドルの `adaptrace.yml` を読み、規則に合うかを検査するようにした（ADR-082）。`adaptrace.yml` がないか、読めないか、`format` がこのバージョンと違うバンドルには書き込まない。書き込む文書が規則に合わなければ、理由と対処の案内を示して断る。案内は、理由ごとに決めた対処の種類（`migrate`、`migrate --reviewed`、手での修正、Adaptraceの更新）から作る。記録と依頼の問題は、ハッシュの追加を除いて `migrate --reviewed` で修正する。手での修正は、`validate` のエラーと、読めないか安全に書き換えられないフロントマターだけにする。案内は、`validate`、`migrate`、`sync`、`assess`、MCPのツールでも同じにする（ADR-084）。対象は `stamp`、`set`、`link`、`settle`、`review`、`supersede`、`new`、`extract --write`、`meeting --write`、`sync --write` と、MCPの `propose_*` のツールである。`new`、`extract`、`meeting`、`propose_document` は、作る文書の内容を検査する。`supersede` は、新しい文書、古い文書、付け替える文書を検査する。`sync` は、規則に合わないタスクだけを除き、ほかのタスクは変換する。`assess` は断らず、規則に合わない文書に更新案を出さない（`withheld`）。`init` と `migrate` は対象外である。検査するのは記録と見直しの依頼の形式で、`validate` のエラーは、これまでどおり各コマンドが判定する。検査で断るので、文書の来歴で処理を分ける分岐は削除した。ハッシュのない依頼や記録を扱う分岐と、その案内である
 - skill `adaptrace-adopt` の手順の不足を補った
   - 取り込みの後の確認を `validate --strict` にした。型ごとの推奨キーを差分に含める

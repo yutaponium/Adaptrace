@@ -2,6 +2,7 @@
 
 ## 2026-12-10
 
+* **Create**: [ADR-087](/decisions/adr-087-sync-import-drift.md) を作成した。記録のない変更があるタスクには、`sync` が内容を変える取り込みをしない。`--resolve backlog` を付けても同じである（メンテナーの判断）。取り込むと、手の変更が `content_sha256` に入り、記録済みとして扱われるためである
 * **Create**: [ADR-086](/decisions/adr-086-content-baseline.md) を作成した。記録のない変更は、文書のキー `content_sha256` だけで判定する。値はAdaptraceが最後に書いた、または記録した時点の内容のハッシュで、記録と依頼の項目には `sha256` を書かない（メンテナーの判断）。項目の `sha256` から最も新しいものを日時で推測する判定が、8か所で食い違い、レビューで重い指摘が続いたためである
 * **Update**: [ADR-086](/decisions/adr-086-content-baseline.md) に従い、このバンドルを `adaptrace migrate` で移行し、すべての文書に `content_sha256` を追加した
 
