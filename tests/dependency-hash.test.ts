@@ -430,6 +430,12 @@ test("a deprecated dependency passes no change on: impact and stale compare with
   expect((await retitle(dir, "tasks/old.md", "Old v2")).code).toBe(0);
   expect((await needsOf(dir, "requirements/r.md"))["tasks/x.md"]).toBe(false);
   expect((await needsOf(dir, "tasks/old.md"))["tasks/x.md"]).toBe(false);
+  // impact says so, and points to health.
+  const out = await cli(dir, ["impact", "tasks/old.md"]);
+  expect(out.code).toBe(0);
+  expect(out.err).toContain(
+    "tasks/old.md is deprecated: no dependent is compared with it",
+  );
   expect(await staleKinds(dir, "tasks/x.md")).toEqual([]);
 });
 

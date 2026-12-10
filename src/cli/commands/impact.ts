@@ -4,6 +4,7 @@ import { lastUpdated } from "../../history";
 import {
   type Affected,
   byReviewOrder,
+  deprecatedNote,
   findConcept,
   type ImpactReport,
   impact,
@@ -40,8 +41,12 @@ export async function runImpact({
     target,
   );
   if (order === "review") report.affected = byReviewOrder(report.affected);
-  const warning = compareWarning(bundle.root);
-  if (warning !== null) warn(warning);
+  for (const warning of [
+    compareWarning(bundle.root),
+    deprecatedNote(bundle, target),
+  ]) {
+    if (warning !== null) warn(warning);
+  }
   console.log(
     format === "json"
       ? JSON.stringify(impactToJson(report), null, 2)

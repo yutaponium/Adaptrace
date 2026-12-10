@@ -236,6 +236,15 @@ export function hasRequestsAbout(
   });
 }
 
+// For a deprecated target: no dependent is compared with it (ADR-088), so
+// none is marked to review for it; health lists those that still depend on
+// it. Null otherwise.
+export function deprecatedNote(bundle: Bundle, target: string): string | null {
+  return isDeprecated(bundle, target)
+    ? `${target} is deprecated: no dependent is compared with it (ADR-088); run adaptrace health for the documents that still depend on it`
+    : null;
+}
+
 // Documents that may need review when `target` changes: everything that
 // reaches it through depends_on, derived_from or satisfies, nearest first.
 // Deprecated documents are not listed, but the walk continues through them.

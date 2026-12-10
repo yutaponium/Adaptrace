@@ -19,7 +19,7 @@ import { coverage, isWorkType } from "../../coverage";
 import { buildGraph } from "../../graph";
 import { health } from "../../health";
 import { lastUpdated } from "../../history";
-import { findConcept, impact, stale } from "../../impact";
+import { deprecatedNote, findConcept, impact, stale } from "../../impact";
 import {
   healthToJson,
   impactToJson,
@@ -58,6 +58,7 @@ export function registerImpact(server: McpServer, { open }: ToolContext): void {
           impactToJson(
             impact(bundle, buildGraph(bundle), lastUpdated(bundle), target),
           ),
+          deprecatedNote(bundle, target),
         ),
       );
     },
@@ -305,10 +306,16 @@ export function registerSyncPlan(
 
 // The result with a warning when the bundle is not migrated to this data
 // format (ADR-088): its documents are listed against every dependency.
+// `also`, another warning, is joined to it.
 function withWarning<T extends object>(
   bundle: { root: string },
   result: T,
+  also: string | null = null,
 ): T | (T & { warning: string }) {
-  const warning = compareWarning(bundle.root);
-  return warning === null ? result : { ...result, warning };
+  const warnings = [compareWarning(bundle.root), also].filter(
+    (w): w is string => w !== null,
+  );
+  return warnings.length === 0
+    ? result
+    : { ...result, warning: warnings.join("\n") };
 }
