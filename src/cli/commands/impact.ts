@@ -1,8 +1,10 @@
+import { compareWarning } from "../../conformance";
 import { buildGraph } from "../../graph";
 import { lastUpdated } from "../../history";
 import {
   type Affected,
   byReviewOrder,
+  deprecatedNote,
   findConcept,
   type ImpactReport,
   impact,
@@ -16,6 +18,7 @@ import {
   pickFormat,
   pickOrder,
   UsageError,
+  warn,
 } from "../shared";
 
 export async function runImpact({
@@ -38,6 +41,12 @@ export async function runImpact({
     target,
   );
   if (order === "review") report.affected = byReviewOrder(report.affected);
+  for (const warning of [
+    compareWarning(bundle.root),
+    deprecatedNote(bundle, target),
+  ]) {
+    if (warning !== null) warn(warning);
+  }
   console.log(
     format === "json"
       ? JSON.stringify(impactToJson(report), null, 2)

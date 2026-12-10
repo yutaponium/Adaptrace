@@ -10,6 +10,10 @@ created: { by: claude-code/claude-opus-5-5, at: 2026-12-07T17:44:14Z }
 modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-07T17:44:14Z, sha256: { frontmatter: "v1:f3e968c379490b53013e298209558ea5753d2169c18382688fe0df5d388b4ce4", body: "v1:5f63978c32ba5c50f8fdbadc1ee1281c75a1074a20286b5696307b45f972695b" } }
 content_sha256: { frontmatter: "v1:f3e968c379490b53013e298209558ea5753d2169c18382688fe0df5d388b4ce4", body: "v1:5f63978c32ba5c50f8fdbadc1ee1281c75a1074a20286b5696307b45f972695b" }
+dependency_sha256:
+  /decisions/adr-026-adopt-skill.md: v1:ee0fa89b2991870b8eace3d51eb9eb13ec97394d9cea4831d1eeaf2f4837fd95
+  /decisions/adr-072-link-and-settle.md: v1:683c70d426d87bc0d046defa1f820b316f1195d540e7c208e061f3fe1683fb95
+  /decisions/adr-076-mcp-write-tools.md: v1:6e536c36a77322a1be428183b76cde83a9062503c1a3ec2ce4a5b1061e4bbfac
 ---
 
 # 見直しの記録を、`adaptrace review` と `propose_review` にまとめる

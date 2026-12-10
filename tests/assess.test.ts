@@ -9,7 +9,7 @@ import { buildGraph } from "../src/graph";
 import { lastUpdated } from "../src/history";
 import { assess, buildPrompt, parseJudgment, runCommand } from "../src/llm";
 import { assessToJson } from "../src/output";
-import { hashRecords } from "./hashed";
+import { hashRecords, migrated } from "./hashed";
 
 let dir: string;
 let root: string;
@@ -61,8 +61,11 @@ afterEach(async () => {
   await rm(dir, { recursive: true, force: true });
 });
 
-async function context(options: { all?: boolean } = {}) {
-  const bundle = await loadBundle(root);
+// `migrate`: the bundle as migrated (ADR-088), with dependency_sha256
+// from the dates, so a dependent updated after the target is not older.
+async function context(options: { all?: boolean } = {}, migrate = false) {
+  const loaded = await loadBundle(root);
+  const bundle = migrate ? migrated(loaded) : loaded;
   const ctx = await assessContext(
     bundle,
     buildGraph(bundle),
@@ -201,7 +204,7 @@ test("a target unchanged since the dependent was updated needs no LLM call", asy
   );
   git(["add", "-A"]);
   git(["commit", "-qm", "review login"], "2026-10-30T10:00:00+09:00");
-  const { bundle, ctx } = await context({ all: true });
+  const { bundle, ctx } = await context({ all: true }, true);
   expect(ctx.items.map((i) => [i.path, i.needsReview])).toEqual([
     ["acceptance/mfa.md", true],
     ["tasks/login.md", false],

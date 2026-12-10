@@ -10,6 +10,10 @@ depends_on:
   - /decisions/adr-032-supersede-skill.md
   - /decisions/adr-033-health.md
 content_sha256: { frontmatter: "v1:b7dab777c7c31314cd2e85168e13a0430488016882871a01192fe26d5e38ddc1", body: "v1:60131d46839d5422c17d92e22f980e9c1976f1e9e98298d9c9494e1a997ee3fb" }
+dependency_sha256:
+  /decisions/adr-026-adopt-skill.md: v1:ee0fa89b2991870b8eace3d51eb9eb13ec97394d9cea4831d1eeaf2f4837fd95
+  /decisions/adr-032-supersede-skill.md: v1:4a4bdfd7ef39d968ef1d0c481db431f9db4914a86f2c1f0f9cd7cb27f39cc74b
+  /decisions/adr-033-health.md: v1:ea8b3abf1dfa7f0c80d2d2631ecdf65d40980c13ebd5d1ba55022fc7395eab72
 ---
 
 # 判断の置き換えは、CLIの `supersede` が依存関係を機械的に付け替え、要らなくなった作業は見直しで中止する

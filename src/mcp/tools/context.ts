@@ -15,7 +15,7 @@ import { estimate, estimateContext } from "../../estimate";
 import { extractContext } from "../../extract";
 import { buildGraph } from "../../graph";
 import { lastUpdated } from "../../history";
-import { findConcept } from "../../impact";
+import { deprecatedNote, findConcept } from "../../impact";
 import { customerView, MEETING_INSTRUCTIONS, meetingPlan } from "../../meeting";
 import { assessToJson } from "../../output";
 
@@ -67,8 +67,10 @@ export function registerAssessContext(
         { all },
       );
       const out = assessToJson(ctx, null);
+      const warning = deprecatedNote(bundle, target);
       return json({
         ...out,
+        ...(warning === null ? {} : { warning }),
         content: ctx.content,
         items: out.items.map((item, i) => ({
           ...item,

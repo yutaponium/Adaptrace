@@ -1,7 +1,7 @@
 // The concept and command table in docs/spec/schema.md ("Concepts and
 // commands", ADR-063): one test per table, one expectation per row, on
 // tests/fixtures/concepts. Change a row and its expectation together.
-import { afterEach, expect, mock, spyOn, test } from "bun:test";
+import { afterAll, afterEach, expect, mock, spyOn, test } from "bun:test";
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -31,7 +31,29 @@ async function cli(args: string[]) {
   return { code, out, err };
 }
 
+// The fixture as migrated (ADR-088): content_sha256 and dependency_sha256
+// from the dates, in a copy made once. stale compares those.
+let migratedCopy: Promise<string> | undefined;
+function migratedF(): Promise<string> {
+  migratedCopy ??= (async () => {
+    const dir = await mkdtemp(join(tmpdir(), "adaptrace-concepts-"));
+    await cp(F, dir, { recursive: true });
+    await hashRecords(dir);
+    return dir;
+  })();
+  return migratedCopy;
+}
+
+afterAll(async () => {
+  if (migratedCopy !== undefined) {
+    await rm(await migratedCopy, { recursive: true, force: true });
+  }
+});
+
 async function json(args: string[]) {
+  if (args[0] === "stale" && args[1] === F) {
+    args = ["stale", await migratedF(), ...args.slice(2)];
+  }
   // These read ./backlog by default: a path with none keeps the
   // expectations from depending on where the tests run.
   if (
@@ -251,7 +273,7 @@ test("finished: state", async () => {
     await writeFile(join(broken, "config.yml"), "statuses: [To Do\n");
     const run = await cli([
       "stale",
-      F,
+      await migratedF(),
       "--backlog",
       broken,
       "--format",
@@ -485,12 +507,9 @@ test("content changes and other changes", async () => {
       "milestones/m-done.md",
       "milestones/m-open.md",
     ]);
-    // A title is content: generated moves with it, as a review against the
-    // dependencies changed since, which ack names.
-    const title = await update({
-      set: { title: "Closed again" },
-      ack: ["decisions/d-new.md", "requirements/req-a.md"],
-    });
+    // A title is content: generated moves with it. It is an edit, no review
+    // of the dependencies changed since, so no ack is asked (ADR-088).
+    const title = await update({ set: { title: "Closed again" } });
     expect(title).not.toMatch(/\ngenerated: \{ by: human:t,/);
     expect(title).toMatch(/\ngenerated: \{ by: human:ito,/);
     expect(title).toMatch(/\nmodified: \{ by: human:ito,/);

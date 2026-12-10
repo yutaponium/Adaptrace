@@ -1,3 +1,4 @@
+import { compareWarning } from "../../conformance";
 import { buildGraph } from "../../graph";
 import { lastUpdated } from "../../history";
 import { findConcept } from "../../impact";
@@ -10,6 +11,7 @@ import {
   openBundle,
   pickFormat,
   UsageError,
+  warn,
 } from "../shared";
 
 export async function runProgress({
@@ -32,6 +34,8 @@ export async function runProgress({
     lastUpdated(bundle),
     request,
   );
+  const warning = compareWarning(bundle.root);
+  if (warning !== null) warn(warning);
   console.log(
     format === "json"
       ? JSON.stringify(progressToJson(report), null, 2)

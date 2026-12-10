@@ -1,0 +1,1403 @@
+// ADR-088: dependency_sha256 holds the version of each dependency a
+// document was last reviewed against. stale, impact and progress compare
+// it, not dates; reviews write it, edits keep it.
+import { afterEach, expect, mock, spyOn, test } from "bun:test";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { loadBundle } from "../src/bundle";
+import { run } from "../src/cli";
+import { parseDocument } from "../src/frontmatter";
+import { buildGraph } from "../src/graph";
+import { documentHash } from "../src/hash";
+import { lastUpdated } from "../src/history";
+import { impact, stale } from "../src/impact";
+import { planMigrate } from "../src/migration";
+import { SEEN_KEY, versionOf } from "../src/seen";
+import { validate } from "../src/validate";
+import { baselined } from "./hashed";
+
+const dirs: string[] = [];
+afterEach(async () => {
+  mock.restore();
+  for (const d of dirs.splice(0)) await rm(d, { recursive: true, force: true });
+});
+
+function capture() {
+  const log = spyOn(console, "log").mockImplementation(() => {});
+  const error = spyOn(console, "error").mockImplementation(() => {});
+  return {
+    out: () => log.mock.calls.map((c) => String(c[0])).join("\n"),
+    err: () => error.mock.calls.map((c) => String(c[0])).join("\n"),
+  };
+}
+
+const gen = (at: string) => `generated: { by: human:sato, at: ${at} }\n`;
+const doc = (type: string, title: string, extra: string) =>
+  `---\ntype: ${type}\ntitle: ${title}\n${extra}---\n\n# ${title}\n`;
+
+// A migrated bundle of format 2: a requirement and a task on it, both
+// recorded with their hashes; the task written against the requirement.
+async function bundle(format = 2): Promise<string> {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-dephash-"));
+  dirs.push(dir);
+  await mkdir(join(dir, "requirements"));
+  await mkdir(join(dir, "tasks"));
+  await writeFile(join(dir, "adaptrace.yml"), `format: ${format}\n`);
+  const req = baselined(
+    doc("Requirement", "Login", gen("2026-11-01T10:00:00+09:00")),
+    "requirements/r.md",
+  );
+  await writeFile(join(dir, "requirements/r.md"), req);
+  const parsed = parseDocument(req);
+  if (!parsed.ok) throw new Error("r.md");
+  const version = versionOf(parsed.frontmatter);
+  await writeFile(
+    join(dir, "tasks/t.md"),
+    baselined(
+      doc(
+        "Task",
+        "Build login",
+        `depends_on: /requirements/r.md\n${gen("2026-11-02T10:00:00+09:00")}${SEEN_KEY}:\n  /requirements/r.md: "${version}"\n`,
+      ),
+      "tasks/t.md",
+    ),
+  );
+  return dir;
+}
+
+async function staleKinds(dir: string, path: string): Promise<string[]> {
+  const b = await loadBundle(dir);
+  return (
+    stale(b, buildGraph(b), lastUpdated(b))
+      .stale.find((d) => d.path === path)
+      ?.reasons.map((r) => r.kind) ?? []
+  );
+}
+
+const cli = async (dir: string, args: string[]) => {
+  const io = capture();
+  const code = await run([...args, "--bundle", dir]);
+  const result = { code, out: io.out(), err: io.err() };
+  mock.restore();
+  return result;
+};
+
+const seen = async (dir: string, path: string) => {
+  const parsed = parseDocument(await readFile(join(dir, path), "utf8"));
+  if (!parsed.ok || parsed.frontmatter === null) throw new Error(path);
+  return parsed.frontmatter[SEEN_KEY] as Record<string, string> | undefined;
+};
+
+test("a change of a dependency makes the document stale whatever the dates, until a review records it", async () => {
+  const dir = await bundle();
+  expect(await staleKinds(dir, "tasks/t.md")).toEqual([]);
+  // The requirement changes, recorded with a date older than the task's
+  // (a merge of an older branch, or a clock behind): still a change.
+  expect(
+    (
+      await cli(dir, [
+        "set",
+        "requirements/r.md",
+        "--set",
+        "title=Login with MFA",
+        "--by",
+        "human:sato",
+        "--at",
+        "2026-11-01T12:00:00+09:00",
+        "--write",
+      ])
+    ).code,
+  ).toBe(0);
+  expect(await staleKinds(dir, "tasks/t.md")).toEqual([
+    "older-than-dependency",
+  ]);
+  const b = await loadBundle(dir);
+  expect(
+    impact(b, buildGraph(b), lastUpdated(b), "requirements/r.md").affected.map(
+      (a) => [a.path, a.needsReview],
+    ),
+  ).toEqual([["tasks/t.md", true]]);
+  // An edit of the task is no review of that change: it stays stale.
+  expect(
+    (
+      await cli(dir, [
+        "set",
+        "tasks/t.md",
+        "--set",
+        "title=Build the login",
+        "--by",
+        "human:sato",
+        "--write",
+      ])
+    ).code,
+  ).toBe(0);
+  expect(await staleKinds(dir, "tasks/t.md")).toEqual([
+    "older-than-dependency",
+  ]);
+  // A review names the change it looked at, and records its version.
+  const refused = await cli(dir, [
+    "review",
+    "tasks/t.md",
+    "--by",
+    "human:sato",
+  ]);
+  expect(refused.code).toBe(2);
+  expect(refused.err).toContain("--ack");
+  const reviewed = await cli(dir, [
+    "review",
+    "tasks/t.md",
+    "--ack",
+    "requirements/r.md",
+    "--by",
+    "human:sato",
+    "--write",
+  ]);
+  expect(reviewed.err).toBe("");
+  expect(reviewed.code).toBe(0);
+  expect(await staleKinds(dir, "tasks/t.md")).toEqual([]);
+  const r = parseDocument(
+    await readFile(join(dir, "requirements/r.md"), "utf8"),
+  );
+  if (!r.ok) throw new Error("r.md");
+  expect(await seen(dir, "tasks/t.md")).toEqual({
+    "/requirements/r.md": versionOf(r.frontmatter) ?? "",
+  });
+});
+
+test("a dependency removed loses its entry; one added is not reviewed by the link", async () => {
+  const dir = await bundle();
+  await writeFile(
+    join(dir, "requirements/s.md"),
+    baselined(
+      doc("Requirement", "Signup", gen("2026-11-01T10:00:00+09:00")),
+      "requirements/s.md",
+    ),
+  );
+  expect(
+    (
+      await cli(dir, [
+        "link",
+        "tasks/t.md",
+        "--add",
+        "depends_on=/requirements/s.md",
+        "--by",
+        "human:sato",
+        "--write",
+      ])
+    ).code,
+  ).toBe(0);
+  expect(Object.keys((await seen(dir, "tasks/t.md")) ?? {})).toEqual([
+    "/requirements/r.md",
+  ]);
+  expect(await staleKinds(dir, "tasks/t.md")).toContain(
+    "older-than-dependency",
+  );
+  expect(
+    (
+      await cli(dir, [
+        "link",
+        "tasks/t.md",
+        "--remove",
+        "depends_on=/requirements/r.md",
+        "--by",
+        "human:sato",
+        "--write",
+      ])
+    ).code,
+  ).toBe(0);
+  // r.md's entry goes. Removing alone records a review (verified); the
+  // request about s.md stays, and stale lists the task for it until it is
+  // settled.
+  expect(Object.keys((await seen(dir, "tasks/t.md")) ?? {})).toEqual([
+    "/requirements/s.md",
+  ]);
+  expect(await staleKinds(dir, "tasks/t.md")).toEqual(["review-requested"]);
+});
+
+test("a new document is written against its dependencies as they are", async () => {
+  const dir = await bundle();
+  expect(
+    (
+      await cli(dir, [
+        "new",
+        "tasks/u.md",
+        "--type",
+        "Task",
+        "--title",
+        "Test login",
+        "--set",
+        "depends_on=/requirements/r.md",
+        "--by",
+        "human:sato",
+        "--write",
+      ])
+    ).code,
+  ).toBe(0);
+  expect(Object.keys((await seen(dir, "tasks/u.md")) ?? {})).toEqual([
+    "/requirements/r.md",
+  ]);
+  expect(await staleKinds(dir, "tasks/u.md")).toEqual([]);
+});
+
+test("migrate raises format 1 to 2 and takes dependency_sha256 from the dates, once", async () => {
+  const dir = await bundle(1);
+  // Written before ADR-088: no entries. The task is newer than r.md; a
+  // second task is older than it.
+  const t = await readFile(join(dir, "tasks/t.md"), "utf8");
+  await writeFile(
+    join(dir, "tasks/t.md"),
+    t.replace(/^dependency_sha256:\n( {2}.*\n)+/m, ""),
+  );
+  await writeFile(
+    join(dir, "tasks/old.md"),
+    baselined(
+      doc(
+        "Task",
+        "Old",
+        `depends_on: /requirements/r.md\n${gen("2026-10-01T10:00:00+09:00")}`,
+      ),
+      "tasks/old.md",
+    ),
+  );
+  // Read commands tell that the bundle is not migrated.
+  const before = await cli(dir, ["stale"]);
+  expect(before.err).toContain("not migrated to data format 2");
+  // It tells that a dependency without content_sha256 is not compared.
+  expect(before.err).toContain("a dependency without it is not compared");
+  const plan = await cli(dir, ["migrate", "--write"]);
+  expect(plan.err).toBe("");
+  expect(plan.code).toBe(0);
+  expect(plan.out).toContain("tasks/t.md  dependency versions");
+  expect(await readFile(join(dir, "adaptrace.yml"), "utf8")).toBe(
+    "format: 2\n",
+  );
+  expect(Object.keys((await seen(dir, "tasks/t.md")) ?? {})).toEqual([
+    "/requirements/r.md",
+  ]);
+  expect(await seen(dir, "tasks/old.md")).toBeUndefined();
+  // What the dates showed stays.
+  expect(await staleKinds(dir, "tasks/t.md")).toEqual([]);
+  expect(await staleKinds(dir, "tasks/old.md")).toEqual([
+    "older-than-dependency",
+  ]);
+  const after = await cli(dir, ["stale"]);
+  expect(after.err).not.toContain("not migrated");
+});
+
+test("validate warns about a dependency_sha256 it cannot read", async () => {
+  const dir = await bundle();
+  const t = await readFile(join(dir, "tasks/t.md"), "utf8");
+  for (const bad of [
+    `${SEEN_KEY}: v1:abc\n`,
+    `${SEEN_KEY}:\n  requirements/r.md: "v1:${"0".repeat(64)}"\n`,
+    `${SEEN_KEY}:\n  /requirements/r.md: v2:abc\n`,
+  ]) {
+    await writeFile(
+      join(dir, "tasks/t.md"),
+      t.replace(/^dependency_sha256:\n( {2}.*\n)+/m, bad),
+    );
+    expect(
+      validate(await loadBundle(dir)).map((i) => [i.code, i.file]),
+    ).toContainEqual(["invalid-dependency-hash", "tasks/t.md"]);
+  }
+});
+
+test("migrate <document> --by compares the documents it hashes from then on, with entries from the dates", async () => {
+  const dir = await bundle();
+  // Written by hand, as adaptrace-adopt does: records, no hashes.
+  await writeFile(
+    join(dir, "requirements/q.md"),
+    doc("Requirement", "Export", gen("2026-11-03T10:00:00+09:00")),
+  );
+  await writeFile(
+    join(dir, "tasks/q.md"),
+    doc(
+      "Task",
+      "Build export",
+      `satisfies: /requirements/q.md\n${gen("2026-11-04T10:00:00+09:00")}`,
+    ),
+  );
+  const r = await cli(dir, [
+    "migrate",
+    "requirements/q.md",
+    "tasks/q.md",
+    "--by",
+    "human:sato",
+    "--write",
+  ]);
+  expect(r.err).toBe("");
+  expect(r.code).toBe(0);
+  expect(Object.keys((await seen(dir, "tasks/q.md")) ?? {})).toEqual([
+    "/requirements/q.md",
+  ]);
+  expect(await staleKinds(dir, "tasks/q.md")).toEqual([]);
+  // A document outside the ones named keeps what it had.
+  expect(await staleKinds(dir, "tasks/t.md")).toEqual([]);
+});
+
+test("migrate <document> --reviewed gives the dependents an entry for the document it hashes", async () => {
+  const dir = await bundle();
+  await writeFile(
+    join(dir, "requirements/q.md"),
+    doc("Requirement", "Export", gen("2026-11-03T10:00:00+09:00")),
+  );
+  await put(
+    dir,
+    "tasks/q.md",
+    doc(
+      "Task",
+      "Build export",
+      `satisfies: /requirements/q.md\n${gen("2026-11-04T10:00:00+09:00")}`,
+    ),
+  );
+  expect(await staleKinds(dir, "tasks/q.md")).toEqual([]);
+  const r = await cli(dir, [
+    "migrate",
+    "requirements/q.md",
+    "--reviewed",
+    "--by",
+    "human:sato",
+    "--write",
+  ]);
+  expect(r.code).toBe(0);
+  expect(Object.keys((await seen(dir, "tasks/q.md")) ?? {})).toEqual([
+    "/requirements/q.md",
+  ]);
+  expect(await staleKinds(dir, "tasks/q.md")).toEqual([]);
+});
+
+test("migrate <document> --reviewed also gives dependents an entry for a document whose content_sha256 it could not read", async () => {
+  const dir = await bundle();
+  await writeFile(
+    join(dir, "requirements/q.md"),
+    doc(
+      "Requirement",
+      "Export",
+      `${gen("2026-11-03T10:00:00+09:00")}content_sha256: { frontmatter: bad, body: bad }\n`,
+    ),
+  );
+  await put(
+    dir,
+    "tasks/q.md",
+    doc(
+      "Task",
+      "Build export",
+      `satisfies: /requirements/q.md\n${gen("2026-11-04T10:00:00+09:00")}`,
+    ),
+  );
+  const r = await cli(dir, [
+    "migrate",
+    "requirements/q.md",
+    "--reviewed",
+    "--by",
+    "human:sato",
+    "--write",
+  ]);
+  expect(r.err).toBe("");
+  expect(r.code).toBe(0);
+  expect(Object.keys((await seen(dir, "tasks/q.md")) ?? {})).toEqual([
+    "/requirements/q.md",
+  ]);
+  expect(await staleKinds(dir, "tasks/q.md")).toEqual([]);
+});
+
+// Writes a document with its hash, as Adaptrace leaves it.
+async function put(dir: string, path: string, text: string) {
+  await mkdir(join(dir, path, ".."), { recursive: true });
+  await writeFile(join(dir, path), baselined(text, path));
+}
+
+const needsOf = async (dir: string, target: string) => {
+  const b = await loadBundle(dir);
+  return Object.fromEntries(
+    impact(b, buildGraph(b), lastUpdated(b), target).affected.map((a) => [
+      a.path,
+      a.needsReview,
+    ]),
+  );
+};
+
+const review = (dir: string, path: string, ...ack: string[]) =>
+  cli(dir, [
+    "review",
+    path,
+    ...ack.flatMap((a) => ["--ack", a]),
+    "--by",
+    "human:sato",
+    "--write",
+  ]);
+
+const retitle = (dir: string, path: string, title: string) =>
+  cli(dir, [
+    "set",
+    path,
+    "--set",
+    `title=${title}`,
+    "--by",
+    "human:sato",
+    "--write",
+  ]);
+
+test("impact: a dependency toward the target that waits for a review counts, whichever is reached first", async () => {
+  const dir = await bundle();
+  // x depends on r and on t; t depends on r.
+  await put(
+    dir,
+    "tasks/x.md",
+    doc(
+      "Task",
+      "Check login",
+      `depends_on:\n  - /requirements/r.md\n  - /tasks/t.md\n${gen("2026-11-03T10:00:00+09:00")}`,
+    ),
+  );
+  expect(
+    (await review(dir, "tasks/x.md", "requirements/r.md", "tasks/t.md")).code,
+  ).toBe(0);
+  expect(await needsOf(dir, "requirements/r.md")).toEqual({
+    "tasks/t.md": false,
+    "tasks/x.md": false,
+  });
+  // r changes; x reviews it, but t, which x also depends on, does not.
+  expect((await retitle(dir, "requirements/r.md", "Login v2")).code).toBe(0);
+  expect((await review(dir, "tasks/x.md", "requirements/r.md")).code).toBe(0);
+  expect(await needsOf(dir, "requirements/r.md")).toEqual({
+    "tasks/t.md": true,
+    "tasks/x.md": true,
+  });
+});
+
+test("a deprecated dependency passes no change on: impact and stale compare with neither it nor what is behind it", async () => {
+  const dir = await bundle();
+  await put(
+    dir,
+    "tasks/old.md",
+    doc(
+      "Task",
+      "Old",
+      `status: deprecated\ndepends_on: /requirements/r.md\n${gen("2026-11-02T10:00:00+09:00")}`,
+    ),
+  );
+  await put(
+    dir,
+    "tasks/x.md",
+    doc(
+      "Task",
+      "After old",
+      `depends_on: /tasks/old.md\n${gen("2026-11-03T10:00:00+09:00")}`,
+    ),
+  );
+  expect((await review(dir, "tasks/x.md")).code).toBe(0);
+  expect(Object.keys((await seen(dir, "tasks/x.md")) ?? {})).toEqual([
+    "/tasks/old.md",
+  ]);
+  expect((await retitle(dir, "requirements/r.md", "Login v2")).code).toBe(0);
+  // Listed, as reached, but its own dependency did not change; stale
+  // agrees.
+  expect((await needsOf(dir, "requirements/r.md"))["tasks/x.md"]).toBe(false);
+  expect(await staleKinds(dir, "tasks/x.md")).toEqual([]);
+  // Nor when the deprecated document itself changes, even as the target.
+  expect((await retitle(dir, "tasks/old.md", "Old v2")).code).toBe(0);
+  expect((await needsOf(dir, "requirements/r.md"))["tasks/x.md"]).toBe(false);
+  expect((await needsOf(dir, "tasks/old.md"))["tasks/x.md"]).toBe(false);
+  // impact says so, and points to health.
+  const out = await cli(dir, ["impact", "tasks/old.md"]);
+  expect(out.code).toBe(0);
+  expect(out.err).toContain(
+    "tasks/old.md is deprecated: no dependent is compared with it",
+  );
+  expect(await staleKinds(dir, "tasks/x.md")).toEqual([]);
+});
+
+test("a draft's link is an edit: it records the dependency it adds, and no review of a changed one", async () => {
+  const dir = await bundle();
+  const t = await readFile(join(dir, "tasks/t.md"), "utf8");
+  await writeFile(
+    join(dir, "tasks/t.md"),
+    baselined(
+      t.replace("type: Task\n", "type: Task\nstatus: draft\n"),
+      "tasks/t.md",
+    ),
+  );
+  await put(
+    dir,
+    "requirements/s.md",
+    doc("Requirement", "Signup", gen("2026-11-01T10:00:00+09:00")),
+  );
+  expect((await retitle(dir, "requirements/r.md", "Login v2")).code).toBe(0);
+  const before = await seen(dir, "tasks/t.md");
+  expect(
+    (
+      await cli(dir, [
+        "link",
+        "tasks/t.md",
+        "--add",
+        "depends_on=/requirements/s.md",
+        "--by",
+        "human:sato",
+        "--write",
+      ])
+    ).code,
+  ).toBe(0);
+  const after = (await seen(dir, "tasks/t.md")) ?? {};
+  expect(after["/requirements/r.md"]).toBe(
+    before?.["/requirements/r.md"] ?? "",
+  );
+  expect(Object.keys(after)).toEqual([
+    "/requirements/r.md",
+    "/requirements/s.md",
+  ]);
+  const b = await loadBundle(dir);
+  expect(
+    stale(b, buildGraph(b), lastUpdated(b))
+      .stale.find((d) => d.path === "tasks/t.md")
+      ?.reasons.map((r) => [r.kind, r.dependency]),
+  ).toEqual([["older-than-dependency", "requirements/r.md"]]);
+});
+
+test("a dependency added again under another key is not taken as reviewed", async () => {
+  const dir = await bundle();
+  const t = await readFile(join(dir, "tasks/t.md"), "utf8");
+  await writeFile(
+    join(dir, "tasks/t.md"),
+    baselined(
+      t.replace("type: Task\n", "type: Task\nstatus: draft\n"),
+      "tasks/t.md",
+    ),
+  );
+  expect((await retitle(dir, "requirements/r.md", "Login v2")).code).toBe(0);
+  const before = await seen(dir, "tasks/t.md");
+  for (const key of ["derived_from", "blocks"]) {
+    expect(
+      (
+        await cli(dir, [
+          "link",
+          "tasks/t.md",
+          "--add",
+          `${key}=/requirements/r.md`,
+          "--by",
+          "human:sato",
+        ])
+      ).code,
+    ).toBe(0);
+  }
+  expect(
+    (
+      await cli(dir, [
+        "link",
+        "tasks/t.md",
+        "--add",
+        "derived_from=/requirements/r.md",
+        "--by",
+        "human:sato",
+        "--write",
+      ])
+    ).code,
+  ).toBe(0);
+  expect(await seen(dir, "tasks/t.md")).toEqual(before);
+  expect(await staleKinds(dir, "tasks/t.md")).toEqual([
+    "older-than-dependency",
+  ]);
+});
+
+test("link --reviewed asks about a dependency added again under another key", async () => {
+  const dir = await bundle();
+  expect((await retitle(dir, "requirements/r.md", "Login v2")).code).toBe(0);
+  const r = await cli(dir, [
+    "link",
+    "tasks/t.md",
+    "--add",
+    "blocks=/requirements/r.md",
+    "--reviewed",
+    "--by",
+    "human:sato",
+  ]);
+  expect(r.code).toBe(2);
+  expect(r.err).toContain("requirements/r.md");
+});
+
+test("set refuses dependency_sha256, a record", async () => {
+  const dir = await bundle();
+  for (const args of [
+    ["--set", `${SEEN_KEY}=x`],
+    ["--unset", SEEN_KEY],
+  ]) {
+    const r = await cli(dir, [
+      "set",
+      "tasks/t.md",
+      ...args,
+      "--by",
+      "human:sato",
+    ]);
+    expect(r.code).toBe(2);
+    expect(r.err).toContain(`'${SEEN_KEY}' is a record`);
+  }
+});
+
+test("stamp of several documents takes a dependency recorded in the same write at its new version", async () => {
+  const dir = await bundle();
+  // u has no record yet; it depends on r, whose body is changed by hand.
+  await writeFile(
+    join(dir, "tasks/u.md"),
+    doc("Task", "Test login", "depends_on: /requirements/r.md\n"),
+  );
+  const r = await readFile(join(dir, "requirements/r.md"), "utf8");
+  await writeFile(join(dir, "requirements/r.md"), `${r}\nMore.\n`);
+  for (const order of [
+    ["tasks/u.md", "requirements/r.md"],
+    ["requirements/r.md", "tasks/u.md"],
+  ]) {
+    const plan = await cli(dir, [
+      "stamp",
+      ...order,
+      "--by",
+      "human:sato",
+      "--format",
+      "json",
+    ]);
+    expect(plan.code).toBe(0);
+  }
+  expect(
+    (
+      await cli(dir, [
+        "stamp",
+        "tasks/u.md",
+        "requirements/r.md",
+        "--by",
+        "human:sato",
+        "--write",
+      ])
+    ).code,
+  ).toBe(0);
+  expect(await staleKinds(dir, "tasks/u.md")).toEqual([]);
+});
+
+test("stamp --verified of several documents: a dependency recorded without a change of meaning asks nothing of its dependents", async () => {
+  const dir = await bundle();
+  // r's body is edited by hand: its recorded version is unchanged, so t is
+  // not stale yet.
+  const r = await readFile(join(dir, "requirements/r.md"), "utf8");
+  await writeFile(join(dir, "requirements/r.md"), `${r}\nMore.\n`);
+  expect(
+    (
+      await cli(dir, [
+        "stamp",
+        "tasks/t.md",
+        "requirements/r.md",
+        "--verified",
+        "--by",
+        "human:sato",
+        "--write",
+      ])
+    ).code,
+  ).toBe(0);
+  expect(await staleKinds(dir, "tasks/t.md")).toEqual([]);
+});
+
+test("a review without a change of meaning keeps the version dependents compare with; an edit or --meaning-changed gives them the new one", async () => {
+  const dir = await bundle();
+  const typo = async () => {
+    const r = await readFile(join(dir, "requirements/r.md"), "utf8");
+    await writeFile(join(dir, "requirements/r.md"), `${r}\nTypo fixed.\n`);
+  };
+  // A wording fix, reviewed: t stays as it was.
+  await typo();
+  expect((await review(dir, "requirements/r.md")).code).toBe(0);
+  expect(await staleKinds(dir, "tasks/t.md")).toEqual([]);
+  // Another, still: the version is the one before both.
+  await typo();
+  expect((await review(dir, "requirements/r.md")).code).toBe(0);
+  expect(await staleKinds(dir, "tasks/t.md")).toEqual([]);
+  // A change of meaning: t is to review.
+  await typo();
+  expect(
+    (
+      await cli(dir, [
+        "review",
+        "requirements/r.md",
+        "--meaning-changed",
+        "--by",
+        "human:sato",
+        "--write",
+      ])
+    ).code,
+  ).toBe(0);
+  expect(await staleKinds(dir, "tasks/t.md")).toEqual([
+    "older-than-dependency",
+  ]);
+});
+
+test("an edit after a review without a change of meaning gives dependents the new version", async () => {
+  const dir = await bundle();
+  const r = await readFile(join(dir, "requirements/r.md"), "utf8");
+  await writeFile(join(dir, "requirements/r.md"), `${r}\nTypo fixed.\n`);
+  expect((await review(dir, "requirements/r.md")).code).toBe(0);
+  // set of a key out of the content: nothing changes for t.
+  expect(
+    (
+      await cli(dir, [
+        "set",
+        "requirements/r.md",
+        "--set",
+        "owner=sato",
+        "--by",
+        "human:sato",
+        "--write",
+      ])
+    ).code,
+  ).toBe(0);
+  expect(await staleKinds(dir, "tasks/t.md")).toEqual([]);
+  expect((await retitle(dir, "requirements/r.md", "Login v2")).code).toBe(0);
+  expect(await staleKinds(dir, "tasks/t.md")).toEqual([
+    "older-than-dependency",
+  ]);
+});
+
+test("stamp of a change of meaning after stamp --verified gives dependents the new version", async () => {
+  const dir = await bundle();
+  const r = await readFile(join(dir, "requirements/r.md"), "utf8");
+  await writeFile(join(dir, "requirements/r.md"), `${r}\nMore.\n`);
+  const stamp = (...extra: string[]) =>
+    cli(dir, [
+      "stamp",
+      "requirements/r.md",
+      ...extra,
+      "--by",
+      "human:sato",
+      "--write",
+    ]);
+  expect((await stamp("--verified")).code).toBe(0);
+  expect(await staleKinds(dir, "tasks/t.md")).toEqual([]);
+  const second = await stamp();
+  expect(second.err).toBe("");
+  expect(second.code).toBe(0);
+  expect(await staleKinds(dir, "tasks/t.md")).toEqual([
+    "older-than-dependency",
+  ]);
+});
+
+test("impact in a cycle does not depend on the order of the dependencies", async () => {
+  const results: Record<string, boolean>[] = [];
+  for (const order of [
+    ["/tasks/a.md", "/requirements/r.md"],
+    ["/requirements/r.md", "/tasks/a.md"],
+  ]) {
+    const dir = await bundle();
+    await put(
+      dir,
+      "tasks/b.md",
+      doc(
+        "Task",
+        "B",
+        `depends_on: /requirements/r.md\n${gen("2026-11-03T10:00:00+09:00")}`,
+      ),
+    );
+    await put(
+      dir,
+      "tasks/a.md",
+      doc(
+        "Task",
+        "A",
+        `depends_on: /tasks/b.md\n${gen("2026-11-03T10:00:00+09:00")}`,
+      ),
+    );
+    expect((await review(dir, "tasks/b.md", "requirements/r.md")).code).toBe(0);
+    expect((await review(dir, "tasks/a.md", "tasks/b.md")).code).toBe(0);
+    // A merge closes the cycle: b depends on a too, reviewed against it.
+    const a = versionOf(
+      (await loadBundle(dir)).concepts.get("tasks/a.md")?.frontmatter,
+    );
+    const path = join(dir, "tasks/b.md");
+    await writeFile(
+      path,
+      (await readFile(path, "utf8"))
+        .replace(
+          "depends_on: /requirements/r.md\n",
+          `depends_on:\n${order.map((o) => `  - ${o}\n`).join("")}`,
+        )
+        .replace(`${SEEN_KEY}:\n`, `${SEEN_KEY}:\n  /tasks/a.md: ${a}\n`),
+    );
+    expect((await retitle(dir, "requirements/r.md", "Login v2")).code).toBe(0);
+    const n = await needsOf(dir, "requirements/r.md");
+    results.push({ a: n["tasks/a.md"] ?? false, b: n["tasks/b.md"] ?? false });
+  }
+  expect(results).toEqual([
+    { a: true, b: true },
+    { a: true, b: true },
+  ]);
+});
+
+test("a review request written by link or supersede keeps the version the dependents compare with", async () => {
+  const dir = await bundle();
+  // u depends on t, and is reviewed against it.
+  await put(
+    dir,
+    "tasks/u.md",
+    doc(
+      "Task",
+      "Test login",
+      `depends_on: /tasks/t.md\n${gen("2026-11-03T10:00:00+09:00")}`,
+    ),
+  );
+  expect((await review(dir, "tasks/u.md", "tasks/t.md")).code).toBe(0);
+  await put(
+    dir,
+    "requirements/s.md",
+    doc("Requirement", "Signup", gen("2026-11-01T10:00:00+09:00")),
+  );
+  expect(
+    (
+      await cli(dir, [
+        "link",
+        "tasks/t.md",
+        "--add",
+        "depends_on=/requirements/s.md",
+        "--by",
+        "human:sato",
+        "--write",
+      ])
+    ).code,
+  ).toBe(0);
+  expect(await staleKinds(dir, "tasks/u.md")).toEqual([]);
+});
+
+test("migrate --reviewed that only makes generated anew keeps the version dependents compare with", async () => {
+  const dir = await bundle();
+  const path = join(dir, "requirements/r.md");
+  await writeFile(path, `${await readFile(path, "utf8")}\nTypo fixed.\n`);
+  expect((await review(dir, "requirements/r.md")).code).toBe(0);
+  // generated loses its by by hand: migrate --reviewed makes it anew.
+  await writeFile(
+    path,
+    (await readFile(path, "utf8")).replace(
+      "generated: { by: human:sato, at:",
+      "generated: { at:",
+    ),
+  );
+  const r = await cli(dir, [
+    "migrate",
+    "requirements/r.md",
+    "--reviewed",
+    "--by",
+    "human:sato",
+    "--write",
+  ]);
+  expect(r.err).toBe("");
+  expect(r.code).toBe(0);
+  expect(await staleKinds(dir, "tasks/t.md")).toEqual([]);
+});
+
+test("migrate --reviewed of a wording fix by hand, with generated made anew, keeps the version dependents compare with", async () => {
+  const dir = await bundle();
+  const path = join(dir, "requirements/r.md");
+  await writeFile(
+    path,
+    `${(await readFile(path, "utf8")).replace(
+      "generated: { by: human:sato, at:",
+      "generated: { at:",
+    )}\nTypo fixed.\n`,
+  );
+  const r = await cli(dir, [
+    "migrate",
+    "requirements/r.md",
+    "--reviewed",
+    "--by",
+    "human:sato",
+    "--write",
+  ]);
+  expect(r.err).toBe("");
+  expect(r.code).toBe(0);
+  expect(await staleKinds(dir, "tasks/t.md")).toEqual([]);
+});
+
+test("migrate --reviewed that hashes a document first and makes its generated anew compares its dependents with the date before", async () => {
+  const dir = await bundle();
+  await writeFile(
+    join(dir, "requirements/q.md"),
+    doc(
+      "Requirement",
+      "Export",
+      "generated: { at: 2026-11-03T10:00:00+09:00 }\n",
+    ),
+  );
+  await put(
+    dir,
+    "tasks/q.md",
+    doc(
+      "Task",
+      "Build export",
+      `satisfies: /requirements/q.md\n${gen("2026-11-04T10:00:00+09:00")}`,
+    ),
+  );
+  expect(await staleKinds(dir, "tasks/q.md")).toEqual([]);
+  const r = await cli(dir, [
+    "migrate",
+    "requirements/q.md",
+    "--reviewed",
+    "--by",
+    "human:sato",
+    "--write",
+  ]);
+  expect(r.err).toBe("");
+  expect(r.code).toBe(0);
+  expect(Object.keys((await seen(dir, "tasks/q.md")) ?? {})).toEqual([
+    "/requirements/q.md",
+  ]);
+  expect(await staleKinds(dir, "tasks/q.md")).toEqual([]);
+});
+
+test("migrate --reviewed --meaning-changed that hashes a document first leaves its dependents to review", async () => {
+  const dir = await bundle();
+  await writeFile(
+    join(dir, "requirements/q.md"),
+    doc("Requirement", "Export", gen("2026-11-03T10:00:00+09:00")),
+  );
+  await put(
+    dir,
+    "tasks/q.md",
+    doc(
+      "Task",
+      "Build export",
+      `satisfies: /requirements/q.md\n${gen("2026-11-04T10:00:00+09:00")}`,
+    ),
+  );
+  const path = join(dir, "requirements/q.md");
+  await writeFile(path, `${await readFile(path, "utf8")}\nCSV too.\n`);
+  const r = await cli(dir, [
+    "migrate",
+    "requirements/q.md",
+    "--reviewed",
+    "--meaning-changed",
+    "--by",
+    "human:sato",
+    "--write",
+  ]);
+  expect(r.err).toBe("");
+  expect(r.code).toBe(0);
+  expect(await seen(dir, "tasks/q.md")).toBeUndefined();
+  expect(await staleKinds(dir, "tasks/q.md")).toEqual([
+    "older-than-dependency",
+  ]);
+});
+
+test("planMigrate takes one document for --reviewed, whoever calls it", async () => {
+  const dir = await bundle();
+  const b = await loadBundle(dir);
+  const plan = planMigrate(
+    b,
+    () => "",
+    { by: "human:sato", at: "2026-12-01T00:00:00Z" },
+    { named: ["requirements/r.md", "tasks/t.md"], reviewed: true },
+  );
+  expect(plan).toEqual({
+    error:
+      "migrate --reviewed takes the one document you reviewed, as review does",
+  });
+});
+
+test("migrate in a migrated bundle gives dependents an entry for a document it hashes from an earlier version's sha256", async () => {
+  const dir = await bundle();
+  // q.md came from a v2.x branch: the hash in its record, no content_sha256.
+  const plain = doc("Requirement", "Export", "");
+  const h = documentHash(plain, "requirements/q.md");
+  await writeFile(
+    join(dir, "requirements/q.md"),
+    doc(
+      "Requirement",
+      "Export",
+      `generated: { by: human:sato, at: 2026-11-03T10:00:00+09:00, sha256: { frontmatter: "${h?.frontmatter}", body: "${h?.body}" } }\n`,
+    ),
+  );
+  await put(
+    dir,
+    "tasks/q.md",
+    doc(
+      "Task",
+      "Build export",
+      `satisfies: /requirements/q.md\n${gen("2026-11-04T10:00:00+09:00")}`,
+    ),
+  );
+  const r = await cli(dir, ["migrate", "--write"]);
+  expect(r.code).toBe(0);
+  expect(
+    (await loadBundle(dir)).concepts.get("requirements/q.md")?.frontmatter
+      .content_sha256,
+  ).toBeDefined();
+  expect(Object.keys((await seen(dir, "tasks/q.md")) ?? {})).toEqual([
+    "/requirements/q.md",
+  ]);
+  expect(await staleKinds(dir, "tasks/q.md")).toEqual([]);
+});
+
+test("impact marks a document it cannot compare with a dependency, but does not pass it on", async () => {
+  const dir = await bundle();
+  // b has no content_sha256: a depends on it, c on a.
+  await writeFile(
+    join(dir, "tasks/b.md"),
+    doc("Task", "B", gen("2026-11-03T10:00:00+09:00")),
+  );
+  await put(
+    dir,
+    "tasks/a.md",
+    doc(
+      "Task",
+      "A",
+      `depends_on: /tasks/b.md\n${gen("2026-11-04T10:00:00+09:00")}`,
+    ),
+  );
+  await put(
+    dir,
+    "tasks/c.md",
+    doc(
+      "Task",
+      "C",
+      `depends_on: /tasks/a.md\n${gen("2026-11-05T10:00:00+09:00")}`,
+    ),
+  );
+  expect((await review(dir, "tasks/c.md", "tasks/a.md")).code).toBe(0);
+  // r, which b depends on, changes: a cannot be compared with b, and is
+  // marked; c is not, as a's mark is not passed on.
+  const bPath = join(dir, "tasks/b.md");
+  await writeFile(
+    bPath,
+    (await readFile(bPath, "utf8")).replace(
+      "type: Task\n",
+      "type: Task\ndepends_on: /requirements/r.md\n",
+    ),
+  );
+  expect((await retitle(dir, "requirements/r.md", "Login v2")).code).toBe(0);
+  // b was reviewed against r as it is now.
+  const r = versionOf(
+    (await loadBundle(dir)).concepts.get("requirements/r.md")?.frontmatter,
+  );
+  await writeFile(
+    bPath,
+    (await readFile(bPath, "utf8")).replace(
+      "type: Task\n",
+      `type: Task\n${SEEN_KEY}:\n  /requirements/r.md: ${r}\n`,
+    ),
+  );
+  const n = await needsOf(dir, "requirements/r.md");
+  expect([n["tasks/a.md"], n["tasks/c.md"]]).toEqual([true, false]);
+});
+
+test("impact of a document without content_sha256 marks every document it reaches", async () => {
+  const dir = await bundle();
+  await writeFile(
+    join(dir, "tasks/b.md"),
+    doc("Task", "B", gen("2026-11-03T10:00:00+09:00")),
+  );
+  await put(
+    dir,
+    "tasks/a.md",
+    doc(
+      "Task",
+      "A",
+      `depends_on: /tasks/b.md\n${gen("2026-11-04T10:00:00+09:00")}`,
+    ),
+  );
+  await put(
+    dir,
+    "tasks/c.md",
+    doc(
+      "Task",
+      "C",
+      `depends_on: /tasks/a.md\n${gen("2026-11-05T10:00:00+09:00")}`,
+    ),
+  );
+  expect((await review(dir, "tasks/c.md", "tasks/a.md")).code).toBe(0);
+  // b is the target: c is marked through a.
+  expect(await needsOf(dir, "tasks/b.md")).toEqual({
+    "tasks/a.md": true,
+    "tasks/c.md": true,
+  });
+});
+
+test("the migration to format 2 records no entry for a dependency without generated, which has no version and is not compared", async () => {
+  const dir = await bundle(1);
+  // x has a hash but no date; d depends on it.
+  await writeFile(
+    join(dir, "tasks/x.md"),
+    baselined(doc("Task", "X", ""), "tasks/x.md"),
+  );
+  await writeFile(
+    join(dir, "tasks/d.md"),
+    doc(
+      "Task",
+      "D",
+      `depends_on: /tasks/x.md\n${gen("2026-11-05T10:00:00+09:00")}`,
+    ),
+  );
+  const r = await cli(dir, ["migrate", "--write"]);
+  expect(r.code).toBe(0);
+  expect(Object.keys((await seen(dir, "tasks/d.md")) ?? {})).toEqual([]);
+  expect(await staleKinds(dir, "tasks/d.md")).toEqual([]);
+});
+
+test("stamp gives a document with content_sha256 and no generated its content date", async () => {
+  const dir = await bundle();
+  await put(dir, "tasks/n.md", doc("Task", "N", ""));
+  const r = await cli(dir, [
+    "stamp",
+    "tasks/n.md",
+    "--by",
+    "human:sato",
+    "--write",
+  ]);
+  expect(r.err).toBe("");
+  expect(r.code).toBe(0);
+});
+
+test("migrate --reviewed makes anew a generated without by, though the content is as recorded", async () => {
+  const dir = await bundle();
+  const path = join(dir, "requirements/r.md");
+  await writeFile(
+    path,
+    (await readFile(path, "utf8")).replace(
+      "generated: { by: human:sato, at:",
+      "generated: { at:",
+    ),
+  );
+  const r = await cli(dir, [
+    "migrate",
+    "requirements/r.md",
+    "--reviewed",
+    "--by",
+    "human:sato",
+    "--write",
+  ]);
+  expect(r.err).toBe("");
+  expect(r.code).toBe(0);
+  expect(await staleKinds(dir, "tasks/t.md")).toEqual([]);
+});
+
+test("migrate --reviewed of a generated with a date only gives the document its first version, and its dependents compare from the dates", async () => {
+  const dir = await bundle();
+  const path = join(dir, "requirements/r.md");
+  await writeFile(
+    path,
+    (await readFile(path, "utf8")).replace(
+      "at: 2026-11-01T10:00:00+09:00",
+      "at: 2026-11-01",
+    ),
+  );
+  const r = await cli(dir, [
+    "migrate",
+    "requirements/r.md",
+    "--reviewed",
+    "--by",
+    "human:ito",
+    "--write",
+  ]);
+  expect(r.err).toBe("");
+  expect(r.code).toBe(0);
+  expect(await staleKinds(dir, "tasks/t.md")).toEqual([]);
+});
+
+test("a record with the by and at generated has is refused: the version would not move", async () => {
+  const dir = await bundle();
+  const path = join(dir, "requirements/r.md");
+  await writeFile(path, `${await readFile(path, "utf8")}\nChanged.\n`);
+  const r = await cli(dir, [
+    "stamp",
+    "requirements/r.md",
+    "--by",
+    "human:sato",
+    "--at",
+    "2026-11-01T10:00:00+09:00",
+    "--write",
+  ]);
+  expect(r.code).toBe(2);
+  expect(r.err).toContain("has a generated with this by and at");
+  // A record that writes no generated is not refused.
+  const same = ["--by", "human:sato", "--at", "2026-11-01T10:00:00+09:00"];
+  const verified = await cli(dir, [
+    "stamp",
+    "tasks/t.md",
+    "--verified",
+    ...same.slice(0, 2),
+    "--at",
+    "2026-11-02T10:00:00+09:00",
+    "--write",
+  ]);
+  expect(verified.err).toBe("");
+  const own = await cli(dir, [
+    "review",
+    "requirements/r.md",
+    ...same,
+    "--write",
+  ]);
+  expect(own.err).not.toContain("has a generated with this by and at");
+});
+
+test("a dependency with only verified has the version of its earliest verified; a generated written moves it", async () => {
+  const dir = await bundle(1);
+  await writeFile(
+    join(dir, "requirements/v.md"),
+    baselined(
+      doc(
+        "Requirement",
+        "V",
+        "verified: { by: human:sato, at: 2026-11-03T10:00:00+09:00 }\n",
+      ),
+      "requirements/v.md",
+    ),
+  );
+  await writeFile(
+    join(dir, "tasks/w.md"),
+    baselined(
+      doc(
+        "Task",
+        "W",
+        `depends_on: /requirements/v.md\n${gen("2026-11-01T10:00:00+09:00")}`,
+      ),
+      "tasks/w.md",
+    ),
+  );
+  // Older than v before the migration, and after it.
+  expect(await staleKinds(dir, "tasks/w.md")).toEqual([
+    "older-than-dependency",
+  ]);
+  expect((await cli(dir, ["migrate", "--write"])).code).toBe(0);
+  expect(await staleKinds(dir, "tasks/w.md")).toEqual([
+    "older-than-dependency",
+  ]);
+  // Reviewed against v, then v changes its meaning.
+  expect((await review(dir, "tasks/w.md", "requirements/v.md")).code).toBe(0);
+  expect(await staleKinds(dir, "tasks/w.md")).toEqual([]);
+  const path = join(dir, "requirements/v.md");
+  await writeFile(path, `${await readFile(path, "utf8")}\nChanged.\n`);
+  const r = await cli(dir, [
+    "stamp",
+    "requirements/v.md",
+    "--by",
+    "human:sato",
+    "--write",
+  ]);
+  expect(r.err).toBe("");
+  expect(await staleKinds(dir, "tasks/w.md")).toEqual([
+    "older-than-dependency",
+  ]);
+});
+
+test("migrate --reviewed that writes generated beside verified alone keeps the dependents as they were", async () => {
+  const dir = await bundle();
+  await writeFile(
+    join(dir, "requirements/v.md"),
+    baselined(
+      doc(
+        "Requirement",
+        "V",
+        "verified: { by: human:sato, at: 2026-11-03T10:00:00+09:00 }\n",
+      ),
+      "requirements/v.md",
+    ),
+  );
+  await put(
+    dir,
+    "tasks/w.md",
+    doc(
+      "Task",
+      "W",
+      `depends_on: /requirements/v.md\n${gen("2026-11-04T10:00:00+09:00")}`,
+    ),
+  );
+  expect((await review(dir, "tasks/w.md", "requirements/v.md")).code).toBe(0);
+  expect(await staleKinds(dir, "tasks/w.md")).toEqual([]);
+  const r = await cli(dir, [
+    "migrate",
+    "requirements/v.md",
+    "--reviewed",
+    "--by",
+    "human:ito",
+    "--write",
+  ]);
+  expect(r.err).toBe("");
+  expect(r.code).toBe(0);
+  expect(await staleKinds(dir, "tasks/w.md")).toEqual([]);
+});
+
+test("the version of the earliest verified does not depend on the order of the entries", () => {
+  const fm = (order: number[]) => {
+    const entries = [
+      { by: "human:b", at: "2026-11-03T10:00:00+09:00" },
+      { by: "human:a", at: "2026-11-03T01:00:00Z" },
+    ];
+    return {
+      content_sha256: {
+        frontmatter: `v1:${"a".repeat(64)}`,
+        body: `v1:${"b".repeat(64)}`,
+      },
+      verified: order.map((i) => entries[i]),
+    };
+  };
+  expect(versionOf(fm([0, 1]))).toBe(versionOf(fm([1, 0])));
+  expect(versionOf(fm([0, 1]))).not.toBeNull();
+});
+
+test("migrate --reviewed that moves a verified-based version carries only the entries that held it", async () => {
+  const dir = await bundle();
+  await writeFile(
+    join(dir, "requirements/v.md"),
+    baselined(
+      doc(
+        "Requirement",
+        "V",
+        "verified: { by: human:sato, at: 2026-11-03T10:00:00+09:00 }\n",
+      ),
+      "requirements/v.md",
+    ),
+  );
+  // w was never reviewed against v; x was, though dated before v.
+  await put(
+    dir,
+    "tasks/w.md",
+    doc(
+      "Task",
+      "W",
+      `depends_on: /requirements/v.md\n${gen("2026-11-04T10:00:00+09:00")}`,
+    ),
+  );
+  await put(
+    dir,
+    "tasks/x.md",
+    doc(
+      "Task",
+      "X",
+      `depends_on: /requirements/v.md\n${gen("2026-11-04T10:00:00+09:00")}`,
+    ),
+  );
+  expect((await review(dir, "tasks/x.md", "requirements/v.md")).code).toBe(0);
+  const w = join(dir, "tasks/w.md");
+  await writeFile(
+    w,
+    (await readFile(w, "utf8")).replace(
+      /\n {2}\/requirements\/v\.md: [^\n]+/,
+      "",
+    ),
+  );
+  const x = join(dir, "tasks/x.md");
+  await writeFile(
+    x,
+    (await readFile(x, "utf8")).replaceAll(
+      "2026-11-04T10:00:00+09:00",
+      "2026-11-02T10:00:00+09:00",
+    ),
+  );
+  const staleOf = async () => ({
+    w: await staleKinds(dir, "tasks/w.md"),
+    x: await staleKinds(dir, "tasks/x.md"),
+  });
+  expect(await staleOf()).toEqual({ w: ["older-than-dependency"], x: [] });
+  const r = await cli(dir, [
+    "migrate",
+    "requirements/v.md",
+    "--reviewed",
+    "--by",
+    "human:ito",
+    "--write",
+  ]);
+  expect(r.err).toBe("");
+  expect(r.code).toBe(0);
+  expect(await staleOf()).toEqual({ w: ["older-than-dependency"], x: [] });
+});

@@ -1,3 +1,4 @@
+import { compareWarning } from "../../conformance";
 import { buildGraph } from "../../graph";
 import { lastUpdated } from "../../history";
 import { type StaleReport, stale } from "../../impact";
@@ -9,6 +10,7 @@ import {
   doneStates,
   openBundle,
   pickFormat,
+  warn,
 } from "../shared";
 
 export async function runStale({
@@ -26,6 +28,8 @@ export async function runStale({
     resourceStates(bundle),
     done,
   );
+  const warning = compareWarning(bundle.root);
+  if (warning !== null) warn(warning);
   console.log(
     format === "json"
       ? JSON.stringify(staleToJson(report), null, 2)

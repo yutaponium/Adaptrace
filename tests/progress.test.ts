@@ -1,11 +1,12 @@
 import { afterEach, expect, mock, spyOn, test } from "bun:test";
-import { loadBundle, withFiles } from "../src/bundle";
+import { loadBundle } from "../src/bundle";
 import { run } from "../src/cli";
 import { formatProgress } from "../src/cli/commands/progress";
 import { buildGraph } from "../src/graph";
 import { lastUpdated } from "../src/history";
 import { progressToJson } from "../src/output";
 import { progress } from "../src/progress";
+import { migrated } from "./hashed";
 
 const BUNDLE = "tests/fixtures/progress";
 
@@ -23,8 +24,8 @@ async function report(
   request: string,
   files: { path: string; text: string }[] = [],
 ) {
-  const base = await loadBundle(BUNDLE);
-  const bundle = files.length > 0 ? withFiles(base, files) : base;
+  // The files as written by Adaptrace: with the hashes it writes.
+  const bundle = migrated(await loadBundle(BUNDLE), files);
   // No git dates, so the results do not depend on the repository's history.
   return progress(bundle, buildGraph(bundle), lastUpdated(bundle), request);
 }
@@ -41,8 +42,9 @@ test("judges each document upstream first, against what it depends on in the ran
     [2, "reviewed", "scope/scope.md"],
     // Newer than vendor.md is not needed: that is outside the change.
     [3, "reviewed", "cost/cost.md"],
-    // Through the deprecated old.md, it is compared with mfa.md.
-    [3, "to-review", "plans/comms.md"],
+    // Through the deprecated old.md: it waits for mfa.md, but is not
+    // compared with it, as old.md passes no change on (ADR-088).
+    [3, "reviewed", "plans/comms.md"],
     [3, "to-review", "wbs/wbs.md"],
     // Newer than wbs.md, but wbs.md still has to be reviewed first.
     [4, "waiting", "schedule/schedule.md"],
@@ -52,13 +54,11 @@ test("judges each document upstream first, against what it depends on in the ran
   expect(r.items.find((i) => i.path === "wbs/wbs.md")?.newer).toEqual([
     "scope/scope.md",
   ]);
-  expect(r.items.find((i) => i.path === "plans/comms.md")?.newer).toEqual([
-    "requirements/mfa.md",
-  ]);
+  expect(r.items.find((i) => i.path === "plans/comms.md")?.newer).toEqual([]);
   expect(
     r.items.find((i) => i.path === "schedule/schedule.md")?.waitingFor,
   ).toEqual(["wbs/wbs.md"]);
-  expect(r.counts).toEqual({ reviewed: 3, "to-review": 3, waiting: 1 });
+  expect(r.counts).toEqual({ reviewed: 4, "to-review": 2, waiting: 1 });
   expect(r.done).toBe(false);
 });
 
@@ -248,7 +248,7 @@ test("text and markdown output", async () => {
     "  4  waiting    schedule/schedule.md  after wbs/wbs.md",
   );
   expect(text).toContain(
-    "3 of 7 documents reviewed: 3 to review now, 1 waiting for documents upstream.",
+    "4 of 7 documents reviewed: 2 to review now, 1 waiting for documents upstream.",
   );
   const md = formatProgress(
     await report("change-requests/cr-done.md"),

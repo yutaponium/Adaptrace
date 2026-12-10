@@ -13,15 +13,12 @@ import {
   frontmatterLines,
   parseDocument,
 } from "./frontmatter";
-import {
-  baselineHash,
-  contentHash,
-  UNSAFE_BASELINE,
-  withBaseline,
-} from "./hash";
+import { baselineHash, contentHash, UNSAFE_BASELINE } from "./hash";
+import { withRecord } from "./record-kind";
 import { resolveLocal } from "./resource";
 import { DEPENDENCY_KEYS } from "./schema";
-import { hiddenError, recordStamp, withErrors } from "./stamp";
+import { UNSAFE_SEEN } from "./seen";
+import { recordStamp, withErrors } from "./stamp";
 import { bodyText, contentChanged, type Stamp, withModified } from "./stamps";
 
 export interface SetChange {
@@ -47,6 +44,8 @@ const RECORD_KEYS: Record<string, string> = {
     "the hash of the content Adaptrace last wrote or recorded, written with every record; use adaptrace stamp or adaptrace review",
   resource_sha256:
     "the hash of the file at its last review; use adaptrace review --files",
+  dependency_sha256:
+    "the versions of the dependencies at the last review (ADR-088); use adaptrace review",
 };
 
 // Why `key` cannot be given to set, or null.
@@ -70,9 +69,6 @@ export function planSet(
     set: Record<string, unknown>;
     unset: string[];
     given: boolean;
-    // Dependencies changed after the document that the person reviewed
-    // it against too (--ack).
-    ack?: string[];
     // A new body, without frontmatter (MCP's propose_update): a change of
     // the content, recorded with generated.
     body?: string;
@@ -320,21 +316,9 @@ export function planSet(
       };
     }
   }
-  // generated moves the document past every dependency: one changed since
-  // must have been looked at too, as for a review (ADR-072).
-  if (changed) {
-    const hidden = hiddenError(bundle, path, options.ack ?? []);
-    if (hidden !== null) return { error: hidden };
-  } else if ((options.ack ?? []).length > 0) {
-    return {
-      error: restored
-        ? "the content goes back to what is recorded, so no generated is written: leave out --ack"
-        : options.body === undefined
-          ? "--ack is for a change of title or sources, which writes generated"
-          : "--ack is for a change of title, sources or the body, which writes generated",
-    };
-  }
-  const timed = recordStamp(path, fm, stamp, options.given);
+  // An edit, not a review: the dependencies stay as last reviewed in
+  // dependency_sha256, so none is hidden and no --ack is asked (ADR-088).
+  const timed = recordStamp(path, fm, stamp, options.given, changed);
   if ("error" in timed) return timed;
   let text = rewritten;
   if (changed) {
@@ -352,10 +336,15 @@ export function planSet(
   }
   // A change of the content is recorded, and written to content_sha256
   // with it; a change of other keys leaves it as it was (ADR-086).
-  const final = changed
-    ? withBaseline(withModified(text, timed), path)
-    : withModified(text, timed);
-  if (final === null) return { error: `${path}: ${UNSAFE_BASELINE}` };
+  const edited = changed
+    ? withRecord(withModified(text, timed), path, bundle, "edited", fm)
+    : { text: withModified(text, timed) };
+  if ("error" in edited) {
+    return {
+      error: `${path}: ${edited.error === "content" ? UNSAFE_BASELINE : UNSAFE_SEEN}`,
+    };
+  }
+  const final = edited.text;
   const unsafe = unsafeResult(before, final, set, unset, changed);
   if (unsafe !== null) return { error: `${path}: ${unsafe}` };
   return {

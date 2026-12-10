@@ -10,6 +10,10 @@ depends_on:
   - /decisions/adr-020-verified-review.md
   - /decisions/adr-026-adopt-skill.md
 content_sha256: { frontmatter: "v1:eca21b20182f7c4e141bba00a2a1a4ef9da24daefc7e8fd927b79d0f3d897fbd", body: "v1:3bead129c7a307c4bc4be00256aa13bf2ce48d1ea0315feafa441feeafc1a39d" }
+dependency_sha256:
+  /decisions/adr-018-progress.md: v1:02574f09d72536dba61e55d3fe8e1b87a507d5c969a736effa5aedcb1967efab
+  /decisions/adr-020-verified-review.md: v1:5beeb58d2c6b85b0fc8e27740fbc758ef86093da39376ac61b5d07a9de8ed360
+  /decisions/adr-026-adopt-skill.md: v1:ee0fa89b2991870b8eace3d51eb9eb13ec97394d9cea4831d1eeaf2f4837fd95
 ---
 
 # 見直しの実施は、skillでステップごとに判断の材料と差分を示し、利用者が決める

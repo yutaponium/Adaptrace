@@ -42,7 +42,7 @@ async function bundleWith(text: string) {
     join(dir, "index.md"),
     '---\nokf_version: "0.2"\n---\n\n# Bundle\n',
   );
-  await Bun.write(join(dir, "adaptrace.yml"), "format: 1\n");
+  await Bun.write(join(dir, "adaptrace.yml"), "format: 2\n");
   await Bun.write(join(dir, "req/b.md"), doc(""));
   await Bun.write(join(dir, "req/a.md"), text);
   const commit = () => {

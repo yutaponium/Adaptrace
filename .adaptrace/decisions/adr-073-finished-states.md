@@ -9,6 +9,9 @@ created: { by: claude-code/claude-opus-5-5, at: 2026-12-04T08:40:12Z }
 modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-04T09:06:39Z, sha256: { frontmatter: "v1:3892be4f5db7afd83683795d85634c28443c0a3732979bd5fef002ac0814c331", body: "v1:8af9e63656d6c433086218cd86eeedb31de38904eaf20e5039cae5e8ba7619fa" } }
 content_sha256: { frontmatter: "v1:3892be4f5db7afd83683795d85634c28443c0a3732979bd5fef002ac0814c331", body: "v1:8af9e63656d6c433086218cd86eeedb31de38904eaf20e5039cae5e8ba7619fa" }
+dependency_sha256:
+  /decisions/adr-011-backlog-sync.md: v1:ab67187723e3681dfa1be14f164edd75fe8cea5ef4219ece71270c81ba0ffa54
+  /decisions/adr-063-semantics.md: v1:9b125e778484181bc0a42765daad937c6f2aa1489ffa973bcd2a6b89d74b73e8
 ---
 
 # 完了の判定を、`stale`、`coverage`、`board`、`estimate` でそろえ、Backlog.mdのステータスを加える

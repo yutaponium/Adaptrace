@@ -14,7 +14,7 @@ import {
 export { isNullText, writtenNullKeys };
 
 import { entryCheck, recordsCheck } from "./conformance";
-import { withBaseline } from "./hash";
+import { withRecord } from "./record-kind";
 import { canonical } from "./spelling";
 import { newStamps, STAMP_KEYS } from "./stamps";
 import { type Issue, validate } from "./validate";
@@ -293,8 +293,11 @@ export function newDocument(
   // With the hash of its content in content_sha256 (ADR-086), as the file
   // will read back (line ends and all): the hash does not cover it.
   // Without it when it cannot be written: the entry check below refuses.
+  // Its dependencies as they are now, in dependency_sha256 (ADR-088): it
+  // is written against them.
   const serialized = serializeDocument(frontmatter, body);
-  const text = withBaseline(serialized, file) ?? serialized;
+  const recorded = withRecord(serialized, file, bundle, "created", null);
+  const text = "error" in recorded ? serialized : recorded.text;
   const written = parseDocument(text);
   // The entry check (ADR-082) on the new document as it would be written:
   // a record given with --set must follow the rules too.

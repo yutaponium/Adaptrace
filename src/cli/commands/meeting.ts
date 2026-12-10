@@ -27,6 +27,7 @@ import {
   title,
 } from "../../output";
 import { proposeFiles } from "../../propose";
+import { withRecordedDependencies } from "../../record-kind";
 import { isoSeconds } from "../../stamps";
 import {
   type Command,
@@ -216,6 +217,18 @@ export async function runMeeting({
       };
     }
   }
+  // The requests as they are now, in dependency_sha256 (ADR-088).
+  draft = {
+    ...draft,
+    text:
+      withRecordedDependencies(
+        draft.text,
+        draft.path,
+        bundle,
+        "created",
+        null,
+      ) ?? draft.text,
+  };
   // No diff against a taken path: the draft would not be written there.
   const proposed =
     exists === null

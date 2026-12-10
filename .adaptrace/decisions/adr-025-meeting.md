@@ -12,6 +12,11 @@ depends_on:
   - /decisions/adr-024-conflicts-llm.md
 verified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00, sha256: { frontmatter: "v1:63b0c417b248b3740f56a6ef2608ec7f2e2a382fb42d2e50fe048e53f54dadaf", body: "v1:61cc939ed8d0e0355418e71d0c0667074e65a18593175b60fbc5c3fec3a26f4a" } }
 content_sha256: { frontmatter: "v1:63b0c417b248b3740f56a6ef2608ec7f2e2a382fb42d2e50fe048e53f54dadaf", body: "v1:61cc939ed8d0e0355418e71d0c0667074e65a18593175b60fbc5c3fec3a26f4a" }
+dependency_sha256:
+  /decisions/adr-012-mcp-server.md: v1:ab67187723e3681dfa1be14f164edd75fe8cea5ef4219ece71270c81ba0ffa54
+  /decisions/adr-015-extract.md: v1:0fb6c48c0a5b544005d6f4a9ddb7d4d31fe6dad4a4cba8d3c76287124ad29148
+  /decisions/adr-023-changes-key.md: v1:99361be308c95a135f903028cf4973fe5566898b702f2e9fa6ed31ed4315e43a
+  /decisions/adr-024-conflicts-llm.md: v1:0749fe0ffb27581b6ff2db06e3d545e786507afc3249d93ac6f524e0ceb8ea53
 ---
 
 # 変更要求を協議する会議の準備は、参加者と議題と下書きを示し、日程調整と送信はしない

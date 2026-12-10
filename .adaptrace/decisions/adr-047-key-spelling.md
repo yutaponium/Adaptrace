@@ -8,6 +8,8 @@ generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T19:56:13+09:00, sha
 depends_on:
   - /decisions/adr-008-okf-alignment.md
 content_sha256: { frontmatter: "v1:f2b6014692140e761196b9d6aeb800eccf8856dd678d689b3abcd62e5bb0e4eb", body: "v1:4c05148676ff00de138a4d53d156bd76972c082a73f1033eadd542e9d472d081" }
+dependency_sha256:
+  /decisions/adr-008-okf-alignment.md: v1:ab67187723e3681dfa1be14f164edd75fe8cea5ef4219ece71270c81ba0ffa54
 ---
 
 # 依存関係のキーと型の書き間違いを、`validate` が既知の名前を示して警告する

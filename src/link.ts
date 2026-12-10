@@ -13,11 +13,13 @@ import {
   safeEdit,
 } from "./frontmatter";
 import { conceptAt, dependencyTarget, dependencyTargets } from "./graph";
-import { documentHash, UNSAFE_BASELINE, withBaseline } from "./hash";
+import { documentHash, UNSAFE_BASELINE } from "./hash";
 import { reviewRequests } from "./history";
 import { resolvePath } from "./links";
 import { proposeFiles } from "./propose";
+import { withRecord } from "./record-kind";
 import { DEPENDENCY_KEY_NAMES, DEPENDENCY_KEYS } from "./schema";
+import { propagatingTargets, UNSAFE_SEEN } from "./seen";
 import { hiddenError, planStamp, recordStamp } from "./stamp";
 import { type Stamp, withModified } from "./stamps";
 import { same } from "./supersede";
@@ -134,6 +136,9 @@ export function planLink(
   if (refused !== null) return { error: refused };
   const fm = doc.frontmatter;
   if (fm.status === "deprecated") return { error: `${path} is deprecated` };
+  // The dependencies whose changes it is compared with now (ADR-088): one
+  // added again under another key is not new to it.
+  const tracked = new Set(propagatingTargets(bundle, fm, path));
   if (add.length === 0 && remove.length === 0) {
     return { error: "nothing to change: give --add or --remove" };
   }
@@ -181,6 +186,15 @@ export function planLink(
     if (to !== null) gone.add(to);
   }
   const added: { key: string; to: string }[] = [];
+  // Added, and not compared with before: written against as it is now.
+  const fresh = () =>
+    added
+      .filter(
+        (a) =>
+          (PROPAGATING_KEYS as readonly string[]).includes(a.key) &&
+          !tracked.has(a.to.slice(1)),
+      )
+      .map((a) => a.to.slice(1));
   for (const { key, value } of add) {
     const list = listOf(key);
     if ("error" in list) return list;
@@ -305,11 +319,7 @@ export function planLink(
     } else {
       const ack = ackedDocuments(bundle, options.ack ?? []);
       if ("error" in ack) return ack;
-      const refused = hiddenError(bundle, path, [
-        ...ack,
-        ...gone,
-        ...added.map((a) => a.to.slice(1)),
-      ]);
+      const refused = hiddenError(bundle, path, [...ack, ...gone, ...fresh()]);
       if (refused !== null) return { error: refused };
     }
   }
@@ -340,6 +350,12 @@ export function planLink(
       given: options.given ?? false,
       check: false,
       errors: false,
+      // --reviewed, or removing alone: a review, checked above (ADR-088).
+      // A draft's generated is a change of meaning, with no check: only
+      // the dependencies new to it are taken at their version now, as it
+      // is written against them (not one it followed under another key).
+      kind: record === "verified" ? "reviewed" : "changed",
+      also: fresh(),
     });
     if ("error" in plan) return plan;
     const [change] = plan.changes;
@@ -382,9 +398,22 @@ export function planLink(
       error: `${path}: a review request cannot be added safely; edit it by hand`,
     };
   }
-  // The content Adaptrace wrote, in content_sha256 (ADR-086).
-  const written = withBaseline(withModified(text, timed), path);
-  if (written === null) return { error: `${path}: ${UNSAFE_BASELINE}` };
+  // The content Adaptrace wrote, in content_sha256 (ADR-086). A review
+  // request (ADR-088): a dependency added is not recorded as reviewed, one
+  // removed loses its entry, and dependents keep their version.
+  const recorded = withRecord(
+    withModified(text, timed),
+    path,
+    bundle,
+    "requested",
+    parsed.frontmatter,
+  );
+  if ("error" in recorded) {
+    return {
+      error: `${path}: ${recorded.error === "content" ? UNSAFE_BASELINE : UNSAFE_SEEN}`,
+    };
+  }
+  const written = recorded.text;
   return {
     path,
     before,

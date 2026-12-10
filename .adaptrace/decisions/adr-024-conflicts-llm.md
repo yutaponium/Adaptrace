@@ -10,6 +10,9 @@ depends_on:
   - /decisions/adr-023-changes-key.md
 verified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00, sha256: { frontmatter: "v1:7d4466d2ec1db2f842dbcd32befc474c7e166779875a66ccdbc9188c63918b66", body: "v1:f8e11bd39ddbaec073aec3dbd78267916b5a84ca46965b61ab5a244dc64ba36e" } }
 content_sha256: { frontmatter: "v1:7d4466d2ec1db2f842dbcd32befc474c7e166779875a66ccdbc9188c63918b66", body: "v1:f8e11bd39ddbaec073aec3dbd78267916b5a84ca46965b61ab5a244dc64ba36e" }
+dependency_sha256:
+  /decisions/adr-013-llm-assess.md: v1:578b4101ac8d9b710f569732348190bdc2787b34741330b8613275bd3dbd3f42
+  /decisions/adr-023-changes-key.md: v1:99361be308c95a135f903028cf4973fe5566898b702f2e9fa6ed31ed4315e43a
 ---
 
 # 重なる変更要求が両立できるかは、LLMに4つに分けて判定させ、協議の材料にする

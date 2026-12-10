@@ -2,14 +2,15 @@
 // decisions, tasks, requirements and risks a meeting produced, each as a new
 // draft that derives from the meeting. Uses the same command interface as
 // assess (ADR-013). Existing files are never changed.
+
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join, posix } from "node:path";
 import { z } from "zod";
-import type { Bundle } from "./bundle";
+import { type Bundle, withFiles } from "./bundle";
 import { serializeDocument } from "./frontmatter";
-import { withBaseline } from "./hash";
 import { fence, parseAnswer, runCommand, withoutFrontmatter } from "./llm";
 import { type ProposalSet, proposeFiles } from "./propose";
+import { withRecordedContent, withRecordedDependencies } from "./record-kind";
 import { RESERVED_FILENAMES } from "./schema";
 import { newStamps } from "./stamps";
 
@@ -230,9 +231,17 @@ export function draftDocuments(
     return {
       path,
       before: "",
-      text: withBaseline(serialized, path) ?? serialized,
+      text: withRecordedContent(serialized, path) ?? serialized,
     };
   });
+  // Their dependencies as they are with every draft written (ADR-088): a
+  // draft may depend on another one of this meeting.
+  const after = withFiles(bundle, files);
+  for (const file of files) {
+    file.text =
+      withRecordedDependencies(file.text, file.path, after, "created", null) ??
+      file.text;
+  }
   return { ...proposeFiles(bundle, files), skipped, dropped };
 }
 

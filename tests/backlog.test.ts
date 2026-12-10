@@ -687,7 +687,7 @@ test("a task that does not follow the rules is left out, with the reason, and th
 
 test("an import that would take a change made without a record into content_sha256 is left out, --resolve backlog too (ADR-087)", async () => {
   // A migrated bundle, as the CLI needs: the advice names the record.
-  await put(".adaptrace/adaptrace.yml", "format: 1\n");
+  await put(".adaptrace/adaptrace.yml", "format: 2\n");
   await sync();
   const docs = join(dir, ".adaptrace/tasks/back-7.md");
   const backlogDocs = join(dir, "backlog/tasks/back-7 - Write-docs.md");

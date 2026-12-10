@@ -15,6 +15,7 @@ import {
   OKF_VERSION,
   writtenNullKeys,
 } from "./schema";
+import { SEEN_KEY, SEEN_VALUE } from "./seen";
 import { canonical, suggestKey, suggestType } from "./spelling";
 
 export type Severity = "error" | "warning";
@@ -221,6 +222,29 @@ function checkConcept(concept: Concept, issues: Issue[]) {
       base.kind === "invalid"
         ? `'${BASELINE_KEY}' must be a mapping of 'frontmatter' and 'body', each '${HASH_METHOD}:' and 64 lowercase hexadecimal digits`
         : `'${BASELINE_KEY}' uses a method this version does not know (it reads '${HASH_METHOD}'), so a change made without a record is not checked; update Adaptrace`,
+    );
+  }
+
+  // The version of each dependency last reviewed (ADR-088): a mapping from
+  // a bundle absolute path to 'v1:' and 64 hexadecimal digits. Another
+  // shape is not read, and stale lists the document against each
+  // dependency.
+  const seen = fm[SEEN_KEY];
+  if (
+    seen !== undefined &&
+    (seen === null ||
+      typeof seen !== "object" ||
+      Array.isArray(seen) ||
+      Object.entries(seen as Record<string, unknown>).some(
+        ([k, v]) =>
+          !k.startsWith("/") || typeof v !== "string" || !SEEN_VALUE.test(v),
+      ))
+  ) {
+    at(
+      "invalid-dependency-hash",
+      "warning",
+      SEEN_KEY,
+      `'${SEEN_KEY}' must be a mapping from a bundle path starting with '/' to '${HASH_METHOD}:' and 64 lowercase hexadecimal digits; adaptrace review writes it`,
     );
   }
 

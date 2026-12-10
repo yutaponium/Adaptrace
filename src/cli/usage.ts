@@ -124,7 +124,7 @@ Options:
                       from git
   --files             review: the files named in resource and sources were reviewed too:
                       record their SHA-256
-  --ack <doc>         stamp --verified, set, link, settle, review, migrate --reviewed: a
+  --ack <doc>         stamp --verified, link, settle, review, migrate --reviewed: a
                       dependency that changed after the document, whose change the person
                       reviewed too; without it, a record that would count as a review of
                       such a change is refused

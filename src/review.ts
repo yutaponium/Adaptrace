@@ -32,6 +32,7 @@ import {
   namedDocument,
   writtenAs,
 } from "./link";
+import type { RecordKind } from "./record-kind";
 import { fileSha256, localResources, recordResources } from "./resource";
 import { hiddenError, planStamp } from "./stamp";
 import { type Stamp, timeOf } from "./stamps";
@@ -50,6 +51,8 @@ export interface SettleChange {
 // named in resource and sources (resource_sha256, sources).
 export interface ReviewChange extends SettleChange {
   recorded: string[];
+  // What the review records (ADR-088), as the table in record-kind reads.
+  kind?: RecordKind;
 }
 
 // The documents the removed review requests came from (their because), as
@@ -291,6 +294,8 @@ function planReviewed(
     given: options.given ?? false,
     check: false,
     errors: false,
+    // A review, in generated too (ADR-088).
+    kind: options.changed ? "reviewed-changed" : "reviewed",
   });
   if ("error" in plan) return plan;
   const [change] = plan.changes;
@@ -377,11 +382,16 @@ export function planWholeReview(
       error: `${path}: its records cannot be rewritten safely (a comment, a quoted key or another form the edit would change); edit the frontmatter by hand`,
     };
   }
+  // A person reviewed the whole document (ADR-084, ADR-088). A generated
+  // only made anew is no change of meaning.
+  const kind: RecordKind =
+    changed || frontmatterMoved(doc) === true ? "reviewed-changed" : "reviewed";
   const plan = planStamp(bundle, [path], () => edited, stamp, {
     verified: !generated,
     given: options.given ?? false,
     check: false,
     errors: false,
+    kind,
   });
   if ("error" in plan) return plan;
   const [change] = plan.changes;
@@ -408,6 +418,7 @@ export function planWholeReview(
     kept: 0,
     record: generated ? "generated" : "verified",
     recorded: [],
+    kind,
   };
 }
 

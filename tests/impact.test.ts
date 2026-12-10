@@ -9,11 +9,13 @@ import { buildGraph } from "../src/graph";
 import { gitDate, lastUpdated } from "../src/history";
 import { findConcept, impact, stale } from "../src/impact";
 import { staleToJson } from "../src/output";
+import { withSeen } from "../src/seen";
+import { migrated } from "./hashed";
 
 const ROOT = "tests/fixtures/history";
 
 async function setup() {
-  const bundle = await loadBundle(ROOT);
+  const bundle = migrated(await loadBundle(ROOT));
   // No git dates, so the results do not depend on the repository's history.
   return {
     bundle,
@@ -39,15 +41,18 @@ test("last updated comes from generated.at, then timestamp; an older verified ch
 });
 
 test("a review recorded in verified clears a document, but not what depends on it", async () => {
-  const base = await loadBundle(ROOT);
+  const base = migrated(await loadBundle(ROOT));
   // r.md changed on 10-29. d.md was reviewed on 10-31 and needed no change:
-  // verified moves, generated stays at 10-21.
-  const bundle = withFiles(base, [
-    {
-      path: "decisions/d.md",
-      text: "---\ntype: Decision\ngenerated: { by: human:suzuki, at: 2026-10-21T10:00:00+09:00 }\nverified:\n  - { by: human:sato, at: 2026-10-25T10:00:00+09:00 }\n  - { by: human:sato, at: 2026-10-31T10:00:00+09:00 }\nderived_from:\n  - /requirements/r.md\n---\n",
-    },
-  ]);
+  // verified moves, generated stays at 10-21, and the review records the
+  // version of r.md it was reviewed against (ADR-088).
+  const reviewed = withSeen(
+    "---\ntype: Decision\ngenerated: { by: human:suzuki, at: 2026-10-21T10:00:00+09:00 }\nverified:\n  - { by: human:sato, at: 2026-10-25T10:00:00+09:00 }\n  - { by: human:sato, at: 2026-10-31T10:00:00+09:00 }\nderived_from:\n  - /requirements/r.md\n---\n",
+    "decisions/d.md",
+    base,
+    { kind: "review" },
+  );
+  if (reviewed === null) throw new Error("cannot write dependency_sha256");
+  const bundle = withFiles(base, [{ path: "decisions/d.md", text: reviewed }]);
   const graph = buildGraph(bundle);
   const updated = lastUpdated(bundle);
   // The latest entry of a list counts.
@@ -131,9 +136,12 @@ test("impact lists direct and indirect dependents and marks older ones", async (
     ["decisions/d.md", "derived_from", 1, true],
     ["tasks/u.md", "satisfies", 1, false],
     ["tasks/w.md", "depends_on", 1, true],
-    ["tasks/t.md", "depends_on", 2, false],
+    // Newer than d.md, but d.md waits for a review of r.md's change, which
+    // may change it (ADR-088).
+    ["tasks/t.md", "depends_on", 2, true],
     // Reached through the deprecated tasks/old.md, which is not listed.
-    ["tasks/after-old.md", "depends_on", 2, true],
+    // The deprecated old.md passes no change on (ADR-088).
+    ["tasks/after-old.md", "depends_on", 2, false],
   ]);
 });
 
@@ -274,7 +282,7 @@ test("addVerified keeps earlier entries and the lines around them", () => {
 });
 
 test("a document with only verified dates its content by the first review", async () => {
-  const base = await loadBundle(ROOT);
+  const base = migrated(await loadBundle(ROOT));
   const bundle = withFiles(base, [
     {
       path: "tasks/n.md",

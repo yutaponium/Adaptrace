@@ -29,11 +29,26 @@ import { comments, parseDocument } from "./frontmatter";
 import { BASELINE_KEY, safeBaseline } from "./hash";
 import { git, hasContentDate } from "./history";
 import { migrateDates } from "./migrate";
+import type { RecordKind } from "./record-kind";
 import { planWholeReview } from "./review";
 import { DATETIME } from "./schema";
+import {
+  SEEN_KEY,
+  seenFromDates,
+  seenKey,
+  seenOf,
+  UNSAFE_SEEN,
+  versionOf,
+  writeSeen,
+} from "./seen";
 import { type Stamp, withModified } from "./stamps";
 
-export type MigrateStep = "dates" | "baseline" | "hash" | "reviewed";
+export type MigrateStep =
+  | "dates"
+  | "baseline"
+  | "hash"
+  | "reviewed"
+  | "dependencies";
 
 export interface MigrateChange {
   path: string;
@@ -175,6 +190,103 @@ function planBaselines(
   return out;
 }
 
+// dependency_sha256 from the dates (ADR-088): in each document with a
+// record that has none, when the format is raised; or, with `hashed`, for
+// the documents that had no version before (no content_sha256, or no
+// generated with a by and an at), so were not compared: the entries missing
+// in those documents, and their dependents' entries for them, which were
+// not compared either.
+// One that cannot be written safely is noted: stale lists it against each
+// dependency until it is reviewed.
+function planSeen(
+  bundle: Bundle,
+  read: (path: string) => string,
+  notes: Skipped[],
+  hashed?: Set<string>,
+  // Documents whose date is read as it was before this migration (in
+  // `before`): a review that keeps the version dependents compare with
+  // (ADR-088) is no change after them, though it dates the document now.
+  datedBefore?: { bundle: Bundle; paths: Set<string> },
+): { path: string; before: string; text: string }[] {
+  const out: { path: string; before: string; text: string }[] = [];
+  const frontmatterOf = (p: string) => bundle.concepts.get(p)?.frontmatter;
+  for (const concept of bundle.concepts.values()) {
+    const fm = concept.frontmatter;
+    const had = Object.hasOwn(fm, SEEN_KEY);
+    if (hashed === undefined && had) continue;
+    const dated = seenFromDates(
+      fm,
+      concept.path,
+      bundle,
+      frontmatterOf,
+      (p) =>
+        (datedBefore?.paths.has(p) === true
+          ? datedBefore.bundle
+          : bundle
+        ).concepts.get(p)?.frontmatter,
+    );
+    if (dated === null) continue;
+    const old = seenOf(fm);
+    const next: Record<string, string> = Object.fromEntries(old);
+    let moved = false;
+    for (const [key, value] of Object.entries(dated)) {
+      if (old.has(key) && hashed?.has(key.slice(1)) !== true) continue;
+      if (old.get(key) === value) continue;
+      if (
+        hashed !== undefined &&
+        !hashed.has(concept.path) &&
+        !hashed.has(key.slice(1))
+      ) {
+        continue;
+      }
+      next[key] = value;
+      moved = true;
+    }
+    if (!moved) continue;
+    const before = read(concept.path);
+    const text = writeSeen(before, next, had ? fm[SEEN_KEY] : undefined);
+    if (text === null) {
+      notes.push({
+        path: concept.path,
+        reason: `${UNSAFE_SEEN}; until then, stale lists it against each dependency`,
+      });
+      continue;
+    }
+    out.push({ path: concept.path, before, text });
+  }
+  return out;
+}
+
+// The dependents' entries for `path` that hold `old`, given `now`: a
+// review that kept the meaning moved its version (ADR-088).
+function planCarried(
+  bundle: Bundle,
+  read: (path: string) => string,
+  notes: Skipped[],
+  path: string,
+  old: string,
+  now: string,
+): { path: string; before: string; text: string }[] {
+  const out: { path: string; before: string; text: string }[] = [];
+  const key = seenKey(path);
+  for (const concept of bundle.concepts.values()) {
+    const seen = seenOf(concept.frontmatter);
+    if (seen.get(key) !== old) continue;
+    const next = { ...Object.fromEntries(seen), [key]: now };
+    const before = read(concept.path);
+    const text = writeSeen(before, next, concept.frontmatter[SEEN_KEY]);
+    if (text === null) {
+      notes.push({
+        path: concept.path,
+        reason: `${UNSAFE_SEEN}; until then, stale lists it against ${path}`,
+      });
+      continue;
+    }
+    out.push({ path: concept.path, before, text });
+  }
+  return out;
+}
+
 // Merges `next` into `changes`: a later step's text includes the earlier
 // one's, as it read it.
 function merge(
@@ -301,9 +413,12 @@ export function planMigrate(
     );
   const readNow = (path: string) => changes.get(path)?.text ?? read(path);
   const named = options.named;
+  // The first migration has no adaptrace.yml; one with an older format
+  // was migrated, and only the steps after it are taken.
+  const first = config !== null && config.raised !== true;
   // --no-git is for the first migration of a bundle outside git: after
   // it, no command looks at git (ADR-085).
-  if (options.noGit && (config === null || named !== undefined)) {
+  if (options.noGit && (!first || named !== undefined)) {
     return {
       error:
         "--no-git is for the first migration of a bundle outside git; a migrated bundle does not look at git",
@@ -321,9 +436,33 @@ export function planMigrate(
       };
     }
     if (options.reviewed) {
+      // One document, as review takes (ADR-088): documents reviewed
+      // together would record each other in the order given. The CLI
+      // refuses more; any other caller is held to it here.
+      if (new Set(named).size !== 1) {
+        return {
+          error:
+            "migrate --reviewed takes the one document you reviewed, as review does",
+        };
+      }
+      // Those with no version before (ADR-088): their dependents could
+      // not compare with them, and compare from the dates now.
+      const hashed = new Set(
+        [...new Set(named)].filter(
+          (p) =>
+            bundle.concepts.get(p) !== undefined &&
+            versionOf(bundle.concepts.get(p)?.frontmatter) === null,
+        ),
+      );
+      // Reviews that keep the version dependents compare with: those that
+      // write no generated (ADR-088).
+      const keeping = new Set<string>();
       for (const path of [...new Set(named)]) {
         const refused = planReviewed(current(), path, readNow, stamp, options);
         if ("error" in refused) return refused;
+        if (refused.kind === "reviewed") {
+          keeping.add(path);
+        }
         changes.set(path, {
           path,
           before: changes.get(path)?.before ?? refused.before,
@@ -331,12 +470,45 @@ export function planMigrate(
           steps: ["reviewed"],
         });
       }
+      // A review that keeps the meaning but writes generated beside
+      // verified alone moves the version: the dependents' entries that
+      // held the old one get the new one, and no other (ADR-088).
+      const after = current();
+      for (const path of keeping) {
+        const old = versionOf(bundle.concepts.get(path)?.frontmatter);
+        const now = versionOf(after.concepts.get(path)?.frontmatter);
+        if (old === null || now === null || old === now) continue;
+        merge(
+          changes,
+          planCarried(after, readNow, notes, path, old, now),
+          "dependencies",
+        );
+      }
+      if (hashed.size > 0) {
+        merge(
+          changes,
+          planSeen(current(), readNow, notes, hashed, {
+            bundle,
+            paths: keeping,
+          }),
+          "dependencies",
+        );
+      }
     } else {
       const vouched = planVouched(current(), named, readNow, stamp);
       merge(changes, vouched.changes, "hash");
       notes.push(...vouched.skipped);
+      // The documents just hashed are compared from now on (ADR-088).
+      const hashed = new Set(vouched.changes.map((c) => c.path));
+      if (hashed.size > 0) {
+        merge(
+          changes,
+          planSeen(current(), readNow, notes, hashed),
+          "dependencies",
+        );
+      }
     }
-  } else if (config !== null) {
+  } else if (first) {
     // The first migration: dates and hashes from git (ADR-085).
     const ready = gitReady(bundle);
     if ("error" in ready) return ready;
@@ -397,8 +569,10 @@ export function planMigrate(
   // content_sha256 from the hashes an earlier version wrote (ADR-086), on
   // what the steps above left: no git, so in a migrated bundle too. A
   // document it brings to the rules is no longer one a step left.
+  const baselined = new Set<string>();
   if (named === undefined) {
     const based = planBaselines(current(), readNow, stamp);
+    for (const c of based) baselined.add(c.path);
     merge(changes, based, "baseline");
     const done = new Set(based.map((c) => c.path));
     // Only the hash steps' notes: one on a missing content date stands.
@@ -408,6 +582,30 @@ export function planMigrate(
         if (note.reason !== NO_CONTENT_DATE) notes.splice(n, 1);
       }
     }
+  }
+  // dependency_sha256 from the dates (ADR-088), once, when the format is
+  // raised to 2: what stale showed by the dates stays. Written after the
+  // other steps, so a version is that of the content they leave.
+  if (named === undefined && config !== null) {
+    // The dates as stale read them before this migration: one git gives
+    // now was not compared (ADR-029).
+    merge(
+      changes,
+      planSeen(current(), readNow, notes, undefined, {
+        bundle,
+        paths: new Set(bundle.concepts.keys()),
+      }),
+      "dependencies",
+    );
+  } else if (named === undefined && baselined.size > 0) {
+    // In a migrated bundle, the documents it hashes now are compared from
+    // now on: their dependents get an entry from the dates, as for
+    // migrate <document> --by.
+    merge(
+      changes,
+      planSeen(current(), readNow, notes, baselined),
+      "dependencies",
+    );
   }
   // A migrated bundle is only listed: git is not asked after the first
   // migration (ADR-085).
@@ -476,7 +674,7 @@ function planReviewed(
   read: (path: string) => string,
   stamp: Stamp,
   options: MigrateOptions,
-): { before: string; text: string } | { error: string } {
+): { before: string; text: string; kind?: RecordKind } | { error: string } {
   const [issue] = formIssues(bundle, [path]);
   const concept = bundle.concepts.get(path);
   // A document with no content date, or a legacy timestamp behind a later

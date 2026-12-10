@@ -277,7 +277,7 @@ generated: { by: human:sato, at: 2026-11-18T10:00:00+09:00 }
 
 `received_at` には、変更要求を受け付けた日時を書きます。
 後で `progress` が、起点の文書をこの変更要求に合わせて更新したかを判断するのに使います。
-`received_at` は、後から変えません。起点の文書が `derived_from` でこの変更要求を指した後は、変更要求の本文や題も変えないでください。`generated.at` が進み、起点の文書が古いと判定されるためです。`state` だけを変えても、`generated` は進みません（ADR-063）。古い変更要求をコピーして作るときは、`received_at` を書き直してください。
+`received_at` は、後から変えません。起点の文書が `derived_from` でこの変更要求を指した後は、変更要求の本文や題も変えないでください。内容が変わり、起点の文書が見直しの対象になるためです。`state` だけを変えても、`generated` は進みません（ADR-063）。古い変更要求をコピーして作るときは、`received_at` を書き直してください。
 
 `state` の値は、プロジェクトで決めます。たとえば `submitted`（受付）、`approved`（承認）、`rejected`（却下）、`deferred`（保留）、`implemented`（反映済み）、`closed`（完了）です。
 

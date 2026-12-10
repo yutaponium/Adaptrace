@@ -262,6 +262,7 @@ const STEP_NAMES = {
   baseline: "hash from the records",
   hash: "hash",
   reviewed: "reviewed",
+  dependencies: "dependency versions",
 } as const;
 
 export function formatMigrate(result: MigrateResult, write: boolean): string {

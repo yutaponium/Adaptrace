@@ -11,6 +11,11 @@ depends_on:
   - /decisions/adr-029-no-git-dates.md
   - /decisions/adr-063-semantics.md
 content_sha256: { frontmatter: "v1:8f601895dd65c362fd8b584c48ce0dfbaa6c11631fb8042c70b80e962d68d02b", body: "v1:cec64f01dd9dd05879a19ff2e91254b85b8b9406b605fa7a5c4c0702a5a92100" }
+dependency_sha256:
+  /decisions/adr-020-verified-review.md: v1:5beeb58d2c6b85b0fc8e27740fbc758ef86093da39376ac61b5d07a9de8ed360
+  /decisions/adr-022-resource-freshness.md: v1:3446f535b0a5ae5d401ea4d440efdcaac63a6c0a309749cb3451cdfff877610e
+  /decisions/adr-029-no-git-dates.md: v1:9ad1b91bc1e210890f50c19914627d55298184962e9dc121d1bfccc62928a9dd
+  /decisions/adr-063-semantics.md: v1:9b125e778484181bc0a42765daad937c6f2aa1489ffa973bcd2a6b89d74b73e8
 ---
 
 # 内容のハッシュを記録し、更新漏れの検出をgitに頼らないようにする

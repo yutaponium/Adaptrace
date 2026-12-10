@@ -10,6 +10,9 @@ depends_on:
   - /decisions/adr-012-mcp-server.md
 verified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00, sha256: { frontmatter: "v1:fbe0dcef884d54c7730ec0f92694a7d69b172cba2bd47ec90048ffde88b0aa37", body: "v1:561416a03693b19a521ae6e0f5d8b26bb69b0494374f62ef60e1e4e6998e587d" } }
 content_sha256: { frontmatter: "v1:fbe0dcef884d54c7730ec0f92694a7d69b172cba2bd47ec90048ffde88b0aa37", body: "v1:561416a03693b19a521ae6e0f5d8b26bb69b0494374f62ef60e1e4e6998e587d" }
+dependency_sha256:
+  /decisions/adr-010-last-updated.md: v1:ab67187723e3681dfa1be14f164edd75fe8cea5ef4219ece71270c81ba0ffa54
+  /decisions/adr-012-mcp-server.md: v1:ab67187723e3681dfa1be14f164edd75fe8cea5ef4219ece71270c81ba0ffa54
 ---
 
 # 変更要求ごとの見直しの状況は、影響範囲の中の依存先とだけ比べて3つの状態で示す

@@ -20,7 +20,7 @@ const AT = "2026-11-01T10:00:00+09:00";
 async function bundle(docs: Record<string, string>): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-baseline-"));
   dirs.push(dir);
-  await writeFile(join(dir, "adaptrace.yml"), "format: 1\n");
+  await writeFile(join(dir, "adaptrace.yml"), "format: 2\n");
   for (const [path, text] of Object.entries(docs)) {
     await writeFile(join(dir, path), text);
   }
