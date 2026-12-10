@@ -8,7 +8,7 @@
 
 - v1.0の機能（残りのskill、名前の変更）を実装した。v1.0.0から安定版とし、データの形式とコマンドはSemantic Versioningに従って変える
 - データモデル（型の一覧と依存関係のキー）は、v1.0.0で確定した。仕様は `docs/spec/schema.md`（v1.0）。型は、OKFの方針に従い、プロジェクトごとに追加できる。依存関係のキーを変えるときは、メジャーバージョンを上げる
-- CLIは `init`、`validate`、`graph`、`impact`、`assess`、`extract`、`estimate`、`progress`、`stale`、`health`、`list`、`conflicts`、`coverage`、`meeting`、`new`、`supersede`、`stamp`、`set`、`link`、`settle`、`review`、`migrate`、`sync`、`board`、`mcp`。スキーマは `docs/spec/schema.md`
+- CLIは `init`、`validate`、`graph`、`impact`、`assess`、`extract`、`estimate`、`progress`、`stale`、`health`、`list`、`conflicts`、`coverage`、`meeting`、`new`、`supersede`、`stamp`、`set`、`link`、`review`、`migrate`、`sync`、`board`、`mcp`。スキーマは `docs/spec/schema.md`
 - v0.9.0までは、Accordantという名前でリリースした（GitHub Releaseのみ。npmには公開していない）
 - v1.0.0を、公開用の新しいリポジトリ（`yutaponium/Adaptrace`）でリリースし、publicにした。履歴は移していない。`main` にブランチ保護（PRとCIの成功が必須、承認の数は0）を設定し、Private vulnerability reportingを有効にした。旧リポジトリ（`yutaponium/Accordant`）は、privateのままアーカイブした。プラグインのインストール（7つのskill）と、`bun add -g github:yutaponium/Adaptrace#v1.0.0` でのインストールを確認した（2026-11-26）
 - 名称はAdaptraceにした（Accordantから変更、ADR-036）。ロゴを `docs/images/logo/` に置き、名称とロゴの使い方の方針を `TRADEMARKS.md` に書いた。名称とロゴはMIT Licenseの対象外（2026-11-26）
@@ -113,6 +113,7 @@
   - 済：「今の内容は記録済みか」の判定を、文書のキー `content_sha256` の1つにまとめた。記録と依頼の項目には `sha256` を書かない。移行は、項目の `sha256` から `content_sha256` を作る（ADR-086、2026-12-10、メンテナーの判断）
   - 済：`sync` は、記録のない変更があるタスクに、内容を変える取り込みをしない。`--resolve backlog` を付けても同じで、そのタスクだけを外して理由を示す。`state` やタグだけの取り込みは行う（ADR-087、2026-12-10、メンテナーの判断）
   - 済：依存先を見直した時点の版を `dependency_sha256` に記録し、`stale`、`impact`、`progress`、記録の前の確認を、日時でなくハッシュで比べる。見直しの記録はすべての依存先の版を書き、編集の記録は残す。`set` と `propose_update` の `ack` を削除した。データ形式の版を2にした（ADR-088、2026-12-10、メンテナーの判断）
+  - 済：記録の手段を `review`、`stamp`、`migrate` の3つにした。`settle`、`stamp --verified`、`stamp --ack`、`propose_settle`、`propose_stamp` の `verified` と `ack` を削除した。依頼を残したまま言い回しの修正を記録する `review --keep-requests`（MCPでは `keepRequests`）、`supersedes` を外す `link --remove`、文書を1つ規則に合わせるMCPの `propose_migrate` を追加した（ADR-089、2026-12-10、メンテナーの判断）。skillの試験は、リリース（#90）の前にまとめて実行する
 
 ### 機能の追加の計画（2026-12-08）
 

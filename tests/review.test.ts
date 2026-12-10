@@ -113,7 +113,7 @@ async function errorsOf(dir: string) {
 const review = (dir: string, ...more: string[]) =>
   cli(dir, ["review", TASK, "--by", "human:sato", "--write", ...more]);
 
-test("review settles the requests with verified, as settle does", async () => {
+test("review settles the requests with verified", async () => {
   const dir = await bundle(true);
   expect(await staleKinds(dir)).toContain("review-requested");
   const r = await review(dir);
@@ -125,7 +125,7 @@ test("review settles the requests with verified, as settle does", async () => {
   expect(await errorsOf(dir)).toEqual([]);
 });
 
-test("review records a document with no request, as stamp --verified does", async () => {
+test("review records a document with no request", async () => {
   const dir = await bundle(false);
   const r = await review(dir, "--format", "json");
   expect(r.code).toBe(0);
@@ -142,10 +142,6 @@ test("review records a document with no request, as stamp --verified does", asyn
 test("a wording fix by hand: verified with the new hash, the requests settled in one write", async () => {
   const dir = await bundle(true);
   await editBody(dir);
-  // settle asks for stamp --verified first.
-  const settle = await cli(dir, ["settle", TASK, "--by", "human:sato"]);
-  expect(settle.code).toBe(2);
-  expect(settle.err).toContain("stale-generated");
   const generatedBefore = (await fm(dir)).generated;
   expect((await review(dir)).code).toBe(0);
   const after = await fm(dir);
@@ -179,8 +175,6 @@ test("a draft is recorded, and its status is left", async () => {
     ),
   );
   // The status line is not content: no record is missed.
-  const settle = await cli(dir, ["settle", TASK, "--by", "human:sato"]);
-  expect(settle.err).toContain("is a draft");
   expect((await review(dir)).code).toBe(0);
   const after = await fm(dir);
   expect(after.status).toBe("draft");
@@ -278,16 +272,7 @@ test("supersede refuses to relink a dependency whose body was edited by hand, un
   expect(refused.err).toContain("then run supersede again");
   expect(await readFile(join(dir, sender), "utf8")).toBe(before);
   expect(
-    (
-      await cli(dir, [
-        "stamp",
-        sender,
-        "--verified",
-        "--by",
-        "human:sato",
-        "--write",
-      ])
-    ).code,
+    (await cli(dir, ["review", sender, "--by", "human:sato", "--write"])).code,
   ).toBe(0);
   expect((await supersede()).code).toBe(0);
   // The request now records the content after the rewrite.
@@ -420,7 +405,7 @@ test("content taken back by hand to an older request is not a review of nothing"
   expect(
     (
       await cli(dir, [
-        "settle",
+        "review",
         TASK,
         "--because",
         "/decisions/sms.md",
@@ -718,4 +703,79 @@ test("a second supersede over a body edited by hand refuses and keeps content_sh
   expect(requests).toHaveLength(1);
   expect(requests[0]?.sha256).toBeUndefined();
   expect((await fm(dir, sender)).content_sha256).toBeDefined();
+});
+
+test("--keep-requests records a wording fix with verified and settles no request (ADR-089)", async () => {
+  const dir = await bundle(true);
+  await editBody(dir);
+  const generatedBefore = (await fm(dir)).generated;
+  const requestsBefore = (await fm(dir)).review_requested;
+  const r = await review(dir, "--keep-requests", "--format", "json");
+  expect(r.err).toBe("");
+  expect(r.code).toBe(0);
+  expect(JSON.parse(r.out).settled).toEqual([]);
+  const after = await fm(dir);
+  expect(after.review_requested).toEqual(requestsBefore);
+  expect(after.generated).toEqual(generatedBefore);
+  expect(after.verified).toBeDefined();
+  // The edit is recorded; the request is left.
+  expect(await staleKinds(dir)).toEqual(["review-requested"]);
+  // Not with a change of meaning (stamp records it), nor with --because,
+  // nor on a document with no request.
+  const meaning = await review(dir, "--keep-requests", "--meaning-changed");
+  expect(meaning.code).toBe(2);
+  expect(meaning.err).toContain(
+    "record a change of meaning with adaptrace stamp",
+  );
+  const because = await review(
+    dir,
+    "--keep-requests",
+    "--because",
+    "/decisions/sns.md",
+  );
+  expect(because.code).toBe(2);
+  expect(because.err).toContain("leave out --because");
+  const plain = await bundle(false);
+  const none = await review(plain, "--keep-requests");
+  expect(none.code).toBe(2);
+  expect(none.err).toContain("has no review request");
+});
+
+test("--keep-requests leaves review_requested as written, a comment in it too", async () => {
+  const dir = await bundle(true);
+  const p = join(dir, TASK);
+  // A comment on the key: the list is never rewritten, so it stays.
+  await writeFile(
+    p,
+    (await readFile(p, "utf8")).replace(
+      /^review_requested:/m,
+      "review_requested: # pending",
+    ),
+  );
+  await editBody(dir);
+  const block = (text: string) =>
+    /^review_requested:[^\n]*\n(?:[ -][^\n]*\n)*/m.exec(text)?.[0];
+  const before = block(await readFile(p, "utf8"));
+  expect(before).toContain("# pending");
+  const r = await review(dir, "--keep-requests", "--write");
+  expect(r.err).toBe("");
+  expect(r.code).toBe(0);
+  expect(block(await readFile(p, "utf8"))).toBe(before);
+});
+
+test("validate advises --keep-requests for a body edited by hand with requests left", async () => {
+  const dir = await bundle(true);
+  await editBody(dir);
+  const advice = validateAll(await loadBundle(dir))
+    .filter((i) => i.file === TASK && i.code === "stale-generated")
+    .map((i) => i.message);
+  expect(advice.join("\n")).toContain("--keep-requests");
+  expect(advice.join("\n")).toContain("keepRequests");
+  const plain = await bundle(false);
+  await editBody(plain);
+  const none = validateAll(await loadBundle(plain))
+    .filter((i) => i.file === TASK && i.code === "stale-generated")
+    .map((i) => i.message);
+  expect(none.length).toBe(1);
+  expect(none.join("\n")).not.toContain("keep-requests");
 });

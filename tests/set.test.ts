@@ -122,7 +122,7 @@ test("set refuses dependency keys and records", async () => {
     [["--unset", "depends_on"], "use adaptrace link"],
     [["--set", "supersedes=/decisions/mail.md"], "use adaptrace supersede"],
     [["--set", "generated=x"], "use adaptrace stamp"],
-    [["--unset", "review_requested"], "use adaptrace settle"],
+    [["--unset", "review_requested"], "use adaptrace review"],
     [["--set", "modified=x"], "'modified' is a record"],
   ] as const) {
     const r = await set(dir, ...args);

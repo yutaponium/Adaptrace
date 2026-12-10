@@ -223,14 +223,15 @@ test("outside git, a content changed after a hashed record is stale-generated, b
   expect(issues[0]?.message).toContain(
     "the content (frontmatter: title, dependency keys or sources)",
   );
-  // A review with no change of meaning settles it.
+  // A wording fix of the body, reviewed with no change of meaning, settles
+  // it (review refuses a title changed by hand, ADR-078).
+  await writeFile(path, `${stamped}\nMore text.\n`);
   mock.restore();
   capture();
   expect(
     await run([
-      "stamp",
+      "review",
       "tasks/sender.md",
-      "--verified",
       "--by",
       "human:ito",
       "--bundle",
@@ -502,9 +503,8 @@ test("stamp refuses an --at before the latest record or modified, and an empty -
   const io = capture();
   expect(
     await run([
-      "stamp",
+      "review",
       "tasks/sender.md",
-      "--verified",
       "--by",
       "human:ito",
       "--at",
@@ -603,9 +603,8 @@ test("supersede refuses an --at before a later record of the new document", asyn
   const dir = await copy();
   const io = capture();
   await run([
-    "stamp",
+    "review",
     "decisions/sns.md",
-    "--verified",
     "--by",
     "human:ito",
     "--at",
@@ -797,7 +796,7 @@ test("stamp refuses a generated for an unchanged content, and a quoted key", asy
       dir,
     ]),
   ).toBe(2);
-  expect(io.err()).toContain("use --verified");
+  expect(io.err()).toContain("use adaptrace review");
   const path = join(dir, "tasks/account.md");
   const text = await readFile(path, "utf8");
   // Changed after its record, so the record is written over the key.
@@ -870,9 +869,8 @@ test("a new record is not earlier than a later record (a later --at)", async () 
     .toISOString()
     .replace(/\.\d+Z$/, "Z");
   await run([
-    "stamp",
+    "review",
     "tasks/sender.md",
-    "--verified",
     "--by",
     "human:ito",
     "--at",
@@ -952,9 +950,8 @@ test("stamp records generated after a wrong --verified", async () => {
   await writeFile(path, `${await readFile(path, "utf8")}\nA new rule.\n`);
   expect(
     await run([
-      "stamp",
+      "review",
       "tasks/sender.md",
-      "--verified",
       "--by",
       "human:ito",
       "--bundle",

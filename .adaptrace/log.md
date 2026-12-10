@@ -2,6 +2,7 @@
 
 ## 2026-12-10
 
+* **Create**: [ADR-089](/decisions/adr-089-record-commands.md) を作成した。`settle` と `stamp --verified` を削除し、記録の手段を `review`、`stamp`、`migrate` の3つにする。依頼を残したまま言い回しの修正を記録する `review --keep-requests`、`supersedes` を外す `link --remove`、MCPの `propose_migrate` を追加する（メンテナーの判断）。記録の手段ごとに断る条件が違い、MCPだけのクライアントは規則に合わない文書から抜け出せなかったためである
 * **Create**: [ADR-088](/decisions/adr-088-dependency-hash.md) を作成した。依存先を見直した時点の版を、文書のキー `dependency_sha256` にハッシュで記録する。`stale`、`impact`、`progress`、記録の前の確認は、日時で比べない（メンテナーの判断）。マージ、`stamp`、`sync` の取り込みで、見直していない依存先の変更が `stale` から消えていたためである。データ形式の版を2にする
 * **Create**: [ADR-087](/decisions/adr-087-sync-import-drift.md) を作成した。記録のない変更があるタスクには、`sync` が内容を変える取り込みをしない。`--resolve backlog` を付けても同じである（メンテナーの判断）。取り込むと、手の変更が `content_sha256` に入り、記録済みとして扱われるためである
 * **Create**: [ADR-086](/decisions/adr-086-content-baseline.md) を作成した。記録のない変更は、文書のキー `content_sha256` だけで判定する。値はAdaptraceが最後に書いた、または記録した時点の内容のハッシュで、記録と依頼の項目には `sha256` を書かない（メンテナーの判断）。項目の `sha256` から最も新しいものを日時で推測する判定が、8か所で食い違い、レビューで重い指摘が続いたためである

@@ -1,6 +1,6 @@
 // link (ADR-072): the CLI writes the records for a change of dependencies,
-// so the skills only ask the person what they judged. settle and review
-// are in src/review.ts.
+// so the skills only ask the person what they judged. review is in
+// src/review.ts.
 
 import { posix } from "node:path";
 import { type Bundle, withFiles } from "./bundle";
@@ -25,7 +25,8 @@ import { type Stamp, withModified } from "./stamps";
 import { same } from "./supersede";
 import { validate } from "./validate";
 
-// The dependency keys link changes. supersedes is supersede's own.
+// The dependency keys link changes. supersedes is supersede's own; link
+// only removes it, to break a cycle, for example (ADR-089).
 export const LINK_KEYS = [
   "depends_on",
   "derived_from",
@@ -115,7 +116,7 @@ export function errorsIn(
 // Changes the dependency keys of the document at `path` (ADR-072): adds
 // and removes targets, and leaves the body and the other keys. A new
 // dependency gets a review request (by adaptrace/link), which stays until
-// its entry is removed (settle); with `reviewed`, the person judged that
+// its entry is removed (review); with `reviewed`, the person judged that
 // the body still holds, so verified is written instead. Removing alone
 // does not change the meaning, so it is recorded with verified. A draft
 // is still being written: the change is recorded with generated.
@@ -135,7 +136,18 @@ export function planLink(
   const refused = entryCheck(bundle, [path]);
   if (refused !== null) return { error: refused };
   const fm = doc.frontmatter;
-  if (fm.status === "deprecated") return { error: `${path} is deprecated` };
+  // A deprecated document changes no dependency, but for taking a
+  // supersedes off: one written back to its new document makes a cycle.
+  if (
+    fm.status === "deprecated" &&
+    !(
+      add.length === 0 &&
+      remove.length > 0 &&
+      remove.every((r) => r.key === "supersedes")
+    )
+  ) {
+    return { error: `${path} is deprecated` };
+  }
   // The dependencies whose changes it is compared with now (ADR-088): one
   // added again under another key is not new to it.
   const tracked = new Set(propagatingTargets(bundle, fm, path));
@@ -145,10 +157,17 @@ export function planLink(
   if (options.reviewed && add.length === 0) {
     return { error: "--reviewed is for a new dependency (--add)" };
   }
-  for (const { key } of [...add, ...remove]) {
+  for (const { key } of add) {
     if (!(LINK_KEYS as readonly string[]).includes(key)) {
       return {
-        error: `link changes ${LINK_KEYS.join(", ")}, not '${key}'${key === "supersedes" ? ": use supersede" : ""}`,
+        error: `link adds ${LINK_KEYS.join(", ")}, not '${key}'${key === "supersedes" ? ": use supersede" : ""}`,
+      };
+    }
+  }
+  for (const { key } of remove) {
+    if (![...LINK_KEYS, "supersedes"].includes(key)) {
+      return {
+        error: `link removes ${LINK_KEYS.join(", ")} and supersedes, not '${key}'`,
       };
     }
   }

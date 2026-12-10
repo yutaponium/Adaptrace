@@ -88,3 +88,4 @@
 * [ADR-086](adr-086-content-baseline.md) - 記録のない変更を、Adaptraceが最後に書いた内容のハッシュ1つで判定する
 * [ADR-087](adr-087-sync-import-drift.md) - 記録のない変更があるタスクには、内容を変える取り込みをしない
 * [ADR-088](adr-088-dependency-hash.md) - 依存先を見直した時点の版をハッシュで記録し、日時で比べない
+* [ADR-089](adr-089-record-commands.md) - 記録の手段を review、stamp、migrate の3つにし、MCPに移行のツールを追加する

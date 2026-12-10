@@ -1,0 +1,63 @@
+---
+type: Decision
+title: 記録の手段を review、stamp、migrate の3つにし、MCPに移行のツールを追加する
+state: accepted
+depends_on:
+  - /decisions/adr-077-review-command.md
+  - /decisions/adr-076-mcp-write-tools.md
+  - /decisions/adr-084-remedies.md
+  - /decisions/adr-088-dependency-hash.md
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-10T07:32:59Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T07:32:59Z }
+content_sha256: { frontmatter: "v1:46958e97136c014fefc4cfce9bd5ebbbb04344dc0a439d7af7cc556552629848", body: "v1:f54d3a12ea8a9f32be027ae1662c662484273cb59fe332fd6dc66be6bdf10666" }
+dependency_sha256:
+  /decisions/adr-076-mcp-write-tools.md: v1:6e536c36a77322a1be428183b76cde83a9062503c1a3ec2ce4a5b1061e4bbfac
+  /decisions/adr-077-review-command.md: v1:eb19c19957d0e6ad7ad95a07a7cde9fe3ca7e16929b67e208fe40a950b8c02d1
+  /decisions/adr-084-remedies.md: v1:0bc97d2ca7d274c80200131f2fb14231892c43b51e86640a0f97bf4592917800
+  /decisions/adr-088-dependency-hash.md: v1:8c19227b5493470edaf9ec63a37d2d86527c8668a9fd674ac7b3be3e4cb85b46
+---
+
+# 記録の手段を review、stamp、migrate の3つにし、MCPに移行のツールを追加する
+
+## 背景
+
+- 2026-12-10の設計のレビューで、記録の手段が7通りあり、断る条件がそれぞれ違うと指摘された。`review`、`settle`、`stamp`、`stamp --verified`、`link --reviewed`、`migrate <文書> --by`、`migrate <文書> --reviewed` である
+- `settle` は、ADR-077で `review` を追加した後も残していた。`review --because` が同じことをする
+- `stamp --verified` は、見直しの記録を `review` にまとめた後も残していた。言い回しだけの本文の修正を記録するためである
+- v3.0.0のリリースの後に減らすと、互換性のない変更になる
+- MCPだけのクライアントは、`migrate` が要る文書を規則に合わせられない。`review` と `stamp` が断る文書から、抜け出せない
+
+## 決定
+
+- `settle` を削除する。`settle --because` は `review --because`、`settle --changed` は `review --meaning-changed` で置き換える
+- `stamp --verified` と `stamp --ack` を削除する。見直しの記録は `review` にまとめる。言い回しだけの本文の修正は、`review`（`--meaning-changed` なし）で記録する
+- `review --keep-requests` を追加する。見直しの依頼を残したまま、言い回しの修正を `verified` で記録する。`stamp --verified` でしかできなかった記録である。依頼の内容をまだ判断していない文書でも、手で修正した本文を記録できる
+  - `--meaning-changed` とは一緒に使えない。依頼を残したままの意味の変更は、今までどおり `stamp` で記録する
+  - `--because` とも一緒に使えない。依頼のない文書でも断る
+- `stamp` は、見直しでない内容の変更を `generated` で記録するコマンドにする
+- `link --remove` で `supersedes` を外せるようにする。循環依存を外すときに、`supersedes` を手で外して `stamp --verified` で記録していたためである。外すだけの `link` は `verified` を書くので、依存元は見直しの対象にならない。`supersedes` の追加は、今までどおり `supersede` だけで行う
+- `migrate <文書> --by` と `--reviewed` は残す。移行と、規則に合わない文書の修正のためのコマンドである
+- MCP
+  - `propose_settle` を削除する
+  - `propose_stamp` から `verified` と `ack` を削除する
+  - `propose_review` に `keepRequests` を追加する
+  - `propose_migrate` を追加する。文書を1つ受け取り、`reviewed`、`meaningChanged`、`ack` を選べる。バンドル全体の移行は、CLIだけで行う
+- skill、hook、ガイド、仕様の案内を合わせる
+
+記録の手段は、`review`（見直し）、`stamp`（見直しでない変更）、`migrate`（移行と修正）の3つになる。`link --reviewed` は依存関係の変更と一緒に書く記録なので、そのまま残す。
+
+## 理由
+
+- 同じ記録を書く手段が複数あると、断る条件の違いがレビューで指摘され続ける。ADR-077で、記録の方法をコマンドが文書の状態から決めるようにしたので、利用者が手段を選ぶ必要はない
+- `stamp --verified` でしか書けなかった記録は2つある。依頼を残したままの言い回しの修正と、手で外した `supersedes` である。前者は `review --keep-requests`、後者は `link --remove` で書く（メンテナーの判断）
+- MCPだけのクライアントでも、断られた文書を規則に合わせられる
+
+## 検討した他の案
+
+- `stamp --verified` を残す：記録の手段が4つのままになる
+- 依頼の残る文書では、依頼を先に判断するよう案内する：判断するまで、その文書を書き換えられない
+
+## 結果
+
+- v3.0.0の互換性のない変更に、`settle`、`stamp --verified`、`stamp --ack`、`propose_settle`、`propose_stamp` の `verified` と `ack` の削除が加わる
+- `settle` を使うスクリプトは、`review` に書き換える必要がある。CHANGELOGの更新手順に書く

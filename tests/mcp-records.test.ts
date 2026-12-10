@@ -1,6 +1,7 @@
-// The MCP tools propose_link, propose_settle, propose_stamp and
-// propose_supersede (ADR-076) propose what the CLI's link, settle, stamp
-// and supersede write, and write nothing themselves.
+// The MCP tools propose_link, propose_review, propose_stamp,
+// propose_migrate and propose_supersede (ADR-076, ADR-089) propose what
+// the CLI's link, review, stamp, migrate and supersede write, and write
+// nothing themselves.
 import { afterEach, expect, mock, spyOn, test } from "bun:test";
 import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -142,42 +143,65 @@ test("propose_link proposes what link writes", async () => {
   await mcp.close();
 });
 
-test("propose_settle proposes what settle writes", async () => {
+test("propose_migrate proposes what migrate <document> --reviewed writes, for one document", async () => {
   const [a, b] = [await hashed(), await hashed()];
   for (const dir of [a, b]) {
-    expect(
-      await cli(dir, [
-        "link",
-        "tasks/setup.md",
-        "--add",
-        "depends_on=/decisions/sns.md",
-        "--by",
-        "human:sato",
-        "--write",
-      ]),
-    ).toBe(0);
+    // A request an earlier version wrote, and no content_sha256: the
+    // document does not follow the rules, and review refuses it.
+    const p = join(dir, "tasks/setup.md");
+    await writeFile(
+      p,
+      (await readFile(p, "utf8"))
+        .replace(/^content_sha256: .*\n/m, "")
+        .replace(
+          "\ngenerated:",
+          "\nreview_requested:\n  - { by: adaptrace/supersede, at: 2026-11-30T11:00:00+09:00, because: /decisions/sns.md }\ngenerated:",
+        ),
+    );
   }
-  // The settled file starts from the linked one, in both copies.
   const linked = await readFile(join(a, "tasks/setup.md"), "utf8");
   expect(
-    await cli(b, ["settle", "tasks/setup.md", "--by", "human:sato", "--write"]),
+    await cli(b, [
+      "migrate",
+      "tasks/setup.md",
+      "--reviewed",
+      "--by",
+      "human:sato",
+      "--write",
+    ]),
   ).toBe(0);
   const mcp = await connect(a);
-  const r = await mcp.call("propose_settle", {
+  const r = await mcp.call("propose_migrate", {
     path: "tasks/setup.md",
+    reviewed: true,
     by: "human:sato",
   });
   expect(r.isError).not.toBe(true);
-  expect(r.value.settled).toEqual(["/decisions/sns.md"]);
-  const [file] = r.value.files;
+  // As the other propose_* tools: errors tells a draft not to apply.
+  expect(r.value.errors).toBe(false);
+  expect(r.value.diffs).toHaveLength(1);
+  expect(r.value.documents).toEqual([
+    expect.objectContaining({ path: "tasks/setup.md", steps: ["reviewed"] }),
+  ]);
+  const file = (r.value.files as { path: string; content: string }[]).find(
+    (f) => f.path === "tasks/setup.md",
+  );
   expect(withoutTimes(file?.content ?? "")).toBe(
     withoutTimes(await readFile(join(b, "tasks/setup.md"), "utf8")),
   );
   expect(await readFile(join(a, "tasks/setup.md"), "utf8")).toBe(linked);
+  // meaningChanged and ack are for a review.
+  const refused = await mcp.call("propose_migrate", {
+    path: "tasks/setup.md",
+    meaningChanged: true,
+    by: "human:sato",
+  });
+  expect(refused.isError).toBe(true);
+  expect(refused.text).toBe("meaningChanged is for reviewed: true");
   await mcp.close();
 });
 
-test("propose_stamp proposes what stamp writes, and ack needs verified", async () => {
+test("propose_stamp proposes what stamp writes", async () => {
   const [a, b] = [await copy(), await copy()];
   for (const dir of [a, b]) {
     const p = join(dir, "tasks/setup.md");
@@ -205,20 +229,24 @@ test("propose_stamp proposes what stamp writes, and ack needs verified", async (
     withoutTimes(await readFile(join(b, "tasks/setup.md"), "utf8")),
   );
   expect(await readFile(join(a, "tasks/setup.md"), "utf8")).toBe(edited);
-  const refused = await mcp.call("propose_stamp", {
+  // verified and ack were removed (ADR-089): refused, so that a client of
+  // v2.x gets no generated for a review.
+  for (const removed of [{ verified: true }, { ack: ["decisions/sns.md"] }]) {
+    const refused = await mcp.call("propose_stamp", {
+      paths: ["tasks/setup.md"],
+      by: "human:sato",
+      ...removed,
+    });
+    expect(refused.isError).toBe(true);
+    expect(refused.text).toContain("removed in v3.0.0 (ADR-089)");
+  }
+  const off = await mcp.call("propose_stamp", {
     paths: ["tasks/setup.md"],
     by: "human:sato",
-    ack: ["/decisions/sns.md"],
-  });
-  expect(refused.isError).toBe(true);
-  expect(refused.text).toBe("ack is for verified: true");
-  // An empty ack names nothing: not refused.
-  const empty = await mcp.call("propose_stamp", {
-    paths: ["tasks/setup.md"],
-    by: "human:sato",
+    verified: false,
     ack: [],
   });
-  expect(empty.isError).not.toBe(true);
+  expect(off.isError).not.toBe(true);
   await mcp.close();
 });
 
@@ -360,7 +388,7 @@ test("the record tools refuse what the CLI refuses", async () => {
   });
   expect(supersedes.text).toEndWith(": use propose_supersede");
   // A record without a hash does not follow the rules (ADR-082): the
-  // tools refuse it, as the CLI does, and name the CLI's migrate.
+  // tools refuse it, as the CLI does, and name propose_migrate (ADR-089).
   const raw = await connect(await copy(true));
   const unhashed = await raw.call("propose_link", {
     path: "tasks/setup.md",
@@ -370,7 +398,7 @@ test("the record tools refuse what the CLI refuses", async () => {
   await raw.close();
   expect(unhashed.isError).toBe(true);
   expect(unhashed.text).toStartWith(
-    "tasks/setup.md: it has no content_sha256 (the hash of the content Adaptrace last wrote or recorded): if you checked that its content is as its record records, add the hash with the CLI's adaptrace migrate <document> --by <you>",
+    "tasks/setup.md: it has no content_sha256 (the hash of the content Adaptrace last wrote or recorded): if you checked that its content is as its record records, add the hash: call propose_migrate with by; otherwise review it, then call propose_migrate with reviewed: true and by (meaningChanged: true when the meaning changed)",
   );
   const same = await mcp.call("propose_supersede", {
     old: "decisions/mail.md",
@@ -379,7 +407,57 @@ test("the record tools refuse what the CLI refuses", async () => {
   expect(same.isError).toBe(true);
   expect(same.text).toBe("the old and the new document are the same");
   // by is needed, as --by is for the CLI.
-  const noBy = await mcp.call("propose_settle", { path: "tasks/setup.md" });
+  const noBy = await mcp.call("propose_review", { path: "tasks/setup.md" });
   expect(noBy.isError).toBe(true);
+  await mcp.close();
+});
+
+test("propose_review with keepRequests settles no request, as review --keep-requests", async () => {
+  const [a, b] = [await hashed(), await hashed()];
+  for (const dir of [a, b]) {
+    expect(
+      await cli(dir, [
+        "link",
+        "tasks/setup.md",
+        "--add",
+        "depends_on=/decisions/sns.md",
+        "--by",
+        "human:sato",
+        "--write",
+      ]),
+    ).toBe(0);
+    const p = join(dir, "tasks/setup.md");
+    await writeFile(p, `${await readFile(p, "utf8")}\nReworded.\n`);
+  }
+  expect(
+    await cli(b, [
+      "review",
+      "tasks/setup.md",
+      "--keep-requests",
+      "--by",
+      "human:sato",
+      "--write",
+    ]),
+  ).toBe(0);
+  const mcp = await connect(a);
+  const r = await mcp.call("propose_review", {
+    path: "tasks/setup.md",
+    keepRequests: true,
+    by: "human:sato",
+  });
+  expect(r.isError).not.toBe(true);
+  expect(r.value.settled).toEqual([]);
+  const [file] = r.value.files;
+  expect(withoutTimes(file?.content ?? "")).toBe(
+    withoutTimes(await readFile(join(b, "tasks/setup.md"), "utf8")),
+  );
+  const refused = await mcp.call("propose_review", {
+    path: "tasks/setup.md",
+    keepRequests: true,
+    meaningChanged: true,
+    by: "human:sato",
+  });
+  expect(refused.isError).toBe(true);
+  expect(refused.text).toContain("leave out meaningChanged: true");
   await mcp.close();
 });

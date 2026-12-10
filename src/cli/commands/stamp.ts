@@ -1,5 +1,4 @@
 import { findConcept } from "../../impact";
-import { ackedDocuments } from "../../link";
 import {
   pushWriteTail,
   type StampResult,
@@ -25,16 +24,13 @@ export async function runStamp({
   bundleDir,
   values,
 }: Context): Promise<number> {
-  if (values.ack !== undefined && !values.verified) {
-    throw new UsageError("--ack is for stamp --verified");
-  }
   const format = pickFormat(values.format, ["text", "json"]);
   const docs = dir === undefined ? [] : [dir, ...rest];
   if (docs.length === 0) throw new UsageError("stamp needs a document");
-  // The person who changed or reviewed the content: not guessed.
+  // The person who changed the content: not guessed.
   if (values.by === undefined || values.by.trim() === "") {
     throw new UsageError(
-      "stamp needs --by: who changed or reviewed the content, such as human:sato",
+      "stamp needs --by: who changed the content, such as human:sato",
     );
   }
   const at = atOption(values.at);
@@ -54,15 +50,9 @@ export async function runStamp({
     paths(),
     read,
     { by, at },
-    {
-      verified: values.verified ?? false,
-      given: values.at !== undefined,
-      ack: (() => {
-        const acked = ackedDocuments(bundle, values.ack ?? []);
-        if ("error" in acked) throw new UsageError(acked.error);
-        return acked;
-      })(),
-    },
+    // A review is recorded with review (ADR-089): stamp records a change
+    // of the content, with generated.
+    { verified: false, given: values.at !== undefined },
   );
   if ("error" in plan) throw new UsageError(plan.error);
   const set = proposeFiles(bundle, plan.changes);
@@ -127,6 +117,6 @@ export const stampCommand: Command = {
   name: "stamp",
   takesDocument: true,
   extraPositionals: "any",
-  options: ["format", "at", "write", "by", "verified", "ack"],
+  options: ["format", "at", "write", "by"],
   run: runStamp,
 };

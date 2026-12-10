@@ -11,7 +11,7 @@ import { type SeenMode, withSeen } from "./seen";
 
 export type RecordKind =
   // The person reviewed the document against its dependencies, with no
-  // change of meaning: review, stamp --verified, link --reviewed, a link
+  // change of meaning: review, link --reviewed, a link
   // that only removes, migrate --reviewed, assess's verified proposal.
   | "reviewed"
   // Reviewed, and the meaning changed: review --meaning-changed, migrate

@@ -1,14 +1,9 @@
-// settle and review (ADR-067, ADR-072, ADR-077): the CLI writes the record
+// review (ADR-067, ADR-072, ADR-077, ADR-089): the CLI writes the record
 // of a review and settles the review requests it answers, so the skills
 // only ask the person what they judged.
 import type { Bundle, Concept } from "./bundle";
 import { entryCheck } from "./conformance";
-import {
-  latestRecords,
-  newestEntries,
-  staleGenerated,
-  wellFormedRecord,
-} from "./drift";
+import { latestRecords, newestEntries, wellFormedRecord } from "./drift";
 import {
   comments,
   editFrontmatter,
@@ -76,34 +71,13 @@ function settledBecause(
     .filter((b): b is string => b !== null);
 }
 
-// Settles the review requests of the document at `path` (ADR-067,
-// ADR-072): removes their entries (those for `because`, or all) and, in
-// the same write, records the review with verified, or with generated when
-// the body was changed too (`changed`).
-export function planSettle(
-  bundle: Bundle,
-  path: string,
-  because: string[],
-  read: (path: string) => string,
-  stamp: Stamp,
-  options: { changed?: boolean; ack?: string[]; given?: boolean } = {},
-): SettleChange | { error: string } {
-  const change = planReviewed(bundle, path, because, read, stamp, {
-    ...options,
-    command: "settle",
-  });
-  if ("error" in change) return change;
-  const { recorded: _, ...settled } = change;
-  return settled;
-}
-
 // Records the review of the document at `path` (ADR-077): the person says
 // whether the meaning changed (`changed`) and whether the files named in
 // resource and sources were reviewed too (`files`); how it is recorded
 // follows from the document. Its review requests (those for `because`, or
-// all) are settled in the same write. Unlike settle, a document with no
-// request and a draft are recorded too, and a content changed by hand
-// without a change of meaning is recorded with verified.
+// all) are settled in the same write. A document with no request and a
+// draft are recorded too, and a content changed by hand without a change
+// of meaning is recorded with verified. It replaced settle (ADR-089).
 export function planReview(
   bundle: Bundle,
   path: string,
@@ -115,12 +89,10 @@ export function planReview(
     files?: boolean;
     ack?: string[];
     given?: boolean;
+    keepRequests?: boolean;
   } = {},
 ): ReviewChange | { error: string } {
-  return planReviewed(bundle, path, because, read, stamp, {
-    ...options,
-    command: "review",
-  });
+  return planReviewed(bundle, path, because, read, stamp, options);
 }
 
 function planReviewed(
@@ -130,36 +102,43 @@ function planReviewed(
   read: (path: string) => string,
   stamp: Stamp,
   options: {
-    command: "settle" | "review";
     changed?: boolean;
     files?: boolean;
     ack?: string[];
     given?: boolean;
+    // A wording fix recorded while the review requests wait for their
+    // review (ADR-089): none is settled. It took the place of stamp
+    // --verified; a change of meaning is recorded with stamp.
+    keepRequests?: boolean;
   },
 ): ReviewChange | { error: string } {
-  const settle = options.command === "settle";
-  const changedOption = settle ? "--changed" : "--meaning-changed";
+  const changedOption = "--meaning-changed";
+  if (options.keepRequests && (options.changed || because.length > 0)) {
+    return {
+      error: `--keep-requests records a review that settles no request and changes no meaning: leave out ${options.changed ? "--meaning-changed (record a change of meaning with adaptrace stamp)" : "--because"}`,
+    };
+  }
   const doc = bundle.concepts.get(path);
   if (doc === undefined) return { error: `${path} is not in the bundle` };
   // The entry check (ADR-082).
   const refusedEntry = entryCheck(bundle, [path]);
   if (refusedEntry !== null) return { error: refusedEntry };
   const fm = doc.frontmatter;
-  if (settle && fm.status === "draft") {
-    return {
-      error: `${path} is a draft (status: draft): approve it first (remove status, or set it to stable), then adaptrace settle`,
-    };
-  }
   const list = fm.review_requested;
   if (list !== undefined && list !== null && !Array.isArray(list)) {
     return { error: `review_requested in ${path} is not a list; fix it first` };
   }
   const entries: unknown[] = Array.isArray(list) ? list : [];
-  if (entries.length === 0 && (settle || because.length > 0)) {
+  if (entries.length === 0 && because.length > 0) {
     return { error: `${path} has no review request` };
   }
+  if (entries.length === 0 && options.keepRequests) {
+    return {
+      error: `${path} has no review request; leave out --keep-requests`,
+    };
+  }
   // A dependency whose document is gone is left as it is (link removes
-  // it); settle and review change no dependency, so they add no error.
+  // it); review changes no dependency, so it adds no error.
   if (
     errorsIn(bundle, path, ["dependency-target"]) ||
     buildGraph(bundle).unresolved.some(
@@ -176,7 +155,7 @@ function planReviewed(
         : undefined;
     return typeof b === "string" ? b : null;
   };
-  let picked = entries.map(() => because.length === 0);
+  let picked = entries.map(() => because.length === 0 && !options.keepRequests);
   for (const b of because) {
     // A document that no longer exists is matched by how it is written.
     const to = namedDocument(bundle, b);
@@ -210,26 +189,20 @@ function planReviewed(
   }
   const settled = entries.filter((_, i) => picked[i]).map(from);
   const kept = entries.filter((_, i) => !picked[i]);
-  if (settle && !options.changed && staleGenerated(bundle, doc) !== undefined) {
-    return {
-      error: `${path}: its content changed after Adaptrace last wrote or recorded it (stale-generated); if the body was fixed in this review and its meaning changed, give --changed; if only the wording changed, record that first with adaptrace stamp --verified, then adaptrace settle`,
-    };
-  }
   // A person edits only the body by hand; the title, the dependency keys
   // and sources are changed with the CLI, the MCP tools or the skills,
   // which record the change (ADR-078). review records a review of the
   // body, so such a change left without a record is recorded first, with
-  // or without --meaning-changed. content_sha256 tells it (ADR-086). settle
-  // without --changed refuses any change (stale-generated above).
+  // or without --meaning-changed. content_sha256 tells it (ADR-086).
   const recorded = latestRecords(fm).length > 0;
-  const moved = settle && !options.changed ? false : frontmatterMoved(doc);
+  const moved = frontmatterMoved(doc);
   if (moved === true) {
     return {
-      error: `${path}: its title, dependency keys or sources changed by hand after Adaptrace last wrote or recorded it; ${settle ? "settle" : "review"} records a body edited by hand only: record that change with adaptrace stamp first, or undo a dependency edited by hand and make it with adaptrace link`,
+      error: `${path}: its title, dependency keys or sources changed by hand after Adaptrace last wrote or recorded it; review records a body edited by hand only: record that change with adaptrace stamp first, or undo a dependency edited by hand and make it with adaptrace link`,
     };
   }
   // Never recorded: a review of no recorded content would date it.
-  if (!settle && !options.changed && !recorded) {
+  if (!options.changed && !recorded) {
     return {
       error: `${path} has no record of its content (generated); give --meaning-changed to record it with generated, or record it with adaptrace stamp first`,
     };
@@ -274,8 +247,9 @@ function planReviewed(
         : null;
   // An empty list goes too: no request is left.
   const emptyList = entries.length === 0 && list !== undefined;
+  // --keep-requests settles none: review_requested is left as written.
   const edited =
-    entries.length === 0
+    entries.length === 0 || options.keepRequests
       ? Object.keys(files).length === 0 && !emptyList
         ? before
         : safeEdit(before, files, emptyList ? ["review_requested"] : [])

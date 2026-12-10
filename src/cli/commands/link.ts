@@ -6,7 +6,7 @@ import {
   pushWriteTail,
 } from "../../output";
 import { proposeFiles } from "../../propose";
-import { planReview, planSettle } from "../../review";
+import { planReview } from "../../review";
 import {
   atOption,
   type Command,
@@ -18,16 +18,16 @@ import {
   writeChanges,
 } from "../shared";
 
-// link, settle and review: one runner, as they share their options and
-// output (a change of one document).
+// link and review: one runner, as they share their options and output (a
+// change of one document).
 export async function runRecordCommand({
   command: name,
   dir,
   bundleDir,
   values,
 }: Context): Promise<number> {
-  // Only link, settle and review are sent here.
-  const command = name as "link" | "settle" | "review";
+  // Only link and review are sent here.
+  const command = name as "link" | "review";
   const format = pickFormat(values.format, ["text", "json"]);
   if (dir === undefined) {
     throw new UsageError(`${command} needs a document`);
@@ -65,18 +65,13 @@ export async function runRecordCommand({
           stamp,
           { reviewed: values.reviewed ?? false, ack: values.ack, given },
         )
-      : command === "settle"
-        ? planSettle(bundle, path, values.because ?? [], read, stamp, {
-            changed: values.changed ?? false,
-            ack: values.ack,
-            given,
-          })
-        : planReview(bundle, path, values.because ?? [], read, stamp, {
-            changed: values["meaning-changed"] ?? false,
-            files: values.files ?? false,
-            ack: values.ack,
-            given,
-          });
+      : planReview(bundle, path, values.because ?? [], read, stamp, {
+          changed: values["meaning-changed"] ?? false,
+          files: values.files ?? false,
+          ack: values.ack,
+          given,
+          keepRequests: values["keep-requests"] ?? false,
+        });
   if ("error" in change) throw new UsageError(change.error);
   const set = proposeFiles(bundle, [change]);
   const errors = set.newIssues.some((i) => i.severity === "error");
