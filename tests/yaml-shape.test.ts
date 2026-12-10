@@ -27,6 +27,17 @@ test("content keys in the shape JSON has pass, however they are written (ADR-091
     "sources:\n  - title: a\n  - title: a",
     "depends_on:\n  - /a # &x\n  - '/b'",
     "\"title\": a\n'depends_on': /b",
+    "title: >-\n  folded\n  text\n\n  para\nstate: x",
+    "title: Support\n  *starred* item",
+    "title: ?foo !bar",
+    "sources:\n  - title: x\n    tags: [title: 1]",
+    "url:x: y\ntitle: a",
+    'title: x\n"a\\x41": b',
+    "type: Task\nmeta: {\n  a: 1\n}",
+    "depends_on: [\n  /a,\n  /b\n]",
+    "{}",
+    "  title: a\n  type: Task",
+    "title: 'it''s'\nsources: [{title: \"a\\tb\", url: 'x'}]",
     // Outside the content keys, YAML is not checked.
     "title: x\nstate: !foo y\nmeta: &a 1\nother: *a",
   ]) {
@@ -45,10 +56,21 @@ test("the YAML features whose result differs between parsers are found in the co
     ["sources:\n  - 1: a", ["non-string-key"]],
     ["sources:\n  - {true: a}", ["non-string-key"]],
     ["sources:\n  - ? title\n    : a", ["explicit-key"]],
-    ["sources:\n  - size: -0x1f", ["signed-hex-octal"]],
+    ["sources:\n  - size: -0x1f", ["parser-difference"]],
+    ["sources:\n  - size: 0x10000000000000000", ["parser-difference"]],
     ["sources:\n  - size: .inf", ["non-finite-number"]],
-    ["? title\n: x", ["unreadable-root-key"]],
-    ["{title: x}", ["unreadable-root-key"]],
+    ["? title\n: x", ["explicit-key"]],
+    ["{title: !!str x}", ["tag"]],
+    ["&k title: x", ["unreadable"]],
+    ["sources:\n  - title: |\n      text\n    resource: !!binary x", ["tag"]],
+    [
+      "sources:\n  - title: |\n      text\n    resource: a\n    resource: b",
+      ["duplicate-key"],
+    ],
+    ["  title: !!str 12\n  type: Task", ["tag"]],
+    ['sources: [{"title":!!str 12}]', ["tag"]],
+    ['sources: [{"title":1,"title":2}]', ["duplicate-key"]],
+    ['sources: [{"\\u0061": 1, a: 2}]', ["duplicate-key"]],
   ];
   for (const [yaml, want] of cases) {
     expect({ yaml, found: issues(yaml) }).toEqual({ yaml, found: want });

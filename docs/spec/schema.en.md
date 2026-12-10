@@ -282,8 +282,11 @@ content_sha256: { frontmatter: "v1:3a7f...", body: "v1:9c1e..." }
   - What YAML parsers read differently cannot be used in the content keys. It is a `validate` error (`non-json-content`) ([ADR-091](../../.adaptrace/decisions/adr-091-hash-json-shape.md)); fix it by hand
     - Tags (such as `!!str`), anchors and aliases (`&`, `*`), merge keys (`<<`) and explicit keys (`?`)
     - Keys that are not strings (such as `1:` and `true:`), and a key given twice in the same mapping
-    - Hexadecimal and octal numbers with a sign (such as `-0x1f`), and numbers that are not finite (`.inf`, `.nan`)
-    - A merge key at the top level, and a top-level key that cannot be read (such as an explicit key or a flow mapping), as they may set a content key
+    - Numbers that are not finite (`.inf`, `.nan`)
+    - A value the YAML 1.2 core schema and the implementation's parser read differently (such as `-0x1f`, or a hexadecimal number above 2^64)
+    - A merge key or an explicit key at the top level, and a top-level key with a tag or an anchor, as they may set a content key
+    - A form the check cannot read. Write the content keys more simply
+  - The check reads the content keys again by the YAML 1.2 core schema, and compares them with what the implementation's parser read
   - The values become JSON without whitespace, as ECMAScript's `JSON.stringify` writes it, with the keys of each object put in the order of UTF-16 code units first. It is hashed in UTF-8
     - Keys that are array indexes (`"0"` to `"4294967294"`, with no sign and no leading `0`) come before the other keys, in numeric order, as ECMAScript orders an object's properties. `"-1"` and `"01"` are in UTF-16 order like the other keys
     - Numbers are read as IEEE 754 doubles and written as ECMAScript writes them: `1.0` and `1` are the same, a large integer loses precision, and `-0` becomes `0`

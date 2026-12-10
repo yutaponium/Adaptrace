@@ -1,12 +1,12 @@
 // Whether the content keys of a frontmatter are written in the shape JSON
 // has (ADR-091): the v1 content hash is defined for that shape only, read
-// by the YAML 1.2 core schema. YAML features whose result differs between
-// parsers, or which JSON has no form for, are found in the text, as the
-// parsed value no longer shows them: tags, anchors and aliases, merge
-// keys, explicit keys, keys that are not strings, keys given twice, hex and
-// octal numbers with a sign; and, in the value, numbers that are not finite.
+// by the YAML 1.2 core schema. The frontmatter is read again here by the
+// core schema, without tags, anchors, aliases, merge keys or keys that are
+// not strings; a content key whose value differs from what Bun read, or
+// that uses one of these, is reported. A mistake here shows as a
+// difference, not as a document that passes.
 
-// What is found, in the order it is first seen, at most once each.
+// What is found, at most once each.
 export type ShapeIssue =
   | "tag"
   | "anchor"
@@ -14,9 +14,9 @@ export type ShapeIssue =
   | "explicit-key"
   | "non-string-key"
   | "duplicate-key"
-  | "signed-hex-octal"
   | "non-finite-number"
-  | "unreadable-root-key";
+  | "parser-difference"
+  | "unreadable";
 
 const SHAPE_MESSAGES: Record<ShapeIssue, string> = {
   tag: "a tag (!)",
@@ -25,84 +25,638 @@ const SHAPE_MESSAGES: Record<ShapeIssue, string> = {
   "explicit-key": "an explicit key (?)",
   "non-string-key": "a key that is not a string (a number, true, null)",
   "duplicate-key": "a key given twice",
-  "signed-hex-octal":
-    "a hexadecimal or octal number with a sign, which YAML parsers read differently",
   "non-finite-number": "a number that is not finite (.inf, .nan)",
-  "unreadable-root-key":
-    "a top-level key this check cannot read, which may set a content key",
+  "parser-difference":
+    "a value read otherwise by the YAML 1.2 core schema (such as -0x1f, or a hexadecimal number above 2^64)",
+  unreadable:
+    "a form this check cannot read (write the content keys more simply)",
 };
 
 export function shapeMessage(issue: ShapeIssue): string {
   return SHAPE_MESSAGES[issue];
 }
 
-// The YAML 1.2 core schema's scalars that are not strings, as plain text.
-const NON_STRING_PLAIN =
-  /^(?:null|Null|NULL|~|true|True|TRUE|false|False|FALSE|[-+]?[0-9]+|0o[0-7]+|0x[0-9a-fA-F]+|[-+]?(?:\.[0-9]+|[0-9]+(?:\.[0-9]*)?)(?:[eE][-+]?[0-9]+)?|[-+]?(?:\.inf|\.Inf|\.INF)|\.nan|\.NaN|\.NAN)$/;
-const SIGNED_HEX_OCTAL = /^[-+]0(?:x[0-9a-fA-F]+|o[0-7]+)$/;
+class Unreadable extends Error {}
 
-// The issues in the content keys `keys` of a frontmatter: `yaml` its text
-// between the delimiters, `fm` its parsed value.
-export function contentShapeIssues(
-  yaml: string,
-  fm: Record<string, unknown> | null,
-  keys: readonly string[],
-): ShapeIssue[] {
-  const found = new Set<ShapeIssue>();
-  const lines = yaml.split(/\r?\n/);
-  const rootKeys = new Set<string>();
-  let entry: string[] | null = null;
-  const flush = () => {
-    if (entry !== null) scanValue(entry.join("\n"), found);
-    entry = null;
-  };
-  for (const line of lines) {
-    // A line at column 0 starts a top-level key, but for a comment, a blank
-    // line and a block sequence item of the key before.
-    if (/^(?:[ \t]|#|$|-(?:[ \t]|$))/.test(line)) {
-      entry?.push(line);
-      continue;
-    }
-    flush();
-    const key = rootKey(line);
-    if (key === null) {
-      found.add("unreadable-root-key");
-      continue;
-    }
-    if (key === "<<") {
-      found.add("merge-key");
-      continue;
-    }
-    const isContent = keys.includes(key);
-    if (isContent && rootKeys.has(key)) found.add("duplicate-key");
-    rootKeys.add(key);
-    if (isContent) entry = [line.slice(line.indexOf(":") + 1)];
+const fail = (why: string): never => {
+  throw new Unreadable(why);
+};
+
+const FLOW_INDICATORS = ",[]{}";
+
+// The YAML 1.2 core schema's reading of a plain scalar.
+export function resolvePlain(text: string): unknown {
+  if (/^(?:null|Null|NULL|~|)$/.test(text)) return null;
+  if (/^(?:true|True|TRUE)$/.test(text)) return true;
+  if (/^(?:false|False|FALSE)$/.test(text)) return false;
+  if (/^[-+]?[0-9]+$/.test(text)) return Number(text);
+  if (/^0o[0-7]+$/.test(text)) return Number.parseInt(text.slice(2), 8);
+  if (/^0x[0-9a-fA-F]+$/.test(text)) return Number.parseInt(text.slice(2), 16);
+  if (
+    /^[-+]?(?:\.[0-9]+|[0-9]+(?:\.[0-9]*)?)(?:[eE][-+]?[0-9]+)?$/.test(text)
+  ) {
+    return Number(text);
   }
-  flush();
-  for (const key of keys) {
-    if (fm !== null && hasNonFinite(fm[key])) found.add("non-finite-number");
+  if (/^[-+]?(?:\.inf|\.Inf|\.INF)$/.test(text)) {
+    return text.startsWith("-")
+      ? Number.NEGATIVE_INFINITY
+      : Number.POSITIVE_INFINITY;
   }
-  return [...found];
+  if (/^(?:\.nan|\.NaN|\.NAN)$/.test(text)) return Number.NaN;
+  return text;
 }
 
-// The key of a top-level line, unquoted, or null when it is not a plain or
-// quoted key followed by ':' (an explicit key, a tag or anchor on the key,
-// a flow mapping).
-function rootKey(line: string): string | null {
-  const m =
-    /^(?:"((?:[^"\\]|\\.)*)"|'((?:[^']|'')*)'|([^\s"'!&*?{[\]},|>%@`#][^:#]*?))[ \t]*:(?:[ \t]|$)/.exec(
-      line,
-    );
-  if (m === null) return null;
-  if (m[1] !== undefined) {
-    try {
-      return JSON.parse(`"${m[1]}"`) as string;
-    } catch {
-      return null;
+const ESCAPES: Record<string, string> = {
+  "0": "\0",
+  a: "\x07",
+  b: "\b",
+  t: "\t",
+  "\t": "\t",
+  n: "\n",
+  v: "\v",
+  f: "\f",
+  r: "\r",
+  e: "\x1b",
+  " ": " ",
+  '"': '"',
+  "/": "/",
+  "\\": "\\",
+  N: "\x85",
+  _: "\xa0",
+  L: " ",
+  P: " ",
+};
+
+// A reader of one frontmatter. Issues go to `sink`, set per top-level key.
+class Reader {
+  readonly lines: string[];
+  line = 0;
+  col = 0;
+  sink = new Set<ShapeIssue>();
+
+  constructor(text: string) {
+    this.lines = text.split(/\r?\n/);
+    for (const l of this.lines) {
+      if (/^ *\t/.test(l) && l.trim() !== "") fail("a tab in the indent");
     }
   }
-  if (m[2] !== undefined) return m[2].replace(/''/g, "'");
-  return m[3] ?? null;
+
+  get text(): string {
+    return this.lines[this.line] ?? "";
+  }
+  get ch(): string {
+    return this.text[this.col] ?? "\n";
+  }
+  at(offset: number): string {
+    return this.text[this.col + offset] ?? "\n";
+  }
+  get eof(): boolean {
+    return this.line >= this.lines.length;
+  }
+
+  skipSpaces(): void {
+    while (this.ch === " " || this.ch === "\t") this.col++;
+  }
+  // At the end of the line, or before a comment.
+  atLineEnd(): boolean {
+    return (
+      this.ch === "\n" ||
+      (this.ch === "#" && (this.col === 0 || /\s/.test(this.at(-1))))
+    );
+  }
+  // To the next line with content (not blank, not only a comment);
+  // returns its indent, or -1 at the end.
+  nextContentLine(): number {
+    this.line++;
+    this.col = 0;
+    while (!this.eof) {
+      const t = this.text;
+      const indent = t.length - t.trimStart().length;
+      const rest = t.slice(indent);
+      if (rest !== "" && !rest.startsWith("#")) {
+        this.col = indent;
+        return indent;
+      }
+      this.line++;
+    }
+    return -1;
+  }
+  // The indent of the next line with content, without moving.
+  peekIndent(): number {
+    for (let l = this.line + 1; l < this.lines.length; l++) {
+      const t = this.lines[l] as string;
+      const indent = t.length - t.trimStart().length;
+      const rest = t.slice(indent);
+      if (rest !== "" && !rest.startsWith("#")) return indent;
+    }
+    return -1;
+  }
+  peekLine(): string {
+    for (let l = this.line + 1; l < this.lines.length; l++) {
+      const t = (this.lines[l] as string).trimStart();
+      if (t !== "" && !t.startsWith("#")) return t;
+    }
+    return "";
+  }
+  endLine(): void {
+    this.skipSpaces();
+    if (!this.atLineEnd()) fail(`unexpected '${this.ch}'`);
+  }
+
+  // Tags and anchors before a node: recorded, and skipped.
+  properties(flow: boolean): void {
+    for (;;) {
+      if (this.ch === "!") this.sink.add("tag");
+      else if (this.ch === "&") this.sink.add("anchor");
+      else return;
+      while (
+        !/\s/.test(this.at(0)) &&
+        this.at(0) !== "\n" &&
+        !(flow && FLOW_INDICATORS.includes(this.at(0)))
+      ) {
+        this.col++;
+      }
+      this.skipSpaces();
+    }
+  }
+
+  // A key at the current place: its text and whether it was plain, or
+  // null. Moves past the ':' when it is one.
+  tryKey(flow: boolean): { name: string; plain: boolean } | null {
+    const line = this.line;
+    const col = this.col;
+    let name: string;
+    let plain = false;
+    if (this.ch === '"' || this.ch === "'") {
+      name = this.quoted();
+      if (this.line !== line) {
+        this.line = line;
+        this.col = col;
+        return null;
+      }
+      this.skipSpaces();
+      if (
+        this.at(0) === ":" &&
+        (flow || /\s/.test(this.at(1)) || this.at(1) === "\n")
+      ) {
+        this.col++;
+        return { name, plain };
+      }
+    } else if (this.plainStarts(flow)) {
+      plain = true;
+      name = this.plainLine(flow);
+      this.skipSpaces();
+      if (this.ch === ":" && this.valueIndicator(flow)) {
+        this.col++;
+        return { name, plain };
+      }
+    }
+    this.line = line;
+    this.col = col;
+    return null;
+  }
+
+  valueIndicator(flow: boolean): boolean {
+    const n = this.at(1);
+    return n === "\n" || /\s/.test(n) || (flow && FLOW_INDICATORS.includes(n));
+  }
+
+  plainStarts(flow: boolean): boolean {
+    const c = this.ch;
+    if (c === "\n") return false;
+    if ("-?:".includes(c)) {
+      const n = this.at(1);
+      return !(
+        n === "\n" ||
+        /\s/.test(n) ||
+        (flow && FLOW_INDICATORS.includes(n))
+      );
+    }
+    return !",[]{}#&*!|>'\"%@`".includes(c) && !/\s/.test(c);
+  }
+
+  // A plain scalar's text on the current line.
+  plainLine(flow: boolean): string {
+    const start = this.col;
+    for (;;) {
+      const c = this.ch;
+      if (c === "\n") break;
+      if (c === ":" && this.valueIndicator(flow)) break;
+      if (c === "#" && /\s/.test(this.at(-1))) break;
+      if (flow && FLOW_INDICATORS.includes(c)) break;
+      this.col++;
+    }
+    return this.text.slice(start, this.col).trimEnd();
+  }
+
+  // A plain scalar, over lines more indented than `n`.
+  plain(n: number, flow: boolean): string {
+    let out = this.plainLine(flow);
+    for (;;) {
+      this.skipSpaces();
+      if (this.ch !== "\n") return out;
+      // Lines after it, more indented, not a comment, continue it.
+      let l = this.line + 1;
+      let empty = 0;
+      while (l < this.lines.length && (this.lines[l] as string).trim() === "") {
+        l++;
+        empty++;
+      }
+      if (l >= this.lines.length) return out;
+      const t = this.lines[l] as string;
+      const indent = t.length - t.trimStart().length;
+      const rest = t.slice(indent);
+      if ((!flow && indent <= n) || rest.startsWith("#")) return out;
+      if (flow && FLOW_INDICATORS.includes(rest[0] as string)) return out;
+      this.line = l;
+      this.col = indent;
+      const more = this.plainLine(flow);
+      if (more === "") return out;
+      out += empty === 0 ? ` ${more}` : "\n".repeat(empty) + more;
+    }
+  }
+
+  // A quoted scalar from its opening quote, over lines as YAML folds them.
+  quoted(): string {
+    const q = this.ch;
+    this.col++;
+    let out = "";
+    for (;;) {
+      if (this.eof) fail("a quoted scalar is not closed");
+      const c = this.ch;
+      if (c === "\n") {
+        // Folding: trailing spaces go; one break is a space, more are
+        // breaks; the next line's leading spaces go.
+        out = out.replace(/[ \t]+$/, "");
+        let empty = 0;
+        this.line++;
+        this.col = 0;
+        while (!this.eof && this.text.trim() === "") {
+          empty++;
+          this.line++;
+        }
+        if (this.eof) fail("a quoted scalar is not closed");
+        this.skipSpaces();
+        out += empty === 0 ? " " : "\n".repeat(empty);
+        continue;
+      }
+      if (q === "'" && c === "'") {
+        if (this.at(1) === "'") {
+          out += "'";
+          this.col += 2;
+          continue;
+        }
+        this.col++;
+        return out;
+      }
+      if (q === '"' && c === '"') {
+        this.col++;
+        return out;
+      }
+      if (q === '"' && c === "\\") {
+        const e = this.at(1);
+        if (e === "\n") {
+          // An escaped break: joined without a space.
+          this.line++;
+          this.col = 0;
+          if (this.eof) fail("a quoted scalar is not closed");
+          this.skipSpaces();
+          continue;
+        }
+        const hex = { x: 2, u: 4, U: 8 }[e];
+        if (hex !== undefined) {
+          const digits = this.text.slice(this.col + 2, this.col + 2 + hex);
+          if (!new RegExp(`^[0-9a-fA-F]{${hex}}$`).test(digits)) {
+            fail("a bad escape");
+          }
+          out += String.fromCodePoint(Number.parseInt(digits, 16));
+          this.col += 2 + hex;
+          continue;
+        }
+        const s = ESCAPES[e];
+        if (s === undefined) fail("a bad escape");
+        out += s;
+        this.col += 2;
+        continue;
+      }
+      out += c;
+      this.col++;
+    }
+  }
+
+  // A block scalar from its indicator; `n` is the indent of its parent.
+  blockScalar(n: number): string {
+    const folded = this.ch === ">";
+    this.col++;
+    let chomp: "clip" | "strip" | "keep" = "clip";
+    let explicit = 0;
+    for (let k = 0; k < 2; k++) {
+      if (this.ch === "-") chomp = "strip";
+      else if (this.ch === "+") chomp = "keep";
+      else if (/[1-9]/.test(this.ch)) explicit = Number(this.ch);
+      else break;
+      this.col++;
+    }
+    this.endLine();
+    // The content's indent: given, or the first line with text.
+    let indent = explicit > 0 ? Math.max(n, 0) + explicit : -1;
+    const body: string[] = [];
+    let l = this.line + 1;
+    for (; l < this.lines.length; l++) {
+      const t = this.lines[l] as string;
+      const lead = t.length - t.trimStart().length;
+      if (t.trim() === "") {
+        body.push(t);
+        continue;
+      }
+      if (indent === -1) {
+        if (lead <= n) break;
+        indent = lead;
+      }
+      if (lead < indent) break;
+      body.push(t);
+    }
+    // Blank lines at the end that belong to what follows are not ours,
+    // but they only count for keep, as breaks; fine either way.
+    this.line = l - 1;
+    this.col = (this.lines[this.line] as string).length;
+    if (indent === -1) indent = Math.max(n + 1, 0);
+    const texts = body.map((t) =>
+      t.trim() === "" ? t.slice(indent) : t.slice(indent),
+    );
+    let last = texts.length;
+    while (last > 0 && (texts[last - 1] as string).trim() === "") last--;
+    const content = texts.slice(0, last);
+    const trailing = texts.length - last;
+    let out: string;
+    if (!folded) {
+      out = content.join("\n");
+    } else {
+      out = "";
+      let empty = 0;
+      let started = false;
+      let prevMore = false;
+      for (const t of content) {
+        if (t === "" || (t.trim() === "" && !/^[ \t]/.test(t))) {
+          empty++;
+          continue;
+        }
+        const more = /^[ \t]/.test(t);
+        if (!started) out += "\n".repeat(empty);
+        else if (prevMore || more) out += "\n".repeat(empty + 1);
+        else out += empty > 0 ? "\n".repeat(empty) : " ";
+        out += t;
+        started = true;
+        prevMore = more;
+        empty = 0;
+      }
+    }
+    if (content.length === 0) {
+      return chomp === "keep" ? "\n".repeat(trailing) : "";
+    }
+    if (chomp === "strip") return out;
+    if (chomp === "clip") return `${out}\n`;
+    return `${out}\n${"\n".repeat(trailing)}`;
+  }
+
+  // A key read and checked; returns its string.
+  key(k: { name: string; plain: boolean }, seen: Set<string>): string {
+    if (k.plain && k.name === "<<") this.sink.add("merge-key");
+    else if (k.plain && typeof resolvePlain(k.name) !== "string") {
+      this.sink.add("non-string-key");
+    }
+    if (seen.has(k.name)) this.sink.add("duplicate-key");
+    seen.add(k.name);
+    return k.name;
+  }
+
+  // The value after a key's ':' or a sequence's '-' at indent `n`.
+  // `compact`: after '-', where a mapping or a sequence may start on the
+  // same line, at its column.
+  value(n: number, compact: boolean): unknown {
+    this.skipSpaces();
+    this.properties(false);
+    if (this.atLineEnd()) {
+      const indent = this.peekIndent();
+      const next = this.peekLine();
+      if (indent > n || (indent === n && !compact && /^-(\s|$)/.test(next))) {
+        this.nextContentLine();
+        return this.blockNode(indent, indent === n);
+      }
+      return null;
+    }
+    if (compact) {
+      if (this.ch === "-" && /\s|\n/.test(this.at(1))) {
+        return this.sequence(this.col);
+      }
+      const save = this.col;
+      if (this.tryKey(false) !== null) {
+        this.col = save;
+        return this.mapping(this.col);
+      }
+      if (this.ch === "?" && /\s|\n/.test(this.at(1))) {
+        return this.mapping(this.col);
+      }
+    }
+    return this.inline(n);
+  }
+
+  // A node starting on a new line at `indent`.
+  blockNode(indent: number, seqOnly: boolean): unknown {
+    this.properties(false);
+    if (this.ch === "-" && /\s|\n/.test(this.at(1))) {
+      return this.sequence(indent);
+    }
+    if (seqOnly) fail("a node at the indent of its parent");
+    const save = this.col;
+    if (
+      (this.ch === "?" && /\s|\n/.test(this.at(1))) ||
+      this.tryKey(false) !== null
+    ) {
+      this.col = save;
+      return this.mapping(this.col);
+    }
+    return this.inline(indent - 1);
+  }
+
+  // A scalar, a flow collection or an alias, on the current line.
+  inline(n: number): unknown {
+    const c = this.ch;
+    if (c === "*") {
+      this.sink.add("anchor");
+      while (!/\s/.test(this.ch) && this.ch !== "\n") this.col++;
+      this.endLine();
+      return undefined;
+    }
+    let v: unknown;
+    if (c === "[" || c === "{") v = this.flow();
+    else if (c === '"' || c === "'") v = this.quoted();
+    else if (c === "|" || c === ">") return this.blockScalar(n);
+    else if (this.plainStarts(false)) {
+      v = resolvePlain(this.plain(n, false));
+      this.endLine();
+      return v;
+    } else fail(`unexpected '${c}'`);
+    this.endLine();
+    return v;
+  }
+
+  sequence(indent: number): unknown[] {
+    const out: unknown[] = [];
+    for (;;) {
+      if (this.ch !== "-" || !/\s|\n/.test(this.at(1))) fail("not an item");
+      this.col++;
+      out.push(this.value(indent, true));
+      const next = this.peekIndent();
+      if (next !== indent || !/^-(\s|$)/.test(this.peekLine())) {
+        if (next > indent) fail("a line more indented than its item");
+        return out;
+      }
+      this.nextContentLine();
+    }
+  }
+
+  mapping(indent: number): Record<string, unknown> {
+    const out: Record<string, unknown> = {};
+    const seen = new Set<string>();
+    for (;;) {
+      let name: string;
+      if (this.ch === "?" && /\s|\n/.test(this.at(1))) {
+        this.sink.add("explicit-key");
+        this.col++;
+        const k = this.value(indent, true);
+        name = String(k);
+        if (this.peekIndent() === indent && this.peekLine().startsWith(":")) {
+          this.nextContentLine();
+          this.col++;
+        } else {
+          out[name] = null;
+          if (!this.more(indent)) return out;
+          continue;
+        }
+      } else {
+        const k = this.tryKey(false);
+        if (k === null) fail("not a key");
+        name = this.key(k as { name: string; plain: boolean }, seen);
+      }
+      out[name] = this.value(indent, false);
+      if (!this.more(indent)) return out;
+    }
+  }
+
+  // Whether the mapping at `indent` goes on; moves to its next key.
+  more(indent: number): boolean {
+    const next = this.peekIndent();
+    if (next === indent && !/^-(\s|$)/.test(this.peekLine())) {
+      this.nextContentLine();
+      return true;
+    }
+    if (next > indent) fail("a line more indented than its key");
+    return false;
+  }
+
+  // Skips spaces, breaks and comments inside a flow collection.
+  flowSpace(): void {
+    for (;;) {
+      this.skipSpaces();
+      if (this.atLineEnd()) {
+        if (this.line + 1 >= this.lines.length) fail("a flow is not closed");
+        this.line++;
+        this.col = 0;
+        continue;
+      }
+      return;
+    }
+  }
+
+  flowNode(): unknown {
+    this.flowSpace();
+    this.properties(true);
+    this.flowSpace();
+    const c = this.ch;
+    if (c === "*") {
+      this.sink.add("anchor");
+      while (!/\s/.test(this.ch) && !FLOW_INDICATORS.includes(this.ch)) {
+        this.col++;
+      }
+      return undefined;
+    }
+    if (c === "[" || c === "{") return this.flow();
+    if (c === '"' || c === "'") return this.quoted();
+    if (this.plainStarts(true)) return resolvePlain(this.plain(-1, true));
+    if (c === "," || c === "]" || c === "}" || c === ":") return null;
+    return fail(`unexpected '${c}' in a flow`);
+  }
+
+  // A flow key: the node, and whether a ':' follows (moved past it).
+  flowEntry(): { key: unknown; plain: boolean; isPair: boolean } {
+    this.flowSpace();
+    if (this.ch === "?" && /\s|\n/.test(this.at(1))) {
+      this.sink.add("explicit-key");
+      this.col++;
+    }
+    this.flowSpace();
+    const c = this.ch;
+    const quoted = c === '"' || c === "'";
+    const plain = this.plainStarts(true);
+    const key = this.flowNode();
+    this.flowSpace();
+    if (
+      this.ch === ":" &&
+      (quoted || !plain || this.valueIndicator(true) || this.at(1) === "\n")
+    ) {
+      this.col++;
+      return { key, plain, isPair: true };
+    }
+    return { key, plain, isPair: false };
+  }
+
+  flow(): unknown {
+    const open = this.ch;
+    const close = open === "[" ? "]" : "}";
+    this.col++;
+    const list: unknown[] = [];
+    const map: Record<string, unknown> = {};
+    const seen = new Set<string>();
+    for (;;) {
+      this.flowSpace();
+      if (this.ch === close) {
+        this.col++;
+        return open === "[" ? list : map;
+      }
+      const e = this.flowEntry();
+      let value: unknown = null;
+      if (e.isPair) {
+        this.flowSpace();
+        value = this.ch === "," || this.ch === close ? null : this.flowNode();
+      }
+      if (open === "{" || e.isPair) {
+        let name: string;
+        if (typeof e.key === "string") {
+          name = this.key(
+            { name: e.key, plain: false },
+            open === "{" ? seen : new Set(),
+          );
+        } else {
+          this.sink.add("non-string-key");
+          name = String(e.key);
+        }
+        if (e.plain && typeof e.key === "string" && e.key === "<<") {
+          this.sink.add("merge-key");
+        }
+        if (open === "{") map[name] = value;
+        else list.push({ [name]: value });
+      } else {
+        list.push(e.key);
+      }
+      this.flowSpace();
+      if (this.ch === ",") {
+        this.col++;
+        continue;
+      }
+      if (this.ch !== close) fail(`expected '${close}'`);
+    }
+  }
 }
 
 function hasNonFinite(value: unknown): boolean {
@@ -114,179 +668,130 @@ function hasNonFinite(value: unknown): boolean {
   return false;
 }
 
-// The keys of a mapping open at a block column or in a flow.
-interface Mapping {
-  col: number;
-  flow: boolean;
-  keys: Set<string>;
+// The same value, as JSON with sorted keys; numbers as JSON writes them.
+function same(a: unknown, b: unknown): boolean {
+  const norm = (v: unknown): unknown => {
+    if (Array.isArray(v)) return v.map(norm);
+    if (v !== null && typeof v === "object") {
+      return Object.keys(v)
+        .sort()
+        .map((k) => [k, norm((v as Record<string, unknown>)[k])]);
+    }
+    if (typeof v === "number" && !Number.isFinite(v)) return String(v);
+    return v === undefined ? "<undefined>" : v;
+  };
+  return JSON.stringify(norm(a)) === JSON.stringify(norm(b));
 }
 
-// Scans the value of a top-level content key: `text` starts after its ':'.
-function scanValue(text: string, found: Set<ShapeIssue>): void {
-  let i = 0;
-  let expect = true;
-  let flow = 0;
-  let col = 0;
-  let lineIndent = 0;
-  let blockScalar: number | null = null;
-  const maps: Mapping[] = [];
-  const key = (name: string, at: number, quoted: boolean) => {
-    if (!quoted && name === "<<") found.add("merge-key");
-    else if (!quoted && NON_STRING_PLAIN.test(name)) {
-      found.add("non-string-key");
-    }
-    let top = maps.at(-1);
-    if (flow === 0) {
-      while (top !== undefined && !top.flow && top.col > at) {
-        maps.pop();
-        top = maps.at(-1);
+// The issues in the content keys `keys` of a frontmatter: `yaml` its text
+// between the delimiters, `fm` what Bun read.
+export function contentShapeIssues(
+  yaml: string,
+  fm: Record<string, unknown> | null,
+  keys: readonly string[],
+): ShapeIssue[] {
+  const found = new Set<ShapeIssue>();
+  let r: Reader;
+  try {
+    r = new Reader(yaml);
+  } catch {
+    return ["unreadable"];
+  }
+  r.line = -1;
+  const indent = r.nextContentLine();
+  if (indent === -1) return [];
+  const isContent = (k: string) => keys.includes(k);
+  // A frontmatter that is a flow mapping, or whose top level this reader
+  // cannot follow: its content keys are compared whole.
+  if (r.ch === "{") {
+    try {
+      const v = r.flow() as Record<string, unknown>;
+      if (!Object.keys(v).some(isContent)) return [];
+      for (const i of r.sink) found.add(i);
+      for (const k of keys) {
+        if (k in v && !same(v[k], fm?.[k])) found.add("parser-difference");
       }
-      if (top === undefined || top.flow || top.col !== at) {
-        top = { col: at, flow: false, keys: new Set() };
-        maps.push(top);
+    } catch {
+      return ["unreadable"];
+    }
+    return [...found];
+  }
+  const seen = new Set<string>();
+  const values = new Map<string, { v: unknown } | null>();
+  for (;;) {
+    if (r.ch === "?" && /\s|\n/.test(r.at(1))) {
+      // A top-level explicit key may set a content key.
+      return [...found, "explicit-key"];
+    }
+    let k: { name: string; plain: boolean } | null;
+    try {
+      r.sink = new Set();
+      k = r.tryKey(false);
+    } catch {
+      k = null;
+    }
+    if (k === null) {
+      // Not a key (a tag or an anchor on it, an alias): it may set a
+      // content key.
+      return [...found, "unreadable"];
+    }
+    if (k.plain && k.name === "<<") found.add("merge-key");
+    const content = isContent(k.name);
+    if (content && seen.has(k.name)) found.add("duplicate-key");
+    seen.add(k.name);
+    const start = r.line;
+    try {
+      const v = r.value(indent, false);
+      if (content) {
+        for (const i of r.sink) found.add(i);
+        if (hasNonFinite(v)) found.add("non-finite-number");
+        // Compared at the end: Bun keeps the last of a key given twice.
+        values.set(k.name, r.sink.size === 0 ? { v } : null);
       }
-    }
-    if (top === undefined) return;
-    if (top.keys.has(name)) found.add("duplicate-key");
-    top.keys.add(name);
-  };
-  // The first line is the rest of the top-level line, at column 1 or more.
-  col = 1;
-  while (i < text.length) {
-    const c = text[i] as string;
-    if (c === "\n") {
-      i++;
-      col = 0;
-      const end = text.indexOf("\n", i);
-      const line = text.slice(i, end === -1 ? text.length : end);
-      const indent = /^[ \t]*/.exec(line)?.[0].length ?? 0;
-      if (blockScalar !== null) {
-        if (line.trim() === "" || indent > blockScalar) {
-          i = end === -1 ? text.length : end;
-          continue;
-        }
-        blockScalar = null;
-      }
-      lineIndent = indent;
-      if (flow === 0) expect = true;
-      continue;
-    }
-    if (c === " " || c === "\t") {
-      i++;
-      col++;
-      continue;
-    }
-    const prev = i === 0 ? " " : (text[i - 1] as string);
-    if (c === "#" && /\s/.test(prev)) {
-      while (i < text.length && text[i] !== "\n") i++;
-      continue;
-    }
-    const next = text[i + 1] ?? "\n";
-    const blank = next === " " || next === "\t" || next === "\n";
-    if (!expect) {
-      if (c === ":" && (blank || (flow > 0 && ",]}".includes(next)))) {
-        expect = true;
-      } else if (flow > 0 && c === ",") {
-        expect = true;
-      } else if (flow > 0 && (c === "]" || c === "}")) {
-        flow--;
-        if (c === "}") maps.pop();
-      }
-      i++;
-      col++;
-      continue;
-    }
-    // At the start of a node.
-    if (c === "!") found.add("tag");
-    if (c === "&" || c === "*") found.add("anchor");
-    if (c === "?" && blank) found.add("explicit-key");
-    if ("!&*?".includes(c) || (c === ":" && blank)) {
-      // Past the property or indicator; the node follows.
-      while (i < text.length && !/\s/.test(text[i] as string)) {
-        i++;
-        col++;
-      }
-      continue;
-    }
-    if (c === "-" && blank && flow === 0) {
-      // A sequence item: the mappings opened after it are new.
-      while (maps.length > 0 && !maps.at(-1)?.flow) {
-        if ((maps.at(-1)?.col ?? 0) <= col) break;
-        maps.pop();
-      }
-      i++;
-      col++;
-      continue;
-    }
-    if (c === "[" || c === "{") {
-      flow++;
-      if (c === "{") maps.push({ col, flow: true, keys: new Set() });
-      i++;
-      col++;
-      continue;
-    }
-    if (flow > 0 && (c === "]" || c === "}")) {
-      flow--;
-      if (c === "}") maps.pop();
-      expect = false;
-      i++;
-      col++;
-      continue;
-    }
-    if ((c === "|" || c === ">") && flow === 0) {
-      blockScalar = lineIndent;
-      while (i < text.length && text[i] !== "\n") i++;
-      continue;
-    }
-    const start = col;
-    let name: string;
-    let quoted = false;
-    if (c === '"' || c === "'") {
-      quoted = true;
-      let j = i + 1;
-      while (j < text.length) {
-        if (c === '"' && text[j] === "\\") j += 2;
-        else if (text[j] === c && c === "'" && text[j + 1] === "'") j += 2;
-        else if (text[j] === c) break;
-        else j++;
-      }
-      name = text.slice(i + 1, j);
-      const skipped = text.slice(i, j + 1);
-      const nl = skipped.lastIndexOf("\n");
-      col = nl === -1 ? col + skipped.length : skipped.length - nl - 1;
-      i = j + 1;
-    } else {
-      let j = i;
-      while (j < text.length) {
-        const d = text[j] as string;
-        const e = text[j + 1] ?? "\n";
-        if (d === "\n") break;
-        if (d === ":" && (/\s/.test(e) || (flow > 0 && ",]}".includes(e)))) {
+    } catch (e) {
+      if (!(e instanceof Unreadable)) throw e;
+      if (content) found.add("unreadable");
+      // Outside the content keys: on to the next line at the top level.
+      r.line = start;
+      let l = start + 1;
+      while (l < r.lines.length) {
+        const t = r.lines[l] as string;
+        const lead = t.length - t.trimStart().length;
+        if (
+          t.trim() !== "" &&
+          !t.trimStart().startsWith("#") &&
+          lead <= indent
+        ) {
           break;
         }
-        if (d === "#" && /\s/.test(text[j - 1] ?? " ")) break;
-        if (flow > 0 && ",[]{}".includes(d)) break;
-        j++;
+        l++;
       }
-      name = text.slice(i, j).trimEnd();
-      if (SIGNED_HEX_OCTAL.test(name)) found.add("signed-hex-octal");
-      col += j - i;
-      i = j;
+      r.line = l - 1;
     }
-    // A key when ':' follows on the same line.
-    let k = i;
-    while (text[k] === " " || text[k] === "\t") k++;
-    const after = text[k + 1] ?? "\n";
-    if (
-      text[k] === ":" &&
-      (/\s/.test(after) || (flow > 0 && ",]}".includes(after)))
-    ) {
-      key(name, start, quoted);
-      col += k + 1 - i;
-      i = k + 1;
-      expect = true;
+    const next = r.peekIndent();
+    if (next === -1) break;
+    if (next < indent) return [...found, "unreadable"];
+    if (next > indent) {
+      if (content) found.add("unreadable");
+      // Skip to the top level again.
+      r.nextContentLine();
+      while (!r.eof) {
+        const t = r.text;
+        if (t.length - t.trimStart().length <= indent) break;
+        r.nextContentLine();
+      }
+      if (r.eof) break;
       continue;
     }
-    expect = false;
+    r.nextContentLine();
+    if (/^-(\s|$)/.test(r.text.slice(indent))) {
+      // A sequence at the top level's indent belongs to the key before,
+      // read above; a stray one is not ours to follow.
+      return [...found, "unreadable"];
+    }
   }
+  for (const [k, read] of values) {
+    if (read !== null && !same(read.v, fm?.[k])) found.add("parser-difference");
+  }
+  return [...found];
 }
