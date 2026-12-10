@@ -353,3 +353,22 @@ test("--write marks the written proposals in JSON", async () => {
   );
   expect(out.written).toHaveLength(3);
 });
+
+test("a draft that depends on another draft of the same meeting records it (ADR-088)", async () => {
+  const bundle = await loadBundle(dir);
+  const result = draftDocuments(
+    bundle,
+    "meetings/kickoff.md",
+    [
+      { type: "Decision", id: "d", title: "Use IdP" },
+      { type: "Task", id: "t", title: "Set up IdP", depends_on: ["#d"] },
+    ],
+    { by: "t", at: "2026-10-29T00:00:00Z" },
+  );
+  const task = result.proposals.find((p) => p.path.startsWith("tasks/"));
+  const decision = result.proposals.find((p) =>
+    p.path.startsWith("decisions/"),
+  );
+  expect(task?.content).toContain("dependency_sha256:");
+  expect(task?.content).toContain(`/${decision?.path}: v1:`);
+});

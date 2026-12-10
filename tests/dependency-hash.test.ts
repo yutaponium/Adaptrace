@@ -332,6 +332,37 @@ test("migrate <document> --by compares the documents it hashes from then on, wit
   expect(await staleKinds(dir, "tasks/t.md")).toEqual([]);
 });
 
+test("migrate <document> --reviewed gives the dependents an entry for the document it hashes", async () => {
+  const dir = await bundle();
+  await writeFile(
+    join(dir, "requirements/q.md"),
+    doc("Requirement", "Export", gen("2026-11-03T10:00:00+09:00")),
+  );
+  await put(
+    dir,
+    "tasks/q.md",
+    doc(
+      "Task",
+      "Build export",
+      `satisfies: /requirements/q.md\n${gen("2026-11-04T10:00:00+09:00")}`,
+    ),
+  );
+  expect(await staleKinds(dir, "tasks/q.md")).toEqual([]);
+  const r = await cli(dir, [
+    "migrate",
+    "requirements/q.md",
+    "--reviewed",
+    "--by",
+    "human:sato",
+    "--write",
+  ]);
+  expect(r.code).toBe(0);
+  expect(Object.keys((await seen(dir, "tasks/q.md")) ?? {})).toEqual([
+    "/requirements/q.md",
+  ]);
+  expect(await staleKinds(dir, "tasks/q.md")).toEqual([]);
+});
+
 // Writes a document with its hash, as Adaptrace leaves it.
 async function put(dir: string, path: string, text: string) {
   await mkdir(join(dir, path, ".."), { recursive: true });

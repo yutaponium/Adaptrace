@@ -6,7 +6,7 @@
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join, posix } from "node:path";
 import { z } from "zod";
-import type { Bundle } from "./bundle";
+import { type Bundle, withFiles } from "./bundle";
 import { serializeDocument } from "./frontmatter";
 import { withBaseline } from "./hash";
 import { fence, parseAnswer, runCommand, withoutFrontmatter } from "./llm";
@@ -229,16 +229,20 @@ export function draftDocuments(
         : `\n# ${item.title}\n`;
     // Without it when it cannot be written: the entry check refuses.
     const serialized = serializeDocument(frontmatter, body);
-    // Its dependencies as they are now (ADR-088).
-    const seen =
-      withSeen(serialized, path, bundle, { kind: "edit", before: null }) ??
-      serialized;
     return {
       path,
       before: "",
-      text: withBaseline(seen, path) ?? seen,
+      text: withBaseline(serialized, path) ?? serialized,
     };
   });
+  // Their dependencies as they are with every draft written (ADR-088): a
+  // draft may depend on another one of this meeting.
+  const after = withFiles(bundle, files);
+  for (const file of files) {
+    file.text =
+      withSeen(file.text, file.path, after, { kind: "edit", before: null }) ??
+      file.text;
+  }
   return { ...proposeFiles(bundle, files), skipped, dropped };
 }
 

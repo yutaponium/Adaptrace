@@ -384,6 +384,18 @@ export function planMigrate(
       };
     }
     if (options.reviewed) {
+      // Those given their first content_sha256: their dependents could not
+      // record them before (ADR-088).
+      const hashed = new Set(
+        [...new Set(named)].filter(
+          (p) =>
+            bundle.concepts.get(p) !== undefined &&
+            !Object.hasOwn(
+              bundle.concepts.get(p)?.frontmatter ?? {},
+              BASELINE_KEY,
+            ),
+        ),
+      );
       for (const path of [...new Set(named)]) {
         const refused = planReviewed(current(), path, readNow, stamp, options);
         if ("error" in refused) return refused;
@@ -393,6 +405,13 @@ export function planMigrate(
           text: refused.text,
           steps: ["reviewed"],
         });
+      }
+      if (hashed.size > 0) {
+        merge(
+          changes,
+          planSeen(current(), readNow, notes, hashed),
+          "dependencies",
+        );
       }
     } else {
       const vouched = planVouched(current(), named, readNow, stamp);
