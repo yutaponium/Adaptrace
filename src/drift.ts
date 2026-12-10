@@ -155,7 +155,11 @@ export function hashDrift(
 // What to do about a content changed without a record, by the side that
 // changed (ADR-078): the frontmatter is changed with commands, and a body
 // edited by hand is recorded.
-function recordAdvice(frontmatter: boolean, body: boolean): string {
+function recordAdvice(
+  frontmatter: boolean,
+  body: boolean,
+  recorded = true,
+): string {
   const advice: string[] = [];
   if (frontmatter) {
     advice.push(
@@ -164,7 +168,11 @@ function recordAdvice(frontmatter: boolean, body: boolean): string {
   }
   if (body) {
     advice.push(
-      "record the body edited by hand with adaptrace review (--meaning-changed when the meaning changed) or adaptrace stamp (--verified when it was only wording)",
+      // Never recorded: verified would count as a review against every
+      // dependency, which stamp --verified refuses without --ack.
+      recorded
+        ? "record the body edited by hand with adaptrace review (--meaning-changed when the meaning changed) or adaptrace stamp (--verified when it was only wording)"
+        : "record the body edited by hand with adaptrace review (--meaning-changed when the meaning changed) or adaptrace stamp",
     );
   }
   // The frontmatter first: review refuses while it changed without a record.
@@ -209,7 +217,8 @@ function staleAdvice(
   const first = bundleAdvice(bundle, concept) ?? formAdviceOf(concept);
   if (first !== null) return first;
   const frontmatter = sides.includes("frontmatter");
-  return `${recordAdvice(frontmatter, sides.includes("body"))}; with MCP, ${frontmatter ? "propose_stamp" : "propose_review (meaningChanged when the meaning changed) or propose_stamp"}`;
+  const recorded = hasRecord(concept);
+  return `${recordAdvice(frontmatter, sides.includes("body"), recorded)}; with MCP, ${frontmatter ? "propose_stamp" : "propose_review (meaningChanged when the meaning changed) or propose_stamp"}`;
 }
 
 // What a document needs from its bundle before it is recorded, or null:
@@ -278,6 +287,22 @@ export function wellFormedRecord(entry: unknown): boolean {
   return (
     typeof by === "string" && by.trim() !== "" && !Number.isNaN(timeOf(at))
   );
+}
+
+// Whether migrate on the whole bundle takes content_sha256 for `concept`
+// from the sha256 versions before ADR-086 wrote (ADR-086): it has none,
+// every newest entry has a hash, and one of them is the content now.
+export function legacyBaseline(
+  concept: Pick<Concept, "frontmatter" | "body" | "path">,
+): boolean {
+  const fm = concept.frontmatter;
+  if (baselineHash(fm).kind !== "none") return false;
+  const newest = newestEntries(fm).map(recordHash);
+  if (newest.length === 0 || newest.some((r) => r.kind !== "hash")) {
+    return false;
+  }
+  const now = conceptHash(concept);
+  return newest.some((r) => r.kind === "hash" && sameHash(r.hash, now));
 }
 
 // Whether migrate's hash step, or a person's word (migrate <document>

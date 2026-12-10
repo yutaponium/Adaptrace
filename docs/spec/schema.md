@@ -394,7 +394,7 @@ content_sha256: { frontmatter: "v1:3a7f...", body: "v1:9c1e..." }
   - `sync --write` は、バンドルの `adaptrace.yml` を調べた後、規則に合わないタスクだけを同期から外し、理由を示します。ほかのタスクは同期します
   - `assess` は断りません。規則に合わない文書と、記録のない変更がある文書（`stale-generated`）には更新案を作らず、各依存元の `withheld` に理由を示します
 - 断るときは、文書ごとに `<パス>: <理由>: <案内>` を示します。案内は、理由ごとに決めた対処の種類から作ります（[ADR-084](../../.adaptrace/decisions/adr-084-remedies.md)）。`validate`、`migrate`、`sync`、`assess` も、同じ案内を示します。MCPのツールは、`migrate` の案内をCLIのコマンドのまま示します
-  - `content_sha256` がなく、記録が規則に合い、見直しの依頼がなく、項目の `sha256` が今の内容と違うと示していない：次の文を示します
+  - `content_sha256` がなく、記録が規則に合い、見直しの依頼がなく、項目の `sha256` が今の内容と違うと示さず、バンドル全体の `migrate` でも `content_sha256` が追加されない：次の文を示します
 
 ```text
 if you checked that its content is as its record records, add the hash with adaptrace migrate <document> --by <you>; otherwise review it, then run adaptrace migrate <document> --reviewed --by <you> (--meaning-changed when the meaning changed)

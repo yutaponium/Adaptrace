@@ -389,7 +389,7 @@ Every command that writes first runs the entry check ([ADR-082](../../.adaptrace
   - `sync --write` checks the bundle's `adaptrace.yml`, then leaves out only the tasks that do not follow the rules, with the reason. It syncs the others
   - `assess` does not refuse. It proposes no update for a document that does not follow the rules or changed without a record (`stale-generated`), and gives the reason in that dependent's `withheld`
 - A refusal names each document as `<path>: <reason>: <advice>`. The advice is told from the remedy set for each reason ([ADR-084](../../.adaptrace/decisions/adr-084-remedies.md)). `validate`, `migrate`, `sync` and `assess` give the same advice. The MCP tools give the `migrate` advice as the CLI command
-  - No `content_sha256`, the records follow the rules, no review request, and the `sha256` of the entries does not show the content now differs:
+  - No `content_sha256`, the records follow the rules, no review request, the `sha256` of the entries does not show the content now differs, and migrate on the whole bundle does not add `content_sha256`:
 
 ```text
 if you checked that its content is as its record records, add the hash with adaptrace migrate <document> --by <you>; otherwise review it, then run adaptrace migrate <document> --reviewed --by <you> (--meaning-changed when the meaning changed)

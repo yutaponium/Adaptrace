@@ -9,16 +9,11 @@ import {
   backfillable,
   hasRequests,
   latestRecords,
+  legacyBaseline,
   newestEntries,
   wellFormedRecord,
 } from "./drift";
-import {
-  BASELINE_KEY,
-  baselineHash,
-  conceptHash,
-  recordHash,
-  sameHash,
-} from "./hash";
+import { BASELINE_KEY, baselineHash, recordHash, safeBaseline } from "./hash";
 import { reviewRequests } from "./history";
 import { withErrors } from "./stamp";
 
@@ -153,9 +148,10 @@ function recordIssue(concept: Concept): FormIssue | null {
       };
     }
     // One that matches the content now: migrate on the whole bundle adds
-    // content_sha256 from it, with no one's word or review (ADR-086).
-    const now = conceptHash(concept);
-    if (legacy.some((r) => r.kind === "hash" && sameHash(r.hash, now))) {
+    // content_sha256 from it, with no one's word or review (ADR-086), as
+    // planBaselines decides it, where it can be written safely.
+    const text = [...concept.frontmatterLines, ""].join("\n") + concept.body;
+    if (legacyBaseline(concept) && safeBaseline(text, path) !== null) {
       return {
         path,
         reason: `it has no ${BASELINE_KEY}, which the sha256 in its newest record gives`,

@@ -11,7 +11,8 @@ import { CLOCK_AHEAD_MS, isoSeconds, recordTime } from "./stamps";
 // Whether a document never recorded, with review requests, changed after
 // Adaptrace last wrote it (content_sha256, ADR-086): by hand. One without
 // content_sha256 cannot tell: the entry check refuses it, and the caller
-// asks it before telling the drift.
+// asks it before telling the drift. For a relinked document, staleGenerated
+// tells a change first; the new document is asked before anything else.
 function requestDrift(doc: Concept): boolean {
   if (latestRecords(doc.frontmatter).length > 0) return false;
   const requests = doc.frontmatter.review_requested;

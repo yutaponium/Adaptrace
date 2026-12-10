@@ -394,3 +394,17 @@ test("a document whose newest legacy hash matches is told to migrate the whole b
     "\ncontent_sha256: {",
   );
 });
+
+test("a legacy hash that matches beside an entry without one is not told to migrate the whole bundle, which would skip it", async () => {
+  const text = legacy(doc("A"), "a.md").replace(
+    "\n---\n\n",
+    `\nverified: [{ by: human:ito, at: ${AT} }]\n---\n\n`,
+  );
+  const dir = await bundle({ "a.md": text });
+  const out = await cli(["validate", dir]);
+  expect(out.out).not.toContain("run adaptrace migrate on the whole bundle");
+  await cli(["migrate", dir, "--write"]);
+  expect(await readFile(join(dir, "a.md"), "utf8")).not.toContain(
+    "\ncontent_sha256:",
+  );
+});

@@ -24,16 +24,9 @@ import {
   readConfig,
 } from "./config";
 import { type FormIssue, formIssues, VALIDATE_ERRORS } from "./conformance";
-import { backfillable, latestRecords, newestEntries } from "./drift";
+import { backfillable, latestRecords, legacyBaseline } from "./drift";
 import { comments, parseDocument } from "./frontmatter";
-import {
-  BASELINE_KEY,
-  baselineHash,
-  conceptHash,
-  recordHash,
-  safeBaseline,
-  sameHash,
-} from "./hash";
+import { BASELINE_KEY, safeBaseline } from "./hash";
 import { git, hasContentDate } from "./history";
 import { migrateDates } from "./migrate";
 import { planWholeReview } from "./review";
@@ -164,15 +157,7 @@ function planBaselines(
   const out: { path: string; before: string; text: string }[] = [];
   for (const concept of bundle.concepts.values()) {
     const fm = concept.frontmatter;
-    if (baselineHash(fm).kind !== "none") continue;
-    const newest = newestEntries(fm).map(recordHash);
-    if (newest.length === 0 || newest.some((r) => r.kind !== "hash")) {
-      continue;
-    }
-    const now = conceptHash(concept);
-    if (!newest.some((r) => r.kind === "hash" && sameHash(r.hash, now))) {
-      continue;
-    }
+    if (!legacyBaseline(concept)) continue;
     const before = read(concept.path);
     const edited = safeBaseline(before, concept.path);
     if (edited === null) continue;
