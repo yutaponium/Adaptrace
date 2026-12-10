@@ -201,7 +201,7 @@ export type BaselineKind = "keep" | "edit" | "changed";
 export function withBaseline(
   text: string,
   path: string,
-  kind: BaselineKind = "edit",
+  kind: BaselineKind,
 ): string | null {
   const parsed = parseDocument(text);
   const before =

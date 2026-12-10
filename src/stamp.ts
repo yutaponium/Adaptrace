@@ -6,22 +6,32 @@
 import { type Bundle, withFiles } from "./bundle";
 import { entryCheck } from "./conformance";
 import { latestRecords } from "./drift";
-import { addVerified, comments, parseDocument, safeEdit } from "./frontmatter";
+import {
+  addVerified,
+  comments,
+  type Frontmatter,
+  parseDocument,
+  safeEdit,
+} from "./frontmatter";
 import { buildGraph, conceptAt } from "./graph";
 import {
-  type BaselineKind,
   baselineHash,
   contentHash,
   documentHash,
   sameHash,
   UNSAFE_BASELINE,
-  withBaseline,
 } from "./hash";
 import { lastUpdated, reviewRequests } from "./history";
 import { stale } from "./impact";
 import { resolvePath } from "./links";
+import {
+  type RecordKind,
+  reviewsDependencies,
+  withRecordedContent,
+  withRecordedDependencies,
+} from "./record-kind";
 import { DATETIME, DEPENDENCY_KEYS } from "./schema";
-import { type SeenMode, UNSAFE_SEEN, withSeen } from "./seen";
+import { UNSAFE_SEEN } from "./seen";
 import { CLOCK_AHEAD_MS, isoSeconds, type Stamp, withModified } from "./stamps";
 import { validate } from "./validate";
 
@@ -197,17 +207,13 @@ export function planStamp(
     check?: boolean;
     // false: the caller checked the errors of the text it passes.
     errors?: boolean;
-    // A review (ADR-088): every dependency is recorded as reviewed in
-    // dependency_sha256. By default a verified is one and a generated, an
-    // edit, is not; review --meaning-changed records a review in generated.
-    review?: boolean;
-    // For an edit: dependencies taken as reviewed too (a draft's link
-    // records the ones it adds, as the draft is written against them).
-    also?: string[];
-    // How the version dependents compare with goes (ADR-088), when the
-    // record does not tell it: by default "keep" for verified, "changed"
+    // What the person did, which the table in record-kind decides the
+    // hashes by (ADR-088). By default "reviewed" for verified, "changed"
     // for generated.
-    baseline?: BaselineKind;
+    kind?: RecordKind;
+    // For a "changed" write: dependencies taken at their version now (a
+    // draft's link records the ones new to it, written against them).
+    also?: string[];
   } = {},
 ): StampPlan | { error: string } {
   // The entry check (ADR-082), unless the caller ran it on the text it
@@ -223,7 +229,9 @@ export function planStamp(
     }
   }
   const changes: StampChange[] = [];
-  const modes: SeenMode[] = [];
+  const befores: (Frontmatter | null)[] = [];
+  const kind: RecordKind =
+    options.kind ?? (options.verified ? "reviewed" : "changed");
   for (const path of [...new Set(paths)]) {
     const before = read(path);
     // Not before the latest record, nor before modified: an older record
@@ -302,13 +310,12 @@ export function planStamp(
         };
       }
     }
-    // The content recorded, in content_sha256 (ADR-086).
-    // A review without a change of meaning keeps the version dependents
-    // compare with (ADR-088).
-    const baselined = withBaseline(
+    // The content recorded, in content_sha256 (ADR-086), and what the
+    // dependents compare with (ADR-088).
+    const baselined = withRecordedContent(
       withModified(text, docStamp),
       path,
-      options.baseline ?? (options.verified ? "keep" : "changed"),
+      kind,
     );
     if (baselined === null) return { error: `${path}: ${UNSAFE_BASELINE}` };
     changes.push({
@@ -317,15 +324,7 @@ export function planStamp(
       text: baselined,
       record: options.verified ? "verified" : "generated",
     });
-    modes.push(
-      (options.review ?? options.verified)
-        ? { kind: "review" }
-        : {
-            kind: "edit",
-            before: parsed.ok ? parsed.frontmatter : null,
-            also: options.also ?? [],
-          },
-    );
+    befores.push(parsed.ok ? parsed.frontmatter : null);
   }
   // The versions of the dependencies reviewed (ADR-088): all for a review,
   // none for an edit but on a first record. From the bundle as this call
@@ -336,19 +335,24 @@ export function planStamp(
     changes.map((c) => ({ path: c.path, text: c.text })),
   );
   for (const [n, change] of changes.entries()) {
-    const mode = modes[n];
-    if (mode === undefined) continue;
     // A review takes each dependency at its version after this write: one
     // that changes in this write must be looked at too.
     if (
-      mode.kind === "review" &&
+      reviewsDependencies(kind) &&
       changes.length > 1 &&
       options.check !== false
     ) {
       const refused = hiddenError(after, change.path, options.ack ?? []);
       if (refused !== null) return { error: refused };
     }
-    const recorded = withSeen(change.text, change.path, after, mode);
+    const recorded = withRecordedDependencies(
+      change.text,
+      change.path,
+      after,
+      kind,
+      befores[n] ?? null,
+      options.also,
+    );
     if (recorded === null) {
       return { error: `${change.path}: ${UNSAFE_SEEN}` };
     }

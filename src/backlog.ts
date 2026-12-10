@@ -22,6 +22,7 @@ import { hashDrift, staleGenerated } from "./drift";
 import type { Frontmatter } from "./frontmatter";
 import { BASELINE_KEY, contentHash, MEANING_KEY } from "./hash";
 import { resolvePath } from "./links";
+import { seenModeOf } from "./record-kind";
 import { writtenNullKeys } from "./schema";
 import { nextSeen, SEEN_KEY } from "./seen";
 import { recordStamp } from "./stamp";
@@ -391,7 +392,7 @@ function adaptraceFrontmatter(
     Object.assign(fm, newStamps(stamp));
     fm.generated = stamp;
     fm[BASELINE_KEY] = contentHash(fm, write.body, conceptPath);
-    // An edit: dependents compare with the new content (ADR-088).
+    // An edit (RECORD_RULES.edited, ADR-088): dependents compare with the new content.
     delete fm[MEANING_KEY];
     delete fm.timestamp;
     return fm;
@@ -406,7 +407,7 @@ function adaptraceFrontmatter(
     if (content) {
       fm.generated = stamp;
       fm[BASELINE_KEY] = contentHash(fm, write.body, conceptPath);
-      // An edit: dependents compare with the new content (ADR-088).
+      // An edit (RECORD_RULES.edited, ADR-088): dependents compare with the new content.
       delete fm[MEANING_KEY];
       delete fm.timestamp;
     }
@@ -415,7 +416,7 @@ function adaptraceFrontmatter(
   if (content) {
     fm.generated = stamp;
     fm[BASELINE_KEY] = contentHash(fm, write.body, conceptPath);
-    // An edit: dependents compare with the new content (ADR-088).
+    // An edit (RECORD_RULES.edited, ADR-088): dependents compare with the new content.
     delete fm[MEANING_KEY];
     delete fm.timestamp;
   }
@@ -868,10 +869,12 @@ function withSeenWrites(bundle: Bundle, writes: Write[]): void {
   );
   for (const w of own) {
     const before = bundle.concepts.get(w.path)?.frontmatter ?? null;
-    const next = nextSeen(w.frontmatter, w.path, after, {
-      kind: "edit",
-      before,
-    });
+    const next = nextSeen(
+      w.frontmatter,
+      w.path,
+      after,
+      seenModeOf(before === null ? "created" : "edited", before),
+    );
     // In its place, or last, as the other commands add a key.
     if (Object.keys(next).length === 0) delete w.frontmatter[SEEN_KEY];
     else w.frontmatter[SEEN_KEY] = next;

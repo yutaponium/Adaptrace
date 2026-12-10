@@ -10,12 +10,11 @@ import {
   RESERVED_FILENAMES,
   writtenNullKeys,
 } from "./schema";
-import { withSeen } from "./seen";
 
 export { isNullText, writtenNullKeys };
 
 import { entryCheck, recordsCheck } from "./conformance";
-import { withBaseline } from "./hash";
+import { withRecord } from "./record-kind";
 import { canonical } from "./spelling";
 import { newStamps, STAMP_KEYS } from "./stamps";
 import { type Issue, validate } from "./validate";
@@ -297,10 +296,8 @@ export function newDocument(
   // Its dependencies as they are now, in dependency_sha256 (ADR-088): it
   // is written against them.
   const serialized = serializeDocument(frontmatter, body);
-  const seen =
-    withSeen(serialized, file, bundle, { kind: "edit", before: null }) ??
-    serialized;
-  const text = withBaseline(seen, file) ?? seen;
+  const recorded = withRecord(serialized, file, bundle, "created", null);
+  const text = "error" in recorded ? serialized : recorded.text;
   const written = parseDocument(text);
   // The entry check (ADR-082) on the new document as it would be written:
   // a record given with --set must follow the rules too.

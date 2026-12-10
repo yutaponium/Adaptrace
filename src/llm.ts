@@ -11,9 +11,14 @@ import type { Bundle } from "./bundle";
 import { adviceOf, configIssue, formIssueOf } from "./conformance";
 import { staleGenerated } from "./drift";
 import { addVerified, editFrontmatter, parseDocument } from "./frontmatter";
-import { UNSAFE_BASELINE, withBaseline } from "./hash";
+import { UNSAFE_BASELINE } from "./hash";
 import { type Proposal, proposal } from "./propose";
-import { UNSAFE_SEEN, withSeen } from "./seen";
+import {
+  type RecordKind,
+  withRecordedContent,
+  withRecordedDependencies,
+} from "./record-kind";
+import { UNSAFE_SEEN } from "./seen";
 import { hiddenDependencies, recordStamp } from "./stamp";
 import { contentChanged, withModified } from "./stamps";
 import { validate } from "./validate";
@@ -397,32 +402,27 @@ export async function assess(
         : moves
           ? editFrontmatter(reworded, { generated: stamp }, ["timestamp"])
           : addVerified(reworded, stamp);
-    // The content recorded, in content_sha256 (ADR-086).
+    // The content recorded, in content_sha256 (ADR-086). A generated
+    // proposal is a change of meaning, which records the dependency
+    // assessed only; a verified one, a review (ADR-088).
+    const kind: RecordKind = moves ? "changed" : "reviewed";
     const baselined =
       stamp === null || !reviewed || recorded === null
         ? null
-        : withBaseline(
-            withModified(recorded, stamp),
-            item.path,
-            moves ? "changed" : "keep",
-          );
+        : withRecordedContent(withModified(recorded, stamp), item.path, kind);
     // The dependencies reviewed, in dependency_sha256 (ADR-088): all for a
     // verified (none other is hidden, as checked above); for an update,
     // only the one assessed, which the update answers.
     const text =
       baselined === null
         ? null
-        : withSeen(
+        : withRecordedDependencies(
             baselined,
             item.path,
             bundle,
-            moves
-              ? {
-                  kind: "edit",
-                  before: concept?.frontmatter ?? null,
-                  also: [ctx.target],
-                }
-              : { kind: "review" },
+            kind,
+            concept?.frontmatter ?? null,
+            [ctx.target],
           );
     if (reviewed && text === null) {
       return {

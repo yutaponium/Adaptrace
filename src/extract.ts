@@ -8,11 +8,10 @@ import { dirname, join, posix } from "node:path";
 import { z } from "zod";
 import { type Bundle, withFiles } from "./bundle";
 import { serializeDocument } from "./frontmatter";
-import { withBaseline } from "./hash";
 import { fence, parseAnswer, runCommand, withoutFrontmatter } from "./llm";
 import { type ProposalSet, proposeFiles } from "./propose";
+import { withRecordedContent, withRecordedDependencies } from "./record-kind";
 import { RESERVED_FILENAMES } from "./schema";
-import { withSeen } from "./seen";
 import { newStamps } from "./stamps";
 
 // Where each extracted type goes.
@@ -232,7 +231,7 @@ export function draftDocuments(
     return {
       path,
       before: "",
-      text: withBaseline(serialized, path) ?? serialized,
+      text: withRecordedContent(serialized, path, "created") ?? serialized,
     };
   });
   // Their dependencies as they are with every draft written (ADR-088): a
@@ -240,7 +239,7 @@ export function draftDocuments(
   const after = withFiles(bundle, files);
   for (const file of files) {
     file.text =
-      withSeen(file.text, file.path, after, { kind: "edit", before: null }) ??
+      withRecordedDependencies(file.text, file.path, after, "created", null) ??
       file.text;
   }
   return { ...proposeFiles(bundle, files), skipped, dropped };

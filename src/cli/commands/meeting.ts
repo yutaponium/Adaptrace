@@ -27,7 +27,7 @@ import {
   title,
 } from "../../output";
 import { proposeFiles } from "../../propose";
-import { withSeen } from "../../seen";
+import { withRecordedDependencies } from "../../record-kind";
 import { isoSeconds } from "../../stamps";
 import {
   type Command,
@@ -221,10 +221,13 @@ export async function runMeeting({
   draft = {
     ...draft,
     text:
-      withSeen(draft.text, draft.path, bundle, {
-        kind: "edit",
-        before: null,
-      }) ?? draft.text,
+      withRecordedDependencies(
+        draft.text,
+        draft.path,
+        bundle,
+        "created",
+        null,
+      ) ?? draft.text,
   };
   // No diff against a taken path: the draft would not be written there.
   const proposed =

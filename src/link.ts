@@ -13,12 +13,13 @@ import {
   safeEdit,
 } from "./frontmatter";
 import { conceptAt, dependencyTarget, dependencyTargets } from "./graph";
-import { documentHash, UNSAFE_BASELINE, withBaseline } from "./hash";
+import { documentHash, UNSAFE_BASELINE } from "./hash";
 import { reviewRequests } from "./history";
 import { resolvePath } from "./links";
 import { proposeFiles } from "./propose";
+import { withRecord } from "./record-kind";
 import { DEPENDENCY_KEY_NAMES, DEPENDENCY_KEYS } from "./schema";
-import { propagatingTargets, UNSAFE_SEEN, withSeen } from "./seen";
+import { propagatingTargets, UNSAFE_SEEN } from "./seen";
 import { hiddenError, planStamp, recordStamp } from "./stamp";
 import { type Stamp, withModified } from "./stamps";
 import { same } from "./supersede";
@@ -350,10 +351,10 @@ export function planLink(
       check: false,
       errors: false,
       // --reviewed, or removing alone: a review, checked above (ADR-088).
-      // A draft's generated is an edit, with no check: only the
-      // dependencies new to it are taken as reviewed, as it is written
-      // against them (not one it already followed under another key).
-      review: record === "verified",
+      // A draft's generated is a change of meaning, with no check: only
+      // the dependencies new to it are taken at their version now, as it
+      // is written against them (not one it followed under another key).
+      kind: record === "verified" ? "reviewed" : "changed",
       also: fresh(),
     });
     if ("error" in plan) return plan;
@@ -397,18 +398,22 @@ export function planLink(
       error: `${path}: a review request cannot be added safely; edit it by hand`,
     };
   }
-  // The content Adaptrace wrote, in content_sha256 (ADR-086).
-  // A review request: no change of meaning, so dependents keep the
-  // version they compare with (ADR-088).
-  const baselined = withBaseline(withModified(text, timed), path, "keep");
-  if (baselined === null) return { error: `${path}: ${UNSAFE_BASELINE}` };
-  // Not a review (ADR-088): a dependency added is not recorded as
-  // reviewed, and one removed loses its entry.
-  const written = withSeen(baselined, path, bundle, {
-    kind: "edit",
-    before: parsed.frontmatter,
-  });
-  if (written === null) return { error: `${path}: ${UNSAFE_SEEN}` };
+  // The content Adaptrace wrote, in content_sha256 (ADR-086). A review
+  // request (ADR-088): a dependency added is not recorded as reviewed, one
+  // removed loses its entry, and dependents keep their version.
+  const recorded = withRecord(
+    withModified(text, timed),
+    path,
+    bundle,
+    "requested",
+    parsed.frontmatter,
+  );
+  if ("error" in recorded) {
+    return {
+      error: `${path}: ${recorded.error === "content" ? UNSAFE_BASELINE : UNSAFE_SEEN}`,
+    };
+  }
+  const written = recorded.text;
   return {
     path,
     before,

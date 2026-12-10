@@ -13,14 +13,11 @@ import {
   frontmatterLines,
   parseDocument,
 } from "./frontmatter";
-import {
-  baselineHash,
-  contentHash,
-  UNSAFE_BASELINE,
-  withBaseline,
-} from "./hash";
+import { baselineHash, contentHash, UNSAFE_BASELINE } from "./hash";
+import { withRecord } from "./record-kind";
 import { resolveLocal } from "./resource";
 import { DEPENDENCY_KEYS } from "./schema";
+import { UNSAFE_SEEN } from "./seen";
 import { recordStamp, withErrors } from "./stamp";
 import { bodyText, contentChanged, type Stamp, withModified } from "./stamps";
 
@@ -341,10 +338,15 @@ export function planSet(
   }
   // A change of the content is recorded, and written to content_sha256
   // with it; a change of other keys leaves it as it was (ADR-086).
-  const final = changed
-    ? withBaseline(withModified(text, timed), path)
-    : withModified(text, timed);
-  if (final === null) return { error: `${path}: ${UNSAFE_BASELINE}` };
+  const edited = changed
+    ? withRecord(withModified(text, timed), path, bundle, "edited", fm)
+    : { text: withModified(text, timed) };
+  if ("error" in edited) {
+    return {
+      error: `${path}: ${edited.error === "content" ? UNSAFE_BASELINE : UNSAFE_SEEN}`,
+    };
+  }
+  const final = edited.text;
   const unsafe = unsafeResult(before, final, set, unset, changed);
   if (unsafe !== null) return { error: `${path}: ${unsafe}` };
   return {

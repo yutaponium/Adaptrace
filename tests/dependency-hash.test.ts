@@ -899,3 +899,27 @@ test("migrate --reviewed that only makes generated anew keeps the version depend
   expect(await meaning(dir, "requirements/r.md")).toBe(kept);
   expect(await staleKinds(dir, "tasks/t.md")).toEqual([]);
 });
+
+test("migrate --reviewed of a wording fix by hand, with generated made anew, keeps the version dependents compare with", async () => {
+  const dir = await bundle();
+  const path = join(dir, "requirements/r.md");
+  await writeFile(
+    path,
+    `${(await readFile(path, "utf8")).replace(
+      "generated: { by: human:sato, at:",
+      "generated: { at:",
+    )}\nTypo fixed.\n`,
+  );
+  const r = await cli(dir, [
+    "migrate",
+    "requirements/r.md",
+    "--reviewed",
+    "--by",
+    "human:sato",
+    "--write",
+  ]);
+  expect(r.err).toBe("");
+  expect(r.code).toBe(0);
+  expect(await meaning(dir, "requirements/r.md")).toMatch(/^v1:/);
+  expect(await staleKinds(dir, "tasks/t.md")).toEqual([]);
+});

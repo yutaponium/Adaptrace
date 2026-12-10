@@ -323,12 +323,19 @@ dependency_sha256:
 - 意味の変更の記録は、内容が前の記録と同じでも、`meaning_sha256` を削除します。`generated` を書く `stamp`、`review --meaning-changed`、下書きの `link`、`assess` の `generated` の更新案です。依存元は、内容の版と比べます。ほかの編集（`set`、`sync` の取り込みなど）は、内容が変わったときに削除します。内容が変わらない書き込みは、それ以外で `meaning_sha256` を変えません
 - 記録（`generated`、`timestamp`、`verified`）のある文書で、依存先に `content_sha256` があれば比べます。項目の値が依存先の今の版と違うか、項目がなければ、最後の見直しの後に依存先が変わったとみなします
 - 記録のない文書と、`content_sha256` のない依存先は比べません
-- 書くコマンドは、記録の種類で値を決めます
-  - 見直しの記録は、すべての依存先の今の版を書きます。`review`、`settle`、`stamp --verified`、`link --reviewed`、依存関係を外すだけの `link`、`migrate --reviewed`、`assess` の `verified` の更新案です。書く前に、下の「`verified` を書く前の確認」で確認します。`review --meaning-changed` と `settle --changed` も見直しの記録です
-  - 編集の記録は、今の値を残します。`--verified` のない `stamp`、`set`、依頼を書く `link`、`supersede`、`sync` の取り込み、MCPの `propose_update` です。依存先の見直しを記録しないので、確認もしません。`stale` は文書を示し続けます
-  - 例外として、記録のなかった文書には、すべての依存先の今の版を書きます。その版に照らして書いたとみなします
-  - `assess` の `generated` の更新案は、判定した依存先だけを今の版にします
-  - 新しい文書は、すべての依存先の今の版を書きます。`new`、`extract --write`、`meeting --write`、`sync` の新しいタスク、MCPの `propose_document` です
+- 書くコマンドは、利用者がしたことの種類で、2つの値を決めます。表は1か所（`src/record-kind.ts`）にあり、どのコマンドもこれに従います
+
+  | 種類 | コマンド | `dependency_sha256` | 依存元が比べる版（`meaning_sha256`） |
+  |---|---|---|---|
+  | 見直し | `review`、`settle`、`stamp --verified`、`link --reviewed`、依存関係を外すだけの `link`、`migrate --reviewed`、`assess` の `verified` の更新案 | すべての依存先の今の版 | 残す |
+  | 意味の変わった見直し | `review --meaning-changed`、`settle --changed`、`migrate --reviewed --meaning-changed`。タイトル、依存関係、`sources` を手で変えた文書の `migrate --reviewed` | すべての依存先の今の版 | 内容の版にする |
+  | 意味の変更 | `--verified` のない `stamp`、下書きの `link`、`assess` の `generated` の更新案 | 今の値を残す | 内容の版にする |
+  | 見直しの依頼 | 依頼を書く `link`、`supersede` が付け替える依存元 | 今の値を残す | 残す |
+  | 編集 | `set`、`sync` の取り込み、MCPの `propose_update`、`supersede` の新しい文書 | 今の値を残す | 内容が変われば、内容の版にする |
+  | 新しい文書 | `new`、`extract --write`、`meeting --write`、`sync` の新しいタスク、MCPの `propose_document` | すべての依存先の今の版 | なし |
+
+  - 「すべての依存先の今の版」を書く見直しは、書く前に、下の「`verified` を書く前の確認」で確認します
+  - 「今の値を残す」書き込みでも、記録のなかった文書には、すべての依存先の今の版を書きます。その版に照らして書いたとみなします。下書きの `link` は、新しく加えた依存先を今の版にします。`assess` の `generated` の更新案は、判定した依存先を今の版にします
   - どのコマンドも、依存しなくなった依存先の項目を削除します。`content_sha256` のない依存先の項目は書きません。項目が残らなければ、キーを削除します
 - 手で書かないでください。`validate` は、形の違う値を `invalid-dependency-hash` で警告します。`meaning_sha256` も同じです。読めない項目は、ないものとして扱います
 - `progress` の起点と変更要求の比較は、`received_at` の日時で行います（下の「見直しの状況」）

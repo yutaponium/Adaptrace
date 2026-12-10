@@ -318,12 +318,19 @@ dependency_sha256:
 - A record of a change of meaning (`stamp` writing `generated`, `review --meaning-changed`, `link` on a draft, the `generated` proposal of `assess`) removes `meaning_sha256`, even when the content is as recorded before, and dependents compare with the content's version. Another edit (`set`, the `sync` import and so on) removes it when the content changes. A write that leaves the content as it was does not change it otherwise
 - A document with a record (`generated`, `timestamp`, `verified`) is compared with each dependency that has `content_sha256`. When the entry differs from the dependency's version now, or there is none, the dependency changed after the document was last reviewed
 - A document without a record, and a dependency without `content_sha256`, are not compared
-- The commands that write decide the values by the kind of record
-  - A record of a review writes the version now of every dependency: `review`, `settle`, `stamp --verified`, `link --reviewed`, `link` that only removes dependencies, `migrate --reviewed`, and an `assess` proposal that writes `verified`. They check first, as in "Checks before writing `verified`" below. `review --meaning-changed` and `settle --changed` are records of a review too
-  - A record of an edit keeps the values: `stamp` without `--verified`, `set`, `link` that writes requests, `supersede`, the `sync` import and the MCP `propose_update`. It records no review of the dependencies, so it makes no check, and `stale` keeps listing the document
-  - But a document without a record before gets the version now of every dependency: it is taken as written against them
-  - An `assess` proposal that writes `generated` sets the version now of the dependency judged only
-  - A new document gets the version now of every dependency: `new`, `extract --write`, `meeting --write`, a new task of `sync`, and the MCP `propose_document`
+- The commands that write decide both values by the kind of thing the person did. The table is in one place (`src/record-kind.ts`), and every command follows it
+
+  | Kind | Commands | `dependency_sha256` | Version dependents compare with (`meaning_sha256`) |
+  |---|---|---|---|
+  | Review | `review`, `settle`, `stamp --verified`, `link --reviewed`, `link` that only removes dependencies, `migrate --reviewed`, an `assess` proposal that writes `verified` | Every dependency at its version now | Kept |
+  | Review with a change of meaning | `review --meaning-changed`, `settle --changed`, `migrate --reviewed --meaning-changed`, and `migrate --reviewed` of a document whose title, dependencies or `sources` were changed by hand | Every dependency at its version now | The content's version |
+  | Change of meaning | `stamp` without `--verified`, `link` on a draft, an `assess` proposal that writes `generated` | Values kept | The content's version |
+  | Review request | `link` that writes requests, the documents `supersede` relinks | Values kept | Kept |
+  | Edit | `set`, the `sync` import, the MCP `propose_update`, the new document of `supersede` | Values kept | The content's version when the content changes |
+  | New document | `new`, `extract --write`, `meeting --write`, a new task of `sync`, the MCP `propose_document` | Every dependency at its version now | None |
+
+  - A review that writes every dependency at its version now checks first, as in "Checks before writing `verified`" below
+  - A write that keeps the values still gives a document without a record before every dependency at its version now: it is taken as written against them. `link` on a draft takes the dependencies new to it at their version now, and an `assess` proposal that writes `generated` the dependency judged
   - Every command removes the entries for documents no longer depended on, and writes none for a dependency without `content_sha256`. When no entry is left, the key is removed
 - Do not write it by hand. `validate` warns about a value of another shape with `invalid-dependency-hash`, and about `meaning_sha256` too. An entry that cannot be read counts as missing
 - `progress` compares the starting documents and the change request by the datetime of `received_at` ("Review progress" below)
