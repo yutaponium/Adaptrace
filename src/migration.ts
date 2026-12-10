@@ -399,6 +399,15 @@ export function planMigrate(
       };
     }
     if (options.reviewed) {
+      // One document, as review takes (ADR-088): documents reviewed
+      // together would record each other in the order given. The CLI
+      // refuses more; any other caller is held to it here.
+      if (new Set(named).size !== 1) {
+        return {
+          error:
+            "migrate --reviewed takes the one document you reviewed, as review does",
+        };
+      }
       // Those given their first content_sha256: their dependents could not
       // record them before (ADR-088).
       const hashed = new Set(

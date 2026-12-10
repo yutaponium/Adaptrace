@@ -11,6 +11,7 @@ import { parseDocument } from "../src/frontmatter";
 import { buildGraph } from "../src/graph";
 import { lastUpdated } from "../src/history";
 import { impact, stale } from "../src/impact";
+import { planMigrate } from "../src/migration";
 import { SEEN_KEY, versionOf } from "../src/seen";
 import { validate } from "../src/validate";
 import { baselined } from "./hashed";
@@ -992,4 +993,19 @@ test("migrate --reviewed --meaning-changed that hashes a document first leaves i
   expect(await staleKinds(dir, "tasks/q.md")).toEqual([
     "older-than-dependency",
   ]);
+});
+
+test("planMigrate takes one document for --reviewed, whoever calls it", async () => {
+  const dir = await bundle();
+  const b = await loadBundle(dir);
+  const plan = planMigrate(
+    b,
+    () => "",
+    { by: "human:sato", at: "2026-12-01T00:00:00Z" },
+    { named: ["requirements/r.md", "tasks/t.md"], reviewed: true },
+  );
+  expect(plan).toEqual({
+    error:
+      "migrate --reviewed takes the one document you reviewed, as review does",
+  });
 });
