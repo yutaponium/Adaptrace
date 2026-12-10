@@ -7,9 +7,9 @@ depends_on:
   - /decisions/adr-088-dependency-hash.md
   - /decisions/adr-089-record-commands.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:20:00Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:45:09Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:45:09Z }
-content_sha256: { frontmatter: "v1:d8b9602ef31703427ad4cbd9680c0cc9fd4ecdc8213de372cfa972fb280cdf58", body: "v1:4dda73decaae8b00058369efa07d1137222557911e890a436043a0bbadfee6dd" }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:47:46Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:47:46Z }
+content_sha256: { frontmatter: "v1:d8b9602ef31703427ad4cbd9680c0cc9fd4ecdc8213de372cfa972fb280cdf58", body: "v1:906c2271d5f954ab6d646716c516155ecffeecf61fcb39fa91cd0c5e14197f9c" }
 dependency_sha256:
   /decisions/adr-072-link-and-settle.md: v1:683c70d426d87bc0d046defa1f820b316f1195d540e7c208e061f3fe1683fb95
   /decisions/adr-088-dependency-hash.md: v1:8c19227b5493470edaf9ec63a37d2d86527c8668a9fd674ac7b3be3e4cb85b46
@@ -37,7 +37,7 @@ dependency_sha256:
 - 下書き（`status: draft`）の文書では、今までどおり `generated` を書く
 - `--add` と一緒に外す場合は、今までどおり追加の記録（依頼か、`--reviewed` の `verified`）に従う
 - ADR-089で追加した `link --remove supersedes=` も、同じく編集として記録する
-- 記録のない文書への編集と見直しの依頼は、依存先の版を書かない。これまでは、記録のない文書には、どの書き込みでもすべての依存先の今の版を書いていた。その版に照らして書いたとみなすのは、初めて記録（`generated`）を書く書き込みだけにする。記録のないまま残る編集と依頼は、依存先について何も判断していないためである
+- 記録のない文書への編集と見直しの依頼は、依存先の版を書かない。これまでは、記録のない文書には、どの書き込みでもすべての依存先の今の版を書いていた。その版に照らして書いたとみなすのは、初めて記録（`generated`）を書く書き込みだけにし、項目のない依存先だけに書く。すでにある項目は、何に照らして書いたかを示すので残す。記録のないまま残る編集と依頼は、依存先について何も判断していないためである
 
 ## 理由
 

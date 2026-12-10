@@ -1502,6 +1502,8 @@ test("an edit or a request on a document whose generated was deleted by hand tak
     ["link", "tasks/t.md", "--add", "depends_on=/requirements/s.md"],
     // A key outside the content: no generated, so still no record.
     ["set", "tasks/t.md", "--set", "state=done"],
+    // The first record: the entry it has stays.
+    ["set", "tasks/t.md", "--set", "title=Build the login"],
   ]) {
     const dir = await bundle();
     await writeFile(
