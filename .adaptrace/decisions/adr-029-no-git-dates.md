@@ -3,12 +3,13 @@ type: Decision
 title: 最終更新にgitの日時を使わず、gitは更新漏れの検出と移行にだけ使う
 state: accepted
 created: { by: claude-code/opus-5.5, at: 2026-11-26T01:02:35+09:00 }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-03T14:48:42Z }
+modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
 generated: { by: claude-code/opus-5.5, at: 2026-11-26T01:02:35+09:00, sha256: { frontmatter: "v1:c9485ac71c57871f66d7d68a3fa18369ae18847dc40130e7ac625137b2a72667", body: "v1:0365270aac81cb60e400e0107d03e06ff7c92b3790709ed2aa5973f8f850d2b4" } }
 depends_on:
   - /decisions/adr-010-last-updated.md
   - /decisions/adr-021-verified-review-followup.md
   - /decisions/adr-028-review-skill.md
+content_sha256: { frontmatter: "v1:c9485ac71c57871f66d7d68a3fa18369ae18847dc40130e7ac625137b2a72667", body: "v1:0365270aac81cb60e400e0107d03e06ff7c92b3790709ed2aa5973f8f850d2b4" }
 ---
 
 # 最終更新にgitの日時を使わず、gitは更新漏れの検出と移行にだけ使う

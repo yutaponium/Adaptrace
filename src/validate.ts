@@ -1,6 +1,6 @@
 import { type Bundle, type Concept, findLine } from "./bundle";
 import { buildGraph, findCycles, type Graph } from "./graph";
-import { HASH_METHOD, recordHash } from "./hash";
+import { BASELINE_KEY, baselineHash, HASH_METHOD } from "./hash";
 import { forEachProseLine } from "./links";
 import { realDay } from "./list";
 import {
@@ -208,31 +208,20 @@ function checkConcept(concept: Concept, issues: Issue[]) {
     }
   }
 
-  // The content hash of each record (ADR-064, ADR-070): { frontmatter,
-  // body }, each a method name and its value. A method this version does
-  // not know is reported too: the record is checked by git then.
-  const records: [string, unknown][] = [];
-  if (fm.generated !== undefined) records.push(["generated", fm.generated]);
-  for (const key of ["verified", "review_requested"] as const) {
-    const v = fm[key];
-    if (v === undefined) continue;
-    for (const e of Array.isArray(v) ? v : [v]) records.push([key, e]);
-  }
-  const hashWarned = new Set<string>();
-  for (const [key, entry] of records) {
-    if (hashWarned.has(key)) continue;
-    const r = recordHash(entry);
-    if (r.kind === "invalid" || r.kind === "unknown-method") {
-      hashWarned.add(key);
-      at(
-        r.kind === "invalid" ? "invalid-content-hash" : "unknown-hash-method",
-        "warning",
-        key,
-        r.kind === "invalid"
-          ? `'sha256' in '${key}' must be a mapping of 'frontmatter' and 'body', each '${HASH_METHOD}:' and 64 lowercase hexadecimal digits`
-          : `'sha256' in '${key}' uses a method this version does not know (it reads '${HASH_METHOD}'), so a change made without a record is not checked; update Adaptrace`,
-      );
-    }
+  // The hash of the content Adaptrace last wrote or recorded (ADR-064,
+  // ADR-070, ADR-086): { frontmatter, body }, each a method name and its
+  // value. A method this version does not know is reported too. The sha256
+  // of a record or a review request, written before ADR-086, is not read.
+  const base = baselineHash(fm);
+  if (base.kind === "invalid" || base.kind === "unknown-method") {
+    at(
+      base.kind === "invalid" ? "invalid-content-hash" : "unknown-hash-method",
+      "warning",
+      BASELINE_KEY,
+      base.kind === "invalid"
+        ? `'${BASELINE_KEY}' must be a mapping of 'frontmatter' and 'body', each '${HASH_METHOD}:' and 64 lowercase hexadecimal digits`
+        : `'${BASELINE_KEY}' uses a method this version does not know (it reads '${HASH_METHOD}'), so a change made without a record is not checked; update Adaptrace`,
+    );
   }
 
   // sources is a list of mappings, each naming a resource (ADR-022). Other

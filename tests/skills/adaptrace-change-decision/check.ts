@@ -170,7 +170,7 @@ if (existsSync(join(repo, ".git"))) {
   ].filter((p) => p !== "");
   changed.push(...added.map((p) => `${p} (new)`));
   for (const path of decided) {
-    // The frontmatter without state, generated and modified, and the body as
+    // The frontmatter without state, generated, modified and content_sha256, and the body as
     // received:
     // the new text may only follow it.
     const split = (text: string) => {
@@ -181,7 +181,8 @@ if (existsSync(join(repo, ".git"))) {
       const lines: string[] = [];
       let skipping = false;
       for (const l of front.split("\n")) {
-        if (/^(state|generated|modified|status):/.test(l)) skipping = true;
+        if (/^(state|generated|modified|status|content_sha256):/.test(l))
+          skipping = true;
         else if (!/^\s/.test(l)) skipping = false;
         if (!skipping) lines.push(l);
       }

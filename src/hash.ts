@@ -7,8 +7,10 @@
 import { createHash } from "node:crypto";
 import type { Concept } from "./bundle";
 import {
+  comments,
   editFrontmatter,
   type Frontmatter,
+  frontmatterLines,
   parseDocument,
 } from "./frontmatter";
 import { bodyText, contentOf } from "./stamps";
@@ -74,26 +76,43 @@ export function conceptHash(
   return contentHash(concept.frontmatter, concept.body, concept.path);
 }
 
-// What a record's sha256 is: none, a hash this version reads, one of a
-// method it does not know, or malformed.
+// The key that holds the hash of the content Adaptrace last wrote or
+// recorded (ADR-086). A change of the content without a record shows as a
+// hash that differs from it; no date tells which entry is the latest.
+export const BASELINE_KEY = "content_sha256";
+
+// What a hash value is: none, a hash this version reads, one of a method it
+// does not know, or malformed.
 export type RecordHash =
   | { kind: "none" }
   | { kind: "hash"; hash: ContentHash }
   | { kind: "unknown-method" }
   | { kind: "invalid" };
 
+// The hash in content_sha256 of a frontmatter.
+export function baselineHash(fm: Frontmatter | null | undefined): RecordHash {
+  if (fm === null || fm === undefined) return { kind: "none" };
+  return hashValue(fm[BASELINE_KEY]);
+}
+
+// The sha256 of a record or review request entry. Written by versions
+// before ADR-086, and read only by migrate, which takes the hash in
+// content_sha256 from them.
 export function recordHash(entry: unknown): RecordHash {
   if (entry === null || typeof entry !== "object" || Array.isArray(entry)) {
     return { kind: "none" };
   }
-  const value = (entry as Record<string, unknown>).sha256;
+  return hashValue((entry as Record<string, unknown>).sha256);
+}
+
+function hashValue(value: unknown): RecordHash {
   if (value === undefined) return { kind: "none" };
   if (value === null || typeof value !== "object" || Array.isArray(value)) {
     return { kind: "invalid" };
   }
   const v = value as Record<string, unknown>;
-  // A method named on every side, not v1: a later version's record, read
-  // by its method, whatever sides it has.
+  // A method named on every side, not v1: a later version's hash, read by
+  // its method, whatever sides it has.
   const named = Object.values(v);
   if (
     named.length > 0 &&
@@ -135,37 +154,35 @@ export function sameHash(a: ContentHash, b: ContentHash): boolean {
   return a.frontmatter === b.frontmatter && a.body === b.body;
 }
 
-// `stamp` with the hash of the content it records: for generated or an
-// entry of verified written together with that content.
-export function hashedStamp<T extends object>(
-  stamp: T,
-  frontmatter: Frontmatter | null,
-  body: string,
-  path: string,
-): T & { sha256: ContentHash } {
-  return { ...stamp, sha256: contentHash(frontmatter, body, path) };
+// The document with content_sha256 set to the hash of its content: every
+// command that writes the content, or records it, writes it so (ADR-086).
+// null when it cannot be written safely: the command refuses, as writing
+// the content without it would leave the hash of an older one.
+export function withBaseline(text: string, path: string): string | null {
+  return safeBaseline(text, path);
 }
 
-// The document with the hash of its content added to generated, which the
-// caller has just written. The text as it was when it cannot be read or
-// has no generated mapping.
-export function withGeneratedHash(text: string, path: string): string {
-  const parsed = parseDocument(text);
-  if (!parsed.ok || parsed.frontmatter === null) return text;
-  const g = parsed.frontmatter.generated;
-  if (g === null || typeof g !== "object" || Array.isArray(g)) return text;
-  return editFrontmatter(text, {
-    generated: hashedStamp(g, parsed.frontmatter, parsed.body, path),
-  });
-}
+export const UNSAFE_BASELINE =
+  "content_sha256 cannot be written safely (a comment on it or a quoted key, for example); edit it by hand";
 
-// `stamp` with the hash of the content of `text` (the document as it will
-// be written); `stamp` as it is when the text cannot be read.
-export function textHashedStamp<T extends object>(
-  stamp: T,
-  text: string,
-  path: string,
-): T | (T & { sha256: ContentHash }) {
+// The document with content_sha256 set to the hash of its content, at the
+// end of the frontmatter when it is new; null when it cannot be read, or
+// the edit would not read back as that alone (a quoted key) or would
+// remove a comment.
+export function safeBaseline(text: string, path: string): string | null {
   const hash = documentHash(text, path);
-  return hash === null ? stamp : { ...stamp, sha256: hash };
+  if (hash === null) return null;
+  const out = editFrontmatter(text, { [BASELINE_KEY]: hash });
+  const back = parseDocument(out);
+  if (
+    !back.ok ||
+    back.frontmatter === null ||
+    JSON.stringify(back.frontmatter[BASELINE_KEY]) !== JSON.stringify(hash) ||
+    comments(out) < comments(text) ||
+    frontmatterLines(out).filter((l) => /^["']?content_sha256["']?\s*:/.test(l))
+      .length !== 1
+  ) {
+    return null;
+  }
+  return out;
 }

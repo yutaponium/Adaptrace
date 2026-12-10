@@ -1,7 +1,7 @@
 import { posix } from "node:path";
 import { type Bundle, SKIPPED_DIRS, withFiles } from "./bundle";
 import { unifiedDiff } from "./diff";
-import { serializeDocument } from "./frontmatter";
+import { parseDocument, serializeDocument } from "./frontmatter";
 import { isSourceList } from "./resource";
 import {
   DATED_KEYS,
@@ -14,7 +14,7 @@ import {
 export { isNullText, writtenNullKeys };
 
 import { entryCheck, recordsCheck } from "./conformance";
-import { textHashedStamp } from "./hash";
+import { withBaseline } from "./hash";
 import { canonical } from "./spelling";
 import { newStamps, STAMP_KEYS } from "./stamps";
 import { type Issue, validate } from "./validate";
@@ -290,17 +290,12 @@ export function newDocument(
   // A heading is one line, whatever the title holds.
   const heading = title.replace(/\s*\n\s*/g, " ");
   const body = input.body ?? `\n# ${heading}\n`;
-  // With the hash of its content in generated, as the file will read
-  // back (line ends and all): the hash does not cover generated itself.
-  const written = {
-    ...frontmatter,
-    generated: textHashedStamp(
-      stamps.generated ?? {},
-      serializeDocument(frontmatter, body),
-      file,
-    ),
-  };
-  const text = serializeDocument(written, body);
+  // With the hash of its content in content_sha256 (ADR-086), as the file
+  // will read back (line ends and all): the hash does not cover it.
+  // Without it when it cannot be written: the entry check below refuses.
+  const serialized = serializeDocument(frontmatter, body);
+  const text = withBaseline(serialized, file) ?? serialized;
+  const written = parseDocument(text);
   // The entry check (ADR-082) on the new document as it would be written:
   // a record given with --set must follow the rules too.
   const refused = (input.preview ? recordsCheck : entryCheck)(
@@ -311,7 +306,7 @@ export function newDocument(
   if (refused !== null) return { error: refused };
   return {
     proposal: proposal(bundle, file, "", text, now),
-    frontmatter: written,
-    missingRecommended: missingRecommended(file, written),
+    frontmatter: (written.ok ? written.frontmatter : null) ?? frontmatter,
+    missingRecommended: missingRecommended(file, frontmatter),
   };
 }

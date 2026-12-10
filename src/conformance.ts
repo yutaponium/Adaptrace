@@ -5,8 +5,15 @@
 // (new, written by hand) follows them too: stamp records it.
 import { type Bundle, type Concept, withFiles } from "./bundle";
 import { CONFIG_FILE, FORMAT, readConfig } from "./config";
-import { backfillable, latestRecords, wellFormedRecord } from "./drift";
-import { recordHash } from "./hash";
+import {
+  backfillable,
+  hasRequests,
+  latestRecords,
+  legacyBaseline,
+  newestEntries,
+  wellFormedRecord,
+} from "./drift";
+import { BASELINE_KEY, baselineHash, recordHash, safeBaseline } from "./hash";
 import { reviewRequests } from "./history";
 import { withErrors } from "./stamp";
 
@@ -44,27 +51,21 @@ export type Remedy =
   | { kind: "update" };
 
 // The form issue of one document, or null, apart from validate's errors,
-// as in a migrated bundle.
+// as in a migrated bundle. The sha256 of a record or review request (what
+// versions before ADR-086 wrote) is not read: content_sha256 holds the
+// hash.
 function recordIssue(concept: Concept): FormIssue | null {
   const fm = concept.frontmatter;
   const path = concept.path;
-  // A later version's hash first, anywhere: nothing here may record over
-  // it, whatever else the document has.
-  // A single request written by hand as a mapping counts as one entry.
-  const r = fm.review_requested;
-  const listed = Array.isArray(r)
-    ? r
-    : r !== null && typeof r === "object"
-      ? [r]
-      : [];
-  for (const entry of [...latestRecords(fm), ...listed]) {
-    if (recordHash(entry).kind === "unknown-method") {
-      return {
-        path,
-        reason: "it has a hash of a method a later version wrote",
-        remedy: { kind: "update" },
-      };
-    }
+  const base = baselineHash(fm);
+  // A later version's hash first: nothing here may record over it,
+  // whatever else the document has.
+  if (base.kind === "unknown-method") {
+    return {
+      path,
+      reason: "it has a hash of a method a later version wrote",
+      remedy: { kind: "update" },
+    };
   }
   // Every record entry, latest or not, in the form the commands read: one
   // without by, or with an at that has no time or UTC offset, is not
@@ -82,10 +83,9 @@ function recordIssue(concept: Concept): FormIssue | null {
       };
     }
   }
-  // The review requests before the latest records: a request without a
-  // hash stops migrate's hash step too, so it decides what migrate can do.
   const requests = fm.review_requested;
-  if (requests !== undefined && requests !== null) {
+  const requested = requests !== undefined && requests !== null;
+  if (requested) {
     if (!Array.isArray(requests)) {
       return {
         path,
@@ -105,48 +105,78 @@ function recordIssue(concept: Concept): FormIssue | null {
           remedy: { kind: "reviewed" },
         };
       }
-      const r = recordHash(entry);
-      if (r.kind !== "hash") {
-        return {
-          path,
-          reason:
-            r.kind === "none"
-              ? "it has a review request without a hash (written before hashes)"
-              : "it has a review request with a sha256 that is not valid",
-          remedy: { kind: "reviewed" },
-        };
-      }
     }
   }
-  for (const entry of latestRecords(fm)) {
-    if (typeof entry === "string") {
+  const latest = latestRecords(fm);
+  if (latest.some((e) => typeof e === "string")) {
+    return {
+      path,
+      reason: "its latest record is the legacy timestamp, without by or a hash",
+      remedy: { kind: "reviewed" },
+    };
+  }
+  if (base.kind === "invalid") {
+    return {
+      path,
+      reason: `its ${BASELINE_KEY} is not valid`,
+      remedy: { kind: "reviewed" },
+    };
+  }
+  // A record or a request, but no hash of the content Adaptrace last wrote
+  // or recorded: nothing tells a change made without a record. With a
+  // request left, a rewrite nobody reviewed may be in the content: the
+  // review records it anew; otherwise the person's word that the content
+  // is as recorded adds it, as migrate's hash step does (backfillable).
+  // The sha256 an earlier version wrote in the newest entries, when there
+  // is no content_sha256 yet: one of a method this version does not know
+  // is a later version's; one that cannot be read, a person reviews.
+  if (base.kind === "none") {
+    const legacy = newestEntries(fm).map(recordHash);
+    if (legacy.some((r) => r.kind === "unknown-method")) {
       return {
         path,
         reason:
-          "its latest record is the legacy timestamp, without by or a hash",
+          "the sha256 in its newest record is of a method this version does not know",
+        remedy: { kind: "update" },
+      };
+    }
+    if (legacy.some((r) => r.kind === "invalid")) {
+      return {
+        path,
+        reason: "the sha256 in its newest record is not valid",
         remedy: { kind: "reviewed" },
       };
     }
-    const r = recordHash(entry);
-    if (r.kind === "none") {
+    // One that matches the content now: migrate on the whole bundle adds
+    // content_sha256 from it, with no one's word or review (ADR-086), as
+    // planBaselines decides it, where it can be written safely.
+    const text = [...concept.frontmatterLines, ""].join("\n") + concept.body;
+    if (legacyBaseline(concept) && safeBaseline(text, path) === null) {
       return {
         path,
-        reason: "its latest record has no hash",
-        // As migrate's hash step picks its documents: every latest record a
-        // mapping without a hash.
-        // migrate's hash step adds the hash only where every latest
-        // record lacks one: beside a hashed record at the same time, the
-        // review records the content anew.
-        remedy: backfillable(fm) ? { kind: "migrate" } : { kind: "reviewed" },
+        reason: `${BASELINE_KEY} cannot be written safely (a comment, a quoted key or another form the edit would change)`,
+        remedy: {
+          kind: "hand",
+          fix: "fix that form of the frontmatter by hand (never write a hash), then run adaptrace migrate on the whole bundle",
+        },
       };
     }
-    if (r.kind === "invalid") {
+    if (legacyBaseline(concept)) {
       return {
         path,
-        reason: "its latest record has a sha256 that is not valid",
-        remedy: { kind: "reviewed" },
+        reason: `it has no ${BASELINE_KEY}, which the sha256 in its newest record gives`,
+        remedy: { kind: "migrate", whole: true },
       };
     }
+  }
+  if (base.kind === "none" && (latest.length > 0 || hasRequests(fm))) {
+    return {
+      path,
+      reason: `it has no ${BASELINE_KEY} (the hash of the content Adaptrace last wrote or recorded)`,
+      remedy: backfillable(concept)
+        ? { kind: "migrate" }
+        : { kind: "reviewed" },
+    };
   }
   return null;
 }

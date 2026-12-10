@@ -101,7 +101,7 @@ async function refusedEverywhere(
 test("the write commands refuse a document whose latest record has no hash, and go on once it has one", async () => {
   const dir = await copy();
   await hashRecords(dir, (p) => p !== "tasks/setup.md");
-  await refusedEverywhere(dir, "its latest record has no hash");
+  await refusedEverywhere(dir, "it has no content_sha256");
   await hashRecords(dir, (p) => p === "tasks/setup.md");
   const r = await cli([
     "stamp",
@@ -117,22 +117,26 @@ test("the write commands refuse a document whose latest record has no hash, and 
   expect(r.code).toBe(0);
 });
 
-test("the write commands refuse a review request without a hash, and a legacy timestamp", async () => {
+test("the write commands refuse a review request without content_sha256, and a legacy timestamp", async () => {
   const dir = await copy();
   await hashRecords(dir);
   const path = join(dir, "tasks/setup.md");
   const hashed = await readFile(path, "utf8");
-  // A request written by hand (or by v2.x supersede), without a hash.
+  // A request written by v2.x supersede, before content_sha256: a rewrite
+  // nobody reviewed may be in the content, so the person reviews it.
   await writeFile(
     path,
-    hashed.replace(
-      "\ngenerated:",
-      "\nreview_requested:\n  - { by: adaptrace/supersede, at: 2026-11-06T10:00:00+09:00, because: /decisions/sns.md }\ngenerated:",
-    ),
+    hashed
+      .replace(/^content_sha256: .*\n/m, "")
+      .replace(
+        "\ngenerated:",
+        "\nreview_requested:\n  - { by: adaptrace/supersede, at: 2026-11-06T10:00:00+09:00, because: /decisions/sns.md }\ngenerated:",
+      ),
   );
   await refusedEverywhere(
     dir,
-    "it has a review request without a hash (written before hashes)",
+    "it has no content_sha256",
+    "adaptrace migrate <document> --reviewed --by <you>",
   );
   // A legacy timestamp: the person reviews it, and migrate --reviewed
   // makes the record anew (ADR-084).
@@ -163,7 +167,7 @@ test("supersede refuses a new document whose latest record has no hash", async (
   ];
   const r = await cli(args);
   expect(r.code).toBe(2);
-  expect(r.err).toContain("decisions/sns.md: its latest record has no hash");
+  expect(r.err).toContain("decisions/sns.md: it has no content_sha256");
   expect(r.err).toContain("adaptrace migrate");
   // Nothing written.
   expect(await readFile(join(dir, "tasks/sender.md"), "utf8")).toBe(before);
@@ -172,7 +176,7 @@ test("supersede refuses a new document whose latest record has no hash", async (
   expect((await cli(args)).code).toBe(0);
 });
 
-test("validate advises migrate for a request without a hash beside a hashed record", async () => {
+test("validate tells a body changed by hand after a review request (ADR-086)", async () => {
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-unchecked-"));
   dirs.push(dir);
   const p = join(dir, "a.md");
@@ -181,8 +185,8 @@ test("validate advises migrate for a request without a hash beside a hashed reco
     "---\ntype: Note\ntitle: A\ncreated: { by: human:sato, at: 2026-11-05T10:00:00+09:00 }\nmodified: { by: human:sato, at: 2026-11-05T10:00:00+09:00 }\ngenerated: { by: human:sato, at: 2026-11-05T10:00:00+09:00 }\n---\n\n# A\n",
   );
   await hashRecords(dir);
-  // A request without a hash, then a body changed by hand: the hash cannot
-  // tell which of the two it is.
+  // A request (no hash in it), then a body changed by hand: content_sha256
+  // tells the change.
   const text = await readFile(p, "utf8");
   await writeFile(
     p,
@@ -193,18 +197,17 @@ test("validate advises migrate for a request without a hash beside a hashed reco
   );
   const r = await cli(["validate", dir, "--strict"]);
   expect(r.code).toBe(1);
-  expect(r.out).toContain("[missing-content-hash]");
-  expect(r.out).toContain("adaptrace migrate");
-  expect(r.out).not.toContain("stamp --backfill");
+  expect(r.out).toContain("[stale-generated]");
+  expect(r.out).not.toContain("[missing-content-hash]");
 });
 
-test("a record whose sha256 uses an unknown method is not checked, and fails --strict", async () => {
+test("a content_sha256 of an unknown method is not checked, and fails --strict", async () => {
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-unchecked-"));
   dirs.push(dir);
   const v2 = `"v2:${"0".repeat(64)}"`;
   await writeFile(
     join(dir, "a.md"),
-    `---\ntype: Note\ntitle: A\ncreated: { by: human:sato, at: 2026-11-05T10:00:00+09:00 }\nmodified: { by: human:sato, at: 2026-11-05T10:00:00+09:00 }\ngenerated: { by: human:sato, at: 2026-11-05T10:00:00+09:00, sha256: { frontmatter: ${v2}, body: ${v2} } }\n---\n\n# A\n`,
+    `---\ntype: Note\ntitle: A\ncreated: { by: human:sato, at: 2026-11-05T10:00:00+09:00 }\nmodified: { by: human:sato, at: 2026-11-05T10:00:00+09:00 }\ngenerated: { by: human:sato, at: 2026-11-05T10:00:00+09:00 }\ncontent_sha256: { frontmatter: ${v2}, body: ${v2} }\n---\n\n# A\n`,
   );
   const r = await cli(["validate", dir, "--strict"]);
   expect(r.out).toContain("[unknown-hash-method]");

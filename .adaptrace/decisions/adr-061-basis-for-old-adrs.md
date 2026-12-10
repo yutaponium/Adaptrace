@@ -3,10 +3,11 @@ type: Decision
 title: 根拠のないADRに、後から根拠を追加してよい
 state: accepted
 created: { by: claude-code/claude-opus-5-5, at: 2026-11-30T19:36:35+09:00 }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-03T14:48:42Z }
+modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T19:36:35+09:00, sha256: { frontmatter: "v1:483a72cb0c004997901290ad163ddc7f6495c9e0b91b0fd3936505ee80487b58", body: "v1:f3f3740cc456282edb17451989affddf5ebb43c99a7e5d0964a366935a8cc413" } }
 depends_on:
   - /decisions/adr-058-basis-keys.md
+content_sha256: { frontmatter: "v1:483a72cb0c004997901290ad163ddc7f6495c9e0b91b0fd3936505ee80487b58", body: "v1:f3f3740cc456282edb17451989affddf5ebb43c99a7e5d0964a366935a8cc413" }
 ---
 
 # 根拠のないADRに、後から根拠を追加してよい

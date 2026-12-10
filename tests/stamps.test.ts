@@ -7,11 +7,10 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { loadBundle } from "../src/bundle";
 import { draftDocuments } from "../src/extract";
 import { editFrontmatter } from "../src/frontmatter";
-import { textHashedStamp } from "../src/hash";
 import { createServer } from "../src/mcp";
 import { contentChanged } from "../src/stamps";
 import { validate } from "../src/validate";
-import { hashRecords } from "./hashed";
+import { baselined, hashRecords } from "./hashed";
 
 // created, modified, and generated moved only by a change of the content
 // (ADR-063).
@@ -104,13 +103,12 @@ test("propose_update moves generated only when the content changes, and modified
   // writes it: a change of the content can be told from it.
   const hashed = (fm: string) => {
     const text = DOC(fm);
-    return editFrontmatter(text, {
-      generated: textHashedStamp(
-        { by: "human:sato", at: "2026-11-01T10:00:00+09:00" },
-        text,
-        "tasks/a.md",
-      ),
-    });
+    return baselined(
+      editFrontmatter(text, {
+        generated: { by: "human:sato", at: "2026-11-01T10:00:00+09:00" },
+      }),
+      "tasks/a.md",
+    );
   };
   const dir = await bundle({
     "tasks/a.md": hashed("state: to_do\ndepends_on: /tasks/b.md\n"),
@@ -121,7 +119,7 @@ test("propose_update moves generated only when the content changes, and modified
   try {
     const modified = /\nmodified: \{ by: human:ito, at: [^}]+ \}\n/;
     const kept =
-      /\ngenerated: \{ by: human:sato, at: 2026-11-01T10:00:00\+09:00, sha256:/;
+      /\ngenerated: \{ by: human:sato, at: 2026-11-01T10:00:00\+09:00 \}\n/;
     // The state alone: generated stays; modified goes above it.
     const state = await update({ path: "tasks/a.md", set: { state: "done" } });
     expect(state.content).toContain("state: done");
@@ -195,7 +193,7 @@ test("propose_update moves generated only when the content changes, and modified
     ]) {
       const r = await update({ path: "tasks/a.md", ...args });
       expect(r.content).toMatch(
-        /\ngenerated: \{ by: human:ito, at: 20\d\d-[^,]+, sha256: \{ frontmatter: "v1:[0-9a-f]{64}", body: "v1:[0-9a-f]{64}" \} \}\n/,
+        /\ngenerated: \{ by: human:ito, at: 20\d\d-[^ ]+ \}\n(?:[^\n]*\n)*content_sha256: \{ frontmatter: "v1:[0-9a-f]{64}", body: "v1:[0-9a-f]{64}" \}\n/,
       );
       expect(r.content).toMatch(modified);
     }
@@ -219,7 +217,9 @@ test("propose_update moves generated only when the content changes, and modified
     );
     const hand = await update({ path: "tasks/a.md", body: "\n# A\n\nnew\n" });
     expect(hand.isError).toBe(true);
-    expect(hand.text).toContain("its body changed after its latest record");
+    expect(hand.text).toContain(
+      "its body changed after Adaptrace last wrote or recorded it",
+    );
     expect(hand.text).toContain(
       "record that first with propose_review or propose_stamp, then call propose_update",
     );
@@ -232,9 +232,10 @@ test("propose_update moves generated only when the content changes, and modified
 test("propose_update reads ack and sources as the other tools do", async () => {
   const hashed = (fm: string, path: string, at: string) => {
     const text = DOC(fm);
-    return editFrontmatter(text, {
-      generated: textHashedStamp({ by: "human:sato", at }, text, path),
-    });
+    return baselined(
+      editFrontmatter(text, { generated: { by: "human:sato", at } }),
+      path,
+    );
   };
   const dir = await bundle({
     "tasks/a.md": hashed(
@@ -318,7 +319,7 @@ test("propose_document and extract write created, modified and generated alike",
     const content = (JSON.parse(first?.text ?? "") as { content: string })
       .content;
     expect(content).toMatch(
-      /\ncreated: \{ by: human:ito, at: (?<at>[^ ]+) \}\nmodified: \{ by: human:ito, at: \k<at> \}\ngenerated: \{ by: human:ito, at: \k<at>, sha256: \{ frontmatter: "v1:[0-9a-f]{64}", body: "v1:[0-9a-f]{64}" \} \}\n---/,
+      /\ncreated: \{ by: human:ito, at: (?<at>[^ ]+) \}\nmodified: \{ by: human:ito, at: \k<at> \}\ngenerated: \{ by: human:ito, at: \k<at> \}\ncontent_sha256: \{ frontmatter: "v1:[0-9a-f]{64}", body: "v1:[0-9a-f]{64}" \}\n---/,
     );
     const drafted = draftDocuments(
       await loadBundle(dir),
@@ -328,8 +329,9 @@ test("propose_document and extract write created, modified and generated alike",
     );
     const stamp = "{ by: human:ito, at: 2026-11-05T10:00:00+09:00 }";
     expect(drafted.proposals[0]?.content).toContain(
-      `created: ${stamp}\nmodified: ${stamp}\ngenerated: ${stamp.slice(0, -2)}, sha256: {`,
+      `created: ${stamp}\nmodified: ${stamp}\ngenerated: ${stamp}\n`,
     );
+    expect(drafted.proposals[0]?.content).toContain("\ncontent_sha256: {");
   } finally {
     await client.close();
     await rm(dir, { recursive: true, force: true });
@@ -388,7 +390,9 @@ test("supersede puts a new modified before a new generated", async () => {
       "--write",
     ]);
     const text = await Bun.file(join(dir, "decisions/new.md")).text();
-    expect(text).toMatch(/\nmodified: [^\n]+\ngenerated: [^\n]+\n---/);
+    expect(text).toMatch(
+      /\nmodified: [^\n]+\ngenerated: [^\n]+\ncontent_sha256: [^\n]+\n---/,
+    );
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

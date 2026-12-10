@@ -3,11 +3,12 @@ type: Decision
 title: 新しい文書は、CLIの `new` が `propose_document` と同じ処理で作り、誤りがあれば書き込まない
 state: accepted
 created: { by: process:git, at: 2026-11-28T23:33:12+09:00 }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-03T14:48:42Z }
+modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T23:56:06+09:00, sha256: { frontmatter: "v1:6e25bbd15177521fedcc8701970f8cf4089eab533573d978156d611630f3e0d0", body: "v1:1c59dc27f6f3c573cf1e02d4c4a210274483049ed1ae6db044a3e0d6fecaad0a" } }
 depends_on:
   - /decisions/adr-026-adopt-skill.md
   - /decisions/adr-049-recommended-keys.md
+content_sha256: { frontmatter: "v1:6e25bbd15177521fedcc8701970f8cf4089eab533573d978156d611630f3e0d0", body: "v1:1c59dc27f6f3c573cf1e02d4c4a210274483049ed1ae6db044a3e0d6fecaad0a" }
 ---
 
 # 新しい文書は、CLIの `new` が `propose_document` と同じ処理で作り、誤りがあれば書き込まない

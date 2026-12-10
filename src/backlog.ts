@@ -19,7 +19,7 @@ import { serialize } from "./backlog-yaml";
 import type { Bundle, Concept } from "./bundle";
 import { adviceOf, formIssueOf } from "./conformance";
 import type { Frontmatter } from "./frontmatter";
-import { hashedStamp } from "./hash";
+import { BASELINE_KEY, contentHash } from "./hash";
 import { resolvePath } from "./links";
 import { writtenNullKeys } from "./schema";
 import { recordStamp } from "./stamp";
@@ -387,7 +387,8 @@ function adaptraceFrontmatter(
     // A new document: the dates last, in their order.
     for (const key of STAMP_KEYS) delete fm[key];
     Object.assign(fm, newStamps(stamp));
-    fm.generated = hashedStamp(stamp, fm, write.body, conceptPath);
+    fm.generated = stamp;
+    fm[BASELINE_KEY] = contentHash(fm, write.body, conceptPath);
     delete fm.timestamp;
     return fm;
   }
@@ -399,13 +400,15 @@ function adaptraceFrontmatter(
   if ("modified" in fm || !("generated" in fm)) {
     fm.modified = stamp;
     if (content) {
-      fm.generated = hashedStamp(stamp, fm, write.body, conceptPath);
+      fm.generated = stamp;
+      fm[BASELINE_KEY] = contentHash(fm, write.body, conceptPath);
       delete fm.timestamp;
     }
     return fm;
   }
   if (content) {
-    fm.generated = hashedStamp(stamp, fm, write.body, conceptPath);
+    fm.generated = stamp;
+    fm[BASELINE_KEY] = contentHash(fm, write.body, conceptPath);
     delete fm.timestamp;
   }
   const placed: Frontmatter = {};

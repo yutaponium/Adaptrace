@@ -6,8 +6,9 @@ depends_on:
   - /decisions/adr-072-link-and-settle.md
   - /decisions/adr-012-mcp-server.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-07T16:50:26Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-07T16:50:26Z }
+modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-07T16:50:26Z, sha256: { frontmatter: "v1:21136820236aa22828cfe0a36c6ebfb21467b72424efb1809639713342175b5e", body: "v1:51a8949397d448ee9debbe736cc890ba576e8b64e94f946b0658a749c8bc16bb" } }
+content_sha256: { frontmatter: "v1:21136820236aa22828cfe0a36c6ebfb21467b72424efb1809639713342175b5e", body: "v1:51a8949397d448ee9debbe736cc890ba576e8b64e94f946b0658a749c8bc16bb" }
 ---
 
 # MCPに、依存関係の変更、見直しの依頼を済ませること、見直しの記録、判断の置き換えの提案のツールを追加し、ツールの説明文を短くする

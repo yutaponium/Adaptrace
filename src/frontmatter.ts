@@ -52,6 +52,8 @@ const FLOW_KEYS = [
   "generated",
   "verified",
   "review_requested",
+  // The hash of the content (ADR-086), on one line as the records are.
+  "content_sha256",
 ];
 
 // A whole document: YAML frontmatter, then the body. The dates are written

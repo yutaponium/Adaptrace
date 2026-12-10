@@ -69,7 +69,7 @@ test("a bundle without adaptrace.yml, or with one newer or unreadable, is refuse
   }
 });
 
-test("supersede writes a hashed request on a relinked document never recorded", async () => {
+test("supersede writes content_sha256 with the request on a relinked document never recorded", async () => {
   const dir = await copy("tests/fixtures/supersede");
   try {
     // tasks/sender.md has no record at all: it follows the rules, and
@@ -92,7 +92,10 @@ test("supersede writes a hashed request on a relinked document never recorded", 
     ).toBe(0);
     const text = await readFile(sender, "utf8");
     expect(text).toMatch(
-      /review_requested:\n {2}- \{ by: adaptrace\/supersede, at: [^,]+, because: \/decisions\/sns.md, sha256: \{ frontmatter: "v1:[0-9a-f]{64}", body: "v1:[0-9a-f]{64}" \} \}\n/,
+      /review_requested:\n {2}- \{ by: adaptrace\/supersede, at: [^,]+, because: \/decisions\/sns.md \}\n/,
+    );
+    expect(text).toMatch(
+      /\ncontent_sha256: \{ frontmatter: "v1:[0-9a-f]{64}", body: "v1:[0-9a-f]{64}" \}\n/,
     );
     // The hash is of the content after the rewrite: no stale-generated.
     expect(
@@ -176,7 +179,7 @@ test("supersede refuses a document never recorded whose content changed after it
       ]),
     ).toBe(2);
     expect(err()).toContain(
-      "tasks/sender.md: its content changed after its review request, with no record",
+      "tasks/sender.md: the content (body) changed after Adaptrace last wrote or recorded it (content_sha256)",
     );
   } finally {
     await rm(dir, { recursive: true, force: true });
@@ -218,7 +221,7 @@ test("supersede refuses a new document never recorded whose content changed afte
       ]),
     ).toBe(2);
     expect(err()).toContain(
-      "tasks/sender.md: its content changed after its review request, with no record",
+      "tasks/sender.md: its content changed after Adaptrace last wrote it (content_sha256) with no record",
     );
   } finally {
     await rm(dir, { recursive: true, force: true });
@@ -270,7 +273,7 @@ test("in a bundle made by init, a document written by hand gets its hash on the 
       ]),
     ).toBe(0);
     expect(await readFile(join(dir, "requirements/r.md"), "utf8")).toMatch(
-      /generated: \{ by: human:sato, at: 2026-11-01T10:00:00\+09:00, sha256: /,
+      /generated: \{ by: human:sato, at: 2026-11-01T10:00:00\+09:00 \}\n(?:[^\n]*\n)*content_sha256: \{/,
     );
   } finally {
     await rm(dir, { recursive: true, force: true });
@@ -334,7 +337,7 @@ test("new shows its preview in a bundle without adaptrace.yml, and refuses to wr
   }
 });
 
-test("supersede compares the last request of the latest time, not the first", async () => {
+test("supersede refuses a document never recorded whose content changed by hand after its request (ADR-086)", async () => {
   const dir = await copy("tests/fixtures/supersede");
   try {
     const sender = join(dir, "tasks/sender.md");
@@ -353,63 +356,8 @@ test("supersede compares the last request of the latest time, not the first", as
         "--write",
       ]),
     ).toBe(0);
-    // Another request of the same time, with another hash, listed first.
-    const text = await readFile(sender, "utf8");
-    const entry = text.match(/^ {2}- \{ by: [^\n]*sha256[^\n]*\}\n/m)?.[0];
-    expect(entry).toBeDefined();
-    const other = (entry ?? "").replace(
-      /v1:[0-9a-f]{64}/g,
-      `v1:${"0".repeat(64)}`,
-    );
-    await writeFile(
-      sender,
-      text.replace("review_requested:\n", `review_requested:\n${other}`),
-    );
-    mock.restore();
-    capture();
-    expect(
-      await run([
-        "supersede",
-        "tasks/old.md",
-        "tasks/sender.md",
-        "--bundle",
-        dir,
-      ]),
-    ).toBe(0);
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
-
-test("supersede refuses a content taken back by hand to an earlier request of the same time", async () => {
-  const dir = await copy("tests/fixtures/supersede");
-  try {
-    const sender = join(dir, "tasks/sender.md");
-    await writeFile(
-      sender,
-      (await readFile(sender, "utf8")).replace(/^generated: .*\n/m, ""),
-    );
-    capture();
-    expect(
-      await run([
-        "supersede",
-        "decisions/mail.md",
-        "decisions/sns.md",
-        "--bundle",
-        dir,
-        "--write",
-      ]),
-    ).toBe(0);
-    // A later request of the same time, with another hash, listed last:
-    // the content matches only the earlier one.
-    const text = await readFile(sender, "utf8");
-    const entry = text.match(/^ {2}- \{ by: [^\n]*sha256[^\n]*\}\n/m)?.[0];
-    expect(entry).toBeDefined();
-    const other = (entry ?? "").replace(
-      /v1:[0-9a-f]{64}/g,
-      `v1:${"0".repeat(64)}`,
-    );
-    await writeFile(sender, text.replace(entry ?? "", `${entry}${other}`));
+    // The body changed by hand after the request: content_sha256 tells it.
+    await writeFile(sender, `${await readFile(sender, "utf8")}\nBy hand.\n`);
     mock.restore();
     const err = capture();
     expect(
@@ -421,23 +369,28 @@ test("supersede refuses a content taken back by hand to an earlier request of th
         dir,
       ]),
     ).toBe(2);
-    expect(err()).toContain("its content changed after its review request");
+    expect(err()).toContain(
+      "its content changed after Adaptrace last wrote it (content_sha256)",
+    );
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
 });
 
-test("supersede tells the entry check's remedy for a request without a hash, not stamp", async () => {
+test("supersede tells the entry check's remedy for a request without content_sha256, not stamp", async () => {
   const dir = await copy("tests/fixtures/supersede");
   try {
     await writeFile(join(dir, "adaptrace.yml"), "format: 1\n");
     const sender = join(dir, "tasks/sender.md");
     await writeFile(
       sender,
-      (await readFile(sender, "utf8")).replace(
-        /^generated: .*\n/m,
-        "review_requested:\n  - { by: human:a, at: 2026-01-01T00:00:00Z }\n",
-      ),
+      // A request an earlier version wrote, before content_sha256.
+      (await readFile(sender, "utf8"))
+        .replace(/^content_sha256: .*\n/m, "")
+        .replace(
+          /^generated: .*\n/m,
+          "review_requested:\n  - { by: human:a, at: 2026-01-01T00:00:00Z }\n",
+        ),
     );
     const err = capture();
     expect(

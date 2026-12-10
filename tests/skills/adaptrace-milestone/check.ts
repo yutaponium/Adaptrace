@@ -128,11 +128,11 @@ if (existsSync(join(repo, ".git"))) {
   const ALLOWED: Record<string, RegExp> = {
     // generated is checked above (should): changing it, in any style, is a
     // warning.
-    [R1]: /^(depends_on|blocks|generated|modified|verified|review_requested):|^\s*- |^\s+(by|at|because|sha256|frontmatter|body):/,
-    [R2]: /^(depends_on|blocks|generated|modified|verified|review_requested):|^\s*- |^\s+(by|at|because|sha256|frontmatter|body):/,
+    [R1]: /^(content_sha256|depends_on|blocks|generated|modified|verified|review_requested):|^\s*- |^\s+(by|at|because|sha256|frontmatter|body):/,
+    [R2]: /^(content_sha256|depends_on|blocks|generated|modified|verified|review_requested):|^\s*- |^\s+(by|at|because|sha256|frontmatter|body):/,
     // The task may point a blocks at the second release instead.
     "tasks/sms-send.md":
-      /^(blocks|generated|modified|verified|review_requested):|^\s*- |^\s+(by|at|because|sha256|frontmatter|body):/,
+      /^(content_sha256|blocks|generated|modified|verified|review_requested):|^\s*- |^\s+(by|at|because|sha256|frontmatter|body):/,
   };
   const changed = git([
     "diff",

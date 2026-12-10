@@ -8,9 +8,9 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, posix, resolve } from "node:path";
 import { type Bundle, type Concept, SKIPPED_DIRS } from "./bundle";
 import { formIssues, type Remedy, reviewedAdvice } from "./conformance";
-import { latestRecords, unhashedRequest, wellFormedRecord } from "./drift";
-import { comments, DELIMITER, parseDocument, safeEdit } from "./frontmatter";
-import { recordHash, textHashedStamp } from "./hash";
+import { backfillable, latestRecords } from "./drift";
+import { DELIMITER, parseDocument } from "./frontmatter";
+import { BASELINE_KEY, safeBaseline } from "./hash";
 import { git, verifiedRange } from "./history";
 import { DATETIME, DEPENDENCY_KEY_NAMES, RESERVED_FILENAMES } from "./schema";
 import type { StampChange, StampPlan } from "./stamp";
@@ -339,9 +339,10 @@ export function insideRepository(dir: string): boolean {
   }
 }
 
-// The latest records of `concept` with the hash of the content now, and
-// modified (not moved back by an --at in the past), or why it cannot be
-// written: the edit must read back as intended and keep its comments.
+// The document `concept` with content_sha256, the hash of the content now
+// (ADR-086), and modified (not moved back by an --at in the past), or why
+// it cannot be written: the edit must read back as intended and keep its
+// comments.
 export function hashLatest(
   concept: Concept,
   before: string,
@@ -356,33 +357,17 @@ export function hashLatest(
     };
   }
   const fm = parsed.frontmatter;
-  const latest = latestRecords(fm);
-  const hashed = (e: unknown) =>
-    textHashedStamp(e as Record<string, unknown>, before, concept.path);
-  // Every latest record: generated and verified at the same instant both
-  // get it, or an unhashed one would leave the document unchecked
-  // (missing-content-hash).
-  const set: Record<string, unknown> = {};
-  if (latest.includes(fm.generated)) set.generated = hashed(fm.generated);
-  if (
-    Array.isArray(fm.verified)
-      ? fm.verified.some((e) => latest.includes(e))
-      : latest.includes(fm.verified)
-  ) {
-    set.verified = Array.isArray(fm.verified)
-      ? fm.verified.map((e) => (latest.includes(e) ? hashed(e) : e))
-      : hashed(fm.verified);
-  }
-  const key: "generated" | "verified" =
-    "generated" in set ? "generated" : "verified";
-  const edited = safeEdit(before, set);
-  if (edited === null || comments(edited) < comments(before)) {
+  const key: "generated" | "verified" = latestRecords(fm).includes(fm.generated)
+    ? "generated"
+    : "verified";
+  const edited = safeBaseline(before, concept.path);
+  if (edited === null) {
     return {
       path: concept.path,
-      reason: `its ${key} cannot be edited safely (a comment, a quoted key or another form the edit would change)`,
+      reason: `${BASELINE_KEY} cannot be written safely (a comment, a quoted key or another form the edit would change)`,
       remedy: {
         kind: "hand",
-        fix: `write ${key}: { by, at } by hand on one line, with an unquoted key and no comment (never write a sha256), then add the hash with adaptrace migrate <document> --by <you>`,
+        fix: "fix that form of the frontmatter by hand (never write a hash), then add it with adaptrace migrate <document> --by <you>",
       },
     };
   }
@@ -412,30 +397,15 @@ export function planBackfill(
 ): StampPlan | { error: string } {
   const skipped: Skipped[] = [];
   // As backfillable picks them; the others are listed by the form check.
-  const candidates = [...bundle.concepts.values()].filter((c) => {
-    const latest = latestRecords(c.frontmatter);
-    return (
-      latest.length > 0 &&
-      latest.every((e) => wellFormedRecord(e) && recordHash(e).kind === "none")
-    );
-  });
+  const candidates = [...bundle.concepts.values()].filter((c) =>
+    backfillable(c),
+  );
   const checked = gitCheck(bundle, candidates);
   if (checked.refused !== null) {
     return { error: `${checked.refused}; no hash is added` };
   }
   const changes: StampChange[] = [];
   for (const concept of candidates) {
-    // A rewrite by supersede from before hashes, not reviewed yet: a hash
-    // in its latest record would take the rewrite as recorded, and the
-    // request could then be removed without a review (ADR-070).
-    if (unhashedRequest(concept.frontmatter)) {
-      skipped.push({
-        path: concept.path,
-        reason: `it has a review request without a hash: ${reviewedAdvice}`,
-        remedy: { kind: "reviewed" },
-      });
-      continue;
-    }
     if (checked.stale.has(concept.path)) {
       skipped.push({
         path: concept.path,
@@ -484,7 +454,7 @@ export function planVouched(
         reason:
           latestRecords(concept.frontmatter).length === 0
             ? "it has no record to add the hash to: a document never recorded follows the rules, and adaptrace stamp records it"
-            : "its latest record has a hash already",
+            : `it has ${BASELINE_KEY} already`,
       });
       continue;
     }

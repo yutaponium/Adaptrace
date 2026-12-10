@@ -3,7 +3,12 @@
 // only ask the person what they judged.
 import type { Bundle, Concept } from "./bundle";
 import { entryCheck } from "./conformance";
-import { latestRecords, staleGenerated, wellFormedRecord } from "./drift";
+import {
+  latestRecords,
+  newestEntries,
+  staleGenerated,
+  wellFormedRecord,
+} from "./drift";
 import {
   comments,
   editFrontmatter,
@@ -12,7 +17,13 @@ import {
   safeEdit,
 } from "./frontmatter";
 import { buildGraph, dependencyTarget } from "./graph";
-import { conceptHash, recordHash, sameHash } from "./hash";
+import {
+  baselineHash,
+  type ContentHash,
+  conceptHash,
+  recordHash,
+  sameHash,
+} from "./hash";
 import { reviewRequests } from "./history";
 import {
   ackedDocuments,
@@ -23,7 +34,7 @@ import {
 } from "./link";
 import { fileSha256, localResources, recordResources } from "./resource";
 import { hiddenError, planStamp } from "./stamp";
-import { recordTime, type Stamp, timeOf } from "./stamps";
+import { type Stamp, timeOf } from "./stamps";
 
 export interface SettleChange {
   path: string;
@@ -198,20 +209,20 @@ function planReviewed(
   const kept = entries.filter((_, i) => !picked[i]);
   if (settle && !options.changed && staleGenerated(bundle, doc) !== undefined) {
     return {
-      error: `${path}: its content changed after its latest record or request (stale-generated); if the body was fixed in this review and its meaning changed, give --changed; if only the wording changed, record that first with adaptrace stamp --verified, then adaptrace settle`,
+      error: `${path}: its content changed after Adaptrace last wrote or recorded it (stale-generated); if the body was fixed in this review and its meaning changed, give --changed; if only the wording changed, record that first with adaptrace stamp --verified, then adaptrace settle`,
     };
   }
   // A person edits only the body by hand; the title, the dependency keys
   // and sources are changed with the CLI, the MCP tools or the skills,
   // which record the change (ADR-078). review records a review of the
   // body, so such a change left without a record is recorded first, with
-  // or without --meaning-changed. The newest record or request tells it by
-  // its hash (the entry check saw one).
+  // or without --meaning-changed. content_sha256 tells it (ADR-086). settle
+  // without --changed refuses any change (stale-generated above).
   const recorded = latestRecords(fm).length > 0;
-  const moved = settle ? false : frontmatterMoved(doc);
+  const moved = settle && !options.changed ? false : frontmatterMoved(doc);
   if (moved === true) {
     return {
-      error: `${path}: its title, dependency keys or sources changed after its newest record or request without a record (by hand, or by a supersede rewrite of an earlier version whose review request is dated before a later record); review records a body edited by hand only: record that change with adaptrace stamp first (--verified when it does not change the meaning, as a supersede rewrite does not), or undo a dependency edited by hand and make it with adaptrace link`,
+      error: `${path}: its title, dependency keys or sources changed by hand after Adaptrace last wrote or recorded it; ${settle ? "settle" : "review"} records a body edited by hand only: record that change with adaptrace stamp first, or undo a dependency edited by hand and make it with adaptrace link`,
     };
   }
   // Never recorded: a review of no recorded content would date it.
@@ -221,21 +232,11 @@ function planReviewed(
     };
   }
   // --changed is for a body changed in the review: a content that is still
-  // what a request recorded changed nothing since.
-  if (options.changed) {
-    const now = conceptHash(doc);
-    if (
-      // Any request (a later link wrote its own, with the latest content)
-      // or latest record (link or settle may have recorded it since).
-      [...entries, ...latestRecords(doc.frontmatter)].some((e) => {
-        const r = recordHash(e);
-        return r.kind === "hash" && sameHash(r.hash, now);
-      })
-    ) {
-      return {
-        error: `${path}: its content has not changed since the review request or the latest record; leave out ${changedOption} to record the review with verified`,
-      };
-    }
+  // what Adaptrace last wrote or recorded changed nothing since (ADR-086).
+  if (options.changed && unchangedSinceBaseline(doc)) {
+    return {
+      error: `${path}: its content has not changed since Adaptrace last wrote or recorded it; leave out ${changedOption} to record the review with verified`,
+    };
   }
   const ack = ackedDocuments(bundle, options.ack ?? []);
   if ("error" in ack) return ack;
@@ -309,13 +310,13 @@ function planReviewed(
 // document, so its records are made anew from that review, whatever form
 // the old ones had. Every review request goes (one not in a list, or one
 // stale cannot read, too), the legacy timestamp goes, a generated without
-// by or a readable at (or with a sha256 that is not valid) goes, and so do
-// such entries of verified. The content is then recorded with the hash:
-// with generated when the meaning changed (`changed`) or no generated is
-// left, with verified otherwise. Unlike review, no change made without a
-// record is looked for: the person's review covers it (ADR-082). The
-// caller refuses a document with validate's errors or a later version's
-// hash.
+// by or a readable at goes, and so do such entries of verified. A legacy
+// sha256 in an entry stays, as migrate never removes it (ADR-086). The
+// content is then recorded with the hash: with generated when the meaning
+// changed (`changed`) or no generated is left, with verified otherwise.
+// Unlike review, no change made without a record is looked for: the
+// person's review covers it (ADR-082). The caller refuses a document with
+// validate's errors or a later version's hash.
 export function planWholeReview(
   bundle: Bundle,
   path: string,
@@ -326,8 +327,7 @@ export function planWholeReview(
   const doc = bundle.concepts.get(path);
   if (doc === undefined) return { error: `${path} is not in the bundle` };
   const fm = doc.frontmatter;
-  const usable = (e: unknown) =>
-    wellFormedRecord(e) && recordHash(e).kind !== "invalid";
+  const usable = (e: unknown) => wellFormedRecord(e);
   const unset: string[] = [];
   const set: Record<string, unknown> = {};
   const list = fm.review_requested;
@@ -354,20 +354,11 @@ export function planWholeReview(
   // (ADR-078): what depends on it is shown out of date.
   const generated = changed || !generatedKept || frontmatterMoved(doc) === true;
   // A meaning changed in the review changed the content: one still what
-  // generated recorded changed nothing.
-  // The latest records too: a later verified may hold the content now.
-  if (changed && generatedKept) {
-    const now = conceptHash(doc);
-    if (
-      [fm.generated, ...latestRecords(fm)].some((e) => {
-        const r = usable(e) ? recordHash(e) : { kind: "none" as const };
-        return r.kind === "hash" && sameHash(r.hash, now);
-      })
-    ) {
-      return {
-        error: `${path}: its content has not changed since its generated or latest record; leave out --meaning-changed to record the review with verified`,
-      };
-    }
+  // Adaptrace last wrote or recorded changed nothing (ADR-086).
+  if (changed && unchangedSinceBaseline(doc)) {
+    return {
+      error: `${path}: its content has not changed since Adaptrace last wrote or recorded it; leave out --meaning-changed to record the review with verified`,
+    };
   }
   const ack = ackedDocuments(bundle, options.ack ?? []);
   if ("error" in ack) return ack;
@@ -421,28 +412,41 @@ export function planWholeReview(
 }
 
 // Whether the title, a dependency key or sources changed after Adaptrace
-// last recorded the content: against the newest of the latest records and
-// the review requests (link and supersede write those with the content
-// they leave, dated after the latest record, so the newest is the last).
-// An older one is not compared: what came after it may have changed them,
-// and going back to it by hand is a change too. null when the newest has
-// no hash this version reads.
+// last wrote or recorded the content (content_sha256, ADR-086). Without
+// content_sha256, as migrate --reviewed finds a document an earlier
+// version wrote, the sha256 of its newest entries tell it. null when
+// neither has a hash this version reads.
 function frontmatterMoved(doc: Concept): boolean | null {
   const fm = doc.frontmatter;
-  // A legacy timestamp is a datetime string: dated, without a hash.
-  const time = recordTime;
-  const entries = [
-    ...latestRecords(fm),
-    ...(Array.isArray(fm.review_requested) ? fm.review_requested : []),
-  ];
-  const times = entries.map(time).filter(Number.isFinite);
-  if (times.length === 0) return null;
-  const newest = entries
-    .filter((e) => time(e) === Math.max(...times))
-    .map(recordHash);
-  if (newest.some((r) => r.kind !== "hash")) return null;
   const now = conceptHash(doc).frontmatter;
-  return !newest.some((r) => r.kind === "hash" && r.hash.frontmatter === now);
+  const base = baselineHash(fm);
+  if (base.kind === "hash") return base.hash.frontmatter !== now;
+  if (base.kind !== "none") return null;
+  const legacy = legacyHashes(doc).map((h) => h.frontmatter);
+  return legacy.length === 0 ? null : !legacy.includes(now);
+}
+
+// The sha256 that versions before ADR-086 wrote in the newest entries, for
+// migrate --reviewed on a document without content_sha256. A request whose
+// at cannot be read is passed over: these judgements err toward a change.
+function legacyHashes(doc: Concept): ContentHash[] {
+  return newestEntries(doc.frontmatter, { skipUnreadable: true })
+    .map(recordHash)
+    .flatMap((r) => (r.kind === "hash" ? [r.hash] : []));
+}
+
+// Whether the content is the one Adaptrace last wrote or recorded.
+// Without content_sha256, the newest entries' sha256; not past a request
+// whose at cannot be read, which may be newer (this takes the content as
+// recorded, so it does not skip, as frontmatterMoved does).
+function unchangedSinceBaseline(doc: Concept): boolean {
+  const base = baselineHash(doc.frontmatter);
+  const now = conceptHash(doc);
+  if (base.kind === "hash") return sameHash(base.hash, now);
+  if (base.kind !== "none") return false;
+  return newestEntries(doc.frontmatter)
+    .map(recordHash)
+    .some((r) => r.kind === "hash" && sameHash(r.hash, now));
 }
 
 // The text with created: the by and at of the earliest record, of those

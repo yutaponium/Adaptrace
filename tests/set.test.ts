@@ -94,10 +94,10 @@ test("set records a title change with generated and its hash", async () => {
   expect(r.out).toContain("generated");
   const after = await fm(dir);
   expect(after.title).toBe("Prepare the mail relay");
-  const g = after.generated as { by: string; at: string; sha256?: unknown };
+  const g = after.generated as { by: string; at: string };
   expect(g.by).toBe("human:kato");
   expect(g.at).not.toBe(AT);
-  expect(g.sha256).toBeDefined();
+  expect(after.content_sha256).toBeDefined();
   expect(await issues(dir)).toEqual([]);
 });
 
@@ -152,7 +152,7 @@ test("set does not record a content change with a body edited by hand", async ()
   const r = await set(dir, "--set", "title=Another title");
   expect(r.code).toBe(2);
   expect(r.err).toContain(
-    "its body changed after its latest record without a record; record that first with adaptrace review or adaptrace stamp",
+    "its body changed after Adaptrace last wrote or recorded it, without a record; record that first with adaptrace review or adaptrace stamp",
   );
   // A key other than the content is still changed.
   const state = await set(dir, "--set", "state=done", "--write");
@@ -277,7 +277,7 @@ test("set refuses any change in a document whose latest record has no hash (ADR-
   for (const change of ["title=Prepare the mail relay", "state=done"]) {
     const r = await set(dir, "--set", change);
     expect(r.code).toBe(2);
-    expect(r.err).toContain("its latest record has no hash");
+    expect(r.err).toContain("it has no content_sha256");
     expect(r.err).toContain("adaptrace migrate");
   }
   const none = await set(dir, "--set", "sources=~");
@@ -562,7 +562,9 @@ test("set does not take a title back at a review request's value that a later re
   // The title at the request is not what the latest generated records.
   const r = await run("set", TASK, "--set", "title=Set up the mail server");
   expect(r.code).toBe(2);
-  expect(r.err).toContain("its frontmatter changed after its latest record");
+  expect(r.err).toContain(
+    "its frontmatter changed after Adaptrace last wrote or recorded it",
+  );
 });
 
 test("set takes back a title changed by hand after a review request, and gives title one value", async () => {

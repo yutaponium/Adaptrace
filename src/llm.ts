@@ -8,8 +8,9 @@ import { z } from "zod";
 import type { AssessContext, AssessItem } from "./assess";
 import type { Bundle } from "./bundle";
 import { adviceOf, configIssue, formIssueOf } from "./conformance";
+import { staleGenerated } from "./drift";
 import { addVerified, editFrontmatter, parseDocument } from "./frontmatter";
-import { textHashedStamp } from "./hash";
+import { UNSAFE_BASELINE, withBaseline } from "./hash";
 import { type Proposal, proposal } from "./propose";
 import { hiddenDependencies, recordStamp } from "./stamp";
 import { contentChanged, withModified } from "./stamps";
@@ -359,6 +360,20 @@ export async function assess(
         proposal: null,
       };
     }
+    // A change made without a record would be taken as recorded by the
+    // content_sha256 written with this record (ADR-086): told first.
+    const concept = reviewed ? bundle.concepts.get(item.path) : undefined;
+    const drift =
+      concept === undefined ? undefined : staleGenerated(bundle, concept);
+    if (drift !== undefined) {
+      return {
+        ...base,
+        judgment,
+        ...(unchanged ? { unchanged } : {}),
+        withheld: `no record proposed: ${item.path}: ${drift.message}`,
+        proposal: null,
+      };
+    }
     // verified would also count as a review against the other dependencies
     // changed since, which this assessment did not look at (ADR-072).
     const hidden =
@@ -378,25 +393,22 @@ export async function assess(
       !reviewed || stamp === null
         ? reworded
         : moves
-          ? editFrontmatter(
-              reworded,
-              {
-                generated: textHashedStamp(stamp, reworded, item.path),
-              },
-              ["timestamp"],
-            )
-          : addVerified(reworded, textHashedStamp(stamp, reworded, item.path));
+          ? editFrontmatter(reworded, { generated: stamp }, ["timestamp"])
+          : addVerified(reworded, stamp);
+    // The content recorded, in content_sha256 (ADR-086).
     const text =
       stamp === null || !reviewed || recorded === null
         ? null
-        : withModified(recorded, stamp);
+        : withBaseline(withModified(recorded, stamp), item.path);
     if (reviewed && text === null) {
       return {
         ...base,
         judgment,
         ...(unchanged ? { unchanged } : {}),
         error:
-          "could not add to verified without losing an earlier entry; edit it by hand",
+          recorded === null || stamp === null
+            ? "could not add to verified without losing an earlier entry; edit it by hand"
+            : UNSAFE_BASELINE,
         proposal: null,
       };
     }

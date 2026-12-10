@@ -81,7 +81,7 @@ Milestoneからタスクへ `depends_on` を張ると、タスクを更新する
 
 顧客から「SMSでもコードを受け取れるようにしてほしい」と言われたとします。Adaptraceが一番役に立つ場面です。
 
-この例の文書は、`generated` を手で書いています。手で書いた文書や、移行した文書の記録には、内容のハッシュ（`sha256`）がありません。そのままでは、`validate --strict` が `missing-content-hash` で失敗します。文書を書き込むコマンドも、規則に合わない文書として断ります（ADR-082）。v2.x以前のバージョンで作ったバンドルでは、先にgitにコミットしてから、一度だけ `adaptrace migrate --write` を実行してください。gitで確認できる文書に、まとめてハッシュを追加します（ADR-085）。その後に残った文書と、移行した後に手で書いた文書は、文書を指定します。内容が記録のとおりであることを確認した文書は、`adaptrace migrate <文書>... --by human:<ID> --write` でハッシュを追加します。確認できない文書は、見直してから `adaptrace migrate <文書> --reviewed --by human:<ID> --write` で記録します。
+この例の文書は、`generated` を手で書いています。手で書いた文書や、移行した文書には、内容のハッシュ（`content_sha256`）がありません。そのままでは、`validate --strict` が `missing-content-hash` で失敗します。文書を書き込むコマンドも、規則に合わない文書として断ります（ADR-082）。v2.x以前のバージョンで作ったバンドルでは、先にgitにコミットしてから、一度だけ `adaptrace migrate --write` を実行してください。gitで確認できる文書と、前のバージョンが記録にハッシュを書いていた文書に、まとめてハッシュを追加します（ADR-085、ADR-086）。その後に残った文書と、移行した後に手で書いた文書は、文書を指定します。内容が記録のとおりであることを確認した文書は、`adaptrace migrate <文書>... --by human:<ID> --write` でハッシュを追加します。確認できない文書は、見直してから `adaptrace migrate <文書> --reviewed --by human:<ID> --write` で記録します。
 
 ### 1. 変更要求を登録する
 
@@ -140,7 +140,7 @@ adaptrace estimate requirements/mfa.md --request change-requests/cr-001-sms.md -
 
 `adaptrace set change-requests/cr-001-sms.md --set state=accepted --by human:sato --write` で、変更要求を `state: accepted` にします。既存の文書のフロントマターは、手で書かずにコマンドで変えます。
 次に、要件の `derived_from` に変更要求を追加します。`adaptrace link requirements/mfa.md --add derived_from=/change-requests/cr-001-sms.md --by human:sato --write` で追加します。`link` は、変更要求についての見直しの依頼（`review_requested`）も書きます。
-要件の本文を更新したら、`adaptrace review requirements/mfa.md --because /change-requests/cr-001-sms.md --meaning-changed --by human:sato --write` で記録します。依頼を済ませ、`generated` を今の日時にします。Adaptraceのコマンドは、記録に内容のハッシュ（`sha256`）を書きます。ハッシュは、内容から計算する短い値です。記録にハッシュがある文書の `generated` を手で書き換えると、古いハッシュが残り、`validate` が警告し続けます。
+要件の本文を更新したら、`adaptrace review requirements/mfa.md --because /change-requests/cr-001-sms.md --meaning-changed --by human:sato --write` で記録します。依頼を済ませ、`generated` を今の日時にします。Adaptraceのコマンドは、書き込んだときの内容のハッシュを `content_sha256` に書きます。ハッシュは、内容から計算する短い値です。`generated` を手で書き換えても `content_sha256` は変わらないので、`validate` が警告し続けます。
 
 ```yaml
 generated: { by: human:sato, at: 2026-10-29T10:00:00+09:00 }
@@ -470,8 +470,8 @@ v2.0.0からは、Claude CodeでAdaptraceのプラグインを使うと、MCPサ
 - 要件や判断の変更もPRにすると、差分が残ります。誰がいつ合意したかを、gitの履歴でたどれます
 - 最終更新は、フロントマターの `generated.at` だけで決まります。gitのコミットの日時は使わないので、いつコミットしたか、どこで実行したかで結果は変わりません
 - CIで `adaptrace validate` を実行すると、壊れた依存先や循環を、PRの段階で止められます。CIは、変更のたびに検査を自動で実行する仕組みです。エラーがあれば終了コードが1になり、警告だけなら0です
-- 内容（本文、`title`、依存関係のキー、`sources`）を変えたのに、`generated` も `verified` も更新し忘れると、`validate` が警告します。Adaptraceのコマンドは、記録に内容のハッシュ（`sha256`）を書きます。ハッシュは、内容から計算する短い値で、内容が少しでも変わると値が変わります。この検査は、記録のハッシュと今の内容を比べます。文書を見直して本文を手で修正したときは、`adaptrace review <文書> --by human:<名前> --write` で記録してください。意味を変えたときは、`--meaning-changed` も付けます。見直しでない修正は、`adaptrace stamp <文書> --by human:<名前> --write` で記録します。`--write` を付けなければ、変更の内容を示すだけです
-- ハッシュのない記録は、更新漏れを調べられません。`validate` は `missing-content-hash` で示し、`--strict` では失敗にします。v2.x以前のバンドルは、一度だけ `adaptrace migrate --write` でハッシュを追加できます。その後は、確認した文書を指定して `adaptrace migrate <文書>... --by human:<ID> --write` で追加します
+- 内容（本文、`title`、依存関係のキー、`sources`）を変えたのに、`generated` も `verified` も更新し忘れると、`validate` が警告します。Adaptraceのコマンドは、書き込んだときの内容のハッシュを `content_sha256` に書きます。ハッシュは、内容から計算する短い値で、内容が少しでも変わると値が変わります。この検査は、`content_sha256` と今の内容を比べます。文書を見直して本文を手で修正したときは、`adaptrace review <文書> --by human:<名前> --write` で記録してください。意味を変えたときは、`--meaning-changed` も付けます。見直しでない修正は、`adaptrace stamp <文書> --by human:<名前> --write` で記録します。`--write` を付けなければ、変更の内容を示すだけです
+- `content_sha256` のない文書は、更新漏れを調べられません。`validate` は `missing-content-hash` で示し、`--strict` では失敗にします。v2.x以前のバンドルは、一度だけ `adaptrace migrate --write` でハッシュを追加できます。その後は、確認した文書を指定して `adaptrace migrate <文書>... --by human:<ID> --write` で追加します
 
 ## つまずきやすい点
 

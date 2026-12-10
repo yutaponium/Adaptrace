@@ -6,7 +6,8 @@ status: deprecated
 satisfies: /requirements/req-1-login.md
 created: { by: human:sato, at: 2026-10-05T10:00:00+09:00 }
 modified: { by: adaptrace/test, at: 2026-11-26T10:00:00+09:00 }
-generated: { by: human:sato, at: 2026-10-05T10:00:00+09:00, sha256: { frontmatter: "v1:ef399c497c2a251aa63ff83c8212f2c13bbaf17d65afb46caf051a4e90e69aa5", body: "v1:f957871223de5daaee5d48ff1ba461a507d54beb0eca3862c2ac5f676faf4dda" } }
+generated: { by: human:sato, at: 2026-10-05T10:00:00+09:00 }
+content_sha256: { frontmatter: "v1:ef399c497c2a251aa63ff83c8212f2c13bbaf17d65afb46caf051a4e90e69aa5", body: "v1:f957871223de5daaee5d48ff1ba461a507d54beb0eca3862c2ac5f676faf4dda" }
 ---
 
 # ADR-0001 セッションをアプリのメモリに保存する

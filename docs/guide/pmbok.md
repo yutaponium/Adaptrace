@@ -158,7 +158,7 @@ resource_sha256: 3f2a…c91e
 
 これで、実際のファイルを更新すると、`stale` に「its file … changed」と表示されるようになります。
 ファイルが変わった後も、同じコマンドで見直しを記録し、新しい値を記録します。代わりの文書の内容を変えなかったら、`verified` を書きます。見直しで内容の意味を変えたら、`--meaning-changed` を付けます。このときは `generated` を書きます。
-最新の記録にハッシュがない文書では、`review` が断ります。内容が記録のとおりであることを確認してから、`adaptrace migrate <文書> --by human:<ID> --write` でハッシュを追加してください。
+内容のハッシュ（`content_sha256`）がない文書では、`review` が断ります。内容が記録のとおりであることを確認してから、`adaptrace migrate <文書> --by human:<ID> --write` でハッシュを追加してください。
 もとにしたファイルが複数あるときは、`sources` に並べます。`review --files` が、それぞれに `sha256` を記録します。
 
 ```yaml
@@ -381,7 +381,7 @@ Claude Codeを使っている場合は、skill `adaptrace-change-decision` で�
 
 起点の文書には、`derived_from` で変更要求を追加します。手で書かずに、`adaptrace link <文書> --add derived_from=/change-requests/cr-002-sms.md --by human:sato --write` で追加します。`link` は、変更要求についての見直しの依頼（`review_requested`）も書きます。
 起点の本文を更新したら、`adaptrace review <文書> --because /change-requests/cr-002-sms.md --meaning-changed --by human:sato --write` で記録します。依頼を済ませ、`generated` を今の日時にします。起点の更新が要らないときは、`link` に `--reviewed` を付けます。依頼を書かずに、`verified` を記録します。
-Adaptraceのコマンドは、記録に内容のハッシュ（`sha256`）を書きます。ハッシュは、内容から計算する短い値です。記録にハッシュがある文書の `generated` を手で書き換えると、古いハッシュが残り、`validate` が警告し続けます。
+Adaptraceのコマンドは、書き込んだときの内容のハッシュを `content_sha256` に書きます。ハッシュは、内容から計算する短い値です。`generated` を手で書き換えても `content_sha256` は変わらないので、`validate` が警告し続けます。
 
 ```yaml
 generated: { by: human:sato, at: 2026-11-20T10:00:00+09:00 }

@@ -7,8 +7,9 @@ depends_on:
   - /decisions/adr-064-content-hash.md
   - /decisions/adr-075-release-v2.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-08T17:56:27Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-08T17:58:45Z }
+modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-08T17:58:45Z, sha256: { frontmatter: "v1:cf59a06955463403f42b5e9b79c344272b47fee6f3d8793e4ea12df353ea5e69", body: "v1:920623bde6cd2c5e93a6c2832bf22a694b2ff91f2fc2a87ed2d20753caebe4b8" } }
+content_sha256: { frontmatter: "v1:cf59a06955463403f42b5e9b79c344272b47fee6f3d8793e4ea12df353ea5e69", body: "v1:920623bde6cd2c5e93a6c2832bf22a694b2ff91f2fc2a87ed2d20753caebe4b8" }
 ---
 
 # 書き込みの入口で文書の形式を1回だけ検査し、規則はバンドルのデータ形式の版で選ぶ

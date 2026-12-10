@@ -3,13 +3,14 @@ type: Decision
 title: 変更要求の判断は、skillが変更要求の文書に記録し、次の手順と影響を受ける変更要求を示す
 state: accepted
 created: { by: process:git, at: 2026-11-26T16:45:49+09:00 }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-03T14:48:42Z }
+modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T17:13:04+09:00, sha256: { frontmatter: "v1:bfabde3cfb62293eff2289c1090f71916b8ca8c0c3954c73b78aa2ab14c2d4e4", body: "v1:d06cba810d5e3e4a3e42c0d46529eb8419c50eb5d968ae9bb576e1bc194ef317" } }
 depends_on:
   - /decisions/adr-023-changes-key.md
   - /decisions/adr-026-adopt-skill.md
   - /decisions/adr-027-change-request-skill.md
   - /decisions/adr-028-review-skill.md
+content_sha256: { frontmatter: "v1:bfabde3cfb62293eff2289c1090f71916b8ca8c0c3954c73b78aa2ab14c2d4e4", body: "v1:d06cba810d5e3e4a3e42c0d46529eb8419c50eb5d968ae9bb576e1bc194ef317" }
 ---
 
 # 変更要求の判断は、skillが変更要求の文書に記録し、次の手順と影響を受ける変更要求を示す

@@ -7,8 +7,9 @@ depends_on:
   - /decisions/adr-072-link-and-settle.md
   - /decisions/adr-026-adopt-skill.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-07T17:44:14Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-07T17:44:14Z }
+modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-07T17:44:14Z, sha256: { frontmatter: "v1:f3e968c379490b53013e298209558ea5753d2169c18382688fe0df5d388b4ce4", body: "v1:5f63978c32ba5c50f8fdbadc1ee1281c75a1074a20286b5696307b45f972695b" } }
+content_sha256: { frontmatter: "v1:f3e968c379490b53013e298209558ea5753d2169c18382688fe0df5d388b4ce4", body: "v1:5f63978c32ba5c50f8fdbadc1ee1281c75a1074a20286b5696307b45f972695b" }
 ---
 
 # 見直しの記録を、`adaptrace review` と `propose_review` にまとめる

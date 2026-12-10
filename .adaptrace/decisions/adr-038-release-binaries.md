@@ -3,11 +3,12 @@ type: Decision
 title: CLIを1つの実行ファイルにして、タグを付けたときにGitHub Actionsで作り、Releaseに添付する
 state: accepted
 created: { by: process:git, at: 2026-11-26T16:08:41+09:00 }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-03T14:48:42Z }
+modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T16:18:34+09:00, sha256: { frontmatter: "v1:3707e63dff58b85faa2998dc86722b3cde964f6f13d90a649860723ff080a74e", body: "v1:abb6dafe6132da041ac164231b7801658f655cbee2f906cbac446523aae49cf3" } }
 depends_on:
   - /decisions/adr-001-typescript-bun.md
   - /decisions/adr-035-pin-actions.md
+content_sha256: { frontmatter: "v1:3707e63dff58b85faa2998dc86722b3cde964f6f13d90a649860723ff080a74e", body: "v1:abb6dafe6132da041ac164231b7801658f655cbee2f906cbac446523aae49cf3" }
 ---
 
 # CLIを1つの実行ファイルにして、タグを付けたときにGitHub Actionsで作り、Releaseに添付する

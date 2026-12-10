@@ -24,16 +24,16 @@ import {
   readConfig,
 } from "./config";
 import { type FormIssue, formIssues, VALIDATE_ERRORS } from "./conformance";
-import { latestRecords, unhashedRequest } from "./drift";
-import { comments, parseDocument, safeEdit } from "./frontmatter";
-import { recordHash, textHashedStamp } from "./hash";
+import { backfillable, latestRecords, legacyBaseline } from "./drift";
+import { comments, parseDocument } from "./frontmatter";
+import { BASELINE_KEY, safeBaseline } from "./hash";
 import { git, hasContentDate } from "./history";
 import { migrateDates } from "./migrate";
 import { planWholeReview } from "./review";
 import { DATETIME } from "./schema";
 import { type Stamp, withModified } from "./stamps";
 
-export type MigrateStep = "dates" | "hash" | "reviewed";
+export type MigrateStep = "dates" | "baseline" | "hash" | "reviewed";
 
 export interface MigrateChange {
   path: string;
@@ -126,21 +126,14 @@ function hashDated(
   if (!parsed.ok || parsed.frontmatter === null) return null;
   const fm = parsed.frontmatter;
   // A hash written before, of whatever method, is never written over: it
-  // may be a later version's, or tell of a change after it.
-  if (recordHash(fm.generated).kind !== "none") return null;
-  // A review request without a hash may be a rewrite nobody reviewed: a
-  // hash of the content now would take it as recorded (ADR-070).
-  if (unhashedRequest(fm)) return null;
+  // may be a later version's, or tell of a change after it. A review
+  // request may be a rewrite nobody reviewed: a hash of the content now
+  // would take it as recorded (ADR-070).
+  if (!backfillable({ frontmatter: fm, body: parsed.body, path })) return null;
   const latest = latestRecords(fm);
   // A later verified keeps its own record: left to the git check.
   if (latest.length !== 1 || latest[0] !== fm.generated) return null;
-  const edited = safeEdit(text, {
-    generated: textHashedStamp(
-      fm.generated as Record<string, unknown>,
-      text,
-      path,
-    ),
-  });
+  const edited = safeBaseline(text, path);
   if (edited === null || comments(edited) < comments(text)) return null;
   // modified does not go back (an --at in the past).
   const m = (fm.modified as Record<string, unknown> | null | undefined)?.at;
@@ -149,6 +142,37 @@ function hashDated(
     new Date(m).getTime() > new Date(stamp.at).getTime()
     ? edited
     : withModified(edited, stamp);
+}
+
+// content_sha256 taken from the sha256 that versions before ADR-086 wrote
+// in records and review requests (ADR-086): written only where the content
+// is the one the newest of them holds, so a change made without a record
+// is never taken as recorded. git is not read, so a migrated bundle gets
+// it too. What it leaves, the hash step or a person brings to the rules.
+function planBaselines(
+  bundle: Bundle,
+  read: (path: string) => string,
+  stamp: Stamp,
+): { path: string; before: string; text: string }[] {
+  const out: { path: string; before: string; text: string }[] = [];
+  for (const concept of bundle.concepts.values()) {
+    const fm = concept.frontmatter;
+    if (!legacyBaseline(concept)) continue;
+    const before = read(concept.path);
+    const edited = safeBaseline(before, concept.path);
+    if (edited === null) continue;
+    const m = (fm.modified as Record<string, unknown> | null | undefined)?.at;
+    const later =
+      typeof m === "string" &&
+      DATETIME.test(m) &&
+      new Date(m).getTime() > new Date(stamp.at).getTime();
+    out.push({
+      path: concept.path,
+      before,
+      text: later ? edited : withModified(edited, stamp),
+    });
+  }
+  return out;
 }
 
 // Merges `next` into `changes`: a later step's text includes the earlier
@@ -370,6 +394,21 @@ export function planMigrate(
       notes.push(...backfill.skipped);
     }
   }
+  // content_sha256 from the hashes an earlier version wrote (ADR-086), on
+  // what the steps above left: no git, so in a migrated bundle too. A
+  // document it brings to the rules is no longer one a step left.
+  if (named === undefined) {
+    const based = planBaselines(current(), readNow, stamp);
+    merge(changes, based, "baseline");
+    const done = new Set(based.map((c) => c.path));
+    // Only the hash steps' notes: one on a missing content date stands.
+    for (let n = notes.length - 1; n >= 0; n--) {
+      const note = notes[n];
+      if (note !== undefined && done.has(note.path)) {
+        if (note.reason !== NO_CONTENT_DATE) notes.splice(n, 1);
+      }
+    }
+  }
   // A migrated bundle is only listed: git is not asked after the first
   // migration (ADR-085).
   const after = current();
@@ -379,7 +418,7 @@ export function planMigrate(
   const noted = new Map<string, Skipped>();
   for (const n of notes) {
     // Not a note of a document that follows the rules beside another issue.
-    if (n.reason === "its latest record has a hash already") continue;
+    if (n.reason === `it has ${BASELINE_KEY} already`) continue;
     if (!noted.has(n.path)) noted.set(n.path, n);
   }
   const remaining = formIssues(

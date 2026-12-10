@@ -130,18 +130,18 @@ if (existsSync(join(repo, ".git"))) {
   };
   const ALLOWED: Record<string, RegExp> = {
     "tasks/login-form.md":
-      /^(depends_on|generated|modified|verified|review_requested):|^\s*- |^\s+(by|at|because|sha256|frontmatter|body):/,
+      /^(content_sha256|depends_on|generated|modified|verified|review_requested):|^\s*- |^\s+(by|at|because|sha256|frontmatter|body):/,
     "tasks/session-api.md":
-      /^(depends_on|generated|modified|verified|review_requested):|^\s*- |^\s+(by|at|because|sha256|frontmatter|body):/,
+      /^(content_sha256|depends_on|generated|modified|verified|review_requested):|^\s*- |^\s+(by|at|because|sha256|frontmatter|body):/,
     "tasks/login-ui.md":
-      /^(depends_on|generated|modified|verified|review_requested):|^\s*- |^\s+(by|at|because|sha256|frontmatter|body):/,
+      /^(content_sha256|depends_on|generated|modified|verified|review_requested):|^\s*- |^\s+(by|at|because|sha256|frontmatter|body):/,
     "tasks/data-migration.md":
-      /^(blocks|generated|modified|verified|review_requested):|^\s*- |^\s+(by|at|because|sha256|frontmatter|body):/,
+      /^(content_sha256|blocks|generated|modified|verified|review_requested):|^\s*- |^\s+(by|at|because|sha256|frontmatter|body):/,
     // Stopped with status alone: its state stays (ADR-055).
     "tasks/redis-poc.md":
-      /^(status|generated|modified|verified|review_requested):|^\s*- |^\s+(by|at|because|sha256|frontmatter|body):/,
+      /^(content_sha256|status|generated|modified|verified|review_requested):|^\s*- |^\s+(by|at|because|sha256|frontmatter|body):/,
     "risks/db-load.md":
-      /^(depends_on|derived_from|satisfies|generated|modified|verified|review_requested):|^\s*- |^\s+(by|at|because|sha256|frontmatter|body):/,
+      /^(content_sha256|depends_on|derived_from|satisfies|generated|modified|verified|review_requested):|^\s*- |^\s+(by|at|because|sha256|frontmatter|body):/,
   };
   const changed = git([
     "diff",

@@ -3,10 +3,11 @@ type: Decision
 title: 議事録からの抽出は、新しい文書の下書きだけを作る
 state: accepted
 created: { by: claude-code/opus-5.5, at: 2026-10-29T15:00:00+09:00 }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-03T14:48:42Z }
+modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
 generated: { by: claude-code/opus-5.5, at: 2026-10-29T15:00:00+09:00 }
 depends_on: /decisions/adr-013-llm-assess.md
 verified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00, sha256: { frontmatter: "v1:ee17bf5f019fa099ae7836dc822eb4b5b2fd4ece47996657b37a842e9b8f6feb", body: "v1:cf3edbfa33f44a9fadb6687cdda6a7b2bf5b6a83045a65a3ddb42f26d647032e" } }
+content_sha256: { frontmatter: "v1:ee17bf5f019fa099ae7836dc822eb4b5b2fd4ece47996657b37a842e9b8f6feb", body: "v1:cf3edbfa33f44a9fadb6687cdda6a7b2bf5b6a83045a65a3ddb42f26d647032e" }
 ---
 
 # 議事録からの抽出は、新しい文書の下書きだけを作る

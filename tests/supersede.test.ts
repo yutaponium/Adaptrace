@@ -86,7 +86,7 @@ test("supersede --write moves the links, takes over the old keys and deprecates 
   const sns = await read(dir, "decisions/sns.md");
   // generated.at becomes now; generated.by stays.
   expect(sns).toMatch(
-    /\ngenerated: \{ by: human:sato, at: 20\d\d-[^,]+, sha256: \{ frontmatter: "v1:[0-9a-f]{64}", body: "v1:[0-9a-f]{64}" \} \}\n/,
+    /\ngenerated: \{ by: human:sato, at: 20\d\d-[^ ]+ \}\n(?:[^\n]*\n)*content_sha256: \{ frontmatter: "v1:[0-9a-f]{64}", body: "v1:[0-9a-f]{64}" \}\n/,
   );
   expect(sns).not.toContain("2026-11-20T10:00:00+09:00");
   // modified is set too, with the by of the run (ADR-063).
@@ -96,7 +96,8 @@ test("supersede --write moves the links, takes over the old keys and deprecates 
   expect(
     sns
       .replace(/\ngenerated: [^\n]+/, "\ngenerated: X")
-      .replace(/\nmodified: [^\n]+/, "\nmodified: X"),
+      .replace(/\nmodified: [^\n]+/, "\nmodified: X")
+      .replace(/\ncontent_sha256: [^\n]+/, "\ncontent_sha256: X"),
   ).toBe(`---
 type: Decision
 title: Send all notices with Amazon SNS
@@ -107,6 +108,7 @@ supersedes: /decisions/mail.md
 modified: X
 # why it came about
 generated: X
+content_sha256: X
 ---
 
 # Send all notices with Amazon SNS
@@ -173,7 +175,7 @@ test("supersede with one new document for two old ones writes it once", async ()
   }
   // One review request: the second run asks for the same review.
   expect(await read(dir, "tasks/sender.md")).toMatch(
-    /depends_on:\n {2}- \/decisions\/sns.md\nmodified: [^\n]+\nreview_requested:\n {2}- \{ by: adaptrace\/supersede, at: [^}]+, because: \/decisions\/sns.md, sha256: \{[^\n]+\} \}\ngenerated:/,
+    /depends_on:\n {2}- \/decisions\/sns.md\nmodified: [^\n]+\nreview_requested:\n {2}- \{ by: adaptrace\/supersede, at: [^}]+, because: \/decisions\/sns.md \}\ngenerated:/,
   );
   expect(await read(dir, "decisions/sns.md")).toContain(
     "supersedes:\n  - /decisions/mail.md\n  - /decisions/sms.md\n",
@@ -511,8 +513,8 @@ test("supersede keeps the other items of generated, and skips deprecated targets
   await writeFile(
     sns,
     (await readFile(sns, "utf8")).replace(
-      "at: 2026-11-20T10:00:00+09:00, sha256:",
-      "at: 2026-11-20T10:00:00+09:00, model: x, sha256:",
+      "at: 2026-11-20T10:00:00+09:00 }",
+      "at: 2026-11-20T10:00:00+09:00, model: x }",
     ),
   );
   const mail = join(dir, "decisions/mail.md");
@@ -553,9 +555,7 @@ test("supersede keeps the other items of generated, and skips deprecated targets
     "does not take over depends_on /tasks/old.md (it is deprecated)",
   );
   const text = await read(dir, "decisions/sns.md");
-  expect(text).toMatch(
-    /generated: \{ by: human:sato, at: [^,]+, model: x, sha256: \{ frontmatter: "v1:[0-9a-f]{64}", body: "v1:[0-9a-f]{64}" \} \}/,
-  );
+  expect(text).toMatch(/generated: \{ by: human:sato, at: [^,]+, model: x \}/);
   expect(text).toContain("depends_on: /requirements/notify.md\n");
 });
 
@@ -813,7 +813,7 @@ test("supersede --at writes that time in the new document, the same in the previ
     "--write",
   ]);
   expect(await read(dir, "decisions/sns.md")).toContain(
-    `generated: { by: human:sato, at: ${at}, sha256: {`,
+    `generated: { by: human:sato, at: ${at} }`,
   );
   mock.restore();
   const bad = capture();
@@ -959,7 +959,7 @@ test("supersede requests a review of each moved document, at the time written", 
     "decisions/mail.md": null,
   });
   expect(await read(dir, "tasks/account.md")).toContain(
-    "review_requested:\n  - { by: adaptrace/supersede, at: 2026-11-26T10:00:00+09:00, because: /decisions/sns.md, sha256: {",
+    "review_requested:\n  - { by: adaptrace/supersede, at: 2026-11-26T10:00:00+09:00, because: /decisions/sns.md }",
   );
   // The new and the old documents get none.
   for (const p of ["decisions/sns.md", "decisions/mail.md"]) {
@@ -1098,7 +1098,7 @@ test("supersede at the same instant as the new document's generated keeps it, wi
   const text = await read(dir, "decisions/sns.md");
   expect(text).toContain("supersedes: /decisions/mail.md");
   expect(text).toMatch(
-    /\ngenerated: \{ by: human:sato, at: 2026-11-20T10:00:00\+09:00, sha256: /,
+    /\ngenerated: \{ by: human:sato, at: 2026-11-20T10:00:00\+09:00 \}\n/,
   );
   const issues = validateAll(await loadBundle(dir));
   expect(
@@ -1199,7 +1199,7 @@ test("supersede refuses to move generated over a content change made without a r
   ];
   expect(await run(args)).toBe(2);
   expect(io.err()).toContain(
-    "decisions/sns.md: the content (body) changed after the last record",
+    "decisions/sns.md: the content (body) changed after Adaptrace last wrote or recorded it",
   );
   expect(io.err()).toContain("then run again");
   // Nothing written.
@@ -1394,7 +1394,7 @@ test("supersede without --at writes the new document's time not before its modif
     ]),
   ).toBe(0);
   const text = await readFile(sns, "utf8");
-  const at = /\ngenerated: \{ by: [^,]+, at: ([^,]+),/.exec(text)?.[1] ?? "";
+  const at = /\ngenerated: \{ by: [^,]+, at: ([^,} ]+)/.exec(text)?.[1] ?? "";
   expect(new Date(at).getTime()).toBeGreaterThanOrEqual(
     new Date(soon).getTime(),
   );
@@ -1497,6 +1497,6 @@ test("supersede without --at passes a modified with a fraction of a second (ADR-
     ]),
   ).toBe(0);
   const text = await readFile(join(dir, "decisions/sns.md"), "utf8");
-  const at = /\ngenerated: \{ by: [^,]+, at: ([^,]+),/.exec(text)?.[1] ?? "";
+  const at = /\ngenerated: \{ by: [^,]+, at: ([^,} ]+)/.exec(text)?.[1] ?? "";
   expect(new Date(at).getTime()).toBeGreaterThanOrEqual(ahead.getTime());
 });
