@@ -1,0 +1,218 @@
+// The version of each dependency a document was last reviewed against
+// (ADR-088): `dependency_sha256`, a mapping from the dependency's bundle
+// absolute path to a hash of its content_sha256. stale, impact, progress
+// and the check before a review (--ack) compare it with the dependency's
+// content_sha256 now; no date is read, so the order records were written
+// in, branches and clocks do not matter.
+
+import { createHash } from "node:crypto";
+import type { Bundle, Concept } from "./bundle";
+import type { Frontmatter } from "./frontmatter";
+import {
+  comments,
+  editFrontmatter,
+  frontmatterLines,
+  parseDocument,
+} from "./frontmatter";
+import { conceptAt, dependencyTargets } from "./graph";
+import { baselineHash } from "./hash";
+import { reviewedAt, updatedOf } from "./history";
+import { resolvePath } from "./links";
+import { DEPENDENCY_KEYS } from "./schema";
+
+export const SEEN_KEY = "dependency_sha256";
+export const SEEN_VALUE = /^v1:[0-9a-f]{64}$/;
+
+// The dependency keys a change of the target makes the holder out of date
+// by (stale's older-than-dependency).
+export const PROPAGATING_KEYS = (
+  Object.keys(DEPENDENCY_KEYS) as (keyof typeof DEPENDENCY_KEYS)[]
+).filter((k) => DEPENDENCY_KEYS[k].propagates);
+
+// The version of a document, as its dependents record it: one hash of its
+// content_sha256, or null when it has none this version reads (never
+// recorded, or a later method), and is not compared.
+export function versionOf(fm: Frontmatter | null | undefined): string | null {
+  const base = baselineHash(fm);
+  if (base.kind !== "hash") return null;
+  return `v1:${createHash("sha256")
+    .update(`${base.hash.frontmatter}\n${base.hash.body}`)
+    .digest("hex")}`;
+}
+
+// Whether the document has a record (generated, timestamp or verified) a
+// review of its dependencies is told by; one without is not compared with
+// them, as before ADR-088 a document without a date was not.
+export function hasRecord(concept: Pick<Concept, "frontmatter">): boolean {
+  return updatedOf(concept) !== null;
+}
+
+// The documents in the bundle a document depends on through the
+// propagating keys, as concept paths, sorted and without repeats.
+export function propagatingTargets(
+  bundle: Bundle,
+  fm: Frontmatter,
+  path: string,
+): string[] {
+  const out = new Set<string>();
+  for (const key of PROPAGATING_KEYS) {
+    for (const t of dependencyTargets(fm[key]) ?? []) {
+      const resolved = resolvePath(t, path);
+      const at = resolved === null ? null : conceptAt(bundle, resolved);
+      if (at !== null && at !== path) out.add(at);
+    }
+  }
+  return [...out].sort();
+}
+
+// The key a dependency is recorded under: its bundle absolute path.
+export function seenKey(conceptPath: string): string {
+  return `/${conceptPath}`;
+}
+
+// The recorded versions, by bundle absolute path; entries that are not a
+// string are left out. Empty when the key is missing or not a mapping.
+export function seenOf(
+  fm: Frontmatter | null | undefined,
+): Map<string, string> {
+  const value = fm?.[SEEN_KEY];
+  const out = new Map<string, string>();
+  if (value === null || typeof value !== "object" || Array.isArray(value)) {
+    return out;
+  }
+  for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+    if (typeof v === "string") out.set(k, v);
+  }
+  return out;
+}
+
+// Whether `dependency` changed since the document at `path` was last
+// reviewed against it: its version now differs from the one recorded, or
+// none is recorded. Null when they are not compared: the document has no
+// record, or the dependency has no version.
+export function dependencyChanged(
+  bundle: Bundle,
+  path: string,
+  dependency: string,
+): boolean | null {
+  const concept = bundle.concepts.get(path);
+  const target = bundle.concepts.get(dependency);
+  if (concept === undefined || target === undefined) return null;
+  if (!hasRecord(concept)) return null;
+  const now = versionOf(target.frontmatter);
+  if (now === null) return null;
+  return seenOf(concept.frontmatter).get(seenKey(dependency)) !== now;
+}
+
+// What a write does to dependency_sha256:
+// - review: every dependency is recorded as reviewed now (the check before
+//   a review, --ack, made sure each changed one was looked at);
+// - edit: none is, but for `also`; a document without a record before the
+//   write (`before`) gets them all, as its writer wrote it against them;
+// either way, entries for documents it no longer depends on are dropped.
+export type SeenMode =
+  | { kind: "review" }
+  | { kind: "edit"; before: Frontmatter | null; also?: string[] };
+
+// dependency_sha256 as a write with `mode` leaves the frontmatter `fm` of
+// the document at `path`: one entry per dependency with a version.
+export function nextSeen(
+  fm: Frontmatter,
+  path: string,
+  bundle: Bundle,
+  mode: SeenMode,
+): Record<string, string> {
+  const all =
+    mode.kind === "review" ||
+    mode.before === null ||
+    !hasRecord({ frontmatter: mode.before });
+  const also = new Set(mode.kind === "edit" ? (mode.also ?? []) : []);
+  const old = seenOf(fm);
+  const next: Record<string, string> = {};
+  for (const t of propagatingTargets(bundle, fm, path)) {
+    const key = seenKey(t);
+    const now = versionOf(bundle.concepts.get(t)?.frontmatter);
+    const value = all || also.has(t) ? (now ?? old.get(key)) : old.get(key);
+    if (value !== undefined) next[key] = value;
+  }
+  return next;
+}
+
+// The document with dependency_sha256 written for `mode` (removed when it
+// would be empty), or null when it cannot be written safely (a comment on
+// it, a quoted key).
+export function withSeen(
+  text: string,
+  path: string,
+  bundle: Bundle,
+  mode: SeenMode,
+): string | null {
+  const parsed = parseDocument(text);
+  if (!parsed.ok || parsed.frontmatter === null) return null;
+  const fm = parsed.frontmatter;
+  return writeSeen(
+    text,
+    nextSeen(fm, path, bundle, mode),
+    Object.hasOwn(fm, SEEN_KEY) ? fm[SEEN_KEY] : undefined,
+  );
+}
+
+// The document with dependency_sha256 set to `next` (removed when empty),
+// or null when that cannot be written safely. `had` is the value there now.
+export function writeSeen(
+  text: string,
+  next: Record<string, string>,
+  had: unknown,
+): string | null {
+  const empty = Object.keys(next).length === 0;
+  if (had !== undefined && JSON.stringify(had) === JSON.stringify(next)) {
+    return text;
+  }
+  if (empty && had === undefined) return text;
+  const out = empty
+    ? editFrontmatter(text, {}, [SEEN_KEY])
+    : editFrontmatter(text, { [SEEN_KEY]: next });
+  const back = parseDocument(out);
+  if (
+    !back.ok ||
+    back.frontmatter === null ||
+    (empty
+      ? Object.hasOwn(back.frontmatter, SEEN_KEY)
+      : JSON.stringify(back.frontmatter[SEEN_KEY]) !== JSON.stringify(next)) ||
+    comments(out) < comments(text) ||
+    frontmatterLines(out).filter((l) =>
+      new RegExp(`^["']?${SEEN_KEY}["']?\\s*:`).test(l),
+    ).length > 1
+  ) {
+    return null;
+  }
+  return out;
+}
+
+// dependency_sha256 from the dates, for a document migrated to ADR-088
+// (format 2): each dependency with a version, whose content is not newer
+// than the document's latest record, as stale compared them before. One
+// newer is left out, so what stale showed stays. Only migrate does this,
+// once; null for a document without a record, which is not compared.
+export function seenFromDates(
+  fm: Frontmatter,
+  path: string,
+  bundle: Bundle,
+  // The frontmatter of a document as the migration leaves it.
+  frontmatterOf: (path: string) => Frontmatter | undefined,
+): Record<string, string> | null {
+  const own = updatedOf({ frontmatter: fm });
+  if (own === null) return null;
+  const next: Record<string, string> = {};
+  for (const t of propagatingTargets(bundle, fm, path)) {
+    const tfm = frontmatterOf(t);
+    const version = versionOf(tfm);
+    const at = tfm === undefined ? null : updatedOf({ frontmatter: tfm });
+    if (version === null || at === null) continue;
+    if (reviewedAt(own) < at.at) continue;
+    next[seenKey(t)] = version;
+  }
+  return next;
+}
+
+export const UNSAFE_SEEN = `${SEEN_KEY} cannot be written safely (a comment on it or a quoted key, for example); edit it by hand`;

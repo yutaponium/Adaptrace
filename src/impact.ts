@@ -7,7 +7,7 @@ import {
   type EdgeKind,
   type Graph,
 } from "./graph";
-import { openReviewRequests, reviewedAt, type Updated } from "./history";
+import { openReviewRequests, type Updated } from "./history";
 import { resolvePath } from "./links";
 import type { ResourceState } from "./resource";
 import {
@@ -17,6 +17,7 @@ import {
   isDoneState,
   statesFor,
 } from "./schema";
+import { dependencyChanged } from "./seen";
 
 export function propagates(edge: Edge): boolean {
   return edge.kind !== "references" && DEPENDENCY_KEYS[edge.kind].propagates;
@@ -163,8 +164,9 @@ export interface Affected {
   // Its place in the review order (see reviewSteps), from 1.
   step: number;
   updated: Updated | null;
-  // Older than the changed document, or its update date is unknown, or a
-  // review request about it is left (requested).
+  // A dependency toward the changed document changed since it was
+  // reviewed against it, or has to be reviewed itself (ADR-088), or it has
+  // no record, or a review request about it is left (requested).
   needsReview: boolean;
   requested: boolean;
 }
@@ -247,6 +249,16 @@ export function impact(
   const about = withReplaced(bundle, [target]);
   const affected: Affected[] = [];
   const seen = new Set([target]);
+  // Whether each document reached still has to be reviewed for this
+  // change (ADR-088): one of its dependencies toward the target changed
+  // since it was reviewed against it (or cannot be compared), or that
+  // dependency itself has to be reviewed. The target has nothing to.
+  const pending = new Map<string, boolean>([[target, false]]);
+  const outgoing = new Map<string, string[]>();
+  for (const edge of graph.edges) {
+    if (!propagates(edge)) continue;
+    outgoing.set(edge.from, [...(outgoing.get(edge.from) ?? []), edge.to]);
+  }
   let frontier = [target];
   for (let depth = 1; frontier.length > 0; depth++) {
     const next: string[] = [];
@@ -255,22 +267,28 @@ export function impact(
         if (!propagates(edge) || seen.has(edge.from)) continue;
         seen.add(edge.from);
         next.push(edge.from);
-        if (isDeprecated(bundle, edge.from)) continue;
         const own = updated.get(edge.from) ?? null;
         const requested = hasRequestsAbout(bundle, edge.from, about);
+        const toward = (outgoing.get(edge.from) ?? []).filter((d) =>
+          pending.has(d),
+        );
+        const needsReview =
+          own === null ||
+          requested ||
+          toward.some(
+            (d) =>
+              dependencyChanged(bundle, edge.from, d) !== false ||
+              pending.get(d) === true,
+          );
+        pending.set(edge.from, needsReview);
+        if (isDeprecated(bundle, edge.from)) continue;
         affected.push({
           path: edge.from,
           edge,
           depth,
           step: 0,
           updated: own,
-          // Without a date on either side the comparison cannot clear it,
-          // and a review request left keeps it (ADR-067).
-          needsReview:
-            own === null ||
-            targetUpdated === null ||
-            reviewedAt(own) < targetUpdated.at ||
-            requested,
+          needsReview,
           requested,
         });
       }
@@ -378,13 +396,15 @@ export function stale(
         byDependency.set(edge.to, edges);
       }
       for (const [dependency, edges] of byDependency) {
-        const dependencyUpdated = updated.get(dependency);
-        if (dependencyUpdated && reviewedAt(own) < dependencyUpdated.at) {
+        // Changed since the document was last reviewed against it, by the
+        // version recorded in dependency_sha256 (ADR-088): no date.
+        if (dependencyChanged(bundle, concept.path, dependency) === true) {
+          const dependencyUpdated = updated.get(dependency);
           reasons.push({
             kind: "older-than-dependency",
             dependency,
             kinds: edges.map((e) => e.kind),
-            dependencyUpdated,
+            ...(dependencyUpdated ? { dependencyUpdated } : {}),
           });
         }
       }

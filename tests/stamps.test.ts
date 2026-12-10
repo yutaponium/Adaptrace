@@ -27,7 +27,7 @@ const DOC = (fm: string, body = "text") =>
 async function bundle(files: Record<string, string>): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), "adaptrace-stamps-"));
   for (const [path, text] of Object.entries({
-    "adaptrace.yml": "format: 1\n",
+    "adaptrace.yml": "format: 2\n",
     ...files,
   })) {
     await mkdir(join(dir, path, ".."), { recursive: true });
@@ -229,7 +229,7 @@ test("propose_update moves generated only when the content changes, and modified
   }
 });
 
-test("propose_update reads ack and sources as the other tools do", async () => {
+test("propose_update refuses ack and reads sources as the other tools do", async () => {
   const hashed = (fm: string, path: string, at: string) => {
     const text = DOC(fm);
     return baselined(
@@ -243,26 +243,23 @@ test("propose_update reads ack and sources as the other tools do", async () => {
       "tasks/a.md",
       "2026-11-01T10:00:00+09:00",
     ),
-    // Changed after a: a change of a's content must name it in ack.
+    // Changed after a: a change of a's content is an edit, no review of
+    // b's change, so it needs no ack (ADR-088).
     "tasks/b.md": hashed("", "tasks/b.md", "2026-11-02T10:00:00+09:00"),
     "tasks/rfp.pdf": "pdf",
   });
   const { client, update } = await server(dir);
   try {
     const body = { path: "tasks/a.md", body: "\n# A\n\nnew\n" };
-    expect((await update(body)).text).toContain("ack");
-    // A bundle absolute path, or one without .md, names the document.
-    for (const ack of [["/tasks/b.md"], ["tasks/b"], ["tasks/b.md"]]) {
-      expect((await update({ ...body, ack })).isError).toBe(false);
-    }
-    const nope = await update({ ...body, ack: ["nope"] });
-    expect(nope.isError).toBe(true);
-    expect(nope.text).toContain("nope");
+    expect((await update(body)).isError).toBe(false);
+    // ack was removed in v3.0.0: refused, not ignored.
+    const acked = await update({ ...body, ack: ["/tasks/b.md"] });
+    expect(acked.isError).toBe(true);
+    expect(acked.text).toContain("ack was removed in v3.0.0");
     // sources takes titles; a title there keeps its resource.
     const titles = await update({
       path: "tasks/a.md",
       set: { sources: [" RFP ", { title: "Memo" }] },
-      ack: ["/tasks/b.md"],
     });
     expect(titles.content).toContain("resource: ./rfp.pdf");
     expect(titles.content).toContain("Memo");

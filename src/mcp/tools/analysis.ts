@@ -1,5 +1,6 @@
 // The MCP tools that analyze the bundle: impact, progress, conflicts, stale, health,
 // coverage, board and sync_plan.
+
 import { stat } from "node:fs/promises";
 import { resolve } from "node:path";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -13,6 +14,7 @@ import {
 } from "../../backlog-files";
 import { board } from "../../board";
 import { conflicts, SETTLED_STATES } from "../../conflicts";
+import { compareWarning } from "../../conformance";
 import { coverage, isWorkType } from "../../coverage";
 import { buildGraph } from "../../graph";
 import { health } from "../../health";
@@ -51,8 +53,11 @@ export function registerImpact(server: McpServer, { open }: ToolContext): void {
       const target = findConcept(bundle, document);
       if (target === null) return fail(`'${document}' is not a document`);
       return json(
-        impactToJson(
-          impact(bundle, buildGraph(bundle), lastUpdated(bundle), target),
+        withWarning(
+          bundle,
+          impactToJson(
+            impact(bundle, buildGraph(bundle), lastUpdated(bundle), target),
+          ),
         ),
       );
     },
@@ -77,8 +82,11 @@ export function registerProgress(
       const found = findConcept(bundle, request);
       if (found === null) return fail(`'${request}' is not a document`);
       return json(
-        progressToJson(
-          progress(bundle, buildGraph(bundle), lastUpdated(bundle), found),
+        withWarning(
+          bundle,
+          progressToJson(
+            progress(bundle, buildGraph(bundle), lastUpdated(bundle), found),
+          ),
         ),
       );
     },
@@ -135,14 +143,17 @@ export function registerStale(
     async ({ done }) => {
       const bundle = await open();
       return json(
-        staleToJson(
-          stale(
-            bundle,
-            buildGraph(bundle),
-            lastUpdated(bundle),
-            new Date(),
-            resourceStates(bundle),
-            finishedStates(done, await readConfig()),
+        withWarning(
+          bundle,
+          staleToJson(
+            stale(
+              bundle,
+              buildGraph(bundle),
+              lastUpdated(bundle),
+              new Date(),
+              resourceStates(bundle),
+              finishedStates(done, await readConfig()),
+            ),
           ),
         ),
       );
@@ -290,4 +301,14 @@ export function registerSyncPlan(
       return json(syncToJson(plan, false));
     },
   );
+}
+
+// The result with a warning when the bundle is not migrated to this data
+// format (ADR-088): its documents are listed against every dependency.
+function withWarning<T extends object>(
+  bundle: { root: string },
+  result: T,
+): T | (T & { warning: string }) {
+  const warning = compareWarning(bundle.root);
+  return warning === null ? result : { ...result, warning };
 }

@@ -14,7 +14,7 @@ import { run } from "../src/cli";
 import { CONFIG_FILE, FORMAT, parseConfig, readConfig } from "../src/config";
 import { formIssues } from "../src/conformance";
 import { init } from "../src/init";
-import { stampFixture } from "./hashed";
+import { baselined, stampFixture } from "./hashed";
 
 const DOC = (fm: string, body = "body") =>
   `---\ntype: Requirement\ntitle: A\n${fm}---\n\n# A\n\n${body}\n`;
@@ -106,7 +106,7 @@ async function cli(args: string[]): Promise<{ code: number; out: string }> {
 }
 
 test("the settings file is read: format, newer and invalid", () => {
-  expect(parseConfig("# c\nformat: 1\n")).toEqual({ state: "ok", format: 1 });
+  expect(parseConfig("# c\nformat: 2\n")).toEqual({ state: "ok", format: 2 });
   expect(parseConfig(`format: ${FORMAT + 1}\n`)).toEqual({
     state: "newer",
     format: FORMAT + 1,
@@ -114,7 +114,7 @@ test("the settings file is read: format, newer and invalid", () => {
   for (const text of [
     "",
     "format: x\n",
-    "format: 1.5\n",
+    "format: 2.5\n",
     "format: 0\n",
     "- a\n",
   ]) {
@@ -249,7 +249,7 @@ test("a named document gets its hash on the person's word, without git (ADR-085)
   const r = await repo();
   try {
     // A migrated bundle: named documents are taken (ADR-085).
-    await writeFile(join(r.bundle, "adaptrace.yml"), "format: 1\n");
+    await writeFile(join(r.bundle, "adaptrace.yml"), "format: 2\n");
     await r.write("req/b.md", DOC(GENERATED));
     r.commit();
     // Written now with the time of its source: git has no record of it.
@@ -341,7 +341,7 @@ test("migrate --reviewed reads --ack as the other commands do", async () => {
   const r = await repo();
   try {
     // A migrated bundle: named documents are taken (ADR-085).
-    await writeFile(join(r.bundle, "adaptrace.yml"), "format: 1\n");
+    await writeFile(join(r.bundle, "adaptrace.yml"), "format: 2\n");
     await r.write(
       "req/a.md",
       DOC(
@@ -349,9 +349,13 @@ test("migrate --reviewed reads --ack as the other commands do", async () => {
       ),
     );
     await r.write("req/b.md", DOC(GENERATED));
+    // With its hash: a dependency without one is not compared (ADR-088).
     await r.write(
       "req/c.md",
-      DOC(GENERATED.replaceAll("2026-11-01T10", "2026-11-05T10")),
+      baselined(
+        DOC(GENERATED.replaceAll("2026-11-01T10", "2026-11-05T10")),
+        "req/c.md",
+      ),
     );
     r.commit();
     const args = (...ack: string[]) => [
@@ -388,7 +392,9 @@ test("a dated document with a review request without a hash gets no hash", async
     );
     r.commit();
     const out = await cli(["migrate", r.bundle]);
-    expect(out.out).toContain("req/a.md  dates  (not written");
+    expect(out.out).toContain(
+      "req/a.md  dates, dependency versions  (not written",
+    );
     expect(out.out).toContain("req/a.md  it has no content_sha256");
   } finally {
     await rm(r.dir, { recursive: true, force: true });
@@ -451,9 +457,9 @@ test("init leaves adaptrace.yml out of a bundle without a root index.md", async 
 });
 
 test("adaptrace.yml may have comments before the document marker", () => {
-  expect(parseConfig("# settings\n\n%YAML 1.2\n---\nformat: 1\n")).toEqual({
+  expect(parseConfig("# settings\n\n%YAML 1.2\n---\nformat: 2\n")).toEqual({
     state: "ok",
-    format: 1,
+    format: 2,
   });
 });
 
@@ -462,7 +468,7 @@ test("a later version's content_sha256 is told first, and --reviewed does not re
   const v2 = `content_sha256: { frontmatter: "v2:${"a".repeat(64)}", body: "v2:${"b".repeat(64)}" }`;
   try {
     // A migrated bundle: named documents are taken (ADR-085).
-    await writeFile(join(r.bundle, "adaptrace.yml"), "format: 1\n");
+    await writeFile(join(r.bundle, "adaptrace.yml"), "format: 2\n");
     await r.write("req/b.md", DOC(GENERATED));
     await r.write(
       "req/a.md",
@@ -690,12 +696,12 @@ test("a document whose name git quotes gets its dates", async () => {
 
 test("a CRLF adaptrace.yml with many comments is read at once", () => {
   const started = performance.now();
-  expect(parseConfig(`${"# c\r\n".repeat(40)}format: 1\r\n`).state).toBe("ok");
-  expect(parseConfig(`format: 1\n---${"\n \t".repeat(20000)}x`).state).toBe(
+  expect(parseConfig(`${"# c\r\n".repeat(40)}format: 2\r\n`).state).toBe("ok");
+  expect(parseConfig(`format: 2\n---${"\n \t".repeat(20000)}x`).state).toBe(
     "invalid",
   );
   expect(performance.now() - started).toBeLessThan(500);
-  expect(parseConfig("format: 1\n...\n# end\n").state).toBe("ok");
+  expect(parseConfig("format: 2\n...\n# end\n").state).toBe("ok");
 });
 
 test("init counts a document at the root, and migrate --write refuses a directory inside a bundle", async () => {
@@ -741,7 +747,7 @@ test("the remaining list keeps the issue beside a step's note", async () => {
   const r = await repo();
   try {
     // A migrated bundle: named documents are taken (ADR-085).
-    await writeFile(join(r.bundle, "adaptrace.yml"), "format: 1\n");
+    await writeFile(join(r.bundle, "adaptrace.yml"), "format: 2\n");
     await r.write("req/b.md", DOC(GENERATED));
     r.commit();
     await stamp(r.bundle, "req/b.md", "human:sato");
@@ -879,7 +885,7 @@ test("migrate --reviewed makes a record without by anew (ADR-084)", async () => 
   const r = await repo();
   try {
     // A migrated bundle: named documents are taken (ADR-085).
-    await writeFile(join(r.bundle, "adaptrace.yml"), "format: 1\n");
+    await writeFile(join(r.bundle, "adaptrace.yml"), "format: 2\n");
     await r.write(
       "req/a.md",
       DOC("generated: { at: 2026-11-01T10:00:00+09:00 }\n"),
@@ -948,7 +954,7 @@ test("a file whose frontmatter cannot be read stays in the remaining list", asyn
 test("migrate --reviewed --meaning-changed asks to acknowledge a newer dependency", async () => {
   const r = await repo();
   try {
-    await writeFile(join(r.bundle, "adaptrace.yml"), "format: 1\n");
+    await writeFile(join(r.bundle, "adaptrace.yml"), "format: 2\n");
     await r.write("req/b.md", DOC(""));
     await r.write(
       "req/a.md",
@@ -1011,7 +1017,7 @@ test("migrate --reviewed records a legacy timestamp beside a request, and a docu
   const r = await repo();
   try {
     // A migrated bundle: named documents are taken (ADR-085).
-    await writeFile(join(r.bundle, "adaptrace.yml"), "format: 1\n");
+    await writeFile(join(r.bundle, "adaptrace.yml"), "format: 2\n");
     await r.write(
       "req/f.md",
       DOC(
@@ -1058,7 +1064,7 @@ test("migrate --reviewed records a legacy timestamp beside a request, and a docu
 
 test("the form check on the conformance fixture", async () => {
   const root = join(import.meta.dir, "fixtures/conformance");
-  expect(readConfig(root)).toEqual({ state: "ok", format: 1 });
+  expect(readConfig(root)).toEqual({ state: "ok", format: 2 });
   const issues = new Map(
     formIssues(await loadBundle(root)).map((i) => [i.path, i]),
   );
@@ -1083,7 +1089,7 @@ test("migrate --reviewed removes a request stale cannot read, and takes a depend
   const r = await repo();
   try {
     // A migrated bundle: named documents are taken (ADR-085).
-    await writeFile(join(r.bundle, "adaptrace.yml"), "format: 1\n");
+    await writeFile(join(r.bundle, "adaptrace.yml"), "format: 2\n");
     await r.write("req/b.md", DOC(GENERATED));
     await r.write(
       "req/x.md",
@@ -1159,7 +1165,7 @@ test("migrate refuses the directory around a bundle, and --reviewed removes a re
   const r = await repo();
   try {
     // A migrated bundle: named documents are taken (ADR-085).
-    await writeFile(join(r.bundle, "adaptrace.yml"), "format: 1\n");
+    await writeFile(join(r.bundle, "adaptrace.yml"), "format: 2\n");
     await r.write("index.md", '---\nokf_version: "0.2"\n---\n\n# B\n');
     await r.write("req/a.md", DOC(`${GENERATED}review_requested: /req/a.md\n`));
     r.commit();
@@ -1227,7 +1233,7 @@ test("a bundle root without marks under a project's log.md is migrated", async (
     r.commit();
     const out = await cli(["migrate", r.bundle]);
     expect(out.out).not.toContain("inside the bundle");
-    expect(parseConfig("format: 1\nformat: 2\n").state).toBe("invalid");
+    expect(parseConfig("format: 2\nformat: 2\n").state).toBe("invalid");
   } finally {
     await rm(r.dir, { recursive: true, force: true });
   }
@@ -1243,7 +1249,7 @@ test("a directory of a bundle with its own log.md is still inside the bundle", a
     const out = await cli(["migrate", join(r.bundle, "req")]);
     expect(out.code).toBe(2);
     expect(out.out).toContain("inside the bundle");
-    expect(parseConfig('format: 1\n"format": 5\n').state).toBe("invalid");
+    expect(parseConfig('format: 2\n"format": 5\n').state).toBe("invalid");
   } finally {
     await rm(r.dir, { recursive: true, force: true });
   }
@@ -1263,9 +1269,9 @@ test("a migrated bundle's new document without a record is left to stamp", async
       "req/n.md",
     );
     expect(
-      parseConfig("format: 1\nrecommended:\n  Task:\n    format: x\n").state,
+      parseConfig("format: 2\nrecommended:\n  Task:\n    format: x\n").state,
     ).toBe("ok");
-    expect(parseConfig('title: "{format}"\nformat: 1\n').state).toBe("ok");
+    expect(parseConfig('title: "{format}"\nformat: 2\n').state).toBe("ok");
   } finally {
     await rm(r.dir, { recursive: true, force: true });
   }
@@ -1521,7 +1527,7 @@ test("a rename not committed is named by its new path once", async () => {
 test("a rerun lists each document left with the advice of its remedy (ADR-084)", async () => {
   const r = await repo();
   try {
-    await writeFile(join(r.bundle, "adaptrace.yml"), "format: 1\n");
+    await writeFile(join(r.bundle, "adaptrace.yml"), "format: 2\n");
     await r.write(
       "req/a.md",
       DOC(
@@ -1542,7 +1548,7 @@ test("a rerun lists each document left with the advice of its remedy (ADR-084)",
 test("a migrated bundle is only listed: git adds no hash after the first migration (ADR-085)", async () => {
   const r = await repo();
   try {
-    await writeFile(join(r.bundle, "adaptrace.yml"), "format: 1\n");
+    await writeFile(join(r.bundle, "adaptrace.yml"), "format: 2\n");
     await r.write("req/a.md", DOC(GENERATED));
     r.commit();
     const out = await cli(["migrate", r.bundle, "--write"]);
@@ -1575,7 +1581,7 @@ test("a document the hash step leaves takes that step's remedy in the JSON (ADR-
 test("a document with validate's errors keeps its remedy, whatever a step's note says", async () => {
   const r = await repo();
   try {
-    await writeFile(join(r.bundle, "adaptrace.yml"), "format: 1\n");
+    await writeFile(join(r.bundle, "adaptrace.yml"), "format: 2\n");
     await r.write("req/b.md", DOC(GENERATED));
     r.commit();
     // Not committed, with an error: the hash step leaves it with a note.
@@ -1604,7 +1610,7 @@ test("migrate --reviewed makes every record anew that the rules do not read, kee
   const r = await repo();
   try {
     // A migrated bundle: named documents are taken (ADR-085).
-    await writeFile(join(r.bundle, "adaptrace.yml"), "format: 1\n");
+    await writeFile(join(r.bundle, "adaptrace.yml"), "format: 2\n");
     await r.write(
       "req/a.md",
       DOC(
@@ -1683,7 +1689,7 @@ test("migrate --reviewed refuses a document with validate's errors", async () =>
   const r = await repo();
   try {
     // A migrated bundle: named documents are taken (ADR-085).
-    await writeFile(join(r.bundle, "adaptrace.yml"), "format: 1\n");
+    await writeFile(join(r.bundle, "adaptrace.yml"), "format: 2\n");
     await r.write(
       "req/a.md",
       DOC(
@@ -1736,7 +1742,7 @@ test("migrate --reviewed records sources changed by hand with generated", async 
   const r = await repo();
   try {
     // A migrated bundle: named documents are taken (ADR-085).
-    await writeFile(join(r.bundle, "adaptrace.yml"), "format: 1\n");
+    await writeFile(join(r.bundle, "adaptrace.yml"), "format: 2\n");
     await r.write("req/a.md", DOC(GENERATED));
     r.commit();
     await stamp(r.bundle, "req/a.md", "human:y");
@@ -1781,7 +1787,7 @@ test("migrate --reviewed removes a legacy timestamp behind a later record, which
       a.replace("---\n\n", "timestamp: 2020-01-01T00:00:00Z\n---\n\n"),
     );
     r.commit();
-    await writeFile(join(r.bundle, "adaptrace.yml"), "format: 1\n");
+    await writeFile(join(r.bundle, "adaptrace.yml"), "format: 2\n");
     const set = await cli([
       "set",
       "req/a.md",
@@ -1863,7 +1869,7 @@ test("outside git, a generated without at is listed for migrate --reviewed after
 test("migrate <document> --by adds content_sha256 beside a record with a comment, keeping it", async () => {
   const r = await repo();
   try {
-    await writeFile(join(r.bundle, "adaptrace.yml"), "format: 1\n");
+    await writeFile(join(r.bundle, "adaptrace.yml"), "format: 2\n");
     await r.write(
       "req/a.md",
       DOC(
@@ -1908,7 +1914,7 @@ test("a document with validate's errors is told once, to fix them first, whateve
 test("--no-git is refused on a migrated bundle, and with named documents", async () => {
   const r = await repo();
   try {
-    await writeFile(join(r.bundle, "adaptrace.yml"), "format: 1\n");
+    await writeFile(join(r.bundle, "adaptrace.yml"), "format: 2\n");
     await r.write("req/a.md", DOC(GENERATED));
     r.commit();
     const whole = await cli(["migrate", r.bundle, "--no-git"]);
@@ -2065,7 +2071,7 @@ test("validate tells update Adaptrace for a later version's hash in every warnin
 test("migrate --reviewed writes created for a document the migration of dates left", async () => {
   const r = await repo();
   try {
-    await writeFile(join(r.bundle, "adaptrace.yml"), "format: 1\n");
+    await writeFile(join(r.bundle, "adaptrace.yml"), "format: 2\n");
     await r.write("req/a.md", DOC("timestamp: 2026-01-01T00:00:00Z\n"));
     r.commit();
     const out = await cli([
@@ -2108,7 +2114,7 @@ test("validate tells a newer adaptrace.yml first for a document without generate
 test("migrate --reviewed writes created no later than the generated it keeps", async () => {
   const r = await repo();
   try {
-    await writeFile(join(r.bundle, "adaptrace.yml"), "format: 1\n");
+    await writeFile(join(r.bundle, "adaptrace.yml"), "format: 2\n");
     await r.write(
       "req/a.md",
       DOC(
@@ -2139,7 +2145,7 @@ test("migrate --reviewed writes created no later than the generated it keeps", a
 test("migrate --reviewed --meaning-changed keeps the old generated's date in created", async () => {
   const r = await repo();
   try {
-    await writeFile(join(r.bundle, "adaptrace.yml"), "format: 1\n");
+    await writeFile(join(r.bundle, "adaptrace.yml"), "format: 2\n");
     await r.write(
       "req/a.md",
       DOC(
@@ -2171,7 +2177,7 @@ test("migrate --reviewed --meaning-changed keeps the old generated's date in cre
 test("migrate --reviewed takes created from a verified mapping the document had", async () => {
   const r = await repo();
   try {
-    await writeFile(join(r.bundle, "adaptrace.yml"), "format: 1\n");
+    await writeFile(join(r.bundle, "adaptrace.yml"), "format: 2\n");
     await r.write(
       "req/a.md",
       DOC(
@@ -2202,7 +2208,7 @@ test("migrate --reviewed takes created from a verified mapping the document had"
 test("stale-generated tells the entry check's remedy, without commands it refuses", async () => {
   const r = await repo();
   try {
-    await writeFile(join(r.bundle, "adaptrace.yml"), "format: 1\n");
+    await writeFile(join(r.bundle, "adaptrace.yml"), "format: 2\n");
     await r.write("req/a.md", DOC(""));
     await stamp(r.bundle, "req/a.md", "human:x");
     const text = await Bun.file(join(r.bundle, "req/a.md")).text();
@@ -2223,7 +2229,7 @@ test("stale-generated tells the entry check's remedy, without commands it refuse
 test("migrate <document> --by tells a named document that has content_sha256 already", async () => {
   const r = await repo();
   try {
-    await writeFile(join(r.bundle, "adaptrace.yml"), "format: 1\n");
+    await writeFile(join(r.bundle, "adaptrace.yml"), "format: 2\n");
     await r.write("req/a.md", DOC(""));
     await stamp(r.bundle, "req/a.md", "human:x");
     const out = await cli([

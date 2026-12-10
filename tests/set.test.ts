@@ -240,7 +240,7 @@ test("set reads a key named like an object property as any other", async () => {
   expect(missing.err).toContain("has no 'constructor' to remove");
 });
 
-test("set refuses a title change over a dependency changed since, until --ack names it", async () => {
+test("a title change over a dependency changed since is an edit: the document stays older than it, and --ack is gone (ADR-088)", async () => {
   const dir = await bundle();
   const sender = "tasks/sender.md";
   const run = (...args: string[]) => cli(dir, [...args, "--by", "human:sato"]);
@@ -250,24 +250,32 @@ test("set refuses a title change over a dependency changed since, until --ack na
     by: "human:sato",
     at: "2026-12-01T10:00:00+09:00",
   });
-  const r = await run("set", sender, "--set", "title=Build the mail sender");
-  expect(r.code).toBe(2);
-  expect(r.err).toContain("give --ack for each");
-  // A key other than the content does not move generated.
-  expect(
-    (await run("set", sender, "--set", "state=done", "--write")).code,
-  ).toBe(0);
-  const acked = await run(
+  const older = async () =>
+    (await cli(dir, ["stale", "--format", "json"])).out.includes(
+      '"decisions/mail.md"',
+    );
+  expect(await older()).toBe(true);
+  const r = await run(
     "set",
     sender,
     "--set",
     "title=Build the mail sender",
-    "--ack",
-    "decisions/mail.md",
     "--write",
   );
-  expect(acked.err).toBe("");
-  expect(acked.code).toBe(0);
+  expect(r.err).toBe("");
+  expect(r.code).toBe(0);
+  // An edit is no review of the dependency's change.
+  expect(await older()).toBe(true);
+  const acked = await run(
+    "set",
+    sender,
+    "--set",
+    "state=done",
+    "--ack",
+    "decisions/mail.md",
+  );
+  expect(acked.code).toBe(2);
+  expect(acked.err).toContain("--ack");
 });
 
 test("set refuses any change in a document whose latest record has no hash (ADR-082)", async () => {
@@ -542,17 +550,7 @@ test("set does not take a title back at a review request's value that a later re
     ).code,
   ).toBe(0);
   expect(
-    (
-      await run(
-        "set",
-        TASK,
-        "--set",
-        "title=Second title",
-        "--ack",
-        "decisions/mail.md",
-        "--write",
-      )
-    ).code,
+    (await run("set", TASK, "--set", "title=Second title", "--write")).code,
   ).toBe(0);
   const p = join(dir, TASK);
   await writeFile(

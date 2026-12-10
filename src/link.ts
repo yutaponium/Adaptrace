@@ -18,6 +18,7 @@ import { reviewRequests } from "./history";
 import { resolvePath } from "./links";
 import { proposeFiles } from "./propose";
 import { DEPENDENCY_KEY_NAMES, DEPENDENCY_KEYS } from "./schema";
+import { UNSAFE_SEEN, withSeen } from "./seen";
 import { hiddenError, planStamp, recordStamp } from "./stamp";
 import { type Stamp, withModified } from "./stamps";
 import { same } from "./supersede";
@@ -340,6 +341,9 @@ export function planLink(
       given: options.given ?? false,
       check: false,
       errors: false,
+      // --reviewed, or a draft being written (ADR-088): its dependencies
+      // as they are now, as the record moved it past them before.
+      review: true,
     });
     if ("error" in plan) return plan;
     const [change] = plan.changes;
@@ -383,8 +387,15 @@ export function planLink(
     };
   }
   // The content Adaptrace wrote, in content_sha256 (ADR-086).
-  const written = withBaseline(withModified(text, timed), path);
-  if (written === null) return { error: `${path}: ${UNSAFE_BASELINE}` };
+  const baselined = withBaseline(withModified(text, timed), path);
+  if (baselined === null) return { error: `${path}: ${UNSAFE_BASELINE}` };
+  // Not a review (ADR-088): a dependency added is not recorded as
+  // reviewed, and one removed loses its entry.
+  const written = withSeen(baselined, path, bundle, {
+    kind: "edit",
+    before: parsed.frontmatter,
+  });
+  if (written === null) return { error: `${path}: ${UNSAFE_SEEN}` };
   return {
     path,
     before,

@@ -31,9 +31,21 @@ import { git, hasContentDate } from "./history";
 import { migrateDates } from "./migrate";
 import { planWholeReview } from "./review";
 import { DATETIME } from "./schema";
+import {
+  SEEN_KEY,
+  seenFromDates,
+  seenOf,
+  UNSAFE_SEEN,
+  writeSeen,
+} from "./seen";
 import { type Stamp, withModified } from "./stamps";
 
-export type MigrateStep = "dates" | "baseline" | "hash" | "reviewed";
+export type MigrateStep =
+  | "dates"
+  | "baseline"
+  | "hash"
+  | "reviewed"
+  | "dependencies";
 
 export interface MigrateChange {
   path: string;
@@ -175,6 +187,54 @@ function planBaselines(
   return out;
 }
 
+// dependency_sha256 from the dates (ADR-088): in each document with a
+// record that has none, when the format is raised; or, with `hashed`, the
+// entries missing for the documents that just got content_sha256 (they
+// were not compared before): in those documents, and in their dependents.
+// One that cannot be written safely is noted: stale lists it against each
+// dependency until it is reviewed.
+function planSeen(
+  bundle: Bundle,
+  read: (path: string) => string,
+  notes: Skipped[],
+  hashed?: Set<string>,
+): { path: string; before: string; text: string }[] {
+  const out: { path: string; before: string; text: string }[] = [];
+  const frontmatterOf = (p: string) => bundle.concepts.get(p)?.frontmatter;
+  for (const concept of bundle.concepts.values()) {
+    const fm = concept.frontmatter;
+    const had = Object.hasOwn(fm, SEEN_KEY);
+    if (hashed === undefined && had) continue;
+    const dated = seenFromDates(fm, concept.path, bundle, frontmatterOf);
+    if (dated === null) continue;
+    const old = seenOf(fm);
+    const next: Record<string, string> = Object.fromEntries(old);
+    for (const [key, value] of Object.entries(dated)) {
+      if (old.has(key)) continue;
+      if (
+        hashed !== undefined &&
+        !hashed.has(concept.path) &&
+        !hashed.has(key.slice(1))
+      ) {
+        continue;
+      }
+      next[key] = value;
+    }
+    if (Object.keys(next).length === old.size) continue;
+    const before = read(concept.path);
+    const text = writeSeen(before, next, had ? fm[SEEN_KEY] : undefined);
+    if (text === null) {
+      notes.push({
+        path: concept.path,
+        reason: `${UNSAFE_SEEN}; until then, stale lists it against each dependency`,
+      });
+      continue;
+    }
+    out.push({ path: concept.path, before, text });
+  }
+  return out;
+}
+
 // Merges `next` into `changes`: a later step's text includes the earlier
 // one's, as it read it.
 function merge(
@@ -301,9 +361,12 @@ export function planMigrate(
     );
   const readNow = (path: string) => changes.get(path)?.text ?? read(path);
   const named = options.named;
+  // The first migration has no adaptrace.yml; one with an older format
+  // was migrated, and only the steps after it are taken.
+  const first = config !== null && config.raised !== true;
   // --no-git is for the first migration of a bundle outside git: after
   // it, no command looks at git (ADR-085).
-  if (options.noGit && (config === null || named !== undefined)) {
+  if (options.noGit && (!first || named !== undefined)) {
     return {
       error:
         "--no-git is for the first migration of a bundle outside git; a migrated bundle does not look at git",
@@ -335,8 +398,17 @@ export function planMigrate(
       const vouched = planVouched(current(), named, readNow, stamp);
       merge(changes, vouched.changes, "hash");
       notes.push(...vouched.skipped);
+      // The documents just hashed are compared from now on (ADR-088).
+      const hashed = new Set(vouched.changes.map((c) => c.path));
+      if (hashed.size > 0) {
+        merge(
+          changes,
+          planSeen(current(), readNow, notes, hashed),
+          "dependencies",
+        );
+      }
     }
-  } else if (config !== null) {
+  } else if (first) {
     // The first migration: dates and hashes from git (ADR-085).
     const ready = gitReady(bundle);
     if ("error" in ready) return ready;
@@ -408,6 +480,12 @@ export function planMigrate(
         if (note.reason !== NO_CONTENT_DATE) notes.splice(n, 1);
       }
     }
+  }
+  // dependency_sha256 from the dates (ADR-088), once, when the format is
+  // raised to 2: what stale showed by the dates stays. Written after the
+  // other steps, so a version is that of the content they leave.
+  if (named === undefined && config !== null) {
+    merge(changes, planSeen(current(), readNow, notes), "dependencies");
   }
   // A migrated bundle is only listed: git is not asked after the first
   // migration (ADR-085).

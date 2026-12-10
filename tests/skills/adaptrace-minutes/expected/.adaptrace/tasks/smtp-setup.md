@@ -10,6 +10,8 @@ created: { by: human:sato, at: 2026-11-05T10:00:00+09:00 }
 modified: { by: adaptrace/test, at: 2026-11-26T10:00:00+09:00 }
 generated: { by: human:sato, at: 2026-11-05T10:00:00+09:00 }
 content_sha256: { frontmatter: "v1:f38feee6f8a05dc29bf971c78cbecae68d12605b9c3790819b9e8f09edbe8426", body: "v1:89bc75bfe149571c034240988e9ff7f1fa6c05d8a94e00733442790292eafbe9" }
+dependency_sha256:
+  /decisions/adr-0001-mail.md: v1:d2b36bc9589b49ab06f92e9202c25285f184b3aed5b6fa3f61f64289793089ff
 ---
 
 # SMTPサーバーの構築

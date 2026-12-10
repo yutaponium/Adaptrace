@@ -2,6 +2,7 @@
 // decisions, tasks, requirements and risks a meeting produced, each as a new
 // draft that derives from the meeting. Uses the same command interface as
 // assess (ADR-013). Existing files are never changed.
+
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join, posix } from "node:path";
 import { z } from "zod";
@@ -11,6 +12,7 @@ import { withBaseline } from "./hash";
 import { fence, parseAnswer, runCommand, withoutFrontmatter } from "./llm";
 import { type ProposalSet, proposeFiles } from "./propose";
 import { RESERVED_FILENAMES } from "./schema";
+import { withSeen } from "./seen";
 import { newStamps } from "./stamps";
 
 // Where each extracted type goes.
@@ -227,10 +229,14 @@ export function draftDocuments(
         : `\n# ${item.title}\n`;
     // Without it when it cannot be written: the entry check refuses.
     const serialized = serializeDocument(frontmatter, body);
+    // Its dependencies as they are now (ADR-088).
+    const seen =
+      withSeen(serialized, path, bundle, { kind: "edit", before: null }) ??
+      serialized;
     return {
       path,
       before: "",
-      text: withBaseline(serialized, path) ?? serialized,
+      text: withBaseline(seen, path) ?? seen,
     };
   });
   return { ...proposeFiles(bundle, files), skipped, dropped };

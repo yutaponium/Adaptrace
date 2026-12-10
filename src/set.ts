@@ -21,7 +21,7 @@ import {
 } from "./hash";
 import { resolveLocal } from "./resource";
 import { DEPENDENCY_KEYS } from "./schema";
-import { hiddenError, recordStamp, withErrors } from "./stamp";
+import { recordStamp, withErrors } from "./stamp";
 import { bodyText, contentChanged, type Stamp, withModified } from "./stamps";
 
 export interface SetChange {
@@ -70,9 +70,6 @@ export function planSet(
     set: Record<string, unknown>;
     unset: string[];
     given: boolean;
-    // Dependencies changed after the document that the person reviewed
-    // it against too (--ack).
-    ack?: string[];
     // A new body, without frontmatter (MCP's propose_update): a change of
     // the content, recorded with generated.
     body?: string;
@@ -320,20 +317,8 @@ export function planSet(
       };
     }
   }
-  // generated moves the document past every dependency: one changed since
-  // must have been looked at too, as for a review (ADR-072).
-  if (changed) {
-    const hidden = hiddenError(bundle, path, options.ack ?? []);
-    if (hidden !== null) return { error: hidden };
-  } else if ((options.ack ?? []).length > 0) {
-    return {
-      error: restored
-        ? "the content goes back to what is recorded, so no generated is written: leave out --ack"
-        : options.body === undefined
-          ? "--ack is for a change of title or sources, which writes generated"
-          : "--ack is for a change of title, sources or the body, which writes generated",
-    };
-  }
+  // An edit, not a review: the dependencies stay as last reviewed in
+  // dependency_sha256, so none is hidden and no --ack is asked (ADR-088).
   const timed = recordStamp(path, fm, stamp, options.given);
   if ("error" in timed) return timed;
   let text = rewritten;

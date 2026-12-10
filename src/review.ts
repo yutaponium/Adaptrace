@@ -291,6 +291,8 @@ function planReviewed(
     given: options.given ?? false,
     check: false,
     errors: false,
+    // A review, in generated too (ADR-088).
+    review: true,
   });
   if ("error" in plan) return plan;
   const [change] = plan.changes;
@@ -382,6 +384,8 @@ export function planWholeReview(
     given: options.given ?? false,
     check: false,
     errors: false,
+    // A person reviewed the whole document (ADR-084, ADR-088).
+    review: true,
   });
   if ("error" in plan) return plan;
   const [change] = plan.changes;

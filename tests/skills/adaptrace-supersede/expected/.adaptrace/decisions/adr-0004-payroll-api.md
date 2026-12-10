@@ -6,6 +6,9 @@ supersedes: /decisions/adr-0003-batch.md
 satisfies: /requirements/req-1-payroll.md
 depends_on: /decisions/adr-0002-db.md
 generated: { by: claude-code/opus-5.5, at: 2026-11-26T11:00:00+09:00 }
+dependency_sha256:
+  /decisions/adr-0002-db.md: v1:28413289b12a5e331cbcc312929f32a627eb165dca1a885b3f75c33da24771a2
+  /requirements/req-1-payroll.md: v1:8207abd1ed47d6dfa67aadefedf28d355ed354fa04c7b318f4d6055a0c92593b
 ---
 
 # ADR-0004 給与システムへはAPIで渡す

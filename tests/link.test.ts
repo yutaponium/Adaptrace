@@ -82,6 +82,8 @@ test("link: a new dependency gets a review request with the hash, settle removes
   expect(io.err()).toContain("it has no content_sha256");
   mock.restore();
   await stamped(dir, "tasks/setup.md", "2026-11-06T10:00:00+09:00");
+  // The new dependency has a hash, so it is compared (ADR-088).
+  await hashRecords(dir, (p) => p === "decisions/sns.md");
   io = capture();
   expect(
     await run([
@@ -130,7 +132,10 @@ test("link: a new dependency gets a review request with the hash, settle removes
     ]),
   ).toBe(0);
   mock.restore();
+  // Nor does it review the new dependency: a generated records an edit
+  // (ADR-088).
   expect((await staleOf(dir, "tasks/setup.md")).map((r) => r.kind)).toEqual([
+    "older-than-dependency",
     "review-requested",
   ]);
   // settle: the new dependency is the one reviewed, so no --ack.

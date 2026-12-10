@@ -16,13 +16,14 @@ import {
   type TaskView,
 } from "./backlog-files";
 import { serialize } from "./backlog-yaml";
-import type { Bundle, Concept } from "./bundle";
+import { type Bundle, type Concept, withFiles } from "./bundle";
 import { adviceOf, formIssueOf } from "./conformance";
 import { hashDrift, staleGenerated } from "./drift";
 import type { Frontmatter } from "./frontmatter";
 import { BASELINE_KEY, contentHash } from "./hash";
 import { resolvePath } from "./links";
 import { writtenNullKeys } from "./schema";
+import { nextSeen, SEEN_KEY } from "./seen";
 import { recordStamp } from "./stamp";
 import {
   bodyText,
@@ -841,7 +842,34 @@ export function planSync(
     if (path === undefined) continue;
     importFrom(task, backlogView(task), path, {}, true, []);
   }
+  withSeenWrites(bundle, plan.writes);
   return plan;
+}
+
+// dependency_sha256 in each Adaptrace document sync writes (ADR-088), from
+// the bundle as these writes leave it, so a new task depending on another
+// new one gets its version. sync reviews nothing: a task it imports into
+// keeps its entries (but for dependencies it no longer has), and a new
+// one is taken as written against its dependencies now.
+function withSeenWrites(bundle: Bundle, writes: Write[]): void {
+  const own = writes.filter((w) => w.side === "adaptrace");
+  const after = withFiles(
+    bundle,
+    own.map((w) => ({
+      path: w.path,
+      text: serialize(w.frontmatter, w.body, "adaptrace"),
+    })),
+  );
+  for (const w of own) {
+    const before = bundle.concepts.get(w.path)?.frontmatter ?? null;
+    const next = nextSeen(w.frontmatter, w.path, after, {
+      kind: "edit",
+      before,
+    });
+    // In its place, or last, as the other commands add a key.
+    if (Object.keys(next).length === 0) delete w.frontmatter[SEEN_KEY];
+    else w.frontmatter[SEEN_KEY] = next;
+  }
 }
 
 export async function applySync(

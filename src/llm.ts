@@ -3,6 +3,7 @@
 // the prompt to its stdin and reads a JSON answer from its stdout, so any
 // CLI that does that works (for example `claude -p` or `ollama run <model>`).
 // The answer only becomes a proposal; nothing is written (principle 6).
+
 import { spawn } from "node:child_process";
 import { z } from "zod";
 import type { AssessContext, AssessItem } from "./assess";
@@ -12,6 +13,7 @@ import { staleGenerated } from "./drift";
 import { addVerified, editFrontmatter, parseDocument } from "./frontmatter";
 import { UNSAFE_BASELINE, withBaseline } from "./hash";
 import { type Proposal, proposal } from "./propose";
+import { UNSAFE_SEEN, withSeen } from "./seen";
 import { hiddenDependencies, recordStamp } from "./stamp";
 import { contentChanged, withModified } from "./stamps";
 import { validate } from "./validate";
@@ -396,10 +398,28 @@ export async function assess(
           ? editFrontmatter(reworded, { generated: stamp }, ["timestamp"])
           : addVerified(reworded, stamp);
     // The content recorded, in content_sha256 (ADR-086).
-    const text =
+    const baselined =
       stamp === null || !reviewed || recorded === null
         ? null
         : withBaseline(withModified(recorded, stamp), item.path);
+    // The dependencies reviewed, in dependency_sha256 (ADR-088): all for a
+    // verified (none other is hidden, as checked above); for an update,
+    // only the one assessed, which the update answers.
+    const text =
+      baselined === null
+        ? null
+        : withSeen(
+            baselined,
+            item.path,
+            bundle,
+            moves
+              ? {
+                  kind: "edit",
+                  before: concept?.frontmatter ?? null,
+                  also: [ctx.target],
+                }
+              : { kind: "review" },
+          );
     if (reviewed && text === null) {
       return {
         ...base,
@@ -408,7 +428,9 @@ export async function assess(
         error:
           recorded === null || stamp === null
             ? "could not add to verified without losing an earlier entry; edit it by hand"
-            : UNSAFE_BASELINE,
+            : baselined === null
+              ? UNSAFE_BASELINE
+              : UNSAFE_SEEN,
         proposal: null,
       };
     }

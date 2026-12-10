@@ -8,6 +8,8 @@ created: { by: human:sato, at: 2026-10-22T10:00:00+09:00 }
 modified: { by: adaptrace/test, at: 2026-11-26T10:00:00+09:00 }
 generated: { by: human:sato, at: 2026-10-22T10:00:00+09:00 }
 content_sha256: { frontmatter: "v1:68403f5d80f2b066ceb1d98ce00809b374d1e14b92bef4fc6d29061d0f4724e1", body: "v1:8c812aebae2cd8a206fc25abd53b714b9a78721f5294ef1fd9f4775a10d08258" }
+dependency_sha256:
+  /decisions/adr-0002-session-db.md: v1:f7a9a26ef8cf484b98d30f9a79291c31041037f0b5993d7bffac56a2eea019a7
 ---
 
 # セッションのテーブルの作成

@@ -222,15 +222,29 @@ if (git) {
   // The keys each reviewed risk may change, compared as parsed YAML, so the
   // style (flow or block) does not matter.
   const ALLOWED: Record<string, string[]> = {
-    [IDP]: ["verified", "stale_after", "modified", "content_sha256"],
+    [IDP]: [
+      "verified",
+      "stale_after",
+      "modified",
+      "content_sha256",
+      "dependency_sha256",
+    ],
     [SMS]: [
       "probability",
       "stale_after",
       "generated",
       "modified",
       "content_sha256",
+      "dependency_sha256",
     ],
-    [OLD]: ["state", "stale_after", "generated", "modified", "content_sha256"],
+    [OLD]: [
+      "state",
+      "stale_after",
+      "generated",
+      "modified",
+      "content_sha256",
+      "dependency_sha256",
+    ],
   };
   const changed = run([
     "diff",

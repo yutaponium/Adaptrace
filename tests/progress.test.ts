@@ -6,6 +6,7 @@ import { buildGraph } from "../src/graph";
 import { lastUpdated } from "../src/history";
 import { progressToJson } from "../src/output";
 import { progress } from "../src/progress";
+import { migrated } from "./hashed";
 
 const BUNDLE = "tests/fixtures/progress";
 
@@ -23,8 +24,8 @@ async function report(
   request: string,
   files: { path: string; text: string }[] = [],
 ) {
-  const base = await loadBundle(BUNDLE);
-  const bundle = files.length > 0 ? withFiles(base, files) : base;
+  // The files as written by Adaptrace: with the hashes it writes.
+  const bundle = migrated(await loadBundle(BUNDLE), files);
   // No git dates, so the results do not depend on the repository's history.
   return progress(bundle, buildGraph(bundle), lastUpdated(bundle), request);
 }

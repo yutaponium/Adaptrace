@@ -1,5 +1,4 @@
 import { findConcept } from "../../impact";
-import { ackedDocuments } from "../../link";
 import { pushWriteTail } from "../../output";
 import { proposeFiles } from "../../propose";
 import { isNullText } from "../../schema";
@@ -68,11 +67,6 @@ export async function runSet({
       set,
       unset,
       given: values.at !== undefined,
-      ack: (() => {
-        const acked = ackedDocuments(bundle, values.ack ?? []);
-        if ("error" in acked) throw new UsageError(acked.error);
-        return acked;
-      })(),
     },
   );
   if ("error" in change) throw new UsageError(change.error);
@@ -135,6 +129,6 @@ export const setCommand: Command = {
   name: "set",
   takesDocument: true,
   extraPositionals: 0,
-  options: ["format", "at", "write", "by", "set", "unset", "ack"],
+  options: ["format", "at", "write", "by", "set", "unset"],
   run: runSet,
 };

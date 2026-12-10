@@ -2,6 +2,7 @@
 // hand, that its content was changed (generated) or reviewed with no
 // change of meaning (verified), with the hash of the content as it is now.
 // Adding the hash to a record without one is migrate's (src/backfill.ts).
+
 import type { Bundle } from "./bundle";
 import { entryCheck } from "./conformance";
 import { latestRecords } from "./drift";
@@ -19,6 +20,7 @@ import { lastUpdated, reviewRequests } from "./history";
 import { stale } from "./impact";
 import { resolvePath } from "./links";
 import { DATETIME, DEPENDENCY_KEYS } from "./schema";
+import { UNSAFE_SEEN, withSeen } from "./seen";
 import { CLOCK_AHEAD_MS, isoSeconds, type Stamp, withModified } from "./stamps";
 import { validate } from "./validate";
 
@@ -194,6 +196,10 @@ export function planStamp(
     check?: boolean;
     // false: the caller checked the errors of the text it passes.
     errors?: boolean;
+    // A review (ADR-088): every dependency is recorded as reviewed in
+    // dependency_sha256. By default a verified is one and a generated, an
+    // edit, is not; review --meaning-changed records a review in generated.
+    review?: boolean;
   } = {},
 ): StampPlan | { error: string } {
   // The entry check (ADR-082), unless the caller ran it on the text it
@@ -288,8 +294,22 @@ export function planStamp(
       }
     }
     // The content recorded, in content_sha256 (ADR-086).
-    const recorded = withBaseline(withModified(text, docStamp), path);
-    if (recorded === null) return { error: `${path}: ${UNSAFE_BASELINE}` };
+    const baselined = withBaseline(withModified(text, docStamp), path);
+    if (baselined === null) return { error: `${path}: ${UNSAFE_BASELINE}` };
+    // The versions of the dependencies reviewed (ADR-088): all for a
+    // review, none for an edit but on a first record.
+    const recorded = withSeen(
+      baselined,
+      path,
+      bundle,
+      (options.review ?? options.verified)
+        ? { kind: "review" }
+        : {
+            kind: "edit",
+            before: parsed.ok ? parsed.frontmatter : null,
+          },
+    );
+    if (recorded === null) return { error: `${path}: ${UNSAFE_SEEN}` };
     changes.push({
       path,
       before,

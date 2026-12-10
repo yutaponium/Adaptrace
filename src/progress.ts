@@ -12,6 +12,7 @@ import {
   withReplaced,
 } from "./impact";
 import { DATETIME, writtenNullKeys } from "./schema";
+import { dependencyChanged } from "./seen";
 
 export type ProgressStatus = "reviewed" | "to-review" | "waiting";
 
@@ -196,13 +197,18 @@ export function progress(
       const startsChange = members.some((m) => resolved.get(m)?.origin);
       const own = updated.get(path) ?? null;
       const waitingFor = deps.filter((d) => status.get(d) !== "reviewed");
+      // A dependency that changed since a member that depends on it was
+      // reviewed against it (ADR-088): no date is compared.
       const newer =
         own === null
           ? []
-          : deps.filter((d) => {
-              const at = updated.get(d)?.at;
-              return at !== undefined && reviewedAt(own) < at;
-            });
+          : deps.filter((d) =>
+              members.some(
+                (m) =>
+                  (resolved.get(m)?.deps ?? []).includes(d) &&
+                  dependencyChanged(bundle, m, d) === true,
+              ),
+            );
       // Linking to the request without updating the document is not a
       // review.
       if (

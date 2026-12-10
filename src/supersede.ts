@@ -6,6 +6,7 @@ import { dependencyTarget, dependencyTargets } from "./graph";
 import { withBaseline } from "./hash";
 import { contentDate, openReviewRequests } from "./history";
 import { DATETIME, RELINKED_KEYS } from "./schema";
+import { withSeen } from "./seen";
 import { CLOCK_AHEAD_MS, isoSeconds, recordTime } from "./stamps";
 
 // Whether a document never recorded, with review requests, changed after
@@ -619,8 +620,15 @@ export function planSupersede(
             "generated",
           );
     // The content Adaptrace wrote, in content_sha256 (ADR-086).
-    const text =
+    // An edit (ADR-088): the new document gets no entry in
+    // dependency_sha256, so stale lists it until reviewed, and the old
+    // one's entry goes.
+    const baselined =
       requestedText === null ? null : withBaseline(requestedText, doc.path);
+    const text =
+      baselined === null
+        ? null
+        : withSeen(baselined, doc.path, bundle, { kind: "edit", before: fm });
     if (text === null) {
       unsafe.push(doc.path);
       continue;
@@ -692,12 +700,21 @@ export function planSupersede(
     // Its generated records the content as written now (ADR-064): a new
     // generated is checked below first, and one kept at the same instant
     // gets it only when the hash shows nobody changed the content before.
-    const written =
+    const hashed =
       text === null || text === before
         ? text
         : !sameInstant || cleanByHash(before, newPath)
           ? withBaseline(text, newPath)
           : text;
+    // An edit (ADR-088): its dependencies stay as last reviewed; on its
+    // first record, they are taken as written against.
+    const written =
+      hashed === null || hashed === text
+        ? hashed
+        : withSeen(hashed, newPath, bundle, {
+            kind: "edit",
+            before: newDoc.frontmatter,
+          });
     // The hashed generated must be its latest record (ADR-064): a later
     // verified would stay the latest, with the hash of the content before.
     if (written !== null && written !== text) {

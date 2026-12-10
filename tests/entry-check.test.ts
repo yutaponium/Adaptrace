@@ -44,7 +44,8 @@ test("a bundle without adaptrace.yml, or with one newer or unreadable, is refuse
   try {
     const cases: [string | null, string][] = [
       [null, "the bundle has no adaptrace.yml"],
-      ["format: 2\n", "adaptrace.yml has format 2, newer than 1"],
+      ["format: 3\n", "adaptrace.yml has format 3, newer than 2"],
+      ["format: 1\n", "adaptrace.yml has format 1, older than 2"],
       ["format: [\n", "fix it by hand"],
     ];
     for (const [config, message] of cases) {
@@ -53,12 +54,14 @@ test("a bundle without adaptrace.yml, or with one newer or unreadable, is refuse
       const err = capture();
       expect(await run(args)).toBe(2);
       expect(err()).toContain(message);
-      if (config === null) expect(err()).toContain("adaptrace migrate");
+      if (config === null || config === "format: 1\n") {
+        expect(err()).toContain("adaptrace migrate");
+      }
       mock.restore();
     }
     await expect(readFile(join(dir, "tasks/entry.md"))).rejects.toThrow();
-    // With format 1, the same command writes the document.
-    await writeFile(join(dir, "adaptrace.yml"), "format: 1\n");
+    // With format 2, the same command writes the document.
+    await writeFile(join(dir, "adaptrace.yml"), "format: 2\n");
     capture();
     expect(await run(args)).toBe(0);
     expect(await readFile(join(dir, "tasks/entry.md"), "utf8")).toContain(
@@ -380,7 +383,7 @@ test("supersede refuses a document never recorded whose content changed by hand 
 test("supersede tells the entry check's remedy for a request without content_sha256, not stamp", async () => {
   const dir = await copy("tests/fixtures/supersede");
   try {
-    await writeFile(join(dir, "adaptrace.yml"), "format: 1\n");
+    await writeFile(join(dir, "adaptrace.yml"), "format: 2\n");
     const sender = join(dir, "tasks/sender.md");
     await writeFile(
       sender,

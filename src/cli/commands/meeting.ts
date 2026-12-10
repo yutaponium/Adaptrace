@@ -27,6 +27,7 @@ import {
   title,
 } from "../../output";
 import { proposeFiles } from "../../propose";
+import { withSeen } from "../../seen";
 import { isoSeconds } from "../../stamps";
 import {
   type Command,
@@ -216,6 +217,15 @@ export async function runMeeting({
       };
     }
   }
+  // The requests as they are now, in dependency_sha256 (ADR-088).
+  draft = {
+    ...draft,
+    text:
+      withSeen(draft.text, draft.path, bundle, {
+        kind: "edit",
+        before: null,
+      }) ?? draft.text,
+  };
   // No diff against a taken path: the draft would not be written there.
   const proposed =
     exists === null

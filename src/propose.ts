@@ -10,6 +10,7 @@ import {
   RESERVED_FILENAMES,
   writtenNullKeys,
 } from "./schema";
+import { withSeen } from "./seen";
 
 export { isNullText, writtenNullKeys };
 
@@ -293,8 +294,13 @@ export function newDocument(
   // With the hash of its content in content_sha256 (ADR-086), as the file
   // will read back (line ends and all): the hash does not cover it.
   // Without it when it cannot be written: the entry check below refuses.
+  // Its dependencies as they are now, in dependency_sha256 (ADR-088): it
+  // is written against them.
   const serialized = serializeDocument(frontmatter, body);
-  const text = withBaseline(serialized, file) ?? serialized;
+  const seen =
+    withSeen(serialized, file, bundle, { kind: "edit", before: null }) ??
+    serialized;
+  const text = withBaseline(seen, file) ?? seen;
   const written = parseDocument(text);
   // The entry check (ADR-082) on the new document as it would be written:
   // a record given with --set must follow the rules too.

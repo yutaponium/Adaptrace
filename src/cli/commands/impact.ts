@@ -1,3 +1,4 @@
+import { compareWarning } from "../../conformance";
 import { buildGraph } from "../../graph";
 import { lastUpdated } from "../../history";
 import {
@@ -16,6 +17,7 @@ import {
   pickFormat,
   pickOrder,
   UsageError,
+  warn,
 } from "../shared";
 
 export async function runImpact({
@@ -38,6 +40,8 @@ export async function runImpact({
     target,
   );
   if (order === "review") report.affected = byReviewOrder(report.affected);
+  const warning = compareWarning(bundle.root);
+  if (warning !== null) warn(warning);
   console.log(
     format === "json"
       ? JSON.stringify(impactToJson(report), null, 2)
