@@ -448,7 +448,7 @@ test("content changes and other changes", async () => {
       at: `${new Date().toISOString().slice(0, 19)}Z`,
     });
     const stamp = ["stamp", path, "--bundle", dir, "--by", "human:t"];
-    // A change of state alone: no new record without --verified.
+    // A change of state alone: stamp writes no new record.
     const file = join(dir, path);
     const text = await readFile(file, "utf8");
     await writeFile(file, text.replace("state: to_do", "state: in_progress"));
