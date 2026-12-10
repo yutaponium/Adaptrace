@@ -97,47 +97,32 @@ test("v1: the frontmatter side is JSON.stringify of the values, as the spec writ
   const keys = (title: string, sources: string) =>
     `{"blocks":[],"changes":[],"depends_on":[],"derived_from":[],"satisfies":[],"sources":${sources},"supersedes":[],"title":${title}}`;
   // Array-index keys first, in numeric order ("-1" and 2^32-1 are not
-  // indexes); .inf and .nan as null; 1.0
-  // as 1; a date as a string; " and \ escaped, other characters as they are.
+  // indexes); 1.0 as 1; a date as a string; " and \ escaped, other
+  // characters as they are.
   const doc =
-    '---\ntitle: "a\\"b\\\\c é"\nsources:\n  - { title: x, "10": 1, "2": 2, "-1": 3, "4294967295": 4, b: .inf, a: .nan, c: 1.0, d: 2026-12-01 }\n---\n';
+    '---\ntitle: "a\\"b\\\\c é"\nsources:\n  - { title: x, "10": 1, "2": 2, "-1": 3, "4294967295": 4, c: 1.0, d: 2026-12-01 }\n---\n';
   expect(documentHash(doc, "a.md")?.frontmatter).toBe(
     sha(
       keys(
         '"a\\"b\\\\c é"',
-        '[{"2":2,"10":1,"-1":3,"4294967295":4,"a":null,"b":null,"c":1,"d":"2026-12-01","title":"x"}]',
+        '[{"2":2,"10":1,"-1":3,"4294967295":4,"c":1,"d":"2026-12-01","title":"x"}]',
       ),
     ),
   );
 });
 
-test("v1: the values Bun's YAML parser reads, as the spec lists them", () => {
+test("v1: the YAML 1.2 core schema's values, as the spec lists them", () => {
   // A newer Bun that reads one of these otherwise would change v1 hashes
-  // already recorded.
+  // already recorded. What the core schema leaves to the parser is a
+  // validate error (ADR-091; tests/yaml-shape.test.ts).
   const read = (yaml: string) =>
     canonical((Bun.YAML.parse(yaml) as Record<string, unknown>).a);
   expect(
     read("a: [yes, on, 017, 0o17, 0x1f, ~, Null, TRUE, True, 1.0, -0]"),
   ).toBe('["yes","on",17,15,31,null,null,true,true,1,0]');
-  expect(read("a: [.inf, -.inf, .nan, 12345678901234567890, 2026-12-01]")).toBe(
-    '[null,null,null,12345678901234567000,"2026-12-01"]',
+  expect(read("a: [12345678901234567890, 2026-12-01, 1_000, 0b1]")).toBe(
+    '[12345678901234567000,"2026-12-01","1_000","0b1"]',
   );
-  expect(read("a: { 1: x, 01: y, true: t }")).toBe('{"1":"y","true":"t"}');
-  expect(read("b: &b { q: 1 }\na: { <<: *b, r: 2 }")).toBe('{"q":1,"r":2}');
-  expect(read("a: [-0x1f, +0o17, !!int '12', !!bool yes, !!str ~]")).toBe(
-    '[-31,15,"12","yes","~"]',
-  );
-  expect(read("a: [!!str 12, !foo 12, !!int 12, !!bool 12, !!int ~]")).toBe(
-    '["12","12",12,"12","~"]',
-  );
-  expect(read("a: !foo")).toBe("null");
-  expect(read("a: !!str")).toBe('""');
-  expect(read("b: &b { q: 1 }\na: { q: 2, <<: *b }")).toBe('{"q":2}');
-  expect(
-    read("b: &b { q: 1 }\nc: &c { q: 3, s: 4 }\na: { <<: [*b, *c] }"),
-  ).toBe('{"q":1,"s":4}');
-  expect(read("a: !!set { x, y }")).toBe('{"x":null,"y":null}');
-  expect(read("a: !!binary |\n  aGVs\n  bG8=\n")).toBe('"aGVs\\nbG8=\\n"');
 });
 
 test("recordHash reads the two values, and tells an unknown method", () => {

@@ -104,6 +104,7 @@ It reads links of the form `[text](target)` and reference-style links (`[text][1
 | error | `log-date` | A date heading in `log.md` is not `YYYY-MM-DD` |
 | error | `invalid-dependency` | The value of a dependency key is not a path, a list of paths or `null` |
 | error | `dependency-target` | The target does not exist, is not a concept document, or is outside the bundle |
+| error | `non-json-content` | A content key is written with what YAML parsers read differently (a tag, an anchor, a merge key, a key that is not a string, and so on) (see "Content hash" below) |
 | error | `dependency-cycle` | The review chain (`depends_on`, `derived_from`, `satisfies`) or `supersedes` forms a cycle |
 | warning | `okf-version` | `okf_version` is not 0.2 |
 | warning | `type-spelling` | A type in the table is written in lowercase or with hyphens, or a type is one or two letters away from a type in the table |
@@ -277,16 +278,17 @@ content_sha256: { frontmatter: "v1:3a7f...", body: "v1:9c1e..." }
 - It is computed by the same rule as whether `generated` moves ("Content changes" above). Changing only `state` and the like does not change it. Moving the document does not change it either when its dependencies are bundle absolute paths. A relative dependency is resolved from where the document moved to, so a move to another level points it at another document and changes the hash
 - The frontmatter side of `v1`
   - It covers `title`, the dependency keys and `sources`, without the `sha256` of each entry of `sources`
-  - It uses the values Bun's YAML parser (`Bun.YAML.parse`) reads from the frontmatter. For `title` and `sources`, a missing key and `null` are both `null`
+  - The content keys are written as values in the shape JSON has: mappings with string keys, lists, strings, finite numbers, booleans and `null`. Scalars are read by the YAML 1.2 core schema: `yes`, `on` and a value that looks like a date are strings, `017` is decimal 17, `0o17` is 15 and `0x1F` is 31. For `title` and `sources`, a missing key and `null` are both `null`
+  - What YAML parsers read differently cannot be used in the content keys. It is a `validate` error (`non-json-content`) ([ADR-091](../../.adaptrace/decisions/adr-091-hash-json-shape.md)); fix it by hand
+    - Tags (such as `!!str`), anchors and aliases (`&`, `*`), merge keys (`<<`) and explicit keys (`?`)
+    - Keys that are not strings (such as `1:` and `true:`), and a key given twice in the same mapping
+    - Hexadecimal and octal numbers with a sign (such as `-0x1f`), and numbers that are not finite (`.inf`, `.nan`)
+    - A merge key at the top level, and a top-level key that cannot be read (such as an explicit key or a flow mapping), as they may set a content key
   - The values become JSON without whitespace, as ECMAScript's `JSON.stringify` writes it, with the keys of each object put in the order of UTF-16 code units first. It is hashed in UTF-8
-  - The `v1` values are fixed by what these two steps give with Bun 1.4.4 (`packageManager` in `package.json`). Bun's result is the rule; the list below gives the main examples, not every case. Another implementation, and a newer Bun, must give the same. `tests/hash.test.ts` checks the examples
-    - `yes` and `on` are strings, `017` is decimal 17, `0o17` is 15 and `-0x1f` is -31. `true`, `True` and `TRUE` are booleans, and `~`, `null` and `Null` are `null`. A value that looks like a date stays a string
-    - A tag on a scalar also gives what Bun gives; there is no general rule. For example, `!!str 12`, `!foo 12`, `!!int '12'` and `!!bool 12` are the string `"12"`, `!!int 12` is 12, `!!int ~` is `"~"`, `!foo` with no value is `null` and `!!str` with no value is `""`
-    - A merge key (`<<`) is expanded. Of the same key, the mapping's own key wins, then the earlier source in the `<<` list. `!!set` becomes a mapping with `null` values. `!!binary` stays the scalar text as written, line breaks included
-    - A key that is not a string becomes an ECMAScript string: `1` and `01` are both `"1"`, and `true` is `"true"`. Of keys that become the same, the last one stays
     - Keys that are array indexes (`"0"` to `"4294967294"`, with no sign and no leading `0`) come before the other keys, in numeric order, as ECMAScript orders an object's properties. `"-1"` and `"01"` are in UTF-16 order like the other keys
-    - Numbers are read as IEEE 754 doubles and written as ECMAScript writes them: `1.0` and `1` are the same, a large integer loses precision, `-0` becomes `0`, and `.inf`, `-.inf` and `.nan` become `null`
+    - Numbers are read as IEEE 754 doubles and written as ECMAScript writes them: `1.0` and `1` are the same, a large integer loses precision, and `-0` becomes `0`
     - `"`, `\` and control characters are escaped as JSON escapes them. Characters outside ASCII are not escaped
+  - The implementation uses Bun's YAML parser (`Bun.YAML.parse`). `tests/hash.test.ts` checks that it gives what the YAML 1.2 core schema gives for the values above
   - A dependency key becomes the list of bundle absolute paths (without `.md`) resolved from the document's path, without repeats, in the order of UTF-16 code units. One value and a list, a relative and an absolute path, are the same. A missing key, `null` and an empty list are all an empty list (`[]`). A value that is not a path is used as written
   - Example: `title: 仕様` and `depends_on: [b.md]` in `a.md` become `{"blocks":[],"changes":[],"depends_on":["/b"],"derived_from":[],"satisfies":[],"sources":null,"supersedes":[],"title":"仕様"}`
   - The keys `v1` covers are fixed to these eight. Adding a content key means a new method

@@ -18,7 +18,7 @@ import { bodyText, contentOf } from "./stamps";
 // The keys v1 covers, pinned: a key added to the content later goes into
 // a new method, so the v1 values recorded stay valid. Their rule is
 // contentOf's, and the body's is bodyText's; a golden test keeps both.
-const V1_KEYS = [
+export const V1_KEYS = [
   "title",
   "depends_on",
   "derived_from",

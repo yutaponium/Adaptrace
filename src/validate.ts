@@ -1,6 +1,6 @@
 import { type Bundle, type Concept, findLine } from "./bundle";
 import { buildGraph, findCycles, type Graph } from "./graph";
-import { BASELINE_KEY, baselineHash, HASH_METHOD } from "./hash";
+import { BASELINE_KEY, baselineHash, HASH_METHOD, V1_KEYS } from "./hash";
 import { forEachProseLine } from "./links";
 import { realDay } from "./list";
 import {
@@ -17,6 +17,7 @@ import {
 } from "./schema";
 import { SEEN_KEY, SEEN_VALUE } from "./seen";
 import { canonical, suggestKey, suggestType } from "./spelling";
+import { contentShapeIssues, shapeMessage } from "./yaml-shape";
 
 export type Severity = "error" | "warning";
 
@@ -45,6 +46,23 @@ function checkConcept(concept: Concept, issues: Issue[]) {
       line: findLine(concept, new RegExp(`^${key}\\s*:`)),
       message,
     });
+
+  // The content keys in the shape JSON has (ADR-091): the content hash is
+  // defined for it only, so another YAML parser gives the same hash.
+  const shape = contentShapeIssues(
+    concept.frontmatterLines.slice(1, -1).join("\n"),
+    fm,
+    V1_KEYS,
+  );
+  if (shape.length > 0) {
+    issues.push({
+      severity: "error",
+      code: "non-json-content",
+      file: concept.path,
+      line: 1,
+      message: `the content keys (${V1_KEYS.join(", ")}) must be written in the shape JSON has, without ${shape.map(shapeMessage).join("; ")}: fix it by hand`,
+    });
+  }
 
   const type = fm.type;
   if (typeof type !== "string" || type.trim() === "") {
