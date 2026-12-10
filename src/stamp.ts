@@ -9,6 +9,7 @@ import { latestRecords } from "./drift";
 import { addVerified, comments, parseDocument, safeEdit } from "./frontmatter";
 import { buildGraph, conceptAt } from "./graph";
 import {
+  type BaselineKind,
   baselineHash,
   contentHash,
   documentHash,
@@ -203,6 +204,10 @@ export function planStamp(
     // For an edit: dependencies taken as reviewed too (a draft's link
     // records the ones it adds, as the draft is written against them).
     also?: string[];
+    // How the version dependents compare with goes (ADR-088), when the
+    // record does not tell it: by default "keep" for verified, "changed"
+    // for generated.
+    baseline?: BaselineKind;
   } = {},
 ): StampPlan | { error: string } {
   // The entry check (ADR-082), unless the caller ran it on the text it
@@ -303,7 +308,7 @@ export function planStamp(
     const baselined = withBaseline(
       withModified(text, docStamp),
       path,
-      options.verified ? "keep" : "changed",
+      options.baseline ?? (options.verified ? "keep" : "changed"),
     );
     if (baselined === null) return { error: `${path}: ${UNSAFE_BASELINE}` };
     changes.push({

@@ -386,6 +386,14 @@ export function planWholeReview(
     errors: false,
     // A person reviewed the whole document (ADR-084, ADR-088).
     review: true,
+    // A generated only made anew is no change of meaning: the version
+    // dependents compare with goes only when the content changes.
+    baseline:
+      changed || frontmatterMoved(doc) === true
+        ? "changed"
+        : generated
+          ? "edit"
+          : "keep",
   });
   if ("error" in plan) return plan;
   const [change] = plan.changes;

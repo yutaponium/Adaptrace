@@ -870,3 +870,32 @@ test("a review request written by link or supersede keeps the version the depend
   expect(await meaning(dir, "tasks/t.md")).toMatch(/^v1:/);
   expect(await staleKinds(dir, "tasks/u.md")).toEqual([]);
 });
+
+test("migrate --reviewed that only makes generated anew keeps the version dependents compare with", async () => {
+  const dir = await bundle();
+  const path = join(dir, "requirements/r.md");
+  await writeFile(path, `${await readFile(path, "utf8")}\nTypo fixed.\n`);
+  expect((await review(dir, "requirements/r.md")).code).toBe(0);
+  const kept = await meaning(dir, "requirements/r.md");
+  expect(kept).toMatch(/^v1:/);
+  // generated loses its by by hand: migrate --reviewed makes it anew.
+  await writeFile(
+    path,
+    (await readFile(path, "utf8")).replace(
+      "generated: { by: human:sato, at:",
+      "generated: { at:",
+    ),
+  );
+  const r = await cli(dir, [
+    "migrate",
+    "requirements/r.md",
+    "--reviewed",
+    "--by",
+    "human:sato",
+    "--write",
+  ]);
+  expect(r.err).toBe("");
+  expect(r.code).toBe(0);
+  expect(await meaning(dir, "requirements/r.md")).toBe(kept);
+  expect(await staleKinds(dir, "tasks/t.md")).toEqual([]);
+});
