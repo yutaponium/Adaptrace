@@ -34,6 +34,8 @@ test("the simple forms pass (ADR-091)", () => {
     "sources:\n  - title: a\n    resource: b # c !d\n  - title: e\n    resource: f",
     "sources:\n- title: a\n  sha256: x",
     "sources: [{ title: a, resource: r.pdf }, rfp]",
+    'sources: [{"title":"a","authors":["x"]}]',
+    "state: &k x\n&n meta: 1\n!!str other: 2\ntitle: a",
     "sources:\n  - { title: a, authors: [x, y] }\n  - title: b\n    authors: [z]",
     "sources:\n  - rfp\n  - { title: b }",
     // As Adaptrace writes a list in an item of sources.
@@ -84,6 +86,10 @@ test("other forms in the content keys are reported (ADR-091)", () => {
     ["'title': y\ntitle: x", ["form"]],
     ["title : y\ntitle: x", ["form"]],
     ["? title\n: y\ntitle: x", ["form"]],
+    ["!!str title: y\ntitle: x", ["form"]],
+    ["&a title: y\ntitle: x", ["form"]],
+    ["!!str &a 'title': y\ntitle: x", ["form"]],
+    ["state: &k title\n*k : y\ntitle: x", ["form"]],
     ["sources:\n  - title: a\n    nested:\n      k: v", ["form"]],
     ["sources:\n  - <<: *s\n    title: a", ["form"]],
     ["sources:\n  - ? title\n    : a", ["form"]],
@@ -156,4 +162,20 @@ test("what Adaptrace writes for content keys is in the simple forms (ADR-091)", 
     const read = Bun.YAML.parse(yaml) as Record<string, unknown>;
     expect(contentShapeIssues(yaml, read, V1_KEYS)).toEqual([]);
   }
+});
+
+test("Adaptrace writes characters YAML does not allow as they are with escapes (ADR-091)", async () => {
+  const { serializeDocument } = await import("../src/frontmatter");
+  const fm = {
+    type: "Task",
+    title: "a\u0080b\uFFFF",
+    sources: [{ title: "x\u009f" }],
+  };
+  const text = serializeDocument(fm, "");
+  expect(text).toContain('title: "a\\u0080b\\uffff"');
+  const lines = text.split("\n");
+  const yaml = yamlText(lines.slice(1, lines.indexOf("---", 1)));
+  const read = Bun.YAML.parse(yaml) as Record<string, unknown>;
+  expect(read.title).toBe(fm.title);
+  expect(contentShapeIssues(yaml, read, V1_KEYS)).toEqual([]);
 });

@@ -270,7 +270,11 @@ class Line {
       const k = this.scalar(flow);
       this.spaces();
       const after = this.text[this.i + 1];
-      if (this.ch === ":" && (after === undefined || blank(after))) {
+      // In a flow, ':' may follow a quoted key directly ({"a":"b"}).
+      if (
+        this.ch === ":" &&
+        (after === undefined || blank(after) || (flow && !k.plain))
+      ) {
         this.i++;
         // A merge key is no simple form; another key that is not a string
         // is reported as such.
@@ -480,9 +484,24 @@ function same(a: unknown, b: unknown): boolean {
 // `key:` at column 0.
 function otherSpelling(text: string, keys: readonly string[]): boolean {
   const line = new Line(text, new Set());
+  // Tags and anchors before a key: the key after them counts. An alias as
+  // a key may stand for any of them.
+  while (line.peek() === "!" || line.peek() === "&") {
+    while (line.peek() !== undefined && !blank(line.peek())) line.i++;
+    line.spaces();
+  }
+  if (line.peek() === "*") return true;
+  const rest = text.slice(line.i);
+  if (rest !== text) {
+    const m = /^([^\s#"'][^:]*?):(?=[ \t]|$)/.exec(rest);
+    if (m !== null && keys.includes(m[1] as string)) return true;
+  }
   try {
-    if (text.startsWith("?") && blank(text[1])) {
-      line.i = 1;
+    if (
+      line.peek() === "?" &&
+      (line.i + 1 >= text.length || blank(text[line.i + 1]))
+    ) {
+      line.i++;
       line.spaces();
       const k = line.scalar(false).value;
       return typeof k === "string" && keys.includes(k);

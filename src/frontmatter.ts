@@ -11,6 +11,45 @@ export type ParsedDocument =
 
 export const DELIMITER = /^---[ \t]*$/;
 
+// Characters Bun writes as they are, which YAML does not allow written so
+// (C1 controls but NEL, U+FFFE, U+FFFF): an escape keeps them (ADR-091).
+const UNWRITABLE = /[\x80-\x84\x86-\x9F\uFFFE\uFFFF]/;
+
+// A string as a double-quoted scalar, with those characters escaped.
+function quoted(value: string): string {
+  return JSON.stringify(value).replace(
+    new RegExp(UNWRITABLE.source, "g"),
+    (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`,
+  );
+}
+
+// The YAML lines of one top-level key, as Bun writes them, but with the
+// strings that have such characters in double quotes with escapes.
+function yamlLines(key: string, value: unknown): string[] {
+  const nonce = Math.random().toString(36).slice(2);
+  const tokens = new Map<string, string>();
+  const mark = (v: unknown): unknown => {
+    if (typeof v === "string" && UNWRITABLE.test(v)) {
+      const token = `adaptrace${nonce}q${tokens.size}`;
+      tokens.set(token, quoted(v));
+      return token;
+    }
+    if (Array.isArray(v)) return v.map(mark);
+    if (v !== null && typeof v === "object") {
+      return Object.fromEntries(
+        Object.entries(v).map(([k, x]) => [k, mark(x)]),
+      );
+    }
+    return v;
+  };
+  let yaml = Bun.YAML.stringify({ [key]: mark(value) }, null, 2).replace(
+    /\n+$/,
+    "",
+  );
+  for (const [token, text] of tokens) yaml = yaml.split(token).join(text);
+  return yaml.split("\n");
+}
+
 // Splits a markdown file into YAML frontmatter and body. `frontmatter` is
 // null when the file has no frontmatter block. `bodyLine` is the 1-based line
 // number where the body starts, for error locations.
@@ -66,12 +105,7 @@ export function serializeDocument(
   for (const [key, value] of Object.entries(frontmatter)) {
     if (value === undefined) continue;
     const flow = FLOW_KEYS.includes(key) ? renderFlow(key, value) : null;
-    lines.push(
-      ...(flow ??
-        Bun.YAML.stringify({ [key]: value }, null, 2)
-          .replace(/\n+$/, "")
-          .split("\n")),
-    );
+    lines.push(...(flow ?? yamlLines(key, value)));
   }
   const yaml = lines.length > 0 ? `${lines.join("\n")}\n` : "{}\n";
   const text = body.startsWith("\n") ? body : `\n${body}`;
@@ -134,10 +168,7 @@ export function editFrontmatter(
     const key = /^([^\s#'"-][^:]*):/.exec(line)?.[1]?.trim() ?? null;
     blocks.push({ key, lines: [line] });
   }
-  const render = (key: string, value: unknown) =>
-    Bun.YAML.stringify({ [key]: value }, null, 2)
-      .replace(/\n+$/, "")
-      .split("\n");
+  const render = (key: string, value: unknown) => yamlLines(key, value);
   const remaining = new Map(Object.entries(set));
   const out: string[] = [];
   let insertAt: number | null = null;

@@ -9,7 +9,12 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { applySync, planSync } from "../src/backlog";
+import {
+  applySync,
+  leaveOutDependents,
+  planSync,
+  type SyncPlan,
+} from "../src/backlog";
 import { finishedStates, loadBacklog, slug } from "../src/backlog-files";
 import { serialize } from "../src/backlog-yaml";
 import { board } from "../src/board";
@@ -778,4 +783,40 @@ test("an import that would write content_sha256 for content keys outside the sim
   expect(p.errors.map((e) => e.path)).toEqual(["tasks/back-7.md"]);
   expect(p.errors[0]?.message).toContain("not be in the simple forms");
   expect(await readFile(docs, "utf8")).toBe(text);
+});
+
+test("a new task left out takes out the imports that would depend on it (ADR-091)", () => {
+  const write = (path: string, deps: string[]) => ({
+    side: "adaptrace" as const,
+    path,
+    frontmatter: { type: "Task", title: path, depends_on: deps },
+    body: "\n",
+  });
+  const action = (path: string) => ({
+    kind: "import-new" as const,
+    adaptrace: path,
+    id: path,
+    backlogPath: `backlog/${path}`,
+  });
+  const plan = {
+    actions: [action("tasks/b.md"), action("tasks/c.md"), action("tasks/d.md")],
+    errors: [{ path: "tasks/a.md", message: "not imported" }],
+    writes: [
+      write("tasks/b.md", ["/tasks/a.md"]),
+      write("tasks/c.md", ["/tasks/b.md"]),
+      write("tasks/d.md", ["/tasks/x.md"]),
+    ],
+  } as unknown as SyncPlan;
+  const left = new Set(["tasks/a.md"]);
+  leaveOutDependents(plan, left, (p) => p === "tasks/x.md");
+  expect(plan.writes.map((w) => w.path)).toEqual(["tasks/d.md"]);
+  expect(
+    plan.actions.map((a) => (a as { adaptrace: string }).adaptrace),
+  ).toEqual(["tasks/d.md"]);
+  expect(plan.errors.map((e) => e.path)).toEqual([
+    "tasks/a.md",
+    "tasks/b.md",
+    "tasks/c.md",
+  ]);
+  expect(plan.errors[1]?.message).toContain("depend on /tasks/a.md");
 });

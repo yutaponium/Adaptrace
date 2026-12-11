@@ -860,8 +860,49 @@ export function planSync(
     if (path === undefined) continue;
     importFrom(task, backlogView(task), path, {}, true, []);
   }
+  leaveOutDependents(plan, leftOutPaths, (p) => bundle.concepts.has(p));
   withSeenWrites(bundle, plan.writes);
   return plan;
+}
+
+// A new task left out takes out the imports that would depend on it
+// (ADR-091): they would name a document this run does not write. Today no
+// new import is left out (Adaptrace writes any title in the simple forms),
+// so this keeps the plan whole if one ever is.
+export function leaveOutDependents(
+  plan: SyncPlan,
+  leftOutPaths: Set<string>,
+  exists: (path: string) => boolean,
+): void {
+  const missing = new Set([...leftOutPaths].filter((p) => !exists(p)));
+  for (let more = missing.size > 0; more; ) {
+    more = false;
+    for (const w of plan.writes) {
+      if (w.side !== "adaptrace" || leftOutPaths.has(w.path)) continue;
+      const on = strings(w.frontmatter.depends_on).find((t) =>
+        missing.has(t.replace(/^\//, "")),
+      );
+      if (on === undefined) continue;
+      leftOutPaths.add(w.path);
+      if (!exists(w.path)) missing.add(w.path);
+      plan.errors.push({
+        path: w.path,
+        message: `not imported: it would depend on ${on}, which is not imported in this run; fix that task, then run sync again`,
+      });
+      more = true;
+    }
+  }
+  if (missing.size === 0) return;
+  plan.writes = plan.writes.filter(
+    (w) => w.side !== "adaptrace" || !leftOutPaths.has(w.path),
+  );
+  plan.actions = plan.actions.filter(
+    (a) =>
+      !(
+        (a.kind === "import" || a.kind === "import-new") &&
+        leftOutPaths.has(a.adaptrace)
+      ),
+  );
 }
 
 // dependency_sha256 in each Adaptrace document sync writes (ADR-088), from
