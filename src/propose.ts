@@ -14,6 +14,7 @@ import {
 export { isNullText, writtenNullKeys };
 
 import { entryCheck, recordsCheck } from "./conformance";
+import { contentShapeProblem } from "./hash";
 import { withRecord } from "./record-kind";
 import { canonical } from "./spelling";
 import { newStamps, STAMP_KEYS } from "./stamps";
@@ -296,6 +297,17 @@ export function newDocument(
   // Its dependencies as they are now, in dependency_sha256 (ADR-088): it
   // is written against them.
   const serialized = serializeDocument(frontmatter, body);
+  // Content keys outside the simple forms get no hash, and no record could
+  // follow (ADR-091): told as what to change in the values given.
+  const lines = serialized.split("\n");
+  const read = parseDocument(serialized);
+  const shape = contentShapeProblem(
+    lines.slice(1, lines.indexOf("---", 1)),
+    read.ok ? read.frontmatter : null,
+  );
+  if (shape !== null) {
+    return { error: `${file}: ${shape}: change the values given for it` };
+  }
   const recorded = withRecord(serialized, file, bundle, "created", null);
   const text = "error" in recorded ? serialized : recorded.text;
   const written = parseDocument(text);

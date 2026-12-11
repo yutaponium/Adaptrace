@@ -1,6 +1,11 @@
 import { type Bundle, type Concept, findLine } from "./bundle";
 import { buildGraph, findCycles, type Graph } from "./graph";
-import { BASELINE_KEY, baselineHash, HASH_METHOD, V1_KEYS } from "./hash";
+import {
+  BASELINE_KEY,
+  baselineHash,
+  contentShapeProblem,
+  HASH_METHOD,
+} from "./hash";
 import { forEachProseLine } from "./links";
 import { realDay } from "./list";
 import {
@@ -17,7 +22,6 @@ import {
 } from "./schema";
 import { SEEN_KEY, SEEN_VALUE } from "./seen";
 import { canonical, suggestKey, suggestType } from "./spelling";
-import { contentShapeIssues, shapeMessage, yamlText } from "./yaml-shape";
 
 export type Severity = "error" | "warning";
 
@@ -49,18 +53,14 @@ function checkConcept(concept: Concept, issues: Issue[]) {
 
   // The content keys in the simple forms (ADR-091): the content hash is
   // defined for it only, so another YAML parser gives the same hash.
-  const shape = contentShapeIssues(
-    yamlText(concept.frontmatterLines.slice(1, -1)),
-    fm,
-    V1_KEYS,
-  );
-  if (shape.length > 0) {
+  const shape = contentShapeProblem(concept.frontmatterLines.slice(1, -1), fm);
+  if (shape !== null) {
     issues.push({
       severity: "error",
       code: "non-json-content",
       file: concept.path,
       line: 1,
-      message: `the content keys (${V1_KEYS.join(", ")}) must be written in the simple forms, without ${shape.map(shapeMessage).join("; ")}: fix it by hand`,
+      message: `${shape}: fix it by hand`,
     });
   }
 

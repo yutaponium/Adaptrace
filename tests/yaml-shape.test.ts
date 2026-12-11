@@ -208,3 +208,16 @@ test("escaped values stay whole and in the simple forms, however many (ADR-091)"
   expect(read.depends_on).toEqual(fm.depends_on);
   expect(contentShapeIssues(yaml, read, V1_KEYS)).toEqual([]);
 });
+
+test("a new document with content keys outside the simple forms is refused with what to change (ADR-091)", async () => {
+  const { newDocument } = await import("../src/propose");
+  const bundle = await loadBundle("tests/fixtures/edge");
+  const r = newDocument(bundle, {
+    path: "t/new.md",
+    type: "Task",
+    title: "New",
+    frontmatter: { sources: [{ title: "RFP", meta: { page: 3 } }] },
+  } as never);
+  expect("error" in r && r.error).toContain("simple forms");
+  expect("error" in r && r.error).toContain("change the values given");
+});

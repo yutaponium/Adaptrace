@@ -14,7 +14,7 @@ import {
   parseDocument,
 } from "./frontmatter";
 import { bodyText, contentOf } from "./stamps";
-import { contentShapeIssues, yamlText } from "./yaml-shape";
+import { contentShapeIssues, shapeMessage, yamlText } from "./yaml-shape";
 
 // The keys v1 covers, pinned: a key added to the content later goes into
 // a new method, so the v1 values recorded stay valid. Their rule is
@@ -77,6 +77,17 @@ export function hashable(text: string): boolean {
       V1_KEYS,
     ).length === 0
   );
+}
+
+// What is wrong with the content keys, as validate tells it (ADR-091);
+// null when they are in the simple forms.
+export function contentShapeProblem(
+  lines: readonly string[],
+  frontmatter: Record<string, unknown> | null,
+): string | null {
+  const shape = contentShapeIssues(yamlText(lines), frontmatter, V1_KEYS);
+  if (shape.length === 0) return null;
+  return `the content keys (${V1_KEYS.join(", ")}) must be written in the simple forms, without ${shape.map(shapeMessage).join("; ")}`;
 }
 
 // The hash of a document's text; null when it cannot be read.
