@@ -129,9 +129,14 @@ function renderEntries(key: string, value: unknown): string[] | null {
   }
   const lines = [`${key}:`];
   for (const [k, v] of Object.entries(value)) {
-    const line = renderFlow(k, v, true)?.[0];
-    if (line === undefined) return null;
-    lines.push(`  ${line}`);
+    // The name as YAML writes it (quoted when it must be), then the record.
+    const inner = renderFlow("x", v, true)?.[0]?.slice(3);
+    if (inner === undefined) return null;
+    const name = Bun.YAML.stringify({ [k]: null }, null, 2)
+      .replace(/\n+$/, "")
+      .replace(/\s*null$/, "");
+    if (name.includes("\n")) return null;
+    lines.push(`  ${name} ${inner}`);
   }
   if (lines.length === 1) return null;
   try {

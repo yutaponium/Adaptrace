@@ -1670,3 +1670,31 @@ test("a merge of a content change and a review of the old content conflicts on t
     ]);
   }
 });
+
+test("each entry is one line, whatever its path (ADR-092)", async () => {
+  const { serializeDocument } = await import("../src/frontmatter");
+  const entry = {
+    by: "human:sato",
+    at: "2026-12-10T10:00:00+09:00",
+    of: "d8b9602e/906c2271",
+  };
+  const value = {
+    "/tasks/a #1.md": entry,
+    "/tasks/b: c.md": { ...entry, verified: true },
+    "/tasks/plain.md": entry,
+  };
+  const text = serializeDocument(
+    { type: "Task", title: "T", [SEEN_KEY]: value },
+    "",
+  );
+  const lines = text.split("\n");
+  const at = lines.indexOf(`${SEEN_KEY}:`);
+  expect(
+    lines
+      .slice(at + 1, at + 4)
+      .every((l) => /^ {2}\S.*: \{ by: .* \}$/.test(l)),
+  ).toBe(true);
+  expect(lines[at + 4]).toBe("---");
+  const parsed = parseDocument(text);
+  expect(parsed.ok && parsed.frontmatter?.[SEEN_KEY]).toEqual(value);
+});

@@ -336,7 +336,8 @@ export function writeSeen(
     comments(out) < comments(text) ||
     frontmatterLines(out).filter((l) =>
       new RegExp(`^["']?${SEEN_KEY}["']?\\s*:`).test(l),
-    ).length > 1
+    ).length > 1 ||
+    (!empty && !oneLineEach(out, Object.keys(next).length))
   ) {
     return null;
   }
@@ -377,6 +378,20 @@ export function seenFromDates(
     next[seenKey(t)] = entryOf(version, ownContent);
   }
   return next;
+}
+
+// Whether each of the `n` entries is on one line of its own (ADR-092): two
+// branches changing an entry change the same line, so a merge shows it.
+function oneLineEach(text: string, n: number): boolean {
+  const lines = frontmatterLines(text);
+  const at = lines.indexOf(`${SEEN_KEY}:`);
+  if (at === -1) return false;
+  const block: string[] = [];
+  for (const l of lines.slice(at + 1)) {
+    if (!/^\s/.test(l)) break;
+    block.push(l);
+  }
+  return block.length === n && block.every((l) => /^ {2}\S.*\{.*\}$/.test(l));
 }
 
 export const UNSAFE_SEEN = `${SEEN_KEY} cannot be written safely (a comment on it or a quoted key, for example); edit it by hand`;
