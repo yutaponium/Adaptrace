@@ -18,6 +18,7 @@ import { reviewRequests } from "./history";
 import { resolvePath } from "./links";
 import { proposeFiles } from "./propose";
 import { withRecord } from "./record-kind";
+import { usageError } from "./refusal";
 import { DEPENDENCY_KEY_NAMES, DEPENDENCY_KEYS } from "./schema";
 import { hasRecord, propagatingTargets, UNSAFE_SEEN } from "./seen";
 import { hiddenError, planStamp, recordStamp } from "./stamp";
@@ -81,7 +82,7 @@ export function ackedDocuments(
   const out: string[] = [];
   for (const a of ack) {
     const p = namedDocument(bundle, a);
-    if (p === null) return { error: `${option} '${a}' is not a document` };
+    if (p === null) return usageError(`${option} '${a}' is not a document`);
     out.push(p);
   }
   return out;
@@ -139,6 +140,58 @@ export function planLink(
     given?: boolean;
   } = {},
 ): LinkChange | { error: string } {
+  // What the command line alone decides comes first, whatever the
+  // bundle's state: a usage error (ADR-095).
+  if (add.length === 0 && remove.length === 0) {
+    return usageError("nothing to change: give --add or --remove");
+  }
+  if (options.reviewed && add.length === 0) {
+    return usageError("--reviewed is for a new dependency (--add)");
+  }
+  // A new dependency is reviewed before its meaning is told (ADR-093).
+  const changes = options.meaningChanged === true;
+  if (changes && add.length > 0 && !options.reviewed) {
+    return usageError(
+      "--meaning-changed with --add needs --reviewed: the review against the new dependency tells the meaning changed",
+    );
+  }
+  for (const { key } of add) {
+    if (!(LINK_KEYS as readonly string[]).includes(key)) {
+      return usageError(
+        `link adds ${LINK_KEYS.join(", ")}, not '${key}'${key === "supersedes" ? ": use supersede" : ""}`,
+      );
+    }
+  }
+  for (const { key } of remove) {
+    if (![...LINK_KEYS, "supersedes"].includes(key)) {
+      return usageError(
+        `link removes ${LINK_KEYS.join(", ")} and supersedes, not '${key}'`,
+      );
+    }
+  }
+  // A review, with or without a change of meaning, checks the
+  // dependencies (ADR-072); a change only, none. --reviewed needs --add.
+  if (!options.reviewed && (options.ack ?? []).length > 0) {
+    return usageError(
+      `--ack is for a record of a review (--reviewed); ${options.meaningChanged ? "--meaning-changed alone records a change of meaning, no review" : add.length === 0 ? "removing alone is no review" : "adding without --reviewed writes review requests"}`,
+    );
+  }
+  // The documents named: one that names none, the document itself, or
+  // one removed and added back under the same key is a usage error too.
+  const acked = ackedDocuments(bundle, options.ack ?? []);
+  if ("error" in acked) return acked;
+  for (const { key, value } of add) {
+    const to = namedDocument(bundle, value);
+    if (to === null) return usageError(`'${value}' is not a document`);
+    if (to === path) return usageError(`${path} cannot depend on itself`);
+    if (
+      remove.some((r) => r.key === key && namedDocument(bundle, r.value) === to)
+    ) {
+      return usageError(
+        `${path}: a dependency is both removed and added under the same key, which changes nothing`,
+      );
+    }
+  }
   const doc = bundle.concepts.get(path);
   if (doc === undefined) return { error: `${path} is not in the bundle` };
   // The entry check (ADR-082): every record and request has a hash, so a
@@ -161,34 +214,6 @@ export function planLink(
   // The dependencies whose changes it is compared with now (ADR-088): one
   // added again under another key is not new to it.
   const tracked = new Set(propagatingTargets(bundle, fm, path));
-  if (add.length === 0 && remove.length === 0) {
-    return { error: "nothing to change: give --add or --remove" };
-  }
-  if (options.reviewed && add.length === 0) {
-    return { error: "--reviewed is for a new dependency (--add)" };
-  }
-  // A new dependency is reviewed before its meaning is told (ADR-093).
-  const changes = options.meaningChanged === true;
-  if (changes && add.length > 0 && !options.reviewed) {
-    return {
-      error:
-        "--meaning-changed with --add needs --reviewed: the review against the new dependency tells the meaning changed",
-    };
-  }
-  for (const { key } of add) {
-    if (!(LINK_KEYS as readonly string[]).includes(key)) {
-      return {
-        error: `link adds ${LINK_KEYS.join(", ")}, not '${key}'${key === "supersedes" ? ": use supersede" : ""}`,
-      };
-    }
-  }
-  for (const { key } of remove) {
-    if (![...LINK_KEYS, "supersedes"].includes(key)) {
-      return {
-        error: `link removes ${LINK_KEYS.join(", ")} and supersedes, not '${key}'`,
-      };
-    }
-  }
   const lists = new Map<string, string[]>();
   const listOf = (key: string): string[] | { error: string } => {
     const had = lists.get(key);
@@ -236,8 +261,8 @@ export function planLink(
     const list = listOf(key);
     if ("error" in list) return list;
     const to = namedDocument(bundle, value);
-    if (to === null) return { error: `'${value}' is not a document` };
-    if (to === path) return { error: `${path} cannot depend on itself` };
+    if (to === null) return usageError(`'${value}' is not a document`);
+    if (to === path) return usageError(`${path} cannot depend on itself`);
     if (bundle.concepts.get(to)?.frontmatter.status === "deprecated") {
       return { error: `${to} is deprecated` };
     }
@@ -257,9 +282,9 @@ export function planLink(
       ),
     )
   ) {
-    return {
-      error: `${path}: a dependency is both removed and added under the same key, which changes nothing`,
-    };
+    return usageError(
+      `${path}: a dependency is both removed and added under the same key, which changes nothing`,
+    );
   }
   // A target still named under a key stale follows is still one that can
   // make the document out of date.
@@ -339,11 +364,6 @@ export function planLink(
   // A review, with or without a change of meaning, checks the
   // dependencies (ADR-072); a change only, none.
   const reviews = options.reviewed === true && added.length > 0;
-  if (!reviews && (options.ack ?? []).length > 0) {
-    return {
-      error: `--ack is for a record of a review (--reviewed); this change writes ${record === "generated" ? (draft ? "generated (a draft)" : "generated (a change of meaning, no review)") : record === "modified" ? "only modified (removing alone is no review)" : "review requests"}`,
-    };
-  }
   if (!draft) {
     // A change made before without a record would be taken as recorded.
     if (staleGenerated(bundle, doc) !== undefined) {

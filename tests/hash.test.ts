@@ -364,7 +364,7 @@ test("supersede refuses to relink a document whose content changed before withou
       dir,
       "--write",
     ]),
-  ).toBe(2);
+  ).toBe(1);
   // A request without a hash would hide the change (no git check in v3.0.0).
   expect(await readFile(sender, "utf8")).toBe(before);
 });
@@ -497,7 +497,7 @@ test("stamp refuses an --at before the latest record or modified, and an empty -
       "--bundle",
       dir,
     ]),
-  ).toBe(2);
+  ).toBe(1);
   expect(io.err()).toContain("give a later --at");
   expect(
     await run(["stamp", "tasks/sender.md", "--by", " ", "--bundle", dir]),
@@ -609,7 +609,7 @@ test("supersede refuses an --at before a later record of the new document", asyn
       dir,
       "--write",
     ]),
-  ).toBe(2);
+  ).toBe(1);
   expect(io.err()).toContain("later than the time to write");
 });
 
@@ -764,7 +764,7 @@ test("stamp counts only real comments, and names a date in the future", async ()
       "--bundle",
       dir,
     ]),
-  ).toBe(2);
+  ).toBe(1);
   expect(io.err()).toContain("in the future; fix that date by hand first");
 });
 
@@ -780,7 +780,7 @@ test("stamp refuses a generated for an unchanged content, and a quoted key", asy
       "--bundle",
       dir,
     ]),
-  ).toBe(2);
+  ).toBe(1);
   expect(io.err()).toContain("use adaptrace review");
   const path = join(dir, "tasks/account.md");
   const text = await readFile(path, "utf8");
@@ -798,7 +798,7 @@ test("stamp refuses a generated for an unchanged content, and a quoted key", asy
       "--bundle",
       dir,
     ]),
-  ).toBe(2);
+  ).toBe(1);
   expect(io.err()).toContain("cannot be written safely");
   expect(
     recordHash({ sha256: { frontmatter: "v1:abc", body: "v2:x" } }).kind,

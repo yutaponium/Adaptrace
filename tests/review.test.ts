@@ -135,7 +135,7 @@ test("review records a document with no request", async () => {
   expect(json.recorded).toEqual([]);
   // --because names a request, and there is none.
   const none = await review(dir, "--because", "/decisions/sns.md");
-  expect(none.code).toBe(2);
+  expect(none.code).toBe(1);
   expect(none.err).toContain("has no review request");
 });
 
@@ -154,7 +154,7 @@ test("a wording fix by hand: verified with the new hash, the requests settled in
 test("--meaning-changed: generated, and refused when nothing changed", async () => {
   const dir = await bundle(true);
   const nothing = await review(dir, "--meaning-changed");
-  expect(nothing.code).toBe(2);
+  expect(nothing.code).toBe(1);
   expect(nothing.err).toContain("leave out --meaning-changed");
   await editBody(dir);
   const r = await review(dir, "--meaning-changed", "--format", "json");
@@ -210,12 +210,12 @@ test("--files records the SHA-256 of the files the document names", async () => 
     "human:sato",
     "--files",
   ]);
-  expect(other.code).toBe(2);
+  expect(other.code).toBe(1);
   expect(other.err).toContain("names no local file");
   // A file it names that cannot be read.
   await rm(join(dir, "spec.txt"));
   const gone = await review(dir, "--files");
-  expect(gone.code).toBe(2);
+  expect(gone.code).toBe(1);
   expect(gone.err).toContain("../spec.txt cannot be read");
 });
 
@@ -241,7 +241,7 @@ test("a title changed without a record is recorded with stamp first, not by revi
   // A person edits only the body by hand: with --meaning-changed too.
   for (const more of [[], ["--meaning-changed"]]) {
     const r = await review(dir, ...more);
-    expect(r.code).toBe(2);
+    expect(r.code).toBe(1);
     expect(r.err).toContain("record that change with adaptrace stamp first");
   }
   expect(
@@ -267,7 +267,7 @@ test("supersede refuses to relink a dependency whose body was edited by hand, un
   // A review request written over the edit would hide it from validate
   // (v3.0.0 has no git check to fall back on).
   const refused = await supersede();
-  expect(refused.code).toBe(2);
+  expect(refused.code).toBe(1);
   expect(refused.err).toContain(`${sender}: the content (body) changed`);
   expect(refused.err).toContain("then run supersede again");
   expect(await readFile(join(dir, sender), "utf8")).toBe(before);
@@ -322,7 +322,7 @@ test("a document never recorded needs --meaning-changed", async () => {
       .replace(/^content_sha256: .*\n/m, ""),
   );
   const r = await review(dir);
-  expect(r.code).toBe(2);
+  expect(r.code).toBe(1);
   expect(r.err).toContain("has no record of its content");
   const m = await review(dir, "--meaning-changed", "--format", "json");
   expect(m.code).toBe(0);
@@ -345,7 +345,7 @@ test("a title changed after the latest record is caught past an older request", 
   await retitle("Set up the SNS topic", "Set up the mail server");
   await editBody(dir);
   const r = await review(dir);
-  expect(r.code).toBe(2);
+  expect(r.code).toBe(1);
   expect(r.err).toContain("its title, dependency keys or sources changed");
 });
 
@@ -359,7 +359,7 @@ test("a dependency link added, taken back by hand, is not a wording fix", async 
   await editBody(dir);
   for (const more of [[], ["--meaning-changed"]]) {
     const r = await review(dir, ...more);
-    expect(r.code).toBe(2);
+    expect(r.code).toBe(1);
     expect(r.err).toContain("its title, dependency keys or sources changed");
   }
 });
@@ -376,7 +376,7 @@ test("sources changed by hand are recorded with stamp first, with --meaning-chan
   );
   for (const more of [[], ["--meaning-changed"]]) {
     const r = await review(dir, ...more);
-    expect(r.code).toBe(2);
+    expect(r.code).toBe(1);
     expect(r.err).toContain("record that change with adaptrace stamp first");
   }
 });
@@ -423,7 +423,7 @@ test("content taken back by hand to an older request is not a review of nothing"
   expect(back).not.toBe(text);
   await writeFile(p, back);
   const r = await review(dir);
-  expect(r.code).toBe(2);
+  expect(r.code).toBe(1);
   expect(r.err).toContain("its title, dependency keys or sources changed");
 });
 
@@ -464,7 +464,7 @@ test("stamp still refuses a dependency on a URL", async () => {
     ),
   );
   const r = await cli(dir, ["stamp", TASK, "--by", "human:sato", "--write"]);
-  expect(r.code).toBe(2);
+  expect(r.code).toBe(1);
   expect(r.err).toContain("validate reports errors");
 });
 
@@ -485,7 +485,7 @@ test("supersede refuses an --at before a record of a document it rewrites", asyn
     "2026-11-30T11:00:00+09:00",
     "--write",
   ]);
-  expect(r.code).toBe(2);
+  expect(r.code).toBe(1);
   expect(r.err).toContain("give a later --at");
 });
 test("two supersedes at the same --at rewrite one document, and review takes it", async () => {
@@ -530,7 +530,7 @@ test("a second supersede over a body edited by hand refuses, with a comment by t
   );
   const before = await readFile(p, "utf8");
   const r = await run("supersede", "decisions/sms.md", "decisions/sns.md");
-  expect(r.code).toBe(2);
+  expect(r.code).toBe(1);
   // The body edited by hand is refused first: the request would hide it.
   expect(r.err).toContain(`${sender}: the content (body) changed`);
   expect(await readFile(p, "utf8")).toBe(before);
@@ -591,7 +591,7 @@ test("supersede refuses an --at before a link request of a document it rewrites"
     "--at",
     "2026-11-30T11:00:00+09:00",
   );
-  expect(r.code).toBe(2);
+  expect(r.code).toBe(1);
   expect(r.err).toContain(
     "tasks/sender.md has a record or request at 2026-11-30T03:00:00Z, later than",
   );
@@ -620,7 +620,7 @@ test("supersede dates the new document after its own review request", async () =
     "--at",
     "2026-11-23T00:00:00Z",
   );
-  expect(r.code).toBe(2);
+  expect(r.code).toBe(1);
   expect(r.err).toContain(
     "decisions/sns.md has a record or request at 2026-11-25T00:00:00Z, later than",
   );
@@ -656,7 +656,7 @@ test("supersede dates the new document after a request of its own a little ahead
     ),
   );
   const refused = await supersede();
-  expect(refused.code).toBe(2);
+  expect(refused.code).toBe(1);
   expect(refused.err).toContain(
     "decisions/sns.md: it has a review request that cannot be read",
   );
@@ -692,7 +692,7 @@ test("a second supersede over a body edited by hand refuses and keeps content_sh
   await editBody(dir, sender);
   const before = await readFile(join(dir, sender), "utf8");
   const r = await run("supersede", "decisions/sms.md", "decisions/sns.md");
-  expect(r.code).toBe(2);
+  expect(r.code).toBe(1);
   expect(r.err).toContain(`${sender}: the content (body) changed`);
   expect(await readFile(join(dir, sender), "utf8")).toBe(before);
   // content_sha256 stays as it was, so validate still shows the edit.
@@ -741,7 +741,7 @@ test("--keep-requests records a wording fix with verified and settles no request
   expect(because.err).toContain("leave out --because");
   const plain = await bundle(false);
   const none = await review(plain, "--keep-requests");
-  expect(none.code).toBe(2);
+  expect(none.code).toBe(1);
   expect(none.err).toContain("has no review request");
 });
 

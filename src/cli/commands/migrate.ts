@@ -24,6 +24,7 @@ import {
   type Command,
   type Context,
   DEFAULT_BUNDLE,
+  failure,
   openBundle,
   pickFormat,
   readerFor,
@@ -189,7 +190,7 @@ export async function runMigrate({
         ? {
             ack: (() => {
               const acked = ackedDocuments(bundle, values.ack);
-              if ("error" in acked) throw new UsageError(acked.error);
+              if ("error" in acked) throw failure(acked);
               return acked;
             })(),
           }
@@ -198,7 +199,7 @@ export async function runMigrate({
       noGit: values["no-git"] ?? false,
     },
   );
-  if ("error" in plan) throw new UsageError(plan.error);
+  if ("error" in plan) throw failure(plan);
   const set = proposeFiles(bundle, plan.changes);
   const errors = set.newIssues.some((i) => i.severity === "error");
   const files = [

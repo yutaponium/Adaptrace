@@ -23,6 +23,7 @@ import type { Frontmatter } from "./frontmatter";
 import { BASELINE_KEY, contentHash, hashable } from "./hash";
 import { resolvePath } from "./links";
 import { seenModeOf } from "./record-kind";
+import { usageError } from "./refusal";
 import { writtenNullKeys } from "./schema";
 import { nextSeen, SEEN_KEY } from "./seen";
 import { recordStamp } from "./stamp";
@@ -109,6 +110,20 @@ export function resolveTaskSides(
       };
     }
     const path = ids.has(key) ? key : pathById.get(normalizeId(key));
+    // A key that names nothing at all is a typo on the command line: a
+    // usage error (ADR-095). One that names a document or a Backlog.md
+    // task not linked is refused by the state of the two sides.
+    const id = normalizeId(key);
+    if (
+      path === undefined &&
+      !bundle.concepts.has(key) &&
+      !backlog.tasks.has(id) &&
+      !backlog.archived.has(id)
+    ) {
+      return usageError(
+        `--resolve ${key}=${side}: names no document in the bundle and no Backlog.md task`,
+      );
+    }
     if (path === undefined) {
       return {
         error: `--resolve ${key}=${side}: not a Task linked to a Backlog.md task (by its path or backlog.id)`,
@@ -126,9 +141,9 @@ export function resolveTaskSides(
     }
     const before = sides.get(path);
     if (before !== undefined && before !== side) {
-      return {
-        error: `--resolve ${key}=${side}: ${path} is already given ${before}`,
-      };
+      return usageError(
+        `--resolve ${key}=${side}: ${path} is already given ${before}`,
+      );
     }
     sides.set(path, side);
   }

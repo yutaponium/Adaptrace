@@ -37,6 +37,64 @@ test("unknown commands and bad options are usage errors", async () => {
   expect(await run(["validate", "no/such/dir"])).toBe(2);
 });
 
+test("a refusal by the bundle's state exits 1 with its message alone, a usage error 2 with the usage (ADR-095)", async () => {
+  const error = spyOn(console, "error").mockImplementation(() => {});
+  const link = ["link", "tasks/task-042-mfa-login.md", "--by", "human:a"];
+  // The document has no such dependency: refused by its state.
+  expect(
+    await run([
+      ...link,
+      "--remove",
+      "depends_on=/requirements/nothing.md",
+      "--bundle",
+      VALID,
+    ]),
+  ).toBe(1);
+  const refused = String(error.mock.calls.at(-1)?.[0]);
+  expect(refused).toBe(
+    "adaptrace: tasks/task-042-mfa-login.md has no depends_on: /requirements/nothing.md",
+  );
+  // --reviewed without --add is wrong whatever the bundle holds.
+  expect(
+    await run([
+      ...link,
+      "--remove",
+      "depends_on=/requirements/security-mfa.md",
+      "--reviewed",
+      "--bundle",
+      VALID,
+    ]),
+  ).toBe(2);
+  const usage = String(error.mock.calls.at(-1)?.[0]);
+  expect(usage).toContain("--reviewed is for a new dependency (--add)");
+  expect(usage).toContain("Usage: adaptrace");
+});
+
+test("a usage error is told before the bundle's state, in a bundle not migrated yet too (ADR-095)", async () => {
+  const error = spyOn(console, "error").mockImplementation(() => {});
+  const copy = await mkdtemp(join(tmpdir(), "adaptrace-usage-"));
+  try {
+    await cp(VALID, copy, { recursive: true });
+    await rm(join(copy, "adaptrace.yml"));
+    const doc = "tasks/task-042-mfa-login.md";
+    for (const args of [
+      ["link", doc, "--add", `depends_on=/${doc}`],
+      ["link", doc, "--add", "depends_on=/nope.md"],
+      ["review", doc, "--ack", "/nope"],
+    ]) {
+      expect(await run([...args, "--by", "human:a", "--bundle", copy])).toBe(2);
+      expect(String(error.mock.calls.at(-1)?.[0])).toContain("Usage:");
+    }
+    // A refusal by its state when the command line is right.
+    expect(
+      await run(["review", doc, "--by", "human:a", "--bundle", copy]),
+    ).toBe(1);
+    expect(String(error.mock.calls.at(-1)?.[0])).toContain("adaptrace migrate");
+  } finally {
+    await rm(copy, { recursive: true, force: true });
+  }
+});
+
 test("validate exits 0 for a valid bundle and 1 when there are errors", async () => {
   const log = captureLog();
   // A copy outside this repository: validate reads git for the dates.
@@ -358,10 +416,15 @@ test("sync --resolve: per task, and usage errors", async () => {
     );
     // Not a linked task, or one task given both sides, or both global sides.
     expect(await run([...args, "--resolve", "requirements/r.md=backlog"])).toBe(
-      2,
+      1,
     );
     expect(String(error.mock.calls.at(-1)?.[0])).toContain(
       "not a Task linked to a Backlog.md task",
+    );
+    // A key that names nothing is a typo: a usage error (ADR-095).
+    expect(await run([...args, "--resolve", "tasks/typo.md=backlog"])).toBe(2);
+    expect(String(error.mock.calls.at(-1)?.[0])).toContain(
+      "names no document in the bundle and no Backlog.md task",
     );
     expect(
       await run([
@@ -385,7 +448,7 @@ test("sync --resolve: per task, and usage errors", async () => {
     );
     expect(await run(args)).toBe(0);
     expect(String(log.mock.calls.at(-1)?.[0])).toContain("1 archived");
-    expect(await run([...args, "--resolve", "back-1=backlog"])).toBe(2);
+    expect(await run([...args, "--resolve", "back-1=backlog"])).toBe(1);
     expect(String(error.mock.calls.at(-1)?.[0])).toContain(
       "archived in Backlog.md; there is nothing to resolve",
     );

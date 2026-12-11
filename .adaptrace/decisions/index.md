@@ -94,3 +94,4 @@
 * [ADR-092](adr-092-dependency-versions.md) - 依存先の版を読める形で記録し、文書自身の内容と結び付ける
 * [ADR-093](adr-093-link-meaning-changed.md) - 依存関係の変更で意味が変わったことを、link --meaning-changed で記録する
 * [ADR-094](adr-094-review-unchecked-dependencies.md) - 見直しの記録は、確認から除いた依存先の版を書かない
+* [ADR-095](adr-095-refusal-exit-code.md) - バンドルや文書の状態による拒否は、終了コード1でメッセージだけを示す

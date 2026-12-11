@@ -12,6 +12,7 @@ import {
   atOption,
   type Command,
   type Context,
+  failure,
   openBundle,
   pickFormat,
   readerFor,
@@ -49,7 +50,7 @@ export async function runSupersede({
     at,
     given: values.at !== undefined,
   });
-  if ("error" in plan) throw new UsageError(plan.error);
+  if ("error" in plan) throw failure(plan);
   const set = proposeFiles(bundle, plan.changes);
   const errors = set.newIssues.some((i) => i.severity === "error");
   const { written, writeError } = await writeChanges(

@@ -328,20 +328,26 @@ generated: { by: human:sato, at: 2026-11-01T10:00:00+09:00 }
 });
 
 test("supersede rejects the same document, a missing one and a deprecated new one", async () => {
-  const cases: [string[], string][] = [
-    [["decisions/mail.md", "decisions/mail.md"], "are the same"],
+  // A refusal by the bundle exits with 1, a usage error with 2 (ADR-095).
+  const cases: [string[], string, number][] = [
+    [["decisions/mail.md", "decisions/mail.md"], "are the same", 2],
     [
       ["decisions/mail.md", "decisions/none.md"],
       "'decisions/none.md' is not a document",
+      2,
     ],
-    [["decisions/sns.md", "tasks/old.md"], "tasks/old.md is deprecated"],
-    [["decisions/mail.md"], "needs the old and the new document"],
-    [["decisions/mail.md", "decisions/sns.md", "x"], "unexpected argument 'x'"],
+    [["decisions/sns.md", "tasks/old.md"], "tasks/old.md is deprecated", 1],
+    [["decisions/mail.md"], "needs the old and the new document", 2],
+    [
+      ["decisions/mail.md", "decisions/sns.md", "x"],
+      "unexpected argument 'x'",
+      2,
+    ],
   ];
-  for (const [args, message] of cases) {
+  for (const [args, message, exit] of cases) {
     const io = capture();
     const code = await run(["supersede", ...args, "--bundle", FIXTURE]);
-    expect(code).toBe(2);
+    expect(code).toBe(exit);
     expect(io.err()).toContain(message);
     mock.restore();
   }
@@ -419,7 +425,7 @@ test("supersede refuses a new document whose supersedes is not paths", async () 
     "--bundle",
     dir,
   ]);
-  expect(code).toBe(2);
+  expect(code).toBe(1);
   expect(io.err()).toContain("supersedes in decisions/sns.md is not a path");
 });
 
@@ -499,7 +505,7 @@ test("supersede refuses a list it cannot edit safely", async () => {
     dir,
     "--write",
   ]);
-  expect(code).toBe(2);
+  expect(code).toBe(1);
   expect(io.err()).toContain(
     "cannot change the frontmatter of tasks/sender.md safely",
   );
@@ -577,7 +583,7 @@ test("supersede refuses a pointing document whose key it cannot read", async () 
     "--bundle",
     dir,
   ]);
-  expect(code).toBe(2);
+  expect(code).toBe(1);
   expect(io.err()).toContain(
     "cannot change the frontmatter of tasks/account.md safely",
   );
@@ -610,7 +616,7 @@ test("supersede refuses a key written another way, and ignores unrelated bad key
       "--bundle",
       dir,
     ]),
-  ).toBe(2);
+  ).toBe(1);
   expect(io.err()).toContain(
     "cannot change the frontmatter of tasks/account.md safely",
   );
@@ -655,7 +661,7 @@ test("supersede finds the old one in a value it cannot read by its path, not by 
       "--bundle",
       dir,
     ]),
-  ).toBe(2);
+  ).toBe(1);
   expect(io.err()).toContain(
     "cannot change the frontmatter of decisions/rel.md safely",
   );
@@ -778,7 +784,7 @@ test("supersede refuses an edit that would change another key", async () => {
     "--bundle",
     dir,
   ]);
-  expect(code).toBe(2);
+  expect(code).toBe(1);
   expect(io.err()).toContain(
     "cannot change the frontmatter of decisions/sns.md safely",
   );
@@ -852,10 +858,14 @@ test("supersede --at writes that time in the new document, the same in the previ
 });
 
 test("supersede refuses an --at before the new document's date, or not a real day", async () => {
-  for (const [at, message] of [
-    ["2026-11-19T10:00:00+09:00", "is before decisions/sns.md's generated.at"],
-    ["2026-02-30T10:00:00+09:00", "--at must be a date and time"],
-    ["2099-11-30T10:00:00+09:00", "is in the future"],
+  for (const [at, message, exit] of [
+    [
+      "2026-11-19T10:00:00+09:00",
+      "is before decisions/sns.md's generated.at",
+      1,
+    ],
+    ["2026-02-30T10:00:00+09:00", "--at must be a date and time", 2],
+    ["2099-11-30T10:00:00+09:00", "is in the future", 2],
   ] as const) {
     const dir = await copy();
     const io = capture();
@@ -869,7 +879,7 @@ test("supersede refuses an --at before the new document's date, or not a real da
         "--at",
         at,
       ]),
-    ).toBe(2);
+    ).toBe(exit);
     expect(io.err()).toContain(message);
     mock.restore();
   }
@@ -924,7 +934,7 @@ test("supersede requests a review of each moved document, at the time written", 
       "2026-11-21T10:00:00+09:00",
       "--write",
     ]),
-  ).toBe(2);
+  ).toBe(1);
   expect(refused.err()).toContain(
     "tasks/account.md has a record or request at 2026-11-25T02:00:00Z, later than the time to write (2026-11-21T10:00:00+09:00); give a later --at",
   );
@@ -1040,11 +1050,10 @@ test("supersede refuses a date-only generated.at at the entry check", async () =
       dir,
       "--write",
     ]),
-  ).toBe(2);
+  ).toBe(1);
   expect(io.err()).toContain(
     "decisions/sns.md: its generated has no by, or no at with a time and a UTC offset",
   );
-  expect(io.err()).toContain("by hand");
 });
 
 test("supersede asks to fix a new document dated far ahead, with or without --at", async () => {
@@ -1068,7 +1077,7 @@ test("supersede asks to fix a new document dated far ahead, with or without --at
         dir,
         ...extra,
       ]),
-    ).toBe(2);
+    ).toBe(1);
     expect(io.err()).toContain(
       "generated.at (2099-11-30T10:00:00+09:00) is in the future; fix it first",
     );
@@ -1127,7 +1136,7 @@ test("supersede at the same instant refuses a new document whose body changed by
       "2026-11-20T01:00:00Z",
       "--write",
     ]),
-  ).toBe(2);
+  ).toBe(1);
   expect(io.err()).toContain("decisions/sns.md: the content (body) changed");
   expect(io.err()).toContain(
     "then run again (moving its generated would hide it)",
@@ -1197,7 +1206,7 @@ test("supersede refuses to move generated over a content change made without a r
     dir,
     "--write",
   ];
-  expect(await run(args)).toBe(2);
+  expect(await run(args)).toBe(1);
   expect(io.err()).toContain(
     "decisions/sns.md: the content (body) changed after Adaptrace last wrote or recorded it",
   );
@@ -1339,7 +1348,7 @@ test("supersede writes no time before modified, as stamp chooses it (ADR-081)", 
       "2026-11-21T10:00:00+09:00",
       "--write",
     ]),
-  ).toBe(2);
+  ).toBe(1);
   expect(refused.err()).toContain(
     "tasks/account.md has a record or request at 2026-11-25T02:00:00Z, later than the time to write (2026-11-21T10:00:00+09:00); give a later --at",
   );
@@ -1362,7 +1371,7 @@ test("supersede writes no time before modified, as stamp chooses it (ADR-081)", 
       dir,
       "--write",
     ]),
-  ).toBe(2);
+  ).toBe(1);
   expect(future.err()).toContain(
     "tasks/account.md has a record or request in the future (2099-01-01T00:00:00Z); fix that date by hand first",
   );
@@ -1466,7 +1475,7 @@ test("supersede moving only the new document's generated.at writes it not before
       "2026-11-21T10:00:00Z",
       "--write",
     ]),
-  ).toBe(2);
+  ).toBe(1);
   expect(io.err()).toContain(
     "decisions/sns.md has a record or request at 2026-11-25T10:00:00Z, later than the time to write (2026-11-21T10:00:00Z); give a later --at",
   );

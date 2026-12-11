@@ -76,7 +76,7 @@ test("stamp refuses generated for a content content_sha256 holds, unless a later
   const dir = await bundle({ "a.md": hashed(doc("A"), "a.md") });
   const stamp = ["stamp", "a.md", "--by", "human:ito", "--bundle", dir];
   const same = await cli(stamp);
-  expect(same.code).toBe(2);
+  expect(same.code).toBe(1);
   expect(same.err).toContain("its content has not changed");
   // A review recorded with verified: generated after it records the
   // meaning change the review may have missed.
@@ -123,7 +123,7 @@ test("review --meaning-changed refuses a title changed by hand", async () => {
   );
   const before = await readFile(path, "utf8");
   const settled = await cli(["review", "a.md", "--meaning-changed", ...by]);
-  expect(settled.code).toBe(2);
+  expect(settled.code).toBe(1);
   expect(settled.err).toContain("changed by hand");
   expect(settled.err).toContain("review records a body edited by hand only");
   expect(await readFile(path, "utf8")).toBe(before);

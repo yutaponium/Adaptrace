@@ -139,7 +139,7 @@ test("no value: an explicit null", async () => {
     "--bundle",
     F,
   ]);
-  expect(estimate.code).toBe(2);
+  expect(estimate.code).toBe(1);
   expect(estimate.err).toContain("names no documents in changes");
   // health: changes: null keeps the request out of the orphans.
   const health = await json(["health", F]);

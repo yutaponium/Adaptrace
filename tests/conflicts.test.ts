@@ -182,7 +182,7 @@ test("the CLI: conflicts, and estimate from a request's changes", async () => {
       "--request",
       "change-requests/cr-new.md",
     ]),
-  ).toBe(2);
+  ).toBe(1);
   expect(error.mock.calls[0]?.[0]).toContain("names no documents in changes");
   expect(await run(["list", BUNDLE, "--settled", "approved"])).toBe(2);
   expect(error.mock.calls[1]?.[0]).toContain("--settled is only for conflicts");

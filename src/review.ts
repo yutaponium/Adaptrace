@@ -28,6 +28,7 @@ import {
   writtenAs,
 } from "./link";
 import type { RecordKind } from "./record-kind";
+import { usageError } from "./refusal";
 import { fileSha256, localResources, recordResources } from "./resource";
 import { hiddenError, planStamp } from "./stamp";
 import { type Stamp, timeOf } from "./stamps";
@@ -114,10 +115,14 @@ function planReviewed(
 ): ReviewChange | { error: string } {
   const changedOption = "--meaning-changed";
   if (options.keepRequests && (options.changed || because.length > 0)) {
-    return {
-      error: `--keep-requests records a review that settles no request and changes no meaning: leave out ${options.changed ? "--meaning-changed (record a change of meaning with adaptrace stamp)" : "--because"}`,
-    };
+    return usageError(
+      `--keep-requests records a review that settles no request and changes no meaning: leave out ${options.changed ? "--meaning-changed (record a change of meaning with adaptrace stamp)" : "--because"}`,
+    );
   }
+  // An --ack naming no document is a usage error, told before the
+  // bundle's state (ADR-095).
+  const ack = ackedDocuments(bundle, options.ack ?? []);
+  if ("error" in ack) return ack;
   const doc = bundle.concepts.get(path);
   if (doc === undefined) return { error: `${path} is not in the bundle` };
   // The entry check (ADR-082).
@@ -214,8 +219,6 @@ function planReviewed(
       error: `${path}: its content has not changed since Adaptrace last wrote or recorded it; leave out ${changedOption} to record the review with verified`,
     };
   }
-  const ack = ackedDocuments(bundle, options.ack ?? []);
-  if ("error" in ack) return ack;
   const refused = hiddenError(bundle, path, [
     ...ack,
     ...settledBecause(bundle, path, entries, kept),
@@ -303,6 +306,9 @@ export function planWholeReview(
   stamp: Stamp,
   options: { changed?: boolean; ack?: string[]; given?: boolean } = {},
 ): ReviewChange | { error: string } {
+  // A usage error before the document's state (ADR-095).
+  const ack = ackedDocuments(bundle, options.ack ?? []);
+  if ("error" in ack) return ack;
   const doc = bundle.concepts.get(path);
   if (doc === undefined) return { error: `${path} is not in the bundle` };
   const fm = doc.frontmatter;
@@ -339,8 +345,6 @@ export function planWholeReview(
       error: `${path}: its content has not changed since Adaptrace last wrote or recorded it; leave out --meaning-changed to record the review with verified`,
     };
   }
-  const ack = ackedDocuments(bundle, options.ack ?? []);
-  if ("error" in ack) return ack;
   const refused = hiddenError(bundle, path, [
     ...ack,
     ...settledBecause(bundle, path, entries, []),
