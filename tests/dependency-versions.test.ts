@@ -1721,7 +1721,7 @@ test("stale and impact show the version reviewed against, the one now, and why (
     kind: "older-than-dependency",
     dependency: "requirements/r.md",
     version: r,
-    reviewed: r,
+    reviewedVersion: r,
     since: "content",
   });
   expect((await cli(dir, ["stale"])).out).toContain(
@@ -1729,14 +1729,17 @@ test("stale and impact show the version reviewed against, the one now, and why (
   );
   // Never: no entry.
   await writeFile(t, text.replace(/^dependency_versions:\n( {2}.*\n)+/m, ""));
-  expect(await reasonOf()).toMatchObject({ reviewed: null, since: "never" });
+  expect(await reasonOf()).toMatchObject({
+    reviewedVersion: null,
+    since: "never",
+  });
   // Dependency: r has another version now.
   await writeFile(t, text);
   expect((await retitle(dir, "requirements/r.md", "Login v2")).code).toBe(0);
   const now = versionOf(await fmOf(dir, "requirements/r.md"));
   expect(await reasonOf()).toMatchObject({
     version: now,
-    reviewed: r,
+    reviewedVersion: r,
     since: "dependency",
   });
   expect((await cli(dir, ["stale"])).out).toContain(
@@ -1749,7 +1752,7 @@ test("stale and impact show the version reviewed against, the one now, and why (
     path: "tasks/t.md",
     needsReview: true,
     version: now,
-    reviewed: r,
+    reviewedVersion: r,
     since: "dependency",
   });
   expect((await cli(dir, ["impact", "requirements/r.md"])).out).toContain(
@@ -1761,7 +1764,10 @@ test("stale and impact show the version reviewed against, the one now, and why (
   const after = JSON.parse(
     (await cli(dir, ["impact", "requirements/r.md", "--format", "json"])).out,
   );
-  expect(after.affected[0]).toMatchObject({ reviewed: now, since: null });
+  expect(after.affected[0]).toMatchObject({
+    reviewedVersion: now,
+    since: null,
+  });
 });
 
 test("impact tells no comparison with a deprecated dependency (ADR-092)", async () => {
@@ -1787,7 +1793,7 @@ test("impact tells no comparison with a deprecated dependency (ADR-092)", async 
     path: "tasks/t.md",
     needsReview: false,
     version: null,
-    reviewed: null,
+    reviewedVersion: null,
     since: null,
   });
 });

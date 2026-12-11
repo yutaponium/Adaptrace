@@ -339,7 +339,7 @@ dependency_versions:
 - The `content_sha256` compared is the one recorded. A change by hand without a record is found by `content_sha256` (`stale-generated`), as before
 - `older-than-dependency` in `stale` and each document of `impact` show what the comparison found ([ADR-092](../../.adaptrace/decisions/adr-092-dependency-versions.md)). In JSON, these keys; in `impact`, the comparison with the dependency one step closer (`via`). For a document not compared, each is `null`
   - `version`: the dependency's version now (`by`, `at`, `verified`)
-  - `reviewed`: the entry's version, or `null` when there is no entry
+  - `reviewedVersion`: the entry's version, or `null` when there is no entry. It is not the `reviewed` in `updated`, the time of the last review
   - `since`: why it counts as changed: `never`, no entry; `dependency`, another version; `content`, the `of` does not match the document's content now. `null` when it did not change
 - A document without a record, and a dependency without a version, are not compared. A dependency has no version without `content_sha256` (not migrated yet), with a `generated` that cannot be used, or with no `generated` and no usable `verified`. A usable record has a non-empty `by` and an `at` with a time and a UTC offset
 - The commands that write decide what goes in `dependency_versions` by the kind of thing the person did. The version dependents compare with follows from whether the write writes `generated`. The table is in one place (`src/record-kind.ts`), and every command follows it
@@ -918,6 +918,7 @@ For one change request, shows how far the documents it reaches have been reviewe
 - The baseline datetime is the change request's `received_at`. Write it when you create the change request. Without `received_at`, the change request's last update is used. In that case, changing the change request's content moves `generated.at` forward and puts the starting documents back to `to review`. A change to `state` alone does not move `generated` ("Content changes")
 - If `received_at` has a wrong format, `validate` warns. `progress` prints a warning and uses the change request's last update as the baseline datetime. If the baseline datetime is unknown, it says so and does not compare the starting documents with it
 - The baseline datetime is shown at the top of the output. In JSON it is `baseline`, and `source` is one of `received_at`, `generated.at`, `timestamp` or `verified.at`
+- In JSON, each document's status is in `review` (`reviewed`, `to-review` or `waiting`). `status` is not used, as it is the lifecycle key ([ADR-008](../../.adaptrace/decisions/adr-008-okf-alignment.md)). For a `to-review` document, `changed` lists the dependencies that changed after it was reviewed, and the change request when the document starts the change but is older than it
 - Every document is compared with its direct targets within the reached documents, by `dependency_versions` ("Dependency review record" above). Starting documents are also compared with the baseline datetime. Staleness caused by targets outside the reached documents is checked with `stale`
 - Documents with `status: deprecated` are not listed. A dependency through a `deprecated` document waits for the review of the targets beyond it, but is not compared with them ("Dependency review record" above). If all reached documents are `deprecated`, it says so
 - If there is a cycle, the cycle is judged as one unit. Documents in the cycle share a step and are not compared with each other. Each is compared with the targets outside the cycle that all members of the cycle have. If a starting document is in the cycle, all members are also compared with the baseline datetime. While any document in the cycle is not `reviewed`, the others are `waiting`. A cycle is a `validate` error
@@ -988,10 +989,12 @@ For each requirement, shows the documents that satisfy it (the documents that po
 | `open` | Among the counted documents, one is not done or has `status: draft` |
 | `covered` | The others |
 
+In JSON, each requirement's status is in `coverage`. `status` is not used, as it is the lifecycle key ([ADR-008](../../.adaptrace/decisions/adr-008-okf-alignment.md)).
+
 - Requirements are documents with `type: Requirement`. `--type` picks another type. `Task` and `Milestone` are work, so they cannot be requirement types. Requirements with `status: deprecated` and deprecated documents that satisfy them are left out
 - Whether a document that satisfies a requirement is done depends on its type. In JSON it is `done`
   - Task: done when its `state` is a done value. The default is `done`, `closed` and `implemented`, as in `stale` ([ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)). Change the values with `--done`. Give several values separated by commas. Case does not matter. The Backlog.md `config.yml` is read as in `stale` ([ADR-073](../../.adaptrace/decisions/adr-073-finished-states.md))
-  - A document of a requirement type: done when that requirement is `covered`. Its status is shown in `status` in JSON
+  - A document of a requirement type: done when that requirement is `covered`. Its status is shown in `coverage` in JSON
   - Milestone: like a Task, done when its `state` is a done value. It is not judged from the work in its scope. When a release is finished, set the Milestone's `state` to a done value
   - Others (such as a Decision): satisfy the requirement if they exist. Their `state` is not read. Set a rejected decision and the like to `status: deprecated`, or remove its `satisfies`. `done` is `null`
   - A document with `status: draft` is not done, whatever its type, because it is not approved ([ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)). An example is a decision proposed by `extract`. A requirement satisfied only by documents with `status: draft` is `open`, not `uncovered`, so the documents waiting for approval are seen. In the milestone's work list (`scope`), they are not done either. In JSON, its `draft` is `true`, and the output says `draft`. When it is approved, remove its `status` or set it to `stable`; when it is not taken, set it to `status: deprecated`

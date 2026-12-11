@@ -91,7 +91,7 @@ export function impactToJson(report: ImpactReport) {
       needsReview: a.needsReview,
       requested: a.requested,
       version: a.against?.version ?? null,
-      reviewed: a.against?.reviewed ?? null,
+      reviewedVersion: a.against?.reviewed ?? null,
       since: a.against?.since ?? null,
     })),
   };
@@ -142,7 +142,7 @@ export function staleToJson(report: StaleReport) {
                   via: r.kinds,
                   dependencyUpdated: updatedJson(r.dependencyUpdated),
                   version: r.version ?? null,
-                  reviewed: r.reviewed ?? null,
+                  reviewedVersion: r.reviewed ?? null,
                   since: r.since ?? null,
                 },
       ),

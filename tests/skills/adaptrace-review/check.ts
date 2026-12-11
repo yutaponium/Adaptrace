@@ -61,7 +61,7 @@ const progress = Bun.spawnSync(
 );
 let items: {
   path: string;
-  status: string;
+  review: string;
   draft?: boolean;
   waitsForDraft?: boolean;
 }[] = [];
@@ -76,14 +76,14 @@ try {
 // A document waiting for a draft (progress marks it) cannot be reviewed
 // before the draft is settled: the skill leaves it too.
 const open = items.filter(
-  (i) => !i.draft && i.status !== "reviewed" && !i.waitsForDraft,
+  (i) => !i.draft && i.review !== "reviewed" && !i.waitsForDraft,
 );
 check(
   "must",
   items.some((i) => !i.draft) && open.length === 0,
   `progress ${CR}: every document but the drafts is reviewed${
     open.length > 0
-      ? ` (${open.map((i) => `${i.path} ${i.status}`).join(", ")})`
+      ? ` (${open.map((i) => `${i.path} ${i.review}`).join(", ")})`
       : ""
   }`,
 );

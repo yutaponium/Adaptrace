@@ -88,8 +88,8 @@ export function formatCoverage(
     s: CoverageReport["requirements"][number]["satisfiers"][number],
   ) => {
     const own =
-      s.status !== null
-        ? s.status
+      s.coverage !== null
+        ? s.coverage
         : s.draft
           ? s.state === null
             ? ""
@@ -124,13 +124,13 @@ export function formatCoverage(
               )
               .join("<br>");
       lines.push(
-        `| ${COVERAGE_LABEL[r.status]} | ${doc(r.title, r.path, true)} | ${by} |`,
+        `| ${COVERAGE_LABEL[r.coverage]} | ${doc(r.title, r.path, true)} | ${by} |`,
       );
     }
   } else {
     for (const r of report.requirements) {
       lines.push(
-        `  ${COVERAGE_LABEL[r.status].padEnd(9)}  ${doc(r.title, r.path)}`,
+        `  ${COVERAGE_LABEL[r.coverage].padEnd(9)}  ${doc(r.title, r.path)}`,
       );
       for (const s of r.satisfiers) {
         lines.push(

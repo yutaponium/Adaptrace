@@ -296,7 +296,7 @@ test("progress returns the review status of each reached document", async () => 
   expect(value.request).toBe("requirements/security-mfa.md");
   expect(typeof value.done).toBe("boolean");
   for (const i of value.items) {
-    expect(["reviewed", "to-review", "waiting"]).toContain(i.status);
+    expect(["reviewed", "to-review", "waiting"]).toContain(i.review);
   }
   expect((await call("progress", { request: "no/such.md" })).isError).toBe(
     true,

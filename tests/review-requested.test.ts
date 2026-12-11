@@ -403,11 +403,11 @@ test("progress and impact count requests about the change, through supersede cha
     }[];
     const item = (p: string) => items.find((i) => i.path === p);
     expect(item("tasks/a.md")).toMatchObject({
-      status: "to-review",
+      review: "to-review",
       requested: true,
     });
     expect(item("tasks/b.md")).toMatchObject({
-      status: "reviewed",
+      review: "reviewed",
       requested: false,
     });
     log.mockClear();
