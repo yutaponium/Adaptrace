@@ -364,3 +364,26 @@ test("board and estimate_context go on when config.yml cannot be read", async ()
     await rm(broken, { recursive: true, force: true });
   }
 });
+
+test("every tool refuses an argument it does not know", async () => {
+  // A misspelt meaningChanged would otherwise record verified.
+  const misspelt = await call("propose_review", {
+    path: "requirements/login.md",
+    by: "human:a",
+    meaning_changed: true,
+  });
+  expect(misspelt.isError).toBe(true);
+  expect(misspelt.text).toContain('Unrecognized key: "meaning_changed"');
+  // A tool with no parameters too.
+  const health = await call("health", { strict: true });
+  expect(health.isError).toBe(true);
+  expect(health.text).toContain('Unrecognized key: "strict"');
+  // Known arguments still work, and the schemas say so.
+  expect((await call("validate", { strict: true })).isError).toBe(false);
+  const { tools } = await client.listTools();
+  for (const tool of tools) {
+    expect({ [tool.name]: tool.inputSchema.additionalProperties }).toEqual({
+      [tool.name]: false,
+    });
+  }
+});
