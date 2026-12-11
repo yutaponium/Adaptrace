@@ -407,9 +407,9 @@ test("each command checks the options it does not read", async () => {
   expect(String(error.mock.calls.at(-1)?.[0])).toContain(
     "--ack is only for migrate, link and review",
   );
-  expect(await run(["link", VALID, "--meaning-changed"])).toBe(2);
+  expect(await run(["stamp", VALID, "--meaning-changed"])).toBe(2);
   expect(String(error.mock.calls.at(-1)?.[0])).toContain(
-    "--meaning-changed is only for migrate and review",
+    "--meaning-changed is only for migrate, link and review",
   );
   // Any other option too, such as --write, which health does not read.
   expect(await run(["health", VALID, "--write"])).toBe(2);

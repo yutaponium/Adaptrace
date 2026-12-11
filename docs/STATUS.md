@@ -116,6 +116,7 @@
   - 済：記録の手段を `review`、`stamp`、`migrate` の3つにした。`settle`、`stamp --verified`、`stamp --ack`、`propose_settle`、`propose_stamp` の `verified` と `ack` を削除した。依頼を残したまま言い回しの修正を記録する `review --keep-requests`（MCPでは `keepRequests`）、`supersedes` を外す `link --remove`、文書を1つ規則に合わせるMCPの `propose_migrate` を追加した（ADR-089、2026-12-10、メンテナーの判断）。skillの試験は、リリース（#90）の前にまとめて実行する
   - 済：依存関係を外すだけの `link` を、見直しでなく編集として記録するようにした（ADR-090、2026-12-10、メンテナーの判断）。2回目の設計のレビューの指摘で、残りの指摘（`content_sha256` の規則、`dependency_sha256` の形とマージ）もリリースの前に修正する
   - 済：`dependency_sha256` を `dependency_versions` に改め、依存先の版を `by` と `at` のまま書き、各項目に文書自身の `content_sha256` の短縮形（`of`）を加えた。`format: 2` の定義を置き換えた。`stale` と `impact` に、見直したときの版、今の版、変わったとみなす理由を示す（ADR-092、2026-12-11、メンテナーの判断）
+  - 済：`link` に `--meaning-changed` を追加し、依存関係を外したことで意味が変わった文書を `generated` で記録できるようにした（ADR-093、2026-12-11、メンテナーの判断）。3回目の設計のレビューの指摘である
   - 済：`content_sha256` の `v1` の内容のキーを、単純な書き方（1行のスカラー、1行のリスト、そのブロック形式のリストなど）に限った。合わない文書は、`validate` のエラー（`non-json-content`）にする。仕様からBun固有の例を削除した（ADR-091、2026-12-11、メンテナーの判断）
 
 ### 機能の追加の計画（2026-12-08）
