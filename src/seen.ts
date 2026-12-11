@@ -208,6 +208,51 @@ export function entryHolds(
   );
 }
 
+// How the document at `path` stands against `dependency` (ADR-092): the
+// dependency's version now, the version its entry records (null when it
+// has none), and why it counts as changed since the last review, when it
+// does: "never", no entry; "dependency", another version; "content", the
+// entry was written for other content of the document (it changed after
+// that review, or a merge took the entry from another branch). Null when
+// they are not compared: the document has no record, or the dependency
+// has no version.
+export interface DependencyState {
+  version: Version;
+  reviewed: Version | null;
+  since: "never" | "dependency" | "content" | null;
+}
+
+export function dependencyState(
+  bundle: Bundle,
+  path: string,
+  dependency: string,
+): DependencyState | null {
+  const concept = bundle.concepts.get(path);
+  const target = bundle.concepts.get(dependency);
+  if (concept === undefined || target === undefined) return null;
+  if (!hasRecord(concept)) return null;
+  const version = versionOf(target.frontmatter);
+  if (version === null) return null;
+  const entry = seenOf(concept.frontmatter).get(seenKey(dependency));
+  const reviewed =
+    entry === undefined
+      ? null
+      : {
+          by: entry.by,
+          at: entry.at,
+          ...(entry.verified === true ? { verified: true as const } : {}),
+        };
+  const since =
+    entry === undefined
+      ? "never"
+      : !sameVersion(entry, version)
+        ? "dependency"
+        : !entryHolds(entry, version, concept.frontmatter)
+          ? "content"
+          : null;
+  return { version, reviewed, since };
+}
+
 // Whether `dependency` changed since the document at `path` was last
 // reviewed against it: its version now differs from the one recorded, the
 // entry was written for other content of the document, or none is recorded. Null when they are not compared: the document has no
@@ -217,17 +262,8 @@ export function dependencyChanged(
   path: string,
   dependency: string,
 ): boolean | null {
-  const concept = bundle.concepts.get(path);
-  const target = bundle.concepts.get(dependency);
-  if (concept === undefined || target === undefined) return null;
-  if (!hasRecord(concept)) return null;
-  const now = versionOf(target.frontmatter);
-  if (now === null) return null;
-  return !entryHolds(
-    seenOf(concept.frontmatter).get(seenKey(dependency)),
-    now,
-    concept.frontmatter,
-  );
+  const state = dependencyState(bundle, path, dependency);
+  return state === null ? null : state.since !== null;
 }
 
 // What a write does to dependency_versions:

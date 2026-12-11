@@ -337,6 +337,10 @@ dependency_versions:
   - the entry's version differs from the dependency's version now,
   - or the entry's `of` differs from the short form of the document's `content_sha256` now: the entry was written for other content, so it tells no review of the content now ([ADR-092](../../.adaptrace/decisions/adr-092-dependency-versions.md))
 - The `content_sha256` compared is the one recorded. A change by hand without a record is found by `content_sha256` (`stale-generated`), as before
+- `older-than-dependency` in `stale` and each document of `impact` show what the comparison found ([ADR-092](../../.adaptrace/decisions/adr-092-dependency-versions.md)). In JSON, these keys; in `impact`, the comparison with the dependency one step closer (`via`). For a document not compared, each is `null`
+  - `version`: the dependency's version now (`by`, `at`, `verified`)
+  - `reviewed`: the entry's version, or `null` when there is no entry
+  - `since`: why it counts as changed: `never`, no entry; `dependency`, another version; `content`, the `of` does not match the document's content now. `null` when it did not change
 - A document without a record, and a dependency without a version, are not compared. A dependency has no version without `content_sha256` (not migrated yet), with a `generated` that cannot be used, or with no `generated` and no usable `verified`. A usable record has a non-empty `by` and an `at` with a time and a UTC offset
 - The commands that write decide what goes in `dependency_versions` by the kind of thing the person did. The version dependents compare with follows from whether the write writes `generated`. The table is in one place (`src/record-kind.ts`), and every command follows it
 

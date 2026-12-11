@@ -1698,3 +1698,66 @@ test("each entry is one line, whatever its path (ADR-092)", async () => {
   const parsed = parseDocument(text);
   expect(parsed.ok && parsed.frontmatter?.[SEEN_KEY]).toEqual(value);
 });
+
+// ADR-092: stale and impact tell the version a document was reviewed
+// against, the one now, and why it counts as changed.
+test("stale and impact show the version reviewed against, the one now, and why (ADR-092)", async () => {
+  const dir = await bundle();
+  const t = join(dir, "tasks/t.md");
+  const r = versionOf(await fmOf(dir, "requirements/r.md"));
+  const reasonOf = async () => {
+    const out = await cli(dir, ["stale", "--format", "json"]);
+    const doc = JSON.parse(out.out).stale.find(
+      (d: { path: string }) => d.path === "tasks/t.md",
+    );
+    return doc?.reasons[0];
+  };
+  // Content: the entry holds r's version now, written for other content.
+  const text = await readFile(t, "utf8");
+  await writeFile(t, text.replace(/of: [0-9a-f/]+/, "of: 00000000/00000000"));
+  expect(await reasonOf()).toMatchObject({
+    kind: "older-than-dependency",
+    dependency: "requirements/r.md",
+    version: r,
+    reviewed: r,
+    since: "content",
+  });
+  expect((await cli(dir, ["stale"])).out).toContain(
+    "but for other content of this document",
+  );
+  // Never: no entry.
+  await writeFile(t, text.replace(/^dependency_versions:\n( {2}.*\n)+/m, ""));
+  expect(await reasonOf()).toMatchObject({ reviewed: null, since: "never" });
+  // Dependency: r has another version now.
+  await writeFile(t, text);
+  expect((await retitle(dir, "requirements/r.md", "Login v2")).code).toBe(0);
+  const now = versionOf(await fmOf(dir, "requirements/r.md"));
+  expect(await reasonOf()).toMatchObject({
+    version: now,
+    reviewed: r,
+    since: "dependency",
+  });
+  expect((await cli(dir, ["stale"])).out).toContain(
+    `reviewed against ${r?.by} at ${r?.at}; its version now: ${now?.by} at ${now?.at}`,
+  );
+  const imp = JSON.parse(
+    (await cli(dir, ["impact", "requirements/r.md", "--format", "json"])).out,
+  );
+  expect(imp.affected[0]).toMatchObject({
+    path: "tasks/t.md",
+    needsReview: true,
+    version: now,
+    reviewed: r,
+    since: "dependency",
+  });
+  expect((await cli(dir, ["impact", "requirements/r.md"])).out).toContain(
+    "needs review (requirements/r.md changed since its review)",
+  );
+  // Reviewed: no reason, and impact tells none.
+  expect((await review(dir, "tasks/t.md", "requirements/r.md")).code).toBe(0);
+  expect(await reasonOf()).toBeUndefined();
+  const after = JSON.parse(
+    (await cli(dir, ["impact", "requirements/r.md", "--format", "json"])).out,
+  );
+  expect(after.affected[0]).toMatchObject({ reviewed: now, since: null });
+});

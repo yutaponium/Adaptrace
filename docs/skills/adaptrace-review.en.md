@@ -173,7 +173,7 @@ Skip step 2. Treat the `because` document as a starting document, the same as a 
 Repeat the following for each step.
 
 1. Read the bodies of the documents in that step and their targets (upstream documents). Read the upstream documents including what was updated in this session
-2. For each document, put the material for the decision in a table. Check the document's reasons with `adaptrace stale --format json`. Dependencies that changed after the document was last reviewed (`older-than-dependency`) need `--ack` on `review`: include their changes in the material, and get the user's confirmation
+2. For each document, put the material for the decision in a table. Check the document's reasons with `adaptrace stale --format json`. Dependencies that changed after the document was last reviewed (`older-than-dependency`) need `--ack` on `review`: include their changes in the material, and get the user's confirmation. When the reason's `since` is `content`, the dependency did not change: the document's content changed after the review, or a merge took the record from another branch. Review the content now against that dependency
 
 | Document | Suggested decision | Reason |
 |---|---|---|
