@@ -307,7 +307,7 @@ export function newDocument(
     read.ok ? read.frontmatter : null,
   );
   if (shape !== null) {
-    return { error: `${file}: ${shape}: change the values given for it` };
+    return usageError(`${file}: ${shape}: change the values given for it`);
   }
   const recorded = withRecord(serialized, file, bundle, "created", null);
   const text = "error" in recorded ? serialized : recorded.text;

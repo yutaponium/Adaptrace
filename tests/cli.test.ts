@@ -70,6 +70,31 @@ test("a refusal by the bundle's state exits 1 with its message alone, a usage er
   expect(usage).toContain("Usage: adaptrace");
 });
 
+test("a usage error is told before the bundle's state, in a bundle not migrated yet too (ADR-095)", async () => {
+  const error = spyOn(console, "error").mockImplementation(() => {});
+  const copy = await mkdtemp(join(tmpdir(), "adaptrace-usage-"));
+  try {
+    await cp(VALID, copy, { recursive: true });
+    await rm(join(copy, "adaptrace.yml"));
+    const doc = "tasks/task-042-mfa-login.md";
+    for (const args of [
+      ["link", doc, "--add", `depends_on=/${doc}`],
+      ["link", doc, "--add", "depends_on=/nope.md"],
+      ["review", doc, "--ack", "/nope"],
+    ]) {
+      expect(await run([...args, "--by", "human:a", "--bundle", copy])).toBe(2);
+      expect(String(error.mock.calls.at(-1)?.[0])).toContain("Usage:");
+    }
+    // A refusal by its state when the command line is right.
+    expect(
+      await run(["review", doc, "--by", "human:a", "--bundle", copy]),
+    ).toBe(1);
+    expect(String(error.mock.calls.at(-1)?.[0])).toContain("adaptrace migrate");
+  } finally {
+    await rm(copy, { recursive: true, force: true });
+  }
+});
+
 test("validate exits 0 for a valid bundle and 1 when there are errors", async () => {
   const log = captureLog();
   // A copy outside this repository: validate reads git for the dates.

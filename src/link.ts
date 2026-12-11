@@ -176,6 +176,22 @@ export function planLink(
       `--ack is for a record of a review (--reviewed); ${options.meaningChanged ? "--meaning-changed alone records a change of meaning, no review" : add.length === 0 ? "removing alone is no review" : "adding without --reviewed writes review requests"}`,
     );
   }
+  // The documents named: one that names none, the document itself, or
+  // one removed and added back under the same key is a usage error too.
+  const acked = ackedDocuments(bundle, options.ack ?? []);
+  if ("error" in acked) return acked;
+  for (const { key, value } of add) {
+    const to = namedDocument(bundle, value);
+    if (to === null) return usageError(`'${value}' is not a document`);
+    if (to === path) return usageError(`${path} cannot depend on itself`);
+    if (
+      remove.some((r) => r.key === key && namedDocument(bundle, r.value) === to)
+    ) {
+      return usageError(
+        `${path}: a dependency is both removed and added under the same key, which changes nothing`,
+      );
+    }
+  }
   const doc = bundle.concepts.get(path);
   if (doc === undefined) return { error: `${path} is not in the bundle` };
   // The entry check (ADR-082): every record and request has a hash, so a
