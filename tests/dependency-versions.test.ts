@@ -1914,3 +1914,43 @@ test("link --meaning-changed is refused with --add alone, with --ack alone, and 
   expect(draft.code).not.toBe(0);
   expect(draft.err).toContain("leave out --meaning-changed");
 });
+
+// A document's first record takes the dependencies it had before the write
+// as written against (ADR-090); not one the write carries over to it.
+test("supersede to a new document without a record does not take the dependencies it carries over as reviewed", async () => {
+  const dir = await bundle();
+  await writeFile(
+    join(dir, "requirements/r2.md"),
+    baselined(
+      doc("Requirement", "Logout", gen("2026-11-01T11:00:00+09:00")),
+      "requirements/r2.md",
+    ),
+  );
+  // Written by hand, against r2 only: no record.
+  await writeFile(
+    join(dir, "tasks/t2.md"),
+    doc("Task", "Build login v2", "depends_on: /requirements/r2.md\n"),
+  );
+  const out = await cli(dir, [
+    "supersede",
+    "tasks/t.md",
+    "tasks/t2.md",
+    "--by",
+    "human:sato",
+    "--write",
+  ]);
+  expect(out.code).toBe(0);
+  const entries = await seen(dir, "tasks/t2.md");
+  // r2: written against; r: carried over, not reviewed.
+  expect(Object.keys(entries ?? {})).toEqual(["/requirements/r2.md"]);
+  const reasons = JSON.parse(
+    (await cli(dir, ["stale", "--format", "json"])).out,
+  ).stale.find((d: { path: string }) => d.path === "tasks/t2.md")?.reasons;
+  expect(reasons).toContainEqual(
+    expect.objectContaining({
+      kind: "older-than-dependency",
+      dependency: "requirements/r.md",
+      since: "never",
+    }),
+  );
+});
