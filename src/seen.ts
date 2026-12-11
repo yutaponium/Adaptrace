@@ -287,7 +287,7 @@ export function dependencyChanged(
 // `of` to the content after it (ADR-092); one written for other content
 // stays as it is, so it still tells nothing.
 export type SeenMode =
-  | { kind: "review"; before?: Frontmatter | null }
+  | { kind: "review"; before?: Frontmatter | null; also?: string[] }
   | { kind: "created" }
   | { kind: "edit"; before: Frontmatter | null; also?: string[] };
 
@@ -338,7 +338,7 @@ export function nextSeen(
       ? propagatingTargets(bundle, mode.before, path)
       : [],
   );
-  const also = new Set(mode.kind === "edit" ? (mode.also ?? []) : []);
+  const also = new Set(mode.kind !== "created" ? (mode.also ?? []) : []);
   const own = ownOf(fm);
   const was = mode.kind === "edit" ? ownOf(mode.before) : own;
   const old = seenOf(fm);
@@ -359,7 +359,9 @@ export function nextSeen(
     // Not reviewed: its entry, if any, stays as it was before the write,
     // for the content it was written for: not as the content's record
     // moved it to the content now (withRefreshedSeen).
-    if (skipped.has(t)) {
+    // One the write itself reviewed (assess's judged dependency) is
+    // recorded, though a request about it is left.
+    if (skipped.has(t) && !also.has(t)) {
       const had =
         mode.kind === "review" && mode.before != null
           ? seenOf(mode.before).get(key)

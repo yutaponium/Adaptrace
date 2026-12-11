@@ -15,6 +15,7 @@ import { impact, stale } from "../src/impact";
 import { planMigrate } from "../src/migration";
 import {
   entryOf,
+  nextSeen,
   ownOf,
   SEEN_KEY,
   type SeenEntry,
@@ -2073,4 +2074,34 @@ test("a new document is written against a deprecated dependency too (ADR-094)", 
   expect((await seen(dir, "tasks/n.md"))?.["/requirements/r.md"]).toEqual(
     await entryNow(dir, "tasks/n.md", "requirements/r.md"),
   );
+});
+
+test("a review records a dependency it reviewed itself, though a request about it is left (ADR-094)", async () => {
+  const dir = await bundle();
+  const t = join(dir, "tasks/t.md");
+  // No entry for r, and a request about it left.
+  await writeFile(
+    t,
+    (await readFile(t, "utf8"))
+      .replace(/^dependency_versions:\n( {2}.*\n)+/m, "")
+      .replace(
+        "\n---\n",
+        "\nreview_requested:\n  - { by: adaptrace/link, at: 2026-11-05T10:00:00Z, because: /requirements/r.md }\n---\n",
+      ),
+  );
+  const b = await loadBundle(dir);
+  const fm = b.concepts.get("tasks/t.md")?.frontmatter ?? {};
+  // A review leaves it out; assess's, which judged it, records it.
+  expect(nextSeen(fm, "tasks/t.md", b, { kind: "review", before: fm })).toEqual(
+    {},
+  );
+  expect(
+    Object.keys(
+      nextSeen(fm, "tasks/t.md", b, {
+        kind: "review",
+        before: fm,
+        also: ["requirements/r.md"],
+      }),
+    ),
+  ).toEqual(["/requirements/r.md"]);
 });
