@@ -287,7 +287,7 @@ export function dependencyChanged(
 // `of` to the content after it (ADR-092); one written for other content
 // stays as it is, so it still tells nothing.
 export type SeenMode =
-  | { kind: "review" }
+  | { kind: "review"; before?: Frontmatter | null }
   | { kind: "created" }
   | { kind: "edit"; before: Frontmatter | null; also?: string[] };
 
@@ -356,10 +356,15 @@ export function nextSeen(
     const key = seenKey(t);
     const now = versionOf(bundle.concepts.get(t)?.frontmatter);
     const e = old.get(key);
-    // Not reviewed: its entry, if any, stays as it is, for the content
-    // it was written for.
+    // Not reviewed: its entry, if any, stays as it was before the write,
+    // for the content it was written for: not as the content's record
+    // moved it to the content now (withRefreshedSeen).
     if (skipped.has(t)) {
-      if (e !== undefined) next[key] = e;
+      const had =
+        mode.kind === "review" && mode.before != null
+          ? seenOf(mode.before).get(key)
+          : e;
+      if (had !== undefined) next[key] = had;
       continue;
     }
     const value =

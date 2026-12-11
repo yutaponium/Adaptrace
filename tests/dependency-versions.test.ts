@@ -2018,9 +2018,9 @@ test("a review records no version for a dependency a request left is about, nor 
   expect((await setStatus("deprecated")).code).toBe(0);
   expect((await retitle(dir, "requirements/r.md", "Login v2")).code).toBe(0);
   expect(await staleKinds(dir, "tasks/t.md")).toEqual([]);
-  await put(
-    dir,
-    "tasks/t.md",
+  // Edited by hand, so the review records new content (content_sha256).
+  await writeFile(
+    join(dir, "tasks/t.md"),
     `${await readFile(join(dir, "tasks/t.md"), "utf8")}\nMore.\n`,
   );
   expect(
