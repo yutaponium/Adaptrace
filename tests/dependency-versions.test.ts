@@ -514,9 +514,9 @@ test("a deprecated dependency passes no change on: impact and stale compare with
     ),
   );
   expect((await review(dir, "tasks/x.md")).code).toBe(0);
-  expect(Object.keys((await seen(dir, "tasks/x.md")) ?? {})).toEqual([
-    "/tasks/old.md",
-  ]);
+  // Nobody compares with a deprecated one, so a review records none for
+  // it (ADR-094).
+  expect(Object.keys((await seen(dir, "tasks/x.md")) ?? {})).toEqual([]);
   expect((await retitle(dir, "requirements/r.md", "Login v2")).code).toBe(0);
   // Listed, as reached, but its own dependency did not change; stale
   // agrees.
@@ -1953,4 +1953,93 @@ test("supersede to a new document without a record does not take the dependencie
       since: "never",
     }),
   );
+});
+
+// ADR-094: a review records only the dependencies its check covers.
+test("a review records no version for a dependency a request left is about, nor for a deprecated one (ADR-094)", async () => {
+  const dir = await bundle();
+  for (const name of ["r2", "r3"]) {
+    await put(
+      dir,
+      `requirements/${name}.md`,
+      baselined(
+        doc("Requirement", name, gen("2026-11-01T11:00:00+09:00")),
+        `requirements/${name}.md`,
+      ),
+    );
+  }
+  for (const name of ["r2", "r3"]) {
+    const out = await cli(dir, [
+      "link",
+      "tasks/t.md",
+      "--add",
+      `depends_on=/requirements/${name}.md`,
+      "--by",
+      "human:sato",
+      "--write",
+    ]);
+    expect(out.code).toBe(0);
+  }
+  // Settles the request about r2 only: r3's is left, so is r3 unreviewed.
+  const settled = await cli(dir, [
+    "review",
+    "tasks/t.md",
+    "--because",
+    "requirements/r2.md",
+    "--by",
+    "human:sato",
+    "--write",
+  ]);
+  expect(settled.code).toBe(0);
+  expect(Object.keys((await seen(dir, "tasks/t.md")) ?? {}).sort()).toEqual([
+    "/requirements/r.md",
+    "/requirements/r2.md",
+  ]);
+  // Settling it records r3 then.
+  expect((await review(dir, "tasks/t.md")).code).toBe(0);
+  expect(Object.keys((await seen(dir, "tasks/t.md")) ?? {}).sort()).toEqual([
+    "/requirements/r.md",
+    "/requirements/r2.md",
+    "/requirements/r3.md",
+  ]);
+
+  // r is deprecated and changes; a review of t looks at none of it.
+  const reviewed = await entryNow(dir, "tasks/t.md", "requirements/r.md");
+  const setStatus = (status: string) =>
+    cli(dir, [
+      "set",
+      "requirements/r.md",
+      "--set",
+      `status=${status}`,
+      "--by",
+      "human:sato",
+      "--write",
+    ]);
+  expect((await setStatus("deprecated")).code).toBe(0);
+  expect((await retitle(dir, "requirements/r.md", "Login v2")).code).toBe(0);
+  expect(await staleKinds(dir, "tasks/t.md")).toEqual([]);
+  await put(
+    dir,
+    "tasks/t.md",
+    `${await readFile(join(dir, "tasks/t.md"), "utf8")}\nMore.\n`,
+  );
+  expect(
+    (
+      await review(
+        dir,
+        "tasks/t.md",
+        "requirements/r2.md",
+        "requirements/r3.md",
+      )
+    ).code,
+  ).toBe(0);
+  // Its entry stays as it was, for the content it was written for.
+  expect((await seen(dir, "tasks/t.md"))?.["/requirements/r.md"]).toEqual(
+    reviewed,
+  );
+  // Brought back, its change shows.
+  expect((await setStatus("stable")).code).toBe(0);
+  expect(await staleKinds(dir, "tasks/t.md")).toEqual([
+    "older-than-dependency",
+  ]);
 });

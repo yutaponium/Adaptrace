@@ -718,8 +718,12 @@ test("--keep-requests records a wording fix with verified and settles no request
   expect(after.review_requested).toEqual(requestsBefore);
   expect(after.generated).toEqual(generatedBefore);
   expect(after.verified).toBeDefined();
-  // The edit is recorded; the request is left.
-  expect(await staleKinds(dir)).toEqual(["review-requested"]);
+  // The edit is recorded; the request is left, and the dependency it is
+  // about stays not reviewed against (ADR-094).
+  expect(await staleKinds(dir)).toEqual([
+    "older-than-dependency",
+    "review-requested",
+  ]);
   // Not with a change of meaning (stamp records it), nor with --because,
   // nor on a document with no request.
   const meaning = await review(dir, "--keep-requests", "--meaning-changed");
