@@ -38,8 +38,10 @@ const RECORD_KEYS: Record<string, string> = {
   generated: "use adaptrace stamp",
   verified: "use adaptrace review",
   modified: "it is written with every change",
+  // Told whatever the bundle's state, as a usage error is (ADR-095): a
+  // bundle not migrated yet migrates whole first.
   timestamp:
-    "review the document and run adaptrace migrate <document> --reviewed --by <you>, which removes it (the legacy timestamp is no record of this version)",
+    "the legacy timestamp is no record of this version: in a bundle not migrated yet, run adaptrace migrate on the whole bundle first; then review the document and run adaptrace migrate <document> --reviewed --by <you>, which removes it",
   review_requested: "use adaptrace review",
   content_sha256:
     "the hash of the content Adaptrace last wrote or recorded, written with every record; use adaptrace stamp or adaptrace review",
@@ -77,12 +79,8 @@ export function planSet(
 ): SetChange | { error: string } {
   let unset = [...new Set(options.unset)];
   let set = options.set;
-  // The entry check (ADR-082) first: a bundle not migrated yet is told to
-  // migrate before a key's own advice, which needs a migrated bundle. A
-  // document that follows the rules has a hash in every record, so a
-  // change made without one can be told.
-  const refused = entryCheck(bundle, [path]);
-  if (refused !== null) return { error: refused };
+  // What the command line alone decides comes first, whatever the
+  // bundle's state: a usage error (ADR-095).
   for (const key of [...Object.keys(set), ...unset]) {
     const why = refusedKey(key);
     if (why !== null) return usageError(why);
@@ -121,6 +119,10 @@ export function planSet(
       "an empty body would erase the document; give the new body, or leave it out to change only keys",
     );
   }
+  // Then the entry check (ADR-082): a document that follows the rules has
+  // a hash in every record, so a change made without one can be told.
+  const refused = entryCheck(bundle, [path]);
+  if (refused !== null) return { error: refused };
   const before = read(path);
   const parsed = parseDocument(before);
   if (!parsed.ok || parsed.frontmatter === null) {

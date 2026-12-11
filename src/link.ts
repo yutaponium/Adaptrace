@@ -140,28 +140,8 @@ export function planLink(
     given?: boolean;
   } = {},
 ): LinkChange | { error: string } {
-  const doc = bundle.concepts.get(path);
-  if (doc === undefined) return { error: `${path} is not in the bundle` };
-  // The entry check (ADR-082): every record and request has a hash, so a
-  // change made before without a record can be told.
-  const refused = entryCheck(bundle, [path]);
-  if (refused !== null) return { error: refused };
-  const fm = doc.frontmatter;
-  // A deprecated document changes no dependency, but for taking a
-  // supersedes off: one written back to its new document makes a cycle.
-  if (
-    fm.status === "deprecated" &&
-    !(
-      add.length === 0 &&
-      remove.length > 0 &&
-      remove.every((r) => r.key === "supersedes")
-    )
-  ) {
-    return { error: `${path} is deprecated` };
-  }
-  // The dependencies whose changes it is compared with now (ADR-088): one
-  // added again under another key is not new to it.
-  const tracked = new Set(propagatingTargets(bundle, fm, path));
+  // What the command line alone decides comes first, whatever the
+  // bundle's state: a usage error (ADR-095).
   if (add.length === 0 && remove.length === 0) {
     return usageError("nothing to change: give --add or --remove");
   }
@@ -189,6 +169,35 @@ export function planLink(
       );
     }
   }
+  // A review, with or without a change of meaning, checks the
+  // dependencies (ADR-072); a change only, none. --reviewed needs --add.
+  if (!options.reviewed && (options.ack ?? []).length > 0) {
+    return usageError(
+      `--ack is for a record of a review (--reviewed); ${options.meaningChanged ? "--meaning-changed alone records a change of meaning, no review" : add.length === 0 ? "removing alone is no review" : "adding without --reviewed writes review requests"}`,
+    );
+  }
+  const doc = bundle.concepts.get(path);
+  if (doc === undefined) return { error: `${path} is not in the bundle` };
+  // The entry check (ADR-082): every record and request has a hash, so a
+  // change made before without a record can be told.
+  const refused = entryCheck(bundle, [path]);
+  if (refused !== null) return { error: refused };
+  const fm = doc.frontmatter;
+  // A deprecated document changes no dependency, but for taking a
+  // supersedes off: one written back to its new document makes a cycle.
+  if (
+    fm.status === "deprecated" &&
+    !(
+      add.length === 0 &&
+      remove.length > 0 &&
+      remove.every((r) => r.key === "supersedes")
+    )
+  ) {
+    return { error: `${path} is deprecated` };
+  }
+  // The dependencies whose changes it is compared with now (ADR-088): one
+  // added again under another key is not new to it.
+  const tracked = new Set(propagatingTargets(bundle, fm, path));
   const lists = new Map<string, string[]>();
   const listOf = (key: string): string[] | { error: string } => {
     const had = lists.get(key);
@@ -339,11 +348,6 @@ export function planLink(
   // A review, with or without a change of meaning, checks the
   // dependencies (ADR-072); a change only, none.
   const reviews = options.reviewed === true && added.length > 0;
-  if (!reviews && (options.ack ?? []).length > 0) {
-    return usageError(
-      `--ack is for a record of a review (--reviewed); this change writes ${record === "generated" ? (draft ? "generated (a draft)" : "generated (a change of meaning, no review)") : record === "modified" ? "only modified (removing alone is no review)" : "review requests"}`,
-    );
-  }
   if (!draft) {
     // A change made before without a record would be taken as recorded.
     if (staleGenerated(bundle, doc) !== undefined) {

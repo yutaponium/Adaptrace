@@ -396,6 +396,11 @@ test("sync --resolve: per task, and usage errors", async () => {
     expect(String(error.mock.calls.at(-1)?.[0])).toContain(
       "not a Task linked to a Backlog.md task",
     );
+    // A key that names nothing is a typo: a usage error (ADR-095).
+    expect(await run([...args, "--resolve", "tasks/typo.md=backlog"])).toBe(2);
+    expect(String(error.mock.calls.at(-1)?.[0])).toContain(
+      "names no document in the bundle and no Backlog.md task",
+    );
     expect(
       await run([
         ...args,

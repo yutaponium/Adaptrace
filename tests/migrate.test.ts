@@ -1936,7 +1936,7 @@ test("--no-git is refused on a migrated bundle, and with named documents", async
   }
 });
 
-test("set --unset timestamp in a bundle not migrated yet is told to migrate first", async () => {
+test("set --unset timestamp in a bundle not migrated yet is told to migrate the bundle first", async () => {
   const r = await repo();
   try {
     await r.write("req/a.md", DOC("timestamp: 2026-01-01T00:00:00Z\n"));
@@ -1951,10 +1951,13 @@ test("set --unset timestamp in a bundle not migrated yet is told to migrate firs
       "--bundle",
       r.bundle,
     ]);
-    expect(out.code).toBe(1);
+    // A usage error, whatever the bundle's state (ADR-095): its advice
+    // starts with the whole bundle's migration.
+    expect(out.code).toBe(2);
     const first = out.out.split("\n")[0] ?? "";
-    expect(first).toContain("run adaptrace migrate");
-    expect(first).not.toContain("--reviewed");
+    expect(first).toContain(
+      "in a bundle not migrated yet, run adaptrace migrate on the whole bundle first",
+    );
   } finally {
     await rm(r.dir, { recursive: true, force: true });
   }
