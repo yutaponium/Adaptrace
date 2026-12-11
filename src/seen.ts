@@ -273,6 +273,8 @@ export function dependencyChanged(
 //   review request still left after the write is about (nobody reviewed
 //   the document against it yet), and a deprecated one (nobody compares
 //   with it, so nobody looked at its changes);
+// - created: a new document, written against every dependency as it is,
+//   deprecated ones too;
 // - edit: none is, but for `also`; a document without a record before the
 //   write (`before`) gets those it has no entry for when the write gives
 //   it its first record (generated), as its writer wrote it against them;
@@ -286,6 +288,7 @@ export function dependencyChanged(
 // stays as it is, so it still tells nothing.
 export type SeenMode =
   | { kind: "review" }
+  | { kind: "created" }
   | { kind: "edit"; before: Frontmatter | null; also?: string[] };
 
 // The dependencies a review does not record (ADR-094): those its review
@@ -319,7 +322,7 @@ export function nextSeen(
   bundle: Bundle,
   mode: SeenMode,
 ): Record<string, SeenEntry> {
-  const all = mode.kind === "review" || mode.before === null;
+  const all = mode.kind !== "edit" || mode.before === null;
   // The first record of a document written before: the dependencies it
   // has no entry for are taken as it was written against them; an entry
   // it has stays, as it tells what it was written against (ADR-090).

@@ -2043,3 +2043,34 @@ test("a review records no version for a dependency a request left is about, nor 
     "older-than-dependency",
   ]);
 });
+
+test("a new document is written against a deprecated dependency too (ADR-094)", async () => {
+  const dir = await bundle();
+  const out = await cli(dir, [
+    "set",
+    "requirements/r.md",
+    "--set",
+    "status=deprecated",
+    "--by",
+    "human:sato",
+    "--write",
+  ]);
+  expect(out.code).toBe(0);
+  const made = await cli(dir, [
+    "new",
+    "tasks/n.md",
+    "--type",
+    "Task",
+    "--title",
+    "N",
+    "--set",
+    "depends_on=/requirements/r.md",
+    "--by",
+    "human:sato",
+    "--write",
+  ]);
+  expect(made.code).toBe(0);
+  expect((await seen(dir, "tasks/n.md"))?.["/requirements/r.md"]).toEqual(
+    await entryNow(dir, "tasks/n.md", "requirements/r.md"),
+  );
+});
