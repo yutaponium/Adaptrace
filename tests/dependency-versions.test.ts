@@ -2034,10 +2034,11 @@ test("a review records no version for a dependency a request left is about, nor 
       )
     ).code,
   ).toBe(0);
-  // Its entry stays as it was, for the content it was written for.
-  expect((await seen(dir, "tasks/t.md"))?.["/requirements/r.md"]).toEqual(
-    reviewed,
-  );
+  // Its entry is kept as an edit keeps it: the version it was reviewed
+  // against stays, and its of follows the content.
+  const kept = (await seen(dir, "tasks/t.md"))?.["/requirements/r.md"];
+  expect(kept).toMatchObject({ by: reviewed?.by, at: reviewed?.at });
+  expect(kept?.of).toBe(ownOf(await fmOf(dir, "tasks/t.md")) ?? undefined);
   // Brought back, its change shows.
   expect((await setStatus("stable")).code).toBe(0);
   expect(await staleKinds(dir, "tasks/t.md")).toEqual([
@@ -2092,14 +2093,11 @@ test("a review records a dependency it reviewed itself, though a request about i
   const b = await loadBundle(dir);
   const fm = b.concepts.get("tasks/t.md")?.frontmatter ?? {};
   // A review leaves it out; assess's, which judged it, records it.
-  expect(nextSeen(fm, "tasks/t.md", b, { kind: "review", before: fm })).toEqual(
-    {},
-  );
+  expect(nextSeen(fm, "tasks/t.md", b, { kind: "review" })).toEqual({});
   expect(
     Object.keys(
       nextSeen(fm, "tasks/t.md", b, {
         kind: "review",
-        before: fm,
         also: ["requirements/r.md"],
       }),
     ),

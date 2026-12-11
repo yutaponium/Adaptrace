@@ -76,7 +76,7 @@ export function seenModeOf(
   return kind === "created"
     ? { kind: "created" }
     : RECORD_RULES[kind].dependencies === "all"
-      ? { kind: "review", before, also }
+      ? { kind: "review", also }
       : { kind: "edit", before, also };
 }
 

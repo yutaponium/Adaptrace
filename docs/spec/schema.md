@@ -351,8 +351,8 @@ dependency_versions:
 
   | 種類 | コマンド | `dependency_versions` | `generated`（依存元が比べる版） |
   |---|---|---|---|
-  | 見直し | `review`（`--keep-requests` も含む）、`link --reviewed`、`migrate --reviewed`、`assess` の `verified` の更新案 | すべての依存先の今の版 | 書かない |
-  | 意味の変わった見直し | `review --meaning-changed`、`migrate --reviewed --meaning-changed`、`link --reviewed --meaning-changed`。タイトル、依存関係、`sources` を手で変えた文書の `migrate --reviewed` | すべての依存先の今の版 | 書く |
+  | 見直し | `review`（`--keep-requests` も含む）、`link --reviewed`、`migrate --reviewed`、`assess` の `verified` の更新案 | すべての依存先の今の版（下の例外を除く） | 書かない |
+  | 意味の変わった見直し | `review --meaning-changed`、`migrate --reviewed --meaning-changed`、`link --reviewed --meaning-changed`。タイトル、依存関係、`sources` を手で変えた文書の `migrate --reviewed` | すべての依存先の今の版（下の例外を除く） | 書く |
   | 意味の変更 | `stamp`、下書きの `link`、外すだけの `link --meaning-changed`、`assess` の `generated` の更新案 | 今の値を残す（外した依存先の項目は削除する） | 書く |
   | 見直しの依頼 | 依頼を書く `link`、`supersede` が付け替える依存元 | 今の値を残す | 書かない |
   | 編集 | `set`、`sync` の取り込み、MCPの `propose_update`、`supersede` の新しい文書 | 今の値を残す | 内容が変われば書く |
@@ -360,7 +360,7 @@ dependency_versions:
   | 新しい文書 | `new`、`extract --write`、`meeting --write`、`sync` の新しいタスク、MCPの `propose_document` | すべての依存先の今の版 | 書く |
 
   - 「すべての依存先の今の版」を書く見直しは、書く前に、下の「`verified` を書く前の確認」で確認します
-  - 見直しでも、確認から除いた依存先のうち次のものは、項目を変えません（[ADR-094](../../.adaptrace/decisions/adr-094-review-unchecked-dependencies.md)）。見直していないためです。項目がなければ、書きません
+  - 例外：見直しでも、確認から除いた依存先のうち次のものは、編集と同じく項目を残します（[ADR-094](../../.adaptrace/decisions/adr-094-review-unchecked-dependencies.md)）。見直していないためです。依存先の版は変えず、項目がなければ書きません。見直しで文書の内容が変わったときは、ほかの編集と同じく `of` を新しい内容に移します
     - 書き込みの後に残る見直しの依頼の `because` の文書。`review --keep-requests` と、`--because` で選ばなかった依頼です。依頼を済ませる見直しで、その依存先の今の版を書きます。`assess` の `verified` の更新案は依頼を済ませませんが、判定した依存先の今の版は書きます
     - `status: deprecated` の依存先。廃止した依存先とは比べないので、その変更をだれも見ていません。廃止をやめて `stable` に戻すと、見直しの後の変更が `stale` に示されます
   - 「今の値を残す」書き込みでも、文書の `content_sha256` が変われば、残す項目の `of` を新しい内容に書き直します。版は変えません。書き直すのは、書き込みの前の内容について書かれた項目だけです。別の内容について書かれた項目は、そのまま残します（[ADR-092](../../.adaptrace/decisions/adr-092-dependency-versions.md)）。こうすると、内容の変更と見直しを別のブランチで行ってマージすると、同じ行が競合します。どちらの行を選んでも、合わない項目は見直していないものとして `stale` に示されます
@@ -506,7 +506,7 @@ adaptrace stamp decisions/adr-0002-ses.md --by human:sato  # 内容を変えた�
 
 ### `verified` を書く前の確認
 
-見直しの記録は、すべての依存先の今の版を `dependency_versions` に書きます（上の「依存先の見直しの記録」）。`stale` の `older-than-dependency` は、すべて消えます。そのため、見直しを記録するコマンドは、最後の見直しの後に変わった依存先があれば断ります（[ADR-072](../../.adaptrace/decisions/adr-072-link-and-settle.md)、[ADR-088](../../.adaptrace/decisions/adr-088-dependency-hash.md)）。
+見直しの記録は、依存先の今の版を `dependency_versions` に書きます（上の「依存先の見直しの記録」）。その依存先の `stale` の `older-than-dependency` は消えます。残す依頼の依存先と、廃止した依存先は除きます（ADR-094）。そのため、見直しを記録するコマンドは、最後の見直しの後に変わった依存先があれば断ります（[ADR-072](../../.adaptrace/decisions/adr-072-link-and-settle.md)、[ADR-088](../../.adaptrace/decisions/adr-088-dependency-hash.md)）。
 
 - 対象は、`link --reviewed`、`review`（`--meaning-changed` と `--keep-requests` のときも含む）、`migrate --reviewed`（`--meaning-changed` のときも含む）です。編集の記録（`stamp`、`set`、MCPの `propose_update`）は、依存先の見直しを記録しないので、確認しません。`assess` は、`none` と `minor` の判定で `verified` を書く更新案を作らず、その理由を示します
 - その操作が扱う依存先は除きます。`link` では、`stale` がたどるキー（`depends_on`、`derived_from`、`satisfies`）に新しく加えた依存先と、外した依存先です。それまで別のキーでたどっていた依存先を加えても、除きません。外した後も、たどるキーに残る依存先も除きません。`assess` では、判定した依存先です。また、どのコマンドでも、見直しの依頼の項目に `because` として書かれた文書は除きます。削除する依頼も、残す依頼も含みます。残す依頼は `stale` に示され続け、削除する依頼はその操作で見直したためです。残す依頼の `because` の文書は、見直したと記録しません（上の「依存先の見直しの記録」）

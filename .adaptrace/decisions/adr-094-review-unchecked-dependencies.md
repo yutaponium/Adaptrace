@@ -7,13 +7,13 @@ depends_on:
   - /decisions/adr-088-dependency-hash.md
   - /decisions/adr-072-link-and-settle.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-11T03:57:55Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-11T04:16:01Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T04:16:01Z }
-content_sha256: { frontmatter: "v1:4e7db6aae293e4ed8f52854602eee147bd56c282132ceadce1cee63936bc9b08", body: "v1:fa9c92d8a7af1929248ba1f7690476b923995e2b9d949e56903a1086cb5f34d1" }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-11T04:21:44Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T04:21:44Z }
+content_sha256: { frontmatter: "v1:4e7db6aae293e4ed8f52854602eee147bd56c282132ceadce1cee63936bc9b08", body: "v1:c4f7e90cda57824044aba0fdbee325c796f5c9a64f1bc0f39a413d68a75d6cb3" }
 dependency_versions:
-  /decisions/adr-072-link-and-settle.md: { by: claude-code/claude-opus-5-5, at: 2026-12-04T03:19:37Z, of: 4e7db6aa/fa9c92d8 }
-  /decisions/adr-088-dependency-hash.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T06:26:46Z, of: 4e7db6aa/fa9c92d8 }
-  /decisions/adr-092-dependency-versions.md: { by: claude-code/claude-opus-5-5, at: 2026-12-11T02:48:05Z, of: 4e7db6aa/fa9c92d8 }
+  /decisions/adr-072-link-and-settle.md: { by: claude-code/claude-opus-5-5, at: 2026-12-04T03:19:37Z, of: 4e7db6aa/c4f7e90c }
+  /decisions/adr-088-dependency-hash.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T06:26:46Z, of: 4e7db6aa/c4f7e90c }
+  /decisions/adr-092-dependency-versions.md: { by: claude-code/claude-opus-5-5, at: 2026-12-11T02:48:05Z, of: 4e7db6aa/c4f7e90c }
 ---
 
 # 見直しの記録は、確認から除いた依存先の版を書かない
@@ -27,16 +27,16 @@ dependency_versions:
 
 ## 決定
 
-- 見直しの記録でも、次の依存先の項目は変えない。項目がなければ、書かない
+- 見直しの記録でも、次の依存先の項目は、編集と同じく残す。依存先の版は変えない。項目がなければ、書かない
   - 書き込みの後に残る見直しの依頼の `because` の文書
   - `status: deprecated` の依存先
-- 項目は、書かれたときの `of` のまま残す。見直していないので、今の内容に結び付けない
+- 見直しで文書の内容が変わったときは、ほかの編集と同じく、項目の `of` を新しい内容に移す（ADR-092）。版を残すので、依存先が変わっていれば `stale` に示される。`of` を移さないと、変わっていない依存先まで `since: content` として示される
 - 依頼を済ませる見直しで、その依存先の今の版を書く
 - `assess` の `verified` の更新案は、依頼を済ませないが、判定した依存先は見直したので今の版を書く
 - 新しい文書と編集の記録は変えない
 
 ## 結果
 
-- 依頼を残す見直しの前後で、`stale` の結果が変わらない。依頼の依存先は、依頼と並んで示され続ける
+- 依頼を残す見直しで、依頼の依存先の版は変わらない。最後の見直しの後に変わった依存先は、依頼と並んで示され続ける
 - 廃止をやめた依存先の変更が、依存元の `stale` に示される
 - 項目は保守的な方向にしか変わらない。既存のバンドルの変換は要らない

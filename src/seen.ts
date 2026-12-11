@@ -269,7 +269,7 @@ export function dependencyChanged(
 // What a write does to dependency_versions:
 // - review: every dependency is recorded as reviewed now (the check before
 //   a review, --ack, made sure each changed one was looked at), but for
-//   those the check leaves out, which keep their entry (ADR-094): one a
+//   those the check leaves out, kept as an edit keeps them (ADR-094): one a
 //   review request still left after the write is about (nobody reviewed
 //   the document against it yet), and a deprecated one (nobody compares
 //   with it, so nobody looked at its changes);
@@ -287,7 +287,7 @@ export function dependencyChanged(
 // `of` to the content after it (ADR-092); one written for other content
 // stays as it is, so it still tells nothing.
 export type SeenMode =
-  | { kind: "review"; before?: Frontmatter | null; also?: string[] }
+  | { kind: "review"; also?: string[] }
   | { kind: "created" }
   | { kind: "edit"; before: Frontmatter | null; also?: string[] };
 
@@ -356,17 +356,13 @@ export function nextSeen(
     const key = seenKey(t);
     const now = versionOf(bundle.concepts.get(t)?.frontmatter);
     const e = old.get(key);
-    // Not reviewed: its entry, if any, stays as it was before the write,
-    // for the content it was written for: not as the content's record
-    // moved it to the content now (withRefreshedSeen).
-    // One the write itself reviewed (assess's judged dependency) is
-    // recorded, though a request about it is left.
+    // Not reviewed: its entry, if any, is kept as an edit keeps it (its
+    // version stays; the content's record moved its `of` with the content
+    // when it was written for the content before, ADR-092). One the write
+    // itself reviewed (assess's judged dependency) is recorded, though a
+    // request about it is left.
     if (skipped.has(t) && !also.has(t)) {
-      const had =
-        mode.kind === "review" && mode.before != null
-          ? seenOf(mode.before).get(key)
-          : e;
-      if (had !== undefined) next[key] = had;
+      if (e !== undefined) next[key] = e;
       continue;
     }
     const value =
