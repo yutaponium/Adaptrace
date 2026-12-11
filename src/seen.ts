@@ -272,7 +272,10 @@ export function dependencyChanged(
 // - edit: none is, but for `also`; a document without a record before the
 //   write (`before`) gets those it has no entry for when the write gives
 //   it its first record (generated), as its writer wrote it against them;
-//   a write that leaves it with no record takes none (ADR-090);
+//   only those it had before the write: one the write adds (supersede
+//   carrying a dependency over, sync importing one) was not written
+//   against, so it is not taken; a write that leaves it with no record
+//   takes none (ADR-090);
 // either way, entries for documents it no longer depends on are dropped,
 // and a kept entry written for the content before the write moves its
 // `of` to the content after it (ADR-092); one written for other content
@@ -298,6 +301,13 @@ export function nextSeen(
     mode.before !== null &&
     !hasRecord({ frontmatter: mode.before }) &&
     hasRecord({ frontmatter: fm });
+  // The dependencies it had before the write: the only ones its writer
+  // wrote it against.
+  const had = new Set(
+    first && mode.kind === "edit" && mode.before !== null
+      ? propagatingTargets(bundle, mode.before, path)
+      : [],
+  );
   const also = new Set(mode.kind === "edit" ? (mode.also ?? []) : []);
   const own = ownOf(fm);
   const was = mode.kind === "edit" ? ownOf(mode.before) : own;
@@ -320,7 +330,7 @@ export function nextSeen(
             : kept(e)
         : e !== undefined
           ? kept(e)
-          : first && now !== null
+          : first && had.has(t) && now !== null
             ? entryOf(now, own)
             : undefined;
     if (value !== undefined) next[key] = value;
