@@ -31,7 +31,7 @@ async function report(
 }
 
 const rows = (r: Awaited<ReturnType<typeof report>>) =>
-  r.items.map((i) => [i.step, i.status, i.path]);
+  r.items.map((i) => [i.step, i.review, i.path]);
 
 test("judges each document upstream first, against what it depends on in the range", async () => {
   const r = await report("change-requests/cr-sms.md");
@@ -51,10 +51,10 @@ test("judges each document upstream first, against what it depends on in the ran
   ]);
   const mfa = r.items[0];
   expect(mfa?.origin).toBe(true);
-  expect(r.items.find((i) => i.path === "wbs/wbs.md")?.newer).toEqual([
+  expect(r.items.find((i) => i.path === "wbs/wbs.md")?.changed).toEqual([
     "scope/scope.md",
   ]);
-  expect(r.items.find((i) => i.path === "plans/comms.md")?.newer).toEqual([]);
+  expect(r.items.find((i) => i.path === "plans/comms.md")?.changed).toEqual([]);
   expect(
     r.items.find((i) => i.path === "schedule/schedule.md")?.waitingFor,
   ).toEqual(["wbs/wbs.md"]);
@@ -71,13 +71,13 @@ test("updating the change request itself afterwards does not undo the reviews", 
     raw: SMS_RECEIVED,
     source: "received_at",
   });
-  expect(r.items[0]?.status).toBe("reviewed");
+  expect(r.items[0]?.review).toBe("reviewed");
   // Without received_at, the request's last update is all there is.
   const without = await report("change-requests/cr-sms.md", [
     { path: "change-requests/cr-sms.md", text: SMS },
   ]);
   expect(without.baseline?.source).toBe("generated.at");
-  expect(without.items[0]?.status).toBe("to-review");
+  expect(without.items[0]?.review).toBe("to-review");
   // A received_at that cannot be read is passed over, with a warning.
   const bad = await report("change-requests/cr-sms.md", [
     {
@@ -87,7 +87,7 @@ test("updating the change request itself afterwards does not undo the reviews", 
   ]);
   expect(bad.baseline?.source).toBe("generated.at");
   expect(bad.badReceivedAt).toBe("2026-11-01");
-  expect(bad.items[0]?.status).toBe("to-review");
+  expect(bad.items[0]?.review).toBe("to-review");
   expect(formatProgress(bad, false)).toContain(
     "Warning: received_at 2026-11-01 is not a datetime with a UTC offset",
   );
@@ -102,8 +102,8 @@ test("linking to the request without updating the document is not a review", asy
   ]);
   expect(r.items[0]).toMatchObject({
     path: "requirements/mfa.md",
-    status: "to-review",
-    newer: ["change-requests/cr-sms.md"],
+    review: "to-review",
+    changed: ["change-requests/cr-sms.md"],
   });
   // Nothing below it is reviewed before it is.
   expect(r.counts.reviewed).toBe(0);
@@ -117,8 +117,8 @@ test("reviewing upstream turns the waiting document into one to review", async (
     },
   ]);
   const schedule = r.items.find((i) => i.path === "schedule/schedule.md");
-  expect(schedule?.status).toBe("to-review");
-  expect(schedule?.newer).toEqual(["wbs/wbs.md"]);
+  expect(schedule?.review).toBe("to-review");
+  expect(schedule?.changed).toEqual(["wbs/wbs.md"]);
 });
 
 test("done when every document is reviewed, and when nothing is linked yet", async () => {
@@ -138,7 +138,11 @@ test("a draft is not reviewed, however new it is (ADR-063)", async () => {
     },
   ]);
   const draft = r.items.find((i) => i.path === "meetings/2026-12-01-weekly.md");
-  expect(draft).toMatchObject({ status: "to-review", draft: true, newer: [] });
+  expect(draft).toMatchObject({
+    review: "to-review",
+    draft: true,
+    changed: [],
+  });
   expect(r.done).toBe(false);
   expect(formatProgress(r, false)).toContain(
     "meetings/2026-12-01-weekly.md  a draft (status: draft)",
@@ -167,11 +171,11 @@ test("documents waiting for a draft, directly or further down (ADR-063)", async 
     waitsForDraft: false,
   });
   expect(of("tasks/t.md")).toMatchObject({
-    status: "waiting",
+    review: "waiting",
     waitsForDraft: true,
   });
   expect(of("tasks/u.md")).toMatchObject({
-    status: "waiting",
+    review: "waiting",
     waitsForDraft: true,
   });
   // Not a document that waits for something else.
@@ -189,7 +193,7 @@ test("documents waiting for a draft, directly or further down (ADR-063)", async 
     },
   ]);
   expect(two.items.find((i) => i.path === "tasks/t.md")).toMatchObject({
-    status: "waiting",
+    review: "waiting",
     draft: true,
     waitsForDraft: false,
   });
@@ -206,7 +210,7 @@ test("documents waiting for a draft, directly or further down (ADR-063)", async 
     },
   ]);
   expect(plain.items.find((i) => i.path === "tasks/w.md")).toMatchObject({
-    status: "waiting",
+    review: "waiting",
     waitsForDraft: false,
   });
   expect(progressToJson(plain)).toMatchObject({
@@ -282,7 +286,7 @@ test("the CLI exits 1 until every document is reviewed", async () => {
   });
   expect(json.items[0]).toMatchObject({
     path: "requirements/mfa.md",
-    status: "reviewed",
+    review: "reviewed",
     updated: { at: "2026-11-02T10:00:00+09:00", source: "generated.at" },
   });
   const error = spyOn(console, "error").mockImplementation(() => {});
@@ -313,7 +317,7 @@ test("the documents of a cycle are not compared with each other", async () => {
         text: doc(b ?? null, ["/requirements/mfa.md", "/cyc/a.md"]),
       },
     ]);
-    const status = (p: string) => r.items.find((i) => i.path === p)?.status;
+    const status = (p: string) => r.items.find((i) => i.path === p)?.review;
     expect([status("cyc/a.md"), status("cyc/b.md")]).toEqual([
       "reviewed",
       "reviewed",
@@ -334,7 +338,7 @@ test("a cycle waits as a whole while one of its documents waits", async () => {
     },
   ]);
   const a = r.items.find((i) => i.path === "cyc/a.md");
-  expect(a?.status).toBe("waiting");
+  expect(a?.review).toBe("waiting");
   // The cycle shares b's dependency outside it.
   expect(a?.waitingFor).toEqual(["wbs/wbs.md"]);
   expect(r.items.find((i) => i.path === "cyc/b.md")?.waitingFor).toEqual([
@@ -376,7 +380,7 @@ test("a cycle shares the baseline of the document in it that starts the change",
     [1, "waiting", "cyc/a.md"],
     [1, "to-review", "cyc/b.md"],
   ]);
-  expect(r.items[1]?.newer).toEqual(["change-requests/cr-new.md"]);
+  expect(r.items[1]?.changed).toEqual(["change-requests/cr-new.md"]);
   expect(r.done).toBe(false);
 });
 
@@ -393,6 +397,6 @@ test("a document below a cycle that waits also waits", async () => {
     { path: "cyc/c.md", text: doc("2026-11-24T00:00:00Z", ["/cyc/a.md"]) },
   ]);
   const c = r.items.find((i) => i.path === "cyc/c.md");
-  expect(c?.status).toBe("waiting");
+  expect(c?.review).toBe("waiting");
   expect(c?.waitingFor).toEqual(["cyc/a.md"]);
 });

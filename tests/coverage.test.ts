@@ -11,7 +11,7 @@ const MILESTONE = "milestones/m1-release.md";
 
 test("each live requirement with what satisfies it", () => {
   const report = coverage(bundle, graph);
-  expect(report.requirements.map((r) => [r.path, r.status])).toEqual([
+  expect(report.requirements.map((r) => [r.path, r.coverage])).toEqual([
     // "Done" is done in any case; v2 is not. A Decision tracks no work.
     ["requirements/req-1-login.md", "open"],
     // The deprecated task is left out.
@@ -30,7 +30,7 @@ test("each live requirement with what satisfies it", () => {
   const satisfiers = (path: string) =>
     report.requirements
       .find((r) => r.path === path)
-      ?.satisfiers.map((s) => [s.path, s.status, s.done, s.counted]);
+      ?.satisfiers.map((s) => [s.path, s.coverage, s.done, s.counted]);
   expect(satisfiers("requirements/req-1-login.md")).toEqual([
     ["decisions/adr-1-idp.md", null, null, true],
     ["tasks/t-a-login.md", null, true, true],
@@ -53,7 +53,7 @@ test("a milestone's scope and what counts in it", () => {
     state: null,
     due: "2026-12-25",
   });
-  expect(report.requirements.map((r) => [r.path, r.status])).toEqual([
+  expect(report.requirements.map((r) => [r.path, r.coverage])).toEqual([
     // The v2 task is outside the milestone, and does not count.
     ["requirements/req-1-login.md", "covered"],
     ["requirements/req-2-mfa.md", "open"],
@@ -96,12 +96,12 @@ test("closed and implemented are done by default, as in stale (ADR-063)", async 
   });
   const report = coverage(b.bundle, b.graph);
   expect(report.done).toEqual(["done", "closed", "implemented"]);
-  expect(report.requirements.map((r) => r.status)).toEqual(["covered"]);
+  expect(report.requirements.map((r) => r.coverage)).toEqual(["covered"]);
 });
 
 test("--done and --type change what counts", () => {
   const report = coverage(bundle, graph, { done: ["in_progress", "to_do"] });
-  expect(report.requirements.map((r) => r.status)).toEqual([
+  expect(report.requirements.map((r) => r.coverage)).toEqual([
     // "Done" is no longer a done state.
     "open",
     "covered",
@@ -115,7 +115,7 @@ test("--done and --type change what counts", () => {
     "open",
   ]);
   const decisions = coverage(bundle, graph, { types: ["Decision"] });
-  expect(decisions.requirements.map((r) => [r.path, r.status])).toEqual([
+  expect(decisions.requirements.map((r) => [r.path, r.coverage])).toEqual([
     ["decisions/adr-1-idp.md", "uncovered"],
     ["decisions/adr-2-otp.md", "uncovered"],
   ]);
@@ -179,7 +179,7 @@ test("only a milestone that delivers a waited requirement counts", async () => {
   // m1 waits for rx, part of which m2 delivers: m2 counts, and its work is
   // left. Its own work is not walked into, and what else it satisfies (x)
   // is not shown. rs (not shown) counts all its work.
-  expect(report.requirements.map((r) => [r.path, r.status])).toEqual([
+  expect(report.requirements.map((r) => [r.path, r.coverage])).toEqual([
     ["r1.md", "covered"],
     ["rx.md", "open"],
   ]);
@@ -191,7 +191,9 @@ test("only a milestone that delivers a waited requirement counts", async () => {
   expect(report.scope?.map((i) => i.path)).toEqual(["rx.md", "t1.md", "t4.md"]);
   // Without the milestone, m2's work is left.
   const all = coverage(b.bundle, b.graph);
-  expect(all.requirements.find((r) => r.path === "rx.md")?.status).toBe("open");
+  expect(all.requirements.find((r) => r.path === "rx.md")?.coverage).toBe(
+    "open",
+  );
 });
 
 test("a shown requirement has one status, and owners may be a list", async () => {
@@ -204,12 +206,12 @@ test("a shown requirement has one status, and owners may be a list", async () =>
     "t2.md": "type: Task\nstate: to_do\nsatisfies: /r2.md",
   });
   const report = coverage(b.bundle, b.graph, { milestone: "m1.md" });
-  expect(report.requirements.map((r) => [r.path, r.status])).toEqual([
+  expect(report.requirements.map((r) => [r.path, r.coverage])).toEqual([
     ["r1.md", "covered"],
     ["r2.md", "covered"],
   ]);
   const r1 = report.requirements.find((r) => r.path === "r1.md");
-  expect(r1?.satisfiers.find((s) => s.path === "r2.md")?.status).toBe(
+  expect(r1?.satisfiers.find((s) => s.path === "r2.md")?.coverage).toBe(
     "covered",
   );
   expect(report.scope?.[0]?.owner).toBe("sato, kato");
@@ -228,7 +230,7 @@ test("a milestone that satisfies a requirement is done by its state", async () =
     coverage(b.bundle, b.graph),
     coverage(b.bundle, b.graph, { milestone: "m1.md" }),
   ]) {
-    expect(report.requirements.map((r) => [r.path, r.status])).toEqual([
+    expect(report.requirements.map((r) => [r.path, r.coverage])).toEqual([
       ["r0.md", "covered"],
       ["r1.md", "open"],
     ]);
@@ -278,7 +280,7 @@ test("another release's work counts only for a requirement the milestone waits f
   const report = coverage(b.bundle, b.graph, { milestone: "m1.md" });
   // m1 waits for r1: t5 (m2's work) counts, though it is not in m1's scope.
   // r2 is shown because t1 satisfies it: m2 does not count there.
-  expect(report.requirements.map((r) => [r.path, r.status])).toEqual([
+  expect(report.requirements.map((r) => [r.path, r.coverage])).toEqual([
     ["r1.md", "open"],
     ["r2.md", "covered"],
   ]);
@@ -315,7 +317,7 @@ test("a shown requirement has one status, however it is reached", async () => {
     "t9.md": "type: Task\nstate: to_do\nsatisfies: /r3.md",
   });
   const report = coverage(b.bundle, b.graph, { milestone: "m.md" });
-  expect(report.requirements.map((r) => [r.path, r.status])).toEqual([
+  expect(report.requirements.map((r) => [r.path, r.coverage])).toEqual([
     ["r1.md", "covered"],
     ["r3.md", "covered"],
   ]);
@@ -333,7 +335,7 @@ test("a draft does not satisfy a requirement: it stays open (ADR-063)", async ()
     "t1.md": "type: Task\nstatus: draft\nstate: done\nsatisfies: /r3.md",
   });
   const report = coverage(b.bundle, b.graph);
-  expect(report.requirements.map((r) => [r.path, r.status])).toEqual([
+  expect(report.requirements.map((r) => [r.path, r.coverage])).toEqual([
     // Only a draft: open, not uncovered, so the draft is seen.
     ["r1.md", "open"],
     // An approved Decision and a draft one: open until the draft is settled.
@@ -358,7 +360,7 @@ test("a draft does not satisfy a requirement: it stays open (ADR-063)", async ()
       "type: Task\nstatus: draft\nstate: done\ndue: 2026-12-20\nsatisfies: /r.md",
   });
   const scoped = coverage(m.bundle, m.graph, { milestone: "m.md" });
-  expect(scoped.requirements.map((r) => [r.path, r.status])).toEqual([
+  expect(scoped.requirements.map((r) => [r.path, r.coverage])).toEqual([
     ["r.md", "open"],
   ]);
   expect(scoped.scope?.map((i) => [i.path, i.done, i.draft, i.late])).toEqual([

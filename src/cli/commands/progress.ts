@@ -83,17 +83,17 @@ export function formatProgress(
     return lines.join("\n");
   }
   const detail = (i: ProgressReport["items"][number]) => {
-    if (i.status === "waiting") {
+    if (i.review === "waiting") {
       return `after ${i.waitingFor.map(c).join(", ")}${i.draft ? "; a draft (status: draft)" : i.waitsForDraft ? "; waits for a draft" : ""}`;
     }
-    if (i.status === "to-review") {
+    if (i.review === "to-review") {
       const why = [
         i.draft ? "a draft (status: draft)" : null,
         i.requested ? "a review request left (review_requested)" : null,
         i.updated === null
           ? "update date unknown"
-          : i.newer.length > 0
-            ? `older than ${i.newer.map(c).join(", ")}`
+          : i.changed.length > 0
+            ? `older than ${i.changed.map(c).join(", ")}`
             : null,
       ].filter((x) => x !== null);
       return why.join("; ");
@@ -107,7 +107,7 @@ export function formatProgress(
     );
     for (const i of items) {
       lines.push(
-        `| ${i.step} | ${STATUS_LABEL[i.status]} | ${docLink(i.title, i.path, linkBase, true).replace(/\s*\n\s*/g, " ")} | ${detail(i).replace(/\|/g, "\\|")} |`,
+        `| ${i.step} | ${STATUS_LABEL[i.review]} | ${docLink(i.title, i.path, linkBase, true).replace(/\s*\n\s*/g, " ")} | ${detail(i).replace(/\|/g, "\\|")} |`,
       );
     }
   } else {
@@ -118,7 +118,7 @@ export function formatProgress(
     for (const i of items) {
       const d = detail(i);
       lines.push(
-        `  ${String(i.step).padStart(stepWidth)}  ${STATUS_LABEL[i.status].padEnd(width)}  ${i.path}${d ? `  ${d}` : ""}`,
+        `  ${String(i.step).padStart(stepWidth)}  ${STATUS_LABEL[i.review].padEnd(width)}  ${i.path}${d ? `  ${d}` : ""}`,
       );
     }
   }

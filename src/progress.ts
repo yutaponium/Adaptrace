@@ -20,14 +20,16 @@ export interface ProgressItem {
   path: string;
   title: string;
   step: number;
-  status: ProgressStatus;
+  // Not named status, which is the lifecycle (ADR-008).
+  review: ProgressStatus;
   updated: Updated | null;
   // Points at the change request itself (directly or through deprecated
   // documents).
   origin: boolean;
-  // For to-review: the reviewed dependencies that are newer than it, and the
-  // change request when it starts the change but is older than the request.
-  newer: string[];
+  // For to-review: the reviewed dependencies that changed since it was
+  // reviewed against them (ADR-088), and the change request when it starts
+  // the change but is older than the request.
+  changed: string[];
   // For waiting: the dependencies that are not reviewed yet.
   waitingFor: string[];
   // status: draft (ADR-063): not approved, so not reviewed however new it
@@ -237,28 +239,28 @@ export function progress(
         path,
         title: typeof t === "string" && t.trim() !== "" ? t : path,
         step,
-        status: s,
+        review: s,
         updated: own,
         origin: resolved.get(path)?.origin ?? false,
-        newer: s === "to-review" ? newer : [],
+        changed: s === "to-review" ? newer : [],
         waitingFor,
         draft,
         requested,
         waitsForDraft: false,
       });
     }
-    for (const item of judged) status.set(item.path, item.status);
+    for (const item of judged) status.set(item.path, item.review);
     // Until every document of a cycle is reviewed, the others wait for it.
     for (const item of judged) {
-      if (item.status !== "reviewed") continue;
+      if (item.review !== "reviewed") continue;
       const open = (unit.get(item.path) ?? []).filter(
         (m) => m !== item.path && status.get(m) !== "reviewed",
       );
       if (open.length === 0) continue;
-      item.status = "waiting";
+      item.review = "waiting";
       item.waitingFor = open;
     }
-    for (const item of judged) status.set(item.path, item.status);
+    for (const item of judged) status.set(item.path, item.review);
     items.push(...judged);
   }
   // Waiting for a draft, directly or through other waiting documents.
@@ -272,7 +274,7 @@ export function progress(
     seen.add(path);
     const result =
       item.draft ||
-      (item.status === "waiting" &&
+      (item.review === "waiting" &&
         item.waitingFor.some((p) => waitsForDraft(p, seen)));
     memo.set(path, result);
     return result;
@@ -281,7 +283,7 @@ export function progress(
     // A draft is counted as a draft only, even when it waits for another.
     i.waitsForDraft =
       !i.draft &&
-      i.status === "waiting" &&
+      i.review === "waiting" &&
       i.waitingFor.some((p) => waitsForDraft(p, new Set([i.path])));
   }
   const counts: Record<ProgressStatus, number> = {
@@ -289,7 +291,7 @@ export function progress(
     "to-review": 0,
     waiting: 0,
   };
-  for (const i of items) counts[i.status]++;
+  for (const i of items) counts[i.review]++;
   const drafts = items.filter((i) => i.draft).length;
   const waitingForDrafts = items.filter((i) => i.waitsForDraft).length;
   return {

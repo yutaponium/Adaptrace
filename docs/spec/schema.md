@@ -344,7 +344,7 @@ dependency_versions:
 - 比べる `content_sha256` は、記録された値です。記録のない手での変更は、今と同じく `content_sha256` の `stale-generated` で検出します
 - `stale` の `older-than-dependency` と `impact` の各文書は、比べた結果を示します（[ADR-092](../../.adaptrace/decisions/adr-092-dependency-versions.md)）。JSONでは次のキーです。`impact` では、1段階近い依存先（`via`）と比べた結果です。比べない文書では、どれも `null` です
   - `version`：依存先の今の版（`by`、`at`、`verified`）
-  - `reviewed`：項目の版。項目がなければ `null`
+  - `reviewedVersion`：項目の版。項目がなければ `null`。`updated` の `reviewed`（最後に見直した日時）とは別のものです
   - `since`：変わったとみなす理由。`never` は項目がない、`dependency` は版が違う、`content` は `of` が文書の今の内容と合わない。変わっていなければ `null`
 - 記録のない文書と、版のない依存先は比べません。`content_sha256` のない依存先（まだ移行していない文書）には、版がありません。`generated` が使えない依存先と、`generated` がなく使える `verified` もない依存先にも、版がありません。使える記録とは、空でない `by` と、時刻とUTCオフセットのある `at` を持つものです
 - 書くコマンドは、利用者がしたことの種類で、`dependency_versions` に書く値を決めます。依存元が比べる版は、その書き込みが `generated` を書くかで決まります。表は1か所（`src/record-kind.ts`）にあり、どのコマンドもこれに従います
@@ -923,6 +923,7 @@ LLMの答えの形：
 - 基準日時は、変更要求の `received_at` です。変更要求を作るときに書いてください。`received_at` がなければ、変更要求の最終更新を使います。この場合、変更要求の内容を変えて `generated.at` を進めると、起点が `to review` に戻ります。`state` だけの変更では、`generated` は進みません（「内容の変更」）
 - `received_at` の形式が正しくないときは、`validate` が警告します。`progress` は出力に警告を出し、変更要求の最終更新を基準日時にします。基準日時が分からないときは、そう示し、起点を基準日時と比べません
 - 基準日時は、出力の先頭に示します。JSONでは `baseline` で、`source` は `received_at`、`generated.at`、`timestamp`、`verified.at` のどれかです
+- JSONでは、各文書の状況を `review`（`reviewed`、`to-review`、`waiting`）に示します。`status` はライフサイクルのキーなので使いません（[ADR-008](../../.adaptrace/decisions/adr-008-okf-alignment.md)）。`to-review` の文書では、見直した後に変わった依存先を `changed` に示します。起点が変更要求より古いときは、変更要求も示します
 - どの文書も、影響範囲にある直接の依存先と、`dependency_versions` で比べます（上の「依存先の見直しの記録」）。起点は、基準日時とも比べます。影響範囲の外の依存先による古さは、`stale` で確認します
 - `status: deprecated` の文書は列挙しません。`deprecated` の文書を経由する依存は、その先の依存先の見直しを待ちますが、比べません（上の「依存先の見直しの記録」）。影響範囲の文書がすべて `deprecated` のときは、そう示します
 - 循環依存がある場合、循環を1つの単位として判定します。循環の中の文書は同じステップになり、互いには比べません。それぞれ、循環の全員が持つ循環の外の依存先と比べます。循環の中に起点があれば、全員を基準日時とも比べます。循環の中に `reviewed` でない文書があるあいだは、ほかの文書も `waiting` にします。循環依存は `validate` のエラーです
@@ -993,10 +994,12 @@ LLMの答えの形：
 | `open` | 数える文書のうち、終わっていないものか、`status: draft` のものがある |
 | `covered` | それ以外 |
 
+JSONでは、要件ごとの状況を `coverage` に示します。`status` はライフサイクルのキーなので使いません（[ADR-008](../../.adaptrace/decisions/adr-008-okf-alignment.md)）。
+
 - 要件は、`type: Requirement` の文書です。`--type` で別の型にできます。`Task` と `Milestone` は作業なので、要件の型にはできません。`status: deprecated` の要件と、`deprecated` の満たす文書は含めません
 - 満たす文書が終わったかは、型で決めます。JSONでは `done` です
   - Task：`state` が完了の値なら、終わったとみなします。既定は `done`、`closed`、`implemented` で、`stale` と同じです（[ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)）。値は `--done` で変えられます。カンマ区切りで複数の値を指定できます。大文字と小文字は区別しません。Backlog.mdの `config.yml` の扱いも `stale` と同じです（[ADR-073](../../.adaptrace/decisions/adr-073-finished-states.md)）
-  - 要件の型の文書：その要件が `covered` なら、終わったとみなします。JSONの `status` に、その要件の状況を示します
+  - 要件の型の文書：その要件が `covered` なら、終わったとみなします。JSONの `coverage` に、その要件の状況を示します
   - Milestone：Taskと同じく、`state` が完了の値なら終わったとみなします。マイルストーンの範囲の作業から判断はしません。リリースが終わったら、Milestoneの `state` を終わった値にしてください
   - それ以外（Decisionなど）：あれば満たしているとみなします。`state` は見ません。却下した判断などは、`status: deprecated` にするか、`satisfies` を外してください。`done` は `null` です
   - `status: draft` の文書は、型にかかわらず、終わっていないとみなします。承認されていないためです（[ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)）。`extract` が作った判断の案などです。`status: draft` の文書だけが満たす要件は、`uncovered` ではなく `open` になり、承認を待つ文書があることが分かります。範囲の作業の一覧（`scope`）でも、終わっていないとみなします。JSONの `draft` が `true` で、出力では `draft` と示します。承認したら `status` を外すか `stable` にし、採用しないなら `status: deprecated` にします
