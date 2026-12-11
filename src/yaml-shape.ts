@@ -491,6 +491,14 @@ function same(a: unknown, b: unknown): boolean {
 // `key:` at column 0.
 function otherSpelling(text: string, keys: readonly string[]): boolean {
   const line = new Line(text, new Set());
+  // An explicit key: its key follows "?". One not read here as a string
+  // (a block scalar, a flow, on the next lines) may be a content key.
+  const explicit =
+    text.startsWith("?") && (text.length === 1 || blank(text[1]));
+  if (explicit) {
+    line.i = 1;
+    line.spaces();
+  }
   // Tags and anchors before a key: the key after them counts. An alias as
   // a key may stand for any of them.
   while (line.peek() === "!" || line.peek() === "&") {
@@ -498,25 +506,22 @@ function otherSpelling(text: string, keys: readonly string[]): boolean {
     line.spaces();
   }
   if (line.peek() === "*") return true;
-  const rest = text.slice(line.i);
-  if (rest !== text) {
-    const m = /^([^\s#"'][^:]*?):(?=[ \t]|$)/.exec(rest);
-    if (m !== null && keys.includes(m[1] as string)) return true;
-  }
   try {
-    if (
-      line.peek() === "?" &&
-      (line.i + 1 >= text.length || blank(text[line.i + 1]))
-    ) {
-      line.i++;
-      line.spaces();
+    if (explicit) {
+      if (line.atEnd()) return true;
       const k = line.scalar(false).value;
+      line.end();
       return typeof k === "string" && keys.includes(k);
+    }
+    const rest = text.slice(line.i);
+    if (rest !== text) {
+      const m = /^([^\s#"'][^:]*?):(?=[ \t]|$)/.exec(rest);
+      if (m !== null && keys.includes(m[1] as string)) return true;
     }
     const k = line.key(false);
     return k !== null && keys.includes(k);
   } catch (e) {
-    if (e instanceof Form) return false;
+    if (e instanceof Form) return explicit;
     throw e;
   }
 }
