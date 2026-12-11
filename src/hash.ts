@@ -14,11 +14,12 @@ import {
   parseDocument,
 } from "./frontmatter";
 import { bodyText, contentOf } from "./stamps";
+import { contentShapeIssues, shapeMessage, yamlText } from "./yaml-shape";
 
 // The keys v1 covers, pinned: a key added to the content later goes into
 // a new method, so the v1 values recorded stay valid. Their rule is
 // contentOf's, and the body's is bodyText's; a golden test keeps both.
-const V1_KEYS = [
+export const V1_KEYS = [
   "title",
   "depends_on",
   "derived_from",
@@ -61,6 +62,32 @@ export function contentHash(
     frontmatter: `${HASH_METHOD}:${sha256(contentOf(frontmatter, path, V1_KEYS))}`,
     body: `${HASH_METHOD}:${sha256(bodyText(body))}`,
   };
+}
+
+// Whether a document's content keys are in the simple forms, which v1 is
+// defined for (ADR-091). A hash is not written for another: validate
+// reports it, and it is fixed by hand first.
+export function hashable(text: string): boolean {
+  const parsed = parseDocument(text);
+  if (!parsed.ok) return false;
+  return (
+    contentShapeIssues(
+      yamlText(frontmatterLines(text)),
+      parsed.frontmatter,
+      V1_KEYS,
+    ).length === 0
+  );
+}
+
+// What is wrong with the content keys, as validate tells it (ADR-091);
+// null when they are in the simple forms.
+export function contentShapeProblem(
+  lines: readonly string[],
+  frontmatter: Record<string, unknown> | null,
+): string | null {
+  const shape = contentShapeIssues(yamlText(lines), frontmatter, V1_KEYS);
+  if (shape.length === 0) return null;
+  return `the content keys (${V1_KEYS.join(", ")}) must be written in the simple forms, without ${shape.map(shapeMessage).join("; ")}`;
 }
 
 // The hash of a document's text; null when it cannot be read.
@@ -163,13 +190,15 @@ export function withBaseline(text: string, path: string): string | null {
 }
 
 export const UNSAFE_BASELINE =
-  "content_sha256 cannot be written safely (a comment on it or a quoted key, for example); edit it by hand";
+  "content_sha256 cannot be written safely (a comment on it or a quoted key, for example), or the content keys are not in the simple forms (validate reports non-json-content); edit it by hand";
 
 // The document with content_sha256 set to the hash of its content, at the
 // end of the frontmatter when it is new; null when it cannot be read, or
 // the edit would not read back as that alone (a quoted key) or would
 // remove a comment.
 export function safeBaseline(text: string, path: string): string | null {
+  // No v1 hash for content keys outside the simple forms (ADR-091).
+  if (!hashable(text)) return null;
   const hash = documentHash(text, path);
   if (hash === null) return null;
   const out = editFrontmatter(text, { [BASELINE_KEY]: hash });

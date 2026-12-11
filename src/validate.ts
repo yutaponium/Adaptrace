@@ -1,6 +1,11 @@
 import { type Bundle, type Concept, findLine } from "./bundle";
 import { buildGraph, findCycles, type Graph } from "./graph";
-import { BASELINE_KEY, baselineHash, HASH_METHOD } from "./hash";
+import {
+  BASELINE_KEY,
+  baselineHash,
+  contentShapeProblem,
+  HASH_METHOD,
+} from "./hash";
 import { forEachProseLine } from "./links";
 import { realDay } from "./list";
 import {
@@ -45,6 +50,19 @@ function checkConcept(concept: Concept, issues: Issue[]) {
       line: findLine(concept, new RegExp(`^${key}\\s*:`)),
       message,
     });
+
+  // The content keys in the simple forms (ADR-091): the content hash is
+  // defined for it only, so another YAML parser gives the same hash.
+  const shape = contentShapeProblem(concept.frontmatterLines.slice(1, -1), fm);
+  if (shape !== null) {
+    issues.push({
+      severity: "error",
+      code: "non-json-content",
+      file: concept.path,
+      line: 1,
+      message: `${shape}: fix it by hand`,
+    });
+  }
 
   const type = fm.type;
   if (typeof type !== "string" || type.trim() === "") {

@@ -36,6 +36,8 @@ test("edge cases: catalog links, reference links, code in log.md, empty root fro
   const found = issues.map((i) => `${i.code} ${i.file}:${i.line}`);
   expect(found).toEqual([
     "broken-link index.md:6",
+    // A title over two lines is no simple form (ADR-091).
+    "non-json-content t/c.md:1",
     "dependency-target t/c.md:5",
     "dependency-target t/c.md:8",
     "broken-link t/d.md:5",

@@ -1500,3 +1500,25 @@ test("supersede without --at passes a modified with a fraction of a second (ADR-
   const at = /\ngenerated: \{ by: [^,]+, at: ([^,} ]+)/.exec(text)?.[1] ?? "";
   expect(new Date(at).getTime()).toBeGreaterThanOrEqual(ahead.getTime());
 });
+
+test("supersede writes no content_sha256 into a dependent whose content keys are not JSON-shaped (ADR-091)", async () => {
+  const dir = await copy();
+  const p = join(dir, "tasks/sender.md");
+  const text = await readFile(p, "utf8");
+  await writeFile(p, text.replace(/^title: (.*)$/m, "title: !!str $1"));
+  const before = await read(dir, "tasks/sender.md");
+  const io = capture();
+  const code = await run([
+    "supersede",
+    "decisions/mail.md",
+    "decisions/sns.md",
+    "--bundle",
+    dir,
+    "--by",
+    "human:sato",
+    "--write",
+  ]);
+  expect(code).not.toBe(0);
+  expect(io.err()).toContain("not in the simple forms");
+  expect(await read(dir, "tasks/sender.md")).toBe(before);
+});

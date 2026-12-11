@@ -819,7 +819,7 @@ export function planSupersede(
   }
   if (unsafe.length > 0) {
     return {
-      error: `cannot change the frontmatter of ${unsafe.join(", ")} safely (a comment inside a list, or a dependency key that is not a path or a list of paths, for example); edit it by hand, then run again`,
+      error: `cannot change the frontmatter of ${unsafe.join(", ")} safely (a comment inside a list, a dependency key that is not a path or a list of paths, or content keys not in the simple forms, for example); edit it by hand, then run again`,
     };
   }
   const unreadable = bundle.invalid

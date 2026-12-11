@@ -13,7 +13,13 @@ import {
   newestEntries,
   wellFormedRecord,
 } from "./drift";
-import { BASELINE_KEY, baselineHash, recordHash, safeBaseline } from "./hash";
+import {
+  BASELINE_KEY,
+  baselineHash,
+  hashable,
+  recordHash,
+  safeBaseline,
+} from "./hash";
 import { reviewRequests } from "./history";
 import { withErrors } from "./stamp";
 
@@ -55,6 +61,31 @@ export type Remedy =
 // versions before ADR-086 wrote) is not read: content_sha256 holds the
 // hash.
 function recordIssue(concept: Concept): FormIssue | null {
+  const issue = recordIssueOf(concept);
+  // Content keys outside the simple forms get no hash (ADR-091): a
+  // review or migrate would be refused, so the shape is fixed by hand
+  // first, as validate shows. A later version's hash is told as it is.
+  if (
+    issue !== null &&
+    issue.remedy.kind !== "update" &&
+    !hashable([...concept.frontmatterLines, ""].join("\n") + concept.body)
+  ) {
+    return {
+      path: concept.path,
+      reason: `${issue.reason}, and its content keys are not in the simple forms (non-json-content)`,
+      remedy: {
+        kind: "hand",
+        fix:
+          issue.remedy.kind === "hand"
+            ? `fix the content keys by hand as adaptrace validate shows; also ${issue.remedy.fix}`
+            : "fix the content keys by hand as adaptrace validate shows, then follow the advice for the rest",
+      },
+    };
+  }
+  return issue;
+}
+
+function recordIssueOf(concept: Concept): FormIssue | null {
   const fm = concept.frontmatter;
   const path = concept.path;
   const base = baselineHash(fm);

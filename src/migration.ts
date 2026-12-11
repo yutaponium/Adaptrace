@@ -26,7 +26,7 @@ import {
 import { type FormIssue, formIssues, VALIDATE_ERRORS } from "./conformance";
 import { backfillable, latestRecords, legacyBaseline } from "./drift";
 import { comments, parseDocument } from "./frontmatter";
-import { BASELINE_KEY, safeBaseline } from "./hash";
+import { BASELINE_KEY, hashable, safeBaseline } from "./hash";
 import { git, hasContentDate } from "./history";
 import { migrateDates } from "./migrate";
 import type { RecordKind } from "./record-kind";
@@ -148,6 +148,7 @@ function hashDated(
   const latest = latestRecords(fm);
   // A later verified keeps its own record: left to the git check.
   if (latest.length !== 1 || latest[0] !== fm.generated) return null;
+  if (!hashable(text)) return null;
   const edited = safeBaseline(text, path);
   if (edited === null || comments(edited) < comments(text)) return null;
   // modified does not go back (an --at in the past).
@@ -174,6 +175,8 @@ function planBaselines(
     const fm = concept.frontmatter;
     if (!legacyBaseline(concept)) continue;
     const before = read(concept.path);
+    // Not JSON-shaped: validate reports it, fixed by hand (ADR-091).
+    if (!hashable(before)) continue;
     const edited = safeBaseline(before, concept.path);
     if (edited === null) continue;
     const m = (fm.modified as Record<string, unknown> | null | undefined)?.at;

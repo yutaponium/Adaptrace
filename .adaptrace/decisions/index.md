@@ -90,3 +90,4 @@
 * [ADR-088](adr-088-dependency-hash.md) - 依存先を見直した時点の版をハッシュで記録し、日時で比べない
 * [ADR-089](adr-089-record-commands.md) - 記録の手段を review、stamp、migrate の3つにし、MCPに移行のツールを追加する
 * [ADR-090](adr-090-link-remove-edit.md) - 依存関係を外すだけの link を、見直しでなく編集として記録する
+* [ADR-091](adr-091-hash-json-shape.md) - content_sha256 の v1 の内容のキーを、単純な書き方に限る
