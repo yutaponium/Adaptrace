@@ -31,7 +31,7 @@ async function cli(args: string[]) {
   return { code, out, err };
 }
 
-// The fixture as migrated (ADR-088): content_sha256 and dependency_sha256
+// The fixture as migrated (ADR-088): content_sha256 and dependency_versions
 // from the dates, in a copy made once. stale compares those.
 let migratedCopy: Promise<string> | undefined;
 function migratedF(): Promise<string> {

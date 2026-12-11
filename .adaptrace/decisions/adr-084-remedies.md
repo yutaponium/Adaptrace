@@ -8,8 +8,8 @@ created: { by: claude-code/claude-opus-5-5, at: 2026-12-09T02:39:34Z }
 modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T05:07:18Z, sha256: { frontmatter: "v1:9694f71a6db86829b8cb4bec70c97c541f2225983d5e114cdc9ce2e74aae471f", body: "v1:a13533c8b1f2c703fcd042a700dde4d7774d83bee0d045481fb7e3bd5a3b81fe" } }
 content_sha256: { frontmatter: "v1:9694f71a6db86829b8cb4bec70c97c541f2225983d5e114cdc9ce2e74aae471f", body: "v1:a13533c8b1f2c703fcd042a700dde4d7774d83bee0d045481fb7e3bd5a3b81fe" }
-dependency_sha256:
-  /decisions/adr-082-entry-check.md: v1:4cf8d495bf71877506b81caaa29d19df8a5a58260fd9059e5ec2ea8744d6e14f
+dependency_versions:
+  /decisions/adr-082-entry-check.md: { by: claude-code/claude-opus-5-5, at: 2026-12-08T17:58:45Z, of: 9694f71a/a13533c8 }
 ---
 
 # 規則に合わない文書の対処は理由ごとに1か所で決め、修正するコマンドは `migrate` だけとする

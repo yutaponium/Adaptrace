@@ -9,9 +9,9 @@ depends_on:
   - /decisions/adr-052-meeting-keys.md
   - /decisions/adr-058-basis-keys.md
 content_sha256: { frontmatter: "v1:2e313b6d593cdd2b002e25482ed14f3015dcdd644c1822c2294356e7555c0e18", body: "v1:e46d55fdb43bd7f3828d02f383621149ab3fba5ef3939355741c39f7b089fd51" }
-dependency_sha256:
-  /decisions/adr-052-meeting-keys.md: v1:f4134437ea0a801878abcaf7a4780cdce3e53bbc94b0e859b368e7455aa664fc
-  /decisions/adr-058-basis-keys.md: v1:02b6f588bd83886fc4983c756741bd4b545fe50a2d0991824cbc601c9c7edc3d
+dependency_versions:
+  /decisions/adr-052-meeting-keys.md: { by: claude-code/claude-opus-5-5, at: 2026-11-29T02:58:31+09:00, of: 2e313b6d/e46d55fd }
+  /decisions/adr-058-basis-keys.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T18:51:22+09:00, of: 2e313b6d/e46d55fd }
 ---
 
 # `validate --strict` は、`occurred_at` の不足を警告だけにし、失敗にしない

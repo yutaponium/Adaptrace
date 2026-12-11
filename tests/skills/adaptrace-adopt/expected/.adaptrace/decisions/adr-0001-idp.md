@@ -5,8 +5,8 @@ satisfies: /requirements/req-1-mfa.md
 derived_from: /requirements/req-1-mfa.md
 generated: { by: human:test, at: 2026-11-10T10:00:00+09:00 }
 content_sha256: { frontmatter: "v1:9899887dad2a54446a2baccc67efc80bef945703d78ebc285ef909694229ba94", body: "v1:24e9e556b3eb017d8c5216ebc8aa18f68ae5c0ac69e8609fe4d1d9d0bac49b8f" }
-dependency_sha256:
-  /requirements/req-1-mfa.md: v1:4ba96185180d0410f091d66cf072de5b30f8e7803eebd9049c3c18c47b2e3b79
+dependency_versions:
+  /requirements/req-1-mfa.md: { by: human:test, at: 2026-11-10T10:00:00+09:00, of: 9899887d/24e9e556 }
 ---
 
 # ADR-0001 認証基盤にIdP-Xを使う

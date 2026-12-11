@@ -10,9 +10,9 @@ depends_on:
   - /decisions/adr-018-progress.md
 verified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00, sha256: { frontmatter: "v1:e351f8c5572c9389408b41c762d070f011e5ee8d06b7d71f3c29d5b7adeb2690", body: "v1:023f6e5a6e56256911bc24b02cf173b5bf98e567e2ce4fdce72201f61446b616" } }
 content_sha256: { frontmatter: "v1:e351f8c5572c9389408b41c762d070f011e5ee8d06b7d71f3c29d5b7adeb2690", body: "v1:023f6e5a6e56256911bc24b02cf173b5bf98e567e2ce4fdce72201f61446b616" }
-dependency_sha256:
-  /decisions/adr-016-estimate.md: v1:0aa201f1c873d9f102bdfe36b97344810015d91fe259c5f7dc982e7c56c0e3af
-  /decisions/adr-018-progress.md: v1:02574f09d72536dba61e55d3fe8e1b87a507d5c969a736effa5aedcb1967efab
+dependency_versions:
+  /decisions/adr-016-estimate.md: { by: claude-code/opus-5.5, at: 2026-10-29T18:00:00+09:00, of: e351f8c5/023f6e5a }
+  /decisions/adr-018-progress.md: { by: claude-code/opus-5.5, at: 2026-11-25T16:00:00+09:00, of: e351f8c5/023f6e5a }
 ---
 
 # 変更要求が変える文書はchangesで指し、影響範囲が重なる未決の変更要求を示す

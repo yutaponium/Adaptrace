@@ -1,4 +1,4 @@
-// ADR-088: dependency_sha256 holds the version of each dependency a
+// ADR-088: dependency_versions holds the version of each dependency a
 // document was last reviewed against. stale, impact and progress compare
 // it, not dates; reviews write it, edits keep it.
 import { afterEach, expect, mock, spyOn, test } from "bun:test";
@@ -13,9 +13,15 @@ import { documentHash } from "../src/hash";
 import { lastUpdated } from "../src/history";
 import { impact, stale } from "../src/impact";
 import { planMigrate } from "../src/migration";
-import { SEEN_KEY, versionOf } from "../src/seen";
+import {
+  entryOf,
+  ownOf,
+  SEEN_KEY,
+  type SeenEntry,
+  versionOf,
+} from "../src/seen";
 import { validate } from "../src/validate";
-import { baselined } from "./hashed";
+import { baselined, withEntries } from "./hashed";
 
 const dirs: string[] = [];
 afterEach(async () => {
@@ -54,13 +60,16 @@ async function bundle(format = 2): Promise<string> {
   const version = versionOf(parsed.frontmatter);
   await writeFile(
     join(dir, "tasks/t.md"),
-    baselined(
-      doc(
-        "Task",
-        "Build login",
-        `depends_on: /requirements/r.md\n${gen("2026-11-02T10:00:00+09:00")}${SEEN_KEY}:\n  /requirements/r.md: "${version}"\n`,
+    withEntries(
+      baselined(
+        doc(
+          "Task",
+          "Build login",
+          `depends_on: /requirements/r.md\n${gen("2026-11-02T10:00:00+09:00")}`,
+        ),
+        "tasks/t.md",
       ),
-      "tasks/t.md",
+      { "/requirements/r.md": version },
     ),
   );
   return dir;
@@ -83,10 +92,24 @@ const cli = async (dir: string, args: string[]) => {
   return result;
 };
 
+const fmOf = async (dir: string, path: string) => {
+  const parsed = parseDocument(await readFile(join(dir, path), "utf8"));
+  if (!parsed.ok || parsed.frontmatter === null) throw new Error(path);
+  return parsed.frontmatter;
+};
+
+// The entry a review of `holder` writes for `target` as they are now
+// (ADR-092): the target's version, and the holder's content.
+const entryNow = async (dir: string, holder: string, target: string) => {
+  const version = versionOf(await fmOf(dir, target));
+  if (version === null) throw new Error(target);
+  return entryOf(version, ownOf(await fmOf(dir, holder)));
+};
+
 const seen = async (dir: string, path: string) => {
   const parsed = parseDocument(await readFile(join(dir, path), "utf8"));
   if (!parsed.ok || parsed.frontmatter === null) throw new Error(path);
-  return parsed.frontmatter[SEEN_KEY] as Record<string, string> | undefined;
+  return parsed.frontmatter[SEEN_KEY] as Record<string, SeenEntry> | undefined;
 };
 
 test("a change of a dependency makes the document stale whatever the dates, until a review records it", async () => {
@@ -156,12 +179,12 @@ test("a change of a dependency makes the document stale whatever the dates, unti
   expect(reviewed.err).toBe("");
   expect(reviewed.code).toBe(0);
   expect(await staleKinds(dir, "tasks/t.md")).toEqual([]);
-  const r = parseDocument(
-    await readFile(join(dir, "requirements/r.md"), "utf8"),
-  );
-  if (!r.ok) throw new Error("r.md");
   expect(await seen(dir, "tasks/t.md")).toEqual({
-    "/requirements/r.md": versionOf(r.frontmatter) ?? "",
+    "/requirements/r.md": await entryNow(
+      dir,
+      "tasks/t.md",
+      "requirements/r.md",
+    ),
   });
 });
 
@@ -240,14 +263,14 @@ test("a new document is written against its dependencies as they are", async () 
   expect(await staleKinds(dir, "tasks/u.md")).toEqual([]);
 });
 
-test("migrate raises format 1 to 2 and takes dependency_sha256 from the dates, once", async () => {
+test("migrate raises format 1 to 2 and takes dependency_versions from the dates, once", async () => {
   const dir = await bundle(1);
   // Written before ADR-088: no entries. The task is newer than r.md; a
   // second task is older than it.
   const t = await readFile(join(dir, "tasks/t.md"), "utf8");
   await writeFile(
     join(dir, "tasks/t.md"),
-    t.replace(/^dependency_sha256:\n( {2}.*\n)+/m, ""),
+    t.replace(/^dependency_versions:\n( {2}.*\n)+/m, ""),
   );
   await writeFile(
     join(dir, "tasks/old.md"),
@@ -285,21 +308,24 @@ test("migrate raises format 1 to 2 and takes dependency_sha256 from the dates, o
   expect(after.err).not.toContain("not migrated");
 });
 
-test("validate warns about a dependency_sha256 it cannot read", async () => {
+test("validate warns about a dependency_versions it cannot read", async () => {
   const dir = await bundle();
   const t = await readFile(join(dir, "tasks/t.md"), "utf8");
   for (const bad of [
     `${SEEN_KEY}: v1:abc\n`,
     `${SEEN_KEY}:\n  requirements/r.md: "v1:${"0".repeat(64)}"\n`,
     `${SEEN_KEY}:\n  /requirements/r.md: v2:abc\n`,
+    `${SEEN_KEY}:\n  /requirements/r.md: { by: a, at: b, of: zz }\n`,
+    `${SEEN_KEY}:\n  /requirements/r.md: { by: a, at: b, verified: false }\n`,
+    `${SEEN_KEY}:\n  /requirements/r.md: { by: a, at: b, other: c }\n`,
   ]) {
     await writeFile(
       join(dir, "tasks/t.md"),
-      t.replace(/^dependency_sha256:\n( {2}.*\n)+/m, bad),
+      t.replace(/^dependency_versions:\n( {2}.*\n)+/m, bad),
     );
     expect(
       validate(await loadBundle(dir)).map((i) => [i.code, i.file]),
-    ).toContainEqual(["invalid-dependency-hash", "tasks/t.md"]);
+    ).toContainEqual(["invalid-dependency-versions", "tasks/t.md"]);
   }
 });
 
@@ -540,9 +566,11 @@ test("a draft's link is an edit: it records the dependency it adds, and no revie
     ).code,
   ).toBe(0);
   const after = (await seen(dir, "tasks/t.md")) ?? {};
-  expect(after["/requirements/r.md"]).toBe(
-    before?.["/requirements/r.md"] ?? "",
-  );
+  // The version kept; `of` moved with the content the link changed.
+  expect(after["/requirements/r.md"]).toEqual({
+    ...(before?.["/requirements/r.md"] as SeenEntry),
+    of: ownOf(await fmOf(dir, "tasks/t.md")) ?? undefined,
+  });
   expect(Object.keys(after)).toEqual([
     "/requirements/r.md",
     "/requirements/s.md",
@@ -594,7 +622,13 @@ test("a dependency added again under another key is not taken as reviewed", asyn
       ])
     ).code,
   ).toBe(0);
-  expect(await seen(dir, "tasks/t.md")).toEqual(before);
+  // The version kept: only `of` moved, with the content the link changed.
+  expect(await seen(dir, "tasks/t.md")).toEqual({
+    "/requirements/r.md": {
+      ...(before?.["/requirements/r.md"] as SeenEntry),
+      of: ownOf(await fmOf(dir, "tasks/t.md")) ?? undefined,
+    },
+  });
   expect(await staleKinds(dir, "tasks/t.md")).toEqual([
     "older-than-dependency",
   ]);
@@ -616,7 +650,7 @@ test("link --reviewed asks about a dependency added again under another key", as
   expect(r.err).toContain("requirements/r.md");
 });
 
-test("set refuses dependency_sha256, a record", async () => {
+test("set refuses dependency_versions, a record", async () => {
   const dir = await bundle();
   for (const args of [
     ["--set", `${SEEN_KEY}=x`],
@@ -1050,10 +1084,7 @@ test("impact marks a document it cannot compare with a dependency, but does not 
   );
   await writeFile(
     bPath,
-    (await readFile(bPath, "utf8")).replace(
-      "type: Task\n",
-      `type: Task\n${SEEN_KEY}:\n  /requirements/r.md: ${r}\n`,
-    ),
+    withEntries(await readFile(bPath, "utf8"), { "/requirements/r.md": r }),
   );
   const n = await needsOf(dir, "requirements/r.md");
   expect([n["tasks/a.md"], n["tasks/c.md"]]).toEqual([true, false]);
@@ -1308,7 +1339,7 @@ test("the version of the earliest verified does not depend on the order of the e
       verified: order.map((i) => entries[i]),
     };
   };
-  expect(versionOf(fm([0, 1]))).toBe(versionOf(fm([1, 0])));
+  expect(versionOf(fm([0, 1]))).toEqual(versionOf(fm([1, 0])));
   expect(versionOf(fm([0, 1]))).not.toBeNull();
 });
 
@@ -1536,17 +1567,21 @@ test("an edit or a request on a document whose generated was deleted by hand tak
     const w = await cli(dir, [...args, "--by", "human:sato", "--write"]);
     expect(w.err).toBe("");
     expect(w.code).toBe(0);
-    // r.md's entry is still the version the task was written against.
-    expect((await seen(dir, "tasks/t.md"))?.["/requirements/r.md"]).toBe(
-      seenBefore?.["/requirements/r.md"],
-    );
+    // r.md's entry is still the version the task was written against
+    // (its `of` moves with the content an edit changes).
+    const { of: _after, ...kept } =
+      (await seen(dir, "tasks/t.md"))?.["/requirements/r.md"] ??
+      ({} as SeenEntry);
+    const { of: _before, ...was } =
+      seenBefore?.["/requirements/r.md"] ?? ({} as SeenEntry);
+    expect(kept).toEqual(was);
   }
 });
 
 test("a write that gives a document its first record takes every dependency at its version now (ADR-090)", async () => {
   const dir = await bundle();
   // content_sha256 and no record, as supersede leaves a document it
-  // relinks: no dependency_sha256 either.
+  // relinks: no dependency_versions either.
   await writeFile(
     join(dir, "tasks/u.md"),
     baselined(
@@ -1569,4 +1604,97 @@ test("a write that gives a document its first record takes every dependency at i
     "/requirements/r.md",
   ]);
   expect(await staleKinds(dir, "tasks/u.md")).toEqual([]);
+});
+
+// ADR-092: an entry tells which content of the holder was reviewed, so a
+// merge cannot put one branch's review on the other branch's content.
+test("a merge of a content change and a review of the old content conflicts on the entry, and stays stale either way (ADR-092)", async () => {
+  const dir = await bundle();
+  const git = (...args: string[]) =>
+    Bun.spawnSync([
+      "git",
+      "-C",
+      dir,
+      "-c",
+      "user.name=t",
+      "-c",
+      "user.email=t@example.com",
+      "-c",
+      "commit.gpgsign=false",
+      "-c",
+      "core.hooksPath=/dev/null",
+      ...args,
+    ]);
+  git("init", "-q", "--template=", "-b", "main");
+  git("add", "-A");
+  git("commit", "-q", "-m", "base");
+  const edit = async (path: string, line: string) => {
+    const file = join(dir, path);
+    await writeFile(file, `${await readFile(file, "utf8")}\n${line}\n`);
+  };
+  const stamp = (path: string) =>
+    cli(dir, ["stamp", path, "--by", "human:sato", "--write"]);
+  // Alice changes the task and records it: its entry keeps r's version,
+  // and moves with the content.
+  git("checkout", "-q", "-b", "alice");
+  await edit("tasks/t.md", "Alice's change.");
+  expect((await stamp("tasks/t.md")).code).toBe(0);
+  git("commit", "-q", "-am", "alice");
+  // Bob changes r, and reviews the task as it was against it.
+  git("checkout", "-q", "main");
+  git("checkout", "-q", "-b", "bob");
+  await edit("requirements/r.md", "Bob's change.");
+  expect((await stamp("requirements/r.md")).code).toBe(0);
+  expect((await review(dir, "tasks/t.md", "requirements/r.md")).code).toBe(0);
+  git("commit", "-q", "-am", "bob");
+  const line = (text: string) =>
+    text.split("\n").find((l) => l.startsWith("  /requirements/r.md:")) ?? "";
+  const show = (ref: string) =>
+    git("show", `${ref}:tasks/t.md`).stdout.toString();
+  const ours = show("alice");
+  const theirs = show("bob");
+  expect(line(ours)).not.toBe(line(theirs));
+  // The merge: both changed the entry's line, so git shows it.
+  git("checkout", "-q", "alice");
+  expect(git("merge", "-q", "bob").exitCode).not.toBe(0);
+  const conflicted = await readFile(join(dir, "tasks/t.md"), "utf8");
+  expect(conflicted).toContain("<<<<<<<");
+  expect(conflicted).toContain(line(ours));
+  expect(conflicted).toContain(line(theirs));
+  // Resolved with Alice's content, and either side's entry: stale lists
+  // the task against r, as nobody reviewed Alice's change against it.
+  for (const entry of [line(ours), line(theirs)]) {
+    await writeFile(join(dir, "tasks/t.md"), ours.replace(line(ours), entry));
+    expect(await staleKinds(dir, "tasks/t.md")).toEqual([
+      "older-than-dependency",
+    ]);
+  }
+});
+
+test("each entry is one line, whatever its path (ADR-092)", async () => {
+  const { serializeDocument } = await import("../src/frontmatter");
+  const entry = {
+    by: "human:sato",
+    at: "2026-12-10T10:00:00+09:00",
+    of: "d8b9602e/906c2271",
+  };
+  const value = {
+    "/tasks/a #1.md": entry,
+    "/tasks/b: c.md": { ...entry, verified: true },
+    "/tasks/plain.md": entry,
+  };
+  const text = serializeDocument(
+    { type: "Task", title: "T", [SEEN_KEY]: value },
+    "",
+  );
+  const lines = text.split("\n");
+  const at = lines.indexOf(`${SEEN_KEY}:`);
+  expect(
+    lines
+      .slice(at + 1, at + 4)
+      .every((l) => /^ {2}\S.*: \{ by: .* \}$/.test(l)),
+  ).toBe(true);
+  expect(lines[at + 4]).toBe("---");
+  const parsed = parseDocument(text);
+  expect(parsed.ok && parsed.frontmatter?.[SEEN_KEY]).toEqual(value);
 });

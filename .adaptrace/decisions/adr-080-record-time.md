@@ -9,9 +9,9 @@ created: { by: claude-code/claude-opus-5-5, at: 2026-12-08T15:35:29Z }
 modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-08T15:41:49Z, sha256: { frontmatter: "v1:3e8ee72d36c2ac1ee0f56aff390cc08bed1185e34356ac285ff4331339fd65d3", body: "v1:bfddc6f9f797322dcf5eef814669f2e86cc41787d25fc27ecc5d4dc77c4e1d99" } }
 content_sha256: { frontmatter: "v1:3e8ee72d36c2ac1ee0f56aff390cc08bed1185e34356ac285ff4331339fd65d3", body: "v1:bfddc6f9f797322dcf5eef814669f2e86cc41787d25fc27ecc5d4dc77c4e1d99" }
-dependency_sha256:
-  /decisions/adr-063-semantics.md: v1:9b125e778484181bc0a42765daad937c6f2aa1489ffa973bcd2a6b89d74b73e8
-  /decisions/adr-064-content-hash.md: v1:9b125e778484181bc0a42765daad937c6f2aa1489ffa973bcd2a6b89d74b73e8
+dependency_versions:
+  /decisions/adr-063-semantics.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T21:52:23+09:00, of: 3e8ee72d/bfddc6f9 }
+  /decisions/adr-064-content-hash.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T21:52:23+09:00, of: 3e8ee72d/bfddc6f9 }
 ---
 
 # 記録を書く機能は、記録する日時を同じ決まりで選ぶ

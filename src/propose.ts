@@ -294,7 +294,7 @@ export function newDocument(
   // With the hash of its content in content_sha256 (ADR-086), as the file
   // will read back (line ends and all): the hash does not cover it.
   // Without it when it cannot be written: the entry check below refuses.
-  // Its dependencies as they are now, in dependency_sha256 (ADR-088): it
+  // Its dependencies as they are now, in dependency_versions (ADR-088): it
   // is written against them.
   const serialized = serializeDocument(frontmatter, body);
   // Content keys outside the simple forms get no hash, and no record could

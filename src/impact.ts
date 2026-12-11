@@ -435,7 +435,7 @@ export function stale(
       }
       for (const [dependency, edges] of byDependency) {
         // Changed since the document was last reviewed against it, by the
-        // version recorded in dependency_sha256 (ADR-088): no date.
+        // version recorded in dependency_versions (ADR-088): no date.
         if (dependencyChanged(bundle, concept.path, dependency) === true) {
           const dependencyUpdated = updated.get(dependency);
           reasons.push({

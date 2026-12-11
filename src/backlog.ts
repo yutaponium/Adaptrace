@@ -905,7 +905,7 @@ export function leaveOutDependents(
   );
 }
 
-// dependency_sha256 in each Adaptrace document sync writes (ADR-088), from
+// dependency_versions in each Adaptrace document sync writes (ADR-088), from
 // the bundle as these writes leave it, so a new task depending on another
 // new one gets its version. sync reviews nothing: a task it imports into
 // keeps its entries (but for dependencies it no longer has), and a new

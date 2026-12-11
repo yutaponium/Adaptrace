@@ -10,10 +10,10 @@ created: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:20:00Z }
 modified: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:47:46Z }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T08:47:46Z }
 content_sha256: { frontmatter: "v1:d8b9602ef31703427ad4cbd9680c0cc9fd4ecdc8213de372cfa972fb280cdf58", body: "v1:906c2271d5f954ab6d646716c516155ecffeecf61fcb39fa91cd0c5e14197f9c" }
-dependency_sha256:
-  /decisions/adr-072-link-and-settle.md: v1:683c70d426d87bc0d046defa1f820b316f1195d540e7c208e061f3fe1683fb95
-  /decisions/adr-088-dependency-hash.md: v1:8c19227b5493470edaf9ec63a37d2d86527c8668a9fd674ac7b3be3e4cb85b46
-  /decisions/adr-089-record-commands.md: v1:bc93f3d6e0a09dcb0582220397eb8b345bc19841b5f9fac3711e426c4777358b
+dependency_versions:
+  /decisions/adr-072-link-and-settle.md: { by: claude-code/claude-opus-5-5, at: 2026-12-04T03:19:37Z, of: d8b9602e/906c2271 }
+  /decisions/adr-088-dependency-hash.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T06:26:46Z, of: d8b9602e/906c2271 }
+  /decisions/adr-089-record-commands.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T07:32:59Z, of: d8b9602e/906c2271 }
 ---
 
 # 依存関係を外すだけの link を、見直しでなく編集として記録する
