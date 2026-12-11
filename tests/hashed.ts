@@ -29,7 +29,15 @@ export function baselined(text: string, path: string): string {
 import { findConcept } from "../src/impact";
 import { stampToJson } from "../src/output";
 import { proposeFiles } from "../src/propose";
-import { SEEN_KEY, seenFromDates, writeSeen } from "../src/seen";
+import {
+  entryOf,
+  ownOf,
+  SEEN_KEY,
+  type SeenEntry,
+  seenFromDates,
+  type Version,
+  writeSeen,
+} from "../src/seen";
 import { planStamp } from "../src/stamp";
 
 // `only` picks the documents (bundle paths); default all. Each document
@@ -58,7 +66,7 @@ export async function hashRecords(
   await seenRecords(dir);
 }
 
-// A test helper: adds dependency_sha256 from the dates to each document
+// A test helper: adds dependency_versions from the dates to each document
 // with a record that has none, as migrate does when it raises the format
 // to 2 (ADR-088), so a fixture's documents are stale as their dates tell.
 export async function seenRecords(dir: string): Promise<void> {
@@ -72,7 +80,7 @@ export async function seenRecords(dir: string): Promise<void> {
 
 // The same in memory: the bundle with content_sha256 in each document with
 // a record that has none (the hash of its content now), then
-// dependency_sha256 from the dates, as a migrated bundle has them.
+// dependency_versions from the dates, as a migrated bundle has them.
 // `files` replace or add documents first, as withFiles does.
 export function migrated(
   loaded: Bundle,
@@ -223,4 +231,23 @@ export async function runWithBackfill(argv: string[]): Promise<number> {
     }
     throw e;
   }
+}
+
+// A test helper: the document with dependency_versions set to `entries`
+// (ADR-092), each written for the content it records now, as a review
+// writes it. A null version leaves the entry out.
+export function withEntries(
+  text: string,
+  entries: Record<string, Version | null>,
+): string {
+  const parsed = parseDocument(text);
+  if (!parsed.ok || parsed.frontmatter === null) throw new Error("entries");
+  const own = ownOf(parsed.frontmatter);
+  const next: Record<string, SeenEntry> = {};
+  for (const [k, v] of Object.entries(entries)) {
+    if (v !== null) next[k] = entryOf(v, own);
+  }
+  const out = writeSeen(text, next, parsed.frontmatter[SEEN_KEY]);
+  if (out === null) throw new Error("entries");
+  return out;
 }

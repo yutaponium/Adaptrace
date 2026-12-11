@@ -33,12 +33,19 @@ import type { RecordKind } from "./record-kind";
 import { planWholeReview } from "./review";
 import { DATETIME } from "./schema";
 import {
+  entryHolds,
+  entryOf,
+  ownOf,
   SEEN_KEY,
+  type SeenEntry,
+  sameVersion,
   seenFromDates,
   seenKey,
   seenOf,
   UNSAFE_SEEN,
+  type Version,
   versionOf,
+  withRefreshedSeen,
   writeSeen,
 } from "./seen";
 import { type Stamp, withModified } from "./stamps";
@@ -149,7 +156,9 @@ function hashDated(
   // A later verified keeps its own record: left to the git check.
   if (latest.length !== 1 || latest[0] !== fm.generated) return null;
   if (!hashable(text)) return null;
-  const edited = safeBaseline(text, path);
+  // Entries of dependency_versions move with the content (ADR-092).
+  const hashed = safeBaseline(text, path);
+  const edited = hashed === null ? null : withRefreshedSeen(text, hashed);
   if (edited === null || comments(edited) < comments(text)) return null;
   // modified does not go back (an --at in the past).
   const m = (fm.modified as Record<string, unknown> | null | undefined)?.at;
@@ -177,7 +186,9 @@ function planBaselines(
     const before = read(concept.path);
     // Not JSON-shaped: validate reports it, fixed by hand (ADR-091).
     if (!hashable(before)) continue;
-    const edited = safeBaseline(before, concept.path);
+    // Entries of dependency_versions move with the content (ADR-092).
+    const hashed = safeBaseline(before, concept.path);
+    const edited = hashed === null ? null : withRefreshedSeen(before, hashed);
     if (edited === null) continue;
     const m = (fm.modified as Record<string, unknown> | null | undefined)?.at;
     const later =
@@ -193,7 +204,7 @@ function planBaselines(
   return out;
 }
 
-// dependency_sha256 from the dates (ADR-088): in each document with a
+// dependency_versions from the dates (ADR-088): in each document with a
 // record that has none, when the format is raised; or, with `hashed`, for
 // the documents that had no version before (no content_sha256, or no
 // generated with a by and an at), so were not compared: the entries missing
@@ -230,11 +241,14 @@ function planSeen(
     );
     if (dated === null) continue;
     const old = seenOf(fm);
-    const next: Record<string, string> = Object.fromEntries(old);
+    const next: Record<string, SeenEntry> = Object.fromEntries(old);
     let moved = false;
     for (const [key, value] of Object.entries(dated)) {
       if (old.has(key) && hashed?.has(key.slice(1)) !== true) continue;
-      if (old.get(key) === value) continue;
+      const had = old.get(key);
+      if (had !== undefined && JSON.stringify(had) === JSON.stringify(value)) {
+        continue;
+      }
       if (
         hashed !== undefined &&
         !hashed.has(concept.path) &&
@@ -261,21 +275,26 @@ function planSeen(
 }
 
 // The dependents' entries for `path` that hold `old`, given `now`: a
-// review that kept the meaning moved its version (ADR-088).
+// review that kept the meaning moved its version (ADR-088). Their `of`
+// stays: their own content does not change (ADR-092).
 function planCarried(
   bundle: Bundle,
   read: (path: string) => string,
   notes: Skipped[],
   path: string,
-  old: string,
-  now: string,
+  old: Version,
+  now: Version,
 ): { path: string; before: string; text: string }[] {
   const out: { path: string; before: string; text: string }[] = [];
   const key = seenKey(path);
   for (const concept of bundle.concepts.values()) {
     const seen = seenOf(concept.frontmatter);
-    if (seen.get(key) !== old) continue;
-    const next = { ...Object.fromEntries(seen), [key]: now };
+    const entry = seen.get(key);
+    if (!entryHolds(entry, old, concept.frontmatter)) continue;
+    const next = {
+      ...Object.fromEntries(seen),
+      [key]: entryOf(now, ownOf(concept.frontmatter)),
+    };
     const before = read(concept.path);
     const text = writeSeen(before, next, concept.frontmatter[SEEN_KEY]);
     if (text === null) {
@@ -480,7 +499,7 @@ export function planMigrate(
       for (const path of keeping) {
         const old = versionOf(bundle.concepts.get(path)?.frontmatter);
         const now = versionOf(after.concepts.get(path)?.frontmatter);
-        if (old === null || now === null || old === now) continue;
+        if (old === null || now === null || sameVersion(old, now)) continue;
         merge(
           changes,
           planCarried(after, readNow, notes, path, old, now),
@@ -586,7 +605,7 @@ export function planMigrate(
       }
     }
   }
-  // dependency_sha256 from the dates (ADR-088), once, when the format is
+  // dependency_versions from the dates (ADR-088), once, when the format is
   // raised to 2: what stale showed by the dates stays. Written after the
   // other steps, so a version is that of the content they leave.
   if (named === undefined && config !== null) {

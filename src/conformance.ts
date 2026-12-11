@@ -351,7 +351,7 @@ export function unmigrated(root: string): boolean {
 
 // For the commands that compare a document with its dependencies (stale,
 // impact, progress): a bundle not migrated to this format has no
-// dependency_sha256 (ADR-088), so its documents are listed against every
+// dependency_versions (ADR-088), so its documents are listed against every
 // dependency. Null when it is migrated, or newer.
 export function compareWarning(root: string): string | null {
   const config = readConfig(root);
@@ -359,7 +359,7 @@ export function compareWarning(root: string): string | null {
     config.state === "missing" ||
     (config.state === "ok" && config.format < FORMAT)
   ) {
-    return `the bundle is not migrated to data format ${FORMAT}, so dependency_sha256 is missing: a document is listed as older than each dependency with content_sha256, and a dependency without it is not compared: run adaptrace migrate`;
+    return `the bundle is not migrated to data format ${FORMAT}, so dependency_versions is missing: a document is listed as older than each dependency with content_sha256, and a dependency without it is not compared: run adaptrace migrate`;
   }
   return null;
 }

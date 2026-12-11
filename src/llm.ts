@@ -410,7 +410,7 @@ export async function assess(
       stamp === null || !reviewed || recorded === null
         ? null
         : withRecordedContent(withModified(recorded, stamp), item.path);
-    // The dependencies reviewed, in dependency_sha256 (ADR-088): all for a
+    // The dependencies reviewed, in dependency_versions (ADR-088): all for a
     // verified (none other is hidden, as checked above); for an update,
     // only the one assessed, which the update answers.
     const text =

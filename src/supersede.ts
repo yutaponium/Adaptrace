@@ -624,7 +624,7 @@ export function planSupersede(
           );
     // The content Adaptrace wrote, in content_sha256 (ADR-086).
     // An edit (ADR-088): the new document gets no entry in
-    // dependency_sha256, so stale lists it until reviewed, and the old
+    // dependency_versions, so stale lists it until reviewed, and the old
     // one's entry goes.
     // Relinked with a review request: no change of meaning, so its
     // dependents keep the version they compare with.

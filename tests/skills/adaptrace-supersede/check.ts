@@ -200,20 +200,20 @@ if (existsSync(join(repo, ".git"))) {
   // The documents the replacement speaks of: only the keys it changes.
   const ALLOWED: Record<string, RegExp> = {
     "decisions/adr-0003-batch.md":
-      /^(content_sha256|dependency_sha256|status|modified):|^\s+(by|at|because|sha256|frontmatter|body):|^\s+\/\S+: v1:[0-9a-f]{64}$/,
+      /^(content_sha256|dependency_versions|status|modified):|^\s+(by|at|because|sha256|frontmatter|body):|^\s+\/\S+: \{ by: .* \}$/,
     "tasks/csv-batch.md":
-      /^(content_sha256|dependency_sha256|state|status|depends_on|generated|modified|verified|review_requested):|^\s*- |^\s+(by|at|because|sha256|frontmatter|body):|^\s+\/\S+: v1:[0-9a-f]{64}$/,
+      /^(content_sha256|dependency_versions|state|status|depends_on|generated|modified|verified|review_requested):|^\s*- |^\s+(by|at|because|sha256|frontmatter|body):|^\s+\/\S+: \{ by: .* \}$/,
     // review_requested: written by adaptrace supersede for a moved document,
     // and removed with verified when the user leaves it as it is.
     "tasks/sync-monitor.md":
-      /^(content_sha256|dependency_sha256|depends_on|generated|review_requested|verified|modified):|^\s*- |^\s+(by|at|because|sha256|frontmatter|body):|^\s+\/\S+: v1:[0-9a-f]{64}$/,
+      /^(content_sha256|dependency_versions|depends_on|generated|review_requested|verified|modified):|^\s*- |^\s+(by|at|because|sha256|frontmatter|body):|^\s+\/\S+: \{ by: .* \}$/,
     // review_requested and verified: written when the risk is moved, which
     // the risk's own should check reports.
     "risks/csv-format.md":
-      /^(content_sha256|dependency_sha256|state|status|derived_from|generated|review_requested|verified|modified):|^\s*- |^\s+(by|at|because|sha256|frontmatter|body):|^\s+\/\S+: v1:[0-9a-f]{64}$/,
+      /^(content_sha256|dependency_versions|state|status|derived_from|generated|review_requested|verified|modified):|^\s*- |^\s+(by|at|because|sha256|frontmatter|body):|^\s+\/\S+: \{ by: .* \}$/,
     // Waits on the stopped task: the user may drop that dependency.
     "tasks/payroll-test.md":
-      /^(content_sha256|dependency_sha256|depends_on|modified|verified|review_requested):|^\s*- |^\s+(by|at|because|sha256|frontmatter|body):|^\s+\/\S+: v1:[0-9a-f]{64}$/,
+      /^(content_sha256|dependency_versions|depends_on|modified|verified|review_requested):|^\s*- |^\s+(by|at|because|sha256|frontmatter|body):|^\s+\/\S+: \{ by: .* \}$/,
   };
   const TOUCHED =
     /(adr-0003-batch|csv-batch|sync-monitor|csv-format|payroll-test)\.md$/;

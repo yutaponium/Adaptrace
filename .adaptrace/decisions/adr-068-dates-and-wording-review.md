@@ -10,10 +10,10 @@ depends_on:
   - /decisions/adr-061-basis-for-old-adrs.md
   - /decisions/adr-063-semantics.md
 content_sha256: { frontmatter: "v1:0eea3ea79cbd75619463ddbf26b366c106e6c2e38d53cefa6a487d9873c30586", body: "v1:6050e1489f7fe9bf9b6fa0dc333eeb4649575c1bd6509861a8d4f942ed4bd920" }
-dependency_sha256:
-  /decisions/adr-029-no-git-dates.md: v1:9ad1b91bc1e210890f50c19914627d55298184962e9dc121d1bfccc62928a9dd
-  /decisions/adr-061-basis-for-old-adrs.md: v1:6e1a7bd169f0fdf07ffc346aee8a33925fefb0d983d52f149911d348cf90fc6a
-  /decisions/adr-063-semantics.md: v1:9b125e778484181bc0a42765daad937c6f2aa1489ffa973bcd2a6b89d74b73e8
+dependency_versions:
+  /decisions/adr-029-no-git-dates.md: { by: claude-code/opus-5.5, at: 2026-11-26T01:02:35+09:00, of: 0eea3ea7/6050e148 }
+  /decisions/adr-061-basis-for-old-adrs.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T19:36:35+09:00, of: 0eea3ea7/6050e148 }
+  /decisions/adr-063-semantics.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T21:52:23+09:00, of: 0eea3ea7/6050e148 }
 ---
 
 # ADRに日時のキーを追加してよい。言い回しの修正は、見直しの記録と一緒に提案できる

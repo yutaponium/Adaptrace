@@ -10,10 +10,10 @@ created: { by: claude-code/claude-opus-5-5, at: 2026-12-10T16:59:39Z }
 modified: { by: claude-code/claude-opus-5-5, at: 2026-12-11T00:26:19Z }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T00:26:19Z }
 content_sha256: { frontmatter: "v1:749559ed8b531c0981021d47efc7ae5bafad4b8253000ca05b3499b63437c013", body: "v1:a8a861a8a681be4975069537153503ea3aaf2603389ea4a5e78e2bd62b95ad17" }
-dependency_sha256:
-  /decisions/adr-064-content-hash.md: v1:9b125e778484181bc0a42765daad937c6f2aa1489ffa973bcd2a6b89d74b73e8
-  /decisions/adr-070-content-hash-split.md: v1:8900e7ae1dd8b223fc4d085aff056f4b55598dc080ac8ac92f7d609089f70d4f
-  /decisions/adr-086-content-baseline.md: v1:3e3d1e134824446c3ac3271e9c38c238d7db932ac5f9efdf064a851defb78474
+dependency_versions:
+  /decisions/adr-064-content-hash.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T21:52:23+09:00, of: 749559ed/a8a861a8 }
+  /decisions/adr-070-content-hash-split.md: { by: claude-code/claude-opus-5-5, at: 2026-12-03T23:40:00+09:00, of: 749559ed/a8a861a8 }
+  /decisions/adr-086-content-baseline.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T00:10:02Z, of: 749559ed/a8a861a8 }
 ---
 
 # content_sha256 の v1 の内容のキーを、単純な書き方に限る

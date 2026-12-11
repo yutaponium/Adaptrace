@@ -12,12 +12,12 @@ created: { by: claude-code/claude-opus-5-5, at: 2026-12-04T01:54:53Z }
 modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-04T03:19:37Z, sha256: { frontmatter: "v1:19dcded0caacc4fe5556c019be7e802f354782f06b48379377053a80916a6fd1", body: "v1:ac0c2b64d44c21429b6f12ceb98750e785bd9faf6544e47c449b8398460933a9" } }
 content_sha256: { frontmatter: "v1:19dcded0caacc4fe5556c019be7e802f354782f06b48379377053a80916a6fd1", body: "v1:ac0c2b64d44c21429b6f12ceb98750e785bd9faf6544e47c449b8398460933a9" }
-dependency_sha256:
-  /decisions/adr-026-adopt-skill.md: v1:ee0fa89b2991870b8eace3d51eb9eb13ec97394d9cea4831d1eeaf2f4837fd95
-  /decisions/adr-063-semantics.md: v1:9b125e778484181bc0a42765daad937c6f2aa1489ffa973bcd2a6b89d74b73e8
-  /decisions/adr-065-review-requested.md: v1:9a32f55e2dd4b6d6f971792fa687408515f1c3e3632d1e5aa758cd40a8e9fb81
-  /decisions/adr-067-review-request-removal.md: v1:aa26e0f1ea552c4c77a4f8477043d84dc4ebb49b651b79300e1d67babaab667f
-  /decisions/adr-070-content-hash-split.md: v1:8900e7ae1dd8b223fc4d085aff056f4b55598dc080ac8ac92f7d609089f70d4f
+dependency_versions:
+  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 19dcded0/ac0c2b64 }
+  /decisions/adr-063-semantics.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T21:52:23+09:00, of: 19dcded0/ac0c2b64 }
+  /decisions/adr-065-review-requested.md: { by: claude-code/claude-opus-5-5, at: 2026-12-01T22:25:39+09:00, of: 19dcded0/ac0c2b64 }
+  /decisions/adr-067-review-request-removal.md: { by: claude-code/claude-opus-5-5, at: 2026-12-02T09:43:21+09:00, of: 19dcded0/ac0c2b64 }
+  /decisions/adr-070-content-hash-split.md: { by: claude-code/claude-opus-5-5, at: 2026-12-03T23:40:00+09:00, of: 19dcded0/ac0c2b64 }
 ---
 
 # 依存関係を変える `link` と、見直しの依頼を済ませる `settle` をCLIに追加する

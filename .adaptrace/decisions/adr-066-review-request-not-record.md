@@ -11,10 +11,10 @@ depends_on:
   - /decisions/adr-063-semantics.md
   - /decisions/adr-065-review-requested.md
 content_sha256: { frontmatter: "v1:0b6e36f59129919a146cb8a7b3ae08ac40ea3e168a0358da2c2e9b6718207099", body: "v1:6518bc6ffc930b2a9cd7748cac2e9a873ff40cbe42af82b8654a774498e40f5d" }
-dependency_sha256:
-  /decisions/adr-029-no-git-dates.md: v1:9ad1b91bc1e210890f50c19914627d55298184962e9dc121d1bfccc62928a9dd
-  /decisions/adr-063-semantics.md: v1:9b125e778484181bc0a42765daad937c6f2aa1489ffa973bcd2a6b89d74b73e8
-  /decisions/adr-065-review-requested.md: v1:9a32f55e2dd4b6d6f971792fa687408515f1c3e3632d1e5aa758cd40a8e9fb81
+dependency_versions:
+  /decisions/adr-029-no-git-dates.md: { by: claude-code/opus-5.5, at: 2026-11-26T01:02:35+09:00, of: 0b6e36f5/6518bc6f }
+  /decisions/adr-063-semantics.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T21:52:23+09:00, of: 0b6e36f5/6518bc6f }
+  /decisions/adr-065-review-requested.md: { by: claude-code/claude-opus-5-5, at: 2026-12-01T22:25:39+09:00, of: 0b6e36f5/6518bc6f }
 ---
 
 # 見直しの依頼を追加した変更は、更新漏れの検出で記録として数えない

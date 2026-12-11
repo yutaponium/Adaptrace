@@ -61,7 +61,7 @@ afterEach(async () => {
   await rm(dir, { recursive: true, force: true });
 });
 
-// `migrate`: the bundle as migrated (ADR-088), with dependency_sha256
+// `migrate`: the bundle as migrated (ADR-088), with dependency_versions
 // from the dates, so a dependent updated after the target is not older.
 async function context(options: { all?: boolean } = {}, migrate = false) {
   const loaded = await loadBundle(root);

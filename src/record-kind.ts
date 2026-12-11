@@ -1,13 +1,13 @@
 // How each write records its change (ADR-088): the one table every command
 // that writes a document goes through. A write names what the person did;
 // the table decides what it records of the document's own dependencies
-// (dependency_sha256). What the documents that depend on it see is its
+// (dependency_versions). What the documents that depend on it see is its
 // version, which only a generated written moves (versionOf in seen.ts).
 
 import type { Bundle } from "./bundle";
 import type { Frontmatter } from "./frontmatter";
 import { withBaseline } from "./hash";
-import { type SeenMode, withSeen } from "./seen";
+import { type SeenMode, withRefreshedSeen, withSeen } from "./seen";
 
 export type RecordKind =
   // The person reviewed the document against its dependencies, with no
@@ -32,7 +32,7 @@ export type RecordKind =
   | "created";
 
 interface Rule {
-  // dependency_sha256: "all", every dependency at its version now (the
+  // dependency_versions: "all", every dependency at its version now (the
   // check before a review, --ack, made sure each changed one was looked
   // at); "kept", the entries as they were, but for `also` and for a
   // document with no record before, which gets them all.
@@ -54,13 +54,15 @@ export function reviewsDependencies(kind: RecordKind): boolean {
   return RECORD_RULES[kind].dependencies === "all" && kind !== "created";
 }
 
-// The document with content_sha256 written. Null when it cannot be
-// written safely.
+// The document with content_sha256 written, and the entries of
+// dependency_versions written for the content before moved to it
+// (ADR-092). Null when it cannot be written safely.
 export function withRecordedContent(text: string, path: string): string | null {
-  return withBaseline(text, path);
+  const out = withBaseline(text, path);
+  return out === null ? null : withRefreshedSeen(text, out);
 }
 
-// What the write records in dependency_sha256. `before` is the
+// What the write records in dependency_versions. `before` is the
 // frontmatter before the write (null for a new document); `also`, the
 // dependencies a "kept" write takes at their version now (those a draft
 // is written against).
@@ -74,7 +76,7 @@ export function seenModeOf(
     : { kind: "edit", before, also };
 }
 
-// The document with dependency_sha256 written as the write records it,
+// The document with dependency_versions written as the write records it,
 // from `bundle` as the write leaves it. Null when it cannot be written
 // safely.
 export function withRecordedDependencies(

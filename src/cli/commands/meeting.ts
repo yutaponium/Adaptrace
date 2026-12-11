@@ -217,7 +217,7 @@ export async function runMeeting({
       };
     }
   }
-  // The requests as they are now, in dependency_sha256 (ADR-088).
+  // The requests as they are now, in dependency_versions (ADR-088).
   draft = {
     ...draft,
     text:

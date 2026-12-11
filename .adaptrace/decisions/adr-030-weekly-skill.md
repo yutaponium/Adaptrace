@@ -9,9 +9,9 @@ depends_on:
   - /decisions/adr-026-adopt-skill.md
   - /decisions/adr-029-no-git-dates.md
 content_sha256: { frontmatter: "v1:0fd8f2c4bb1f4ab78eb028358af822df2f1222540a4f16feef17d04ce9c060c3", body: "v1:f1d857422962bc17cb39710dbea0214ce0e9cae606352d56ea84379cf1f5c50a" }
-dependency_sha256:
-  /decisions/adr-026-adopt-skill.md: v1:ee0fa89b2991870b8eace3d51eb9eb13ec97394d9cea4831d1eeaf2f4837fd95
-  /decisions/adr-029-no-git-dates.md: v1:9ad1b91bc1e210890f50c19914627d55298184962e9dc121d1bfccc62928a9dd
+dependency_versions:
+  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 0fd8f2c4/f1d85742 }
+  /decisions/adr-029-no-git-dates.md: { by: claude-code/opus-5.5, at: 2026-11-26T01:02:35+09:00, of: 0fd8f2c4/f1d85742 }
 ---
 
 # 定例の会議の準備は、skillで状況を集めて議題の案を示し、文書は変えない

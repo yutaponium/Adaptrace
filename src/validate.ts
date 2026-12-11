@@ -20,7 +20,7 @@ import {
   OKF_VERSION,
   writtenNullKeys,
 } from "./schema";
-import { SEEN_KEY, SEEN_VALUE } from "./seen";
+import { isSeenEntry, SEEN_KEY } from "./seen";
 import { canonical, suggestKey, suggestType } from "./spelling";
 
 export type Severity = "error" | "warning";
@@ -243,8 +243,8 @@ function checkConcept(concept: Concept, issues: Issue[]) {
     );
   }
 
-  // The version of each dependency last reviewed (ADR-088): a mapping from
-  // a bundle absolute path to 'v1:' and 64 hexadecimal digits. Another
+  // The version of each dependency last reviewed (ADR-088, ADR-092): a
+  // mapping from a bundle absolute path to { by, at, verified, of }. Another
   // shape is not read, and stale lists the document against each
   // dependency.
   const seen = fm[SEEN_KEY];
@@ -254,15 +254,14 @@ function checkConcept(concept: Concept, issues: Issue[]) {
       typeof seen !== "object" ||
       Array.isArray(seen) ||
       Object.entries(seen as Record<string, unknown>).some(
-        ([k, v]) =>
-          !k.startsWith("/") || typeof v !== "string" || !SEEN_VALUE.test(v),
+        ([k, v]) => !k.startsWith("/") || !isSeenEntry(v),
       ))
   ) {
     at(
-      "invalid-dependency-hash",
+      "invalid-dependency-versions",
       "warning",
       SEEN_KEY,
-      `'${SEEN_KEY}' must be a mapping from a bundle path starting with '/' to '${HASH_METHOD}:' and 64 lowercase hexadecimal digits; adaptrace review writes it`,
+      `'${SEEN_KEY}' must be a mapping from a bundle path starting with '/' to { by, at } with an optional 'verified: true' and an 'of' of two 8-digit lowercase hexadecimal numbers joined by '/'; adaptrace review writes it`,
     );
   }
 

@@ -10,10 +10,10 @@ created: { by: claude-code/claude-opus-5-5, at: 2026-12-09T05:58:02Z }
 modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T06:32:18Z, sha256: { frontmatter: "v1:db0ba5415b6cd9d8defb85d7aef7ee397c590e5b8f56decdeb29340eabc3dacf", body: "v1:899454c0e1e95dd140645942c1b266078c4014893bf561e0f2b8096e18ee8cd3" } }
 content_sha256: { frontmatter: "v1:db0ba5415b6cd9d8defb85d7aef7ee397c590e5b8f56decdeb29340eabc3dacf", body: "v1:899454c0e1e95dd140645942c1b266078c4014893bf561e0f2b8096e18ee8cd3" }
-dependency_sha256:
-  /decisions/adr-079-backfill-named-documents.md: v1:da06f415ff102fe2124cadbed8ff3429c1c2af6cb01284ec66518429c51abcbb
-  /decisions/adr-082-entry-check.md: v1:4cf8d495bf71877506b81caaa29d19df8a5a58260fd9059e5ec2ea8744d6e14f
-  /decisions/adr-084-remedies.md: v1:0bc97d2ca7d274c80200131f2fb14231892c43b51e86640a0f97bf4592917800
+dependency_versions:
+  /decisions/adr-079-backfill-named-documents.md: { by: claude-code/claude-opus-5-5, at: 2026-12-08T14:17:17Z, of: db0ba541/899454c0 }
+  /decisions/adr-082-entry-check.md: { by: claude-code/claude-opus-5-5, at: 2026-12-08T17:58:45Z, of: db0ba541/899454c0 }
+  /decisions/adr-084-remedies.md: { by: claude-code/claude-opus-5-5, at: 2026-12-09T05:07:18Z, of: db0ba541/899454c0 }
 ---
 
 # gitは初回の移行だけで使い、移行した後はgitの状態でコマンドの動作を変えない

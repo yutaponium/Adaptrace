@@ -9,9 +9,9 @@ depends_on:
   - /decisions/adr-011-backlog-sync.md
   - /decisions/adr-045-sync-skill.md
 content_sha256: { frontmatter: "v1:f6d13ac1a1a83986d29bb82a26f2d45f38388660238f577967bde96c0a46d53a", body: "v1:d6cc19a19ada8a1076eeb35f190c61f888e7b0364781e142486305513b55c163" }
-dependency_sha256:
-  /decisions/adr-011-backlog-sync.md: v1:ab67187723e3681dfa1be14f164edd75fe8cea5ef4219ece71270c81ba0ffa54
-  /decisions/adr-045-sync-skill.md: v1:e6a0c3f9f2ed5dad57a5a86c202533bf4cf391558d836256277dc0a97dfeda82
+dependency_versions:
+  /decisions/adr-011-backlog-sync.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: f6d13ac1/d6cc19a1 }
+  /decisions/adr-045-sync-skill.md: { by: claude-code/claude-opus-5-5, at: 2026-11-26T22:27:02+09:00, of: f6d13ac1/d6cc19a1 }
 ---
 
 # Backlog.mdでアーカイブされたタスクは、`sync` が `archived` として知らせ、問題として扱わない

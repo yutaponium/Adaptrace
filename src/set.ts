@@ -44,7 +44,7 @@ const RECORD_KEYS: Record<string, string> = {
     "the hash of the content Adaptrace last wrote or recorded, written with every record; use adaptrace stamp or adaptrace review",
   resource_sha256:
     "the hash of the file at its last review; use adaptrace review --files",
-  dependency_sha256:
+  dependency_versions:
     "the versions of the dependencies at the last review (ADR-088); use adaptrace review",
 };
 
@@ -317,7 +317,7 @@ export function planSet(
     }
   }
   // An edit, not a review: the dependencies stay as last reviewed in
-  // dependency_sha256, so none is hidden and no --ack is asked (ADR-088).
+  // dependency_versions, so none is hidden and no --ack is asked (ADR-088).
   const timed = recordStamp(path, fm, stamp, options.given, changed);
   if ("error" in timed) return timed;
   let text = rewritten;

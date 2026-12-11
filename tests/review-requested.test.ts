@@ -347,7 +347,7 @@ test("impact counts only requests about the target", async () => {
       `depends_on:\n  - /decisions/new.md\n  - /decisions/other.md\n${later}review_requested:\n  - { by: adaptrace/supersede, at: 2026-11-02T10:00:00+09:00, because: /decisions/other.md }\n`,
     ),
   });
-  // As migrated (ADR-088): hashes, and dependency_sha256 from the dates.
+  // As migrated (ADR-088): hashes, and dependency_versions from the dates.
   await hashRecords(dir);
   try {
     const log = spyOn(console, "log").mockImplementation(() => {});
@@ -384,7 +384,7 @@ test("progress and impact count requests about the change, through supersede cha
       `depends_on: /decisions/n2.md\n${later("10")}${req("/decisions/other.md")}`,
     ),
   });
-  // As migrated (ADR-088): hashes, and dependency_sha256 from the dates.
+  // As migrated (ADR-088): hashes, and dependency_versions from the dates.
   await hashRecords(dir);
   try {
     const log = spyOn(console, "log").mockImplementation(() => {});

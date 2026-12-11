@@ -13,6 +13,7 @@ import { DELIMITER, parseDocument } from "./frontmatter";
 import { BASELINE_KEY, hashable, safeBaseline } from "./hash";
 import { git, verifiedRange } from "./history";
 import { DATETIME, DEPENDENCY_KEY_NAMES, RESERVED_FILENAMES } from "./schema";
+import { withRefreshedSeen } from "./seen";
 import type { StampChange, StampPlan } from "./stamp";
 import {
   bodyText,
@@ -371,7 +372,9 @@ export function hashLatest(
       },
     };
   }
-  const edited = safeBaseline(before, concept.path);
+  // Entries of dependency_versions move with the content (ADR-092).
+  const hashed = safeBaseline(before, concept.path);
+  const edited = hashed === null ? null : withRefreshedSeen(before, hashed);
   if (edited === null) {
     return {
       path: concept.path,

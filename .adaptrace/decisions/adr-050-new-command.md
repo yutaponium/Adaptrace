@@ -9,9 +9,9 @@ depends_on:
   - /decisions/adr-026-adopt-skill.md
   - /decisions/adr-049-recommended-keys.md
 content_sha256: { frontmatter: "v1:6e25bbd15177521fedcc8701970f8cf4089eab533573d978156d611630f3e0d0", body: "v1:1c59dc27f6f3c573cf1e02d4c4a210274483049ed1ae6db044a3e0d6fecaad0a" }
-dependency_sha256:
-  /decisions/adr-026-adopt-skill.md: v1:ee0fa89b2991870b8eace3d51eb9eb13ec97394d9cea4831d1eeaf2f4837fd95
-  /decisions/adr-049-recommended-keys.md: v1:e5c1b20b04c6b4eff9d9fb704cb421329ee179ef47f2fe8db9f32673148c33ac
+dependency_versions:
+  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 6e25bbd1/1c59dc27 }
+  /decisions/adr-049-recommended-keys.md: { by: claude-code/claude-opus-5-5, at: 2026-11-28T21:35:11+09:00, of: 6e25bbd1/1c59dc27 }
 ---
 
 # 新しい文書は、CLIの `new` が `propose_document` と同じ処理で作り、誤りがあれば書き込まない

@@ -8,8 +8,8 @@ generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T12:41:24+09:00, sha
 depends_on:
   - /decisions/adr-026-adopt-skill.md
 content_sha256: { frontmatter: "v1:bd1e20eb22918f16e7966f4448be5ce8a1ab519eac20cfa35ff3b980002eca5a", body: "v1:ec51e33825699f27280a0e6dad31e027c3270fbbf4ce62b3b349491ae270a41a" }
-dependency_sha256:
-  /decisions/adr-026-adopt-skill.md: v1:ee0fa89b2991870b8eace3d51eb9eb13ec97394d9cea4831d1eeaf2f4837fd95
+dependency_versions:
+  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: bd1e20eb/ec51e338 }
 ---
 
 # skillをClaude Codeのプラグインとして配布し、skillに共通の書き方を各skillに置く

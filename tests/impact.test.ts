@@ -51,7 +51,7 @@ test("a review recorded in verified clears a document, but not what depends on i
     base,
     { kind: "review" },
   );
-  if (reviewed === null) throw new Error("cannot write dependency_sha256");
+  if (reviewed === null) throw new Error("cannot write dependency_versions");
   const bundle = withFiles(base, [{ path: "decisions/d.md", text: reviewed }]);
   const graph = buildGraph(bundle);
   const updated = lastUpdated(bundle);
