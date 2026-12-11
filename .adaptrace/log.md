@@ -2,6 +2,7 @@
 
 ## 2026-12-11
 
+* **Create**: [ADR-093](/decisions/adr-093-link-meaning-changed.md) を作成した。`link` に `--meaning-changed` を追加し、依存関係を外したことで意味が変わった文書を `generated` で記録できるようにする（メンテナーの判断）。外すだけの `link` を編集にした（ADR-090）後、意味の変更を記録して依存元に伝えるコマンドがなかったためである
 * **Create**: [ADR-092](/decisions/adr-092-dependency-versions.md) を作成した。`dependency_sha256` を `dependency_versions` に改め、依存先の版を `by` と `at` のまま書き、各項目に文書自身の `content_sha256` の短縮形（`of`）を加える（メンテナーの判断）。値が人に読めず、マージで見直していない内容に見直しが付くことがあったためである。`format: 2` の定義を置き換え、このリポジトリのバンドルを変換した
 * **Create**: [ADR-091](/decisions/adr-091-hash-json-shape.md) を作成した。`content_sha256` の `v1` の内容のキーを、単純な書き方（1行のスカラー、1行のリスト、そのブロック形式のリストなど）に限る。合わない文書は、`validate` のエラーにする（メンテナーの判断）。Bunの結果を正とする仕様では、ほかの実装が同じハッシュを計算できなかったためである。YAMLを広く許して読み方が違う書き方だけを除く案は、自作のパーサーとBunの違いが尽きず、採らなかった
 

@@ -158,7 +158,7 @@ export function registerProposeLink(
     {
       title: "Propose a change of dependencies",
       description:
-        "Add or remove dependencies of a document, as adaptrace link does (supersedes is only removed; propose_supersede adds it): each new dependency gets a review request, or, with reviewed: true, a review (verified); a draft gets generated instead, and reviewed is refused for it. Nothing is written; do not apply the result when errors is true (the CLI would not write it).",
+        "Add or remove dependencies of a document, as adaptrace link does (supersedes is only removed; propose_supersede adds it): each new dependency gets a review request, or, with reviewed: true, a review (verified); removing alone writes only modified, or, with meaningChanged: true (the person judged the change changed its meaning), generated, so its dependents are to be reviewed; meaningChanged with add needs reviewed (ADR-093). A draft gets generated instead, and reviewed and meaningChanged are refused for it. Nothing is written; do not apply the result when errors is true (the CLI would not write it).",
       inputSchema: {
         path: z.string(),
         add: z.array(DEPENDENCY).optional(),
@@ -169,12 +169,18 @@ export function registerProposeLink(
           .describe(
             "The person judged that the body still holds under the new dependencies",
           ),
+        meaningChanged: z
+          .boolean()
+          .optional()
+          .describe(
+            "The person judged that the change changed the meaning of the document: generated is written",
+          ),
         by: BY,
         ack: ACK,
       },
       annotations: READ_ONLY,
     },
-    async ({ path, add, remove, reviewed, by, ack }) => {
+    async ({ path, add, remove, reviewed, meaningChanged, by, ack }) => {
       const bundle = await open();
       const found = findConcept(bundle, path);
       if (found === null) return fail(`'${path}' is not a document`);
@@ -190,7 +196,12 @@ export function registerProposeLink(
           options(remove),
           readerOf(bundle),
           { by, at: isoSeconds(new Date()) },
-          { reviewed: reviewed ?? false, ack, given: false },
+          {
+            reviewed: reviewed ?? false,
+            meaningChanged: meaningChanged ?? false,
+            ack,
+            given: false,
+          },
         ),
       );
       if ("error" in change) return failed(change.error);

@@ -63,7 +63,12 @@ export async function runRecordCommand({
           pairs("remove", values.remove),
           read,
           stamp,
-          { reviewed: values.reviewed ?? false, ack: values.ack, given },
+          {
+            reviewed: values.reviewed ?? false,
+            meaningChanged: values["meaning-changed"] ?? false,
+            ack: values.ack,
+            given,
+          },
         )
       : planReview(bundle, path, values.because ?? [], read, stamp, {
           changed: values["meaning-changed"] ?? false,
@@ -153,6 +158,16 @@ export const linkCommand: Command = {
   name: "link",
   takesDocument: true,
   extraPositionals: 0,
-  options: ["format", "at", "write", "by", "add", "remove", "reviewed", "ack"],
+  options: [
+    "format",
+    "at",
+    "write",
+    "by",
+    "add",
+    "remove",
+    "reviewed",
+    "meaning-changed",
+    "ack",
+  ],
   run: runRecordCommand,
 };

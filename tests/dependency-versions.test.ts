@@ -1789,3 +1789,128 @@ test("impact tells no comparison with a deprecated dependency (ADR-092)", async 
     since: null,
   });
 });
+
+// ADR-093: removing alone is an edit; with --meaning-changed, the person
+// tells the change changed the meaning, so generated moves and the
+// dependents are to be reviewed.
+test("link --meaning-changed records removing alone as a change of meaning (ADR-093)", async () => {
+  const dir = await bundle();
+  await writeFile(
+    join(dir, "requirements/r2.md"),
+    baselined(
+      doc("Requirement", "Logout", gen("2026-11-01T11:00:00+09:00")),
+      "requirements/r2.md",
+    ),
+  );
+  await writeFile(
+    join(dir, "tasks/u.md"),
+    withEntries(
+      baselined(
+        doc(
+          "Task",
+          "Use login",
+          `depends_on: /tasks/t.md\n${gen("2026-11-03T10:00:00+09:00")}`,
+        ),
+        "tasks/u.md",
+      ),
+      { "/tasks/t.md": versionOf(await fmOf(dir, "tasks/t.md")) },
+    ),
+  );
+  const add = await cli(dir, [
+    "link",
+    "tasks/t.md",
+    "--add",
+    "depends_on=/requirements/r2.md",
+    "--reviewed",
+    "--by",
+    "human:sato",
+    "--write",
+  ]);
+  expect(add.code).toBe(0);
+  expect(await staleKinds(dir, "tasks/u.md")).toEqual([]);
+  const linkArgs = (extra: string[]) => [
+    "link",
+    "tasks/t.md",
+    "--remove",
+    "depends_on=/requirements/r2.md",
+    "--by",
+    "human:sato",
+    ...extra,
+  ];
+  // Without it: modified only, and the dependent keeps its version.
+  const plain = JSON.parse(
+    (await cli(dir, linkArgs(["--format", "json"]))).out,
+  );
+  expect(plain.record).toBe("modified");
+  // With it: generated, and the dependent is to be reviewed.
+  const out = await cli(dir, linkArgs(["--meaning-changed", "--write"]));
+  expect(out.code).toBe(0);
+  const t = await fmOf(dir, "tasks/t.md");
+  expect((t.generated as { by: string }).by).toBe("human:sato");
+  // The entry of the dependency it still has stays as it was.
+  expect(Object.keys((await seen(dir, "tasks/t.md")) ?? {})).toEqual([
+    "/requirements/r.md",
+  ]);
+  expect(await staleKinds(dir, "tasks/t.md")).toEqual([]);
+  expect(await staleKinds(dir, "tasks/u.md")).toEqual([
+    "older-than-dependency",
+  ]);
+});
+
+test("link --meaning-changed is refused with --add alone, with --ack alone, and for a draft (ADR-093)", async () => {
+  const dir = await bundle();
+  await writeFile(
+    join(dir, "requirements/r2.md"),
+    baselined(
+      doc("Requirement", "Logout", gen("2026-11-01T11:00:00+09:00")),
+      "requirements/r2.md",
+    ),
+  );
+  const run1 = (extra: string[]) =>
+    cli(dir, ["link", "tasks/t.md", "--by", "human:sato", ...extra]);
+  const added = await run1([
+    "--add",
+    "depends_on=/requirements/r2.md",
+    "--meaning-changed",
+  ]);
+  expect(added.code).not.toBe(0);
+  expect(added.err).toContain("--meaning-changed with --add needs --reviewed");
+  // With --reviewed: a review that changed the meaning.
+  const reviewed = JSON.parse(
+    (
+      await run1([
+        "--add",
+        "depends_on=/requirements/r2.md",
+        "--reviewed",
+        "--meaning-changed",
+        "--format",
+        "json",
+      ])
+    ).out,
+  );
+  expect(reviewed.record).toBe("generated");
+  const acked = await run1([
+    "--remove",
+    "depends_on=/requirements/r.md",
+    "--meaning-changed",
+    "--ack",
+    "requirements/r.md",
+  ]);
+  expect(acked.code).not.toBe(0);
+  expect(acked.err).toContain("--ack is for a record of a review");
+  const t = join(dir, "tasks/t.md");
+  await writeFile(
+    t,
+    (await readFile(t, "utf8")).replace(
+      "type: Task\n",
+      "type: Task\nstatus: draft\n",
+    ),
+  );
+  const draft = await run1([
+    "--remove",
+    "depends_on=/requirements/r.md",
+    "--meaning-changed",
+  ]);
+  expect(draft.code).not.toBe(0);
+  expect(draft.err).toContain("leave out --meaning-changed");
+});

@@ -352,8 +352,8 @@ dependency_versions:
   | 種類 | コマンド | `dependency_versions` | `generated`（依存元が比べる版） |
   |---|---|---|---|
   | 見直し | `review`（`--keep-requests` も含む）、`link --reviewed`、`migrate --reviewed`、`assess` の `verified` の更新案 | すべての依存先の今の版 | 書かない |
-  | 意味の変わった見直し | `review --meaning-changed`、`migrate --reviewed --meaning-changed`。タイトル、依存関係、`sources` を手で変えた文書の `migrate --reviewed` | すべての依存先の今の版 | 書く |
-  | 意味の変更 | `stamp`、下書きの `link`、`assess` の `generated` の更新案 | 今の値を残す | 書く |
+  | 意味の変わった見直し | `review --meaning-changed`、`migrate --reviewed --meaning-changed`、`link --reviewed --meaning-changed`。タイトル、依存関係、`sources` を手で変えた文書の `migrate --reviewed` | すべての依存先の今の版 | 書く |
+  | 意味の変更 | `stamp`、下書きの `link`、外すだけの `link --meaning-changed`、`assess` の `generated` の更新案 | 今の値を残す（外した依存先の項目は削除する） | 書く |
   | 見直しの依頼 | 依頼を書く `link`、`supersede` が付け替える依存元 | 今の値を残す | 書かない |
   | 編集 | `set`、`sync` の取り込み、MCPの `propose_update`、`supersede` の新しい文書 | 今の値を残す | 内容が変われば書く |
   | 依存関係を外すだけ | 外すだけの `link`（[ADR-090](../../.adaptrace/decisions/adr-090-link-remove-edit.md)） | 外した依存先の項目を削除し、ほかは残す | 書かない |
@@ -544,6 +544,7 @@ adaptrace set tasks/sender.md --unset due --by human:sato                       
 adaptrace link tasks/sender.md --add depends_on=/decisions/adr-0003-sms.md --by human:sato             # 見直しの依頼を書く
 adaptrace link tasks/sender.md --add depends_on=/decisions/adr-0003-sms.md --reviewed --by human:sato  # その場で見直した：verified
 adaptrace link tasks/sender.md --remove depends_on=/decisions/adr-0001-sendgrid.md --by human:sato     # 外すだけ：modified だけ
+adaptrace link tasks/sender.md --remove depends_on=/decisions/adr-0001-sendgrid.md --meaning-changed --by human:sato  # 外して意味が変わった：generated
 ```
 
 - `--add <キー>=<依存先>` で追加し、`--remove <キー>=<依存先>` で外します。どちらも繰り返し指定できます。キーは `depends_on`、`derived_from`、`satisfies`、`blocks`、`changes` です。`supersedes` は `--remove` だけで指定できます。循環依存を外すときなどに使います。`supersedes` の追加は `supersede` で行います（[ADR-089](../../.adaptrace/decisions/adr-089-record-commands.md)）
@@ -553,10 +554,12 @@ adaptrace link tasks/sender.md --remove depends_on=/decisions/adr-0001-sendgrid.
   - 記録も `content_sha256` もない文書に依頼を書くことは、使い方の誤りにします。書き換えた後の `content_sha256` が、それまでの記録のない内容を記録済みとして扱うためです。先に `stamp` で記録します。`status: draft` の文書は除きます
 - `--reviewed` は、新しい依存先の下でも本文が成り立つと、利用者がその場で判断したときに付けます。依頼を書かず、`verified` を追加します。`--add` がなければ、使い方の誤りです
 - 依存関係を外すだけのときは、依頼も `verified` も `generated` も書かず、`modified` と `content_sha256` だけを更新します（[ADR-090](../../.adaptrace/decisions/adr-090-link-remove-edit.md)）。外すだけの変更は見直しでも意味の変更でもないためです。`set` と同じく、記録（`generated`、`content_sha256`）のない文書は断ります。先に `stamp` で記録します。`dependency_versions` は外した依存先の項目を削除し、ほかの項目は残します。依存元は見直しの対象になりません。「`verified` を書く前の確認」は行わず、`--ack` は使い方の誤りです
+- 外したことで文書の意味が変わったと利用者が判断したときは、`--meaning-changed` を付けます（[ADR-093](../../.adaptrace/decisions/adr-093-link-meaning-changed.md)）。`modified` に加えて `generated` を書き、依存元を見直しの対象にします。依存先の見直しはしていないので、`dependency_versions` は外すだけのときと同じく、外した依存先の項目を削除し、ほかは残します。「`verified` を書く前の確認」は行わず、`--ack` は使い方の誤りです。記録のない文書は断ります
+- `--add` と一緒に `--meaning-changed` を付けるときは、`--reviewed` も要ります。新しい依存先に照らして見直したことが、意味の変更の判断の前提だからです。`--reviewed --meaning-changed` は、`verified` の代わりに `generated` を書く「意味の変わった見直し」です。「`verified` を書く前の確認」を行います。依頼を書く `--add` の後で意味が変わったと判断したときは、依頼が残っているので `stamp` で記録できます
 - 外した依存先についての見直しの依頼は、同じ書き込みで削除します。見直す相手がなくなるためです。ほかの依存関係のキーに残る依存先の依頼は残します
 - 依存先はIDの形（`.md` なし）でも指定できます。もうない文書は、値の書き方で照合します
 - `verified` を書くときは、「`verified` を書く前の確認」を行います
-- `status: draft` の文書では、依頼も `verified` も書かず、`generated` を書きます。`--reviewed` と `--ack` は使い方の誤りです。`status: draft` の文書は作成中で、依存関係の変更も作成の一部だからです
+- `status: draft` の文書では、依頼も `verified` も書かず、`generated` を書きます。`--reviewed`、`--meaning-changed`、`--ack` は使い方の誤りです。`status: draft` の文書は作成中で、依存関係の変更も作成の一部だからです
 - 次の場合は、使い方の誤りです
   - `status: deprecated` の文書。ただし、`supersedes` を外すだけの変更は除きます。新しい文書を指す `supersedes` を書き戻すと、循環依存になるためです
   - 変更の後も、その文書に `validate` のエラーが残る。変更で解消するエラーは除きます。存在しない依存先を外す変更は受け付けます。循環依存を作る変更は断ります
@@ -1177,7 +1180,7 @@ stdioのMCPサーバーとして起動します（[ADR-012](../../.adaptrace/dec
 | `sync_plan` | `adaptrace sync --format json` の計画。書き込まない。Backlog.mdのディレクトリがなければ、エラーを返す |
 | `propose_document` | 新しい文書の案。`path`、`type`、`title`、ほかのキー（`frontmatter`）、本文、`by`（`created`、`modified`、`generated` の `by` にするactor）を受け取る |
 | `propose_update` | 既存の文書の変更案。`adaptrace set` と同じ処理で作る（上の「フロントマターの変更」）。`set`（キーを設定）、`unset`（キーを削除）、`body`（本文を置き換え）、`by`（必須）を受け取る。`ack` はv3.0.0で削除し、指定すると断る（ADR-088）。指定したキーの行だけを書き換える。依存関係のキーは断る。`propose_link` か `propose_supersede` を使う。記録のキー（`created`、`generated`、`verified`、`modified`、`timestamp`、`review_requested`、`resource_sha256`、`content_sha256`）も断る。見直しの記録には `propose_review` を、変更の記録には `propose_stamp` を使う。`sources` は、題（文字列か、`title` だけのマッピング）のリストだけを受け付ける。`ack` の値は、`propose_review` などと同じく、バンドルのルートからのパスとして読む。v2.xの `review` と `resources` は削除した（ADR-076） |
-| `propose_link` | `adaptrace link` の案。`path`、`add` と `remove`（`{ key, to }` のリスト）、`reviewed`、`by`（必須）、`ack` を受け取る（[ADR-076](../../.adaptrace/decisions/adr-076-mcp-write-tools.md)） |
+| `propose_link` | `adaptrace link` の案。`path`、`add` と `remove`（`{ key, to }` のリスト）、`reviewed`、`meaningChanged`、`by`（必須）、`ack` を受け取る（[ADR-076](../../.adaptrace/decisions/adr-076-mcp-write-tools.md)、[ADR-093](../../.adaptrace/decisions/adr-093-link-meaning-changed.md)） |
 | `propose_review` | `adaptrace review` の案（[ADR-077](../../.adaptrace/decisions/adr-077-review-command.md)）。`path`、`body`、`meaningChanged`、`because`、`files`、`keepRequests`、`by`（必須）、`ack` を受け取る。v2.xの `propose_settle` の代わりに使う（[ADR-089](../../.adaptrace/decisions/adr-089-record-commands.md)） |
 | `propose_stamp` | `adaptrace stamp` の案。`paths`、`by`（必須）を受け取る。見直しでない内容の変更の記録に使う。v2.xの `verified` と `ack` は削除し、指定すると断る（ADR-089） |
 | `propose_migrate` | `adaptrace migrate <文書> --by` の案。`--reviewed` の案も作る（[ADR-089](../../.adaptrace/decisions/adr-089-record-commands.md)）。`path`（文書1つ）、`reviewed`、`meaningChanged`、`by`（必須）、`ack` を受け取る。`meaningChanged` と `ack` は `reviewed: true` のときだけ使える。規則に合わない文書を、MCPだけで規則に合わせるために使う。バンドル全体の移行は、CLIの `migrate` で行う。`migrate --format json` の内容に、`diffs` と `errors` を加えて返す |

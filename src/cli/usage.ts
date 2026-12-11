@@ -78,8 +78,9 @@ Commands:
   link <document>     Change the dependencies of <document> with --add and --remove
                       (key=/path): a new dependency gets a review request, or, with
                       --reviewed, a review (verified); removing alone is an edit
-                      (modified only); a draft gets generated; supersedes is only removed
-                      (shows the change; --write applies it)
+                      (modified only); with --meaning-changed, the change changed
+                      its meaning (generated); a draft gets generated; supersedes is
+                      only removed (shows the change; --write applies it)
   review <document>   Record the review of <document>: verified (a body edited by hand
                       counts as a wording fix where it has content_sha256), or
                       generated with --meaning-changed; a title, dependency or sources
@@ -114,6 +115,8 @@ Options:
   --because <doc>     review: only the requests because of this document (default all)
   --meaning-changed   review, migrate --reviewed: the review changed the meaning of the
                       body: generated, not verified
+                      link: removing alone, or with --reviewed, changed the meaning:
+                      generated, so its dependents are to be reviewed
   --no-git            migrate: migrate a bundle outside git without dates and hashes
                       from git
   --keep-requests     review: a wording fix while the review requests wait for their

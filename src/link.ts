@@ -58,8 +58,8 @@ export interface LinkChange {
   // Review requests removed with their dependency, by their because.
   dropped: string[];
   // What was written for it: a review request for each new dependency, a
-  // review (verified), only modified for removing alone (ADR-090), or,
-  // for a draft, generated.
+  // review (verified), only modified for removing alone (ADR-090), or
+  // generated: for a draft, or with --meaning-changed (ADR-093).
   record: "review_requested" | "verified" | "modified" | "generated";
 }
 
@@ -121,8 +121,10 @@ export function errorsIn(
 // the body still holds, so verified is written instead. Removing alone
 // is an edit, with no review and no change of meaning (ADR-090): only
 // modified and content_sha256 are written, and the dependents keep their
-// version. A draft is still being written: the change is recorded with
-// generated.
+// version. With `meaningChanged`, the person judged that the change
+// changed its meaning: generated is written, so the dependents are to be
+// reviewed; with --reviewed too, as a review (ADR-093). A draft is still
+// being written: the change is recorded with generated.
 export function planLink(
   bundle: Bundle,
   path: string,
@@ -130,7 +132,12 @@ export function planLink(
   remove: LinkOption[],
   read: (path: string) => string,
   stamp: Stamp,
-  options: { reviewed?: boolean; ack?: string[]; given?: boolean } = {},
+  options: {
+    reviewed?: boolean;
+    meaningChanged?: boolean;
+    ack?: string[];
+    given?: boolean;
+  } = {},
 ): LinkChange | { error: string } {
   const doc = bundle.concepts.get(path);
   if (doc === undefined) return { error: `${path} is not in the bundle` };
@@ -159,6 +166,14 @@ export function planLink(
   }
   if (options.reviewed && add.length === 0) {
     return { error: "--reviewed is for a new dependency (--add)" };
+  }
+  // A new dependency is reviewed before its meaning is told (ADR-093).
+  const changes = options.meaningChanged === true;
+  if (changes && add.length > 0 && !options.reviewed) {
+    return {
+      error:
+        "--meaning-changed with --add needs --reviewed: the review against the new dependency tells the meaning changed",
+    };
   }
   for (const { key } of add) {
     if (!(LINK_KEYS as readonly string[]).includes(key)) {
@@ -309,19 +324,24 @@ export function planLink(
   const draft = fm.status === "draft";
   const record: LinkChange["record"] = draft
     ? "generated"
-    : added.length === 0
-      ? "modified"
-      : options.reviewed
-        ? "verified"
-        : "review_requested";
-  if (draft && options.reviewed) {
+    : changes
+      ? "generated"
+      : added.length === 0
+        ? "modified"
+        : options.reviewed
+          ? "verified"
+          : "review_requested";
+  if (draft && (options.reviewed || changes)) {
     return {
-      error: `${path} is a draft (status: draft): its change is recorded with generated, and it is reviewed when approved; leave out --reviewed`,
+      error: `${path} is a draft (status: draft): its change is recorded with generated, and it is reviewed when approved; leave out ${options.reviewed ? "--reviewed" : "--meaning-changed"}`,
     };
   }
-  if (record !== "verified" && (options.ack ?? []).length > 0) {
+  // A review, with or without a change of meaning, checks the
+  // dependencies (ADR-072); a change only, none.
+  const reviews = options.reviewed === true && added.length > 0;
+  if (!reviews && (options.ack ?? []).length > 0) {
     return {
-      error: `--ack is for a record of a review (verified); this change writes ${record === "generated" ? "generated (a draft)" : record === "modified" ? "only modified (removing alone is no review)" : "review requests"}`,
+      error: `--ack is for a record of a review (--reviewed); this change writes ${record === "generated" ? (draft ? "generated (a draft)" : "generated (a change of meaning, no review)") : record === "modified" ? "only modified (removing alone is no review)" : "review requests"}`,
     };
   }
   if (!draft) {
@@ -331,15 +351,12 @@ export function planLink(
         error: `${path}: its content changed after Adaptrace last wrote or recorded it (stale-generated); record that first with adaptrace stamp`,
       };
     }
-    if (record !== "verified") {
+    if (!reviews) {
       // content_sha256 takes the content after the change (ADR-086); the
       // one before needs it to tell nobody changed it before.
       // Removing alone needs a record too: with none, the edit would take
       // every dependency at its version now (ADR-088, ADR-090).
-      if (
-        hashDrift(doc) === null ||
-        (record === "modified" && !hasRecord(doc))
-      ) {
+      if (hashDrift(doc) === null || (added.length === 0 && !hasRecord(doc))) {
         // After the entry check, only a document never recorded.
         return {
           error: `${path} has no record of its content (generated, content_sha256); record it with adaptrace stamp first`,
@@ -379,11 +396,13 @@ export function planLink(
       given: options.given ?? false,
       check: false,
       errors: false,
-      // --reviewed: a review, checked above (ADR-088).
-      // A draft's generated is a change of meaning, with no check: only
-      // the dependencies new to it are taken at their version now, as it
-      // is written against them (not one it followed under another key).
-      kind: record === "verified" ? "reviewed" : "changed",
+      // --reviewed: a review, checked above (ADR-088); with
+      // --meaning-changed, one that changed the meaning (ADR-093).
+      // A draft's generated, or --meaning-changed alone, is a change of
+      // meaning with no check: only the dependencies new to it are taken
+      // at their version now, as it is written against them (not one it
+      // followed under another key).
+      kind: reviews ? (changes ? "reviewed-changed" : "reviewed") : "changed",
       also: fresh(),
     });
     if ("error" in plan) return plan;
