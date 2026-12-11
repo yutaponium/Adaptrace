@@ -113,7 +113,7 @@ Rules shared by the Adaptrace skills.
    - `stale` always gives `done: false` for a risk with `status: draft`. Even when its `state` is in the list, the closing is not approved, so keep it as a review target. In the table, show it as a closed risk not yet approved, and ask the user whether to approve the closing. Handle the answer as in the row "Approve a closed risk with `status: draft`" of the table in step 2. If the list of step 1.1 has such a risk that is not in `stale`, show it and ask the same way
    - The `kind` in `reasons` is the reason
    - `expired`: past the review date (`staleAfter`)
-   - `older-than-dependency`: a dependency (`dependency`) was updated after the risk
+   - `older-than-dependency`: a dependency (`dependency`) changed after the risk was last reviewed. `reviewed` is the version it was reviewed against, `version` the one now. When `since` is `content`, the dependency did not change: the risk's content changed after the review.
    - `review-requested`: Adaptrace rewrote the risk's dependencies on its own, by replacing a decision (`supersede`) or the like, and the risk has not been reviewed yet. `because` is the document that caused the rewrite (such as the new decision). Write `because` in the fourth column of the table. If there is no `because` (`null`), or the `because` document is not in the bundle, show `by` and `at`, and ask the user what was rewritten. If the `because` document is `deprecated`, it was replaced later; read the document that replaced it (the current dependency)
    - Show other reasons (such as a changed file) as they are
 3. If the user named risks, include them. If you cannot find one, ask instead of guessing

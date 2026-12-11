@@ -342,6 +342,10 @@ dependency_versions:
   - 項目の版が、依存先の今の版と違う
   - 項目の `of` が、文書の今の `content_sha256` の短縮形と違う。項目は、別の内容について書かれたものなので、今の内容の見直しを示さないためです（[ADR-092](../../.adaptrace/decisions/adr-092-dependency-versions.md)）
 - 比べる `content_sha256` は、記録された値です。記録のない手での変更は、今と同じく `content_sha256` の `stale-generated` で検出します
+- `stale` の `older-than-dependency` と `impact` の各文書は、比べた結果を示します（[ADR-092](../../.adaptrace/decisions/adr-092-dependency-versions.md)）。JSONでは次のキーです。`impact` では、1段階近い依存先（`via`）と比べた結果です。比べない文書では、どれも `null` です
+  - `version`：依存先の今の版（`by`、`at`、`verified`）
+  - `reviewed`：項目の版。項目がなければ `null`
+  - `since`：変わったとみなす理由。`never` は項目がない、`dependency` は版が違う、`content` は `of` が文書の今の内容と合わない。変わっていなければ `null`
 - 記録のない文書と、版のない依存先は比べません。`content_sha256` のない依存先（まだ移行していない文書）には、版がありません。`generated` が使えない依存先と、`generated` がなく使える `verified` もない依存先にも、版がありません。使える記録とは、空でない `by` と、時刻とUTCオフセットのある `at` を持つものです
 - 書くコマンドは、利用者がしたことの種類で、`dependency_versions` に書く値を決めます。依存元が比べる版は、その書き込みが `generated` を書くかで決まります。表は1か所（`src/record-kind.ts`）にあり、どのコマンドもこれに従います
 

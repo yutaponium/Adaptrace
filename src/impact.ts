@@ -17,7 +17,12 @@ import {
   isDoneState,
   statesFor,
 } from "./schema";
-import { dependencyChanged } from "./seen";
+import {
+  type DependencyState,
+  dependencyChanged,
+  dependencyState,
+  type Version,
+} from "./seen";
 
 export function propagates(edge: Edge): boolean {
   return edge.kind !== "references" && DEPENDENCY_KEYS[edge.kind].propagates;
@@ -169,6 +174,10 @@ export interface Affected {
   // no record, or a review request about it is left (requested).
   needsReview: boolean;
   requested: boolean;
+  // How it stands against edge.to (ADR-092): the version it was last
+  // reviewed against, the one now, and why it counts as changed. Null when
+  // they are not compared.
+  against: DependencyState | null;
 }
 
 export interface ImpactReport {
@@ -331,6 +340,10 @@ export function impact(
       updated: updated.get(edge.from) ?? null,
       needsReview: needs(edge.from),
       requested: hasRequestsAbout(bundle, edge.from, about),
+      // A deprecated one is not compared with (ADR-088).
+      against: isDeprecated(bundle, edge.to)
+        ? null
+        : dependencyState(bundle, edge.from, edge.to),
     });
   }
   const steps = reviewSteps(
@@ -363,10 +376,15 @@ export interface StaleReason {
     | "resource-unrecorded"
     | "resource-missing"
     | "review-requested";
-  // For older-than-dependency: the dependency that changed after this one.
+  // For older-than-dependency: the dependency that changed after this one,
+  // and how it stands (ADR-092): its version now, the one the document was
+  // last reviewed against (null when none), and why it counts as changed.
   dependency?: string;
   kinds?: EdgeKind[];
   dependencyUpdated?: Updated;
+  version?: Version;
+  reviewed?: Version | null;
+  since?: "never" | "dependency" | "content";
   // For resource-changed and resource-unrecorded: the file it stands in for
   // or was made from (ADR-022), as written, the SHA-256 recorded for it
   // (changed) and the one it has now.
@@ -436,13 +454,17 @@ export function stale(
       for (const [dependency, edges] of byDependency) {
         // Changed since the document was last reviewed against it, by the
         // version recorded in dependency_versions (ADR-088): no date.
-        if (dependencyChanged(bundle, concept.path, dependency) === true) {
+        const state = dependencyState(bundle, concept.path, dependency);
+        if (state !== null && state.since !== null) {
           const dependencyUpdated = updated.get(dependency);
           reasons.push({
             kind: "older-than-dependency",
             dependency,
             kinds: edges.map((e) => e.kind),
             ...(dependencyUpdated ? { dependencyUpdated } : {}),
+            version: state.version,
+            reviewed: state.reviewed,
+            since: state.since,
           });
         }
       }
