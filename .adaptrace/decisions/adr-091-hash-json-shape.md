@@ -7,9 +7,9 @@ depends_on:
   - /decisions/adr-070-content-hash-split.md
   - /decisions/adr-086-content-baseline.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-10T16:59:39Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-11T00:07:52Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T00:07:52Z }
-content_sha256: { frontmatter: "v1:749559ed8b531c0981021d47efc7ae5bafad4b8253000ca05b3499b63437c013", body: "v1:018749d94038b66b04e93e3572003c3c04ff766c838d01c266fb0a312555078f" }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-11T00:26:19Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T00:26:19Z }
+content_sha256: { frontmatter: "v1:749559ed8b531c0981021d47efc7ae5bafad4b8253000ca05b3499b63437c013", body: "v1:a8a861a8a681be4975069537153503ea3aaf2603389ea4a5e78e2bd62b95ad17" }
 dependency_sha256:
   /decisions/adr-064-content-hash.md: v1:9b125e778484181bc0a42765daad937c6f2aa1489ffa973bcd2a6b89d74b73e8
   /decisions/adr-070-content-hash-split.md: v1:8900e7ae1dd8b223fc4d085aff056f4b55598dc080ac8ac92f7d609089f70d4f
@@ -49,7 +49,7 @@ dependency_sha256:
 - ほかの実装は、単純な書き方の文法と、YAML 1.2のコアスキーマとJSONの規則だけで、同じハッシュを計算できる
 - 検査の対象が閉じた文法になるので、検査は小さく書け、正しさを仕様の一覧で確かめられる
 - 単純な書き方に合わない文書は、`validate` のエラーになる。記録済みの `v1` の値は、手で修正して記録し直すまで使えない。`stamp`、`review`、`generated` を書く `set` は、その文書を断る
-- 長いタイトルも1行で書く。Adaptraceのコマンドは、改行や記号を含む値も、引用符とエスケープで1行に書く。YAMLがそのまま書くことを許さない文字（C1制御文字、U+FFFE、U+FFFF）も、エスケープして書く
+- 長いタイトルも1行で書く。Adaptraceのコマンドは、改行や記号を含む値も、引用符とエスケープで1行に書く。YAMLがそのまま書くことを許さない文字（C1制御文字、値の中のバイトオーダーマーク、U+FFFE、U+FFFF）も、エスケープして書く
 - 内容のキーの外（`state` など）は調べない。どのYAMLの書き方を使ってもよい
 
 ## 検討した案

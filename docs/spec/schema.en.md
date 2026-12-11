@@ -290,7 +290,7 @@ content_sha256: { frontmatter: "v1:3a7f...", body: "v1:9c1e..." }
   - Within the simple forms, these are errors too
     - Keys that are not strings (such as `1:` and `true:`), and a key given twice
     - Numbers that are not finite (`.inf`, `.nan`)
-    - Text YAML parsers read differently: a control character YAML does not allow, and an escaped surrogate (such as `\ud83d`)
+    - Text YAML parsers read differently: a control character YAML does not allow, a byte order mark (U+FEFF) in a plain or `'…'` scalar, and an escaped surrogate (such as `\ud83d`)
     - A value the YAML 1.2 core schema and the implementation's parser read differently (such as `-0x1f`, or a hexadecimal number above 2^64). The check compares what the core schema reads with what the implementation's parser read
   - No command writes `content_sha256` into such a document. `migrate` does not either, and says to fix it by hand
   - The values become JSON without whitespace, as ECMAScript's `JSON.stringify` writes it, with the keys of each object put in the order of UTF-16 code units first. It is hashed in UTF-8

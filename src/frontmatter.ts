@@ -12,12 +12,13 @@ export type ParsedDocument =
 export const DELIMITER = /^---[ \t]*$/;
 
 // Characters Bun writes as they are, which YAML does not allow written so
-// (C1 controls but NEL, U+FFFE, U+FFFF): an escape keeps them (ADR-091).
-const UNWRITABLE = /[\x80-\x84\x86-\x9F\uFFFE\uFFFF]/;
+// (C1 controls but NEL, a byte order mark inside, U+FFFE, U+FFFF): an
+// escape keeps them (ADR-091).
+const UNWRITABLE = /[\x80-\x84\x86-\x9F\uFEFF\uFFFE\uFFFF]/;
 
 // Characters escaped in such a scalar beyond what JSON escapes: those, and
 // DEL, NEL and the line separators, which parsers may read as line breaks.
-const ESCAPED = /[\x7F-\x9F\u2028\u2029\uFFFE\uFFFF]/g;
+const ESCAPED = /[\x7F-\x9F\u2028\u2029\uFEFF\uFFFE\uFFFF]/g;
 
 // A string as a double-quoted scalar, with those characters escaped.
 function quoted(value: string): string {

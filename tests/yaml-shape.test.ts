@@ -49,6 +49,7 @@ test("the simple forms pass (ADR-091)", () => {
     "title: Release 😀",
     "title: 'a 🚀'",
     'title: "Launch 🚀"',
+    'title: "a\uFEFFb"',
     // A full-width space is text, not YAML whitespace.
     "title: タスク　#12",
     "title: 対応:　詳細",
@@ -109,6 +110,8 @@ test("other forms in the content keys are reported (ADR-091)", () => {
     ["sources:\n  - size: 0x10000000000000000", ["parser-difference"]],
     ['title: "\\ud83d\\ude00"', ["ambiguous-text"]],
     ["title: a\x01b", ["ambiguous-text"]],
+    ["title: a\uFEFFb", ["ambiguous-text"]],
+    ["title: 'a\uFEFFb'", ["ambiguous-text"]],
   ];
   for (const [yaml, want] of cases) {
     expect({ yaml, found: issues(yaml) }).toEqual({ yaml, found: want });
@@ -184,7 +187,7 @@ test("escaped values stay whole and in the simple forms, however many (ADR-091)"
   const { serializeDocument } = await import("../src/frontmatter");
   const fm = {
     type: "Task",
-    title: "a\u0081 b\u007f\u0085c ",
+    title: "a\u0081 b\u007f\u0085c \uFEFFd",
     depends_on: Array.from({ length: 12 }, (_, i) => `/t${i}\u0081.md`),
   };
   const text = serializeDocument(fm, "");

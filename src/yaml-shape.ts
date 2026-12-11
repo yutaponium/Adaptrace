@@ -52,6 +52,9 @@ const NOT_PRINTABLE =
   // biome-ignore lint/suspicious/noControlCharactersInRegex: the control characters YAML does not allow are what it finds
   /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x84\x86-\x9F￾￿]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
 
+// A byte order mark: YAML allows it in double quotes only.
+const BOM = /\uFEFF/;
+
 // The YAML 1.2 core schema's reading of a plain scalar.
 export function resolvePlain(text: string): unknown {
   if (/^(?:null|Null|NULL|~|)$/.test(text)) return null;
@@ -189,7 +192,9 @@ class Line {
           continue;
         }
         this.i++;
-        if (NOT_PRINTABLE.test(out)) this.issues.add("ambiguous-text");
+        if (NOT_PRINTABLE.test(out) || BOM.test(out)) {
+          this.issues.add("ambiguous-text");
+        }
         return out;
       }
       out += c;
@@ -228,7 +233,9 @@ class Line {
     }
     const text = this.text.slice(start, this.i).replace(/[ \t]+$/, "");
     this.i = start + text.length;
-    if (NOT_PRINTABLE.test(text)) this.issues.add("ambiguous-text");
+    if (NOT_PRINTABLE.test(text) || BOM.test(text)) {
+      this.issues.add("ambiguous-text");
+    }
     return resolvePlain(text);
   }
 
