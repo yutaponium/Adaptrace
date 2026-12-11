@@ -179,3 +179,19 @@ test("Adaptrace writes characters YAML does not allow as they are with escapes (
   expect(read.title).toBe(fm.title);
   expect(contentShapeIssues(yaml, read, V1_KEYS)).toEqual([]);
 });
+
+test("escaped values stay whole and in the simple forms, however many (ADR-091)", async () => {
+  const { serializeDocument } = await import("../src/frontmatter");
+  const fm = {
+    type: "Task",
+    title: "a\u0081 b\u007f\u0085c ",
+    depends_on: Array.from({ length: 12 }, (_, i) => `/t${i}\u0081.md`),
+  };
+  const text = serializeDocument(fm, "");
+  const lines = text.split("\n");
+  const yaml = yamlText(lines.slice(1, lines.indexOf("---", 1)));
+  const read = Bun.YAML.parse(yaml) as Record<string, unknown>;
+  expect(read.title).toBe(fm.title);
+  expect(read.depends_on).toEqual(fm.depends_on);
+  expect(contentShapeIssues(yaml, read, V1_KEYS)).toEqual([]);
+});
