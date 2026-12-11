@@ -353,7 +353,8 @@ class Line {
   }
 }
 
-const isComment = (l: string): boolean => /^[ \t]*(?:#.*)?$/.test(l);
+// The s flag: a line separator (U+2028, U+2029) is text in YAML 1.2.
+const isComment = (l: string): boolean => /^[ \t]*(?:#.*)?$/s.test(l);
 const indentOf = (l: string): number => /^ */.exec(l)?.[0].length ?? 0;
 
 // The value of a content key: `first` the rest of its line, `more` the
@@ -540,7 +541,7 @@ export function contentShapeIssues(
   if (lines.length > 1 && lines.at(-1) === "") lines.pop();
   const values = new Map<string, { v: unknown } | null>();
   for (let i = 0; i < lines.length; i++) {
-    const m = /^([^\s#"'][^:]*?):(?=[ \t]|$)(.*)$/.exec(lines[i] as string);
+    const m = /^([^\s#"'][^:]*?):(?=[ \t]|$)(.*)$/s.exec(lines[i] as string);
     if (m === null || !keys.includes(m[1] as string)) {
       // A content key spelled otherwise (quoted, explicit, or with a space
       // before ':'): not a simple form, even beside a simple line.

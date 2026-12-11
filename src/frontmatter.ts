@@ -33,16 +33,21 @@ function quoted(value: string): string {
 function yamlLines(key: string, value: unknown): string[] {
   const nonce = Math.random().toString(36).slice(2);
   const tokens = new Map<string, string>();
+  // Keys of mappings too, as Bun writes them as they are as well.
+  const token = (v: string): string => {
+    const t = `adaptrace${nonce}q${tokens.size}z`;
+    tokens.set(t, quoted(v));
+    return t;
+  };
   const mark = (v: unknown): unknown => {
-    if (typeof v === "string" && UNWRITABLE.test(v)) {
-      const token = `adaptrace${nonce}q${tokens.size}z`;
-      tokens.set(token, quoted(v));
-      return token;
-    }
+    if (typeof v === "string" && UNWRITABLE.test(v)) return token(v);
     if (Array.isArray(v)) return v.map(mark);
     if (v !== null && typeof v === "object") {
       return Object.fromEntries(
-        Object.entries(v).map(([k, x]) => [k, mark(x)]),
+        Object.entries(v).map(([k, x]) => [
+          UNWRITABLE.test(k) ? token(k) : k,
+          mark(x),
+        ]),
       );
     }
     return v;

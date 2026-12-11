@@ -56,6 +56,9 @@ test("the simple forms pass (ADR-091)", () => {
     "title: 対応:　詳細",
     "title: 　先頭",
     "title: 仕様　",
+    // A line separator is text in YAML 1.2, in a value or a comment.
+    "title: a\u2028b",
+    "title: 'a\u2029b'\n# c\u2028d\ndepends_on:\n  # e\u2028f\n  - /a",
     "depends_on: [/a.md,　/b.md]",
     // Outside the content keys, YAML is not checked.
     "title: x\nstate: !foo y\nmeta: &a 1\nother: *a\nnote: |\n  title: not a key\n  - z",
@@ -178,7 +181,7 @@ test("Adaptrace writes characters YAML does not allow as they are with escapes (
   const fm = {
     type: "Task",
     title: "a\u0080b\uFFFF",
-    sources: [{ title: "x\u009f" }],
+    sources: [{ title: "x\u009f", "k\u0080": "v", "\uFEFF": 1 }],
   };
   const text = serializeDocument(fm, "");
   expect(text).toContain('title: "a\\u0080b\\uffff"');
@@ -186,6 +189,7 @@ test("Adaptrace writes characters YAML does not allow as they are with escapes (
   const yaml = yamlText(lines.slice(1, lines.indexOf("---", 1)));
   const read = Bun.YAML.parse(yaml) as Record<string, unknown>;
   expect(read.title).toBe(fm.title);
+  expect(read.sources).toEqual(fm.sources);
   expect(contentShapeIssues(yaml, read, V1_KEYS)).toEqual([]);
 });
 
