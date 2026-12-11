@@ -19,7 +19,7 @@ import {
 } from "./frontmatter";
 import { conceptAt, dependencyTargets } from "./graph";
 import { baselineHash } from "./hash";
-import { reviewedAt, updatedOf } from "./history";
+import { reviewedAt, reviewRequests, updatedOf } from "./history";
 import { resolvePath } from "./links";
 import { DEPENDENCY_KEYS } from "./schema";
 import { timeOf } from "./stamps";
@@ -268,7 +268,13 @@ export function dependencyChanged(
 
 // What a write does to dependency_versions:
 // - review: every dependency is recorded as reviewed now (the check before
-//   a review, --ack, made sure each changed one was looked at);
+//   a review, --ack, made sure each changed one was looked at), but for
+//   those the check leaves out, kept as an edit keeps them (ADR-094): one a
+//   review request still left after the write is about (nobody reviewed
+//   the document against it yet), and a deprecated one (nobody compares
+//   with it, so nobody looked at its changes);
+// - created: a new document, written against every dependency as it is,
+//   deprecated ones too;
 // - edit: none is, but for `also`; a document without a record before the
 //   write (`before`) gets those it has no entry for when the write gives
 //   it its first record (generated), as its writer wrote it against them;
@@ -281,8 +287,32 @@ export function dependencyChanged(
 // `of` to the content after it (ADR-092); one written for other content
 // stays as it is, so it still tells nothing.
 export type SeenMode =
-  | { kind: "review" }
+  | { kind: "review"; also?: string[] }
+  | { kind: "created" }
   | { kind: "edit"; before: Frontmatter | null; also?: string[] };
+
+// The dependencies a review does not record (ADR-094): those its review
+// requests left after the write are about, and the deprecated ones.
+function unreviewed(
+  bundle: Bundle,
+  fm: Frontmatter,
+  path: string,
+  targets: string[],
+): Set<string> {
+  const out = new Set<string>();
+  for (const r of reviewRequests({ frontmatter: fm })) {
+    if (r.because === null) continue;
+    const resolved = resolvePath(r.because, path);
+    const at = resolved === null ? null : conceptAt(bundle, resolved);
+    if (at !== null) out.add(at);
+  }
+  for (const t of targets) {
+    if (bundle.concepts.get(t)?.frontmatter.status === "deprecated") {
+      out.add(t);
+    }
+  }
+  return out;
+}
 
 // dependency_versions as a write with `mode` leaves the frontmatter `fm` of
 // the document at `path`: one entry per dependency with a version.
@@ -292,7 +322,7 @@ export function nextSeen(
   bundle: Bundle,
   mode: SeenMode,
 ): Record<string, SeenEntry> {
-  const all = mode.kind === "review" || mode.before === null;
+  const all = mode.kind !== "edit" || mode.before === null;
   // The first record of a document written before: the dependencies it
   // has no entry for are taken as it was written against them; an entry
   // it has stays, as it tells what it was written against (ADR-090).
@@ -308,7 +338,7 @@ export function nextSeen(
       ? propagatingTargets(bundle, mode.before, path)
       : [],
   );
-  const also = new Set(mode.kind === "edit" ? (mode.also ?? []) : []);
+  const also = new Set(mode.kind !== "created" ? (mode.also ?? []) : []);
   const own = ownOf(fm);
   const was = mode.kind === "edit" ? ownOf(mode.before) : own;
   const old = seenOf(fm);
@@ -317,10 +347,24 @@ export function nextSeen(
   const kept = (e: SeenEntry): SeenEntry =>
     (e.of ?? null) === was ? entryOf(e, own) : e;
   const next: Record<string, SeenEntry> = {};
-  for (const t of propagatingTargets(bundle, fm, path)) {
+  const targets = propagatingTargets(bundle, fm, path);
+  const skipped =
+    mode.kind === "review"
+      ? unreviewed(bundle, fm, path, targets)
+      : new Set<string>();
+  for (const t of targets) {
     const key = seenKey(t);
     const now = versionOf(bundle.concepts.get(t)?.frontmatter);
     const e = old.get(key);
+    // Not reviewed: its entry, if any, is kept as an edit keeps it (its
+    // version stays; the content's record moved its `of` with the content
+    // when it was written for the content before, ADR-092). One the write
+    // itself reviewed (assess's judged dependency) is recorded, though a
+    // request about it is left.
+    if (skipped.has(t) && !also.has(t)) {
+      if (e !== undefined) next[key] = e;
+      continue;
+    }
     const value =
       all || also.has(t)
         ? now !== null

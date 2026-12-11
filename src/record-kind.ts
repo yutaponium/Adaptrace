@@ -71,9 +71,13 @@ export function seenModeOf(
   before: Frontmatter | null,
   also: string[] = [],
 ): SeenMode {
-  return RECORD_RULES[kind].dependencies === "all"
-    ? { kind: "review" }
-    : { kind: "edit", before, also };
+  // A new document is no review: what its check leaves out is written
+  // too (ADR-094).
+  return kind === "created"
+    ? { kind: "created" }
+    : RECORD_RULES[kind].dependencies === "all"
+      ? { kind: "review", also }
+      : { kind: "edit", before, also };
 }
 
 // The document with dependency_versions written as the write records it,

@@ -15,6 +15,7 @@ import { impact, stale } from "../src/impact";
 import { planMigrate } from "../src/migration";
 import {
   entryOf,
+  nextSeen,
   ownOf,
   SEEN_KEY,
   type SeenEntry,
@@ -514,9 +515,9 @@ test("a deprecated dependency passes no change on: impact and stale compare with
     ),
   );
   expect((await review(dir, "tasks/x.md")).code).toBe(0);
-  expect(Object.keys((await seen(dir, "tasks/x.md")) ?? {})).toEqual([
-    "/tasks/old.md",
-  ]);
+  // Nobody compares with a deprecated one, so a review records none for
+  // it (ADR-094).
+  expect(Object.keys((await seen(dir, "tasks/x.md")) ?? {})).toEqual([]);
   expect((await retitle(dir, "requirements/r.md", "Login v2")).code).toBe(0);
   // Listed, as reached, but its own dependency did not change; stale
   // agrees.
@@ -1953,4 +1954,152 @@ test("supersede to a new document without a record does not take the dependencie
       since: "never",
     }),
   );
+});
+
+// ADR-094: a review records only the dependencies its check covers.
+test("a review records no version for a dependency a request left is about, nor for a deprecated one (ADR-094)", async () => {
+  const dir = await bundle();
+  for (const name of ["r2", "r3"]) {
+    await put(
+      dir,
+      `requirements/${name}.md`,
+      baselined(
+        doc("Requirement", name, gen("2026-11-01T11:00:00+09:00")),
+        `requirements/${name}.md`,
+      ),
+    );
+  }
+  for (const name of ["r2", "r3"]) {
+    const out = await cli(dir, [
+      "link",
+      "tasks/t.md",
+      "--add",
+      `depends_on=/requirements/${name}.md`,
+      "--by",
+      "human:sato",
+      "--write",
+    ]);
+    expect(out.code).toBe(0);
+  }
+  // Settles the request about r2 only: r3's is left, so is r3 unreviewed.
+  const settled = await cli(dir, [
+    "review",
+    "tasks/t.md",
+    "--because",
+    "requirements/r2.md",
+    "--by",
+    "human:sato",
+    "--write",
+  ]);
+  expect(settled.code).toBe(0);
+  expect(Object.keys((await seen(dir, "tasks/t.md")) ?? {}).sort()).toEqual([
+    "/requirements/r.md",
+    "/requirements/r2.md",
+  ]);
+  // Settling it records r3 then.
+  expect((await review(dir, "tasks/t.md")).code).toBe(0);
+  expect(Object.keys((await seen(dir, "tasks/t.md")) ?? {}).sort()).toEqual([
+    "/requirements/r.md",
+    "/requirements/r2.md",
+    "/requirements/r3.md",
+  ]);
+
+  // r is deprecated and changes; a review of t looks at none of it.
+  const reviewed = await entryNow(dir, "tasks/t.md", "requirements/r.md");
+  const setStatus = (status: string) =>
+    cli(dir, [
+      "set",
+      "requirements/r.md",
+      "--set",
+      `status=${status}`,
+      "--by",
+      "human:sato",
+      "--write",
+    ]);
+  expect((await setStatus("deprecated")).code).toBe(0);
+  expect((await retitle(dir, "requirements/r.md", "Login v2")).code).toBe(0);
+  expect(await staleKinds(dir, "tasks/t.md")).toEqual([]);
+  // Edited by hand, so the review records new content (content_sha256).
+  await writeFile(
+    join(dir, "tasks/t.md"),
+    `${await readFile(join(dir, "tasks/t.md"), "utf8")}\nMore.\n`,
+  );
+  expect(
+    (
+      await review(
+        dir,
+        "tasks/t.md",
+        "requirements/r2.md",
+        "requirements/r3.md",
+      )
+    ).code,
+  ).toBe(0);
+  // Its entry is kept as an edit keeps it: the version it was reviewed
+  // against stays, and its of follows the content.
+  const kept = (await seen(dir, "tasks/t.md"))?.["/requirements/r.md"];
+  expect(kept).toMatchObject({ by: reviewed?.by, at: reviewed?.at });
+  expect(kept?.of).toBe(ownOf(await fmOf(dir, "tasks/t.md")) ?? undefined);
+  // Brought back, its change shows.
+  expect((await setStatus("stable")).code).toBe(0);
+  expect(await staleKinds(dir, "tasks/t.md")).toEqual([
+    "older-than-dependency",
+  ]);
+});
+
+test("a new document is written against a deprecated dependency too (ADR-094)", async () => {
+  const dir = await bundle();
+  const out = await cli(dir, [
+    "set",
+    "requirements/r.md",
+    "--set",
+    "status=deprecated",
+    "--by",
+    "human:sato",
+    "--write",
+  ]);
+  expect(out.code).toBe(0);
+  const made = await cli(dir, [
+    "new",
+    "tasks/n.md",
+    "--type",
+    "Task",
+    "--title",
+    "N",
+    "--set",
+    "depends_on=/requirements/r.md",
+    "--by",
+    "human:sato",
+    "--write",
+  ]);
+  expect(made.code).toBe(0);
+  expect((await seen(dir, "tasks/n.md"))?.["/requirements/r.md"]).toEqual(
+    await entryNow(dir, "tasks/n.md", "requirements/r.md"),
+  );
+});
+
+test("a review records a dependency it reviewed itself, though a request about it is left (ADR-094)", async () => {
+  const dir = await bundle();
+  const t = join(dir, "tasks/t.md");
+  // No entry for r, and a request about it left.
+  await writeFile(
+    t,
+    (await readFile(t, "utf8"))
+      .replace(/^dependency_versions:\n( {2}.*\n)+/m, "")
+      .replace(
+        "\n---\n",
+        "\nreview_requested:\n  - { by: adaptrace/link, at: 2026-11-05T10:00:00Z, because: /requirements/r.md }\n---\n",
+      ),
+  );
+  const b = await loadBundle(dir);
+  const fm = b.concepts.get("tasks/t.md")?.frontmatter ?? {};
+  // A review leaves it out; assess's, which judged it, records it.
+  expect(nextSeen(fm, "tasks/t.md", b, { kind: "review" })).toEqual({});
+  expect(
+    Object.keys(
+      nextSeen(fm, "tasks/t.md", b, {
+        kind: "review",
+        also: ["requirements/r.md"],
+      }),
+    ),
+  ).toEqual(["/requirements/r.md"]);
 });
