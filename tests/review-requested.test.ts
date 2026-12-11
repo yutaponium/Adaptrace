@@ -314,7 +314,7 @@ test("supersede requests at the time written, and names a review_requested that 
         "--bundle",
         dir,
       ]),
-    ).toBe(2);
+    ).toBe(1);
     expect(error.mock.calls.map((c) => String(c[0])).join("\n")).toContain(
       "tasks/a.md: review_requested is not a list",
     );

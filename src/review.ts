@@ -28,6 +28,7 @@ import {
   writtenAs,
 } from "./link";
 import type { RecordKind } from "./record-kind";
+import { usageError } from "./refusal";
 import { fileSha256, localResources, recordResources } from "./resource";
 import { hiddenError, planStamp } from "./stamp";
 import { type Stamp, timeOf } from "./stamps";
@@ -114,9 +115,9 @@ function planReviewed(
 ): ReviewChange | { error: string } {
   const changedOption = "--meaning-changed";
   if (options.keepRequests && (options.changed || because.length > 0)) {
-    return {
-      error: `--keep-requests records a review that settles no request and changes no meaning: leave out ${options.changed ? "--meaning-changed (record a change of meaning with adaptrace stamp)" : "--because"}`,
-    };
+    return usageError(
+      `--keep-requests records a review that settles no request and changes no meaning: leave out ${options.changed ? "--meaning-changed (record a change of meaning with adaptrace stamp)" : "--because"}`,
+    );
   }
   const doc = bundle.concepts.get(path);
   if (doc === undefined) return { error: `${path} is not in the bundle` };

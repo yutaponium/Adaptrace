@@ -9,6 +9,7 @@ import {
   withRecordedContent,
   withRecordedDependencies,
 } from "./record-kind";
+import { usageError } from "./refusal";
 import { DATETIME, RELINKED_KEYS } from "./schema";
 import { CLOCK_AHEAD_MS, isoSeconds, recordTime } from "./stamps";
 
@@ -153,12 +154,12 @@ export function planSupersede(
   stamp: { by: string; at: string; given?: boolean },
 ): SupersedePlan | { error: string } {
   if (oldPath === newPath) {
-    return { error: "the old and the new document are the same" };
+    return usageError("the old and the new document are the same");
   }
   const oldDoc = bundle.concepts.get(oldPath);
   const newDoc = bundle.concepts.get(newPath);
   if (oldDoc === undefined || newDoc === undefined) {
-    return { error: "both documents must be in the bundle" };
+    return usageError("both documents must be in the bundle");
   }
   if (newDoc.frontmatter.status === "deprecated") {
     return { error: `${newPath} is deprecated` };

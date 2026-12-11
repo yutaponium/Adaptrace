@@ -2,6 +2,7 @@
 
 ## 2026-12-11
 
+* **Create**: [ADR-095](/decisions/adr-095-refusal-exit-code.md) を作成した。バンドルや文書の状態による拒否は、終了コード1でメッセージだけを示し、使い方の誤り（終了コード2）と分ける（メンテナーの判断）。対処の案内が使い方の表示に埋もれ、CIやエージェントが2つを区別できなかったためである
 * **Create**: [ADR-094](/decisions/adr-094-review-unchecked-dependencies.md) を作成した。見直しの記録は、残す見直しの依頼の依存先と、廃止した依存先の版を `dependency_versions` に書かない（メンテナーの判断）。`--ack` の確認から除いた依存先まで、見直したと記録していたためである
 * **Create**: [ADR-093](/decisions/adr-093-link-meaning-changed.md) を作成した。`link` に `--meaning-changed` を追加し、依存関係を外したことで意味が変わった文書を `generated` で記録できるようにする（メンテナーの判断）。外すだけの `link` を編集にした（ADR-090）後、意味の変更を記録して依存元に伝えるコマンドがなかったためである
 * **Create**: [ADR-092](/decisions/adr-092-dependency-versions.md) を作成した。`dependency_sha256` を `dependency_versions` に改め、依存先の版を `by` と `at` のまま書き、各項目に文書自身の `content_sha256` の短縮形（`of`）を加える（メンテナーの判断）。値が人に読めず、マージで見直していない内容に見直しが付くことがあったためである。`format: 2` の定義を置き換え、このリポジトリのバンドルを変換した

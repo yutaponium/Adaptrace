@@ -30,6 +30,7 @@ import { BASELINE_KEY, hashable, safeBaseline } from "./hash";
 import { git, hasContentDate } from "./history";
 import { migrateDates } from "./migrate";
 import type { RecordKind } from "./record-kind";
+import { usageError } from "./refusal";
 import { planWholeReview } from "./review";
 import { DATETIME } from "./schema";
 import {
@@ -462,10 +463,9 @@ export function planMigrate(
       // together would record each other in the order given. The CLI
       // refuses more; any other caller is held to it here.
       if (new Set(named).size !== 1) {
-        return {
-          error:
-            "migrate --reviewed takes the one document you reviewed, as review does",
-        };
+        return usageError(
+          "migrate --reviewed takes the one document you reviewed, as review does",
+        );
       }
       // Those with no version before (ADR-088): their dependents could
       // not compare with them, and compare from the dates now.

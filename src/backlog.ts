@@ -23,6 +23,7 @@ import type { Frontmatter } from "./frontmatter";
 import { BASELINE_KEY, contentHash, hashable } from "./hash";
 import { resolvePath } from "./links";
 import { seenModeOf } from "./record-kind";
+import { usageError } from "./refusal";
 import { writtenNullKeys } from "./schema";
 import { nextSeen, SEEN_KEY } from "./seen";
 import { recordStamp } from "./stamp";
@@ -126,9 +127,9 @@ export function resolveTaskSides(
     }
     const before = sides.get(path);
     if (before !== undefined && before !== side) {
-      return {
-        error: `--resolve ${key}=${side}: ${path} is already given ${before}`,
-      };
+      return usageError(
+        `--resolve ${key}=${side}: ${path} is already given ${before}`,
+      );
     }
     sides.set(path, side);
   }

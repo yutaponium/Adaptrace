@@ -9,6 +9,7 @@ import {
   type Command,
   type Context,
   checkBundlePath,
+  failure,
   isDirectory,
   openBundle,
   parseSet,
@@ -51,7 +52,7 @@ export async function runNew({
     at: isoSeconds(new Date()),
     preview: values.write !== true,
   });
-  if ("error" in drafted) throw new UsageError(drafted.error);
+  if ("error" in drafted) throw failure(drafted);
   const { proposal } = drafted;
   // Errors anywhere the new document causes them: a cycle it closes is
   // reported on another document.

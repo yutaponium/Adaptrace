@@ -78,7 +78,7 @@ test("link: a new dependency gets a review request with the hash, review removes
       "--bundle",
       dir,
     ]),
-  ).toBe(2);
+  ).toBe(1);
   expect(io.err()).toContain("it has no content_sha256");
   mock.restore();
   await stamped(dir, "tasks/setup.md", "2026-11-06T10:00:00+09:00");
@@ -234,7 +234,7 @@ test("a record that would cover a change of another dependency is refused withou
     ],
   ]) {
     const io = capture();
-    expect(await run([...args, "--by", "human:sato", "--bundle", dir])).toBe(2);
+    expect(await run([...args, "--by", "human:sato", "--bundle", dir])).toBe(1);
     expect(io.err()).toContain(
       "tasks/account.md is older than decisions/mail.md",
     );
@@ -266,7 +266,7 @@ test("a record that would cover a change of another dependency is refused withou
       "--bundle",
       dir,
     ]),
-  ).toBe(2);
+  ).toBe(1);
   expect(io.err()).toContain("give --ack for each");
   mock.restore();
   io = capture();
@@ -337,7 +337,7 @@ test("review: --because picks requests, --meaning-changed records generated", as
       "--bundle",
       dir,
     ]),
-  ).toBe(2);
+  ).toBe(1);
   expect(io.err()).toContain("no review request because of /decisions/gate.md");
   mock.restore();
   capture();
@@ -414,17 +414,19 @@ test("link on a draft records generated; bad keys and targets are refused", asyn
   expect(after.review_requested).toBeUndefined();
   expect((after.generated as Record<string, unknown>).by).toBe("human:sato");
   expect(baselineHash(after).kind).toBe("hash");
-  for (const [args, message] of [
-    [["--add", "supersedes=/decisions/sns.md"], "use supersede"],
-    [["--add", "depends_on=/decisions/sns.md"], "already has depends_on"],
-    [["--add", "depends_on=/decisions/none.md"], "is not a document"],
-    [["--add", "depends_on=/tasks/setup.md"], "cannot depend on itself"],
-    [["--remove", "depends_on=/decisions/mail.md"], "has no depends_on"],
-    [["--add", "depends_on"], "takes key=/path"],
-    [[], "nothing to change"],
+  // A refusal by the bundle exits with 1, a usage error with 2 (ADR-095).
+  for (const [args, message, exit] of [
+    [["--add", "supersedes=/decisions/sns.md"], "use supersede", 2],
+    [["--add", "depends_on=/decisions/sns.md"], "already has depends_on", 1],
+    [["--add", "depends_on=/decisions/none.md"], "is not a document", 2],
+    [["--add", "depends_on=/tasks/setup.md"], "cannot depend on itself", 2],
+    [["--remove", "depends_on=/decisions/mail.md"], "has no depends_on", 1],
+    [["--add", "depends_on"], "takes key=/path", 2],
+    [[], "nothing to change", 2],
     [
       ["--remove", "depends_on=/decisions/sns.md", "--reviewed"],
       "--reviewed is for",
+      2,
     ],
   ] as const) {
     const io = capture();
@@ -438,7 +440,7 @@ test("link on a draft records generated; bad keys and targets are refused", asyn
         "--bundle",
         dir,
       ]),
-    ).toBe(2);
+    ).toBe(exit);
     expect(io.err()).toContain(message);
     mock.restore();
   }
@@ -529,7 +531,7 @@ test("round 1: --ack is resolved as a path, unreadable requests and duplicates a
   io = capture();
   expect(
     await run(["review", "tasks/account.md", "--by", "h", "--bundle", dir]),
-  ).toBe(2);
+  ).toBe(1);
   // The entry check refuses it (ADR-082).
   expect(io.err()).toContain("a review request that cannot be read");
   expect(io.err()).toContain(
@@ -774,7 +776,7 @@ test("round 3: a request stays while another key still names the dependency; cyc
       "--bundle",
       dir,
     ]),
-  ).toBe(2);
+  ).toBe(1);
   expect(io.err()).toContain("validate reports errors");
 });
 
@@ -828,7 +830,7 @@ test("round 4: blocks does not keep a removed dependency checked; --reviewed on 
       "--bundle",
       dir,
     ]),
-  ).toBe(2);
+  ).toBe(1);
   expect(io.err()).toContain("leave out --reviewed");
 });
 
@@ -869,7 +871,7 @@ test("round 6: reviewing one request leaves the other's dependency to its own re
       "--bundle",
       dir,
     ]),
-  ).toBe(2);
+  ).toBe(1);
   expect(io.err()).toContain("leave out --meaning-changed");
   mock.restore();
   io = capture();
@@ -910,7 +912,7 @@ test("round 6: a document with no date is older than every dated dependency", as
       "--bundle",
       dir,
     ]),
-  ).toBe(2);
+  ).toBe(1);
   expect(io.err()).toContain("older than decisions/mail.md");
 });
 
@@ -956,7 +958,7 @@ test("round 8: a dependency with an open request is left out for review; link's 
       "--bundle",
       dir,
     ]),
-  ).toBe(2);
+  ).toBe(1);
   const first = io.err().split("\n")[0] ?? "";
   expect(first).not.toContain("--backfill");
   expect(first).toContain("adaptrace stamp");
@@ -997,7 +999,7 @@ test("final Gemini: a change without a record is refused when an unhashed reques
       "--bundle",
       dir,
     ]),
-  ).toBe(2);
+  ).toBe(1);
   // content_sha256 tells the change made without a record, whatever the
   // requests hold (ADR-086).
   expect(io.err()).toContain("(stale-generated)");
@@ -1058,7 +1060,7 @@ test("requests on a document without content_sha256 are refused at the entry che
     ["link", "tasks/account.md", "--remove", "depends_on=/decisions/mail.md"],
   ]) {
     const io = capture();
-    expect(await run([...args, "--by", "h", "--bundle", dir])).toBe(2);
+    expect(await run([...args, "--by", "h", "--bundle", dir])).toBe(1);
     expect(io.err()).toContain("it has no content_sha256");
     expect(io.err()).toContain("adaptrace migrate");
     mock.restore();
@@ -1162,7 +1164,7 @@ test("link --remove takes supersedes off as an edit, so the dependents keep thei
     "--by",
     "human:sato",
   );
-  expect(other.code).toBe(2);
+  expect(other.code).toBe(1);
   expect(other.err).toContain("decisions/old.md is deprecated");
   await rm(dir, { recursive: true, force: true });
 });

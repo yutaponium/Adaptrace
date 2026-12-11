@@ -14,6 +14,7 @@ import type { Order } from "../impact";
 import { realDay } from "../list";
 import { DEFAULT_JOBS } from "../llm";
 import { conceptPath, isNullText } from "../propose";
+import { isUsageError } from "../refusal";
 import { DATETIME, type FinishedStates } from "../schema";
 import { CLOCK_AHEAD_MS, isoSeconds } from "../stamps";
 
@@ -101,6 +102,15 @@ export interface Context {
 }
 
 export class UsageError extends Error {}
+
+// A refusal by the state of the bundle or of a document (ADR-095): exit 1,
+// with no usage after the message.
+export class RefusedError extends Error {}
+
+// A planner's error as the CLI throws it: a usage error, or a refusal.
+export function failure(f: { error: string }): Error {
+  return isUsageError(f) ? new UsageError(f.error) : new RefusedError(f.error);
+}
 
 // --at as given, checked, or now in UTC.
 export function atOption(given: string | undefined): string {

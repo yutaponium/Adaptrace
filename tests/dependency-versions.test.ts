@@ -166,7 +166,7 @@ test("a change of a dependency makes the document stale whatever the dates, unti
     "--by",
     "human:sato",
   ]);
-  expect(refused.code).toBe(2);
+  expect(refused.code).toBe(1);
   expect(refused.err).toContain("--ack");
   const reviewed = await cli(dir, [
     "review",
@@ -647,7 +647,7 @@ test("link --reviewed asks about a dependency added again under another key", as
     "--by",
     "human:sato",
   ]);
-  expect(r.code).toBe(2);
+  expect(r.code).toBe(1);
   expect(r.err).toContain("requirements/r.md");
 });
 
@@ -1002,9 +1002,10 @@ test("planMigrate takes one document for --reviewed, whoever calls it", async ()
     { by: "human:sato", at: "2026-12-01T00:00:00Z" },
     { named: ["requirements/r.md", "tasks/t.md"], reviewed: true },
   );
-  expect(plan).toEqual({
+  expect(plan as unknown).toEqual({
     error:
       "migrate --reviewed takes the one document you reviewed, as review does",
+    usage: true,
   });
 });
 
@@ -1217,7 +1218,7 @@ test("a record with the by and at generated has is refused: the version would no
     "2026-11-01T10:00:00+09:00",
     "--write",
   ]);
-  expect(r.code).toBe(2);
+  expect(r.code).toBe(1);
   expect(r.err).toContain("has a generated with this by and at");
   // A record that writes no generated is not refused.
   const same = ["--by", "human:sato", "--at", "2026-11-01T10:00:00+09:00"];
@@ -1502,7 +1503,7 @@ test("removing alone from a document with no record is refused, as set refuses i
     "--by",
     "human:sato",
   ]);
-  expect(r.code).toBe(2);
+  expect(r.code).toBe(1);
   expect(r.err).toContain("has no record of its content");
 });
 
@@ -1524,7 +1525,7 @@ test("removing alone from a document whose generated was deleted by hand is refu
     "human:sato",
     "--write",
   ]);
-  expect(r.code).toBe(2);
+  expect(r.code).toBe(1);
   expect(r.err).toContain("has no record of its content");
   expect(await readFile(t, "utf8")).toBe(before);
 });

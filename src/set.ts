@@ -15,6 +15,7 @@ import {
 } from "./frontmatter";
 import { baselineHash, contentHash, UNSAFE_BASELINE } from "./hash";
 import { withRecord } from "./record-kind";
+import { usageError } from "./refusal";
 import { resolveLocal } from "./resource";
 import { DEPENDENCY_KEYS } from "./schema";
 import { UNSAFE_SEEN } from "./seen";
@@ -84,11 +85,11 @@ export function planSet(
   if (refused !== null) return { error: refused };
   for (const key of [...Object.keys(set), ...unset]) {
     const why = refusedKey(key);
-    if (why !== null) return { error: why };
+    if (why !== null) return usageError(why);
   }
   const both = unset.find((k) => Object.hasOwn(set, k));
   if (both !== undefined) {
-    return { error: `'${both}' is given to both --set and --unset` };
+    return usageError(`'${both}' is given to both --set and --unset`);
   }
   // One value: a key given twice would be written as a list.
   const listed = ["title", "type"].find(
@@ -97,15 +98,14 @@ export function planSet(
       (typeof set[k] !== "string" || String(set[k]).trim() === ""),
   );
   if (listed !== undefined) {
-    return {
-      error:
-        set[listed] === null || typeof set[listed] === "string"
-          ? `'${listed}' cannot be empty or null`
-          : `'${listed}' takes one value`,
-    };
+    return usageError(
+      set[listed] === null || typeof set[listed] === "string"
+        ? `'${listed}' cannot be empty or null`
+        : `'${listed}' takes one value`,
+    );
   }
   if (unset.includes("type")) {
-    return { error: "'type' is required by OKF and cannot be removed" };
+    return usageError("'type' is required by OKF and cannot be removed");
   }
   const body = options.body;
   if (
@@ -113,14 +113,13 @@ export function planSet(
     unset.length === 0 &&
     body === undefined
   ) {
-    return { error: "set needs --set key=value or --unset key" };
+    return usageError("set needs --set key=value or --unset key");
   }
   // An empty body erases the document: no edit means that.
   if (body !== undefined && body.trim() === "") {
-    return {
-      error:
-        "an empty body would erase the document; give the new body, or leave it out to change only keys",
-    };
+    return usageError(
+      "an empty body would erase the document; give the new body, or leave it out to change only keys",
+    );
   }
   const before = read(path);
   const parsed = parseDocument(before);
