@@ -4,7 +4,7 @@
 
 ## [Unreleased]
 
-次のリリースはv3.0.0にする。互換性のない変更があるためである。コマンドが読まないオプションを使い方の誤りにし、MCPの `propose_update` の機能を絞り、gitの検査、`settle`、`stamp --verified` を削除した（下の「Changed」と「Removed」）。
+次のリリースはv3.0.0にする。互換性のない変更があるためである。コマンドが読まないオプションを使い方の誤りにし、MCPのツールが知らない引数を断り、MCPの `propose_update` の機能を絞り、gitの検査、`settle`、`stamp --verified` を削除した（下の「Changed」と「Removed」）。
 
 ### Added
 
@@ -64,6 +64,7 @@
   - `sources` は、題（文字列か、`title` だけのマッピング）のリストだけを受け付ける。`resource` や `url` を持つ出典は、`set` と同じく手で加え、`propose_stamp` で記録する
 - `adaptrace set`：`resource` を同じファイルの別の書き方（`./` を付けるなど）に変えたときは、`resource_sha256` を残すようにした。これまでは、別のファイルへの変更として削除していた
 - コマンドが読まないオプション（互換性のない変更）：すべてを使い方の誤り（終了コード2）にした。v2.0.0では、一部のオプションだけを使い方の誤りにし、ほかは黙って無視していた。メッセージは、そのオプションを読むコマンドを挙げる（例：`--write is only for ...`）。v3.0.0で行うと決めていた変更である
+- MCPのツールが知らない引数（互換性のない変更）：引数のあるツールでは断るようにした（`Unrecognized key`）。ツールの一覧が示すスキーマは変えていない。これまでは黙って無視していたので、`meaningChanged` を `meaning_changed` と書くと、意味の変わった見直しが `verified` で記録された。CLIが読まないオプションと同じ扱いにした
 - `estimate --llm` の表示（`text` と `markdown`）で、LLMが返した `work` とエラーの文を、`conflicts` や `meeting` と同じく無害化するようにした。改行と制御文字を除き、Markdownでは記法をエスケープして、URLをコードにする。`json` の値は変えない。あわせて、LLMや文書の文を表示するときに、行区切りと、表示の向きを変える制御文字も除き、Markdownでは `www.` で始まるホストとメールアドレスもコードにするようにした（`conflicts`、`meeting`、`coverage` も同じ）
 - `README.md`、利用者向けのガイド、仕様の手順を、`review` と `set` に合わせた（ADR-077、ADR-078）。MCPの `propose_stamp` の説明文も、依頼を済ませるときは `propose_review` を案内するようにした。`--help` の `new` の `--set` の説明で、追跡するファイルは `resource=<パス>` で書くと案内するようにした
 - skillの手順を、`review` と `set` に合わせた（ADR-077、ADR-078）。見直しの記録は、`settle` と `stamp --verified` の代わりに `review` で書く。既存の文書のフロントマターは、手で書かずに `set` で変える。手順の `supersede` には `--by` を付ける。プラグインのhookの案内も同じく変えた

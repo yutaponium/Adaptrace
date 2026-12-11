@@ -1156,6 +1156,7 @@ The content is the body, `title`, the dependency keys and `sources` ("Content ch
 
 Starts as a stdio MCP server ([ADR-012](../../.adaptrace/decisions/adr-012-mcp-server.md)).
 No tool writes to files. Each call reads the bundle from disk again.
+A tool with parameters refuses an argument it does not know (`Unrecognized key`), as the CLI refuses an option a command does not read. A tool with no parameters (`health`) takes any, as before, since some clients send a placeholder argument.
 
 | Tool | Content |
 | --- | --- |
