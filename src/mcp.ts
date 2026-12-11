@@ -112,22 +112,29 @@ export function createServer(options: McpOptions): McpServer {
   return server;
 }
 
-// Every tool refuses an argument it does not know, as the CLI refuses an
-// option it does not read: zod drops unknown keys by default, and a
-// misspelt one (meaning_changed for meaningChanged) would be ignored
-// without a word, recording a review that changed the meaning as one
-// that did not. The tools give their parameters as a shape of zod types.
+// A tool with parameters refuses an argument it does not know, as the CLI
+// refuses an option it does not read: zod drops unknown keys by default,
+// and a misspelt one (meaning_changed for meaningChanged) would be ignored
+// without a word, recording a review that changed the meaning as one that
+// did not. The tools give their parameters as a shape of zod types.
+// - The listed schema stays as it was, with no additionalProperties: some
+//   function-calling APIs refuse that keyword. zod merges the metadata
+//   into the JSON Schema it makes, and an undefined value is left out.
+// - A tool with no parameters (health) takes any, as before: some clients
+//   send a placeholder argument to such a tool.
 function refuseUnknownArguments(server: McpServer): void {
   const register = server.registerTool.bind(server);
   const strict: typeof register = (name, config, cb) => {
     const shape = config.inputSchema as z.ZodRawShape | undefined;
+    if (shape === undefined) return register(name, config, cb);
+    const schema = z
+      .strictObject(shape)
+      .meta({ additionalProperties: undefined });
     return register(
       name,
       {
         ...config,
-        inputSchema: z.strictObject(
-          shape ?? {},
-        ) as unknown as typeof config.inputSchema,
+        inputSchema: schema as unknown as typeof config.inputSchema,
       },
       cb,
     );
