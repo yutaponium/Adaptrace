@@ -1761,3 +1761,31 @@ test("stale and impact show the version reviewed against, the one now, and why (
   );
   expect(after.affected[0]).toMatchObject({ reviewed: now, since: null });
 });
+
+test("impact tells no comparison with a deprecated dependency (ADR-092)", async () => {
+  const dir = await bundle();
+  expect((await retitle(dir, "requirements/r.md", "Login v2")).code).toBe(0);
+  expect(
+    (
+      await cli(dir, [
+        "set",
+        "requirements/r.md",
+        "--set",
+        "status=deprecated",
+        "--by",
+        "human:sato",
+        "--write",
+      ])
+    ).code,
+  ).toBe(0);
+  const imp = JSON.parse(
+    (await cli(dir, ["impact", "requirements/r.md", "--format", "json"])).out,
+  );
+  expect(imp.affected[0]).toMatchObject({
+    path: "tasks/t.md",
+    needsReview: false,
+    version: null,
+    reviewed: null,
+    since: null,
+  });
+});

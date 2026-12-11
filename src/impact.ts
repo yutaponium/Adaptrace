@@ -340,7 +340,10 @@ export function impact(
       updated: updated.get(edge.from) ?? null,
       needsReview: needs(edge.from),
       requested: hasRequestsAbout(bundle, edge.from, about),
-      against: dependencyState(bundle, edge.from, edge.to),
+      // A deprecated one is not compared with (ADR-088).
+      against: isDeprecated(bundle, edge.to)
+        ? null
+        : dependencyState(bundle, edge.from, edge.to),
     });
   }
   const steps = reviewSteps(
