@@ -3,9 +3,9 @@
 // return them with the message.
 import { afterEach, expect, mock, spyOn, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
-import { cp, mkdtemp, rm } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { run } from "../src/cli";
@@ -251,6 +251,33 @@ test("a meeting draft's refusal carries its code and action", async () => {
       action: "fix-command",
     },
   ]);
+});
+
+test("a meeting draft skips a numbered path taken by a link", async () => {
+  const dir = await bundle(true);
+  const first = await cli([
+    "meeting",
+    "change-requests/cr-1.md",
+    "--bundle",
+    dir,
+    "--format",
+    "json",
+  ]);
+  const path = (JSON.parse(first.out) as { draft: { path: string } }).draft
+    .path;
+  await mkdir(join(dir, dirname(path)), { recursive: true });
+  await symlink("nowhere.md", join(dir, path));
+  const again = await cli([
+    "meeting",
+    "change-requests/cr-1.md",
+    "--bundle",
+    dir,
+    "--format",
+    "json",
+  ]);
+  expect(
+    (JSON.parse(again.out) as { draft: { path: string } }).draft.path,
+  ).not.toBe(path);
 });
 
 test("the actions are the ones the skills know", () => {

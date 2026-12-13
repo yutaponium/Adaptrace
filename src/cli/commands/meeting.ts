@@ -1,3 +1,4 @@
+import { lstatSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import pkg from "../../../package.json";
@@ -219,8 +220,22 @@ export async function runMeeting({
   // old one is replaced with supersede.
   const exists = takenMessage;
   if (meetingDate === undefined || meetingName === undefined) {
-    // Never over an existing file, in any case: -2, -3, ...
-    for (let n = 2; taken.has(draft.path.toLowerCase()); n++) {
+    // Never over an existing file, in any case: -2, -3, ... Nor over
+    // a path the bundle does not list but the disk has (a link or a
+    // directory), or running it again would meet the same path.
+    const onDisk = (p: string) => {
+      try {
+        lstatSync(join(bundle.root, p));
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    for (
+      let n = 2;
+      taken.has(draft.path.toLowerCase()) || onDisk(draft.path);
+      n++
+    ) {
       draft = {
         ...draft,
         path: draft.path.replace(/(-\d+)?\.md$/, `-${n}.md`),
