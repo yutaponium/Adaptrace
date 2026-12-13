@@ -6,9 +6,11 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Bundle } from "./bundle";
 import { unifiedDiff } from "./diff";
+import { parseDocument } from "./frontmatter";
 import type { EdgeKind, Graph } from "./graph";
 import { git, type Updated } from "./history";
 import { impact, propagates } from "./impact";
+import { type DependencyState, sameVersion, versionOf } from "./seen";
 
 export interface Baseline {
   commit: string;
@@ -27,8 +29,19 @@ export interface AssessItem {
   // from. Null when that is unknown (no git history, or the target did not
   // exist in it).
   baseline: Baseline | null;
+  // How it stands against the target (ADR-092), as impact tells it: the
+  // version now, the one it was last reviewed against, and why it counts as
+  // changed. Null when they are not compared.
+  against: DependencyState | null;
+  // The target unchanged by its version since the dependent was last
+  // reviewed against it, with no review request left, and no diff in git
+  // (ADR-101): nothing to review, no LLM asked.
+  unchanged: boolean;
   // Unified diff of the target from the baseline to the working tree; ""
-  // when the target has not changed since then. Null without a baseline.
+  // when git shows no change. Null when the earlier text is not known: no
+  // baseline, or, when the version changed since the review, a baseline
+  // that is not the version reviewed (both changes in one commit, for one:
+  // the diff would show only a part of the change, or none; ADR-101).
   change: string | null;
   content: string;
 }
@@ -63,6 +76,12 @@ function textAt(
   return text === null ? null : { baseline: { commit, at: date }, text };
 }
 
+// The version of a document in its text, as versionOf reads it.
+function versionIn(text: string) {
+  const parsed = parseDocument(text);
+  return parsed.ok ? versionOf(parsed.frontmatter) : null;
+}
+
 function lf(text: string): string {
   return text.replace(/\r\n/g, "\n");
 }
@@ -86,6 +105,22 @@ export async function assessContext(
       .filter((e) => e.from === a.path && e.to === target && propagates(e))
       .map((e) => e.kind);
     const before = textAt(bundle.root, target, a.path);
+    // Compared without line endings: the blob in git may have LF where the
+    // working tree has CRLF (core.autocrlf, eol attributes).
+    const diff =
+      before === null
+        ? null
+        : unifiedDiff(lf(before.text), lf(current), target);
+    // Whether it changed is told by the version, as stale tells it; the git
+    // diff only shows what changed (ADR-101).
+    const since = a.against?.since ?? null;
+    const changed = since === "never" || since === "dependency";
+    // The diff tells the whole change only from the version reviewed.
+    const reviewed = a.against?.reviewed ?? null;
+    const from = before === null ? null : versionIn(before.text);
+    const whole =
+      !changed ||
+      (reviewed !== null && from !== null && sameVersion(from, reviewed));
     items.push({
       path: a.path,
       kinds: [...new Set(kinds)],
@@ -93,12 +128,10 @@ export async function assessContext(
       needsReview: a.needsReview,
       requested: a.requested,
       baseline: before?.baseline ?? null,
-      // Compared without line endings: the blob in git may have LF where the
-      // working tree has CRLF (core.autocrlf, eol attributes).
-      change:
-        before === null
-          ? null
-          : unifiedDiff(lf(before.text), lf(current), target),
+      against: a.against,
+      unchanged:
+        a.against !== null && since === null && !a.requested && diff === "",
+      change: whole ? diff : null,
       content: await readFile(join(bundle.root, a.path), "utf8"),
     });
   }

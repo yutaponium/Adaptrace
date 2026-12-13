@@ -35,6 +35,7 @@
 ### Changed
 
 - `supersede` で新しい文書の `generated` を進めるときは、`by` も `--by` の値にするようにした（ADR-100）。これまでは `at` だけを進め、`by` は元の作者のまま残していた。新しい文書を書いた人が、置き換えの日時に変えたという記録になっていた
+- `assess` は、依存先が変わったかを `stale` と同じく `dependency_versions` の版で判定するようにした（ADR-101、互換性のない変更）。これまでは、依存元を最後に変えたコミットとの差分が空なら、LLMを呼ばずに `none` とし、`verified` の案を作っていた。依存先と依存元の変更を1つのコミットに入れると、見直していない変更が見直し済みになった。版が変わっていて、依存元のコミットの依存先が見直したときの版でなければ、前の版を不明（JSONの `change` は `null`）としてLLMに判定させる。差分が変更の一部しか示さないためである。LLMを呼ばないのは、版が同じで、依頼もなく、差分も空のときだけで、更新案は作らない。JSONの各要素に `version`、`reviewedVersion`、`since` を追加した。MCPの `assess_context` も同じ
 - `assess --llm` は `--by` を必須にした（互換性のない変更）。更新案は見直しや変更を記録するので、`review`、`stamp`、`supersede` と同じく、記録する人を推測しない。環境変数 `ADAPTRACE_LLM` でLLMのコマンドを渡すときも同じである。`--llm` を使わない `assess` は、案を作らないので `--by` は要らない
 - `supersede` の `--by` と、MCPの `propose_supersede` の `by` を必須にした（互換性のない変更）。置き換えを判断した人を記録するためで、`stamp`、`link`、`review` と同じである。これまでは省略でき、`adaptrace/<版>` を書いていた。文書を作る `new`、`extract`、`meeting` とMCPの `propose_document` は、今までどおり省略できる
 - 初回の `migrate` で `dependency_versions` を入れるときは、gitから補った日時でも依存先と比べるようにした（ADR-099）。v2.xで日時のなかった文書のうち、gitの日時で依存先より古いものは、移行の後に `stale` の `older-than-dependency`（`since: never`）に出る。先にv2.xの `migrate-dates` を実行してから移行しても、同じ結果になる。`verified` だけの文書もgitの日時で比べるので、v2.xの `stale` が `verified` の日時で示していた変更が、移行の後に示されないことがある。これまでは、移行の前に日時のなかった文書を比べず、すべての依存先に今の版を書いていた
