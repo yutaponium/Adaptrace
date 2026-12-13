@@ -6,12 +6,12 @@ depends_on:
   - /decisions/adr-013-llm-assess.md
   - /decisions/adr-092-dependency-versions.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-13T09:23:11Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-13T09:23:12Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T09:23:12Z }
-content_sha256: { frontmatter: "v1:9ed96a775c932f5b2ddd3e858381669ab8f6abc5a39ce953b981965be806d34d", body: "v1:851e8824aca69cf7451c333e5e078ad483dadb23af439252411008172bfa3ad5" }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-13T09:28:49Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T09:28:49Z }
+content_sha256: { frontmatter: "v1:9ed96a775c932f5b2ddd3e858381669ab8f6abc5a39ce953b981965be806d34d", body: "v1:d5e4977b3d66b9b3ba22fb96c3f0b60520c97eb564697e18b160df44afeeea5a" }
 dependency_versions:
-  /decisions/adr-013-llm-assess.md: { by: claude-code/opus-5.5, at: 2026-10-29T12:00:00+09:00, of: 9ed96a77/851e8824 }
-  /decisions/adr-092-dependency-versions.md: { by: claude-code/claude-opus-5-5, at: 2026-12-11T02:48:05Z, of: 9ed96a77/851e8824 }
+  /decisions/adr-013-llm-assess.md: { by: claude-code/opus-5.5, at: 2026-10-29T12:00:00+09:00, of: 9ed96a77/d5e4977b }
+  /decisions/adr-092-dependency-versions.md: { by: claude-code/claude-opus-5-5, at: 2026-12-11T02:48:05Z, of: 9ed96a77/d5e4977b }
 ---
 
 # assess は、依存先が変わったかを版で判定する
@@ -27,7 +27,7 @@ dependency_versions:
 
 1. 依存先が変わったかは、`stale` と同じく版で判定する。gitの差分は、何が変わったかを示す材料にだけ使う
 2. LLMを呼ばずに判定するのは、版が変わっておらず、見直しの依頼もなく、gitの差分も空のときだけにする。このときは更新案を作らない。見直す理由がないので、見直しの記録も要らないためである
-3. 版が変わっているのにgitの差分が空のときは、差分を「不明」（JSONの `change` は `null`）として扱う。LLMには、依存先の今の全文を渡して判定させる。以前の版が分からないときと同じ扱いである
+3. 版が変わっていて、依存元を最後に変えたコミットの依存先が見直したときの版でなければ、差分を「不明」（JSONの `change` は `null`）として扱う。差分が変更の一部しか示さないか、何も示さないためである。LLMには、依存先の今の全文を渡して判定させる。以前の版が分からないときと同じ扱いである。gitの差分が空でも、見直しの依頼などで対象になった依存元は、LLMに判定させる
 4. `assess --format json` とMCPの `assess_context` の各要素に、`impact` と同じ `version`、`reviewedVersion`、`since` を加える
 
 ## 結果

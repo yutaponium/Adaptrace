@@ -243,6 +243,18 @@ test("a target changed by its version is assessed, though git shows no change si
   expect(buildPrompt(ctx, login as never)).toContain(
     "TOTP か SMS のコードでログインする。",
   );
+  // A later change of the target is no whole diff either: the commit does
+  // not hold the version reviewed, so the part before it would be hidden.
+  await put(
+    "requirements/mfa.md",
+    requirement(
+      "2026-10-30T10:00:00+09:00",
+      "TOTP か SMS のコードでログインする。必須。",
+    ),
+  );
+  const later = await context({}, true);
+  const again = later.ctx.items.find((i) => i.path === "tasks/login.md");
+  expect(again?.change).toBeNull();
 });
 
 test("parseJudgment rejects arrays and accepts a missing body", () => {
@@ -277,10 +289,7 @@ test("line endings that differ only between git and the working tree are no chan
     (await readFile(target, "utf8")).replace(/\n/g, "\r\n"),
   );
   const { ctx } = await context({ all: true });
-  // No diff, which is "" only when the version is unchanged too; these
-  // dependents are older by their versions, so the earlier text is unknown
-  // (null), not a diff of every line (ADR-101).
-  expect(ctx.items.map((i) => i.change)).toEqual([null, null]);
+  expect(ctx.items.map((i) => i.change)).toEqual(["", ""]);
 });
 
 test("file names with glob characters are matched literally in git", async () => {
@@ -379,5 +388,28 @@ test("a dependent changed without a record gets no proposal: its content_sha256 
   expect(acceptance?.proposal).toBeNull();
   expect(acceptance?.withheld).toContain(
     "changed after Adaptrace last wrote or recorded it",
+  );
+});
+
+test("a review request is assessed by the LLM even when the target is unchanged (ADR-101)", async () => {
+  git(["add", "-A"]);
+  git(["commit", "-qm", "change"], "2026-10-29T10:00:00+09:00");
+  // Reviewed against the target as it is, then a request about it is left.
+  await put(
+    "tasks/login.md",
+    "---\ntype: Task\ntitle: Login\ngenerated: { by: human:tanaka, at: 2026-10-30T10:00:00+09:00 }\nsatisfies: /requirements/mfa.md\nreview_requested:\n  - { by: adaptrace/link, at: 2026-10-30T11:00:00+09:00, because: /requirements/mfa.md }\n---\n\n# Login\n",
+  );
+  git(["add", "-A"]);
+  git(["commit", "-qm", "request"], "2026-10-30T11:00:00+09:00");
+  const { bundle, ctx } = await context({}, true);
+  const login = ctx.items.find((i) => i.path === "tasks/login.md");
+  expect(login?.requested).toBe(true);
+  // git shows no change, but there is a reason to review: the LLM is asked.
+  expect(login?.change).toBe("");
+  expect(login?.unchanged).toBe(false);
+  expect(buildPrompt(ctx, login as never)).toContain("is listed to review");
+  const results = await run(bundle, ctx, `${FAKE} fail`);
+  expect(results[ctx.items.indexOf(login as never)]?.error).toBe(
+    "exited with 3: model not found",
   );
 });

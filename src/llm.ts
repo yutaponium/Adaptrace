@@ -42,7 +42,9 @@ export function buildPrompt(ctx: AssessContext, item: AssessItem): string {
   const change =
     item.change === null
       ? `The earlier version of ${ctx.target} is not known. Its current text:\n\n${fence(ctx.content)}`
-      : `What changed in ${ctx.target} since ${item.path} was last committed (unified diff):\n\n${fence(item.change)}`;
+      : item.change === ""
+        ? `${ctx.target} has not changed since ${item.path} was last committed, but ${item.path} is listed to review against it (a review request, or a change not recorded against it). Its current text:\n\n${fence(ctx.content)}`
+        : `What changed in ${ctx.target} since ${item.path} was last committed (unified diff):\n\n${fence(item.change)}`;
   return `You review project documents (requirements, decisions, tasks, risks) kept as Markdown with YAML frontmatter.
 
 ${item.path} ${item.kinds.join(", ")} ${ctx.target}. ${ctx.target} has changed. Decide whether ${item.path} needs to be updated because of that change.
@@ -283,7 +285,7 @@ export async function assess(
   const current = validate(bundle);
   return mapLimited(ctx.items, options.jobs ?? DEFAULT_JOBS, async (item) => {
     const base = { path: item.path, kinds: item.kinds };
-    if (item.change === "") {
+    if (item.unchanged) {
       // Its version is the one the dependent was last reviewed against, no
       // request is left and git shows no change (ADR-101): nothing to
       // review, so no review to record either.

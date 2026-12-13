@@ -94,7 +94,7 @@ export function formatAssess(
       if (item.change === null && item.baseline !== null) {
         // Both changes in one commit, for one (ADR-101).
         lines.push(
-          `  ${ctx.target} changed since ${item.path} was last reviewed against it, but not since ${item.path} was last committed (${item.baseline.commit.slice(0, 7)}): the earlier version is unknown.`,
+          `  ${ctx.target} changed since ${item.path} was last reviewed against it, and ${item.path}'s last commit (${item.baseline.commit.slice(0, 7)}) does not hold the version reviewed: the earlier version is unknown.`,
         );
       } else if (item.change === null) {
         lines.push(
