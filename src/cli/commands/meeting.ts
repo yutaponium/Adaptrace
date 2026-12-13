@@ -288,7 +288,11 @@ export async function runMeeting({
   // The entry check (ADR-082) on the draft as it would be written.
   const refused =
     values.write && proposal
-      ? entryCheck(bundle, [], [{ path: draft.path, text: draft.text }])
+      ? entryCheck(
+          bundle,
+          [],
+          [{ path: draft.path, text: draft.text, from: "draft" }],
+        )
       : null;
   // What refused the draft, with code and action (ADR-107).
   const refusedList: Refusal[] = [];

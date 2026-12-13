@@ -294,10 +294,18 @@ export function formIssueOf(
 // follow its rules. `proposed` holds the text of documents not written yet
 // (new ones), whose records are checked as they would be. Only adaptrace migrate goes
 // without it. null when the command may go on, or why it may not.
+// A document to be created, checked before it is: made from the command
+// line or a tool's input ("given"), or drafted by an LLM ("draft").
+export interface Proposed {
+  path: string;
+  text: string;
+  from?: "given" | "draft";
+}
+
 export function entryCheck(
   bundle: Bundle,
   paths: readonly string[],
-  proposed: readonly { path: string; text: string }[] = [],
+  proposed: readonly Proposed[] = [],
 ): Failure | null {
   return configRefusal(bundle) ?? recordsCheck(bundle, paths, proposed);
 }
@@ -341,7 +349,7 @@ function refusalOf(root: string, issue: FormIssue): Refusal {
 export function recordsCheck(
   bundle: Bundle,
   paths: readonly string[],
-  proposed: readonly { path: string; text: string }[] = [],
+  proposed: readonly Proposed[] = [],
 ): Failure | null {
   // The records only: validate's errors are each command's to judge, as
   // before ADR-082 (a command that fixes one, or that adds one).
@@ -377,7 +385,19 @@ export function recordsCheck(
     }
   }
   if (issues.length === 0) return null;
-  const refusals = issues.map((i) => refusalOf(bundle.root, i));
+  // A document not written yet has no file to fix: what to change is
+  // the values given for it, or the draft (ADR-107).
+  const from = new Map(proposed.map((p) => [p.path, p.from ?? "given"]));
+  const refusals = issues.map((i) => {
+    const r = refusalOf(bundle.root, i);
+    const source = from.get(i.path);
+    if (source === undefined) return r;
+    return refusal(
+      source === "draft" ? "draft-record-invalid" : "invalid-record-given",
+      i.path,
+      r.message,
+    );
+  });
   return { error: refusals.map((r) => r.message).join("; "), refusals };
 }
 

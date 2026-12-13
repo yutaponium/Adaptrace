@@ -56,7 +56,11 @@ export async function runExtract({
   // told its own refusal, and the others why they were not written.
   const refusals = values.write
     ? outcome.result.proposals.map((p) =>
-        entryCheck(bundle, [], [{ path: p.path, text: p.content }]),
+        entryCheck(
+          bundle,
+          [],
+          [{ path: p.path, text: p.content, from: "draft" }],
+        ),
       )
     : [];
   const refusedList = refusals.flatMap((r) =>

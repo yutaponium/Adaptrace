@@ -531,7 +531,7 @@ When a command refuses, it shows `adaptrace: <reason>` on stderr and exits with 
 
 | `action` | What to do | Main `code`s |
 | --- | --- | --- |
-| `fix-command` | Fix the command and run it again | `usage` (a usage error), `at-before-record` (`--at` before an existing record), `draft-not-reviewed`, `meaning-unchanged`, `errors-with-change`, `change-has-errors` (the change asked for brings `validate` errors), `not-in-bundle`, `no-such-dependency`, `path-taken` (a file is at the path given), `nothing-to-keep` |
+| `fix-command` | Fix the command and run it again | `usage` (a usage error), `at-before-record` (`--at` before an existing record), `draft-not-reviewed`, `meaning-unchanged`, `errors-with-change`, `change-has-errors` (the change asked for brings `validate` errors), `not-in-bundle`, `no-such-dependency`, `path-taken` (a file is at the path given), `invalid-record-given` (a record given for a new document does not follow the rules), `nothing-to-keep` |
 | `retry` | Run it again | `changed-after-read` ("The check just before writing" above) |
 | `ack-dependency` | Review the change of the dependency, then name it in `--ack` | `older-than-dependency` |
 | `record-change-first` | Record the change made without a record with `review` or `stamp`, or undo it | `unrecorded-change` |
@@ -539,7 +539,7 @@ When a command refuses, it shows `adaptrace: <reason>` on stderr and exits with 
 | `migrate-document` | Record it with `migrate <document>` ("The entry check" above) | `record-without-hash`, `record-to-review` |
 | `migrate-bundle` | Migrate the whole bundle with `migrate` | `no-config`, `older-format`, `bundle-not-migrated` |
 | `update-adaptrace` | Update Adaptrace | `newer-format`, `record-from-later-version` |
-| `fix-by-hand` | A person fixes the file | `unsafe-edit` (a comment or a quoted key), `unreadable-frontmatter`, `future-date`, `validate-errors`, `record-to-fix`, `invalid-config`, `draft-has-errors` and `draft-exists` (drafts an LLM made), `record-has-errors` (the records `stamp` and `migrate` make bring `validate` errors) |
+| `fix-by-hand` | A person fixes the file | `unsafe-edit` (a comment or a quoted key), `unreadable-frontmatter`, `future-date`, `validate-errors`, `record-to-fix`, `invalid-config`, `draft-has-errors`, `draft-exists` and `draft-record-invalid` (drafts an LLM made), `record-has-errors` (the records `stamp` and `migrate` make bring `validate` errors) |
 | `ask-person` | A person chooses one of the ways the message gives; `command` is `null` | `review-without-record` (record the content as it is with `stamp`, or give `--meaning-changed` when the meaning changed) |
 | `nothing-to-do` | Nothing needs to change; check what was asked | `nothing-to-change`, `nothing-to-record`, `no-change-since-record`, `dependency-exists`, `already-kept` |
 

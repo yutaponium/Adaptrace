@@ -208,6 +208,32 @@ test("a write refused for errors carries its code and action", async () => {
   ]);
 });
 
+test("a record given for a new document is fixed on the command line", async () => {
+  const dir = await bundle(true);
+  const r = await cli([
+    "new",
+    "tasks/y.md",
+    "--type",
+    "Task",
+    "--title",
+    "Y",
+    "--set",
+    "verified={by: a}",
+    "--by",
+    "human:a",
+    "--bundle",
+    dir,
+    "--write",
+    "--format",
+    "json",
+  ]);
+  expect(r.code).toBe(1);
+  // No file to fix by hand: the value given is what to change.
+  expect(refusedOf(r.out)).toMatchObject([
+    { path: "tasks/y.md", code: "invalid-record-given", action: "fix-command" },
+  ]);
+});
+
 test("the next command runs as given: with the bundle, and --no-git outside git", async () => {
   const dir = await bundle(true);
   await Bun.write(
