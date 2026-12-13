@@ -1,6 +1,6 @@
 {
   "name": "adaptrace",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "description": "Claude Code skills for Adaptrace: bring in existing files, take change requests, record decisions on them, review, prepare regular meetings, take in minutes, record exchanges with customers, replace decisions, judge milestones, review risks, sync with Backlog.md and check the health of the dependencies, in OKF Markdown bundles, with the MCP server and a hook that checks the bundle after Claude writes to it",
   "author": {
     "name": "yutaponium",

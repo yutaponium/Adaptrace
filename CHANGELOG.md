@@ -4,7 +4,37 @@
 
 ## [Unreleased]
 
-次のリリースはv3.0.0にする。互換性のない変更があるためである。コマンドが読まないオプションを使い方の誤りにし、状態による拒否を終了コード1にし、MCPのツールが知らない引数を断り、MCPの `propose_update` の機能を絞り、gitの検査、`settle`、`stamp --verified` を削除した（下の「Changed」と「Removed」）。
+## [3.0.0] - 2026-12-13
+
+互換性のない変更があるので、メジャーバージョンを上げた（ADR-075）。v2.0.0で予告したとおり、gitの検査を削除した。
+
+- **記録のない変更を、文書のキー `content_sha256` だけで調べるようになった**（ADR-082、ADR-086）。gitの履歴は読まない。`content_sha256` のない文書は、`validate` が `missing-content-hash` で示し、`--strict` では失敗にする。記録と依頼の項目には `sha256` を書かなくなった。ハッシュに入る内容のキーは、単純な書き方に限る（ADR-091）
+- **書き込むコマンドは、移行していないバンドルと、規則に合わない文書を断るようになった**（ADR-082、ADR-084）。バンドルのルートに `adaptrace.yml` が必要である。断るときは、理由と対処を示す
+- **`migrate-dates` と `stamp --backfill` を削除し、`adaptrace migrate` にまとめた**（ADR-082、ADR-085）
+- **依存先を見直した時点の版を、文書のキー `dependency_versions` に記録するようになった**（ADR-088、ADR-092）。`stale`、`impact`、`progress`、`assess`、記録の前の確認は、日時でなくこの版で比べる（ADR-101）。データ形式の版（`adaptrace.yml` の `format`）は2である
+- **記録の手段を、`review`（見直し）、`stamp`（見直しでない変更）、`migrate`（移行と修正）の3つにした**（ADR-089）。`settle`、`stamp --verified`、`stamp --ack`、MCPの `propose_settle` を削除した。`settle --because` は `review --because`、`settle --changed` は `review --meaning-changed`、`stamp --verified` は `review` で置き換える。依頼を残したまま言い回しの修正を記録するときは `review --keep-requests` を使う
+- **依存関係の変更の記録を改めた**。依存関係を外すだけの `link` は、`modified` だけを書く（ADR-090）。外したことで意味が変わったときは `--meaning-changed` を付ける（ADR-093）。`sync` の取り込みで `depends_on` だけが変わったときも、`link` と同じく記録する（ADR-096）
+- **記録する人を省略できなくなった**。`supersede --by`、MCPの `propose_supersede` の `by`、`assess --llm` の `--by` が必須である。`supersede` が新しい文書の `generated` を進めるときは、`by` も `--by` にする（ADR-100）
+- **コマンドが読まないオプションは、すべて使い方の誤り（終了コード2）になった**。MCPのツールも、知らない引数を断る。バンドルや文書の状態による拒否は、終了コード1になった（ADR-095）
+- **MCPの `propose_update` の機能を絞った**（ADR-076、ADR-078）。`review`、`resources`、依存関係のキー、記録のキーを受け付けず、`by` が必須になった。見直しの記録は `propose_review`、依存関係の変更は `propose_link` か `propose_supersede` で行う
+- **JSONのキーを改めた**。`stale` と `impact` の `reviewedVersion`、`progress` の `review` と `changed`、`coverage` の `coverage` と `counts` などである（下の「Changed」）
+
+v2.0.0から更新するときは、次の順で進める。
+
+1. CLIをv3.0.0に更新する（`bun add -g github:yutaponium/Adaptrace#v3.0.0` など）。プラグインより先に更新する。プラグインのskillは、v2.0.0のCLIにない `review`、`set`、`migrate` を使うためである
+2. バンドルの変更を、すべてコミットするかstashする。コミットしていない変更があると、`migrate` は断る
+3. バンドルごとに、gitのcloneの中で `adaptrace migrate <バンドル>` を実行し、差分を確認してから `--write` を付けて実行する。コピーしたバンドルでは、gitの日時を使えない。浅いcloneでは断るので、`git fetch --unshallow` で履歴を取得してから実行する。`--no-git` は、gitで管理していないバンドルにだけ使う
+4. `Left as they are` と `Still not following the rules` に出た文書に対処する。内容が記録のとおりだと確認した文書は `adaptrace migrate <文書>... --by <actor> --write` で記録する。そうでなければ、見直してから `adaptrace migrate <文書> --reviewed --by <actor> --write` を1文書ずつ実行する。意味が変わったときは `--meaning-changed` を付ける
+5. `adaptrace stale` を実行する。gitの日時で依存先より古かった文書は、`never reviewed against it` と示される。見直してから、`adaptrace review <文書> --ack <依存先> --by <actor> --write` で記録する。依存先が複数あれば、`--ack` をそれぞれに付ける（例：`--ack /requirements/login.md --ack /decisions/adr-003.md`）。v2.xで書いた見直しの依頼も、`review` で済ませる
+6. 移行の差分を、1つのコミットにまとめる
+7. プラグインを更新する。見直しの記録には `adaptrace review`、フロントマターの変更には `adaptrace set` を使う
+8. スクリプト、CI、MCPのクライアントを修正する
+   - 削除したコマンドとオプション：`settle` と `stamp --verified` は `review` に、`migrate-dates` と `stamp --backfill` は `migrate` に書き換える。MCPの `propose_settle` と `propose_stamp` の `verified: true` は、`propose_review` に変える
+   - 記録する人：`supersede` と `assess --llm` に `--by` を付ける
+   - 終了コード：状態による拒否は1、使い方の誤りは2である
+   - MCPの知らない引数は断られる。引数の名前を確かめる
+   - JSONのキーの改名（上の一覧と「Changed」）
+   - CIの `fetch-depth: 0` は要らなくなった
 
 ### Added
 
@@ -327,7 +357,8 @@ v0.5 から v0.7 の機能をまとめたリリース。0.5.0 と 0.6.0 は切�
 - スキーマの仕様（`docs/spec/schema.md`）
 - リポジトリの土台（AGENTS.md、CLAUDE.md、TypeScript と Bun の雛形、CI、コントリビュートの文書）
 
-[Unreleased]: https://github.com/yutaponium/Adaptrace/compare/v2.0.0...HEAD
+[Unreleased]: https://github.com/yutaponium/Adaptrace/compare/v3.0.0...HEAD
+[3.0.0]: https://github.com/yutaponium/Adaptrace/compare/v2.0.0...v3.0.0
 [2.0.0]: https://github.com/yutaponium/Adaptrace/compare/v1.1.0...v2.0.0
 [1.1.0]: https://github.com/yutaponium/Adaptrace/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/yutaponium/Adaptrace/releases/tag/v1.0.0
