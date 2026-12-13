@@ -35,6 +35,7 @@
 ### Changed
 
 - `supersede` で新しい文書の `generated` を進めるときは、`by` も `--by` の値にするようにした（ADR-100）。これまでは `at` だけを進め、`by` は元の作者のまま残していた。新しい文書を書いた人が、置き換えの日時に変えたという記録になっていた
+- 下書き（`status: draft`）の依存関係の変更を、`sync` の取り込みと `supersede` でも `link` と同じく記録するようにした（ADR-096）。`sync` は、下書きに取り込んだ依存先の今の版を `dependency_versions` に書く。これまでは書かず、下書きが `stale` に出ていた。`supersede` は、付け替える下書きに見直しの依頼を書かず、`generated` を `--by` と書く日時で進める。これまでは依頼だけを書き、下書きに依存する文書が `stale` に出なかった
 - `link --reviewed` は、記録のない文書を `review` と同じく断るようにした。`assess` も、記録のない文書には `verified` の案を作らない。これまでは `verified` だけを書き、`validate` が警告する文書ができていた。`--meaning-changed` を付けて `generated` で記録するか、先に `stamp` で記録する
 - `assess` は、依存先が変わったかを `stale` と同じく `dependency_versions` の版で判定するようにした（ADR-101、互換性のない変更）。これまでは、依存元を最後に変えたコミットとの差分が空なら、LLMを呼ばずに `none` とし、`verified` の案を作っていた。依存先と依存元の変更を1つのコミットに入れると、見直していない変更が見直し済みになった。版が変わっていて、依存元のコミットの依存先が見直したときの版でなければ、前の版を不明（JSONの `change` は `null`）としてLLMに判定させる。差分が変更の一部しか示さないためである。LLMを呼ばないのは、版が同じで、依頼もなく、差分も空のときだけで、更新案は作らない。JSONの各要素に `version`、`reviewedVersion`、`since` を追加した。MCPの `assess_context` も同じ
 - `assess --llm` は `--by` を必須にした（互換性のない変更）。更新案は見直しや変更を記録するので、`review`、`stamp`、`supersede` と同じく、記録する人を推測しない。環境変数 `ADAPTRACE_LLM` でLLMのコマンドを渡すときも同じである。`--llm` を使わない `assess` は、案を作らないので `--by` は要らない
