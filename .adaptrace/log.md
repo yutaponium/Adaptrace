@@ -2,6 +2,7 @@
 
 ## 2026-12-13
 
+* **Create**: [ADR-104](/decisions/adr-104-skill-common-path.md) を作成した。各skillの冒頭に「よく通る流れ」の要約を置く。要約は手順への案内で、新しい決まりを書かない。共通の節は変えない（メンテナーの判断）。skillの試験で、共通の節が長く必要な決まりを探しにくいと、ほぼすべての回で報告されたためである
 * **Update**: v3.0.0をリリースした（[ADR-075](/decisions/adr-075-release-v2.md)）。`package.json`、`.claude-plugin/plugin.json` の `version` と、`.claude-plugin/marketplace.json` の `ref` をそろえた（ADR-037）。npmには公開しない
 * **Supersede**: [ADR-103](/decisions/adr-103-first-version-as-recorded.md) を作成し、ADR-102を置き換えた。初めての版を依存元に書くのは、`stamp` が内容をそのまま記録するときだけにする（メンテナーの判断）。ADR-102は、内容や意味を変える書き込みでも依存元に書いていた。依存元が見ていない変更が、見直し済みになっていたためである
 * **Create**: [ADR-102](/decisions/adr-102-first-version-dependents.md) を作成した。文書に初めて版ができる記録では、記録があってその文書の項目がない依存元に、新しい版を書く（メンテナーの判断）。記録する順番によって、依存元が `stale` に出るかどうかが変わっていたためである
