@@ -1116,8 +1116,20 @@ function withFirstVersionDependents(
         if (seen === null || typeof seen !== "object" || Array.isArray(seen)) {
           continue;
         }
+        // An entry it had before this run stays as it was.
+        const had = bundle.concepts.get(w.path)?.frontmatter[SEEN_KEY];
+        const was =
+          had !== null && typeof had === "object" && !Array.isArray(had)
+            ? (had as Record<string, unknown>)
+            : {};
         const kept = Object.fromEntries(
-          Object.entries(seen).filter(([k]) => !out.has(k.replace(/^\//, ""))),
+          Object.entries(seen).flatMap(([k, v]) =>
+            !out.has(k.replace(/^\//, ""))
+              ? [[k, v]]
+              : Object.hasOwn(was, k)
+                ? [[k, was[k]]]
+                : [],
+          ),
         );
         if (Object.keys(kept).length === 0) delete w.frontmatter[SEEN_KEY];
         else w.frontmatter[SEEN_KEY] = kept;
