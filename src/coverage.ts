@@ -93,7 +93,7 @@ export interface CoverageReport {
   // With a milestone: the live documents in its scope (see scopeOf), nearest
   // first. done is set for Tasks and Milestones. Without one: null.
   scope: ScopeItem[] | null;
-  byStatus: Record<CoverageStatus, number>;
+  counts: Record<CoverageStatus, number>;
 }
 
 function text(value: unknown): string | null {
@@ -350,12 +350,12 @@ export function coverage(
           };
         });
 
-  const byStatus: Record<CoverageStatus, number> = {
+  const counts: Record<CoverageStatus, number> = {
     uncovered: 0,
     open: 0,
     covered: 0,
   };
-  for (const r of requirements) byStatus[r.coverage]++;
+  for (const r of requirements) counts[r.coverage]++;
   return {
     milestone,
     types,
@@ -363,6 +363,6 @@ export function coverage(
     doneTasks: [...statesFor("Task", done)],
     requirements,
     scope: scopeItems,
-    byStatus,
+    counts,
   };
 }

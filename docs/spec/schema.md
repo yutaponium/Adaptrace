@@ -250,7 +250,7 @@ gitのコミットの日時は使いません。コミットするまで決ま�
 | `link` | 変えない | 進める | 変えない。見直しの依頼か `verified` を追加する。`status: draft` の文書では進める |
 | `review` | 変えない | 進める | 変えない。`verified` を追加する。`--meaning-changed` では進める |
 
-`by` は、`--by` やMCPの `by` で渡したactorです。既定は `adaptrace/<バージョン>` です。`stamp` と `migrate` に文書を指定するとき、`set`、`link`、`review` では、`--by` が必須です。バンドル全体の `migrate` で日時を書く処理は例外で、`process:git` か、文書に書かれた `generated`、`verified`、`review_requested` の `by` を使います（下の「日時の書き方」）。
+`by` は、`--by` やMCPの `by` で渡したactorです。既定は `adaptrace/<バージョン>` です。`stamp` と `migrate` に文書を指定するとき、`set`、`link`、`review`、`supersede` では、`--by` が必須です。バンドル全体の `migrate` で日時を書く処理は例外で、`process:git` か、文書に書かれた `generated`、`verified`、`review_requested` の `by` を使います（下の「日時の書き方」）。
 
 ### 更新漏れの検出
 
@@ -664,7 +664,7 @@ adaptrace review tasks/sender.md --keep-requests --by human:sato                
 
 ### 見直しの依頼
 
-Adaptraceは、まだ見直していない書き換えをした文書の `review_requested` に、項目を追加します（[ADR-065](../../.adaptrace/decisions/adr-065-review-requested.md)、[ADR-067](../../.adaptrace/decisions/adr-067-review-request-removal.md)、[ADR-072](../../.adaptrace/decisions/adr-072-link-and-settle.md)）。対象は2つです。`supersede` が、利用者が指示した文書以外で依存関係を付け替えた文書と、`link` で依存先を追加した文書です。
+Adaptraceは、まだ見直していない書き換えをした文書の `review_requested` に、項目を追加します（[ADR-065](../../.adaptrace/decisions/adr-065-review-requested.md)、[ADR-067](../../.adaptrace/decisions/adr-067-review-request-removal.md)、[ADR-072](../../.adaptrace/decisions/adr-072-link-and-settle.md)）。対象は3つです。`supersede` が、利用者が指示した文書以外で依存関係を付け替えた文書と、`link` で依存先を追加した文書と、`sync` の取り込みで依存先が増えた文書です。`sync` で変わったのが依存関係だけのときに限ります（[ADR-096](../../.adaptrace/decisions/adr-096-sync-dependency-import.md)）。
 
 ```yaml
 review_requested:
@@ -1001,7 +1001,7 @@ LLMの答えの形：
 | `open` | 数える文書のうち、終わっていないものか、`status: draft` のものがある |
 | `covered` | それ以外 |
 
-JSONでは、要件ごとの状況を `coverage` に示します。`status` はライフサイクルのキーなので使いません（[ADR-008](../../.adaptrace/decisions/adr-008-okf-alignment.md)）。
+JSONでは、要件ごとの状況を `coverage` に、状況ごとの件数を `counts` に示します。`status` はライフサイクルのキーなので使いません（[ADR-008](../../.adaptrace/decisions/adr-008-okf-alignment.md)）。
 
 - 要件は、`type: Requirement` の文書です。`--type` で別の型にできます。`Task` と `Milestone` は作業なので、要件の型にはできません。`status: deprecated` の要件と、`deprecated` の満たす文書は含めません
 - 満たす文書が終わったかは、型で決めます。JSONでは `done` です
@@ -1196,7 +1196,7 @@ stdioのMCPサーバーとして起動します（[ADR-012](../../.adaptrace/dec
 | `board` | `adaptrace board --format json` と同じ。`done`（完了の `state` の値）を受け取る |
 | `sync_plan` | `adaptrace sync --format json` の計画。書き込まない。Backlog.mdのディレクトリがなければ、エラーを返す |
 | `propose_document` | 新しい文書の案。`path`、`type`、`title`、ほかのキー（`frontmatter`）、本文、`by`（`created`、`modified`、`generated` の `by` にするactor）を受け取る |
-| `propose_update` | 既存の文書の変更案。`adaptrace set` と同じ処理で作る（上の「フロントマターの変更」）。`set`（キーを設定）、`unset`（キーを削除）、`body`（本文を置き換え）、`by`（必須）を受け取る。`ack` はv3.0.0で削除し、指定すると断る（ADR-088）。指定したキーの行だけを書き換える。依存関係のキーは断る。`propose_link` か `propose_supersede` を使う。記録のキー（`created`、`generated`、`verified`、`modified`、`timestamp`、`review_requested`、`resource_sha256`、`content_sha256`）も断る。見直しの記録には `propose_review` を、変更の記録には `propose_stamp` を使う。`sources` は、題（文字列か、`title` だけのマッピング）のリストだけを受け付ける。`ack` の値は、`propose_review` などと同じく、バンドルのルートからのパスとして読む。v2.xの `review` と `resources` は削除した（ADR-076） |
+| `propose_update` | 既存の文書の変更案。`adaptrace set` と同じ処理で作る（上の「フロントマターの変更」）。`set`（キーを設定）、`unset`（キーを削除）、`body`（本文を置き換え）、`by`（必須）を受け取る。`ack` はv3.0.0で削除し、指定すると断る（ADR-088）。指定したキーの行だけを書き換える。依存関係のキーは断る。`propose_link` か `propose_supersede` を使う。記録のキー（`created`、`generated`、`verified`、`modified`、`timestamp`、`review_requested`、`resource_sha256`、`content_sha256`）も断る。見直しの記録には `propose_review` を、変更の記録には `propose_stamp` を使う。`sources` は、題（文字列か、`title` だけのマッピング）のリストだけを受け付ける。v2.xの `review` と `resources` は削除した（ADR-076） |
 | `propose_link` | `adaptrace link` の案。`path`、`add` と `remove`（`{ key, to }` のリスト）、`reviewed`、`meaningChanged`、`by`（必須）、`ack` を受け取る（[ADR-076](../../.adaptrace/decisions/adr-076-mcp-write-tools.md)、[ADR-093](../../.adaptrace/decisions/adr-093-link-meaning-changed.md)） |
 | `propose_review` | `adaptrace review` の案（[ADR-077](../../.adaptrace/decisions/adr-077-review-command.md)）。`path`、`body`、`meaningChanged`、`because`、`files`、`keepRequests`、`by`（必須）、`ack` を受け取る。v2.xの `propose_settle` の代わりに使う（[ADR-089](../../.adaptrace/decisions/adr-089-record-commands.md)） |
 | `propose_stamp` | `adaptrace stamp` の案。`paths`、`by`（必須）を受け取る。見直しでない内容の変更の記録に使う。v2.xの `verified` と `ack` は削除し、指定すると断る（ADR-089） |

@@ -28,10 +28,11 @@ export type RecordKind =
   // Dependencies removed alone: a link that only removes (ADR-090), a
   // sync import that only removes them (ADR-096). No change of meaning.
   | "unlinked"
-  // Another edit: set, the sync import, propose_update.
+  // Another edit: set, the sync import, propose_update, supersede's new
+  // document.
   | "edited"
   // A new document: new, extract, meeting, sync's new tasks,
-  // propose_document, supersede's new document.
+  // propose_document.
   | "created";
 
 interface Rule {

@@ -25,7 +25,7 @@ test("each live requirement with what satisfies it", () => {
     ["requirements/req-8-sub.md", "uncovered"],
     ["requirements/req-9-retention.md", "covered"],
   ]);
-  expect(report.byStatus).toEqual({ uncovered: 1, open: 5, covered: 2 });
+  expect(report.counts).toEqual({ uncovered: 1, open: 5, covered: 2 });
   expect(report.scope).toBeNull();
   const satisfiers = (path: string) =>
     report.requirements
