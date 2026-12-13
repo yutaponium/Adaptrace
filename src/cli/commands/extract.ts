@@ -60,7 +60,7 @@ export async function runExtract({
       )
     : [];
   const refused = refusals.some((r) => r !== null);
-  const write = refused
+  const write: WriteOutcome | null = refused
     ? {
         failed: outcome.result.proposals.map((p, n) => ({
           path: p.path,
@@ -74,9 +74,12 @@ export async function runExtract({
       : null;
   // The refusals of the drafts' records, with their code and action
   // (ADR-107).
-  const refusedList = refusals.flatMap((r) =>
-    r === null ? [] : refusalsOf(r),
-  );
+  const refusedList = [
+    ...refusals.flatMap((r) => (r === null ? [] : refusalsOf(r))),
+    ...(write?.failed ?? []).flatMap((f) =>
+      f.why === undefined ? [] : refusalsOf(f),
+    ),
+  ];
   console.log(
     format === "json"
       ? JSON.stringify(
@@ -151,7 +154,7 @@ export function extractToJson(
   return {
     meeting,
     written: result.proposals.filter((p) => p.written).map((p) => p.path),
-    failed: write?.failed ?? [],
+    failed: (write?.failed ?? []).map(({ path, error }) => ({ path, error })),
     proposals: result.proposals,
     newIssues: result.newIssues,
     skipped: result.skipped,

@@ -211,12 +211,12 @@ test("each refusal in the planners carries its code and action", () => {
   }
   expect(missing).toEqual([]);
   // A command throws a refusal through failure(), which carries why(), or
-  // with its refusals: not a bare RefusedError.
+  // changedRefusal(): it makes no RefusedError of its own.
   const commands = readdirSync("src/cli/commands").map((f) =>
     join("src/cli/commands", f),
   );
   const bare = commands.filter((f) =>
-    /new RefusedError\([^,)]*\)/.test(readFileSync(f, "utf8")),
+    readFileSync(f, "utf8").includes("new RefusedError("),
   );
   expect(bare).toEqual([]);
 });

@@ -11,6 +11,7 @@ import { serializeDocument } from "./frontmatter";
 import { fence, parseAnswer, runCommand, withoutFrontmatter } from "./llm";
 import { type ProposalSet, proposeFiles } from "./propose";
 import { withRecordedContent, withRecordedDependencies } from "./record-kind";
+import { type Why, why } from "./refusal";
 import { RESERVED_FILENAMES } from "./schema";
 import { newStamps } from "./stamps";
 
@@ -276,7 +277,9 @@ export async function extract(
 
 export interface WriteOutcome {
   // Drafts not written, and why. Written ones are marked in the proposals.
-  failed: { path: string; error: string }[];
+  // A refusal carries its code and action (ADR-107); a failed write
+  // after it, or a draft left out because of another, does not.
+  failed: { path: string; error: string; why?: Why }[];
 }
 
 // Writes the drafted files and marks them written. If any of them already
@@ -299,6 +302,9 @@ export async function writeDrafts(
     return {
       failed: result.proposals.map((p) => ({
         path: p.path,
+        ...(errorFiles.includes(p.path)
+          ? why("fix-by-hand", "draft-has-errors", p.path)
+          : {}),
         error: errorFiles.includes(p.path)
           ? "has errors; not written"
           : `not written because of errors in ${errorFiles.join(", ")}; run extract again, or write the documents by hand`,
@@ -307,7 +313,11 @@ export async function writeDrafts(
   }
   for (const p of result.proposals) {
     if (await stat(join(root, p.path)).catch(() => null)) {
-      failed.push({ path: p.path, error: "the file already exists" });
+      failed.push({
+        path: p.path,
+        ...why("fix-command", "draft-exists", p.path),
+        error: "the file already exists",
+      });
     }
   }
   if (failed.length > 0) {
@@ -328,7 +338,13 @@ export async function writeDrafts(
       await writeFile(full, p.content, { flag: "wx" });
       p.written = true;
     } catch (e) {
-      failed.push({ path: p.path, error: (e as Error).message });
+      // Made in between: refused as one there before.
+      const exists = (e as NodeJS.ErrnoException).code === "EEXIST";
+      failed.push({
+        path: p.path,
+        ...(exists ? why("fix-command", "draft-exists", p.path) : {}),
+        error: (e as Error).message,
+      });
     }
   }
   return { failed };

@@ -280,11 +280,23 @@ export async function runMeeting({
     values.write && proposal
       ? entryCheck(bundle, [], [{ path: draft.path, text: draft.text }])
       : null;
+  // What refused the draft, with code and action (ADR-107).
+  const refusedList: Refusal[] = [];
   if (values.write && proposal && draftErrors) {
     writeError = errorNote;
-  } else if (refused !== null) {
-    writeError = refused.error;
-  } else if (values.write && proposal) {
+    refusedList.push({
+      path: draft.path,
+      code: "draft-has-errors",
+      action: "fix-by-hand",
+      message: errorNote,
+      command: null,
+    });
+  }
+  if (refused !== null) {
+    writeError ??= refused.error;
+    refusedList.push(...refusalsOf(refused));
+  }
+  if (writeError === null && values.write && proposal) {
     const full = join(bundle.root, draft.path);
     try {
       await mkdir(dirname(full), { recursive: true });
@@ -292,6 +304,16 @@ export async function runMeeting({
       proposal.written = true;
     } catch (e) {
       writeError = (e as Error).message;
+      // Made in between: refused as a taken path is.
+      if ((e as NodeJS.ErrnoException).code === "EEXIST") {
+        refusedList.push({
+          path: draft.path,
+          code: "draft-exists",
+          action: "fix-command",
+          message: writeError,
+          command: null,
+        });
+      }
     }
   }
   const result = {
@@ -309,9 +331,7 @@ export async function runMeeting({
       ? JSON.stringify(
           // A refusal of the draft's records, with its code and action
           // (ADR-107).
-          refused !== null && writeError === refused.error
-            ? { ...result, refused: refusalsOf(refused) }
-            : result,
+          refusedList.length > 0 ? { ...result, refused: refusedList } : result,
           null,
           2,
         )
