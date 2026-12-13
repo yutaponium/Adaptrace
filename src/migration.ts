@@ -435,6 +435,10 @@ export function planMigrate(
       [...changes.values()].map((c) => ({ path: c.path, text: c.text })),
     );
   const readNow = (path: string) => changes.get(path)?.text ?? read(path);
+  // The bundle the dates are compared in for dependency_versions: as it
+  // was before this migration, or, in the first one, with the dates git
+  // gives (ADR-099).
+  let dated = bundle;
   const named = options.named;
   // The first migration has no adaptrace.yml; one with an older format
   // was migrated, and only the steps after it are taken.
@@ -551,6 +555,10 @@ export function planMigrate(
       return { error: `no date taken from git: ${dates.refused}` };
     }
     merge(changes, dates.changes, "dates");
+    // A date git gives is compared too (ADR-099): a document older than a
+    // dependency by git is shown by stale, as when its dates were taken
+    // before the migration. Taken now, before a step dates one now.
+    dated = current();
     if (!ready.inGit) {
       // Outside git, nothing dates a document without a content date: it
       // follows the rules (stamp records it as new), but it may have been
@@ -609,12 +617,12 @@ export function planMigrate(
   // raised to 2: what stale showed by the dates stays. Written after the
   // other steps, so a version is that of the content they leave.
   if (named === undefined && config !== null) {
-    // The dates as stale read them before this migration: one git gives
-    // now was not compared (ADR-029).
+    // The dates as stale read them before this migration, with those git
+    // gives (ADR-099); one a later step dates now is not compared.
     merge(
       changes,
       planSeen(current(), readNow, notes, undefined, {
-        bundle,
+        bundle: dated,
         paths: new Set(bundle.concepts.keys()),
       }),
       "dependencies",
