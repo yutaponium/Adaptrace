@@ -826,7 +826,7 @@ The LLM judges only when a command is given with `--llm <command>` or the enviro
 - Any command that reads a prompt from standard input and writes the answer to standard output works, such as `claude -p`, `ollama run <model>` or `llm`
 - The command is taken only from arguments or environment variables. It is not read from bundle or repository settings
 - It is called once per dependent. Up to `--jobs <n>` (default 4) calls run at once. `--jobs 1` runs them one at a time. A call is stopped after `--timeout <seconds>` (default 300). Stopping Adaptrace with Ctrl-C also stops running commands
-- When the version of the target is the one the dependent was last reviewed against, no review request is left, and the git diff is empty, the LLM is not called and the verdict is `none`. There is nothing to review, so no proposal is made. `unchanged` in JSON is `true`
+- When the version of the target is the one the dependent was last reviewed against, no review request is left, and the git diff is empty, the LLM is not called and the verdict is `none`. There is nothing to review, so no proposal is made. `unchanged` in JSON is `true`; it is shown without `--llm` too
 
 Answer format:
 

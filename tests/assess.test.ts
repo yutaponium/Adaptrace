@@ -216,6 +216,11 @@ test("a target unchanged since the dependent was updated needs no LLM call", asy
   expect(results[1]?.proposal).toBeNull();
   const json = assessToJson(ctx, results);
   expect(json.items.map((i) => i.unchanged)).toEqual([false, true]);
+  // Told without an LLM too, for an agent judging over MCP.
+  expect(assessToJson(ctx, null).items.map((i) => i.unchanged)).toEqual([
+    false,
+    true,
+  ]);
   expect(json.items[1]?.since).toBeNull();
   expect(json.items[1]?.version).not.toBeNull();
 });

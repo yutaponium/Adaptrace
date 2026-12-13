@@ -212,13 +212,14 @@ export function assessToJson(
       since: item.against?.since ?? null,
       baseline: item.baseline,
       change: item.change,
+      // True when the target had not changed, by its version and in git,
+      // with no review request: nothing to review, so no LLM is asked and
+      // nothing is proposed (ADR-101).
+      unchanged: item.unchanged,
       ...(assessments === null
         ? {}
         : {
             judgment: assessments[i]?.judgment ?? null,
-            // True when the target had not changed, by its version and in
-            // git, so no LLM was asked and nothing is proposed (ADR-101).
-            unchanged: assessments[i]?.unchanged ?? false,
             ...(assessments[i]?.error ? { error: assessments[i]?.error } : {}),
             ...(assessments[i]?.withheld
               ? { withheld: assessments[i]?.withheld }
