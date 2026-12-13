@@ -42,7 +42,7 @@ They are all in the Adaptrace repository; "Shared conventions" below says where 
 
 Rules shared by the Adaptrace skills.
 
-- **How to write commands**: in this skill, `adaptrace` stands for the way to run Adaptrace decided in step 0. When you run it, replace `adaptrace` with that command and write it out in full every time (example: `bun ~/tools/adaptrace/src/cli.ts validate`). Run one command at a time. Do not use shell variables, aliases, loops, chaining with `&&` or `;`, or `$?`: some environments reject them or ask for approval. Do not run commands that write (such as those given `--write`) in parallel. Run them one at a time, and check the result before running the next. When a command fails, the tool result shows the exit code. Read files with a file-reading tool (such as Read), not the shell. Run commands at the root of the repository you are working in, because the default bundle location and the paths you pass are relative to the root
+- **How to write commands**: in this skill, `adaptrace` stands for the way to run Adaptrace decided in step 0. When you run it, replace `adaptrace` with that command and write it out in full every time (example: `bun ~/tools/adaptrace/src/cli.ts validate`). Run one command at a time. Do not use shell variables, aliases, loops, chaining with `&&` or `;`, or `$?`: some environments reject them or ask for approval. Commands that only read (`validate`, `stale`, previews without `--write` and so on) may run in parallel. Do not run commands that write (such as those given `--write`) in parallel. Run them one at a time, and check the result before running the next. When a command fails, the tool result shows the exit code. Read files with a file-reading tool (such as Read), not the shell. Run commands at the root of the repository you are working in, because the default bundle location and the paths you pass are relative to the root
 - **Where the Adaptrace specification and guides are**: they are in the Adaptrace repository, not in the repository you are working in. Look in this order
   1. If Adaptrace runs as `bun <path>/src/cli.ts`, the specification is `<path>/docs/spec/schema.md` and the guides are in `<path>/docs/guide/`
   2. If the `adaptrace` command was installed with `bun add -g`, they are in `~/.bun/install/global/node_modules/adaptrace/docs/` by Bun's default
@@ -149,7 +149,7 @@ For each item in the category, read the body of the related documents, and ask w
 
 - When `message` contains a sentence starting with "This document replaces it", this document itself replaces the deprecated document. There is nothing to re-point to, so ask only whether to remove it or keep it as history.
 - If `replacedBy` has several entries, ask which one to re-point to. If it is empty, ask the user where to re-point.
-- Ask about the handling even when the dependent's `state` is a final value (such as `done`). If the user wants to keep what the finished work assumed, suggest keeping it as history. If the document will still be referred to, suggest re-pointing.
+- Even when the dependent's `state` is a final value (such as `done`), do not decide the handling from that alone. Ask the user whether the work was redone under the replacing document, and whether the document will still be referred to. If either is so, suggest re-pointing. If neither is, and only what the finished work assumed is to be kept, suggest keeping it as history.
 - For a re-pointed document, ask the user before writing whether the body still holds under the new target ("Rules").
 
 ### Redundant dependencies (`redundant-dependency`)
@@ -189,7 +189,7 @@ For each item in the category, read the body of the related documents, and ask w
 
 ## 4. Record and report
 
-1. Run `adaptrace validate`, `adaptrace health` and `adaptrace stale`. Compare with the results you kept in step 1. If there are items that were not there in step 1, explain the cause and show a diff that fixes them. Documents that newly appear in `stale` are documents `link` wrote a review request for and the like, and they need review.
+1. As in step 1, run `adaptrace validate --format json`, `adaptrace health --format json` and `adaptrace stale --format json`. Compare with the results you kept in step 1. If there are items that were not there in step 1, explain the cause and show a diff that fixes them. Documents that newly appear in `stale` are documents `link` wrote a review request for and the like, and they need review.
 2. Ask whether to record this in `log.md`, showing the diff of the line to add. Write it under today's date heading (`## YYYY-MM-DD`) in the form `* **Update**: <description>`. Headings are in newest-first order, so if there is no heading for today, create it above the existing date headings (`## YYYY-MM-DD`). Do not put it above the file's title (`# ...`). If the heading already exists, add the line at the top of it. After writing, run `adaptrace validate`.
 3. After the user answers, report the following together. Report in the conversation, not in a file. Make this report your last reply of the task.
    - For each category, the items fixed and the items left as they are.
