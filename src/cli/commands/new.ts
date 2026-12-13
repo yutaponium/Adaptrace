@@ -6,7 +6,7 @@ import { conceptPath, newDocument } from "../../propose";
 import { type Refusal, refusal, withRefused } from "../../refusal";
 import { timeOf } from "../../stamps";
 import type { Issue } from "../../validate";
-import { createNew } from "../../write-check";
+import { changedMessage, createNew } from "../../write-check";
 import {
   atOption,
   type Command,
@@ -111,16 +111,30 @@ export async function runNew({
       missing.push(d);
     }
     try {
-      if ((await createNew(full, proposal.content)) === "created") {
+      // The body beside must still hold what was read (ADR-105): a change
+      // made since would be left out of the document, then removed.
+      const bodyNow = async () =>
+        await readFile(`${full}.body`, "utf8").catch(() => null);
+      if (aside && (await bodyNow()) !== raw) {
+        writeError = changedMessage([`${proposal.path}.body`]);
+        refused.push(refusal("changed-after-read", proposal.path, writeError));
+      } else if ((await createNew(full, proposal.content)) === "created") {
         proposal.written = true;
-        // The body is in the document now: its file beside goes. One that
-        // cannot be removed is told, the document is written all the same.
+        // The body is in the document now: its file beside goes, unless it
+        // changed meanwhile. One kept is told; the document stays written.
         if (aside) {
-          await unlink(`${full}.body`).catch((e: Error) => {
+          const kept =
+            (await bodyNow()) !== raw
+              ? "it changed after it was read"
+              : await unlink(`${full}.body`).then(
+                  () => null,
+                  (e: Error) => e.message,
+                );
+          if (kept !== null) {
             console.error(
-              `adaptrace: could not remove ${proposal.path}.body: ${e.message}`,
+              `adaptrace: ${proposal.path}.body was not removed: ${kept}`,
             );
-          });
+          }
         }
       } else {
         // Made after the bundle was read: refused as one there before.

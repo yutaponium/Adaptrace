@@ -7,13 +7,13 @@ depends_on:
   - /decisions/adr-063-semantics.md
   - /decisions/adr-026-adopt-skill.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-13T23:19:55Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-13T23:46:09Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T23:46:09Z }
-content_sha256: { frontmatter: "v1:0d0c1878562cf478fc451d08a591effa6b72f4b08a412bddf2a79f8f4de47a2c", body: "v1:f3f43299c89efd5cc25cadae561347cd0fafa706800d8d7f1736d5defd990496" }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-13T23:48:28Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T23:48:28Z }
+content_sha256: { frontmatter: "v1:0d0c1878562cf478fc451d08a591effa6b72f4b08a412bddf2a79f8f4de47a2c", body: "v1:ca63bb5420d791cecb1d5df2748f835ebae44c3cb9dfcb6490b1c94d4f39b369" }
 dependency_versions:
-  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 0d0c1878/f3f43299 }
-  /decisions/adr-050-new-command.md: { by: claude-code/claude-opus-5-5, at: 2026-11-28T23:56:06+09:00, of: 0d0c1878/f3f43299 }
-  /decisions/adr-063-semantics.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T21:52:23+09:00, of: 0d0c1878/f3f43299 }
+  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 0d0c1878/ca63bb54 }
+  /decisions/adr-050-new-command.md: { by: claude-code/claude-opus-5-5, at: 2026-11-28T23:56:06+09:00, of: 0d0c1878/ca63bb54 }
+  /decisions/adr-063-semantics.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T21:52:23+09:00, of: 0d0c1878/ca63bb54 }
 ---
 
 # 新しい文書は、すべてadaptrace newで作る。newで記録の日時と本文をまとめて書く
@@ -30,7 +30,7 @@ skillが `new` を使えなかったのは、日時を指定できないため�
 
 - `new` に `--at <日時>` を加える。`created`、`modified`、`generated` を、その日時で書く。指定がなければ、これまでどおり今の日時である。決まりは `stamp` などの `--at` と同じにする
 - `new` に `--created-at <日時>` と `--created-by <人>` を加える。`created` だけを別の値にする。指定がなければ `--at` と `--by` の値である。`--created-at` が `--at` より後なら、使い方の誤りである
-- `--body-file` に、作る文書の隣の `<文書のパス>.body` を渡せるようにする。`new` は、文書を書いた後に、そのファイルを削除する。本文を置く一時的なファイルを、どの環境でもバンドルの中に置ける。`.md` ではないので、`validate` もClaude Codeのプラグインのhook（ADR-060）も、文書として扱わない。`---` で始まるファイルは、使い方の誤りである
+- `--body-file` に、作る文書の隣の `<文書のパス>.body` を渡せるようにする。`new` は、文書を書いた後に、そのファイルを削除する。本文を置く一時的なファイルを、どの環境でもバンドルの中に置ける。`.md` ではないので、`validate` もClaude Codeのプラグインのhook（ADR-060）も、文書として扱わない。`---` で始まるファイルは、使い方の誤りである。読んだ後に変わったファイルは削除しない。文書を書く前に変わっていれば、何も書かずに断る（ADR-105）
 - 依存関係のキーは、これまでどおり `--set` で渡す。`dependency_versions` は、依存先の今の版で書く
 - skillは、新しい文書を必ず `new` で作る。本文を `<文書のパス>.body` に書き、`new --body-file <そのファイル>` のプレビューで承認を得て、`--write` で書く。1回の `new` で、記録まで済む。`stamp` は要らない
 - `adopt` は、`new --body-file <パス>.body --at <最後のコミットの日時> --by <最後のコミットの作者> --created-at <最初のコミットの日時> --created-by <最初のコミットの作者>` で作る
