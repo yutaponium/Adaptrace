@@ -312,9 +312,6 @@ export function parseJobs(value: string | undefined): number {
 export async function checkBundlePath(
   root: string,
   arg: string,
-  // new --body-file at the path itself (ADR-110): a regular file there is
-  // the body to take, not a path taken.
-  existing = false,
 ): Promise<void> {
   const file = conceptPath(arg);
   if (typeof file !== "string") return;
@@ -344,7 +341,6 @@ export async function checkBundlePath(
     const info = await lstat(at).catch(() => null);
     if (info === null) break;
     if (i === parts.length) {
-      if (existing && info.isFile()) break;
       throw new UsageError(`'${file}' already exists`);
     }
     if (info.isSymbolicLink()) {

@@ -160,9 +160,8 @@ Options:
                       --reason and --by; shows the change, --write applies it (ADR-106)
   --unkeep <spec>     health: remove such a record; --by, --write as for --keep
   --reason <text>     health --keep: why the suggestion is kept
-  --body-file <file>  new: the body ('-' reads stdin; default a heading with the title); the
-                      new document's own path takes a body written there with no
-                      frontmatter, and new writes it in place
+  --body-file <file>  new: the body ('-' reads stdin; default a heading with the title); <path>.body
+                      beside the new document is removed once it is written
   --milestone <doc>   coverage: only the requirements and work in the scope of this Milestone
   --done <states>     estimate, stale, board, coverage: comma-separated state values that
                       mean done, in any case, in place of done, closed, implemented.

@@ -1,4 +1,4 @@
-import { readFile, rmdir, writeFile } from "node:fs/promises";
+import { readFile, rmdir, unlink } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import pkg from "../../../package.json";
 import type { Proposal } from "../../propose";
@@ -6,7 +6,7 @@ import { conceptPath, newDocument } from "../../propose";
 import { type Refusal, refusal, withRefused } from "../../refusal";
 import { timeOf } from "../../stamps";
 import type { Issue } from "../../validate";
-import { changedMessage, createNew } from "../../write-check";
+import { createNew } from "../../write-check";
 import {
   atOption,
   type Command,
@@ -44,29 +44,23 @@ export async function runNew({
   // The frontmatter is written with LF and no BOM; so is the body.
   const body = raw?.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
   const opened = await openBundle(bundleDir);
-  // --body-file may be the new document's own path (ADR-110): a body
-  // written there, with no frontmatter, which new then writes in place.
-  // So a skill needs no other place for the body.
+  // --body-file may be <document>.body beside the new document (ADR-110):
+  // a body written there, in the bundle, which new removes once the
+  // document is written. So a skill needs no other place for the body.
+  // Not a .md file, so validate does not read it meanwhile.
   const file = conceptPath(dir);
-  const inPlace =
+  const aside =
     typeof file === "string" &&
     bodyFile !== undefined &&
     bodyFile !== "-" &&
-    resolve(bodyFile) === resolve(opened.root, file);
-  await checkBundlePath(opened.root, dir, inPlace);
-  if (inPlace && body !== undefined && body.startsWith("---")) {
+    resolve(bodyFile) === resolve(opened.root, `${file}.body`);
+  await checkBundlePath(opened.root, dir);
+  if (aside && body?.startsWith("---")) {
     throw new UsageError(
-      `'${file}' starts with '---': --body-file at the document's own path takes a body with no frontmatter`,
+      `'${file}.body' starts with '---': it takes the body alone, and new writes the frontmatter`,
     );
   }
-  // The bundle without the body there: it is not a document yet.
-  const bundle = inPlace
-    ? {
-        ...opened,
-        files: new Set([...opened.files].filter((f) => f !== file)),
-        invalid: opened.invalid.filter((i) => i.path !== file),
-      }
-    : opened;
+  const bundle = opened;
   const at = atOption(values.at);
   const createdBy = values["created-by"];
   if (createdBy !== undefined && createdBy.trim() === "") {
@@ -117,17 +111,17 @@ export async function runNew({
       missing.push(d);
     }
     try {
-      // In place, the body read must still be there as it was (ADR-105).
-      const outcome = !inPlace
-        ? await createNew(full, proposal.content)
-        : (await readFile(full, "utf8").catch(() => null)) !== raw
-          ? "changed"
-          : (await writeFile(full, proposal.content), "created");
-      if (outcome === "changed") {
-        writeError = changedMessage([proposal.path]);
-        refused.push(refusal("changed-after-read", proposal.path, writeError));
-      } else if (outcome === "created") {
+      if ((await createNew(full, proposal.content)) === "created") {
         proposal.written = true;
+        // The body is in the document now: its file beside goes. One that
+        // cannot be removed is told, the document is written all the same.
+        if (aside) {
+          await unlink(`${full}.body`).catch((e: Error) => {
+            console.error(
+              `adaptrace: could not remove ${proposal.path}.body: ${e.message}`,
+            );
+          });
+        }
       } else {
         // Made after the bundle was read: refused as one there before.
         writeError = `'${proposal.path}' already exists`;

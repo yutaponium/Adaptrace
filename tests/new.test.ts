@@ -625,12 +625,12 @@ test("new refuses an --at in the future or without a UTC offset as a usage error
   }
 });
 
-test("new --body-file at the document's own path writes the frontmatter above the body there, with created apart (ADR-110)", async () => {
+test("new --body-file <document>.body takes the body written beside it, removes that file, and writes created apart (ADR-110)", async () => {
   const dir = await copy();
   try {
     capture();
     const full = join(dir, "tasks/taken.md");
-    await Bun.write(full, "\n# Taken\n\nThe body taken in.\r\n");
+    await Bun.write(`${full}.body`, "\n# Taken\n\nThe body taken in.\r\n");
     const code = await run([
       "new",
       "tasks/taken",
@@ -641,7 +641,7 @@ test("new --body-file at the document's own path writes the frontmatter above th
       "--title",
       "Taken",
       "--body-file",
-      full,
+      `${full}.body`,
       "--by",
       "human:last",
       "--at",
@@ -665,6 +665,7 @@ test("new --body-file at the document's own path writes the frontmatter above th
       "generated: { by: human:last, at: 2025-06-01T10:00:00+09:00 }",
     );
     expect(text).toEndWith("---\n\n# Taken\n\nThe body taken in.\n");
+    expect(await stat(`${full}.body`).catch(() => null)).toBeNull();
     // As recorded: no change without a record.
     mock.restore();
     const io = capture();
@@ -675,11 +676,11 @@ test("new --body-file at the document's own path writes the frontmatter above th
   }
 });
 
-test("new refuses a body at its own path that has a frontmatter, and a --created-at later than --at", async () => {
+test("new refuses a .body that has a frontmatter, a path taken, and a --created-at later than --at", async () => {
   const dir = await copy();
   try {
     const full = join(dir, "tasks/fm.md");
-    await Bun.write(full, "---\ntype: Task\n---\n\nBody.\n");
+    await Bun.write(`${full}.body`, "---\ntype: Task\n---\n\nBody.\n");
     const base = [
       "new",
       "tasks/fm",
@@ -691,8 +692,9 @@ test("new refuses a body at its own path that has a frontmatter, and a --created
       "FM",
     ];
     let io = capture();
-    expect(await run([...base, "--body-file", full])).toBe(2);
+    expect(await run([...base, "--body-file", `${full}.body`])).toBe(2);
     expect(io.err()).toContain("starts with '---'");
+    await Bun.write(full, "---\ntype: Task\ntitle: FM\n---\n\nBody.\n");
     mock.restore();
     // Another file as the body: the path is taken, as before.
     io = capture();
