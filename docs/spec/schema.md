@@ -533,7 +533,7 @@ if you checked that its content is as its record records, add the hash with adap
 - 1つの `code` には、1つの `action` が決まっています。すべての `code` と `action` の組は、`src/refusal.ts` の `REFUSAL_CODES` にあります。下の表は主なものです
 - `code` と `action` は、出力の形の一部です。変えるときはCHANGELOGに書きます。`message` の文言は変わることがあります
 - MCPのツールが断るときは、メッセージに続けて、同じ形のJSONを2つ目の内容として返します。メッセージと `command` は、ツールの名前（`propose_migrate` など）で書きます
-  - 例外が2つあります。入力が入力スキーマに合わないときと、サーバーに設定したバンドルのディレクトリがないときです。この2つは、ツールの処理の前にMCPのSDKがエラーを返すので、JSONを付けません。どちらも入力か設定の誤りなので、`fix-command` に当たります
+  - 断るのではなく、エラーで止まるときは、JSONを付けません。メッセージだけのエラーを、MCPのSDKが返します。入力が入力スキーマに合わないときと、サーバーに設定したバンドルを読めないときがこれに当たります。バンドルを読めないのは、ディレクトリがない、読む権限がない、などの場合です
 
 | `action` | 対処 | 主な `code` |
 | --- | --- | --- |

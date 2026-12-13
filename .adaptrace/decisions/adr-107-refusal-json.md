@@ -7,13 +7,13 @@ depends_on:
   - /decisions/adr-095-refusal-exit-code.md
   - /decisions/adr-026-adopt-skill.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-13T18:15:44Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-13T19:49:22Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T19:49:22Z }
-content_sha256: { frontmatter: "v1:2f9df87bda511792965a5069dacc4c591edf3f3e3ab555695ed17782bfc52326", body: "v1:26c43484ff575cdb012fa11b10e2d2110313deebc32621d991a1abf0029c7950" }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-13T19:50:40Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T19:50:40Z }
+content_sha256: { frontmatter: "v1:2f9df87bda511792965a5069dacc4c591edf3f3e3ab555695ed17782bfc52326", body: "v1:5477c31f4fef595d7c54a4f76aaf72926a8e94176468ee4813694debc7ac9455" }
 dependency_versions:
-  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 2f9df87b/26c43484 }
-  /decisions/adr-084-remedies.md: { by: claude-code/claude-opus-5-5, at: 2026-12-09T05:07:18Z, of: 2f9df87b/26c43484 }
-  /decisions/adr-095-refusal-exit-code.md: { by: claude-code/claude-opus-5-5, at: 2026-12-11T07:54:37Z, of: 2f9df87b/26c43484 }
+  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 2f9df87b/5477c31f }
+  /decisions/adr-084-remedies.md: { by: claude-code/claude-opus-5-5, at: 2026-12-09T05:07:18Z, of: 2f9df87b/5477c31f }
+  /decisions/adr-095-refusal-exit-code.md: { by: claude-code/claude-opus-5-5, at: 2026-12-11T07:54:37Z, of: 2f9df87b/5477c31f }
 ---
 
 # 断るときに、理由のコードと対処の種類をJSONで出す
@@ -46,7 +46,7 @@ dependency_versions:
   - `ask-person`：種類の違う対処が複数あり、人が知っていることで選ぶ（意味が変わったかどうか、など）。`command` は `null`。初めの案は10種類だったが、レビューで `review-without-record` に合う種類がないと分かり、加えた（メンテナーの確認、2026-12-14）
   - `nothing-to-do`：変える必要がない。指定を確認する
 - ADR-105の確認で断るときは、`retry` の断りとして `refused` にも示す。何も書いていないためである。計画などのいつもの出力も示す。`sync --write` もそろえる。終了コードも、これまでと同じ1である
-- MCPのツールが断るときは、メッセージに続けて、同じ形のJSONを2つ目の内容として返す。メッセージと `command` は、ツールの言葉（`propose_migrate` など）にする。ツールの入力の誤りは `fix-command` にする。入力スキーマの検証の誤りと、サーバーに設定したバンドルがない誤りは、MCPのSDKがツールの処理の前に返すので、JSONを付けない
+- MCPのツールが断るときは、メッセージに続けて、同じ形のJSONを2つ目の内容として返す。メッセージと `command` は、ツールの言葉（`propose_migrate` など）にする。ツールの入力の誤りは `fix-command` にする。断るのではなくエラーで止まるときは、JSONを付けない。メッセージだけのエラーをMCPのSDKが返す。入力スキーマの検証の誤りや、サーバーに設定したバンドルを読めないときである
 - `code` と `action` は、公開する出力の形である。変えるときはSemVerに従い、CHANGELOGに書く。`message` の文言は、これまでどおり変えてよい
 - 「断る」と「書き込みの失敗」を分ける。何も書かずに断るときは、必ず `refused` を出す。`validate` のエラー、既にあるファイル、ADR-105の確認がこれに当たる。計画を示してから断るコマンドは、いつもの出力に `refused` を加える（`withRefused`）。書き込みの途中の失敗は `writeError` だけにする
 - 断る値の型（`Failure`）で、`code` を必須にする。付け忘れは型チェックで見つける
