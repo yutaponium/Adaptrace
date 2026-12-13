@@ -624,3 +624,54 @@ test("new refuses an --at in the future or without a UTC offset as a usage error
     mock.restore();
   }
 });
+
+test("stamp may keep the by and at of new while no document records that version, and refuses it once one does (ADR-110)", async () => {
+  const dir = await copy();
+  try {
+    capture();
+    const same = ["--by", "human:a", "--at", "2025-04-01T09:30:00+09:00"];
+    const make = (path: string, ...extra: string[]) =>
+      run([
+        "new",
+        path,
+        "--bundle",
+        dir,
+        "--type",
+        "Task",
+        "--title",
+        path,
+        ...extra,
+        ...same,
+        "--write",
+      ]);
+    const stamp = (path: string) =>
+      run(["stamp", path, "--bundle", dir, ...same, "--write"]);
+    const append = async (path: string, text: string) => {
+      const full = join(dir, path);
+      await Bun.write(full, `${await readFile(full, "utf8")}\n${text}\n`);
+    };
+    // A file with one commit: created and generated have the same by and
+    // at, and nobody records that version yet.
+    expect(await make("tasks/one")).toBe(0);
+    await append("tasks/one.md", "The body taken in.");
+    expect(await stamp("tasks/one.md")).toBe(0);
+    const text = await readFile(join(dir, "tasks/one.md"), "utf8");
+    expect(text).toContain(
+      "generated: { by: human:a, at: 2025-04-01T09:30:00+09:00 }",
+    );
+    // A dependent records that version: the same by and at would hide a
+    // change from it.
+    expect(await make("tasks/two", "--set", "depends_on=/tasks/one.md")).toBe(
+      0,
+    );
+    expect(await readFile(join(dir, "tasks/two.md"), "utf8")).toContain(
+      "/tasks/one.md: { by: human:a, at: 2025-04-01T09:30:00+09:00",
+    );
+    await append("tasks/one.md", "Changed after.");
+    const io = capture();
+    expect(await stamp("tasks/one.md")).toBe(1);
+    expect(io.err()).toContain("has a generated with this by and at");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

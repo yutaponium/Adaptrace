@@ -35,7 +35,7 @@ import {
 } from "./record-kind";
 import { type Failure, why } from "./refusal";
 import { DATETIME } from "./schema";
-import { UNSAFE_SEEN } from "./seen";
+import { sameVersion, seenKey, seenOf, UNSAFE_SEEN, versionOf } from "./seen";
 import { CLOCK_AHEAD_MS, isoSeconds, type Stamp, withModified } from "./stamps";
 import { validate } from "./validate";
 
@@ -146,6 +146,22 @@ export function hiddenError(
 // latest record, nor before modified. Without --at (`given`), one second
 // after one a little ahead (another writer moved it there, or a clock
 // ahead), as the other writers do.
+// Whether another document records the version `path` has now in
+// dependency_versions (ADR-088). A document new from `new` and no one
+// depends on yet has none: its first record may keep the by and at of its
+// creation (ADR-110).
+export function versionHeld(bundle: Bundle, path: string): boolean {
+  const version = versionOf(bundle.concepts.get(path)?.frontmatter);
+  if (version === null) return false;
+  const key = seenKey(path);
+  for (const concept of bundle.concepts.values()) {
+    if (concept.path === path) continue;
+    const entry = seenOf(concept.frontmatter).get(key);
+    if (entry !== undefined && sameVersion(entry, version)) return true;
+  }
+  return false;
+}
+
 export function recordStamp(
   path: string,
   fm: Record<string, unknown>,
@@ -153,6 +169,10 @@ export function recordStamp(
   given: boolean,
   // Whether the write writes generated (a change of meaning).
   writesGenerated = false,
+  // Whether another document records the version generated has now: only
+  // then would a generated with the same by and at hide the change from
+  // it (ADR-110). Callers that do not look count it as recorded.
+  versionHeld = true,
 ): Stamp | Failure {
   const latest = Math.max(
     ...[
@@ -201,6 +221,7 @@ export function recordStamp(
   if (
     given &&
     writesGenerated &&
+    versionHeld &&
     typeof g === "object" &&
     g !== null &&
     g.by === docStamp.by &&
@@ -303,6 +324,7 @@ export function planStamp(
         stamp,
         options.given ?? false,
         !options.verified,
+        versionHeld(bundle, path),
       );
       if ("error" in timed) return timed;
       docStamp = timed;
