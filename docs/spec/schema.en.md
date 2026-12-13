@@ -512,7 +512,7 @@ When a command refuses, it shows `adaptrace: <reason>` on stderr and exits with 
       "code": "record-without-hash",
       "action": "migrate-document",
       "message": "tasks/a.md: it has no content_sha256 ...",
-      "command": "adaptrace migrate tasks/a.md --by <you>"
+      "command": null
     }
   ]
 }
@@ -520,7 +520,8 @@ When a command refuses, it shows `adaptrace: <reason>` on stderr and exits with 
 
 - `path` is the document refused, or `null` for a reason that is about no one document
 - `code` is the code of the reason, and `action` the kind of action that deals with it. `message` is the same text as on stderr
-- `command` is given only when the next command to run is known. `<you>` and the like are values a person decides. Otherwise it is `null`
+- `command` is given only when the next command to run is known. `<you>` and the like are values a person decides. Otherwise it is `null`. For example, for `record-without-hash` the next command depends on whether the person checked that the content is as recorded, or reviewed it ("The entry check" above), so it is `null`
+- When `meeting --write` and `extract --write` refuse a draft, they add `refused` to their usual output
 - The entry check may refuse several documents at once. Then each document has its own entry
 - `code` and `action` are part of the output format. A change of them is written in the CHANGELOG. The wording of `message` may change
 - When an MCP tool refuses, it returns the same JSON as a second content item after the message. The message and `command` name the tools (`propose_migrate` and the like)

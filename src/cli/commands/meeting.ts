@@ -28,6 +28,7 @@ import {
 } from "../../output";
 import { proposeFiles } from "../../propose";
 import { withRecordedDependencies } from "../../record-kind";
+import { type Refusal, refusalsOf } from "../../refusal";
 import { isoSeconds } from "../../stamps";
 import {
   type Command,
@@ -144,7 +145,15 @@ export async function runMeeting({
       writeError: takenMessage,
     };
     if (format === "json") {
-      console.log(JSON.stringify(refused, null, 2));
+      // The refusal's code and action too (ADR-107).
+      const why: Refusal = {
+        path: takenPath,
+        code: "draft-exists",
+        action: "fix-command",
+        message: takenMessage,
+        command: null,
+      };
+      console.log(JSON.stringify({ ...refused, refused: [why] }, null, 2));
     } else {
       console.log(
         formatMeeting(
@@ -297,7 +306,15 @@ export async function runMeeting({
   };
   console.log(
     format === "json"
-      ? JSON.stringify(result, null, 2)
+      ? JSON.stringify(
+          // A refusal of the draft's records, with its code and action
+          // (ADR-107).
+          refused !== null && writeError === refused.error
+            ? { ...result, refused: refusalsOf(refused) }
+            : result,
+          null,
+          2,
+        )
       : formatMeeting(
           bundle,
           result,

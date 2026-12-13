@@ -4,6 +4,7 @@ import type { ExtractResult, WriteOutcome } from "../../extract";
 import { extract, extractContext, writeDrafts } from "../../extract";
 import { findConcept } from "../../impact";
 import { indent, plural } from "../../output";
+import { refusalsOf } from "../../refusal";
 import { isoSeconds } from "../../stamps";
 import {
   type Command,
@@ -71,9 +72,23 @@ export async function runExtract({
     : values.write
       ? await writeDrafts(bundle.root, outcome.result)
       : null;
+  // The refusals of the drafts' records, with their code and action
+  // (ADR-107).
+  const refusedList = refusals.flatMap((r) =>
+    r === null ? [] : refusalsOf(r),
+  );
   console.log(
     format === "json"
-      ? JSON.stringify(extractToJson(meeting, outcome.result, write), null, 2)
+      ? JSON.stringify(
+          refusedList.length === 0
+            ? extractToJson(meeting, outcome.result, write)
+            : {
+                ...extractToJson(meeting, outcome.result, write),
+                refused: refusedList,
+              },
+          null,
+          2,
+        )
       : formatExtract(meeting, outcome.result, write),
   );
   // Like validate: errors the drafts would bring, links that had to be

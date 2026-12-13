@@ -28,7 +28,7 @@ import {
   seenModeOf,
   writesGenerated,
 } from "./record-kind";
-import { usageError } from "./refusal";
+import { usageError, why } from "./refusal";
 import { DEPENDENCY_KEY_NAMES, writtenNullKeys } from "./schema";
 import { hasRecord, nextSeen, propagatingTargets, SEEN_KEY } from "./seen";
 import { recordStamp } from "./stamp";
@@ -112,6 +112,7 @@ export function resolveTaskSides(
     );
     if (duplicated) {
       return {
+        ...why("fix-by-hand", "shared-backlog-id"),
         error: `--resolve ${key}=${side}: backlog.id ${duplicated[0]} is shared by ${duplicated[1].join(", ")}; give each Task its own`,
       };
     }
@@ -132,16 +133,19 @@ export function resolveTaskSides(
     }
     if (path === undefined) {
       return {
+        ...why("fix-command", "not-linked", key),
         error: `--resolve ${key}=${side}: not a Task linked to a Backlog.md task (by its path or backlog.id)`,
       };
     }
     if (backlog.archived.has(ids.get(path) ?? "")) {
       return {
+        ...why("nothing-to-do", "archived-task", path),
         error: `--resolve ${key}=${side}: ${path} links to ${ids.get(path)}, which is archived in Backlog.md; there is nothing to resolve`,
       };
     }
     if (!backlog.tasks.has(ids.get(path) ?? "")) {
       return {
+        ...why("fix-command", "not-in-backlog", path),
         error: `--resolve ${key}=${side}: ${path} links to ${ids.get(path)}, which is not in Backlog.md`,
       };
     }

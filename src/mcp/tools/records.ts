@@ -16,7 +16,7 @@ import { withoutFrontmatter } from "../../llm";
 import { planMigrate } from "../../migration";
 import { linkChangeToJson, stampToJson, supersedeToJson } from "../../output";
 import { proposeFiles } from "../../propose";
-import { refusalsOf } from "../../refusal";
+import { refusalsOf, why } from "../../refusal";
 import { planReview } from "../../review";
 import { planStamp } from "../../stamp";
 import { isoSeconds } from "../../stamps";
@@ -41,7 +41,9 @@ function planned<T>(plan: () => T): T | { error: string } {
   try {
     return plan();
   } catch (e) {
-    if (e instanceof Unreadable) return { error: e.message };
+    if (e instanceof Unreadable) {
+      return { ...why("fix-by-hand", "unreadable-file"), error: e.message };
+    }
     throw e;
   }
 }

@@ -314,7 +314,10 @@ function refusalOf(issue: FormIssue): Refusal {
             ...base,
             code: "record-without-hash",
             action: "migrate-document",
-            command: `adaptrace migrate ${issue.path} --by <you>`,
+            // Two ways, by what the person finds: --by on their word that
+            // the content is as recorded, or --reviewed after a review.
+            // The message tells both; neither is the one next command.
+            command: null,
           };
     case "reviewed":
       return {

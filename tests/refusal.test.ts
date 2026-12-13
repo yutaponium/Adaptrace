@@ -70,7 +70,9 @@ test("a refusal of the entry check names each document, its code, action and com
     message: expect.stringContaining(
       "tasks/setup.md: it has no content_sha256",
     ),
-    command: "adaptrace migrate tasks/setup.md --by <you>",
+    // Two ways, by what the person finds (the message tells both): no
+    // one next command.
+    command: null,
   });
   // The message stays on stderr, as without --format json.
   expect(out.err).toContain(
@@ -169,7 +171,8 @@ test("an MCP tool returns the refusal as JSON after its message", async () => {
     action: "migrate-document",
   });
   // In the tools' words, as the message is.
-  expect(String(first?.command)).toContain("propose_migrate");
+  expect(r.content[0]?.text).toContain("propose_migrate");
+  expect(first?.command).toBeNull();
 });
 
 // Every refusal a planner returns says what deals with it: an object with
@@ -185,6 +188,8 @@ test("each refusal in the planners carries its code and action", () => {
     "health-kept.ts",
     "migration.ts",
     "first-version.ts",
+    "backlog.ts",
+    "mcp/tools/records.ts",
   ];
   const missing: string[] = [];
   for (const file of PLANNERS) {
@@ -196,13 +201,56 @@ test("each refusal in the planners carries its code and action", () => {
       if (!/(\{\s*|^\s*)error:/.test(line)) return;
       if (/error: "(content|dependencies)"/.test(line)) return;
       // A return type, not a refusal.
-      if (/\): .*\{ error: string/.test(line)) return;
+      if (/(\): |function \w+\().*\{ error: string/.test(line)) return;
+      // MCP's failed(), which reads a refusal.
+      if (/typeof f === "string" \? \{ error: f \}/.test(line)) return;
       const around = lines.slice(Math.max(0, i - 8), i + 1).join("\n");
       if (/why\(|usageError\(/.test(around)) return;
       missing.push(`src/${file}:${i + 1}`);
     });
   }
   expect(missing).toEqual([]);
+  // A command throws a refusal through failure(), which carries why(), or
+  // with its refusals: not a bare RefusedError.
+  const commands = readdirSync("src/cli/commands").map((f) =>
+    join("src/cli/commands", f),
+  );
+  const bare = commands.filter((f) =>
+    /new RefusedError\([^,)]*\)/.test(readFileSync(f, "utf8")),
+  );
+  expect(bare).toEqual([]);
+});
+
+test("a meeting draft's refusal carries its code and action", async () => {
+  const dir = await bundle(true);
+  // The path of the draft is taken already.
+  await Bun.write(
+    join(dir, "meetings/2026-12-01-kickoff.md"),
+    "---\ntype: Meeting\ntitle: x\n---\n",
+  );
+  const taken = await cli([
+    "meeting",
+    "change-requests/cr-1.md",
+    "--date",
+    "2026-12-01",
+    "--name",
+    "kickoff",
+    "--bundle",
+    dir,
+    "--write",
+    "--format",
+    "json",
+  ]);
+  expect(taken.code).toBe(1);
+  expect(
+    (JSON.parse(taken.out) as { refused: Record<string, unknown>[] }).refused,
+  ).toMatchObject([
+    {
+      path: "meetings/2026-12-01-kickoff.md",
+      code: "draft-exists",
+      action: "fix-command",
+    },
+  ]);
 });
 
 test("the actions are the ones the skills know", () => {

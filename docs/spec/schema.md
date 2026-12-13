@@ -517,7 +517,7 @@ if you checked that its content is as its record records, add the hash with adap
       "code": "record-without-hash",
       "action": "migrate-document",
       "message": "tasks/a.md: it has no content_sha256 ...",
-      "command": "adaptrace migrate tasks/a.md --by <you>"
+      "command": null
     }
   ]
 }
@@ -525,7 +525,8 @@ if you checked that its content is as its record records, add the hash with adap
 
 - `path` は断った文書です。文書によらない理由では `null` です
 - `code` は理由のコード、`action` は対処の種類です。`message` は標準エラー出力と同じ文です
-- `command` は、次に実行するコマンドが決まるときだけ示します。`<you>` などは人が決める値です。決まらなければ `null` です
+- `command` は、次に実行するコマンドが決まるときだけ示します。`<you>` などは人が決める値です。決まらなければ `null` です。たとえば `record-without-hash` は、内容が記録のとおりだと人が確かめたか、見直したかで、次のコマンドが変わります（上の「共通の検査」）。そのため `null` です
+- `meeting --write` と `extract --write` が下書きを断るときは、いつもの出力に `refused` を加えます
 - 共通の検査は、複数の文書を一度に断ることがあります。そのときは、文書ごとに1つずつ並べます
 - `code` と `action` は、出力の形の一部です。変えるときはCHANGELOGに書きます。`message` の文言は変わることがあります
 - MCPのツールが断るときは、メッセージに続けて、同じ形のJSONを2つ目の内容として返します。メッセージと `command` は、ツールの名前（`propose_migrate` など）で書きます
