@@ -10,6 +10,7 @@ import {
 import { loadBacklog } from "../../backlog-files";
 import { entryCheck } from "../../conformance";
 import { plural, syncToJson } from "../../output";
+import { type Refusal, withRefused } from "../../refusal";
 import { changedSince } from "../../write-check";
 import {
   type Command,
@@ -97,6 +98,9 @@ export async function runSync({ bundleDir, values }: Context): Promise<number> {
     generatedBy: `adaptrace/${pkg.version}`,
   });
   const write = values.write ?? false;
+  // What refused the write (ADR-107): shown with the plan, as the other
+  // commands show it.
+  let refused: Refusal[] = [];
   if (write) {
     // Nothing is written if a file changed after it was read (ADR-105).
     const changed = [
@@ -113,14 +117,20 @@ export async function runSync({ bundleDir, values }: Context): Promise<number> {
         )
       ).map((p) => posix.join(backlogDir, p)),
     ];
-    if (changed.length > 0) throw changedRefusal(changed);
-    await applySync(plan, bundle.root, backlogDir);
+    if (changed.length > 0) refused = changedRefusal(changed).refusals;
+    else await applySync(plan, bundle.root, backlogDir);
   }
+  // Nothing was written: shown as a plan, with the refusal after it.
+  const applied = write && refused.length === 0;
   console.log(
     format === "json"
-      ? JSON.stringify(syncToJson(plan, write), null, 2)
-      : formatSync(plan, write),
+      ? JSON.stringify(withRefused(syncToJson(plan, applied), refused), null, 2)
+      : formatSync(plan, applied),
   );
+  if (refused.length > 0) {
+    console.error(`adaptrace: ${refused[0]?.message}`);
+    return 1;
+  }
   const problems = plan.actions.some((a) =>
     ["conflict", "missing", "unmapped-state", "duplicate-link"].includes(
       a.kind,

@@ -496,7 +496,7 @@ A command that rewrites existing files reads every planned file again just befor
 - It covers `stamp`, `set`, `link`, `review`, `supersede`, `migrate` and `sync --write`. `sync --write` also checks the files on the Backlog.md side
 - A file to be created must still be missing
 - It compares the content, not dates. A file saved back to what was read counts as unchanged
-- A refusal names the files that changed and asks to run the command again. The exit code is 1. As nothing was written, `--format json` also shows it in `refused` as a refusal (`changed-after-read`, "Output on a refusal" below), along with the plan and `writeError` as before
+- A refusal names the files that changed and asks to run the command again. The exit code is 1. As nothing was written, `--format json` also shows it in `refused` as a refusal (`changed-after-read`, "Output on a refusal" below), along with the usual output
 - No lock is taken. A change in the short time between the check and the end of the write is not caught
 - The commands that only create new documents (`new`, `extract --write`, `meeting --write`, `init`) do not overwrite an existing file, so they do not run this check
 
@@ -522,7 +522,7 @@ When a command refuses, it shows `adaptrace: <reason>` on stderr and exits with 
 - `code` is the code of the reason, and `action` the kind of action that deals with it. `message` is the same text as on stderr
 - `command` is given only when the next command to run is known. `<you>` and the like are values a person decides. Otherwise it is `null`. For example, for `record-without-hash` the next command depends on whether the person checked that the content is as recorded, or reviewed it ("The entry check" above), so it is `null`
 - `command` is given in a form that runs as given. It names the bundle refused with `--bundle`. When it suggests `migrate` for a bundle outside git, it adds `--no-git`
-- A command that shows its plan and then refuses adds `refused` to its usual output: `stamp`, `set`, `link`, `review`, `supersede`, `migrate`, `health --keep`, `new`, `meeting` and `extract`. When `refused` is given, nothing was written
+- A command that shows its plan and then refuses adds `refused` to its usual output: `stamp`, `set`, `link`, `review`, `supersede`, `migrate`, `health --keep`, `new`, `meeting`, `extract` and `sync --write`. When `refused` is given, nothing was written
 - When a file could not be written partway through a write, that is no refusal: only `writeError` is shown, without `refused`
 - The entry check may refuse several documents at once. Then each document has its own entry
 - `code` and `action` are part of the output format. A change of them is written in the CHANGELOG. The wording of `message` may change
