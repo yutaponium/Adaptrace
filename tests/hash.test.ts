@@ -318,7 +318,7 @@ test("supersede records the rewrite in content_sha256, so it is no stale-generat
   }
   // The new document's generated records its new content.
   expect(await read(dir, "decisions/sns.md")).toMatch(
-    /generated: \{ by: human:sato, at: 2026-11-30T10:00:00\+09:00 \}/,
+    /generated: \{ by: adaptrace\/test, at: 2026-11-30T10:00:00\+09:00 \}/,
   );
   const drift = async () =>
     driftIssues(await loadBundle(dir)).filter((i) =>

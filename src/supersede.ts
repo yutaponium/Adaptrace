@@ -122,8 +122,8 @@ export function same(written: unknown, value: string[]): unknown {
 // the old one and takes over what it satisfied, depended on and blocked;
 // the old one becomes deprecated; live documents that depend on it, are
 // derived from it, satisfy it or block it point at the new one instead. The
-// new document takes over a role, so its generated.at becomes `at` (its
-// generated.by stays). The moved documents keep their generated: Adaptrace
+// new document takes over a role, so its generated becomes `stamp.by` at
+// `at`: who decided the replacement (ADR-100). The moved documents keep their generated: Adaptrace
 // rewrote them, and nobody has checked their content yet. Each gets a
 // review request instead (ADR-065), which stale lists until its entry is
 // removed after a review (ADR-067), through any key, even after a run that
@@ -686,15 +686,21 @@ export function planSupersede(
       !Array.isArray(fm.generated)
         ? (fm.generated as Record<string, unknown>)
         : {};
-    const by = typeof generated.by === "string" ? generated.by : stamp.by;
     // The same instant written with another offset keeps its spelling, if
     // it is one stale reads (a full datetime with an offset).
     const sameInstant =
       dated?.source === "generated.at" &&
       dated.at.getTime() === new Date(at).getTime();
-    // Unchanged: left as written, not reflowed.
+    // At the same instant, generated does not move: it is left as written,
+    // so the documents made with it at that time are not made older. When
+    // it moves, who decided the replacement made the change, not the one
+    // who wrote the document before (ADR-100).
     if (!(sameInstant && typeof generated.by === "string")) {
-      set.generated = { ...generated, by, at: sameInstant ? generated.at : at };
+      set.generated = {
+        ...generated,
+        by: stamp.by,
+        at: sameInstant ? generated.at : at,
+      };
     }
     const before = read(newPath);
     const unmodified = safeEdit(before, set, unset);

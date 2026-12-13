@@ -1,4 +1,3 @@
-import pkg from "../../../package.json";
 import type { AssessContext } from "../../assess";
 import { assessContext } from "../../assess";
 import { buildGraph } from "../../graph";
@@ -43,12 +42,22 @@ export async function runAssess({
   const note = deprecatedNote(bundle, target);
   if (note !== null) warn(note);
   const command = llmCommand(values.llm);
+  // The proposals record a review or a change: by whom is not guessed, as
+  // review, stamp and supersede take it.
+  if (
+    command !== undefined &&
+    (values.by === undefined || values.by.trim() === "")
+  ) {
+    throw new UsageError(
+      "assess --llm needs --by: who records the proposals it makes, such as human:sato",
+    );
+  }
   const assessments =
     command === undefined
       ? null
       : await assess(bundle, ctx, {
           command,
-          by: values.by ?? `adaptrace/${pkg.version}`,
+          by: values.by ?? "",
           now: isoSeconds(new Date()),
           timeoutMs: timeout,
           jobs,

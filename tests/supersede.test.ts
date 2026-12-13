@@ -88,9 +88,9 @@ test("supersede --write moves the links, takes over the old keys and deprecates 
   // (relative paths written as bundle paths), and no link to the old one
   // other than supersedes.
   const sns = await read(dir, "decisions/sns.md");
-  // generated.at becomes now; generated.by stays.
+  // generated becomes the --by of the run, now (ADR-100).
   expect(sns).toMatch(
-    /\ngenerated: \{ by: human:sato, at: 20\d\d-[^ ]+ \}\n(?:[^\n]*\n)*content_sha256: \{ frontmatter: "v1:[0-9a-f]{64}", body: "v1:[0-9a-f]{64}" \}\n/,
+    /\ngenerated: \{ by: adaptrace\/test, at: 20\d\d-[^ ]+ \}\n(?:[^\n]*\n)*content_sha256: \{ frontmatter: "v1:[0-9a-f]{64}", body: "v1:[0-9a-f]{64}" \}\n/,
   );
   expect(sns).not.toContain("2026-11-20T10:00:00+09:00");
   // modified is set too, with the by of the run (ADR-063).
@@ -600,7 +600,9 @@ test("supersede keeps the other items of generated, and skips deprecated targets
     "does not take over depends_on /tasks/old.md (it is deprecated)",
   );
   const text = await read(dir, "decisions/sns.md");
-  expect(text).toMatch(/generated: \{ by: human:sato, at: [^,]+, model: x \}/);
+  expect(text).toMatch(
+    /generated: \{ by: adaptrace\/test, at: [^,]+, model: x \}/,
+  );
   expect(text).toContain("depends_on: /requirements/notify.md\n");
 });
 
@@ -878,7 +880,7 @@ test("supersede --at writes that time in the new document, the same in the previ
     "--write",
   ]);
   expect(await read(dir, "decisions/sns.md")).toContain(
-    `generated: { by: human:sato, at: ${at} }`,
+    `generated: { by: adaptrace/test, at: ${at} }`,
   );
   mock.restore();
   const bad = capture();
@@ -1174,7 +1176,7 @@ test("supersede at the same instant as the new document's generated keeps it, wi
     await run([
       "supersede",
       "--by",
-      "adaptrace/test",
+      "human:sato",
       "decisions/mail.md",
       "decisions/sns.md",
       "--bundle",
@@ -1242,7 +1244,7 @@ test("supersede leaves the new document out when nothing in it changes", async (
   await run([
     "supersede",
     "--by",
-    "adaptrace/test",
+    "human:sato",
     "decisions/mail.md",
     "decisions/sns.md",
     "--bundle",
@@ -1650,4 +1652,35 @@ test("supersede needs --by, as stamp, link and review do", async () => {
   ]);
   expect(code).toBe(2);
   expect(io.err()).toContain("supersede needs --by");
+});
+
+test("supersede writes --by in the new document's generated, but not at the same instant (ADR-100)", async () => {
+  // Who decided the replacement made the change: the by of who wrote the
+  // document before is not kept with the new time.
+  const later = await copy();
+  capture();
+  const args = (dir: string, at: string) => [
+    "supersede",
+    "--by",
+    "human:tanaka",
+    "decisions/mail.md",
+    "decisions/sns.md",
+    "--bundle",
+    dir,
+    "--at",
+    at,
+    "--write",
+  ];
+  expect(await run(args(later, "2026-11-21T10:00:00+09:00"))).toBe(0);
+  expect(await read(later, "decisions/sns.md")).toMatch(
+    /\ngenerated: \{ by: human:tanaka, at: 2026-11-21T10:00:00\+09:00 \}\n/,
+  );
+  // At the same instant generated does not move: the documents made with
+  // it at that time are not made older.
+  const same = await copy();
+  expect(await run(args(same, "2026-11-20T01:00:00Z"))).toBe(0);
+  mock.restore();
+  expect(await read(same, "decisions/sns.md")).toMatch(
+    /\ngenerated: \{ by: human:sato, at: 2026-11-20T10:00:00\+09:00 \}\n/,
+  );
 });

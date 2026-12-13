@@ -183,10 +183,11 @@ Options:
                       that would have errors
   --all               assess: also dependents that are not older than <document>
   --by <actor>        extract, meeting, new: by of created, modified and generated
-                      assess: by of modified, and of generated or verified
                       (default adaptrace/<version>)
-                      supersede: by of modified, and generated.by of the new document when
-                      it has none (needed)
+                      assess: by of modified, and of generated or verified (needed with
+                      --llm)
+                      supersede: by of modified, and of generated of the new document
+                      (needed)
                       stamp, set, link, review: by of the record and of modified
                       (needed)
                       migrate: by of modified (default adaptrace/<version>); with documents,
