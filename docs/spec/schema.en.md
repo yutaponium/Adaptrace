@@ -528,6 +528,7 @@ When a command refuses, it shows `adaptrace: <reason>` on stderr and exits with 
 - Each `code` has one `action`. Every pair of `code` and `action` is in `REFUSAL_CODES` in `src/refusal.ts`; the table below gives the main ones
 - `code` and `action` are part of the output format. A change of them is written in the CHANGELOG. The wording of `message` may change
 - When an MCP tool refuses, it returns the same JSON as a second content item after the message. The message and `command` name the tools (`propose_migrate` and the like)
+  - There are two exceptions: an input that does not match the input schema, and a bundle directory set for the server that does not exist. The MCP SDK returns the error for these before the tool runs, so no JSON comes with it. Both are mistakes of the input or the settings, as `fix-command` is
 
 | `action` | What to do | Main `code`s |
 | --- | --- | --- |
