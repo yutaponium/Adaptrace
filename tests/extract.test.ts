@@ -283,9 +283,9 @@ test("if any draft's file exists, no draft is written", async () => {
     ["tasks/b.md", "not written because another draft exists"],
   ]);
   // The taken path is the refusal; the other draft follows from it.
-  expect(write.failed.map((f) => f.why?.code)).toEqual([
-    "draft-exists",
-    undefined,
+  expect(write.failed.map((f) => [f.why?.code, f.why?.action])).toEqual([
+    ["draft-exists", "fix-by-hand"],
+    [undefined, undefined],
   ]);
   expect(await readFile(join(dir, "tasks/a.md"), "utf8")).toBe("mine\n");
   expect(await Bun.file(join(dir, "tasks/b.md")).exists()).toBe(false);

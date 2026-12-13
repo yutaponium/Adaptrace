@@ -304,12 +304,14 @@ export async function runMeeting({
       proposal.written = true;
     } catch (e) {
       writeError = (e as Error).message;
-      // Made in between: refused as a taken path is.
+      // Made in between. A path the person named is refused as a taken
+      // one; a numbered one is chosen again by running it again.
       if ((e as NodeJS.ErrnoException).code === "EEXIST") {
+        const named = meetingDate !== undefined && meetingName !== undefined;
         refusedList.push({
           path: draft.path,
           code: "draft-exists",
-          action: "fix-command",
+          action: named ? "fix-command" : "retry",
           message: writeError,
           command: null,
         });

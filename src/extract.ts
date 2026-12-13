@@ -299,12 +299,17 @@ export async function writeDrafts(
     ),
   ];
   if (errorFiles.length > 0) {
+    // Errors shown only on documents already there (a cycle, say) still
+    // come from the drafts: one refusal for them all.
+    const onDrafts = result.proposals.some((p) => errorFiles.includes(p.path));
     return {
-      failed: result.proposals.map((p) => ({
+      failed: result.proposals.map((p, n) => ({
         path: p.path,
         ...(errorFiles.includes(p.path)
           ? why("fix-by-hand", "draft-has-errors", p.path)
-          : {}),
+          : !onDrafts && n === 0
+            ? why("fix-by-hand", "draft-has-errors")
+            : {}),
         error: errorFiles.includes(p.path)
           ? "has errors; not written"
           : `not written because of errors in ${errorFiles.join(", ")}; run extract again, or write the documents by hand`,
@@ -315,7 +320,9 @@ export async function writeDrafts(
     if (await stat(join(root, p.path)).catch(() => null)) {
       failed.push({
         path: p.path,
-        ...why("fix-command", "draft-exists", p.path),
+        // The LLM chose the path: no option moves it, so a person moves
+        // the file there or edits the draft.
+        ...why("fix-by-hand", "draft-exists", p.path),
         error: "the file already exists",
       });
     }
@@ -342,7 +349,7 @@ export async function writeDrafts(
       const exists = (e as NodeJS.ErrnoException).code === "EEXIST";
       failed.push({
         path: p.path,
-        ...(exists ? why("fix-command", "draft-exists", p.path) : {}),
+        ...(exists ? why("fix-by-hand", "draft-exists", p.path) : {}),
         error: (e as Error).message,
       });
     }
