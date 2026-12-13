@@ -9,7 +9,7 @@ import { z } from "zod";
 import type { AssessContext, AssessItem } from "./assess";
 import type { Bundle } from "./bundle";
 import { adviceOf, configIssue, formIssueOf } from "./conformance";
-import { staleGenerated } from "./drift";
+import { latestRecords, staleGenerated } from "./drift";
 import { addVerified, editFrontmatter, parseDocument } from "./frontmatter";
 import { UNSAFE_BASELINE } from "./hash";
 import { type Proposal, proposal } from "./propose";
@@ -380,6 +380,21 @@ export async function assess(
         ...base,
         judgment,
         withheld: `no record proposed: ${item.path}: ${drift.message}`,
+        proposal: null,
+      };
+    }
+    // Never recorded: verified alone would be left, which validate warns
+    // about; as review refuses it (ADR-097).
+    if (
+      reviewed &&
+      !moves &&
+      concept !== undefined &&
+      latestRecords(concept.frontmatter).length === 0
+    ) {
+      return {
+        ...base,
+        judgment,
+        withheld: `no verified proposed: ${item.path} has no record of its content (generated); record the review with adaptrace review --meaning-changed (propose_review with meaningChanged: true), which writes generated, or record it with adaptrace stamp first`,
         proposal: null,
       };
     }

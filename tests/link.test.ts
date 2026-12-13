@@ -1169,3 +1169,33 @@ test("link --remove takes supersedes off as an edit, so the dependents keep thei
   expect(other.err).toContain("decisions/old.md is deprecated");
   await rm(dir, { recursive: true, force: true });
 });
+
+test("link --reviewed refuses a document never recorded, as review does (ADR-097)", async () => {
+  const dir = await copy();
+  // Written by hand, never recorded: no generated, nor content_sha256.
+  await writeFile(
+    join(dir, "tasks/hand.md"),
+    "---\ntype: Task\ntitle: Hand\n---\n\n# Hand\n",
+  );
+  const args = [
+    "link",
+    "tasks/hand.md",
+    "--add",
+    "depends_on=/requirements/notify.md",
+    "--by",
+    "human:sato",
+    "--bundle",
+    dir,
+    "--write",
+  ];
+  const io = capture();
+  expect(await run([...args, "--reviewed"])).toBe(1);
+  expect(io.err()).toContain(
+    "tasks/hand.md has no record of its content (generated); give --meaning-changed",
+  );
+  // verified alone is not written.
+  expect("verified" in (await fm(dir, "tasks/hand.md"))).toBe(false);
+  expect(await run([...args, "--reviewed", "--meaning-changed"])).toBe(0);
+  mock.restore();
+  expect("generated" in (await fm(dir, "tasks/hand.md"))).toBe(true);
+});
