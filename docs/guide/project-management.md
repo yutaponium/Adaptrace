@@ -335,6 +335,15 @@ adaptrace health
 
 デッドロックや循環依存は、`validate` が示します。
 
+候補をそのまま残すと決めたときは、理由と一緒に記録できます。記録は、その文書のフロントマターに書かれます。次から `health` は、記録した候補を「Kept:」の下に分けて示すので、同じ判断をやり直さずに済みます。
+
+```bash
+adaptrace health --keep tasks/a.md:redundant-dependency=depends_on:/tasks/c.md \
+  --reason "Cへの依存を明示したい" --by human:sato --write
+```
+
+孤立した文書なら `--keep risks/lonely.md:orphan` のように書きます。記録を外すときは `--unkeep` を使います。
+
 Claude Codeを使っている場合は、skill `adaptrace-health` で、この作業を対話しながら進められます。
 
 - `health` と `validate` の結果を区分ごとに数えて示し、どこから整理するかを尋ねます

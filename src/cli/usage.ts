@@ -37,7 +37,8 @@ Commands:
                       stale_after
   health [bundle]     Suggestions to tidy the dependencies: live documents that depend on
                       deprecated ones, dependencies already reached through others, and
-                      documents with no dependency to or from a live one
+                      documents with no dependency to or from a live one; those a person
+                      kept (health_kept) are shown apart, with the reason
   progress <request>  For a change request, which documents it reaches are reviewed, can
                       be reviewed now, or wait for others upstream; exits 1 until all are
                       (0 when no document depends on it yet)
@@ -106,7 +107,8 @@ Options:
   --write             sync: write the changes instead of only showing them
                       extract, meeting, new: create the drafted files
                       migrate: write the documents and adaptrace.yml
-                      supersede, stamp, set, link, review: write the changes
+                      supersede, stamp, set, link, review, health --keep: write the
+                      changes
   --add <key=/path>   link: a dependency to add (depends_on, derived_from, satisfies,
                       blocks, changes); can be given more than once
   --remove <key=/path>
@@ -152,6 +154,12 @@ Options:
                       the list, keeping a source there with the same title as it is;
                       can be given more than once
   --unset <key>       set: a key to remove; can be given more than once
+  --keep <spec>       health: record that a person keeps a suggestion, in the document it
+                      is about: <document>:<code>, with =<key>:<target> for a dependency
+                      (tasks/a.md:redundant-dependency=depends_on:/tasks/c.md); needs
+                      --reason and --by; shows the change, --write applies it (ADR-106)
+  --unkeep <spec>     health: remove such a record; --by, --write as for --keep
+  --reason <text>     health --keep: why the suggestion is kept
   --body-file <file>  new: the body ('-' reads stdin; default a heading with the title)
   --milestone <doc>   coverage: only the requirements and work in the scope of this Milestone
   --done <states>     estimate, stale, board, coverage: comma-separated state values that
@@ -194,10 +202,12 @@ Options:
                       (needed)
                       migrate: by of modified (default adaptrace/<version>); with documents,
                       who checked or reviewed them (needed)
+                      health --keep, --unkeep: who decided, by of the record and of
+                      modified (needed)
   --at <datetime>     supersede: generated.at of the new document and modified.at of each one
                       written, with a UTC offset (default now, in UTC)
-                      stamp, set, link, review, migrate: at of the record and of
-                      modified (default now, in UTC)
+                      stamp, set, link, review, migrate, health --keep: at of the record
+                      and of modified (default now, in UTC)
   --jobs <n>          assess, estimate, conflicts, meeting: LLM calls at a time (default 4; 1 runs
                       them one by one)
   --timeout <sec>     assess, extract, estimate, conflicts, meeting: time limit for each --llm call

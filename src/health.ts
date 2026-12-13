@@ -3,13 +3,16 @@
 // each finding is a suggestion for a person to decide on.
 import type { Bundle } from "./bundle";
 import type { Edge, Graph } from "./graph";
+import { type Kept, keptMatches, keptOf, keptSpec } from "./health-kept";
 import { findConcept, propagates } from "./impact";
 import { writtenNullKeys } from "./schema";
 
 export type HealthCode =
   | "deprecated-target"
   | "redundant-dependency"
-  | "orphan";
+  | "orphan"
+  // A record in health_kept that matches no suggestion now (ADR-106).
+  | "unmatched-kept";
 
 export interface HealthFinding {
   code: HealthCode;
@@ -23,6 +26,9 @@ export interface HealthFinding {
   replacedBy?: string[];
   // redundant-dependency: the longer path that reaches the same document.
   via?: Edge[];
+  // The record of keeping this suggestion (ADR-106); for unmatched-kept,
+  // the record that matches none.
+  kept?: Kept;
 }
 
 function isDeprecated(bundle: Bundle, path: string): boolean {
@@ -271,12 +277,37 @@ function orphans(bundle: Bundle, graph: Graph): HealthFinding[] {
     }));
 }
 
+// Each suggestion a person kept carries its record (ADR-106), and each
+// record that matches no suggestion now is one more finding, to remove.
+function withKept(bundle: Bundle, found: HealthFinding[]): HealthFinding[] {
+  const unmatched: HealthFinding[] = [];
+  for (const [file, concept] of bundle.concepts) {
+    for (const kept of keptOf(concept.frontmatter)) {
+      const matching = found.filter(
+        (f) => f.file === file && keptMatches(kept, f),
+      );
+      for (const f of matching) f.kept ??= kept;
+      if (matching.length === 0) {
+        const named = kept.kind === undefined ? "" : ` ${kept.kind} ${kept.to}`;
+        unmatched.push({
+          code: "unmatched-kept",
+          file,
+          message: `kept ${kept.code}${named} matches no suggestion now. Remove the record with adaptrace health --unkeep '${keptSpec(file, kept)}' --by <you>`,
+          kept,
+        });
+      }
+    }
+  }
+  return [...found, ...unmatched];
+}
+
 export function health(bundle: Bundle, graph: Graph): HealthFinding[] {
-  return [
+  const found = [
     ...dependsOnDeprecated(bundle, graph),
     ...redundant(bundle, graph),
     ...orphans(bundle, graph),
-  ].sort(
+  ];
+  return withKept(bundle, found).sort(
     (a, b) =>
       a.file.localeCompare(b.file) ||
       (a.line ?? 0) - (b.line ?? 0) ||

@@ -108,6 +108,7 @@ export function healthToJson(findings: HealthFinding[]) {
     ...(f.via === undefined
       ? {}
       : { via: f.via.map(({ from, to, kind }) => ({ from, to, kind })) }),
+    ...(f.kept === undefined ? {} : { kept: f.kept }),
   }));
 }
 

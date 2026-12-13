@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- `health --keep` と `--unkeep` で、提案を残すと決めたことを、その文書のフロントマターの `health_kept` に記録できるようにした（ADR-106）。`health` は、記録した提案を消さずに「Kept:」の下に理由と一緒に示す。JSONでは、その提案に `kept` が付く。一致する提案がなくなった記録は `unmatched-kept` として示す。`health_kept` は内容のハッシュに入らず、書くと `modified` だけが変わる。`set` は `health_kept` を断り、`validate` は形の違う値を `invalid-health-kept` で警告する
+
 ### Fixed
 
 - 既存のファイルを書き換えるコマンド（`stamp`、`set`、`link`、`review`、`supersede`、`migrate`、`sync --write`）は、書き込む直前に、計画したファイルが読んだときから変わっていないかを確認し、変わっていれば何も書かずに断るようにした（ADR-105）。これまでは確認せずに上書きしたので、2つのコマンドを同時に実行したときや、読んでから書くまでの間に人が保存したときに、その変更が消えた。終了コードは1である

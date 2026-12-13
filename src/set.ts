@@ -49,6 +49,8 @@ const RECORD_KEYS: Record<string, string> = {
     "the hash of the file at its last review; use adaptrace review --files",
   dependency_versions:
     "the versions of the dependencies at the last review (ADR-088); use adaptrace review",
+  health_kept:
+    "the suggestions of health a person decided to keep (ADR-106); use adaptrace health --keep or --unkeep",
 };
 
 // Why `key` cannot be given to set, or null.

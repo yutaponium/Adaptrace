@@ -32,6 +32,7 @@ This document defines the rules that Adaptrace adds on top of OKF. The reasons f
 | `verified` | | `{ by, at }` or a list of them. A record of a review that needed no change | OKF |
 | `content_sha256` | | `{ frontmatter, body }`. The hash of the content when Adaptrace last wrote or recorded it ("Content hash" below). Not written by hand | Adaptrace |
 | `dependency_versions` | | The version of each dependency when the document was last reviewed ("Dependency review record" below). Not written by hand | Adaptrace |
+| `health_kept` | | The suggestions of `health` that a person decided to keep ("Health check" below). Not written by hand | Adaptrace |
 | `stale_after` | | The document is treated as old after this datetime | OKF |
 | `review_requested` | | A list of `{ by, at, because }`: the review requests, not settled yet, for a document Adaptrace rewrote on its own ("Review requests" below) | Adaptrace |
 | `resource` | | What the document represents (a URI or a path). If it is a local file, `stale` reports changes to it | OKF |
@@ -124,6 +125,7 @@ It reads links of the form `[text](target)` and reference-style links (`[text][1
 | warning | `stale-generated` | The content (the body, `title`, a dependency key, `sources`) changed, but neither `generated` nor `verified` changed ("Detecting missed updates" below). Only `validate` in the CLI and MCP checks this, by `content_sha256`. A document without `content_sha256` is not checked (`missing-content-hash`) |
 | warning | `missing-recommended` | A recommended key of the type is missing (see "Recommended keys" below). Checked only with `--strict` |
 | warning | `invalid-dependency-versions` | `dependency_versions` is not a mapping from paths starting with `/` to `{ by, at, verified, of }` ("Dependency review record" below) |
+| warning | `invalid-health-kept` | `health_kept` is not a list of `{ code, kind, to, reason, by, at }` ("Recording the suggestions kept" below). `health` does not read it |
 | warning | `invalid-content-hash` | `content_sha256` is not a mapping with the two keys `frontmatter` and `body`, or a `v1:` value is not followed by 64 lowercase hexadecimal digits, or a value does not start with a method name (`v2:` and so on) ("Content hash" below) |
 | warning | `unknown-hash-method` | `content_sha256` uses a method this version does not know (`v2:` and so on). That document is not checked. It does not change the exit code, even with `--strict`. That document is shown as `missing-content-hash` too |
 | warning | `missing-content-hash` | A document with a record (`generated`, `verified`) or a review request has no `content_sha256`. Also shown when `content_sha256` uses an unknown method (with `unknown-hash-method`). A change without a record is not checked in this document (no `stale-generated`). `adaptrace migrate` adds it ("Migrating a bundle" below). The commands that write refuse this document ("The entry check" below). Up to v2.x, it was shown only with `--strict`, and the document was checked with git |
@@ -728,7 +730,7 @@ sources:
 
 ## Health check (`adaptrace health [bundle]`)
 
-Shows suggestions for tidying the dependencies ([ADR-033](../../.adaptrace/decisions/adr-033-health.md)). None of them is an error. People decide whether to tidy. Nothing is written. The exit code is 0.
+Shows suggestions for tidying the dependencies ([ADR-033](../../.adaptrace/decisions/adr-033-health.md)). None of them is an error. People decide whether to tidy. Nothing is written. The exit code is 0. A suggestion decided to be kept can be recorded with `--keep` ("Recording the suggestions kept" below).
 
 | Code | Content |
 | --- | --- |
@@ -749,7 +751,31 @@ Shows suggestions for tidying the dependencies ([ADR-033](../../.adaptrace/decis
   - A stakeholder document pointed to by `owner`, `requested_by` or `participants` of a non-`deprecated` document. As in `meeting`, it is pointed to by a path starting with `/`, or by a name that matches the display name of exactly one document
   - A document with `derived_from`, `depends_on` or `changes` written as `null`, since it records that it has no basis or no target. A `null` for `blocks`, `satisfies` or `supersedes` only says that relation is absent, so it does not count ([ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)). A key with no value (`derived_from:`) does not count
 - Deadlocks and cycles are reported by `validate`. `health` does not report them
-- `--format` is `text` (default) or `json`. `json` is an array of `code`, `file`, `line` (the line of the key; absent for `orphan`) and `message`. `deprecated-target` and `redundant-dependency` add `kind` and `to`. `deprecated-target` adds `replacedBy`. `redundant-dependency` adds `via` (an array of `from`, `to`, `kind`)
+- `--format` is `text` (default) or `json`. `json` is an array of `code`, `file`, `line` (the line of the key; absent for `orphan`) and `message`. `deprecated-target` and `redundant-dependency` add `kind` and `to`. `deprecated-target` adds `replacedBy`. `redundant-dependency` adds `via` (an array of `from`, `to`, `kind`). A suggestion decided to be kept adds `kept`
+
+### Recording the suggestions kept
+
+Records, with `health_kept` in the frontmatter of the document a suggestion is about, that a person decided to keep it ([ADR-106](../../.adaptrace/decisions/adr-106-health-kept.md)). The next run of `health` does not ask for the same decision again.
+
+```bash
+adaptrace health --keep tasks/a.md:redundant-dependency=depends_on:/tasks/c.md \
+  --reason "state the dependency on C directly" --by human:sato --write
+adaptrace health --keep risks/lonely.md:orphan --reason "a risk managed on its own" --by human:sato --write
+adaptrace health --unkeep tasks/a.md:redundant-dependency=depends_on:/tasks/c.md --by human:sato --write
+```
+
+- A suggestion is named as `<document>:<code>`. `deprecated-target` and `redundant-dependency` add `=<key>:<target>`. The target is a bundle absolute path starting with `/`, or a document's ID. The document is the one with the dependency key for `deprecated-target` and `redundant-dependency`, and the isolated document for `orphan`
+- A `redundant-dependency` for a dependency listed more than once cannot be recorded: it suggests removing the repeated entry. The suggestion that the same dependency is also reached through another path can be, and its record does not hide the repeated one
+- One `--keep` or one `--unkeep` is given at a time, so that the reason goes with its suggestion
+- `--keep` needs `--reason` and `--by`. Only a suggestion `health` makes now can be recorded. It refuses one recorded already
+- `--unkeep` removes a record. It needs `--by` and takes no `--reason`
+- By default it only shows the diff. `--write` writes it. `--at` gives the date and time
+- When writing, it runs the entry check and the check just before writing, as the other commands that write do ("The entry check" and "The check just before writing" above)
+- The record is a list of `{ code, kind, to, reason, by, at }`. `kind` and `to` are left out for `orphan`. `at` is `--at` or now
+- `health_kept` is no part of the content hash. Writing it moves only `modified`, and no dependent is to be reviewed
+- `set` refuses `health_kept`. Do not write it by hand. `validate` warns about a value of another shape with `invalid-health-kept`, and does not read it
+- `health` does not drop a suggestion that matches a record by `code`, `kind` and `to`. The text lists it under "Kept:" with who decided, when, and the reason. In JSON, the suggestion adds `kept`
+- A record that matches no suggestion is shown as `unmatched-kept`, with the advice to remove it with `--unkeep`. It happens when the dependency was removed, or the document was made `deprecated`. In JSON, `kept` holds the record
 
 ## Conversion with Backlog.md (`adaptrace sync [bundle]`)
 
