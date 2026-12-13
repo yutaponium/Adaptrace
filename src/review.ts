@@ -27,7 +27,6 @@ import {
   namedDocument,
   writtenAs,
 } from "./link";
-import { stampCommand } from "./next-command";
 import type { RecordKind } from "./record-kind";
 import { type Failure, usageError, why } from "./refusal";
 import { fileSha256, localResources, recordResources } from "./resource";
@@ -227,7 +226,9 @@ function planReviewed(
   // Never recorded: a review of no recorded content would date it.
   if (!options.changed && !recorded) {
     return {
-      ...why("no-content-record", path, stampCommand(bundle.root, path)),
+      // Two ways, by what the person finds: stamp the content as it is,
+      // or --meaning-changed; neither is the one next command.
+      ...why("review-without-record", path, null),
       error: `${path} has no record of its content (generated); record its content as it is with adaptrace stamp first, or give --meaning-changed when its meaning changed, so its dependents are to be reviewed (ADR-103)`,
     };
   }

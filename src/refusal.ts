@@ -77,6 +77,7 @@ export const REFUSAL_CODES = {
   "older-than-dependency": "ack-dependency",
   "unrecorded-change": "record-change-first",
   "no-content-record": "stamp-first",
+  "review-without-record": "stamp-first",
   "record-to-review": "migrate-document",
   "record-without-hash": "migrate-document",
   "bundle-not-migrated": "migrate-bundle",

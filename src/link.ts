@@ -394,7 +394,9 @@ export function planLink(
   // alone, which validate warns about; as review refuses it (ADR-097).
   if (record === "verified" && latestRecords(fm).length === 0) {
     return {
-      ...why("no-content-record", path, stampCommand(bundle.root, path)),
+      // Two ways, by what the person finds: stamp the content as it is,
+      // or --meaning-changed; neither is the one next command.
+      ...why("review-without-record", path, null),
       error: `${path} has no record of its content (generated); record its content as it is with adaptrace stamp first, or give --meaning-changed when its meaning changed, so its dependents are to be reviewed (ADR-103)`,
     };
   }

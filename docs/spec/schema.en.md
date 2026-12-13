@@ -535,7 +535,7 @@ When a command refuses, it shows `adaptrace: <reason>` on stderr and exits with 
 | `retry` | Run it again | `changed-after-read` ("The check just before writing" above) |
 | `ack-dependency` | Review the change of the dependency, then name it in `--ack` | `older-than-dependency` |
 | `record-change-first` | Record the change made without a record with `review` or `stamp`, or undo it | `unrecorded-change` |
-| `stamp-first` | Record the content with `stamp`, then run it again | `no-content-record` |
+| `stamp-first` | Record the content with `stamp`, then run it again | `no-content-record`, `review-without-record` (when the meaning changed, give `--meaning-changed` instead, so `command` is `null`) |
 | `migrate-document` | Record it with `migrate <document>` ("The entry check" above) | `record-without-hash`, `record-to-review` |
 | `migrate-bundle` | Migrate the whole bundle with `migrate` | `no-config`, `older-format`, `bundle-not-migrated` |
 | `update-adaptrace` | Update Adaptrace | `newer-format`, `record-from-later-version` |

@@ -233,6 +233,21 @@ test("the next command runs as given: with the bundle, and --no-git outside git"
       command: `adaptrace stamp tasks/new.md --by <you> --bundle ${dir}`,
     },
   ]);
+  // A review of it has two ways (stamp, or --meaning-changed): no one
+  // command.
+  const review = await cli([
+    "review",
+    "tasks/new.md",
+    "--by",
+    "human:a",
+    "--bundle",
+    dir,
+    "--format",
+    "json",
+  ]);
+  expect(refusedOf(review.out)).toMatchObject([
+    { code: "review-without-record", action: "stamp-first", command: null },
+  ]);
   // The MCP tools name the tool, in the server's bundle.
   const server = createServer({ bundle: dir, backlog: join(dir, "backlog") });
   const client = new Client({ name: "test", version: "0" });
@@ -243,7 +258,6 @@ test("the next command runs as given: with the bundle, and --no-git outside git"
     arguments: {
       path: "tasks/new.md",
       add: [{ key: "depends_on", to: "/requirements/notify.md" }],
-      reviewed: true,
       by: "human:a",
     },
   })) as { content: { text: string }[] };
