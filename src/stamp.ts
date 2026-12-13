@@ -46,6 +46,9 @@ export interface StampChange {
   // document that depends on one getting its first version, the entry
   // taken for it (ADR-102).
   record: "generated" | "verified" | "dependency_versions";
+  // For a dependency_versions write: the documents whose first version it
+  // takes.
+  of?: string;
 }
 
 export interface StampPlan {
@@ -409,6 +412,7 @@ export function planStamp(
       before: d.before,
       text: d.text,
       record: "dependency_versions",
+      of: d.dependency,
     });
   }
   return { changes, skipped: [] };

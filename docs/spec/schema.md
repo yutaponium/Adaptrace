@@ -195,11 +195,11 @@ gitのコミットの日時は使いません。コミットするまで決ま�
 見直して変更が要らなかった場合は、`generated` を変えずに、`verified: { by, at }` を今の日時にします（[ADR-020](../../.adaptrace/decisions/adr-020-verified-review.md)、[ADR-021](../../.adaptrace/decisions/adr-021-verified-review-followup.md)）。見直しの記録には、`adaptrace review` を使います（下の「見直しの記録」、[ADR-077](../../.adaptrace/decisions/adr-077-review-command.md)）。
 
 - 文書の「見直した日時」は、内容の最終更新と `verified.at` のうち、新しい方です。`verified` がリストのときは、最も新しい `at` を使います
-- 文書が古いかどうかは、自分の見直した日時と、依存先の内容の最終更新を比べて判定します。`impact`、`stale`、`progress` で同じです
+- 文書が古いかどうかは、依存先の今の版と、`dependency_versions` に記録した版を比べて判定します（下の「依存先の見直しの記録」、[ADR-088](../../.adaptrace/decisions/adr-088-dependency-hash.md)）。`impact`、`stale`、`progress` で同じです。見直した日時は、表示に使います
 - そのため、見直しだけなら、その文書に依存する文書は古くなりません。内容を変えたときは `generated` を更新するので、依存する文書が見直しの対象になります
 - 内容の日時がなく `verified` だけがある文書は、最も古い `verified.at` を内容の最終更新として使います。見直すたびに内容の日時が進まないようにするためです
 - `verified` を追加するときは、それまでの記録を残し、リストの末尾に追加します
-- `assess` とMCPの更新案は、`verified` と `modified` の行だけを変えます。1行の `verified: { ... }` と、ブロック形式のリストでは、ほかの行とコメントを残します。それ以外の書き方では、`verified` の部分を書き直します。それまでの記録を失わずに追加できないとき（引用符で囲んだキーなど）は、案を作らずにエラーにします
+- `assess` の `verified` の更新案は、`verified`、`modified`、`content_sha256`、`dependency_versions` の行だけを変えます。1行の `verified: { ... }` と、ブロック形式のリストでは、ほかの行とコメントを残します。それ以外の書き方では、`verified` の部分を書き直します。それまでの記録を失わずに追加できないとき（引用符で囲んだキーなど）は、案を作らずにエラーにします
 - 出力では、見直した日時を「reviewed」（JSONでは `reviewed`）として示します
 
 ### 内容の変更
@@ -221,7 +221,7 @@ gitのコミットの日時は使いません。コミットするまで決ま�
 
 ### 作成と変更の日時
 
-`created` と `modified` は、Adaptraceが追加したキーです（[ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)）。記録と表示だけに使い、`impact`、`stale`、`progress` の計算には使いません。比べるのは、これまでどおり `generated.at` と `verified.at` です。
+`created` と `modified` は、Adaptraceが追加したキーです（[ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)）。記録と表示だけに使い、`impact`、`stale`、`progress` の計算には使いません。比べるのは、`dependency_versions` の版です（ADR-088）。
 
 - `created: { by, at }`：文書を作成した人と日時
 - `modified: { by, at }`：最後に何かを変えた人と日時。内容の変更でも、それ以外の変更でも進めます。`verified` の追加と、見直しの依頼の削除も含みます
@@ -405,7 +405,7 @@ dependency_versions:
 - 初回の移行で `adaptrace.yml` を書かなかったとき（`--write` がないか、書き込みに失敗したとき）は、示す案内が移行の後に使うものであることを、見出しに示します
 - 移行前のバンドルでは、文書を指定した `migrate` は断ります。先にバンドル全体の `migrate` を実行します。gitの日時とハッシュを、人の記録より先に取るためです
 - 移行が済んだバンドル（`adaptrace.yml` がこのバージョンの版）では、バンドル全体の `migrate` は、項目の `sha256` から `content_sha256` を追加するだけです（ADR-086）。ほかは書かず、規則に合わない文書を、理由ごとの対処の案内とともに示します（ADR-084）。新しい文書は、`stamp` で記録します
-- `adaptrace migrate <文書>... --by <actor>` は、移行が済んだバンドルで、人の確認を根拠に `content_sha256` を追加します（下の「ハッシュの追加」）。gitでは確認しません。日時は書きません
+- `adaptrace migrate <文書>... --by <actor>` は、移行が済んだバンドルで、人の確認を根拠に `content_sha256` を追加します（下の「ハッシュの追加」）。gitでは確認しません。日時は書きません。ハッシュを追加した文書は、そのときから版を持つので、比べられるようになります。その文書の項目と、その文書の依存元が持つ項目のうち、まだないものを、移行のときと同じく日時から書きます
 - `adaptrace migrate <文書> --reviewed --by <actor>` は、人が文書の全体を見直したことを根拠に、記録を作り直します（ADR-084）。`review` と同じく、文書は1つだけ指定します
   - 見直しの依頼（`review_requested`）をすべて削除します。リストでない `review_requested` と、読めない依頼も削除します
   - 旧形式の `timestamp` を削除します

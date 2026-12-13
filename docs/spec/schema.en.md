@@ -190,11 +190,11 @@ Values such as `2026-10-29` or `2026-10-29 10:00` would give different results d
 If a review finds that no change is needed, leave `generated` as it is and set `verified: { by, at }` to the current datetime ([ADR-020](../../.adaptrace/decisions/adr-020-verified-review.md), [ADR-021](../../.adaptrace/decisions/adr-021-verified-review-followup.md)). A review is recorded with `adaptrace review` ("Recording a review" below, [ADR-077](../../.adaptrace/decisions/adr-077-review-command.md)).
 
 - A document's "reviewed datetime" is the newer of the content's last update and `verified.at`. When `verified` is a list, the newest `at` is used
-- Whether a document is old is decided by comparing its own reviewed datetime with the content's last update of its targets. This is the same in `impact`, `stale` and `progress`
+- Whether a document is old is decided by comparing each target's version now with the version recorded in `dependency_versions` (see "Dependency review record" below, [ADR-088](../../.adaptrace/decisions/adr-088-dependency-hash.md)). This is the same in `impact`, `stale` and `progress`. The reviewed datetime is for display
 - So a review alone does not make the documents that depend on it old. When the content changes, `generated` is updated, so the documents that depend on it become review candidates
 - For a document with no content datetime and only `verified`, the oldest `verified.at` is used as the content's last update. This keeps the content datetime from moving forward with each review
 - When adding `verified`, keep the earlier records and append to the end of the list
-- `assess` and the MCP draft updates change only the `verified` and `modified` lines. For a one-line `verified: { ... }` and a block-style list, other lines and comments are kept. For any other form, the `verified` part is rewritten. If a record cannot be added without losing earlier records (a quoted key, for example), no draft is made and an error is returned
+- The `verified` proposal of `assess` changes only the `verified`, `modified`, `content_sha256` and `dependency_versions` lines. For a one-line `verified: { ... }` and a block-style list, other lines and comments are kept. For any other form, the `verified` part is rewritten. If a record cannot be added without losing earlier records (a quoted key, for example), no draft is made and an error is returned
 - The output shows the reviewed datetime as "reviewed" (`reviewed` in JSON)
 
 ### Content changes
@@ -216,7 +216,7 @@ A change to other keys only (`state`, `owner`, `due`, `status`, `tags`, `stale_a
 
 ### Creation and modification dates
 
-`created` and `modified` are keys added by Adaptrace ([ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)). They are used only for records and display, not in the calculations of `impact`, `stale` and `progress`. Those still compare `generated.at` and `verified.at`.
+`created` and `modified` are keys added by Adaptrace ([ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)). They are used only for records and display, not in the calculations of `impact`, `stale` and `progress`. Those compare the versions in `dependency_versions` (ADR-088).
 
 - `created: { by, at }`: who created the document, and when
 - `modified: { by, at }`: who last changed anything, and when. It moves forward on a content change and on any other change, including adding `verified` and removing a review request
@@ -400,7 +400,7 @@ Brings a bundle to the data format of this version ([ADR-082](../../.adaptrace/d
 - When a first migration does not write `adaptrace.yml` (without `--write`, or when writing fails), its headings say that the advice listed is for after the migration
 - In a bundle not migrated yet, naming documents is refused: run `migrate` on the whole bundle first, so the dates and hashes from git come before a person's records
 - In a migrated bundle (its `adaptrace.yml` has this version's format), `migrate` on the whole bundle only adds `content_sha256` from the `sha256` of the entries (ADR-086). It writes nothing else, and lists the documents that do not follow the rules, each with the advice of its remedy (ADR-084). A new document is recorded with `stamp`
-- `adaptrace migrate <document>... --by <actor>` adds `content_sha256` on the person's word, in a migrated bundle ("Adding hashes" below). Git is not asked. It writes no dates
+- `adaptrace migrate <document>... --by <actor>` adds `content_sha256` on the person's word, in a migrated bundle ("Adding hashes" below). Git is not asked. It writes no dates. A document it hashes has a version from then on, so it is compared: the entries missing in it, and its dependents' entries for it, are written from the dates, as in the migration
 - `adaptrace migrate <document> --reviewed --by <actor>` makes the records anew, on the ground that the person reviewed the whole document (ADR-084). It takes one document, as `review` does
   - It removes every review request (`review_requested`), including a `review_requested` that is not a list and a request that cannot be read
   - It removes the legacy `timestamp`

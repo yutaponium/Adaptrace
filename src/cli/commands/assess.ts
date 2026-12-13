@@ -144,7 +144,7 @@ export function formatAssess(
   lines.push("");
   if (assessments === null) {
     lines.push(
-      `${plural(ctx.items.length, "document")} to assess. Give --llm <command> (or set ADAPTRACE_LLM) to judge them.`,
+      `${plural(ctx.items.length, "document")} to assess. Give --llm <command> (or set ADAPTRACE_LLM) and --by <you> to judge them.`,
     );
   } else {
     // A judged document whose proposal could not be made counts as an

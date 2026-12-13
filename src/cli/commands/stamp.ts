@@ -98,14 +98,14 @@ export function formatStamp(
     all === 0
       ? ["Nothing to record.", ""]
       : [
-          `${recorded === 1 ? "1 document" : `${recorded} documents`} recorded with the hash of the content  (${state})`,
+          `${recorded === 1 ? "1 document" : `${recorded} documents`} recorded with the hash of the content${all > recorded ? `; ${all - recorded === 1 ? "1 dependent takes" : `${all - recorded} dependents take`} its first version` : ""}  (${state})`,
           "",
         ];
   plan.changes.forEach((c, n) => {
     const done = result.written.includes(c.path) ? "  (written)" : "";
     lines.push(
       c.record === "dependency_versions"
-        ? `${c.path}  dependency_versions: takes the first version of a document it depends on${done}`
+        ? `${c.path}  dependency_versions: takes the first version of ${c.of ?? "a document it depends on"}${done}`
         : `${c.path}  ${c.record}${done}`,
     );
     if (!result.written.includes(c.path)) {
