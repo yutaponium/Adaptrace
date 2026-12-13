@@ -28,11 +28,12 @@ import {
   syncToJson,
 } from "../../output";
 import { progress } from "../../progress";
+import { refusalsOf, why } from "../../refusal";
 import { resourceStates } from "../../resource";
-
 import {
   DONE_DESCRIPTION,
   fail,
+  failUsage,
   json,
   READ_ONLY,
   type ToolContext,
@@ -51,7 +52,7 @@ export function registerImpact(server: McpServer, { open }: ToolContext): void {
     async ({ document }) => {
       const bundle = await open();
       const target = findConcept(bundle, document);
-      if (target === null) return fail(`'${document}' is not a document`);
+      if (target === null) return failUsage(`'${document}' is not a document`);
       return json(
         withWarning(
           bundle,
@@ -81,7 +82,7 @@ export function registerProgress(
     async ({ request }) => {
       const bundle = await open();
       const found = findConcept(bundle, request);
-      if (found === null) return fail(`'${request}' is not a document`);
+      if (found === null) return failUsage(`'${request}' is not a document`);
       return json(
         withWarning(
           bundle,
@@ -217,10 +218,10 @@ export function registerCoverage(
       let found: string | undefined;
       if (milestone !== undefined) {
         const path = findConcept(bundle, milestone);
-        if (path === null) return fail(`'${milestone}' is not a document`);
+        if (path === null) return failUsage(`'${milestone}' is not a document`);
         const fm = bundle.concepts.get(path)?.frontmatter;
         if (fm?.type !== "Milestone" || fm.status === "deprecated") {
-          return fail(`'${milestone}' is not a live Milestone`);
+          return failUsage(`'${milestone}' is not a live Milestone`);
         }
         found = path;
       }
@@ -290,8 +291,11 @@ export function registerSyncPlan(
       // a plan to export every Task.
       const found = await stat(options.backlog).catch(() => null);
       if (!found?.isDirectory()) {
+        const message = `Backlog.md directory '${resolve(options.backlog)}' not found; this bundle is not synced with Backlog.md`;
+        // Not an input of the tool: the server's; nothing to sync.
         return fail(
-          `Backlog.md directory '${resolve(options.backlog)}' not found; this bundle is not synced with Backlog.md`,
+          message,
+          refusalsOf({ ...why("nothing-to-do", "no-backlog"), error: message }),
         );
       }
       const backlog = await loadBacklog(options.backlog);

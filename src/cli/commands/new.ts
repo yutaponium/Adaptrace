@@ -1,4 +1,4 @@
-import { mkdir, readFile, rmdir, writeFile } from "node:fs/promises";
+import { readFile, rmdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import pkg from "../../../package.json";
 import type { Proposal } from "../../propose";
@@ -6,6 +6,7 @@ import { newDocument } from "../../propose";
 import { type Refusal, withRefused } from "../../refusal";
 import { isoSeconds } from "../../stamps";
 import type { Issue } from "../../validate";
+import { createNew } from "../../write-check";
 import {
   type Command,
   type Context,
@@ -80,16 +81,18 @@ export async function runNew({
       missing.push(d);
     }
     try {
-      await mkdir(dirname(full), { recursive: true });
-      await writeFile(full, proposal.content, { flag: "wx" });
-      proposal.written = true;
-    } catch (e) {
-      writeError = (e as Error).message;
-      // Made after the bundle was read: refused as one there before.
-      if ((e as NodeJS.ErrnoException).code === "EEXIST") {
+      if ((await createNew(full, proposal.content)) === "created") {
+        proposal.written = true;
+      } else {
+        // Made after the bundle was read: refused as one there before.
+        writeError = `'${proposal.path}' already exists`;
         refuse("draft-exists", writeError);
       }
-      // Leave no empty directory behind; rmdir keeps one that is not.
+    } catch (e) {
+      writeError = (e as Error).message;
+    }
+    // Leave no empty directory behind; rmdir keeps one that is not.
+    if (!proposal.written) {
       for (const d of missing) await rmdir(d).catch(() => {});
     }
   }

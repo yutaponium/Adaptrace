@@ -9,7 +9,7 @@ import { lastUpdated } from "../../history";
 import { findConcept } from "../../impact";
 import { graphToJson } from "../../output";
 
-import { fail, json, READ_ONLY, type ToolContext } from "../shared";
+import { failUsage, json, READ_ONLY, type ToolContext } from "../shared";
 
 export function registerValidate(
   server: McpServer,
@@ -96,7 +96,7 @@ export function registerReadDocument(
     async ({ path }) => {
       const bundle = await open();
       const found = findConcept(bundle, path);
-      if (found === null) return fail(`'${path}' is not a document`);
+      if (found === null) return failUsage(`'${path}' is not a document`);
       const concept = bundle.concepts.get(found);
       const graph = buildGraph(bundle);
       const text = await readFile(posix.join(bundle.root, found), "utf8");

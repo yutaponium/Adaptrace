@@ -326,6 +326,46 @@ test("a meeting draft skips a numbered path taken by a link", async () => {
   ).not.toBe(path);
 });
 
+test("a directory that cannot be made is a failed write, not a refusal", async () => {
+  const dir = await bundle(true);
+  // A file where the meetings directory would be.
+  await rm(join(dir, "meetings"), { recursive: true, force: true });
+  await Bun.write(join(dir, "meetings"), "not a directory\n");
+  const r = await cli([
+    "meeting",
+    "change-requests/cr-1.md",
+    "--date",
+    "2026-12-01",
+    "--name",
+    "kickoff",
+    "--bundle",
+    dir,
+    "--write",
+    "--format",
+    "json",
+  ]);
+  expect(r.code).toBe(1);
+  const out = JSON.parse(r.out) as { writeError: string | null };
+  expect(out.writeError).not.toBeNull();
+  expect(out).not.toHaveProperty("refused");
+});
+
+test("an MCP tool classifies a failure that is not of its input", async () => {
+  const dir = await bundle(true);
+  const server = createServer({ bundle: dir, backlog: join(dir, "nowhere") });
+  const client = new Client({ name: "test", version: "0" });
+  const [x, y] = InMemoryTransport.createLinkedPair();
+  await Promise.all([server.connect(x), client.connect(y)]);
+  const r = (await client.callTool({
+    name: "sync_plan",
+    arguments: {},
+  })) as { content: { text: string }[] };
+  await client.close();
+  expect(refusedOf(r.content[1]?.text ?? "")).toMatchObject([
+    { code: "no-backlog", action: "nothing-to-do" },
+  ]);
+});
+
 test("the actions are the ones the skills know", () => {
   expect(REFUSAL_ACTIONS).toEqual([
     "fix-command",

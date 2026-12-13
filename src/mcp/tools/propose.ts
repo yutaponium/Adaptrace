@@ -8,11 +8,13 @@ import pkg from "../../../package.json";
 import { findConcept } from "../../impact";
 import { withoutFrontmatter } from "../../llm";
 import { newDocument } from "../../propose";
+import { refusalsOf, why } from "../../refusal";
 import { isNullText } from "../../schema";
 import { planSet } from "../../set";
 import { isoSeconds } from "../../stamps";
 import {
   fail,
+  failUsage,
   json,
   proposeIfReadable,
   READ_ONLY,
@@ -145,29 +147,29 @@ export function registerProposeUpdate(
     async ({ path, set, unset, body, by, ack, review, resources }) => {
       // false, which never did anything, is let through.
       if (review !== undefined && review !== false) {
-        return fail(
+        return failUsage(
           "review was removed in v3.0.0 (ADR-076): record a review with propose_review",
         );
       }
       if (ack !== undefined && !(Array.isArray(ack) && ack.length === 0)) {
-        return fail(
+        return failUsage(
           "ack was removed in v3.0.0 (ADR-088): a change is no review, and leaves the dependencies as last reviewed; record a review with propose_review",
         );
       }
       if (resources !== undefined && resources !== false) {
-        return fail(
+        return failUsage(
           "resources was removed in v3.0.0 (ADR-076): record the files' sha256 with propose_review and files: true",
         );
       }
       const bundle = await open();
       const found = findConcept(bundle, path);
-      if (found === null) return fail(`'${path}' is not a document`);
+      if (found === null) return failUsage(`'${path}' is not a document`);
       if (
         Object.keys(set ?? {}).length === 0 &&
         (unset ?? []).length === 0 &&
         body === undefined
       ) {
-        return fail("give set, unset or body");
+        return failUsage("give set, unset or body");
       }
       // sources takes titles, as set's --set sources=<title>: a source
       // with a file or a URL is added by hand and recorded with stamp
@@ -176,7 +178,7 @@ export function registerProposeUpdate(
       if (Object.hasOwn(given, "sources")) {
         const titles = sourceTitles(given.sources);
         if (titles === null) {
-          return fail(
+          return failUsage(
             "sources takes titles: a list of strings, or of mappings with a title only; a source with a resource or url is added by hand and recorded with propose_stamp (to remove sources, unset them)",
           );
         }
@@ -186,7 +188,14 @@ export function registerProposeUpdate(
       try {
         text = readFileSync(posix.join(bundle.root, found), "utf8");
       } catch (e) {
-        return fail(`cannot read ${found}: ${(e as Error).message}`);
+        const message = `cannot read ${found}: ${(e as Error).message}`;
+        return fail(
+          message,
+          refusalsOf({
+            ...why("fix-by-hand", "unreadable-file", found),
+            error: message,
+          }),
+        );
       }
       const change = planSet(
         bundle,

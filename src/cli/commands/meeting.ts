@@ -1,6 +1,6 @@
 import { lstatSync } from "node:fs";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import pkg from "../../../package.json";
 import type { Bundle } from "../../bundle";
 import { conflictsContext, type JudgedPair, judgePairs } from "../../conflicts";
@@ -31,6 +31,7 @@ import { proposeFiles } from "../../propose";
 import { withRecordedDependencies } from "../../record-kind";
 import { type Refusal, refusalsOf, withRefused } from "../../refusal";
 import { isoSeconds } from "../../stamps";
+import { createNew } from "../../write-check";
 import {
   type Command,
   type Context,
@@ -314,23 +315,22 @@ export async function runMeeting({
   if (writeError === null && values.write && proposal) {
     const full = join(bundle.root, draft.path);
     try {
-      await mkdir(dirname(full), { recursive: true });
-      await writeFile(full, draft.text, { flag: "wx" });
-      proposal.written = true;
-    } catch (e) {
-      writeError = (e as Error).message;
-      // Made in between. A path the person named is refused as a taken
-      // one; a numbered one is chosen again by running it again.
-      if ((e as NodeJS.ErrnoException).code === "EEXIST") {
-        const named = meetingDate !== undefined && meetingName !== undefined;
+      if ((await createNew(full, draft.text)) === "created") {
+        proposal.written = true;
+      } else {
+        writeError = `${draft.path} already exists`;
+        // Made in between: refused as a taken path is (--write needs
+        // --date and --name, so the person named it).
         refusedList.push({
           path: draft.path,
           code: "draft-exists",
-          action: named ? "fix-command" : "retry",
+          action: "fix-command",
           message: writeError,
           command: null,
         });
       }
+    } catch (e) {
+      writeError = (e as Error).message;
     }
   }
   const result = {

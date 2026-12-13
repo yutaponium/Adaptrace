@@ -21,7 +21,7 @@ import { planReview } from "../../review";
 import { planStamp } from "../../stamp";
 import { isoSeconds } from "../../stamps";
 import { planSupersede } from "../../supersede";
-import { fail, json, READ_ONLY, type ToolContext } from "../shared";
+import { fail, failUsage, json, READ_ONLY, type ToolContext } from "../shared";
 
 // A file of the bundle that cannot be read stops the plan.
 class Unreadable extends Error {}
@@ -221,7 +221,7 @@ export function registerProposeLink(
     async ({ path, add, remove, reviewed, meaningChanged, by, ack }) => {
       const bundle = await open();
       const found = findConcept(bundle, path);
-      if (found === null) return fail(`'${path}' is not a document`);
+      if (found === null) return failUsage(`'${path}' is not a document`);
       const options = (list: { key: string; to: string }[] = []) =>
         list.map(
           (d): LinkOption => ({ key: d.key.trim(), value: d.to.trim() }),
@@ -291,12 +291,12 @@ export function registerProposeStamp(
     async ({ paths, by, verified, ack }) => {
       // false and an empty list, which never did anything, are let through.
       if (verified !== undefined && verified !== false) {
-        return fail(
+        return failUsage(
           "verified was removed in v3.0.0 (ADR-089): record a review, a wording fix included, with propose_review",
         );
       }
       if (ack !== undefined && !(Array.isArray(ack) && ack.length === 0)) {
-        return fail(
+        return failUsage(
           "ack was removed in v3.0.0 (ADR-089): propose_stamp records no review; record a review with propose_review",
         );
       }
@@ -304,7 +304,7 @@ export function registerProposeStamp(
       const found: string[] = [];
       for (const p of paths) {
         const f = findConcept(bundle, p);
-        if (f === null) return fail(`'${p}' is not a document`);
+        if (f === null) return failUsage(`'${p}' is not a document`);
         found.push(f);
       }
       const plan = planned(() =>
@@ -358,9 +358,9 @@ export function registerProposeSupersede(
     async ({ old, new: newArg, by }) => {
       const bundle = await open();
       const oldPath = findConcept(bundle, old);
-      if (oldPath === null) return fail(`'${old}' is not a document`);
+      if (oldPath === null) return failUsage(`'${old}' is not a document`);
       const newPath = findConcept(bundle, newArg);
-      if (newPath === null) return fail(`'${newArg}' is not a document`);
+      if (newPath === null) return failUsage(`'${newArg}' is not a document`);
       const plan = planned(() =>
         planSupersede(bundle, oldPath, newPath, readerOf(bundle), {
           by,
@@ -444,7 +444,7 @@ export function registerProposeReview(
     }) => {
       const opened = await open();
       const found = findConcept(opened, path);
-      if (found === null) return fail(`'${path}' is not a document`);
+      if (found === null) return failUsage(`'${path}' is not a document`);
       const read = readerOf(opened);
       const original = planned(() => read(found));
       if (typeof original !== "string") return failed(original);
@@ -452,7 +452,7 @@ export function registerProposeReview(
       // As for propose_update: an empty body would erase the text, and a
       // frontmatter given with the body is not part of it.
       if (body !== undefined && withoutFrontmatter(body).trim() === "") {
-        return fail(
+        return failUsage(
           "an empty body is no fix; leave out body to record the review",
         );
       }
@@ -530,14 +530,14 @@ export function registerProposeMigrate(
     },
     async ({ path, reviewed, meaningChanged, by, ack }) => {
       if (meaningChanged && !reviewed) {
-        return fail("meaningChanged is for reviewed: true");
+        return failUsage("meaningChanged is for reviewed: true");
       }
       if (ack !== undefined && ack.length > 0 && !reviewed) {
-        return fail("ack is for reviewed: true");
+        return failUsage("ack is for reviewed: true");
       }
       const bundle = await open();
       const found = findConcept(bundle, path);
-      if (found === null) return fail(`'${path}' is not a document`);
+      if (found === null) return failUsage(`'${path}' is not a document`);
       const acked = ackedDocuments(bundle, ack ?? [], "ack");
       if ("error" in acked) return failed(acked);
       const plan = planned(() =>

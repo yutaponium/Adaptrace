@@ -11,7 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadBundle } from "../src/bundle";
-import { RefusedError, writeChanges } from "../src/cli/shared";
+import { writeChanges } from "../src/cli/shared";
 import { changedSince } from "../src/write-check";
 
 const dirs: string[] = [];
@@ -67,11 +67,11 @@ test("writes nothing when a planned file changed after it was read", async () =>
     ],
     true,
     false,
-  ).catch((e: unknown) => e);
-  expect(refused).toBeInstanceOf(RefusedError);
-  expect((refused as RefusedError).message).toContain(b);
-  expect((refused as RefusedError).message).toContain("ADR-105");
-  expect((refused as RefusedError).refusals).toMatchObject([
+  );
+  expect(refused.written).toEqual([]);
+  expect(refused.writeError).toContain(b);
+  expect(refused.writeError).toContain("ADR-105");
+  expect(refused.refused).toMatchObject([
     { path: b, code: "changed-after-read", action: "retry" },
   ]);
   // Neither file is written: a is as read, b keeps the edit.
@@ -100,9 +100,11 @@ test("a file to create must still be missing", async () => {
     [{ path, text: "planned\n" }],
     true,
     false,
-  ).catch((e: unknown) => e);
-  expect(refused).toBeInstanceOf(RefusedError);
-  expect((refused as RefusedError).message).toContain(path);
+  );
+  expect(refused.writeError).toContain(path);
+  expect(refused.refused).toMatchObject([
+    { path, code: "changed-after-read", action: "retry" },
+  ]);
   expect(await readFile(join(dir, path), "utf8")).toBe("made in between\n");
 });
 

@@ -5,8 +5,8 @@
 // hand. Content is compared, not dates. A change in the short time between
 // this check and the write is not caught: no lock is taken, as editors do
 // not honour one.
-import { readFile } from "node:fs/promises";
-import { posix } from "node:path";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { dirname, posix } from "node:path";
 
 // The paths, of those given, whose content is no longer what `baseline`
 // holds for them; a path missing from `baseline` is one to create, and is
@@ -29,4 +29,22 @@ export async function changedSince(
 
 export function changedMessage(paths: readonly string[]): string {
   return `${paths.join(", ")} changed after it was read, so nothing was written; run the command again (ADR-105)`;
+}
+
+// Creates a file that must not be there yet, and its directories.
+// "exists" when the file itself is there (made after the bundle was
+// read): a refusal, as one there before. Any other failure, a directory
+// on the way that cannot be made included, is thrown: a failed write.
+export async function createNew(
+  full: string,
+  text: string,
+): Promise<"created" | "exists"> {
+  await mkdir(dirname(full), { recursive: true });
+  try {
+    await writeFile(full, text, { flag: "wx" });
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "EEXIST") return "exists";
+    throw e;
+  }
+  return "created";
 }

@@ -21,7 +21,7 @@ import { assessToJson } from "../../output";
 
 import {
   DONE_DESCRIPTION,
-  fail,
+  failUsage,
   json,
   READ_ONLY,
   type ToolContext,
@@ -58,7 +58,7 @@ export function registerAssessContext(
     async ({ document, all }) => {
       const bundle = await open();
       const target = findConcept(bundle, document);
-      if (target === null) return fail(`'${document}' is not a document`);
+      if (target === null) return failUsage(`'${document}' is not a document`);
       const ctx = await assessContext(
         bundle,
         buildGraph(bundle),
@@ -98,7 +98,7 @@ export function registerExtractContext(
     async ({ meeting }) => {
       const bundle = await open();
       const found = findConcept(bundle, meeting);
-      if (found === null) return fail(`'${meeting}' is not a document`);
+      if (found === null) return failUsage(`'${meeting}' is not a document`);
       return json({
         ...(await extractContext(bundle, found)),
         instructions: EXTRACT_INSTRUCTIONS,
@@ -138,18 +138,18 @@ export function registerEstimateContext(
       const targets: string[] = [];
       for (const d of documents ?? []) {
         const found = findConcept(bundle, d);
-        if (found === null) return fail(`'${d}' is not a document`);
+        if (found === null) return failUsage(`'${d}' is not a document`);
         if (!targets.includes(found)) targets.push(found);
       }
       const req = request === undefined ? null : findConcept(bundle, request);
       if (request !== undefined && req === null) {
-        return fail(`'${request}' is not a document`);
+        return failUsage(`'${request}' is not a document`);
       }
       if (targets.length === 0 && req !== null) {
         targets.push(...changedBy(buildGraph(bundle), req));
       }
       if (targets.length === 0) {
-        return fail(
+        return failUsage(
           "give documents, or a request that names what it changes in changes",
         );
       }
@@ -240,7 +240,7 @@ export function registerMeetingContext(
       const found: string[] = [];
       for (const r of requests) {
         const path = findConcept(bundle, r);
-        if (path === null) return fail(`'${r}' is not a document`);
+        if (path === null) return failUsage(`'${r}' is not a document`);
         if (!found.includes(path)) found.push(path);
       }
       const plan = meetingPlan(

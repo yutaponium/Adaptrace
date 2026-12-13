@@ -20,12 +20,9 @@ export function json(value: unknown): ToolResult {
   return { content: [{ type: "text", text: JSON.stringify(value, null, 2) }] };
 }
 
-// A tool's refusal: the message, then the refusal as JSON (ADR-107). A
-// tool's own check of its input is a usage error, as the CLI's is.
-export function fail(
-  message: string,
-  refused: readonly Refusal[] = refusalsOf(usageError(message)),
-): ToolResult {
+// A tool's refusal: the message, then the refusal as JSON (ADR-107),
+// which each caller classifies.
+export function fail(message: string, refused: readonly Refusal[]): ToolResult {
   return {
     content: [
       { type: "text", text: message },
@@ -33,6 +30,11 @@ export function fail(
     ],
     isError: true,
   };
+}
+
+// A tool's own check of its input: a usage error, as the CLI's is.
+export function failUsage(message: string): ToolResult {
+  return fail(message, refusalsOf(usageError(message)));
 }
 
 export const READ_ONLY = { readOnlyHint: true, openWorldHint: false } as const;

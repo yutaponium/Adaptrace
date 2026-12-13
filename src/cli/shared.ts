@@ -226,8 +226,16 @@ export async function writeChanges(
     changes.map((c) => c.path),
     bundle.texts,
   );
-  // A refusal, not a failed write: nothing was written (ADR-107).
-  if (changed.length > 0) throw changedRefusal(changed);
+  // A refusal, not a failed write: nothing was written (ADR-107). With
+  // the plan, as a refusal for errors is.
+  if (changed.length > 0) {
+    const refused = changedRefusal(changed);
+    return {
+      written,
+      writeError: refused.message,
+      refused: refused.refusals,
+    };
+  }
   for (const c of changes) {
     try {
       await writeFile(join(root, c.path), c.text);

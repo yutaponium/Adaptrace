@@ -3,8 +3,8 @@
 // draft that derives from the meeting. Uses the same command interface as
 // assess (ADR-013). Existing files are never changed.
 
-import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
-import { dirname, join, posix } from "node:path";
+import { readFile, stat } from "node:fs/promises";
+import { join, posix } from "node:path";
 import { z } from "zod";
 import { type Bundle, withFiles } from "./bundle";
 import { serializeDocument } from "./frontmatter";
@@ -14,6 +14,7 @@ import { withRecordedContent, withRecordedDependencies } from "./record-kind";
 import type { Refusal } from "./refusal";
 import { RESERVED_FILENAMES } from "./schema";
 import { newStamps } from "./stamps";
+import { createNew } from "./write-check";
 
 // Where each extracted type goes.
 export const TYPE_FOLDERS: Record<string, string> = {
@@ -347,21 +348,30 @@ export async function writeDrafts(
     }
     return { failed, refused };
   }
-  for (const p of result.proposals) {
+  for (const [n, p] of result.proposals.entries()) {
     const full = join(root, p.path);
     try {
-      await mkdir(dirname(full), { recursive: true });
-      await writeFile(full, p.content, { flag: "wx" });
-      p.written = true;
-    } catch (e) {
-      const error = (e as Error).message;
+      if ((await createNew(full, p.content)) === "created") {
+        p.written = true;
+        continue;
+      }
+      const error = "the file already exists";
       failed.push({ path: p.path, error });
       // Made in between, before any draft was written: refused as one
-      // there before. After one was, it is a failed write.
-      const exists = (e as NodeJS.ErrnoException).code === "EEXIST";
-      if (exists && !result.proposals.some((q) => q.written)) {
+      // there before, and no later draft is written, so that refused
+      // means nothing was. After one was, it is a failed write.
+      if (n === 0) {
         refused.push(refuse(p.path, "draft-exists", error));
+        for (const q of result.proposals.slice(1)) {
+          failed.push({
+            path: q.path,
+            error: "not written because another draft exists",
+          });
+        }
+        break;
       }
+    } catch (e) {
+      failed.push({ path: p.path, error: (e as Error).message });
     }
   }
   return { failed, refused };
