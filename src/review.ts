@@ -41,9 +41,6 @@ export interface SettleChange {
   settled: (string | null)[];
   kept: number;
   record: "verified" | "generated";
-  // The documents that depend on it and take its first version
-  // (ADR-102): written with it.
-  dependents?: { path: string; before: string; text: string }[];
 }
 
 // A review recorded by planReview: also the keys it set for the files
@@ -212,7 +209,7 @@ function planReviewed(
   // Never recorded: a review of no recorded content would date it.
   if (!options.changed && !recorded) {
     return {
-      error: `${path} has no record of its content (generated); give --meaning-changed to record it with generated, or record it with adaptrace stamp first`,
+      error: `${path} has no record of its content (generated); record its content as it is with adaptrace stamp first, which gives its dependents with no entry its version, or give --meaning-changed when its meaning changed, so its dependents are to be reviewed (ADR-103)`,
     };
   }
   // --changed with a content that is still what Adaptrace last wrote or
@@ -282,7 +279,7 @@ function planReviewed(
     kind: options.changed ? "reviewed-changed" : "reviewed",
   });
   if ("error" in plan) return plan;
-  const [change, ...dependents] = plan.changes;
+  const [change] = plan.changes;
   if (change === undefined) return { error: `${path}: nothing to record` };
   return {
     path,
@@ -292,7 +289,6 @@ function planReviewed(
     kept: kept.length,
     record: options.changed ? "generated" : "verified",
     recorded: Object.keys(files),
-    ...(dependents.length > 0 ? { dependents } : {}),
   };
 }
 
@@ -380,8 +376,6 @@ export function planWholeReview(
     check: false,
     errors: false,
     kind,
-    // migrate gives the dependents their entries from the dates.
-    dependents: false,
   });
   if ("error" in plan) return plan;
   const [change] = plan.changes;

@@ -1,14 +1,7 @@
-// When a write gives a document its first version, the documents that
-// depend on it and have no entry for it take that version (ADR-102): they
-// did not compare with it before, so they are taken as written against it,
-// as a first record takes its own dependencies at their version now
-// (ADR-097). Without this, stale would tell a different result by the order
-// the documents were recorded in.
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { type Bundle, withFiles } from "./bundle";
+import type { Bundle } from "./bundle";
 import { recordsCheck } from "./conformance";
 import type { Frontmatter } from "./frontmatter";
+import { baselineHash, sameHash } from "./hash";
 import { updatedOf } from "./history";
 import {
   entryOf,
@@ -46,10 +39,22 @@ export function firstVersionDependents(
   stamp: Stamp,
   read: (path: string) => string,
 ): DependentWrite[] | { error: string; path: string; of: string[] } {
+  // Only one whose content is recorded as it was: with no content_sha256
+  // before, or the same one. A content the write changed is a change the
+  // dependents did not see (ADR-103).
+  const asItWas = (p: string) => {
+    const was = baselineHash(before.concepts.get(p)?.frontmatter);
+    if (was.kind === "none") return true;
+    const now = baselineHash(after.concepts.get(p)?.frontmatter);
+    return (
+      was.kind === "hash" && now.kind === "hash" && sameHash(was.hash, now.hash)
+    );
+  };
   const firsts = written.filter(
     (p) =>
       versionOf(before.concepts.get(p)?.frontmatter) === null &&
-      versionOf(after.concepts.get(p)?.frontmatter) !== null,
+      versionOf(after.concepts.get(p)?.frontmatter) !== null &&
+      asItWas(p),
   );
   if (firsts.length === 0) return [];
   // The entries to add, per dependent.
@@ -150,29 +155,4 @@ export function firstVersionDependents(
     });
   }
   return out;
-}
-
-// For a command that writes one file only (set, propose_update, an assess
-// proposal): the dependents a first version of `path` written as `text`
-// would leave with no entry, or null when there are none. It refuses then,
-// and the first version is recorded with stamp, which gives it to them.
-export function firstVersionRefusal(
-  bundle: Bundle,
-  path: string,
-  text: string,
-  stamp: Stamp,
-): string | null {
-  const dependents = firstVersionDependents(
-    bundle,
-    withFiles(bundle, [{ path, text }]),
-    [path],
-    stamp,
-    (p) => (p === path ? text : readFileSync(join(bundle.root, p), "utf8")),
-  );
-  const names =
-    "error" in dependents
-      ? [dependents.path]
-      : dependents.filter((d) => d.path !== path).map((d) => d.path);
-  if (names.length === 0) return null;
-  return `${path}: this would give it its first version, and ${names.join(", ")} depend on it with no entry for it; record it first with adaptrace stamp (propose_stamp), which gives them that version (ADR-102)`;
 }

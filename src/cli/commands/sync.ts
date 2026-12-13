@@ -122,7 +122,6 @@ const ACTION_LABELS: Record<SyncAction["kind"], string> = {
   "duplicate-link": "SKIPPED (backlog.id used twice)",
   pending: "PENDING (excluded by --direction)",
   "unmapped-state": "SKIPPED (state has no Backlog.md status)",
-  "first-version": "update Adaptrace",
 };
 
 const CHANGE_KINDS: SyncAction["kind"][] = [
@@ -131,7 +130,6 @@ const CHANGE_KINDS: SyncAction["kind"][] = [
   "import-new",
   "import",
   "link",
-  "first-version",
 ];
 
 export function formatSync(plan: SyncPlan, written: boolean): string {
@@ -142,10 +140,6 @@ export function formatSync(plan: SyncPlan, written: boolean): string {
       lines.push(`${label} ${a.adaptrace}  (${a.id})`);
     } else if (a.kind === "unmapped-state") {
       lines.push(`${label} ${a.adaptrace}  state '${a.state}'`);
-    } else if (a.kind === "first-version") {
-      lines.push(
-        `${label} ${a.adaptrace}  [dependency_versions: takes the first version of ${a.of}]`,
-      );
     } else if (a.kind === "archived") {
       lines.push(
         `${label} ${a.adaptrace} <-> ${a.backlogPath} (${a.id})${a.changed ? "  [changed in Adaptrace; not exported]" : ""}`,

@@ -2204,86 +2204,6 @@ test("stamp leaves an entry a dependent has for a document getting its first ver
   expect(await readFile(join(dir, "tasks/a.md"), "utf8")).toBe(before);
 });
 
-test("link and supersede give the dependents the first version of a document they record (ADR-102)", async () => {
-  const dir = await bundle();
-  await put(
-    dir,
-    "decisions/old.md",
-    doc("Decision", "Old", gen("2026-11-01T10:00:00+09:00")),
-  );
-  await put(dir, "decisions/new.md", doc("Decision", "New", ""));
-  await put(
-    dir,
-    "tasks/a.md",
-    doc(
-      "Task",
-      "A",
-      `depends_on: /decisions/new.md\n${gen("2026-11-02T10:00:00+09:00")}`,
-    ),
-  );
-  const r = await cli(dir, [
-    "supersede",
-    "decisions/old.md",
-    "decisions/new.md",
-    "--by",
-    "human:sato",
-    "--format",
-    "json",
-    "--write",
-  ]);
-  expect(r.err).toBe("");
-  expect(r.code).toBe(0);
-  const changes = (
-    JSON.parse(r.out) as {
-      changes: { path: string; firstVersionOf: string | null }[];
-    }
-  ).changes;
-  expect(changes.find((c) => c.path === "tasks/a.md")?.firstVersionOf).toBe(
-    "decisions/new.md",
-  );
-  expect(await seen(dir, "tasks/a.md")).toEqual({
-    "/decisions/new.md": await entryNow(dir, "tasks/a.md", "decisions/new.md"),
-  });
-  expect(await staleKinds(dir, "tasks/a.md")).toEqual([]);
-
-  // link: a draft's dependency change gives the draft its first version.
-  await put(dir, "decisions/d.md", doc("Decision", "D", "status: draft\n"));
-  await put(
-    dir,
-    "tasks/c.md",
-    doc(
-      "Task",
-      "C",
-      `depends_on: /decisions/d.md\n${gen("2026-11-02T10:00:00+09:00")}`,
-    ),
-  );
-  const l = await cli(dir, [
-    "link",
-    "decisions/d.md",
-    "--add",
-    "depends_on=/decisions/new.md",
-    "--by",
-    "human:sato",
-    "--format",
-    "json",
-    "--write",
-  ]);
-  expect(l.err).toBe("");
-  expect(l.code).toBe(0);
-  const out = JSON.parse(l.out) as {
-    record: string;
-    dependents: { path: string; written: boolean }[];
-  };
-  expect(out.record).toBe("generated");
-  expect(out.dependents).toEqual([
-    expect.objectContaining({ path: "tasks/c.md", written: true }),
-  ]);
-  expect(await seen(dir, "tasks/c.md")).toEqual({
-    "/decisions/d.md": await entryNow(dir, "tasks/c.md", "decisions/d.md"),
-  });
-  expect(await staleKinds(dir, "tasks/c.md")).toEqual([]);
-});
-
 test("a dependent recorded in the same stamp as its dependency's first version takes it (ADR-102)", async () => {
   const dir = await bundle();
   await put(dir, "decisions/h.md", doc("Decision", "H", ""));
@@ -2323,68 +2243,6 @@ test("a dependent recorded in the same stamp as its dependency's first version t
     "/decisions/h.md": await entryNow(dir, "tasks/a.md", "decisions/h.md"),
   });
   expect(await staleKinds(dir, "tasks/a.md")).toEqual([]);
-});
-
-test("supersede writes the old document after the dependents taking a first version (ADR-102)", async () => {
-  const dir = await bundle();
-  await put(
-    dir,
-    "decisions/old.md",
-    doc("Decision", "Old", gen("2026-11-01T10:00:00+09:00")),
-  );
-  await put(dir, "decisions/new.md", doc("Decision", "New", ""));
-  await put(
-    dir,
-    "tasks/a.md",
-    doc(
-      "Task",
-      "A",
-      `depends_on: /decisions/new.md\n${gen("2026-11-02T10:00:00+09:00")}`,
-    ),
-  );
-  const r = await cli(dir, [
-    "supersede",
-    "decisions/old.md",
-    "decisions/new.md",
-    "--by",
-    "human:sato",
-    "--format",
-    "json",
-  ]);
-  expect(r.code).toBe(0);
-  const paths = (
-    JSON.parse(r.out) as { changes: { path: string }[] }
-  ).changes.map((c) => c.path);
-  expect(paths.at(-1)).toBe("decisions/old.md");
-  expect(paths).toContain("tasks/a.md");
-});
-
-test("set refuses a first version that would leave a dependent with no entry, and points to stamp (ADR-102)", async () => {
-  const dir = await bundle();
-  await put(dir, "decisions/h.md", doc("Decision", "H", ""));
-  await put(
-    dir,
-    "tasks/a.md",
-    doc(
-      "Task",
-      "A",
-      `depends_on: /decisions/h.md\n${gen("2026-11-02T10:00:00+09:00")}`,
-    ),
-  );
-  const before = await readFile(join(dir, "decisions/h.md"), "utf8");
-  const r = await cli(dir, [
-    "set",
-    "decisions/h.md",
-    "--set",
-    "title=H2",
-    "--by",
-    "human:sato",
-    "--write",
-  ]);
-  expect(r.code).toBe(1);
-  expect(r.err).toContain("tasks/a.md depend on it with no entry for it");
-  expect(r.err).toContain("adaptrace stamp");
-  expect(await readFile(join(dir, "decisions/h.md"), "utf8")).toBe(before);
 });
 
 test("a first version is not given for a dependency with a request open, nor over an entry not read (ADR-102)", async () => {
@@ -2490,4 +2348,79 @@ test("a first version leaves an entry not read for it, and a dependent that does
   expect(r.code).toBe(0);
   expect(await readFile(a, "utf8")).toBe(before.a);
   expect(await readFile(b, "utf8")).toBe(before.b);
+});
+
+test("a write that changes the content or tells a change of meaning gives no first version: the dependents stay to be reviewed (ADR-103)", async () => {
+  const dir = await bundle();
+  const recorded = gen("2026-11-02T10:00:00+09:00");
+  await put(
+    dir,
+    "decisions/old.md",
+    doc("Decision", "Old", gen("2026-11-01T10:00:00+09:00")),
+  );
+  // supersede: the new one, written by hand, gets supersedes and a
+  // generated, a change its dependent did not see.
+  await put(dir, "decisions/new.md", doc("Decision", "New", ""));
+  await put(
+    dir,
+    "tasks/w.md",
+    doc("Task", "W", `depends_on: /decisions/new.md\n${recorded}`),
+  );
+  // review --meaning-changed: a change of meaning, told.
+  // Written by hand with no content_sha256: as it was, but told changed.
+  await writeFile(join(dir, "decisions/m.md"), doc("Decision", "M", ""));
+  await put(
+    dir,
+    "tasks/u.md",
+    doc("Task", "U", `depends_on: /decisions/m.md\n${recorded}`),
+  );
+  // set: a new title.
+  await put(dir, "decisions/s.md", doc("Decision", "S", ""));
+  await put(
+    dir,
+    "tasks/v.md",
+    doc("Task", "V", `depends_on: /decisions/s.md\n${recorded}`),
+  );
+  for (const args of [
+    ["supersede", "decisions/old.md", "decisions/new.md"],
+    ["review", "decisions/m.md", "--meaning-changed"],
+    ["set", "decisions/s.md", "--set", "title=S2"],
+  ]) {
+    const r = await cli(dir, [...args, "--by", "human:sato", "--write"]);
+    expect(r.err).toBe("");
+    expect(r.code).toBe(0);
+  }
+  for (const t of ["tasks/w.md", "tasks/u.md", "tasks/v.md"]) {
+    expect(await seen(dir, t)).toBeUndefined();
+    expect(await staleKinds(dir, t)).toEqual(["older-than-dependency"]);
+  }
+});
+
+test("stamp of a content changed since its content_sha256 gives no first version (ADR-103)", async () => {
+  const dir = await bundle();
+  await put(dir, "decisions/h.md", doc("Decision", "H", ""));
+  await put(
+    dir,
+    "tasks/a.md",
+    doc(
+      "Task",
+      "A",
+      `depends_on: /decisions/h.md\n${gen("2026-11-02T10:00:00+09:00")}`,
+    ),
+  );
+  // h has content_sha256 (put writes it) and no record; then it is edited.
+  const h = join(dir, "decisions/h.md");
+  await writeFile(h, `${await readFile(h, "utf8")}\nChanged.\n`);
+  const r = await cli(dir, [
+    "stamp",
+    "decisions/h.md",
+    "--by",
+    "human:sato",
+    "--write",
+  ]);
+  expect(r.code).toBe(0);
+  expect(await seen(dir, "tasks/a.md")).toBeUndefined();
+  expect(await staleKinds(dir, "tasks/a.md")).toEqual([
+    "older-than-dependency",
+  ]);
 });

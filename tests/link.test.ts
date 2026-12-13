@@ -1191,7 +1191,7 @@ test("link --reviewed refuses a document never recorded, as review does (ADR-097
   const io = capture();
   expect(await run([...args, "--reviewed"])).toBe(1);
   expect(io.err()).toContain(
-    "tasks/hand.md has no record of its content (generated); give --meaning-changed",
+    "tasks/hand.md has no record of its content (generated); record its content as it is with adaptrace stamp first",
   );
   // verified alone is not written.
   expect("verified" in (await fm(dir, "tasks/hand.md"))).toBe(false);

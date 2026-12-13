@@ -6,7 +6,8 @@ depends_on:
   - /decisions/adr-088-dependency-hash.md
   - /decisions/adr-097-first-record-ack.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-13T10:16:55Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-13T10:46:21Z }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-13T11:53:18Z }
+status: deprecated
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T10:46:21Z }
 content_sha256: { frontmatter: "v1:f89718b14f60a0982eab46dd3c16f9e71bab831471603958b0b426b0372a142d", body: "v1:927615021f7be80717132bc44cfc78b58b1f87c7c5997b90c2c36bff0dcc5752" }
 dependency_versions:
