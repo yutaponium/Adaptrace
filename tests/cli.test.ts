@@ -488,10 +488,10 @@ test("each command checks the options it does not read", async () => {
   expect(String(error.mock.calls.at(-1)?.[0])).toContain(
     "--meaning-changed is only for migrate, link and review",
   );
-  // Any other option too, such as --write, which health does not read.
-  expect(await run(["health", VALID, "--write"])).toBe(2);
+  // Any other option too, such as --write, which validate does not read.
+  expect(await run(["validate", VALID, "--write"])).toBe(2);
   expect(String(error.mock.calls.at(-1)?.[0])).toContain(
-    "--write is only for migrate, extract, sync, meeting, new, supersede, stamp, set, link and review",
+    "--write is only for migrate, extract, health, sync, meeting, new, supersede, stamp, set, link and review",
   );
   expect(await run(["init", "--format", "json"])).toBe(2);
   expect(String(error.mock.calls.at(-1)?.[0])).toContain(

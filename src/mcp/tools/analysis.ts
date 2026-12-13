@@ -168,7 +168,7 @@ export function registerHealth(server: McpServer, { open }: ToolContext): void {
     {
       title: "Health of the dependencies",
       description:
-        "Suggestions to tidy the dependencies, none of them errors: live documents that point at a deprecated one, other than through supersedes and changes (deprecated-target, with replacedBy), dependencies already reached through others or listed twice (redundant-dependency, with via), and live documents with no dependency to or from a live one (orphan), except replacements of deprecated ones and Stakeholders named in owner, requested_by or participants. Show each to a person; change nothing without their approval.",
+        "Suggestions to tidy the dependencies, none of them errors: live documents that point at a deprecated one, other than through supersedes and changes (deprecated-target, with replacedBy), dependencies already reached through others or listed twice (redundant-dependency, with via), and live documents with no dependency to or from a live one (orphan), except replacements of deprecated ones and Stakeholders named in owner, requested_by or participants. A suggestion a person decided to keep carries the record (kept: code, kind, to, reason, by, at; ADR-106), written with the CLI's health --keep; a record that matches no suggestion now is listed as unmatched-kept. Show each to a person; change nothing without their approval.",
       annotations: READ_ONLY,
     },
     async () => {

@@ -65,6 +65,9 @@ export const OPTIONS = {
   files: { type: "boolean" },
   ack: { type: "string", multiple: true },
   unset: { type: "string", multiple: true },
+  keep: { type: "string", multiple: true },
+  unkeep: { type: "string", multiple: true },
+  reason: { type: "string" },
   help: { type: "boolean", short: "h" },
   version: { type: "boolean", short: "v" },
 } as const;

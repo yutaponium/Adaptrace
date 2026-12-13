@@ -337,6 +337,15 @@ adaptrace health
 
 Deadlocks and cycles are reported by `validate`.
 
+When you decide to keep a candidate as it is, you can record that with the reason. The record is written to the frontmatter of that document. From then on, `health` shows the recorded candidates apart under "Kept:", so you do not make the same decision again.
+
+```bash
+adaptrace health --keep tasks/a.md:redundant-dependency=depends_on:/tasks/c.md \
+  --reason "state the dependency on C directly" --by human:sato --write
+```
+
+For an isolated document, write `--keep risks/lonely.md:orphan`. To remove a record, use `--unkeep`.
+
 If you use Claude Code, the skill `adaptrace-health` lets you do this work in a conversation.
 
 - It counts the results of `health` and `validate` by category, and asks where to start tidying

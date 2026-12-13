@@ -30,6 +30,7 @@ Adaptraceのバンドルは、[OKF 0.2](https://github.com/GoogleCloudPlatform/k
 | `verified` | | `{ by, at }` またはそのリスト。見直して変更が要らなかった記録 | OKF |
 | `content_sha256` | | `{ frontmatter, body }`。Adaptraceが最後に書いた、または記録した時点の内容のハッシュ（下の「内容のハッシュ」）。手で書かない | Adaptrace |
 | `dependency_versions` | | 依存先ごとの、最後に見直した時点の版（下の「依存先の見直しの記録」）。手で書かない | Adaptrace |
+| `health_kept` | | `health` の提案のうち、残すと決めたものの記録（下の「ヘルスチェック」）。手で書かない | Adaptrace |
 | `stale_after` | | この日時以降は古いとみなす | OKF |
 | `review_requested` | | `{ by, at, because }` のリスト。Adaptraceが自動で書き換えた文書の、まだ済んでいない見直しの依頼（下の「見直しの依頼」） | Adaptrace |
 | `resource` | | その文書が表しているもの（URIかパス）。ローカルのファイルなら、`stale` が変更を知らせる | OKF |
@@ -129,6 +130,7 @@ Adaptraceのバンドルは、[OKF 0.2](https://github.com/GoogleCloudPlatform/k
 | warning | `stale-generated` | 内容（本文、`title`、依存関係のキー、`sources`）を変えたのに、`generated` も `verified` も変えていない（下の「更新漏れの検出」）。CLIとMCPの `validate` だけが調べる。`content_sha256` で調べる。`content_sha256` がない文書は調べない（`missing-content-hash`） |
 | warning | `missing-recommended` | 型の推奨キーがない（下の「推奨キー」）。`--strict` のときだけ調べる |
 | warning | `invalid-dependency-versions` | `dependency_versions` が、`/` で始まるパスから `{ by, at, verified, of }` への写像でない（下の「依存先の見直しの記録」） |
+| warning | `invalid-health-kept` | `health_kept` が、`{ code, kind, to, reason, by, at }` のリストでない（下の「残すと決めた提案の記録」）。`health` はその値を読まない |
 | warning | `invalid-content-hash` | `content_sha256` が、`frontmatter` と `body` の2つのキーを持つマッピングでない。または、`v1:` の値が小文字の16進数64桁でない。どの値も方式名（`v2:` など）で始まらない場合も含む（下の「内容のハッシュ」） |
 | warning | `unknown-hash-method` | `content_sha256` が、このバージョンが知らない方式（`v2:` など）。その文書は調べない。`--strict` でも終了コードを変えない。その文書は、`missing-content-hash` でも示す |
 | warning | `missing-content-hash` | 記録（`generated`、`verified`）か見直しの依頼がある文書に、`content_sha256` がない。`content_sha256` が知らない方式の場合も示す（`unknown-hash-method` と重ねて示す）。この文書は、記録のない変更を調べない（`stale-generated` を示さない）。`adaptrace migrate` で追加する（下の「バンドルの移行」）。書き込むコマンドは、この文書を断る（下の「共通の検査」）。v2.xまでは `--strict` のときだけ示し、gitで調べていた |
@@ -733,7 +735,7 @@ sources:
 
 ## ヘルスチェック（`adaptrace health [bundle]`）
 
-依存関係を整理するための提案を示します（[ADR-033](../../.adaptrace/decisions/adr-033-health.md)）。どれもエラーではありません。整理するかどうかは人が決めます。何も書き込みません。終了コードは0です。
+依存関係を整理するための提案を示します（[ADR-033](../../.adaptrace/decisions/adr-033-health.md)）。どれもエラーではありません。整理するかどうかは人が決めます。何も書き込みません。終了コードは0です。残すと決めた提案は、`--keep` で記録できます（下の「残すと決めた提案の記録」）。
 
 | コード | 内容 |
 | --- | --- |
@@ -754,7 +756,30 @@ sources:
   - `deprecated` でない文書の `owner`、`requested_by`、`participants` のどれかで指されたステークホルダーの文書。`meeting` と同じく、`/` で始まるパスか、同じ表示名の文書が1つだけある名前で指します
   - `derived_from`、`depends_on`、`changes` のどれかを `null` と書いた文書。根拠や起点がないことを記録したものだからです。`blocks`、`satisfies`、`supersedes` の `null` は、その関係がないことだけを示すので、数えません（[ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)）。値を書いていないキー（`derived_from:`）は数えません
 - デッドロックと循環依存は、`validate` が示します。`health` では示しません
-- `--format` は `text`（既定）と `json` です。`json` は、`code`、`file`、`line`（キーの行。`orphan` にはない）、`message` の配列です。`deprecated-target` と `redundant-dependency` には `kind` と `to`、`deprecated-target` には `replacedBy`、`redundant-dependency` には `via`（`from`、`to`、`kind` の配列）が付きます
+- `--format` は `text`（既定）と `json` です。`json` は、`code`、`file`、`line`（キーの行。`orphan` にはない）、`message` の配列です。`deprecated-target` と `redundant-dependency` には `kind` と `to`、`deprecated-target` には `replacedBy`、`redundant-dependency` には `via`（`from`、`to`、`kind` の配列）が付きます。残すと決めた提案には `kept` が付きます
+
+### 残すと決めた提案の記録
+
+提案を残すと決めたことを、提案の対象の文書のフロントマターに `health_kept` で記録します（[ADR-106](../../.adaptrace/decisions/adr-106-health-kept.md)）。次に `health` を実行したとき、同じ判断をやり直さずに済みます。
+
+```bash
+adaptrace health --keep tasks/a.md:redundant-dependency=depends_on:/tasks/c.md \
+  --reason "Cへの依存を明示したい" --by human:sato --write
+adaptrace health --keep risks/lonely.md:orphan --reason "単独で管理するリスク" --by human:sato --write
+adaptrace health --unkeep tasks/a.md:redundant-dependency=depends_on:/tasks/c.md --by human:sato --write
+```
+
+- 提案は `<文書>:<コード>` で指定します。`deprecated-target` と `redundant-dependency` では、`=<キー>:<依存先>` を付けます。依存先は、`/` で始まるバンドル絶対パスか、文書のIDです。対象の文書は、`deprecated-target` と `redundant-dependency` では依存関係のキーを持つ文書、`orphan` では孤立した文書です
+- 1回に指定できるのは、1つの `--keep` か1つの `--unkeep` です。理由を、その提案に結び付けるためです
+- `--keep` には `--reason` と `--by` が必要です。今 `health` が示している提案だけを記録できます。同じ提案の記録がすでにあれば断ります
+- `--unkeep` は記録を外します。`--by` が必要です。`--reason` は取りません
+- 既定では差分を示すだけです。`--write` を付けると書き込みます。`--at` で日時を指定できます
+- 書き込むときは、ほかの書き込むコマンドと同じく、共通の検査と書き込む直前の確認を行います（上の「共通の検査」と「書き込む直前の確認」）
+- 記録は `{ code, kind, to, reason, by, at }` のリストです。`orphan` では `kind` と `to` を書きません。`at` は、`--at` か今の日時です
+- `health_kept` は内容のハッシュに入りません。書き込むと `modified` だけが変わり、依存元は見直しの対象になりません
+- `set` は `health_kept` を断ります。手で書かないでください。`validate` は、形の違う値を `invalid-health-kept` で警告し、その値を読みません
+- `health` は、記録と `code`、`kind`、`to` が一致する提案を消さずに、テキストでは「Kept:」の下に、判断した人、日時、理由と一緒に示します。JSONでは、その提案に `kept` が付きます
+- 一致する提案がない記録は、`unmatched-kept` として示し、`--unkeep` で外すよう案内します。依存関係を外したときや、文書を `deprecated` にしたときに起きます。JSONでは `kept` に記録が付きます
 
 ## Backlog.mdとの変換（`adaptrace sync [bundle]`）
 

@@ -6,6 +6,7 @@ import {
   contentShapeProblem,
   HASH_METHOD,
 } from "./hash";
+import { isKeptList, KEPT_CODES, KEPT_KEY } from "./health-kept";
 import { forEachProseLine } from "./links";
 import { realDay } from "./list";
 import {
@@ -262,6 +263,17 @@ function checkConcept(concept: Concept, issues: Issue[]) {
       "warning",
       SEEN_KEY,
       `'${SEEN_KEY}' must be a mapping from a bundle path starting with '/' to { by, at } with an optional 'verified: true' and an 'of' of two 8-digit lowercase hexadecimal numbers joined by '/'; adaptrace review writes it`,
+    );
+  }
+
+  // The suggestions of health a person decided to keep (ADR-106). Another
+  // shape is not read: health shows the suggestions as not kept.
+  if (fm[KEPT_KEY] !== undefined && !isKeptList(fm[KEPT_KEY])) {
+    at(
+      "invalid-health-kept",
+      "warning",
+      KEPT_KEY,
+      `'${KEPT_KEY}' must be a list of { code, kind, to, reason, by, at }: code one of ${KEPT_CODES.join(", ")}; kind a dependency key and to a bundle path starting with '/', both left out for orphan; a non-empty reason and by; an ISO 8601 at with a UTC offset; adaptrace health --keep writes it`,
     );
   }
 

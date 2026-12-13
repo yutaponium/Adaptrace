@@ -61,6 +61,8 @@ export const KNOWN_KEYS = [
   "content_sha256",
   // The version of each dependency last reviewed (ADR-088).
   "dependency_versions",
+  // Suggestions of health a person decided to keep (ADR-106).
+  "health_kept",
   "stale_after",
   "resource",
   "resource_sha256",
