@@ -820,3 +820,150 @@ test("a new task left out takes out the imports that would depend on it (ADR-091
   ]);
   expect(plan.errors[1]?.message).toContain("depend on /tasks/a.md");
 });
+
+test("an import that changes depends_on alone is recorded as link records it (ADR-096)", async () => {
+  await sync();
+  const docs = join(dir, ".adaptrace/tasks/back-7.md");
+  const backlogDocs = join(dir, "backlog/tasks/back-7 - Write-docs.md");
+  const edit = async (from: string, to: string) =>
+    writeFile(
+      backlogDocs,
+      (await readFile(backlogDocs, "utf8")).replace(from, to),
+    );
+  const first = "{ by: adaptrace/test, at: 2026-10-29T00:00:00Z }";
+  const read = async () => {
+    const doc = parseDocument(await readFile(docs, "utf8"));
+    if (!doc.ok || doc.frontmatter === null) throw new Error("unreadable");
+    return doc.frontmatter;
+  };
+  const before = await read();
+
+  // A dependency added in Backlog.md: a review request, no generated.
+  await edit("dependencies: []", "dependencies: [BACK-9]");
+  let p = await sync({
+    generatedBy: "adaptrace/test",
+    now: new Date("2026-10-30T00:00:00Z"),
+  });
+  expect(kinds(p)).toEqual(["import tasks/back-7.md"]);
+  expect(p.errors).toEqual([]);
+  let fm = await read();
+  expect(fm.depends_on).toEqual(["/tasks/design.md"]);
+  expect(fm.review_requested).toEqual([
+    {
+      by: "adaptrace/test",
+      at: "2026-10-30T00:00:00Z",
+      because: "/tasks/design.md",
+    },
+  ]);
+  expect(fm.generated).toEqual(before.generated);
+  expect(fm.modified).toEqual({
+    by: "adaptrace/test",
+    at: "2026-10-30T00:00:00Z",
+  });
+  // content_sha256 takes the new dependency, so validate sees no change
+  // made without a record.
+  expect(fm.content_sha256).not.toEqual(before.content_sha256);
+  let text = await readFile(docs, "utf8");
+  expect(text).toContain(
+    `review_requested:\n  - { by: adaptrace/test, at: 2026-10-30T00:00:00Z, because: /tasks/design.md }\ngenerated: ${first}`,
+  );
+  const bundle = await loadBundle(join(dir, ".adaptrace"));
+  const { validate } = await import("../src/validate");
+  expect(validate(bundle).filter((i) => i.file === "tasks/back-7.md")).toEqual(
+    [],
+  );
+
+  // Removed alone: only modified and content_sha256, and the request
+  // about it goes with it, as link drops it.
+  await edit("dependencies: [BACK-9]", "dependencies: []");
+  const added = await read();
+  p = await sync({
+    generatedBy: "adaptrace/test",
+    now: new Date("2026-10-31T00:00:00Z"),
+  });
+  expect(kinds(p)).toEqual(["import tasks/back-7.md"]);
+  fm = await read();
+  expect(fm.depends_on).toBeUndefined();
+  expect(fm.review_requested).toBeUndefined();
+  expect(fm.generated).toEqual(before.generated);
+  expect(fm.modified).toEqual({
+    by: "adaptrace/test",
+    at: "2026-10-31T00:00:00Z",
+  });
+  expect(fm.content_sha256).not.toEqual(added.content_sha256);
+
+  // With the title too: a change of meaning, which moves generated.
+  await edit("dependencies: []", "dependencies: [BACK-9]");
+  await edit("title: Write docs", "title: Write user docs");
+  p = await sync({
+    generatedBy: "adaptrace/test",
+    now: new Date("2026-11-01T00:00:00Z"),
+  });
+  fm = await read();
+  expect(fm.depends_on).toEqual(["/tasks/design.md"]);
+  expect(fm.review_requested).toBeUndefined();
+  expect(fm.generated).toEqual({
+    by: "adaptrace/test",
+    at: "2026-11-01T00:00:00Z",
+  });
+  text = await readFile(docs, "utf8");
+  expect(text).toContain("title: Write user docs");
+});
+
+test("a draft's change of depends_on in an import moves generated, as link's does (ADR-096)", async () => {
+  await sync();
+  const docs = join(dir, ".adaptrace/tasks/back-7.md");
+  await writeFile(
+    docs,
+    (await readFile(docs, "utf8")).replace(
+      "type: Task\n",
+      "type: Task\nstatus: draft\n",
+    ),
+  );
+  const backlogDocs = join(dir, "backlog/tasks/back-7 - Write-docs.md");
+  await writeFile(
+    backlogDocs,
+    (await readFile(backlogDocs, "utf8")).replace(
+      "dependencies: []",
+      "dependencies: [BACK-9]",
+    ),
+  );
+  const p = await sync({
+    generatedBy: "adaptrace/test",
+    now: new Date("2026-10-30T00:00:00Z"),
+  });
+  expect(p.errors).toEqual([]);
+  const text = await readFile(docs, "utf8");
+  expect(text).not.toContain("review_requested");
+  expect(text).toContain(
+    "generated: { by: adaptrace/test, at: 2026-10-30T00:00:00Z }",
+  );
+});
+
+test("an import that changes depends_on alone of a task with no record of its content is left out, as link refuses it (ADR-096)", async () => {
+  await sync();
+  const docs = join(dir, ".adaptrace/tasks/back-7.md");
+  // Never recorded: no generated, no content_sha256.
+  await writeFile(
+    docs,
+    (await readFile(docs, "utf8"))
+      .replace(/^created: .*\n/m, "")
+      .replace(/^generated: .*\n/m, "")
+      .replace(/^content_sha256: .*\n/m, ""),
+  );
+  const backlogDocs = join(dir, "backlog/tasks/back-7 - Write-docs.md");
+  await writeFile(
+    backlogDocs,
+    (await readFile(backlogDocs, "utf8")).replace(
+      "dependencies: []",
+      "dependencies: [BACK-9]",
+    ),
+  );
+  const before = await readFile(docs, "utf8");
+  const p = await sync();
+  expect(kinds(p)).toEqual([]);
+  expect(p.errors.map((e) => e.path)).toEqual(["tasks/back-7.md"]);
+  expect(p.errors[0]?.message).toContain("its dependencies changed");
+  expect(p.errors[0]?.message).toContain("adaptrace stamp");
+  expect(await readFile(docs, "utf8")).toBe(before);
+});

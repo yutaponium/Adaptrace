@@ -231,7 +231,7 @@ The features that write set the datetimes as follows.
 | --- | --- | --- | --- |
 | `new`, `extract`, `meeting`, MCP `propose_document` | Written | Written | Written |
 | `sync` (newly imported tasks) | Written | Written | Written |
-| `sync` (import into an existing task) | Not changed | Moved forward | Moved forward only when the title, body or dependencies change |
+| `sync` (import into an existing task) | Not changed | Moved forward | Moved forward only when the title or body changes. A change of `depends_on` alone is recorded as `link` records it (see "Conversion with Backlog.md" below) |
 | `sync` (export and recording the pairing) | Not changed | Moved forward | Not changed |
 | MCP `propose_update` | Not changed | Moved forward | Moved forward only when the content changes |
 | `assess` (`none`, `minor`) | Not changed | Moved forward | Not changed. `verified` is added |
@@ -349,9 +349,9 @@ dependency_versions:
   | Review | `review` (`--keep-requests` too), `link --reviewed`, `migrate --reviewed`, an `assess` proposal that writes `verified` | Every dependency at its version now (but for the exceptions below) | Not written |
   | Review with a change of meaning | `review --meaning-changed`, `migrate --reviewed --meaning-changed`, `link --reviewed --meaning-changed`, and `migrate --reviewed` of a document whose title, dependencies or `sources` were changed by hand | Every dependency at its version now (but for the exceptions below) | Written |
   | Change of meaning | `stamp`, `link` on a draft, a `link --meaning-changed` that only removes, an `assess` proposal that writes `generated` | Values kept (a removed dependency's entry goes) | Written |
-  | Review request | `link` that writes requests, the documents `supersede` relinks | Values kept | Not written |
+  | Review request | `link` that writes requests, a `sync` import that only adds dependencies, the documents `supersede` relinks | Values kept | Not written |
   | Edit | `set`, the `sync` import, the MCP `propose_update`, the new document of `supersede` | Values kept | Written when the content changes |
-  | Removing alone | A `link` that only removes dependencies ([ADR-090](../../.adaptrace/decisions/adr-090-link-remove-edit.md)) | The removed dependency's entry goes, the others are kept | Not written |
+  | Removing alone | A `link` that only removes dependencies ([ADR-090](../../.adaptrace/decisions/adr-090-link-remove-edit.md)), a `sync` import that only removes dependencies | The removed dependency's entry goes, the others are kept | Not written |
   | New document | `new`, `extract --write`, `meeting --write`, a new task of `sync`, the MCP `propose_document` | Every dependency at its version now | Written |
 
   - A review that writes every dependency at its version now checks first, as in "Checks before writing `verified`" below
@@ -757,7 +757,13 @@ Converts both ways between `type: Task` documents and Backlog.md tasks (`backlog
 | `backlog.unmapped_dependencies` | `dependencies` entries with no matching Adaptrace document | |
 
 - Imported tasks are created at `tasks/<id>.md` (for example, `tasks/back-7.md`). `created`, `modified` and `generated` are set to `adaptrace/<version>` and the sync datetime
-- When importing into an existing task, `modified` is set to the sync datetime. `generated` moves forward only when the title, body or `depends_on` changes. A change to only the progress (`state`) or the tags does not make dependent documents old ([ADR-063](../../.adaptrace/decisions/adr-063-semantics.md))
+- When importing into an existing task, `modified` is set to the sync datetime. `generated` moves forward only when the title or body changes. A change to only the progress (`state`) or the tags does not make dependent documents old ([ADR-063](../../.adaptrace/decisions/adr-063-semantics.md))
+- When the title and body stay and only `depends_on` changes, it is recorded as `link` records it ([ADR-096](../../.adaptrace/decisions/adr-096-sync-dependency-import.md)). Its dependents are not to be reviewed
+  - A dependency added: a review request with the added dependency as `because`, by `adaptrace/<version>`. `generated` does not move. The same when dependencies are both added and removed
+  - Dependencies removed alone: only `modified` and `content_sha256` are updated
+  - A review request about a removed dependency goes, unless another dependency key still names that document
+  - On a task with `status: draft`, `generated` moves forward
+  - A task without `content_sha256` is not imported; the reason is in `errors`. For removing alone, so is a task without a record (`generated` or `verified`). These are the cases `link` refuses
 - On export, and when recording the pairing, the Adaptrace document's `backlog.sync` changes, so only `modified` moves forward
 - A new exported task gets a Backlog.md ID (`task_prefix` and the next number) and is created at `backlog/tasks/<id> - <title>.md`
 - `updated_date` is written only on the Backlog.md side and is not part of the compared content
@@ -790,7 +796,7 @@ If the task of a `backlog.id` is not in Backlog.md, it is reported. It is neithe
 If that task was archived in Backlog.md (it is in `archive/tasks/` or `archive/drafts/`), it is reported as `archived` instead of `missing`. Nothing is written on either side. If the Adaptrace document changed since the last sync, it gets `changed: true`; that change is not exported. If a task with the same id is also in `drafts/`, it is `missing`.
 If two or more Tasks have the same `backlog.id`, none of them is synced and it is reported. This tends to happen when a document is copied.
 
-The exit code is 1 if there is a conflict, a missing task, an unmapped `state`, a duplicate `backlog.id`, an unreadable Backlog.md file, a task left out for a date in the future, or a task not imported for a change made without a record. If there are only pending and archived tasks, it is 0.
+The exit code is 1 if there is a conflict, a missing task, an unmapped `state`, a duplicate `backlog.id`, an unreadable Backlog.md file, a task left out for a date in the future, a task not imported for a change made without a record, or a task whose change of dependencies was not imported for want of a record. If there are only pending and archived tasks, it is 0.
 
 ## Kanban board (`adaptrace board [bundle]`)
 
