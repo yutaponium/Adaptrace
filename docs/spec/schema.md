@@ -501,9 +501,47 @@ if you checked that its content is as its record records, add the hash with adap
 - 対象は、`stamp`、`set`、`link`、`review`、`supersede`、`migrate`、`sync --write` です。`sync --write` では、Backlog.mdの側のファイルも確認します
 - 新しく作る予定のファイルは、まだないことを確認します
 - 比べるのは内容です。日時では比べません。内容が読んだときと同じに戻っていれば、変わっていないとみなします
-- 断るときは、変わったファイルを挙げ、もう一度実行するよう示します。終了コードは1です
+- 断るときは、変わったファイルを挙げ、もう一度実行するよう示します。終了コードは1です。何も書いていないので、`--format json` では、書き込みの失敗（`writeError`）ではなく、断った理由（`changed-after-read`、下の「断るときの出力」）として示します
 - ロックは使いません。確認してから書き終えるまでの短い間の変更は防げません
 - 新しい文書だけを作るコマンド（`new`、`extract --write`、`meeting --write`、`init`）は、すでにあるファイルを上書きしないので、この確認を行いません
+
+### 断るときの出力
+
+コマンドが断るときは、標準エラー出力に `adaptrace: <理由>` を示し、終了コード1で終わります。使い方の誤りは2です（[ADR-095](../../.adaptrace/decisions/adr-095-refusal-exit-code.md)）。`--format json` を付けたときは、標準出力にも次のJSONを出します（[ADR-107](../../.adaptrace/decisions/adr-107-refusal-json.md)）。
+
+```json
+{
+  "refused": [
+    {
+      "path": "tasks/a.md",
+      "code": "record-without-hash",
+      "action": "migrate-document",
+      "message": "tasks/a.md: it has no content_sha256 ...",
+      "command": "adaptrace migrate tasks/a.md --by <you>"
+    }
+  ]
+}
+```
+
+- `path` は断った文書です。文書によらない理由では `null` です
+- `code` は理由のコード、`action` は対処の種類です。`message` は標準エラー出力と同じ文です
+- `command` は、次に実行するコマンドが決まるときだけ示します。`<you>` などは人が決める値です。決まらなければ `null` です
+- 共通の検査は、複数の文書を一度に断ることがあります。そのときは、文書ごとに1つずつ並べます
+- `code` と `action` は、出力の形の一部です。変えるときはCHANGELOGに書きます。`message` の文言は変わることがあります
+- MCPのツールが断るときは、メッセージに続けて、同じ形のJSONを2つ目の内容として返します。メッセージと `command` は、ツールの名前（`propose_migrate` など）で書きます
+
+| `action` | 対処 | 主な `code` |
+| --- | --- | --- |
+| `fix-command` | コマンドを直して実行し直す | `usage`（使い方の誤り）、`at-before-record`（`--at` が既存の記録より前）、`draft-not-reviewed`、`meaning-unchanged`、`errors-with-change`、`not-in-bundle`、`no-such-dependency` |
+| `retry` | もう一度実行する | `changed-after-read`（上の「書き込む直前の確認」） |
+| `ack-dependency` | 依存先の変更を見直してから、`--ack` で示す | `older-than-dependency` |
+| `record-change-first` | 記録のない変更を `review` か `stamp` で記録するか、元に戻す | `unrecorded-change` |
+| `stamp-first` | `stamp` で内容を記録してから実行し直す | `no-content-record` |
+| `migrate-document` | `migrate <文書>` で記録する（上の「共通の検査」） | `record-without-hash`、`record-to-review` |
+| `migrate-bundle` | バンドル全体を `migrate` で移行する | `no-config`、`older-format`、`bundle-not-migrated` |
+| `update-adaptrace` | Adaptraceを更新する | `newer-format`、`record-from-later-version` |
+| `fix-by-hand` | 人がファイルを直す | `unsafe-edit`（コメントや引用符のあるキー）、`unreadable-frontmatter`、`future-date`、`validate-errors`、`record-to-fix`、`invalid-config` |
+| `nothing-to-do` | 変える必要がない。指定を確認する | `nothing-to-change`、`nothing-to-record`、`no-change-since-record`、`dependency-exists`、`already-kept` |
 
 ### 記録の更新（`adaptrace stamp`）
 

@@ -3,6 +3,7 @@ import { recordsCheck } from "./conformance";
 import type { Frontmatter } from "./frontmatter";
 import { baselineHash } from "./hash";
 import { updatedOf } from "./history";
+import { why } from "./refusal";
 import {
   entryOf,
   ownOf,
@@ -121,6 +122,7 @@ export function firstVersionDependents(
       return {
         path,
         of: keys,
+        ...why("fix-by-hand", "unsafe-edit", path, null),
         error: `${path}: its dependency_versions is not a mapping, so it cannot take the first version of ${keys.join(", ")}; edit it by hand`,
       };
     }
@@ -134,6 +136,7 @@ export function firstVersionDependents(
       return {
         path,
         of: keys,
+        ...why("fix-by-hand", "unsafe-edit", path, null),
         error: `${path}: its dependency_versions cannot be written safely to take the first version of ${keys.join(", ")}; edit it by hand`,
       };
     }

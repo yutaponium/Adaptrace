@@ -33,6 +33,7 @@ import {
   withRecordedContent,
   withRecordedDependencies,
 } from "./record-kind";
+import { type Failure, why } from "./refusal";
 import { DATETIME } from "./schema";
 import { UNSAFE_SEEN } from "./seen";
 import { CLOCK_AHEAD_MS, isoSeconds, type Stamp, withModified } from "./stamps";
@@ -132,10 +133,13 @@ export function hiddenError(
   path: string,
   skip: Iterable<string>,
   option = "--ack",
-): string | null {
+): Failure | null {
   const hidden = hiddenDependencies(bundle, path, skip);
   if (hidden.length === 0) return null;
-  return `${path} is older than ${hidden.join(", ")}, which it depends on: this record would count as a review of those changes too; review the document against them, then give ${option} for each`;
+  return {
+    ...why("ack-dependency", "older-than-dependency", path),
+    error: `${path} is older than ${hidden.join(", ")}, which it depends on: this record would count as a review of those changes too; review the document against them, then give ${option} for each`,
+  };
 }
 
 // The time to record at for a document (frontmatter `fm`): not before its
@@ -170,6 +174,7 @@ export function recordStamp(
   // future, so the date itself is fixed first.
   if (latest > Date.now() + CLOCK_AHEAD_MS) {
     return {
+      ...why("fix-by-hand", "future-date", path, null),
       error: `${path} has a record or modified in the future; fix that date by hand first`,
     };
   }
@@ -186,6 +191,7 @@ export function recordStamp(
   }
   if (new Date(docStamp.at).getTime() < latest) {
     return {
+      ...why("fix-command", "at-before-record", path, null),
       error: `${path} has a record or modified later than ${stamp.at}; give a later --at`,
     };
   }
@@ -201,6 +207,7 @@ export function recordStamp(
     g.at === docStamp.at
   ) {
     return {
+      ...why("fix-command", "at-before-record", path, null),
       error: `${path} has a generated with this by and at; give a later --at`,
     };
   }
@@ -241,10 +248,11 @@ export function planStamp(
   // passes.
   if (options.errors !== false) {
     const refused = entryCheck(bundle, paths);
-    if (refused !== null) return { error: refused };
+    if (refused !== null) return refused;
     const broken = withErrors(bundle, paths);
     if (broken.length > 0) {
       return {
+        ...why("fix-by-hand", "validate-errors", null, null),
         error: `validate reports errors in ${broken.join(", ")}; fix them first`,
       };
     }
@@ -284,6 +292,7 @@ export function planStamp(
           !(Array.isArray(requests) && requests.length > 0)
         ) {
           return {
+            ...why("nothing-to-do", "no-change-since-record", path, null),
             error: `${path}: its content has not changed since its latest record: no record is needed for a change of other keys (set only modified); to record a review, use adaptrace review, with --meaning-changed when a change of a dependency changed its meaning`,
           };
         }
@@ -302,10 +311,13 @@ export function planStamp(
     // since must have been looked at too (ADR-072).
     if (options.verified && options.check !== false) {
       const refused = hiddenError(bundle, path, options.ack ?? []);
-      if (refused !== null) return { error: refused };
+      if (refused !== null) return refused;
     }
     if (documentHash(before, path) === null) {
-      return { error: `${path} cannot be read; fix its frontmatter first` };
+      return {
+        ...why("fix-by-hand", "unreadable-frontmatter", path, null),
+        error: `${path} cannot be read; fix its frontmatter first`,
+      };
     }
     const record = { ...docStamp };
     let text: string | null;
@@ -313,6 +325,7 @@ export function planStamp(
       text = addVerified(before, record);
       if (text === null) {
         return {
+          ...why("fix-by-hand", "unsafe-edit", path, null),
           error: `${path}: could not add to verified without losing an earlier entry; edit it by hand`,
         };
       }
@@ -330,6 +343,7 @@ export function planStamp(
       ]);
       if (text !== null && comments(text) < comments(before)) {
         return {
+          ...why("fix-by-hand", "unsafe-edit", path, null),
           error: `${path}: writing generated would remove a comment in the frontmatter; edit it by hand`,
         };
       }
@@ -337,6 +351,7 @@ export function planStamp(
       // not edited but added again).
       if (text === null) {
         return {
+          ...why("fix-by-hand", "unsafe-edit", path, null),
           error: `${path}: generated cannot be written safely (a quoted key, for example); edit it by hand`,
         };
       }
@@ -344,7 +359,11 @@ export function planStamp(
     // The content recorded, in content_sha256 (ADR-086), and what the
     // dependents compare with (ADR-088).
     const baselined = withRecordedContent(withModified(text, docStamp), path);
-    if (baselined === null) return { error: `${path}: ${UNSAFE_BASELINE}` };
+    if (baselined === null)
+      return {
+        ...why("fix-by-hand", "unsafe-edit", path, null),
+        error: `${path}: ${UNSAFE_BASELINE}`,
+      };
     changes.push({
       path,
       before,
@@ -370,7 +389,7 @@ export function planStamp(
       options.check !== false
     ) {
       const refused = hiddenError(after, change.path, options.ack ?? []);
-      if (refused !== null) return { error: refused };
+      if (refused !== null) return refused;
     }
     const recorded = withRecordedDependencies(
       change.text,
@@ -381,7 +400,10 @@ export function planStamp(
       options.also,
     );
     if (recorded === null) {
-      return { error: `${change.path}: ${UNSAFE_SEEN}` };
+      return {
+        ...why("fix-by-hand", "unsafe-edit", change.path, null),
+        error: `${change.path}: ${UNSAFE_SEEN}`,
+      };
     }
     change.text = recorded;
   }
@@ -399,7 +421,7 @@ export function planStamp(
     stamp,
     (p) => planned.get(p)?.text ?? readFileSync(join(bundle.root, p), "utf8"),
   );
-  if ("error" in dependents) return { error: dependents.error };
+  if ("error" in dependents) return dependents;
   for (const d of dependents) {
     // One recorded in this write takes the entry in its own text.
     const own = planned.get(d.path);

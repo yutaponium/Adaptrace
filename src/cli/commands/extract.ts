@@ -8,11 +8,11 @@ import { isoSeconds } from "../../stamps";
 import {
   type Command,
   type Context,
+  failure,
   llmCommand,
   openBundle,
   parseTimeout,
   pickFormat,
-  RefusedError,
   UsageError,
 } from "../shared";
 
@@ -39,7 +39,7 @@ export async function runExtract({
   // take the drafts is told first.
   if (values.write) {
     const refused = entryCheck(bundle, []);
-    if (refused !== null) throw new RefusedError(refused);
+    if (refused !== null) throw failure(refused);
   }
   const outcome = await extract(bundle, await extractContext(bundle, meeting), {
     command: llm,
@@ -64,7 +64,7 @@ export async function runExtract({
         failed: outcome.result.proposals.map((p, n) => ({
           path: p.path,
           error:
-            refusals[n] ??
+            refusals[n]?.error ??
             "another draft was refused, and the drafts are written together",
         })),
       }

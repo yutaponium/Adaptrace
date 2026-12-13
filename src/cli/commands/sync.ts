@@ -10,17 +10,17 @@ import {
 import { loadBacklog } from "../../backlog-files";
 import { entryCheck } from "../../conformance";
 import { plural, syncToJson } from "../../output";
-import { changedMessage, changedSince } from "../../write-check";
+import { changedSince } from "../../write-check";
 import {
   type Command,
   type Context,
+  changedRefusal,
   DEFAULT_BACKLOG,
   failure,
   isDirectory,
   openBundle,
   pickFormat,
   pickOption,
-  RefusedError,
   UsageError,
 } from "../shared";
 
@@ -88,7 +88,7 @@ export async function runSync({ bundleDir, values }: Context): Promise<number> {
   // follow the rules is left out of the plan.
   if (values.write) {
     const refused = entryCheck(bundle, []);
-    if (refused !== null) throw new RefusedError(refused);
+    if (refused !== null) throw failure(refused);
   }
   const plan = planSync(bundle, backlog, {
     direction: direction as Direction,
@@ -113,7 +113,7 @@ export async function runSync({ bundleDir, values }: Context): Promise<number> {
         )
       ).map((p) => posix.join(backlogDir, p)),
     ];
-    if (changed.length > 0) throw new RefusedError(changedMessage(changed));
+    if (changed.length > 0) throw changedRefusal(changed);
     await applySync(plan, bundle.root, backlogDir);
   }
   console.log(

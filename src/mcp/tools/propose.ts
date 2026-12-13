@@ -64,8 +64,8 @@ export function registerProposeDocument(
       if ("error" in drafted) {
         return failed(
           drafted.exists
-            ? `${drafted.error}; use propose_update`
-            : drafted.error,
+            ? { ...drafted, error: `${drafted.error}; use propose_update` }
+            : drafted,
         );
       }
       return json({
@@ -200,7 +200,7 @@ export function registerProposeUpdate(
           body: body === undefined ? undefined : withoutFrontmatter(body),
         },
       );
-      if ("error" in change) return failed(change.error);
+      if ("error" in change) return failed(change);
       return proposeIfReadable(bundle, found, change.before, change.text);
     },
   );

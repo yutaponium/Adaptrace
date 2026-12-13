@@ -493,11 +493,16 @@ test("each command checks the options it does not read", async () => {
   expect(String(error.mock.calls.at(-1)?.[0])).toContain(
     "--write is only for migrate, extract, health, sync, meeting, new, supersede, stamp, set, link and review",
   );
+  expect(log).not.toHaveBeenCalled();
+  // With --format json, the usage error is printed as JSON too (ADR-107).
   expect(await run(["init", "--format", "json"])).toBe(2);
   expect(String(error.mock.calls.at(-1)?.[0])).toContain(
     "--format is only for validate, migrate, graph,",
   );
-  expect(log).not.toHaveBeenCalled();
+  expect(JSON.parse(String(log.mock.calls.at(-1)?.[0]))).toMatchObject({
+    refused: [{ path: null, code: "usage", action: "fix-command" }],
+  });
+  log.mockClear();
   // An unknown command is reported before its options.
   expect(await run(["nope", "--done", "x"])).toBe(2);
   expect(String(error.mock.calls.at(-1)?.[0])).toContain(

@@ -33,6 +33,7 @@ import {
   UsageError,
 } from "./cli/shared";
 import { USAGE } from "./cli/usage";
+import { type Refusal, refusalsOf, usageError } from "./refusal";
 
 // In the order of --help: the lists of commands in messages follow it.
 const COMMANDS: readonly Command[] = [
@@ -67,6 +68,29 @@ function andList(words: readonly string[]): string {
   return words.length < 2
     ? words.join("")
     : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;
+}
+
+// Whether the command line asks for JSON: a refusal is printed as JSON
+// then too (ADR-107), even when the options cannot be parsed.
+function wantsJson(args: readonly string[]): boolean {
+  return args.some(
+    (a, i) =>
+      a === "--format=json" || (a === "--format" && args[i + 1] === "json"),
+  );
+}
+
+// A refusal as --format json prints it: on stdout, where the output would
+// have been; the message stays on stderr.
+function printRefusals(refusals: Refusal[]): void {
+  // The keys in one order, whichever planner made the refusal.
+  const refused = refusals.map(({ path, code, action, message, command }) => ({
+    path,
+    code,
+    action,
+    message,
+    command,
+  }));
+  console.log(JSON.stringify({ refused }, null, 2));
 }
 
 export async function run(args: string[]): Promise<number> {
@@ -121,6 +145,7 @@ export async function run(args: string[]): Promise<number> {
     // A refusal by the bundle's state: its advice alone, with no usage
     // to bury it (ADR-095).
     if (e instanceof RefusedError) {
+      if (wantsJson(args)) printRefusals(e.refusals);
       console.error(`adaptrace: ${e.message}`);
       return 1;
     }
@@ -128,7 +153,9 @@ export async function run(args: string[]): Promise<number> {
       e instanceof UsageError ||
       (e as { code?: string }).code?.startsWith("ERR_PARSE_ARGS")
     ) {
-      console.error(`adaptrace: ${(e as Error).message}\n\n${USAGE}`);
+      const message = (e as Error).message;
+      if (wantsJson(args)) printRefusals(refusalsOf(usageError(message)));
+      console.error(`adaptrace: ${message}\n\n${USAGE}`);
       return 2;
     }
     throw e;

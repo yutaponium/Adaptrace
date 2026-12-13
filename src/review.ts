@@ -28,7 +28,7 @@ import {
   writtenAs,
 } from "./link";
 import type { RecordKind } from "./record-kind";
-import { usageError } from "./refusal";
+import { usageError, why } from "./refusal";
 import { fileSha256, localResources, recordResources } from "./resource";
 import { hiddenDependencies, hiddenError, planStamp } from "./stamp";
 import { type Stamp, timeOf } from "./stamps";
@@ -124,21 +124,32 @@ function planReviewed(
   const ack = ackedDocuments(bundle, options.ack ?? []);
   if ("error" in ack) return ack;
   const doc = bundle.concepts.get(path);
-  if (doc === undefined) return { error: `${path} is not in the bundle` };
+  if (doc === undefined)
+    return {
+      ...why("fix-command", "not-in-bundle", path, null),
+      error: `${path} is not in the bundle`,
+    };
   // The entry check (ADR-082).
   const refusedEntry = entryCheck(bundle, [path]);
-  if (refusedEntry !== null) return { error: refusedEntry };
+  if (refusedEntry !== null) return refusedEntry;
   const fm = doc.frontmatter;
   const list = fm.review_requested;
   if (list !== undefined && list !== null && !Array.isArray(list)) {
-    return { error: `review_requested in ${path} is not a list; fix it first` };
+    return {
+      ...why("fix-by-hand", "invalid-review-requested", path, null),
+      error: `review_requested in ${path} is not a list; fix it first`,
+    };
   }
   const entries: unknown[] = Array.isArray(list) ? list : [];
   if (entries.length === 0 && because.length > 0) {
-    return { error: `${path} has no review request` };
+    return {
+      ...why("nothing-to-do", "no-review-request", path, null),
+      error: `${path} has no review request`,
+    };
   }
   if (entries.length === 0 && options.keepRequests) {
     return {
+      ...why("fix-command", "no-review-request", path, null),
       error: `${path} has no review request; leave out --keep-requests`,
     };
   }
@@ -151,7 +162,10 @@ function planReviewed(
         u.from === path && u.kind !== "references" && u.reason !== "missing",
     )
   ) {
-    return { error: `validate reports errors in ${path}; fix them first` };
+    return {
+      ...why("fix-by-hand", "validate-errors", path, null),
+      error: `validate reports errors in ${path}; fix them first`,
+    };
   }
   const from = (e: unknown): string | null => {
     const b =
@@ -174,6 +188,7 @@ function planReviewed(
     });
     if (!hits.some(Boolean)) {
       return {
+        ...why("fix-command", "no-such-review-request", path, null),
         error: `${path} has no review request because of /${to ?? want}`,
       };
     }
@@ -189,6 +204,7 @@ function planReviewed(
     )
   ) {
     return {
+      ...why("fix-by-hand", "invalid-review-requested", path, null),
       error: `${path} has a review request stale cannot read (no by, or an at without a UTC offset, for example); fix it by hand first`,
     };
   }
@@ -203,12 +219,19 @@ function planReviewed(
   const moved = frontmatterMoved(doc);
   if (moved === true) {
     return {
+      ...why("record-change-first", "unrecorded-change", path, null),
       error: `${path}: its title, dependency keys or sources changed by hand after Adaptrace last wrote or recorded it; review records a body edited by hand only: record that change with adaptrace stamp first, or undo a dependency edited by hand and make it with adaptrace link`,
     };
   }
   // Never recorded: a review of no recorded content would date it.
   if (!options.changed && !recorded) {
     return {
+      ...why(
+        "stamp-first",
+        "no-content-record",
+        path,
+        `adaptrace stamp ${path} --by <you>`,
+      ),
       error: `${path} has no record of its content (generated); record its content as it is with adaptrace stamp first, or give --meaning-changed when its meaning changed, so its dependents are to be reviewed (ADR-103)`,
     };
   }
@@ -221,13 +244,16 @@ function planReviewed(
     unchangedSinceBaseline(doc) &&
     !hasReasonToReview(bundle, path, entries)
   ) {
-    return { error: unchangedError(path, changedOption) };
+    return {
+      ...why("fix-command", "meaning-unchanged", path, null),
+      error: unchangedError(path, changedOption),
+    };
   }
   const refused = hiddenError(bundle, path, [
     ...ack,
     ...settledBecause(bundle, path, entries, kept),
   ]);
-  if (refused !== null) return { error: refused };
+  if (refused !== null) return refused;
   const before = read(path);
   // The files named in resource and sources: recorded only when the
   // person reviewed them too (stale keeps them otherwise).
@@ -236,12 +262,14 @@ function planReviewed(
     const named = localResources(bundle, doc);
     if (named.length === 0) {
       return {
+        ...why("fix-command", "no-local-file", path, null),
         error: `${path} names no local file in resource or sources; leave out --files`,
       };
     }
     const unreadable = named.filter((r) => fileSha256(r.file) === null);
     if (unreadable.length > 0) {
       return {
+        ...why("fix-by-hand", "unreadable-file", path, null),
         error: `${path}: ${unreadable.map((r) => r.raw).join(", ")} cannot be read, so its SHA-256 cannot be recorded; fix resource or sources first`,
       };
     }
@@ -267,6 +295,7 @@ function planReviewed(
         );
   if (edited === null || comments(edited) < comments(before)) {
     return {
+      ...why("fix-by-hand", "unsafe-edit", path, null),
       error: `${path}: ${Object.keys(files).length > 0 ? "the frontmatter" : "review_requested"} cannot be edited safely; edit it by hand`,
     };
   }
@@ -280,7 +309,11 @@ function planReviewed(
   });
   if ("error" in plan) return plan;
   const [change] = plan.changes;
-  if (change === undefined) return { error: `${path}: nothing to record` };
+  if (change === undefined)
+    return {
+      ...why("nothing-to-do", "nothing-to-record", path, null),
+      error: `${path}: nothing to record`,
+    };
   return {
     path,
     before,
@@ -314,7 +347,11 @@ export function planWholeReview(
   const ack = ackedDocuments(bundle, options.ack ?? []);
   if ("error" in ack) return ack;
   const doc = bundle.concepts.get(path);
-  if (doc === undefined) return { error: `${path} is not in the bundle` };
+  if (doc === undefined)
+    return {
+      ...why("fix-command", "not-in-bundle", path, null),
+      error: `${path} is not in the bundle`,
+    };
   const fm = doc.frontmatter;
   const usable = (e: unknown) => wellFormedRecord(e);
   const unset: string[] = [];
@@ -349,13 +386,16 @@ export function planWholeReview(
     unchangedSinceBaseline(doc) &&
     !hasReasonToReview(bundle, path, entries)
   ) {
-    return { error: unchangedError(path, "--meaning-changed") };
+    return {
+      ...why("fix-command", "meaning-unchanged", path, null),
+      error: unchangedError(path, "--meaning-changed"),
+    };
   }
   const refused = hiddenError(bundle, path, [
     ...ack,
     ...settledBecause(bundle, path, entries, []),
   ]);
-  if (refused !== null) return { error: refused };
+  if (refused !== null) return refused;
   const before = read(path);
   const edited =
     unset.length === 0 && Object.keys(set).length === 0
@@ -363,6 +403,7 @@ export function planWholeReview(
       : safeEdit(before, set, unset);
   if (edited === null || comments(edited) < comments(before)) {
     return {
+      ...why("fix-by-hand", "unsafe-edit", path, null),
       error: `${path}: its records cannot be rewritten safely (a comment, a quoted key or another form the edit would change); edit the frontmatter by hand`,
     };
   }
@@ -379,7 +420,11 @@ export function planWholeReview(
   });
   if ("error" in plan) return plan;
   const [change] = plan.changes;
-  if (change === undefined) return { error: `${path}: nothing to record` };
+  if (change === undefined)
+    return {
+      ...why("nothing-to-do", "nothing-to-record", path, null),
+      error: `${path}: nothing to record`,
+    };
   // A document the migration of dates left has no created, and no
   // command writes it after the migration: the review writes it, with the
   // earliest record the document had or now has (as the migration of

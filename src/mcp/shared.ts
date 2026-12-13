@@ -4,6 +4,7 @@ import type { Bundle } from "../bundle";
 import { DONE_STATES } from "../coverage";
 import { parseDocument } from "../frontmatter";
 import { proposal } from "../propose";
+import { type Refusal, refusalsOf, usageError } from "../refusal";
 
 export interface McpOptions {
   bundle: string;
@@ -19,8 +20,19 @@ export function json(value: unknown): ToolResult {
   return { content: [{ type: "text", text: JSON.stringify(value, null, 2) }] };
 }
 
-export function fail(message: string): ToolResult {
-  return { content: [{ type: "text", text: message }], isError: true };
+// A tool's refusal: the message, then the refusal as JSON (ADR-107). A
+// tool's own check of its input is a usage error, as the CLI's is.
+export function fail(
+  message: string,
+  refused: readonly Refusal[] = refusalsOf(usageError(message)),
+): ToolResult {
+  return {
+    content: [
+      { type: "text", text: message },
+      { type: "text", text: JSON.stringify({ refused }, null, 2) },
+    ],
+    isError: true,
+  };
 }
 
 export const READ_ONLY = { readOnlyHint: true, openWorldHint: false } as const;
@@ -36,9 +48,19 @@ export function proposeIfReadable(
 ) {
   const parsed = parseDocument(text);
   if (!parsed.ok || parsed.frontmatter === null) {
-    return fail(
-      "the proposed frontmatter would not read back as YAML; edit the document by hand",
-    );
+    {
+      const message =
+        "the proposed frontmatter would not read back as YAML; edit the document by hand";
+      return fail(message, [
+        {
+          path,
+          code: "unsafe-edit",
+          action: "fix-by-hand",
+          message,
+          command: null,
+        },
+      ]);
+    }
   }
   return json(proposal(bundle, path, before, text));
 }

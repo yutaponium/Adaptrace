@@ -12,6 +12,7 @@ import { backfillable, latestRecords } from "./drift";
 import { DELIMITER, parseDocument } from "./frontmatter";
 import { BASELINE_KEY, hashable, safeBaseline } from "./hash";
 import { git, verifiedRange } from "./history";
+import { why } from "./refusal";
 import { DATETIME, DEPENDENCY_KEY_NAMES, RESERVED_FILENAMES } from "./schema";
 import { withRefreshedSeen } from "./seen";
 import type { StampChange, StampPlan } from "./stamp";
@@ -416,7 +417,10 @@ export function planBackfill(
   );
   const checked = gitCheck(bundle, candidates);
   if (checked.refused !== null) {
-    return { error: `${checked.refused}; no hash is added` };
+    return {
+      ...why("fix-by-hand", "hash-not-checked", null, null),
+      error: `${checked.refused}; no hash is added`,
+    };
   }
   const changes: StampChange[] = [];
   for (const concept of candidates) {

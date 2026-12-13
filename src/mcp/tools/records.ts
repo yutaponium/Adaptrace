@@ -16,6 +16,7 @@ import { withoutFrontmatter } from "../../llm";
 import { planMigrate } from "../../migration";
 import { linkChangeToJson, stampToJson, supersedeToJson } from "../../output";
 import { proposeFiles } from "../../propose";
+import { refusalsOf } from "../../refusal";
 import { planReview } from "../../review";
 import { planStamp } from "../../stamp";
 import { isoSeconds } from "../../stamps";
@@ -101,31 +102,59 @@ const HINTS: [RegExp, string][] = [
 // (ADR-089). Migrating the whole bundle has no tool (ADR-082, ADR-084):
 // from "adaptrace migrate" to the end of its clause, it stays as the
 // CLI's, its options too. The rest names the tools.
-export function failed(message: string) {
+// The refusal goes with it as JSON (ADR-107), each message and command in
+// the tools' words.
+export function failed(f: string | { error: string }) {
+  const failure = typeof f === "string" ? { error: f } : f;
+  const refused = refusalsOf(failure).map(
+    ({ path, code, action, message, command }) => ({
+      path,
+      code,
+      action,
+      message: inTools(message),
+      command: command === null ? null : toolCommand(command),
+    }),
+  );
+  return fail(inTools(failure.error), refused);
+}
+
+// A refusal's command as the tool to call: the CLI's own command for
+// migrating the whole bundle, which has no tool.
+function toolCommand(command: string): string {
+  const migrate = /^adaptrace migrate (\S+)( --reviewed)? --by <you>$/.exec(
+    command,
+  );
+  if (migrate !== null) {
+    return `propose_migrate with path: "${migrate[1]}"${migrate[2] ? ", reviewed: true" : ""} and by`;
+  }
+  const stamp = /^adaptrace stamp (\S+) --by <you>$/.exec(command);
+  if (stamp !== null) return `propose_stamp with paths: ["${stamp[1]}"] and by`;
+  return `the CLI's ${command}`;
+}
+
+function inTools(message: string): string {
   const tools = (m: string) =>
     HINTS.reduce((t, [from, to]) => t.replace(from, to), m);
-  return fail(
-    message
-      .split(/(adaptrace migrate[^;]*)/)
-      .map((part, n) =>
-        n % 2 === 0
-          ? tools(part)
-          : part.startsWith("adaptrace migrate <document>")
-            ? tools(
-                part.replace(
-                  /^adaptrace migrate <document>((?: --[\w-]+(?: <you>)?)*)/,
-                  (_, options: string) =>
-                    `propose_migrate with ${[...options.matchAll(/--([\w-]+)/g)]
-                      .map(([, o]) => (o === "by" ? "by" : `${o}: true`))
-                      .join(" and ")}`,
-                ),
-              )
-            : `the CLI's ${part}`,
-      )
-      .join("")
-      .replace(/\brun propose_migrate\b/g, "call propose_migrate")
-      .replace(/ with propose_migrate with\b/g, ": call propose_migrate with"),
-  );
+  return message
+    .split(/(adaptrace migrate[^;]*)/)
+    .map((part, n) =>
+      n % 2 === 0
+        ? tools(part)
+        : part.startsWith("adaptrace migrate <document>")
+          ? tools(
+              part.replace(
+                /^adaptrace migrate <document>((?: --[\w-]+(?: <you>)?)*)/,
+                (_, options: string) =>
+                  `propose_migrate with ${[...options.matchAll(/--([\w-]+)/g)]
+                    .map(([, o]) => (o === "by" ? "by" : `${o}: true`))
+                    .join(" and ")}`,
+              ),
+            )
+          : `the CLI's ${part}`,
+    )
+    .join("")
+    .replace(/\brun propose_migrate\b/g, "call propose_migrate")
+    .replace(/ with propose_migrate with\b/g, ": call propose_migrate with");
 }
 
 // Written as given, as the CLI's --by; only an empty one is refused.
@@ -203,7 +232,7 @@ export function registerProposeLink(
           },
         ),
       );
-      if ("error" in change) return failed(change.error);
+      if ("error" in change) return failed(change);
       const c = checked(bundle, [change]);
       return json(
         withProposedFiles(
@@ -277,7 +306,7 @@ export function registerProposeStamp(
           { verified: false, given: false, firstVersion: true },
         ),
       );
-      if ("error" in plan) return failed(plan.error);
+      if ("error" in plan) return failed(plan);
       const c = checked(bundle, plan.changes);
       return json(
         withProposedFiles(
@@ -329,7 +358,7 @@ export function registerProposeSupersede(
           given: false,
         }),
       );
-      if ("error" in plan) return failed(plan.error);
+      if ("error" in plan) return failed(plan);
       const c = checked(bundle, plan.changes);
       return json(
         withProposedFiles(
@@ -408,7 +437,7 @@ export function registerProposeReview(
       if (found === null) return fail(`'${path}' is not a document`);
       const read = readerOf(opened);
       const original = planned(() => read(found));
-      if (typeof original !== "string") return failed(original.error);
+      if (typeof original !== "string") return failed(original);
       // The review works on the document as the fix leaves it.
       // As for propose_update: an empty body would erase the text, and a
       // frontmatter given with the body is not part of it.
@@ -441,7 +470,7 @@ export function registerProposeReview(
           },
         ),
       );
-      if ("error" in reviewed) return failed(reviewed.error);
+      if ("error" in reviewed) return failed(reviewed);
       const change = { ...reviewed, before: original };
       const c = checked(opened, [change]);
       return json(
@@ -500,7 +529,7 @@ export function registerProposeMigrate(
       const found = findConcept(bundle, path);
       if (found === null) return fail(`'${path}' is not a document`);
       const acked = ackedDocuments(bundle, ack ?? [], "ack");
-      if ("error" in acked) return failed(acked.error);
+      if ("error" in acked) return failed(acked);
       const plan = planned(() =>
         planMigrate(
           bundle,
@@ -515,7 +544,7 @@ export function registerProposeMigrate(
           },
         ),
       );
-      if ("error" in plan) return failed(plan.error);
+      if ("error" in plan) return failed(plan);
       const c = checked(bundle, plan.changes);
       return json(
         withProposedFiles(

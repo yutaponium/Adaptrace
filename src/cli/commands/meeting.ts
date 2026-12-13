@@ -32,6 +32,7 @@ import { isoSeconds } from "../../stamps";
 import {
   type Command,
   type Context,
+  failure,
   llmCommand,
   localDate,
   openBundle,
@@ -39,7 +40,6 @@ import {
   parseTimeout,
   pickFormat,
   pickOption,
-  RefusedError,
   UsageError,
 } from "../shared";
 
@@ -128,7 +128,7 @@ export async function runMeeting({
   // extract does; the draft itself is checked before it is written.
   if (values.write) {
     const refused = entryCheck(bundle, []);
-    if (refused !== null) throw new RefusedError(refused);
+    if (refused !== null) throw failure(refused);
   }
   // A taken path refuses --write: say so before any LLM call, with the
   // plan, in the same shape as the usual output.
@@ -274,7 +274,7 @@ export async function runMeeting({
   if (values.write && proposal && draftErrors) {
     writeError = errorNote;
   } else if (refused !== null) {
-    writeError = refused;
+    writeError = refused.error;
   } else if (values.write && proposal) {
     const full = join(bundle.root, draft.path);
     try {

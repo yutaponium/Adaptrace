@@ -319,7 +319,7 @@ export function newDocument(
     [],
     [{ path: file, text }],
   );
-  if (refused !== null) return { error: refused };
+  if (refused !== null) return refused;
   return {
     proposal: proposal(bundle, file, "", text, now),
     frontmatter: (written.ok ? written.frontmatter : null) ?? frontmatter,
