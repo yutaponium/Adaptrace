@@ -300,6 +300,8 @@ test("supersede records the rewrite in content_sha256, so it is no stale-generat
   expect(
     await run([
       "supersede",
+      "--by",
+      "adaptrace/test",
       "decisions/mail.md",
       "decisions/sns.md",
       "--at",
@@ -356,6 +358,8 @@ test("supersede refuses to relink a document whose content changed before withou
   expect(
     await run([
       "supersede",
+      "--by",
+      "adaptrace/test",
       "decisions/mail.md",
       "decisions/sns.md",
       "--at",
@@ -398,6 +402,8 @@ test("a new document and supersede at the same time, as the skills run them, lea
   expect(
     await run([
       "supersede",
+      "--by",
+      "adaptrace/test",
       "decisions/sns.md",
       "decisions/push.md",
       "--at",
@@ -601,6 +607,8 @@ test("supersede refuses an --at before a later record of the new document", asyn
   expect(
     await run([
       "supersede",
+      "--by",
+      "adaptrace/test",
       "decisions/mail.md",
       "decisions/sns.md",
       "--at",
@@ -618,6 +626,8 @@ test("after supersede's rewrite, a body change is reported as the body only", as
   capture();
   await run([
     "supersede",
+    "--by",
+    "adaptrace/test",
     "decisions/mail.md",
     "decisions/sns.md",
     "--at",
@@ -810,6 +820,8 @@ test("stamp records generated after supersede's rewrite, and reads only the fron
   capture();
   await run([
     "supersede",
+    "--by",
+    "adaptrace/test",
     "decisions/mail.md",
     "decisions/sns.md",
     "--at",

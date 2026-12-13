@@ -283,7 +283,7 @@ title: Switch the authentication provider to IdP-Y
 Once the new Decision exists, replace the old one with `supersede`. It writes `supersedes` in the new Decision and marks the old Decision with `status: deprecated`. The old Decision's history is kept, and it drops out of the `impact` and `stale` lists. It also moves the documents that pointed to the old Decision to the new one.
 
 ```bash
-adaptrace supersede decisions/auth-provider.md decisions/auth-provider-y.md
+adaptrace supersede decisions/auth-provider.md decisions/auth-provider-y.md --by human:sato
 ```
 
 - It writes `supersedes` in the new Decision, which takes over the requirements the old Decision satisfied and its other dependencies

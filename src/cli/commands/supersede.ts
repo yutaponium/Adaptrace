@@ -1,4 +1,3 @@
-import pkg from "../../../package.json";
 import { findConcept } from "../../impact";
 import {
   pushWriteTail,
@@ -31,6 +30,13 @@ export async function runSupersede({
   if (dir === undefined || newArg === undefined) {
     throw new UsageError("supersede needs the old and the new document");
   }
+  // The person who decided the replacement: not guessed, as stamp, link
+  // and review take it.
+  if (values.by === undefined || values.by.trim() === "") {
+    throw new UsageError(
+      "supersede needs --by: who decided the replacement, such as human:sato",
+    );
+  }
   const bundle = await openBundle(bundleDir);
   const found = (arg: string) => {
     const path = findConcept(bundle, arg);
@@ -46,7 +52,7 @@ export async function runSupersede({
   const newPath = found(newArg);
   // Only the documents it changes are read.
   const plan = planSupersede(bundle, oldPath, newPath, readerFor(bundle.root), {
-    by: values.by ?? `adaptrace/${pkg.version}`,
+    by: values.by,
     at,
     given: values.at !== undefined,
   });

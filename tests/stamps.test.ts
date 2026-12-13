@@ -380,6 +380,8 @@ test("supersede puts a new modified before a new generated", async () => {
     spyOn(console, "log").mockImplementation(() => {});
     await run([
       "supersede",
+      "--by",
+      "adaptrace/test",
       "decisions/old.md",
       "decisions/new.md",
       "--bundle",
@@ -410,6 +412,8 @@ test("supersede --at in the past does not move a later modified back", async () 
     spyOn(console, "log").mockImplementation(() => {});
     await run([
       "supersede",
+      "--by",
+      "adaptrace/test",
       "decisions/old.md",
       "decisions/new.md",
       "--bundle",

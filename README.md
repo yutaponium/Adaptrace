@@ -242,7 +242,7 @@ adaptrace assess requirements/security-mfa.md --llm "claude -p"
 adaptrace new tasks/confirm-csv --type Task --title "CSVの出力の仕様を確認する" --set state=to_do --set owner=sato
 
 # 判断を置き換える。古い判断を指していた文書を新しい判断に付け替え、見直しの対象を示す（--write で書き込む）
-adaptrace supersede decisions/adr-0001-sendgrid.md decisions/adr-0002-ses.md
+adaptrace supersede decisions/adr-0001-sendgrid.md decisions/adr-0002-ses.md --by human:sato
 
 # 依存関係を変える。依存先を追加した文書には、見直しの依頼を書く（--write で書き込む）
 adaptrace link tasks/sender.md --add depends_on=/decisions/adr-0002-ses.md --by human:sato

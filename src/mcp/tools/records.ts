@@ -6,7 +6,6 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import pkg from "../../../package.json";
 import type { Bundle } from "../../bundle";
 import { withFiles } from "../../bundle";
 import { migrateToJson } from "../../cli/commands/migrate";
@@ -313,8 +312,7 @@ export function registerProposeSupersede(
         by: z
           .string()
           .refine((s) => s.trim() !== "", "by must not be empty")
-          .optional()
-          .describe("Who replaces it (default adaptrace/<version>)"),
+          .describe("Who decided the replacement, such as human:sato"),
       },
       annotations: READ_ONLY,
     },
@@ -326,7 +324,7 @@ export function registerProposeSupersede(
       if (newPath === null) return fail(`'${newArg}' is not a document`);
       const plan = planned(() =>
         planSupersede(bundle, oldPath, newPath, readerOf(bundle), {
-          by: by ?? `adaptrace/${pkg.version}`,
+          by,
           at: isoSeconds(new Date()),
           given: false,
         }),

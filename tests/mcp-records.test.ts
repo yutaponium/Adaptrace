@@ -404,9 +404,16 @@ test("the record tools refuse what the CLI refuses", async () => {
   const same = await mcp.call("propose_supersede", {
     old: "decisions/mail.md",
     new: "decisions/mail.md",
+    by: "human:sato",
   });
   expect(same.isError).toBe(true);
   expect(same.text).toBe("the old and the new document are the same");
+  // by is needed for propose_supersede too, as --by is for supersede.
+  const supersedeNoBy = await mcp.call("propose_supersede", {
+    old: "decisions/mail.md",
+    new: "decisions/sns.md",
+  });
+  expect(supersedeNoBy.isError).toBe(true);
   // by is needed, as --by is for the CLI.
   const noBy = await mcp.call("propose_review", { path: "tasks/setup.md" });
   expect(noBy.isError).toBe(true);

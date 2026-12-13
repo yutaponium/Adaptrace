@@ -86,6 +86,8 @@ test("supersede writes content_sha256 with the request on a relinked document ne
     expect(
       await run([
         "supersede",
+        "--by",
+        "adaptrace/test",
         "decisions/mail.md",
         "decisions/sns.md",
         "--bundle",
@@ -152,6 +154,8 @@ test("supersede refuses a document never recorded whose content changed after it
     expect(
       await run([
         "supersede",
+        "--by",
+        "adaptrace/test",
         "decisions/mail.md",
         "decisions/sns.md",
         "--bundle",
@@ -174,6 +178,8 @@ test("supersede refuses a document never recorded whose content changed after it
     expect(
       await run([
         "supersede",
+        "--by",
+        "adaptrace/test",
         "decisions/sms.md",
         "decisions/sns.md",
         "--bundle",
@@ -201,6 +207,8 @@ test("supersede refuses a new document never recorded whose content changed afte
     expect(
       await run([
         "supersede",
+        "--by",
+        "adaptrace/test",
         "decisions/mail.md",
         "decisions/sns.md",
         "--bundle",
@@ -216,6 +224,8 @@ test("supersede refuses a new document never recorded whose content changed afte
     expect(
       await run([
         "supersede",
+        "--by",
+        "adaptrace/test",
         "tasks/old.md",
         "tasks/sender.md",
         "--bundle",
@@ -352,6 +362,8 @@ test("supersede refuses a document never recorded whose content changed by hand 
     expect(
       await run([
         "supersede",
+        "--by",
+        "adaptrace/test",
         "decisions/mail.md",
         "decisions/sns.md",
         "--bundle",
@@ -366,6 +378,8 @@ test("supersede refuses a document never recorded whose content changed by hand 
     expect(
       await run([
         "supersede",
+        "--by",
+        "adaptrace/test",
         "tasks/old.md",
         "tasks/sender.md",
         "--bundle",
@@ -399,6 +413,8 @@ test("supersede tells the entry check's remedy for a request without content_sha
     expect(
       await run([
         "supersede",
+        "--by",
+        "adaptrace/test",
         "tasks/old.md",
         "tasks/sender.md",
         "--bundle",
