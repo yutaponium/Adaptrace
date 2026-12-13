@@ -117,7 +117,10 @@ export async function runNew({
         await readFile(`${full}.body`, "utf8").catch(() => null);
       if (aside && (await bodyNow()) !== raw) {
         writeError = changedMessage([`${proposal.path}.body`]);
-        refused.push(refusal("changed-after-read", proposal.path, writeError));
+        // The file that changed, as changedRefusal names it.
+        refused.push(
+          refusal("changed-after-read", `${proposal.path}.body`, writeError),
+        );
       } else if ((await createNew(full, proposal.content)) === "created") {
         proposal.written = true;
         // The body is in the document now: its file beside goes, unless it
