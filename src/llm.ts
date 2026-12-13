@@ -394,7 +394,7 @@ export async function assess(
       return {
         ...base,
         judgment,
-        withheld: `no verified proposed: ${item.path} has no record of its content (generated); record its content as it is with adaptrace stamp first (propose_stamp), which gives its dependents with no entry its version, or record the review with adaptrace review --meaning-changed (propose_review with meaningChanged: true) when its meaning changed (ADR-103)`,
+        withheld: `no verified proposed: ${item.path} has no record of its content (generated); record its content as it is with adaptrace stamp first (propose_stamp), or record the review with adaptrace review --meaning-changed (propose_review with meaningChanged: true) when its meaning changed (ADR-103)`,
         proposal: null,
       };
     }

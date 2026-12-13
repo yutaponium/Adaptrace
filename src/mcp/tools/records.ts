@@ -232,7 +232,7 @@ export function registerProposeStamp(
     {
       title: "Propose recording a change of the content",
       description:
-        "Record that the content of documents was changed (generated), and content_sha256 with the hash of the content, as adaptrace stamp does. Use it after editing a document by hand when the change is no review. To record a review, a wording fix included, use propose_review (ADR-089), which also settles review requests. A first record of a document whose content is as it was (no content_sha256, or the same hash) also writes its version to the dependents with a record and no entry for it (ADR-103): they are in changes (record dependency_versions) and files. Nothing is written; do not apply the result when errors is true (the CLI would not write it).",
+        "Record that the content of documents was changed (generated), and content_sha256 with the hash of the content, as adaptrace stamp does. Use it after editing a document by hand when the change is no review. To record a review, a wording fix included, use propose_review (ADR-089), which also settles review requests. A first record of a document written by hand (no content_sha256) also writes its version to the dependents with a record and no entry for it (ADR-103): they are in changes (record dependency_versions) and files. Nothing is written; do not apply the result when errors is true (the CLI would not write it).",
       inputSchema: {
         paths: z.array(z.string()).min(1),
         by: BY,

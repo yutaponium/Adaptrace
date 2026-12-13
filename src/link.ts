@@ -374,7 +374,7 @@ export function planLink(
   // alone, which validate warns about; as review refuses it (ADR-097).
   if (record === "verified" && latestRecords(fm).length === 0) {
     return {
-      error: `${path} has no record of its content (generated); record its content as it is with adaptrace stamp first, which gives its dependents with no entry its version, or give --meaning-changed when its meaning changed, so its dependents are to be reviewed (ADR-103)`,
+      error: `${path} has no record of its content (generated); record its content as it is with adaptrace stamp first, or give --meaning-changed when its meaning changed, so its dependents are to be reviewed (ADR-103)`,
     };
   }
   // A review, with or without a change of meaning, checks the

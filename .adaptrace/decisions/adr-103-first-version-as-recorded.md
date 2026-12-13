@@ -6,13 +6,13 @@ depends_on:
   - /decisions/adr-088-dependency-hash.md
   - /decisions/adr-097-first-record-ack.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-13T11:53:12Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-13T11:53:18Z }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-13T11:58:57Z }
 supersedes: /decisions/adr-102-first-version-dependents.md
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T11:53:18Z }
-content_sha256: { frontmatter: "v1:15402f705c936d4d6139714599a802612da8a79cfc99039ce64738295a8b1bdc", body: "v1:9d0f6d8ef84818c00cd7069b59b7558f79463c92d35ffaf6c3cbb290863c83eb" }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T11:58:57Z }
+content_sha256: { frontmatter: "v1:15402f705c936d4d6139714599a802612da8a79cfc99039ce64738295a8b1bdc", body: "v1:8ccf09811fe4b136edbdccf7e632c96e5434f6ec41b92b1e023545228d17c971" }
 dependency_versions:
-  /decisions/adr-088-dependency-hash.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T06:26:46Z, of: 15402f70/9d0f6d8e }
-  /decisions/adr-097-first-record-ack.md: { by: claude-code/claude-opus-5-5, at: 2026-12-13T06:45:49Z, of: 15402f70/9d0f6d8e }
+  /decisions/adr-088-dependency-hash.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T06:26:46Z, of: 15402f70/8ccf0981 }
+  /decisions/adr-097-first-record-ack.md: { by: claude-code/claude-opus-5-5, at: 2026-12-13T06:45:49Z, of: 15402f70/8ccf0981 }
 ---
 
 # 初めての版を依存元に書くのは、stamp が内容をそのまま記録するときだけにする
@@ -28,7 +28,8 @@ dependency_versions:
 
 ## 決定
 
-1. 初めての版を依存元に書くのは、`stamp`（MCPの `propose_stamp`）が文書の内容をそのまま記録するときだけにする。内容をそのまま記録するとは、`content_sha256` がないか、内容が `content_sha256` と同じことである
+1. 初めての版を依存元に書くのは、`stamp`（MCPの `propose_stamp`）が文書の内容をそのまま記録するときだけにする。内容をそのまま記録するとは、`content_sha256` がない文書を記録することである。Adaptraceが一度も書いていない、手書きの文書である
+   - `content_sha256` があって記録のない文書では書かない。Adaptraceは、記録のない文書に見直しの依頼を書くとき（`link`、`supersede`）にも `content_sha256` を更新し、記録は書かない。内容が `content_sha256` と同じでも、その書き込みで内容が変わっていることがある
 2. ほかのコマンドの記録では書かない。依存元は今までどおり `never reviewed against it` で `stale` に出る
    - 内容を変える書き込み：`supersede`、`link`、`sync` の取り込み、`set`、`assess` の更新案
    - 意味の変更を伝える記録：`review --meaning-changed`、`link --meaning-changed`
@@ -41,4 +42,5 @@ dependency_versions:
 
 - 内容や意味を変える書き込みは、依存元に伝わる
 - 手書きの文書を `stamp` だけで記録するなら、記録する順番によらず `stale` の結果が同じになる
+- 移行した文書や、Adaptraceが一度書いた文書など、`content_sha256` があって記録のない文書を `stamp` すると、依存元は今までどおり `stale` に出る
 - `stamp` の前に手で編集した、`content_sha256` のない文書では、依存元の記録の後に変えた内容も見直し済みになる。変えた日時が分からないためで、ADR-102と同じく受け入れる

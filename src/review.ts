@@ -209,7 +209,7 @@ function planReviewed(
   // Never recorded: a review of no recorded content would date it.
   if (!options.changed && !recorded) {
     return {
-      error: `${path} has no record of its content (generated); record its content as it is with adaptrace stamp first, which gives its dependents with no entry its version, or give --meaning-changed when its meaning changed, so its dependents are to be reviewed (ADR-103)`,
+      error: `${path} has no record of its content (generated); record its content as it is with adaptrace stamp first, or give --meaning-changed when its meaning changed, so its dependents are to be reviewed (ADR-103)`,
     };
   }
   // --changed with a content that is still what Adaptrace last wrote or

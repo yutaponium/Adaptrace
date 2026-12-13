@@ -34,7 +34,7 @@
 
 ### Changed
 
-- `stamp` が記録のない文書の内容をそのまま記録して、初めて版ができたときは、記録があってその文書の項目がない依存元に、その版を書くようにした（ADR-103）。依存元には `dependency_versions` の項目と `modified` だけを書く。これまでは、依存元を先に記録すると依存先の項目がなく、依存元が `stale` に出た。記録する順番で結果が変わっていた。内容をそのまま記録するとは、`content_sha256` がないか、内容が `content_sha256` と同じことである。内容や意味を変える書き込み（`supersede`、`link`、`sync`、`set`、`assess` の更新案、`review --meaning-changed`）では書かない。依存元はその変更を見ていないためである。`stamp` の出力とJSONでは、項目を書いた依存元の `record` を `dependency_versions` とする
+- `stamp` が記録のない文書の内容をそのまま記録して、初めて版ができたときは、記録があってその文書の項目がない依存元に、その版を書くようにした（ADR-103）。依存元には `dependency_versions` の項目と `modified` だけを書く。これまでは、依存元を先に記録すると依存先の項目がなく、依存元が `stale` に出た。記録する順番で結果が変わっていた。内容をそのまま記録するとは、`content_sha256` がない手書きの文書を記録することである。内容や意味を変える書き込み（`supersede`、`link`、`sync`、`set`、`assess` の更新案、`review --meaning-changed`）では書かない。依存元はその変更を見ていないためである。`stamp` の出力とJSONでは、項目を書いた依存元の `record` を `dependency_versions` とする
 - `supersede` で新しい文書の `generated` を進めるときは、`by` も `--by` の値にするようにした（ADR-100）。これまでは `at` だけを進め、`by` は元の作者のまま残していた。新しい文書を書いた人が、置き換えの日時に変えたという記録になっていた
 - 下書き（`status: draft`）の依存関係の変更を、`sync` の取り込みと `supersede` でも `link` と同じく記録するようにした（ADR-096）。`sync` は、下書きに取り込んだ依存先の今の版を `dependency_versions` に書く。これまでは書かず、下書きが `stale` に出ていた。`supersede` は、付け替える下書きに見直しの依頼を書かず、`generated` を `--by` と書く日時で進める。これまでは依頼だけを書き、下書きに依存する文書が `stale` に出なかった
 - `link --reviewed` は、記録のない文書を `review` と同じく断るようにした。`assess` も、記録のない文書には `verified` の案を作らない。これまでは `verified` だけを書き、`validate` が警告する文書ができていた。`--meaning-changed` を付けて `generated` で記録するか、先に `stamp` で記録する

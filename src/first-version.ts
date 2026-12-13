@@ -1,7 +1,7 @@
 import type { Bundle } from "./bundle";
 import { recordsCheck } from "./conformance";
 import type { Frontmatter } from "./frontmatter";
-import { baselineHash, sameHash } from "./hash";
+import { baselineHash } from "./hash";
 import { updatedOf } from "./history";
 import {
   entryOf,
@@ -39,17 +39,13 @@ export function firstVersionDependents(
   stamp: Stamp,
   read: (path: string) => string,
 ): DependentWrite[] | { error: string; path: string; of: string[] } {
-  // Only one whose content is recorded as it was: with no content_sha256
-  // before, or the same one. A content the write changed is a change the
-  // dependents did not see (ADR-103).
-  const asItWas = (p: string) => {
-    const was = baselineHash(before.concepts.get(p)?.frontmatter);
-    if (was.kind === "none") return true;
-    const now = baselineHash(after.concepts.get(p)?.frontmatter);
-    return (
-      was.kind === "hash" && now.kind === "hash" && sameHash(was.hash, now.hash)
-    );
-  };
+  // Only one Adaptrace never wrote: with no content_sha256 before. Its
+  // content is then as its author wrote it. Adaptrace refreshes
+  // content_sha256 when it rewrites a document with no record (link's and
+  // supersede's review requests), a change the dependents did not see; and
+  // a content changed since content_sha256 is one too (ADR-103).
+  const asItWas = (p: string) =>
+    baselineHash(before.concepts.get(p)?.frontmatter).kind === "none";
   const firsts = written.filter(
     (p) =>
       versionOf(before.concepts.get(p)?.frontmatter) === null &&

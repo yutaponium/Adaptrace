@@ -435,6 +435,13 @@ async function put(dir: string, path: string, text: string) {
   await writeFile(join(dir, path), baselined(text, path));
 }
 
+// A document written by hand, which Adaptrace never wrote: no
+// content_sha256.
+async function hand(dir: string, path: string, text: string) {
+  await mkdir(join(dir, path, ".."), { recursive: true });
+  await writeFile(join(dir, path), text);
+}
+
 const needsOf = async (dir: string, target: string) => {
   const b = await loadBundle(dir);
   return Object.fromEntries(
@@ -2113,9 +2120,9 @@ test("a review records a dependency it reviewed itself, though a request about i
 
 // ADR-102: a document getting its first version gives the documents that
 // depend on it, recorded and with no entry for it, that version.
-test("stamp gives a recorded dependent with no entry the first version of its dependency, whatever the order (ADR-102)", async () => {
+test("stamp gives a recorded dependent with no entry the first version of its dependency, whatever the order (ADR-103)", async () => {
   const dir = await bundle();
-  await put(dir, "decisions/h.md", doc("Decision", "H", ""));
+  await hand(dir, "decisions/h.md", doc("Decision", "H", ""));
   await put(
     dir,
     "tasks/a.md",
@@ -2169,9 +2176,9 @@ test("stamp gives a recorded dependent with no entry the first version of its de
   expect(validate(await loadBundle(dir))).toEqual([]);
 });
 
-test("stamp leaves an entry a dependent has for a document getting its first version (ADR-102)", async () => {
+test("stamp leaves an entry a dependent has for a document getting its first version (ADR-103)", async () => {
   const dir = await bundle();
-  await put(dir, "decisions/h.md", doc("Decision", "H", ""));
+  await hand(dir, "decisions/h.md", doc("Decision", "H", ""));
   const kept = { by: "human:kato", at: "2026-11-01T10:00:00+09:00" };
   await put(
     dir,
@@ -2204,9 +2211,9 @@ test("stamp leaves an entry a dependent has for a document getting its first ver
   expect(await readFile(join(dir, "tasks/a.md"), "utf8")).toBe(before);
 });
 
-test("a dependent recorded in the same stamp as its dependency's first version takes it (ADR-102)", async () => {
+test("a dependent recorded in the same stamp as its dependency's first version takes it (ADR-103)", async () => {
   const dir = await bundle();
-  await put(dir, "decisions/h.md", doc("Decision", "H", ""));
+  await hand(dir, "decisions/h.md", doc("Decision", "H", ""));
   await put(
     dir,
     "tasks/a.md",
@@ -2245,11 +2252,11 @@ test("a dependent recorded in the same stamp as its dependency's first version t
   expect(await staleKinds(dir, "tasks/a.md")).toEqual([]);
 });
 
-test("a first version is not given for a dependency with a request open, nor over an entry not read (ADR-102)", async () => {
+test("a first version is not given for a dependency with a request open, nor over an entry not read (ADR-103)", async () => {
   const dir = await bundle();
   // x: a request open on a because x; z: no record.
-  await put(dir, "decisions/x.md", doc("Decision", "X", ""));
-  await put(dir, "decisions/z.md", doc("Decision", "Z", ""));
+  await hand(dir, "decisions/x.md", doc("Decision", "X", ""));
+  await hand(dir, "decisions/z.md", doc("Decision", "Z", ""));
   await put(
     dir,
     "tasks/a.md",
@@ -2296,9 +2303,9 @@ test("a first version is not given for a dependency with a request open, nor ove
   });
 });
 
-test("a first version leaves an entry not read for it, and a dependent that does not follow the rules (ADR-102)", async () => {
+test("a first version leaves an entry not read for it, and a dependent that does not follow the rules (ADR-103)", async () => {
   const dir = await bundle();
-  await put(dir, "decisions/h.md", doc("Decision", "H", ""));
+  await hand(dir, "decisions/h.md", doc("Decision", "H", ""));
   const kept =
     "dependency_versions:\n  /decisions/h.md: { by: human:kato, at: 2026-11-01T10:00:00+09:00, note: kept }\n";
   await put(
@@ -2418,6 +2425,47 @@ test("stamp of a content changed since its content_sha256 gives no first version
     "human:sato",
     "--write",
   ]);
+  expect(r.code).toBe(0);
+  expect(await seen(dir, "tasks/a.md")).toBeUndefined();
+  expect(await staleKinds(dir, "tasks/a.md")).toEqual([
+    "older-than-dependency",
+  ]);
+});
+
+test("stamp after link wrote a request in a document with no record gives no first version (ADR-103)", async () => {
+  const dir = await bundle();
+  // h has content_sha256 and no record, as link takes it.
+  await put(dir, "decisions/h.md", doc("Decision", "H", ""));
+  await put(dir, "decisions/x.md", doc("Decision", "X", ""));
+  await put(
+    dir,
+    "tasks/a.md",
+    doc(
+      "Task",
+      "A",
+      `depends_on: /decisions/h.md\n${gen("2026-11-02T10:00:00+09:00")}`,
+    ),
+  );
+  // link writes a review request in h and its content_sha256: a change of
+  // h that a did not see.
+  const l = await cli(dir, [
+    "link",
+    "decisions/h.md",
+    "--add",
+    "depends_on=/decisions/x.md",
+    "--by",
+    "human:sato",
+    "--write",
+  ]);
+  expect(l.code).toBe(0);
+  const r = await cli(dir, [
+    "stamp",
+    "decisions/h.md",
+    "--by",
+    "human:sato",
+    "--write",
+  ]);
+  expect(r.err).toBe("");
   expect(r.code).toBe(0);
   expect(await seen(dir, "tasks/a.md")).toBeUndefined();
   expect(await staleKinds(dir, "tasks/a.md")).toEqual([
