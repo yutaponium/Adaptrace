@@ -30,7 +30,7 @@ import {
 } from "./record-kind";
 import { usageError } from "./refusal";
 import { DEPENDENCY_KEY_NAMES, writtenNullKeys } from "./schema";
-import { hasRecord, nextSeen, SEEN_KEY } from "./seen";
+import { hasRecord, nextSeen, propagatingTargets, SEEN_KEY } from "./seen";
 import { recordStamp } from "./stamp";
 import {
   bodyText,
@@ -288,6 +288,9 @@ interface Write {
   // How an Adaptrace write is recorded (record-kind.ts), for an import
   // into an existing task; others are edits or new documents.
   kind?: RecordKind;
+  // The dependencies new to a draft, taken at their version now, as link
+  // takes them: a draft is written against them (ADR-096).
+  also?: string[];
 }
 
 // A dependency value as compared: its path from the bundle root, without
@@ -833,6 +836,17 @@ export function planSync(
           path,
           bodyText(bodyBefore) !== bodyText(view.body),
         );
+    // A draft's new dependencies, as link takes them (ADR-096): those it
+    // did not follow under another key before.
+    const also =
+      concept !== undefined && base.status === "draft"
+        ? (() => {
+            const had = new Set(propagatingTargets(bundle, base, path));
+            return propagatingTargets(bundle, frontmatter, path).filter(
+              (t) => !had.has(t),
+            );
+          })()
+        : [];
     if (
       concept !== undefined &&
       (kind === "requested" || kind === "unlinked") &&
@@ -887,6 +901,7 @@ export function planSync(
       frontmatter,
       body: `\n${view.body}\n`,
       ...(kind === undefined ? {} : { kind }),
+      ...(also.length === 0 ? {} : { also }),
     });
   };
 
@@ -1105,7 +1120,11 @@ function withSeenWrites(bundle: Bundle, writes: Write[]): void {
       w.frontmatter,
       w.path,
       after,
-      seenModeOf(before === null ? "created" : (w.kind ?? "edited"), before),
+      seenModeOf(
+        before === null ? "created" : (w.kind ?? "edited"),
+        before,
+        w.also,
+      ),
     );
     // In its place, or last, as the other commands add a key.
     if (Object.keys(next).length === 0) delete w.frontmatter[SEEN_KEY];

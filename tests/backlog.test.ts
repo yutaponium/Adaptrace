@@ -22,7 +22,7 @@ import { loadBundle } from "../src/bundle";
 import { parseDocument } from "../src/frontmatter";
 import { buildGraph } from "../src/graph";
 import { documentHash } from "../src/hash";
-import { hashRecords } from "./hashed";
+import { hashRecords, stampFixture } from "./hashed";
 
 let dir: string;
 const NOW = new Date("2026-10-29T00:00:00Z");
@@ -912,6 +912,11 @@ test("an import that changes depends_on alone is recorded as link records it (AD
 
 test("a draft's change of depends_on in an import moves generated, as link's does (ADR-096)", async () => {
   await sync();
+  // The dependency to add has a version, so an entry can be written.
+  await stampFixture(join(dir, ".adaptrace"), ["tasks/design.md"], {
+    by: "human:sato",
+    at: "2026-10-29T12:00:00Z",
+  });
   const docs = join(dir, ".adaptrace/tasks/back-7.md");
   await writeFile(
     docs,
@@ -937,6 +942,11 @@ test("a draft's change of depends_on in an import moves generated, as link's doe
   expect(text).not.toContain("review_requested");
   expect(text).toContain(
     "generated: { by: adaptrace/test, at: 2026-10-30T00:00:00Z }",
+  );
+  // The dependency added is taken at its version now, as link takes it:
+  // the draft is not listed as never reviewed against it.
+  expect(text).toMatch(
+    /dependency_versions:\n(?: {2}[^\n]*\n)* {2}\/tasks\/design\.md: \{/,
   );
 });
 

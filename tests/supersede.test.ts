@@ -5,6 +5,9 @@ import { join } from "node:path";
 import { loadBundle } from "../src/bundle";
 import { run } from "../src/cli";
 import { validateAll } from "../src/drift";
+import { buildGraph } from "../src/graph";
+import { lastUpdated } from "../src/history";
+import { stale } from "../src/impact";
 import { hashRecords } from "./hashed";
 
 const FIXTURE = "tests/fixtures/supersede";
@@ -1683,4 +1686,47 @@ test("supersede writes --by in the new document's generated, but not at the same
   expect(await read(same, "decisions/sns.md")).toMatch(
     /\ngenerated: \{ by: human:sato, at: 2026-11-20T10:00:00\+09:00 \}\n/,
   );
+});
+
+test("supersede records a moved draft with generated, as link does, and no request (ADR-096)", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-supersede-"));
+  await cp(FIXTURE, dir, { recursive: true });
+  const sender = join(dir, "tasks/sender.md");
+  await writeFile(
+    sender,
+    (await readFile(sender, "utf8")).replace(
+      "state: in_progress\n",
+      "state: in_progress\nstatus: draft\n",
+    ),
+  );
+  await hashRecords(dir);
+  capture();
+  expect(
+    await run([
+      "supersede",
+      "--by",
+      "human:tanaka",
+      "decisions/mail.md",
+      "decisions/sns.md",
+      "--bundle",
+      dir,
+      "--at",
+      "2026-11-21T10:00:00+09:00",
+      "--write",
+    ]),
+  ).toBe(0);
+  mock.restore();
+  const text = await read(dir, "tasks/sender.md");
+  expect(text).not.toContain("review_requested");
+  expect(text).toContain(
+    "generated: { by: human:tanaka, at: 2026-11-21T10:00:00+09:00 }",
+  );
+  // Written against the new document as this run leaves it, so the draft
+  // is not listed; its own dependents are, as its generated moved.
+  expect(text).toContain(
+    "/decisions/sns.md: { by: human:tanaka, at: 2026-11-21T10:00:00+09:00",
+  );
+  const bundle = await loadBundle(dir);
+  const listed = stale(bundle, buildGraph(bundle), lastUpdated(bundle)).stale;
+  expect(listed.map((d) => d.path)).not.toContain("tasks/sender.md");
 });

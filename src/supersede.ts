@@ -1,7 +1,12 @@
-import type { Bundle, Concept } from "./bundle";
+import { type Bundle, type Concept, withFiles } from "./bundle";
 import { entryCheck } from "./conformance";
 import { hashDrift, latestRecords, staleGenerated } from "./drift";
-import { addReviewRequest, parseDocument, safeEdit } from "./frontmatter";
+import {
+  addReviewRequest,
+  type Frontmatter,
+  parseDocument,
+  safeEdit,
+} from "./frontmatter";
 import { dependencyTarget, dependencyTargets } from "./graph";
 import { contentDate, openReviewRequests } from "./history";
 import {
@@ -365,6 +370,8 @@ export function planSupersede(
   const requests: string[] = [];
   // Documents whose frontmatter could not be edited safely.
   const unsafe: string[] = [];
+  // Drafts moved, with their frontmatter before (ADR-096).
+  const drafts: { path: string; before: Frontmatter }[] = [];
   // The latest entry at or after --at among the documents it rewrites:
   // one error names the time every one of them is before.
   let early: { path: string; at: number } | null = null;
@@ -551,8 +558,13 @@ export function planSupersede(
       ...requestEntries.filter((e) => !isOpen(e)).map(entryTime),
       Number.NEGATIVE_INFINITY,
     );
+    // A draft gets no request: its change is recorded with generated, as
+    // link records it, and it is reviewed when approved (ADR-096).
+    const draft = fm.status === "draft";
     const current =
-      open !== undefined && open.at.getTime() > others ? open : undefined;
+      !draft && open !== undefined && open.at.getTime() > others
+        ? open
+        : undefined;
     // modified is written with the request, so it does not decide which
     // request is the newest; but the time written must not be before it,
     // as stamp chooses it (ADR-080), or modified would go back.
@@ -606,6 +618,44 @@ export function planSupersede(
       return {
         error: `${doc.path}: its content changed without a record; record it, then run supersede again`,
       };
+    }
+    if (draft) {
+      const { sha256: _, ...generated } =
+        fm.generated !== null &&
+        typeof fm.generated === "object" &&
+        !Array.isArray(fm.generated)
+          ? (fm.generated as Record<string, unknown>)
+          : {};
+      const moved = safeEdit(
+        before,
+        withModifiedOf(fm, {
+          ...set,
+          generated: { ...generated, by: stamp.by, at },
+        }),
+      );
+      // Its dependency_versions are written once the new document is.
+      const hashed =
+        moved === null ? null : withRecordedContent(moved, doc.path);
+      if (hashed === null) {
+        unsafe.push(doc.path);
+        continue;
+      }
+      drafts.push({ path: doc.path, before: fm });
+      changes.push({
+        path: doc.path,
+        before,
+        text: hashed,
+        relinked,
+        requested: null,
+        requestAdded: false,
+        inherited: [],
+        notInherited: [],
+        dropped: [],
+        addedSupersedes: false,
+        deprecated: false,
+        stamped: at,
+      });
+      continue;
     }
     // modified: any change moves it (ADR-063); generated stays.
     const edited = safeEdit(before, withModifiedOf(fm, set));
@@ -798,6 +848,29 @@ export function planSupersede(
         // The same instant written with another offset is no change.
         stamped: sameInstant ? null : at,
       });
+    }
+  }
+  // A moved draft is written against the new document as this run leaves
+  // it, as link takes a draft's new dependency at its version now.
+  if (drafts.length > 0) {
+    const written = changes.find((c) => c.path === newPath);
+    const after =
+      written === undefined
+        ? bundle
+        : withFiles(bundle, [{ path: newPath, text: written.text }]);
+    for (const d of drafts) {
+      const change = changes.find((c) => c.path === d.path);
+      if (change === undefined) continue;
+      const text = withRecordedDependencies(
+        change.text,
+        d.path,
+        after,
+        "changed",
+        d.before,
+        [newPath],
+      );
+      if (text === null) unsafe.push(d.path);
+      else change.text = text;
     }
   }
   // The old document last: written last, so a write that fails part way
