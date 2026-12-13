@@ -932,10 +932,17 @@ export function planSupersede(
       ),
       changes.map((c) => c.path),
       { by: stamp.by, at: stamp.at },
-      read,
+      (p) => changes.find((c) => c.path === p)?.text ?? read(p),
     );
-    if ("error" in dependents) return dependents;
+    if ("error" in dependents) return { error: dependents.error };
+    // Before the old document, which is written last.
+    const last = deprecating ? changes.pop() : undefined;
     for (const d of dependents) {
+      const own = changes.find((c) => c.path === d.path);
+      if (own !== undefined) {
+        own.text = d.text;
+        continue;
+      }
       changes.push({
         path: d.path,
         before: d.before,
@@ -952,6 +959,7 @@ export function planSupersede(
         firstVersionOf: d.dependency,
       });
     }
+    if (last !== undefined) changes.push(last);
   }
   if (unsafe.length > 0) {
     return {

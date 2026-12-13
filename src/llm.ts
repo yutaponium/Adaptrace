@@ -10,6 +10,7 @@ import type { AssessContext, AssessItem } from "./assess";
 import type { Bundle } from "./bundle";
 import { adviceOf, configIssue, formIssueOf } from "./conformance";
 import { latestRecords, staleGenerated } from "./drift";
+import { firstVersionRefusal } from "./first-version";
 import { addVerified, editFrontmatter, parseDocument } from "./frontmatter";
 import { UNSAFE_BASELINE } from "./hash";
 import { type Proposal, proposal } from "./propose";
@@ -440,6 +441,20 @@ export async function assess(
             concept?.frontmatter ?? null,
             [ctx.target],
           );
+    // A first version would leave its dependents with no entry (ADR-102):
+    // the proposal is one file.
+    const leaves =
+      text !== null && stamp !== null && moves
+        ? firstVersionRefusal(bundle, item.path, text, stamp)
+        : null;
+    if (leaves !== null) {
+      return {
+        ...base,
+        judgment,
+        withheld: `no record proposed: ${leaves}`,
+        proposal: null,
+      };
+    }
     if (reviewed && text === null) {
       return {
         ...base,

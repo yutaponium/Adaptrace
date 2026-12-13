@@ -1060,3 +1060,40 @@ test("an import that gives a task its first version gives it to a recorded depen
     stale(b, buildGraph(b), lastUpdated(b)).stale.map((d) => d.path),
   ).not.toContain("tasks/build.md");
 });
+
+test("an import is not written when a dependent cannot take its first version safely (ADR-102)", async () => {
+  await sync();
+  const root = join(dir, ".adaptrace");
+  await stampFixture(root, ["tasks/build.md"], {
+    by: "human:sato",
+    at: "2026-10-29T10:00:00+09:00",
+  });
+  // A comment where dependency_versions would go: it cannot be written.
+  const build = join(root, "tasks/build.md");
+  await writeFile(
+    build,
+    (await readFile(build, "utf8")).replace(
+      "\ngenerated:",
+      "\ndependency_versions: {} # kept by hand\ngenerated:",
+    ),
+  );
+  const name = (await readdir(join(dir, "backlog/tasks"))).find((f) =>
+    f.includes("設計する"),
+  );
+  if (name === undefined) throw new Error("design in Backlog.md");
+  const file = join(dir, "backlog/tasks", name);
+  await writeFile(
+    file,
+    (await readFile(file, "utf8")).replace("Design it.", "Design it again."),
+  );
+  const design = join(root, "tasks/design.md");
+  const before = await readFile(design, "utf8");
+  const p = await sync({
+    generatedBy: "adaptrace/test",
+    now: new Date("2026-10-30T00:00:00Z"),
+  });
+  expect(p.errors.map((e) => e.path)).toEqual(["tasks/design.md"]);
+  expect(p.errors[0]?.message).toContain("not imported");
+  expect(kinds(p)).toEqual([]);
+  expect(await readFile(design, "utf8")).toBe(before);
+});

@@ -4,7 +4,9 @@
 // as a first record takes its own dependencies at their version now
 // (ADR-097). Without this, stale would tell a different result by the order
 // the documents were recorded in.
-import type { Bundle } from "./bundle";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { type Bundle, withFiles } from "./bundle";
 import type { Frontmatter } from "./frontmatter";
 import {
   entryOf,
@@ -28,16 +30,18 @@ export interface DependentWrite {
 
 // The writes for the dependents of the documents in `written` that get
 // their first version: in `before` a document has none, in `after` it has
-// one. A dependent written in the same write is left out: it takes the
-// version itself. One whose entry cannot be written safely is an error.
+// one. A dependent written in the same write is included when the write
+// leaves it with no entry for it (an edit keeps the entries it had);
+// `read` gives its text as written then, and the caller takes the result in
+// its place. One whose entry cannot be written safely is an error, with
+// the documents whose first version it could not take.
 export function firstVersionDependents(
   before: Bundle,
   after: Bundle,
   written: string[],
   stamp: Stamp,
   read: (path: string) => string,
-): DependentWrite[] | { error: string; path: string } {
-  const own = new Set(written);
+): DependentWrite[] | { error: string; path: string; of: string[] } {
   const firsts = written.filter(
     (p) =>
       versionOf(before.concepts.get(p)?.frontmatter) === null &&
@@ -47,16 +51,20 @@ export function firstVersionDependents(
   // The entries to add, per dependent.
   const adds = new Map<string, { fm: Frontmatter; keys: string[] }>();
   for (const concept of after.concepts.values()) {
-    if (own.has(concept.path)) continue;
     const fm = concept.frontmatter;
     if (fm.status === "deprecated") continue;
     // Only a document with a version of its own compares: one with no
     // record takes its dependencies when it is first recorded.
     if (versionOf(fm) === null) continue;
     const targets = propagatingTargets(after, fm, concept.path);
+    // Only a dependency it had before the write: one the write adds (a
+    // review request of link, supersede or sync) was not written against.
+    const was = before.concepts.get(concept.path)?.frontmatter;
+    const had =
+      was === undefined ? [] : propagatingTargets(before, was, concept.path);
     const seen = seenOf(fm);
     const keys = firsts.filter(
-      (p) => targets.includes(p) && !seen.has(seenKey(p)),
+      (p) => targets.includes(p) && had.includes(p) && !seen.has(seenKey(p)),
     );
     if (keys.length > 0) adds.set(concept.path, { fm, keys });
   }
@@ -72,6 +80,7 @@ export function firstVersionDependents(
     if (seen === null) {
       return {
         path,
+        of: keys,
         error: `${path}: its dependency_versions cannot be written safely to take the first version of ${keys.join(", ")}; edit it by hand`,
       };
     }
@@ -89,4 +98,29 @@ export function firstVersionDependents(
     });
   }
   return out;
+}
+
+// For a command that writes one file only (set, propose_update, an assess
+// proposal): the dependents a first version of `path` written as `text`
+// would leave with no entry, or null when there are none. It refuses then,
+// and the first version is recorded with stamp, which gives it to them.
+export function firstVersionRefusal(
+  bundle: Bundle,
+  path: string,
+  text: string,
+  stamp: Stamp,
+): string | null {
+  const dependents = firstVersionDependents(
+    bundle,
+    withFiles(bundle, [{ path, text }]),
+    [path],
+    stamp,
+    (p) => (p === path ? text : readFileSync(join(bundle.root, p), "utf8")),
+  );
+  const names =
+    "error" in dependents
+      ? [dependents.path]
+      : dependents.filter((d) => d.path !== path).map((d) => d.path);
+  if (names.length === 0) return null;
+  return `${path}: this would give it its first version, and ${names.join(", ")} depend on it with no entry for it; record it first with adaptrace stamp (propose_stamp), which gives them that version (ADR-102)`;
 }

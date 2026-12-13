@@ -380,6 +380,8 @@ export function planWholeReview(
     check: false,
     errors: false,
     kind,
+    // migrate gives the dependents their entries from the dates.
+    dependents: false,
   });
   if ("error" in plan) return plan;
   const [change] = plan.changes;

@@ -21,7 +21,7 @@ import { type Bundle, type Concept, withFiles } from "./bundle";
 import { adviceOf, formIssueOf } from "./conformance";
 import { hashDrift, staleGenerated } from "./drift";
 import { firstVersionDependents } from "./first-version";
-import type { Frontmatter } from "./frontmatter";
+import { type Frontmatter, parseDocument } from "./frontmatter";
 import { BASELINE_KEY, contentHash, hashable } from "./hash";
 import { resolvePath } from "./links";
 import {
@@ -1068,40 +1068,75 @@ function withFirstVersionDependents(
   plan: SyncPlan,
   stamp: { by: string; at: string },
 ): void {
-  const own = plan.writes.filter((w) => w.side === "adaptrace");
-  if (own.length === 0) return;
-  const dependents = firstVersionDependents(
-    bundle,
-    withFiles(
+  for (;;) {
+    const own = plan.writes.filter((w) => w.side === "adaptrace");
+    if (own.length === 0) return;
+    const texts = new Map(
+      own.map((w) => [
+        w.path,
+        w.text ?? serialize(w.frontmatter, w.body, "adaptrace"),
+      ]),
+    );
+    const dependents = firstVersionDependents(
       bundle,
-      own.map((w) => ({
-        path: w.path,
-        text: serialize(w.frontmatter, w.body, "adaptrace"),
-      })),
-    ),
-    own.map((w) => w.path),
-    stamp,
-    (p) => readFileSync(posix.join(bundle.root, p), "utf8"),
-  );
-  if ("error" in dependents) {
-    plan.errors.push({ path: dependents.path, message: dependents.error });
+      withFiles(
+        bundle,
+        [...texts].map(([path, text]) => ({ path, text })),
+      ),
+      [...texts.keys()],
+      stamp,
+      (p) => texts.get(p) ?? readFileSync(posix.join(bundle.root, p), "utf8"),
+    );
+    if ("error" in dependents) {
+      // The whole record is refused (ADR-102): the tasks that would give
+      // the first version are not imported, so a later run gives it.
+      const out = new Set(dependents.of);
+      for (const p of out) {
+        plan.errors.push({
+          path: p,
+          message: `not imported: ${dependents.error}`,
+        });
+      }
+      plan.writes = plan.writes.filter(
+        (w) => w.side !== "adaptrace" || !out.has(w.path),
+      );
+      plan.actions = plan.actions.filter(
+        (a) =>
+          !(
+            (a.kind === "import" || a.kind === "import-new") &&
+            out.has(a.adaptrace)
+          ),
+      );
+      leaveOutDependents(plan, out, (p) => bundle.concepts.has(p));
+      continue;
+    }
+    for (const d of dependents) {
+      const write = own.find((w) => w.path === d.path);
+      if (write !== undefined) {
+        // Written in this run: the entry goes into its frontmatter.
+        const parsed = parseDocument(d.text);
+        if (parsed.ok && parsed.frontmatter !== null) {
+          write.frontmatter[SEEN_KEY] = parsed.frontmatter[SEEN_KEY];
+          write.frontmatter.modified = parsed.frontmatter.modified;
+        }
+        continue;
+      }
+      const concept = bundle.concepts.get(d.path);
+      if (concept === undefined) continue;
+      plan.writes.push({
+        side: "adaptrace",
+        path: d.path,
+        frontmatter: concept.frontmatter,
+        body: concept.body,
+        text: d.text,
+      });
+      plan.actions.push({
+        kind: "first-version",
+        adaptrace: d.path,
+        of: d.dependency,
+      });
+    }
     return;
-  }
-  for (const d of dependents) {
-    const concept = bundle.concepts.get(d.path);
-    if (concept === undefined) continue;
-    plan.writes.push({
-      side: "adaptrace",
-      path: d.path,
-      frontmatter: concept.frontmatter,
-      body: concept.body,
-      text: d.text,
-    });
-    plan.actions.push({
-      kind: "first-version",
-      adaptrace: d.path,
-      of: d.dependency,
-    });
   }
 }
 
