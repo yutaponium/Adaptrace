@@ -7,6 +7,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { type Bundle, withFiles } from "./bundle";
+import { recordsCheck } from "./conformance";
 import type { Frontmatter } from "./frontmatter";
 import { updatedOf } from "./history";
 import {
@@ -78,15 +79,29 @@ export function firstVersionDependents(
       const prior = before.concepts.get(p)?.frontmatter;
       return prior !== undefined && updatedOf({ frontmatter: prior }) !== null;
     };
+    // An entry there, read or not, stays (one not read is the person's).
+    const raw = fm[SEEN_KEY];
+    const has = (p: string) =>
+      seen.has(seenKey(p)) ||
+      (raw !== null &&
+        typeof raw === "object" &&
+        Object.hasOwn(raw as object, seenKey(p)));
     const keys = firsts.filter(
       (p) =>
         targets.includes(p) &&
         had.includes(p) &&
-        !seen.has(seenKey(p)) &&
+        !has(p) &&
         !skipped.has(p) &&
         !dated(p),
     );
-    if (keys.length > 0) adds.set(concept.path, { fm, keys });
+    if (keys.length === 0) continue;
+    // One not written here that does not follow the rules of the data
+    // format is left as it is, as every command leaves it (ADR-082): stale
+    // tells it until it is fixed and reviewed.
+    if (!written.includes(concept.path)) {
+      if (recordsCheck(before, [concept.path]) !== null) continue;
+    }
+    adds.set(concept.path, { fm, keys });
   }
   const out: DependentWrite[] = [];
   for (const [path, { fm, keys }] of adds) {

@@ -2437,3 +2437,57 @@ test("a first version is not given for a dependency with a request open, nor ove
     note: "checked",
   });
 });
+
+test("a first version leaves an entry not read for it, and a dependent that does not follow the rules (ADR-102)", async () => {
+  const dir = await bundle();
+  await put(dir, "decisions/h.md", doc("Decision", "H", ""));
+  const kept =
+    "dependency_versions:\n  /decisions/h.md: { by: human:kato, at: 2026-11-01T10:00:00+09:00, note: kept }\n";
+  await put(
+    dir,
+    "tasks/a.md",
+    doc(
+      "Task",
+      "A",
+      `depends_on: /decisions/h.md\n${gen("2026-11-02T10:00:00+09:00")}`,
+    ),
+  );
+  const a = join(dir, "tasks/a.md");
+  await writeFile(
+    a,
+    (await readFile(a, "utf8")).replace("\ngenerated:", `\n${kept}generated:`),
+  );
+  // A verified with a date only: the entry check leaves it to migrate.
+  await put(
+    dir,
+    "tasks/b.md",
+    doc(
+      "Task",
+      "B",
+      `depends_on: /decisions/h.md\n${gen("2026-11-02T10:00:00+09:00")}`,
+    ),
+  );
+  const b = join(dir, "tasks/b.md");
+  await writeFile(
+    b,
+    (await readFile(b, "utf8")).replace(
+      "\ngenerated:",
+      "\nverified: [{ by: human:kato, at: 2026-11-03 }]\ngenerated:",
+    ),
+  );
+  const before = {
+    a: await readFile(a, "utf8"),
+    b: await readFile(b, "utf8"),
+  };
+  const r = await cli(dir, [
+    "stamp",
+    "decisions/h.md",
+    "--by",
+    "human:sato",
+    "--write",
+  ]);
+  expect(r.err).toBe("");
+  expect(r.code).toBe(0);
+  expect(await readFile(a, "utf8")).toBe(before.a);
+  expect(await readFile(b, "utf8")).toBe(before.b);
+});
