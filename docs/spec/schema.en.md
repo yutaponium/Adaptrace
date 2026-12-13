@@ -765,6 +765,7 @@ adaptrace health --unkeep tasks/a.md:redundant-dependency=depends_on:/tasks/c.md
 ```
 
 - A suggestion is named as `<document>:<code>`. `deprecated-target` and `redundant-dependency` add `=<key>:<target>`. The target is a bundle absolute path starting with `/`, or a document's ID. The document is the one with the dependency key for `deprecated-target` and `redundant-dependency`, and the isolated document for `orphan`
+- A `redundant-dependency` for a dependency listed more than once cannot be recorded: it suggests removing the repeated entry. The suggestion that the same dependency is also reached through another path can be, and its record does not hide the repeated one
 - One `--keep` or one `--unkeep` is given at a time, so that the reason goes with its suggestion
 - `--keep` needs `--reason` and `--by`. Only a suggestion `health` makes now can be recorded. It refuses one recorded already
 - `--unkeep` removes a record. It needs `--by` and takes no `--reason`

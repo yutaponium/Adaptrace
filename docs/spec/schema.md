@@ -770,6 +770,7 @@ adaptrace health --unkeep tasks/a.md:redundant-dependency=depends_on:/tasks/c.md
 ```
 
 - 提案は `<文書>:<コード>` で指定します。`deprecated-target` と `redundant-dependency` では、`=<キー>:<依存先>` を付けます。依存先は、`/` で始まるバンドル絶対パスか、文書のIDです。対象の文書は、`deprecated-target` と `redundant-dependency` では依存関係のキーを持つ文書、`orphan` では孤立した文書です
+- 同じ依存を2回以上書いた `redundant-dependency` は、記録できません。重複を外す提案だからです。同じ依存についての、別の経路でも届くという提案は記録できます。その記録は、重複の提案を隠しません
 - 1回に指定できるのは、1つの `--keep` か1つの `--unkeep` です。理由を、その提案に結び付けるためです
 - `--keep` には `--reason` と `--by` が必要です。今 `health` が示している提案だけを記録できます。同じ提案の記録がすでにあれば断ります
 - `--unkeep` は記録を外します。`--by` が必要です。`--reason` は取りません

@@ -327,3 +327,30 @@ test("set refuses health_kept, and validate warns about one not in its shape", a
     ),
   ).toBe(false);
 });
+
+test("a dependency listed twice is not kept, nor hidden by a record of the longer path", async () => {
+  const dir = await bundle();
+  await stampFixture(dir, ["tasks/b.md"], { by: "human:sato", at: AT });
+  // tasks/b.md lists depends_on tasks/c.md twice.
+  const twice = await keep(
+    dir,
+    "tasks/b.md:redundant-dependency=depends_on:/tasks/c.md",
+    "--write",
+  );
+  expect(twice.code).toBe(1);
+  expect(twice.err).toContain("listed more than once is not kept");
+  // A dependency both listed twice and reached through another path.
+  const path = join(dir, "tasks/a.md");
+  const text = await readFile(path, "utf8");
+  await writeFile(
+    path,
+    text.replace("  - /tasks/c.md\n", "  - /tasks/c.md\n  - /tasks/c.md\n"),
+  );
+  // A target listed again is no change of the content: no new record.
+  expect((await keep(dir, REDUNDANT, "--write")).code).toBe(0);
+  const json = await healthJson(dir);
+  const onEdge = json.filter(
+    (f) => f.file === "tasks/a.md" && f.code === "redundant-dependency",
+  );
+  expect(onEdge.map((f) => f.kept !== undefined).sort()).toEqual([false, true]);
+});

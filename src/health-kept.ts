@@ -86,12 +86,20 @@ const sameTarget = (a: KeptTarget, b: KeptTarget) =>
   a.code === b.code && a.kind === b.kind && a.to === b.to;
 
 // What a finding names, as a record names it.
+// A dependency listed twice is none: the repeated entry says nothing, and
+// is removed. Its edge is the same as that of the longer-path suggestion,
+// which a record would hide too.
 export function targetOf(finding: HealthFinding): KeptTarget | null {
   if (!KEPT_CODES.includes(finding.code as KeptCode)) return null;
+  if (isRepeated(finding)) return null;
   const code = finding.code as KeptCode;
   return finding.edge === undefined
     ? { code }
     : { code, kind: finding.edge.kind, to: `/${finding.edge.to}` };
+}
+
+export function isRepeated(finding: HealthFinding): boolean {
+  return finding.code === "redundant-dependency" && finding.via?.length === 0;
 }
 
 export function keptMatches(kept: KeptTarget, finding: HealthFinding): boolean {
@@ -199,10 +207,20 @@ export function planKept(
   if (keep && index !== -1) {
     return { error: `${named} is kept already` };
   }
+  const about = (f: HealthFinding) =>
+    f.file === path &&
+    f.code === target.code &&
+    f.edge?.kind === target.kind &&
+    `/${f.edge?.to}` === target.to;
   if (
     keep &&
     !findings.some((f) => f.file === path && keptMatches(target, f))
   ) {
+    if (findings.some((f) => about(f) && isRepeated(f))) {
+      return {
+        error: `${named}: a dependency listed more than once is not kept; remove the repeated entry`,
+      };
+    }
     return {
       error: `health makes no suggestion ${named} now; nothing to keep`,
     };

@@ -7,13 +7,13 @@ depends_on:
   - /decisions/adr-026-adopt-skill.md
   - /decisions/adr-078-frontmatter-by-tools.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-13T17:38:07Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-13T17:46:19Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T17:38:23Z }
-content_sha256: { frontmatter: "v1:e81f54bbaac748dafa66fba34c07c36f6f450462d9a61206c5fab333d7545c67", body: "v1:999e56fdf8a59008828bbd100d85c394760efaa4cfb53a7ee9dbd8fdb096a2ff" }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-13T17:50:56Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T17:50:56Z }
+content_sha256: { frontmatter: "v1:e81f54bbaac748dafa66fba34c07c36f6f450462d9a61206c5fab333d7545c67", body: "v1:b54f505ee092acb2445132ba68f6fd0d94302c4292527ff861f5ec2fcc97e9a5" }
 dependency_versions:
-  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: e81f54bb/999e56fd }
-  /decisions/adr-034-health-skill.md: { by: claude-code/opus-5.5, at: 2026-11-26T10:19:55+09:00, of: e81f54bb/999e56fd }
-  /decisions/adr-078-frontmatter-by-tools.md: { by: claude-code/claude-opus-5-5, at: 2026-12-07T18:41:55Z, of: e81f54bb/999e56fd }
+  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: e81f54bb/b54f505e }
+  /decisions/adr-034-health-skill.md: { by: claude-code/opus-5.5, at: 2026-11-26T10:19:55+09:00, of: e81f54bb/b54f505e }
+  /decisions/adr-078-frontmatter-by-tools.md: { by: claude-code/claude-opus-5-5, at: 2026-12-07T18:41:55Z, of: e81f54bb/b54f505e }
 ---
 
 # healthの提案を残すと決めたことを、文書のフロントマターのhealth_keptに記録する
@@ -29,6 +29,7 @@ skillの試験でこれが指摘され、skill `adaptrace-health` に「`log.md`
 ## 決定
 
 - 提案を残すと決めたことは、提案の対象の文書のフロントマターに、Adaptraceの拡張のキー `health_kept` で記録する。対象の文書は、`deprecated-target` と `redundant-dependency` では依存関係のキーを持つ文書、`orphan` では孤立した文書である
+- 同じ依存を2回以上書いた `redundant-dependency` は、記録の対象にしない。重複を外す提案で、残す理由がないためである。同じ依存の、別の経路でも届くという提案と区別できないことも理由である
 - `health_kept` は、`{ code, kind, to, reason, by, at }` のリストである
   - `code`：提案の種類（`deprecated-target`、`redundant-dependency`、`orphan`）
   - `kind` と `to`：依存関係のキーと依存先。`orphan` では書かない
