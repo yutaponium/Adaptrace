@@ -82,7 +82,7 @@ export async function runRecordCommand({
   const set = proposeFiles(bundle, [change]);
   const errors = set.newIssues.some((i) => i.severity === "error");
   const outcome = await writeChanges(
-    bundle.root,
+    bundle,
     [change],
     values.write ?? false,
     errors,

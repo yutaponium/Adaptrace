@@ -61,7 +61,7 @@ export async function runStamp({
   const set = proposeFiles(bundle, plan.changes);
   const errors = set.newIssues.some((i) => i.severity === "error");
   const { written, writeError } = await writeChanges(
-    bundle.root,
+    bundle,
     plan.changes,
     values.write ?? false,
     errors,

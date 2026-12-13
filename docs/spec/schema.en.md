@@ -487,6 +487,17 @@ if you checked that its content is as its record records, add the hash with adap
 
 - Up to v2.x, each command judged and advised on its own about records and requests without a hash and the old `timestamp`. v3.0.0 replaced that with this check
 
+### The check just before writing
+
+A command that rewrites existing files reads every planned file again just before writing ([ADR-105](../../.adaptrace/decisions/adr-105-write-conflict-check.md)). If any file differs from what it read when making the plan, it writes nothing and refuses.
+
+- It covers `stamp`, `set`, `link`, `review`, `supersede`, `migrate` and `sync --write`. `sync --write` also checks the files on the Backlog.md side
+- A file to be created must still be missing
+- It compares the content, not dates. A file saved back to what was read counts as unchanged
+- A refusal names the files that changed and asks to run the command again. The exit code is 1
+- No lock is taken. A change in the short time between the check and the end of the write is not caught
+- The commands that only create new documents (`new`, `extract --write`, `meeting --write`, `init`) do not overwrite an existing file, so they do not run this check
+
 ### Recording an update (`adaptrace stamp`)
 
 Writes `generated` for a change of the content by a person that is no review ([ADR-064](../../.adaptrace/decisions/adr-064-content-hash.md), [ADR-089](../../.adaptrace/decisions/adr-089-record-commands.md)). A review, a wording-only fix included, is recorded with `review` ("Recording a review" below).

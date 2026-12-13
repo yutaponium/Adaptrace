@@ -207,7 +207,7 @@ export async function runMigrate({
     ...(plan.config === null ? [] : [plan.config]),
   ];
   const { written, writeError } = await writeChanges(
-    bundle.root,
+    bundle,
     files,
     values.write ?? false,
     errors,

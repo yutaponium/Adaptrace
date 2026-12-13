@@ -47,6 +47,9 @@ export interface Backlog {
   // Archived tasks (archive/tasks, archive/drafts): normalized id -> path.
   archived: Map<string, string>;
   errors: { path: string; message: string }[];
+  // What each task file held when it was read, so that sync can check
+  // nothing changed before it writes (ADR-105).
+  texts: Map<string, string>;
 }
 
 // The fields both sides share, in one comparable shape. A task is in sync
@@ -184,6 +187,7 @@ export async function loadBacklog(root: string): Promise<Backlog> {
     reservedIds: new Set(),
     archived: new Map(),
     errors: [],
+    texts: new Map(),
   };
   // A task in drafts/ is not archived, even if an archived copy is left.
   const drafts = new Set<string>();
@@ -210,9 +214,9 @@ export async function loadBacklog(root: string): Promise<Backlog> {
     for (const name of names.sort()) {
       if (!name.endsWith(".md") || name.toLowerCase() === "readme.md") continue;
       const path = `${dir}/${name}`;
-      const parsed = parseDocument(
-        await readFile(posix.join(root, path), "utf8"),
-      );
+      const text = await readFile(posix.join(root, path), "utf8");
+      backlog.texts.set(path, text);
+      const parsed = parseDocument(text);
       if (!parsed.ok || parsed.frontmatter === null) {
         backlog.errors.push({
           path,

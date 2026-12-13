@@ -1,5 +1,6 @@
 import { readdir, readFile } from "node:fs/promises";
 import { posix } from "node:path";
+import { CONFIG_FILE } from "./config";
 import { type Frontmatter, parseDocument } from "./frontmatter";
 import { type BodyLink, extractLinks } from "./links";
 import { RESERVED_FILENAMES } from "./schema";
@@ -38,6 +39,9 @@ export interface Bundle {
   invalid: LoadError[];
   // All files in the bundle (any extension), for link checks.
   files: Set<string>;
+  // What each Markdown file and adaptrace.yml held when the bundle was
+  // read, so that a write can check nothing changed since (ADR-105).
+  texts: Map<string, string>;
 }
 
 export const SKIPPED_DIRS = new Set([".git", "node_modules"]);
@@ -69,9 +73,17 @@ export async function loadBundle(root: string): Promise<Bundle> {
     reserved: [],
     invalid: [],
     files: new Set(files),
+    texts: new Map(),
   };
+  // Read whether or not the walk listed it: a symlinked adaptrace.yml is
+  // not listed, but the config is read and written through the link.
+  const config = await readFile(posix.join(root, CONFIG_FILE), "utf8").catch(
+    () => null,
+  );
+  if (config !== null) bundle.texts.set(CONFIG_FILE, config);
   for (const path of files.filter((f) => f.endsWith(".md"))) {
     const text = await readFile(posix.join(root, path), "utf8");
+    bundle.texts.set(path, text);
     const parsed = parseDocument(text);
     if (!parsed.ok) {
       bundle.invalid.push({ path, message: parsed.error });
