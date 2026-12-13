@@ -496,7 +496,7 @@ A command that rewrites existing files reads every planned file again just befor
 - It covers `stamp`, `set`, `link`, `review`, `supersede`, `migrate` and `sync --write`. `sync --write` also checks the files on the Backlog.md side
 - A file to be created must still be missing
 - It compares the content, not dates. A file saved back to what was read counts as unchanged
-- A refusal names the files that changed and asks to run the command again. The exit code is 1. As nothing was written, `--format json` shows it as a refusal (`changed-after-read`, "Output on a refusal" below), not as a failed write (`writeError`)
+- A refusal names the files that changed and asks to run the command again. The exit code is 1. As nothing was written, `--format json` also shows it in `refused` as a refusal (`changed-after-read`, "Output on a refusal" below), along with the plan and `writeError` as before
 - No lock is taken. A change in the short time between the check and the end of the write is not caught
 - The commands that only create new documents (`new`, `extract --write`, `meeting --write`, `init`) do not overwrite an existing file, so they do not run this check
 

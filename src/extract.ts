@@ -360,9 +360,9 @@ export async function writeDrafts(
       // Made in between, before any draft was written: refused as one
       // there before, and no later draft is written, so that refused
       // means nothing was. After one was, it is a failed write.
-      if (n === 0) {
+      if (!result.proposals.some((q) => q.written)) {
         refused.push(refuse(p.path, "draft-exists", error));
-        for (const q of result.proposals.slice(1)) {
+        for (const q of result.proposals.slice(n + 1)) {
           failed.push({
             path: q.path,
             error: "not written because another draft exists",

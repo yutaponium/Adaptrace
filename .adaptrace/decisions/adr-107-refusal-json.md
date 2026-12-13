@@ -7,13 +7,13 @@ depends_on:
   - /decisions/adr-095-refusal-exit-code.md
   - /decisions/adr-026-adopt-skill.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-13T18:15:44Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-13T18:48:42Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T18:48:42Z }
-content_sha256: { frontmatter: "v1:2f9df87bda511792965a5069dacc4c591edf3f3e3ab555695ed17782bfc52326", body: "v1:99e83d9bf671d46405ab2ac125305c1cac177dff23d88baadc48b0cf8829425b" }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-13T19:01:34Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T19:01:34Z }
+content_sha256: { frontmatter: "v1:2f9df87bda511792965a5069dacc4c591edf3f3e3ab555695ed17782bfc52326", body: "v1:f47032ca8b348d558395216555f8342c84a60926b9d2e52f1556612e0010b962" }
 dependency_versions:
-  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 2f9df87b/99e83d9b }
-  /decisions/adr-084-remedies.md: { by: claude-code/claude-opus-5-5, at: 2026-12-09T05:07:18Z, of: 2f9df87b/99e83d9b }
-  /decisions/adr-095-refusal-exit-code.md: { by: claude-code/claude-opus-5-5, at: 2026-12-11T07:54:37Z, of: 2f9df87b/99e83d9b }
+  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 2f9df87b/f47032ca }
+  /decisions/adr-084-remedies.md: { by: claude-code/claude-opus-5-5, at: 2026-12-09T05:07:18Z, of: 2f9df87b/f47032ca }
+  /decisions/adr-095-refusal-exit-code.md: { by: claude-code/claude-opus-5-5, at: 2026-12-11T07:54:37Z, of: 2f9df87b/f47032ca }
 ---
 
 # 断るときに、理由のコードと対処の種類をJSONで出す
@@ -44,7 +44,7 @@ dependency_versions:
   - `update-adaptrace`：後の版が書いた。Adaptraceを更新する
   - `fix-by-hand`：コマンドでは直せない。人がファイルを直す
   - `nothing-to-do`：変える必要がない。指定を確認する
-- ADR-105の確認で断るときは、書き込みの失敗（`writeError`）ではなく、`retry` の断りとして扱う。何も書いていないためである。終了コードは、これまでと同じ1である
+- ADR-105の確認で断るときは、`retry` の断りとして `refused` にも示す。何も書いていないためである。計画と `writeError` の出力は、これまでどおりである。終了コードも、これまでと同じ1である
 - MCPのツールが断るときは、メッセージに続けて、同じ形のJSONを2つ目の内容として返す。メッセージと `command` は、ツールの言葉（`propose_migrate` など）にする。ツールの入力の誤りは `fix-command` にする
 - `code` と `action` は、公開する出力の形である。変えるときはSemVerに従い、CHANGELOGに書く。`message` の文言は、これまでどおり変えてよい
 - 「断る」と「書き込みの失敗」を分ける。何も書かずに断るときは、必ず `refused` を出す。`validate` のエラー、既にあるファイル、ADR-105の確認がこれに当たる。計画を示してから断るコマンドは、いつもの出力に `refused` を加える（`withRefused`）。書き込みの途中の失敗は `writeError` だけにする

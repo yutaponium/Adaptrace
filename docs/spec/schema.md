@@ -501,7 +501,7 @@ if you checked that its content is as its record records, add the hash with adap
 - 対象は、`stamp`、`set`、`link`、`review`、`supersede`、`migrate`、`sync --write` です。`sync --write` では、Backlog.mdの側のファイルも確認します
 - 新しく作る予定のファイルは、まだないことを確認します
 - 比べるのは内容です。日時では比べません。内容が読んだときと同じに戻っていれば、変わっていないとみなします
-- 断るときは、変わったファイルを挙げ、もう一度実行するよう示します。終了コードは1です。何も書いていないので、`--format json` では、書き込みの失敗（`writeError`）ではなく、断った理由（`changed-after-read`、下の「断るときの出力」）として示します
+- 断るときは、変わったファイルを挙げ、もう一度実行するよう示します。終了コードは1です。何も書いていないので、`--format json` では、これまでの計画と `writeError` に加えて、`refused` にも断った理由（`changed-after-read`、下の「断るときの出力」）を示します
 - ロックは使いません。確認してから書き終えるまでの短い間の変更は防げません
 - 新しい文書だけを作るコマンド（`new`、`extract --write`、`meeting --write`、`init`）は、すでにあるファイルを上書きしないので、この確認を行いません
 
