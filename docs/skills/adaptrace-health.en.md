@@ -19,12 +19,12 @@ They are all in the Adaptrace repository; "Shared conventions" below says where 
 
 The most common case is checking the bundle and tidying up the detected items all at once. It applies when there are few items (about 10 or fewer as a guide).
 
-1. Check how to run Adaptrace, where the bundle is, and the version of Adaptrace. Get the current date and time only once, and ask for the ID of the person who decides the tidying (step 0)
+1. Check how to run Adaptrace, where the bundle is, and the version of Adaptrace. Get the current date and time only once (step 0)
 2. Run `validate`, `health` and `stale` with `--format json`, and keep the results (step 1.1)
 3. Count the items in each category and show them as a table (step 1.2)
-4. For each item, show the recommended handling and the reason, and ask about the handling of all items at once (step 1.3, step 2)
+4. For each item, show the recommended handling and the reason, and ask about the handling of all items at once. Ask for the ID of the person who decides by then too (step 0.4, step 1.3, step 2)
 5. For handling that removes a dependency, also ask whether the meaning changes. For handling that adds or repoints a dependency, also ask whether the body still holds under the new dependency (step 2)
-6. Show a diff per document, and write after approval. Change dependencies with `link`, and `status` with `set` (step 3)
+6. Show a diff per document, and write after approval. Change dependencies with `link`, and `status` with `set`. Only a duplicate dependency written twice under the same key is removed by hand (step 3)
 7. Run the three commands again, and compare the results with those of step 1 (step 4.1)
 8. Ask whether to record this in `log.md`, and report the results (steps 4.2 and 4.3)
 
