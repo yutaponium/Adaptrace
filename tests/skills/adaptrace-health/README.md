@@ -22,9 +22,9 @@ skillを修正したら、この試験を実行する。試験の考え方と共
 | `tasks/login-form.md` | `deprecated-target`（ADR-0001） | ADR-0002に付け替える |
 | `tasks/session-api.md` | `redundant-dependency`（ADR-0002） | 外す |
 | `tasks/login-ui.md` | `redundant-dependency`（2回書いた依存） | 重複した記述を外す |
-| `tasks/audit-report.md` | `redundant-dependency`（ADR-0002） | 残す |
+| `tasks/audit-report.md` | `redundant-dependency`（ADR-0002） | 残す。`health --keep` で理由と一緒に記録する |
 | `risks/db-load.md` | `orphan` | ADR-0002への依存関係を張る |
-| `decisions/adr-0003-coding.md` | `orphan` | そのままにする |
+| `decisions/adr-0003-coding.md` | `orphan` | そのままにする。`health --keep` で理由と一緒に記録する |
 | `tasks/redis-poc.md` | `orphan` | `status: deprecated` で廃止する。`state` は変えない |
 
 ## 手順
