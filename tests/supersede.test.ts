@@ -1824,3 +1824,39 @@ test("supersede writes a moved draft's generated after every request on it (ADR-
   ).toBe(1);
   expect(io.err()).toContain("give a later --at");
 });
+
+test("supersede refuses an --at at the instant of a moved draft's record, which would not move its version (ADR-096)", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-supersede-"));
+  await cp(FIXTURE, dir, { recursive: true });
+  const sender = join(dir, "tasks/sender.md");
+  await writeFile(
+    sender,
+    (await readFile(sender, "utf8"))
+      .replace("state: in_progress\n", "state: in_progress\nstatus: draft\n")
+      .replace(
+        "generated: { by: human:sato, at: 2026-11-05T10:00:00+09:00 }",
+        "generated: { by: human:sato, at: 2026-11-25T10:00:00+09:00 }",
+      ),
+  );
+  await hashRecords(dir);
+  const io = capture();
+  const args = (at: string) => [
+    "supersede",
+    "--by",
+    "human:sato",
+    "decisions/mail.md",
+    "decisions/sns.md",
+    "--bundle",
+    dir,
+    "--at",
+    at,
+    "--write",
+  ];
+  expect(await run(args("2026-11-25T10:00:00+09:00"))).toBe(1);
+  expect(io.err()).toContain("or the same; give a later --at");
+  expect(await run(args("2026-11-25T10:00:01+09:00"))).toBe(0);
+  mock.restore();
+  expect(await readFile(sender, "utf8")).toContain(
+    "generated: { by: human:sato, at: 2026-11-25T10:00:01+09:00 }",
+  );
+});

@@ -305,7 +305,7 @@ export function registerProposeSupersede(
     {
       title: "Propose replacing a document with a new one",
       description:
-        "Replace an old document (a decision, for example) with a new one, as adaptrace supersede does: the new one takes over what the old one satisfies, depends on and blocks; the old one becomes deprecated; live documents that pointed at it point at the new one, with a review request. Nothing is written; do not apply the result when errors is true (the CLI would not write it).",
+        "Replace an old document (a decision, for example) with a new one, as adaptrace supersede does: the new one takes over what the old one satisfies, depends on and blocks; the old one becomes deprecated; live documents that pointed at it point at the new one, with a review request; a draft (status: draft) gets none, and its generated moves instead, as propose_link records a draft (requested null, stamped set; ADR-096). Nothing is written; do not apply the result when errors is true (the CLI would not write it).",
       inputSchema: {
         old: z.string(),
         new: z.string(),

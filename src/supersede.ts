@@ -375,7 +375,7 @@ export function planSupersede(
   const drafts: { path: string; before: Frontmatter }[] = [];
   // The latest entry at or after --at among the documents it rewrites:
   // one error names the time every one of them is before.
-  let early: { path: string; at: number } | null = null;
+  let early: { path: string; at: number; same: boolean } | null = null;
 
   // The new document; written first, but only known to change once the
   // documents that point at the old one are.
@@ -581,9 +581,18 @@ export function planSupersede(
         error: `${doc.path} has a record or request in the future (${upToSecond(notBefore)}); fix that date by hand first`,
       };
     }
-    if (current === undefined && new Date(at).getTime() < notBefore) {
-      if (early === null || notBefore > early.at) {
-        early = { path: doc.path, at: notBefore };
+    // A draft's generated, hashed, must be its newest entry, and must
+    // move its version: not at the instant of a record or request there,
+    // as for the new document (modified may share it, ADR-080).
+    const time = new Date(at).getTime();
+    if (
+      current === undefined &&
+      (time < notBefore || (draft && time <= others))
+    ) {
+      const same = draft && time >= notBefore;
+      const limit = same ? others : notBefore;
+      if (early === null || limit > early.at) {
+        early = { path: doc.path, at: limit, same };
       }
       continue;
     }
@@ -719,7 +728,7 @@ export function planSupersede(
     const latest =
       own !== null && own.t > early.at
         ? { path: newPath, at: own.t, request: own.request }
-        : { ...early, request: false };
+        : { path: early.path, at: early.at, request: early.same };
     return {
       // The same time is refused only for a request of the new document.
       error: `${latest.path} has a record or request at ${upToSecond(latest.at)}, later than the time to write (${at})${latest.request ? " or the same" : ""}; give a later --at`,
