@@ -15,6 +15,21 @@ Follow "4. Once approved, update from upstream" in the Adaptrace guide [Updating
 The exact rules for keys and commands are in Adaptrace's `docs/spec/schema.md`.
 They are all in the Adaptrace repository; "Shared conventions" below says where to find them. Read them when you are unsure how to proceed.
 
+## The common path
+
+The most common case is reviewing an approved change request for the first time.
+
+1. Check how to run Adaptrace, where the bundle is, and the version of Adaptrace. Get the current state with `validate` and `stale` (steps 0.1 to 0.3)
+2. Ask for the ID of the person who decides. Check that the change request is approved, and that `progress` shows this is the first time (steps 0.4 to 0.6)
+3. With `impact --order review`, show the affected documents as a table, in order from upstream (step 1)
+4. For each starting document, show the `link` preview, the diff of the body and the `review` record together, and get one approval (steps 2.1 to 2.3, "Unit of approval" in "Shared conventions")
+5. After approval, write the `link` and the body, and record it with `review` (steps 2.3 and 2.4). Then run `progress`, and use its step numbers from then on
+6. For each step, show the table of judgements, and a diff for each document that needs a change. Write after approval, and record it with `review` (step 3)
+7. Check with `progress` that the review is finished. Suggest setting the change request's `state` to the value meaning implemented (step 4)
+8. Report the reviewed documents and the result for each (step 5)
+
+This is a guide to the steps, not a rule of its own. When it differs from the steps, follow the steps.
+
 ## Rules
 
 - **Do not change any file before the user approves.** Before writing, show the diff for each file and get approval (Adaptrace design principle 6)

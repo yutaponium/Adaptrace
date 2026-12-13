@@ -16,6 +16,20 @@ People decide the assessment and handling. This skill shows the material and the
 The exact rules for keys and commands are in Adaptrace's `docs/spec/schema.md`.
 They are all in the Adaptrace repository; "Shared conventions" below says where to find them. Read them when you are unsure how to proceed.
 
+## The common path
+
+The most common case is reviewing the risks past their review date one at a time, deciding the next review date, and recording it.
+
+1. Confirm how to run Adaptrace and where the bundle is (steps 0.1 and 0.2). Also confirm the version of Adaptrace and the migration of the bundle ("The version of Adaptrace" in "Shared conventions"). Prepare `validate`, the current date and time, and the ID of the person who decides (steps 0.3 to 0.5)
+2. Decide the list of done values, and take the documents of the risk type from `stale` (step 1.2). Show the targets in a table, and decide the order of review (step 1.4)
+3. For each risk, read the body, show the material, and ask how to handle it (steps 2.1 to 2.5)
+4. Ask for the next review date (step 2.6)
+5. To continue unchanged, change `stale_after` with `set`, and write `verified` with `review` (the table in step 2.5, and "How to write the records" in step 2)
+6. After deciding the handling of all the risks, show the diffs together, and write after approval (step 3.1). Check the result with `validate` and `stale` (steps 3.3 and 3.4)
+7. Report the handling of each risk and its next review date (step 4)
+
+This is a guide to the steps, not a rule of its own. When it differs from the steps, follow the steps.
+
 ## Rules
 
 - **Do not change any file before the user approves.** Before writing, show the diff and get approval (Adaptrace design principle 6).

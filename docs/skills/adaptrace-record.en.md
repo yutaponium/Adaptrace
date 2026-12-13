@@ -19,6 +19,20 @@ They are all in the Adaptrace repository; "Shared conventions" below says where 
 
 To take in meeting minutes, use the skill `adaptrace-minutes`, not this one.
 
+## The common path
+
+The most common case is recording a phone call or email with a customer, and making the work requested there into a task.
+
+1. In step 0, check how to run Adaptrace and where the bundle is. Look at the existing documents, the values used for `state`, and the current date and time
+2. In step 1, read the date and time, the channel, the participants and the content. Ask for anything missing all at once
+3. In step 1, sort what you read into categories in a table, and have the user decide which to adopt
+4. In steps 2.1 to 2.3, show the draft of the record with `adaptrace new`. In step 3, also show the draft of the task that points to the record with `derived_from`
+5. In step 2.4, show the content of the documents to create together, and get approval
+6. In steps 2.5 to 2.7, create the record with `--write`, write the body, and record it with `stamp`. Create the task the same way in step 3
+7. In step 4, update the indexes and `log.md`. In step 5, run `validate` and report
+
+This is a guide to the steps, not a rule of its own. When it differs from the steps, follow the steps.
+
 ## Rules
 
 - **Do not change any file before the user approves.** Before writing, show the content of every document you will create and get approval (Adaptrace design principle 6). The drafts of the record, the documents created from it, the indexes and `log.md` may be confirmed together at once.

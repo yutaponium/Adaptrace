@@ -15,6 +15,21 @@ Do not rewrite the body of the old decision. Create a new decision document inst
 The exact rules for keys and commands are in Adaptrace's `docs/spec/schema.md`.
 They are all in the Adaptrace repository; "Shared conventions" below says where to find them. Read them when you are unsure how to proceed.
 
+## The common path
+
+The most common case is replacing an old decision with a new one when the new decision document does not exist yet.
+
+1. In step 0, check how to run Adaptrace and where the bundle is, and settle the current date and time and the ID of the person who decided
+2. In step 1, identify the old decision. Ask the user for the new decision's decision, reasons and other options considered
+3. In step 2, show the diff of the new decision document, and write it after approval. After writing it, record it with `stamp`, and add a link to `decisions/index.md`
+4. In step 3.1, run `supersede` without `--write`. In step 3.2, show the changes in sentences, document by document
+5. In step 3.3, show the reference judgement. In step 3.4, decide how to handle each moved document one by one, and get approval in step 3.6
+6. In step 4.1, write the documents set to "Stop" or "Remove". In step 4.3, run `supersede` with `--write`
+7. In step 4.5, settle the review requests of the documents set to "Leave" with `review` ("When you record a review" in "Shared conventions")
+8. In step 5, check how far the effect reaches with `impact`. In step 6, ask whether to record in `log.md`, run `validate`, and report
+
+This is a guide to the steps, not a rule of its own. When it differs from the steps, follow the steps.
+
 ## Rules
 
 - **Do not change any file before the user approves.** Before writing, show the diff for each file and get approval (Adaptrace design principle 6).

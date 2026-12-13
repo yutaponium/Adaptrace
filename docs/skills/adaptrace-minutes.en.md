@@ -16,6 +16,20 @@ The exact rules for keys and commands are in Adaptrace's `docs/spec/schema.md`.
 The specification of the CLI's `adaptrace extract` (the section "Extracting from minutes" in the same file) is also a useful reference for how to create documents.
 They are all in the Adaptrace repository; "Shared conventions" below says where to find them. Read them when you are unsure how to proceed.
 
+## The common path
+
+The most common case is taking in a minutes file from outside the bundle and creating new tasks and decisions.
+
+1. In step 0, check how to run Adaptrace and where the bundle is. Look at the existing documents, the values used for `state`, and the current date and time
+2. In "Find the document of the same meeting" in step 1, look for a document of the same meeting. If there is a `status: draft` draft, follow "Add to a draft" in step 1
+3. If there is no document of the same meeting, show the diff of the minutes document in "Create a new one" in step 1. Write it first, after approval
+4. In step 2, sort the content of the minutes into items, and confirm them with the user in a table
+5. In step 3, show the diff of a new document for each adopted item, and write it after approval. New documents point to the minutes document with `derived_from`
+6. In step 4, change `state` and the like of finished tasks with `set`
+7. In step 5, ask whether to record in `log.md`, run `validate`, and report
+
+This is a guide to the steps, not a rule of its own. When it differs from the steps, follow the steps.
+
 ## Rules
 
 - **Do not change any file before the user approves.** Before writing, show the diff for each file and get approval (Adaptrace design principle 6).

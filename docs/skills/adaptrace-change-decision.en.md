@@ -17,6 +17,20 @@ The steps fall between "3. Take in a change request" and "4. Once approved, upda
 The exact rules for keys and commands are in Adaptrace's `docs/spec/schema.md`.
 They are all in the Adaptrace repository; "Shared conventions" below says where to find them. Read them when you are unsure how to proceed.
 
+## The common path
+
+The most common case is recording one change request approved at a meeting.
+
+1. Check how to run Adaptrace, where the bundle is, and the version of Adaptrace. Get the list of change requests with `validate` and `list`, and get the current date and time only once (step 0)
+2. Identify the change request and read its body. Ask together about whichever of the result, the date of the decision, the meeting or the person who decided, and the reason are missing (steps 1.1 to 1.3)
+3. Decide the `state` value for approval, matching the existing values. Also decide the settled values to pass to `conflicts` (step 2)
+4. Before writing any document, note the overlaps with `conflicts`. Check with `backlinks` in `graph` that no review has started, and check that `changes` is there (step 3)
+5. Show the `set` preview and the diff of the "Decision" heading, and get approval. After approval, run `set` with `--write`, write the body, and run `stamp` (step 4)
+6. Ask whether to record this in `log.md`, and run `validate` (step 5)
+7. Report the decision and the `state` value. Tell the user that the review of the approved change request can go on with the skill `adaptrace-review` (step 6)
+
+This is a guide to the steps, not a rule of its own. When it differs from the steps, follow the steps.
+
 ## Rules
 
 - **Do not change any file before the user approves.** Before writing, show the diff and get approval (Adaptrace design principle 6).

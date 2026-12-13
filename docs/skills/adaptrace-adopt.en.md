@@ -15,6 +15,20 @@ Follow steps 4 and 5 of the Adaptrace guide [Bringing Adaptrace into an existing
 The exact rules for keys and commands are in Adaptrace's `docs/spec/schema.md`.
 They are all in the Adaptrace repository; "Shared conventions" below says where to find them. Read them when you are unsure how to proceed.
 
+## The common path
+
+The most common case is moving Markdown documents from outside the bundle into an existing bundle and adding dependencies.
+
+1. Confirm how to run Adaptrace and where the bundle is (steps 0.1 and 0.3). Also confirm the version of Adaptrace and the migration of the bundle ("The version of Adaptrace" in "Shared conventions"). Check the current state with `validate --strict` and `list` (step 0.4)
+2. For each document, ask whether to "move it into the bundle" or "place a stand-in document" (step 1)
+3. Create the frontmatter, such as the type, `title` and `owner`. Propose `created` and `generated` from the Git history of the original file (step 2)
+4. Select candidate dependencies, show them in a table, and ask which to adopt (steps 3 and 4). If dependencies are added to existing documents, ask for the ID of the person who judges them (step 0.7)
+5. Show a diff per file, and write after approval. After writing, add `content_sha256` with `migrate <document>... --by` (items 1 to 6 of step 5)
+6. Ask whether to `git add` (item 7 of step 5). Check the result with `validate --strict`, `stale` and `impact` ("After writing" in step 5)
+7. Report the documents brought in, the dependencies added, and what the user decides later (step 6)
+
+This is a guide to the steps, not a rule of its own. When it differs from the steps, follow the steps.
+
 ## Rules
 
 - **Do not change any file before the user approves.** Before writing, show the diff for each file and get approval. Do not write changes that were not approved (Adaptrace design principle 6)

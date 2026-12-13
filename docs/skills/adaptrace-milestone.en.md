@@ -16,6 +16,20 @@ People judge whether the milestone can be met. This skill shows the material and
 The exact rules for keys and commands are in Adaptrace's `docs/spec/schema.md`. The rules of `coverage` are there too.
 They are all in the Adaptrace repository; "Shared conventions" below says where to find them. Read them when you are unsure how to proceed.
 
+## The common path
+
+The most common case is checking the remaining work before a release, and moving work to the next milestone or changing a due date.
+
+1. Confirm how to run Adaptrace and where the bundle is (steps 0.1 and 0.2). Also confirm the version of Adaptrace and the migration of the bundle ("The version of Adaptrace" in "Shared conventions"). Prepare `validate`, today's date, and the ID of the person who decides (steps 0.3 to 0.5)
+2. Identify the milestone, and decide the `state` values that mean done (steps 1.3 to 1.5). Split the `state` values of change requests into open and settled (step 1.6)
+3. Gather the material with `coverage`, `conflicts` and `stale` (steps 2.1 to 2.3). Note the work past its due date (step 2.4)
+4. Show the material in the table by category. Do not write a recommended judgment (step 3)
+5. For each item, ask how to handle it with choices (step 4)
+6. Show the decided changes as a diff per document, and write them with `set` and `link` after approval (step 5.1). Check the status after the change with `validate` and `coverage` (steps 5.4 and 5.5)
+7. Report the decided handling, the documents changed, and the remaining risks (step 6)
+
+This is a guide to the steps, not a rule of its own. When it differs from the steps, follow the steps.
+
 ## Rules
 
 - **Do not change any file before the user approves.** Before writing, show the diff and get approval (Adaptrace design principle 6).
