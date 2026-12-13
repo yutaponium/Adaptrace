@@ -87,17 +87,25 @@ export function formatStamp(
 ): string {
   const { plan } = result;
   const all = plan.changes.length;
+  // The dependents that take a first version are not records (ADR-102).
+  const recorded = plan.changes.filter(
+    (c) => c.record !== "dependency_versions",
+  ).length;
   const state = writeState(result.written.length, all, write, errors);
   const lines: string[] =
     all === 0
       ? ["Nothing to record.", ""]
       : [
-          `${all === 1 ? "1 document" : `${all} documents`} recorded with the hash of the content  (${state})`,
+          `${recorded === 1 ? "1 document" : `${recorded} documents`} recorded with the hash of the content  (${state})`,
           "",
         ];
   plan.changes.forEach((c, n) => {
     const done = result.written.includes(c.path) ? "  (written)" : "";
-    lines.push(`${c.path}  ${c.record}${done}`);
+    lines.push(
+      c.record === "dependency_versions"
+        ? `${c.path}  dependency_versions: takes the first version of a document it depends on${done}`
+        : `${c.path}  ${c.record}${done}`,
+    );
     if (!result.written.includes(c.path)) {
       lines.push(...(result.diffs[n] ?? "").split("\n").map((l) => `    ${l}`));
     }

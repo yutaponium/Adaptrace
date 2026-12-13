@@ -1,0 +1,43 @@
+---
+type: Decision
+title: 依存先に初めて版ができたとき、項目のない依存元にもその版を書く
+state: accepted
+depends_on:
+  - /decisions/adr-088-dependency-hash.md
+  - /decisions/adr-097-first-record-ack.md
+created: { by: claude-code/claude-opus-5-5, at: 2026-12-13T10:16:55Z }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-13T10:17:06Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T10:17:06Z }
+content_sha256: { frontmatter: "v1:f89718b14f60a0982eab46dd3c16f9e71bab831471603958b0b426b0372a142d", body: "v1:3fbb0de0836b579275bf99d80eb5b819fd5fea320d6311237c88435884f29cc2" }
+dependency_versions:
+  /decisions/adr-088-dependency-hash.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T06:26:46Z, of: f89718b1/3fbb0de0 }
+  /decisions/adr-097-first-record-ack.md: { by: claude-code/claude-opus-5-5, at: 2026-12-13T06:45:49Z, of: f89718b1/3fbb0de0 }
+---
+
+# 依存先に初めて版ができたとき、項目のない依存元にもその版を書く
+
+## 背景
+
+- 版のない依存先には、`dependency_versions` の項目を書かない（ADR-088）。比べる版がないためである
+- 記録のない文書 h と、h に依存する記録のない文書 t を手で書いたとき、記録する順番で `stale` の結果が変わっていた
+  - `stamp h` の後に `stamp t`：t は記録のときに h の版を書くので、何も出ない
+  - `stamp t` の後に `stamp h`：t には h の項目がないので、t が `never reviewed against it` で出る
+  - `stamp t h`（1回で実行）：何も出ない
+- 依存先に初めて版ができたときに依存元の項目を補うのは、`migrate --reviewed` だけだった
+- 導入の手順では、手で書いた文書を順に記録する。順番によって結果が変わるのは分かりにくい
+- 2026-12-13の5回目の設計のレビューで指摘された
+
+## 決定
+
+1. 文書に初めて版ができる記録では、その文書の依存元のうち、記録があり、その文書の項目がないものに、新しい版を書く。依存元はそれまでこの文書と比べていなかったので、この版に照らして書いたとみなす。初めての記録で依存先の今の版を書くこと（ADR-097）と対称の扱いである
+2. 対象は、文書に初めて版を作るコマンドすべてとする。`stamp`、`review --meaning-changed`、`link`（`--reviewed --meaning-changed` と下書き）、`supersede`（新しい文書と、付け替える下書き）、`sync` の取り込みである。MCPの `propose_stamp`、`propose_link`、`propose_review`、`propose_supersede` も同じ処理を使う
+3. 依存元には、`dependency_versions` の項目と、それに伴う `modified` だけを書く。`generated` と `content_sha256` は変えない。`migrate --reviewed` が依存元に書くときと同じ扱いである
+4. すでに項目のある依存元と、記録のない依存元と、廃止した依存元は変えない。同じ実行で記録する依存元は、自分の記録で依存先の版を書く
+5. 書き込む前の表示とJSONで、項目を書いた依存元を示す。`stamp` は `changes` の `record` を `dependency_versions` とする。`link` と `review` はJSONの `dependents`、`supersede` は `changes` の `firstVersionOf`、`sync` は `first-version` の操作で示す
+6. 依存元の項目を安全に書けないときは、記録全体を断る。`sync` では、そのことを `errors` に示す
+
+## 結果
+
+- 記録する順番によらず、`stale` の結果が同じになる
+- 記録のコマンドが、指定した文書のほかに依存元のファイルも書き換える。表示とJSONで示す
+- 依存元を書いた人が依存先の最初の内容を見ていなくても、見直し済みになる。ただし、それまでは版がなく、何とも比べていなかった。今でも、依存元を後から記録すれば同じ結果になる

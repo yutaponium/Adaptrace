@@ -1,6 +1,7 @@
 import { type Bundle, type Concept, withFiles } from "./bundle";
 import { entryCheck } from "./conformance";
 import { hashDrift, latestRecords, staleGenerated } from "./drift";
+import { firstVersionDependents } from "./first-version";
 import {
   addReviewRequest,
   type Frontmatter,
@@ -80,6 +81,9 @@ export interface SupersedeChange {
   deprecated: boolean;
   // The new generated.at, when it changes (the new document only).
   stamped: string | null;
+  // For a document only taking the first version of documents it depends
+  // on (ADR-102): those documents. Null for the others.
+  firstVersionOf: string | null;
 }
 
 export interface SupersedePlan {
@@ -666,6 +670,7 @@ export function planSupersede(
         addedSupersedes: false,
         deprecated: false,
         stamped: at,
+        firstVersionOf: null,
       });
       continue;
     }
@@ -714,6 +719,7 @@ export function planSupersede(
       addedSupersedes: false,
       deprecated: false,
       stamped: null,
+      firstVersionOf: null,
     });
     review.push(doc.path);
   }
@@ -859,6 +865,7 @@ export function planSupersede(
         deprecated: false,
         // The same instant written with another offset is no change.
         stamped: sameInstant ? null : at,
+        firstVersionOf: null,
       });
     }
   }
@@ -910,7 +917,41 @@ export function planSupersede(
       addedSupersedes: false,
       deprecated: true,
       stamped: null,
+      firstVersionOf: null,
     });
+  }
+  // A document getting its first version here (the new one, or a moved
+  // draft): its dependents with no entry for it take that version
+  // (ADR-102).
+  if (unsafe.length === 0) {
+    const dependents = firstVersionDependents(
+      bundle,
+      withFiles(
+        bundle,
+        changes.map((c) => ({ path: c.path, text: c.text })),
+      ),
+      changes.map((c) => c.path),
+      { by: stamp.by, at: stamp.at },
+      read,
+    );
+    if ("error" in dependents) return dependents;
+    for (const d of dependents) {
+      changes.push({
+        path: d.path,
+        before: d.before,
+        text: d.text,
+        relinked: [],
+        requested: null,
+        requestAdded: false,
+        inherited: [],
+        notInherited: [],
+        dropped: [],
+        addedSupersedes: false,
+        deprecated: false,
+        stamped: null,
+        firstVersionOf: d.dependency,
+      });
+    }
   }
   if (unsafe.length > 0) {
     return {

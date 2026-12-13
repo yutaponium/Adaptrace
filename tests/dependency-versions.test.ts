@@ -2110,3 +2110,176 @@ test("a review records a dependency it reviewed itself, though a request about i
     ),
   ).toEqual(["/requirements/r.md"]);
 });
+
+// ADR-102: a document getting its first version gives the documents that
+// depend on it, recorded and with no entry for it, that version.
+test("stamp gives a recorded dependent with no entry the first version of its dependency, whatever the order (ADR-102)", async () => {
+  const dir = await bundle();
+  await put(dir, "decisions/h.md", doc("Decision", "H", ""));
+  await put(
+    dir,
+    "tasks/a.md",
+    doc("Task", "A", "depends_on: /decisions/h.md\n"),
+  );
+  // Not recorded: it takes its dependencies when it is first recorded.
+  await put(
+    dir,
+    "tasks/b.md",
+    doc("Task", "B", "depends_on: /decisions/h.md\n"),
+  );
+  const first = await cli(dir, [
+    "stamp",
+    "tasks/a.md",
+    "--by",
+    "human:sato",
+    "--at",
+    "2026-11-10T10:00:00+09:00",
+    "--write",
+  ]);
+  expect(first.code).toBe(0);
+  expect(await seen(dir, "tasks/a.md")).toBeUndefined();
+  const generated = (await fmOf(dir, "tasks/a.md")).generated;
+  const r = await cli(dir, [
+    "stamp",
+    "decisions/h.md",
+    "--by",
+    "human:sato",
+    "--at",
+    "2026-11-11T10:00:00+09:00",
+    "--write",
+  ]);
+  expect(r.err).toBe("");
+  expect(r.code).toBe(0);
+  expect(r.out).toContain("1 document recorded");
+  expect(r.out).toContain(
+    "tasks/a.md  dependency_versions: takes the first version of a document it depends on  (written)",
+  );
+  expect(await seen(dir, "tasks/a.md")).toEqual({
+    "/decisions/h.md": await entryNow(dir, "tasks/a.md", "decisions/h.md"),
+  });
+  const a = await fmOf(dir, "tasks/a.md");
+  // Only the entry and modified: no change of meaning.
+  expect(a.generated).toEqual(generated);
+  expect(a.modified).toEqual({
+    by: "human:sato",
+    at: "2026-11-11T10:00:00+09:00",
+  });
+  expect(await seen(dir, "tasks/b.md")).toBeUndefined();
+  expect(await staleKinds(dir, "tasks/a.md")).toEqual([]);
+  expect(validate(await loadBundle(dir))).toEqual([]);
+});
+
+test("stamp leaves an entry a dependent has for a document getting its first version (ADR-102)", async () => {
+  const dir = await bundle();
+  await put(dir, "decisions/h.md", doc("Decision", "H", ""));
+  const kept = { by: "human:kato", at: "2026-11-01T10:00:00+09:00" };
+  await put(
+    dir,
+    "tasks/a.md",
+    withEntries(
+      doc(
+        "Task",
+        "A",
+        `depends_on: /decisions/h.md\n${gen("2026-11-02T10:00:00+09:00")}`,
+      ),
+      { "/decisions/h.md": kept },
+    ),
+  );
+  const before = await readFile(join(dir, "tasks/a.md"), "utf8");
+  const r = await cli(dir, [
+    "stamp",
+    "decisions/h.md",
+    "--by",
+    "human:sato",
+    "--format",
+    "json",
+    "--write",
+  ]);
+  expect(r.code).toBe(0);
+  expect(
+    (JSON.parse(r.out) as { changes: { path: string }[] }).changes.map(
+      (c) => c.path,
+    ),
+  ).toEqual(["decisions/h.md"]);
+  expect(await readFile(join(dir, "tasks/a.md"), "utf8")).toBe(before);
+});
+
+test("link and supersede give the dependents the first version of a document they record (ADR-102)", async () => {
+  const dir = await bundle();
+  await put(
+    dir,
+    "decisions/old.md",
+    doc("Decision", "Old", gen("2026-11-01T10:00:00+09:00")),
+  );
+  await put(dir, "decisions/new.md", doc("Decision", "New", ""));
+  await put(
+    dir,
+    "tasks/a.md",
+    doc(
+      "Task",
+      "A",
+      `depends_on: /decisions/new.md\n${gen("2026-11-02T10:00:00+09:00")}`,
+    ),
+  );
+  const r = await cli(dir, [
+    "supersede",
+    "decisions/old.md",
+    "decisions/new.md",
+    "--by",
+    "human:sato",
+    "--format",
+    "json",
+    "--write",
+  ]);
+  expect(r.err).toBe("");
+  expect(r.code).toBe(0);
+  const changes = (
+    JSON.parse(r.out) as {
+      changes: { path: string; firstVersionOf: string | null }[];
+    }
+  ).changes;
+  expect(changes.find((c) => c.path === "tasks/a.md")?.firstVersionOf).toBe(
+    "decisions/new.md",
+  );
+  expect(await seen(dir, "tasks/a.md")).toEqual({
+    "/decisions/new.md": await entryNow(dir, "tasks/a.md", "decisions/new.md"),
+  });
+  expect(await staleKinds(dir, "tasks/a.md")).toEqual([]);
+
+  // link: a draft's dependency change gives the draft its first version.
+  await put(dir, "decisions/d.md", doc("Decision", "D", "status: draft\n"));
+  await put(
+    dir,
+    "tasks/c.md",
+    doc(
+      "Task",
+      "C",
+      `depends_on: /decisions/d.md\n${gen("2026-11-02T10:00:00+09:00")}`,
+    ),
+  );
+  const l = await cli(dir, [
+    "link",
+    "decisions/d.md",
+    "--add",
+    "depends_on=/decisions/new.md",
+    "--by",
+    "human:sato",
+    "--format",
+    "json",
+    "--write",
+  ]);
+  expect(l.err).toBe("");
+  expect(l.code).toBe(0);
+  const out = JSON.parse(l.out) as {
+    record: string;
+    dependents: { path: string; written: boolean }[];
+  };
+  expect(out.record).toBe("generated");
+  expect(out.dependents).toEqual([
+    expect.objectContaining({ path: "tasks/c.md", written: true }),
+  ]);
+  expect(await seen(dir, "tasks/c.md")).toEqual({
+    "/decisions/d.md": await entryNow(dir, "tasks/c.md", "decisions/d.md"),
+  });
+  expect(await staleKinds(dir, "tasks/c.md")).toEqual([]);
+});

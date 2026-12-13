@@ -121,6 +121,11 @@ export function formatSupersede(
       );
     }
     if (c.deprecated) lines.push("  status: deprecated");
+    if (c.firstVersionOf !== null) {
+      lines.push(
+        `  dependency_versions: takes the first version of ${c.firstVersionOf}`,
+      );
+    }
     for (const r of c.relinked) {
       lines.push(`  ${r.key}: ${r.from} -> ${r.to}`);
     }

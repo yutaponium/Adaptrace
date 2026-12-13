@@ -22,6 +22,9 @@ import { loadBundle } from "../src/bundle";
 import { parseDocument } from "../src/frontmatter";
 import { buildGraph } from "../src/graph";
 import { documentHash } from "../src/hash";
+import { lastUpdated } from "../src/history";
+import { stale } from "../src/impact";
+import { entryOf, ownOf, versionOf } from "../src/seen";
 import { hashRecords, stampFixture } from "./hashed";
 
 let dir: string;
@@ -1010,4 +1013,50 @@ test("a draft's dependency on a task imported in the same sync is taken at its v
   const target = /depends_on:\n {2}- (\/tasks\/\S+\.md)/.exec(text)?.[1];
   expect(target).toBeDefined();
   expect(text).toContain(`  ${target}: { by: adaptrace/test`);
+});
+
+test("an import that gives a task its first version gives it to a recorded dependent with no entry (ADR-102)", async () => {
+  await sync();
+  const root = join(dir, ".adaptrace");
+  // build is recorded while design has no version: no entry for it.
+  await stampFixture(root, ["tasks/build.md"], {
+    by: "human:sato",
+    at: "2026-10-29T10:00:00+09:00",
+  });
+  const fmOf = async (path: string) => {
+    const parsed = parseDocument(await readFile(join(root, path), "utf8"));
+    if (!parsed.ok || parsed.frontmatter === null) throw new Error(path);
+    return parsed.frontmatter;
+  };
+  expect((await fmOf("tasks/build.md")).dependency_versions).toBeUndefined();
+  // design changes in Backlog.md, and the import records it.
+  const name = (await readdir(join(dir, "backlog/tasks"))).find((f) =>
+    f.includes("設計する"),
+  );
+  if (name === undefined) throw new Error("design in Backlog.md");
+  const file = join(dir, "backlog/tasks", name);
+  await writeFile(
+    file,
+    (await readFile(file, "utf8")).replace("Design it.", "Design it again."),
+  );
+  const p = await sync({
+    generatedBy: "adaptrace/test",
+    now: new Date("2026-10-30T00:00:00Z"),
+  });
+  expect(p.errors).toEqual([]);
+  expect(kinds(p)).toEqual([
+    "import tasks/design.md",
+    "first-version tasks/build.md",
+  ]);
+  const build = await fmOf("tasks/build.md");
+  const design = await fmOf("tasks/design.md");
+  const version = versionOf(design);
+  if (version === null) throw new Error("design has no version");
+  expect(build.dependency_versions).toEqual({
+    "/tasks/design.md": entryOf(version, ownOf(build)),
+  });
+  const b = await loadBundle(root);
+  expect(
+    stale(b, buildGraph(b), lastUpdated(b)).stale.map((d) => d.path),
+  ).not.toContain("tasks/build.md");
 });

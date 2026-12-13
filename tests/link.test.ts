@@ -218,6 +218,9 @@ test("link --reviewed writes verified, not a request; removing alone writes only
 
 test("a record that would cover a change of another dependency is refused without --ack", async () => {
   const dir = await copy();
+  // The decision has a version when the task is recorded, so the task is
+  // recorded against it (a first version would be taken by it, ADR-102).
+  await stamped(dir, "decisions/mail.md", "2026-11-05T12:00:00+09:00");
   await stamped(dir, "tasks/account.md", "2026-11-06T10:00:00+09:00");
   // The decision it depends on changes after it.
   const mail = join(dir, "decisions/mail.md");
@@ -706,6 +709,10 @@ test("round 2: assess proposes no verified while another dependency changed", as
       "depends_on:\n  - ../decisions/mail.md\n  - /decisions/gate.md",
     ),
   );
+  // The decisions have versions when the task is recorded (ADR-102).
+  for (const d of ["decisions/mail.md", "decisions/gate.md"]) {
+    await stamped(dir, d, "2026-11-05T12:00:00+09:00");
+  }
   await stamped(dir, "tasks/account.md", "2026-11-06T10:00:00+09:00");
   for (const d of ["decisions/mail.md", "decisions/gate.md"]) {
     const p = join(dir, d);

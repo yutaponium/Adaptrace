@@ -2,6 +2,7 @@
 
 ## 2026-12-13
 
+* **Create**: [ADR-102](/decisions/adr-102-first-version-dependents.md) を作成した。文書に初めて版ができる記録では、記録があってその文書の項目がない依存元に、新しい版を書く（メンテナーの判断）。記録する順番によって、依存元が `stale` に出るかどうかが変わっていたためである
 * **Create**: [ADR-101](/decisions/adr-101-assess-versions.md) を作成した。`assess` は、依存先が変わったかを `stale` と同じく版で判定し、gitの差分は材料にだけ使う（メンテナーの判断）。依存先と依存元の変更を1つのコミットに入れると、`stale` に出る依存元を「変わっていない」と判定し、`verified` の案を作っていたためである
 * **Create**: [ADR-100](/decisions/adr-100-supersede-generated-by.md) を作成した。`supersede` で新しい文書の `generated` を進めるときは、`by` も `--by` にする（メンテナーの判断）。`generated.at` だけを進めると、新しい文書を書いた人が置き換えの日時に変えたという、実在しない記録になっていたためである
 * **Create**: [ADR-099](/decisions/adr-099-git-dates-versions.md) を作成した。初回の移行で `dependency_versions` を入れるときは、gitから補った日時でも依存先と比べる（メンテナーの判断）。v2で日時のなかった文書は、v3の `migrate` で直接移行すると依存先より古くても `stale` に出ず、先に `migrate-dates` を実行した場合と結果が違ったためである

@@ -2,6 +2,7 @@
 // (ADR-011). Backlog.md is read and written as files only (ADR-002).
 
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { posix } from "node:path";
 import {
   type Backlog,
@@ -19,6 +20,7 @@ import { serialize } from "./backlog-yaml";
 import { type Bundle, type Concept, withFiles } from "./bundle";
 import { adviceOf, formIssueOf } from "./conformance";
 import { hashDrift, staleGenerated } from "./drift";
+import { firstVersionDependents } from "./first-version";
 import type { Frontmatter } from "./frontmatter";
 import { BASELINE_KEY, contentHash, hashable } from "./hash";
 import { resolvePath } from "./links";
@@ -267,7 +269,10 @@ export type SyncAction =
       side: "adaptrace" | "backlog";
       fields: string[];
     }
-  | { kind: "unmapped-state"; adaptrace: string; state: string };
+  | { kind: "unmapped-state"; adaptrace: string; state: string }
+  // A document that depends on a task getting its first version in this
+  // run takes it (ADR-102).
+  | { kind: "first-version"; adaptrace: string; of: string };
 
 export interface SyncPlan {
   actions: SyncAction[];
@@ -291,6 +296,9 @@ interface Write {
   // An import into a draft: the dependencies new to it are taken at their
   // version now, as link takes them (ADR-096).
   draft?: true;
+  // The text to write as it is: a dependent taking the first version of a
+  // task (ADR-102), edited in place, not serialized.
+  text?: string;
 }
 
 // A dependency value as compared: its path from the bundle root, without
@@ -1046,7 +1054,55 @@ export function planSync(
   }
   leaveOutDependents(plan, leftOutPaths, (p) => bundle.concepts.has(p));
   withSeenWrites(bundle, plan.writes);
+  withFirstVersionDependents(bundle, plan, {
+    by: options.generatedBy,
+    at: isoSeconds(options.now ?? new Date()),
+  });
   return plan;
+}
+
+// The documents that depend on a task getting its first version in this
+// run, with no entry for it, take that version (ADR-102).
+function withFirstVersionDependents(
+  bundle: Bundle,
+  plan: SyncPlan,
+  stamp: { by: string; at: string },
+): void {
+  const own = plan.writes.filter((w) => w.side === "adaptrace");
+  if (own.length === 0) return;
+  const dependents = firstVersionDependents(
+    bundle,
+    withFiles(
+      bundle,
+      own.map((w) => ({
+        path: w.path,
+        text: serialize(w.frontmatter, w.body, "adaptrace"),
+      })),
+    ),
+    own.map((w) => w.path),
+    stamp,
+    (p) => readFileSync(posix.join(bundle.root, p), "utf8"),
+  );
+  if ("error" in dependents) {
+    plan.errors.push({ path: dependents.path, message: dependents.error });
+    return;
+  }
+  for (const d of dependents) {
+    const concept = bundle.concepts.get(d.path);
+    if (concept === undefined) continue;
+    plan.writes.push({
+      side: "adaptrace",
+      path: d.path,
+      frontmatter: concept.frontmatter,
+      body: concept.body,
+      text: d.text,
+    });
+    plan.actions.push({
+      kind: "first-version",
+      adaptrace: d.path,
+      of: d.dependency,
+    });
+  }
 }
 
 // A new task left out takes out the imports that would depend on it
@@ -1141,7 +1197,7 @@ export async function applySync(
     const root = write.side === "adaptrace" ? bundleRoot : backlogRoot;
     await Bun.write(
       posix.join(root, write.path),
-      serialize(write.frontmatter, write.body, write.side),
+      write.text ?? serialize(write.frontmatter, write.body, write.side),
     );
   }
 }
