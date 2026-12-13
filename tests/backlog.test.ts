@@ -22,9 +22,6 @@ import { loadBundle } from "../src/bundle";
 import { parseDocument } from "../src/frontmatter";
 import { buildGraph } from "../src/graph";
 import { documentHash } from "../src/hash";
-import { lastUpdated } from "../src/history";
-import { stale } from "../src/impact";
-import { entryOf, ownOf, versionOf } from "../src/seen";
 import { hashRecords, stampFixture } from "./hashed";
 
 let dir: string;
@@ -1013,97 +1010,4 @@ test("a draft's dependency on a task imported in the same sync is taken at its v
   const target = /depends_on:\n {2}- (\/tasks\/\S+\.md)/.exec(text)?.[1];
   expect(target).toBeDefined();
   expect(text).toContain(`  ${target}: { by: adaptrace/test`);
-});
-
-test("an import that gives a task its first version gives it to a recorded dependent with no entry (ADR-102)", async () => {
-  await sync();
-  const root = join(dir, ".adaptrace");
-  // build is recorded while design has no version: no entry for it.
-  await stampFixture(root, ["tasks/build.md"], {
-    by: "human:sato",
-    at: "2026-10-29T10:00:00+09:00",
-  });
-  const fmOf = async (path: string) => {
-    const parsed = parseDocument(await readFile(join(root, path), "utf8"));
-    if (!parsed.ok || parsed.frontmatter === null) throw new Error(path);
-    return parsed.frontmatter;
-  };
-  expect((await fmOf("tasks/build.md")).dependency_versions).toBeUndefined();
-  // design changes in Backlog.md, and the import records it.
-  const name = (await readdir(join(dir, "backlog/tasks"))).find((f) =>
-    f.includes("設計する"),
-  );
-  if (name === undefined) throw new Error("design in Backlog.md");
-  const file = join(dir, "backlog/tasks", name);
-  await writeFile(
-    file,
-    (await readFile(file, "utf8")).replace("Design it.", "Design it again."),
-  );
-  const p = await sync({
-    generatedBy: "adaptrace/test",
-    now: new Date("2026-10-30T00:00:00Z"),
-  });
-  expect(p.errors).toEqual([]);
-  expect(kinds(p)).toEqual([
-    "import tasks/design.md",
-    "first-version tasks/build.md",
-  ]);
-  const build = await fmOf("tasks/build.md");
-  const design = await fmOf("tasks/design.md");
-  const version = versionOf(design);
-  if (version === null) throw new Error("design has no version");
-  expect(build.dependency_versions).toEqual({
-    "/tasks/design.md": entryOf(version, ownOf(build)),
-  });
-  const b = await loadBundle(root);
-  expect(
-    stale(b, buildGraph(b), lastUpdated(b)).stale.map((d) => d.path),
-  ).not.toContain("tasks/build.md");
-});
-
-test("an import is not written when a dependent cannot take its first version safely (ADR-102)", async () => {
-  await sync();
-  const root = join(dir, ".adaptrace");
-  await stampFixture(root, ["tasks/build.md"], {
-    by: "human:sato",
-    at: "2026-10-29T10:00:00+09:00",
-  });
-  // A comment where dependency_versions would go: it cannot be written.
-  const build = join(root, "tasks/build.md");
-  await writeFile(
-    build,
-    (await readFile(build, "utf8")).replace(
-      "\ngenerated:",
-      "\ndependency_versions: {} # kept by hand\ngenerated:",
-    ),
-  );
-  const name = (await readdir(join(dir, "backlog/tasks"))).find((f) =>
-    f.includes("設計する"),
-  );
-  if (name === undefined) throw new Error("design in Backlog.md");
-  const file = join(dir, "backlog/tasks", name);
-  await writeFile(
-    file,
-    (await readFile(file, "utf8")).replace("Design it.", "Design it again."),
-  );
-  // A new task depending on design, imported in the same run.
-  const id = /\nid: (\S+)/.exec(await readFile(file, "utf8"))?.[1];
-  await put(
-    "backlog/tasks/back-20 - Review-design.md",
-    `---\nid: BACK-20\ntitle: Review design\nstatus: To Do\ndependencies: [${id}]\n---\n\n## Description\n\nReview it.\n`,
-  );
-  const design = join(root, "tasks/design.md");
-  const before = await readFile(design, "utf8");
-  const p = await sync({
-    generatedBy: "adaptrace/test",
-    now: new Date("2026-10-30T00:00:00Z"),
-  });
-  expect(p.errors.map((e) => e.path)).toEqual(["tasks/design.md"]);
-  expect(p.errors[0]?.message).toContain("not imported");
-  expect(kinds(p)).toEqual(["import-new tasks/back-20.md"]);
-  expect(await readFile(design, "utf8")).toBe(before);
-  // No entry for the version of design this run did not write.
-  const review = await readFile(join(root, "tasks/back-20.md"), "utf8");
-  expect(review).toContain("depends_on:");
-  expect(review).not.toContain("/tasks/design.md: {");
 });

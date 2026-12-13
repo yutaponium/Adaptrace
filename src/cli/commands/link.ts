@@ -79,28 +79,21 @@ export async function runRecordCommand({
           keepRequests: values["keep-requests"] ?? false,
         });
   if ("error" in change) throw failure(change);
-  // With the dependents that take its first version (ADR-102).
-  const files = [change, ...(change.dependents ?? [])];
-  const set = proposeFiles(bundle, files);
+  const set = proposeFiles(bundle, [change]);
   const errors = set.newIssues.some((i) => i.severity === "error");
   const outcome = await writeChanges(
     bundle.root,
-    files,
+    [change],
     values.write ?? false,
     errors,
     "the change",
   );
-  const written = outcome.written.includes(change.path);
+  const written = outcome.written.length > 0;
   const { writeError } = outcome;
   const result = {
     command,
     change,
     diff: set.proposals[0]?.diff ?? "",
-    dependents: (change.dependents ?? []).map((d, n) => ({
-      path: d.path,
-      written: outcome.written.includes(d.path),
-      diff: set.proposals[n + 1]?.diff ?? "",
-    })),
     newIssues: set.newIssues,
     errors,
     written,
@@ -157,16 +150,6 @@ export function formatLinkChange(
   lines.push("");
   if (!result.written) {
     lines.push(...result.diff.split("\n").map((l) => `    ${l}`), "");
-  }
-  // The documents that take its first version (ADR-102).
-  for (const d of result.dependents) {
-    lines.push(
-      `${d.path}  dependency_versions: takes the first version of ${c.path}${d.written ? "  (written)" : ""}`,
-      "",
-    );
-    if (!d.written) {
-      lines.push(...d.diff.split("\n").map((l) => `    ${l}`), "");
-    }
   }
   pushWriteTail(lines, result.newIssues, result.writeError);
   return lines.join("\n").trimEnd();

@@ -7,7 +7,6 @@
 import type { Bundle } from "./bundle";
 import { entryCheck } from "./conformance";
 import { hashDrift } from "./drift";
-import { firstVersionRefusal } from "./first-version";
 import {
   comments,
   editFrontmatter,
@@ -349,11 +348,6 @@ export function planSet(
   const final = edited.text;
   const unsafe = unsafeResult(before, final, set, unset, changed);
   if (unsafe !== null) return { error: `${path}: ${unsafe}` };
-  // A first version would leave its dependents with no entry (ADR-102).
-  if (changed) {
-    const refused = firstVersionRefusal(bundle, path, final, timed);
-    if (refused !== null) return { error: refused };
-  }
   return {
     path,
     before,

@@ -2,6 +2,7 @@
 
 ## 2026-12-13
 
+* **Supersede**: [ADR-103](/decisions/adr-103-first-version-as-recorded.md) を作成し、ADR-102を置き換えた。初めての版を依存元に書くのは、`stamp` が内容をそのまま記録するときだけにする（メンテナーの判断）。ADR-102は、内容や意味を変える書き込みでも依存元に書いていた。依存元が見ていない変更が、見直し済みになっていたためである
 * **Create**: [ADR-102](/decisions/adr-102-first-version-dependents.md) を作成した。文書に初めて版ができる記録では、記録があってその文書の項目がない依存元に、新しい版を書く（メンテナーの判断）。記録する順番によって、依存元が `stale` に出るかどうかが変わっていたためである
 * **Create**: [ADR-101](/decisions/adr-101-assess-versions.md) を作成した。`assess` は、依存先が変わったかを `stale` と同じく版で判定し、gitの差分は材料にだけ使う（メンテナーの判断）。依存先と依存元の変更を1つのコミットに入れると、`stale` に出る依存元を「変わっていない」と判定し、`verified` の案を作っていたためである
 * **Create**: [ADR-100](/decisions/adr-100-supersede-generated-by.md) を作成した。`supersede` で新しい文書の `generated` を進めるときは、`by` も `--by` にする（メンテナーの判断）。`generated.at` だけを進めると、新しい文書を書いた人が置き換えの日時に変えたという、実在しない記録になっていたためである

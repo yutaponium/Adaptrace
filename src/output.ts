@@ -368,7 +368,6 @@ export function supersedeToJson(result: SupersedeResult) {
       stamped: c.stamped,
       requested: c.requested,
       requestAdded: c.requestAdded,
-      firstVersionOf: c.firstVersionOf,
       diff: result.diffs[n] ?? "",
     })),
     review: plan.review,
@@ -411,8 +410,6 @@ export interface LinkChangeResult {
   command: "link" | "review";
   change: LinkChange | ReviewChange;
   diff: string;
-  // The documents that take its first version (ADR-102).
-  dependents: { path: string; written: boolean; diff: string }[];
   newIssues: Issue[];
   errors: boolean;
   written: boolean;
@@ -430,7 +427,6 @@ export function linkChangeToJson(result: LinkChangeResult) {
     ...("recorded" in c ? { recorded: c.recorded } : {}),
     written: result.written,
     diff: result.diff,
-    dependents: result.dependents,
     newIssues: result.newIssues,
     errors: result.errors,
     writeError: result.writeError,

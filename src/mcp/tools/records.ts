@@ -157,7 +157,7 @@ export function registerProposeLink(
     {
       title: "Propose a change of dependencies",
       description:
-        "Add or remove dependencies of a document, as adaptrace link does (supersedes is only removed; propose_supersede adds it): each new dependency gets a review request, or, with reviewed: true, a review (verified); removing alone writes only modified, or, with meaningChanged: true (the person judged the change changed its meaning), generated, so its dependents are to be reviewed; meaningChanged with add needs reviewed (ADR-093). A draft gets generated instead, and reviewed and meaningChanged are refused for it. A record that gives a document its first version also writes that version to the dependents with a record and no entry for it (ADR-102): they are in files, and in dependents (changes for propose_stamp, firstVersionOf for propose_supersede). Nothing is written; do not apply the result when errors is true (the CLI would not write it).",
+        "Add or remove dependencies of a document, as adaptrace link does (supersedes is only removed; propose_supersede adds it): each new dependency gets a review request, or, with reviewed: true, a review (verified); removing alone writes only modified, or, with meaningChanged: true (the person judged the change changed its meaning), generated, so its dependents are to be reviewed; meaningChanged with add needs reviewed (ADR-093). A draft gets generated instead, and reviewed and meaningChanged are refused for it. Nothing is written; do not apply the result when errors is true (the CLI would not write it).",
       inputSchema: {
         path: z.string(),
         add: z.array(DEPENDENCY).optional(),
@@ -204,19 +204,13 @@ export function registerProposeLink(
         ),
       );
       if ("error" in change) return failed(change.error);
-      // With the dependents that take its first version (ADR-102).
-      const c = checked(bundle, [change, ...(change.dependents ?? [])]);
+      const c = checked(bundle, [change]);
       return json(
         withProposedFiles(
           linkChangeToJson({
             command: "link",
             change,
             diff: c.diffs[0] ?? "",
-            dependents: (change.dependents ?? []).map((d, n) => ({
-              path: d.path,
-              written: false,
-              diff: c.diffs[n + 1] ?? "",
-            })),
             newIssues: c.newIssues,
             errors: c.errors,
             written: false,
@@ -238,7 +232,7 @@ export function registerProposeStamp(
     {
       title: "Propose recording a change of the content",
       description:
-        "Record that the content of documents was changed (generated), and content_sha256 with the hash of the content, as adaptrace stamp does. Use it after editing a document by hand when the change is no review. To record a review, a wording fix included, use propose_review (ADR-089), which also settles review requests. A record that gives a document its first version also writes that version to the dependents with a record and no entry for it (ADR-102): they are in files, and in dependents (changes for propose_stamp, firstVersionOf for propose_supersede). Nothing is written; do not apply the result when errors is true (the CLI would not write it).",
+        "Record that the content of documents was changed (generated), and content_sha256 with the hash of the content, as adaptrace stamp does. Use it after editing a document by hand when the change is no review. To record a review, a wording fix included, use propose_review (ADR-089), which also settles review requests. A first record of a document written by hand (no content_sha256) also writes its version to the dependents with a record and no entry for it (ADR-103): they are in changes (record dependency_versions) and files. Nothing is written; do not apply the result when errors is true (the CLI would not write it).",
       inputSchema: {
         paths: z.array(z.string()).min(1),
         by: BY,
@@ -280,7 +274,7 @@ export function registerProposeStamp(
           found,
           readerOf(bundle),
           { by, at: isoSeconds(new Date()) },
-          { verified: false, given: false },
+          { verified: false, given: false, firstVersion: true },
         ),
       );
       if ("error" in plan) return failed(plan.error);
@@ -311,7 +305,7 @@ export function registerProposeSupersede(
     {
       title: "Propose replacing a document with a new one",
       description:
-        "Replace an old document (a decision, for example) with a new one, as adaptrace supersede does: the new one takes over what the old one satisfies, depends on and blocks; the old one becomes deprecated; live documents that pointed at it point at the new one, with a review request; a draft (status: draft) gets none, and its generated moves instead, as propose_link records a draft (requested null, stamped set; ADR-096). A record that gives a document its first version also writes that version to the dependents with a record and no entry for it (ADR-102): they are in files, and in dependents (changes for propose_stamp, firstVersionOf for propose_supersede). Nothing is written; do not apply the result when errors is true (the CLI would not write it).",
+        "Replace an old document (a decision, for example) with a new one, as adaptrace supersede does: the new one takes over what the old one satisfies, depends on and blocks; the old one becomes deprecated; live documents that pointed at it point at the new one, with a review request; a draft (status: draft) gets none, and its generated moves instead, as propose_link records a draft (requested null, stamped set; ADR-096). Nothing is written; do not apply the result when errors is true (the CLI would not write it).",
       inputSchema: {
         old: z.string(),
         new: z.string(),
@@ -363,7 +357,7 @@ export function registerProposeReview(
     {
       title: "Propose recording a review",
       description:
-        "Record the review of a document, as adaptrace review does (ADR-077). Say only what the person judged: whether the review changed the meaning (meaningChanged), which requests it settles (because), and whether the files in resource and sources were reviewed too (files); body applies a fix made in the review. How it is recorded follows from the document: verified, or generated when the meaning changed; its review requests are settled in the same write. A draft is recorded too; a body edited by hand before is recorded as a wording fix unless meaningChanged. Refused, with meaningChanged too: a title, dependency or sources changed without a record, and a document that does not follow the rules of the bundle's data format (bring it to them with the CLI's adaptrace migrate). A record that gives a document its first version also writes that version to the dependents with a record and no entry for it (ADR-102): they are in files, and in dependents (changes for propose_stamp, firstVersionOf for propose_supersede). Nothing is written; do not apply the result when errors is true (the CLI would not write it).",
+        "Record the review of a document, as adaptrace review does (ADR-077). Say only what the person judged: whether the review changed the meaning (meaningChanged), which requests it settles (because), and whether the files in resource and sources were reviewed too (files); body applies a fix made in the review. How it is recorded follows from the document: verified, or generated when the meaning changed; its review requests are settled in the same write. A draft is recorded too; a body edited by hand before is recorded as a wording fix unless meaningChanged. Refused, with meaningChanged too: a title, dependency or sources changed without a record, and a document that does not follow the rules of the bundle's data format (bring it to them with the CLI's adaptrace migrate). Nothing is written; do not apply the result when errors is true (the CLI would not write it).",
       inputSchema: {
         path: z.string(),
         body: z
@@ -449,19 +443,13 @@ export function registerProposeReview(
       );
       if ("error" in reviewed) return failed(reviewed.error);
       const change = { ...reviewed, before: original };
-      // With the dependents that take its first version (ADR-102).
-      const c = checked(opened, [change, ...(change.dependents ?? [])]);
+      const c = checked(opened, [change]);
       return json(
         withProposedFiles(
           linkChangeToJson({
             command: "review",
             change,
             diff: c.diffs[0] ?? "",
-            dependents: (change.dependents ?? []).map((d, n) => ({
-              path: d.path,
-              written: false,
-              diff: c.diffs[n + 1] ?? "",
-            })),
             newIssues: c.newIssues,
             errors: c.errors,
             written: false,

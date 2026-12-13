@@ -101,4 +101,5 @@
 * [ADR-099](adr-099-git-dates-versions.md) - 初回の移行では、gitから補った日時でも依存先と比べて dependency_versions を入れる
 * [ADR-100](adr-100-supersede-generated-by.md) - supersede で新しい文書の generated を進めるときは、by も --by にする
 * [ADR-101](adr-101-assess-versions.md) - assess は、依存先が変わったかを版で判定する
-* [ADR-102](adr-102-first-version-dependents.md) - 依存先に初めて版ができたとき、項目のない依存元にもその版を書く
+* [ADR-102](adr-102-first-version-dependents.md) - 依存先に初めて版ができたとき、項目のない依存元にもその版を書く（ADR-103で置き換え）
+* [ADR-103](adr-103-first-version-as-recorded.md) - 初めての版を依存元に書くのは、stamp が内容をそのまま記録するときだけにする

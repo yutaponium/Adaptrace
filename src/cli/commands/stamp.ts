@@ -53,7 +53,9 @@ export async function runStamp({
     { by, at },
     // A review is recorded with review (ADR-089): stamp records a change
     // of the content, with generated.
-    { verified: false, given: values.at !== undefined },
+    // A first record of the content as it is gives the dependents its
+    // version (ADR-103).
+    { verified: false, given: values.at !== undefined, firstVersion: true },
   );
   if ("error" in plan) throw failure(plan);
   const set = proposeFiles(bundle, plan.changes);

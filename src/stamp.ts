@@ -229,9 +229,9 @@ export function planStamp(
     // For a "changed" write: dependencies taken at their version now (a
     // draft's link records the ones new to it, written against them).
     also?: string[];
-    // false: the caller gives the dependents a first version itself
-    // (migrate --reviewed, from the dates).
-    dependents?: boolean;
+    // stamp (and propose_stamp) only: a document recorded as it is for the
+    // first time gives its dependents that version (ADR-103).
+    firstVersion?: boolean;
   } = {},
 ): StampPlan | { error: string } {
   // The entry check (ADR-082), unless the caller ran it on the text it
@@ -382,9 +382,9 @@ export function planStamp(
     }
     change.text = recorded;
   }
-  // A document getting its first version: its dependents with no entry
-  // for it take that version (ADR-102).
-  if (options.dependents === false) return { changes, skipped: [] };
+  // A document recorded as it is for the first time: its dependents with
+  // no entry for it take that version (ADR-103).
+  if (options.firstVersion !== true) return { changes, skipped: [] };
   const planned = new Map(changes.map((c) => [c.path, c]));
   const dependents = firstVersionDependents(
     bundle,
