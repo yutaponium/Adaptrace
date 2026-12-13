@@ -675,3 +675,112 @@ test("stamp may keep the by and at of new while no document records that version
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("stamp keeps refusing the by and at of generated after the first record, and when a holder has them though the version cannot be read (ADR-110)", async () => {
+  const dir = await copy();
+  try {
+    capture();
+    const append = async (path: string, text: string) => {
+      const full = join(dir, path);
+      await Bun.write(full, `${await readFile(full, "utf8")}\n${text}\n`);
+    };
+    const stamp = (path: string, at: string) =>
+      run([
+        "stamp",
+        path,
+        "--bundle",
+        dir,
+        "--by",
+        "human:a",
+        "--at",
+        at,
+        "--write",
+      ]);
+    const first = "2025-04-01T09:30:00+09:00";
+    const later = "2025-05-01T09:30:00+09:00";
+    expect(
+      await run([
+        "new",
+        "tasks/one",
+        "--bundle",
+        dir,
+        "--type",
+        "Task",
+        "--title",
+        "One",
+        "--by",
+        "human:a",
+        "--at",
+        first,
+        "--write",
+      ]),
+    ).toBe(0);
+    await append("tasks/one.md", "Body.");
+    expect(await stamp("tasks/one.md", later)).toBe(0);
+    // generated no longer as created: the same by and at again is refused,
+    // though no document records the version.
+    await append("tasks/one.md", "More.");
+    let io = capture();
+    expect(await stamp("tasks/one.md", later)).toBe(1);
+    expect(io.err()).toContain("has a generated with this by and at");
+    mock.restore();
+
+    // A holder with the by and at, and a content_sha256 removed by hand.
+    expect(
+      await run([
+        "new",
+        "tasks/three",
+        "--bundle",
+        dir,
+        "--type",
+        "Task",
+        "--title",
+        "Three",
+        "--by",
+        "human:a",
+        "--at",
+        first,
+        "--write",
+      ]),
+    ).toBe(0);
+    await Bun.write(
+      join(dir, "tasks/four.md"),
+      `---\ntype: Task\ntitle: Four\ndepends_on: /tasks/three.md\ndependency_versions:\n  /tasks/three.md: { by: human:a, at: ${first} }\n---\n\n# Four\n`,
+    );
+    const full = join(dir, "tasks/three.md");
+    await Bun.write(
+      full,
+      (await readFile(full, "utf8")).replace(/content_sha256: .*\n/, ""),
+    );
+    await append("tasks/three.md", "Changed.");
+    io = capture();
+    // The entry check refuses it first; the check of holders reads their
+    // entries as written, so it would not let it through either.
+    expect(await stamp("tasks/three.md", first)).toBe(1);
+    expect(io.err()).toContain("it has no content_sha256");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("versionHeld reads the entries as written, whether or not the version of the document can be read", async () => {
+  const { versionHeld } = await import("../src/stamp");
+  const { loadBundle } = await import("../src/bundle");
+  const dir = await copy();
+  try {
+    await Bun.write(
+      join(dir, "tasks/four.md"),
+      "---\ntype: Task\ntitle: Four\ndepends_on: /tasks/three.md\ndependency_versions:\n  /tasks/three.md: { by: human:a, at: 2025-04-01T09:30:00+09:00 }\n---\n\n# Four\n",
+    );
+    await Bun.write(
+      join(dir, "tasks/three.md"),
+      "---\ntype: Task\ntitle: Three\ngenerated: { by: human:a, at: 2025-04-01T09:30:00+09:00 }\n---\n\n# Three\n",
+    );
+    const bundle = await loadBundle(dir);
+    const at = "2025-04-01T09:30:00+09:00";
+    expect(versionHeld(bundle, "tasks/three.md", "human:a", at)).toBe(true);
+    expect(versionHeld(bundle, "tasks/three.md", "human:b", at)).toBe(false);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

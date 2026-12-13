@@ -146,20 +146,41 @@ export function hiddenError(
 // latest record, nor before modified. Without --at (`given`), one second
 // after one a little ahead (another writer moved it there, or a clock
 // ahead), as the other writers do.
-// Whether another document records the version `path` has now in
-// dependency_versions (ADR-088). A document new from `new` and no one
-// depends on yet has none: its first record may keep the by and at of its
-// creation (ADR-110).
-export function versionHeld(bundle: Bundle, path: string): boolean {
-  const version = versionOf(bundle.concepts.get(path)?.frontmatter);
-  if (version === null) return false;
+// Whether another document records the version `by` and `at` of `path`
+// in dependency_versions (ADR-088), read from the entries as written, so
+// a document whose own version cannot be read is checked too.
+export function versionHeld(
+  bundle: Bundle,
+  path: string,
+  by: string,
+  at: string,
+): boolean {
   const key = seenKey(path);
   for (const concept of bundle.concepts.values()) {
     if (concept.path === path) continue;
     const entry = seenOf(concept.frontmatter).get(key);
-    if (entry !== undefined && sameVersion(entry, version)) return true;
+    if (
+      entry !== undefined &&
+      entry.verified !== true &&
+      entry.by === by &&
+      entry.at === at
+    ) {
+      return true;
+    }
   }
   return false;
+}
+
+// Whether created has the by and at given: generated written by new,
+// with no record since that moved it.
+function firstRecord(fm: Record<string, unknown>, stamp: Stamp): boolean {
+  const c = fm.created as Record<string, unknown> | null | undefined;
+  return (
+    typeof c === "object" &&
+    c !== null &&
+    c.by === stamp.by &&
+    c.at === stamp.at
+  );
 }
 
 export function recordStamp(
@@ -169,10 +190,10 @@ export function recordStamp(
   given: boolean,
   // Whether the write writes generated (a change of meaning).
   writesGenerated = false,
-  // Whether another document records the version generated has now: only
-  // then would a generated with the same by and at hide the change from
-  // it (ADR-110). Callers that do not look count it as recorded.
-  versionHeld = true,
+  // Whether another document records the version of these by and at:
+  // only then would a generated with them hide the change from it
+  // (ADR-110). Without it, every such record is refused.
+  held?: (by: string, at: string) => boolean,
 ): Stamp | Failure {
   const latest = Math.max(
     ...[
@@ -221,11 +242,17 @@ export function recordStamp(
   if (
     given &&
     writesGenerated &&
-    versionHeld &&
     typeof g === "object" &&
     g !== null &&
     g.by === docStamp.by &&
-    g.at === docStamp.at
+    g.at === docStamp.at &&
+    // Allowed only for the first record after new (created as generated)
+    // that no document has taken the version of yet (ADR-110).
+    !(
+      firstRecord(fm, docStamp) &&
+      held !== undefined &&
+      !held(docStamp.by, docStamp.at)
+    )
   ) {
     return {
       ...why("at-before-record", path, null),
@@ -324,7 +351,7 @@ export function planStamp(
         stamp,
         options.given ?? false,
         !options.verified,
-        versionHeld(bundle, path),
+        (by, at) => versionHeld(bundle, path, by, at),
       );
       if ("error" in timed) return timed;
       docStamp = timed;
