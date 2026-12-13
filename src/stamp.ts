@@ -171,16 +171,17 @@ export function versionHeld(
   return false;
 }
 
-// Whether created has the by and at given: generated written by new,
-// with no record since that moved it.
+// Whether the document is as new wrote it: created, modified and
+// generated all with the by and at given, and no verified. A migrated
+// document can have created as generated, but migrate writes modified at
+// its own time.
 function firstRecord(fm: Record<string, unknown>, stamp: Stamp): boolean {
-  const c = fm.created as Record<string, unknown> | null | undefined;
-  return (
-    typeof c === "object" &&
-    c !== null &&
-    c.by === stamp.by &&
-    c.at === stamp.at
-  );
+  const same = (v: unknown) =>
+    typeof v === "object" &&
+    v !== null &&
+    (v as Record<string, unknown>).by === stamp.by &&
+    (v as Record<string, unknown>).at === stamp.at;
+  return same(fm.created) && same(fm.modified) && fm.verified === undefined;
 }
 
 export function recordStamp(

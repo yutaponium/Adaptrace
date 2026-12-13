@@ -784,3 +784,51 @@ test("versionHeld reads the entries as written, whether or not the version of th
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("stamp refuses the by and at of generated in a document whose modified is not as created, even with no holder", async () => {
+  const dir = await copy();
+  try {
+    const at = "2025-04-01T09:30:00+09:00";
+    const io = capture();
+    // created as generated, modified by another: not as new wrote it.
+    const created = await run([
+      "new",
+      "tasks/m",
+      "--bundle",
+      dir,
+      "--type",
+      "Task",
+      "--title",
+      "M",
+      "--by",
+      "human:a",
+      "--at",
+      at,
+      "--write",
+    ]);
+    expect(created).toBe(0);
+    const full = join(dir, "tasks/m.md");
+    await Bun.write(
+      full,
+      `${(await readFile(full, "utf8")).replace(
+        `modified: { by: human:a, at: ${at} }`,
+        `modified: { by: adaptrace/3.0.0, at: ${at} }`,
+      )}\nChanged.\n`,
+    );
+    const code = await run([
+      "stamp",
+      "tasks/m.md",
+      "--bundle",
+      dir,
+      "--by",
+      "human:a",
+      "--at",
+      at,
+      "--write",
+    ]);
+    expect(code).toBe(1);
+    expect(io.err()).toContain("has a generated with this by and at");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

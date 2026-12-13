@@ -338,7 +338,7 @@ dependency_versions:
   - `of`：項目を書いた時点の、文書自身の `content_sha256` の短縮形です。`frontmatter` と `body` の値の、`v1:` の後の16進数の先頭8桁ずつを、`/` でつなぎます。`content_sha256` のない文書では書きません
 - 版は、`generated` を書く記録だけで変わります。`generated` は意味の変更の記録なので、依存元には意味の変更だけが伝わります。`verified` を書く見直し、依頼を書く `link`、`supersede` が付け替える依存元は、内容が変わっても版を変えません。誤字の修正を `review` で記録しても、依存元は古くなりません。v2で日時を比べていたときと同じです
 - 版は、`by`、`at`、`verified` が等しいかどうかだけで比べます。日時の前後は使いません。そのため、マージで日時の前後が入れ替わっても、結果は変わりません
-- 内容が前の記録と同じでも、`generated` を書けば版は変わります。ただし、今の `generated` と同じ `by` と `at` を `--at` で渡した記録は、版が変わらないので断ります。ただし、`generated` の `by` と `at` が `created` と同じ文書（`new` の後の初めての記録）では、ほかの文書がその版を `dependency_versions` に記録しているときだけ断ります。誰も記録していない版なら、変更が隠れる依存元がありません。`new --at` で作った文書に、同じ `by` と `at` で本文の記録を書けます（[ADR-110](../../.adaptrace/decisions/adr-110-new-at.md)）。記録のない手での変更は、版ではなく `content_sha256` の `stale-generated` で検出します
+- 内容が前の記録と同じでも、`generated` を書けば版は変わります。ただし、今の `generated` と同じ `by` と `at` を `--at` で渡した記録は、版が変わらないので断ります。ただし、`created`、`modified`、`generated` の `by` と `at` がすべて同じで、`verified` のない文書（`new` が書いたままの文書）では、ほかの文書がその版を `dependency_versions` に記録しているときだけ断ります。誰も記録していない版なら、変更が隠れる依存元がありません。`new --at` で作った文書に、同じ `by` と `at` で本文の記録を書けます（[ADR-110](../../.adaptrace/decisions/adr-110-new-at.md)）。記録のない手での変更は、版ではなく `content_sha256` の `stale-generated` で検出します
 - 記録（`generated`、`timestamp`、`verified`）のある文書で、依存先に版があれば比べます。次のどれかなら、最後の見直しの後に依存先が変わったとみなします
   - 項目がない
   - 項目の版が、依存先の今の版と違う
