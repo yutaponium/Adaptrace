@@ -177,7 +177,7 @@ When there are many documents to review, `assess` speeds things up by letting an
 Pass `--llm` a command that reads a prompt from standard input and writes the answer to standard output.
 
 ```bash
-adaptrace assess requirements/mfa.md --llm "claude -p"
+adaptrace assess requirements/mfa.md --llm "claude -p" --by human:sato
 ```
 
 For each direct dependent, it shows whether a review is needed (`none` / `minor` / `major`), the reason, and a diff with the draft update.

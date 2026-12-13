@@ -34,6 +34,8 @@
 
 ### Changed
 
+- `supersede` で新しい文書の `generated` を進めるときは、`by` も `--by` の値にするようにした（ADR-100）。これまでは `at` だけを進め、`by` は元の作者のまま残していた。新しい文書を書いた人が、置き換えの日時に変えたという記録になっていた
+- `assess --llm` は `--by` を必須にした（互換性のない変更）。更新案は見直しや変更を記録するので、`review`、`stamp`、`supersede` と同じく、記録する人を推測しない。環境変数 `ADAPTRACE_LLM` でLLMのコマンドを渡すときも同じである。`--llm` を使わない `assess` は、案を作らないので `--by` は要らない
 - `supersede` の `--by` と、MCPの `propose_supersede` の `by` を必須にした（互換性のない変更）。置き換えを判断した人を記録するためで、`stamp`、`link`、`review` と同じである。これまでは省略でき、`adaptrace/<版>` を書いていた。文書を作る `new`、`extract`、`meeting` とMCPの `propose_document` は、今までどおり省略できる
 - 初回の `migrate` で `dependency_versions` を入れるときは、gitから補った日時でも依存先と比べるようにした（ADR-099）。v2.xで日時のなかった文書のうち、gitの日時で依存先より古いものは、移行の後に `stale` の `older-than-dependency`（`since: never`）に出る。先にv2.xの `migrate-dates` を実行してから移行しても、同じ結果になる。`verified` だけの文書もgitの日時で比べるので、v2.xの `stale` が `verified` の日時で示していた変更が、移行の後に示されないことがある。これまでは、移行の前に日時のなかった文書を比べず、すべての依存先に今の版を書いていた
 - 意味の変更は、本文の変更を伴わなくてもよいとした（ADR-098）。`review --meaning-changed` は、内容が記録のときのままでも、最後の見直しの後に変わった依存先（`stale` の `older-than-dependency`）か見直しの依頼がある文書では、`generated` を書く。`--ack` の確認は行う。どちらもない文書は、今までどおり断る。`migrate --reviewed --meaning-changed` とMCPの `propose_review`、`propose_migrate` も同じである。`stamp` が内容が変わっていないと断るメッセージで、`review --meaning-changed` を案内する

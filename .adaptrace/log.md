@@ -2,6 +2,7 @@
 
 ## 2026-12-13
 
+* **Create**: [ADR-100](/decisions/adr-100-supersede-generated-by.md) を作成した。`supersede` で新しい文書の `generated` を進めるときは、`by` も `--by` にする（メンテナーの判断）。`generated.at` だけを進めると、新しい文書を書いた人が置き換えの日時に変えたという、実在しない記録になっていたためである
 * **Create**: [ADR-099](/decisions/adr-099-git-dates-versions.md) を作成した。初回の移行で `dependency_versions` を入れるときは、gitから補った日時でも依存先と比べる（メンテナーの判断）。v2で日時のなかった文書は、v3の `migrate` で直接移行すると依存先より古くても `stale` に出ず、先に `migrate-dates` を実行した場合と結果が違ったためである
 * **Create**: [ADR-098](/decisions/adr-098-meaning-without-body.md) を作成した。本文が同じでも、最後の見直しの後に変わった依存先か見直しの依頼がある文書では、`review --meaning-changed` で意味の変わった見直しを記録できる（メンテナーの判断）。依存先の変更で意味が変わったことを依存元に伝えるには、`review` と `stamp` の2段階が要り、案内もなかったためである
 * **Create**: [ADR-097](/decisions/adr-097-first-record-ack.md) を作成した。記録のない文書に初めて記録するときは、見直しの記録でも `--ack` を求めない（メンテナーの判断）。同じくすべての依存先の今の版を書く `stamp` より、見直しの記録の方が厳しい条件になっていたためである

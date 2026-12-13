@@ -297,7 +297,21 @@ test("assess without --llm shows the material; bad --timeout is a usage error", 
       ]),
     ).toBe(2);
     expect(await run(["assess", "--bundle", VALID])).toBe(2);
-    expect(error.mock.calls.length).toBe(3);
+    // The proposals record a review or a change: --by is needed with --llm.
+    expect(
+      await run([
+        "assess",
+        "requirements/security-mfa",
+        "--bundle",
+        VALID,
+        "--llm",
+        "true",
+      ]),
+    ).toBe(2);
+    expect(String(error.mock.calls[3]?.[0])).toContain(
+      "assess --llm needs --by",
+    );
+    expect(error.mock.calls.length).toBe(4);
   } finally {
     if (saved !== undefined) process.env.ADAPTRACE_LLM = saved;
   }

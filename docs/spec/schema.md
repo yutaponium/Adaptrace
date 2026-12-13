@@ -845,7 +845,7 @@ sources:
 
 どの案でも、`modified` を今の日時にします。
 更新案は、MCPの提案のツールと同じ形（全文、差分、増える・減る問題）です。
-`generated.by`、`verified.by`、`modified.by` は `--by`（既定は `adaptrace/<バージョン>`）、`at` は今の日時です。
+`generated.by`、`verified.by`、`modified.by` は `--by`、`at` は今の日時です。LLMに判定させるとき（`--llm` か `ADAPTRACE_LLM`）は、`--by` が必須です。ないときは、使い方の誤り（終了コード2）です。
 差分は `patch -p1 -d <バンドル>` で適用できます。
 
 `none` と `minor` の案は、`verified` を書くので、「`verified` を書く前の確認」を行います。判定した依存先のほかにも、文書より新しい依存先があれば、案を作らずに理由を示します。`minor` で `body` があれば、その本文も示します。エラーではないので、終了コードは変えません。JSONでは、各依存元の `withheld` に理由を返します（[ADR-072](../../.adaptrace/decisions/adr-072-link-and-settle.md)）。
@@ -1080,7 +1080,7 @@ adaptrace supersede decisions/adr-0001-sendgrid.md decisions/adr-0002-ses.md --b
 
 変更は次のとおりです。
 
-- 新しい文書：`supersedes` に古い文書を追加します。古い文書の `satisfies`、`depends_on`、`blocks` を引き継ぎます。すでに同じ文書を指していれば、2度は書きません。置き換えが終わった後にもう一度実行すると、見直しで削除した値も、また引き継ぎます。存在しない文書や `deprecated` の文書を指す値、パスでもパスのリストでもない値は引き継がず、「does not take over」と示します。古い判断の役割を引き継ぐので、どれかの文書が変わるときは、`generated.at` を今の日時にします。`generated.by` とほかの項目は変えません。日時は `--at <日時>` で指定できます。UTCオフセットの付いたISO 8601で書きます。指定がなければ、今の日時をUTCで書きます。新しい文書に今書かれている `generated.at` より前の日時は断ります。今より10分を超えて先の日時は、使い方の誤りです。`--at` を指定せず、新しい文書の `generated.at` が今より10分を超えて先なら、その日時を修正するよう示して断ります。10分以内なら、時計のずれとみなし、新しい文書の今の日時をそのまま使います。日付だけの値など、タイムゾーン付きの日時でない `generated.at` は、`stale` と同じく比べません。表示と書き込みで同じ日時にしたいときや、バンドルのほかの文書とタイムゾーンをそろえたいときに使います。`generated` がなければ、`by` は `--by` の値です。新しい文書が `depends_on`、`derived_from`、`satisfies`、`blocks` で古い文書を指していれば、そのキーから削除します
+- 新しい文書：`supersedes` に古い文書を追加します。古い文書の `satisfies`、`depends_on`、`blocks` を引き継ぎます。すでに同じ文書を指していれば、2度は書きません。置き換えが終わった後にもう一度実行すると、見直しで削除した値も、また引き継ぎます。存在しない文書や `deprecated` の文書を指す値、パスでもパスのリストでもない値は引き継がず、「does not take over」と示します。古い判断の役割を引き継ぐので、どれかの文書が変わるときは、`generated` の `by` を `--by` の値に、`at` を今の日時にします。置き換えを判断した人を記録するためです（[ADR-100](../../.adaptrace/decisions/adr-100-supersede-generated-by.md)）。`generated` のほかの項目は変えません。日時は `--at <日時>` で指定できます。UTCオフセットの付いたISO 8601で書きます。指定がなければ、今の日時をUTCで書きます。新しい文書に今書かれている `generated.at` より前の日時は断ります。今より10分を超えて先の日時は、使い方の誤りです。`--at` を指定せず、新しい文書の `generated.at` が今より10分を超えて先なら、その日時を修正するよう示して断ります。10分以内なら、時計のずれとみなし、新しい文書の今の日時をそのまま使います。日付だけの値など、タイムゾーン付きの日時でない `generated.at` は、`stale` と同じく比べません。表示と書き込みで同じ日時にしたいときや、バンドルのほかの文書とタイムゾーンをそろえたいときに使います。新しい文書が `depends_on`、`derived_from`、`satisfies`、`blocks` で古い文書を指していれば、そのキーから削除します
 - 古い文書：`status: deprecated` にし、`modified` を書きます。ほかのキーと本文は変えません
 - 古い文書を指す文書：`deprecated` でない文書の `depends_on`、`derived_from`、`satisfies`、`blocks` が古い文書を指していれば、新しい文書のバンドル絶対パスに付け替えます。すでに新しい文書も指していれば、古い文書を削除するだけにします
 - `supersedes` と `changes` は付け替えません。`changes` で古い文書を指す、`deprecated` でない文書は、「Change requests」に示します。扱いは人が決めます

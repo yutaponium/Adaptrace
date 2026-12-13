@@ -175,7 +175,7 @@ Direct (3)
 `--llm` には、標準入力でプロンプトを受け取り、答えを標準出力に書くコマンドを渡します。
 
 ```bash
-adaptrace assess requirements/mfa.md --llm "claude -p"
+adaptrace assess requirements/mfa.md --llm "claude -p" --by human:sato
 ```
 
 直接の依存元ごとに、見直しの要否（`none` / `minor` / `major`）、理由、更新案の差分が出ます。
