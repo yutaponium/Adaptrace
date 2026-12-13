@@ -21,11 +21,14 @@ export type RecordKind =
   // A change of meaning recorded without a review of the dependencies:
   // stamp (generated), a draft's link, assess's generated proposal.
   | "changed"
-  // A review request written: link without --reviewed, the documents
-  // supersede relinks. No change of meaning, no review.
+  // A review request written: link without --reviewed, a sync import
+  // that only adds dependencies (ADR-096), the documents supersede
+  // relinks. No change of meaning, no review.
   | "requested"
-  // Another edit: set, the sync import, propose_update, a link that only
-  // removes (ADR-090).
+  // Dependencies removed alone: a link that only removes (ADR-090), a
+  // sync import that only removes them (ADR-096). No change of meaning.
+  | "unlinked"
+  // Another edit: set, the sync import, propose_update.
   | "edited"
   // A new document: new, extract, meeting, sync's new tasks,
   // propose_document, supersede's new document.
@@ -37,16 +40,49 @@ interface Rule {
   // at); "kept", the entries as they were, but for `also` and for a
   // document with no record before, which gets them all.
   dependencies: "all" | "kept";
+  // generated, the version its dependents compare with: "always",
+  // "never", or "content" when the write changes the content (the body,
+  // the title, a dependency key or sources).
+  generated: "always" | "never" | "content";
 }
 
 export const RECORD_RULES: Record<RecordKind, Rule> = {
-  reviewed: { dependencies: "all" },
-  "reviewed-changed": { dependencies: "all" },
-  changed: { dependencies: "kept" },
-  requested: { dependencies: "kept" },
-  edited: { dependencies: "kept" },
-  created: { dependencies: "all" },
+  reviewed: { dependencies: "all", generated: "never" },
+  "reviewed-changed": { dependencies: "all", generated: "always" },
+  changed: { dependencies: "kept", generated: "always" },
+  requested: { dependencies: "kept", generated: "never" },
+  unlinked: { dependencies: "kept", generated: "never" },
+  edited: { dependencies: "kept", generated: "content" },
+  created: { dependencies: "all", generated: "always" },
 };
+
+// Whether the write records generated, from the table.
+export function writesGenerated(
+  kind: RecordKind,
+  contentChanged: boolean,
+): boolean {
+  const rule = RECORD_RULES[kind].generated;
+  return rule === "always" || (rule === "content" && contentChanged);
+}
+
+// How a change of the dependencies alone is recorded (ADR-090, ADR-093,
+// ADR-096): link and the sync import both choose here. A draft is still
+// being written: its change is a change of meaning. A new dependency gets
+// a review request, unless the person reviewed against it; removing alone
+// is no change of meaning, unless the person judged it one.
+export function dependencyChangeKind(change: {
+  draft: boolean;
+  added: boolean;
+  reviewed?: boolean;
+  meaningChanged?: boolean;
+}): RecordKind {
+  if (change.draft) return "changed";
+  if (change.meaningChanged) {
+    return change.reviewed ? "reviewed-changed" : "changed";
+  }
+  if (!change.added) return "unlinked";
+  return change.reviewed ? "reviewed" : "requested";
+}
 
 // Whether the write records a review of every dependency: the check
 // before it (--ack) applies.

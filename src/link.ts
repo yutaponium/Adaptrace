@@ -17,7 +17,11 @@ import { documentHash, UNSAFE_BASELINE } from "./hash";
 import { reviewRequests } from "./history";
 import { resolvePath } from "./links";
 import { proposeFiles } from "./propose";
-import { withRecord } from "./record-kind";
+import {
+  dependencyChangeKind,
+  withRecord,
+  writesGenerated,
+} from "./record-kind";
 import { usageError } from "./refusal";
 import { DEPENDENCY_KEY_NAMES, DEPENDENCY_KEYS } from "./schema";
 import { hasRecord, propagatingTargets, UNSAFE_SEEN } from "./seen";
@@ -347,15 +351,20 @@ export function planLink(
     }
   }
   const draft = fm.status === "draft";
-  const record: LinkChange["record"] = draft
+  // The kind, from the table link and the sync import share (ADR-096).
+  const kind = dependencyChangeKind({
+    draft,
+    added: added.length > 0,
+    reviewed: options.reviewed === true,
+    meaningChanged: changes,
+  });
+  const record: LinkChange["record"] = writesGenerated(kind, true)
     ? "generated"
-    : changes
-      ? "generated"
-      : added.length === 0
+    : kind === "reviewed"
+      ? "verified"
+      : kind === "unlinked"
         ? "modified"
-        : options.reviewed
-          ? "verified"
-          : "review_requested";
+        : "review_requested";
   if (draft && (options.reviewed || changes)) {
     return {
       error: `${path} is a draft (status: draft): its change is recorded with generated, and it is reviewed when approved; leave out ${options.reviewed ? "--reviewed" : "--meaning-changed"}`,
@@ -422,7 +431,7 @@ export function planLink(
       // meaning with no check: only the dependencies new to it are taken
       // at their version now, as it is written against them (not one it
       // followed under another key).
-      kind: reviews ? (changes ? "reviewed-changed" : "reviewed") : "changed",
+      kind,
       also: fresh(),
     });
     if ("error" in plan) return plan;
@@ -474,7 +483,7 @@ export function planLink(
     withModified(text, timed),
     path,
     bundle,
-    record === "modified" ? "edited" : "requested",
+    kind,
     parsed.frontmatter,
   );
   if ("error" in recorded) {

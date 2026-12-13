@@ -236,7 +236,7 @@ gitのコミットの日時は使いません。コミットするまで決ま�
 | --- | --- | --- | --- |
 | `new`、`extract`、`meeting`、MCPの `propose_document` | 書く | 書く | 書く |
 | `sync`（新しく取り込んだタスク） | 書く | 書く | 書く |
-| `sync`（既存のタスクへの取り込み） | 変えない | 進める | 題、本文、依存関係が変わったときだけ進める |
+| `sync`（既存のタスクへの取り込み） | 変えない | 進める | 題か本文が変わったときだけ進める。`depends_on` だけの変更は `link` と同じく記録する（下の「Backlog.mdとの変換」） |
 | `sync`（書き出しと対応づけの記録） | 変えない | 進める | 変えない |
 | MCPの `propose_update` | 変えない | 進める | 内容が変わったときだけ進める |
 | `assess`（`none`、`minor`） | 変えない | 進める | 変えない。`verified` を追加する |
@@ -354,9 +354,9 @@ dependency_versions:
   | 見直し | `review`（`--keep-requests` も含む）、`link --reviewed`、`migrate --reviewed`、`assess` の `verified` の更新案 | すべての依存先の今の版（下の例外を除く） | 書かない |
   | 意味の変わった見直し | `review --meaning-changed`、`migrate --reviewed --meaning-changed`、`link --reviewed --meaning-changed`。タイトル、依存関係、`sources` を手で変えた文書の `migrate --reviewed` | すべての依存先の今の版（下の例外を除く） | 書く |
   | 意味の変更 | `stamp`、下書きの `link`、外すだけの `link --meaning-changed`、`assess` の `generated` の更新案 | 今の値を残す（外した依存先の項目は削除する） | 書く |
-  | 見直しの依頼 | 依頼を書く `link`、`supersede` が付け替える依存元 | 今の値を残す | 書かない |
+  | 見直しの依頼 | 依頼を書く `link`、依存先を追加するだけの `sync` の取り込み、`supersede` が付け替える依存元 | 今の値を残す | 書かない |
   | 編集 | `set`、`sync` の取り込み、MCPの `propose_update`、`supersede` の新しい文書 | 今の値を残す | 内容が変われば書く |
-  | 依存関係を外すだけ | 外すだけの `link`（[ADR-090](../../.adaptrace/decisions/adr-090-link-remove-edit.md)） | 外した依存先の項目を削除し、ほかは残す | 書かない |
+  | 依存関係を外すだけ | 外すだけの `link`（[ADR-090](../../.adaptrace/decisions/adr-090-link-remove-edit.md)）、依存先を外すだけの `sync` の取り込み | 外した依存先の項目を削除し、ほかは残す | 書かない |
   | 新しい文書 | `new`、`extract --write`、`meeting --write`、`sync` の新しいタスク、MCPの `propose_document` | すべての依存先の今の版 | 書く |
 
   - 「すべての依存先の今の版」を書く見直しは、書く前に、下の「`verified` を書く前の確認」で確認します
@@ -762,7 +762,13 @@ sources:
 | `backlog.unmapped_dependencies` | `dependencies` のうち、Adaptraceに対応する文書がないもの | |
 
 - 取り込んだタスクは `tasks/<id>.md`（例：`tasks/back-7.md`）に作ります。`created`、`modified`、`generated` は、`adaptrace/<バージョン>` と同期した日時にします
-- 既存のタスクに取り込むときは、`modified` を同期した日時にします。`generated` は、題、本文、`depends_on` が変わったときだけ進めます。進み具合（`state`）やタグだけの変更では、依存する文書が古くなりません（[ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)）
+- 既存のタスクに取り込むときは、`modified` を同期した日時にします。`generated` は、題か本文が変わったときだけ進めます。進み具合（`state`）やタグだけの変更では、依存する文書が古くなりません（[ADR-063](../../.adaptrace/decisions/adr-063-semantics.md)）
+- 題と本文が変わらず、`depends_on` だけが変わったときは、`link` と同じく記録します（[ADR-096](../../.adaptrace/decisions/adr-096-sync-dependency-import.md)）。依存元は見直しの対象になりません
+  - 依存先を追加したとき：追加した依存先を `because` とする見直しの依頼を書きます。`by` は `adaptrace/<バージョン>` です。`generated` は進めません。追加と削除が両方あるときも同じです
+  - 依存先を外しただけのとき：`modified` と `content_sha256` だけを更新します
+  - 外した依存先についての見直しの依頼は、ほかの依存関係のキーがその文書を指していなければ削除します
+  - `status: draft` のタスクでは、`generated` を進めます
+  - `content_sha256` のないタスクは、取り込まずに理由を `errors` に示します。外すだけのときは、記録（`generated` か `verified`）のないタスクも同じです。`link` が断る場合と同じです
 - 書き出したときと、対応づけを記録したときは、Adaptrace側の文書の `backlog.sync` が変わるので、`modified` だけを進めます
 - 書き出した新しいタスクには、Backlog.mdのID（`task_prefix` と次の番号）を振り、`backlog/tasks/<id> - <title>.md` に作ります
 - `updated_date` はBacklog.md側にだけ書き、比較する内容には含めません
@@ -795,7 +801,7 @@ sources:
 そのタスクがBacklog.mdでアーカイブされている（`archive/tasks/` か `archive/drafts/` にある）ときは、`missing` ではなく `archived` として知らせます。どちらの側にも書き込みません。前回の同期の後にAdaptraceの文書が変わっていれば、`changed: true` を付けます。その変更は書き出されません。同じIDのタスクが `drafts/` にもあれば、`missing` です。
 同じ `backlog.id` を持つTaskが2つ以上あるときは、どれも同期せずに知らせます。文書をコピーしたときに起きやすい状態です。
 
-衝突、見つからないタスク、対応しない `state`、重複した `backlog.id`、読めないBacklog.mdのファイル、未来の日時のため同期しなかったタスク、記録のない変更のため取り込まなかったタスクのどれかがあると、終了コードは1です。`pending` と `archived` だけなら0です。
+衝突、見つからないタスク、対応しない `state`、重複した `backlog.id`、読めないBacklog.mdのファイル、未来の日時のため同期しなかったタスク、記録のない変更のため取り込まなかったタスク、記録がないため依存関係の変更を取り込まなかったタスクのどれかがあると、終了コードは1です。`pending` と `archived` だけなら0です。
 
 ## カンバン（`adaptrace board [bundle]`）
 
