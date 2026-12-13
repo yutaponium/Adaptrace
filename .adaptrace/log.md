@@ -2,6 +2,7 @@
 
 ## 2026-12-13
 
+* **Create**: [ADR-099](/decisions/adr-099-git-dates-versions.md) を作成した。初回の移行で `dependency_versions` を入れるときは、gitから補った日時でも依存先と比べる（メンテナーの判断）。v2で日時のなかった文書は、v3の `migrate` で直接移行すると依存先より古くても `stale` に出ず、先に `migrate-dates` を実行した場合と結果が違ったためである
 * **Create**: [ADR-098](/decisions/adr-098-meaning-without-body.md) を作成した。本文が同じでも、最後の見直しの後に変わった依存先か見直しの依頼がある文書では、`review --meaning-changed` で意味の変わった見直しを記録できる（メンテナーの判断）。依存先の変更で意味が変わったことを依存元に伝えるには、`review` と `stamp` の2段階が要り、案内もなかったためである
 * **Create**: [ADR-097](/decisions/adr-097-first-record-ack.md) を作成した。記録のない文書に初めて記録するときは、見直しの記録でも `--ack` を求めない（メンテナーの判断）。同じくすべての依存先の今の版を書く `stamp` より、見直しの記録の方が厳しい条件になっていたためである
 * **Create**: [ADR-096](/decisions/adr-096-sync-dependency-import.md) を作成した。`sync` の取り込みで題と本文が変わらず `depends_on` だけが変わったときは、`link` と同じく記録する。追加した依存先には見直しの依頼を書き、外すだけなら `modified` と `content_sha256` だけを更新する（メンテナーの判断）。Backlog.mdで依存関係を付け替えると `generated` が進み、`link` と違って依存元すべてが見直しの対象になっていたためである

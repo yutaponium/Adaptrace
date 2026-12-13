@@ -446,8 +446,9 @@ export function seenFromDates(
   // The frontmatter of a document as the migration leaves it.
   frontmatterOf: (path: string) => Frontmatter | undefined,
   // The one a date is read from, the document's and its dependencies':
-  // as stale read them before the migration wrote dates from git or a
-  // review dated them now (by default the same).
+  // as stale read them before the migration, with the dates the first
+  // migration takes from git (ADR-099), and before a review dated them
+  // now (by default the same).
   datedOf: (path: string) => Frontmatter | undefined = frontmatterOf,
 ): Record<string, SeenEntry> | null {
   if (updatedOf({ frontmatter: fm }) === null) return null;

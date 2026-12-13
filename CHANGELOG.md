@@ -34,6 +34,7 @@
 
 ### Changed
 
+- 初回の `migrate` で `dependency_versions` を入れるときは、gitから補った日時でも依存先と比べるようにした（ADR-099）。v2.xで日時のなかった文書のうち、gitの日時で依存先より古いものは、移行の後に `stale` の `older-than-dependency`（`since: never`）に出る。先にv2.xの `migrate-dates` を実行してから移行しても、同じ結果になる。`verified` だけの文書もgitの日時で比べるので、v2.xの `stale` が `verified` の日時で示していた変更が、移行の後に示されないことがある。これまでは、移行の前に日時のなかった文書を比べず、すべての依存先に今の版を書いていた
 - 意味の変更は、本文の変更を伴わなくてもよいとした（ADR-098）。`review --meaning-changed` は、内容が記録のときのままでも、最後の見直しの後に変わった依存先（`stale` の `older-than-dependency`）か見直しの依頼がある文書では、`generated` を書く。`--ack` の確認は行う。どちらもない文書は、今までどおり断る。`migrate --reviewed --meaning-changed` とMCPの `propose_review`、`propose_migrate` も同じである。`stamp` が内容が変わっていないと断るメッセージで、`review --meaning-changed` を案内する
 - 記録のない文書に初めて記録するときは、見直しの記録（`review --meaning-changed`、`link --reviewed`、`migrate --reviewed`、`assess` の `verified` の更新案）でも `--ack` を求めないようにした（ADR-097）。`stamp` と同じく、依存先の今の版に照らして書いたとみなす。`stale` が依存先と比べていない文書なので、記録によって隠れる変更がないためである
 - `sync` の取り込みで、題と本文が変わらず `depends_on` だけが変わったときは、`link` と同じく記録するようにした（ADR-096、互換性のない変更）。依存先を追加したときは、そのタスクに見直しの依頼を書き、`generated` を進めない。外すだけのときは、`modified` と `content_sha256` だけを更新する。外した依存先についての見直しの依頼は削除する。依存元は見直しの対象にならない。これまでは `generated` を進め、依存元すべてを見直しの対象にしていた。`status: draft` のタスクでは、今までどおり `generated` を進める。`content_sha256` のないタスクは、`link` と同じく取り込まずに理由を示す
