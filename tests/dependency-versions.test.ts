@@ -2386,3 +2386,54 @@ test("set refuses a first version that would leave a dependent with no entry, an
   expect(r.err).toContain("adaptrace stamp");
   expect(await readFile(join(dir, "decisions/h.md"), "utf8")).toBe(before);
 });
+
+test("a first version is not given for a dependency with a request open, nor over an entry not read (ADR-102)", async () => {
+  const dir = await bundle();
+  // x: a request open on a because x; z: no record.
+  await put(dir, "decisions/x.md", doc("Decision", "X", ""));
+  await put(dir, "decisions/z.md", doc("Decision", "Z", ""));
+  await put(
+    dir,
+    "tasks/a.md",
+    doc(
+      "Task",
+      "A",
+      `depends_on:\n  - /decisions/x.md\n  - /decisions/z.md\n${gen("2026-11-02T10:00:00+09:00")}review_requested:\n  - { by: human:sato, at: 2026-11-03T10:00:00+09:00, because: /decisions/x.md }\n`,
+    ),
+  );
+  // An entry this version does not read (an extra key) stays.
+  const path = join(dir, "tasks/a.md");
+  await writeFile(
+    path,
+    (await readFile(path, "utf8")).replace(
+      "\ngenerated:",
+      "\ndependency_versions:\n  /requirements/r.md: { by: human:sato, at: 2026-11-01T10:00:00+09:00, note: checked }\ngenerated:",
+    ),
+  );
+  for (const d of ["decisions/x.md", "decisions/z.md"]) {
+    const r = await cli(dir, [
+      "stamp",
+      d,
+      "--by",
+      "human:sato",
+      "--at",
+      "2026-11-10T10:00:00+09:00",
+      "--write",
+    ]);
+    expect(r.err).toBe("");
+    expect(r.code).toBe(0);
+  }
+  const entries = (await fmOf(dir, "tasks/a.md"))[SEEN_KEY] as Record<
+    string,
+    unknown
+  >;
+  expect(Object.keys(entries).sort()).toEqual([
+    "/decisions/z.md",
+    "/requirements/r.md",
+  ]);
+  expect(entries["/requirements/r.md"]).toEqual({
+    by: "human:sato",
+    at: "2026-11-01T10:00:00+09:00",
+    note: "checked",
+  });
+});

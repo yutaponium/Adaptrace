@@ -1086,6 +1086,12 @@ test("an import is not written when a dependent cannot take its first version sa
     file,
     (await readFile(file, "utf8")).replace("Design it.", "Design it again."),
   );
+  // A new task depending on design, imported in the same run.
+  const id = /\nid: (\S+)/.exec(await readFile(file, "utf8"))?.[1];
+  await put(
+    "backlog/tasks/back-20 - Review-design.md",
+    `---\nid: BACK-20\ntitle: Review design\nstatus: To Do\ndependencies: [${id}]\n---\n\n## Description\n\nReview it.\n`,
+  );
   const design = join(root, "tasks/design.md");
   const before = await readFile(design, "utf8");
   const p = await sync({
@@ -1094,6 +1100,10 @@ test("an import is not written when a dependent cannot take its first version sa
   });
   expect(p.errors.map((e) => e.path)).toEqual(["tasks/design.md"]);
   expect(p.errors[0]?.message).toContain("not imported");
-  expect(kinds(p)).toEqual([]);
+  expect(kinds(p)).toEqual(["import-new tasks/back-20.md"]);
   expect(await readFile(design, "utf8")).toBe(before);
+  // No entry for the version of design this run did not write.
+  const review = await readFile(join(root, "tasks/back-20.md"), "utf8");
+  expect(review).toContain("depends_on:");
+  expect(review).not.toContain("/tasks/design.md: {");
 });

@@ -8,13 +8,16 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { type Bundle, withFiles } from "./bundle";
 import type { Frontmatter } from "./frontmatter";
+import { updatedOf } from "./history";
 import {
   entryOf,
   ownOf,
   propagatingTargets,
   SEEN_KEY,
+  type SeenEntry,
   seenKey,
   seenOf,
+  unreviewed,
   versionOf,
   writeSeen,
 } from "./seen";
@@ -63,14 +66,48 @@ export function firstVersionDependents(
     const had =
       was === undefined ? [] : propagatingTargets(before, was, concept.path);
     const seen = seenOf(fm);
+    // Not one it has a review request about, nor a deprecated one: a
+    // review leaves those as they are too (ADR-094).
+    const skipped = unreviewed(after, fm, concept.path, targets);
+    // Only one with no date before this write: its first record then
+    // dates its content, which it was written against. One with a date
+    // (a generated without content_sha256, for example) is recorded here as
+    // changed at a time not known, perhaps after this dependent was
+    // written: stale keeps telling it, as before.
+    const dated = (p: string) => {
+      const prior = before.concepts.get(p)?.frontmatter;
+      return prior !== undefined && updatedOf({ frontmatter: prior }) !== null;
+    };
     const keys = firsts.filter(
-      (p) => targets.includes(p) && had.includes(p) && !seen.has(seenKey(p)),
+      (p) =>
+        targets.includes(p) &&
+        had.includes(p) &&
+        !seen.has(seenKey(p)) &&
+        !skipped.has(p) &&
+        !dated(p),
     );
     if (keys.length > 0) adds.set(concept.path, { fm, keys });
   }
   const out: DependentWrite[] = [];
   for (const [path, { fm, keys }] of adds) {
-    const next = Object.fromEntries(seenOf(fm));
+    // From the mapping as written, so an entry this version does not read
+    // stays as it is.
+    const raw = fm[SEEN_KEY];
+    const written =
+      raw === undefined
+        ? {}
+        : raw !== null && typeof raw === "object" && !Array.isArray(raw)
+          ? (raw as Record<string, SeenEntry>)
+          : null;
+    const next: Record<string, SeenEntry> | null =
+      written === null ? null : { ...written };
+    if (next === null) {
+      return {
+        path,
+        of: keys,
+        error: `${path}: its dependency_versions is not a mapping, so it cannot take the first version of ${keys.join(", ")}; edit it by hand`,
+      };
+    }
     for (const p of keys) {
       const version = versionOf(after.concepts.get(p)?.frontmatter);
       if (version !== null) next[seenKey(p)] = entryOf(version, ownOf(fm));

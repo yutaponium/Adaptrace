@@ -1108,6 +1108,20 @@ function withFirstVersionDependents(
           ),
       );
       leaveOutDependents(plan, out, (p) => bundle.concepts.has(p));
+      // Those tasks had no version, so an entry for one in another write
+      // was taken from this run's: it goes with the import.
+      for (const w of plan.writes) {
+        if (w.side !== "adaptrace") continue;
+        const seen = w.frontmatter[SEEN_KEY];
+        if (seen === null || typeof seen !== "object" || Array.isArray(seen)) {
+          continue;
+        }
+        const kept = Object.fromEntries(
+          Object.entries(seen).filter(([k]) => !out.has(k.replace(/^\//, ""))),
+        );
+        if (Object.keys(kept).length === 0) delete w.frontmatter[SEEN_KEY];
+        else w.frontmatter[SEEN_KEY] = kept;
+      }
       continue;
     }
     for (const d of dependents) {
