@@ -2400,6 +2400,43 @@ test("the first migration keeps the date stale read from a verified, not the one
   }
 });
 
+test("the first migration compares with the date a dependency had from a verified, not the one git gives it (ADR-099)", async () => {
+  const r = await repo();
+  try {
+    await mkdir(join(r.bundle, "tasks"), { recursive: true });
+    // d has no date; git dates it 11-20. y was dated by its review on
+    // 11-01, though git dates its last commit later, on 11-25.
+    await r.write(
+      "tasks/d.md",
+      "---\ntype: Task\ntitle: D\ndepends_on: /req/y.md\n---\n\n# D\n",
+    );
+    await r.write(
+      "req/y.md",
+      DOC("verified: { by: human:sato, at: 2026-11-01T10:00:00+09:00 }\n"),
+    );
+    r.commit("2026-11-20T10:00:00+09:00");
+    await r.write(
+      "req/y.md",
+      `${DOC("verified: { by: human:sato, at: 2026-11-01T10:00:00+09:00 }\n")}\nTypo fixed.\n`,
+    );
+    r.commit("2026-11-25T10:00:00+09:00");
+    expect((await cli(["migrate", r.bundle, "--write"])).code).toBe(0);
+    // y is read at 11-01, before d: d is written against it.
+    expect(await r.read("tasks/d.md")).toContain("/req/y.md:");
+    const after = await cli(["stale", r.bundle, "--format", "json"]);
+    const d = (
+      JSON.parse(after.out.slice(after.out.indexOf("{"))) as {
+        stale: { path: string; reasons: { kind: string }[] }[];
+      }
+    ).stale.find((s) => s.path === "tasks/d.md");
+    expect(
+      d?.reasons.some((x) => x.kind === "older-than-dependency") ?? false,
+    ).toBe(false);
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
 test("migrate writes no hash for content keys outside the simple forms, from git or from a legacy sha256 (ADR-091)", async () => {
   const r = await repo();
   try {
