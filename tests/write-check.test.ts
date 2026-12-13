@@ -1,6 +1,13 @@
 // A write checks that nothing changed after the bundle was read (ADR-105).
 import { afterEach, expect, test } from "bun:test";
-import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import {
+  cp,
+  mkdtemp,
+  readFile,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadBundle } from "../src/bundle";
@@ -101,4 +108,16 @@ test("a deleted file counts as changed", async () => {
   const path = firstDoc(bundle.texts);
   await rm(join(dir, path));
   expect(await changedSince(dir, [path], bundle.texts)).toEqual([path]);
+});
+
+test("a symlinked adaptrace.yml is read, so writing it is not refused", async () => {
+  const dir = await fixture();
+  const shared = join(dir, "..", `shared-${Date.now()}.yml`);
+  dirs.push(shared);
+  await writeFile(shared, await readFile(join(dir, "adaptrace.yml"), "utf8"));
+  await rm(join(dir, "adaptrace.yml"));
+  await symlink(shared, join(dir, "adaptrace.yml"));
+  const bundle = await loadBundle(dir);
+  expect(bundle.files.has("adaptrace.yml")).toBe(false);
+  expect(await changedSince(dir, ["adaptrace.yml"], bundle.texts)).toEqual([]);
 });

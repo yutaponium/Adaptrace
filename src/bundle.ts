@@ -75,12 +75,12 @@ export async function loadBundle(root: string): Promise<Bundle> {
     files: new Set(files),
     texts: new Map(),
   };
-  if (files.includes(CONFIG_FILE)) {
-    const text = await readFile(posix.join(root, CONFIG_FILE), "utf8").catch(
-      () => null,
-    );
-    if (text !== null) bundle.texts.set(CONFIG_FILE, text);
-  }
+  // Read whether or not the walk listed it: a symlinked adaptrace.yml is
+  // not listed, but the config is read and written through the link.
+  const config = await readFile(posix.join(root, CONFIG_FILE), "utf8").catch(
+    () => null,
+  );
+  if (config !== null) bundle.texts.set(CONFIG_FILE, config);
   for (const path of files.filter((f) => f.endsWith(".md"))) {
     const text = await readFile(posix.join(root, path), "utf8");
     bundle.texts.set(path, text);
