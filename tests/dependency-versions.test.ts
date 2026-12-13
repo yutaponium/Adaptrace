@@ -2157,9 +2157,11 @@ test("stamp gives a recorded dependent with no entry the first version of its de
   ]);
   expect(r.err).toBe("");
   expect(r.code).toBe(0);
-  expect(r.out).toContain("1 document recorded");
   expect(r.out).toContain(
-    "tasks/a.md  dependency_versions: takes the first version of a document it depends on  (written)",
+    "1 document recorded with the hash of the content; 1 dependent takes its first version",
+  );
+  expect(r.out).toContain(
+    "tasks/a.md  dependency_versions: takes the first version of decisions/h.md  (written)",
   );
   expect(await seen(dir, "tasks/a.md")).toEqual({
     "/decisions/h.md": await entryNow(dir, "tasks/a.md", "decisions/h.md"),

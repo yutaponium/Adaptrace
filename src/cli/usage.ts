@@ -69,8 +69,10 @@ Commands:
                       --write applies them, not when they would have errors)
   stamp <document>... Record that the content was changed, with no review (generated);
                       content_sha256 becomes the hash of the content as it is now;
-                      modified too (shows the changes; --write applies them). To record a
-                      review, a wording fix included, use review
+                      modified too (shows the changes; --write applies them). A document
+                      written by hand (no content_sha256) gives its first version to the
+                      dependents with no entry for it. To record a review, a wording fix
+                      included, use review
   set <document>      Change frontmatter keys other than the dependency keys and the records
                       with --set key=value and --unset key: generated when title or sources
                       change, modified only for other keys (shows the change; --write
