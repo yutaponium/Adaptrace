@@ -152,10 +152,12 @@ test("a wording fix by hand: verified with the new hash, the requests settled in
 });
 
 test("--meaning-changed: generated, and refused when nothing changed", async () => {
-  const dir = await bundle(true);
-  const nothing = await review(dir, "--meaning-changed");
+  // No request and no dependency changed: nothing tells a change.
+  const quiet = await bundle(false);
+  const nothing = await review(quiet, "--meaning-changed");
   expect(nothing.code).toBe(1);
   expect(nothing.err).toContain("leave out --meaning-changed");
+  const dir = await bundle(true);
   await editBody(dir);
   const r = await review(dir, "--meaning-changed", "--format", "json");
   expect(r.code).toBe(0);
@@ -782,4 +784,75 @@ test("validate advises --keep-requests for a body edited by hand with requests l
     .map((i) => i.message);
   expect(none.length).toBe(1);
   expect(none.join("\n")).not.toContain("keep-requests");
+});
+
+test("--meaning-changed with the body unchanged: recorded when a request tells the meaning may have changed (ADR-098)", async () => {
+  const dir = await bundle(true);
+  const generatedBefore = (await fm(dir)).generated;
+  const r = await review(dir, "--meaning-changed", "--format", "json");
+  expect(r.code).toBe(0);
+  expect(JSON.parse(r.out).record).toBe("generated");
+  const after = await fm(dir);
+  expect(after.generated).not.toEqual(generatedBefore);
+  expect(after.review_requested).toBeUndefined();
+  expect(await errorsOf(dir)).toEqual([]);
+  // Afterwards nothing tells a change: refused.
+  const again = await review(dir, "--meaning-changed");
+  expect(again.code).toBe(1);
+  expect(again.err).toContain("no dependency changed since its review");
+});
+
+test("--meaning-changed with the body unchanged: a change of a dependency told to the dependents, after --ack (ADR-098)", async () => {
+  const dir = await bundle(false);
+  // Reviewed against sns as it is now.
+  expect(
+    (
+      await cli(dir, [
+        "link",
+        TASK,
+        "--add",
+        "depends_on=/decisions/sns.md",
+        "--reviewed",
+        "--by",
+        "human:sato",
+        "--write",
+      ])
+    ).code,
+  ).toBe(0);
+  // sns changes its meaning: setup is older than it.
+  await editBody(dir, "decisions/sns.md");
+  expect(
+    (
+      await cli(dir, [
+        "stamp",
+        "decisions/sns.md",
+        "--by",
+        "human:sato",
+        "--write",
+      ])
+    ).code,
+  ).toBe(0);
+  expect(await staleKinds(dir)).toEqual(["older-than-dependency"]);
+  const generatedBefore = (await fm(dir)).generated;
+  // The check before a review still applies.
+  const unacked = await review(dir, "--meaning-changed");
+  expect(unacked.code).toBe(1);
+  expect(unacked.err).toContain("older than decisions/sns.md");
+  const r = await review(
+    dir,
+    "--meaning-changed",
+    "--ack",
+    "decisions/sns.md",
+    "--format",
+    "json",
+  );
+  expect(r.code).toBe(0);
+  expect(JSON.parse(r.out).record).toBe("generated");
+  expect((await fm(dir)).generated).not.toEqual(generatedBefore);
+  expect(await staleKinds(dir)).toEqual([]);
+  expect(await errorsOf(dir)).toEqual([]);
+  // stamp, with the content unchanged, names review --meaning-changed.
+  const s = await cli(dir, ["stamp", TASK, "--by", "human:sato", "--write"]);
+  expect(s.code).toBe(1);
+  expect(s.err).toContain("--meaning-changed");
 });

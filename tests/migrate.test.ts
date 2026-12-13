@@ -1646,13 +1646,12 @@ test("migrate --reviewed makes every record anew that the rules do not read, kee
     // A usable generated stays, and the review goes to verified; with
     // --meaning-changed on a content generated already records, refused.
     await stamp(r.bundle, "req/b.md", "human:y");
-    const b = await r.read("req/b.md");
+    // Nothing tells a change (no request, no dependency changed): refused.
+    // The legacy timestamp makes it one migrate --reviewed takes.
+    const stamped = await r.read("req/b.md");
     await r.write(
       "req/b.md",
-      b.replace(
-        "---\n\n",
-        "review_requested:\n  - { by: adaptrace/1, at: 2099-01-01 }\n---\n\n",
-      ),
+      stamped.replace("---\n\n", "timestamp: 2026-01-01T00:00:00Z\n---\n\n"),
     );
     r.commit();
     const same = await cli([
@@ -1667,6 +1666,29 @@ test("migrate --reviewed makes every record anew that the rules do not read, kee
     ]);
     expect(same.code).toBe(1);
     expect(same.out).toContain("leave out --meaning-changed");
+    const b = await r.read("req/b.md");
+    await r.write(
+      "req/b.md",
+      b
+        .replace("timestamp: 2026-01-01T00:00:00Z\n", "")
+        .replace(
+          "---\n\n",
+          "review_requested:\n  - { by: adaptrace/1, at: 2099-01-01 }\n---\n\n",
+        ),
+    );
+    r.commit();
+    // A request tells the meaning may have changed (ADR-098): planned.
+    const told = await cli([
+      "migrate",
+      "req/b.md",
+      "--bundle",
+      r.bundle,
+      "--reviewed",
+      "--meaning-changed",
+      "--by",
+      "human:z",
+    ]);
+    expect(told.code).toBe(0);
     const kept = await cli([
       "migrate",
       "req/b.md",

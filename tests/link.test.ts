@@ -858,7 +858,9 @@ test("round 6: reviewing one request leaves the other's dependency to its own re
   const notify = join(dir, "requirements/notify.md");
   await writeFile(notify, `${await readFile(notify, "utf8")}\nChanged.\n`);
   await stamped(dir, "requirements/notify.md", "2026-11-21T10:00:00+09:00");
-  let io = capture();
+  // The request tells the meaning may have changed with the body as it
+  // is (ADR-098): --meaning-changed is planned.
+  capture();
   expect(
     await run([
       "review",
@@ -871,10 +873,9 @@ test("round 6: reviewing one request leaves the other's dependency to its own re
       "--bundle",
       dir,
     ]),
-  ).toBe(1);
-  expect(io.err()).toContain("leave out --meaning-changed");
+  ).toBe(0);
   mock.restore();
-  io = capture();
+  capture();
   expect(
     await run([
       "review",
@@ -894,7 +895,7 @@ test("round 6: reviewing one request leaves the other's dependency to its own re
   );
 });
 
-test("round 6: a document with no date is older than every dated dependency", async () => {
+test("round 6: a document with no record takes its first record without --ack (ADR-097)", async () => {
   const dir = await copy();
   const path = join(dir, "tasks/account.md");
   await writeFile(
@@ -912,8 +913,8 @@ test("round 6: a document with no date is older than every dated dependency", as
       "--bundle",
       dir,
     ]),
-  ).toBe(1);
-  expect(io.err()).toContain("older than decisions/mail.md");
+  ).toBe(0);
+  expect(io.err()).not.toContain("older than");
 });
 
 test("round 8: a dependency with an open request is left out for review; link's advice fits the document", async () => {

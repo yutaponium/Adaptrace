@@ -345,9 +345,10 @@ test("propose_review proposes what review writes, with a body fixed in the revie
     withoutTimes(await readFile(p, "utf8")),
   );
   expect(await readFile(join(a, "tasks/setup.md"), "utf8")).toBe(linked);
-  // meaningChanged with nothing changed names the parameter.
+  // meaningChanged with nothing changed names the parameter: a document
+  // with no request and no dependency changed (ADR-098).
   const nothing = await mcp.call("propose_review", {
-    path: "tasks/setup.md",
+    path: "decisions/sns.md",
     meaningChanged: true,
     by: "human:sato",
   });
