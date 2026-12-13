@@ -10,6 +10,7 @@ import {
 import { loadBacklog } from "../../backlog-files";
 import { entryCheck } from "../../conformance";
 import { plural, syncToJson } from "../../output";
+import { changedMessage, changedSince } from "../../write-check";
 import {
   type Command,
   type Context,
@@ -96,7 +97,25 @@ export async function runSync({ bundleDir, values }: Context): Promise<number> {
     generatedBy: `adaptrace/${pkg.version}`,
   });
   const write = values.write ?? false;
-  if (write) await applySync(plan, bundle.root, backlogDir);
+  if (write) {
+    // Nothing is written if a file changed after it was read (ADR-105).
+    const changed = [
+      ...(await changedSince(
+        bundle.root,
+        plan.writes.filter((w) => w.side === "adaptrace").map((w) => w.path),
+        bundle.texts,
+      )),
+      ...(
+        await changedSince(
+          backlogDir,
+          plan.writes.filter((w) => w.side === "backlog").map((w) => w.path),
+          backlog.texts,
+        )
+      ).map((p) => posix.join(backlogDir, p)),
+    ];
+    if (changed.length > 0) throw new RefusedError(changedMessage(changed));
+    await applySync(plan, bundle.root, backlogDir);
+  }
   console.log(
     format === "json"
       ? JSON.stringify(syncToJson(plan, write), null, 2)

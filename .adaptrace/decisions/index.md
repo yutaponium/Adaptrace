@@ -104,3 +104,4 @@
 * [ADR-102](adr-102-first-version-dependents.md) - 依存先に初めて版ができたとき、項目のない依存元にもその版を書く（ADR-103で置き換え）
 * [ADR-103](adr-103-first-version-as-recorded.md) - 初めての版を依存元に書くのは、stamp が内容をそのまま記録するときだけにする
 * [ADR-104](adr-104-skill-common-path.md) - skillの冒頭に、よく通る流れの要約を置く。共通の節は変えない
+* [ADR-105](adr-105-write-conflict-check.md) - 書き込む直前に、読んだときから変わったファイルがあれば何も書かずに断る

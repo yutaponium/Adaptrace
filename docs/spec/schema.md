@@ -492,6 +492,17 @@ if you checked that its content is as its record records, add the hash with adap
 
 - v2.xまでは、ハッシュのない記録や依頼、古い `timestamp` について、各コマンドが個別に判定し、案内していました。v3.0.0で、この検査に置き換えました
 
+### 書き込む直前の確認
+
+既存のファイルを書き換えるコマンドは、書き込む直前に、計画したすべてのファイルを読み直します（[ADR-105](../../.adaptrace/decisions/adr-105-write-conflict-check.md)）。計画を作るときに読んだ内容と違うファイルが1つでもあれば、何も書かずに断ります。
+
+- 対象は、`stamp`、`set`、`link`、`review`、`supersede`、`migrate`、`sync --write` です。`sync --write` では、Backlog.mdの側のファイルも確認します
+- 新しく作る予定のファイルは、まだないことを確認します
+- 比べるのは内容です。日時では比べません。内容が読んだときと同じに戻っていれば、変わっていないとみなします
+- 断るときは、変わったファイルを挙げ、もう一度実行するよう示します。終了コードは1です
+- ロックは使いません。確認してから書き終えるまでの短い間の変更は防げません
+- 新しい文書だけを作るコマンド（`new`、`extract --write`、`meeting --write`、`init`）は、すでにあるファイルを上書きしないので、この確認を行いません
+
 ### 記録の更新（`adaptrace stamp`）
 
 人が文書の内容を変えたときに、見直しでない変更として `generated` を書きます（[ADR-064](../../.adaptrace/decisions/adr-064-content-hash.md)、[ADR-089](../../.adaptrace/decisions/adr-089-record-commands.md)）。見直しの記録は、言い回しだけの修正も含めて `review` で書きます（下の「見直しの記録」）。

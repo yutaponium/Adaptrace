@@ -75,7 +75,7 @@ export async function runSet({
   const proposed = proposeFiles(bundle, [change]);
   const errors = proposed.newIssues.some((i) => i.severity === "error");
   const outcome = await writeChanges(
-    bundle.root,
+    bundle,
     [change],
     values.write ?? false,
     errors,

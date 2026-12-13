@@ -17,6 +17,7 @@ import { conceptPath, isNullText } from "../propose";
 import { isUsageError } from "../refusal";
 import { DATETIME, type FinishedStates } from "../schema";
 import { CLOCK_AHEAD_MS, isoSeconds } from "../stamps";
+import { changedMessage, changedSince } from "../write-check";
 
 export const DEFAULT_BUNDLE = ".adaptrace";
 export const DEFAULT_BACKLOG = "backlog";
@@ -150,16 +151,26 @@ export function readerFor(root: string): (path: string) => string {
 
 // Writes the planned changes in order, when asked and without errors,
 // stopping at the first failure. `what` names them in the message.
+// Writes nothing if a file changed after the bundle was read (ADR-105).
 export async function writeChanges(
-  root: string,
+  bundle: { root: string; texts: ReadonlyMap<string, string> },
   changes: readonly { path: string; text: string }[],
   write: boolean,
   errors: boolean,
   what = "the changes",
 ): Promise<{ written: string[]; writeError: string | null }> {
+  const root = bundle.root;
   const written: string[] = [];
   if (!write) return { written, writeError: null };
   if (errors) return { written, writeError: `${what} would have errors` };
+  const changed = await changedSince(
+    root,
+    changes.map((c) => c.path),
+    bundle.texts,
+  );
+  if (changed.length > 0) {
+    return { written, writeError: changedMessage(changed) };
+  }
   for (const c of changes) {
     try {
       await writeFile(join(root, c.path), c.text);
