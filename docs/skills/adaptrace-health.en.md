@@ -15,6 +15,21 @@ Tidy up the dependencies of the bundle (`.adaptrace/` by default) together with 
 The exact rules for keys and commands are in Adaptrace's `docs/spec/schema.md`.
 They are all in the Adaptrace repository; "Shared conventions" below says where to find them. Read them when you are unsure how to proceed.
 
+## The common path
+
+The most common case is checking the bundle and tidying up the detected items all at once. It applies when there are few items (about 10 or fewer as a guide).
+
+1. Check how to run Adaptrace, where the bundle is, and the version of Adaptrace. Get the current date and time only once, and ask for the ID of the person who decides the tidying (step 0)
+2. Run `validate`, `health` and `stale` with `--format json`, and keep the results (step 1.1)
+3. Count the items in each category and show them as a table (step 1.2)
+4. For each item, show the recommended handling and the reason, and ask about the handling of all items at once (step 1.3, step 2)
+5. For handling that removes a dependency, also ask whether the meaning changes. For handling that adds or repoints a dependency, also ask whether the body still holds under the new dependency (step 2)
+6. Show a diff per document, and write after approval. Change dependencies with `link`, and `status` with `set` (step 3)
+7. Run the three commands again, and compare the results with those of step 1 (step 4.1)
+8. Ask whether to record this in `log.md`, and report the results (steps 4.2 and 4.3)
+
+This is a guide to the steps, not a rule of its own. When it differs from the steps, follow the steps.
+
 ## Rules
 
 - **Do not change any file before the user approves.** Before writing, show the diff for each file and get approval (Adaptrace design principle 6).

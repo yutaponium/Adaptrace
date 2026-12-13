@@ -16,6 +16,20 @@ This skill shows the `sync` plan item by item, and decides with the user how to 
 The exact rules for keys and commands are in "Converting to and from Backlog.md" in Adaptrace's `docs/spec/schema.md`. How to use it is in `docs/guide/backlog-md.md`.
 All of these are in the Adaptrace repository; how to find them is in "Shared conventions" below. Read them when unsure about a step.
 
+## The common path
+
+The most common case is syncing tasks changed on both sides, and aligning each conflicting task to one side.
+
+1. Confirm how to run Adaptrace, where the bundle is, and the Backlog.md directory (steps 0.1 to 0.3). Also confirm the version of Adaptrace and the migration of the bundle ("The version of Adaptrace" in "Shared conventions"). Note the `statuses`, and run `validate` (steps 0.4 and 0.5)
+2. Run `adaptrace sync --format json` without `--write`, and show the plan in a table split into changes and problems (steps 1.1 and 1.2)
+3. For each conflict, show the values of both sides, and ask which side to keep. Tell the user that the changes on the side not chosen are lost ("Conflicts" in step 2)
+4. Run it again without `--write` with the decided `--resolve`, and check the plan (step 3.2)
+5. Show the command and the plan, get approval, and run it with `--write` (steps 3.3 and 3.4)
+6. Run `sync`, `validate` and `stale`, and check the result (steps 3.6 to 3.8)
+7. Report the tasks exported, the tasks imported, and the side kept for each conflict (step 4)
+
+This is a guide to the steps, not a rule of its own. When it differs from the steps, follow the steps.
+
 ## Rules
 
 - **Do not change files before the user approves.** `sync` writes only with `--write`. Before running it with `--write`, show the command and the plan without `--write`, and get approval. When editing a document, show the diff and get approval (Adaptrace design principle 6)

@@ -15,6 +15,20 @@ Follow "Regular status checks" in the Adaptrace guide [Using Adaptrace for proje
 The exact rules for keys and commands are in Adaptrace's `docs/spec/schema.md`.
 They are all in the Adaptrace repository; "Shared conventions" below says where to find them. Read them when you are unsure how to proceed.
 
+## The common path
+
+The most common case is summing up the status before the next regular meeting, and making a draft agenda and a minutes draft.
+
+1. In step 0, check how to run Adaptrace and where the bundle is, and get today's date and the current date and time. Ask for the day of the next regular meeting
+2. In step 1, run the commands in the table to collect the status. None of them write
+3. In step 1, judge from the column names of `board` which `state` values mean finished. Leave finished tasks out of the due date judgement
+4. In step 2, put the collected results into the table by category, as the draft agenda
+5. In step 3.1, show the draft agenda in the conversation. Start with a one-line summary of the count in each category
+6. In step 3.2, ask whether to create a minutes draft. If so, show the diffs of `meetings/<day of the next regular meeting>-weekly.md` and `meetings/index.md`, and write them after approval
+7. After writing, run `stamp` and `validate`
+
+This is a guide to the steps, not a rule of its own. When it differs from the steps, follow the steps.
+
 ## Rules
 
 - **Do not change documents.** Show the problems you find as agenda items, and point to how to fix them (the skill or command to use next). The user does the fixing separately

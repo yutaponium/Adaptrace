@@ -16,6 +16,21 @@ Follow "3. Take in a change request" in the Adaptrace guide [Updating PMBOK docu
 The exact rules for keys and commands are in Adaptrace's `docs/spec/schema.md`.
 They are all in the Adaptrace repository; "Shared conventions" below says where to find them. Read them when you are unsure how to proceed.
 
+## The common path
+
+The most common case is taking in one request received by email or chat as a change request.
+
+1. Check how to run Adaptrace, where the bundle is, and the version of Adaptrace. Check the current state with `validate` and `list`, and get the current date and time only once (step 0)
+2. Read the request, and confirm what it asks for, who requested it and when it was received, as a table (step 1)
+3. List candidate starting documents with their grounds, and let the user choose (step 2)
+4. Look for the stakeholder document for the requester. If there is none, suggest creating one (step 3)
+5. Show the diff of the change request document, and write it after approval. Record it with `stamp`, and add a link to `index.md` (step 4)
+6. Estimate the impact with `estimate`. Decide the done values, and confirm the assumptions of the estimate with the user (steps 5.1 to 5.4)
+7. Check overlapping change requests with `conflicts`, and judge each pair (step 6)
+8. Report the results. If there are overlapping pairs, ask whether to prepare a meeting to discuss them (step 7)
+
+This is a guide to the steps, not a rule of its own. When it differs from the steps, follow the steps.
+
 ## Rules
 
 - **Do not change any file before the user approves.** Before writing, show the diff for each file and get approval (Adaptrace design principle 6)
