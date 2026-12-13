@@ -139,7 +139,7 @@ export function formatCoverage(
       }
     }
   }
-  const b = report.byStatus;
+  const b = report.counts;
   lines.push(
     "",
     `${plural(report.requirements.length, "requirement")}: ${b.uncovered} uncovered, ${b.open} open, ${b.covered} covered`,

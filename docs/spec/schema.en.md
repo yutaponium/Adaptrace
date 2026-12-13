@@ -245,7 +245,7 @@ The features that write set the datetimes as follows.
 | `link` | Unchanged | Moved | Unchanged. A review request or `verified` is added. Moved for a `status: draft` document |
 | `review` | Unchanged | Moved | Unchanged. `verified` is added. Moved with `--meaning-changed` |
 
-`by` is the actor given with `--by` or the MCP `by`. The default is `adaptrace/<version>`. `stamp` and `migrate` with documents, `set`, `link` and `review` need `--by`. The exception is the dates a whole-bundle `migrate` writes, which use `process:git` or the `by` of `generated`, `verified` or `review_requested` written in the document ("Writing dates" below).
+`by` is the actor given with `--by` or the MCP `by`. The default is `adaptrace/<version>`. `stamp` and `migrate` with documents, `set`, `link`, `review` and `supersede` need `--by`. The exception is the dates a whole-bundle `migrate` writes, which use `process:git` or the `by` of `generated`, `verified` or `review_requested` written in the document ("Writing dates" below).
 
 ### Detecting missed updates
 
@@ -659,7 +659,7 @@ A document whose `state` is a done value is finished work ([ADR-063](../../.adap
 
 ### Review requests
 
-Adaptrace adds an entry to `review_requested` of a document it rewrote in a way nobody has reviewed yet ([ADR-065](../../.adaptrace/decisions/adr-065-review-requested.md), [ADR-067](../../.adaptrace/decisions/adr-067-review-request-removal.md), [ADR-072](../../.adaptrace/decisions/adr-072-link-and-settle.md)). There are two cases: documents other than the one the user asked to change whose dependencies `supersede` moves, and documents `link` adds a dependency to.
+Adaptrace adds an entry to `review_requested` of a document it rewrote in a way nobody has reviewed yet ([ADR-065](../../.adaptrace/decisions/adr-065-review-requested.md), [ADR-067](../../.adaptrace/decisions/adr-067-review-request-removal.md), [ADR-072](../../.adaptrace/decisions/adr-072-link-and-settle.md)). There are three cases: documents other than the one the user asked to change whose dependencies `supersede` moves, documents `link` adds a dependency to, and documents the `sync` import adds a dependency to. The last is only when the dependencies are all that `sync` changed ([ADR-096](../../.adaptrace/decisions/adr-096-sync-dependency-import.md)).
 
 ```yaml
 review_requested:
@@ -996,7 +996,7 @@ For each requirement, shows the documents that satisfy it (the documents that po
 | `open` | Among the counted documents, one is not done or has `status: draft` |
 | `covered` | The others |
 
-In JSON, each requirement's status is in `coverage`. `status` is not used, as it is the lifecycle key ([ADR-008](../../.adaptrace/decisions/adr-008-okf-alignment.md)).
+In JSON, each requirement's status is in `coverage`, and the number of requirements in each status is in `counts`. `status` is not used, as it is the lifecycle key ([ADR-008](../../.adaptrace/decisions/adr-008-okf-alignment.md)).
 
 - Requirements are documents with `type: Requirement`. `--type` picks another type. `Task` and `Milestone` are work, so they cannot be requirement types. Requirements with `status: deprecated` and deprecated documents that satisfy them are left out
 - Whether a document that satisfies a requirement is done depends on its type. In JSON it is `done`
@@ -1191,7 +1191,7 @@ A tool with parameters refuses an argument it does not know (`Unrecognized key`)
 | `board` | Same as `adaptrace board --format json`. Takes `done` (the finished `state` values) |
 | `sync_plan` | The plan of `adaptrace sync --format json`. Does not write. Returns an error when the Backlog.md directory does not exist |
 | `propose_document` | A draft of a new document. Takes `path`, `type`, `title`, other keys (`frontmatter`), the body, and `by` (the actor for the `by` of `created`, `modified` and `generated`) |
-| `propose_update` | A draft change to an existing document, made with the code of `adaptrace set` ("Changing frontmatter keys" above). Takes `set` (set keys), `unset` (delete keys), `body` (replace the body) and `by` (required). `ack` was removed in v3.0.0 and is refused (ADR-088). Rewrites only the lines of the given keys. A dependency key is refused: use `propose_link` or `propose_supersede`. So are the records (`created`, `generated`, `verified`, `modified`, `timestamp`, `review_requested`, `resource_sha256`, `content_sha256`): record a review with `propose_review`, and a change with `propose_stamp`. `sources` takes a list of titles only (strings, or mappings with a title only). `ack` is read as paths from the bundle root, as in `propose_review`. `review` and `resources` of v2.x were removed (ADR-076) |
+| `propose_update` | A draft change to an existing document, made with the code of `adaptrace set` ("Changing frontmatter keys" above). Takes `set` (set keys), `unset` (delete keys), `body` (replace the body) and `by` (required). `ack` was removed in v3.0.0 and is refused (ADR-088). Rewrites only the lines of the given keys. A dependency key is refused: use `propose_link` or `propose_supersede`. So are the records (`created`, `generated`, `verified`, `modified`, `timestamp`, `review_requested`, `resource_sha256`, `content_sha256`): record a review with `propose_review`, and a change with `propose_stamp`. `sources` takes a list of titles only (strings, or mappings with a title only). `review` and `resources` of v2.x were removed (ADR-076) |
 | `propose_link` | A draft of `adaptrace link`. Takes `path`, `add` and `remove` (lists of `{ key, to }`), `reviewed`, `meaningChanged`, `by` (required) and `ack` ([ADR-076](../../.adaptrace/decisions/adr-076-mcp-write-tools.md), [ADR-093](../../.adaptrace/decisions/adr-093-link-meaning-changed.md)) |
 | `propose_review` | A draft of `adaptrace review` ([ADR-077](../../.adaptrace/decisions/adr-077-review-command.md)). Takes `path`, `body`, `meaningChanged`, `because`, `files`, `keepRequests`, `by` (required) and `ack`. Use it in place of the `propose_settle` of v2.x ([ADR-089](../../.adaptrace/decisions/adr-089-record-commands.md)) |
 | `propose_stamp` | A draft of `adaptrace stamp`. Takes `paths` and `by` (required). Use it to record a change of the content that is no review. The `verified` and `ack` of v2.x were removed, and are refused when given (ADR-089) |
