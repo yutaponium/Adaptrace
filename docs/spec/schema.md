@@ -366,6 +366,7 @@ dependency_versions:
   - 「今の値を残す」書き込みでも、文書の `content_sha256` が変われば、残す項目の `of` を新しい内容に書き直します。版は変えません。書き直すのは、書き込みの前の内容について書かれた項目だけです。別の内容について書かれた項目は、そのまま残します（[ADR-092](../../.adaptrace/decisions/adr-092-dependency-versions.md)）。こうすると、内容の変更と見直しを別のブランチで行ってマージすると、同じ行が競合します。どちらの行を選んでも、合わない項目は見直していないものとして `stale` に示されます
   - 「今の値を残す」書き込みでも、記録のなかった文書に初めて記録（`generated`）を書くときは、項目のない依存先に今の版を書きます。その版に照らして書いたとみなします。対象は、書き込みの前から依存していた依存先だけです。その書き込みで加わった依存先（`supersede` が引き継がせた依存先、`sync` が取り込んだ依存先）は、作者がそれに照らして書いたものではないので、項目を書きません。すでにある項目は残します。記録のないまま残る書き込み（内容でないキーだけの `set`、見直しの依頼を書く `link` など）では書きません。依存先について何も判断していないためです（[ADR-090](../../.adaptrace/decisions/adr-090-link-remove-edit.md)）。下書きの `link` と `sync` の取り込みは、新しく加えた依存先を今の版にします。`supersede` が付け替える下書きは、新しい文書を、この実行で書く版にします。それまで新しい文書に依存していた下書きでは、その項目を残します（[ADR-096](../../.adaptrace/decisions/adr-096-sync-dependency-import.md)）。`assess` の `generated` の更新案は、判定した依存先を今の版にします
   - `migrate --reviewed` が、使えない `generated` を作り直すと、その文書に初めて版ができます。それまで依存元はこの文書と比べていなかったので、依存元の項目は、移行のときと同じく日時から書きます。`verified` だけの文書に、意味を変えない `migrate --reviewed` が `generated` を書いたときは、版が変わります。このときは日時を使いません。前の版を持つ依存元の項目だけを、新しい版にします
+  - ほかのコマンドの記録で文書に初めて版ができたときは、記録があってその文書の項目がない依存元に、新しい版を書きます（[ADR-102](../../.adaptrace/decisions/adr-102-first-version-dependents.md)）。依存元はそれまでこの文書と比べていなかったので、この版に照らして書いたとみなします。記録する順番によって `stale` の結果が変わらないようにするためです。対象は `stamp`、`review --meaning-changed`、`link`、`supersede`、`sync` の取り込みと、MCPの同じツールです。依存元には項目と `modified` だけを書き、`generated` と `content_sha256` は変えません。すでに項目のある依存元、記録のない依存元、廃止した依存元は変えません。同じ実行で書く依存元にも、その書き込みの後に項目がなければ書きます。ただし、その書き込みで加わった依存先、見直しの依頼が残っている依存先、廃止した依存先、書き込みの前に日時のあった依存先には書きません。依存元の今の項目は、読めない項目も含めて残し、読めない項目がある依存先には書きません。規則に合わない依存元は変えません。依存元の項目を安全に書けないときは、記録全体を断ります。`sync` では、そのタスクを取り込まず、理由を `errors` に示します。1つのファイルだけを返す `set`、MCPの `propose_update`、`assess` の `generated` の更新案は、項目のない依存元が残るなら断り、先に `stamp` で記録するよう示します。`migrate --reviewed` は、上のとおり日時から書きます
   - どのコマンドも、依存しなくなった依存先の項目を削除します。版のない依存先の項目は書きません。項目が残らなければ、キーを削除します
 - 手で書かないでください。`validate` は、形の違う値を `invalid-dependency-versions` で警告します。読めない項目は、ないものとして扱います
 - `progress` の起点と変更要求の比較は、`received_at` の日時で行います（下の「見直しの状況」）
@@ -501,7 +502,7 @@ adaptrace stamp decisions/adr-0002-ses.md --by human:sato  # 内容を変えた�
 - 依存先の見直しは記録しないので、「`verified` を書く前の確認」は行いません。v2.xの `--verified` と `--ack` は削除しました（ADR-089）
 - 最初に共通の検査を行います（上の「共通の検査」）。`validate` のエラーがある文書には書きません。ただし、依存先の文書が存在しない誤り（`dependency-target`）は除きます。URLやバンドルの外を指す依存先は除きません。手の変更を先に記録し、その後に `link --remove` で外せるようにするためです
 - 既定では差分を示すだけです。`--write` を付けると書き込みます。変更によってバンドルに `validate` のエラーが出るなら、書き込みません
-- `--format json`：`changes`、`skipped`、`newIssues`、`errors`、`writeError` を返します。`changes` は文書ごとの `path`、`record`、`written`、`diff` です。`record` は書いた記録で、`generated` です。`skipped` は文書ごとの `path` と `reason` です
+- `--format json`：`changes`、`skipped`、`newIssues`、`errors`、`writeError` を返します。`changes` は文書ごとの `path`、`record`、`written`、`diff` です。`record` は書いた記録で、`generated` です。初めての版を依存先から受け取る依存元（ADR-102）は、`dependency_versions` です。`skipped` は文書ごとの `path` と `reason` です
 - 終了コードは、エラーが出るとき、書き込めなかったとき、バンドルや文書の状態で断るときに1、使い方の誤りなら2、それ以外は0です（[ADR-095](../../.adaptrace/decisions/adr-095-refusal-exit-code.md)）
 
 ### `verified` を書く前の確認
@@ -576,7 +577,7 @@ adaptrace link tasks/sender.md --remove depends_on=/decisions/adr-0001-sendgrid.
   - 追加する依存先がない、文書自身である
   - 同じキーで、同じ依存先を外して追加する。何も変わらないためです
 - 既定では差分を示すだけです。`--write` を付けると書き込みます。変更によってバンドルに `validate` のエラーが出るなら、書き込みません。`--at` の決まりは `stamp` と同じです
-- `--format json`：`path`、`record`、`added`、`removed`、`dropped`、`written`、`diff`、`newIssues`、`errors`、`writeError` を返します。`record` は書いた記録で、`review_requested`、`verified`、`modified`（依存関係を外すだけのとき）、`generated` のどれかです。`dropped` は、依存先と一緒に削除した依頼の `because` です
+- `--format json`：`path`、`record`、`added`、`removed`、`dropped`、`written`、`diff`、`newIssues`、`errors`、`writeError` を返します。`record` は書いた記録で、`review_requested`、`verified`、`modified`（依存関係を外すだけのとき）、`generated` のどれかです。`dropped` は、依存先と一緒に削除した依頼の `because` です。`dependents` は、この記録で初めてできた版を受け取る依存元（ADR-102）で、文書ごとの `path`、`written`、`diff` です
 - 終了コードは `stamp` と同じです
 
 ### 見直しの記録（`adaptrace review <文書>`）
@@ -618,7 +619,7 @@ adaptrace review tasks/sender.md --keep-requests --by human:sato                
   - `--files` で、`resource` と `sources` がローカルのファイルを指していない文書と、指しているファイルが読めない文書
 - `--keep-requests` と、`--meaning-changed` か `--because` を一緒に指定するのは、使い方の誤りです
 - 既定では差分を示すだけです。`--write` を付けると書き込みます。`--at` の決まりは `stamp` と同じです
-- `--format json`：`path`、`record`、`settled`、`kept`、`recorded`、`written`、`diff`、`newIssues`、`errors`、`writeError` を返します。`settled` は外した項目の `because`（ない項目は `null`）、`kept` は残した項目の数、`recorded` は `--files` で記録したキー（`resource_sha256`、`sources`）です
+- `--format json`：`path`、`record`、`settled`、`kept`、`recorded`、`written`、`diff`、`newIssues`、`errors`、`writeError` を返します。`settled` は外した項目の `because`（ない項目は `null`）、`kept` は残した項目の数、`recorded` は `--files` で記録したキー（`resource_sha256`、`sources`）です。`dependents` は `link` と同じです
 - 終了コードは `stamp` と同じです
 - MCPの `propose_review` は、同じ処理で案を作ります。`body` で、見直しでの本文の修正を渡せます。空の本文は断ります。`keepRequests` は `--keep-requests` に当たります
 
@@ -771,6 +772,7 @@ sources:
   - `status: draft` のタスクでは、`generated` を進めます
   - `content_sha256` のないタスクは、取り込まずに理由を `errors` に示します。外すだけのときは、記録（`generated` か `verified`）のないタスクも同じです。`link` が断る場合と同じです
 - 書き出したときと、対応づけを記録したときは、Adaptrace側の文書の `backlog.sync` が変わるので、`modified` だけを進めます
+- 取り込みでタスクに初めて版ができたときは、そのタスクに依存し、記録があって項目のない文書に、その版を書きます（ADR-102）。計画には `first-version` の操作（`adaptrace` と `of`）として示します。依存元の項目を安全に書けないときは、そのタスクを取り込まず、理由を `errors` に示します
 - 書き出した新しいタスクには、Backlog.mdのID（`task_prefix` と次の番号）を振り、`backlog/tasks/<id> - <title>.md` に作ります
 - `updated_date` はBacklog.md側にだけ書き、比較する内容には含めません
 - Backlog.md側に値がないとき、Adaptrace側で `null` と書いた `state`、`tags`、`depends_on` は、`null` のまま残します（ADR-063）。値を書いていないキー（`owner:` など）は、書き戻すときに消します。`null` と書くと、値がないと確認したものになるためです
@@ -1095,7 +1097,7 @@ adaptrace supersede decisions/adr-0001-sendgrid.md decisions/adr-0002-ses.md --b
 - 古い文書と新しい文書は、`impact` と同じく、バンドルの中のパスか、今のディレクトリから見たパスで渡します。同じ文書と、見つからない文書は、使い方の誤り（終了コード2）です。`deprecated` の新しい文書は断ります（終了コード1）。`supersedes`、`depends_on`、`derived_from`、`satisfies`、`blocks` のどれかがパスでもパスのリストでも `null` でもない新しい文書も断ります。新しい文書の `generated.at` を進めるとき、その文書に `stale-generated` の警告があれば、これも断ります。`generated` を進めると、記録なしで変えた内容が警告されなくなるためです。`generated.at` が書く日時と同じで、`generated` を進めないときも断ります。`supersede` が書くキーが、その変更に混ざるためです。`generated` か `verified` を更新してから、もう一度実行してください。新しい文書、古い文書、付け替える依存元のどれかが規則に合わないときも断ります（上の「共通の検査」）。付け替える依存元に、記録のない変更（`stale-generated`）があるときも断ります。見直しの依頼がその変更を隠すためです。記録のない依存元は付け替え、依頼を書き、`content_sha256` を書き換えた後の内容のハッシュにします。v2.xまでは、gitで調べていました。HEADの版と比べる日時の調整と、コミットしていない移動の確認も、v3.0.0で削除しました（[ADR-069](../../.adaptrace/decisions/adr-069-stale-generated-before-supersede.md)）
 - 既定では表示するだけです。`--write` を付けると書き込みます。古い文書は最後に書きます。途中で書き込みに失敗しても、古い文書は `deprecated` にならないので、もう一度実行すれば残りを書き込めます。古い文書がまだ `deprecated` でないとき、`blocks` で新しい文書を指している文書は、「Already blocking」に示します。前回の実行で付け替えた文書か、新しい文書のために書いた文書です。前回の実行で付け替えた文書は、見直しの依頼があるので `stale` に示されます
 - 変更によってバンドルに `validate` のエラーが出るなら、`--write` を付けても書き込みません。引き継いだ `depends_on` で循環ができる場合などです
-- `--format json`：`old`、`new`、`changes`（文書ごとの `path`、`written`、`relinked`、`inherited`、`notInherited`、`dropped`、`addedSupersedes`、`deprecated`、`stamped`、`requested`、`requestAdded`、`diff`）、`review`、`blocking`、`waiting`、`requests`、`unreadable`、`newIssues`、`errors`（エラーがあり、書き込まないか）、`writeError`。`stamped` は、新しく書く `generated.at` です。変わらなければ `null` です。`requested` は、見直しの依頼の `at` です。付け替えた文書だけに値があり、ほかの文書では `null` です。`requestAdded` は、この実行で依頼を追加したかです。同じ新しい文書についての依頼がすでにあれば `false` で、出力には「requested already」と示します
+- `--format json`：`old`、`new`、`changes`（文書ごとの `path`、`written`、`relinked`、`inherited`、`notInherited`、`dropped`、`addedSupersedes`、`deprecated`、`stamped`、`requested`、`requestAdded`、`firstVersionOf`、`diff`）、`review`、`blocking`、`waiting`、`requests`、`unreadable`、`newIssues`、`errors`（エラーがあり、書き込まないか）、`writeError`。`stamped` は、新しく書く `generated.at` です。変わらなければ `null` です。`requested` は、見直しの依頼の `at` です。付け替えた文書だけに値があり、ほかの文書では `null` です。`requestAdded` は、この実行で依頼を追加したかです。同じ新しい文書についての依頼がすでにあれば `false` で、出力には「requested already」と示します。`firstVersionOf` は、この実行で初めて版ができた文書の版だけを受け取る依存元（ADR-102）で、その文書を示します。ほかの文書では `null` です
 
 バンドルにエラーが出るとき、または書き込めなかったとき、終了コードは1です。
 

@@ -293,7 +293,7 @@ export type SeenMode =
 
 // The dependencies a review does not record (ADR-094): those its review
 // requests left after the write are about, and the deprecated ones.
-function unreviewed(
+export function unreviewed(
   bundle: Bundle,
   fm: Frontmatter,
   path: string,

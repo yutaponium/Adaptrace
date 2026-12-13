@@ -41,6 +41,9 @@ export interface SettleChange {
   settled: (string | null)[];
   kept: number;
   record: "verified" | "generated";
+  // The documents that depend on it and take its first version
+  // (ADR-102): written with it.
+  dependents?: { path: string; before: string; text: string }[];
 }
 
 // A review recorded by planReview: also the keys it set for the files
@@ -279,7 +282,7 @@ function planReviewed(
     kind: options.changed ? "reviewed-changed" : "reviewed",
   });
   if ("error" in plan) return plan;
-  const [change] = plan.changes;
+  const [change, ...dependents] = plan.changes;
   if (change === undefined) return { error: `${path}: nothing to record` };
   return {
     path,
@@ -289,6 +292,7 @@ function planReviewed(
     kept: kept.length,
     record: options.changed ? "generated" : "verified",
     recorded: Object.keys(files),
+    ...(dependents.length > 0 ? { dependents } : {}),
   };
 }
 
@@ -376,6 +380,8 @@ export function planWholeReview(
     check: false,
     errors: false,
     kind,
+    // migrate gives the dependents their entries from the dates.
+    dependents: false,
   });
   if ("error" in plan) return plan;
   const [change] = plan.changes;

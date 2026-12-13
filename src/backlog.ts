@@ -2,6 +2,7 @@
 // (ADR-011). Backlog.md is read and written as files only (ADR-002).
 
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { posix } from "node:path";
 import {
   type Backlog,
@@ -19,7 +20,8 @@ import { serialize } from "./backlog-yaml";
 import { type Bundle, type Concept, withFiles } from "./bundle";
 import { adviceOf, formIssueOf } from "./conformance";
 import { hashDrift, staleGenerated } from "./drift";
-import type { Frontmatter } from "./frontmatter";
+import { firstVersionDependents } from "./first-version";
+import { type Frontmatter, parseDocument } from "./frontmatter";
 import { BASELINE_KEY, contentHash, hashable } from "./hash";
 import { resolvePath } from "./links";
 import {
@@ -267,7 +269,10 @@ export type SyncAction =
       side: "adaptrace" | "backlog";
       fields: string[];
     }
-  | { kind: "unmapped-state"; adaptrace: string; state: string };
+  | { kind: "unmapped-state"; adaptrace: string; state: string }
+  // A document that depends on a task getting its first version in this
+  // run takes it (ADR-102).
+  | { kind: "first-version"; adaptrace: string; of: string };
 
 export interface SyncPlan {
   actions: SyncAction[];
@@ -291,6 +296,9 @@ interface Write {
   // An import into a draft: the dependencies new to it are taken at their
   // version now, as link takes them (ADR-096).
   draft?: true;
+  // The text to write as it is: a dependent taking the first version of a
+  // task (ADR-102), edited in place, not serialized.
+  text?: string;
 }
 
 // A dependency value as compared: its path from the bundle root, without
@@ -1046,7 +1054,116 @@ export function planSync(
   }
   leaveOutDependents(plan, leftOutPaths, (p) => bundle.concepts.has(p));
   withSeenWrites(bundle, plan.writes);
+  withFirstVersionDependents(bundle, plan, {
+    by: options.generatedBy,
+    at: isoSeconds(options.now ?? new Date()),
+  });
   return plan;
+}
+
+// The documents that depend on a task getting its first version in this
+// run, with no entry for it, take that version (ADR-102).
+function withFirstVersionDependents(
+  bundle: Bundle,
+  plan: SyncPlan,
+  stamp: { by: string; at: string },
+): void {
+  for (;;) {
+    const own = plan.writes.filter((w) => w.side === "adaptrace");
+    if (own.length === 0) return;
+    const texts = new Map(
+      own.map((w) => [
+        w.path,
+        w.text ?? serialize(w.frontmatter, w.body, "adaptrace"),
+      ]),
+    );
+    const dependents = firstVersionDependents(
+      bundle,
+      withFiles(
+        bundle,
+        [...texts].map(([path, text]) => ({ path, text })),
+      ),
+      [...texts.keys()],
+      stamp,
+      (p) => texts.get(p) ?? readFileSync(posix.join(bundle.root, p), "utf8"),
+    );
+    if ("error" in dependents) {
+      // The whole record is refused (ADR-102): the tasks that would give
+      // the first version are not imported, so a later run gives it.
+      const out = new Set(dependents.of);
+      for (const p of out) {
+        plan.errors.push({
+          path: p,
+          message: `not imported: ${dependents.error}`,
+        });
+      }
+      plan.writes = plan.writes.filter(
+        (w) => w.side !== "adaptrace" || !out.has(w.path),
+      );
+      plan.actions = plan.actions.filter(
+        (a) =>
+          !(
+            (a.kind === "import" || a.kind === "import-new") &&
+            out.has(a.adaptrace)
+          ),
+      );
+      leaveOutDependents(plan, out, (p) => bundle.concepts.has(p));
+      // Those tasks had no version, so an entry for one in another write
+      // was taken from this run's: it goes with the import.
+      for (const w of plan.writes) {
+        if (w.side !== "adaptrace") continue;
+        const seen = w.frontmatter[SEEN_KEY];
+        if (seen === null || typeof seen !== "object" || Array.isArray(seen)) {
+          continue;
+        }
+        // An entry it had before this run stays as it was.
+        const had = bundle.concepts.get(w.path)?.frontmatter[SEEN_KEY];
+        const was =
+          had !== null && typeof had === "object" && !Array.isArray(had)
+            ? (had as Record<string, unknown>)
+            : {};
+        const kept = Object.fromEntries(
+          Object.entries(seen).flatMap(([k, v]) =>
+            !out.has(k.replace(/^\//, ""))
+              ? [[k, v]]
+              : Object.hasOwn(was, k)
+                ? [[k, was[k]]]
+                : [],
+          ),
+        );
+        if (Object.keys(kept).length === 0) delete w.frontmatter[SEEN_KEY];
+        else w.frontmatter[SEEN_KEY] = kept;
+      }
+      continue;
+    }
+    for (const d of dependents) {
+      const write = own.find((w) => w.path === d.path);
+      if (write !== undefined) {
+        // Written in this run: the entry goes into its frontmatter.
+        const parsed = parseDocument(d.text);
+        if (parsed.ok && parsed.frontmatter !== null) {
+          write.frontmatter[SEEN_KEY] = parsed.frontmatter[SEEN_KEY];
+          write.frontmatter.modified = parsed.frontmatter.modified;
+        }
+        continue;
+      }
+      const concept = bundle.concepts.get(d.path);
+      if (concept === undefined) continue;
+      plan.writes.push({
+        side: "adaptrace",
+        path: d.path,
+        frontmatter: concept.frontmatter,
+        body: concept.body,
+        text: d.text,
+      });
+      plan.actions.push({
+        kind: "first-version",
+        adaptrace: d.path,
+        of: d.dependency,
+      });
+    }
+    return;
+  }
 }
 
 // A new task left out takes out the imports that would depend on it
@@ -1141,7 +1258,7 @@ export async function applySync(
     const root = write.side === "adaptrace" ? bundleRoot : backlogRoot;
     await Bun.write(
       posix.join(root, write.path),
-      serialize(write.frontmatter, write.body, write.side),
+      write.text ?? serialize(write.frontmatter, write.body, write.side),
     );
   }
 }

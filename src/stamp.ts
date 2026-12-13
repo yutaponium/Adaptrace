@@ -3,9 +3,12 @@
 // change of meaning (verified), with the hash of the content as it is now.
 // Adding the hash to a record without one is migrate's (src/backfill.ts).
 
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { type Bundle, withFiles } from "./bundle";
 import { entryCheck } from "./conformance";
 import { latestRecords } from "./drift";
+import { firstVersionDependents } from "./first-version";
 import {
   addVerified,
   comments,
@@ -39,8 +42,10 @@ export interface StampChange {
   path: string;
   before: string;
   text: string;
-  // The record written, or the one the hash was added to.
-  record: "generated" | "verified";
+  // The record written, or the one the hash was added to; or, for a
+  // document that depends on one getting its first version, the entry
+  // taken for it (ADR-102).
+  record: "generated" | "verified" | "dependency_versions";
 }
 
 export interface StampPlan {
@@ -224,6 +229,9 @@ export function planStamp(
     // For a "changed" write: dependencies taken at their version now (a
     // draft's link records the ones new to it, written against them).
     also?: string[];
+    // false: the caller gives the dependents a first version itself
+    // (migrate --reviewed, from the dates).
+    dependents?: boolean;
   } = {},
 ): StampPlan | { error: string } {
   // The entry check (ADR-082), unless the caller ran it on the text it
@@ -373,6 +381,35 @@ export function planStamp(
       return { error: `${change.path}: ${UNSAFE_SEEN}` };
     }
     change.text = recorded;
+  }
+  // A document getting its first version: its dependents with no entry
+  // for it take that version (ADR-102).
+  if (options.dependents === false) return { changes, skipped: [] };
+  const planned = new Map(changes.map((c) => [c.path, c]));
+  const dependents = firstVersionDependents(
+    bundle,
+    withFiles(
+      bundle,
+      changes.map((c) => ({ path: c.path, text: c.text })),
+    ),
+    changes.map((c) => c.path),
+    stamp,
+    (p) => planned.get(p)?.text ?? readFileSync(join(bundle.root, p), "utf8"),
+  );
+  if ("error" in dependents) return { error: dependents.error };
+  for (const d of dependents) {
+    // One recorded in this write takes the entry in its own text.
+    const own = planned.get(d.path);
+    if (own !== undefined) {
+      own.text = d.text;
+      continue;
+    }
+    changes.push({
+      path: d.path,
+      before: d.before,
+      text: d.text,
+      record: "dependency_versions",
+    });
   }
   return { changes, skipped: [] };
 }

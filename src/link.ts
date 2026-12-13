@@ -66,6 +66,9 @@ export interface LinkChange {
   // review (verified), only modified for removing alone (ADR-090), or
   // generated: for a draft, or with --meaning-changed (ADR-093).
   record: "review_requested" | "verified" | "modified" | "generated";
+  // The documents that depend on it and take its first version
+  // (ADR-102): written with it.
+  dependents?: { path: string; before: string; text: string }[];
 }
 
 // The document an option names, from the bundle root: "/tasks/a.md",
@@ -442,7 +445,7 @@ export function planLink(
       also: fresh(),
     });
     if ("error" in plan) return plan;
-    const [change] = plan.changes;
+    const [change, ...dependents] = plan.changes;
     if (change === undefined) return { error: `${path}: nothing to record` };
     return {
       path,
@@ -452,6 +455,7 @@ export function planLink(
       removed,
       dropped: droppedBecause,
       record,
+      ...(dependents.length > 0 ? { dependents } : {}),
     };
   }
   const parsed = parseDocument(before);
