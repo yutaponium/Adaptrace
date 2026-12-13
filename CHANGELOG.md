@@ -6,7 +6,7 @@
 
 ### Added
 
-- 断るとき、`--format json` なら、標準出力に `{ "refused": [{ path, code, action, message, command }] }` を出すようにした（ADR-107）。`code` は理由のコード、`action` は対処の種類（`fix-command`、`retry`、`ack-dependency`、`record-change-first`、`stamp-first`、`migrate-document`、`migrate-bundle`、`update-adaptrace`、`fix-by-hand`、`nothing-to-do`）である。標準エラー出力の文と終了コードは変わらない。MCPのツールも、断るときに同じ形のJSONを返す。計画を示してから断るコマンドは、いつもの出力に `refused` を加える。`command` は、`--bundle` を含む、そのまま実行できる形で示す
+- 断るとき、`--format json` なら、標準出力に `{ "refused": [{ path, code, action, message, command }] }` を出すようにした（ADR-107）。`code` は理由のコード、`action` は対処の種類（`fix-command`、`retry`、`ack-dependency`、`record-change-first`、`stamp-first`、`migrate-document`、`migrate-bundle`、`update-adaptrace`、`fix-by-hand`、`ask-person`、`nothing-to-do`）である。標準エラー出力の文と終了コードは変わらない。MCPのツールも、断るときに同じ形のJSONを返す。計画を示してから断るコマンドは、いつもの出力に `refused` を加える。`command` は、`--bundle` を含む、そのまま実行できる形で示す
 - `health --keep` と `--unkeep` で、提案を残すと決めたことを、その文書のフロントマターの `health_kept` に記録できるようにした（ADR-106）。`health` は、記録した提案を消さずに「Kept:」の下に理由と一緒に示す。JSONでは、その提案に `kept` が付く。一致する提案がなくなった記録は `unmatched-kept` として示す。`health_kept` は内容のハッシュに入らず、書くと `modified` だけが変わる。`set` は `health_kept` を断り、`validate` は形の違う値を `invalid-health-kept` で警告する
 
 ### Fixed

@@ -31,6 +31,9 @@ export type RefusalAction =
   | "update-adaptrace"
   // No command can fix it: a person edits the file.
   | "fix-by-hand"
+  // The message gives ways of different kinds: a person chooses one by
+  // what they know (whether the meaning changed, say). No command.
+  | "ask-person"
   // There is nothing to change: check what was asked.
   | "nothing-to-do";
 
@@ -44,6 +47,7 @@ export const REFUSAL_ACTIONS: readonly RefusalAction[] = [
   "migrate-bundle",
   "update-adaptrace",
   "fix-by-hand",
+  "ask-person",
   "nothing-to-do",
 ];
 
@@ -77,7 +81,6 @@ export const REFUSAL_CODES = {
   "older-than-dependency": "ack-dependency",
   "unrecorded-change": "record-change-first",
   "no-content-record": "stamp-first",
-  "review-without-record": "stamp-first",
   "record-to-review": "migrate-document",
   "record-without-hash": "migrate-document",
   "bundle-not-migrated": "migrate-bundle",
@@ -106,6 +109,7 @@ export const REFUSAL_CODES = {
   "unreadable-frontmatter": "fix-by-hand",
   "unsafe-edit": "fix-by-hand",
   "validate-errors": "fix-by-hand",
+  "review-without-record": "ask-person",
   "already-follows-rules": "nothing-to-do",
   "already-kept": "nothing-to-do",
   "archived-task": "nothing-to-do",

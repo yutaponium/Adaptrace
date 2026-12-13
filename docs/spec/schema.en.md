@@ -535,11 +535,12 @@ When a command refuses, it shows `adaptrace: <reason>` on stderr and exits with 
 | `retry` | Run it again | `changed-after-read` ("The check just before writing" above) |
 | `ack-dependency` | Review the change of the dependency, then name it in `--ack` | `older-than-dependency` |
 | `record-change-first` | Record the change made without a record with `review` or `stamp`, or undo it | `unrecorded-change` |
-| `stamp-first` | Record the content with `stamp`, then run it again | `no-content-record`, `review-without-record` (when the meaning changed, give `--meaning-changed` instead, so `command` is `null`) |
+| `stamp-first` | Record the content with `stamp`, then run it again | `no-content-record` |
 | `migrate-document` | Record it with `migrate <document>` ("The entry check" above) | `record-without-hash`, `record-to-review` |
 | `migrate-bundle` | Migrate the whole bundle with `migrate` | `no-config`, `older-format`, `bundle-not-migrated` |
 | `update-adaptrace` | Update Adaptrace | `newer-format`, `record-from-later-version` |
 | `fix-by-hand` | A person fixes the file | `unsafe-edit` (a comment or a quoted key), `unreadable-frontmatter`, `future-date`, `validate-errors`, `record-to-fix`, `invalid-config`, `draft-has-errors` and `draft-exists` (drafts an LLM made), `record-has-errors` (the records `stamp` and `migrate` make bring `validate` errors) |
+| `ask-person` | A person chooses one of the ways the message gives; `command` is `null` | `review-without-record` (record the content as it is with `stamp`, or give `--meaning-changed` when the meaning changed) |
 | `nothing-to-do` | Nothing needs to change; check what was asked | `nothing-to-change`, `nothing-to-record`, `no-change-since-record`, `dependency-exists`, `already-kept` |
 
 ### Recording an update (`adaptrace stamp`)

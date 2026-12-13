@@ -7,13 +7,13 @@ depends_on:
   - /decisions/adr-095-refusal-exit-code.md
   - /decisions/adr-026-adopt-skill.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-13T18:15:44Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-13T19:15:16Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T19:15:16Z }
-content_sha256: { frontmatter: "v1:2f9df87bda511792965a5069dacc4c591edf3f3e3ab555695ed17782bfc52326", body: "v1:b37bede27a732b9a048d8be1b9f458b9a36756d5e653c939956d40a67814b4fa" }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-13T19:27:46Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T19:27:46Z }
+content_sha256: { frontmatter: "v1:2f9df87bda511792965a5069dacc4c591edf3f3e3ab555695ed17782bfc52326", body: "v1:3877ab0ffcc59bec819c76b35edc747c03329424db719c41bd9a01f5945b0c2e" }
 dependency_versions:
-  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 2f9df87b/b37bede2 }
-  /decisions/adr-084-remedies.md: { by: claude-code/claude-opus-5-5, at: 2026-12-09T05:07:18Z, of: 2f9df87b/b37bede2 }
-  /decisions/adr-095-refusal-exit-code.md: { by: claude-code/claude-opus-5-5, at: 2026-12-11T07:54:37Z, of: 2f9df87b/b37bede2 }
+  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 2f9df87b/3877ab0f }
+  /decisions/adr-084-remedies.md: { by: claude-code/claude-opus-5-5, at: 2026-12-09T05:07:18Z, of: 2f9df87b/3877ab0f }
+  /decisions/adr-095-refusal-exit-code.md: { by: claude-code/claude-opus-5-5, at: 2026-12-11T07:54:37Z, of: 2f9df87b/3877ab0f }
 ---
 
 # 断るときに、理由のコードと対処の種類をJSONで出す
@@ -33,7 +33,7 @@ dependency_versions:
   - `command`：次に実行するコマンドが決まるときだけ示す。人が決める値は `<you>` のように示す。決まらなければ `null`。そのまま実行できる形にする。断ったバンドルを `--bundle` で示し、gitの外のバンドルの `migrate` には `--no-git` を付ける。組み立てる関数は `src/next-command.ts` の1か所に置く
   - 共通の検査は複数の文書を断ることがあるので、配列にする
 - 標準エラー出力の文と終了コードは変えない。断るとき1、使い方の誤り2である。使い方の誤りも、`--format json` なら `code: "usage"`、`action: "fix-command"` で出す
-- 対処の種類は次の10種類である
+- 対処の種類は次の11種類である
   - `fix-command`：コマンドを直して実行し直す（使い方の誤り、`--at` が早すぎる、下書きに `--reviewed` を付けた、など）
   - `retry`：読んだ後にファイルが変わった。もう一度実行する（ADR-105）
   - `ack-dependency`：依存先が最後の見直しの後に変わっている。その変更を見直してから `--ack` で示す
@@ -43,6 +43,7 @@ dependency_versions:
   - `migrate-bundle`：バンドルが移行されていない。バンドル全体を移行する
   - `update-adaptrace`：後の版が書いた。Adaptraceを更新する
   - `fix-by-hand`：コマンドでは直せない。人がファイルを直す
+  - `ask-person`：種類の違う対処が複数あり、人が知っていることで選ぶ（意味が変わったかどうか、など）。`command` は `null`。初めの案は10種類だったが、レビューで `review-without-record` に合う種類がないと分かり、加えた（メンテナーの確認、2026-12-14）
   - `nothing-to-do`：変える必要がない。指定を確認する
 - ADR-105の確認で断るときは、`retry` の断りとして `refused` にも示す。何も書いていないためである。計画などのいつもの出力も示す。`sync --write` もそろえる。終了コードも、これまでと同じ1である
 - MCPのツールが断るときは、メッセージに続けて、同じ形のJSONを2つ目の内容として返す。メッセージと `command` は、ツールの言葉（`propose_migrate` など）にする。ツールの入力の誤りは `fix-command` にする

@@ -246,7 +246,7 @@ test("the next command runs as given: with the bundle, and --no-git outside git"
     "json",
   ]);
   expect(refusedOf(review.out)).toMatchObject([
-    { code: "review-without-record", action: "stamp-first", command: null },
+    { code: "review-without-record", action: "ask-person", command: null },
   ]);
   // The MCP tools name the tool, in the server's bundle.
   const server = createServer({ bundle: dir, backlog: join(dir, "backlog") });
@@ -441,6 +441,7 @@ test("the actions are the ones the skills know", () => {
     "migrate-bundle",
     "update-adaptrace",
     "fix-by-hand",
+    "ask-person",
     "nothing-to-do",
   ]);
   // Each action is used somewhere in src/.
