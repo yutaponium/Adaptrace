@@ -288,9 +288,9 @@ interface Write {
   // How an Adaptrace write is recorded (record-kind.ts), for an import
   // into an existing task; others are edits or new documents.
   kind?: RecordKind;
-  // The dependencies new to a draft, taken at their version now, as link
-  // takes them: a draft is written against them (ADR-096).
-  also?: string[];
+  // An import into a draft: the dependencies new to it are taken at their
+  // version now, as link takes them (ADR-096).
+  draft?: true;
 }
 
 // A dependency value as compared: its path from the bundle root, without
@@ -836,17 +836,7 @@ export function planSync(
           path,
           bodyText(bodyBefore) !== bodyText(view.body),
         );
-    // A draft's new dependencies, as link takes them (ADR-096): those it
-    // did not follow under another key before.
-    const also =
-      concept !== undefined && base.status === "draft"
-        ? (() => {
-            const had = new Set(propagatingTargets(bundle, base, path));
-            return propagatingTargets(bundle, frontmatter, path).filter(
-              (t) => !had.has(t),
-            );
-          })()
-        : [];
+    const draft = concept !== undefined && base.status === "draft";
     if (
       concept !== undefined &&
       (kind === "requested" || kind === "unlinked") &&
@@ -901,7 +891,7 @@ export function planSync(
       frontmatter,
       body: `\n${view.body}\n`,
       ...(kind === undefined ? {} : { kind }),
-      ...(also.length === 0 ? {} : { also }),
+      ...(draft ? { draft } : {}),
     });
   };
 
@@ -1123,7 +1113,17 @@ function withSeenWrites(bundle: Bundle, writes: Write[]): void {
       seenModeOf(
         before === null ? "created" : (w.kind ?? "edited"),
         before,
-        w.also,
+        // A draft's new dependencies, as link takes them (ADR-096): those
+        // it did not follow under another key before, read from the bundle
+        // as the sync leaves it, so a task imported in this run counts.
+        w.draft && before !== null
+          ? (() => {
+              const had = new Set(propagatingTargets(after, before, w.path));
+              return propagatingTargets(after, w.frontmatter, w.path).filter(
+                (t) => !had.has(t),
+              );
+            })()
+          : [],
       ),
     );
     // In its place, or last, as the other commands add a key.

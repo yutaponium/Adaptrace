@@ -16,6 +16,7 @@ import {
 } from "./record-kind";
 import { usageError } from "./refusal";
 import { DATETIME, RELINKED_KEYS } from "./schema";
+import { propagatingTargets } from "./seen";
 import { CLOCK_AHEAD_MS, isoSeconds, recordTime } from "./stamps";
 
 // Whether a document never recorded, with review requests, changed after
@@ -543,8 +544,13 @@ export function planSupersede(
     const requestEntries = Array.isArray(fm.review_requested)
       ? fm.review_requested
       : [];
+    // A draft gets no request: its change is recorded with generated, as
+    // link records it, and it is reviewed when approved (ADR-096).
+    const draft = fm.status === "draft";
+    // A draft keeps every request it has: its generated is written after
+    // them all.
     const isOpen = (e: unknown) => {
-      if (open === undefined || e === null || typeof e !== "object")
+      if (draft || open === undefined || e === null || typeof e !== "object")
         return false;
       const r = e as Record<string, unknown>;
       return (
@@ -558,9 +564,6 @@ export function planSupersede(
       ...requestEntries.filter((e) => !isOpen(e)).map(entryTime),
       Number.NEGATIVE_INFINITY,
     );
-    // A draft gets no request: its change is recorded with generated, as
-    // link records it, and it is reviewed when approved (ADR-096).
-    const draft = fm.status === "draft";
     const current =
       !draft && open !== undefined && open.at.getTime() > others
         ? open
@@ -861,13 +864,16 @@ export function planSupersede(
     for (const d of drafts) {
       const change = changes.find((c) => c.path === d.path);
       if (change === undefined) continue;
+      // Only when it did not follow the new document before: an entry it
+      // has stays as last reviewed, as link leaves it.
+      const had = propagatingTargets(bundle, d.before, d.path);
       const text = withRecordedDependencies(
         change.text,
         d.path,
         after,
         "changed",
         d.before,
-        [newPath],
+        had.includes(newPath) ? [] : [newPath],
       );
       if (text === null) unsafe.push(d.path);
       else change.text = text;

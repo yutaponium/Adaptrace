@@ -977,3 +977,37 @@ test("an import that changes depends_on alone of a task with no record of its co
   expect(p.errors[0]?.message).toContain("adaptrace stamp");
   expect(await readFile(docs, "utf8")).toBe(before);
 });
+
+test("a draft's dependency on a task imported in the same sync is taken at its version, as link takes it (ADR-096)", async () => {
+  await sync();
+  const docs = join(dir, ".adaptrace/tasks/back-7.md");
+  await writeFile(
+    docs,
+    (await readFile(docs, "utf8")).replace(
+      "type: Task\n",
+      "type: Task\nstatus: draft\n",
+    ),
+  );
+  // A new task in Backlog.md, and the draft depending on it.
+  await put(
+    "backlog/tasks/back-20 - Review-docs.md",
+    "---\nid: BACK-20\ntitle: Review docs\nstatus: To Do\ndependencies: []\n---\n\n## Description\n\nReview them.\n",
+  );
+  const backlogDocs = join(dir, "backlog/tasks/back-7 - Write-docs.md");
+  await writeFile(
+    backlogDocs,
+    (await readFile(backlogDocs, "utf8")).replace(
+      "dependencies: []",
+      "dependencies: [BACK-20]",
+    ),
+  );
+  const p = await sync({
+    generatedBy: "adaptrace/test",
+    now: new Date("2026-10-30T00:00:00Z"),
+  });
+  expect(p.errors).toEqual([]);
+  const text = await readFile(docs, "utf8");
+  const target = /depends_on:\n {2}- (\/tasks\/\S+\.md)/.exec(text)?.[1];
+  expect(target).toBeDefined();
+  expect(text).toContain(`  ${target}: { by: adaptrace/test`);
+});
