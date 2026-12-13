@@ -100,3 +100,4 @@
 * [ADR-098](adr-098-meaning-without-body.md) - 本文が同じでも、変わった依存先か見直しの依頼がある文書では、意味の変わった見直しを記録できる
 * [ADR-099](adr-099-git-dates-versions.md) - 初回の移行では、gitから補った日時でも依存先と比べて dependency_versions を入れる
 * [ADR-100](adr-100-supersede-generated-by.md) - supersede で新しい文書の generated を進めるときは、by も --by にする
+* [ADR-101](adr-101-assess-versions.md) - assess は、依存先が変わったかを版で判定する

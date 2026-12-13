@@ -212,8 +212,37 @@ test("a target unchanged since the dependent was updated needs no LLM call", asy
   const results = await run(bundle, ctx, `${FAKE} fail`);
   expect(results[1]?.unchanged).toBe(true);
   expect(results[1]?.judgment?.verdict).toBe("none");
+  // Nothing to review, so no review to record (ADR-101).
+  expect(results[1]?.proposal).toBeNull();
   const json = assessToJson(ctx, results);
   expect(json.items.map((i) => i.unchanged)).toEqual([false, true]);
+  expect(json.items[1]?.since).toBeNull();
+  expect(json.items[1]?.version).not.toBeNull();
+});
+
+test("a target changed by its version is assessed, though git shows no change since the dependent's commit (ADR-101)", async () => {
+  // The target's change and the dependent's edit in one commit: git shows
+  // nothing, but the dependent was not reviewed against the new version.
+  const text = await readFile(join(root, "tasks/login.md"), "utf8");
+  await put(
+    "tasks/login.md",
+    text.replace("# Login", "# Login\n\nOwner changed."),
+  );
+  git(["add", "-A"]);
+  git(["commit", "-qm", "both"], "2026-10-29T11:00:00+09:00");
+  const { bundle, ctx } = await context({}, true);
+  const login = ctx.items.find((i) => i.path === "tasks/login.md");
+  expect(login?.needsReview).toBe(true);
+  expect(login?.change).toBeNull();
+  expect(login?.against?.since).not.toBeNull();
+  const results = await run(bundle, ctx, `${FAKE} fail`);
+  const assessed = results[ctx.items.indexOf(login as never)];
+  // The LLM is asked (and fails here): no "none" without a look.
+  expect(assessed?.unchanged).toBeUndefined();
+  expect(assessed?.error).toBe("exited with 3: model not found");
+  expect(buildPrompt(ctx, login as never)).toContain(
+    "TOTP か SMS のコードでログインする。",
+  );
 });
 
 test("parseJudgment rejects arrays and accepts a missing body", () => {
@@ -248,7 +277,10 @@ test("line endings that differ only between git and the working tree are no chan
     (await readFile(target, "utf8")).replace(/\n/g, "\r\n"),
   );
   const { ctx } = await context({ all: true });
-  expect(ctx.items.map((i) => i.change)).toEqual(["", ""]);
+  // No diff, which is "" only when the version is unchanged too; these
+  // dependents are older by their versions, so the earlier text is unknown
+  // (null), not a diff of every line (ADR-101).
+  expect(ctx.items.map((i) => i.change)).toEqual([null, null]);
 });
 
 test("file names with glob characters are matched literally in git", async () => {

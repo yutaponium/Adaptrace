@@ -91,7 +91,12 @@ export function formatAssess(
       lines.push(
         `${head}${item.needsReview ? `  needs review${item.requested ? " (review requested)" : ""}` : ""}`,
       );
-      if (item.change === null) {
+      if (item.change === null && item.baseline !== null) {
+        // Both changes in one commit, for one (ADR-101).
+        lines.push(
+          `  ${ctx.target} changed since ${item.path} was last reviewed against it, but not since ${item.path} was last committed (${item.baseline.commit.slice(0, 7)}): the earlier version is unknown.`,
+        );
+      } else if (item.change === null) {
         lines.push(
           `  The earlier version of ${ctx.target} is unknown (${item.path} has no commit, or ${ctx.target} was not in it).`,
         );
@@ -121,6 +126,8 @@ export function formatAssess(
       for (const issue of a.proposal.newIssues) {
         lines.push(`    ${issue.severity} ${issue.file}  ${issue.message}`);
       }
+    } else if (a.unchanged) {
+      lines.push("  No proposal: nothing to review");
     } else if (a.error) {
       lines.push(`  No proposal: ${a.error}`);
     } else if (a.withheld) {

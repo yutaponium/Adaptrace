@@ -9,6 +9,7 @@ import { unifiedDiff } from "./diff";
 import type { EdgeKind, Graph } from "./graph";
 import { git, type Updated } from "./history";
 import { impact, propagates } from "./impact";
+import type { DependencyState } from "./seen";
 
 export interface Baseline {
   commit: string;
@@ -27,8 +28,15 @@ export interface AssessItem {
   // from. Null when that is unknown (no git history, or the target did not
   // exist in it).
   baseline: Baseline | null;
-  // Unified diff of the target from the baseline to the working tree; ""
-  // when the target has not changed since then. Null without a baseline.
+  // How it stands against the target (ADR-092), as impact tells it: the
+  // version now, the one it was last reviewed against, and why it counts as
+  // changed. Null when they are not compared.
+  against: DependencyState | null;
+  // Unified diff of the target from the baseline to the working tree. ""
+  // only when the target has not changed by its version either, and no
+  // review request is left (ADR-101). Null when the earlier text is not
+  // known: no baseline, or no diff although the version changed (both
+  // changes in one commit, for one).
   change: string | null;
   content: string;
 }
@@ -86,6 +94,16 @@ export async function assessContext(
       .filter((e) => e.from === a.path && e.to === target && propagates(e))
       .map((e) => e.kind);
     const before = textAt(bundle.root, target, a.path);
+    // Compared without line endings: the blob in git may have LF where the
+    // working tree has CRLF (core.autocrlf, eol attributes).
+    const diff =
+      before === null
+        ? null
+        : unifiedDiff(lf(before.text), lf(current), target);
+    // Whether it changed is told by the version, as stale tells it; the git
+    // diff only shows what changed (ADR-101).
+    const unchanged =
+      a.against !== null && a.against.since === null && !a.requested;
     items.push({
       path: a.path,
       kinds: [...new Set(kinds)],
@@ -93,12 +111,8 @@ export async function assessContext(
       needsReview: a.needsReview,
       requested: a.requested,
       baseline: before?.baseline ?? null,
-      // Compared without line endings: the blob in git may have LF where the
-      // working tree has CRLF (core.autocrlf, eol attributes).
-      change:
-        before === null
-          ? null
-          : unifiedDiff(lf(before.text), lf(current), target),
+      against: a.against,
+      change: diff === "" && !unchanged ? null : diff,
       content: await readFile(join(bundle.root, a.path), "utf8"),
     });
   }
