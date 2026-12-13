@@ -30,7 +30,7 @@ import {
 import type { RecordKind } from "./record-kind";
 import { usageError } from "./refusal";
 import { fileSha256, localResources, recordResources } from "./resource";
-import { hiddenError, planStamp } from "./stamp";
+import { hiddenDependencies, hiddenError, planStamp } from "./stamp";
 import { type Stamp, timeOf } from "./stamps";
 
 export interface SettleChange {
@@ -212,12 +212,16 @@ function planReviewed(
       error: `${path} has no record of its content (generated); give --meaning-changed to record it with generated, or record it with adaptrace stamp first`,
     };
   }
-  // --changed is for a body changed in the review: a content that is still
-  // what Adaptrace last wrote or recorded changed nothing since (ADR-086).
-  if (options.changed && unchangedSinceBaseline(doc)) {
-    return {
-      error: `${path}: its content has not changed since Adaptrace last wrote or recorded it; leave out ${changedOption} to record the review with verified`,
-    };
+  // --changed with a content that is still what Adaptrace last wrote or
+  // recorded (ADR-086): a meaning changed by a change of a dependency, or
+  // by a review request, without a change of the body (ADR-098). With
+  // neither, nothing changed since.
+  if (
+    options.changed &&
+    unchangedSinceBaseline(doc) &&
+    !hasReasonToReview(bundle, path, entries)
+  ) {
+    return { error: unchangedError(path, changedOption) };
   }
   const refused = hiddenError(bundle, path, [
     ...ack,
@@ -340,10 +344,12 @@ export function planWholeReview(
   const generated = changed || !generatedKept || frontmatterMoved(doc) === true;
   // A meaning changed in the review changed the content: one still what
   // Adaptrace last wrote or recorded changed nothing (ADR-086).
-  if (changed && unchangedSinceBaseline(doc)) {
-    return {
-      error: `${path}: its content has not changed since Adaptrace last wrote or recorded it; leave out --meaning-changed to record the review with verified`,
-    };
+  if (
+    changed &&
+    unchangedSinceBaseline(doc) &&
+    !hasReasonToReview(bundle, path, entries)
+  ) {
+    return { error: unchangedError(path, "--meaning-changed") };
   }
   const refused = hiddenError(bundle, path, [
     ...ack,
@@ -422,6 +428,21 @@ function legacyHashes(doc: Concept): ContentHash[] {
   return newestEntries(doc.frontmatter, { skipUnreadable: true })
     .map(recordHash)
     .flatMap((r) => (r.kind === "hash" ? [r.hash] : []));
+}
+
+// Whether something tells the meaning may have changed without a change of
+// the content (ADR-098): a dependency changed since its review (stale's
+// older-than-dependency), or a review request.
+function hasReasonToReview(
+  bundle: Bundle,
+  path: string,
+  requests: readonly unknown[],
+): boolean {
+  return requests.length > 0 || hiddenDependencies(bundle, path).length > 0;
+}
+
+function unchangedError(path: string, option: string): string {
+  return `${path}: its content has not changed since Adaptrace last wrote or recorded it, and no dependency changed since its review nor a review request tells its meaning changed; leave out ${option} to record the review with verified`;
 }
 
 // Whether the content is the one Adaptrace last wrote or recorded.
