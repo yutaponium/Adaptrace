@@ -14,7 +14,13 @@ import type { Order } from "../impact";
 import { realDay } from "../list";
 import { DEFAULT_JOBS } from "../llm";
 import { conceptPath, isNullText } from "../propose";
-import { isUsageError } from "../refusal";
+import {
+  type Failure,
+  isUsageError,
+  type Refusal,
+  refusal,
+  refusalsOf,
+} from "../refusal";
 import { DATETIME, type FinishedStates } from "../schema";
 import { CLOCK_AHEAD_MS, isoSeconds } from "../stamps";
 import { changedMessage, changedSince } from "../write-check";
@@ -109,11 +115,21 @@ export class UsageError extends Error {}
 
 // A refusal by the state of the bundle or of a document (ADR-095): exit 1,
 // with no usage after the message.
-export class RefusedError extends Error {}
+// A refusal by the state of the bundle or a document (ADR-095), with its
+// code and action for --format json (ADR-107).
+export class RefusedError extends Error {
+  readonly refusals: Refusal[];
+  constructor(message: string, refusals: Refusal[]) {
+    super(message);
+    this.refusals = refusals;
+  }
+}
 
 // A planner's error as the CLI throws it: a usage error, or a refusal.
-export function failure(f: { error: string }): Error {
-  return isUsageError(f) ? new UsageError(f.error) : new RefusedError(f.error);
+export function failure(f: Failure): Error {
+  return isUsageError(f)
+    ? new UsageError(f.error)
+    : new RefusedError(f.error, refusalsOf(f));
 }
 
 // --at as given, checked, or now in UTC.
@@ -154,6 +170,15 @@ export function readerFor(root: string): (path: string) => string {
 
 // Writes the planned changes in order, when asked and without errors,
 // stopping at the first failure. `what` names them in the message.
+// The refusal of a write over files changed after they were read.
+export function changedRefusal(paths: readonly string[]): RefusedError {
+  const message = changedMessage(paths);
+  return new RefusedError(
+    message,
+    paths.map((path) => refusal("changed-after-read", path, message)),
+  );
+}
+
 // Writes nothing if a file changed after the bundle was read (ADR-105).
 export async function writeChanges(
   bundle: { root: string; texts: ReadonlyMap<string, string> },
@@ -161,28 +186,55 @@ export async function writeChanges(
   write: boolean,
   errors: boolean,
   what = "the changes",
-): Promise<{ written: string[]; writeError: string | null }> {
+  // Errors of a change the command line asked for, or of records a
+  // command makes of the files as they are (stamp, migrate).
+  errorsCode: "change-has-errors" | "record-has-errors" = "change-has-errors",
+): Promise<{
+  written: string[];
+  writeError: string | null;
+  // What refused the write, with code and action (ADR-107): nothing was
+  // written. A failed write is in writeError only.
+  refused: Refusal[];
+}> {
   const root = bundle.root;
   const written: string[] = [];
-  if (!write) return { written, writeError: null };
-  if (errors) return { written, writeError: `${what} would have errors` };
+  if (!write) return { written, writeError: null, refused: [] };
+  if (errors) {
+    const message = `${what} would have errors`;
+    return {
+      written,
+      writeError: message,
+      refused: [refusal(errorsCode, null, message)],
+    };
+  }
   const changed = await changedSince(
     root,
     changes.map((c) => c.path),
     bundle.texts,
   );
+  // A refusal, not a failed write: nothing was written (ADR-107). With
+  // the plan, as a refusal for errors is.
   if (changed.length > 0) {
-    return { written, writeError: changedMessage(changed) };
+    const refused = changedRefusal(changed);
+    return {
+      written,
+      writeError: refused.message,
+      refused: refused.refusals,
+    };
   }
   for (const c of changes) {
     try {
       await writeFile(join(root, c.path), c.text);
       written.push(c.path);
     } catch (e) {
-      return { written, writeError: `${c.path}: ${(e as Error).message}` };
+      return {
+        written,
+        writeError: `${c.path}: ${(e as Error).message}`,
+        refused: [],
+      };
     }
   }
-  return { written, writeError: null };
+  return { written, writeError: null, refused: [] };
 }
 
 export async function openBundle(dir: string | undefined) {

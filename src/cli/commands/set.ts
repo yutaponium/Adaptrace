@@ -1,6 +1,7 @@
 import { findConcept } from "../../impact";
 import { pushWriteTail } from "../../output";
 import { proposeFiles } from "../../propose";
+import { withRefused } from "../../refusal";
 import { isNullText } from "../../schema";
 import { planSet, refusedKey } from "../../set";
 import {
@@ -82,22 +83,25 @@ export async function runSet({
     "the change",
   );
   const written = outcome.written.length > 0;
-  const { writeError } = outcome;
+  const { writeError, refused } = outcome;
   const diff = proposed.proposals[0]?.diff ?? "";
   if (format === "json") {
     console.log(
       JSON.stringify(
-        {
-          path: change.path,
-          record: change.record,
-          set: change.set,
-          unset: change.unset,
-          diff,
-          newIssues: proposed.newIssues,
-          errors,
-          written,
-          writeError,
-        },
+        withRefused(
+          {
+            path: change.path,
+            record: change.record,
+            set: change.set,
+            unset: change.unset,
+            diff,
+            newIssues: proposed.newIssues,
+            errors,
+            written,
+            writeError,
+          },
+          refused,
+        ),
         null,
         2,
       ),

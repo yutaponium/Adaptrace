@@ -42,7 +42,7 @@ test("writes when nothing changed after the bundle was read", async () => {
   const path = firstDoc(bundle.texts);
   const text = `${bundle.texts.get(path)}\nAdded.\n`;
   const out = await writeChanges(bundle, [{ path, text }], true, false);
-  expect(out).toEqual({ written: [path], writeError: null });
+  expect(out).toEqual({ written: [path], writeError: null, refused: [] });
   expect(await readFile(join(dir, path), "utf8")).toBe(text);
 });
 
@@ -58,7 +58,8 @@ test("writes nothing when a planned file changed after it was read", async () =>
   // Another command, or a person, saves b after the bundle was read.
   const edited = `${bundle.texts.get(b)}\nSaved by hand.\n`;
   await writeFile(join(dir, b), edited);
-  const out = await writeChanges(
+  // A refusal to run again (ADR-107), not a failed write.
+  const refused = await writeChanges(
     bundle,
     [
       { path: a, text: "planned a\n" },
@@ -67,9 +68,12 @@ test("writes nothing when a planned file changed after it was read", async () =>
     true,
     false,
   );
-  expect(out.written).toEqual([]);
-  expect(out.writeError).toContain(b);
-  expect(out.writeError).toContain("ADR-105");
+  expect(refused.written).toEqual([]);
+  expect(refused.writeError).toContain(b);
+  expect(refused.writeError).toContain("ADR-105");
+  expect(refused.refused).toMatchObject([
+    { path: b, code: "changed-after-read", action: "retry" },
+  ]);
   // Neither file is written: a is as read, b keeps the edit.
   expect(await readFile(join(dir, a), "utf8")).toBe(bundle.texts.get(a) ?? "");
   expect(await readFile(join(dir, b), "utf8")).toBe(edited);
@@ -91,14 +95,16 @@ test("a file to create must still be missing", async () => {
   const path = "tasks/new-one.md";
   expect(await changedSince(dir, [path], bundle.texts)).toEqual([]);
   await writeFile(join(dir, path), "made in between\n");
-  const out = await writeChanges(
+  const refused = await writeChanges(
     bundle,
     [{ path, text: "planned\n" }],
     true,
     false,
   );
-  expect(out.written).toEqual([]);
-  expect(out.writeError).toContain(path);
+  expect(refused.writeError).toContain(path);
+  expect(refused.refused).toMatchObject([
+    { path, code: "changed-after-read", action: "retry" },
+  ]);
   expect(await readFile(join(dir, path), "utf8")).toBe("made in between\n");
 });
 

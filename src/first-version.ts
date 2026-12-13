@@ -3,6 +3,7 @@ import { recordsCheck } from "./conformance";
 import type { Frontmatter } from "./frontmatter";
 import { baselineHash } from "./hash";
 import { updatedOf } from "./history";
+import { type Failure, why } from "./refusal";
 import {
   entryOf,
   ownOf,
@@ -38,7 +39,7 @@ export function firstVersionDependents(
   written: string[],
   stamp: Stamp,
   read: (path: string) => string,
-): DependentWrite[] | { error: string; path: string; of: string[] } {
+): DependentWrite[] | (Failure & { path: string; of: string[] }) {
   // Only one Adaptrace never wrote: with no content_sha256 before. Its
   // content is then as its author wrote it. Adaptrace refreshes
   // content_sha256 when it rewrites a document with no record (link's and
@@ -121,6 +122,7 @@ export function firstVersionDependents(
       return {
         path,
         of: keys,
+        ...why("unsafe-edit", path, null),
         error: `${path}: its dependency_versions is not a mapping, so it cannot take the first version of ${keys.join(", ")}; edit it by hand`,
       };
     }
@@ -134,6 +136,7 @@ export function firstVersionDependents(
       return {
         path,
         of: keys,
+        ...why("unsafe-edit", path, null),
         error: `${path}: its dependency_versions cannot be written safely to take the first version of ${keys.join(", ")}; edit it by hand`,
       };
     }

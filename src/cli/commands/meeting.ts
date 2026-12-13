@@ -1,5 +1,6 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { lstatSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import pkg from "../../../package.json";
 import type { Bundle } from "../../bundle";
 import { conflictsContext, type JudgedPair, judgePairs } from "../../conflicts";
@@ -28,10 +29,13 @@ import {
 } from "../../output";
 import { proposeFiles } from "../../propose";
 import { withRecordedDependencies } from "../../record-kind";
+import { type Refusal, refusal, refusalsOf, withRefused } from "../../refusal";
 import { isoSeconds } from "../../stamps";
+import { createNew } from "../../write-check";
 import {
   type Command,
   type Context,
+  failure,
   llmCommand,
   localDate,
   openBundle,
@@ -39,7 +43,6 @@ import {
   parseTimeout,
   pickFormat,
   pickOption,
-  RefusedError,
   UsageError,
 } from "../shared";
 
@@ -93,6 +96,11 @@ export async function runMeeting({
   if (dir === undefined) {
     throw new UsageError("meeting needs the change requests to settle");
   }
+  // The drafts' records name --by: a blank one is a usage error, before
+  // any LLM call, not a draft refused for its records.
+  if (values.by !== undefined && values.by.trim() === "") {
+    throw new UsageError("--by must not be empty");
+  }
   const timeout = parseTimeout(values.timeout);
   const jobs = parseJobs(values.jobs);
   const bundle = await openBundle(bundleDir);
@@ -128,7 +136,7 @@ export async function runMeeting({
   // extract does; the draft itself is checked before it is written.
   if (values.write) {
     const refused = entryCheck(bundle, []);
-    if (refused !== null) throw new RefusedError(refused);
+    if (refused !== null) throw failure(refused);
   }
   // A taken path refuses --write: say so before any LLM call, with the
   // plan, in the same shape as the usual output.
@@ -144,7 +152,9 @@ export async function runMeeting({
       writeError: takenMessage,
     };
     if (format === "json") {
-      console.log(JSON.stringify(refused, null, 2));
+      // The refusal's code and action too (ADR-107).
+      const why = refusal("path-taken", takenPath, takenMessage);
+      console.log(JSON.stringify(withRefused(refused, [why]), null, 2));
     } else {
       console.log(
         formatMeeting(
@@ -210,8 +220,22 @@ export async function runMeeting({
   // old one is replaced with supersede.
   const exists = takenMessage;
   if (meetingDate === undefined || meetingName === undefined) {
-    // Never over an existing file, in any case: -2, -3, ...
-    for (let n = 2; taken.has(draft.path.toLowerCase()); n++) {
+    // Never over an existing file, in any case: -2, -3, ... Nor over
+    // a path the bundle does not list but the disk has (a link or a
+    // directory), or running it again would meet the same path.
+    const onDisk = (p: string) => {
+      try {
+        lstatSync(join(bundle.root, p));
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    for (
+      let n = 2;
+      taken.has(draft.path.toLowerCase()) || onDisk(draft.path);
+      n++
+    ) {
       draft = {
         ...draft,
         path: draft.path.replace(/(-\d+)?\.md$/, `-${n}.md`),
@@ -269,18 +293,33 @@ export async function runMeeting({
   // The entry check (ADR-082) on the draft as it would be written.
   const refused =
     values.write && proposal
-      ? entryCheck(bundle, [], [{ path: draft.path, text: draft.text }])
+      ? entryCheck(
+          bundle,
+          [],
+          [{ path: draft.path, text: draft.text, from: "draft" }],
+        )
       : null;
+  // What refused the draft, with code and action (ADR-107).
+  const refusedList: Refusal[] = [];
   if (values.write && proposal && draftErrors) {
     writeError = errorNote;
-  } else if (refused !== null) {
-    writeError = refused;
-  } else if (values.write && proposal) {
+    refusedList.push(refusal("draft-has-errors", draft.path, errorNote));
+  }
+  if (refused !== null) {
+    writeError ??= refused.error;
+    refusedList.push(...refusalsOf(refused));
+  }
+  if (writeError === null && values.write && proposal) {
     const full = join(bundle.root, draft.path);
     try {
-      await mkdir(dirname(full), { recursive: true });
-      await writeFile(full, draft.text, { flag: "wx" });
-      proposal.written = true;
+      if ((await createNew(full, draft.text)) === "created") {
+        proposal.written = true;
+      } else {
+        writeError = `${draft.path} already exists`;
+        // Made in between: refused as a taken path is (--write needs
+        // --date and --name, so the person named it).
+        refusedList.push(refusal("path-taken", draft.path, writeError));
+      }
     } catch (e) {
       writeError = (e as Error).message;
     }
@@ -297,7 +336,13 @@ export async function runMeeting({
   };
   console.log(
     format === "json"
-      ? JSON.stringify(result, null, 2)
+      ? JSON.stringify(
+          // A refusal of the draft's records, with its code and action
+          // (ADR-107).
+          withRefused(result, refusedList),
+          null,
+          2,
+        )
       : formatMeeting(
           bundle,
           result,

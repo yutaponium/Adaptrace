@@ -1,10 +1,12 @@
-import { mkdir, readFile, rmdir, writeFile } from "node:fs/promises";
+import { readFile, rmdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import pkg from "../../../package.json";
 import type { Proposal } from "../../propose";
 import { newDocument } from "../../propose";
+import { type Refusal, refusal, withRefused } from "../../refusal";
 import { isoSeconds } from "../../stamps";
 import type { Issue } from "../../validate";
+import { createNew } from "../../write-check";
 import {
   type Command,
   type Context,
@@ -58,8 +60,13 @@ export async function runNew({
   // reported on another document.
   const errors = proposal.newIssues.some((i) => i.severity === "error");
   let writeError: string | null = null;
+  // What refused the write, with code and action (ADR-107).
+  const refused: Refusal[] = [];
+  const refuse = (code: "change-has-errors" | "path-taken", message: string) =>
+    refused.push(refusal(code, proposal.path, message));
   if (values.write && errors) {
     writeError = "the document would have errors";
+    refuse("change-has-errors", writeError);
   } else if (values.write) {
     const full = join(bundle.root, proposal.path);
     // The directories this write would make, deepest first.
@@ -68,12 +75,18 @@ export async function runNew({
       missing.push(d);
     }
     try {
-      await mkdir(dirname(full), { recursive: true });
-      await writeFile(full, proposal.content, { flag: "wx" });
-      proposal.written = true;
+      if ((await createNew(full, proposal.content)) === "created") {
+        proposal.written = true;
+      } else {
+        // Made after the bundle was read: refused as one there before.
+        writeError = `'${proposal.path}' already exists`;
+        refuse("path-taken", writeError);
+      }
     } catch (e) {
       writeError = (e as Error).message;
-      // Leave no empty directory behind; rmdir keeps one that is not.
+    }
+    // Leave no empty directory behind; rmdir keeps one that is not.
+    if (!proposal.written) {
       for (const d of missing) await rmdir(d).catch(() => {});
     }
   }
@@ -84,7 +97,7 @@ export async function runNew({
   };
   console.log(
     format === "json"
-      ? JSON.stringify(result, null, 2)
+      ? JSON.stringify(withRefused(result, refused), null, 2)
       : formatNew(result, values.write ?? false, errors),
   );
   return errors || writeError !== null ? 1 : 0;

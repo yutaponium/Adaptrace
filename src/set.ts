@@ -14,8 +14,9 @@ import {
   parseDocument,
 } from "./frontmatter";
 import { baselineHash, contentHash, UNSAFE_BASELINE } from "./hash";
+import { stampCommand } from "./next-command";
 import { withRecord } from "./record-kind";
-import { usageError } from "./refusal";
+import { type Failure, usageError, why } from "./refusal";
 import { resolveLocal } from "./resource";
 import { DEPENDENCY_KEYS } from "./schema";
 import { UNSAFE_SEEN } from "./seen";
@@ -78,7 +79,7 @@ export function planSet(
     // the content, recorded with generated.
     body?: string;
   },
-): SetChange | { error: string } {
+): SetChange | Failure {
   let unset = [...new Set(options.unset)];
   let set = options.set;
   // What the command line alone decides comes first, whatever the
@@ -124,16 +125,22 @@ export function planSet(
   // Then the entry check (ADR-082): a document that follows the rules has
   // a hash in every record, so a change made without one can be told.
   const refused = entryCheck(bundle, [path]);
-  if (refused !== null) return { error: refused };
+  if (refused !== null) return refused;
   const before = read(path);
   const parsed = parseDocument(before);
   if (!parsed.ok || parsed.frontmatter === null) {
-    return { error: `${path} cannot be read; fix its frontmatter first` };
+    return {
+      ...why("unreadable-frontmatter", path, null),
+      error: `${path} cannot be read; fix its frontmatter first`,
+    };
   }
   const fm = parsed.frontmatter;
   const missing = unset.find((k) => !Object.hasOwn(fm, k));
   if (missing !== undefined) {
-    return { error: `${path} has no '${missing}' to remove` };
+    return {
+      ...why("no-such-key", path, null),
+      error: `${path} has no '${missing}' to remove`,
+    };
   }
   // A source already there with the same title keeps what it records
   // (a resource and its sha256, a url): only the list is replaced.
@@ -233,6 +240,10 @@ export function planSet(
   ) {
     const concept = bundle.concepts.get(path);
     return {
+      ...(concept !== undefined &&
+      (hashDrift(concept) ?? []).includes("frontmatter")
+        ? why("unrecorded-change", path, null)
+        : why("nothing-to-change", path, null)),
       error:
         concept !== undefined &&
         (hashDrift(concept) ?? []).includes("frontmatter")
@@ -251,6 +262,7 @@ export function planSet(
   );
   if (comments(rewritten) < comments(before)) {
     return {
+      ...why("unsafe-edit", path, null),
       error: `${path}: the change would remove a comment in the frontmatter; edit it by hand`,
     };
   }
@@ -267,6 +279,7 @@ export function planSet(
     )
   ) {
     return {
+      ...why("unsafe-edit", path, null),
       error: `${path}: the frontmatter cannot be changed safely (a quoted key, for example); edit it by hand`,
     };
   }
@@ -275,6 +288,7 @@ export function planSet(
     back.body === parsed.body
   ) {
     return {
+      ...why("nothing-to-change", path, null),
       error: `${path}: nothing to change: it already has these values`,
     };
   }
@@ -299,13 +313,17 @@ export function planSet(
     // A new generated over validate's errors would record them as part of
     // the content: they are fixed first.
     if (withErrors(bundle, [path]).length > 0) {
-      return { error: `validate reports errors in ${path}; fix them first` };
+      return {
+        ...why("validate-errors", path, null),
+        error: `validate reports errors in ${path}; fix them first`,
+      };
     }
     // After the entry check, only a document never recorded has no hash
     // to tell a change made without a record by.
     const sides = concept === undefined ? null : hashDrift(concept);
     if (sides === null) {
       return {
+        ...why("no-content-record", path, stampCommand(bundle.root, path)),
         error: `${path} has no record of its content (generated, content_sha256); record it with adaptrace stamp, then run set`,
       };
     }
@@ -313,6 +331,7 @@ export function planSet(
       // review refuses a frontmatter changed without a record (ADR-078).
       const bodyOnly = !sides.includes("frontmatter");
       return {
+        ...why("unrecorded-change", path, null),
         error: bodyOnly
           ? `${path}: its body changed after Adaptrace last wrote or recorded it, without a record; record that first with adaptrace review or adaptrace stamp, then run set`
           : `${path}: its frontmatter changed after Adaptrace last wrote or recorded it, without a record; undo that change, or record it with adaptrace stamp, then run set`,
@@ -344,12 +363,18 @@ export function planSet(
     : { text: withModified(text, timed) };
   if ("error" in edited) {
     return {
+      ...why("unsafe-edit", path, null),
       error: `${path}: ${edited.error === "content" ? UNSAFE_BASELINE : UNSAFE_SEEN}`,
     };
   }
   const final = edited.text;
   const unsafe = unsafeResult(before, final, set, unset, changed);
-  if (unsafe !== null) return { error: `${path}: ${unsafe}` };
+  if (unsafe !== null) {
+    return {
+      ...why("unsafe-edit", path),
+      error: `${path}: ${unsafe}`,
+    };
+  }
   return {
     path,
     before,

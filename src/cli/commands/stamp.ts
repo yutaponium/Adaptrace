@@ -6,6 +6,7 @@ import {
   writeState,
 } from "../../output";
 import { proposeFiles } from "../../propose";
+import { withRefused } from "../../refusal";
 import { planStamp } from "../../stamp";
 import {
   atOption,
@@ -60,11 +61,13 @@ export async function runStamp({
   if ("error" in plan) throw failure(plan);
   const set = proposeFiles(bundle, plan.changes);
   const errors = set.newIssues.some((i) => i.severity === "error");
-  const { written, writeError } = await writeChanges(
+  const { written, writeError, refused } = await writeChanges(
     bundle,
     plan.changes,
     values.write ?? false,
     errors,
+    undefined,
+    "record-has-errors",
   );
   const result = {
     plan,
@@ -76,7 +79,7 @@ export async function runStamp({
   };
   console.log(
     format === "json"
-      ? JSON.stringify(stampToJson(result), null, 2)
+      ? JSON.stringify(withRefused(stampToJson(result), refused), null, 2)
       : formatStamp(result, values.write ?? false, errors),
   );
   return errors || writeError !== null ? 1 : 0;

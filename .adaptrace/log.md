@@ -4,6 +4,7 @@
 
 * **Create**: [ADR-109](/decisions/adr-109-review-redesign.md) を作成した。重い指摘のあるレビューが7回続いたら、修正を続ける前に設計を見直す（メンテナーの判断）
 * **Create**: [ADR-108](/decisions/adr-108-review-fix-range.md) を作成した。重い指摘の修正は、修正したコミットだけを `/code-review medium` で見て、重い指摘がなくなってから全体を `high` で見る（メンテナーの判断）
+* **Create**: [ADR-107](/decisions/adr-107-refusal-json.md) を作成した。断るとき、`--format json` なら理由のコードと対処の種類をJSONで出す（メンテナーの判断）。skillが英語の文の断片ごとに対処を書いていたのを、対処の種類ごとの扱いに置き換えるためである
 * **Create**: [ADR-106](/decisions/adr-106-health-kept.md) を作成した。`health` の提案を残すと決めたことを、提案の対象の文書のフロントマターの `health_kept` に、`health --keep` で記録する（メンテナーの判断）。`log.md` に決まった形の行を書き、skillが照らし合わせる案は、判定をskillに置くことになるので採らなかった。`adaptrace.yml` に置く案と、両方に置く案も採らなかった
 * **Create**: [ADR-105](/decisions/adr-105-write-conflict-check.md) を作成した。既存のファイルを書き換えるコマンドは、書き込む直前に、計画したファイルが読んだときから変わっていないかを内容で確認し、変わっていれば何も書かずに断る（メンテナーの判断）。確認せずに上書きしていたので、同時に実行したコマンドや、人が保存した変更が消えたためである
 

@@ -501,9 +501,53 @@ if you checked that its content is as its record records, add the hash with adap
 - 対象は、`stamp`、`set`、`link`、`review`、`supersede`、`migrate`、`sync --write` です。`sync --write` では、Backlog.mdの側のファイルも確認します
 - 新しく作る予定のファイルは、まだないことを確認します
 - 比べるのは内容です。日時では比べません。内容が読んだときと同じに戻っていれば、変わっていないとみなします
-- 断るときは、変わったファイルを挙げ、もう一度実行するよう示します。終了コードは1です
+- 断るときは、変わったファイルを挙げ、もう一度実行するよう示します。終了コードは1です。何も書いていないので、`--format json` では、いつもの出力に加えて、`refused` にも断った理由（`changed-after-read`、下の「断るときの出力」）を示します
 - ロックは使いません。確認してから書き終えるまでの短い間の変更は防げません
 - 新しい文書だけを作るコマンド（`new`、`extract --write`、`meeting --write`、`init`）は、すでにあるファイルを上書きしないので、この確認を行いません
+
+### 断るときの出力
+
+コマンドが断るときは、標準エラー出力に `adaptrace: <理由>` を示し、終了コード1で終わります。使い方の誤りは2です（[ADR-095](../../.adaptrace/decisions/adr-095-refusal-exit-code.md)）。`--format json` を付けたときは、標準出力にも次のJSONを出します（[ADR-107](../../.adaptrace/decisions/adr-107-refusal-json.md)）。
+
+```json
+{
+  "refused": [
+    {
+      "path": "tasks/a.md",
+      "code": "record-without-hash",
+      "action": "migrate-document",
+      "message": "tasks/a.md: it has no content_sha256 ...",
+      "command": null
+    }
+  ]
+}
+```
+
+- `path` は断った文書です。文書によらない理由では `null` です
+- `code` は理由のコード、`action` は対処の種類です。`message` は標準エラー出力と同じ文です
+- `command` は、次に実行するコマンドが決まるときだけ示します。`<you>` などは人が決める値です。決まらなければ `null` です。たとえば `record-without-hash` は、内容が記録のとおりだと人が確かめたか、見直したかで、次のコマンドが変わります（上の「共通の検査」）。そのため `null` です
+- `command` は、そのまま実行できる形で示します。断ったバンドルを `--bundle` で示します。gitの外のバンドルで `migrate` を勧めるときは、`--no-git` を付けます
+- 計画を示してから断るコマンドは、いつもの出力に `refused` を加えます。対象は `stamp`、`set`、`link`、`review`、`supersede`、`migrate`、`health --keep`、`new`、`meeting`、`extract`、`sync --write` です。`refused` があるときは、何も書いていません
+- 書き込みの途中でファイルを書けなかったときは、断ったのではないので、`writeError` だけを示します。`refused` は出しません
+- 共通の検査は、複数の文書を一度に断ることがあります。そのときは、文書ごとに1つずつ並べます
+- 1つの `code` には、1つの `action` が決まっています。すべての `code` と `action` の組は、`src/refusal.ts` の `REFUSAL_CODES` にあります。下の表は主なものです
+- `code` と `action` は、出力の形の一部です。変えるときはCHANGELOGに書きます。`message` の文言は変わることがあります
+- MCPのツールが断るときは、メッセージに続けて、同じ形のJSONを2つ目の内容として返します。メッセージと `command` は、ツールの名前（`propose_migrate` など）で書きます
+  - 断るのではなく、エラーで止まるときは、JSONを付けません。メッセージだけのエラーを、MCPのSDKが返します。入力が入力スキーマに合わないときと、サーバーに設定したバンドルを読めないときがこれに当たります。バンドルを読めないのは、ディレクトリがない、読む権限がない、などの場合です
+
+| `action` | 対処 | 主な `code` |
+| --- | --- | --- |
+| `fix-command` | コマンドを直して実行し直す | `usage`（使い方の誤り）、`at-before-record`（`--at` が既存の記録より前）、`draft-not-reviewed`、`meaning-unchanged`、`errors-with-change`、`change-has-errors`（頼んだ変更が `validate` のエラーになる）、`not-in-bundle`、`no-such-dependency`、`path-taken`（指定したパスにファイルがある）、`invalid-record-given`（新しい文書に渡した記録が規則に合わない）、`nothing-to-keep` |
+| `retry` | もう一度実行する | `changed-after-read`（上の「書き込む直前の確認」） |
+| `ack-dependency` | 依存先の変更を見直してから、`--ack` で示す | `older-than-dependency` |
+| `record-change-first` | 記録のない変更を `review` か `stamp` で記録するか、元に戻す | `unrecorded-change` |
+| `stamp-first` | `stamp` で内容を記録してから実行し直す | `no-content-record` |
+| `migrate-document` | `migrate <文書>` で記録する（上の「共通の検査」） | `record-without-hash`、`record-to-review` |
+| `migrate-bundle` | バンドル全体を `migrate` で移行する | `no-config`、`older-format`、`bundle-not-migrated` |
+| `update-adaptrace` | Adaptraceを更新する | `newer-format`、`record-from-later-version` |
+| `fix-by-hand` | 人がファイルを直す | `unsafe-edit`（コメントや引用符のあるキー）、`unreadable-frontmatter`、`future-date`、`validate-errors`、`record-to-fix`、`invalid-config`、`draft-has-errors`、`draft-exists`、`draft-record-invalid`（LLMが作った下書き）、`record-has-errors`（`stamp` と `migrate` の記録が `validate` のエラーになる） |
+| `ask-person` | メッセージに示した対処から、人が選ぶ。`command` は `null` | `review-without-record`（内容をそのまま `stamp` で記録するか、意味が変わったなら `--meaning-changed` を付ける） |
+| `nothing-to-do` | 変える必要がない。指定を確認する | `nothing-to-change`、`nothing-to-record`、`no-change-since-record`、`dependency-exists`、`already-kept` |
 
 ### 記録の更新（`adaptrace stamp`）
 

@@ -4,15 +4,16 @@ import type { ExtractResult, WriteOutcome } from "../../extract";
 import { extract, extractContext, writeDrafts } from "../../extract";
 import { findConcept } from "../../impact";
 import { indent, plural } from "../../output";
+import { refusalsOf, withRefused } from "../../refusal";
 import { isoSeconds } from "../../stamps";
 import {
   type Command,
   type Context,
+  failure,
   llmCommand,
   openBundle,
   parseTimeout,
   pickFormat,
-  RefusedError,
   UsageError,
 } from "../shared";
 
@@ -23,6 +24,11 @@ export async function runExtract({
 }: Context): Promise<number> {
   const format = pickFormat(values.format, ["text", "json"]);
   if (dir === undefined) throw new UsageError("extract needs a meeting");
+  // The drafts' records name --by: a blank one is a usage error, before
+  // any LLM call, not a draft refused for its records.
+  if (values.by !== undefined && values.by.trim() === "") {
+    throw new UsageError("--by must not be empty");
+  }
   const timeout = parseTimeout(values.timeout);
   const llm = llmCommand(values.llm);
   if (llm === undefined) {
@@ -39,7 +45,7 @@ export async function runExtract({
   // take the drafts is told first.
   if (values.write) {
     const refused = entryCheck(bundle, []);
-    if (refused !== null) throw new RefusedError(refused);
+    if (refused !== null) throw failure(refused);
   }
   const outcome = await extract(bundle, await extractContext(bundle, meeting), {
     command: llm,
@@ -55,25 +61,40 @@ export async function runExtract({
   // told its own refusal, and the others why they were not written.
   const refusals = values.write
     ? outcome.result.proposals.map((p) =>
-        entryCheck(bundle, [], [{ path: p.path, text: p.content }]),
+        entryCheck(
+          bundle,
+          [],
+          [{ path: p.path, text: p.content, from: "draft" }],
+        ),
       )
     : [];
-  const refused = refusals.some((r) => r !== null);
-  const write = refused
-    ? {
-        failed: outcome.result.proposals.map((p, n) => ({
-          path: p.path,
-          error:
-            refusals[n] ??
-            "another draft was refused, and the drafts are written together",
-        })),
-      }
-    : values.write
-      ? await writeDrafts(bundle.root, outcome.result)
-      : null;
+  const refusedList = refusals.flatMap((r) =>
+    r === null ? [] : refusalsOf(r),
+  );
+  const write: WriteOutcome | null =
+    refusedList.length > 0
+      ? {
+          failed: outcome.result.proposals.map((p, n) => ({
+            path: p.path,
+            error:
+              refusals[n]?.error ??
+              "another draft was refused, and the drafts are written together",
+          })),
+          refused: refusedList,
+        }
+      : values.write
+        ? await writeDrafts(bundle.root, outcome.result)
+        : null;
   console.log(
     format === "json"
-      ? JSON.stringify(extractToJson(meeting, outcome.result, write), null, 2)
+      ? JSON.stringify(
+          withRefused(
+            extractToJson(meeting, outcome.result, write),
+            write?.refused ?? [],
+          ),
+          null,
+          2,
+        )
       : formatExtract(meeting, outcome.result, write),
   );
   // Like validate: errors the drafts would bring, links that had to be

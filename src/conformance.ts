@@ -21,6 +21,14 @@ import {
   safeBaseline,
 } from "./hash";
 import { reviewRequests } from "./history";
+import { migrateBundleCommand, migrateReviewedCommand } from "./next-command";
+import {
+  type Failure,
+  type Refusal,
+  type RefusalCode,
+  refusal,
+  why,
+} from "./refusal";
 import { withErrors } from "./stamp";
 
 // The reason of a document with validate's errors: fixed by hand first,
@@ -286,12 +294,53 @@ export function formIssueOf(
 // follow its rules. `proposed` holds the text of documents not written yet
 // (new ones), whose records are checked as they would be. Only adaptrace migrate goes
 // without it. null when the command may go on, or why it may not.
+// A document to be created, checked before it is: made from the command
+// line or a tool's input ("given"), or drafted by an LLM ("draft").
+export interface Proposed {
+  path: string;
+  text: string;
+  from?: "given" | "draft";
+}
+
 export function entryCheck(
   bundle: Bundle,
   paths: readonly string[],
-  proposed: readonly { path: string; text: string }[] = [],
-): string | null {
-  return configIssue(bundle) ?? recordsCheck(bundle, paths, proposed);
+  proposed: readonly Proposed[] = [],
+): Failure | null {
+  return configRefusal(bundle) ?? recordsCheck(bundle, paths, proposed);
+}
+
+// The code and the action of a document's issue (ADR-107), from its
+// remedy, as its advice is (ADR-084).
+function refusalOf(root: string, issue: FormIssue): Refusal {
+  const { remedy } = issue;
+  const message = `${issue.path}: ${issue.reason}: ${adviceOf(issue)}`;
+  const { path } = issue;
+  switch (remedy.kind) {
+    case "migrate":
+      return remedy.whole === true
+        ? refusal(
+            "bundle-not-migrated",
+            path,
+            message,
+            migrateBundleCommand(root),
+          )
+        : // Two ways, by what the person finds: --by on their word that
+          // the content is as recorded, or --reviewed after a review.
+          // The message tells both; neither is the one next command.
+          refusal("record-without-hash", path, message);
+    case "reviewed":
+      return refusal(
+        "record-to-review",
+        path,
+        message,
+        migrateReviewedCommand(root, path),
+      );
+    case "hand":
+      return refusal("record-to-fix", path, message);
+    case "update":
+      return refusal("record-from-later-version", path, message);
+  }
 }
 
 // The entry check without the bundle's adaptrace.yml: for a preview, which
@@ -300,8 +349,8 @@ export function entryCheck(
 export function recordsCheck(
   bundle: Bundle,
   paths: readonly string[],
-  proposed: readonly { path: string; text: string }[] = [],
-): string | null {
+  proposed: readonly Proposed[] = [],
+): Failure | null {
   // The records only: validate's errors are each command's to judge, as
   // before ADR-082 (a command that fixes one, or that adds one).
   const issues = formIssues(bundle, paths, { errors: false });
@@ -336,7 +385,24 @@ export function recordsCheck(
     }
   }
   if (issues.length === 0) return null;
-  return issues.map((i) => `${i.path}: ${i.reason}: ${adviceOf(i)}`).join("; ");
+  // A document not written yet has no file to fix: what to change is
+  // the values given for it, or the draft (ADR-107).
+  const from = new Map(proposed.map((p) => [p.path, p.from ?? "given"]));
+  const refusals = issues.map((i) => {
+    const source = from.get(i.path);
+    if (source === undefined) return refusalOf(bundle.root, i);
+    // The records of a draft are Adaptrace's: no one gave them.
+    const advice =
+      source === "draft"
+        ? "run it again, or write the document by hand"
+        : adviceOf(i);
+    return refusal(
+      source === "draft" ? "draft-record-invalid" : "invalid-record-given",
+      i.path,
+      `${i.path}: ${i.reason}: ${advice}`,
+    );
+  });
+  return { error: refusals.map((r) => r.message).join("; "), refusals };
 }
 
 // Whether the bundle at `root` is not migrated yet: no adaptrace.yml, or
@@ -362,6 +428,22 @@ export function compareWarning(root: string): string | null {
     return `the bundle is not migrated to data format ${FORMAT}, so dependency_versions is missing: a document is listed as older than each dependency with content_sha256, and a dependency without it is not compared: run adaptrace migrate`;
   }
   return null;
+}
+
+// configIssue as a refusal (ADR-107).
+export function configRefusal(bundle: Bundle): Failure | null {
+  const message = configIssue(bundle);
+  if (message === null) return null;
+  const config = readConfig(bundle.root);
+  const [code, command]: [RefusalCode, string | null] =
+    config.state === "missing"
+      ? ["no-config", migrateBundleCommand(bundle.root)]
+      : config.state === "invalid"
+        ? ["invalid-config", null]
+        : config.state === "newer"
+          ? ["newer-format", null]
+          : ["older-format", migrateBundleCommand(bundle.root)];
+  return { ...why(code, null, command), error: message };
 }
 
 // Why no document of the bundle may be written, from its adaptrace.yml,

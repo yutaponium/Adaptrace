@@ -28,7 +28,7 @@ import {
   seenModeOf,
   writesGenerated,
 } from "./record-kind";
-import { usageError } from "./refusal";
+import { type Failure, usageError, why } from "./refusal";
 import { DEPENDENCY_KEY_NAMES, writtenNullKeys } from "./schema";
 import { hasRecord, nextSeen, propagatingTargets, SEEN_KEY } from "./seen";
 import { recordStamp } from "./stamp";
@@ -102,7 +102,7 @@ export function resolveTaskSides(
   bundle: Bundle,
   backlog: Backlog,
   entries: [string, "adaptrace" | "backlog"][],
-): Map<string, "adaptrace" | "backlog"> | { error: string } {
+): Map<string, "adaptrace" | "backlog"> | Failure {
   const { ids, duplicates } = linkedIds(bundle);
   const pathById = new Map([...ids].map(([path, id]) => [id, path]));
   const sides = new Map<string, "adaptrace" | "backlog">();
@@ -112,6 +112,7 @@ export function resolveTaskSides(
     );
     if (duplicated) {
       return {
+        ...why("shared-backlog-id"),
         error: `--resolve ${key}=${side}: backlog.id ${duplicated[0]} is shared by ${duplicated[1].join(", ")}; give each Task its own`,
       };
     }
@@ -132,16 +133,19 @@ export function resolveTaskSides(
     }
     if (path === undefined) {
       return {
+        ...why("not-linked", key),
         error: `--resolve ${key}=${side}: not a Task linked to a Backlog.md task (by its path or backlog.id)`,
       };
     }
     if (backlog.archived.has(ids.get(path) ?? "")) {
       return {
+        ...why("archived-task", path),
         error: `--resolve ${key}=${side}: ${path} links to ${ids.get(path)}, which is archived in Backlog.md; there is nothing to resolve`,
       };
     }
     if (!backlog.tasks.has(ids.get(path) ?? "")) {
       return {
+        ...why("not-in-backlog", path),
         error: `--resolve ${key}=${side}: ${path} links to ${ids.get(path)}, which is not in Backlog.md`,
       };
     }

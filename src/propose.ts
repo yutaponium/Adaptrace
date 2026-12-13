@@ -16,7 +16,7 @@ export { isNullText, writtenNullKeys };
 import { entryCheck, recordsCheck } from "./conformance";
 import { contentShapeProblem } from "./hash";
 import { withRecord } from "./record-kind";
-import { usageError } from "./refusal";
+import { type Failure, usageError } from "./refusal";
 import { canonical } from "./spelling";
 import { newStamps, STAMP_KEYS } from "./stamps";
 import { type Issue, validate } from "./validate";
@@ -196,7 +196,7 @@ export function missingRecommended(
 
 // A bundle path for a new or existing concept, or an error message. Taken
 // literally: unlike a link, "#", "?" and "%" are not special here.
-export function conceptPath(path: string): string | { error: string } {
+export function conceptPath(path: string): string | Failure {
   // Bundle paths use "/". A backslash, a drive letter or a ":" (an NTFS
   // stream) would pass the checks below and mean another place on Windows.
   if (path.includes("\\") || path.includes(":")) {
@@ -263,7 +263,7 @@ export function newDocument(
   bundle: Bundle,
   input: NewDocumentInput,
   now?: Issue[],
-): NewDocument | { error: string; exists?: boolean } {
+): NewDocument | (Failure & { exists?: boolean }) {
   const file = conceptPath(input.path);
   if (typeof file !== "string") return file;
   const type = input.type.trim();
@@ -319,7 +319,7 @@ export function newDocument(
     [],
     [{ path: file, text }],
   );
-  if (refused !== null) return { error: refused };
+  if (refused !== null) return refused;
   return {
     proposal: proposal(bundle, file, "", text, now),
     frontmatter: (written.ok ? written.frontmatter : null) ?? frontmatter,

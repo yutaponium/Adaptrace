@@ -16,13 +16,14 @@ import { conceptAt, dependencyTarget, dependencyTargets } from "./graph";
 import { documentHash, UNSAFE_BASELINE } from "./hash";
 import { reviewRequests } from "./history";
 import { resolvePath } from "./links";
+import { stampCommand } from "./next-command";
 import { proposeFiles } from "./propose";
 import {
   dependencyChangeKind,
   withRecord,
   writesGenerated,
 } from "./record-kind";
-import { usageError } from "./refusal";
+import { type Failure, usageError, why } from "./refusal";
 import { DEPENDENCY_KEY_NAMES, DEPENDENCY_KEYS } from "./schema";
 import { hasRecord, propagatingTargets, UNSAFE_SEEN } from "./seen";
 import { hiddenError, planStamp, recordStamp } from "./stamp";
@@ -82,7 +83,7 @@ export function ackedDocuments(
   bundle: Bundle,
   ack: string[],
   option = "--ack",
-): string[] | { error: string } {
+): string[] | Failure {
   const out: string[] = [];
   for (const a of ack) {
     const p = namedDocument(bundle, a);
@@ -143,7 +144,7 @@ export function planLink(
     ack?: string[];
     given?: boolean;
   } = {},
-): LinkChange | { error: string } {
+): LinkChange | Failure {
   // What the command line alone decides comes first, whatever the
   // bundle's state: a usage error (ADR-095).
   if (add.length === 0 && remove.length === 0) {
@@ -197,11 +198,15 @@ export function planLink(
     }
   }
   const doc = bundle.concepts.get(path);
-  if (doc === undefined) return { error: `${path} is not in the bundle` };
+  if (doc === undefined)
+    return {
+      ...why("not-in-bundle", path, null),
+      error: `${path} is not in the bundle`,
+    };
   // The entry check (ADR-082): every record and request has a hash, so a
   // change made before without a record can be told.
   const refused = entryCheck(bundle, [path]);
-  if (refused !== null) return { error: refused };
+  if (refused !== null) return refused;
   const fm = doc.frontmatter;
   // A deprecated document changes no dependency, but for taking a
   // supersedes off: one written back to its new document makes a cycle.
@@ -213,18 +218,22 @@ export function planLink(
       remove.every((r) => r.key === "supersedes")
     )
   ) {
-    return { error: `${path} is deprecated` };
+    return {
+      ...why("deprecated-document", path, null),
+      error: `${path} is deprecated`,
+    };
   }
   // The dependencies whose changes it is compared with now (ADR-088): one
   // added again under another key is not new to it.
   const tracked = new Set(propagatingTargets(bundle, fm, path));
   const lists = new Map<string, string[]>();
-  const listOf = (key: string): string[] | { error: string } => {
+  const listOf = (key: string): string[] | Failure => {
     const had = lists.get(key);
     if (had !== undefined) return had;
     const written = dependencyTargets(fm[key]);
     if (written === null) {
       return {
+        ...why("invalid-dependency-value", path, null),
         error: `${key} in ${path} is not a path or a list of paths; fix it first`,
       };
     }
@@ -246,7 +255,11 @@ export function planLink(
         ? dependencyTarget(bundle, v, path) === to
         : writtenAs(v, path) === want;
     const hits = list.filter(matches);
-    if (hits.length === 0) return { error: `${path} has no ${key}: ${value}` };
+    if (hits.length === 0)
+      return {
+        ...why("no-such-dependency", path, null),
+        error: `${path} has no ${key}: ${value}`,
+      };
     for (const from of hits) removed.push({ key, from });
     list.splice(0, list.length, ...list.filter((v) => !matches(v)));
     if (to !== null) gone.add(to);
@@ -268,10 +281,16 @@ export function planLink(
     if (to === null) return usageError(`'${value}' is not a document`);
     if (to === path) return usageError(`${path} cannot depend on itself`);
     if (bundle.concepts.get(to)?.frontmatter.status === "deprecated") {
-      return { error: `${to} is deprecated` };
+      return {
+        ...why("deprecated-target", path, null),
+        error: `${to} is deprecated`,
+      };
     }
     if (list.some((v) => dependencyTarget(bundle, v, path) === to)) {
-      return { error: `${path} already has ${key}: /${to}` };
+      return {
+        ...why("dependency-exists", path, null),
+        error: `${path} already has ${key}: /${to}`,
+      };
     }
     list.push(`/${to}`);
     added.push({ key, to: `/${to}` });
@@ -367,6 +386,7 @@ export function planLink(
         : "review_requested";
   if (draft && (options.reviewed || changes)) {
     return {
+      ...why("draft-not-reviewed", path, null),
       error: `${path} is a draft (status: draft): its change is recorded with generated, and it is reviewed when approved; leave out ${options.reviewed ? "--reviewed" : "--meaning-changed"}`,
     };
   }
@@ -374,6 +394,9 @@ export function planLink(
   // alone, which validate warns about; as review refuses it (ADR-097).
   if (record === "verified" && latestRecords(fm).length === 0) {
     return {
+      // Two ways, by what the person finds: stamp the content as it is,
+      // or --meaning-changed; neither is the one next command.
+      ...why("review-without-record", path, null),
       error: `${path} has no record of its content (generated); record its content as it is with adaptrace stamp first, or give --meaning-changed when its meaning changed, so its dependents are to be reviewed (ADR-103)`,
     };
   }
@@ -384,6 +407,7 @@ export function planLink(
     // A change made before without a record would be taken as recorded.
     if (staleGenerated(bundle, doc) !== undefined) {
       return {
+        ...why("unrecorded-change", path, null),
         error: `${path}: its content changed after Adaptrace last wrote or recorded it (stale-generated); record that first with adaptrace stamp`,
       };
     }
@@ -395,6 +419,7 @@ export function planLink(
       if (hashDrift(doc) === null || (added.length === 0 && !hasRecord(doc))) {
         // After the entry check, only a document never recorded.
         return {
+          ...why("no-content-record", path, stampCommand(bundle.root, path)),
           error: `${path} has no record of its content (generated, content_sha256); record it with adaptrace stamp first`,
         };
       }
@@ -402,13 +427,14 @@ export function planLink(
       const ack = ackedDocuments(bundle, options.ack ?? []);
       if ("error" in ack) return ack;
       const refused = hiddenError(bundle, path, [...ack, ...gone, ...fresh()]);
-      if (refused !== null) return { error: refused };
+      if (refused !== null) return refused;
     }
   }
   const before = read(path);
   const edited = safeEdit(before, set, unset);
   if (edited === null || comments(edited) < comments(before)) {
     return {
+      ...why("unsafe-edit", path, null),
       error: `${path}: its dependencies cannot be changed safely (a comment or a quoted key, for example); edit it by hand`,
     };
   }
@@ -423,6 +449,7 @@ export function planLink(
     )
   ) {
     return {
+      ...why("errors-with-change", path, null),
       error: `validate reports errors in ${path} with this change (a missing target or a cycle, for example); fix them first`,
     };
   }
@@ -443,7 +470,11 @@ export function planLink(
     });
     if ("error" in plan) return plan;
     const [change] = plan.changes;
-    if (change === undefined) return { error: `${path}: nothing to record` };
+    if (change === undefined)
+      return {
+        ...why("nothing-to-record", path, null),
+        error: `${path}: nothing to record`,
+      };
     return {
       path,
       before,
@@ -456,7 +487,10 @@ export function planLink(
   }
   const parsed = parseDocument(before);
   if (!parsed.ok || parsed.frontmatter === null) {
-    return { error: `${path} cannot be read; fix its frontmatter first` };
+    return {
+      ...why("unreadable-frontmatter", path, null),
+      error: `${path} cannot be read; fix its frontmatter first`,
+    };
   }
   const timed = recordStamp(
     path,
@@ -466,7 +500,10 @@ export function planLink(
   );
   if ("error" in timed) return timed;
   if (documentHash(edited, path) === null) {
-    return { error: `${path} cannot be read; fix its frontmatter first` };
+    return {
+      ...why("unreadable-frontmatter", path, null),
+      error: `${path} cannot be read; fix its frontmatter first`,
+    };
   }
   let text: string | null = edited;
   for (const a of added) {
@@ -479,6 +516,7 @@ export function planLink(
   }
   if (text === null || comments(text) < comments(before)) {
     return {
+      ...why("unsafe-edit", path, null),
       error: `${path}: a review request cannot be added safely; edit it by hand`,
     };
   }
@@ -495,6 +533,7 @@ export function planLink(
   );
   if ("error" in recorded) {
     return {
+      ...why("unsafe-edit", path, null),
       error: `${path}: ${recorded.error === "content" ? UNSAFE_BASELINE : UNSAFE_SEEN}`,
     };
   }

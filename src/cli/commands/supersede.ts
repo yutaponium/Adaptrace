@@ -6,6 +6,7 @@ import {
   writeState,
 } from "../../output";
 import { proposeFiles } from "../../propose";
+import { withRefused } from "../../refusal";
 import { planSupersede } from "../../supersede";
 import {
   atOption,
@@ -59,7 +60,7 @@ export async function runSupersede({
   if ("error" in plan) throw failure(plan);
   const set = proposeFiles(bundle, plan.changes);
   const errors = set.newIssues.some((i) => i.severity === "error");
-  const { written, writeError } = await writeChanges(
+  const { written, writeError, refused } = await writeChanges(
     bundle,
     plan.changes,
     values.write ?? false,
@@ -75,7 +76,7 @@ export async function runSupersede({
   };
   console.log(
     format === "json"
-      ? JSON.stringify(supersedeToJson(result), null, 2)
+      ? JSON.stringify(withRefused(supersedeToJson(result), refused), null, 2)
       : formatSupersede(result, values.write ?? false, errors),
   );
   return errors || writeError !== null ? 1 : 0;

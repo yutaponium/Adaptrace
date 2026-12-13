@@ -3,16 +3,18 @@
 // draft that derives from the meeting. Uses the same command interface as
 // assess (ADR-013). Existing files are never changed.
 
-import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
-import { dirname, join, posix } from "node:path";
+import { readFile, stat } from "node:fs/promises";
+import { join, posix } from "node:path";
 import { z } from "zod";
 import { type Bundle, withFiles } from "./bundle";
 import { serializeDocument } from "./frontmatter";
 import { fence, parseAnswer, runCommand, withoutFrontmatter } from "./llm";
 import { type ProposalSet, proposeFiles } from "./propose";
 import { withRecordedContent, withRecordedDependencies } from "./record-kind";
+import { type Refusal, refusal } from "./refusal";
 import { RESERVED_FILENAMES } from "./schema";
 import { newStamps } from "./stamps";
+import { createNew } from "./write-check";
 
 // Where each extracted type goes.
 export const TYPE_FOLDERS: Record<string, string> = {
@@ -277,6 +279,10 @@ export async function extract(
 export interface WriteOutcome {
   // Drafts not written, and why. Written ones are marked in the proposals.
   failed: { path: string; error: string }[];
+  // What refused the write, with code and action (ADR-107): nothing was
+  // written. A failed write after it, or a draft left out because of
+  // another, is in failed only.
+  refused: Refusal[];
 }
 
 // Writes the drafted files and marks them written. If any of them already
@@ -290,24 +296,39 @@ export async function writeDrafts(
   result: ExtractResult,
 ): Promise<WriteOutcome> {
   const failed: WriteOutcome["failed"] = [];
+  const refused: Refusal[] = [];
+  // The LLM chose the drafts: no option changes them, so a person edits
+  // them or the files in the way (fix-by-hand).
+  const refuse = (
+    path: string | null,
+    code: "draft-has-errors" | "draft-exists",
+    message: string,
+  ): Refusal => refusal(code, path, message);
   const errorFiles = [
     ...new Set(
       result.newIssues.filter((i) => i.severity === "error").map((i) => i.file),
     ),
   ];
   if (errorFiles.length > 0) {
-    return {
-      failed: result.proposals.map((p) => ({
-        path: p.path,
-        error: errorFiles.includes(p.path)
-          ? "has errors; not written"
-          : `not written because of errors in ${errorFiles.join(", ")}; run extract again, or write the documents by hand`,
-      })),
-    };
+    const note = `not written because of errors in ${errorFiles.join(", ")}; run extract again, or write the documents by hand`;
+    for (const p of result.proposals) {
+      const own = errorFiles.includes(p.path);
+      const error = own ? "has errors; not written" : note;
+      failed.push({ path: p.path, error });
+      if (own) refused.push(refuse(p.path, "draft-has-errors", error));
+    }
+    // Errors shown only on documents already there (a cycle, say) still
+    // come from the drafts: one refusal for them all.
+    if (refused.length === 0) {
+      refused.push(refuse(null, "draft-has-errors", note));
+    }
+    return { failed, refused };
   }
   for (const p of result.proposals) {
     if (await stat(join(root, p.path)).catch(() => null)) {
-      failed.push({ path: p.path, error: "the file already exists" });
+      const error = "the file already exists";
+      failed.push({ path: p.path, error });
+      refused.push(refuse(p.path, "draft-exists", error));
     }
   }
   if (failed.length > 0) {
@@ -319,17 +340,33 @@ export async function writeDrafts(
         });
       }
     }
-    return { failed };
+    return { failed, refused };
   }
-  for (const p of result.proposals) {
+  for (const [n, p] of result.proposals.entries()) {
     const full = join(root, p.path);
     try {
-      await mkdir(dirname(full), { recursive: true });
-      await writeFile(full, p.content, { flag: "wx" });
-      p.written = true;
+      if ((await createNew(full, p.content)) === "created") {
+        p.written = true;
+        continue;
+      }
+      const error = "the file already exists";
+      failed.push({ path: p.path, error });
+      // Made in between, before any draft was written: refused as one
+      // there before, and no later draft is written, so that refused
+      // means nothing was. After one was, it is a failed write.
+      if (!result.proposals.some((q) => q.written)) {
+        refused.push(refuse(p.path, "draft-exists", error));
+        for (const q of result.proposals.slice(n + 1)) {
+          failed.push({
+            path: q.path,
+            error: "not written because another draft exists",
+          });
+        }
+        break;
+      }
     } catch (e) {
       failed.push({ path: p.path, error: (e as Error).message });
     }
   }
-  return { failed };
+  return { failed, refused };
 }

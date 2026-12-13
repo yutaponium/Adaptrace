@@ -5,11 +5,13 @@ import { estimate, estimateContext, size } from "../../estimate";
 import { buildGraph } from "../../graph";
 import { byReviewOrder, findConcept, type Order } from "../../impact";
 import { code, counts, docLink, plural, safeWords } from "../../output";
+import { why } from "../../refusal";
 
 import {
   backlogConfig,
   type Command,
   type Context,
+  failure,
   givenDone,
   llmCommand,
   openBundle,
@@ -17,7 +19,6 @@ import {
   parseTimeout,
   pickFormat,
   pickOrder,
-  RefusedError,
   UsageError,
 } from "../shared";
 
@@ -51,9 +52,10 @@ export async function runEstimate({
       ? changedBy(buildGraph(bundle), request)
       : [...new Set([dir ?? "", ...rest].map(find))];
   if (targets.length === 0) {
-    throw new RefusedError(
-      `${request} names no documents in changes; give the documents the change starts from`,
-    );
+    throw failure({
+      ...why("no-changes", request),
+      error: `${request} names no documents in changes; give the documents the change starts from`,
+    });
   }
   const report = estimate(bundle, buildGraph(bundle), targets, {
     request,

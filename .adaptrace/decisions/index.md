@@ -106,5 +106,6 @@
 * [ADR-104](adr-104-skill-common-path.md) - skillの冒頭に、よく通る流れの要約を置く。共通の節は変えない
 * [ADR-105](adr-105-write-conflict-check.md) - 書き込む直前に、読んだときから変わったファイルがあれば何も書かずに断る
 * [ADR-106](adr-106-health-kept.md) - healthの提案を残すと決めたことを、文書のフロントマターのhealth_keptに記録する
+* [ADR-107](adr-107-refusal-json.md) - 断るときに、理由のコードと対処の種類をJSONで出す
 * [ADR-108](adr-108-review-fix-range.md) - 重い指摘の修正は、修正したコミットだけをmediumでレビューし、重い指摘がなくなってから全体をhighでレビューする
 * [ADR-109](adr-109-review-redesign.md) - 重い指摘が7回続いたら、修正を続ける前に設計を見直す

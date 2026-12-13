@@ -18,6 +18,7 @@ import { ackedDocuments } from "../../link";
 import { type MigratePlan, planMigrate } from "../../migration";
 import { pushWriteTail } from "../../output";
 import { proposeFiles } from "../../propose";
+import { withRefused } from "../../refusal";
 import type { Issue } from "../../validate";
 import {
   atOption,
@@ -206,11 +207,13 @@ export async function runMigrate({
     ...plan.changes,
     ...(plan.config === null ? [] : [plan.config]),
   ];
-  const { written, writeError } = await writeChanges(
+  const { written, writeError, refused } = await writeChanges(
     bundle,
     files,
     values.write ?? false,
     errors,
+    undefined,
+    "record-has-errors",
   );
   const result: MigrateResult = {
     plan,
@@ -221,7 +224,7 @@ export async function runMigrate({
   };
   console.log(
     format === "json"
-      ? JSON.stringify(migrateToJson(result), null, 2)
+      ? JSON.stringify(withRefused(migrateToJson(result), refused), null, 2)
       : formatMigrate(result, values.write ?? false),
   );
   return errors || writeError !== null ? 1 : 0;

@@ -496,9 +496,53 @@ A command that rewrites existing files reads every planned file again just befor
 - It covers `stamp`, `set`, `link`, `review`, `supersede`, `migrate` and `sync --write`. `sync --write` also checks the files on the Backlog.md side
 - A file to be created must still be missing
 - It compares the content, not dates. A file saved back to what was read counts as unchanged
-- A refusal names the files that changed and asks to run the command again. The exit code is 1
+- A refusal names the files that changed and asks to run the command again. The exit code is 1. As nothing was written, `--format json` also shows it in `refused` as a refusal (`changed-after-read`, "Output on a refusal" below), along with the usual output
 - No lock is taken. A change in the short time between the check and the end of the write is not caught
 - The commands that only create new documents (`new`, `extract --write`, `meeting --write`, `init`) do not overwrite an existing file, so they do not run this check
+
+### Output on a refusal
+
+When a command refuses, it shows `adaptrace: <reason>` on stderr and exits with code 1; a usage error exits with 2 ([ADR-095](../../.adaptrace/decisions/adr-095-refusal-exit-code.md)). With `--format json`, it also prints this JSON on stdout ([ADR-107](../../.adaptrace/decisions/adr-107-refusal-json.md)).
+
+```json
+{
+  "refused": [
+    {
+      "path": "tasks/a.md",
+      "code": "record-without-hash",
+      "action": "migrate-document",
+      "message": "tasks/a.md: it has no content_sha256 ...",
+      "command": null
+    }
+  ]
+}
+```
+
+- `path` is the document refused, or `null` for a reason that is about no one document
+- `code` is the code of the reason, and `action` the kind of action that deals with it. `message` is the same text as on stderr
+- `command` is given only when the next command to run is known. `<you>` and the like are values a person decides. Otherwise it is `null`. For example, for `record-without-hash` the next command depends on whether the person checked that the content is as recorded, or reviewed it ("The entry check" above), so it is `null`
+- `command` is given in a form that runs as given. It names the bundle refused with `--bundle`. When it suggests `migrate` for a bundle outside git, it adds `--no-git`
+- A command that shows its plan and then refuses adds `refused` to its usual output: `stamp`, `set`, `link`, `review`, `supersede`, `migrate`, `health --keep`, `new`, `meeting`, `extract` and `sync --write`. When `refused` is given, nothing was written
+- When a file could not be written partway through a write, that is no refusal: only `writeError` is shown, without `refused`
+- The entry check may refuse several documents at once. Then each document has its own entry
+- Each `code` has one `action`. Every pair of `code` and `action` is in `REFUSAL_CODES` in `src/refusal.ts`; the table below gives the main ones
+- `code` and `action` are part of the output format. A change of them is written in the CHANGELOG. The wording of `message` may change
+- When an MCP tool refuses, it returns the same JSON as a second content item after the message. The message and `command` name the tools (`propose_migrate` and the like)
+  - An error that stops a tool, instead of a refusal, comes without the JSON: the MCP SDK returns the message alone. Such errors include an input that does not match the input schema, and a bundle set for the server that cannot be read (no such directory, no permission to read it, and the like)
+
+| `action` | What to do | Main `code`s |
+| --- | --- | --- |
+| `fix-command` | Fix the command and run it again | `usage` (a usage error), `at-before-record` (`--at` before an existing record), `draft-not-reviewed`, `meaning-unchanged`, `errors-with-change`, `change-has-errors` (the change asked for brings `validate` errors), `not-in-bundle`, `no-such-dependency`, `path-taken` (a file is at the path given), `invalid-record-given` (a record given for a new document does not follow the rules), `nothing-to-keep` |
+| `retry` | Run it again | `changed-after-read` ("The check just before writing" above) |
+| `ack-dependency` | Review the change of the dependency, then name it in `--ack` | `older-than-dependency` |
+| `record-change-first` | Record the change made without a record with `review` or `stamp`, or undo it | `unrecorded-change` |
+| `stamp-first` | Record the content with `stamp`, then run it again | `no-content-record` |
+| `migrate-document` | Record it with `migrate <document>` ("The entry check" above) | `record-without-hash`, `record-to-review` |
+| `migrate-bundle` | Migrate the whole bundle with `migrate` | `no-config`, `older-format`, `bundle-not-migrated` |
+| `update-adaptrace` | Update Adaptrace | `newer-format`, `record-from-later-version` |
+| `fix-by-hand` | A person fixes the file | `unsafe-edit` (a comment or a quoted key), `unreadable-frontmatter`, `future-date`, `validate-errors`, `record-to-fix`, `invalid-config`, `draft-has-errors`, `draft-exists` and `draft-record-invalid` (drafts an LLM made), `record-has-errors` (the records `stamp` and `migrate` make bring `validate` errors) |
+| `ask-person` | A person chooses one of the ways the message gives; `command` is `null` | `review-without-record` (record the content as it is with `stamp`, or give `--meaning-changed` when the meaning changed) |
+| `nothing-to-do` | Nothing needs to change; check what was asked | `nothing-to-change`, `nothing-to-record`, `no-change-since-record`, `dependency-exists`, `already-kept` |
 
 ### Recording an update (`adaptrace stamp`)
 

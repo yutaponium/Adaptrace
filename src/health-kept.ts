@@ -15,7 +15,7 @@ import {
 } from "./frontmatter";
 import type { HealthCode, HealthFinding } from "./health";
 import { findConcept } from "./impact";
-import { usageError } from "./refusal";
+import { type Failure, usageError, why } from "./refusal";
 import { DATETIME, DEPENDENCY_KEYS } from "./schema";
 import { recordStamp } from "./stamp";
 import { type Stamp, withModified } from "./stamps";
@@ -178,7 +178,7 @@ export function planKept(
   read: (path: string) => string,
   stamp: Stamp,
   options: { spec: string; reason: string | null; given: boolean },
-): KeptChange | { error: string } {
+): KeptChange | Failure {
   const request = parseKeepSpec(bundle, options.spec);
   if ("error" in request) return request;
   const path = findConcept(bundle, request.doc);
@@ -189,15 +189,19 @@ export function planKept(
   const named = keptSpec(path, target);
   // The entry check (ADR-082), as for any write.
   const refused = entryCheck(bundle, [path]);
-  if (refused !== null) return { error: refused };
+  if (refused !== null) return refused;
   const before = read(path);
   const parsed = parseDocument(before);
   if (!parsed.ok || parsed.frontmatter === null) {
-    return { error: `${path} cannot be read; fix its frontmatter first` };
+    return {
+      ...why("unreadable-frontmatter", path, null),
+      error: `${path} cannot be read; fix its frontmatter first`,
+    };
   }
   const fm = parsed.frontmatter;
   if (fm[KEPT_KEY] !== undefined && !isKeptList(fm[KEPT_KEY])) {
     return {
+      ...why("invalid-health-kept", path, null),
       error: `${path}: '${KEPT_KEY}' is not in its shape; fix it by hand first (validate tells what is wrong)`,
     };
   }
@@ -205,7 +209,10 @@ export function planKept(
   const index = list.findIndex((k) => sameTarget(k, target));
   const keep = options.reason !== null;
   if (keep && index !== -1) {
-    return { error: `${named} is kept already` };
+    return {
+      ...why("already-kept", path, null),
+      error: `${named} is kept already`,
+    };
   }
   const about = (f: HealthFinding) =>
     f.file === path &&
@@ -218,15 +225,20 @@ export function planKept(
   ) {
     if (findings.some((f) => about(f) && isRepeated(f))) {
       return {
+        ...why("repeated-dependency", path, null),
         error: `${named}: a dependency listed more than once is not kept; remove the repeated entry`,
       };
     }
     return {
+      ...why("no-such-suggestion", path, null),
       error: `health makes no suggestion ${named} now; nothing to keep`,
     };
   }
   if (!keep && index === -1) {
-    return { error: `${path} has no record ${named} to remove` };
+    return {
+      ...why("no-such-kept", path, null),
+      error: `${path} has no record ${named} to remove`,
+    };
   }
   const timed = recordStamp(path, fm, stamp, options.given);
   if ("error" in timed) return timed;
@@ -256,6 +268,7 @@ export function planKept(
     JSON.stringify(keptOf(back.frontmatter)) !== JSON.stringify(next)
   ) {
     return {
+      ...why("unsafe-edit", path, null),
       error: `${path}: '${KEPT_KEY}' cannot be changed safely; edit it by hand`,
     };
   }

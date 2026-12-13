@@ -901,9 +901,10 @@ test("a new record is not earlier than a later record (a later --at)", async () 
       now,
       false,
     ),
-  ).toEqual({
+  ).toMatchObject({
     error:
       "a.md has a record or modified in the future; fix that date by hand first",
+    why: { code: "future-date" },
   });
 });
 

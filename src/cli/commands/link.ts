@@ -6,6 +6,7 @@ import {
   pushWriteTail,
 } from "../../output";
 import { proposeFiles } from "../../propose";
+import { withRefused } from "../../refusal";
 import { planReview } from "../../review";
 import {
   atOption,
@@ -89,7 +90,7 @@ export async function runRecordCommand({
     "the change",
   );
   const written = outcome.written.length > 0;
-  const { writeError } = outcome;
+  const { writeError, refused } = outcome;
   const result = {
     command,
     change,
@@ -101,7 +102,7 @@ export async function runRecordCommand({
   } as const;
   console.log(
     format === "json"
-      ? JSON.stringify(linkChangeToJson(result), null, 2)
+      ? JSON.stringify(withRefused(linkChangeToJson(result), refused), null, 2)
       : formatLinkChange(result, values.write ?? false),
   );
   return errors || writeError !== null ? 1 : 0;
