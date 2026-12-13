@@ -9,8 +9,8 @@ created: { by: human:sato, at: 2026-10-25T10:00:00+09:00 }
 modified: { by: adaptrace/test, at: 2026-11-26T10:00:00+09:00 }
 generated: { by: human:sato, at: 2026-10-25T10:00:00+09:00 }
 content_sha256: { frontmatter: "v1:3ddec56dff143cc825ddcc3776e19c38f4447097260dc5650c1e0ec12c2f9428", body: "v1:8084d6203776e883992feeda4296daadb0202d53a404f49d072b729a43a0feaf" }
-dependency_sha256:
-  /tasks/session-table.md: v1:09b4444c5aef7b87ff3b00b4665cb9100d97bec393e2ecdbb93cfc286c4dc18c
+dependency_versions:
+  /tasks/session-table.md: { by: human:sato, at: 2026-10-22T10:00:00+09:00, of: 3ddec56d/8084d620 }
 ---
 
 # 既存のセッションの移行

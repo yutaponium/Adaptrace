@@ -20,14 +20,21 @@ import { type Bundle, type Concept, withFiles } from "./bundle";
 import { adviceOf, formIssueOf } from "./conformance";
 import { hashDrift, staleGenerated } from "./drift";
 import type { Frontmatter } from "./frontmatter";
-import { BASELINE_KEY, contentHash } from "./hash";
+import { BASELINE_KEY, contentHash, hashable } from "./hash";
 import { resolvePath } from "./links";
-import { seenModeOf } from "./record-kind";
-import { writtenNullKeys } from "./schema";
-import { nextSeen, SEEN_KEY } from "./seen";
+import {
+  dependencyChangeKind,
+  type RecordKind,
+  seenModeOf,
+  writesGenerated,
+} from "./record-kind";
+import { usageError } from "./refusal";
+import { DEPENDENCY_KEY_NAMES, writtenNullKeys } from "./schema";
+import { hasRecord, nextSeen, propagatingTargets, SEEN_KEY } from "./seen";
 import { recordStamp } from "./stamp";
 import {
   bodyText,
+  CONTENT_KEYS,
   contentKeysChanged,
   isoSeconds,
   newStamps,
@@ -109,6 +116,20 @@ export function resolveTaskSides(
       };
     }
     const path = ids.has(key) ? key : pathById.get(normalizeId(key));
+    // A key that names nothing at all is a typo on the command line: a
+    // usage error (ADR-095). One that names a document or a Backlog.md
+    // task not linked is refused by the state of the two sides.
+    const id = normalizeId(key);
+    if (
+      path === undefined &&
+      !bundle.concepts.has(key) &&
+      !backlog.tasks.has(id) &&
+      !backlog.archived.has(id)
+    ) {
+      return usageError(
+        `--resolve ${key}=${side}: names no document in the bundle and no Backlog.md task`,
+      );
+    }
     if (path === undefined) {
       return {
         error: `--resolve ${key}=${side}: not a Task linked to a Backlog.md task (by its path or backlog.id)`,
@@ -126,9 +147,9 @@ export function resolveTaskSides(
     }
     const before = sides.get(path);
     if (before !== undefined && before !== side) {
-      return {
-        error: `--resolve ${key}=${side}: ${path} is already given ${before}`,
-      };
+      return usageError(
+        `--resolve ${key}=${side}: ${path} is already given ${before}`,
+      );
     }
     sides.set(path, side);
   }
@@ -264,6 +285,70 @@ interface Write {
   path: string;
   frontmatter: Frontmatter;
   body: string;
+  // How an Adaptrace write is recorded (record-kind.ts), for an import
+  // into an existing task; others are edits or new documents.
+  kind?: RecordKind;
+  // An import into a draft: the dependencies new to it are taken at their
+  // version now, as link takes them (ADR-096).
+  draft?: true;
+}
+
+// A dependency value as compared: its path from the bundle root, without
+// .md. Null for one that cannot be resolved.
+function targetName(value: string, from: string): string | null {
+  const resolved = resolvePath(value, from);
+  return resolved === null
+    ? null
+    : posix.normalize(resolved).replace(/\.md$/, "");
+}
+
+// The depends_on entries an import adds (as written, /tasks/x.md) and the
+// targets it removes (as targetName gives them).
+function dependsOnChange(
+  before: Frontmatter,
+  after: Frontmatter,
+  path: string,
+): { added: string[]; removed: Set<string> } {
+  const names = (fm: Frontmatter) =>
+    new Set(
+      strings(fm.depends_on)
+        .map((v) => targetName(v, path))
+        .filter((v) => v !== null),
+    );
+  const had = names(before);
+  const has = names(after);
+  const added = strings(after.depends_on).filter((v) => {
+    const t = targetName(v, path);
+    return t !== null && !had.has(t);
+  });
+  return {
+    added: [...new Set(added)],
+    removed: new Set([...had].filter((t) => !has.has(t))),
+  };
+}
+
+// How an import into an existing task is recorded (ADR-096). A change of
+// the title or the body is an edit, which moves generated, as before. A
+// change of depends_on alone is recorded as link records it, from the
+// same table: a review request for each dependency added, or, for
+// removing alone, modified and content_sha256 only; a draft's, with
+// generated.
+export function importKind(
+  before: Frontmatter,
+  after: Frontmatter,
+  path: string,
+  bodyChanged: boolean,
+): RecordKind {
+  const others = CONTENT_KEYS.filter((k) => k !== "depends_on");
+  if (bodyChanged || contentKeysChanged(before, after, path, others)) {
+    return "edited";
+  }
+  const { added, removed } = dependsOnChange(before, after, path);
+  if (added.length === 0 && removed.size === 0) return "edited";
+  return dependencyChangeKind({
+    draft: before.status === "draft",
+    added: added.length > 0,
+  });
 }
 
 function statusFor(state: string | null, config: BacklogConfig): string | null {
@@ -318,6 +403,44 @@ function backlogFrontmatter(
   const ordered: Frontmatter = { id, title: view.title, status };
   for (const [k, v] of Object.entries(fm)) if (!(k in ordered)) ordered[k] = v;
   return ordered;
+}
+
+// review_requested as an import into an existing task leaves it, as link
+// writes it (ADR-072, ADR-096): a request for each dependency added when
+// the kind is a review request, and none left for a dependency removed
+// that no dependency key names any more. Undefined when it stays as it
+// is; null when none is left.
+function withImportRequests(
+  before: Frontmatter,
+  after: Frontmatter,
+  path: string,
+  kind: RecordKind,
+  by: string,
+  at: string,
+): unknown[] | null | undefined {
+  const { added, removed } = dependsOnChange(before, after, path);
+  const had = Array.isArray(before.review_requested)
+    ? (before.review_requested as unknown[])
+    : [];
+  const named = new Set(
+    DEPENDENCY_KEY_NAMES.flatMap((key) =>
+      strings(after[key]).map((v) => targetName(v, path)),
+    ),
+  );
+  const kept = had.filter((e) => {
+    const because =
+      e !== null && typeof e === "object" && !Array.isArray(e)
+        ? (e as Record<string, unknown>).because
+        : undefined;
+    if (typeof because !== "string") return true;
+    const t = targetName(because, path);
+    return t === null || !removed.has(t) || named.has(t);
+  });
+  const fresh =
+    kind === "requested" ? added.map((because) => ({ by, at, because })) : [];
+  if (kept.length === had.length && fresh.length === 0) return undefined;
+  const out = [...kept, ...fresh];
+  return out.length === 0 ? null : out;
 }
 
 function adaptraceFrontmatter(
@@ -395,25 +518,56 @@ function adaptraceFrontmatter(
     delete fm.timestamp;
     return fm;
   }
+  // An import changes the content when the title, the body or depends_on
+  // changes: content_sha256 takes it. generated is written as the table
+  // says for the kind (ADR-096).
   const content =
     write.kind === "import" &&
     (write.bodyChanged || contentKeysChanged(base, fm, conceptPath));
+  const kind =
+    write.kind === "import"
+      ? importKind(base, fm, conceptPath, write.bodyChanged)
+      : "edited";
+  if (write.kind === "import") {
+    const requests = withImportRequests(
+      base,
+      fm,
+      conceptPath,
+      kind,
+      generatedBy,
+      stamp.at,
+    );
+    if (requests === null) delete fm.review_requested;
+    else if (requests !== undefined) {
+      if ("review_requested" in fm || !("generated" in fm)) {
+        fm.review_requested = requests;
+      } else {
+        // A new key goes above generated, as link adds it.
+        const keys = Object.entries(fm);
+        for (const [key] of keys) delete fm[key];
+        for (const [key, value] of keys) {
+          if (key === "generated") fm.review_requested = requests;
+          fm[key] = value;
+        }
+      }
+    }
+  }
+  const record = (out: Frontmatter) => {
+    if (!content || write.kind !== "import") return;
+    if (writesGenerated(kind, true)) {
+      out.generated = stamp;
+      delete out.timestamp;
+    }
+    out[BASELINE_KEY] = contentHash(out, write.body, conceptPath);
+  };
   // The keys stay where they are; a new modified goes above generated, as
   // editFrontmatter places it, and a new generated last.
   if ("modified" in fm || !("generated" in fm)) {
     fm.modified = stamp;
-    if (content) {
-      fm.generated = stamp;
-      fm[BASELINE_KEY] = contentHash(fm, write.body, conceptPath);
-      delete fm.timestamp;
-    }
+    record(fm);
     return fm;
   }
-  if (content) {
-    fm.generated = stamp;
-    fm[BASELINE_KEY] = contentHash(fm, write.body, conceptPath);
-    delete fm.timestamp;
-  }
+  record(fm);
   const placed: Frontmatter = {};
   for (const [key, value] of Object.entries(fm)) {
     if (key === "generated") placed.modified = stamp;
@@ -670,6 +824,51 @@ export function planSync(
       }
       return;
     }
+    // A change of depends_on alone is recorded as link records it
+    // (ADR-096), and refused where link refuses it: a review request, or
+    // removing alone, needs a record of the content before, so the change
+    // can be told from one made without a record.
+    const kind = isNew
+      ? undefined
+      : importKind(
+          base,
+          frontmatter,
+          path,
+          bodyText(bodyBefore) !== bodyText(view.body),
+        );
+    const draft = concept !== undefined && base.status === "draft";
+    if (
+      concept !== undefined &&
+      (kind === "requested" || kind === "unlinked") &&
+      (hashDrift(concept) === null ||
+        (kind === "unlinked" && !hasRecord(concept)))
+    ) {
+      if (!leftOutPaths.has(path)) {
+        leftOutPaths.add(path);
+        plan.errors.push({
+          path,
+          message: `not imported: its dependencies changed, which is recorded ${kind === "requested" ? "with a review request" : "as an edit"} as link records it, but it has no record of its content (generated, content_sha256); record it with adaptrace stamp first, then run sync again`,
+        });
+      }
+      return;
+    }
+    // No v1 hash for content keys outside the simple forms (ADR-091), as
+    // the other commands write none: such a task is left out.
+    if (
+      frontmatter[BASELINE_KEY] !== undefined &&
+      (isNew || frontmatter[BASELINE_KEY] !== base[BASELINE_KEY]) &&
+      !hashable(serialize(frontmatter, `\n${view.body}\n`, "adaptrace"))
+    ) {
+      if (!leftOutPaths.has(path)) {
+        leftOutPaths.add(path);
+        plan.errors.push({
+          path,
+          message:
+            "not imported: its content keys would not be in the simple forms (non-json-content), which content_sha256 is defined for; fix them on either side, then run sync again",
+        });
+      }
+      return;
+    }
     plan.actions.push(
       isNew
         ? {
@@ -691,6 +890,8 @@ export function planSync(
       path,
       frontmatter,
       body: `\n${view.body}\n`,
+      ...(kind === undefined ? {} : { kind }),
+      ...(draft ? { draft } : {}),
     });
   };
 
@@ -843,15 +1044,57 @@ export function planSync(
     if (path === undefined) continue;
     importFrom(task, backlogView(task), path, {}, true, []);
   }
+  leaveOutDependents(plan, leftOutPaths, (p) => bundle.concepts.has(p));
   withSeenWrites(bundle, plan.writes);
   return plan;
 }
 
-// dependency_sha256 in each Adaptrace document sync writes (ADR-088), from
+// A new task left out takes out the imports that would depend on it
+// (ADR-091): they would name a document this run does not write. Today no
+// new import is left out (Adaptrace writes any title in the simple forms),
+// so this keeps the plan whole if one ever is.
+export function leaveOutDependents(
+  plan: SyncPlan,
+  leftOutPaths: Set<string>,
+  exists: (path: string) => boolean,
+): void {
+  const missing = new Set([...leftOutPaths].filter((p) => !exists(p)));
+  for (let more = missing.size > 0; more; ) {
+    more = false;
+    for (const w of plan.writes) {
+      if (w.side !== "adaptrace" || leftOutPaths.has(w.path)) continue;
+      const on = strings(w.frontmatter.depends_on).find((t) =>
+        missing.has(t.replace(/^\//, "")),
+      );
+      if (on === undefined) continue;
+      leftOutPaths.add(w.path);
+      if (!exists(w.path)) missing.add(w.path);
+      plan.errors.push({
+        path: w.path,
+        message: `not imported: it would depend on ${on}, which is not imported in this run; fix that task, then run sync again`,
+      });
+      more = true;
+    }
+  }
+  if (missing.size === 0) return;
+  plan.writes = plan.writes.filter(
+    (w) => w.side !== "adaptrace" || !leftOutPaths.has(w.path),
+  );
+  plan.actions = plan.actions.filter(
+    (a) =>
+      !(
+        (a.kind === "import" || a.kind === "import-new") &&
+        leftOutPaths.has(a.adaptrace)
+      ),
+  );
+}
+
+// dependency_versions in each Adaptrace document sync writes (ADR-088), from
 // the bundle as these writes leave it, so a new task depending on another
 // new one gets its version. sync reviews nothing: a task it imports into
-// keeps its entries (but for dependencies it no longer has), and a new
-// one is taken as written against its dependencies now.
+// keeps its entries (but for dependencies it no longer has), as an edit,
+// a review request or removing alone keeps them (ADR-096), and a new one
+// is taken as written against its dependencies now.
 function withSeenWrites(bundle: Bundle, writes: Write[]): void {
   const own = writes.filter((w) => w.side === "adaptrace");
   const after = withFiles(
@@ -867,7 +1110,21 @@ function withSeenWrites(bundle: Bundle, writes: Write[]): void {
       w.frontmatter,
       w.path,
       after,
-      seenModeOf(before === null ? "created" : "edited", before),
+      seenModeOf(
+        before === null ? "created" : (w.kind ?? "edited"),
+        before,
+        // A draft's new dependencies, as link takes them (ADR-096): those
+        // it did not follow under another key before, read from the bundle
+        // as the sync leaves it, so a task imported in this run counts.
+        w.draft && before !== null
+          ? (() => {
+              const had = new Set(propagatingTargets(after, before, w.path));
+              return propagatingTargets(after, w.frontmatter, w.path).filter(
+                (t) => !had.has(t),
+              );
+            })()
+          : [],
+      ),
     );
     // In its place, or last, as the other commands add a key.
     if (Object.keys(next).length === 0) delete w.frontmatter[SEEN_KEY];

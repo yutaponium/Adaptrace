@@ -236,13 +236,13 @@ adaptrace impact requirements/security-mfa.md
 adaptrace impact requirements/security-mfa.md --order review
 
 # 影響する文書ごとに、見直しが必要かを LLM に判定させ、更新案を出す（ファイルには書かない）
-adaptrace assess requirements/security-mfa.md --llm "claude -p"
+adaptrace assess requirements/security-mfa.md --llm "claude -p" --by human:sato
 
 # 新しい文書を作る。書き忘れた推奨キーや存在しない依存先を示す（--write で作成する）
 adaptrace new tasks/confirm-csv --type Task --title "CSVの出力の仕様を確認する" --set state=to_do --set owner=sato
 
 # 判断を置き換える。古い判断を指していた文書を新しい判断に付け替え、見直しの対象を示す（--write で書き込む）
-adaptrace supersede decisions/adr-0001-sendgrid.md decisions/adr-0002-ses.md
+adaptrace supersede decisions/adr-0001-sendgrid.md decisions/adr-0002-ses.md --by human:sato
 
 # 依存関係を変える。依存先を追加した文書には、見直しの依頼を書く（--write で書き込む）
 adaptrace link tasks/sender.md --add depends_on=/decisions/adr-0002-ses.md --by human:sato
@@ -483,7 +483,7 @@ cp -r ~/tools/adaptrace/skills/adaptrace-* .agents/skills/
 10. **v1.0**：残りのskill（判断の置き換え、バンドルのヘルスチェック）、名前の変更（Accordantから）、リポジトリの公開
 11. **v1.1**：プロジェクト管理のskill（変更要求の判断の記録、マイルストーンの判定、リスクの見直し、Backlog.mdとの同期）と、要件の充足の表示（`coverage`）
 12. **v2.0**：記録の正確さ（内容のハッシュによる更新漏れの検出、依存関係を変えるコマンド、見直しを記録するコマンド、判断を置き換えるコマンド）、新しい文書の作成（`new`）、やり取りの記録のskill、プラグインへのMCPサーバーとhookの追加
-13. **v3.0**：gitの検査の削除（更新漏れを内容のハッシュ `content_sha256` だけで調べる）、バンドルの移行（`migrate`）と書き込む前の共通の検査、見直しの記録（`review`）とフロントマターの変更（`set`）のコマンド、依存先を見直した時点の版の記録（`dependency_sha256`）、記録のコマンドを `review`、`stamp`、`migrate` の3つに整理、MCPの提案のツール、記録する日時の決め方の統一
+13. **v3.0**：gitの検査の削除（更新漏れを内容のハッシュ `content_sha256` だけで調べる）、バンドルの移行（`migrate`）と書き込む前の共通の検査、見直しの記録（`review`）とフロントマターの変更（`set`）のコマンド、依存先を見直した時点の版の記録（`dependency_versions`）、記録のコマンドを `review`、`stamp`、`migrate` の3つに整理、MCPの提案のツール、記録する日時の決め方の統一
 
 v3.0までを実装し、v3.0.0としてリリースしました。v0.9.0までは、Accordantという名前でリリースしていました。
 

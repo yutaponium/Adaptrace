@@ -369,6 +369,8 @@ test("a draft that depends on another draft of the same meeting records it (ADR-
   const decision = result.proposals.find((p) =>
     p.path.startsWith("decisions/"),
   );
-  expect(task?.content).toContain("dependency_sha256:");
-  expect(task?.content).toContain(`/${decision?.path}: v1:`);
+  expect(task?.content).toContain("dependency_versions:");
+  expect(task?.content).toContain(
+    `/${decision?.path}: { by: t, at: 2026-10-29T00:00:00Z, of: `,
+  );
 });

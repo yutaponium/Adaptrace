@@ -11,11 +11,11 @@ created: { by: claude-code/claude-opus-5-5, at: 2026-12-10T07:18:05Z }
 modified: { by: claude-code/claude-opus-5-5, at: 2026-12-10T07:32:59Z }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T07:32:59Z }
 content_sha256: { frontmatter: "v1:46958e97136c014fefc4cfce9bd5ebbbb04344dc0a439d7af7cc556552629848", body: "v1:f54d3a12ea8a9f32be027ae1662c662484273cb59fe332fd6dc66be6bdf10666" }
-dependency_sha256:
-  /decisions/adr-076-mcp-write-tools.md: v1:6e536c36a77322a1be428183b76cde83a9062503c1a3ec2ce4a5b1061e4bbfac
-  /decisions/adr-077-review-command.md: v1:eb19c19957d0e6ad7ad95a07a7cde9fe3ca7e16929b67e208fe40a950b8c02d1
-  /decisions/adr-084-remedies.md: v1:0bc97d2ca7d274c80200131f2fb14231892c43b51e86640a0f97bf4592917800
-  /decisions/adr-088-dependency-hash.md: v1:8c19227b5493470edaf9ec63a37d2d86527c8668a9fd674ac7b3be3e4cb85b46
+dependency_versions:
+  /decisions/adr-076-mcp-write-tools.md: { by: claude-code/claude-opus-5-5, at: 2026-12-07T16:50:26Z, of: 46958e97/f54d3a12 }
+  /decisions/adr-077-review-command.md: { by: claude-code/claude-opus-5-5, at: 2026-12-07T17:44:14Z, of: 46958e97/f54d3a12 }
+  /decisions/adr-084-remedies.md: { by: claude-code/claude-opus-5-5, at: 2026-12-09T05:07:18Z, of: 46958e97/f54d3a12 }
+  /decisions/adr-088-dependency-hash.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T06:26:46Z, of: 46958e97/f54d3a12 }
 ---
 
 # 記録の手段を review、stamp、migrate の3つにし、MCPに移行のツールを追加する

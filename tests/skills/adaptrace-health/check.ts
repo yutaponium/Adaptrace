@@ -130,18 +130,18 @@ if (existsSync(join(repo, ".git"))) {
   };
   const ALLOWED: Record<string, RegExp> = {
     "tasks/login-form.md":
-      /^(content_sha256|dependency_sha256|depends_on|generated|modified|verified|review_requested):|^\s*- |^\s+(by|at|because|sha256|frontmatter|body):|^\s+\/\S+: v1:[0-9a-f]{64}$/,
+      /^(content_sha256|dependency_versions|depends_on|generated|modified|verified|review_requested):|^\s*- |^\s+(by|at|because|sha256|frontmatter|body):|^\s+\/\S+: \{ by: .* \}$/,
     "tasks/session-api.md":
-      /^(content_sha256|dependency_sha256|depends_on|generated|modified|verified|review_requested):|^\s*- |^\s+(by|at|because|sha256|frontmatter|body):|^\s+\/\S+: v1:[0-9a-f]{64}$/,
+      /^(content_sha256|dependency_versions|depends_on|generated|modified|verified|review_requested):|^\s*- |^\s+(by|at|because|sha256|frontmatter|body):|^\s+\/\S+: \{ by: .* \}$/,
     "tasks/login-ui.md":
-      /^(content_sha256|dependency_sha256|depends_on|generated|modified|verified|review_requested):|^\s*- |^\s+(by|at|because|sha256|frontmatter|body):|^\s+\/\S+: v1:[0-9a-f]{64}$/,
+      /^(content_sha256|dependency_versions|depends_on|generated|modified|verified|review_requested):|^\s*- |^\s+(by|at|because|sha256|frontmatter|body):|^\s+\/\S+: \{ by: .* \}$/,
     "tasks/data-migration.md":
-      /^(content_sha256|dependency_sha256|blocks|generated|modified|verified|review_requested):|^\s*- |^\s+(by|at|because|sha256|frontmatter|body):|^\s+\/\S+: v1:[0-9a-f]{64}$/,
+      /^(content_sha256|dependency_versions|blocks|generated|modified|verified|review_requested):|^\s*- |^\s+(by|at|because|sha256|frontmatter|body):|^\s+\/\S+: \{ by: .* \}$/,
     // Stopped with status alone: its state stays (ADR-055).
     "tasks/redis-poc.md":
-      /^(content_sha256|dependency_sha256|status|generated|modified|verified|review_requested):|^\s*- |^\s+(by|at|because|sha256|frontmatter|body):|^\s+\/\S+: v1:[0-9a-f]{64}$/,
+      /^(content_sha256|dependency_versions|status|generated|modified|verified|review_requested):|^\s*- |^\s+(by|at|because|sha256|frontmatter|body):|^\s+\/\S+: \{ by: .* \}$/,
     "risks/db-load.md":
-      /^(content_sha256|dependency_sha256|depends_on|derived_from|satisfies|generated|modified|verified|review_requested):|^\s*- |^\s+(by|at|because|sha256|frontmatter|body):|^\s+\/\S+: v1:[0-9a-f]{64}$/,
+      /^(content_sha256|dependency_versions|depends_on|derived_from|satisfies|generated|modified|verified|review_requested):|^\s*- |^\s+(by|at|because|sha256|frontmatter|body):|^\s+\/\S+: \{ by: .* \}$/,
   };
   const changed = git([
     "diff",

@@ -90,6 +90,9 @@ export function impactToJson(report: ImpactReport) {
       updated: updatedJson(a.updated),
       needsReview: a.needsReview,
       requested: a.requested,
+      version: a.against?.version ?? null,
+      reviewedVersion: a.against?.reviewed ?? null,
+      since: a.against?.since ?? null,
     })),
   };
 }
@@ -138,6 +141,9 @@ export function staleToJson(report: StaleReport) {
                   dependency: r.dependency,
                   via: r.kinds,
                   dependencyUpdated: updatedJson(r.dependencyUpdated),
+                  version: r.version ?? null,
+                  reviewedVersion: r.reviewed ?? null,
+                  since: r.since ?? null,
                 },
       ),
     })),
@@ -201,14 +207,19 @@ export function assessToJson(
       updated: updatedJson(item.updated),
       needsReview: item.needsReview,
       requested: item.requested,
+      version: item.against?.version ?? null,
+      reviewedVersion: item.against?.reviewed ?? null,
+      since: item.against?.since ?? null,
       baseline: item.baseline,
       change: item.change,
+      // True when the target had not changed, by its version and in git,
+      // with no review request: nothing to review, so no LLM is asked and
+      // nothing is proposed (ADR-101).
+      unchanged: item.unchanged,
       ...(assessments === null
         ? {}
         : {
             judgment: assessments[i]?.judgment ?? null,
-            // True when the target had not changed, so no LLM was asked.
-            unchanged: assessments[i]?.unchanged ?? false,
             ...(assessments[i]?.error ? { error: assessments[i]?.error } : {}),
             ...(assessments[i]?.withheld
               ? { withheld: assessments[i]?.withheld }

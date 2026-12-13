@@ -1,8 +1,28 @@
 # 変更履歴
 
-## 2026-12-10
+## 2026-12-13
 
 * **Update**: v3.0.0をリリースした（[ADR-075](/decisions/adr-075-release-v2.md)）。`package.json`、`.claude-plugin/plugin.json` の `version` と、`.claude-plugin/marketplace.json` の `ref` をそろえた（ADR-037）。npmには公開しない
+* **Supersede**: [ADR-103](/decisions/adr-103-first-version-as-recorded.md) を作成し、ADR-102を置き換えた。初めての版を依存元に書くのは、`stamp` が内容をそのまま記録するときだけにする（メンテナーの判断）。ADR-102は、内容や意味を変える書き込みでも依存元に書いていた。依存元が見ていない変更が、見直し済みになっていたためである
+* **Create**: [ADR-102](/decisions/adr-102-first-version-dependents.md) を作成した。文書に初めて版ができる記録では、記録があってその文書の項目がない依存元に、新しい版を書く（メンテナーの判断）。記録する順番によって、依存元が `stale` に出るかどうかが変わっていたためである
+* **Create**: [ADR-101](/decisions/adr-101-assess-versions.md) を作成した。`assess` は、依存先が変わったかを `stale` と同じく版で判定し、gitの差分は材料にだけ使う（メンテナーの判断）。依存先と依存元の変更を1つのコミットに入れると、`stale` に出る依存元を「変わっていない」と判定し、`verified` の案を作っていたためである
+* **Create**: [ADR-100](/decisions/adr-100-supersede-generated-by.md) を作成した。`supersede` で新しい文書の `generated` を進めるときは、`by` も `--by` にする（メンテナーの判断）。`generated.at` だけを進めると、新しい文書を書いた人が置き換えの日時に変えたという、実在しない記録になっていたためである
+* **Create**: [ADR-099](/decisions/adr-099-git-dates-versions.md) を作成した。初回の移行で `dependency_versions` を入れるときは、gitから補った日時でも依存先と比べる（メンテナーの判断）。v2で日時のなかった文書は、v3の `migrate` で直接移行すると依存先より古くても `stale` に出ず、先に `migrate-dates` を実行した場合と結果が違ったためである
+* **Create**: [ADR-098](/decisions/adr-098-meaning-without-body.md) を作成した。本文が同じでも、最後の見直しの後に変わった依存先か見直しの依頼がある文書では、`review --meaning-changed` で意味の変わった見直しを記録できる（メンテナーの判断）。依存先の変更で意味が変わったことを依存元に伝えるには、`review` と `stamp` の2段階が要り、案内もなかったためである
+* **Create**: [ADR-097](/decisions/adr-097-first-record-ack.md) を作成した。記録のない文書に初めて記録するときは、見直しの記録でも `--ack` を求めない（メンテナーの判断）。同じくすべての依存先の今の版を書く `stamp` より、見直しの記録の方が厳しい条件になっていたためである
+* **Create**: [ADR-096](/decisions/adr-096-sync-dependency-import.md) を作成した。`sync` の取り込みで題と本文が変わらず `depends_on` だけが変わったときは、`link` と同じく記録する。追加した依存先には見直しの依頼を書き、外すだけなら `modified` と `content_sha256` だけを更新する（メンテナーの判断）。Backlog.mdで依存関係を付け替えると `generated` が進み、`link` と違って依存元すべてが見直しの対象になっていたためである
+
+## 2026-12-11
+
+* **Create**: [ADR-095](/decisions/adr-095-refusal-exit-code.md) を作成した。バンドルや文書の状態による拒否は、終了コード1でメッセージだけを示し、使い方の誤り（終了コード2）と分ける（メンテナーの判断）。対処の案内が使い方の表示に埋もれ、CIやエージェントが2つを区別できなかったためである
+* **Create**: [ADR-094](/decisions/adr-094-review-unchecked-dependencies.md) を作成した。見直しの記録は、残す見直しの依頼の依存先と、廃止した依存先の版を `dependency_versions` に書かない（メンテナーの判断）。`--ack` の確認から除いた依存先まで、見直したと記録していたためである
+* **Create**: [ADR-093](/decisions/adr-093-link-meaning-changed.md) を作成した。`link` に `--meaning-changed` を追加し、依存関係を外したことで意味が変わった文書を `generated` で記録できるようにする（メンテナーの判断）。外すだけの `link` を編集にした（ADR-090）後、意味の変更を記録して依存元に伝えるコマンドがなかったためである
+* **Create**: [ADR-092](/decisions/adr-092-dependency-versions.md) を作成した。`dependency_sha256` を `dependency_versions` に改め、依存先の版を `by` と `at` のまま書き、各項目に文書自身の `content_sha256` の短縮形（`of`）を加える（メンテナーの判断）。値が人に読めず、マージで見直していない内容に見直しが付くことがあったためである。`format: 2` の定義を置き換え、このリポジトリのバンドルを変換した
+* **Create**: [ADR-091](/decisions/adr-091-hash-json-shape.md) を作成した。`content_sha256` の `v1` の内容のキーを、単純な書き方（1行のスカラー、1行のリスト、そのブロック形式のリストなど）に限る。合わない文書は、`validate` のエラーにする（メンテナーの判断）。Bunの結果を正とする仕様では、ほかの実装が同じハッシュを計算できなかったためである。YAMLを広く許して読み方が違う書き方だけを除く案は、自作のパーサーとBunの違いが尽きず、採らなかった
+
+## 2026-12-10
+
+* **Create**: [ADR-090](/decisions/adr-090-link-remove-edit.md) を作成した。依存関係を外すだけの `link` は、`verified` を書かず、`modified` と `content_sha256` だけを更新する編集として記録する（メンテナーの判断）。関係のない依存先が変わった文書から依存関係を外すには、事実でない見直しを `--ack` で宣言する必要があったためである
 * **Create**: [ADR-089](/decisions/adr-089-record-commands.md) を作成した。`settle` と `stamp --verified` を削除し、記録の手段を `review`、`stamp`、`migrate` の3つにする。依頼を残したまま言い回しの修正を記録する `review --keep-requests`、`supersedes` を外す `link --remove`、MCPの `propose_migrate` を追加する（メンテナーの判断）。記録の手段ごとに断る条件が違い、MCPだけのクライアントは規則に合わない文書から抜け出せなかったためである
 * **Create**: [ADR-088](/decisions/adr-088-dependency-hash.md) を作成した。依存先を見直した時点の版を、文書のキー `dependency_sha256` にハッシュで記録する。`stale`、`impact`、`progress`、記録の前の確認は、日時で比べない（メンテナーの判断）。マージ、`stamp`、`sync` の取り込みで、見直していない依存先の変更が `stale` から消えていたためである。データ形式の版を2にする
 * **Create**: [ADR-087](/decisions/adr-087-sync-import-drift.md) を作成した。記録のない変更があるタスクには、`sync` が内容を変える取り込みをしない。`--resolve backlog` を付けても同じである（メンテナーの判断）。取り込むと、手の変更が `content_sha256` に入り、記録済みとして扱われるためである

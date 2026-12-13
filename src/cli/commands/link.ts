@@ -11,6 +11,7 @@ import {
   atOption,
   type Command,
   type Context,
+  failure,
   openBundle,
   pickFormat,
   readerFor,
@@ -63,7 +64,12 @@ export async function runRecordCommand({
           pairs("remove", values.remove),
           read,
           stamp,
-          { reviewed: values.reviewed ?? false, ack: values.ack, given },
+          {
+            reviewed: values.reviewed ?? false,
+            meaningChanged: values["meaning-changed"] ?? false,
+            ack: values.ack,
+            given,
+          },
         )
       : planReview(bundle, path, values.because ?? [], read, stamp, {
           changed: values["meaning-changed"] ?? false,
@@ -72,7 +78,7 @@ export async function runRecordCommand({
           given,
           keepRequests: values["keep-requests"] ?? false,
         });
-  if ("error" in change) throw new UsageError(change.error);
+  if ("error" in change) throw failure(change);
   const set = proposeFiles(bundle, [change]);
   const errors = set.newIssues.some((i) => i.severity === "error");
   const outcome = await writeChanges(
@@ -153,6 +159,16 @@ export const linkCommand: Command = {
   name: "link",
   takesDocument: true,
   extraPositionals: 0,
-  options: ["format", "at", "write", "by", "add", "remove", "reviewed", "ack"],
+  options: [
+    "format",
+    "at",
+    "write",
+    "by",
+    "add",
+    "remove",
+    "reviewed",
+    "meaning-changed",
+    "ack",
+  ],
   run: runRecordCommand,
 };

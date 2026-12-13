@@ -10,9 +10,9 @@ modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T00:02:13Z, sha256: { frontmatter: "v1:2efa4d6b7417553fb632fe13ee1b8992d886107e7781ec23bcd5a338077a759a", body: "v1:228847e3d2243a839a167d1891bacb321a450c4afc1b280d2f76e5d14eab4d53" } }
 verified: { by: claude-code/claude-opus-5-5, at: 2026-12-09T00:17:40Z, sha256: { frontmatter: "v1:74e32c9ba9cabc8895d746f7ff0ba962d0ec1b397c2b03bf0cc8d78ad7eb9e9c", body: "v1:228847e3d2243a839a167d1891bacb321a450c4afc1b280d2f76e5d14eab4d53" } }
 content_sha256: { frontmatter: "v1:74e32c9ba9cabc8895d746f7ff0ba962d0ec1b397c2b03bf0cc8d78ad7eb9e9c", body: "v1:228847e3d2243a839a167d1891bacb321a450c4afc1b280d2f76e5d14eab4d53" }
-dependency_sha256:
-  /decisions/adr-008-okf-alignment.md: v1:ab67187723e3681dfa1be14f164edd75fe8cea5ef4219ece71270c81ba0ffa54
-  /decisions/adr-082-entry-check.md: v1:4cf8d495bf71877506b81caaa29d19df8a5a58260fd9059e5ec2ea8744d6e14f
+dependency_versions:
+  /decisions/adr-008-okf-alignment.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: 74e32c9b/228847e3 }
+  /decisions/adr-082-entry-check.md: { by: claude-code/claude-opus-5-5, at: 2026-12-08T17:58:45Z, of: 74e32c9b/228847e3 }
 ---
 
 # `adaptrace.yml` があるディレクトリを、バンドルのルートとする

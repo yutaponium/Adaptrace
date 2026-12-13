@@ -440,7 +440,7 @@ verified: { by: human:sato, at: 2026-11-20T15:00:00+09:00 }    # 見直した日
 `assess` を使うと、文書ごとに見直しが必要かどうかをLLMに判定させ、更新案を作らせることもできます。
 
 ```bash
-adaptrace assess requirements/mfa.md --llm "claude -p"
+adaptrace assess requirements/mfa.md --llm "claude -p" --by human:sato
 ```
 
 `assess` は、直接の依存元だけを判定します。上流から順に、更新した文書ごとに実行してください。

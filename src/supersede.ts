@@ -1,7 +1,12 @@
-import type { Bundle, Concept } from "./bundle";
+import { type Bundle, type Concept, withFiles } from "./bundle";
 import { entryCheck } from "./conformance";
 import { hashDrift, latestRecords, staleGenerated } from "./drift";
-import { addReviewRequest, parseDocument, safeEdit } from "./frontmatter";
+import {
+  addReviewRequest,
+  type Frontmatter,
+  parseDocument,
+  safeEdit,
+} from "./frontmatter";
 import { dependencyTarget, dependencyTargets } from "./graph";
 import { contentDate, openReviewRequests } from "./history";
 import {
@@ -9,7 +14,9 @@ import {
   withRecordedContent,
   withRecordedDependencies,
 } from "./record-kind";
+import { usageError } from "./refusal";
 import { DATETIME, RELINKED_KEYS } from "./schema";
+import { propagatingTargets } from "./seen";
 import { CLOCK_AHEAD_MS, isoSeconds, recordTime } from "./stamps";
 
 // Whether a document never recorded, with review requests, changed after
@@ -121,8 +128,8 @@ export function same(written: unknown, value: string[]): unknown {
 // the old one and takes over what it satisfied, depended on and blocked;
 // the old one becomes deprecated; live documents that depend on it, are
 // derived from it, satisfy it or block it point at the new one instead. The
-// new document takes over a role, so its generated.at becomes `at` (its
-// generated.by stays). The moved documents keep their generated: Adaptrace
+// new document takes over a role, so its generated becomes `stamp.by` at
+// `at`: who decided the replacement (ADR-100). The moved documents keep their generated: Adaptrace
 // rewrote them, and nobody has checked their content yet. Each gets a
 // review request instead (ADR-065), which stale lists until its entry is
 // removed after a review (ADR-067), through any key, even after a run that
@@ -153,12 +160,12 @@ export function planSupersede(
   stamp: { by: string; at: string; given?: boolean },
 ): SupersedePlan | { error: string } {
   if (oldPath === newPath) {
-    return { error: "the old and the new document are the same" };
+    return usageError("the old and the new document are the same");
   }
   const oldDoc = bundle.concepts.get(oldPath);
   const newDoc = bundle.concepts.get(newPath);
   if (oldDoc === undefined || newDoc === undefined) {
-    return { error: "both documents must be in the bundle" };
+    return usageError("both documents must be in the bundle");
   }
   if (newDoc.frontmatter.status === "deprecated") {
     return { error: `${newPath} is deprecated` };
@@ -364,9 +371,11 @@ export function planSupersede(
   const requests: string[] = [];
   // Documents whose frontmatter could not be edited safely.
   const unsafe: string[] = [];
+  // Drafts moved, with their frontmatter before (ADR-096).
+  const drafts: { path: string; before: Frontmatter }[] = [];
   // The latest entry at or after --at among the documents it rewrites:
   // one error names the time every one of them is before.
-  let early: { path: string; at: number } | null = null;
+  let early: { path: string; at: number; same: boolean } | null = null;
 
   // The new document; written first, but only known to change once the
   // documents that point at the old one are.
@@ -535,8 +544,13 @@ export function planSupersede(
     const requestEntries = Array.isArray(fm.review_requested)
       ? fm.review_requested
       : [];
+    // A draft gets no request: its change is recorded with generated, as
+    // link records it, and it is reviewed when approved (ADR-096).
+    const draft = fm.status === "draft";
+    // A draft keeps every request it has: its generated is written after
+    // them all.
     const isOpen = (e: unknown) => {
-      if (open === undefined || e === null || typeof e !== "object")
+      if (draft || open === undefined || e === null || typeof e !== "object")
         return false;
       const r = e as Record<string, unknown>;
       return (
@@ -551,7 +565,9 @@ export function planSupersede(
       Number.NEGATIVE_INFINITY,
     );
     const current =
-      open !== undefined && open.at.getTime() > others ? open : undefined;
+      !draft && open !== undefined && open.at.getTime() > others
+        ? open
+        : undefined;
     // modified is written with the request, so it does not decide which
     // request is the newest; but the time written must not be before it,
     // as stamp chooses it (ADR-080), or modified would go back.
@@ -565,9 +581,18 @@ export function planSupersede(
         error: `${doc.path} has a record or request in the future (${upToSecond(notBefore)}); fix that date by hand first`,
       };
     }
-    if (current === undefined && new Date(at).getTime() < notBefore) {
-      if (early === null || notBefore > early.at) {
-        early = { path: doc.path, at: notBefore };
+    // A draft's generated, hashed, must be its newest entry, and must
+    // move its version: not at the instant of a record or request there,
+    // as for the new document (modified may share it, ADR-080).
+    const time = new Date(at).getTime();
+    if (
+      current === undefined &&
+      (time < notBefore || (draft && time <= others))
+    ) {
+      const same = draft && time >= notBefore;
+      const limit = same ? others : notBefore;
+      if (early === null || limit > early.at) {
+        early = { path: doc.path, at: limit, same };
       }
       continue;
     }
@@ -606,6 +631,44 @@ export function planSupersede(
         error: `${doc.path}: its content changed without a record; record it, then run supersede again`,
       };
     }
+    if (draft) {
+      const { sha256: _, ...generated } =
+        fm.generated !== null &&
+        typeof fm.generated === "object" &&
+        !Array.isArray(fm.generated)
+          ? (fm.generated as Record<string, unknown>)
+          : {};
+      const moved = safeEdit(
+        before,
+        withModifiedOf(fm, {
+          ...set,
+          generated: { ...generated, by: stamp.by, at },
+        }),
+      );
+      // Its dependency_versions are written once the new document is.
+      const hashed =
+        moved === null ? null : withRecordedContent(moved, doc.path);
+      if (hashed === null) {
+        unsafe.push(doc.path);
+        continue;
+      }
+      drafts.push({ path: doc.path, before: fm });
+      changes.push({
+        path: doc.path,
+        before,
+        text: hashed,
+        relinked,
+        requested: null,
+        requestAdded: false,
+        inherited: [],
+        notInherited: [],
+        dropped: [],
+        addedSupersedes: false,
+        deprecated: false,
+        stamped: at,
+      });
+      continue;
+    }
     // modified: any change moves it (ADR-063); generated stays.
     const edited = safeEdit(before, withModifiedOf(fm, set));
     // An open request for the same new document asks for the review of
@@ -624,7 +687,7 @@ export function planSupersede(
           );
     // The content Adaptrace wrote, in content_sha256 (ADR-086).
     // An edit (ADR-088): the new document gets no entry in
-    // dependency_sha256, so stale lists it until reviewed, and the old
+    // dependency_versions, so stale lists it until reviewed, and the old
     // one's entry goes.
     // Relinked with a review request: no change of meaning, so its
     // dependents keep the version they compare with.
@@ -665,7 +728,7 @@ export function planSupersede(
     const latest =
       own !== null && own.t > early.at
         ? { path: newPath, at: own.t, request: own.request }
-        : { ...early, request: false };
+        : { path: early.path, at: early.at, request: early.same };
     return {
       // The same time is refused only for a request of the new document.
       error: `${latest.path} has a record or request at ${upToSecond(latest.at)}, later than the time to write (${at})${latest.request ? " or the same" : ""}; give a later --at`,
@@ -685,15 +748,21 @@ export function planSupersede(
       !Array.isArray(fm.generated)
         ? (fm.generated as Record<string, unknown>)
         : {};
-    const by = typeof generated.by === "string" ? generated.by : stamp.by;
     // The same instant written with another offset keeps its spelling, if
     // it is one stale reads (a full datetime with an offset).
     const sameInstant =
       dated?.source === "generated.at" &&
       dated.at.getTime() === new Date(at).getTime();
-    // Unchanged: left as written, not reflowed.
+    // At the same instant, generated does not move: it is left as written,
+    // so the documents made with it at that time are not made older. When
+    // it moves, who decided the replacement made the change, not the one
+    // who wrote the document before (ADR-100).
     if (!(sameInstant && typeof generated.by === "string")) {
-      set.generated = { ...generated, by, at: sameInstant ? generated.at : at };
+      set.generated = {
+        ...generated,
+        by: stamp.by,
+        at: sameInstant ? generated.at : at,
+      };
     }
     const before = read(newPath);
     const unmodified = safeEdit(before, set, unset);
@@ -793,6 +862,32 @@ export function planSupersede(
       });
     }
   }
+  // A moved draft is written against the new document as this run leaves
+  // it, as link takes a draft's new dependency at its version now.
+  if (drafts.length > 0) {
+    const written = changes.find((c) => c.path === newPath);
+    const after =
+      written === undefined
+        ? bundle
+        : withFiles(bundle, [{ path: newPath, text: written.text }]);
+    for (const d of drafts) {
+      const change = changes.find((c) => c.path === d.path);
+      if (change === undefined) continue;
+      // Only when it did not follow the new document before: an entry it
+      // has stays as last reviewed, as link leaves it.
+      const had = propagatingTargets(bundle, d.before, d.path);
+      const text = withRecordedDependencies(
+        change.text,
+        d.path,
+        after,
+        "changed",
+        d.before,
+        had.includes(newPath) ? [] : [newPath],
+      );
+      if (text === null) unsafe.push(d.path);
+      else change.text = text;
+    }
+  }
   // The old document last: written last, so a write that fails part way
   // leaves it live, and running again finishes the job.
   if (deprecating) {
@@ -819,7 +914,7 @@ export function planSupersede(
   }
   if (unsafe.length > 0) {
     return {
-      error: `cannot change the frontmatter of ${unsafe.join(", ")} safely (a comment inside a list, or a dependency key that is not a path or a list of paths, for example); edit it by hand, then run again`,
+      error: `cannot change the frontmatter of ${unsafe.join(", ")} safely (a comment inside a list, a dependency key that is not a path or a list of paths, or content keys not in the simple forms, for example); edit it by hand, then run again`,
     };
   }
   const unreadable = bundle.invalid

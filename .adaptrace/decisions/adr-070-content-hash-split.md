@@ -12,12 +12,12 @@ created: { by: claude-code/claude-opus-5-5, at: 2026-12-03T23:40:00+09:00 }
 modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T23:40:00+09:00, sha256: { frontmatter: "v1:8e74a0636ff6dd0fcfd58b07284243891533442a0170753e7c397e0a2fd47f0a", body: "v1:5f30f507878e6dc52a3f22094a29e5a917f6131c2b7724b8b29e194fbc5a009a" } }
 content_sha256: { frontmatter: "v1:8e74a0636ff6dd0fcfd58b07284243891533442a0170753e7c397e0a2fd47f0a", body: "v1:5f30f507878e6dc52a3f22094a29e5a917f6131c2b7724b8b29e194fbc5a009a" }
-dependency_sha256:
-  /decisions/adr-064-content-hash.md: v1:9b125e778484181bc0a42765daad937c6f2aa1489ffa973bcd2a6b89d74b73e8
-  /decisions/adr-065-review-requested.md: v1:9a32f55e2dd4b6d6f971792fa687408515f1c3e3632d1e5aa758cd40a8e9fb81
-  /decisions/adr-066-review-request-not-record.md: v1:4fc3e75bbd79de90e552852b4aa3ec51beb39af040345a492c91bb8b9b7a10cf
-  /decisions/adr-067-review-request-removal.md: v1:aa26e0f1ea552c4c77a4f8477043d84dc4ebb49b651b79300e1d67babaab667f
-  /decisions/adr-069-stale-generated-before-supersede.md: v1:022c1def3bd6dce45b7effc4a8002719aec29c618ea2b05b314d85b0995758ff
+dependency_versions:
+  /decisions/adr-064-content-hash.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T21:52:23+09:00, of: 8e74a063/5f30f507 }
+  /decisions/adr-065-review-requested.md: { by: claude-code/claude-opus-5-5, at: 2026-12-01T22:25:39+09:00, of: 8e74a063/5f30f507 }
+  /decisions/adr-066-review-request-not-record.md: { by: claude-code/claude-opus-5-5, at: 2026-12-01T23:45:06+09:00, of: 8e74a063/5f30f507 }
+  /decisions/adr-067-review-request-removal.md: { by: claude-code/claude-opus-5-5, at: 2026-12-02T09:43:21+09:00, of: 8e74a063/5f30f507 }
+  /decisions/adr-069-stale-generated-before-supersede.md: { by: claude-code/claude-opus-5-5, at: 2026-12-03T23:15:26+09:00, of: 8e74a063/5f30f507 }
 ---
 
 # 内容のハッシュをフロントマター側と本文側の2つにし、見直しの依頼にも記録する

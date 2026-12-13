@@ -39,6 +39,7 @@ import {
   parseTimeout,
   pickFormat,
   pickOption,
+  RefusedError,
   UsageError,
 } from "../shared";
 
@@ -127,7 +128,7 @@ export async function runMeeting({
   // extract does; the draft itself is checked before it is written.
   if (values.write) {
     const refused = entryCheck(bundle, []);
-    if (refused !== null) throw new UsageError(refused);
+    if (refused !== null) throw new RefusedError(refused);
   }
   // A taken path refuses --write: say so before any LLM call, with the
   // plan, in the same shape as the usual output.
@@ -217,7 +218,7 @@ export async function runMeeting({
       };
     }
   }
-  // The requests as they are now, in dependency_sha256 (ADR-088).
+  // The requests as they are now, in dependency_versions (ADR-088).
   draft = {
     ...draft,
     text:

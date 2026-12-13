@@ -171,7 +171,7 @@ if (existsSync(join(repo, ".git"))) {
   changed.push(...added.map((p) => `${p} (new)`));
   for (const path of decided) {
     // The frontmatter without state, generated, modified, content_sha256 and
-    // dependency_sha256, and the body as
+    // dependency_versions, and the body as
     // received:
     // the new text may only follow it.
     const split = (text: string) => {
@@ -183,7 +183,7 @@ if (existsSync(join(repo, ".git"))) {
       let skipping = false;
       for (const l of front.split("\n")) {
         if (
-          /^(state|generated|modified|status|content_sha256|dependency_sha256):/.test(
+          /^(state|generated|modified|status|content_sha256|dependency_versions):/.test(
             l,
           )
         )

@@ -14,10 +14,12 @@ import {
   type Command,
   type Context,
   DEFAULT_BACKLOG,
+  failure,
   isDirectory,
   openBundle,
   pickFormat,
   pickOption,
+  RefusedError,
   UsageError,
 } from "../shared";
 
@@ -79,13 +81,13 @@ export async function runSync({ bundleDir, values }: Context): Promise<number> {
     entries.map(([task, side]) => [keyOf(task), side]),
   );
   if (!(resolveTasks instanceof Map)) {
-    throw new UsageError(resolveTasks.error);
+    throw failure(resolveTasks);
   }
   // The entry check (ADR-082) on the bundle; each task that does not
   // follow the rules is left out of the plan.
   if (values.write) {
     const refused = entryCheck(bundle, []);
-    if (refused !== null) throw new UsageError(refused);
+    if (refused !== null) throw new RefusedError(refused);
   }
   const plan = planSync(bundle, backlog, {
     direction: direction as Direction,

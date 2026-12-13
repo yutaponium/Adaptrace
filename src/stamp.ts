@@ -3,9 +3,12 @@
 // change of meaning (verified), with the hash of the content as it is now.
 // Adding the hash to a record without one is migrate's (src/backfill.ts).
 
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { type Bundle, withFiles } from "./bundle";
 import { entryCheck } from "./conformance";
 import { latestRecords } from "./drift";
+import { firstVersionDependents } from "./first-version";
 import {
   addVerified,
   comments,
@@ -30,7 +33,7 @@ import {
   withRecordedContent,
   withRecordedDependencies,
 } from "./record-kind";
-import { DATETIME, DEPENDENCY_KEYS } from "./schema";
+import { DATETIME } from "./schema";
 import { UNSAFE_SEEN } from "./seen";
 import { CLOCK_AHEAD_MS, isoSeconds, type Stamp, withModified } from "./stamps";
 import { validate } from "./validate";
@@ -39,8 +42,13 @@ export interface StampChange {
   path: string;
   before: string;
   text: string;
-  // The record written, or the one the hash was added to.
-  record: "generated" | "verified";
+  // The record written, or the one the hash was added to; or, for a
+  // document that depends on one getting its first version, the entry
+  // taken for it (ADR-102).
+  record: "generated" | "verified" | "dependency_versions";
+  // For a dependency_versions write: the documents whose first version it
+  // takes.
+  of?: string;
 }
 
 export interface StampPlan {
@@ -70,8 +78,6 @@ export function withErrors(bundle: Bundle, paths: string[]): string[] {
 // What stale reads of a bundle, which does not change while it is read.
 interface StaleState {
   report: ReturnType<typeof stale>;
-  graph: ReturnType<typeof buildGraph>;
-  updated: ReturnType<typeof lastUpdated>;
 }
 const staleStates = new WeakMap<Bundle, StaleState>();
 
@@ -92,10 +98,10 @@ export function hiddenDependencies(
   if (state === undefined) {
     const graph = buildGraph(bundle);
     const updated = lastUpdated(bundle);
-    state = { report: stale(bundle, graph, updated), graph, updated };
+    state = { report: stale(bundle, graph, updated) };
     staleStates.set(bundle, state);
   }
-  const { report, graph, updated } = state;
+  const { report } = state;
   // The documents of its review requests: stale lists the document for
   // each while the request is there, so a record now hides none of them.
   const concept = bundle.concepts.get(path);
@@ -107,17 +113,12 @@ export function hiddenDependencies(
       if (t !== null) left.add(t);
     }
   }
+  // A document with no record is not compared with its dependencies, so
+  // stale shows no change of theirs that its first record would hide: it
+  // is taken as written against them as they are now, as stamp's first
+  // record takes it (ADR-097).
   const found = report.unknown.includes(path)
-    ? graph.edges
-        .filter(
-          (e) =>
-            e.from === path &&
-            DEPENDENCY_KEYS[e.kind as keyof typeof DEPENDENCY_KEYS]
-              ?.propagates === true &&
-            updated.has(e.to) &&
-            bundle.concepts.get(e.to)?.frontmatter.status !== "deprecated",
-        )
-        .map((e) => e.to)
+    ? []
     : (report.stale.find((d) => d.path === path)?.reasons ?? [])
         .filter((r) => r.kind === "older-than-dependency")
         .map((r) => r.dependency)
@@ -231,6 +232,9 @@ export function planStamp(
     // For a "changed" write: dependencies taken at their version now (a
     // draft's link records the ones new to it, written against them).
     also?: string[];
+    // stamp (and propose_stamp) only: a document recorded as it is for the
+    // first time gives its dependents that version (ADR-103).
+    firstVersion?: boolean;
   } = {},
 ): StampPlan | { error: string } {
   // The entry check (ADR-082), unless the caller ran it on the text it
@@ -260,7 +264,9 @@ export function planStamp(
       const fm = parsed.frontmatter;
       // generated for a content that has not changed since its record
       // would make what depends on it look out of date for nothing.
-      if (!options.verified) {
+      // A review that changed the meaning decides that itself: one with no
+      // change of the content tells a change of a dependency (ADR-098).
+      if (!options.verified && kind !== "reviewed-changed") {
         // Refused when the content is what Adaptrace last wrote or
         // recorded (content_sha256, ADR-086), generated is the latest
         // record, and no review request is left. A request left tells of a
@@ -278,7 +284,7 @@ export function planStamp(
           !(Array.isArray(requests) && requests.length > 0)
         ) {
           return {
-            error: `${path}: its content has not changed since its latest record: no record is needed for a change of other keys (set only modified); to record a review, use adaptrace review`,
+            error: `${path}: its content has not changed since its latest record: no record is needed for a change of other keys (set only modified); to record a review, use adaptrace review, with --meaning-changed when a change of a dependency changed its meaning`,
           };
         }
       }
@@ -378,6 +384,36 @@ export function planStamp(
       return { error: `${change.path}: ${UNSAFE_SEEN}` };
     }
     change.text = recorded;
+  }
+  // A document recorded as it is for the first time: its dependents with
+  // no entry for it take that version (ADR-103).
+  if (options.firstVersion !== true) return { changes, skipped: [] };
+  const planned = new Map(changes.map((c) => [c.path, c]));
+  const dependents = firstVersionDependents(
+    bundle,
+    withFiles(
+      bundle,
+      changes.map((c) => ({ path: c.path, text: c.text })),
+    ),
+    changes.map((c) => c.path),
+    stamp,
+    (p) => planned.get(p)?.text ?? readFileSync(join(bundle.root, p), "utf8"),
+  );
+  if ("error" in dependents) return { error: dependents.error };
+  for (const d of dependents) {
+    // One recorded in this write takes the entry in its own text.
+    const own = planned.get(d.path);
+    if (own !== undefined) {
+      own.text = d.text;
+      continue;
+    }
+    changes.push({
+      path: d.path,
+      before: d.before,
+      text: d.text,
+      record: "dependency_versions",
+      of: d.dependency,
+    });
   }
   return { changes, skipped: [] };
 }

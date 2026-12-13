@@ -442,7 +442,7 @@ This is the record that "the document was reviewed for this change request". Wit
 With `assess`, an LLM can judge for each document whether a review is needed, and create a draft update.
 
 ```bash
-adaptrace assess requirements/mfa.md --llm "claude -p"
+adaptrace assess requirements/mfa.md --llm "claude -p" --by human:sato
 ```
 
 `assess` judges only the direct dependents. Run it for each updated document, upstream first.

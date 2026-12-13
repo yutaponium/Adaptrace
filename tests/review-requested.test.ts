@@ -203,6 +203,8 @@ test("supersede moves a new document with an open request forward, and the reque
     expect(
       await run([
         "supersede",
+        "--by",
+        "adaptrace/test",
         "decisions/old.md",
         "decisions/new.md",
         "--bundle",
@@ -282,6 +284,8 @@ test("supersede requests at the time written, and names a review_requested that 
     const at = `${ahead.toISOString().slice(0, 19)}Z`;
     await run([
       "supersede",
+      "--by",
+      "adaptrace/test",
       "decisions/old.md",
       "decisions/new.md",
       "--bundle",
@@ -309,12 +313,14 @@ test("supersede requests at the time written, and names a review_requested that 
     expect(
       await run([
         "supersede",
+        "--by",
+        "adaptrace/test",
         "decisions/old.md",
         "decisions/new.md",
         "--bundle",
         dir,
       ]),
-    ).toBe(2);
+    ).toBe(1);
     expect(error.mock.calls.map((c) => String(c[0])).join("\n")).toContain(
       "tasks/a.md: review_requested is not a list",
     );
@@ -347,7 +353,7 @@ test("impact counts only requests about the target", async () => {
       `depends_on:\n  - /decisions/new.md\n  - /decisions/other.md\n${later}review_requested:\n  - { by: adaptrace/supersede, at: 2026-11-02T10:00:00+09:00, because: /decisions/other.md }\n`,
     ),
   });
-  // As migrated (ADR-088): hashes, and dependency_sha256 from the dates.
+  // As migrated (ADR-088): hashes, and dependency_versions from the dates.
   await hashRecords(dir);
   try {
     const log = spyOn(console, "log").mockImplementation(() => {});
@@ -384,7 +390,7 @@ test("progress and impact count requests about the change, through supersede cha
       `depends_on: /decisions/n2.md\n${later("10")}${req("/decisions/other.md")}`,
     ),
   });
-  // As migrated (ADR-088): hashes, and dependency_sha256 from the dates.
+  // As migrated (ADR-088): hashes, and dependency_versions from the dates.
   await hashRecords(dir);
   try {
     const log = spyOn(console, "log").mockImplementation(() => {});
@@ -403,11 +409,11 @@ test("progress and impact count requests about the change, through supersede cha
     }[];
     const item = (p: string) => items.find((i) => i.path === p);
     expect(item("tasks/a.md")).toMatchObject({
-      status: "to-review",
+      review: "to-review",
       requested: true,
     });
     expect(item("tasks/b.md")).toMatchObject({
-      status: "reviewed",
+      review: "reviewed",
       requested: false,
     });
     log.mockClear();

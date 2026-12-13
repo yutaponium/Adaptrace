@@ -14,7 +14,9 @@ import {
 export { isNullText, writtenNullKeys };
 
 import { entryCheck, recordsCheck } from "./conformance";
+import { contentShapeProblem } from "./hash";
 import { withRecord } from "./record-kind";
+import { usageError } from "./refusal";
 import { canonical } from "./spelling";
 import { newStamps, STAMP_KEYS } from "./stamps";
 import { type Issue, validate } from "./validate";
@@ -198,10 +200,10 @@ export function conceptPath(path: string): string | { error: string } {
   // Bundle paths use "/". A backslash, a drive letter or a ":" (an NTFS
   // stream) would pass the checks below and mean another place on Windows.
   if (path.includes("\\") || path.includes(":")) {
-    return { error: `'${path}' must be a bundle path with '/'` };
+    return usageError(`'${path}' must be a bundle path with '/'`);
   }
   if (path.endsWith("/")) {
-    return { error: `'${path}' is a directory, not a document` };
+    return usageError(`'${path}' is a directory, not a document`);
   }
   const normalized = posix.normalize(path.replace(/^\/+/, ""));
   if (
@@ -209,18 +211,18 @@ export function conceptPath(path: string): string | { error: string } {
     normalized === ".." ||
     normalized.startsWith("../")
   ) {
-    return { error: `'${path}' is outside the bundle` };
+    return usageError(`'${path}' is outside the bundle`);
   }
   const file = normalized.endsWith(".md") ? normalized : `${normalized}.md`;
   // loadBundle does not read these, so a document there would not be seen.
   const skipped = file.split("/").find((part) => SKIPPED_DIRS.has(part));
   if (skipped !== undefined) {
-    return { error: `'${file}' is under ${skipped}/, which is not read` };
+    return usageError(`'${file}' is under ${skipped}/, which is not read`);
   }
   if (
     (RESERVED_FILENAMES as readonly string[]).includes(posix.basename(file))
   ) {
-    return { error: `'${file}' is a reserved OKF file, not a concept` };
+    return usageError(`'${file}' is a reserved OKF file, not a concept`);
   }
   return file;
 }
@@ -266,10 +268,10 @@ export function newDocument(
   if (typeof file !== "string") return file;
   const type = input.type.trim();
   const title = input.title.trim();
-  if (type === "") return { error: "type must not be empty" };
-  if (title === "") return { error: "title must not be empty" };
+  if (type === "") return usageError("type must not be empty");
+  if (title === "") return usageError("title must not be empty");
   if (bundle.files.has(file)) {
-    return { error: `'${file}' already exists`, exists: true };
+    return { ...usageError(`'${file}' already exists`), exists: true };
   }
   const stamps = newStamps({ by: input.by, at: input.at });
   const frontmatter = {
@@ -293,9 +295,20 @@ export function newDocument(
   // With the hash of its content in content_sha256 (ADR-086), as the file
   // will read back (line ends and all): the hash does not cover it.
   // Without it when it cannot be written: the entry check below refuses.
-  // Its dependencies as they are now, in dependency_sha256 (ADR-088): it
+  // Its dependencies as they are now, in dependency_versions (ADR-088): it
   // is written against them.
   const serialized = serializeDocument(frontmatter, body);
+  // Content keys outside the simple forms get no hash, and no record could
+  // follow (ADR-091): told as what to change in the values given.
+  const lines = serialized.split("\n");
+  const read = parseDocument(serialized);
+  const shape = contentShapeProblem(
+    lines.slice(1, lines.indexOf("---", 1)),
+    read.ok ? read.frontmatter : null,
+  );
+  if (shape !== null) {
+    return usageError(`${file}: ${shape}: change the values given for it`);
+  }
   const recorded = withRecord(serialized, file, bundle, "created", null);
   const text = "error" in recorded ? serialized : recorded.text;
   const written = parseDocument(text);

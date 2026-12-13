@@ -12,6 +12,7 @@ import {
   openBundle,
   parseTimeout,
   pickFormat,
+  RefusedError,
   UsageError,
 } from "../shared";
 
@@ -38,7 +39,7 @@ export async function runExtract({
   // take the drafts is told first.
   if (values.write) {
     const refused = entryCheck(bundle, []);
-    if (refused !== null) throw new UsageError(refused);
+    if (refused !== null) throw new RefusedError(refused);
   }
   const outcome = await extract(bundle, await extractContext(bundle, meeting), {
     command: llm,

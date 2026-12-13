@@ -13,6 +13,7 @@ import { loadBundle } from "../src/bundle";
 import { run } from "../src/cli";
 import { CONFIG_FILE, FORMAT, parseConfig, readConfig } from "../src/config";
 import { formIssues } from "../src/conformance";
+import { documentHash } from "../src/hash";
 import { init } from "../src/init";
 import { baselined, stampFixture } from "./hashed";
 
@@ -238,7 +239,7 @@ test("a review request without a hash is left to a person, who records the revie
       "--by",
       "human:sato",
     ]);
-    expect(again.code).toBe(2);
+    expect(again.code).toBe(1);
     expect(again.out).toContain("follows the rules already");
   } finally {
     await rm(r.dir, { recursive: true, force: true });
@@ -281,11 +282,11 @@ test("a newer or broken adaptrace.yml stops migrate", async () => {
     r.commit();
     await writeFile(join(r.bundle, CONFIG_FILE), `format: ${FORMAT + 1}\n`);
     const newer = await cli(["migrate", r.bundle]);
-    expect(newer.code).toBe(2);
+    expect(newer.code).toBe(1);
     expect(newer.out).toContain("update Adaptrace");
     await writeFile(join(r.bundle, CONFIG_FILE), "format: x\n");
     const broken = await cli(["migrate", r.bundle]);
-    expect(broken.code).toBe(2);
+    expect(broken.code).toBe(1);
     expect(broken.out).toContain("fix it by hand");
   } finally {
     await rm(r.dir, { recursive: true, force: true });
@@ -369,7 +370,7 @@ test("migrate --reviewed reads --ack as the other commands do", async () => {
       ...ack.flatMap((a) => ["--ack", a]),
     ];
     // c.md is newer: a review of it is said with --ack.
-    expect((await cli(args())).code).toBe(2);
+    expect((await cli(args())).code).toBe(1);
     expect((await cli(args("req/c"))).code).toBe(0);
     expect((await cli(args("/req/c.md"))).code).toBe(0);
     const missing = await cli(args("req/none.md"));
@@ -407,7 +408,7 @@ test("outside git, migrate takes --no-git, and named documents wait for the whol
     await mkdir(join(dir, "req"));
     await writeFile(join(dir, "req/a.md"), DOC("generated: { by: human:x }\n"));
     const out = await cli(["migrate", dir, "--write"]);
-    expect(out.code).toBe(2);
+    expect(out.code).toBe(1);
     expect(out.out).toContain("--no-git");
     expect(readConfig(dir).state).toBe("missing");
     // Without git: adaptrace.yml, and the document left is listed.
@@ -432,11 +433,11 @@ test("outside git, migrate takes --no-git, and named documents wait for the whol
       "human:sato",
       "--write",
     ]);
-    expect(named.code).toBe(2);
+    expect(named.code).toBe(1);
     expect(named.out).toContain("not migrated yet");
     expect(readConfig(r.bundle).state).toBe("missing");
     const noGit = await cli(["migrate", r.bundle, "--no-git"]);
-    expect(noGit.code).toBe(2);
+    expect(noGit.code).toBe(1);
     expect(noGit.out).toContain("--no-git is for a bundle outside git");
   } finally {
     await rm(r.dir, { recursive: true, force: true });
@@ -490,7 +491,7 @@ test("a later version's content_sha256 is told first, and --reviewed does not re
       "--by",
       "human:sato",
     ]);
-    expect(out.code).toBe(2);
+    expect(out.code).toBe(1);
     expect(out.out).toContain("update Adaptrace");
   } finally {
     await rm(r.dir, { recursive: true, force: true });
@@ -914,7 +915,7 @@ test("outside git, migrate is refused without --no-git, as git may have dated th
   try {
     await writeFile(join(dir, "r1.md"), DOC(""));
     const out = await cli(["migrate", dir, "--write"]);
-    expect(out.code).toBe(2);
+    expect(out.code).toBe(1);
     expect(out.out).toContain("--no-git");
     expect(readConfig(dir).state).toBe("missing");
   } finally {
@@ -974,7 +975,7 @@ test("migrate --reviewed --meaning-changed asks to acknowledge a newer dependenc
       "--by",
       "human:x",
     ]);
-    expect(out.code).toBe(2);
+    expect(out.code).toBe(1);
     expect(out.out.split("\n")[0]).toContain("--ack");
   } finally {
     await rm(r.dir, { recursive: true, force: true });
@@ -1002,7 +1003,7 @@ test("a shallow clone is refused before anything", async () => {
       "migrate",
       join(clone, "c", relative(r.dir, r.bundle)),
     ]);
-    expect(out.code).toBe(2);
+    expect(out.code).toBe(1);
     expect(out.out).toContain("shallow clone");
     expect(readConfig(join(clone, "c", relative(r.dir, r.bundle))).state).toBe(
       "missing",
@@ -1152,7 +1153,7 @@ test("a bundle with changes not committed is refused before anything", async () 
     // Written again after its deletion: no commit has this file.
     await r.write("req/a.md", DOC("generated: { by: human:x }\n"));
     const out = await cli(["migrate", r.bundle, "--write"]);
-    expect(out.code).toBe(2);
+    expect(out.code).toBe(1);
     expect(out.out).toContain("not committed");
     expect(readConfig(r.bundle).state).toBe("missing");
     expect(await r.read("req/a.md")).not.toContain("at:");
@@ -1332,7 +1333,7 @@ test("a refused migration dates the document once it is committed", async () => 
     r.commit();
     await r.write("req/c.md", DOC("generated: { by: human:x }\n"));
     const first = await cli(["migrate", r.bundle, "--write"]);
-    expect(first.code).toBe(2);
+    expect(first.code).toBe(1);
     expect(readConfig(r.bundle).state).toBe("missing");
     r.commit("2026-11-05T09:00:00+09:00");
     const again = await cli(["migrate", r.bundle, "--write"]);
@@ -1396,7 +1397,7 @@ test("migrate --reviewed leaves a generated without its at to the whole bundle's
       "--by",
       "human:x",
     ]);
-    expect(out.code).toBe(2);
+    expect(out.code).toBe(1);
     expect(out.out).toContain("adaptrace migrate on the whole bundle");
     const named = await cli([
       "migrate",
@@ -1425,7 +1426,7 @@ test("a document git ignores, and a repository git cannot read, are refused befo
     r.commit();
     await r.write("req/local.md", DOC("generated: { by: human:a }\n"));
     const ignored = await cli(["migrate", r.bundle, "--write"]);
-    expect(ignored.code).toBe(2);
+    expect(ignored.code).toBe(1);
     expect(ignored.out).toContain("req/local.md");
     expect(readConfig(r.bundle).state).toBe("missing");
   } finally {
@@ -1437,7 +1438,7 @@ test("a document git ignores, and a repository git cannot read, are refused befo
     await mkdir(join(dir, "b", "req"), { recursive: true });
     await writeFile(join(dir, "b/req/a.md"), DOC(""));
     const out = await cli(["migrate", join(dir, "b")]);
-    expect(out.code).toBe(2);
+    expect(out.code).toBe(1);
     expect(out.out).toContain("git cannot read");
   } finally {
     await rm(dir, { recursive: true, force: true });
@@ -1468,7 +1469,7 @@ test("a document git ignores is refused whatever records it has", async () => {
       DOC("verified: { by: human:x, at: 2026-01-01T00:00:00Z }\n"),
     );
     const out = await cli(["migrate", r.bundle]);
-    expect(out.code).toBe(2);
+    expect(out.code).toBe(1);
     expect(out.out).toContain("req/ign.md");
   } finally {
     await rm(r.dir, { recursive: true, force: true });
@@ -1503,7 +1504,7 @@ test("a document git ignores is found by its name as it is, quotes and all", asy
       DOC("verified: { by: human:x, at: 2026-01-01T00:00:00Z }\n"),
     );
     const out = await cli(["migrate", r.bundle]);
-    expect(out.code).toBe(2);
+    expect(out.code).toBe(1);
     expect(out.out).toContain('req/ign"q.md');
   } finally {
     await rm(r.dir, { recursive: true, force: true });
@@ -1517,7 +1518,7 @@ test("a rename not committed is named by its new path once", async () => {
     r.commit();
     r.git("mv", ".adaptrace/req/a.md", ".adaptrace/req/b.md");
     const out = await cli(["migrate", r.bundle]);
-    expect(out.code).toBe(2);
+    expect(out.code).toBe(1);
     expect(out.out).toContain("(.adaptrace/req/b.md)");
   } finally {
     await rm(r.dir, { recursive: true, force: true });
@@ -1645,13 +1646,12 @@ test("migrate --reviewed makes every record anew that the rules do not read, kee
     // A usable generated stays, and the review goes to verified; with
     // --meaning-changed on a content generated already records, refused.
     await stamp(r.bundle, "req/b.md", "human:y");
-    const b = await r.read("req/b.md");
+    // Nothing tells a change (no request, no dependency changed): refused.
+    // The legacy timestamp makes it one migrate --reviewed takes.
+    const stamped = await r.read("req/b.md");
     await r.write(
       "req/b.md",
-      b.replace(
-        "---\n\n",
-        "review_requested:\n  - { by: adaptrace/1, at: 2099-01-01 }\n---\n\n",
-      ),
+      stamped.replace("---\n\n", "timestamp: 2026-01-01T00:00:00Z\n---\n\n"),
     );
     r.commit();
     const same = await cli([
@@ -1664,8 +1664,31 @@ test("migrate --reviewed makes every record anew that the rules do not read, kee
       "--by",
       "human:z",
     ]);
-    expect(same.code).toBe(2);
+    expect(same.code).toBe(1);
     expect(same.out).toContain("leave out --meaning-changed");
+    const b = await r.read("req/b.md");
+    await r.write(
+      "req/b.md",
+      b
+        .replace("timestamp: 2026-01-01T00:00:00Z\n", "")
+        .replace(
+          "---\n\n",
+          "review_requested:\n  - { by: adaptrace/1, at: 2099-01-01 }\n---\n\n",
+        ),
+    );
+    r.commit();
+    // A request tells the meaning may have changed (ADR-098): planned.
+    const told = await cli([
+      "migrate",
+      "req/b.md",
+      "--bundle",
+      r.bundle,
+      "--reviewed",
+      "--meaning-changed",
+      "--by",
+      "human:z",
+    ]);
+    expect(told.code).toBe(0);
     const kept = await cli([
       "migrate",
       "req/b.md",
@@ -1706,7 +1729,7 @@ test("migrate --reviewed refuses a document with validate's errors", async () =>
       "--by",
       "human:z",
     ]);
-    expect(out.code).toBe(2);
+    expect(out.code).toBe(1);
     expect(out.out).toContain("validate reports errors");
   } finally {
     await rm(r.dir, { recursive: true, force: true });
@@ -1918,7 +1941,7 @@ test("--no-git is refused on a migrated bundle, and with named documents", async
     await r.write("req/a.md", DOC(GENERATED));
     r.commit();
     const whole = await cli(["migrate", r.bundle, "--no-git"]);
-    expect(whole.code).toBe(2);
+    expect(whole.code).toBe(1);
     expect(whole.out).toContain("--no-git is for the first migration");
     const named = await cli([
       "migrate",
@@ -1935,7 +1958,7 @@ test("--no-git is refused on a migrated bundle, and with named documents", async
   }
 });
 
-test("set --unset timestamp in a bundle not migrated yet is told to migrate first", async () => {
+test("set --unset timestamp in a bundle not migrated yet is told to migrate the bundle first", async () => {
   const r = await repo();
   try {
     await r.write("req/a.md", DOC("timestamp: 2026-01-01T00:00:00Z\n"));
@@ -1950,10 +1973,13 @@ test("set --unset timestamp in a bundle not migrated yet is told to migrate firs
       "--bundle",
       r.bundle,
     ]);
+    // A usage error, whatever the bundle's state (ADR-095): its advice
+    // starts with the whole bundle's migration.
     expect(out.code).toBe(2);
     const first = out.out.split("\n")[0] ?? "";
-    expect(first).toContain("run adaptrace migrate");
-    expect(first).not.toContain("--reviewed");
+    expect(first).toContain(
+      "in a bundle not migrated yet, run adaptrace migrate on the whole bundle first",
+    );
   } finally {
     await rm(r.dir, { recursive: true, force: true });
   }
@@ -2247,17 +2273,19 @@ test("migrate <document> --by tells a named document that has content_sha256 alr
   }
 });
 
-test("the first migration in git keeps stale as it was: a date git gives now is not compared (ADR-088)", async () => {
+test("the first migration in git compares the dates git gives too (ADR-099)", async () => {
   const r = await repo();
   try {
     await mkdir(join(r.bundle, "tasks"), { recursive: true });
-    // x has no date; d, dated, depends on it. stale did not compare them.
+    // x has no date; d, dated before x's commit, depends on it: older
+    // than x by git, so stale shows it, as when the dates were taken
+    // before the migration.
     await r.write("req/x.md", DOC(""));
     await r.write(
       "tasks/d.md",
       "---\ntype: Task\ntitle: D\ndepends_on: /req/x.md\ngenerated: { by: human:sato, at: 2026-11-05T10:00:00+09:00 }\n---\n\n# D\n",
     );
-    // e has no date; it depends on y, dated.
+    // e has no date; it depends on y, dated before e's commit: not older.
     await r.write(
       "req/y.md",
       DOC("generated: { by: human:sato, at: 2026-11-10T10:00:00+09:00 }\n"),
@@ -2277,7 +2305,222 @@ test("the first migration in git keeps stale as it was: a date git gives now is 
     ).stale
       .filter((s) => s.reasons.some((x) => x.kind === "older-than-dependency"))
       .map((s) => s.path);
+    expect(listed).toEqual(["tasks/d.md"]);
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
+test("the first migration takes a document and a dependency git dates in one commit as written against it (ADR-099)", async () => {
+  const r = await repo();
+  try {
+    await mkdir(join(r.bundle, "tasks"), { recursive: true });
+    // Neither has a date: git gives both the same one.
+    await r.write("req/x.md", DOC(""));
+    await r.write(
+      "tasks/d.md",
+      "---\ntype: Task\ntitle: D\ndepends_on: /req/x.md\n---\n\n# D\n",
+    );
+    r.commit("2026-11-20T10:00:00+09:00");
+    expect((await cli(["migrate", r.bundle, "--write"])).code).toBe(0);
+    expect(await r.read("tasks/d.md")).toContain("dependency_versions:");
+    const after = await cli(["stale", r.bundle, "--format", "json"]);
+    const listed = (
+      JSON.parse(after.out.slice(after.out.indexOf("{"))) as {
+        stale: { path: string; reasons: { kind: string }[] }[];
+      }
+    ).stale
+      .filter((s) => s.reasons.some((x) => x.kind === "older-than-dependency"))
+      .map((s) => s.path);
     expect(listed).toEqual([]);
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
+test("the first migration shows a document with no date that git dates before a dependency, as migrate-dates did before it (ADR-099)", async () => {
+  const r = await repo();
+  try {
+    await mkdir(join(r.bundle, "tasks"), { recursive: true });
+    await r.write("req/x.md", DOC(""));
+    await r.write(
+      "tasks/d.md",
+      "---\ntype: Task\ntitle: D\ndepends_on: /req/x.md\n---\n\n# D\n",
+    );
+    r.commit("2026-11-20T10:00:00+09:00");
+    // x changes in a later commit: d, with no date of its own, is older.
+    await r.write("req/x.md", `${DOC("")}\nChanged.\n`);
+    r.commit("2026-11-25T10:00:00+09:00");
+    expect((await cli(["migrate", r.bundle, "--write"])).code).toBe(0);
+    const after = await cli(["stale", r.bundle, "--format", "json"]);
+    const d = (
+      JSON.parse(after.out.slice(after.out.indexOf("{"))) as {
+        stale: { path: string; reasons: { kind: string; since?: string }[] }[];
+      }
+    ).stale.find((s) => s.path === "tasks/d.md");
+    expect(
+      d?.reasons.find((x) => x.kind === "older-than-dependency")?.since,
+    ).toBe("never");
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
+test("the first migration compares a document dated by a verified alone by the date git gives it, as migrate-dates did (ADR-099)", async () => {
+  const r = await repo();
+  try {
+    await mkdir(join(r.bundle, "tasks"), { recursive: true });
+    await r.write(
+      "req/y.md",
+      DOC("generated: { by: human:sato, at: 2026-11-10T10:00:00+09:00 }\n"),
+    );
+    // d was reviewed before y changed, and has no content date: git
+    // dates its content on its commit, after y, as migrate-dates did, so
+    // it is taken as written against y.
+    await r.write(
+      "tasks/d.md",
+      "---\ntype: Task\ntitle: D\ndepends_on: /req/y.md\nverified: { by: human:sato, at: 2026-11-01T10:00:00+09:00 }\n---\n\n# D\n",
+    );
+    r.commit("2026-11-20T10:00:00+09:00");
+    const olderOf = (out: string) =>
+      (
+        JSON.parse(out.slice(out.indexOf("{"))) as {
+          stale: { path: string; reasons: { kind: string }[] }[];
+        }
+      ).stale
+        .filter((s) =>
+          s.reasons.some((x) => x.kind === "older-than-dependency"),
+        )
+        .map((s) => s.path);
+    expect((await cli(["migrate", r.bundle, "--write"])).code).toBe(0);
+    const after = await cli(["stale", r.bundle, "--format", "json"]);
+    expect(olderOf(after.out)).toEqual([]);
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
+test("the first migration compares with the date git gives a dependency dated by a verified alone, as migrate-dates did (ADR-099)", async () => {
+  const r = await repo();
+  try {
+    await mkdir(join(r.bundle, "tasks"), { recursive: true });
+    // d has no date; git dates it 11-20. y was dated by its review on
+    // 11-01, though git dates its last commit later, on 11-25.
+    await r.write(
+      "tasks/d.md",
+      "---\ntype: Task\ntitle: D\ndepends_on: /req/y.md\n---\n\n# D\n",
+    );
+    await r.write(
+      "req/y.md",
+      DOC("verified: { by: human:sato, at: 2026-11-01T10:00:00+09:00 }\n"),
+    );
+    r.commit("2026-11-20T10:00:00+09:00");
+    await r.write(
+      "req/y.md",
+      `${DOC("verified: { by: human:sato, at: 2026-11-01T10:00:00+09:00 }\n")}\nTypo fixed.\n`,
+    );
+    r.commit("2026-11-25T10:00:00+09:00");
+    expect((await cli(["migrate", r.bundle, "--write"])).code).toBe(0);
+    // git dates y on 11-25, after d: d is not written against it.
+    expect(await r.read("tasks/d.md")).not.toContain("/req/y.md:");
+    const after = await cli(["stale", r.bundle, "--format", "json"]);
+    const d = (
+      JSON.parse(after.out.slice(after.out.indexOf("{"))) as {
+        stale: { path: string; reasons: { kind: string }[] }[];
+      }
+    ).stale.find((s) => s.path === "tasks/d.md");
+    expect(
+      d?.reasons.some((x) => x.kind === "older-than-dependency") ?? false,
+    ).toBe(true);
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
+test("the first migration takes a document dated by a verified alone and an undated dependency of one commit as written against it (ADR-099)", async () => {
+  const r = await repo();
+  try {
+    await mkdir(join(r.bundle, "tasks"), { recursive: true });
+    await r.write("req/x.md", DOC(""));
+    await r.write(
+      "tasks/d.md",
+      "---\ntype: Task\ntitle: D\ndepends_on: /req/x.md\nverified: { by: human:sato, at: 2026-11-01T10:00:00+09:00 }\n---\n\n# D\n",
+    );
+    r.commit("2026-11-20T10:00:00+09:00");
+    expect((await cli(["migrate", r.bundle, "--write"])).code).toBe(0);
+    expect(await r.read("tasks/d.md")).toContain("/req/x.md:");
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
+test("migrate writes no hash for content keys outside the simple forms, from git or from a legacy sha256 (ADR-091)", async () => {
+  const r = await repo();
+  try {
+    const tagged = (fm: string) =>
+      DOC(fm).replace("title: A\n", "title: !!str 12\n");
+    // From git: recorded and committed, unchanged since.
+    await r.write("req/a.md", tagged(GENERATED));
+    // From a legacy sha256 in the generated entry, matching the content.
+    const b = tagged(GENERATED);
+    const hash = documentHash(b, "req/b.md");
+    await r.write(
+      "req/b.md",
+      b.replace(
+        /^(generated: \{[^\n]*?) \}$/m,
+        `$1, sha256: { frontmatter: "${hash?.frontmatter}", body: "${hash?.body}" } }`,
+      ),
+    );
+    r.commit();
+    const out = await cli(["migrate", "--bundle", r.bundle, "--write"]);
+    expect(out.out).toContain("req/a.md");
+    expect(await r.read("req/a.md")).not.toContain("content_sha256");
+    expect(await r.read("req/b.md")).not.toContain("content_sha256");
+    // Named, with the person's word: refused, to be fixed by hand.
+    const named = await cli([
+      "migrate",
+      "req/a.md",
+      "--bundle",
+      r.bundle,
+      "--by",
+      "human:z",
+      "--write",
+    ]);
+    expect(named.out).toContain("validate reports errors");
+    // What the commands advise: the shape by hand, not migrate again.
+    const issues = formIssues(await loadBundle(r.bundle), undefined, {
+      errors: false,
+    });
+    // A legacy timestamp, which a review would otherwise bring to the rules.
+    await r.write("req/c.md", tagged("generated: 2026-11-01T10:00:00+09:00\n"));
+    // A legacy sha256 in a form the edit cannot write (a comment).
+    const d = tagged(GENERATED).replace(
+      "type: Requirement\n",
+      "type: Requirement # x\n",
+    );
+    const dh = documentHash(d, "req/d.md");
+    await r.write(
+      "req/d.md",
+      d.replace(
+        /^(generated: \{[^\n]*?) \}$/m,
+        `$1, sha256: { frontmatter: "${dh?.frontmatter}", body: "${dh?.body}" } }`,
+      ),
+    );
+    const issues2 = formIssues(await loadBundle(r.bundle), undefined, {
+      errors: false,
+    });
+    expect(issues2.find((x) => x.path === "req/c.md")?.remedy.kind).toBe(
+      "hand",
+    );
+    expect(issues2.find((x) => x.path === "req/d.md")?.reason).toContain(
+      "not in the simple forms",
+    );
+    for (const p of ["req/a.md", "req/b.md"]) {
+      const i = issues.find((x) => x.path === p);
+      expect(i?.reason).toContain("not in the simple forms");
+      expect(i?.remedy.kind).toBe("hand");
+    }
+    expect(await r.read("req/a.md")).not.toContain("content_sha256");
   } finally {
     await rm(r.dir, { recursive: true, force: true });
   }

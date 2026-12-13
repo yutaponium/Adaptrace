@@ -345,9 +345,10 @@ test("propose_review proposes what review writes, with a body fixed in the revie
     withoutTimes(await readFile(p, "utf8")),
   );
   expect(await readFile(join(a, "tasks/setup.md"), "utf8")).toBe(linked);
-  // meaningChanged with nothing changed names the parameter.
+  // meaningChanged with nothing changed names the parameter: a document
+  // with no request and no dependency changed (ADR-098).
   const nothing = await mcp.call("propose_review", {
-    path: "tasks/setup.md",
+    path: "decisions/sns.md",
     meaningChanged: true,
     by: "human:sato",
   });
@@ -403,9 +404,16 @@ test("the record tools refuse what the CLI refuses", async () => {
   const same = await mcp.call("propose_supersede", {
     old: "decisions/mail.md",
     new: "decisions/mail.md",
+    by: "human:sato",
   });
   expect(same.isError).toBe(true);
   expect(same.text).toBe("the old and the new document are the same");
+  // by is needed for propose_supersede too, as --by is for supersede.
+  const supersedeNoBy = await mcp.call("propose_supersede", {
+    old: "decisions/mail.md",
+    new: "decisions/sns.md",
+  });
+  expect(supersedeNoBy.isError).toBe(true);
   // by is needed, as --by is for the CLI.
   const noBy = await mcp.call("propose_review", { path: "tasks/setup.md" });
   expect(noBy.isError).toBe(true);

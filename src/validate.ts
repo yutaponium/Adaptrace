@@ -1,6 +1,11 @@
 import { type Bundle, type Concept, findLine } from "./bundle";
 import { buildGraph, findCycles, type Graph } from "./graph";
-import { BASELINE_KEY, baselineHash, HASH_METHOD } from "./hash";
+import {
+  BASELINE_KEY,
+  baselineHash,
+  contentShapeProblem,
+  HASH_METHOD,
+} from "./hash";
 import { forEachProseLine } from "./links";
 import { realDay } from "./list";
 import {
@@ -15,7 +20,7 @@ import {
   OKF_VERSION,
   writtenNullKeys,
 } from "./schema";
-import { SEEN_KEY, SEEN_VALUE } from "./seen";
+import { isSeenEntry, SEEN_KEY } from "./seen";
 import { canonical, suggestKey, suggestType } from "./spelling";
 
 export type Severity = "error" | "warning";
@@ -45,6 +50,19 @@ function checkConcept(concept: Concept, issues: Issue[]) {
       line: findLine(concept, new RegExp(`^${key}\\s*:`)),
       message,
     });
+
+  // The content keys in the simple forms (ADR-091): the content hash is
+  // defined for it only, so another YAML parser gives the same hash.
+  const shape = contentShapeProblem(concept.frontmatterLines.slice(1, -1), fm);
+  if (shape !== null) {
+    issues.push({
+      severity: "error",
+      code: "non-json-content",
+      file: concept.path,
+      line: 1,
+      message: `${shape}: fix it by hand`,
+    });
+  }
 
   const type = fm.type;
   if (typeof type !== "string" || type.trim() === "") {
@@ -225,8 +243,8 @@ function checkConcept(concept: Concept, issues: Issue[]) {
     );
   }
 
-  // The version of each dependency last reviewed (ADR-088): a mapping from
-  // a bundle absolute path to 'v1:' and 64 hexadecimal digits. Another
+  // The version of each dependency last reviewed (ADR-088, ADR-092): a
+  // mapping from a bundle absolute path to { by, at, verified, of }. Another
   // shape is not read, and stale lists the document against each
   // dependency.
   const seen = fm[SEEN_KEY];
@@ -236,15 +254,14 @@ function checkConcept(concept: Concept, issues: Issue[]) {
       typeof seen !== "object" ||
       Array.isArray(seen) ||
       Object.entries(seen as Record<string, unknown>).some(
-        ([k, v]) =>
-          !k.startsWith("/") || typeof v !== "string" || !SEEN_VALUE.test(v),
+        ([k, v]) => !k.startsWith("/") || !isSeenEntry(v),
       ))
   ) {
     at(
-      "invalid-dependency-hash",
+      "invalid-dependency-versions",
       "warning",
       SEEN_KEY,
-      `'${SEEN_KEY}' must be a mapping from a bundle path starting with '/' to '${HASH_METHOD}:' and 64 lowercase hexadecimal digits; adaptrace review writes it`,
+      `'${SEEN_KEY}' must be a mapping from a bundle path starting with '/' to { by, at } with an optional 'verified: true' and an 'of' of two 8-digit lowercase hexadecimal numbers joined by '/'; adaptrace review writes it`,
     );
   }
 

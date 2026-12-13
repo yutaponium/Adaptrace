@@ -10,10 +10,10 @@ created: { by: claude-code/claude-opus-5-5, at: 2026-12-08T13:44:05Z }
 modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-08T14:17:17Z, sha256: { frontmatter: "v1:e46f209453ce0c7a4b3801b835bdbeb9c89cf2bd489b1d64bef2b59b24276293", body: "v1:2bc499ce6304ac5cefb9be1c8f2bfe674852d8b0076cbc661eb115c170fa422a" } }
 content_sha256: { frontmatter: "v1:e46f209453ce0c7a4b3801b835bdbeb9c89cf2bd489b1d64bef2b59b24276293", body: "v1:2bc499ce6304ac5cefb9be1c8f2bfe674852d8b0076cbc661eb115c170fa422a" }
-dependency_sha256:
-  /decisions/adr-063-semantics.md: v1:9b125e778484181bc0a42765daad937c6f2aa1489ffa973bcd2a6b89d74b73e8
-  /decisions/adr-064-content-hash.md: v1:9b125e778484181bc0a42765daad937c6f2aa1489ffa973bcd2a6b89d74b73e8
-  /decisions/adr-075-release-v2.md: v1:12e84b13b12a19c260ad20400c6c3625730b98dd935fbc6f6e3a2bfbe487b504
+dependency_versions:
+  /decisions/adr-063-semantics.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T21:52:23+09:00, of: e46f2094/2bc499ce }
+  /decisions/adr-064-content-hash.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T21:52:23+09:00, of: e46f2094/2bc499ce }
+  /decisions/adr-075-release-v2.md: { by: claude-code/claude-opus-5-5, at: 2026-12-07T15:14:39Z, of: e46f2094/2bc499ce }
 ---
 
 # `stamp --backfill` に文書を指定したときは、gitで確認できない文書にも、人の確認を根拠にハッシュを追加する

@@ -17,6 +17,7 @@ import {
   parseTimeout,
   pickFormat,
   pickOrder,
+  RefusedError,
   UsageError,
 } from "../shared";
 
@@ -50,7 +51,7 @@ export async function runEstimate({
       ? changedBy(buildGraph(bundle), request)
       : [...new Set([dir ?? "", ...rest].map(find))];
   if (targets.length === 0) {
-    throw new UsageError(
+    throw new RefusedError(
       `${request} names no documents in changes; give the documents the change starts from`,
     );
   }

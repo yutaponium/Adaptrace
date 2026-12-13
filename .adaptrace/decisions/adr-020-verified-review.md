@@ -11,10 +11,10 @@ depends_on:
   - /decisions/adr-013-llm-assess.md
 verified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00, sha256: { frontmatter: "v1:cbe02318a17a2d6e6f32a4c00e0db70049b0fb658a1c65e14a2e571a4c57993b", body: "v1:35cb9d3f92a6c2b1d42bc53f92d05df53a9f3a9d6a5d4d02f1a50f949e591e1c" } }
 content_sha256: { frontmatter: "v1:cbe02318a17a2d6e6f32a4c00e0db70049b0fb658a1c65e14a2e571a4c57993b", body: "v1:35cb9d3f92a6c2b1d42bc53f92d05df53a9f3a9d6a5d4d02f1a50f949e591e1c" }
-dependency_sha256:
-  /decisions/adr-010-last-updated.md: v1:ab67187723e3681dfa1be14f164edd75fe8cea5ef4219ece71270c81ba0ffa54
-  /decisions/adr-012-mcp-server.md: v1:ab67187723e3681dfa1be14f164edd75fe8cea5ef4219ece71270c81ba0ffa54
-  /decisions/adr-013-llm-assess.md: v1:578b4101ac8d9b710f569732348190bdc2787b34741330b8613275bd3dbd3f42
+dependency_versions:
+  /decisions/adr-010-last-updated.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: cbe02318/35cb9d3f }
+  /decisions/adr-012-mcp-server.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: cbe02318/35cb9d3f }
+  /decisions/adr-013-llm-assess.md: { by: claude-code/opus-5.5, at: 2026-10-29T12:00:00+09:00, of: cbe02318/35cb9d3f }
 ---
 
 # 見直して変更が要らなかったことはverifiedに記録し、下流の文書を古くしない

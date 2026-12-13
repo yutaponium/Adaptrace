@@ -9,7 +9,7 @@ import { z } from "zod";
 import type { AssessContext, AssessItem } from "./assess";
 import type { Bundle } from "./bundle";
 import { adviceOf, configIssue, formIssueOf } from "./conformance";
-import { staleGenerated } from "./drift";
+import { latestRecords, staleGenerated } from "./drift";
 import { addVerified, editFrontmatter, parseDocument } from "./frontmatter";
 import { UNSAFE_BASELINE } from "./hash";
 import { type Proposal, proposal } from "./propose";
@@ -42,7 +42,9 @@ export function buildPrompt(ctx: AssessContext, item: AssessItem): string {
   const change =
     item.change === null
       ? `The earlier version of ${ctx.target} is not known. Its current text:\n\n${fence(ctx.content)}`
-      : `What changed in ${ctx.target} since ${item.path} was last committed (unified diff):\n\n${fence(item.change)}`;
+      : item.change === ""
+        ? `${ctx.target} has not changed since ${item.path} was last committed, but ${item.path} is listed to review against it (a review request, or a change not recorded against it). Its current text:\n\n${fence(ctx.content)}`
+        : `What changed in ${ctx.target} since ${item.path} was last committed (unified diff):\n\n${fence(item.change)}`;
   return `You review project documents (requirements, decisions, tasks, risks) kept as Markdown with YAML frontmatter.
 
 ${item.path} ${item.kinds.join(", ")} ${ctx.target}. ${ctx.target} has changed. Decide whether ${item.path} needs to be updated because of that change.
@@ -283,30 +285,34 @@ export async function assess(
   const current = validate(bundle);
   return mapLimited(ctx.items, options.jobs ?? DEFAULT_JOBS, async (item) => {
     const base = { path: item.path, kinds: item.kinds };
-    let judgment: Judgment;
-    let unchanged = false;
-    if (item.change === "") {
-      unchanged = true;
-      judgment = {
-        verdict: "none",
-        reason: `${ctx.target} has not changed since ${item.path} was last committed (${item.baseline?.commit.slice(0, 7)}).`,
-        body: null,
+    if (item.unchanged) {
+      // Its version is the one the dependent was last reviewed against, no
+      // request is left and git shows no change (ADR-101): nothing to
+      // review, so no review to record either.
+      return {
+        ...base,
+        judgment: {
+          verdict: "none",
+          reason: `${ctx.target} has not changed since ${item.path} was last reviewed against it, nor since ${item.path} was last committed (${item.baseline?.commit.slice(0, 7)}).`,
+          body: null,
+        },
+        unchanged: true,
+        proposal: null,
       };
-    } else {
-      const run = await runCommand(
-        options.command,
-        buildPrompt(ctx, item),
-        options.timeoutMs,
-      );
-      if (!run.ok) {
-        return { ...base, judgment: null, error: run.error, proposal: null };
-      }
-      const parsed = parseJudgment(run.stdout);
-      if (!parsed.ok) {
-        return { ...base, judgment: null, error: parsed.error, proposal: null };
-      }
-      judgment = parsed.judgment;
     }
+    const run = await runCommand(
+      options.command,
+      buildPrompt(ctx, item),
+      options.timeoutMs,
+    );
+    if (!run.ok) {
+      return { ...base, judgment: null, error: run.error, proposal: null };
+    }
+    const parsed = parseJudgment(run.stdout);
+    if (!parsed.ok) {
+      return { ...base, judgment: null, error: parsed.error, proposal: null };
+    }
+    const judgment = parsed.judgment;
     let body =
       judgment.verdict !== "none" && typeof judgment.body === "string"
         ? withoutFrontmatter(judgment.body)
@@ -338,7 +344,6 @@ export async function assess(
       return {
         ...base,
         judgment,
-        ...(unchanged ? { unchanged } : {}),
         error: timed.error,
         proposal: null,
       };
@@ -352,7 +357,6 @@ export async function assess(
       return {
         ...base,
         judgment,
-        ...(unchanged ? { unchanged } : {}),
         withheld: `no record proposed: ${refused}`,
         proposal: null,
       };
@@ -362,7 +366,6 @@ export async function assess(
       return {
         ...base,
         judgment,
-        ...(unchanged ? { unchanged } : {}),
         withheld: `no record proposed: ${item.path}: ${issue.reason}; ${adviceOf(issue)}`,
         proposal: null,
       };
@@ -376,8 +379,22 @@ export async function assess(
       return {
         ...base,
         judgment,
-        ...(unchanged ? { unchanged } : {}),
         withheld: `no record proposed: ${item.path}: ${drift.message}`,
+        proposal: null,
+      };
+    }
+    // Never recorded: verified alone would be left, which validate warns
+    // about; as review refuses it (ADR-097).
+    if (
+      reviewed &&
+      !moves &&
+      concept !== undefined &&
+      latestRecords(concept.frontmatter).length === 0
+    ) {
+      return {
+        ...base,
+        judgment,
+        withheld: `no verified proposed: ${item.path} has no record of its content (generated); record its content as it is with adaptrace stamp first (propose_stamp), or record the review with adaptrace review --meaning-changed (propose_review with meaningChanged: true) when its meaning changed (ADR-103)`,
         proposal: null,
       };
     }
@@ -391,7 +408,6 @@ export async function assess(
       return {
         ...base,
         judgment,
-        ...(unchanged ? { unchanged } : {}),
         withheld: `no verified proposed: ${item.path} is also older than ${hidden.join(", ")}, which this assessment did not look at; review it against them too, then record the review, naming ${ctx.target} and each of them (adaptrace review with --ack for each, or propose_review with ack)`,
         proposal: null,
       };
@@ -410,7 +426,7 @@ export async function assess(
       stamp === null || !reviewed || recorded === null
         ? null
         : withRecordedContent(withModified(recorded, stamp), item.path);
-    // The dependencies reviewed, in dependency_sha256 (ADR-088): all for a
+    // The dependencies reviewed, in dependency_versions (ADR-088): all for a
     // verified (none other is hidden, as checked above); for an update,
     // only the one assessed, which the update answers.
     const text =
@@ -428,7 +444,6 @@ export async function assess(
       return {
         ...base,
         judgment,
-        ...(unchanged ? { unchanged } : {}),
         error:
           recorded === null || stamp === null
             ? "could not add to verified without losing an earlier entry; edit it by hand"
@@ -441,7 +456,6 @@ export async function assess(
     return {
       ...base,
       judgment,
-      ...(unchanged ? { unchanged } : {}),
       proposal:
         text === null
           ? null

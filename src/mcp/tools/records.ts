@@ -6,7 +6,6 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import pkg from "../../../package.json";
 import type { Bundle } from "../../bundle";
 import { withFiles } from "../../bundle";
 import { migrateToJson } from "../../cli/commands/migrate";
@@ -158,7 +157,7 @@ export function registerProposeLink(
     {
       title: "Propose a change of dependencies",
       description:
-        "Add or remove dependencies of a document, as adaptrace link does (supersedes is only removed; propose_supersede adds it): each new dependency gets a review request, or, with reviewed: true, a review (verified); a draft gets generated instead, and reviewed is refused for it. Nothing is written; do not apply the result when errors is true (the CLI would not write it).",
+        "Add or remove dependencies of a document, as adaptrace link does (supersedes is only removed; propose_supersede adds it): each new dependency gets a review request, or, with reviewed: true, a review (verified); removing alone writes only modified, or, with meaningChanged: true (the person judged the change changed its meaning), generated, so its dependents are to be reviewed; meaningChanged with add needs reviewed (ADR-093). A draft gets generated instead, and reviewed and meaningChanged are refused for it. Nothing is written; do not apply the result when errors is true (the CLI would not write it).",
       inputSchema: {
         path: z.string(),
         add: z.array(DEPENDENCY).optional(),
@@ -169,12 +168,18 @@ export function registerProposeLink(
           .describe(
             "The person judged that the body still holds under the new dependencies",
           ),
+        meaningChanged: z
+          .boolean()
+          .optional()
+          .describe(
+            "The person judged that the change changed the meaning of the document: generated is written",
+          ),
         by: BY,
         ack: ACK,
       },
       annotations: READ_ONLY,
     },
-    async ({ path, add, remove, reviewed, by, ack }) => {
+    async ({ path, add, remove, reviewed, meaningChanged, by, ack }) => {
       const bundle = await open();
       const found = findConcept(bundle, path);
       if (found === null) return fail(`'${path}' is not a document`);
@@ -190,7 +195,12 @@ export function registerProposeLink(
           options(remove),
           readerOf(bundle),
           { by, at: isoSeconds(new Date()) },
-          { reviewed: reviewed ?? false, ack, given: false },
+          {
+            reviewed: reviewed ?? false,
+            meaningChanged: meaningChanged ?? false,
+            ack,
+            given: false,
+          },
         ),
       );
       if ("error" in change) return failed(change.error);
@@ -222,7 +232,7 @@ export function registerProposeStamp(
     {
       title: "Propose recording a change of the content",
       description:
-        "Record that the content of documents was changed (generated), and content_sha256 with the hash of the content, as adaptrace stamp does. Use it after editing a document by hand when the change is no review. To record a review, a wording fix included, use propose_review (ADR-089), which also settles review requests. Nothing is written; do not apply the result when errors is true (the CLI would not write it).",
+        "Record that the content of documents was changed (generated), and content_sha256 with the hash of the content, as adaptrace stamp does. Use it after editing a document by hand when the change is no review. To record a review, a wording fix included, use propose_review (ADR-089), which also settles review requests. A first record of a document written by hand (no content_sha256) also writes its version to the dependents with a record and no entry for it (ADR-103): they are in changes (record dependency_versions) and files. Nothing is written; do not apply the result when errors is true (the CLI would not write it).",
       inputSchema: {
         paths: z.array(z.string()).min(1),
         by: BY,
@@ -264,7 +274,7 @@ export function registerProposeStamp(
           found,
           readerOf(bundle),
           { by, at: isoSeconds(new Date()) },
-          { verified: false, given: false },
+          { verified: false, given: false, firstVersion: true },
         ),
       );
       if ("error" in plan) return failed(plan.error);
@@ -295,15 +305,14 @@ export function registerProposeSupersede(
     {
       title: "Propose replacing a document with a new one",
       description:
-        "Replace an old document (a decision, for example) with a new one, as adaptrace supersede does: the new one takes over what the old one satisfies, depends on and blocks; the old one becomes deprecated; live documents that pointed at it point at the new one, with a review request. Nothing is written; do not apply the result when errors is true (the CLI would not write it).",
+        "Replace an old document (a decision, for example) with a new one, as adaptrace supersede does: the new one takes over what the old one satisfies, depends on and blocks; the old one becomes deprecated; live documents that pointed at it point at the new one, with a review request; a draft (status: draft) gets none, and its generated moves instead, as propose_link records a draft (requested null, stamped set; ADR-096). Nothing is written; do not apply the result when errors is true (the CLI would not write it).",
       inputSchema: {
         old: z.string(),
         new: z.string(),
         by: z
           .string()
           .refine((s) => s.trim() !== "", "by must not be empty")
-          .optional()
-          .describe("Who replaces it (default adaptrace/<version>)"),
+          .describe("Who decided the replacement, such as human:sato"),
       },
       annotations: READ_ONLY,
     },
@@ -315,7 +324,7 @@ export function registerProposeSupersede(
       if (newPath === null) return fail(`'${newArg}' is not a document`);
       const plan = planned(() =>
         planSupersede(bundle, oldPath, newPath, readerOf(bundle), {
-          by: by ?? `adaptrace/${pkg.version}`,
+          by,
           at: isoSeconds(new Date()),
           given: false,
         }),
@@ -359,7 +368,7 @@ export function registerProposeReview(
           .boolean()
           .optional()
           .describe(
-            "The review changed the meaning of the body: generated, not verified. Leave it out for no change or a wording fix",
+            "The review changed the meaning of the body: generated, not verified. Leave it out for no change or a wording fix. With the body unchanged, it records that a change of a dependency, or what a review request tells, changed the meaning (ADR-098); refused when the document has neither",
           ),
         because: z
           .array(z.string())

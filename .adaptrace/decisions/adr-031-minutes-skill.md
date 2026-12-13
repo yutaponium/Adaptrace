@@ -12,12 +12,12 @@ depends_on:
   - /decisions/adr-029-no-git-dates.md
   - /decisions/adr-030-weekly-skill.md
 content_sha256: { frontmatter: "v1:55703b1193647859bc18d90c0aba1c99e6602d187a999d840722215af9386663", body: "v1:cbc20b4fe6c34252e2337faee45878edc394fa19ee7919209f16bf21ef4d1757" }
-dependency_sha256:
-  /decisions/adr-015-extract.md: v1:0fb6c48c0a5b544005d6f4a9ddb7d4d31fe6dad4a4cba8d3c76287124ad29148
-  /decisions/adr-026-adopt-skill.md: v1:ee0fa89b2991870b8eace3d51eb9eb13ec97394d9cea4831d1eeaf2f4837fd95
-  /decisions/adr-027-change-request-skill.md: v1:10577084ed6788bba4ead6ed91330b9031242acd3a33e75410a362e002ff6127
-  /decisions/adr-029-no-git-dates.md: v1:9ad1b91bc1e210890f50c19914627d55298184962e9dc121d1bfccc62928a9dd
-  /decisions/adr-030-weekly-skill.md: v1:12905ce895efd52d1f21b17e5aff02051384de19710c189b4a50de972aab81ba
+dependency_versions:
+  /decisions/adr-015-extract.md: { by: claude-code/opus-5.5, at: 2026-10-29T15:00:00+09:00, of: 55703b11/cbc20b4f }
+  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 55703b11/cbc20b4f }
+  /decisions/adr-027-change-request-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:59:00+09:00, of: 55703b11/cbc20b4f }
+  /decisions/adr-029-no-git-dates.md: { by: claude-code/opus-5.5, at: 2026-11-26T01:02:35+09:00, of: 55703b11/cbc20b4f }
+  /decisions/adr-030-weekly-skill.md: { by: claude-code/opus-5.5, at: 2026-11-26T01:45:36+09:00, of: 55703b11/cbc20b4f }
 ---
 
 # 議事録の取り込みは、skillが議事録をMeetingの文書にしてから、文書を作り、既存の文書も差分で更新する

@@ -90,7 +90,7 @@ async function refusedEverywhere(
       dir,
       "--write",
     ]);
-    expect([name, r.code]).toEqual([name, 2]);
+    expect([name, r.code]).toEqual([name, 1]);
     const line = r.err.split("\n")[0] ?? "";
     expect(line).toContain(`tasks/setup.md: ${reason}`);
     expect(line).toContain(advice);
@@ -165,7 +165,7 @@ test("supersede refuses a new document whose latest record has no hash", async (
     "--write",
   ];
   const r = await cli(args);
-  expect(r.code).toBe(2);
+  expect(r.code).toBe(1);
   expect(r.err).toContain("decisions/sns.md: it has no content_sha256");
   expect(r.err).toContain("adaptrace migrate");
   // Nothing written.

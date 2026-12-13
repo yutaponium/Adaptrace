@@ -50,12 +50,12 @@ bun src/cli.ts migrate <バンドル>    # バンドルをこのバージョン�
 bun src/cli.ts impact <文書> / stale # 影響分析と陳腐化の検出
 bun src/cli.ts health               # 依存関係を整理する提案（廃止した文書への依存、冗長な依存、孤立した文書）
 bun src/cli.ts progress <変更要求>  # 変更要求ごとの見直しの状況
-bun src/cli.ts assess <文書> --llm "<コマンド>" # LLM による影響の判定と更新案（書き込まない）
+bun src/cli.ts assess <文書> --llm "<コマンド>" --by <actor> # LLM による影響の判定と更新案（書き込まない）
 bun src/cli.ts init / extract <議事録> --llm "<コマンド>" # バンドルの作成と、議事録からの下書き
 bun src/cli.ts estimate <文書>... --request <変更要求> # 変更が届く範囲と工数の目安
 bun src/cli.ts new <パス> --type <型> --title <タイトル> # 新しい文書の作成（--set key=value、--write で作成）
 bun src/cli.ts supersede <古い文書> <新しい文書> # 判断の置き換え。依存関係を付け替える（--write で書き込む）
-bun src/cli.ts link <文書> --add <キー>=<依存先> --by <actor> # 依存関係の変更と記録（--remove、--reviewed）
+bun src/cli.ts link <文書> --add <キー>=<依存先> --by <actor> # 依存関係の変更と記録（--remove、--reviewed、--meaning-changed）
 bun src/cli.ts review <文書> --by <actor>    # 見直しを記録し、依頼を済ませる。記録の方法は文書の状態から決める（--meaning-changed、--because、--keep-requests、--files）
 bun src/cli.ts stamp <文書> --by <actor> # 見直しでない内容の変更の記録（generated。見直しは review）
 bun src/cli.ts set <文書> --set <キー>=<値> --by <actor> # フロントマターの変更（--unset で削除。依存関係のキーは link）

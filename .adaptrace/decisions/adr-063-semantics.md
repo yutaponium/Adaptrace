@@ -14,14 +14,14 @@ depends_on:
   - /decisions/adr-054-supersede-in-skills.md
   - /decisions/adr-058-basis-keys.md
 content_sha256: { frontmatter: "v1:799c380ac20d55a020a68f58d284f1811780c71a8b22d34246d398207d0e42b8", body: "v1:5cb3995642b2dbc8f69d7a3b0959ca13eda826f5e41d45feba004adf6f1a9099" }
-dependency_sha256:
-  /decisions/adr-008-okf-alignment.md: v1:ab67187723e3681dfa1be14f164edd75fe8cea5ef4219ece71270c81ba0ffa54
-  /decisions/adr-020-verified-review.md: v1:5beeb58d2c6b85b0fc8e27740fbc758ef86093da39376ac61b5d07a9de8ed360
-  /decisions/adr-029-no-git-dates.md: v1:9ad1b91bc1e210890f50c19914627d55298184962e9dc121d1bfccc62928a9dd
-  /decisions/adr-043-risk-skill.md: v1:8b6818dda43aaf5d2e01321473ceabb092b0f386b29a8ce6938f75272ed55012
-  /decisions/adr-049-recommended-keys.md: v1:e5c1b20b04c6b4eff9d9fb704cb421329ee179ef47f2fe8db9f32673148c33ac
-  /decisions/adr-054-supersede-in-skills.md: v1:d3c61d0b8e24eadecef4afb9ebd274b21d2d3bed284330f70a31f2d952ba0fc5
-  /decisions/adr-058-basis-keys.md: v1:02b6f588bd83886fc4983c756741bd4b545fe50a2d0991824cbc601c9c7edc3d
+dependency_versions:
+  /decisions/adr-008-okf-alignment.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: 799c380a/5cb39956 }
+  /decisions/adr-020-verified-review.md: { by: claude-code/opus-5.5, at: 2026-11-25T20:00:00+09:00, of: 799c380a/5cb39956 }
+  /decisions/adr-029-no-git-dates.md: { by: claude-code/opus-5.5, at: 2026-11-26T01:02:35+09:00, of: 799c380a/5cb39956 }
+  /decisions/adr-043-risk-skill.md: { by: claude-code/claude-opus-5-5, at: 2026-11-26T21:20:30+09:00, of: 799c380a/5cb39956 }
+  /decisions/adr-049-recommended-keys.md: { by: claude-code/claude-opus-5-5, at: 2026-11-28T21:35:11+09:00, of: 799c380a/5cb39956 }
+  /decisions/adr-054-supersede-in-skills.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T01:31:30+09:00, of: 799c380a/5cb39956 }
+  /decisions/adr-058-basis-keys.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T18:51:22+09:00, of: 799c380a/5cb39956 }
 ---
 
 # 値がないこと、完了と中止、下書き、内容の更新の意味を、すべてのコマンドで統一する

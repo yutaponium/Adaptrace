@@ -35,9 +35,9 @@ export interface Satisfier {
   type: string | null;
   title: string;
   state: string | null;
-  // A requirement (one of the requirement types): its own status. Others:
-  // null.
-  status: CoverageStatus | null;
+  // A requirement (one of the requirement types): its own coverage.
+  // Others: null. Not named status, which is the lifecycle (ADR-008).
+  coverage: CoverageStatus | null;
   // A Task or a Milestone: whether the state is a done one. A requirement:
   // whether it is covered. Other types track no work: null.
   done: boolean | null;
@@ -56,8 +56,9 @@ export interface RequirementCoverage {
   state: string | null;
   // uncovered: no live document that counts satisfies it. open: one of them
   // is a draft or not done (a Task not done, a requirement not covered, a
-  // Milestone with work left). covered: the others.
-  status: CoverageStatus;
+  // Milestone with work left). covered: the others. Not named status,
+  // which is the lifecycle (ADR-008).
+  coverage: CoverageStatus;
   satisfiers: Satisfier[];
 }
 
@@ -92,7 +93,7 @@ export interface CoverageReport {
   // With a milestone: the live documents in its scope (see scopeOf), nearest
   // first. done is set for Tasks and Milestones. Without one: null.
   scope: ScopeItem[] | null;
-  byStatus: Record<CoverageStatus, number>;
+  counts: Record<CoverageStatus, number>;
 }
 
 function text(value: unknown): string | null {
@@ -307,7 +308,7 @@ export function coverage(
         type: typeOf(p),
         title: titleOf(p),
         state: stateOf(p),
-        status: isRequirement(p)
+        coverage: isRequirement(p)
           ? statusOf(p, scoped && shown?.has(p) === true)
           : null,
         done: satisfied(p),
@@ -319,7 +320,7 @@ export function coverage(
       path,
       title: titleOf(path),
       state: stateOf(path),
-      status: statusOf(path, scoped),
+      coverage: statusOf(path, scoped),
       satisfiers,
     };
   });
@@ -349,12 +350,12 @@ export function coverage(
           };
         });
 
-  const byStatus: Record<CoverageStatus, number> = {
+  const counts: Record<CoverageStatus, number> = {
     uncovered: 0,
     open: 0,
     covered: 0,
   };
-  for (const r of requirements) byStatus[r.status]++;
+  for (const r of requirements) counts[r.coverage]++;
   return {
     milestone,
     types,
@@ -362,6 +363,6 @@ export function coverage(
     doneTasks: [...statesFor("Task", done)],
     requirements,
     scope: scopeItems,
-    byStatus,
+    counts,
   };
 }

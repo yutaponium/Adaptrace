@@ -1,9 +1,10 @@
 import { compareWarning } from "../../conformance";
 import { buildGraph } from "../../graph";
 import { lastUpdated } from "../../history";
-import { type StaleReport, stale } from "../../impact";
+import { type StaleReason, type StaleReport, stale } from "../../impact";
 import { day, plural, staleToJson } from "../../output";
 import { resourceStates } from "../../resource";
+import type { Version } from "../../seen";
 import {
   type Command,
   type Context,
@@ -63,7 +64,7 @@ export function formatStale(report: StaleReport): string {
                 ? `  its file ${r.resource} is missing or not a readable file`
                 : r.kind === "review-requested"
                   ? `  rewritten by ${r.requestedBy} at ${r.requestedAt}${r.because ? ` because of ${r.because}` : ""}, review requested`
-                  : `  older than ${r.dependency} (${r.kinds?.join(", ")}, updated ${day(r.dependencyUpdated ?? null)})`,
+                  : `  older than ${r.dependency} (${r.kinds?.join(", ")}, updated ${day(r.dependencyUpdated ?? null)})\n    ${sinceText(r)}`,
       );
     }
   }
@@ -76,6 +77,20 @@ export function formatStale(report: StaleReport): string {
     `${plural(report.stale.length, "stale document")}${done.length > 0 ? ` (${done.length} done)` : ""}`,
   );
   return lines.join("\n");
+}
+
+// Why a dependency counts as changed (ADR-092), with the version the
+// document was last reviewed against and the one now.
+function sinceText(r: StaleReason): string {
+  const v = (x: Version | null | undefined) =>
+    x == null
+      ? "-"
+      : `${x.by} at ${x.at}${x.verified === true ? " (verified)" : ""}`;
+  return r.since === "never"
+    ? `never reviewed against it; its version now: ${v(r.version)}`
+    : r.since === "content"
+      ? `reviewed against its version now (${v(r.version)}), but for other content of this document: its content changed after that review, or the entry came from another branch`
+      : `reviewed against ${v(r.reviewed)}; its version now: ${v(r.version)}`;
 }
 
 export const staleCommand: Command = {

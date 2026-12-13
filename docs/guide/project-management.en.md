@@ -177,7 +177,7 @@ When there are many documents to review, `assess` speeds things up by letting an
 Pass `--llm` a command that reads a prompt from standard input and writes the answer to standard output.
 
 ```bash
-adaptrace assess requirements/mfa.md --llm "claude -p"
+adaptrace assess requirements/mfa.md --llm "claude -p" --by human:sato
 ```
 
 For each direct dependent, it shows whether a review is needed (`none` / `minor` / `major`), the reason, and a diff with the draft update.
@@ -187,9 +187,9 @@ acceptance/mfa.md  derived_from  updated 2026-10-03T10:00:00+09:00 (generated.at
   The existing acceptance criterion (log in with a code from a TOTP app) is still correct. However, there is no criterion that checks receiving a one-time code by SMS, which was added to the requirement, so add one line.
   Proposal:
     ...
-    +modified: { by: adaptrace/<version>, at: 2026-10-29T03:00:00Z }
+    +modified: { by: human:sato, at: 2026-10-29T03:00:00Z }
     -generated: { by: human:sato, at: 2026-10-03T10:00:00+09:00 }
-    +generated: { by: adaptrace/<version>, at: 2026-10-29T03:00:00Z }
+    +generated: { by: human:sato, at: 2026-10-29T03:00:00Z }
     ...
      - Can log in with a code issued by a TOTP app
     +- Can log in with a one-time code received by SMS
@@ -203,7 +203,7 @@ decisions/auth-provider.md  depends_on  updated 2026-10-05T10:00:00+09:00 (gener
 - **It writes no files.** Read the judgment, and apply the draft if it makes sense. The `proposal.diff` in `--format json` can be applied with `patch -p1 -d .adaptrace`. If you edit the body yourself instead of using the draft, record it with `adaptrace review` as in step 4
 - A `none` draft adds `verified` to record that the document was reviewed. It does not change the body or `generated`. A `minor` draft is a wording fix, so it changes the body, adds `verified` and does not change `generated` (ADR-063). A `major` draft changes the body and updates `generated`. The example above adds one line to the acceptance criteria, so it is `major`. Every draft sets `modified` to the current date and time. The reason may mention points to check. In the example above, it is whether IdP-X supports SMS. Read the reason before you apply the draft
 - Only direct dependents are covered. After you update the acceptance criteria, run `adaptrace assess acceptance/mfa.md` next to check the E2E test task
-- The draft's `generated.by`, `verified.by` and `modified.by` are `adaptrace/<version>` by default. If you name the tool that made the judgment, as in `--by claude-code/1.0`, you can tell them apart
+- The draft's `generated.by`, `verified.by` and `modified.by` are the `--by` value. `--by` is needed with `--llm`. Give the person who applies the draft and records it
 
 How to update PMBOK documents such as the scope statement, the WBS and the baselines for a change request without missing anything is explained in [Updating PMBOK documents for a change request](pmbok.en.md).
 
@@ -283,7 +283,7 @@ title: Switch the authentication provider to IdP-Y
 Once the new Decision exists, replace the old one with `supersede`. It writes `supersedes` in the new Decision and marks the old Decision with `status: deprecated`. The old Decision's history is kept, and it drops out of the `impact` and `stale` lists. It also moves the documents that pointed to the old Decision to the new one.
 
 ```bash
-adaptrace supersede decisions/auth-provider.md decisions/auth-provider-y.md
+adaptrace supersede decisions/auth-provider.md decisions/auth-provider-y.md --by human:sato
 ```
 
 - It writes `supersedes` in the new Decision, which takes over the requirements the old Decision satisfied and its other dependencies

@@ -1,4 +1,3 @@
-import pkg from "../../../package.json";
 import type { AssessContext } from "../../assess";
 import { assessContext } from "../../assess";
 import { buildGraph } from "../../graph";
@@ -43,12 +42,22 @@ export async function runAssess({
   const note = deprecatedNote(bundle, target);
   if (note !== null) warn(note);
   const command = llmCommand(values.llm);
+  // The proposals record a review or a change: by whom is not guessed, as
+  // review, stamp and supersede take it.
+  if (
+    command !== undefined &&
+    (values.by === undefined || values.by.trim() === "")
+  ) {
+    throw new UsageError(
+      "assess --llm needs --by: who records the proposals it makes, such as human:sato",
+    );
+  }
   const assessments =
     command === undefined
       ? null
       : await assess(bundle, ctx, {
           command,
-          by: values.by ?? `adaptrace/${pkg.version}`,
+          by: values.by ?? "",
           now: isoSeconds(new Date()),
           timeoutMs: timeout,
           jobs,
@@ -82,7 +91,12 @@ export function formatAssess(
       lines.push(
         `${head}${item.needsReview ? `  needs review${item.requested ? " (review requested)" : ""}` : ""}`,
       );
-      if (item.change === null) {
+      if (item.change === null && item.baseline !== null) {
+        // Both changes in one commit, for one (ADR-101).
+        lines.push(
+          `  ${ctx.target} changed since ${item.path} was last reviewed against it, and ${item.path}'s last commit (${item.baseline.commit.slice(0, 7)}) does not hold the version reviewed: the earlier version is unknown.`,
+        );
+      } else if (item.change === null) {
         lines.push(
           `  The earlier version of ${ctx.target} is unknown (${item.path} has no commit, or ${ctx.target} was not in it).`,
         );
@@ -112,6 +126,8 @@ export function formatAssess(
       for (const issue of a.proposal.newIssues) {
         lines.push(`    ${issue.severity} ${issue.file}  ${issue.message}`);
       }
+    } else if (a.unchanged) {
+      lines.push("  No proposal: nothing to review");
     } else if (a.error) {
       lines.push(`  No proposal: ${a.error}`);
     } else if (a.withheld) {
@@ -128,7 +144,7 @@ export function formatAssess(
   lines.push("");
   if (assessments === null) {
     lines.push(
-      `${plural(ctx.items.length, "document")} to assess. Give --llm <command> (or set ADAPTRACE_LLM) to judge them.`,
+      `${plural(ctx.items.length, "document")} to assess. Give --llm <command> (or set ADAPTRACE_LLM) and --by <you> to judge them.`,
     );
   } else {
     // A judged document whose proposal could not be made counts as an

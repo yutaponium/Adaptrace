@@ -13,7 +13,13 @@ import {
   newestEntries,
   wellFormedRecord,
 } from "./drift";
-import { BASELINE_KEY, baselineHash, recordHash, safeBaseline } from "./hash";
+import {
+  BASELINE_KEY,
+  baselineHash,
+  hashable,
+  recordHash,
+  safeBaseline,
+} from "./hash";
 import { reviewRequests } from "./history";
 import { withErrors } from "./stamp";
 
@@ -55,6 +61,31 @@ export type Remedy =
 // versions before ADR-086 wrote) is not read: content_sha256 holds the
 // hash.
 function recordIssue(concept: Concept): FormIssue | null {
+  const issue = recordIssueOf(concept);
+  // Content keys outside the simple forms get no hash (ADR-091): a
+  // review or migrate would be refused, so the shape is fixed by hand
+  // first, as validate shows. A later version's hash is told as it is.
+  if (
+    issue !== null &&
+    issue.remedy.kind !== "update" &&
+    !hashable([...concept.frontmatterLines, ""].join("\n") + concept.body)
+  ) {
+    return {
+      path: concept.path,
+      reason: `${issue.reason}, and its content keys are not in the simple forms (non-json-content)`,
+      remedy: {
+        kind: "hand",
+        fix:
+          issue.remedy.kind === "hand"
+            ? `fix the content keys by hand as adaptrace validate shows; also ${issue.remedy.fix}`
+            : "fix the content keys by hand as adaptrace validate shows, then follow the advice for the rest",
+      },
+    };
+  }
+  return issue;
+}
+
+function recordIssueOf(concept: Concept): FormIssue | null {
   const fm = concept.frontmatter;
   const path = concept.path;
   const base = baselineHash(fm);
@@ -320,7 +351,7 @@ export function unmigrated(root: string): boolean {
 
 // For the commands that compare a document with its dependencies (stale,
 // impact, progress): a bundle not migrated to this format has no
-// dependency_sha256 (ADR-088), so its documents are listed against every
+// dependency_versions (ADR-088), so its documents are listed against every
 // dependency. Null when it is migrated, or newer.
 export function compareWarning(root: string): string | null {
   const config = readConfig(root);
@@ -328,7 +359,7 @@ export function compareWarning(root: string): string | null {
     config.state === "missing" ||
     (config.state === "ok" && config.format < FORMAT)
   ) {
-    return `the bundle is not migrated to data format ${FORMAT}, so dependency_sha256 is missing: a document is listed as older than each dependency with content_sha256, and a dependency without it is not compared: run adaptrace migrate`;
+    return `the bundle is not migrated to data format ${FORMAT}, so dependency_versions is missing: a document is listed as older than each dependency with content_sha256, and a dependency without it is not compared: run adaptrace migrate`;
   }
   return null;
 }

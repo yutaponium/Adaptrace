@@ -97,47 +97,32 @@ test("v1: the frontmatter side is JSON.stringify of the values, as the spec writ
   const keys = (title: string, sources: string) =>
     `{"blocks":[],"changes":[],"depends_on":[],"derived_from":[],"satisfies":[],"sources":${sources},"supersedes":[],"title":${title}}`;
   // Array-index keys first, in numeric order ("-1" and 2^32-1 are not
-  // indexes); .inf and .nan as null; 1.0
-  // as 1; a date as a string; " and \ escaped, other characters as they are.
+  // indexes); 1.0 as 1; a date as a string; " and \ escaped, other
+  // characters as they are.
   const doc =
-    '---\ntitle: "a\\"b\\\\c é"\nsources:\n  - { title: x, "10": 1, "2": 2, "-1": 3, "4294967295": 4, b: .inf, a: .nan, c: 1.0, d: 2026-12-01 }\n---\n';
+    '---\ntitle: "a\\"b\\\\c é"\nsources:\n  - { title: x, "10": 1, "2": 2, "-1": 3, "4294967295": 4, c: 1.0, d: 2026-12-01 }\n---\n';
   expect(documentHash(doc, "a.md")?.frontmatter).toBe(
     sha(
       keys(
         '"a\\"b\\\\c é"',
-        '[{"2":2,"10":1,"-1":3,"4294967295":4,"a":null,"b":null,"c":1,"d":"2026-12-01","title":"x"}]',
+        '[{"2":2,"10":1,"-1":3,"4294967295":4,"c":1,"d":"2026-12-01","title":"x"}]',
       ),
     ),
   );
 });
 
-test("v1: the values Bun's YAML parser reads, as the spec lists them", () => {
+test("v1: the YAML 1.2 core schema's values, as the spec lists them", () => {
   // A newer Bun that reads one of these otherwise would change v1 hashes
-  // already recorded.
+  // already recorded. What the core schema leaves to the parser is a
+  // validate error (ADR-091; tests/yaml-shape.test.ts).
   const read = (yaml: string) =>
     canonical((Bun.YAML.parse(yaml) as Record<string, unknown>).a);
   expect(
     read("a: [yes, on, 017, 0o17, 0x1f, ~, Null, TRUE, True, 1.0, -0]"),
   ).toBe('["yes","on",17,15,31,null,null,true,true,1,0]');
-  expect(read("a: [.inf, -.inf, .nan, 12345678901234567890, 2026-12-01]")).toBe(
-    '[null,null,null,12345678901234567000,"2026-12-01"]',
+  expect(read("a: [12345678901234567890, 2026-12-01, 1_000, 0b1]")).toBe(
+    '[12345678901234567000,"2026-12-01","1_000","0b1"]',
   );
-  expect(read("a: { 1: x, 01: y, true: t }")).toBe('{"1":"y","true":"t"}');
-  expect(read("b: &b { q: 1 }\na: { <<: *b, r: 2 }")).toBe('{"q":1,"r":2}');
-  expect(read("a: [-0x1f, +0o17, !!int '12', !!bool yes, !!str ~]")).toBe(
-    '[-31,15,"12","yes","~"]',
-  );
-  expect(read("a: [!!str 12, !foo 12, !!int 12, !!bool 12, !!int ~]")).toBe(
-    '["12","12",12,"12","~"]',
-  );
-  expect(read("a: !foo")).toBe("null");
-  expect(read("a: !!str")).toBe('""');
-  expect(read("b: &b { q: 1 }\na: { q: 2, <<: *b }")).toBe('{"q":2}');
-  expect(
-    read("b: &b { q: 1 }\nc: &c { q: 3, s: 4 }\na: { <<: [*b, *c] }"),
-  ).toBe('{"q":1,"s":4}');
-  expect(read("a: !!set { x, y }")).toBe('{"x":null,"y":null}');
-  expect(read("a: !!binary |\n  aGVs\n  bG8=\n")).toBe('"aGVs\\nbG8=\\n"');
 });
 
 test("recordHash reads the two values, and tells an unknown method", () => {
@@ -315,6 +300,8 @@ test("supersede records the rewrite in content_sha256, so it is no stale-generat
   expect(
     await run([
       "supersede",
+      "--by",
+      "adaptrace/test",
       "decisions/mail.md",
       "decisions/sns.md",
       "--at",
@@ -331,7 +318,7 @@ test("supersede records the rewrite in content_sha256, so it is no stale-generat
   }
   // The new document's generated records its new content.
   expect(await read(dir, "decisions/sns.md")).toMatch(
-    /generated: \{ by: human:sato, at: 2026-11-30T10:00:00\+09:00 \}/,
+    /generated: \{ by: adaptrace\/test, at: 2026-11-30T10:00:00\+09:00 \}/,
   );
   const drift = async () =>
     driftIssues(await loadBundle(dir)).filter((i) =>
@@ -371,6 +358,8 @@ test("supersede refuses to relink a document whose content changed before withou
   expect(
     await run([
       "supersede",
+      "--by",
+      "adaptrace/test",
       "decisions/mail.md",
       "decisions/sns.md",
       "--at",
@@ -379,7 +368,7 @@ test("supersede refuses to relink a document whose content changed before withou
       dir,
       "--write",
     ]),
-  ).toBe(2);
+  ).toBe(1);
   // A request without a hash would hide the change (no git check in v3.0.0).
   expect(await readFile(sender, "utf8")).toBe(before);
 });
@@ -413,6 +402,8 @@ test("a new document and supersede at the same time, as the skills run them, lea
   expect(
     await run([
       "supersede",
+      "--by",
+      "adaptrace/test",
       "decisions/sns.md",
       "decisions/push.md",
       "--at",
@@ -512,7 +503,7 @@ test("stamp refuses an --at before the latest record or modified, and an empty -
       "--bundle",
       dir,
     ]),
-  ).toBe(2);
+  ).toBe(1);
   expect(io.err()).toContain("give a later --at");
   expect(
     await run(["stamp", "tasks/sender.md", "--by", " ", "--bundle", dir]),
@@ -616,6 +607,8 @@ test("supersede refuses an --at before a later record of the new document", asyn
   expect(
     await run([
       "supersede",
+      "--by",
+      "adaptrace/test",
       "decisions/mail.md",
       "decisions/sns.md",
       "--at",
@@ -624,7 +617,7 @@ test("supersede refuses an --at before a later record of the new document", asyn
       dir,
       "--write",
     ]),
-  ).toBe(2);
+  ).toBe(1);
   expect(io.err()).toContain("later than the time to write");
 });
 
@@ -633,6 +626,8 @@ test("after supersede's rewrite, a body change is reported as the body only", as
   capture();
   await run([
     "supersede",
+    "--by",
+    "adaptrace/test",
     "decisions/mail.md",
     "decisions/sns.md",
     "--at",
@@ -779,7 +774,7 @@ test("stamp counts only real comments, and names a date in the future", async ()
       "--bundle",
       dir,
     ]),
-  ).toBe(2);
+  ).toBe(1);
   expect(io.err()).toContain("in the future; fix that date by hand first");
 });
 
@@ -795,7 +790,7 @@ test("stamp refuses a generated for an unchanged content, and a quoted key", asy
       "--bundle",
       dir,
     ]),
-  ).toBe(2);
+  ).toBe(1);
   expect(io.err()).toContain("use adaptrace review");
   const path = join(dir, "tasks/account.md");
   const text = await readFile(path, "utf8");
@@ -813,7 +808,7 @@ test("stamp refuses a generated for an unchanged content, and a quoted key", asy
       "--bundle",
       dir,
     ]),
-  ).toBe(2);
+  ).toBe(1);
   expect(io.err()).toContain("cannot be written safely");
   expect(
     recordHash({ sha256: { frontmatter: "v1:abc", body: "v2:x" } }).kind,
@@ -825,6 +820,8 @@ test("stamp records generated after supersede's rewrite, and reads only the fron
   capture();
   await run([
     "supersede",
+    "--by",
+    "adaptrace/test",
     "decisions/mail.md",
     "decisions/sns.md",
     "--at",

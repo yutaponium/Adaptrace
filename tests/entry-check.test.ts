@@ -52,7 +52,7 @@ test("a bundle without adaptrace.yml, or with one newer or unreadable, is refuse
       if (config === null) await rm(join(dir, "adaptrace.yml"));
       else await writeFile(join(dir, "adaptrace.yml"), config);
       const err = capture();
-      expect(await run(args)).toBe(2);
+      expect(await run(args)).toBe(1);
       expect(err()).toContain(message);
       if (config === null || config === "format: 1\n") {
         expect(err()).toContain("adaptrace migrate");
@@ -86,6 +86,8 @@ test("supersede writes content_sha256 with the request on a relinked document ne
     expect(
       await run([
         "supersede",
+        "--by",
+        "adaptrace/test",
         "decisions/mail.md",
         "decisions/sns.md",
         "--bundle",
@@ -152,6 +154,8 @@ test("supersede refuses a document never recorded whose content changed after it
     expect(
       await run([
         "supersede",
+        "--by",
+        "adaptrace/test",
         "decisions/mail.md",
         "decisions/sns.md",
         "--bundle",
@@ -174,13 +178,15 @@ test("supersede refuses a document never recorded whose content changed after it
     expect(
       await run([
         "supersede",
+        "--by",
+        "adaptrace/test",
         "decisions/sms.md",
         "decisions/sns.md",
         "--bundle",
         dir,
         "--write",
       ]),
-    ).toBe(2);
+    ).toBe(1);
     expect(err()).toContain(
       "tasks/sender.md: the content (body) changed after Adaptrace last wrote or recorded it (content_sha256)",
     );
@@ -201,6 +207,8 @@ test("supersede refuses a new document never recorded whose content changed afte
     expect(
       await run([
         "supersede",
+        "--by",
+        "adaptrace/test",
         "decisions/mail.md",
         "decisions/sns.md",
         "--bundle",
@@ -216,13 +224,15 @@ test("supersede refuses a new document never recorded whose content changed afte
     expect(
       await run([
         "supersede",
+        "--by",
+        "adaptrace/test",
         "tasks/old.md",
         "tasks/sender.md",
         "--bundle",
         dir,
         "--write",
       ]),
-    ).toBe(2);
+    ).toBe(1);
     expect(err()).toContain(
       "tasks/sender.md: its content changed after Adaptrace last wrote it (content_sha256) with no record",
     );
@@ -333,7 +343,7 @@ test("new shows its preview in a bundle without adaptrace.yml, and refuses to wr
     expect(await run(args)).toBe(0);
     mock.restore();
     const err = capture();
-    expect(await run([...args, "--write"])).toBe(2);
+    expect(await run([...args, "--write"])).toBe(1);
     expect(err()).toContain("the bundle has no adaptrace.yml");
   } finally {
     await rm(dir, { recursive: true, force: true });
@@ -352,6 +362,8 @@ test("supersede refuses a document never recorded whose content changed by hand 
     expect(
       await run([
         "supersede",
+        "--by",
+        "adaptrace/test",
         "decisions/mail.md",
         "decisions/sns.md",
         "--bundle",
@@ -366,12 +378,14 @@ test("supersede refuses a document never recorded whose content changed by hand 
     expect(
       await run([
         "supersede",
+        "--by",
+        "adaptrace/test",
         "tasks/old.md",
         "tasks/sender.md",
         "--bundle",
         dir,
       ]),
-    ).toBe(2);
+    ).toBe(1);
     expect(err()).toContain(
       "its content changed after Adaptrace last wrote it (content_sha256)",
     );
@@ -399,12 +413,14 @@ test("supersede tells the entry check's remedy for a request without content_sha
     expect(
       await run([
         "supersede",
+        "--by",
+        "adaptrace/test",
         "tasks/old.md",
         "tasks/sender.md",
         "--bundle",
         dir,
       ]),
-    ).toBe(2);
+    ).toBe(1);
     expect(err()).toContain("--reviewed");
     expect(err()).not.toContain("record it with adaptrace stamp");
   } finally {

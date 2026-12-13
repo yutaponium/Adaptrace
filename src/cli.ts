@@ -29,6 +29,7 @@ import {
   OPTIONS,
   type OptionName,
   parse,
+  RefusedError,
   UsageError,
 } from "./cli/shared";
 import { USAGE } from "./cli/usage";
@@ -117,6 +118,12 @@ export async function run(args: string[]): Promise<number> {
       : (values.bundle ?? dir);
     return await spec.run({ command, dir, rest, bundleDir, values });
   } catch (e) {
+    // A refusal by the bundle's state: its advice alone, with no usage
+    // to bury it (ADR-095).
+    if (e instanceof RefusedError) {
+      console.error(`adaptrace: ${e.message}`);
+      return 1;
+    }
     if (
       e instanceof UsageError ||
       (e as { code?: string }).code?.startsWith("ERR_PARSE_ARGS")

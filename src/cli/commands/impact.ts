@@ -55,6 +55,19 @@ export async function runImpact({
   return 0;
 }
 
+// Why it counts as changed against the document one step closer
+// (ADR-092), in a few words.
+function sinceNote(a: Affected): string {
+  const since = a.against?.since;
+  return since === "never"
+    ? ` (never reviewed against ${a.edge.to})`
+    : since === "dependency"
+      ? ` (${a.edge.to} changed since its review)`
+      : since === "content"
+        ? ` (its content changed after its review against ${a.edge.to})`
+        : "";
+}
+
 export function formatImpact(
   report: ImpactReport,
   order: Order = "depth",
@@ -69,7 +82,7 @@ export function formatImpact(
     lines.push("", `Review order, upstream first (${plural(steps, "step")})`);
     for (const a of byReviewOrder(report.affected)) {
       lines.push(
-        `  ${String(a.step).padStart(String(steps).length)}  ${a.path}  ${a.depth === 1 ? a.edge.kind : `${a.edge.kind} -> ${a.edge.to}`}  updated ${day(a.updated)}${a.needsReview ? `  needs review${a.requested ? " (review requested)" : ""}` : ""}`,
+        `  ${String(a.step).padStart(String(steps).length)}  ${a.path}  ${a.depth === 1 ? a.edge.kind : `${a.edge.kind} -> ${a.edge.to}`}  updated ${day(a.updated)}${a.needsReview ? `  needs review${a.requested ? " (review requested)" : ""}${sinceNote(a)}` : ""}`,
       );
     }
     lines.push("", `${plural(review, "document")} to review`);
@@ -78,7 +91,7 @@ export function formatImpact(
   const direct = report.affected.filter((a) => a.depth === 1);
   const indirect = report.affected.filter((a) => a.depth > 1);
   const row = (a: Affected, via: string) =>
-    `  ${a.path}  ${via}  updated ${day(a.updated)}${a.needsReview ? `  needs review${a.requested ? " (review requested)" : ""}` : ""}`;
+    `  ${a.path}  ${via}  updated ${day(a.updated)}${a.needsReview ? `  needs review${a.requested ? " (review requested)" : ""}${sinceNote(a)}` : ""}`;
   if (report.affected.length === 0) {
     lines.push("", "No documents depend on it.");
   }

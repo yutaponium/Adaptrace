@@ -108,7 +108,7 @@ test("set removes a key with --unset, and refuses one it does not have", async (
   expect(r.code).toBe(0);
   expect((await fm(dir)).owner).toBeUndefined();
   const missing = await set(dir, "--unset", "owner");
-  expect(missing.code).toBe(2);
+  expect(missing.code).toBe(1);
   expect(missing.err).toContain(`${TASK} has no 'owner' to remove`);
   const type = await set(dir, "--unset", "type");
   expect(type.code).toBe(2);
@@ -141,7 +141,7 @@ test("set needs --by and a change, and refuses one that changes nothing", async 
   expect(nothing.err).toContain("set needs --set key=value or --unset key");
   const state = (await fm(dir)).state as string;
   const same = await set(dir, "--set", `state=${state}`);
-  expect(same.code).toBe(2);
+  expect(same.code).toBe(1);
   expect(same.err).toContain("nothing to change");
 });
 
@@ -150,7 +150,7 @@ test("set does not record a content change with a body edited by hand", async ()
   const p = join(dir, TASK);
   await writeFile(p, `${await readFile(p, "utf8")}\nEdited by hand.\n`);
   const r = await set(dir, "--set", "title=Another title");
-  expect(r.code).toBe(2);
+  expect(r.code).toBe(1);
   expect(r.err).toContain(
     "its body changed after Adaptrace last wrote or recorded it, without a record; record that first with adaptrace review or adaptrace stamp",
   );
@@ -168,7 +168,7 @@ test("set refuses an --at before the latest record", async () => {
     "--at",
     "2026-11-29T10:00:00+09:00",
   );
-  expect(r.code).toBe(2);
+  expect(r.code).toBe(1);
   expect(r.err).toContain("give a later --at");
 });
 
@@ -190,11 +190,11 @@ test("set refuses a quoted key it would write twice, and keeps comments of the r
   const text = await readFile(p, "utf8");
   await writeFile(p, text.replace(/^state:/m, '"state":'));
   const quoted = await set(dir, "--set", "state=done");
-  expect(quoted.code).toBe(2);
+  expect(quoted.code).toBe(1);
   expect(quoted.err).toContain("cannot be changed safely");
   await writeFile(p, text.replace(/^(generated: .*)$/m, "$1  # by sato"));
   const comment = await set(dir, "--set", "title=Prepare the mail relay");
-  expect(comment.code).toBe(2);
+  expect(comment.code).toBe(1);
   expect(comment.err).toContain("would remove a comment");
 });
 
@@ -236,7 +236,7 @@ test("set reads a key named like an object property as any other", async () => {
   expect(r.err).toBe("");
   expect(r.code).toBe(0);
   const missing = await set(dir, "--unset", "constructor");
-  expect(missing.code).toBe(2);
+  expect(missing.code).toBe(1);
   expect(missing.err).toContain("has no 'constructor' to remove");
 });
 
@@ -284,7 +284,7 @@ test("set refuses any change in a document whose latest record has no hash (ADR-
   await cp("tests/fixtures/supersede", dir, { recursive: true });
   for (const change of ["title=Prepare the mail relay", "state=done"]) {
     const r = await set(dir, "--set", change);
-    expect(r.code).toBe(2);
+    expect(r.code).toBe(1);
     expect(r.err).toContain("it has no content_sha256");
     expect(r.err).toContain("adaptrace migrate");
   }
@@ -357,7 +357,7 @@ test("set keeps a source whose title reads as a number, and skips a value it has
     (await cli(dir, ["stamp", TASK, "--by", "human:sato", "--write"])).code,
   ).toBe(0);
   const same = await set(dir, "--set", "priority=3");
-  expect(same.code).toBe(2);
+  expect(same.code).toBe(1);
   expect(same.err).toContain("nothing to change");
   const r = await set(
     dir,
@@ -505,7 +505,7 @@ test("set keeps a source without a title, and reads TRUE for a boolean", async (
   ]);
   // Naming the sources there in their order changes nothing.
   const same = await set(dir, "--set", "sources=RFP", "--set", "sources=Memo");
-  expect(same.code).toBe(2);
+  expect(same.code).toBe(1);
   expect(same.err).toContain("nothing to change");
   expect(after.urgent).toBe(true);
 });
@@ -524,14 +524,14 @@ test("set matches a source written as a number, and names a title changed by han
     (await cli(dir, ["stamp", TASK, "--by", "human:sato", "--write"])).code,
   ).toBe(0);
   const same = await set(dir, "--set", "sources=2024", "--set", "sources=RFP");
-  expect(same.code).toBe(2);
+  expect(same.code).toBe(1);
   expect(same.err).toContain("nothing to change");
   await writeFile(
     p,
     (await readFile(p, "utf8")).replace(/^title: .*$/m, "title: Hand edit"),
   );
   const hand = await set(dir, "--set", "title=Hand edit");
-  expect(hand.code).toBe(2);
+  expect(hand.code).toBe(1);
   expect(hand.err).toContain("record it with adaptrace stamp");
 });
 
@@ -559,7 +559,7 @@ test("set does not take a title back at a review request's value that a later re
   );
   // The title at the request is not what the latest generated records.
   const r = await run("set", TASK, "--set", "title=Set up the mail server");
-  expect(r.code).toBe(2);
+  expect(r.code).toBe(1);
   expect(r.err).toContain(
     "its frontmatter changed after Adaptrace last wrote or recorded it",
   );

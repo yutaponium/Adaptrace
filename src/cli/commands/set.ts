@@ -7,9 +7,11 @@ import {
   atOption,
   type Command,
   type Context,
+  failure,
   openBundle,
   parseSet,
   pickFormat,
+  RefusedError,
   readerFor,
   UsageError,
   writeChanges,
@@ -69,7 +71,7 @@ export async function runSet({
       given: values.at !== undefined,
     },
   );
-  if ("error" in change) throw new UsageError(change.error);
+  if ("error" in change) throw failure(change);
   const proposed = proposeFiles(bundle, [change]);
   const errors = proposed.newIssues.some((i) => i.severity === "error");
   const outcome = await writeChanges(

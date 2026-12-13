@@ -238,13 +238,13 @@ adaptrace impact requirements/security-mfa.md
 adaptrace impact requirements/security-mfa.md --order review
 
 # Have an LLM judge whether each affected document needs a change, and draft updates (writes no files)
-adaptrace assess requirements/security-mfa.md --llm "claude -p"
+adaptrace assess requirements/security-mfa.md --llm "claude -p" --by human:sato
 
 # Create a new document; shows missing recommended keys and dependencies that do not exist (--write creates it)
 adaptrace new tasks/confirm-csv --type Task --title "Confirm the CSV export format" --set state=to_do --set owner=sato
 
 # Replace a decision: move the documents that pointed at the old one to the new one, and list them for review (--write writes the changes)
-adaptrace supersede decisions/adr-0001-sendgrid.md decisions/adr-0002-ses.md
+adaptrace supersede decisions/adr-0001-sendgrid.md decisions/adr-0002-ses.md --by human:sato
 
 # Change dependencies: the document a dependency is added to gets a review request (--write writes it)
 adaptrace link tasks/sender.md --add depends_on=/decisions/adr-0002-ses.md --by human:sato
@@ -485,7 +485,7 @@ Every skill works in a conversation with you. It changes files only after you ap
 10. **v1.0**: the remaining skills (replacing decisions, bundle health checks), the rename (from Accordant), and publishing the repository
 11. **v1.1**: project management skills (recording change request decisions, judging milestones, reviewing risks, syncing with Backlog.md) and showing requirement coverage (`coverage`)
 12. **v2.0**: record accuracy (detecting missed updates by content hashes, commands to change dependencies, record reviews and replace decisions), creating new documents (`new`), a skill to record communications, and the MCP server and hook in the plugin
-13. **v3.0**: removing the Git checks (missed updates are found by the content hash `content_sha256` only), migrating a bundle (`migrate`) and one check before every write, commands to record reviews (`review`) and change frontmatter (`set`), the version of each dependency as last reviewed (`dependency_sha256`), three commands to record (`review`, `stamp`, `migrate`), MCP tools that propose changes, and one rule for the time of a record
+13. **v3.0**: removing the Git checks (missed updates are found by the content hash `content_sha256` only), migrating a bundle (`migrate`) and one check before every write, commands to record reviews (`review`) and change frontmatter (`set`), the version of each dependency as last reviewed (`dependency_versions`), three commands to record (`review`, `stamp`, `migrate`), MCP tools that propose changes, and one rule for the time of a record
 
 Everything through v3.0 is implemented and released as v3.0.0. Up to v0.9.0, the project was released under the name Accordant.
 

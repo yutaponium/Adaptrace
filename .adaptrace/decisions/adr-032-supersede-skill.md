@@ -10,10 +10,10 @@ depends_on:
   - /decisions/adr-029-no-git-dates.md
   - /decisions/adr-031-minutes-skill.md
 content_sha256: { frontmatter: "v1:2b929ba6815fa2ee0b975f3730bb2ff43e99f52933c5d745f054b80008a1a08b", body: "v1:8e2a2bdd946c31935e49ffe2a49b87ca9cb934613f78b242631827eff85de4c9" }
-dependency_sha256:
-  /decisions/adr-026-adopt-skill.md: v1:ee0fa89b2991870b8eace3d51eb9eb13ec97394d9cea4831d1eeaf2f4837fd95
-  /decisions/adr-029-no-git-dates.md: v1:9ad1b91bc1e210890f50c19914627d55298184962e9dc121d1bfccc62928a9dd
-  /decisions/adr-031-minutes-skill.md: v1:784a0607b2ffebd6e78f8e64e956ac944a07dd4d29ad06eebf73fe334630437c
+dependency_versions:
+  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 2b929ba6/8e2a2bdd }
+  /decisions/adr-029-no-git-dates.md: { by: claude-code/opus-5.5, at: 2026-11-26T01:02:35+09:00, of: 2b929ba6/8e2a2bdd }
+  /decisions/adr-031-minutes-skill.md: { by: claude-code/opus-5.5, at: 2026-11-26T02:12:39+09:00, of: 2b929ba6/8e2a2bdd }
 ---
 
 # 判断の置き換えは、skillが新しい判断を作り、依存していた文書を1件ずつ利用者と決める

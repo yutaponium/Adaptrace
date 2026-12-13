@@ -296,7 +296,7 @@ test("progress returns the review status of each reached document", async () => 
   expect(value.request).toBe("requirements/security-mfa.md");
   expect(typeof value.done).toBe("boolean");
   for (const i of value.items) {
-    expect(["reviewed", "to-review", "waiting"]).toContain(i.status);
+    expect(["reviewed", "to-review", "waiting"]).toContain(i.review);
   }
   expect((await call("progress", { request: "no/such.md" })).isError).toBe(
     true,
@@ -362,5 +362,28 @@ test("board and estimate_context go on when config.yml cannot be read", async ()
     error.mockRestore();
     await other.close();
     await rm(broken, { recursive: true, force: true });
+  }
+});
+
+test("a tool with parameters refuses an argument it does not know", async () => {
+  // A misspelt meaningChanged would otherwise record verified.
+  const misspelt = await call("propose_review", {
+    path: "requirements/login.md",
+    by: "human:a",
+    meaning_changed: true,
+  });
+  expect(misspelt.isError).toBe(true);
+  expect(misspelt.text).toContain('Unrecognized key: "meaning_changed"');
+  // A tool with no parameters takes any, as before: some clients send a
+  // placeholder argument.
+  expect((await call("health", { random_string: "x" })).isError).toBe(false);
+  // Known arguments still work. The listed schemas are as before, with no
+  // additionalProperties, which some function-calling APIs refuse.
+  expect((await call("validate", { strict: true })).isError).toBe(false);
+  const { tools } = await client.listTools();
+  for (const tool of tools) {
+    expect({ [tool.name]: "additionalProperties" in tool.inputSchema }).toEqual(
+      { [tool.name]: false },
+    );
   }
 });

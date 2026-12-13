@@ -9,8 +9,8 @@ created: { by: human:sato, at: 2026-11-01T10:00:00+09:00 }
 modified: { by: adaptrace/test, at: 2026-11-26T00:00:00+09:00 }
 generated: { by: human:sato, at: 2026-11-01T10:00:00+09:00 }
 content_sha256: { frontmatter: "v1:fdc055890f1f2b612090fb2cfcbac50a6f5ec71f1fa77b350e993a08782b5135", body: "v1:0779093bc34c71248f8e24c3212140cec4ea6ba6082c490b9aaec76e14c50475" }
-dependency_sha256:
-  /requirements/req-1-mfa.md: v1:03427c3921258c213a83333df5a993b9a26a443328751bf1adeda70a68e07943
+dependency_versions:
+  /requirements/req-1-mfa.md: { by: human:sato, at: 2026-11-01T10:00:00+09:00, of: fdc05589/0779093b }
 ---
 
 # SMSの送信の設定

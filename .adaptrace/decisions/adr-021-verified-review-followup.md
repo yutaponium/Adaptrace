@@ -7,8 +7,8 @@ modified: { by: adaptrace/2.0.0, at: 2026-12-09T17:29:24Z }
 generated: { by: claude-code/opus-5.5, at: 2026-11-25T21:00:00+09:00, sha256: { frontmatter: "v1:f78f5af6f9038415ac711e77603756cb345011cbedf4c05c0415bb4bdbd6e79d", body: "v1:657ca17850b3f97312cd55d33a76efe168b015fb07c8bbe7d7ad724b20919acd" } }
 depends_on: /decisions/adr-020-verified-review.md
 content_sha256: { frontmatter: "v1:f78f5af6f9038415ac711e77603756cb345011cbedf4c05c0415bb4bdbd6e79d", body: "v1:657ca17850b3f97312cd55d33a76efe168b015fb07c8bbe7d7ad724b20919acd" }
-dependency_sha256:
-  /decisions/adr-020-verified-review.md: v1:5beeb58d2c6b85b0fc8e27740fbc758ef86093da39376ac61b5d07a9de8ed360
+dependency_versions:
+  /decisions/adr-020-verified-review.md: { by: claude-code/opus-5.5, at: 2026-11-25T20:00:00+09:00, of: f78f5af6/657ca178 }
 ---
 
 # 見直しの記録で、gitの日時をgeneratedに書き込まない

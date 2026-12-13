@@ -89,3 +89,17 @@
 * [ADR-087](adr-087-sync-import-drift.md) - 記録のない変更があるタスクには、内容を変える取り込みをしない
 * [ADR-088](adr-088-dependency-hash.md) - 依存先を見直した時点の版をハッシュで記録し、日時で比べない
 * [ADR-089](adr-089-record-commands.md) - 記録の手段を review、stamp、migrate の3つにし、MCPに移行のツールを追加する
+* [ADR-090](adr-090-link-remove-edit.md) - 依存関係を外すだけの link を、見直しでなく編集として記録する
+* [ADR-091](adr-091-hash-json-shape.md) - content_sha256 の v1 の内容のキーを、単純な書き方に限る
+* [ADR-092](adr-092-dependency-versions.md) - 依存先の版を読める形で記録し、文書自身の内容と結び付ける
+* [ADR-093](adr-093-link-meaning-changed.md) - 依存関係の変更で意味が変わったことを、link --meaning-changed で記録する
+* [ADR-094](adr-094-review-unchecked-dependencies.md) - 見直しの記録は、確認から除いた依存先の版を書かない
+* [ADR-095](adr-095-refusal-exit-code.md) - バンドルや文書の状態による拒否は、終了コード1でメッセージだけを示す
+* [ADR-096](adr-096-sync-dependency-import.md) - sync の取り込みで依存関係だけが変わったときは、link と同じく記録する
+* [ADR-097](adr-097-first-record-ack.md) - 記録のない文書に初めて記録するときは、見直しでも --ack を求めない
+* [ADR-098](adr-098-meaning-without-body.md) - 本文が同じでも、変わった依存先か見直しの依頼がある文書では、意味の変わった見直しを記録できる
+* [ADR-099](adr-099-git-dates-versions.md) - 初回の移行では、gitから補った日時でも依存先と比べて dependency_versions を入れる
+* [ADR-100](adr-100-supersede-generated-by.md) - supersede で新しい文書の generated を進めるときは、by も --by にする
+* [ADR-101](adr-101-assess-versions.md) - assess は、依存先が変わったかを版で判定する
+* [ADR-102](adr-102-first-version-dependents.md) - 依存先に初めて版ができたとき、項目のない依存元にもその版を書く（ADR-103で置き換え）
+* [ADR-103](adr-103-first-version-as-recorded.md) - 初めての版を依存元に書くのは、stamp が内容をそのまま記録するときだけにする

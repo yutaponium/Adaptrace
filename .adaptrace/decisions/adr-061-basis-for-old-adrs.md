@@ -8,8 +8,8 @@ generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T19:36:35+09:00, sha
 depends_on:
   - /decisions/adr-058-basis-keys.md
 content_sha256: { frontmatter: "v1:483a72cb0c004997901290ad163ddc7f6495c9e0b91b0fd3936505ee80487b58", body: "v1:f3f3740cc456282edb17451989affddf5ebb43c99a7e5d0964a366935a8cc413" }
-dependency_sha256:
-  /decisions/adr-058-basis-keys.md: v1:02b6f588bd83886fc4983c756741bd4b545fe50a2d0991824cbc601c9c7edc3d
+dependency_versions:
+  /decisions/adr-058-basis-keys.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T18:51:22+09:00, of: 483a72cb/f3f3740c }
 ---
 
 # 根拠のないADRに、後から根拠を追加してよい

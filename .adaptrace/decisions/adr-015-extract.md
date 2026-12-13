@@ -8,8 +8,8 @@ generated: { by: claude-code/opus-5.5, at: 2026-10-29T15:00:00+09:00 }
 depends_on: /decisions/adr-013-llm-assess.md
 verified: { by: human:yutaponium, at: 2026-11-26T00:22:00+09:00, sha256: { frontmatter: "v1:ee17bf5f019fa099ae7836dc822eb4b5b2fd4ece47996657b37a842e9b8f6feb", body: "v1:cf3edbfa33f44a9fadb6687cdda6a7b2bf5b6a83045a65a3ddb42f26d647032e" } }
 content_sha256: { frontmatter: "v1:ee17bf5f019fa099ae7836dc822eb4b5b2fd4ece47996657b37a842e9b8f6feb", body: "v1:cf3edbfa33f44a9fadb6687cdda6a7b2bf5b6a83045a65a3ddb42f26d647032e" }
-dependency_sha256:
-  /decisions/adr-013-llm-assess.md: v1:578b4101ac8d9b710f569732348190bdc2787b34741330b8613275bd3dbd3f42
+dependency_versions:
+  /decisions/adr-013-llm-assess.md: { by: claude-code/opus-5.5, at: 2026-10-29T12:00:00+09:00, of: ee17bf5f/cf3edbfa }
 ---
 
 # 議事録からの抽出は、新しい文書の下書きだけを作る

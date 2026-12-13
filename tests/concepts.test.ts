@@ -31,7 +31,7 @@ async function cli(args: string[]) {
   return { code, out, err };
 }
 
-// The fixture as migrated (ADR-088): content_sha256 and dependency_sha256
+// The fixture as migrated (ADR-088): content_sha256 and dependency_versions
 // from the dates, in a copy made once. stale compares those.
 let migratedCopy: Promise<string> | undefined;
 function migratedF(): Promise<string> {
@@ -139,7 +139,7 @@ test("no value: an explicit null", async () => {
     "--bundle",
     F,
   ]);
-  expect(estimate.code).toBe(2);
+  expect(estimate.code).toBe(1);
   expect(estimate.err).toContain("names no documents in changes");
   // health: changes: null keeps the request out of the orphans.
   const health = await json(["health", F]);
@@ -242,7 +242,7 @@ test("finished: state", async () => {
   // coverage: a finished Task or Milestone covers the requirement.
   const coverage = await json(["coverage", F]);
   const status = (p: string) =>
-    coverage.requirements.find((r: { path: string }) => r.path === p).status;
+    coverage.requirements.find((r: { path: string }) => r.path === p).coverage;
   expect(status("requirements/req-a.md")).toBe("covered");
   expect(status("requirements/req-c.md")).toBe("covered");
   // A Backlog.md config.yml: its last status is finished too, and the
@@ -257,7 +257,7 @@ test("finished: state", async () => {
   // Only for Tasks: a Milestone in done stays finished.
   const covered = await json(["coverage", F, ...middle]);
   const statusOf = (p: string) =>
-    covered.requirements.find((r: { path: string }) => r.path === p).status;
+    covered.requirements.find((r: { path: string }) => r.path === p).coverage;
   expect(statusOf("requirements/req-a.md")).toBe("open");
   expect(statusOf("requirements/req-c.md")).toBe("covered");
   expect(covered.done).toEqual(["done", "closed", "implemented"]);
@@ -427,13 +427,13 @@ test("unapproved: status: draft", async () => {
     F,
   ]);
   const item = progress.items.find((i: { path: string }) => i.path === draft);
-  expect(item.status).toBe("to-review");
+  expect(item.review).toBe("to-review");
   expect(progress.drafts).toBe(1);
   const coverage = await json(["coverage", F]);
   const req = coverage.requirements.find(
     (r: { path: string }) => r.path === "requirements/req-b.md",
   );
-  expect(req.status).toBe("open");
+  expect(req.coverage).toBe("open");
 });
 
 test("content changes and other changes", async () => {

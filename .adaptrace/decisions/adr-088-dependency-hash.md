@@ -11,11 +11,11 @@ created: { by: claude-code/claude-opus-5-5, at: 2026-12-10T03:02:20Z }
 modified: { by: claude-code/claude-opus-5-5, at: 2026-12-10T06:26:46Z }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T06:26:46Z }
 content_sha256: { frontmatter: "v1:b4583eebcbcaa3ff0fd22e71965094a89ada1b2a42dcb818c959b635a3d0513c", body: "v1:b7e772621a8ffd6bbbd0911c726fd282d2303305cac0247e6e3c35fc0922ae31" }
-dependency_sha256:
-  /decisions/adr-072-link-and-settle.md: v1:683c70d426d87bc0d046defa1f820b316f1195d540e7c208e061f3fe1683fb95
-  /decisions/adr-078-frontmatter-by-tools.md: v1:c95b2ffc7f351e2e367a7b1349742693f5c8b165e53dcc3272727f962afc001b
-  /decisions/adr-082-entry-check.md: v1:4cf8d495bf71877506b81caaa29d19df8a5a58260fd9059e5ec2ea8744d6e14f
-  /decisions/adr-086-content-baseline.md: v1:3e3d1e134824446c3ac3271e9c38c238d7db932ac5f9efdf064a851defb78474
+dependency_versions:
+  /decisions/adr-072-link-and-settle.md: { by: claude-code/claude-opus-5-5, at: 2026-12-04T03:19:37Z, of: b4583eeb/b7e77262 }
+  /decisions/adr-078-frontmatter-by-tools.md: { by: claude-code/claude-opus-5-5, at: 2026-12-07T18:41:55Z, of: b4583eeb/b7e77262 }
+  /decisions/adr-082-entry-check.md: { by: claude-code/claude-opus-5-5, at: 2026-12-08T17:58:45Z, of: b4583eeb/b7e77262 }
+  /decisions/adr-086-content-baseline.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T00:10:02Z, of: b4583eeb/b7e77262 }
 ---
 
 # 依存先を見直した時点の版をハッシュで記録し、日時で比べない

@@ -69,17 +69,20 @@ Commands:
                       --write applies them, not when they would have errors)
   stamp <document>... Record that the content was changed, with no review (generated);
                       content_sha256 becomes the hash of the content as it is now;
-                      modified too (shows the changes; --write applies them). To record a
-                      review, a wording fix included, use review
+                      modified too (shows the changes; --write applies them). A document
+                      written by hand (no content_sha256) gives its first version to the
+                      dependents with no entry for it. To record a review, a wording fix
+                      included, use review
   set <document>      Change frontmatter keys other than the dependency keys and the records
                       with --set key=value and --unset key: generated when title or sources
                       change, modified only for other keys (shows the change; --write
                       applies it)
   link <document>     Change the dependencies of <document> with --add and --remove
                       (key=/path): a new dependency gets a review request, or, with
-                      --reviewed, a review (verified); removing alone is recorded with
-                      verified; a draft gets generated; supersedes is only removed
-                      (shows the change; --write applies it)
+                      --reviewed, a review (verified); removing alone is an edit
+                      (modified only); with --meaning-changed, the change changed
+                      its meaning (generated); a draft gets generated; supersedes is
+                      only removed (shows the change; --write applies it)
   review <document>   Record the review of <document>: verified (a body edited by hand
                       counts as a wording fix where it has content_sha256), or
                       generated with --meaning-changed; a title, dependency or sources
@@ -114,6 +117,8 @@ Options:
   --because <doc>     review: only the requests because of this document (default all)
   --meaning-changed   review, migrate --reviewed: the review changed the meaning of the
                       body: generated, not verified
+                      link: removing alone, or with --reviewed, changed the meaning:
+                      generated, so its dependents are to be reviewed
   --no-git            migrate: migrate a bundle outside git without dates and hashes
                       from git
   --keep-requests     review: a wording fix while the review requests wait for their
@@ -180,10 +185,11 @@ Options:
                       that would have errors
   --all               assess: also dependents that are not older than <document>
   --by <actor>        extract, meeting, new: by of created, modified and generated
-                      assess: by of modified, and of generated or verified
                       (default adaptrace/<version>)
-                      supersede: by of modified, and generated.by of the new document when
-                      it has none
+                      assess: by of modified, and of generated or verified (needed with
+                      --llm)
+                      supersede: by of modified, and of generated of the new document
+                      (needed)
                       stamp, set, link, review: by of the record and of modified
                       (needed)
                       migrate: by of modified (default adaptrace/<version>); with documents,
