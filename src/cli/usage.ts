@@ -206,6 +206,7 @@ Options:
                       modified (needed)
   --at <datetime>     supersede: generated.at of the new document and modified.at of each one
                       written, with a UTC offset (default now, in UTC)
+                      new: at of created, modified and generated (default now, in UTC)
                       stamp, set, link, review, migrate, health --keep: at of the record
                       and of modified (default now, in UTC)
   --jobs <n>          assess, estimate, conflicts, meeting: LLM calls at a time (default 4; 1 runs

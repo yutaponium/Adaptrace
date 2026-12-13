@@ -4,10 +4,10 @@ import pkg from "../../../package.json";
 import type { Proposal } from "../../propose";
 import { newDocument } from "../../propose";
 import { type Refusal, refusal, withRefused } from "../../refusal";
-import { isoSeconds } from "../../stamps";
 import type { Issue } from "../../validate";
 import { createNew } from "../../write-check";
 import {
+  atOption,
   type Command,
   type Context,
   checkBundlePath,
@@ -51,7 +51,8 @@ export async function runNew({
     frontmatter,
     body,
     by: values.by ?? `adaptrace/${pkg.version}`,
-    at: isoSeconds(new Date()),
+    // created, modified and generated at --at (ADR-110), or now.
+    at: atOption(values.at),
     preview: values.write !== true,
   });
   if ("error" in drafted) throw failure(drafted);
@@ -158,6 +159,6 @@ export const newCommand: Command = {
   name: "new",
   takesDocument: true,
   extraPositionals: 0,
-  options: ["format", "write", "by", "title", "type", "set", "body-file"],
+  options: ["format", "at", "write", "by", "title", "type", "set", "body-file"],
   run: runNew,
 };

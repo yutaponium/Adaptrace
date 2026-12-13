@@ -547,3 +547,80 @@ test("new removes a BOM and CRLF from the body file", async () => {
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("new --at writes created, modified and generated at that time, and a later stamp may use it too (ADR-110)", async () => {
+  const dir = await copy();
+  try {
+    capture();
+    const at = "2025-04-01T09:30:00+09:00";
+    const code = await run([
+      "new",
+      "tasks/imported",
+      "--bundle",
+      dir,
+      "--type",
+      "Task",
+      "--title",
+      "Imported",
+      "--set",
+      `derived_from=${CALL}`,
+      "--by",
+      "human:first",
+      "--at",
+      at,
+      "--write",
+    ]);
+    expect(code).toBe(0);
+    const text = await readFile(join(dir, "tasks/imported.md"), "utf8");
+    expect(text).toContain(`created: { by: human:first, at: ${at} }`);
+    expect(text).toContain(`modified: { by: human:first, at: ${at} }`);
+    expect(text).toContain(`generated: { by: human:first, at: ${at} }`);
+    expect(text).toContain("content_sha256:");
+    // The body written after, then recorded by its last author and time:
+    // a time after created, as adopt keeps the dates of the original file.
+    await Bun.write(
+      join(dir, "tasks/imported.md"),
+      `${text}\nThe body taken in.\n`,
+    );
+    const later = "2025-06-01T10:00:00+09:00";
+    const stamped = await run([
+      "stamp",
+      "tasks/imported.md",
+      "--bundle",
+      dir,
+      "--by",
+      "human:last",
+      "--at",
+      later,
+      "--write",
+    ]);
+    expect(stamped).toBe(0);
+    const after = await readFile(join(dir, "tasks/imported.md"), "utf8");
+    expect(after).toContain(`created: { by: human:first, at: ${at} }`);
+    expect(after).toContain(`generated: { by: human:last, at: ${later} }`);
+    expect(after).toContain(`modified: { by: human:last, at: ${later} }`);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("new refuses an --at in the future or without a UTC offset as a usage error", async () => {
+  for (const at of ["2999-01-01T00:00:00Z", "2025-04-01T09:30:00"]) {
+    const io = capture();
+    const code = await run([
+      "new",
+      "tasks/x",
+      "--bundle",
+      FIXTURE,
+      "--type",
+      "Task",
+      "--title",
+      "X",
+      "--at",
+      at,
+    ]);
+    expect(code).toBe(2);
+    expect(io.err()).toContain("--at");
+    mock.restore();
+  }
+});

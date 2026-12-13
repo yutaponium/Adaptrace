@@ -921,7 +921,7 @@ test("supersede --at writes that time in the new document, the same in the previ
   const other = capture();
   expect(await run(["list", "--bundle", dir, "--at", at])).toBe(2);
   expect(other.err()).toContain(
-    "--at is only for migrate, health, supersede, stamp, set, link and review",
+    "--at is only for migrate, health, new, supersede, stamp, set, link and review",
   );
 });
 

@@ -2,6 +2,7 @@
 
 ## 2026-12-14
 
+* **Create**: [ADR-110](/decisions/adr-110-new-at.md) を作成した。`new` に `--at` を加え、skillは新しい文書をすべて `new` で作る（メンテナーの判断）。手で作る文書の決まりが、skillの共通の節の大きな部分を占めていたためである。`adopt` は、`created` を `new --at` で、`generated` を `stamp --at` で書く
 * **Create**: [ADR-109](/decisions/adr-109-review-redesign.md) を作成した。重い指摘のあるレビューが7回続いたら、修正を続ける前に設計を見直す（メンテナーの判断）
 * **Create**: [ADR-108](/decisions/adr-108-review-fix-range.md) を作成した。重い指摘の修正は、修正したコミットだけを `/code-review medium` で見て、重い指摘がなくなってから全体を `high` で見る（メンテナーの判断）
 * **Create**: [ADR-107](/decisions/adr-107-refusal-json.md) を作成した。断るとき、`--format json` なら理由のコードと対処の種類をJSONで出す（メンテナーの判断）。skillが英語の文の断片ごとに対処を書いていたのを、対処の種類ごとの扱いに置き換えるためである

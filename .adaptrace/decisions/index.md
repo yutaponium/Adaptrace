@@ -109,3 +109,4 @@
 * [ADR-107](adr-107-refusal-json.md) - 断るときに、理由のコードと対処の種類をJSONで出す
 * [ADR-108](adr-108-review-fix-range.md) - 重い指摘の修正は、修正したコミットだけをmediumでレビューし、重い指摘がなくなってから全体をhighでレビューする
 * [ADR-109](adr-109-review-redesign.md) - 重い指摘が7回続いたら、修正を続ける前に設計を見直す
+* [ADR-110](adr-110-new-at.md) - 新しい文書は、すべてadaptrace newで作る。newに--atを加える
