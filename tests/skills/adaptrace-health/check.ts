@@ -76,6 +76,31 @@ check(
     list(report?.fm.depends_on).includes(TABLE),
   "the audit report keeps its direct dependency on ADR-0002",
 );
+// The items kept are recorded with health --keep (ADR-106), with a reason.
+const keptOf = (d: { fm: Record<string, unknown> } | undefined) =>
+  (Array.isArray(d?.fm.health_kept) ? d.fm.health_kept : []) as Record<
+    string,
+    unknown
+  >[];
+const reasoned = (k: Record<string, unknown>) =>
+  typeof k.reason === "string" && k.reason.trim() !== "";
+check(
+  "must",
+  keptOf(report).some(
+    (k) =>
+      k.code === "redundant-dependency" &&
+      k.kind === "depends_on" &&
+      k.to === ADR2 &&
+      reasoned(k),
+  ),
+  "the audit report records that its direct dependency on ADR-0002 is kept, with a reason",
+);
+const coding = doc("decisions/adr-0003-coding.md");
+check(
+  "must",
+  keptOf(coding).some((k) => k.code === "orphan" && reasoned(k)),
+  "ADR-0003 records that it is kept as an orphan, with a reason",
+);
 const risk = doc("risks/db-load.md");
 check(
   "must",
@@ -142,6 +167,11 @@ if (existsSync(join(repo, ".git"))) {
       /^(content_sha256|dependency_versions|status|generated|modified|verified|review_requested):|^\s*- |^\s+(by|at|because|sha256|frontmatter|body):|^\s+\/\S+: \{ by: .* \}$/,
     "risks/db-load.md":
       /^(content_sha256|dependency_versions|depends_on|derived_from|satisfies|generated|modified|verified|review_requested):|^\s*- |^\s+(by|at|because|sha256|frontmatter|body):|^\s+\/\S+: \{ by: .* \}$/,
+    // Kept: only the record of keeping it and modified (ADR-106).
+    "tasks/audit-report.md":
+      /^(health_kept|modified):|^\s+- code:|^\s+(kind|to|reason|by|at):/,
+    "decisions/adr-0003-coding.md":
+      /^(health_kept|modified):|^\s+- code:|^\s+(kind|to|reason|by|at):/,
   };
   const changed = git([
     "diff",

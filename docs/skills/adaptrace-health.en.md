@@ -24,7 +24,7 @@ The most common case is checking the bundle and tidying up the detected items al
 3. Count the items in each category and show them as a table (step 1.2)
 4. For each item, show the recommended handling and the reason, and ask about the handling of all items at once. Ask for the ID of the person who decides by then too (step 0.4, step 1.3, step 2)
 5. For handling that removes a dependency, also ask whether the meaning changes. For handling that adds or repoints a dependency, also ask whether the body still holds under the new dependency (step 2)
-6. Show a diff per document, and write after approval. Change dependencies with `link`, and `status` with `set`. Only a duplicate dependency written twice under the same key is removed by hand (step 3)
+6. Show a diff per document, and write after approval. Change dependencies with `link`, and `status` with `set`. Record the items decided to be kept, with the reason, with `health --keep`. Only a duplicate dependency written twice under the same key is removed by hand (step 3)
 7. Run the three commands again, and compare the results with those of step 1 (step 4.1)
 8. Ask whether to record this in `log.md`, and report the results (steps 4.2 and 4.3)
 
@@ -35,6 +35,7 @@ This is a guide to the steps, not a rule of its own. When it differs from the st
 - **Do not change any file before the user approves.** Before writing, show the diff for each file and get approval (Adaptrace design principle 6).
 - If the user leaves the decision to you ("whatever you recommend"), that is not approval to write. Show your recommendation as a diff, and ask again whether you may write it.
 - **None of the `health` items is an error.** If there is a reason to keep something, it may stay as it is. Even when you show a recommendation, the user decides.
+- Record an item decided to be kept, with the reason, with `adaptrace health --keep` after the user's approval (ADR-106). The next run of `health` does not ask for the same decision. The record is written in the frontmatter of that item's document (`health_kept`). Do not write it by hand.
 - When you add a new dependency, show the basis. The basis is the body of both documents, or the user's explanation. Do not add dependencies by guessing.
 - Change only the keys of the items whose handling was decided. Do not rewrite the body. Match the way keys are written (a list or a single value) to that document and the existing documents. For the position of keys, follow "Where a new key goes and how to write it" in "Shared conventions". A list left with one value may stay a list.
 - Write a dependency key in the dependent document. For example, for a risk derived from a decision, write `derived_from` in the risk document.
@@ -116,14 +117,14 @@ Rules shared by the Adaptrace skills.
 1. Check how to run Adaptrace. If `adaptrace --version` does not work, ask the user (example: `bun ~/tools/adaptrace/src/cli.ts`). From here on, `adaptrace` means the command decided here ("Shared conventions")
 2. Check where the bundle is. The default is `.adaptrace/` at the root of the repository. If it is somewhere else, add `--bundle <directory>` to every command from here on.
    - Once the bundle is decided, before writing any document, check the version of Adaptrace and the migration of the bundle as "The version of Adaptrace" in "Shared conventions" says
-3. Get the current date and time with a time zone, only once (for example, with GNU date, `date --iso-8601=seconds`). Use it for `--at` of `set`, `link`, `review` and `stamp`, and for a `modified` written by hand.
-4. Ask for the ID of the person who decides the tidying (example: `sato`). Use it for `--by` of `set`, `link`, `review` and `stamp`, and `by` of a `modified` written by hand (`human:<ID>`). Previews also need `--by`, so ask by the time you ask about the handling in step 2.
+3. Get the current date and time with a time zone, only once (for example, with GNU date, `date --iso-8601=seconds`). Use it for `--at` of `set`, `link`, `review`, `stamp` and `health --keep`, and for a `modified` written by hand.
+4. Ask for the ID of the person who decides the tidying (example: `sato`). Use it for `--by` of `set`, `link`, `review`, `stamp` and `health --keep`, and `by` of a `modified` written by hand (`human:<ID>`). Previews also need `--by`, so ask by the time you ask about the handling in step 2.
 
 ## 1. Collect the items and decide the scope
 
 1. Run the following three commands, and keep the results in the conversation so you can compare them in step 4.
    - `adaptrace validate --format json`: an array of errors and warnings, with `severity` (`error` or `warning`) and `code`. Judge whether something is an error by `severity`, not by the exit code.
-   - `adaptrace health --format json`: an array of suggestions for tidying dependencies. It has no `severity`, and none of the items is an error. The exit code is always 0. `orphan` has no `line`. `deprecated-target` and `redundant-dependency` have the key of the dependency in question (`kind`) and its target (`to`). `deprecated-target` also has `replacedBy`, and `redundant-dependency` has `via`. Paths in the JSON have no leading `/`. When you write them in frontmatter, add a leading `/`.
+   - `adaptrace health --format json`: an array of suggestions for tidying dependencies. It has no `severity`, and none of the items is an error. The exit code is always 0. `orphan` has no `line`. `deprecated-target` and `redundant-dependency` have the key of the dependency in question (`kind`) and its target (`to`). `deprecated-target` also has `replacedBy`, and `redundant-dependency` has `via`. Paths in the JSON have no leading `/`. When you write them in frontmatter, add a leading `/`. An item recorded as kept has `kept` (with `reason`, `by`, `at` and so on). A record that matches no suggestion any more is an item with `code` `unmatched-kept`.
    - `adaptrace stale --format json`: documents older than their targets. Use this to spot documents that newly appear after tidying.
 2. Count the items in each of the following categories and show them as a table.
 
@@ -134,14 +135,16 @@ Rules shared by the Adaptrace skills.
    | Dependencies on deprecated documents | `deprecated-target` | Re-point, remove, or keep as history |
    | Redundant dependencies | `redundant-dependency` | Remove, or keep to make the direct relationship explicit |
    | Orphans | `orphan` | Add a dependency, deprecate, or leave as it is |
+   | Items recorded as kept | Items with `kept` | Do not ask. Show only the count and the reasons. Decide the handling as for other items only when the user wants to revisit them |
+   | Records that match nothing | `unmatched-kept` | A record left after a dependency was removed and the like. Suggest removing it with `--unkeep` (step 3) |
    | Other warnings | `warning` from `validate` other than `dependency-deadlock` | See "Other warnings" below |
 
-3. When `validate` and `health` together have few items (about 10 or fewer as a guide), you may show the recommendations of "2. Decide how to handle each item" for all items at once, and ask about the handling in one go.
+3. Do not count the items with `kept`. When `validate` and `health` together have few items (about 10 or fewer as a guide), you may show the recommendations of "2. Decide how to handle each item" for all items at once, and ask about the handling in one go.
 4. When there are many items, ask which category to start with, and proceed category by category. The recommended order is the order of the table above. Errors and deadlocks stop work, so deal with them first. You do not have to finish everything in one session.
 
 ## 2. Decide how to handle each item
 
-For each item in the category, read the body of the related documents, and ask with a recommended handling and the reason. Even when you ask about several items at once, show a recommendation and the reason for each item. When the handling removes a dependency, also ask whether removing it changes the meaning of the document; if it does, give `--meaning-changed`. When the handling adds or re-points a dependency, also ask whether the body still holds under the new dependency; if it does, give `--reviewed` ("When you change dependencies" in "Shared conventions"). Decide both before showing the preview in step 3. Even after the handling is decided, do not write yet. Show the diffs in step 3.
+For each item in the category, read the body of the related documents, and ask with a recommended handling and the reason. Even when you ask about several items at once, show a recommendation and the reason for each item. When the handling removes a dependency, also ask whether removing it changes the meaning of the document; if it does, give `--meaning-changed`. When the handling adds or re-points a dependency, also ask whether the body still holds under the new dependency; if it does, give `--reviewed` ("When you change dependencies" in "Shared conventions"). Decide both before showing the preview in step 3. When the handling is to keep ("Keep as history", "keep", "Leave as it is"), ask for the reason in the user's words. When the user leaves the decision to you, show the recommended wording of the reason and get approval. Even after the handling is decided, do not write yet. Show the diffs in step 3.
 
 ### Deadlocks (`dependency-deadlock`)
 
@@ -161,7 +164,7 @@ For each item in the category, read the body of the related documents, and ask w
 |---|---|---|
 | Re-point | The dependency is still needed under the replacing document (`replacedBy`) | Change the key's value to the path of the `replacedBy` document. If the same key already has that document, only remove the entry for the deprecated document |
 | Remove | It has nothing to do with the replacing document | Delete it from the key. If the key becomes empty, delete the whole key |
-| Keep as history | You want to keep pointing to the deprecated document | No change |
+| Keep as history | You want to keep pointing to the deprecated document | Do not change the dependency. Record it with `health --keep` |
 
 - When `message` contains a sentence starting with "This document replaces it", this document itself replaces the deprecated document. There is nothing to re-point to, so ask only whether to remove it or keep it as history.
 - If `replacedBy` has several entries, ask which one to re-point to. If it is empty, ask the user where to re-point.
@@ -170,9 +173,9 @@ For each item in the category, read the body of the related documents, and ask w
 
 ### Redundant dependencies (`redundant-dependency`)
 
-- If `via` is empty, the same document is written twice under the same key. Remove the duplicate entry. Do not use `link --remove`: it removes every entry for that target. Show the diff, and after approval remove only the duplicate by hand. The targets and the content hash do not change, so do not use `stamp`; set only `modified` to `{ by: human:<ID>, at: <datetime from step 0> }`. No command can do this, so it is an exception where the frontmatter is written by hand (`set` refuses `modified`). In the diff, show the line removed and the `modified` line changed, with the lines around them. After writing, run `adaptrace validate`, and confirm that the document shows no `stale-generated`. If it does, something other than the removed line changed: show it to the user.
+- If `via` is empty, the same document is written twice under the same key. Remove the duplicate entry. It cannot be recorded with `health --keep`. Do not use `link --remove`: it removes every entry for that target. Show the diff, and after approval remove only the duplicate by hand. The targets and the content hash do not change, so do not use `stamp`; set only `modified` to `{ by: human:<ID>, at: <datetime from step 0> }`. No command can do this, so it is an exception where the frontmatter is written by hand (`set` refuses `modified`). In the diff, show the line removed and the `modified` line changed, with the lines around them. After writing, run `adaptrace validate`, and confirm that the document shows no `stale-generated`. If it does, something other than the removed line changed: show it to the user.
 - If `via` has entries, the target can also be reached through a longer path with the same key. Removing the dependency does not change which documents `impact` reaches when the target changes. However, `stale` compares only with direct targets. After removing it, when the target changes, `stale` first shows the document in the middle of the path as old, and shows this document only after that one is reviewed. Explain this difference to the user.
-- If the body refers directly to the content of that target, suggest keeping the dependency to make the direct relationship explicit. If not, suggest removing it.
+- If the body refers directly to the content of that target, suggest keeping the dependency to make the direct relationship explicit. If not, suggest removing it. If it is kept, record it with `health --keep`.
 
 ### Orphans (`orphan`)
 
@@ -180,7 +183,7 @@ For each item in the category, read the body of the related documents, and ask w
 |---|---|---|
 | Add a dependency | The body or the user's explanation shows a related document | Point to the related document with a suitable key |
 | Deprecate | It is no longer needed | Add `status: deprecated` with `adaptrace set` (`--set status=deprecated`). Do not change `state`. If `state` is an "in progress" value, confirm that the work may stop |
-| Leave as it is | An independent document that depends on no other document (such as a project-wide policy) | No change |
+| Leave as it is | An independent document that depends on no other document (such as a project-wide policy) | Do not change the document. Record it with `health --keep` |
 
 - Record a stop with `status: deprecated`, not with a `state` value (such as `cancelled`). `state` stays as the progress at the time of deprecation. `list` leaves out `deprecated` documents by default, so it is not shown as in progress. The values of `state` are decided per project, and no value for stopping is defined. With `status: deprecated`, `board`, `list`, `impact` and `stale` treat the document as stopped.
 - Do not change the deprecated document's own dependencies (`depends_on` and the like), because they record what the document was for.
@@ -201,15 +204,17 @@ For each item in the category, read the body of the related documents, and ask w
 
 1. Show the diffs of the items whose handling was decided, per document, and write them after approval. Even if the handling was decided in "2. Decide how to handle each item", get approval for the diff separately. Do not add keys that are not in the approved diff.
 2. Change only the decided keys. Do not change `generated` (except for `stale-generated` in "Other warnings"). Change dependency keys with `link`, and other keys such as `status` with `set`. Only the exception in "Rules" (a duplicate entry) is written by hand.
-3. Do not change `index.md` when tidying dependencies. Even if you deprecate a document, keep its link. In `log.md`, only add lines. Do not change existing lines.
+3. Record an item decided to be kept with `adaptrace health --keep <document>:<code>=<kind>:/<to> --reason <reason> --by human:<ID> --at <datetime>`. For `orphan`, give only `<document>:orphan`. `<document>`, `<code>`, `<kind>` and `<to>` are `file`, `code`, `kind` and `to` in the JSON of `health` from step 1. Add a leading `/` to `to`. One run records one item. Show the diff of a run without `--write` together with the other diffs, and run it with `--write` after approval. Only `health_kept` and `modified` are written, and no dependent is to be reviewed.
+4. Remove a record of `unmatched-kept`, after approval to remove it, with `adaptrace health --unkeep <document>:<code>=<kind>:/<to> --by human:<ID> --at <datetime> --write`. `message` shows how to name it. Do not give `--reason`.
+5. Do not change `index.md` when tidying dependencies. Even if you deprecate a document, keep its link. In `log.md`, only add lines. Do not change existing lines.
 
 ## 4. Record and report
 
 1. As in step 1, run `adaptrace validate --format json`, `adaptrace health --format json` and `adaptrace stale --format json`. Compare with the results you kept in step 1. If there are items that were not there in step 1, explain the cause and show a diff that fixes them. Documents that newly appear in `stale` are documents `link` wrote a review request for and the like, and they need review.
 2. Ask whether to record this in `log.md`, showing the diff of the line to add. Write it under today's date heading (`## YYYY-MM-DD`) in the form `* **Update**: <description>`. Headings are in newest-first order, so if there is no heading for today, create it above the existing date headings (`## YYYY-MM-DD`). Do not put it above the file's title (`# ...`). If the heading already exists, add the line at the top of it. After writing, run `adaptrace validate`.
 3. After the user answers, report the following together. Report in the conversation, not in a file. Make this report your last reply of the task.
-   - For each category, the items fixed and the items left as they are.
-   - That the items left as they are will be shown again the next time `health` runs.
+   - For each category, the items fixed and the items recorded as kept.
+   - That the items recorded as kept are shown apart under "Kept:", with the reason, the next time `health` runs. Items left as they are without a record are shown again as before.
    - The documents that need review: documents whose target was re-pointed or that got a new dependency, without `--reviewed` (other than `status: draft` documents). They have a review request, so `stale` shows them until they are reviewed. The review can be done with the skill `adaptrace-review`
    - Documents whose redundant dependency was removed: when the target changes, `stale` first shows the document in the middle of the path.
    - The categories not yet handled, and the number of items in each.
