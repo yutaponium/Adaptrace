@@ -547,7 +547,7 @@ Changes the dependency keys of an existing document ([ADR-072](../../.adaptrace/
 ```bash
 adaptrace link tasks/sender.md --add depends_on=/decisions/adr-0003-sms.md --by human:sato             # writes a review request
 adaptrace link tasks/sender.md --add depends_on=/decisions/adr-0003-sms.md --reviewed --by human:sato  # reviewed on the spot: verified
-adaptrace link tasks/sender.md --remove depends_on=/decisions/adr-0001-sendgrid.md --by human:sato     # only removed: modified only
+adaptrace link tasks/sender.md --remove depends_on=/decisions/adr-0001-sendgrid.md --by human:sato     # only removed: modified and content_sha256 only
 adaptrace link tasks/sender.md --remove depends_on=/decisions/adr-0001-sendgrid.md --meaning-changed --by human:sato  # removed, and the meaning changed: generated
 ```
 
