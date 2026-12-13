@@ -96,6 +96,11 @@ export async function runMeeting({
   if (dir === undefined) {
     throw new UsageError("meeting needs the change requests to settle");
   }
+  // The drafts' records name --by: a blank one is a usage error, before
+  // any LLM call, not a draft refused for its records.
+  if (values.by !== undefined && values.by.trim() === "") {
+    throw new UsageError("--by must not be empty");
+  }
   const timeout = parseTimeout(values.timeout);
   const jobs = parseJobs(values.jobs);
   const bundle = await openBundle(bundleDir);

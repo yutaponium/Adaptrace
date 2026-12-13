@@ -24,6 +24,11 @@ export async function runExtract({
 }: Context): Promise<number> {
   const format = pickFormat(values.format, ["text", "json"]);
   if (dir === undefined) throw new UsageError("extract needs a meeting");
+  // The drafts' records name --by: a blank one is a usage error, before
+  // any LLM call, not a draft refused for its records.
+  if (values.by !== undefined && values.by.trim() === "") {
+    throw new UsageError("--by must not be empty");
+  }
   const timeout = parseTimeout(values.timeout);
   const llm = llmCommand(values.llm);
   if (llm === undefined) {

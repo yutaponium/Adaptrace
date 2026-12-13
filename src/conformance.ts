@@ -389,13 +389,17 @@ export function recordsCheck(
   // the values given for it, or the draft (ADR-107).
   const from = new Map(proposed.map((p) => [p.path, p.from ?? "given"]));
   const refusals = issues.map((i) => {
-    const r = refusalOf(bundle.root, i);
     const source = from.get(i.path);
-    if (source === undefined) return r;
+    if (source === undefined) return refusalOf(bundle.root, i);
+    // The records of a draft are Adaptrace's: no one gave them.
+    const advice =
+      source === "draft"
+        ? "run it again, or write the document by hand"
+        : adviceOf(i);
     return refusal(
       source === "draft" ? "draft-record-invalid" : "invalid-record-given",
       i.path,
-      r.message,
+      `${i.path}: ${i.reason}: ${advice}`,
     );
   });
   return { error: refusals.map((r) => r.message).join("; "), refusals };

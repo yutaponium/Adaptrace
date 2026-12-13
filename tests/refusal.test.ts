@@ -234,6 +234,27 @@ test("a record given for a new document is fixed on the command line", async () 
   ]);
 });
 
+test("a blank --by of meeting is a usage error, not a refused draft", async () => {
+  const dir = await bundle(true);
+  const r = await cli([
+    "meeting",
+    "change-requests/cr-1.md",
+    "--date",
+    "2026-12-01",
+    "--name",
+    "kickoff",
+    "--by",
+    " ",
+    "--bundle",
+    dir,
+    "--write",
+    "--format",
+    "json",
+  ]);
+  expect(r.code).toBe(2);
+  expect(refusedOf(r.out)).toMatchObject([{ code: "usage" }]);
+});
+
 test("the next command runs as given: with the bundle, and --no-git outside git", async () => {
   const dir = await bundle(true);
   await Bun.write(
