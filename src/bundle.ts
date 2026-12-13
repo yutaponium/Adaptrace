@@ -1,8 +1,8 @@
 import { readdir, readFile } from "node:fs/promises";
 import { posix } from "node:path";
+import { CONFIG_FILE } from "./config";
 import { type Frontmatter, parseDocument } from "./frontmatter";
 import { type BodyLink, extractLinks } from "./links";
-import { CONFIG_FILE } from "./config";
 import { RESERVED_FILENAMES } from "./schema";
 
 export interface Concept {
