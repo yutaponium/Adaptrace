@@ -14,7 +14,13 @@ import type { Order } from "../impact";
 import { realDay } from "../list";
 import { DEFAULT_JOBS } from "../llm";
 import { conceptPath, isNullText } from "../propose";
-import { isUsageError, type Refusal, refusalsOf } from "../refusal";
+import {
+  type Failure,
+  isUsageError,
+  type Refusal,
+  type RefusalAction,
+  refusalsOf,
+} from "../refusal";
 import { DATETIME, type FinishedStates } from "../schema";
 import { CLOCK_AHEAD_MS, isoSeconds } from "../stamps";
 import { changedMessage, changedSince } from "../write-check";
@@ -113,14 +119,14 @@ export class UsageError extends Error {}
 // code and action for --format json (ADR-107).
 export class RefusedError extends Error {
   readonly refusals: Refusal[];
-  constructor(message: string, refusals?: Refusal[]) {
+  constructor(message: string, refusals: Refusal[]) {
     super(message);
-    this.refusals = refusals ?? refusalsOf({ error: message });
+    this.refusals = refusals;
   }
 }
 
 // A planner's error as the CLI throws it: a usage error, or a refusal.
-export function failure(f: { error: string }): Error {
+export function failure(f: Failure): Error {
   return isUsageError(f)
     ? new UsageError(f.error)
     : new RefusedError(f.error, refusalsOf(f));
@@ -186,11 +192,35 @@ export async function writeChanges(
   write: boolean,
   errors: boolean,
   what = "the changes",
-): Promise<{ written: string[]; writeError: string | null }> {
+  // What deals with the errors: the command line that asked for the
+  // change, or the files when the command only records them.
+  errorsAction: RefusalAction = "fix-command",
+): Promise<{
+  written: string[];
+  writeError: string | null;
+  // What refused the write, with code and action (ADR-107): nothing was
+  // written. A failed write is in writeError only.
+  refused: Refusal[];
+}> {
   const root = bundle.root;
   const written: string[] = [];
-  if (!write) return { written, writeError: null };
-  if (errors) return { written, writeError: `${what} would have errors` };
+  if (!write) return { written, writeError: null, refused: [] };
+  if (errors) {
+    const message = `${what} would have errors`;
+    return {
+      written,
+      writeError: message,
+      refused: [
+        {
+          path: null,
+          code: "change-has-errors",
+          action: errorsAction,
+          message,
+          command: null,
+        },
+      ],
+    };
+  }
   const changed = await changedSince(
     root,
     changes.map((c) => c.path),
@@ -203,10 +233,14 @@ export async function writeChanges(
       await writeFile(join(root, c.path), c.text);
       written.push(c.path);
     } catch (e) {
-      return { written, writeError: `${c.path}: ${(e as Error).message}` };
+      return {
+        written,
+        writeError: `${c.path}: ${(e as Error).message}`,
+        refused: [],
+      };
     }
   }
-  return { written, writeError: null };
+  return { written, writeError: null, refused: [] };
 }
 
 export async function openBundle(dir: string | undefined) {

@@ -42,7 +42,7 @@ test("writes when nothing changed after the bundle was read", async () => {
   const path = firstDoc(bundle.texts);
   const text = `${bundle.texts.get(path)}\nAdded.\n`;
   const out = await writeChanges(bundle, [{ path, text }], true, false);
-  expect(out).toEqual({ written: [path], writeError: null });
+  expect(out).toEqual({ written: [path], writeError: null, refused: [] });
   expect(await readFile(join(dir, path), "utf8")).toBe(text);
 });
 

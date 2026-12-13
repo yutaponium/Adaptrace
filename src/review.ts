@@ -27,8 +27,9 @@ import {
   namedDocument,
   writtenAs,
 } from "./link";
+import { stampCommand } from "./next-command";
 import type { RecordKind } from "./record-kind";
-import { usageError, why } from "./refusal";
+import { type Failure, usageError, why } from "./refusal";
 import { fileSha256, localResources, recordResources } from "./resource";
 import { hiddenDependencies, hiddenError, planStamp } from "./stamp";
 import { type Stamp, timeOf } from "./stamps";
@@ -92,7 +93,7 @@ export function planReview(
     given?: boolean;
     keepRequests?: boolean;
   } = {},
-): ReviewChange | { error: string } {
+): ReviewChange | Failure {
   return planReviewed(bundle, path, because, read, stamp, options);
 }
 
@@ -112,7 +113,7 @@ function planReviewed(
     // --verified; a change of meaning is recorded with stamp.
     keepRequests?: boolean;
   },
-): ReviewChange | { error: string } {
+): ReviewChange | Failure {
   const changedOption = "--meaning-changed";
   if (options.keepRequests && (options.changed || because.length > 0)) {
     return usageError(
@@ -230,7 +231,7 @@ function planReviewed(
         "stamp-first",
         "no-content-record",
         path,
-        `adaptrace stamp ${path} --by <you>`,
+        stampCommand(bundle.root, path),
       ),
       error: `${path} has no record of its content (generated); record its content as it is with adaptrace stamp first, or give --meaning-changed when its meaning changed, so its dependents are to be reviewed (ADR-103)`,
     };
@@ -342,7 +343,7 @@ export function planWholeReview(
   read: (path: string) => string,
   stamp: Stamp,
   options: { changed?: boolean; ack?: string[]; given?: boolean } = {},
-): ReviewChange | { error: string } {
+): ReviewChange | Failure {
   // A usage error before the document's state (ADR-095).
   const ack = ackedDocuments(bundle, options.ack ?? []);
   if ("error" in ack) return ack;

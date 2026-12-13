@@ -16,7 +16,7 @@ import { withoutFrontmatter } from "../../llm";
 import { planMigrate } from "../../migration";
 import { linkChangeToJson, stampToJson, supersedeToJson } from "../../output";
 import { proposeFiles } from "../../propose";
-import { refusalsOf, why } from "../../refusal";
+import { type Failure, refusalsOf, why } from "../../refusal";
 import { planReview } from "../../review";
 import { planStamp } from "../../stamp";
 import { isoSeconds } from "../../stamps";
@@ -37,7 +37,7 @@ function readerOf(bundle: Bundle): (path: string) => string {
 }
 
 // Runs a plan, turning a file that cannot be read into a tool error.
-function planned<T>(plan: () => T): T | { error: string } {
+function planned<T>(plan: () => T): T | Failure {
   try {
     return plan();
   } catch (e) {
@@ -106,8 +106,7 @@ const HINTS: [RegExp, string][] = [
 // CLI's, its options too. The rest names the tools.
 // The refusal goes with it as JSON (ADR-107), each message and command in
 // the tools' words.
-export function failed(f: string | { error: string }) {
-  const failure = typeof f === "string" ? { error: f } : f;
+export function failed(failure: Failure) {
   const refused = refusalsOf(failure).map(
     ({ path, code, action, message, command }) => ({
       path,
@@ -123,14 +122,23 @@ export function failed(f: string | { error: string }) {
 // A refusal's command as the tool to call: the CLI's own command for
 // migrating the whole bundle, which has no tool.
 function toolCommand(command: string): string {
-  const migrate = /^adaptrace migrate (\S+)( --reviewed)? --by <you>$/.exec(
-    command,
-  );
-  if (migrate !== null) {
-    return `propose_migrate with path: "${migrate[1]}"${migrate[2] ? ", reviewed: true" : ""} and by`;
+  // A word as next-command.ts writes it: quoted when it has to be.
+  const W = "('(?:[^']|'\\\\'')*'|\\S+)";
+  const unquote = (w: string) =>
+    w.startsWith("'") ? w.slice(1, -1).replaceAll("'\\''", "'") : w;
+  // The tools work in the server's bundle: --bundle goes.
+  const migrate = new RegExp(
+    `^adaptrace migrate ${W} --reviewed --by <you> --bundle ${W}$`,
+  ).exec(command);
+  if (migrate?.[1] !== undefined) {
+    return `propose_migrate with path: ${JSON.stringify(unquote(migrate[1]))}, reviewed: true and by`;
   }
-  const stamp = /^adaptrace stamp (\S+) --by <you>$/.exec(command);
-  if (stamp !== null) return `propose_stamp with paths: ["${stamp[1]}"] and by`;
+  const stamp = new RegExp(
+    `^adaptrace stamp ${W} --by <you> --bundle ${W}$`,
+  ).exec(command);
+  if (stamp?.[1] !== undefined) {
+    return `propose_stamp with paths: [${JSON.stringify(unquote(stamp[1]))}] and by`;
+  }
   return `the CLI's ${command}`;
 }
 

@@ -255,10 +255,9 @@ test("drafts that would bring validate errors are not written", async () => {
   expect(write.failed).toHaveLength(1);
   expect(write.failed[0]?.error).toContain("has errors");
   // A refusal with its code and action (ADR-107).
-  expect(write.failed[0]?.why).toMatchObject({
-    code: "draft-has-errors",
-    action: "fix-by-hand",
-  });
+  expect(write.refused).toMatchObject([
+    { code: "draft-has-errors", action: "fix-by-hand" },
+  ]);
   expect(
     await Bun.file(join(dir, result.proposals[0]?.path ?? "")).exists(),
   ).toBe(false);
@@ -283,9 +282,8 @@ test("if any draft's file exists, no draft is written", async () => {
     ["tasks/b.md", "not written because another draft exists"],
   ]);
   // The taken path is the refusal; the other draft follows from it.
-  expect(write.failed.map((f) => [f.why?.code, f.why?.action])).toEqual([
-    ["draft-exists", "fix-by-hand"],
-    [undefined, undefined],
+  expect(write.refused).toMatchObject([
+    { path: "tasks/a.md", code: "draft-exists", action: "fix-by-hand" },
   ]);
   expect(await readFile(join(dir, "tasks/a.md"), "utf8")).toBe("mine\n");
   expect(await Bun.file(join(dir, "tasks/b.md")).exists()).toBe(false);

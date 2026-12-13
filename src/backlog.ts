@@ -28,7 +28,7 @@ import {
   seenModeOf,
   writesGenerated,
 } from "./record-kind";
-import { usageError, why } from "./refusal";
+import { type Failure, usageError, why } from "./refusal";
 import { DEPENDENCY_KEY_NAMES, writtenNullKeys } from "./schema";
 import { hasRecord, nextSeen, propagatingTargets, SEEN_KEY } from "./seen";
 import { recordStamp } from "./stamp";
@@ -102,7 +102,7 @@ export function resolveTaskSides(
   bundle: Bundle,
   backlog: Backlog,
   entries: [string, "adaptrace" | "backlog"][],
-): Map<string, "adaptrace" | "backlog"> | { error: string } {
+): Map<string, "adaptrace" | "backlog"> | Failure {
   const { ids, duplicates } = linkedIds(bundle);
   const pathById = new Map([...ids].map(([path, id]) => [id, path]));
   const sides = new Map<string, "adaptrace" | "backlog">();

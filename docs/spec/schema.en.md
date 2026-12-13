@@ -521,14 +521,16 @@ When a command refuses, it shows `adaptrace: <reason>` on stderr and exits with 
 - `path` is the document refused, or `null` for a reason that is about no one document
 - `code` is the code of the reason, and `action` the kind of action that deals with it. `message` is the same text as on stderr
 - `command` is given only when the next command to run is known. `<you>` and the like are values a person decides. Otherwise it is `null`. For example, for `record-without-hash` the next command depends on whether the person checked that the content is as recorded, or reviewed it ("The entry check" above), so it is `null`
-- When `meeting --write` and `extract --write` refuse a draft, they add `refused` to their usual output
+- `command` is given in a form that runs as given. It names the bundle refused with `--bundle`. When it suggests `migrate` for a bundle outside git, it adds `--no-git`
+- A command that shows its plan and then refuses adds `refused` to its usual output: `stamp`, `set`, `link`, `review`, `supersede`, `migrate`, `health --keep`, `new`, `meeting` and `extract`. When `refused` is given, nothing was written
+- When a file could not be written partway through a write, that is no refusal: only `writeError` is shown, without `refused`
 - The entry check may refuse several documents at once. Then each document has its own entry
 - `code` and `action` are part of the output format. A change of them is written in the CHANGELOG. The wording of `message` may change
 - When an MCP tool refuses, it returns the same JSON as a second content item after the message. The message and `command` name the tools (`propose_migrate` and the like)
 
 | `action` | What to do | Main `code`s |
 | --- | --- | --- |
-| `fix-command` | Fix the command and run it again | `usage` (a usage error), `at-before-record` (`--at` before an existing record), `draft-not-reviewed`, `meaning-unchanged`, `errors-with-change`, `not-in-bundle`, `no-such-dependency` |
+| `fix-command` | Fix the command and run it again | `usage` (a usage error), `at-before-record` (`--at` before an existing record), `draft-not-reviewed`, `meaning-unchanged`, `errors-with-change`, `change-has-errors` (the change asked for brings `validate` errors), `not-in-bundle`, `no-such-dependency` |
 | `retry` | Run it again | `changed-after-read` ("The check just before writing" above) |
 | `ack-dependency` | Review the change of the dependency, then name it in `--ack` | `older-than-dependency` |
 | `record-change-first` | Record the change made without a record with `review` or `stamp`, or undo it | `unrecorded-change` |
@@ -536,7 +538,7 @@ When a command refuses, it shows `adaptrace: <reason>` on stderr and exits with 
 | `migrate-document` | Record it with `migrate <document>` ("The entry check" above) | `record-without-hash`, `record-to-review` |
 | `migrate-bundle` | Migrate the whole bundle with `migrate` | `no-config`, `older-format`, `bundle-not-migrated` |
 | `update-adaptrace` | Update Adaptrace | `newer-format`, `record-from-later-version` |
-| `fix-by-hand` | A person fixes the file | `unsafe-edit` (a comment or a quoted key), `unreadable-frontmatter`, `future-date`, `validate-errors`, `record-to-fix`, `invalid-config` |
+| `fix-by-hand` | A person fixes the file | `unsafe-edit` (a comment or a quoted key), `unreadable-frontmatter`, `future-date`, `validate-errors`, `record-to-fix`, `invalid-config`, `draft-has-errors` and `draft-exists` (drafts an LLM made), and `change-has-errors` of `stamp` and `migrate` |
 | `nothing-to-do` | Nothing needs to change; check what was asked | `nothing-to-change`, `nothing-to-record`, `no-change-since-record`, `dependency-exists`, `already-kept` |
 
 ### Recording an update (`adaptrace stamp`)

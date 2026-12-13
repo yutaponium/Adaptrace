@@ -5,14 +5,14 @@
 // history to tell a change: validate does not.
 
 import { existsSync, readFileSync } from "node:fs";
-import { dirname, join, posix, resolve } from "node:path";
+import { join, posix } from "node:path";
 import { type Bundle, type Concept, SKIPPED_DIRS } from "./bundle";
 import { formIssues, type Remedy, reviewedAdvice } from "./conformance";
 import { backfillable, latestRecords } from "./drift";
 import { DELIMITER, parseDocument } from "./frontmatter";
 import { BASELINE_KEY, hashable, safeBaseline } from "./hash";
 import { git, verifiedRange } from "./history";
-import { why } from "./refusal";
+import { type Failure, why } from "./refusal";
 import { DATETIME, DEPENDENCY_KEY_NAMES, RESERVED_FILENAMES } from "./schema";
 import { withRefreshedSeen } from "./seen";
 import type { StampChange, StampPlan } from "./stamp";
@@ -329,18 +329,6 @@ export function gitCheck(bundle: Bundle, only: readonly Concept[]): GitCheck {
   return result;
 }
 
-// Whether a .git (a directory, or a file for a worktree) is at `dir` or
-// above it.
-export function insideRepository(dir: string): boolean {
-  let current = resolve(dir);
-  for (;;) {
-    if (existsSync(join(current, ".git"))) return true;
-    const parent = dirname(current);
-    if (parent === current) return false;
-    current = parent;
-  }
-}
-
 // The document `concept` with content_sha256, the hash of the content now
 // (ADR-086), and modified (not moved back by an --at in the past), or why
 // it cannot be written: the edit must read back as intended and keep its
@@ -409,7 +397,7 @@ export function planBackfill(
   bundle: Bundle,
   read: (path: string) => string,
   stamp: Stamp,
-): StampPlan | { error: string } {
+): StampPlan | Failure {
   const skipped: Skipped[] = [];
   // As backfillable picks them; the others are listed by the form check.
   const candidates = [...bundle.concepts.values()].filter((c) =>

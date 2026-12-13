@@ -29,7 +29,7 @@ import {
 } from "../../output";
 import { proposeFiles } from "../../propose";
 import { withRecordedDependencies } from "../../record-kind";
-import { type Refusal, refusalsOf } from "../../refusal";
+import { type Refusal, refusalsOf, withRefused } from "../../refusal";
 import { isoSeconds } from "../../stamps";
 import {
   type Command,
@@ -154,7 +154,7 @@ export async function runMeeting({
         message: takenMessage,
         command: null,
       };
-      console.log(JSON.stringify({ ...refused, refused: [why] }, null, 2));
+      console.log(JSON.stringify(withRefused(refused, [why]), null, 2));
     } else {
       console.log(
         formatMeeting(
@@ -348,7 +348,7 @@ export async function runMeeting({
       ? JSON.stringify(
           // A refusal of the draft's records, with its code and action
           // (ADR-107).
-          refusedList.length > 0 ? { ...result, refused: refusedList } : result,
+          withRefused(result, refusedList),
           null,
           2,
         )

@@ -4,6 +4,7 @@ import { health } from "../../health";
 import { planKept } from "../../health-kept";
 import { healthToJson, plural, pushWriteTail } from "../../output";
 import { proposeFiles } from "../../propose";
+import { withRefused } from "../../refusal";
 import {
   atOption,
   type Command,
@@ -91,22 +92,25 @@ async function runKept({ bundleDir, values }: Context): Promise<number> {
     "the change",
   );
   const written = outcome.written.length > 0;
-  const { writeError } = outcome;
+  const { writeError, refused } = outcome;
   const diff = proposed.proposals[0]?.diff ?? "";
   if (format === "json") {
     console.log(
       JSON.stringify(
-        {
-          path: change.path,
-          record: change.record,
-          action: change.action,
-          kept: change.kept,
-          diff,
-          newIssues: proposed.newIssues,
-          errors,
-          written,
-          writeError,
-        },
+        withRefused(
+          {
+            path: change.path,
+            record: change.record,
+            action: change.action,
+            kept: change.kept,
+            diff,
+            newIssues: proposed.newIssues,
+            errors,
+            written,
+            writeError,
+          },
+          refused,
+        ),
         null,
         2,
       ),

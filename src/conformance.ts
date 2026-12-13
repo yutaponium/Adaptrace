@@ -21,6 +21,7 @@ import {
   safeBaseline,
 } from "./hash";
 import { reviewRequests } from "./history";
+import { migrateBundleCommand, migrateReviewedCommand } from "./next-command";
 import { type Failure, type Refusal, type RefusalAction, why } from "./refusal";
 import { withErrors } from "./stamp";
 
@@ -297,7 +298,7 @@ export function entryCheck(
 
 // The code and the action of a document's issue (ADR-107), from its
 // remedy, as its advice is (ADR-084).
-function refusalOf(issue: FormIssue): Refusal {
+function refusalOf(root: string, issue: FormIssue): Refusal {
   const { remedy } = issue;
   const message = `${issue.path}: ${issue.reason}: ${adviceOf(issue)}`;
   const base = { path: issue.path, message };
@@ -308,7 +309,7 @@ function refusalOf(issue: FormIssue): Refusal {
             ...base,
             code: "bundle-not-migrated",
             action: "migrate-bundle",
-            command: "adaptrace migrate",
+            command: migrateBundleCommand(root),
           }
         : {
             ...base,
@@ -324,7 +325,7 @@ function refusalOf(issue: FormIssue): Refusal {
         ...base,
         code: "record-to-review",
         action: "migrate-document",
-        command: `adaptrace migrate ${issue.path} --reviewed --by <you>`,
+        command: migrateReviewedCommand(root, issue.path),
       };
     case "hand":
       return {
@@ -385,7 +386,7 @@ export function recordsCheck(
     }
   }
   if (issues.length === 0) return null;
-  const refusals = issues.map(refusalOf);
+  const refusals = issues.map((i) => refusalOf(bundle.root, i));
   return { error: refusals.map((r) => r.message).join("; "), refusals };
 }
 
@@ -421,12 +422,16 @@ export function configRefusal(bundle: Bundle): Failure | null {
   const config = readConfig(bundle.root);
   const [code, action, command]: [string, RefusalAction, string | null] =
     config.state === "missing"
-      ? ["no-config", "migrate-bundle", "adaptrace migrate"]
+      ? ["no-config", "migrate-bundle", migrateBundleCommand(bundle.root)]
       : config.state === "invalid"
         ? ["invalid-config", "fix-by-hand", null]
         : config.state === "newer"
           ? ["newer-format", "update-adaptrace", null]
-          : ["older-format", "migrate-bundle", "adaptrace migrate"];
+          : [
+              "older-format",
+              "migrate-bundle",
+              migrateBundleCommand(bundle.root),
+            ];
   return { ...why(action, code, null, command), error: message };
 }
 

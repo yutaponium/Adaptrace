@@ -7,13 +7,13 @@ depends_on:
   - /decisions/adr-095-refusal-exit-code.md
   - /decisions/adr-026-adopt-skill.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-13T18:15:44Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-13T18:15:45Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T18:15:45Z }
-content_sha256: { frontmatter: "v1:2f9df87bda511792965a5069dacc4c591edf3f3e3ab555695ed17782bfc52326", body: "v1:aad33cc78b3097d28083084fa522ba2ed766f1c5d7881fda2e3a40fc54c6d9e6" }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-13T18:48:42Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T18:48:42Z }
+content_sha256: { frontmatter: "v1:2f9df87bda511792965a5069dacc4c591edf3f3e3ab555695ed17782bfc52326", body: "v1:99e83d9bf671d46405ab2ac125305c1cac177dff23d88baadc48b0cf8829425b" }
 dependency_versions:
-  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 2f9df87b/aad33cc7 }
-  /decisions/adr-084-remedies.md: { by: claude-code/claude-opus-5-5, at: 2026-12-09T05:07:18Z, of: 2f9df87b/aad33cc7 }
-  /decisions/adr-095-refusal-exit-code.md: { by: claude-code/claude-opus-5-5, at: 2026-12-11T07:54:37Z, of: 2f9df87b/aad33cc7 }
+  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 2f9df87b/99e83d9b }
+  /decisions/adr-084-remedies.md: { by: claude-code/claude-opus-5-5, at: 2026-12-09T05:07:18Z, of: 2f9df87b/99e83d9b }
+  /decisions/adr-095-refusal-exit-code.md: { by: claude-code/claude-opus-5-5, at: 2026-12-11T07:54:37Z, of: 2f9df87b/99e83d9b }
 ---
 
 # 断るときに、理由のコードと対処の種類をJSONで出す
@@ -30,7 +30,7 @@ dependency_versions:
 - `--format json` を付けたコマンドが断るときは、標準出力に `{ "refused": [{ path, code, action, message, command }] }` を出す。キーの順はこのとおりにそろえる
   - `path`：断った文書。文書によらない理由では `null`
   - `message`：標準エラー出力と同じ文
-  - `command`：次に実行するコマンドが決まるときだけ示す。人が決める値は `<you>` のように示す。決まらなければ `null`
+  - `command`：次に実行するコマンドが決まるときだけ示す。人が決める値は `<you>` のように示す。決まらなければ `null`。そのまま実行できる形にする。断ったバンドルを `--bundle` で示し、gitの外のバンドルの `migrate` には `--no-git` を付ける。組み立てる関数は `src/next-command.ts` の1か所に置く
   - 共通の検査は複数の文書を断ることがあるので、配列にする
 - 標準エラー出力の文と終了コードは変えない。断るとき1、使い方の誤り2である。使い方の誤りも、`--format json` なら `code: "usage"`、`action: "fix-command"` で出す
 - 対処の種類は次の10種類である
@@ -47,7 +47,9 @@ dependency_versions:
 - ADR-105の確認で断るときは、書き込みの失敗（`writeError`）ではなく、`retry` の断りとして扱う。何も書いていないためである。終了コードは、これまでと同じ1である
 - MCPのツールが断るときは、メッセージに続けて、同じ形のJSONを2つ目の内容として返す。メッセージと `command` は、ツールの言葉（`propose_migrate` など）にする。ツールの入力の誤りは `fix-command` にする
 - `code` と `action` は、公開する出力の形である。変えるときはSemVerに従い、CHANGELOGに書く。`message` の文言は、これまでどおり変えてよい
-- 新しく断る箇所を加えるときも、`code` と `action` を付ける。付け忘れを見つける試験を置く
+- 「断る」と「書き込みの失敗」を分ける。何も書かずに断るときは、必ず `refused` を出す。`validate` のエラー、既にあるファイル、ADR-105の確認がこれに当たる。計画を示してから断るコマンドは、いつもの出力に `refused` を加える（`withRefused`）。書き込みの途中の失敗は `writeError` だけにする
+- 断る値の型（`Failure`）で、`code` と `action` を必須にする。付け忘れは型チェックで見つける
+- 経緯：初めは、断る箇所ごとに `code` と `action` を付け、付け忘れを文字列の検索で見つける試験を置いた。レビューで、断る道の抜けが5回続けて見つかった。そのため、ADR-109に従って設計を見直し、上の3点にした（メンテナーの確認、2026-12-14）
 
 ## 理由
 

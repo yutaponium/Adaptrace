@@ -153,7 +153,7 @@ export function recordStamp(
   given: boolean,
   // Whether the write writes generated (a change of meaning).
   writesGenerated = false,
-): Stamp | { error: string } {
+): Stamp | Failure {
   const latest = Math.max(
     ...[
       ...latestRecords(fm).map((e) =>
@@ -243,7 +243,7 @@ export function planStamp(
     // first time gives its dependents that version (ADR-103).
     firstVersion?: boolean;
   } = {},
-): StampPlan | { error: string } {
+): StampPlan | Failure {
   // The entry check (ADR-082), unless the caller ran it on the text it
   // passes.
   if (options.errors !== false) {

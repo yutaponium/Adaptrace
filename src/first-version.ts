@@ -3,7 +3,7 @@ import { recordsCheck } from "./conformance";
 import type { Frontmatter } from "./frontmatter";
 import { baselineHash } from "./hash";
 import { updatedOf } from "./history";
-import { why } from "./refusal";
+import { type Failure, why } from "./refusal";
 import {
   entryOf,
   ownOf,
@@ -39,7 +39,7 @@ export function firstVersionDependents(
   written: string[],
   stamp: Stamp,
   read: (path: string) => string,
-): DependentWrite[] | { error: string; path: string; of: string[] } {
+): DependentWrite[] | (Failure & { path: string; of: string[] }) {
   // Only one Adaptrace never wrote: with no content_sha256 before. Its
   // content is then as its author wrote it. Adaptrace refreshes
   // content_sha256 when it rewrites a document with no record (link's and

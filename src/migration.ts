@@ -8,12 +8,7 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import {
-  insideRepository,
-  planBackfill,
-  planVouched,
-  type Skipped,
-} from "./backfill";
+import { planBackfill, planVouched, type Skipped } from "./backfill";
 import type { Bundle } from "./bundle";
 import { withFiles } from "./bundle";
 import {
@@ -29,8 +24,9 @@ import { comments, parseDocument } from "./frontmatter";
 import { BASELINE_KEY, hashable, safeBaseline } from "./hash";
 import { git, hasContentDate } from "./history";
 import { migrateDates } from "./migrate";
+import { insideRepository, migrateBundleCommand } from "./next-command";
 import type { RecordKind } from "./record-kind";
-import { usageError, why } from "./refusal";
+import { type Failure, usageError, why } from "./refusal";
 import { planWholeReview } from "./review";
 import { DATETIME } from "./schema";
 import {
@@ -95,7 +91,7 @@ export interface MigrateOptions {
 // The settings file to create, or why the bundle cannot be migrated.
 function configPlan(
   bundle: Bundle,
-): { path: string; text: string; raised?: boolean } | null | { error: string } {
+): { path: string; text: string; raised?: boolean } | null | Failure {
   const config = readConfig(bundle.root);
   if (config.state === "newer") {
     return {
@@ -337,7 +333,7 @@ function merge(
 // clone with a commit, and the bundle committed, so every document is the
 // one its last commit holds. Anything else is refused before a change, so
 // a migration is done whole or not at all. Outside git, inGit is false.
-function gitReady(bundle: Bundle): { inGit: boolean } | { error: string } {
+function gitReady(bundle: Bundle): { inGit: boolean } | Failure {
   const root = bundle.root;
   if (git(root, ["rev-parse", "--git-dir"]) === null) {
     // A .git above that git cannot read (another owner, a broken gitdir,
@@ -440,7 +436,7 @@ export function planMigrate(
   read: (path: string) => string,
   stamp: Stamp,
   options: MigrateOptions = {},
-): MigratePlan | { error: string } {
+): MigratePlan | Failure {
   const config = configPlan(bundle);
   if (config !== null && "error" in config) return config;
   const changes = new Map<string, MigrateChange>();
@@ -479,7 +475,7 @@ export function planMigrate(
           "migrate-bundle",
           "bundle-not-migrated",
           null,
-          "adaptrace migrate",
+          migrateBundleCommand(bundle.root),
         ),
         error:
           "the bundle is not migrated yet: run adaptrace migrate on the whole bundle first, then name the documents it lists",
@@ -734,7 +730,7 @@ function planReviewed(
   read: (path: string) => string,
   stamp: Stamp,
   options: MigrateOptions,
-): { before: string; text: string; kind?: RecordKind } | { error: string } {
+): { before: string; text: string; kind?: RecordKind } | Failure {
   const [issue] = formIssues(bundle, [path]);
   const concept = bundle.concepts.get(path);
   // A document with no content date, or a legacy timestamp behind a later

@@ -14,7 +14,7 @@ import {
   withRecordedContent,
   withRecordedDependencies,
 } from "./record-kind";
-import { usageError, why } from "./refusal";
+import { type Failure, usageError, why } from "./refusal";
 import { DATETIME, RELINKED_KEYS } from "./schema";
 import { propagatingTargets } from "./seen";
 import { CLOCK_AHEAD_MS, isoSeconds, recordTime } from "./stamps";
@@ -158,7 +158,7 @@ export function planSupersede(
   read: (path: string) => string,
   // given: the time came from --at, not the clock.
   stamp: { by: string; at: string; given?: boolean },
-): SupersedePlan | { error: string } {
+): SupersedePlan | Failure {
   if (oldPath === newPath) {
     return usageError("the old and the new document are the same");
   }

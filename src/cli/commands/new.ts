@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import pkg from "../../../package.json";
 import type { Proposal } from "../../propose";
 import { newDocument } from "../../propose";
+import { type Refusal, withRefused } from "../../refusal";
 import { isoSeconds } from "../../stamps";
 import type { Issue } from "../../validate";
 import {
@@ -58,8 +59,19 @@ export async function runNew({
   // reported on another document.
   const errors = proposal.newIssues.some((i) => i.severity === "error");
   let writeError: string | null = null;
+  // What refused the write, with code and action (ADR-107).
+  const refused: Refusal[] = [];
+  const refuse = (code: string, message: string) =>
+    refused.push({
+      path: proposal.path,
+      code,
+      action: "fix-command",
+      message,
+      command: null,
+    });
   if (values.write && errors) {
     writeError = "the document would have errors";
+    refuse("change-has-errors", writeError);
   } else if (values.write) {
     const full = join(bundle.root, proposal.path);
     // The directories this write would make, deepest first.
@@ -73,6 +85,10 @@ export async function runNew({
       proposal.written = true;
     } catch (e) {
       writeError = (e as Error).message;
+      // Made after the bundle was read: refused as one there before.
+      if ((e as NodeJS.ErrnoException).code === "EEXIST") {
+        refuse("draft-exists", writeError);
+      }
       // Leave no empty directory behind; rmdir keeps one that is not.
       for (const d of missing) await rmdir(d).catch(() => {});
     }
@@ -84,7 +100,7 @@ export async function runNew({
   };
   console.log(
     format === "json"
-      ? JSON.stringify(result, null, 2)
+      ? JSON.stringify(withRefused(result, refused), null, 2)
       : formatNew(result, values.write ?? false, errors),
   );
   return errors || writeError !== null ? 1 : 0;

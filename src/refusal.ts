@@ -66,20 +66,20 @@ export interface Why {
   command?: string | null;
 }
 
-export interface Failure {
-  error: string;
-  usage?: true;
-  why?: Why;
-  // A refusal of several documents at once (the entry check).
-  refusals?: Refusal[];
-}
+// A planner's no: a usage error, or a refusal with its code and action,
+// or the refusals of several documents at once (the entry check). The
+// type asks for the code and action, so that none is left out.
+export type Failure =
+  | { error: string; usage: true }
+  | { error: string; why: Why }
+  | { error: string; refusals: Refusal[] };
 
 export function usageError(message: string): { error: string; usage: true } {
   return { error: message, usage: true };
 }
 
-export function isUsageError(failure: { error: string }): boolean {
-  return (failure as { usage?: unknown }).usage === true;
+export function isUsageError(failure: Failure): boolean {
+  return "usage" in failure;
 }
 
 // Spread into a planner's error: `{ ...why("fix-by-hand", "unsafe-edit",
@@ -94,12 +94,9 @@ export function why(
 }
 
 // The refusals of a failure, as --format json prints them.
-export function refusalsOf(f: { error: string }): Refusal[] {
-  const failure = f as Failure;
-  if (failure.refusals !== undefined && failure.refusals.length > 0) {
-    return failure.refusals;
-  }
-  if (failure.usage === true) {
+export function refusalsOf(failure: Failure): Refusal[] {
+  if ("refusals" in failure) return failure.refusals;
+  if ("usage" in failure) {
     return [
       {
         path: null,
@@ -110,7 +107,7 @@ export function refusalsOf(f: { error: string }): Refusal[] {
       },
     ];
   }
-  const w = failure.why ?? { code: "refused", action: "fix-by-hand" };
+  const w = failure.why;
   return [
     {
       path: w.path ?? null,
@@ -120,4 +117,13 @@ export function refusalsOf(f: { error: string }): Refusal[] {
       command: w.command ?? null,
     },
   ];
+}
+
+// The output of a command that shows its plan, with what refused it
+// (ADR-107): `refused` only when something did.
+export function withRefused<T extends object>(
+  output: T,
+  refused: readonly Refusal[],
+): T | (T & { refused: Refusal[] }) {
+  return refused.length === 0 ? output : { ...output, refused: [...refused] };
 }

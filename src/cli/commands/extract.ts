@@ -4,7 +4,7 @@ import type { ExtractResult, WriteOutcome } from "../../extract";
 import { extract, extractContext, writeDrafts } from "../../extract";
 import { findConcept } from "../../impact";
 import { indent, plural } from "../../output";
-import { refusalsOf } from "../../refusal";
+import { refusalsOf, withRefused } from "../../refusal";
 import { isoSeconds } from "../../stamps";
 import {
   type Command,
@@ -59,36 +59,30 @@ export async function runExtract({
         entryCheck(bundle, [], [{ path: p.path, text: p.content }]),
       )
     : [];
-  const refused = refusals.some((r) => r !== null);
-  const write: WriteOutcome | null = refused
-    ? {
-        failed: outcome.result.proposals.map((p, n) => ({
-          path: p.path,
-          error:
-            refusals[n]?.error ??
-            "another draft was refused, and the drafts are written together",
-        })),
-      }
-    : values.write
-      ? await writeDrafts(bundle.root, outcome.result)
-      : null;
-  // The refusals of the drafts' records, with their code and action
-  // (ADR-107).
-  const refusedList = [
-    ...refusals.flatMap((r) => (r === null ? [] : refusalsOf(r))),
-    ...(write?.failed ?? []).flatMap((f) =>
-      f.why === undefined ? [] : refusalsOf(f),
-    ),
-  ];
+  const refusedList = refusals.flatMap((r) =>
+    r === null ? [] : refusalsOf(r),
+  );
+  const write: WriteOutcome | null =
+    refusedList.length > 0
+      ? {
+          failed: outcome.result.proposals.map((p, n) => ({
+            path: p.path,
+            error:
+              refusals[n]?.error ??
+              "another draft was refused, and the drafts are written together",
+          })),
+          refused: refusedList,
+        }
+      : values.write
+        ? await writeDrafts(bundle.root, outcome.result)
+        : null;
   console.log(
     format === "json"
       ? JSON.stringify(
-          refusedList.length === 0
-            ? extractToJson(meeting, outcome.result, write)
-            : {
-                ...extractToJson(meeting, outcome.result, write),
-                refused: refusedList,
-              },
+          withRefused(
+            extractToJson(meeting, outcome.result, write),
+            write?.refused ?? [],
+          ),
           null,
           2,
         )
@@ -154,7 +148,7 @@ export function extractToJson(
   return {
     meeting,
     written: result.proposals.filter((p) => p.written).map((p) => p.path),
-    failed: (write?.failed ?? []).map(({ path, error }) => ({ path, error })),
+    failed: write?.failed ?? [],
     proposals: result.proposals,
     newIssues: result.newIssues,
     skipped: result.skipped,

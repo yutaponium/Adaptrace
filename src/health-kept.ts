@@ -15,7 +15,7 @@ import {
 } from "./frontmatter";
 import type { HealthCode, HealthFinding } from "./health";
 import { findConcept } from "./impact";
-import { usageError, why } from "./refusal";
+import { type Failure, usageError, why } from "./refusal";
 import { DATETIME, DEPENDENCY_KEYS } from "./schema";
 import { recordStamp } from "./stamp";
 import { type Stamp, withModified } from "./stamps";
@@ -178,7 +178,7 @@ export function planKept(
   read: (path: string) => string,
   stamp: Stamp,
   options: { spec: string; reason: string | null; given: boolean },
-): KeptChange | { error: string } {
+): KeptChange | Failure {
   const request = parseKeepSpec(bundle, options.spec);
   if ("error" in request) return request;
   const path = findConcept(bundle, request.doc);

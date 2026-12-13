@@ -14,8 +14,9 @@ import {
   parseDocument,
 } from "./frontmatter";
 import { baselineHash, contentHash, UNSAFE_BASELINE } from "./hash";
+import { stampCommand } from "./next-command";
 import { withRecord } from "./record-kind";
-import { usageError, why } from "./refusal";
+import { type Failure, usageError, why } from "./refusal";
 import { resolveLocal } from "./resource";
 import { DEPENDENCY_KEYS } from "./schema";
 import { UNSAFE_SEEN } from "./seen";
@@ -78,7 +79,7 @@ export function planSet(
     // the content, recorded with generated.
     body?: string;
   },
-): SetChange | { error: string } {
+): SetChange | Failure {
   let unset = [...new Set(options.unset)];
   let set = options.set;
   // What the command line alone decides comes first, whatever the
@@ -326,7 +327,7 @@ export function planSet(
           "stamp-first",
           "no-content-record",
           path,
-          `adaptrace stamp ${path} --by <you>`,
+          stampCommand(bundle.root, path),
         ),
         error: `${path} has no record of its content (generated, content_sha256); record it with adaptrace stamp, then run set`,
       };

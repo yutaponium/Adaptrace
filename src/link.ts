@@ -16,13 +16,14 @@ import { conceptAt, dependencyTarget, dependencyTargets } from "./graph";
 import { documentHash, UNSAFE_BASELINE } from "./hash";
 import { reviewRequests } from "./history";
 import { resolvePath } from "./links";
+import { stampCommand } from "./next-command";
 import { proposeFiles } from "./propose";
 import {
   dependencyChangeKind,
   withRecord,
   writesGenerated,
 } from "./record-kind";
-import { usageError, why } from "./refusal";
+import { type Failure, usageError, why } from "./refusal";
 import { DEPENDENCY_KEY_NAMES, DEPENDENCY_KEYS } from "./schema";
 import { hasRecord, propagatingTargets, UNSAFE_SEEN } from "./seen";
 import { hiddenError, planStamp, recordStamp } from "./stamp";
@@ -82,7 +83,7 @@ export function ackedDocuments(
   bundle: Bundle,
   ack: string[],
   option = "--ack",
-): string[] | { error: string } {
+): string[] | Failure {
   const out: string[] = [];
   for (const a of ack) {
     const p = namedDocument(bundle, a);
@@ -143,7 +144,7 @@ export function planLink(
     ack?: string[];
     given?: boolean;
   } = {},
-): LinkChange | { error: string } {
+): LinkChange | Failure {
   // What the command line alone decides comes first, whatever the
   // bundle's state: a usage error (ADR-095).
   if (add.length === 0 && remove.length === 0) {
@@ -226,7 +227,7 @@ export function planLink(
   // added again under another key is not new to it.
   const tracked = new Set(propagatingTargets(bundle, fm, path));
   const lists = new Map<string, string[]>();
-  const listOf = (key: string): string[] | { error: string } => {
+  const listOf = (key: string): string[] | Failure => {
     const had = lists.get(key);
     if (had !== undefined) return had;
     const written = dependencyTargets(fm[key]);
@@ -397,7 +398,7 @@ export function planLink(
         "stamp-first",
         "no-content-record",
         path,
-        `adaptrace stamp ${path} --by <you>`,
+        stampCommand(bundle.root, path),
       ),
       error: `${path} has no record of its content (generated); record its content as it is with adaptrace stamp first, or give --meaning-changed when its meaning changed, so its dependents are to be reviewed (ADR-103)`,
     };
@@ -425,7 +426,7 @@ export function planLink(
             "stamp-first",
             "no-content-record",
             path,
-            `adaptrace stamp ${path} --by <you>`,
+            stampCommand(bundle.root, path),
           ),
           error: `${path} has no record of its content (generated, content_sha256); record it with adaptrace stamp first`,
         };

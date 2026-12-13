@@ -175,50 +175,96 @@ test("an MCP tool returns the refusal as JSON after its message", async () => {
   expect(first?.command).toBeNull();
 });
 
-// Every refusal a planner returns says what deals with it: an object with
-// an `error` in the planners carries why() or is a usage error. A guard
-// for refusals added later.
-test("each refusal in the planners carries its code and action", () => {
-  const PLANNERS = [
-    "stamp.ts",
-    "review.ts",
-    "link.ts",
-    "set.ts",
-    "supersede.ts",
-    "health-kept.ts",
-    "migration.ts",
-    "first-version.ts",
-    "backlog.ts",
-    "mcp/tools/records.ts",
-  ];
-  const missing: string[] = [];
-  for (const file of PLANNERS) {
-    const text = readFileSync(join("src", file), "utf8");
-    const lines = text.split("\n");
-    lines.forEach((line, i) => {
-      // An object literal's error key: `{ error: ...` or `error:` alone
-      // on its line, as the formatter writes a long one.
-      if (!/(\{\s*|^\s*)error:/.test(line)) return;
-      if (/error: "(content|dependencies)"/.test(line)) return;
-      // A return type, not a refusal.
-      if (/(\): |function \w+\().*\{ error: string/.test(line)) return;
-      // MCP's failed(), which reads a refusal.
-      if (/typeof f === "string" \? \{ error: f \}/.test(line)) return;
-      const around = lines.slice(Math.max(0, i - 8), i + 1).join("\n");
-      if (/why\(|usageError\(/.test(around)) return;
-      missing.push(`src/${file}:${i + 1}`);
-    });
-  }
-  expect(missing).toEqual([]);
-  // A command throws a refusal through failure(), which carries why(), or
-  // changedRefusal(): it makes no RefusedError of its own.
-  const commands = readdirSync("src/cli/commands").map((f) =>
-    join("src/cli/commands", f),
+// The type of a refusal asks for its code and action (Failure in
+// src/refusal.ts), so tsc finds one left out: no test scans for them.
+
+test("a write refused for errors carries its code and action", async () => {
+  const dir = await bundle(true);
+  const r = await cli([
+    "new",
+    "tasks/x.md",
+    "--type",
+    "Task",
+    "--title",
+    "X",
+    "--set",
+    "depends_on=/nope/missing.md",
+    "--by",
+    "human:a",
+    "--bundle",
+    dir,
+    "--write",
+    "--format",
+    "json",
+  ]);
+  expect(r.code).toBe(1);
+  expect(refusedOf(r.out)).toMatchObject([
+    { path: "tasks/x.md", code: "change-has-errors", action: "fix-command" },
+  ]);
+});
+
+test("the next command runs as given: with the bundle, and --no-git outside git", async () => {
+  const dir = await bundle(true);
+  await Bun.write(
+    join(dir, "tasks/new.md"),
+    "---\ntype: Task\ntitle: New\n---\n\n# New\n",
   );
-  const bare = commands.filter((f) =>
-    readFileSync(f, "utf8").includes("new RefusedError("),
+  const set = await cli([
+    "set",
+    "tasks/new.md",
+    "--set",
+    "title=X",
+    "--by",
+    "human:a",
+    "--bundle",
+    dir,
+    "--format",
+    "json",
+  ]);
+  expect(refusedOf(set.out)).toMatchObject([
+    {
+      code: "no-content-record",
+      action: "stamp-first",
+      command: `adaptrace stamp tasks/new.md --by <you> --bundle ${dir}`,
+    },
+  ]);
+  // The MCP tools name the tool, in the server's bundle.
+  const server = createServer({ bundle: dir, backlog: join(dir, "backlog") });
+  const client = new Client({ name: "test", version: "0" });
+  const [x, y] = InMemoryTransport.createLinkedPair();
+  await Promise.all([server.connect(x), client.connect(y)]);
+  const r = (await client.callTool({
+    name: "propose_link",
+    arguments: {
+      path: "tasks/new.md",
+      add: [{ key: "depends_on", to: "/requirements/notify.md" }],
+      reviewed: true,
+      by: "human:a",
+    },
+  })) as { content: { text: string }[] };
+  await client.close();
+  expect(refusedOf(r.content[1]?.text ?? "")[0]?.command).toBe(
+    'propose_stamp with paths: ["tasks/new.md"] and by',
   );
-  expect(bare).toEqual([]);
+  // The temporary directory is outside git.
+  await rm(join(dir, "adaptrace.yml"));
+  const stamp = await cli([
+    "stamp",
+    "tasks/new.md",
+    "--by",
+    "human:a",
+    "--bundle",
+    dir,
+    "--format",
+    "json",
+  ]);
+  expect(refusedOf(stamp.out)).toMatchObject([
+    {
+      code: "no-config",
+      action: "migrate-bundle",
+      command: `adaptrace migrate ${dir} --no-git`,
+    },
+  ]);
 });
 
 test("a meeting draft's refusal carries its code and action", async () => {
