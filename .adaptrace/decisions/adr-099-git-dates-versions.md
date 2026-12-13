@@ -6,12 +6,12 @@ depends_on:
   - /decisions/adr-085-git-first-migration.md
   - /decisions/adr-088-dependency-hash.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-13T07:00:43Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-13T07:00:43Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T07:00:43Z }
-content_sha256: { frontmatter: "v1:2369695480e12fc987d41b95fa95274112e52618d961afd504cc8103b3a45171", body: "v1:2235092345b0980f42cc4d8548f3c7bf173435e47db1674344446df7fa533db2" }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-13T07:05:37Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T07:05:37Z }
+content_sha256: { frontmatter: "v1:2369695480e12fc987d41b95fa95274112e52618d961afd504cc8103b3a45171", body: "v1:fd78f94d228fa8f3a2e9e07339bc3e36fc33ef3a627f3a63bcbd59b4184a85ae" }
 dependency_versions:
-  /decisions/adr-085-git-first-migration.md: { by: claude-code/claude-opus-5-5, at: 2026-12-09T06:32:18Z, of: 23696954/22350923 }
-  /decisions/adr-088-dependency-hash.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T06:26:46Z, of: 23696954/22350923 }
+  /decisions/adr-085-git-first-migration.md: { by: claude-code/claude-opus-5-5, at: 2026-12-09T06:32:18Z, of: 23696954/fd78f94d }
+  /decisions/adr-088-dependency-hash.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T06:26:46Z, of: 23696954/fd78f94d }
 ---
 
 # 初回の移行では、gitから補った日時でも依存先と比べて dependency_versions を入れる
@@ -29,10 +29,13 @@ dependency_versions:
 
 1. 初回の移行で `dependency_versions` を入れるときは、gitから補った日時も使って比べる。比べる日時は、移行の中で日時を補った直後の値とする
    - 文書と依存先の、どちらの日時も対象にする
-   - 同じコミットで変えた文書と依存先は、日時が同じなので項目を書く。依存先が新しいときだけ書かない
+   - 対象は、移行の前に日時のなかった文書だけとする。`verified` だけの文書など、移行の前から日時のあった文書は、その日時で比べる。v2の `stale` が示していた変更を隠さないためである
+   - 文書と依存先の両方をgitが同じコミットで日時を補ったときは、日時が同じなので項目を書く。依存先が新しいときだけ書かない
+   - 手で日時を書いた文書と、日時のない依存先を同じコミットに入れたときは、依存先にコミットの日時が入る。多くの場合は文書の日時より新しいので、`stale` に出る。先に `migrate-dates` を実行した場合と同じ結果である
 2. 移行の中でほかの手順が今の日時で書いた日時は、今までどおり比べない。今の日時で比べると、その文書の依存元がすべて古く見えるためである
 3. gitから日時を補えなかった文書（gitの外で `--no-git` で移行した文書など）は、今までどおり比べず、依存先の今の版を書く
 4. `CHANGELOG.md` の更新手順に、移行の後に `stale` に出る文書は、gitの日時で依存先より古い文書だと書く
+5. gitの日時は、文書を最後に変えたコミットのauthor dateである。移行が文書に書く日時と同じである。リベースやcherry-pickをしたブランチでは、変更が取り込まれた順と合わないことがある。この制限を仕様に書き、日時の取り方は変えない。変えると、移行が文書に書く日時も変わるためである
 
 ## 結果
 

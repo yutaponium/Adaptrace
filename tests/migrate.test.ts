@@ -2366,6 +2366,40 @@ test("the first migration shows a document with no date that git dates before a 
   }
 });
 
+test("the first migration keeps the date stale read from a verified, not the one git gives (ADR-099)", async () => {
+  const r = await repo();
+  try {
+    await mkdir(join(r.bundle, "tasks"), { recursive: true });
+    await r.write(
+      "req/y.md",
+      DOC("generated: { by: human:sato, at: 2026-11-10T10:00:00+09:00 }\n"),
+    );
+    // d was reviewed before y changed, and has no content date: v2's
+    // stale showed it older than y, and v3's still does after the
+    // migration, though git dates d after y.
+    await r.write(
+      "tasks/d.md",
+      "---\ntype: Task\ntitle: D\ndepends_on: /req/y.md\nverified: { by: human:sato, at: 2026-11-01T10:00:00+09:00 }\n---\n\n# D\n",
+    );
+    r.commit("2026-11-20T10:00:00+09:00");
+    const olderOf = (out: string) =>
+      (
+        JSON.parse(out.slice(out.indexOf("{"))) as {
+          stale: { path: string; reasons: { kind: string }[] }[];
+        }
+      ).stale
+        .filter((s) =>
+          s.reasons.some((x) => x.kind === "older-than-dependency"),
+        )
+        .map((s) => s.path);
+    expect((await cli(["migrate", r.bundle, "--write"])).code).toBe(0);
+    const after = await cli(["stale", r.bundle, "--format", "json"]);
+    expect(olderOf(after.out)).toEqual(["tasks/d.md"]);
+  } finally {
+    await rm(r.dir, { recursive: true, force: true });
+  }
+});
+
 test("migrate writes no hash for content keys outside the simple forms, from git or from a legacy sha256 (ADR-091)", async () => {
   const r = await repo();
   try {

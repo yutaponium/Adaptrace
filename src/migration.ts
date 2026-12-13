@@ -27,7 +27,7 @@ import { type FormIssue, formIssues, VALIDATE_ERRORS } from "./conformance";
 import { backfillable, latestRecords, legacyBaseline } from "./drift";
 import { comments, parseDocument } from "./frontmatter";
 import { BASELINE_KEY, hashable, safeBaseline } from "./hash";
-import { git, hasContentDate } from "./history";
+import { git, hasContentDate, updatedOf } from "./history";
 import { migrateDates } from "./migrate";
 import type { RecordKind } from "./record-kind";
 import { usageError } from "./refusal";
@@ -557,8 +557,18 @@ export function planMigrate(
     merge(changes, dates.changes, "dates");
     // A date git gives is compared too (ADR-099): a document older than a
     // dependency by git is shown by stale, as when its dates were taken
-    // before the migration. Taken now, before a step dates one now.
-    dated = current();
+    // before the migration. Only for one stale could not date before: one
+    // it dated (by a verified, say) keeps that date, so what stale showed
+    // stays. Taken now, before a step dates one now.
+    dated = withFiles(
+      bundle,
+      dates.changes
+        .filter((c) => {
+          const was = bundle.concepts.get(c.path);
+          return was !== undefined && updatedOf(was) === null;
+        })
+        .map((c) => ({ path: c.path, text: c.text })),
+    );
     if (!ready.inGit) {
       // Outside git, nothing dates a document without a content date: it
       // follows the rules (stamp records it as new), but it may have been
