@@ -9,6 +9,10 @@
 - 断るとき、`--format json` なら、標準出力に `{ "refused": [{ path, code, action, message, command }] }` を出すようにした（ADR-107）。`code` は理由のコード、`action` は対処の種類（`fix-command`、`retry`、`ack-dependency`、`record-change-first`、`stamp-first`、`migrate-document`、`migrate-bundle`、`update-adaptrace`、`fix-by-hand`、`ask-person`、`nothing-to-do`）である。標準エラー出力の文と終了コードは変わらない。MCPのツールも、断るときに同じ形のJSONを返す。計画を示してから断るコマンドは、いつもの出力に `refused` を加える。`command` は、`--bundle` を含む、そのまま実行できる形で示す
 - `health --keep` と `--unkeep` で、提案を残すと決めたことを、その文書のフロントマターの `health_kept` に記録できるようにした（ADR-106）。`health` は、記録した提案を消さずに「Kept:」の下に理由と一緒に示す。JSONでは、その提案に `kept` が付く。一致する提案がなくなった記録は `unmatched-kept` として示す。`health_kept` は内容のハッシュに入らず、書くと `modified` だけが変わる。`set` は `health_kept` を断り、`validate` は形の違う値を `invalid-health-kept` で警告する
 
+### Changed
+
+- skillの共通の節で、CLIが断ったときの扱いを、英語のメッセージの断片ごとではなく、`refused` の `action` ごとに書いた（ADR-107）。書き込むコマンドが断ったら、`--write` を外し、`--format json` を付けて実行し直し、`refused` を読む。メッセージの文言を変えても、skillが対処を見つけられる
+
 ### Fixed
 
 - 書き込む直前の確認（ADR-105）で断るときは、`--format json` の出力で、いつもの出力に加えて、`refused` にも断った理由（`changed-after-read`、`action: "retry"`）を示すようにした（ADR-107）。終了コードは1のまま
