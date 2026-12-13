@@ -23,7 +23,7 @@ v2.0.0から更新するときは、次の順で進める。
 
 1. CLIをv3.0.0に更新する（`bun add -g github:yutaponium/Adaptrace#v3.0.0` など）。プラグインより先に更新する。プラグインのskillは、v2.0.0のCLIにない `review`、`set`、`migrate` を使うためである
 2. バンドルの変更を、すべてコミットするかstashする。コミットしていない変更があると、`migrate` は断る
-3. バンドルごとに、gitのcloneの中で `adaptrace migrate <バンドル>` を実行し、差分を確認してから `--write` を付けて実行する。コピーしたバンドルや浅いcloneでは、gitの日時を使えない。`--no-git` は、gitで管理していないバンドルにだけ使う
+3. バンドルごとに、gitのcloneの中で `adaptrace migrate <バンドル>` を実行し、差分を確認してから `--write` を付けて実行する。コピーしたバンドルでは、gitの日時を使えない。浅いcloneでは断るので、`git fetch --unshallow` で履歴を取得してから実行する。`--no-git` は、gitで管理していないバンドルにだけ使う
 4. `Left as they are` と `Still not following the rules` に出た文書に対処する。内容が記録のとおりだと確認した文書は `adaptrace migrate <文書>... --by <actor> --write` で記録する。そうでなければ、見直してから `adaptrace migrate <文書> --reviewed --by <actor> --write` を1文書ずつ実行する。意味が変わったときは `--meaning-changed` を付ける
 5. `adaptrace stale` を実行する。gitの日時で依存先より古かった文書は、`never reviewed against it` と示される。見直してから、`adaptrace review <文書> --ack <依存先> --by <actor> --write` で記録する。依存先が複数あれば、`--ack` をそれぞれに付ける（例：`--ack /requirements/login.md --ack /decisions/adr-003.md`）。v2.xで書いた見直しの依頼も、`review` で済ませる
 6. 移行の差分を、1つのコミットにまとめる
