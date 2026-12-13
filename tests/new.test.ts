@@ -625,209 +625,118 @@ test("new refuses an --at in the future or without a UTC offset as a usage error
   }
 });
 
-test("stamp may keep the by and at of new while no document records that version, and refuses it once one does (ADR-110)", async () => {
+test("new --body-file at the document's own path writes the frontmatter above the body there, with created apart (ADR-110)", async () => {
   const dir = await copy();
   try {
     capture();
-    const same = ["--by", "human:a", "--at", "2025-04-01T09:30:00+09:00"];
-    const make = (path: string, ...extra: string[]) =>
-      run([
-        "new",
-        path,
-        "--bundle",
-        dir,
-        "--type",
-        "Task",
-        "--title",
-        path,
-        ...extra,
-        ...same,
-        "--write",
-      ]);
-    const stamp = (path: string) =>
-      run(["stamp", path, "--bundle", dir, ...same, "--write"]);
-    const append = async (path: string, text: string) => {
-      const full = join(dir, path);
-      await Bun.write(full, `${await readFile(full, "utf8")}\n${text}\n`);
-    };
-    // A file with one commit: created and generated have the same by and
-    // at, and nobody records that version yet.
-    expect(await make("tasks/one")).toBe(0);
-    await append("tasks/one.md", "The body taken in.");
-    expect(await stamp("tasks/one.md")).toBe(0);
-    const text = await readFile(join(dir, "tasks/one.md"), "utf8");
-    expect(text).toContain(
-      "generated: { by: human:a, at: 2025-04-01T09:30:00+09:00 }",
-    );
-    // A dependent records that version: the same by and at would hide a
-    // change from it.
-    expect(await make("tasks/two", "--set", "depends_on=/tasks/one.md")).toBe(
-      0,
-    );
-    expect(await readFile(join(dir, "tasks/two.md"), "utf8")).toContain(
-      "/tasks/one.md: { by: human:a, at: 2025-04-01T09:30:00+09:00",
-    );
-    await append("tasks/one.md", "Changed after.");
-    const io = capture();
-    expect(await stamp("tasks/one.md")).toBe(1);
-    expect(io.err()).toContain("has a generated with this by and at");
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
-
-test("stamp keeps refusing the by and at of generated after the first record, and when a holder has them though the version cannot be read (ADR-110)", async () => {
-  const dir = await copy();
-  try {
-    capture();
-    const append = async (path: string, text: string) => {
-      const full = join(dir, path);
-      await Bun.write(full, `${await readFile(full, "utf8")}\n${text}\n`);
-    };
-    const stamp = (path: string, at: string) =>
-      run([
-        "stamp",
-        path,
-        "--bundle",
-        dir,
-        "--by",
-        "human:a",
-        "--at",
-        at,
-        "--write",
-      ]);
-    const first = "2025-04-01T09:30:00+09:00";
-    const later = "2025-05-01T09:30:00+09:00";
-    expect(
-      await run([
-        "new",
-        "tasks/one",
-        "--bundle",
-        dir,
-        "--type",
-        "Task",
-        "--title",
-        "One",
-        "--by",
-        "human:a",
-        "--at",
-        first,
-        "--write",
-      ]),
-    ).toBe(0);
-    await append("tasks/one.md", "Body.");
-    expect(await stamp("tasks/one.md", later)).toBe(0);
-    // generated no longer as created: the same by and at again is refused,
-    // though no document records the version.
-    await append("tasks/one.md", "More.");
-    let io = capture();
-    expect(await stamp("tasks/one.md", later)).toBe(1);
-    expect(io.err()).toContain("has a generated with this by and at");
-    mock.restore();
-
-    // A holder with the by and at, and a content_sha256 removed by hand.
-    expect(
-      await run([
-        "new",
-        "tasks/three",
-        "--bundle",
-        dir,
-        "--type",
-        "Task",
-        "--title",
-        "Three",
-        "--by",
-        "human:a",
-        "--at",
-        first,
-        "--write",
-      ]),
-    ).toBe(0);
-    await Bun.write(
-      join(dir, "tasks/four.md"),
-      `---\ntype: Task\ntitle: Four\ndepends_on: /tasks/three.md\ndependency_versions:\n  /tasks/three.md: { by: human:a, at: ${first} }\n---\n\n# Four\n`,
-    );
-    const full = join(dir, "tasks/three.md");
-    await Bun.write(
-      full,
-      (await readFile(full, "utf8")).replace(/content_sha256: .*\n/, ""),
-    );
-    await append("tasks/three.md", "Changed.");
-    io = capture();
-    // The entry check refuses it first; the check of holders reads their
-    // entries as written, so it would not let it through either.
-    expect(await stamp("tasks/three.md", first)).toBe(1);
-    expect(io.err()).toContain("it has no content_sha256");
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
-
-test("versionHeld reads the entries as written, whether or not the version of the document can be read", async () => {
-  const { versionHeld } = await import("../src/stamp");
-  const { loadBundle } = await import("../src/bundle");
-  const dir = await copy();
-  try {
-    await Bun.write(
-      join(dir, "tasks/four.md"),
-      "---\ntype: Task\ntitle: Four\ndepends_on: /tasks/three.md\ndependency_versions:\n  /tasks/three.md: { by: human:a, at: 2025-04-01T09:30:00+09:00 }\n---\n\n# Four\n",
-    );
-    await Bun.write(
-      join(dir, "tasks/three.md"),
-      "---\ntype: Task\ntitle: Three\ngenerated: { by: human:a, at: 2025-04-01T09:30:00+09:00 }\n---\n\n# Three\n",
-    );
-    const bundle = await loadBundle(dir);
-    const at = "2025-04-01T09:30:00+09:00";
-    expect(versionHeld(bundle, "tasks/three.md", "human:a", at)).toBe(true);
-    expect(versionHeld(bundle, "tasks/three.md", "human:b", at)).toBe(false);
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
-
-test("stamp refuses the by and at of generated in a document whose modified is not as created, even with no holder", async () => {
-  const dir = await copy();
-  try {
-    const at = "2025-04-01T09:30:00+09:00";
-    const io = capture();
-    // created as generated, modified by another: not as new wrote it.
-    const created = await run([
+    const full = join(dir, "tasks/taken.md");
+    await Bun.write(full, "\n# Taken\n\nThe body taken in.\r\n");
+    const code = await run([
       "new",
-      "tasks/m",
+      "tasks/taken",
       "--bundle",
       dir,
       "--type",
       "Task",
       "--title",
-      "M",
+      "Taken",
+      "--body-file",
+      full,
       "--by",
-      "human:a",
+      "human:last",
       "--at",
-      at,
+      "2025-06-01T10:00:00+09:00",
+      "--created-by",
+      "human:first",
+      "--created-at",
+      "2025-04-01T09:30:00+09:00",
       "--write",
     ]);
-    expect(created).toBe(0);
-    const full = join(dir, "tasks/m.md");
-    await Bun.write(
-      full,
-      `${(await readFile(full, "utf8")).replace(
-        `modified: { by: human:a, at: ${at} }`,
-        `modified: { by: adaptrace/3.0.0, at: ${at} }`,
-      )}\nChanged.\n`,
+    expect(code).toBe(0);
+    const text = await readFile(full, "utf8");
+    expect(text).toStartWith("---\ntype: Task\ntitle: Taken\n");
+    expect(text).toContain(
+      "created: { by: human:first, at: 2025-04-01T09:30:00+09:00 }",
     );
-    const code = await run([
-      "stamp",
-      "tasks/m.md",
+    expect(text).toContain(
+      "modified: { by: human:last, at: 2025-06-01T10:00:00+09:00 }",
+    );
+    expect(text).toContain(
+      "generated: { by: human:last, at: 2025-06-01T10:00:00+09:00 }",
+    );
+    expect(text).toEndWith("---\n\n# Taken\n\nThe body taken in.\n");
+    // As recorded: no change without a record.
+    mock.restore();
+    const io = capture();
+    await run(["validate", dir, "--format", "json"]);
+    expect(io.out()).not.toContain("tasks/taken.md");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("new refuses a body at its own path that has a frontmatter, and a --created-at later than --at", async () => {
+  const dir = await copy();
+  try {
+    const full = join(dir, "tasks/fm.md");
+    await Bun.write(full, "---\ntype: Task\n---\n\nBody.\n");
+    const base = [
+      "new",
+      "tasks/fm",
       "--bundle",
       dir,
-      "--by",
-      "human:a",
-      "--at",
-      at,
-      "--write",
-    ]);
-    expect(code).toBe(1);
-    expect(io.err()).toContain("has a generated with this by and at");
+      "--type",
+      "Task",
+      "--title",
+      "FM",
+    ];
+    let io = capture();
+    expect(await run([...base, "--body-file", full])).toBe(2);
+    expect(io.err()).toContain("starts with '---'");
+    mock.restore();
+    // Another file as the body: the path is taken, as before.
+    io = capture();
+    const other = join(dir, "body.txt");
+    await Bun.write(other, "Body.\n");
+    expect(await run([...base, "--body-file", other])).toBe(2);
+    expect(io.err()).toContain("already exists");
+    mock.restore();
+    io = capture();
+    expect(
+      await run([
+        "new",
+        "tasks/late",
+        "--bundle",
+        dir,
+        "--type",
+        "Task",
+        "--title",
+        "Late",
+        "--at",
+        "2025-04-01T09:30:00+09:00",
+        "--created-at",
+        "2025-05-01T09:30:00+09:00",
+      ]),
+    ).toBe(2);
+    expect(io.err()).toContain(
+      "--created-at 2025-05-01T09:30:00+09:00 is later than --at",
+    );
+    mock.restore();
+    io = capture();
+    expect(
+      await run([
+        ...base.slice(0, 1),
+        "tasks/blank",
+        ...base.slice(2, 4),
+        "--type",
+        "Task",
+        "--title",
+        "B",
+        "--created-by",
+        " ",
+      ]),
+    ).toBe(2);
+    expect(io.err()).toContain("--created-by must not be empty");
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

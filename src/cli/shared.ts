@@ -61,6 +61,8 @@ export const OPTIONS = {
   jobs: { type: "string" },
   set: { type: "string", multiple: true },
   "body-file": { type: "string" },
+  "created-at": { type: "string" },
+  "created-by": { type: "string" },
   add: { type: "string", multiple: true },
   remove: { type: "string", multiple: true },
   reviewed: { type: "boolean" },
@@ -132,8 +134,9 @@ export function failure(f: Failure): Error {
     : new RefusedError(f.error, refusalsOf(f));
 }
 
-// --at as given, checked, or now in UTC.
-export function atOption(given: string | undefined): string {
+// --at as given, checked, or now in UTC. `name` is the option, for the
+// messages (new --created-at).
+export function atOption(given: string | undefined, name = "--at"): string {
   const at = given ?? isoSeconds(new Date());
   if (
     !DATETIME.test(at) ||
@@ -145,13 +148,13 @@ export function atOption(given: string | undefined): string {
     Number.isNaN(new Date(at).getTime())
   ) {
     throw new UsageError(
-      `--at must be a date and time with a UTC offset, such as 2026-11-30T10:00:00+09:00`,
+      `${name} must be a date and time with a UTC offset, such as 2026-11-30T10:00:00+09:00`,
     );
   }
   // Not in the future: a typo there would keep documents stale until that
   // day. A few minutes of clock difference are allowed.
   if (new Date(at).getTime() > Date.now() + CLOCK_AHEAD_MS) {
-    throw new UsageError(`--at ${at} is in the future`);
+    throw new UsageError(`${name} ${at} is in the future`);
   }
   return at;
 }
@@ -309,6 +312,9 @@ export function parseJobs(value: string | undefined): number {
 export async function checkBundlePath(
   root: string,
   arg: string,
+  // new --body-file at the path itself (ADR-110): a regular file there is
+  // the body to take, not a path taken.
+  existing = false,
 ): Promise<void> {
   const file = conceptPath(arg);
   if (typeof file !== "string") return;
@@ -338,6 +344,7 @@ export async function checkBundlePath(
     const info = await lstat(at).catch(() => null);
     if (info === null) break;
     if (i === parts.length) {
+      if (existing && info.isFile()) break;
       throw new UsageError(`'${file}' already exists`);
     }
     if (info.isSymbolicLink()) {

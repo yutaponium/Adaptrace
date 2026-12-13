@@ -1,11 +1,12 @@
-import { readFile, rmdir } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { readFile, rmdir, writeFile } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
 import pkg from "../../../package.json";
 import type { Proposal } from "../../propose";
-import { newDocument } from "../../propose";
+import { conceptPath, newDocument } from "../../propose";
 import { type Refusal, refusal, withRefused } from "../../refusal";
+import { timeOf } from "../../stamps";
 import type { Issue } from "../../validate";
-import { createNew } from "../../write-check";
+import { changedMessage, createNew } from "../../write-check";
 import {
   atOption,
   type Command,
@@ -42,17 +43,57 @@ export async function runNew({
           });
   // The frontmatter is written with LF and no BOM; so is the body.
   const body = raw?.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
-  const bundle = await openBundle(bundleDir);
-  await checkBundlePath(bundle.root, dir);
+  const opened = await openBundle(bundleDir);
+  // --body-file may be the new document's own path (ADR-110): a body
+  // written there, with no frontmatter, which new then writes in place.
+  // So a skill needs no other place for the body.
+  const file = conceptPath(dir);
+  const inPlace =
+    typeof file === "string" &&
+    bodyFile !== undefined &&
+    bodyFile !== "-" &&
+    resolve(bodyFile) === resolve(opened.root, file);
+  await checkBundlePath(opened.root, dir, inPlace);
+  if (inPlace && body !== undefined && body.startsWith("---")) {
+    throw new UsageError(
+      `'${file}' starts with '---': --body-file at the document's own path takes a body with no frontmatter`,
+    );
+  }
+  // The bundle without the body there: it is not a document yet.
+  const bundle = inPlace
+    ? {
+        ...opened,
+        files: new Set([...opened.files].filter((f) => f !== file)),
+        invalid: opened.invalid.filter((i) => i.path !== file),
+      }
+    : opened;
+  const at = atOption(values.at);
+  const createdBy = values["created-by"];
+  if (createdBy !== undefined && createdBy.trim() === "") {
+    throw new UsageError("--created-by must not be empty");
+  }
+  const createdAt =
+    values["created-at"] === undefined
+      ? undefined
+      : atOption(values["created-at"], "--created-at");
+  if (createdAt !== undefined && timeOf(createdAt) > timeOf(at)) {
+    throw new UsageError(
+      `--created-at ${createdAt} is later than ${values.at === undefined ? "now" : `--at ${at}`}`,
+    );
+  }
+  const by = values.by ?? `adaptrace/${pkg.version}`;
   const drafted = newDocument(bundle, {
     path: dir,
     type,
     title,
     frontmatter,
     body,
-    by: values.by ?? `adaptrace/${pkg.version}`,
+    by,
     // created, modified and generated at --at (ADR-110), or now.
-    at: atOption(values.at),
+    at,
+    ...(createdBy === undefined && createdAt === undefined
+      ? {}
+      : { created: { by: createdBy ?? by, at: createdAt ?? at } }),
     preview: values.write !== true,
   });
   if ("error" in drafted) throw failure(drafted);
@@ -76,7 +117,16 @@ export async function runNew({
       missing.push(d);
     }
     try {
-      if ((await createNew(full, proposal.content)) === "created") {
+      // In place, the body read must still be there as it was (ADR-105).
+      const outcome = !inPlace
+        ? await createNew(full, proposal.content)
+        : (await readFile(full, "utf8").catch(() => null)) !== raw
+          ? "changed"
+          : (await writeFile(full, proposal.content), "created");
+      if (outcome === "changed") {
+        writeError = changedMessage([proposal.path]);
+        refused.push(refusal("changed-after-read", proposal.path, writeError));
+      } else if (outcome === "created") {
         proposal.written = true;
       } else {
         // Made after the bundle was read: refused as one there before.
@@ -159,6 +209,17 @@ export const newCommand: Command = {
   name: "new",
   takesDocument: true,
   extraPositionals: 0,
-  options: ["format", "at", "write", "by", "title", "type", "set", "body-file"],
+  options: [
+    "format",
+    "at",
+    "created-at",
+    "created-by",
+    "write",
+    "by",
+    "title",
+    "type",
+    "set",
+    "body-file",
+  ],
   run: runNew,
 };

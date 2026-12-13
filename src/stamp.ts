@@ -35,7 +35,7 @@ import {
 } from "./record-kind";
 import { type Failure, why } from "./refusal";
 import { DATETIME } from "./schema";
-import { sameVersion, seenKey, seenOf, UNSAFE_SEEN, versionOf } from "./seen";
+import { UNSAFE_SEEN } from "./seen";
 import { CLOCK_AHEAD_MS, isoSeconds, type Stamp, withModified } from "./stamps";
 import { validate } from "./validate";
 
@@ -146,44 +146,6 @@ export function hiddenError(
 // latest record, nor before modified. Without --at (`given`), one second
 // after one a little ahead (another writer moved it there, or a clock
 // ahead), as the other writers do.
-// Whether another document records the version `by` and `at` of `path`
-// in dependency_versions (ADR-088), read from the entries as written, so
-// a document whose own version cannot be read is checked too.
-export function versionHeld(
-  bundle: Bundle,
-  path: string,
-  by: string,
-  at: string,
-): boolean {
-  const key = seenKey(path);
-  for (const concept of bundle.concepts.values()) {
-    if (concept.path === path) continue;
-    const entry = seenOf(concept.frontmatter).get(key);
-    if (
-      entry !== undefined &&
-      entry.verified !== true &&
-      entry.by === by &&
-      entry.at === at
-    ) {
-      return true;
-    }
-  }
-  return false;
-}
-
-// Whether the document is as new wrote it: created, modified and
-// generated all with the by and at given, and no verified. A migrated
-// document can have created as generated, but migrate writes modified at
-// its own time.
-function firstRecord(fm: Record<string, unknown>, stamp: Stamp): boolean {
-  const same = (v: unknown) =>
-    typeof v === "object" &&
-    v !== null &&
-    (v as Record<string, unknown>).by === stamp.by &&
-    (v as Record<string, unknown>).at === stamp.at;
-  return same(fm.created) && same(fm.modified) && fm.verified === undefined;
-}
-
 export function recordStamp(
   path: string,
   fm: Record<string, unknown>,
@@ -191,10 +153,6 @@ export function recordStamp(
   given: boolean,
   // Whether the write writes generated (a change of meaning).
   writesGenerated = false,
-  // Whether another document records the version of these by and at:
-  // only then would a generated with them hide the change from it
-  // (ADR-110). Without it, every such record is refused.
-  held?: (by: string, at: string) => boolean,
 ): Stamp | Failure {
   const latest = Math.max(
     ...[
@@ -246,14 +204,7 @@ export function recordStamp(
     typeof g === "object" &&
     g !== null &&
     g.by === docStamp.by &&
-    g.at === docStamp.at &&
-    // Allowed only for the first record after new (created as generated)
-    // that no document has taken the version of yet (ADR-110).
-    !(
-      firstRecord(fm, docStamp) &&
-      held !== undefined &&
-      !held(docStamp.by, docStamp.at)
-    )
+    g.at === docStamp.at
   ) {
     return {
       ...why("at-before-record", path, null),
@@ -352,7 +303,6 @@ export function planStamp(
         stamp,
         options.given ?? false,
         !options.verified,
-        (by, at) => versionHeld(bundle, path, by, at),
       );
       if ("error" in timed) return timed;
       docStamp = timed;
