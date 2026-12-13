@@ -140,7 +140,7 @@ created: { by: <agent>/<model ID>, at: <date and time from step 0> }
 
 ## 3. Check the changes of the replacement
 
-1. Run `adaptrace supersede <old decision> <new decision> --at <date and time from step 0> --by human:<ID> --format json`. It returns the list of changes without writing. From here on, give `supersede` the same `--at` and `--by` every time, so that the time and the recorder in the diffs shown match what is written. Without `--by`, `modified.by` becomes `adaptrace/<version>`.
+1. Run `adaptrace supersede <old decision> <new decision> --at <date and time from step 0> --by human:<ID> --format json`. It returns the list of changes without writing. From here on, give `supersede` the same `--at` and `--by` every time, so that the time and the recorder in the diffs shown match what is written. `supersede` refuses to run without `--by`.
    - If it exits with code 1 and says `cannot change the frontmatter of <document> safely`, have the user fix that document's frontmatter by hand. You may propose the fix, but write it only after approval. Run the command again after the fix.
    - If `errors` is `true`, explain the cause of the errors in `newIssues`. It cannot be written as it is.
    - If it exits with code 1 with a message ending in `give a later --at`, the new decision or a document it rewrites has a record or request later than `--at`. The message is one of `is before <new decision>'s`, `is <new decision>'s generated.at` and `<document> has a record or request at <datetime>, later than`. Use one second after the date in the message for `--at` from then on. In later steps, replace `--at <date and time from step 0>` with this time too. The same date gives the same error.

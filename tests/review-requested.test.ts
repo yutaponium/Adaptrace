@@ -203,6 +203,8 @@ test("supersede moves a new document with an open request forward, and the reque
     expect(
       await run([
         "supersede",
+        "--by",
+        "adaptrace/test",
         "decisions/old.md",
         "decisions/new.md",
         "--bundle",
@@ -282,6 +284,8 @@ test("supersede requests at the time written, and names a review_requested that 
     const at = `${ahead.toISOString().slice(0, 19)}Z`;
     await run([
       "supersede",
+      "--by",
+      "adaptrace/test",
       "decisions/old.md",
       "decisions/new.md",
       "--bundle",
@@ -309,6 +313,8 @@ test("supersede requests at the time written, and names a review_requested that 
     expect(
       await run([
         "supersede",
+        "--by",
+        "adaptrace/test",
         "decisions/old.md",
         "decisions/new.md",
         "--bundle",

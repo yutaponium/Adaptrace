@@ -244,7 +244,7 @@ adaptrace assess requirements/security-mfa.md --llm "claude -p"
 adaptrace new tasks/confirm-csv --type Task --title "Confirm the CSV export format" --set state=to_do --set owner=sato
 
 # Replace a decision: move the documents that pointed at the old one to the new one, and list them for review (--write writes the changes)
-adaptrace supersede decisions/adr-0001-sendgrid.md decisions/adr-0002-ses.md
+adaptrace supersede decisions/adr-0001-sendgrid.md decisions/adr-0002-ses.md --by human:sato
 
 # Change dependencies: the document a dependency is added to gets a review request (--write writes it)
 adaptrace link tasks/sender.md --add depends_on=/decisions/adr-0002-ses.md --by human:sato
