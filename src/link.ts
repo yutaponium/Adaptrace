@@ -5,7 +5,7 @@
 import { posix } from "node:path";
 import { type Bundle, withFiles } from "./bundle";
 import { entryCheck } from "./conformance";
-import { hashDrift, staleGenerated } from "./drift";
+import { hashDrift, latestRecords, staleGenerated } from "./drift";
 import {
   addReviewRequest,
   comments,
@@ -368,6 +368,13 @@ export function planLink(
   if (draft && (options.reviewed || changes)) {
     return {
       error: `${path} is a draft (status: draft): its change is recorded with generated, and it is reviewed when approved; leave out ${options.reviewed ? "--reviewed" : "--meaning-changed"}`,
+    };
+  }
+  // Never recorded: a review of no recorded content would leave verified
+  // alone, which validate warns about; as review refuses it (ADR-097).
+  if (record === "verified" && latestRecords(fm).length === 0) {
+    return {
+      error: `${path} has no record of its content (generated); give --meaning-changed to record it with generated, or record it with adaptrace stamp first`,
     };
   }
   // A review, with or without a change of meaning, checks the

@@ -418,3 +418,19 @@ test("a review request is assessed by the LLM even when the target is unchanged 
     "exited with 3: model not found",
   );
 });
+
+test("no verified is proposed for a dependent never recorded, as review refuses it (ADR-097)", async () => {
+  // Written by hand, never recorded: no generated, nor content_sha256.
+  await put(
+    "tasks/login.md",
+    "---\ntype: Task\ntitle: Login\nsatisfies: /requirements/mfa.md\n---\n\n# Login\n",
+  );
+  const { bundle, ctx } = await context();
+  const results = await run(bundle, ctx, FAKE);
+  const login = results.find((r) => r.path === "tasks/login.md");
+  expect(login?.judgment?.verdict).toBe("none");
+  expect(login?.proposal).toBeNull();
+  expect(login?.withheld).toContain(
+    "tasks/login.md has no record of its content (generated)",
+  );
+});
