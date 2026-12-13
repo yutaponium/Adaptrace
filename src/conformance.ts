@@ -22,7 +22,13 @@ import {
 } from "./hash";
 import { reviewRequests } from "./history";
 import { migrateBundleCommand, migrateReviewedCommand } from "./next-command";
-import { type Failure, type Refusal, type RefusalAction, why } from "./refusal";
+import {
+  type Failure,
+  type Refusal,
+  type RefusalCode,
+  refusal,
+  why,
+} from "./refusal";
 import { withErrors } from "./stamp";
 
 // The reason of a document with validate's errors: fixed by hand first,
@@ -301,46 +307,31 @@ export function entryCheck(
 function refusalOf(root: string, issue: FormIssue): Refusal {
   const { remedy } = issue;
   const message = `${issue.path}: ${issue.reason}: ${adviceOf(issue)}`;
-  const base = { path: issue.path, message };
+  const { path } = issue;
   switch (remedy.kind) {
     case "migrate":
       return remedy.whole === true
-        ? {
-            ...base,
-            code: "bundle-not-migrated",
-            action: "migrate-bundle",
-            command: migrateBundleCommand(root),
-          }
-        : {
-            ...base,
-            code: "record-without-hash",
-            action: "migrate-document",
-            // Two ways, by what the person finds: --by on their word that
-            // the content is as recorded, or --reviewed after a review.
-            // The message tells both; neither is the one next command.
-            command: null,
-          };
+        ? refusal(
+            "bundle-not-migrated",
+            path,
+            message,
+            migrateBundleCommand(root),
+          )
+        : // Two ways, by what the person finds: --by on their word that
+          // the content is as recorded, or --reviewed after a review.
+          // The message tells both; neither is the one next command.
+          refusal("record-without-hash", path, message);
     case "reviewed":
-      return {
-        ...base,
-        code: "record-to-review",
-        action: "migrate-document",
-        command: migrateReviewedCommand(root, issue.path),
-      };
+      return refusal(
+        "record-to-review",
+        path,
+        message,
+        migrateReviewedCommand(root, path),
+      );
     case "hand":
-      return {
-        ...base,
-        code: "record-to-fix",
-        action: "fix-by-hand",
-        command: null,
-      };
+      return refusal("record-to-fix", path, message);
     case "update":
-      return {
-        ...base,
-        code: "record-from-later-version",
-        action: "update-adaptrace",
-        command: null,
-      };
+      return refusal("record-from-later-version", path, message);
   }
 }
 
@@ -420,19 +411,15 @@ export function configRefusal(bundle: Bundle): Failure | null {
   const message = configIssue(bundle);
   if (message === null) return null;
   const config = readConfig(bundle.root);
-  const [code, action, command]: [string, RefusalAction, string | null] =
+  const [code, command]: [RefusalCode, string | null] =
     config.state === "missing"
-      ? ["no-config", "migrate-bundle", migrateBundleCommand(bundle.root)]
+      ? ["no-config", migrateBundleCommand(bundle.root)]
       : config.state === "invalid"
-        ? ["invalid-config", "fix-by-hand", null]
+        ? ["invalid-config", null]
         : config.state === "newer"
-          ? ["newer-format", "update-adaptrace", null]
-          : [
-              "older-format",
-              "migrate-bundle",
-              migrateBundleCommand(bundle.root),
-            ];
-  return { ...why(action, code, null, command), error: message };
+          ? ["newer-format", null]
+          : ["older-format", migrateBundleCommand(bundle.root)];
+  return { ...why(code, null, command), error: message };
 }
 
 // Why no document of the bundle may be written, from its adaptrace.yml,

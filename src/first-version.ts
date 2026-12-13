@@ -122,7 +122,7 @@ export function firstVersionDependents(
       return {
         path,
         of: keys,
-        ...why("fix-by-hand", "unsafe-edit", path, null),
+        ...why("unsafe-edit", path, null),
         error: `${path}: its dependency_versions is not a mapping, so it cannot take the first version of ${keys.join(", ")}; edit it by hand`,
       };
     }
@@ -136,7 +136,7 @@ export function firstVersionDependents(
       return {
         path,
         of: keys,
-        ...why("fix-by-hand", "unsafe-edit", path, null),
+        ...why("unsafe-edit", path, null),
         error: `${path}: its dependency_versions cannot be written safely to take the first version of ${keys.join(", ")}; edit it by hand`,
       };
     }

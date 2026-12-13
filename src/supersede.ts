@@ -169,13 +169,13 @@ export function planSupersede(
   }
   if (newDoc.frontmatter.status === "deprecated") {
     return {
-      ...why("fix-command", "deprecated-document", newPath, null),
+      ...why("deprecated-document", newPath, null),
       error: `${newPath} is deprecated`,
     };
   }
   if (dependencyTargets(newDoc.frontmatter.supersedes) === null) {
     return {
-      ...why("fix-by-hand", "invalid-dependency-value", newPath, null),
+      ...why("invalid-dependency-value", newPath, null),
       error: `supersedes in ${newPath} is not a path or a list of paths; fix it first`,
     };
   }
@@ -187,7 +187,7 @@ export function planSupersede(
     const refused = entryCheck(bundle, [newPath]);
     if (refused !== null) return refused;
     return {
-      ...why("record-change-first", "unrecorded-change", newPath, null),
+      ...why("unrecorded-change", newPath, null),
       error: `${newPath}: its content changed after Adaptrace last wrote it (content_sha256) with no record; record it with adaptrace stamp, then run supersede again`,
     };
   }
@@ -204,7 +204,7 @@ export function planSupersede(
     new Date(current).getTime() > Date.now() + CLOCK_AHEAD_MS
   ) {
     return {
-      ...why("fix-by-hand", "future-date", newPath, null),
+      ...why("future-date", newPath, null),
       error: `${newPath}'s ${source} (${current}) is in the future; fix it first`,
     };
   }
@@ -307,11 +307,7 @@ export function planSupersede(
     new Date(at).getTime() < new Date(current).getTime()
   ) {
     return {
-      ...why(
-        stamp.given ? "fix-command" : "fix-by-hand",
-        stamp.given ? "at-before-record" : "future-date",
-        newPath,
-      ),
+      ...why(stamp.given ? "at-before-record" : "future-date", newPath),
       error: stamp.given
         ? `the time to write (${at}) is before ${newPath}'s ${source} (${current}); give a later --at`
         : `${newPath}'s ${source} (${current}) is in the future; fix it first`,
@@ -320,7 +316,7 @@ export function planSupersede(
   for (const key of RELINKED_KEYS) {
     if (dependencyTargets(newDoc.frontmatter[key]) === null) {
       return {
-        ...why("fix-by-hand", "invalid-dependency-value", newPath, null),
+        ...why("invalid-dependency-value", newPath, null),
         error: `${key} in ${newPath} is not a path or a list of paths; fix it first`,
       };
     }
@@ -527,7 +523,7 @@ export function planSupersede(
       !Array.isArray(fm.review_requested)
     ) {
       return {
-        ...why("fix-by-hand", "invalid-review-requested", doc.path, null),
+        ...why("invalid-review-requested", doc.path, null),
         error: `review_requested in ${doc.path} is not a list; fix it first`,
       };
     }
@@ -591,7 +587,7 @@ export function planSupersede(
       current === undefined ? Math.max(others, modifiedAt) : modifiedAt;
     if (tooFarAhead(notBefore)) {
       return {
-        ...why("fix-by-hand", "future-date", doc.path, null),
+        ...why("future-date", doc.path, null),
         error: `${doc.path} has a record or request in the future (${upToSecond(notBefore)}); fix that date by hand first`,
       };
     }
@@ -620,7 +616,7 @@ export function planSupersede(
     const drift = staleGenerated(bundle, doc);
     if (drift !== undefined) {
       return {
-        ...why("record-change-first", "unrecorded-change", doc.path, null),
+        ...why("unrecorded-change", doc.path, null),
         error: `${doc.path}: ${drift.message}; then run supersede again (stale-generated; a review request written over it would hide that change)`,
       };
     }
@@ -631,7 +627,7 @@ export function planSupersede(
       const refused = entryCheck(bundle, [doc.path]);
       if (refused !== null) return refused;
       return {
-        ...why("record-change-first", "unrecorded-change", doc.path, null),
+        ...why("unrecorded-change", doc.path, null),
         error: `${doc.path}: its content changed after Adaptrace last wrote it (content_sha256) with no record; record it with adaptrace stamp, then run supersede again`,
       };
     }
@@ -639,13 +635,13 @@ export function planSupersede(
     // without a record, so one the hash shows is never written over.
     if (parseDocument(before).ok === false) {
       return {
-        ...why("fix-by-hand", "unreadable-frontmatter", doc.path, null),
+        ...why("unreadable-frontmatter", doc.path, null),
         error: `${doc.path}: its frontmatter cannot be read; fix it first`,
       };
     }
     if (!cleanByHash(before, doc.path)) {
       return {
-        ...why("record-change-first", "unrecorded-change", doc.path, null),
+        ...why("unrecorded-change", doc.path, null),
         error: `${doc.path}: its content changed without a record; record it, then run supersede again`,
       };
     }
@@ -749,7 +745,7 @@ export function planSupersede(
         : { path: early.path, at: early.at, request: early.same };
     return {
       // The same time is refused only for a request of the new document.
-      ...why("fix-command", "at-before-record", latest.path, null),
+      ...why("at-before-record", latest.path, null),
       error: `${latest.path} has a record or request at ${upToSecond(latest.at)}, later than the time to write (${at})${latest.request ? " or the same" : ""}; give a later --at`,
     };
   }
@@ -824,14 +820,14 @@ export function planSupersede(
       const later = entry?.v;
       if (later !== undefined && tooFarAhead(new Date(later).getTime())) {
         return {
-          ...why("fix-by-hand", "future-date", newPath, null),
+          ...why("future-date", newPath, null),
           error: `${newPath} has a record or request in the future (${String(later)}); fix that date by hand first`,
         };
       }
       if (later !== undefined) {
         // The same time is refused only for a request.
         return {
-          ...why("fix-command", "at-before-record", newPath, null),
+          ...why("at-before-record", newPath, null),
           error: `${newPath} has a record or request at ${String(later)}, later than the time to write (${at})${entry?.request ? " or the same" : ""}; give a later --at`,
         };
       }
@@ -842,13 +838,13 @@ export function planSupersede(
       const m = recordTime(fm.modified);
       if (!Number.isNaN(m) && tooFarAhead(m)) {
         return {
-          ...why("fix-by-hand", "future-date", newPath, null),
+          ...why("future-date", newPath, null),
           error: `${newPath} has a record or request in the future (${upToSecond(m)}); fix that date by hand first`,
         };
       }
       if (!Number.isNaN(m) && m > new Date(at).getTime()) {
         return {
-          ...why("fix-command", "at-before-record", newPath, null),
+          ...why("at-before-record", newPath, null),
           error: `${newPath} has a record or request at ${upToSecond(m)}, later than the time to write (${at}); give a later --at`,
         };
       }
@@ -865,7 +861,7 @@ export function planSupersede(
         return {
           // The skills match this text (at the same instant too, where the
           // keys written here would mix into that change).
-          ...why("record-change-first", "unrecorded-change", newPath, null),
+          ...why("unrecorded-change", newPath, null),
           error: `${newPath}: ${drift.message}, then run again (moving its generated would hide it)`,
         };
       }
@@ -938,7 +934,7 @@ export function planSupersede(
   }
   if (unsafe.length > 0) {
     return {
-      ...why("fix-by-hand", "unsafe-edit", null, null),
+      ...why("unsafe-edit", null, null),
       error: `cannot change the frontmatter of ${unsafe.join(", ")} safely (a comment inside a list, a dependency key that is not a path or a list of paths, or content keys not in the simple forms, for example); edit it by hand, then run again`,
     };
   }

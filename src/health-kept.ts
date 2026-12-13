@@ -194,14 +194,14 @@ export function planKept(
   const parsed = parseDocument(before);
   if (!parsed.ok || parsed.frontmatter === null) {
     return {
-      ...why("fix-by-hand", "unreadable-frontmatter", path, null),
+      ...why("unreadable-frontmatter", path, null),
       error: `${path} cannot be read; fix its frontmatter first`,
     };
   }
   const fm = parsed.frontmatter;
   if (fm[KEPT_KEY] !== undefined && !isKeptList(fm[KEPT_KEY])) {
     return {
-      ...why("fix-by-hand", "invalid-health-kept", path, null),
+      ...why("invalid-health-kept", path, null),
       error: `${path}: '${KEPT_KEY}' is not in its shape; fix it by hand first (validate tells what is wrong)`,
     };
   }
@@ -210,7 +210,7 @@ export function planKept(
   const keep = options.reason !== null;
   if (keep && index !== -1) {
     return {
-      ...why("nothing-to-do", "already-kept", path, null),
+      ...why("already-kept", path, null),
       error: `${named} is kept already`,
     };
   }
@@ -225,18 +225,18 @@ export function planKept(
   ) {
     if (findings.some((f) => about(f) && isRepeated(f))) {
       return {
-        ...why("fix-command", "repeated-dependency", path, null),
+        ...why("repeated-dependency", path, null),
         error: `${named}: a dependency listed more than once is not kept; remove the repeated entry`,
       };
     }
     return {
-      ...why("fix-command", "no-such-suggestion", path, null),
+      ...why("no-such-suggestion", path, null),
       error: `health makes no suggestion ${named} now; nothing to keep`,
     };
   }
   if (!keep && index === -1) {
     return {
-      ...why("nothing-to-do", "no-such-kept", path, null),
+      ...why("no-such-kept", path, null),
       error: `${path} has no record ${named} to remove`,
     };
   }
@@ -268,7 +268,7 @@ export function planKept(
     JSON.stringify(keptOf(back.frontmatter)) !== JSON.stringify(next)
   ) {
     return {
-      ...why("fix-by-hand", "unsafe-edit", path, null),
+      ...why("unsafe-edit", path, null),
       error: `${path}: '${KEPT_KEY}' cannot be changed safely; edit it by hand`,
     };
   }

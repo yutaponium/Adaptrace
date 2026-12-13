@@ -130,7 +130,7 @@ export function planSet(
   const parsed = parseDocument(before);
   if (!parsed.ok || parsed.frontmatter === null) {
     return {
-      ...why("fix-by-hand", "unreadable-frontmatter", path, null),
+      ...why("unreadable-frontmatter", path, null),
       error: `${path} cannot be read; fix its frontmatter first`,
     };
   }
@@ -138,7 +138,7 @@ export function planSet(
   const missing = unset.find((k) => !Object.hasOwn(fm, k));
   if (missing !== undefined) {
     return {
-      ...why("nothing-to-do", "no-such-key", path, null),
+      ...why("no-such-key", path, null),
       error: `${path} has no '${missing}' to remove`,
     };
   }
@@ -242,8 +242,8 @@ export function planSet(
     return {
       ...(concept !== undefined &&
       (hashDrift(concept) ?? []).includes("frontmatter")
-        ? why("record-change-first", "unrecorded-change", path, null)
-        : why("nothing-to-do", "nothing-to-change", path, null)),
+        ? why("unrecorded-change", path, null)
+        : why("nothing-to-change", path, null)),
       error:
         concept !== undefined &&
         (hashDrift(concept) ?? []).includes("frontmatter")
@@ -262,7 +262,7 @@ export function planSet(
   );
   if (comments(rewritten) < comments(before)) {
     return {
-      ...why("fix-by-hand", "unsafe-edit", path, null),
+      ...why("unsafe-edit", path, null),
       error: `${path}: the change would remove a comment in the frontmatter; edit it by hand`,
     };
   }
@@ -279,7 +279,7 @@ export function planSet(
     )
   ) {
     return {
-      ...why("fix-by-hand", "unsafe-edit", path, null),
+      ...why("unsafe-edit", path, null),
       error: `${path}: the frontmatter cannot be changed safely (a quoted key, for example); edit it by hand`,
     };
   }
@@ -288,7 +288,7 @@ export function planSet(
     back.body === parsed.body
   ) {
     return {
-      ...why("nothing-to-do", "nothing-to-change", path, null),
+      ...why("nothing-to-change", path, null),
       error: `${path}: nothing to change: it already has these values`,
     };
   }
@@ -314,7 +314,7 @@ export function planSet(
     // the content: they are fixed first.
     if (withErrors(bundle, [path]).length > 0) {
       return {
-        ...why("fix-by-hand", "validate-errors", path, null),
+        ...why("validate-errors", path, null),
         error: `validate reports errors in ${path}; fix them first`,
       };
     }
@@ -323,12 +323,7 @@ export function planSet(
     const sides = concept === undefined ? null : hashDrift(concept);
     if (sides === null) {
       return {
-        ...why(
-          "stamp-first",
-          "no-content-record",
-          path,
-          stampCommand(bundle.root, path),
-        ),
+        ...why("no-content-record", path, stampCommand(bundle.root, path)),
         error: `${path} has no record of its content (generated, content_sha256); record it with adaptrace stamp, then run set`,
       };
     }
@@ -336,7 +331,7 @@ export function planSet(
       // review refuses a frontmatter changed without a record (ADR-078).
       const bodyOnly = !sides.includes("frontmatter");
       return {
-        ...why("record-change-first", "unrecorded-change", path, null),
+        ...why("unrecorded-change", path, null),
         error: bodyOnly
           ? `${path}: its body changed after Adaptrace last wrote or recorded it, without a record; record that first with adaptrace review or adaptrace stamp, then run set`
           : `${path}: its frontmatter changed after Adaptrace last wrote or recorded it, without a record; undo that change, or record it with adaptrace stamp, then run set`,
@@ -368,7 +363,7 @@ export function planSet(
     : { text: withModified(text, timed) };
   if ("error" in edited) {
     return {
-      ...why("fix-by-hand", "unsafe-edit", path, null),
+      ...why("unsafe-edit", path, null),
       error: `${path}: ${edited.error === "content" ? UNSAFE_BASELINE : UNSAFE_SEEN}`,
     };
   }
@@ -376,7 +371,7 @@ export function planSet(
   const unsafe = unsafeResult(before, final, set, unset, changed);
   if (unsafe !== null) {
     return {
-      ...why("fix-by-hand", "unsafe-edit", path),
+      ...why("unsafe-edit", path),
       error: `${path}: ${unsafe}`,
     };
   }

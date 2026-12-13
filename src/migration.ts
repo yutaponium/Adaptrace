@@ -95,13 +95,13 @@ function configPlan(
   const config = readConfig(bundle.root);
   if (config.state === "newer") {
     return {
-      ...why("update-adaptrace", "newer-format", null, null),
+      ...why("newer-format", null, null),
       error: `${CONFIG_FILE} has format ${config.format}, newer than ${FORMAT} of this version: update Adaptrace`,
     };
   }
   if (config.state === "invalid") {
     return {
-      ...why("fix-by-hand", "invalid-config", null, null),
+      ...why("invalid-config", null, null),
       error: `${config.message}; fix it by hand`,
     };
   }
@@ -115,7 +115,7 @@ function configPlan(
     const raised = parseConfig(text);
     if (raised.state !== "ok" || raised.format !== FORMAT) {
       return {
-        ...why("fix-by-hand", "unsafe-edit", null, null),
+        ...why("unsafe-edit", null, null),
         error: `${CONFIG_FILE}: format cannot be raised to ${FORMAT} safely; write it by hand`,
       };
     }
@@ -340,7 +340,7 @@ function gitReady(bundle: Bundle): { inGit: boolean } | Failure {
     // no git installed) is no outside of git.
     if (insideRepository(root)) {
       return {
-        ...why("fix-by-hand", "git-failed", null, null),
+        ...why("git-failed", null, null),
         error:
           "git cannot read the repository the bundle is in; run git status there to see why",
       };
@@ -349,14 +349,14 @@ function gitReady(bundle: Bundle): { inGit: boolean } | Failure {
   }
   if (git(root, ["rev-parse", "-q", "--verify", "HEAD"]) === null) {
     return {
-      ...why("fix-by-hand", "no-commit", null, null),
+      ...why("no-commit", null, null),
       error:
         "the git repository has no commit yet: commit the bundle, then run adaptrace migrate",
     };
   }
   if (git(root, ["rev-parse", "--is-shallow-repository"])?.trim() === "true") {
     return {
-      ...why("fix-by-hand", "shallow-clone", null, null),
+      ...why("shallow-clone", null, null),
       error:
         "a shallow clone, whose commit dates are not each file's own: fetch the whole history with git fetch --unshallow, then run adaptrace migrate",
     };
@@ -371,7 +371,7 @@ function gitReady(bundle: Bundle): { inGit: boolean } | Failure {
   ]);
   if (status === null) {
     return {
-      ...why("fix-by-hand", "git-failed", null, null),
+      ...why("git-failed", null, null),
       error: "git status failed in the bundle; run it to see why",
     };
   }
@@ -387,7 +387,7 @@ function gitReady(bundle: Bundle): { inGit: boolean } | Failure {
       if (/^[RC]/.test(e)) n++;
     }
     return {
-      ...why("fix-by-hand", "uncommitted-changes", null, null),
+      ...why("uncommitted-changes", null, null),
       error: `the bundle has changes not committed (${files.slice(0, 5).join(", ")}${files.length > 5 ? ", ..." : ""}): commit or stash them, then run adaptrace migrate, so the migration is a change of its own`,
     };
   }
@@ -404,7 +404,7 @@ function gitReady(bundle: Bundle): { inGit: boolean } | Failure {
   ]);
   if (ignored === null) {
     return {
-      ...why("fix-by-hand", "git-failed", null, null),
+      ...why("git-failed", null, null),
       error: "git ls-files failed in the bundle; run it to see why",
     };
   }
@@ -415,7 +415,7 @@ function gitReady(bundle: Bundle): { inGit: boolean } | Failure {
     );
   if (outside.length > 0) {
     return {
-      ...why("fix-by-hand", "ignored-files", null, null),
+      ...why("ignored-files", null, null),
       error: `these documents are in files git ignores: ${outside.join(", ")}; commit them, or move them out of the bundle, then run adaptrace migrate`,
     };
   }
@@ -459,7 +459,7 @@ export function planMigrate(
   // it, no command looks at git (ADR-085).
   if (options.noGit && (!first || named !== undefined)) {
     return {
-      ...why("fix-command", "no-git-in-migrated", null, null),
+      ...why("no-git-in-migrated", null, null),
       error:
         "--no-git is for the first migration of a bundle outside git; a migrated bundle does not look at git",
     };
@@ -471,12 +471,7 @@ export function planMigrate(
     // from git, which a record made now would lose.
     if (config !== null) {
       return {
-        ...why(
-          "migrate-bundle",
-          "bundle-not-migrated",
-          null,
-          migrateBundleCommand(bundle.root),
-        ),
+        ...why("bundle-not-migrated", null, migrateBundleCommand(bundle.root)),
         error:
           "the bundle is not migrated yet: run adaptrace migrate on the whole bundle first, then name the documents it lists",
       };
@@ -559,14 +554,14 @@ export function planMigrate(
     if ("error" in ready) return ready;
     if (!ready.inGit && !options.noGit) {
       return {
-        ...why("fix-command", "not-git", null, null),
+        ...why("not-git", null, null),
         error:
           "not a git repository: migrate the bundle in a git clone, which takes the dates and the hashes from git; or give --no-git to migrate it without them (a document left without a date or a hash is listed, for a person to record)",
       };
     }
     if (ready.inGit && options.noGit) {
       return {
-        ...why("fix-command", "no-git-in-git", null, null),
+        ...why("no-git-in-git", null, null),
         error:
           "--no-git is for a bundle outside git; in git, migrate takes the dates and the hashes from it",
       };
@@ -574,7 +569,7 @@ export function planMigrate(
     const dates = migrateDates(bundle);
     if (dates.refused !== null) {
       return {
-        ...why("fix-by-hand", "git-failed", null, null),
+        ...why("git-failed", null, null),
         error: `no date taken from git: ${dates.refused}`,
       };
     }
@@ -612,7 +607,7 @@ export function planMigrate(
       // whole.
       if (dates.uncommitted.length > 0) {
         return {
-          ...why("fix-by-hand", "uncommitted-documents", null, null),
+          ...why("uncommitted-documents", null, null),
           error: `no date taken from git for these documents, which no commit has (ignored by git?): ${dates.uncommitted.join(", ")}; commit them, or move them out of the bundle, then run adaptrace migrate`,
         };
       }
@@ -742,7 +737,7 @@ function planReviewed(
     concept.frontmatter.timestamp === undefined
   ) {
     return {
-      ...why("nothing-to-do", "already-follows-rules", path, null),
+      ...why("already-follows-rules", path, null),
       error: `${path} follows the rules already; record a review with adaptrace review`,
     };
   }
@@ -750,13 +745,13 @@ function planReviewed(
   // is read by that version: nothing else stops the review.
   if (issue?.reason === VALIDATE_ERRORS) {
     return {
-      ...why("fix-by-hand", "record-to-fix", path, null),
+      ...why("record-to-fix", path, null),
       error: `${path}: ${issue.reason}; fix them by hand first, then run migrate again`,
     };
   }
   if (issue?.remedy.kind === "update") {
     return {
-      ...why("update-adaptrace", "record-from-later-version", path, null),
+      ...why("record-from-later-version", path, null),
       error: `${path}: ${issue.reason}; update Adaptrace instead of recording over it`,
     };
   }
@@ -773,7 +768,7 @@ function planReviewed(
   ]);
   if (left !== undefined) {
     return {
-      ...why("fix-by-hand", "record-to-fix", path, null),
+      ...why("record-to-fix", path, null),
       error: `${path}: ${left.reason}, and a review does not fix it; fix it by hand first, then run migrate again`,
     };
   }

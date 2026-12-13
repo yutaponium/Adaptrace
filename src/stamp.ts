@@ -137,7 +137,7 @@ export function hiddenError(
   const hidden = hiddenDependencies(bundle, path, skip);
   if (hidden.length === 0) return null;
   return {
-    ...why("ack-dependency", "older-than-dependency", path),
+    ...why("older-than-dependency", path),
     error: `${path} is older than ${hidden.join(", ")}, which it depends on: this record would count as a review of those changes too; review the document against them, then give ${option} for each`,
   };
 }
@@ -174,7 +174,7 @@ export function recordStamp(
   // future, so the date itself is fixed first.
   if (latest > Date.now() + CLOCK_AHEAD_MS) {
     return {
-      ...why("fix-by-hand", "future-date", path, null),
+      ...why("future-date", path, null),
       error: `${path} has a record or modified in the future; fix that date by hand first`,
     };
   }
@@ -191,7 +191,7 @@ export function recordStamp(
   }
   if (new Date(docStamp.at).getTime() < latest) {
     return {
-      ...why("fix-command", "at-before-record", path, null),
+      ...why("at-before-record", path, null),
       error: `${path} has a record or modified later than ${stamp.at}; give a later --at`,
     };
   }
@@ -207,7 +207,7 @@ export function recordStamp(
     g.at === docStamp.at
   ) {
     return {
-      ...why("fix-command", "at-before-record", path, null),
+      ...why("at-before-record", path, null),
       error: `${path} has a generated with this by and at; give a later --at`,
     };
   }
@@ -252,7 +252,7 @@ export function planStamp(
     const broken = withErrors(bundle, paths);
     if (broken.length > 0) {
       return {
-        ...why("fix-by-hand", "validate-errors", null, null),
+        ...why("validate-errors", null, null),
         error: `validate reports errors in ${broken.join(", ")}; fix them first`,
       };
     }
@@ -292,7 +292,7 @@ export function planStamp(
           !(Array.isArray(requests) && requests.length > 0)
         ) {
           return {
-            ...why("nothing-to-do", "no-change-since-record", path, null),
+            ...why("no-change-since-record", path, null),
             error: `${path}: its content has not changed since its latest record: no record is needed for a change of other keys (set only modified); to record a review, use adaptrace review, with --meaning-changed when a change of a dependency changed its meaning`,
           };
         }
@@ -315,7 +315,7 @@ export function planStamp(
     }
     if (documentHash(before, path) === null) {
       return {
-        ...why("fix-by-hand", "unreadable-frontmatter", path, null),
+        ...why("unreadable-frontmatter", path, null),
         error: `${path} cannot be read; fix its frontmatter first`,
       };
     }
@@ -325,7 +325,7 @@ export function planStamp(
       text = addVerified(before, record);
       if (text === null) {
         return {
-          ...why("fix-by-hand", "unsafe-edit", path, null),
+          ...why("unsafe-edit", path, null),
           error: `${path}: could not add to verified without losing an earlier entry; edit it by hand`,
         };
       }
@@ -343,7 +343,7 @@ export function planStamp(
       ]);
       if (text !== null && comments(text) < comments(before)) {
         return {
-          ...why("fix-by-hand", "unsafe-edit", path, null),
+          ...why("unsafe-edit", path, null),
           error: `${path}: writing generated would remove a comment in the frontmatter; edit it by hand`,
         };
       }
@@ -351,7 +351,7 @@ export function planStamp(
       // not edited but added again).
       if (text === null) {
         return {
-          ...why("fix-by-hand", "unsafe-edit", path, null),
+          ...why("unsafe-edit", path, null),
           error: `${path}: generated cannot be written safely (a quoted key, for example); edit it by hand`,
         };
       }
@@ -361,7 +361,7 @@ export function planStamp(
     const baselined = withRecordedContent(withModified(text, docStamp), path);
     if (baselined === null)
       return {
-        ...why("fix-by-hand", "unsafe-edit", path, null),
+        ...why("unsafe-edit", path, null),
         error: `${path}: ${UNSAFE_BASELINE}`,
       };
     changes.push({
@@ -401,7 +401,7 @@ export function planStamp(
     );
     if (recorded === null) {
       return {
-        ...why("fix-by-hand", "unsafe-edit", change.path, null),
+        ...why("unsafe-edit", change.path, null),
         error: `${change.path}: ${UNSAFE_SEEN}`,
       };
     }

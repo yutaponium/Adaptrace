@@ -213,7 +213,7 @@ export async function runMigrate({
     values.write ?? false,
     errors,
     undefined,
-    "fix-by-hand",
+    "record-has-errors",
   );
   const result: MigrateResult = {
     plan,

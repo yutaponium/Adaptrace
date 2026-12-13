@@ -29,7 +29,7 @@ import {
 } from "../../output";
 import { proposeFiles } from "../../propose";
 import { withRecordedDependencies } from "../../record-kind";
-import { type Refusal, refusalsOf, withRefused } from "../../refusal";
+import { type Refusal, refusal, refusalsOf, withRefused } from "../../refusal";
 import { isoSeconds } from "../../stamps";
 import { createNew } from "../../write-check";
 import {
@@ -148,13 +148,7 @@ export async function runMeeting({
     };
     if (format === "json") {
       // The refusal's code and action too (ADR-107).
-      const why: Refusal = {
-        path: takenPath,
-        code: "draft-exists",
-        action: "fix-command",
-        message: takenMessage,
-        command: null,
-      };
+      const why = refusal("path-taken", takenPath, takenMessage);
       console.log(JSON.stringify(withRefused(refused, [why]), null, 2));
     } else {
       console.log(
@@ -300,13 +294,7 @@ export async function runMeeting({
   const refusedList: Refusal[] = [];
   if (values.write && proposal && draftErrors) {
     writeError = errorNote;
-    refusedList.push({
-      path: draft.path,
-      code: "draft-has-errors",
-      action: "fix-by-hand",
-      message: errorNote,
-      command: null,
-    });
+    refusedList.push(refusal("draft-has-errors", draft.path, errorNote));
   }
   if (refused !== null) {
     writeError ??= refused.error;
@@ -321,13 +309,7 @@ export async function runMeeting({
         writeError = `${draft.path} already exists`;
         // Made in between: refused as a taken path is (--write needs
         // --date and --name, so the person named it).
-        refusedList.push({
-          path: draft.path,
-          code: "draft-exists",
-          action: "fix-command",
-          message: writeError,
-          command: null,
-        });
+        refusedList.push(refusal("path-taken", draft.path, writeError));
       }
     } catch (e) {
       writeError = (e as Error).message;

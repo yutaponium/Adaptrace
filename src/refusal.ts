@@ -47,10 +47,83 @@ export const REFUSAL_ACTIONS: readonly RefusalAction[] = [
   "nothing-to-do",
 ];
 
+// Each code of a refusal, and the one action that deals with it: the
+// action follows from the code, so a code never has two. A reason dealt
+// with in two ways is two codes.
+export const REFUSAL_CODES = {
+  "at-before-record": "fix-command",
+  "change-has-errors": "fix-command",
+  "deprecated-document": "fix-command",
+  "deprecated-target": "fix-command",
+  "draft-not-reviewed": "fix-command",
+  "errors-with-change": "fix-command",
+  "meaning-unchanged": "fix-command",
+  "no-changes": "fix-command",
+  "no-git-in-git": "fix-command",
+  "no-git-in-migrated": "fix-command",
+  "no-local-file": "fix-command",
+  "no-such-dependency": "fix-command",
+  "no-such-review-request": "fix-command",
+  "no-such-suggestion": "fix-command",
+  "not-git": "fix-command",
+  "not-in-backlog": "fix-command",
+  "not-in-bundle": "fix-command",
+  "not-linked": "fix-command",
+  "nothing-to-keep": "fix-command",
+  "path-taken": "fix-command",
+  "repeated-dependency": "fix-command",
+  usage: "fix-command",
+  "changed-after-read": "retry",
+  "older-than-dependency": "ack-dependency",
+  "unrecorded-change": "record-change-first",
+  "no-content-record": "stamp-first",
+  "record-to-review": "migrate-document",
+  "record-without-hash": "migrate-document",
+  "bundle-not-migrated": "migrate-bundle",
+  "no-config": "migrate-bundle",
+  "older-format": "migrate-bundle",
+  "newer-format": "update-adaptrace",
+  "record-from-later-version": "update-adaptrace",
+  "draft-exists": "fix-by-hand",
+  "draft-has-errors": "fix-by-hand",
+  "future-date": "fix-by-hand",
+  "git-failed": "fix-by-hand",
+  "hash-not-checked": "fix-by-hand",
+  "ignored-files": "fix-by-hand",
+  "invalid-config": "fix-by-hand",
+  "invalid-dependency-value": "fix-by-hand",
+  "invalid-health-kept": "fix-by-hand",
+  "invalid-review-requested": "fix-by-hand",
+  "no-commit": "fix-by-hand",
+  "record-has-errors": "fix-by-hand",
+  "record-to-fix": "fix-by-hand",
+  "shallow-clone": "fix-by-hand",
+  "shared-backlog-id": "fix-by-hand",
+  "uncommitted-changes": "fix-by-hand",
+  "uncommitted-documents": "fix-by-hand",
+  "unreadable-file": "fix-by-hand",
+  "unreadable-frontmatter": "fix-by-hand",
+  "unsafe-edit": "fix-by-hand",
+  "validate-errors": "fix-by-hand",
+  "already-follows-rules": "nothing-to-do",
+  "already-kept": "nothing-to-do",
+  "archived-task": "nothing-to-do",
+  "dependency-exists": "nothing-to-do",
+  "no-backlog": "nothing-to-do",
+  "no-change-since-record": "nothing-to-do",
+  "no-review-request": "nothing-to-do",
+  "no-such-kept": "nothing-to-do",
+  "no-such-key": "nothing-to-do",
+  "nothing-to-change": "nothing-to-do",
+  "nothing-to-record": "nothing-to-do",
+} as const satisfies Record<string, RefusalAction>;
+
+export type RefusalCode = keyof typeof REFUSAL_CODES;
+
 export interface Refusal {
   // The document refused, or null when no one document is.
   path: string | null;
-  code: string;
+  code: RefusalCode;
   action: RefusalAction;
   message: string;
   // What to run next, when it is known; <you> and the like for what a
@@ -58,10 +131,19 @@ export interface Refusal {
   command: string | null;
 }
 
+// One refusal, its action from its code.
+export function refusal(
+  code: RefusalCode,
+  path: string | null,
+  message: string,
+  command: string | null = null,
+): Refusal {
+  return { path, code, action: REFUSAL_CODES[code], message, command };
+}
+
 // The code and the action of one refusal, given with its message.
 export interface Why {
-  code: string;
-  action: RefusalAction;
+  code: RefusalCode;
   path?: string | null;
   command?: string | null;
 }
@@ -82,41 +164,24 @@ export function isUsageError(failure: Failure): boolean {
   return "usage" in failure;
 }
 
-// Spread into a planner's error: `{ ...why("fix-by-hand", "unsafe-edit",
-// path), error: "..." }`.
+// Spread into a planner's error: `{ ...why("unsafe-edit", path),
+// error: "..." }`.
 export function why(
-  action: RefusalAction,
-  code: string,
+  code: RefusalCode,
   path: string | null = null,
   command: string | null = null,
 ): { why: Why } {
-  return { why: { code, action, path, command } };
+  return { why: { code, path, command } };
 }
 
 // The refusals of a failure, as --format json prints them.
 export function refusalsOf(failure: Failure): Refusal[] {
   if ("refusals" in failure) return failure.refusals;
   if ("usage" in failure) {
-    return [
-      {
-        path: null,
-        code: "usage",
-        action: "fix-command",
-        message: failure.error,
-        command: null,
-      },
-    ];
+    return [refusal("usage", null, failure.error)];
   }
   const w = failure.why;
-  return [
-    {
-      path: w.path ?? null,
-      code: w.code,
-      action: w.action,
-      message: failure.error,
-      command: w.command ?? null,
-    },
-  ];
+  return [refusal(w.code, w.path ?? null, failure.error, w.command ?? null)];
 }
 
 // The output of a command that shows its plan, with what refused it

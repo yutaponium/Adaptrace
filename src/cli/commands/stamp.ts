@@ -67,7 +67,7 @@ export async function runStamp({
     values.write ?? false,
     errors,
     undefined,
-    "fix-by-hand",
+    "record-has-errors",
   );
   const result = {
     plan,

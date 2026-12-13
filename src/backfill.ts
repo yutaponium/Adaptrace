@@ -406,7 +406,7 @@ export function planBackfill(
   const checked = gitCheck(bundle, candidates);
   if (checked.refused !== null) {
     return {
-      ...why("fix-by-hand", "hash-not-checked", null, null),
+      ...why("hash-not-checked", null, null),
       error: `${checked.refused}; no hash is added`,
     };
   }

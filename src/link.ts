@@ -200,7 +200,7 @@ export function planLink(
   const doc = bundle.concepts.get(path);
   if (doc === undefined)
     return {
-      ...why("fix-command", "not-in-bundle", path, null),
+      ...why("not-in-bundle", path, null),
       error: `${path} is not in the bundle`,
     };
   // The entry check (ADR-082): every record and request has a hash, so a
@@ -219,7 +219,7 @@ export function planLink(
     )
   ) {
     return {
-      ...why("fix-command", "deprecated-document", path, null),
+      ...why("deprecated-document", path, null),
       error: `${path} is deprecated`,
     };
   }
@@ -233,7 +233,7 @@ export function planLink(
     const written = dependencyTargets(fm[key]);
     if (written === null) {
       return {
-        ...why("fix-by-hand", "invalid-dependency-value", path, null),
+        ...why("invalid-dependency-value", path, null),
         error: `${key} in ${path} is not a path or a list of paths; fix it first`,
       };
     }
@@ -257,7 +257,7 @@ export function planLink(
     const hits = list.filter(matches);
     if (hits.length === 0)
       return {
-        ...why("fix-command", "no-such-dependency", path, null),
+        ...why("no-such-dependency", path, null),
         error: `${path} has no ${key}: ${value}`,
       };
     for (const from of hits) removed.push({ key, from });
@@ -282,13 +282,13 @@ export function planLink(
     if (to === path) return usageError(`${path} cannot depend on itself`);
     if (bundle.concepts.get(to)?.frontmatter.status === "deprecated") {
       return {
-        ...why("fix-command", "deprecated-target", path, null),
+        ...why("deprecated-target", path, null),
         error: `${to} is deprecated`,
       };
     }
     if (list.some((v) => dependencyTarget(bundle, v, path) === to)) {
       return {
-        ...why("nothing-to-do", "dependency-exists", path, null),
+        ...why("dependency-exists", path, null),
         error: `${path} already has ${key}: /${to}`,
       };
     }
@@ -386,7 +386,7 @@ export function planLink(
         : "review_requested";
   if (draft && (options.reviewed || changes)) {
     return {
-      ...why("fix-command", "draft-not-reviewed", path, null),
+      ...why("draft-not-reviewed", path, null),
       error: `${path} is a draft (status: draft): its change is recorded with generated, and it is reviewed when approved; leave out ${options.reviewed ? "--reviewed" : "--meaning-changed"}`,
     };
   }
@@ -394,12 +394,7 @@ export function planLink(
   // alone, which validate warns about; as review refuses it (ADR-097).
   if (record === "verified" && latestRecords(fm).length === 0) {
     return {
-      ...why(
-        "stamp-first",
-        "no-content-record",
-        path,
-        stampCommand(bundle.root, path),
-      ),
+      ...why("no-content-record", path, stampCommand(bundle.root, path)),
       error: `${path} has no record of its content (generated); record its content as it is with adaptrace stamp first, or give --meaning-changed when its meaning changed, so its dependents are to be reviewed (ADR-103)`,
     };
   }
@@ -410,7 +405,7 @@ export function planLink(
     // A change made before without a record would be taken as recorded.
     if (staleGenerated(bundle, doc) !== undefined) {
       return {
-        ...why("record-change-first", "unrecorded-change", path, null),
+        ...why("unrecorded-change", path, null),
         error: `${path}: its content changed after Adaptrace last wrote or recorded it (stale-generated); record that first with adaptrace stamp`,
       };
     }
@@ -422,12 +417,7 @@ export function planLink(
       if (hashDrift(doc) === null || (added.length === 0 && !hasRecord(doc))) {
         // After the entry check, only a document never recorded.
         return {
-          ...why(
-            "stamp-first",
-            "no-content-record",
-            path,
-            stampCommand(bundle.root, path),
-          ),
+          ...why("no-content-record", path, stampCommand(bundle.root, path)),
           error: `${path} has no record of its content (generated, content_sha256); record it with adaptrace stamp first`,
         };
       }
@@ -442,7 +432,7 @@ export function planLink(
   const edited = safeEdit(before, set, unset);
   if (edited === null || comments(edited) < comments(before)) {
     return {
-      ...why("fix-by-hand", "unsafe-edit", path, null),
+      ...why("unsafe-edit", path, null),
       error: `${path}: its dependencies cannot be changed safely (a comment or a quoted key, for example); edit it by hand`,
     };
   }
@@ -457,7 +447,7 @@ export function planLink(
     )
   ) {
     return {
-      ...why("fix-command", "errors-with-change", path, null),
+      ...why("errors-with-change", path, null),
       error: `validate reports errors in ${path} with this change (a missing target or a cycle, for example); fix them first`,
     };
   }
@@ -480,7 +470,7 @@ export function planLink(
     const [change] = plan.changes;
     if (change === undefined)
       return {
-        ...why("nothing-to-do", "nothing-to-record", path, null),
+        ...why("nothing-to-record", path, null),
         error: `${path}: nothing to record`,
       };
     return {
@@ -496,7 +486,7 @@ export function planLink(
   const parsed = parseDocument(before);
   if (!parsed.ok || parsed.frontmatter === null) {
     return {
-      ...why("fix-by-hand", "unreadable-frontmatter", path, null),
+      ...why("unreadable-frontmatter", path, null),
       error: `${path} cannot be read; fix its frontmatter first`,
     };
   }
@@ -509,7 +499,7 @@ export function planLink(
   if ("error" in timed) return timed;
   if (documentHash(edited, path) === null) {
     return {
-      ...why("fix-by-hand", "unreadable-frontmatter", path, null),
+      ...why("unreadable-frontmatter", path, null),
       error: `${path} cannot be read; fix its frontmatter first`,
     };
   }
@@ -524,7 +514,7 @@ export function planLink(
   }
   if (text === null || comments(text) < comments(before)) {
     return {
-      ...why("fix-by-hand", "unsafe-edit", path, null),
+      ...why("unsafe-edit", path, null),
       error: `${path}: a review request cannot be added safely; edit it by hand`,
     };
   }
@@ -541,7 +531,7 @@ export function planLink(
   );
   if ("error" in recorded) {
     return {
-      ...why("fix-by-hand", "unsafe-edit", path, null),
+      ...why("unsafe-edit", path, null),
       error: `${path}: ${recorded.error === "content" ? UNSAFE_BASELINE : UNSAFE_SEEN}`,
     };
   }

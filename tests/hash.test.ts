@@ -904,7 +904,7 @@ test("a new record is not earlier than a later record (a later --at)", async () 
   ).toMatchObject({
     error:
       "a.md has a record or modified in the future; fix that date by hand first",
-    why: { code: "future-date", action: "fix-by-hand" },
+    why: { code: "future-date" },
   });
 });
 

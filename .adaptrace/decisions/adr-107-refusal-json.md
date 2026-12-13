@@ -7,13 +7,13 @@ depends_on:
   - /decisions/adr-095-refusal-exit-code.md
   - /decisions/adr-026-adopt-skill.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-13T18:15:44Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-13T19:04:16Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T19:04:16Z }
-content_sha256: { frontmatter: "v1:2f9df87bda511792965a5069dacc4c591edf3f3e3ab555695ed17782bfc52326", body: "v1:e5f185e967ba41772a01bcc76565056f454303e2506cff42899c17003ee5666a" }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-13T19:15:16Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T19:15:16Z }
+content_sha256: { frontmatter: "v1:2f9df87bda511792965a5069dacc4c591edf3f3e3ab555695ed17782bfc52326", body: "v1:b37bede27a732b9a048d8be1b9f458b9a36756d5e653c939956d40a67814b4fa" }
 dependency_versions:
-  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 2f9df87b/e5f185e9 }
-  /decisions/adr-084-remedies.md: { by: claude-code/claude-opus-5-5, at: 2026-12-09T05:07:18Z, of: 2f9df87b/e5f185e9 }
-  /decisions/adr-095-refusal-exit-code.md: { by: claude-code/claude-opus-5-5, at: 2026-12-11T07:54:37Z, of: 2f9df87b/e5f185e9 }
+  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 2f9df87b/b37bede2 }
+  /decisions/adr-084-remedies.md: { by: claude-code/claude-opus-5-5, at: 2026-12-09T05:07:18Z, of: 2f9df87b/b37bede2 }
+  /decisions/adr-095-refusal-exit-code.md: { by: claude-code/claude-opus-5-5, at: 2026-12-11T07:54:37Z, of: 2f9df87b/b37bede2 }
 ---
 
 # 断るときに、理由のコードと対処の種類をJSONで出す
@@ -48,7 +48,8 @@ dependency_versions:
 - MCPのツールが断るときは、メッセージに続けて、同じ形のJSONを2つ目の内容として返す。メッセージと `command` は、ツールの言葉（`propose_migrate` など）にする。ツールの入力の誤りは `fix-command` にする
 - `code` と `action` は、公開する出力の形である。変えるときはSemVerに従い、CHANGELOGに書く。`message` の文言は、これまでどおり変えてよい
 - 「断る」と「書き込みの失敗」を分ける。何も書かずに断るときは、必ず `refused` を出す。`validate` のエラー、既にあるファイル、ADR-105の確認がこれに当たる。計画を示してから断るコマンドは、いつもの出力に `refused` を加える（`withRefused`）。書き込みの途中の失敗は `writeError` だけにする
-- 断る値の型（`Failure`）で、`code` と `action` を必須にする。付け忘れは型チェックで見つける
+- 断る値の型（`Failure`）で、`code` を必須にする。付け忘れは型チェックで見つける
+- 1つの `code` には1つの `action` を決め、`src/refusal.ts` の表（`REFUSAL_CODES`）に置く。断る箇所は `code` だけを示し、`action` は表から決まる。対処が2通りある理由は、2つの `code` に分ける
 - 経緯：初めは、断る箇所ごとに `code` と `action` を付け、付け忘れを文字列の検索で見つける試験を置いた。レビューで、断る道の抜けが5回続けて見つかった。そのため、ADR-109に従って設計を見直し、上の3点にした（メンテナーの確認、2026-12-14）
 
 ## 理由

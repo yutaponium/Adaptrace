@@ -18,7 +18,7 @@ import {
   type Failure,
   isUsageError,
   type Refusal,
-  type RefusalAction,
+  refusal,
   refusalsOf,
 } from "../refusal";
 import { DATETIME, type FinishedStates } from "../schema";
@@ -175,13 +175,7 @@ export function changedRefusal(paths: readonly string[]): RefusedError {
   const message = changedMessage(paths);
   return new RefusedError(
     message,
-    paths.map((path) => ({
-      path,
-      code: "changed-after-read",
-      action: "retry",
-      message,
-      command: null,
-    })),
+    paths.map((path) => refusal("changed-after-read", path, message)),
   );
 }
 
@@ -192,9 +186,9 @@ export async function writeChanges(
   write: boolean,
   errors: boolean,
   what = "the changes",
-  // What deals with the errors: the command line that asked for the
-  // change, or the files when the command only records them.
-  errorsAction: RefusalAction = "fix-command",
+  // Errors of a change the command line asked for, or of records a
+  // command makes of the files as they are (stamp, migrate).
+  errorsCode: "change-has-errors" | "record-has-errors" = "change-has-errors",
 ): Promise<{
   written: string[];
   writeError: string | null;
@@ -210,15 +204,7 @@ export async function writeChanges(
     return {
       written,
       writeError: message,
-      refused: [
-        {
-          path: null,
-          code: "change-has-errors",
-          action: errorsAction,
-          message,
-          command: null,
-        },
-      ],
+      refused: [refusal(errorsCode, null, message)],
     };
   }
   const changed = await changedSince(

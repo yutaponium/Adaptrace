@@ -53,7 +53,7 @@ export async function runEstimate({
       : [...new Set([dir ?? "", ...rest].map(find))];
   if (targets.length === 0) {
     throw failure({
-      ...why("fix-command", "no-changes", request),
+      ...why("no-changes", request),
       error: `${request} names no documents in changes; give the documents the change starts from`,
     });
   }

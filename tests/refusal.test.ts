@@ -10,7 +10,12 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { run } from "../src/cli";
 import { createServer } from "../src/mcp";
-import { REFUSAL_ACTIONS } from "../src/refusal";
+import {
+  REFUSAL_ACTIONS,
+  REFUSAL_CODES,
+  type RefusalAction,
+  type RefusalCode,
+} from "../src/refusal";
 import { hashRecords } from "./hashed";
 
 const dirs: string[] = [];
@@ -293,7 +298,7 @@ test("a meeting draft's refusal carries its code and action", async () => {
   ).toMatchObject([
     {
       path: "meetings/2026-12-01-kickoff.md",
-      code: "draft-exists",
+      code: "path-taken",
       action: "fix-command",
     },
   ]);
@@ -363,6 +368,51 @@ test("an MCP tool classifies a failure that is not of its input", async () => {
   await client.close();
   expect(refusedOf(r.content[1]?.text ?? "")).toMatchObject([
     { code: "no-backlog", action: "nothing-to-do" },
+  ]);
+});
+
+test("the spec's table gives each code the action of REFUSAL_CODES", () => {
+  for (const [file, heading] of [
+    ["docs/spec/schema.md", "### 断るときの出力"],
+    ["docs/spec/schema.en.md", "### Output on a refusal"],
+  ] as const) {
+    const text = readFileSync(file, "utf8");
+    const section = text.slice(text.indexOf(heading));
+    const rows = section
+      .slice(0, section.indexOf("\n### ", 1))
+      .split("\n")
+      // The rows of the actions, not the header.
+      .filter((l) => /^\| `[a-z-]+` \|/.test(l) && !l.startsWith("| `action`"));
+    expect(rows).toHaveLength(REFUSAL_ACTIONS.length);
+    for (const row of rows) {
+      const [, action, , codes] = row.split("|").map((c) => c.trim());
+      for (const [, code] of (codes ?? "").matchAll(/`([a-z-]+)`/g)) {
+        if (code === undefined || !(code in REFUSAL_CODES)) continue;
+        expect([code, REFUSAL_CODES[code as RefusalCode]]).toEqual([
+          code,
+          action?.replaceAll("`", "") as RefusalAction,
+        ]);
+      }
+    }
+  }
+});
+
+test("migrate is suggested with --no-git only for a first migration outside git", async () => {
+  const dir = await bundle(true);
+  // A migrated bundle of an older format.
+  await Bun.write(join(dir, "adaptrace.yml"), "format: 1\n");
+  const r = await cli([
+    "stamp",
+    "tasks/setup.md",
+    "--by",
+    "human:a",
+    "--bundle",
+    dir,
+    "--format",
+    "json",
+  ]);
+  expect(refusedOf(r.out)).toMatchObject([
+    { code: "older-format", command: `adaptrace migrate ${dir}` },
   ]);
 });
 

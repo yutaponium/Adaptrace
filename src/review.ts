@@ -127,7 +127,7 @@ function planReviewed(
   const doc = bundle.concepts.get(path);
   if (doc === undefined)
     return {
-      ...why("fix-command", "not-in-bundle", path, null),
+      ...why("not-in-bundle", path, null),
       error: `${path} is not in the bundle`,
     };
   // The entry check (ADR-082).
@@ -137,20 +137,20 @@ function planReviewed(
   const list = fm.review_requested;
   if (list !== undefined && list !== null && !Array.isArray(list)) {
     return {
-      ...why("fix-by-hand", "invalid-review-requested", path, null),
+      ...why("invalid-review-requested", path, null),
       error: `review_requested in ${path} is not a list; fix it first`,
     };
   }
   const entries: unknown[] = Array.isArray(list) ? list : [];
   if (entries.length === 0 && because.length > 0) {
     return {
-      ...why("nothing-to-do", "no-review-request", path, null),
+      ...why("no-review-request", path, null),
       error: `${path} has no review request`,
     };
   }
   if (entries.length === 0 && options.keepRequests) {
     return {
-      ...why("fix-command", "no-review-request", path, null),
+      ...why("nothing-to-keep", path, null),
       error: `${path} has no review request; leave out --keep-requests`,
     };
   }
@@ -164,7 +164,7 @@ function planReviewed(
     )
   ) {
     return {
-      ...why("fix-by-hand", "validate-errors", path, null),
+      ...why("validate-errors", path, null),
       error: `validate reports errors in ${path}; fix them first`,
     };
   }
@@ -189,7 +189,7 @@ function planReviewed(
     });
     if (!hits.some(Boolean)) {
       return {
-        ...why("fix-command", "no-such-review-request", path, null),
+        ...why("no-such-review-request", path, null),
         error: `${path} has no review request because of /${to ?? want}`,
       };
     }
@@ -205,7 +205,7 @@ function planReviewed(
     )
   ) {
     return {
-      ...why("fix-by-hand", "invalid-review-requested", path, null),
+      ...why("invalid-review-requested", path, null),
       error: `${path} has a review request stale cannot read (no by, or an at without a UTC offset, for example); fix it by hand first`,
     };
   }
@@ -220,19 +220,14 @@ function planReviewed(
   const moved = frontmatterMoved(doc);
   if (moved === true) {
     return {
-      ...why("record-change-first", "unrecorded-change", path, null),
+      ...why("unrecorded-change", path, null),
       error: `${path}: its title, dependency keys or sources changed by hand after Adaptrace last wrote or recorded it; review records a body edited by hand only: record that change with adaptrace stamp first, or undo a dependency edited by hand and make it with adaptrace link`,
     };
   }
   // Never recorded: a review of no recorded content would date it.
   if (!options.changed && !recorded) {
     return {
-      ...why(
-        "stamp-first",
-        "no-content-record",
-        path,
-        stampCommand(bundle.root, path),
-      ),
+      ...why("no-content-record", path, stampCommand(bundle.root, path)),
       error: `${path} has no record of its content (generated); record its content as it is with adaptrace stamp first, or give --meaning-changed when its meaning changed, so its dependents are to be reviewed (ADR-103)`,
     };
   }
@@ -246,7 +241,7 @@ function planReviewed(
     !hasReasonToReview(bundle, path, entries)
   ) {
     return {
-      ...why("fix-command", "meaning-unchanged", path, null),
+      ...why("meaning-unchanged", path, null),
       error: unchangedError(path, changedOption),
     };
   }
@@ -263,14 +258,14 @@ function planReviewed(
     const named = localResources(bundle, doc);
     if (named.length === 0) {
       return {
-        ...why("fix-command", "no-local-file", path, null),
+        ...why("no-local-file", path, null),
         error: `${path} names no local file in resource or sources; leave out --files`,
       };
     }
     const unreadable = named.filter((r) => fileSha256(r.file) === null);
     if (unreadable.length > 0) {
       return {
-        ...why("fix-by-hand", "unreadable-file", path, null),
+        ...why("unreadable-file", path, null),
         error: `${path}: ${unreadable.map((r) => r.raw).join(", ")} cannot be read, so its SHA-256 cannot be recorded; fix resource or sources first`,
       };
     }
@@ -296,7 +291,7 @@ function planReviewed(
         );
   if (edited === null || comments(edited) < comments(before)) {
     return {
-      ...why("fix-by-hand", "unsafe-edit", path, null),
+      ...why("unsafe-edit", path, null),
       error: `${path}: ${Object.keys(files).length > 0 ? "the frontmatter" : "review_requested"} cannot be edited safely; edit it by hand`,
     };
   }
@@ -312,7 +307,7 @@ function planReviewed(
   const [change] = plan.changes;
   if (change === undefined)
     return {
-      ...why("nothing-to-do", "nothing-to-record", path, null),
+      ...why("nothing-to-record", path, null),
       error: `${path}: nothing to record`,
     };
   return {
@@ -350,7 +345,7 @@ export function planWholeReview(
   const doc = bundle.concepts.get(path);
   if (doc === undefined)
     return {
-      ...why("fix-command", "not-in-bundle", path, null),
+      ...why("not-in-bundle", path, null),
       error: `${path} is not in the bundle`,
     };
   const fm = doc.frontmatter;
@@ -388,7 +383,7 @@ export function planWholeReview(
     !hasReasonToReview(bundle, path, entries)
   ) {
     return {
-      ...why("fix-command", "meaning-unchanged", path, null),
+      ...why("meaning-unchanged", path, null),
       error: unchangedError(path, "--meaning-changed"),
     };
   }
@@ -404,7 +399,7 @@ export function planWholeReview(
       : safeEdit(before, set, unset);
   if (edited === null || comments(edited) < comments(before)) {
     return {
-      ...why("fix-by-hand", "unsafe-edit", path, null),
+      ...why("unsafe-edit", path, null),
       error: `${path}: its records cannot be rewritten safely (a comment, a quoted key or another form the edit would change); edit the frontmatter by hand`,
     };
   }
@@ -423,7 +418,7 @@ export function planWholeReview(
   const [change] = plan.changes;
   if (change === undefined)
     return {
-      ...why("nothing-to-do", "nothing-to-record", path, null),
+      ...why("nothing-to-record", path, null),
       error: `${path}: nothing to record`,
     };
   // A document the migration of dates left has no created, and no

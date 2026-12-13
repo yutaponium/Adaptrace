@@ -295,7 +295,7 @@ export function registerSyncPlan(
         // Not an input of the tool: the server's; nothing to sync.
         return fail(
           message,
-          refusalsOf({ ...why("nothing-to-do", "no-backlog"), error: message }),
+          refusalsOf({ ...why("no-backlog"), error: message }),
         );
       }
       const backlog = await loadBacklog(options.backlog);

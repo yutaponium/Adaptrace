@@ -4,7 +4,7 @@ import type { Bundle } from "../bundle";
 import { DONE_STATES } from "../coverage";
 import { parseDocument } from "../frontmatter";
 import { proposal } from "../propose";
-import { type Refusal, refusalsOf, usageError } from "../refusal";
+import { type Refusal, refusal, refusalsOf, usageError } from "../refusal";
 
 export interface McpOptions {
   bundle: string;
@@ -53,15 +53,7 @@ export function proposeIfReadable(
     {
       const message =
         "the proposed frontmatter would not read back as YAML; edit the document by hand";
-      return fail(message, [
-        {
-          path,
-          code: "unsafe-edit",
-          action: "fix-by-hand",
-          message,
-          command: null,
-        },
-      ]);
+      return fail(message, [refusal("unsafe-edit", path, message)]);
     }
   }
   return json(proposal(bundle, path, before, text));

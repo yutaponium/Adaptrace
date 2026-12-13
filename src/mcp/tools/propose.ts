@@ -192,7 +192,7 @@ export function registerProposeUpdate(
         return fail(
           message,
           refusalsOf({
-            ...why("fix-by-hand", "unreadable-file", found),
+            ...why("unreadable-file", found),
             error: message,
           }),
         );

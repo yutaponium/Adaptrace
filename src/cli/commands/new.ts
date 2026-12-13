@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import pkg from "../../../package.json";
 import type { Proposal } from "../../propose";
 import { newDocument } from "../../propose";
-import { type Refusal, withRefused } from "../../refusal";
+import { type Refusal, refusal, withRefused } from "../../refusal";
 import { isoSeconds } from "../../stamps";
 import type { Issue } from "../../validate";
 import { createNew } from "../../write-check";
@@ -62,14 +62,8 @@ export async function runNew({
   let writeError: string | null = null;
   // What refused the write, with code and action (ADR-107).
   const refused: Refusal[] = [];
-  const refuse = (code: string, message: string) =>
-    refused.push({
-      path: proposal.path,
-      code,
-      action: "fix-command",
-      message,
-      command: null,
-    });
+  const refuse = (code: "change-has-errors" | "path-taken", message: string) =>
+    refused.push(refusal(code, proposal.path, message));
   if (values.write && errors) {
     writeError = "the document would have errors";
     refuse("change-has-errors", writeError);
@@ -86,7 +80,7 @@ export async function runNew({
       } else {
         // Made after the bundle was read: refused as one there before.
         writeError = `'${proposal.path}' already exists`;
-        refuse("draft-exists", writeError);
+        refuse("path-taken", writeError);
       }
     } catch (e) {
       writeError = (e as Error).message;

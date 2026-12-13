@@ -11,7 +11,7 @@ import { serializeDocument } from "./frontmatter";
 import { fence, parseAnswer, runCommand, withoutFrontmatter } from "./llm";
 import { type ProposalSet, proposeFiles } from "./propose";
 import { withRecordedContent, withRecordedDependencies } from "./record-kind";
-import type { Refusal } from "./refusal";
+import { type Refusal, refusal } from "./refusal";
 import { RESERVED_FILENAMES } from "./schema";
 import { newStamps } from "./stamps";
 import { createNew } from "./write-check";
@@ -297,19 +297,13 @@ export async function writeDrafts(
 ): Promise<WriteOutcome> {
   const failed: WriteOutcome["failed"] = [];
   const refused: Refusal[] = [];
+  // The LLM chose the drafts: no option changes them, so a person edits
+  // them or the files in the way (fix-by-hand).
   const refuse = (
     path: string | null,
-    code: string,
+    code: "draft-has-errors" | "draft-exists",
     message: string,
-  ): Refusal => ({
-    path,
-    code,
-    // The LLM chose the drafts: no option changes them, so a person edits
-    // them or the files in the way.
-    action: "fix-by-hand",
-    message,
-    command: null,
-  });
+  ): Refusal => refusal(code, path, message);
   const errorFiles = [
     ...new Set(
       result.newIssues.filter((i) => i.severity === "error").map((i) => i.file),

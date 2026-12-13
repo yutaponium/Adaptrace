@@ -42,7 +42,7 @@ function planned<T>(plan: () => T): T | Failure {
     return plan();
   } catch (e) {
     if (e instanceof Unreadable) {
-      return { ...why("fix-by-hand", "unreadable-file"), error: e.message };
+      return { ...why("unreadable-file"), error: e.message };
     }
     throw e;
   }
