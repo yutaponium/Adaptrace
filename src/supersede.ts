@@ -686,17 +686,21 @@ export function planSupersede(
       !Array.isArray(fm.generated)
         ? (fm.generated as Record<string, unknown>)
         : {};
-    // Who decided the replacement made the change, not the one who wrote
-    // the document before (ADR-100).
-    const by = stamp.by;
     // The same instant written with another offset keeps its spelling, if
     // it is one stale reads (a full datetime with an offset).
     const sameInstant =
       dated?.source === "generated.at" &&
       dated.at.getTime() === new Date(at).getTime();
-    // Unchanged: left as written, not reflowed.
-    if (!(sameInstant && generated.by === by)) {
-      set.generated = { ...generated, by, at: sameInstant ? generated.at : at };
+    // At the same instant, generated does not move: it is left as written,
+    // so the documents made with it at that time are not made older. When
+    // it moves, who decided the replacement made the change, not the one
+    // who wrote the document before (ADR-100).
+    if (!(sameInstant && typeof generated.by === "string")) {
+      set.generated = {
+        ...generated,
+        by: stamp.by,
+        at: sameInstant ? generated.at : at,
+      };
     }
     const before = read(newPath);
     const unmodified = safeEdit(before, set, unset);

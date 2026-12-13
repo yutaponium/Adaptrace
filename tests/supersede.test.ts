@@ -1654,28 +1654,33 @@ test("supersede needs --by, as stamp, link and review do", async () => {
   expect(io.err()).toContain("supersede needs --by");
 });
 
-test("supersede writes --by in the new document's generated, at the same instant too (ADR-100)", async () => {
+test("supersede writes --by in the new document's generated, but not at the same instant (ADR-100)", async () => {
   // Who decided the replacement made the change: the by of who wrote the
   // document before is not kept with the new time.
-  const dir = await copy();
+  const later = await copy();
   capture();
-  expect(
-    await run([
-      "supersede",
-      "--by",
-      "human:tanaka",
-      "decisions/mail.md",
-      "decisions/sns.md",
-      "--bundle",
-      dir,
-      "--at",
-      "2026-11-20T01:00:00Z",
-      "--write",
-    ]),
-  ).toBe(0);
+  const args = (dir: string, at: string) => [
+    "supersede",
+    "--by",
+    "human:tanaka",
+    "decisions/mail.md",
+    "decisions/sns.md",
+    "--bundle",
+    dir,
+    "--at",
+    at,
+    "--write",
+  ];
+  expect(await run(args(later, "2026-11-21T10:00:00+09:00"))).toBe(0);
+  expect(await read(later, "decisions/sns.md")).toMatch(
+    /\ngenerated: \{ by: human:tanaka, at: 2026-11-21T10:00:00\+09:00 \}\n/,
+  );
+  // At the same instant generated does not move: the documents made with
+  // it at that time are not made older.
+  const same = await copy();
+  expect(await run(args(same, "2026-11-20T01:00:00Z"))).toBe(0);
   mock.restore();
-  // The same instant keeps its spelling; by is the one who replaced.
-  expect(await read(dir, "decisions/sns.md")).toMatch(
-    /\ngenerated: \{ by: human:tanaka, at: 2026-11-20T10:00:00\+09:00 \}\n/,
+  expect(await read(same, "decisions/sns.md")).toMatch(
+    /\ngenerated: \{ by: human:sato, at: 2026-11-20T10:00:00\+09:00 \}\n/,
   );
 });

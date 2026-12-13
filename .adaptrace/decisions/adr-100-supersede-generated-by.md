@@ -4,11 +4,11 @@ title: supersede で新しい文書の generated を進めるときは、by も 
 state: accepted
 depends_on: /decisions/adr-053-supersede-command.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-13T09:04:04Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-13T09:04:14Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T09:04:14Z }
-content_sha256: { frontmatter: "v1:2d65f916732c8bbe4b9dcb4d8cd7fdc8ce6ac328d28c6de8d2ea43a077f6b127", body: "v1:c41600a1e2cbdc8faa8a9b1837af6f1bd5381016bbc194e0d4b8edf72c3639b0" }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-13T09:09:50Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T09:09:50Z }
+content_sha256: { frontmatter: "v1:2d65f916732c8bbe4b9dcb4d8cd7fdc8ce6ac328d28c6de8d2ea43a077f6b127", body: "v1:192e2d1501d69239da7d3da5bc2fa37230bc3bf0a6a546cc5a22e01106e49e32" }
 dependency_versions:
-  /decisions/adr-053-supersede-command.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T00:30:03+09:00, of: 2d65f916/c41600a1 }
+  /decisions/adr-053-supersede-command.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T00:30:03+09:00, of: 2d65f916/192e2d15 }
 ---
 
 # supersede で新しい文書の generated を進めるときは、by も --by にする
@@ -24,10 +24,9 @@ dependency_versions:
 
 1. `supersede` で新しい文書の `generated` を進めるときは、`by` を `--by` の値にする。`at` は今までどおり、書く日時にする。ADR-053の「`generated.by` は変えない」を改める
 2. `generated` のほかの項目は、今までどおり残す
-3. 書く日時が今の `generated.at` と同じ時点のときは、`at` の書き方を残す。`by` が `--by` と同じなら、`generated` を書き換えない
+3. 書く日時が今の `generated.at` と同じ時点のときは、`generated` を進めないので、今までどおり書き換えない。skillは、同じ取り込みで作った文書と同じ日時で置き換え、それらを見直しの対象にしない。`by` だけを書き換えると版が変わり、それらの文書が `stale` に出るためである
 
 ## 結果
 
 - 新しい文書の `generated` が、置き換えを判断した人と日時を示す
 - 版の `by` が変わるが、版は等しいかどうかだけで比べるので、`stale` の結果は変わらない
-- 同じ時点の置き換えでも、`--by` が元の作者と違えば版が変わり、依存元が比べる版も新しくなる
