@@ -249,3 +249,22 @@ test("stamp --body-file gives no first version to the dependents of a document w
   expect(await readFile(join(dir, "a.md"), "utf8")).toContain("Changed.");
   expect(await readFile(join(dir, "b.md"), "utf8")).toBe(b);
 });
+
+test("--body-file keeps the BOM and the line ends of the document", async () => {
+  const dir = await bundle();
+  const path = join(dir, "a.md");
+  await writeFile(path, `﻿${A.replace(/\n/g, "\r\n")}`);
+  const aside = join(dir, "a.md.body");
+  await writeFile(aside, "# A\n\nSecond.\n");
+  const args = ["stamp", "a", "--bundle", dir, "--by", "human:sato"];
+  // Only the body and the record change in the diff.
+  const preview = await cli([...args, "--body-file", aside]);
+  expect(preview.out).not.toContain("-type: Requirement");
+  expect(preview.out).toContain("+Second.");
+  const { code } = await cli([...args, "--body-file", aside, "--write"]);
+  expect(code).toBe(0);
+  const text = await readFile(path, "utf8");
+  expect(text.startsWith("﻿---\r\n")).toBe(true);
+  expect(text).toContain("\r\n\r\n# A\r\n\r\nSecond.\r\n");
+  expect(text.replace(/\r\n/g, "")).not.toContain("\n");
+});

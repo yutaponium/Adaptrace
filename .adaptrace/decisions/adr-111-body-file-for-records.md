@@ -7,13 +7,13 @@ depends_on:
   - /decisions/adr-105-write-conflict-check.md
   - /decisions/adr-077-review-command.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-14T23:05:14Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-14T23:17:06Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-14T23:17:06Z }
-content_sha256: { frontmatter: "v1:f7d4eda95911db95646296e8c54126f3ffff602eeaa4c56c8d8bfbc50f0db0ef", body: "v1:fc56fb4d4420107bc1220aa32c8c25cba7d1b1845b4dd09486a49ea4a0096655" }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-14T23:23:44Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-14T23:23:44Z }
+content_sha256: { frontmatter: "v1:f7d4eda95911db95646296e8c54126f3ffff602eeaa4c56c8d8bfbc50f0db0ef", body: "v1:a5afedc2eca9e0b383223f77756338abfd5ad5bfdeacf489068d46484e32ca7f" }
 dependency_versions:
-  /decisions/adr-077-review-command.md: { by: claude-code/claude-opus-5-5, at: 2026-12-07T17:44:14Z, of: f7d4eda9/fc56fb4d }
-  /decisions/adr-105-write-conflict-check.md: { by: claude-code/claude-opus-5-5, at: 2026-12-13T17:21:07Z, of: f7d4eda9/fc56fb4d }
-  /decisions/adr-110-new-at.md: { by: claude-code/claude-opus-5-5, at: 2026-12-13T23:48:28Z, of: f7d4eda9/fc56fb4d }
+  /decisions/adr-077-review-command.md: { by: claude-code/claude-opus-5-5, at: 2026-12-07T17:44:14Z, of: f7d4eda9/a5afedc2 }
+  /decisions/adr-105-write-conflict-check.md: { by: claude-code/claude-opus-5-5, at: 2026-12-13T17:21:07Z, of: f7d4eda9/a5afedc2 }
+  /decisions/adr-110-new-at.md: { by: claude-code/claude-opus-5-5, at: 2026-12-13T23:48:28Z, of: f7d4eda9/a5afedc2 }
 ---
 
 # 既存の文書の本文も--body-fileで渡し、本文と記録を1回で書く
@@ -33,7 +33,7 @@ dependency_versions:
 - 記録の方法は、その本文に手で書き換えた文書と同じに決める。`--body-file` は、本文を書く手段だけを変える
 - 例外は、`content_sha256` のない文書への `stamp` で、依存元に初めての版を渡すこと（ADR-103）である。`--body-file` の本文が今の本文と違えば、渡さない。依存元はその本文を見ていないためである。手で書き換えた本文は、作者が書いたままか書き換えたものかを区別できないので、今と同じく渡す。本文が同じかは、内容のハッシュと同じく比べる
 - フロントマターは、今の文書のものを使う。`---` で始まるファイルは、使い方の誤りとする
-- ファイルの扱いは `new` と同じにする。`-` なら標準入力から読む。BOMを削除し、改行をLFにそろえる。フロントマターの直後に空行を置き、末尾の改行を1つにする
+- ファイルの扱いは `new` と同じにする。`-` なら標準入力から読む。BOMを削除し、改行をLFにそろえる。フロントマターの直後に空行を置き、末尾の改行を1つにする。文書のBOMと改行の形は、フロントマターを変えるほかのコマンドと同じく保つ
 - 文書の隣の `<文書のパス>.body` なら、書いた後に削除する。読んだ後にそのファイルが変わっていたら、何も書かずに断る（ADR-105）
 - `stamp` で指定できる文書は1つにする
 - skillは、既存の文書の本文を変えるときも `.body` に書き、プレビューで1回の承認を得てから `--write` で書く

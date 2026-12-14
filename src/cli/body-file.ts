@@ -50,7 +50,9 @@ export async function readBodyFile(
   }
   // The frontmatter lines as they are, up to the closing '---'. The
   // document is a concept, so its frontmatter is closed.
-  const lines = before.replace(/^\uFEFF/, "").split(/\r?\n/);
+  const bom = before.startsWith("\uFEFF") ? "\uFEFF" : "";
+  const eol = before.includes("\r\n") ? "\r\n" : "\n";
+  const lines = before.slice(bom.length).split(/\r?\n/);
   const end = lines.findIndex((line, i) => i > 0 && DELIMITER.test(line));
   if (end === -1) throw new UsageError(`${path} has no closed frontmatter`);
   return {
@@ -61,10 +63,15 @@ export async function readBodyFile(
       given !== "-" && resolve(given) === resolve(bundle.root, `${path}.body`),
     before,
     // As new writes it: a blank line after the frontmatter, one newline at
-    // the end.
-    text: `${lines.slice(0, end + 1).join("\n")}\n${
-      body.startsWith("\n") ? body : `\n${body}`
-    }`.replace(/\n*$/, "\n"),
+    // the end. The document keeps its BOM and line ends, as every edit of
+    // the frontmatter does (editFrontmatter).
+    text:
+      bom +
+      `${lines.slice(0, end + 1).join("\n")}\n${
+        body.startsWith("\n") ? body : `\n${body}`
+      }`
+        .replace(/\n*$/, "\n")
+        .replace(/\n/g, eol),
   };
 }
 
