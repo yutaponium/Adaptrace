@@ -37,7 +37,7 @@ export async function readBodyFile(
           throw new UsageError(`cannot read --body-file '${given}'`);
         });
   // The frontmatter is written with LF and no BOM; so is the body.
-  const body = raw.replace(/^﻿/, "").replace(/\r\n?/g, "\n");
+  const body = raw.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
   if (body.startsWith("---")) {
     throw new UsageError(
       `--body-file '${given}' starts with '---': it takes the body alone, and the frontmatter stays as it is`,
@@ -49,7 +49,7 @@ export async function readBodyFile(
   }
   // The frontmatter lines as they are, up to the closing '---'. The
   // document is a concept, so its frontmatter is closed.
-  const lines = before.replace(/^﻿/, "").split(/\r?\n/);
+  const lines = before.replace(/^\uFEFF/, "").split(/\r?\n/);
   const end = lines.findIndex((line, i) => i > 0 && DELIMITER.test(line));
   if (end === -1) throw new UsageError(`${path} has no closed frontmatter`);
   return {

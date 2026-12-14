@@ -208,3 +208,35 @@ test("a .body changed after it was read refuses the write", async () => {
   expect(refused?.refused[0]?.code).toBe("changed-after-read");
   expect(refused?.refused[0]?.path).toBe("a.md.body");
 });
+
+test("stamp --body-file gives no first version to the dependents of a document without content_sha256", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-body-file-"));
+  dirs.push(dir);
+  await writeFile(join(dir, "adaptrace.yml"), "format: 2\n");
+  const doc = (title: string, extra = "") =>
+    `---\ntype: Requirement\ntitle: ${title}\n${extra}---\n\n# ${title}\n`;
+  await writeFile(join(dir, "a.md"), doc("A"));
+  // A dependent with a version of its own and no entry for a.md.
+  await writeFile(
+    join(dir, "b.md"),
+    hashed(
+      doc(
+        "B",
+        `depends_on:\n  - /a.md\ngenerated: { by: human:sato, at: ${AT} }\n`,
+      ),
+      "b.md",
+    ),
+  );
+  const args = ["stamp", "a", "--bundle", dir, "--by", "human:sato"];
+  // As written by hand, the dependents take its first version (ADR-103).
+  const asItIs = await cli([...args, "--format", "json"]);
+  expect(asItIs.out).toContain('"record": "dependency_versions"');
+  // A new body is no version the dependents have seen.
+  const aside = join(dir, "a.md.body");
+  await writeFile(aside, "# A\n\nChanged.\n");
+  const b = await readFile(join(dir, "b.md"), "utf8");
+  const { code } = await cli([...args, "--body-file", aside, "--write"]);
+  expect(code).toBe(0);
+  expect(await readFile(join(dir, "a.md"), "utf8")).toContain("Changed.");
+  expect(await readFile(join(dir, "b.md"), "utf8")).toBe(b);
+});

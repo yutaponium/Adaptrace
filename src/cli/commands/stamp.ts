@@ -76,7 +76,13 @@ export async function runStamp({
     // of the content, with generated.
     // A first record of the content as it is gives the dependents its
     // version (ADR-103).
-    { verified: false, given: values.at !== undefined, firstVersion: true },
+    // Not with a new body from --body-file: the dependents have not seen
+    // it, so it is no first version as the author wrote it.
+    {
+      verified: false,
+      given: values.at !== undefined,
+      firstVersion: file === null || file.text === file.before,
+    },
   );
   if ("error" in plan) throw failure(plan);
   const set = proposeFiles(bundle, againstDisk(plan.changes, file));

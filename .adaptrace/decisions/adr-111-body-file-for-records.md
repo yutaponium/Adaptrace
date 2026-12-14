@@ -7,13 +7,13 @@ depends_on:
   - /decisions/adr-105-write-conflict-check.md
   - /decisions/adr-077-review-command.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-14T23:05:14Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-14T23:05:14Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-14T23:05:14Z }
-content_sha256: { frontmatter: "v1:f7d4eda95911db95646296e8c54126f3ffff602eeaa4c56c8d8bfbc50f0db0ef", body: "v1:5663c69677bc0323e3549054651e7b671da6b825f865e116b8143376384cbdb7" }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-14T23:10:27Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-14T23:10:27Z }
+content_sha256: { frontmatter: "v1:f7d4eda95911db95646296e8c54126f3ffff602eeaa4c56c8d8bfbc50f0db0ef", body: "v1:3d4bf00c06d53d01e516c782d215b6a7cca4fba77697c4efa268c09e1962dbda" }
 dependency_versions:
-  /decisions/adr-077-review-command.md: { by: claude-code/claude-opus-5-5, at: 2026-12-07T17:44:14Z, of: f7d4eda9/5663c696 }
-  /decisions/adr-105-write-conflict-check.md: { by: claude-code/claude-opus-5-5, at: 2026-12-13T17:21:07Z, of: f7d4eda9/5663c696 }
-  /decisions/adr-110-new-at.md: { by: claude-code/claude-opus-5-5, at: 2026-12-13T23:48:28Z, of: f7d4eda9/5663c696 }
+  /decisions/adr-077-review-command.md: { by: claude-code/claude-opus-5-5, at: 2026-12-07T17:44:14Z, of: f7d4eda9/3d4bf00c }
+  /decisions/adr-105-write-conflict-check.md: { by: claude-code/claude-opus-5-5, at: 2026-12-13T17:21:07Z, of: f7d4eda9/3d4bf00c }
+  /decisions/adr-110-new-at.md: { by: claude-code/claude-opus-5-5, at: 2026-12-13T23:48:28Z, of: f7d4eda9/3d4bf00c }
 ---
 
 # 既存の文書の本文も--body-fileで渡し、本文と記録を1回で書く
@@ -22,7 +22,7 @@ dependency_versions:
 
 既存の文書の本文を変えるとき、skillは本文を先に手で書き、その後に `review` か `stamp` で記録していた。記録のプレビューは、本文を書いた後でなければ実行できない。
 
-そのため、承認のときは、実行するコマンドと記録されるもの（`generated` か `verified`、済ませる依頼）を文で示していた。12のskillの共通の節には、書いた後のプレビューを承認した内容と比べる手順を書いていた。承認されなかったときに、手で書いた本文を戻す手順も要った。
+そのため、承認のときは、実行するコマンドと記録されるもの（`generated` か `verified`、済ませる依頼）を文で示していた。12のskillに共通する節には、書いた後のプレビューを承認した内容と比べる手順を書いていた。承認されなかったときに、手で書いた本文を戻す手順も要った。
 
 新しい文書は、ADR-110で `new --body-file` にした。プレビューが本文と記録を示し、承認したものがそのまま書かれる。
 
