@@ -67,7 +67,7 @@ Adaptraceのskillに共通の決まり。
   - 依存関係のキーは `adaptrace link`（下の「依存関係を変えるとき」）、`supersedes` は `adaptrace supersede` で追加し、`adaptrace link --remove` で外す。`set` は、これらのキーと記録のキー（`generated`、`verified`、`modified`、`created`、`timestamp`、`review_requested`、`resource_sha256`、`content_sha256`、`dependency_versions`）を断る。`resource_sha256` は、`review --files` で記録する
   - 既存の文書の本文を手で変えたら、書き終えた後に記録する。見直しの記録は、下の「見直しを記録するとき」に従い、`adaptrace review` で書く。見直しでない変更（skillの手順で本文に追記したときなど）は、`adaptrace stamp <文書>... --by <by> --at <日時> --write` で `generated` を書く。`by` と `at` は、skillの手順が `generated` に書くと決めた値にする
   - 新しい文書は、`adaptrace new` で作る（ADR-110）。フロントマターを手で書いて作らない。次の順に行う
-    1. 本文を、作る文書の隣の `<文書のパス>.body` に、ファイルを書くツール（Writeなど）で書く。名前は、`.md` まで含めた文書のパスに `.body` を付けたものにする（例：`.adaptrace/tasks/x.md.body`）。本文の見出しも書く。フロントマターは書かない。`---` で始まると、`new` が断る。`.md` ではないので、`validate` は文書として扱わない。文書ではなく、`new` に渡すファイルなので、承認の前に書いてよい
+    1. 本文を、作る文書の隣の `<文書のパス>.body` に、ファイルを書くツール（Writeなど）で書く。名前は、`.md` まで含めた文書のパスに `.body` を付けたものにする（例：`.adaptrace/tasks/x.md.body`）。本文の見出しも書く。フロントマターは書かない。例やskillの手順の `.adaptrace/` は、既定のバンドルの場所である。バンドルがほかの場所にあれば、そのディレクトリに置き換える。`---` で始まると、`new` が断る。`.md` ではないので、`validate` は文書として扱わない。文書ではなく、`new` に渡すファイルなので、承認の前に書いてよい
     2. `adaptrace new <文書のパス> --type <型> --title <題> --set <キー>=<値> --body-file <.bodyのパス> --by <by> --at <日時>` を、`--write` を付けずに実行する。出力を差分として示し、承認を得る。`<文書のパス>` はバンドルの中のパス、`--body-file` はリポジトリのルートから見たパスである。依存関係のキーも `--set` で渡す。同じ作業で作る依存先は、先に作る。存在しない依存先があると、`new` は書き込まない
     3. 承認を得たら、同じコマンドに `--write` を付けて実行する。`new` は、`created`、`modified`、`generated`、`content_sha256`、`dependency_versions` を書き、`.body` を削除する。`stamp` は要らない。承認されなかったら、`.body` を修正してプレビューからやり直す。作らないと決めたら、`.body` を削除する
     - `--by` と `--at` は、skillの手順が `generated` に書くと決めた値にする
