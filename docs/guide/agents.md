@@ -26,7 +26,7 @@ Claude Code、Codex、AntigravityなどのAIエージェントに、Adaptraceの
 ## 要件と判断の文書（Adaptrace）
 
 - 要件、判断、タスク、リスクなどの文書は `.adaptrace/` にある（Adaptraceのバンドル）
-- 新しい文書は、ファイルを直接書かずに作る。MCPの `propose_document` が使えれば、それを使う。使えなければ `adaptrace new <パス> --type <型> --title <タイトル> --set key=value` で内容を確認し、`--write` を付けて作る。本文は、作る文書の隣の `<パス>.md.body` に書いて `--body-file` で渡す。`new` は、文書を書いた後にそのファイルを削除する
+- 新しい文書は、ファイルを直接書かずに作る。MCPの `propose_document` が使えれば、それを使う。使えなければ `adaptrace new <パス> --type <型> --title <タイトル> --set key=value` で内容を確認し、`--write` を付けて作る。本文は、バンドルのディレクトリに文書のパスと `.md.body` を付けたファイル（例：`.adaptrace/tasks/x.md.body`）に書き、`--body-file` で渡す。`new` は、文書を書いた後にそのファイルを削除する
 - 既存の文書は、MCPの `propose_update` で更新案を作る。適用は人が決める。フロントマターは手で書かない
 - 依存関係を変更するときは、MCPの `propose_link` を使う。見直した文書は `propose_review` で記録し、見直しの依頼も同じ書き込みで済ませる。見直しで本文の意味を変えたときは、`meaningChanged: true` を付ける。見直しでない本文の変更を記録するときは、`propose_stamp` を使う。使えなければ、`adaptrace set`、`adaptrace link`、`adaptrace review`、`adaptrace stamp` で変更内容を確認し、利用者の承認を得てから `--by` と `--write` を付けて実行する。`review` で本文の意味を変えたときは、`--meaning-changed` を付ける
 - `.adaptrace/` のファイルを直接書いたり編集したりしたら、`adaptrace validate .adaptrace --strict` を実行し、出た問題を修正する
