@@ -314,7 +314,7 @@ After approval, write in this order.
 When the work stops partway (anywhere in 1 to 8):
 
 - Do not do the remaining steps. Do not delete originals not yet deleted
-- Delete the `.body` files not yet made documents. But move a `.body` moved from a file in the bundle with `git mv` back to its original path, as 3 says
+- Delete the `.body` files not yet made documents. But move a `.body` moved from a file in the bundle, whether with `git mv` or `mv`, back to its original path, as 3 says
 - If documents were already made, ask whether to `git add` them, as in 8. Name only the files already written. For a document taken in at the same path, name its `.body` path too, since the move to the `.body` staged by `git mv` remains
 - In the report, say which steps were done and which remain. Also name the `.body` files deleted and the files moved back to their original paths. Also name the originals whose content is now in two places, the documents not in `index.md`, and the deletions and moves left staged
 
