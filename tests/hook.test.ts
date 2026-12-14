@@ -185,6 +185,12 @@ test("calls that leave the bundle as it is, and projects without one, are left a
       await writeFile(join(other, "a.md"), "x");
     }),
   ).toEqual({ code: 0, stdout: "", stderr: "" });
+  // The body of a document `adaptrace new` has not created yet (ADR-110).
+  expect(
+    await call(root, () =>
+      writeFile(join(root, ".adaptrace", "tasks", "x.md.body"), "# X\n"),
+    ),
+  ).toEqual({ code: 0, stdout: "", stderr: "" });
   const empty = await project(null);
   expect(await call(empty, () => writeFile(join(empty, "a.md"), "x"))).toEqual({
     code: 0,
