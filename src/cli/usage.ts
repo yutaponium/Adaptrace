@@ -160,7 +160,8 @@ Options:
                       --reason and --by; shows the change, --write applies it (ADR-106)
   --unkeep <spec>     health: remove such a record; --by, --write as for --keep
   --reason <text>     health --keep: why the suggestion is kept
-  --body-file <file>  new: the body ('-' reads stdin; default a heading with the title)
+  --body-file <file>  new: the body ('-' reads stdin; default a heading with the title); <path>.body
+                      beside the new document is removed once it is written
   --milestone <doc>   coverage: only the requirements and work in the scope of this Milestone
   --done <states>     estimate, stale, board, coverage: comma-separated state values that
                       mean done, in any case, in place of done, closed, implemented.
@@ -206,6 +207,12 @@ Options:
                       modified (needed)
   --at <datetime>     supersede: generated.at of the new document and modified.at of each one
                       written, with a UTC offset (default now, in UTC)
+                      new: at of created, modified and generated (default now, in UTC)
+  --created-at <datetime>
+                      new: at of created, when made before the content was last changed
+                      (not later than --at; default --at)
+  --created-by <actor>
+                      new: by of created (default --by)
                       stamp, set, link, review, migrate, health --keep: at of the record
                       and of modified (default now, in UTC)
   --jobs <n>          assess, estimate, conflicts, meeting: LLM calls at a time (default 4; 1 runs

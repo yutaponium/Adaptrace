@@ -1,13 +1,14 @@
-import { readFile, rmdir } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { readFile, rmdir, unlink } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
 import pkg from "../../../package.json";
 import type { Proposal } from "../../propose";
-import { newDocument } from "../../propose";
+import { conceptPath, newDocument } from "../../propose";
 import { type Refusal, refusal, withRefused } from "../../refusal";
-import { isoSeconds } from "../../stamps";
+import { timeOf } from "../../stamps";
 import type { Issue } from "../../validate";
-import { createNew } from "../../write-check";
+import { changedMessage, createNew } from "../../write-check";
 import {
+  atOption,
   type Command,
   type Context,
   checkBundlePath,
@@ -42,16 +43,51 @@ export async function runNew({
           });
   // The frontmatter is written with LF and no BOM; so is the body.
   const body = raw?.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
-  const bundle = await openBundle(bundleDir);
-  await checkBundlePath(bundle.root, dir);
+  const opened = await openBundle(bundleDir);
+  // --body-file may be <document>.body beside the new document (ADR-110):
+  // a body written there, in the bundle, which new removes once the
+  // document is written. So a skill needs no other place for the body.
+  // Not a .md file, so validate does not read it meanwhile.
+  const file = conceptPath(dir);
+  const aside =
+    typeof file === "string" &&
+    bodyFile !== undefined &&
+    bodyFile !== "-" &&
+    resolve(bodyFile) === resolve(opened.root, `${file}.body`);
+  await checkBundlePath(opened.root, dir);
+  if (aside && body?.startsWith("---")) {
+    throw new UsageError(
+      `'${file}.body' starts with '---': it takes the body alone, and new writes the frontmatter`,
+    );
+  }
+  const bundle = opened;
+  const at = atOption(values.at);
+  const createdBy = values["created-by"];
+  if (createdBy !== undefined && createdBy.trim() === "") {
+    throw new UsageError("--created-by must not be empty");
+  }
+  const createdAt =
+    values["created-at"] === undefined
+      ? undefined
+      : atOption(values["created-at"], "--created-at");
+  if (createdAt !== undefined && timeOf(createdAt) > timeOf(at)) {
+    throw new UsageError(
+      `--created-at ${createdAt} is later than ${values.at === undefined ? "now" : `--at ${at}`}`,
+    );
+  }
+  const by = values.by ?? `adaptrace/${pkg.version}`;
   const drafted = newDocument(bundle, {
     path: dir,
     type,
     title,
     frontmatter,
     body,
-    by: values.by ?? `adaptrace/${pkg.version}`,
-    at: isoSeconds(new Date()),
+    by,
+    // created, modified and generated at --at (ADR-110), or now.
+    at,
+    ...(createdBy === undefined && createdAt === undefined
+      ? {}
+      : { created: { by: createdBy ?? by, at: createdAt ?? at } }),
     preview: values.write !== true,
   });
   if ("error" in drafted) throw failure(drafted);
@@ -75,8 +111,34 @@ export async function runNew({
       missing.push(d);
     }
     try {
-      if ((await createNew(full, proposal.content)) === "created") {
+      // The body beside must still hold what was read (ADR-105): a change
+      // made since would be left out of the document, then removed.
+      const bodyNow = async () =>
+        await readFile(`${full}.body`, "utf8").catch(() => null);
+      if (aside && (await bodyNow()) !== raw) {
+        writeError = changedMessage([`${proposal.path}.body`]);
+        // The file that changed, as changedRefusal names it.
+        refused.push(
+          refusal("changed-after-read", `${proposal.path}.body`, writeError),
+        );
+      } else if ((await createNew(full, proposal.content)) === "created") {
         proposal.written = true;
+        // The body is in the document now: its file beside goes, unless it
+        // changed meanwhile. One kept is told; the document stays written.
+        if (aside) {
+          const kept =
+            (await bodyNow()) !== raw
+              ? "it changed after it was read"
+              : await unlink(`${full}.body`).then(
+                  () => null,
+                  (e: Error) => e.message,
+                );
+          if (kept !== null) {
+            console.error(
+              `adaptrace: ${proposal.path}.body was not removed: ${kept}`,
+            );
+          }
+        }
       } else {
         // Made after the bundle was read: refused as one there before.
         writeError = `'${proposal.path}' already exists`;
@@ -158,6 +220,17 @@ export const newCommand: Command = {
   name: "new",
   takesDocument: true,
   extraPositionals: 0,
-  options: ["format", "write", "by", "title", "type", "set", "body-file"],
+  options: [
+    "format",
+    "at",
+    "created-at",
+    "created-by",
+    "write",
+    "by",
+    "title",
+    "type",
+    "set",
+    "body-file",
+  ],
   run: runNew,
 };

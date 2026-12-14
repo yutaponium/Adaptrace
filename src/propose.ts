@@ -245,6 +245,9 @@ export interface NewDocumentInput {
   // by and at of created, modified and generated.
   by: string;
   at: string;
+  // created in place of by and at, when the document was made before its
+  // content was last changed (new --created-at, --created-by: ADR-110).
+  created?: { by: string; at: string };
   // A preview that writes nothing (new without --write): the bundle's
   // adaptrace.yml is checked only when writing, as extract does.
   preview?: boolean;
@@ -273,7 +276,10 @@ export function newDocument(
   if (bundle.files.has(file)) {
     return { ...usageError(`'${file}' already exists`), exists: true };
   }
-  const stamps = newStamps({ by: input.by, at: input.at });
+  const stamps = {
+    ...newStamps({ by: input.by, at: input.at }),
+    ...(input.created === undefined ? {} : { created: { ...input.created } }),
+  };
   const frontmatter = {
     // type and title are required and come first; frontmatter cannot
     // override them, nor the dates, and generated replaces any legacy
