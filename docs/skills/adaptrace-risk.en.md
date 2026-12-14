@@ -128,7 +128,7 @@ Rules shared by the Adaptrace skills.
 2. Check where the bundle is. The default is `.adaptrace/` at the root of the repository. If it is not there, ask the user. If it is somewhere else, add `--bundle <directory>` to every command from here on
    - Once the bundle is decided, before writing any document, check the version of Adaptrace and the migration of the bundle as "The version of Adaptrace" in "Shared conventions" says
 3. Run `adaptrace validate` and note the errors and warnings that exist before the review
-4. Get the current date and time with the time zone, once (for example, with GNU date, `date --iso-8601=seconds`). Use it for `--at` of `review`, `set` and `stamp`
+4. Get the current date and time with the time zone, once (for example, with GNU date, `date --iso-8601=seconds`). Use it for `--at` of `review`, `set`, `stamp` and `new`
 5. Ask for the ID of the person who judges the review (example: `sato`). Use it for `by` of `verified` and `generated` of the reviewed risks (`human:<ID>`). A risk's assessment is a person's judgment, so `by` is the person who judged, even when the agent writes the body. Follow how existing documents write `by`. For `generated.by` of a new task, follow "Shared conventions" and use the agent that did the work
 
 ## 1. Decide the risks to review
@@ -189,21 +189,13 @@ For each risk, do the following.
 ### Mitigation tasks
 
 - Ask the user for the title, owner (`owner`) and due date (`due`). Leave out items not decided. If the title is not decided, do not create the task; write it in the report
-- Follow existing tasks for the path and name. If there are too few existing tasks to read a rule from, use a short English name for the title and show it in the diff. In the body, write only a heading, or only what you heard from the user
+- Follow existing tasks for the path and name. If there are too few existing tasks to read a rule from, use a short English name for the title and show it in the diff. In the body, write only a heading, or only what you heard from the user. For a heading alone, give no `--body-file`: `new` writes the heading of `title`
 - Point to the risk with `derived_from`. Set `state` to the value existing tasks use for not started. If existing tasks have no value for not started, show candidates (`to_do` and so on) and ask the user
-- Set `created` to the date and time from step 0 and the agent that did the work ("Shared conventions"). Do not write `generated`: `stamp` writes it. After writing, run `adaptrace stamp <task> --by <agent>/<model ID> --at <date and time from step 0> --write`
+- Create it with `adaptrace new` ("Recording dates and times, and changing the frontmatter" in "Shared conventions"). Give `--by <agent>/<model ID> --at <date and time from step 0>`. When there is a body, write it to `.adaptrace/<task path>.md.body` and pass it with `--body-file`. Include the output of running it without `--write` in the diff of step 3.1
 - If the type has an `index.md`, add one line in the form `* [display name](file name)`
 
-```yaml
----
-type: Task
-title: SMSの送信件数に上限を設ける
-owner: suzuki
-state: to_do
-due: 2026-12-10
-derived_from: /risks/sms-cost.md
-created: { by: <agent>/<model ID>, at: <date and time from step 0> }
----
+```bash
+adaptrace new tasks/sms-send-limit --type Task --title "SMSの送信件数に上限を設ける" --set owner=suzuki --set state=to_do --set due=2026-12-10 --set derived_from=/risks/sms-cost.md --by <agent>/<model ID> --at <date and time from step 0>
 ```
 
 ## 3. Write

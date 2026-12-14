@@ -19,8 +19,8 @@ description: 定例の会議の前に、Adaptraceのバンドルから、期限�
 3. 手順1で、終わったことを表す `state` を、`board` の列の名前から判断する。終わったタスクは、期日の判断から除く
 4. 手順2で、集めた結果を区分ごとの表にまとめ、議題の案にする
 5. 手順3の1で、議題の案を会話の中で示す。最初に、区分ごとの件数を1行でまとめる
-6. 手順3の2で、議事録の下書きを作るかを尋ねる。作るなら、`meetings/<次の定例の日>-weekly.md` と `meetings/index.md` の差分を示し、承認を得てから書く
-7. 書いた後に、`stamp` と `validate` を実行する
+6. 手順3の2で、議事録の下書きを作るかを尋ねる。作るなら、`meetings/<次の定例の日>-weekly.md` を作る `new` のプレビューと、`meetings/index.md` の差分を示し、承認を得てから書く
+7. 書いた後に、`validate` を実行する
 
 これは手順への案内である。新しい決まりはここに書かない。手順と食い違うときは、手順に従う。
 
@@ -178,18 +178,13 @@ Adaptraceのskillに共通の決まり。
   2. 古い下書きを、`adaptrace list --type Meeting --columns status --format json` の `status: draft` の文書から探し、利用者に確認する。候補は、この定例の下書きだけにする。題や名前から別の会議と分かる下書き（`meeting --write` で作った顧客との会議など）は、候補にしない。どちらか分からなければ、利用者に尋ねる。新しい日付の下書きを、上の決まりで先に書く。移った先の日付のパスに `status: draft` の下書きがすでにあれば、その文書を示し、同じ会議の下書きかを尋ねる。同じ会議なら、それを新しい下書きとして使い、書かない。そうでなければ、別の名前を利用者と決める。ほかの回で使う下書きか、前に置き換えた下書きのためである。差分を示し、承認を得てから書き、`meetings/index.md` の行も追加する。`supersede` は、新しい下書きがないと実行できない。このとき、古い下書きを置き換える方針も、あわせて伝える。置き換えの変更の一覧は、次の3で示す
   3. `adaptrace supersede <古い下書き> <新しい下書き> --by <エージェント>/<モデルのID> --at <手順0で取得した日時> --format json` を実行し、変更の一覧を示して承認を得る。新しい下書きに `supersedes` が付く。依存関係のキーを付けない決まりの例外である。`--by` は、下書きの `generated.by` と同じにする。`supersede` は、`--by` がないと断る
   4. 承認を得たら、同じコマンドを `--format json` の代わりに `--write` を付けて実行する。`log.md` には、`* **Update**: <説明>` の形で、置き換えたことを記録するかを尋ねる。`supersede` が終了コード1で `cannot change the frontmatter of <文書> safely` と出たら、その文書を利用者に手で修正してもらう。`give a later --at` で終わるメッセージが出たら、メッセージにある日時の1秒後を `--at` に使う。新しい下書きか、付け替える文書の記録か依頼の日時である。同じ日時を使うと、同じエラーになる。`was deleted or moved without a commit` と出たら、コミットしていない文書の削除か移動がある。利用者にコミットしてもらってから、もう一度実行する。`then run again (moving its generated would hide it)` と出たら、新しい下書きの内容が記録のないまま変わっている。変わった内容を利用者に確認し、承認を得たら `adaptrace stamp <新しい下書き> --by <by> --write` を `--at` なしで実行する。`--at` には `stamp` が書いた `generated.at` の1秒後を使い、もう一度実行する。`is in the future`、`has a record in the future`、`has a record or request in the future` のどれかが出たら、メッセージにある文書の日時が今より先である。新しい下書きなら、正しい日時を利用者に確認し、修正の差分を示して承認を得てから修正する。ほかの文書は書き換えず、利用者に手で修正してもらう。`review_requested in <文書> is not a list` と出たら、その文書の `review_requested` の形を利用者に手で修正してもらう。書き込みが成功したときは、古い下書きを指していた文書に見直しの依頼（`review_requested`）が付き、依頼を済ませるまで `stale` に出る。そのことを報告で伝える。対処できないときや、利用者が置き換えを断ったときは、2で書いた新しい下書きを残すか削除するかを尋ねる。削除するなら、`meetings/index.md` の行も削除する。残すと、同じ会議の下書きが2つになることも伝える
-- フロントマター
+- 下書きは、`adaptrace new` で作る（「共通の書き方」の「日時の記録とフロントマターの変更」）。`--type Meeting`、`--title`、`--set status=draft` を渡す。本文を `.adaptrace/meetings/<次の定例の日>-weekly.md.body` に書き、`--body-file` で渡す。`--by <エージェント>/<モデルのID> --at <手順0で取得した日時>` を付ける
 
-```yaml
----
-type: Meeting
-title: 定例2026-12-03
-status: draft
-created: { by: <エージェント>/<モデルのID>, at: <手順0で取得した日時> }
----
+```bash
+adaptrace new meetings/2026-12-03-weekly --type Meeting --title "定例2026-12-03" --set status=draft --body-file .adaptrace/meetings/2026-12-03-weekly.md.body --by <エージェント>/<モデルのID> --at <手順0で取得した日時>
 ```
 
 - 本文は、議題の案の表と、「決まったこと」「宿題」の空の見出しにする。文書へのリンクは、`../tasks/login-mfa.md` のような相対パスで書く。依存関係のキーは付けない。議題の文書が変わっても、議事録を見直す必要はないため
 - `meetings/index.md` に、`* [表示名](ファイル名)` の形で1行のリンクを追加する。`meetings/` がなければ、`meetings/index.md` を作り、ルートの `index.md` にもリンクを追加する
 - `log.md` に記録するかを尋ねる。追加する場合は、今日の日付の見出し（`## YYYY-MM-DD`）の下に、`* **Creation**: <説明>` の形で、新しい順に書く
-- 差分を示し、承認を得てから書く。書いた後に `adaptrace stamp <下書き> --by <エージェント>/<モデルのID> --at <手順0で取得した日時> --write` を実行し、`adaptrace validate` を実行する
+- `new` を `--write` を付けずに実行した出力と、`meetings/index.md` の差分を示す。承認を得てから、`new` に `--write` を付けて実行し、`meetings/index.md` を書く。書いた後に `adaptrace validate` を実行する。`new` は `occurred_at` と `participants` の不足を `Recommended keys missing` に示すが、書き込む。下書きなので、このskillでは書かない。`status: draft` の文書は、`validate --strict` も調べない

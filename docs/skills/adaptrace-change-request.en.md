@@ -24,7 +24,7 @@ The most common case is taking in one request received by email or chat as a cha
 2. Read the request, and confirm what it asks for, who requested it and when it was received, as a table (step 1)
 3. List candidate starting documents with their grounds, and let the user choose (step 2)
 4. Look for the stakeholder document for the requester. If there is none, suggest creating one (step 3)
-5. Show the diff of the change request document, and write it after approval. Record it with `stamp`, and add a link to `index.md` (step 4)
+5. Create the change request document with `new`. Show the preview, and write it with `--write` after approval. Add a link to `index.md` (step 4)
 6. Estimate the impact with `estimate`. Decide the done values, and confirm the assumptions of the estimate with the user (steps 5.1 to 5.4)
 7. Check overlapping change requests with `conflicts`, and judge each pair (step 6)
 8. Report the results. If there are overlapping pairs, ask whether to prepare a meeting to discuss them (step 7)
@@ -166,41 +166,33 @@ Identify the requester with a stakeholder document. In `requested_by`, write the
 - Look for the requester among the existing stakeholder documents. Match by display name (`title`) and organization or department. If you find one, confirm that it is the right document
 - If you find none, suggest creating a stakeholder document
   - The path is `stakeholders/<id>.md`. Write `<id>` with lowercase Latin letters, digits and `-`
-  - Frontmatter: `type: Stakeholder`, `title` (organization or department, and a name if needed), `side` (`internal` or `customer`), `role` (the role)
+  - Create it with `adaptrace new` ("Recording dates and times, and changing the frontmatter" in "Shared conventions"). Give `--type Stakeholder`, `--title` (organization or department, and a name if needed), `--set side=<internal or customer>` and `--set role=<the role>`
   - Always ask the user for `side` and `role`. Do not guess them from the email domain or similar
   - Do not write contact details. Write only the name and role
-  - After writing, run `adaptrace stamp <stakeholder document> --by <agent>/<model ID> --at <date and time obtained in step 0> --write` ("Recording dates and times, and changing the frontmatter" in "Shared conventions")
+  - The body may be the heading alone. Then give no `--body-file`: `new` writes the heading of `title`
+  - Give `--by <agent>/<model ID> --at <date and time obtained in step 0>`. Show the output of running it without `--write` as the diff, and run it with `--write` after approval
+  - The change request points to this stakeholder document with `requested_by`, so write this document first. A preview of the change request before that gives an error for the missing `requested_by` target. If that is the only error, it may be shown as the proposal. After writing this document, run the preview again and check that there is no error
 
-```yaml
----
-type: Stakeholder
-title: Customer B Corp., Accounting Department
-side: customer
-role: Ordering contact
-created: { by: <agent>/<model ID>, at: <date and time obtained in step 0> }
----
+```bash
+adaptrace new stakeholders/b-corp --type Stakeholder --title "Customer B Corp., Accounting Department" --set side=customer --set role="Ordering contact" --by <agent>/<model ID> --at <date and time obtained in step 0>
 ```
 
 ## 4. Create the change request document
 
-From what has been decided so far, show the diff of the change request document and write it only after approval.
+From what has been decided so far, create the change request document with `adaptrace new` ("Recording dates and times, and changing the frontmatter" in "Shared conventions"). Write the body to `.adaptrace/change-requests/<file name>.md.body`, and show the output of running it without `--write` as the diff. Run it with `--write` only after approval.
 
 - The path is `change-requests/<number>-<summary>.md`. Number it in line with the existing change requests (if they go up to `cr-010`, the next is `cr-011`). Write `<summary>` briefly with lowercase Latin letters, digits and `-`
 - Use the same `type` name as the existing change requests (`Change Request` by default)
 - Set `state` to the value that means "received". Use the value the existing change requests use. If there is none, recommend `submitted`
-- After writing, run `adaptrace stamp <change request> --by <agent>/<model ID> --at <date and time obtained in step 0> --write` ("Recording dates and times, and changing the frontmatter" in "Shared conventions")
+- Give `--by <agent>/<model ID> --at <date and time obtained in step 0>`
 
-```yaml
----
-type: Change Request
-title: Also allow the monthly report to be exported as CSV
-state: submitted
-requested_by: /stakeholders/b-corp.md
-received_at: 2026-03-04T09:30:00+09:00
-changes: /requirements/req-7-report.md
-created: { by: <agent>/<model ID>, at: <date and time obtained in step 0> }
----
+```bash
+adaptrace new change-requests/cr-011-report-csv --type "Change Request" --title "Also allow the monthly report to be exported as CSV" --set state=submitted --set requested_by=/stakeholders/b-corp.md --set received_at=2026-03-04T09:30:00+09:00 --set changes=/requirements/req-7-report.md --body-file .adaptrace/change-requests/cr-011-report-csv.md.body --by <agent>/<model ID> --at <date and time obtained in step 0>
+```
 
+An example of the body written to `.adaptrace/change-requests/cr-011-report-csv.md.body`:
+
+```markdown
 # Also allow the monthly report to be exported as CSV
 
 ## The request
@@ -214,7 +206,7 @@ created: { by: <agent>/<model ID>, at: <date and time obtained in step 0> }
 
 - In the body, write the key points of the request. You may quote the text of the request, but remove contact details and the signature
 - Do not write the impact estimate or the judgments against other change requests in the body
-- Use a scalar for `changes` with one entry and a block-style list for two or more
+- With two or more starting points, repeat `--set changes=<starting point>` for each. `new` writes them as a list
 - For each new document, add a one-line link of the form `* [display name](file name)` to the `index.md` of its directory. If you create a new directory (such as `stakeholders/`), create its `index.md` and add a link to it in the root `index.md` too
 - Ask whether to add one line to `log.md` about taking in the request. If you add it, write it under a heading for today's date (`## YYYY-MM-DD`) in the form `* **Creation**: <description>`, newest first. Write the description in the same language as the bundle's documents
 

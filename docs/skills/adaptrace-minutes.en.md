@@ -22,9 +22,9 @@ The most common case is taking in a minutes file from outside the bundle and cre
 
 1. In step 0, check how to run Adaptrace and where the bundle is. Look at the existing documents, the values used for `state`, and the current date and time
 2. In "Find the document of the same meeting" in step 1, look for a document of the same meeting. If there is a `status: draft` draft, follow "Add to a draft" in step 1
-3. If there is no document of the same meeting, show the diff of the minutes document in "Create a new one" in step 1. Write it first, after approval
+3. If there is no document of the same meeting, show the `new` preview of the minutes document in "Create a new one" in step 1. Create it first, after approval
 4. In step 2, sort the content of the minutes into items, and confirm them with the user in a table
-5. In step 3, show the diff of a new document for each adopted item, and write it after approval. New documents point to the minutes document with `derived_from`
+5. In step 3, for each adopted item, write the body to a `.body` file, show the `new` preview, and create it after approval. New documents point to the minutes document with `derived_from`
 6. In step 4, change `state` and the like of finished tasks with `set`
 7. In step 5, ask whether to record in `log.md`, run `validate`, and report
 
@@ -40,7 +40,7 @@ This is a guide to the steps, not a rule of its own. When it differs from the st
 - "We discussed" or "an opinion was raised" in the minutes is not a decision. Separate what was decided from what was not.
 - **Do not write contact details in the bundle.** Do not write e-mail addresses, phone numbers or signatures in the minutes document or in any other document.
 - For a request that changes requirements or scope, do not rewrite requirements in this skill. Guide the user to accept it as a change request (skill `adaptrace-change-request`).
-- For `generated.at` of a new document, use the date and time you got in step 0.
+- Create a new document with `adaptrace new`, giving `--at` the date and time you got in step 0 ("Recording dates and times, and changing the frontmatter" in "Shared conventions").
 - Update `generated` of an existing document only when you change the meaning of its body. Change `state`, `owner`, `due`, `status`, `occurred_at` and `participants` with `adaptrace set`. `set` does not change `generated`; it writes only `modified`. Write `generated` with `adaptrace stamp` ("Recording dates and times, and changing the frontmatter" in "Shared conventions"). `generated.at` is the last update of the content. Making it newer puts the dependent documents up for review. `adaptrace supersede` updating the `generated.at` of the document it keeps (a new decision, or a minutes document) is the exception.
 - **Describe dependencies in sentences, not by key names.** When you confirm something with the user, do not show only key names such as `depends_on`. Write what happens in a sentence, such as "This task will build on the new decision". You may add the key name in parentheses after the sentence.
 - Commit and push only when the user asks.
@@ -201,18 +201,12 @@ Decide which document of the same meeting to keep and which to replace. Do the r
 ### Create a new one
 
 - The path is `meetings/<meeting date>-<meeting name>.md`. Write `<meeting name>` briefly in lowercase letters, digits and `-` (`weekly` for a regular meeting, `kickoff` for a kickoff). If a document is at the same path (another meeting's document, or a replaced `deprecated` draft), do not add `-2`; decide another name with the user, so that one meeting gets one document and the record of the replacement stays.
-- The frontmatter is `type: Meeting`, `title` (the meeting name and date), `occurred_at`, `participants` and `created`. Do not write `generated`: `stamp` writes it. Do not add dependency keys. After writing, run `adaptrace stamp <minutes> --by <agent>/<model ID> --at <date and time from step 0> --write`.
-- Copy the content of the minutes into the body as it is, but leave out contact details and signatures. Tell the user that you left them out.
+- Create it with `adaptrace new` ("Recording dates and times, and changing the frontmatter" in "Shared conventions"). Give `--type Meeting`, `--title` (the meeting name and date), `--set occurred_at=<datetime>`, and `--set participants=<name>` for each attendee. Do not add dependency keys. Add `--by <agent>/<model ID> --at <date and time from step 0>`.
+- Copy the content of the minutes as it is into the body, written to `.adaptrace/meetings/<file name>.md.body`, but leave out contact details and signatures. Tell the user that you left them out.
 - Add a one-line link of the form `* [display name](file name)` to `meetings/index.md`. If `meetings/` does not exist, create `meetings/index.md` and also add a link to it in the root `index.md`.
 
-```yaml
----
-type: Meeting
-title: Inventory management regular meeting (2026-05-12)
-occurred_at: 2026-05-12T10:00:00+09:00
-participants: [ito, suzuki, tanaka]
-created: { by: <agent>/<model ID>, at: <date and time from step 0> }
----
+```bash
+adaptrace new meetings/2026-05-12-stock --type Meeting --title "Inventory management regular meeting (2026-05-12)" --set occurred_at=2026-05-12T10:00:00+09:00 --set participants=ito --set participants=suzuki --set participants=tanaka --body-file .adaptrace/meetings/2026-05-12-stock.md.body --by <agent>/<model ID> --at <date and time from step 0>
 ```
 
 Date, time and attendees:
@@ -220,9 +214,9 @@ Date, time and attendees:
 - `occurred_at` is when the meeting started, with the time and the time zone (`2026-05-12T10:00:00+09:00`). A date alone gives a `validate` warning. If the minutes do not show the time, ask. If the user does not know either, leave out `occurred_at` and say so in the report.
 - If neither the minutes nor the user name the time zone, show the time zone of the date and time from step 0 and confirm it with the user. Where daylight saving time applies, use the offset in effect on the meeting date. Do not use it without confirming, because the clock of the environment may be in UTC.
 - `participants` is the list of attendees in the minutes. Write names the same way as `owner` ("伊藤" in the minutes becomes `ito`, for example). For someone who is not in any `owner`, the ID from `human:<ID>` in `generated.by`, without `human:`, may be a candidate, but confirm it with the user. Do not write `human:`. A stakeholder document's path (`/stakeholders/...`) may be used if there is one. If you do not know the mapping, ask. Do not write absentees. Do not write contact details.
-- Show the values you filled in (the time, the time zone, the form of names) together with the diff of the minutes document, and get approval.
+- Show the values you filled in (the time, the time zone, the form of names) together with the `new` preview, and get approval.
 
-Write the minutes document first, after approval, because the documents created in later steps point to it with `derived_from`. When adding to a draft, however, write it together with the confirmation of step 2, as "Add to a draft" above says.
+Create the minutes document first with `--write`, after approval, because the documents created in later steps point to it with `derived_from`. `new` does not write a document that points to a dependency that does not exist. When adding to a draft, however, write it together with the confirmation of step 2, as "Add to a draft" above says.
 
 ## 2. Read the minutes and sort them into items
 
@@ -244,33 +238,23 @@ Sort the content of the minutes into one of the following. One remark can produc
 
 ## 3. Create new documents
 
-For each adopted item, show the diff of the document, and write it after approval.
+For each adopted item, write the body to `.adaptrace/<path>.md.body`, show the preview of `adaptrace new`, and create it with `--write` after approval ("Recording dates and times, and changing the frontmatter" in "Shared conventions"). Add `--by <agent>/<model ID> --at <date and time from step 0>`.
 
 - The path is `<type directory>/<id>.md` (`requirements`, `acceptance`, `decisions`, `tasks`, `risks`, `milestones`). Follow the naming of the existing documents (if they go up to `adr-0003`, the next is `adr-0004`).
 - Use the type names that the bundle uses.
-- Frontmatter
-  - `derived_from: /meetings/<minutes>.md`
+- Give the frontmatter keys with `--set`
+  - `--set derived_from=/meetings/<minutes>.md`
   - `status: draft` shows that the content is a proposal not yet settled. If you know that the minutes are final, checked by the attendees, do not add it. If you do not know whether they are final, add it. Use the same rule when the user leaves the decision to you. Remove it after a person checks the content.
   - For the `state` of a task, use the value meaning "not started" decided in step 0.3. In a bundle where the Backlog.md item applies, if this value is the same as the value meaning "finished", ask the user. Write `owner` and `due` only when the minutes state them.
   - Suggest dependencies on existing documents (`depends_on`, `satisfies` and so on) as candidates only when they can be read from the minutes or the body of the existing documents. Show the basis too.
   - Write the `state` of a risk, its probability and its impact only when the minutes state them.
 - The body is a summary of the relevant part of the minutes. You may link to the minutes with a relative path.
 
-```yaml
----
-type: Task
-title: Implement stock allocation per warehouse
-status: draft
-state: to_do
-owner: ito
-due: 2026-05-26
-derived_from: /meetings/2026-05-12-stock.md
-depends_on: /decisions/adr-0004-stock.md
-created: { by: <agent>/<model ID>, at: <date and time from step 0> }
----
+```bash
+adaptrace new tasks/stock-allocation --type Task --title "Implement stock allocation per warehouse" --set status=draft --set state=to_do --set owner=ito --set due=2026-05-26 --set derived_from=/meetings/2026-05-12-stock.md --set depends_on=/decisions/adr-0004-stock.md --body-file .adaptrace/tasks/stock-allocation.md.body --by <agent>/<model ID> --at <date and time from step 0>
 ```
 
-- After writing, run `adaptrace stamp <created document>... --by <agent>/<model ID> --at <date and time from step 0> --write`. The created documents can be passed together.
+- When a document created in the same work is a dependency, create the dependency first. In the example above, create `adr-0004-stock` first. A preview whose dependency does not exist yet gets a `dependency-target` error, but it may be shown as the draft. After creating the dependency, run the preview again and check that there is no error.
 - Add a one-line link to each new document in the `index.md` of its directory. If you create a new directory, create its `index.md` and also add a link to it in the root `index.md`.
 
 ## 4. Update existing documents

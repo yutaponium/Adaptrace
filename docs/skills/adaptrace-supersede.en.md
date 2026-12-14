@@ -21,7 +21,7 @@ The most common case is replacing an old decision with a new one when the new de
 
 1. In step 0, check how to run Adaptrace and where the bundle is, and settle the current date and time and the ID of the person who decided
 2. In step 1, identify the old decision. Ask the user for the new decision's decision, reasons and other options considered
-3. In step 2, show the diff of the new decision document, and write it after approval. After writing it, record it with `stamp`, and add a link to `decisions/index.md`
+3. In step 2, write the body of the new decision to a `.body` file, show the `new` preview, and create it after approval. Add a link to `decisions/index.md`
 4. In step 3.1, run `supersede` without `--write`. In step 3.2, show the changes in sentences, document by document
 5. In step 3.3, show the reference judgement. In step 3.4, decide how to handle each moved document one by one, and get approval in step 3.6
 6. In step 4.1, write the documents set to "Stop" or "Remove". In step 4.3, run `supersede` with `--write`
@@ -128,7 +128,7 @@ Rules shared by the Adaptrace skills.
 2. Check where the bundle is. The default is `.adaptrace/` at the root of the repository. If it is elsewhere, add `--bundle <directory>` to every command from here on.
    - Once the bundle is decided, before writing any document, check the version of Adaptrace and the migration of the bundle as "The version of Adaptrace" in "Shared conventions" says
 3. Run `adaptrace validate`, and note the errors and warnings that exist before the replacement.
-4. Get the current date and time with the time zone, once (example: with GNU date, `date --iso-8601=seconds`). Use it for `generated.at` of new documents and for `--at` of `adaptrace supersede`. The exceptions are `link` in step 4.4 and `review` in step 4.5: run them without `--at`, and they write the current date and time
+4. Get the current date and time with the time zone, once (example: with GNU date, `date --iso-8601=seconds`). Use it for `--at` of `new` for new documents and for `--at` of `adaptrace supersede`. The exceptions are `link` in step 4.4 and `review` in step 4.5: run them without `--at`, and they write the current date and time
 5. Ask for the ID of the person who decided the replacement (example: `hayashi`). Use it as `human:<ID>` for `--by` of `supersede`, `set`, `link` and `review`. The preview of `supersede` in step 3.1 needs it too, so settle it here. Do not guess it from the git user name or the like.
 
 ## 1. Confirm the old decision and the new decision
@@ -145,28 +145,21 @@ Rules shared by the Adaptrace skills.
 
 ## 2. Create the new decision document
 
-Show the diff, and write after approval.
+Create it with `adaptrace new` ("Recording dates and times, and changing the frontmatter" in "Shared conventions"). Write the body to `.adaptrace/<path>.md.body`, show the `new` preview as the diff, get approval, and run it with `--write`. Add `--by <agent>/<model ID> --at <date and time from step 0>`. `adaptrace supersede` cannot run until the new decision exists, so create it before step 3.
 
 - Match the path and name to the existing decisions (if there are up to `adr-0012`, the next is `adr-0013`).
 - Match `type` and `state` to the values the existing decisions use.
 - Do not write `supersedes` or the keys taken over from the old decision (`satisfies`, `depends_on`, `blocks`). `adaptrace supersede --write` in step 4 writes them.
-- If it was decided at a meeting, you may point to the minutes document with `derived_from`.
+- If it was decided at a meeting, you may point to the minutes document with `--set derived_from=<minutes document>`.
 - Use the headings "Decision", "Reasons" and "Other options considered" in the body. Write only what you heard from the user.
 - Write when and where it was decided in the first sentence of "Decision" (example: "Decided at the design meeting on 2026-04-08"). If there is a minutes document, link to it from the body with a relative path.
 - When the user says part of the decision is not decided yet, add the heading "Open questions", and write only the matters the user named. If the user asks to leave the heading empty, do so.
-- Show the title and file name of the new decision in the diff, and get the user's confirmation. The title is the substance of the decision, so do not settle it by guessing.
+- Show the title and file name of the new decision in the preview, and get the user's confirmation. The title is the substance of the decision, so do not settle it by guessing.
 - Before writing, tell the user that in step 4 `adaptrace supersede` will set the old decision to `deprecated` and move the documents that depended on it. After writing the new decision, show the list of those changes and get approval again.
 
-```yaml
----
-type: Decision
-title: ADR-0013 Store sessions in the database
-state: accepted
-created: { by: <agent>/<model ID>, at: <date and time from step 0> }
----
+```bash
+adaptrace new decisions/adr-0013-session-db --type Decision --title "ADR-0013 Store sessions in the database" --set state=accepted --body-file .adaptrace/decisions/adr-0013-session-db.md.body --by <agent>/<model ID> --at <date and time from step 0>
 ```
-
-- After writing, run `adaptrace stamp <new decision> --by <agent>/<model ID> --at <date and time from step 0> --write`.
 - For the new document, add a one-line link `* [display name](file name)` to `decisions/index.md`. Do not delete or change the old decision's line.
 
 ## 3. Check the changes of the replacement

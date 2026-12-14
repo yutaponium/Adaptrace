@@ -24,8 +24,8 @@ The most common case is summing up the status before the next regular meeting, a
 3. In step 1, judge from the column names of `board` which `state` values mean finished. Leave finished tasks out of the due date judgement
 4. In step 2, put the collected results into the table by category, as the draft agenda
 5. In step 3.1, show the draft agenda in the conversation. Start with a one-line summary of the count in each category
-6. In step 3.2, ask whether to create a minutes draft. If so, show the diffs of `meetings/<day of the next regular meeting>-weekly.md` and `meetings/index.md`, and write them after approval
-7. After writing, run `stamp` and `validate`
+6. In step 3.2, ask whether to create a minutes draft. If so, show the preview of `new` that creates `meetings/<day of the next regular meeting>-weekly.md` and the diff of `meetings/index.md`, and write them after approval
+7. After writing, run `validate`
 
 This is a guide to the steps, not a rule of its own. When it differs from the steps, follow the steps.
 
@@ -183,18 +183,13 @@ If you create a minutes draft:
   2. Find the old draft among the `status: draft` documents of `adaptrace list --type Meeting --columns status --format json`, and confirm it with the user. Take only this regular meeting's drafts as candidates. A draft whose title or name shows another meeting (such as a meeting with the customer made by `meeting --write`) is not a candidate. If you cannot tell, ask the user. Write the draft with the new date first, by the rules above. If a `status: draft` draft is already at the path of the new date, show it and ask whether it is the same meeting's draft. If so, use it as the new draft and do not write one. If not, decide another name with the user, because it is a draft for another meeting or a draft replaced before. Show the diff, write it after approval, and add its line to `meetings/index.md`. `supersede` cannot run without the new draft. Tell the user at this point that the old draft will be replaced; the list of changes of the replacement comes in 3
   3. Run `adaptrace supersede <old draft> <new draft> --by <agent>/<model ID> --at <date and time from step 0> --format json`, show the list of changes, and get approval. The new draft gets `supersedes`, an exception to the rule of no dependency keys. Give `--by` the same value as the draft's `generated.by`; `supersede` refuses to run without it
   4. After approval, run the same command with `--write` instead of `--format json`. Ask whether to record the replacement in `log.md` as `* **Update**: <description>`. If `supersede` exits with code 1 and says `cannot change the frontmatter of <document> safely`, have the user fix that document by hand. If the message ends in `give a later --at`, use one second after the date in the message for `--at`. It is the date of a record or request in the new draft or in a document it rewrites. The same date gives the same error. If it says `was deleted or moved without a commit`, a document was deleted or moved without a commit. Have the user commit, then run it again. If it says `then run again (moving its generated would hide it)`, the new draft's content changed without a record. Confirm the change with the user, and after approval run `adaptrace stamp <new draft> --by <by> --write` without `--at`. Use one second after the `generated.at` that `stamp` wrote for `--at`, and run it again. If it says `is in the future`, `has a record in the future` or `has a record or request in the future`, the date of the document in the message is ahead of now. If it is the new draft, ask the user for the right date, show the diff that fixes it, and fix it after approval. Do not rewrite other documents: have the user fix them by hand. If it says `review_requested in <document> is not a list`, have the user fix the form of that document's `review_requested` by hand. When the write succeeds, the documents that pointed to the old draft get a review request (`review_requested`) and appear in `stale` until the request is settled; say so in the report. If they cannot be handled, or the user declines the replacement, ask whether to keep or delete the new draft written in 2 (if deleted, also remove its line from `meetings/index.md`), and say that keeping it leaves two drafts of one meeting
-- Frontmatter
+- Create the draft with `adaptrace new` ("Recording dates and times, and changing the frontmatter" in "Shared conventions"). Give `--type Meeting`, `--title` and `--set status=draft`. Write the body to `.adaptrace/meetings/<date of the next meeting>-weekly.md.body` and pass it with `--body-file`. Give `--by <agent>/<model ID> --at <date and time from step 0>`
 
-```yaml
----
-type: Meeting
-title: Regular meeting 2026-12-03
-status: draft
-created: { by: <agent>/<model ID>, at: <date and time from step 0> }
----
+```bash
+adaptrace new meetings/2026-12-03-weekly --type Meeting --title "Regular meeting 2026-12-03" --set status=draft --body-file .adaptrace/meetings/2026-12-03-weekly.md.body --by <agent>/<model ID> --at <date and time from step 0>
 ```
 
 - The body is the draft agenda table and empty headings "決まったこと" (decisions) and "宿題" (action items). The skill writes these Japanese headings as they are. Write links to documents as relative paths such as `../tasks/login-mfa.md`. Do not add dependency keys, because the minutes need no review when the documents on the agenda change
 - Add a one-line link of the form `* [display name](file name)` to `meetings/index.md`. If there is no `meetings/`, create `meetings/index.md` and add a link to it in the root `index.md` too
 - Ask whether to record it in `log.md`. If you add it, write it under a heading for today's date (`## YYYY-MM-DD`) in the form `* **Creation**: <description>`, newest first
-- Show the diff, and write only after approval. After writing, run `adaptrace stamp <draft> --by <agent>/<model ID> --at <date and time from step 0> --write`, then run `adaptrace validate`
+- Show the output of running `new` without `--write` and the diff of `meetings/index.md`. After approval, run `new` with `--write` and write `meetings/index.md`. After writing, run `adaptrace validate`. `new` lists `occurred_at` and `participants` under `Recommended keys missing`, but writes the document. This skill does not write them, because it is a draft. `validate --strict` does not check `status: draft` documents either

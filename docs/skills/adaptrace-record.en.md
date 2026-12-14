@@ -26,9 +26,9 @@ The most common case is recording a phone call or email with a customer, and mak
 1. In step 0, check how to run Adaptrace and where the bundle is. Look at the existing documents, the values used for `state`, and the current date and time
 2. In step 1, read the date and time, the channel, the participants and the content. Ask for anything missing all at once
 3. In step 1, sort what you read into categories in a table, and have the user decide which to adopt
-4. In steps 2.1 to 2.3, show the draft of the record with `adaptrace new`. In step 3, also show the draft of the task that points to the record with `derived_from`
-5. In step 2.4, show the content of the documents to create together, and get approval
-6. In steps 2.5 to 2.7, create the record with `--write`, write the body, and record it with `stamp`. Create the task the same way in step 3
+4. In steps 2.1 to 2.4, write the body of the record to a `.body` file and show the draft of the record with `adaptrace new`. In step 3, also show the draft of the task that points to the record with `derived_from`
+5. In step 2.5, show the content of the documents to create together, and get approval
+6. In step 2.6, create the record with `--write`. Create the task the same way in step 3
 7. In step 4, update the indexes and `log.md`. In step 5, run `validate` and report
 
 This is a guide to the steps, not a rule of its own. When it differs from the steps, follow the steps.
@@ -40,7 +40,7 @@ This is a guide to the steps, not a rule of its own. When it differs from the st
 - **Do not fill in anything the user did not say by guessing.** For the date and time, participants, person in charge, due date and `state`, use only what is in the user's account or the email. If you do not know, ask. The exceptions are the initial `state` of a new task (step 3) and the year of a due date without one (step 3). Tell the user what you filled in.
 - **Do not write contact details in the bundle.** Email addresses, phone numbers and signatures go neither in the record nor in any other document. Tell the user that you left them out.
 - Do not rewrite a requirement in this skill for a request that changes requirements or scope. Guide the user to take it as a change request (the skill `adaptrace-change-request`).
-- Create documents with `adaptrace new`. Do not create the files directly. If `adaptrace new` shows an error, nothing is written even with `--write`. Explain the cause to the user, fix the values and run it again.
+- Create documents with `adaptrace new`. Do not create the document files directly. Write the body to `<document path>.body` and pass it with `--body-file`. If `adaptrace new` shows an error, nothing is written even with `--write`. Explain the cause to the user, fix the values and run it again.
 - Do not change existing documents. If the exchange says that an existing task is finished, a decision changed, and so on, show it in the report and guide the user to handle it separately (step 5). If, after approval, the user adds facts about documents created in this skill, you may add them after showing the diff and getting approval. After adding to the body, record it with `adaptrace stamp <document> --by <agent>/<model ID> --write` ("Recording dates and times, and changing the frontmatter" in "Shared conventions"). If it is a change of wording that does not change the meaning, record it with `adaptrace review <document> --by <agent>/<model ID> --write` instead of `stamp`; it writes `verified`. Do not write frontmatter keys (`owner`, `due` and so on) by hand; change them with `adaptrace set <document> --set <key>=<value> --by <agent>/<model ID> --write`. For each command, first run it without `--write` and show its output as the diff. When adding moves `generated`, documents that depend on the record (`derived_from`, `depends_on`, `satisfies`) appear in `stale`: show them in the report as documents to review.
 - Commit and push only when the user asks.
 - When you ask the user something, use a tool that asks with choices (AskUserQuestion) if there is one. If not, show numbered choices in text and wait for the answer.
@@ -167,22 +167,21 @@ Sort what you read into the following, put it in a table, and confirm it with th
 ## 2. Create the record of the exchange
 
 1. Decide the path: `communications/<date>-<short name>` (for example, `communications/2026-11-27-call-csv`). Write `<short name>` with lowercase letters, digits and `-`. If the path exists, add `-2`, `-3`.
-2. Show the draft without writing. Write one `--set` per key. For several participants, repeat `--set participants=<name>`. Keys are listed in the order the `--set` options are given. If existing documents have the same type, give them in that order.
+2. Write the body to `.adaptrace/<path>.md.body` with the tool that writes files (for example, `.adaptrace/communications/2026-11-27-call-csv.md.body`). Follow "Recording dates and times, and changing the frontmatter" in "Shared conventions". Start the body with the title heading (`# <title>`).
+3. Show the draft without writing. Write one `--set` per key. For several participants, repeat `--set participants=<name>`. Keys are listed in the order the `--set` options are given. If existing documents have the same type, give them in that order.
 
    ```bash
-   adaptrace new communications/2026-11-27-call-csv --type Communication --title "Call from Mr. Yamada (CSV character encoding)" --set occurred_at=2026-11-27T15:00:00+09:00 --set channel=phone --set participants=yamada --set participants=sato --by <agent>/<model ID>
+   adaptrace new communications/2026-11-27-call-csv --type Communication --title "Call from Mr. Yamada (CSV character encoding)" --set occurred_at=2026-11-27T15:00:00+09:00 --set channel=phone --set participants=yamada --set participants=sato --body-file .adaptrace/communications/2026-11-27-call-csv.md.body --by <agent>/<model ID>
    ```
 
-3. Check the output.
-   - If `Issues` has errors, fix the values and run it again.
-   - Ask the user about the keys under `Recommended keys missing`. If they do not know, confirm with the user that the key is left out. Do not fill it in by guessing. If this heading does not appear, the recommended keys are all there.
-4. Show the drafts of step 3 too, then show the user the content of all the documents together and get approval. Show the frontmatter as `adaptrace new` printed it, and the body you are going to write.
-   - Keep `created`, `modified` and `generated` as `adaptrace new` writes them. Even if the time is in UTC (`Z`), do not rewrite it by hand. It is a correct form. With `--write`, the dates and times become the time of that run. The content hash is also written to `content_sha256`.
-5. After approval, run the same command with `--write`.
-6. Open the new document with a file tool and write the body after the heading. Do not change it from the body shown in item 4 of this step.
-   - The body is written after `--write` because where to put a temporary file for `--body-file` differs between environments.
    - Do not give a `Communication` any dependency keys. The documents that come from the exchange point to this record with `derived_from`.
-7. After writing the body, run `adaptrace stamp <document> --by <agent>/<model ID> --write`. Do not give `--at`. The `content_sha256` that `adaptrace new` wrote is the hash of a body with only the heading, so adding to the body makes `validate` report `stale-generated`. `stamp` rewrites `generated` and sets `content_sha256` to the hash of the current content.
+4. Check the output.
+   - If `Issues` has errors, fix the values or the body and run it again.
+   - Ask the user about the keys under `Recommended keys missing`. If they do not know, confirm with the user that the key is left out. Do not fill it in by guessing. If this heading does not appear, the recommended keys are all there.
+5. Show the drafts of step 3 too, then show the user the content of all the documents together and get approval. Show the frontmatter and the body as `adaptrace new` printed them.
+   - Keep `created`, `modified` and `generated` as `adaptrace new` writes them. Even if the time is in UTC (`Z`), do not rewrite it by hand. It is a correct form. Do not give `--at`. With `--write`, the dates and times become the time of that run. The hash of the content, the body included, is also written to `content_sha256`.
+   - If it is not approved, fix the `.body` or the values and start again from the draft.
+6. After approval, run the same command with `--write`. `new` removes the `.body` after writing the document. No `stamp` is needed.
 
 ```yaml
 ---
@@ -198,6 +197,10 @@ modified: { by: <agent>/<model ID>, at: <the time adaptrace new wrote> }
 generated: { by: <agent>/<model ID>, at: <the time adaptrace new wrote> }
 content_sha256: { frontmatter: "v1:…", body: "v1:…" }
 ---
+
+# Call from Mr. Yamada (CSV character encoding)
+
+(the body written to the .body file)
 ```
 
 ## 3. Create the documents that come from the exchange
@@ -211,10 +214,10 @@ For each item adopted in step 1, show the draft with `adaptrace new` as in step 
 - The `state` of a task is the bundle's value meaning "not started". Write `owner` and `due` only when the exchange settled them. For a due date without a year ("December 2"), use the nearest such date on or after the exchange, and tell the user you filled in the year.
 - Show dependencies on existing documents (`depends_on`, `satisfies` and so on) as candidates, with their grounds, only when the exchange or an existing document shows them.
 - Ask the user about the keys under `Recommended keys missing`, as in step 2.
-- Write the body after `--write`, as in step 2. You may link to the record with a relative path. After writing, run `stamp`, as in item 7 of step 2.
+- As in step 2, write the body to `.adaptrace/<path>.md.body` before showing the draft. You may link to the record with a relative path. Creating it with `--write` also writes its record.
 
 ```bash
-adaptrace new tasks/csv-columns --type Task --title "Make the list of CSV output columns" --set state=to_do --set owner=sato --set due=2026-12-02 --set derived_from=/communications/2026-11-27-call-csv.md --by <agent>/<model ID>
+adaptrace new tasks/csv-columns --type Task --title "Make the list of CSV output columns" --set state=to_do --set owner=sato --set due=2026-12-02 --set derived_from=/communications/2026-11-27-call-csv.md --body-file .adaptrace/tasks/csv-columns.md.body --by <agent>/<model ID>
 ```
 
 ## 4. Update the indexes and the log

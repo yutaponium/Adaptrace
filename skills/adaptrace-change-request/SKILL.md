@@ -19,7 +19,7 @@ description: メールやチャットで受けた依頼を、Adaptraceの変更�
 2. 依頼を読み、求めていること、依頼者、受け付けた日時を表にして確認する（手順1）
 3. 起点の候補を根拠と一緒に挙げ、利用者に選んでもらう（手順2）
 4. 依頼者に当たるステークホルダーの文書を探す。なければ、作ることを提案する（手順3）
-5. 変更要求の文書の差分を示し、承認を得てから書く。`stamp` で記録し、`index.md` にリンクを追加する（手順4）
+5. 変更要求の文書を `new` で作る。プレビューを示し、承認を得てから `--write` で書く。`index.md` にリンクを追加する（手順4）
 6. `estimate` で影響を見積もる。完了の値を決め、見積もりの前提を利用者に確認する（手順5の1から4）
 7. `conflicts` で重なる変更要求を調べ、組ごとに判定する（手順6）
 8. 結果を報告する。重なる組があれば、協議の会議を準備するかを尋ねる（手順7）
@@ -161,41 +161,33 @@ Adaptraceのskillに共通の決まり。
 - 既存のステークホルダーの文書から、依頼者に当たる文書を探す。表示名（`title`）と組織や部署で照合する。見つかったら、その文書でよいかを確認する
 - 見つからなければ、ステークホルダーの文書を作ることを提案する
   - パスは `stakeholders/<id>.md`。`<id>` は、英小文字、数字、`-` で書く
-  - フロントマター：`type: Stakeholder`、`title`（組織や部署と、必要なら名前）、`side`（`internal` か `customer`）、`role`（役割）
+  - `adaptrace new` で作る（「共通の書き方」の「日時の記録とフロントマターの変更」）。`--type Stakeholder`、`--title`（組織や部署と、必要なら名前）、`--set side=<internal か customer>`、`--set role=<役割>` を渡す
   - `side` と `role` は、必ず利用者に尋ねる。メールのドメインなどから推測しない
   - 連絡先は書かない。名前と役割だけにする
-  - 書いた後に、`adaptrace stamp <ステークホルダーの文書> --by <エージェント>/<モデルのID> --at <手順0で取得した日時> --write` を実行する（「共通の書き方」の「日時の記録とフロントマターの変更」）
+  - 本文は見出しだけでよい。その場合は `--body-file` を付けない。`new` が `title` の見出しを書く
+  - `--by <エージェント>/<モデルのID> --at <手順0で取得した日時>` を付ける。`--write` を付けずに実行した出力を差分として示し、承認を得てから `--write` を付けて実行する
+  - 変更要求は、このステークホルダーの文書を `requested_by` で指す。先にこの文書を書く。書く前の変更要求のプレビューは、`requested_by` の先がないエラーになる。このエラーだけなら、案として示してよい。この文書を書いた後に、もう一度プレビューを実行し、エラーがないことを確認する
 
-```yaml
----
-type: Stakeholder
-title: 顧客B社 経理部
-side: customer
-role: 発注者の窓口
-created: { by: <エージェント>/<モデルのID>, at: <手順0で取得した日時> }
----
+```bash
+adaptrace new stakeholders/b-corp --type Stakeholder --title "顧客B社 経理部" --set side=customer --set role=発注者の窓口 --by <エージェント>/<モデルのID> --at <手順0で取得した日時>
 ```
 
 ## 4. 変更要求の文書を作る
 
-ここまでの内容で、変更要求の文書の差分を示し、承認を得てから書く。
+ここまでの内容で、変更要求の文書を `adaptrace new` で作る（「共通の書き方」の「日時の記録とフロントマターの変更」）。本文を `.adaptrace/change-requests/<ファイル名>.md.body` に書き、`--write` を付けずに実行した出力を差分として示す。承認を得てから `--write` を付けて実行する。
 
 - パスは `change-requests/<番号>-<内容>.md`。番号は、既存の変更要求にそろえる（`cr-010` まであれば、次は `cr-011`）。`<内容>` は、英小文字、数字、`-` で短く書く
 - `type` は、既存の変更要求と同じ名前にする（既定は `Change Request`）
 - `state` は、受け付けを表す値にする。既存の変更要求で使っている値にそろえる。なければ `submitted` を勧める
-- 書いた後に、`adaptrace stamp <変更要求> --by <エージェント>/<モデルのID> --at <手順0で取得した日時> --write` を実行する（「共通の書き方」の「日時の記録とフロントマターの変更」）
+- `--by <エージェント>/<モデルのID> --at <手順0で取得した日時>` を付ける
 
-```yaml
----
-type: Change Request
-title: 月次の報告書をCSVでも出力できるようにする
-state: submitted
-requested_by: /stakeholders/b-corp.md
-received_at: 2026-03-04T09:30:00+09:00
-changes: /requirements/req-7-report.md
-created: { by: <エージェント>/<モデルのID>, at: <手順0で取得した日時> }
----
+```bash
+adaptrace new change-requests/cr-011-report-csv --type "Change Request" --title "月次の報告書をCSVでも出力できるようにする" --set state=submitted --set requested_by=/stakeholders/b-corp.md --set received_at=2026-03-04T09:30:00+09:00 --set changes=/requirements/req-7-report.md --body-file .adaptrace/change-requests/cr-011-report-csv.md.body --by <エージェント>/<モデルのID> --at <手順0で取得した日時>
+```
 
+`.adaptrace/change-requests/cr-011-report-csv.md.body` に書く本文の例：
+
+```markdown
 # 月次の報告書をCSVでも出力できるようにする
 
 ## 依頼の内容
@@ -209,7 +201,7 @@ created: { by: <エージェント>/<モデルのID>, at: <手順0で取得し�
 
 - 本文には、依頼の要点を書く。依頼の文面を引用してもよいが、連絡先と署名は除く
 - 影響の見積もりや、ほかの変更要求との判定は、本文に書かない
-- `changes` が1件ならスカラー、2件以上ならブロック形式のリストにする
+- 起点が2件以上なら、`--set changes=<起点>` を起点ごとに繰り返す。`new` がリストで書く
 - 新しい文書は、そのディレクトリの `index.md` に、`* [表示名](ファイル名)` の形で1行のリンクを追加する。新しいディレクトリ（`stakeholders/` など）を作ったら、そのディレクトリの `index.md` を作り、ルートの `index.md` にもリンクを追加する
 - `log.md` に、受け付けたことを1行追加するかを尋ねる。追加する場合は、今日の日付の見出し（`## YYYY-MM-DD`）の下に、`* **Creation**: <説明>` の形で、新しい順に書く。説明は、バンドルの文書と同じ言葉で書く
 

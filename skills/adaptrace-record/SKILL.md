@@ -21,9 +21,9 @@ description: 顧客や関係者とのやり取り（メール、電話、チャ�
 1. 手順0で、実行方法とバンドルを確認する。既存の文書、`state` に使う値、今の日時を調べる
 2. 手順1で、日時、手段、参加者、内容を読み取る。足りないものは、まとめて尋ねる
 3. 手順1で、読み取った内容を区分に分けて表にし、採否を利用者に確認する
-4. 手順2の1から3で、記録の案を `adaptrace new` で表示する。手順3で、`derived_from` で記録を指すタスクの案も表示する
-5. 手順2の4で、作る文書の内容をまとめて示し、承認を得る
-6. 手順2の5から7で、記録を `--write` で作り、本文を書いて `stamp` で記録する。タスクも、手順3で同じく作る
+4. 手順2の1から4で、記録の本文を `.body` に書き、記録の案を `adaptrace new` で表示する。手順3で、`derived_from` で記録を指すタスクの案も表示する
+5. 手順2の5で、作る文書の内容をまとめて示し、承認を得る
+6. 手順2の6で、記録を `--write` で作る。タスクも、手順3で同じく作る
 7. 手順4で、目次と `log.md` を更新する。手順5で、`validate` を実行して報告する
 
 これは手順への案内である。新しい決まりはここに書かない。手順と食い違うときは、手順に従う。
@@ -35,7 +35,7 @@ description: 顧客や関係者とのやり取り（メール、電話、チャ�
 - **利用者が話していないことを、推測で埋めない。** 日時、参加者、担当、期日、`state` は、利用者の話やメールの文面にあるものだけを使う。分からなければ尋ねる。例外は、新しいタスクの `state` の初期値（手順3）と、年のない期日の年（手順3）である。補ったことは、利用者に伝える
 - **連絡先をバンドルに書かない。** メールアドレス、電話番号、署名は、記録にも、ほかの文書にも書かない。書かなかったことを利用者に伝える
 - 要件や範囲を変える要望は、このskillで要件を書き換えない。変更要求として受け付けるよう案内する（skill `adaptrace-change-request`）
-- 文書は `adaptrace new` で作る。ファイルを直接作らない。`adaptrace new` がエラーを示したら、`--write` を付けても書き込まれない。原因を利用者に説明し、値を修正してから、もう一度実行する
+- 文書は `adaptrace new` で作る。文書のファイルを直接作らない。本文は `<文書のパス>.body` に書き、`--body-file` で渡す。`adaptrace new` がエラーを示したら、`--write` を付けても書き込まれない。原因を利用者に説明し、値を修正してから、もう一度実行する
 - 既存の文書は変更しない。既存のタスクが終わった、判断が変わったなどの話が出たら、報告で示し、別に扱うよう案内する（手順5）。このskillで作った文書は、承認の後に利用者が事実を補ったら、差分を示して承認を得てから追記してよい。本文に追記したら、`adaptrace stamp <文書> --by <エージェント>/<モデルのID> --write` で記録する（「共通の書き方」の「日時の記録とフロントマターの変更」）。意味を変えない言い回しの修正なら、`stamp` ではなく `adaptrace review <文書> --by <エージェント>/<モデルのID> --write` で記録する。`verified` を書く。フロントマターのキー（`owner`、`due` など）は、手で書かず、`adaptrace set <文書> --set <キー>=<値> --by <エージェント>/<モデルのID> --write` で変える。どのコマンドも、先に `--write` を付けずに実行し、その出力を差分として示す。追記して `generated` が新しくなると、その記録に依存する文書（`derived_from`、`depends_on`、`satisfies`）は `stale` に出る。報告で、見直しの対象として示す
 - コミットとpushは、利用者に頼まれたときだけ行う
 - 利用者に尋ねるときは、選択肢で尋ねるツール（AskUserQuestion）があれば使う。なければ、番号付きの選択肢を文章で示して、返事を待つ
@@ -162,22 +162,21 @@ Adaptraceのskillに共通の決まり。
 ## 2. やり取りの記録を作る
 
 1. パスを決める。`communications/<日付>-<短い名前>`（例：`communications/2026-11-27-call-csv`）。`<短い名前>` は、英小文字、数字、`-` で書く。同じパスがあれば、`-2`、`-3` を付ける
-2. 書き込まずに、案を表示する。`--set` は、キーごとに1つずつ書く。参加者が複数なら、`--set participants=<名前>` を繰り返す。キーは、`--set` を渡した順に並ぶ。既存の文書に同じ型があれば、その並びの順に渡す
+2. 本文を、`.adaptrace/<パス>.md.body` に、ファイルを書くツールで書く（例：`.adaptrace/communications/2026-11-27-call-csv.md.body`）。「共通の書き方」の「日時の記録とフロントマターの変更」に従う。本文は、タイトルの見出し（`# <title>`）から書く
+3. 書き込まずに、案を表示する。`--set` は、キーごとに1つずつ書く。参加者が複数なら、`--set participants=<名前>` を繰り返す。キーは、`--set` を渡した順に並ぶ。既存の文書に同じ型があれば、その並びの順に渡す
 
    ```bash
-   adaptrace new communications/2026-11-27-call-csv --type Communication --title "山田様からの電話（CSVの文字コード）" --set occurred_at=2026-11-27T15:00:00+09:00 --set channel=phone --set participants=yamada --set participants=sato --by <エージェント>/<モデルのID>
+   adaptrace new communications/2026-11-27-call-csv --type Communication --title "山田様からの電話（CSVの文字コード）" --set occurred_at=2026-11-27T15:00:00+09:00 --set channel=phone --set participants=yamada --set participants=sato --body-file .adaptrace/communications/2026-11-27-call-csv.md.body --by <エージェント>/<モデルのID>
    ```
 
-3. 出力を確認する
-   - `Issues` にエラーがあれば、値を修正して、もう一度実行する
-   - `Recommended keys missing` に出たキーは、利用者に尋ねる。分からなければ、書かないことを利用者に確認する。推測で埋めない。この見出しが出なければ、推奨キーはそろっている
-4. 手順3の案も表示してから、作る文書の内容をまとめて利用者に示し、承認を得る。フロントマターは `adaptrace new` の出力のとおりに示し、本文は書く予定の文を示す
-   - `created`、`modified`、`generated` は、`adaptrace new` が書く形のままにする。時刻がUTC（`Z`）でも、手で書き直さない。正しい形である。`--write` で実行すると、日時は実行した時刻になる。`content_sha256` に、内容のハッシュも書く
-5. 承認を得たら、同じコマンドに `--write` を付けて実行する
-6. ファイルを読むツールで作った文書を開き、見出しの後に本文を書く。この手順の4で示した本文から変えない
-   - 本文を `--write` の後に書くのは、`--body-file` に渡す一時的なファイルの置き場所が、環境によって違うためである
    - `Communication` には、依存関係のキーを付けない。やり取りから生まれた文書の側が、`derived_from` でこの記録を指す
-7. 本文を書いたら、`adaptrace stamp <文書> --by <エージェント>/<モデルのID> --write` を実行する。`--at` は付けない。`adaptrace new` が書いた `content_sha256` は、見出しだけの本文のハッシュなので、本文を追加すると `validate` が `stale-generated` を示すためである。`stamp` は `generated` を書き直し、`content_sha256` を今の内容のハッシュにする
+4. 出力を確認する
+   - `Issues` にエラーがあれば、値か本文を修正して、もう一度実行する
+   - `Recommended keys missing` に出たキーは、利用者に尋ねる。分からなければ、書かないことを利用者に確認する。推測で埋めない。この見出しが出なければ、推奨キーはそろっている
+5. 手順3の案も表示してから、作る文書の内容をまとめて利用者に示し、承認を得る。フロントマターと本文は、`adaptrace new` の出力のとおりに示す
+   - `created`、`modified`、`generated` は、`adaptrace new` が書く形のままにする。時刻がUTC（`Z`）でも、手で書き直さない。正しい形である。`--at` は付けない。`--write` で実行すると、日時は実行した時刻になる。`content_sha256` に、本文を含む内容のハッシュも書く
+   - 承認されなかったら、`.body` か値を修正して、案の表示からやり直す
+6. 承認を得たら、同じコマンドに `--write` を付けて実行する。`new` は、文書を書いた後に `.body` を削除する。`stamp` は要らない
 
 ```yaml
 ---
@@ -193,6 +192,10 @@ modified: { by: <エージェント>/<モデルのID>, at: <adaptrace new が書
 generated: { by: <エージェント>/<モデルのID>, at: <adaptrace new が書いた日時> }
 content_sha256: { frontmatter: "v1:…", body: "v1:…" }
 ---
+
+# 山田様からの電話（CSVの文字コード）
+
+（.body に書いた本文）
 ```
 
 ## 3. やり取りから生まれた文書を作る
@@ -206,10 +209,10 @@ content_sha256: { frontmatter: "v1:…", body: "v1:…" }
 - タスクの `state` は、バンドルで使っている、まだ始めていないことを表す値にする。`owner` と `due` は、やり取りで決まったときだけ書く。年のない期日（「12月2日」）は、やり取りの日以後で最も近い日にし、補ったことを利用者に伝える
 - 既存の文書との依存関係（`depends_on`、`satisfies` など）は、やり取りか既存の文書から読み取れるときだけ、根拠と一緒に候補として示す
 - `Recommended keys missing` に出たキーは、手順2と同じく、利用者に尋ねる
-- 本文は、手順2と同じく、`--write` の後に書く。記録へのリンクを、相対パスで書いてよい。書いた後に、手順2の7と同じく `stamp` を実行する
+- 本文は、手順2と同じく、`.adaptrace/<パス>.md.body` に書いてから案を表示する。記録へのリンクを、相対パスで書いてよい。`--write` で作れば、記録まで済む
 
 ```bash
-adaptrace new tasks/csv-columns --type Task --title "CSVの出力項目の一覧を作る" --set state=to_do --set owner=sato --set due=2026-12-02 --set derived_from=/communications/2026-11-27-call-csv.md --by <エージェント>/<モデルのID>
+adaptrace new tasks/csv-columns --type Task --title "CSVの出力項目の一覧を作る" --set state=to_do --set owner=sato --set due=2026-12-02 --set derived_from=/communications/2026-11-27-call-csv.md --body-file .adaptrace/tasks/csv-columns.md.body --by <エージェント>/<モデルのID>
 ```
 
 ## 4. 目次と変更履歴を更新する

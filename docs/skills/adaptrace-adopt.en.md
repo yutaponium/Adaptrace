@@ -21,10 +21,10 @@ The most common case is moving Markdown documents from outside the bundle into a
 
 1. Confirm how to run Adaptrace and where the bundle is (steps 0.1 and 0.3). Also confirm the version of Adaptrace and the migration of the bundle ("The version of Adaptrace" in "Shared conventions"). Check the current state with `validate --strict` and `list` (step 0.4)
 2. For each document, ask whether to "move it into the bundle" or "place a stand-in document" (step 1)
-3. Create the frontmatter, such as the type, `title` and `owner`. Propose `created` and `generated` from the Git history of the original file (step 2)
+3. Decide the frontmatter, such as the type, `title` and `owner`. Propose the dates and authors given to `new` (`--at`, `--by`, `--created-at`, `--created-by`) from the Git history of the original file (step 2)
 4. Select candidate dependencies, show them in a table, and ask which to adopt (steps 3 and 4). If dependencies are added to existing documents, ask for the ID of the person who judges them (step 0.7)
-5. Show a diff per file, and write after approval. After writing, add `content_sha256` with `migrate <document>... --by` (items 1 to 6 of step 5)
-6. Ask whether to `git add` (item 7 of step 5). Check the result with `validate --strict`, `stale` and `impact` ("After writing" in step 5)
+5. For each file, show the `new` command to run and the diff of the body, and write after approval. Put the body in `<document path>.body` and create the document with `new --body-file` (items 1 to 7 of step 5)
+6. Ask whether to `git add` (item 8 of step 5). Check the result with `validate --strict`, `stale` and `impact` ("After writing" in step 5)
 7. Report the documents brought in, the dependencies added, and what the user decides later (step 6)
 
 This is a guide to the steps, not a rule of its own. When it differs from the steps, follow the steps.
@@ -36,7 +36,7 @@ This is a guide to the steps, not a rule of its own. When it differs from the st
 - Change only the given files and the target documents of approved dependencies. If you want to change any other file, ask first
 - Do not write contact details (email addresses, phone numbers) or secrets in the frontmatter
 - Commit and push only when the user asks
-- In steps 1 to 4, only make a plan. Do not change files (except `init` in step 0). Do all writing together in step 5
+- In steps 1 to 4, only make a plan. Do not change files (except `init` in step 0). Do all writing together in step 5. Write the `<document path>.body` files that hold the bodies in step 5 too, after approval, because the `.body` of a moved document is made with `git mv`
 - When you ask the user something, use a tool that asks with choices (AskUserQuestion) if one is available. Otherwise, show numbered choices in text and wait for the answer
 - If the user leaves a decision to you ("whatever you recommend"), show the recommended value and the reason in the diff, and get approval. What may be left to you is a choice: the type, the dependency key, whether to remove lines from the body, and the vocabulary of values used for `state`. Facts are not written by guessing even when left to you. Facts are `owner`, `participants`, whether there is a basis, and the state of the document (such as whether it is finished). If they are not known, leave them out and report them as what the user decides later. Dates and times taken from the Git history or the date of the minutes, and a `by` proposed from the Git author by the rules of step 2 and confirmed, are not guesses, so write them. When step 2 says to ask, such as for a shared account, ask even when the decision is left to you
 - If a value changes after approval, at the user's request or by the rule above, show the changed parts and get approval again
@@ -123,7 +123,7 @@ Rules shared by the Adaptrace skills.
 
 1. Check how to run Adaptrace. If `adaptrace --version` does not work, ask the user (example: `bun ~/tools/adaptrace/src/cli.ts`). From here on, `adaptrace` means the command decided here ("Shared conventions")
 2. Ask whether to create a working branch. If the adoption goes into one PR, the team can review it more easily
-3. Check where the bundle is. The default is `.adaptrace/` at the root of the repository. If there is none, ask whether you may create it with `adaptrace init --title "<project name>"`. `init` creates only the skeleton of the bundle, so you may run it without waiting for step 5. An existing bundle without `adaptrace.yml`, or with an older `format` in it, is not migrated yet (`validate` does not tell; check it as "The version of Adaptrace" in "Shared conventions" says): before writing documents, point the user to `adaptrace migrate --write` on the whole bundle, and do not go on to step 1 until it is migrated. The migration refuses a bundle with changes not committed, so it is hard to run after the documents are written. In a bundle not migrated yet, `link` and adding the hash are refused too. If the user decides not to migrate, tell them this skill cannot adopt the files, and stop
+3. Check where the bundle is. The default is `.adaptrace/` at the root of the repository. If there is none, ask whether you may create it with `adaptrace init --title "<project name>"`. `init` creates only the skeleton of the bundle, so you may run it without waiting for step 5. An existing bundle without `adaptrace.yml`, or with an older `format` in it, is not migrated yet (`validate` does not tell; check it as "The version of Adaptrace" in "Shared conventions" says): before writing documents, point the user to `adaptrace migrate --write` on the whole bundle, and do not go on to step 1 until it is migrated. The migration refuses a bundle with changes not committed, so it is hard to run after the documents are written. In a bundle not migrated yet, `link` and the other commands that write records refuse too. If the user decides not to migrate, tell them this skill cannot adopt the files, and stop
    - Once the bundle is decided, before writing any document, check the version of Adaptrace and the migration of the bundle as "The version of Adaptrace" in "Shared conventions" says
 4. Check the current state. Both commands fail if there is no bundle, so run them after `init`
    - `adaptrace validate --strict`: note the errors and warnings that exist before the adoption, so that you can later tell them apart from new ones. If warnings make the exit code 1, carry on
@@ -162,16 +162,15 @@ The created documents are often connected to requirements and decisions. For exa
 
 ## 2. Create the frontmatter
 
-Create the following frontmatter for each document.
+Decide the values of the frontmatter for each document. The documents are created with `adaptrace new` in step 5 ("Recording dates and times, and changing the frontmatter" in "Shared conventions"). Do not write the frontmatter by hand.
 
-```yaml
-type: Requirement                 # Type. Use the names the bundle uses
-title: Add MFA to login           # From the heading or content of the body
-owner: sato                       # Only when the document says so. Otherwise ask
-derived_from: null                # Basis. Example when the user confirmed there is none
-created: { by: human:tanaka, at: 2026-09-01T10:00:00+09:00 }
-generated: { by: human:sato, at: 2026-11-10T10:00:00+09:00 }
+```bash
+adaptrace new requirements/mfa --type Requirement --title "Add MFA to login" --set owner=sato --set derived_from=null --body-file .adaptrace/requirements/mfa.md.body --at 2026-11-10T10:00:00+09:00 --by human:sato --created-at 2026-09-01T10:00:00+09:00 --created-by human:tanaka
 ```
+
+- The values in the example: use for `type` the names the bundle uses. Take `title` from the heading or content of the body. Write `owner` only when the document says so; otherwise ask. `derived_from=null` is an example for when the user confirmed there is no basis
+- Give the dependency keys with `--set` too, as paths inside the bundle starting with `/`. For several targets, repeat `--set` for each; `new` makes a list
+- Give the `--set` options in the order `state`, `owner`, dependency keys, `resource` and so on. `new` writes `created`, `modified` and `generated` after them
 
 - For `type`, list candidates from the body and let the user choose. The type names used for PMBOK (`Schedule Baseline`, `Cost Baseline`, `WBS` and so on) are in the table in "Choose the types" of Adaptrace's guide `docs/guide/pmbok.md`. The `type` of the documents in the template `examples/pmbok/standard/` is also a model. If neither can be read, do not guess the type name; ask the user. The template is in `examples/pmbok/standard/` of the Adaptrace repository. Find it as for the specification in "Shared conventions". On GitHub it is at `https://github.com/yutaponium/Adaptrace/tree/v<version>/examples`. If it cannot be read, ask the user for the directory and file names too
 - For `title`, use the heading of the original document as is. If the original document has an ID (REQ-1, ADR-0001 and so on), keep it in `title` too
@@ -193,19 +192,18 @@ generated: { by: human:sato, at: 2026-11-10T10:00:00+09:00 }
 - Recommend writing `owner` as an ID in Latin letters. The user decides whether to write it as a name in kanji
 - A person named in minutes or notes is not necessarily the owner. It may be the speaker or the person who filed it. Always confirm before making them the `owner`
 - If a date has no year or time, show a value filled in from the context of the document (such as the date of the minutes) and get confirmation
-- In `generated.at`, write the date and time of the last update of the content, with a time zone
+- Give `--at` the date and time of the last update of the content, with a time zone. `new` writes `generated` and `modified` with it
   - Moved documents and split documents: the date of the last commit that changed the original file (`git log -1 --format=%aI -- <original path>`). The content has not changed, so if you use the adoption time, you lose which documents are newer. Use the current time only if the original file already had uncommitted changes before the adoption started
   - Newly created documents (stand-in documents, documents created from minutes): the current time. Get it only once at the start of the adoption, and use the same value for all documents newly created this time. If you get it per document, a target becomes a few seconds newer and `stale` reports the document as older. On GNU date, for example, get it with `date --iso-8601=seconds`. Use the form `2026-11-25T10:00:00+09:00`
-- `generated.by` shows the person or system that wrote the content
+- `--by` shows the person or system that wrote the content. `new` writes it as the `by` of `generated` and `modified`
   - Moved documents and split documents: a person wrote the content, so suggest `human:<id>` from the author of the last commit that changed the original file (`git log -1 --format=%an -- <original path>`), and get confirmation. Use lowercase Latin letters, digits and `-` for `<id>`. If the author name contains spaces or Japanese, or it is a shared account, ask the user
   - Newly created documents: a value that shows an agent created it ("Shared conventions", `generated.by`)
 - Write only the lifecycle (`draft`, `stable`, `deprecated`) in `status`. Write progress in `state`
-- Key positions: put `created` and `generated` last in the frontmatter, in this order. `migrate` in item 6 of step 5 writes `modified` right before `generated`. Put the other keys (`state`, `owner`, dependency keys, `resource` and so on) before them. For frontmatter written by hand, this rule takes precedence over "Where a new key goes and how to write it" in "Shared conventions". Leave the positions of keys written by `set` or `link` as they are
-- `created` shows when the document came into being and who created it. Write it in the same form as `generated`
-  - Moved documents and split documents: the date and author of the first commit of the original file. Suggest them from the last line of `git log --diff-filter=A --format="%aI %an" -- <original path>`, following the same rules as `generated.by`. If the original file is not committed yet, nothing is printed: use the current date and time, and `by` by the same rules as `generated.by`
-  - Newly created documents: the same value as `generated`
-- Do not write `modified` by hand. `migrate <document> --by` in item 6 of step 5 writes it with the value of `--by` and the current time (UTC, `Z`). Say so in the diff
-- As an exception, this skill writes `generated` by hand ("Recording dates and times, and changing the frontmatter" in "Shared conventions"), to keep the dates and times of the original files. Do the same for a newly created document with no original file. A document with `generated` written by hand has no content hash (`content_sha256`). A document without `content_sha256` cannot be checked for missed updates, and fails `validate --strict` (`missing-content-hash`). So right after writing, add `content_sha256` with `adaptrace migrate <document>... --by` (item 6 of step 5). Do not use `adaptrace stamp <document>`: it would set the time of the record to now
+- `--created-at` and `--created-by` show when the document came into being and who created it. `new` writes them to `created`. Without them, `created` takes the values of `--at` and `--by`
+  - Moved documents and split documents: the date and author of the first commit of the original file. Suggest them from the last line of `git log --diff-filter=A --format="%aI %an" -- <original path>`, following the same rules as `--by`. If they are the same as `--at` and `--by`, they may be left out. If the original file is not committed yet, nothing is printed: leave them out
+  - Newly created documents: leave them out
+- `new` writes `modified` too, with the values of `--at` and `--by`. For moved and split documents, it is the date and author of the last commit (ADR-110)
+- `new` also writes the content hash (`content_sha256`). Use neither `adaptrace stamp <document>` nor `adaptrace migrate <document> --by` after writing. `stamp` would set the time of the record to now
 
 ### Location and file names
 
@@ -216,8 +214,12 @@ generated: { by: human:sato, at: 2026-11-10T10:00:00+09:00 }
 ### When moving a document into the bundle
 
 - Keep the body of the original document as is. In split documents, make the heading of that entry the top level (`#`). Ask the user whether to remove from the body the information moved to the frontmatter (such as "Owner: Sato")
-- Changes to the body made for the adoption, such as changing heading levels or removing lines moved to the frontmatter, are treated as changes that do not change the meaning. Keep `generated` at the original date and time. Show the changed parts in the diff of step 5 and get approval. Do not make changes that alter the meaning of the body during the adoption
-- When you move one file as a whole, move it with `git mv`. Git decides whether it is a move from how similar the contents are. A short document, where the frontmatter lines are many compared with the body, is often seen as a deletion and an addition. Check the result after the `git add` of step 5.7 with `git diff --cached -M --stat`, and include it in the report. If the user decides not to `git add`, say in the report that the result was not checked. Before `git add`, `git status` always shows a move, because only the move is staged
+- If the original file has a frontmatter, ask the user which keys to keep, and give them with `--set`. Remove the frontmatter from the `.body`: `new` refuses a `.body` that starts with `---`
+- A `--set` value is only a string or `null`. Show the user any key in a form `--set` cannot give, such as a nested mapping, and ask what to do with it. Write it in the report too
+- Changes to the body made for the adoption, such as changing heading levels or removing lines moved to the frontmatter, are treated as changes that do not change the meaning. Keep `--at` at the original date and time. Show the changed parts in the diff of step 5 and get approval. Do not make changes that alter the meaning of the body during the adoption
+- When you move one file as a whole, move it to the file that holds the body with `git mv <original path> <bundle>/<document path>.body` (example: `git mv docs/mfa.md .adaptrace/requirements/mfa.md.body`). It moves the content without changing a single character. Then `new` writes the document and removes the `.body`. Move a file Git does not track with `mv`
+- A file in the bundle without a frontmatter is also moved to `<document path>.body` first, then created with `new`, because `new` refuses the path of an existing file
+- Git decides whether it is a move from how similar the contents are. A short document, where the frontmatter lines are many compared with the body, is often seen as a deletion and an addition. Check the result after the `git add` of step 5.8 with `git diff --cached -M --stat`, and include it in the report. If the user decides not to `git add`, say in the report that the result was not checked. Before `git add`, `git status` shows the move to the `.body`, so do not use it to judge
 - When you split a file or leave a pointer at the original location, Git does not treat it as a move. Tell the user that the history stays at the original path
 - If you do not leave a pointer at the original location of a split file, delete the original file with `git rm`. If the same content stays in two places, only one gets updated and they drift apart. Include the deletion in the diff of step 5 and get approval
 - Ask whether to leave a file at the original location that points to the new location. If you leave one, keep the original heading and replace the body with the pointer (example: "This document has moved to [.adaptrace/requirements/](../.adaptrace/requirements/index.md)."). For a split file, list every document it was split into (example: "The content of this document has been split into the following documents." followed by one line with a link per document)
@@ -230,19 +232,15 @@ generated: { by: human:sato, at: 2026-11-10T10:00:00+09:00 }
 - Point to the original file with `resource`. **The path is relative to the stand-in document and starts with `./` or `../`**
 - Get the SHA-256 to record by running `adaptrace stale --format json` after writing the stand-in document. Among the reasons (`reasons`) for that document, take the `current` value of the one whose `kind` is `resource-unrecorded`, and write it to `resource_sha256`. You may treat this addition as approved together with the diff of the stand-in document. Write "The SHA-256 is recorded after writing" in the diff
 - Why use the value from `stale`: for text files, it computes the hash with CRLF line endings treated as LF, so it can differ from the value of `sha256sum`
-- Write `resource_sha256` by hand only in the stand-in documents this skill newly creates. "Record it with `review --files`" in "Shared conventions" is the rule for existing documents. `resource_sha256` is not part of the content hash. Write it in step 5, before `migrate` in its item 6
+- Write `resource_sha256` by hand, after creating the document with `new`, only in the stand-in documents this skill newly creates. "Record it with `review --files`" in "Shared conventions" is the rule for existing documents. `resource_sha256` is not part of the content hash, so it needs no record such as `stamp`
+- Give `resource` with `--set resource=<path>`. A source written with `--set sources=<title>` becomes an entry with only a `title`
 - If `stale` reports `resource-missing`, the path is wrong or the file cannot be read. Check the path and tell the user
 
-```yaml
-type: Requirement
-title: Member site requirements specification
-resource: ../../docs/requirements.md
-sources:
-  - title: Customer RFP            # Basis. Example of material outside the bundle
-resource_sha256: 3b1c2559… (the 64 hex digits that `stale` reported)
-created: { by: claude-code/claude-opus-5-5, at: 2026-11-25T10:00:00+09:00 }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-25T10:00:00+09:00 }
+```bash
+adaptrace new requirements/requirements-spec --type Requirement --title "Member site requirements specification" --set resource=../../docs/requirements.md --set "sources=Customer RFP" --body-file .adaptrace/requirements/requirements-spec.md.body --at 2026-11-25T10:00:00+09:00 --by claude-code/claude-opus-5-5
 ```
+
+- `sources=Customer RFP` is an example of a basis in material outside the bundle. After writing, write the 64 hex digits that `stale` reported to `resource_sha256`
 
 ## 3. Select candidate dependencies
 
@@ -298,28 +296,29 @@ For each document, show the candidates in a table.
 
 ## 5. Show the diff, then write
 
-Show what was decided as a diff for each file, and write only after approval. After approval, write in this order.
+Show what was decided for each file, and write only after approval. Show a document to create as the `new` command to run and its body. Show changes to the body of a moved document as a diff from the original file. Say also that `new` writes `created`, `modified`, `generated`, `content_sha256` and `dependency_versions`. The preview of `new` cannot run before the `.body` is in place, nor for a document whose dependency does not exist yet. So get approval on the planned command and body.
 
-1. Move documents with `git mv`
-2. Create new documents, and add frontmatter to moved and split documents
-3. Write the dependencies. Do not write additions to existing documents by hand; make them with `adaptrace link` (the rules below)
-4. Update `index.md` and `log.md`
-5. Record the SHA-256 of stand-in documents with the value from `stale` ("When placing a stand-in document"). Do it before `migrate` in 6
-6. Add the content hash (`content_sha256`) to every document whose `generated` was written by hand, with `adaptrace migrate <document>... --by <agent>/<model ID> --write`: the moved, split and newly created documents, and those given a frontmatter. The times of `generated` and `created` do not change. `modified` is written with the value of `--by` and the current time (UTC, `Z`). Its notation may differ from the times of `created` and `generated`, but it is a correct form, so do not rewrite it. The hash and the change of `modified` are not in the diffs shown above: tell the user with the diffs that they are made after writing, and get the approval. Do not just say that the time of the record does not change. `--by` follows the same rule as `generated.by` in "Shared conventions": the agent that wrote the content confirms that it is as recorded. When the bundle is not migrated yet, `migrate` refuses named documents (ADR-085): point the user to the migration of the whole bundle, and tell them that `missing-content-hash` stays. A document that did not get the hash is listed under `Still not following the rules after this` in the output. If any document is listed there, show the user its reason and advice as printed, and tell them that `missing-content-hash` stays. Such a document has no `modified` either, so `missing-recommended` stays too unless it is `status: draft`. For a document under `Left as they are`, show the user the reason
-7. Ask whether to `git add` the files this skill created or changed. The recommendation is to add them. They are the files `init` created in step 0, the newly created files, the moved documents, the documents given frontmatter, the existing documents given dependencies with `link`, the updated `index.md` and `log.md`, and the original files left with a pointer. `git mv` stages only the move: the frontmatter added afterward and the changes by `migrate` are not staged. Tell the user that without adding, only the move is staged. Add the files one by one by name. Do not use `git add -A` or `git add .`, which would also stage other work in progress. If the checks after writing change a file with `set` or `link`, ask whether to `git add` that file again
+After approval, write in this order.
+
+1. Move documents to `<document path>.body` with `git mv` ("When moving a document into the bundle")
+2. Write the bodies to the `.body` files. In the `.body` of a moved document, make the approved changes to the body (heading levels, removing the lines moved to the frontmatter or the original frontmatter) with the tool that edits files. Write the `.body` of split and newly created documents with the tool that writes files
+3. Create the documents with `adaptrace new`, dependencies first: `new` refuses a dependency that does not exist. For each document, first run it without `--write` and compare it with what was approved. If it is the same apart from the dates, `content_sha256` and `dependency_versions`, run it with `--write` without asking again. If not, show the preview and get approval again
+4. Delete the original of split files with `git rm`, or rewrite it into a pointer ("When moving a document into the bundle"). If a pointer is left at the original location of a file moved as a whole, create it here
+5. Write the dependencies of existing documents. Do not write them by hand; make them with `adaptrace link` (the rules below)
+6. Update `index.md` and `log.md`
+7. Record the SHA-256 of stand-in documents with the value from `stale` ("When placing a stand-in document")
+8. Ask whether to `git add` the files this skill created or changed. The recommendation is to add them. They are the files `init` created in step 0, the newly created files, the moved documents, the documents given frontmatter, the existing documents given dependencies with `link`, the updated `index.md` and `log.md`, and the original files left with a pointer. `git mv` stages only the move to the `.body`. Tell the user that without adding, a move to a `.body` that no longer exists stays staged. For a moved document, name both the document path and the `.body` path it was moved to with `git mv`. For a file git did not track, moved with `mv`, name only the document path. `new` removed the `.body`, so its deletion is staged. Git then sees the deletion of the original file and the new document as a move. Add the files one by one by name. Do not use `git add -A` or `git add .`, which would also stage other work in progress. If the checks after writing change a file with `set` or `link`, ask whether to `git add` that file again
 
 Rules for writing:
 
-- Write paths as paths inside the bundle starting with `/`
-- Use a scalar for one target and a block-style list for two or more
-- Keep the existing frontmatter lines and comments. Only add keys
-- When you add dependencies to an existing document, do not change `generated`, because the meaning of the body has not changed. Add them with `adaptrace link`, following "When you change dependencies" in "Shared conventions". The new documents they point at were created in 2, so `link` passes its checks
+- Write the values of dependency keys as paths inside the bundle starting with `/`
+- When you add dependencies to an existing document, do not change `generated`, because the meaning of the body has not changed. Add them with `adaptrace link`, following "When you change dependencies" in "Shared conventions". The new documents they point at were created in 3, so `link` passes its checks
 - Ask whether to add one line to `log.md` about the adoption. If you add it, write it under a heading for today's date (`## YYYY-MM-DD`), newest first. Use the form `* **Creation**: <description>`. The `**Initialization**` line that `init` writes is in English, but write the description in the same language as the body of the bundle's documents, not in English
 
 After writing, run the following.
 
 1. `adaptrace validate --strict`: run it after recording the SHA-256, and compare with step 0
-   - New errors and `missing-content-hash`: explain the cause and show a diff that fixes them
+   - New errors: explain the cause and show a diff that fixes them
    - New `missing-recommended`: list the documents and keys in the report. If the values are known, decide with the user whether to fill them in. Write `owner` and the like with `adaptrace set`. Of the basis keys, write `derived_from` and `depends_on` pointing to documents with `adaptrace link --add`. Ask first whether to use `--reviewed`, as in "When you change dependencies" in "Shared conventions". Settle `sources` and a `null` dependency key (`derived_from: null`, `depends_on: null`, `changes: null`) in the diffs of step 5. If they are still missing after writing, report them as what the user decides later. Writing `sources` with `set` moves `generated` to the current time, so the original date is lost, and the dependents become due for review. No command writes `null` to an existing document. The `missing-recommended` of `occurred_at` and the `invalid-datetime` of a date-only `occurred_at` do not change the exit code
    - Warnings left for recommended keys whose values the user has not decided, with exit code 1, are a normal result. Write the remaining warnings in the report, and if CI runs `validate --strict`, say that it fails until the values are filled in
 2. `adaptrace stale`: if documents are reported as older because of the new dependencies, tell the user. This is because the target is newer. Report the documents other than those recorded with `link --reviewed` in step 5 as needing review
@@ -335,6 +334,6 @@ Finally, report the following together.
 - What the user decides later (documents with no owner, links at the original location and so on)
 - What step 2 says to write in the report: that `config.yml` could not be read, and a mismatch between the Backlog.md `statuses` and how the imported or existing Tasks use them
 - If the project uses Backlog.md (the `backlog/config.yml` of step 2) and Tasks were brought in, propose exporting them to Backlog.md with `adaptrace sync`. This skill does not run `sync`
-- That the content hash was added to the records of the adopted documents, so missed updates can be checked. Any document it could not be added to, with the reason
+- That the adopted documents were created with `new`, so their records have the content hash, and missed updates can be checked
 
 If the user wants to see a diagram of the dependencies, show the output of `adaptrace graph --format mermaid`.
