@@ -550,6 +550,7 @@ Writes `generated` for a change of the content by a person that is no review ([A
 
 ```bash
 adaptrace stamp decisions/adr-0002-ses.md --by human:sato  # content changed: generated
+adaptrace stamp decisions/adr-0002-ses.md --body-file .adaptrace/decisions/adr-0002-ses.md.body --by human:sato  # the new body and its record in one write
 ```
 
 - Given documents, it writes `generated`, keeping the other fields of the one there. When rewriting it would remove a comment in the frontmatter, it refuses. It sets `content_sha256` to the hash of the content now. `modified` is written too. An old `timestamp` is removed when `generated` is written. A `sha256` that v2.x wrote in `generated` is removed when it is rewritten
@@ -558,6 +559,9 @@ adaptrace stamp decisions/adr-0002-ses.md --by human:sato  # content changed: ge
 - Review requests (`review_requested`) are left as they are. To settle one, use `review` ("Recording a review" below)
 - As it records no review of the dependencies, the "Checks before writing `verified`" are not made. The `--verified` and `--ack` of v2.x were removed (ADR-089)
 - It runs the entry check first ("The entry check" above). It does not write to a document `validate` reports an error for, except a dependency on a document that does not exist (`dependency-target`; a URL or a path outside the bundle is not excepted): a change by hand is recorded first, and `link --remove` takes the dependency out after
+- The new body can be given with `--body-file <file>` ([ADR-111](../../.adaptrace/decisions/adr-111-body-file-for-records.md)). The body and the record are written in one write, with no body edited by hand. The diff shows the change of the body too. The record is decided as for the document with that body written. It takes one document
+  - The file is taken as `new` takes it. `-` reads stdin. A BOM is removed, and line ends become LF. A blank line follows the frontmatter, and the text ends with one newline. A file starting with `---` is a usage error. The frontmatter is the document's own
+  - `<document path>.body` beside the document (such as `tasks/x.md.body`) is removed once it is written. If that file changed after it was read, nothing is written (ADR-105)
 - By default it only shows the diff. With `--write` it writes. When the changes would bring `validate` errors into the bundle, nothing is written
 - `--format json`: `changes`, `skipped`, `newIssues`, `errors` and `writeError`. `changes` gives per document `path`, `record`, `written` and `diff`; `record` is the record written, `generated`; for a dependent taking the first version of a document it depends on (ADR-103), `dependency_versions`. `skipped` gives per document `path` and `reason`
 - The exit code is 1 when there are errors, a write failed, or it refuses by the state of the bundle or a document; 2 for a usage error; and 0 otherwise ([ADR-095](../../.adaptrace/decisions/adr-095-refusal-exit-code.md))
@@ -675,6 +679,7 @@ adaptrace review tasks/sender.md --keep-requests --by human:sato                
   - A document that does not follow the rules ("The entry check" above), with `--meaning-changed` too. When the whole document was reviewed, record it with `migrate <document> --reviewed --by <actor>`
   - `--files` for a document whose `resource` and `sources` name no local file, or name a file that cannot be read
 - `--keep-requests` with `--meaning-changed` or `--because` is a usage error
+- The new body can be given with `--body-file <file>` ([ADR-111](../../.adaptrace/decisions/adr-111-body-file-for-records.md)). The body and the record are written in one write, as with `stamp` ("Recording an update" above)
 - By default it only shows the diff; `--write` writes it. `--at` follows the rules of `stamp`
 - `--format json`: returns `path`, `record`, `settled`, `kept`, `recorded`, `written`, `diff`, `newIssues`, `errors` and `writeError`. `settled` is the `because` of each removed entry (`null` when it has none), `kept` the number of entries left, and `recorded` the keys recorded with `--files` (`resource_sha256`, `sources`)
 - The exit code is the same as for `stamp`

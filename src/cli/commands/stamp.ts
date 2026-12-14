@@ -9,6 +9,13 @@ import { proposeFiles } from "../../propose";
 import { withRefused } from "../../refusal";
 import { planStamp } from "../../stamp";
 import {
+  againstDisk,
+  bodyFileRefusal,
+  readBodyFile,
+  removeBodyFile,
+  withBody,
+} from "../body-file";
+import {
   atOption,
   type Command,
   type Context,
@@ -47,10 +54,23 @@ export async function runStamp({
       }
       return path;
     });
+  const targets = paths();
+  // The new body with --body-file (ADR-111), of one document.
+  const given = values["body-file"];
+  if (given !== undefined && targets.length !== 1) {
+    throw new UsageError("--body-file takes one document");
+  }
+  const [target] = targets;
+  const file =
+    given === undefined || target === undefined
+      ? null
+      : await readBodyFile(bundle, target, given);
+  const planned =
+    file === null ? { bundle, read } : withBody(bundle, read, file);
   const plan = planStamp(
-    bundle,
-    paths(),
-    read,
+    planned.bundle,
+    targets,
+    planned.read,
     { by, at },
     // A review is recorded with review (ADR-089): stamp records a change
     // of the content, with generated.
@@ -59,16 +79,28 @@ export async function runStamp({
     { verified: false, given: values.at !== undefined, firstVersion: true },
   );
   if ("error" in plan) throw failure(plan);
-  const set = proposeFiles(bundle, plan.changes);
+  const set = proposeFiles(bundle, againstDisk(plan.changes, file));
   const errors = set.newIssues.some((i) => i.severity === "error");
-  const { written, writeError, refused } = await writeChanges(
-    bundle,
-    plan.changes,
-    values.write ?? false,
-    errors,
-    undefined,
-    "record-has-errors",
-  );
+  const bodyChanged =
+    values.write && !errors ? await bodyFileRefusal(file) : null;
+  const { written, writeError, refused } =
+    bodyChanged === null
+      ? await writeChanges(
+          bundle,
+          plan.changes,
+          values.write ?? false,
+          errors,
+          undefined,
+          "record-has-errors",
+        )
+      : {
+          written: [],
+          writeError: bodyChanged.message,
+          refused: bodyChanged.refused,
+        };
+  if (file !== null && written.includes(file.path)) {
+    await removeBodyFile(bundle.root, file);
+  }
   const result = {
     plan,
     diffs: set.proposals.map((p) => p.diff),
@@ -131,6 +163,6 @@ export const stampCommand: Command = {
   name: "stamp",
   takesDocument: true,
   extraPositionals: "any",
-  options: ["format", "at", "write", "by"],
+  options: ["format", "at", "write", "by", "body-file"],
   run: runStamp,
 };

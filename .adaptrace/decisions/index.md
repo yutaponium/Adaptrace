@@ -110,3 +110,4 @@
 * [ADR-108](adr-108-review-fix-range.md) - 重い指摘の修正は、修正したコミットだけをmediumでレビューし、重い指摘がなくなってから全体をhighでレビューする
 * [ADR-109](adr-109-review-redesign.md) - 重い指摘が7回続いたら、修正を続ける前に設計を見直す
 * [ADR-110](adr-110-new-at.md) - 新しい文書は、すべてadaptrace newで作る。newで記録の日時と本文をまとめて書く
+* [ADR-111](adr-111-body-file-for-records.md) - 既存の文書の本文も--body-fileで渡し、本文と記録を1回で書く

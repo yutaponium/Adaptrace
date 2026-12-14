@@ -161,7 +161,8 @@ Options:
   --unkeep <spec>     health: remove such a record; --by, --write as for --keep
   --reason <text>     health --keep: why the suggestion is kept
   --body-file <file>  new: the body ('-' reads stdin; default a heading with the title); <path>.body
-                      beside the new document is removed once it is written
+                      beside the new document is removed once it is written. review, stamp:
+                      the new body of one document, written with its record (ADR-111)
   --milestone <doc>   coverage: only the requirements and work in the scope of this Milestone
   --done <states>     estimate, stale, board, coverage: comma-separated state values that
                       mean done, in any case, in place of done, closed, implemented.

@@ -15,6 +15,7 @@ export const reviewCommand: Command = {
     "files",
     "ack",
     "keep-requests",
+    "body-file",
   ],
   run: runRecordCommand,
 };
