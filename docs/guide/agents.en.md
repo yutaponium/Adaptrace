@@ -26,7 +26,7 @@ Add the following to `AGENTS.md` in your repository. For Claude Code, write it i
 ## Requirement and decision documents (Adaptrace)
 
 - Requirements, decisions, tasks, risks and other documents are in `.adaptrace/` (an Adaptrace bundle)
-- Do not write new documents as files directly. Use the MCP tool `propose_document` if it is available. Otherwise, check the content with `adaptrace new <path> --type <type> --title <title> --set key=value`, then create it with `--write`
+- Do not write new documents as files directly. Use the MCP tool `propose_document` if it is available. Otherwise, check the content with `adaptrace new <path> --type <type> --title <title> --set key=value`, then create it with `--write`. Write the body to `<path>.md.body` beside the document and pass it with `--body-file`; `new` removes that file once the document is written
 - For existing documents, make a proposed update with the MCP tool `propose_update`. A person decides whether to apply it. Do not write the frontmatter by hand
 - To change dependencies, use the MCP tool `propose_link`. Record a review with `propose_review`; the same write settles the review requests. If the review changed the meaning of the body, add `meaningChanged: true`. To record a change to the body that is not a review, use `propose_stamp`. If they are not available, check the change with `adaptrace set`, `adaptrace link`, `adaptrace review` or `adaptrace stamp`, then run it with `--by` and `--write` after the user approves. Add `--meaning-changed` to `review` if the review changed the meaning of the body
 - After writing or editing a file in `.adaptrace/` directly, run `adaptrace validate .adaptrace --strict` and fix the problems it reports
