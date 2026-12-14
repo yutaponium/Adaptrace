@@ -109,15 +109,17 @@ export function againstDisk<T extends { path: string; before: string }>(
   );
 }
 
-// The body file must still hold what was read (ADR-105): a change made
-// since would be left out of the document, then removed.
+// The body file beside the document must still hold what was read
+// (ADR-105): a change made since would be left out of the document, then
+// removed. Only that one, as new checks it: another file is not removed,
+// and one read from a pipe (/dev/stdin, <(...)) cannot be read again.
 export async function bodyFileRefusal(
   file: BodyFile | null,
 ): Promise<{ message: string; refused: Refusal[] } | null> {
-  if (file === null || file.given === "-") return null;
+  if (file === null || !file.aside) return null;
   const now = await readFile(file.given, "utf8").catch(() => null);
   if (now === file.raw) return null;
-  const shown = file.aside ? `${file.path}.body` : file.given;
+  const shown = `${file.path}.body`;
   const message = changedMessage([shown]);
   return { message, refused: [refusal("changed-after-read", shown, message)] };
 }

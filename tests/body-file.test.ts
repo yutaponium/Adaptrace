@@ -207,6 +207,12 @@ test("a .body changed after it was read refuses the write", async () => {
   const refused = await bodyFileRefusal(file);
   expect(refused?.refused[0]?.code).toBe("changed-after-read");
   expect(refused?.refused[0]?.path).toBe("a.md.body");
+  // Another file is not read again: it may be a pipe.
+  const other = join(dir, "other.body");
+  await writeFile(other, "# A\n\nSecond.\n");
+  const elsewhere = await readBodyFile(opened, "a.md", other);
+  await writeFile(other, "# A\n\nThird.\n");
+  expect(await bodyFileRefusal(elsewhere)).toBeNull();
 });
 
 test("stamp --body-file gives no first version to the dependents of a document without content_sha256", async () => {
