@@ -13,6 +13,7 @@ import {
   bodyFileRefusal,
   readBodyFile,
   removeBodyFile,
+  sameBody,
   withBody,
 } from "../body-file";
 import {
@@ -77,11 +78,12 @@ export async function runStamp({
     // A first record of the content as it is gives the dependents its
     // version (ADR-103).
     // Not with a new body from --body-file: the dependents have not seen
-    // it, so it is no first version as the author wrote it.
+    // it, so it is no first version as the author wrote it. The body is
+    // compared as the content hash takes it (ADR-111).
     {
       verified: false,
       given: values.at !== undefined,
-      firstVersion: file === null || file.text === file.before,
+      firstVersion: file === null || sameBody(file),
     },
   );
   if ("error" in plan) throw failure(plan);

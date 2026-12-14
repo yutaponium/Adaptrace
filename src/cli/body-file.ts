@@ -3,6 +3,7 @@ import { join, resolve } from "node:path";
 import type { Bundle } from "../bundle";
 import { withFiles } from "../bundle";
 import { DELIMITER } from "../frontmatter";
+import { documentHash } from "../hash";
 import { type Refusal, refusal } from "../refusal";
 import { changedMessage } from "../write-check";
 import { UsageError } from "./shared";
@@ -65,6 +66,14 @@ export async function readBodyFile(
       body.startsWith("\n") ? body : `\n${body}`
     }`.replace(/\n*$/, "\n"),
   };
+}
+
+// Whether the new body is the body the document has, as the content hash
+// takes it: line ends, blank lines around it and a BOM do not count.
+export function sameBody(file: BodyFile): boolean {
+  const now = documentHash(file.before, file.path);
+  const next = documentHash(file.text, file.path);
+  return now !== null && next !== null && now.body === next.body;
 }
 
 // The bundle and the reader with the document's new body, for planning.

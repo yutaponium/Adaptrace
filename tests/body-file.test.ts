@@ -231,8 +231,17 @@ test("stamp --body-file gives no first version to the dependents of a document w
   // As written by hand, the dependents take its first version (ADR-103).
   const asItIs = await cli([...args, "--format", "json"]);
   expect(asItIs.out).toContain('"record": "dependency_versions"');
-  // A new body is no version the dependents have seen.
   const aside = join(dir, "a.md.body");
+  // The same body, as the content hash takes it, is the version they have
+  // seen: no blank line after the frontmatter and CRLF do not count.
+  await writeFile(
+    join(dir, "a.md"),
+    "---\ntype: Requirement\ntitle: A\n---\n# A\n",
+  );
+  await writeFile(aside, "# A\r\n\r\n");
+  const same = await cli([...args, "--body-file", aside, "--format", "json"]);
+  expect(same.out).toContain('"record": "dependency_versions"');
+  // A new body is no version the dependents have seen.
   await writeFile(aside, "# A\n\nChanged.\n");
   const b = await readFile(join(dir, "b.md"), "utf8");
   const { code } = await cli([...args, "--body-file", aside, "--write"]);
