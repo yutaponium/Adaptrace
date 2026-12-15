@@ -10,7 +10,7 @@ Adaptraceのバンドルは、[OKF 0.2](https://github.com/GoogleCloudPlatform/k
 - 既定の場所は、リポジトリのルートの `.adaptrace/` です
 - `index.md` と `log.md` はOKFの予約ファイルで、概念の文書にはなりません
 - ルートの `index.md` には、フロントマターで `okf_version: "0.2"` を書けます。それ以外の `index.md` にはフロントマターを書きません
-- `log.md` は日付ごとの見出し（`## YYYY-MM-DD`）で、新しい順に書きます
+- `log.md` は日付ごとの見出し（`## YYYY-MM-DD`）で、新しい順に書きます。見出しの下の行は `* **<ラベル>**: <説明>` の形で、同じ見出しの中では新しい行を上に書きます。ラベルは英字の1語（`Creation`、`Update` など）です。説明の中で文書を挙げるときは、バンドル絶対パスのリンク（`[ADR-116](/decisions/adr-116-log.md)`）にします。1行の追加は `adaptrace log` で行えます（[ADR-116](../../.adaptrace/decisions/adr-116-log.md)）
 - 上記以外の `.md` ファイルはすべて概念の文書で、YAMLフロントマターと空でない `type` が必要です
 - ルートには、設定のファイル `adaptrace.yml` を置きます（[ADR-082](../../.adaptrace/decisions/adr-082-entry-check.md)）。キー `format` に、データ形式の版を整数で書きます。このバージョンの版は `2` です。`2` で `dependency_versions` を加えました（[ADR-088](../../.adaptrace/decisions/adr-088-dependency-hash.md)、[ADR-092](../../.adaptrace/decisions/adr-092-dependency-versions.md)）。Markdownのファイルではないので、概念の文書にはなりません。OKFでは、`index.md` のフロントマターに `okf_version` のほかのキーを書けないためです
 - `adaptrace.yml` のキー `timezone` に、IANAのタイムゾーン名（例：`Asia/Tokyo`、`UTC`）を書けます（[ADR-112](../../.adaptrace/decisions/adr-112-time-zone.md)）。省略できます。Adaptraceが今の日時を書くとき、そのタイムゾーンのUTCオフセットで書きます（例：`2026-12-15T10:00:00+09:00`）。`UTC` と、`timezone` がないときは、`Z` で書きます。対象は、記録と `modified`、`created` の既定の日時、MCPの `propose_*` の日時、`log.md` の日付の見出しです。`--at` などで渡した日時は、渡した形のまま書きます。知らないタイムゾーン名や、文字列でない値は、`adaptrace.yml` を読めないときと同じに扱い、書き込みを断ります。`+09:00` のようなオフセット、`JST` のような略称、`Japan` のような地域でない別名、`Etc/GMT+9` のような `Etc/` の名前（`Etc/UTC` を除く）も、同じく断ります。`Etc/GMT+9` はUTC-9で、符号が逆になるためです（[ADR-114](../../.adaptrace/decisions/adr-114-today.md)）。書けるのは、`地域/都市` の形の名前、`UTC`、`Etc/UTC` です。`Etc/UTC` は、`Z` ではなく `+00:00` で書きます。`format` は変わりません。古いバージョンは `timezone` を読まず、UTCで書きます
@@ -1086,7 +1086,7 @@ adaptrace info --format json
 `--format` は `text`（既定）と `json` です。`json` は次の形です。
 
 - `version`：Adaptraceの版
-- `features`：skillが頼る機能の名前の一覧。skillは、必要な名前がなければ作業を中止する。機能を加えるときに名前を加え、機能がある限り名前を外さない。今の名前は `body-file`（ADR-111）、`dedupe`（ADR-113）、`info`（ADR-115）、`new-at`（ADR-110）、`refused-json`（ADR-107）、`timezone`（ADR-112）、`today`（ADR-114）
+- `features`：skillが頼る機能の名前の一覧。skillは、必要な名前がなければ作業を中止する。機能を加えるときに名前を加え、機能がある限り名前を外さない。今の名前は `body-file`（ADR-111）、`dedupe`（ADR-113）、`info`（ADR-115）、`log`（ADR-116）、`new-at`（ADR-110）、`refused-json`（ADR-107）、`timezone`（ADR-112）、`today`（ADR-114）
 - `bundle`：`--bundle`（既定 `.adaptrace`）のバンドル
   - `root`、`found`（ディレクトリがあるか）
   - `config`：`adaptrace.yml` の状態。`ok`、`missing`（ない）、`older`（古いデータ形式）、`newer`（新しいデータ形式）、`invalid`（読めない）のどれか
@@ -1096,6 +1096,24 @@ adaptrace info --format json
   - `migrate`：`config` が `missing` か `older` なら、移行のコマンド。ほかは `null`
   - `message`：`config` が `invalid` なら、その理由。ほかは `null`
 - `candidates`：作業ディレクトリから2階層下までで、`adaptrace.yml` のあるディレクトリの一覧。作業ディレクトリからのパスで、自身は `.` です。`.git` と `node_modules` の中は探しません。ほかのコマンドの既定の場所は変えません
+
+## `log.md` への1行の追加（`adaptrace log [bundle]`）
+
+`log.md` の今日の見出しに、1行を追加します（[ADR-116](../../.adaptrace/decisions/adr-116-log.md)）。見出しと行の位置、今日の日付をCLIが決めます。既定はプレビューで、`--write` で書き込みます。
+
+```bash
+adaptrace log --label Update --message "[要件A](/requirements/a.md) を更新した" --write
+```
+
+- `--label`：英字だけの1語（`Creation`、`Update` など）。一覧は決めていません
+- `--message`：空でない1行。改行を含むと使い方の誤りです。リンクの形は検査しません。リンクの確認は `validate` が行います
+- 今日の日付は `adaptrace today` と同じです。`--timezone` か `adaptrace.yml` の `timezone` を使います。どちらもなければ `no-timezone` で断ります
+- 今日の見出しがあれば、その直下、既存の行より上に `* **<ラベル>**: <説明>` を書きます。なければ、今日より古い日付の見出しのうち一番上のものの上に見出しを作ります。古い見出しがなければ、ファイルの末尾に作ります。コードブロックの中の見出しは数えません
+- `log.md` がなければ、`init` と同じ題 `# Log` で作ります
+- 同じ見出しに同じ行がすでにあれば、書き込みません。`duplicate` が `true` になり、終了コードは0です
+- 移行前のバンドルでは断ります（`no-config`、`older-format`）。書き込む直前に、読んだときから `log.md` が変わっていないかを確認します（ADR-105）
+- `log.md` はフロントマターのない予約ファイルなので、`generated` などの記録は書きません
+- `--format` は `text`（既定）と `json` です。`json` は `path`、`date`、`line`、`newFile`、`newHeading`、`duplicate`、`written` を持ちます
 
 ## 重なる変更要求（`adaptrace conflicts [bundle]`）
 

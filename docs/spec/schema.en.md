@@ -12,7 +12,7 @@ This document defines the rules that Adaptrace adds on top of OKF. The reasons f
 - The default location is `.adaptrace/` at the root of the repository
 - `index.md` and `log.md` are OKF reserved files. They are not concept documents
 - The root `index.md` may have `okf_version: "0.2"` in its frontmatter. Other `index.md` files have no frontmatter
-- `log.md` has one heading per date (`## YYYY-MM-DD`), newest first
+- `log.md` has one heading per date (`## YYYY-MM-DD`), newest first. The lines under a heading are of the form `* **<Label>**: <message>`, newest first within the heading. The label is one word of letters (`Creation`, `Update` and so on). A document named in the message is a link with a bundle absolute path (`[ADR-116](/decisions/adr-116-log.md)`). `adaptrace log` adds a line ([ADR-116](../../.adaptrace/decisions/adr-116-log.md))
 - Every other `.md` file is a concept document. It needs YAML frontmatter and a non-empty `type`
 - The root has a settings file, `adaptrace.yml` ([ADR-082](../../.adaptrace/decisions/adr-082-entry-check.md)). Its key `format` holds the data format version as a whole number. The version of this release is `2`; `2` added `dependency_versions` ([ADR-088](../../.adaptrace/decisions/adr-088-dependency-hash.md), [ADR-092](../../.adaptrace/decisions/adr-092-dependency-versions.md)). It is not a Markdown file, so it is not a concept document. OKF allows no key but `okf_version` in the frontmatter of `index.md`
 - The key `timezone` of `adaptrace.yml` may hold an IANA time zone name, such as `Asia/Tokyo` or `UTC` ([ADR-112](../../.adaptrace/decisions/adr-112-time-zone.md)). It is optional. When Adaptrace writes the current time, it writes it with that time zone's UTC offset, such as `2026-12-15T10:00:00+09:00`. With `UTC`, or without `timezone`, it writes `Z`. This covers records and `modified`, the default time of `created`, the times of the MCP `propose_*` tools, and the date heading of `log.md`. A time given with `--at` and the like is written as given. A time zone name this version does not know, or a value that is not a string, is treated as an `adaptrace.yml` that cannot be read: writes are refused. So are an offset such as `+09:00`, an abbreviation such as `JST`, an alias of no region such as `Japan`, and the `Etc/` names such as `Etc/GMT+9` but `Etc/UTC` (`Etc/GMT+9` is UTC-9, with the sign reversed) ([ADR-114](../../.adaptrace/decisions/adr-114-today.md)). A name in the form `Area/Location`, `UTC` and `Etc/UTC` can be written. `Etc/UTC` is written with `+00:00`, not `Z`. `format` does not change. Older versions do not read `timezone` and write UTC
@@ -1081,7 +1081,7 @@ adaptrace info --format json
 `--format` is `text` (default) or `json`. `json` is as follows.
 
 - `version`: the version of Adaptrace
-- `features`: the names of the features the skills rely on. A skill stops when a name it needs is missing. A name is added with its feature, and never taken away while the feature stays. The names now are `body-file` (ADR-111), `dedupe` (ADR-113), `info` (ADR-115), `new-at` (ADR-110), `refused-json` (ADR-107), `timezone` (ADR-112) and `today` (ADR-114)
+- `features`: the names of the features the skills rely on. A skill stops when a name it needs is missing. A name is added with its feature, and never taken away while the feature stays. The names now are `body-file` (ADR-111), `dedupe` (ADR-113), `info` (ADR-115), `log` (ADR-116), `new-at` (ADR-110), `refused-json` (ADR-107), `timezone` (ADR-112) and `today` (ADR-114)
 - `bundle`: the bundle of `--bundle` (default `.adaptrace`)
   - `root`, `found` (whether the directory exists)
   - `config`: the state of `adaptrace.yml`: `ok`, `missing`, `older` (an older data format), `newer` (a newer data format) or `invalid` (unreadable)
@@ -1091,6 +1091,24 @@ adaptrace info --format json
   - `migrate`: the command to migrate it when `config` is `missing` or `older`; otherwise `null`
   - `message`: the reason when `config` is `invalid`; otherwise `null`
 - `candidates`: the directories with `adaptrace.yml` from the working directory down to two levels, as paths from it (`.` for itself). `.git` and `node_modules` are not looked in. The default location of the other commands does not change
+
+## A line added to `log.md` (`adaptrace log [bundle]`)
+
+Adds a line under today's heading of `log.md` ([ADR-116](../../.adaptrace/decisions/adr-116-log.md)). The CLI places the heading and the line, and decides today's date. It shows the line; `--write` writes it.
+
+```bash
+adaptrace log --label Update --message "updated [Requirement A](/requirements/a.md)" --write
+```
+
+- `--label`: one word of letters only (`Creation`, `Update` and so on). There is no fixed list
+- `--message`: one line, not empty. A line break in it is a usage error. The form of links is not checked: `validate` checks the links
+- Today's date is as `adaptrace today` gives it, from `--timezone` or `timezone` in `adaptrace.yml`. Without either, it refuses with `no-timezone`
+- With today's heading, it writes `* **<Label>**: <message>` right under it, above the lines there. Without it, it makes the heading above the topmost date heading older than today, or at the end of the file when there is none. Headings in code blocks are not counted
+- Without `log.md`, it creates one with the title `# Log`, as `init` does
+- When the same line is already under the heading, it writes nothing: `duplicate` is `true`, and the exit code is 0
+- It refuses a bundle not migrated (`no-config`, `older-format`). Just before writing, it checks that `log.md` has not changed since it was read (ADR-105)
+- `log.md` is a reserved file without frontmatter, so no record such as `generated` is written
+- `--format` is `text` (default) or `json`. `json` has `path`, `date`, `line`, `newFile`, `newHeading`, `duplicate` and `written`
 
 ## Overlapping change requests (`adaptrace conflicts [bundle]`)
 

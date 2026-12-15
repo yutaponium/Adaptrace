@@ -78,6 +78,8 @@ export const OPTIONS = {
   keep: { type: "string", multiple: true },
   unkeep: { type: "string", multiple: true },
   reason: { type: "string" },
+  label: { type: "string" },
+  message: { type: "string" },
   help: { type: "boolean", short: "h" },
   version: { type: "boolean", short: "v" },
 } as const;
