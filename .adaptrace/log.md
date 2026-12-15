@@ -1,7 +1,12 @@
 # 変更履歴
 
+## 2026-12-16
+
+* **Create**: [ADR-121](/decisions/adr-121-commonmark-parser.md) を作成した。本文のリンクを、CommonMarkのパーサー `mdast-util-from-markdown` で読む。実行時の依存に加える（メンテナーの判断）。正規表現の読み方では、`index` のレビューでCommonMarkとの違いの指摘が続いたためである。読み取り器の自作と `markdown-it` の案は採らなかった
+
 ## 2026-12-15
 
+* **Create**: [ADR-120](/decisions/adr-120-index.md) を作成した。コマンド `index` を加え、`index.md` の目次の行を書く（メンテナーの判断）。9つのskillが目次の行を手で書いていたためである。行の形を既存の行に合わせる案と、`new --index` の案は採らなかった
 * **Create**: [ADR-119](/decisions/adr-119-body.md) を作成した。コマンド `body` を加え、文書の本文を `.body` に書き出す（メンテナーの判断）。skillが本文の全体を書き写していたためである。`--append-file` と `--replace` の案は採らなかった
 * **Create**: [ADR-118](/decisions/adr-118-config.md) を作成した。コマンド `config` を加え、`adaptrace.yml` の `timezone` を書く。`info` に `--timezone` を加える（メンテナーの判断）。skillが `adaptrace.yml` に1行を手で書くため、既存の行の置き換えや名前の確認の決まりが要っていたためである。`today --save` と `migrate --timezone` の案は採らなかった
 * **Update**: v3.1.0をリリースした。`package.json`、`.claude-plugin/plugin.json` の `version` と、`.claude-plugin/marketplace.json` の `ref` をそろえた（ADR-037）。npmには公開しない

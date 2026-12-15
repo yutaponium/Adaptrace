@@ -22,3 +22,74 @@ test("unifiedDiff shows a change to the final newline", () => {
   expect(diff).toContain("-b\n\\ No newline at end of file\n+b\n");
   expect(unifiedDiff("same\n", "same\n", "f.md")).toBe("");
 });
+
+test("link text may hold escaped brackets and backslashes", () => {
+  const body = [
+    "* [A \\[b\\]](a.md)",
+    "* [c\\\\](c.md)",
+    "* [d\\](e.md)",
+    "* [x [y\\]] z](f.md)",
+  ].join("\n");
+  expect(extractLinks(body).map((l) => l.target)).toEqual([
+    "a.md",
+    "c.md",
+    "f.md",
+  ]);
+});
+
+test("a line of inline code that starts with three backticks opens no fence", () => {
+  const body =
+    "```npm test``` runs the tests\n[after](/a.md)\n````\n[in](/b.md)\n````";
+  expect(extractLinks(body).map((l) => l.target)).toEqual(["/a.md"]);
+  const prose: string[] = [];
+  forEachProseLine("```a```\nb\n~~~ a`b\nc", (line) => prose.push(line));
+  expect(prose).toEqual(["```a```", "b"]);
+});
+
+test("an escaped backtick opens no code span", () => {
+  expect(extractLinks("\\``a [x](/missing.md)``").map((l) => l.target)).toEqual(
+    ["/missing.md"],
+  );
+});
+
+test("a code span closes only with a run of backticks of the same length", () => {
+  const body = [
+    "```a `[x](/x.md)` b``` runs",
+    "``c ` [y](/y.md)`` [z](/z.md)",
+    "`d`` [w](/w.md)",
+  ].join("\n");
+  expect(extractLinks(body).map((l) => l.target)).toEqual(["/z.md", "/w.md"]);
+});
+
+test("deep quotes and lists are read, in no time when ordinary", () => {
+  const started = performance.now();
+  const quote = `${"> ".repeat(100)}[a](a.md)`;
+  expect(extractLinks(quote).map((l) => l.target)).toEqual(["a.md"]);
+  const body = `[a](a.md)\n${" ".repeat(300)}\n\`\`\`\n${" ".repeat(5000)}{}\n\`\`\``;
+  expect(extractLinks(body).map((l) => l.target)).toEqual(["a.md"]);
+  expect(performance.now() - started).toBeLessThan(2000);
+  const level = (i: number) => `${"  ".repeat(i)}- [a](a.md)`;
+  const nested = Array.from({ length: 30 }, (_, i) => level(i)).join("\n");
+  expect(extractLinks(nested)).toHaveLength(30);
+});
+
+test("lines are counted at LF only, as callers split them", () => {
+  expect(extractLinks("a\r[b](b.md)\n[c](c.md)", 1)).toEqual([
+    { target: "b.md", line: 1 },
+    { target: "c.md", line: 2 },
+  ]);
+  const prose: string[] = [];
+  forEachProseLine("a\r```\n# h\n```\n# k", (line) => prose.push(line));
+  expect(prose).toEqual(["# k"]);
+});
+
+test("a byte order mark does not shift the lines", () => {
+  expect(extractLinks("\uFEFF<https://x.com>\n[a](a.md)", 1)).toEqual([
+    { target: "a.md", line: 2 },
+  ]);
+  const prose: string[] = [];
+  forEachProseLine("\uFEFF# Log\n\n## 2026-12-16\n```\nx\n```", (l) =>
+    prose.push(l),
+  );
+  expect(prose).toEqual(["\uFEFF# Log", "", "## 2026-12-16"]);
+});

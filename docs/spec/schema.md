@@ -101,7 +101,7 @@ Adaptraceのバンドルは、[OKF 0.2](https://github.com/GoogleCloudPlatform/k
 推奨キーを調べるのは、`status: draft` と `status: deprecated` でない文書だけです。ほかの警告は、すべての文書を調べます。エージェントがファイルを直接書いた後の確認や、CIでの検査に使います。MCPの `validate` では、`strict: true` で同じ警告を返します。
 
 本文のリンクは、概念の文書に加えて、`index.md` と `log.md` のものも確認します。
-読むのは、`[text](target)` の形のリンクと、参照形式のリンク（`[text][1]`、`[text][]`、`[text]`）です。参照形式のリンクは、定義（`[1]: target`）のリンク先を、リンクを使った行で確認します。リンク先に空白がある場合は、`<...>` で囲みます（`[text](<my file.md>)`）。リンク先には、1段の括弧を含められます（`[text](guide_(v2).md)`）。脚注（`[^1]`）とタスクリストのチェックボックス（`- [x]`）は、リンクとして扱いません。リスト項目にある定義、インデントで書いたコードブロック、複数行にわたるHTMLのコメント、`\]` でエスケープした閉じ括弧は、まだ区別しません。
+リンクは、CommonMarkの仕様どおりに読みます（[ADR-121](../../.adaptrace/decisions/adr-121-commonmark-parser.md)）。読むのは、`[text](target)` の形のリンクと、参照形式のリンク（`[text][1]`、`[text][]`、`[text]`）です。参照形式のリンクは、最初の定義（`[1]: target`）のリンク先を、リンクを使った行で確認します。リンク先に空白がある場合は、`<...>` で囲みます（`[text](<my file.md>)`）。コードブロック、インラインコード、HTMLコメント内のリンクと、エスケープした括弧（`\[a](b)`）は、リンクとして読みません。画像、自動リンク（`<https://...>`）、脚注（`[^1]`）、リスト項目の先頭のチェックボックス（`- [x]`）も、リンクとして扱いません。引用、リスト、画像、強調の入れ子が極端に深い本文は、解析に数秒から数分かかります。ほかのMarkdownのツールと同じく、上限は設けません（既知の制限）。
 
 | 重さ | コード | 内容 |
 | --- | --- | --- |
@@ -547,7 +547,7 @@ if you checked that its content is as its record records, add the hash with adap
 | `migrate-document` | `migrate <文書>` で記録する（上の「共通の検査」） | `record-without-hash`、`record-to-review` |
 | `migrate-bundle` | バンドル全体を `migrate` で移行する | `no-config`、`older-format`、`bundle-not-migrated` |
 | `update-adaptrace` | Adaptraceを更新する | `newer-format`、`record-from-later-version` |
-| `fix-by-hand` | 人がファイルを直す | `unsafe-edit`（コメントや引用符のあるキー）、`unreadable-frontmatter`、`future-date`、`validate-errors`、`record-to-fix`、`invalid-config`、`draft-has-errors`、`draft-exists`、`draft-record-invalid`（LLMが作った下書き）、`record-has-errors`（`stamp` と `migrate` の記録が `validate` のエラーになる） |
+| `fix-by-hand` | 人がファイルを直す | `unsafe-edit`（コメントや引用符のあるキー、読み直すとリンクが計画と違う `index.md`）、`unreadable-frontmatter`、`future-date`、`validate-errors`、`record-to-fix`、`invalid-config`、`no-parent-index`（`index` が新しい `index.md` をリンクする親の `index.md` がない）、`draft-has-errors`、`draft-exists`、`draft-record-invalid`（LLMが作った下書き）、`record-has-errors`（`stamp` と `migrate` の記録が `validate` のエラーになる） |
 | `ask-person` | メッセージに示した対処から、人が選ぶ。`command` は `null` | `review-without-record`（内容をそのまま `stamp` で記録するか、意味が変わったなら `--meaning-changed` を付ける）、`no-timezone`（利用者にタイムゾーンを確認し、`--timezone` で渡す）、`body-exists`（`.body` を利用者に示し、渡すか削除するかを尋ねる） |
 | `nothing-to-do` | 変える必要がない。指定を確認する | `nothing-to-change`、`nothing-to-record`、`no-change-since-record`、`dependency-exists`、`no-duplicate-dependency`、`already-kept` |
 
@@ -1090,7 +1090,7 @@ adaptrace info --format json
 `--format` は `text`（既定）と `json` です。`json` は次の形です。
 
 - `version`：Adaptraceの版
-- `features`：skillが頼る機能の名前の一覧。skillは、必要な名前がなければ作業を中止する。機能を加えるときに名前を加え、機能がある限り名前を外さない。今の名前は `body`（ADR-119）、`body-file`（ADR-111）、`config`（ADR-118）、`dedupe`（ADR-113）、`info`（ADR-115）、`log`（ADR-116）、`new-at`（ADR-110）、`refused-json`（ADR-107）、`timezone`（ADR-112）、`today`（ADR-114）
+- `features`：skillが頼る機能の名前の一覧。skillは、必要な名前がなければ作業を中止する。機能を加えるときに名前を加え、機能がある限り名前を外さない。今の名前は `body`（ADR-119）、`body-file`（ADR-111）、`config`（ADR-118）、`dedupe`（ADR-113）、`index`（ADR-120）、`info`（ADR-115）、`log`（ADR-116）、`new-at`（ADR-110）、`refused-json`（ADR-107）、`timezone`（ADR-112）、`today`（ADR-114）
 - `bundle`：`--bundle`（既定 `.adaptrace`）のバンドル
   - `root`、`found`（ディレクトリがあるか）
   - `config`：`adaptrace.yml` の状態。`ok`、`missing`（ない）、`older`（古いデータ形式）、`newer`（新しいデータ形式）、`invalid`（読めない）のどれか
@@ -1135,6 +1135,24 @@ adaptrace review requirements/a.md --body-file .adaptrace/requirements/a.md.body
 - `.body` がすでにあれば、上書きせずに断ります（`body-exists`、対処の種類は `ask-person`）。まだ渡していない本文が入っているかもしれないためです
 - 移行前のバンドルでも書き出せます。`.body` は文書ではないので、記録は書きません
 - `--format` は `text`（既定）と `json` です。`text` は、`--write` がなければ本文そのものを、あれば書いたファイルを示します。`json` は `path`、`file`、`body`、`written` を持ちます
+
+## 目次の行（`adaptrace index <文書>...`）
+
+文書ごとに、そのディレクトリの `index.md` に、文書へのリンクの1行を加えます（[ADR-120](../../.adaptrace/decisions/adr-120-index.md)）。既定はプレビューで、差分を示します。`--write` で書き込みます。
+
+```bash
+adaptrace index tasks/csv-columns.md --write
+adaptrace index --remove meetings/2026-12-01-weekly.md --write
+```
+
+- 行の形は `* [<title>](<ファイル名>)` です。`title` がなければ、ファイル名から `.md` を除いたものにします。表示名の `[`、`]`、`\`、`` ` ``、`<` はエスケープし、ファイル名の空白、括弧、`%`、`<`、`>`、`#`、`?`、`\`、`&`、`` ` `` はエンコードします。最初の `/` より前に `:` があるファイル名には、`./` を付けます。URLのスキームと読まれないためです。リンクは、`validate` と同じく、フロントマターを除いた本文から読みます
+- 行は、ファイルの末尾に加えます。最後のブロックが記号（`*`、`-`、`+`）の一覧なら、その一覧と同じ記号で続けます。入れ子の一覧の記号は使いません。そうでなければ空行を挟みます。改行の形（CRLF）は保ちます
+- 同じ文書へのリンクがすでにあれば、加えません。リンクの書き方（`./`、バンドル絶対パス）は問いません。リンクは `validate` と同じく読みます。コードブロック、インラインコード、画像のリンクは数えません。何も変えないときも、終了コードは0です
+- 書く前に、変えた後の `index.md` を読み直します。加えたリンクと削除したリンクのほかに、読めるリンクが変わるときは断ります（`unsafe-edit`）。削除した項目と加えた項目のほかに、構造が変わるときも断ります。たとえば、リストの項目が段落の文になる場合、段落が見出しになる場合、2つの一覧が1つにつながる場合、項目の間の空行の有無が変わる場合です。番号付きの一覧の最初の項目を削除しても、残りの番号は付け直しません（`2.` から始まります）。たとえば、閉じていないコードブロックやHTMLのコメントの後に加えた行は、リンクとして読めません。削除する行に、ほかのパスへのリンクもある場合も断ります。リンクを含むリスト項目が2行以上ある場合も断ります。例は、次の行に続くリンクや、説明の行のあるリスト項目です。リストの外のリンクは、それを含む段落が1行のときだけ削除します。見出し、表の行、引用の中のリンクや、リストの記号のない連続した行のリンクは断ります。見出しを削除すると、その下の文が前の見出しの一部になるためです。人がファイルを直してから、実行し直します。読む `index.md` がUTF-8でない場合も断ります（`unsafe-edit`）
+- `index.md` がなければ、`# <見出し>` で作り、親のディレクトリにある `index.md` の末尾に、リンクを加えます。親の `index.md` にディレクトリへのリンク（`[Meetings](meetings/)`）があれば、新しく加えません。見出しは、`init` が作るディレクトリならその名前（`Requirements` など）です。ほかのディレクトリでは `--heading <見出し>` で渡します。ないと使い方の誤りです。`--heading` を指定すると、`init` が作るディレクトリでも、その見出しを使います（日本語の見出しなど）。`--heading` を指定した実行で、新しい `index.md` が2つ以上できるときは、使い方の誤りです。親の `index.md` もなければ断ります（`no-parent-index`）。ルートの `index.md` がないときも、作らずに断ります。ルートの `index.md` は `init` が作ります
+- `--remove <パス>` は、パスを名前のまま読みます。`#`、`?`、`%` も名前の一部です。そのパスのディレクトリの `index.md` から、そのパスへのリンクを含む行を削除します。文書がもうなくても使えます。何度でも指定できます
+- 移行前のバンドルでは断ります（`no-config`、`older-format`）。書き込む直前に、読んだときから `index.md` が変わっていないかを確認します（ADR-105）。書き込みに失敗したら、それまでに書いたファイルを元に戻します
+- `--format` は `text`（既定）と `json` です。`json` は `files`（`path`、`newFile`、`diff`）、`present`（すでにリンクのあった文書）、`absent`（`--remove` で、リンクがなかったパス）、`written` を持ちます
 
 ## `adaptrace.yml` のタイムゾーンの変更（`adaptrace config [bundle]`）
 

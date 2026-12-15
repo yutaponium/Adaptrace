@@ -35,7 +35,7 @@ v3.1.0をリリースした。データの形式とコマンドは、Semantic Ve
 - **TypeScript**。ランタイム、パッケージ管理、テストは **Bun**（ADR-001）
 - lintと整形は **Biome**。対象はTypeScriptとJSON。BiomeのMarkdown整形はフロントマターを壊すので使わない
 - 型チェックは `tsc --noEmit`（`strict`、`noUncheckedIndexedAccess`）
-- 実行時の依存パッケージは `@modelcontextprotocol/sdk` と `zod` だけ（ADR-012）。MCPサーバーの中では標準出力に書き込まない（プロトコルが壊れる）
+- 実行時の依存パッケージは `@modelcontextprotocol/sdk`、`zod`（ADR-012）、`mdast-util-from-markdown`（ADR-121）だけ。MCPサーバーの中では標準出力に書き込まない（プロトコルが壊れる）
 
 ## コマンド
 
@@ -63,6 +63,7 @@ bun src/cli.ts info --format json  # 作業の初めの確認（版、機能、�
 bun src/cli.ts log --label <ラベル> --message <説明> # log.md の今日の見出しに1行を追加する（--write で書き込む）
 bun src/cli.ts config --set timezone=<名前> # adaptrace.yml の timezone を書く（--unset timezone で削除、--write で書き込む）
 bun src/cli.ts body <文書>          # 本文だけを出力する（--write で <文書>.md.body に書く。--body-file に渡す）
+bun src/cli.ts index <文書>...      # そのディレクトリの index.md にリンクの行を加える（--remove <パス> で削除、--write で書き込む）
 bun src/cli.ts today                # 今日の日付（adaptrace.yml の timezone。なければ --timezone）
 bun src/cli.ts list --type <型>      # 文書の一覧を表にする（text / markdown / csv / json）
 bun src/cli.ts conflicts            # 影響範囲が重なる未決の変更要求

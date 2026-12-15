@@ -96,7 +96,7 @@ The exit code is 0 when there are no problems or only warnings, 1 when there are
 With `--strict`, it also reports the recommended keys of each type that a document lacks, as `missing-recommended` warnings, and exits 1 on any warning, except an `invalid-datetime` for an `occurred_at` with only a date, which is kept when the time is unknown ([ADR-052](../../.adaptrace/decisions/adr-052-meeting-keys.md), [ADR-062](../../.adaptrace/decisions/adr-062-occurred-at-date-only.md)), and these: `unknown-hash-method`, a record a later version wrote, which this version cannot fix (but a document nothing else checks fails as `missing-content-hash`, so CI does not miss it), and `broken-link` in a `log.md` at any level, a record whose old entries may link to documents deleted later ([ADR-057](../../.adaptrace/decisions/adr-057-validate-strict.md)), and `missing-recommended` for `occurred_at`, since the time of a meeting or an exchange may be unknown, and that is better than a guessed time ([ADR-059](../../.adaptrace/decisions/adr-059-occurred-at-warning.md)). The recommended keys are checked only in documents that are not `status: draft` or `status: deprecated`. Other warnings cover every document. Use it to check files an agent wrote directly, and in CI. The MCP `validate` returns the same warnings with `strict: true`.
 
 Body links are checked in `index.md` and `log.md` as well as in concept documents.
-It reads links of the form `[text](target)` and reference-style links (`[text][1]`, `[text][]`, `[text]`). For a reference-style link, the target of its definition (`[1]: target`) is checked on the line where the link is used. A target that contains spaces is enclosed in `<...>` (`[text](<my file.md>)`). A target may contain one level of balanced parentheses (`[text](guide_(v2).md)`). Footnotes (`[^1]`) and task list checkboxes (`- [x]`) are not treated as links. Definitions inside list items, indented code blocks, and HTML comments that span several lines, and closing brackets escaped as `\]` are not yet distinguished.
+Links are read as the CommonMark specification reads them ([ADR-121](../../.adaptrace/decisions/adr-121-commonmark-parser.md)). It reads links of the form `[text](target)` and reference-style links (`[text][1]`, `[text][]`, `[text]`). For a reference-style link, the target of its first definition (`[1]: target`) is checked on the line where the link is used. A target that contains spaces is enclosed in `<...>` (`[text](<my file.md>)`). Links in code blocks, inline code and HTML comments, and escaped brackets (`\[a](b)`), are not read as links. Images, autolinks (`<https://...>`), footnotes (`[^1]`) and the checkbox at the start of a list item (`- [x]`) are not treated as links either. A body with quotes, lists, images or emphasis nested extremely deep takes seconds to minutes to parse. As with other Markdown tools, there is no limit (a known limit).
 
 | Severity | Code | Content |
 | --- | --- | --- |
@@ -542,7 +542,7 @@ When a command refuses, it shows `adaptrace: <reason>` on stderr and exits with 
 | `migrate-document` | Record it with `migrate <document>` ("The entry check" above) | `record-without-hash`, `record-to-review` |
 | `migrate-bundle` | Migrate the whole bundle with `migrate` | `no-config`, `older-format`, `bundle-not-migrated` |
 | `update-adaptrace` | Update Adaptrace | `newer-format`, `record-from-later-version` |
-| `fix-by-hand` | A person fixes the file | `unsafe-edit` (a comment or a quoted key), `unreadable-frontmatter`, `future-date`, `validate-errors`, `record-to-fix`, `invalid-config`, `draft-has-errors`, `draft-exists` and `draft-record-invalid` (drafts an LLM made), `record-has-errors` (the records `stamp` and `migrate` make bring `validate` errors) |
+| `fix-by-hand` | A person fixes the file | `unsafe-edit` (a comment or a quoted key, an `index.md` whose links would not read back as planned), `unreadable-frontmatter`, `future-date`, `validate-errors`, `record-to-fix`, `invalid-config`, `no-parent-index` (no index.md in the parent to link a new `index.md` from, for `index`), `draft-has-errors`, `draft-exists` and `draft-record-invalid` (drafts an LLM made), `record-has-errors` (the records `stamp` and `migrate` make bring `validate` errors) |
 | `ask-person` | A person chooses one of the ways the message gives; `command` is `null` | `review-without-record` (record the content as it is with `stamp`, or give `--meaning-changed` when the meaning changed), `no-timezone` (confirm the time zone with the user and give it with `--timezone`), `body-exists` (show the `.body` to the user and ask whether to give it or remove it) |
 | `nothing-to-do` | Nothing needs to change; check what was asked | `nothing-to-change`, `nothing-to-record`, `no-change-since-record`, `dependency-exists`, `no-duplicate-dependency`, `already-kept` |
 
@@ -1085,7 +1085,7 @@ adaptrace info --format json
 `--format` is `text` (default) or `json`. `json` is as follows.
 
 - `version`: the version of Adaptrace
-- `features`: the names of the features the skills rely on. A skill stops when a name it needs is missing. A name is added with its feature, and never taken away while the feature stays. The names now are `body` (ADR-119), `body-file` (ADR-111), `config` (ADR-118), `dedupe` (ADR-113), `info` (ADR-115), `log` (ADR-116), `new-at` (ADR-110), `refused-json` (ADR-107), `timezone` (ADR-112) and `today` (ADR-114)
+- `features`: the names of the features the skills rely on. A skill stops when a name it needs is missing. A name is added with its feature, and never taken away while the feature stays. The names now are `body` (ADR-119), `body-file` (ADR-111), `config` (ADR-118), `dedupe` (ADR-113), `index` (ADR-120), `info` (ADR-115), `log` (ADR-116), `new-at` (ADR-110), `refused-json` (ADR-107), `timezone` (ADR-112) and `today` (ADR-114)
 - `bundle`: the bundle of `--bundle` (default `.adaptrace`)
   - `root`, `found` (whether the directory exists)
   - `config`: the state of `adaptrace.yml`: `ok`, `missing`, `older` (an older data format), `newer` (a newer data format) or `invalid` (unreadable)
@@ -1107,7 +1107,7 @@ adaptrace log --label Update --message "updated [Requirement A](/requirements/a.
 - `--label`: one word of letters only (`Creation`, `Update` and so on). There is no fixed list
 - `--message`: one line, not empty. A line break in it is a usage error. The form of links is not checked: `validate` checks the links
 - Today's date is as `adaptrace today` gives it, from `--timezone` or `timezone` in `adaptrace.yml`. Without either, it refuses with `no-timezone`
-- With today's heading, it writes `* **<Label>**: <message>` right under it, above the lines there. Without it, it makes the heading above the topmost date heading older than today, or at the end of the file when there is none. Headings in code blocks are not counted
+- With today's heading, it writes `* **<Label>**: <message>` right under it, above the lines there. Without it, it makes the heading above the topmost date heading older than today, or at the end of the file when there is none. Headings in code blocks are not counted.
 - Without `log.md`, it creates one with the title `# Log`, as `init` does
 - When the same line is already under the heading, it writes nothing: `duplicate` is `true`, and the exit code is 0
 - It refuses a bundle not migrated (`no-config`, `older-format`). Just before writing, it checks that `log.md` has not changed since it was read (ADR-105)
@@ -1130,6 +1130,24 @@ adaptrace review requirements/a.md --body-file .adaptrace/requirements/a.md.body
 - If the `.body` is already there, it is not overwritten, and it is refused (`body-exists`, action `ask-person`): it may hold a body not given yet
 - A bundle not migrated is accepted too. The `.body` is not a document, so no record is written
 - `--format` is `text` (default) or `json`. `text` prints the body itself without `--write`, and the file written with it. `json` has `path`, `file`, `body` and `written`
+
+## Lines of the table of contents (`adaptrace index <document>...`)
+
+For each document, adds a line with a link to it to the `index.md` of its directory ([ADR-120](../../.adaptrace/decisions/adr-120-index.md)). By default it previews and shows the diff; `--write` writes it.
+
+```bash
+adaptrace index tasks/csv-columns.md --write
+adaptrace index --remove meetings/2026-12-01-weekly.md --write
+```
+
+- The line is `* [<title>](<file name>)`. Without `title`, the file name without `.md` is used. `[`, `]`, `\`, `` ` `` and `<` in the text are escaped, and spaces, parentheses, `%`, `<`, `>`, `#`, `?`, `\`, `&` and `` ` `` in the file name are encoded. A file name with `:` before any `/` gets `./` in front, so as not to read as a URL scheme. Links are read from the body without the frontmatter, as `validate` reads them
+- The line is added at the end of the file: right after it, with the bullet of that list (`*`, `-` or `+`, not that of a nested list), when the last block is a bullet list, else after a blank line. CRLF line ends are kept
+- When a link to the same document is there already, nothing is added, however the link is written (`./`, a bundle absolute path). Links are read as `validate` reads them: those in code blocks, in inline code and of images do not count. The exit code is 0 when nothing changes too
+- Before writing, it reads the changed `index.md` back. When the links read there change other than by the links added and removed, it is refused (`unsafe-edit`). So it is when anything other than the items removed and added changes its structure, such as list items that become paragraph text, a paragraph that becomes a heading, two lists that become one, or a list that becomes loose or tight. Removing the first item of an ordered list does not renumber the rest (it starts at `2.`). For example, a line added after a code block or an HTML comment that is not closed is not read as a link. A line to remove that links to other paths too is refused as well, and so is a link whose list item has more than one line, such as a link that goes on to the next line or an item with a line of description. Outside a list, a link is removed only when the paragraph that holds it is one line: a link in a heading, a table row or a quote, or links on lines in a row without list markers, are refused. Removing a heading would leave the text under it to the heading before. A person fixes the file, then runs it again. An `index.md` it reads that is not UTF-8 is refused too (`unsafe-edit`)
+- Without `index.md`, it is made with `# <heading>`, and a link to it is added at the end of the `index.md` of the parent directory, unless that links the directory already (`[Meetings](meetings/)`). The heading is the name `init` gives its directories (`Requirements` and so on); for any other directory, give `--heading <heading>`, without which it is a usage error. With `--heading`, its heading is used for an `init` directory too (a heading in Japanese, say). When a run with `--heading` makes two or more new `index.md` files, it is a usage error. Without the parent's `index.md` either, it is refused (`no-parent-index`). Without the root `index.md`, it is refused too, not made: `init` makes it
+- `--remove <path>` takes the path as a name: `#`, `?` and `%` are part of it. It removes the lines with a link to the path from the `index.md` of its directory. The document may be gone. It can be given more than once
+- A bundle not migrated is refused (`no-config`, `older-format`). Just before writing, it checks that the `index.md` files have not changed since they were read (ADR-105). When a write fails, the files written before it are put back
+- `--format` is `text` (default) or `json`. `json` has `files` (`path`, `newFile`, `diff`), `present` (documents linked already), `absent` (paths of `--remove` with no link) and `written`
 
 ## The time zone of `adaptrace.yml` (`adaptrace config [bundle]`)
 

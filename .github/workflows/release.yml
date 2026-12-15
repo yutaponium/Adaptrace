@@ -73,7 +73,9 @@ jobs:
           # files such as LICENSE in the current folder.
           dir="dist/adaptrace-$TAG-${{ matrix.target }}"
           mkdir -p "$dir"
-          bun build --compile --minify --target="bun-${{ matrix.target }}" \
+          # --production: the production builds of the dependencies
+          # (micromark), as the tests run them, not their development builds.
+          bun build --compile --minify --production --target="bun-${{ matrix.target }}" \
             src/cli.ts --outfile "$dir/$exe" --metafile=dist/meta.json
           cp LICENSE THIRD_PARTY_NOTICES.md "$dir/"
           # The runtime is bundled too: add Bun's license for this version.

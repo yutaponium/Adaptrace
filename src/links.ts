@@ -1,272 +1,264 @@
+// Reads Markdown links as CommonMark does, with mdast-util-from-markdown
+// (ADR-121): code blocks, code spans, escapes, HTML and nesting are the
+// parser's.
 import { posix } from "node:path";
+import type { Definition, Nodes, Parent, Root } from "mdast";
+import { fromMarkdown } from "mdast-util-from-markdown";
 
 export interface BodyLink {
   target: string;
   line: number;
 }
 
-// An opening fence: up to 3 spaces, then 3+ backticks or tildes.
-const FENCE = /^ {0,3}(`{3,}|~{3,})/;
-const INLINE_CODE = /`[^`]*`/g;
-// A link destination: <...> (may contain spaces), or a run without spaces
-// that does not start with "<" and may hold balanced parentheses one level
-// deep.
-const DEST = String.raw`(?:<([^<>\n]*)>|((?!<)(?:[^\s()]|\([^\s()]*\))+))`;
-const TITLE = String.raw`(?:\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))?`;
-// Link text may hold one level of brackets, as in a linked image [![b](i)](t).
-const TEXT = String.raw`\[((?:[^\[\]]|\[[^\[\]]*\])*)\]`;
-// One bracketed span, optionally followed by an inline destination (possibly
-// empty) or a second bracketed label. Images ("!" first) are matched to skip
-// them.
-const LINK = new RegExp(
-  String.raw`(!?)${TEXT}(?:(\(\s*(?:${DEST}${TITLE}\s*)?\))|(\[([^\[\]]*)\]))?`,
-  "g",
-);
-// A link reference definition: [label]: target "title". The target may be on
-// the next line, alone or with a title. Blockquote markers before it are
-// allowed.
-const QUOTE = /^ {0,3}(?:> ?)+/;
-const DEFINITION = new RegExp(
-  String.raw`^ {0,3}\[([^\]]+)\]:(?:\s*${DEST}(${TITLE}))?\s*$`,
-);
-const NEXT_LINE_DEST = new RegExp(String.raw`^\s*${DEST}(${TITLE})\s*$`);
-const NEXT_LINE_TITLE = /^\s*(?:"[^"]*"|'[^']*'|\([^)]*\))\s*$/;
-// A line after which a new block starts: blank, an ATX heading, a setext
-// underline, a thematic break, or an HTML comment or the end of one.
-const BLOCK_END =
-  /^(?:|#{1,6}(?:\s.*)?|=+|-+|(?:-\s*){3,}|(?:\*\s*){3,}|(?:_\s*){3,}|<!--.*-->|.*-->)$/;
-const TASK_BOX = /^\s*(?:[-*+]|\d+[.)])\s+$/;
-// Autolinks (<https://...>) are not link text; an inline destination in
-// angle brackets ("](<https://...>)") is not an autolink.
-const AUTOLINK = /(?<!\]\(\s*)<[a-z][a-z0-9+.-]*:[^\s<>]*>/gi;
-// An HTML comment on one line.
-const COMMENT = /<!--.*?-->/g;
 const SCHEME = /^[a-z][a-z0-9+.-]*:/i;
+// A task list box, "[ ]" or "[x]", which GitHub reads as a checkbox.
+const TASK_BOX = /^[ xX]$/;
 
-// Calls `visit` for each body line outside fenced code blocks. A fence closes
-// only with the same character, at least as long as the one that opened it.
+// What to add to an offset of parseMarkdown to index the text: the parser
+// leaves out a byte order mark at the start.
+export function offsetShift(text: string): number {
+  return text.startsWith("\uFEFF") ? 1 : 0;
+}
+
+export function parseMarkdown(text: string): Root {
+  return fromMarkdown(text);
+}
+
+// Visits the nodes in document order, without recursion: a body may nest
+// quotes or lists deeper than the call stack.
+function walk(node: Nodes, visit: (node: Nodes, parent?: Parent) => void) {
+  const stack: [Nodes, Parent | undefined][] = [[node, undefined]];
+  for (let top = stack.pop(); top !== undefined; top = stack.pop()) {
+    const [n, parent] = top;
+    visit(n, parent);
+    if ("children" in n) {
+      for (let i = n.children.length - 1; i >= 0; i--) {
+        stack.push([n.children[i] as Nodes, n]);
+      }
+    }
+  }
+}
+
+// Whether a node is the box that starts a list item: the first child of the
+// first paragraph of a list item.
+function startsListItem(node: Nodes, parents: Map<Nodes, Parent>): boolean {
+  const paragraph = parents.get(node);
+  if (paragraph?.type !== "paragraph" || paragraph.children[0] !== node) {
+    return false;
+  }
+  const item = parents.get(paragraph as Nodes);
+  return item?.type === "listItem" && item.children[0] === paragraph;
+}
+
+// Markdown links in the body, as CommonMark reads them: inline links and
+// reference-style links ([text][label], [label][] and [label]), not images.
+// A reference link is reported on the line where it is used, with the target
+// of its first definition. Footnotes ("[^1]") and task list boxes are not
+// links. Lines count from `firstLine`.
+export function extractLinks(body: string, firstLine = 1): BodyLink[] {
+  return linkSpans(body, firstLine).map(({ target, line }) => ({
+    target,
+    line,
+  }));
+}
+
+export interface LinkSpan extends BodyLink {
+  // The lines of the list item that holds the link, or else of the
+  // outermost block that holds it (a paragraph, a quote; a table, which
+  // CommonMark reads as one paragraph).
+  blockLine: number;
+  blockEndLine: number;
+  // Its type: "listItem", "paragraph", "heading" ...
+  blockType: string;
+}
+
+interface ReadLink {
+  target: string;
+  node: Nodes;
+  // The list item that holds the link, or else the outermost block.
+  holder: Nodes;
+}
+
+// The syntax tree and its links, as extractLinks reads them.
+function readLinks(body: string): { root: Root; links: ReadLink[] } {
+  const root = parseMarkdown(body);
+  const definitions = new Map<string, string>();
+  const parents = new Map<Nodes, Parent>();
+  walk(root, (node, parent) => {
+    if (parent !== undefined) parents.set(node, parent);
+    if (node.type === "definition") {
+      const d = node as Definition;
+      if (!definitions.has(d.identifier)) definitions.set(d.identifier, d.url);
+    }
+  });
+  const holder = (node: Nodes): Nodes => {
+    let n = node;
+    for (let p = parents.get(n); p !== undefined; p = parents.get(n)) {
+      if (p.type === "listItem") return p as Nodes;
+      if (p.type === "root") return n;
+      n = p as Nodes;
+    }
+    return n;
+  };
+  const links: ReadLink[] = [];
+  walk(root, (node) => {
+    let target: string | undefined;
+    if (node.type === "link") {
+      // An autolink, "<https://...>", is a URL written out, not link text.
+      const at = node.position?.start.offset;
+      if (at !== undefined && body[at + offsetShift(body)] === "<") return;
+      target = node.url;
+    } else if (node.type === "linkReference") {
+      if (node.identifier.startsWith("^")) return;
+      if (
+        node.referenceType === "shortcut" &&
+        TASK_BOX.test(node.label ?? "") &&
+        startsListItem(node, parents)
+      ) {
+        return;
+      }
+      target = definitions.get(node.identifier);
+    }
+    if (target) links.push({ target, node, holder: holder(node) });
+  });
+  return { root, links };
+}
+
+// The index (from 0) of the line an offset of parseMarkdown is on, counting
+// LF only, as the callers split lines: the parser also ends a line at a lone
+// CR.
+function lineIndex(body: string): (offset: number) => number {
+  const breaks: number[] = [];
+  for (let i = body.indexOf("\n"); i >= 0; i = body.indexOf("\n", i + 1)) {
+    breaks.push(i);
+  }
+  const shift = offsetShift(body);
+  return (parsed) => {
+    const offset = parsed + shift;
+    let lo = 0;
+    let hi = breaks.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if ((breaks[mid] ?? 0) < offset) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo;
+  };
+}
+
+// The links of extractLinks, each with the lines of what holds it.
+export function linkSpans(body: string, firstLine = 1): LinkSpan[] {
+  const spans: LinkSpan[] = [];
+  const lineOf = lineIndex(body);
+  for (const { target, node, holder } of readLinks(body).links) {
+    const at = node.position?.start.offset;
+    const block = holder.position;
+    const from = block?.start.offset;
+    const to = block?.end.offset;
+    if (at === undefined || from === undefined || to === undefined) continue;
+    spans.push({
+      target,
+      line: firstLine + lineOf(at),
+      blockLine: firstLine + lineOf(from),
+      blockEndLine: firstLine + lineOf(to),
+      blockType: holder.type,
+    });
+  }
+  return spans;
+}
+
+function text(node: Nodes): string {
+  const parts: string[] = [];
+  walk(node, (n) => {
+    if ("value" in n) parts.push(n.value);
+  });
+  return parts.join("");
+}
+
+// The blocks of the body in order (paragraphs, headings, code, HTML,
+// breaks, definitions), each as the containers it is in, its type and its
+// text, leaving out the list items (or outermost blocks) that hold a link
+// for which `skip` is true. Two bodies with the same outline differ only
+// in what was left out.
+export function outline(
+  body: string,
+  skip: (target: string) => boolean,
+): string[] {
+  const { root, links } = readLinks(body);
+  const left = new Set(
+    links.filter((l) => skip(l.target)).map((l) => l.holder),
+  );
+  // The containers of a node, as a chain of segments (not a string per
+  // node, which would grow with the depth).
+  const segs: { seg: string; up: number }[] = [];
+  const pathOf = (at: number) => {
+    const parts: string[] = [];
+    for (let k = at; k >= 0; k = segs[k]?.up ?? -1) {
+      parts.push(segs[k]?.seg ?? "");
+    }
+    return parts.reverse().join(">");
+  };
+  const out: string[] = [];
+  // Lists are numbered in order, leaving out those whose items are all left
+  // out (one made or emptied by the change): two lists that become one, or
+  // one split in two, change the numbers.
+  let lists = 0;
+  const stack: [Nodes, number][] = [[root, -1]];
+  for (let top = stack.pop(); top !== undefined; top = stack.pop()) {
+    const [node, up] = top;
+    if (left.has(node)) continue;
+    const into = (seg: string | null, children: Nodes[]) => {
+      let at = up;
+      if (seg !== null) {
+        segs.push({ seg, up });
+        at = segs.length - 1;
+      }
+      for (let i = children.length - 1; i >= 0; i--) {
+        stack.push([children[i] as Nodes, at]);
+      }
+    };
+    if (node.type === "list") {
+      const kept = node.children.filter((c) => !left.has(c));
+      if (kept.length === 0) continue;
+      lists++;
+      // Loose or tight, where two or more items stay to be either: loose
+      // with a blank line between items or within one, as it is rendered.
+      const spread =
+        node.spread === true || kept.some((c) => c.spread === true);
+      const loose = kept.length > 1 && spread ? "+loose" : "";
+      into(`${node.ordered ? "ol" : "ul"}${lists}${loose}`, node.children);
+    } else if (node.type === "listItem" || node.type === "blockquote") {
+      into(node.type, node.children as Nodes[]);
+    } else if (node.type === "root") {
+      into(null, node.children as Nodes[]);
+    } else if (node.type === "heading") {
+      out.push(`${pathOf(up)}>h${node.depth}:${text(node)}`);
+    } else if (node.type === "definition") {
+      out.push(`${pathOf(up)}>definition:${node.identifier}:${node.url}`);
+    } else {
+      out.push(`${pathOf(up)}>${node.type}:${text(node)}`);
+    }
+  }
+  return out;
+}
+
+// Calls `visit` for each body line outside code blocks (fenced or
+// indented), with its index from 0.
 export function forEachProseLine(
   body: string,
   visit: (line: string, index: number) => void,
 ) {
-  let open: string | null = null;
-  body.split("\n").forEach((line, i) => {
-    const fence = FENCE.exec(line)?.[1];
-    if (open === null) {
-      if (fence !== undefined) open = fence;
-      else visit(line, i);
-    } else if (
-      fence !== undefined &&
-      fence[0] === open[0] &&
-      fence.length >= open.length &&
-      line.trim() === fence
-    ) {
-      open = null;
-    }
+  const code = new Set<number>();
+  const lineOf = lineIndex(body);
+  walk(parseMarkdown(body), (node) => {
+    const from = node.position?.start.offset;
+    const to = node.position?.end.offset;
+    if (node.type !== "code" || from === undefined || to === undefined) return;
+    for (let l = lineOf(from); l <= lineOf(to); l++) code.add(l);
   });
-}
-
-// Matches reference labels case-insensitively (close to Unicode case folding:
-// "Straße" matches "STRASSE"), treating runs of spaces, tabs and newlines as
-// one space. Other whitespace, such as an ideographic space, is kept.
-function normalizeLabel(label: string): string {
-  return label
-    .replace(/^[ \t\n]+|[ \t\n]+$/g, "")
-    .replace(/[ \t\n]+/g, " ")
-    .toLowerCase()
-    .toUpperCase();
-}
-
-// Replaces inline code, autolinks and comments with spaces of the same length,
-// so that links inside them are not read but positions in the line stay the
-// same.
-function mask(line: string): string {
-  const blank = (code: string) => " ".repeat(code.length);
-  return line
-    .replace(INLINE_CODE, blank)
-    .replace(COMMENT, blank)
-    .replace(AUTOLINK, blank);
-}
-
-// The number of blockquote markers (">") that start a line.
-function quoteDepth(raw: string): number {
-  return (QUOTE.exec(raw)?.[0].match(/>/g) ?? []).length;
-}
-
-// Whether the character at `at` is escaped by an odd number of backslashes.
-function escaped(line: string, at: number): boolean {
-  let count = 0;
-  for (let i = at - 1; i >= 0 && line[i] === "\\"; i--) count++;
-  return count % 2 === 1;
-}
-
-interface ProseLine {
-  raw: string;
-  index: number;
-}
-
-// Link reference definitions, by normalized label. A definition starts a block
-// (it cannot interrupt a paragraph), and the first one for a label wins.
-// Footnote definitions ("[^1]: ...") are not link definitions.
-function readDefinitions(lines: ProseLine[]) {
-  const definitions = new Map<string, string>();
-  const used = new Set<number>();
-  let blockStart = true;
-  let depth = 0;
-  // The text of line n + k without its quote markers, when it directly follows
-  // and has the same quote depth; a definition does not cross a quote boundary.
-  const follow = (n: number, k: number) => {
-    const from = lines[n] as ProseLine;
-    const to = lines[n + k];
-    if (to === undefined || to.index !== from.index + k) return undefined;
-    if (quoteDepth(to.raw) !== quoteDepth(from.raw)) return undefined;
-    return to.raw.replace(QUOTE, "");
-  };
-  for (let n = 0; n < lines.length; n++) {
-    const { raw, index } = lines[n] as ProseLine;
-    const prev = lines[n - 1];
-    const line = raw.replace(QUOTE, "");
-    if (prev !== undefined && prev.index !== index - 1) blockStart = true;
-    // A deeper quote starts a new block, even inside a paragraph.
-    if (quoteDepth(raw) > depth) blockStart = true;
-    depth = quoteDepth(raw);
-    const def = blockStart ? DEFINITION.exec(line) : null;
-    const label = def ? normalizeLabel(def[1] ?? "") : "";
-    if (def && label && !label.startsWith("^")) {
-      let target = def[2] ?? def[3];
-      let title = def[4];
-      let taken = 0;
-      if (target === undefined) {
-        // "[label]:" alone is a definition only when the next line holds just
-        // the destination (and an optional title).
-        const next = follow(n, 1);
-        const dest = next === undefined ? null : NEXT_LINE_DEST.exec(next);
-        if (dest) {
-          target = dest[1] ?? dest[2];
-          title = dest[3];
-          taken = 1;
-        }
-      }
-      if (target !== undefined) {
-        // Without a title, the title may be on the following line.
-        const after = title ? undefined : follow(n, taken + 1);
-        if (after !== undefined && NEXT_LINE_TITLE.test(after)) taken++;
-        for (let k = 0; k <= taken; k++) used.add(index + k);
-        n += taken;
-        if (!definitions.has(label)) definitions.set(label, target);
-        continue;
-      }
-    }
-    blockStart = BLOCK_END.test(line.trim());
-  }
-  return { definitions, used };
-}
-
-interface Resolved {
-  // The target, if the span is a link (or an image) with a known target.
-  target?: string;
-  // Whether the span is an inline link or image, "[text](target)".
-  inline: boolean;
-  // Where the link text starts.
-  textStart: number;
-  // Whether the span is an image.
-  image: boolean;
-}
-
-// Resolves one LINK match in `line` (with inline code masked), reading labels
-// from `raw`.
-function resolveMatch(
-  m: RegExpExecArray,
-  raw: string,
-  line: string,
-  lookup: (label: string) => string | undefined,
-): Resolved {
-  const [whole, mark = "", masked = "", inline, angle, bare, second] = m;
-  const start = m.index;
-  const textStart = start + mark.length + 1;
-  // "\![a](b)" is a "!" and a link.
-  const image = mark !== "" && !escaped(line, start);
-  const text = raw.slice(textStart, textStart + masked.length);
-  if (inline !== undefined)
-    return { target: angle ?? bare, inline: true, textStart, image };
-  let target: string | undefined;
-  if (second !== undefined && second.length > 2) {
-    const end = start + whole.length;
-    target = lookup(raw.slice(end - second.length + 1, end - 1));
-  } else if (
-    second !== undefined ||
-    !(
-      /^[ xX]$/.test(text) &&
-      TASK_BOX.test(line.slice(0, start).replace(QUOTE, ""))
-    )
-  ) {
-    target = lookup(text);
-  }
-  return { target, inline: false, textStart, image };
-}
-
-// Whether link text holds a link (not an image), so that it is not one itself:
-// "[a [b](c) d](e)" links only "b". An unresolved "[b]" inside does not count.
-function holdsLink(
-  raw: string,
-  line: string,
-  lookup: (label: string) => string | undefined,
-): boolean {
-  const find = new RegExp(LINK.source, "g");
-  for (let m = find.exec(line); m !== null; m = find.exec(line)) {
-    if (escaped(line, m.index + (m[1]?.length ?? 0))) continue;
-    const r = resolveMatch(m, raw, line, lookup);
-    if (!r.image && (r.inline || r.target !== undefined)) return true;
-  }
-  return false;
-}
-
-// Markdown links in the body, skipping fenced code blocks, inline code and
-// autolinks. Reads inline links and reference-style links ([text][label],
-// [label][] and [label]); a reference link is reported on the line where it is
-// used, with the target of its definition.
-export function extractLinks(body: string, firstLine = 1): BodyLink[] {
-  const lines: ProseLine[] = [];
-  forEachProseLine(body, (raw, index) => lines.push({ raw, index }));
-  const { definitions, used } = readDefinitions(lines);
-  const lookup = (label: string) => {
-    const key = normalizeLabel(label);
-    return key.startsWith("^") ? undefined : definitions.get(key);
-  };
-  const links: BodyLink[] = [];
-  for (const { raw, index } of lines) {
-    if (used.has(index)) continue;
-    const line = mask(raw);
-    const find = new RegExp(LINK.source, "g");
-    for (let m = find.exec(line); m !== null; m = find.exec(line)) {
-      const start = m.index;
-      const open = start + (m[1]?.length ?? 0);
-      // "\[a](b)" is not a link.
-      if (escaped(line, open)) {
-        find.lastIndex = open + 1;
-        continue;
-      }
-      const r = resolveMatch(m, raw, line, lookup);
-      const textEnd = r.textStart + (m[2]?.length ?? 0);
-      if (
-        !r.image &&
-        holdsLink(
-          raw.slice(r.textStart, textEnd),
-          line.slice(r.textStart, textEnd),
-          lookup,
-        )
-      ) {
-        find.lastIndex = r.textStart;
-        continue;
-      }
-      // An unresolved "[...]" is plain text; links inside it or right after
-      // it ("[a][b](c)" with b undefined) are read from just past its "[".
-      if (!r.inline && r.target === undefined) find.lastIndex = r.textStart;
-      if (r.image) continue;
-      if (r.target) links.push({ target: r.target, line: firstLine + index });
-    }
-  }
-  return links;
+  body.split("\n").forEach((line, i) => {
+    if (!code.has(i)) visit(line, i);
+  });
 }
 
 // Resolves a path-valued reference (OKF §6.2) to a bundle-relative file path
