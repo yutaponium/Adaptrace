@@ -187,13 +187,16 @@ test("init writes the machine's time zone into adaptrace.yml", async () => {
   const root = join(dir, "bundle");
   expect((await cli(["init", root])).code).toBe(0);
   const machine = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  expect(readConfig(root)).toEqual({
-    state: "ok",
-    format: 2,
-    timezone: machine,
-  });
+  // A machine zone that is no name of a region (Japan, CET) is not
+  // written (ADR-114).
+  const written = isTimeZoneName(machine) ? machine : undefined;
+  expect(readConfig(root)).toEqual(
+    written === undefined
+      ? { state: "ok", format: 2 }
+      : { state: "ok", format: 2, timezone: written },
+  );
   const log = await readFile(join(root, "log.md"), "utf8");
-  expect(log).toContain(`## ${zonedDate(machine, new Date())}`);
+  expect(log).toContain(`## ${zonedDate(written, new Date())}`);
 });
 
 test("today prints today's date in the bundle's time zone, or in --timezone (ADR-114)", async () => {
