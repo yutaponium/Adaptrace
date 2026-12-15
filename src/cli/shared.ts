@@ -22,7 +22,7 @@ import {
   refusalsOf,
 } from "../refusal";
 import { DATETIME, type FinishedStates } from "../schema";
-import { CLOCK_AHEAD_MS, isoSeconds } from "../stamps";
+import { CLOCK_AHEAD_MS, zonedSeconds } from "../stamps";
 import { changedMessage, changedSince } from "../write-check";
 
 export const DEFAULT_BUNDLE = ".adaptrace";
@@ -134,10 +134,15 @@ export function failure(f: Failure): Error {
     : new RefusedError(f.error, refusalsOf(f));
 }
 
-// --at as given, checked, or now in UTC. `name` is the option, for the
-// messages (new --created-at).
-export function atOption(given: string | undefined, name = "--at"): string {
-  const at = given ?? isoSeconds(new Date());
+// --at as given, checked, or now in the bundle's time zone (ADR-112),
+// in UTC without one. `name` is the option, for the messages (new
+// --created-at).
+export function atOption(
+  given: string | undefined,
+  timeZone: string | undefined,
+  name = "--at",
+): string {
+  const at = given ?? zonedSeconds(timeZone);
   if (
     !DATETIME.test(at) ||
     !realDay(at) ||
@@ -288,12 +293,6 @@ export function parseTimeout(value: string | undefined): number {
     );
   }
   return seconds * 1000;
-}
-
-// YYYY-MM-DD in the local time zone, for the log.md heading.
-export function localDate(now: Date): string {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
 export function parseJobs(value: string | undefined): number {

@@ -139,8 +139,9 @@ export function same(written: unknown, value: string[]): unknown {
 // the same instant is allowed, a later one moves the time.
 // A time as whole seconds, rounded up: one shown or written in place of a
 // time with a fraction of a second is not before it.
-function upToSecond(t: number): string {
-  return isoSeconds(Math.ceil(t / 1000) * 1000);
+// With `like`, in its UTC offset (ADR-112).
+function upToSecond(t: number, like?: string): string {
+  return isoSeconds(Math.ceil(t / 1000) * 1000, like);
 }
 
 function timedEntries(fm: Record<string, unknown>): unknown[] {
@@ -257,10 +258,10 @@ export function planSupersede(
       // A record keeps its spelling, unless a fraction of a second would
       // be written: then the whole second after it.
       at = x.request
-        ? isoSeconds(x.t + 1000)
+        ? isoSeconds(x.t + 1000, stamp.at)
         : x.t % 1000 === 0
           ? x.v
-          : upToSecond(x.t);
+          : upToSecond(x.t, stamp.at);
     }
     // Nor at or before an entry of a document it rewrites (a record or a
     // request written in the same second, or by a clock a little ahead):
@@ -285,7 +286,7 @@ export function planSupersede(
       const m = recordTime(fm.modified);
       if (!Number.isNaN(m) && m > new Date(at).getTime() && !tooFarAhead(m)) {
         // Rounded up: a fraction of a second must not leave it before m.
-        at = upToSecond(m);
+        at = upToSecond(m, stamp.at);
       }
       for (const e of entries) {
         const v =
@@ -297,7 +298,7 @@ export function planSupersede(
         // Not past the clock-ahead limit: a time further ahead is fixed
         // by hand (below).
         if (t >= new Date(at).getTime() && !tooFarAhead(t)) {
-          at = isoSeconds(t + 1000);
+          at = isoSeconds(t + 1000, stamp.at);
         }
       }
     }

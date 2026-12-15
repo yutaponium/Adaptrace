@@ -1,3 +1,4 @@
+import { bundleTimeZone } from "../../config";
 import { findConcept } from "../../impact";
 import {
   pushWriteTail,
@@ -43,8 +44,8 @@ export async function runStamp({
       "stamp needs --by: who changed the content, such as human:sato",
     );
   }
-  const at = atOption(values.at);
   const bundle = await openBundle(bundleDir);
+  const at = atOption(values.at, bundleTimeZone(bundle.root));
   const read = readerFor(bundle.root);
   const by = values.by;
   const paths = () =>

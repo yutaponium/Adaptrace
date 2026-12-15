@@ -6,6 +6,7 @@
 
 ### Added
 
+- `adaptrace.yml` にキー `timezone` を加え、Adaptraceが今の日時を書くときのタイムゾーンを、IANAの名前（例：`Asia/Tokyo`）で決められるようにした（ADR-112）。設定があれば、記録、`modified`、`created` の既定の日時、MCPの `propose_*` の日時、`log.md` の日付の見出しを、そのタイムゾーンのUTCオフセットで書く（例：`2026-12-15T10:00:00+09:00`）。設定がなければ、これまでと同じUTC（`Z`）で書く。`--at` で渡した日時は、渡した形のまま書く。知らない名前は、`adaptrace.yml` を読めないときと同じに扱い、書き込みを断る。`init` は、実行したマシンのタイムゾーンを `timezone` に書く。`format` は変えない
 - `review` と `stamp` に `--body-file` を加え、既存の文書の新しい本文を渡して、本文と記録を1回で書けるようにした（ADR-111）。`--write` を付けなければ、本文の差分と記録をプレビューする。文書の隣の `<文書のパス>.body` を渡すと、書いた後に削除する。本文を手で先に書かずに、承認したプレビューと同じものを書くためである。`content_sha256` のない文書に `stamp --body-file` で違う本文を書くときは、依存元に初めての版（ADR-103）を渡さない
 - `new` に `--at`、`--created-at`、`--created-by` を加え、新しい文書の記録の日時と人を指定できるようにした（ADR-110）。`--body-file` に作る文書の隣の `<文書のパス>.body` を渡すと、文書を書いた後に削除する。skillが新しい文書をすべて `new` で作るためである
 - 断るとき、`--format json` なら、標準出力に `{ "refused": [{ path, code, action, message, command }] }` を出すようにした（ADR-107）。`code` は理由のコード、`action` は対処の種類（`fix-command`、`retry`、`ack-dependency`、`record-change-first`、`stamp-first`、`migrate-document`、`migrate-bundle`、`update-adaptrace`、`fix-by-hand`、`ask-person`、`nothing-to-do`）である。標準エラー出力の文と終了コードは変わらない。MCPのツールも、断るときに同じ形のJSONを返す。計画を示してから断るコマンドは、いつもの出力に `refused` を加える。`command` は、`--bundle` を含む、そのまま実行できる形で示す

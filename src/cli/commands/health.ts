@@ -1,3 +1,4 @@
+import { bundleTimeZone } from "../../config";
 import { buildGraph } from "../../graph";
 import type { HealthFinding } from "../../health";
 import { health } from "../../health";
@@ -67,8 +68,8 @@ async function runKept({ bundleDir, values }: Context): Promise<number> {
       "--keep and --unkeep need --by: who decided, such as human:sato",
     );
   }
-  const at = atOption(values.at);
   const bundle = await openBundle(bundleDir);
+  const at = atOption(values.at, bundleTimeZone(bundle.root));
   const findings = health(bundle, buildGraph(bundle));
   const change = planKept(
     bundle,

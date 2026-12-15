@@ -102,7 +102,7 @@ adaptrace init --title "会員サイト"
 .adaptrace/
 ├── index.md                # 全体の目次
 ├── log.md                  # 変更の記録（新しい順）
-├── adaptrace.yml           # データ形式の版（削除しないでください）
+├── adaptrace.yml           # データ形式の版とタイムゾーン（削除しないでください）
 ├── requirements/index.md
 ├── decisions/index.md
 ├── tasks/index.md
@@ -112,6 +112,15 @@ adaptrace init --title "会員サイト"
 ```
 
 `adaptrace.yml` は、バンドルが従う規則の版を示すファイルです。すでに文書があるフォルダでは、`init` は `adaptrace.yml` を作りません。その場合は `adaptrace migrate` を実行してください。gitで管理していないフォルダでは、`--no-git` を付けます。
+
+`adaptrace.yml` には、日時を書くときのタイムゾーンも書けます。`init` は、使っているパソコンのタイムゾーンを書きます。
+
+```yaml
+format: 2
+timezone: Asia/Tokyo
+```
+
+`timezone` があると、Adaptraceは今の日時を `2026-12-15T10:00:00+09:00` の形で書きます。ないときは、世界標準時（UTC）で `2026-12-15T01:00:00Z` の形で書きます。どちらも正しい形なので、前からある日時は書き直す必要はありません。`migrate` で `adaptrace.yml` を作ったときは、`timezone` を書かないので、必要なら1行追加してください。チームの全員が同じ値を使うように、バンドルと一緒にコミットします。
 
 PMBOKに沿って文書を管理しているプロジェクトでは、`init` の代わりに、[PMBOKの文書のテンプレート](../../examples/pmbok/README.md) をコピーしても構いません。
 テンプレートの使い方と、PMBOKの文書の分け方は、[PMBOKの文書を変更要求に合わせて更新する](pmbok.md) にあります。

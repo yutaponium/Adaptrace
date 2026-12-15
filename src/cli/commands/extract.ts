@@ -1,11 +1,12 @@
 import pkg from "../../../package.json";
+import { bundleTimeZone } from "../../config";
 import { entryCheck } from "../../conformance";
 import type { ExtractResult, WriteOutcome } from "../../extract";
 import { extract, extractContext, writeDrafts } from "../../extract";
 import { findConcept } from "../../impact";
 import { indent, plural } from "../../output";
 import { refusalsOf, withRefused } from "../../refusal";
-import { isoSeconds } from "../../stamps";
+import { zonedSeconds } from "../../stamps";
 import {
   type Command,
   type Context,
@@ -50,7 +51,7 @@ export async function runExtract({
   const outcome = await extract(bundle, await extractContext(bundle, meeting), {
     command: llm,
     by: values.by ?? `adaptrace/${pkg.version}`,
-    now: isoSeconds(new Date()),
+    now: zonedSeconds(bundleTimeZone(bundle.root)),
     timeoutMs: timeout,
   });
   if (!outcome.ok) {

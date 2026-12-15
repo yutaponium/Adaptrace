@@ -5,13 +5,14 @@ import { posix } from "node:path";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import pkg from "../../../package.json";
+import { bundleTimeZone } from "../../config";
 import { findConcept } from "../../impact";
 import { withoutFrontmatter } from "../../llm";
 import { newDocument } from "../../propose";
 import { refusalsOf, why } from "../../refusal";
 import { isNullText } from "../../schema";
 import { planSet } from "../../set";
-import { isoSeconds } from "../../stamps";
+import { zonedSeconds } from "../../stamps";
 import {
   fail,
   failUsage,
@@ -61,7 +62,7 @@ export function registerProposeDocument(
         frontmatter,
         body,
         by: by ?? `adaptrace/${pkg.version}`,
-        at: isoSeconds(new Date()),
+        at: zonedSeconds(bundleTimeZone(bundle.root)),
       });
       if ("error" in drafted) {
         return failed(
@@ -201,7 +202,7 @@ export function registerProposeUpdate(
         bundle,
         found,
         () => text,
-        { by, at: isoSeconds(new Date()) },
+        { by, at: zonedSeconds(bundleTimeZone(bundle.root)) },
         {
           set: given,
           unset: unset ?? [],
