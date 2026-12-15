@@ -9,6 +9,7 @@ import { extractCommand } from "./cli/commands/extract";
 import { graphCommand } from "./cli/commands/graph";
 import { healthCommand } from "./cli/commands/health";
 import { impactCommand } from "./cli/commands/impact";
+import { infoCommand } from "./cli/commands/info";
 import { initCommand } from "./cli/commands/init";
 import { linkCommand } from "./cli/commands/link";
 import { listCommand } from "./cli/commands/list";
@@ -56,6 +57,7 @@ const COMMANDS: readonly Command[] = [
   coverageCommand,
   listCommand,
   todayCommand,
+  infoCommand,
   newCommand,
   supersedeCommand,
   stampCommand,

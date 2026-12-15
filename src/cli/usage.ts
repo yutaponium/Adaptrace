@@ -62,6 +62,9 @@ Commands:
                       left out unless --status is given
   today [bundle]      Today's date in adaptrace.yml's timezone, or in --timezone (ADR-114);
                       refused when neither gives one
+  info [bundle]       What a skill checks first, writing nothing (ADR-115): the version and
+                      its features, the bundle, whether it is migrated, its timezone and
+                      today's date, and directories with adaptrace.yml up to two levels down
   new <path>          Draft a new document with --type, --title and --set key=value: shows
                       it, its issues and the recommended keys of its type it lacks;
                       --write creates it (not when it would have errors)
@@ -97,8 +100,8 @@ Commands:
 
 Options:
   --format <format>   validate, impact, assess, extract, stale, health, sync, migrate,
-                      new, supersede, stamp, set, link, review, today: text | json
-                      (default text)
+                      new, supersede, stamp, set, link, review, today, info:
+                      text | json (default text)
                       graph: mermaid | json (default mermaid)
                       board, estimate, progress: text | markdown | json (default text)
                       list: text | markdown | csv | json (default text)
