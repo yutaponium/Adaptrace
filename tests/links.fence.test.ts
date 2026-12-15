@@ -22,3 +22,19 @@ test("unifiedDiff shows a change to the final newline", () => {
   expect(diff).toContain("-b\n\\ No newline at end of file\n+b\n");
   expect(unifiedDiff("same\n", "same\n", "f.md")).toBe("");
 });
+
+test("link text may hold escaped brackets and backslashes", () => {
+  const body = [
+    "* [A \\[b\\]](a.md)",
+    "* [c\\\\](c.md)",
+    "* [d\\](e.md)",
+    "* [x [y\\]] z](f.md)",
+  ].join("\n");
+  expect(extractLinks(body).map((l) => l.target)).toEqual([
+    "a.md",
+    "c.md",
+    "f.md",
+  ]);
+  expect(forEachProseLine("```\na", () => {})).toBe(true);
+  expect(forEachProseLine("```\na\n```", () => {})).toBe(false);
+});

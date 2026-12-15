@@ -4,7 +4,7 @@
 // index.md of its parent. Pure: the CLI reads and writes the files.
 import { posix } from "node:path";
 import { FOLDERS } from "./init";
-import { extractLinks, resolvePath } from "./links";
+import { extractLinks, forEachProseLine, resolvePath } from "./links";
 
 export const INDEX_FILE = "index.md";
 
@@ -29,7 +29,11 @@ export interface TocPlan {
   absent: string[];
 }
 
-export type TocError = { error: string; code: "usage" | "no-parent-index" };
+export type TocError = {
+  error: string;
+  code: "usage" | "no-parent-index" | "unsafe-edit";
+  path?: string;
+};
 
 export function indexOf(dir: string): string {
   return dir === "" ? INDEX_FILE : `${dir}/${INDEX_FILE}`;
@@ -177,9 +181,19 @@ export function planToc(
     }
     put(file, append(text, tocLine(add.title, posix.basename(add.path))));
   }
-  return {
-    files: [...files.values()].filter((f) => f.before !== f.text),
-    present,
-    absent,
-  };
+  const changed = [...files.values()].filter((f) => f.before !== f.text);
+  // In a file that ends inside an open code block, a line added at the end
+  // would be code, and links after the fence are not read: a person closes
+  // the block first.
+  const open = changed.find(
+    (f) => f.before !== null && forEachProseLine(f.before, () => {}),
+  );
+  if (open !== undefined) {
+    return {
+      code: "unsafe-edit",
+      path: open.path,
+      error: `${open.path} ends inside a code block that is not closed; close it first`,
+    };
+  }
+  return { files: changed, present, absent };
 }

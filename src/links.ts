@@ -13,8 +13,9 @@ const INLINE_CODE = /`[^`]*`/g;
 // deep.
 const DEST = String.raw`(?:<([^<>\n]*)>|((?!<)(?:[^\s()]|\([^\s()]*\))+))`;
 const TITLE = String.raw`(?:\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))?`;
-// Link text may hold one level of brackets, as in a linked image [![b](i)](t).
-const TEXT = String.raw`\[((?:[^\[\]]|\[[^\[\]]*\])*)\]`;
+// Link text may hold escaped characters ("\]" does not end it) and one level
+// of brackets, as in a linked image [![b](i)](t).
+const TEXT = String.raw`\[((?:[^\[\]\\]|\\.|\[(?:[^\[\]\\]|\\.)*\])*)\]`;
 // One bracketed span, optionally followed by an inline destination (possibly
 // empty) or a second bracketed label. Images ("!" first) are matched to skip
 // them.
@@ -45,10 +46,11 @@ const SCHEME = /^[a-z][a-z0-9+.-]*:/i;
 
 // Calls `visit` for each body line outside fenced code blocks. A fence closes
 // only with the same character, at least as long as the one that opened it.
+// Returns whether the body ends inside a fence that is not closed.
 export function forEachProseLine(
   body: string,
   visit: (line: string, index: number) => void,
-) {
+): boolean {
   let open: string | null = null;
   body.split("\n").forEach((line, i) => {
     const fence = FENCE.exec(line)?.[1];
@@ -64,6 +66,7 @@ export function forEachProseLine(
       open = null;
     }
   });
+  return open !== null;
 }
 
 // Matches reference labels case-insensitively (close to Unicode case folding:

@@ -126,7 +126,7 @@ export async function runIndex({
   const plan = planToc(read, adds, removes, heading);
   if ("error" in plan) {
     if (plan.code === "usage") throw new UsageError(plan.error);
-    throw failure({ ...why("no-parent-index"), error: plan.error });
+    throw failure({ ...why(plan.code, plan.path ?? null), error: plan.error });
   }
   const write = values.write === true && plan.files.length > 0;
   if (write) {

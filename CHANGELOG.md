@@ -9,12 +9,16 @@
 - コマンド `config` を加え、`adaptrace.yml` の `timezone` を `--set timezone=<名前>` で書き、`--unset timezone` で削除できるようにした（ADR-118）。既存の行は、値や引用符の形にかかわらず置き換え、キーが2つにならない。名前を確認し、書いた結果を読み直す。`--write` を付けなければ差分を示す
 - `info` に `--timezone` を加え、`adaptrace.yml` に `timezone` がないときに、その名前で今日の日付（`bundle.today`）を出せるようにした（ADR-118）。`features` に `config` を加えた
 - コマンド `body` を加え、文書の本文だけを出力できるようにした（ADR-119）。`--write` で、`review` と `stamp` の `--body-file` に渡す `<文書>.md.body` に書く。`.body` がすでにあれば上書きせず、`body-exists`（`ask-person`）で断る。`features` に `body` を加えた
-- コマンド `index` を加え、文書へのリンクの1行を、そのディレクトリの `index.md` に加えられるようにした（ADR-120）。同じ文書へのリンクがあれば加えない。`index.md` がなければ見出しを付けて作り、親の `index.md` からリンクする。`--remove` でリンクの行を削除する。`features` に `index` を加えた
+- コマンド `index` を加え、文書へのリンクの1行を、そのディレクトリの `index.md` に加えられるようにした（ADR-120）。同じ文書へのリンクがあれば加えない。`index.md` がなければ見出しを付けて作り、親の `index.md` からリンクする。`--remove` でリンクの行を削除する。閉じていないコードブロックで終わる `index.md` は、`unsafe-edit` で断る。`features` に `index` を加えた
 
 ### Changed
 
 - skillは、バンドルに `timezone` がないとき、利用者が `adaptrace.yml` に書くと答えたら `adaptrace config --set timezone=<名前>` で書くようにした（ADR-118）。既存の行の置き換えと名前の確認を手で行う手順を削除した。書かないときは `info --timezone` を実行し直し、`bundle.today` で今日の日付を読む。`today` を追加で実行しない
 - skillは、既存の文書の本文を変えるとき、`adaptrace body <文書> --write` で今の本文を `.body` に書き出し、変える箇所だけを変更するようにした（ADR-119）。Readで読んだ本文の全体を書き写す手順と、その確認の手順を削除した
+
+### Fixed
+
+- `validate` は、リンクの表示名の中の `\[`、`\]` を、エスケープした括弧として読むようにした（ADR-120）。これまでは `[A \[b\]](a.md)` をリンクとして読まなかった
 
 ## [3.1.0] - 2026-12-15
 

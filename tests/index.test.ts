@@ -57,6 +57,41 @@ test("tocLine escapes the title and encodes the target", () => {
   expect(tocLine("A [b]", "a b(1).md")).toBe("* [A \\[b\\]](a%20b%281%29.md)");
 });
 
+test("a line tocLine writes is read back as a link to the document", () => {
+  for (const title of ["A [b]", "c]", "[d", "e\\", "f\\]", "g `h` [i](j)"]) {
+    const text = `# T\n\n${tocLine(title, "a b(1)<2>%.md")}\n`;
+    const plan = ok(
+      planToc(
+        files({ "t/index.md": text }),
+        [{ path: "t/a b(1)<2>%.md", title }],
+        [],
+        undefined,
+      ),
+    );
+    expect(plan.present).toEqual(["t/a b(1)<2>%.md"]);
+    const removed = ok(
+      planToc(
+        files({ "t/index.md": text }),
+        [],
+        ["t/a b(1)<2>%.md"],
+        undefined,
+      ),
+    );
+    expect(removed.files[0]?.text).toBe("# T\n\n");
+  }
+});
+
+test("planToc refuses an index.md that ends inside an open code block", () => {
+  const read = files({ "t/index.md": "# T\n\n```\n* [A](a.md)\n" });
+  const plan = planToc(read, [{ path: "t/a.md", title: "A" }], [], undefined);
+  expect(plan).toMatchObject({ code: "unsafe-edit", path: "t/index.md" });
+  const closed = files({ "t/index.md": "# T\n\n```\nx\n```\n* [A](a.md)\n" });
+  expect(
+    ok(planToc(closed, [{ path: "t/a.md", title: "A" }], [], undefined))
+      .present,
+  ).toEqual(["t/a.md"]);
+});
+
 test("planToc adds at the end of the list, once", () => {
   const read = files({
     "tasks/index.md": "# Tasks\n\nIntro.\n\n* [Old](old.md)\n\nMore.\n",

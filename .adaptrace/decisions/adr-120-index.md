@@ -6,12 +6,12 @@ depends_on:
   - /decisions/adr-026-adopt-skill.md
   - /decisions/adr-116-log.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-15T13:40:29Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-15T13:46:02Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T13:46:02Z }
-content_sha256: { frontmatter: "v1:3c3e1e05cb8fc75005749e1242307f5ddca93144930d950ebe5709b61158b4cd", body: "v1:b1c92d315142ad9ba9f1519386e09c2b86458fd14e09d7ea9e7adae64d7a982c" }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-15T14:48:48Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T14:48:48Z }
+content_sha256: { frontmatter: "v1:3c3e1e05cb8fc75005749e1242307f5ddca93144930d950ebe5709b61158b4cd", body: "v1:46df7e6da873fdb381c3ffb79ff038466519281d49d3210996279a31ad6b4427" }
 dependency_versions:
-  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 3c3e1e05/b1c92d31 }
-  /decisions/adr-116-log.md: { by: claude-code/claude-opus-5-5, at: 2026-12-15T07:02:00Z, of: 3c3e1e05/b1c92d31 }
+  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 3c3e1e05/46df7e6d }
+  /decisions/adr-116-log.md: { by: claude-code/claude-opus-5-5, at: 2026-12-15T07:02:00Z, of: 3c3e1e05/46df7e6d }
 ---
 
 # ADR-120: index.mdの目次の行は、adaptrace indexで書く
@@ -25,14 +25,15 @@ dependency_versions:
 ## 決定
 
 - コマンド `adaptrace index <文書>...` を加える。文書ごとに、そのディレクトリの `index.md` に `* [<title>](<ファイル名>)` の1行を加える。既定はプレビューで、差分を示す。`--write` で書き込む
-- 行は、ファイルの末尾に加える。末尾が一覧の行なら続けて、そうでなければ空行を挟む。同じ文書へのリンクがすでにあれば、加えない。終了コードは0である。リンクの書き方（`./`、バンドル絶対パス）は問わない。コードブロックの中のリンクは数えない
-- 表示名の `[`、`]`、`\` はエスケープし、ファイル名の空白、括弧、`%`、`<`、`>` はエンコードする
+- 行は、ファイルの末尾に加える。末尾が一覧の行なら続けて、そうでなければ空行を挟む。同じ文書へのリンクがすでにあれば、加えない。終了コードは0である。リンクの書き方（`./`、バンドル絶対パス）は問わない。リンクは `validate` と同じく読む。コードブロックの中のリンクは数えない
+- 表示名の `[`、`]`、`\` はエスケープし、ファイル名の空白、括弧、`%`、`<`、`>` はエンコードする。`validate` のリンクの読み方も、表示名の中の `\[`、`\]` をエスケープした括弧として読むように直す。`index` が書いた行を、次の実行で同じ文書へのリンクとして読むためである
+- 変える `index.md` が閉じていないコードブロックで終わるときは、推測で書かずに断る（`unsafe-edit`、対処の種類は `fix-by-hand`）。加える行がコードになり、次の実行で読めないためである
 - `index.md` がなければ、`# <見出し>` で作り、親のディレクトリにある `index.md` の末尾に、リンクを加える。見出しは、`init` が作るディレクトリならその名前（`Requirements` など）、ほかは `--heading` で渡す。ないと使い方の誤りである。親の `index.md` もなければ断る（`no-parent-index`、対処の種類は `fix-by-hand`）
 - `--remove <パス>` で、そのディレクトリの `index.md` から、そのパスへのリンクを含む行を削除する。文書がもうなくてもよい
 - 移行前のバンドルは断る。書き込む直前に、読んだときから `index.md` が変わっていないかを確認する（ADR-105）
 - `info` の `features` に `index` を加える
 - MCPのツールは作らない
-- 名前、`--remove` を同じPRで加えることは、メンテナーの判断である
+- 名前、`--remove` を同じPRで加えること、`validate` のリンクの読み方を直すこと、閉じていないコードブロックで終わる `index.md` を断ることは、メンテナーの判断である
 
 ## 理由
 
@@ -42,6 +43,8 @@ dependency_versions:
 ## 採らなかった案
 
 - 行の形を既存の行（`* [ADR-001](...) - 題` など）に合わせる案：既存の形を読み取る規則が要る。決まった形の方が、結果を予測しやすい
+- 表示名の `[`、`]` を別の文字に置き換える案：表示名が題と変わる。閉じていないコードブロックの問題も残る
+- 同じ行があるかの確認と `--remove` をやめ、追記だけにする案：やり直すと行が2つになる。下書きを消す場面にも対応できない
 - `new` に `--index` を加える案：下書きの削除、移した文書、置き換えなど、`new` を使わない場面を扱えない
 
 ## 影響
