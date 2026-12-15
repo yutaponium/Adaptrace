@@ -59,16 +59,27 @@ function markers(line: string): number {
   return count;
 }
 
-// Whether a line starts with more than MAX_MARKERS markers. Every line
+// Whether a line starts with more than MAX_MARKERS markers, or brackets
+// nest more than MAX_MARKERS deep (nested images, "![![![..."), which the
+// parser's time grows with too. Brackets are counted through a paragraph,
+// back to 0 at a blank line, which a link does not cross. Every line
 // counts, lines of code too: where code ends is the parser's to say (a
 // fence in a list item ends with the item), and a scan that guessed it
 // could be led to pass a deep line. Lines end at CRLF, CR or LF, as the
 // parser reads them.
 export function tooDeep(body: string): boolean {
-  return body
-    .replace(/^\uFEFF/, "")
-    .split(/\r\n|\r|\n/)
-    .some((line) => markers(line) > MAX_MARKERS);
+  let brackets = 0;
+  for (const line of body.replace(/^\uFEFF/, "").split(/\r\n|\r|\n/)) {
+    if (markers(line) > MAX_MARKERS) return true;
+    if (line.trim() === "") brackets = 0;
+    for (const c of line) {
+      if (c === "[") {
+        brackets++;
+        if (brackets > MAX_MARKERS) return true;
+      } else if (c === "]" && brackets > 0) brackets--;
+    }
+  }
+  return false;
 }
 
 export function parseMarkdown(text: string): Root {

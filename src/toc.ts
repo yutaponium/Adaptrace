@@ -228,7 +228,11 @@ export function planToc(
         };
       }
       text = `# ${title.replace(/[\r\n]+/g, " ")}\n`;
-      if (links(parentText, parent, file).length === 0) {
+      // A link to the directory ("meetings/") links its index.md.
+      const linked = [file, dir, `${dir}/`].some(
+        (p) => links(parentText, parent, p).length > 0,
+      );
+      if (!linked) {
         added.set(parent, [...(added.get(parent) ?? []), file]);
         put(
           parent,

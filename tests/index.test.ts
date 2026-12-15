@@ -352,6 +352,16 @@ test("planToc makes a new index.md with a heading, linked from its parent", () =
     "Xs",
   );
   expect("error" in two && two.code).toBe("usage");
+  // A link to the directory links its index.md.
+  const dirForm = ok(
+    planToc(
+      files({ "index.md": "# B\n\n* [Risks](risks/)\n" }),
+      [{ path: "risks/r.md", title: "R" }],
+      [],
+      undefined,
+    ),
+  );
+  expect(dirForm.files.map((f) => f.path)).toEqual(["risks/index.md"]);
   // No parent index.md to link it from.
   const orphan = planToc(read, [{ path: "a/b/r.md", title: "R" }], [], "Bs");
   expect("error" in orphan && orphan.code).toBe("no-parent-index");
