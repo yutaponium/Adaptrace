@@ -137,7 +137,7 @@ test("cycle messages name the rest of the tangle and use the right wording", asy
   ]);
 });
 
-test("a document too deep to parse is reported, a code sample is not", async () => {
+test("a document too deep to parse is reported", async () => {
   const { mkdtemp, mkdir, rm, writeFile } = await import("node:fs/promises");
   const { tmpdir } = await import("node:os");
   const { join } = await import("node:path");
@@ -148,15 +148,12 @@ test("a document too deep to parse is reported, a code sample is not", async () 
     const doc = (body: string) =>
       `---\ntype: Task\ntitle: X\n---\n\n[gone](missing.md)\n${body}\n`;
     await writeFile(join(dir, "tasks/deep.md"), doc(`${"> ".repeat(70)}x`));
-    await writeFile(
-      join(dir, "tasks/code.md"),
-      doc(`\`\`\`\n${">".repeat(70)}\n\`\`\``),
-    );
+    await writeFile(join(dir, "tasks/plain.md"), doc("> x"));
     const codes = validate(await loadBundle(dir))
       .filter((i) => i.code === "nesting-too-deep" || i.code === "broken-link")
       .map((i) => `${i.code} ${i.file}`);
     expect(codes.sort()).toEqual([
-      "broken-link tasks/code.md",
+      "broken-link tasks/plain.md",
       "nesting-too-deep tasks/deep.md",
     ]);
   } finally {

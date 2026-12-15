@@ -90,18 +90,16 @@ function forEachUnfencedLine(
   });
 }
 
-// Whether a line outside fenced code starts with more than MAX_MARKERS
-// markers: a line of code costs the parser nothing. Lines end at CRLF, CR
-// or LF, as the parser reads them.
+// Whether a line starts with more than MAX_MARKERS markers. Every line
+// counts, lines of code too: where code ends is the parser's to say (a
+// fence in a list item ends with the item), and a scan that guessed it
+// could be led to pass a deep line. Lines end at CRLF, CR or LF, as the
+// parser reads them.
 export function tooDeep(body: string): boolean {
-  let deep = false;
-  forEachUnfencedLine(
-    body.replace(/^\uFEFF/, "").split(/\r\n|\r|\n/),
-    (line) => {
-      if (!deep && markers(line) > MAX_MARKERS) deep = true;
-    },
-  );
-  return deep;
+  return body
+    .replace(/^\uFEFF/, "")
+    .split(/\r\n|\r|\n/)
+    .some((line) => markers(line) > MAX_MARKERS);
 }
 
 export function parseMarkdown(text: string): Root {

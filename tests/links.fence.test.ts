@@ -95,10 +95,10 @@ test("a body past the marker limit is not parsed; ordinary ones are", () => {
   const ticks = performance.now();
   forEachProseLine(`${quote}\n${"`".repeat(400000)}x\``, () => {});
   expect(performance.now() - ticks).toBeLessThan(200);
-  // A line of code costs the parser nothing: it does not count.
-  const sample = `[a](a.md)\n\`\`\`\n${">".repeat(70)}\n\`\`\``;
-  expect(tooDeep(sample)).toBe(false);
-  expect(extractLinks(sample).map((l) => l.target)).toEqual(["a.md"]);
+  // Lines of code count too: a fence in a list item ends with the item,
+  // which a scan line by line would not see.
+  expect(tooDeep(`- a\n  \`\`\`\n${"> ".repeat(5000)}x`)).toBe(true);
+  expect(tooDeep(`\`\`\`\n${">".repeat(70)}\n\`\`\``)).toBe(true);
   // Spaces, a rule of dashes and ordinary nesting are read.
   const body = `[a](a.md)\n${" ".repeat(300)}\n\`\`\`\n${" ".repeat(5000)}{}\n\`\`\``;
   expect(tooDeep(body)).toBe(false);
