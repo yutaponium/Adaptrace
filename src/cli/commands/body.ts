@@ -44,7 +44,13 @@ export async function runBody({
   }
   const text = bundle.texts.get(path);
   const body = text === undefined ? null : documentBody(text);
-  if (body === null) throw new UsageError(`${path} has no closed frontmatter`);
+  if (body === null) {
+    // As set and stamp refuse it: the person fixes the frontmatter.
+    throw failure({
+      ...why("unreadable-frontmatter", path),
+      error: `${path} cannot be read; fix its frontmatter first`,
+    });
+  }
   // Beside the document, as --body-file removes it once written (ADR-110).
   const file = join(bundle.root, `${path}.body`);
   const shown = relative(process.cwd(), file) || file;
