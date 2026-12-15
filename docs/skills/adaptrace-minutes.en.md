@@ -282,6 +282,8 @@ For each adopted item, show the diff of the existing document, and write it afte
 
 A replacement is a change that drops the old decision for the new one, one or the other. If the minutes read as changing only part of a decision, handle it as "Part of a decision changed" in the table above. If unsure, ask the user.
 
+If this step ends without writing the replacement (when the new decision waits for confirmation in 1, when `supersede` refuses in 2 and the cause cannot be removed, when the user declines the replacement, and so on), follow "If the replacement is not to be written" in step 3, and ask the user whether to create the documents that depend on the new decision.
+
 1. Create the new decision in step 3. Do not write `supersedes` or the keys taken over from the old decision (`satisfies`, `depends_on`, `blocks`). `adaptrace supersede` writes them. Do not create yet the new documents that depend on this decision; create them after the replacement is written and `impact` in step 6 has run (step 8)
    - When you create the new decision with `status: draft` (you do not know whether the minutes are final), ask the user whether to replace now. Replacing deprecates the old decision, and the documents that depended on it then point to a draft decision. If they wait for it to be settled, do not replace, and say so in the report.
 2. Run `adaptrace supersede <old decision> <new decision> --by human:<ID> --format json`. It returns the list of changes without writing. Do not give `--at`. From here on, give `supersede` the same `--by` every time
