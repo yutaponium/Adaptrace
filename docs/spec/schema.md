@@ -1072,7 +1072,7 @@ adaptrace today --timezone Asia/Tokyo    # timezone がないバンドルで、�
 ```
 
 - `--timezone <名前>` を付けると、`adaptrace.yml` の代わりに、そのタイムゾーンを使います。値の決まりは `adaptrace.yml` の `timezone` と同じです。決まりに合わない値は、使い方の誤りです
-- `--timezone` がなく、`adaptrace.yml` に `timezone` もなければ断ります（`no-timezone`、対処の種類は `ask-person`）。実行環境の時計のタイムゾーンでは決めません。利用者のタイムゾーンと違うことがあるためです
+- `--timezone` がなく、`adaptrace.yml` に `timezone` もなければ断ります（`no-timezone`、対処の種類は `ask-person`）。実行環境の時計のタイムゾーンでは決めません。利用者のタイムゾーンと違うことがあるためです。`adaptrace.yml` がないバンドルは `no-config` で、新しいデータ形式のバンドルは `newer-format` で断ります
 - `--format` は `text`（既定）と `json` です。`json` は `{ "date", "timezone", "offset", "source" }` です。`offset` は `+09:00` の形で、`UTC` では `Z` です。`source` は `adaptrace.yml` か `--timezone` です
 
 ## 重なる変更要求（`adaptrace conflicts [bundle]`）
