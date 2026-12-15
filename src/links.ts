@@ -43,6 +43,17 @@ function startsListItem(node: Nodes, parents: Map<Nodes, Parent>): boolean {
 // of its first definition. Footnotes ("[^1]") and task list boxes are not
 // links. Lines count from `firstLine`.
 export function extractLinks(body: string, firstLine = 1): BodyLink[] {
+  return linkSpans(body, firstLine).map(({ target, line }) => ({
+    target,
+    line,
+  }));
+}
+
+// The links of extractLinks, each with the line where it ends.
+export function linkSpans(
+  body: string,
+  firstLine = 1,
+): (BodyLink & { endLine: number })[] {
   const root = parseMarkdown(body);
   const definitions = new Map<string, string>();
   const parents = new Map<Nodes, Parent>();
@@ -53,7 +64,7 @@ export function extractLinks(body: string, firstLine = 1): BodyLink[] {
       if (!definitions.has(d.identifier)) definitions.set(d.identifier, d.url);
     }
   });
-  const links: BodyLink[] = [];
+  const links: (BodyLink & { endLine: number })[] = [];
   walk(root, (node) => {
     let target: string | undefined;
     if (node.type === "link") {
@@ -73,8 +84,13 @@ export function extractLinks(body: string, firstLine = 1): BodyLink[] {
       target = definitions.get(node.identifier);
     }
     const line = node.position?.start.line;
-    if (target && line !== undefined) {
-      links.push({ target, line: firstLine + line - 1 });
+    const end = node.position?.end.line;
+    if (target && line !== undefined && end !== undefined) {
+      links.push({
+        target,
+        line: firstLine + line - 1,
+        endLine: firstLine + end - 1,
+      });
     }
   });
   return links;

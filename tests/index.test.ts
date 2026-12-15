@@ -108,6 +108,13 @@ test("planToc refuses a change that would not read back as planned", () => {
   expect(planToc(shared, [], ["t/a.md"], undefined)).toMatchObject({
     code: "unsafe-edit",
   });
+  const split = files({
+    "t/index.md": "# T\n\n* [Long\n  title](a.md)\n* [B](b.md)\n",
+  });
+  expect(planToc(split, [], ["t/a.md"], undefined)).toMatchObject({
+    code: "unsafe-edit",
+    path: "t/index.md",
+  });
   const quoted = files({
     "t/index.md": "# T\n\n> * [A](a.md)\n> * [B](b.md)\n",
   });

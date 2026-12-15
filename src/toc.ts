@@ -4,7 +4,7 @@
 // index.md of its parent. Pure: the CLI reads and writes the files.
 import { posix } from "node:path";
 import { FOLDERS } from "./init";
-import { extractLinks, resolvePath } from "./links";
+import { extractLinks, linkSpans, resolvePath } from "./links";
 
 export const INDEX_FILE = "index.md";
 
@@ -134,6 +134,18 @@ export function planToc(
     if (text === null || at.length === 0) {
       absent.push(path);
       continue;
+    }
+    // Only whole lines are removed: a link that goes on to the next line
+    // would leave the rest of it behind.
+    const split = linkSpans(text, 0).some(
+      (l) => l.endLine !== l.line && resolvePath(l.target, file) === path,
+    );
+    if (split) {
+      return {
+        code: "unsafe-edit",
+        path: file,
+        error: `${file} has a link to ${path} that goes on to the next line; remove it by hand`,
+      };
     }
     // Split on LF alone: a CRLF line keeps its CR.
     const drop = new Set(at);
