@@ -181,6 +181,19 @@ test("info --timezone gives today when adaptrace.yml has no timezone", async () 
   ]);
   expect(JSON.parse(run3.text).bundle.today).toBe(zonedDate("UTC", new Date()));
   expect((await cli(["info", dir, "--timezone", "JST"])).code).toBe(2);
+  // Not migrated yet, with its own timezone: that one comes first.
+  const older = await bundle("format: 1\ntimezone: Pacific/Kiritimati\n");
+  const run5 = await cli([
+    "info",
+    older,
+    "--timezone",
+    "Pacific/Pago_Pago",
+    "--format",
+    "json",
+  ]);
+  expect(JSON.parse(run5.text).bundle.today).toBe(
+    zonedDate("Pacific/Kiritimati", new Date()),
+  );
   // Not migrated yet: no timezone to read, so the one given.
   const old = await bundle("");
   const run4 = await cli([

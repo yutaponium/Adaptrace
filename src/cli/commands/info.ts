@@ -62,7 +62,10 @@ async function bundleInfo(root: string, given?: string) {
       config.state === "ok" || config.state === "newer" ? config.format : null,
     timezone,
     // In adaptrace.yml's timezone, or the one given when it has none.
-    today: todayIn(timezone ?? given),
+    // An older format may have one too: it comes before the one given.
+    today: todayIn(
+      (config.state === "ok" ? config.timezone : undefined) ?? given,
+    ),
     // The way to migrate it, when it is a bundle not migrated yet.
     migrate:
       found && (state === "missing" || state === "older")
