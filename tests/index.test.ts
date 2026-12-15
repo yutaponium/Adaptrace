@@ -154,6 +154,7 @@ test("planToc refuses a change that would not read back as planned", () => {
     code: "unsafe-edit",
   });
   for (const text of [
+    "# R\n\n* a\n\n[A](a.md)\n\n* b\n",
     "[B](b.md)\n* [A](a.md)\n---\n",
     "Text\n1. [A](a.md)\n2. Plain item\n",
   ]) {

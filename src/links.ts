@@ -196,6 +196,10 @@ export function outline(
     return parts.reverse().join(">");
   };
   const out: string[] = [];
+  // Lists are numbered in order, leaving out those whose items are all left
+  // out (one made or emptied by the change): two lists that become one, or
+  // one split in two, change the numbers.
+  let lists = 0;
   const stack: [Nodes, number][] = [[root, -1]];
   for (let top = stack.pop(); top !== undefined; top = stack.pop()) {
     const [node, up] = top;
@@ -211,7 +215,12 @@ export function outline(
       }
     };
     if (node.type === "list") {
-      into(node.ordered ? "ol" : "ul", node.children);
+      const kept = node.children.filter((c) => !left.has(c));
+      if (kept.length === 0) continue;
+      lists++;
+      // Loose or tight, where two or more items stay to be either.
+      const loose = kept.length > 1 && node.spread === true ? "+loose" : "";
+      into(`${node.ordered ? "ol" : "ul"}${lists}${loose}`, node.children);
     } else if (node.type === "listItem" || node.type === "blockquote") {
       into(node.type, node.children as Nodes[]);
     } else if (node.type === "root") {
