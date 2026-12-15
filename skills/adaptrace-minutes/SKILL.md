@@ -36,7 +36,7 @@ CLIの `adaptrace extract` の仕様（同じファイルの「議事録から�
 - **連絡先をバンドルに書かない。** メールアドレス、電話番号、署名は、議事録の文書にも、ほかの文書にも書かない
 - 要件や範囲を変える要望は、このskillで要件を書き換えない。変更要求として受け付けるよう案内する（skill `adaptrace-change-request`）
 - 新しい文書は `adaptrace new` で作り、`--at` に手順0で取得した日時を渡す（「共通の書き方」の「日時の記録とフロントマターの変更」）
-- 既存の文書の `generated` は、本文の意味を変えたときだけ更新する。`state`、`owner`、`due`、`status`、`occurred_at`、`participants` は、`adaptrace set` で変える。`set` は `generated` を変えず、`modified` だけを書く。本文の意味を変えるときは、新しい本文を `.body` に書き、`adaptrace stamp --body-file` で本文と `generated` を書く。意味を変えない言い回しの修正は、`adaptrace review --body-file <.bodyのパス> --keep-requests --by <エージェント>/<モデルのID>` で本文と `verified` を書く。`--keep-requests` を付け、判断していない見直しの依頼を済ませない（「共通の書き方」の「日時の記録とフロントマターの変更」）。`generated.at` は内容の最終更新であり、これを新しくすると、依存する文書が見直しの対象になるため。`adaptrace supersede` が、置き換えて残す文書の `generated.at` を更新するのは、この例外である。残す文書は、新しい判断か、議事録の文書である
+- 既存の文書の `generated` は、本文の意味を変えたときだけ更新する。`state`、`owner`、`due`、`status`、`occurred_at`、`participants` は、`adaptrace set` で変える。`set` は `generated` を変えず、`modified` だけを書く。本文の意味を変えるときは、新しい本文を `.body` に書き、`adaptrace stamp --body-file` で本文と `generated` を書く。意味を変えない言い回しの修正は、`adaptrace review --body-file <.bodyのパス> --by <エージェント>/<モデルのID>` で本文と `verified` を書く。見直しの依頼（`review_requested`）のある文書では `--keep-requests` を付け、判断していない依頼を済ませない。依頼のない文書では付けない。CLIが断るためである（「共通の書き方」の「日時の記録とフロントマターの変更」）。`generated.at` は内容の最終更新であり、これを新しくすると、依存する文書が見直しの対象になるため。`adaptrace supersede` が、置き換えて残す文書の `generated.at` を更新するのは、この例外である。残す文書は、新しい判断か、議事録の文書である
 - **依存関係は、キーの名前でなく文で示す。** 利用者に確認するとき、`depends_on` などのキーの名前だけを示さない。「このタスクは、新しい判断を前提にします」のように、何がどうなるかを文で書く。キーの名前は、文の後に括弧で添えてよい
 - コミットとpushは、利用者に頼まれたときだけ行う
 - 利用者に尋ねるときは、選択肢で尋ねるツール（AskUserQuestion）があれば使う。なければ、番号付きの選択肢を文章で示して、返事を待つ
