@@ -66,6 +66,13 @@ test("planTimezone replaces the key whatever its value or quotes, never adding i
   }
 });
 
+test("planTimezone keeps an indented comment after the value", () => {
+  const plan = ok(
+    planTimezone("format: 2\ntimezone: UTC\n  # a note\n", "Asia/Tokyo"),
+  );
+  expect(plan.text).toBe("format: 2\ntimezone: Asia/Tokyo\n  # a note\n");
+});
+
 test("planTimezone removes the key and the comment init wrote; keeps CRLF", () => {
   const plan = ok(planTimezone(configText("Asia/Tokyo"), null));
   expect(plan.text).toBe(configText());

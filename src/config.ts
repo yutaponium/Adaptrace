@@ -192,17 +192,20 @@ export function planTimezone(
   if (at !== -1) {
     for (let j = at + 1; j < lines.length; j++) {
       const line = lines[j] ?? "";
-      if (/^[ \t]+\S/.test(line)) end = j + 1;
+      // An indented comment is not the value: it stays.
+      if (/^[ \t]+[^\s#]/.test(line)) end = j + 1;
       else if (!/^[ \t]*(#.*)?$/.test(line)) break;
     }
   }
+  // A timezone the line search does not see is not changed: adding a line
+  // would make two.
+  if (at === -1 && before !== null) {
+    return {
+      error: `${CONFIG_FILE} has timezone in a form config does not change; change it by hand`,
+    };
+  }
   if (value === null) {
-    if (at === -1) {
-      return {
-        error: `${CONFIG_FILE} has timezone in a form config does not change; change it by hand`,
-      };
-    }
-    // With the comment config and init write above it.
+    // before is not null here, so the line was found. With the comment config and init write above it.
     const from = lines[at - 1] === TIMEZONE_COMMENT ? at - 1 : at;
     lines.splice(from, end - from);
   } else if (at !== -1) {
