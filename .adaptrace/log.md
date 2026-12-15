@@ -2,6 +2,7 @@
 
 ## 2026-12-15
 
+* **Create**: [ADR-119](/decisions/adr-119-body.md) を作成した。コマンド `body` を加え、文書の本文を `.body` に書き出す（メンテナーの判断）。skillが本文の全体を書き写していたためである。`--append-file` と `--replace` の案は採らなかった
 * **Create**: [ADR-118](/decisions/adr-118-config.md) を作成した。コマンド `config` を加え、`adaptrace.yml` の `timezone` を書く。`info` に `--timezone` を加える（メンテナーの判断）。skillが `adaptrace.yml` に1行を手で書くため、既存の行の置き換えや名前の確認の決まりが要っていたためである。`today --save` と `migrate --timezone` の案は採らなかった
 * **Update**: v3.1.0をリリースした。`package.json`、`.claude-plugin/plugin.json` の `version` と、`.claude-plugin/marketplace.json` の `ref` をそろえた（ADR-037）。npmには公開しない
 * **Create**: [ADR-117](/decisions/adr-117-skill-reference.md) を作成した。skillの共通の節のうち、場面を限って使う決まりを、各skillのフォルダの `reference.md` に移す（メンテナーの判断）。共通の節がSKILL.mdの42〜63%を占め、実行役が必要な決まりを探しにくいと報告し続けていたためである。ADR-104のうち、別のファイルに移す案を採らないという判断を置き換える。共通の節をすべて移す案は、毎回読むので量が減らないため採らなかった

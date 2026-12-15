@@ -1,0 +1,52 @@
+---
+type: Decision
+title: 既存の文書の本文は、adaptrace bodyで.bodyに書き出してから変更する
+state: accepted
+depends_on:
+  - /decisions/adr-026-adopt-skill.md
+  - /decisions/adr-110-new-at.md
+  - /decisions/adr-111-body-file-for-records.md
+created: { by: claude-code/claude-opus-5-5, at: 2026-12-15T12:59:51Z }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-15T12:59:51Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T12:59:51Z }
+content_sha256: { frontmatter: "v1:1542f7c1d146107b081526a5c05e5f186a9f1d1e0ef35138207202d5e5508381", body: "v1:4aa085f4e93d56c6454aa39d785a343779f8154337f6b8c696ad9cc546866d61" }
+dependency_versions:
+  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 1542f7c1/4aa085f4 }
+  /decisions/adr-110-new-at.md: { by: claude-code/claude-opus-5-5, at: 2026-12-13T23:48:28Z, of: 1542f7c1/4aa085f4 }
+  /decisions/adr-111-body-file-for-records.md: { by: claude-code/claude-opus-5-5, at: 2026-12-14T23:23:44Z, of: 1542f7c1/4aa085f4 }
+---
+
+# ADR-119: 既存の文書の本文は、adaptrace bodyで.bodyに書き出してから変更する
+
+## 状況
+
+- 既存の文書の本文を変えるとき、skillは文書をReadで読み、フロントマターを除いた本文の全体を `<文書>.md.body` に書き写していた。その `.body` を変更し、`review` か `stamp` の `--body-file` で渡す（ADR-111）
+- 変えたいのが一部だけでも、全体の書き写しが要った。書き写しで本文がずれることがあり、skillの試験の不明な点（Skill issues）の原因になっていた
+- 本文を書き写す処理は、同じ入力なら同じ結果になる。ADR-026では、CLIに作る範囲に当たる
+
+## 決定
+
+- コマンド `adaptrace body <文書>` を加える。文書の本文だけを標準出力に出す
+- `--write` を付けると、文書の隣の `<文書>.md.body` に、今の本文を書く。`--body-file` が書き込んだ後に削除するファイルと同じ場所である（ADR-110）
+- 本文は、フロントマターを閉じる `---` の次の行からである。フロントマターの直後の空行1行は含めない。改行はLFにそろえ、BOMは除く。書き出した本文をそのまま `--body-file` で渡すと、文書は変わらない
+- `.body` がすでにあれば、上書きせずに断る（`body-exists`、対処の種類は `ask-person`）。まだ渡していない本文が入っているかもしれないためである
+- エージェントは、書き出した `.body` の必要な箇所だけを、編集のツールで変更する。末尾への追記、見出しの下への挿入、一部の修正を、同じ手順で扱う
+- `.body` を書き出した後に、ほかの人が文書を変えた場合は、`review` や `stamp` のプレビューの差分に、その変更を戻す形で出る。差分を示して承認を得る今の手順で気づけるので、追加の確認はしない
+- `info` の `features` に `body` を加える
+- MCPのツールは作らない。MCPには、文書を読むツールがすでにある
+- 案と名前は、メンテナーの判断である
+
+## 理由
+
+- 本文の全体を書き写さないので、変えない箇所がずれない
+- 本文の変え方を問わず、手順が1つで済む
+
+## 採らなかった案
+
+- `review` と `stamp` に `--append-file` を加え、本文の末尾に追記する案：扱えるのは末尾への追記だけである。見出しの下への挿入や一部の修正には、書き写しが残る
+- `--replace <古い文>=<新しい文>` で置き換える案：同じ文が複数あるときや、改行を含むときの決まりが要る
+
+## 影響
+
+- `docs/spec/schema.md` と英語版、`CHANGELOG.md`、`docs/STATUS.md`、`AGENTS.md` を更新する
+- skillの、Readで読んで本文の全体を `.body` に書く手順は、別のPRで `adaptrace body --write` を使う形に置き換える

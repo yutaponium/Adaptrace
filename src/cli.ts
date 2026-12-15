@@ -2,6 +2,7 @@
 import pkg from "../package.json";
 import { assessCommand } from "./cli/commands/assess";
 import { boardCommand } from "./cli/commands/board";
+import { bodyCommand } from "./cli/commands/body";
 import { configCommand } from "./cli/commands/config";
 import { conflictsCommand } from "./cli/commands/conflicts";
 import { coverageCommand } from "./cli/commands/coverage";
@@ -62,6 +63,7 @@ const COMMANDS: readonly Command[] = [
   infoCommand,
   logCommand,
   configCommand,
+  bodyCommand,
   newCommand,
   supersedeCommand,
   stampCommand,

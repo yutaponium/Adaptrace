@@ -3,6 +3,8 @@
 // matching lines of --help. A name is added with its feature, and never
 // taken away while the feature stays.
 export const FEATURES = [
+  // adaptrace body writes the body of a document to its .body (ADR-119).
+  "body",
   // review and stamp take the new body with --body-file (ADR-111).
   "body-file",
   // adaptrace config --set timezone and info --timezone (ADR-118).

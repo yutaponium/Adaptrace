@@ -113,6 +113,7 @@ export const REFUSAL_CODES = {
   "validate-errors": "fix-by-hand",
   "review-without-record": "ask-person",
   "no-timezone": "ask-person",
+  "body-exists": "ask-person",
   "already-follows-rules": "nothing-to-do",
   "already-kept": "nothing-to-do",
   "archived-task": "nothing-to-do",

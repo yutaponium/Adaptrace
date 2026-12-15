@@ -543,7 +543,7 @@ When a command refuses, it shows `adaptrace: <reason>` on stderr and exits with 
 | `migrate-bundle` | Migrate the whole bundle with `migrate` | `no-config`, `older-format`, `bundle-not-migrated` |
 | `update-adaptrace` | Update Adaptrace | `newer-format`, `record-from-later-version` |
 | `fix-by-hand` | A person fixes the file | `unsafe-edit` (a comment or a quoted key), `unreadable-frontmatter`, `future-date`, `validate-errors`, `record-to-fix`, `invalid-config`, `draft-has-errors`, `draft-exists` and `draft-record-invalid` (drafts an LLM made), `record-has-errors` (the records `stamp` and `migrate` make bring `validate` errors) |
-| `ask-person` | A person chooses one of the ways the message gives; `command` is `null` | `review-without-record` (record the content as it is with `stamp`, or give `--meaning-changed` when the meaning changed), `no-timezone` (confirm the time zone with the user and give it with `--timezone`) |
+| `ask-person` | A person chooses one of the ways the message gives; `command` is `null` | `review-without-record` (record the content as it is with `stamp`, or give `--meaning-changed` when the meaning changed), `no-timezone` (confirm the time zone with the user and give it with `--timezone`), `body-exists` (show the `.body` to the user and ask whether to give it or remove it) |
 | `nothing-to-do` | Nothing needs to change; check what was asked | `nothing-to-change`, `nothing-to-record`, `no-change-since-record`, `dependency-exists`, `no-duplicate-dependency`, `already-kept` |
 
 ### Recording an update (`adaptrace stamp`)
@@ -562,6 +562,7 @@ adaptrace stamp decisions/adr-0002-ses.md --body-file .adaptrace/decisions/adr-0
 - As it records no review of the dependencies, the "Checks before writing `verified`" are not made. The `--verified` and `--ack` of v2.x were removed (ADR-089)
 - It runs the entry check first ("The entry check" above). It does not write to a document `validate` reports an error for, except a dependency on a document that does not exist (`dependency-target`; a URL or a path outside the bundle is not excepted): a change by hand is recorded first, and `link --remove` takes the dependency out after
 - The new body can be given with `--body-file <file>` ([ADR-111](../../.adaptrace/decisions/adr-111-body-file-for-records.md)). The body and the record are written in one write, with no body edited by hand. The diff shows the change of the body too. The record is decided as for the document with that body written. It takes one document
+  - `adaptrace body <document> --write` writes the body as it is to `<document>.md.body` ("Writing out the body" below). Change only what needs changing, and give it
   - As an exception, for a document with no `content_sha256`, a body other than the one it has gives the dependents no first version (ADR-103): they have not seen that body. Whether the body is the same is compared as the content hash does: line ends, blank lines around the body and a BOM do not count
   - The file is taken as `new` takes it. `-` reads stdin. A BOM is removed, and line ends become LF. A blank line follows the frontmatter, and the text ends with one newline. The document keeps its BOM and line ends, as with other writes. A file starting with `---` is a usage error. The frontmatter is the document's own
   - `<document path>.body` beside the document (such as `tasks/x.md.body`) is removed once it is written. If that file changed after it was read, nothing is written (ADR-105)
@@ -1084,7 +1085,7 @@ adaptrace info --format json
 `--format` is `text` (default) or `json`. `json` is as follows.
 
 - `version`: the version of Adaptrace
-- `features`: the names of the features the skills rely on. A skill stops when a name it needs is missing. A name is added with its feature, and never taken away while the feature stays. The names now are `body-file` (ADR-111), `config` (ADR-118), `dedupe` (ADR-113), `info` (ADR-115), `log` (ADR-116), `new-at` (ADR-110), `refused-json` (ADR-107), `timezone` (ADR-112) and `today` (ADR-114)
+- `features`: the names of the features the skills rely on. A skill stops when a name it needs is missing. A name is added with its feature, and never taken away while the feature stays. The names now are `body` (ADR-119), `body-file` (ADR-111), `config` (ADR-118), `dedupe` (ADR-113), `info` (ADR-115), `log` (ADR-116), `new-at` (ADR-110), `refused-json` (ADR-107), `timezone` (ADR-112) and `today` (ADR-114)
 - `bundle`: the bundle of `--bundle` (default `.adaptrace`)
   - `root`, `found` (whether the directory exists)
   - `config`: the state of `adaptrace.yml`: `ok`, `missing`, `older` (an older data format), `newer` (a newer data format) or `invalid` (unreadable)
@@ -1112,6 +1113,22 @@ adaptrace log --label Update --message "updated [Requirement A](/requirements/a.
 - It refuses a bundle not migrated (`no-config`, `older-format`). Just before writing, it checks that `log.md` has not changed since it was read (ADR-105)
 - `log.md` is a reserved file without frontmatter, so no record such as `generated` is written
 - `--format` is `text` (default) or `json`. `json` has `path`, `date`, `line`, `newFile`, `newHeading`, `duplicate` and `written`
+
+## Writing out the body (`adaptrace body <document>`)
+
+Prints the body of a document alone ([ADR-119](../../.adaptrace/decisions/adr-119-body.md)). With `--write`, it writes it to `<document>.md.body` beside the document. This makes the body to give to `--body-file` of `review` and `stamp` without copying it.
+
+```bash
+adaptrace body requirements/a.md --write   # writes .adaptrace/requirements/a.md.body
+# change only what needs changing in the .body
+adaptrace review requirements/a.md --body-file .adaptrace/requirements/a.md.body --by human:sato
+```
+
+- The body starts on the line after the `---` that closes the frontmatter. The one blank line right after the frontmatter is left out. Line ends are LF, and a BOM is removed
+- Given back unchanged with `--body-file`, the document does not change. A document with no body gets an empty `.body`. `--body-file` refuses an empty body, so write the body before giving it
+- If the `.body` is already there, it is not overwritten, and it is refused (`body-exists`, action `ask-person`): it may hold a body not given yet
+- A bundle not migrated is accepted too. The `.body` is not a document, so no record is written
+- `--format` is `text` (default) or `json`. `text` prints the body itself without `--write`, and the file written with it. `json` has `path`, `file`, `body` and `written`
 
 ## The time zone of `adaptrace.yml` (`adaptrace config [bundle]`)
 
