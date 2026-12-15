@@ -60,6 +60,8 @@ Commands:
   list [bundle]       A table of documents (a register or a log): --type, --state, --status
                       filter; --columns picks the frontmatter keys; deprecated ones are
                       left out unless --status is given
+  today [bundle]      Today's date in adaptrace.yml's timezone, or in --timezone (ADR-114);
+                      refused when neither gives one
   new <path>          Draft a new document with --type, --title and --set key=value: shows
                       it, its issues and the recommended keys of its type it lacks;
                       --write creates it (not when it would have errors)
@@ -95,7 +97,7 @@ Commands:
 
 Options:
   --format <format>   validate, impact, assess, extract, stale, health, sync, migrate,
-                      new, supersede, stamp, set, link, review: text | json
+                      new, supersede, stamp, set, link, review, today: text | json
                       (default text)
                       graph: mermaid | json (default mermaid)
                       board, estimate, progress: text | markdown | json (default text)
@@ -221,6 +223,8 @@ Options:
                       new: by of created (default --by)
                       stamp, set, link, review, migrate, health --keep: at of the record
                       and of modified (default now, in adaptrace.yml's timezone or UTC)
+  --timezone <name>   today: the IANA name of the time zone, such as Asia/Tokyo, in place of
+                      adaptrace.yml's timezone
   --jobs <n>          assess, estimate, conflicts, meeting: LLM calls at a time (default 4; 1 runs
                       them one by one)
   --timeout <sec>     assess, extract, estimate, conflicts, meeting: time limit for each --llm call

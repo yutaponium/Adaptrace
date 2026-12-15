@@ -36,6 +36,18 @@ export function configText(timezone?: string): string {
 // The time zone of the bundle at `root` (ADR-112), or undefined for UTC:
 // no adaptrace.yml, none in it, or one that cannot be read, which the
 // entry check refuses before anything is written.
+// An IANA name of a region (Asia/Tokyo) or UTC, that this runtime knows
+// (ADR-112, ADR-114). A typo would write every time in UTC without a word,
+// and an offset (+09:00) or an abbreviation (JST) is no name of a region:
+// both are refused.
+export function isTimeZoneName(value: string): boolean {
+  return (
+    (value === "UTC" ||
+      /^[A-Za-z][A-Za-z_]*(\/[A-Za-z0-9_+-]+)+$/.test(value)) &&
+    zoneOffset(value, Date.now()) !== null
+  );
+}
+
 export function bundleTimeZone(root: string): string | undefined {
   const config = readConfig(root);
   return config.state === "ok" ? config.timezone : undefined;
@@ -120,16 +132,10 @@ export function parseConfig(text: string): BundleConfig {
   if (timezone === undefined || timezone === null) {
     return { state: "ok", format };
   }
-  // An IANA name this runtime knows (Asia/Tokyo, UTC): a typo would write
-  // every time in UTC without a word, so it is refused.
-  if (
-    typeof timezone !== "string" ||
-    timezone.trim() !== timezone ||
-    zoneOffset(timezone, Date.now()) === null
-  ) {
+  if (typeof timezone !== "string" || !isTimeZoneName(timezone)) {
     return {
       state: "invalid",
-      message: `${CONFIG_FILE} has a timezone that is not a time zone name, such as Asia/Tokyo or UTC`,
+      message: `${CONFIG_FILE} has a timezone that is not the IANA name of a region, such as Asia/Tokyo, or UTC (not an offset such as +09:00, nor an abbreviation such as JST)`,
     };
   }
   return { state: "ok", format, timezone };

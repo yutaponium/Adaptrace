@@ -13,7 +13,7 @@ Adaptraceのバンドルは、[OKF 0.2](https://github.com/GoogleCloudPlatform/k
 - `log.md` は日付ごとの見出し（`## YYYY-MM-DD`）で、新しい順に書きます
 - 上記以外の `.md` ファイルはすべて概念の文書で、YAMLフロントマターと空でない `type` が必要です
 - ルートには、設定のファイル `adaptrace.yml` を置きます（[ADR-082](../../.adaptrace/decisions/adr-082-entry-check.md)）。キー `format` に、データ形式の版を整数で書きます。このバージョンの版は `2` です。`2` で `dependency_versions` を加えました（[ADR-088](../../.adaptrace/decisions/adr-088-dependency-hash.md)、[ADR-092](../../.adaptrace/decisions/adr-092-dependency-versions.md)）。Markdownのファイルではないので、概念の文書にはなりません。OKFでは、`index.md` のフロントマターに `okf_version` のほかのキーを書けないためです
-- `adaptrace.yml` のキー `timezone` に、IANAのタイムゾーン名（例：`Asia/Tokyo`、`UTC`）を書けます（[ADR-112](../../.adaptrace/decisions/adr-112-time-zone.md)）。省略できます。Adaptraceが今の日時を書くとき、そのタイムゾーンのUTCオフセットで書きます（例：`2026-12-15T10:00:00+09:00`）。`UTC` と、`timezone` がないときは、`Z` で書きます。対象は、記録と `modified`、`created` の既定の日時、MCPの `propose_*` の日時、`log.md` の日付の見出しです。`--at` などで渡した日時は、渡した形のまま書きます。知らないタイムゾーン名や、文字列でない値は、`adaptrace.yml` を読めないときと同じに扱い、書き込みを断ります。`format` は変わりません。古いバージョンは `timezone` を読まず、UTCで書きます
+- `adaptrace.yml` のキー `timezone` に、IANAのタイムゾーン名（例：`Asia/Tokyo`、`UTC`）を書けます（[ADR-112](../../.adaptrace/decisions/adr-112-time-zone.md)）。省略できます。Adaptraceが今の日時を書くとき、そのタイムゾーンのUTCオフセットで書きます（例：`2026-12-15T10:00:00+09:00`）。`UTC` と、`timezone` がないときは、`Z` で書きます。対象は、記録と `modified`、`created` の既定の日時、MCPの `propose_*` の日時、`log.md` の日付の見出しです。`--at` などで渡した日時は、渡した形のまま書きます。知らないタイムゾーン名や、文字列でない値は、`adaptrace.yml` を読めないときと同じに扱い、書き込みを断ります。`+09:00` のようなオフセット、`JST` のような略称、`Japan` のような地域でない別名も、同じく断ります（[ADR-114](../../.adaptrace/decisions/adr-114-today.md)）。書けるのは、`地域/都市` の形の名前と `UTC` です。`format` は変わりません。古いバージョンは `timezone` を読まず、UTCで書きます
 - `adaptrace.yml` があるディレクトリを、Adaptraceのバンドルのルートとします（[ADR-083](../../.adaptrace/decisions/adr-083-bundle-root.md)）。OKFには、ルートに必ず置くファイルがないためです。v2.x以前のバンドルには `adaptrace.yml` がないので、`adaptrace migrate` で作ります
 
 ## フロントマター
@@ -547,7 +547,7 @@ if you checked that its content is as its record records, add the hash with adap
 | `migrate-bundle` | バンドル全体を `migrate` で移行する | `no-config`、`older-format`、`bundle-not-migrated` |
 | `update-adaptrace` | Adaptraceを更新する | `newer-format`、`record-from-later-version` |
 | `fix-by-hand` | 人がファイルを直す | `unsafe-edit`（コメントや引用符のあるキー）、`unreadable-frontmatter`、`future-date`、`validate-errors`、`record-to-fix`、`invalid-config`、`draft-has-errors`、`draft-exists`、`draft-record-invalid`（LLMが作った下書き）、`record-has-errors`（`stamp` と `migrate` の記録が `validate` のエラーになる） |
-| `ask-person` | メッセージに示した対処から、人が選ぶ。`command` は `null` | `review-without-record`（内容をそのまま `stamp` で記録するか、意味が変わったなら `--meaning-changed` を付ける） |
+| `ask-person` | メッセージに示した対処から、人が選ぶ。`command` は `null` | `review-without-record`（内容をそのまま `stamp` で記録するか、意味が変わったなら `--meaning-changed` を付ける）、`no-timezone`（利用者にタイムゾーンを確認し、`--timezone` で渡す） |
 | `nothing-to-do` | 変える必要がない。指定を確認する | `nothing-to-change`、`nothing-to-record`、`no-change-since-record`、`dependency-exists`、`no-duplicate-dependency`、`already-kept` |
 
 ### 記録の更新（`adaptrace stamp`）
@@ -1061,6 +1061,19 @@ LLMの答えの形：
   - `markdown` での文書の示し方は `board` と同じで、`--link-base` でリンクにします
   - `csv` は、RFC 4180に従います。先頭の行は `path,title,` と列の名前です。行の区切りはCRLFです。日本語版のExcelで文字化けしないよう、先頭にBOMを付けます。`=`、`+`、`-`、`@` で始まる値は、表計算ソフトが数式として実行しないよう、先頭に `'` を付けます。数として読める値（`-3` など）には付けません
   - `json` は `{ "columns": [...], "documents": [{ "path", "title", "values": { 列: 値 } }] }` です
+
+## 今日の日付（`adaptrace today [bundle]`）
+
+今日の日付を、`adaptrace.yml` の `timezone` で `YYYY-MM-DD` の形で出力します（[ADR-114](../../.adaptrace/decisions/adr-114-today.md)）。skillが、`log.md` の日付の見出しや期日の判断に使う日付を、CLIが日時を書くときと同じ方法で求めるためのものです。何も書き込みません。
+
+```bash
+adaptrace today                          # adaptrace.yml の timezone で
+adaptrace today --timezone Asia/Tokyo    # timezone がないバンドルで、利用者に確認したタイムゾーンで
+```
+
+- `--timezone <名前>` を付けると、`adaptrace.yml` の代わりに、そのタイムゾーンを使います。値の決まりは `adaptrace.yml` の `timezone` と同じです。決まりに合わない値は、使い方の誤りです
+- `--timezone` がなく、`adaptrace.yml` に `timezone` もなければ断ります（`no-timezone`、対処の種類は `ask-person`）。実行環境の時計のタイムゾーンでは決めません。利用者のタイムゾーンと違うことがあるためです
+- `--format` は `text`（既定）と `json` です。`json` は `{ "date", "timezone", "offset", "source" }` です。`offset` は `+09:00` の形で、`UTC` では `Z` です。`source` は `adaptrace.yml` か `--timezone` です
 
 ## 重なる変更要求（`adaptrace conflicts [bundle]`）
 

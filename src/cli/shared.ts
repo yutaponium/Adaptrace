@@ -32,6 +32,7 @@ export const DEFAULT_BACKLOG = "backlog";
 export const OPTIONS = {
   format: { type: "string" },
   at: { type: "string" },
+  timezone: { type: "string" },
   date: { type: "string" },
   name: { type: "string" },
   references: { type: "boolean" },

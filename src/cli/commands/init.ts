@@ -1,8 +1,8 @@
 import { stat } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
-import { bundleTimeZone } from "../../config";
+import { bundleTimeZone, isTimeZoneName } from "../../config";
 import { init } from "../../init";
-import { zonedDate, zoneOffset } from "../../stamps";
+import { zonedDate } from "../../stamps";
 import {
   type Command,
   type Context,
@@ -20,7 +20,7 @@ export async function runInit({ bundleDir, values }: Context): Promise<number> {
   // log.md heading follows the bundle's own when it has one.
   const machine = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const timezone =
-    typeof machine === "string" && zoneOffset(machine, Date.now()) !== null
+    typeof machine === "string" && isTimeZoneName(machine)
       ? machine
       : undefined;
   const result = await init(root, {

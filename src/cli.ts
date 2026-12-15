@@ -23,6 +23,7 @@ import { staleCommand } from "./cli/commands/stale";
 import { stampCommand } from "./cli/commands/stamp";
 import { supersedeCommand } from "./cli/commands/supersede";
 import { syncCommand } from "./cli/commands/sync";
+import { todayCommand } from "./cli/commands/today";
 import { validateCommand } from "./cli/commands/validate";
 import {
   type Command,
@@ -54,6 +55,7 @@ const COMMANDS: readonly Command[] = [
   conflictsCommand,
   coverageCommand,
   listCommand,
+  todayCommand,
   newCommand,
   supersedeCommand,
   stampCommand,
