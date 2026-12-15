@@ -1,11 +1,6 @@
 import { expect, test } from "bun:test";
 import { unifiedDiff } from "../src/diff";
-import {
-  extractLinks,
-  forEachProseLine,
-  MAX_MARKERS,
-  tooDeep,
-} from "../src/links";
+import { extractLinks, forEachProseLine } from "../src/links";
 
 test("a fence closes only with the same character and enough length", () => {
   const body = [
@@ -66,50 +61,13 @@ test("a code span closes only with a run of backticks of the same length", () =>
   expect(extractLinks(body).map((l) => l.target)).toEqual(["/z.md", "/w.md"]);
 });
 
-test("a body past the marker limit is not parsed; ordinary ones are", () => {
+test("deep quotes and lists are read, in no time when ordinary", () => {
   const started = performance.now();
-  const quote = `${">".repeat(50000)} [a](a.md)`;
-  expect(tooDeep(quote)).toBe(true);
-  expect(extractLinks(quote)).toEqual([]);
-  // A lone CR or a BOM before it does not hide it.
-  expect(tooDeep(`x\r${quote}`)).toBe(true);
-  expect(tooDeep(`\uFEFF${quote}`)).toBe(true);
-  // Markers in a row or mixed count, one each.
-  expect(tooDeep(`${"- ".repeat(MAX_MARKERS + 1)}x`)).toBe(true);
-  expect(tooDeep(`${"- > ".repeat(40)}x`)).toBe(true);
-  expect(tooDeep(`${"> ".repeat(MAX_MARKERS)}[a](a.md)`)).toBe(false);
-  // The size alone is no limit.
-  expect(tooDeep(`${"x".repeat(2 * 1024 * 1024)}\n[a](a.md)`)).toBe(false);
-  expect(performance.now() - started).toBeLessThan(2000);
-  // The guard reads each line once.
-  const guard = performance.now();
-  tooDeep(`>${" ".repeat(500000)}>x`);
-  expect(performance.now() - guard).toBeLessThan(200);
-  // Past the limit, no line is read (validate warns instead).
-  const prose: string[] = [];
-  forEachProseLine(`${quote}\n## 2026/12/01\n## k`, (l) => prose.push(l));
-  expect(prose).toEqual([]);
-  // Lines of code count too: a fence in a list item ends with the item,
-  // which a scan line by line would not see.
-  expect(tooDeep(`- a\n  \`\`\`\n${"> ".repeat(5000)}x`)).toBe(true);
-  expect(tooDeep(`\`\`\`\n${">".repeat(70)}\n\`\`\``)).toBe(true);
-  // Nested images on one line or over a paragraph; a blank line ends it.
-  const images = `${"![".repeat(4000)}a${"](b.md)".repeat(4000)}`;
-  expect(tooDeep(images)).toBe(true);
-  expect(tooDeep(`${"[a\n\n".repeat(100)}x`)).toBe(false);
-  // A tight list or headings: each item starts over.
-  expect(tooDeep(`${"- [0, 1) [a](a.md)\n".repeat(100)}`)).toBe(false);
-  expect(tooDeep(`${"## [WIP\n".repeat(100)}`)).toBe(false);
-  expect(tooDeep(`${"1. [0, 1) [a](a.md)\n".repeat(100)}`)).toBe(false);
-  expect(tooDeep(`${"> [0, 1)\n>\n".repeat(100)}`)).toBe(false);
-  // Line by line: a table of half-open ranges is read.
-  expect(tooDeep(`${"| r | [1, 2) |\n".repeat(100)}[x](y.md)`)).toBe(false);
-  expect(tooDeep(`${"[a](b.md) ".repeat(1000)}`)).toBe(false);
-  // Spaces, a rule of dashes and ordinary nesting are read.
+  const quote = `${"> ".repeat(100)}[a](a.md)`;
+  expect(extractLinks(quote).map((l) => l.target)).toEqual(["a.md"]);
   const body = `[a](a.md)\n${" ".repeat(300)}\n\`\`\`\n${" ".repeat(5000)}{}\n\`\`\``;
-  expect(tooDeep(body)).toBe(false);
   expect(extractLinks(body).map((l) => l.target)).toEqual(["a.md"]);
-  expect(tooDeep("-".repeat(500))).toBe(false);
+  expect(performance.now() - started).toBeLessThan(2000);
   const level = (i: number) => `${"  ".repeat(i)}- [a](a.md)`;
   const nested = Array.from({ length: 30 }, (_, i) => level(i)).join("\n");
   expect(extractLinks(nested)).toHaveLength(30);

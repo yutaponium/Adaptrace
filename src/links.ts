@@ -20,68 +20,6 @@ export function offsetShift(text: string): number {
   return text.startsWith("\uFEFF") ? 1 : 0;
 }
 
-// The parser's time grows faster than the size of the body with deep
-// nesting, so a body with a line that starts with more than MAX_MARKERS
-// quote and list markers is not parsed: its links are not read (validate
-// warns nesting-too-deep), and index and log refuse to change it. Deep
-// lists over thousands of lines may still take seconds (ADR-121, a known
-// limit). The size alone is no limit: a log.md only grows.
-export const MAX_MARKERS = 64;
-
-// The quote and list markers a line starts with, read once from the start.
-function markers(line: string): number {
-  const gap = (c: string | undefined) => c === " " || c === "\t";
-  let count = 0;
-  let i = 0;
-  while (i < line.length) {
-    const c = line[i] as string;
-    if (c === " " || c === "\t") i++;
-    else if (c === ">") {
-      count++;
-      i++;
-    } else if ((c === "-" || c === "*" || c === "+") && gap(line[i + 1])) {
-      count++;
-      i += 2;
-    } else if (c >= "0" && c <= "9") {
-      let k = i;
-      while (
-        k < line.length &&
-        k - i < 9 &&
-        (line[k] as string) >= "0" &&
-        (line[k] as string) <= "9"
-      )
-        k++;
-      if (!((line[k] === "." || line[k] === ")") && gap(line[k + 1]))) break;
-      count++;
-      i = k + 2;
-    } else break;
-  }
-  return count;
-}
-
-// Whether a line starts with more than MAX_MARKERS markers, or its
-// brackets nest more than MAX_MARKERS deep (nested images, "![![![..."),
-// which the parser's time grows with too. Brackets are counted line by
-// line: the guard is against nesting made by mistake, and nesting spread
-// over lines, or crafted with escaped brackets or brackets in code, can get
-// past it, a known limit (ADR-121). Every line counts, lines of code too:
-// where code ends is the parser's to say (a fence in a list item ends with
-// the item), and a scan that guessed it could be led to pass a deep line.
-// Lines end at CRLF, CR or LF, as the parser reads them.
-export function tooDeep(body: string): boolean {
-  for (const line of body.replace(/^\uFEFF/, "").split(/\r\n|\r|\n/)) {
-    if (markers(line) > MAX_MARKERS) return true;
-    let brackets = 0;
-    for (const c of line) {
-      if (c === "[") {
-        brackets++;
-        if (brackets > MAX_MARKERS) return true;
-      } else if (c === "]" && brackets > 0) brackets--;
-    }
-  }
-  return false;
-}
-
 export function parseMarkdown(text: string): Root {
   return fromMarkdown(text);
 }
@@ -143,9 +81,6 @@ interface ReadLink {
 
 // The syntax tree and its links, as extractLinks reads them.
 function readLinks(body: string): { root: Root; links: ReadLink[] } {
-  if (tooDeep(body)) {
-    return { root: { type: "root", children: [] }, links: [] };
-  }
   const root = parseMarkdown(body);
   const definitions = new Map<string, string>();
   const parents = new Map<Nodes, Parent>();
@@ -315,9 +250,6 @@ export function forEachProseLine(
 ) {
   const code = new Set<number>();
   const lineOf = lineIndex(body);
-  // Too deep to parse: no line is read; validate warns nesting-too-deep,
-  // and log refuses to write.
-  if (tooDeep(body)) return;
   walk(parseMarkdown(body), (node) => {
     const from = node.position?.start.offset;
     const to = node.position?.end.offset;

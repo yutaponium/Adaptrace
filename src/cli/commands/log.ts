@@ -1,7 +1,6 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { CONFIG_FILE, isTimeZoneName } from "../../config";
-import { tooDeep } from "../../links";
 import { LOG_FILE, LOG_LABEL, planLog } from "../../log";
 import { why } from "../../refusal";
 import { zonedDate } from "../../stamps";
@@ -62,13 +61,6 @@ export async function runLog({ bundleDir, values }: Context): Promise<number> {
       throw new UsageError(`cannot read ${LOG_FILE}: ${e.message}`);
     },
   );
-  // Its headings would not be read, code blocks and all (see tooDeep).
-  if (before !== null && tooDeep(before)) {
-    throw failure({
-      ...why("unsafe-edit", LOG_FILE),
-      error: `${LOG_FILE} has a line that starts with more than 64 quote and list markers; add the line by hand`,
-    });
-  }
   const plan = planLog(before, date, label, message);
   const write = values.write === true && !plan.duplicate;
   if (write) {
