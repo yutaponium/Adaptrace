@@ -1077,7 +1077,7 @@ adaptrace today --timezone Asia/Tokyo    # timezone がないバンドルで、�
 
 ## 作業の初めの確認（`adaptrace info [bundle]`）
 
-skillが作業の初めに確かめることを、1回の実行で出力します（[ADR-115](../../.adaptrace/decisions/adr-115-info.md)）。何も書き込まず、断りません。終了コードは、使い方の誤りでなければ0です。
+skillが作業の初めに確認することを、1回の実行で出力します（[ADR-115](../../.adaptrace/decisions/adr-115-info.md)）。何も書き込まず、断りません。終了コードは、使い方の誤りでなければ0です。
 
 ```bash
 adaptrace info --format json

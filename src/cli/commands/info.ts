@@ -1,5 +1,5 @@
 import { readdirSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join, relative, sep } from "node:path";
 import pkg from "../../../package.json";
 import { CONFIG_FILE, FORMAT, readConfig } from "../../config";
 import { FEATURES } from "../../features";
@@ -75,7 +75,8 @@ export function candidates(start: string): string[] {
       return;
     }
     if (entries.some((e) => e.isFile() && e.name === CONFIG_FILE)) {
-      found.push(relative(start, dir) || ".");
+      // The same on every OS: a path with /.
+      found.push(relative(start, dir).split(sep).join("/") || ".");
     }
     if (depth === CANDIDATE_DEPTH) return;
     for (const e of entries) {
