@@ -65,6 +65,9 @@ Commands:
   info [bundle]       What a skill checks first, writing nothing (ADR-115): the version and
                       its features, the bundle, whether it is migrated, its timezone and
                       today's date, and directories with adaptrace.yml up to two levels down
+  log [bundle]        Add a line to log.md under today's heading with --label and --message
+                      (ADR-116): the CLI places the heading and the line (shows it; --write
+                      writes it; a line already there is not written again)
   new <path>          Draft a new document with --type, --title and --set key=value: shows
                       it, its issues and the recommended keys of its type it lacks;
                       --write creates it (not when it would have errors)
@@ -100,7 +103,7 @@ Commands:
 
 Options:
   --format <format>   validate, impact, assess, extract, stale, health, sync, migrate,
-                      new, supersede, stamp, set, link, review, today, info:
+                      new, supersede, stamp, set, link, review, today, info, log:
                       text | json (default text)
                       graph: mermaid | json (default mermaid)
                       board, estimate, progress: text | markdown | json (default text)
@@ -109,7 +112,7 @@ Options:
   --backlog <dir>     sync, board, estimate, stale, coverage, mcp: the Backlog.md directory
                       (default ${DEFAULT_BACKLOG})
   --direction <dir>   sync: both | import | export (default both)
-  --write             sync: write the changes instead of only showing them
+  --write             sync, log: write the changes instead of only showing them
                       extract, meeting, new: create the drafted files
                       migrate: write the documents and adaptrace.yml
                       supersede, stamp, set, link, review, health --keep: write the
@@ -168,6 +171,8 @@ Options:
                       --reason and --by; shows the change, --write applies it (ADR-106)
   --unkeep <spec>     health: remove such a record; --by, --write as for --keep
   --reason <text>     health --keep: why the suggestion is kept
+  --label <word>      log: the label of the line, one word of letters (Creation, Update ...)
+  --message <text>    log: the line's text, one line
   --body-file <file>  new: the body ('-' reads stdin; default a heading with the title); <path>.body
                       beside the new document is removed once it is written. review, stamp:
                       the new body of one document, written with its record (ADR-111); for
@@ -226,7 +231,7 @@ Options:
                       new: by of created (default --by)
                       stamp, set, link, review, migrate, health --keep: at of the record
                       and of modified (default now, in adaptrace.yml's timezone or UTC)
-  --timezone <name>   today: the IANA name of the time zone, such as Asia/Tokyo, in place of
+  --timezone <name>   today, log: the IANA name of the time zone, such as Asia/Tokyo, in place of
                       adaptrace.yml's timezone
   --jobs <n>          assess, estimate, conflicts, meeting: LLM calls at a time (default 4; 1 runs
                       them one by one)

@@ -9,6 +9,8 @@ export const FEATURES = [
   "dedupe",
   // adaptrace info (ADR-115).
   "info",
+  // adaptrace log (ADR-116).
+  "log",
   // new takes --at, --created-at and --created-by (ADR-110).
   "new-at",
   // A refusal is printed as JSON with --format json (ADR-107).

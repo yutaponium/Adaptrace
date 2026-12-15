@@ -13,6 +13,7 @@ import { infoCommand } from "./cli/commands/info";
 import { initCommand } from "./cli/commands/init";
 import { linkCommand } from "./cli/commands/link";
 import { listCommand } from "./cli/commands/list";
+import { logCommand } from "./cli/commands/log";
 import { mcpCommand } from "./cli/commands/mcp";
 import { meetingCommand } from "./cli/commands/meeting";
 import { migrateCommand } from "./cli/commands/migrate";
@@ -58,6 +59,7 @@ const COMMANDS: readonly Command[] = [
   listCommand,
   todayCommand,
   infoCommand,
+  logCommand,
   newCommand,
   supersedeCommand,
   stampCommand,
