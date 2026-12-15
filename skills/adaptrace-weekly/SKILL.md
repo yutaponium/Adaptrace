@@ -53,7 +53,7 @@ Adaptraceのskillに共通の決まり。
   - 依存関係のキーは `adaptrace link`（下の「依存関係を変えるとき」）、`supersedes` は `adaptrace supersede` で追加し、`adaptrace link --remove` で外す。`set` は、これらのキーと記録のキー（`generated`、`verified`、`modified`、`created`、`timestamp`、`review_requested`、`resource_sha256`、`content_sha256`、`dependency_versions`）を断る。`resource_sha256` は、`review --files` で記録する
   - 既存の文書の本文は、手で書き換えない（ADR-111）。新しい本文の全体を、文書の隣の `<文書のパス>.body` に、ファイルを書くツールで書く。書き方は、下の新しい文書の1と同じである。フロントマターは書かない。その `.body` を、記録するコマンドに `--body-file` で渡す。見直しは `adaptrace review <文書> --body-file <.bodyのパス> --by human:<ID> --at <日時>`（下の「見直しを記録するとき」）、見直しでない変更（skillの手順で本文に追記したときなど）は `adaptrace stamp <文書> --body-file <.bodyのパス> --by <by> --at <日時>` で記録する。`by` と `at` は、skillの手順が `generated` に書くと決めた値にする
     - `--write` を付けずに実行すると、本文の差分と記録をプレビューする。文書は変えない。その出力で承認を得てから、`--write` を付けて実行する。コマンドが本文と記録を1回で書き、`.body` を削除する。`.body` は承認の前に書いてよい
-    - 承認を得られなければ、`.body` を修正してプレビューし直すか、削除する。文書は変わっていない。「was not removed」と出たら、`.body` が読んだ後に変わっている。文書は書けているので、`.body` を利用者に示して扱いを尋ねる
+    - 承認を得られなければ、`.body` を修正してプレビューし直すか、削除する。このコマンドは文書を変えていない。ただし、前の操作（`link` や `set`）をすでに書いていれば、その変更は残る。そのことを利用者に伝え、報告に書く。「was not removed」と出たら、`.body` が読んだ後に変わっている。文書は書けているので、`.body` を利用者に示して扱いを尋ねる
     - 利用者が手で変えて、記録のないままの本文は、`--body-file` を付けずに `review` か `stamp` で記録する
   - 新しい文書は、`adaptrace new` で作る（ADR-110）。フロントマターを手で書いて作らない。次の順に行う
     1. 本文を、作る文書の隣の `<文書のパス>.body` に、ファイルを書くツール（Writeなど）で書く。名前は、`.md` まで含めた文書のパスに `.body` を付けたものにする（例：`.adaptrace/tasks/x.md.body`）。本文の見出しも書く。フロントマターは書かない。例やskillの手順の `.adaptrace/` は、既定のバンドルの場所である。バンドルがほかの場所にあれば、そのディレクトリに置き換える。`---` で始まると、`new` が断る。`.md` ではないので、`validate` は文書として扱わない。文書ではなく、`new` に渡すファイルなので、承認の前に書いてよい
