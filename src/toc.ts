@@ -135,16 +135,19 @@ export function planToc(
       absent.push(path);
       continue;
     }
-    // Only whole lines are removed: a link that goes on to the next line
-    // would leave the rest of it behind.
+    // Only a list item (or a block) that is that one line is removed:
+    // a link, an item or a paragraph that goes on to the next line would
+    // leave the rest of it behind.
     const split = linkSpans(text, 0).some(
-      (l) => l.endLine !== l.line && resolvePath(l.target, file) === path,
+      (l) =>
+        resolvePath(l.target, file) === path &&
+        (l.blockLine !== l.line || l.blockEndLine !== l.line),
     );
     if (split) {
       return {
         code: "unsafe-edit",
         path: file,
-        error: `${file} has a link to ${path} that goes on to the next line; remove it by hand`,
+        error: `${file} links to ${path} in a list item or paragraph of more than one line; remove it by hand`,
       };
     }
     // Split on LF alone: a CRLF line keeps its CR.

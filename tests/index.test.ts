@@ -115,6 +115,15 @@ test("planToc refuses a change that would not read back as planned", () => {
     code: "unsafe-edit",
     path: "t/index.md",
   });
+  for (const text of [
+    "# T\n\n* [A](a.md)\n  Summary of A\n* [B](b.md)\n",
+    "# T\n\n* [A](a.md)\n  * child\n",
+    "# T\n\nSee\n[A](a.md)\n",
+  ]) {
+    expect(
+      planToc(files({ "t/index.md": text }), [], ["t/a.md"], undefined),
+    ).toMatchObject({ code: "unsafe-edit", path: "t/index.md" });
+  }
   const quoted = files({
     "t/index.md": "# T\n\n> * [A](a.md)\n> * [B](b.md)\n",
   });

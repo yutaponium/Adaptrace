@@ -49,11 +49,15 @@ export function extractLinks(body: string, firstLine = 1): BodyLink[] {
   }));
 }
 
-// The links of extractLinks, each with the line where it ends.
-export function linkSpans(
-  body: string,
-  firstLine = 1,
-): (BodyLink & { endLine: number })[] {
+export interface LinkSpan extends BodyLink {
+  // The lines of the list item that holds the link, or else of the block
+  // at the top of the body that holds it.
+  blockLine: number;
+  blockEndLine: number;
+}
+
+// The links of extractLinks, each with the lines of what holds it.
+export function linkSpans(body: string, firstLine = 1): LinkSpan[] {
   const root = parseMarkdown(body);
   const definitions = new Map<string, string>();
   const parents = new Map<Nodes, Parent>();
@@ -64,7 +68,17 @@ export function linkSpans(
       if (!definitions.has(d.identifier)) definitions.set(d.identifier, d.url);
     }
   });
-  const links: (BodyLink & { endLine: number })[] = [];
+  const links: LinkSpan[] = [];
+  const holder = (node: Nodes): Nodes => {
+    let n = node;
+    for (let p = parents.get(n); p !== undefined; p = parents.get(n)) {
+      if (p.type === "listItem" || p.type === "root") {
+        return p.type === "listItem" ? (p as Nodes) : n;
+      }
+      n = p as Nodes;
+    }
+    return n;
+  };
   walk(root, (node) => {
     let target: string | undefined;
     if (node.type === "link") {
@@ -84,12 +98,13 @@ export function linkSpans(
       target = definitions.get(node.identifier);
     }
     const line = node.position?.start.line;
-    const end = node.position?.end.line;
-    if (target && line !== undefined && end !== undefined) {
+    const block = holder(node).position;
+    if (target && line !== undefined && block !== undefined) {
       links.push({
         target,
         line: firstLine + line - 1,
-        endLine: firstLine + end - 1,
+        blockLine: firstLine + block.start.line - 1,
+        blockEndLine: firstLine + block.end.line - 1,
       });
     }
   });
