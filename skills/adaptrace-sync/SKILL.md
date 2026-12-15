@@ -44,7 +44,7 @@ description: AdaptraceのバンドルのタスクとBacklog.mdのタスクを、
 
 | 場面 | 書き方 | 例 |
 |---|---|---|
-| コマンドに渡す文書 | バンドルの中のパス。先頭の `/` と `.md` は、あってもなくてもよい。このskillでは、`/` を付けず、`.md` を付けて書く | `adaptrace sync --resolve tasks/manual.md=backlog` |
+| コマンドに渡す文書 | バンドルの中のパス。先頭の `/` は、あってもなくてもよい。`--resolve` の値には `.md` が要る。このskillでは、`/` を付けず、`.md` を付けて書く | `adaptrace sync --resolve tasks/manual.md=backlog` |
 | フロントマターのキーの値 | バンドルの中のパス。先頭に `/` を付ける | `depends_on: /tasks/login-mfa.md` |
 | Backlog.mdのタスク | `--backlog` のディレクトリの中のパス | `tasks/back-12 - 設計書を書く.md` |
 

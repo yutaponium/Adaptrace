@@ -258,7 +258,7 @@ adaptrace new tasks/stock-allocation.md --type Task --title "倉庫ごとの在�
    - `errors` が `true` なら、`newIssues` のエラーの原因を説明する。そのままでは書き込めない
    - 断ったら、`reference.md` の「CLIが断ったとき」のとおりに、`--format json` の出力の `refused` の `code` で判断する。英語のメッセージの文言では判断しない。このskillでは、次の `code` を次のように扱う
      - `unsafe-edit`：その文書のフロントマターを、利用者に手で修正してもらう。修正の後で、もう一度実行する
-     - `unrecorded-change`：新しい判断の内容が記録のないまま変わっている。変わった内容を利用者に確認する。承認を得たら、`adaptrace stamp <新しい判断> --by <by> --write` で記録してから、もう一度実行する。`by` は、変更した人を利用者に確認して、その人の `human:<ID>` にする。分からなければ、利用者の `human:<ID>` にする。どちらも、gitの作者などから推測した値は、案として示して確認を得てから使う
+     - `unrecorded-change`：`path` の文書の内容が、記録のないまま変わっている。`path` が新しい判断でなければ、その文書について、`reference.md` の `record-change-first` のとおりに扱う。新しい判断なら、変わった内容を利用者に確認する。承認を得たら、`adaptrace stamp <新しい判断> --by <by> --write` で記録してから、もう一度実行する。`by` は、変更した人を利用者に確認して、その人の `human:<ID>` にする。分からなければ、利用者の `human:<ID>` にする。どちらも、gitの作者などから推測した値は、案として示して確認を得てから使う
      - `future-date`：`path` の文書の日時か、記録か依頼の日時が今より先である。入力の誤りと考えられるので、正しい日時を利用者に確認し、修正の差分を示して承認を得る
      - `invalid-review-requested`：その文書の `review_requested` の形が正しくない。利用者に手で修正してもらう
    - この取り込みの中で新しい判断の本文を修正するときは、修正した本文を `.adaptrace/<新しい判断のパス>.body` に書き、`adaptrace stamp <新しい判断> --body-file .adaptrace/<新しい判断のパス>.body --by <エージェント>/<モデルのID>` で、本文と記録を1回で書く。プレビューで承認を得てから `--write` を付ける。置き換えより前に書く
