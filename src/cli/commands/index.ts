@@ -2,7 +2,6 @@ import { readFile, unlink, writeFile } from "node:fs/promises";
 import { isAbsolute, join, posix, relative, resolve, sep } from "node:path";
 import { unifiedDiff } from "../../diff";
 import { findConcept } from "../../impact";
-import { resolvePath } from "../../links";
 import { why } from "../../refusal";
 import { INDEX_FILE, indexOf, linksTo, planToc, type TocAdd } from "../../toc";
 import { changedSince, createNew } from "../../write-check";
@@ -24,7 +23,12 @@ import {
 // one an index.md links to is taken (the document may be gone).
 function removedCandidates(root: string, arg: string): string[] {
   const onDisk = relative(resolve(root), resolve(arg)).split(sep).join("/");
-  const asBundle = resolvePath(`/${arg.replace(/^\/+/, "")}`, "");
+  // A path, not a URL: "#", "?" and "%" are part of the name.
+  const normal = posix.normalize(arg.replace(/^\/+/, ""));
+  const asBundle =
+    normal === ".." || normal.startsWith("../") || normal === "."
+      ? null
+      : normal;
   const found = [asBundle];
   if (onDisk !== "" && !onDisk.startsWith("..") && !isAbsolute(onDisk)) {
     found.push(onDisk);

@@ -55,6 +55,8 @@ export interface LinkSpan extends BodyLink {
   // CommonMark reads as one paragraph).
   blockLine: number;
   blockEndLine: number;
+  // Whether that is a list item.
+  inList: boolean;
 }
 
 // The links of extractLinks, each with the lines of what holds it.
@@ -99,13 +101,15 @@ export function linkSpans(body: string, firstLine = 1): LinkSpan[] {
       target = definitions.get(node.identifier);
     }
     const line = node.position?.start.line;
-    const block = holder(node).position;
+    const held = holder(node);
+    const block = held.position;
     if (target && line !== undefined && block !== undefined) {
       links.push({
         target,
         line: firstLine + line - 1,
         blockLine: firstLine + block.start.line - 1,
         blockEndLine: firstLine + block.end.line - 1,
+        inList: held.type === "listItem",
       });
     }
   });

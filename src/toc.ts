@@ -75,11 +75,17 @@ function lineTargets(text: string, file: string): Map<number, Set<string>> {
   return targets;
 }
 
-// The bundle paths a file links to, each as many times as linked, sorted.
+// The bundle paths a file links to, each with whether it is in a list
+// item ("path\tlist"), as many times as linked, sorted.
 function allTargets(text: string | null, file: string): string[] {
   if (text === null) return [];
-  return [...lineTargets(text, file).values()]
-    .flatMap((set) => [...set])
+  return linkSpans(text, 0)
+    .flatMap((l) => {
+      const resolved = resolvePath(l.target, file);
+      return resolved === null
+        ? []
+        : [`${resolved}\t${l.inList ? "list" : "block"}`];
+    })
     .sort();
 }
 
@@ -212,14 +218,18 @@ export function planToc(
   }
   const changed = [...files.values()].filter((f) => f.before !== f.text);
   // Read back as validate reads it, each file links to what it did, less
-  // the removed paths, and to the added ones. Else a line went where it is
-  // not read as a link (in a code block or an HTML block left open, say), or
-  // the change touched other links: a person fixes the file first.
+  // the removed paths, and to the added ones in list items; the other links
+  // stay in a list item or out of one as they were. Else a line went where
+  // it is not read as a link (in a code block or an HTML block left open,
+  // say), or the change touched other links (a list that became paragraph
+  // text): a person fixes the file first.
   for (const f of changed) {
     const drop = gone.get(f.path) ?? new Set<string>();
     const want = [
-      ...allTargets(f.before, f.path).filter((t) => !drop.has(t)),
-      ...(added.get(f.path) ?? []),
+      ...allTargets(f.before, f.path).filter(
+        (t) => !drop.has(t.split("\t")[0] ?? ""),
+      ),
+      ...(added.get(f.path) ?? []).map((p) => `${p}\tlist`),
     ].sort();
     const got = allTargets(f.text, f.path);
     if (want.join("\n") !== got.join("\n")) {

@@ -124,6 +124,12 @@ test("planToc refuses a change that would not read back as planned", () => {
       planToc(files({ "t/index.md": text }), [], ["t/a.md"], undefined),
     ).toMatchObject({ code: "unsafe-edit", path: "t/index.md" });
   }
+  const ordered = files({
+    "t/index.md": "# I\n\nText\n1. [A](a.md)\n2. [B](b.md)\n",
+  });
+  expect(planToc(ordered, [], ["t/a.md"], undefined)).toMatchObject({
+    code: "unsafe-edit",
+  });
   const quoted = files({
     "t/index.md": "# T\n\n> * [A](a.md)\n> * [B](b.md)\n",
   });
@@ -339,6 +345,16 @@ test("index previews, writes, and refuses as the writing commands do", async () 
   expect(await readFile(join(dir, "tasks/index.md"), "utf8")).toBe(
     "# Tasks\n\n* [Task A](a.md)\n",
   );
+  // "#" is part of the name, not a fragment.
+  await writeFile(
+    join(dir, "tasks/index.md"),
+    "# Tasks\n\n* [C](c.md)\n* [C sharp](c%23.md)\n",
+  );
+  await cli(["index", "--remove", "tasks/c#.md", "--bundle", dir, "--write"]);
+  expect(await readFile(join(dir, "tasks/index.md"), "utf8")).toBe(
+    "# Tasks\n\n* [C](c.md)\n",
+  );
+  await writeFile(join(dir, "tasks/index.md"), "# Tasks\n\n* [Task A](a.md)\n");
   // A new directory: index.md made, the root links to it.
   await mkdir(join(dir, "notes"));
   await writeFile(join(dir, "notes/n.md"), doc("N"));
