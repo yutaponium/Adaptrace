@@ -116,18 +116,40 @@ function readLinks(body: string): { root: Root; links: ReadLink[] } {
   return { root, links };
 }
 
+// The index (from 0) of the line an offset is on, counting LF only, as the
+// callers split lines: the parser also ends a line at a lone CR.
+function lineIndex(body: string): (offset: number) => number {
+  const breaks: number[] = [];
+  for (let i = body.indexOf("\n"); i >= 0; i = body.indexOf("\n", i + 1)) {
+    breaks.push(i);
+  }
+  return (offset) => {
+    let lo = 0;
+    let hi = breaks.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if ((breaks[mid] ?? 0) < offset) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo;
+  };
+}
+
 // The links of extractLinks, each with the lines of what holds it.
 export function linkSpans(body: string, firstLine = 1): LinkSpan[] {
   const spans: LinkSpan[] = [];
+  const lineOf = lineIndex(body);
   for (const { target, node, holder } of readLinks(body).links) {
-    const line = node.position?.start.line;
+    const at = node.position?.start.offset;
     const block = holder.position;
-    if (line === undefined || block === undefined) continue;
+    const from = block?.start.offset;
+    const to = block?.end.offset;
+    if (at === undefined || from === undefined || to === undefined) continue;
     spans.push({
       target,
-      line: firstLine + line - 1,
-      blockLine: firstLine + block.start.line - 1,
-      blockEndLine: firstLine + block.end.line - 1,
+      line: firstLine + lineOf(at),
+      blockLine: firstLine + lineOf(from),
+      blockEndLine: firstLine + lineOf(to),
     });
   }
   return spans;
@@ -203,10 +225,12 @@ export function forEachProseLine(
   visit: (line: string, index: number) => void,
 ) {
   const code = new Set<number>();
+  const lineOf = lineIndex(body);
   walk(parseMarkdown(body), (node) => {
-    if (node.type !== "code" || node.position === undefined) return;
-    const { start, end } = node.position;
-    for (let l = start.line; l <= end.line; l++) code.add(l - 1);
+    const from = node.position?.start.offset;
+    const to = node.position?.end.offset;
+    if (node.type !== "code" || from === undefined || to === undefined) return;
+    for (let l = lineOf(from); l <= lineOf(to); l++) code.add(l);
   });
   body.split("\n").forEach((line, i) => {
     if (!code.has(i)) visit(line, i);

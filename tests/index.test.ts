@@ -167,6 +167,10 @@ test("planToc refuses a change that would not read back as planned", () => {
   expect(ok(planToc(numbered, [], ["t/a.md"], undefined)).files[0]?.text).toBe(
     "# T\n\n2. [B](b.md)\n",
   );
+  const cr = files({ "t/index.md": "# T\r\r* [b](b.md)\n* [a](a.md)\n" });
+  expect(ok(planToc(cr, [], ["t/a.md"], undefined)).files[0]?.text).toBe(
+    "# T\r\r* [b](b.md)\n",
+  );
   const quoted = files({
     "t/index.md": "# T\n\n> * [A](a.md)\n> * [B](b.md)\n",
   });

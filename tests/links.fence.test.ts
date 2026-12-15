@@ -65,3 +65,13 @@ test("a body nested deeper than the call stack is read", () => {
   const body = `${">".repeat(50000)} [a](a.md)`;
   expect(extractLinks(body).map((l) => l.target)).toEqual(["a.md"]);
 });
+
+test("lines are counted at LF only, as callers split them", () => {
+  expect(extractLinks("a\r[b](b.md)\n[c](c.md)", 1)).toEqual([
+    { target: "b.md", line: 1 },
+    { target: "c.md", line: 2 },
+  ]);
+  const prose: string[] = [];
+  forEachProseLine("a\r```\n# h\n```\n# k", (line) => prose.push(line));
+  expect(prose).toEqual(["# k"]);
+});
