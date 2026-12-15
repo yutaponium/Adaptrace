@@ -430,7 +430,7 @@ function checkReserved(bundle: Bundle, issues: Issue[]) {
         file: file.path,
         line: file.bodyLine,
         message:
-          "the body is over 1 MiB, or a line starts with more than 64 quote and list markers: it is not parsed, and its links are not read",
+          "the body has a line that starts with more than 64 quote and list markers: it is not parsed, and its links are not read",
       });
     }
     if (file.name === "log.md") {

@@ -122,7 +122,7 @@ Adaptraceのバンドルは、[OKF 0.2](https://github.com/GoogleCloudPlatform/k
 | warning | `invalid-sources` | `sources` がマッピングのリストでない。この形は `stale` で追跡されず、根拠の推奨キーにも数えない |
 | warning | `dependency-deadlock` | 文書どうしが互いに待っている（下の「デッドロック」） |
 | warning | `broken-link` | 本文のリンク先が存在しない。OKFでは壊れたリンクが許されるため、警告にする |
-| warning | `nesting-too-deep` | 本文が1MiBを超えるか、行頭の引用の記号とリストの記号が64個を超える行がある。解析の時間が大きさより速く増えるので、本文を解析せず、リンクを確認しない。この上限の内側でも、深いリストが数千行続く本文は、解析に数秒以上かかることがある（既知の制限） |
+| warning | `nesting-too-deep` | 本文に、行頭の引用の記号とリストの記号が64個を超える行がある。解析の時間が入れ子の深さより速く増えるので、本文を解析せず、リンクを確認しない。本文の大きさには上限を設けない。この上限の内側でも、深いリストが数千行続く本文は、解析に数秒以上かかることがある（既知の制限） |
 | warning | `missing-resource` | `resource` か `sources[].resource` が指すローカルのファイルが存在しないか、通常のファイルでない（下の「Markdown以外のファイル」） |
 | warning | `invalid-sha256` | `resource_sha256` か `sources[].sha256` が、16進数64桁の文字列でない |
 | warning | `unlinked-sha256` | SHA-256を記録しているのに、指す値がローカルのファイルとして読めない（`/pm/...` と書いたなど）。追跡されていない |

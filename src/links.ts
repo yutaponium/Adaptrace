@@ -21,12 +21,12 @@ export function offsetShift(text: string): number {
 }
 
 // The parser's time grows faster than the size of the body with deep
-// nesting, so a body is not parsed past two plain limits: its links are not
-// read (validate warns nesting-too-deep), and index and log refuse to
-// change it. Deep lists over thousands of lines may still take seconds
-// (ADR-121, a known limit).
+// nesting, so a body with a line that starts with more than MAX_MARKERS
+// quote and list markers is not parsed: its links are not read (validate
+// warns nesting-too-deep), and index and log refuse to change it. Deep
+// lists over thousands of lines may still take seconds (ADR-121, a known
+// limit). The size alone is no limit: a log.md only grows.
 export const MAX_MARKERS = 64;
-export const MAX_BODY_BYTES = 1024 * 1024;
 
 // The quote and list markers a line starts with, read once from the start.
 function markers(line: string): number {
@@ -59,11 +59,9 @@ function markers(line: string): number {
   return count;
 }
 
-// Whether the body is past the limits: over MAX_BODY_BYTES, or a line that
-// starts with more than MAX_MARKERS markers. Lines end at CRLF, CR or LF,
-// as the parser reads them.
+// Whether a line starts with more than MAX_MARKERS markers. Lines end at
+// CRLF, CR or LF, as the parser reads them.
 export function tooDeep(body: string): boolean {
-  if (Buffer.byteLength(body, "utf8") > MAX_BODY_BYTES) return true;
   return body
     .replace(/^\uFEFF/, "")
     .split(/\r\n|\r|\n/)

@@ -3,7 +3,6 @@ import { unifiedDiff } from "../src/diff";
 import {
   extractLinks,
   forEachProseLine,
-  MAX_BODY_BYTES,
   MAX_MARKERS,
   tooDeep,
 } from "../src/links";
@@ -67,7 +66,7 @@ test("a code span closes only with a run of backticks of the same length", () =>
   expect(extractLinks(body).map((l) => l.target)).toEqual(["/z.md", "/w.md"]);
 });
 
-test("a body past the limits is not parsed; ordinary ones are", () => {
+test("a body past the marker limit is not parsed; ordinary ones are", () => {
   const started = performance.now();
   const quote = `${">".repeat(50000)} [a](a.md)`;
   expect(tooDeep(quote)).toBe(true);
@@ -79,8 +78,8 @@ test("a body past the limits is not parsed; ordinary ones are", () => {
   expect(tooDeep(`${"- ".repeat(MAX_MARKERS + 1)}x`)).toBe(true);
   expect(tooDeep(`${"- > ".repeat(40)}x`)).toBe(true);
   expect(tooDeep(`${"> ".repeat(MAX_MARKERS)}[a](a.md)`)).toBe(false);
-  // A body over the size limit.
-  expect(tooDeep(`${"x".repeat(MAX_BODY_BYTES)}\n[a](a.md)`)).toBe(true);
+  // The size alone is no limit.
+  expect(tooDeep(`${"x".repeat(2 * 1024 * 1024)}\n[a](a.md)`)).toBe(false);
   expect(performance.now() - started).toBeLessThan(2000);
   // The guard reads each line once.
   const guard = performance.now();
