@@ -119,7 +119,7 @@ Shared rules of the Adaptrace skills. The rules used only in some situations are
 
 ## 2. Create the new decision document
 
-Create it with `adaptrace new` ("Recording dates and times, and changing the frontmatter" in "Shared conventions"). Write the body to `.adaptrace/<path>.md.body`, show the `new` preview as the diff, get approval, and run it with `--write`. Add `--by <agent>/<model ID>`. `adaptrace supersede` cannot run until the new decision exists, so create it before step 3.
+Create it with `adaptrace new` ("Recording dates and times, and changing the frontmatter" in "Shared conventions"). Write the body to `.adaptrace/<path>.body`, show the `new` preview as the diff, get approval, and run it with `--write`. Add `--by <agent>/<model ID>`. `adaptrace supersede` cannot run until the new decision exists, so create it before step 3.
 
 - Match the path and name to the existing decisions (if there are up to `adr-0012`, the next is `adr-0013`).
 - Match `type` and `state` to the values the existing decisions use.
@@ -141,7 +141,7 @@ adaptrace new decisions/adr-0013-session-db.md --type Decision --title "ADR-0013
 1. Run `adaptrace supersede <old decision> <new decision> --by human:<ID> --format json`. It returns the list of changes without writing. Do not give `--at`. From here on, give `supersede` the same `--by` every time, so that the recorder in the diffs shown matches what is written. `supersede` refuses to run without `--by`.
    - If `errors` is `true`, explain the cause of the errors in `newIssues`. It cannot be written as it is.
    - If it refuses, judge by `code` of `refused` in the `--format json` output, as "When the CLI refuses" in `reference.md` says. Do not go by the wording of the English message. In this skill, handle these codes as follows
-     - `unsafe-edit`: have the user fix that document's frontmatter by hand. You may propose the fix, but write it only after approval. Run the command again after the fix.
+     - `unsafe-edit`: if `path` is `null`, the documents are named in `message`. Have the user fix the frontmatter of those documents by hand. You may propose the fix, but write it only after approval. Run the command again after the fix.
      - `unrecorded-change`: the content of the document in `path` changed without a record. If `path` is not the new decision, handle that document as `record-change-first` in `reference.md` says. If it is, the new decision's content changed without a record. Confirm the change with the user. After approval, record it with `adaptrace stamp <new decision> --by <by> --write`, and then run it again. For `by`, use the `human:<ID>` of the person who made the change, as the user confirms it, and otherwise the user's `human:<ID>`. A value guessed from the git author and the like is shown as a proposal and used only after the user confirms.
      - `future-date`: the date of the document in `path`, the new decision's date, or the date of a record or request, is ahead of now, likely a typo. Ask the user for the right date, show the diff that fixes it, and get approval.
      - `invalid-review-requested`: the `review_requested` of that document has the wrong form. Have the user fix it by hand. You may propose the fix, but write it only after approval.

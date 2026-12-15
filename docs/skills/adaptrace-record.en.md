@@ -141,7 +141,7 @@ Sort what you read into the following, put it in a table, and confirm it with th
 ## 2. Create the record of the exchange
 
 1. Decide the path: `communications/<date>-<short name>` (for example, `communications/2026-11-27-call-csv`). Write `<short name>` with lowercase letters, digits and `-`. If the path exists, add `-2`, `-3`.
-2. Write the body to `.adaptrace/<path>.md.body` with the tool that writes files (for example, `.adaptrace/communications/2026-11-27-call-csv.md.body`). Follow "Recording dates and times, and changing the frontmatter" in "Shared conventions". Start the body with the title heading (`# <title>`).
+2. Write the body to `.adaptrace/<path>.body` with the tool that writes files (for example, `.adaptrace/communications/2026-11-27-call-csv.md.body`). Follow "Recording dates and times, and changing the frontmatter" in "Shared conventions". Start the body with the title heading (`# <title>`).
 3. Show the draft without writing. Write one `--set` per key. For several participants, repeat `--set participants=<name>`. Keys are listed in the order the `--set` options are given. If existing documents have the same type, give them in that order.
 
    ```bash
@@ -188,7 +188,7 @@ For each item adopted in step 1, show the draft with `adaptrace new` as in step 
 - The `state` of a task is the bundle's value meaning "not started". Write `owner` and `due` only when the exchange settled them. For a due date without a year ("December 2"), use the nearest such date on or after the exchange, and tell the user you filled in the year.
 - Show dependencies on existing documents (`depends_on`, `satisfies` and so on) as candidates, with their grounds, only when the exchange or an existing document shows them.
 - Ask the user about the keys under `Recommended keys missing`, as in step 2.
-- As in step 2, write the body to `.adaptrace/<path>.md.body` before showing the draft. You may link to the record with a relative path. Creating it with `--write` also writes its record.
+- As in step 2, write the body to `.adaptrace/<path>.body` before showing the draft. You may link to the record with a relative path. Creating it with `--write` also writes its record.
 
 ```bash
 adaptrace new tasks/csv-columns.md --type Task --title "Make the list of CSV output columns" --set state=to_do --set owner=sato --set due=2026-12-02 --set derived_from=/communications/2026-11-27-call-csv.md --body-file .adaptrace/tasks/csv-columns.md.body --by <agent>/<model ID>

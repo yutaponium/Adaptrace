@@ -166,7 +166,7 @@ For each risk, do the following.
 - Ask the user for the title, owner (`owner`) and due date (`due`). Leave out items not decided. If the title is not decided, do not create the task; write it in the report
 - Follow existing tasks for the path and name. If there are too few existing tasks to read a rule from, use a short English name for the title and show it in the diff. In the body, write only a heading, or only what you heard from the user. For a heading alone, give no `--body-file`: `new` writes the heading of `title`
 - Point to the risk with `derived_from`. Set `state` to the value existing tasks use for not started. If existing tasks have no value for not started, show candidates (`to_do` and so on) and ask the user
-- Create it with `adaptrace new` ("Recording dates and times, and changing the frontmatter" in "Shared conventions"). Give `--by <agent>/<model ID>`. When there is a body, write it to `.adaptrace/<task path>.md.body` and pass it with `--body-file`. Include the output of running it without `--write` in the diff of step 3.1
+- Create it with `adaptrace new` ("Recording dates and times, and changing the frontmatter" in "Shared conventions"). Give `--by <agent>/<model ID>`. When there is a body, write it to `.adaptrace/<task path>.body` and pass it with `--body-file`. Include the output of running it without `--write` in the diff of step 3.1
 - If the type has an `index.md`, add one line in the form `* [display name](file name)`
 
 ```bash

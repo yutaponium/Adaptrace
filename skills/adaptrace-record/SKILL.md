@@ -136,7 +136,7 @@ Adaptraceのskillに共通の決まり。場面を限って使う決まりは、
 ## 2. やり取りの記録を作る
 
 1. パスを決める。`communications/<日付>-<短い名前>`（例：`communications/2026-11-27-call-csv`）。`<短い名前>` は、英小文字、数字、`-` で書く。同じパスがあれば、`-2`、`-3` を付ける
-2. 本文を、`.adaptrace/<パス>.md.body` に、ファイルを書くツールで書く（例：`.adaptrace/communications/2026-11-27-call-csv.md.body`）。「共通の書き方」の「日時の記録とフロントマターの変更」に従う。本文は、タイトルの見出し（`# <title>`）から書く
+2. 本文を、`.adaptrace/<パス>.body` に、ファイルを書くツールで書く（例：`.adaptrace/communications/2026-11-27-call-csv.md.body`）。「共通の書き方」の「日時の記録とフロントマターの変更」に従う。本文は、タイトルの見出し（`# <title>`）から書く
 3. 書き込まずに、案を表示する。`--set` は、キーごとに1つずつ書く。参加者が複数なら、`--set participants=<名前>` を繰り返す。キーは、`--set` を渡した順に並ぶ。既存の文書に同じ型があれば、その並びの順に渡す
 
    ```bash
@@ -183,7 +183,7 @@ content_sha256: { frontmatter: "v1:…", body: "v1:…" }
 - タスクの `state` は、バンドルで使っている、まだ始めていないことを表す値にする。`owner` と `due` は、やり取りで決まったときだけ書く。年のない期日（「12月2日」）は、やり取りの日以後で最も近い日にし、補ったことを利用者に伝える
 - 既存の文書との依存関係（`depends_on`、`satisfies` など）は、やり取りか既存の文書から読み取れるときだけ、根拠と一緒に候補として示す
 - `Recommended keys missing` に出たキーは、手順2と同じく、利用者に尋ねる
-- 本文は、手順2と同じく、`.adaptrace/<パス>.md.body` に書いてから案を表示する。記録へのリンクを、相対パスで書いてよい。`--write` で作れば、記録まで済む
+- 本文は、手順2と同じく、`.adaptrace/<パス>.body` に書いてから案を表示する。記録へのリンクを、相対パスで書いてよい。`--write` で作れば、記録まで済む
 
 ```bash
 adaptrace new tasks/csv-columns.md --type Task --title "CSVの出力項目の一覧を作る" --set state=to_do --set owner=sato --set due=2026-12-02 --set derived_from=/communications/2026-11-27-call-csv.md --body-file .adaptrace/tasks/csv-columns.md.body --by <エージェント>/<モデルのID>
