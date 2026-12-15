@@ -135,7 +135,7 @@ Rules shared by the Adaptrace skills.
 2. Check where the bundle is. The default is `.adaptrace/` at the root of the repository. If it is not there, ask the user. If it is somewhere else, add `--bundle <directory>` to every command from here on
    - Once the bundle is decided, before writing any document, check the version of Adaptrace and the migration of the bundle as "The version of Adaptrace" in "Shared conventions" says
 3. Run `adaptrace validate` and note the errors and warnings that exist before the judgment
-4. Get today's date, in the time zone of `timezone` in `adaptrace.yml`, or in the user's time zone without one (example: `TZ=Asia/Tokyo date +%F`). Use it to tell whether due dates have passed, and for the heading in `log.md`. Do not use it for `--at` of the commands
+4. Get today's date, in the time zone of `timezone` in `adaptrace.yml`. Without one, show a candidate, such as from the offset of the times in the bundle, and confirm the time zone with the user; the clock of the environment may be in UTC, so do not decide without confirming. Get it as in `TZ=Asia/Tokyo date +%F`. If setting an environment variable is refused, convert the result of `date --iso-8601=seconds` to that time zone. Do not use `date --date='TZ="Asia/Tokyo" now'`, which does not change the time zone of the output. Use it to tell whether due dates have passed, and for the heading in `log.md`. Do not use it for `--at` of the commands
 5. Ask for the ID of the person who decides the handling (example: `sato`). Use it for `--by` of `set` and `link` (`human:<ID>`). It is enough to ask before writing the diffs
 
 ## 1. Confirm the milestone

@@ -129,7 +129,7 @@ Adaptraceのskillに共通の決まり。
    - 同じコマンドに `--status deprecated` を付けて、却下や中止をした変更要求の一覧も取る。却下した変更要求は `status: deprecated` なので、上の一覧には出ない（ADR-063）。番号を決めるときと、同じ依頼がないかを確認するときは、この一覧も使う
    - 既存の変更要求で、`state` に使っている値を確認する。決着を表す値（承認、却下など）が、`conflicts` の既定（`approved`、`accepted`、`rejected`、`deferred`、`implemented`、`closed`、`done`）と違えば、利用者に確認して、手順6の `conflicts` に `--settled <値,...>` を付ける
    - `adaptrace list --format json --columns type,side,role`：ステークホルダーの文書（`type` が `Stakeholder` か、`side` を持つ文書）と、起点の候補になる文書
-4. 今日の日付を取得する。`adaptrace.yml` に `timezone` があればそのタイムゾーンで、なければ利用者のタイムゾーンで決める（例：`TZ=Asia/Tokyo date +%F`）。`log.md` の見出しに使う。コマンドの `--at` には使わない
+4. 今日の日付を取得する。`adaptrace.yml` に `timezone` があればそのタイムゾーンで決める。なければ、バンドルの日時のオフセットなどから候補を示し、利用者にタイムゾーンを確認する。実行環境の時計がUTCのこともあるため、確認せずに決めない。取得は、`TZ=Asia/Tokyo date +%F` のようにする。環境変数の指定が拒否される環境では、`date --iso-8601=seconds` の結果を、そのタイムゾーンに変換して決める。`date --date='TZ="Asia/Tokyo" now'` は、出力のタイムゾーンを変えないので使わない。`log.md` の見出しに使う。コマンドの `--at` には使わない
 
 ## 1. 依頼を読む
 
