@@ -2,13 +2,15 @@
 // their messages name the CLI's commands and options. A client of the
 // tools gets the tools and parameters of the same names instead, in a
 // refusal and in a result alike.
+// An option is a word of its own: "--set" in a path such as
+// tasks/--set-up.md is not one.
 const HINTS: [RegExp, string][] = [
   [/(?<!CLI's )adaptrace stamp/g, "propose_stamp"],
   [/adaptrace link/g, "propose_link"],
   [/adaptrace review/g, "propose_review"],
-  [/(?<![\w-])--meaning-changed\b/g, "meaningChanged: true"],
-  [/(?<![\w-])--files\b/g, "files: true"],
-  [/(?<![\w-])--keep-requests\b/g, "keepRequests: true"],
+  [/(?<![^\s(])--meaning-changed(?![\w.-])/g, "meaningChanged: true"],
+  [/(?<![^\s(])--files(?![\w.-])/g, "files: true"],
+  [/(?<![^\s(])--keep-requests(?![\w.-])/g, "keepRequests: true"],
   [/: use (?:adaptrace )?supersede\b/g, ": use propose_supersede"],
   [/adaptrace supersede\b/g, "propose_supersede"],
   [/adaptrace set\b/g, "propose_update"],
@@ -23,9 +25,9 @@ const HINTS: [RegExp, string][] = [
     /; give a later --at/g,
     "; the time written is now, so check the dates in the document",
   ],
-  [/(?<![\w-])--(verified|changed|reviewed)\b/g, "$1: true"],
-  [/(?<![\w-])--(add|remove|dedupe|because|ack|set|unset)\b/g, "$1"],
-  [/(?<![\w-])--by(?: <you>)?(?![\w-])/g, "by"],
+  [/(?<![^\s(])--(verified|changed|reviewed)(?![\w.-])/g, "$1: true"],
+  [/(?<![^\s(])--(add|remove|dedupe|because|ack|set|unset)(?![\w.-])/g, "$1"],
+  [/(?<![^\s(])--by(?: <you>)?(?![\w.-])/g, "by"],
 ];
 
 // A word as next-command.ts writes it: quoted when it has to be.
@@ -129,6 +131,8 @@ const TEXT_KEYS = new Set([
   "withheld",
   "warning",
   "reason",
+  "note",
+  "notes",
 ]);
 const DOCUMENT_KEYS = new Set([
   "frontmatter",

@@ -89,6 +89,12 @@ test("inTools names the tools and their parameters for the CLI's commands", () =
   ).toBe(
     'Leave it once with propose_link with path: "tasks/--files.md", dedupe: [{ key: "depends_on", to: "/tasks/--set.md" }] and by',
   );
+  // A path with "--" in it is not an option.
+  expect(
+    inTools(
+      "depends_on /tasks/--set-up.md is listed more than once (--files.md)",
+    ),
+  ).toBe("depends_on /tasks/--set-up.md is listed more than once (--files.md)");
   expect(leftovers(inTools("fix them as adaptrace validate shows"))).toEqual(
     [],
   );
