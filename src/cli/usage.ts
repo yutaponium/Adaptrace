@@ -68,6 +68,9 @@ Commands:
   log [bundle]        Add a line to log.md under today's heading with --label and --message
                       (ADR-116): the CLI places the heading and the line (shows it; --write
                       writes it; a line already there is not written again)
+  config [bundle]     Set the timezone of adaptrace.yml with --set timezone=<name>, or remove
+                      it with --unset timezone (ADR-118): the line is replaced, never added
+                      twice (shows the diff; --write writes it)
   new <path>          Draft a new document with --type, --title and --set key=value: shows
                       it, its issues and the recommended keys of its type it lacks;
                       --write creates it (not when it would have errors)
@@ -103,7 +106,7 @@ Commands:
 
 Options:
   --format <format>   validate, impact, assess, extract, stale, health, sync, migrate,
-                      new, supersede, stamp, set, link, review, today, info, log:
+                      new, supersede, stamp, set, link, review, today, info, log, config:
                       text | json (default text)
                       graph: mermaid | json (default mermaid)
                       board, estimate, progress: text | markdown | json (default text)
@@ -112,7 +115,7 @@ Options:
   --backlog <dir>     sync, board, estimate, stale, coverage, mcp: the Backlog.md directory
                       (default ${DEFAULT_BACKLOG})
   --direction <dir>   sync: both | import | export (default both)
-  --write             sync, log: write the changes instead of only showing them
+  --write             sync, log, config: write the changes instead of only showing them
                       extract, meeting, new: create the drafted files
                       migrate: write the documents and adaptrace.yml
                       supersede, stamp, set, link, review, health --keep: write the
@@ -164,7 +167,9 @@ Options:
                       set: a key to write, read as for new, but sources=<value> replaces
                       the list, keeping a source there with the same title as it is;
                       can be given more than once
+                      config: timezone=<name>, the IANA name of the time zone
   --unset <key>       set: a key to remove; can be given more than once
+                      config: timezone, to remove it from adaptrace.yml
   --keep <spec>       health: record that a person keeps a suggestion, in the document it
                       is about: <document>:<code>, with =<key>:<target> for a dependency
                       (tasks/a.md:redundant-dependency=depends_on:/tasks/c.md); needs
@@ -233,6 +238,7 @@ Options:
                       and of modified (default now, in adaptrace.yml's timezone or UTC)
   --timezone <name>   today, log: the IANA name of the time zone, such as Asia/Tokyo, in place of
                       adaptrace.yml's timezone
+                      info: the time zone of today when adaptrace.yml has none
   --jobs <n>          assess, estimate, conflicts, meeting: LLM calls at a time (default 4; 1 runs
                       them one by one)
   --timeout <sec>     assess, extract, estimate, conflicts, meeting: time limit for each --llm call

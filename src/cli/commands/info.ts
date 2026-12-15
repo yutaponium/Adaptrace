@@ -1,7 +1,7 @@
 import { readdirSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import pkg from "../../../package.json";
-import { CONFIG_FILE, FORMAT, readConfig } from "../../config";
+import { CONFIG_FILE, FORMAT, isTimeZoneName, readConfig } from "../../config";
 import { FEATURES } from "../../features";
 import { migrateBundleCommand } from "../../next-command";
 import { zonedSeconds } from "../../stamps";
@@ -11,6 +11,7 @@ import {
   DEFAULT_BUNDLE,
   isDirectory,
   pickFormat,
+  UsageError,
 } from "../shared";
 
 // How deep below the working directory candidates are looked for: a
@@ -24,10 +25,17 @@ const CANDIDATE_DEPTH = 2;
 export async function runInfo({ bundleDir, values }: Context): Promise<number> {
   const format = pickFormat(values.format, ["text", "json"]);
   const root = bundleDir ?? DEFAULT_BUNDLE;
+  // The time zone the person gave, for today when adaptrace.yml has none.
+  const given = values.timezone;
+  if (given !== undefined && !isTimeZoneName(given)) {
+    throw new UsageError(
+      `--timezone takes the IANA name of a time zone, such as Asia/Tokyo or UTC, not '${given}'`,
+    );
+  }
   const info = {
     version: pkg.version,
     features: [...FEATURES],
-    bundle: await bundleInfo(root),
+    bundle: await bundleInfo(root, given),
     candidates: candidates("."),
   };
   console.log(
@@ -38,7 +46,7 @@ export async function runInfo({ bundleDir, values }: Context): Promise<number> {
 
 type Config = "ok" | "missing" | "invalid" | "newer" | "older";
 
-async function bundleInfo(root: string) {
+async function bundleInfo(root: string, given?: string) {
   const found = await isDirectory(root);
   const config = found ? readConfig(root) : ({ state: "missing" } as const);
   const state: Config =
@@ -53,7 +61,8 @@ async function bundleInfo(root: string) {
     format:
       config.state === "ok" || config.state === "newer" ? config.format : null,
     timezone,
-    today: timezone === null ? null : zonedSeconds(timezone).slice(0, 10),
+    // In adaptrace.yml's timezone, or the one given when it has none.
+    today: todayIn(timezone ?? (ok ? given : undefined)),
     // The way to migrate it, when it is a bundle not migrated yet.
     migrate:
       found && (state === "missing" || state === "older")
@@ -61,6 +70,10 @@ async function bundleInfo(root: string) {
         : null,
     message: config.state === "invalid" ? config.message : null,
   };
+}
+
+function todayIn(zone: string | undefined): string | null {
+  return zone === undefined ? null : zonedSeconds(zone).slice(0, 10);
 }
 
 // Directories with adaptrace.yml, from `start` down to CANDIDATE_DEPTH
@@ -119,6 +132,6 @@ export const infoCommand: Command = {
   name: "info",
   takesDocument: false,
   extraPositionals: 0,
-  options: ["format"],
+  options: ["format", "timezone"],
   run: runInfo,
 };

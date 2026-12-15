@@ -61,6 +61,7 @@ bun src/cli.ts stamp <文書> --by <actor> # 見直しでない内容の変更�
 bun src/cli.ts set <文書> --set <キー>=<値> --by <actor> # フロントマターの変更（--unset で削除。依存関係のキーは link）
 bun src/cli.ts info --format json  # 作業の初めの確認（版、機能、バンドル、移行済みか、今日の日付、候補）
 bun src/cli.ts log --label <ラベル> --message <説明> # log.md の今日の見出しに1行を追加する（--write で書き込む）
+bun src/cli.ts config --set timezone=<名前> # adaptrace.yml の timezone を書く（--unset timezone で削除、--write で書き込む）
 bun src/cli.ts today                # 今日の日付（adaptrace.yml の timezone。なければ --timezone）
 bun src/cli.ts list --type <型>      # 文書の一覧を表にする（text / markdown / csv / json）
 bun src/cli.ts conflicts            # 影響範囲が重なる未決の変更要求

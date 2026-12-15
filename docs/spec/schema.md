@@ -1084,16 +1084,18 @@ skillが作業の初めに確認することを、1回の実行で出力しま�
 adaptrace info --format json
 ```
 
+`--timezone <名前>` は、`adaptrace.yml` に `timezone` がないときに、`today` を出すタイムゾーンです（[ADR-118](../../.adaptrace/decisions/adr-118-config.md)）。`adaptrace.yml` に `timezone` があれば、そちらを使います。`bundle.timezone` は `adaptrace.yml` の値のままです。
+
 `--format` は `text`（既定）と `json` です。`json` は次の形です。
 
 - `version`：Adaptraceの版
-- `features`：skillが頼る機能の名前の一覧。skillは、必要な名前がなければ作業を中止する。機能を加えるときに名前を加え、機能がある限り名前を外さない。今の名前は `body-file`（ADR-111）、`dedupe`（ADR-113）、`info`（ADR-115）、`log`（ADR-116）、`new-at`（ADR-110）、`refused-json`（ADR-107）、`timezone`（ADR-112）、`today`（ADR-114）
+- `features`：skillが頼る機能の名前の一覧。skillは、必要な名前がなければ作業を中止する。機能を加えるときに名前を加え、機能がある限り名前を外さない。今の名前は `body-file`（ADR-111）、`config`（ADR-118）、`dedupe`（ADR-113）、`info`（ADR-115）、`log`（ADR-116）、`new-at`（ADR-110）、`refused-json`（ADR-107）、`timezone`（ADR-112）、`today`（ADR-114）
 - `bundle`：`--bundle`（既定 `.adaptrace`）のバンドル
   - `root`、`found`（ディレクトリがあるか）
   - `config`：`adaptrace.yml` の状態。`ok`、`missing`（ない）、`older`（古いデータ形式）、`newer`（新しいデータ形式）、`invalid`（読めない）のどれか
   - `migrated`：このバージョンのデータ形式に移行済みか。`config` が `ok` のときだけ `true`
   - `format`、`timezone`（なければ `null`）
-  - `today`：`adaptrace today` と同じ今日の日付。`timezone` がなければ `null`
+  - `today`：`adaptrace today` と同じ今日の日付。`timezone` がなければ、`--timezone` の名前で出す。どちらもなければ `null`
   - `migrate`：`config` が `missing` か `older` なら、移行のコマンド。ほかは `null`
   - `message`：`config` が `invalid` なら、その理由。ほかは `null`
 - `candidates`：作業ディレクトリから2階層下までで、`adaptrace.yml` のあるディレクトリの一覧。作業ディレクトリからのパスで、自身は `.` です。`.git` と `node_modules` の中は探しません。ほかのコマンドの既定の場所は変えません
@@ -1115,6 +1117,23 @@ adaptrace log --label Update --message "[要件A](/requirements/a.md) を更新�
 - 移行前のバンドルでは断ります（`no-config`、`older-format`）。書き込む直前に、読んだときから `log.md` が変わっていないかを確認します（ADR-105）
 - `log.md` はフロントマターのない予約ファイルなので、`generated` などの記録は書きません
 - `--format` は `text`（既定）と `json` です。`json` は `path`、`date`、`line`、`newFile`、`newHeading`、`duplicate`、`written` を持ちます
+
+## `adaptrace.yml` のタイムゾーンの変更（`adaptrace config [bundle]`）
+
+`adaptrace.yml` の `timezone` を書くか、削除します（[ADR-118](../../.adaptrace/decisions/adr-118-config.md)）。既定はプレビューで、差分を示します。`--write` で書き込みます。
+
+```bash
+adaptrace config --set timezone=Asia/Tokyo --write
+adaptrace config --unset timezone --write
+```
+
+- 書けるキーは `timezone` だけです。`format` は `migrate` が書きます。ほかのキーと、`--set` と `--unset` を合わせて2つ以上渡すのは、使い方の誤りです
+- 名前は `today` と同じく、IANAの名前（`Asia/Tokyo` など）か `UTC` だけを受け付けます。オフセット（`+09:00`）と略称（`JST`）は使い方の誤りです
+- 既存の `timezone` の行は、値（空、`null`、`~` を含む）や引用符の形にかかわらず置き換えます。キーの下の字下げした行も含めます。なければ、`format` の行の直後に、`init` と同じコメントと一緒に追加します。キーが2つになることはありません
+- `--unset` では、その行と、直前にある `init` と `config` のコメントを削除します
+- 書いた結果を読み直し、指定した値として読めなければ断ります（`invalid-config`）。同じ値なら書き込まず、`changed` が `false` になります。終了コードは0です
+- 移行前のバンドルでは断ります（`no-config`、`older-format`）。書き込む直前に、読んだときから `adaptrace.yml` が変わっていないかを確認します（ADR-105）
+- `--format` は `text`（既定）と `json` です。`json` は `path`、`key`、`before`、`after`、`changed`、`diff`、`written` を持ちます
 
 ## 重なる変更要求（`adaptrace conflicts [bundle]`）
 

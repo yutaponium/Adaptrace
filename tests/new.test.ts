@@ -333,7 +333,7 @@ test("new: usage errors", async () => {
   ).toBe(2);
   expect(io.err()).toContain("cannot read --body-file");
   expect(await run(["validate", FIXTURE, "--set", "a=b"])).toBe(2);
-  expect(io.err()).toContain("--set is only for new");
+  expect(io.err()).toContain("--set is only for config, new and set");
 });
 
 test("new: --set constructor=x is a plain key", async () => {
