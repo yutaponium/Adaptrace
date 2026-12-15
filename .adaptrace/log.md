@@ -2,6 +2,7 @@
 
 ## 2026-12-15
 
+* **Update**: v3.1.0をリリースした。`package.json`、`.claude-plugin/plugin.json` の `version` と、`.claude-plugin/marketplace.json` の `ref` をそろえた（ADR-037）。npmには公開しない
 * **Create**: [ADR-117](/decisions/adr-117-skill-reference.md) を作成した。skillの共通の節のうち、場面を限って使う決まりを、各skillのフォルダの `reference.md` に移す（メンテナーの判断）。共通の節がSKILL.mdの42〜63%を占め、実行役が必要な決まりを探しにくいと報告し続けていたためである。ADR-104のうち、別のファイルに移す案を採らないという判断を置き換える。共通の節をすべて移す案は、毎回読むので量が減らないため採らなかった
 * **Create**: [ADR-116](/decisions/adr-116-log.md) を作成した。コマンド `log` を加え、`log.md` の今日の見出しに1行を書く。見出しと行の位置、今日の日付をCLIが決める（メンテナーの判断）。12のskillが、見出しの順、行の形、日付の決め方を共通の節に持ち、手で書いていたためである。同じ行がすでにあれば、書き込まずに終了コード0で知らせる。MCPのツールは作らない
 * **Create**: [ADR-115](/decisions/adr-115-info.md) を作成した。コマンド `info` を加え、版、機能の名前の一覧、バンドル、移行済みか、今日の日付、`adaptrace.yml` のある候補を1回で出す（メンテナーの判断）。skillが `--help` の行を照らし合わせ、`migrate` の `config` が `null` かで移行済みを読んでいたためである。名前は、フロントマターの `status` と紛らわしいので `status` にしなかった。候補は作業ディレクトリから2階層下までとした
