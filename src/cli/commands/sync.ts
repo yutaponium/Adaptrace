@@ -8,9 +8,11 @@ import {
   resolveTaskSides,
 } from "../../backlog";
 import { loadBacklog } from "../../backlog-files";
+import { serialize } from "../../backlog-yaml";
 import { entryCheck } from "../../conformance";
 import { plural, syncToJson } from "../../output";
-import { type Refusal, withRefused } from "../../refusal";
+import { proposeFiles } from "../../propose";
+import { type Refusal, refusal, withRefused } from "../../refusal";
 import { changedSince } from "../../write-check";
 import {
   type Command,
@@ -117,8 +119,25 @@ export async function runSync({ bundleDir, values }: Context): Promise<number> {
         )
       ).map((p) => posix.join(backlogDir, p)),
     ];
+    // Nothing is written if the Adaptrace side would have new errors, as
+    // the other commands that write refuse it (change-has-errors).
+    const own = plan.writes
+      .filter((w) => w.side === "adaptrace")
+      .map((w) => ({
+        path: w.path,
+        before: bundle.texts.get(w.path) ?? "",
+        text: serialize(w.frontmatter, w.body, w.side),
+      }));
+    const errors = proposeFiles(bundle, own).newIssues.filter(
+      (i) => i.severity === "error",
+    );
     if (changed.length > 0) refused = changedRefusal(changed).refusals;
-    else await applySync(plan, bundle.root, backlogDir);
+    else if (errors.length > 0) {
+      const message = `the sync would have errors: ${errors
+        .map((i) => `${i.file}: ${i.message}`)
+        .join("; ")}`;
+      refused = [refusal("change-has-errors", null, message)];
+    } else await applySync(plan, bundle.root, backlogDir);
   }
   // Nothing was written: shown as a plan, with the refusal after it.
   const applied = write && refused.length === 0;

@@ -359,6 +359,48 @@ test("coverage: options, the milestone and usage errors", async () => {
   );
 });
 
+test("sync --write refuses a sync that would bring errors into the bundle", async () => {
+  captureLog();
+  const error = spyOn(console, "error").mockImplementation(() => {});
+  const parent = await mkdtemp(join(tmpdir(), "adaptrace-cli-sync-"));
+  const { mkdir, readdir, writeFile } = await import("node:fs/promises");
+  const put = async (path: string, text: string) => {
+    await mkdir(join(parent, path, ".."), { recursive: true });
+    await writeFile(join(parent, path), text);
+  };
+  try {
+    await put("b/index.md", "# B\n");
+    await put("b/adaptrace.yml", "format: 2\n");
+    await put(
+      "backlog/config.yml",
+      'statuses: ["To Do", "Done"]\ntask_prefix: "back"\n',
+    );
+    // Two Backlog.md tasks that depend on each other: a cycle once imported.
+    await put(
+      "backlog/tasks/back-1 - A.md",
+      "---\nid: BACK-1\ntitle: A\nstatus: To Do\ndependencies: [BACK-2]\n---\n\nA.\n",
+    );
+    await put(
+      "backlog/tasks/back-2 - B.md",
+      "---\nid: BACK-2\ntitle: B\nstatus: To Do\ndependencies: [BACK-1]\n---\n\nB.\n",
+    );
+    const args = [
+      "sync",
+      join(parent, "b"),
+      "--backlog",
+      join(parent, "backlog"),
+      "--write",
+    ];
+    expect(await run(args)).toBe(1);
+    expect(String(error.mock.calls.at(-1)?.[0])).toContain(
+      "the sync would have errors",
+    );
+    expect(await readdir(join(parent, "b/tasks")).catch(() => [])).toEqual([]);
+  } finally {
+    await rm(parent, { recursive: true, force: true });
+  }
+});
+
 test("coverage: --milestone must be a live Milestone, --type not empty", async () => {
   captureLog();
   const error = spyOn(console, "error").mockImplementation(() => {});

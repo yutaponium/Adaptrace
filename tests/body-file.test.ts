@@ -86,6 +86,32 @@ test("review --body-file previews the body and the record, then writes both and 
   expect(checked.out).toContain("0 errors");
 });
 
+test("an empty --body-file is refused: it would erase the body", async () => {
+  const dir = await bundle();
+  const aside = join(dir, "a.md.body");
+  for (const empty of ["", "\n  \n"]) {
+    await writeFile(aside, empty);
+    for (const command of ["review", "stamp"]) {
+      const result = await cli([
+        command,
+        "a",
+        "--bundle",
+        dir,
+        "--by",
+        "human:sato",
+        "--body-file",
+        aside,
+        "--at",
+        LATER,
+        "--write",
+      ]);
+      expect(result.code).toBe(2);
+      expect(result.err).toContain("is empty");
+    }
+  }
+  expect(await readFile(join(dir, "a.md"), "utf8")).toBe(A);
+});
+
 test("the body written with --body-file is recorded as the same body written by hand", async () => {
   const dir = await bundle();
   const body = "# A\n\nSecond.\n";
