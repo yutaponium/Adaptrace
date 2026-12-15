@@ -1131,6 +1131,7 @@ adaptrace review requirements/a.md --body-file .adaptrace/requirements/a.md.body
 
 - 本文は、フロントマターを閉じる `---` の次の行からです。フロントマターの直後の空行1行は含めません。改行はLFにそろえ、BOMは除きます
 - 書き出した本文をそのまま `--body-file` で渡すと、文書は変わりません。本文のない文書では、空の `.body` を書きます。空の本文は `--body-file` が断るので、本文を書いてから渡します
+- 本文が `---` の行で始まる文書では、`--write` を断ります（`unsafe-edit`）。`--body-file` がフロントマターと読んで断るためです。本文は人が変更します
 - `.body` がすでにあれば、上書きせずに断ります（`body-exists`、対処の種類は `ask-person`）。まだ渡していない本文が入っているかもしれないためです
 - 移行前のバンドルでも書き出せます。`.body` は文書ではないので、記録は書きません
 - `--format` は `text`（既定）と `json` です。`text` は、`--write` がなければ本文そのものを、あれば書いたファイルを示します。`json` は `path`、`file`、`body`、`written` を持ちます

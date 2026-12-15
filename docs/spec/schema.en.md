@@ -1126,6 +1126,7 @@ adaptrace review requirements/a.md --body-file .adaptrace/requirements/a.md.body
 
 - The body starts on the line after the `---` that closes the frontmatter. The one blank line right after the frontmatter is left out. Line ends are LF, and a BOM is removed
 - Given back unchanged with `--body-file`, the document does not change. A document with no body gets an empty `.body`. `--body-file` refuses an empty body, so write the body before giving it
+- When the body starts with a `---` line, `--write` is refused (`unsafe-edit`): `--body-file` would read it as frontmatter and refuse it. A person changes the body
 - If the `.body` is already there, it is not overwritten, and it is refused (`body-exists`, action `ask-person`): it may hold a body not given yet
 - A bundle not migrated is accepted too. The `.body` is not a document, so no record is written
 - `--format` is `text` (default) or `json`. `text` prints the body itself without `--write`, and the file written with it. `json` has `path`, `file`, `body` and `written`

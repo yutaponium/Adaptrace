@@ -46,6 +46,14 @@ export async function runBody({
   const file = join(bundle.root, `${path}.body`);
   const shown = relative(process.cwd(), file) || file;
   let written = false;
+  if (values.write === true && body.startsWith("---")) {
+    // --body-file reads a body starting with '---' as frontmatter and
+    // refuses it: a .body it would refuse is not written.
+    throw failure({
+      ...why("unsafe-edit", path),
+      error: `${path}: the body starts with '---', which --body-file refuses; change the body by hand`,
+    });
+  }
   if (values.write === true) {
     // Never over a .body already there: it may hold a body not yet given.
     await writeFile(file, body, { flag: "wx" }).catch((error: unknown) => {

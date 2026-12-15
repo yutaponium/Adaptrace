@@ -143,6 +143,25 @@ test("body --write writes the .body, never over one there, and it goes back unch
   expect(await stat(file).catch(() => null)).toBeNull();
 });
 
+test("body --write refuses a body --body-file would refuse", async () => {
+  const dir = await bundle();
+  const path = join(dir, "tasks/a.md");
+  const text = await readFile(path, "utf8");
+  await writeFile(path, text.replace("# A\n", "---\n\n# A\n"));
+  const refused = await cli([
+    "body",
+    "tasks/a.md",
+    "--bundle",
+    dir,
+    "--write",
+    "--format",
+    "json",
+  ]);
+  expect(refused.code).toBe(1);
+  expect(JSON.parse(refused.text).refused[0].code).toBe("unsafe-edit");
+  expect(await stat(`${path}.body`).catch(() => null)).toBeNull();
+});
+
 test("body: usage errors", async () => {
   const dir = await bundle();
   expect((await cli(["body", "--bundle", dir])).code).toBe(2);

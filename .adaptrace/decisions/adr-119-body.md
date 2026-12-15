@@ -7,13 +7,13 @@ depends_on:
   - /decisions/adr-110-new-at.md
   - /decisions/adr-111-body-file-for-records.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-15T12:59:51Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-15T12:59:51Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T12:59:51Z }
-content_sha256: { frontmatter: "v1:1542f7c1d146107b081526a5c05e5f186a9f1d1e0ef35138207202d5e5508381", body: "v1:4aa085f4e93d56c6454aa39d785a343779f8154337f6b8c696ad9cc546866d61" }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-15T13:03:13Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T13:03:13Z }
+content_sha256: { frontmatter: "v1:1542f7c1d146107b081526a5c05e5f186a9f1d1e0ef35138207202d5e5508381", body: "v1:a4e7b3ccc61f613e794ce3ff4c0c55f528915c2149b77995ef1be970074484eb" }
 dependency_versions:
-  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 1542f7c1/4aa085f4 }
-  /decisions/adr-110-new-at.md: { by: claude-code/claude-opus-5-5, at: 2026-12-13T23:48:28Z, of: 1542f7c1/4aa085f4 }
-  /decisions/adr-111-body-file-for-records.md: { by: claude-code/claude-opus-5-5, at: 2026-12-14T23:23:44Z, of: 1542f7c1/4aa085f4 }
+  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 1542f7c1/a4e7b3cc }
+  /decisions/adr-110-new-at.md: { by: claude-code/claude-opus-5-5, at: 2026-12-13T23:48:28Z, of: 1542f7c1/a4e7b3cc }
+  /decisions/adr-111-body-file-for-records.md: { by: claude-code/claude-opus-5-5, at: 2026-12-14T23:23:44Z, of: 1542f7c1/a4e7b3cc }
 ---
 
 # ADR-119: 既存の文書の本文は、adaptrace bodyで.bodyに書き出してから変更する
@@ -29,6 +29,7 @@ dependency_versions:
 - コマンド `adaptrace body <文書>` を加える。文書の本文だけを標準出力に出す
 - `--write` を付けると、文書の隣の `<文書>.md.body` に、今の本文を書く。`--body-file` が書き込んだ後に削除するファイルと同じ場所である（ADR-110）
 - 本文は、フロントマターを閉じる `---` の次の行からである。フロントマターの直後の空行1行は含めない。改行はLFにそろえ、BOMは除く。書き出した本文をそのまま `--body-file` で渡すと、文書は変わらない
+- 本文が `---` の行で始まる文書では、`--write` を断る（`unsafe-edit`）。`--body-file` がフロントマターと読んで断るためである
 - `.body` がすでにあれば、上書きせずに断る（`body-exists`、対処の種類は `ask-person`）。まだ渡していない本文が入っているかもしれないためである
 - エージェントは、書き出した `.body` の必要な箇所だけを、編集のツールで変更する。末尾への追記、見出しの下への挿入、一部の修正を、同じ手順で扱う
 - `.body` を書き出した後に、ほかの人が文書を変えた場合は、`review` や `stamp` のプレビューの差分に、その変更を戻す形で出る。差分を示して承認を得る今の手順で気づけるので、追加の確認はしない
