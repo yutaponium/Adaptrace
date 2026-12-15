@@ -113,6 +113,9 @@ Options:
                       blocks, changes); can be given more than once
   --remove <key=/path>
                       link: a dependency to remove; can be given more than once
+  --dedupe <key=/path>
+                      link: a dependency written twice or more under the key, to leave
+                      once (the first): only modified is written (ADR-113)
   --reviewed          link: the person judged that the body still holds under the new
                       dependencies: verified instead of a review request
                       migrate: the person reviewed the named document whole

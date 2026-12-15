@@ -116,6 +116,7 @@ export const REFUSAL_CODES = {
   "already-kept": "nothing-to-do",
   "archived-task": "nothing-to-do",
   "dependency-exists": "nothing-to-do",
+  "no-duplicate-dependency": "nothing-to-do",
   "no-backlog": "nothing-to-do",
   "no-change-since-record": "nothing-to-do",
   "no-review-request": "nothing-to-do",

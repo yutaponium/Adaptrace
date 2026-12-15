@@ -65,6 +65,7 @@ export const OPTIONS = {
   "created-by": { type: "string" },
   add: { type: "string", multiple: true },
   remove: { type: "string", multiple: true },
+  dedupe: { type: "string", multiple: true },
   reviewed: { type: "boolean" },
   because: { type: "string", multiple: true },
   "meaning-changed": { type: "boolean" },

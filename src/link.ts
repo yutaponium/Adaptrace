@@ -61,6 +61,8 @@ export interface LinkChange {
   text: string;
   added: { key: string; to: string }[];
   removed: { key: string; from: string }[];
+  // A target written twice or more under one key, left once (ADR-113).
+  deduped: { key: string; to: string }[];
   // Review requests removed with their dependency, by their because.
   dropped: string[];
   // What was written for it: a review request for each new dependency, a
@@ -130,7 +132,9 @@ export function errorsIn(
 // version. With `meaningChanged`, the person judged that the change
 // changed its meaning: generated is written, so the dependents are to be
 // reviewed; with --reviewed too, as a review (ADR-093). A draft is still
-// being written: the change is recorded with generated.
+// being written: the change is recorded with generated. `dedupe` leaves
+// once a target written twice or more under one key (ADR-113): the
+// dependencies stay the same, so it is an edit, as removing alone.
 export function planLink(
   bundle: Bundle,
   path: string,
@@ -143,12 +147,46 @@ export function planLink(
     meaningChanged?: boolean;
     ack?: string[];
     given?: boolean;
+    dedupe?: LinkOption[];
   } = {},
 ): LinkChange | Failure {
+  const dedupe = options.dedupe ?? [];
   // What the command line alone decides comes first, whatever the
   // bundle's state: a usage error (ADR-095).
-  if (add.length === 0 && remove.length === 0) {
-    return usageError("nothing to change: give --add or --remove");
+  if (add.length === 0 && remove.length === 0 && dedupe.length === 0) {
+    return usageError("nothing to change: give --add, --remove or --dedupe");
+  }
+  // A duplicate left once changes no dependency, so no meaning either.
+  if (
+    dedupe.length > 0 &&
+    add.length === 0 &&
+    remove.length === 0 &&
+    (options.meaningChanged || options.reviewed)
+  ) {
+    return usageError(
+      `${options.reviewed ? "--reviewed" : "--meaning-changed"} is for a change of dependencies; --dedupe alone leaves them the same`,
+    );
+  }
+  for (const { key, value } of dedupe) {
+    if (![...LINK_KEYS, "supersedes"].includes(key)) {
+      return usageError(
+        `link dedupes ${LINK_KEYS.join(", ")} and supersedes, not '${key}'`,
+      );
+    }
+    const to = namedDocument(bundle, value);
+    if (
+      [...remove, ...add].some(
+        (r) =>
+          r.key === key &&
+          (to !== null
+            ? namedDocument(bundle, r.value) === to
+            : givenAs(r.value) === givenAs(value)),
+      )
+    ) {
+      return usageError(
+        `${path}: --dedupe ${key}=${value} is also given to --add or --remove`,
+      );
+    }
   }
   if (options.reviewed && add.length === 0) {
     return usageError("--reviewed is for a new dependency (--add)");
@@ -210,10 +248,12 @@ export function planLink(
   const fm = doc.frontmatter;
   // A deprecated document changes no dependency, but for taking a
   // supersedes off: one written back to its new document makes a cycle.
+  // Nor is a duplicate tidied there: its dependencies are left as they are.
   if (
     fm.status === "deprecated" &&
     !(
       add.length === 0 &&
+      dedupe.length === 0 &&
       remove.length > 0 &&
       remove.every((r) => r.key === "supersedes")
     )
@@ -263,6 +303,38 @@ export function planLink(
     for (const from of hits) removed.push({ key, from });
     list.splice(0, list.length, ...list.filter((v) => !matches(v)));
     if (to !== null) gone.add(to);
+  }
+  const deduped: { key: string; to: string }[] = [];
+  for (const { key, value } of dedupe) {
+    const list = listOf(key);
+    if ("error" in list) return list;
+    const to = namedDocument(bundle, value);
+    // A target that no longer exists stays an error when left once:
+    // --remove takes it off.
+    if (to === null)
+      return usageError(
+        `'${value}' is not a document; to take off a dependency whose document is gone, use --remove`,
+      );
+    const matches = (v: string) => dependencyTarget(bundle, v, path) === to;
+    const hits = list.filter(matches);
+    if (hits.length === 0)
+      return {
+        ...why("no-such-dependency", path, null),
+        error: `${path} has no ${key}: ${value}`,
+      };
+    if (hits.length === 1)
+      return {
+        ...why("no-duplicate-dependency", path, null),
+        error: `${path} has ${key}: ${value} only once; nothing to dedupe`,
+      };
+    // The first entry stays, as it is written.
+    const first = list.findIndex(matches);
+    list.splice(
+      0,
+      list.length,
+      ...list.filter((v, i) => i === first || !matches(v)),
+    );
+    deduped.push({ key, to: `/${to}` });
   }
   const added: { key: string; to: string }[] = [];
   // Added, and not compared with before: written against as it is now.
@@ -481,6 +553,7 @@ export function planLink(
       text: change.text,
       added,
       removed,
+      deduped,
       dropped: droppedBecause,
       record,
     };
@@ -544,6 +617,7 @@ export function planLink(
     text: written,
     added,
     removed,
+    deduped,
     dropped: droppedBecause,
     record,
   };

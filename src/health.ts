@@ -5,6 +5,7 @@ import type { Bundle } from "./bundle";
 import type { Edge, Graph } from "./graph";
 import { type Kept, keptMatches, keptOf, keptSpec } from "./health-kept";
 import { findConcept, propagates } from "./impact";
+import { dedupeCommand } from "./next-command";
 import { writtenNullKeys } from "./schema";
 
 export type HealthCode =
@@ -128,7 +129,7 @@ function redundant(bundle: Bundle, graph: Graph): HealthFinding[] {
             code: "redundant-dependency",
             file: from,
             line: direct.line,
-            message: `${direct.kind} ${direct.to} is listed more than once. Remove the repeated entry`,
+            message: `${direct.kind} ${direct.to} is listed more than once. Leave it once with ${dedupeCommand(bundle.root, from, direct.kind, direct.to)}`,
             edge: direct,
             via: [],
           });

@@ -380,7 +380,7 @@ test("the record tools refuse what the CLI refuses", async () => {
   });
   expect(nothing.isError).toBe(true);
   // The plans name the CLI's options: the tools name their parameters.
-  expect(nothing.text).toBe("nothing to change: give add or remove");
+  expect(nothing.text).toBe("nothing to change: give add, remove or dedupe");
   // CLI hints become the tools that do the same.
   const supersedes = await mcp.call("propose_link", {
     path: "tasks/setup.md",

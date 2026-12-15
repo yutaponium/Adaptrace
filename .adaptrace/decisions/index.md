@@ -112,3 +112,4 @@
 * [ADR-110](adr-110-new-at.md) - 新しい文書は、すべてadaptrace newで作る。newで記録の日時と本文をまとめて書く
 * [ADR-111](adr-111-body-file-for-records.md) - 既存の文書の本文も--body-fileで渡し、本文と記録を1回で書く
 * [ADR-112](adr-112-time-zone.md) - skillは原則として--atを付けず、CLIが書く日時のタイムゾーンをadaptrace.ymlで決める
+* [ADR-113](adr-113-link-dedupe.md) - 同じキーに2回書いた依存先は、link --dedupeで1つにする

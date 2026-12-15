@@ -359,7 +359,7 @@ dependency_versions:
   | 意味の変更 | `stamp`、下書きの `link`、下書きの依存関係を変える `sync` の取り込み、`supersede` が付け替える下書き、外すだけの `link --meaning-changed`、`assess` の `generated` の更新案 | 今の値を残す（外した依存先の項目は削除する） | 書く |
   | 見直しの依頼 | 依頼を書く `link`、依存先を追加するだけの `sync` の取り込み、`supersede` が付け替える依存元 | 今の値を残す | 書かない |
   | 編集 | `set`、`sync` の取り込み、MCPの `propose_update`、`supersede` の新しい文書 | 今の値を残す | 内容が変われば書く |
-  | 依存関係を外すだけ | 外すだけの `link`（[ADR-090](../../.adaptrace/decisions/adr-090-link-remove-edit.md)）、依存先を外すだけの `sync` の取り込み | 外した依存先の項目を削除し、ほかは残す | 書かない |
+  | 依存関係を外すだけ | 外すだけの `link`（[ADR-090](../../.adaptrace/decisions/adr-090-link-remove-edit.md)）、`link --dedupe`、依存先を外すだけの `sync` の取り込み | 外した依存先の項目を削除し、ほかは残す | 書かない |
   | 新しい文書 | `new`、`extract --write`、`meeting --write`、`sync` の新しいタスク、MCPの `propose_document` | すべての依存先の今の版 | 書く |
 
   - 「すべての依存先の今の版」を書く見直しは、書く前に、下の「`verified` を書く前の確認」で確認します
@@ -548,7 +548,7 @@ if you checked that its content is as its record records, add the hash with adap
 | `update-adaptrace` | Adaptraceを更新する | `newer-format`、`record-from-later-version` |
 | `fix-by-hand` | 人がファイルを直す | `unsafe-edit`（コメントや引用符のあるキー）、`unreadable-frontmatter`、`future-date`、`validate-errors`、`record-to-fix`、`invalid-config`、`draft-has-errors`、`draft-exists`、`draft-record-invalid`（LLMが作った下書き）、`record-has-errors`（`stamp` と `migrate` の記録が `validate` のエラーになる） |
 | `ask-person` | メッセージに示した対処から、人が選ぶ。`command` は `null` | `review-without-record`（内容をそのまま `stamp` で記録するか、意味が変わったなら `--meaning-changed` を付ける） |
-| `nothing-to-do` | 変える必要がない。指定を確認する | `nothing-to-change`、`nothing-to-record`、`no-change-since-record`、`dependency-exists`、`already-kept` |
+| `nothing-to-do` | 変える必要がない。指定を確認する | `nothing-to-change`、`nothing-to-record`、`no-change-since-record`、`dependency-exists`、`no-duplicate-dependency`、`already-kept` |
 
 ### 記録の更新（`adaptrace stamp`）
 
@@ -617,6 +617,7 @@ adaptrace link tasks/sender.md --add depends_on=/decisions/adr-0003-sms.md --by 
 adaptrace link tasks/sender.md --add depends_on=/decisions/adr-0003-sms.md --reviewed --by human:sato  # その場で見直した：verified
 adaptrace link tasks/sender.md --remove depends_on=/decisions/adr-0001-sendgrid.md --by human:sato     # 外すだけ：modified と content_sha256 だけ
 adaptrace link tasks/sender.md --remove depends_on=/decisions/adr-0001-sendgrid.md --meaning-changed --by human:sato  # 外して意味が変わった：generated
+adaptrace link tasks/sender.md --dedupe depends_on=/decisions/adr-0003-sms.md --by human:sato          # 2回書いた依存先を1つにする：modified と content_sha256 だけ
 ```
 
 - `--add <キー>=<依存先>` で追加し、`--remove <キー>=<依存先>` で外します。どちらも繰り返し指定できます。キーは `depends_on`、`derived_from`、`satisfies`、`blocks`、`changes` です。`supersedes` は `--remove` だけで指定できます。循環依存を外すときなどに使います。`supersedes` の追加は `supersede` で行います（[ADR-089](../../.adaptrace/decisions/adr-089-record-commands.md)）
@@ -627,6 +628,7 @@ adaptrace link tasks/sender.md --remove depends_on=/decisions/adr-0001-sendgrid.
 - `--reviewed` は、新しい依存先の下でも本文が成り立つと、利用者がその場で判断したときに付けます。依頼を書かず、`verified` を追加します。`--add` がなければ、使い方の誤りです
 - 依存関係を外すだけのときは、依頼も `verified` も `generated` も書かず、`modified` と `content_sha256` だけを更新します（[ADR-090](../../.adaptrace/decisions/adr-090-link-remove-edit.md)）。外すだけの変更は見直しでも意味の変更でもないためです。`set` と同じく、記録（`generated`、`content_sha256`）のない文書は断ります。先に `stamp` で記録します。`dependency_versions` は外した依存先の項目を削除し、ほかの項目は残します。依存元は見直しの対象になりません。「`verified` を書く前の確認」は行わず、`--ack` は使い方の誤りです
 - 外したことで文書の意味が変わったと利用者が判断したときは、`--meaning-changed` を付けます（[ADR-093](../../.adaptrace/decisions/adr-093-link-meaning-changed.md)）。`modified` に加えて `generated` を書き、依存元を見直しの対象にします。依存先の見直しはしていないので、`dependency_versions` は外すだけのときと同じく、外した依存先の項目を削除し、ほかは残します。「`verified` を書く前の確認」は行わず、`--ack` は使い方の誤りです。記録のない文書は断ります
+- 同じキーに2回以上書いた依存先は、`--dedupe <キー>=<依存先>` で1つにします（[ADR-113](../../.adaptrace/decisions/adr-113-link-dedupe.md)）。最初に書いた記述を残し、ほかを外します。依存関係は変わらないので、外すだけのときと同じく、`modified` と `content_sha256` だけを更新します。`dependency_versions` と見直しの依頼は変えません。日時は、ほかの書き込みと同じくコマンドが決めます。重複していない依存先は断ります（`no-duplicate-dependency`）。文書がなくなった依存先は、使い方の誤りです。1つにしてもエラーが残るためです。`--remove` で外します。`--add` か `--remove` と同じ依存先を指定するのと、`--dedupe` だけで `--reviewed` か `--meaning-changed` を付けるのは、使い方の誤りです。`status: deprecated` の文書は断ります
 - `--add` と一緒に `--meaning-changed` を付けるときは、`--reviewed` も要ります。新しい依存先に照らして見直したことが、意味の変更の判断の前提だからです。`--reviewed --meaning-changed` は、`verified` の代わりに `generated` を書く「意味の変わった見直し」です。「`verified` を書く前の確認」を行います。依頼を書く `--add` の後で意味が変わったと判断したときは、依頼が残っているので `stamp` で記録できます
 - 外した依存先についての見直しの依頼は、同じ書き込みで削除します。見直す相手がなくなるためです。ほかの依存関係のキーに残る依存先の依頼は残します
 - 依存先はIDの形（`.md` なし）でも指定できます。もうない文書は、値の書き方で照合します
@@ -821,7 +823,7 @@ adaptrace health --unkeep tasks/a.md:redundant-dependency=depends_on:/tasks/c.md
 ```
 
 - 提案は `<文書>:<コード>` で指定します。`deprecated-target` と `redundant-dependency` では、`=<キー>:<依存先>` を付けます。依存先は、`/` で始まるバンドル絶対パスか、文書のIDです。対象の文書は、`deprecated-target` と `redundant-dependency` では依存関係のキーを持つ文書、`orphan` では孤立した文書です
-- 同じ依存を2回以上書いた `redundant-dependency` は、記録できません。重複を外す提案だからです。同じ依存についての、別の経路でも届くという提案は記録できます。その記録は、重複の提案を隠しません
+- 同じ依存を2回以上書いた `redundant-dependency` は、記録できません。重複を外す提案だからです。重複は `link --dedupe` で1つにします。同じ依存についての、別の経路でも届くという提案は記録できます。その記録は、重複の提案を隠しません
 - 1回に指定できるのは、1つの `--keep` か1つの `--unkeep` です。理由を、その提案に結び付けるためです
 - `--keep` には `--reason` と `--by` が必要です。今 `health` が示している提案だけを記録できます。同じ提案の記録がすでにあれば断ります
 - `--unkeep` は記録を外します。`--by` が必要です。`--reason` は取りません

@@ -226,7 +226,7 @@ export function planKept(
     if (findings.some((f) => about(f) && isRepeated(f))) {
       return {
         ...why("repeated-dependency", path, null),
-        error: `${named}: a dependency listed more than once is not kept; remove the repeated entry`,
+        error: `${named}: a dependency listed more than once is not kept; leave it once with adaptrace link --dedupe`,
       };
     }
     return {
