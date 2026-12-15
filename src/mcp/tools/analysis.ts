@@ -30,6 +30,7 @@ import {
 import { progress } from "../../progress";
 import { refusalsOf, why } from "../../refusal";
 import { resourceStates } from "../../resource";
+import { addSyncErrors } from "../../sync-errors";
 import {
   DONE_DESCRIPTION,
   fail,
@@ -303,6 +304,8 @@ export function registerSyncPlan(
         direction,
         generatedBy: `adaptrace/${pkg.version}`,
       });
+      // As the CLI preview: the errors the sync would bring.
+      addSyncErrors(bundle, plan);
       return json(syncToJson(plan, false));
     },
   );
