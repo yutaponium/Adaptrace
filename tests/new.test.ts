@@ -790,6 +790,7 @@ test("new --files records the SHA-256 of the files named, and refuses without on
       "--title",
       "None",
       "--files",
+      "--write",
       "--format",
       "json",
     ]);

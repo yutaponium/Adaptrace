@@ -6,12 +6,12 @@ depends_on:
   - /decisions/adr-026-adopt-skill.md
   - /decisions/adr-085-git-first-migration.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-15T19:28:56Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-15T19:28:56Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T19:28:56Z }
-content_sha256: { frontmatter: "v1:adecd4fe7ce306027d12e74b56e989b0e0aecc9b541e33a59159847d5974303b", body: "v1:277c82785bceab43c297f830ebb760c03b484368ea067482ec59354a3e3786ab" }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-15T19:33:11Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T19:33:11Z }
+content_sha256: { frontmatter: "v1:adecd4fe7ce306027d12e74b56e989b0e0aecc9b541e33a59159847d5974303b", body: "v1:c5fa4b3d8f402cdc3f587010af3df7ce158f93dd5fc69f6f97d36c08ef2e63f6" }
 dependency_versions:
-  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: adecd4fe/277c8278 }
-  /decisions/adr-085-git-first-migration.md: { by: claude-code/claude-opus-5-5, at: 2026-12-09T06:32:18Z, of: adecd4fe/277c8278 }
+  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: adecd4fe/c5fa4b3d }
+  /decisions/adr-085-git-first-migration.md: { by: claude-code/claude-opus-5-5, at: 2026-12-09T06:32:18Z, of: adecd4fe/c5fa4b3d }
 ---
 
 # ADR-122: skillの計算のうち、resource_sha256の記録とBacklog.mdのステータスの対応をCLIに移す
@@ -20,12 +20,12 @@ dependency_versions:
 
 - skill `adaptrace-adopt` は、代わりの文書を `new` で作った後に `stale --format json` を実行し、表示された64桁の値を `resource_sha256` に手で書いていた。既存の文書には `review --files` があるが、新しい文書の作成には同じ方法がなかった
 - skill `adaptrace-sync` は、`backlog/config.yml` の `statuses` を読み、`In Progress` を `in_progress` にする変換を自分で行っていた。対応しない `state` があると、文書を読んで `backlog` のキーがあるかを確認していた
-- skill `adaptrace-adopt` は、元のファイルのgitの履歴から `new` の `--at` を求めている。これは `git log` の結果を渡すだけで、計算はしていない
+- skill `adaptrace-adopt` は、元のファイルについて、gitの履歴から `new` の `--at` を求めている。これは `git log` の結果を渡すだけで、計算はしていない
 - どれも、ADR-026でCLIに作る範囲かどうかを判断する対象である（リリース後の課題4）
 
 ## 決定
 
-- `new` に `--files` を加える。`resource` と `sources` が指すローカルのファイルの今のSHA-256を、`resource_sha256` と `sources[].sha256` に書く。値は `review --files` と同じである。ローカルのファイルを指していなければ `no-local-file`、読めなければ `unreadable-file` で断る。`review --files` と同じである
+- `new` に `--files` を加える。`resource` と `sources` が指すローカルのファイルについて、今のSHA-256を、`resource_sha256` と `sources[].sha256` に書く。値は `review --files` と同じである。ローカルのファイルを指していなければ `no-local-file`、読めなければ `unreadable-file` で断る。`review --files` と同じである
 - `sync --format json` の計画の最上位に `statuses` を加える。Backlog.mdのステータスと、それに対応する `state` の一覧である。`unmapped-state` の項目に `linked` を加える。タスクに `backlog` のキーがあるか（Backlog.mdにすでにあるか）を示す
 - `info` の `features` に `new-files` と `sync-statuses` を加える
 - `--at` をgitの履歴から求める処理は、CLIに移さない。CLIがgitの履歴を読むのは初回の移行だけにする方針（ADR-029、ADR-085）と合わないためである。skillが `git log` の結果を渡す形のままにする
