@@ -62,8 +62,8 @@ function markers(line: string): number {
 // Whether a line starts with more than MAX_MARKERS markers, or brackets
 // nest more than MAX_MARKERS deep (nested images, "![![![..."), which the
 // parser's time grows with too. Brackets are counted through a paragraph:
-// back to 0 at a blank line (spaces and tabs only), a bullet list item or a
-// heading, which a link does not cross. The guard is against nesting made
+// back to 0 at a blank line (spaces and tabs only, in a quote too), a list
+// item or a heading, which a link does not cross. The guard is against nesting made
 // by mistake: brackets escaped or in code can still lead it astray, a
 // known limit (ADR-121). Every line
 // counts, lines of code too: where code ends is the parser's to say (a
@@ -75,8 +75,8 @@ export function tooDeep(body: string): boolean {
   for (const line of body.replace(/^\uFEFF/, "").split(/\r\n|\r|\n/)) {
     if (markers(line) > MAX_MARKERS) return true;
     if (
-      /^[ \t]*$/.test(line) ||
-      /^[ \t>]*(?:[*+-][ \t]|#{1,6}(?:[ \t]|$))/.test(line)
+      /^[ \t>]*$/.test(line) ||
+      /^[ \t>]*(?:[*+-][ \t]|\d{1,9}[.)][ \t]|#{1,6}(?:[ \t]|$))/.test(line)
     ) {
       brackets = 0;
     }
