@@ -80,7 +80,7 @@ Adaptraceのskillに共通の決まり。
 - **Adaptraceの版**（ADR-115）：作業の初めに、`adaptrace info --format json` を実行する。バンドルが既定の `.adaptrace` でなければ `--bundle <ディレクトリ>` を付ける。使い方の誤りで終わるか、JSONが出力されなければ、`info` のない古い版である。記録を書く前に、Adaptraceを新しい版にするよう利用者に伝えて、作業を中止する。`features` に `body-file`、`dedupe`、`new-at`、`refused-json`、`timezone`、`today` のどれかがないときも、同じく中止する。続けて、`bundle` を次のとおりに読む
   - `found` が `false` なら、指定した場所にバンドルがない。`candidates` があれば、先にそれを示して、バンドルの場所を利用者に確認する。候補が1つでも、確認せずに決めない。決めたら、以降のすべてのコマンドに `--bundle <ディレクトリ>` を付け、`info` を実行し直す。`candidates` が空か、利用者がどの候補でもないと答えたときだけ、skillの手順にあるバンドルがないときの扱い（`init` で作るなど）に従う。なければ、利用者にバンドルの場所を尋ねる
   - `config` が `ok` なら、移行済みである。規則に合わない文書は、書き込むときにコマンドが断り、対処を示す
-  - `config` が `missing` か `older` なら、まだ移行されていない。書き込まず、`migrate` のコマンドでバンドル全体を移行するよう利用者に案内し、移行が済んでから作業を始める。`migrate` は、移行前のバンドルにコミットしていない変更があると断る。利用者が移行しないなら、作業を中止する
+  - `config` が `missing` か `older` なら、まだ移行されていない。書き込まず、`migrate` のコマンドでバンドル全体を移行するよう利用者に案内し、移行が済んだら `info` を実行し直してから作業を始める。`migrate` は、移行前のバンドルにコミットしていない変更があると断る。利用者が移行しないなら、作業を中止する
   - `config` が `newer` なら、新しい版のAdaptraceで書かれたバンドルである。Adaptraceを新しい版にするよう伝えて、作業を中止する
   - `config` が `invalid` なら、`message` を利用者に示し、`adaptrace.yml` を手で修正してもらってから、実行し直す
   - 今日の日付は、`today` を使う（「`log.md`」）
@@ -129,7 +129,7 @@ Adaptraceのskillに共通の決まり。
 
 1. Adaptraceの実行方法を確認する。`adaptrace --version` が動かなければ、利用者に尋ねる（例：`bun ~/tools/adaptrace/src/cli.ts`）。以降、ここで決めたコマンドを `adaptrace` と書く（「共通の書き方」）
 2. バンドルの場所を確認する。既定は、リポジトリのルートの `.adaptrace/`。なければ、利用者に尋ねる。ほかの場所にあれば、以降のすべてのコマンドに `--bundle <ディレクトリ>` を付ける
-   - 「共通の書き方」の「Adaptraceの版」に従って、`adaptrace info` で版、バンドルの場所、移行を確認する。場所を変えたら、`info` を実行し直す。バンドルが見つからず、`info` の `candidates` があれば、この手順のほかの扱い（利用者に尋ねる、`init` で作る、取り込みを案内するなど）より先に、候補を示して確認する
+   - 「共通の書き方」の「Adaptraceの版」に従って、`adaptrace info` で版、バンドルの場所、移行を確認する。場所を変えたときと、`init` でバンドルを作ったか `migrate` で移行したときは、`info` を実行し直す。バンドルが見つからず、`info` の `candidates` があれば、この手順のほかの扱い（利用者に尋ねる、`init` で作る、取り込みを案内するなど）より先に、候補を示して確認する
 3. 今の状態を調べる
    - `adaptrace validate`：判断の記録の前からあるエラーと警告を把握しておく
    - `adaptrace list --format json --columns type,state`：文書の一覧。変更要求と議事録の型の名前（`Change Request`、`Meeting` など）を、ここで確認する。`list` は `status: deprecated` の文書を含めない。変更要求の型が見つからなければ、`--status deprecated` を付けて同じコマンドを実行し、却下した変更要求の型の名前を確認する
