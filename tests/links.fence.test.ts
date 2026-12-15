@@ -46,3 +46,12 @@ test("a line of inline code that starts with three backticks opens no fence", ()
   expect(forEachProseLine("```a```\nb", () => {})).toBe(false);
   expect(forEachProseLine("~~~ a`b\nc", () => {})).toBe(true);
 });
+
+test("a code span closes only with a run of backticks of the same length", () => {
+  const body = [
+    "```a `[x](/x.md)` b``` runs",
+    "``c ` [y](/y.md)`` [z](/z.md)",
+    "`d`` [w](/w.md)",
+  ].join("\n");
+  expect(extractLinks(body).map((l) => l.target)).toEqual(["/z.md", "/w.md"]);
+});
