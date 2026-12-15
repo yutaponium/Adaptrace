@@ -137,7 +137,7 @@ adaptrace new decisions/adr-0013-session-db --type Decision --title "ADR-0013 �
    - 終了コード1で、`cannot change the frontmatter of <文書> safely` と出たら、その文書のフロントマターを、利用者に手で修正してもらう。更新案を示してよいが、書くのは承認を得てからにする。修正の後で、もう一度実行する
    - `errors` が `true` なら、`newIssues` のエラーの原因を説明する。そのままでは書き込めない
    - `was deleted or moved without a commit` と出たら、コミットしていない文書の削除か移動がある。新しい判断が移動した文書かどうかを判定できない。利用者にコミットしてもらってから、もう一度実行する
-   - `then run again (moving its generated would hide it)` と出たら、新しい判断の内容が記録のないまま変わっている。変わった内容を利用者に確認する。承認を得たら、`adaptrace stamp <新しい判断> --by <by> --write` で記録してから、もう一度実行する。`by` は、変更した人が分かればその人、分からなければ利用者の `human:<ID>` にする
+   - `then run again (moving its generated would hide it)` と出たら、新しい判断の内容が記録のないまま変わっている。変わった内容を利用者に確認する。承認を得たら、`adaptrace stamp <新しい判断> --by <by> --write` で記録してから、もう一度実行する。`by` は、変更した人を利用者に確認して、その人の `human:<ID>` にする。分からなければ、利用者の `human:<ID>` にする。どちらも、gitの作者などから推測した値は、案として示して確認を得てから使う
    - `is in the future; fix it first`、`has a record in the future`、`has a record or request in the future` のどれかが出たら、新しい判断の日時か、記録か依頼の日時が今より先である。入力の誤りと考えられるので、正しい日時を利用者に確認し、修正の差分を示して承認を得る
    - `review_requested in <文書> is not a list; fix it first` と出たら、その文書の `review_requested` の形が正しくない。利用者に手で修正してもらう。更新案を示してよいが、書くのは承認を得てからにする
    - この作業の中で新しい判断の本文を修正したときは、修正した本文の全体を `.adaptrace/<新しい判断のパス>.body` に書く。`adaptrace stamp <新しい判断> --body-file <.bodyのパス> --by <エージェント>/<モデルのID>` のプレビューを示し、承認を得てから `--write` を付けて実行する（「共通の書き方」の「日時の記録とフロントマターの変更」）。置き換えより前に書く
