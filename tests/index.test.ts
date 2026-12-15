@@ -1,0 +1,215 @@
+// adaptrace index: the links to documents in the index.md tables of
+// contents (ADR-120).
+import { afterEach, expect, mock, spyOn, test } from "bun:test";
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { run } from "../src/cli";
+import { planToc, tocLine } from "../src/toc";
+
+const dirs: string[] = [];
+afterEach(async () => {
+  for (const d of dirs.splice(0)) await rm(d, { recursive: true, force: true });
+});
+
+async function cli(args: string[]) {
+  const out = spyOn(console, "log").mockImplementation(() => {});
+  const err = spyOn(console, "error").mockImplementation(() => {});
+  const code = await run(args);
+  const text = out.mock.calls.map((c) => String(c[0])).join("\n");
+  const error = err.mock.calls.map((c) => String(c[0])).join("\n");
+  mock.restore();
+  return { code, text, error };
+}
+
+const doc = (title: string) =>
+  `---\ntype: Task\ntitle: ${title}\n---\n\n# ${title}\n`;
+
+async function bundle() {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-index-"));
+  dirs.push(dir);
+  await writeFile(join(dir, "adaptrace.yml"), "format: 2\n");
+  await writeFile(
+    join(dir, "index.md"),
+    '---\nokf_version: "0.2"\n---\n\n# B\n\n* [Tasks](tasks/index.md)\n',
+  );
+  await mkdir(join(dir, "tasks"));
+  await writeFile(join(dir, "tasks/index.md"), "# Tasks\n\n* [Old](old.md)\n");
+  await writeFile(join(dir, "tasks/a.md"), doc("Task A"));
+  await writeFile(join(dir, "tasks/old.md"), doc("Old"));
+  return dir;
+}
+
+const files = (map: Record<string, string>) => (p: string) => map[p] ?? null;
+const ok = (plan: ReturnType<typeof planToc>) => {
+  if ("error" in plan) throw new Error(plan.error);
+  return plan;
+};
+
+test("tocLine escapes the title and encodes the target", () => {
+  expect(tocLine("A [b]", "a b(1).md")).toBe("* [A \\[b\\]](a%20b%281%29.md)");
+});
+
+test("planToc adds at the end of the list, once", () => {
+  const read = files({
+    "tasks/index.md": "# Tasks\n\nIntro.\n\n* [Old](old.md)\n\nMore.\n",
+  });
+  const plan = ok(
+    planToc(read, [{ path: "tasks/a.md", title: "A" }], [], undefined),
+  );
+  expect(plan.files[0]?.text).toBe(
+    "# Tasks\n\nIntro.\n\n* [Old](old.md)\n\nMore.\n\n* [A](a.md)\n",
+  );
+  // Linked already, in any form: nothing.
+  for (const line of ["* [x](a.md)", "- [x](./a.md)", "* [x](/tasks/a.md)"]) {
+    const again = ok(
+      planToc(
+        files({ "tasks/index.md": `# Tasks\n\n${line}\n` }),
+        [{ path: "tasks/a.md", title: "A" }],
+        [],
+        undefined,
+      ),
+    );
+    expect(again.files).toEqual([]);
+    expect(again.present).toEqual(["tasks/a.md"]);
+  }
+  // A link in a code block is not one.
+  const fenced = ok(
+    planToc(
+      files({ "tasks/index.md": "# Tasks\n\n```\n* [x](a.md)\n```\n" }),
+      [{ path: "tasks/a.md", title: "A" }],
+      [],
+      undefined,
+    ),
+  );
+  expect(fenced.files[0]?.text).toContain("```\n\n* [A](a.md)\n");
+  // CRLF kept.
+  const crlf = ok(
+    planToc(
+      files({ "tasks/index.md": "# Tasks\r\n\r\n* [Old](old.md)\r\n" }),
+      [{ path: "tasks/a.md", title: "A" }],
+      [],
+      undefined,
+    ),
+  );
+  expect(crlf.files[0]?.text).toBe(
+    "# Tasks\r\n\r\n* [Old](old.md)\r\n* [A](a.md)\r\n",
+  );
+});
+
+test("planToc makes a new index.md with a heading, linked from its parent", () => {
+  const read = files({ "index.md": "# B\n\n* [Tasks](tasks/index.md)\n" });
+  const plan = ok(
+    planToc(read, [{ path: "risks/r.md", title: "R" }], [], undefined),
+  );
+  expect(plan.files.map((f) => [f.path, f.before, f.text])).toEqual([
+    [
+      "index.md",
+      "# B\n\n* [Tasks](tasks/index.md)\n",
+      "# B\n\n* [Tasks](tasks/index.md)\n* [Risks](risks/index.md)\n",
+    ],
+    ["risks/index.md", null, "# Risks\n\n* [R](r.md)\n"],
+  ]);
+  // A directory init does not make needs --heading.
+  const none = planToc(read, [{ path: "x/r.md", title: "R" }], [], undefined);
+  expect("error" in none && none.code).toBe("usage");
+  const given = ok(planToc(read, [{ path: "x/r.md", title: "R" }], [], "Xs"));
+  expect(given.files.at(-1)?.text).toBe("# Xs\n\n* [R](r.md)\n");
+  // No parent index.md to link it from.
+  const orphan = planToc(read, [{ path: "a/b/r.md", title: "R" }], [], "Bs");
+  expect("error" in orphan && orphan.code).toBe("no-parent-index");
+});
+
+test("planToc removes the lines that link to a path", () => {
+  const read = files({
+    "tasks/index.md": "# Tasks\n\n* [A](a.md)\n* [Old](old.md)\n",
+  });
+  const plan = ok(
+    planToc(read, [], ["tasks/old.md", "tasks/none.md"], undefined),
+  );
+  expect(plan.files[0]?.text).toBe("# Tasks\n\n* [A](a.md)\n");
+  expect(plan.absent).toEqual(["tasks/none.md"]);
+});
+
+test("index previews, writes, and refuses as the writing commands do", async () => {
+  const dir = await bundle();
+  const preview = await cli(["index", "tasks/a", "--bundle", dir]);
+  expect(preview.code).toBe(0);
+  expect(preview.text).toContain("+* [Task A](a.md)");
+  expect(await readFile(join(dir, "tasks/index.md"), "utf8")).not.toContain(
+    "a.md",
+  );
+  const wrote = await cli([
+    "index",
+    "tasks/a.md",
+    "--remove",
+    "tasks/old",
+    "--bundle",
+    dir,
+    "--write",
+    "--format",
+    "json",
+  ]);
+  expect(wrote.code).toBe(0);
+  expect(JSON.parse(wrote.text).written).toBe(true);
+  expect(await readFile(join(dir, "tasks/index.md"), "utf8")).toBe(
+    "# Tasks\n\n* [Task A](a.md)\n",
+  );
+  // Again: nothing to write.
+  const again = await cli([
+    "index",
+    "tasks/a.md",
+    "--bundle",
+    dir,
+    "--write",
+    "--format",
+    "json",
+  ]);
+  expect(JSON.parse(again.text)).toMatchObject({
+    files: [],
+    present: ["tasks/a.md"],
+    written: false,
+  });
+  // A new directory: index.md made, the root links to it.
+  await mkdir(join(dir, "notes"));
+  await writeFile(join(dir, "notes/n.md"), doc("N"));
+  expect((await cli(["index", "notes/n.md", "--bundle", dir])).code).toBe(2);
+  const made = await cli([
+    "index",
+    "notes/n.md",
+    "--heading",
+    "Notes",
+    "--bundle",
+    dir,
+    "--write",
+  ]);
+  expect(made.code).toBe(0);
+  expect(await readFile(join(dir, "notes/index.md"), "utf8")).toBe(
+    "# Notes\n\n* [N](n.md)\n",
+  );
+  expect(await readFile(join(dir, "index.md"), "utf8")).toContain(
+    "* [Tasks](tasks/index.md)\n* [Notes](notes/index.md)\n",
+  );
+});
+
+test("index: usage errors and a bundle not migrated", async () => {
+  const dir = await bundle();
+  expect((await cli(["index", "--bundle", dir])).code).toBe(2);
+  expect((await cli(["index", "tasks/none.md", "--bundle", dir])).code).toBe(2);
+  expect(
+    (await cli(["index", "--remove", "tasks/index.md", "--bundle", dir])).code,
+  ).toBe(2);
+  await rm(join(dir, "adaptrace.yml"));
+  const old = await cli(["index", "tasks/a.md", "--bundle", dir, "--write"]);
+  expect(old.code).toBe(1);
+  expect(await stat(join(dir, "tasks/index.md")).then((s) => s.size)).toBe(
+    "# Tasks\n\n* [Old](old.md)\n".length,
+  );
+});

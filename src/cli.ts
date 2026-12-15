@@ -11,6 +11,7 @@ import { extractCommand } from "./cli/commands/extract";
 import { graphCommand } from "./cli/commands/graph";
 import { healthCommand } from "./cli/commands/health";
 import { impactCommand } from "./cli/commands/impact";
+import { indexCommand } from "./cli/commands/index";
 import { infoCommand } from "./cli/commands/info";
 import { initCommand } from "./cli/commands/init";
 import { linkCommand } from "./cli/commands/link";
@@ -64,6 +65,7 @@ const COMMANDS: readonly Command[] = [
   logCommand,
   configCommand,
   bodyCommand,
+  indexCommand,
   newCommand,
   supersedeCommand,
   stampCommand,

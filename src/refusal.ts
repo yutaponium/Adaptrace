@@ -100,6 +100,7 @@ export const REFUSAL_CODES = {
   "invalid-dependency-value": "fix-by-hand",
   "invalid-health-kept": "fix-by-hand",
   "invalid-review-requested": "fix-by-hand",
+  "no-parent-index": "fix-by-hand",
   "no-commit": "fix-by-hand",
   "record-has-errors": "fix-by-hand",
   "record-to-fix": "fix-by-hand",

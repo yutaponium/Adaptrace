@@ -542,7 +542,7 @@ When a command refuses, it shows `adaptrace: <reason>` on stderr and exits with 
 | `migrate-document` | Record it with `migrate <document>` ("The entry check" above) | `record-without-hash`, `record-to-review` |
 | `migrate-bundle` | Migrate the whole bundle with `migrate` | `no-config`, `older-format`, `bundle-not-migrated` |
 | `update-adaptrace` | Update Adaptrace | `newer-format`, `record-from-later-version` |
-| `fix-by-hand` | A person fixes the file | `unsafe-edit` (a comment or a quoted key), `unreadable-frontmatter`, `future-date`, `validate-errors`, `record-to-fix`, `invalid-config`, `draft-has-errors`, `draft-exists` and `draft-record-invalid` (drafts an LLM made), `record-has-errors` (the records `stamp` and `migrate` make bring `validate` errors) |
+| `fix-by-hand` | A person fixes the file | `unsafe-edit` (a comment or a quoted key), `unreadable-frontmatter`, `future-date`, `validate-errors`, `record-to-fix`, `invalid-config`, `no-parent-index` (no index.md in the parent to link a new `index.md` from, for `index`), `draft-has-errors`, `draft-exists` and `draft-record-invalid` (drafts an LLM made), `record-has-errors` (the records `stamp` and `migrate` make bring `validate` errors) |
 | `ask-person` | A person chooses one of the ways the message gives; `command` is `null` | `review-without-record` (record the content as it is with `stamp`, or give `--meaning-changed` when the meaning changed), `no-timezone` (confirm the time zone with the user and give it with `--timezone`), `body-exists` (show the `.body` to the user and ask whether to give it or remove it) |
 | `nothing-to-do` | Nothing needs to change; check what was asked | `nothing-to-change`, `nothing-to-record`, `no-change-since-record`, `dependency-exists`, `no-duplicate-dependency`, `already-kept` |
 
@@ -1085,7 +1085,7 @@ adaptrace info --format json
 `--format` is `text` (default) or `json`. `json` is as follows.
 
 - `version`: the version of Adaptrace
-- `features`: the names of the features the skills rely on. A skill stops when a name it needs is missing. A name is added with its feature, and never taken away while the feature stays. The names now are `body` (ADR-119), `body-file` (ADR-111), `config` (ADR-118), `dedupe` (ADR-113), `info` (ADR-115), `log` (ADR-116), `new-at` (ADR-110), `refused-json` (ADR-107), `timezone` (ADR-112) and `today` (ADR-114)
+- `features`: the names of the features the skills rely on. A skill stops when a name it needs is missing. A name is added with its feature, and never taken away while the feature stays. The names now are `body` (ADR-119), `body-file` (ADR-111), `config` (ADR-118), `dedupe` (ADR-113), `index` (ADR-120), `info` (ADR-115), `log` (ADR-116), `new-at` (ADR-110), `refused-json` (ADR-107), `timezone` (ADR-112) and `today` (ADR-114)
 - `bundle`: the bundle of `--bundle` (default `.adaptrace`)
   - `root`, `found` (whether the directory exists)
   - `config`: the state of `adaptrace.yml`: `ok`, `missing`, `older` (an older data format), `newer` (a newer data format) or `invalid` (unreadable)
@@ -1130,6 +1130,23 @@ adaptrace review requirements/a.md --body-file .adaptrace/requirements/a.md.body
 - If the `.body` is already there, it is not overwritten, and it is refused (`body-exists`, action `ask-person`): it may hold a body not given yet
 - A bundle not migrated is accepted too. The `.body` is not a document, so no record is written
 - `--format` is `text` (default) or `json`. `text` prints the body itself without `--write`, and the file written with it. `json` has `path`, `file`, `body` and `written`
+
+## Lines of the table of contents (`adaptrace index <document>...`)
+
+For each document, adds a line with a link to it to the `index.md` of its directory ([ADR-120](../../.adaptrace/decisions/adr-120-index.md)). By default it previews and shows the diff; `--write` writes it.
+
+```bash
+adaptrace index tasks/csv-columns.md --write
+adaptrace index --remove meetings/2026-12-01-weekly.md --write
+```
+
+- The line is `* [<title>](<file name>)`. Without `title`, the file name without `.md` is used. `[`, `]` and `\` in the text are escaped, and spaces, parentheses, `%`, `<` and `>` in the file name are encoded
+- The line is added at the end of the file: right after it when the last line is a list line, else after a blank line. CRLF line ends are kept
+- When a link to the same document is there already, nothing is added, however the link is written (`./`, a bundle absolute path). Links in code blocks do not count. The exit code is 0 when nothing changes too
+- Without `index.md`, it is made with `# <heading>`, and a link to it is added at the end of the `index.md` of the parent directory. The heading is the name `init` gives its directories (`Requirements` and so on); for any other directory, give `--heading <heading>`, without which it is a usage error. Without the parent's `index.md` either, it is refused (`no-parent-index`)
+- `--remove <path>` removes the lines with a link to the path from the `index.md` of its directory. The document may be gone. It can be given more than once
+- A bundle not migrated is refused (`no-config`, `older-format`). Just before writing, it checks that the `index.md` files have not changed since they were read (ADR-105)
+- `--format` is `text` (default) or `json`. `json` has `files` (`path`, `newFile`, `diff`), `present` (documents linked already), `absent` (paths of `--remove` with no link) and `written`
 
 ## The time zone of `adaptrace.yml` (`adaptrace config [bundle]`)
 

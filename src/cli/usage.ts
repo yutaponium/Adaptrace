@@ -74,6 +74,11 @@ Commands:
   body <document>     Print the body of a document, with no frontmatter (ADR-119); --write
                       writes it to <document>.body beside it, for --body-file, never over one
                       already there
+  index <document>... Add a link to each document to the index.md of its directory, with
+                      its title (ADR-120): at the end of the list, once; a new index.md
+                      gets --heading (the init directories have theirs) and a link from
+                      its parent's; --remove <path> removes the links to a path (shows the
+                      diff; --write writes it)
   new <path>          Draft a new document with --type, --title and --set key=value: shows
                       it, its issues and the recommended keys of its type it lacks;
                       --write creates it (not when it would have errors)
@@ -109,7 +114,8 @@ Commands:
 
 Options:
   --format <format>   validate, impact, assess, extract, stale, health, sync, migrate,
-                      new, supersede, stamp, set, link, review, today, info, log, config, body:
+                      new, supersede, stamp, set, link, review, today, info, log, config, body,
+                      index:
                       text | json (default text)
                       graph: mermaid | json (default mermaid)
                       board, estimate, progress: text | markdown | json (default text)
@@ -122,12 +128,15 @@ Options:
                       extract, meeting, new: create the drafted files
                       migrate: write the documents and adaptrace.yml
                       body: write the body to <document>.body
+                      index: write the index.md files
                       supersede, stamp, set, link, review, health --keep: write the
                       changes
   --add <key=/path>   link: a dependency to add (depends_on, derived_from, satisfies,
                       blocks, changes); can be given more than once
   --remove <key=/path>
                       link: a dependency to remove; can be given more than once
+                      index: a path (tasks/x.md) whose links to remove from the index.md
+                      of its directory; can be given more than once
   --dedupe <key=/path>
                       link: a dependency written twice or more under the key, to leave
                       once (the first): only modified is written (ADR-113)
@@ -182,6 +191,7 @@ Options:
   --reason <text>     health --keep: why the suggestion is kept
   --label <word>      log: the label of the line, one word of letters (Creation, Update ...)
   --message <text>    log: the line's text, one line
+  --heading <text>    index: the heading of a new index.md, for a directory init does not make
   --body-file <file>  new: the body ('-' reads stdin; default a heading with the title); <path>.body
                       beside the new document is removed once it is written. review, stamp:
                       the new body of one document, written with its record (ADR-111); for

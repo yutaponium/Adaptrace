@@ -80,6 +80,7 @@ export const OPTIONS = {
   reason: { type: "string" },
   label: { type: "string" },
   message: { type: "string" },
+  heading: { type: "string" },
   help: { type: "boolean", short: "h" },
   version: { type: "boolean", short: "v" },
 } as const;

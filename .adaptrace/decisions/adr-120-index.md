@@ -1,0 +1,50 @@
+---
+type: Decision
+title: index.mdの目次の行は、adaptrace indexで書く
+state: accepted
+depends_on:
+  - /decisions/adr-026-adopt-skill.md
+  - /decisions/adr-116-log.md
+created: { by: claude-code/claude-opus-5-5, at: 2026-12-15T13:40:29Z }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-15T13:40:29Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T13:40:29Z }
+content_sha256: { frontmatter: "v1:3c3e1e05cb8fc75005749e1242307f5ddca93144930d950ebe5709b61158b4cd", body: "v1:c0c96ddccbd6afc9ce943469e91afb145cd5199e171848d2cabf3e67cd75adfd" }
+dependency_versions:
+  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 3c3e1e05/c0c96ddc }
+  /decisions/adr-116-log.md: { by: claude-code/claude-opus-5-5, at: 2026-12-15T07:02:00Z, of: 3c3e1e05/c0c96ddc }
+---
+
+# ADR-120: index.mdの目次の行は、adaptrace indexで書く
+
+## 状況
+
+- 9つのskillが、新しい文書を作るたびに、そのディレクトリの `index.md` に `* [表示名](ファイル名)` の1行を手で書いていた。`index.md` がなければ見出しを付けて作り、ルートの `index.md` にもリンクを加えていた
+- この決まりは、skillごとに少しずつ違う書き方で書かれていた。skillの試験では、行を加える位置、ルートの `index.md` のフロントマター、示す差分の形が分からないと挙がっていた
+- どれも、同じ入力なら同じ結果になる処理である。ADR-026では、CLIに作る範囲に当たる
+
+## 決定
+
+- コマンド `adaptrace index <文書>...` を加える。文書ごとに、そのディレクトリの `index.md` に `* [<title>](<ファイル名>)` の1行を加える。既定はプレビューで、差分を示す。`--write` で書き込む
+- 行は、ファイルの末尾に加える。末尾が一覧の行なら続けて、そうでなければ空行を挟む。同じ文書へのリンクがすでにあれば、加えない。終了コードは0である。リンクの書き方（`./`、バンドル絶対パス）は問わない。コードブロックの中のリンクは数えない
+- 表示名の `[`、`]`、`\` はエスケープし、ファイル名の空白、括弧、`%`、`<`、`>` はエンコードする
+- `index.md` がなければ、`# <見出し>` で作り、親のディレクトリの `index.md` の末尾にリンクを加える。見出しは、`init` が作るディレクトリならその名前（`Requirements` など）、ほかは `--heading` で渡す。ないと使い方の誤りである。親の `index.md` もなければ断る（`no-parent-index`、対処の種類は `fix-by-hand`）
+- `--remove <パス>` で、そのディレクトリの `index.md` から、そのパスへのリンクを含む行を削除する。文書がもうなくてもよい
+- 移行前のバンドルは断る。書き込む直前に、読んだときから `index.md` が変わっていないかを確認する（ADR-105）
+- `info` の `features` に `index` を加える
+- MCPのツールは作らない
+- 名前、`--remove` を同じPRで加えることは、メンテナーの判断である
+
+## 理由
+
+- 行の形と位置、新しい `index.md` の作り方をCLIが決めるので、skillに書かなくてよい
+- やり直しても行が2つにならない
+
+## 採らなかった案
+
+- 行の形を既存の行（`* [ADR-001](...) - 題` など）に合わせる案：既存の形を読み取る規則が要る。決まった形の方が、結果を予測しやすい
+- `new` に `--index` を加える案：下書きの削除、移した文書、置き換えなど、`new` を使わない場面を扱えない
+
+## 影響
+
+- `docs/spec/schema.md` と英語版、`CHANGELOG.md`、`docs/STATUS.md`、`AGENTS.md` を更新する
+- skillの、`index.md` に手で行を書く決まりは、別のPRで `adaptrace index` を使う形に置き換える

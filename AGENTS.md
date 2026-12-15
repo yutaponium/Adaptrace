@@ -63,6 +63,7 @@ bun src/cli.ts info --format json  # 作業の初めの確認（版、機能、�
 bun src/cli.ts log --label <ラベル> --message <説明> # log.md の今日の見出しに1行を追加する（--write で書き込む）
 bun src/cli.ts config --set timezone=<名前> # adaptrace.yml の timezone を書く（--unset timezone で削除、--write で書き込む）
 bun src/cli.ts body <文書>          # 本文だけを出力する（--write で <文書>.md.body に書く。--body-file に渡す）
+bun src/cli.ts index <文書>...      # そのディレクトリの index.md にリンクの行を加える（--remove <パス> で削除、--write で書き込む）
 bun src/cli.ts today                # 今日の日付（adaptrace.yml の timezone。なければ --timezone）
 bun src/cli.ts list --type <型>      # 文書の一覧を表にする（text / markdown / csv / json）
 bun src/cli.ts conflicts            # 影響範囲が重なる未決の変更要求

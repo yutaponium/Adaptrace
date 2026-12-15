@@ -547,7 +547,7 @@ if you checked that its content is as its record records, add the hash with adap
 | `migrate-document` | `migrate <文書>` で記録する（上の「共通の検査」） | `record-without-hash`、`record-to-review` |
 | `migrate-bundle` | バンドル全体を `migrate` で移行する | `no-config`、`older-format`、`bundle-not-migrated` |
 | `update-adaptrace` | Adaptraceを更新する | `newer-format`、`record-from-later-version` |
-| `fix-by-hand` | 人がファイルを直す | `unsafe-edit`（コメントや引用符のあるキー）、`unreadable-frontmatter`、`future-date`、`validate-errors`、`record-to-fix`、`invalid-config`、`draft-has-errors`、`draft-exists`、`draft-record-invalid`（LLMが作った下書き）、`record-has-errors`（`stamp` と `migrate` の記録が `validate` のエラーになる） |
+| `fix-by-hand` | 人がファイルを直す | `unsafe-edit`（コメントや引用符のあるキー）、`unreadable-frontmatter`、`future-date`、`validate-errors`、`record-to-fix`、`invalid-config`、`no-parent-index`（`index` が新しい `index.md` をリンクする親の `index.md` がない）、`draft-has-errors`、`draft-exists`、`draft-record-invalid`（LLMが作った下書き）、`record-has-errors`（`stamp` と `migrate` の記録が `validate` のエラーになる） |
 | `ask-person` | メッセージに示した対処から、人が選ぶ。`command` は `null` | `review-without-record`（内容をそのまま `stamp` で記録するか、意味が変わったなら `--meaning-changed` を付ける）、`no-timezone`（利用者にタイムゾーンを確認し、`--timezone` で渡す）、`body-exists`（`.body` を利用者に示し、渡すか削除するかを尋ねる） |
 | `nothing-to-do` | 変える必要がない。指定を確認する | `nothing-to-change`、`nothing-to-record`、`no-change-since-record`、`dependency-exists`、`no-duplicate-dependency`、`already-kept` |
 
@@ -1090,7 +1090,7 @@ adaptrace info --format json
 `--format` は `text`（既定）と `json` です。`json` は次の形です。
 
 - `version`：Adaptraceの版
-- `features`：skillが頼る機能の名前の一覧。skillは、必要な名前がなければ作業を中止する。機能を加えるときに名前を加え、機能がある限り名前を外さない。今の名前は `body`（ADR-119）、`body-file`（ADR-111）、`config`（ADR-118）、`dedupe`（ADR-113）、`info`（ADR-115）、`log`（ADR-116）、`new-at`（ADR-110）、`refused-json`（ADR-107）、`timezone`（ADR-112）、`today`（ADR-114）
+- `features`：skillが頼る機能の名前の一覧。skillは、必要な名前がなければ作業を中止する。機能を加えるときに名前を加え、機能がある限り名前を外さない。今の名前は `body`（ADR-119）、`body-file`（ADR-111）、`config`（ADR-118）、`dedupe`（ADR-113）、`index`（ADR-120）、`info`（ADR-115）、`log`（ADR-116）、`new-at`（ADR-110）、`refused-json`（ADR-107）、`timezone`（ADR-112）、`today`（ADR-114）
 - `bundle`：`--bundle`（既定 `.adaptrace`）のバンドル
   - `root`、`found`（ディレクトリがあるか）
   - `config`：`adaptrace.yml` の状態。`ok`、`missing`（ない）、`older`（古いデータ形式）、`newer`（新しいデータ形式）、`invalid`（読めない）のどれか
@@ -1135,6 +1135,23 @@ adaptrace review requirements/a.md --body-file .adaptrace/requirements/a.md.body
 - `.body` がすでにあれば、上書きせずに断ります（`body-exists`、対処の種類は `ask-person`）。まだ渡していない本文が入っているかもしれないためです
 - 移行前のバンドルでも書き出せます。`.body` は文書ではないので、記録は書きません
 - `--format` は `text`（既定）と `json` です。`text` は、`--write` がなければ本文そのものを、あれば書いたファイルを示します。`json` は `path`、`file`、`body`、`written` を持ちます
+
+## 目次の行（`adaptrace index <文書>...`）
+
+文書ごとに、そのディレクトリの `index.md` に、文書へのリンクの1行を加えます（[ADR-120](../../.adaptrace/decisions/adr-120-index.md)）。既定はプレビューで、差分を示します。`--write` で書き込みます。
+
+```bash
+adaptrace index tasks/csv-columns.md --write
+adaptrace index --remove meetings/2026-12-01-weekly.md --write
+```
+
+- 行の形は `* [<title>](<ファイル名>)` です。`title` がなければ、ファイル名から `.md` を除いたものにします。表示名の `[`、`]`、`\` はエスケープし、ファイル名の空白、括弧、`%`、`<`、`>` はエンコードします
+- 行は、ファイルの末尾に加えます。末尾が一覧の行なら続けて、そうでなければ空行を挟みます。改行の形（CRLF）は保ちます
+- 同じ文書へのリンクがすでにあれば、加えません。リンクの書き方（`./`、バンドル絶対パス）は問いません。コードブロックの中のリンクは数えません。何も変えないときも、終了コードは0です
+- `index.md` がなければ、`# <見出し>` で作り、親のディレクトリの `index.md` の末尾にリンクを加えます。見出しは、`init` が作るディレクトリならその名前（`Requirements` など）です。ほかのディレクトリでは `--heading <見出し>` で渡します。ないと使い方の誤りです。親の `index.md` もなければ断ります（`no-parent-index`）
+- `--remove <パス>` は、そのパスのディレクトリの `index.md` から、そのパスへのリンクを含む行を削除します。文書がもうなくても使えます。何度でも指定できます
+- 移行前のバンドルでは断ります（`no-config`、`older-format`）。書き込む直前に、読んだときから `index.md` が変わっていないかを確認します（ADR-105）
+- `--format` は `text`（既定）と `json` です。`json` は `files`（`path`、`newFile`、`diff`）、`present`（すでにリンクのあった文書）、`absent`（`--remove` で、リンクがなかったパス）、`written` を持ちます
 
 ## `adaptrace.yml` のタイムゾーンの変更（`adaptrace config [bundle]`）
 

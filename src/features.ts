@@ -11,6 +11,8 @@ export const FEATURES = [
   "config",
   // link --dedupe (ADR-113).
   "dedupe",
+  // adaptrace index (ADR-120).
+  "index",
   // adaptrace info (ADR-115).
   "info",
   // adaptrace log (ADR-116).
