@@ -4,7 +4,7 @@ Adaptraceのskillに共通の決まりのうち、場面を限って使うもの
 
 ## 日時の記録とフロントマターの変更（続き）
 
-- `sources` は、題ごとに `--set sources=<題>` を繰り返す。一覧全体を置き換え、同じ題の出典は `resource` などを残す。`resource` や `url` のある出典を新しく追加するときだけは、手で書き、`stamp` で記録する
+- `sources` は、題ごとに `--set 'sources=<題>'` を繰り返す。一覧全体を置き換え、同じ題の出典は `resource` などを残す。`resource` や `url` のある出典を新しく追加するときだけは、手で書き、`stamp` で記録する
 - 利用者が手で変えて、記録のないままの本文は、`--body-file` を付けずに `review` か `stamp` で記録する
 - `sources` の項目は、`--set` では `title` だけを書ける。`resource` や `url` のある出典は、作った後に手で追加し、`stamp` で記録する
 - 見直しの依頼（`review_requested`）の項目は、手で削除しない。この参照の「見直しを記録するとき」に従い、`adaptrace review` で済ませる（ADR-072）
