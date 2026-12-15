@@ -90,7 +90,18 @@ test("a body nested too deep is not parsed; ordinary ones are", () => {
   const guard = performance.now();
   tooDeep(`>${" ".repeat(500000)}>x`);
   expect(performance.now() - guard).toBeLessThan(200);
-  // Spaces alone, in a blank line or in code, are not nesting.
+  // A marker is one level, not two: 2800 lines of 30 quotes are read.
+  const quotes = Array.from({ length: 2800 }, () => `${"> ".repeat(30)}x`).join(
+    "\n",
+  );
+  expect(tooDeep(quotes)).toBe(false);
+  // Too deep, the lines of fenced code are still left out.
+  const prose: string[] = [];
+  forEachProseLine(`${quote}\n\`\`\`\n## 2026/12/01\n\`\`\`\n## k`, (l) =>
+    prose.push(l),
+  );
+  expect(prose).toEqual([quote, "## k"]);
+  // Spaces alone, in a blank line or in a line of code, are not nesting.
   const body = `[a](a.md)\n${" ".repeat(300)}\n\`\`\`\n${" ".repeat(5000)}{}\n\`\`\``;
   expect(tooDeep(body)).toBe(false);
   expect(extractLinks(body).map((l) => l.target)).toEqual(["a.md"]);

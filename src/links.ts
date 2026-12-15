@@ -28,51 +28,43 @@ export const MAX_NESTING_WORK = 10_000_000;
 
 // The depth of the containers a line starts with, read once from the
 // start: each quote marker and each list marker followed by a space or a
-// tab is a level, and so are two columns of indentation (a tab to the
-// next multiple of four). A line of spaces alone is 0.
+// tab is a level, and so are two columns of the spaces and tabs among them
+// (a tab to the next multiple of four), since indentation nests lists and
+// the lines in them. A line of spaces alone is 0.
 function depth(line: string): number {
   let markers = 0;
+  let spaces = 0;
   let column = 0;
   let i = 0;
+  const gap = (c: string | undefined) => c === " " || c === "\t";
   while (i < line.length) {
-    const c = line[i];
-    const next = line[i + 1];
-    if (c === " ") column++;
-    else if (c === "\t") column += 4 - (column % 4);
-    else if (c === ">") {
-      markers++;
+    const c = line[i] as string;
+    if (c === " ") {
+      spaces++;
       column++;
+    } else if (c === "\t") {
+      const to = 4 - (column % 4);
+      spaces += to;
+      column += to;
     } else if (
-      (c === "-" || c === "*" || c === "+") &&
-      (next === " " || next === "\t")
+      c === ">" ||
+      ((c === "-" || c === "*" || c === "+") && gap(line[i + 1]))
     ) {
       markers++;
       column++;
-    } else if (c !== undefined && c >= "0" && c <= "9") {
+    } else if (c >= "0" && c <= "9") {
       let k = i;
-      while (
-        k < line.length &&
-        k - i < 9 &&
-        (line[k] ?? "") >= "0" &&
-        (line[k] ?? "") <= "9"
-      )
-        k++;
-      const after = line[k + 1];
-      if (
-        (line[k] === "." || line[k] === ")") &&
-        (after === " " || after === "\t")
-      ) {
-        markers++;
-        column += k - i + 1;
-        i = k + 1;
-        continue;
-      }
-      break;
+      while (k < line.length && k - i < 9 && /[0-9]/.test(line[k] ?? "")) k++;
+      if (!((line[k] === "." || line[k] === ")") && gap(line[k + 1]))) break;
+      markers++;
+      column += k - i + 1;
+      i = k + 1;
+      continue;
     } else break;
     i++;
   }
   if (i === line.length && markers === 0) return 0;
-  return markers + Math.floor(column / 2);
+  return markers + Math.floor(spaces / 2);
 }
 
 // Whether the body is too deep to parse (see MAX_NESTING_WORK). Lines end
@@ -317,12 +309,27 @@ export function forEachProseLine(
 ) {
   const code = new Set<number>();
   const lineOf = lineIndex(body);
-  // Too deep to parse: every line is read, code blocks too (validate
-  // warns; log refuses to write).
-  const root: Root = tooDeep(body)
-    ? { type: "root", children: [] }
-    : parseMarkdown(body);
-  walk(root, (node) => {
+  // Too deep to parse: fenced code blocks are found line by line, as
+  // before the parser (validate warns; log refuses to write).
+  if (tooDeep(body)) {
+    let open: string | null = null;
+    body.split("\n").forEach((line, i) => {
+      const fence = /^ {0,3}(`{3,}(?!.*`)|~{3,})/.exec(line)?.[1];
+      if (open === null) {
+        if (fence !== undefined) open = fence;
+        else visit(line, i);
+      } else if (
+        fence !== undefined &&
+        fence[0] === open[0] &&
+        fence.length >= open.length &&
+        line.trim() === fence
+      ) {
+        open = null;
+      }
+    });
+    return;
+  }
+  walk(parseMarkdown(body), (node) => {
     const from = node.position?.start.offset;
     const to = node.position?.end.offset;
     if (node.type !== "code" || from === undefined || to === undefined) return;
