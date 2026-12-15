@@ -21,7 +21,7 @@ They are all in the Adaptrace repository; "Shared conventions" below says where 
 
 The most common case is recording one change request approved at a meeting.
 
-1. Check how to run Adaptrace, where the bundle is, and the version of Adaptrace. Get the list of change requests with `validate` and `list` (step 0)
+1. Check how to run Adaptrace, where the bundle is, and the version of Adaptrace. Get the list of change requests with `validate` and `list`, and get today's date (step 0)
 2. Identify the change request and read its body. Ask together about whichever of the result, the date of the decision, the meeting or the person who decided, and the reason are missing (steps 1.1 to 1.3)
 3. Decide the `state` value for approval, matching the existing values. Also decide the settled values to pass to `conflicts` (step 2)
 4. Before writing any document, note the overlaps with `conflicts`. Check with `backlinks` in `graph` that no review has started, and check that `changes` is there (step 3)
@@ -134,6 +134,7 @@ Rules shared by the Adaptrace skills.
    - `adaptrace list --format json --columns type,state`: the list of documents. Check here the type names for change requests and minutes (`Change Request`, `Meeting` and so on). `list` leaves out documents with `status: deprecated`. If no change request type is found, run the same command with `--status deprecated`, and check the type name of the rejected change requests
    - `adaptrace list --type "<change request type>" --format json --columns state,requested_by,received_at,changes`: the list of change requests
    - A rejected change request has `status: deprecated`, so it is not in the list above. Also get the list of deprecated change requests with the same command and `--status deprecated`. It also holds change requests replaced with `supersede`. A replaced one has an entry whose `kind` is `supersedes` in the `backlinks` of `adaptrace graph --format json`. Of the rest, treat as rejected only those whose `state` is clearly a rejection by its name (`rejected`, `declined`, `却下` and so on). The others (such as one made deprecated while `submitted`) were stopped, by the skill `adaptrace-health` for example; do not count their values as rejection values. If asked to judge a stopped change request, do not record it with this skill, since the user has to decide first whether to undo the stopping. Tell the user so. If unsure, ask the user. Use their `state` values (the values the bundle uses for rejection) in step 2 too. Look there for a change request to judge again as well
+4. Get today's date, in the time zone of `timezone` in `adaptrace.yml`, or in the user's time zone without one (example: `TZ=Asia/Tokyo date +%F`). Use it to fill in a missing year and for the heading in `log.md`. Do not use it for `--at` of the commands
 
 ## 1. Confirm the decisions
 

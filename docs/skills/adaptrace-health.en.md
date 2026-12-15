@@ -19,7 +19,7 @@ They are all in the Adaptrace repository; "Shared conventions" below says where 
 
 The most common case is checking the bundle and tidying up the detected items all at once. It applies when there are few items (about 10 or fewer as a guide).
 
-1. Check how to run Adaptrace, where the bundle is, and the version of Adaptrace. For a `modified` written by hand, get the current date and time only once (step 0)
+1. Check how to run Adaptrace, where the bundle is, and the version of Adaptrace. Get today's date (step 0)
 2. Run `validate`, `health` and `stale` with `--format json`, and keep the results (step 1.1)
 3. Count the items in each category and show them as a table (step 1.2)
 4. For each item, show the recommended handling and the reason, and ask about the handling of all items at once. Ask for the ID of the person who decides by then too (step 0.4, step 1.3, step 2)
@@ -132,7 +132,7 @@ Rules shared by the Adaptrace skills.
 1. Check how to run Adaptrace. If `adaptrace --version` does not work, ask the user (example: `bun ~/tools/adaptrace/src/cli.ts`). From here on, `adaptrace` means the command decided here ("Shared conventions")
 2. Check where the bundle is. The default is `.adaptrace/` at the root of the repository. If it is somewhere else, add `--bundle <directory>` to every command from here on.
    - Once the bundle is decided, before writing any document, check the version of Adaptrace and the migration of the bundle as "The version of Adaptrace" in "Shared conventions" says
-3. Get the current date and time with a time zone, only once (for example, with GNU date, `date --iso-8601=seconds`). Use it only for a `modified` written by hand. Do not give `--at` to the commands ("Dates and times" in "Shared conventions").
+3. Get today's date, in the time zone of `timezone` in `adaptrace.yml`, or in the user's time zone without one (example: `TZ=Asia/Tokyo date +%F`). Use it for the heading in `log.md`. Do not use it for `--at` of the commands
 4. Ask for the ID of the person who decides the tidying (example: `sato`). Use it for `--by` of `set`, `link`, `review`, `stamp` and `health --keep`, and `by` of a `modified` written by hand (`human:<ID>`). Previews also need `--by`, so ask by the time you ask about the handling in step 2.
 
 ## 1. Collect the items and decide the scope
@@ -188,7 +188,7 @@ For each item in the category, read the body of the related documents, and ask w
 
 ### Redundant dependencies (`redundant-dependency`)
 
-- If `via` is empty, the same document is written twice under the same key. Remove the duplicate entry. It cannot be recorded with `health --keep`. Do not use `link --remove`: it removes every entry for that target. Show the diff, and after approval remove only the duplicate by hand. The targets and the content hash do not change, so do not use `stamp`; set only `modified` to `{ by: human:<ID>, at: <datetime from step 0> }`. No command can do this, so it is an exception where the frontmatter is written by hand (`set` refuses `modified`). In the diff, show the line removed and the `modified` line changed, with the lines around them. After writing, run `adaptrace validate`, and confirm that the document shows no `stale-generated`. If it does, something other than the removed line changed: show it to the user.
+- If `via` is empty, the same document is written twice under the same key. Remove the duplicate entry. It cannot be recorded with `health --keep`. Do not use `link --remove`: it removes every entry for that target. Show the diff, and after approval remove only the duplicate by hand. The targets and the content hash do not change, so do not use `stamp`; set only `modified` to `{ by: human:<ID>, at: <the current time> }`. Get the current time with a time zone right before writing (for example, with GNU date, `date --iso-8601=seconds`). Make it later than the document's `modified`. A time taken in step 0 can be earlier than a `modified` a command wrote earlier in the same work. No command can do this, so it is an exception where the frontmatter is written by hand (`set` refuses `modified`). In the diff, show the line removed and the `modified` line changed, with the lines around them. After writing, run `adaptrace validate`, and confirm that the document shows no `stale-generated`. If it does, something other than the removed line changed: show it to the user.
 - If `via` has entries, the target can also be reached through a longer path with the same key. Removing the dependency does not change which documents `impact` reaches when the target changes. However, `stale` compares only with direct targets. After removing it, when the target changes, `stale` first shows the document in the middle of the path as old, and shows this document only after that one is reviewed. Explain this difference to the user.
 - If the body refers directly to the content of that target, suggest keeping the dependency to make the direct relationship explicit. If not, suggest removing it. If it is kept, record it with `health --keep`.
 

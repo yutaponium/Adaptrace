@@ -20,7 +20,7 @@ They are all in the Adaptrace repository; "Shared conventions" below says where 
 
 The most common case is taking in one request received by email or chat as a change request.
 
-1. Check how to run Adaptrace, where the bundle is, and the version of Adaptrace. Check the current state with `validate` and `list` (step 0)
+1. Check how to run Adaptrace, where the bundle is, and the version of Adaptrace. Check the current state with `validate` and `list`, and get today's date (step 0)
 2. Read the request, and confirm what it asks for, who requested it and when it was received, as a table (step 1)
 3. List candidate starting documents with their grounds, and let the user choose (step 2)
 4. Look for the stakeholder document for the requester. If there is none, suggest creating one (step 3)
@@ -134,6 +134,7 @@ Rules shared by the Adaptrace skills.
    - Also get the list of rejected or stopped change requests with the same command and `--status deprecated`. A rejected change request has `status: deprecated`, so it is not in the list above (ADR-063). Use this list too when you choose the number and when you check for the same request
    - Check the values used for `state` in existing change requests. If the values that mean "settled" (approved, rejected and so on) differ from the defaults of `conflicts` (`approved`, `accepted`, `rejected`, `deferred`, `implemented`, `closed`, `done`), confirm with the user and add `--settled <value,...>` to `conflicts` in step 6
    - `adaptrace list --format json --columns type,side,role`: stakeholder documents (documents whose `type` is `Stakeholder` or that have `side`) and documents that are candidates for starting documents
+4. Get today's date, in the time zone of `timezone` in `adaptrace.yml`, or in the user's time zone without one (example: `TZ=Asia/Tokyo date +%F`). Use it for the heading in `log.md`. Do not use it for `--at` of the commands
 
 ## 1. Read the request
 
@@ -288,7 +289,7 @@ If there are overlapping pairs, ask whether to prepare a discussion meeting. If 
 2. Show the user the candidate participants, the agenda and the `Meeting` draft. If anyone is marked as needing confirmation before being invited, tell the user
 3. Ask whether to save the draft as a file, and after approval run the command with `--write`. Treat it as approval only when the user clearly answers "save it as a file". If the user answers "whatever you recommend" or "up to you", show the recommendation and the reason, and ask again
    - `--write` needs the day the meeting is planned for (`--date 2026-12-02`) and the meeting's name (`--name`). When the user says to save it as a file, ask them. Pass a Japanese name (example: 「顧客A様B部会定例」) to `--title`. Use a short name in lowercase letters, digits and `-` for `--name` (example: `a-corp-b-weekly`). If the user answers only with a Japanese name, propose a short name and get it approved with the path in the next preview. A tentative day and name are fine. To change them later, create a new draft and replace the old one with `adaptrace supersede <old draft> <new draft> --by <agent>/<model ID>`. Use the same `by` as the draft's `generated.by` (as in the skill `adaptrace-weekly`). `supersede` refuses to run without it. The documents that pointed to the old draft get a review request (`review_requested`) and appear in `stale` until the request is settled. Do not use the skill `adaptrace-supersede`, which is for replacing decisions.
-   - Also give `--by <agent>/<model ID>` (`generated.by` in "Shared conventions"). Leave `generated.at` as the CLI writes it (UTC); do not rewrite it by hand.
+   - Also give `--by <agent>/<model ID>` (`generated.by` in "Shared conventions"). Leave `generated.at` as the CLI writes it; do not rewrite it by hand.
    - Before `--write`, run the command again with `--date`, `--name` and `--title`, without `--write`. Show the path and the title it will write, and add `--write` after approval. If the path already exists, show that document and ask whether it is for the same meeting. If it is, use it instead of creating a new one. If its `depends_on` does not have this change request, add it with `adaptrace link <that document> --add depends_on=<change request> --by human:<ID>`. `<ID>` is the ID of the person who judges whether it matches the agenda; ask the user. The dependency is new, so follow "When you change dependencies" in "Shared conventions": ask whether the agenda in the body matches it. For a `status: draft` document, do not ask, and run it without `--reviewed`: it is reviewed when it is approved. If it is another meeting, ask for another name.
 4. `--write` creates only the `Meeting` draft file. Next, show the following as a diff and write it after approval
    - Add a link to the draft to the `index.md` of the directory where the draft was placed (`meetings/` by default). If the directory is new, create its `index.md` and add a link to it in the root `index.md` too

@@ -135,7 +135,7 @@ Rules shared by the Adaptrace skills.
 2. Check where the bundle is. The default is `.adaptrace/` at the root of the repository. If it is not there, ask the user. If it is somewhere else, add `--bundle <directory>` to every command from here on
    - Once the bundle is decided, before writing any document, check the version of Adaptrace and the migration of the bundle as "The version of Adaptrace" in "Shared conventions" says
 3. Run `adaptrace validate` and note the errors and warnings that exist before the judgment
-4. Get the current date with the time zone, once (for example, with GNU date, `date --iso-8601=seconds`). Use it to tell whether due dates have passed, and for the heading in `log.md`
+4. Get today's date, in the time zone of `timezone` in `adaptrace.yml`, or in the user's time zone without one (example: `TZ=Asia/Tokyo date +%F`). Use it to tell whether due dates have passed, and for the heading in `log.md`. Do not use it for `--at` of the commands
 5. Ask for the ID of the person who decides the handling (example: `sato`). Use it for `--by` of `set` and `link` (`human:<ID>`). It is enough to ask before writing the diffs
 
 ## 1. Confirm the milestone
@@ -168,7 +168,7 @@ Rules shared by the Adaptrace skills.
    - First, decide the list of settled values to pass to `conflicts`. The defaults are `approved`, `accepted`, `rejected`, `deferred`, `implemented`, `closed` and `done`. The list is the defaults, minus the values sorted as undecided in step 1.6, plus the values sorted as settled. For example, if `deferred` is used to mean on hold, it is undecided and is left out of the list. If the list differs from the defaults, add `--settled`. `--settled` replaces the defaults, so list every value in the list
    - `adaptrace conflicts --format json [--settled <list>]`: take the open change requests from `requests`. A change request whose `reach` (impact range) shares even one document with the `scope` or the `requirements` of `coverage`, or includes the milestone itself, touches this milestone. Change requests without `changes` (`unlinked`) and those with `changes: null` (`noChanges`, such as a new feature) cannot be judged, so write them in the report. This skill does not use `pairs` (overlaps between change requests)
 3. `adaptrace stale --format json [--done <list>]`: the documents in `stale` that are the milestone itself or are in the `scope` or the `requirements`. Report also the documents in `unknown` (no known date) that are in the scope. A Task or Milestone with `done: true` is finished work. In the report, show it apart from work in progress. For other types, do not read `done` (step 1.5)
-4. Note the work in the `scope` that is not done and whose due date is before the date from step 0, as work past its due date. Compare the date of `due` with the date part of the date and time from step 0
+4. Note the work in the `scope` that is not done and whose due date is before the date from step 0, as work past its due date. Compare the date of `due` with the date from step 0
 
 ## 3. Show the material
 

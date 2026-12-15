@@ -19,7 +19,7 @@ They are all in the Adaptrace repository; "Shared conventions" below says where 
 
 The most common case is replacing an old decision with a new one when the new decision document does not exist yet.
 
-1. In step 0, check how to run Adaptrace and where the bundle is, and settle the ID of the person who decided
+1. In step 0, check how to run Adaptrace and where the bundle is, and settle today's date and the ID of the person who decided
 2. In step 1, identify the old decision. Ask the user for the new decision's decision, reasons and other options considered
 3. In step 2, write the body of the new decision to a `.body` file, show the `new` preview, and create it after approval. Add a link to `decisions/index.md`
 4. In step 3.1, run `supersede` without `--write`. In step 3.2, show the changes in sentences, document by document
@@ -131,7 +131,8 @@ Rules shared by the Adaptrace skills.
 2. Check where the bundle is. The default is `.adaptrace/` at the root of the repository. If it is elsewhere, add `--bundle <directory>` to every command from here on.
    - Once the bundle is decided, before writing any document, check the version of Adaptrace and the migration of the bundle as "The version of Adaptrace" in "Shared conventions" says
 3. Run `adaptrace validate`, and note the errors and warnings that exist before the replacement.
-4. Ask for the ID of the person who decided the replacement (example: `hayashi`). Use it as `human:<ID>` for `--by` of `supersede`, `set`, `link` and `review`. The preview of `supersede` in step 3.1 needs it too, so settle it here. Do not guess it from the git user name or the like.
+4. Get today's date, in the time zone of `timezone` in `adaptrace.yml`, or in the user's time zone without one (example: `TZ=Asia/Tokyo date +%F`). Use it for the heading in `log.md`. Do not use it for `--at` of the commands
+5. Ask for the ID of the person who decided the replacement (example: `hayashi`). Use it as `human:<ID>` for `--by` of `supersede`, `set`, `link` and `review`. The preview of `supersede` in step 3.1 needs it too, so settle it here. Do not guess it from the git user name or the like.
 
 ## 1. Confirm the old decision and the new decision
 

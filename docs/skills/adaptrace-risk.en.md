@@ -20,7 +20,7 @@ They are all in the Adaptrace repository; "Shared conventions" below says where 
 
 The most common case is reviewing the risks past their review date one at a time, deciding the next review date, and recording it.
 
-1. Confirm how to run Adaptrace and where the bundle is (steps 0.1 and 0.2). Also confirm the version of Adaptrace and the migration of the bundle ("The version of Adaptrace" in "Shared conventions"). Prepare `validate` and the ID of the person who decides (steps 0.3 and 0.4)
+1. Confirm how to run Adaptrace and where the bundle is (steps 0.1 and 0.2). Also confirm the version of Adaptrace and the migration of the bundle ("The version of Adaptrace" in "Shared conventions"). Prepare `validate`, today's date, and the ID of the person who decides (steps 0.3 to 0.5)
 2. Decide the list of done values, and take the documents of the risk type from `stale` (step 1.2). Show the targets in a table, and decide the order of review (step 1.4)
 3. For each risk, read the body, show the material, and ask how to handle it (steps 2.1 to 2.5)
 4. Ask for the next review date (step 2.6)
@@ -131,7 +131,8 @@ Rules shared by the Adaptrace skills.
 2. Check where the bundle is. The default is `.adaptrace/` at the root of the repository. If it is not there, ask the user. If it is somewhere else, add `--bundle <directory>` to every command from here on
    - Once the bundle is decided, before writing any document, check the version of Adaptrace and the migration of the bundle as "The version of Adaptrace" in "Shared conventions" says
 3. Run `adaptrace validate` and note the errors and warnings that exist before the review
-4. Ask for the ID of the person who judges the review (example: `sato`). Use it for `by` of `verified` and `generated` of the reviewed risks (`human:<ID>`). A risk's assessment is a person's judgment, so `by` is the person who judged, even when the agent writes the body. Follow how existing documents write `by`. For `generated.by` of a new task, follow "Shared conventions" and use the agent that did the work
+4. Get today's date, in the time zone of `timezone` in `adaptrace.yml`, or in the user's time zone without one (example: `TZ=Asia/Tokyo date +%F`). Use it to work out the next review date (`stale_after`) and for the heading in `log.md`. Do not use it for `--at` of the commands
+5. Ask for the ID of the person who judges the review (example: `sato`). Use it for `by` of `verified` and `generated` of the reviewed risks (`human:<ID>`). A risk's assessment is a person's judgment, so `by` is the person who judged, even when the agent writes the body. Follow how existing documents write `by`. For `generated.by` of a new task, follow "Shared conventions" and use the agent that did the work
 
 ## 1. Decide the risks to review
 

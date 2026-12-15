@@ -130,7 +130,7 @@ Adaptraceのskillに共通の決まり。
 2. バンドルの場所を確認する。既定は、リポジトリのルートの `.adaptrace/`。なければ、利用者に尋ねる。ほかの場所にあれば、以降のすべてのコマンドに `--bundle <ディレクトリ>` を付ける
    - 場所を決めたら、文書を書く前に、「共通の書き方」の「Adaptraceの版」に従って、Adaptraceの版とバンドルの移行を確認する
 3. `adaptrace validate` を実行し、判定の前からあるエラーと警告を把握しておく
-4. 今の日付を、タイムゾーン付きで1回だけ取得する（例：GNUのdateなら `date --iso-8601=seconds`）。期日を過ぎたかの判断と、`log.md` の見出しに使う
+4. 今日の日付を取得する。`adaptrace.yml` に `timezone` があればそのタイムゾーンで、なければ利用者のタイムゾーンで決める（例：`TZ=Asia/Tokyo date +%F`）。期日を過ぎたかの判断と、`log.md` の見出しに使う。コマンドの `--at` には使わない
 5. 扱いを判断する人のIDを尋ねる（例：`sato`）。`set` と `link` の `--by` に使う（`human:<ID>`）。差分を書く前に尋ねればよい
 
 ## 1. マイルストーンを確認する
@@ -163,7 +163,7 @@ Adaptraceのskillに共通の決まり。
    - 先に、`conflicts` に渡す決着の値の一覧を決める。既定は `approved`、`accepted`、`rejected`、`deferred`、`implemented`、`closed`、`done`。一覧は、既定から手順1の6で未決に分けた値を除き、決着に分けた値を加えたものにする。例えば、`deferred` を保留中の意味で使っていれば、未決に分けて一覧から除く。一覧が既定と違えば、`--settled` を付ける。`--settled` は既定を置き換えるので、一覧のすべての値を並べる
    - `adaptrace conflicts --format json [--settled <一覧>]`：`requests` から、未決の変更要求を取り出す。`reach`（影響範囲）が、`coverage` の `scope` か `requirements` の文書か、マイルストーン自身と1つでも重なる変更要求が、このマイルストーンに関わる。`changes` を持たない変更要求（`unlinked`）と、`changes: null` の変更要求（`noChanges`。新しい機能など）は、関わるかを判断できないので、報告に書く。`pairs`（変更要求どうしの重なり）は、このskillでは使わない
 3. `adaptrace stale --format json [--done <一覧>]`：`stale` のうち、マイルストーン自身と、`scope` か `requirements` にある文書。`done` が `true` のTaskとMilestoneは、終わった作業である。報告では、進行中の文書と分けて示す。ほかの型は、`done` を見ずに扱う（手順1の5）。`unknown`（日時が分からない文書）のうち範囲にあるものも、報告に書く
-4. `scope` の作業のうち、手順0の日付より前の期日で、終わっていないものを、期日を過ぎた作業として控える。日付は、`due` の日付と、手順0の日時の日付部分で比べる
+4. `scope` の作業のうち、手順0の日付より前の期日で、終わっていないものを、期日を過ぎた作業として控える。日付は、`due` の日付と、手順0の日付で比べる
 
 ## 3. 材料を示す
 

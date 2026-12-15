@@ -16,7 +16,7 @@ description: Adaptraceのバンドルで、変更要求の承認、却下、保�
 
 最も多いのは、会議で承認した変更要求を1件、記録する場面である。
 
-1. 実行方法、バンドルの場所、Adaptraceの版を確認する。`validate` と `list` で変更要求の一覧を取る（手順0）
+1. 実行方法、バンドルの場所、Adaptraceの版を確認する。`validate` と `list` で変更要求の一覧を取り、今日の日付を取得する（手順0）
 2. 変更要求を特定し、本文を読む。結果、判断した日、会議か判断した人、理由のうち、足りない項目をまとめて尋ねる（手順1の1から3）
 3. 既存の値にそろえて、承認を表す `state` の値を決める。`conflicts` に渡す決着の値も決める（手順2）
 4. どの文書を書くよりも前に、`conflicts` で重なりを控える。`graph` の `backlinks` で見直しが始まっていないかを確認し、`changes` があるかも確認する（手順3）
@@ -129,6 +129,7 @@ Adaptraceのskillに共通の決まり。
    - `adaptrace list --format json --columns type,state`：文書の一覧。変更要求と議事録の型の名前（`Change Request`、`Meeting` など）を、ここで確認する。`list` は `status: deprecated` の文書を含めない。変更要求の型が見つからなければ、`--status deprecated` を付けて同じコマンドを実行し、却下した変更要求の型の名前を確認する
    - `adaptrace list --type "<変更要求の型>" --format json --columns state,requested_by,received_at,changes`：変更要求の一覧
    - 却下した変更要求は `status: deprecated` なので、上の一覧には出ない。同じコマンドに `--status deprecated` を付けて、`deprecated` の変更要求の一覧も取る。この一覧には、`supersede` で置き換えた変更要求も入る。置き換えた変更要求は、`adaptrace graph --format json` の `backlinks` に、`kind` が `supersedes` の項目を持つ。残りのうち、`state` が名前から却下と分かる値（`rejected`、`declined`、`却下` など）のものだけを、却下した変更要求として扱う。それ以外（`submitted` のまま `deprecated` にしたものなど）は、skill `adaptrace-health` などで中止したものである。却下の値に数えない。中止した変更要求を判断するよう頼まれたら、このskillでは記録しない。中止を取り消すかを、先に利用者が決める必要があるためである。そのことを利用者に伝える。どちらか分からなければ、利用者に尋ねる。手順2で、その `state` の値（バンドルが却下に使っている値）も使う。判断し直す変更要求も、こちらで探す
+4. 今日の日付を取得する。`adaptrace.yml` に `timezone` があればそのタイムゾーンで、なければ利用者のタイムゾーンで決める（例：`TZ=Asia/Tokyo date +%F`）。年のない日付の補完と、`log.md` の見出しに使う。コマンドの `--at` には使わない
 
 ## 1. 判断の内容を確認する
 
