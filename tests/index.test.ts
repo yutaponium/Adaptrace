@@ -175,6 +175,16 @@ test("planToc refuses a change that would not read back as planned", () => {
   );
 });
 
+test("planToc continues a list with its bullet", () => {
+  for (const bullet of ["-", "+", "*"]) {
+    const read = files({ "t/index.md": `# T\n\n${bullet} [x](x.md)\n` });
+    expect(
+      ok(planToc(read, [{ path: "t/y.md", title: "Y" }], [], undefined))
+        .files[0]?.text,
+    ).toBe(`# T\n\n${bullet} [x](x.md)\n${bullet} [Y](y.md)\n`);
+  }
+});
+
 test("planToc adds at the end of the list, once", () => {
   const read = files({
     "tasks/index.md": "# Tasks\n\nIntro.\n\n* [Old](old.md)\n\nMore.\n",

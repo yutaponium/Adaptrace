@@ -106,8 +106,11 @@ function append(text: string, line: string): string {
   const body = text.replace(/(\r?\n)*$/, "");
   if (body === "") return `${line}${eol}`;
   const last = body.split(/\r?\n/).at(-1) ?? "";
-  const sep = /^\s*[*+-]\s/.test(last) ? eol : `${eol}${eol}`;
-  return `${body}${sep}${line}${eol}`;
+  // A list goes on only with the same bullet: "-" or "+" after "*" starts
+  // a new list.
+  const bullet = /^\s*([*+-])\s/.exec(last)?.[1];
+  if (bullet === undefined) return `${body}${eol}${eol}${line}${eol}`;
+  return `${body}${eol}${line.replace(/^\*/, bullet)}${eol}`;
 }
 
 export function planToc(

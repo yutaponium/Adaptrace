@@ -60,3 +60,8 @@ test("a code span closes only with a run of backticks of the same length", () =>
   ].join("\n");
   expect(extractLinks(body).map((l) => l.target)).toEqual(["/z.md", "/w.md"]);
 });
+
+test("a body nested deeper than the call stack is read", () => {
+  const body = `${">".repeat(50000)} [a](a.md)`;
+  expect(extractLinks(body).map((l) => l.target)).toEqual(["a.md"]);
+});

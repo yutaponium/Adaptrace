@@ -18,12 +18,19 @@ export function parseMarkdown(text: string): Root {
   return fromMarkdown(text);
 }
 
+// Visits the nodes in document order, without recursion: a body may nest
+// quotes or lists deeper than the call stack.
 function walk(node: Nodes, visit: (node: Nodes, parent?: Parent) => void) {
-  const go = (n: Nodes, parent?: Parent) => {
+  const stack: [Nodes, Parent | undefined][] = [[node, undefined]];
+  for (let top = stack.pop(); top !== undefined; top = stack.pop()) {
+    const [n, parent] = top;
     visit(n, parent);
-    if ("children" in n) for (const c of n.children) go(c as Nodes, n);
-  };
-  go(node);
+    if ("children" in n) {
+      for (let i = n.children.length - 1; i >= 0; i--) {
+        stack.push([n.children[i] as Nodes, n]);
+      }
+    }
+  }
 }
 
 // Whether a node is the box that starts a list item: the first child of the
@@ -127,10 +134,11 @@ export function linkSpans(body: string, firstLine = 1): LinkSpan[] {
 }
 
 function text(node: Nodes): string {
-  if ("value" in node) return node.value;
-  if ("children" in node)
-    return node.children.map((c) => text(c as Nodes)).join("");
-  return "";
+  const parts: string[] = [];
+  walk(node, (n) => {
+    if ("value" in n) parts.push(n.value);
+  });
+  return parts.join("");
 }
 
 // The blocks of the body in order (paragraphs, headings, code, HTML,
@@ -146,25 +154,45 @@ export function outline(
   const left = new Set(
     links.filter((l) => skip(l.target)).map((l) => l.holder),
   );
-  const out: string[] = [];
-  const go = (node: Nodes, path: string) => {
-    if (left.has(node)) return;
-    if (node.type === "list") {
-      for (const c of node.children)
-        go(c, `${path}>${node.ordered ? "ol" : "ul"}`);
-    } else if (node.type === "listItem" || node.type === "blockquote") {
-      for (const c of node.children) go(c as Nodes, `${path}>${node.type}`);
-    } else if (node.type === "root") {
-      for (const c of node.children) go(c as Nodes, path);
-    } else if (node.type === "heading") {
-      out.push(`${path}>h${node.depth}:${text(node)}`);
-    } else if (node.type === "definition") {
-      out.push(`${path}>definition:${node.identifier}:${node.url}`);
-    } else {
-      out.push(`${path}>${node.type}:${text(node)}`);
+  // The containers of a node, as a chain of segments (not a string per
+  // node, which would grow with the depth).
+  const segs: { seg: string; up: number }[] = [];
+  const pathOf = (at: number) => {
+    const parts: string[] = [];
+    for (let k = at; k >= 0; k = segs[k]?.up ?? -1) {
+      parts.push(segs[k]?.seg ?? "");
     }
+    return parts.reverse().join(">");
   };
-  go(root, "");
+  const out: string[] = [];
+  const stack: [Nodes, number][] = [[root, -1]];
+  for (let top = stack.pop(); top !== undefined; top = stack.pop()) {
+    const [node, up] = top;
+    if (left.has(node)) continue;
+    const into = (seg: string | null, children: Nodes[]) => {
+      let at = up;
+      if (seg !== null) {
+        segs.push({ seg, up });
+        at = segs.length - 1;
+      }
+      for (let i = children.length - 1; i >= 0; i--) {
+        stack.push([children[i] as Nodes, at]);
+      }
+    };
+    if (node.type === "list") {
+      into(node.ordered ? "ol" : "ul", node.children);
+    } else if (node.type === "listItem" || node.type === "blockquote") {
+      into(node.type, node.children as Nodes[]);
+    } else if (node.type === "root") {
+      into(null, node.children as Nodes[]);
+    } else if (node.type === "heading") {
+      out.push(`${pathOf(up)}>h${node.depth}:${text(node)}`);
+    } else if (node.type === "definition") {
+      out.push(`${pathOf(up)}>definition:${node.identifier}:${node.url}`);
+    } else {
+      out.push(`${pathOf(up)}>${node.type}:${text(node)}`);
+    }
+  }
   return out;
 }
 
