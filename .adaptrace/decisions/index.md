@@ -116,3 +116,4 @@
 * [ADR-114](adr-114-today.md) - 今日の日付は、adaptrace todayでCLIが出す
 * [ADR-115](adr-115-info.md) - 作業の初めの確認は、adaptrace infoの1回の実行で行う
 * [ADR-116](adr-116-log.md) - log.mdへの1行の追加は、adaptrace logで行う
+* [ADR-117](adr-117-skill-reference.md) - 場面を限って使う共通の決まりは、各skillのreference.mdに置く

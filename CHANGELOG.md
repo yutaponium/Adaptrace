@@ -18,6 +18,7 @@
 
 ### Changed
 
+- skillの共通の節のうち、場面を限って使う決まり（CLIが断ったとき、依存関係を変えるとき、見直しを記録するとき、日時の記録の例外の扱い）を、各skillのフォルダの `reference.md` に移した（ADR-117）。SKILL.mdには、どの場面でどの節を読むかの案内を残した。共通の節は約36KBから約19KBになった。英語の参考訳は `docs/skills/reference.en.md`
 - skillは、`log.md` への1行を `adaptrace log` で書くようにした（ADR-116）。日付の見出しの順、見出しを作る位置、行の形を手で書く手順を削除した。追加する行は `log` のプレビューで示し、承認を得てから `--write` で書く
 - skillは、作業の初めの確認を `adaptrace info --format json` の1回の実行で行うようにした（ADR-115）。`--help` の出力を決まった行と照らし合わせる版の確認と、`migrate --format json` の `config` が `null` かで移行済みを読む手順を削除した。版は `features` の名前で、移行済みかは `bundle.config` で、今日の日付は `bundle.today` で読む。バンドルが見つからなければ、`candidates` を示して利用者に確認する
 - skillは、原則として `--at` を付けず、記録の日時をCLIに任せるようにした（ADR-112）。手順0で今の日時を取得して各コマンドに渡す手順を削除した。手順0の日時と今の日時が混ざると、`at-before-record` で断られることがあったためである。`--at` を付けるのは、`adaptrace-adopt` で元の日時を残すときと、記録のない文書に内容を書いた日時で最初の記録を書くときだけである。`adaptrace-minutes` は、新しい判断に依存する文書を、`supersede` で置き換えた後に作る。`supersede` が新しい判断の `generated` を書き直しても、同じ作業で作った文書が見直しの対象にならないためである。今日の日付は、`date` コマンドではなく `adaptrace today` で求める（ADR-114）。`timezone` がなければ、利用者にタイムゾーンを確認して `--timezone` で渡す。`occurred_at` のタイムゾーンの候補も、そのタイムゾーンにする。`adaptrace-health` は、同じキーに2回書いた依存先を、手で外さずに `link --dedupe` で1つにする（ADR-113）。どのskillも、`link --dedupe` と `today` のない版では作業を中止する
