@@ -484,7 +484,7 @@ cp -r ~/tools/adaptrace/skills/adaptrace-* .agents/skills/
 11. **v1.1**：プロジェクト管理のskill（変更要求の判断の記録、マイルストーンの判定、リスクの見直し、Backlog.mdとの同期）と、要件の充足の表示（`coverage`）
 12. **v2.0**：記録の正確さ（内容のハッシュによる更新漏れの検出、依存関係を変えるコマンド、見直しを記録するコマンド、判断を置き換えるコマンド）、新しい文書の作成（`new`）、やり取りの記録のskill、プラグインへのMCPサーバーとhookの追加
 13. **v3.0**：gitの検査の削除（更新漏れを内容のハッシュ `content_sha256` だけで調べる）、バンドルの移行（`migrate`）と書き込む前の共通の検査、見直しの記録（`review`）とフロントマターの変更（`set`）のコマンド、依存先を見直した時点の版の記録（`dependency_versions`）、記録のコマンドを `review`、`stamp`、`migrate` の3つに整理、MCPの提案のツール、記録する日時の決め方の統一
-14. **v3.1**：作業の初めの確認（`info`）、今日の日付（`today`）と `adaptrace.yml` のタイムゾーン（`timezone`）、`log.md` への記録（`log`）、重複した依存関係の整理（`link --dedupe`）、skillの共通の決まりの整理（`reference.md`）
+14. **v3.1**：既存の文書の本文と記録を1回で書く（`--body-file`）、書き込む直前の変更の確認、断った理由のJSON（`refused`）、`health` の提案を残す記録（`health --keep`）、作業の初めの確認（`info`）、今日の日付（`today`）と `adaptrace.yml` のタイムゾーン（`timezone`）、`log.md` への記録（`log`）、重複した依存関係の整理（`link --dedupe`）、skillの共通の決まりの整理（`reference.md`）
 
 v3.1までを実装し、v3.1.0としてリリースしました。v0.9.0までは、Accordantという名前でリリースしていました。
 
