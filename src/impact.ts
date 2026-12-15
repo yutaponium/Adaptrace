@@ -190,8 +190,18 @@ export interface ImpactReport {
 // ("requirements/r.md", "/requirements/r.md"), a concept ID, or a path on
 // disk relative to the current directory ("./.adaptrace/requirements/r.md").
 export function findConcept(bundle: Bundle, arg: string): string | null {
+  return findPath(bundle, arg, (resolved) => conceptAt(bundle, resolved));
+}
+
+// The bundle path an argument names, as findConcept reads it (a bundle
+// path, or a path on disk), among those `at` knows.
+export function findPath(
+  bundle: Bundle,
+  arg: string,
+  at: (resolved: string) => string | null,
+): string | null {
   const inBundle = resolvePath(`/${arg.replace(/^\/+/, "")}`, "");
-  const found = inBundle === null ? null : conceptAt(bundle, inBundle);
+  const found = inBundle === null ? null : at(inBundle);
   if (found !== null) return found;
   const onDisk = relative(resolve(bundle.root), resolve(arg))
     .split(sep)
@@ -199,7 +209,7 @@ export function findConcept(bundle: Bundle, arg: string): string | null {
   if (onDisk === "" || onDisk.startsWith("..") || isAbsolute(onDisk)) {
     return null;
   }
-  return conceptAt(bundle, onDisk);
+  return at(onDisk);
 }
 
 // The documents in `roots` and every document they replace through

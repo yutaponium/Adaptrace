@@ -71,6 +71,9 @@ Commands:
   config [bundle]     Set the timezone of adaptrace.yml with --set timezone=<name>, or remove
                       it with --unset timezone (ADR-118): the line is replaced, never added
                       twice (shows the diff; --write writes it)
+  body <document>     Print the body of a document, with no frontmatter (ADR-119); --write
+                      writes it to <document>.body beside it, for --body-file, never over one
+                      already there
   new <path>          Draft a new document with --type, --title and --set key=value: shows
                       it, its issues and the recommended keys of its type it lacks;
                       --write creates it (not when it would have errors)
@@ -106,7 +109,7 @@ Commands:
 
 Options:
   --format <format>   validate, impact, assess, extract, stale, health, sync, migrate,
-                      new, supersede, stamp, set, link, review, today, info, log, config:
+                      new, supersede, stamp, set, link, review, today, info, log, config, body:
                       text | json (default text)
                       graph: mermaid | json (default mermaid)
                       board, estimate, progress: text | markdown | json (default text)
@@ -118,6 +121,7 @@ Options:
   --write             sync, log, config: write the changes instead of only showing them
                       extract, meeting, new: create the drafted files
                       migrate: write the documents and adaptrace.yml
+                      body: write the body to <document>.body
                       supersede, stamp, set, link, review, health --keep: write the
                       changes
   --add <key=/path>   link: a dependency to add (depends_on, derived_from, satisfies,

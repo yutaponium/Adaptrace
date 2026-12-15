@@ -548,7 +548,7 @@ if you checked that its content is as its record records, add the hash with adap
 | `migrate-bundle` | バンドル全体を `migrate` で移行する | `no-config`、`older-format`、`bundle-not-migrated` |
 | `update-adaptrace` | Adaptraceを更新する | `newer-format`、`record-from-later-version` |
 | `fix-by-hand` | 人がファイルを直す | `unsafe-edit`（コメントや引用符のあるキー）、`unreadable-frontmatter`、`future-date`、`validate-errors`、`record-to-fix`、`invalid-config`、`draft-has-errors`、`draft-exists`、`draft-record-invalid`（LLMが作った下書き）、`record-has-errors`（`stamp` と `migrate` の記録が `validate` のエラーになる） |
-| `ask-person` | メッセージに示した対処から、人が選ぶ。`command` は `null` | `review-without-record`（内容をそのまま `stamp` で記録するか、意味が変わったなら `--meaning-changed` を付ける）、`no-timezone`（利用者にタイムゾーンを確認し、`--timezone` で渡す） |
+| `ask-person` | メッセージに示した対処から、人が選ぶ。`command` は `null` | `review-without-record`（内容をそのまま `stamp` で記録するか、意味が変わったなら `--meaning-changed` を付ける）、`no-timezone`（利用者にタイムゾーンを確認し、`--timezone` で渡す）、`body-exists`（`.body` を利用者に示し、渡すか削除するかを尋ねる） |
 | `nothing-to-do` | 変える必要がない。指定を確認する | `nothing-to-change`、`nothing-to-record`、`no-change-since-record`、`dependency-exists`、`no-duplicate-dependency`、`already-kept` |
 
 ### 記録の更新（`adaptrace stamp`）
@@ -563,6 +563,7 @@ adaptrace stamp decisions/adr-0002-ses.md --body-file .adaptrace/decisions/adr-0
 - 文書を指定すると、`generated` を書きます。`generated` にあるほかの項目は残します。書き直すとフロントマターのコメントが消えるときは断ります。`content_sha256` を今の内容のハッシュにします。`modified` も書きます。古い `timestamp` は、`generated` を書くときに削除します。v2.xが `generated` に書いた `sha256` は、書き直すときに削除します
 - `--by` は必須です。内容を変えた人です。空の値は使い方の誤りです。日時は `--at` で指定できます。指定がなければ今の日時を、`adaptrace.yml` の `timezone` で書きます。`timezone` がなければUTCで書きます。`--at` の決まりは `supersede` と同じです。文書の最新の記録か `modified` より前の日時は断ります。その記録は最新にならず、`modified` も戻るためです
 - 新しい本文は、`--body-file <ファイル>` で渡せます（[ADR-111](../../.adaptrace/decisions/adr-111-body-file-for-records.md)）。本文を手で書き換えずに、本文と記録を1回で書きます。差分は、本文の変更も示します。記録の方法は、その本文に書き換えた文書と同じに決めます。指定できる文書は1つです
+  - 今の本文は、`adaptrace body <文書> --write` で `<文書>.md.body` に書き出せます（下の「本文の書き出し」）。必要な箇所だけを変更して渡します
   - 例外として、`content_sha256` のない文書では、本文が今と違えば、依存元に初めての版を渡しません（ADR-103）。依存元はその本文を見ていないためです。本文が同じかは、内容のハッシュと同じく比べます。改行の形、本文の前後の空行、BOMの違いは数えません
   - ファイルの扱いは `new` と同じです。`-` なら標準入力から読みます。BOMは削除し、改行はLFにそろえます。フロントマターの直後に空行を置き、末尾の改行は1つにします。文書のBOMと改行の形は、ほかの書き込みと同じく保ちます。`---` で始まるときは、使い方の誤りです。フロントマターは、今の文書のものを使います
   - 文書の隣の `<文書のパス>.body`（`tasks/x.md.body` など）なら、書いた後に削除します。読んだ後にそのファイルが変わっていたら、何も書かずに断ります（ADR-105）
@@ -1089,7 +1090,7 @@ adaptrace info --format json
 `--format` は `text`（既定）と `json` です。`json` は次の形です。
 
 - `version`：Adaptraceの版
-- `features`：skillが頼る機能の名前の一覧。skillは、必要な名前がなければ作業を中止する。機能を加えるときに名前を加え、機能がある限り名前を外さない。今の名前は `body-file`（ADR-111）、`config`（ADR-118）、`dedupe`（ADR-113）、`info`（ADR-115）、`log`（ADR-116）、`new-at`（ADR-110）、`refused-json`（ADR-107）、`timezone`（ADR-112）、`today`（ADR-114）
+- `features`：skillが頼る機能の名前の一覧。skillは、必要な名前がなければ作業を中止する。機能を加えるときに名前を加え、機能がある限り名前を外さない。今の名前は `body`（ADR-119）、`body-file`（ADR-111）、`config`（ADR-118）、`dedupe`（ADR-113）、`info`（ADR-115）、`log`（ADR-116）、`new-at`（ADR-110）、`refused-json`（ADR-107）、`timezone`（ADR-112）、`today`（ADR-114）
 - `bundle`：`--bundle`（既定 `.adaptrace`）のバンドル
   - `root`、`found`（ディレクトリがあるか）
   - `config`：`adaptrace.yml` の状態。`ok`、`missing`（ない）、`older`（古いデータ形式）、`newer`（新しいデータ形式）、`invalid`（読めない）のどれか
@@ -1117,6 +1118,23 @@ adaptrace log --label Update --message "[要件A](/requirements/a.md) を更新�
 - 移行前のバンドルでは断ります（`no-config`、`older-format`）。書き込む直前に、読んだときから `log.md` が変わっていないかを確認します（ADR-105）
 - `log.md` はフロントマターのない予約ファイルなので、`generated` などの記録は書きません
 - `--format` は `text`（既定）と `json` です。`json` は `path`、`date`、`line`、`newFile`、`newHeading`、`duplicate`、`written` を持ちます
+
+## 本文の書き出し（`adaptrace body <文書>`）
+
+文書の本文だけを出力します（[ADR-119](../../.adaptrace/decisions/adr-119-body.md)）。`--write` を付けると、文書の隣の `<文書>.md.body` に書きます。`review` と `stamp` の `--body-file` に渡す本文を、書き写さずに用意するためです。
+
+```bash
+adaptrace body requirements/a.md --write   # .adaptrace/requirements/a.md.body を書く
+# .body の必要な箇所だけを変更する
+adaptrace review requirements/a.md --body-file .adaptrace/requirements/a.md.body --by human:sato
+```
+
+- 本文は、フロントマターを閉じる `---` の次の行からです。フロントマターの直後の空行1行は含めません。改行はLFにそろえ、BOMは除きます
+- 書き出した本文をそのまま `--body-file` で渡すと、文書は変わりません。本文のない文書では、空の `.body` を書きます。空の本文は `--body-file` が断るので、本文を書いてから渡します
+- 本文が `---` の行で始まる文書では、`--write` を断ります（`unsafe-edit`）。`--body-file` がフロントマターと読んで断るためです。本文は人が変更します
+- `.body` がすでにあれば、上書きせずに断ります（`body-exists`、対処の種類は `ask-person`）。まだ渡していない本文が入っているかもしれないためです
+- 移行前のバンドルでも書き出せます。`.body` は文書ではないので、記録は書きません
+- `--format` は `text`（既定）と `json` です。`text` は、`--write` がなければ本文そのものを、あれば書いたファイルを示します。`json` は `path`、`file`、`body`、`written` を持ちます
 
 ## `adaptrace.yml` のタイムゾーンの変更（`adaptrace config [bundle]`）
 
