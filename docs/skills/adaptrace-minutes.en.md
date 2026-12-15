@@ -20,7 +20,7 @@ They are all in the Adaptrace repository; "Shared conventions" below says where 
 
 The most common case is taking in a minutes file from outside the bundle and creating new tasks and decisions.
 
-1. In step 0, check how to run Adaptrace and where the bundle is. Look at the existing documents, the values used for `state`, and the current date and time
+1. In step 0, check how to run Adaptrace and where the bundle is. Look at the existing documents, the values used for `state`, and today's date
 2. In "Find the document of the same meeting" in step 1, look for a document of the same meeting. If there is a `status: draft` draft, follow "Add to a draft" in step 1
 3. If there is no document of the same meeting, show the `new` preview of the minutes document in "Create a new one" in step 1. Create it first, after approval
 4. In step 2, sort the content of the minutes into items, and confirm them with the user in a table
@@ -140,7 +140,7 @@ Rules shared by the Adaptrace skills.
      - In a bundle where the conditions above hold, use the last string value of `statuses`, converted as `sync` does. Convert by lowercasing, turning each run of characters other than letters and digits into `_`, and removing `_` at both ends (`Done` becomes `done`, `Ready for Release` becomes `ready_for_release`). The statuses before it do not make a Task finished, even one named `done` (ADR-074). This item comes before the values the bundle uses and the default of `board`
      - If how Tasks are used seems to differ from the order in `config.yml` (such as a middle status used to mean finished), write it in the report. This skill does not rewrite the `state` of existing Tasks for this reason
      - In other bundles, use the value the bundle uses to mean finished. If there is none, use `done`, a default value of `board`
-4. Get the current date and time with the time zone, once (for example, with GNU date, `date --iso-8601=seconds`). Use it for the candidate time zone of `occurred_at` and for the date in `log.md`. Do not use it for `--at` of the commands
+4. Get today's date, in the time zone of `timezone` in `adaptrace.yml`. Without one, confirm the time zone with the user. If times in the bundle have an offset other than `Z` (such as `+09:00`), you may show it as a candidate. Times in `Z` were written by the CLI in a bundle without `timezone`, so do not take them as a candidate. You may say that adding `timezone` to `adaptrace.yml` makes this confirmation unnecessary from then on; the clock of the environment may be in UTC, so do not decide without confirming. Get it as in `TZ=Asia/Tokyo date +%F`. If setting an environment variable is refused, convert the result of `date --iso-8601=seconds` to that time zone. Do not use `date --date='TZ="Asia/Tokyo" now'`, which does not change the time zone of the output. Use it for the date in `log.md`. Do not use it for `--at` of the commands. Take its time zone as the candidate for `occurred_at` too (step 1)
 5. Check whether `supersede` is in the list of `adaptrace --help`. If not, tell the user to update Adaptrace, and stop. It is used to replace a decision and to replace a document of the same meeting, and which is needed is known only in steps 1 and 2, so check it first. Do not edit `supersedes` or `status` by hand instead.
 
 ## 1. Put the minutes in the bundle
@@ -215,7 +215,7 @@ adaptrace new meetings/2026-05-12-stock --type Meeting --title "Inventory manage
 Date, time and attendees:
 
 - `occurred_at` is when the meeting started, with the time and the time zone (`2026-05-12T10:00:00+09:00`). A date alone gives a `validate` warning. If the minutes do not show the time, ask. If the user does not know either, leave out `occurred_at` and say so in the report.
-- If neither the minutes nor the user name the time zone, show a candidate and confirm it with the user. The candidate is the `timezone` in `adaptrace.yml` if there is one, or else the time zone of the date and time from step 0. Where daylight saving time applies, use the offset in effect on the meeting date. Do not use it without confirming, because the clock of the environment may be in UTC.
+- If neither the minutes nor the user name the time zone, show a candidate and confirm it with the user. The candidate is the time zone decided in step 0.4. Where daylight saving time applies, use the offset in effect on the meeting date. Do not use it without confirming, because the clock of the environment may be in UTC.
 - `participants` is the list of attendees in the minutes. Write names the same way as `owner` ("伊藤" in the minutes becomes `ito`, for example). For someone who is not in any `owner`, the ID from `human:<ID>` in `generated.by`, without `human:`, may be a candidate, but confirm it with the user. Do not write `human:`. A stakeholder document's path (`/stakeholders/...`) may be used if there is one. If you do not know the mapping, ask. Do not write absentees. Do not write contact details.
 - Show the values you filled in (the time, the time zone, the form of names) together with the `new` preview, and get approval.
 

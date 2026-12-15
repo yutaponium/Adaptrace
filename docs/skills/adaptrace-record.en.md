@@ -23,7 +23,7 @@ To take in meeting minutes, use the skill `adaptrace-minutes`, not this one.
 
 The most common case is recording a phone call or email with a customer, and making the work requested there into a task.
 
-1. In step 0, check how to run Adaptrace and where the bundle is. Look at the existing documents, the values used for `state`, and the current date and time
+1. In step 0, check how to run Adaptrace and where the bundle is. Look at the existing documents, the values used for `state`, and today's date
 2. In step 1, read the date and time, the channel, the participants and the content. Ask for anything missing all at once
 3. In step 1, sort what you read into categories in a table, and have the user decide which to adopt
 4. In steps 2.1 to 2.4, write the body of the record to a `.body` file and show the draft of the record with `adaptrace new`. In step 3, also show the draft of the task that points to the record with `derived_from`
@@ -139,7 +139,7 @@ Rules shared by the Adaptrace skills.
    - `adaptrace list --format json --columns type,status,state,owner,due,channel,occurred_at`: the existing documents. Use them to check for duplicates, to find candidate dependencies, and to see the values of `channel` already in use.
    - `adaptrace board --format json`: the values used for the `state` of tasks (the column names). `board` shows only the values in use. If there is no value meaning "not started", use `to_do`, `board`'s default.
    - Check how existing documents write `owner` (the family name in romaji, for example). Write `participants` and `owner` the same way.
-4. Get the current date and time with the time zone, once (for example, `date --iso-8601=seconds` with GNU date). Use it for the date in `log.md`. It is also the candidate time zone for `occurred_at` (step 1).
+4. Get today's date, in the time zone of `timezone` in `adaptrace.yml`. Without one, confirm the time zone with the user. If times in the bundle have an offset other than `Z` (such as `+09:00`), you may show it as a candidate. Times in `Z` were written by the CLI in a bundle without `timezone`, so do not take them as a candidate. You may say that adding `timezone` to `adaptrace.yml` makes this confirmation unnecessary from then on; the clock of the environment may be in UTC, so do not decide without confirming. Get it as in `TZ=Asia/Tokyo date +%F`. If setting an environment variable is refused, convert the result of `date --iso-8601=seconds` to that time zone. Do not use `date --date='TZ="Asia/Tokyo" now'`, which does not change the time zone of the output. Use it for the date in `log.md`. Do not use it for `--at` of the commands. Take its time zone as the candidate for `occurred_at` too (step 1)
 
 ## 1. Hear what the exchange was
 
@@ -147,7 +147,7 @@ Read the following from the user's account, an email, a pasted chat or a notes f
 
 | Item | Key | Rule |
 |---|---|---|
-| Date and time | `occurred_at` | Write the time and the time zone (`2026-11-27T15:00:00+09:00`). A date alone gives a `validate` warning. "Around 3 pm" may be written as `15:00`. If you do not know the time, ask. If the user does not know either, leave out `occurred_at`, write the date in the body, and say so in the report. If the user has not named the time zone, show a candidate and confirm it with the user. The candidate is the `timezone` in `adaptrace.yml` if there is one, or else the time zone of the date and time from step 0 (`+09:00`, for example). Do not use it without confirming, because the clock of the environment may be in UTC. For an email, use the time it was sent (`Date`), in its own time zone. |
+| Date and time | `occurred_at` | Write the time and the time zone (`2026-11-27T15:00:00+09:00`). A date alone gives a `validate` warning. "Around 3 pm" may be written as `15:00`. If you do not know the time, ask. If the user does not know either, leave out `occurred_at`, write the date in the body, and say so in the report. If the user has not named the time zone, show a candidate and confirm it with the user. The candidate is the time zone decided in step 0.4. Do not use it without confirming, because the clock of the environment may be in UTC. For an email, use the time it was sent (`Date`), in its own time zone. |
 | Channel | `channel` | One lowercase English word: `email`, `phone`, `chat`, `visit`, `web_meeting` and so on. If the bundle already uses values, follow them. |
 | Participants | `participants` | A list of names or paths of stakeholder documents (`/stakeholders/...`). Write both the other side and your side. Write names the same way as `owner`. If you do not know the mapping, ask. For someone outside the organization, use the path of their stakeholder document if there is one. If not, write the name and put the company name in the body. This skill does not create stakeholder documents. Do not write contact details. |
 | Title | `title` | A short sentence that shows who and what (for example, "Call from Mr. Yamada (CSV character encoding)"). |
@@ -230,7 +230,7 @@ Write the indexes and `log.md` with a file editing tool, not with `adaptrace new
 1. For each new document, show the diff that adds one link line `* [display name](file name)` to the `index.md` of its directory, get approval, and write it. The display name is the document's `title`.
    - If the directory has no `index.md`, create one with the heading `# <directory name in English>` (for example, `# Communications`). Give it no frontmatter.
    - Then add a link of the form `* [Communications](communications/index.md)` at the end of the root `index.md`.
-2. Ask whether to record it in `log.md`. If so, write `* **Creation**: <description>` following "Shared conventions". The record and the documents created from it go in one line. Decide the date heading as in "`log.md`" in "Shared conventions". If `adaptrace.yml` has no `timezone` and you did not confirm the time zone in step 1, show the time zone of the date and time from step 0 and confirm it.
+2. Ask whether to record it in `log.md`. If so, write `* **Creation**: <description>` following "Shared conventions". The record and the documents created from it go in one line. Decide the date heading as in "`log.md`" in "Shared conventions". Use the time zone decided in step 0.4.
 
 ## 5. Check and report
 
