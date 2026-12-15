@@ -360,7 +360,6 @@ test("coverage: options, the milestone and usage errors", async () => {
 });
 
 test("sync --write refuses a sync that would bring errors into the bundle", async () => {
-  captureLog();
   const error = spyOn(console, "error").mockImplementation(() => {});
   const parent = await mkdtemp(join(tmpdir(), "adaptrace-cli-sync-"));
   const { mkdir, readdir, writeFile } = await import("node:fs/promises");
@@ -391,6 +390,12 @@ test("sync --write refuses a sync that would bring errors into the bundle", asyn
       join(parent, "backlog"),
       "--write",
     ];
+    // The preview shows the error and ends with 1.
+    const log = captureLog();
+    expect(await run(args.slice(0, -1))).toBe(1);
+    expect(log.mock.calls.map((c) => String(c[0])).join("\n")).toContain(
+      "the sync would bring this error",
+    );
     expect(await run(args)).toBe(1);
     expect(String(error.mock.calls.at(-1)?.[0])).toContain(
       "the sync would have errors",

@@ -99,6 +99,27 @@ export async function runSync({ bundleDir, values }: Context): Promise<number> {
     resolveTasks,
     generatedBy: `adaptrace/${pkg.version}`,
   });
+  // The errors the Adaptrace side would have after the sync, shown in the
+  // preview too. Nothing is written with them, as the other commands that
+  // write refuse it (change-has-errors). The whole sync is refused: the
+  // tasks it leaves out are the ones that do not follow the rules, and
+  // which task to leave out of an error such as a cycle is for a person.
+  const own = plan.writes
+    .filter((w) => w.side === "adaptrace")
+    .map((w) => ({
+      path: w.path,
+      before: bundle.texts.get(w.path) ?? "",
+      text: serialize(w.frontmatter, w.body, w.side),
+    }));
+  const errors = proposeFiles(bundle, own).newIssues.filter(
+    (i) => i.severity === "error",
+  );
+  for (const i of errors) {
+    plan.errors.push({
+      path: i.file,
+      message: `the sync would bring this error, and nothing is written: ${i.message}`,
+    });
+  }
   const write = values.write ?? false;
   // What refused the write (ADR-107): shown with the plan, as the other
   // commands show it.
@@ -119,18 +140,6 @@ export async function runSync({ bundleDir, values }: Context): Promise<number> {
         )
       ).map((p) => posix.join(backlogDir, p)),
     ];
-    // Nothing is written if the Adaptrace side would have new errors, as
-    // the other commands that write refuse it (change-has-errors).
-    const own = plan.writes
-      .filter((w) => w.side === "adaptrace")
-      .map((w) => ({
-        path: w.path,
-        before: bundle.texts.get(w.path) ?? "",
-        text: serialize(w.frontmatter, w.body, w.side),
-      }));
-    const errors = proposeFiles(bundle, own).newIssues.filter(
-      (i) => i.severity === "error",
-    );
     if (changed.length > 0) refused = changedRefusal(changed).refusals;
     else if (errors.length > 0) {
       const message = `the sync would have errors: ${errors

@@ -479,6 +479,7 @@ dependency_versions:
   - `supersede` では、新しい文書、古い文書、付け替えるすべての文書（`status: deprecated` を除く）です
   - `new`、`extract --write`、`meeting --write`、MCPの `propose_document` では、書き込む予定の内容を調べます。`--set` で渡した記録も含みます。`extract --write` と `meeting --write` では、LLMが作った下書きの記録が規則に合わないとき、ほかの書き込みの失敗と同じく終了コード1にします。利用者の入力の誤りではないためです
   - `sync --write` は、バンドルの `adaptrace.yml` を調べた後、規則に合わないタスクだけを同期から外し、理由を示します。ほかのタスクは同期します
+  - `sync` は、同期した後のバンドルに新しい `validate` のエラー（Backlog.mdの依存関係による循環依存など）が出るなら、プレビューでエラーとして示し、終了コードを1にします。`--write` では `change-has-errors` で断り、何も書きません。ほかのコマンドと同じく、同期の全体を断ります。循環依存のようなエラーで、どのタスクを外すかは人が決めることだからです
   - `assess` は断りません。規則に合わない文書と、記録のない変更がある文書（`stale-generated`）には更新案を作らず、各依存元の `withheld` に理由を示します
 - 断るときは、文書ごとに `<パス>: <理由>: <案内>` を示します。案内は、理由ごとに決めた対処の種類から作ります（[ADR-084](../../.adaptrace/decisions/adr-084-remedies.md)）。`validate`、`migrate`、`sync`、`assess` も、同じ案内を示します。MCPのツールは、`migrate` の案内をCLIのコマンドのまま示します
   - `content_sha256` がなく、記録が規則に合い、見直しの依頼がなく、項目の `sha256` が今の内容と違うと示さず、バンドル全体の `migrate` でも `content_sha256` が追加されない：次の文を示します
