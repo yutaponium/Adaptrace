@@ -139,6 +139,7 @@ test("planToc refuses a change that would not read back as planned", () => {
     path: "t/index.md",
   });
   for (const text of [
+    "# Root\n\n## [A](a.md)\n\nAbout A.\n\n## [B](b.md)\n",
     "# T\n\n* [A](a.md)\n  Summary of A\n* [B](b.md)\n",
     "# T\n\n* [A](a.md)\n  * child\n",
     "# T\n\nSee\n[A](a.md)\n",

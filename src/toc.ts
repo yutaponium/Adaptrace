@@ -162,19 +162,21 @@ export function planToc(
       absent.push(path);
       continue;
     }
-    // Only a list item (or a block) that is that one line is removed:
-    // a link, an item or a paragraph that goes on to the next line would
-    // leave the rest of it behind.
+    // Only a list item or a paragraph that is that one line is removed:
+    // one that goes on to the next line would leave the rest of it behind,
+    // and a heading the text of its section.
     const split = linkSpans(text, 0).some(
       (l) =>
         resolvePath(l.target, file) === path &&
-        (l.blockLine !== l.line || l.blockEndLine !== l.line),
+        (l.blockLine !== l.line ||
+          l.blockEndLine !== l.line ||
+          (l.blockType !== "listItem" && l.blockType !== "paragraph")),
     );
     if (split) {
       return {
         code: "unsafe-edit",
         path: file,
-        error: `${file} links to ${path} in a list item or paragraph of more than one line; remove it by hand`,
+        error: `${file} links to ${path} in a heading, or in a list item or paragraph of more than one line; remove it by hand`,
       };
     }
     // Split on LF alone: a CRLF line keeps its CR.

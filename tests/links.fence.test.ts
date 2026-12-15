@@ -96,15 +96,14 @@ test("a body past the marker limit is not parsed; ordinary ones are", () => {
   // Nested images on one line or over a paragraph; a blank line ends it.
   const images = `${"![".repeat(4000)}a${"](b.md)".repeat(4000)}`;
   expect(tooDeep(images)).toBe(true);
-  expect(tooDeep(`${"![\n".repeat(100)}a`)).toBe(true);
   expect(tooDeep(`${"[a\n\n".repeat(100)}x`)).toBe(false);
   // A tight list or headings: each item starts over.
   expect(tooDeep(`${"- [0, 1) [a](a.md)\n".repeat(100)}`)).toBe(false);
   expect(tooDeep(`${"## [WIP\n".repeat(100)}`)).toBe(false);
   expect(tooDeep(`${"1. [0, 1) [a](a.md)\n".repeat(100)}`)).toBe(false);
   expect(tooDeep(`${"> [0, 1)\n>\n".repeat(100)}`)).toBe(false);
-  // A line of an ideographic space is not blank to the parser.
-  expect(tooDeep(`${"![\n\u3000\n".repeat(100)}a`)).toBe(true);
+  // Line by line: a table of half-open ranges is read.
+  expect(tooDeep(`${"| r | [1, 2) |\n".repeat(100)}[x](y.md)`)).toBe(false);
   expect(tooDeep(`${"[a](b.md) ".repeat(1000)}`)).toBe(false);
   // Spaces, a rule of dashes and ordinary nesting are read.
   const body = `[a](a.md)\n${" ".repeat(300)}\n\`\`\`\n${" ".repeat(5000)}{}\n\`\`\``;

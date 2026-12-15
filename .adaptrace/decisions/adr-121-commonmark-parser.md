@@ -6,12 +6,12 @@ depends_on:
   - /decisions/adr-012-mcp-server.md
   - /decisions/adr-120-index.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-15T15:06:00Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-15T18:03:13Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T18:03:13Z }
-content_sha256: { frontmatter: "v1:8fdddbff5318adc2596211ec516656540a8d01698da57b569977903877e3dafa", body: "v1:67901bad3a981dac89dce3dba94b550382b59442a7aa287bab0e2f120872dd5f" }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-15T18:13:46Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T18:13:46Z }
+content_sha256: { frontmatter: "v1:8fdddbff5318adc2596211ec516656540a8d01698da57b569977903877e3dafa", body: "v1:ae96236fa293b415ffe03962f936746b367612a8bda788fb68892f7e55990bd4" }
 dependency_versions:
-  /decisions/adr-012-mcp-server.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: 8fdddbff/67901bad }
-  /decisions/adr-120-index.md: { by: claude-code/claude-opus-5-5, at: 2026-12-15T15:40:15Z, of: 8fdddbff/67901bad }
+  /decisions/adr-012-mcp-server.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: 8fdddbff/ae96236f }
+  /decisions/adr-120-index.md: { by: claude-code/claude-opus-5-5, at: 2026-12-15T15:40:15Z, of: 8fdddbff/ae96236f }
 verified:
   - { by: claude-code/claude-opus-5-5, at: 2026-12-15T15:06:26Z }
   - { by: claude-code/claude-opus-5-5, at: 2026-12-15T15:38:23Z }
@@ -33,8 +33,8 @@ verified:
 - 構文木から、リンク（`link`）と参照形式のリンク（`linkReference`）を集める。参照形式のリンクは、最初の定義のリンク先を、使った行で報告する
 - これまでどおり、画像、自動リンク（`<https://...>`）、脚注（`[^1]`）、リスト項目の先頭のチェックボックス（`- [x]`）は、リンクとして扱わない
 - コードブロックの行（`log.md` の見出しの確認などで使う）も、同じ構文木から求める
-- 行頭の引用の記号とリストの記号が64個を超える行か、64段を超える角括弧の入れ子（入れ子の画像など）のある本文は、解析しない。`validate` は警告 `nesting-too-deep` を示し、`index` と `log` は書き込みを断る。上限は、この単純なものにする。本文の大きさには上限を設けない。`log.md` は追記され続けるので、大きさの上限は正当な書き込みを妨げるためである（メンテナーの判断）
-- この上限の内側でも、深いリストが数千行続く本文は、解析に数秒以上かかることがある。これは既知の制限とする。角括弧の判定は、不注意で深くなった入れ子を防ぐためのもので、エスケープやコードの中の角括弧を使って作り込んだ入力は防がない。これも既知の制限とする（メンテナーの判断）。パーサーの時間は行数と深さに対して線形より速く増え、処理量を正確に見積もる式を作れなかったためである。別のプロセスで時間の上限を設けて解析する案は、作りが複雑になるので採らなかった
+- 行頭の引用の記号とリストの記号が64個を超える行か、1行の中で64段を超える角括弧の入れ子（入れ子の画像など）のある本文は、解析しない。`validate` は警告 `nesting-too-deep` を示し、`index` と `log` は書き込みを断る。上限は、この単純なものにする。本文の大きさには上限を設けない。`log.md` は追記され続けるので、大きさの上限は正当な書き込みを妨げるためである（メンテナーの判断）
+- この上限の内側でも、深いリストが数千行続く本文は、解析に数秒以上かかることがある。これは既知の制限とする。角括弧の判定は、不注意で深くなった入れ子を防ぐためのもので、複数の行にまたがる入れ子や、エスケープやコードの中の角括弧を使って作り込んだ入力は防がない。行ごとに数えるのは、表の行などに開いたままの角括弧が並ぶ普通の文書を断らないためである。これも既知の制限とする（メンテナーの判断）。パーサーの時間は行数と深さに対して線形より速く増え、処理量を正確に見積もる式を作れなかったためである。別のプロセスで時間の上限を設けて解析する案は、作りが複雑になるので採らなかった
 - 行番号は、パーサーの行ではなく、LFの数から求める。パーサーは単独のCRも行の終わりとし、先頭のBOMを位置に数えないためである
 - 実行時の依存は、`@modelcontextprotocol/sdk`、`zod`、`mdast-util-from-markdown` の3つになる。ADR-012の「実行時の依存は2つ」を、この範囲で変える
 - 依存の選定は、メンテナーの判断である
