@@ -230,13 +230,13 @@ test("today prints today's date in the bundle's time zone, or in --timezone (ADR
   });
   // An offset is no IANA name: a usage error.
   expect((await out(["today", "--timezone", "+09:00"])).code).toBe(2);
-  // No adaptrace.yml: a bundle to migrate.
+  // No adaptrace.yml: today writes nothing, so it asks for the time zone.
   await rm(join(dir, "adaptrace.yml"));
   const missing = await out(["today", "--bundle", dir, "--format", "json"]);
   expect(missing.code).toBe(1);
   expect(JSON.parse(missing.text).refused[0]).toMatchObject({
-    code: "no-config",
-    action: "migrate-bundle",
+    code: "no-timezone",
+    action: "ask-person",
   });
   // A newer data format: refused, for Adaptrace to be updated.
   await writeFile(

@@ -1067,7 +1067,7 @@ adaptrace today --timezone Asia/Tokyo    # in a bundle without timezone, in the 
 ```
 
 - `--timezone <name>` uses that time zone in place of `adaptrace.yml`'s. Its value follows the rules for `timezone` in `adaptrace.yml`; one that does not is a usage error
-- Without `--timezone`, and without `timezone` in `adaptrace.yml`, it refuses (`no-timezone`, action `ask-person`). It does not take the time zone of the environment's clock, which can differ from the user's. A bundle without `adaptrace.yml` is refused with `no-config`, and one of a newer data format with `newer-format`
+- Without `--timezone`, and without `timezone` in `adaptrace.yml`, it refuses (`no-timezone`, action `ask-person`). It does not take the time zone of the environment's clock, which can differ from the user's. A bundle without `adaptrace.yml` is refused with `no-timezone` too, not sent to be migrated, as nothing is written. One of a newer data format is refused with `newer-format`
 - `--format` is `text` (default) or `json`. `json` is `{ "date", "timezone", "offset", "source" }`. `offset` is in the form `+09:00`, and `Z` for `UTC`. `source` is `adaptrace.yml` or `--timezone`
 
 ## Overlapping change requests (`adaptrace conflicts [bundle]`)

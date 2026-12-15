@@ -1,5 +1,4 @@
 import { CONFIG_FILE, isTimeZoneName, readConfig } from "../../config";
-import { migrateBundleCommand } from "../../next-command";
 import { why } from "../../refusal";
 import { zonedSeconds, zoneOffset } from "../../stamps";
 import {
@@ -43,22 +42,18 @@ export async function runToday({
         error: `${config.message}; fix it by hand`,
       });
     }
-    if (config.state === "missing") {
-      throw failure({
-        ...why("no-config", null, migrateBundleCommand(root)),
-        error: `${root} has no ${CONFIG_FILE}: it is a bundle of an earlier version; migrate it with adaptrace migrate`,
-      });
-    }
     if (config.state === "newer") {
       throw failure({
         ...why("newer-format"),
         error: `${CONFIG_FILE} in ${root} is of a newer data format (${config.format}); update Adaptrace`,
       });
     }
-    if (config.timezone === undefined) {
+    // today writes nothing: a bundle not migrated yet (no adaptrace.yml)
+    // is no reason to migrate it, only to tell the time zone.
+    if (config.state === "missing" || config.timezone === undefined) {
       throw failure({
         ...why("no-timezone"),
-        error: `${CONFIG_FILE} in ${root} has no timezone: ask the person for their time zone and give it with --timezone, such as --timezone Asia/Tokyo; timezone in ${CONFIG_FILE} settles it for later`,
+        error: `${config.state === "missing" ? `${root} has no ${CONFIG_FILE}, so no timezone` : `${CONFIG_FILE} in ${root} has no timezone`}: ask the person for their time zone and give it with --timezone, such as --timezone Asia/Tokyo; timezone in ${CONFIG_FILE} settles it for later`,
       });
     }
     timezone = config.timezone;
