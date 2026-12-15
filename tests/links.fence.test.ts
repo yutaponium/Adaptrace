@@ -38,3 +38,11 @@ test("link text may hold escaped brackets and backslashes", () => {
   expect(forEachProseLine("```\na", () => {})).toBe(true);
   expect(forEachProseLine("```\na\n```", () => {})).toBe(false);
 });
+
+test("a line of inline code that starts with three backticks opens no fence", () => {
+  const body =
+    "```npm test``` runs the tests\n[after](/a.md)\n````\n[in](/b.md)\n````";
+  expect(extractLinks(body).map((l) => l.target)).toEqual(["/a.md"]);
+  expect(forEachProseLine("```a```\nb", () => {})).toBe(false);
+  expect(forEachProseLine("~~~ a`b\nc", () => {})).toBe(true);
+});

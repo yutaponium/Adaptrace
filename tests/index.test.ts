@@ -90,6 +90,11 @@ test("planToc refuses an index.md that ends inside an open code block", () => {
     ok(planToc(closed, [{ path: "t/a.md", title: "A" }], [], undefined))
       .present,
   ).toEqual(["t/a.md"]);
+  const inline = files({ "t/index.md": "# T\n\n```npm test``` runs\n" });
+  expect(
+    ok(planToc(inline, [{ path: "t/a.md", title: "A" }], [], undefined))
+      .files[0]?.text,
+  ).toBe("# T\n\n```npm test``` runs\n\n* [A](a.md)\n");
 });
 
 test("planToc adds at the end of the list, once", () => {

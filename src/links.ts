@@ -5,8 +5,9 @@ export interface BodyLink {
   line: number;
 }
 
-// An opening fence: up to 3 spaces, then 3+ backticks or tildes.
-const FENCE = /^ {0,3}(`{3,}|~{3,})/;
+// An opening fence: up to 3 spaces, then 3+ backticks or tildes. After
+// backticks, the rest of the line holds no backtick: "```a```" is inline code.
+const FENCE = /^ {0,3}(`{3,}(?!.*`)|~{3,})/;
 const INLINE_CODE = /`[^`]*`/g;
 // A link destination: <...> (may contain spaces), or a run without spaces
 // that does not start with "<" and may hold balanced parentheses one level
