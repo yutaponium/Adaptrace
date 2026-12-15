@@ -42,6 +42,12 @@ export async function runToday({
         error: `${config.message}; fix it by hand`,
       });
     }
+    if (config.state === "newer") {
+      throw failure({
+        ...why("newer-format"),
+        error: `${CONFIG_FILE} in ${root} is of a newer data format (${config.format}); update Adaptrace`,
+      });
+    }
     if (config.state !== "ok" || config.timezone === undefined) {
       throw failure({
         ...why("no-timezone"),
