@@ -80,12 +80,20 @@ const CLI_ONLY =
 export function inTools(message: string): string {
   const tools = (m: string) =>
     HINTS.reduce((t, [from, to]) => t.replace(from, to), m);
+  // A command named as its tool is set aside until the rest is
+  // rewritten: the paths in it stay as they are, "--" and all.
+  const calls: string[] = [];
   const named = COMMANDS.reduce(
     (t, [pattern, tool]) =>
-      t.replace(new RegExp(pattern, "g"), (_, ...words: unknown[]) =>
-        tool(...words.slice(0, 2).map((w) => (typeof w === "string" ? w : ""))),
-      ),
-    message,
+      t.replace(new RegExp(pattern, "g"), (_, ...words: unknown[]) => {
+        calls.push(
+          tool(
+            ...words.slice(0, 2).map((w) => (typeof w === "string" ? w : "")),
+          ),
+        );
+        return `\uE000${calls.length - 1}\uE000`;
+      }),
+    message.replaceAll("\uE000", ""),
   );
   return named
     .split(CLI_ONLY)
@@ -106,7 +114,8 @@ export function inTools(message: string): string {
     )
     .join("")
     .replace(/\brun propose_migrate\b/g, "call propose_migrate")
-    .replace(/ with propose_migrate with\b/g, ": call propose_migrate with");
+    .replace(/ with propose_migrate with\b/g, ": call propose_migrate with")
+    .replace(/\uE000(\d+)\uE000/g, (_, n: string) => calls[Number(n)] ?? "");
 }
 
 // The keys whose text speaks to the user of a command: a message, an

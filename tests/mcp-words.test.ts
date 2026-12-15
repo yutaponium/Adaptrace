@@ -81,6 +81,14 @@ test("inTools names the tools and their parameters for the CLI's commands", () =
   ).toBe(
     "record the body edited by hand with propose_review (meaningChanged: true when the meaning changed)",
   );
+  // A path in a command named as its tool stays as it is.
+  expect(
+    inTools(
+      "Leave it once with adaptrace link tasks/--files.md --dedupe depends_on=/tasks/--set.md --by <you> --bundle /b",
+    ),
+  ).toBe(
+    'Leave it once with propose_link with path: "tasks/--files.md", dedupe: [{ key: "depends_on", to: "/tasks/--set.md" }] and by',
+  );
   expect(leftovers(inTools("fix them as adaptrace validate shows"))).toEqual(
     [],
   );
