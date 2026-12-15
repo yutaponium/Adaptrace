@@ -57,7 +57,7 @@ export function tocLine(title: string, target: string): string {
   return `* [${text}](${href})`;
 }
 
-const LINK = /\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/g;
+const LINK = /\]\(\s*(?:<([^>\n]+)>|([^)\s]+))(?:\s+"[^"]*")?\s*\)/g;
 
 // The lines of a file outside fenced code blocks, by index.
 function lineTargets(text: string, file: string): Map<number, Set<string>> {
@@ -75,7 +75,7 @@ function lineTargets(text: string, file: string): Map<number, Set<string>> {
     }
     if (fence !== null) return;
     for (const m of line.matchAll(LINK)) {
-      const resolved = resolvePath(m[1] ?? "", file);
+      const resolved = resolvePath(m[1] ?? m[2] ?? "", file);
       if (resolved === null) continue;
       const set = targets.get(i) ?? new Set<string>();
       set.add(resolved);
@@ -137,13 +137,21 @@ export function planToc(
       text
         .split("\n")
         .filter((_, i) => !drop.has(i))
-        .join("\n"),
+        .join("\n")
+        // The last line gone, the CR before it ends the file.
+        .replace(/\r$/, "\r\n"),
     );
   }
   for (const add of adds) {
     const dir = posix.dirname(add.path) === "." ? "" : posix.dirname(add.path);
     const file = indexOf(dir);
     let text = current(file);
+    if (text === null && dir === "") {
+      return {
+        code: "no-parent-index",
+        error: `${INDEX_FILE} is not there at the root of the bundle; create it first (adaptrace init makes it)`,
+      };
+    }
     if (text === null) {
       const title = headingFor(dir, heading);
       if (title === null) {

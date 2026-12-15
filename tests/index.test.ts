@@ -90,6 +90,16 @@ test("planToc adds at the end of the list, once", () => {
     ),
   );
   expect(fenced.files[0]?.text).toContain("```\n\n* [A](a.md)\n");
+  // A target in angle brackets, with a space.
+  const angled = ok(
+    planToc(
+      files({ "tasks/index.md": "# Tasks\n\n* [x](<a b.md>)\n" }),
+      [{ path: "tasks/a b.md", title: "A" }],
+      [],
+      undefined,
+    ),
+  );
+  expect(angled.present).toEqual(["tasks/a b.md"]);
   // A shorter run does not close a longer fence.
   const nested = ok(
     planToc(
@@ -148,6 +158,24 @@ test("planToc removes the lines that link to a path", () => {
   );
   expect(plan.files[0]?.text).toBe("# Tasks\n\n* [A](a.md)\n");
   expect(plan.absent).toEqual(["tasks/none.md"]);
+  // CRLF with no newline at the end: the line before ends the file.
+  const crlf = ok(
+    planToc(
+      files({ "tasks/index.md": "# Tasks\r\n* [A](a.md)\r\n* [Old](old.md)" }),
+      [],
+      ["tasks/old.md"],
+      undefined,
+    ),
+  );
+  expect(crlf.files[0]?.text).toBe("# Tasks\r\n* [A](a.md)\r\n");
+  // No index.md at the root: refused, not made.
+  const root = planToc(
+    files({}),
+    [{ path: "r.md", title: "R" }],
+    [],
+    undefined,
+  );
+  expect("error" in root && root.code).toBe("no-parent-index");
 });
 
 test("index previews, writes, and refuses as the writing commands do", async () => {
