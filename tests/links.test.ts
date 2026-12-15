@@ -222,3 +222,15 @@ test("a definition after the end of a multi-line comment", () => {
   const body = "[s][1]\n\n<!--\nnote\n-->\n[1]: /m.md";
   expect(extractLinks(body).map((l) => l.target)).toEqual(["/m.md"]);
 });
+
+test("reads as CommonMark does: list definitions, indented code, comments", () => {
+  const targets = (body: string) => extractLinks(body).map((l) => l.target);
+  expect(targets("[a]\n\n- [a]: /a.md")).toEqual(["/a.md"]);
+  expect(targets("text\n\n    [b](/b.md)\n\n[c](/c.md)")).toEqual(["/c.md"]);
+  expect(targets("<!--\n[d](/d.md)\n-->\n\n[e](/e.md)")).toEqual(["/e.md"]);
+  expect(targets("``f `[g](/g.md)` h`` [i](/i.md)")).toEqual(["/i.md"]);
+  expect(targets("[A \\[b\\]](a.md)")).toEqual(["a.md"]);
+  expect(extractLinks("x\n\n  - [j](/j.md)", 3)).toEqual([
+    { target: "/j.md", line: 5 },
+  ]);
+});

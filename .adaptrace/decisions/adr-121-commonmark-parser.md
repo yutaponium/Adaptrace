@@ -1,0 +1,52 @@
+---
+type: Decision
+title: Markdownのリンクは、CommonMarkのパーサー（mdast-util-from-markdown）で読む
+state: accepted
+depends_on:
+  - /decisions/adr-012-mcp-server.md
+  - /decisions/adr-120-index.md
+created: { by: claude-code/claude-opus-5-5, at: 2026-12-15T15:06:00Z }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-15T15:06:26Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T15:06:00Z }
+content_sha256: { frontmatter: "v1:8fdddbff5318adc2596211ec516656540a8d01698da57b569977903877e3dafa", body: "v1:b185c7b3adb1ae4c258029148b9986a4707b67d8cb2867b49208797f42daa3c4" }
+dependency_versions:
+  /decisions/adr-012-mcp-server.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: 8fdddbff/b185c7b3 }
+  /decisions/adr-120-index.md: { by: claude-code/claude-opus-5-5, at: 2026-12-15T15:06:21Z, of: 8fdddbff/b185c7b3 }
+verified: { by: claude-code/claude-opus-5-5, at: 2026-12-15T15:06:26Z }
+---
+
+# ADR-121: Markdownのリンクは、CommonMarkのパーサー（mdast-util-from-markdown）で読む
+
+## 状況
+
+- `validate` は、本文のリンクを、行ごとの正規表現で読んでいた。インラインコード、コメント、自動リンクを空白に置き換えてから、残りからリンクを探す方法である
+- CommonMarkは、行の先頭から順に読み、エスケープ、インラインコード、HTML、リンクの括弧の優先を、位置で決める。置き換えの順序を固定した正規表現では、この優先の関係を表せない
+- ADR-120のコマンド `index` は、同じ読み方で `index.md` の目次の行を探す。そのPRのレビューでは、読み方がCommonMarkと違う箇所の指摘が続いた。たとえば、エスケープした括弧、バッククォート3つで始まるインラインコード、エスケープしたバッククォートである。1か所を直すと、隣の場合で新しい誤りが出た
+- 仕様にも、リスト項目の中の定義、インデントで書いたコードブロック、複数行のHTMLのコメントを「まだ区別しない」と書いていた
+
+## 決定
+
+- 本文のリンクは、CommonMarkのパーサー `mdast-util-from-markdown`（`micromark`）で読む。実行時の依存に加える
+- 構文木から、リンク（`link`）と参照形式のリンク（`linkReference`）を集める。参照形式のリンクは、最初の定義のリンク先を、使った行で報告する
+- これまでどおり、画像、自動リンク（`<https://...>`）、脚注（`[^1]`）、リスト項目の先頭のチェックボックス（`- [x]`）は、リンクとして扱わない
+- コードブロックの行（`log.md` の見出しの確認などで使う）も、同じ構文木から求める
+- 実行時の依存は、`@modelcontextprotocol/sdk`、`zod`、`mdast-util-from-markdown` の3つになる。ADR-012の「実行時の依存は2つ」を、この範囲で変える
+- 依存の選定は、メンテナーの判断である
+
+## 理由
+
+- CommonMarkの読み方を自作すると、仕様の数百の例に合わせる必要がある。正しさの基準も、別のパーサーに頼ることになる
+- 構文木を使えば、リンクの読み取りは数十行になる。正規表現の組み立て、置き換え、定義の読み取り、括弧の入れ子とエスケープの判定を削除できる
+- `mdast-util-from-markdown` は、リンクと定義に、行と列の正確な位置を持つ。`validate` はリンク切れを行番号で報告し、`index` は行番号で目次の行を削除するので、位置が正確である必要がある
+- ライセンスはMITである。リリースのビルドでは、同梱したパッケージのライセンスの一覧が自動で作られる（ADR-038）
+
+## 採らなかった案
+
+- 正規表現の修正を続ける：指摘が収束しない
+- CommonMarkの手順で読む読み取り器を自作し、参照用のパーサーと突き合わせて試験する：開発が難しく、結局は参照用のパーサーに頼る
+- `markdown-it`：依存パッケージは6つと少ない。しかし、リンクの位置を持たず、段落の中の改行を数えて行を求めることになる。インラインコードの中の改行は空白に変わるので、行がずれる場合がある
+
+## 影響
+
+- `validate` の読み方が、CommonMarkに合う。エスケープした括弧を含むリンク、リスト項目の中の定義などを、新たに読む。インラインコードの中のリンクなどは、読まなくなる
+- `docs/spec/schema.md` と英語版、`AGENTS.md`、`CHANGELOG.md` を更新する

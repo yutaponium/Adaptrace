@@ -4,7 +4,7 @@
 // index.md of its parent. Pure: the CLI reads and writes the files.
 import { posix } from "node:path";
 import { FOLDERS } from "./init";
-import { extractLinks, forEachProseLine, resolvePath } from "./links";
+import { extractLinks, resolvePath } from "./links";
 
 export const INDEX_FILE = "index.md";
 
@@ -62,7 +62,7 @@ export function tocLine(title: string, target: string): string {
 }
 
 // The bundle paths each line links to, as validate reads the links
-// (extractLinks): fenced code blocks, inline code and images are left out.
+// (extractLinks, CommonMark): code, images and autolinks are left out.
 function lineTargets(text: string, file: string): Map<number, Set<string>> {
   const targets = new Map<number, Set<string>>();
   for (const link of extractLinks(text, 0)) {
@@ -73,6 +73,14 @@ function lineTargets(text: string, file: string): Map<number, Set<string>> {
     targets.set(link.line, set);
   }
   return targets;
+}
+
+// The bundle paths a file links to, each as many times as linked, sorted.
+function allTargets(text: string | null, file: string): string[] {
+  if (text === null) return [];
+  return [...lineTargets(text, file).values()]
+    .flatMap((set) => [...set])
+    .sort();
 }
 
 export function linksTo(text: string, file: string, path: string): boolean {
@@ -107,6 +115,9 @@ export function planToc(
     const known = files.get(path);
     return known === undefined ? read(path) : known.text;
   };
+  // For each file, the links added and the paths whose links go.
+  const added = new Map<string, string[]>();
+  const gone = new Map<string, Set<string>>();
   const put = (path: string, text: string) => {
     const known = files.get(path);
     if (known !== undefined) known.text = text;
@@ -126,6 +137,7 @@ export function planToc(
     }
     // Split on LF alone: a CRLF line keeps its CR.
     const drop = new Set(at);
+    gone.set(file, (gone.get(file) ?? new Set()).add(path));
     put(
       file,
       text
@@ -165,6 +177,7 @@ export function planToc(
       }
       text = `# ${title.replace(/[\r\n]+/g, " ")}\n`;
       if (links(parentText, parent, file).length === 0) {
+        added.set(parent, [...(added.get(parent) ?? []), file]);
         put(
           parent,
           append(
@@ -179,21 +192,28 @@ export function planToc(
       if (current(file) === null) put(file, text);
       continue;
     }
+    added.set(file, [...(added.get(file) ?? []), add.path]);
     put(file, append(text, tocLine(add.title, posix.basename(add.path))));
   }
   const changed = [...files.values()].filter((f) => f.before !== f.text);
-  // In a file that ends inside an open code block, a line added at the end
-  // would be code, and links after the fence are not read: a person closes
-  // the block first.
-  const open = changed.find(
-    (f) => f.before !== null && forEachProseLine(f.before, () => {}),
-  );
-  if (open !== undefined) {
-    return {
-      code: "unsafe-edit",
-      path: open.path,
-      error: `${open.path} ends inside a code block that is not closed; close it first`,
-    };
+  // Read back as validate reads it, each file links to what it did, less
+  // the removed paths, and to the added ones. Else a line went where it is
+  // not read as a link (in a code block or an HTML block left open, say), or
+  // the change touched other links: a person fixes the file first.
+  for (const f of changed) {
+    const drop = gone.get(f.path) ?? new Set<string>();
+    const want = [
+      ...allTargets(f.before, f.path).filter((t) => !drop.has(t)),
+      ...(added.get(f.path) ?? []),
+    ].sort();
+    const got = allTargets(f.text, f.path);
+    if (want.join("\n") !== got.join("\n")) {
+      return {
+        code: "unsafe-edit",
+        path: f.path,
+        error: `${f.path} would not read back with the links as planned (a code block or an HTML block left open?); fix it first`,
+      };
+    }
   }
   return { files: changed, present, absent };
 }

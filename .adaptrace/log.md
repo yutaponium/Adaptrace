@@ -1,5 +1,9 @@
 # 変更履歴
 
+## 2026-12-16
+
+* **Create**: [ADR-121](/decisions/adr-121-commonmark-parser.md) を作成した。本文のリンクを、CommonMarkのパーサー `mdast-util-from-markdown` で読む。実行時の依存に加える（メンテナーの判断）。正規表現の読み方では、`index` のレビューでCommonMarkとの違いの指摘が続いたためである。読み取り器の自作と `markdown-it` の案は採らなかった
+
 ## 2026-12-15
 
 * **Create**: [ADR-120](/decisions/adr-120-index.md) を作成した。コマンド `index` を加え、`index.md` の目次の行を書く（メンテナーの判断）。9つのskillが目次の行を手で書いていたためである。行の形を既存の行に合わせる案と、`new --index` の案は採らなかった

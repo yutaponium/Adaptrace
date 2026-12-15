@@ -35,7 +35,7 @@ v3.1.0をリリースした。データの形式とコマンドは、Semantic Ve
 - **TypeScript**。ランタイム、パッケージ管理、テストは **Bun**（ADR-001）
 - lintと整形は **Biome**。対象はTypeScriptとJSON。BiomeのMarkdown整形はフロントマターを壊すので使わない
 - 型チェックは `tsc --noEmit`（`strict`、`noUncheckedIndexedAccess`）
-- 実行時の依存パッケージは `@modelcontextprotocol/sdk` と `zod` だけ（ADR-012）。MCPサーバーの中では標準出力に書き込まない（プロトコルが壊れる）
+- 実行時の依存パッケージは `@modelcontextprotocol/sdk`、`zod`（ADR-012）、`mdast-util-from-markdown`（ADR-121）だけ。MCPサーバーの中では標準出力に書き込まない（プロトコルが壊れる）
 
 ## コマンド
 

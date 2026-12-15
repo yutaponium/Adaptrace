@@ -97,6 +97,25 @@ test("planToc refuses an index.md that ends inside an open code block", () => {
   ).toBe("# T\n\n```npm test``` runs\n\n* [A](a.md)\n");
 });
 
+test("planToc refuses a change that would not read back as planned", () => {
+  const add = [{ path: "t/a.md", title: "A" }];
+  const html = files({ "t/index.md": "# T\n\n<!-- note\n" });
+  expect(planToc(html, add, [], undefined)).toMatchObject({
+    code: "unsafe-edit",
+    path: "t/index.md",
+  });
+  const shared = files({ "t/index.md": "# T\n\n* [A](a.md) and [B](b.md)\n" });
+  expect(planToc(shared, [], ["t/a.md"], undefined)).toMatchObject({
+    code: "unsafe-edit",
+  });
+  const quoted = files({
+    "t/index.md": "# T\n\n> * [A](a.md)\n> * [B](b.md)\n",
+  });
+  expect(ok(planToc(quoted, [], ["t/a.md"], undefined)).files[0]?.text).toBe(
+    "# T\n\n> * [B](b.md)\n",
+  );
+});
+
 test("planToc adds at the end of the list, once", () => {
   const read = files({
     "tasks/index.md": "# Tasks\n\nIntro.\n\n* [Old](old.md)\n\nMore.\n",

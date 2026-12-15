@@ -120,3 +120,4 @@
 * [ADR-118](adr-118-config.md) - adaptrace.ymlのtimezoneは、adaptrace configで書く
 * [ADR-119](adr-119-body.md) - 既存の文書の本文は、adaptrace bodyで.bodyに書き出してから変更する
 * [ADR-120](adr-120-index.md) - index.mdの目次の行は、adaptrace indexで書く
+* [ADR-121](adr-121-commonmark-parser.md) - Markdownのリンクは、CommonMarkのパーサー（mdast-util-from-markdown）で読む

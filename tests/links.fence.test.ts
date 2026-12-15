@@ -35,16 +35,21 @@ test("link text may hold escaped brackets and backslashes", () => {
     "c.md",
     "f.md",
   ]);
-  expect(forEachProseLine("```\na", () => {})).toBe(true);
-  expect(forEachProseLine("```\na\n```", () => {})).toBe(false);
 });
 
 test("a line of inline code that starts with three backticks opens no fence", () => {
   const body =
     "```npm test``` runs the tests\n[after](/a.md)\n````\n[in](/b.md)\n````";
   expect(extractLinks(body).map((l) => l.target)).toEqual(["/a.md"]);
-  expect(forEachProseLine("```a```\nb", () => {})).toBe(false);
-  expect(forEachProseLine("~~~ a`b\nc", () => {})).toBe(true);
+  const prose: string[] = [];
+  forEachProseLine("```a```\nb\n~~~ a`b\nc", (line) => prose.push(line));
+  expect(prose).toEqual(["```a```", "b"]);
+});
+
+test("an escaped backtick opens no code span", () => {
+  expect(extractLinks("\\``a [x](/missing.md)``").map((l) => l.target)).toEqual(
+    ["/missing.md"],
+  );
 });
 
 test("a code span closes only with a run of backticks of the same length", () => {

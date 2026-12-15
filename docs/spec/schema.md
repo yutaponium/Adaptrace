@@ -101,7 +101,7 @@ Adaptraceのバンドルは、[OKF 0.2](https://github.com/GoogleCloudPlatform/k
 推奨キーを調べるのは、`status: draft` と `status: deprecated` でない文書だけです。ほかの警告は、すべての文書を調べます。エージェントがファイルを直接書いた後の確認や、CIでの検査に使います。MCPの `validate` では、`strict: true` で同じ警告を返します。
 
 本文のリンクは、概念の文書に加えて、`index.md` と `log.md` のものも確認します。
-読むのは、`[text](target)` の形のリンクと、参照形式のリンク（`[text][1]`、`[text][]`、`[text]`）です。参照形式のリンクは、定義（`[1]: target`）のリンク先を、リンクを使った行で確認します。リンク先に空白がある場合は、`<...>` で囲みます（`[text](<my file.md>)`）。リンク先には、1段の括弧を含められます（`[text](guide_(v2).md)`）。脚注（`[^1]`）とタスクリストのチェックボックス（`- [x]`）は、リンクとして扱いません。リスト項目にある定義、インデントで書いたコードブロック、複数行にわたるHTMLのコメントは、まだ区別しません。表示名の中の `\[`、`\]` は、エスケープした括弧として読みます（`[A \[b\]](a.md)`）。`` ```npm test``` `` のように、行頭のバッククォート3つの後ろに、同じ行でバッククォートが続く行は、コードブロックの始まりではなくインラインコードとして読みます。インラインコードは、開いたバッククォートと同じ数のバッククォートで閉じます。
+リンクは、CommonMarkの仕様どおりに読みます（[ADR-121](../../.adaptrace/decisions/adr-121-commonmark-parser.md)）。読むのは、`[text](target)` の形のリンクと、参照形式のリンク（`[text][1]`、`[text][]`、`[text]`）です。参照形式のリンクは、最初の定義（`[1]: target`）のリンク先を、リンクを使った行で確認します。リンク先に空白がある場合は、`<...>` で囲みます（`[text](<my file.md>)`）。コードブロック、インラインコード、HTMLのコメントの中のリンクと、エスケープした括弧（`\[a](b)`）は、リンクとして読みません。画像、自動リンク（`<https://...>`）、脚注（`[^1]`）、リスト項目の先頭のチェックボックス（`- [x]`）も、リンクとして扱いません。
 
 | 重さ | コード | 内容 |
 | --- | --- | --- |
@@ -547,7 +547,7 @@ if you checked that its content is as its record records, add the hash with adap
 | `migrate-document` | `migrate <文書>` で記録する（上の「共通の検査」） | `record-without-hash`、`record-to-review` |
 | `migrate-bundle` | バンドル全体を `migrate` で移行する | `no-config`、`older-format`、`bundle-not-migrated` |
 | `update-adaptrace` | Adaptraceを更新する | `newer-format`、`record-from-later-version` |
-| `fix-by-hand` | 人がファイルを直す | `unsafe-edit`（コメントや引用符のあるキー、閉じていないコードブロックで終わる `index.md`）、`unreadable-frontmatter`、`future-date`、`validate-errors`、`record-to-fix`、`invalid-config`、`no-parent-index`（`index` が新しい `index.md` をリンクする親の `index.md` がない）、`draft-has-errors`、`draft-exists`、`draft-record-invalid`（LLMが作った下書き）、`record-has-errors`（`stamp` と `migrate` の記録が `validate` のエラーになる） |
+| `fix-by-hand` | 人がファイルを直す | `unsafe-edit`（コメントや引用符のあるキー、読み直すとリンクが計画と違う `index.md`）、`unreadable-frontmatter`、`future-date`、`validate-errors`、`record-to-fix`、`invalid-config`、`no-parent-index`（`index` が新しい `index.md` をリンクする親の `index.md` がない）、`draft-has-errors`、`draft-exists`、`draft-record-invalid`（LLMが作った下書き）、`record-has-errors`（`stamp` と `migrate` の記録が `validate` のエラーになる） |
 | `ask-person` | メッセージに示した対処から、人が選ぶ。`command` は `null` | `review-without-record`（内容をそのまま `stamp` で記録するか、意味が変わったなら `--meaning-changed` を付ける）、`no-timezone`（利用者にタイムゾーンを確認し、`--timezone` で渡す）、`body-exists`（`.body` を利用者に示し、渡すか削除するかを尋ねる） |
 | `nothing-to-do` | 変える必要がない。指定を確認する | `nothing-to-change`、`nothing-to-record`、`no-change-since-record`、`dependency-exists`、`no-duplicate-dependency`、`already-kept` |
 
@@ -1148,7 +1148,7 @@ adaptrace index --remove meetings/2026-12-01-weekly.md --write
 - 行の形は `* [<title>](<ファイル名>)` です。`title` がなければ、ファイル名から `.md` を除いたものにします。表示名の `[`、`]`、`\` はエスケープし、ファイル名の空白、括弧、`%`、`<`、`>` はエンコードします
 - 行は、ファイルの末尾に加えます。末尾が一覧の行なら続けて、そうでなければ空行を挟みます。改行の形（CRLF）は保ちます
 - 同じ文書へのリンクがすでにあれば、加えません。リンクの書き方（`./`、バンドル絶対パス）は問いません。リンクは `validate` と同じく読みます。コードブロック、インラインコード、画像のリンクは数えません。何も変えないときも、終了コードは0です
-- 変える `index.md` が、閉じていないコードブロックで終わるときは断ります（`unsafe-edit`）。加える行がコードになり、その後のリンクも読めないためです。人がコードブロックを閉じてから、実行し直します
+- 書く前に、変えた後の `index.md` を読み直します。加えたリンクと削除したリンクのほかに、読めるリンクが変わるときは断ります（`unsafe-edit`）。たとえば、閉じていないコードブロックやHTMLのコメントの後に加えた行は、リンクとして読めません。削除する行に、ほかのパスへのリンクもある場合も断ります。人がファイルを直してから、実行し直します
 - `index.md` がなければ、`# <見出し>` で作り、親のディレクトリにある `index.md` の末尾に、リンクを加えます。見出しは、`init` が作るディレクトリならその名前（`Requirements` など）です。ほかのディレクトリでは `--heading <見出し>` で渡します。ないと使い方の誤りです。親の `index.md` もなければ断ります（`no-parent-index`）。ルートの `index.md` がないときも、作らずに断ります。ルートの `index.md` は `init` が作ります
 - `--remove <パス>` は、そのパスのディレクトリの `index.md` から、そのパスへのリンクを含む行を削除します。文書がもうなくても使えます。何度でも指定できます
 - 移行前のバンドルでは断ります（`no-config`、`older-format`）。書き込む直前に、読んだときから `index.md` が変わっていないかを確認します（ADR-105）。書き込みに失敗したら、それまでに書いたファイルを元に戻します
