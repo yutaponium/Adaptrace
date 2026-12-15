@@ -146,7 +146,9 @@ export async function runIndex({
         const file = indexOf(dir);
         const text = read(file);
         return text !== null && linksTo(text, file, p);
-      }) ?? (paths[0] as string),
+        // Linked nowhere: a path on disk in the bundle, if it is one, else
+        // the path as given in the bundle.
+      }) ?? (paths.at(-1) as string),
   );
   const plan = planToc(read, adds, removes, heading);
   if ("error" in plan) {

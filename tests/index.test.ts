@@ -510,6 +510,14 @@ test("index previews, writes, and refuses as the writing commands do", async () 
   expect(await readFile(join(dir, "tasks/index.md"), "utf8")).toBe(
     "# Tasks\n\n* [Task A](a.md)\n",
   );
+  // Linked nowhere, a path on disk is reported as the bundle path.
+  process.chdir(join(dir, "tasks"));
+  try {
+    const none = await cli(["index", "--remove", "gone.md", "--bundle", ".."]);
+    expect(none.text).toContain("tasks/gone.md");
+  } finally {
+    process.chdir(cwd);
+  }
   // "#" is part of the name, not a fragment.
   await writeFile(
     join(dir, "tasks/index.md"),

@@ -6,12 +6,12 @@ depends_on:
   - /decisions/adr-012-mcp-server.md
   - /decisions/adr-120-index.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-15T15:06:00Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-15T18:29:59Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T18:29:59Z }
-content_sha256: { frontmatter: "v1:8fdddbff5318adc2596211ec516656540a8d01698da57b569977903877e3dafa", body: "v1:610281941fc172a31510335df97181086eaf4592320d76b23bb6d8c807892907" }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-15T18:50:29Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T18:50:29Z }
+content_sha256: { frontmatter: "v1:8fdddbff5318adc2596211ec516656540a8d01698da57b569977903877e3dafa", body: "v1:d470600d7705dc20df1118cde6430249215b83f199aadbdb0ebcfebe6ca67d34" }
 dependency_versions:
-  /decisions/adr-012-mcp-server.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: 8fdddbff/61028194 }
-  /decisions/adr-120-index.md: { by: claude-code/claude-opus-5-5, at: 2026-12-15T15:40:15Z, of: 8fdddbff/61028194 }
+  /decisions/adr-012-mcp-server.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: 8fdddbff/d470600d }
+  /decisions/adr-120-index.md: { by: claude-code/claude-opus-5-5, at: 2026-12-15T15:40:15Z, of: 8fdddbff/d470600d }
 verified:
   - { by: claude-code/claude-opus-5-5, at: 2026-12-15T15:06:26Z }
   - { by: claude-code/claude-opus-5-5, at: 2026-12-15T15:38:23Z }
@@ -24,7 +24,7 @@ verified:
 
 - `validate` は、本文のリンクを、行ごとの正規表現で読んでいた。インラインコード、コメント、自動リンクを空白に置き換えてから、残りからリンクを探す方法である
 - CommonMarkは、行の先頭から順に読み、エスケープ、インラインコード、HTML、リンクの括弧の優先を、位置で決める。置き換えの順序を固定した正規表現では、この優先の関係を表せない
-- ADR-120のコマンド `index` は、同じ読み方で `index.md` の目次の行を探す。そのPRのレビューでは、読み方がCommonMarkと違う箇所の指摘が続いた。たとえば、エスケープした括弧、バッククォート3つで始まるインラインコード、エスケープしたバッククォートである。1か所を直すと、隣の場合で新しい誤りが出た
+- ADR-120のコマンド `index` は、同じ読み方で `index.md` の目次の行を探す。そのPRのレビューでは、読み方がCommonMarkと違う箇所の指摘が続いた。たとえば、エスケープした括弧、バッククォート3つで始まるインラインコード、エスケープしたバッククォートである。1か所を修正すると、隣の場合で新しい誤りが出た
 - 仕様にも、リスト項目の中の定義、インデントで書いたコードブロック、複数行のHTMLのコメントを「まだ区別しない」と書いていた
 
 ## 決定
