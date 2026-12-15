@@ -132,7 +132,7 @@ Adaptraceのskillに共通の決まり。
 
 1. Adaptraceの実行方法を確認する。`adaptrace --version` が動かなければ、利用者に尋ねる（例：`bun ~/tools/adaptrace/src/cli.ts`）。以降、ここで決めたコマンドを `adaptrace` と書く（「共通の書き方」）
 2. バンドルの場所を確認する。既定は、リポジトリのルートの `.adaptrace/`。ほかの場所にあれば、以降のすべてのコマンドに `--bundle <ディレクトリ>` を付ける。バンドルがなければ、先に既存の文書を取り込む必要があると伝える（skill `adaptrace-adopt`）
-   - 「共通の書き方」の「Adaptraceの版」に従って、`adaptrace info` で版、バンドルの場所、移行を確認する。場所を変えたら、`info` を実行し直す
+   - 「共通の書き方」の「Adaptraceの版」に従って、`adaptrace info` で版、バンドルの場所、移行を確認する。場所を変えたら、`info` を実行し直す。バンドルが見つからないときは、この手順のほかの扱い（利用者に尋ねる、`init` で作る、取り込みを案内するなど）より先に、`info` の `candidates` を示して確認する
 3. 今の状態を調べる
    - `adaptrace validate`：取り込みの前からあるエラーと警告を把握しておく
    - `adaptrace list --format json --columns type,status,state,owner,due,occurred_at,participants`：既存の文書。重複の確認と、更新する文書の特定に使う。既存の `Meeting` で `participants` をどう書いているかも確認する。`list` は `status: deprecated` の文書を除くので、`--status deprecated` を付けてもう一度実行し、置き換えた判断なども確認する

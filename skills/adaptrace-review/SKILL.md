@@ -143,7 +143,7 @@ Adaptraceのskillに共通の決まり。
 
 1. Adaptraceの実行方法を確認する。`adaptrace --version` が動かなければ、利用者に尋ねる（例：`bun ~/tools/adaptrace/src/cli.ts`）。以降、ここで決めたコマンドを `adaptrace` と書く（「共通の書き方」）
 2. バンドルの場所を確認する。既定は、リポジトリのルートの `.adaptrace/`。ほかの場所にあれば、以降のすべてのコマンドに `--bundle <ディレクトリ>` を付ける
-   - 「共通の書き方」の「Adaptraceの版」に従って、`adaptrace info` で版、バンドルの場所、移行を確認する。場所を変えたら、`info` を実行し直す
+   - 「共通の書き方」の「Adaptraceの版」に従って、`adaptrace info` で版、バンドルの場所、移行を確認する。場所を変えたら、`info` を実行し直す。バンドルが見つからないときは、この手順のほかの扱い（利用者に尋ねる、`init` で作る、取り込みを案内するなど）より先に、`info` の `candidates` を示して確認する
 3. `adaptrace validate` と `adaptrace stale --format json` を実行し、見直しの前からあるエラーと、古いと示される文書を把握しておく
 4. 見直しを判断する人のIDを尋ねる（例：`sato`）。`generated` と `verified` の `by` に使う。手順1の影響範囲を示す前に確定する。手順2のプレビューにも `--by` が要るので、後で尋ねると承認の往復が増えるためである
 5. 見直しのきっかけを確認する

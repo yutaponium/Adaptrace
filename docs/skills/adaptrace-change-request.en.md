@@ -133,7 +133,7 @@ Rules shared by the Adaptrace skills.
 
 1. Check how to run Adaptrace. If `adaptrace --version` does not work, ask the user (example: `bun ~/tools/adaptrace/src/cli.ts`). From here on, `adaptrace` means the command decided here ("Shared conventions")
 2. Check where the bundle is. The default is `.adaptrace/` at the root of the repository. If it is somewhere else, add `--bundle <directory>` to every command from here on. If there is no bundle, tell the user that existing documents must be brought in first (the skill `adaptrace-adopt`, or the guide "Bringing Adaptrace into an existing repository")
-   - Check the version, the location of the bundle and its migration with `adaptrace info`, as "The version of Adaptrace" in "Shared conventions" says. If the location changes, run `info` again
+   - Check the version, the location of the bundle and its migration with `adaptrace info`, as "The version of Adaptrace" in "Shared conventions" says. If the location changes, run `info` again. When the bundle is not found, show `candidates` of `info` and confirm it before anything else this step says to do (asking the user, creating one with `init`, pointing to the adoption, and so on)
 3. Check the current state
    - `adaptrace validate`: note the errors that exist before taking in the request
    - `adaptrace list --type "Change Request" --format json --columns state,requested_by,received_at,changes`: the existing change requests. Use the type name the bundle uses

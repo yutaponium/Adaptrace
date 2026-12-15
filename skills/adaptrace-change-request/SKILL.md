@@ -128,7 +128,7 @@ Adaptraceのskillに共通の決まり。
 
 1. Adaptraceの実行方法を確認する。`adaptrace --version` が動かなければ、利用者に尋ねる（例：`bun ~/tools/adaptrace/src/cli.ts`）。以降、ここで決めたコマンドを `adaptrace` と書く（「共通の書き方」）
 2. バンドルの場所を確認する。既定は、リポジトリのルートの `.adaptrace/`。ほかの場所にあれば、以降のすべてのコマンドに `--bundle <ディレクトリ>` を付ける。バンドルがなければ、先に既存の文書を取り込む必要があると伝える（skill `adaptrace-adopt` か、ガイド「既存のリポジトリにAdaptraceを導入する」）
-   - 「共通の書き方」の「Adaptraceの版」に従って、`adaptrace info` で版、バンドルの場所、移行を確認する。場所を変えたら、`info` を実行し直す
+   - 「共通の書き方」の「Adaptraceの版」に従って、`adaptrace info` で版、バンドルの場所、移行を確認する。場所を変えたら、`info` を実行し直す。バンドルが見つからないときは、この手順のほかの扱い（利用者に尋ねる、`init` で作る、取り込みを案内するなど）より先に、`info` の `candidates` を示して確認する
 3. 今の状態を調べる
    - `adaptrace validate`：受け付けの前からあるエラーを把握しておく
    - `adaptrace list --type "Change Request" --format json --columns state,requested_by,received_at,changes`：既存の変更要求。型の名前は、バンドルで使っている名前にそろえる

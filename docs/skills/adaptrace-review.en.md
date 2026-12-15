@@ -148,7 +148,7 @@ Rules shared by the Adaptrace skills.
 
 1. Check how to run Adaptrace. If `adaptrace --version` does not work, ask the user (example: `bun ~/tools/adaptrace/src/cli.ts`). From here on, `adaptrace` means the command decided here ("Shared conventions")
 2. Check where the bundle is. The default is `.adaptrace/` at the root of the repository. If it is somewhere else, add `--bundle <directory>` to every command from here on
-   - Check the version, the location of the bundle and its migration with `adaptrace info`, as "The version of Adaptrace" in "Shared conventions" says. If the location changes, run `info` again
+   - Check the version, the location of the bundle and its migration with `adaptrace info`, as "The version of Adaptrace" in "Shared conventions" says. If the location changes, run `info` again. When the bundle is not found, show `candidates` of `info` and confirm it before anything else this step says to do (asking the user, creating one with `init`, pointing to the adoption, and so on)
 3. Run `adaptrace validate` and `adaptrace stale --format json`, and note the errors and the documents reported as older that exist before the review
 4. Ask for the ID of the person who makes the review decisions (example: `sato`). Use it for `by` in `generated` and `verified`. Settle it before showing the affected documents in step 1: the previews in step 2 also need `--by`, and asking later adds a turn of approval
 5. Confirm what triggered the review

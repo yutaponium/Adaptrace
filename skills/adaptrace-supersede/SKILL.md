@@ -129,7 +129,7 @@ Adaptraceのskillに共通の決まり。
 
 1. Adaptraceの実行方法を確認する。`adaptrace --version` が動かなければ、利用者に尋ねる（例：`bun ~/tools/adaptrace/src/cli.ts`）。以降、ここで決めたコマンドを `adaptrace` と書く（「共通の書き方」）
 2. バンドルの場所を確認する。既定は、リポジトリのルートの `.adaptrace/`。ほかの場所にあれば、以降のすべてのコマンドに `--bundle <ディレクトリ>` を付ける
-   - 「共通の書き方」の「Adaptraceの版」に従って、`adaptrace info` で版、バンドルの場所、移行を確認する。場所を変えたら、`info` を実行し直す
+   - 「共通の書き方」の「Adaptraceの版」に従って、`adaptrace info` で版、バンドルの場所、移行を確認する。場所を変えたら、`info` を実行し直す。バンドルが見つからないときは、この手順のほかの扱い（利用者に尋ねる、`init` で作る、取り込みを案内するなど）より先に、`info` の `candidates` を示して確認する
 3. `adaptrace validate` を実行し、置き換えの前からあるエラーと警告を把握しておく
 4. 今日の日付を、「共通の書き方」の「`log.md`」のとおりに決める。`info` の `bundle.today` を使い、`null` のときだけ `adaptrace today` を実行する。`timezone` がなく利用者に確認するときは、バンドルの日時に `Z` 以外のオフセットがあれば、当てはまる名前の候補を示してよい。`Z` の日時は、`timezone` のないバンドルでCLIが書いたものなので、手がかりにしない。`adaptrace.yml` に `timezone` を追加すると、次からは確認が要らなくなると伝えてよい。`log.md` の見出しに使う。コマンドの `--at` には使わない
 5. 置き換えを判断した人のIDを尋ねる（例：`hayashi`）。`supersede`、`set`、`link`、`review` の `--by` に、`human:<ID>` の形で使う。手順3の1の `supersede` のプレビューにも要るので、ここで確定する。gitのユーザー名などから推測しない
