@@ -173,7 +173,7 @@ Adaptraceのskillに共通の決まり。
 |---|---|
 | Backlog.mdの側にそろえる | `--resolve <タスク>=backlog` を付ける。Adaptraceの側の変更は失われる。Adaptraceの文書に記録のない変更があると、`sync` は取り込まない（下の「記録のない変更で取り込まなかったタスク」） |
 | Adaptraceの側にそろえる | `--resolve <タスク>=adaptrace` を付ける。Backlog.mdの側の変更は失われる |
-| 両方の変更を残す | Backlog.mdの側の変更のうち残すものを、Adaptraceの文書に書いてから、`--resolve <タスク>=adaptrace` を付ける。書く内容は、利用者と項目ごとに決める。残せるのは、`title`、`state`、`tags`、`depends_on`、本文だけである。`fields` の項目（`assignee` など）は `backlog.fields` にあり、手で書き換えないので、この扱いでは残せない。`fields` の変更を残したいときは、Backlog.mdの側にそろえるか、同期した後にBacklog.mdの側で設定し直すよう案内する |
+| 両方の変更を残す | Backlog.mdの側の変更のうち残すものを、Adaptraceの文書に書いてから、`--resolve <タスク>=adaptrace` を付ける。書く内容は、利用者と項目ごとに決める。手で書かず、下の「文書を編集するときの決まり」のコマンドで書く。本文は `stamp --body-file`、`title`、`state`、`tags` は `set`、`depends_on` は `link` で書く。残せるのは、`title`、`state`、`tags`、`depends_on`、本文だけである。`fields` の項目（`assignee` など）は `backlog.fields` にあり、手で書き換えないので、この扱いでは残せない。`fields` の変更を残したいときは、Backlog.mdの側にそろえるか、同期した後にBacklog.mdの側で設定し直すよう案内する |
 | 今回はそろえない | `--resolve` を付けない。衝突のまま残り、次の `sync` でも知らせる |
 
 - `<タスク>` は、バンドルの中のパス（`tasks/manual.md`）か、Backlog.mdのID（`back-3`）で書く。IDの大文字と小文字は区別しない。タスクごとに `--resolve` を1つ付ける
@@ -213,7 +213,7 @@ Backlog.mdの `backlog/drafts/` に、同じIDのタスクがあるかを確認�
 ### 文書を編集するときの決まり
 
 - 変えるのは、扱いで決めたキーと本文だけにする。キーの位置は変えない
-- フロントマターのキーは手で書かず、`adaptrace set <タスク> --set <キー>=<値> --unset <キー> --by <エージェント>/<モデルのID>` で変える（「共通の書き方」の「日時の記録とフロントマターの変更」）。差分は、`--write` を付けずに実行した出力で示す。`state`、`backlog` など、内容でないキーだけなら、`set` は `modified` だけを書く。`title` を変えると `generated` を書く。本文を変えるときは、手で書いた後に `adaptrace stamp <タスク> --by <エージェント>/<モデルのID> --write` で `generated` を書く。依存関係のキー（`depends_on` など）は手で書かず、`adaptrace link` で変える（「共通の書き方」の「依存関係を変えるとき」）
+- フロントマターのキーは手で書かず、`adaptrace set <タスク> --set <キー>=<値> --unset <キー> --by <エージェント>/<モデルのID>` で変える（「共通の書き方」の「日時の記録とフロントマターの変更」）。差分は、`--write` を付けずに実行した出力で示す。`state`、`backlog` など、内容でないキーだけなら、`set` は `modified` だけを書く。`title` を変えると `generated` を書く。本文は手で書き換えない。新しい本文の全体を `.adaptrace/<タスクのパス>.body` に書き、`adaptrace stamp <タスク> --body-file <.bodyのパス> --by <エージェント>/<モデルのID>` のプレビューを差分として示す。承認を得てから `--write` を付けて実行し、本文と `generated` を1回で書く（ADR-111）。依存関係のキー（`depends_on` など）は手で書かず、`adaptrace link` で変える（「共通の書き方」の「依存関係を変えるとき」）
 - 文書を編集したら、`sync` はそのタスクをAdaptraceの側で変わったものとして扱う。衝突しているタスクは、`--resolve <タスク>=adaptrace` を付けないと、衝突のまま残る
 
 ## 3. 書く
