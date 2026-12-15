@@ -162,6 +162,29 @@ test("body --write refuses a body --body-file would refuse", async () => {
   expect(await stat(`${path}.body`).catch(() => null)).toBeNull();
 });
 
+test("body refuses a document it cannot read as unreadable-frontmatter", async () => {
+  const dir = await bundle();
+  await writeFile(
+    join(dir, "tasks/b.md"),
+    "---\ntype: Task\ntitle: B\n\n# B\n",
+  );
+  for (const arg of ["tasks/b.md", "tasks/b", "/tasks/b.md"]) {
+    const refused = await cli([
+      "body",
+      arg,
+      "--bundle",
+      dir,
+      "--format",
+      "json",
+    ]);
+    expect(refused.code).toBe(1);
+    expect(JSON.parse(refused.text).refused[0]).toMatchObject({
+      code: "unreadable-frontmatter",
+      path: "tasks/b.md",
+    });
+  }
+});
+
 test("body: usage errors", async () => {
   const dir = await bundle();
   expect((await cli(["body", "--bundle", dir])).code).toBe(2);

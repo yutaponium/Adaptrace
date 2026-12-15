@@ -39,6 +39,21 @@ export async function runBody({
   if (dir === undefined) throw new UsageError("body needs a document");
   const bundle = await openBundle(bundleDir);
   const path = findConcept(bundle, dir);
+  // A file the bundle could not read as a document: the person fixes it.
+  const bad =
+    path === null
+      ? bundle.invalid.find(
+          (e) =>
+            e.path === dir.replace(/^\/+/, "") ||
+            e.path === `${dir.replace(/^\/+/, "")}.md`,
+        )
+      : undefined;
+  if (bad !== undefined) {
+    throw failure({
+      ...why("unreadable-frontmatter", bad.path),
+      error: `${bad.path} cannot be read: ${bad.message}; fix its frontmatter first`,
+    });
+  }
   if (path === null) {
     throw new UsageError(`'${dir}' is not a document in ${bundle.root}`);
   }
