@@ -112,6 +112,7 @@ export const REFUSAL_CODES = {
   "unsafe-edit": "fix-by-hand",
   "validate-errors": "fix-by-hand",
   "review-without-record": "ask-person",
+  "no-timezone": "ask-person",
   "already-follows-rules": "nothing-to-do",
   "already-kept": "nothing-to-do",
   "archived-task": "nothing-to-do",

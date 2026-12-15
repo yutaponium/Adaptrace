@@ -5,7 +5,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { run } from "../src/cli";
-import { parseConfig, readConfig } from "../src/config";
+import { isTimeZoneName, parseConfig, readConfig } from "../src/config";
 import { documentHash } from "../src/hash";
 import { isoSeconds, zonedDate, zonedSeconds, zoneOffset } from "../src/stamps";
 
@@ -96,6 +96,10 @@ test("adaptrace.yml takes a timezone, and refuses one that is not a time zone", 
   expect(parseConfig("format: 2\n")).toEqual({ state: "ok", format: 2 });
   for (const text of [
     "format: 2\ntimezone: Asia/Tokio\n",
+    // An offset, an abbreviation or a link name of no region (ADR-114).
+    "format: 2\ntimezone: '+09:00'\n",
+    "format: 2\ntimezone: JST\n",
+    "format: 2\ntimezone: Japan\n",
     "format: 2\ntimezone: 9\n",
     "format: 2\ntimezone: [Asia/Tokyo]\n",
     "format: 2\ntimezone: Asia/Tokyo\ntimezone: UTC\n",
@@ -183,11 +187,107 @@ test("init writes the machine's time zone into adaptrace.yml", async () => {
   const root = join(dir, "bundle");
   expect((await cli(["init", root])).code).toBe(0);
   const machine = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  expect(readConfig(root)).toEqual({
-    state: "ok",
-    format: 2,
-    timezone: machine,
-  });
+  // A machine zone that is no name of a region (Japan, CET) is not
+  // written (ADR-114).
+  const written = isTimeZoneName(machine) ? machine : undefined;
+  expect(readConfig(root)).toEqual(
+    written === undefined
+      ? { state: "ok", format: 2 }
+      : { state: "ok", format: 2, timezone: written },
+  );
   const log = await readFile(join(root, "log.md"), "utf8");
-  expect(log).toContain(`## ${zonedDate(machine, new Date())}`);
+  expect(log).toContain(`## ${zonedDate(written, new Date())}`);
+});
+
+test("today prints today's date in the bundle's time zone, or in --timezone (ADR-114)", async () => {
+  const dir = await bundle(
+    "format: 2\ntimezone: Asia/Tokyo\n",
+    "2026-11-01T10:00:00+09:00",
+  );
+  const out = async (args: string[]) => {
+    const log = spyOn(console, "log").mockImplementation(() => {});
+    const error = spyOn(console, "error").mockImplementation(() => {});
+    const code = await run(args);
+    const text = log.mock.calls.map((c) => String(c[0])).join("\n");
+    mock.restore();
+    error.mockRestore();
+    return { code, text };
+  };
+  const before = zonedDate("Asia/Tokyo", new Date());
+  const text = await out(["today", "--bundle", dir]);
+  const after = zonedDate("Asia/Tokyo", new Date());
+  expect(text.code).toBe(0);
+  expect([before, after]).toContain(text.text);
+  const json = await out(["today", "--bundle", dir, "--format", "json"]);
+  expect(JSON.parse(json.text)).toMatchObject({
+    timezone: "Asia/Tokyo",
+    offset: "+09:00",
+    source: "adaptrace.yml",
+  });
+  // --timezone in place of the bundle's; UTC is written with Z.
+  const utc = await out(["today", "--timezone", "UTC", "--format", "json"]);
+  expect(JSON.parse(utc.text)).toMatchObject({
+    timezone: "UTC",
+    offset: "Z",
+    source: "--timezone",
+  });
+  // An offset is no IANA name: a usage error.
+  expect((await out(["today", "--timezone", "+09:00"])).code).toBe(2);
+  // No adaptrace.yml: today writes nothing, so it asks for the time zone.
+  await rm(join(dir, "adaptrace.yml"));
+  const missing = await out(["today", "--bundle", dir, "--format", "json"]);
+  expect(missing.code).toBe(1);
+  expect(JSON.parse(missing.text).refused[0]).toMatchObject({
+    code: "no-timezone",
+    action: "ask-person",
+  });
+  // Not to write adaptrace.yml by hand in a bundle not migrated.
+  expect(JSON.parse(missing.text).refused[0].message).not.toContain(
+    "settles it",
+  );
+  // A newer data format: refused, for Adaptrace to be updated.
+  await writeFile(
+    join(dir, "adaptrace.yml"),
+    "format: 99\ntimezone: Asia/Tokyo\n",
+  );
+  const newer = await out(["today", "--bundle", dir, "--format", "json"]);
+  expect(newer.code).toBe(1);
+  expect(JSON.parse(newer.text).refused[0]).toMatchObject({
+    code: "newer-format",
+    action: "update-adaptrace",
+  });
+  // No timezone: refused, for the person to tell theirs.
+  await writeFile(join(dir, "adaptrace.yml"), "format: 2\n");
+  const none = await out(["today", "--bundle", dir, "--format", "json"]);
+  expect(none.code).toBe(1);
+  expect(JSON.parse(none.text).refused[0]).toMatchObject({
+    code: "no-timezone",
+    action: "ask-person",
+  });
+});
+
+test("a time zone name is the IANA name of a region, or UTC", () => {
+  for (const name of [
+    "Asia/Tokyo",
+    "America/New_York",
+    "UTC",
+    "Etc/UTC",
+    "America/Argentina/Buenos_Aires",
+  ]) {
+    expect(isTimeZoneName(name)).toBe(true);
+  }
+  for (const name of [
+    "+09:00",
+    "JST",
+    "Japan",
+    "Etc/GMT+9",
+    "Etc/GMT-9",
+    "etc/GMT+9",
+    "ETC/gmt-9",
+    "Asia/Tokio",
+    " Asia/Tokyo",
+    "",
+  ]) {
+    expect(isTimeZoneName(name)).toBe(false);
+  }
 });

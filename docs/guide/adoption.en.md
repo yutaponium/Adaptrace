@@ -122,7 +122,7 @@ format: 2
 timezone: Asia/Tokyo
 ```
 
-With `timezone`, Adaptrace writes the current time as `2026-12-15T10:00:00+09:00`. Without it, it writes Coordinated Universal Time (UTC), as `2026-12-15T01:00:00Z`. Both are correct, so the times already written need not be rewritten. `migrate` does not write `timezone` when it creates `adaptrace.yml`; add the line if you need it. Commit it with the bundle, so that everyone on the team uses the same value.
+With `timezone`, Adaptrace writes the current time as `2026-12-15T10:00:00+09:00`. Without it, it writes Coordinated Universal Time (UTC), as `2026-12-15T01:00:00Z`. Both are correct, so the times already written need not be rewritten. `migrate` does not write `timezone` when it creates `adaptrace.yml`; add the line if you need it. Commit it with the bundle, so that everyone on the team uses the same value. Write it as an "Area/Location" name such as `Asia/Tokyo`, or `UTC`; `+09:00` and `JST` cannot be used.
 
 If your project manages documents according to PMBOK, you can copy [the PMBOK document templates](../../examples/pmbok/README.md) instead of running `init`.
 How to use the templates, and how PMBOK documents are divided, are in [Updating PMBOK documents for a change request](pmbok.en.md).

@@ -15,7 +15,7 @@ This document defines the rules that Adaptrace adds on top of OKF. The reasons f
 - `log.md` has one heading per date (`## YYYY-MM-DD`), newest first
 - Every other `.md` file is a concept document. It needs YAML frontmatter and a non-empty `type`
 - The root has a settings file, `adaptrace.yml` ([ADR-082](../../.adaptrace/decisions/adr-082-entry-check.md)). Its key `format` holds the data format version as a whole number. The version of this release is `2`; `2` added `dependency_versions` ([ADR-088](../../.adaptrace/decisions/adr-088-dependency-hash.md), [ADR-092](../../.adaptrace/decisions/adr-092-dependency-versions.md)). It is not a Markdown file, so it is not a concept document. OKF allows no key but `okf_version` in the frontmatter of `index.md`
-- The key `timezone` of `adaptrace.yml` may hold an IANA time zone name, such as `Asia/Tokyo` or `UTC` ([ADR-112](../../.adaptrace/decisions/adr-112-time-zone.md)). It is optional. When Adaptrace writes the current time, it writes it with that time zone's UTC offset, such as `2026-12-15T10:00:00+09:00`. With `UTC`, or without `timezone`, it writes `Z`. This covers records and `modified`, the default time of `created`, the times of the MCP `propose_*` tools, and the date heading of `log.md`. A time given with `--at` and the like is written as given. A time zone name this version does not know, or a value that is not a string, is treated as an `adaptrace.yml` that cannot be read: writes are refused. `format` does not change. Older versions do not read `timezone` and write UTC
+- The key `timezone` of `adaptrace.yml` may hold an IANA time zone name, such as `Asia/Tokyo` or `UTC` ([ADR-112](../../.adaptrace/decisions/adr-112-time-zone.md)). It is optional. When Adaptrace writes the current time, it writes it with that time zone's UTC offset, such as `2026-12-15T10:00:00+09:00`. With `UTC`, or without `timezone`, it writes `Z`. This covers records and `modified`, the default time of `created`, the times of the MCP `propose_*` tools, and the date heading of `log.md`. A time given with `--at` and the like is written as given. A time zone name this version does not know, or a value that is not a string, is treated as an `adaptrace.yml` that cannot be read: writes are refused. So are an offset such as `+09:00`, an abbreviation such as `JST`, an alias of no region such as `Japan`, and the `Etc/` names such as `Etc/GMT+9` but `Etc/UTC` (`Etc/GMT+9` is UTC-9, with the sign reversed) ([ADR-114](../../.adaptrace/decisions/adr-114-today.md)). A name in the form `Area/Location`, `UTC` and `Etc/UTC` can be written. `Etc/UTC` is written with `+00:00`, not `Z`. `format` does not change. Older versions do not read `timezone` and write UTC
 - A directory with `adaptrace.yml` is an Adaptrace bundle root ([ADR-083](../../.adaptrace/decisions/adr-083-bundle-root.md)), since OKF has no file every root must have. A bundle of v2.x or earlier has no `adaptrace.yml`; `adaptrace migrate` creates it
 
 ## Frontmatter
@@ -542,7 +542,7 @@ When a command refuses, it shows `adaptrace: <reason>` on stderr and exits with 
 | `migrate-bundle` | Migrate the whole bundle with `migrate` | `no-config`, `older-format`, `bundle-not-migrated` |
 | `update-adaptrace` | Update Adaptrace | `newer-format`, `record-from-later-version` |
 | `fix-by-hand` | A person fixes the file | `unsafe-edit` (a comment or a quoted key), `unreadable-frontmatter`, `future-date`, `validate-errors`, `record-to-fix`, `invalid-config`, `draft-has-errors`, `draft-exists` and `draft-record-invalid` (drafts an LLM made), `record-has-errors` (the records `stamp` and `migrate` make bring `validate` errors) |
-| `ask-person` | A person chooses one of the ways the message gives; `command` is `null` | `review-without-record` (record the content as it is with `stamp`, or give `--meaning-changed` when the meaning changed) |
+| `ask-person` | A person chooses one of the ways the message gives; `command` is `null` | `review-without-record` (record the content as it is with `stamp`, or give `--meaning-changed` when the meaning changed), `no-timezone` (confirm the time zone with the user and give it with `--timezone`) |
 | `nothing-to-do` | Nothing needs to change; check what was asked | `nothing-to-change`, `nothing-to-record`, `no-change-since-record`, `dependency-exists`, `no-duplicate-dependency`, `already-kept` |
 
 ### Recording an update (`adaptrace stamp`)
@@ -1056,6 +1056,19 @@ Makes a table of documents, one per row ([ADR-019](../../.adaptrace/decisions/ad
   - In `markdown`, documents are shown as in `board`, and `--link-base` makes them links
   - `csv` follows RFC 4180. The first row is `path,title,` followed by the column names. Rows end with CRLF. A BOM is added at the start so that the Japanese edition of Excel does not garble the text. A value starting with `=`, `+`, `-` or `@` gets a leading `'`, so that spreadsheet software does not run it as a formula. Values readable as numbers (`-3`, for example) do not get it
   - `json` is `{ "columns": [...], "documents": [{ "path", "title", "values": { column: value } }] }`
+
+## Today's date (`adaptrace today [bundle]`)
+
+Prints today's date as `YYYY-MM-DD` in the `timezone` of `adaptrace.yml` ([ADR-114](../../.adaptrace/decisions/adr-114-today.md)). It lets the skills get the date for `log.md` headings and due dates in the same way the CLI writes its times. Nothing is written.
+
+```bash
+adaptrace today                          # in the timezone of adaptrace.yml
+adaptrace today --timezone Asia/Tokyo    # in a bundle without timezone, in the time zone confirmed with the user
+```
+
+- `--timezone <name>` uses that time zone in place of `adaptrace.yml`'s. Its value follows the rules for `timezone` in `adaptrace.yml`; one that does not is a usage error
+- Without `--timezone`, and without `timezone` in `adaptrace.yml`, it refuses (`no-timezone`, action `ask-person`). It does not take the time zone of the environment's clock, which can differ from the user's. A bundle without `adaptrace.yml` is refused with `no-timezone` too, not sent to be migrated, as nothing is written. One of a newer data format is refused with `newer-format`
+- `--format` is `text` (default) or `json`. `json` is `{ "date", "timezone", "offset", "source" }`. `offset` is in the form `+09:00`, and `Z` for `UTC`. `source` is `adaptrace.yml` or `--timezone`
 
 ## Overlapping change requests (`adaptrace conflicts [bundle]`)
 
