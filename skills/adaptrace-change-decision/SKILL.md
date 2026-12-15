@@ -166,7 +166,7 @@ Adaptraceのskillに共通の決まり。
 
 ## 4. 変更要求の文書を更新する
 
-変更要求ごとに、差分を示し、承認を得てから書く。フロントマターの差分は、`adaptrace set <変更要求> --set state=<値> --by human:<ID> --at <手順0で取得した日時>` を `--write` を付けずに実行した出力で示す。`status` を変えるときは `--set status=<値>` を、削除するときは `--unset status` を加える。`by` は、下の `generated` の箇条と同じ人にする。本文は、今の本文の末尾に「判断」の見出しを追加した全体を、変更要求の隣の `.adaptrace/<変更要求のパス>.body` に書く（例：`.adaptrace/change-requests/csv-export.md.body`）。フロントマターは書かない。本文と `generated` は、`set` の後に `stamp --body-file` が書く（下の `generated` の箇条）。`stamp` のプレビューは `set` を書いた後でなければ実行できないので、承認のときは、追加する「判断」の見出しと、実行する `stamp` のコマンドを示す（「共通の書き方」の「承認の単位」）。変えない本文は省いてよい。承認を得たら、`set` を `--write` を付けて実行し、`stamp` のプレビューを承認した内容と比べてから、`--write` を付けて実行する順にする。`set` のプレビューと、書き込む内容をそろえるためである。
+変更要求ごとに、差分を示し、承認を得てから書く。フロントマターの差分は、`adaptrace set <変更要求> --set state=<値> --by human:<ID> --at <手順0で取得した日時>` を `--write` を付けずに実行した出力で示す。`status` を変えるときは `--set status=<値>` を、削除するときは `--unset status` を加える。`by` は、下の `generated` の箇条と同じ人にする。本文は、今の本文の末尾に「判断」の見出しを追加した全体を、変更要求の隣の `.adaptrace/<変更要求のパス>.body` に書く（例：`.adaptrace/change-requests/csv-export.md.body`）。フロントマターは書かない。本文と `generated` は、`set` の後に `stamp --body-file` が書く（下の `generated` の箇条）。`.body` は、今の本文をファイルからそのまま取り出して作る。書き写さない。`stamp` のプレビューは `set` の前にも実行できる。承認のときは、`set` のプレビューと一緒に、`--write` を付けない `stamp --body-file` の出力を示す。本文の差分が「判断」の見出しの追加だけであることを、その出力で確認する（「共通の書き方」の「承認の単位」）。承認を得たら、`set` を `--write` を付けて実行し、`stamp` のプレビューをもう一度実行して承認した内容と比べてから、`--write` を付けて実行する順にする。`set` のプレビューと、書き込む内容をそろえるためである。
 
 - `state` を、手順2で決めた値にする
 - 却下のときは、`status` を `deprecated` にする（ADR-063）。却下した変更要求は、もう有効でないためである。`coverage` などのコマンドは、`deprecated` の文書を除く。`set` の `--set status=deprecated` で書く。`state` の却下の値は、判断の記録として残す。保留は、後で判断するので `deprecated` にしない
