@@ -182,15 +182,26 @@ export function planTimezone(
     return { text, before, after: value, changed: false };
   }
   const eol = text.includes("\r\n") ? "\r\n" : "\n";
-  const lines = text.split(/\r?\n/);
+  // A BOM, as parseConfig reads past it, and kept as it is.
+  const bom = text.startsWith("\uFEFF") ? "\uFEFF" : "";
+  const lines = text.slice(bom.length).split(/\r?\n/);
   const at = lines.findIndex((l) => TOP_KEY("timezone").test(l));
-  // A block value under the key (timezone:\n  Asia/Tokyo) goes with it.
+  // A block value under the key (timezone:\n  Asia/Tokyo) goes with it,
+  // with the blank and comment lines up to its last indented line.
   let end = at + 1;
   if (at !== -1) {
-    while (end < lines.length && /^[ \t]+\S/.test(lines[end] ?? "")) end++;
+    for (let j = at + 1; j < lines.length; j++) {
+      const line = lines[j] ?? "";
+      if (/^[ \t]+\S/.test(line)) end = j + 1;
+      else if (!/^[ \t]*(#.*)?$/.test(line)) break;
+    }
   }
   if (value === null) {
-    if (at === -1) return { text, before, after: null, changed: false };
+    if (at === -1) {
+      return {
+        error: `${CONFIG_FILE} has timezone in a form config does not change; change it by hand`,
+      };
+    }
     // With the comment config and init write above it.
     const from = lines[at - 1] === TIMEZONE_COMMENT ? at - 1 : at;
     lines.splice(from, end - from);
@@ -205,7 +216,7 @@ export function planTimezone(
     }
     lines.splice(format + 1, 0, TIMEZONE_COMMENT, `timezone: ${value}`);
   }
-  const next = lines.join(eol);
+  const next = bom + lines.join(eol);
   const read = parseConfig(next);
   if (read.state !== "ok" || (read.timezone ?? null) !== value) {
     return {

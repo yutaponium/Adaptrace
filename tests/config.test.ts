@@ -56,6 +56,8 @@ test("planTimezone replaces the key whatever its value or quotes, never adding i
     "'timezone': UTC",
     "timezone: Europe/Paris # here",
     "timezone:\n  UTC",
+    "timezone:\n\n  UTC",
+    "timezone:\n# c\n  UTC",
   ]) {
     const plan = ok(planTimezone(`format: 2\n${line}\n`, "Asia/Tokyo"));
     expect(plan.text).toBe("format: 2\ntimezone: Asia/Tokyo\n");
@@ -70,6 +72,12 @@ test("planTimezone removes the key and the comment init wrote; keeps CRLF", () =
   expect(plan.changed).toBe(true);
   const crlf = ok(planTimezone("format: 2\r\ntimezone: UTC\r\n", "Asia/Tokyo"));
   expect(crlf.text).toBe("format: 2\r\ntimezone: Asia/Tokyo\r\n");
+  // A BOM is read past and kept.
+  const bom = ok(
+    planTimezone("\uFEFFtimezone: UTC\nformat: 2\n", "Asia/Tokyo"),
+  );
+  expect(bom.text).toBe("\uFEFFtimezone: Asia/Tokyo\nformat: 2\n");
+  expect(ok(planTimezone("\uFEFFformat: 2\n", "UTC")).changed).toBe(true);
 });
 
 test("planTimezone changes nothing for the same value, and refuses a file it cannot read", () => {
@@ -77,6 +85,10 @@ test("planTimezone changes nothing for the same value, and refuses a file it can
     false,
   );
   expect(ok(planTimezone("format: 2\n", null)).changed).toBe(false);
+  // A timezone the line search does not see is refused, not left as it is.
+  expect("error" in planTimezone("format: 2\n? timezone\n: UTC\n", null)).toBe(
+    true,
+  );
   expect("error" in planTimezone("format: 2\ntimezone: 1\n", "UTC")).toBe(true);
   expect("error" in planTimezone("format: 9\n", "UTC")).toBe(true);
 });
@@ -169,4 +181,17 @@ test("info --timezone gives today when adaptrace.yml has no timezone", async () 
   ]);
   expect(JSON.parse(run3.text).bundle.today).toBe(zonedDate("UTC", new Date()));
   expect((await cli(["info", dir, "--timezone", "JST"])).code).toBe(2);
+  // Not migrated yet: no timezone to read, so the one given.
+  const old = await bundle("");
+  const run4 = await cli([
+    "info",
+    old,
+    "--timezone",
+    "Asia/Tokyo",
+    "--format",
+    "json",
+  ]);
+  expect(JSON.parse(run4.text).bundle.today).toBe(
+    zonedDate("Asia/Tokyo", new Date()),
+  );
 });

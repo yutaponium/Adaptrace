@@ -7,13 +7,13 @@ depends_on:
   - /decisions/adr-112-time-zone.md
   - /decisions/adr-115-info.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-15T12:20:31Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-15T12:20:31Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T12:20:31Z }
-content_sha256: { frontmatter: "v1:fe53a6a2c711e984681b911d652b546392b80dd5eed57b95ea30f81314d80fbb", body: "v1:bb1c74744f2672ad5ab39583d05c1d89bf774cb8888f10871321b2fd9b2d654b" }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-15T12:24:15Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T12:24:15Z }
+content_sha256: { frontmatter: "v1:fe53a6a2c711e984681b911d652b546392b80dd5eed57b95ea30f81314d80fbb", body: "v1:694643d6bf4a760621e25732558dc827823be112702b5b20ae9d564b0bff133a" }
 dependency_versions:
-  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: fe53a6a2/bb1c7474 }
-  /decisions/adr-112-time-zone.md: { by: claude-code/claude-opus-5-5, at: 2026-12-15T03:50:04Z, of: fe53a6a2/bb1c7474 }
-  /decisions/adr-115-info.md: { by: claude-code/claude-opus-5-5, at: 2026-12-15T06:22:44Z, of: fe53a6a2/bb1c7474 }
+  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: fe53a6a2/694643d6 }
+  /decisions/adr-112-time-zone.md: { by: claude-code/claude-opus-5-5, at: 2026-12-15T03:50:04Z, of: fe53a6a2/694643d6 }
+  /decisions/adr-115-info.md: { by: claude-code/claude-opus-5-5, at: 2026-12-15T06:22:44Z, of: fe53a6a2/694643d6 }
 ---
 
 # ADR-118: adaptrace.ymlのtimezoneは、adaptrace configで書く
@@ -21,7 +21,7 @@ dependency_versions:
 ## 状況
 
 - バンドルに `timezone` がないとき、skillは利用者にタイムゾーンを確認し、承認を得て `adaptrace.yml` に1行を手で書いていた
-- 手で書くために、skillの共通の節に細かい決まりが要った。名前が受け付けられるかを `today --timezone` で先に確かめること、既存の `timezone` の行は置き換えること、値が空・`null`・`~` の行やキーを引用符で囲んだ行も置き換えることである。行が2つになると、`adaptrace.yml` が読めなくなり、すべてのコマンドが断る
+- 手で書くために、skillの共通の節に細かい決まりが要った。名前が受け付けられるかを `today --timezone` で先に確認すること、既存の `timezone` の行は置き換えること、値が空・`null`・`~` の行やキーを引用符で囲んだ行も置き換えることである。行が2つになると、`adaptrace.yml` が読めなくなり、すべてのコマンドが断る
 - `info` は `--timezone` を受け付けなかった。`timezone` がないと `bundle.today` が `null` になり、skillは `today` を追加で実行していた
 - どれも、同じ入力なら同じ結果になる処理である。ADR-026では、CLIに作る範囲に当たる
 
@@ -43,7 +43,7 @@ dependency_versions:
 
 - `adaptrace.yml` を書く決まりをCLIが持つので、skillに置き換えの規則を書かなくてよい。名前の確認も同時に行う
 - 利用者が確認したタイムゾーンを `info` に渡せば、作業の初めの確認が1回で済む
-- 値を読み直して確かめるので、予想しない書き方の `adaptrace.yml` でも、読めないファイルを書かない
+- 値を読み直して確認するので、予想しない書き方の `adaptrace.yml` でも、読めないファイルを書かない
 
 ## 採らなかった案
 
@@ -54,4 +54,4 @@ dependency_versions:
 ## 影響
 
 - `docs/spec/schema.md` と英語版、`CHANGELOG.md`、`docs/STATUS.md`、`AGENTS.md` を更新する
-- skillの共通の節「Adaptraceの版」の、`adaptrace.yml` に手で書く決まりは、別のPRで `config` を使う形に置き換える
+- skillの共通の節「Adaptraceの版」にある、`adaptrace.yml` に手で書く決まりは、別のPRで `config` を使う形に置き換える
