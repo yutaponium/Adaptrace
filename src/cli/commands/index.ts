@@ -18,6 +18,10 @@ import {
   UsageError,
 } from "../shared";
 
+// Decodes UTF-8 and refuses anything else; a byte order mark is kept, to
+// be written back as it was.
+const UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+
 // The paths an argument of --remove may name, as bundle paths with .md:
 // the bundle path, then the path on disk when it is in the bundle. The
 // one an index.md links to is taken (the document may be gone).
@@ -110,7 +114,19 @@ export async function runIndex({
   for (const path of wanted) {
     texts.set(
       path,
-      await readFile(join(root, path), "utf8").catch(
+      await readFile(join(root, path)).then(
+        (bytes) => {
+          // Not UTF-8 (Shift_JIS, say): what does not decode would be
+          // written back replaced, so it is refused.
+          try {
+            return UTF8.decode(bytes);
+          } catch {
+            throw failure({
+              ...why("unsafe-edit", path),
+              error: `${path} is not UTF-8; convert it, then run index again`,
+            });
+          }
+        },
         (e: NodeJS.ErrnoException) => {
           if (e.code === "ENOENT") return null;
           throw new UsageError(`cannot read ${path}: ${e.message}`);

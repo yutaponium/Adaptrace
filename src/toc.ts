@@ -7,6 +7,7 @@ import { FOLDERS } from "./init";
 import {
   extractLinks,
   linkSpans,
+  offsetShift,
   outline,
   parseMarkdown,
   resolvePath,
@@ -119,7 +120,9 @@ function append(text: string, line: string): string {
       ? last.children[0]?.position?.start.offset
       : undefined;
   const bullet =
-    at === undefined ? undefined : /[*+-]/.exec(body.slice(at))?.[0];
+    at === undefined
+      ? undefined
+      : /[*+-]/.exec(body.slice(at + offsetShift(body)))?.[0];
   if (bullet === undefined) return `${body}${eol}${eol}${line}${eol}`;
   return `${body}${eol}${line.replace(/^\*/, bullet)}${eol}`;
 }

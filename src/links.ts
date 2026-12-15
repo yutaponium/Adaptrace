@@ -14,6 +14,12 @@ const SCHEME = /^[a-z][a-z0-9+.-]*:/i;
 // A task list box, "[ ]" or "[x]", which GitHub reads as a checkbox.
 const TASK_BOX = /^[ xX]$/;
 
+// What to add to an offset of parseMarkdown to index the text: the parser
+// leaves out a byte order mark at the start.
+export function offsetShift(text: string): number {
+  return text.startsWith("\uFEFF") ? 1 : 0;
+}
+
 export function parseMarkdown(text: string): Root {
   return fromMarkdown(text);
 }
@@ -98,7 +104,7 @@ function readLinks(body: string): { root: Root; links: ReadLink[] } {
     if (node.type === "link") {
       // An autolink, "<https://...>", is a URL written out, not link text.
       const at = node.position?.start.offset;
-      if (at !== undefined && body[at] === "<") return;
+      if (at !== undefined && body[at + offsetShift(body)] === "<") return;
       target = node.url;
     } else if (node.type === "linkReference") {
       if (node.identifier.startsWith("^")) return;
@@ -116,14 +122,17 @@ function readLinks(body: string): { root: Root; links: ReadLink[] } {
   return { root, links };
 }
 
-// The index (from 0) of the line an offset is on, counting LF only, as the
-// callers split lines: the parser also ends a line at a lone CR.
+// The index (from 0) of the line an offset of parseMarkdown is on, counting
+// LF only, as the callers split lines: the parser also ends a line at a lone
+// CR.
 function lineIndex(body: string): (offset: number) => number {
   const breaks: number[] = [];
   for (let i = body.indexOf("\n"); i >= 0; i = body.indexOf("\n", i + 1)) {
     breaks.push(i);
   }
-  return (offset) => {
+  const shift = offsetShift(body);
+  return (parsed) => {
+    const offset = parsed + shift;
     let lo = 0;
     let hi = breaks.length;
     while (lo < hi) {

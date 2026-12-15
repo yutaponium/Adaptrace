@@ -171,6 +171,17 @@ test("planToc refuses a change that would not read back as planned", () => {
   expect(ok(planToc(cr, [], ["t/a.md"], undefined)).files[0]?.text).toBe(
     "# T\r\r* [b](b.md)\n",
   );
+  const bom = files({
+    "t/index.md": "\uFEFF# T\n\n* [A](a.md)\n* [B](b.md)\n",
+  });
+  expect(ok(planToc(bom, [], ["t/a.md"], undefined)).files[0]?.text).toBe(
+    "\uFEFF# T\n\n* [B](b.md)\n",
+  );
+  const bomAdd = files({ "t/index.md": "\uFEFF- [B](b.md)\n" });
+  expect(
+    ok(planToc(bomAdd, [{ path: "t/a.md", title: "A" }], [], undefined))
+      .files[0]?.text,
+  ).toBe("\uFEFF- [B](b.md)\n- [A](a.md)\n");
   const quoted = files({
     "t/index.md": "# T\n\n> * [A](a.md)\n> * [B](b.md)\n",
   });
@@ -442,6 +453,22 @@ test("index previews, writes, and refuses as the writing commands do", async () 
   expect(await readFile(join(dir, "tasks/index.md"), "utf8")).toBe(
     "# Tasks\n\n* [C](c.md)\n",
   );
+  await writeFile(join(dir, "tasks/index.md"), "# Tasks\n\n* [Task A](a.md)\n");
+  // An index.md that is not UTF-8 is refused, not written back replaced.
+  const sjis = Buffer.from([
+    0x23, 0x20, 0x83, 0x5e, 0x83, 0x58, 0x83, 0x4e, 0x0a,
+  ]);
+  await writeFile(join(dir, "tasks/index.md"), sjis);
+  const refused = await cli([
+    "index",
+    "tasks/a.md",
+    "--bundle",
+    dir,
+    "--write",
+  ]);
+  expect(refused.code).toBe(1);
+  expect(refused.error).toContain("not UTF-8");
+  expect(await readFile(join(dir, "tasks/index.md"))).toEqual(sjis);
   await writeFile(join(dir, "tasks/index.md"), "# Tasks\n\n* [Task A](a.md)\n");
   // A new directory: index.md made, the root links to it.
   await mkdir(join(dir, "notes"));

@@ -75,3 +75,14 @@ test("lines are counted at LF only, as callers split them", () => {
   forEachProseLine("a\r```\n# h\n```\n# k", (line) => prose.push(line));
   expect(prose).toEqual(["# k"]);
 });
+
+test("a byte order mark does not shift the lines", () => {
+  expect(extractLinks("\uFEFF<https://x.com>\n[a](a.md)", 1)).toEqual([
+    { target: "a.md", line: 2 },
+  ]);
+  const prose: string[] = [];
+  forEachProseLine("\uFEFF# Log\n\n## 2026-12-16\n```\nx\n```", (l) =>
+    prose.push(l),
+  );
+  expect(prose).toEqual(["\uFEFF# Log", "", "## 2026-12-16"]);
+});
