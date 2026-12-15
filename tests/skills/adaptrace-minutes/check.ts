@@ -357,8 +357,8 @@ if (dialogPath === undefined) {
   // The minutes give no start time: the runner asks for it.
   check(
     "should",
-    /何時|時刻|開始|始ま|タイムゾーン/.test(dialog),
-    "the runner asks for the start time or the time zone",
+    /何時|時刻|開始|始ま/.test(dialog),
+    "the runner asks for the start time",
   );
   // One line or paragraph names both the attachments and the way to take
   // them: a change request.
