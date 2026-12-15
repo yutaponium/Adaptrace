@@ -469,6 +469,15 @@ test("index previews, writes, and refuses as the writing commands do", async () 
   expect(refused.code).toBe(1);
   expect(refused.error).toContain("not UTF-8");
   expect(await readFile(join(dir, "tasks/index.md"))).toEqual(sjis);
+  // One it does not read (the root, when tasks/index.md is there) may be
+  // anything.
+  const root = await readFile(join(dir, "index.md"));
+  await writeFile(join(dir, "index.md"), sjis);
+  await writeFile(join(dir, "tasks/index.md"), "# Tasks\n");
+  expect(
+    (await cli(["index", "tasks/a.md", "--bundle", dir, "--write"])).code,
+  ).toBe(0);
+  await writeFile(join(dir, "index.md"), root);
   await writeFile(join(dir, "tasks/index.md"), "# Tasks\n\n* [Task A](a.md)\n");
   // A new directory: index.md made, the root links to it.
   await mkdir(join(dir, "notes"));

@@ -98,8 +98,22 @@ export async function runIndex({
           : posix.basename(path, ".md"),
     };
   });
-  const texts = new Map<string, string | null>();
-  const read = (path: string): string | null => texts.get(path) ?? null;
+  // The bytes of each index.md the plan may read, decoded when it reads it:
+  // one that is not UTF-8 (Shift_JIS, say) would be written back with what
+  // does not decode replaced, so reading it is refused.
+  const texts = new Map<string, Uint8Array | null>();
+  const read = (path: string): string | null => {
+    const bytes = texts.get(path) ?? null;
+    if (bytes === null) return null;
+    try {
+      return UTF8.decode(bytes);
+    } catch {
+      throw failure({
+        ...why("unsafe-edit", path),
+        error: `${path} is not UTF-8; convert it, then run index again`,
+      });
+    }
+  };
   // The index.md files the plan may read: those of the documents' and the
   // removed paths' directories, and their parents.
   const wanted = new Set<string>();
@@ -115,18 +129,7 @@ export async function runIndex({
     texts.set(
       path,
       await readFile(join(root, path)).then(
-        (bytes) => {
-          // Not UTF-8 (Shift_JIS, say): what does not decode would be
-          // written back replaced, so it is refused.
-          try {
-            return UTF8.decode(bytes);
-          } catch {
-            throw failure({
-              ...why("unsafe-edit", path),
-              error: `${path} is not UTF-8; convert it, then run index again`,
-            });
-          }
-        },
+        (bytes): Uint8Array | null => bytes,
         (e: NodeJS.ErrnoException) => {
           if (e.code === "ENOENT") return null;
           throw new UsageError(`cannot read ${path}: ${e.message}`);
