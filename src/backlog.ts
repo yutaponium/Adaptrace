@@ -273,11 +273,21 @@ export type SyncAction =
       side: "adaptrace" | "backlog";
       fields: string[];
     }
-  | { kind: "unmapped-state"; adaptrace: string; state: string };
+  | {
+      kind: "unmapped-state";
+      adaptrace: string;
+      state: string;
+      // The task has a backlog key: it is in Backlog.md already. Without
+      // one, a state that maps makes it export-new, a new task there.
+      linked: boolean;
+    };
 
 export interface SyncPlan {
   actions: SyncAction[];
   inSync: number;
+  // The Backlog.md statuses and the state each maps to (ADR-122): the
+  // values an unmapped-state can be changed to.
+  statuses: { status: string; state: string }[];
   errors: { path: string; message: string }[];
   // Internal: what to write for each action, filled by planSync.
   writes: Write[];
@@ -615,6 +625,10 @@ export function planSync(
   const plan: SyncPlan = {
     actions: [],
     inSync: 0,
+    statuses: backlog.config.statuses.map((status) => ({
+      status,
+      state: slug(status),
+    })),
     errors: [...backlog.errors],
     writes: [],
   };
@@ -720,6 +734,7 @@ export function planSync(
         kind: "unmapped-state",
         adaptrace: concept.path,
         state: original.state ?? "",
+        linked: linkInfo(concept) !== null,
       });
       return;
     }
@@ -921,6 +936,7 @@ export function planSync(
           kind: "unmapped-state",
           adaptrace: concept.path,
           state: typeof state === "string" ? state : "",
+          linked: false,
         });
       }
       continue;

@@ -91,6 +91,7 @@ export async function runNew({
       ? {}
       : { created: { by: createdBy ?? by, at: createdAt ?? at } }),
     preview: values.write !== true,
+    files: values.files === true,
   });
   if ("error" in drafted) throw failure(drafted);
   const { proposal } = drafted;
@@ -233,6 +234,7 @@ export const newCommand: Command = {
     "type",
     "set",
     "body-file",
+    "files",
   ],
   run: runNew,
 };

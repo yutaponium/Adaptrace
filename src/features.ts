@@ -19,8 +19,12 @@ export const FEATURES = [
   "log",
   // new takes --at, --created-at and --created-by (ADR-110).
   "new-at",
+  // new --files records the SHA-256 of the files named (ADR-122).
+  "new-files",
   // A refusal is printed as JSON with --format json (ADR-107).
   "refused-json",
+  // The sync plan's statuses, and linked on unmapped-state (ADR-122).
+  "sync-statuses",
   // adaptrace.yml's timezone (ADR-112).
   "timezone",
   // adaptrace today (ADR-114).

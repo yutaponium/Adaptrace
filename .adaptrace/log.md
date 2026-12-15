@@ -2,6 +2,7 @@
 
 ## 2026-12-16
 
+* **Create**: skillの計算のうち、resource_sha256の記録とBacklog.mdのステータスの対応をCLIに移す決定を記録した（[ADR-122](/decisions/adr-122-cli-for-skill-calculations.md)）
 * **Create**: [ADR-121](/decisions/adr-121-commonmark-parser.md) を作成した。本文のリンクを、CommonMarkのパーサー `mdast-util-from-markdown` で読む。実行時の依存に加える（メンテナーの判断）。正規表現の読み方では、`index` のレビューでCommonMarkとの違いの指摘が続いたためである。読み取り器の自作と `markdown-it` の案は採らなかった
 
 ## 2026-12-15

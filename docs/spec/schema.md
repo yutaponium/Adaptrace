@@ -900,6 +900,8 @@ adaptrace health --unkeep tasks/a.md:redundant-dependency=depends_on:/tasks/c.md
 そのタスクがBacklog.mdでアーカイブされている（`archive/tasks/` か `archive/drafts/` にある）ときは、`missing` ではなく `archived` として知らせます。どちらの側にも書き込みません。前回の同期の後にAdaptraceの文書が変わっていれば、`changed: true` を付けます。その変更は書き出されません。同じIDのタスクが `drafts/` にもあれば、`missing` です。
 同じ `backlog.id` を持つTaskが2つ以上あるときは、どれも同期せずに知らせます。文書をコピーしたときに起きやすい状態です。
 
+`--format json` の最上位の `statuses` は、Backlog.mdのステータスと、それに対応する `state` の一覧です（`{ "status": "In Progress", "state": "in_progress" }`。[ADR-122](../../.adaptrace/decisions/adr-122-cli-for-skill-calculations.md)）。`state` は、ステータスを小文字にし、文字と数字でない部分を `_` にした値です。対応しない `state`（`unmapped-state`）の項目の `linked` は、タスクに `backlog` のキーがあるか（Backlog.mdにすでにあるか）を示します。`false` のタスクは、`state` を対応する値に変えると、Backlog.mdに新しいタスクとして書き出します（`export-new`）。
+
 衝突、見つからないタスク、対応しない `state`、重複した `backlog.id`、読めないBacklog.mdのファイル、未来の日時のため同期しなかったタスク、記録のない変更のため取り込まなかったタスク、記録がないため依存関係の変更を取り込まなかったタスクのどれかがあると、終了コードは1です。`pending` と `archived` だけなら0です。
 
 ## カンバン（`adaptrace board [bundle]`）
@@ -1270,6 +1272,7 @@ adaptrace new communications/2026-11-27-call --type Communication --title "顧�
 - 本文は `--body-file <ファイル>` で渡します。`-` なら標準入力から読みます。BOMは削除し、改行はLFにそろえます。指定がなければ、タイトルの見出しだけにします
 - 作る文書の隣の `<文書のパス>.body`（`tasks/x.md.body` など）を `--body-file` に渡すと、文書を書いた後に、そのファイルを削除します（[ADR-110](../../.adaptrace/decisions/adr-110-new-at.md)）。本文を置く一時的なファイルを、バンドルの中に置けます。`.md` ではないので、`validate` は読みません。そのファイルが `---` で始まるときは、使い方の誤りです。読んだ後、文書を書く前にそのファイルが変わったときは、何も書かずに断ります（`changed-after-read`、ADR-105）。文書を書いた後に変わっていたときと、削除できなかったときは、そのファイルを残し、標準エラー出力に示します。文書は書いたままです
 - `created`、`modified`、`generated` は、どれも `{ by: --by の値, at: --at の値 }` です。`--at` がなければ、今の日時を `stamp` と同じタイムゾーンで書きます。`--at` の決まりは `stamp` と同じです。UTCからの時差を付け、今より先の日時は使い方の誤りです
+- `--files` を付けると、`resource` と `sources` が指すローカルのファイルについて、今のSHA-256を、`resource_sha256` と `sources[].sha256` に書きます（[ADR-122](../../.adaptrace/decisions/adr-122-cli-for-skill-calculations.md)）。`review --files` と同じ値で、`stale` の値とも同じです。ローカルのファイルを指していないときは `no-local-file`、指すファイルが読めないときは `unreadable-file` で断ります
 - `--created-at` と `--created-by` で、`created` だけを別の値にできます。内容を最後に変えたときより前に文書ができていた場合に使います。取り込んだ文書の元の日時を残すときなどです。指定がなければ、`--at` と `--by` の値です。`--created-at` が `--at` より後なら、使い方の誤りです
 - パスは、`propose_document` と同じく、バンドルの中のパスです。区切りは `/` で、先頭の `/` は省いてもよいです。今のディレクトリから見たパス（リポジトリから `.adaptrace/tasks/x`）を渡すと、バンドルの別の場所を指すことがあります。そのため、最初のディレクトリがバンドルになく、今のディレクトリから見るとバンドルの別の場所を指すパスは、正しいパスを示して使い方の誤りにします。`.md` がなければ付けます。予約ファイル、バンドルの外のパス、`.git/` と `node_modules/` の下、`/` で終わるパス、`\` や `:` を含むパス、シンボリックリンクのディレクトリの下、既存の名前と大文字・小文字だけが違うパス、既存のファイルは、使い方の誤り（終了コード2）です。`--write` で作ったディレクトリは、書き込みに失敗すると、空であれば削除します
 - 作る文書と、その文書で `validate` が見つける問題を示します。型の推奨キーのうち書かれていないキーは、「Recommended keys missing」に示します（「推奨キー」の節）。ほかの文書に新しく出る問題（循環など）も示します

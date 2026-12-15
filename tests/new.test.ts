@@ -743,3 +743,61 @@ test("new refuses a .body that has a frontmatter, a path taken, and a --created-
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("new --files records the SHA-256 of the files named, and refuses without one", async () => {
+  const dir = await copy();
+  try {
+    await Bun.write(join(dir, "spec.txt"), "the spec\r\n");
+    const io = capture();
+    const code = await run([
+      "new",
+      "tasks/spec",
+      "--bundle",
+      dir,
+      "--type",
+      "Task",
+      "--title",
+      "Spec",
+      "--set",
+      "resource=../spec.txt",
+      "--files",
+      "--write",
+    ]);
+    expect(code).toBe(0);
+    const text = await readFile(join(dir, "tasks/spec.md"), "utf8");
+    // As stale reads the file: CRLF as LF.
+    const sha = new Bun.CryptoHasher("sha256")
+      .update("the spec\n")
+      .digest("hex");
+    expect(text).toContain(
+      `resource: ../spec.txt\nresource_sha256: ${sha}\ncreated:`,
+    );
+    mock.restore();
+    const stale = capture();
+    await run(["stale", "--bundle", dir, "--format", "json"]);
+    expect(stale.out()).not.toContain("resource-unrecorded");
+    expect(io.err()).toBe("");
+    mock.restore();
+    // No local file to record: refused, nothing written.
+    const none = capture();
+    const refused = await run([
+      "new",
+      "tasks/none",
+      "--bundle",
+      dir,
+      "--type",
+      "Task",
+      "--title",
+      "None",
+      "--files",
+      "--write",
+      "--format",
+      "json",
+    ]);
+    expect(refused).not.toBe(0);
+    expect(none.out() + none.err()).toContain("no-local-file");
+    expect(await stat(join(dir, "tasks/none.md")).catch(() => null)).toBeNull();
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

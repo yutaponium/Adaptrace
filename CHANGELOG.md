@@ -10,6 +10,8 @@
 - `info` に `--timezone` を加え、`adaptrace.yml` に `timezone` がないときに、その名前で今日の日付（`bundle.today`）を出せるようにした（ADR-118）。`features` に `config` を加えた
 - コマンド `body` を加え、文書の本文だけを出力できるようにした（ADR-119）。`--write` で、`review` と `stamp` の `--body-file` に渡す `<文書>.md.body` に書く。`.body` がすでにあれば上書きせず、`body-exists`（`ask-person`）で断る。`features` に `body` を加えた
 - コマンド `index` を加え、文書へのリンクの1行を、そのディレクトリの `index.md` に加えられるようにした（ADR-120）。同じ文書へのリンクがあれば加えない。`index.md` がなければ見出しを付けて作り、親の `index.md` からリンクする。`--remove` でリンクの行を削除する。書く前に変えた後の `index.md` を読み直し、加えたリンクと削除したリンクのほかに読めるリンクが変わるなら、`unsafe-edit` で断る。`features` に `index` を加えた
+- `new` に `--files` を加え、`resource` と `sources` が指すファイルのSHA-256を、文書を作るときに記録できるようにした（ADR-122）。`review --files` と同じ値を書く。`features` に `new-files` を加えた
+- `sync --format json` の計画に、Backlog.mdのステータスと対応する `state` の一覧（`statuses`）と、対応しない `state` の項目ごとに、Backlog.mdにすでにあるか（`linked`）を加えた（ADR-122）。`features` に `sync-statuses` を加えた
 
 ### Changed
 

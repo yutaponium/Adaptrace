@@ -2,7 +2,12 @@ import { posix } from "node:path";
 import { type Bundle, SKIPPED_DIRS, withFiles } from "./bundle";
 import { unifiedDiff } from "./diff";
 import { parseDocument, serializeDocument } from "./frontmatter";
-import { isSourceList } from "./resource";
+import {
+  fileSha256,
+  isSourceList,
+  localResources,
+  recordResources,
+} from "./resource";
 import {
   DATED_KEYS,
   isNullText,
@@ -16,7 +21,7 @@ export { isNullText, writtenNullKeys };
 import { entryCheck, recordsCheck } from "./conformance";
 import { contentShapeProblem } from "./hash";
 import { withRecord } from "./record-kind";
-import { type Failure, usageError } from "./refusal";
+import { type Failure, usageError, why } from "./refusal";
 import { canonical } from "./spelling";
 import { newStamps, STAMP_KEYS } from "./stamps";
 import { type Issue, validate } from "./validate";
@@ -251,6 +256,9 @@ export interface NewDocumentInput {
   // A preview that writes nothing (new without --write): the bundle's
   // adaptrace.yml is checked only when writing, as extract does.
   preview?: boolean;
+  // The SHA-256 of the files named in resource and sources, recorded as
+  // they are now (new --files: ADR-122), as review --files records them.
+  files?: boolean;
 }
 
 export interface NewDocument {
@@ -280,7 +288,7 @@ export function newDocument(
     ...newStamps({ by: input.by, at: input.at }),
     ...(input.created === undefined ? {} : { created: { ...input.created } }),
   };
-  const frontmatter = {
+  const given = {
     // type and title are required and come first; frontmatter cannot
     // override them, nor the dates, and generated replaces any legacy
     // timestamp. A new document is created, modified and generated at
@@ -295,6 +303,43 @@ export function newDocument(
     ]),
     ...stamps,
   };
+  let frontmatter: Record<string, unknown> = given;
+  if (input.files) {
+    const concept = {
+      path: file,
+      id: file.replace(/\.md$/, ""),
+      frontmatter: given,
+      frontmatterLines: [],
+      body: "",
+      links: [],
+    };
+    const named = localResources(bundle, concept);
+    if (named.length === 0) {
+      return {
+        ...why("no-local-file", file, null),
+        error: `${file} names no local file in resource or sources; leave out --files`,
+      };
+    }
+    const unreadable = named.filter((r) => fileSha256(r.file) === null);
+    if (unreadable.length > 0) {
+      return {
+        ...why("unreadable-file", file, null),
+        error: `${file}: ${unreadable.map((r) => r.raw).join(", ")} cannot be read, so its SHA-256 cannot be recorded; fix resource or sources first`,
+      };
+    }
+    // The records go before the dates, as set would place new keys.
+    const { created, modified, generated, ...rest } = given as Record<
+      string,
+      unknown
+    >;
+    frontmatter = {
+      ...rest,
+      ...recordResources(bundle, concept),
+      created,
+      modified,
+      generated,
+    };
+  }
   // A heading is one line, whatever the title holds.
   const heading = title.replace(/\s*\n\s*/g, " ");
   const body = input.body ?? `\n# ${heading}\n`;
