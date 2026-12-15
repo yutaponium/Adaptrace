@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [3.1.0] - 2026-12-15
+
 ### Added
 
 - コマンド `log` を加え、`log.md` の今日の見出しに `* **<ラベル>**: <説明>` の1行を追加できるようにした（ADR-116）。見出しと行の位置、今日の日付をCLIが決める。同じ行がすでにあれば書き込まない。`info` の `features` に `log` を加えた
@@ -388,7 +390,8 @@ v0.5 から v0.7 の機能をまとめたリリース。0.5.0 と 0.6.0 は切�
 - スキーマの仕様（`docs/spec/schema.md`）
 - リポジトリの土台（AGENTS.md、CLAUDE.md、TypeScript と Bun の雛形、CI、コントリビュートの文書）
 
-[Unreleased]: https://github.com/yutaponium/Adaptrace/compare/v3.0.0...HEAD
+[Unreleased]: https://github.com/yutaponium/Adaptrace/compare/v3.1.0...HEAD
+[3.1.0]: https://github.com/yutaponium/Adaptrace/compare/v3.0.0...v3.1.0
 [3.0.0]: https://github.com/yutaponium/Adaptrace/compare/v2.0.0...v3.0.0
 [2.0.0]: https://github.com/yutaponium/Adaptrace/compare/v1.1.0...v2.0.0
 [1.1.0]: https://github.com/yutaponium/Adaptrace/compare/v1.0.0...v1.1.0
