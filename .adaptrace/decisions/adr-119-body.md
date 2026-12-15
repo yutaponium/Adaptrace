@@ -7,13 +7,13 @@ depends_on:
   - /decisions/adr-110-new-at.md
   - /decisions/adr-111-body-file-for-records.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-15T12:59:51Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-15T13:03:13Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T13:03:13Z }
-content_sha256: { frontmatter: "v1:1542f7c1d146107b081526a5c05e5f186a9f1d1e0ef35138207202d5e5508381", body: "v1:a4e7b3ccc61f613e794ce3ff4c0c55f528915c2149b77995ef1be970074484eb" }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-15T13:04:57Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T13:04:57Z }
+content_sha256: { frontmatter: "v1:1542f7c1d146107b081526a5c05e5f186a9f1d1e0ef35138207202d5e5508381", body: "v1:d207a0a6aee74a2dd3aae66092eb8d37397acdd1eab1943edd7196e5d8c0b145" }
 dependency_versions:
-  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 1542f7c1/a4e7b3cc }
-  /decisions/adr-110-new-at.md: { by: claude-code/claude-opus-5-5, at: 2026-12-13T23:48:28Z, of: 1542f7c1/a4e7b3cc }
-  /decisions/adr-111-body-file-for-records.md: { by: claude-code/claude-opus-5-5, at: 2026-12-14T23:23:44Z, of: 1542f7c1/a4e7b3cc }
+  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 1542f7c1/d207a0a6 }
+  /decisions/adr-110-new-at.md: { by: claude-code/claude-opus-5-5, at: 2026-12-13T23:48:28Z, of: 1542f7c1/d207a0a6 }
+  /decisions/adr-111-body-file-for-records.md: { by: claude-code/claude-opus-5-5, at: 2026-12-14T23:23:44Z, of: 1542f7c1/d207a0a6 }
 ---
 
 # ADR-119: 既存の文書の本文は、adaptrace bodyで.bodyに書き出してから変更する
@@ -21,7 +21,7 @@ dependency_versions:
 ## 状況
 
 - 既存の文書の本文を変えるとき、skillは文書をReadで読み、フロントマターを除いた本文の全体を `<文書>.md.body` に書き写していた。その `.body` を変更し、`review` か `stamp` の `--body-file` で渡す（ADR-111）
-- 変えたいのが一部だけでも、全体の書き写しが要った。書き写しで本文がずれることがあり、skillの試験の不明な点（Skill issues）の原因になっていた
+- 変えたいのが一部だけでも、全体の書き写しが要った。書き写しで本文がずれることがあり、skillの試験で挙がる不明な点（Skill issues）の原因になっていた
 - 本文を書き写す処理は、同じ入力なら同じ結果になる。ADR-026では、CLIに作る範囲に当たる
 
 ## 決定

@@ -17,7 +17,10 @@ import {
 // left out. Given back unchanged with --body-file, it makes the same
 // document as readBodyFile builds it.
 export function documentBody(text: string): string | null {
-  const lines = text.replace(/^﻿/, "").replace(/\r\n?/g, "\n").split("\n");
+  const lines = text
+    .replace(/^\uFEFF/, "")
+    .replace(/\r\n?/g, "\n")
+    .split("\n");
   if (!DELIMITER.test(lines[0] ?? "")) return null;
   const end = lines.findIndex((line, i) => i > 0 && DELIMITER.test(line));
   if (end === -1) return null;
