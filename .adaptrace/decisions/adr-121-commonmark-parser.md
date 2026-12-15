@@ -6,12 +6,12 @@ depends_on:
   - /decisions/adr-012-mcp-server.md
   - /decisions/adr-120-index.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-15T15:06:00Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-15T15:40:15Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T15:06:00Z }
-content_sha256: { frontmatter: "v1:8fdddbff5318adc2596211ec516656540a8d01698da57b569977903877e3dafa", body: "v1:b185c7b3adb1ae4c258029148b9986a4707b67d8cb2867b49208797f42daa3c4" }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-15T17:02:58Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T17:02:58Z }
+content_sha256: { frontmatter: "v1:8fdddbff5318adc2596211ec516656540a8d01698da57b569977903877e3dafa", body: "v1:f9085a01f6c440450fbc018b32422867da548df4691593895b25f809facf663c" }
 dependency_versions:
-  /decisions/adr-012-mcp-server.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: 8fdddbff/b185c7b3 }
-  /decisions/adr-120-index.md: { by: claude-code/claude-opus-5-5, at: 2026-12-15T15:40:15Z, of: 8fdddbff/b185c7b3 }
+  /decisions/adr-012-mcp-server.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: 8fdddbff/f9085a01 }
+  /decisions/adr-120-index.md: { by: claude-code/claude-opus-5-5, at: 2026-12-15T15:40:15Z, of: 8fdddbff/f9085a01 }
 verified:
   - { by: claude-code/claude-opus-5-5, at: 2026-12-15T15:06:26Z }
   - { by: claude-code/claude-opus-5-5, at: 2026-12-15T15:38:23Z }
@@ -33,6 +33,8 @@ verified:
 - 構文木から、リンク（`link`）と参照形式のリンク（`linkReference`）を集める。参照形式のリンクは、最初の定義のリンク先を、使った行で報告する
 - これまでどおり、画像、自動リンク（`<https://...>`）、脚注（`[^1]`）、リスト項目の先頭のチェックボックス（`- [x]`）は、リンクとして扱わない
 - コードブロックの行（`log.md` の見出しの確認などで使う）も、同じ構文木から求める
+- 行頭の引用の記号、リストの記号、空白が200文字を超える行のある本文は、解析しない。パーサーの時間が入れ子の深さより速く増えるためである。`validate` は警告 `nesting-too-deep` を示し、`index` は断る
+- 行番号は、パーサーの行ではなく、LFの数から求める。パーサーは単独のCRも行の終わりとし、先頭のBOMを位置に数えないためである
 - 実行時の依存は、`@modelcontextprotocol/sdk`、`zod`、`mdast-util-from-markdown` の3つになる。ADR-012の「実行時の依存は2つ」を、この範囲で変える
 - 依存の選定は、メンテナーの判断である
 

@@ -20,6 +20,23 @@ export function offsetShift(text: string): number {
   return text.startsWith("\uFEFF") ? 1 : 0;
 }
 
+// The containers a line starts with: quote markers, list markers and
+// indentation. The parser's time grows faster than the depth of these, so a
+// body with a line that starts with more than MAX_NESTING characters of them
+// is not parsed: its links are not read (validate warns), and index refuses
+// to change it.
+const CONTAINERS = /^(?:[ \t>]|[*+-](?=[ \t])|\d{1,9}[.)](?=[ \t]))*/;
+export const MAX_NESTING = 200;
+
+// The index (from 0) of the first line nested deeper than MAX_NESTING, or -1.
+export function tooDeepLine(body: string): number {
+  return body
+    .split("\n")
+    .findIndex(
+      (line) => (CONTAINERS.exec(line)?.[0].length ?? 0) > MAX_NESTING,
+    );
+}
+
 export function parseMarkdown(text: string): Root {
   return fromMarkdown(text);
 }
@@ -79,6 +96,9 @@ interface ReadLink {
 
 // The syntax tree and its links, as extractLinks reads them.
 function readLinks(body: string): { root: Root; links: ReadLink[] } {
+  if (tooDeepLine(body) >= 0) {
+    return { root: { type: "root", children: [] }, links: [] };
+  }
   const root = parseMarkdown(body);
   const definitions = new Map<string, string>();
   const parents = new Map<Nodes, Parent>();
@@ -247,7 +267,12 @@ export function forEachProseLine(
 ) {
   const code = new Set<number>();
   const lineOf = lineIndex(body);
-  walk(parseMarkdown(body), (node) => {
+  // Too deep to parse: every line is read, code blocks too.
+  const root: Root =
+    tooDeepLine(body) >= 0
+      ? { type: "root", children: [] }
+      : parseMarkdown(body);
+  walk(root, (node) => {
     const from = node.position?.start.offset;
     const to = node.position?.end.offset;
     if (node.type !== "code" || from === undefined || to === undefined) return;

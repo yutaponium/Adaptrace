@@ -7,7 +7,7 @@ import {
   HASH_METHOD,
 } from "./hash";
 import { isKeptList, KEPT_CODES, KEPT_KEY } from "./health-kept";
-import { forEachProseLine } from "./links";
+import { forEachProseLine, MAX_NESTING, tooDeepLine } from "./links";
 import { realDay } from "./list";
 import {
   isReadableFile,
@@ -422,6 +422,16 @@ function checkReserved(bundle: Bundle, issues: Issue[]) {
           message: `okf_version is '${file.frontmatter.okf_version}'; Adaptrace targets OKF ${OKF_VERSION}`,
         });
       }
+    }
+    const deep = tooDeepLine(file.body);
+    if (deep >= 0) {
+      issues.push({
+        severity: "warning",
+        code: "nesting-too-deep",
+        file: file.path,
+        line: file.bodyLine + deep,
+        message: `the line starts with more than ${MAX_NESTING} characters of quote markers, list markers and spaces; the links of the body are not read`,
+      });
     }
     if (file.name === "log.md") {
       forEachProseLine(file.body, (line, i) => {

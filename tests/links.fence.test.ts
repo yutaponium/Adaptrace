@@ -1,6 +1,11 @@
 import { expect, test } from "bun:test";
 import { unifiedDiff } from "../src/diff";
-import { extractLinks, forEachProseLine } from "../src/links";
+import {
+  extractLinks,
+  forEachProseLine,
+  MAX_NESTING,
+  tooDeepLine,
+} from "../src/links";
 
 test("a fence closes only with the same character and enough length", () => {
   const body = [
@@ -61,9 +66,22 @@ test("a code span closes only with a run of backticks of the same length", () =>
   expect(extractLinks(body).map((l) => l.target)).toEqual(["/z.md", "/w.md"]);
 });
 
-test("a body nested deeper than the call stack is read", () => {
-  const body = `${">".repeat(50000)} [a](a.md)`;
-  expect(extractLinks(body).map((l) => l.target)).toEqual(["a.md"]);
+test("a body nested too deep is not parsed; one within the limit is read", () => {
+  const deep = `${">".repeat(50000)} [a](a.md)`;
+  const started = performance.now();
+  expect(extractLinks(deep)).toEqual([]);
+  expect(tooDeepLine(`x\n${deep}`)).toBe(1);
+  const list = Array.from(
+    { length: 120 },
+    (_, i) => `${"  ".repeat(i)}- x`,
+  ).join("\n");
+  expect(tooDeepLine(list)).toBe(100);
+  expect(extractLinks(list)).toEqual([]);
+  expect(performance.now() - started).toBeLessThan(1000);
+  const within = `${">".repeat(MAX_NESTING - 1)} [a](a.md)`;
+  expect(extractLinks(within).map((l) => l.target)).toEqual(["a.md"]);
+  // A rule of dashes is not a list marker.
+  expect(tooDeepLine("-".repeat(500))).toBe(-1);
 });
 
 test("lines are counted at LF only, as callers split them", () => {
