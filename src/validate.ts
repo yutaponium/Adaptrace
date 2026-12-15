@@ -395,6 +395,24 @@ function checkResources(bundle: Bundle, concept: Concept, issues: Issue[]) {
   }
 }
 
+// A body whose links are not read, past the parser's limit (ADR-121).
+function checkNesting(
+  path: string,
+  body: string,
+  line: number,
+  issues: Issue[],
+) {
+  if (!tooDeep(body)) return;
+  issues.push({
+    severity: "warning",
+    code: "nesting-too-deep",
+    file: path,
+    line,
+    message:
+      "a line of the body starts with more than 64 quote and list markers: it is not parsed, and its links are not read",
+  });
+}
+
 function checkReserved(bundle: Bundle, issues: Issue[]) {
   for (const file of bundle.reserved) {
     const isRoot = file.path === file.name;
@@ -423,16 +441,7 @@ function checkReserved(bundle: Bundle, issues: Issue[]) {
         });
       }
     }
-    if (tooDeep(file.body)) {
-      issues.push({
-        severity: "warning",
-        code: "nesting-too-deep",
-        file: file.path,
-        line: file.bodyLine,
-        message:
-          "the body has a line that starts with more than 64 quote and list markers: it is not parsed, and its links are not read",
-      });
-    }
+    checkNesting(file.path, file.body, file.bodyLine, issues);
     if (file.name === "log.md") {
       forEachProseLine(file.body, (line, i) => {
         const heading = LOG_DATE_HEADING.exec(line);
@@ -542,6 +551,7 @@ export function validate(bundle: Bundle, graph = buildGraph(bundle)): Issue[] {
   for (const concept of bundle.concepts.values()) {
     checkConcept(concept, issues);
     checkResources(bundle, concept, issues);
+    checkNesting(concept.path, concept.body, 1, issues);
   }
   checkReserved(bundle, issues);
   checkGraph(graph, issues);

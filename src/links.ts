@@ -59,13 +59,49 @@ function markers(line: string): number {
   return count;
 }
 
-// Whether a line starts with more than MAX_MARKERS markers. Lines end at
-// CRLF, CR or LF, as the parser reads them.
+// Calls `visit` for each line outside fenced code blocks, found line by
+// line (a fence closes with the same character, at least as long), without
+// the parser. A run of backticks is matched whole, and is a fence only with
+// no backtick after it on the line.
+function forEachUnfencedLine(
+  lines: string[],
+  visit: (line: string, index: number) => void,
+) {
+  let open: string | null = null;
+  lines.forEach((line, i) => {
+    let fence = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1];
+    if (
+      fence?.startsWith("`") &&
+      line.slice(line.indexOf(fence) + fence.length).includes("`")
+    ) {
+      fence = undefined;
+    }
+    if (open === null) {
+      if (fence !== undefined) open = fence;
+      else visit(line, i);
+    } else if (
+      fence !== undefined &&
+      fence[0] === open[0] &&
+      fence.length >= open.length &&
+      line.trim() === fence
+    ) {
+      open = null;
+    }
+  });
+}
+
+// Whether a line outside fenced code starts with more than MAX_MARKERS
+// markers: a line of code costs the parser nothing. Lines end at CRLF, CR
+// or LF, as the parser reads them.
 export function tooDeep(body: string): boolean {
-  return body
-    .replace(/^\uFEFF/, "")
-    .split(/\r\n|\r|\n/)
-    .some((line) => markers(line) > MAX_MARKERS);
+  let deep = false;
+  forEachUnfencedLine(
+    body.replace(/^\uFEFF/, "").split(/\r\n|\r|\n/),
+    (line) => {
+      if (!deep && markers(line) > MAX_MARKERS) deep = true;
+    },
+  );
+  return deep;
 }
 
 export function parseMarkdown(text: string): Root {
@@ -301,29 +337,7 @@ export function forEachProseLine(
   // Too deep to parse: fenced code blocks are found line by line, as
   // before the parser (validate warns; log refuses to write).
   if (tooDeep(body)) {
-    let open: string | null = null;
-    body.split("\n").forEach((line, i) => {
-      // A run of backticks with no backtick after it on the line, read
-      // without backtracking.
-      let fence = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1];
-      if (
-        fence?.startsWith("`") &&
-        line.slice(line.indexOf(fence) + fence.length).includes("`")
-      ) {
-        fence = undefined;
-      }
-      if (open === null) {
-        if (fence !== undefined) open = fence;
-        else visit(line, i);
-      } else if (
-        fence !== undefined &&
-        fence[0] === open[0] &&
-        fence.length >= open.length &&
-        line.trim() === fence
-      ) {
-        open = null;
-      }
-    });
+    forEachUnfencedLine(body.split("\n"), visit);
     return;
   }
   walk(parseMarkdown(body), (node) => {
