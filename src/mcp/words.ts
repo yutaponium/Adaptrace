@@ -48,8 +48,14 @@ const COMMANDS: [string, (...words: string[]) => string][] = [
   ],
   [
     `adaptrace link ${W} --dedupe ${W} --by <you> --bundle ${W}`,
-    (path, dedupe) =>
-      `propose_link with path: ${quoted(path)}, dedupe: [${quoted(dedupe)}] and by`,
+    (path, dedupe) => {
+      // The tool takes a dependency as { key, to }.
+      const entry = unquote(dedupe);
+      const at = entry.indexOf("=");
+      const key = JSON.stringify(entry.slice(0, at));
+      const to = JSON.stringify(entry.slice(at + 1));
+      return `propose_link with path: ${quoted(path)}, dedupe: [{ key: ${key}, to: ${to} }] and by`;
+    },
   ],
 ];
 

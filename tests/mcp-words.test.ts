@@ -65,7 +65,7 @@ test("inTools names the tools and their parameters for the CLI's commands", () =
       "depends_on tasks/c.md is listed more than once. Leave it once with adaptrace link tasks/b.md --dedupe depends_on=/tasks/c.md --by <you> --bundle /b",
     ),
   ).toBe(
-    'depends_on tasks/c.md is listed more than once. Leave it once with propose_link with path: "tasks/b.md", dedupe: ["depends_on=/tasks/c.md"] and by',
+    'depends_on tasks/c.md is listed more than once. Leave it once with propose_link with path: "tasks/b.md", dedupe: [{ key: "depends_on", to: "/tasks/c.md" }] and by',
   );
   expect(
     inTools(
