@@ -278,8 +278,13 @@ test("planToc makes a new index.md with a heading, linked from its parent", () =
   expect("error" in none && none.code).toBe("usage");
   const given = ok(planToc(read, [{ path: "x/r.md", title: "R" }], [], "Xs"));
   expect(given.files.at(-1)?.text).toBe("# Xs\n\n* [R](r.md)\n");
-  // An init directory keeps its heading; --heading names one directory.
-  const both = ok(
+  // --heading is for an init directory too (a bundle in another
+  // language), and names one directory.
+  const ja = ok(
+    planToc(read, [{ path: "risks/r.md", title: "R" }], [], "リスク"),
+  );
+  expect(ja.files.at(-1)?.text).toBe("# リスク\n\n* [R](r.md)\n");
+  expect(
     planToc(
       read,
       [
@@ -289,8 +294,7 @@ test("planToc makes a new index.md with a heading, linked from its parent", () =
       [],
       "Xs",
     ),
-  );
-  expect(both.files.map((f) => f.text.split("\n")[0])).toContain("# Risks");
+  ).toMatchObject({ code: "usage" });
   const two = planToc(
     files({ "index.md": "# B\n" }),
     [

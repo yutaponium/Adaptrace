@@ -43,7 +43,7 @@ export function indexOf(dir: string): string {
 // init makes at the root.
 function headingFor(dir: string, given: string | undefined): string | null {
   const folder = FOLDERS.find((f) => f.dir === dir);
-  return folder?.title ?? given ?? null;
+  return given ?? folder?.title ?? null;
 }
 
 // The link text, with what would end it escaped, and the target, with
@@ -190,7 +190,7 @@ export function planToc(
         };
       }
       // --heading names one directory's index.md.
-      if (!FOLDERS.some((f) => f.dir === dir)) {
+      if (heading !== undefined) {
         if (headed !== null && headed !== dir) {
           return {
             code: "usage",

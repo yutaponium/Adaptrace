@@ -6,12 +6,12 @@ depends_on:
   - /decisions/adr-026-adopt-skill.md
   - /decisions/adr-116-log.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-15T13:40:29Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-15T15:38:17Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T15:38:17Z }
-content_sha256: { frontmatter: "v1:3c3e1e05cb8fc75005749e1242307f5ddca93144930d950ebe5709b61158b4cd", body: "v1:65ffe925b090528b1aefda29e0993dbfcd9b1529d2e595a886f9f15fb17e5369" }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-15T15:40:15Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T15:40:15Z }
+content_sha256: { frontmatter: "v1:3c3e1e05cb8fc75005749e1242307f5ddca93144930d950ebe5709b61158b4cd", body: "v1:6ad959e96091815fb5fa7315424a9184a5796d61b7cb616910d648ad35de2320" }
 dependency_versions:
-  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 3c3e1e05/65ffe925 }
-  /decisions/adr-116-log.md: { by: claude-code/claude-opus-5-5, at: 2026-12-15T07:02:00Z, of: 3c3e1e05/65ffe925 }
+  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 3c3e1e05/6ad959e9 }
+  /decisions/adr-116-log.md: { by: claude-code/claude-opus-5-5, at: 2026-12-15T07:02:00Z, of: 3c3e1e05/6ad959e9 }
 ---
 
 # ADR-120: index.mdの目次の行は、adaptrace indexで書く
@@ -28,7 +28,7 @@ dependency_versions:
 - 行は、ファイルの末尾に加える。末尾が一覧の行なら続けて、そうでなければ空行を挟む。同じ文書へのリンクがすでにあれば、加えない。終了コードは0である。リンクの書き方（`./`、バンドル絶対パス）は問わない。リンクは `validate` と同じく、CommonMarkのパーサーで読む（ADR-121）。コードブロックの中のリンクは数えない
 - 表示名の `[`、`]`、`\` はエスケープし、ファイル名の空白、括弧、`%`、`<`、`>`、`#`、`?`、`\`、`&` はエンコードする
 - 書く前に、変えた後の `index.md` を読み直す。加えたリンクと削除したリンクのほかに、読めるリンクが変わるなら、推測で書かずに断る（`unsafe-edit`、対処の種類は `fix-by-hand`）。たとえば、閉じていないコードブロックやHTMLのコメントの後に加えた行は、リンクとして読めない。削除する行に、ほかのパスへのリンクもある場合も断る
-- `index.md` がなければ、`# <見出し>` で作り、親のディレクトリにある `index.md` の末尾に、リンクを加える。見出しは、`init` が作るディレクトリならその名前（`Requirements` など）、ほかは `--heading` で渡す。ないと使い方の誤りである。`--heading` は1回の実行で1つのディレクトリにだけ使う。親の `index.md` もなければ断る（`no-parent-index`、対処の種類は `fix-by-hand`）
+- `index.md` がなければ、`# <見出し>` で作り、親のディレクトリにある `index.md` の末尾に、リンクを加える。見出しは、`init` が作るディレクトリならその名前（`Requirements` など）、ほかは `--heading` で渡す。ないと使い方の誤りである。`--heading` を指定すると、`init` が作るディレクトリでもその見出しを使う。指定した実行で新しい `index.md` が2つ以上できるときは、使い方の誤りである。親の `index.md` もなければ断る（`no-parent-index`、対処の種類は `fix-by-hand`）
 - `--remove <パス>` で、そのディレクトリの `index.md` から、そのパスへのリンクを含む行を削除する。文書がもうなくてもよい
 - 移行前のバンドルは断る。書き込む直前に、読んだときから `index.md` が変わっていないかを確認する（ADR-105）
 - `info` の `features` に `index` を加える

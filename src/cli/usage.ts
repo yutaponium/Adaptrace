@@ -76,7 +76,7 @@ Commands:
                       already there
   index <document>... Add a link to each document to the index.md of its directory, with
                       its title (ADR-120): at the end of the list, once; a new index.md
-                      gets --heading (the init directories have theirs) and a link from
+                      gets --heading (or the name of an init directory) and a link from
                       its parent's; --remove <path> removes the links to a path (shows the
                       diff; --write writes it)
   new <path>          Draft a new document with --type, --title and --set key=value: shows
@@ -191,7 +191,8 @@ Options:
   --reason <text>     health --keep: why the suggestion is kept
   --label <word>      log: the label of the line, one word of letters (Creation, Update ...)
   --message <text>    log: the line's text, one line
-  --heading <text>    index: the heading of a new index.md, for a directory init does not make
+  --heading <text>    index: the heading of the one new index.md of the run, in place of
+                      the name of an init directory; needed for any other directory
   --body-file <file>  new: the body ('-' reads stdin; default a heading with the title); <path>.body
                       beside the new document is removed once it is written. review, stamp:
                       the new body of one document, written with its record (ADR-111); for
