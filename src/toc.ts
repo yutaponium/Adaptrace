@@ -65,7 +65,7 @@ function lineTargets(text: string, file: string): Map<number, Set<string>> {
   let fence: string | null = null;
   text.split("\n").forEach((line, i) => {
     // A fence closes on a run of its character at least as long.
-    const mark = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1];
+    const mark = /^\s*(`{3,}|~{3,})/.exec(line)?.[1];
     if (mark !== undefined) {
       if (fence === null) fence = mark;
       else if (mark[0] === fence[0] && mark.length >= fence.length) {
@@ -83,6 +83,10 @@ function lineTargets(text: string, file: string): Map<number, Set<string>> {
     }
   });
   return targets;
+}
+
+export function linksTo(text: string, file: string, path: string): boolean {
+  return links(text, file, path).length > 0;
 }
 
 function links(text: string, file: string, path: string): number[] {

@@ -1,11 +1,10 @@
-import { existsSync } from "node:fs";
 import { readFile, unlink, writeFile } from "node:fs/promises";
 import { isAbsolute, join, posix, relative, resolve, sep } from "node:path";
 import { unifiedDiff } from "../../diff";
 import { findConcept } from "../../impact";
 import { resolvePath } from "../../links";
 import { why } from "../../refusal";
-import { planToc, type TocAdd } from "../../toc";
+import { INDEX_FILE, indexOf, linksTo, planToc, type TocAdd } from "../../toc";
 import { changedSince, createNew } from "../../write-check";
 import { migratedConfig } from "../config-check";
 import {
@@ -20,31 +19,34 @@ import {
   UsageError,
 } from "../shared";
 
-// A path to remove, as a bundle path: from the root, with .md. As
-// findConcept reads a document: a bundle path, or a path on disk in the
-// bundle when the bundle has no such directory (the document may be gone).
-function removedPath(root: string, arg: string): string {
+// The paths an argument of --remove may name, as bundle paths with .md:
+// the bundle path, then the path on disk when it is in the bundle. The
+// one an index.md links to is taken (the document may be gone).
+function removedCandidates(root: string, arg: string): string[] {
   const onDisk = relative(resolve(root), resolve(arg)).split(sep).join("/");
   const asBundle = resolvePath(`/${arg.replace(/^\/+/, "")}`, "");
-  const useDisk =
-    onDisk !== "" &&
-    !onDisk.startsWith("..") &&
-    !isAbsolute(onDisk) &&
-    asBundle !== null &&
-    onDisk !== asBundle &&
-    !existsSync(join(root, posix.dirname(asBundle)));
-  const resolved = useDisk ? onDisk : asBundle;
-  if (resolved === null || resolved === "") {
+  const found = [asBundle];
+  if (onDisk !== "" && !onDisk.startsWith("..") && !isAbsolute(onDisk)) {
+    found.push(onDisk);
+  }
+  const paths = [
+    ...new Set(
+      found
+        .filter((p): p is string => p !== null && p !== "")
+        .map((p) => (p.endsWith(".md") ? p : `${p}.md`)),
+    ),
+  ];
+  if (paths.length === 0) {
     throw new UsageError(`--remove takes a path in the bundle, not '${arg}'`);
   }
-  const path = resolved.endsWith(".md") ? resolved : `${resolved}.md`;
   if (
-    posix.basename(path) === "index.md" ||
-    posix.basename(path) === "log.md"
+    paths.some(
+      (p) => posix.basename(p) === INDEX_FILE || posix.basename(p) === "log.md",
+    )
   ) {
     throw new UsageError(`--remove takes a document, not '${arg}'`);
   }
-  return path;
+  return paths;
 }
 
 // Adds the link to each document to the index.md of its directory, and
@@ -70,7 +72,9 @@ export async function runIndex({
   }
   // As the commands that write documents: not in a bundle not migrated.
   migratedConfig(root);
-  const removes = (values.remove ?? []).map((arg) => removedPath(root, arg));
+  const candidates = (values.remove ?? []).map((arg) =>
+    removedCandidates(root, arg),
+  );
   const bundle = await openBundle(root);
   const adds: TocAdd[] = docs.map((arg) => {
     const path = findConcept(bundle, arg);
@@ -91,7 +95,7 @@ export async function runIndex({
   // The index.md files the plan may read: those of the documents' and the
   // removed paths' directories, and their parents.
   const wanted = new Set<string>();
-  for (const p of [...adds.map((a) => a.path), ...removes]) {
+  for (const p of [...adds.map((a) => a.path), ...candidates.flat()]) {
     let d = posix.dirname(p);
     for (let i = 0; i < 2; i++) {
       wanted.add(d === "." ? "index.md" : `${d}/index.md`);
@@ -110,6 +114,15 @@ export async function runIndex({
       ),
     );
   }
+  const removes = candidates.map(
+    (paths) =>
+      paths.find((p) => {
+        const dir = posix.dirname(p) === "." ? "" : posix.dirname(p);
+        const file = indexOf(dir);
+        const text = read(file);
+        return text !== null && linksTo(text, file, p);
+      }) ?? (paths[0] as string),
+  );
   const plan = planToc(read, adds, removes, heading);
   if ("error" in plan) {
     if (plan.code === "usage") throw new UsageError(plan.error);
@@ -133,18 +146,22 @@ export async function runIndex({
       ...plan.files.filter((f) => f.before !== null),
     ];
     const made: string[] = [];
-    for (const f of order) {
-      const full = join(root, f.path);
-      if (f.before === null) {
-        if ((await createNew(full, f.text)) === "exists") {
-          // The ones made before it are taken back.
-          for (const m of made) await unlink(join(root, m)).catch(() => {});
-          throw changedRefusal([f.path]);
+    try {
+      for (const f of order) {
+        const full = join(root, f.path);
+        if (f.before === null) {
+          if ((await createNew(full, f.text)) === "exists") {
+            throw changedRefusal([f.path]);
+          }
+          made.push(f.path);
+        } else {
+          await writeFile(full, f.text);
         }
-        made.push(f.path);
-      } else {
-        await writeFile(full, f.text);
       }
+    } catch (e) {
+      // The new files made before it are taken back.
+      for (const m of made) await unlink(join(root, m)).catch(() => {});
+      throw e;
     }
   }
   const files = plan.files.map((f) => ({

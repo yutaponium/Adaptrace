@@ -237,6 +237,17 @@ test("index previews, writes, and refuses as the writing commands do", async () 
   expect(await readFile(join(dir, "tasks/index.md"), "utf8")).toBe(
     "# Tasks\n\n* [Task A](a.md)\n",
   );
+  // From inside the bundle, a bare name is read on disk too.
+  await cli(["index", "tasks/old.md", "--bundle", dir, "--write"]);
+  process.chdir(join(dir, "tasks"));
+  try {
+    await cli(["index", "--remove", "old.md", "--bundle", "..", "--write"]);
+  } finally {
+    process.chdir(cwd);
+  }
+  expect(await readFile(join(dir, "tasks/index.md"), "utf8")).toBe(
+    "# Tasks\n\n* [Task A](a.md)\n",
+  );
   // A new directory: index.md made, the root links to it.
   await mkdir(join(dir, "notes"));
   await writeFile(join(dir, "notes/n.md"), doc("N"));
