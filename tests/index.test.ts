@@ -198,6 +198,11 @@ test("planToc continues a list with its bullet", () => {
         .files[0]?.text,
     ).toBe(`# T\n\n${bullet} [x](x.md)\n${bullet} [Y](y.md)\n`);
   }
+  const spaces = files({ "t/index.md": "# T\n\n* [x](x.md)\n   \n\t\n" });
+  expect(
+    ok(planToc(spaces, [{ path: "t/y.md", title: "Y" }], [], undefined))
+      .files[0]?.text,
+  ).toBe("# T\n\n* [x](x.md)\n* [Y](y.md)\n");
   const nested = files({ "t/index.md": "# T\n\n* a [x](x.md)\n  - nested\n" });
   expect(
     ok(planToc(nested, [{ path: "t/y.md", title: "Y" }], [], undefined))

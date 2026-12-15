@@ -110,7 +110,9 @@ function links(text: string, file: string, path: string): number[] {
 // blank line.
 function append(text: string, line: string): string {
   const eol = text.includes("\r\n") ? "\r\n" : "\n";
-  const body = text.replace(/(\r?\n)*$/, "");
+  // Blank lines at the end go, those with spaces too: one left before the
+  // new item would make the list loose.
+  const body = text.replace(/(?:\r?\n[ \t]*)*$/, "");
   if (body === "") return `${line}${eol}`;
   // The list goes on when the last block is a bullet list, with its bullet:
   // another bullet, or one of a nested list, starts a new list.
