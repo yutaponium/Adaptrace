@@ -423,7 +423,12 @@ export function linkChangeToJson(result: LinkChangeResult) {
     path: c.path,
     record: c.record,
     ...("added" in c
-      ? { added: c.added, removed: c.removed, dropped: c.dropped }
+      ? {
+          added: c.added,
+          removed: c.removed,
+          deduped: c.deduped,
+          dropped: c.dropped,
+        }
       : { settled: c.settled, kept: c.kept }),
     ...("recorded" in c ? { recorded: c.recorded } : {}),
     written: result.written,

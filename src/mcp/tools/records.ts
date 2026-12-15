@@ -98,7 +98,7 @@ const HINTS: [RegExp, string][] = [
     "; the time written is now, so check the dates in the document",
   ],
   [/(?<![\w-])--(verified|changed|reviewed)\b/g, "$1: true"],
-  [/(?<![\w-])--(add|remove|because|ack|set|unset)\b/g, "$1"],
+  [/(?<![\w-])--(add|remove|dedupe|because|ack|set|unset)\b/g, "$1"],
 ];
 
 // The advice to run migrate on one document names propose_migrate
@@ -202,6 +202,12 @@ export function registerProposeLink(
         path: z.string(),
         add: z.array(DEPENDENCY).optional(),
         remove: z.array(DEPENDENCY).optional(),
+        dedupe: z
+          .array(DEPENDENCY)
+          .optional()
+          .describe(
+            "Targets written twice or more under one key, to leave once: only modified is written (ADR-113)",
+          ),
         reviewed: z
           .boolean()
           .optional()
@@ -219,7 +225,16 @@ export function registerProposeLink(
       },
       annotations: READ_ONLY,
     },
-    async ({ path, add, remove, reviewed, meaningChanged, by, ack }) => {
+    async ({
+      path,
+      add,
+      remove,
+      dedupe,
+      reviewed,
+      meaningChanged,
+      by,
+      ack,
+    }) => {
       const bundle = await open();
       const found = findConcept(bundle, path);
       if (found === null) return failUsage(`'${path}' is not a document`);
@@ -240,6 +255,7 @@ export function registerProposeLink(
             meaningChanged: meaningChanged ?? false,
             ack,
             given: false,
+            dedupe: options(dedupe),
           },
         ),
       );

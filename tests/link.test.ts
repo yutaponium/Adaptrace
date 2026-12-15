@@ -1199,3 +1199,91 @@ test("link --reviewed refuses a document never recorded, as review does (ADR-097
   mock.restore();
   expect("generated" in (await fm(dir, "tasks/hand.md"))).toBe(true);
 });
+
+test("link --dedupe leaves a target written twice once, writing only modified (ADR-113)", async () => {
+  const dir = await copy();
+  const file = join(dir, "tasks/account.md");
+  await writeFile(
+    file,
+    (await readFile(file, "utf8")).replace(
+      "depends_on: ../decisions/mail.md",
+      "depends_on:\n  - ../decisions/mail.md\n  - /decisions/sns.md\n  - /decisions/mail.md",
+    ),
+  );
+  await stamped(dir, "tasks/account.md", "2026-11-06T10:00:00+09:00");
+  const before = await fm(dir, "tasks/account.md");
+  const out = capture();
+  expect(
+    await run([
+      "link",
+      "tasks/account.md",
+      "--dedupe",
+      "depends_on=/decisions/mail.md",
+      "--by",
+      "human:sato",
+      "--bundle",
+      dir,
+      "--write",
+      "--format",
+      "json",
+    ]),
+  ).toBe(0);
+  const result = JSON.parse(out.out());
+  mock.restore();
+  expect(result.record).toBe("modified");
+  expect(result.deduped).toEqual([
+    { key: "depends_on", to: "/decisions/mail.md" },
+  ]);
+  expect(result.removed).toEqual([]);
+  const after = await fm(dir, "tasks/account.md");
+  // The first entry stays, as it is written.
+  expect(after.depends_on).toEqual([
+    "../decisions/mail.md",
+    "/decisions/sns.md",
+  ]);
+  expect(after.generated).toEqual(before.generated);
+  expect(after.verified).toEqual(before.verified);
+  expect(after.modified).not.toEqual(before.modified);
+  expect(after.dependency_versions).toEqual(before.dependency_versions);
+  expect(await issues(dir)).toEqual([]);
+
+  // Once now: nothing to dedupe.
+  const again = capture();
+  expect(
+    await run([
+      "link",
+      "tasks/account.md",
+      "--dedupe",
+      "depends_on=/decisions/mail.md",
+      "--by",
+      "human:sato",
+      "--bundle",
+      dir,
+    ]),
+  ).not.toBe(0);
+  expect(again.err()).toContain("only once");
+  mock.restore();
+
+  // With --meaning-changed alone, or given to --remove too: a usage error.
+  for (const extra of [
+    ["--meaning-changed"],
+    ["--remove", "depends_on=/decisions/sns.md"],
+  ]) {
+    const refused = capture();
+    expect(
+      await run([
+        "link",
+        "tasks/account.md",
+        "--dedupe",
+        "depends_on=/decisions/sns.md",
+        ...extra,
+        "--by",
+        "human:sato",
+        "--bundle",
+        dir,
+      ]),
+    ).toBe(2);
+    expect(refused.err()).not.toBe("");
+    mock.restore();
+  }
+});

@@ -354,7 +354,7 @@ dependency_versions:
   | Change of meaning | `stamp`, `link` on a draft, a `sync` import that changes a draft's dependencies, a draft that `supersede` moves, a `link --meaning-changed` that only removes, an `assess` proposal that writes `generated` | Values kept (a removed dependency's entry goes) | Written |
   | Review request | `link` that writes requests, a `sync` import that only adds dependencies, the documents `supersede` relinks | Values kept | Not written |
   | Edit | `set`, the `sync` import, the MCP `propose_update`, the new document of `supersede` | Values kept | Written when the content changes |
-  | Removing alone | A `link` that only removes dependencies ([ADR-090](../../.adaptrace/decisions/adr-090-link-remove-edit.md)), a `sync` import that only removes dependencies | The removed dependency's entry goes, the others are kept | Not written |
+  | Removing alone | A `link` that only removes dependencies, `link --dedupe` ([ADR-090](../../.adaptrace/decisions/adr-090-link-remove-edit.md)), a `sync` import that only removes dependencies | The removed dependency's entry goes, the others are kept | Not written |
   | New document | `new`, `extract --write`, `meeting --write`, a new task of `sync`, the MCP `propose_document` | Every dependency at its version now | Written |
 
   - A review that writes every dependency at its version now checks first, as in "Checks before writing `verified`" below
@@ -543,7 +543,7 @@ When a command refuses, it shows `adaptrace: <reason>` on stderr and exits with 
 | `update-adaptrace` | Update Adaptrace | `newer-format`, `record-from-later-version` |
 | `fix-by-hand` | A person fixes the file | `unsafe-edit` (a comment or a quoted key), `unreadable-frontmatter`, `future-date`, `validate-errors`, `record-to-fix`, `invalid-config`, `draft-has-errors`, `draft-exists` and `draft-record-invalid` (drafts an LLM made), `record-has-errors` (the records `stamp` and `migrate` make bring `validate` errors) |
 | `ask-person` | A person chooses one of the ways the message gives; `command` is `null` | `review-without-record` (record the content as it is with `stamp`, or give `--meaning-changed` when the meaning changed) |
-| `nothing-to-do` | Nothing needs to change; check what was asked | `nothing-to-change`, `nothing-to-record`, `no-change-since-record`, `dependency-exists`, `already-kept` |
+| `nothing-to-do` | Nothing needs to change; check what was asked | `nothing-to-change`, `nothing-to-record`, `no-change-since-record`, `dependency-exists`, `no-duplicate-dependency`, `already-kept` |
 
 ### Recording an update (`adaptrace stamp`)
 
@@ -612,6 +612,7 @@ adaptrace link tasks/sender.md --add depends_on=/decisions/adr-0003-sms.md --by 
 adaptrace link tasks/sender.md --add depends_on=/decisions/adr-0003-sms.md --reviewed --by human:sato  # reviewed on the spot: verified
 adaptrace link tasks/sender.md --remove depends_on=/decisions/adr-0001-sendgrid.md --by human:sato     # only removed: modified and content_sha256 only
 adaptrace link tasks/sender.md --remove depends_on=/decisions/adr-0001-sendgrid.md --meaning-changed --by human:sato  # removed, and the meaning changed: generated
+adaptrace link tasks/sender.md --dedupe depends_on=/decisions/adr-0003-sms.md --by human:sato          # a dependency written twice left once: modified and content_sha256 only
 ```
 
 - `--add <key>=<dependency>` adds and `--remove <key>=<dependency>` removes; both can be given more than once. The keys are `depends_on`, `derived_from`, `satisfies`, `blocks` and `changes`. `supersedes` can be given with `--remove` only, to break a cycle, for example; it is added with `supersede` ([ADR-089](../../.adaptrace/decisions/adr-089-record-commands.md))
@@ -622,6 +623,7 @@ adaptrace link tasks/sender.md --remove depends_on=/decisions/adr-0001-sendgrid.
 - `--reviewed` is for when the user judges on the spot that the body still holds under the new dependencies. No request is written, and `verified` is added. Without `--add`, it is a usage error
 - When dependencies are only removed, neither a request, `verified` nor `generated` is written; only `modified` and `content_sha256` are updated ([ADR-090](../../.adaptrace/decisions/adr-090-link-remove-edit.md)): removing alone is neither a review nor a change of meaning. As with `set`, a document with no record (`generated`, `content_sha256`) is refused: record it with `stamp` first. `dependency_versions` loses the removed dependency's entry and keeps the others. The dependents do not become review targets. The "Checks before writing `verified`" are not made, and `--ack` is a usage error
 - When the user judges that removing changed the meaning of the document, give `--meaning-changed` ([ADR-093](../../.adaptrace/decisions/adr-093-link-meaning-changed.md)). `generated` is written besides `modified`, so the dependents become review targets. No dependency was reviewed, so `dependency_versions` changes as for removing alone: the removed dependency's entry goes, the others are kept. The "Checks before writing `verified`" are not made, `--ack` is a usage error, and a document with no record is refused
+- A dependency written twice or more under one key is left once with `--dedupe <key>=<dependency>` ([ADR-113](../../.adaptrace/decisions/adr-113-link-dedupe.md)). The first entry stays and the others go. The dependencies stay the same, so, as for removing alone, only `modified` and `content_sha256` are updated; `dependency_versions` and review requests are left as they are. The command picks the time, as for any other write. A dependency that is not repeated is refused (`no-duplicate-dependency`). Naming a dependency also given to `--add` or `--remove`, and `--reviewed` or `--meaning-changed` with `--dedupe` alone, are usage errors. A `status: deprecated` document is refused
 - `--meaning-changed` with `--add` needs `--reviewed`: the review against the new dependency is what the judgment of a change of meaning rests on. `--reviewed --meaning-changed` is a review with a change of meaning, writing `generated` in place of `verified`, with the "Checks before writing `verified`". When the meaning is judged changed after an `--add` that wrote requests, `stamp` records it, as the requests are still there
 - Review requests about a dependency removed are removed in the same write: nothing is left to review against. A request about a dependency still named under another key stays
 - A dependency can be given as an ID (without `.md`). A document that no longer exists is matched by how the value is written
@@ -816,7 +818,7 @@ adaptrace health --unkeep tasks/a.md:redundant-dependency=depends_on:/tasks/c.md
 ```
 
 - A suggestion is named as `<document>:<code>`. `deprecated-target` and `redundant-dependency` add `=<key>:<target>`. The target is a bundle absolute path starting with `/`, or a document's ID. The document is the one with the dependency key for `deprecated-target` and `redundant-dependency`, and the isolated document for `orphan`
-- A `redundant-dependency` for a dependency listed more than once cannot be recorded: it suggests removing the repeated entry. The suggestion that the same dependency is also reached through another path can be, and its record does not hide the repeated one
+- A `redundant-dependency` for a dependency listed more than once cannot be recorded: it suggests removing the repeated entry, which `link --dedupe` does. The suggestion that the same dependency is also reached through another path can be, and its record does not hide the repeated one
 - One `--keep` or one `--unkeep` is given at a time, so that the reason goes with its suggestion
 - `--keep` needs `--reason` and `--by`. Only a suggestion `health` makes now can be recorded. It refuses one recorded already
 - `--unkeep` removes a record. It needs `--by` and takes no `--reason`

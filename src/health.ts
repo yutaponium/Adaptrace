@@ -128,7 +128,7 @@ function redundant(bundle: Bundle, graph: Graph): HealthFinding[] {
             code: "redundant-dependency",
             file: from,
             line: direct.line,
-            message: `${direct.kind} ${direct.to} is listed more than once. Remove the repeated entry`,
+            message: `${direct.kind} ${direct.to} is listed more than once. Leave it once with adaptrace link ${from} --dedupe ${direct.kind}=/${direct.to}`,
             edge: direct,
             via: [],
           });

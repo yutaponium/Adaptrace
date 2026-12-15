@@ -87,6 +87,7 @@ export async function runRecordCommand({
             meaningChanged: values["meaning-changed"] ?? false,
             ack: values.ack,
             given,
+            dedupe: pairs("dedupe", values.dedupe),
           },
         )
       : planReview(planned.bundle, path, values.because ?? [], read, stamp, {
@@ -152,6 +153,9 @@ export function formatLinkChange(
   if ("added" in c) {
     for (const a of c.added) lines.push(`  added    ${a.key}: ${a.to}`);
     for (const r of c.removed) lines.push(`  removed  ${r.key}: ${r.from}`);
+    for (const d of c.deduped) {
+      lines.push(`  deduped  ${d.key}: ${d.to} (left once)`);
+    }
     for (const d of c.dropped) {
       lines.push(
         `  settled  the review request because of ${d} (removed with it)`,
@@ -195,6 +199,7 @@ export const linkCommand: Command = {
     "by",
     "add",
     "remove",
+    "dedupe",
     "reviewed",
     "meaning-changed",
     "ack",
