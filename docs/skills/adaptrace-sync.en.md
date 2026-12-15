@@ -136,7 +136,7 @@ Rules shared by the Adaptrace skills.
 
 1. Check how to run Adaptrace. If `adaptrace --version` does not work, ask the user (for example `bun ~/tools/adaptrace/src/cli.ts`). From here on, the command decided here is written `adaptrace` ("Shared conventions")
 2. Check where the bundle is. By default it is `.adaptrace/` at the repository root. If it is not there, ask the user. If it is elsewhere, add `--bundle <directory>` to every later command
-   - Check the version, the location of the bundle and its migration with `adaptrace info`, as "The version of Adaptrace" in "Shared conventions" says. If the location changes, run `info` again. When the bundle is not found, show `candidates` of `info` and confirm it before anything else this step says to do (asking the user, creating one with `init`, pointing to the adoption, and so on)
+   - Check the version, the location of the bundle and its migration with `adaptrace info`, as "The version of Adaptrace" in "Shared conventions" says. If the location changes, run `info` again. When the bundle is not found and `info` has `candidates`, show them and confirm before anything else this step says to do (asking the user, creating one with `init`, pointing to the adoption, and so on)
 3. Check the Backlog.md directory. By default it is `backlog/` at the repository root, with `config.yml` in it. If it is not there, ask the user. If it is elsewhere, add `--backlog <directory>` to every later `sync`
 4. Read `backlog/config.yml` and note the list of statuses (`statuses`). An Adaptrace `state` matches the status lowercased, with spaces and the like turned into `_` (for example `In Progress` and `in_progress`)
 5. Run `adaptrace validate` and note the errors and warnings that exist before the sync
