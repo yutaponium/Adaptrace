@@ -50,8 +50,9 @@ export function extractLinks(body: string, firstLine = 1): BodyLink[] {
 }
 
 export interface LinkSpan extends BodyLink {
-  // The lines of the list item that holds the link, or else of the block
-  // at the top of the body that holds it.
+  // The lines of the list item that holds the link, or else of the
+  // outermost block that holds it (a paragraph, a quote; a table, which
+  // CommonMark reads as one paragraph).
   blockLine: number;
   blockEndLine: number;
 }
