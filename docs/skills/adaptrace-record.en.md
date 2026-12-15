@@ -152,7 +152,7 @@ Read the following from the user's account, an email, a pasted chat or a notes f
 
 | Item | Key | Rule |
 |---|---|---|
-| Date and time | `occurred_at` | Write the time and the time zone (`2026-11-27T15:00:00+09:00`). A date alone gives a `validate` warning. "Around 3 pm" may be written as `15:00`. If you do not know the time, ask. If the user does not know either, leave out `occurred_at`, write the date in the body, and say so in the report. If the user has not named the time zone, show a candidate and confirm it with the user. The candidate is the time zone decided in step 0.4. Do not use it without confirming, because the clock of the environment may be in UTC. For an email, use the time it was sent (`Date`), in its own time zone. |
+| Date and time | `occurred_at` | Write the time and the time zone (`2026-11-27T15:00:00+09:00`). A date alone gives a `validate` warning. "Around 3 pm" may be written as `15:00`. If you do not know the time, ask. If the user does not know either, leave out `occurred_at`, write the date in the body, and say so in the report. If the user has not named the time zone, show a candidate and confirm it with the user. The candidate is `bundle.timezone` of `info`; if it is `null`, the time zone confirmed with the user in step 0.4. Do not use it without confirming, because the clock of the environment may be in UTC. For an email, use the time it was sent (`Date`), in its own time zone. |
 | Channel | `channel` | One lowercase English word: `email`, `phone`, `chat`, `visit`, `web_meeting` and so on. If the bundle already uses values, follow them. |
 | Participants | `participants` | A list of names or paths of stakeholder documents (`/stakeholders/...`). Write both the other side and your side. Write names the same way as `owner`. If you do not know the mapping, ask. For someone outside the organization, use the path of their stakeholder document if there is one. If not, write the name and put the company name in the body. This skill does not create stakeholder documents. Do not write contact details. |
 | Title | `title` | A short sentence that shows who and what (for example, "Call from Mr. Yamada (CSV character encoding)"). |
@@ -235,7 +235,7 @@ Write the indexes and `log.md` with a file editing tool, not with `adaptrace new
 1. For each new document, show the diff that adds one link line `* [display name](file name)` to the `index.md` of its directory, get approval, and write it. The display name is the document's `title`.
    - If the directory has no `index.md`, create one with the heading `# <directory name in English>` (for example, `# Communications`). Give it no frontmatter.
    - Then add a link of the form `* [Communications](communications/index.md)` at the end of the root `index.md`.
-2. Ask whether to record it in `log.md`. If so, write `* **Creation**: <description>` following "Shared conventions". The record and the documents created from it go in one line. Decide the date heading as in "`log.md`" in "Shared conventions". Use the time zone decided in step 0.4.
+2. Ask whether to record it in `log.md`. If so, write `* **Creation**: <description>` following "Shared conventions". The record and the documents created from it go in one line. Decide the date heading as in "`log.md`" in "Shared conventions". Use `bundle.timezone` of `info`, or, if it is `null`, the time zone confirmed with the user in step 0.4.
 
 ## 5. Check and report
 
