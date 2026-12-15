@@ -140,7 +140,7 @@ Sort what you read into the following, put it in a table, and confirm it with th
 
 ## 2. Create the record of the exchange
 
-1. Decide the path: `communications/<date>-<short name>.md` (for example, `communications/2026-11-27-call-csv.md`). Write `<short name>` with lowercase letters, digits and `-`. If the path exists, add `-2`, `-3`.
+1. Decide the path: `communications/<date>-<short name>.md` (for example, `communications/2026-11-27-call-csv.md`). Write `<short name>` with lowercase letters, digits and `-`. If the path exists, add `-2`, `-3` after `<short name>` (for example, `communications/2026-11-27-call-csv-2.md`).
 2. Write the body to `.adaptrace/<path>.body` with the tool that writes files (for example, `.adaptrace/communications/2026-11-27-call-csv.md.body`). Follow "Recording dates and times, and changing the frontmatter" in "Shared conventions". Start the body with the title heading (`# <title>`).
 3. Show the draft without writing. Write one `--set` per key. For several participants, repeat `--set participants=<name>`. Keys are listed in the order the `--set` options are given. If existing documents have the same type, give them in that order.
 

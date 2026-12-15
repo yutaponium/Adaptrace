@@ -178,7 +178,7 @@ adaptrace new decisions/adr-0013-session-db.md --type Decision --title "ADR-0013
 次の順に書く。
 
 1. 手順3で「中止する」「外す」にした文書を書く。`generated` は変えない。中止と、外した依存関係は、`supersede` の付け替えの対象にならない
-   - 「中止する」にした文書は、`adaptrace set <文書> --set status=deprecated --by human:<ID>` で `status: deprecated` を書く（`state` は変えない）。`set` は `modified` だけを書く。差分は `--write` を付けずに実行した出力で示し、承認を得てから `--write` を付けて実行する。ただし、手順3の5で前回に付け替えたと確認した文書は、先に `adaptrace link <文書> --remove <キー>=<新しい判断> --add <キー>=<古い判断> --reviewed --by human:<ID>` で古い判断に戻す。中止する文書なので、本文の見直しは要らない。古い判断がすでに `status: deprecated` なら、`link` は `is deprecated` で断る。そのときは古い判断に戻さず、`--remove <キー>=<新しい判断>` だけで新しい判断を外すかを利用者に尋ねる。依存先より古いことで断られたら、中止する文書であることを伝え、利用者が認めた依存先だけを `--ack` に渡す
+   - 「中止する」にした文書は、`adaptrace set <文書> --set status=deprecated --by human:<ID>` で `status: deprecated` を書く（`state` は変えない）。`set` は `modified` だけを書く。差分は `--write` を付けずに実行した出力で示し、承認を得てから `--write` を付けて実行する。ただし、手順3の5で前回に付け替えたと確認した文書は、先に `adaptrace link <文書> --remove <キー>=<新しい判断> --add <キー>=<古い判断> --reviewed --by human:<ID>` で古い判断に戻す。中止する文書なので、本文の見直しは要らない。古い判断がすでに `status: deprecated` なら、`link` は、`refused` の `code` が `deprecated-target` で断る。そのときは古い判断に戻さず、`--remove <キー>=<新しい判断>` だけで新しい判断を外すかを利用者に尋ねる。依存先より古いことで断られたら、中止する文書であることを伝え、利用者が認めた依存先だけを `--ack` に渡す
    - 「外す」にした文書は、`adaptrace link <文書> --remove <キー>=<古い判断> --by human:<ID>` で外す（「守ること」）。手順3の5で前回に付け替えたと確認した文書では、`<古い判断>` の代わりに新しい判断を外す。`by` は、判断した人のIDにする（手順4の5と同じ）。`link` が断ったら、「共通の書き方」の「CLIが断ったとき」に従う
 2. `adaptrace supersede <古い判断> <新しい判断> --by human:<ID> --format json` をもう一度実行し、変更の一覧が、承認した内容と合っているかを確認する。合わなければ、違いを利用者に示す
 3. `adaptrace supersede <古い判断> <新しい判断> --by human:<ID> --write` を実行する
