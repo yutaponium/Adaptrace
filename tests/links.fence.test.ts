@@ -85,16 +85,10 @@ test("a body past the marker limit is not parsed; ordinary ones are", () => {
   const guard = performance.now();
   tooDeep(`>${" ".repeat(500000)}>x`);
   expect(performance.now() - guard).toBeLessThan(200);
-  // Past the limits, the lines of fenced code are still left out, and a
-  // long run of backticks is read without backtracking.
+  // Past the limit, no line is read (validate warns instead).
   const prose: string[] = [];
-  forEachProseLine(`${quote}\n\`\`\`\n## 2026/12/01\n\`\`\`\n## k`, (l) =>
-    prose.push(l),
-  );
-  expect(prose).toEqual([quote, "## k"]);
-  const ticks = performance.now();
-  forEachProseLine(`${quote}\n${"`".repeat(400000)}x\``, () => {});
-  expect(performance.now() - ticks).toBeLessThan(200);
+  forEachProseLine(`${quote}\n## 2026/12/01\n## k`, (l) => prose.push(l));
+  expect(prose).toEqual([]);
   // Lines of code count too: a fence in a list item ends with the item,
   // which a scan line by line would not see.
   expect(tooDeep(`- a\n  \`\`\`\n${"> ".repeat(5000)}x`)).toBe(true);

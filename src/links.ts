@@ -59,37 +59,6 @@ function markers(line: string): number {
   return count;
 }
 
-// Calls `visit` for each line outside fenced code blocks, found line by
-// line (a fence closes with the same character, at least as long), without
-// the parser. A run of backticks is matched whole, and is a fence only with
-// no backtick after it on the line.
-function forEachUnfencedLine(
-  lines: string[],
-  visit: (line: string, index: number) => void,
-) {
-  let open: string | null = null;
-  lines.forEach((line, i) => {
-    let fence = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1];
-    if (
-      fence?.startsWith("`") &&
-      line.slice(line.indexOf(fence) + fence.length).includes("`")
-    ) {
-      fence = undefined;
-    }
-    if (open === null) {
-      if (fence !== undefined) open = fence;
-      else visit(line, i);
-    } else if (
-      fence !== undefined &&
-      fence[0] === open[0] &&
-      fence.length >= open.length &&
-      line.trim() === fence
-    ) {
-      open = null;
-    }
-  });
-}
-
 // Whether a line starts with more than MAX_MARKERS markers. Every line
 // counts, lines of code too: where code ends is the parser's to say (a
 // fence in a list item ends with the item), and a scan that guessed it
@@ -332,12 +301,9 @@ export function forEachProseLine(
 ) {
   const code = new Set<number>();
   const lineOf = lineIndex(body);
-  // Too deep to parse: fenced code blocks are found line by line, as
-  // before the parser (validate warns; log refuses to write).
-  if (tooDeep(body)) {
-    forEachUnfencedLine(body.split("\n"), visit);
-    return;
-  }
+  // Too deep to parse: no line is read; validate warns nesting-too-deep,
+  // and log refuses to write.
+  if (tooDeep(body)) return;
   walk(parseMarkdown(body), (node) => {
     const from = node.position?.start.offset;
     const to = node.position?.end.offset;
