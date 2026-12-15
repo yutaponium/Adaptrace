@@ -4,7 +4,7 @@
 // index.md of its parent. Pure: the CLI reads and writes the files.
 import { posix } from "node:path";
 import { FOLDERS } from "./init";
-import { resolvePath } from "./links";
+import { extractLinks, resolvePath } from "./links";
 
 export const INDEX_FILE = "index.md";
 
@@ -57,43 +57,17 @@ export function tocLine(title: string, target: string): string {
   return `* [${text}](${href})`;
 }
 
-const LINK = /\]\(\s*(?:<([^>\n]+)>|([^)\s]+))(?:\s+"[^"]*")?\s*\)/g;
-
-// The fenced code blocks of a file, as the indexes of their lines: a
-// fence closes on a run of its character at least as long. A fence that
-// never closes (an indented code example with ```, say) is not counted,
-// so it does not hide the rest of the file.
-function fencedLines(lines: readonly string[]): Set<number> {
-  const inside = new Set<number>();
-  let open: { at: number; mark: string } | null = null;
-  lines.forEach((line, i) => {
-    const mark = /^\s*(`{3,}|~{3,})/.exec(line)?.[1];
-    if (mark === undefined) return;
-    if (open === null) {
-      open = { at: i, mark };
-    } else if (mark[0] === open.mark[0] && mark.length >= open.mark.length) {
-      for (let k = open.at; k <= i; k++) inside.add(k);
-      open = null;
-    }
-  });
-  return inside;
-}
-
-// The bundle paths each line outside fenced code blocks links to.
+// The bundle paths each line links to, as validate reads the links
+// (extractLinks): fenced code blocks, inline code and images are left out.
 function lineTargets(text: string, file: string): Map<number, Set<string>> {
   const targets = new Map<number, Set<string>>();
-  const lines = text.split("\n");
-  const fenced = fencedLines(lines);
-  lines.forEach((line, i) => {
-    if (fenced.has(i)) return;
-    for (const m of line.matchAll(LINK)) {
-      const resolved = resolvePath(m[1] ?? m[2] ?? "", file);
-      if (resolved === null) continue;
-      const set = targets.get(i) ?? new Set<string>();
-      set.add(resolved);
-      targets.set(i, set);
-    }
-  });
+  for (const link of extractLinks(text, 0)) {
+    const resolved = resolvePath(link.target, file);
+    if (resolved === null) continue;
+    const set = targets.get(link.line) ?? new Set<string>();
+    set.add(resolved);
+    targets.set(link.line, set);
+  }
   return targets;
 }
 

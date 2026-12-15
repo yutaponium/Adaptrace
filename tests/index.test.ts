@@ -100,16 +100,22 @@ test("planToc adds at the end of the list, once", () => {
     ),
   );
   expect(angled.present).toEqual(["tasks/a b.md"]);
-  // A fence that never closes hides nothing.
-  const open = ok(
+  // An indented ``` is not a fence, as validate reads it.
+  const indented = ok(
     planToc(
-      files({ "tasks/index.md": "# Tasks\n\n    ```bash\n\n* [x](a.md)\n" }),
-      [{ path: "tasks/a.md", title: "A" }],
+      files({
+        "tasks/index.md":
+          "# Tasks\n\n    ```bash\n\n* [x](a.md)\n\n```\ncode [y](b.md)\n```\n",
+      }),
+      [
+        { path: "tasks/a.md", title: "A" },
+        { path: "tasks/b.md", title: "B" },
+      ],
       [],
       undefined,
     ),
   );
-  expect(open.present).toEqual(["tasks/a.md"]);
+  expect(indented.present).toEqual(["tasks/a.md"]);
   // A shorter run does not close a longer fence.
   const nested = ok(
     planToc(

@@ -156,8 +156,9 @@ export async function runIndex({
           }
           made.push(f.path);
         } else {
-          await writeFile(full, f.text);
+          // Before the write: a write that fails half way is put back too.
           rewritten.push({ path: f.path, before: f.before });
+          await writeFile(full, f.text);
         }
       }
     } catch (e) {
