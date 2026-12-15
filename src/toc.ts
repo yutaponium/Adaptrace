@@ -4,7 +4,13 @@
 // index.md of its parent. Pure: the CLI reads and writes the files.
 import { posix } from "node:path";
 import { FOLDERS } from "./init";
-import { extractLinks, linkSpans, outline, resolvePath } from "./links";
+import {
+  extractLinks,
+  linkSpans,
+  outline,
+  parseMarkdown,
+  resolvePath,
+} from "./links";
 
 export const INDEX_FILE = "index.md";
 
@@ -105,10 +111,15 @@ function append(text: string, line: string): string {
   const eol = text.includes("\r\n") ? "\r\n" : "\n";
   const body = text.replace(/(\r?\n)*$/, "");
   if (body === "") return `${line}${eol}`;
-  const last = body.split(/\r?\n/).at(-1) ?? "";
-  // A list goes on only with the same bullet: "-" or "+" after "*" starts
-  // a new list.
-  const bullet = /^\s*([*+-])\s/.exec(last)?.[1];
+  // The list goes on when the last block is a bullet list, with its bullet:
+  // another bullet, or one of a nested list, starts a new list.
+  const last = parseMarkdown(body).children.at(-1);
+  const at =
+    last?.type === "list" && !last.ordered
+      ? last.children[0]?.position?.start.offset
+      : undefined;
+  const bullet =
+    at === undefined ? undefined : /[*+-]/.exec(body.slice(at))?.[0];
   if (bullet === undefined) return `${body}${eol}${eol}${line}${eol}`;
   return `${body}${eol}${line.replace(/^\*/, bullet)}${eol}`;
 }
