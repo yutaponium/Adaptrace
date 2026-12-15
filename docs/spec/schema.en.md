@@ -1089,7 +1089,7 @@ adaptrace info --format json
   - `root`, `found` (whether the directory exists)
   - `config`: the state of `adaptrace.yml`: `ok`, `missing`, `older` (an older data format), `newer` (a newer data format) or `invalid` (unreadable)
   - `migrated`: whether it is migrated to the data format of this version; `true` only when `config` is `ok`
-  - `format`, `timezone` (`null` without one)
+  - `format`, `timezone` (`null` without one). `timezone` is shown when `adaptrace.yml` has one, in an older data format too
   - `today`: today's date, as `adaptrace today` gives it; without `timezone`, in the time zone of `--timezone`; `null` without either
   - `migrate`: the command to migrate it when `config` is `missing` or `older`; otherwise `null`
   - `message`: the reason when `config` is `invalid`; otherwise `null`

@@ -1094,7 +1094,7 @@ adaptrace info --format json
   - `root`、`found`（ディレクトリがあるか）
   - `config`：`adaptrace.yml` の状態。`ok`、`missing`（ない）、`older`（古いデータ形式）、`newer`（新しいデータ形式）、`invalid`（読めない）のどれか
   - `migrated`：このバージョンのデータ形式に移行済みか。`config` が `ok` のときだけ `true`
-  - `format`、`timezone`（なければ `null`）
+  - `format`、`timezone`（なければ `null`）。`timezone` は、古いデータ形式の `adaptrace.yml` でも、書いてあれば示す
   - `today`：`adaptrace today` と同じ今日の日付。`timezone` がなければ、`--timezone` の名前で出す。どちらもなければ `null`
   - `migrate`：`config` が `missing` か `older` なら、移行のコマンド。ほかは `null`
   - `message`：`config` が `invalid` なら、その理由。ほかは `null`
