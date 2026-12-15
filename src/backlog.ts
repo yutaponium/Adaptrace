@@ -17,6 +17,7 @@ import {
 } from "./backlog-files";
 import { serialize } from "./backlog-yaml";
 import { type Bundle, type Concept, withFiles } from "./bundle";
+import { bundleTimeZone } from "./config";
 import { adviceOf, formIssueOf } from "./conformance";
 import { hashDrift, staleGenerated } from "./drift";
 import type { Frontmatter } from "./frontmatter";
@@ -39,6 +40,7 @@ import {
   isoSeconds,
   newStamps,
   STAMP_KEYS,
+  zonedSeconds,
 } from "./stamps";
 
 interface LinkInfo {
@@ -455,7 +457,8 @@ function adaptraceFrontmatter(
   sync: string,
   pathsById: Map<string, string>,
   generatedBy: string,
-  now: Date,
+  // The time to record, in the bundle's time zone (ADR-112).
+  nowAt: string,
   // A new document (created, modified and generated), one whose content
   // Backlog.md may have changed (generated when it did), or one that only
   // records the sync (modified only). ADR-063.
@@ -508,7 +511,7 @@ function adaptraceFrontmatter(
   const timed = recordStamp(
     conceptPath,
     base,
-    { by: generatedBy, at: isoSeconds(now) },
+    { by: generatedBy, at: nowAt },
     false,
   );
   if ("error" in timed) throw new Error(timed.error);
@@ -607,6 +610,7 @@ export function planSync(
     byId.get(normalizeId(id)) ??
     options.resolve;
   const now = options.now ?? new Date();
+  const nowAt = zonedSeconds(bundleTimeZone(bundle.root), now);
   const tasksDir = options.tasksDir ?? "tasks";
   const plan: SyncPlan = {
     actions: [],
@@ -664,7 +668,7 @@ export function planSync(
     const timed = recordStamp(
       path,
       fm,
-      { by: options.generatedBy, at: isoSeconds(now) },
+      { by: options.generatedBy, at: nowAt },
       false,
     );
     if (!("error" in timed)) return false;
@@ -762,7 +766,7 @@ export function planSync(
         viewHash(view),
         pathsById,
         options.generatedBy,
-        now,
+        nowAt,
         { kind: "record" },
         writtenNullKeys(concept.frontmatterLines),
       ),
@@ -790,7 +794,7 @@ export function planSync(
       viewHash(view),
       pathsById,
       options.generatedBy,
-      now,
+      nowAt,
       isNew
         ? { kind: "new", body: `\n${view.body}\n` }
         : {
@@ -971,7 +975,7 @@ export function planSync(
             mineHash,
             pathsById,
             options.generatedBy,
-            now,
+            nowAt,
             { kind: "record" },
             writtenNullKeys(concept.frontmatterLines),
           ),

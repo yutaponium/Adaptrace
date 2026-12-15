@@ -186,7 +186,7 @@ export function recordStamp(
   ) {
     docStamp = {
       ...stamp,
-      at: isoSeconds(latest + 1000),
+      at: isoSeconds(latest + 1000, stamp.at),
     };
   }
   if (new Date(docStamp.at).getTime() < latest) {

@@ -1,11 +1,12 @@
 import type { AssessContext } from "../../assess";
 import { assessContext } from "../../assess";
+import { bundleTimeZone } from "../../config";
 import { buildGraph } from "../../graph";
 import { lastUpdated } from "../../history";
 import { deprecatedNote, findConcept } from "../../impact";
 import { type Assessment, assess, withoutFrontmatter } from "../../llm";
 import { assessToJson, day, indent, plural } from "../../output";
-import { isoSeconds } from "../../stamps";
+import { zonedSeconds } from "../../stamps";
 import {
   type Command,
   type Context,
@@ -58,7 +59,7 @@ export async function runAssess({
       : await assess(bundle, ctx, {
           command,
           by: values.by ?? "",
-          now: isoSeconds(new Date()),
+          now: zonedSeconds(bundleTimeZone(bundle.root)),
           timeoutMs: timeout,
           jobs,
         });

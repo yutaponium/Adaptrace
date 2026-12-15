@@ -9,6 +9,7 @@ import { z } from "zod";
 import type { Bundle } from "../../bundle";
 import { withFiles } from "../../bundle";
 import { migrateToJson } from "../../cli/commands/migrate";
+import { bundleTimeZone } from "../../config";
 import { editFrontmatter } from "../../frontmatter";
 import { findConcept } from "../../impact";
 import { ackedDocuments, type LinkOption, planLink } from "../../link";
@@ -19,7 +20,7 @@ import { proposeFiles } from "../../propose";
 import { type Failure, refusalsOf, why } from "../../refusal";
 import { planReview } from "../../review";
 import { planStamp } from "../../stamp";
-import { isoSeconds } from "../../stamps";
+import { zonedSeconds } from "../../stamps";
 import { planSupersede } from "../../supersede";
 import { fail, failUsage, json, READ_ONLY, type ToolContext } from "../shared";
 
@@ -233,7 +234,7 @@ export function registerProposeLink(
           options(add),
           options(remove),
           readerOf(bundle),
-          { by, at: isoSeconds(new Date()) },
+          { by, at: zonedSeconds(bundleTimeZone(bundle.root)) },
           {
             reviewed: reviewed ?? false,
             meaningChanged: meaningChanged ?? false,
@@ -312,7 +313,7 @@ export function registerProposeStamp(
           bundle,
           found,
           readerOf(bundle),
-          { by, at: isoSeconds(new Date()) },
+          { by, at: zonedSeconds(bundleTimeZone(bundle.root)) },
           { verified: false, given: false, firstVersion: true },
         ),
       );
@@ -364,7 +365,7 @@ export function registerProposeSupersede(
       const plan = planned(() =>
         planSupersede(bundle, oldPath, newPath, readerOf(bundle), {
           by,
-          at: isoSeconds(new Date()),
+          at: zonedSeconds(bundleTimeZone(bundle.root)),
           given: false,
         }),
       );
@@ -470,7 +471,7 @@ export function registerProposeReview(
           found,
           because ?? [],
           (p) => (p === found ? fixed : read(p)),
-          { by, at: isoSeconds(new Date()) },
+          { by, at: zonedSeconds(bundleTimeZone(bundle.root)) },
           {
             changed: meaningChanged ?? false,
             files: files ?? false,
@@ -544,7 +545,7 @@ export function registerProposeMigrate(
         planMigrate(
           bundle,
           readerOf(bundle),
-          { by, at: isoSeconds(new Date()) },
+          { by, at: zonedSeconds(bundleTimeZone(bundle.root)) },
           {
             named: [found],
             reviewed: reviewed ?? false,

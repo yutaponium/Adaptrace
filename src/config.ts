@@ -5,6 +5,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseDocument } from "./frontmatter";
+import { zoneOffset } from "./stamps";
 
 export const CONFIG_FILE = "adaptrace.yml";
 
@@ -15,13 +16,29 @@ export const FORMAT = 2;
 
 export type BundleConfig =
   | { state: "missing" }
-  | { state: "ok"; format: number }
+  // timezone: the IANA time zone the times this version writes are in
+  // (ADR-112); without it, UTC.
+  | { state: "ok"; format: number; timezone?: string }
   // A format newer than this version knows: written by a later version.
   | { state: "newer"; format: number }
   | { state: "invalid"; message: string };
 
-export function configText(): string {
-  return `# Adaptrace bundle settings (ADR-082)\nformat: ${FORMAT}\n`;
+// The settings file as created, with the time zone to write times in when
+// one is given (init gives the machine's, ADR-112).
+export function configText(timezone?: string): string {
+  const zone =
+    timezone === undefined
+      ? ""
+      : `# The time zone of the times Adaptrace writes (ADR-112)\ntimezone: ${timezone}\n`;
+  return `# Adaptrace bundle settings (ADR-082)\nformat: ${FORMAT}\n${zone}`;
+}
+
+// The time zone of the bundle at `root` (ADR-112), or undefined for UTC:
+// no adaptrace.yml, none in it, or one that cannot be read, which the
+// entry check refuses before anything is written.
+export function bundleTimeZone(root: string): string | undefined {
+  const config = readConfig(root);
+  return config.state === "ok" ? config.timezone : undefined;
 }
 
 // Reads the settings of the bundle at `root`.
@@ -75,6 +92,15 @@ export function parseConfig(text: string): BundleConfig {
       message: `${CONFIG_FILE} has format more than once, or in a flow mapping`,
     };
   }
+  if (
+    body.filter((l) => /^(["']?)timezone\1[ \t]*:/.test(l)).length > 1 ||
+    body.some((l) => /^\{.*\btimezone\b/.test(l))
+  ) {
+    return {
+      state: "invalid",
+      message: `${CONFIG_FILE} has timezone more than once, or in a flow mapping`,
+    };
+  }
   const parsed = parseDocument(`---\n${yaml.replace(/\n?$/, "\n")}---\n`);
   if (!parsed.ok || parsed.frontmatter === null) {
     return {
@@ -89,5 +115,22 @@ export function parseConfig(text: string): BundleConfig {
       message: `${CONFIG_FILE} has no format, or one that is not a whole number from 1`,
     };
   }
-  return format > FORMAT ? { state: "newer", format } : { state: "ok", format };
+  if (format > FORMAT) return { state: "newer", format };
+  const timezone = parsed.frontmatter.timezone;
+  if (timezone === undefined || timezone === null) {
+    return { state: "ok", format };
+  }
+  // An IANA name this runtime knows (Asia/Tokyo, UTC): a typo would write
+  // every time in UTC without a word, so it is refused.
+  if (
+    typeof timezone !== "string" ||
+    timezone.trim() !== timezone ||
+    zoneOffset(timezone, Date.now()) === null
+  ) {
+    return {
+      state: "invalid",
+      message: `${CONFIG_FILE} has a timezone that is not a time zone name, such as Asia/Tokyo or UTC`,
+    };
+  }
+  return { state: "ok", format, timezone };
 }

@@ -9,7 +9,7 @@ import {
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import pkg from "../../../package.json";
 import { SKIPPED_DIRS } from "../../bundle";
-import { CONFIG_FILE } from "../../config";
+import { bundleTimeZone, CONFIG_FILE } from "../../config";
 import { adviceOf, type Remedy } from "../../conformance";
 import { parseDocument } from "../../frontmatter";
 import { git } from "../../history";
@@ -157,8 +157,8 @@ export async function runMigrate({
       );
     }
   }
-  const at = atOption(values.at);
   const bundle = await openBundle(asBundle ? dir : bundleDir);
+  const at = atOption(values.at, bundleTimeZone(bundle.root));
   const read = readerFor(bundle.root);
   const by = values.by ?? `adaptrace/${pkg.version}`;
   const named = docs.map((arg) => {

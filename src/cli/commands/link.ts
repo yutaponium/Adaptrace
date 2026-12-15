@@ -1,3 +1,4 @@
+import { bundleTimeZone } from "../../config";
 import { findConcept } from "../../impact";
 import { type LinkOption, planLink } from "../../link";
 import {
@@ -46,8 +47,8 @@ export async function runRecordCommand({
       `${command} needs --by: who changed or reviewed it, such as human:sato`,
     );
   }
-  const at = atOption(values.at);
   const bundle = await openBundle(bundleDir);
+  const at = atOption(values.at, bundleTimeZone(bundle.root));
   const path = findConcept(bundle, dir);
   if (path === null) {
     throw new UsageError(`'${dir}' is not a document in ${bundle.root}`);

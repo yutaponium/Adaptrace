@@ -13,6 +13,7 @@ Adaptraceのバンドルは、[OKF 0.2](https://github.com/GoogleCloudPlatform/k
 - `log.md` は日付ごとの見出し（`## YYYY-MM-DD`）で、新しい順に書きます
 - 上記以外の `.md` ファイルはすべて概念の文書で、YAMLフロントマターと空でない `type` が必要です
 - ルートには、設定のファイル `adaptrace.yml` を置きます（[ADR-082](../../.adaptrace/decisions/adr-082-entry-check.md)）。キー `format` に、データ形式の版を整数で書きます。このバージョンの版は `2` です。`2` で `dependency_versions` を加えました（[ADR-088](../../.adaptrace/decisions/adr-088-dependency-hash.md)、[ADR-092](../../.adaptrace/decisions/adr-092-dependency-versions.md)）。Markdownのファイルではないので、概念の文書にはなりません。OKFでは、`index.md` のフロントマターに `okf_version` のほかのキーを書けないためです
+- `adaptrace.yml` のキー `timezone` に、IANAのタイムゾーン名（例：`Asia/Tokyo`、`UTC`）を書けます（[ADR-112](../../.adaptrace/decisions/adr-112-time-zone.md)）。省略できます。Adaptraceが今の日時を書くとき、そのタイムゾーンのUTCオフセットで書きます（例：`2026-12-15T10:00:00+09:00`）。`UTC` と、`timezone` がないときは、`Z` で書きます。対象は、記録と `modified`、`created` の既定の日時、MCPの `propose_*` の日時、`log.md` の日付の見出しです。`--at` などで渡した日時は、渡した形のまま書きます。知らないタイムゾーン名や、文字列でない値は、`adaptrace.yml` を読めないときと同じに扱い、書き込みを断ります。`format` は変わりません。古いバージョンは `timezone` を読まず、UTCで書きます
 - `adaptrace.yml` があるディレクトリを、Adaptraceのバンドルのルートとします（[ADR-083](../../.adaptrace/decisions/adr-083-bundle-root.md)）。OKFには、ルートに必ず置くファイルがないためです。v2.x以前のバンドルには `adaptrace.yml` がないので、`adaptrace migrate` で作ります
 
 ## フロントマター
@@ -559,7 +560,7 @@ adaptrace stamp decisions/adr-0002-ses.md --body-file .adaptrace/decisions/adr-0
 ```
 
 - 文書を指定すると、`generated` を書きます。`generated` にあるほかの項目は残します。書き直すとフロントマターのコメントが消えるときは断ります。`content_sha256` を今の内容のハッシュにします。`modified` も書きます。古い `timestamp` は、`generated` を書くときに削除します。v2.xが `generated` に書いた `sha256` は、書き直すときに削除します
-- `--by` は必須です。内容を変えた人です。空の値は使い方の誤りです。日時は `--at` で指定できます。指定がなければ今の日時をUTCで書きます。`--at` の決まりは `supersede` と同じです。文書の最新の記録か `modified` より前の日時は断ります。その記録は最新にならず、`modified` も戻るためです
+- `--by` は必須です。内容を変えた人です。空の値は使い方の誤りです。日時は `--at` で指定できます。指定がなければ今の日時を、`adaptrace.yml` の `timezone` で書きます。`timezone` がなければUTCで書きます。`--at` の決まりは `supersede` と同じです。文書の最新の記録か `modified` より前の日時は断ります。その記録は最新にならず、`modified` も戻るためです
 - 新しい本文は、`--body-file <ファイル>` で渡せます（[ADR-111](../../.adaptrace/decisions/adr-111-body-file-for-records.md)）。本文を手で書き換えずに、本文と記録を1回で書きます。差分は、本文の変更も示します。記録の方法は、その本文に書き換えた文書と同じに決めます。指定できる文書は1つです
   - 例外として、`content_sha256` のない文書では、本文が今と違えば、依存元に初めての版を渡しません（ADR-103）。依存元はその本文を見ていないためです。本文が同じかは、内容のハッシュと同じく比べます。改行の形、本文の前後の空行、BOMの違いは数えません
   - ファイルの扱いは `new` と同じです。`-` なら標準入力から読みます。BOMは削除し、改行はLFにそろえます。フロントマターの直後に空行を置き、末尾の改行は1つにします。文書のBOMと改行の形は、ほかの書き込みと同じく保ちます。`---` で始まるときは、使い方の誤りです。フロントマターは、今の文書のものを使います
@@ -954,7 +955,7 @@ adaptrace health --unkeep tasks/a.md:redundant-dependency=depends_on:/tasks/c.md
 - 次のファイルを作ります
   - ルートの `index.md`（`okf_version: "0.2"` と各ディレクトリへの目次）
   - `log.md`（今日の日付の見出し）
-  - `adaptrace.yml`（このバージョンのデータ形式の版）
+  - `adaptrace.yml`（このバージョンのデータ形式の版と、実行したマシンのタイムゾーンの `timezone`。マシンのタイムゾーンが分からなければ、`timezone` を書きません）
   - `requirements`・`decisions`・`tasks`・`risks`・`meetings`・`communications` の各ディレクトリの `index.md`
 - すでにあるファイルは上書きせず、`exists` と示します。既存のバンドルがあり、`adaptrace.yml` がないときは、`adaptrace.yml` を作りません。ルートか、その下のディレクトリに、`README.md` 以外のMarkdownのファイルがあれば、既存のバンドルとみなします。文書が古い規則のままかもしれないためです。`adaptrace migrate` を案内します。足りないファイルだけを作るので、何度実行しても構いません
 - `--title` で `index.md` の題を指定します。既定は、今のディレクトリの名前です
@@ -1157,7 +1158,7 @@ adaptrace new communications/2026-11-27-call --type Communication --title "顧�
 - `--set key=value` で、ほかのキーを渡します。値は文字列として扱います。ただし、`null`（`~`、`Null`、`NULL`、`!!null` も同じ）だけを渡したキーは、`null` として書きます（ADR-058、ADR-063）。ほかの値と一緒には渡せません。`sources=null` は使い方の誤りです。根拠がないことは `derived_from=null` で示します。`sources` は、値を `title` とするマッピングのリストとして書きます（`- title: RFP v2`）。値がファイルかどうかは推測しません。`stale` で追跡するファイルは、`--set resource=<パス>` で `resource` として書きます。作成した後は、`adaptrace set` かMCPの `propose_update` で書きます。同じキーを繰り返すと、リストになります。`tags` と `participants` は、値が1つでもリストにします。`type`、`title`、`created`、`modified`、`generated`、`timestamp` は `--set` で渡せません
 - 本文は `--body-file <ファイル>` で渡します。`-` なら標準入力から読みます。BOMは削除し、改行はLFにそろえます。指定がなければ、タイトルの見出しだけにします
 - 作る文書の隣の `<文書のパス>.body`（`tasks/x.md.body` など）を `--body-file` に渡すと、文書を書いた後に、そのファイルを削除します（[ADR-110](../../.adaptrace/decisions/adr-110-new-at.md)）。本文を置く一時的なファイルを、バンドルの中に置けます。`.md` ではないので、`validate` は読みません。そのファイルが `---` で始まるときは、使い方の誤りです。読んだ後、文書を書く前にそのファイルが変わったときは、何も書かずに断ります（`changed-after-read`、ADR-105）。文書を書いた後に変わっていたときと、削除できなかったときは、そのファイルを残し、標準エラー出力に示します。文書は書いたままです
-- `created`、`modified`、`generated` は、どれも `{ by: --by の値, at: --at の値 }` です。`--at` がなければ、今の日時をUTCで書きます。`--at` の決まりは `stamp` と同じです。UTCからの時差を付け、今より先の日時は使い方の誤りです
+- `created`、`modified`、`generated` は、どれも `{ by: --by の値, at: --at の値 }` です。`--at` がなければ、今の日時を `stamp` と同じタイムゾーンで書きます。`--at` の決まりは `stamp` と同じです。UTCからの時差を付け、今より先の日時は使い方の誤りです
 - `--created-at` と `--created-by` で、`created` だけを別の値にできます。内容を最後に変えたときより前に文書ができていた場合に使います。取り込んだ文書の元の日時を残すときなどです。指定がなければ、`--at` と `--by` の値です。`--created-at` が `--at` より後なら、使い方の誤りです
 - パスは、`propose_document` と同じく、バンドルの中のパスです。区切りは `/` で、先頭の `/` は省いてもよいです。今のディレクトリから見たパス（リポジトリから `.adaptrace/tasks/x`）を渡すと、バンドルの別の場所を指すことがあります。そのため、最初のディレクトリがバンドルになく、今のディレクトリから見るとバンドルの別の場所を指すパスは、正しいパスを示して使い方の誤りにします。`.md` がなければ付けます。予約ファイル、バンドルの外のパス、`.git/` と `node_modules/` の下、`/` で終わるパス、`\` や `:` を含むパス、シンボリックリンクのディレクトリの下、既存の名前と大文字・小文字だけが違うパス、既存のファイルは、使い方の誤り（終了コード2）です。`--write` で作ったディレクトリは、書き込みに失敗すると、空であれば削除します
 - 作る文書と、その文書で `validate` が見つける問題を示します。型の推奨キーのうち書かれていないキーは、「Recommended keys missing」に示します（「推奨キー」の節）。ほかの文書に新しく出る問題（循環など）も示します

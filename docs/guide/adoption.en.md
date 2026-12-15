@@ -104,7 +104,7 @@ adaptrace init --title "Member Site"
 .adaptrace/
 ├── index.md                # Table of contents for the whole bundle
 ├── log.md                  # Change log (newest first)
-├── adaptrace.yml           # Data format version (do not delete)
+├── adaptrace.yml           # Data format version and time zone (do not delete)
 ├── requirements/index.md
 ├── decisions/index.md
 ├── tasks/index.md
@@ -114,6 +114,15 @@ adaptrace init --title "Member Site"
 ```
 
 `adaptrace.yml` tells which version of the rules the bundle follows. In a folder that has documents already, `init` does not create it. Run `adaptrace migrate` there instead, with `--no-git` for a folder not managed with git.
+
+`adaptrace.yml` can also hold the time zone the times are written in. `init` writes the time zone of your computer.
+
+```yaml
+format: 2
+timezone: Asia/Tokyo
+```
+
+With `timezone`, Adaptrace writes the current time as `2026-12-15T10:00:00+09:00`. Without it, it writes Coordinated Universal Time (UTC), as `2026-12-15T01:00:00Z`. Both are correct, so the times already written need not be rewritten. `migrate` does not write `timezone` when it creates `adaptrace.yml`; add the line if you need it. Commit it with the bundle, so that everyone on the team uses the same value.
 
 If your project manages documents according to PMBOK, you can copy [the PMBOK document templates](../../examples/pmbok/README.md) instead of running `init`.
 How to use the templates, and how PMBOK documents are divided, are in [Updating PMBOK documents for a change request](pmbok.en.md).

@@ -1,3 +1,4 @@
+import { bundleTimeZone } from "../../config";
 import { findConcept } from "../../impact";
 import { pushWriteTail } from "../../output";
 import { proposeFiles } from "../../propose";
@@ -55,8 +56,8 @@ export async function runSet({
     );
   }
   const set = parseSet(values.set ?? [], []);
-  const at = atOption(values.at);
   const bundle = await openBundle(bundleDir);
+  const at = atOption(values.at, bundleTimeZone(bundle.root));
   const path = findConcept(bundle, dir);
   if (path === null) {
     throw new UsageError(`'${dir}' is not a document in ${bundle.root}`);

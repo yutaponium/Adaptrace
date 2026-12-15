@@ -209,15 +209,15 @@ Options:
                       health --keep, --unkeep: who decided, by of the record and of
                       modified (needed)
   --at <datetime>     supersede: generated.at of the new document and modified.at of each one
-                      written, with a UTC offset (default now, in UTC)
-                      new: at of created, modified and generated (default now, in UTC)
+                      written, with a UTC offset (default now, in adaptrace.yml's timezone or UTC)
+                      new: at of created, modified and generated (default now, in adaptrace.yml's timezone or UTC)
   --created-at <datetime>
                       new: at of created, when made before the content was last changed
                       (not later than --at; default --at)
   --created-by <actor>
                       new: by of created (default --by)
                       stamp, set, link, review, migrate, health --keep: at of the record
-                      and of modified (default now, in UTC)
+                      and of modified (default now, in adaptrace.yml's timezone or UTC)
   --jobs <n>          assess, estimate, conflicts, meeting: LLM calls at a time (default 4; 1 runs
                       them one by one)
   --timeout <sec>     assess, extract, estimate, conflicts, meeting: time limit for each --llm call

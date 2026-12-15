@@ -1,6 +1,7 @@
 import { readFile, rmdir, unlink } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import pkg from "../../../package.json";
+import { bundleTimeZone } from "../../config";
 import type { Proposal } from "../../propose";
 import { conceptPath, newDocument } from "../../propose";
 import { type Refusal, refusal, withRefused } from "../../refusal";
@@ -61,7 +62,8 @@ export async function runNew({
     );
   }
   const bundle = opened;
-  const at = atOption(values.at);
+  const timeZone = bundleTimeZone(bundle.root);
+  const at = atOption(values.at, timeZone);
   const createdBy = values["created-by"];
   if (createdBy !== undefined && createdBy.trim() === "") {
     throw new UsageError("--created-by must not be empty");
@@ -69,7 +71,7 @@ export async function runNew({
   const createdAt =
     values["created-at"] === undefined
       ? undefined
-      : atOption(values["created-at"], "--created-at");
+      : atOption(values["created-at"], timeZone, "--created-at");
   if (createdAt !== undefined && timeOf(createdAt) > timeOf(at)) {
     throw new UsageError(
       `--created-at ${createdAt} is later than ${values.at === undefined ? "now" : `--at ${at}`}`,

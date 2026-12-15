@@ -26,6 +26,7 @@ export interface InitResult {
 function initFiles(
   title: string,
   today: string,
+  timezone: string | undefined,
 ): { path: string; text: string }[] {
   const toc = FOLDERS.map((f) => `* [${f.title}](${f.dir}/index.md)`).join(
     "\n",
@@ -36,7 +37,8 @@ function initFiles(
       text: `---\nokf_version: "0.2"\n---\n\n# ${title}\n\n${toc}\n`,
     },
     // The data format (ADR-082): a new bundle follows this version's rules.
-    { path: CONFIG_FILE, text: configText() },
+    // The time zone the times are written in (ADR-112).
+    { path: CONFIG_FILE, text: configText(timezone) },
     {
       path: "log.md",
       text: `# Log\n\n## ${today}\n\n* **Initialization**: created the bundle with \`adaptrace init\`\n`,
@@ -95,11 +97,15 @@ async function hasBundle(root: string): Promise<boolean> {
 
 export async function init(
   root: string,
-  options: { title: string; today: string },
+  options: { title: string; today: string; timezone?: string },
 ): Promise<InitResult> {
   const result: InitResult = { created: [], skipped: [], unmigrated: false };
   const existing = await hasBundle(root);
-  for (const file of initFiles(options.title, options.today)) {
+  for (const file of initFiles(
+    options.title,
+    options.today,
+    options.timezone,
+  )) {
     const full = join(root, file.path);
     if (file.path === CONFIG_FILE && existing && !(await exists(full))) {
       result.unmigrated = true;

@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import pkg from "../../../package.json";
 import type { Bundle } from "../../bundle";
+import { bundleTimeZone } from "../../config";
 import { conflictsContext, type JudgedPair, judgePairs } from "../../conflicts";
 import { entryCheck } from "../../conformance";
 import { buildGraph } from "../../graph";
@@ -30,14 +31,13 @@ import {
 import { proposeFiles } from "../../propose";
 import { withRecordedDependencies } from "../../record-kind";
 import { type Refusal, refusal, refusalsOf, withRefused } from "../../refusal";
-import { isoSeconds } from "../../stamps";
+import { zonedDate, zonedSeconds } from "../../stamps";
 import { createNew } from "../../write-check";
 import {
   type Command,
   type Context,
   failure,
   llmCommand,
-  localDate,
   openBundle,
   parseJobs,
   parseTimeout,
@@ -205,10 +205,11 @@ export async function runMeeting({
     );
   }
   const now = new Date();
+  const timeZone = bundleTimeZone(bundle.root);
   let draft = meetingDraft(view, {
-    today: localDate(now),
+    today: zonedDate(timeZone, now),
     by: values.by ?? `adaptrace/${pkg.version}`,
-    now: isoSeconds(now),
+    now: zonedSeconds(timeZone, now),
     decide,
     date: meetingDate,
     name: meetingName,

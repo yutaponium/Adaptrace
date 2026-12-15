@@ -1,3 +1,4 @@
+import { bundleTimeZone } from "../../config";
 import { findConcept } from "../../impact";
 import {
   pushWriteTail,
@@ -47,8 +48,9 @@ export async function runSupersede({
     return path;
   };
   // The time written in the new document: --at, so that the preview and
-  // the write agree, in the time zone the caller uses; or now in UTC.
-  const at = atOption(values.at);
+  // the write agree, in the time zone the caller uses; or now in the
+  // bundle's time zone (ADR-112).
+  const at = atOption(values.at, bundleTimeZone(bundle.root));
   const oldPath = found(dir);
   const newPath = found(newArg);
   // Only the documents it changes are read.

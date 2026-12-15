@@ -195,7 +195,10 @@ export async function runWithBackfill(argv: string[]): Promise<number> {
           return path;
         })
       : undefined;
-    const stamp = { by: by ?? "adaptrace/test", at: atOption(atGiven) };
+    const stamp = {
+      by: by ?? "adaptrace/test",
+      at: atOption(atGiven, undefined),
+    };
     // Named: on the word of --by, without git (ADR-085).
     const plan =
       paths === undefined
