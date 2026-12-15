@@ -48,7 +48,7 @@ description: Adaptraceのバンドルで、マイルストーンの前に、達�
 
 | 場面 | 書き方 | 例 |
 |---|---|---|
-| コマンドに渡す文書 | バンドルの中のパス。先頭に `/` を付けない | `adaptrace coverage --milestone milestones/release-1.md` |
+| コマンドに渡す文書 | バンドルの中のパス。先頭の `/` と `.md` は、あってもなくてもよい。このskillでは、`/` を付けず、`.md` を付けて書く | `adaptrace coverage --milestone milestones/release-1.md` |
 | フロントマターのキーの値 | バンドルの中のパス。先頭に `/` を付ける | `depends_on: /tasks/login-mfa.md` |
 
 ## 共通の書き方

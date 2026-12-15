@@ -42,7 +42,7 @@ description: メールやチャットで受けた依頼を、Adaptraceの変更�
 
 | 場面 | 書き方 | 例 |
 |---|---|---|
-| コマンドに渡す文書 | バンドルの中のパス。先頭に `/` を付けない | `adaptrace estimate --request change-requests/cr-011-csv-export.md` |
+| コマンドに渡す文書 | バンドルの中のパス。先頭の `/` と `.md` は、あってもなくてもよい。このskillでは、`/` を付けず、`.md` を付けて書く | `adaptrace estimate --request change-requests/cr-011-csv-export.md` |
 | フロントマターのキーの値 | バンドルの中のパス。先頭に `/` を付ける | `changes: /requirements/req-7-report.md` |
 
 ## 共通の書き方
@@ -144,7 +144,7 @@ Adaptraceのskillに共通の決まり。場面を限って使う決まりは、
   - 変更要求は、このステークホルダーの文書を `requested_by` で指す。先にこの文書を書く。`new` は `requested_by` の先があるかを確認しない。変更要求を書く前に、`requested_by` に渡すパスが、手順0の `list` の文書か、ここで書いた文書と同じかを確認する
 
 ```bash
-adaptrace new stakeholders/b-corp --type Stakeholder --title "顧客B社 経理部" --set side=customer --set role=発注者の窓口 --by <エージェント>/<モデルのID>
+adaptrace new stakeholders/b-corp.md --type Stakeholder --title "顧客B社 経理部" --set side=customer --set role=発注者の窓口 --by <エージェント>/<モデルのID>
 ```
 
 ## 4. 変更要求の文書を作る
@@ -157,7 +157,7 @@ adaptrace new stakeholders/b-corp --type Stakeholder --title "顧客B社 経理�
 - `--by <エージェント>/<モデルのID>` を付ける
 
 ```bash
-adaptrace new change-requests/cr-011-report-csv --type "Change Request" --title "月次の報告書をCSVでも出力できるようにする" --set state=submitted --set requested_by=/stakeholders/b-corp.md --set received_at=2026-03-04T09:30:00+09:00 --set changes=/requirements/req-7-report.md --body-file .adaptrace/change-requests/cr-011-report-csv.md.body --by <エージェント>/<モデルのID>
+adaptrace new change-requests/cr-011-report-csv.md --type "Change Request" --title "月次の報告書をCSVでも出力できるようにする" --set state=submitted --set requested_by=/stakeholders/b-corp.md --set received_at=2026-03-04T09:30:00+09:00 --set changes=/requirements/req-7-report.md --body-file .adaptrace/change-requests/cr-011-report-csv.md.body --by <エージェント>/<モデルのID>
 ```
 
 `.adaptrace/change-requests/cr-011-report-csv.md.body` に書く本文の例：

@@ -41,7 +41,7 @@ This is a guide to the steps, not a rule of its own. When it differs from the st
 - **Do not write contact details in the bundle.** Email addresses, phone numbers and signatures go neither in the record nor in any other document. Tell the user that you left them out.
 - Do not rewrite a requirement in this skill for a request that changes requirements or scope. Guide the user to take it as a change request (the skill `adaptrace-change-request`).
 - Create documents with `adaptrace new`. Do not create the document files directly. Write the body to `<document path>.body` and pass it with `--body-file`. If `adaptrace new` shows an error, nothing is written even with `--write`. Explain the cause to the user, fix the values and run it again.
-- Do not change existing documents. If the exchange says that an existing task is finished, a decision changed, and so on, show it in the report and guide the user to handle it separately (step 5). If, after approval, the user adds facts about documents created in this skill, you may add them after showing the diff and getting approval. Do not rewrite the body by hand: write the whole body with the addition to `.adaptrace/<document path>.body` (`<document path>` includes `.md`; example: `.adaptrace/communications/2026-11-27-call.md.body`), and write the body and the record at once with `adaptrace stamp <document> --body-file .adaptrace/<document path>.body --by <agent>/<model ID> --write` ("Recording dates and times, and changing the frontmatter" in "Shared conventions"). If it is a change of wording that does not change the meaning, write it with `adaptrace review <document> --body-file .adaptrace/<document path>.body --by <agent>/<model ID> --write` instead of `stamp` (on a document with review requests (`review_requested`), add `--keep-requests` to leave the requests nobody judged; on one without them, leave it out, because the CLI refuses it); it writes `verified`. Do not write frontmatter keys (`owner`, `due` and so on) by hand; change them with `adaptrace set <document> --set <key>=<value> --by <agent>/<model ID> --write`. For each command, first run it without `--write` and show its output as the diff. When adding moves `generated`, documents that depend on the record (`derived_from`, `depends_on`, `satisfies`) appear in `stale`: show them in the report as documents to review.
+- Do not change existing documents. If the exchange says that an existing task is finished, a decision changed, and so on, show it in the report and guide the user to handle it separately (step 5). If, after approval, the user adds facts about documents created in this skill, you may add them after showing the diff and getting approval. Do not rewrite the body by hand: write the whole body with the addition to `.adaptrace/<document path>.body` (`<document path>` includes `.md`; example: `.adaptrace/communications/2026-11-27-call.md.body`), and write the body and the record at once with `adaptrace stamp <document> --body-file .adaptrace/<document path>.body --by <agent>/<model ID> --write` ("Recording dates and times, and changing the frontmatter" in "Shared conventions"). If it is a change of wording that does not change the meaning, write it with `adaptrace review <document> --body-file .adaptrace/<document path>.body --by human:<ID>` instead of `stamp`. Confirm with the user that the meaning does not change; `review` records a review, so `--by` is the `human:<ID>` of the user who confirmed it. Show the preview without `--write`, and add `--write` after approval (on a document with review requests (`review_requested`), add `--keep-requests` to leave the requests nobody judged; on one without them, leave it out, because the CLI refuses it); it writes `verified`. Do not write frontmatter keys (`owner`, `due` and so on) by hand; change them with `adaptrace set <document> --set <key>=<value> --by <agent>/<model ID> --write`. For each command, first run it without `--write` and show its output as the diff. When adding moves `generated`, documents that depend on the record (`derived_from`, `depends_on`, `satisfies`) appear in `stale`: show them in the report as documents to review.
 - Commit and push only when the user asks.
 - When you ask the user something, use a tool that asks with choices (AskUserQuestion) if there is one. If not, show numbered choices in text and wait for the answer.
 
@@ -49,7 +49,7 @@ This is a guide to the steps, not a rule of its own. When it differs from the st
 
 | Where | How | Example |
 |---|---|---|
-| A document passed to a command | The path in the bundle, without a leading `/` | `adaptrace new communications/2026-11-27-call --type Communication ...` |
+| A document passed to a command | The path in the bundle. A leading `/` and `.md` may be there or not; this skill writes it without `/` and with `.md` | `adaptrace new communications/2026-11-27-call.md --type Communication ...` |
 | A value of a frontmatter key | The path in the bundle, with a leading `/` | `derived_from: /communications/2026-11-27-call.md` |
 | A link in the body (a reference) | A path relative to that document | `[Record of the call](../communications/2026-11-27-call.md)` |
 
@@ -140,12 +140,12 @@ Sort what you read into the following, put it in a table, and confirm it with th
 
 ## 2. Create the record of the exchange
 
-1. Decide the path: `communications/<date>-<short name>` (for example, `communications/2026-11-27-call-csv`). Write `<short name>` with lowercase letters, digits and `-`. If the path exists, add `-2`, `-3`.
-2. Write the body to `.adaptrace/<path>.md.body` with the tool that writes files (for example, `.adaptrace/communications/2026-11-27-call-csv.md.body`). Follow "Recording dates and times, and changing the frontmatter" in "Shared conventions". Start the body with the title heading (`# <title>`).
+1. Decide the path: `communications/<date>-<short name>.md` (for example, `communications/2026-11-27-call-csv.md`). Write `<short name>` with lowercase letters, digits and `-`. If the path exists, add `-2`, `-3` after `<short name>` (for example, `communications/2026-11-27-call-csv-2.md`).
+2. Write the body to `.adaptrace/<path>.body` with the tool that writes files (for example, `.adaptrace/communications/2026-11-27-call-csv.md.body`). Follow "Recording dates and times, and changing the frontmatter" in "Shared conventions". Start the body with the title heading (`# <title>`).
 3. Show the draft without writing. Write one `--set` per key. For several participants, repeat `--set participants=<name>`. Keys are listed in the order the `--set` options are given. If existing documents have the same type, give them in that order.
 
    ```bash
-   adaptrace new communications/2026-11-27-call-csv --type Communication --title "Call from Mr. Yamada (CSV character encoding)" --set occurred_at=2026-11-27T15:00:00+09:00 --set channel=phone --set participants=yamada --set participants=sato --body-file .adaptrace/communications/2026-11-27-call-csv.md.body --by <agent>/<model ID>
+   adaptrace new communications/2026-11-27-call-csv.md --type Communication --title "Call from Mr. Yamada (CSV character encoding)" --set occurred_at=2026-11-27T15:00:00+09:00 --set channel=phone --set participants=yamada --set participants=sato --body-file .adaptrace/communications/2026-11-27-call-csv.md.body --by <agent>/<model ID>
    ```
 
    - Do not give a `Communication` any dependency keys. The documents that come from the exchange point to this record with `derived_from`.
@@ -182,16 +182,16 @@ content_sha256: { frontmatter: "v1:…", body: "v1:…" }
 For each item adopted in step 1, show the draft with `adaptrace new` as in step 2, get approval, and create it with `--write`.
 
 - If you show a draft before the record is written, it gets a `dependency-target` error, because the record its `derived_from` points to does not exist yet. This error alone goes away once the record is written, and the draft may be shown with it. After writing the record, run with `--write` and check that there is no error.
-- The path is `<type directory>/<id>` (`requirements`, `acceptance`, `decisions`, `tasks`, `risks`, `milestones`). Follow the naming of existing documents.
+- The path is `<type directory>/<id>.md` (`requirements`, `acceptance`, `decisions`, `tasks`, `risks`, `milestones`). Follow the naming of existing documents.
 - Use the type names the bundle uses.
 - Always add `--set derived_from=/communications/<record>.md`.
 - The `state` of a task is the bundle's value meaning "not started". Write `owner` and `due` only when the exchange settled them. For a due date without a year ("December 2"), use the nearest such date on or after the exchange, and tell the user you filled in the year.
 - Show dependencies on existing documents (`depends_on`, `satisfies` and so on) as candidates, with their grounds, only when the exchange or an existing document shows them.
 - Ask the user about the keys under `Recommended keys missing`, as in step 2.
-- As in step 2, write the body to `.adaptrace/<path>.md.body` before showing the draft. You may link to the record with a relative path. Creating it with `--write` also writes its record.
+- As in step 2, write the body to `.adaptrace/<path>.body` before showing the draft. You may link to the record with a relative path. Creating it with `--write` also writes its record.
 
 ```bash
-adaptrace new tasks/csv-columns --type Task --title "Make the list of CSV output columns" --set state=to_do --set owner=sato --set due=2026-12-02 --set derived_from=/communications/2026-11-27-call-csv.md --body-file .adaptrace/tasks/csv-columns.md.body --by <agent>/<model ID>
+adaptrace new tasks/csv-columns.md --type Task --title "Make the list of CSV output columns" --set state=to_do --set owner=sato --set due=2026-12-02 --set derived_from=/communications/2026-11-27-call-csv.md --body-file .adaptrace/tasks/csv-columns.md.body --by <agent>/<model ID>
 ```
 
 ## 4. Update the indexes and the log

@@ -49,7 +49,7 @@ This is a guide to the steps, not a rule of its own. When it differs from the st
 
 | Where | How to write | Example |
 |---|---|---|
-| A document passed to a command | Path inside the bundle. No leading `/` | `adaptrace impact risks/idp-lock-in.md` |
+| A document passed to a command | The path in the bundle. A leading `/` and `.md` may be there or not; this skill writes it without `/` and with `.md` | `adaptrace impact risks/idp-lock-in.md` |
 | The value of a frontmatter key | Path inside the bundle. With a leading `/` | `derived_from: /risks/idp-lock-in.md` |
 
 ## Shared conventions
@@ -166,11 +166,11 @@ For each risk, do the following.
 - Ask the user for the title, owner (`owner`) and due date (`due`). Leave out items not decided. If the title is not decided, do not create the task; write it in the report
 - Follow existing tasks for the path and name. If there are too few existing tasks to read a rule from, use a short English name for the title and show it in the diff. In the body, write only a heading, or only what you heard from the user. For a heading alone, give no `--body-file`: `new` writes the heading of `title`
 - Point to the risk with `derived_from`. Set `state` to the value existing tasks use for not started. If existing tasks have no value for not started, show candidates (`to_do` and so on) and ask the user
-- Create it with `adaptrace new` ("Recording dates and times, and changing the frontmatter" in "Shared conventions"). Give `--by <agent>/<model ID>`. When there is a body, write it to `.adaptrace/<task path>.md.body` and pass it with `--body-file`. Include the output of running it without `--write` in the diff of step 3.1
+- Create it with `adaptrace new` ("Recording dates and times, and changing the frontmatter" in "Shared conventions"). Give `--by <agent>/<model ID>`. When there is a body, write it to `.adaptrace/<task path>.body` and pass it with `--body-file`. Include the output of running it without `--write` in the diff of step 3.1
 - If the type has an `index.md`, add one line in the form `* [display name](file name)`
 
 ```bash
-adaptrace new tasks/sms-send-limit --type Task --title "SMSの送信件数に上限を設ける" --set owner=suzuki --set state=to_do --set due=2026-12-10 --set derived_from=/risks/sms-cost.md --by <agent>/<model ID>
+adaptrace new tasks/sms-send-limit.md --type Task --title "SMSの送信件数に上限を設ける" --set owner=suzuki --set state=to_do --set due=2026-12-10 --set derived_from=/risks/sms-cost.md --by <agent>/<model ID>
 ```
 
 ## 3. Write

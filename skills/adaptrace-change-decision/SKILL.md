@@ -43,7 +43,7 @@ description: Adaptraceのバンドルで、変更要求の承認、却下、保�
 
 | 場面 | 書き方 | 例 |
 |---|---|---|
-| コマンドに渡す文書 | バンドルの中のパス。先頭に `/` を付けない | `adaptrace progress change-requests/cr-011-csv-export.md` |
+| コマンドに渡す文書 | バンドルの中のパス。先頭の `/` と `.md` は、あってもなくてもよい。このskillでは、`/` を付けず、`.md` を付けて書く | `adaptrace progress change-requests/cr-011-csv-export.md` |
 | 本文のリンク | その文書からの相対パス | `[11月26日の変更管理の会議](../meetings/2026-11-26.md)` |
 
 ## 共通の書き方

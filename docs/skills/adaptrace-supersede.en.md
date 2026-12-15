@@ -48,7 +48,7 @@ This is a guide to the steps, not a rule of its own. When it differs from the st
 
 | Where | How to write | Example |
 |---|---|---|
-| A document passed to a command | Path inside the bundle. No leading `/` | `adaptrace impact decisions/adr-0012-cache.md` |
+| A document passed to a command | The path in the bundle. A leading `/` and `.md` may be there or not; this skill writes it without `/` and with `.md` | `adaptrace impact decisions/adr-0012-cache.md` |
 | The value of a frontmatter key | Path inside the bundle. With a leading `/` | `supersedes: /decisions/adr-0012-cache.md` |
 
 ## Shared conventions
@@ -119,7 +119,7 @@ Shared rules of the Adaptrace skills. The rules used only in some situations are
 
 ## 2. Create the new decision document
 
-Create it with `adaptrace new` ("Recording dates and times, and changing the frontmatter" in "Shared conventions"). Write the body to `.adaptrace/<path>.md.body`, show the `new` preview as the diff, get approval, and run it with `--write`. Add `--by <agent>/<model ID>`. `adaptrace supersede` cannot run until the new decision exists, so create it before step 3.
+Create it with `adaptrace new` ("Recording dates and times, and changing the frontmatter" in "Shared conventions"). Write the body to `.adaptrace/<path>.body`, show the `new` preview as the diff, get approval, and run it with `--write`. Add `--by <agent>/<model ID>`. `adaptrace supersede` cannot run until the new decision exists, so create it before step 3.
 
 - Match the path and name to the existing decisions (if there are up to `adr-0012`, the next is `adr-0013`).
 - Match `type` and `state` to the values the existing decisions use.
@@ -132,19 +132,19 @@ Create it with `adaptrace new` ("Recording dates and times, and changing the fro
 - Before writing, tell the user that in step 4 `adaptrace supersede` will set the old decision to `deprecated` and move the documents that depended on it. After writing the new decision, show the list of those changes and get approval again.
 
 ```bash
-adaptrace new decisions/adr-0013-session-db --type Decision --title "ADR-0013 Store sessions in the database" --set state=accepted --body-file .adaptrace/decisions/adr-0013-session-db.md.body --by <agent>/<model ID>
+adaptrace new decisions/adr-0013-session-db.md --type Decision --title "ADR-0013 Store sessions in the database" --set state=accepted --body-file .adaptrace/decisions/adr-0013-session-db.md.body --by <agent>/<model ID>
 ```
 - For the new document, add a one-line link `* [display name](file name)` to `decisions/index.md`. Do not delete or change the old decision's line.
 
 ## 3. Check the changes of the replacement
 
 1. Run `adaptrace supersede <old decision> <new decision> --by human:<ID> --format json`. It returns the list of changes without writing. Do not give `--at`. From here on, give `supersede` the same `--by` every time, so that the recorder in the diffs shown matches what is written. `supersede` refuses to run without `--by`.
-   - If it exits with code 1 and says `cannot change the frontmatter of <document> safely`, have the user fix that document's frontmatter by hand. You may propose the fix, but write it only after approval. Run the command again after the fix.
    - If `errors` is `true`, explain the cause of the errors in `newIssues`. It cannot be written as it is.
-   - If it says `was deleted or moved without a commit`, a document was deleted or moved without a commit. Whether the new decision is a moved document cannot be told. Have the user commit, then run it again.
-   - If it says `then run again (moving its generated would hide it)`, the new decision's content changed without a record. Confirm the change with the user. After approval, record it with `adaptrace stamp <new decision> --by <by> --write`, and then run it again. For `by`, use the `human:<ID>` of the person who made the change, as the user confirms it, and otherwise the user's `human:<ID>`. A value guessed from the git author and the like is shown as a proposal and used only after the user confirms.
-   - If it says `is in the future; fix it first`, `has a record in the future` or `has a record or request in the future`, the new decision's date, or the date of a record or request, is ahead of now, likely a typo. Ask the user for the right date, show the diff that fixes it, and get approval.
-   - If it says `review_requested in <document> is not a list; fix it first`, the `review_requested` of that document has the wrong form. Have the user fix it by hand. You may propose the fix, but write it only after approval.
+   - If it refuses, judge by `code` of `refused` in the `--format json` output, as "When the CLI refuses" in `reference.md` says. Do not go by the wording of the English message. In this skill, handle these codes as follows
+     - `unsafe-edit`: if `path` is `null`, the documents are named in `message`. Have the user fix the frontmatter of those documents by hand. You may propose the fix, but write it only after approval. Run the command again after the fix.
+     - `unrecorded-change`: the content of the document in `path` changed without a record. If `path` is not the new decision, this skill does not write that document: show the user the change without a record and how to record it, as `record-change-first` in `reference.md` says, and run it again after the user records it. If it is, the new decision's content changed without a record. Confirm the change with the user. After approval, record it with `adaptrace stamp <new decision> --by <by> --write`, and then run it again. For `by`, use the `human:<ID>` of the person who made the change, as the user confirms it, and otherwise the user's `human:<ID>`. A value guessed from the git author and the like is shown as a proposal and used only after the user confirms.
+     - `future-date`: the date of the document in `path`, or the date of a record or request, is ahead of now. If `path` is the new decision, it is likely a typo: ask the user for the right date, show the diff that fixes it, and get approval. Do not rewrite other documents: have the user fix them by hand.
+     - `invalid-review-requested`: the `review_requested` of that document has the wrong form. Have the user fix it by hand. You may propose the fix, but write it only after approval.
    - If you revise the body of the new decision during this work, write the whole revised body to `.adaptrace/<new decision path>.body`. Show the preview of `adaptrace stamp <new decision> --body-file <.body path> --by <agent>/<model ID>`, and after approval run it with `--write` ("Recording dates and times, and changing the frontmatter" in "Shared conventions"). Write it before the replacement.
 2. Describe the changes per document in sentences. Add the key names in parentheses after the sentences.
    - The new decision: "The new decision replaces the old one (`supersedes`)". For each value in `inherited`, write "The new decision also satisfies requirement X (`satisfies`)", "The new decision also builds on Y (`depends_on`)", or "Z cannot proceed until the new decision is done (`blocks`)".
@@ -183,7 +183,7 @@ adaptrace new decisions/adr-0013-session-db --type Decision --title "ADR-0013 St
 Write in this order.
 
 1. Write the documents set to "Stop" or "Remove" in step 3. Do not change `generated`. Stopped documents and removed dependencies are not moved by `supersede`.
-   - For documents set to "Stop", write `status: deprecated` with `adaptrace set <document> --set status=deprecated --by human:<ID>` (do not change `state`). `set` writes only `modified`. Show the diff as the output of running it without `--write`, get approval, then run it with `--write`. However, a document confirmed in step 3.5 as moved by the earlier run is first set back to the old decision with `adaptrace link <document> --remove <key>=<new decision> --add <key>=<old decision> --reviewed --by human:<ID>`. The document is being stopped, so its body needs no review. If the old decision is already `status: deprecated`, `link` refuses with `is deprecated`: do not set it back, and ask the user whether to only remove the new decision with `--remove <key>=<new decision>`. If it is refused because the document is older than a dependency, say that the document is being stopped, and give `--ack` only for the dependencies the user accepts.
+   - For documents set to "Stop", write `status: deprecated` with `adaptrace set <document> --set status=deprecated --by human:<ID>` (do not change `state`). `set` writes only `modified`. Show the diff as the output of running it without `--write`, get approval, then run it with `--write`. However, a document confirmed in step 3.5 as moved by the earlier run is first set back to the old decision with `adaptrace link <document> --remove <key>=<new decision> --add <key>=<old decision> --reviewed --by human:<ID>`. The document is being stopped, so its body needs no review. If the old decision is already `status: deprecated`, `link` refuses with `deprecated-target` as `code` of `refused`: do not set it back, and ask the user whether to only remove the new decision with `--remove <key>=<new decision>`. If it is refused because the document is older than a dependency, say that the document is being stopped, and give `--ack` only for the dependencies the user accepts.
    - For documents set to "Remove", remove it with `adaptrace link <document> --remove <key>=<old decision> --by human:<ID>` ("Rules"). For a document confirmed in step 3.5 as moved by the earlier run, remove the new decision instead of `<old decision>`. `by` is the ID of the person who judged (as in step 4.5). If `link` refuses, follow "When the CLI refuses" in "Shared conventions".
 2. Run `adaptrace supersede <old decision> <new decision> --by human:<ID> --format json` again, and check that the list of changes matches what was approved. If not, show the difference to the user.
 3. Run `adaptrace supersede <old decision> <new decision> --by human:<ID> --write`.

@@ -36,7 +36,7 @@ CLIの `adaptrace extract` の仕様（同じファイルの「議事録から�
 - **連絡先をバンドルに書かない。** メールアドレス、電話番号、署名は、議事録の文書にも、ほかの文書にも書かない
 - 要件や範囲を変える要望は、このskillで要件を書き換えない。変更要求として受け付けるよう案内する（skill `adaptrace-change-request`）
 - 新しい文書は `adaptrace new` で作る。`--at` は付けない（「共通の書き方」の「日時の記録とフロントマターの変更」）
-- 既存の文書の `generated` は、本文の意味を変えたときだけ更新する。`state`、`owner`、`due`、`status`、`occurred_at`、`participants` は、`adaptrace set` で変える。`set` は `generated` を変えず、`modified` だけを書く。本文の意味を変えるときは、新しい本文を `.body` に書き、`adaptrace stamp --body-file` で本文と `generated` を書く。意味を変えない言い回しの修正は、`adaptrace review --body-file <.bodyのパス> --by <エージェント>/<モデルのID>` で本文と `verified` を書く。見直しの依頼（`review_requested`）のある文書では `--keep-requests` を付け、判断していない依頼を済ませない。依頼のない文書では付けない。CLIが断るためである（「共通の書き方」の「日時の記録とフロントマターの変更」）。`generated.at` は内容の最終更新であり、これを新しくすると、依存する文書が見直しの対象になるため。`adaptrace supersede` が、置き換えて残す文書の `generated.at` を更新するのは、この例外である。残す文書は、新しい判断か、議事録の文書である
+- 既存の文書の `generated` は、本文の意味を変えたときだけ更新する。`state`、`owner`、`due`、`status`、`occurred_at`、`participants` は、`adaptrace set` で変える。`set` は `generated` を変えず、`modified` だけを書く。本文の意味を変えるときは、新しい本文を `.body` に書き、`adaptrace stamp --body-file` で本文と `generated` を書く。意味を変えない言い回しの修正は、`adaptrace review --body-file <.bodyのパス> --by human:<ID>` で本文と `verified` を書く。意味が変わらないことは、利用者に確認する。`review` は見直しの記録なので、`--by` は確認した利用者の `human:<ID>` にする。見直しの依頼（`review_requested`）のある文書では `--keep-requests` を付け、判断していない依頼を済ませない。依頼のない文書では付けない。CLIが断るためである（「共通の書き方」の「日時の記録とフロントマターの変更」）。`generated.at` は内容の最終更新であり、これを新しくすると、依存する文書が見直しの対象になるため。`adaptrace supersede` が、置き換えて残す文書の `generated.at` を更新するのは、この例外である。残す文書は、新しい判断か、議事録の文書である
 - **依存関係は、キーの名前でなく文で示す。** 利用者に確認するとき、`depends_on` などのキーの名前だけを示さない。「このタスクは、新しい判断を前提にします」のように、何がどうなるかを文で書く。キーの名前は、文の後に括弧で添えてよい
 - コミットとpushは、利用者に頼まれたときだけ行う
 - 利用者に尋ねるときは、選択肢で尋ねるツール（AskUserQuestion）があれば使う。なければ、番号付きの選択肢を文章で示して、返事を待つ
@@ -45,7 +45,7 @@ CLIの `adaptrace extract` の仕様（同じファイルの「議事録から�
 
 | 場面 | 書き方 | 例 |
 |---|---|---|
-| コマンドに渡す文書 | バンドルの中のパス。先頭に `/` を付けない | `adaptrace impact decisions/adr-0004-stock.md` |
+| コマンドに渡す文書 | バンドルの中のパス。先頭の `/` と `.md` は、あってもなくてもよい。このskillでは、`/` を付けず、`.md` を付けて書く | `adaptrace impact decisions/adr-0004-stock.md` |
 | フロントマターのキーの値 | バンドルの中のパス。先頭に `/` を付ける | `derived_from: /meetings/2026-05-12-stock.md` |
 | 本文のリンク（参照） | その文書からの相対パス | `[在庫の引当](../tasks/stock-allocate.md)` |
 
@@ -176,7 +176,7 @@ Adaptraceのskillに共通の決まり。場面を限って使う決まりは、
 - `meetings/index.md` に、`* [表示名](ファイル名)` の形で1行のリンクを追加する。`meetings/` がなければ、`meetings/index.md` を作り、ルートの `index.md` にもリンクを追加する
 
 ```bash
-adaptrace new meetings/2026-05-12-stock --type Meeting --title "在庫管理の定例（2026-05-12）" --set occurred_at=2026-05-12T10:00:00+09:00 --set participants=ito --set participants=suzuki --set participants=tanaka --body-file .adaptrace/meetings/2026-05-12-stock.md.body --by <エージェント>/<モデルのID>
+adaptrace new meetings/2026-05-12-stock.md --type Meeting --title "在庫管理の定例（2026-05-12）" --set occurred_at=2026-05-12T10:00:00+09:00 --set participants=ito --set participants=suzuki --set participants=tanaka --body-file .adaptrace/meetings/2026-05-12-stock.md.body --by <エージェント>/<モデルのID>
 ```
 
 日時と出席者：
@@ -208,7 +208,7 @@ adaptrace new meetings/2026-05-12-stock --type Meeting --title "在庫管理の�
 
 ## 3. 新しい文書を作る
 
-採用した項目ごとに、本文を `.adaptrace/<パス>.md.body` に書き、`adaptrace new` のプレビューを示して、承認を得てから `--write` で作る（「共通の書き方」の「日時の記録とフロントマターの変更」）。`--by <エージェント>/<モデルのID>` を付ける。
+採用した項目ごとに、本文を `.adaptrace/<パス>.body` に書き、`adaptrace new` のプレビューを示して、承認を得てから `--write` で作る（「共通の書き方」の「日時の記録とフロントマターの変更」）。`--by <エージェント>/<モデルのID>` を付ける。
 
 - 判断を置き換える項目があれば、先に新しい判断を作り、手順4の「判断の置き換え」で置き換える。その判断に依存する文書（`depends_on` などで新しい判断を指すタスクなど）は、置き換えを書いた後に作る。`supersede` は新しい判断の `generated` を書き直すので、先に作った依存元は見直しの対象になる。後から作れば、置き換えた後の版を記録するので、見直しの対象にならない（ADR-112）
 - 置き換えを書かないことになったら（新しい判断の確定を待つとき、利用者が置き換えを断ったとき、`supersede` が断って対処できないときなど）、その判断に依存する文書を作るかを利用者に尋ねる。作るなら、ここで作る。後で置き換えると見直しの対象になることを、報告で伝える。作らないなら、`.body` を書いていれば削除し、作らなかった文書として報告する
@@ -224,7 +224,7 @@ adaptrace new meetings/2026-05-12-stock --type Meeting --title "在庫管理の�
 - 本文は、議事録の該当する内容の要点にする。議事録へのリンクを、相対パスで書いてよい
 
 ```bash
-adaptrace new tasks/stock-allocation --type Task --title "倉庫ごとの在庫の引当を実装する" --set status=draft --set state=to_do --set owner=ito --set due=2026-05-26 --set derived_from=/meetings/2026-05-12-stock.md --set depends_on=/decisions/adr-0004-stock.md --body-file .adaptrace/tasks/stock-allocation.md.body --by <エージェント>/<モデルのID>
+adaptrace new tasks/stock-allocation.md --type Task --title "倉庫ごとの在庫の引当を実装する" --set status=draft --set state=to_do --set owner=ito --set due=2026-05-26 --set derived_from=/meetings/2026-05-12-stock.md --set depends_on=/decisions/adr-0004-stock.md --body-file .adaptrace/tasks/stock-allocation.md.body --by <エージェント>/<モデルのID>
 ```
 
 - 同じ作業で作る文書を依存先にするときは、依存先を先に作る。上の例では、`adr-0004-stock` を先に作る。依存先がまだないプレビューは `dependency-target` のエラーになるが、案として示してよい。依存先を作った後に、もう一度プレビューを実行して、エラーがないことを確認する
@@ -255,12 +255,12 @@ adaptrace new tasks/stock-allocation --type Task --title "倉庫ごとの在庫�
    - 新しい判断を `status: draft` で作るとき（議事録が確定しているか分からないとき）は、置き換えを今行うかを利用者に尋ねる。置き換えると古い判断は廃止になり、依存していた文書は、まだ確定していない判断を指すことになるためである。確定を待つなら、置き換えは行わず、報告で伝える
 2. `adaptrace supersede <古い判断> <新しい判断> --by human:<ID> --format json` を実行する。書き込まずに、変更の一覧を返す。`--at` は付けない。以降、`supersede` には毎回同じ `--by` を付ける
    - `--by` は、置き換えを判断した人のIDにする。この実行の前に尋ねる。会議全体の決定で、判断した人が1人に決まらないときは、記録を依頼した利用者のIDにする。`supersede` は、新しい判断の `modified.by` もこのIDにする。新しい判断の `generated` を今の日時で書き直すので、`generated.by` もこのIDになる（ADR-100）。「下書きを置き換える」で尋ねていれば、同じ人でよいかを確認する。gitのユーザー名などから推測しない。`supersede` は、`--by` がないと断る
-   - 終了コード1で、`cannot change the frontmatter of <文書> safely` と出たら、その文書のフロントマターを、利用者に手で修正してもらう。修正の後で、もう一度実行する
    - `errors` が `true` なら、`newIssues` のエラーの原因を説明する。そのままでは書き込めない
-   - `was deleted or moved without a commit` と出たら、コミットしていない文書の削除か移動がある。新しい判断が移動した文書かどうかを判定できない。利用者にコミットしてもらってから、もう一度実行する
-   - `then run again (moving its generated would hide it)` と出たら、新しい判断の内容が記録のないまま変わっている。変わった内容を利用者に確認する。承認を得たら、`adaptrace stamp <新しい判断> --by <by> --write` で記録してから、もう一度実行する。`by` は、変更した人を利用者に確認して、その人の `human:<ID>` にする。分からなければ、利用者の `human:<ID>` にする。どちらも、gitの作者などから推測した値は、案として示して確認を得てから使う
-   - `is in the future; fix it first`、`has a record in the future`、`has a record or request in the future` のどれかが出たら、新しい判断の日時か、記録か依頼の日時が今より先である。入力の誤りと考えられるので、正しい日時を利用者に確認し、修正の差分を示して承認を得る
-   - `review_requested in <文書> is not a list; fix it first` と出たら、その文書の `review_requested` の形が正しくない。利用者に手で修正してもらう
+   - 断ったら、`reference.md` の「CLIが断ったとき」のとおりに、`--format json` で出力した `refused` の `code` で判断する。英語のメッセージの文言では判断しない。このskillでは、次の `code` を次のように扱う
+     - `unsafe-edit`：`path` が `null` なら、対象の文書は `message` に挙がっている。それらの文書のフロントマターを、利用者に手で修正してもらう。修正の後で、もう一度実行する
+     - `unrecorded-change`：`path` の文書の内容が、記録のないまま変わっている。`path` が新しい判断でなければ、このskillはその文書を書かない。記録のない変更があることを利用者に示し、記録の方法を案内する。方法は、`reference.md` の `record-change-first` のとおりである。利用者が記録してから、もう一度実行する。新しい判断なら、変わった内容を利用者に確認する。承認を得たら、`adaptrace stamp <新しい判断> --by <by> --write` で記録してから、もう一度実行する。`by` は、変更した人を利用者に確認して、その人の `human:<ID>` にする。分からなければ、利用者の `human:<ID>` にする。どちらも、gitの作者などから推測した値は、案として示して確認を得てから使う
+     - `future-date`：`path` の文書の日時か、記録か依頼の日時が今より先である。`path` が新しい判断なら、入力の誤りと考えられるので、正しい日時を利用者に確認し、修正の差分を示して承認を得る。ほかの文書は書き換えず、利用者に手で修正してもらう
+     - `invalid-review-requested`：その文書の `review_requested` の形が正しくない。利用者に手で修正してもらう
    - この取り込みの中で新しい判断の本文を修正するときは、修正した本文を `.adaptrace/<新しい判断のパス>.body` に書き、`adaptrace stamp <新しい判断> --body-file .adaptrace/<新しい判断のパス>.body --by <エージェント>/<モデルのID>` で、本文と記録を1回で書く。プレビューで承認を得てから `--write` を付ける。置き換えより前に書く
 3. 変更を、文書ごとに文で示す。たとえば次のように書く
    - 「新しい判断は、古い判断を置き換えます」
