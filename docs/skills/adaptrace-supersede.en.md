@@ -127,7 +127,7 @@ Rules shared by the Adaptrace skills.
 ## 0. Preparation
 
 1. Check how to run Adaptrace. If `adaptrace --version` does not work, ask the user (example: `bun ~/tools/adaptrace/src/cli.ts`). From here on, the command decided here is written as `adaptrace` ("Shared conventions").
-   - If any of `supersede`, `stamp`, `set`, `link`, `review` and `migrate` is not in the list of `adaptrace --help`, tell the user to update Adaptrace, and stop the work.
+   - If any of `supersede`, `stamp`, `set`, `link`, `review`, `migrate` and `today` is not in the list of `adaptrace --help`, tell the user to update Adaptrace, and stop the work.
 2. Check where the bundle is. The default is `.adaptrace/` at the root of the repository. If it is elsewhere, add `--bundle <directory>` to every command from here on.
    - Once the bundle is decided, before writing any document, check the version of Adaptrace and the migration of the bundle as "The version of Adaptrace" in "Shared conventions" says
 3. Run `adaptrace validate`, and note the errors and warnings that exist before the replacement.

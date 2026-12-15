@@ -122,7 +122,7 @@ Adaptraceのskillに共通の決まり。
 ## 0. 準備
 
 1. Adaptraceの実行方法を確認する。`adaptrace --version` が動かなければ、利用者に尋ねる（例：`bun ~/tools/adaptrace/src/cli.ts`）。以降、ここで決めたコマンドを `adaptrace` と書く（「共通の書き方」）
-   - `adaptrace --help` の一覧に `supersede`、`stamp`、`set`、`link`、`review`、`migrate` のどれかがなければ、Adaptraceを新しい版にするよう利用者に伝えて、作業を中止する
+   - `adaptrace --help` の一覧に `supersede`、`stamp`、`set`、`link`、`review`、`migrate`、`today` のどれかがなければ、Adaptraceを新しい版にするよう利用者に伝えて、作業を中止する
 2. バンドルの場所を確認する。既定は、リポジトリのルートの `.adaptrace/`。ほかの場所にあれば、以降のすべてのコマンドに `--bundle <ディレクトリ>` を付ける
    - 場所を決めたら、文書を書く前に、「共通の書き方」の「Adaptraceの版」に従って、Adaptraceの版とバンドルの移行を確認する
 3. `adaptrace validate` を実行し、置き換えの前からあるエラーと警告を把握しておく
