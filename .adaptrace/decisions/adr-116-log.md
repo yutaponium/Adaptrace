@@ -6,19 +6,19 @@ depends_on:
   - /decisions/adr-026-adopt-skill.md
   - /decisions/adr-114-today.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-15T06:59:35Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-15T06:59:43Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T06:59:43Z }
-content_sha256: { frontmatter: "v1:b8c4ae501c15a5211ddf35e983ac0f42dbfb4052877b2739dc76bfa455a4955a", body: "v1:64ea965b5e0a01d6407e2ff10dcedc6b1d7453652228e4f186b43f0ff37e4979" }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-15T07:02:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T07:02:00Z }
+content_sha256: { frontmatter: "v1:b8c4ae501c15a5211ddf35e983ac0f42dbfb4052877b2739dc76bfa455a4955a", body: "v1:082cec80a9cc8f43249bde0725da0755b19a7b1073644d419f2ece55d126a9ef" }
 dependency_versions:
-  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: b8c4ae50/64ea965b }
-  /decisions/adr-114-today.md: { by: claude-code/claude-opus-5-5, at: 2026-12-15T05:30:42Z, of: b8c4ae50/64ea965b }
+  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: b8c4ae50/082cec80 }
+  /decisions/adr-114-today.md: { by: claude-code/claude-opus-5-5, at: 2026-12-15T05:30:42Z, of: b8c4ae50/082cec80 }
 ---
 
 # ADR-116: log.mdへの1行の追加は、adaptrace logで行う
 
 ## 状況
 
-- 12のskillの共通の節「`log.md`」は、1段落を占めていた。中身は、日付の見出しの順、見出しを作る位置、ファイルの題との関係、行の形、新しい行を上に書くこと、今日の日付の決め方、`no-timezone` の扱いである
+- 12のskillにある共通の節「`log.md`」は、1段落を占めていた。中身は、日付の見出しの順、見出しを作る位置、ファイルの題との関係、行の形、新しい行を上に書くこと、今日の日付の決め方、`no-timezone` の扱いである
 - どれも、同じ入力なら同じ結果になる処理である。ADR-026では、CLIに作る範囲に当たる
 - 今日の日付の決め方は、ADR-114とADR-115で `today` と `info` に移した。それでも、skillには日付と見出しの決まりが残っていた
 - 仕様（`docs/spec/schema.md`）は「日付ごとの見出しで、新しい順」だけを決めていた
@@ -33,7 +33,7 @@ dependency_versions:
 - `--label` は英字だけの1語、`--message` は空でない1行に限る。ラベルの一覧は決めない
 - 移行前のバンドルは、ほかの書き込むコマンドと同じく断る。書き込む直前に、読んだときから `log.md` が変わっていないかを確認する（ADR-105）
 - MCPのツールは作らない
-- 行の形と、説明の中の文書のリンクをバンドル絶対パスで書くことは、仕様に書く。1回の作業で `Creation` と `Update` をそれぞれ1行書くことは、作業のまとめ方なので、skillに残す
+- 行の形と、説明で挙げる文書へのリンクをバンドル絶対パスで書くことは、仕様に書く。1回の作業で `Creation` と `Update` をそれぞれ1行書くことは、作業のまとめ方なので、skillに残す
 - 名前と、同じ行を終了コード0で扱うこと、MCPのツールを作らないことは、メンテナーの判断である
 
 ## 理由
