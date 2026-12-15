@@ -59,6 +59,7 @@ bun src/cli.ts link <文書> --add <キー>=<依存先> --by <actor> # 依存関
 bun src/cli.ts review <文書> --by <actor>    # 見直しを記録し、依頼を済ませる。記録の方法は文書の状態から決める（--meaning-changed、--because、--keep-requests、--files。--body-file で新しい本文と記録を1回で書く）
 bun src/cli.ts stamp <文書> --by <actor> # 見直しでない内容の変更の記録（generated。見直しは review。--body-file で新しい本文を渡す）
 bun src/cli.ts set <文書> --set <キー>=<値> --by <actor> # フロントマターの変更（--unset で削除。依存関係のキーは link）
+bun src/cli.ts info --format json  # 作業の初めの確認（版、機能、バンドル、移行済みか、今日の日付、候補）
 bun src/cli.ts today                # 今日の日付（adaptrace.yml の timezone。なければ --timezone）
 bun src/cli.ts list --type <型>      # 文書の一覧を表にする（text / markdown / csv / json）
 bun src/cli.ts conflicts            # 影響範囲が重なる未決の変更要求

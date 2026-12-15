@@ -6,6 +6,7 @@
 
 ### Added
 
+- コマンド `info` を加え、skillが作業の初めに確かめること（版、skillが頼る機能の名前の一覧、バンドルの場所、移行済みか、`timezone`、今日の日付、`adaptrace.yml` のあるディレクトリの候補）を、1回の実行で出力できるようにした（ADR-115）。何も書き込まず、断らない。skillが `--help` の行を照らし合わせたり、`migrate` の出力の読み方を決めたりせずに済むためである
 - コマンド `today` を加え、今日の日付を `adaptrace.yml` の `timezone` で出力できるようにした（ADR-114）。`--timezone` で、利用者に確認したタイムゾーンを渡せる。どちらもなければ `no-timezone` で断る。skillが `log.md` の見出しや期日の判断に使う日付を、CLIが日時を書くときと同じ方法で求めるためである。`adaptrace.yml` の `timezone` は、`地域/都市` の形の名前と `UTC` だけを受け付け、`+09:00` のようなオフセットや `JST` のような略称は断るようにした
 - `link` に `--dedupe <キー>=<依存先>` を加え、同じキーに2回以上書いた依存先を、最初の記述だけ残して1つにできるようにした（ADR-113）。依存関係は変わらないので、外すだけの `link` と同じく `modified` と `content_sha256` だけを書く。重複していない依存先は `no-duplicate-dependency` で断る。MCPの `propose_link` にも `dedupe` を加えた。`health` が重複を報告する文は、このコマンドを示す
 - `adaptrace.yml` にキー `timezone` を加え、Adaptraceが今の日時を書くときのタイムゾーンを、IANAの名前（例：`Asia/Tokyo`）で決められるようにした（ADR-112）。設定があれば、記録、`modified`、`created` の既定の日時、MCPの `propose_*` の日時、`log.md` の日付の見出しを、そのタイムゾーンのUTCオフセットで書く（例：`2026-12-15T10:00:00+09:00`）。設定がなければ、これまでと同じUTC（`Z`）で書く。`--at` で渡した日時は、渡した形のまま書く。知らない名前は、`adaptrace.yml` を読めないときと同じに扱い、書き込みを断る。`init` は、実行したマシンのタイムゾーンを `timezone` に書く。`format` は変えない

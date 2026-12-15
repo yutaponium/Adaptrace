@@ -1,0 +1,20 @@
+// The features of this version the skills rely on, by name (ADR-115): a
+// skill stops on a version without the names it needs, in place of
+// matching lines of --help. A name is added with its feature, and never
+// taken away while the feature stays.
+export const FEATURES = [
+  // review and stamp take the new body with --body-file (ADR-111).
+  "body-file",
+  // link --dedupe (ADR-113).
+  "dedupe",
+  // adaptrace info (ADR-115).
+  "info",
+  // new takes --at, --created-at and --created-by (ADR-110).
+  "new-at",
+  // A refusal is printed as JSON with --format json (ADR-107).
+  "refused-json",
+  // adaptrace.yml's timezone (ADR-112).
+  "timezone",
+  // adaptrace today (ADR-114).
+  "today",
+] as const;

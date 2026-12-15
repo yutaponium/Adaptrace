@@ -1075,6 +1075,28 @@ adaptrace today --timezone Asia/Tokyo    # timezone がないバンドルで、�
 - `--timezone` がなく、`adaptrace.yml` に `timezone` もなければ断ります（`no-timezone`、対処の種類は `ask-person`）。実行環境の時計のタイムゾーンでは決めません。利用者のタイムゾーンと違うことがあるためです。`adaptrace.yml` がないバンドルも、何も書き込まないので、移行を求めずに `no-timezone` で断ります。新しいデータ形式のバンドルは `newer-format` で断ります
 - `--format` は `text`（既定）と `json` です。`json` は `{ "date", "timezone", "offset", "source" }` です。`offset` は `+09:00` の形で、`UTC` では `Z` です。`source` は `adaptrace.yml` か `--timezone` です
 
+## 作業の初めの確認（`adaptrace info [bundle]`）
+
+skillが作業の初めに確かめることを、1回の実行で出力します（[ADR-115](../../.adaptrace/decisions/adr-115-info.md)）。何も書き込まず、断りません。終了コードは、使い方の誤りでなければ0です。
+
+```bash
+adaptrace info --format json
+```
+
+`--format` は `text`（既定）と `json` です。`json` は次の形です。
+
+- `version`：Adaptraceの版
+- `features`：skillが頼る機能の名前の一覧。skillは、必要な名前がなければ作業を中止する。機能を加えるときに名前を加え、機能がある限り名前を外さない。今の名前は `body-file`（ADR-111）、`dedupe`（ADR-113）、`info`（ADR-115）、`new-at`（ADR-110）、`refused-json`（ADR-107）、`timezone`（ADR-112）、`today`（ADR-114）
+- `bundle`：`--bundle`（既定 `.adaptrace`）のバンドル
+  - `root`、`found`（ディレクトリがあるか）
+  - `config`：`adaptrace.yml` の状態。`ok`、`missing`（ない）、`older`（古いデータ形式）、`newer`（新しいデータ形式）、`invalid`（読めない）のどれか
+  - `migrated`：このバージョンのデータ形式に移行済みか。`config` が `ok` のときだけ `true`
+  - `format`、`timezone`（なければ `null`）
+  - `today`：`adaptrace today` と同じ今日の日付。`timezone` がなければ `null`
+  - `migrate`：`config` が `missing` か `older` なら、移行のコマンド。ほかは `null`
+  - `message`：`config` が `invalid` なら、その理由。ほかは `null`
+- `candidates`：作業ディレクトリから2階層下までで、`adaptrace.yml` のあるディレクトリの一覧。作業ディレクトリからのパスで、自身は `.` です。`.git` と `node_modules` の中は探しません。ほかのコマンドの既定の場所は変えません
+
 ## 重なる変更要求（`adaptrace conflicts [bundle]`）
 
 未決の変更要求のうち、影響範囲が重なる組を示します（[ADR-023](../../.adaptrace/decisions/adr-023-changes-key.md)）。重なる変更要求は、互いに矛盾しているかもしれません。どちらかを決める前に、まとめて協議します。何も書き込みません。終了コードは0です。

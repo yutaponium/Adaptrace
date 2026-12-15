@@ -2,6 +2,7 @@
 
 ## 2026-12-15
 
+* **Create**: [ADR-115](/decisions/adr-115-info.md) を作成した。コマンド `info` を加え、版、機能の名前の一覧、バンドル、移行済みか、今日の日付、`adaptrace.yml` のある候補を1回で出す（メンテナーの判断）。skillが `--help` の行を照らし合わせ、`migrate` の `config` が `null` かで移行済みを読んでいたためである。名前は、フロントマターの `status` と紛らわしいので `status` にしなかった。候補は作業ディレクトリから2階層下までとした
 * **Create**: [ADR-114](/decisions/adr-114-today.md) を作成した。コマンド `today` を加え、今日の日付を `adaptrace.yml` の `timezone` で出す。`timezone` は `地域/都市` の形の名前と `UTC` だけを受け付ける（メンテナーの判断）。skillが `date` コマンドで今日の日付を求める手順で、CLIとタイムゾーンの解釈が食い違い、レビューの重い指摘が4回続いたためである。作業の初めの確認（設計の問題E）にまとめる案は、skillのPRが遅れるので採らなかった
 * **Create**: [ADR-113](/decisions/adr-113-link-dedupe.md) を作成した。`link` に `--dedupe` を加え、同じキーに2回書いた依存先を1つにする（メンテナーの判断）。skill「adaptrace-health」が重複を手で外し、`modified` を手で書く手順で、日時の規則を文章で再現する必要があり、レビューの重い指摘が5回続いたためである。手での削除の順番を決める案は、既にある未来の日時を扱えないので採らなかった
 * **Create**: [ADR-112](/decisions/adr-112-time-zone.md) を作成した。`adaptrace.yml` にキー `timezone` を加え、CLIが今の日時を書くときのタイムゾーンを決める。skillは原則として `--at` を付けず、`supersede` は依存元を作る前に実行する（メンテナーの判断）。手順0の日時と今の日時が混ざると記録が断られ、`--at` の決まりがskillの多くの箇所を占めていたためである。`supersede` にだけ `--at` を残す案は、決まりと断られたときの対処がskillに残るので採らなかった

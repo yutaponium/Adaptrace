@@ -1070,6 +1070,28 @@ adaptrace today --timezone Asia/Tokyo    # in a bundle without timezone, in the 
 - Without `--timezone`, and without `timezone` in `adaptrace.yml`, it refuses (`no-timezone`, action `ask-person`). It does not take the time zone of the environment's clock, which can differ from the user's. A bundle without `adaptrace.yml` is refused with `no-timezone` too, not sent to be migrated, as nothing is written. One of a newer data format is refused with `newer-format`
 - `--format` is `text` (default) or `json`. `json` is `{ "date", "timezone", "offset", "source" }`. `offset` is in the form `+09:00`, and `Z` for `UTC`. `source` is `adaptrace.yml` or `--timezone`
 
+## The checks before work (`adaptrace info [bundle]`)
+
+Prints, in one run, what a skill checks before its work ([ADR-115](../../.adaptrace/decisions/adr-115-info.md)). It writes nothing and refuses nothing; the exit code is 0 unless it is a usage error.
+
+```bash
+adaptrace info --format json
+```
+
+`--format` is `text` (default) or `json`. `json` is as follows.
+
+- `version`: the version of Adaptrace
+- `features`: the names of the features the skills rely on. A skill stops when a name it needs is missing. A name is added with its feature, and never taken away while the feature stays. The names now are `body-file` (ADR-111), `dedupe` (ADR-113), `info` (ADR-115), `new-at` (ADR-110), `refused-json` (ADR-107), `timezone` (ADR-112) and `today` (ADR-114)
+- `bundle`: the bundle of `--bundle` (default `.adaptrace`)
+  - `root`, `found` (whether the directory exists)
+  - `config`: the state of `adaptrace.yml`: `ok`, `missing`, `older` (an older data format), `newer` (a newer data format) or `invalid` (unreadable)
+  - `migrated`: whether it is migrated to the data format of this version; `true` only when `config` is `ok`
+  - `format`, `timezone` (`null` without one)
+  - `today`: today's date, as `adaptrace today` gives it; `null` without `timezone`
+  - `migrate`: the command to migrate it when `config` is `missing` or `older`; otherwise `null`
+  - `message`: the reason when `config` is `invalid`; otherwise `null`
+- `candidates`: the directories with `adaptrace.yml` from the working directory down to two levels, as paths from it (`.` for itself). `.git` and `node_modules` are not looked in. The default location of the other commands does not change
+
 ## Overlapping change requests (`adaptrace conflicts [bundle]`)
 
 Shows pairs of open change requests whose reached documents overlap ([ADR-023](../../.adaptrace/decisions/adr-023-changes-key.md)). Overlapping change requests may contradict each other. Discuss them together before deciding either one. Nothing is written. The exit code is 0.

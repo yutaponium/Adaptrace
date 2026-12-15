@@ -114,3 +114,4 @@
 * [ADR-112](adr-112-time-zone.md) - skillは原則として--atを付けず、CLIが書く日時のタイムゾーンをadaptrace.ymlで決める
 * [ADR-113](adr-113-link-dedupe.md) - 同じキーに2回書いた依存先は、link --dedupeで1つにする
 * [ADR-114](adr-114-today.md) - 今日の日付は、adaptrace todayでCLIが出す
+* [ADR-115](adr-115-info.md) - 作業の初めの確認は、adaptrace infoの1回の実行で行う
