@@ -6,13 +6,15 @@ depends_on:
   - /decisions/adr-012-mcp-server.md
   - /decisions/adr-120-index.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-15T15:06:00Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-15T15:06:26Z }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-15T15:38:23Z }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T15:06:00Z }
 content_sha256: { frontmatter: "v1:8fdddbff5318adc2596211ec516656540a8d01698da57b569977903877e3dafa", body: "v1:b185c7b3adb1ae4c258029148b9986a4707b67d8cb2867b49208797f42daa3c4" }
 dependency_versions:
   /decisions/adr-012-mcp-server.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: 8fdddbff/b185c7b3 }
-  /decisions/adr-120-index.md: { by: claude-code/claude-opus-5-5, at: 2026-12-15T15:06:21Z, of: 8fdddbff/b185c7b3 }
-verified: { by: claude-code/claude-opus-5-5, at: 2026-12-15T15:06:26Z }
+  /decisions/adr-120-index.md: { by: claude-code/claude-opus-5-5, at: 2026-12-15T15:38:17Z, of: 8fdddbff/b185c7b3 }
+verified:
+  - { by: claude-code/claude-opus-5-5, at: 2026-12-15T15:06:26Z }
+  - { by: claude-code/claude-opus-5-5, at: 2026-12-15T15:38:23Z }
 ---
 
 # ADR-121: Markdownのリンクは、CommonMarkのパーサー（mdast-util-from-markdown）で読む

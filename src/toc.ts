@@ -42,9 +42,8 @@ export function indexOf(dir: string): string {
 // The heading of a new directory index.md: given, or that of a directory
 // init makes at the root.
 function headingFor(dir: string, given: string | undefined): string | null {
-  if (given !== undefined) return given;
   const folder = FOLDERS.find((f) => f.dir === dir);
-  return folder === undefined ? null : folder.title;
+  return folder?.title ?? given ?? null;
 }
 
 // The link text, with what would end it escaped, and the target, with
@@ -53,6 +52,10 @@ export function tocLine(title: string, target: string): string {
   const text = title.replace(/([\\[\]])/g, "\\$1").replace(/[\r\n]+/g, " ");
   const href = target
     .replace(/%/g, "%25")
+    .replace(/#/g, "%23")
+    .replace(/\?/g, "%3F")
+    .replace(/\\/g, "%5C")
+    .replace(/&/g, "%26")
     .replace(/ /g, "%20")
     .replace(/\(/g, "%28")
     .replace(/\)/g, "%29")
@@ -128,6 +131,8 @@ export function planToc(
   };
   const present: string[] = [];
   const absent: string[] = [];
+  // The directory whose new index.md takes --heading.
+  let headed: string | null = null;
   for (const path of removes) {
     // The lines of the index.md of its directory that link to it.
     const dir = posix.dirname(path) === "." ? "" : posix.dirname(path);
@@ -183,6 +188,16 @@ export function planToc(
           code: "usage",
           error: `${file} is not there: give --heading <heading> for the new index.md of ${dir}/`,
         };
+      }
+      // --heading names one directory's index.md.
+      if (!FOLDERS.some((f) => f.dir === dir)) {
+        if (headed !== null && headed !== dir) {
+          return {
+            code: "usage",
+            error: `--heading is for one new index.md, but ${headed}/ and ${dir}/ both need one: run index once for each`,
+          };
+        }
+        headed = dir;
       }
       const parentDir = posix.dirname(dir) === "." ? "" : posix.dirname(dir);
       const parent = indexOf(parentDir);

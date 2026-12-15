@@ -58,6 +58,29 @@ test("tocLine escapes the title and encodes the target", () => {
 });
 
 test("a line tocLine writes is read back as a link to the document", () => {
+  for (const name of ["a b(1)<2>%.md", "issue#12?.md", "a\\b&amp;c.md"]) {
+    const path = `t/${name}`;
+    const text = `# T\n\n${tocLine("N", name)}\n`;
+    const plan = ok(
+      planToc(
+        files({ "t/index.md": "# T\n" }),
+        [{ path, title: "N" }],
+        [],
+        undefined,
+      ),
+    );
+    expect(plan.files[0]?.text).toBe(text);
+    expect(
+      ok(
+        planToc(
+          files({ "t/index.md": text }),
+          [{ path, title: "N" }],
+          [],
+          undefined,
+        ),
+      ).present,
+    ).toEqual([path]);
+  }
   for (const title of ["A [b]", "c]", "[d", "e\\", "f\\]", "g `h` [i](j)"]) {
     const text = `# T\n\n${tocLine(title, "a b(1)<2>%.md")}\n`;
     const plan = ok(
@@ -255,6 +278,29 @@ test("planToc makes a new index.md with a heading, linked from its parent", () =
   expect("error" in none && none.code).toBe("usage");
   const given = ok(planToc(read, [{ path: "x/r.md", title: "R" }], [], "Xs"));
   expect(given.files.at(-1)?.text).toBe("# Xs\n\n* [R](r.md)\n");
+  // An init directory keeps its heading; --heading names one directory.
+  const both = ok(
+    planToc(
+      read,
+      [
+        { path: "risks/r.md", title: "R" },
+        { path: "x/r.md", title: "R" },
+      ],
+      [],
+      "Xs",
+    ),
+  );
+  expect(both.files.map((f) => f.text.split("\n")[0])).toContain("# Risks");
+  const two = planToc(
+    files({ "index.md": "# B\n" }),
+    [
+      { path: "x/r.md", title: "R" },
+      { path: "y/r.md", title: "R" },
+    ],
+    [],
+    "Xs",
+  );
+  expect("error" in two && two.code).toBe("usage");
   // No parent index.md to link it from.
   const orphan = planToc(read, [{ path: "a/b/r.md", title: "R" }], [], "Bs");
   expect("error" in orphan && orphan.code).toBe("no-parent-index");
