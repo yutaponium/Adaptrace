@@ -8,14 +8,14 @@ depends_on:
   - /decisions/adr-100-supersede-generated-by.md
   - /decisions/adr-110-new-at.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-15T03:42:54Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-15T03:42:54Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T03:42:54Z }
-content_sha256: { frontmatter: "v1:e3935d5ee6903f72ffd6b59ab12324c7e2c50962e8c2ad07e48d758ac7b19765", body: "v1:f157d92cfdfa00c40838fb179dbd2802e1c8ef9f0348a27b89cd4174d991debf" }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-15T03:50:04Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T03:50:04Z }
+content_sha256: { frontmatter: "v1:e3935d5ee6903f72ffd6b59ab12324c7e2c50962e8c2ad07e48d758ac7b19765", body: "v1:a49b27630b28884f9d86cde8dcf4c76dd477d9994121198bcc0f011ed88f0dda" }
 dependency_versions:
-  /decisions/adr-080-record-time.md: { by: claude-code/claude-opus-5-5, at: 2026-12-08T15:41:49Z, of: e3935d5e/f157d92c }
-  /decisions/adr-082-entry-check.md: { by: claude-code/claude-opus-5-5, at: 2026-12-08T17:58:45Z, of: e3935d5e/f157d92c }
-  /decisions/adr-100-supersede-generated-by.md: { by: claude-code/claude-opus-5-5, at: 2026-12-13T09:09:50Z, of: e3935d5e/f157d92c }
-  /decisions/adr-110-new-at.md: { by: claude-code/claude-opus-5-5, at: 2026-12-13T23:48:28Z, of: e3935d5e/f157d92c }
+  /decisions/adr-080-record-time.md: { by: claude-code/claude-opus-5-5, at: 2026-12-08T15:41:49Z, of: e3935d5e/a49b2763 }
+  /decisions/adr-082-entry-check.md: { by: claude-code/claude-opus-5-5, at: 2026-12-08T17:58:45Z, of: e3935d5e/a49b2763 }
+  /decisions/adr-100-supersede-generated-by.md: { by: claude-code/claude-opus-5-5, at: 2026-12-13T09:09:50Z, of: e3935d5e/a49b2763 }
+  /decisions/adr-110-new-at.md: { by: claude-code/claude-opus-5-5, at: 2026-12-13T23:48:28Z, of: e3935d5e/a49b2763 }
 ---
 
 # skillは原則として--atを付けず、CLIが書く日時のタイムゾーンをadaptrace.ymlで決める
@@ -43,7 +43,7 @@ dependency_versions:
 - `init` は、実行したマシンのタイムゾーンを `timezone` に書く。`migrate` は書かない。既存のバンドルは、利用者が1行追加する
 - `format` は上げない。日時はどのオフセットでも正しい形で、古い版も読める。古い版は `timezone` を読まず、UTCで書く
 - skillは、原則として `--at` を付けず、CLIの今の日時に任せる。`--at` を付けるのは、取り込みで元の日時を残すとき（`adaptrace-adopt`）と、記録のない文書で内容を書いた日時が分かっているときだけにする
-- `supersede` の日時は、skillの順番で扱う。新しい判断を作ったら、それに依存する文書を作る前に、`--at` を付けずに `supersede` を実行する。後から作る依存元は、`supersede` の後の新しい判断の版を記録するので、見直しの対象にならない。新しい判断の `generated.by` は、置き換えを判断した人のIDになる（ADR-100）
+- `supersede` の日時は、skillの順番で扱う。新しい判断を作ったら、それに依存する文書を作る前に、`--at` を付けずに `supersede` を実行する。後から作る依存元は、`supersede` が書いた新しい判断の版を記録するので、見直しの対象にならない。新しい判断の `generated.by` は、置き換えを判断した人のIDになる（ADR-100）
 
 ## 理由
 
