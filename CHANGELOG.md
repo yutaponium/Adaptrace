@@ -9,6 +9,10 @@
 - コマンド `config` を加え、`adaptrace.yml` の `timezone` を `--set timezone=<名前>` で書き、`--unset timezone` で削除できるようにした（ADR-118）。既存の行は、値や引用符の形にかかわらず置き換え、キーが2つにならない。名前を確認し、書いた結果を読み直す。`--write` を付けなければ差分を示す
 - `info` に `--timezone` を加え、`adaptrace.yml` に `timezone` がないときに、その名前で今日の日付（`bundle.today`）を出せるようにした（ADR-118）。`features` に `config` を加えた
 
+### Changed
+
+- skillは、バンドルに `timezone` がないとき、利用者が `adaptrace.yml` に書くと答えたら `adaptrace config --set timezone=<名前>` で書くようにした（ADR-118）。既存の行の置き換えと名前の確認を手で行う手順を削除した。書かないときは `info --timezone` を実行し直し、`bundle.today` で今日の日付を読む。`today` を追加で実行しない
+
 ## [3.1.0] - 2026-12-15
 
 ### Added
