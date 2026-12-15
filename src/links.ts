@@ -20,63 +20,54 @@ export function offsetShift(text: string): number {
   return text.startsWith("\uFEFF") ? 1 : 0;
 }
 
-// The parser's time grows with the square of the depth of quotes and
-// lists, line by line, so a body whose lines would cost more than
-// MAX_NESTING_WORK in all is not parsed: its links are not read (validate
-// warns nesting-too-deep), and index and log refuse to change it.
-export const MAX_NESTING_WORK = 10_000_000;
+// The parser's time grows faster than the size of the body with deep
+// nesting, so a body is not parsed past two plain limits: its links are not
+// read (validate warns nesting-too-deep), and index and log refuse to
+// change it. Deep lists over thousands of lines may still take seconds
+// (ADR-121, a known limit).
+export const MAX_MARKERS = 64;
+export const MAX_BODY_BYTES = 1024 * 1024;
 
-// The depth of the containers a line starts with, read once from the
-// start: each quote marker and each list marker followed by a space or a
-// tab is a level, and so are two columns of the spaces and tabs among them
-// (a tab to the next multiple of four), since indentation nests lists and
-// the lines in them. A line of spaces alone is 0.
-function depth(line: string): number {
-  let markers = 0;
-  let spaces = 0;
-  let column = 0;
-  let i = 0;
+// The quote and list markers a line starts with, read once from the start.
+function markers(line: string): number {
   const gap = (c: string | undefined) => c === " " || c === "\t";
+  let count = 0;
+  let i = 0;
   while (i < line.length) {
     const c = line[i] as string;
-    if (c === " ") {
-      spaces++;
-      column++;
-    } else if (c === "\t") {
-      const to = 4 - (column % 4);
-      spaces += to;
-      column += to;
-    } else if (
-      c === ">" ||
-      ((c === "-" || c === "*" || c === "+") && gap(line[i + 1]))
-    ) {
-      markers++;
-      column++;
+    if (c === " " || c === "\t") i++;
+    else if (c === ">") {
+      count++;
+      i++;
+    } else if ((c === "-" || c === "*" || c === "+") && gap(line[i + 1])) {
+      count++;
+      i += 2;
     } else if (c >= "0" && c <= "9") {
       let k = i;
-      while (k < line.length && k - i < 9 && /[0-9]/.test(line[k] ?? "")) k++;
+      while (
+        k < line.length &&
+        k - i < 9 &&
+        (line[k] as string) >= "0" &&
+        (line[k] as string) <= "9"
+      )
+        k++;
       if (!((line[k] === "." || line[k] === ")") && gap(line[k + 1]))) break;
-      markers++;
-      column += k - i + 1;
-      i = k + 1;
-      continue;
+      count++;
+      i = k + 2;
     } else break;
-    i++;
   }
-  if (i === line.length && markers === 0) return 0;
-  return markers + Math.floor(spaces / 2);
+  return count;
 }
 
-// Whether the body is too deep to parse (see MAX_NESTING_WORK). Lines end
-// at CRLF, CR or LF, and a byte order mark is left out, as the parser reads.
+// Whether the body is past the limits: over MAX_BODY_BYTES, or a line that
+// starts with more than MAX_MARKERS markers. Lines end at CRLF, CR or LF,
+// as the parser reads them.
 export function tooDeep(body: string): boolean {
-  let work = 0;
-  for (const line of body.replace(/^\uFEFF/, "").split(/\r\n|\r|\n/)) {
-    const d = depth(line);
-    work += d * d;
-    if (work > MAX_NESTING_WORK) return true;
-  }
-  return false;
+  if (Buffer.byteLength(body, "utf8") > MAX_BODY_BYTES) return true;
+  return body
+    .replace(/^\uFEFF/, "")
+    .split(/\r\n|\r|\n/)
+    .some((line) => markers(line) > MAX_MARKERS);
 }
 
 export function parseMarkdown(text: string): Root {
@@ -314,7 +305,15 @@ export function forEachProseLine(
   if (tooDeep(body)) {
     let open: string | null = null;
     body.split("\n").forEach((line, i) => {
-      const fence = /^ {0,3}(`{3,}(?!.*`)|~{3,})/.exec(line)?.[1];
+      // A run of backticks with no backtick after it on the line, read
+      // without backtracking.
+      let fence = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1];
+      if (
+        fence?.startsWith("`") &&
+        line.slice(line.indexOf(fence) + fence.length).includes("`")
+      ) {
+        fence = undefined;
+      }
       if (open === null) {
         if (fence !== undefined) open = fence;
         else visit(line, i);

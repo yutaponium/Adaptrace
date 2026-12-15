@@ -119,7 +119,7 @@ export async function runIndex({
     if (tooDeep(text)) {
       throw failure({
         ...why("unsafe-edit", path),
-        error: `${path} nests quotes and lists too deep to parse in time; its links are not read`,
+        error: `${path} is over 1 MiB, or a line starts with more than 64 quote and list markers; its links are not read`,
       });
     }
     return text;

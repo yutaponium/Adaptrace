@@ -6,12 +6,12 @@ depends_on:
   - /decisions/adr-012-mcp-server.md
   - /decisions/adr-120-index.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-15T15:06:00Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-15T17:07:53Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T17:07:53Z }
-content_sha256: { frontmatter: "v1:8fdddbff5318adc2596211ec516656540a8d01698da57b569977903877e3dafa", body: "v1:f78cd205137b0974f2af0ee7a2e8cfffc76b0f9c84e884e80e8128217523fd98" }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-15T17:20:22Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T17:20:22Z }
+content_sha256: { frontmatter: "v1:8fdddbff5318adc2596211ec516656540a8d01698da57b569977903877e3dafa", body: "v1:d5a4b7db23c2b5aba499894bc89f438c68e7484ef1f8a5959dfa73c31b7e1772" }
 dependency_versions:
-  /decisions/adr-012-mcp-server.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: 8fdddbff/f78cd205 }
-  /decisions/adr-120-index.md: { by: claude-code/claude-opus-5-5, at: 2026-12-15T15:40:15Z, of: 8fdddbff/f78cd205 }
+  /decisions/adr-012-mcp-server.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: 8fdddbff/d5a4b7db }
+  /decisions/adr-120-index.md: { by: claude-code/claude-opus-5-5, at: 2026-12-15T15:40:15Z, of: 8fdddbff/d5a4b7db }
 verified:
   - { by: claude-code/claude-opus-5-5, at: 2026-12-15T15:06:26Z }
   - { by: claude-code/claude-opus-5-5, at: 2026-12-15T15:38:23Z }
@@ -33,7 +33,8 @@ verified:
 - 構文木から、リンク（`link`）と参照形式のリンク（`linkReference`）を集める。参照形式のリンクは、最初の定義のリンク先を、使った行で報告する
 - これまでどおり、画像、自動リンク（`<https://...>`）、脚注（`[^1]`）、リスト項目の先頭のチェックボックス（`- [x]`）は、リンクとして扱わない
 - コードブロックの行（`log.md` の見出しの確認などで使う）も、同じ構文木から求める
-- 引用とリストの入れ子が深すぎる本文は、解析しない。パーサーの時間は、行ごとの入れ子の深さの2乗で増える。その合計が1千万を超える本文を、深すぎるとする。`validate` は警告 `nesting-too-deep` を示し、`index` と `log` は書き込みを断る
+- 1MiBを超える本文と、行頭の引用の記号とリストの記号が64個を超える行のある本文は、解析しない。`validate` は警告 `nesting-too-deep` を示し、`index` と `log` は書き込みを断る。上限は、この2つの単純なものにする（メンテナーの判断）
+- この上限の内側でも、深いリストが数千行続く本文は、解析に数秒以上かかることがある。これは既知の制限とする。パーサーの時間は行数と深さに対して線形より速く増え、処理量を正確に見積もる式を作れなかったためである。別のプロセスで時間の上限を設けて解析する案は、作りが複雑になるので採らなかった
 - 行番号は、パーサーの行ではなく、LFの数から求める。パーサーは単独のCRも行の終わりとし、先頭のBOMを位置に数えないためである
 - 実行時の依存は、`@modelcontextprotocol/sdk`、`zod`、`mdast-util-from-markdown` の3つになる。ADR-012の「実行時の依存は2つ」を、この範囲で変える
 - 依存の選定は、メンテナーの判断である

@@ -66,7 +66,7 @@ export async function runLog({ bundleDir, values }: Context): Promise<number> {
   if (before !== null && tooDeep(before)) {
     throw failure({
       ...why("unsafe-edit", LOG_FILE),
-      error: `${LOG_FILE} nests quotes and lists too deep to parse in time; add the line by hand`,
+      error: `${LOG_FILE} is over 1 MiB, or a line starts with more than 64 quote and list markers; add the line by hand`,
     });
   }
   const plan = planLog(before, date, label, message);
