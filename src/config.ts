@@ -42,7 +42,9 @@ export function configText(timezone?: string): string {
 // both are refused. So are the Etc names but Etc/UTC: Etc/GMT+9 is UTC-9,
 // the sign of POSIX TZ.
 export function isTimeZoneName(value: string): boolean {
-  if (value.startsWith("Etc/") && value !== "Etc/UTC") return false;
+  // Intl reads names in any case: etc/gmt+9 is Etc/GMT+9.
+  const lower = value.toLowerCase();
+  if (lower.startsWith("etc/") && lower !== "etc/utc") return false;
   return (
     (value === "UTC" ||
       /^[A-Za-z][A-Za-z_]*(\/[A-Za-z0-9_+-]+)+$/.test(value)) &&
