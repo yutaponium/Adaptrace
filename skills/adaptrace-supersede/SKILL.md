@@ -135,7 +135,7 @@ adaptrace new decisions/adr-0013-session-db.md --type Decision --title "ADR-0013
 
 1. `adaptrace supersede <古い判断> <新しい判断> --by human:<ID> --format json` を実行する。書き込まずに、変更の一覧を返す。`--at` は付けない。以降、`supersede` には毎回同じ `--by` を付ける。表示した差分と、書き込む内容の記録者をそろえるためである。`supersede` は、`--by` がないと断る
    - `errors` が `true` なら、`newIssues` のエラーの原因を説明する。そのままでは書き込めない
-   - 断ったら、`reference.md` の「CLIが断ったとき」のとおりに、`--format json` の出力の `refused` の `code` で判断する。英語のメッセージの文言では判断しない。このskillでは、次の `code` を次のように扱う
+   - 断ったら、`reference.md` の「CLIが断ったとき」のとおりに、`--format json` で出力した `refused` の `code` で判断する。英語のメッセージの文言では判断しない。このskillでは、次の `code` を次のように扱う
      - `unsafe-edit`：`path` が `null` なら、対象の文書は `message` に挙がっている。それらの文書のフロントマターを、利用者に手で修正してもらう。更新案を示してよいが、書くのは承認を得てからにする。修正の後で、もう一度実行する
      - `unrecorded-change`：`path` の文書の内容が、記録のないまま変わっている。`path` が新しい判断でなければ、このskillはその文書を書かない。記録のない変更があることを利用者に示し、記録の方法を案内する。方法は、`reference.md` の `record-change-first` のとおりである。利用者が記録してから、もう一度実行する。新しい判断なら、変わった内容を利用者に確認する。承認を得たら、`adaptrace stamp <新しい判断> --by <by> --write` で記録してから、もう一度実行する。`by` は、変更した人を利用者に確認して、その人の `human:<ID>` にする。分からなければ、利用者の `human:<ID>` にする。どちらも、gitの作者などから推測した値は、案として示して確認を得てから使う
      - `future-date`：`path` の文書の日時か、記録か依頼の日時が今より先である。`path` が新しい判断なら、入力の誤りと考えられるので、正しい日時を利用者に確認し、修正の差分を示して承認を得る。ほかの文書は書き換えず、利用者に手で修正してもらう
