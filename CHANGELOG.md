@@ -18,6 +18,7 @@
 
 ### Changed
 
+- skillは、バンドルに `timezone` がないとき、手順0で利用者にタイムゾーンを確認し、`adaptrace.yml` に書くかを尋ねるようにした。書かないときは、記録の日時がUTC（`Z`）になることを伝え、`today` と `log` に `--timezone` を付ける。判断する人のIDを任されたときは、既存の記録の `human:<ID>` を候補として示し、本人に選んでもらう。change-decisionとminutesは、`.body` をReadで読んだ本文から作り、差分がないことを確かめてから変更を加える
 - skillの共通の節のうち、場面を限って使う決まり（CLIが断ったとき、依存関係を変えるとき、見直しを記録するとき、日時の記録の例外の扱い）を、各skillのフォルダの `reference.md` に移した（ADR-117）。SKILL.mdには、どの場面でどの節を読むかの案内を残した。共通の節は約36KBから約19KBになった。英語の参考訳は `docs/skills/reference.en.md`
 - skillは、`log.md` への1行を `adaptrace log` で書くようにした（ADR-116）。日付の見出しの順、見出しを作る位置、行の形を手で書く手順を削除した。追加する行は `log` のプレビューで示し、承認を得てから `--write` で書く
 - skillは、作業の初めの確認を `adaptrace info --format json` の1回の実行で行うようにした（ADR-115）。`--help` の出力を決まった行と照らし合わせる版の確認と、`migrate --format json` の `config` が `null` かで移行済みを読む手順を削除した。版は `features` の名前で、移行済みかは `bundle.config` で、今日の日付は `bundle.today` で読む。バンドルが見つからなければ、`candidates` を示して利用者に確認する
