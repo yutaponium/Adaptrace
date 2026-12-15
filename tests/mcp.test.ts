@@ -216,6 +216,49 @@ test("sync_plan says a missing Backlog.md directory is not synced, not a plan to
   expect(result.text).toContain("not synced with Backlog.md");
 });
 
+test("sync_plan shows the errors a sync would bring, as the CLI preview does", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "adaptrace-mcp-sync-"));
+  const { mkdir } = await import("node:fs/promises");
+  const put = async (path: string, text: string) => {
+    await mkdir(join(dir, path, ".."), { recursive: true });
+    await writeFile(join(dir, path), text);
+  };
+  const other = new Client({ name: "test", version: "0" });
+  try {
+    await put("b/index.md", "# B\n");
+    await put("b/adaptrace.yml", "format: 2\n");
+    await put(
+      "backlog/config.yml",
+      'statuses: ["To Do", "Done"]\ntask_prefix: "back"\n',
+    );
+    await put(
+      "backlog/tasks/back-1 - A.md",
+      "---\nid: BACK-1\ntitle: A\nstatus: To Do\ndependencies: [BACK-2]\n---\n\nA.\n",
+    );
+    await put(
+      "backlog/tasks/back-2 - B.md",
+      "---\nid: BACK-2\ntitle: B\nstatus: To Do\ndependencies: [BACK-1]\n---\n\nB.\n",
+    );
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    await createServer({
+      bundle: join(dir, "b"),
+      backlog: join(dir, "backlog"),
+    }).connect(a);
+    await other.connect(b);
+    const result = await other.callTool({ name: "sync_plan", arguments: {} });
+    const [first] = result.content as { type: string; text: string }[];
+    const plan = JSON.parse(first?.text ?? "{}");
+    expect(
+      plan.errors.some((e: { message: string }) =>
+        e.message.includes("the sync would bring this error"),
+      ),
+    ).toBe(true);
+  } finally {
+    await other.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test("propose_document keeps type and title from the arguments and paths literal", async () => {
   const result = (
     await call("propose_document", {

@@ -39,6 +39,13 @@ export async function readBodyFile(
         });
   // The frontmatter is written with LF and no BOM; so is the body.
   const body = raw.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+  // An empty body would erase the text and, by review, be recorded as a
+  // change that keeps the meaning; MCP refuses it too.
+  if (body.trim() === "") {
+    throw new UsageError(
+      `--body-file '${given}' is empty: it takes the whole new body; leave it out to record without changing the body`,
+    );
+  }
   if (body.startsWith("---")) {
     throw new UsageError(
       `--body-file '${given}' starts with '---': it takes the body alone, and the frontmatter stays as it is`,

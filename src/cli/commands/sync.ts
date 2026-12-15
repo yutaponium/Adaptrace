@@ -10,7 +10,8 @@ import {
 import { loadBacklog } from "../../backlog-files";
 import { entryCheck } from "../../conformance";
 import { plural, syncToJson } from "../../output";
-import { type Refusal, withRefused } from "../../refusal";
+import { type Refusal, refusal, withRefused } from "../../refusal";
+import { addSyncErrors } from "../../sync-errors";
 import { changedSince } from "../../write-check";
 import {
   type Command,
@@ -97,6 +98,8 @@ export async function runSync({ bundleDir, values }: Context): Promise<number> {
     resolveTasks,
     generatedBy: `adaptrace/${pkg.version}`,
   });
+  // Shown in the preview too; nothing is written with them.
+  const errors = addSyncErrors(bundle, plan);
   const write = values.write ?? false;
   // What refused the write (ADR-107): shown with the plan, as the other
   // commands show it.
@@ -118,7 +121,12 @@ export async function runSync({ bundleDir, values }: Context): Promise<number> {
       ).map((p) => posix.join(backlogDir, p)),
     ];
     if (changed.length > 0) refused = changedRefusal(changed).refusals;
-    else await applySync(plan, bundle.root, backlogDir);
+    else if (errors.length > 0) {
+      const message = `the sync would have errors: ${errors
+        .map((i) => `${i.file}: ${i.message}`)
+        .join("; ")}`;
+      refused = [refusal("change-has-errors", null, message)];
+    } else await applySync(plan, bundle.root, backlogDir);
   }
   // Nothing was written: shown as a plan, with the refusal after it.
   const applied = write && refused.length === 0;
