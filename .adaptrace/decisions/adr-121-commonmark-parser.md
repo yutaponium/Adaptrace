@@ -6,12 +6,12 @@ depends_on:
   - /decisions/adr-012-mcp-server.md
   - /decisions/adr-120-index.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-15T15:06:00Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-15T18:23:52Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T18:23:52Z }
-content_sha256: { frontmatter: "v1:8fdddbff5318adc2596211ec516656540a8d01698da57b569977903877e3dafa", body: "v1:8c9b4309d780c695a5a34d0ff7befb0a20218ec531245beff491761677a67f7d" }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-15T18:29:59Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T18:29:59Z }
+content_sha256: { frontmatter: "v1:8fdddbff5318adc2596211ec516656540a8d01698da57b569977903877e3dafa", body: "v1:610281941fc172a31510335df97181086eaf4592320d76b23bb6d8c807892907" }
 dependency_versions:
-  /decisions/adr-012-mcp-server.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: 8fdddbff/8c9b4309 }
-  /decisions/adr-120-index.md: { by: claude-code/claude-opus-5-5, at: 2026-12-15T15:40:15Z, of: 8fdddbff/8c9b4309 }
+  /decisions/adr-012-mcp-server.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: 8fdddbff/61028194 }
+  /decisions/adr-120-index.md: { by: claude-code/claude-opus-5-5, at: 2026-12-15T15:40:15Z, of: 8fdddbff/61028194 }
 verified:
   - { by: claude-code/claude-opus-5-5, at: 2026-12-15T15:06:26Z }
   - { by: claude-code/claude-opus-5-5, at: 2026-12-15T15:38:23Z }
@@ -33,7 +33,7 @@ verified:
 - 構文木から、リンク（`link`）と参照形式のリンク（`linkReference`）を集める。参照形式のリンクは、最初の定義のリンク先を、使った行で報告する
 - これまでどおり、画像、自動リンク（`<https://...>`）、脚注（`[^1]`）、リスト項目の先頭のチェックボックス（`- [x]`）は、リンクとして扱わない
 - コードブロックの行（`log.md` の見出しの確認などで使う）も、同じ構文木から求める
-- 解析の時間には上限を設けない。引用やリストの入れ子が極端に深い本文と、入れ子の画像を何千段も重ねた本文は、解析に数秒から数分かかる。これは既知の制限とする（メンテナーの判断）
+- 解析の時間には上限を設けない。引用、リスト、画像、強調の入れ子が極端に深い本文は、解析に数秒から数分かかる。これは既知の制限とする（メンテナーの判断）
 - 理由：Adaptraceが読むのは、利用者自身のリポジトリの文書であり、信頼できない入力ではない。同じパーサーを使うremarkやmarkdownlintなども、こうした入力を防いでいない。パーサーの外の簡単な規則で遅くなる入力を事前に当てる方法は、レビューのたびに、すり抜ける入力か、誤って断る普通の文書が見つかり、収束しなかった（行頭の記号の数、本文の大きさ、コードの除外、角括弧の入れ子の深さを試した）。別のスレッドやプロセスで時間の上限を設けて解析する案は、作りが重く、普段の実行も遅くなるので採らなかった
 - 構文木は再帰せずにたどる。深い入れ子でも、スタックはあふれない
 - 行番号は、パーサーの行ではなく、LFの数から求める。パーサーは単独のCRも行の終わりとし、先頭のBOMを位置に数えないためである

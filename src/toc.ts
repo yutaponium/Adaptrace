@@ -3,6 +3,7 @@
 // path removed. A directory without index.md gets one, linked from the
 // index.md of its parent. Pure: the CLI reads and writes the files.
 import { posix } from "node:path";
+import { DELIMITER } from "./frontmatter";
 import { FOLDERS } from "./init";
 import {
   extractLinks,
@@ -56,7 +57,9 @@ function headingFor(dir: string, given: string | undefined): string | null {
 // The link text, with what would end it escaped, and the target, with
 // what would end it encoded.
 export function tocLine(title: string, target: string): string {
-  const text = title.replace(/([\\[\]])/g, "\\$1").replace(/[\r\n]+/g, " ");
+  // A backtick or "<" could open a code span, an autolink or inline HTML
+  // that runs over the "](".
+  const text = title.replace(/([\\[\]`<])/g, "\\$1").replace(/[\r\n]+/g, " ");
   const href = target
     .replace(/%/g, "%25")
     .replace(/#/g, "%23")
@@ -67,15 +70,38 @@ export function tocLine(title: string, target: string): string {
     .replace(/\(/g, "%28")
     .replace(/\)/g, "%29")
     .replace(/</g, "%3C")
-    .replace(/>/g, "%3E");
-  return `* [${text}](${href})`;
+    .replace(/>/g, "%3E")
+    .replace(/`/g, "%60");
+  // A ":" before any "/" would read as a URL scheme.
+  return `* [${text}](${/^[^/]*:/.test(href) ? `./${href}` : href})`;
+}
+
+// The frontmatter, as validate leaves it out of the body, and the body
+// after it, from line `line` (0-based) of the text.
+function splitFront(text: string): {
+  front: string;
+  body: string;
+  line: number;
+} {
+  const lines = text.split("\n");
+  const delimiter = (l: string | undefined) =>
+    DELIMITER.test((l ?? "").replace(/^\uFEFF/, "").replace(/\r$/, ""));
+  const end = delimiter(lines[0])
+    ? lines.findIndex((l, i) => i > 0 && delimiter(l))
+    : -1;
+  if (end === -1) return { front: "", body: text, line: 0 };
+  const front = lines.slice(0, end + 1).join("\n");
+  // The newline after the closing "---" goes with the frontmatter.
+  const cut = Math.min(front.length + 1, text.length);
+  return { front: text.slice(0, cut), body: text.slice(cut), line: end + 1 };
 }
 
 // The bundle paths each line links to, as validate reads the links
 // (extractLinks, CommonMark): code, images and autolinks are left out.
 function lineTargets(text: string, file: string): Map<number, Set<string>> {
   const targets = new Map<number, Set<string>>();
-  for (const link of extractLinks(text, 0)) {
+  const { body, line } = splitFront(text);
+  for (const link of extractLinks(body, line)) {
     const resolved = resolvePath(link.target, file);
     if (resolved === null) continue;
     const set = targets.get(link.line) ?? new Set<string>();
@@ -88,7 +114,8 @@ function lineTargets(text: string, file: string): Map<number, Set<string>> {
 // The bundle paths a file links to, as many times as linked, sorted.
 function allTargets(text: string | null, file: string): string[] {
   if (text === null) return [];
-  return linkSpans(text, 0)
+  const { body, line } = splitFront(text);
+  return linkSpans(body, line)
     .flatMap((l) => {
       const resolved = resolvePath(l.target, file);
       return resolved === null ? [] : [resolved];
@@ -109,7 +136,14 @@ function links(text: string, file: string, path: string): number[] {
 // Adds a list line at the end: right after a list line, else after a
 // blank line.
 function append(text: string, line: string): string {
+  const { front, body: rest } = splitFront(text);
   const eol = text.includes("\r\n") ? "\r\n" : "\n";
+  // After a closing "---" with no newline, one goes in first.
+  const head = front === "" || /\n$/.test(front) ? front : `${front}${eol}`;
+  return head + appendBody(rest, line, eol);
+}
+
+function appendBody(text: string, line: string, eol: string): string {
   // Blank lines at the end go, those with spaces too: one left before the
   // new item would make the list loose.
   const body = text.replace(/(?:\r?\n[ \t]*)*$/, "");
@@ -165,7 +199,8 @@ export function planToc(
     // Only a list item or a paragraph that is that one line is removed:
     // one that goes on to the next line would leave the rest of it behind,
     // and a heading the text of its section.
-    const split = linkSpans(text, 0).some(
+    const { body, line } = splitFront(text);
+    const split = linkSpans(body, line).some(
       (l) =>
         resolvePath(l.target, file) === path &&
         (l.blockLine !== l.line ||
@@ -275,8 +310,8 @@ export function planToc(
     };
     const same =
       f.before === null ||
-      outline(f.before, touched).join("\n") ===
-        outline(f.text, touched).join("\n");
+      outline(splitFront(f.before).body, touched).join("\n") ===
+        outline(splitFront(f.text).body, touched).join("\n");
     if (want.join("\n") !== got.join("\n") || !same) {
       return {
         code: "unsafe-edit",

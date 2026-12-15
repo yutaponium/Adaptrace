@@ -57,8 +57,41 @@ test("tocLine escapes the title and encodes the target", () => {
   expect(tocLine("A [b]", "a b(1).md")).toBe("* [A \\[b\\]](a%20b%281%29.md)");
 });
 
+test("the frontmatter of an index.md is not read as Markdown", () => {
+  const text = "---\nnotes: |\n  ```\n---\n# T\n\n* [A](a.md)\n";
+  const removed = ok(
+    planToc(files({ "t/index.md": text }), [], ["t/a.md"], undefined),
+  );
+  expect(removed.files[0]?.text).toBe("---\nnotes: |\n  ```\n---\n# T\n\n");
+  const added = ok(
+    planToc(
+      files({ "t/index.md": text }),
+      [{ path: "t/b.md", title: "B" }],
+      [],
+      undefined,
+    ),
+  );
+  expect(added.files[0]?.text).toBe(`${text}* [B](b.md)\n`);
+  // A frontmatter and nothing after it.
+  const bare = ok(
+    planToc(
+      files({ "t/index.md": "---\na: 1\n---" }),
+      [{ path: "t/b.md", title: "B" }],
+      [],
+      undefined,
+    ),
+  );
+  expect(bare.files[0]?.text).toBe("---\na: 1\n---\n* [B](b.md)\n");
+});
+
 test("a line tocLine writes is read back as a link to the document", () => {
-  for (const name of ["a b(1)<2>%.md", "issue#12?.md", "a\\b&amp;c.md"]) {
+  for (const name of [
+    "a b(1)<2>%.md",
+    "issue#12?.md",
+    "a\\b&amp;c.md",
+    "note:x.md",
+    "a`b.md",
+  ]) {
     const path = `t/${name}`;
     const text = `# T\n\n${tocLine("N", name)}\n`;
     const plan = ok(
@@ -81,7 +114,17 @@ test("a line tocLine writes is read back as a link to the document", () => {
       ).present,
     ).toEqual([path]);
   }
-  for (const title of ["A [b]", "c]", "[d", "e\\", "f\\]", "g `h` [i](j)"]) {
+  for (const title of [
+    "A [b]",
+    "c]",
+    "[d",
+    "e\\",
+    "f\\]",
+    "g `h` [i](j)",
+    "a`b",
+    "`k",
+    "<x y='](z)'>",
+  ]) {
     const text = `# T\n\n${tocLine(title, "a b(1)<2>%.md")}\n`;
     const plan = ok(
       planToc(
