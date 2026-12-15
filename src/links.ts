@@ -55,12 +55,17 @@ export interface LinkSpan extends BodyLink {
   // CommonMark reads as one paragraph).
   blockLine: number;
   blockEndLine: number;
-  // Whether that is a list item.
-  inList: boolean;
 }
 
-// The links of extractLinks, each with the lines of what holds it.
-export function linkSpans(body: string, firstLine = 1): LinkSpan[] {
+interface ReadLink {
+  target: string;
+  node: Nodes;
+  // The list item that holds the link, or else the outermost block.
+  holder: Nodes;
+}
+
+// The syntax tree and its links, as extractLinks reads them.
+function readLinks(body: string): { root: Root; links: ReadLink[] } {
   const root = parseMarkdown(body);
   const definitions = new Map<string, string>();
   const parents = new Map<Nodes, Parent>();
@@ -71,17 +76,16 @@ export function linkSpans(body: string, firstLine = 1): LinkSpan[] {
       if (!definitions.has(d.identifier)) definitions.set(d.identifier, d.url);
     }
   });
-  const links: LinkSpan[] = [];
   const holder = (node: Nodes): Nodes => {
     let n = node;
     for (let p = parents.get(n); p !== undefined; p = parents.get(n)) {
-      if (p.type === "listItem" || p.type === "root") {
-        return p.type === "listItem" ? (p as Nodes) : n;
-      }
+      if (p.type === "listItem") return p as Nodes;
+      if (p.type === "root") return n;
       n = p as Nodes;
     }
     return n;
   };
+  const links: ReadLink[] = [];
   walk(root, (node) => {
     let target: string | undefined;
     if (node.type === "link") {
@@ -100,20 +104,68 @@ export function linkSpans(body: string, firstLine = 1): LinkSpan[] {
       }
       target = definitions.get(node.identifier);
     }
-    const line = node.position?.start.line;
-    const held = holder(node);
-    const block = held.position;
-    if (target && line !== undefined && block !== undefined) {
-      links.push({
-        target,
-        line: firstLine + line - 1,
-        blockLine: firstLine + block.start.line - 1,
-        blockEndLine: firstLine + block.end.line - 1,
-        inList: held.type === "listItem",
-      });
-    }
+    if (target) links.push({ target, node, holder: holder(node) });
   });
-  return links;
+  return { root, links };
+}
+
+// The links of extractLinks, each with the lines of what holds it.
+export function linkSpans(body: string, firstLine = 1): LinkSpan[] {
+  const spans: LinkSpan[] = [];
+  for (const { target, node, holder } of readLinks(body).links) {
+    const line = node.position?.start.line;
+    const block = holder.position;
+    if (line === undefined || block === undefined) continue;
+    spans.push({
+      target,
+      line: firstLine + line - 1,
+      blockLine: firstLine + block.start.line - 1,
+      blockEndLine: firstLine + block.end.line - 1,
+    });
+  }
+  return spans;
+}
+
+function text(node: Nodes): string {
+  if ("value" in node) return node.value;
+  if ("children" in node)
+    return node.children.map((c) => text(c as Nodes)).join("");
+  return "";
+}
+
+// The blocks of the body in order (paragraphs, headings, code, HTML,
+// breaks, definitions), each as the containers it is in, its type and its
+// text, leaving out the list items (or outermost blocks) that hold a link
+// for which `skip` is true. Two bodies with the same outline differ only
+// in what was left out.
+export function outline(
+  body: string,
+  skip: (target: string) => boolean,
+): string[] {
+  const { root, links } = readLinks(body);
+  const left = new Set(
+    links.filter((l) => skip(l.target)).map((l) => l.holder),
+  );
+  const out: string[] = [];
+  const go = (node: Nodes, path: string) => {
+    if (left.has(node)) return;
+    if (node.type === "list") {
+      for (const c of node.children)
+        go(c, `${path}>${node.ordered ? "ol" : "ul"}`);
+    } else if (node.type === "listItem" || node.type === "blockquote") {
+      for (const c of node.children) go(c as Nodes, `${path}>${node.type}`);
+    } else if (node.type === "root") {
+      for (const c of node.children) go(c as Nodes, path);
+    } else if (node.type === "heading") {
+      out.push(`${path}>h${node.depth}:${text(node)}`);
+    } else if (node.type === "definition") {
+      out.push(`${path}>definition:${node.identifier}:${node.url}`);
+    } else {
+      out.push(`${path}>${node.type}:${text(node)}`);
+    }
+  };
+  go(root, "");
+  return out;
 }
 
 // Calls `visit` for each body line outside code blocks (fenced or

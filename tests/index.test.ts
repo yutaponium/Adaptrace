@@ -130,6 +130,20 @@ test("planToc refuses a change that would not read back as planned", () => {
   expect(planToc(ordered, [], ["t/a.md"], undefined)).toMatchObject({
     code: "unsafe-edit",
   });
+  for (const text of [
+    "[B](b.md)\n* [A](a.md)\n---\n",
+    "Text\n1. [A](a.md)\n2. Plain item\n",
+  ]) {
+    expect(
+      planToc(files({ "t/index.md": text }), [], ["t/a.md"], undefined),
+    ).toMatchObject({ code: "unsafe-edit" });
+  }
+  const numbered = files({
+    "t/index.md": "# T\n\n1. [A](a.md)\n2. [B](b.md)\n",
+  });
+  expect(ok(planToc(numbered, [], ["t/a.md"], undefined)).files[0]?.text).toBe(
+    "# T\n\n2. [B](b.md)\n",
+  );
   const quoted = files({
     "t/index.md": "# T\n\n> * [A](a.md)\n> * [B](b.md)\n",
   });

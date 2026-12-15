@@ -4,7 +4,7 @@
 // index.md of its parent. Pure: the CLI reads and writes the files.
 import { posix } from "node:path";
 import { FOLDERS } from "./init";
-import { extractLinks, linkSpans, resolvePath } from "./links";
+import { extractLinks, linkSpans, outline, resolvePath } from "./links";
 
 export const INDEX_FILE = "index.md";
 
@@ -75,16 +75,13 @@ function lineTargets(text: string, file: string): Map<number, Set<string>> {
   return targets;
 }
 
-// The bundle paths a file links to, each with whether it is in a list
-// item ("path\tlist"), as many times as linked, sorted.
+// The bundle paths a file links to, as many times as linked, sorted.
 function allTargets(text: string | null, file: string): string[] {
   if (text === null) return [];
   return linkSpans(text, 0)
     .flatMap((l) => {
       const resolved = resolvePath(l.target, file);
-      return resolved === null
-        ? []
-        : [`${resolved}\t${l.inList ? "list" : "block"}`];
+      return resolved === null ? [] : [resolved];
     })
     .sort();
 }
@@ -218,21 +215,29 @@ export function planToc(
   }
   const changed = [...files.values()].filter((f) => f.before !== f.text);
   // Read back as validate reads it, each file links to what it did, less
-  // the removed paths, and to the added ones in list items; the other links
-  // stay in a list item or out of one as they were. Else a line went where
-  // it is not read as a link (in a code block or an HTML block left open,
-  // say), or the change touched other links (a list that became paragraph
-  // text): a person fixes the file first.
+  // the removed paths, and to the added ones; and, leaving out the list
+  // items of those, its blocks are as they were. Else a line went where it
+  // is not read as a link (in a code block or an HTML block left open,
+  // say), or the change touched other content (a list that became
+  // paragraph text, a paragraph that became a heading): a person fixes the
+  // file first.
   for (const f of changed) {
     const drop = gone.get(f.path) ?? new Set<string>();
+    const add = added.get(f.path) ?? [];
     const want = [
-      ...allTargets(f.before, f.path).filter(
-        (t) => !drop.has(t.split("\t")[0] ?? ""),
-      ),
-      ...(added.get(f.path) ?? []).map((p) => `${p}\tlist`),
+      ...allTargets(f.before, f.path).filter((t) => !drop.has(t)),
+      ...add,
     ].sort();
     const got = allTargets(f.text, f.path);
-    if (want.join("\n") !== got.join("\n")) {
+    const touched = (target: string) => {
+      const p = resolvePath(target, f.path);
+      return p !== null && (drop.has(p) || add.includes(p));
+    };
+    const same =
+      f.before === null ||
+      outline(f.before, touched).join("\n") ===
+        outline(f.text, touched).join("\n");
+    if (want.join("\n") !== got.join("\n") || !same) {
       return {
         code: "unsafe-edit",
         path: f.path,
