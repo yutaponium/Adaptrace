@@ -78,7 +78,7 @@ Adaptraceのskillに共通の決まり。
   - `adaptrace new`、`supersede`、`sync`、`stamp`、`set`、`link`、`review` など、`--write` で書き込むコマンドは、記録を自分で書く。その後に本文を変えるときも、上のとおり `--body-file` で渡す
   - `missing-content-hash` は、`content_sha256` がなく、記録のない変更を調べられない文書である。`validate --strict` で失敗する。`adaptrace new` が作った文書には、`content_sha256` がある。既存の文書は変えず、`validate` のメッセージの案内を利用者に示す。案内の `adaptrace migrate <文書> --by` は、内容が記録のとおりだと利用者が確認した文書にだけ使う。エージェントは、自分が書いていない文書を確認したことにしない。`unknown-hash-method` では、文書を変えず、Adaptraceを新しい版にするよう利用者に伝える。`content_sha256` と `sha256` を手で書かない
 - **Adaptraceの版**（ADR-115）：作業の初めに、`adaptrace info --format json` を実行する。バンドルが既定の `.adaptrace` でなければ `--bundle <ディレクトリ>` を付ける。使い方の誤りで終わるか、JSONが出力されなければ、`info` のない古い版である。記録を書く前に、Adaptraceを新しい版にするよう利用者に伝えて、作業を中止する。`features` に `body-file`、`dedupe`、`new-at`、`refused-json`、`timezone`、`today` のどれかがないときも、同じく中止する。続けて、`bundle` を次のとおりに読む
-  - `found` が `false` なら、バンドルがない。skillの手順にバンドルがないときの扱いがあれば、それに従う。なければ、`candidates` を示して、バンドルの場所を利用者に確認する。候補が1つでも、確認せずに決めない。決めたら、以降のすべてのコマンドに `--bundle <ディレクトリ>` を付け、`info` を実行し直す
+  - `found` が `false` なら、指定した場所にバンドルがない。`candidates` があれば、先にそれを示して、バンドルの場所を利用者に確認する。候補が1つでも、確認せずに決めない。決めたら、以降のすべてのコマンドに `--bundle <ディレクトリ>` を付け、`info` を実行し直す。`candidates` が空か、利用者がどの候補でもないと答えたときだけ、skillの手順にあるバンドルがないときの扱い（`init` で作るなど）に従う。なければ、利用者にバンドルの場所を尋ねる
   - `config` が `ok` なら、移行済みである。規則に合わない文書は、書き込むときにコマンドが断り、対処を示す
   - `config` が `missing` か `older` なら、まだ移行されていない。書き込まず、`migrate` のコマンドでバンドル全体を移行するよう利用者に案内し、移行が済んでから作業を始める。`migrate` は、移行前のバンドルにコミットしていない変更があると断る。利用者が移行しないなら、作業を中止する
   - `config` が `newer` なら、新しい版のAdaptraceで書かれたバンドルである。Adaptraceを新しい版にするよう伝えて、作業を中止する
