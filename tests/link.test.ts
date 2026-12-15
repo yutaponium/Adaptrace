@@ -1264,6 +1264,23 @@ test("link --dedupe leaves a target written twice once, writing only modified (A
   expect(again.err()).toContain("only once");
   mock.restore();
 
+  // A target whose document is gone: a usage error (--remove takes it off).
+  const gone = capture();
+  expect(
+    await run([
+      "link",
+      "tasks/account.md",
+      "--dedupe",
+      "depends_on=/decisions/none.md",
+      "--by",
+      "human:sato",
+      "--bundle",
+      dir,
+    ]),
+  ).toBe(2);
+  expect(gone.err()).toContain("--remove");
+  mock.restore();
+
   // With --meaning-changed alone, or given to --remove too: a usage error.
   for (const extra of [
     ["--meaning-changed"],

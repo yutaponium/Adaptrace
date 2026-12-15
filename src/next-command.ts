@@ -38,6 +38,16 @@ export function migrateReviewedCommand(root: string, path: string): string {
 }
 
 // stamp on one document, recording its content as it is.
+// The link --dedupe that leaves a repeated dependency once (ADR-113).
+export function dedupeCommand(
+  root: string,
+  path: string,
+  key: string,
+  target: string,
+): string {
+  return `adaptrace link ${word(path)} --dedupe ${word(`${key}=/${target}`)} --by <you> --bundle ${word(root)}`;
+}
+
 export function stampCommand(root: string, path: string): string {
   return `adaptrace stamp ${word(path)} --by <you> --bundle ${word(root)}`;
 }

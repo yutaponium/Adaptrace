@@ -309,11 +309,13 @@ export function planLink(
     const list = listOf(key);
     if ("error" in list) return list;
     const to = namedDocument(bundle, value);
-    const want = givenAs(value);
-    const matches = (v: string) =>
-      to !== null
-        ? dependencyTarget(bundle, v, path) === to
-        : writtenAs(v, path) === want;
+    // A target that no longer exists stays an error when left once:
+    // --remove takes it off.
+    if (to === null)
+      return usageError(
+        `'${value}' is not a document; to take off a dependency whose document is gone, use --remove`,
+      );
+    const matches = (v: string) => dependencyTarget(bundle, v, path) === to;
     const hits = list.filter(matches);
     if (hits.length === 0)
       return {
@@ -332,7 +334,7 @@ export function planLink(
       list.length,
       ...list.filter((v, i) => i === first || !matches(v)),
     );
-    deduped.push({ key, to: to === null ? (hits[0] ?? value) : `/${to}` });
+    deduped.push({ key, to: `/${to}` });
   }
   const added: { key: string; to: string }[] = [];
   // Added, and not compared with before: written against as it is now.
