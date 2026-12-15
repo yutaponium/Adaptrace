@@ -53,7 +53,7 @@ This is a guide to the steps, not a rule of its own. When it differs from the st
 
 | Where | How to write | Example |
 |---|---|---|
-| A document passed to a command | Path inside the bundle. No leading `/` | `adaptrace coverage --milestone milestones/release-1.md` |
+| A document passed to a command | The path in the bundle. A leading `/` and `.md` may be there or not; this skill writes it without `/` and with `.md` | `adaptrace coverage --milestone milestones/release-1.md` |
 | The value of a frontmatter key | Path inside the bundle. With a leading `/` | `depends_on: /tasks/login-mfa.md` |
 
 ## Shared conventions

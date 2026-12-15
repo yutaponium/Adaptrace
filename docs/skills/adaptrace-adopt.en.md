@@ -45,7 +45,7 @@ This is a guide to the steps, not a rule of its own. When it differs from the st
 
 | Where | How to write | Example |
 |---|---|---|
-| A document passed to a command | Path inside the bundle, without a leading `/` | `adaptrace impact requirements/req-1-mfa.md` |
+| A document passed to a command | The path in the bundle. A leading `/` and `.md` may be there or not; this skill writes it without `/` and with `.md` | `adaptrace impact requirements/req-1-mfa.md` |
 | The value of a dependency key | Path inside the bundle, with a leading `/` | `satisfies: /requirements/req-1-mfa.md` |
 | The value of `resource` | Path relative to the stand-in document, starting with `./` or `../` | `resource: ../../pm/schedule.xlsx` |
 
@@ -140,7 +140,7 @@ The created documents are often connected to requirements and decisions. For exa
 Decide the values of the frontmatter for each document. The documents are created with `adaptrace new` in step 5 ("Recording dates and times, and changing the frontmatter" in "Shared conventions"). Do not write the frontmatter by hand.
 
 ```bash
-adaptrace new requirements/mfa --type Requirement --title "Add MFA to login" --set owner=sato --set derived_from=null --body-file .adaptrace/requirements/mfa.md.body --at 2026-11-10T10:00:00+09:00 --by human:sato --created-at 2026-09-01T10:00:00+09:00 --created-by human:tanaka
+adaptrace new requirements/mfa.md --type Requirement --title "Add MFA to login" --set owner=sato --set derived_from=null --body-file .adaptrace/requirements/mfa.md.body --at 2026-11-10T10:00:00+09:00 --by human:sato --created-at 2026-09-01T10:00:00+09:00 --created-by human:tanaka
 ```
 
 - The values in the example: use for `type` the names the bundle uses. Take `title` from the heading or content of the body. Write `owner` only when the document says so; otherwise ask. `derived_from=null` is an example for when the user confirmed there is no basis
@@ -216,7 +216,7 @@ adaptrace new requirements/mfa --type Requirement --title "Add MFA to login" --s
 - If `stale` reports `resource-missing`, the path is wrong or the file cannot be read. Check the path and tell the user
 
 ```bash
-adaptrace new requirements/requirements-spec --type Requirement --title "Member site requirements specification" --set resource=../../docs/requirements.md --set "sources=Customer RFP" --body-file .adaptrace/requirements/requirements-spec.md.body --by claude-code/claude-opus-5-5
+adaptrace new requirements/requirements-spec.md --type Requirement --title "Member site requirements specification" --set resource=../../docs/requirements.md --set "sources=Customer RFP" --body-file .adaptrace/requirements/requirements-spec.md.body --by claude-code/claude-opus-5-5
 ```
 
 - `sources=Customer RFP` is an example of a basis in material outside the bundle. After writing, write the 64 hex digits that `stale` reported to `resource_sha256`

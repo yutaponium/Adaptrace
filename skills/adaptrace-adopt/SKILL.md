@@ -40,7 +40,7 @@ description: 既存のリポジトリのファイルをAdaptraceのバンドル�
 
 | 場面 | 書き方 | 例 |
 |---|---|---|
-| コマンドに渡す文書 | バンドルの中のパス。先頭に `/` を付けない | `adaptrace impact requirements/req-1-mfa.md` |
+| コマンドに渡す文書 | バンドルの中のパス。先頭の `/` と `.md` は、あってもなくてもよい。このskillでは、`/` を付けず、`.md` を付けて書く | `adaptrace impact requirements/req-1-mfa.md` |
 | 依存関係のキーの値 | バンドルの中のパス。先頭に `/` を付ける | `satisfies: /requirements/req-1-mfa.md` |
 | `resource` の値 | 代わりの文書からの相対パス。`./` か `../` から書く | `resource: ../../pm/schedule.xlsx` |
 
@@ -135,7 +135,7 @@ Adaptraceのskillに共通の決まり。場面を限って使う決まりは、
 文書ごとに、フロントマターの値を決める。文書は、手順5で `adaptrace new` で作る（「共通の書き方」の「日時の記録とフロントマターの変更」）。フロントマターは手で書かない。
 
 ```bash
-adaptrace new requirements/mfa --type Requirement --title "ログインにMFAを入れる" --set owner=sato --set derived_from=null --body-file .adaptrace/requirements/mfa.md.body --at 2026-11-10T10:00:00+09:00 --by human:sato --created-at 2026-09-01T10:00:00+09:00 --created-by human:tanaka
+adaptrace new requirements/mfa.md --type Requirement --title "ログインにMFAを入れる" --set owner=sato --set derived_from=null --body-file .adaptrace/requirements/mfa.md.body --at 2026-11-10T10:00:00+09:00 --by human:sato --created-at 2026-09-01T10:00:00+09:00 --created-by human:tanaka
 ```
 
 - 例の値：`type` はバンドルで使っている名前にそろえる。`title` は本文の見出しや内容から決める。`owner` は文書に書いてあるときだけ書き、なければ尋ねる。`derived_from=null` は、根拠がないと利用者が確認したときの例である
@@ -211,7 +211,7 @@ adaptrace new requirements/mfa --type Requirement --title "ログインにMFAを
 - `stale` が `resource-missing` と示したら、パスが誤っているか、ファイルが読めない。パスを確認し、利用者に知らせる
 
 ```bash
-adaptrace new requirements/requirements-spec --type Requirement --title "会員サイトの要件定義書" --set resource=../../docs/requirements.md --set sources=顧客のRFP --body-file .adaptrace/requirements/requirements-spec.md.body --by claude-code/claude-opus-5-5
+adaptrace new requirements/requirements-spec.md --type Requirement --title "会員サイトの要件定義書" --set resource=../../docs/requirements.md --set sources=顧客のRFP --body-file .adaptrace/requirements/requirements-spec.md.body --by claude-code/claude-opus-5-5
 ```
 
 - `sources=顧客のRFP` は、バンドルの外の資料を根拠にする例である。書いた後に、`stale` が示した64桁を `resource_sha256` に書く

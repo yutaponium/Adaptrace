@@ -48,7 +48,7 @@ This is a guide to the steps, not a rule of its own. When it differs from the st
 
 | Where | How to write | Example |
 |---|---|---|
-| A document passed to a command | Path inside the bundle. No leading `/` | `adaptrace progress change-requests/cr-011-csv-export.md` |
+| A document passed to a command | The path in the bundle. A leading `/` and `.md` may be there or not; this skill writes it without `/` and with `.md` | `adaptrace progress change-requests/cr-011-csv-export.md` |
 | A link in the body | Relative path from that document | `[Change control meeting on November 26](../meetings/2026-11-26.md)` |
 
 ## Shared conventions

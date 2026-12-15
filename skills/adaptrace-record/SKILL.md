@@ -36,7 +36,7 @@ description: 顧客や関係者とのやり取り（メール、電話、チャ�
 - **連絡先をバンドルに書かない。** メールアドレス、電話番号、署名は、記録にも、ほかの文書にも書かない。書かなかったことを利用者に伝える
 - 要件や範囲を変える要望は、このskillで要件を書き換えない。変更要求として受け付けるよう案内する（skill `adaptrace-change-request`）
 - 文書は `adaptrace new` で作る。文書のファイルを直接作らない。本文は `<文書のパス>.body` に書き、`--body-file` で渡す。`adaptrace new` がエラーを示したら、`--write` を付けても書き込まれない。原因を利用者に説明し、値を修正してから、もう一度実行する
-- 既存の文書は変更しない。既存のタスクが終わった、判断が変わったなどの話が出たら、報告で示し、別に扱うよう案内する（手順5）。このskillで作った文書は、承認の後に利用者が事実を補ったら、差分を示して承認を得てから追記してよい。本文は手で書き換えず、追記した後の本文の全体を `.adaptrace/<文書のパス>.body` に書き（`<文書のパス>` は `.md` まで含める。例：`.adaptrace/communications/2026-11-27-call.md.body`）、`adaptrace stamp <文書> --body-file .adaptrace/<文書のパス>.body --by <エージェント>/<モデルのID> --write` で本文と記録を1回で書く（「共通の書き方」の「日時の記録とフロントマターの変更」）。意味を変えない言い回しの修正なら、`stamp` ではなく `adaptrace review <文書> --body-file .adaptrace/<文書のパス>.body --by <エージェント>/<モデルのID> --write` で書く。見直しの依頼（`review_requested`）のある文書では `--keep-requests` を付け、判断していない依頼を残す。依頼のない文書では付けない。CLIが断るためである。`verified` を書く。フロントマターのキー（`owner`、`due` など）は、手で書かず、`adaptrace set <文書> --set <キー>=<値> --by <エージェント>/<モデルのID> --write` で変える。どのコマンドも、先に `--write` を付けずに実行し、その出力を差分として示す。追記して `generated` が新しくなると、その記録に依存する文書（`derived_from`、`depends_on`、`satisfies`）は `stale` に出る。報告で、見直しの対象として示す
+- 既存の文書は変更しない。既存のタスクが終わった、判断が変わったなどの話が出たら、報告で示し、別に扱うよう案内する（手順5）。このskillで作った文書は、承認の後に利用者が事実を補ったら、差分を示して承認を得てから追記してよい。本文は手で書き換えず、追記した後の本文の全体を `.adaptrace/<文書のパス>.body` に書き（`<文書のパス>` は `.md` まで含める。例：`.adaptrace/communications/2026-11-27-call.md.body`）、`adaptrace stamp <文書> --body-file .adaptrace/<文書のパス>.body --by <エージェント>/<モデルのID> --write` で本文と記録を1回で書く（「共通の書き方」の「日時の記録とフロントマターの変更」）。意味を変えない言い回しの修正なら、`stamp` ではなく `adaptrace review <文書> --body-file .adaptrace/<文書のパス>.body --by human:<ID>` で書く。意味が変わらないことは、利用者に確認する。`review` は見直しの記録なので、`--by` は確認した利用者の `human:<ID>` にする。`--write` を付けずにプレビューを示し、承認を得てから `--write` を付ける。見直しの依頼（`review_requested`）のある文書では `--keep-requests` を付け、判断していない依頼を残す。依頼のない文書では付けない。CLIが断るためである。`verified` を書く。フロントマターのキー（`owner`、`due` など）は、手で書かず、`adaptrace set <文書> --set <キー>=<値> --by <エージェント>/<モデルのID> --write` で変える。どのコマンドも、先に `--write` を付けずに実行し、その出力を差分として示す。追記して `generated` が新しくなると、その記録に依存する文書（`derived_from`、`depends_on`、`satisfies`）は `stale` に出る。報告で、見直しの対象として示す
 - コミットとpushは、利用者に頼まれたときだけ行う
 - 利用者に尋ねるときは、選択肢で尋ねるツール（AskUserQuestion）があれば使う。なければ、番号付きの選択肢を文章で示して、返事を待つ
 
@@ -44,7 +44,7 @@ description: 顧客や関係者とのやり取り（メール、電話、チャ�
 
 | 場面 | 書き方 | 例 |
 |---|---|---|
-| コマンドに渡す文書 | バンドルの中のパス。先頭に `/` を付けない | `adaptrace new communications/2026-11-27-call --type Communication ...` |
+| コマンドに渡す文書 | バンドルの中のパス。先頭の `/` と `.md` は、あってもなくてもよい。このskillでは、`/` を付けず、`.md` を付けて書く | `adaptrace new communications/2026-11-27-call.md --type Communication ...` |
 | フロントマターのキーの値 | バンドルの中のパス。先頭に `/` を付ける | `derived_from: /communications/2026-11-27-call.md` |
 | 本文のリンク（参照） | その文書からの相対パス | `[電話の記録](../communications/2026-11-27-call.md)` |
 
@@ -140,7 +140,7 @@ Adaptraceのskillに共通の決まり。場面を限って使う決まりは、
 3. 書き込まずに、案を表示する。`--set` は、キーごとに1つずつ書く。参加者が複数なら、`--set participants=<名前>` を繰り返す。キーは、`--set` を渡した順に並ぶ。既存の文書に同じ型があれば、その並びの順に渡す
 
    ```bash
-   adaptrace new communications/2026-11-27-call-csv --type Communication --title "山田様からの電話（CSVの文字コード）" --set occurred_at=2026-11-27T15:00:00+09:00 --set channel=phone --set participants=yamada --set participants=sato --body-file .adaptrace/communications/2026-11-27-call-csv.md.body --by <エージェント>/<モデルのID>
+   adaptrace new communications/2026-11-27-call-csv.md --type Communication --title "山田様からの電話（CSVの文字コード）" --set occurred_at=2026-11-27T15:00:00+09:00 --set channel=phone --set participants=yamada --set participants=sato --body-file .adaptrace/communications/2026-11-27-call-csv.md.body --by <エージェント>/<モデルのID>
    ```
 
    - `Communication` には、依存関係のキーを付けない。やり取りから生まれた文書の側が、`derived_from` でこの記録を指す
@@ -186,7 +186,7 @@ content_sha256: { frontmatter: "v1:…", body: "v1:…" }
 - 本文は、手順2と同じく、`.adaptrace/<パス>.md.body` に書いてから案を表示する。記録へのリンクを、相対パスで書いてよい。`--write` で作れば、記録まで済む
 
 ```bash
-adaptrace new tasks/csv-columns --type Task --title "CSVの出力項目の一覧を作る" --set state=to_do --set owner=sato --set due=2026-12-02 --set derived_from=/communications/2026-11-27-call-csv.md --body-file .adaptrace/tasks/csv-columns.md.body --by <エージェント>/<モデルのID>
+adaptrace new tasks/csv-columns.md --type Task --title "CSVの出力項目の一覧を作る" --set state=to_do --set owner=sato --set due=2026-12-02 --set derived_from=/communications/2026-11-27-call-csv.md --body-file .adaptrace/tasks/csv-columns.md.body --by <エージェント>/<モデルのID>
 ```
 
 ## 4. 目次と変更履歴を更新する

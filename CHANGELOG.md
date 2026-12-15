@@ -18,6 +18,7 @@
 
 ### Changed
 
+- skill `adaptrace-supersede`、`adaptrace-minutes`、`adaptrace-weekly`、`adaptrace-review` は、CLIが断ったときの対処を、英語のメッセージの文言ではなく、`refused` の `code` で決めるようにした。今のCLIが出さないメッセージ（コミットしていない移動）の扱いを削除した。`adaptrace-record` と `adaptrace-minutes` は、意味を変えない言い回しの修正を、利用者に確認してから `review --by human:<ID>` で記録するようにした。各skillの「パスの書き方」に、コマンドに渡すパスは先頭の `/` と `.md` があってもなくてもよいことを書き、例を `.md` 付きにそろえた
 - skillは、バンドルに `timezone` がないとき、手順0で利用者にタイムゾーンを確認し、`adaptrace.yml` に書くかを尋ねるようにした。書かないときは、記録の日時がUTC（`Z`）になることを伝え、`today` と `log` に `--timezone` を付ける。`human:<ID>` は、利用者に尋ねるか、確認を得てから使う。任されたときは、既存の記録の `human:<ID>` を候補として示し、本人に選んでもらう。skill `adaptrace-change-decision` と `adaptrace-minutes` は、`.body` を、Readで読んだ本文から作り、差分がないことを確認してから変更を加える
 - skillの共通の節のうち、場面を限って使う決まり（CLIが断ったとき、依存関係を変えるとき、見直しを記録するとき、日時の記録の例外の扱い）を、各skillのフォルダの `reference.md` に移した（ADR-117）。SKILL.mdには、どの場面でどの節を読むかの案内を残した。共通の節は約36KBから約19KBになった。英語の参考訳は `docs/skills/reference.en.md`
 - skillは、`log.md` への1行を `adaptrace log` で書くようにした（ADR-116）。日付の見出しの順、見出しを作る位置、行の形を手で書く手順を削除した。追加する行は `log` のプレビューで示し、承認を得てから `--write` で書く

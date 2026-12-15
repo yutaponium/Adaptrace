@@ -44,7 +44,7 @@ description: Adaptraceのバンドルで、見直し時期を過ぎたリスク�
 
 | 場面 | 書き方 | 例 |
 |---|---|---|
-| コマンドに渡す文書 | バンドルの中のパス。先頭に `/` を付けない | `adaptrace impact risks/idp-lock-in.md` |
+| コマンドに渡す文書 | バンドルの中のパス。先頭の `/` と `.md` は、あってもなくてもよい。このskillでは、`/` を付けず、`.md` を付けて書く | `adaptrace impact risks/idp-lock-in.md` |
 | フロントマターのキーの値 | バンドルの中のパス。先頭に `/` を付ける | `derived_from: /risks/idp-lock-in.md` |
 
 ## 共通の書き方
@@ -165,7 +165,7 @@ Adaptraceのskillに共通の決まり。場面を限って使う決まりは、
 - 型の `index.md` があれば、`* [表示名](ファイル名)` の形で1行を追加する
 
 ```bash
-adaptrace new tasks/sms-send-limit --type Task --title "SMSの送信件数に上限を設ける" --set owner=suzuki --set state=to_do --set due=2026-12-10 --set derived_from=/risks/sms-cost.md --by <エージェント>/<モデルのID>
+adaptrace new tasks/sms-send-limit.md --type Task --title "SMSの送信件数に上限を設ける" --set owner=suzuki --set state=to_do --set due=2026-12-10 --set derived_from=/risks/sms-cost.md --by <エージェント>/<モデルのID>
 ```
 
 ## 3. 書く

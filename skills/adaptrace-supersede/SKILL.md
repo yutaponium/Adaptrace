@@ -43,7 +43,7 @@ description: Adaptraceのバンドルで、ある判断（Decision）を新し�
 
 | 場面 | 書き方 | 例 |
 |---|---|---|
-| コマンドに渡す文書 | バンドルの中のパス。先頭に `/` を付けない | `adaptrace impact decisions/adr-0012-cache.md` |
+| コマンドに渡す文書 | バンドルの中のパス。先頭の `/` と `.md` は、あってもなくてもよい。このskillでは、`/` を付けず、`.md` を付けて書く | `adaptrace impact decisions/adr-0012-cache.md` |
 | フロントマターのキーの値 | バンドルの中のパス。先頭に `/` を付ける | `supersedes: /decisions/adr-0012-cache.md` |
 
 ## 共通の書き方
@@ -127,19 +127,19 @@ Adaptraceのskillに共通の決まり。場面を限って使う決まりは、
 - 書く前に、手順4で `adaptrace supersede` が、古い判断を `deprecated` にし、依存していた文書を付け替えることを伝える。新しい判断を書いた後で、その変更の一覧を示して、改めて承認を得る
 
 ```bash
-adaptrace new decisions/adr-0013-session-db --type Decision --title "ADR-0013 セッションの保存先をデータベースにする" --set state=accepted --body-file .adaptrace/decisions/adr-0013-session-db.md.body --by <エージェント>/<モデルのID>
+adaptrace new decisions/adr-0013-session-db.md --type Decision --title "ADR-0013 セッションの保存先をデータベースにする" --set state=accepted --body-file .adaptrace/decisions/adr-0013-session-db.md.body --by <エージェント>/<モデルのID>
 ```
 - 新しい文書は、`decisions/index.md` に `* [表示名](ファイル名)` の形で1行のリンクを追加する。古い判断の行は、削除も変更もしない
 
 ## 3. 置き換えの変更を確認する
 
 1. `adaptrace supersede <古い判断> <新しい判断> --by human:<ID> --format json` を実行する。書き込まずに、変更の一覧を返す。`--at` は付けない。以降、`supersede` には毎回同じ `--by` を付ける。表示した差分と、書き込む内容の記録者をそろえるためである。`supersede` は、`--by` がないと断る
-   - 終了コード1で、`cannot change the frontmatter of <文書> safely` と出たら、その文書のフロントマターを、利用者に手で修正してもらう。更新案を示してよいが、書くのは承認を得てからにする。修正の後で、もう一度実行する
    - `errors` が `true` なら、`newIssues` のエラーの原因を説明する。そのままでは書き込めない
-   - `was deleted or moved without a commit` と出たら、コミットしていない文書の削除か移動がある。新しい判断が移動した文書かどうかを判定できない。利用者にコミットしてもらってから、もう一度実行する
-   - `then run again (moving its generated would hide it)` と出たら、新しい判断の内容が記録のないまま変わっている。変わった内容を利用者に確認する。承認を得たら、`adaptrace stamp <新しい判断> --by <by> --write` で記録してから、もう一度実行する。`by` は、変更した人を利用者に確認して、その人の `human:<ID>` にする。分からなければ、利用者の `human:<ID>` にする。どちらも、gitの作者などから推測した値は、案として示して確認を得てから使う
-   - `is in the future; fix it first`、`has a record in the future`、`has a record or request in the future` のどれかが出たら、新しい判断の日時か、記録か依頼の日時が今より先である。入力の誤りと考えられるので、正しい日時を利用者に確認し、修正の差分を示して承認を得る
-   - `review_requested in <文書> is not a list; fix it first` と出たら、その文書の `review_requested` の形が正しくない。利用者に手で修正してもらう。更新案を示してよいが、書くのは承認を得てからにする
+   - 断ったら、`reference.md` の「CLIが断ったとき」のとおりに、`--format json` の出力の `refused` の `code` で判断する。英語のメッセージの文言では判断しない。このskillでは、次の `code` を次のように扱う
+     - `unsafe-edit`：その文書のフロントマターを、利用者に手で修正してもらう。更新案を示してよいが、書くのは承認を得てからにする。修正の後で、もう一度実行する
+     - `unrecorded-change`：新しい判断の内容が記録のないまま変わっている。変わった内容を利用者に確認する。承認を得たら、`adaptrace stamp <新しい判断> --by <by> --write` で記録してから、もう一度実行する。`by` は、変更した人を利用者に確認して、その人の `human:<ID>` にする。分からなければ、利用者の `human:<ID>` にする。どちらも、gitの作者などから推測した値は、案として示して確認を得てから使う
+     - `future-date`：`path` の文書の日時か、記録か依頼の日時が今より先である。入力の誤りと考えられるので、正しい日時を利用者に確認し、修正の差分を示して承認を得る
+     - `invalid-review-requested`：その文書の `review_requested` の形が正しくない。利用者に手で修正してもらう。更新案を示してよいが、書くのは承認を得てからにする
    - この作業の中で新しい判断の本文を修正したときは、修正した本文の全体を `.adaptrace/<新しい判断のパス>.body` に書く。`adaptrace stamp <新しい判断> --body-file <.bodyのパス> --by <エージェント>/<モデルのID>` のプレビューを示し、承認を得てから `--write` を付けて実行する（「共通の書き方」の「日時の記録とフロントマターの変更」）。置き換えより前に書く
 2. 変更を、文書ごとに文で示す。キーの名前は、文の後に括弧で添える
    - 新しい判断：「新しい判断は、古い判断を置き換えます（`supersedes`）」。`inherited` の値ごとに、「新しい判断も、要件Xを満たすことにします（`satisfies`）」「新しい判断も、Yを前提にします（`depends_on`）」「新しい判断が終わるまで、Zは進められません（`blocks`）」と書く

@@ -46,7 +46,7 @@ description: Adaptraceのバンドルについて、ヘルスチェックの結�
 
 | 場面 | 書き方 | 例 |
 |---|---|---|
-| コマンドに渡す文書 | バンドルの中のパス。先頭に `/` を付けない | `adaptrace impact decisions/adr-0002-db.md` |
+| コマンドに渡す文書 | バンドルの中のパス。先頭の `/` と `.md` は、あってもなくてもよい。このskillでは、`/` を付けず、`.md` を付けて書く | `adaptrace impact decisions/adr-0002-db.md` |
 | フロントマターのキーの値 | バンドルの中のパス。先頭に `/` を付ける | `depends_on: /decisions/adr-0002-db.md` |
 
 ## 共通の書き方

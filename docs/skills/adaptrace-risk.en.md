@@ -49,7 +49,7 @@ This is a guide to the steps, not a rule of its own. When it differs from the st
 
 | Where | How to write | Example |
 |---|---|---|
-| A document passed to a command | Path inside the bundle. No leading `/` | `adaptrace impact risks/idp-lock-in.md` |
+| A document passed to a command | The path in the bundle. A leading `/` and `.md` may be there or not; this skill writes it without `/` and with `.md` | `adaptrace impact risks/idp-lock-in.md` |
 | The value of a frontmatter key | Path inside the bundle. With a leading `/` | `derived_from: /risks/idp-lock-in.md` |
 
 ## Shared conventions
@@ -170,7 +170,7 @@ For each risk, do the following.
 - If the type has an `index.md`, add one line in the form `* [display name](file name)`
 
 ```bash
-adaptrace new tasks/sms-send-limit --type Task --title "SMSの送信件数に上限を設ける" --set owner=suzuki --set state=to_do --set due=2026-12-10 --set derived_from=/risks/sms-cost.md --by <agent>/<model ID>
+adaptrace new tasks/sms-send-limit.md --type Task --title "SMSの送信件数に上限を設ける" --set owner=suzuki --set state=to_do --set due=2026-12-10 --set derived_from=/risks/sms-cost.md --by <agent>/<model ID>
 ```
 
 ## 3. Write

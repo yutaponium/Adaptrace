@@ -47,7 +47,7 @@ This is a guide to the steps, not a rule of its own. When it differs from the st
 
 | Where | How to write | Example |
 |---|---|---|
-| A document passed to a command | Path inside the bundle, without a leading `/` | `adaptrace estimate --request change-requests/cr-011-csv-export.md` |
+| A document passed to a command | The path in the bundle. A leading `/` and `.md` may be there or not; this skill writes it without `/` and with `.md` | `adaptrace estimate --request change-requests/cr-011-csv-export.md` |
 | The value of a frontmatter key | Path inside the bundle, with a leading `/` | `changes: /requirements/req-7-report.md` |
 
 ## Shared conventions
@@ -149,7 +149,7 @@ Identify the requester with a stakeholder document. In `requested_by`, write the
   - The change request points to this stakeholder document with `requested_by`, so write this document first. `new` does not check that the target of `requested_by` exists. Before writing the change request, check that the path given to `requested_by` is that of a document in the `list` of step 0, or of the document written here
 
 ```bash
-adaptrace new stakeholders/b-corp --type Stakeholder --title "Customer B Corp., Accounting Department" --set side=customer --set role="Ordering contact" --by <agent>/<model ID>
+adaptrace new stakeholders/b-corp.md --type Stakeholder --title "Customer B Corp., Accounting Department" --set side=customer --set role="Ordering contact" --by <agent>/<model ID>
 ```
 
 ## 4. Create the change request document
@@ -162,7 +162,7 @@ From what has been decided so far, create the change request document with `adap
 - Give `--by <agent>/<model ID>`
 
 ```bash
-adaptrace new change-requests/cr-011-report-csv --type "Change Request" --title "Also allow the monthly report to be exported as CSV" --set state=submitted --set requested_by=/stakeholders/b-corp.md --set received_at=2026-03-04T09:30:00+09:00 --set changes=/requirements/req-7-report.md --body-file .adaptrace/change-requests/cr-011-report-csv.md.body --by <agent>/<model ID>
+adaptrace new change-requests/cr-011-report-csv.md --type "Change Request" --title "Also allow the monthly report to be exported as CSV" --set state=submitted --set requested_by=/stakeholders/b-corp.md --set received_at=2026-03-04T09:30:00+09:00 --set changes=/requirements/req-7-report.md --body-file .adaptrace/change-requests/cr-011-report-csv.md.body --by <agent>/<model ID>
 ```
 
 An example of the body written to `.adaptrace/change-requests/cr-011-report-csv.md.body`:

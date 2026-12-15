@@ -41,7 +41,7 @@ This is a guide to the steps, not a rule of its own. When it differs from the st
 - **Do not write contact details in the bundle.** Do not write e-mail addresses, phone numbers or signatures in the minutes document or in any other document.
 - For a request that changes requirements or scope, do not rewrite requirements in this skill. Guide the user to accept it as a change request (skill `adaptrace-change-request`).
 - Create a new document with `adaptrace new`. Do not give `--at` ("Recording dates and times, and changing the frontmatter" in "Shared conventions").
-- Update `generated` of an existing document only when you change the meaning of its body. Change `state`, `owner`, `due`, `status`, `occurred_at` and `participants` with `adaptrace set`. `set` does not change `generated`; it writes only `modified`. To change the meaning of the body, write the new body to a `.body` and write the body and `generated` with `adaptrace stamp --body-file`. A wording fix that keeps the meaning writes the body and `verified` with `adaptrace review --body-file <.body path> --by <agent>/<model ID>`. On a document with review requests (`review_requested`), add `--keep-requests`, so that requests nobody judged are not settled; on a document without them, leave it out, because the CLI refuses it ("Recording dates and times, and changing the frontmatter" in "Shared conventions"). `generated.at` is the last update of the content. Making it newer puts the dependent documents up for review. `adaptrace supersede` updating the `generated.at` of the document it keeps (a new decision, or a minutes document) is the exception.
+- Update `generated` of an existing document only when you change the meaning of its body. Change `state`, `owner`, `due`, `status`, `occurred_at` and `participants` with `adaptrace set`. `set` does not change `generated`; it writes only `modified`. To change the meaning of the body, write the new body to a `.body` and write the body and `generated` with `adaptrace stamp --body-file`. A wording fix that keeps the meaning writes the body and `verified` with `adaptrace review --body-file <.body path> --by human:<ID>`. Confirm with the user that the meaning does not change; `review` records a review, so `--by` is the `human:<ID>` of the user who confirmed it. On a document with review requests (`review_requested`), add `--keep-requests`, so that requests nobody judged are not settled; on a document without them, leave it out, because the CLI refuses it ("Recording dates and times, and changing the frontmatter" in "Shared conventions"). `generated.at` is the last update of the content. Making it newer puts the dependent documents up for review. `adaptrace supersede` updating the `generated.at` of the document it keeps (a new decision, or a minutes document) is the exception.
 - **Describe dependencies in sentences, not by key names.** When you confirm something with the user, do not show only key names such as `depends_on`. Write what happens in a sentence, such as "This task will build on the new decision". You may add the key name in parentheses after the sentence.
 - Commit and push only when the user asks.
 - When you ask the user something, use a tool that asks with choices (AskUserQuestion) if one is available. If not, show numbered choices in text and wait for the answer.
@@ -50,7 +50,7 @@ This is a guide to the steps, not a rule of its own. When it differs from the st
 
 | Where | How to write | Example |
 |---|---|---|
-| A document passed to a command | Path inside the bundle. No leading `/` | `adaptrace impact decisions/adr-0004-stock.md` |
+| A document passed to a command | The path in the bundle. A leading `/` and `.md` may be there or not; this skill writes it without `/` and with `.md` | `adaptrace impact decisions/adr-0004-stock.md` |
 | The value of a frontmatter key | Path inside the bundle. With a leading `/` | `derived_from: /meetings/2026-05-12-stock.md` |
 | A link in the body (reference) | Relative path from that document | `[Stock allocation](../tasks/stock-allocate.md)` |
 
@@ -181,7 +181,7 @@ Decide which document of the same meeting to keep and which to replace. Do the r
 - Add a one-line link of the form `* [display name](file name)` to `meetings/index.md`. If `meetings/` does not exist, create `meetings/index.md` and also add a link to it in the root `index.md`.
 
 ```bash
-adaptrace new meetings/2026-05-12-stock --type Meeting --title "Inventory management regular meeting (2026-05-12)" --set occurred_at=2026-05-12T10:00:00+09:00 --set participants=ito --set participants=suzuki --set participants=tanaka --body-file .adaptrace/meetings/2026-05-12-stock.md.body --by <agent>/<model ID>
+adaptrace new meetings/2026-05-12-stock.md --type Meeting --title "Inventory management regular meeting (2026-05-12)" --set occurred_at=2026-05-12T10:00:00+09:00 --set participants=ito --set participants=suzuki --set participants=tanaka --body-file .adaptrace/meetings/2026-05-12-stock.md.body --by <agent>/<model ID>
 ```
 
 Date, time and attendees:
@@ -229,7 +229,7 @@ For each adopted item, write the body to `.adaptrace/<path>.md.body`, show the p
 - The body is a summary of the relevant part of the minutes. You may link to the minutes with a relative path.
 
 ```bash
-adaptrace new tasks/stock-allocation --type Task --title "Implement stock allocation per warehouse" --set status=draft --set state=to_do --set owner=ito --set due=2026-05-26 --set derived_from=/meetings/2026-05-12-stock.md --set depends_on=/decisions/adr-0004-stock.md --body-file .adaptrace/tasks/stock-allocation.md.body --by <agent>/<model ID>
+adaptrace new tasks/stock-allocation.md --type Task --title "Implement stock allocation per warehouse" --set status=draft --set state=to_do --set owner=ito --set due=2026-05-26 --set derived_from=/meetings/2026-05-12-stock.md --set depends_on=/decisions/adr-0004-stock.md --body-file .adaptrace/tasks/stock-allocation.md.body --by <agent>/<model ID>
 ```
 
 - When a document created in the same work is a dependency, create the dependency first. In the example above, create `adr-0004-stock` first. A preview whose dependency does not exist yet gets a `dependency-target` error, but it may be shown as the draft. After creating the dependency, run the preview again and check that there is no error.
@@ -260,12 +260,12 @@ If this step ends without writing the replacement (when the new decision waits f
    - When you create the new decision with `status: draft` (you do not know whether the minutes are final), ask the user whether to replace now. Replacing deprecates the old decision, and the documents that depended on it then point to a draft decision. If they wait for it to be settled, do not replace, and say so in the report.
 2. Run `adaptrace supersede <old decision> <new decision> --by human:<ID> --format json`. It returns the list of changes without writing. Do not give `--at`. From here on, give `supersede` the same `--by` every time
    - For `--by`, use the ID of the person who decided the replacement. Ask for it before this run. When the meeting as a whole decided and no one person did, use the ID of the user who asked to record it. `supersede` also writes this ID to the new decision's `modified.by`. It rewrites the new decision's `generated` at the current time, so `generated.by` becomes this ID too (ADR-100). If you asked for it in "Replace the draft", confirm whether it is the same person. Do not guess it from the git user name or the like. `supersede` refuses to run without `--by`.
-   - If it exits with code 1 and says `cannot change the frontmatter of <document> safely`, have the user fix that document's frontmatter by hand. Run the command again after the fix.
    - If `errors` is `true`, explain the cause of the errors in `newIssues`. It cannot be written as it is.
-   - If it says `was deleted or moved without a commit`, a document was deleted or moved without a commit. Whether the new decision is a moved document cannot be told. Have the user commit, then run it again.
-   - If it says `then run again (moving its generated would hide it)`, the new decision's content changed without a record. Confirm the change with the user. After approval, record it with `adaptrace stamp <new decision> --by <by> --write`, and then run it again. For `by`, use the `human:<ID>` of the person who made the change, as the user confirms it, and otherwise the user's `human:<ID>`. A value guessed from the git author and the like is shown as a proposal and used only after the user confirms.
-   - If it says `is in the future; fix it first`, `has a record in the future` or `has a record or request in the future`, the new decision's date, or the date of a record or request, is ahead of now, likely a typo. Ask the user for the right date, show the diff that fixes it, and get approval.
-   - If it says `review_requested in <document> is not a list; fix it first`, the `review_requested` of that document has the wrong form. Have the user fix it by hand.
+   - If it refuses, judge by `code` of `refused` in the `--format json` output, as "When the CLI refuses" in `reference.md` says. Do not go by the wording of the English message. In this skill, handle these codes as follows
+     - `unsafe-edit`: have the user fix that document's frontmatter by hand. Run the command again after the fix.
+     - `unrecorded-change`: the new decision's content changed without a record. Confirm the change with the user. After approval, record it with `adaptrace stamp <new decision> --by <by> --write`, and then run it again. For `by`, use the `human:<ID>` of the person who made the change, as the user confirms it, and otherwise the user's `human:<ID>`. A value guessed from the git author and the like is shown as a proposal and used only after the user confirms.
+     - `future-date`: the date of the document in `path`, the new decision's date, or the date of a record or request, is ahead of now, likely a typo. Ask the user for the right date, show the diff that fixes it, and get approval.
+     - `invalid-review-requested`: the `review_requested` of that document has the wrong form. Have the user fix it by hand.
    - If you revise the body of the new decision during this intake, write the revised body to `.adaptrace/<new decision path>.body`, and write the body and the record at once with `adaptrace stamp <new decision> --body-file .adaptrace/<new decision path>.body --by <agent>/<model ID>`. Get approval on the preview before adding `--write`. Write it before the replacement.
 3. Describe the changes per document in sentences. For example:
    - "The new decision replaces the old one."

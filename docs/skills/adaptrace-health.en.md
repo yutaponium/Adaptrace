@@ -51,7 +51,7 @@ This is a guide to the steps, not a rule of its own. When it differs from the st
 
 | Where | How to write | Example |
 |---|---|---|
-| A document passed to a command | Path inside the bundle. No leading `/` | `adaptrace impact decisions/adr-0002-db.md` |
+| A document passed to a command | The path in the bundle. A leading `/` and `.md` may be there or not; this skill writes it without `/` and with `.md` | `adaptrace impact decisions/adr-0002-db.md` |
 | The value of a frontmatter key | Path inside the bundle. With a leading `/` | `depends_on: /decisions/adr-0002-db.md` |
 
 ## Shared conventions

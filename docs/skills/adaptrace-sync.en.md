@@ -49,7 +49,7 @@ This is a guide to the steps, not a rule of its own. When it differs from the st
 
 | Where | How | Example |
 |---|---|---|
-| A document passed to a command | The path inside the bundle, without a leading `/` | `adaptrace sync --resolve tasks/manual.md=backlog` |
+| A document passed to a command | The path in the bundle. A leading `/` and `.md` may be there or not; this skill writes it without `/` and with `.md` | `adaptrace sync --resolve tasks/manual.md=backlog` |
 | The value of a frontmatter key | The path inside the bundle, with a leading `/` | `depends_on: /tasks/login-mfa.md` |
 | A Backlog.md task | The path inside the `--backlog` directory | `tasks/back-12 - 設計書を書く.md` |
 
