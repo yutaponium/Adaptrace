@@ -146,6 +146,7 @@ export async function runIndex({
       ...plan.files.filter((f) => f.before !== null),
     ];
     const made: string[] = [];
+    const rewritten: { path: string; before: string }[] = [];
     try {
       for (const f of order) {
         const full = join(root, f.path);
@@ -156,10 +157,14 @@ export async function runIndex({
           made.push(f.path);
         } else {
           await writeFile(full, f.text);
+          rewritten.push({ path: f.path, before: f.before });
         }
       }
     } catch (e) {
-      // The new files made before it are taken back.
+      // What was written before it is taken back, so the files agree.
+      for (const r of rewritten) {
+        await writeFile(join(root, r.path), r.before).catch(() => {});
+      }
       for (const m of made) await unlink(join(root, m)).catch(() => {});
       throw e;
     }

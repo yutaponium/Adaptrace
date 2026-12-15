@@ -59,21 +59,33 @@ export function tocLine(title: string, target: string): string {
 
 const LINK = /\]\(\s*(?:<([^>\n]+)>|([^)\s]+))(?:\s+"[^"]*")?\s*\)/g;
 
-// The lines of a file outside fenced code blocks, by index.
+// The fenced code blocks of a file, as the indexes of their lines: a
+// fence closes on a run of its character at least as long. A fence that
+// never closes (an indented code example with ```, say) is not counted,
+// so it does not hide the rest of the file.
+function fencedLines(lines: readonly string[]): Set<number> {
+  const inside = new Set<number>();
+  let open: { at: number; mark: string } | null = null;
+  lines.forEach((line, i) => {
+    const mark = /^\s*(`{3,}|~{3,})/.exec(line)?.[1];
+    if (mark === undefined) return;
+    if (open === null) {
+      open = { at: i, mark };
+    } else if (mark[0] === open.mark[0] && mark.length >= open.mark.length) {
+      for (let k = open.at; k <= i; k++) inside.add(k);
+      open = null;
+    }
+  });
+  return inside;
+}
+
+// The bundle paths each line outside fenced code blocks links to.
 function lineTargets(text: string, file: string): Map<number, Set<string>> {
   const targets = new Map<number, Set<string>>();
-  let fence: string | null = null;
-  text.split("\n").forEach((line, i) => {
-    // A fence closes on a run of its character at least as long.
-    const mark = /^\s*(`{3,}|~{3,})/.exec(line)?.[1];
-    if (mark !== undefined) {
-      if (fence === null) fence = mark;
-      else if (mark[0] === fence[0] && mark.length >= fence.length) {
-        fence = null;
-      }
-      return;
-    }
-    if (fence !== null) return;
+  const lines = text.split("\n");
+  const fenced = fencedLines(lines);
+  lines.forEach((line, i) => {
+    if (fenced.has(i)) return;
     for (const m of line.matchAll(LINK)) {
       const resolved = resolvePath(m[1] ?? m[2] ?? "", file);
       if (resolved === null) continue;
