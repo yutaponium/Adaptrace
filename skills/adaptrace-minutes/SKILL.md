@@ -36,7 +36,7 @@ CLIの `adaptrace extract` の仕様（同じファイルの「議事録から�
 - **連絡先をバンドルに書かない。** メールアドレス、電話番号、署名は、議事録の文書にも、ほかの文書にも書かない
 - 要件や範囲を変える要望は、このskillで要件を書き換えない。変更要求として受け付けるよう案内する（skill `adaptrace-change-request`）
 - 新しい文書は `adaptrace new` で作り、`--at` に手順0で取得した日時を渡す（「共通の書き方」の「日時の記録とフロントマターの変更」）
-- 既存の文書の `generated` は、本文の意味を変えたときだけ更新する。`state`、`owner`、`due`、`status`、`occurred_at`、`participants` は、`adaptrace set` で変える。`set` は `generated` を変えず、`modified` だけを書く。`generated` は、`adaptrace stamp` で書く（「共通の書き方」の「日時の記録とフロントマターの変更」）。`generated.at` は内容の最終更新であり、これを新しくすると、依存する文書が見直しの対象になるため。`adaptrace supersede` が、置き換えて残す文書の `generated.at` を更新するのは、この例外である。残す文書は、新しい判断か、議事録の文書である
+- 既存の文書の `generated` は、本文の意味を変えたときだけ更新する。`state`、`owner`、`due`、`status`、`occurred_at`、`participants` は、`adaptrace set` で変える。`set` は `generated` を変えず、`modified` だけを書く。本文を変えるときは、新しい本文を `.body` に書き、`adaptrace stamp --body-file` で本文と `generated` を書く（「共通の書き方」の「日時の記録とフロントマターの変更」）。`generated.at` は内容の最終更新であり、これを新しくすると、依存する文書が見直しの対象になるため。`adaptrace supersede` が、置き換えて残す文書の `generated.at` を更新するのは、この例外である。残す文書は、新しい判断か、議事録の文書である
 - **依存関係は、キーの名前でなく文で示す。** 利用者に確認するとき、`depends_on` などのキーの名前だけを示さない。「このタスクは、新しい判断を前提にします」のように、何がどうなるかを文で書く。キーの名前は、文の後に括弧で添えてよい
 - コミットとpushは、利用者に頼まれたときだけ行う
 - 利用者に尋ねるときは、選択肢で尋ねるツール（AskUserQuestion）があれば使う。なければ、番号付きの選択肢を文章で示して、返事を待つ
@@ -175,7 +175,7 @@ Adaptraceのskillに共通の決まり。
 - フロントマターに `occurred_at` と `participants` を追記する。議事録が確定していれば、`status: draft` を外すかも尋ねる。外すときは、`status` のキーを削除する。`stable` と書かない
 - フロントマターは手で書かない。`adaptrace set <議事録> --set occurred_at=<日時> --set participants=<名前> --by <エージェント>/<モデルのID> --at <手順0で取得した日時>` で変える。`participants` は、人ごとに `--set participants=<名前>` を繰り返す。`status` を外すときは `--unset status` を付ける。差分は、`--write` を付けずに実行した出力で示す。`set` は `modified` だけを書く。`set` はリストを複数行の形で書く。例の `[...]` の形と違っても、そのままにする
 - `meeting --write` の下書きにある「Participants」欄は、招集の予定として残す。実際の出席者は、フロントマターの `participants` と「議事録」の見出しの本文に書く
-- 本文の意味が変わるので、追記を書いた後に `adaptrace stamp <議事録> --by <エージェント>/<モデルのID> --at <手順0で取得した日時> --write` で `generated` を更新する。承認を得たら、先に上の `set` を `--write` を付けて実行し、その後に追記を書いて `stamp` を実行する。示した `set` の差分と、書き込む内容をそろえるためである。下書きを人が作っていても、`by` はエージェントにしてよい。作った人の記録は、gitの履歴に残る。題（`title`）と議題の案は変えない
+- 追記した後の本文の全体を、議事録の隣の `<議事録のパス>.body` に書く（例：`.adaptrace/meetings/2026-11-26-weekly.md.body`）。フロントマターは書かない。本文の意味が変わるので、`adaptrace stamp <議事録> --body-file <議事録のパス>.body --by <エージェント>/<モデルのID> --at <手順0で取得した日時>` で、本文と `generated` を1回で書く。`stamp` のプレビューは `set` を書いた後でなければ実行できないので、承認のときは、`set` のプレビューと一緒に、追記する内容と実行する `stamp` のコマンドを示す（「共通の書き方」の「承認の単位」）。承認を得たら、先に上の `set` を `--write` を付けて実行し、その後に `stamp` のプレビューを承認した内容と比べてから、`--write` を付けて実行する。示した `set` の差分と、書き込む内容をそろえるためである。下書きを人が作っていても、`by` はエージェントにしてよい。作った人の記録は、gitの履歴に残る。題（`title`）と議題の案は変えない
 - `meeting --write` の下書きの `depends_on` と、作り直した下書きの `supersedes` は削除しない。議事録の文書に依存関係のキーを付けない決まりの例外である
 - 追記する内容は、「2. 議事録を読み、項目に分ける」の後に決まる。そのため、下書きへの追記は、この手順では書かず、手順2の確認と作る文書の差分とまとめて示し、承認を得てから書く。`status: draft` を外すかも、議事録が確定しているかの質問とまとめて尋ねてよい
 
@@ -264,7 +264,7 @@ adaptrace new tasks/stock-allocation --type Task --title "倉庫ごとの在庫�
 | タスクが終わった、担当や期日が変わった | そのタスクの `state`、`owner`、`due` を `set` で変える。終わったタスクの `state` は、手順0の3で決めた、終わったことを表す値にする |
 | 作業をやめた | そのタスクに `status: deprecated` を `set` で追加する（下の「中止の記録」） |
 | 判断を置き換えた | 新しい判断の文書を手順3で作り、`adaptrace supersede` で置き換える（下の「判断の置き換え」） |
-| 判断の一部を変えた | 置き換えでなく、その判断の本文を更新し、経緯を書く。`stamp` で `generated` も更新する |
+| 判断の一部を変えた | 置き換えでなく、その判断の本文を更新し、経緯を書く。更新した本文を `.body` に書き、`stamp --body-file` で本文と `generated` を書く |
 | リスクがなくなった、対策が決まった | そのリスクの `state`（`set` で変える）か本文。リスクの対策を新しいタスクにするなら、手順3で作る |
 
 - 変えるキーのほかは変えない。`generated` は、本文の意味を変えたときだけ `stamp` で更新する。キーは `adaptrace set <文書> --set <キー>=<値> --by <エージェント>/<モデルのID> --at <手順0で取得した日時>` で変える。差分は、`--write` を付けずに実行した出力で示す。`set` は `modified` だけを書く（「守ること」）
@@ -285,7 +285,7 @@ adaptrace new tasks/stock-allocation --type Task --title "倉庫ごとの在庫�
    - `then run again (moving its generated would hide it)` と出たら、新しい判断の内容が記録のないまま変わっている。変わった内容を利用者に確認する。承認を得たら、`adaptrace stamp <新しい判断> --by <by> --write` を `--at` なしで実行して記録する。以降の `--at` には、`stamp` が書いた `generated.at` の1秒後を使い、もう一度実行する。以降の手順で `--at <手順0で取得した日時>` と書いた箇所も、この日時に置き換える。`by` は、変更した人が分かればその人、分からなければ利用者の `human:<ID>` にする
    - `is in the future; fix it first`、`has a record in the future`、`has a record or request in the future` のどれかが出たら、新しい判断の日時か、記録か依頼の日時が今より先である。入力の誤りと考えられるので、正しい日時を利用者に確認し、修正の差分を示して承認を得る
    - `review_requested in <文書> is not a list; fix it first` と出たら、その文書の `review_requested` の形が正しくない。利用者に手で修正してもらう
-   - この取り込みの中で新しい判断の本文を修正したときは、`adaptrace stamp <新しい判断> --by <エージェント>/<モデルのID> --at <手順0で取得した日時> --write` で記録する。`--at` が上のエラーで変わっていれば、その日時を使う。`generated.at` は、`supersede` に渡す `--at` と同じ日時になる。同じ作業の中の修正であり、日時をそろえるためである
+   - この取り込みの中で新しい判断の本文を修正するときは、修正した本文を `.body` に書き、`adaptrace stamp <新しい判断> --body-file <新しい判断のパス>.body --by <エージェント>/<モデルのID> --at <手順0で取得した日時>` で、本文と記録を1回で書く。プレビューで承認を得てから `--write` を付ける。`--at` が上のエラーで変わっていれば、その日時を使う。`generated.at` は、`supersede` に渡す `--at` と同じ日時になる。同じ作業の中の修正であり、日時をそろえるためである
 3. 変更を、文書ごとに文で示す。たとえば次のように書く
    - 「新しい判断は、古い判断を置き換えます」
    - 「新しい判断も、要件Xを満たすことにします」
