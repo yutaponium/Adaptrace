@@ -9,6 +9,13 @@ import { proposeFiles } from "../../propose";
 import { withRefused } from "../../refusal";
 import { planReview } from "../../review";
 import {
+  againstDisk,
+  bodyFileRefusal,
+  readBodyFile,
+  removeBodyFile,
+  withBody,
+} from "../body-file";
+import {
   atOption,
   type Command,
   type Context,
@@ -45,7 +52,16 @@ export async function runRecordCommand({
   if (path === null) {
     throw new UsageError(`'${dir}' is not a document in ${bundle.root}`);
   }
-  const read = readerFor(bundle.root);
+  // review takes the new body with --body-file (ADR-111).
+  const file =
+    values["body-file"] === undefined
+      ? null
+      : await readBodyFile(bundle, path, values["body-file"]);
+  const planned =
+    file === null
+      ? { bundle, read: readerFor(bundle.root) }
+      : withBody(bundle, readerFor(bundle.root), file);
+  const read = planned.read;
   const pairs = (name: string, list: string[] = []): LinkOption[] =>
     list.map((v) => {
       const i = v.indexOf("=");
@@ -72,7 +88,7 @@ export async function runRecordCommand({
             given,
           },
         )
-      : planReview(bundle, path, values.because ?? [], read, stamp, {
+      : planReview(planned.bundle, path, values.because ?? [], read, stamp, {
           changed: values["meaning-changed"] ?? false,
           files: values.files ?? false,
           ack: values.ack,
@@ -80,16 +96,27 @@ export async function runRecordCommand({
           keepRequests: values["keep-requests"] ?? false,
         });
   if ("error" in change) throw failure(change);
-  const set = proposeFiles(bundle, [change]);
+  const [shown = change] = againstDisk([change], file);
+  const set = proposeFiles(bundle, [shown]);
   const errors = set.newIssues.some((i) => i.severity === "error");
-  const outcome = await writeChanges(
-    bundle,
-    [change],
-    values.write ?? false,
-    errors,
-    "the change",
-  );
+  const bodyChanged =
+    values.write && !errors ? await bodyFileRefusal(file) : null;
+  const outcome =
+    bodyChanged === null
+      ? await writeChanges(
+          bundle,
+          [change],
+          values.write ?? false,
+          errors,
+          "the change",
+        )
+      : {
+          written: [],
+          writeError: bodyChanged.message,
+          refused: bodyChanged.refused,
+        };
   const written = outcome.written.length > 0;
+  if (written) await removeBodyFile(bundle.root, file);
   const { writeError, refused } = outcome;
   const result = {
     command,

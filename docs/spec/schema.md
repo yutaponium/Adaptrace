@@ -555,10 +555,15 @@ if you checked that its content is as its record records, add the hash with adap
 
 ```bash
 adaptrace stamp decisions/adr-0002-ses.md --by human:sato  # 内容を変えた：generated
+adaptrace stamp decisions/adr-0002-ses.md --body-file .adaptrace/decisions/adr-0002-ses.md.body --by human:sato  # 新しい本文と記録を1回で書く
 ```
 
 - 文書を指定すると、`generated` を書きます。`generated` にあるほかの項目は残します。書き直すとフロントマターのコメントが消えるときは断ります。`content_sha256` を今の内容のハッシュにします。`modified` も書きます。古い `timestamp` は、`generated` を書くときに削除します。v2.xが `generated` に書いた `sha256` は、書き直すときに削除します
 - `--by` は必須です。内容を変えた人です。空の値は使い方の誤りです。日時は `--at` で指定できます。指定がなければ今の日時をUTCで書きます。`--at` の決まりは `supersede` と同じです。文書の最新の記録か `modified` より前の日時は断ります。その記録は最新にならず、`modified` も戻るためです
+- 新しい本文は、`--body-file <ファイル>` で渡せます（[ADR-111](../../.adaptrace/decisions/adr-111-body-file-for-records.md)）。本文を手で書き換えずに、本文と記録を1回で書きます。差分は、本文の変更も示します。記録の方法は、その本文に書き換えた文書と同じに決めます。指定できる文書は1つです
+  - 例外として、`content_sha256` のない文書では、本文が今と違えば、依存元に初めての版を渡しません（ADR-103）。依存元はその本文を見ていないためです。本文が同じかは、内容のハッシュと同じく比べます。改行の形、本文の前後の空行、BOMの違いは数えません
+  - ファイルの扱いは `new` と同じです。`-` なら標準入力から読みます。BOMは削除し、改行はLFにそろえます。フロントマターの直後に空行を置き、末尾の改行は1つにします。文書のBOMと改行の形は、ほかの書き込みと同じく保ちます。`---` で始まるときは、使い方の誤りです。フロントマターは、今の文書のものを使います
+  - 文書の隣の `<文書のパス>.body`（`tasks/x.md.body` など）なら、書いた後に削除します。読んだ後にそのファイルが変わっていたら、何も書かずに断ります（ADR-105）
 - 内容が `content_sha256` と同じで、最新の記録が `generated` で、見直しの依頼が残っていない文書への `generated` の書き込みは断ります。最新の記録が `verified` なら書けます。見直しとして記録した変更を、`generated` で記録し直せます。依頼が残っていれば書けます。依頼の元になった書き換えを、内容の変更として記録できます。内容は変わっていないので、依存元が古くなったと示されるだけだからです。見直しの記録には、`review` を使います（[ADR-077](../../.adaptrace/decisions/adr-077-review-command.md)）。依存先の変更で意味が変わったと判断したときは、本文がそのままでも `review --meaning-changed` で記録します（[ADR-098](../../.adaptrace/decisions/adr-098-meaning-without-body.md)）。断るメッセージでも、そう案内します
 - 見直しの依頼（`review_requested`）は変えません。依頼を済ませるときは、`review` を使います（下の「見直しの記録」）
 - 依存先の見直しは記録しないので、「`verified` を書く前の確認」は行いません。v2.xの `--verified` と `--ack` は削除しました（ADR-089）
@@ -680,6 +685,7 @@ adaptrace review tasks/sender.md --keep-requests --by human:sato                
   - 規則に合わない文書（上の「共通の検査」）。`--meaning-changed` があっても断ります。文書の全体を見直したなら、`migrate <文書> --reviewed --by <actor>` で記録します
   - `--files` で、`resource` と `sources` がローカルのファイルを指していない文書と、指しているファイルが読めない文書
 - `--keep-requests` と、`--meaning-changed` か `--because` を一緒に指定するのは、使い方の誤りです
+- 新しい本文は、`--body-file <ファイル>` で渡せます（[ADR-111](../../.adaptrace/decisions/adr-111-body-file-for-records.md)）。本文と記録を1回で書きます。扱いは `stamp` と同じです（上の「記録の更新」）
 - 既定では差分を示すだけです。`--write` を付けると書き込みます。`--at` の決まりは `stamp` と同じです
 - `--format json`：`path`、`record`、`settled`、`kept`、`recorded`、`written`、`diff`、`newIssues`、`errors`、`writeError` を返します。`settled` は外した項目の `because`（ない項目は `null`）、`kept` は残した項目の数、`recorded` は `--files` で記録したキー（`resource_sha256`、`sources`）です
 - 終了コードは `stamp` と同じです
