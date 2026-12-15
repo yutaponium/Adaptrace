@@ -209,10 +209,19 @@ test("direction limits the plan; unmapped states and missing tasks are reported"
     ),
   );
   await rm(join(dir, "backlog/tasks/back-8 - Build-MFA.md"));
-  expect(kinds((await plan()).plan)).toEqual([
+  const later = (await plan()).plan;
+  expect(kinds(later)).toEqual([
     "missing tasks/build.md",
     "unmapped-state tasks/design.md",
   ]);
+  // In Backlog.md already, and the states it can take there.
+  expect(later.actions.find((a) => a.kind === "unmapped-state")).toMatchObject({
+    linked: true,
+  });
+  expect(later.statuses).toContainEqual({
+    status: "In Progress",
+    state: "in_progress",
+  });
 });
 
 test("board groups tasks by state and shows what they wait for", async () => {
@@ -297,6 +306,9 @@ test("a task with an unmapped state gets no id, so dependents do not point at it
   );
   const p = await sync();
   expect(kinds(p)).toContain("unmapped-state tasks/design.md");
+  expect(p.actions.find((a) => a.kind === "unmapped-state")).toMatchObject({
+    linked: false,
+  });
   const build = await readFile(
     join(dir, "backlog/tasks/back-8 - Build-MFA.md"),
     "utf8",

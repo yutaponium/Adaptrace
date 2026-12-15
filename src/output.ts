@@ -156,6 +156,7 @@ export function syncToJson(plan: SyncPlan, written: boolean) {
   return {
     written,
     inSync: plan.inSync,
+    statuses: plan.statuses,
     actions: plan.actions,
     errors: plan.errors,
   };

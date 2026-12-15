@@ -153,7 +153,8 @@ Options:
   --keep-requests     review: a wording fix while the review requests wait for their
                       review: verified, and no request is settled
   --files             review: the files named in resource and sources were reviewed too:
-                      record their SHA-256
+                      record their SHA-256; new: record the SHA-256 of those files as they
+                      are now
   --ack <doc>         link, review, migrate --reviewed: a
                       dependency that changed after the document, whose change the person
                       reviewed too; without it, a record that would count as a review of
