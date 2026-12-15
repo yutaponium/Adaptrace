@@ -5,6 +5,8 @@
 export const FEATURES = [
   // review and stamp take the new body with --body-file (ADR-111).
   "body-file",
+  // adaptrace config --set timezone and info --timezone (ADR-118).
+  "config",
   // link --dedupe (ADR-113).
   "dedupe",
   // adaptrace info (ADR-115).

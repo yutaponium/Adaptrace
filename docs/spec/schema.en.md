@@ -1079,16 +1079,18 @@ Prints, in one run, what a skill checks before its work ([ADR-115](../../.adaptr
 adaptrace info --format json
 ```
 
+`--timezone <name>` is the time zone of `today` when `adaptrace.yml` has no `timezone` ([ADR-118](../../.adaptrace/decisions/adr-118-config.md)). When `adaptrace.yml` has one, that is used. `bundle.timezone` stays the value in `adaptrace.yml`.
+
 `--format` is `text` (default) or `json`. `json` is as follows.
 
 - `version`: the version of Adaptrace
-- `features`: the names of the features the skills rely on. A skill stops when a name it needs is missing. A name is added with its feature, and never taken away while the feature stays. The names now are `body-file` (ADR-111), `dedupe` (ADR-113), `info` (ADR-115), `log` (ADR-116), `new-at` (ADR-110), `refused-json` (ADR-107), `timezone` (ADR-112) and `today` (ADR-114)
+- `features`: the names of the features the skills rely on. A skill stops when a name it needs is missing. A name is added with its feature, and never taken away while the feature stays. The names now are `body-file` (ADR-111), `config` (ADR-118), `dedupe` (ADR-113), `info` (ADR-115), `log` (ADR-116), `new-at` (ADR-110), `refused-json` (ADR-107), `timezone` (ADR-112) and `today` (ADR-114)
 - `bundle`: the bundle of `--bundle` (default `.adaptrace`)
   - `root`, `found` (whether the directory exists)
   - `config`: the state of `adaptrace.yml`: `ok`, `missing`, `older` (an older data format), `newer` (a newer data format) or `invalid` (unreadable)
   - `migrated`: whether it is migrated to the data format of this version; `true` only when `config` is `ok`
-  - `format`, `timezone` (`null` without one)
-  - `today`: today's date, as `adaptrace today` gives it; `null` without `timezone`
+  - `format`, `timezone` (`null` without one). `timezone` is shown when `adaptrace.yml` has one, in an older data format too
+  - `today`: today's date, as `adaptrace today` gives it; without `timezone`, in the time zone of `--timezone`; `null` without either
   - `migrate`: the command to migrate it when `config` is `missing` or `older`; otherwise `null`
   - `message`: the reason when `config` is `invalid`; otherwise `null`
 - `candidates`: the directories with `adaptrace.yml` from the working directory down to two levels, as paths from it (`.` for itself). `.git` and `node_modules` are not looked in. The default location of the other commands does not change
@@ -1110,6 +1112,23 @@ adaptrace log --label Update --message "updated [Requirement A](/requirements/a.
 - It refuses a bundle not migrated (`no-config`, `older-format`). Just before writing, it checks that `log.md` has not changed since it was read (ADR-105)
 - `log.md` is a reserved file without frontmatter, so no record such as `generated` is written
 - `--format` is `text` (default) or `json`. `json` has `path`, `date`, `line`, `newFile`, `newHeading`, `duplicate` and `written`
+
+## The time zone of `adaptrace.yml` (`adaptrace config [bundle]`)
+
+Writes or removes the `timezone` of `adaptrace.yml` ([ADR-118](../../.adaptrace/decisions/adr-118-config.md)). By default it previews and shows the diff; `--write` writes it.
+
+```bash
+adaptrace config --set timezone=Asia/Tokyo --write
+adaptrace config --unset timezone --write
+```
+
+- `timezone` is the only key it writes. `migrate` writes `format`. Another key, or more than one `--set` and `--unset` together, is a usage error
+- As for `today`, only an IANA name (such as `Asia/Tokyo`) or `UTC` is accepted. An offset (`+09:00`) or an abbreviation (`JST`) is a usage error
+- An existing `timezone` line is replaced, whatever its value (empty, `null` and `~` included) or quotes, with the indented lines under the key. Without one, it is added right after the `format` line, with the same comment as `init` writes. The key is never there twice
+- `--unset` removes the line and the comment `init` and `config` write just above it
+- The result is read back; if it does not read as the value given, it is refused (`invalid-config`). The same value writes nothing, and `changed` is `false`; the exit code is 0
+- A bundle not migrated is refused (`no-config`, `older-format`). Just before writing, it checks that `adaptrace.yml` has not changed since it was read (ADR-105)
+- `--format` is `text` (default) or `json`. `json` has `path`, `key`, `before`, `after`, `changed`, `diff` and `written`
 
 ## Overlapping change requests (`adaptrace conflicts [bundle]`)
 

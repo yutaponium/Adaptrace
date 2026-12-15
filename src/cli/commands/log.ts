@@ -1,11 +1,11 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { CONFIG_FILE, FORMAT, isTimeZoneName, readConfig } from "../../config";
+import { CONFIG_FILE, isTimeZoneName } from "../../config";
 import { LOG_FILE, LOG_LABEL, planLog } from "../../log";
-import { migrateBundleCommand } from "../../next-command";
 import { why } from "../../refusal";
 import { zonedDate } from "../../stamps";
 import { changedSince, createNew } from "../../write-check";
+import { migratedConfig } from "../config-check";
 import {
   type Command,
   type Context,
@@ -45,30 +45,7 @@ export async function runLog({ bundleDir, values }: Context): Promise<number> {
     throw new UsageError(`bundle directory '${root}' not found`);
   }
   // As the commands that write documents: not in a bundle not migrated.
-  const config = readConfig(root);
-  if (config.state === "invalid") {
-    throw failure({
-      ...why("invalid-config"),
-      error: `${config.message}; fix it by hand`,
-    });
-  }
-  if (config.state === "newer") {
-    throw failure({
-      ...why("newer-format"),
-      error: `${CONFIG_FILE} in ${root} is of a newer data format (${config.format}); update Adaptrace`,
-    });
-  }
-  if (config.state === "missing" || config.format < FORMAT) {
-    const command = migrateBundleCommand(root);
-    throw failure({
-      ...why(
-        config.state === "missing" ? "no-config" : "older-format",
-        null,
-        command,
-      ),
-      error: `${root} is not migrated to this version yet: run ${command}`,
-    });
-  }
+  const config = migratedConfig(root);
   const timezone = given ?? config.timezone;
   if (timezone === undefined) {
     throw failure({

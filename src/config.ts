@@ -23,13 +23,16 @@ export type BundleConfig =
   | { state: "newer"; format: number }
   | { state: "invalid"; message: string };
 
+const TIMEZONE_COMMENT =
+  "# The time zone of the times Adaptrace writes (ADR-112)";
+
 // The settings file as created, with the time zone to write times in when
 // one is given (init gives the machine's, ADR-112).
 export function configText(timezone?: string): string {
   const zone =
     timezone === undefined
       ? ""
-      : `# The time zone of the times Adaptrace writes (ADR-112)\ntimezone: ${timezone}\n`;
+      : `${TIMEZONE_COMMENT}\ntimezone: ${timezone}\n`;
   return `# Adaptrace bundle settings (ADR-082)\nformat: ${FORMAT}\n${zone}`;
 }
 
@@ -143,4 +146,85 @@ export function parseConfig(text: string): BundleConfig {
     };
   }
   return { state: "ok", format, timezone };
+}
+
+// The timezone of adaptrace.yml set or removed (ADR-118). `value` is the
+// name to write, or null to remove the key. The line of the key is
+// replaced, whatever its value (empty, null, ~) or quotes, so the key is
+// never there twice; a new one goes right after the format line. The
+// result is read back: what does not read as asked is refused.
+export interface TimezonePlan {
+  text: string;
+  before: string | null;
+  after: string | null;
+  changed: boolean;
+}
+
+const TOP_KEY = (key: string) => new RegExp(`^(["']?)${key}\\1[ \\t]*:`);
+
+export function planTimezone(
+  text: string,
+  value: string | null,
+): TimezonePlan | { error: string } {
+  const now = parseConfig(text);
+  if (now.state !== "ok") {
+    return {
+      error:
+        now.state === "invalid"
+          ? `${now.message}; fix it by hand`
+          : now.state === "newer"
+            ? `${CONFIG_FILE} is of a newer data format (${now.format})`
+            : `${CONFIG_FILE} not found`,
+    };
+  }
+  const before = now.timezone ?? null;
+  if (before === value) {
+    return { text, before, after: value, changed: false };
+  }
+  const eol = text.includes("\r\n") ? "\r\n" : "\n";
+  // A BOM, as parseConfig reads past it, and kept as it is.
+  const bom = text.startsWith("\uFEFF") ? "\uFEFF" : "";
+  const lines = text.slice(bom.length).split(/\r?\n/);
+  const at = lines.findIndex((l) => TOP_KEY("timezone").test(l));
+  // A block value under the key (timezone:\n  Asia/Tokyo) goes with it,
+  // with the blank and comment lines up to its last indented line.
+  let end = at + 1;
+  if (at !== -1) {
+    for (let j = at + 1; j < lines.length; j++) {
+      const line = lines[j] ?? "";
+      // An indented comment is not the value: it stays.
+      if (/^[ \t]+[^\s#]/.test(line)) end = j + 1;
+      else if (!/^[ \t]*(#.*)?$/.test(line)) break;
+    }
+  }
+  // A timezone the line search does not see is not changed: adding a line
+  // would make two.
+  if (at === -1 && before !== null) {
+    return {
+      error: `${CONFIG_FILE} has timezone in a form config does not change; change it by hand`,
+    };
+  }
+  if (value === null) {
+    // before is not null here, so the line was found. With the comment config and init write above it.
+    const from = lines[at - 1] === TIMEZONE_COMMENT ? at - 1 : at;
+    lines.splice(from, end - from);
+  } else if (at !== -1) {
+    lines.splice(at, end - at, `timezone: ${value}`);
+  } else {
+    const format = lines.findIndex((l) => TOP_KEY("format").test(l));
+    if (format === -1) {
+      return {
+        error: `${CONFIG_FILE} has no format line to add timezone after`,
+      };
+    }
+    lines.splice(format + 1, 0, TIMEZONE_COMMENT, `timezone: ${value}`);
+  }
+  const next = bom + lines.join(eol);
+  const read = parseConfig(next);
+  if (read.state !== "ok" || (read.timezone ?? null) !== value) {
+    return {
+      error: `${CONFIG_FILE} would not read as timezone ${value ?? "(none)"}; change it by hand`,
+    };
+  }
+  return { text: next, before, after: value, changed: true };
 }
