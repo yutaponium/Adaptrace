@@ -117,7 +117,7 @@ Links are read as the CommonMark specification reads them ([ADR-121](../../.adap
 | warning | `invalid-sources` | `sources` is not a list of mappings. Such a value is not tracked by `stale` nor counted as the basis among the recommended keys |
 | warning | `dependency-deadlock` | Documents wait for each other ("Deadlocks" below) |
 | warning | `broken-link` | A body link target does not exist. OKF allows broken links, so this is a warning |
-| warning | `nesting-too-deep` | A line of the body starts with more than 200 characters of quote markers, list markers and spaces. The time to parse grows faster than the depth, so the body is not parsed, and its links are not checked |
+| warning | `nesting-too-deep` | The body nests quotes and lists too deep. The time to parse grows with the square of the depth of each line, so a body where that adds up to more than ten million is not parsed, and its links are not checked. The depth counts quote markers, and list markers with the indentation before them (two characters a level); spaces alone, in a blank line or in code, do not count |
 | warning | `missing-resource` | The local file that `resource` or `sources[].resource` points to does not exist or is not a regular file ("Non-Markdown files" below) |
 | warning | `invalid-sha256` | `resource_sha256` or `sources[].sha256` is not a string of 64 hex digits |
 | warning | `unlinked-sha256` | A SHA-256 is recorded, but the value it belongs to cannot be read as a local file (for example, it was written as `/pm/...`). It is not tracked |
@@ -1108,7 +1108,7 @@ adaptrace log --label Update --message "updated [Requirement A](/requirements/a.
 - `--label`: one word of letters only (`Creation`, `Update` and so on). There is no fixed list
 - `--message`: one line, not empty. A line break in it is a usage error. The form of links is not checked: `validate` checks the links
 - Today's date is as `adaptrace today` gives it, from `--timezone` or `timezone` in `adaptrace.yml`. Without either, it refuses with `no-timezone`
-- With today's heading, it writes `* **<Label>**: <message>` right under it, above the lines there. Without it, it makes the heading above the topmost date heading older than today, or at the end of the file when there is none. Headings in code blocks are not counted
+- With today's heading, it writes `* **<Label>**: <message>` right under it, above the lines there. Without it, it makes the heading above the topmost date heading older than today, or at the end of the file when there is none. Headings in code blocks are not counted. A `log.md` nested too deep to parse (`nesting-too-deep`) is refused, not written (`unsafe-edit`)
 - Without `log.md`, it creates one with the title `# Log`, as `init` does
 - When the same line is already under the heading, it writes nothing: `duplicate` is `true`, and the exit code is 0
 - It refuses a bundle not migrated (`no-config`, `older-format`). Just before writing, it checks that `log.md` has not changed since it was read (ADR-105)

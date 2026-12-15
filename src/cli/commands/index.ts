@@ -2,7 +2,7 @@ import { readFile, unlink, writeFile } from "node:fs/promises";
 import { isAbsolute, join, posix, relative, resolve, sep } from "node:path";
 import { unifiedDiff } from "../../diff";
 import { findConcept } from "../../impact";
-import { MAX_NESTING, tooDeepLine } from "../../links";
+import { tooDeep } from "../../links";
 import { why } from "../../refusal";
 import { INDEX_FILE, indexOf, linksTo, planToc, type TocAdd } from "../../toc";
 import { changedSince, createNew } from "../../write-check";
@@ -115,11 +115,11 @@ export async function runIndex({
         error: `${path} is not UTF-8; convert it, then run index again`,
       });
     }
-    // Its links would not be read (see tooDeepLine).
-    if (tooDeepLine(text) >= 0) {
+    // Its links would not be read (see tooDeep).
+    if (tooDeep(text)) {
       throw failure({
         ...why("unsafe-edit", path),
-        error: `${path} has a line nested more than ${MAX_NESTING} characters deep; its links are not read`,
+        error: `${path} nests quotes and lists too deep to parse in time; its links are not read`,
       });
     }
     return text;

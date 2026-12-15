@@ -20,21 +20,35 @@ export function offsetShift(text: string): number {
   return text.startsWith("\uFEFF") ? 1 : 0;
 }
 
-// The containers a line starts with: quote markers, list markers and
-// indentation. The parser's time grows faster than the depth of these, so a
-// body with a line that starts with more than MAX_NESTING characters of them
-// is not parsed: its links are not read (validate warns), and index refuses
-// to change it.
-const CONTAINERS = /^(?:[ \t>]|[*+-](?=[ \t])|\d{1,9}[.)](?=[ \t]))*/;
-export const MAX_NESTING = 200;
+// The parser's time grows with the square of the depth of quotes and
+// lists, line by line, so a body whose lines would cost more than
+// MAX_NESTING_WORK in all is not parsed: its links are not read (validate
+// warns nesting-too-deep), and index and log refuse to change it. A line's
+// depth counts its quote markers and its list markers with the indentation
+// before them; spaces alone (a blank line, code) do not count.
+const CONTAINERS = /^(?:[ \t]*>)*(?:[ \t]*(?:[*+-]|\d{1,9}[.)])(?=[ \t]))?/;
+export const MAX_NESTING_WORK = 10_000_000;
 
-// The index (from 0) of the first line nested deeper than MAX_NESTING, or -1.
-export function tooDeepLine(body: string): number {
-  return body
-    .split("\n")
-    .findIndex(
-      (line) => (CONTAINERS.exec(line)?.[0].length ?? 0) > MAX_NESTING,
-    );
+function depth(line: string): number {
+  const prefix = CONTAINERS.exec(line)?.[0] ?? "";
+  let quotes = 0;
+  for (const c of prefix) if (c === ">") quotes++;
+  // A list marker, nested by the indentation before it.
+  const marker = /([ \t]*)(?:[*+-]|\d{1,9}[.)])$/.exec(prefix);
+  const list = marker ? 1 + Math.floor((marker[1]?.length ?? 0) / 2) : 0;
+  return quotes + list;
+}
+
+// Whether the body is too deep to parse (see MAX_NESTING_WORK). Lines end
+// at CRLF, CR or LF, and a byte order mark is left out, as the parser reads.
+export function tooDeep(body: string): boolean {
+  let work = 0;
+  for (const line of body.replace(/^\uFEFF/, "").split(/\r\n|\r|\n/)) {
+    const d = depth(line);
+    work += d * d;
+    if (work > MAX_NESTING_WORK) return true;
+  }
+  return false;
 }
 
 export function parseMarkdown(text: string): Root {
@@ -96,7 +110,7 @@ interface ReadLink {
 
 // The syntax tree and its links, as extractLinks reads them.
 function readLinks(body: string): { root: Root; links: ReadLink[] } {
-  if (tooDeepLine(body) >= 0) {
+  if (tooDeep(body)) {
     return { root: { type: "root", children: [] }, links: [] };
   }
   const root = parseMarkdown(body);
@@ -267,12 +281,9 @@ export function forEachProseLine(
 ) {
   const code = new Set<number>();
   const lineOf = lineIndex(body);
-  // Too deep to parse: every line is read, code blocks too.
-  const root: Root =
-    tooDeepLine(body) >= 0
-      ? { type: "root", children: [] }
-      : parseMarkdown(body);
-  walk(root, (node) => {
+  // Too deep to parse: no line is read (validate warns; log refuses).
+  if (tooDeep(body)) return;
+  walk(parseMarkdown(body), (node) => {
     const from = node.position?.start.offset;
     const to = node.position?.end.offset;
     if (node.type !== "code" || from === undefined || to === undefined) return;

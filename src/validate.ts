@@ -7,7 +7,7 @@ import {
   HASH_METHOD,
 } from "./hash";
 import { isKeptList, KEPT_CODES, KEPT_KEY } from "./health-kept";
-import { forEachProseLine, MAX_NESTING, tooDeepLine } from "./links";
+import { forEachProseLine, tooDeep } from "./links";
 import { realDay } from "./list";
 import {
   isReadableFile,
@@ -423,14 +423,14 @@ function checkReserved(bundle: Bundle, issues: Issue[]) {
         });
       }
     }
-    const deep = tooDeepLine(file.body);
-    if (deep >= 0) {
+    if (tooDeep(file.body)) {
       issues.push({
         severity: "warning",
         code: "nesting-too-deep",
         file: file.path,
-        line: file.bodyLine + deep,
-        message: `the line starts with more than ${MAX_NESTING} characters of quote markers, list markers and spaces; the links of the body are not read`,
+        line: file.bodyLine,
+        message:
+          "the body nests quotes and lists too deep to parse in time; its links are not read",
       });
     }
     if (file.name === "log.md") {

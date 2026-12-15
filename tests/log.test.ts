@@ -164,3 +164,20 @@ test("log refuses a bundle not migrated or without a time zone, and a wrong line
   mock.restore();
   err.mockRestore();
 });
+
+test("log refuses a log.md nested too deep to read its headings", async () => {
+  const dir = await bundle();
+  const text = `# Log\n\n${">".repeat(50000)} x\n`;
+  await writeFile(join(dir, "log.md"), text);
+  const { code } = await log([
+    "--bundle",
+    dir,
+    "--label",
+    "Update",
+    "--message",
+    "m",
+    "--write",
+  ]);
+  expect(code).toBe(1);
+  expect(await readFile(join(dir, "log.md"), "utf8")).toBe(text);
+});

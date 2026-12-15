@@ -1,11 +1,6 @@
 import { expect, test } from "bun:test";
 import { unifiedDiff } from "../src/diff";
-import {
-  extractLinks,
-  forEachProseLine,
-  MAX_NESTING,
-  tooDeepLine,
-} from "../src/links";
+import { extractLinks, forEachProseLine, tooDeep } from "../src/links";
 
 test("a fence closes only with the same character and enough length", () => {
   const body = [
@@ -66,22 +61,31 @@ test("a code span closes only with a run of backticks of the same length", () =>
   expect(extractLinks(body).map((l) => l.target)).toEqual(["/z.md", "/w.md"]);
 });
 
-test("a body nested too deep is not parsed; one within the limit is read", () => {
-  const deep = `${">".repeat(50000)} [a](a.md)`;
+test("a body nested too deep is not parsed; ordinary ones are", () => {
   const started = performance.now();
-  expect(extractLinks(deep)).toEqual([]);
-  expect(tooDeepLine(`x\n${deep}`)).toBe(1);
-  const list = Array.from(
-    { length: 120 },
-    (_, i) => `${"  ".repeat(i)}- x`,
-  ).join("\n");
-  expect(tooDeepLine(list)).toBe(100);
-  expect(extractLinks(list)).toEqual([]);
-  expect(performance.now() - started).toBeLessThan(1000);
-  const within = `${">".repeat(MAX_NESTING - 1)} [a](a.md)`;
-  expect(extractLinks(within).map((l) => l.target)).toEqual(["a.md"]);
-  // A rule of dashes is not a list marker.
-  expect(tooDeepLine("-".repeat(500))).toBe(-1);
+  const quote = `${">".repeat(50000)} [a](a.md)`;
+  expect(tooDeep(quote)).toBe(true);
+  expect(extractLinks(quote)).toEqual([]);
+  // Past the guard otherwise: a lone CR or a BOM before it.
+  expect(tooDeep(`x\r${quote}`)).toBe(true);
+  expect(tooDeep(`\uFEFF${quote}`)).toBe(true);
+  // Many lines each under any per-line cap add up.
+  const level = (i: number) => `${"  ".repeat(i)}- [a](a.md)`;
+  const lines = [
+    ...Array.from({ length: 100 }, (_, i) => level(i)),
+    ...Array.from({ length: 5000 }, () => level(99)),
+  ].join("\n");
+  expect(tooDeep(lines)).toBe(true);
+  expect(extractLinks(lines)).toEqual([]);
+  expect(performance.now() - started).toBeLessThan(2000);
+  // Spaces alone, in a blank line or in code, are not nesting.
+  const body = `[a](a.md)\n${" ".repeat(300)}\n\`\`\`\n${" ".repeat(5000)}{}\n\`\`\``;
+  expect(tooDeep(body)).toBe(false);
+  expect(extractLinks(body).map((l) => l.target)).toEqual(["a.md"]);
+  // A rule of dashes is not a list marker; ordinary nesting is read.
+  expect(tooDeep("-".repeat(500))).toBe(false);
+  const nested = Array.from({ length: 30 }, (_, i) => level(i)).join("\n");
+  expect(extractLinks(nested)).toHaveLength(30);
 });
 
 test("lines are counted at LF only, as callers split them", () => {
