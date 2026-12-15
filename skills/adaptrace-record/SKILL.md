@@ -135,7 +135,7 @@ Adaptraceのskillに共通の決まり。場面を限って使う決まりは、
 
 ## 2. やり取りの記録を作る
 
-1. パスを決める。`communications/<日付>-<短い名前>`（例：`communications/2026-11-27-call-csv`）。`<短い名前>` は、英小文字、数字、`-` で書く。同じパスがあれば、`-2`、`-3` を付ける
+1. パスを決める。`communications/<日付>-<短い名前>.md`（例：`communications/2026-11-27-call-csv.md`）。`<短い名前>` は、英小文字、数字、`-` で書く。同じパスがあれば、`-2`、`-3` を付ける
 2. 本文を、`.adaptrace/<パス>.body` に、ファイルを書くツールで書く（例：`.adaptrace/communications/2026-11-27-call-csv.md.body`）。「共通の書き方」の「日時の記録とフロントマターの変更」に従う。本文は、タイトルの見出し（`# <title>`）から書く
 3. 書き込まずに、案を表示する。`--set` は、キーごとに1つずつ書く。参加者が複数なら、`--set participants=<名前>` を繰り返す。キーは、`--set` を渡した順に並ぶ。既存の文書に同じ型があれば、その並びの順に渡す
 
@@ -177,7 +177,7 @@ content_sha256: { frontmatter: "v1:…", body: "v1:…" }
 手順1で採用した項目ごとに、手順2と同じく `adaptrace new` で案を表示し、承認を得てから `--write` を付けて作る。
 
 - 記録を書き込む前に案を表示すると、`derived_from` の先の記録がまだないので、`dependency-target` のエラーになる。このエラーだけは、記録を書き込めば消える。案として示してよい。記録を書き込んだ後に `--write` で実行し、エラーがないことを確認する
-- パスは `<型のディレクトリ>/<id>`（`requirements`、`acceptance`、`decisions`、`tasks`、`risks`、`milestones`）。既存の文書と同じ名前の付け方にする
+- パスは `<型のディレクトリ>/<id>.md`（`requirements`、`acceptance`、`decisions`、`tasks`、`risks`、`milestones`）。既存の文書と同じ名前の付け方にする
 - 型は、バンドルで使っている名前にそろえる
 - `--set derived_from=/communications/<記録>.md` を必ず付ける
 - タスクの `state` は、バンドルで使っている、まだ始めていないことを表す値にする。`owner` と `due` は、やり取りで決まったときだけ書く。年のない期日（「12月2日」）は、やり取りの日以後で最も近い日にし、補ったことを利用者に伝える

@@ -140,7 +140,7 @@ Sort what you read into the following, put it in a table, and confirm it with th
 
 ## 2. Create the record of the exchange
 
-1. Decide the path: `communications/<date>-<short name>` (for example, `communications/2026-11-27-call-csv`). Write `<short name>` with lowercase letters, digits and `-`. If the path exists, add `-2`, `-3`.
+1. Decide the path: `communications/<date>-<short name>.md` (for example, `communications/2026-11-27-call-csv.md`). Write `<short name>` with lowercase letters, digits and `-`. If the path exists, add `-2`, `-3`.
 2. Write the body to `.adaptrace/<path>.body` with the tool that writes files (for example, `.adaptrace/communications/2026-11-27-call-csv.md.body`). Follow "Recording dates and times, and changing the frontmatter" in "Shared conventions". Start the body with the title heading (`# <title>`).
 3. Show the draft without writing. Write one `--set` per key. For several participants, repeat `--set participants=<name>`. Keys are listed in the order the `--set` options are given. If existing documents have the same type, give them in that order.
 
@@ -182,7 +182,7 @@ content_sha256: { frontmatter: "v1:…", body: "v1:…" }
 For each item adopted in step 1, show the draft with `adaptrace new` as in step 2, get approval, and create it with `--write`.
 
 - If you show a draft before the record is written, it gets a `dependency-target` error, because the record its `derived_from` points to does not exist yet. This error alone goes away once the record is written, and the draft may be shown with it. After writing the record, run with `--write` and check that there is no error.
-- The path is `<type directory>/<id>` (`requirements`, `acceptance`, `decisions`, `tasks`, `risks`, `milestones`). Follow the naming of existing documents.
+- The path is `<type directory>/<id>.md` (`requirements`, `acceptance`, `decisions`, `tasks`, `risks`, `milestones`). Follow the naming of existing documents.
 - Use the type names the bundle uses.
 - Always add `--set derived_from=/communications/<record>.md`.
 - The `state` of a task is the bundle's value meaning "not started". Write `owner` and `due` only when the exchange settled them. For a due date without a year ("December 2"), use the nearest such date on or after the exchange, and tell the user you filled in the year.
