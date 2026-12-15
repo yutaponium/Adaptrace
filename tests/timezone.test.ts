@@ -238,6 +238,10 @@ test("today prints today's date in the bundle's time zone, or in --timezone (ADR
     code: "no-timezone",
     action: "ask-person",
   });
+  // Not to write adaptrace.yml by hand in a bundle not migrated.
+  expect(JSON.parse(missing.text).refused[0].message).not.toContain(
+    "settles it",
+  );
   // A newer data format: refused, for Adaptrace to be updated.
   await writeFile(
     join(dir, "adaptrace.yml"),

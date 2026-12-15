@@ -51,9 +51,16 @@ export async function runToday({
     // today writes nothing: a bundle not migrated yet (no adaptrace.yml)
     // is no reason to migrate it, only to tell the time zone.
     if (config.state === "missing" || config.timezone === undefined) {
+      const ask =
+        "ask the person for their time zone and give it with --timezone, such as --timezone Asia/Tokyo";
       throw failure({
         ...why("no-timezone"),
-        error: `${config.state === "missing" ? `${root} has no ${CONFIG_FILE}, so no timezone` : `${CONFIG_FILE} in ${root} has no timezone`}: ask the person for their time zone and give it with --timezone, such as --timezone Asia/Tokyo; timezone in ${CONFIG_FILE} settles it for later`,
+        // Only a bundle with adaptrace.yml takes timezone there: one
+        // without it gets the file from adaptrace migrate.
+        error:
+          config.state === "missing"
+            ? `${root} has no ${CONFIG_FILE}, so no timezone: ${ask}`
+            : `${CONFIG_FILE} in ${root} has no timezone: ${ask}; timezone in ${CONFIG_FILE} settles it for later`,
       });
     }
     timezone = config.timezone;
