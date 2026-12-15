@@ -71,7 +71,7 @@ Adaptraceのskillに共通の決まり。場面を限って使う決まりは、
     - `new` が `.body` を削除しなかったときは、標準エラー出力に `was not removed` と示す。文書は書けている。`.body` を利用者に示し、扱いを尋ねる
   - 見直しの依頼（`review_requested`）の項目、`content_sha256`、`sha256` は、手で書かない。手で削除もしない
   - 次の場面では、先に `reference.md` の「日時の記録とフロントマターの変更（続き）」を読み、その決まりに従う。`set` で `sources` を変えるとき、`resource` か `url` のある出典を追加するとき、利用者が手で変えた本文を記録するとき、`validate` が `missing-content-hash` か `unknown-hash-method` を出したとき
-- **Adaptraceの版**（ADR-115）：作業の初めに、`adaptrace info --format json` を実行する。バンドルが既定の `.adaptrace` でなければ `--bundle <ディレクトリ>` を付ける。使い方の誤りで終わるか、JSONが出力されなければ、`info` のない古い版である。記録を書く前に、Adaptraceを新しい版にするよう利用者に伝えて、作業を中止する。`features` に `body`、`body-file`、`config`、`dedupe`、`index`、`log`、`new-at`、`refused-json`、`timezone`、`today` のどれかがないときも、同じく中止する。続けて、`bundle` を次のとおりに読む
+- **Adaptraceの版**（ADR-115）：作業の初めに、`adaptrace info --format json` を実行する。バンドルが既定の `.adaptrace` でなければ `--bundle <ディレクトリ>` を付ける。使い方の誤りで終わるか、JSONが出力されなければ、`info` のない古い版である。記録を書く前に、Adaptraceを新しい版にするよう利用者に伝えて、作業を中止する。`features` に `body`、`body-file`、`config`、`dedupe`、`index`、`log`、`new-at`、`new-files`、`refused-json`、`sync-statuses`、`timezone`、`today` のどれかがないときも、同じく中止する。続けて、`bundle` を次のとおりに読む
   - `found` が `false` なら、指定した場所にバンドルがない。`candidates` があれば、先にそれを示して、バンドルの場所を利用者に確認する。候補が1つでも、確認せずに決めない。決めたら、以降のすべてのコマンドに `--bundle <ディレクトリ>` を付け、`info` を実行し直す。`candidates` が空か、利用者がどの候補でもないと答えたときだけ、skillの手順にあるバンドルがないときの扱い（`init` で作るなど）に従う。なければ、利用者にバンドルの場所を尋ねる
   - `config` が `ok` なら、移行済みである。規則に合わない文書は、書き込むときにコマンドが断り、対処を示す
   - `config` が `ok` で、`timezone` が `null` なら、記録を書く前に、利用者にタイムゾーンを「地域/都市」の名前（`Asia/Tokyo` など）で確認する。名前の決め方は「`log.md`」の `no-timezone` と同じである。バンドルの日時に `Z` 以外のオフセットがあれば、当てはまる名前の候補を示してよい。あわせて、`adaptrace.yml` に書くかを尋ねる。書くなら、`adaptrace config --set timezone=<名前>` を `--write` を付けずに実行して差分を示し、承認を得てから `--write` を付けて実行する（ADR-118）。既存の行の置き換えは `config` が行う。`adaptrace.yml` は文書ではなく設定なので、記録は要らない。この書き込みは、どのskillでも「守ること」の書き込む範囲の例外として扱い、報告の書き込んだファイルに含める。書いた後は、`info` を実行し直す。書かないなら、`adaptrace info --timezone <名前> --format json` を実行し直す。`bundle.today` が今日の日付になる。コマンドが書く記録の日時はUTC（`Z`）になり、既存の `+09:00` などと混ざるが正しい形であることを伝える。以降のすべての `info`、`today`、`log` に `--timezone <名前>` を付ける。どちらでも、名前が受け付けられなければ、コマンドが使い方の誤りで断るので、利用者に名前を確認し直す
@@ -205,17 +205,15 @@ adaptrace new requirements/mfa.md --type Requirement --title "ログインにMFA
 
 - 代わりの文書を、型ごとのディレクトリに作る。本文には、元のファイルの場所と、何の文書かを短く書く
 - `resource` で元のファイルを指す。**パスは代わりの文書からの相対パスで、`./` か `../` から書く**
-- SHA-256の記録は、代わりの文書を書いた後に、`adaptrace stale --format json` を実行して得る。その文書の理由（`reasons`）のうち、`kind` が `resource-unrecorded` のものの `current` の値を、`resource_sha256` に書く。この追記は、代わりの文書の差分を承認したときに、あわせて承認されたものとして扱ってよい。差分には「SHA-256は書き込みの後に記録する」と書いておく
-- `stale` の値を使う理由：テキストのファイルは、改行コードのCRLFをLFとして計算するので、`sha256sum` の値と違うことがある
-- `resource_sha256` は、このskillが新しく作る代わりの文書に限り、`new` で作った後に手で書く。「共通の書き方」の「`review --files` で記録する」は、既存の文書の決まりである。`resource_sha256` は内容のハッシュの対象ではないので、`stamp` などの記録は要らない
+- SHA-256は、`new` に `--files` を付けて記録する（ADR-122）。`new` が、`resource` が指すファイルについて、今のSHA-256を `resource_sha256` に書く。値は、`stale` と `review --files` の値と同じである。`--write` を付けないプレビューにも出るので、代わりの文書の差分に含めて承認を得る
 - `resource` は `--set resource=<パス>` で渡す。`--set sources=<題>` で書く出典は、`title` だけの項目になる
-- `stale` が `resource-missing` と示したら、パスが誤っているか、ファイルが読めない。パスを確認し、利用者に知らせる
+- `new` が `unreadable-file` で断ったら、パスが誤っているか、ファイルが読めない。`no-local-file` で断ったら、`resource` が `./` か `../` から書かれていない。パスを確認し、利用者に知らせる
 
 ```bash
-adaptrace new requirements/requirements-spec.md --type Requirement --title "会員サイトの要件定義書" --set resource=../../docs/requirements.md --set sources=顧客のRFP --body-file .adaptrace/requirements/requirements-spec.md.body --by claude-code/claude-opus-5-5
+adaptrace new requirements/requirements-spec.md --type Requirement --title "会員サイトの要件定義書" --set resource=../../docs/requirements.md --set sources=顧客のRFP --body-file .adaptrace/requirements/requirements-spec.md.body --files --by claude-code/claude-opus-5-5
 ```
 
-- `sources=顧客のRFP` は、バンドルの外の資料を根拠にする例である。書いた後に、`stale` が示した64桁を `resource_sha256` に書く
+- `sources=顧客のRFP` は、バンドルの外の資料を根拠にする例である。題だけの項目なので、`--files` はSHA-256を記録しない
 
 ## 3. 依存関係の候補を選ぶ
 
@@ -282,7 +280,7 @@ adaptrace new requirements/requirements-spec.md --type Requirement --title "会�
 4. 文書にした元のファイルを、`git rm` で削除するか、案内に書き換える（「バンドルに移す場合」）。その前に、元のファイルの `git hash-object --no-filters` の値が、控えた値と同じかを確認する。違えば、確認の後に利用者が編集しているので、削除も書き換えもせずに残し、報告に書く。`git rm` は、元のファイルごとに1回ずつ実行する。複数のパスを渡すと、1つが断られたときに、どれも削除されないためである。gitで追跡していないファイルは、`rm` で削除する。同じパスのまま取り込んだファイルは、そのパスが文書になったので削除しない。文書にしなかった元のファイルは残す。`git rm` がコミットしていない変更を理由に断ったら、`git rm -f` で削除してよいのは、次のどちらも満たすときだけである。1つのファイルをそのまま移した元のファイルであること。ステージした内容が、コミットした内容か作業ツリーの内容と同じであること。`git diff --cached --quiet -- <元のパス>` か `git diff --quiet -- <元のパス>` のどちらかが成功すれば、同じである。このときは、値が同じなので、作業ツリーの内容は文書に含まれていて、`-f` で失う内容はない。分けたファイルは、文書にしなかった部分の変更を失うことがある。ステージした内容がどちらとも違えば、その内容は `-f` で失われる。どちらかを満たさなければ、`-f` を付けずに残し、削除は利用者に任せて報告に書く
 5. 既存の文書への依存関係を書く。手で書かず、`adaptrace link` で行う（下の決まり）
 6. `index.md` と `log.md` を更新する
-7. 代わりの文書のSHA-256を、`stale` の値で記録する（「代わりの文書を置く場合」）
+7. 代わりの文書に、`resource_sha256` が書かれたことを確認する。3で `new` に `--files` を付けて記録する（「代わりの文書を置く場合」）
 8. このskillが作成・変更したファイルを `git add` するかを尋ねる。おすすめは、追加することである。対象は、手順0の `init` が作ったファイル、新しく作ったファイル、移した文書、フロントマターを追加した文書、`link` で依存関係を追加した既存の文書、更新した `index.md` と `log.md`、手順0で `timezone` を追加した既存の `adaptrace.yml`、案内を残した元のファイルである。4で削除した元のファイルは挙げない。`git rm` が削除をステージしてあり、gitが新しい文書との組を移動と判定する。`rm` で削除した、追跡していないファイルは、gitに記録がない。`git add` しないときは、削除だけがステージされたまま残ることを伝える。バンドルの中のファイルを `git mv` で `.body` に移したときは、文書のパスと `.body` のパスを挙げる。`git mv` は `.body` への移動をステージしているので、追加しないと、もうない `.body` への移動が残ることを伝える。ファイルを1つずつ挙げて追加する。`git add -A` や `git add .` は使わない。ほかの作業中のファイルまでステージするため。書いた後の確認で `set` や `link` を実行してファイルを変えたら、そのファイルをもう一度 `git add` するかを尋ねる
 
 途中で中止したとき（1から8のどこでも）：

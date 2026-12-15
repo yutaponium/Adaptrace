@@ -15,7 +15,7 @@ description: AdaptraceのバンドルのタスクとBacklog.mdのタスクを、
 
 最も多いのは、両側で変わったタスクを同期し、衝突したタスクをどちらかの側にそろえる場面である。
 
-1. 実行方法、バンドルの場所、Backlog.mdのディレクトリを確認する（手順0の1から3）。Adaptraceの版とバンドルの移行も確認する（「共通の書き方」の「Adaptraceの版」）。`statuses` を控え、`validate` を実行する（手順0の4と5）
+1. 実行方法、バンドルの場所、Backlog.mdのディレクトリを確認する（手順0の1から3）。Adaptraceの版とバンドルの移行も確認する（「共通の書き方」の「Adaptraceの版」）。`validate` を実行する（手順0の5）
 2. `--write` を付けずに `adaptrace sync --format json` を実行し、計画を変更と問題に分けて表で示す（手順1の1と2）
 3. 衝突ごとに両側の値を並べ、どちらにそろえるかを尋ねる。選ばなかった側の変更は失われると伝える（手順2の「衝突」）
 4. 決めた `--resolve` を付けて、`--write` を付けずにもう一度実行し、計画を確認する（手順3の2）
@@ -75,7 +75,7 @@ Adaptraceのskillに共通の決まり。場面を限って使う決まりは、
     - `new` が `.body` を削除しなかったときは、標準エラー出力に `was not removed` と示す。文書は書けている。`.body` を利用者に示し、扱いを尋ねる
   - 見直しの依頼（`review_requested`）の項目、`content_sha256`、`sha256` は、手で書かない。手で削除もしない
   - 次の場面では、先に `reference.md` の「日時の記録とフロントマターの変更（続き）」を読み、その決まりに従う。`set` で `sources` を変えるとき、`resource` か `url` のある出典を追加するとき、利用者が手で変えた本文を記録するとき、`validate` が `missing-content-hash` か `unknown-hash-method` を出したとき
-- **Adaptraceの版**（ADR-115）：作業の初めに、`adaptrace info --format json` を実行する。バンドルが既定の `.adaptrace` でなければ `--bundle <ディレクトリ>` を付ける。使い方の誤りで終わるか、JSONが出力されなければ、`info` のない古い版である。記録を書く前に、Adaptraceを新しい版にするよう利用者に伝えて、作業を中止する。`features` に `body`、`body-file`、`config`、`dedupe`、`index`、`log`、`new-at`、`refused-json`、`timezone`、`today` のどれかがないときも、同じく中止する。続けて、`bundle` を次のとおりに読む
+- **Adaptraceの版**（ADR-115）：作業の初めに、`adaptrace info --format json` を実行する。バンドルが既定の `.adaptrace` でなければ `--bundle <ディレクトリ>` を付ける。使い方の誤りで終わるか、JSONが出力されなければ、`info` のない古い版である。記録を書く前に、Adaptraceを新しい版にするよう利用者に伝えて、作業を中止する。`features` に `body`、`body-file`、`config`、`dedupe`、`index`、`log`、`new-at`、`new-files`、`refused-json`、`sync-statuses`、`timezone`、`today` のどれかがないときも、同じく中止する。続けて、`bundle` を次のとおりに読む
   - `found` が `false` なら、指定した場所にバンドルがない。`candidates` があれば、先にそれを示して、バンドルの場所を利用者に確認する。候補が1つでも、確認せずに決めない。決めたら、以降のすべてのコマンドに `--bundle <ディレクトリ>` を付け、`info` を実行し直す。`candidates` が空か、利用者がどの候補でもないと答えたときだけ、skillの手順にあるバンドルがないときの扱い（`init` で作るなど）に従う。なければ、利用者にバンドルの場所を尋ねる
   - `config` が `ok` なら、移行済みである。規則に合わない文書は、書き込むときにコマンドが断り、対処を示す
   - `config` が `ok` で、`timezone` が `null` なら、記録を書く前に、利用者にタイムゾーンを「地域/都市」の名前（`Asia/Tokyo` など）で確認する。名前の決め方は「`log.md`」の `no-timezone` と同じである。バンドルの日時に `Z` 以外のオフセットがあれば、当てはまる名前の候補を示してよい。あわせて、`adaptrace.yml` に書くかを尋ねる。書くなら、`adaptrace config --set timezone=<名前>` を `--write` を付けずに実行して差分を示し、承認を得てから `--write` を付けて実行する（ADR-118）。既存の行の置き換えは `config` が行う。`adaptrace.yml` は文書ではなく設定なので、記録は要らない。この書き込みは、どのskillでも「守ること」の書き込む範囲の例外として扱い、報告の書き込んだファイルに含める。書いた後は、`info` を実行し直す。書かないなら、`adaptrace info --timezone <名前> --format json` を実行し直す。`bundle.today` が今日の日付になる。コマンドが書く記録の日時はUTC（`Z`）になり、既存の `+09:00` などと混ざるが正しい形であることを伝える。以降のすべての `info`、`today`、`log` に `--timezone <名前>` を付ける。どちらでも、名前が受け付けられなければ、コマンドが使い方の誤りで断るので、利用者に名前を確認し直す
@@ -100,7 +100,7 @@ Adaptraceのskillに共通の決まり。場面を限って使う決まりは、
 2. バンドルの場所を確認する。既定は、リポジトリのルートの `.adaptrace/`。なければ、利用者に尋ねる。ほかの場所にあれば、以降のすべてのコマンドに `--bundle <ディレクトリ>` を付ける
    - 「共通の書き方」の「Adaptraceの版」に従って、`adaptrace info` で版、バンドルの場所、移行を確認する。場所を変えたときと、`init` でバンドルを作ったか `migrate` で移行したときは、`info` を実行し直す。バンドルが見つからず、`info` の `candidates` があれば、この手順のほかの扱い（利用者に尋ねる、`init` で作る、取り込みを案内するなど）より先に、候補を示して確認する
 3. Backlog.mdのディレクトリを確認する。既定は、リポジトリのルートの `backlog/` で、`config.yml` がある。なければ、利用者に尋ねる。ほかの場所にあれば、以降のすべての `sync` に `--backlog <ディレクトリ>` を付ける
-4. `backlog/config.yml` を読み、ステータスの一覧（`statuses`）を控える。Adaptraceの `state` は、ステータスを小文字にして、空白などを `_` にした値で対応する（例：`In Progress` と `in_progress`）
+4. Backlog.mdのステータスと、それに対応する `state` は、`sync --format json` の計画の `statuses` に出る（ADR-122）。`config.yml` を読んで、自分で変換しない
 5. `adaptrace validate` を実行し、同期の前からあるエラーと警告を把握しておく
 6. 利用者が片方向だけを望んだときは、以降のすべての `sync` に `--direction import`（取り込むだけ）か `--direction export`（書き出すだけ）を付ける。除外した側の変更は `pending` として示され、書き込まれない。除外した側の新しいタスク（`--direction export` ならBacklog.mdの新しいタスク、`--direction import` ならBacklog.mdと対応付いていないTask）は、計画に出ない。報告では、そのことも伝える
 7. 依存関係のキーを変えることになったら、判断する人のIDを尋ねる（例：`sato`）。`link` の `--by` に使う（`human:<ID>`）
@@ -163,8 +163,8 @@ Adaptraceの文書の題、本文、依存関係のキー、`sources` が、記�
 
 ### 対応しない `state`（`unmapped-state`）
 
-`state` の値（`state`）と、Backlog.mdのステータスの一覧（手順0の4）を示し、扱いを尋ねる。
-文書を読み、`backlog` のキーがあるかを確認して示す。`backlog` がなければ、まだBacklog.mdにないタスクである。`state` を変えると `export-new` になり、Backlog.mdに新しいIDのタスクができる。このことを、扱いを尋ねるときに伝える。
+`state` の値（`state`）と、計画の `statuses` にあるステータスと対応する `state` を示し、扱いを尋ねる（手順0の4）。
+項目の `linked` を示す。`false` なら、まだBacklog.mdにないタスクである。`state` を変えると `export-new` になり、Backlog.mdに新しいIDのタスクができる。このことを、扱いを尋ねるときに伝える。
 
 - Adaptraceの `state` を、ステータスに対応する値に変える：変える値は、利用者が決める。文書の `state` だけを変える
 - Backlog.mdにステータスを追加する：利用者に、Backlog.mdの側で追加するよう案内する。このskillは `config.yml` を書き換えない。追加された後に、手順1からやり直す
