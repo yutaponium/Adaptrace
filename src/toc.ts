@@ -64,10 +64,13 @@ function lineTargets(text: string, file: string): Map<number, Set<string>> {
   const targets = new Map<number, Set<string>>();
   let fence: string | null = null;
   text.split("\n").forEach((line, i) => {
-    const mark = /^\s*(`{3,}|~{3,})/.exec(line)?.[1];
+    // A fence closes on a run of its character at least as long.
+    const mark = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1];
     if (mark !== undefined) {
-      if (fence === null) fence = mark[0] as string;
-      else if (mark.startsWith(fence)) fence = null;
+      if (fence === null) fence = mark;
+      else if (mark[0] === fence[0] && mark.length >= fence.length) {
+        fence = null;
+      }
       return;
     }
     if (fence !== null) return;

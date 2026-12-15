@@ -90,6 +90,18 @@ test("planToc adds at the end of the list, once", () => {
     ),
   );
   expect(fenced.files[0]?.text).toContain("```\n\n* [A](a.md)\n");
+  // A shorter run does not close a longer fence.
+  const nested = ok(
+    planToc(
+      files({
+        "tasks/index.md": "# Tasks\n\n````md\n```\n* [x](a.md)\n```\n````\n",
+      }),
+      [{ path: "tasks/a.md", title: "A" }],
+      [],
+      undefined,
+    ),
+  );
+  expect(nested.present).toEqual([]);
   // CRLF kept.
   const crlf = ok(
     planToc(
@@ -177,6 +189,26 @@ test("index previews, writes, and refuses as the writing commands do", async () 
     present: ["tasks/a.md"],
     written: false,
   });
+  // --remove takes a path on disk too.
+  await cli(["index", "tasks/old.md", "--bundle", dir, "--write"]);
+  const cwd = process.cwd();
+  process.chdir(join(dir, ".."));
+  try {
+    const removed = await cli([
+      "index",
+      "--remove",
+      join(dir.split("/").at(-1) ?? "", "tasks/old.md"),
+      "--bundle",
+      dir,
+      "--write",
+    ]);
+    expect(removed.code).toBe(0);
+  } finally {
+    process.chdir(cwd);
+  }
+  expect(await readFile(join(dir, "tasks/index.md"), "utf8")).toBe(
+    "# Tasks\n\n* [Task A](a.md)\n",
+  );
   // A new directory: index.md made, the root links to it.
   await mkdir(join(dir, "notes"));
   await writeFile(join(dir, "notes/n.md"), doc("N"));

@@ -1,5 +1,6 @@
-import { readFile, writeFile } from "node:fs/promises";
-import { join, posix } from "node:path";
+import { readFile, unlink, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { isAbsolute, join, posix, relative, resolve, sep } from "node:path";
 import { unifiedDiff } from "../../diff";
 import { findConcept } from "../../impact";
 import { resolvePath } from "../../links";
@@ -19,9 +20,20 @@ import {
   UsageError,
 } from "../shared";
 
-// A path to remove, as a bundle path: from the root, with .md.
-function removedPath(arg: string): string {
-  const resolved = resolvePath(`/${arg.replace(/^\/+/, "")}`, "");
+// A path to remove, as a bundle path: from the root, with .md. As
+// findConcept reads a document: a bundle path, or a path on disk in the
+// bundle when the bundle has no such directory (the document may be gone).
+function removedPath(root: string, arg: string): string {
+  const onDisk = relative(resolve(root), resolve(arg)).split(sep).join("/");
+  const asBundle = resolvePath(`/${arg.replace(/^\/+/, "")}`, "");
+  const useDisk =
+    onDisk !== "" &&
+    !onDisk.startsWith("..") &&
+    !isAbsolute(onDisk) &&
+    asBundle !== null &&
+    onDisk !== asBundle &&
+    !existsSync(join(root, posix.dirname(asBundle)));
+  const resolved = useDisk ? onDisk : asBundle;
   if (resolved === null || resolved === "") {
     throw new UsageError(`--remove takes a path in the bundle, not '${arg}'`);
   }
@@ -45,8 +57,7 @@ export async function runIndex({
 }: Context): Promise<number> {
   const format = pickFormat(values.format, ["text", "json"]);
   const docs = dir === undefined ? [] : [dir, ...rest];
-  const removes = (values.remove ?? []).map(removedPath);
-  if (docs.length === 0 && removes.length === 0) {
+  if (docs.length === 0 && (values.remove ?? []).length === 0) {
     throw new UsageError("index needs a document, or --remove <path>");
   }
   const heading = values.heading?.trim();
@@ -59,6 +70,7 @@ export async function runIndex({
   }
   // As the commands that write documents: not in a bundle not migrated.
   migratedConfig(root);
+  const removes = (values.remove ?? []).map((arg) => removedPath(root, arg));
   const bundle = await openBundle(root);
   const adds: TocAdd[] = docs.map((arg) => {
     const path = findConcept(bundle, arg);
@@ -115,12 +127,21 @@ export async function runIndex({
       baseline,
     );
     if (changed.length > 0) throw changedRefusal(changed);
-    for (const f of plan.files) {
+    // New files first: when one turns out to be there, nothing is written.
+    const order = [
+      ...plan.files.filter((f) => f.before === null),
+      ...plan.files.filter((f) => f.before !== null),
+    ];
+    const made: string[] = [];
+    for (const f of order) {
       const full = join(root, f.path);
       if (f.before === null) {
         if ((await createNew(full, f.text)) === "exists") {
+          // The ones made before it are taken back.
+          for (const m of made) await unlink(join(root, m)).catch(() => {});
           throw changedRefusal([f.path]);
         }
+        made.push(f.path);
       } else {
         await writeFile(full, f.text);
       }
