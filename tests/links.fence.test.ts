@@ -78,6 +78,18 @@ test("a body nested too deep is not parsed; ordinary ones are", () => {
   expect(tooDeep(lines)).toBe(true);
   expect(extractLinks(lines)).toEqual([]);
   expect(performance.now() - started).toBeLessThan(2000);
+  // Markers in a row, mixed markers, and tabs count.
+  expect(tooDeep(`${"- ".repeat(20000)}[a](a.md)`)).toBe(true);
+  expect(tooDeep(`${"- > ".repeat(10000)}x`)).toBe(true);
+  expect(
+    tooDeep(
+      Array.from({ length: 700 }, (_, i) => `${"\t".repeat(i)}- x`).join("\n"),
+    ),
+  ).toBe(true);
+  // The guard reads each line once.
+  const guard = performance.now();
+  tooDeep(`>${" ".repeat(500000)}>x`);
+  expect(performance.now() - guard).toBeLessThan(200);
   // Spaces alone, in a blank line or in code, are not nesting.
   const body = `[a](a.md)\n${" ".repeat(300)}\n\`\`\`\n${" ".repeat(5000)}{}\n\`\`\``;
   expect(tooDeep(body)).toBe(false);

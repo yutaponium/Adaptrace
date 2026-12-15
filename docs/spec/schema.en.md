@@ -117,7 +117,7 @@ Links are read as the CommonMark specification reads them ([ADR-121](../../.adap
 | warning | `invalid-sources` | `sources` is not a list of mappings. Such a value is not tracked by `stale` nor counted as the basis among the recommended keys |
 | warning | `dependency-deadlock` | Documents wait for each other ("Deadlocks" below) |
 | warning | `broken-link` | A body link target does not exist. OKF allows broken links, so this is a warning |
-| warning | `nesting-too-deep` | The body nests quotes and lists too deep. The time to parse grows with the square of the depth of each line, so a body where that adds up to more than ten million is not parsed, and its links are not checked. The depth counts quote markers, and list markers with the indentation before them (two characters a level); spaces alone, in a blank line or in code, do not count |
+| warning | `nesting-too-deep` | The body nests quotes and lists too deep. The time to parse grows with the square of the depth of each line, so a body where that adds up to more than ten million is not parsed, and its links are not checked. The depth counts each quote marker and list marker at the start of a line, plus a level for each two columns of indentation (a tab to the next multiple of four); a line of spaces alone counts nothing |
 | warning | `missing-resource` | The local file that `resource` or `sources[].resource` points to does not exist or is not a regular file ("Non-Markdown files" below) |
 | warning | `invalid-sha256` | `resource_sha256` or `sources[].sha256` is not a string of 64 hex digits |
 | warning | `unlinked-sha256` | A SHA-256 is recorded, but the value it belongs to cannot be read as a local file (for example, it was written as `/pm/...`). It is not tracked |

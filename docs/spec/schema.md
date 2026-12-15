@@ -122,7 +122,7 @@ Adaptraceのバンドルは、[OKF 0.2](https://github.com/GoogleCloudPlatform/k
 | warning | `invalid-sources` | `sources` がマッピングのリストでない。この形は `stale` で追跡されず、根拠の推奨キーにも数えない |
 | warning | `dependency-deadlock` | 文書どうしが互いに待っている（下の「デッドロック」） |
 | warning | `broken-link` | 本文のリンク先が存在しない。OKFでは壊れたリンクが許されるため、警告にする |
-| warning | `nesting-too-deep` | 本文の引用とリストの入れ子が深すぎる。解析の時間は、行ごとの入れ子の深さの2乗で増えるので、その合計が1千万を超える本文は解析せず、リンクを確認しない。深さは、引用の記号と、リストの記号とその前のインデント（2文字で1段）で数える。空白だけの行やコードのインデントは数えない |
+| warning | `nesting-too-deep` | 本文の引用とリストの入れ子が深すぎる。解析の時間は、行ごとの入れ子の深さの2乗で増えるので、その合計が1千万を超える本文は解析せず、リンクを確認しない。深さは、行頭の引用の記号とリストの記号を1つずつ数え、インデントの2列（タブは4列の区切りまで）を1段として加える。空白だけの行は数えない |
 | warning | `missing-resource` | `resource` か `sources[].resource` が指すローカルのファイルが存在しないか、通常のファイルでない（下の「Markdown以外のファイル」） |
 | warning | `invalid-sha256` | `resource_sha256` か `sources[].sha256` が、16進数64桁の文字列でない |
 | warning | `unlinked-sha256` | SHA-256を記録しているのに、指す値がローカルのファイルとして読めない（`/pm/...` と書いたなど）。追跡されていない |

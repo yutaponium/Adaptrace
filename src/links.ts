@@ -23,20 +23,56 @@ export function offsetShift(text: string): number {
 // The parser's time grows with the square of the depth of quotes and
 // lists, line by line, so a body whose lines would cost more than
 // MAX_NESTING_WORK in all is not parsed: its links are not read (validate
-// warns nesting-too-deep), and index and log refuse to change it. A line's
-// depth counts its quote markers and its list markers with the indentation
-// before them; spaces alone (a blank line, code) do not count.
-const CONTAINERS = /^(?:[ \t]*>)*(?:[ \t]*(?:[*+-]|\d{1,9}[.)])(?=[ \t]))?/;
+// warns nesting-too-deep), and index and log refuse to change it.
 export const MAX_NESTING_WORK = 10_000_000;
 
+// The depth of the containers a line starts with, read once from the
+// start: each quote marker and each list marker followed by a space or a
+// tab is a level, and so are two columns of indentation (a tab to the
+// next multiple of four). A line of spaces alone is 0.
 function depth(line: string): number {
-  const prefix = CONTAINERS.exec(line)?.[0] ?? "";
-  let quotes = 0;
-  for (const c of prefix) if (c === ">") quotes++;
-  // A list marker, nested by the indentation before it.
-  const marker = /([ \t]*)(?:[*+-]|\d{1,9}[.)])$/.exec(prefix);
-  const list = marker ? 1 + Math.floor((marker[1]?.length ?? 0) / 2) : 0;
-  return quotes + list;
+  let markers = 0;
+  let column = 0;
+  let i = 0;
+  while (i < line.length) {
+    const c = line[i];
+    const next = line[i + 1];
+    if (c === " ") column++;
+    else if (c === "\t") column += 4 - (column % 4);
+    else if (c === ">") {
+      markers++;
+      column++;
+    } else if (
+      (c === "-" || c === "*" || c === "+") &&
+      (next === " " || next === "\t")
+    ) {
+      markers++;
+      column++;
+    } else if (c !== undefined && c >= "0" && c <= "9") {
+      let k = i;
+      while (
+        k < line.length &&
+        k - i < 9 &&
+        (line[k] ?? "") >= "0" &&
+        (line[k] ?? "") <= "9"
+      )
+        k++;
+      const after = line[k + 1];
+      if (
+        (line[k] === "." || line[k] === ")") &&
+        (after === " " || after === "\t")
+      ) {
+        markers++;
+        column += k - i + 1;
+        i = k + 1;
+        continue;
+      }
+      break;
+    } else break;
+    i++;
+  }
+  if (i === line.length && markers === 0) return 0;
+  return markers + Math.floor(column / 2);
 }
 
 // Whether the body is too deep to parse (see MAX_NESTING_WORK). Lines end
@@ -281,9 +317,12 @@ export function forEachProseLine(
 ) {
   const code = new Set<number>();
   const lineOf = lineIndex(body);
-  // Too deep to parse: no line is read (validate warns; log refuses).
-  if (tooDeep(body)) return;
-  walk(parseMarkdown(body), (node) => {
+  // Too deep to parse: every line is read, code blocks too (validate
+  // warns; log refuses to write).
+  const root: Root = tooDeep(body)
+    ? { type: "root", children: [] }
+    : parseMarkdown(body);
+  walk(root, (node) => {
     const from = node.position?.start.offset;
     const to = node.position?.end.offset;
     if (node.type !== "code" || from === undefined || to === undefined) return;
