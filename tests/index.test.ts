@@ -162,6 +162,12 @@ test("planToc refuses a change that would not read back as planned", () => {
       planToc(files({ "t/index.md": text }), [], ["t/a.md"], undefined),
     ).toMatchObject({ code: "unsafe-edit" });
   }
+  const within = files({
+    "t/index.md": "# T\n\n* [A](a.md)\n\n* b\n\n  more\n* c\n",
+  });
+  expect(ok(planToc(within, [], ["t/a.md"], undefined)).files[0]?.text).toBe(
+    "# T\n\n\n* b\n\n  more\n* c\n",
+  );
   const numbered = files({
     "t/index.md": "# T\n\n1. [A](a.md)\n2. [B](b.md)\n",
   });

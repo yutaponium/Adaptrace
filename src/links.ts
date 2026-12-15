@@ -218,8 +218,11 @@ export function outline(
       const kept = node.children.filter((c) => !left.has(c));
       if (kept.length === 0) continue;
       lists++;
-      // Loose or tight, where two or more items stay to be either.
-      const loose = kept.length > 1 && node.spread === true ? "+loose" : "";
+      // Loose or tight, where two or more items stay to be either: loose
+      // with a blank line between items or within one, as it is rendered.
+      const spread =
+        node.spread === true || kept.some((c) => c.spread === true);
+      const loose = kept.length > 1 && spread ? "+loose" : "";
       into(`${node.ordered ? "ol" : "ul"}${lists}${loose}`, node.children);
     } else if (node.type === "listItem" || node.type === "blockquote") {
       into(node.type, node.children as Nodes[]);
