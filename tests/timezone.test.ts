@@ -277,6 +277,8 @@ test("a time zone name is the IANA name of a region, or UTC", () => {
     "+09:00",
     "JST",
     "Japan",
+    "Etc/GMT+9",
+    "Etc/GMT-9",
     "Asia/Tokio",
     " Asia/Tokyo",
     "",

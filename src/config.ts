@@ -39,8 +39,10 @@ export function configText(timezone?: string): string {
 // An IANA name of a region (Asia/Tokyo) or UTC, that this runtime knows
 // (ADR-112, ADR-114). A typo would write every time in UTC without a word,
 // and an offset (+09:00) or an abbreviation (JST) is no name of a region:
-// both are refused.
+// both are refused. So are the Etc names but Etc/UTC: Etc/GMT+9 is UTC-9,
+// the sign of POSIX TZ.
 export function isTimeZoneName(value: string): boolean {
+  if (value.startsWith("Etc/") && value !== "Etc/UTC") return false;
   return (
     (value === "UTC" ||
       /^[A-Za-z][A-Za-z_]*(\/[A-Za-z0-9_+-]+)+$/.test(value)) &&

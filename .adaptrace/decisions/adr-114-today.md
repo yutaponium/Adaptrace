@@ -6,12 +6,12 @@ depends_on:
   - /decisions/adr-112-time-zone.md
   - /decisions/adr-113-link-dedupe.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-15T05:19:28Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-15T05:19:28Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T05:19:28Z }
-content_sha256: { frontmatter: "v1:d8bdc1d740393850587536ac33fb5d39ebe82a2918a3785147ecd2fe8b03036f", body: "v1:0f71a644abaa377118b15a7ebb4e71507b63721030ee523051f2701dc412296f" }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-15T05:30:42Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T05:30:42Z }
+content_sha256: { frontmatter: "v1:d8bdc1d740393850587536ac33fb5d39ebe82a2918a3785147ecd2fe8b03036f", body: "v1:3ec76f6ab30c005727c70098855bdd8ca0a7f84f8fe5cd70b16fcaa5d011fd56" }
 dependency_versions:
-  /decisions/adr-112-time-zone.md: { by: claude-code/claude-opus-5-5, at: 2026-12-15T03:50:04Z, of: d8bdc1d7/0f71a644 }
-  /decisions/adr-113-link-dedupe.md: { by: claude-code/claude-opus-5-5, at: 2026-12-15T04:42:30Z, of: d8bdc1d7/0f71a644 }
+  /decisions/adr-112-time-zone.md: { by: claude-code/claude-opus-5-5, at: 2026-12-15T03:50:04Z, of: d8bdc1d7/3ec76f6a }
+  /decisions/adr-113-link-dedupe.md: { by: claude-code/claude-opus-5-5, at: 2026-12-15T04:42:30Z, of: d8bdc1d7/3ec76f6a }
 ---
 
 # ADR-114: 今日の日付は、adaptrace todayでCLIが出す
@@ -34,7 +34,7 @@ dependency_versions:
 - `--timezone <名前>` を付けると、`adaptrace.yml` の代わりに、そのタイムゾーンを使う。`timezone` のないバンドルで、利用者に確認したタイムゾーンを渡すためである
 - どちらもなければ断る（`no-timezone`、対処の種類は `ask-person`）。実行環境の時計のタイムゾーンでは決めない
 - `--format json` では、`date`、`timezone`、`offset`、`source` を出す
-- `adaptrace.yml` の `timezone` と `--timezone` は、`地域/都市` の形の名前と `UTC` だけを受け付ける。オフセット（`+09:00`）、略称（`JST`）、地域でない別名（`Japan`）は断る
+- `adaptrace.yml` の `timezone` と `--timezone` は、`地域/都市` の形の名前と `UTC` だけを受け付ける。オフセット（`+09:00`）、略称（`JST`）、地域でない別名（`Japan`）、`Etc/UTC` 以外の `Etc/` の名前は断る。`Etc/GMT+9` はUTC-9で、符号が逆になるためである
 - `init` は、マシンのタイムゾーンがこの形でなければ、`timezone` を書かない
 - skillは、今日の日付を `adaptrace today` で求める。`date` コマンドでは求めない
 - MCPのツールは加えない。skillはCLIを使うためである
