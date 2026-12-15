@@ -97,7 +97,7 @@ tests/           テスト。fixtures/ に検証用の OKF バンドル、skills
 ## 文書の書き方と用語
 
 日本語で書くドキュメントに適用する。対象は `README.md`、`docs/`、このファイル、`.adaptrace/` に新しく書く文書、IssueとPRの日本語の本文。
-日本語版が正で、英語版（`README.en.md` など）は日本語版に合わせる（ADR-003）。英語版（`*.en.md`）がある日本語のドキュメントを変更するPRでは、英語版も同じPRで更新する。skill（`skills/<skill>/SKILL.md`）を変更するPRでは、参考訳（`docs/skills/<skill>.en.md`）も同じPRで更新する。レビューでは、これに反する新しい記述を指摘する。
+日本語版が正で、英語版（`README.en.md` など）は日本語版に合わせる（ADR-003）。英語版（`*.en.md`）がある日本語のドキュメントを変更するPRでは、英語版も同じPRで更新する。skill（`skills/<skill>/SKILL.md`）を変更するPRでは、参考訳（`docs/skills/<skill>.en.md`）も同じPRで更新する。共通の決まりの続き（`skills/<skill>/reference.md`。12のskillで同じ内容。ADR-117）を変更するPRでは、12のファイルをそろえ、参考訳（`docs/skills/reference.en.md`）も同じPRで更新する。レビューでは、これに反する新しい記述を指摘する。
 
 ### 書き方
 
