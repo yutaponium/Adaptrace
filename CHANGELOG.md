@@ -19,6 +19,7 @@
 - skillは、既存の文書の本文を変えるとき、`adaptrace body <文書> --write` で今の本文を `.body` に書き出し、変える箇所だけを変更するようにした（ADR-119）。Readで読んだ本文の全体を書き写す手順と、その確認の手順を削除した
 - skillは、新しい文書へのリンクを `adaptrace index` で `index.md` に追加するようにした（ADR-120）。行の形と位置、新しい `index.md` の見出しと親からのリンクを、手で書く手順を削除した。`features` に `index` がない版では、作業を中止する
 - skill `adaptrace-adopt` は、代わりの文書の `resource_sha256` を、`stale` の値を写して手で書かず、`new --files` で記録するようにした（ADR-122）。skill `adaptrace-sync` は、`config.yml` を読んでステータスを変換せず、計画の `statuses` と `linked` を使うようにした。`features` に `new-files` か `sync-statuses` がない版では、作業を中止する
+- skillは、コマンドに渡す自由な文（`--title`、`--set` の値、`--reason`、`--message`）を、一重引用符で囲むようにした（ADR-123）。二重引用符では、シェルが `` ` `` と `$` を置き換えるためである。例もそろえた
 
 ### Fixed
 

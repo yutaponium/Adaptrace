@@ -4,7 +4,7 @@ The shared rules of the Adaptrace skills that are used only in some situations (
 
 ## Recording dates and times, and changing the frontmatter (continued)
 
-- For `sources`, give `--set sources=<title>` once for each source. It replaces the whole list, and a source with the same title keeps its `resource` and the like. Only a new source with a `resource` or `url` is written by hand and recorded with `stamp`
+- For `sources`, give `--set 'sources=<title>'` once for each source. It replaces the whole list, and a source with the same title keeps its `resource` and the like. Only a new source with a `resource` or `url` is written by hand and recorded with `stamp`
 - A body the user changed by hand and left without a record is recorded with `review` or `stamp` without `--body-file`
 - With `--set`, an entry of `sources` can have only a `title`. A source with a `resource` or `url` is added by hand after the document is created, and recorded with `stamp`
 - Do not delete review request (`review_requested`) entries by hand. Settle them with `adaptrace review`, as in "When you record a review" in this reference (ADR-072)
