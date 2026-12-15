@@ -112,7 +112,7 @@ Shared rules of the Adaptrace skills. The rules used only in some situations are
 
 1. Identify the change requests whose decisions you record. If the user named them by number or title, find their paths in the list from step 0. If you cannot find one, ask instead of guessing
 2. Read the body of each change request
-3. For each change request, confirm the following. If the user's request already says it, use it without asking. Ask about the missing items together. If you do not know the `state` values of step 2 or the ID for `generated.by` of step 4, you may put them in the same question
+3. For each change request, confirm the following. If the user's request already says it, use it without asking. Ask about the missing items together. If you do not know the `state` values of step 2, you may put them in the same question. Unless the user's request gives the ID for `generated.by` of step 4, always confirm it in this question: show a proposal if you have one and get the user's confirmation ("The ID of the person who decides" in "Shared conventions")
    - The result: approve, reject or defer. For an approval with conditions, the conditions
    - The date of the decision. If the year is left out, fill in the year of today's date. If the filled-in date is later than today, use the previous year. Tell the user you filled it in and get confirmation
    - The name of the meeting that decided, or who decided. You may write the people the user names (such as the chair). Write a person with the name the user used. Follow the existing "判断" headings for how the meeting is called
