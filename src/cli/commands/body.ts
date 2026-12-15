@@ -1,7 +1,7 @@
 import { writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { DELIMITER } from "../../frontmatter";
-import { findConcept } from "../../impact";
+import { findConcept, findPath } from "../../impact";
 import { why } from "../../refusal";
 import {
   type Command,
@@ -40,14 +40,17 @@ export async function runBody({
   const bundle = await openBundle(bundleDir);
   const path = findConcept(bundle, dir);
   // A file the bundle could not read as a document: the person fixes it.
-  const bad =
+  const invalid = new Map(bundle.invalid.map((e) => [e.path, e]));
+  const badPath =
     path === null
-      ? bundle.invalid.find(
-          (e) =>
-            e.path === dir.replace(/^\/+/, "") ||
-            e.path === `${dir.replace(/^\/+/, "")}.md`,
+      ? findPath(
+          bundle,
+          dir,
+          (p) =>
+            [p, `${p}.md`].find((candidate) => invalid.has(candidate)) ?? null,
         )
-      : undefined;
+      : null;
+  const bad = badPath === null ? undefined : invalid.get(badPath);
   if (bad !== undefined) {
     throw failure({
       ...why("unreadable-frontmatter", bad.path),

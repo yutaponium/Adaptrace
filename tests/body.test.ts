@@ -168,7 +168,13 @@ test("body refuses a document it cannot read as unreadable-frontmatter", async (
     join(dir, "tasks/b.md"),
     "---\ntype: Task\ntitle: B\n\n# B\n",
   );
-  for (const arg of ["tasks/b.md", "tasks/b", "/tasks/b.md"]) {
+  for (const arg of [
+    "tasks/b.md",
+    "tasks/b",
+    "/tasks/b.md",
+    "./tasks/b.md",
+    join(dir, "tasks/b.md"),
+  ]) {
     const refused = await cli([
       "body",
       arg,
