@@ -87,7 +87,7 @@ exit 2
 
 ### Claude Code
 
-The Adaptrace plugin already has a hook for the same purpose ([README](../../README.en.md#adding-the-skills)), so nothing needs to be set. It differs from the script below: it compares the names and contents of the files in the project's `.adaptrace/` before and after the tool, and checks only when they changed. So it sees writes through shell commands, and leaves reads alone. It does not need `jq`. It gives the agent only the advice for the problems found, and each piece of advice once a session. It is turned off with `ADAPTRACE_HOOK=off` in `env` of the settings. Without the plugin, add this to `.claude/settings.json` ([Hooks reference](https://code.claude.com/docs/en/hooks)).
+The Adaptrace plugin already has a hook for the same purpose ([README](../../README.en.md#adding-the-skills)), so nothing needs to be set. It differs from the script below: it compares the names and contents of the files in the project's `.adaptrace/` before and after the tool, and checks only when they changed. So it sees writes through shell commands, and leaves reads alone. It does not need `jq`. It gives the agent only the advice for the problems found, and gives a long piece whole once a session and in one sentence after that. It is turned off with `ADAPTRACE_HOOK=off` in `env` of the settings. Without the plugin, add this to `.claude/settings.json` ([Hooks reference](https://code.claude.com/docs/en/hooks)).
 
 ```json
 {

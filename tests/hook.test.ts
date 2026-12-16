@@ -71,12 +71,14 @@ async function call(
   act: () => Promise<unknown>,
   env: Record<string, string> = {},
   afterPre?: (mark: string) => Promise<unknown>,
+  extra: Record<string, string> = {},
 ) {
   const id = `toolu_${++calls}`;
   const input = JSON.stringify({
     session_id: `s${root.length}${root.slice(-6)}`,
     tool_use_id: id,
     tool_name: "Write",
+    ...extra,
   });
   // Not the developer's own ADAPTRACE_HOOK, and no git repository around
   // the temporary project.
@@ -129,26 +131,54 @@ test("a change to the bundle with problems is reported to Claude", async () => {
   expect(removed.code).toBe(2);
 });
 
-test("the advice fits the problems found, and is given once a session", async () => {
+test("the advice fits the problems found, and is given whole once a session", async () => {
   const root = await project("tests/fixtures/strict");
   const file = join(root, ".adaptrace", "tasks", "x.md");
   const first = await call(root, () =>
     writeFile(file, "---\ntype: Task\ntitle: X\n---\n"),
   );
   expect(first.code).toBe(2);
-  expect(first.stderr).toContain("ask the user for the value");
+  expect(first.stderr).toContain("A missing occurred_at");
   // No advice for problems that were not found.
   expect(first.stderr).not.toContain("unknown-hash-method");
   expect(first.stderr).not.toContain("Do not edit log.md");
-  // The next report in the same session only names the advice given.
+  // Later reports in the same session give it in one sentence.
   const second = await call(root, () => appendFile(file, "\n"));
   expect(second.code).toBe(2);
-  expect(second.stderr).not.toContain("ask the user for the value");
+  expect(second.stderr).not.toContain("A missing occurred_at");
   expect(second.stderr).toContain(
-    "given earlier in this session and still applies: missing-recommended",
+    "For missing-recommended, ask the user for the value instead of guessing it",
   );
   expect(second.stderr).toContain("[missing-recommended]");
   expect(second.stderr.length).toBeLessThan(first.stderr.length);
+  // A subagent has a context of its own: it gets the whole advice.
+  const sub = await call(root, () => appendFile(file, "\n"), {}, undefined, {
+    agent_id: "agent-1",
+  });
+  expect(sub.stderr).toContain("A missing occurred_at");
+});
+
+test("a document without frontmatter gets the advice to create it with new", async () => {
+  const root = await project("tests/fixtures/strict");
+  const result = await call(root, () =>
+    writeFile(join(root, ".adaptrace", "tasks", "y.md"), "# Y\n"),
+  );
+  expect(result.code).toBe(2);
+  expect(result.stderr).toContain("[frontmatter]");
+  expect(result.stderr).toContain("Create a new document with adaptrace new");
+});
+
+test("a bundle without adaptrace.yml gets the advice to leave it to migrate", async () => {
+  const root = await project("tests/fixtures/strict");
+  await rm(join(root, ".adaptrace", "adaptrace.yml"));
+  const result = await call(root, () =>
+    writeFile(
+      join(root, ".adaptrace", "tasks", "x.md"),
+      "---\ntype: Task\ntitle: X\n---\n",
+    ),
+  );
+  expect(result.code).toBe(2);
+  expect(result.stderr).toContain("who runs adaptrace migrate");
 });
 
 test("a change in the same instant as the mark is still seen", async () => {
