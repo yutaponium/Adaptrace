@@ -138,14 +138,14 @@ test("the advice fits the problems found, and is given whole once a session", as
     writeFile(file, "---\ntype: Task\ntitle: X\n---\n"),
   );
   expect(first.code).toBe(2);
-  expect(first.stderr).toContain("A missing occurred_at");
+  expect(first.stderr).toContain("do not add status: draft to silence it");
   // No advice for problems that were not found.
   expect(first.stderr).not.toContain("unknown-hash-method");
   expect(first.stderr).not.toContain("Do not edit log.md");
   // Later reports in the same session give it in one sentence.
   const second = await call(root, () => appendFile(file, "\n"));
   expect(second.code).toBe(2);
-  expect(second.stderr).not.toContain("A missing occurred_at");
+  expect(second.stderr).not.toContain("do not add status: draft to silence it");
   expect(second.stderr).toContain(
     "For missing-recommended, ask the user for the value instead of guessing it",
   );
@@ -159,16 +159,18 @@ test("the advice fits the problems found, and is given whole once a session", as
   const sub = await call(root, () => appendFile(file, "\n"), {}, undefined, {
     agent_id: "agent-1",
   });
-  expect(sub.stderr).toContain("A missing occurred_at");
+  expect(sub.stderr).toContain("do not add status: draft to silence it");
 });
 
 test("after the context is compacted, the advice is given whole again", async () => {
   const root = await project("tests/fixtures/strict");
   const file = join(root, ".adaptrace", "tasks", "x.md");
   const write = () => writeFile(file, "---\ntype: Task\ntitle: X\n---\n");
-  expect((await call(root, write)).stderr).toContain("A missing occurred_at");
+  expect((await call(root, write)).stderr).toContain(
+    "do not add status: draft to silence it",
+  );
   const later = await call(root, () => appendFile(file, "\n"));
-  expect(later.stderr).not.toContain("A missing occurred_at");
+  expect(later.stderr).not.toContain("do not add status: draft to silence it");
   // SessionStart with source compact, in the same session.
   const { ADAPTRACE_HOOK: _, ...base } = process.env;
   const reset = Bun.spawn(["sh", SCRIPT, "reset"], {
@@ -187,7 +189,19 @@ test("after the context is compacted, the advice is given whole again", async ()
   });
   expect(await reset.exited).toBe(0);
   const again = await call(root, () => appendFile(file, "\n"));
-  expect(again.stderr).toContain("A missing occurred_at");
+  expect(again.stderr).toContain("do not add status: draft to silence it");
+});
+
+test("an occurred_at with only a date may stay, whatever the code", async () => {
+  const root = await project("tests/fixtures/strict");
+  const result = await call(root, () =>
+    writeFile(
+      join(root, ".adaptrace", "tasks", "m.md"),
+      "---\ntype: Meeting\ntitle: M\noccurred_at: 2026-12-01\n---\n",
+    ),
+  );
+  expect(result.code).toBe(2);
+  expect(result.stderr).toContain("do not make up a time");
 });
 
 test("a document without frontmatter gets the advice to create it with new", async () => {

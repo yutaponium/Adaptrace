@@ -45,7 +45,9 @@ fi
 [ -d "$marks" ] && [ ! -L "$marks" ] && [ -O "$marks" ] || exit 0
 # SessionStart after the context is compacted or a session is resumed:
 # the advice given earlier is no longer in the context, so it is given
-# whole again.
+# whole again. The marks of the session's subagents go too. A
+# subagent whose own context is compacted keeps its marks, as Claude Code
+# gives it no SessionStart: it has the core rules and the short forms.
 if [ "${1:-}" = reset ]; then
   [ -n "$session" ] && rm -f "$marks"/told-advice-*-"$session"-* 2>/dev/null
   exit 0
@@ -128,7 +130,7 @@ $text"
 if has missing-recommended; then
   advise recommended \
     'For missing-recommended, ask the user for the value instead of guessing it; do not add status: draft.' \
-    'For a missing recommended key (missing-recommended), ask the user for the value instead of guessing it; do not add status: draft to silence it. A missing occurred_at, or one with only a date, may stay when the user does not know the time.'
+    'For a missing recommended key (missing-recommended), ask the user for the value instead of guessing it; do not add status: draft to silence it.'
   if printf '%s\n' "$out" | grep -Eq "no '(created|modified)'"; then
     advise dates \
       'For missing created and modified in a bundle without adaptrace.yml, tell the user to run adaptrace migrate --write once (ADR-063).' \
@@ -147,6 +149,12 @@ fi
 if has stale-generated; then
   advise edit 'For stale-generated, follow the advice in its message.' \
     'Change the frontmatter of an existing document with commands, not by hand (ADR-078): adaptrace set <document> --set key=value --by <you> --write for keys such as title, sources, state, owner and tags (it writes modified, or generated and content_sha256 when title or sources change), adaptrace link for the dependency keys (it also removes supersedes) and adaptrace supersede to add supersedes; what no command changes (a new source with a resource or url) is edited by hand and recorded with adaptrace stamp, and removing one of two same dependency entries is recorded by setting only modified by hand. Change the body of an existing document with commands too (ADR-111): write the whole new body (no frontmatter) to the document path with .md plus .body, such as .adaptrace/tasks/x.md.body, and pass it with --body-file to adaptrace review <document> --by <who reviewed it> for a review, a wording fix included (add --meaning-changed when the meaning changed, --keep-requests to leave its review requests), or to adaptrace stamp <document> --by <you> for a change that is no review; run it without --write to preview the body and the record, show it to the user, and run it again with --write after the user approves, which writes both and removes the .body file. A body already changed by hand is recorded with the same commands without --body-file; with MCP, propose_update, propose_review and propose_stamp. For stale-generated, follow the advice in its message.'
+fi
+# occurred_at: missing-recommended when it is missing, invalid-datetime
+# when it has only a date (ADR-059).
+if printf '%s\n' "$out" | grep -q 'occurred_at'; then
+  advice="$advice
+A missing occurred_at, or one with only a date, may stay when the user does not know the time: do not make up a time."
 fi
 # Frontmatter that cannot be read: a document written by hand, or an
 # existing one broken by a hand edit, which must not be created again.
