@@ -286,6 +286,12 @@ adaptrace list --type Risk --columns state,probability,impact,owner --format mar
 # バンドルを、このバージョンのデータ形式にそろえる（日時とハッシュの追加、adaptrace.ymlの作成。--writeで書き込む）
 adaptrace migrate
 
+# 依存関係を整理する提案のうち、残すと決めたものを記録する（--write で書き込む）
+adaptrace health --keep tasks/a.md:redundant-dependency=depends_on:/tasks/c.md --reason "順序を明示するため" --by human:sato
+
+# 同じキーに2回以上書いた依存先を1つにする（--write で書き込む）
+adaptrace link tasks/sender.md --dedupe depends_on=/decisions/adr-0002-ses.md --by human:sato
+
 # 依存グラフを Mermaid 形式で出力する
 adaptrace graph --format mermaid
 
@@ -323,6 +329,36 @@ Indirect (1)
 変更要求の影響の見積もり、定例の点検、意思決定の置き換えなどを扱っています。
 AIエージェントに文書を作らせるときの設定は、[docs/guide/agents.md](docs/guide/agents.md) にまとめています。
 
+### 作業を助けるコマンド
+
+次のコマンドは、文書の作成や修正の作業を助けます。主に、AIエージェントやskillが使います。手で使うこともできます。
+
+```bash
+# 作業の初めに、版、バンドル、移行済みか、タイムゾーン、今日の日付を確認する（何も書き込まない）
+adaptrace info
+
+# 今日の日付を出す（adaptrace.yml のタイムゾーンに従う）
+adaptrace today
+
+# adaptrace.yml にタイムゾーンを書く（--write で書き込む）
+adaptrace config --set timezone=Asia/Tokyo
+
+# 既存の文書の本文を、隣の .body ファイルに書き出す
+adaptrace body decisions/adr-0002-ses.md --write
+
+# 修正した .body ファイルを渡し、本文と記録を1回で書く。review でも使える（--write で書き込む）
+adaptrace stamp decisions/adr-0002-ses.md --body-file .adaptrace/decisions/adr-0002-ses.md.body --by human:sato
+
+# 新しい文書を作り、resource で指すファイルのSHA-256を記録する。パスは文書からの相対パスで書く（--write で作成する）
+adaptrace new baselines/schedule --type "Schedule Baseline" --title "スケジュールのベースライン" --set resource=../../pm/schedule.mpp --files
+
+# そのディレクトリの index.md に、文書へのリンクの行を加える（--write で書き込む）
+adaptrace index decisions/adr-0002-ses.md
+
+# log.md の今日の見出しに1行を追加する（--write で書き込む）
+adaptrace log --label Decision --message "メールの送信にSESを使うと決めた"
+```
+
 ## コーディングエージェントへのMCPの追加
 
 AdaptraceのCLIは、MCPサーバーとしても動きます。MCPは、AIエージェントが外部のツールを使うための仕組みです。
@@ -331,24 +367,25 @@ AdaptraceのCLIは、MCPサーバーとしても動きます。MCPは、AIエー
 - エージェントは、`impact`、`progress`、`stale` で見直す文書を調べます
 - `assess_context` で依存先の変化を受け取り、`propose_update` で更新案を受け取ります。更新案には、その変更で増える問題と減る問題が付きます
 - 見直した文書は、`propose_review` で記録の案を受け取ります
+- 新しい文書は `propose_document`、依存関係の変更は `propose_link`、見直し以外の内容の変更の記録は `propose_stamp`、判断の置き換えは `propose_supersede`、文書の移行は `propose_migrate` で案を受け取ります
 - MCPサーバーは、ファイルに書き込みません。変更を適用するのは、人か、エージェント自身の編集の機能です
 
 登録するコマンドは、どのエージェントでも `adaptrace mcp .adaptrace` です。`.adaptrace` は、プロジェクトのルートから見たバンドルの場所です。cloneして使う場合は、`adaptrace` を `bun <cloneした場所>/src/cli.ts` に置き換えます。
 
-次の登録の方法は、2026年11月時点の各エージェントの公式ドキュメントで確認したものです。Adaptraceで動作を確認したのは、Claude Codeだけです。
+次の登録の方法は、各エージェントの公式ドキュメントで確認したものです。Cursorは2026年11月時点、それ以外は2026年12月時点の内容です。Adaptraceで動作を確認したのは、Claude Codeだけです。
 
 | エージェント | 登録の方法 | 公式ドキュメント |
 | --- | --- | --- |
 | Claude Code | `claude mcp add` | [MCP](https://code.claude.com/docs/en/mcp) |
 | OpenAI Codex CLI | `codex mcp add`、または `.codex/config.toml` | [MCP](https://learn.chatgpt.com/docs/extend/mcp?surface=cli) |
 | Gemini CLI | `gemini mcp add` | [MCP servers](https://geminicli.com/docs/tools/mcp-server/) |
-| Google Antigravity | `.agents/mcp_config.json` を編集する | [MCP](https://antigravity.google/docs/mcp) |
+| Google Antigravity | `agy mcp add`、または `.agents/mcp_config.json` | [MCP](https://antigravity.google/docs/mcp) |
 | GitHub Copilot CLI | `copilot mcp add` | [Adding MCP servers](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers) |
 | Cursor | `.cursor/mcp.json` を編集する | [MCP](https://cursor.com/docs/context/mcp) |
 
 ### Claude Code
 
-v2.0.0からは、Claude Codeのプラグイン（下の「skillの追加」）をインストールすると、MCPサーバーも登録されます。この場合、次のコマンドは要りません。すでに次のコマンドで登録していた場合は、ツールが二重にならないよう、`claude mcp remove adaptrace` で削除してください。
+Claude Codeのプラグイン（下の「skillの追加」）をインストールすると、MCPサーバーも登録されます。この場合、次のコマンドは要りません。すでに次のコマンドで登録していた場合は、ツールが二重にならないよう、`claude mcp remove adaptrace` で削除してください。
 
 ```bash
 claude mcp add adaptrace -- adaptrace mcp .adaptrace
@@ -378,9 +415,17 @@ gemini mcp add adaptrace adaptrace mcp .adaptrace
 
 既定では、プロジェクトの `.gemini/settings.json` に書かれます。`--scope user` を付けると、`~/.gemini/settings.json` に書かれます。
 
+Gemini CLIの公式ドキュメントには、2026年6月18日にAntigravity CLIに置き換えられたと書かれています。これから使う場合は、下の「Google Antigravity」の方法で登録します。
+
 ### Google Antigravity
 
-MCPサーバーを追加するコマンドはありません。プロジェクトの `.agents/mcp_config.json`（すべてのプロジェクトで使う場合は `~/.gemini/config/mcp_config.json`）に書きます。CLIの `agy` では、`/mcp` でも管理できます。
+CLIの `agy` で追加します。
+
+```bash
+agy mcp add adaptrace -- adaptrace mcp .adaptrace
+```
+
+設定ファイルに書く場合は、プロジェクトの `.agents/mcp_config.json`（すべてのプロジェクトで使う場合は `~/.gemini/config/mcp_config.json`）に書きます。`agy` では、`/mcp` でも管理できます。
 
 ```json
 {
@@ -407,7 +452,7 @@ copilot mcp add adaptrace -- adaptrace mcp .adaptrace
 
 ## skillの追加
 
-Adaptraceには、作業の手順をAIエージェントに教えるskillが12あります。`adaptrace-change-decision`、`adaptrace-milestone`、`adaptrace-risk`、`adaptrace-sync` は、v1.1.0から使えます。`adaptrace-record` は、v2.0.0から使えます。skillは、オープンな標準「[Agent Skills](https://agentskills.io/)」の形式です。
+Adaptraceには、作業の手順をAIエージェントに教えるskillが12あります。skillは、オープンな標準「[Agent Skills](https://agentskills.io/)」の形式です。
 
 > **skillの試験は、Claude Codeでだけ実行しています。** ほかのエージェントでの動作は、確認していません。skillには、Claude Codeの機能を前提にした指示も含まれます（選択肢で尋ねるツールなど）。
 
@@ -422,7 +467,7 @@ Claude Codeのプラグインとして、リリースしたすべてのskillを�
 
 skillの名前には、`adaptrace:` が付きます（例：`/adaptrace:adaptrace-adopt`）。
 
-v2.0.0から、プラグインには、skillのほかに次の2つが含まれます（[ADR-060](.adaptrace/decisions/adr-060-plugin-mcp-hook.md)）。どちらも、プラグインと同じ版以降の `adaptrace` コマンドをインストールしてあることが前提です。v1.1.0のCLIでは、バンドルのないプロジェクトでMCPサーバーの起動に失敗し、hookの検証もできません。
+プラグインには、skillのほかに次の2つが含まれます（[ADR-060](.adaptrace/decisions/adr-060-plugin-mcp-hook.md)）。どちらも、プラグインと同じ版以降の `adaptrace` コマンドをインストールしてあることが前提です。
 
 - **MCPサーバー**：Claude Codeを起動したディレクトリの `.adaptrace/` をバンドルとして使います。バンドルのないプロジェクトでは、ツールを呼ぶと「`adaptrace init` で作る」よう示します。停止するには、`/mcp` でこのサーバーをオフにします
 - **hook**：Claude Codeのツールがプロジェクトの `.adaptrace/` のファイルを変更した後に、`adaptrace validate --strict` を実行します。問題があれば、Claude Codeに伝えて修正させます。ツールの実行前後でファイルの内容を比べるので、シェルのコマンドで書いた場合も検出します。ただし、ツールの実行中に利用者がエディターで変更した内容も、Claude Codeの変更として伝わります。バックグラウンドで実行したコマンドの書き込みは、検出できません。ファイルを書きうるツール（シェルのコマンドやMCPのツール）を呼ぶたびに、バンドルのファイルを読むので、文書が多いと少し時間がかかります。停止するには、設定（`.claude/settings.json` など）の `env` に `"ADAPTRACE_HOOK": "off"` を書きます。詳しくは [AIエージェントに文書を作らせるガイド](docs/guide/agents.md) にあります
@@ -433,14 +478,14 @@ hookは、起動したディレクトリに `.adaptrace/` がなければ、git�
 
 ### ほかのコーディングエージェント
 
-cloneしたリポジトリの `skills/adaptrace-*` のディレクトリを、各エージェントがskillを読む場所にコピーします。次の場所は、2026年11月時点の公式ドキュメントで確認したものです。多くのエージェントが、共通の `.agents/skills/` を読みます。
+cloneしたリポジトリの `skills/adaptrace-*` のディレクトリを、各エージェントがskillを読む場所にコピーします。次の場所は、公式ドキュメントで確認したものです。Cursorは2026年11月時点、それ以外は2026年12月時点の内容です。多くのエージェントが、共通の `.agents/skills/` を読みます。
 
 | エージェント | プロジェクトの場所 | 自分用の場所 | 公式ドキュメント |
 | --- | --- | --- | --- |
 | OpenAI Codex CLI | `.agents/skills/` | `~/.agents/skills/` | [Skills](https://learn.chatgpt.com/docs/build-skills) |
 | Gemini CLI | `.agents/skills/` か `.gemini/skills/` | `~/.agents/skills/` か `~/.gemini/skills/` | [Skills](https://geminicli.com/docs/cli/skills/) |
-| Google Antigravity | `.agents/skills/` | `~/.gemini/config/skills/` | [Skills](https://antigravity.google/docs/skills) |
-| GitHub Copilot CLI | `.agents/skills/` か `.github/skills/` | `~/.agents/skills/` か `~/.copilot/skills/` | [Adding skills](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-skills) |
+| Google Antigravity | `.agents/skills/` | `~/.gemini/config/skills/` か `~/.agents/skills/` | [Skills](https://antigravity.google/docs/skills) |
+| GitHub Copilot CLI | `.agents/skills/`、`.github/skills/`、`.claude/skills/` | `~/.agents/skills/` か `~/.copilot/skills/` | [Adding skills](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-skills) |
 | Cursor | `.agents/skills/` か `.cursor/skills/` | `~/.agents/skills/` か `~/.cursor/skills/` | [Skills](https://cursor.com/docs/context/skills) |
 
 ```bash

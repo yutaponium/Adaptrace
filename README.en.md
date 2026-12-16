@@ -288,6 +288,12 @@ adaptrace list --type Risk --columns state,probability,impact,owner --format mar
 # Bring the bundle to the data format of this version (dates and hashes, and adaptrace.yml; --write writes)
 adaptrace migrate
 
+# Record that a person keeps one of the health suggestions (--write writes it)
+adaptrace health --keep tasks/a.md:redundant-dependency=depends_on:/tasks/c.md --reason "To make the order explicit" --by human:sato
+
+# Leave once a dependency written twice or more under the same key (--write writes it)
+adaptrace link tasks/sender.md --dedupe depends_on=/decisions/adr-0002-ses.md --by human:sato
+
 # Print the dependency graph as Mermaid
 adaptrace graph --format mermaid
 
@@ -325,6 +331,36 @@ How to use it for project management is in [docs/guide/project-management.en.md]
 It covers estimating the impact of change requests, regular status checks, replacing decisions and more.
 How to set things up when AI agents write documents is in [docs/guide/agents.en.md](docs/guide/agents.en.md).
 
+### Commands that help with the work
+
+The following commands help you create and edit documents. AI agents and the skills use them most. You can also use them by hand.
+
+```bash
+# At the start of work, check the version, the bundle, whether it is migrated, the time zone and today's date (writes nothing)
+adaptrace info
+
+# Print today's date (in the time zone of adaptrace.yml)
+adaptrace today
+
+# Write the time zone in adaptrace.yml (--write writes it)
+adaptrace config --set timezone=Asia/Tokyo
+
+# Write the body of an existing document to a .body file beside it
+adaptrace body decisions/adr-0002-ses.md --write
+
+# Pass the edited .body file, and write the body and the record at once; review takes it too (--write writes it)
+adaptrace stamp decisions/adr-0002-ses.md --body-file .adaptrace/decisions/adr-0002-ses.md.body --by human:sato
+
+# Create a new document and record the SHA-256 of the file its resource names; the path is relative to the document (--write creates it)
+adaptrace new baselines/schedule --type "Schedule Baseline" --title "Schedule baseline" --set resource=../../pm/schedule.mpp --files
+
+# Add a line linking to the document to the index.md of its directory (--write writes it)
+adaptrace index decisions/adr-0002-ses.md
+
+# Add a line under today's heading in log.md (--write writes it)
+adaptrace log --label Decision --message "Decided to send mail with SES"
+```
+
 ## Adding the MCP server to a coding agent
 
 The Adaptrace CLI also runs as an MCP server. MCP is a protocol that lets AI agents use external tools.
@@ -333,24 +369,25 @@ Once you register it with a coding agent, the agent can read the bundle, find th
 - The agent finds the documents to review with `impact`, `progress` and `stale`
 - It gets what changed upstream from `assess_context`, and a draft update from `propose_update`. Each draft comes with the problems the change would add and remove
 - For a document it reviewed, it gets a draft record from `propose_review`
+- It gets drafts for a new document from `propose_document`, a change of dependencies from `propose_link`, a record of a content change outside a review from `propose_stamp`, replacing a decision from `propose_supersede`, and migrating a document from `propose_migrate`
 - The MCP server writes no files. A person, or the agent's own editing tools, applies the changes
 
 For every agent, the command to register is `adaptrace mcp .adaptrace`. `.adaptrace` is the bundle's location from the project root. If you use a clone, replace `adaptrace` with `bun <your clone>/src/cli.ts`.
 
-The ways to register below were checked in each agent's official documentation as of November 2026. Adaptrace has been tested only with Claude Code.
+The ways to register below were checked in each agent's official documentation: Cursor as of November 2026, the others as of December 2026. Adaptrace has been tested only with Claude Code.
 
 | Agent | How to register | Official documentation |
 | --- | --- | --- |
 | Claude Code | `claude mcp add` | [MCP](https://code.claude.com/docs/en/mcp) |
 | OpenAI Codex CLI | `codex mcp add`, or `.codex/config.toml` | [MCP](https://learn.chatgpt.com/docs/extend/mcp?surface=cli) |
 | Gemini CLI | `gemini mcp add` | [MCP servers](https://geminicli.com/docs/tools/mcp-server/) |
-| Google Antigravity | Edit `.agents/mcp_config.json` | [MCP](https://antigravity.google/docs/mcp) |
+| Google Antigravity | `agy mcp add`, or `.agents/mcp_config.json` | [MCP](https://antigravity.google/docs/mcp) |
 | GitHub Copilot CLI | `copilot mcp add` | [Adding MCP servers](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers) |
 | Cursor | Edit `.cursor/mcp.json` | [MCP](https://cursor.com/docs/context/mcp) |
 
 ### Claude Code
 
-From v2.0.0, installing the Claude Code plugin (see "Adding the skills" below) also registers the MCP server. Then the following command is not needed. If you already registered it with the following command, remove it with `claude mcp remove adaptrace`, so that the tools are not listed twice.
+Installing the Claude Code plugin (see "Adding the skills" below) also registers the MCP server. Then the following command is not needed. If you already registered it with the following command, remove it with `claude mcp remove adaptrace`, so that the tools are not listed twice.
 
 ```bash
 claude mcp add adaptrace -- adaptrace mcp .adaptrace
@@ -380,9 +417,17 @@ gemini mcp add adaptrace adaptrace mcp .adaptrace
 
 By default, it is written to the project's `.gemini/settings.json`. With `--scope user`, it is written to `~/.gemini/settings.json`.
 
+The official Gemini CLI documentation says it was replaced by the Antigravity CLI on June 18, 2026. If you are starting now, register it as in "Google Antigravity" below.
+
 ### Google Antigravity
 
-There is no command to add an MCP server. Write it in the project's `.agents/mcp_config.json` (or `~/.gemini/config/mcp_config.json` to use it in all projects). In the `agy` CLI, you can also manage it with `/mcp`.
+Add it with the `agy` CLI.
+
+```bash
+agy mcp add adaptrace -- adaptrace mcp .adaptrace
+```
+
+To write it in a settings file, use the project's `.agents/mcp_config.json` (or `~/.gemini/config/mcp_config.json` to use it in all projects). In `agy`, you can also manage it with `/mcp`.
 
 ```json
 {
@@ -409,7 +454,7 @@ Write the same JSON as for Antigravity in the project's `.cursor/mcp.json` (or `
 
 ## Adding the skills
 
-Adaptrace has twelve skills that teach an AI agent the steps of a task. `adaptrace-change-decision`, `adaptrace-milestone`, `adaptrace-risk` and `adaptrace-sync` are available from v1.1.0. `adaptrace-record` is available from v2.0.0. The skills follow the open [Agent Skills](https://agentskills.io/) format.
+Adaptrace has twelve skills that teach an AI agent the steps of a task. The skills follow the open [Agent Skills](https://agentskills.io/) format.
 
 > **The skills are tested only with Claude Code.** How they work with other agents has not been checked. The skills also contain instructions that assume Claude Code features (such as a tool that asks questions with choices). The skills are written in Japanese; English reference translations are in [docs/skills/](docs/skills/).
 
@@ -424,7 +469,7 @@ You can install all the released skills together as a Claude Code plugin.
 
 The skill names get the prefix `adaptrace:` (for example `/adaptrace:adaptrace-adopt`).
 
-From v2.0.0, besides the skills, the plugin has the following two ([ADR-060](.adaptrace/decisions/adr-060-plugin-mcp-hook.md)). Both need the `adaptrace` command installed, of the same version as the plugin or newer. With the v1.1.0 CLI, the MCP server fails to start in projects without a bundle, and the hook cannot check.
+Besides the skills, the plugin has the following two ([ADR-060](.adaptrace/decisions/adr-060-plugin-mcp-hook.md)). Both need the `adaptrace` command installed, of the same version as the plugin or newer.
 
 - **MCP server**: it uses `.adaptrace/` in the directory where Claude Code started as the bundle. In a project without a bundle, its tools say to make one with `adaptrace init`. To stop it, turn this server off in `/mcp`
 - **Hook**: after a Claude Code tool changes a file in the project's `.adaptrace/`, it runs `adaptrace validate --strict`. When there are problems, it tells Claude Code to fix them. It compares the files before and after the tool, so a write through a shell command is seen too. But a change the user makes in an editor while the tool runs is also reported as Claude Code's, and writes by commands run in the background are not seen. It reads the bundle's files each time a tool that may write files (a shell command or an MCP tool) is called, so a bundle with many documents adds a little time. To stop it, set `"ADAPTRACE_HOOK": "off"` in `env` of the settings (such as `.claude/settings.json`). The details are in [the guide to having AI agents write documents](docs/guide/agents.en.md)
@@ -435,14 +480,14 @@ Without the plugin, you can copy the directories in `skills/` to the project's `
 
 ### Other coding agents
 
-Copy the `skills/adaptrace-*` directories of a clone to where each agent reads skills. The locations below were checked in the official documentation as of November 2026. Many agents read the shared `.agents/skills/`.
+Copy the `skills/adaptrace-*` directories of a clone to where each agent reads skills. The locations below were checked in the official documentation: Cursor as of November 2026, the others as of December 2026. Many agents read the shared `.agents/skills/`.
 
 | Agent | Project location | Personal location | Official documentation |
 | --- | --- | --- | --- |
 | OpenAI Codex CLI | `.agents/skills/` | `~/.agents/skills/` | [Skills](https://learn.chatgpt.com/docs/build-skills) |
 | Gemini CLI | `.agents/skills/` or `.gemini/skills/` | `~/.agents/skills/` or `~/.gemini/skills/` | [Skills](https://geminicli.com/docs/cli/skills/) |
-| Google Antigravity | `.agents/skills/` | `~/.gemini/config/skills/` | [Skills](https://antigravity.google/docs/skills) |
-| GitHub Copilot CLI | `.agents/skills/` or `.github/skills/` | `~/.agents/skills/` or `~/.copilot/skills/` | [Adding skills](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-skills) |
+| Google Antigravity | `.agents/skills/` | `~/.gemini/config/skills/` or `~/.agents/skills/` | [Skills](https://antigravity.google/docs/skills) |
+| GitHub Copilot CLI | `.agents/skills/`, `.github/skills/` or `.claude/skills/` | `~/.agents/skills/` or `~/.copilot/skills/` | [Adding skills](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-skills) |
 | Cursor | `.agents/skills/` or `.cursor/skills/` | `~/.agents/skills/` or `~/.cursor/skills/` | [Skills](https://cursor.com/docs/context/skills) |
 
 ```bash
