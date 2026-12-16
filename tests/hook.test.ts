@@ -165,7 +165,28 @@ test("a document without frontmatter gets the advice to create it with new", asy
   );
   expect(result.code).toBe(2);
   expect(result.stderr).toContain("[frontmatter]");
-  expect(result.stderr).toContain("Create a new document with adaptrace new");
+  // It may be an existing document broken by a hand edit: not created again.
+  expect(result.stderr).toContain("repair its YAML as it was");
+  expect(result.stderr).toContain("created with adaptrace new --body-file");
+});
+
+test("migrate is advised for an older adaptrace.yml, not for a newer one", async () => {
+  const write = (root: string) => () =>
+    writeFile(
+      join(root, ".adaptrace", "tasks", "x.md"),
+      "---\ntype: Task\ntitle: X\n---\n",
+    );
+  const older = await project("tests/fixtures/strict");
+  await writeFile(join(older, ".adaptrace", "adaptrace.yml"), "format: 1\n");
+  const old = await call(older, write(older));
+  expect(old.code).toBe(2);
+  expect(old.stderr).toContain("who runs adaptrace migrate");
+  const newer = await project("tests/fixtures/strict");
+  await writeFile(join(newer, ".adaptrace", "adaptrace.yml"), "format: 99\n");
+  const result = await call(newer, write(newer));
+  expect(result.code).toBe(2);
+  expect(result.stderr).not.toContain("who runs adaptrace migrate");
+  expect(result.stderr).toContain("tell the user what its message says");
 });
 
 test("a bundle without adaptrace.yml gets the advice to leave it to migrate", async () => {
