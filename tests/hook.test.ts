@@ -162,6 +162,34 @@ test("the advice fits the problems found, and is given whole once a session", as
   expect(sub.stderr).toContain("A missing occurred_at");
 });
 
+test("after the context is compacted, the advice is given whole again", async () => {
+  const root = await project("tests/fixtures/strict");
+  const file = join(root, ".adaptrace", "tasks", "x.md");
+  const write = () => writeFile(file, "---\ntype: Task\ntitle: X\n---\n");
+  expect((await call(root, write)).stderr).toContain("A missing occurred_at");
+  const later = await call(root, () => appendFile(file, "\n"));
+  expect(later.stderr).not.toContain("A missing occurred_at");
+  // SessionStart with source compact, in the same session.
+  const { ADAPTRACE_HOOK: _, ...base } = process.env;
+  const reset = Bun.spawn(["sh", SCRIPT, "reset"], {
+    stdin: new Blob([
+      JSON.stringify({
+        session_id: `s${root.length}${root.slice(-6)}`,
+        source: "compact",
+      }),
+    ]),
+    env: {
+      ...base,
+      CLAUDE_PROJECT_DIR: root,
+      CLAUDE_PLUGIN_DATA: join(dir, "data"),
+      GIT_CEILING_DIRECTORIES: dir,
+    },
+  });
+  expect(await reset.exited).toBe(0);
+  const again = await call(root, () => appendFile(file, "\n"));
+  expect(again.stderr).toContain("A missing occurred_at");
+});
+
 test("a document without frontmatter gets the advice to create it with new", async () => {
   const root = await project("tests/fixtures/strict");
   const result = await call(root, () =>

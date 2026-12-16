@@ -1,6 +1,8 @@
 #!/bin/sh
 # Hooks of the Adaptrace plugin for Claude Code (ADR-060).
 #   adaptrace-check.sh pre   PreToolUse: note the state of the bundle
+#   adaptrace-check.sh reset SessionStart (compact, resume): give the
+#                            advice whole again
 #   adaptrace-check.sh       PostToolUse (and PostToolUseFailure): if the
 #                            tool changed the project's .adaptrace/, run
 #                            `adaptrace validate --strict` and report
@@ -33,7 +35,6 @@ field() {
 session=$(field session_id)
 # One mark per tool call, so that calls made at the same time do not mix.
 id=$(field tool_use_id)
-[ -n "$id" ] || exit 0
 # The plugin's data directory, or a directory of this user's own.
 if [ -n "${CLAUDE_PLUGIN_DATA:-}" ]; then
   marks=$CLAUDE_PLUGIN_DATA/adaptrace-marks
@@ -42,6 +43,14 @@ else
 fi
 (umask 077 && mkdir -p "$marks") 2>/dev/null
 [ -d "$marks" ] && [ ! -L "$marks" ] && [ -O "$marks" ] || exit 0
+# SessionStart after the context is compacted or a session is resumed:
+# the advice given earlier is no longer in the context, so it is given
+# whole again.
+if [ "${1:-}" = reset ]; then
+  [ -n "$session" ] && rm -f "$marks"/told-advice-*-"$session"-* 2>/dev/null
+  exit 0
+fi
+[ -n "$id" ] || exit 0
 mark="$marks/$id"
 # Tells the user once a session for each reason (systemMessage), not
 # Claude: the bundle is not the problem. The text is kept to printable
