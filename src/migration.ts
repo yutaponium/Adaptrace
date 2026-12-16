@@ -17,6 +17,7 @@ import {
   FORMAT,
   parseConfig,
   readConfig,
+  unusableConfig,
 } from "./config";
 import { type FormIssue, formIssues, VALIDATE_ERRORS } from "./conformance";
 import { backfillable, latestRecords, legacyBaseline } from "./drift";
@@ -93,17 +94,10 @@ function configPlan(
   bundle: Bundle,
 ): { path: string; text: string; raised?: boolean } | null | Failure {
   const config = readConfig(bundle.root);
-  if (config.state === "newer") {
-    return {
-      ...why("newer-format", null, null),
-      error: `${CONFIG_FILE} has format ${config.format}, newer than ${FORMAT} of this version: update Adaptrace`,
-    };
-  }
-  if (config.state === "invalid") {
-    return {
-      ...why("invalid-config", null, null),
-      error: `${config.message}; fix it by hand`,
-    };
+  // Those it cannot migrate: the others are what it migrates.
+  if (config.state === "newer" || config.state === "invalid") {
+    const problem = unusableConfig(config);
+    return { ...why(problem.code, null, null), error: problem.message };
   }
   if (config.state === "missing") {
     return { path: CONFIG_FILE, text: configText() };

@@ -62,22 +62,96 @@ export function bundleTimeZone(root: string): string | undefined {
 
 // Reads the settings of the bundle at `root`.
 export function readConfig(root: string): BundleConfig {
+  return readConfigFile(root).config;
+}
+
+// The settings of the bundle at `root`, with the text they were read from
+// (null when there is none to read), for a command that changes the file.
+export function readConfigFile(root: string): {
+  config: BundleConfig;
+  text: string | null;
+} {
   let text: string;
   try {
     text = readFileSync(join(root, CONFIG_FILE), "utf8");
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code === "ENOENT") {
-      return { state: "missing" };
+      return { config: { state: "missing" }, text: null };
     }
     return {
-      state: "invalid",
-      message: `${CONFIG_FILE} cannot be read: ${(e as Error).message}`,
+      config: {
+        state: "invalid",
+        message: `${CONFIG_FILE} cannot be read: ${(e as Error).message}`,
+      },
+      text: null,
     };
   }
-  return parseConfig(text);
+  return { config: parseConfig(text), text };
 }
 
-export function parseConfig(text: string): BundleConfig {
+// The settings as one word: older is ok with a format before this one's.
+export type ConfigState = "missing" | "ok" | "older" | "newer" | "invalid";
+
+export function configState(config: BundleConfig): ConfigState {
+  return config.state === "ok" && config.format < FORMAT
+    ? "older"
+    : config.state;
+}
+
+// A bundle not migrated to this format yet: no adaptrace.yml, or an older
+// format. migrate on the whole bundle brings it to this one.
+export function notMigrated(config: BundleConfig): boolean {
+  const state = configState(config);
+  return state === "missing" || state === "older";
+}
+
+type ConfigCode =
+  | "no-config"
+  | "older-format"
+  | "newer-format"
+  | "invalid-config";
+
+// Why this version writes no document of a bundle with these settings, or
+// null: the one wording every command gives. `migrate` is the command
+// that migrates the bundle, for one not migrated yet.
+export function configProblem(
+  config: BundleConfig,
+  migrate: string,
+): { code: ConfigCode; message: string } | null {
+  switch (config.state) {
+    case "missing":
+      return {
+        code: "no-config",
+        message: `the bundle has no ${CONFIG_FILE}, so its documents may follow the rules of an older version: run ${migrate}`,
+      };
+    case "ok":
+      return config.format < FORMAT
+        ? {
+            code: "older-format",
+            message: `${CONFIG_FILE} has format ${config.format}, older than ${FORMAT} of this version: run ${migrate}`,
+          }
+        : null;
+    default:
+      return unusableConfig(config);
+  }
+}
+
+// Settings this version cannot use at all, which migrate does not change
+// either: the wording of configProblem.
+export function unusableConfig(
+  config: Extract<BundleConfig, { state: "newer" | "invalid" }>,
+): { code: ConfigCode; message: string } {
+  return config.state === "invalid"
+    ? { code: "invalid-config", message: `${config.message}; fix it by hand` }
+    : {
+        code: "newer-format",
+        message: `${CONFIG_FILE} has format ${config.format}, newer than ${FORMAT} of this version: update Adaptrace`,
+      };
+}
+
+export function parseConfig(
+  text: string,
+): Exclude<BundleConfig, { state: "missing" }> {
   // The YAML is read as a frontmatter is, without another dependency.
   // Document markers, as YAML linters add them, go: a start marker (---)
   // after comments, blank lines or directives, and an end marker (--- or
@@ -167,15 +241,9 @@ export function planTimezone(
   value: string | null,
 ): TimezonePlan | { error: string } {
   const now = parseConfig(text);
+  // The caller checked the same text: this is for any other caller.
   if (now.state !== "ok") {
-    return {
-      error:
-        now.state === "invalid"
-          ? `${now.message}; fix it by hand`
-          : now.state === "newer"
-            ? `${CONFIG_FILE} is of a newer data format (${now.format})`
-            : `${CONFIG_FILE} not found`,
-    };
+    return { error: unusableConfig(now).message };
   }
   const before = now.timezone ?? null;
   if (before === value) {

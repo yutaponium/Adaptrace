@@ -1,6 +1,11 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { CONFIG_FILE, isTimeZoneName, planTimezone } from "../../config";
+import {
+  CONFIG_FILE,
+  isTimeZoneName,
+  planTimezone,
+  readConfigFile,
+} from "../../config";
 import { unifiedDiff } from "../../diff";
 import { why } from "../../refusal";
 import { changedSince } from "../../write-check";
@@ -55,9 +60,11 @@ export async function runConfig({
   if (!(await isDirectory(root))) {
     throw new UsageError(`bundle directory '${root}' not found`);
   }
-  migratedConfig(root);
+  // The settings checked from the text the change is made to.
+  const read = readConfigFile(root);
+  migratedConfig(root, read.config);
   const full = join(root, CONFIG_FILE);
-  const before = await readFile(full, "utf8");
+  const before = read.text ?? "";
   const plan = planTimezone(before, value);
   if ("error" in plan) {
     throw failure({ ...why("invalid-config"), error: plan.error });

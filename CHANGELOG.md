@@ -20,6 +20,7 @@
 - skillは、新しい文書へのリンクを `adaptrace index` で `index.md` に追加するようにした（ADR-120）。行の形と位置、新しい `index.md` の見出しと親からのリンクを、手で書く手順を削除した。`features` に `index` がない版では、作業を中止する
 - skill `adaptrace-adopt` は、代わりの文書の `resource_sha256` を、`stale` の値を写して手で書かず、`new --files` で記録するようにした（ADR-122）。skill `adaptrace-sync` は、`config.yml` を読んでステータスを変換せず、計画の `statuses` と `linked` を使うようにした。`features` に `new-files` か `sync-statuses` がない版では、作業を中止する
 - skillは、コマンドに渡す自由な文（`--title`、`--set` の値、`--reason`、`--message`）を、一重引用符で囲むようにした（ADR-123）。二重引用符では、シェルが `` ` `` と `$` を置き換えるためである。例もそろえた
+- `adaptrace.yml` がない、形式が古い、新しい、読めないときのエラーメッセージを、すべてのコマンドで同じ文にした。これまでは、`log`、`config`、`today` と、文書を書くコマンドとで文が違っていた。移行を求める文は、`adaptrace migrate (outside git, with --no-git)` ではなく、そのバンドルで実行するコマンド（`adaptrace migrate <バンドル>`。gitの外では `--no-git` 付き）を示す。`stale`、`impact`、`progress` の警告も、同じコマンドを示す
 
 ### Fixed
 
