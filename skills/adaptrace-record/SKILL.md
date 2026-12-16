@@ -179,7 +179,7 @@ content_sha256: { frontmatter: "v1:…", body: "v1:…" }
 
 手順1で採用した項目ごとに、手順2と同じく `adaptrace new` で案を表示し、承認を得てから `--write` を付けて作る。
 
-- 記録を書き込む前に案を表示すると、`derived_from` の先の記録がまだないので、`dependency-target` のエラーになる。このエラーだけは、記録を書き込めば消える。案として示してよい。記録を書き込んだ後に `--write` で実行し、エラーがないことを確認する
+- 記録を書き込む前に案を表示すると、`derived_from` の先の記録がまだないので、`dependency-target` のエラーになる。このエラーだけは、記録を書き込めば消える。案として示してよい。本文に記録へのリンクを書いていれば、同じ理由で `broken-link` の警告も出る。これも案として示してよい。記録を書き込んだ後に `--write` で実行し、エラーがないことを確認する
 - パスは `<型のディレクトリ>/<id>.md`（`requirements`、`acceptance`、`decisions`、`tasks`、`risks`、`milestones`）。既存の文書と同じ名前の付け方にする
 - 型は、バンドルで使っている名前にそろえる
 - `--set derived_from=/communications/<記録>.md` を必ず付ける

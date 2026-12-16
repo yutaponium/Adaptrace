@@ -184,7 +184,7 @@ content_sha256: { frontmatter: "v1:…", body: "v1:…" }
 
 For each item adopted in step 1, show the draft with `adaptrace new` as in step 2, get approval, and create it with `--write`.
 
-- If you show a draft before the record is written, it gets a `dependency-target` error, because the record its `derived_from` points to does not exist yet. This error alone goes away once the record is written, and the draft may be shown with it. After writing the record, run with `--write` and check that there is no error.
+- If you show a draft before the record is written, it gets a `dependency-target` error, because the record its `derived_from` points to does not exist yet. This error alone goes away once the record is written, and the draft may be shown with it. If the body links to the record, a `broken-link` warning appears for the same reason; the draft may be shown with it too. After writing the record, run with `--write` and check that there is no error.
 - The path is `<type directory>/<id>.md` (`requirements`, `acceptance`, `decisions`, `tasks`, `risks`, `milestones`). Follow the naming of existing documents.
 - Use the type names the bundle uses.
 - Always add `--set derived_from=/communications/<record>.md`.
