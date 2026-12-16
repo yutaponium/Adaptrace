@@ -129,6 +129,28 @@ test("a change to the bundle with problems is reported to Claude", async () => {
   expect(removed.code).toBe(2);
 });
 
+test("the advice fits the problems found, and is given once a session", async () => {
+  const root = await project("tests/fixtures/strict");
+  const file = join(root, ".adaptrace", "tasks", "x.md");
+  const first = await call(root, () =>
+    writeFile(file, "---\ntype: Task\ntitle: X\n---\n"),
+  );
+  expect(first.code).toBe(2);
+  expect(first.stderr).toContain("ask the user for the value");
+  // No advice for problems that were not found.
+  expect(first.stderr).not.toContain("unknown-hash-method");
+  expect(first.stderr).not.toContain("Do not edit log.md");
+  // The next report in the same session only names the advice given.
+  const second = await call(root, () => appendFile(file, "\n"));
+  expect(second.code).toBe(2);
+  expect(second.stderr).not.toContain("ask the user for the value");
+  expect(second.stderr).toContain(
+    "given earlier in this session and still applies: missing-recommended",
+  );
+  expect(second.stderr).toContain("[missing-recommended]");
+  expect(second.stderr.length).toBeLessThan(first.stderr.length);
+});
+
 test("a change in the same instant as the mark is still seen", async () => {
   // No wait between the mark and the write: file times would miss it.
   const root = await project("tests/fixtures/strict");
