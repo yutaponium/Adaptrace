@@ -152,7 +152,8 @@ if has stale-generated; then
 fi
 # occurred_at: missing-recommended when it is missing, invalid-datetime
 # when it has only a date (ADR-059).
-if printf '%s\n' "$out" | grep -q 'occurred_at'; then
+# Only the two messages --strict lets pass: a malformed time is to fix.
+if printf '%s\n' "$out" | grep -Eq "no 'occurred_at':|'occurred_at' has a date but no time"; then
   advice="$advice
 A missing occurred_at, or one with only a date, may stay when the user does not know the time: do not make up a time."
 fi

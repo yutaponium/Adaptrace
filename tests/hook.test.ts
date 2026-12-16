@@ -204,6 +204,19 @@ test("an occurred_at with only a date may stay, whatever the code", async () => 
   expect(result.stderr).toContain("do not make up a time");
 });
 
+test("a malformed occurred_at gets no advice that it may stay", async () => {
+  const root = await project("tests/fixtures/strict");
+  const result = await call(root, () =>
+    writeFile(
+      join(root, ".adaptrace", "tasks", "m.md"),
+      "---\ntype: Meeting\ntitle: M\noccurred_at: 2026-12-01T10:00\nparticipants: [a]\n---\n",
+    ),
+  );
+  expect(result.code).toBe(2);
+  expect(result.stderr).toContain("occurred_at");
+  expect(result.stderr).not.toContain("do not make up a time");
+});
+
 test("a document without frontmatter gets the advice to create it with new", async () => {
   const root = await project("tests/fixtures/strict");
   const result = await call(root, () =>
