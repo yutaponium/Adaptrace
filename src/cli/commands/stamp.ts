@@ -25,6 +25,7 @@ import {
   openBundle,
   pickFormat,
   readerFor,
+  requiredBy,
   UsageError,
   writeChanges,
 } from "../shared";
@@ -39,15 +40,10 @@ export async function runStamp({
   const docs = dir === undefined ? [] : [dir, ...rest];
   if (docs.length === 0) throw new UsageError("stamp needs a document");
   // The person who changed the content: not guessed.
-  if (values.by === undefined || values.by.trim() === "") {
-    throw new UsageError(
-      "stamp needs --by: who changed the content, such as human:sato",
-    );
-  }
+  const by = requiredBy(values.by, "stamp needs --by: who changed the content");
   const bundle = await openBundle(bundleDir);
   const at = atOption(values.at, bundleTimeZone(bundle.root));
   const read = readerFor(bundle.root);
-  const by = values.by;
   const paths = () =>
     docs.map((arg) => {
       const path = findConcept(bundle, arg);

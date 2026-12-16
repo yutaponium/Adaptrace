@@ -18,7 +18,7 @@ import { stampCommand } from "./next-command";
 import { withRecord } from "./record-kind";
 import { type Failure, usageError, why } from "./refusal";
 import { resolveLocal } from "./resource";
-import { DEPENDENCY_KEYS } from "./schema";
+import { DEPENDENCY_KEYS, isNullText } from "./schema";
 import { UNSAFE_SEEN } from "./seen";
 import { recordStamp, withErrors } from "./stamp";
 import { bodyText, contentChanged, type Stamp, withModified } from "./stamps";
@@ -66,6 +66,35 @@ export function refusedKey(key: string): string | null {
   return why === undefined ? null : `'${key}' is a record: ${why}`;
 }
 
+// sources takes titles (ADR-058, ADR-078): a source with a file or a URL
+// is added by hand and recorded with stamp, and its sha256 is a record.
+const SOURCES_TAKE_TITLES =
+  "sources takes titles: a list of strings, or of mappings with a title only, none of them null; a source with a resource or url is added by hand and recorded with adaptrace stamp; to remove sources, give --unset sources (derived_from=null, which records that there is no basis, is a dependency key: use adaptrace link)";
+
+// The titles of a sources list given as titles (a string, or a mapping
+// with a title only), as {title} mappings; null for any other list.
+function sourceTitles(value: unknown): { title: string }[] | null {
+  // An empty list names no source either: unset removes them.
+  if (!Array.isArray(value) || value.length === 0) return null;
+  const titles: { title: string }[] = [];
+  for (const v of value) {
+    const t =
+      typeof v === "string"
+        ? v.trim()
+        : v !== null &&
+            typeof v === "object" &&
+            !Array.isArray(v) &&
+            Object.keys(v).length === 1 &&
+            typeof (v as { title?: unknown }).title === "string"
+          ? (v as { title: string }).title.trim()
+          : null;
+    // "null" names no source: unset removes them.
+    if (t === null || t === "" || isNullText(t)) return null;
+    titles.push({ title: t });
+  }
+  return titles;
+}
+
 export function planSet(
   bundle: Bundle,
   path: string,
@@ -87,6 +116,11 @@ export function planSet(
   for (const key of [...Object.keys(set), ...unset]) {
     const why = refusedKey(key);
     if (why !== null) return usageError(why);
+  }
+  if (Object.hasOwn(set, "sources")) {
+    const titles = sourceTitles(set.sources);
+    if (titles === null) return usageError(SOURCES_TAKE_TITLES);
+    set = { ...set, sources: titles };
   }
   const both = unset.find((k) => Object.hasOwn(set, k));
   if (both !== undefined) {

@@ -10,7 +10,6 @@ import { findConcept } from "../../impact";
 import { withoutFrontmatter } from "../../llm";
 import { newDocument } from "../../propose";
 import { refusalsOf, why } from "../../refusal";
-import { isNullText } from "../../schema";
 import { planSet } from "../../set";
 import { zonedSeconds } from "../../stamps";
 import {
@@ -77,30 +76,6 @@ export function registerProposeDocument(
       });
     },
   );
-}
-
-// The titles of a sources list given as titles (a string, or a mapping
-// with a title only), as {title} mappings; null for any other list.
-function sourceTitles(value: unknown): { title: string }[] | null {
-  // An empty list names no source either: unset removes them.
-  if (!Array.isArray(value) || value.length === 0) return null;
-  const titles: { title: string }[] = [];
-  for (const v of value) {
-    const t =
-      typeof v === "string"
-        ? v.trim()
-        : v !== null &&
-            typeof v === "object" &&
-            !Array.isArray(v) &&
-            Object.keys(v).length === 1 &&
-            typeof (v as { title?: unknown }).title === "string"
-          ? (v as { title: string }).title.trim()
-          : null;
-    // "null" names no source, as set's sources=null: unset removes them.
-    if (t === null || t === "" || isNullText(t)) return null;
-    titles.push({ title: t });
-  }
-  return titles;
 }
 
 // propose_update (ADR-076, ADR-078): the frontmatter keys other than the
@@ -172,19 +147,7 @@ export function registerProposeUpdate(
       ) {
         return failUsage("give set, unset or body");
       }
-      // sources takes titles, as set's --set sources=<title>: a source
-      // with a file or a URL is added by hand and recorded with stamp
-      // (ADR-078), and its sha256 is a record.
       const given = set ?? {};
-      if (Object.hasOwn(given, "sources")) {
-        const titles = sourceTitles(given.sources);
-        if (titles === null) {
-          return failUsage(
-            "sources takes titles: a list of strings, or of mappings with a title only; a source with a resource or url is added by hand and recorded with propose_stamp (to remove sources, unset them)",
-          );
-        }
-        given.sources = titles;
-      }
       let text: string;
       try {
         text = readFileSync(posix.join(bundle.root, found), "utf8");

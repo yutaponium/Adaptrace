@@ -5,6 +5,7 @@ import {
   type LinkChangeResult,
   linkChangeToJson,
   pushWriteTail,
+  writeState,
 } from "../../output";
 import { proposeFiles } from "../../propose";
 import { withRefused } from "../../refusal";
@@ -24,6 +25,7 @@ import {
   openBundle,
   pickFormat,
   readerFor,
+  requiredBy,
   UsageError,
   writeChanges,
 } from "../shared";
@@ -42,11 +44,10 @@ export async function runRecordCommand({
   if (dir === undefined) {
     throw new UsageError(`${command} needs a document`);
   }
-  if (values.by === undefined || values.by.trim() === "") {
-    throw new UsageError(
-      `${command} needs --by: who changed or reviewed it, such as human:sato`,
-    );
-  }
+  const by = requiredBy(
+    values.by,
+    `${command} needs --by: who changed or reviewed it`,
+  );
   const bundle = await openBundle(bundleDir);
   const at = atOption(values.at, bundleTimeZone(bundle.root));
   const path = findConcept(bundle, dir);
@@ -71,7 +72,7 @@ export async function runRecordCommand({
       }
       return { key: v.slice(0, i).trim(), value: v.slice(i + 1).trim() };
     });
-  const stamp = { by: values.by, at };
+  const stamp = { by, at };
   const given = values.at !== undefined;
   const change =
     command === "link"
@@ -142,13 +143,7 @@ export function formatLinkChange(
   write: boolean,
 ): string {
   const c = result.change;
-  const state = result.written
-    ? "written"
-    : write
-      ? "not written"
-      : result.errors
-        ? "not written; fix the errors first"
-        : "not written; --write applies it";
+  const state = writeState(result.written ? 1 : 0, 1, write, result.errors);
   const lines: string[] = [`${c.path}  ${c.record}  (${state})`, ""];
   if ("added" in c) {
     for (const a of c.added) lines.push(`  added    ${a.key}: ${a.to}`);

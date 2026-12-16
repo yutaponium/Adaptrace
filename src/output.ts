@@ -319,7 +319,7 @@ export function writeState(
   if (write) return "not written";
   return errors
     ? "not written; fix the errors first"
-    : "not written; --write applies them";
+    : `not written; --write applies ${all === 1 ? "it" : "them"}`;
 }
 
 // The issues a planned write would cause, and why it was not written.
