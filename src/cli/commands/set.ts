@@ -1,9 +1,8 @@
 import { bundleTimeZone } from "../../config";
 import { findConcept } from "../../impact";
-import { pushWriteTail } from "../../output";
+import { pushWriteTail, writeState } from "../../output";
 import { proposeFiles } from "../../propose";
 import { withRefused } from "../../refusal";
-import { isNullText } from "../../schema";
 import { planSet, refusedKey } from "../../set";
 import {
   atOption,
@@ -13,8 +12,8 @@ import {
   openBundle,
   parseSet,
   pickFormat,
-  RefusedError,
   readerFor,
+  requiredBy,
   UsageError,
   writeChanges,
 } from "../shared";
@@ -26,11 +25,10 @@ export async function runSet({
 }: Context): Promise<number> {
   const format = pickFormat(values.format, ["text", "json"]);
   if (dir === undefined) throw new UsageError("set needs a document");
-  if (values.by === undefined || values.by.trim() === "") {
-    throw new UsageError(
-      "set needs --by: who changed the frontmatter, such as human:sato",
-    );
-  }
+  const by = requiredBy(
+    values.by,
+    "set needs --by: who changed the frontmatter",
+  );
   // The keys set refuses, named before the values are read.
   for (const pair of values.set ?? []) {
     const i = pair.indexOf("=");
@@ -41,21 +39,7 @@ export async function runSet({
   if (unset.some((k) => k === "")) {
     throw new UsageError("--unset needs a key");
   }
-  // No source: the key goes (new's advice, derived_from=null, is a
-  // dependency key, which set does not change).
-  if (
-    (values.set ?? []).some((p) => {
-      const i = p.indexOf("=");
-      return (
-        p.slice(0, i).trim() === "sources" && isNullText(p.slice(i + 1).trim())
-      );
-    })
-  ) {
-    throw new UsageError(
-      "--set sources=null names no source; to remove sources, give --unset sources (derived_from=null, which records that there is no basis, is a dependency key, which set does not change)",
-    );
-  }
-  const set = parseSet(values.set ?? [], []);
+  const set = parseSet(values.set ?? [], [], { keepNullSources: true });
   const bundle = await openBundle(bundleDir);
   const at = atOption(values.at, bundleTimeZone(bundle.root));
   const path = findConcept(bundle, dir);
@@ -66,7 +50,7 @@ export async function runSet({
     bundle,
     path,
     readerFor(bundle.root),
-    { by: values.by, at },
+    { by, at },
     {
       set,
       unset,
@@ -108,13 +92,7 @@ export async function runSet({
       ),
     );
   } else {
-    const state = written
-      ? "written"
-      : values.write
-        ? "not written"
-        : errors
-          ? "not written; fix the errors first"
-          : "not written; --write applies it";
+    const state = writeState(written ? 1 : 0, 1, values.write ?? false, errors);
     const lines = [`${change.path}  ${change.record}  (${state})`, ""];
     for (const k of change.set) lines.push(`  set      ${k}`);
     for (const k of change.unset) lines.push(`  removed  ${k}`);

@@ -29,6 +29,7 @@ import {
   openBundle,
   pickFormat,
   readerFor,
+  requiredBy,
   UsageError,
   writeChanges,
 } from "../shared";
@@ -174,9 +175,10 @@ export async function runMigrate({
     return path;
   });
   // The person's word is taken for named documents: not guessed.
-  if (named.length > 0 && values.by === undefined) {
-    throw new UsageError(
-      `migrate <document>... needs --by: who ${reviewed ? "reviewed each document" : "checked that each content is as its record records"}, such as human:sato`,
+  if (named.length > 0) {
+    requiredBy(
+      values.by,
+      `migrate <document>... needs --by: who ${reviewed ? "reviewed each document" : "checked that each content is as its record records"}`,
     );
   }
   const plan = planMigrate(

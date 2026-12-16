@@ -379,6 +379,15 @@ export async function checkBundlePath(
 
 export const LIST_KEYS = ["tags", "participants"];
 
+// The actor of --by, for a command that records who did it: not guessed.
+// `needs` says whom the command asks for.
+export function requiredBy(by: string | undefined, needs: string): string {
+  if (by === undefined || by.trim() === "") {
+    throw new UsageError(`${needs}, such as human:sato`);
+  }
+  return by;
+}
+
 // --set key=value, for new: values are strings, and a key given more than
 // once becomes a list. type, title and the dates have their own options.
 // A key set to null alone records that there is none (ADR-058, ADR-063),
@@ -394,6 +403,8 @@ export function parseSet(
     "generated",
     "timestamp",
   ],
+  // set refuses sources=null itself (planSet), as for MCP's propose_update.
+  { keepNullSources = false }: { keepNullSources?: boolean } = {},
 ): Record<string, unknown> {
   // A Map: a key such as "constructor" must not read Object.prototype.
   const fm = new Map<string, string | string[]>();
@@ -430,7 +441,7 @@ export function parseSet(
   const sources = fm.get("sources");
   if (sources !== undefined) {
     const values = [sources].flat();
-    if (values.some(isNullText)) {
+    if (!keepNullSources && values.some(isNullText)) {
       throw new UsageError(
         "--set sources=null names no source; to record that there is no basis, give --set derived_from=null",
       );

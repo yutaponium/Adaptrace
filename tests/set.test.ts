@@ -8,6 +8,7 @@ import { loadBundle } from "../src/bundle";
 import { run } from "../src/cli";
 import { validateAll } from "../src/drift";
 import { parseDocument } from "../src/frontmatter";
+import { writeState } from "../src/output";
 import { stampFixture } from "./hashed";
 
 const dirs: string[] = [];
@@ -228,6 +229,21 @@ test("set keeps a source with the same title as it is", async () => {
   const none = await set(dir, "--set", "sources=null");
   expect(none.code).toBe(2);
   expect(none.err).toContain("--unset sources");
+  // The one rule of propose_update (planSet), not one of the CLI's own.
+  expect(none.err).toContain("sources takes titles");
+});
+
+test("the state of a write names one document as it, more as them", () => {
+  expect(writeState(0, 1, false, false)).toBe(
+    "not written; --write applies it",
+  );
+  expect(writeState(0, 2, false, false)).toBe(
+    "not written; --write applies them",
+  );
+  expect(writeState(0, 1, false, true)).toBe(
+    "not written; fix the errors first",
+  );
+  expect(writeState(1, 2, true, false)).toBe("1 of 2 written");
 });
 
 test("set reads a key named like an object property as any other", async () => {
@@ -291,6 +307,21 @@ test("set refuses any change in a document whose latest record has no hash (ADR-
   const none = await set(dir, "--set", "sources=~");
   expect(none.code).toBe(2);
   expect(none.err).toContain("--unset sources");
+  // The one rule of propose_update (planSet), not one of the CLI's own.
+  expect(none.err).toContain("sources takes titles");
+});
+
+test("the state of a write names one document as it, more as them", () => {
+  expect(writeState(0, 1, false, false)).toBe(
+    "not written; --write applies it",
+  );
+  expect(writeState(0, 2, false, false)).toBe(
+    "not written; --write applies them",
+  );
+  expect(writeState(0, 1, false, true)).toBe(
+    "not written; fix the errors first",
+  );
+  expect(writeState(1, 2, true, false)).toBe("1 of 2 written");
 });
 
 test("set keeps two sources with one title as two", async () => {

@@ -3,7 +3,7 @@ import { buildGraph } from "../../graph";
 import type { HealthFinding } from "../../health";
 import { health } from "../../health";
 import { planKept } from "../../health-kept";
-import { healthToJson, plural, pushWriteTail } from "../../output";
+import { healthToJson, plural, pushWriteTail, writeState } from "../../output";
 import { proposeFiles } from "../../propose";
 import { withRefused } from "../../refusal";
 import {
@@ -14,6 +14,7 @@ import {
   openBundle,
   pickFormat,
   readerFor,
+  requiredBy,
   UsageError,
   writeChanges,
 } from "../shared";
@@ -63,11 +64,10 @@ async function runKept({ bundleDir, values }: Context): Promise<number> {
   if (unkeep.length > 0 && values.reason !== undefined) {
     throw new UsageError("--unkeep takes no --reason");
   }
-  if (values.by === undefined || values.by.trim() === "") {
-    throw new UsageError(
-      "--keep and --unkeep need --by: who decided, such as human:sato",
-    );
-  }
+  const by = requiredBy(
+    values.by,
+    "--keep and --unkeep need --by: who decided",
+  );
   const bundle = await openBundle(bundleDir);
   const at = atOption(values.at, bundleTimeZone(bundle.root));
   const findings = health(bundle, buildGraph(bundle));
@@ -75,7 +75,7 @@ async function runKept({ bundleDir, values }: Context): Promise<number> {
     bundle,
     findings,
     readerFor(bundle.root),
-    { by: values.by, at },
+    { by, at },
     {
       spec,
       reason: keep.length > 0 ? (reason ?? "") : null,
@@ -117,13 +117,7 @@ async function runKept({ bundleDir, values }: Context): Promise<number> {
       ),
     );
   } else {
-    const state = written
-      ? "written"
-      : values.write
-        ? "not written"
-        : errors
-          ? "not written; fix the errors first"
-          : "not written; --write applies it";
+    const state = writeState(written ? 1 : 0, 1, values.write ?? false, errors);
     const k = change.kept;
     const named = k.kind === undefined ? k.code : `${k.code} ${k.kind} ${k.to}`;
     const lines = [

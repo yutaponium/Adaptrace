@@ -21,6 +21,8 @@
 - skill `adaptrace-adopt` は、代わりの文書の `resource_sha256` を、`stale` の値を写して手で書かず、`new --files` で記録するようにした（ADR-122）。skill `adaptrace-sync` は、`config.yml` を読んでステータスを変換せず、計画の `statuses` と `linked` を使うようにした。`features` に `new-files` か `sync-statuses` がない版では、作業を中止する
 - skillは、コマンドに渡す自由な文（`--title`、`--set` の値、`--reason`、`--message`）を、一重引用符で囲むようにした（ADR-123）。二重引用符では、シェルが `` ` `` と `$` を置き換えるためである。例もそろえた
 - `adaptrace.yml` がない、形式が古い、新しい、読めないときのエラーメッセージを、すべてのコマンドで同じ文にした。これまでは、`log`、`config`、`today` と、文書を書くコマンドとで文が違っていた。移行を求める文は、`adaptrace migrate (outside git, with --no-git)` ではなく、そのバンドルで実行するコマンド（`adaptrace migrate <バンドル>`。gitの外では `--no-git` 付き）を示す。`stale`、`impact`、`progress` の警告も、同じコマンドを示す
+- `set` の `sources` の規則を、CLIとMCPの `propose_update` で1か所にまとめた。`--set sources=null` を断るメッセージは、`propose_update` と同じ文になった
+- 書き込むコマンドのテキストの出力で、書き込む文書が1つのときは、`--write applies them` ではなく `--write applies it` と示すようにした（`stamp` など）
 
 ### Fixed
 
