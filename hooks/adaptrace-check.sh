@@ -96,10 +96,11 @@ summary='^[0-9]+ errors?, [0-9]+ warnings? in [0-9]+ files?$'
 if [ "$status" -ne 1 ] || ! printf '%s\n' "$out" | tail -n 1 | grep -Eq "$summary"; then
   tell_user cli "adaptrace validate --strict exited $status ($(printf '%s\n' "$out" | head -n 1)). Is adaptrace installed, and as new as the plugin?"
 fi
-# The advice for the problems the check found, not all of it every time.
-# A long piece is given whole once a session (and once for each subagent,
-# which has a context of its own); later reports give it in one sentence,
-# which still holds after the context is compacted.
+# The rules every report gives, short, so that they hold after the context
+# is compacted and in subagents; then the detailed advice for the problems
+# found, each piece whole once a session (and once for each subagent, which
+# has a context of its own), or in one sentence or not at all later.
+core='Do not edit a document by hand to get past a check or a refusal: tell the user (adaptrace migrate, or what the message says). Create a new document with adaptrace new --body-file, not by hand (ADR-110); change an existing one with set, link and supersede for the frontmatter (ADR-078) and with review or stamp --body-file for the body (ADR-111). Run each command without --write to preview it, show the preview to the user, and run it with --write only after the user approves. Never write content_sha256 or a sha256 by hand.'
 codes=$(printf '%s\n' "$out" | grep -oE '\[[a-z0-9-]+\]$' | sort -u)
 has() { printf '%s\n' "$codes" | grep -qx "\[$1\]"; }
 agent=$(field agent_id)
@@ -112,7 +113,7 @@ advise() {
     text=$3
     [ -n "$session" ] && : > "$told"
   fi
-  advice="$advice
+  [ -n "$text" ] && advice="$advice
 $text"
 }
 if has missing-recommended; then
@@ -125,9 +126,8 @@ if has missing-recommended; then
       'For created and modified (ADR-063): when many existing documents lack them in a bundle without adaptrace.yml, the bundle has not had its dates migrated, so tell the user to run adaptrace migrate --write once (outside git, with --no-git), rather than asking for each date (in a bundle with adaptrace.yml, migrate writes no dates: ask the user about documents you did not create).'
   fi
 fi
-if has missing-content-hash || has missing-generated; then
-  advise new \
-    'Create a new document with adaptrace new --body-file, previewed and written with --write after the user approves, not by hand (ADR-110).' \
+if has missing-content-hash || has missing-generated || has frontmatter || has stale-generated || has invalid-content-hash; then
+  advise new '' \
     'Create a new document with adaptrace new, not by hand (ADR-110): write its body (no frontmatter) to the bundle directory plus the document path with .md plus .body, such as .adaptrace/tasks/x.md.body, run adaptrace new tasks/x --type <type> --title <title> --body-file .adaptrace/tasks/x.md.body --by <you> without --write to preview it, show the preview to the user, and only after the user approves run it again with --write, which writes created, modified, generated and content_sha256 and removes the .body file (--at, --created-at and --created-by keep the times of a source). If you have just written a new document by hand, move it to that .body path, remove its frontmatter and create it with new in the same way, giving type and title with --type and --title and the other keys you wrote with --set (leave out the record keys such as created, modified, generated and content_sha256); a source with a resource or url, which --set cannot give, is added by hand after new and recorded with adaptrace stamp; another key --set cannot give, such as a nested value, is added by hand and recorded by setting only modified (it is not in content_sha256, so stamp refuses it).'
 fi
 if has missing-content-hash; then
@@ -136,20 +136,14 @@ if has missing-content-hash; then
     'missing-content-hash fails --strict: a document adaptrace new created has content_sha256; for existing documents, do not edit them, and tell the user that adaptrace migrate --write (outside git, with --no-git) brings a bundle without adaptrace.yml to the rules once and lists the documents left to a person.'
 fi
 if has stale-generated; then
-  advise edit \
-    'Change an existing document with commands, not by hand: set, link and supersede for the frontmatter (ADR-078), review or stamp with --body-file for the body (ADR-111); for stale-generated, follow the advice in its message.' \
+  advise edit 'For stale-generated, follow the advice in its message.' \
     'Change the frontmatter of an existing document with commands, not by hand (ADR-078): adaptrace set <document> --set key=value --by <you> --write for keys such as title, sources, state, owner and tags (it writes modified, or generated and content_sha256 when title or sources change), adaptrace link for the dependency keys (it also removes supersedes) and adaptrace supersede to add supersedes; what no command changes (a new source with a resource or url) is edited by hand and recorded with adaptrace stamp, and removing one of two same dependency entries is recorded by setting only modified by hand. Change the body of an existing document with commands too (ADR-111): write the whole new body (no frontmatter) to the document path with .md plus .body, such as .adaptrace/tasks/x.md.body, and pass it with --body-file to adaptrace review <document> --by <who reviewed it> for a review, a wording fix included (add --meaning-changed when the meaning changed, --keep-requests to leave its review requests), or to adaptrace stamp <document> --by <you> for a change that is no review; run it without --write to preview the body and the record, show it to the user, and run it again with --write after the user approves, which writes both and removes the .body file. A body already changed by hand is recorded with the same commands without --body-file; with MCP, propose_update, propose_review and propose_stamp. For stale-generated, follow the advice in its message.'
-fi
-# Short pieces: always whole.
-if has stale-generated || has invalid-content-hash || has invalid-sha256 || has unlinked-sha256; then
-  advice="$advice
-Do not write content_sha256 or a sha256 by hand: it holds the hash of the content Adaptrace last wrote or recorded, and changing generated by hand does not change it, so stale-generated stays."
 fi
 # Frontmatter that cannot be read: a document written by hand, or an
 # existing one broken by a hand edit, which must not be created again.
 if has frontmatter; then
   advice="$advice
-For a frontmatter error in a document that existed before, repair its YAML as it was, keeping its record keys; do not create it again. A new document you wrote by hand is created with adaptrace new --body-file instead (ADR-110)."
+For a frontmatter error in a document that existed before, repair its YAML as it was, keeping its record keys; do not create it again."
 fi
 # A bundle whose adaptrace.yml is missing or older than this version: told
 # in the messages of other codes, not by a code of its own. A newer or
@@ -169,5 +163,5 @@ if has broken-link; then
   advice="$advice
 Do not edit log.md, a record, for a broken link."
 fi
-printf '%s%s\n%s\n' 'adaptrace validate --strict found problems in .adaptrace/. Some may come from earlier work: fix only what you wrote, and tell the user about the rest.' "$advice" "$out" >&2
+printf '%s %s%s\n%s\n' 'adaptrace validate --strict found problems in .adaptrace/. Some may come from earlier work: fix only what you wrote, and tell the user about the rest.' "$core" "$advice" "$out" >&2
 exit 2

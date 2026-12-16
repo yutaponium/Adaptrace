@@ -150,6 +150,10 @@ test("the advice fits the problems found, and is given whole once a session", as
     "For missing-recommended, ask the user for the value instead of guessing it",
   );
   expect(second.stderr).toContain("[missing-recommended]");
+  // The rules are in every report.
+  expect(second.stderr).toContain(
+    "run it with --write only after the user approves",
+  );
   expect(second.stderr.length).toBeLessThan(first.stderr.length);
   // A subagent has a context of its own: it gets the whole advice.
   const sub = await call(root, () => appendFile(file, "\n"), {}, undefined, {
@@ -167,7 +171,10 @@ test("a document without frontmatter gets the advice to create it with new", asy
   expect(result.stderr).toContain("[frontmatter]");
   // It may be an existing document broken by a hand edit: not created again.
   expect(result.stderr).toContain("repair its YAML as it was");
-  expect(result.stderr).toContain("created with adaptrace new --body-file");
+  // A new one written by hand gets the procedure of new.
+  expect(result.stderr).toContain(
+    "If you have just written a new document by hand",
+  );
 });
 
 test("migrate is advised for an older adaptrace.yml, not for a newer one", async () => {
