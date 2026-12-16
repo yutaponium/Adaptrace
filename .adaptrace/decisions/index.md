@@ -123,3 +123,4 @@
 * [ADR-121](adr-121-commonmark-parser.md) - Markdownのリンクは、CommonMarkのパーサー（mdast-util-from-markdown）で読む
 * [ADR-122](adr-122-cli-for-skill-calculations.md) - skillの計算のうち、resource_sha256の記録とBacklog.mdのステータスの対応をCLIに移す
 * [ADR-123](adr-123-quote-free-text.md) - コマンドに渡す自由な文は、一重引用符で囲む
+* [ADR-124](adr-124-skills-shared-source.md) - skillの共通の部分は、1つの元のファイルから生成する
