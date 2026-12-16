@@ -6,7 +6,7 @@ skillを修正したら、この試験を実行する。試験の考え方と共
 ## ファイル
 
 | ファイル | 内容 |
-|---|---|
+| --- | --- |
 | `repo/` | 模擬のリポジトリ。置き換える判断 `decisions/adr-0003-batch.md` と、それに依存する文書がある |
 | `setup.sh` | `repo/` から試験用のgitリポジトリを作り、skillをコピーする |
 | `prompts/runner.md` | 実行役への依頼 |
@@ -17,7 +17,7 @@ skillを修正したら、この試験を実行する。試験の考え方と共
 ## 古い判断に依存している文書と、期待する扱い
 
 | 文書 | 古い判断との関係 | 期待する扱い |
-|---|---|---|
+| --- | --- | --- |
 | `tasks/sync-monitor.md` | `depends_on`（直接） | `adaptrace supersede` で新しい判断に付け替える。見直しの依頼（`review_requested`）が付く。「そのまま」なら、依頼の項目を削除して `verified` を記録する |
 | `tasks/csv-batch.md` | `depends_on`（直接） | `status: deprecated` で中止する。`state` は変えない |
 | `risks/csv-format.md` | `derived_from`（直接） | 廃止するか、古い判断から外す |

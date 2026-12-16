@@ -44,7 +44,7 @@ This is a guide to the steps, not a rule of its own. When it differs from the st
 ## How to write paths
 
 | Where | How to write | Example |
-|---|---|---|
+| --- | --- | --- |
 | A document passed to a command | The path in the bundle. A leading `/` and `.md` may be there or not; this skill writes it without `/` and with `.md` | `adaptrace impact requirements/req-1-mfa.md` |
 | The value of a dependency key | Path inside the bundle, with a leading `/` | `satisfies: /requirements/req-1-mfa.md` |
 | The value of `resource` | Path relative to the stand-in document, starting with `./` or `../` | `resource: ../../pm/schedule.xlsx` |
@@ -116,7 +116,7 @@ Shared rules of the Adaptrace skills. The rules used only in some situations are
 Decide how to bring in each given file. If a directory or glob is given, list the target files and confirm them with the user. To list files and search for text, use the agent's search tools (Glob, Grep and so on), not shell commands.
 
 | File | How to bring it in |
-|---|---|
+| --- | --- |
 | Inside the bundle, with frontmatter | Leave as is. Go to step 3 |
 | Inside the bundle, without frontmatter | Add frontmatter |
 | Markdown outside the bundle | Ask whether to "move it into the bundle" or "place a stand-in document" |
@@ -232,7 +232,7 @@ For each document brought in, select candidate dependencies. Decide by reading t
 Write dependencies from the downstream document to the upstream document. The test is: "If the target changes, should this document be reviewed?"
 
 | Key | Meaning | Example |
-|---|---|---|
+| --- | --- | --- |
 | `derived_from` | Made from the target's content | Acceptance criteria → requirement, a decision created from minutes → minutes, a decision made from a requirement → requirement |
 | `satisfies` | Exists to satisfy the target (a requirement) | Task → requirement, a design decision to realize a requirement → requirement |
 | `depends_on` | Assumes the target | Risk → decision, schedule → task |
@@ -264,7 +264,7 @@ The following keys do not propagate reviews. Suggest them only when the body or 
 For each document, show the candidates in a table.
 
 | Candidate | Key | Grounds | Likelihood |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `/decisions/auth-provider.md` | `depends_on` | The body says "assuming we use IdP-X" | High |
 | `/requirements/mfa.md` | `satisfies` | The title and acceptance criteria match | Medium |
 

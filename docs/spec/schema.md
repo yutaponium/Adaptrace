@@ -353,7 +353,7 @@ dependency_versions:
 - 書くコマンドは、利用者がしたことの種類で、`dependency_versions` に書く値を決めます。依存元が比べる版は、その書き込みが `generated` を書くかで決まります。表は1か所（`src/record-kind.ts`）にあり、どのコマンドもこれに従います
 
   | 種類 | コマンド | `dependency_versions` | `generated`（依存元が比べる版） |
-  |---|---|---|---|
+  | --- | --- | --- | --- |
   | 見直し | `review`（`--keep-requests` も含む）、`link --reviewed`、`migrate --reviewed`、`assess` の `verified` の更新案 | すべての依存先の今の版（下の例外を除く） | 書かない |
   | 意味の変わった見直し | `review --meaning-changed`、`migrate --reviewed --meaning-changed`、`link --reviewed --meaning-changed`。タイトル、依存関係、`sources` を手で変えた文書の `migrate --reviewed` | すべての依存先の今の版（下の例外を除く） | 書く |
   | 意味の変更 | `stamp`、下書きの `link`、下書きの依存関係を変える `sync` の取り込み、`supersede` が付け替える下書き、外すだけの `link --meaning-changed`、`assess` の `generated` の更新案 | 今の値を残す（外した依存先の項目は削除する） | 書く |
@@ -1323,7 +1323,7 @@ ADR-063で統一した意味を、コマンドごとにまとめます。完了�
 ### 値がないこと（明示の `null`）
 
 | コマンド | 動作 |
-|---|---|
+| --- | --- |
 | `validate --strict` | 推奨キーの明示の `null` を、値があるものとして数えます。`sources: null` と、値を書いていないキー（`owner:`）は数えません |
 | `validate` | `status: null` を `invalid-status` で警告します。`status` は推奨キーではないためです |
 | `stale` | `stale_after: null` を期限にしません。依存関係のキーの `null` は、依存先を作りません |
@@ -1337,7 +1337,7 @@ ADR-063で統一した意味を、コマンドごとにまとめます。完了�
 ### 中止（`status: deprecated`）
 
 | コマンド | 動作 |
-|---|---|
+| --- | --- |
 | `validate --strict` | 推奨キーを調べません |
 | `stale` | 古い文書としても、新しい依存先としても示しません |
 | `impact` | たどりますが、見直しの対象には示しません |
@@ -1354,7 +1354,7 @@ ADR-063で統一した意味を、コマンドごとにまとめます。完了�
 `status: draft` の文書は、`state` が完了の値でも完了にしません。
 
 | コマンド | 動作 |
-|---|---|
+| --- | --- |
 | `stale` | 示しますが、`done` で分けます |
 | `coverage` | 要件を満たすTaskとMilestoneがすべて完了していれば、その要件を `covered` にします |
 | `board` | 完了したTaskを、待つ相手にしません |
@@ -1365,7 +1365,7 @@ ADR-063で統一した意味を、コマンドごとにまとめます。完了�
 ### 未承認（`status: draft`）
 
 | コマンド | 動作 |
-|---|---|
+| --- | --- |
 | `validate --strict` | 推奨キーを調べません |
 | `stale` | 見直しの対象に示します |
 | `impact` | 見直しの対象に示します |
@@ -1377,7 +1377,7 @@ ADR-063で統一した意味を、コマンドごとにまとめます。完了�
 内容は、本文、`title`、依存関係のキー、`sources` です（「内容の変更」）。
 
 | コマンド | 動作 |
-|---|---|
+| --- | --- |
 | `propose_update` | 内容が変わったときだけ、`generated` を進めます。`modified` は常に進めます |
 | `validate` | `stale-generated` は、内容の変更だけを数えます。`state` などだけの変更では出しません |
 | `stamp` | 最新の記録が `generated` で、内容が `content_sha256` と同じで、見直しの依頼がなければ断ります。見直しは `review` で記録します |

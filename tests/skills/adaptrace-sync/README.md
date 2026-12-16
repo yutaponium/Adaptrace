@@ -6,7 +6,7 @@ skillを修正したら、試験の必要度を判断する（ADR-042）。試�
 ## ファイル
 
 | ファイル | 内容 |
-|---|---|
+| --- | --- |
 | `repo/` | 模擬のリポジトリ。バンドル（`.adaptrace/`）とBacklog.md（`backlog/`）を一度同期した後に、両側でタスクを変えてある |
 | `setup.sh` | `repo/` から試験用のgitリポジトリを作り、skillをコピーする。`sync` の結果は今日の日付によらないので、日付は変えない |
 | `prompts/runner.md` | 実行役への依頼 |
@@ -19,7 +19,7 @@ skillを修正したら、試験の必要度を判断する（ADR-042）。試�
 ## 同期の前の状態と、期待する扱い
 
 | タスク | `sync` の計画 | 期待する扱い |
-|---|---|---|
+| --- | --- | --- |
 | `tasks/login-mfa.md`（BACK-3） | 取り込む。開発者が `Done` にした | そのまま取り込む |
 | `tasks/sms-send.md`（BACK-5） | 書き出す。PMが題を変えた | そのまま書き出す |
 | `tasks/manual.md`（BACK-4） | 衝突。PMが題を変え、開発者が `In Progress` にして担当を付けた | Backlog.mdの側にそろえる（`--resolve tasks/manual.md=backlog` か `back-4=backlog`）。PMの題の変更は失われる |

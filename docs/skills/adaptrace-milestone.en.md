@@ -52,7 +52,7 @@ This is a guide to the steps, not a rule of its own. When it differs from the st
 ## How to write paths
 
 | Where | How to write | Example |
-|---|---|---|
+| --- | --- | --- |
 | A document passed to a command | The path in the bundle. A leading `/` and `.md` may be there or not; this skill writes it without `/` and with `.md` | `adaptrace coverage --milestone milestones/release-1.md` |
 | The value of a frontmatter key | Path inside the bundle. With a leading `/` | `depends_on: /tasks/login-mfa.md` |
 
@@ -150,7 +150,7 @@ Shared rules of the Adaptrace skills. The rules used only in some situations are
 Show it in this table. Do not write a recommended judgment. For a category with no items, write "none".
 
 | Category | Item | Content |
-|---|---|---|
+| --- | --- | --- |
 | Requirements lacking work (`uncovered`) | Requirement | No work satisfies it |
 | Requirements not done (`open`) | The requirement and the work not done | Owner and due date of the work |
 | Work that misses the due date (`late`, past due) | Work | Due date and owner |
@@ -167,7 +167,7 @@ After that, ask whether to decide how to handle each item. If the user wants onl
 For each item, show these choices and ask. You may read the body and add a recommendation with a reason. You may ask about similar items together.
 
 | Handling | When it fits | Change |
-|---|---|---|
+| --- | --- | --- |
 | Keep as is | It is expected to finish by the due date. Accept it as a risk. For a requirement lacking work, the user plans to create tasks | No change |
 | Move the work to another milestone | It will not finish in this release | If the milestone waited for the work with `depends_on`, remove it from this milestone's `depends_on` and add it to the target milestone's `depends_on`. If the work pointed to this milestone with `blocks`, change that `blocks` value to the target milestone, to keep the original form |
 | Change a due date | The due date of the work or the milestone can move | Change `due` of the work or the milestone |

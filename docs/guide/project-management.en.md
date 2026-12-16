@@ -330,7 +330,7 @@ adaptrace health
 ```
 
 | Candidate | Description | Usual handling |
-|---|---|---|
+| --- | --- | --- |
 | `deprecated-target` | Points to a deprecated document | Relink to the document that replaced it |
 | `redundant-dependency` | A dependency that reaches the same document through another path with the same key, or a dependency written twice | Remove it. Keep it if you want to show the direct relationship explicitly |
 | `orphan` | Has no dependency with any document that is not deprecated | Add dependencies, or deprecate it if it is not needed |

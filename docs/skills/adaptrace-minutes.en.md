@@ -49,7 +49,7 @@ This is a guide to the steps, not a rule of its own. When it differs from the st
 ## How to write paths
 
 | Where | How to write | Example |
-|---|---|---|
+| --- | --- | --- |
 | A document passed to a command | The path in the bundle. A leading `/` and `.md` may be there or not; this skill writes it without `/` and with `.md` | `adaptrace impact decisions/adr-0004-stock.md` |
 | The value of a frontmatter key | Path inside the bundle. With a leading `/` | `derived_from: /meetings/2026-05-12-stock.md` |
 | A link in the body (reference) | Relative path from that document | `[Stock allocation](../tasks/stock-allocate.md)` |
@@ -138,7 +138,7 @@ Whether the minutes are in the bundle or not, first look for a document of the s
 4. Handle each result as follows.
 
 | Minutes | Document of the same meeting | Handling |
-|---|---|---|
+| --- | --- | --- |
 | Outside the bundle | A draft with `status: draft` | Add to the draft ("Add to a draft" below) |
 | Outside the bundle | A document without `status: draft` | Minutes may have been taken in already. Show it, and ask whether to add to it or stop. To add, follow "Add to a draft", but do not change `status`. If the headings to add under are missing, ask the user where to write |
 | Outside the bundle | None | Create a new minutes document ("Create a new one" below) |
@@ -201,7 +201,7 @@ Create the minutes document first with `--write`, after approval, because the do
 Sort the content of the minutes into one of the following. One remark can produce several items.
 
 | Category | Examples | Step |
-|---|---|---|
+| --- | --- | --- |
 | New document | What was decided (`Decision`), work that was assigned (`Task`), a risk raised as a concern (`Risk`), a milestone with a fixed date (`Milestone`), an agreed requirement (`Requirement`), acceptance criteria (`Acceptance`) | Step 3 |
 | Update to an existing document | A task was finished, the person in charge or due date changed, a decision was replaced, a risk went away | Step 4 |
 | Becomes a change request | A request from a customer or user that changes requirements or scope | Guided in step 5 |
@@ -243,7 +243,7 @@ adaptrace new tasks/stock-allocation.md --type Task --title 'Implement stock all
 For each adopted item, show the diff of the existing document, and write it after approval. Change only what was decided in the minutes.
 
 | Content of the minutes | Update |
-|---|---|
+| --- | --- |
 | A task was finished, or the person in charge or due date changed | Change `state`, `owner` and `due` of that task with `set`. For a finished task, set `state` to the value meaning finished decided in step 0.2 |
 | Work was stopped | Add `status: deprecated` to that task with `set` ("Recording a stop" below) |
 | A decision was replaced | Create the new decision document in step 3, and replace with `adaptrace supersede` ("Replacing a decision" below) |

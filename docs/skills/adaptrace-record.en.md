@@ -48,7 +48,7 @@ This is a guide to the steps, not a rule of its own. When it differs from the st
 ## How to write paths
 
 | Where | How | Example |
-|---|---|---|
+| --- | --- | --- |
 | A document passed to a command | The path in the bundle. A leading `/` and `.md` may be there or not; this skill writes it without `/` and with `.md` | `adaptrace new communications/2026-11-27-call.md --type Communication ...` |
 | A value of a frontmatter key | The path in the bundle, with a leading `/` | `derived_from: /communications/2026-11-27-call.md` |
 | A link in the body (a reference) | A path relative to that document | `[Record of the call](../communications/2026-11-27-call.md)` |
@@ -120,7 +120,7 @@ Shared rules of the Adaptrace skills. The rules used only in some situations are
 Read the following from the user's account, an email, a pasted chat or a notes file. Ask for what is missing, all at once.
 
 | Item | Key | Rule |
-|---|---|---|
+| --- | --- | --- |
 | Date and time | `occurred_at` | Write the time and the time zone (`2026-11-27T15:00:00+09:00`). A date alone gives a `validate` warning. "Around 3 pm" may be written as `15:00`. If you do not know the time, ask. If the user does not know either, leave out `occurred_at`, write the date in the body, and say so in the report. If the user has not named the time zone, show a candidate and confirm it with the user. The candidate is `bundle.timezone` of `info`; if it is `null`, the time zone confirmed with the user in step 0.1. Do not use it without confirming, because the clock of the environment may be in UTC. For an email, use the time it was sent (`Date`), in its own time zone. |
 | Channel | `channel` | One lowercase English word: `email`, `phone`, `chat`, `visit`, `web_meeting` and so on. If the bundle already uses values, follow them. |
 | Participants | `participants` | A list of names or paths of stakeholder documents (`/stakeholders/...`). Write both the other side and your side. Write names the same way as `owner`. If you do not know the mapping, ask. For someone outside the organization, use the path of their stakeholder document if there is one. If not, write the name and put the company name in the body. This skill does not create stakeholder documents. Do not write contact details. |
@@ -130,7 +130,7 @@ Read the following from the user's account, an email, a pasted chat or a notes f
 Sort what you read into the following, put it in a table, and confirm it with the user. In the table, write the words or sentences it is based on, and the type of the document to create. The user decides what to adopt (ask with multiple choice).
 
 | Kind | Example | Step |
-|---|---|---|
+| --- | --- | --- |
 | The record of the exchange | The call or the email itself | Step 2. Always created. |
 | Documents that come from the exchange | What was agreed (`Decision`), work asked for or promised (`Task`), a concern (`Risk`), an agreed requirement (`Requirement`) | Step 3 |
 | Things to take as a change request | A formal request that changes an existing requirement or the scope | Guided in step 5. The requirement is not rewritten. |

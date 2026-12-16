@@ -48,7 +48,7 @@ This is a guide to the steps, not a rule of its own. When it differs from the st
 ## How to write paths
 
 | Where | How to write | Example |
-|---|---|---|
+| --- | --- | --- |
 | A document passed to a command | The path in the bundle. A leading `/` and `.md` may be there or not; this skill writes it without `/` and with `.md` | `adaptrace impact risks/idp-lock-in.md` |
 | The value of a frontmatter key | Path inside the bundle. With a leading `/` | `derived_from: /risks/idp-lock-in.md` |
 
@@ -128,7 +128,7 @@ Shared rules of the Adaptrace skills. The rules used only in some situations are
 4. Show the risks to review in a table. Decide the order with the user. If there is no preference, list the risks past their review date, oldest first, then the risks whose dependencies were updated, by the oldest update of the dependency. Last, list the risks that have only a review request (`review-requested`), by the oldest time of the request (`at`). Show each risk only once in the table
 
 | Risk | State (`state`) | Reason | Review date, or the updated dependency |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `risks/idp-lock-in.md` | `open` | Past its review date | 2026-11-24 |
 
 ## 2. Review one at a time
@@ -142,7 +142,7 @@ For each risk, do the following.
 5. Show the material and ask how to handle it. You may add a recommendation with a reason
 
 | Handling | When it fits | Change |
-|---|---|---|
+| --- | --- | --- |
 | Continue unchanged | The assessment and the body are fine as they are | Add a review record to `verified`. Set `stale_after` to the next review date. Do not change `generated` or the body. After changing `stale_after` with `set`, record it with `review`. It is a review record, so do not stop at the `modified` that `set` writes. An open risk with `status: draft` is the exception ("How to write the records"). A risk whose dependency was updated also leaves `stale`, because the time of `verified` is now later than the dependency's update. Then give `--ack <dependency>` for each dependency newer than the risk (`older-than-dependency` in `stale`); without it, the command refuses because the risk is older. Read those dependencies, and confirm with the user that the risk still holds under their changes before giving it. For a risk without a record (`generated`), `review` without `--meaning-changed` refuses. Before `set`, as in the skill `adaptrace-review`, write `generated` with `stamp`, giving `--at` the last time the content changed as the user knows it. If it is not known, write it at the current time without `--at`, and tell the user that the documents downstream become due for review too. If `set` writes `modified` first, the past `--at` is refused. Give that `stamp` no `--body-file`, so that it records the body as it is. Then run `set` and `review` |
 | Update the assessment or body | Probability, impact, the response and so on changed | Change the keys decided with `set`. To change the body, write the new body to a `.body` and pass it with `review --body-file` ("How to write the records"). When only assessment keys change, record the review with `review`. An open risk with `status: draft` is the exception ("How to write the records"). Assessment keys are not part of the content, so `generated` does not change. When the meaning of the body changes too, write `generated` with `review --meaning-changed`. Set `stale_after` to the next review date with `set` too |
 | Create a mitigation task | A new response is needed | Create a new Task document. Combine with one of the two above |

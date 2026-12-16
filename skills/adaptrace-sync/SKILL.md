@@ -43,7 +43,7 @@ description: AdaptraceのバンドルのタスクとBacklog.mdのタスクを、
 ## パスの書き方
 
 | 場面 | 書き方 | 例 |
-|---|---|---|
+| --- | --- | --- |
 | コマンドに渡す文書 | バンドルの中のパス。先頭の `/` は、あってもなくてもよい。`--resolve` の値には `.md` が要る。このskillでは、`/` を付けず、`.md` を付けて書く | `adaptrace sync --resolve tasks/manual.md=backlog` |
 | フロントマターのキーの値 | バンドルの中のパス。先頭に `/` を付ける | `depends_on: /tasks/login-mfa.md` |
 | Backlog.mdのタスク | `--backlog` のディレクトリの中のパス | `tasks/back-12 - 設計書を書く.md` |
@@ -114,7 +114,7 @@ Adaptraceのskillに共通の決まり。場面を限って使う決まりは、
 2. 計画を、変更と問題に分けて表で示す。`inSync` は、そろっているタスクの数である
 
 | `kind` | 意味 | 分類 |
-|---|---|---|
+| --- | --- | --- |
 | `export-new` | AdaptraceのタスクをBacklog.mdに新しく作る。IDが振られる | 変更 |
 | `export` | Adaptraceで変わった内容を、Backlog.mdに書き出す | 変更 |
 | `import-new` | Backlog.mdのタスクを、Adaptraceに新しく作る（`tasks/<id>.md`） | 変更 |
@@ -146,7 +146,7 @@ Adaptraceのskillに共通の決まり。場面を限って使う決まりは、
 4. 扱いを尋ねる
 
 | 扱い | 変更 |
-|---|---|
+| --- | --- |
 | Backlog.mdの側にそろえる | `--resolve <タスク>=backlog` を付ける。Adaptraceの側の変更は失われる。Adaptraceの文書に記録のない変更があると、`sync` は取り込まない（下の「記録のない変更で取り込まなかったタスク」） |
 | Adaptraceの側にそろえる | `--resolve <タスク>=adaptrace` を付ける。Backlog.mdの側の変更は失われる |
 | 両方の変更を残す | Backlog.mdの側の変更のうち残すものを、Adaptraceの文書に書いてから、`--resolve <タスク>=adaptrace` を付ける。書く内容は、利用者と項目ごとに決める。手で書かず、下の「文書を編集するときの決まり」のコマンドで書く。本文は `stamp --body-file`、`title`、`state`、`tags` は `set`、`depends_on` は `link` で書く。残せるのは、`title`、`state`、`tags`、`depends_on`、本文だけである。`fields` の項目（`assignee` など）は `backlog.fields` にあり、手で書き換えないので、この扱いでは残せない。`fields` の変更を残したいときは、Backlog.mdの側にそろえるか、同期した後にBacklog.mdの側で設定し直すよう案内する |

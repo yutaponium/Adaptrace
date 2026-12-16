@@ -47,7 +47,7 @@ This is a guide to the steps, not a rule of its own. When it differs from the st
 ## How to write paths
 
 | Where | How to write | Example |
-|---|---|---|
+| --- | --- | --- |
 | A document passed to a command | The path in the bundle. A leading `/` and `.md` may be there or not; this skill writes it without `/` and with `.md` | `adaptrace impact decisions/adr-0012-cache.md` |
 | The value of a frontmatter key | Path inside the bundle. With a leading `/` | `supersedes: /decisions/adr-0012-cache.md` |
 
@@ -164,7 +164,7 @@ adaptrace new decisions/adr-0013-session-db.md --type Decision --title 'ADR-0013
 4. Decide, **before writing**, how to handle each document to be moved (a document with `relinked`) and each document in `waiting` (Waiting for), one by one. With the reference judgment from 3, ask which of these to do.
 
    | Handling | When it fits | Change |
-   |---|---|---|
+   | --- | --- | --- |
    | Review | Still needed under the new decision, but the body assumes the old decision | Moved only. Report it as a document to review in "6. Record and report" |
    | Leave | Still needed under the new decision, and the body does not need to change | Moved. After the write, remove this replacement's review request and add `verified` (step 4.5) |
    | Stop | Work for the old decision that is no longer needed; for a risk, one that no longer exists under the new decision | Add `status: deprecated`. Not moved |

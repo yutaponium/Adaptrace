@@ -44,7 +44,7 @@ This is a guide to the steps, not a rule of its own. When it differs from the st
 ## What to record when the content changed, and when it did not
 
 | Review result | Frontmatter | Effect on downstream documents |
-|---|---|---|
+| --- | --- | --- |
 | The content changed | Write `generated` with `adaptrace review <document> --meaning-changed --by human:<ID> --write`. Only when the meaning of the body changed | Downstream documents become review targets |
 | The content did not change | Run `review` without `--meaning-changed` to add to `verified`. The same applies when only the wording was fixed. Do not change `generated` | Downstream documents do not become review targets |
 
@@ -61,7 +61,7 @@ A document with review requests is recorded with the same `review`. It settles t
 ## How to write paths
 
 | Where | How to write | Example |
-|---|---|---|
+| --- | --- | --- |
 | A document passed to a command | The path in the bundle. A leading `/` and `.md` may be there or not; this skill writes it without `/` and with `.md` | `adaptrace progress change-requests/cr-011-csv-export.md` |
 | The value of a frontmatter key | Path inside the bundle, with a leading `/` | `derived_from: /change-requests/cr-011-csv-export.md` |
 
@@ -147,7 +147,7 @@ Even if the user decides the starting document needs no update, add `derived_fro
 After updating the starting documents, run `adaptrace progress <change request>`. From here on, use the step numbers of `progress`. `progress` counts the starting documents as step 1. The `impact` in step 1 does not count the starting documents, so the numbers are off by one.
 
 | Step | Document | Status | Owner |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1 | `requirements/req-7-report.md` | Starting document | sato |
 | 2 | `decisions/adr-0012-export.md` | Review | sato |
 | 3 | `tasks/report-export.md` | Waiting for the previous step | tanaka |
@@ -187,7 +187,7 @@ Repeat the following for each step.
 2. For each document, put the material for the decision in a table. Check the document's reasons with `adaptrace stale --format json`. Dependencies that changed after the document was last reviewed (`older-than-dependency`) need `--ack` on `review`: include their changes in the material, and get the user's confirmation. When the reason's `since` is `content`, the dependency did not change: the document's content changed after the review, or a merge took the record from another branch. Review the content now against that dependency
 
 | Document | Suggested decision | Reason |
-|---|---|---|
+| --- | --- | --- |
 | `decisions/adr-0012-export.md` | Change needed | CSV must be added to the list of output formats |
 | `risks/export-delay.md` | No change needed | It does not depend on the output format |
 

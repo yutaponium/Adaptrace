@@ -1,7 +1,7 @@
 # Adaptraceのロゴ
 
 | ファイル | 内容 |
-|---|---|
+| --- | --- |
 | `adaptrace-logo-light.svg`、`.png` | ロゴ（図柄と名前）。明るい背景用 |
 | `adaptrace-logo-dark.svg`、`.png` | ロゴ（図柄と名前）。暗い背景用 |
 | `adaptrace-icon-light.svg`、`.png` | 図柄だけ。明るい背景用 |

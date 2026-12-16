@@ -100,7 +100,7 @@ Shared rules of the Adaptrace skills. The rules used only in some situations are
 Run the following commands. None of them write.
 
 | What to check | Command |
-|---|---|
+| --- | --- |
 | Broken targets, cycles, deadlocks, date warnings | `adaptrace validate --format json` |
 | Documents older than their targets, documents with a review request, documents past their review date (`stale_after`) | `adaptrace stale --format json [--done <values>]`. The `--done` values come from `board` and the list of Milestones below, so run it after them |
 | Tasks by `state`, and waiting tasks | `adaptrace board --format json [--done <values,...>]`. Run it first without `--done`, and decide the done values from the column names. If the Backlog.md directory is not `backlog`, give `--backlog` from the first run (see the Backlog.md item below). When you give `--done` with the list you decided, run it again and use its `waitingFor` |
@@ -130,7 +130,7 @@ Run the following commands. None of them write.
 Put the collected results in a table with the following categories. For any category with no entries, write "None".
 
 | Category | What to show | Next action |
-|---|---|---|
+| --- | --- | --- |
 | Overdue | Tasks and milestones whose due date is before today and that are not finished | Ask the owner about the status |
 | Due before the next regular meeting | Tasks and milestones due between today and the next regular meeting | Ask the owner about the outlook |
 | Waiting tasks | Tasks with `waitingFor` in `board`, and what they wait for. Leave out finished tasks | Move what they wait for forward first |
