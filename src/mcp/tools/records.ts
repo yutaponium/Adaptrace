@@ -23,6 +23,7 @@ import { planStamp } from "../../stamp";
 import { zonedSeconds } from "../../stamps";
 import { planSupersede } from "../../supersede";
 import { fail, failUsage, json, READ_ONLY, type ToolContext } from "../shared";
+import { inTools, toolCommand } from "../words";
 
 // A file of the bundle that cannot be read stops the plan.
 class Unreadable extends Error {}
@@ -81,30 +82,6 @@ function withProposedFiles<T extends object>(
   };
 }
 
-// The plans speak to a CLI user: their messages name the CLI's commands
-// and options. A client of these tools gets the tools and parameters of
-// the same names instead.
-const HINTS: [RegExp, string][] = [
-  [/(?<!CLI's )adaptrace stamp/g, "propose_stamp"],
-  [/adaptrace link/g, "propose_link"],
-  [/adaptrace review/g, "propose_review"],
-  [/(?<![\w-])--meaning-changed\b/g, "meaningChanged: true"],
-  [/(?<![\w-])--files\b/g, "files: true"],
-  [/(?<![\w-])--keep-requests\b/g, "keepRequests: true"],
-  [/: use (?:adaptrace )?supersede\b/g, ": use propose_supersede"],
-  [/, then run set\b/g, ", then call propose_update"],
-  [
-    /; give a later --at/g,
-    "; the time written is now, so check the dates in the document",
-  ],
-  [/(?<![\w-])--(verified|changed|reviewed)\b/g, "$1: true"],
-  [/(?<![\w-])--(add|remove|dedupe|because|ack|set|unset)\b/g, "$1"],
-];
-
-// The advice to run migrate on one document names propose_migrate
-// (ADR-089). Migrating the whole bundle has no tool (ADR-082, ADR-084):
-// from "adaptrace migrate" to the end of its clause, it stays as the
-// CLI's, its options too. The rest names the tools.
 // The refusal goes with it as JSON (ADR-107), each message and command in
 // the tools' words.
 export function failed(failure: Failure) {
@@ -118,54 +95,6 @@ export function failed(failure: Failure) {
     }),
   );
   return fail(inTools(failure.error), refused);
-}
-
-// A refusal's command as the tool to call: the CLI's own command for
-// migrating the whole bundle, which has no tool.
-function toolCommand(command: string): string {
-  // A word as next-command.ts writes it: quoted when it has to be.
-  const W = "('(?:[^']|'\\\\'')*'|\\S+)";
-  const unquote = (w: string) =>
-    w.startsWith("'") ? w.slice(1, -1).replaceAll("'\\''", "'") : w;
-  // The tools work in the server's bundle: --bundle goes.
-  const migrate = new RegExp(
-    `^adaptrace migrate ${W} --reviewed --by <you> --bundle ${W}$`,
-  ).exec(command);
-  if (migrate?.[1] !== undefined) {
-    return `propose_migrate with path: ${JSON.stringify(unquote(migrate[1]))}, reviewed: true and by`;
-  }
-  const stamp = new RegExp(
-    `^adaptrace stamp ${W} --by <you> --bundle ${W}$`,
-  ).exec(command);
-  if (stamp?.[1] !== undefined) {
-    return `propose_stamp with paths: [${JSON.stringify(unquote(stamp[1]))}] and by`;
-  }
-  return `the CLI's ${command}`;
-}
-
-function inTools(message: string): string {
-  const tools = (m: string) =>
-    HINTS.reduce((t, [from, to]) => t.replace(from, to), m);
-  return message
-    .split(/(adaptrace migrate[^;]*)/)
-    .map((part, n) =>
-      n % 2 === 0
-        ? tools(part)
-        : part.startsWith("adaptrace migrate <document>")
-          ? tools(
-              part.replace(
-                /^adaptrace migrate <document>((?: --[\w-]+(?: <you>)?)*)/,
-                (_, options: string) =>
-                  `propose_migrate with ${[...options.matchAll(/--([\w-]+)/g)]
-                    .map(([, o]) => (o === "by" ? "by" : `${o}: true`))
-                    .join(" and ")}`,
-              ),
-            )
-          : `the CLI's ${part}`,
-    )
-    .join("")
-    .replace(/\brun propose_migrate\b/g, "call propose_migrate")
-    .replace(/ with propose_migrate with\b/g, ": call propose_migrate with");
 }
 
 // Written as given, as the CLI's --by; only an empty one is refused.

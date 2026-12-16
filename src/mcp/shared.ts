@@ -5,6 +5,7 @@ import { DONE_STATES } from "../coverage";
 import { parseDocument } from "../frontmatter";
 import { proposal } from "../propose";
 import { type Refusal, refusal, refusalsOf, usageError } from "../refusal";
+import { forTools } from "./words";
 
 export interface McpOptions {
   bundle: string;
@@ -16,8 +17,11 @@ export type ToolResult = {
   isError?: boolean;
 };
 
+// A tool's result, its messages in the tools' words.
 export function json(value: unknown): ToolResult {
-  return { content: [{ type: "text", text: JSON.stringify(value, null, 2) }] };
+  return {
+    content: [{ type: "text", text: JSON.stringify(forTools(value), null, 2) }],
+  };
 }
 
 // A tool's refusal: the message, then the refusal as JSON (ADR-107),

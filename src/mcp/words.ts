@@ -1,0 +1,163 @@
+// The words of the MCP tools. The plans and checks speak to a CLI user:
+// their messages name the CLI's commands and options. A client of the
+// tools gets the tools and parameters of the same names instead, in a
+// refusal and in a result alike.
+// An option is a word of its own: "--set" in a path such as
+// tasks/--set-up.md is not one.
+const HINTS: [RegExp, string][] = [
+  [/(?<!CLI's )adaptrace stamp/g, "propose_stamp"],
+  [/adaptrace link/g, "propose_link"],
+  [/adaptrace review/g, "propose_review"],
+  [/(?<![^\s(])--meaning-changed(?![\w.-])/g, "meaningChanged: true"],
+  [/(?<![^\s(])--files(?![\w.-])/g, "files: true"],
+  [/(?<![^\s(])--keep-requests(?![\w.-])/g, "keepRequests: true"],
+  [/: use (?:adaptrace )?supersede\b/g, ": use propose_supersede"],
+  [/adaptrace supersede\b/g, "propose_supersede"],
+  [/adaptrace set\b/g, "propose_update"],
+  [/adaptrace new\b/g, "propose_document"],
+  [/adaptrace list\b/g, "list_documents"],
+  [
+    /adaptrace (validate|health|stale|impact|progress|graph|board|coverage|conflicts)\b/g,
+    "the $1 tool",
+  ],
+  [/, then run set\b/g, ", then call propose_update"],
+  [
+    /; give a later --at/g,
+    "; the time written is now, so check the dates in the document",
+  ],
+  [/(?<![^\s(])--(verified|changed|reviewed)(?![\w.-])/g, "$1: true"],
+  [/(?<![^\s(])--(add|remove|dedupe|because|ack|set|unset)(?![\w.-])/g, "$1"],
+  [/(?<![^\s(])--by(?: <you>)?(?![\w.-])/g, "by"],
+];
+
+// A word as next-command.ts writes it: quoted when it has to be.
+const W = "('(?:[^']|'\\\\'')*'|\\S+)";
+const unquote = (w: string) =>
+  w.startsWith("'") ? w.slice(1, -1).replaceAll("'\\''", "'") : w;
+const quoted = (w: string) => JSON.stringify(unquote(w));
+
+// The commands next-command.ts writes for a document, as the tool to
+// call. The tools work in the server's bundle: --bundle goes.
+const COMMANDS: [string, (...words: string[]) => string][] = [
+  [
+    `adaptrace migrate ${W} --reviewed --by <you> --bundle ${W}`,
+    (path) =>
+      `propose_migrate with path: ${quoted(path)}, reviewed: true and by`,
+  ],
+  [
+    `adaptrace stamp ${W} --by <you> --bundle ${W}`,
+    (path) => `propose_stamp with paths: [${quoted(path)}] and by`,
+  ],
+  [
+    `adaptrace link ${W} --dedupe ${W} --by <you> --bundle ${W}`,
+    (path, dedupe) => {
+      // The tool takes a dependency as { key, to }.
+      const entry = unquote(dedupe);
+      const at = entry.indexOf("=");
+      const key = JSON.stringify(entry.slice(0, at));
+      const to = JSON.stringify(entry.slice(at + 1));
+      return `propose_link with path: ${quoted(path)}, dedupe: [{ key: ${key}, to: ${to} }] and by`;
+    },
+  ],
+];
+
+// A refusal's command as the tool to call. A command with no tool, such
+// as migrating the whole bundle, stays the CLI's own.
+export function toolCommand(command: string): string {
+  for (const [pattern, tool] of COMMANDS) {
+    const m = new RegExp(`^${pattern}$`).exec(command);
+    if (m !== null) return tool(...m.slice(1).map((w) => w ?? ""));
+  }
+  return `the CLI's ${command}`;
+}
+
+// The commands with no tool: migrating the whole bundle (ADR-082,
+// ADR-084), health --keep and --unkeep (ADR-106), and the CLI's own
+// writing commands. From the command to the end of its clause, it stays
+// as the CLI's, its options too. The advice to run migrate on one
+// document names propose_migrate (ADR-089). The rest names the tools.
+const CLI_ONLY =
+  /((?<!the CLI's )adaptrace (?:migrate|health --(?:keep|unkeep)|init|index|log|config|today|body|sync)\b[^;]*)/;
+
+export function inTools(message: string): string {
+  const tools = (m: string) =>
+    HINTS.reduce((t, [from, to]) => t.replace(from, to), m);
+  // A command named as its tool is set aside until the rest is
+  // rewritten: the paths in it stay as they are, "--" and all.
+  const calls: string[] = [];
+  const named = COMMANDS.reduce(
+    (t, [pattern, tool]) =>
+      t.replace(new RegExp(pattern, "g"), (_, ...words: unknown[]) => {
+        calls.push(
+          tool(
+            ...words.slice(0, 2).map((w) => (typeof w === "string" ? w : "")),
+          ),
+        );
+        return `\uE000${calls.length - 1}\uE000`;
+      }),
+    message.replaceAll("\uE000", ""),
+  );
+  return named
+    .split(CLI_ONLY)
+    .map((part, n) =>
+      n % 2 === 0
+        ? tools(part)
+        : part.startsWith("adaptrace migrate <document>")
+          ? tools(
+              part.replace(
+                /^adaptrace migrate <document>((?: --[\w-]+(?: <you>)?)*)/,
+                (_, options: string) =>
+                  `propose_migrate with ${[...options.matchAll(/--([\w-]+)/g)]
+                    .map(([, o]) => (o === "by" ? "by" : `${o}: true`))
+                    .join(" and ")}`,
+              ),
+            )
+          : `the CLI's ${part}`,
+    )
+    .join("")
+    .replace(/\brun propose_migrate\b/g, "call propose_migrate")
+    .replace(/ with propose_migrate with\b/g, ": call propose_migrate with")
+    .replace(/\uE000(\d+)\uE000/g, (_, n: string) => calls[Number(n)] ?? "");
+}
+
+// The keys whose text speaks to the user of a command: a message, an
+// advice, a refusal. A document's own content (its frontmatter, a kept
+// record's reason, a file's content or diff) is left as it is.
+const TEXT_KEYS = new Set([
+  "message",
+  "advice",
+  "error",
+  "fix",
+  "withheld",
+  "warning",
+  "reason",
+  "note",
+  "notes",
+]);
+const DOCUMENT_KEYS = new Set([
+  "frontmatter",
+  "kept",
+  "fields",
+  "content",
+  "body",
+  "diff",
+  "diffs",
+]);
+
+// A tool's result in the tools' words.
+export function forTools(value: unknown, key = ""): unknown {
+  if (DOCUMENT_KEYS.has(key)) return value;
+  if (typeof value === "string") {
+    if (key === "command" && value.startsWith("adaptrace ")) {
+      return toolCommand(value);
+    }
+    return TEXT_KEYS.has(key) ? inTools(value) : value;
+  }
+  if (Array.isArray(value)) return value.map((v) => forTools(v, key));
+  if (value !== null && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value).map(([k, v]) => [k, forTools(v, k)]),
+    );
+  }
+  return value;
+}
