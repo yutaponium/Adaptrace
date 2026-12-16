@@ -348,7 +348,7 @@ dependency_versions:
 - The commands that write decide what goes in `dependency_versions` by the kind of thing the person did. The version dependents compare with follows from whether the write writes `generated`. The table is in one place (`src/record-kind.ts`), and every command follows it
 
   | Kind | Commands | `dependency_versions` | `generated` (the version dependents compare with) |
-  |---|---|---|---|
+  | --- | --- | --- | --- |
   | Review | `review` (`--keep-requests` too), `link --reviewed`, `migrate --reviewed`, an `assess` proposal that writes `verified` | Every dependency at its version now (but for the exceptions below) | Not written |
   | Review with a change of meaning | `review --meaning-changed`, `migrate --reviewed --meaning-changed`, `link --reviewed --meaning-changed`, and `migrate --reviewed` of a document whose title, dependencies or `sources` were changed by hand | Every dependency at its version now (but for the exceptions below) | Written |
   | Change of meaning | `stamp`, `link` on a draft, a `sync` import that changes a draft's dependencies, a draft that `supersede` moves, a `link --meaning-changed` that only removes, an `assess` proposal that writes `generated` | Values kept (a removed dependency's entry goes) | Written |
@@ -1318,7 +1318,7 @@ What each command does with the meanings ADR-063 unified. `stale`, `coverage`, `
 ### No value (an explicit `null`)
 
 | Command | Behavior |
-|---|---|
+| --- | --- |
 | `validate --strict` | Counts an explicit `null` in a recommended key as a value. Not `sources: null`, nor a key with nothing written (`owner:`) |
 | `validate` | Warns about `status: null` with `invalid-status`, since `status` is not a recommended key |
 | `stale` | `stale_after: null` sets no deadline. A `null` dependency key makes no dependency |
@@ -1332,7 +1332,7 @@ What each command does with the meanings ADR-063 unified. `stale`, `coverage`, `
 ### Stopped (`status: deprecated`)
 
 | Command | Behavior |
-|---|---|
+| --- | --- |
 | `validate --strict` | Does not check the recommended keys |
 | `stale` | Shows it neither as an older document nor as a newer dependency |
 | `impact` | Walks through it, but does not list it for review |
@@ -1349,7 +1349,7 @@ What each command does with the meanings ADR-063 unified. `stale`, `coverage`, `
 A `status: draft` document is not finished, whatever its `state`.
 
 | Command | Behavior |
-|---|---|
+| --- | --- |
 | `stale` | Shows it, set apart with `done` |
 | `coverage` | A requirement is `covered` when every Task and Milestone that satisfies it is finished |
 | `board` | Nothing waits for a finished Task |
@@ -1360,7 +1360,7 @@ A `status: draft` document is not finished, whatever its `state`.
 ### Unapproved (`status: draft`)
 
 | Command | Behavior |
-|---|---|
+| --- | --- |
 | `validate --strict` | Does not check the recommended keys |
 | `stale` | Lists it for review |
 | `impact` | Lists it for review |
@@ -1372,7 +1372,7 @@ A `status: draft` document is not finished, whatever its `state`.
 The content is the body, `title`, the dependency keys and `sources` ("Content changes").
 
 | Command | Behavior |
-|---|---|
+| --- | --- |
 | `propose_update` | Moves `generated` only when the content changes; `modified` always moves |
 | `validate` | `stale-generated` counts content changes only, not a change of `state` and the like alone |
 | `stamp` | Refuses when the latest record is `generated`, the content matches `content_sha256`, and there is no review request. A review is recorded with `review` |

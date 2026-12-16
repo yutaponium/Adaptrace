@@ -48,7 +48,7 @@ This is a guide to the steps, not a rule of its own. When it differs from the st
 ## How to write paths
 
 | Where | How | Example |
-|---|---|---|
+| --- | --- | --- |
 | A document passed to a command | The path in the bundle. A leading `/` may be there or not; the value of `--resolve` needs `.md`. This skill writes it without `/` and with `.md` | `adaptrace sync --resolve tasks/manual.md=backlog` |
 | The value of a frontmatter key | The path inside the bundle, with a leading `/` | `depends_on: /tasks/login-mfa.md` |
 | A Backlog.md task | The path inside the `--backlog` directory | `tasks/back-12 - 設計書を書く.md` |
@@ -119,7 +119,7 @@ Shared rules of the Adaptrace skills. The rules used only in some situations are
 2. Show the plan in a table, split into changes and problems. `inSync` is the number of tasks already in sync
 
 | `kind` | Meaning | Class |
-|---|---|---|
+| --- | --- | --- |
 | `export-new` | Creates the Adaptrace task in Backlog.md. An id is assigned | Change |
 | `export` | Writes what changed in Adaptrace to Backlog.md | Change |
 | `import-new` | Creates the Backlog.md task in Adaptrace (`tasks/<id>.md`) | Change |
@@ -151,7 +151,7 @@ For each problem, show the material and ask how to handle it. You may add a reco
 4. Ask how to handle it
 
 | Handling | Change |
-|---|---|
+| --- | --- |
 | Keep the Backlog.md side | Add `--resolve <task>=backlog`. The changes on the Adaptrace side are lost. If the Adaptrace document has a change made without a record, `sync` does not import it (see "Task not imported for a change without a record" below) |
 | Keep the Adaptrace side | Add `--resolve <task>=adaptrace`. The changes on the Backlog.md side are lost |
 | Keep the changes of both | Write the Backlog.md changes to keep into the Adaptrace document, then add `--resolve <task>=adaptrace`. Decide what to write with the user, field by field. Do not write it by hand; use the commands in the rules for editing documents below: the body with `stamp --body-file`, `title`, `state` and `tags` with `set`, and `depends_on` with `link`. Only `title`, `state`, `tags`, `depends_on` and the body can be kept. Items in `fields` (`assignee` and so on) are in `backlog.fields`, which is not edited by hand, so this handling cannot keep them. To keep a change in `fields`, keep the Backlog.md side, or tell the user to set it again on the Backlog.md side after the sync |

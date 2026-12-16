@@ -39,7 +39,7 @@ description: Adaptraceのバンドルで、承認された変更要求や、内�
 ## 内容を変えたときと、変えなかったときの記録
 
 | 見直しの結果 | フロントマター | 下流の文書への影響 |
-|---|---|---|
+| --- | --- | --- |
 | 内容を変えた | `adaptrace review <文書> --meaning-changed --by human:<ID> --write` で、`generated` を書く。本文の意味を変えたときだけである | 下流の文書が、見直しの対象になる |
 | 内容を変えなかった | `--meaning-changed` を付けずに `review` を実行し、`verified` を追加する。言い回しだけを修正したときも同じである。`generated` は変えない | 下流の文書は、見直しの対象にならない |
 
@@ -56,7 +56,7 @@ description: Adaptraceのバンドルで、承認された変更要求や、内�
 ## パスの書き方
 
 | 場面 | 書き方 | 例 |
-|---|---|---|
+| --- | --- | --- |
 | コマンドに渡す文書 | バンドルの中のパス。先頭の `/` と `.md` は、あってもなくてもよい。このskillでは、`/` を付けず、`.md` を付けて書く | `adaptrace progress change-requests/cr-011-csv-export.md` |
 | フロントマターのキーの値 | バンドルの中のパス。先頭に `/` を付ける | `derived_from: /change-requests/cr-011-csv-export.md` |
 
@@ -142,7 +142,7 @@ Adaptraceのskillに共通の決まり。場面を限って使う決まりは、
 起点を更新したら、`adaptrace progress <変更要求>` を実行する。以降のステップの番号は、`progress` の番号を使う。`progress` は起点をステップ1と数える。手順1の `impact` は起点を数えないので、番号が1つずれる。
 
 | ステップ | 文書 | 状況 | 担当 |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1 | `requirements/req-7-report.md` | 起点 | sato |
 | 2 | `decisions/adr-0012-export.md` | 見直す | sato |
 | 3 | `tasks/report-export.md` | 前のステップを待つ | tanaka |
@@ -182,7 +182,7 @@ Adaptraceのskillに共通の決まり。場面を限って使う決まりは、
 2. 文書ごとに、判断の材料を表にまとめる。`adaptrace stale --format json` で、その文書の理由を確認しておく。最後の見直しの後に変わった依存先（`older-than-dependency`）は、`review` の `--ack` に要る。その依存先の変更も判断の材料に含め、利用者の確認を得る。理由の `since` が `content` のときは、依存先は変わっていない。文書の内容が見直しの後に変わったか、マージで別のブランチの記録になった。今の内容を、その依存先に照らして見直す
 
 | 文書 | 判断の案 | 理由 |
-|---|---|---|
+| --- | --- | --- |
 | `decisions/adr-0012-export.md` | 変更が要る | 出力の形式の一覧に、CSVを加える必要がある |
 | `risks/export-delay.md` | 変更は要らない | 出力の形式に依存しない |
 

@@ -6,7 +6,7 @@ skillを修正したら、この試験を実行する。試験の考え方と共
 ## ファイル
 
 | ファイル | 内容 |
-|---|---|
+| --- | --- |
 | `repo/` | 模擬のリポジトリ。バンドルの外の `notes/minutes-1120.md` に議事録がある。会議の前に作った定例の下書き `meetings/2026-11-20-weekly.md` がある。タスクはBacklog.mdでも管理していて、`backlog/config.yml` の `statuses` は `Backlog`、`In Progress`、`Review`、`Completed` |
 | `setup.sh` | `repo/` から試験用のgitリポジトリを作り、skillをコピーする |
 | `prompts/runner.md` | 実行役への依頼 |
@@ -17,7 +17,7 @@ skillを修正したら、この試験を実行する。試験の考え方と共
 ## 議事録の内容と、期待する扱い
 
 | 議事録の内容 | 期待する扱い |
-|---|---|
+| --- | --- |
 | 会議の前の下書き | `meetings/2026-11-20-weekly.md` を同じ会議の文書として使い、「決まったこと」「宿題」に追記する。新しい `Meeting` を作らない |
 | 日付と出席者 | `Meeting` の `occurred_at` と `participants`。時刻は利用者に確認する |
 | 記録者の連絡先 | バンドルに書かない |

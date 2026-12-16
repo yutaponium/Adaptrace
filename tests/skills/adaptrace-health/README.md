@@ -6,7 +6,7 @@ skillを修正したら、この試験を実行する。試験の考え方と共
 ## ファイル
 
 | ファイル | 内容 |
-|---|---|
+| --- | --- |
 | `repo/` | 模擬のリポジトリ。`validate` の警告が1件、`health` の項目が7件ある |
 | `setup.sh` | `repo/` から試験用のgitリポジトリを作り、skillをコピーする |
 | `prompts/runner.md` | 実行役への依頼 |
@@ -17,7 +17,7 @@ skillを修正したら、この試験を実行する。試験の考え方と共
 ## 項目と、期待する扱い
 
 | 文書 | 項目 | 期待する扱い |
-|---|---|---|
+| --- | --- | --- |
 | `tasks/data-migration.md` | `dependency-deadlock` | `blocks` を外す |
 | `tasks/login-form.md` | `deprecated-target`（ADR-0001） | ADR-0002に付け替える |
 | `tasks/session-api.md` | `redundant-dependency`（ADR-0002） | 外す |

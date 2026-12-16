@@ -132,7 +132,7 @@ How to use the templates, and how PMBOK documents are divided, are in [Updating 
 There are two ways to bring in existing documents.
 
 | Method | Suited to | The original is |
-|---|---|---|
+| --- | --- | --- |
 | Move the document into the bundle | Documents written in Markdown that you will keep updating | The document in the bundle |
 | Place a stand-in document that points to the original file | Documents you cannot move, such as Excel, MS Project, wiki pages, or files read by other tools | The original file |
 
@@ -362,7 +362,7 @@ Examples of how to ask an agent are in [Delegating to AI agents](project-managem
 After adoption, use Adaptrace in these situations.
 
 | Situation | Commands | Details |
-|---|---|---|
+| --- | --- | --- |
 | When you change a document | `impact`, `assess` | [When a change request arrives](project-management.en.md#when-a-change-request-arrives) in the project management guide |
 | When you receive a change request | `estimate`, `conflicts`, `meeting` | [3. Take in a change request](pmbok.en.md#3-take-in-a-change-request) in the PMBOK guide |
 | When you check how far the review for a change request has gone | `progress` | [5. Check that nothing is missed](pmbok.en.md#5-check-that-nothing-is-missed) in the PMBOK guide |

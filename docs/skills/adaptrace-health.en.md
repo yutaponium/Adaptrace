@@ -50,7 +50,7 @@ This is a guide to the steps, not a rule of its own. When it differs from the st
 ## How to write paths
 
 | Where | How to write | Example |
-|---|---|---|
+| --- | --- | --- |
 | A document passed to a command | The path in the bundle. A leading `/` and `.md` may be there or not; this skill writes it without `/` and with `.md` | `adaptrace impact decisions/adr-0002-db.md` |
 | The value of a frontmatter key | Path inside the bundle. With a leading `/` | `depends_on: /decisions/adr-0002-db.md` |
 
@@ -119,7 +119,7 @@ Shared rules of the Adaptrace skills. The rules used only in some situations are
 2. Count the items in each of the following categories and show them as a table.
 
    | Category | Items (`code`) | Handling |
-   |---|---|---|
+   | --- | --- | --- |
    | Errors to fix | `error` from `validate` (`dependency-cycle`, `dependency-target` and so on) | `validate` fails until they are fixed |
    | Deadlocks | `dependency-deadlock` (a `validate` warning) | The documents wait for each other, and neither can start. It is a warning, so `validate` does not fail, but work stops |
    | Dependencies on deprecated documents | `deprecated-target` | Re-point, remove, or keep as history |
@@ -151,7 +151,7 @@ For each item in the category, read the body of the related documents, and ask w
 ### Dependencies on deprecated documents (`deprecated-target`)
 
 | Handling | When it fits | Change |
-|---|---|---|
+| --- | --- | --- |
 | Re-point | The dependency is still needed under the replacing document (`replacedBy`) | Change the key's value to the path of the `replacedBy` document. If the same key already has that document, only remove the entry for the deprecated document |
 | Remove | It has nothing to do with the replacing document | Delete it from the key. If the key becomes empty, delete the whole key |
 | Keep as history | You want to keep pointing to the deprecated document | Do not change the dependency. Record it with `health --keep` |
@@ -170,7 +170,7 @@ For each item in the category, read the body of the related documents, and ask w
 ### Orphans (`orphan`)
 
 | Handling | When it fits | Change |
-|---|---|---|
+| --- | --- | --- |
 | Add a dependency | The body or the user's explanation shows a related document | Point to the related document with a suitable key |
 | Deprecate | It is no longer needed | Add `status: deprecated` with `adaptrace set` (`--set status=deprecated`). Do not change `state`. If `state` is an "in progress" value, confirm that the work may stop |
 | Leave as it is | An independent document that depends on no other document (such as a project-wide policy) | Do not change the document. Record it with `health --keep` |

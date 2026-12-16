@@ -46,7 +46,7 @@ This is a guide to the steps, not a rule of its own. When it differs from the st
 ## How to write paths
 
 | Where | How to write | Example |
-|---|---|---|
+| --- | --- | --- |
 | A document passed to a command | The path in the bundle. A leading `/` and `.md` may be there or not; this skill writes it without `/` and with `.md` | `adaptrace estimate --request change-requests/cr-011-csv-export.md` |
 | The value of a frontmatter key | Path inside the bundle, with a leading `/` | `changes: /requirements/req-7-report.md` |
 
@@ -118,7 +118,7 @@ You receive the request as text pasted into the conversation or as a file (such 
 Read the following, put it in a table, and confirm it with the user.
 
 | Item | Where to read it | If unknown |
-|---|---|---|
+| --- | --- | --- |
 | What is requested | The body | Ask the user |
 | Requester | The sender, the signature, the body | Ask the user |
 | Time received | The email's `Date:`, the time of the chat post | Ask the user. Do not use the current time |
@@ -223,7 +223,7 @@ Do not run `estimate` for a change request without starting documents (`changes`
 5. Put the result in a table. Also write the total effort, the assumptions confirmed, and the assumptions not yet decided
 
 | Document | Review | Size | Rough effort | Reason |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | `requirements/req-7-report.md` | Needed | Small | 1 person-hour | Add CSV to the output formats |
 
 - The estimate is this agent's judgment. In the report, say that it is material for a decision, not a final estimate
@@ -241,7 +241,7 @@ Do not run `estimate` for a change request without starting documents (`changes`
 4. Put the result in a table. Make one row per pair, and write exactly one of the four values in the judgment column
 
 | Pair | Judgment | Reason | Points to decide in discussion |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `cr-009` and `cr-011` | conflict | `cr-009` makes the report PDF only; `cr-011` adds CSV | Which one takes priority |
 
 - If there are no overlapping pairs, say so

@@ -8,14 +8,14 @@ skillを修正したら、この試験を実行する。
 LLMがskillを読んで判断するので、同じ入力でも結果は毎回少しずつ変わる。そのため、試験を2つの層に分ける。
 
 | 層 | 内容 | いつ実行するか |
-|---|---|---|
+| --- | --- | --- |
 | LLMを使わない部分 | `check.ts` が、期待する結果（`expected/`）に合格し、失敗する例（`failing/`）に不合格を出す。`setup.sh` が試験用のリポジトリを作れる（`tests/skills.test.ts`） | `bun test` で毎回。CIでも実行する |
 | skillの実行 | `../run.ts` が、Claude Code（`claude -p`）にskillを実行させ、結果を `check.ts` で確認する | `skills/adaptrace-adopt/` を変更したとき。手で実行する |
 
 ## ファイル
 
 | ファイル | 内容 |
-|---|---|
+| --- | --- |
 | `repo/` | 模擬のリポジトリ。要件定義書（1ファイルに2件）、ADR2件、議事録（宿題とリスクを含む）、Excelのスケジュール（ダミー）、READMEからのリンク、Backlog.mdの `backlog/config.yml`。`statuses` は `Backlog`、`In Progress`、`Review`、`Completed` |
 | `setup.sh` | `repo/` から試験用のgitリポジトリを作り、skillをコピーする。コミットの日付は2026-11-10に固定する |
 | `prompts/runner.md` | 実行役への依頼 |
