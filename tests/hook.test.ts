@@ -173,7 +173,7 @@ test("a document without frontmatter gets the advice to create it with new", asy
   expect(result.stderr).toContain("repair its YAML as it was");
   // A new one written by hand gets the procedure of new.
   expect(result.stderr).toContain(
-    "If you have just written a new document by hand",
+    "never an existing document, whose records would be lost",
   );
 });
 
