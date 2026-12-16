@@ -154,7 +154,7 @@ fi
 # A bundle whose adaptrace.yml is missing or older than this version: told
 # in the messages of other codes, not by a code of its own. A newer or
 # unreadable adaptrace.yml is not for migrate: its messages say what to do.
-if [ ! -f .adaptrace/adaptrace.yml ] || printf '%s\n' "$out" | grep -q 'run adaptrace migrate on the whole bundle'; then
+if [ ! -e .adaptrace/adaptrace.yml ] || printf '%s\n' "$out" | grep -q 'run adaptrace migrate on the whole bundle'; then
   advice="$advice
 When a command refuses a bundle without adaptrace.yml, or a document that does not follow the rules (ADR-082), do not edit it to get past the check: tell the user, who runs adaptrace migrate."
 elif printf '%s\n' "$out" | grep -Eq 'adaptrace\.yml.*(update Adaptrace|fix it by hand)'; then
