@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [3.2.0] - 2026-12-16
+
 ### Added
 
 - コマンド `config` を加え、`adaptrace.yml` の `timezone` を `--set timezone=<名前>` で書き、`--unset timezone` で削除できるようにした（ADR-118）。既存の行は、値や引用符の形にかかわらず置き換え、キーが2つにならない。名前を確認し、書いた結果を読み直す。`--write` を付けなければ差分を示す
@@ -420,7 +422,8 @@ v0.5 から v0.7 の機能をまとめたリリース。0.5.0 と 0.6.0 は切�
 - スキーマの仕様（`docs/spec/schema.md`）
 - リポジトリの土台（AGENTS.md、CLAUDE.md、TypeScript と Bun の雛形、CI、コントリビュートの文書）
 
-[Unreleased]: https://github.com/yutaponium/Adaptrace/compare/v3.1.0...HEAD
+[Unreleased]: https://github.com/yutaponium/Adaptrace/compare/v3.2.0...HEAD
+[3.2.0]: https://github.com/yutaponium/Adaptrace/compare/v3.1.0...v3.2.0
 [3.1.0]: https://github.com/yutaponium/Adaptrace/compare/v3.0.0...v3.1.0
 [3.0.0]: https://github.com/yutaponium/Adaptrace/compare/v2.0.0...v3.0.0
 [2.0.0]: https://github.com/yutaponium/Adaptrace/compare/v1.1.0...v2.0.0

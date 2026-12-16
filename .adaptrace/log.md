@@ -2,6 +2,7 @@
 
 ## 2026-12-16
 
+* **Update**: v3.2.0をリリースした。`package.json`、`.claude-plugin/plugin.json` の `version` と、`.claude-plugin/marketplace.json` の `ref` をそろえた（ADR-037）。npmには公開しない
 * **Create**: ADR-124 skillの共通の部分は、1つの元のファイルから生成する
 * **Create**: コマンドに渡す自由な文を一重引用符で囲む決定を記録した（[ADR-123](/decisions/adr-123-quote-free-text.md)）
 * **Create**: skillの計算のうち、resource_sha256の記録とBacklog.mdのステータスの対応をCLIに移す決定を記録した（[ADR-122](/decisions/adr-122-cli-for-skill-calculations.md)）
