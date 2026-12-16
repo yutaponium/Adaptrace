@@ -216,3 +216,39 @@ test("info --timezone gives today when adaptrace.yml has no timezone", async () 
     zonedDate("Asia/Tokyo", new Date()),
   );
 });
+
+test("every command words the state of adaptrace.yml alike", async () => {
+  const cases: [string, string[]][] = [
+    ["", ["new", "log", "config"]],
+    ["format: 1\n", ["new", "log", "config"]],
+    ["format: 3\n", ["new", "log", "config", "today", "migrate"]],
+    ["format: [\n", ["new", "log", "config", "today", "migrate"]],
+  ];
+  for (const [config, commands] of cases) {
+    const dir = await bundle(config);
+    const args: Record<string, string[]> = {
+      new: [
+        "new",
+        "tasks/a.md",
+        "--type",
+        "Task",
+        "--title",
+        "A",
+        "--by",
+        "human:sato",
+        "--write",
+      ],
+      log: ["log", "--label", "Create", "--message", "m", "--write"],
+      config: ["config", "--set", "timezone=UTC", "--write"],
+      today: ["today"],
+      migrate: ["migrate"],
+    };
+    const errors = new Set<string>();
+    for (const command of commands) {
+      const result = await cli([...(args[command] ?? []), "--bundle", dir]);
+      expect(result.code).toBe(1);
+      errors.add(result.error);
+    }
+    expect([...errors]).toHaveLength(1);
+  }
+});

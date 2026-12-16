@@ -4,7 +4,13 @@
 // follows them; the commands deal with that. A document with no record yet
 // (new, written by hand) follows them too: stamp records it.
 import { type Bundle, type Concept, withFiles } from "./bundle";
-import { CONFIG_FILE, FORMAT, readConfig } from "./config";
+import {
+  type BundleConfig,
+  configProblem,
+  FORMAT,
+  notMigrated,
+  readConfig,
+} from "./config";
 import {
   backfillable,
   hasRequests,
@@ -22,13 +28,7 @@ import {
 } from "./hash";
 import { reviewRequests } from "./history";
 import { migrateBundleCommand, migrateReviewedCommand } from "./next-command";
-import {
-  type Failure,
-  type Refusal,
-  type RefusalCode,
-  refusal,
-  why,
-} from "./refusal";
+import { type Failure, type Refusal, refusal, why } from "./refusal";
 import { withErrors } from "./stamp";
 
 // The reason of a document with validate's errors: fixed by hand first,
@@ -408,11 +408,7 @@ export function recordsCheck(
 // Whether the bundle at `root` is not migrated yet: no adaptrace.yml, or
 // an older format. migrate on the whole bundle dates it from git then.
 export function unmigrated(root: string): boolean {
-  const config = readConfig(root);
-  return (
-    config.state === "missing" ||
-    (config.state === "ok" && config.format < FORMAT)
-  );
+  return notMigrated(readConfig(root));
 }
 
 // For the commands that compare a document with its dependencies (stale,
@@ -420,48 +416,34 @@ export function unmigrated(root: string): boolean {
 // dependency_versions (ADR-088), so its documents are listed against every
 // dependency. Null when it is migrated, or newer.
 export function compareWarning(root: string): string | null {
-  const config = readConfig(root);
-  if (
-    config.state === "missing" ||
-    (config.state === "ok" && config.format < FORMAT)
-  ) {
-    return `the bundle is not migrated to data format ${FORMAT}, so dependency_versions is missing: a document is listed as older than each dependency with content_sha256, and a dependency without it is not compared: run adaptrace migrate`;
+  if (notMigrated(readConfig(root))) {
+    return `the bundle is not migrated to data format ${FORMAT}, so dependency_versions is missing: a document is listed as older than each dependency with content_sha256, and a dependency without it is not compared: run ${migrateBundleCommand(root)}`;
   }
   return null;
 }
 
 // configIssue as a refusal (ADR-107).
 export function configRefusal(bundle: Bundle): Failure | null {
-  const message = configIssue(bundle);
-  if (message === null) return null;
-  const config = readConfig(bundle.root);
-  const [code, command]: [RefusalCode, string | null] =
-    config.state === "missing"
-      ? ["no-config", migrateBundleCommand(bundle.root)]
-      : config.state === "invalid"
-        ? ["invalid-config", null]
-        : config.state === "newer"
-          ? ["newer-format", null]
-          : ["older-format", migrateBundleCommand(bundle.root)];
-  return { ...why(code, null, command), error: message };
+  return configRefusalOf(bundle.root, readConfig(bundle.root));
+}
+
+// The refusal for the settings `config` of the bundle at `root`, or null:
+// for the commands that write documents and those that write beside them.
+export function configRefusalOf(
+  root: string,
+  config: BundleConfig,
+): Failure | null {
+  const command = notMigrated(config) ? migrateBundleCommand(root) : null;
+  const problem = configProblem(config, command ?? "");
+  if (problem === null) return null;
+  return { ...why(problem.code, null, command), error: problem.message };
 }
 
 // Why no document of the bundle may be written, from its adaptrace.yml,
 // with what to do; or null. For the entry check, and for what tells a
 // command to run (assess, validate), so none points to one that refuses.
 export function configIssue(bundle: Bundle): string | null {
-  const config = readConfig(bundle.root);
-  if (config.state === "missing") {
-    return `the bundle has no ${CONFIG_FILE}, so its documents may follow the rules of an older version: run adaptrace migrate (outside git, with --no-git)`;
-  }
-  if (config.state === "invalid") return `${config.message}; fix it by hand`;
-  if (config.state === "newer") {
-    return `${CONFIG_FILE} has format ${config.format}, newer than ${FORMAT} of this version: update Adaptrace`;
-  }
-  if (config.format < FORMAT) {
-    return `${CONFIG_FILE} has format ${config.format}, older than ${FORMAT} of this version: run adaptrace migrate`;
-  }
-  return null;
+  return configRefusal(bundle)?.error ?? null;
 }
 
 // How a document that does not follow the rules of the data format is

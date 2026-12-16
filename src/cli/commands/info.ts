@@ -1,7 +1,12 @@
 import { readdirSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import pkg from "../../../package.json";
-import { CONFIG_FILE, FORMAT, isTimeZoneName, readConfig } from "../../config";
+import {
+  CONFIG_FILE,
+  configState,
+  isTimeZoneName,
+  readConfig,
+} from "../../config";
 import { FEATURES } from "../../features";
 import { migrateBundleCommand } from "../../next-command";
 import { zonedSeconds } from "../../stamps";
@@ -44,14 +49,11 @@ export async function runInfo({ bundleDir, values }: Context): Promise<number> {
   return 0;
 }
 
-type Config = "ok" | "missing" | "invalid" | "newer" | "older";
-
 async function bundleInfo(root: string, given?: string) {
   const found = await isDirectory(root);
   const config = found ? readConfig(root) : ({ state: "missing" } as const);
-  const state: Config =
-    config.state === "ok" && config.format < FORMAT ? "older" : config.state;
-  const ok = config.state === "ok" && state === "ok";
+  const state = configState(config);
+  const ok = state === "ok";
   // As adaptrace.yml has it, in an older format too.
   const timezone = config.state === "ok" ? (config.timezone ?? null) : null;
   return {

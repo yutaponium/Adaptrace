@@ -1,4 +1,9 @@
-import { CONFIG_FILE, isTimeZoneName, readConfig } from "../../config";
+import {
+  CONFIG_FILE,
+  isTimeZoneName,
+  readConfig,
+  unusableConfig,
+} from "../../config";
 import { why } from "../../refusal";
 import { zonedSeconds, zoneOffset } from "../../stamps";
 import {
@@ -36,17 +41,10 @@ export async function runToday({
       throw new UsageError(`bundle directory '${root}' not found`);
     }
     const config = readConfig(root);
-    if (config.state === "invalid") {
-      throw failure({
-        ...why("invalid-config"),
-        error: `${config.message}; fix it by hand`,
-      });
-    }
-    if (config.state === "newer") {
-      throw failure({
-        ...why("newer-format"),
-        error: `${CONFIG_FILE} in ${root} is of a newer data format (${config.format}); update Adaptrace`,
-      });
+    // Settings it cannot use are refused, as every command refuses them.
+    if (config.state === "invalid" || config.state === "newer") {
+      const problem = unusableConfig(config);
+      throw failure({ ...why(problem.code), error: problem.message });
     }
     // today writes nothing: a bundle not migrated yet (no adaptrace.yml)
     // is no reason to migrate it, only to tell the time zone.
