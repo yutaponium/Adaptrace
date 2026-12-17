@@ -3,7 +3,7 @@
 // and the status bar. It writes nothing: what to record is for a person to
 // decide (design principle 6), and every check is the CLI's (ADR-026).
 import { type ChildProcess, execFile } from "node:child_process";
-import { existsSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, statSync } from "node:fs";
 import { basename, dirname, isAbsolute, relative, resolve } from "node:path";
 import * as vscode from "vscode";
 import { cliEnv, resolveCommand } from "./command";
@@ -92,6 +92,10 @@ class BundleChecker implements vscode.Disposable {
     private readonly diagnostics: vscode.DiagnosticCollection,
     private readonly output: vscode.OutputChannel,
     private readonly changed: () => void,
+    // Where the CLI runs: not the workspace, so that no program is looked
+    // up there (the CLI gets the bundle as an absolute path, and runs git
+    // with -C).
+    private readonly runDir: string,
   ) {
     // Files added, removed or written under the bundle, by anyone: what is
     // shown is only read from the CLI, so a write by an agent may show too.
@@ -139,7 +143,7 @@ class BundleChecker implements vscode.Disposable {
     const config = vscode.workspace.getConfiguration("adaptrace", this.folder);
     const command = config.get<string>("command") || "adaptrace";
     const strict = config.get<boolean>("strict", true);
-    const cwd = this.folder.uri.fsPath;
+    const cwd = this.runDir;
     const track = (child: ChildProcess) => this.children.push(child);
     try {
       const [validate, stale] = await Promise.all([
@@ -263,6 +267,9 @@ function bundleOf(folder: vscode.WorkspaceFolder): string | undefined {
 }
 
 export function activate(context: vscode.ExtensionContext): void {
+  // The extension's own directory of this user, made if missing.
+  const runDir = context.globalStorageUri.fsPath;
+  mkdirSync(runDir, { recursive: true });
   const diagnostics = vscode.languages.createDiagnosticCollection("adaptrace");
   const output = vscode.window.createOutputChannel("Adaptrace");
   const status = vscode.window.createStatusBarItem(
@@ -338,7 +345,14 @@ export function activate(context: vscode.ExtensionContext): void {
         continue;
       }
       checkers.push(
-        new BundleChecker(folder, dir, diagnostics, output, updateStatus),
+        new BundleChecker(
+          folder,
+          dir,
+          diagnostics,
+          output,
+          updateStatus,
+          runDir,
+        ),
       );
     }
     updateStatus();

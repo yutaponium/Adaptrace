@@ -76,6 +76,11 @@ describe("cliEnv", () => {
     });
   });
 
+  test("never gives POSIX an empty PATH, read as the current directory", () => {
+    expect(cliEnv({ PATH: ".:bin" }, "linux").PATH).toBe("/usr/bin:/bin");
+    expect(cliEnv({}, "linux").PATH).toBe("/usr/bin:/bin");
+  });
+
   test("on Windows, one PATH and no lookup in the current directory", () => {
     expect(
       cliEnv({ Path: '.;"C:\\tools";D:\\x', PATH: "dup" }, "win32"),

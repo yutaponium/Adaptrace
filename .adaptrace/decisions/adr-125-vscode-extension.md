@@ -3,16 +3,16 @@ type: Decision
 title: VS Codeの拡張機能で、人が保存した後にバンドルを検証して表示する
 state: accepted
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-17T04:13:55Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-17T04:31:15Z }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-17T04:35:38Z }
 depends_on:
   - /decisions/adr-060-plugin-mcp-hook.md
   - /decisions/adr-026-adopt-skill.md
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-17T04:31:15Z }
-content_sha256: { frontmatter: "v1:2a5ed133edd82543d855b21d3d18fcd07ec78628d8647af6c699b5fb377dfba3", body: "v1:fc8384556241404b96d07b499fd8b62906e3c6d90097d9bb3f5612d3c608da58" }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-17T04:35:38Z }
+content_sha256: { frontmatter: "v1:2a5ed133edd82543d855b21d3d18fcd07ec78628d8647af6c699b5fb377dfba3", body: "v1:36e8dc5ab5998b47b7883a5140b683f9569db629c238c2b6324526ced557e2e2" }
 verified: { by: claude-code/claude-opus-5-5, at: 2026-12-17T04:14:04Z }
 dependency_versions:
-  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 2a5ed133/fc838455 }
-  /decisions/adr-060-plugin-mcp-hook.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T20:01:59+09:00, of: 2a5ed133/fc838455 }
+  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: 2a5ed133/36e8dc5a }
+  /decisions/adr-060-plugin-mcp-hook.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T20:01:59+09:00, of: 2a5ed133/36e8dc5a }
 ---
 
 # ADR-125: VS Codeの拡張機能で、人が保存した後にバンドルを検証して表示する
@@ -37,7 +37,8 @@ dependency_versions:
 - 保存のときに通知やモーダルは出さない。VS Codeの自動保存では、入力が止まるたびに保存されるためである
 - バンドルは、各フォルダの `.adaptrace/` とする。設定 `adaptrace.bundle` で変えられる
 - 起動するコマンドは、設定 `adaptrace.command` で変えられる。この設定はユーザーの設定だけで変えられるようにする（`scope: machine`）。信頼していないワークスペースでは動かない
-- コマンドは、名前ならPATHの絶対パスの項目だけから探し、絶対パスでシェルを通さずに起動する。相対パスは受け付けない。CLIはワークスペースのフォルダで動くので、相対パスや、PATHの `.` から探すと、リポジトリの中のプログラムを実行しうるためである
+- CLIは、ワークスペースのフォルダではなく、拡張機能の保存領域（ユーザーごとのディレクトリ）で起動する。バンドルは絶対パスで渡す。ワークスペースで起動すると、CLIやCLIが起動するプログラム（`bun`、`git`）が、リポジトリの中のプログラムを先に見つけうるためである
+- コマンドは、名前ならPATHの絶対パスの項目だけから探し、絶対パスでシェルを通さずに起動する。相対パスは受け付けない。CLIに渡すPATHからも、相対パスの項目を除く
 - Windowsでは `.exe` と `.com` だけを起動し、`.cmd` と `.bat` は使わない。`cmd.exe` は、作業ディレクトリのプログラムをPATHより先に探し、引用符の中でも `%NAME%` を展開するためである。`bun add -g` と実行ファイルの配布は、どちらも `.exe` をインストールする
 - 型定義の `@types/vscode` を、開発用の依存に加える。実行時の依存は増えない。ビルドは `bun build` で行う
 

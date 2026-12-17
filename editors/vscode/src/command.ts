@@ -102,8 +102,9 @@ function safePath(env: NodeJS.ProcessEnv, windows: boolean): string[] {
 }
 
 // The environment of the CLI: PATH with its absolute entries alone, as
-// the CLI looks up programs too (#!/usr/bin/env bun, a shim starting bun),
-// and on Windows no lookup in the current directory, the workspace.
+// the CLI looks up programs too (#!/usr/bin/env bun, a shim starting bun,
+// git), and on Windows no lookup in the current directory. The CLI does
+// not run in the workspace either (extension.ts).
 export function cliEnv(
   env: NodeJS.ProcessEnv = process.env,
   platform: NodeJS.Platform = process.platform,
@@ -114,7 +115,12 @@ export function cliEnv(
   for (const [k, v] of Object.entries(env)) {
     if (k.toUpperCase() !== "PATH" || k === key) out[k] = v;
   }
-  out[key] = safePath(env, windows).join(windows ? ";" : ":");
+  const dirs = safePath(env, windows);
+  // An empty PATH is read as the current directory on POSIX.
+  out[key] =
+    dirs.length > 0 || windows
+      ? dirs.join(windows ? ";" : ":")
+      : "/usr/bin:/bin";
   if (windows) out.NoDefaultCurrentDirectoryInExePath = "1";
   return out;
 }
