@@ -43,6 +43,32 @@ Adaptrace connects flexible decision-making (requests, agreements, decisions) wi
 It records requirements and decisions as typed documents and the dependencies between them.
 When a decision changes, you can trace right away which documents to review, and whether the review is done.
 
+### How it relates to AI-driven development
+
+With AI, specifications and code can now be written fast.
+Spec-driven development (SDD) tools turn the specification of each feature into a design and tasks, and move the implementation forward.
+Kiro and Spec Kit are examples.
+
+Adaptrace covers what comes before that.
+It records what was decided, why, when and with whom it was agreed.
+When a decision or an agreement changes, it shows the requirements, specifications, tasks and baselines it affects, and tracks whether their review is done.
+A specification file can be pointed to from a stand-in document in the bundle (see [the adoption guide](docs/guide/adoption.en.md#place-a-stand-in-document-that-points-to-the-original-file)).
+Then, when a decision changes, that specification comes up for review too.
+
+The records are plain Markdown and depend on no particular vendor or tool.
+Even when the company you contract with or the AI tools you use change, the records of decisions and changes stay with you.
+
+### Who it is for
+
+It is meant mainly for:
+
+- **The PMO on the ordering side**: people who want to check what several companies and AI tools produce, at the level of requirements, decisions and change requests, and who want to keep the grounds for changes of scope in their own hands
+- **Project managers at system integrators working under fixed-price or outcome-based contracts**: people who must explain the impact and cost of a change to the customer and get their agreement, and who want to keep a record of how it went
+- **Leads of development teams using SDD tools**: people who want to trace which specifications a change of a decision across features reaches
+
+If you only want to generate code from specifications, an SDD tool is enough.
+Adaptrace suits cases where decisions and changes are managed at the level of a project or a contract.
+
 ### Where the name comes from
 
 "Adaptrace" is a coined word that combines adapt and trace.
