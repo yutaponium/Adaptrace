@@ -6,7 +6,7 @@ import { type ChildProcess, execFile } from "node:child_process";
 import { existsSync, statSync } from "node:fs";
 import { basename, dirname, isAbsolute, relative, resolve } from "node:path";
 import * as vscode from "vscode";
-import { resolveCommand } from "./command";
+import { cliEnv, resolveCommand } from "./command";
 import {
   bundleRelative,
   type Issue,
@@ -39,7 +39,7 @@ function runCli(
     const child = execFile(
       resolveCommand(command),
       args,
-      { cwd, maxBuffer: MAX_BUFFER, windowsHide: true },
+      { cwd, env: cliEnv(), maxBuffer: MAX_BUFFER, windowsHide: true },
       (error, stdout, stderr) => {
         if (error && (typeof error.code !== "number" || stdout.trim() === "")) {
           fail(Object.assign(error, { stderr }));

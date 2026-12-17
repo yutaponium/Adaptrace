@@ -20,6 +20,15 @@ function isProgram(path: string): boolean {
 // install an .exe.
 const WINDOWS_EXTS = [".exe", ".com"];
 
+// An absolute path. On Windows with a drive letter or as a UNC path: a
+// path such as \tools is taken on the current drive, which differs
+// between the extension and the CLI it starts in the workspace.
+function absolute(path: string, windows: boolean): boolean {
+  return windows
+    ? /^([a-zA-Z]:[\\/]|\\\\[^\\])/.test(path)
+    : posix.isAbsolute(path);
+}
+
 // The absolute path of adaptrace.command: a name, found on PATH, or an
 // absolute path. Never one found from the workspace folder, the directory
 // the CLI runs in, so that a repository cannot supply the program: a
@@ -33,30 +42,40 @@ export function resolveCommand(
   const windows = platform === "win32";
   const path = windows ? win32 : posix;
   const bare = !/[\\/]/.test(command) && !(windows && command.includes(":"));
-  if (!bare && !path.isAbsolute(command)) {
+  if (!bare && !absolute(command, windows)) {
     throw new Error(
       `adaptrace.command must be a command name or an absolute path, not ${command}`,
     );
   }
+  const shellOnly = (name: string) =>
+    windows && /\.(cmd|bat)$/i.test(name)
+      ? new Error(
+          `${name}: a .cmd or .bat would run through cmd.exe; set adaptrace.command to the adaptrace .exe`,
+        )
+      : undefined;
+  const refused = shellOnly(command);
+  if (refused) throw refused;
   // A name as given, or with each extension Windows runs.
   const names = (base: string): string[] => {
     if (!windows) return [base];
     const ext = win32.extname(base).toLowerCase();
-    if (ext === ".cmd" || ext === ".bat") {
-      throw new Error(
-        `${base}: a .cmd or .bat would run through cmd.exe; set adaptrace.command to the adaptrace .exe`,
-      );
-    }
     return WINDOWS_EXTS.includes(ext)
       ? [base]
       : WINDOWS_EXTS.map((e) => base + e);
   };
-  const dirs = bare
-    ? pathEntries(env, windows).filter((d) => path.isAbsolute(d))
-    : [""];
+  const dirs = bare ? safePath(env, windows) : [""];
   for (const dir of dirs) {
     for (const name of names(bare ? path.join(dir, command) : command)) {
       if (exists(name)) return name;
+    }
+  }
+  // Installed as a .cmd only (npm): say so, not that it is missing.
+  if (windows && bare) {
+    for (const dir of dirs) {
+      for (const ext of [".cmd", ".bat"]) {
+        const shim = path.join(dir, command + ext);
+        if (exists(shim)) throw shellOnly(shim);
+      }
     }
   }
   throw Object.assign(
@@ -67,13 +86,35 @@ export function resolveCommand(
   );
 }
 
-function pathEntries(env: NodeJS.ProcessEnv, windows: boolean): string[] {
+function pathKey(env: NodeJS.ProcessEnv, windows: boolean): string {
   // Windows keeps the name as written (Path); POSIX names it PATH.
-  const value = windows
-    ? (Object.entries(env).find(([k]) => k.toUpperCase() === "PATH")?.[1] ?? "")
-    : (env.PATH ?? "");
-  return value
+  return windows
+    ? (Object.keys(env).find((k) => k.toUpperCase() === "PATH") ?? "Path")
+    : "PATH";
+}
+
+// The absolute entries of PATH, unquoted on Windows.
+function safePath(env: NodeJS.ProcessEnv, windows: boolean): string[] {
+  return (env[pathKey(env, windows)] ?? "")
     .split(windows ? ";" : ":")
     .map((d) => (windows ? d.replace(/^"(.*)"$/, "$1") : d))
-    .filter((d) => d !== "");
+    .filter((d) => absolute(d, windows));
+}
+
+// The environment of the CLI: PATH with its absolute entries alone, as
+// the CLI looks up programs too (#!/usr/bin/env bun, a shim starting bun),
+// and on Windows no lookup in the current directory, the workspace.
+export function cliEnv(
+  env: NodeJS.ProcessEnv = process.env,
+  platform: NodeJS.Platform = process.platform,
+): NodeJS.ProcessEnv {
+  const windows = platform === "win32";
+  const key = pathKey(env, windows);
+  const out: NodeJS.ProcessEnv = {};
+  for (const [k, v] of Object.entries(env)) {
+    if (k.toUpperCase() !== "PATH" || k === key) out[k] = v;
+  }
+  out[key] = safePath(env, windows).join(windows ? ";" : ":");
+  if (windows) out.NoDefaultCurrentDirectoryInExePath = "1";
+  return out;
 }

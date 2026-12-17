@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { resolveCommand } from "../../editors/vscode/src/command";
+import { cliEnv, resolveCommand } from "../../editors/vscode/src/command";
 
 const files = new Set([
   "/usr/local/bin/adaptrace",
@@ -55,6 +55,33 @@ describe("resolveCommand", () => {
     ).toThrow("would run through cmd.exe");
     expect(() =>
       resolveCommand("adaptrace", "win32", { Path: "C:\\npm" }, exists),
+    ).toThrow("set adaptrace.command to the adaptrace .exe");
+  });
+
+  test("takes on Windows only a path with a drive letter or UNC", () => {
+    expect(() =>
+      resolveCommand("\\tools\\adaptrace.exe", "win32", {}, exists),
+    ).toThrow("must be a command name or an absolute path");
+    expect(() =>
+      resolveCommand("adaptrace", "win32", { Path: "\\tools\\bin" }, exists),
     ).toThrow("not found on PATH");
+  });
+});
+
+describe("cliEnv", () => {
+  test("keeps the absolute entries of PATH alone on POSIX", () => {
+    expect(cliEnv({ PATH: ".::/usr/bin:bin", HOME: "/h" }, "linux")).toEqual({
+      PATH: "/usr/bin",
+      HOME: "/h",
+    });
+  });
+
+  test("on Windows, one PATH and no lookup in the current directory", () => {
+    expect(
+      cliEnv({ Path: '.;"C:\\tools";D:\\x', PATH: "dup" }, "win32"),
+    ).toEqual({
+      Path: "C:\\tools;D:\\x",
+      NoDefaultCurrentDirectoryInExePath: "1",
+    });
   });
 });
