@@ -41,8 +41,16 @@ describe("parseIssues", () => {
     expect(issues[1]?.line).toBeUndefined();
   });
 
+  test("gives the message of what the CLI refused", async () => {
+    const out = await cli(["validate", "no-such-bundle", "--format", "json"]);
+    expect(() => parseIssues(out)).toThrow(
+      "validate refused: bundle directory 'no-such-bundle' not found",
+    );
+  });
+
   test("refuses output that is not a list of issues", () => {
     expect(() => parseIssues("{}")).toThrow();
+    expect(() => parseIssues("Usage: adaptrace")).toThrow("did not print JSON");
     expect(() => parseIssues(JSON.stringify([{ severity: "info" }]))).toThrow();
   });
 });

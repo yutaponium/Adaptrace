@@ -4,7 +4,7 @@
 // decide (design principle 6), and every check is the CLI's (ADR-026).
 import { type ChildProcess, execFile } from "node:child_process";
 import { existsSync, statSync } from "node:fs";
-import { isAbsolute, relative, resolve } from "node:path";
+import { basename, dirname, isAbsolute, relative, resolve } from "node:path";
 import * as vscode from "vscode";
 import {
   bundleRelative,
@@ -35,11 +35,12 @@ function runCli(
 ): Promise<Run> {
   return new Promise((done, fail) => {
     // On Windows the installed command is a .cmd shim, which only a shell
-    // starts: the arguments are quoted for it.
+    // starts: the command and the arguments are quoted for it.
     const windows = process.platform === "win32";
+    const quote = (a: string) => `"${a.replace(/"/g, '""')}"`;
     const child = execFile(
-      command,
-      windows ? args.map((a) => `"${a.replace(/"/g, '""')}"`) : args,
+      windows ? quote(command) : command,
+      windows ? args.map(quote) : args,
       { cwd, maxBuffer: MAX_BUFFER, shell: windows, windowsHide: true },
       (error, stdout, stderr) => {
         if (error && (typeof error.code !== "number" || stdout.trim() === "")) {
@@ -51,6 +52,19 @@ function runCli(
     );
     started(child);
   });
+}
+
+// Stops a run. On Windows the child is the shell, and killing it leaves
+// the CLI it started running: the whole tree is stopped.
+function stop(child: ChildProcess): void {
+  if (child.exitCode !== null || child.signalCode !== null) return;
+  if (process.platform === "win32" && child.pid !== undefined) {
+    execFile("taskkill", ["/pid", String(child.pid), "/t", "/f"], {
+      windowsHide: true,
+    });
+    return;
+  }
+  child.kill();
 }
 
 function isInside(dir: string, path: string): boolean {
@@ -103,7 +117,7 @@ class BundleChecker implements vscode.Disposable {
   }
 
   private stopRunning(): void {
-    for (const child of this.children) child.kill();
+    for (const child of this.children) stop(child);
     this.children = [];
   }
 
@@ -216,17 +230,19 @@ class BundleChecker implements vscode.Disposable {
   }
 }
 
-// The bundle of a folder: adaptrace.bundle, relative to the folder, or
-// .adaptrace at its root. None when it is not a directory.
-function bundleOf(folder: vscode.WorkspaceFolder): string | undefined {
+// The bundle directory a folder names: adaptrace.bundle, relative to the
+// folder, or .adaptrace at its root.
+function bundlePath(folder: vscode.WorkspaceFolder): string {
   const setting = vscode.workspace
     .getConfiguration("adaptrace", folder)
     .get<string>("bundle", "")
     .trim();
-  const dir = resolve(
-    folder.uri.fsPath,
-    setting === "" ? ".adaptrace" : setting,
-  );
+  return resolve(folder.uri.fsPath, setting === "" ? ".adaptrace" : setting);
+}
+
+// The bundle of a folder, or none when it is not a directory.
+function bundleOf(folder: vscode.WorkspaceFolder): string | undefined {
+  const dir = bundlePath(folder);
   try {
     return existsSync(dir) && statSync(dir).isDirectory() ? dir : undefined;
   } catch {
@@ -241,6 +257,10 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.StatusBarAlignment.Left,
   );
   let checkers: BundleChecker[] = [];
+  // Watches where each folder's bundle is, so that a bundle created later
+  // (adaptrace init, a checkout) is checked, and a removed one is dropped.
+  let placeWatchers: vscode.FileSystemWatcher[] = [];
+  let rebuildTimer: ReturnType<typeof setTimeout> | undefined;
 
   const updateStatus = () => {
     if (checkers.length === 0) {
@@ -280,8 +300,23 @@ export function activate(context: vscode.ExtensionContext): void {
 
   const rebuild = () => {
     for (const c of checkers) c.dispose();
+    for (const w of placeWatchers) w.dispose();
     checkers = [];
+    placeWatchers = [];
     for (const folder of vscode.workspace.workspaceFolders ?? []) {
+      const place = bundlePath(folder);
+      const watcher = vscode.workspace.createFileSystemWatcher(
+        new vscode.RelativePattern(
+          vscode.Uri.file(dirname(place)),
+          basename(place),
+        ),
+        false,
+        true,
+        false,
+      );
+      watcher.onDidCreate(rebuildLater);
+      watcher.onDidDelete(rebuildLater);
+      placeWatchers.push(watcher);
       const dir = bundleOf(folder);
       if (dir === undefined) continue;
       checkers.push(
@@ -292,13 +327,23 @@ export function activate(context: vscode.ExtensionContext): void {
     for (const c of checkers) void c.check();
   };
 
+  function rebuildLater(): void {
+    if (rebuildTimer !== undefined) clearTimeout(rebuildTimer);
+    rebuildTimer = setTimeout(() => {
+      rebuildTimer = undefined;
+      rebuild();
+    }, DEBOUNCE_MS);
+  }
+
   context.subscriptions.push(
     diagnostics,
     output,
     status,
     {
       dispose: () => {
+        if (rebuildTimer !== undefined) clearTimeout(rebuildTimer);
         for (const c of checkers) c.dispose();
+        for (const w of placeWatchers) w.dispose();
       },
     },
     vscode.workspace.onDidSaveTextDocument((doc) => {

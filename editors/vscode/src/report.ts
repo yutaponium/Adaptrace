@@ -39,8 +39,31 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+// What the CLI refused, as --format json prints it (ADR-107): the messages,
+// or none when it did not refuse.
+export function refusedMessages(data: unknown): string[] {
+  if (!isRecord(data) || !Array.isArray(data.refused)) return [];
+  return data.refused.map((r) =>
+    isRecord(r) && typeof r.message === "string" ? r.message : "refused",
+  );
+}
+
+function readJson(stdout: string, command: string): unknown {
+  let data: unknown;
+  try {
+    data = JSON.parse(stdout);
+  } catch {
+    throw new Error(`${command} --format json did not print JSON`);
+  }
+  const refused = refusedMessages(data);
+  if (refused.length > 0) {
+    throw new Error(`${command} refused: ${refused.join("; ")}`);
+  }
+  return data;
+}
+
 export function parseIssues(stdout: string): Issue[] {
-  const data: unknown = JSON.parse(stdout);
+  const data = readJson(stdout, "validate");
   if (!Array.isArray(data)) {
     throw new Error("validate --format json did not print an array");
   }
@@ -67,7 +90,7 @@ export function parseIssues(stdout: string): Issue[] {
 }
 
 export function parseStale(stdout: string): StaleDocument[] {
-  const data: unknown = JSON.parse(stdout);
+  const data = readJson(stdout, "stale");
   if (!isRecord(data) || !Array.isArray(data.stale)) {
     throw new Error("stale --format json did not print { stale: [...] }");
   }
