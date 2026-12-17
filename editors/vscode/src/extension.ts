@@ -2,9 +2,20 @@
 // adaptrace CLI on the bundle and show what it finds in the Problems panel
 // and the status bar. It writes nothing: what to record is for a person to
 // decide (design principle 6), and every check is the CLI's (ADR-026).
-import { type ChildProcess, execFile } from "node:child_process";
+import {
+  type ChildProcess,
+  type ExecFileOptionsWithStringEncoding,
+  execFile,
+} from "node:child_process";
 import { existsSync, mkdirSync, statSync } from "node:fs";
-import { basename, dirname, isAbsolute, relative, resolve } from "node:path";
+import {
+  basename,
+  dirname,
+  isAbsolute,
+  relative,
+  resolve,
+  win32,
+} from "node:path";
 import * as vscode from "vscode";
 import { cliEnv, NOT_FOUND, resolveCommand } from "./command";
 import {
@@ -35,11 +46,21 @@ function runCli(
   started: (child: ChildProcess) => void,
 ): Promise<Run> {
   return new Promise((done, fail) => {
+    // execFile passes detached on to spawn, though its type leaves it out.
+    const options: ExecFileOptionsWithStringEncoding = {
+      encoding: "utf8",
+      cwd,
+      env: cliEnv(),
+      maxBuffer: MAX_BUFFER,
+      windowsHide: true,
+      // A process group of its own on POSIX, stopped whole (stop).
+      ...{ detached: process.platform !== "win32" },
+    };
     // Started without a shell, by its absolute path (resolveCommand).
     const child = execFile(
       resolveCommand(command),
       args,
-      { cwd, env: cliEnv(), maxBuffer: MAX_BUFFER, windowsHide: true },
+      options,
       (error, stdout, stderr) => {
         if (error && (typeof error.code !== "number" || stdout.trim() === "")) {
           fail(Object.assign(error, { stderr }));
@@ -56,13 +77,26 @@ function runCli(
 // the CLI as its own child: the whole tree is stopped.
 function stop(child: ChildProcess): void {
   if (child.exitCode !== null || child.signalCode !== null) return;
-  if (process.platform === "win32" && child.pid !== undefined) {
-    execFile("taskkill", ["/pid", String(child.pid), "/t", "/f"], {
-      windowsHide: true,
-    });
+  if (child.pid === undefined) return;
+  if (process.platform === "win32") {
+    // By its absolute path: a name would be looked up in the current
+    // directory of the extension host first, which may be the workspace.
+    const root = process.env.SystemRoot ?? "C:\\Windows";
+    execFile(
+      win32.join(root, "System32", "taskkill.exe"),
+      ["/pid", String(child.pid), "/t", "/f"],
+      { env: cliEnv(), windowsHide: true },
+      () => {},
+    );
     return;
   }
-  child.kill();
+  // The CLI runs in a process group of its own (runCli): a wrapper script
+  // that starts bun without exec is stopped with what it started.
+  try {
+    process.kill(-child.pid, "SIGTERM");
+  } catch {
+    child.kill();
+  }
 }
 
 // Where the CLI runs: not the workspace, so that no program it looks up by
@@ -177,7 +211,16 @@ class BundleChecker implements vscode.Disposable {
         ),
         runCli(
           command,
-          ["stale", this.bundleDir, "--format", "json"],
+          [
+            "stale",
+            this.bundleDir,
+            // The CLI takes the Backlog.md directory (done states) from
+            // where it runs by default, which is not the folder here.
+            "--backlog",
+            resolve(this.folder.uri.fsPath, "backlog"),
+            "--format",
+            "json",
+          ],
           cwd,
           track,
         ),
@@ -202,7 +245,8 @@ class BundleChecker implements vscode.Disposable {
       );
       if (e.stderr) this.output.appendLine(e.stderr.trimEnd());
     } finally {
-      if (generation === this.generation) this.children = [];
+      // A run still going when the other failed is stopped too.
+      if (generation === this.generation) this.stopRunning();
       this.changed();
     }
   }
