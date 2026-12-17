@@ -48,6 +48,24 @@ export function isAdded(issue: Issue): boolean {
   return issue.code === ADDED && issue.message.endsWith(ADDED_ADVICE);
 }
 
+// What validate's advice for a changed document ends with when review or
+// stamp records it. With other advice (migrate the bundle, update
+// Adaptrace, fix adaptrace.yml or the record), both would refuse it.
+const TO_RECORD_ADVICE = "; with MCP, propose_";
+
+export function isToRecord(issue: Issue): boolean {
+  return issue.code === TO_RECORD && issue.message.includes(TO_RECORD_ADVICE);
+}
+
+// The mark an issue gives its document, if any: the Problems panel shows
+// these as information, so that the mark's color is not covered by the
+// warning color of Problems (it is when the document has other warnings).
+export function markOf(issue: Issue): MarkKind | undefined {
+  if (isAdded(issue)) return "added";
+  if (isToRecord(issue)) return "to-record";
+  return undefined;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -153,7 +171,7 @@ export function summarize(
   issues: readonly Issue[],
   stale: readonly StaleDocument[],
 ): Summary {
-  const toRecord = issues.filter((i) => i.code === TO_RECORD).length;
+  const toRecord = issues.filter(isToRecord).length;
   const added = issues.filter(isAdded).length;
   return {
     added,
@@ -214,8 +232,8 @@ export function marksOf(
     marks.set(key, set);
   };
   for (const issue of issues) {
-    if (isAdded(issue)) add(issue.file, "added");
-    else if (issue.code === TO_RECORD) add(issue.file, "to-record");
+    const kind = markOf(issue);
+    if (kind !== undefined) add(issue.file, kind);
   }
   for (const doc of stale) if (!doc.done) add(doc.path, "stale");
   return new Map(

@@ -552,9 +552,9 @@ cp -r ~/tools/adaptrace/skills/adaptrace-* .agents/skills/
 | `E` | 記録の後に、内容を変更した（`stale-generated`） | `review` か `stamp` で記録する |
 | `S` | 依存先より古い、または記録したファイルが変わった（`stale`） | 見直して、`review` で記録する |
 
-1つの文書に複数が当てはまるときは、表の上の行のバッジを表示します。色は、設定の `workbench.colorCustomizations` で `adaptrace.addedDocumentForeground`、`adaptrace.editedDocumentForeground`、`adaptrace.staleDocumentForeground` を指定すると変えられます。ただし、Problemsパネルに警告やエラーがある文書は、VS Codeの設定 `problems.decorations.enabled` が有効なら、Problemsの色が優先されます。そのときもバッジは件数と並べて表示します。
+1つの文書に複数が当てはまるときは、表の上の行のバッジを表示します。色は、設定の `workbench.colorCustomizations` で `adaptrace.addedDocumentForeground`、`adaptrace.editedDocumentForeground`、`adaptrace.staleDocumentForeground` を指定すると変えられます。バッジを付けた理由の指摘は、Problemsパネルに情報として表示します。同じ文書にほかの警告やエラーがあると、VS Codeの設定 `problems.decorations.enabled` が有効なら、Problemsの色が優先されます。そのときもバッジは件数と並べて表示します。
 
-まだ移行していないバンドル（`adaptrace migrate` が必要なもの）では、`N` を付けません。`stamp` も `review` も、移行の前は記録を受け付けないためです。
+まだ移行していないバンドル（`adaptrace migrate` が必要なもの）などでは、`N` と `E` を付けません。`stamp` も `review` も、その状態では記録を受け付けないためです。Problemsパネルに、先にすることが警告として表示されます。
 
 マーケットプレイスには、まだ公開していません。`adaptrace` コマンドをインストールしたうえで、cloneしたリポジトリでパッケージを作り、インストールします。
 

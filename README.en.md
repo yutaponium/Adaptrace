@@ -554,9 +554,9 @@ Documents to record or review get a color and a badge on their name, in the Expl
 | `E` | Its content changed after its record (`stale-generated`) | Record it with `review` or `stamp` |
 | `S` | Older than a dependency, or a recorded file changed (`stale`) | Review it, and record that with `review` |
 
-When more than one applies, the badge of the upper row is shown. To change the colors, set `adaptrace.addedDocumentForeground`, `adaptrace.editedDocumentForeground` and `adaptrace.staleDocumentForeground` in `workbench.colorCustomizations`. A document with warnings or errors in the Problems panel takes the Problems color instead, when VS Code's `problems.decorations.enabled` is on. Its badge is still shown, next to the count.
+When more than one applies, the badge of the upper row is shown. To change the colors, set `adaptrace.addedDocumentForeground`, `adaptrace.editedDocumentForeground` and `adaptrace.staleDocumentForeground` in `workbench.colorCustomizations`. The Problems panel shows the issue behind a badge as information. A document with other warnings or errors takes the Problems color instead, when VS Code's `problems.decorations.enabled` is on. Its badge is still shown, next to the count.
 
-In a bundle not migrated yet (one that needs `adaptrace migrate`), no document gets `N`: before the migration, neither `stamp` nor `review` records anything.
+In a bundle not migrated yet (one that needs `adaptrace migrate`) and the like, no document gets `N` or `E`: neither `stamp` nor `review` records anything then. The Problems panel shows what to do first, as a warning.
 
 It is not published on a marketplace yet. With the `adaptrace` command installed, build the package in the cloned repository and install it.
 

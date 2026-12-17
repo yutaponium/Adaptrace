@@ -1,5 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -111,7 +117,7 @@ describe("summarize and statusText", () => {
           severity: "warning",
           code: "stale-generated",
           file: "a.md",
-          message: "",
+          message: "changed: record it; with MCP, propose_stamp",
         },
         { severity: "error", code: "frontmatter", file: "b.md", message: "" },
         {
@@ -167,6 +173,44 @@ describe("marksOf", () => {
     }
   });
 
+  test("marks a document edited by hand after its record", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "adaptrace-vscode-"));
+    try {
+      cpSync(join(import.meta.dir, "..", "fixtures", "review-requested"), dir, {
+        recursive: true,
+      });
+      await cli([
+        "new",
+        "tasks/made.md",
+        "--type",
+        "Task",
+        "--title",
+        "Made",
+        "--bundle",
+        dir,
+        "--write",
+      ]);
+      const file = join(dir, "tasks", "made.md");
+      writeFileSync(file, `${readFileSync(file, "utf8")}\nEdited by hand.\n`);
+      const issues = parseIssues(
+        await cli(["validate", dir, "--format", "json"]),
+      );
+      expect(marksOf(issues, []).get("tasks/made.md")).toEqual(["to-record"]);
+      rmSync(join(dir, "adaptrace.yml"));
+      const before = parseIssues(
+        await cli(["validate", dir, "--format", "json"]),
+      );
+      expect(
+        before.some(
+          (i) => i.code === "stale-generated" && i.file === "tasks/made.md",
+        ),
+      ).toBe(true);
+      expect(marksOf(before, []).get("tasks/made.md")).toBeUndefined();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   test("marks nothing new in a bundle to migrate: stamp refuses it", async () => {
     const dir = mkdtempSync(join(tmpdir(), "adaptrace-vscode-"));
     try {
@@ -200,7 +244,13 @@ describe("marksOf", () => {
           severity: "warning",
           code: "stale-generated",
           file: "a.md",
-          message: "",
+          message: "changed: record it; with MCP, propose_stamp",
+        },
+        {
+          severity: "warning",
+          code: "stale-generated",
+          file: "c.md",
+          message: "changed: run adaptrace migrate on the whole bundle first",
         },
         { severity: "error", code: "frontmatter", file: "b.md", message: "" },
       ],

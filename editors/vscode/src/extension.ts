@@ -23,6 +23,7 @@ import {
   bundleRelative,
   type Issue,
   type MarkKind,
+  markOf,
   marksOf,
   markTooltip,
   parseIssues,
@@ -333,7 +334,9 @@ class BundleChecker implements vscode.Disposable {
         issue.message,
         issue.severity === "error"
           ? vscode.DiagnosticSeverity.Error
-          : vscode.DiagnosticSeverity.Warning,
+          : markOf(issue) !== undefined
+            ? vscode.DiagnosticSeverity.Information
+            : vscode.DiagnosticSeverity.Warning,
       );
       diagnostic.source = "adaptrace";
       diagnostic.code = issue.code;
