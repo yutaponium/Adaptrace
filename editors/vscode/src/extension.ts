@@ -1,6 +1,6 @@
 // The Adaptrace extension for VS Code (ADR-125): after a save, run the
-// adaptrace CLI on the bundle and show what it finds in the Problems panel
-// and the status bar. It writes nothing: what to record is for a person to
+// adaptrace CLI on the bundle and show what it finds in the Problems panel,
+// the status bar, and as marks on the documents in the Explorer and tabs. It writes nothing: what to record is for a person to
 // decide (design principle 6), and every check is the CLI's (ADR-026).
 import {
   type ChildProcess,
@@ -19,8 +19,12 @@ import {
 import * as vscode from "vscode";
 import { cliEnv, NOT_FOUND, resolveCommand } from "./command";
 import {
+  BADGES,
   bundleRelative,
   type Issue,
+  type MarkKind,
+  marksOf,
+  markTooltip,
   parseIssues,
   parseStale,
   type StaleDocument,
@@ -128,8 +132,53 @@ function backlogArgs(folder: string): string[] {
 
 // Paths compared as the file system does: Windows and macOS ignore case.
 function samePath(a: string, b: string): boolean {
+  return pathKey(a) === pathKey(b);
+}
+
+function pathKey(path: string): string {
   const fold = process.platform === "win32" || process.platform === "darwin";
-  return fold ? a.toLowerCase() === b.toLowerCase() : a === b;
+  return fold ? path.toLowerCase() : path;
+}
+
+const MARK_COLORS: Record<MarkKind, string> = {
+  added: "adaptrace.addedDocumentForeground",
+  "to-record": "adaptrace.editedDocumentForeground",
+  stale: "adaptrace.staleDocumentForeground",
+};
+
+// The marks of the documents, in the Explorer and on the tabs: the badge
+// and color of the first mark (marksOf), and every mark in the tooltip.
+class Marks implements vscode.FileDecorationProvider, vscode.Disposable {
+  private readonly emitter = new vscode.EventEmitter<vscode.Uri[]>();
+  readonly onDidChangeFileDecorations = this.emitter.event;
+
+  // What the checkers found, by pathKey of the file.
+  constructor(private readonly find: (key: string) => MarkKind[] | undefined) {}
+
+  provideFileDecoration(uri: vscode.Uri): vscode.FileDecoration | undefined {
+    if (uri.scheme !== "file") return undefined;
+    const kinds = this.find(pathKey(uri.fsPath));
+    const first = kinds?.[0];
+    if (kinds === undefined || first === undefined) return undefined;
+    const decoration = new vscode.FileDecoration(
+      BADGES[first],
+      markTooltip(kinds),
+      new vscode.ThemeColor(MARK_COLORS[first]),
+    );
+    // The folders above show the color too, so that a marked document in
+    // a closed folder is seen.
+    decoration.propagate = true;
+    return decoration;
+  }
+
+  changed(paths: Iterable<string>): void {
+    const uris = [...paths].map((p) => vscode.Uri.file(p));
+    if (uris.length > 0) this.emitter.fire(uris);
+  }
+
+  dispose(): void {
+    this.emitter.dispose();
+  }
 }
 
 function isInside(dir: string, path: string): boolean {
@@ -145,6 +194,12 @@ class BundleChecker implements vscode.Disposable {
   private shown: vscode.Uri[] = [];
   private readonly watcher: vscode.FileSystemWatcher;
   summary: Summary | undefined;
+  // The marked documents, by pathKey: their absolute path, relative path
+  // in the bundle, and marks.
+  marks = new Map<
+    string,
+    { path: string; relative: string; kinds: MarkKind[] }
+  >();
   failed = false;
 
   constructor(
@@ -153,6 +208,8 @@ class BundleChecker implements vscode.Disposable {
     private readonly diagnostics: vscode.DiagnosticCollection,
     private readonly output: vscode.OutputChannel,
     private readonly changed: () => void,
+    // Told the files whose marks may have changed.
+    private readonly marked: (paths: Iterable<string>) => void,
     // Where the CLI runs (runDirectory), each time it runs.
     private readonly runDir: () => string,
   ) {
@@ -299,12 +356,30 @@ class BundleChecker implements vscode.Disposable {
       this.diagnostics.set(uri, list);
       this.shown.push(uri);
     }
+    const marks = new Map<
+      string,
+      { path: string; relative: string; kinds: MarkKind[] }
+    >();
+    for (const [relative, kinds] of marksOf(issues, stale)) {
+      const path = resolve(this.bundleDir, relative);
+      marks.set(pathKey(path), { path, relative, kinds });
+    }
+    this.setMarks(marks);
     this.summary = summarize(issues, stale);
   }
 
   private clear(): void {
     for (const uri of this.shown) this.diagnostics.delete(uri);
     this.shown = [];
+    this.setMarks(new Map());
+  }
+
+  private setMarks(
+    marks: Map<string, { path: string; relative: string; kinds: MarkKind[] }>,
+  ): void {
+    const before = [...this.marks.values()].map((m) => m.path);
+    this.marks = marks;
+    this.marked([...before, ...[...marks.values()].map((m) => m.path)]);
   }
 
   dispose(): void {
@@ -344,6 +419,13 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.StatusBarAlignment.Left,
   );
   let checkers: BundleChecker[] = [];
+  const marks = new Marks((key) => {
+    for (const c of checkers) {
+      const found = c.marks.get(key);
+      if (found !== undefined) return found.kinds;
+    }
+    return undefined;
+  });
   // Watches where each folder's bundle is, so that a bundle created later
   // (adaptrace init, a checkout) is checked, and a removed one is dropped.
   let placeWatchers: vscode.FileSystemWatcher[] = [];
@@ -367,6 +449,7 @@ export function activate(context: vscode.ExtensionContext): void {
       status.tooltip = "Checking the bundle";
     } else {
       const total = done.reduce((a, s) => ({
+        added: a.added + s.added,
         toRecord: a.toRecord + s.toRecord,
         stale: a.stale + s.stale,
         problems: a.problems + s.problems,
@@ -374,8 +457,9 @@ export function activate(context: vscode.ExtensionContext): void {
       }));
       status.text = statusText(total);
       status.tooltip = [
-        `To record (review or stamp): ${total.toRecord}`,
-        `Stale: ${total.stale}`,
+        ...markedLines("New, not recorded yet", "added", total.added),
+        ...markedLines("Changed after its record", "to-record", total.toRecord),
+        ...markedLines("To review (stale)", "stale", total.stale),
         `Other problems: ${total.problems}`,
         "",
         "Click to show the Problems panel.",
@@ -383,6 +467,27 @@ export function activate(context: vscode.ExtensionContext): void {
     }
     status.command = "workbench.actions.view.problems";
     status.show();
+  };
+
+  // A line with the count, then the documents with that mark, a few.
+  const markedLines = (
+    title: string,
+    kind: MarkKind,
+    count: number,
+  ): string[] => {
+    const docs = checkers.flatMap((c) =>
+      [...c.marks.values()]
+        .filter((m) => m.kinds.includes(kind))
+        .map((m) => m.relative),
+    );
+    const shown = docs.sort().slice(0, 10);
+    return [
+      `${title} (${BADGES[kind]}): ${count}`,
+      ...shown.map((d) => `  ${d}`),
+      ...(docs.length > shown.length
+        ? [`  and ${docs.length - shown.length} more`]
+        : []),
+    ];
   };
 
   const rebuild = () => {
@@ -419,6 +524,7 @@ export function activate(context: vscode.ExtensionContext): void {
           diagnostics,
           output,
           updateStatus,
+          (paths) => marks.changed(paths),
           runDir,
         ),
       );
@@ -439,6 +545,8 @@ export function activate(context: vscode.ExtensionContext): void {
     diagnostics,
     output,
     status,
+    marks,
+    vscode.window.registerFileDecorationProvider(marks),
     {
       dispose: () => {
         if (rebuildTimer !== undefined) clearTimeout(rebuildTimer);

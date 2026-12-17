@@ -1,7 +1,11 @@
 import { describe, expect, test } from "bun:test";
+import { cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   bundleRelative,
+  marksOf,
+  markTooltip,
   parseIssues,
   parseStale,
   statusText,
@@ -110,19 +114,75 @@ describe("summarize and statusText", () => {
           message: "",
         },
         { severity: "error", code: "frontmatter", file: "b.md", message: "" },
+        {
+          severity: "warning",
+          code: "missing-generated",
+          file: "e.md",
+          message: "",
+        },
       ],
       [
         { path: "/c.md", done: false, reasons: [] },
         { path: "/d.md", done: true, reasons: [] },
       ],
     );
-    expect(summary).toEqual({ toRecord: 1, stale: 1, problems: 1, errors: 1 });
+    expect(summary).toEqual({
+      added: 1,
+      toRecord: 1,
+      stale: 1,
+      problems: 1,
+      errors: 1,
+    });
     expect(statusText(summary)).toBe(
-      "$(error) Adaptrace: 1 to record, 1 stale, 1 problem",
+      "$(error) Adaptrace: 1 new, 1 to record, 1 stale, 1 problem",
     );
   });
 
   test("shows a check when nothing is found", () => {
     expect(statusText(summarize([], []))).toBe("$(check) Adaptrace");
+  });
+});
+
+describe("marksOf", () => {
+  test("marks a document added by hand as new", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "adaptrace-vscode-"));
+    try {
+      cpSync(join(import.meta.dir, "..", "fixtures", "review-requested"), dir, {
+        recursive: true,
+      });
+      writeFileSync(
+        join(dir, "tasks", "hand.md"),
+        "---\ntype: Task\ntitle: Added by hand\n---\n\nBody\n",
+      );
+      const issues = parseIssues(
+        await cli(["validate", dir, "--format", "json"]),
+      );
+      const stale = parseStale(await cli(["stale", dir, "--format", "json"]));
+      const marks = marksOf(issues, stale);
+      expect(marks.get("tasks/hand.md")).toEqual(["added"]);
+      expect(marks.get("tasks/open.md")).toEqual(["stale"]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("puts what to record before what to review, and leaves done ones out", () => {
+    const marks = marksOf(
+      [
+        {
+          severity: "warning",
+          code: "stale-generated",
+          file: "a.md",
+          message: "",
+        },
+        { severity: "error", code: "frontmatter", file: "b.md", message: "" },
+      ],
+      [
+        { path: "/a.md", done: false, reasons: [] },
+        { path: "/d.md", done: true, reasons: [] },
+      ],
+    );
+    expect([...marks]).toEqual([["a.md", ["to-record", "stale"]]]);
+    expect(markTooltip(["to-record", "stale"]).split("\n")).toHaveLength(2);
   });
 });

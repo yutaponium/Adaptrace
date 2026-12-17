@@ -22,6 +22,8 @@ export interface StaleDocument {
 }
 
 export interface Summary {
+  // Added without a record (no generated): stamp or review is to be run.
+  added: number;
   // Changed by hand after the last record: review or stamp is to be run.
   toRecord: number;
   // Older than what they depend on, or their files changed.
@@ -34,6 +36,10 @@ export interface Summary {
 // The code validate gives a document whose content changed after its
 // record (content_sha256).
 export const TO_RECORD = "stale-generated";
+
+// The code validate gives a document with no generated: one added by hand,
+// never recorded.
+export const ADDED = "missing-generated";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -141,18 +147,21 @@ export function summarize(
   stale: readonly StaleDocument[],
 ): Summary {
   const toRecord = issues.filter((i) => i.code === TO_RECORD).length;
+  const added = issues.filter((i) => i.code === ADDED).length;
   return {
+    added,
     toRecord,
     // A finished document is listed apart by the CLI (ADR-063): it is no
     // work in progress, so it is not counted.
     stale: stale.filter((d) => !d.done).length,
-    problems: issues.length - toRecord,
+    problems: issues.length - toRecord - added,
     errors: issues.filter((i) => i.severity === "error").length,
   };
 }
 
 export function statusText(summary: Summary): string {
   const parts: string[] = [];
+  if (summary.added > 0) parts.push(`${summary.added} new`);
   if (summary.toRecord > 0) parts.push(`${summary.toRecord} to record`);
   if (summary.stale > 0) parts.push(`${summary.stale} stale`);
   if (summary.problems > 0) {
@@ -163,4 +172,50 @@ export function statusText(summary: Summary): string {
   if (parts.length === 0) return "$(check) Adaptrace";
   const icon = summary.errors > 0 ? "$(error)" : "$(warning)";
   return `${icon} Adaptrace: ${parts.join(", ")}`;
+}
+
+// Why a document is marked in the Explorer and on its tab.
+export type MarkKind = "added" | "to-record" | "stale";
+
+// The badge of each mark: letters git does not use in the Explorer (U, A,
+// M, D, R, C, T), so that both can be told apart. E: edited.
+export const BADGES: Record<MarkKind, string> = {
+  added: "N",
+  "to-record": "E",
+  stale: "S",
+};
+
+const TOOLTIPS: Record<MarkKind, string> = {
+  added: "Adaptrace: new, not recorded yet (stamp or review)",
+  "to-record": "Adaptrace: changed after its record (review or stamp)",
+  stale: "Adaptrace: to review (older than a dependency, or its file changed)",
+};
+
+// The marks of each document, by its path relative to the bundle, the
+// first one shown as the badge: what to record before what to review, as
+// review refuses a document changed without a record.
+export function marksOf(
+  issues: readonly Issue[],
+  stale: readonly StaleDocument[],
+): Map<string, MarkKind[]> {
+  const order: MarkKind[] = ["added", "to-record", "stale"];
+  const marks = new Map<string, Set<MarkKind>>();
+  const add = (path: string, kind: MarkKind) => {
+    const key = bundleRelative(path);
+    const set = marks.get(key) ?? new Set<MarkKind>();
+    set.add(kind);
+    marks.set(key, set);
+  };
+  for (const issue of issues) {
+    if (issue.code === ADDED) add(issue.file, "added");
+    else if (issue.code === TO_RECORD) add(issue.file, "to-record");
+  }
+  for (const doc of stale) if (!doc.done) add(doc.path, "stale");
+  return new Map(
+    [...marks].map(([path, set]) => [path, order.filter((k) => set.has(k))]),
+  );
+}
+
+export function markTooltip(kinds: readonly MarkKind[]): string {
+  return kinds.map((k) => TOOLTIPS[k]).join("\n");
 }

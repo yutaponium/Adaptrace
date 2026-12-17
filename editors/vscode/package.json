@@ -1,7 +1,7 @@
 {
   "name": "adaptrace-vscode",
   "displayName": "Adaptrace",
-  "description": "Shows what adaptrace validate and stale find in the bundle, after each save",
+  "description": "Shows what adaptrace validate and stale find in the bundle, after each save, and marks the documents to record or review",
   "version": "0.1.0",
   "license": "MIT",
   "repository": {
@@ -62,6 +62,38 @@
           "description": "Run adaptrace validate with --strict, as the Claude Code plugin's hook does."
         }
       }
-    }
+    },
+    "colors": [
+      {
+        "id": "adaptrace.addedDocumentForeground",
+        "description": "Color of a document added without a record (badge N), in the Explorer and on tabs.",
+        "defaults": {
+          "dark": "charts.green",
+          "light": "charts.green",
+          "highContrast": "charts.green",
+          "highContrastLight": "charts.green"
+        }
+      },
+      {
+        "id": "adaptrace.editedDocumentForeground",
+        "description": "Color of a document changed after its record (badge E), in the Explorer and on tabs.",
+        "defaults": {
+          "dark": "list.warningForeground",
+          "light": "list.warningForeground",
+          "highContrast": "list.warningForeground",
+          "highContrastLight": "list.warningForeground"
+        }
+      },
+      {
+        "id": "adaptrace.staleDocumentForeground",
+        "description": "Color of a document to review, older than a dependency or with its file changed (badge S), in the Explorer and on tabs.",
+        "defaults": {
+          "dark": "charts.blue",
+          "light": "charts.blue",
+          "highContrast": "charts.blue",
+          "highContrastLight": "charts.blue"
+        }
+      }
+    ]
   }
 }

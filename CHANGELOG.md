@@ -6,7 +6,7 @@
 
 ### Added
 
-- VS Codeの拡張機能の試作を `editors/vscode/` に加えた（ADR-125）。ファイルを保存すると、`validate --strict` と `stale` を実行し、結果をProblemsパネルとステータスバーに出す。記録待ち（`stale-generated`）、陳腐化、それ以外の問題の件数を分けて示す。文書は書き換えない。マーケットプレイスには公開しておらず、`bun run package:vscode` で作った `.vsix` をインストールして使う
+- VS Codeの拡張機能の試作を `editors/vscode/` に加えた（ADR-125）。ファイルを保存すると、`validate --strict` と `stale` を実行し、結果をProblemsパネルとステータスバーに出す。記録待ち（`stale-generated`）、陳腐化、それ以外の問題の件数を分けて示す。記録や見直しが必要な文書には、エクスプローラーとタブで、ファイル名に色とバッジ（新しい文書 `N`、記録の後の変更 `E`、陳腐化 `S`）を付ける。文書は書き換えない。マーケットプレイスには公開しておらず、`bun run package:vscode` で作った `.vsix` をインストールして使う
 
 ### Changed
 

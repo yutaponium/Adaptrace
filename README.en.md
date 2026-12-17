@@ -546,6 +546,16 @@ Every skill works in a conversation with you. It changes files only after you ap
 
 `editors/vscode/` holds a preview of a VS Code extension ([ADR-125](.adaptrace/decisions/adr-125-vscode-extension.md)). When you save a file, it runs `adaptrace validate --strict` and `adaptrace stale` and shows the results in the Problems panel and the status bar. When a person edits a document in the editor, they see at once that the change needs a record (`review` or `stamp`). The extension does not rewrite documents.
 
+Documents to record or review get a color and a badge on their name, in the Explorer and on editor tabs. The letters differ from git's (`U`, `M` and so on). The status bar's tooltip shows the counts and the documents.
+
+| Badge | The document | What to do |
+| --- | --- | --- |
+| `N` | Added by hand, with no record yet (`missing-generated`) | Record it with `stamp` or `review` |
+| `E` | Its content changed after its record (`stale-generated`) | Record it with `review` or `stamp` |
+| `S` | Older than a dependency, or a recorded file changed (`stale`) | Review it, and record that with `review` |
+
+When more than one applies, the badge of the upper row is shown. To change the colors, set `adaptrace.addedDocumentForeground`, `adaptrace.editedDocumentForeground` and `adaptrace.staleDocumentForeground` in `workbench.colorCustomizations`.
+
 It is not published on a marketplace yet. With the `adaptrace` command installed, build the package in the cloned repository and install it.
 
 ```bash
