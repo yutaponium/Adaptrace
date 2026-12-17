@@ -18,7 +18,7 @@
     "package:vscode": "bun run build:vscode && cd editors/vscode && bunx @vscode/vsce@3.9.2 package --no-dependencies --skip-license"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.10",
+    "@biomejs/biome": "^2.6.11",
     "@types/bun": "^1.4.5",
     "@types/mdast": "^4.0.4",
     "@types/vscode": "~1.90.0",
