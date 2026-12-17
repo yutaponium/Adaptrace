@@ -4,9 +4,10 @@
 // decide (design principle 6), and every check is the CLI's (ADR-026).
 import { type ChildProcess, execFile } from "node:child_process";
 import { existsSync, mkdirSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, relative, resolve } from "node:path";
 import * as vscode from "vscode";
-import { cliEnv, resolveCommand } from "./command";
+import { cliEnv, NOT_FOUND, resolveCommand } from "./command";
 import {
   bundleRelative,
   type Issue,
@@ -65,6 +66,20 @@ function stop(child: ChildProcess): void {
   child.kill();
 }
 
+// Where the CLI runs: not the workspace, so that no program it looks up by
+// name (bun, git) is found there. It gets the bundle as an absolute path,
+// and runs git with -C. The extension's own directory of this user, made
+// again if it was removed; the system's temporary directory if it cannot
+// be made.
+function runDirectory(storage: string): string {
+  try {
+    mkdirSync(storage, { recursive: true });
+    return storage;
+  } catch {
+    return tmpdir();
+  }
+}
+
 // Paths compared as the file system does: Windows and macOS ignore case.
 function samePath(a: string, b: string): boolean {
   const fold = process.platform === "win32" || process.platform === "darwin";
@@ -92,10 +107,8 @@ class BundleChecker implements vscode.Disposable {
     private readonly diagnostics: vscode.DiagnosticCollection,
     private readonly output: vscode.OutputChannel,
     private readonly changed: () => void,
-    // Where the CLI runs: not the workspace, so that no program is looked
-    // up there (the CLI gets the bundle as an absolute path, and runs git
-    // with -C).
-    private readonly runDir: string,
+    // Where the CLI runs (runDirectory), each time it runs.
+    private readonly runDir: () => string,
   ) {
     // Files added, removed or written under the bundle, by anyone: what is
     // shown is only read from the CLI, so a write by an agent may show too.
@@ -143,7 +156,7 @@ class BundleChecker implements vscode.Disposable {
     const config = vscode.workspace.getConfiguration("adaptrace", this.folder);
     const command = config.get<string>("command") || "adaptrace";
     const strict = config.get<boolean>("strict", true);
-    const cwd = this.runDir;
+    const cwd = this.runDir();
     const track = (child: ChildProcess) => this.children.push(child);
     try {
       const [validate, stale] = await Promise.all([
@@ -180,7 +193,7 @@ class BundleChecker implements vscode.Disposable {
       this.clear();
       const e = error as NodeJS.ErrnoException & { stderr?: string };
       this.output.appendLine(
-        e.code === "ENOENT"
+        e.code === NOT_FOUND
           ? `adaptrace command not found: ${command}. Install it, or set adaptrace.command in your user settings.`
           : `adaptrace failed on ${this.bundleDir}: ${e.message}`,
       );
@@ -267,9 +280,7 @@ function bundleOf(folder: vscode.WorkspaceFolder): string | undefined {
 }
 
 export function activate(context: vscode.ExtensionContext): void {
-  // The extension's own directory of this user, made if missing.
-  const runDir = context.globalStorageUri.fsPath;
-  mkdirSync(runDir, { recursive: true });
+  const runDir = () => runDirectory(context.globalStorageUri.fsPath);
   const diagnostics = vscode.languages.createDiagnosticCollection("adaptrace");
   const output = vscode.window.createOutputChannel("Adaptrace");
   const status = vscode.window.createStatusBarItem(

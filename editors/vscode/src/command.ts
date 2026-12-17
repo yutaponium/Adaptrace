@@ -29,6 +29,10 @@ function absolute(path: string, windows: boolean): boolean {
     : posix.isAbsolute(path);
 }
 
+// The code of the error when the command is not found: apart from a spawn
+// failing with ENOENT, which may have other causes.
+export const NOT_FOUND = "ADAPTRACE_COMMAND_NOT_FOUND";
+
 // The absolute path of adaptrace.command: a name, found on PATH, or an
 // absolute path. Never one found from the workspace folder, the directory
 // the CLI runs in, so that a repository cannot supply the program: a
@@ -82,7 +86,7 @@ export function resolveCommand(
     new Error(
       bare ? `${command} not found on PATH` : `${command} is not a program`,
     ),
-    { code: "ENOENT" },
+    { code: NOT_FOUND },
   );
 }
 
