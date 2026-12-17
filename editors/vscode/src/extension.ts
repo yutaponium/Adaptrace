@@ -116,6 +116,16 @@ function runDirectory(storage: string): string {
   return storage;
 }
 
+// --backlog for the folder's backlog/, when it is a directory.
+function backlogArgs(folder: string): string[] {
+  const dir = resolve(folder, "backlog");
+  try {
+    return statSync(dir).isDirectory() ? ["--backlog", dir] : [];
+  } catch {
+    return [];
+  }
+}
+
 // Paths compared as the file system does: Windows and macOS ignore case.
 function samePath(a: string, b: string): boolean {
   const fold = process.platform === "win32" || process.platform === "darwin";
@@ -215,9 +225,9 @@ class BundleChecker implements vscode.Disposable {
             "stale",
             this.bundleDir,
             // The CLI takes the Backlog.md directory (done states) from
-            // where it runs by default, which is not the folder here.
-            "--backlog",
-            resolve(this.folder.uri.fsPath, "backlog"),
+            // where it runs by default, which is not the folder here. Given
+            // only when it is there: a missing one given is warned of.
+            ...backlogArgs(this.folder.uri.fsPath),
             "--format",
             "json",
           ],
