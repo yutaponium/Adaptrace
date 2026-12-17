@@ -4,7 +4,6 @@
 // decide (design principle 6), and every check is the CLI's (ADR-026).
 import { type ChildProcess, execFile } from "node:child_process";
 import { existsSync, mkdirSync, statSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, relative, resolve } from "node:path";
 import * as vscode from "vscode";
 import { cliEnv, NOT_FOUND, resolveCommand } from "./command";
@@ -67,17 +66,20 @@ function stop(child: ChildProcess): void {
 }
 
 // Where the CLI runs: not the workspace, so that no program it looks up by
-// name (bun, git) is found there. It gets the bundle as an absolute path,
-// and runs git with -C. The extension's own directory of this user, made
-// again if it was removed; the system's temporary directory if it cannot
-// be made.
+// name (bun, git) is found there, and bun reads no bunfig.toml or .env of
+// the repository. It gets the bundle as an absolute path, and runs git
+// with -C. The extension's own directory of this user, made again if it
+// was removed. Never a shared directory such as /tmp, where others may
+// put those files: the check fails when it cannot be made.
 function runDirectory(storage: string): string {
   try {
     mkdirSync(storage, { recursive: true });
-    return storage;
-  } catch {
-    return tmpdir();
+  } catch (error) {
+    throw new Error(
+      `cannot make the directory the adaptrace command runs in, ${storage}: ${(error as Error).message}`,
+    );
   }
+  return storage;
 }
 
 // Paths compared as the file system does: Windows and macOS ignore case.
@@ -156,9 +158,10 @@ class BundleChecker implements vscode.Disposable {
     const config = vscode.workspace.getConfiguration("adaptrace", this.folder);
     const command = config.get<string>("command") || "adaptrace";
     const strict = config.get<boolean>("strict", true);
-    const cwd = this.runDir();
     const track = (child: ChildProcess) => this.children.push(child);
     try {
+      // Thrown here, a failure is shown as the others are.
+      const cwd = this.runDir();
       const [validate, stale] = await Promise.all([
         runCli(
           command,
