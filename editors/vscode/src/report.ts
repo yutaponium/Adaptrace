@@ -37,9 +37,16 @@ export interface Summary {
 // record (content_sha256).
 export const TO_RECORD = "stale-generated";
 
-// The code validate gives a document with no generated: one added by hand,
-// never recorded.
+// The code validate gives a document with no date for its content, and
+// the advice it ends with when stamp is what records it: a document added
+// by hand, never recorded. Other advice (migrate the bundle, fix the
+// record by hand) is no document to mark: stamp would refuse it.
 export const ADDED = "missing-generated";
+const ADDED_ADVICE = "(record it with 'adaptrace stamp')";
+
+export function isAdded(issue: Issue): boolean {
+  return issue.code === ADDED && issue.message.endsWith(ADDED_ADVICE);
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -147,7 +154,7 @@ export function summarize(
   stale: readonly StaleDocument[],
 ): Summary {
   const toRecord = issues.filter((i) => i.code === TO_RECORD).length;
-  const added = issues.filter((i) => i.code === ADDED).length;
+  const added = issues.filter(isAdded).length;
   return {
     added,
     toRecord,
@@ -186,7 +193,7 @@ export const BADGES: Record<MarkKind, string> = {
 };
 
 const TOOLTIPS: Record<MarkKind, string> = {
-  added: "Adaptrace: new, not recorded yet (stamp or review)",
+  added: "Adaptrace: no record of its content yet (stamp or review)",
   "to-record": "Adaptrace: changed after its record (review or stamp)",
   stale: "Adaptrace: to review (older than a dependency, or its file changed)",
 };
@@ -207,7 +214,7 @@ export function marksOf(
     marks.set(key, set);
   };
   for (const issue of issues) {
-    if (issue.code === ADDED) add(issue.file, "added");
+    if (isAdded(issue)) add(issue.file, "added");
     else if (issue.code === TO_RECORD) add(issue.file, "to-record");
   }
   for (const doc of stale) if (!doc.done) add(doc.path, "stale");

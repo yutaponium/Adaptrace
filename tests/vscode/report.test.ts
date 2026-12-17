@@ -118,7 +118,8 @@ describe("summarize and statusText", () => {
           severity: "warning",
           code: "missing-generated",
           file: "e.md",
-          message: "",
+          message:
+            "no readable 'generated.at' with the date of the content, so it cannot be compared (record it with 'adaptrace stamp')",
         },
       ],
       [
@@ -161,6 +162,32 @@ describe("marksOf", () => {
       const marks = marksOf(issues, stale);
       expect(marks.get("tasks/hand.md")).toEqual(["added"]);
       expect(marks.get("tasks/open.md")).toEqual(["stale"]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("marks nothing new in a bundle to migrate: stamp refuses it", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "adaptrace-vscode-"));
+    try {
+      cpSync(join(import.meta.dir, "..", "fixtures", "review-requested"), dir, {
+        recursive: true,
+      });
+      rmSync(join(dir, "adaptrace.yml"));
+      writeFileSync(
+        join(dir, "tasks", "hand.md"),
+        "---\ntype: Task\ntitle: Added by hand\n---\n\nBody\n",
+      );
+      const issues = parseIssues(
+        await cli(["validate", dir, "--format", "json"]),
+      );
+      expect(
+        issues.some(
+          (i) => i.code === "missing-generated" && i.file === "tasks/hand.md",
+        ),
+      ).toBe(true);
+      const marks = marksOf(issues, []);
+      expect(marks.get("tasks/hand.md")).toBeUndefined();
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
