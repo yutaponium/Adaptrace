@@ -1,33 +1,35 @@
 // How the extension starts the adaptrace command. No vscode import here,
 // so that bun test runs it (ADR-125).
-import { existsSync, statSync } from "node:fs";
+import { accessSync, constants, statSync } from "node:fs";
 import { posix, win32 } from "node:path";
 
-export interface CommandLine {
-  file: string;
-  args: string[];
-  // Whether to start it through the shell: a .cmd or .bat on Windows.
-  shell: boolean;
-}
-
-function isFile(path: string): boolean {
+// Whether a path is a file this user may run.
+function isProgram(path: string): boolean {
   try {
-    return existsSync(path) && statSync(path).isFile();
+    if (!statSync(path).isFile()) return false;
+    if (process.platform !== "win32") accessSync(path, constants.X_OK);
+    return true;
   } catch {
     return false;
   }
 }
 
-// adaptrace.command is a bare name, found on PATH, or an absolute path. A
-// relative path would be found from the workspace folder, the directory
-// the CLI runs in, which would let a repository supply the program.
-export function commandLine(
+// On Windows only programs started without a shell: cmd.exe, which a .cmd
+// or .bat needs, looks in the current directory (the workspace) first and
+// expands %NAME% inside quotes. bun add -g and the release builds both
+// install an .exe.
+const WINDOWS_EXTS = [".exe", ".com"];
+
+// The absolute path of adaptrace.command: a name, found on PATH, or an
+// absolute path. Never one found from the workspace folder, the directory
+// the CLI runs in, so that a repository cannot supply the program: a
+// relative path, and relative entries of PATH (".", ""), are not used.
+export function resolveCommand(
   command: string,
-  args: string[],
   platform: NodeJS.Platform = process.platform,
   env: NodeJS.ProcessEnv = process.env,
-  exists: (path: string) => boolean = isFile,
-): CommandLine {
+  exists: (path: string) => boolean = isProgram,
+): string {
   const windows = platform === "win32";
   const path = windows ? win32 : posix;
   const bare = !/[\\/]/.test(command) && !(windows && command.includes(":"));
@@ -36,49 +38,42 @@ export function commandLine(
       `adaptrace.command must be a command name or an absolute path, not ${command}`,
     );
   }
-  if (!windows) return { file: command, args, shell: false };
-  // On Windows the installed command is a .cmd shim, which only cmd.exe
-  // starts. cmd.exe looks in the current directory, the workspace, before
-  // PATH: the command is found here on PATH alone and given whole.
-  const file = bare ? onPath(command, env, exists) : command;
-  if (file === undefined) {
-    throw Object.assign(new Error(`${command} not found on PATH`), {
-      code: "ENOENT",
-    });
-  }
-  const shell = /\.(cmd|bat)$/i.test(file);
-  if (!shell) return { file, args, shell };
-  // cmd.exe expands %NAME% even inside quotes, and a quote cannot be
-  // escaped there: such a value is refused rather than passed wrongly.
-  for (const value of [file, ...args]) {
-    if (/[%"\r\n]/.test(value)) {
-      throw new Error(`cannot pass ${value} to cmd.exe safely`);
+  // A name as given, or with each extension Windows runs.
+  const names = (base: string): string[] => {
+    if (!windows) return [base];
+    const ext = win32.extname(base).toLowerCase();
+    if (ext === ".cmd" || ext === ".bat") {
+      throw new Error(
+        `${base}: a .cmd or .bat would run through cmd.exe; set adaptrace.command to the adaptrace .exe`,
+      );
+    }
+    return WINDOWS_EXTS.includes(ext)
+      ? [base]
+      : WINDOWS_EXTS.map((e) => base + e);
+  };
+  const dirs = bare
+    ? pathEntries(env, windows).filter((d) => path.isAbsolute(d))
+    : [""];
+  for (const dir of dirs) {
+    for (const name of names(bare ? path.join(dir, command) : command)) {
+      if (exists(name)) return name;
     }
   }
-  const quote = (value: string) => `"${value}"`;
-  return { file: quote(file), args: args.map(quote), shell };
+  throw Object.assign(
+    new Error(
+      bare ? `${command} not found on PATH` : `${command} is not a program`,
+    ),
+    { code: "ENOENT" },
+  );
 }
 
-function onPath(
-  name: string,
-  env: NodeJS.ProcessEnv,
-  exists: (path: string) => boolean,
-): string | undefined {
-  const get = (key: string) =>
-    Object.entries(env).find(([k]) => k.toUpperCase() === key)?.[1] ?? "";
-  const dirs = get("PATH")
-    .split(";")
-    .filter((d) => d !== "" && win32.isAbsolute(d));
-  const exts = (get("PATHEXT") || ".COM;.EXE;.BAT;.CMD")
-    .split(";")
-    .filter((e) => e !== "");
-  const hasExt = exts.some((e) => name.toUpperCase().endsWith(e.toUpperCase()));
-  for (const dir of dirs) {
-    if (hasExt && exists(win32.join(dir, name))) return win32.join(dir, name);
-    for (const ext of exts) {
-      const candidate = win32.join(dir, name + ext.toLowerCase());
-      if (exists(candidate)) return candidate;
-    }
-  }
-  return undefined;
+function pathEntries(env: NodeJS.ProcessEnv, windows: boolean): string[] {
+  // Windows keeps the name as written (Path); POSIX names it PATH.
+  const value = windows
+    ? (Object.entries(env).find(([k]) => k.toUpperCase() === "PATH")?.[1] ?? "")
+    : (env.PATH ?? "");
+  return value
+    .split(windows ? ";" : ":")
+    .map((d) => (windows ? d.replace(/^"(.*)"$/, "$1") : d))
+    .filter((d) => d !== "");
 }

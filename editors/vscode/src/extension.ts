@@ -6,7 +6,7 @@ import { type ChildProcess, execFile } from "node:child_process";
 import { existsSync, statSync } from "node:fs";
 import { basename, dirname, isAbsolute, relative, resolve } from "node:path";
 import * as vscode from "vscode";
-import { commandLine } from "./command";
+import { resolveCommand } from "./command";
 import {
   bundleRelative,
   type Issue,
@@ -35,18 +35,11 @@ function runCli(
   started: (child: ChildProcess) => void,
 ): Promise<Run> {
   return new Promise((done, fail) => {
-    const line = commandLine(command, args);
+    // Started without a shell, by its absolute path (resolveCommand).
     const child = execFile(
-      line.file,
-      line.args,
-      {
-        cwd,
-        maxBuffer: MAX_BUFFER,
-        shell: line.shell,
-        windowsHide: true,
-        // cmd.exe: do not look for programs in the current directory.
-        env: { ...process.env, NoDefaultCurrentDirectoryInExePath: "1" },
-      },
+      resolveCommand(command),
+      args,
+      { cwd, maxBuffer: MAX_BUFFER, windowsHide: true },
       (error, stdout, stderr) => {
         if (error && (typeof error.code !== "number" || stdout.trim() === "")) {
           fail(Object.assign(error, { stderr }));
@@ -59,8 +52,8 @@ function runCli(
   });
 }
 
-// Stops a run. On Windows the child is the shell, and killing it leaves
-// the CLI it started running: the whole tree is stopped.
+// Stops a run. On Windows the installed command may be a shim that starts
+// the CLI as its own child: the whole tree is stopped.
 function stop(child: ChildProcess): void {
   if (child.exitCode !== null || child.signalCode !== null) return;
   if (process.platform === "win32" && child.pid !== undefined) {
@@ -70,6 +63,12 @@ function stop(child: ChildProcess): void {
     return;
   }
   child.kill();
+}
+
+// Paths compared as the file system does: Windows and macOS ignore case.
+function samePath(a: string, b: string): boolean {
+  const fold = process.platform === "win32" || process.platform === "darwin";
+  return fold ? a.toLowerCase() === b.toLowerCase() : a === b;
 }
 
 function isInside(dir: string, path: string): boolean {
@@ -105,11 +104,19 @@ class BundleChecker implements vscode.Disposable {
     this.watcher.onDidDelete(later);
   }
 
-  // A saved file of the folder: one the bundle records the hash of may be
-  // outside the bundle (resource), so every save of the folder counts.
+  // Other folders whose adaptrace.bundle names the same bundle: their
+  // saves count too. The settings and the directory to run in are those
+  // of the first folder.
+  readonly folders: vscode.WorkspaceFolder[] = [];
+
+  // A saved file of the folders: one the bundle records the hash of may be
+  // outside the bundle (resource), so every save of a folder counts.
   owns(uri: vscode.Uri): boolean {
     return (
-      uri.scheme === "file" && isInside(this.folder.uri.fsPath, uri.fsPath)
+      uri.scheme === "file" &&
+      [this.folder, ...this.folders].some((f) =>
+        isInside(f.uri.fsPath, uri.fsPath),
+      )
     );
   }
 
@@ -323,8 +330,11 @@ export function activate(context: vscode.ExtensionContext): void {
       watcher.onDidDelete(rebuildLater);
       placeWatchers.push(watcher);
       const dir = bundleOf(folder);
+      if (dir === undefined) continue;
       // One checker a bundle: two would clear each other's diagnostics.
-      if (dir === undefined || checkers.some((c) => c.bundleDir === dir)) {
+      const same = checkers.find((c) => samePath(c.bundleDir, dir));
+      if (same !== undefined) {
+        same.folders.push(folder);
         continue;
       }
       checkers.push(

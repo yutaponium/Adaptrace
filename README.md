@@ -556,7 +556,7 @@ code --install-extension editors/vscode/adaptrace-vscode-0.1.0.vsix
 
 | 設定 | 内容 | 既定 |
 | --- | --- | --- |
-| `adaptrace.command` | 実行する `adaptrace` コマンド。コマンドの名前か、絶対パスで指定します。ユーザーの設定でだけ変えられます | `adaptrace` |
+| `adaptrace.command` | 実行する `adaptrace` コマンド。コマンドの名前か、絶対パスで指定します。Windowsでは `.exe` を指定します。ユーザーの設定でだけ変えられます | `adaptrace` |
 | `adaptrace.bundle` | バンドルのフォルダ。ワークスペースのフォルダからの相対パスです | 空。フォルダの直下の `.adaptrace/` |
 | `adaptrace.strict` | `validate` に `--strict` を付けるか | `true` |
 
