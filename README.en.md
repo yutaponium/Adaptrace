@@ -558,7 +558,7 @@ It has three settings.
 
 | Setting | What it is | Default |
 | --- | --- | --- |
-| `adaptrace.command` | The `adaptrace` command to run. Only user settings can change it | `adaptrace` |
+| `adaptrace.command` | The `adaptrace` command to run: a command name or an absolute path. Only user settings can change it | `adaptrace` |
 | `adaptrace.bundle` | The bundle directory, relative to the workspace folder | Empty: `.adaptrace/` at the folder's root |
 | `adaptrace.strict` | Whether `validate` runs with `--strict` | `true` |
 

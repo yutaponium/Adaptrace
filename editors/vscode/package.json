@@ -47,7 +47,7 @@
           "type": "string",
           "default": "adaptrace",
           "scope": "machine",
-          "description": "The adaptrace command to run. Only user settings can change it, so that a workspace cannot make the extension run another program."
+          "description": "The adaptrace command to run: a command name, found on PATH, or an absolute path. Only user settings can change it, so that a workspace cannot make the extension run another program."
         },
         "adaptrace.bundle": {
           "type": "string",

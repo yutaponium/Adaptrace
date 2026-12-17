@@ -6,6 +6,7 @@ import { type ChildProcess, execFile } from "node:child_process";
 import { existsSync, statSync } from "node:fs";
 import { basename, dirname, isAbsolute, relative, resolve } from "node:path";
 import * as vscode from "vscode";
+import { commandLine } from "./command";
 import {
   bundleRelative,
   type Issue,
@@ -34,14 +35,18 @@ function runCli(
   started: (child: ChildProcess) => void,
 ): Promise<Run> {
   return new Promise((done, fail) => {
-    // On Windows the installed command is a .cmd shim, which only a shell
-    // starts: the command and the arguments are quoted for it.
-    const windows = process.platform === "win32";
-    const quote = (a: string) => `"${a.replace(/"/g, '""')}"`;
+    const line = commandLine(command, args);
     const child = execFile(
-      windows ? quote(command) : command,
-      windows ? args.map(quote) : args,
-      { cwd, maxBuffer: MAX_BUFFER, shell: windows, windowsHide: true },
+      line.file,
+      line.args,
+      {
+        cwd,
+        maxBuffer: MAX_BUFFER,
+        shell: line.shell,
+        windowsHide: true,
+        // cmd.exe: do not look for programs in the current directory.
+        env: { ...process.env, NoDefaultCurrentDirectoryInExePath: "1" },
+      },
       (error, stdout, stderr) => {
         if (error && (typeof error.code !== "number" || stdout.trim() === "")) {
           fail(Object.assign(error, { stderr }));
@@ -318,7 +323,10 @@ export function activate(context: vscode.ExtensionContext): void {
       watcher.onDidDelete(rebuildLater);
       placeWatchers.push(watcher);
       const dir = bundleOf(folder);
-      if (dir === undefined) continue;
+      // One checker a bundle: two would clear each other's diagnostics.
+      if (dir === undefined || checkers.some((c) => c.bundleDir === dir)) {
+        continue;
+      }
       checkers.push(
         new BundleChecker(folder, dir, diagnostics, output, updateStatus),
       );

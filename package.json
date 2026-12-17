@@ -15,7 +15,7 @@
     "test": "bun test",
     "validate:self": "bun src/cli.ts validate .adaptrace",
     "build:vscode": "bun build editors/vscode/src/extension.ts --outdir editors/vscode/dist --target node --format cjs --external vscode",
-    "package:vscode": "bun run build:vscode && cd editors/vscode && bunx @vscode/vsce@3 package --no-dependencies --skip-license"
+    "package:vscode": "bun run build:vscode && cd editors/vscode && bunx @vscode/vsce@3.9.2 package --no-dependencies --skip-license"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",
