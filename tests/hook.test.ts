@@ -71,12 +71,14 @@ async function call(
   act: () => Promise<unknown>,
   env: Record<string, string> = {},
   afterPre?: (mark: string) => Promise<unknown>,
+  extra: Record<string, string> = {},
 ) {
   const id = `toolu_${++calls}`;
   const input = JSON.stringify({
     session_id: `s${root.length}${root.slice(-6)}`,
     tool_use_id: id,
     tool_name: "Write",
+    ...extra,
   });
   // Not the developer's own ADAPTRACE_HOOK, and no git repository around
   // the temporary project.
@@ -127,6 +129,139 @@ test("a change to the bundle with problems is reported to Claude", async () => {
     rm(join(root, ".adaptrace", "tasks", "x.md")),
   );
   expect(removed.code).toBe(2);
+});
+
+test("the advice fits the problems found, and is given whole once a session", async () => {
+  const root = await project("tests/fixtures/strict");
+  const file = join(root, ".adaptrace", "tasks", "x.md");
+  const first = await call(root, () =>
+    writeFile(file, "---\ntype: Task\ntitle: X\n---\n"),
+  );
+  expect(first.code).toBe(2);
+  expect(first.stderr).toContain("do not add status: draft to silence it");
+  // No advice for problems that were not found.
+  expect(first.stderr).not.toContain("unknown-hash-method");
+  expect(first.stderr).not.toContain("Do not edit log.md");
+  // Later reports in the same session give it in one sentence.
+  const second = await call(root, () => appendFile(file, "\n"));
+  expect(second.code).toBe(2);
+  expect(second.stderr).not.toContain("do not add status: draft to silence it");
+  expect(second.stderr).toContain(
+    "For missing-recommended, ask the user for the value instead of guessing it",
+  );
+  expect(second.stderr).toContain("[missing-recommended]");
+  // The rules are in every report.
+  expect(second.stderr).toContain(
+    "run it with --write only after the user approves",
+  );
+  expect(second.stderr.length).toBeLessThan(first.stderr.length);
+  // A subagent has a context of its own: it gets the whole advice.
+  const sub = await call(root, () => appendFile(file, "\n"), {}, undefined, {
+    agent_id: "agent-1",
+  });
+  expect(sub.stderr).toContain("do not add status: draft to silence it");
+});
+
+test("after the context is compacted, the advice is given whole again", async () => {
+  const root = await project("tests/fixtures/strict");
+  const file = join(root, ".adaptrace", "tasks", "x.md");
+  const write = () => writeFile(file, "---\ntype: Task\ntitle: X\n---\n");
+  expect((await call(root, write)).stderr).toContain(
+    "do not add status: draft to silence it",
+  );
+  const later = await call(root, () => appendFile(file, "\n"));
+  expect(later.stderr).not.toContain("do not add status: draft to silence it");
+  // SessionStart with source compact, in the same session.
+  const { ADAPTRACE_HOOK: _, ...base } = process.env;
+  const reset = Bun.spawn(["sh", SCRIPT, "reset"], {
+    stdin: new Blob([
+      JSON.stringify({
+        session_id: `s${root.length}${root.slice(-6)}`,
+        source: "compact",
+      }),
+    ]),
+    env: {
+      ...base,
+      CLAUDE_PROJECT_DIR: root,
+      CLAUDE_PLUGIN_DATA: join(dir, "data"),
+      GIT_CEILING_DIRECTORIES: dir,
+    },
+  });
+  expect(await reset.exited).toBe(0);
+  const again = await call(root, () => appendFile(file, "\n"));
+  expect(again.stderr).toContain("do not add status: draft to silence it");
+});
+
+test("an occurred_at with only a date may stay, whatever the code", async () => {
+  const root = await project("tests/fixtures/strict");
+  const result = await call(root, () =>
+    writeFile(
+      join(root, ".adaptrace", "tasks", "m.md"),
+      "---\ntype: Meeting\ntitle: M\noccurred_at: 2026-12-01\n---\n",
+    ),
+  );
+  expect(result.code).toBe(2);
+  expect(result.stderr).toContain("do not make up a time");
+});
+
+test("a malformed occurred_at gets no advice that it may stay", async () => {
+  const root = await project("tests/fixtures/strict");
+  const result = await call(root, () =>
+    writeFile(
+      join(root, ".adaptrace", "tasks", "m.md"),
+      "---\ntype: Meeting\ntitle: M\noccurred_at: 2026-12-01T10:00\nparticipants: [a]\n---\n",
+    ),
+  );
+  expect(result.code).toBe(2);
+  expect(result.stderr).toContain("occurred_at");
+  expect(result.stderr).not.toContain("do not make up a time");
+});
+
+test("a document without frontmatter gets the advice to create it with new", async () => {
+  const root = await project("tests/fixtures/strict");
+  const result = await call(root, () =>
+    writeFile(join(root, ".adaptrace", "tasks", "y.md"), "# Y\n"),
+  );
+  expect(result.code).toBe(2);
+  expect(result.stderr).toContain("[frontmatter]");
+  // It may be an existing document broken by a hand edit: not created again.
+  expect(result.stderr).toContain("repair its YAML as it was");
+  // A new one written by hand gets the procedure of new.
+  expect(result.stderr).toContain(
+    "overwriting or editing an existing document does not count",
+  );
+});
+
+test("migrate is advised for an older adaptrace.yml, not for a newer one", async () => {
+  const write = (root: string) => () =>
+    writeFile(
+      join(root, ".adaptrace", "tasks", "x.md"),
+      "---\ntype: Task\ntitle: X\n---\n",
+    );
+  const older = await project("tests/fixtures/strict");
+  await writeFile(join(older, ".adaptrace", "adaptrace.yml"), "format: 1\n");
+  const old = await call(older, write(older));
+  expect(old.code).toBe(2);
+  expect(old.stderr).toContain("who runs adaptrace migrate");
+  const newer = await project("tests/fixtures/strict");
+  await writeFile(join(newer, ".adaptrace", "adaptrace.yml"), "format: 99\n");
+  const result = await call(newer, write(newer));
+  expect(result.code).toBe(2);
+  expect(result.stderr).not.toContain("who runs adaptrace migrate");
+  expect(result.stderr).toContain("tell the user what its message says");
+});
+
+test("a bundle without adaptrace.yml gets the advice to leave it to migrate", async () => {
+  const root = await project("tests/fixtures/strict");
+  await rm(join(root, ".adaptrace", "adaptrace.yml"));
+  const result = await call(root, () =>
+    writeFile(
+      join(root, ".adaptrace", "tasks", "x.md"),
+      "---\ntype: Task\ntitle: X\n---\n",
+    ),
+  );
+  expect(result.code).toBe(2);
+  expect(result.stderr).toContain("who runs adaptrace migrate");
 });
 
 test("a change in the same instant as the mark is still seen", async () => {
