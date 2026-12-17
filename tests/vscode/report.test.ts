@@ -1,0 +1,128 @@
+import { describe, expect, test } from "bun:test";
+import { join } from "node:path";
+import {
+  bundleRelative,
+  parseIssues,
+  parseStale,
+  statusText,
+  summarize,
+} from "../../editors/vscode/src/report";
+
+const CLI = join(import.meta.dir, "..", "..", "src", "cli.ts");
+
+async function cli(args: string[]): Promise<string> {
+  const proc = Bun.spawn(["bun", CLI, ...args], { stdout: "pipe" });
+  const out = await new Response(proc.stdout).text();
+  await proc.exited;
+  return out;
+}
+
+describe("parseIssues", () => {
+  test("reads what validate --format json prints", async () => {
+    const out = await cli([
+      "validate",
+      join(import.meta.dir, "..", "fixtures", "invalid"),
+      "--format",
+      "json",
+    ]);
+    const issues = parseIssues(out);
+    expect(issues.length).toBeGreaterThan(0);
+    expect(issues.some((i) => i.code === "dependency-cycle")).toBe(true);
+  });
+
+  test("keeps a line only when it is one", () => {
+    const issues = parseIssues(
+      JSON.stringify([
+        { severity: "error", code: "a", file: "x.md", line: 3, message: "m" },
+        { severity: "warning", code: "b", file: "y.md", line: 0, message: "m" },
+      ]),
+    );
+    expect(issues[0]?.line).toBe(3);
+    expect(issues[1]?.line).toBeUndefined();
+  });
+
+  test("gives the message of what the CLI refused", async () => {
+    const out = await cli(["validate", "no-such-bundle", "--format", "json"]);
+    expect(() => parseIssues(out)).toThrow(
+      "validate refused: bundle directory 'no-such-bundle' not found",
+    );
+  });
+
+  test("refuses output that is not a list of issues", () => {
+    expect(() => parseIssues("{}")).toThrow();
+    expect(() => parseIssues("Usage: adaptrace")).toThrow("did not print JSON");
+    expect(() => parseIssues(JSON.stringify([{ severity: "info" }]))).toThrow();
+  });
+});
+
+describe("parseStale", () => {
+  test("reads what stale --format json prints", async () => {
+    const out = await cli([
+      "stale",
+      join(import.meta.dir, "..", "fixtures", "review-requested"),
+      "--format",
+      "json",
+    ]);
+    const docs = parseStale(out);
+    const open = docs.find((d) => d.path === "tasks/open.md");
+    expect(open?.done).toBe(false);
+    expect(open?.reasons.some((r) => r.startsWith("review requested"))).toBe(
+      true,
+    );
+  });
+
+  test("gives each reason as a line", () => {
+    const docs = parseStale(
+      JSON.stringify({
+        stale: [
+          {
+            path: "/tasks/t.md",
+            done: false,
+            reasons: [
+              { kind: "older-than-dependency", dependency: "/decisions/d.md" },
+              { kind: "resource-changed", resource: "docs/a.pdf" },
+            ],
+          },
+        ],
+        unknown: [],
+      }),
+    );
+    expect(docs[0]?.reasons).toEqual([
+      "older than /decisions/d.md",
+      "its file docs/a.pdf changed",
+    ]);
+  });
+});
+
+test("bundleRelative takes the leading slash off", () => {
+  expect(bundleRelative("/decisions/a.md")).toBe("decisions/a.md");
+  expect(bundleRelative("decisions/a.md")).toBe("decisions/a.md");
+});
+
+describe("summarize and statusText", () => {
+  test("counts what is to record apart from the other problems", () => {
+    const summary = summarize(
+      [
+        {
+          severity: "warning",
+          code: "stale-generated",
+          file: "a.md",
+          message: "",
+        },
+        { severity: "error", code: "frontmatter", file: "b.md", message: "" },
+      ],
+      [
+        { path: "/c.md", done: false, reasons: [] },
+        { path: "/d.md", done: true, reasons: [] },
+      ],
+    );
+    expect(summary).toEqual({ toRecord: 1, stale: 1, problems: 1, errors: 1 });
+    expect(statusText(summary)).toBe(
+      "$(error) Adaptrace: 1 to record, 1 stale, 1 problem",
+    );
+  });
+
+  test("shows a check when nothing is found", () => {
+    expect(statusText(summarize([], []))).toBe("$(check) Adaptrace");
+  });
+});

@@ -540,6 +540,28 @@ cp -r ~/tools/adaptrace/skills/adaptrace-* .agents/skills/
 | Backlog.mdと同期する。衝突などの扱いを、タスクごとに利用者と決めてから書き込む | `adaptrace-sync`（[skills/adaptrace-sync/](skills/adaptrace-sync/SKILL.md)） | [adaptrace-sync.en.md](docs/skills/adaptrace-sync.en.md) |
 | 依存関係のヘルスチェックを行い、廃止した文書への依存、冗長な依存、孤立した文書、デッドロックなどを整理する | `adaptrace-health`（[skills/adaptrace-health/](skills/adaptrace-health/SKILL.md)） | [adaptrace-health.en.md](docs/skills/adaptrace-health.en.md) |
 
+## VS Codeの拡張機能（試作）
+
+`editors/vscode/` に、VS Codeの拡張機能の試作があります（[ADR-125](.adaptrace/decisions/adr-125-vscode-extension.md)）。ファイルを保存すると、`adaptrace validate --strict` と `adaptrace stale` を実行し、結果をProblemsパネルとステータスバーに表示します。人がエディターで文書を書き換えたときも、記録（`review` か `stamp`）が必要なことに、その場で気付けます。拡張機能は文書を書き換えません。
+
+マーケットプレイスには、まだ公開していません。`adaptrace` コマンドをインストールしたうえで、cloneしたリポジトリでパッケージを作り、インストールします。
+
+```bash
+bun install
+bun run package:vscode
+code --install-extension editors/vscode/adaptrace-vscode-0.1.0.vsix
+```
+
+設定は次の3つです。
+
+| 設定 | 内容 | 既定 |
+| --- | --- | --- |
+| `adaptrace.command` | 実行する `adaptrace` コマンド。コマンドの名前か、絶対パスで指定します。Windowsでは `.exe` を指定します。ユーザーの設定でだけ変えられます | `adaptrace` |
+| `adaptrace.bundle` | バンドルのフォルダ。ワークスペースのフォルダからの相対パスです | 空。フォルダの直下の `.adaptrace/` |
+| `adaptrace.strict` | `validate` に `--strict` を付けるか | `true` |
+
+信頼していないワークスペースでは動きません。
+
 ## ロードマップ
 
 1. **v0.1**：スキーマの定義、OKF準拠の検証、バックリンクと依存グラフの計算
