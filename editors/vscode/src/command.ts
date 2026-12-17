@@ -34,9 +34,10 @@ function absolute(path: string, windows: boolean): boolean {
 export const NOT_FOUND = "ADAPTRACE_COMMAND_NOT_FOUND";
 
 // The absolute path of adaptrace.command: a name, found on PATH, or an
-// absolute path. Never one found from the workspace folder, the directory
-// the CLI runs in, so that a repository cannot supply the program: a
-// relative path, and relative entries of PATH (".", ""), are not used.
+// absolute path. A relative path, and relative entries of PATH (".", ""),
+// are not used, as they would be read from the current directory. An
+// absolute entry is the user's own choice, one into the workspace (direnv,
+// a venv) included.
 export function resolveCommand(
   command: string,
   platform: NodeJS.Platform = process.platform,
