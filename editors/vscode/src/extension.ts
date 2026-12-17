@@ -1,0 +1,327 @@
+// The Adaptrace extension for VS Code (ADR-125): after a save, run the
+// adaptrace CLI on the bundle and show what it finds in the Problems panel
+// and the status bar. It writes nothing: what to record is for a person to
+// decide (design principle 6), and every check is the CLI's (ADR-026).
+import { type ChildProcess, execFile } from "node:child_process";
+import { existsSync, statSync } from "node:fs";
+import { isAbsolute, relative, resolve } from "node:path";
+import * as vscode from "vscode";
+import {
+  bundleRelative,
+  type Issue,
+  parseIssues,
+  parseStale,
+  type StaleDocument,
+  type Summary,
+  statusText,
+  summarize,
+} from "./report";
+
+const DEBOUNCE_MS = 400;
+const MAX_BUFFER = 64 * 1024 * 1024;
+
+interface Run {
+  stdout: string;
+  stderr: string;
+}
+
+// Runs the CLI. A non-zero exit with output is a result (validate exits 1
+// when it finds errors); no output, or no command, is a failure.
+function runCli(
+  command: string,
+  args: string[],
+  cwd: string,
+  started: (child: ChildProcess) => void,
+): Promise<Run> {
+  return new Promise((done, fail) => {
+    // On Windows the installed command is a .cmd shim, which only a shell
+    // starts: the arguments are quoted for it.
+    const windows = process.platform === "win32";
+    const child = execFile(
+      command,
+      windows ? args.map((a) => `"${a.replace(/"/g, '""')}"`) : args,
+      { cwd, maxBuffer: MAX_BUFFER, shell: windows, windowsHide: true },
+      (error, stdout, stderr) => {
+        if (error && (typeof error.code !== "number" || stdout.trim() === "")) {
+          fail(Object.assign(error, { stderr }));
+          return;
+        }
+        done({ stdout, stderr });
+      },
+    );
+    started(child);
+  });
+}
+
+function isInside(dir: string, path: string): boolean {
+  const rel = relative(dir, path);
+  return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
+}
+
+// The bundle of one workspace folder, and what was last found in it.
+class BundleChecker implements vscode.Disposable {
+  private timer: ReturnType<typeof setTimeout> | undefined;
+  private children: ChildProcess[] = [];
+  private generation = 0;
+  private shown: vscode.Uri[] = [];
+  private readonly watcher: vscode.FileSystemWatcher;
+  summary: Summary | undefined;
+  failed = false;
+
+  constructor(
+    readonly folder: vscode.WorkspaceFolder,
+    readonly bundleDir: string,
+    private readonly diagnostics: vscode.DiagnosticCollection,
+    private readonly output: vscode.OutputChannel,
+    private readonly changed: () => void,
+  ) {
+    // Files added, removed or written under the bundle, by anyone: what is
+    // shown is only read from the CLI, so a write by an agent may show too.
+    this.watcher = vscode.workspace.createFileSystemWatcher(
+      new vscode.RelativePattern(vscode.Uri.file(bundleDir), "**/*"),
+    );
+    const later = () => this.schedule();
+    this.watcher.onDidCreate(later);
+    this.watcher.onDidChange(later);
+    this.watcher.onDidDelete(later);
+  }
+
+  // A saved file of the folder: one the bundle records the hash of may be
+  // outside the bundle (resource), so every save of the folder counts.
+  owns(uri: vscode.Uri): boolean {
+    return (
+      uri.scheme === "file" && isInside(this.folder.uri.fsPath, uri.fsPath)
+    );
+  }
+
+  schedule(): void {
+    if (this.timer !== undefined) clearTimeout(this.timer);
+    this.timer = setTimeout(() => {
+      this.timer = undefined;
+      void this.check();
+    }, DEBOUNCE_MS);
+  }
+
+  private stopRunning(): void {
+    for (const child of this.children) child.kill();
+    this.children = [];
+  }
+
+  async check(): Promise<void> {
+    this.stopRunning();
+    const generation = ++this.generation;
+    const config = vscode.workspace.getConfiguration("adaptrace", this.folder);
+    const command = config.get<string>("command") || "adaptrace";
+    const strict = config.get<boolean>("strict", true);
+    const cwd = this.folder.uri.fsPath;
+    const track = (child: ChildProcess) => this.children.push(child);
+    try {
+      const [validate, stale] = await Promise.all([
+        runCli(
+          command,
+          [
+            "validate",
+            this.bundleDir,
+            ...(strict ? ["--strict"] : []),
+            "--format",
+            "json",
+          ],
+          cwd,
+          track,
+        ),
+        runCli(
+          command,
+          ["stale", this.bundleDir, "--format", "json"],
+          cwd,
+          track,
+        ),
+      ]);
+      // A later check started meanwhile: its result is the one to show.
+      if (generation !== this.generation) return;
+      for (const stderr of [validate.stderr, stale.stderr]) {
+        if (stderr.trim() !== "") this.output.appendLine(stderr.trimEnd());
+      }
+      this.show(parseIssues(validate.stdout), parseStale(stale.stdout));
+      this.failed = false;
+    } catch (error) {
+      if (generation !== this.generation) return;
+      this.failed = true;
+      this.summary = undefined;
+      this.clear();
+      const e = error as NodeJS.ErrnoException & { stderr?: string };
+      this.output.appendLine(
+        e.code === "ENOENT"
+          ? `adaptrace command not found: ${command}. Install it, or set adaptrace.command in your user settings.`
+          : `adaptrace failed on ${this.bundleDir}: ${e.message}`,
+      );
+      if (e.stderr) this.output.appendLine(e.stderr.trimEnd());
+    } finally {
+      if (generation === this.generation) this.children = [];
+      this.changed();
+    }
+  }
+
+  private show(issues: Issue[], stale: StaleDocument[]): void {
+    const byFile = new Map<string, vscode.Diagnostic[]>();
+    const add = (file: string, diagnostic: vscode.Diagnostic) => {
+      const path = resolve(this.bundleDir, bundleRelative(file));
+      const list = byFile.get(path) ?? [];
+      list.push(diagnostic);
+      byFile.set(path, list);
+    };
+    for (const issue of issues) {
+      const line = (issue.line ?? 1) - 1;
+      const diagnostic = new vscode.Diagnostic(
+        new vscode.Range(line, 0, line, Number.MAX_SAFE_INTEGER),
+        issue.message,
+        issue.severity === "error"
+          ? vscode.DiagnosticSeverity.Error
+          : vscode.DiagnosticSeverity.Warning,
+      );
+      diagnostic.source = "adaptrace";
+      diagnostic.code = issue.code;
+      add(issue.file, diagnostic);
+    }
+    for (const doc of stale) {
+      if (doc.done) continue;
+      const diagnostic = new vscode.Diagnostic(
+        new vscode.Range(0, 0, 0, Number.MAX_SAFE_INTEGER),
+        `stale: ${doc.reasons.join("; ")}`,
+        vscode.DiagnosticSeverity.Information,
+      );
+      diagnostic.source = "adaptrace";
+      diagnostic.code = "stale";
+      add(doc.path, diagnostic);
+    }
+    this.clear();
+    for (const [path, list] of byFile) {
+      const uri = vscode.Uri.file(path);
+      this.diagnostics.set(uri, list);
+      this.shown.push(uri);
+    }
+    this.summary = summarize(issues, stale);
+  }
+
+  private clear(): void {
+    for (const uri of this.shown) this.diagnostics.delete(uri);
+    this.shown = [];
+  }
+
+  dispose(): void {
+    if (this.timer !== undefined) clearTimeout(this.timer);
+    this.generation++;
+    this.stopRunning();
+    this.clear();
+    this.watcher.dispose();
+  }
+}
+
+// The bundle of a folder: adaptrace.bundle, relative to the folder, or
+// .adaptrace at its root. None when it is not a directory.
+function bundleOf(folder: vscode.WorkspaceFolder): string | undefined {
+  const setting = vscode.workspace
+    .getConfiguration("adaptrace", folder)
+    .get<string>("bundle", "")
+    .trim();
+  const dir = resolve(
+    folder.uri.fsPath,
+    setting === "" ? ".adaptrace" : setting,
+  );
+  try {
+    return existsSync(dir) && statSync(dir).isDirectory() ? dir : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function activate(context: vscode.ExtensionContext): void {
+  const diagnostics = vscode.languages.createDiagnosticCollection("adaptrace");
+  const output = vscode.window.createOutputChannel("Adaptrace");
+  const status = vscode.window.createStatusBarItem(
+    vscode.StatusBarAlignment.Left,
+  );
+  let checkers: BundleChecker[] = [];
+
+  const updateStatus = () => {
+    if (checkers.length === 0) {
+      status.hide();
+      return;
+    }
+    if (checkers.some((c) => c.failed)) {
+      status.text = "$(alert) Adaptrace: check failed";
+      status.tooltip = "The adaptrace command failed. Click to see the output.";
+      status.command = "adaptrace.showOutput";
+      status.show();
+      return;
+    }
+    const done = checkers.flatMap((c) => (c.summary ? [c.summary] : []));
+    if (done.length === 0) {
+      status.text = "$(sync~spin) Adaptrace";
+      status.tooltip = "Checking the bundle";
+    } else {
+      const total = done.reduce((a, s) => ({
+        toRecord: a.toRecord + s.toRecord,
+        stale: a.stale + s.stale,
+        problems: a.problems + s.problems,
+        errors: a.errors + s.errors,
+      }));
+      status.text = statusText(total);
+      status.tooltip = [
+        `To record (review or stamp): ${total.toRecord}`,
+        `Stale: ${total.stale}`,
+        `Other problems: ${total.problems}`,
+        "",
+        "Click to show the Problems panel.",
+      ].join("\n");
+    }
+    status.command = "workbench.actions.view.problems";
+    status.show();
+  };
+
+  const rebuild = () => {
+    for (const c of checkers) c.dispose();
+    checkers = [];
+    for (const folder of vscode.workspace.workspaceFolders ?? []) {
+      const dir = bundleOf(folder);
+      if (dir === undefined) continue;
+      checkers.push(
+        new BundleChecker(folder, dir, diagnostics, output, updateStatus),
+      );
+    }
+    updateStatus();
+    for (const c of checkers) void c.check();
+  };
+
+  context.subscriptions.push(
+    diagnostics,
+    output,
+    status,
+    {
+      dispose: () => {
+        for (const c of checkers) c.dispose();
+      },
+    },
+    vscode.workspace.onDidSaveTextDocument((doc) => {
+      for (const c of checkers) if (c.owns(doc.uri)) c.schedule();
+    }),
+    vscode.workspace.onDidChangeWorkspaceFolders(rebuild),
+    vscode.workspace.onDidChangeConfiguration((e) => {
+      if (e.affectsConfiguration("adaptrace")) rebuild();
+    }),
+    vscode.commands.registerCommand("adaptrace.check", () => {
+      if (checkers.length === 0) {
+        void vscode.window.showInformationMessage(
+          `No Adaptrace bundle found. Set adaptrace.bundle, or create one with adaptrace init.`,
+        );
+        return;
+      }
+      for (const c of checkers) void c.check();
+    }),
+    vscode.commands.registerCommand("adaptrace.showOutput", () =>
+      output.show(),
+    ),
+  );
+  rebuild();
+}
+
+export function deactivate(): void {}

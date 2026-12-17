@@ -43,8 +43,9 @@ v3.2.0をリリースした。データの形式とコマンドは、Semantic Ve
 bun install          # 依存パッケージをインストールする（CI は --frozen-lockfile）
 bun run lint         # Biome の lint と整形の検査
 bun run format       # 整形を適用する
-bun run typecheck    # 型チェック
+bun run typecheck    # 型チェック（editors/vscode も含む）
 bun test             # テスト
+bun run package:vscode  # VS Codeの拡張機能のパッケージ（.vsix）を作る
 bun src/cli.ts validate .adaptrace   # このリポジトリ自身のバンドルを検証する（CI でも実行）
 bun src/cli.ts migrate <バンドル>    # バンドルをこのバージョンのデータ形式にそろえる（ADR-082。`<文書>... --by` で人の確認からハッシュを追加、`--reviewed` で人の見直しを記録）
 bun src/cli.ts impact <文書> / stale # 影響分析と陳腐化の検出
@@ -79,6 +80,7 @@ bun src/cli.ts mcp                  # MCP サーバー（stdio）
 .claude-plugin/  Claude Codeのプラグインとマーケットプレイスの定義（ADR-037）
 .adaptrace/      Adaptrace 自身の要件・意思決定・タスク（OKF。自分たちで使いながら作る：ADR-005）
 docs/            STATUS.md、仕様（spec/）、ガイド（guide/）、skillの英語の参考訳（skills/）
+editors/vscode/  VS Codeの拡張機能（ADR-125）。CLIの出力を表示するだけで、判定はCLIに置く
 examples/        コピーして使うバンドルのテンプレート（pmbok/）
 skills/          利用者に配布するClaude Codeのskill（adaptrace-adopt/、adaptrace-change-request/、adaptrace-change-decision/、adaptrace-review/、adaptrace-weekly/、adaptrace-minutes/、adaptrace-record/、adaptrace-supersede/、adaptrace-health/、adaptrace-milestone/、adaptrace-risk/、adaptrace-sync/）
 src/             CLI とコア

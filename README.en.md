@@ -542,6 +542,28 @@ Every skill works in a conversation with you. It changes files only after you ap
 | Sync with Backlog.md, deciding with the user how to handle conflicts and other problems task by task before writing | `adaptrace-sync` ([skills/adaptrace-sync/](skills/adaptrace-sync/SKILL.md)) | [adaptrace-sync.en.md](docs/skills/adaptrace-sync.en.md) |
 | Check the health of the dependencies, and tidy dependencies on deprecated documents, redundant dependencies, orphans, deadlocks and more | `adaptrace-health` ([skills/adaptrace-health/](skills/adaptrace-health/SKILL.md)) | [adaptrace-health.en.md](docs/skills/adaptrace-health.en.md) |
 
+## VS Code extension (preview)
+
+`editors/vscode/` holds a preview of a VS Code extension ([ADR-125](.adaptrace/decisions/adr-125-vscode-extension.md)). When you save a file, it runs `adaptrace validate --strict` and `adaptrace stale` and shows the results in the Problems panel and the status bar. When a person edits a document in the editor, they see at once that the change needs a record (`review` or `stamp`). The extension does not rewrite documents.
+
+It is not published on a marketplace yet. With the `adaptrace` command installed, build the package in the cloned repository and install it.
+
+```bash
+bun install
+bun run package:vscode
+code --install-extension editors/vscode/adaptrace-vscode-0.1.0.vsix
+```
+
+It has three settings.
+
+| Setting | What it is | Default |
+| --- | --- | --- |
+| `adaptrace.command` | The `adaptrace` command to run. Only user settings can change it | `adaptrace` |
+| `adaptrace.bundle` | The bundle directory, relative to the workspace folder | Empty: `.adaptrace/` at the folder's root |
+| `adaptrace.strict` | Whether `validate` runs with `--strict` | `true` |
+
+It does not run in untrusted workspaces.
+
 ## Roadmap
 
 1. **v0.1**: schema definition, OKF conformance checks, backlinks and the dependency graph

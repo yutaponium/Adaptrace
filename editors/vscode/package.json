@@ -1,0 +1,67 @@
+{
+  "name": "adaptrace-vscode",
+  "displayName": "Adaptrace",
+  "description": "Shows what adaptrace validate and stale find in the bundle, after each save",
+  "version": "0.1.0",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/yutaponium/Adaptrace.git",
+    "directory": "editors/vscode"
+  },
+  "private": true,
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Linters"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "workspaceContains:**/.adaptrace/**/*.md"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "Adaptrace runs the adaptrace command on the workspace's files."
+    },
+    "virtualWorkspaces": false
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "adaptrace.check",
+        "title": "Check the bundle",
+        "category": "Adaptrace"
+      },
+      {
+        "command": "adaptrace.showOutput",
+        "title": "Show the output",
+        "category": "Adaptrace"
+      }
+    ],
+    "configuration": {
+      "title": "Adaptrace",
+      "properties": {
+        "adaptrace.command": {
+          "type": "string",
+          "default": "adaptrace",
+          "scope": "machine",
+          "description": "The adaptrace command to run. Only user settings can change it, so that a workspace cannot make the extension run another program."
+        },
+        "adaptrace.bundle": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "description": "The bundle directory, relative to the workspace folder. Empty: .adaptrace at the folder's root."
+        },
+        "adaptrace.strict": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "description": "Run adaptrace validate with --strict, as the Claude Code plugin's hook does."
+        }
+      }
+    }
+  }
+}

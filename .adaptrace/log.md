@@ -1,5 +1,9 @@
 # 変更履歴
 
+## 2026-12-17
+
+* **Create**: [ADR-125](/decisions/adr-125-vscode-extension.md) を作成した。VS Codeの拡張機能を `editors/vscode/` に置き、人が保存した後に `validate --strict` と `stale` を実行して、Problemsパネルとステータスバーに出す。文書は書き換えない（メンテナーの判断）。人がエディターで書き換えたときに、コミットやCIまで気付かなかったためである。保存のたびに `stamp` を自動で実行する案と、最初からLanguage Serverにする案は採らなかった
+
 ## 2026-12-16
 
 * **Update**: v3.2.0をリリースした。`package.json`、`.claude-plugin/plugin.json` の `version` と、`.claude-plugin/marketplace.json` の `ref` をそろえた（ADR-037）。npmには公開しない
