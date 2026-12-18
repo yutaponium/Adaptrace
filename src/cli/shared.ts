@@ -233,9 +233,19 @@ export function readSha256(
   return hash.digest("hex");
 }
 
-// The value of --expect-sha256: 64 lowercase hexadecimal digits.
-export function expectedSha256(value: string | undefined): string | undefined {
+// The value of --expect-sha256: 64 lowercase hexadecimal digits. Not with
+// --body-file or --files: readSha256 does not cover the body file or the
+// files named, so a change of theirs after the preview would be written.
+export function expectedSha256(values: Values): string | undefined {
+  const value = values["expect-sha256"];
   if (value === undefined) return undefined;
+  for (const other of ["body-file", "files"] as const) {
+    if (values[other] !== undefined && values[other] !== false) {
+      throw new UsageError(
+        `--expect-sha256 does not cover what --${other} gives: run the write without it, or without --${other}`,
+      );
+    }
+  }
   if (!/^[0-9a-f]{64}$/.test(value)) {
     throw new UsageError(
       `--expect-sha256 takes the readSha256 of the preview, 64 lowercase hexadecimal digits, not '${value}'`,

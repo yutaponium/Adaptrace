@@ -62,7 +62,7 @@ export async function runStamp({
     throw new UsageError("--body-file takes one document");
   }
   // A preview's write gives back what the preview read (ADR-130).
-  const expected = expectedSha256(values["expect-sha256"]);
+  const expected = expectedSha256(values);
   const [target] = targets;
   const file =
     given === undefined || target === undefined

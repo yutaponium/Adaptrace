@@ -57,7 +57,7 @@ export async function runRecordCommand({
   if (path === null) {
     throw new UsageError(`'${dir}' is not a document in ${bundle.root}`);
   }
-  const expected = expectedSha256(values["expect-sha256"]);
+  const expected = expectedSha256(values);
   // What the record is planned from, for the write to give back (ADR-130).
   const planRead = command === "review" ? readSha256(bundle, [path]) : null;
   // review takes the new body with --body-file (ADR-111).

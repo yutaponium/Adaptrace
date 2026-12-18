@@ -156,7 +156,8 @@ Options:
                       review, stamp: write only if what the record is planned from (the
                       documents, those their dependency keys name, and the other files
                       written) is as the preview read it, which --format json tells
-                      as readSha256; otherwise refuse it (changed-after-read)
+                      as readSha256; otherwise refuse it (changed-after-read). Not
+                      with --body-file or --files
   --files             review: the files named in resource and sources were reviewed too:
                       record their SHA-256; new: record the SHA-256 of those files as they
                       are now

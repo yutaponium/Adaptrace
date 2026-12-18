@@ -897,8 +897,14 @@ test("review tells what it planned from, and --expect-sha256 refuses a change si
   const ok = await review(dir, "--expect-sha256", again, "--format", "json");
   expect(ok.code).toBe(0);
   expect(json(ok.out).written).toBe(true);
-  // Not a SHA-256: a usage error.
+  // Not a SHA-256: a usage error. Nor with what readSha256 does not
+  // cover: the body file, and the files --files records.
   expect((await review(dir, "--expect-sha256", "abc")).code).toBe(2);
+  for (const more of [["--files"], ["--body-file", "x.body"]]) {
+    const r = await review(dir, "--expect-sha256", again, ...more);
+    expect(r.code).toBe(2);
+    expect(r.err).toContain("--expect-sha256 does not cover");
+  }
 });
 
 test("--expect-sha256 refuses a dependency recorded anew after the preview", async () => {
