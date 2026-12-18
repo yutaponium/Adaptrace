@@ -5,140 +5,48 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, posix, relative, sep } from "node:path";
 
+const transpiler = new Bun.Transpiler({ loader: "ts" });
+
+// `text` with its type-only imports written as value imports, so that the
+// transpiler, which drops types, reports them too: `import type`,
+// `export type { ... } from`, and `type` before a name in braces.
+export function withTypeImports(text: string): string {
+  return (
+    text
+      // A shebang line, which the transpiler does not take.
+      .replace(/^#!.*/, "")
+      .replace(/^(\s*import)\s+type(?=\s+[\w${*])/gm, "$1")
+      .replace(/^(\s*export)\s+type(?=\s*[{*])/gm, "$1")
+      .replace(
+        /^(\s*(?:import|export)\s*\{)([^}]*)(\})/gm,
+        (_, open: string, names: string, close: string) =>
+          open + names.replace(/\btype\s+/g, "") + close,
+      )
+  );
+}
+
 // The relative imports of a source text, as written ("./bundle", "../x"):
-// a string after `from` (`import ... from`, `export ... from`), after a
-// bare `import`, or in `import(...)`, dynamic or in a type. Comments,
-// templates and regular expressions are skipped, so that an import written
-// in one is not read.
+// static and dynamic, type-only too. Bun's transpiler reads them, past
+// comments, strings, templates and regular expressions; it throws on a text
+// it cannot parse. An `import("./x")` it does not report as a dynamic import
+// is one in a type (or in a comment or a string): it throws for one, as it
+// cannot be told from the others; write `import type` instead.
 export function importsOf(text: string): string[] {
-  const found = new Set<string>();
-  const tokens = tokensOf(text);
-  tokens.forEach((t, i) => {
-    if (t.kind !== "string" || !/^\.{1,2}\//.test(t.value)) return;
-    const before = tokens[i - 1];
-    const two = tokens[i - 2];
-    if (
-      (before?.kind === "word" &&
-        (before.value === "from" || before.value === "import")) ||
-      (before?.value === "(" &&
-        two?.kind === "word" &&
-        two.value === "import" &&
-        tokens[i + 1]?.value === ")")
-    ) {
-      found.add(t.value);
-    }
-  });
-  return [...found];
-}
-
-interface Token {
-  kind: "word" | "string" | "punct";
-  value: string;
-}
-
-// Words that a regular expression can follow, unlike a value.
-const BEFORE_REGEX = new Set([
-  "return",
-  "typeof",
-  "instanceof",
-  "in",
-  "of",
-  "new",
-  "delete",
-  "void",
-  "throw",
-  "case",
-  "do",
-  "else",
-  "yield",
-  "await",
-]);
-
-// The tokens of a source text that the imports are read from: words,
-// strings (their value) and punctuation. Comments, templates and regular
-// expressions are passed over; numbers and other words are words.
-export function tokensOf(text: string): Token[] {
-  const tokens: Token[] = [];
-  let i = 0;
-  // Whether a "/" here starts a regular expression: not after a value.
-  const regexAllowed = () => {
-    const last = tokens[tokens.length - 1];
-    if (last === undefined) return true;
-    if (last.kind === "string") return false;
-    if (last.kind === "word") return BEFORE_REGEX.has(last.value);
-    return !(last.value === ")" || last.value === "]" || last.value === "}");
-  };
-  // The end of a template that starts at `start` (the backtick), past its
-  // ${...} parts, strings and nested templates.
-  const skipTemplate = (start: number): number => {
-    let j = start + 1;
-    while (j < text.length && text[j] !== "`") {
-      if (text[j] === "\\") j += 2;
-      else if (text[j] === "$" && text[j + 1] === "{") {
-        let depth = 1;
-        j += 2;
-        while (j < text.length && depth > 0) {
-          const c = text[j];
-          if (c === "{") depth++;
-          else if (c === "}") depth--;
-          else if (c === "`") j = skipTemplate(j) - 1;
-          else if (c === '"' || c === "'") j = skipString(j) - 1;
-          j++;
-        }
-      } else j++;
-    }
-    return j + 1;
-  };
-  const skipString = (start: number): number => {
-    const quote = text[start];
-    let j = start + 1;
-    while (j < text.length && text[j] !== quote && text[j] !== "\n") {
-      j += text[j] === "\\" ? 2 : 1;
-    }
-    return j + 1;
-  };
-  while (i < text.length) {
-    const c = text[i] ?? "";
-    const next = text[i + 1];
-    if (/\s/.test(c)) i++;
-    else if (c === "/" && next === "/") {
-      const end = text.indexOf("\n", i);
-      i = end < 0 ? text.length : end;
-    } else if (c === "/" && next === "*") {
-      const end = text.indexOf("*/", i + 2);
-      i = end < 0 ? text.length : end + 2;
-    } else if (c === '"' || c === "'") {
-      const end = skipString(i);
-      tokens.push({ kind: "string", value: text.slice(i + 1, end - 1) });
-      i = end;
-    } else if (c === "`") {
-      i = skipTemplate(i);
-      tokens.push({ kind: "string", value: "" });
-    } else if (c === "/" && regexAllowed()) {
-      let j = i + 1;
-      let inClass = false;
-      while (j < text.length && text[j] !== "\n") {
-        const d = text[j];
-        if (d === "\\") j++;
-        else if (d === "[") inClass = true;
-        else if (d === "]") inClass = false;
-        else if (d === "/" && !inClass) break;
-        j++;
-      }
-      i = j + 1;
-      while (i < text.length && /[a-z]/i.test(text[i] ?? "")) i++;
-      tokens.push({ kind: "string", value: "" });
-    } else if (/[\w$]/.test(c)) {
-      let j = i;
-      while (j < text.length && /[\w$]/.test(text[j] ?? "")) j++;
-      tokens.push({ kind: "word", value: text.slice(i, j) });
-      i = j;
-    } else {
-      tokens.push({ kind: "punct", value: c });
-      i++;
-    }
+  const relative = (path: string) => /^\.{1,2}\//.test(path);
+  const found = transpiler
+    .scanImports(withTypeImports(text))
+    .map((i) => i.path)
+    .filter(relative);
+  const calls = [
+    ...text.matchAll(/\bimport\s*\(\s*["'](\.{1,2}\/[^"']+)["']\s*\)/g),
+  ].flatMap((m) => (m[1] === undefined ? [] : [m[1]]));
+  const unread = calls.filter((c) => !found.includes(c));
+  if (unread.length > 0) {
+    throw new Error(
+      `import(${unread.map((u) => JSON.stringify(u)).join(", ")}) is no dynamic import: in a type, write import type instead (or reword the comment or string)`,
+    );
   }
-  return tokens;
+  return [...new Set(found)];
 }
 
 // The import graph of the .ts files under `root`, by path relative to it,
@@ -159,7 +67,13 @@ export function importGraph(root: string): Map<string, string[]> {
   const graph = new Map<string, string[]>();
   for (const file of files.sort()) {
     const text = readFileSync(join(root, file), "utf8");
-    const targets = importsOf(text).flatMap((spec) => {
+    let specs: string[];
+    try {
+      specs = importsOf(text);
+    } catch (e) {
+      throw new Error(`${file}: ${e instanceof Error ? e.message : String(e)}`);
+    }
+    const targets = specs.flatMap((spec) => {
       const base = posix.normalize(posix.join(posix.dirname(file), spec));
       const target = [base, `${base}.ts`, posix.join(base, "index.ts")].find(
         (p) => known.has(p),
@@ -266,7 +180,13 @@ export function layerProblems(graph: ReadonlyMap<string, string[]>): string[] {
 }
 
 if (import.meta.main) {
-  const graph = importGraph("src");
+  let graph: Map<string, string[]>;
+  try {
+    graph = importGraph("src");
+  } catch (e) {
+    console.error(`check-deps: ${e instanceof Error ? e.message : String(e)}`);
+    process.exit(1);
+  }
   const cycles = cyclesOf(graph);
   const problems = layerProblems(graph);
   for (const c of cycles) problems.push(`import cycle: ${c.join(", ")}`);

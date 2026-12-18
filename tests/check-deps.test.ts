@@ -10,47 +10,56 @@ import {
   layerProblems,
 } from "../scripts/check-deps";
 
-test("importsOf reads the relative imports: type-only, re-exports, bare and import()", () => {
+test("importsOf reads the relative imports: type-only, re-exports, bare and dynamic", () => {
   const text = [
     'import { a } from "./a";',
     'import type { B } from "../b";',
     "import {",
-    "  c,",
-    "  d,",
+    "  type C,",
+    "  type D,",
     '} from "./c";',
+    'import type * as NS from "./ns";',
     'export { e } from "./e";',
+    'export type { F } from "./f";',
+    "export type Alias = string;",
     'import "./side-effect";',
-    'const { f } = await import("./dynamic");',
-    '  draft: import("../records/propose").Proposal | null;',
-    'const g = await import("node:fs");',
-    'import { readFileSync } from "node:fs";',
+    'const { g } = await import("./dynamic");',
+    'const h = await import("node:fs");',
     '// import { x } from "./commented";',
-    '// moved from import("../cli/shared")',
-    'const h = 1; // lazy: import("./trailing")',
-    '/* import("./block") */',
-    "/**",
-    ' * @see import("./doc")',
-    " */",
+    '/* import { y } from "./block" */',
     'const url = "https://example.com/import";',
+    // Places a hand-written tokenizer misreads (code review of ADR-132).
     "const re = /\\/*$/;",
     'const p = "a/*";',
     'import { late } from "./late";',
     // biome-ignore lint/suspicious/noTemplateCurlyInString: a template in the source text
-    'const q = `import("./in-template") ${"}"} ${`import("./nested")`}`;',
-    "const r = 'import(\"./in-string\")';",
-    'const div = a / b; import { afterDivision } from "./after-division";',
-    "/* closes */",
+    'const s = `${v.replace(/"/g, "")}`;',
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: a template in the source text
+    "const n = x! / 2 + `/${y}`;",
+    "if (x) /`/.test(y);",
+    'import { last } from "./last";',
   ].join("\n");
   expect(importsOf(text).sort()).toEqual([
     "../b",
-    "../records/propose",
     "./a",
-    "./after-division",
     "./c",
     "./dynamic",
     "./e",
+    "./f",
+    "./last",
     "./late",
+    "./ns",
     "./side-effect",
+  ]);
+});
+
+test("importsOf refuses an import() in a type, and a text it cannot parse", () => {
+  expect(() => importsOf('let x: import("./t").T;')).toThrow(
+    'import("./t") is no dynamic import',
+  );
+  expect(() => importsOf("const x = `unterminated")).toThrow();
+  expect(importsOf('#!/usr/bin/env bun\nimport { a } from "./a";')).toEqual([
+    "./a",
   ]);
 });
 

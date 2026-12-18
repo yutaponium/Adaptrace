@@ -12,9 +12,11 @@ import { withRecordedContent } from "../core/record-kind";
 import { newStamps } from "../core/stamps";
 import { safeWords } from "../core/text";
 import { fence, parseAnswer, runCommand } from "../llm/llm";
+import type { Proposal } from "../records/propose";
 import {
   type ConflictPair,
   changedBy,
+  type JudgedPair,
   type OpenRequest,
   overlapPairs,
   requestReach,
@@ -440,10 +442,10 @@ export interface MeetingResult {
   // For the customer, customerView of the plan.
   plan: MeetingPlan;
   // Pair judgments with their reasons: internal meetings only.
-  judged: import("./conflicts").JudgedPair[] | null;
+  judged: JudgedPair[] | null;
   decide: string[];
   invitation: { invitation: Invitation | null; error?: string } | null;
-  draft: import("../records/propose").Proposal | null;
+  draft: Proposal | null;
   // In a preview: the draft's path already exists, so --write would refuse.
   exists?: string | null;
   writeError: string | null;
