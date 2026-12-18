@@ -49,11 +49,7 @@ import {
 import { type Stamp, withModified } from "./stamps";
 
 export type MigrateStep =
-  | "dates"
-  | "baseline"
-  | "hash"
-  | "reviewed"
-  | "dependencies";
+  "dates" | "baseline" | "hash" | "reviewed" | "dependencies";
 
 export interface MigrateChange {
   path: string;
