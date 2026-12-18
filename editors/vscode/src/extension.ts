@@ -262,6 +262,10 @@ class BundleChecker implements vscode.Disposable {
   // Whether the CLI has what the Quick Fix needs (info's features):
   // undefined until a check asked it.
   quickFix: boolean | undefined;
+  // Why the Quick Fix is off, as last told in the output.
+  private quickFixReason: string | undefined;
+  // Set by dispose: a check still awaited (the Quick Fix) shows nothing.
+  private disposed = false;
 
   constructor(
     readonly folder: vscode.WorkspaceFolder,
@@ -302,6 +306,7 @@ class BundleChecker implements vscode.Disposable {
   }
 
   schedule(): void {
+    if (this.disposed) return;
     if (this.timer !== undefined) clearTimeout(this.timer);
     this.timer = setTimeout(() => {
       this.timer = undefined;
@@ -318,6 +323,7 @@ class BundleChecker implements vscode.Disposable {
   private running: Promise<void> = Promise.resolve();
 
   check(): Promise<void> {
+    if (this.disposed) return Promise.resolve();
     const run = this.runCheck();
     this.running = run;
     return run;
@@ -352,9 +358,10 @@ class BundleChecker implements vscode.Disposable {
     try {
       // Thrown here, a failure is shown as the others are.
       const cwd = this.runDir();
-      // Once a checker, at its first check: a new CLI is taken up when the
-      // settings change (rebuild).
-      if (this.quickFix === undefined) {
+      // Asked until the CLI has it: an update of Adaptrace, or an info
+      // that failed once, is taken up at the next check. The reason is
+      // told once while it stays the same.
+      if (this.quickFix !== true) {
         const support = await runCli(
           command,
           ["info", "--format", "json"],
@@ -369,7 +376,15 @@ class BundleChecker implements vscode.Disposable {
         );
         if (generation !== this.generation) return;
         this.quickFix = support.ok;
-        if (!support.ok) {
+        if (support.ok) {
+          if (this.quickFixReason !== undefined) {
+            this.output.appendLine(
+              `The Quick Fix to record a change is on for ${this.bundleDir}.`,
+            );
+          }
+          this.quickFixReason = undefined;
+        } else if (support.reason !== this.quickFixReason) {
+          this.quickFixReason = support.reason;
           this.output.appendLine(
             `The Quick Fix to record a change is off for ${this.bundleDir}: ${support.reason}`,
           );
@@ -534,7 +549,9 @@ class BundleChecker implements vscode.Disposable {
   }
 
   dispose(): void {
+    this.disposed = true;
     if (this.timer !== undefined) clearTimeout(this.timer);
+    this.timer = undefined;
     this.generation++;
     this.stopRunning();
     this.clear();
@@ -915,6 +932,18 @@ export function activate(context: vscode.ExtensionContext): void {
         (await checker.run(planned.args)).stdout,
       );
       if (!(await approve(target.relative, preview))) return;
+      // Typed into while the choices were open: the write would go under
+      // a buffer the next save could put back over the record.
+      if (
+        vscode.workspace.textDocuments.some(
+          (d) => pathKey(d.uri.fsPath) === key && d.isDirty,
+        )
+      ) {
+        void vscode.window.showWarningMessage(
+          "Adaptrace: nothing was recorded. The document has changes not saved since the record began: save it, then record again.",
+        );
+        return;
+      }
       const written = await checker.run(
         writeArgs(preview.args, preview.fileSha256),
       );
