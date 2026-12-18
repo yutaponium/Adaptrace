@@ -108,23 +108,22 @@ export function changedDependenciesOf(stdout: string, path: string): string[] {
 }
 
 // The changed dependencies a review would count as reviewed too, which
-// review takes only with --ack each (ADR-072): those that are not the
-// because of a request it settles. None for a record that is no review.
+// review takes only with --ack each (ADR-072): as the CLI's check takes
+// them, those no review request of the document is because of, settled
+// or kept (a request keeps the document listed). None when the record
+// planned is no review (stamp, as recordArgs may fall back to).
 export function acksOf(
-  choice: RecordChoice,
+  planned: PlannedRecord,
   requests: readonly ReviewRequest[],
   changed: readonly string[],
 ): string[] {
-  if (choice.mode === "stamp") return [];
-  const settled = new Set(
-    (choice.settle === "all"
-      ? requests.flatMap((r) => (r.because === null ? [] : [r.because]))
-      : choice.settle === "none"
-        ? []
-        : choice.settle
-    ).map(bundleRelative),
+  if (planned.command === "stamp") return [];
+  const requested = new Set(
+    requests.flatMap((r) =>
+      r.because === null ? [] : [bundleRelative(r.because)],
+    ),
   );
-  return changed.filter((d) => !settled.has(bundleRelative(d)));
+  return changed.filter((d) => !requested.has(bundleRelative(d)));
 }
 
 // What the person chose (research R4, R5).
@@ -305,13 +304,14 @@ export interface Recordable {
 
 // Two issues of one document, such as missing-generated and
 // stale-generated: what both commands record, and the mark shown first.
+// No command left (records empty) stays so, whatever issue comes next:
+// recordablesOf leaves such a document out at the end.
 export function mergeRecordable(
   before: Recordable | undefined,
   next: Recordable,
-): Recordable | undefined {
+): Recordable {
   if (before === undefined) return next;
   const records = before.records.filter((r) => next.records.includes(r));
-  if (records.length === 0) return undefined;
   return {
     relative: next.relative,
     kind:

@@ -48,7 +48,7 @@
 - **Rationale**: `--because` は、依頼を `because` の文書で選ぶ。`because` のない依頼は個別に選べないので、すべてを選んだときだけ済ませられる
 - **制約**: `because` のない依頼は、一部の選択に含められない。一覧では、その旨を説明に書く
 - **Alternatives considered**: `review` に依頼の番号で選ぶオプションを加える：今回の範囲では、`because` のない依頼はまれなので加えない
-- **追加（実装のレビューで判明）**: 依存先より古い文書（`stale` の `older-than-dependency`）の見直しは、その依存先の変更も見直したことになるので、`review` は依存先ごとの `--ack` がないと断る（ADR-072）。済ませる依頼の `because` にない依存先を示し、その変更も見たかをモーダルで確認する。確認できたら、依存先ごとに `--ack` を付ける。skill「adaptrace-review」と同じ扱いである。`validate` の `records` も、記録のない文書では `review` を含めない。`review` は、記録のない文書を `--meaning-changed` なしでは断るためである
+- **追加（実装のレビューで判明）**: 依存先より古い文書（`stale` の `older-than-dependency`）の見直しは、その依存先の変更も見直したことになるので、`review` は依存先ごとの `--ack` がないと断る（ADR-072）。見直しの依頼の `because` にない依存先を示し（済ませない依頼のものも除く。CLIの判定と同じ）、その変更も見たかをモーダルで確認する。確認できたら、依存先ごとに `--ack` を付ける。skill「adaptrace-review」と同じ扱いである。`validate` の `records` も、記録のない文書では `review` を含めない。`review` は、記録のない文書を `--meaning-changed` なしでは断るためである
 
 ## R6：記録する人の設定
 

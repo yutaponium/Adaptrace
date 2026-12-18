@@ -299,25 +299,32 @@ describe("mergeRecordable", () => {
     expect(mergeRecordable(undefined, stale)).toEqual(stale);
     expect(mergeRecordable(stale, added)).toEqual(added);
     expect(mergeRecordable(added, stale)).toEqual(added);
-    expect(
-      mergeRecordable({ ...stale, records: ["review"] }, added),
-    ).toBeUndefined();
+    // None in common stays none, whatever comes next.
+    const none = mergeRecordable({ ...stale, records: ["review"] }, added);
+    expect(none.records).toEqual([]);
+    expect(mergeRecordable(none, stale).records).toEqual([]);
   });
 });
 
 describe("acks (ADR-072)", () => {
-  test("a review covers the changed dependencies that no settled request names", () => {
-    const changed = ["/d/x.md", "/d/z.md"];
-    expect(acksOf({ mode: "review", settle: "all" }, TWO, changed)).toEqual([
-      "/d/z.md",
-    ]);
-    expect(
-      acksOf({ mode: "review", settle: ["/d/y.md"] }, TWO, changed),
-    ).toEqual(["/d/x.md", "/d/z.md"]);
-    expect(acksOf({ mode: "review", settle: "none" }, TWO, changed)).toEqual(
-      changed,
+  test("a review covers the changed dependencies that no request names", () => {
+    // The CLI leaves out the because of every request, settled or kept:
+    // a kept request keeps the document listed.
+    const changed = ["d/x.md", "/d/z.md"];
+    const acks = (choice: RecordChoice, requests = TWO) =>
+      acksOf(args(choice, requests), requests, changed);
+    expect(acks({ mode: "review", settle: "all" })).toEqual(["/d/z.md"]);
+    expect(acks({ mode: "review", settle: ["/d/y.md"] })).toEqual(["/d/z.md"]);
+    expect(acks({ mode: "review", settle: "none" })).toEqual(["/d/z.md"]);
+    expect(acks({ mode: "review", settle: "none" }, [])).toEqual(changed);
+    // A record that is no review, or that falls back to stamp, takes none.
+    expect(acks({ mode: "stamp", settle: "all" })).toEqual([]);
+    expect(acks({ mode: "review-meaning-changed", settle: "none" })).toEqual(
+      [],
     );
-    expect(acksOf({ mode: "stamp", settle: "all" }, TWO, changed)).toEqual([]);
+    expect(acks({ mode: "review-meaning-changed", settle: "all" }, [])).toEqual(
+      [],
+    );
     expect(
       recordArgs(
         TASK,
@@ -374,7 +381,7 @@ describe("acks (ADR-072)", () => {
     expect(() => parsePreview(without, "")).toThrow();
     const refused = await cli(without.args);
     expect(() => parsePreview(without, refused)).toThrow("review refused");
-    const acks = acksOf(choice, [], changed);
+    const acks = acksOf(without, [], changed);
     const planned = recordArgs(
       "tasks/sender.md",
       dir,

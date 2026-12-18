@@ -3,20 +3,20 @@ type: Decision
 title: VS Codeの拡張機能の記録のQuick Fixのために、CLIに記録できるコマンドと内容の確認を加える
 state: accepted
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-18T17:43:00Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-18T17:58:55Z }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-18T18:02:41Z }
 depends_on:
   - /decisions/adr-125-vscode-extension.md
   - /decisions/adr-129-spec-kit-pilot.md
   - /decisions/adr-105-write-conflict-check.md
   - /decisions/adr-078-frontmatter-by-tools.md
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-18T17:58:55Z }
-content_sha256: { frontmatter: "v1:1aa30b29333ca7bdc6a80be6272c1e6d6fc655ed630000c2309d2baa0f9347b8", body: "v1:207e2d2db47a73aa46ca1e44e7e91fbacb128c190055849cf58d68a423c0e7d4" }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-18T18:02:41Z }
+content_sha256: { frontmatter: "v1:1aa30b29333ca7bdc6a80be6272c1e6d6fc655ed630000c2309d2baa0f9347b8", body: "v1:2dbde4bd9545842ccab349043c1dc24d0747e6d082be95e8ffd719c8afa9785a" }
 verified: { by: claude-code/claude-opus-5-5, at: 2026-12-18T17:43:10Z }
 dependency_versions:
-  /decisions/adr-078-frontmatter-by-tools.md: { by: claude-code/claude-opus-5-5, at: 2026-12-07T18:41:55Z, of: 1aa30b29/207e2d2d }
-  /decisions/adr-105-write-conflict-check.md: { by: claude-code/claude-opus-5-5, at: 2026-12-13T17:21:07Z, of: 1aa30b29/207e2d2d }
-  /decisions/adr-125-vscode-extension.md: { by: claude-code/claude-opus-5-5, at: 2026-12-17T04:39:40Z, of: 1aa30b29/207e2d2d }
-  /decisions/adr-129-spec-kit-pilot.md: { by: claude-code/claude-opus-5-5, at: 2026-12-18T17:22:23Z, of: 1aa30b29/207e2d2d }
+  /decisions/adr-078-frontmatter-by-tools.md: { by: claude-code/claude-opus-5-5, at: 2026-12-07T18:41:55Z, of: 1aa30b29/2dbde4bd }
+  /decisions/adr-105-write-conflict-check.md: { by: claude-code/claude-opus-5-5, at: 2026-12-13T17:21:07Z, of: 1aa30b29/2dbde4bd }
+  /decisions/adr-125-vscode-extension.md: { by: claude-code/claude-opus-5-5, at: 2026-12-17T04:39:40Z, of: 1aa30b29/2dbde4bd }
+  /decisions/adr-129-spec-kit-pilot.md: { by: claude-code/claude-opus-5-5, at: 2026-12-18T17:22:23Z, of: 1aa30b29/2dbde4bd }
 ---
 
 # ADR-130: VS Codeの拡張機能の記録のQuick Fixのために、CLIに記録できるコマンドと内容の確認を加える
@@ -40,7 +40,7 @@ dependency_versions:
   - `E` の「見直し（意味は同じ）」：`review`
   - `E` の「見直し（意味が変わった）」：済ませる依頼があれば `review --meaning-changed --because ...`、なければ `stamp`。`review` は `--keep-requests` と `--meaning-changed` を同時に受け付けないため
   - 依頼は一覧から選ばせる。すべてなら依頼の指定なし、一部なら `--because`、なしなら `--keep-requests`。`because` のない依頼は、すべてを選んだときだけ済む
-  - 見直しで、済ませる依頼の `because` にない依存先が文書の記録の後に変わっていれば（`older-than-dependency`）、その変更も見たかを確認し、依存先ごとに `--ack` を付ける（ADR-072）
+  - 見直しで、見直しの依頼の `because` にない依存先が文書の記録の後に変わっていれば（`older-than-dependency`）、その変更も見たかを確認し、依存先ごとに `--ack` を付ける（ADR-072）
 - 記録する人は、拡張機能の設定 `adaptrace.actor` だけで指定する。ユーザーの設定だけで変えられるようにする（`scope: machine`）。空なら記録しない
 
 ## 理由

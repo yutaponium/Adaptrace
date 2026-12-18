@@ -37,6 +37,7 @@ import {
   writeArgs,
 } from "./record";
 import {
+  ADDED,
   adviceOf,
   BADGES,
   bundleRelative,
@@ -448,17 +449,19 @@ class BundleChecker implements vscode.Disposable {
         list.push({ range: diagnostic.range, code: issue.code, advice });
         advices.set(key, list);
       }
-      const kind = markOf(issue);
-      if (kind !== undefined && issue.records !== undefined) {
+      // Every issue a record answers counts, one with no records too:
+      // a command one of them refuses is not offered (mergeRecordable).
+      if (issue.code === ADDED || issue.code === TO_RECORD) {
         const relative = bundleRelative(issue.file);
         const key = pathKey(resolve(this.bundleDir, relative));
-        const merged = mergeRecordable(recordables.get(key), {
-          relative,
-          kind,
-          records: issue.records,
-        });
-        if (merged === undefined) recordables.delete(key);
-        else recordables.set(key, merged);
+        recordables.set(
+          key,
+          mergeRecordable(recordables.get(key), {
+            relative,
+            kind: issue.code === ADDED ? "added" : "to-record",
+            records: issue.records ?? [],
+          }),
+        );
       }
     }
     for (const doc of stale) {
@@ -474,6 +477,9 @@ class BundleChecker implements vscode.Disposable {
     }
     this.clear();
     this.advices = advices;
+    for (const [key, r] of recordables) {
+      if (r.records.length === 0) recordables.delete(key);
+    }
     this.recordables = recordables;
     for (const [path, list] of byFile) {
       const uri = vscode.Uri.file(path);
@@ -888,20 +894,22 @@ export function activate(context: vscode.ExtensionContext): void {
         mode.mode === "stamp" ? "all" : await chooseSettle(requests);
       if (settle === undefined) return;
       const choice: RecordChoice = { mode: mode.mode, settle };
+      const plan = (acks: string[] = []) =>
+        recordArgs(
+          target.relative,
+          checker.bundleDir,
+          actor,
+          choice,
+          requests,
+          acks,
+        );
       const acks = acksOf(
-        choice,
+        plan(),
         requests,
         stale === null ? [] : changedDependenciesOf(stale, target.relative),
       );
       if (acks.length > 0 && !(await confirmAcks(acks))) return;
-      const planned = recordArgs(
-        target.relative,
-        checker.bundleDir,
-        actor,
-        choice,
-        requests,
-        acks,
-      );
+      const planned = plan(acks);
       const preview = parsePreview(
         planned,
         (await checker.run(planned.args)).stdout,
