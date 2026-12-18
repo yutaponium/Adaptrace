@@ -125,6 +125,7 @@ export function inTools(message: string): string {
 // record's reason, a file's content or diff) is left as it is.
 const TEXT_KEYS = new Set([
   "message",
+  "summary",
   "advice",
   "error",
   "fix",

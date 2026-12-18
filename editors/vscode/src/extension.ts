@@ -19,6 +19,7 @@ import {
 import * as vscode from "vscode";
 import { cliEnv, NOT_FOUND, resolveCommand } from "./command";
 import {
+  adviceOf,
   BADGES,
   bundleRelative,
   type Issue,
@@ -28,6 +29,7 @@ import {
   markTooltip,
   parseIssues,
   parseStale,
+  problemText,
   type StaleDocument,
   type Summary,
   statusText,
@@ -35,6 +37,33 @@ import {
 } from "./report";
 
 const DEBOUNCE_MS = 400;
+
+// What to do about an issue the Problems panel shows by its short line,
+// shown on hover (adviceHover).
+interface Advice {
+  range: vscode.Range;
+  code: string;
+  advice: string;
+}
+
+// The advice of the issues at a position, as a hover beside the issues'
+// own lines that VS Code shows there.
+function adviceHover(
+  found: readonly Advice[],
+  position: vscode.Position,
+): vscode.Hover | undefined {
+  const here = found.filter((a) => a.range.contains(position));
+  if (here.length === 0) return undefined;
+  const text = new vscode.MarkdownString();
+  for (const [n, { code, advice }] of here.entries()) {
+    if (n > 0) text.appendMarkdown("\n\n---\n\n");
+    text.appendMarkdown("**Adaptrace** ");
+    // As text: the advice has <document> and other characters Markdown
+    // would read.
+    text.appendText(`(${code}): ${advice}`);
+  }
+  return new vscode.Hover(text);
+}
 const MAX_BUFFER = 64 * 1024 * 1024;
 
 interface Run {
@@ -202,6 +231,8 @@ class BundleChecker implements vscode.Disposable {
     { path: string; relative: string; kinds: MarkKind[] }
   >();
   failed = false;
+  // The advice of the issues shown, by pathKey of the file.
+  advices = new Map<string, Advice[]>();
 
   constructor(
     readonly folder: vscode.WorkspaceFolder,
@@ -321,6 +352,7 @@ class BundleChecker implements vscode.Disposable {
 
   private show(issues: Issue[], stale: StaleDocument[]): void {
     const byFile = new Map<string, vscode.Diagnostic[]>();
+    const advices = new Map<string, Advice[]>();
     const add = (file: string, diagnostic: vscode.Diagnostic) => {
       const path = resolve(this.bundleDir, bundleRelative(file));
       const list = byFile.get(path) ?? [];
@@ -331,7 +363,7 @@ class BundleChecker implements vscode.Disposable {
       const line = (issue.line ?? 1) - 1;
       const diagnostic = new vscode.Diagnostic(
         new vscode.Range(line, 0, line, Number.MAX_SAFE_INTEGER),
-        issue.message,
+        problemText(issue),
         issue.severity === "error"
           ? vscode.DiagnosticSeverity.Error
           : markOf(issue) !== undefined
@@ -341,6 +373,15 @@ class BundleChecker implements vscode.Disposable {
       diagnostic.source = "adaptrace";
       diagnostic.code = issue.code;
       add(issue.file, diagnostic);
+      const advice = adviceOf(issue);
+      if (advice !== undefined) {
+        const key = pathKey(
+          resolve(this.bundleDir, bundleRelative(issue.file)),
+        );
+        const list = advices.get(key) ?? [];
+        list.push({ range: diagnostic.range, code: issue.code, advice });
+        advices.set(key, list);
+      }
     }
     for (const doc of stale) {
       if (doc.done) continue;
@@ -354,6 +395,7 @@ class BundleChecker implements vscode.Disposable {
       add(doc.path, diagnostic);
     }
     this.clear();
+    this.advices = advices;
     for (const [path, list] of byFile) {
       const uri = vscode.Uri.file(path);
       this.diagnostics.set(uri, list);
@@ -374,6 +416,7 @@ class BundleChecker implements vscode.Disposable {
   private clear(): void {
     for (const uri of this.shown) this.diagnostics.delete(uri);
     this.shown = [];
+    this.advices = new Map();
     this.setMarks(new Map());
   }
 
@@ -550,6 +593,18 @@ export function activate(context: vscode.ExtensionContext): void {
     status,
     marks,
     vscode.window.registerFileDecorationProvider(marks),
+    vscode.languages.registerHoverProvider(
+      { scheme: "file" },
+      {
+        provideHover: (document, position) =>
+          adviceHover(
+            checkers.flatMap(
+              (c) => c.advices.get(pathKey(document.uri.fsPath)) ?? [],
+            ),
+            position,
+          ),
+      },
+    ),
     {
       dispose: () => {
         if (rebuildTimer !== undefined) clearTimeout(rebuildTimer);

@@ -11,6 +11,22 @@ export interface Issue {
   file: string;
   line?: number;
   message: string;
+  // A short line of what is wrong, and what to do, when validate gives the
+  // message in those two parts. An older CLI gives neither.
+  summary?: string;
+  advice?: string;
+}
+
+// What the Problems panel shows of an issue: its short line when there is
+// one, and the advice apart (adviceOf), on hover.
+export function problemText(issue: Issue): string {
+  return issue.summary ?? issue.message;
+}
+
+// The advice of an issue shown on hover: only when the Problems panel
+// shows the short line, as the whole message has it otherwise.
+export function adviceOf(issue: Issue): string | undefined {
+  return issue.summary === undefined ? undefined : issue.advice;
 }
 
 // One document of `adaptrace stale --format json`.
@@ -116,6 +132,11 @@ export function parseIssues(stdout: string): Issue[] {
         ? { line: item.line }
         : {}),
       message: item.message,
+      // Both or neither: a short line without its advice would lose what
+      // to do.
+      ...(typeof item.summary === "string" && typeof item.advice === "string"
+        ? { summary: item.summary, advice: item.advice }
+        : {}),
     };
   });
 }

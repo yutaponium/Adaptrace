@@ -9,11 +9,13 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  adviceOf,
   bundleRelative,
   marksOf,
   markTooltip,
   parseIssues,
   parseStale,
+  problemText,
   statusText,
   summarize,
 } from "../../editors/vscode/src/report";
@@ -49,6 +51,36 @@ describe("parseIssues", () => {
     );
     expect(issues[0]?.line).toBe(3);
     expect(issues[1]?.line).toBeUndefined();
+  });
+
+  test("shows the short line, and the advice apart, only when both are given", () => {
+    const issues = parseIssues(
+      JSON.stringify([
+        {
+          severity: "warning",
+          code: "stale-generated",
+          file: "x.md",
+          message: "the content (body) changed: record it",
+          summary: "the body changed after its last record",
+          advice: "record it",
+        },
+        // An older CLI, and a short line without its advice.
+        { severity: "warning", code: "a", file: "y.md", message: "m" },
+        {
+          severity: "warning",
+          code: "b",
+          file: "z.md",
+          message: "m",
+          summary: "s",
+        },
+      ]),
+    );
+    expect(issues.map(problemText)).toEqual([
+      "the body changed after its last record",
+      "m",
+      "m",
+    ]);
+    expect(issues.map(adviceOf)).toEqual(["record it", undefined, undefined]);
   });
 
   test("gives the message of what the CLI refused", async () => {

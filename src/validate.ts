@@ -31,7 +31,13 @@ export interface Issue {
   code: string;
   file: string;
   line?: number;
+  // The whole text: what is wrong, then what to do about it.
   message: string;
+  // When the message carries advice, the two parts apart: a short line of
+  // what is wrong, for a list such as an editor's problems, and what to do.
+  // message stays whole, for the text output and for readers before them.
+  summary?: string;
+  advice?: string;
 }
 
 const LOG_DATE_HEADING = /^##\s+(.*)$/;

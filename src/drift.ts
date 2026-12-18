@@ -36,16 +36,26 @@ export function missingDateIssues(bundle: Bundle): Issue[] {
       // Not when validate already warns about generated (invalid-generated,
       // or invalid-datetime for an at it cannot read): a person fixes those.
       .filter((c) => !hasContentDate(c) && !generatedWarned(c))
-      .map((c) => ({
-        severity: "warning" as const,
-        code: "missing-generated",
-        file: c.path,
-        line: 1,
+      .map((c) => {
+        const summary =
+          "no readable 'generated.at' with the date of the content, so it cannot be compared";
         // What the bundle needs comes first, as in the entry check; then a
         // record that does not follow the rules is fixed as the entry check
         // tells it (ADR-084), and one never recorded is recorded by stamp.
-        message: `no readable 'generated.at' with the date of the content, so it cannot be compared (${bundleAdvice(bundle, c) ?? formAdviceOf(c) ?? "record it with 'adaptrace stamp'"})`,
-      }))
+        const advice =
+          bundleAdvice(bundle, c) ??
+          formAdviceOf(c) ??
+          "record it with 'adaptrace stamp'";
+        return {
+          severity: "warning" as const,
+          code: "missing-generated",
+          file: c.path,
+          line: 1,
+          message: `${summary} (${advice})`,
+          summary,
+          advice,
+        };
+      })
   );
 }
 
@@ -191,12 +201,15 @@ export function driftIssues(
     const sides = hashDrift(concept);
     if (sides === null) continue;
     if (sides.length === 0) continue;
+    const advice = `${staleAdvice(bundle, concept, sides)}; a generated or verified written by hand leaves content_sha256 as it was`;
     issues.push({
       severity: "warning",
       code: "stale-generated",
       file: concept.path,
       line: 1,
-      message: `the content (${sides.map((s) => (s === "frontmatter" ? "frontmatter: title, dependency keys or sources" : s)).join("; ")}) changed after Adaptrace last wrote or recorded it (content_sha256) without a new generated or verified: ${staleAdvice(bundle, concept, sides)}; a generated or verified written by hand leaves content_sha256 as it was`,
+      message: `the content (${sides.map((s) => (s === "frontmatter" ? "frontmatter: title, dependency keys or sources" : s)).join("; ")}) changed after Adaptrace last wrote or recorded it (content_sha256) without a new generated or verified: ${advice}`,
+      summary: `the ${sides.join(" and ")} changed after its last record`,
+      advice,
     });
   }
   return issues;
@@ -374,16 +387,19 @@ export function missingHashIssues(bundle: Bundle): Issue[] {
       );
     })
     .map((c) => {
-      const what =
-        baselineHash(c.frontmatter).kind === "unknown-method"
-          ? "content_sha256 uses a method this version does not know"
-          : "it has no content_sha256 (the hash of the content Adaptrace last wrote or recorded)";
+      const unknown = baselineHash(c.frontmatter).kind === "unknown-method";
+      const what = unknown
+        ? "content_sha256 uses a method this version does not know"
+        : "it has no content_sha256 (the hash of the content Adaptrace last wrote or recorded)";
+      const advice = uncheckedAdvice(bundle, c);
       return {
         severity: "warning" as const,
         code: "missing-content-hash",
         file: c.path,
         line: 1,
-        message: `${what}, so a change made without a record is not checked (${uncheckedAdvice(bundle, c)})`,
+        message: `${what}, so a change made without a record is not checked (${advice})`,
+        summary: `${unknown ? "content_sha256 of an unknown method" : "no content_sha256"}, so a change made without a record is not checked`,
+        advice,
       };
     });
 }
