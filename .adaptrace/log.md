@@ -1,5 +1,9 @@
 # 変更履歴
 
+## 2026-12-19
+
+* **Create**: [ADR-129](/decisions/adr-129-spec-kit-pilot.md) を作成した。仕様駆動開発のツールにSpec Kit（v1.5.1、MIT）を使い、VS Codeの拡張機能の記録のQuick Fixで試行する。Spec Kitのファイルはコミットし、skillは利用者が呼んだときだけ動かす。判断の理由はこれまでどおりADRに書く（メンテナーの判断）。cc-sdd、OpenSpec、Kiroは採らなかった
+
 ## 2026-12-17
 
 * **Create**: [ADR-125](/decisions/adr-125-vscode-extension.md) を作成した。VS Codeの拡張機能を `editors/vscode/` に置き、人が保存した後に `validate --strict` と `stale` を実行して、Problemsパネルとステータスバーに出す。文書は書き換えない（メンテナーの判断）。人がエディターで書き換えたときに、コミットやCIまで気付かなかったためである。保存のたびに `stamp` を自動で実行する案と、最初からLanguage Serverにする案は採らなかった

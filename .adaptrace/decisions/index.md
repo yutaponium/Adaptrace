@@ -125,3 +125,4 @@
 * [ADR-123](adr-123-quote-free-text.md) - コマンドに渡す自由な文は、一重引用符で囲む
 * [ADR-124](adr-124-skills-shared-source.md) - skillの共通の部分は、1つの元のファイルから生成する
 * [ADR-125](adr-125-vscode-extension.md) - VS Codeの拡張機能で、人が保存した後にバンドルを検証して表示する
+* [ADR-129](adr-129-spec-kit-pilot.md) - 仕様駆動開発をSpec Kitで試行する
