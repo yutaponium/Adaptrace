@@ -3,7 +3,6 @@
 // only ask the person what they judged.
 import type { Bundle, Concept } from "./bundle";
 import { entryCheck } from "./conformance";
-import { latestRecords, newestEntries, wellFormedRecord } from "./drift";
 import {
   comments,
   editFrontmatter,
@@ -28,6 +27,7 @@ import {
   writtenAs,
 } from "./link";
 import type { RecordKind } from "./record-kind";
+import { latestRecords, newestEntries, wellFormedRecord } from "./records";
 import { type Failure, usageError, why } from "./refusal";
 import { fileSha256, localResources, recordResources } from "./resource";
 import { hiddenDependencies, hiddenError, planStamp } from "./stamp";

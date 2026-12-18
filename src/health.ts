@@ -1,36 +1,14 @@
 // Health check of the dependency graph (ADR-033): what validate does not
 // treat as wrong, but a person may want to tidy. Nothing here is an error;
 // each finding is a suggestion for a person to decide on.
+
 import type { Bundle } from "./bundle";
 import type { Edge, Graph } from "./graph";
-import { type Kept, keptMatches, keptOf, keptSpec } from "./health-kept";
+import { keptMatches, keptSpec } from "./health-kept";
+import { type HealthFinding, keptOf } from "./health-shape";
 import { findConcept, propagates } from "./impact";
 import { dedupeCommand } from "./next-command";
 import { writtenNullKeys } from "./schema";
-
-export type HealthCode =
-  | "deprecated-target"
-  | "redundant-dependency"
-  | "orphan"
-  // A record in health_kept that matches no suggestion now (ADR-106).
-  | "unmatched-kept";
-
-export interface HealthFinding {
-  code: HealthCode;
-  file: string;
-  line?: number;
-  message: string;
-  // deprecated-target and redundant-dependency: the edge in question.
-  edge?: Edge;
-  // deprecated-target: the live documents that supersede the target,
-  // directly or through other deprecated ones.
-  replacedBy?: string[];
-  // redundant-dependency: the longer path that reaches the same document.
-  via?: Edge[];
-  // The record of keeping this suggestion (ADR-106); for unmatched-kept,
-  // the record that matches none.
-  kept?: Kept;
-}
 
 function isDeprecated(bundle: Bundle, path: string): boolean {
   return bundle.concepts.get(path)?.frontmatter.status === "deprecated";

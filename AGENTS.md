@@ -41,7 +41,7 @@ v3.2.0をリリースした。データの形式とコマンドは、Semantic Ve
 
 ```bash
 bun install          # 依存パッケージをインストールする（CI は --frozen-lockfile）
-bun run lint         # Biome の lint と整形の検査
+bun run lint         # Biome の lint と整形の検査、src/ の循環依存の検査（ADR-132）
 bun run format       # 整形を適用する
 bun run typecheck    # 型チェック（editors/vscode も含む）
 bun test             # テスト
@@ -89,7 +89,7 @@ src/             CLI とコア
   cli/           CLIの共通の関数（shared.ts）と使い方（usage.ts）。commands/ にコマンドごとの処理と表示
   mcp/           MCPサーバーの共通の関数（shared.ts）。tools/ にツールの組ごとの登録（mcp.ts が一覧の順に呼ぶ）
 hooks/           Claude Codeのプラグインのhook（ADR-060）
-scripts/         リリースのビルドで使うスクリプト（依存パッケージのライセンスの一覧など）と、skillの共通の部分の元のファイル（skills-shared/）
+scripts/         リリースのビルドで使うスクリプト（依存パッケージのライセンスの一覧など）、src/ の依存の検査（check-deps.ts）、skillの共通の部分の元のファイル（skills-shared/）
 tests/           テスト。fixtures/ に検証用の OKF バンドル、skills/ にskillの試験
 .github/         CI、Issue / PR のテンプレート
 ```

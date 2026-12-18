@@ -11,7 +11,7 @@ import { withoutFrontmatter } from "../../llm";
 import { newDocument } from "../../propose";
 import { refusalsOf, why } from "../../refusal";
 import { planSet } from "../../set";
-import { zonedSeconds } from "../../stamps";
+import { zonedSeconds } from "../../time";
 import {
   fail,
   failUsage,

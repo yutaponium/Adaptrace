@@ -9,7 +9,7 @@
     "adaptrace": "./src/cli.ts"
   },
   "scripts": {
-    "lint": "biome check .",
+    "lint": "biome check . && bun scripts/check-deps.ts",
     "format": "biome format --write .",
     "typecheck": "tsc --noEmit && tsc -p editors/vscode",
     "test": "bun test",

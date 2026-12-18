@@ -8,20 +8,24 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { Bundle } from "../../bundle";
 import { withFiles } from "../../bundle";
-import { migrateToJson } from "../../cli/commands/migrate";
 import { bundleTimeZone } from "../../config";
 import { editFrontmatter } from "../../frontmatter";
 import { findConcept } from "../../impact";
 import { ackedDocuments, type LinkOption, planLink } from "../../link";
 import { withoutFrontmatter } from "../../llm";
 import { planMigrate } from "../../migration";
-import { linkChangeToJson, stampToJson, supersedeToJson } from "../../output";
+import {
+  linkChangeToJson,
+  migrateToJson,
+  stampToJson,
+  supersedeToJson,
+} from "../../output";
 import { proposeFiles } from "../../propose";
 import { type Failure, refusalsOf, why } from "../../refusal";
 import { planReview } from "../../review";
 import { planStamp } from "../../stamp";
-import { zonedSeconds } from "../../stamps";
 import { planSupersede } from "../../supersede";
+import { zonedSeconds } from "../../time";
 import { fail, failUsage, json, READ_ONLY, type ToolContext } from "../shared";
 import { inTools, toolCommand } from "../words";
 

@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { run } from "../src/cli";
 import { candidates } from "../src/cli/commands/info";
 import { FEATURES } from "../src/features";
-import { zonedDate } from "../src/stamps";
+import { zonedDate } from "../src/time";
 
 const dirs: string[] = [];
 afterEach(async () => {

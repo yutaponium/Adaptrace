@@ -3,6 +3,7 @@
 // changed by hand after its record, or with a review request left, still
 // follows them; the commands deal with that. A document with no record yet
 // (new, written by hand) follows them too: stamp records it.
+
 import { type Bundle, type Concept, withFiles } from "./bundle";
 import {
   type BundleConfig,
@@ -11,14 +12,7 @@ import {
   notMigrated,
   readConfig,
 } from "./config";
-import {
-  backfillable,
-  hasRequests,
-  latestRecords,
-  legacyBaseline,
-  newestEntries,
-  wellFormedRecord,
-} from "./drift";
+import { buildGraph } from "./graph";
 import {
   BASELINE_KEY,
   baselineHash,
@@ -28,8 +22,16 @@ import {
 } from "./hash";
 import { reviewRequests } from "./history";
 import { migrateBundleCommand, migrateReviewedCommand } from "./next-command";
+import {
+  backfillable,
+  hasRequests,
+  latestRecords,
+  legacyBaseline,
+  newestEntries,
+  wellFormedRecord,
+} from "./records";
 import { type Failure, type Refusal, refusal, why } from "./refusal";
-import { withErrors } from "./stamp";
+import { validate } from "./validate";
 
 // The reason of a document with validate's errors: fixed by hand first,
 // whatever a step of migrate says about it.
@@ -492,4 +494,22 @@ function beforeMigration(issue: FormIssue): FormIssue {
   return issue.remedy.kind === "update"
     ? issue
     : { ...issue, remedy: { kind: "migrate", whole: true } };
+}
+
+// The documents among `paths` that validate reports an error for: they
+// are fixed first, as new and supersede do. A dependency whose document is
+// gone is not: the record comes first, and link removes it after (it
+// refuses a document changed without a record), as review records it.
+export function withErrors(bundle: Bundle, paths: string[]): string[] {
+  const errors = new Set(
+    validate(bundle)
+      .filter((i) => i.severity === "error" && i.code !== "dependency-target")
+      .map((i) => i.file),
+  );
+  // Other dependency-target errors (a URL, a path outside the bundle, a
+  // file that is not a document) still stop it.
+  for (const u of buildGraph(bundle).unresolved) {
+    if (u.kind !== "references" && u.reason !== "missing") errors.add(u.from);
+  }
+  return paths.filter((p) => errors.has(p));
 }

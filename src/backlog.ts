@@ -37,11 +37,10 @@ import {
   bodyText,
   CONTENT_KEYS,
   contentKeysChanged,
-  isoSeconds,
   newStamps,
   STAMP_KEYS,
-  zonedSeconds,
 } from "./stamps";
+import { isoSeconds, zonedSeconds } from "./time";
 
 interface LinkInfo {
   id: string;

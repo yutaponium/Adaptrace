@@ -9,7 +9,7 @@ import {
 } from "../../config";
 import { FEATURES } from "../../features";
 import { migrateBundleCommand } from "../../next-command";
-import { zonedSeconds } from "../../stamps";
+import { zonedSeconds } from "../../time";
 import {
   type Command,
   type Context,

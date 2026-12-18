@@ -15,11 +15,10 @@ import { parseDocument } from "../../frontmatter";
 import { git } from "../../history";
 import { findConcept } from "../../impact";
 import { ackedDocuments } from "../../link";
-import { type MigratePlan, planMigrate } from "../../migration";
-import { pushWriteTail } from "../../output";
+import { planMigrate } from "../../migration";
+import { type MigrateResult, migrateToJson, pushWriteTail } from "../../output";
 import { proposeFiles } from "../../propose";
 import { withRefused } from "../../refusal";
-import type { Issue } from "../../validate";
 import {
   atOption,
   type Command,
@@ -230,37 +229,6 @@ export async function runMigrate({
       : formatMigrate(result, values.write ?? false),
   );
   return errors || writeError !== null ? 1 : 0;
-}
-
-export interface MigrateResult {
-  plan: MigratePlan;
-  diffs: string[];
-  newIssues: Issue[];
-  written: string[];
-  writeError: string | null;
-}
-
-export function migrateToJson(result: MigrateResult): Record<string, unknown> {
-  const { plan } = result;
-  return {
-    documents: plan.changes.map((c) => ({
-      path: c.path,
-      steps: c.steps,
-      written: result.written.includes(c.path),
-    })),
-    config:
-      plan.config === null
-        ? null
-        : {
-            path: plan.config.path,
-            raised: plan.config.raised ?? false,
-            written: result.written.includes(plan.config.path),
-          },
-    notes: plan.notes,
-    remaining: plan.remaining,
-    newIssues: result.newIssues,
-    writeError: result.writeError,
-  };
 }
 
 const STEP_NAMES = {
