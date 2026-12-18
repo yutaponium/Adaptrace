@@ -127,3 +127,4 @@
 * [ADR-125](adr-125-vscode-extension.md) - VS Codeの拡張機能で、人が保存した後にバンドルを検証して表示する
 * [ADR-129](adr-129-spec-kit-pilot.md) - 仕様駆動開発をSpec Kitで試行する
 * [ADR-130](adr-130-record-quick-fix.md) - VS Codeの拡張機能の記録のQuick Fixのために、CLIに記録できるコマンドと内容の確認を加える
+* [ADR-131](adr-131-speckit-existing-rules.md) - Spec Kitの仕様と計画で、既存の規則を書き出してから設計する
