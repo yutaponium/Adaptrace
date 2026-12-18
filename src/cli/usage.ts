@@ -153,9 +153,10 @@ Options:
   --keep-requests     review: a wording fix while the review requests wait for their
                       review: verified, and no request is settled
   --expect-sha256 <hex>
-                      review, stamp (one document): write only if the document's file
-                      still has this SHA-256, which --format json tells as fileSha256
-                      in the preview; otherwise refuse it (changed-after-read)
+                      review, stamp: write only if what the record is planned from (the
+                      documents, those their dependency keys name, and the other files
+                      written) is as the preview read it, which --format json tells
+                      as readSha256; otherwise refuse it (changed-after-read)
   --files             review: the files named in resource and sources were reviewed too:
                       record their SHA-256; new: record the SHA-256 of those files as they
                       are now

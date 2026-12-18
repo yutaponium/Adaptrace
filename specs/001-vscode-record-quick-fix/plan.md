@@ -11,7 +11,7 @@ VS Codeの拡張機能で、記録が必要な文書（`N`、`E`）の指摘にQ
 判定と書き込みはCLIに置く。そのため、CLIに3つを加える。
 
 - `validate` の指摘の `records`：記録できるコマンド
-- `review` と `stamp` の `fileSha256` と `--expect-sha256`：プレビューの後の変更の検出
+- `review` と `stamp` の `readSha256` と `--expect-sha256`：プレビューの後の変更の検出
 - `info` の `features` の2つの値
 
 詳細は [research.md](./research.md) にある。
@@ -70,7 +70,7 @@ src/
 ├── drift.ts                  # validate の records（stale-generated、missing-generated）
 ├── validate.ts               # Issue の型に records を加える
 ├── features.ts               # info の features に issue-records、expect-sha256
-├── review.ts、stamp.ts       # fileSha256 と --expect-sha256
+├── review.ts、stamp.ts       # readSha256 と --expect-sha256
 └── cli/
     ├── usage.ts              # --expect-sha256 の使い方
     └── commands/review.ts、stamp.ts
@@ -83,7 +83,7 @@ editors/vscode/
     └── extension.ts          # Code Action、QuickPick、プレビューの表示、承認、CLIの実行
 
 tests/
-├── hash.test.ts など          # CLIの records、fileSha256、--expect-sha256
+├── hash.test.ts など          # CLIの records、readSha256、--expect-sha256
 └── vscode/
     ├── report.test.ts
     └── record.test.ts        # 新規

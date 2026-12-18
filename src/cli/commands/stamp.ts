@@ -24,10 +24,10 @@ import {
   expectedSha256,
   expectRefusal,
   failure,
-  fileSha256,
   openBundle,
   pickFormat,
   readerFor,
+  readSha256,
   requiredBy,
   UsageError,
   writeChanges,
@@ -61,15 +61,9 @@ export async function runStamp({
   if (given !== undefined && targets.length !== 1) {
     throw new UsageError("--body-file takes one document");
   }
-  // A preview's write gives back what the preview read (ADR-130): of one
-  // document, as the preview of several tells one hash each.
+  // A preview's write gives back what the preview read (ADR-130).
   const expected = expectedSha256(values["expect-sha256"]);
-  if (expected !== undefined && targets.length !== 1) {
-    throw new UsageError("--expect-sha256 takes one document");
-  }
   const [target] = targets;
-  // As read, before anything is planned or written (ADR-130).
-  const sha256 = new Map(targets.map((t) => [t, fileSha256(bundle, t)]));
   const file =
     given === undefined || target === undefined
       ? null
@@ -97,10 +91,14 @@ export async function runStamp({
   if ("error" in plan) throw failure(plan);
   const set = proposeFiles(bundle, againstDisk(plan.changes, file));
   const errors = set.newIssues.some((i) => i.severity === "error");
+  // Of the texts as read, the dependents a first record writes too.
+  const planRead = readSha256(
+    bundle,
+    targets,
+    plan.changes.map((c) => c.path),
+  );
   const notExpected =
-    values.write && !errors && target !== undefined
-      ? expectRefusal(bundle, target, expected)
-      : null;
+    values.write && !errors ? expectRefusal(planRead, expected, targets) : null;
   const bodyChanged =
     notExpected !== null
       ? { message: notExpected.message, refused: notExpected.refusals }
@@ -132,7 +130,7 @@ export async function runStamp({
     errors,
     written,
     writeError,
-    fileSha256: sha256,
+    readSha256: planRead,
   };
   console.log(
     format === "json"

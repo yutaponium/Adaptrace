@@ -10,8 +10,10 @@ import {
   finishedStates,
   readBacklogConfig,
 } from "../backlog-files";
-import { loadBundle } from "../bundle";
+import { type Bundle, loadBundle } from "../bundle";
+import { conceptAt } from "../graph";
 import type { Order } from "../impact";
+import { resolvePath } from "../links";
 import { realDay } from "../list";
 import { DEFAULT_JOBS } from "../llm";
 import { conceptPath, isNullText } from "../propose";
@@ -22,7 +24,7 @@ import {
   refusal,
   refusalsOf,
 } from "../refusal";
-import { DATETIME, type FinishedStates } from "../schema";
+import { DATETIME, DEPENDENCY_KEYS, type FinishedStates } from "../schema";
 import { CLOCK_AHEAD_MS, zonedSeconds } from "../stamps";
 import { changedMessage, changedSince } from "../write-check";
 
@@ -194,17 +196,41 @@ export function changedRefusal(paths: readonly string[]): RefusedError {
   );
 }
 
-// The SHA-256 of a file of the bundle as the command read it, the text it
-// plans from (ADR-130): what a preview tells, for the write to give back
-// with --expect-sha256. The write itself checks that the file is still
-// that text (ADR-105).
-export function fileSha256(
-  bundle: { texts: ReadonlyMap<string, string> },
-  path: string,
+// The SHA-256 of what a record was planned from (ADR-130): the texts the
+// command read of the document, of the documents its dependency keys name
+// (their versions go into dependency_versions), and of every other file
+// it writes. A preview tells it, for the write to give back with
+// --expect-sha256: a change to any of them in between, a dependency
+// recorded anew included, refuses the write. The write itself checks that
+// the files it writes are still those texts (ADR-105).
+export function readSha256(
+  bundle: Bundle,
+  documents: readonly string[],
+  written: readonly string[] = [],
 ): string {
-  const text = bundle.texts.get(path);
-  if (text === undefined) throw new UsageError(`cannot read ${path}`);
-  return createHash("sha256").update(text, "utf8").digest("hex");
+  const paths = new Set([...documents, ...written]);
+  for (const path of documents) {
+    const fm = bundle.concepts.get(path)?.frontmatter ?? {};
+    for (const key of Object.keys(DEPENDENCY_KEYS)) {
+      const value = fm[key];
+      for (const target of Array.isArray(value) ? value : [value]) {
+        if (typeof target !== "string") continue;
+        const resolved = resolvePath(target, path);
+        const found = resolved === null ? null : conceptAt(bundle, resolved);
+        if (found !== null) paths.add(found);
+      }
+    }
+  }
+  const hash = createHash("sha256");
+  for (const path of [...paths].sort()) {
+    const text = bundle.texts.get(path);
+    const own =
+      text === undefined
+        ? "none"
+        : createHash("sha256").update(text, "utf8").digest("hex");
+    hash.update(`${path}\n${own}\n`);
+  }
+  return hash.digest("hex");
 }
 
 // The value of --expect-sha256: 64 lowercase hexadecimal digits.
@@ -212,23 +238,23 @@ export function expectedSha256(value: string | undefined): string | undefined {
   if (value === undefined) return undefined;
   if (!/^[0-9a-f]{64}$/.test(value)) {
     throw new UsageError(
-      `--expect-sha256 takes the SHA-256 of the file, 64 lowercase hexadecimal digits, not '${value}'`,
+      `--expect-sha256 takes the readSha256 of the preview, 64 lowercase hexadecimal digits, not '${value}'`,
     );
   }
   return value;
 }
 
-// With --expect-sha256, the refusal of a write over a file that is no
-// longer what the preview read (ADR-130): a preview and its write are two
-// runs, which ADR-105's check within one run does not span. Null when it
-// is as expected, or nothing is expected.
+// With --expect-sha256, the refusal of a write planned from other texts
+// than the preview was (ADR-130): a preview and its write are two runs,
+// which ADR-105's check within one run does not span. Null when the plan
+// read the same, or nothing is expected.
 export function expectRefusal(
-  bundle: { texts: ReadonlyMap<string, string> },
-  path: string,
+  read: string,
   expected: string | undefined,
+  documents: readonly string[],
 ): RefusedError | null {
-  if (expected === undefined) return null;
-  return fileSha256(bundle, path) === expected ? null : changedRefusal([path]);
+  if (expected === undefined || read === expected) return null;
+  return changedRefusal(documents);
 }
 
 // Writes nothing if a file changed after the bundle was read (ADR-105).

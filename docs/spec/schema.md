@@ -509,7 +509,7 @@ if you checked that its content is as its record records, add the hash with adap
 - 比べるのは内容です。日時では比べません。内容が読んだときと同じに戻っていれば、変わっていないとみなします
 - 断るときは、変わったファイルを挙げ、もう一度実行するよう示します。終了コードは1です。何も書いていないので、`--format json` では、いつもの出力に加えて、`refused` にも断った理由（`changed-after-read`、下の「断るときの出力」）を示します
 - ロックは使いません。確認してから書き終えるまでの短い間の変更は防げません
-- この確認は、1回の実行の中だけです。プレビューと書き込みを別に実行するときは、`review` と `stamp` の `--expect-sha256` を使います（[ADR-130](../../.adaptrace/decisions/adr-130-record-quick-fix.md)）。`--format json` のプレビューは、読んだ文書のファイルのSHA-256を `fileSha256` で返します。`review` は出力の一番上に、`stamp` は `changes` の各要素に返します。書き込むときに、その値を `--expect-sha256` に渡します。ファイルのSHA-256が違えば、何も書かずに `changed-after-read` で断ります。`stamp` は、文書が1つのときだけ `--expect-sha256` を受け付けます。2つ以上なら、使い方の誤り（終了コード2）です
+- この確認は、1回の実行の中だけです。プレビューと書き込みを別に実行するときは、`review` と `stamp` の `--expect-sha256` を使います（[ADR-130](../../.adaptrace/decisions/adr-130-record-quick-fix.md)）。`--format json` のプレビューは、記録の計画に使った内容のSHA-256を、出力の一番上の `readSha256` で返します。対象は、記録する文書、その依存関係のキーが指す文書、ほかに書き込む文書です。依存先の版は `dependency_versions` に書かれるので、依存先も含めます。ほかに書き込む文書は、`stamp` の初回の記録で版を書く依存元です。書き込むときに、その値を `--expect-sha256` に渡します。どれかの内容が変わっていれば、何も書かずに `changed-after-read` で断ります。依存先がその間に記録し直された場合も断ります
 - 新しい文書だけを作るコマンド（`new`、`extract --write`、`meeting --write`、`init`）は、すでにあるファイルを上書きしないので、この確認を行いません
 
 ### 断るときの出力

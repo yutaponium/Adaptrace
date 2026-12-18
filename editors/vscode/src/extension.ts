@@ -945,7 +945,7 @@ export function activate(context: vscode.ExtensionContext): void {
         return;
       }
       const written = await checker.run(
-        writeArgs(preview.args, preview.fileSha256),
+        writeArgs(preview.args, preview.readSha256),
       );
       parseWritten(planned, written.stdout);
       // The watcher sees the write too; asked here so that it is not missed.
@@ -976,11 +976,15 @@ export function activate(context: vscode.ExtensionContext): void {
       preview.settled.length === 0
         ? ""
         : ` It settles ${preview.settled.length} review request(s): ${preview.settled.map((s) => s ?? "(no document named)").join(", ")}.`;
+    const others =
+      preview.others.length === 0
+        ? ""
+        : ` It also writes the version of ${relative} into ${preview.others.length} document(s) that depend on it: ${preview.others.join(", ")}.`;
     const answer = await vscode.window.showInformationMessage(
       `Record ${preview.record} on ${relative}?`,
       {
         modal: true,
-        detail: `adaptrace ${preview.args.slice(0, 2).join(" ")} writes what the preview beside shows.${settled}`,
+        detail: `adaptrace ${preview.args.slice(0, 2).join(" ")} writes what the preview beside shows.${settled}${others}`,
       },
       "Record",
     );

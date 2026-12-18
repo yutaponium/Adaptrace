@@ -11,7 +11,7 @@ export const FEATURES = [
   "config",
   // link --dedupe (ADR-113).
   "dedupe",
-  // review and stamp tell fileSha256, and take --expect-sha256 (ADR-130).
+  // review and stamp tell readSha256, and take --expect-sha256 (ADR-130).
   "expect-sha256",
   // adaptrace index (ADR-120).
   "index",

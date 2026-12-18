@@ -24,10 +24,10 @@ import {
   expectedSha256,
   expectRefusal,
   failure,
-  fileSha256,
   openBundle,
   pickFormat,
   readerFor,
+  readSha256,
   requiredBy,
   UsageError,
   writeChanges,
@@ -58,8 +58,8 @@ export async function runRecordCommand({
     throw new UsageError(`'${dir}' is not a document in ${bundle.root}`);
   }
   const expected = expectedSha256(values["expect-sha256"]);
-  // What the preview read, for the write to give back (ADR-130).
-  const sha256 = command === "review" ? fileSha256(bundle, path) : null;
+  // What the record is planned from, for the write to give back (ADR-130).
+  const planRead = command === "review" ? readSha256(bundle, [path]) : null;
   // review takes the new body with --body-file (ADR-111).
   const file =
     values["body-file"] === undefined
@@ -109,7 +109,9 @@ export async function runRecordCommand({
   const set = proposeFiles(bundle, [shown]);
   const errors = set.newIssues.some((i) => i.severity === "error");
   const notExpected =
-    values.write && !errors ? expectRefusal(bundle, path, expected) : null;
+    values.write && !errors
+      ? expectRefusal(planRead ?? "", expected, [path])
+      : null;
   const bodyChanged =
     notExpected !== null
       ? { message: notExpected.message, refused: notExpected.refusals }
@@ -148,7 +150,7 @@ export async function runRecordCommand({
           withRefused(
             {
               ...linkChangeToJson(result),
-              ...(sha256 === null ? {} : { fileSha256: sha256 }),
+              ...(planRead === null ? {} : { readSha256: planRead }),
             },
             refused,
           ),

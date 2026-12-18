@@ -208,9 +208,13 @@ export interface RecordPreview {
   record: string;
   // The requests settled, by their because (null: one with no because).
   settled: (string | null)[];
-  // The document's file as the preview read it: the write gives it back
-  // (--expect-sha256), and is refused if the file changed since.
-  fileSha256: string;
+  // The other documents it writes: a first record (stamp) gives the
+  // dependents a first version of it (ADR-103). Their diffs are in diff.
+  others: string[];
+  // What the record was planned from, as the preview read it: the write
+  // gives it back (--expect-sha256), and is refused if any of it changed
+  // since, a dependency recorded anew included.
+  readSha256: string;
 }
 
 // Reads the preview of review or stamp --format json.
@@ -228,16 +232,22 @@ export function parsePreview(
   if (refused.length > 0) {
     throw new Error(`${planned.command} refused: ${refused.join("; ")}`);
   }
-  // stamp tells each document it changes; the Quick Fix names one.
-  const one =
+  // stamp tells each document it changes: the one the Quick Fix names
+  // first, then the dependents its first record gives a version.
+  const changes =
     planned.command === "stamp" && isRecord(data) && Array.isArray(data.changes)
-      ? data.changes[0]
-      : data;
+      ? data.changes.filter(isRecord)
+      : isRecord(data)
+        ? [data]
+        : [];
+  const [one, ...rest] = changes;
   if (
+    !isRecord(data) ||
     !isRecord(one) ||
     typeof one.diff !== "string" ||
     typeof one.record !== "string" ||
-    typeof one.fileSha256 !== "string"
+    typeof data.readSha256 !== "string" ||
+    rest.some((c) => typeof c.diff !== "string" || typeof c.path !== "string")
   ) {
     throw new Error(
       `${planned.command} --format json did not print a record to preview`,
@@ -252,20 +262,23 @@ export function parsePreview(
   return {
     command: planned.command,
     args: planned.args,
-    diff: one.diff,
+    diff: [one.diff, ...rest.map((c) => String(c.diff))]
+      .filter((d) => d !== "")
+      .join("\n"),
     record: one.record,
     settled,
-    fileSha256: one.fileSha256,
+    others: rest.map((c) => String(c.path)),
+    readSha256: data.readSha256,
   };
 }
 
-// The write of a preview the person approved: refused if the document's
-// file changed since the preview read it.
+// The write of a preview the person approved: refused if what it was
+// planned from changed since the preview read it.
 export function writeArgs(
   args: readonly string[],
-  fileSha256: string,
+  readSha256: string,
 ): string[] {
-  return [...args, "--write", "--expect-sha256", fileSha256];
+  return [...args, "--write", "--expect-sha256", readSha256];
 }
 
 // Reads the write of review or stamp --format json: throws with what the
@@ -281,11 +294,17 @@ export function parseWritten(planned: PlannedRecord, stdout: string): void {
   if (refused.length > 0) {
     throw new Error(`${planned.command} refused: ${refused.join("; ")}`);
   }
-  const one =
+  // Every document it changes, the dependents a first record writes too.
+  const changes: unknown[] =
     planned.command === "stamp" && isRecord(data) && Array.isArray(data.changes)
-      ? data.changes[0]
-      : data;
-  if (isRecord(one) && one.written === true) return;
+      ? data.changes
+      : [data];
+  if (
+    changes.length > 0 &&
+    changes.every((c) => isRecord(c) && c.written === true)
+  ) {
+    return;
+  }
   const why =
     isRecord(data) && typeof data.writeError === "string"
       ? `: ${data.writeError}`

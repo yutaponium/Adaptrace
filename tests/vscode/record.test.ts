@@ -208,9 +208,6 @@ describe("parsePreview (contracts/cli.md)", () => {
     writeFileSync(path, `${readFileSync(path, "utf8")}\nMore text.\n`);
     return dir;
   }
-  const sha256 = (path: string) =>
-    new Bun.CryptoHasher("sha256").update(readFileSync(path)).digest("hex");
-
   test("reads the preview of review and of stamp", async () => {
     const dir = await edited();
     for (const command of ["review", "stamp"] as const) {
@@ -232,8 +229,31 @@ describe("parsePreview (contracts/cli.md)", () => {
       );
       expect(preview.settled).toEqual([]);
       expect(preview.diff).toContain("tasks/sender.md");
-      expect(preview.fileSha256).toBe(sha256(join(dir, "tasks", "sender.md")));
+      expect(preview.others).toEqual([]);
+      expect(preview.readSha256).toMatch(/^[0-9a-f]{64}$/);
     }
+  });
+
+  test("a first record shows the dependents it writes too, and checks each write", () => {
+    const planned = { command: "stamp" as const, args: [] };
+    const preview = parsePreview(
+      planned,
+      JSON.stringify({
+        changes: [
+          { path: "a.md", record: "generated", diff: "--- a.md" },
+          { path: "b.md", record: "dependency_versions", diff: "--- b.md" },
+        ],
+        readSha256: "ab".repeat(32),
+      }),
+    );
+    expect(preview.diff).toBe("--- a.md\n--- b.md");
+    expect(preview.others).toEqual(["b.md"]);
+    expect(() =>
+      parseWritten(
+        planned,
+        JSON.stringify({ changes: [{ written: true }, { written: false }] }),
+      ),
+    ).toThrow("stamp wrote nothing");
   });
 
   test("gives the message of a refusal, and refuses output it cannot read", async () => {
