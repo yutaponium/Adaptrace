@@ -1,4 +1,5 @@
 // Helpers shared by the commands of the CLI.
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { lstat, readdir, stat, writeFile } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
@@ -71,6 +72,7 @@ export const OPTIONS = {
   because: { type: "string", multiple: true },
   "meaning-changed": { type: "boolean" },
   "keep-requests": { type: "boolean" },
+  "expect-sha256": { type: "string" },
   "no-git": { type: "boolean" },
   files: { type: "boolean" },
   ack: { type: "string", multiple: true },
@@ -190,6 +192,39 @@ export function changedRefusal(paths: readonly string[]): RefusedError {
     message,
     paths.map((path) => refusal("changed-after-read", path, message)),
   );
+}
+
+// The SHA-256 of a file of the bundle at `root`, of its bytes as they are
+// (ADR-130): what a preview tells, for the write to give back with
+// --expect-sha256.
+export function fileSha256(root: string, path: string): string {
+  return createHash("sha256")
+    .update(readFileSync(join(root, path)))
+    .digest("hex");
+}
+
+// The value of --expect-sha256: 64 lowercase hexadecimal digits.
+export function expectedSha256(value: string | undefined): string | undefined {
+  if (value === undefined) return undefined;
+  if (!/^[0-9a-f]{64}$/.test(value)) {
+    throw new UsageError(
+      `--expect-sha256 takes the SHA-256 of the file, 64 lowercase hexadecimal digits, not '${value}'`,
+    );
+  }
+  return value;
+}
+
+// With --expect-sha256, the refusal of a write over a file that is no
+// longer what the preview read (ADR-130): a preview and its write are two
+// runs, which ADR-105's check within one run does not span. Null when it
+// is as expected, or nothing is expected.
+export function expectRefusal(
+  root: string,
+  path: string,
+  expected: string | undefined,
+): RefusedError | null {
+  if (expected === undefined) return null;
+  return fileSha256(root, path) === expected ? null : changedRefusal([path]);
 }
 
 // Writes nothing if a file changed after the bundle was read (ADR-105).

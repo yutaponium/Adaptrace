@@ -16,6 +16,7 @@ export const reviewCommand: Command = {
     "ack",
     "keep-requests",
     "body-file",
+    "expect-sha256",
   ],
   run: runRecordCommand,
 };

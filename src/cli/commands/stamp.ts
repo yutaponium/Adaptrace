@@ -21,7 +21,10 @@ import {
   atOption,
   type Command,
   type Context,
+  expectedSha256,
+  expectRefusal,
   failure,
+  fileSha256,
   openBundle,
   pickFormat,
   readerFor,
@@ -58,6 +61,12 @@ export async function runStamp({
   if (given !== undefined && targets.length !== 1) {
     throw new UsageError("--body-file takes one document");
   }
+  // A preview's write gives back what the preview read (ADR-130): of one
+  // document, as the preview of several tells one hash each.
+  const expected = expectedSha256(values["expect-sha256"]);
+  if (expected !== undefined && targets.length !== 1) {
+    throw new UsageError("--expect-sha256 takes one document");
+  }
   const [target] = targets;
   const file =
     given === undefined || target === undefined
@@ -86,8 +95,16 @@ export async function runStamp({
   if ("error" in plan) throw failure(plan);
   const set = proposeFiles(bundle, againstDisk(plan.changes, file));
   const errors = set.newIssues.some((i) => i.severity === "error");
+  const notExpected =
+    values.write && !errors && target !== undefined
+      ? expectRefusal(bundle.root, target, expected)
+      : null;
   const bodyChanged =
-    values.write && !errors ? await bodyFileRefusal(file) : null;
+    notExpected !== null
+      ? { message: notExpected.message, refused: notExpected.refusals }
+      : values.write && !errors
+        ? await bodyFileRefusal(file)
+        : null;
   const { written, writeError, refused } =
     bodyChanged === null
       ? await writeChanges(
@@ -113,6 +130,9 @@ export async function runStamp({
     errors,
     written,
     writeError,
+    fileSha256: new Map(
+      plan.changes.map((c) => [c.path, fileSha256(bundle.root, c.path)]),
+    ),
   };
   console.log(
     format === "json"
@@ -168,6 +188,6 @@ export const stampCommand: Command = {
   name: "stamp",
   takesDocument: true,
   extraPositionals: "any",
-  options: ["format", "at", "write", "by", "body-file"],
+  options: ["format", "at", "write", "by", "body-file", "expect-sha256"],
   run: runStamp,
 };

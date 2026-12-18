@@ -42,10 +42,8 @@ export function missingDateIssues(bundle: Bundle): Issue[] {
         // What the bundle needs comes first, as in the entry check; then a
         // record that does not follow the rules is fixed as the entry check
         // tells it (ADR-084), and one never recorded is recorded by stamp.
-        const advice =
-          bundleAdvice(bundle, c) ??
-          formAdviceOf(c) ??
-          "record it with 'adaptrace stamp'";
+        const first = bundleAdvice(bundle, c) ?? formAdviceOf(c);
+        const advice = first ?? "record it with 'adaptrace stamp'";
         return {
           severity: "warning" as const,
           code: "missing-generated",
@@ -54,6 +52,8 @@ export function missingDateIssues(bundle: Bundle): Issue[] {
           message: `${summary} (${advice})`,
           summary,
           advice,
+          // Never recorded: review takes no document without a record.
+          ...(first === null ? { records: ["stamp" as const] } : {}),
         };
       })
   );
@@ -201,7 +201,8 @@ export function driftIssues(
     const sides = hashDrift(concept);
     if (sides === null) continue;
     if (sides.length === 0) continue;
-    const advice = `${staleAdvice(bundle, concept, sides)}; a generated or verified written by hand leaves content_sha256 as it was`;
+    const first = bundleAdvice(bundle, concept) ?? formAdviceOf(concept);
+    const advice = `${first ?? recordCommandsAdvice(concept, sides)}; a generated or verified written by hand leaves content_sha256 as it was`;
     issues.push({
       severity: "warning",
       code: "stale-generated",
@@ -210,21 +211,24 @@ export function driftIssues(
       message: `the content (${sides.map((s) => (s === "frontmatter" ? "frontmatter: title, dependency keys or sources" : s)).join("; ")}) changed after Adaptrace last wrote or recorded it (content_sha256) without a new generated or verified: ${advice}`,
       summary: `the ${sides.join(" and ")} changed after its last record`,
       advice,
+      // review refuses a frontmatter changed without a record (ADR-078).
+      ...(first === null
+        ? {
+            records: sides.includes("frontmatter")
+              ? ["stamp" as const]
+              : ["review" as const, "stamp" as const],
+          }
+        : {}),
     });
   }
   return issues;
 }
 
-// How a document changed after its record is recorded: first what its
-// bundle needs, then a record the entry check refuses (ADR-084), each
-// without the commands they refuse; otherwise review or stamp.
-function staleAdvice(
-  bundle: Bundle,
-  concept: Concept,
-  sides: string[],
-): string {
-  const first = bundleAdvice(bundle, concept) ?? formAdviceOf(concept);
-  if (first !== null) return first;
+// How a document changed after its record is recorded, when its bundle
+// and its record let review and stamp take it: driftIssues tells first
+// what the bundle needs, then a record the entry check refuses (ADR-084),
+// each without the commands they refuse.
+function recordCommandsAdvice(concept: Concept, sides: string[]): string {
   const frontmatter = sides.includes("frontmatter");
   // review settles every request by default: one not judged is kept with
   // --keep-requests (ADR-089).

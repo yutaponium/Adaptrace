@@ -2,6 +2,7 @@
 
 ## 2026-12-19
 
+* **Create**: [ADR-130](/decisions/adr-130-record-quick-fix.md) を作成した。VS Codeの拡張機能の記録のQuick Fixのために、validate の指摘に記録できるコマンド（records）を、review と stamp に読んだファイルのSHA-256と --expect-sha256 を加える。記録する人は設定 adaptrace.actor だけで指定する（メンテナーの判断）。拡張機能が message の文言で判定し続ける案と、プレビューの内容を拡張機能で比べる案は採らなかった
 * **Create**: [ADR-129](/decisions/adr-129-spec-kit-pilot.md) を作成した。仕様駆動開発のツールにSpec Kit（v1.5.1、MIT）を使い、VS Codeの拡張機能の記録のQuick Fixで試行する。Spec Kitのファイルはコミットし、skillは利用者が呼んだときだけ動かす。判断の理由はこれまでどおりADRに書く（メンテナーの判断）。cc-sdd、OpenSpec、Kiroは採らなかった
 
 ## 2026-12-17

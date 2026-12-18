@@ -33,6 +33,10 @@ export interface Issue {
   // message stays whole, for the text output and for readers before them.
   summary?: string;
   advice?: string;
+  // The commands that record the document as it is (ADR-130): review or
+  // stamp. Left out when both would refuse it (the bundle is not migrated,
+  // its record cannot be read): what to do first is in the advice.
+  records?: ("review" | "stamp")[];
 }
 
 const LOG_DATE_HEADING = /^##\s+(.*)$/;

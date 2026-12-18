@@ -1,5 +1,5 @@
 import { afterEach, expect, mock, spyOn, test } from "bun:test";
-import { cp, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadBundle } from "../src/bundle";
@@ -1077,4 +1077,44 @@ test("validate --format json gives the short line and the advice apart, the mess
     `it has no content_sha256 (the hash of the content Adaptrace last wrote or recorded), so a change made without a record is not checked (${unhashed?.advice})`,
   );
   expect(added?.message).toBe(`${added?.summary} (${added?.advice})`);
+});
+
+test("validate tells the commands that record a document as it is (records, ADR-130)", async () => {
+  const dir = await copy();
+  const path = join(dir, "tasks/sender.md");
+  const stamped = await readFile(path, "utf8");
+  const recordsOf = async (code: string, file: string) =>
+    validateAll(await loadBundle(dir)).find(
+      (i) => i.code === code && i.file === file,
+    )?.records;
+  // The body alone: review or stamp.
+  await writeFile(path, `${stamped}\nMore text.\n`);
+  expect(await recordsOf("stale-generated", "tasks/sender.md")).toEqual([
+    "review",
+    "stamp",
+  ]);
+  // The frontmatter, alone or with the body: review refuses it (ADR-078).
+  const retitled = stamped.replace("Build the sender\n", "Build the mailer\n");
+  await writeFile(path, retitled);
+  expect(await recordsOf("stale-generated", "tasks/sender.md")).toEqual([
+    "stamp",
+  ]);
+  await writeFile(path, `${retitled}\nMore text.\n`);
+  expect(await recordsOf("stale-generated", "tasks/sender.md")).toEqual([
+    "stamp",
+  ]);
+  // A document added by hand: stamp.
+  await writeFile(
+    join(dir, "tasks/added.md"),
+    "---\ntype: Task\ntitle: Added by hand\n---\n\nText.\n",
+  );
+  expect(await recordsOf("missing-generated", "tasks/added.md")).toEqual([
+    "stamp",
+  ]);
+  // Before the bundle is migrated, both refuse: no records.
+  await rm(join(dir, "adaptrace.yml"));
+  expect(await recordsOf("stale-generated", "tasks/sender.md")).toBeUndefined();
+  expect(
+    await recordsOf("missing-generated", "tasks/added.md"),
+  ).toBeUndefined();
 });

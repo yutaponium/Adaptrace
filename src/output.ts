@@ -391,16 +391,23 @@ export interface StampResult {
   errors: boolean;
   written: string[];
   writeError: string | null;
+  // The SHA-256 of each file as the CLI read it (ADR-130), by path. The
+  // CLI's stamp tells it; MCP has no write to give it back to.
+  fileSha256?: ReadonlyMap<string, string>;
 }
 
 export function stampToJson(result: StampResult) {
   return {
-    changes: result.plan.changes.map((c, n) => ({
-      path: c.path,
-      record: c.record,
-      written: result.written.includes(c.path),
-      diff: result.diffs[n] ?? "",
-    })),
+    changes: result.plan.changes.map((c, n) => {
+      const sha256 = result.fileSha256?.get(c.path);
+      return {
+        path: c.path,
+        record: c.record,
+        written: result.written.includes(c.path),
+        diff: result.diffs[n] ?? "",
+        ...(sha256 === undefined ? {} : { fileSha256: sha256 }),
+      };
+    }),
     skipped: result.plan.skipped,
     newIssues: result.newIssues,
     errors: result.errors,

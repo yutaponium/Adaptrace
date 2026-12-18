@@ -856,3 +856,89 @@ test("--meaning-changed with the body unchanged: a change of a dependency told t
   expect(s.code).toBe(1);
   expect(s.err).toContain("--meaning-changed");
 });
+
+// The VS Code extension previews, then writes in another run: the file's
+// SHA-256 at the preview is given back with --expect-sha256, and a change in
+// between is refused (ADR-130).
+const sha256 = async (dir: string, path = TASK) =>
+  new Bun.CryptoHasher("sha256")
+    .update(await readFile(join(dir, path)))
+    .digest("hex");
+
+test("review tells the file's SHA-256, and --expect-sha256 refuses a file changed since", async () => {
+  const dir = await bundle(false);
+  await editBody(dir);
+  const preview = await cli(dir, [
+    "review",
+    TASK,
+    "--by",
+    "human:sato",
+    "--format",
+    "json",
+  ]);
+  expect(preview.code).toBe(0);
+  const hash = JSON.parse(preview.out).fileSha256 as string;
+  expect(hash).toBe(await sha256(dir));
+  // Changed after the preview: nothing is written.
+  await writeFile(
+    join(dir, TASK),
+    `${await readFile(join(dir, TASK), "utf8")}More.\n`,
+  );
+  const before = await readFile(join(dir, TASK), "utf8");
+  const refused = await review(
+    dir,
+    "--expect-sha256",
+    hash,
+    "--format",
+    "json",
+  );
+  expect(refused.code).toBe(1);
+  expect(JSON.parse(refused.out).refused[0].code).toBe("changed-after-read");
+  expect(await readFile(join(dir, TASK), "utf8")).toBe(before);
+  // As previewed: written.
+  const ok = await review(
+    dir,
+    "--expect-sha256",
+    await sha256(dir),
+    "--format",
+    "json",
+  );
+  expect(ok.code).toBe(0);
+  expect(JSON.parse(ok.out).written).toBe(true);
+});
+
+test("stamp tells the file's SHA-256, and --expect-sha256 takes one document", async () => {
+  const dir = await bundle(false);
+  await editBody(dir);
+  const stamp = (...more: string[]) =>
+    cli(dir, [
+      "stamp",
+      TASK,
+      "--by",
+      "human:sato",
+      "--format",
+      "json",
+      ...more,
+    ]);
+  const preview = await stamp();
+  expect(preview.code).toBe(0);
+  const hash = JSON.parse(preview.out).changes[0].fileSha256 as string;
+  expect(hash).toBe(await sha256(dir));
+  const wrong = await stamp("--expect-sha256", "0".repeat(64), "--write");
+  expect(wrong.code).toBe(1);
+  expect(JSON.parse(wrong.out).refused[0].code).toBe("changed-after-read");
+  const ok = await stamp("--expect-sha256", hash, "--write");
+  expect(ok.code).toBe(0);
+  expect(JSON.parse(ok.out).changes[0].written).toBe(true);
+  // With two documents, it is a usage error.
+  const two = await cli(dir, [
+    "stamp",
+    TASK,
+    "decisions/sns.md",
+    "--by",
+    "human:sato",
+    "--expect-sha256",
+    hash,
+  ]);
+  expect(two.code).toBe(2);
+});
