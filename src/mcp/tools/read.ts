@@ -3,10 +3,10 @@ import { readFile } from "node:fs/promises";
 import { posix } from "node:path";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { validateAll } from "../../drift";
-import { buildGraph } from "../../graph";
-import { lastUpdated } from "../../history";
-import { findConcept } from "../../impact";
+import { validateAll } from "../../checks/drift";
+import { buildGraph } from "../../core/graph";
+import { lastUpdated } from "../../core/history";
+import { findConcept } from "../../core/impact";
 import { graphToJson } from "../../output";
 
 import { failUsage, json, READ_ONLY, type ToolContext } from "../shared";

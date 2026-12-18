@@ -1,8 +1,9 @@
-import { finishedStates } from "../../backlog-files";
-import type { BoardColumn } from "../../board";
-import { board } from "../../board";
-import { buildGraph } from "../../graph";
-import { code, docLink } from "../../output";
+import { finishedStates } from "../../backlog/backlog-files";
+import type { BoardColumn } from "../../backlog/board";
+import { board } from "../../backlog/board";
+import { buildGraph } from "../../core/graph";
+import { code } from "../../core/text";
+import { docLink } from "../../output";
 
 import {
   backlogConfig,

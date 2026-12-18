@@ -10,9 +10,9 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { loadBundle } from "../src/bundle";
+import { changedSince } from "../src/checks/write-check";
 import { writeChanges } from "../src/cli/shared";
-import { changedSince } from "../src/write-check";
+import { loadBundle } from "../src/core/bundle";
 
 const dirs: string[] = [];
 

@@ -5,10 +5,10 @@ import { afterEach, expect, mock, spyOn, test } from "bun:test";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { loadBundle } from "../src/bundle";
+import { adviceOf, entryCheck, formIssues } from "../src/checks/conformance";
 import { run } from "../src/cli";
-import { adviceOf, entryCheck, formIssues } from "../src/conformance";
-import { conceptHash } from "../src/hash";
+import { loadBundle } from "../src/core/bundle";
+import { conceptHash } from "../src/core/hash";
 
 afterEach(() => {
   mock.restore();

@@ -5,9 +5,14 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { run } from "../src/cli";
-import { isTimeZoneName, parseConfig, readConfig } from "../src/config";
-import { documentHash } from "../src/hash";
-import { isoSeconds, zonedDate, zonedSeconds, zoneOffset } from "../src/time";
+import { isTimeZoneName, parseConfig, readConfig } from "../src/core/config";
+import { documentHash } from "../src/core/hash";
+import {
+  isoSeconds,
+  zonedDate,
+  zonedSeconds,
+  zoneOffset,
+} from "../src/core/time";
 
 const dirs: string[] = [];
 afterEach(async () => {

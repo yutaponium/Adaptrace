@@ -1,8 +1,9 @@
 // The settings of a bundle a command that writes outside documents (log,
 // config) needs: adaptrace.yml read, of this data format. Refused as the
 // commands that write documents refuse a bundle not migrated.
-import { type BundleConfig, readConfig } from "../config";
-import { configRefusalOf } from "../conformance";
+
+import { configRefusalOf } from "../checks/conformance";
+import { type BundleConfig, readConfig } from "../core/config";
 import { failure } from "./shared";
 
 // `config` is the settings as read, when the caller read them itself (to

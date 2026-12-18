@@ -1,5 +1,6 @@
 #!/usr/bin/env bun
 import pkg from "../package.json";
+import { type Refusal, refusalsOf, usageError } from "./checks/refusal";
 import { assessCommand } from "./cli/commands/assess";
 import { boardCommand } from "./cli/commands/board";
 import { bodyCommand } from "./cli/commands/body";
@@ -39,7 +40,6 @@ import {
   UsageError,
 } from "./cli/shared";
 import { USAGE } from "./cli/usage";
-import { type Refusal, refusalsOf, usageError } from "./refusal";
 
 // In the order of --help: the lists of commands in messages follow it.
 const COMMANDS: readonly Command[] = [

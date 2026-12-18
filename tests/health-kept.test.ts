@@ -5,11 +5,11 @@ import { afterEach, expect, mock, spyOn, test } from "bun:test";
 import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { loadBundle } from "../src/bundle";
+import { validateAll } from "../src/checks/drift";
 import { run } from "../src/cli";
-import { validateAll } from "../src/drift";
-import { parseDocument } from "../src/frontmatter";
-import { contentHash } from "../src/hash";
+import { loadBundle } from "../src/core/bundle";
+import { parseDocument } from "../src/core/frontmatter";
+import { contentHash } from "../src/core/hash";
 import { stampFixture } from "./hashed";
 
 const dirs: string[] = [];

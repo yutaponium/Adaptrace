@@ -5,10 +5,10 @@ import { afterEach, expect, mock, spyOn, test } from "bun:test";
 import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { loadBundle } from "../src/bundle";
+import { validateAll } from "../src/checks/drift";
 import { run } from "../src/cli";
-import { validateAll } from "../src/drift";
-import { editFrontmatter, parseDocument } from "../src/frontmatter";
+import { loadBundle } from "../src/core/bundle";
+import { editFrontmatter, parseDocument } from "../src/core/frontmatter";
 import { baselined, hashRecords, stampFixture } from "./hashed";
 
 const dirs: string[] = [];

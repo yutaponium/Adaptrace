@@ -1,10 +1,11 @@
-import { compareWarning } from "../../conformance";
-import { buildGraph } from "../../graph";
-import { lastUpdated } from "../../history";
-import { findConcept } from "../../impact";
-import { code, docLink, plural, progressToJson } from "../../output";
-import type { ProgressReport, ProgressStatus } from "../../progress";
-import { progress } from "../../progress";
+import type { ProgressReport, ProgressStatus } from "../../analysis/progress";
+import { progress } from "../../analysis/progress";
+import { compareWarning } from "../../checks/conformance";
+import { buildGraph } from "../../core/graph";
+import { lastUpdated } from "../../core/history";
+import { findConcept } from "../../core/impact";
+import { code } from "../../core/text";
+import { docLink, plural, progressToJson } from "../../output";
 import {
   type Command,
   type Context,

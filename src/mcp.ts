@@ -8,8 +8,8 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 import pkg from "../package.json";
-import { readBacklogConfig } from "./backlog-files";
-import { loadBundle } from "./bundle";
+import { readBacklogConfig } from "./backlog/backlog-files";
+import { loadBundle } from "./core/bundle";
 import type { McpOptions, ToolContext } from "./mcp/shared";
 import {
   registerBoard,

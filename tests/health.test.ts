@@ -1,8 +1,8 @@
 import { expect, spyOn, test } from "bun:test";
-import { loadBundle, withFiles } from "../src/bundle";
+import { health } from "../src/analysis/health";
 import { run } from "../src/cli";
-import { buildGraph } from "../src/graph";
-import { health } from "../src/health";
+import { loadBundle, withFiles } from "../src/core/bundle";
+import { buildGraph } from "../src/core/graph";
 
 const ROOT = "tests/fixtures/health";
 

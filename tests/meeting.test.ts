@@ -4,16 +4,16 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { loadBundle, withFiles } from "../src/bundle";
-import { run } from "../src/cli";
-import { buildGraph } from "../src/graph";
-import { createServer } from "../src/mcp";
 import {
   buildInvitationPrompt,
   customerView,
   meetingDraft,
   meetingPlan,
-} from "../src/meeting";
+} from "../src/analysis/meeting";
+import { run } from "../src/cli";
+import { loadBundle, withFiles } from "../src/core/bundle";
+import { buildGraph } from "../src/core/graph";
+import { createServer } from "../src/mcp";
 
 const BUNDLE = "tests/fixtures/conflicts";
 const FAKE = `"${process.execPath}" "${join(import.meta.dir, "fake-llm.ts")}"`;

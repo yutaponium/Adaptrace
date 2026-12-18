@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { unifiedDiff } from "../src/diff";
-import { extractLinks, forEachProseLine } from "../src/links";
+import { unifiedDiff } from "../src/core/diff";
+import { extractLinks, forEachProseLine } from "../src/core/links";
 
 test("a fence closes only with the same character and enough length", () => {
   const body = [

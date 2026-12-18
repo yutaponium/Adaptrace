@@ -1,9 +1,9 @@
-import { bundleTimeZone } from "../../config";
-import { findConcept } from "../../impact";
+import { withRefused } from "../../checks/refusal";
+import { bundleTimeZone } from "../../core/config";
+import { findConcept } from "../../core/impact";
 import { pushWriteTail, writeState } from "../../output";
-import { proposeFiles } from "../../propose";
-import { withRefused } from "../../refusal";
-import { planSet, refusedKey } from "../../set";
+import { proposeFiles } from "../../records/propose";
+import { planSet, refusedKey } from "../../records/set";
 import {
   atOption,
   type Command,

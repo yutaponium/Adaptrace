@@ -354,7 +354,7 @@ dependency_versions:
   - `reviewedVersion`：項目の版。項目がなければ `null`。`updated` の `reviewed`（最後に見直した日時）とは別のものです
   - `since`：変わったとみなす理由。`never` は項目がない、`dependency` は版が違う、`content` は `of` が文書の今の内容と合わない。変わっていなければ `null`
 - 記録のない文書と、版のない依存先は比べません。`content_sha256` のない依存先（まだ移行していない文書）には、版がありません。`generated` が使えない依存先と、`generated` がなく使える `verified` もない依存先にも、版がありません。使える記録とは、空でない `by` と、時刻とUTCオフセットのある `at` を持つものです
-- 書くコマンドは、利用者がしたことの種類で、`dependency_versions` に書く値を決めます。依存元が比べる版は、その書き込みが `generated` を書くかで決まります。表は1か所（`src/record-kind.ts`）にあり、どのコマンドもこれに従います
+- 書くコマンドは、利用者がしたことの種類で、`dependency_versions` に書く値を決めます。依存元が比べる版は、その書き込みが `generated` を書くかで決まります。表は1か所（`src/core/record-kind.ts`）にあり、どのコマンドもこれに従います
 
   | 種類 | コマンド | `dependency_versions` | `generated`（依存元が比べる版） |
   | --- | --- | --- | --- |
@@ -537,7 +537,7 @@ if you checked that its content is as its record records, add the hash with adap
 - 計画を示してから断るコマンドは、いつもの出力に `refused` を加えます。対象は `stamp`、`set`、`link`、`review`、`supersede`、`migrate`、`health --keep`、`new`、`meeting`、`extract`、`sync --write` です。`refused` があるときは、何も書いていません
 - 書き込みの途中でファイルを書けなかったときは、断ったのではないので、`writeError` だけを示します。`refused` は出しません
 - 共通の検査は、複数の文書を一度に断ることがあります。そのときは、文書ごとに1つずつ並べます
-- 1つの `code` には、1つの `action` が決まっています。すべての `code` と `action` の組は、`src/refusal.ts` の `REFUSAL_CODES` にあります。下の表は主なものです
+- 1つの `code` には、1つの `action` が決まっています。すべての `code` と `action` の組は、`src/checks/refusal.ts` の `REFUSAL_CODES` にあります。下の表は主なものです
 - `code` と `action` は、出力の形の一部です。変えるときはCHANGELOGに書きます。`message` の文言は変わることがあります
 - MCPのツールが断るときは、メッセージに続けて、同じ形のJSONを2つ目の内容として返します。メッセージと `command` は、ツールの名前（`propose_migrate` など）で書きます
   - 断るのではなく、エラーで止まるときは、JSONを付けません。メッセージだけのエラーを、MCPのSDKが返します。入力が入力スキーマに合わないときと、サーバーに設定したバンドルを読めないときがこれに当たります。バンドルを読めないのは、ディレクトリがない、読む権限がない、などの場合です

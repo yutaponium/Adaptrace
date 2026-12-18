@@ -8,14 +8,14 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { run } from "../src/cli";
-import { createServer } from "../src/mcp";
 import {
   REFUSAL_ACTIONS,
   REFUSAL_CODES,
   type RefusalAction,
   type RefusalCode,
-} from "../src/refusal";
+} from "../src/checks/refusal";
+import { run } from "../src/cli";
+import { createServer } from "../src/mcp";
 import { hashRecords } from "./hashed";
 
 const dirs: string[] = [];
@@ -181,7 +181,7 @@ test("an MCP tool returns the refusal as JSON after its message", async () => {
 });
 
 // The type of a refusal asks for its code and action (Failure in
-// src/refusal.ts), so tsc finds one left out: no test scans for them.
+// src/checks/refusal.ts), so tsc finds one left out: no test scans for them.
 
 test("a write refused for errors carries its code and action", async () => {
   const dir = await bundle(true);

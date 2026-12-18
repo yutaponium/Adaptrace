@@ -2,12 +2,12 @@ import { afterEach, expect, mock, spyOn, test } from "bun:test";
 import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { loadBundle } from "../src/bundle";
+import { validateAll } from "../src/checks/drift";
 import { run } from "../src/cli";
-import { validateAll } from "../src/drift";
-import { buildGraph } from "../src/graph";
-import { lastUpdated } from "../src/history";
-import { stale } from "../src/impact";
+import { loadBundle } from "../src/core/bundle";
+import { buildGraph } from "../src/core/graph";
+import { lastUpdated } from "../src/core/history";
+import { stale } from "../src/core/impact";
 import { hashRecords } from "./hashed";
 
 const FIXTURE = "tests/fixtures/supersede";

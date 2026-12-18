@@ -1,14 +1,14 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { why } from "../../checks/refusal";
+import { changedSince } from "../../checks/write-check";
 import {
   CONFIG_FILE,
   isTimeZoneName,
   planTimezone,
   readConfigFile,
-} from "../../config";
-import { unifiedDiff } from "../../diff";
-import { why } from "../../refusal";
-import { changedSince } from "../../write-check";
+} from "../../core/config";
+import { unifiedDiff } from "../../core/diff";
 import { migratedConfig } from "../config-check";
 import {
   type Command,

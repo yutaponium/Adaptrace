@@ -1,14 +1,14 @@
-import { lastUpdated } from "../../history";
 import {
   DEFAULT_COLUMNS,
   type ListReport,
   list,
   NUMBER,
   UPDATED,
-} from "../../list";
-import { cells, docLink, escapeMarkdown, oneLine, plural } from "../../output";
-
-import { LIFECYCLE_STATUSES } from "../../schema";
+} from "../../analysis/list";
+import { lastUpdated } from "../../core/history";
+import { LIFECYCLE_STATUSES } from "../../core/schema";
+import { escapeMarkdown, oneLine } from "../../core/text";
+import { cells, docLink, plural } from "../../output";
 import {
   type Command,
   type Context,

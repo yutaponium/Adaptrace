@@ -2,15 +2,12 @@ import { lstatSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import pkg from "../../../package.json";
-import type { Bundle } from "../../bundle";
-import { bundleTimeZone } from "../../config";
-import { conflictsContext, type JudgedPair, judgePairs } from "../../conflicts";
-import { entryCheck } from "../../conformance";
-import { buildGraph } from "../../graph";
-import { findConcept } from "../../impact";
-import { realDay } from "../../list";
-import { fence } from "../../llm";
-import type { MeetingResult } from "../../meeting";
+import {
+  conflictsContext,
+  type JudgedPair,
+  judgePairs,
+} from "../../analysis/conflicts";
+import type { MeetingResult } from "../../analysis/meeting";
 import {
   type Audience,
   buildInvitationPrompt,
@@ -18,21 +15,25 @@ import {
   draftInvitation,
   meetingDraft,
   meetingPlan,
-} from "../../meeting";
+} from "../../analysis/meeting";
+import { entryCheck } from "../../checks/conformance";
 import {
-  code,
-  docLink,
-  indent,
-  oneLine,
-  plural,
-  safeWords,
-  title,
-} from "../../output";
-import { proposeFiles } from "../../propose";
-import { withRecordedDependencies } from "../../record-kind";
-import { type Refusal, refusal, refusalsOf, withRefused } from "../../refusal";
-import { zonedDate, zonedSeconds } from "../../time";
-import { createNew } from "../../write-check";
+  type Refusal,
+  refusal,
+  refusalsOf,
+  withRefused,
+} from "../../checks/refusal";
+import { createNew } from "../../checks/write-check";
+import type { Bundle } from "../../core/bundle";
+import { bundleTimeZone } from "../../core/config";
+import { buildGraph } from "../../core/graph";
+import { findConcept } from "../../core/impact";
+import { withRecordedDependencies } from "../../core/record-kind";
+import { code, oneLine, safeWords } from "../../core/text";
+import { realDay, zonedDate, zonedSeconds } from "../../core/time";
+import { fence } from "../../llm/llm";
+import { docLink, indent, plural, title } from "../../output";
+import { proposeFiles } from "../../records/propose";
 import {
   type Command,
   type Context,

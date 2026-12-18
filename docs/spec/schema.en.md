@@ -349,7 +349,7 @@ dependency_versions:
   - `reviewedVersion`: the entry's version, or `null` when there is no entry. It is not the `reviewed` in `updated`, the time of the last review
   - `since`: why it counts as changed: `never`, no entry; `dependency`, another version; `content`, the `of` does not match the document's content now. `null` when it did not change
 - A document without a record, and a dependency without a version, are not compared. A dependency has no version without `content_sha256` (not migrated yet), with a `generated` that cannot be used, or with no `generated` and no usable `verified`. A usable record has a non-empty `by` and an `at` with a time and a UTC offset
-- The commands that write decide what goes in `dependency_versions` by the kind of thing the person did. The version dependents compare with follows from whether the write writes `generated`. The table is in one place (`src/record-kind.ts`), and every command follows it
+- The commands that write decide what goes in `dependency_versions` by the kind of thing the person did. The version dependents compare with follows from whether the write writes `generated`. The table is in one place (`src/core/record-kind.ts`), and every command follows it
 
   | Kind | Commands | `dependency_versions` | `generated` (the version dependents compare with) |
   | --- | --- | --- | --- |
@@ -532,7 +532,7 @@ When a command refuses, it shows `adaptrace: <reason>` on stderr and exits with 
 - A command that shows its plan and then refuses adds `refused` to its usual output: `stamp`, `set`, `link`, `review`, `supersede`, `migrate`, `health --keep`, `new`, `meeting`, `extract` and `sync --write`. When `refused` is given, nothing was written
 - When a file could not be written partway through a write, that is no refusal: only `writeError` is shown, without `refused`
 - The entry check may refuse several documents at once. Then each document has its own entry
-- Each `code` has one `action`. Every pair of `code` and `action` is in `REFUSAL_CODES` in `src/refusal.ts`; the table below gives the main ones
+- Each `code` has one `action`. Every pair of `code` and `action` is in `REFUSAL_CODES` in `src/checks/refusal.ts`; the table below gives the main ones
 - `code` and `action` are part of the output format. A change of them is written in the CHANGELOG. The wording of `message` may change
 - When an MCP tool refuses, it returns the same JSON as a second content item after the message. The message and `command` name the tools (`propose_migrate` and the like)
   - An error that stops a tool, instead of a refusal, comes without the JSON: the MCP SDK returns the message alone. Such errors include an input that does not match the input schema, and a bundle set for the server that cannot be read (no such directory, no permission to read it, and the like)

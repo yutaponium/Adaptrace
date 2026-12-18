@@ -1,13 +1,14 @@
-import type { Bundle } from "../../bundle";
-import type { ConflictReport, JudgedPair } from "../../conflicts";
+import type { ConflictReport, JudgedPair } from "../../analysis/conflicts";
 import {
   conflicts,
   conflictsContext,
   judgePairs,
   SETTLED_STATES,
-} from "../../conflicts";
-import { buildGraph } from "../../graph";
-import { code, docLink, plural, safeWords, title } from "../../output";
+} from "../../analysis/conflicts";
+import type { Bundle } from "../../core/bundle";
+import { buildGraph } from "../../core/graph";
+import { code, safeWords } from "../../core/text";
+import { docLink, plural, title } from "../../output";
 
 import {
   type Command,

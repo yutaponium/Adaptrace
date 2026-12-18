@@ -1,14 +1,14 @@
-import { bundleTimeZone } from "../../config";
-import { findConcept } from "../../impact";
+import { withRefused } from "../../checks/refusal";
+import { bundleTimeZone } from "../../core/config";
+import { findConcept } from "../../core/impact";
 import {
   pushWriteTail,
   type StampResult,
   stampToJson,
   writeState,
 } from "../../output";
-import { proposeFiles } from "../../propose";
-import { withRefused } from "../../refusal";
-import { planStamp } from "../../stamp";
+import { proposeFiles } from "../../records/propose";
+import { planStamp } from "../../records/stamp";
 import {
   againstDisk,
   bodyFileRefusal,

@@ -1,11 +1,11 @@
+import { why } from "../../checks/refusal";
 import {
   CONFIG_FILE,
   isTimeZoneName,
   readConfig,
   unusableConfig,
-} from "../../config";
-import { why } from "../../refusal";
-import { zonedSeconds, zoneOffset } from "../../time";
+} from "../../core/config";
+import { zonedSeconds, zoneOffset } from "../../core/time";
 import {
   type Command,
   type Context,

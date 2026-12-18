@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
-import { loadBundle } from "../src/bundle";
-import { buildGraph } from "../src/graph";
-import { DEPENDENCY_KEYS } from "../src/schema";
-import { validate } from "../src/validate";
+import { validate } from "../src/checks/validate";
+import { loadBundle } from "../src/core/bundle";
+import { buildGraph } from "../src/core/graph";
+import { DEPENDENCY_KEYS } from "../src/core/schema";
 
 const ROOT = "examples/pmbok";
 

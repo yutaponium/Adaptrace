@@ -3,11 +3,15 @@
 // Exits 1 when a required check fails. "should" checks only warn: they
 // depend on choices the skill leaves to the user.
 import { join } from "node:path";
-import { type Bundle, type Concept, loadBundle } from "../../../src/bundle";
-import { FORMAT, readConfig } from "../../../src/config";
-import { driftIssues, missingHashIssues } from "../../../src/drift";
-import { buildGraph, type Graph } from "../../../src/graph";
-import { validate } from "../../../src/validate";
+import { driftIssues, missingHashIssues } from "../../../src/checks/drift";
+import { validate } from "../../../src/checks/validate";
+import {
+  type Bundle,
+  type Concept,
+  loadBundle,
+} from "../../../src/core/bundle";
+import { FORMAT, readConfig } from "../../../src/core/config";
+import { buildGraph, type Graph } from "../../../src/core/graph";
 
 const REVIEW_KEYS = new Set(["depends_on", "derived_from", "satisfies"]);
 const DERIVED = new Set(["derived_from"]);

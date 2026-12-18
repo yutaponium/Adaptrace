@@ -1,9 +1,9 @@
 import { afterEach, expect, mock, spyOn, test } from "bun:test";
-import { loadBundle, withFiles } from "../src/bundle";
+import { type ListOptions, list } from "../src/analysis/list";
 import { run } from "../src/cli";
 import { formatList, listToJson } from "../src/cli/commands/list";
-import { lastUpdated } from "../src/history";
-import { type ListOptions, list } from "../src/list";
+import { loadBundle, withFiles } from "../src/core/bundle";
+import { lastUpdated } from "../src/core/history";
 
 const BUNDLE = "tests/fixtures/list";
 

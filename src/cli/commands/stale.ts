@@ -1,10 +1,10 @@
-import { compareWarning } from "../../conformance";
-import { buildGraph } from "../../graph";
-import { lastUpdated } from "../../history";
-import { type StaleReason, type StaleReport, stale } from "../../impact";
+import { compareWarning } from "../../checks/conformance";
+import { buildGraph } from "../../core/graph";
+import { lastUpdated } from "../../core/history";
+import { type StaleReason, type StaleReport, stale } from "../../core/impact";
+import { resourceStates } from "../../core/resource";
+import type { Version } from "../../core/seen";
 import { day, plural, staleToJson } from "../../output";
-import { resourceStates } from "../../resource";
-import type { Version } from "../../seen";
 import {
   type Command,
   type Context,

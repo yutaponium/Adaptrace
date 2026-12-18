@@ -1,13 +1,13 @@
 import { readFile, rmdir, unlink } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import pkg from "../../../package.json";
-import { bundleTimeZone } from "../../config";
-import type { Proposal } from "../../propose";
-import { conceptPath, newDocument } from "../../propose";
-import { type Refusal, refusal, withRefused } from "../../refusal";
-import { timeOf } from "../../stamps";
-import type { Issue } from "../../validate";
-import { changedMessage, createNew } from "../../write-check";
+import { type Refusal, refusal, withRefused } from "../../checks/refusal";
+import type { Issue } from "../../checks/validate";
+import { changedMessage, createNew } from "../../checks/write-check";
+import { bundleTimeZone } from "../../core/config";
+import { timeOf } from "../../core/stamps";
+import type { Proposal } from "../../records/propose";
+import { conceptPath, newDocument } from "../../records/propose";
 import {
   atOption,
   type Command,

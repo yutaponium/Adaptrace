@@ -6,20 +6,24 @@ import { resolve } from "node:path";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import pkg from "../../../package.json";
-import { planSync } from "../../backlog";
+import { conflicts, SETTLED_STATES } from "../../analysis/conflicts";
+import { coverage, isWorkType } from "../../analysis/coverage";
+import { health } from "../../analysis/health";
+import { progress } from "../../analysis/progress";
+import { planSync } from "../../backlog/backlog";
 import {
   defaultBacklogConfig,
   finishedStates,
   loadBacklog,
-} from "../../backlog-files";
-import { board } from "../../board";
-import { conflicts, SETTLED_STATES } from "../../conflicts";
-import { compareWarning } from "../../conformance";
-import { coverage, isWorkType } from "../../coverage";
-import { buildGraph } from "../../graph";
-import { health } from "../../health";
-import { lastUpdated } from "../../history";
-import { deprecatedNote, findConcept, impact, stale } from "../../impact";
+} from "../../backlog/backlog-files";
+import { board } from "../../backlog/board";
+import { addSyncErrors } from "../../backlog/sync-errors";
+import { compareWarning } from "../../checks/conformance";
+import { refusalsOf, why } from "../../checks/refusal";
+import { buildGraph } from "../../core/graph";
+import { lastUpdated } from "../../core/history";
+import { deprecatedNote, findConcept, impact, stale } from "../../core/impact";
+import { resourceStates } from "../../core/resource";
 import {
   healthToJson,
   impactToJson,
@@ -27,10 +31,6 @@ import {
   staleToJson,
   syncToJson,
 } from "../../output";
-import { progress } from "../../progress";
-import { refusalsOf, why } from "../../refusal";
-import { resourceStates } from "../../resource";
-import { addSyncErrors } from "../../sync-errors";
 import {
   DONE_DESCRIPTION,
   fail,

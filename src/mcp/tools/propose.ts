@@ -5,13 +5,13 @@ import { posix } from "node:path";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import pkg from "../../../package.json";
-import { bundleTimeZone } from "../../config";
-import { findConcept } from "../../impact";
-import { withoutFrontmatter } from "../../llm";
-import { newDocument } from "../../propose";
-import { refusalsOf, why } from "../../refusal";
-import { planSet } from "../../set";
-import { zonedSeconds } from "../../time";
+import { refusalsOf, why } from "../../checks/refusal";
+import { bundleTimeZone } from "../../core/config";
+import { findConcept } from "../../core/impact";
+import { zonedSeconds } from "../../core/time";
+import { withoutFrontmatter } from "../../llm/llm";
+import { newDocument } from "../../records/propose";
+import { planSet } from "../../records/set";
 import {
   fail,
   failUsage,

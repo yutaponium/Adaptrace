@@ -5,8 +5,8 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { run } from "../src/cli";
-import { configText, parseConfig, planTimezone } from "../src/config";
-import { zonedDate } from "../src/time";
+import { configText, parseConfig, planTimezone } from "../src/core/config";
+import { zonedDate } from "../src/core/time";
 
 const dirs: string[] = [];
 afterEach(async () => {

@@ -2,13 +2,13 @@ import { afterEach, expect, mock, spyOn, test } from "bun:test";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { loadBundle } from "../src/bundle";
+import { validate } from "../src/checks/validate";
 import { run } from "../src/cli";
-import { addReviewRequest } from "../src/frontmatter";
-import { documentHash } from "../src/hash";
-import { openReviewRequests } from "../src/history";
-import { migrateDates } from "../src/migrate";
-import { validate } from "../src/validate";
+import { loadBundle } from "../src/core/bundle";
+import { addReviewRequest } from "../src/core/frontmatter";
+import { documentHash } from "../src/core/hash";
+import { openReviewRequests } from "../src/core/history";
+import { migrateDates } from "../src/records/migrate";
 import { hashRecords } from "./hashed";
 
 // Review requests for documents Adaptrace rewrote (ADR-065).

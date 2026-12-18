@@ -1,6 +1,6 @@
-import { compareWarning } from "../../conformance";
-import { buildGraph } from "../../graph";
-import { lastUpdated } from "../../history";
+import { compareWarning } from "../../checks/conformance";
+import { buildGraph } from "../../core/graph";
+import { lastUpdated } from "../../core/history";
 import {
   type Affected,
   byReviewOrder,
@@ -9,7 +9,7 @@ import {
   type ImpactReport,
   impact,
   type Order,
-} from "../../impact";
+} from "../../core/impact";
 import { day, impactToJson, plural } from "../../output";
 import {
   type Command,

@@ -6,7 +6,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { run } from "../src/cli";
-import { documentHash } from "../src/hash";
+import { documentHash } from "../src/core/hash";
 
 const dirs: string[] = [];
 afterEach(async () => {

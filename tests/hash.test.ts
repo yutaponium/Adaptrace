@@ -2,10 +2,14 @@ import { afterEach, expect, mock, spyOn, test } from "bun:test";
 import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { loadBundle } from "../src/bundle";
-import { driftIssues, missingHashIssues, validateAll } from "../src/drift";
-import { contentHash, documentHash, recordHash } from "../src/hash";
-import { canonical } from "../src/stamps";
+import {
+  driftIssues,
+  missingHashIssues,
+  validateAll,
+} from "../src/checks/drift";
+import { loadBundle } from "../src/core/bundle";
+import { contentHash, documentHash, recordHash } from "../src/core/hash";
+import { canonical } from "../src/core/stamps";
 import { hashRecords, runWithBackfill as run, stampFixture } from "./hashed";
 
 afterEach(() => {
@@ -578,7 +582,7 @@ test("stamp --backfill skips what git cannot check, and keeps the comments of th
 
 test("propose_document records the hash of the body as the file reads back, CRLF and all", async () => {
   const dir = await copy();
-  const { newDocument } = await import("../src/propose");
+  const { newDocument } = await import("../src/records/propose");
   const bundle = await loadBundle(dir);
   const r = newDocument(bundle, {
     path: "tasks/crlf",
@@ -884,8 +888,8 @@ test("a new record is not earlier than a later record (a later --at)", async () 
     "--write",
   ]);
   const path = join(dir, "tasks/sender.md");
-  const { recordStamp } = await import("../src/stamp");
-  const { parseDocument } = await import("../src/frontmatter");
+  const { recordStamp } = await import("../src/records/stamp");
+  const { parseDocument } = await import("../src/core/frontmatter");
   const fm = (text: string) => {
     const parsed = parseDocument(text);
     return parsed.ok ? (parsed.frontmatter ?? {}) : {};

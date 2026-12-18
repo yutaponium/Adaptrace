@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { run } from "../src/cli";
 import { bodyFileRefusal, readBodyFile } from "../src/cli/body-file";
 import { openBundle } from "../src/cli/shared";
-import { documentHash } from "../src/hash";
+import { documentHash } from "../src/core/hash";
 
 const dirs: string[] = [];
 afterEach(async () => {

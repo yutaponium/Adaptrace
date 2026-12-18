@@ -9,12 +9,17 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
-import { loadBundle } from "../src/bundle";
+import { formIssues } from "../src/checks/conformance";
 import { run } from "../src/cli";
-import { CONFIG_FILE, FORMAT, parseConfig, readConfig } from "../src/config";
-import { formIssues } from "../src/conformance";
-import { documentHash } from "../src/hash";
-import { init } from "../src/init";
+import { loadBundle } from "../src/core/bundle";
+import {
+  CONFIG_FILE,
+  FORMAT,
+  parseConfig,
+  readConfig,
+} from "../src/core/config";
+import { documentHash } from "../src/core/hash";
+import { init } from "../src/records/init";
 import { baselined, stampFixture } from "./hashed";
 
 const DOC = (fm: string, body = "body") =>

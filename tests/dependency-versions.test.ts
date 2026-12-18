@@ -5,14 +5,14 @@ import { afterEach, expect, mock, spyOn, test } from "bun:test";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { loadBundle } from "../src/bundle";
+import { validate } from "../src/checks/validate";
 import { run } from "../src/cli";
-import { parseDocument } from "../src/frontmatter";
-import { buildGraph } from "../src/graph";
-import { documentHash } from "../src/hash";
-import { lastUpdated } from "../src/history";
-import { impact, stale } from "../src/impact";
-import { planMigrate } from "../src/migration";
+import { loadBundle } from "../src/core/bundle";
+import { parseDocument } from "../src/core/frontmatter";
+import { buildGraph } from "../src/core/graph";
+import { documentHash } from "../src/core/hash";
+import { lastUpdated } from "../src/core/history";
+import { impact, stale } from "../src/core/impact";
 import {
   entryOf,
   nextSeen,
@@ -20,8 +20,8 @@ import {
   SEEN_KEY,
   type SeenEntry,
   versionOf,
-} from "../src/seen";
-import { validate } from "../src/validate";
+} from "../src/core/seen";
+import { planMigrate } from "../src/records/migration";
 import { baselined, withEntries } from "./hashed";
 
 const dirs: string[] = [];
@@ -1681,7 +1681,7 @@ test("a merge of a content change and a review of the old content conflicts on t
 });
 
 test("each entry is one line, whatever its path (ADR-092)", async () => {
-  const { serializeDocument } = await import("../src/frontmatter");
+  const { serializeDocument } = await import("../src/core/frontmatter");
   const entry = {
     by: "human:sato",
     at: "2026-12-10T10:00:00+09:00",

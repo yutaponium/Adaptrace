@@ -49,7 +49,7 @@
   code (not from memory) and from the ADRs:
 
   1. For each CLI command or MCP tool the feature runs: every refusal it can give
-     (the refusal codes of src/refusal.ts, REFUSAL_CODES, and the usage errors), each
+     (the refusal codes of src/checks/refusal.ts, REFUSAL_CODES, and the usage errors), each
      with the condition and what the feature does about it: avoid offering that
      choice, ask the person, or show the refusal. "Show the refusal" only when the
      feature cannot know the condition beforehand.

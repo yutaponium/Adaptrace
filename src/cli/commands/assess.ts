@@ -1,12 +1,12 @@
-import type { AssessContext } from "../../assess";
-import { assessContext } from "../../assess";
-import { bundleTimeZone } from "../../config";
-import { buildGraph } from "../../graph";
-import { lastUpdated } from "../../history";
-import { deprecatedNote, findConcept } from "../../impact";
-import { type Assessment, assess, withoutFrontmatter } from "../../llm";
+import { bundleTimeZone } from "../../core/config";
+import { buildGraph } from "../../core/graph";
+import { lastUpdated } from "../../core/history";
+import { deprecatedNote, findConcept } from "../../core/impact";
+import { zonedSeconds } from "../../core/time";
+import type { AssessContext } from "../../llm/assess";
+import { assessContext } from "../../llm/assess";
+import { type Assessment, assess, withoutFrontmatter } from "../../llm/llm";
 import { assessToJson, day, indent, plural } from "../../output";
-import { zonedSeconds } from "../../time";
 import {
   type Command,
   type Context,

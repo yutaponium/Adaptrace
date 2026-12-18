@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { loadBundle } from "../src/bundle";
-import { validate } from "../src/validate";
+import { validate } from "../src/checks/validate";
+import { loadBundle } from "../src/core/bundle";
 
 test("a valid bundle has no issues", async () => {
   expect(validate(await loadBundle("tests/fixtures/valid"))).toEqual([]);
@@ -72,7 +72,7 @@ test("a document that blocks itself is told in a short line, and what to remove 
 });
 
 test("a pure blocks cycle across documents is a deadlock, not an error", async () => {
-  const { findCycles } = await import("../src/graph");
+  const { findCycles } = await import("../src/core/graph");
   const graph = {
     edges: [
       { from: "a.md", to: "b.md", kind: "blocks" as const },
@@ -89,7 +89,7 @@ test("a pure blocks cycle across documents is a deadlock, not an error", async (
 });
 
 test("cycle detection handles long chains without overflowing the stack", async () => {
-  const { findCycles } = await import("../src/graph");
+  const { findCycles } = await import("../src/core/graph");
   const n = 20000;
   const edges = Array.from({ length: n }, (_, i) => ({
     from: `n${i}.md`,
@@ -110,7 +110,7 @@ function edge(
 }
 
 async function issuesFor(edges: ReturnType<typeof edge>[]) {
-  const { findCycles } = await import("../src/graph");
+  const { findCycles } = await import("../src/core/graph");
   return findCycles({ edges, unresolved: [], backlinks: new Map() });
 }
 
@@ -132,7 +132,7 @@ test("a self loop inside a larger cycle does not hide the real cycle", async () 
 });
 
 test("cycle messages name the rest of the tangle and use the right wording", async () => {
-  const { validate: run } = await import("../src/validate");
+  const { validate: run } = await import("../src/checks/validate");
   const bundle = await loadBundle("tests/fixtures/edge");
   const graph = {
     edges: [

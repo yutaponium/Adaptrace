@@ -1,8 +1,7 @@
-import type { Bundle } from "../../bundle";
-import { failsStrict, validateAll } from "../../drift";
-
+import { failsStrict, validateAll } from "../../checks/drift";
+import type { Issue } from "../../checks/validate";
+import type { Bundle } from "../../core/bundle";
 import { plural } from "../../output";
-import type { Issue } from "../../validate";
 
 import { type Command, type Context, openBundle, pickFormat } from "../shared";
 

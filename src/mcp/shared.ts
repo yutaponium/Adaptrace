@@ -1,10 +1,16 @@
 // Helpers shared by the tools of the MCP server.
-import type { readBacklogConfig } from "../backlog-files";
-import type { Bundle } from "../bundle";
-import { DONE_STATES } from "../coverage";
-import { parseDocument } from "../frontmatter";
-import { proposal } from "../propose";
-import { type Refusal, refusal, refusalsOf, usageError } from "../refusal";
+
+import { DONE_STATES } from "../analysis/coverage";
+import type { readBacklogConfig } from "../backlog/backlog-files";
+import {
+  type Refusal,
+  refusal,
+  refusalsOf,
+  usageError,
+} from "../checks/refusal";
+import type { Bundle } from "../core/bundle";
+import { parseDocument } from "../core/frontmatter";
+import { proposal } from "../records/propose";
 import { forTools } from "./words";
 
 export interface McpOptions {

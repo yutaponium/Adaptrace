@@ -2,21 +2,28 @@
 // (the *_context tools), in place of the CLI's --llm.
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { assessContext } from "../../assess";
-import { defaultBacklogConfig, finishedStates } from "../../backlog-files";
 import {
   CONFLICTS_INSTRUCTIONS,
   changedBy,
   conflicts,
   conflictsContext,
   SETTLED_STATES,
-} from "../../conflicts";
-import { estimate, estimateContext } from "../../estimate";
-import { extractContext } from "../../extract";
-import { buildGraph } from "../../graph";
-import { lastUpdated } from "../../history";
-import { deprecatedNote, findConcept } from "../../impact";
-import { customerView, MEETING_INSTRUCTIONS, meetingPlan } from "../../meeting";
+} from "../../analysis/conflicts";
+import { estimate, estimateContext } from "../../analysis/estimate";
+import {
+  customerView,
+  MEETING_INSTRUCTIONS,
+  meetingPlan,
+} from "../../analysis/meeting";
+import {
+  defaultBacklogConfig,
+  finishedStates,
+} from "../../backlog/backlog-files";
+import { buildGraph } from "../../core/graph";
+import { lastUpdated } from "../../core/history";
+import { deprecatedNote, findConcept } from "../../core/impact";
+import { assessContext } from "../../llm/assess";
+import { extractContext } from "../../llm/extract";
 import { assessToJson } from "../../output";
 
 import {

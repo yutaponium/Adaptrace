@@ -2,9 +2,6 @@ import { afterEach, beforeEach, expect, mock, spyOn, test } from "bun:test";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { loadBundle, withFiles } from "../src/bundle";
-import { run } from "../src/cli";
-import { formatConflicts } from "../src/cli/commands/conflicts";
 import {
   buildPairPrompt,
   changedBy,
@@ -13,11 +10,14 @@ import {
   type JudgedPair,
   judgePairs,
   type PairContext,
-} from "../src/conflicts";
-import { buildGraph } from "../src/graph";
-import { impact, stale } from "../src/impact";
+} from "../src/analysis/conflicts";
+import { validate } from "../src/checks/validate";
+import { run } from "../src/cli";
+import { formatConflicts } from "../src/cli/commands/conflicts";
+import { loadBundle, withFiles } from "../src/core/bundle";
+import { buildGraph } from "../src/core/graph";
+import { impact, stale } from "../src/core/impact";
 import { createServer } from "../src/mcp";
-import { validate } from "../src/validate";
 
 const BUNDLE = "tests/fixtures/conflicts";
 
