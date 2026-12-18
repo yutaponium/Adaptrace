@@ -1,11 +1,6 @@
 import { type Bundle, type Concept, findLine } from "./bundle";
 import { buildGraph, findCycles, type Graph } from "./graph";
-import {
-  BASELINE_KEY,
-  baselineHash,
-  contentShapeProblem,
-  HASH_METHOD,
-} from "./hash";
+import { BASELINE_KEY, baselineHash, contentShape, HASH_METHOD } from "./hash";
 import { isKeptList, KEPT_CODES, KEPT_KEY } from "./health-kept";
 import { forEachProseLine } from "./links";
 import { realDay } from "./list";
@@ -60,14 +55,16 @@ function checkConcept(concept: Concept, issues: Issue[]) {
 
   // The content keys in the simple forms (ADR-091): the content hash is
   // defined for it only, so another YAML parser gives the same hash.
-  const shape = contentShapeProblem(concept.frontmatterLines.slice(1, -1), fm);
+  const shape = contentShape(concept.frontmatterLines.slice(1, -1), fm);
   if (shape !== null) {
     issues.push({
       severity: "error",
       code: "non-json-content",
       file: concept.path,
       line: 1,
-      message: `${shape}: fix it by hand`,
+      message: `${shape.problem}: fix it by hand`,
+      summary: shape.summary,
+      advice: `fix it by hand: ${shape.problem}`,
     });
   }
 
@@ -498,16 +495,22 @@ function checkGraph(graph: Graph, issues: Issue[]) {
             : `${e.from} waits for ${e.to} (${e.kind})`,
         )
         .join(", ");
+      // The short line names what waits for what; the advice is what to
+      // remove, and the other documents caught with them.
+      const summary = selfLoop
+        ? `deadlock: ${first.from} blocks itself`
+        : `deadlock: ${waits}`;
+      const advice = selfLoop
+        ? "Remove the blocks entry"
+        : `Remove one of these dependencies, or split a document so part of the work can start${tangle}`;
       issues.push({
         severity: "warning",
         code: "dependency-deadlock",
         file: first.from,
         line: first.line,
-        message:
-          (selfLoop
-            ? `deadlock: ${first.from} blocks itself. Remove the blocks entry`
-            : `deadlock: ${waits}. Remove one of these dependencies, or split a document so part of the work can start`) +
-          (selfLoop ? "" : tangle),
+        message: `${summary}. ${advice}`,
+        summary,
+        advice,
       });
       continue;
     }

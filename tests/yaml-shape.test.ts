@@ -146,6 +146,23 @@ test("validate reports a content key in another form as an error (ADR-091)", asy
       ["error", "tasks/t.md"],
     ]);
     expect(found[0]?.message).toContain("one-line scalar");
+    // The short line, without how the simple forms are written.
+    expect(found[0]?.summary).toBe(
+      "the content keys are not in the simple forms",
+    );
+    expect(found[0]?.advice).toContain("fix it by hand: ");
+    expect(found[0]?.advice).toContain("one-line scalar");
+    // The kind of form is named when it is not the general one.
+    await writeFile(
+      join(dir, "tasks/t.md"),
+      "---\ntype: Task\ntitle: T\ntitle: U\n---\n\n# T\n",
+    );
+    const twice = validate(await loadBundle(dir)).find(
+      (i) => i.code === "non-json-content",
+    );
+    expect(twice?.summary).toBe(
+      "the content keys are not in the simple forms (a key given twice)",
+    );
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

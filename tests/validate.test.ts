@@ -52,6 +52,23 @@ test("a deadlock is a warning that names who waits for whom", async () => {
   expect(deadlock?.message).toBe(
     "deadlock: t/f.md waits for t/e.md (blocks), t/e.md waits for t/f.md (depends_on). Remove one of these dependencies, or split a document so part of the work can start",
   );
+  // Who waits for whom as the short line, what to remove apart.
+  expect(deadlock?.summary).toBe(
+    "deadlock: t/f.md waits for t/e.md (blocks), t/e.md waits for t/f.md (depends_on)",
+  );
+  expect(deadlock?.advice).toBe(
+    "Remove one of these dependencies, or split a document so part of the work can start",
+  );
+});
+
+test("a document that blocks itself is told in a short line, and what to remove apart", async () => {
+  const issues = validate(await loadBundle("tests/fixtures/invalid"));
+  const deadlock = issues.find((i) => i.code === "dependency-deadlock");
+  expect(deadlock?.summary).toBe("deadlock: tasks/b.md blocks itself");
+  expect(deadlock?.advice).toBe("Remove the blocks entry");
+  expect(deadlock?.message).toBe(
+    "deadlock: tasks/b.md blocks itself. Remove the blocks entry",
+  );
 });
 
 test("a pure blocks cycle across documents is a deadlock, not an error", async () => {
