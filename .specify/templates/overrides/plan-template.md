@@ -81,6 +81,17 @@ specs/[###-feature]/
 
 ### Source Code (repository root)
 <!--
+  Adaptrace override (ADR-132, constitution VII): for each new or moved file
+  in src/, name its layer: core/, checks/, records/, analysis/, backlog/,
+  llm/, output.ts or features.ts, cli/ or mcp/. A file imports only its own
+  layer or a lower one. When a lower layer needs a function of a higher one,
+  plan to move the function down. bun run lint (scripts/check-deps.ts)
+  checks it.
+-->
+
+**Layers**: [each new or moved file in src/, with its layer]
+
+<!--
   ACTION REQUIRED: Replace the placeholder tree below with the concrete layout
   for this feature. Delete unused options and expand the chosen structure with
   real paths (e.g., apps/admin, packages/something). The delivered plan must
