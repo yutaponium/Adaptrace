@@ -25,6 +25,13 @@ test("importsOf reads the relative imports: type-only, re-exports, bare and impo
     'const g = await import("node:fs");',
     'import { readFileSync } from "node:fs";',
     '// import { x } from "./commented";',
+    '// moved from import("../cli/shared")',
+    'const h = 1; // lazy: import("./trailing")',
+    '/* import("./block") */',
+    "/**",
+    ' * @see import("./doc")',
+    " */",
+    'const url = "https://example.com/import";',
   ].join("\n");
   expect(importsOf(text).sort()).toEqual([
     "../b",

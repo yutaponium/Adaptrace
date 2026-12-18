@@ -10,17 +10,29 @@ import { join, posix, relative, sep } from "node:path";
 // `import("./x")`, dynamic or in a type.
 export function importsOf(text: string): string[] {
   const found = new Set<string>();
+  const code = withoutComments(text);
   const patterns = [
     /^\s*(?:import|export)\b[^;'"]*?\bfrom\s*["'](\.{1,2}\/[^"']+)["']/gm,
     /^\s*import\s*["'](\.{1,2}\/[^"']+)["']/gm,
     /\bimport\s*\(\s*["'](\.{1,2}\/[^"']+)["']\s*\)/g,
   ];
   for (const pattern of patterns) {
-    for (const m of text.matchAll(pattern)) {
+    for (const m of code.matchAll(pattern)) {
       if (m[1] !== undefined) found.add(m[1]);
     }
   }
   return [...found];
+}
+
+// `text` without its comments, so that an import written in one is not
+// read: block comments, lines that are a comment, and a // comment after
+// code (after a space, so that a URL in a string stays).
+export function withoutComments(text: string): string {
+  return text
+    .replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, " "))
+    .split("\n")
+    .map((line) => (/^\s*\/\//.test(line) ? "" : line.replace(/\s\/\/.*$/, "")))
+    .join("\n");
 }
 
 // The import graph of the .ts files under `root`, by path relative to it,
