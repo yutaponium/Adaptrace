@@ -20,7 +20,7 @@ adaptrace validate <バンドル> [--strict] --format json
 
 - 追加：指摘の `records`（文字列の配列）。その文書を今の状態で記録できるコマンド（R1）
 
-  - `stale-generated`：`["review", "stamp"]`
+  - `stale-generated`：本文だけが変わったなら `["review", "stamp"]`、フロントマターが変わったなら `["stamp"]`（`review` は記録のないフロントマターの変更を断る）
   - 記録のない文書の `missing-generated`：`["stamp"]`
   - どちらのコマンドも断る状態（移行していないバンドル、読めない記録など）：付けない
 

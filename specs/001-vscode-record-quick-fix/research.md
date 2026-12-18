@@ -4,8 +4,8 @@
 
 ## R1：Quick Fixを出す条件の判定
 
-- **Decision**: `validate --format json` の指摘に、その文書を今の状態で記録できるコマンドの一覧 `records` を加える。`stale-generated` は `["review", "stamp"]`、記録のない `missing-generated` は `["stamp"]` とする。移行していないバンドルなど、どちらも断る状態では `records` を付けない。拡張機能は `records` があるときだけQuick Fixを出す
-- **Rationale**: 今のバッジは、`message` の末尾の文言（`(record it with 'adaptrace stamp')`、`; with MCP, propose_`）で判定している。文言を変えると、拡張機能が黙って動かなくなる。どのコマンドが受け付けるかは、`review` と `stamp` の入口の検査と同じ判定であり、CLIに置くべきである（原則IV）
+- **Decision**: `validate --format json` の指摘に、その文書を今の状態で記録できるコマンドの一覧 `records` を加える。`stale-generated` は、本文だけが変わったなら `["review", "stamp"]`、フロントマターが変わったなら `["stamp"]` とする。記録のない `missing-generated` は `["stamp"]` とする。移行していないバンドルなど、どちらも断る状態では `records` を付けない。拡張機能は `records` があるときだけQuick Fixを出す
+- **Rationale**: 今のバッジは、`message` の末尾の文言（`(record it with 'adaptrace stamp')`、`; with MCP, propose_`）で判定している。文言を変えると、拡張機能が黙って動かなくなる。どのコマンドが受け付けるかは、`review` と `stamp` の入口の検査と同じ判定であり、CLIに置くべきである（原則IV）。`review` は、記録のないフロントマターの変更（題、依存関係のキー、`sources`）を断る（ADR-078）ので、フロントマターが変わった文書には `review` を含めない
 - **Alternatives considered**:
   - 今の文言の判定を使い続ける：Quick Fixは書き込みにつながるので、誤判定の影響がバッジより大きい
   - `advice` の文字列で判定する：文言の判定と同じ問題が残る
