@@ -106,10 +106,7 @@ export function notMigrated(config: BundleConfig): boolean {
 }
 
 type ConfigCode =
-  | "no-config"
-  | "older-format"
-  | "newer-format"
-  | "invalid-config";
+  "no-config" | "older-format" | "newer-format" | "invalid-config";
 
 // Why this version writes no document of a bundle with these settings, or
 // null: the one wording every command gives. `migrate` is the command
