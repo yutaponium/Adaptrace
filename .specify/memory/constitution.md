@@ -60,6 +60,19 @@ skillには手順と判断の基準だけを書く。
 - 理由：Spec Kitの最初の試行（`specs/001-vscode-record-quick-fix/`）で、
   これらが仕様と計画から漏れ、実装のレビューで重い指摘が多く出た（ADR-131）
 
+### VII. Layered Sources
+
+`src/` のファイルは層に分け、同じ層か下の層だけを読み込まなければならない（MUST）。
+層は下から、基盤（`core/`）、検査（`checks/`）、機能（`records/`、`analysis/`、`backlog/`、`llm/`）、
+出力（`output.ts`、`features.ts`）、入口（`cli.ts`、`mcp.ts`、`cli/`、`mcp/`）である（ADR-132）。
+
+- 循環依存を作ってはならない。`cli/` と `mcp/` は互いを読み込んではならない
+- 型だけの読み込み（`import type`）も、読み込みに数える。型の中の `import("...")` は使わず、`import type` を使う
+- 計画は、「Project Structure」で、新しいファイルを置く層とディレクトリを決めなければならない。
+  上の層の関数が下の層で必要になったら、関数を下の層に移す設計にする
+- 層の向きを破る例外は認めない。必要なら、ADRで層の決まりを変える
+- `bun run lint`（`scripts/check-deps.ts`）が、循環依存と層の向きを検査する
+
 ## Additional Constraints
 
 技術スタック、実行時の依存パッケージ、ドキュメントの言語と書き方は、`AGENTS.md` の次の節に従う。
@@ -84,4 +97,4 @@ skillには手順と判断の基準だけを書く。
 - このファイルを変える場合は、`AGENTS.md` と食い違わないことを確認する。版は、原則の削除や意味の変更でメジャー、
   原則や節の追加でマイナー、文言の修正でパッチを上げる
 
-**Version**: 1.1.0 | **Ratified**: 2026-12-19 | **Last Amended**: 2026-12-19
+**Version**: 1.2.0 | **Ratified**: 2026-12-19 | **Last Amended**: 2026-12-19
