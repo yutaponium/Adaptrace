@@ -338,3 +338,11 @@ export function mergeRecordable(
     records,
   };
 }
+
+// The choice made for the person, when there is none to make: a document
+// added by hand has no record for a review to settle on, so it is
+// recorded as a change that is no review (FR-003). Undefined when the
+// person chooses.
+export function choiceFor(target: Recordable): RecordChoice | undefined {
+  return target.kind === "added" ? { mode: "stamp", settle: "all" } : undefined;
+}

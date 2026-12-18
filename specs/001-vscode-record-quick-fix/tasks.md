@@ -97,11 +97,11 @@ description: "Task list for the record Quick Fix of the VS Code extension"
 
 ### Tests for User Story 2
 
-- [ ] T023 [P] [US2] `N`（`records` が `["stamp"]`）では、選択肢を出さずに `stamp` の引数になることのテストを `tests/vscode/record.test.ts` に加える（data-model.md の `RecordTarget.kind`）
+- [X] T023 [P] [US2] `N`（`records` が `["stamp"]`）では、選択肢を出さずに `stamp` の引数になることのテストを `tests/vscode/record.test.ts` に加える（data-model.md の `RecordTarget.kind`）
 
 ### Implementation for User Story 2
 
-- [ ] T024 [US2] `editors/vscode/src/extension.ts` の Code Action を `N` の指摘にも出し、`adaptrace.record` で種類の選択を省く（FR-003）
+- [X] T024 [US2] `editors/vscode/src/extension.ts` の Code Action を `N` の指摘にも出し、`adaptrace.record` で種類の選択を省く（FR-003）
 
 **Checkpoint**: User Story 1 と 2 がどちらも単独で動く
 
@@ -115,11 +115,11 @@ description: "Task list for the record Quick Fix of the VS Code extension"
 
 ### Tests for User Story 3
 
-- [ ] T025 [P] [US3] `refused` の `message` を取り出すこと（プレビューと書き込みの両方）のテストを `tests/vscode/record.test.ts` に加える
+- [X] T025 [P] [US3] `refused` の `message` を取り出すこと（プレビューと書き込みの両方）のテストを `tests/vscode/record.test.ts` に加える
 
 ### Implementation for User Story 3
 
-- [ ] T026 [US3] `editors/vscode/src/extension.ts` で、プレビューと書き込みの `refused` を、エラーの通知にCLIの `message` のまま表示し、操作を中止する（FR-009）。拡張機能の側で文言を作らない
+- [X] T026 [US3] `editors/vscode/src/extension.ts` で、プレビューと書き込みの `refused` を、エラーの通知にCLIの `message` のまま表示し、操作を中止する（FR-009）。拡張機能の側で文言を作らない
 
 **Checkpoint**: すべてのユーザーストーリーが単独で動く
 

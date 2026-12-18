@@ -11,6 +11,7 @@ import { join } from "node:path";
 import {
   acksOf,
   changedDependenciesOf,
+  choiceFor,
   mergeRecordable,
   parsePreview,
   parseWritten,
@@ -412,5 +413,92 @@ describe("acks (ADR-072)", () => {
     );
     const preview = parsePreview(planned, await cli(planned.args));
     expect(preview.record).toBe("verified");
+  });
+});
+
+describe("a document added by hand (User Story 2)", () => {
+  test("N is recorded as a change that is no review, with nothing to choose", () => {
+    const added = {
+      relative: TASK,
+      kind: "added" as const,
+      records: ["stamp" as const],
+    };
+    const choice = choiceFor(added);
+    expect(choice).toEqual({ mode: "stamp", settle: "all" });
+    if (choice === undefined) throw new Error("no choice");
+    expect(recordArgs(TASK, BUNDLE, "human:sato", choice, [])).toEqual({
+      command: "stamp",
+      args: base("stamp"),
+    });
+    // E is chosen by the person.
+    expect(
+      choiceFor({ ...added, kind: "to-record", records: ["review", "stamp"] }),
+    ).toBeUndefined();
+  });
+});
+
+describe("what the CLI refused (User Story 3)", () => {
+  async function bundleWith(edit: (text: string) => string) {
+    const dir = mkdtempSync(join(tmpdir(), "adaptrace-vscode-refused-"));
+    dirs.push(dir);
+    cpSync(join(import.meta.dir, "..", "fixtures", "supersede"), dir, {
+      recursive: true,
+    });
+    await cli([
+      "migrate",
+      "tasks/sender.md",
+      "--bundle",
+      dir,
+      "--by",
+      "human:sato",
+      "--write",
+    ]);
+    const path = join(dir, "tasks", "sender.md");
+    writeFileSync(path, edit(readFileSync(path, "utf8")));
+    return dir;
+  }
+
+  test("a preview refused: the CLI's message as it is", async () => {
+    // The title changed by hand: review refuses it (ADR-078).
+    const dir = await bundleWith((t) =>
+      t.replace("Build the sender", "Build the mailer"),
+    );
+    const planned = recordArgs(
+      "tasks/sender.md",
+      dir,
+      "human:sato",
+      { mode: "review", settle: "all" },
+      [],
+    );
+    const out = await cli(planned.args);
+    const message = (JSON.parse(out).refused as { message: string }[])[0]
+      ?.message;
+    expect(message).toBeDefined();
+    expect(() => parsePreview(planned, out)).toThrow(
+      `review refused: ${message}`,
+    );
+  });
+
+  test("a write refused: the CLI's message as it is, and nothing written", async () => {
+    const dir = await bundleWith((t) => `${t}\nMore text.\n`);
+    const planned = recordArgs(
+      "tasks/sender.md",
+      dir,
+      "human:sato",
+      { mode: "stamp", settle: "all" },
+      [],
+    );
+    const preview = parsePreview(planned, await cli(planned.args));
+    const path = join(dir, "tasks", "sender.md");
+    writeFileSync(path, `${readFileSync(path, "utf8")}Changed meanwhile.\n`);
+    const before = readFileSync(path, "utf8");
+    const out = await cli(writeArgs(preview.args, preview.readSha256));
+    const message = (JSON.parse(out).refused as { message: string }[])[0]
+      ?.message;
+    expect(message).toContain("changed after it was read");
+    expect(() => parseWritten(planned, out)).toThrow(
+      `stamp refused: ${message}`,
+    );
+    expect(readFileSync(path, "utf8")).toBe(before);
   });
 });

@@ -24,6 +24,7 @@ import { cliEnv, NOT_FOUND, resolveCommand } from "./command";
 import {
   acksOf,
   changedDependenciesOf,
+  choiceFor,
   mergeRecordable,
   parsePreview,
   parseWritten,
@@ -893,14 +894,14 @@ export function activate(context: vscode.ExtensionContext): void {
     const target = checker.recordables.get(key);
     if (target === undefined) return;
     try {
-      const mode = await vscode.window.showQuickPick(
-        modeItems(target.records),
-        {
+      // N: nothing to choose (FR-003). E: what the person did.
+      const mode =
+        choiceFor(target) ??
+        (await vscode.window.showQuickPick(modeItems(target.records), {
           title: `Record the change of ${target.relative}`,
           placeHolder: "What did you do to the document?",
           ignoreFocusOut: true,
-        },
-      );
+        }));
       if (mode === undefined) return;
       const stale =
         mode.mode === "stamp"
@@ -1024,19 +1025,25 @@ export function activate(context: vscode.ExtensionContext): void {
           const checker = checkers.find(
             (c) => c.quickFix === true && c.recordables.has(key),
           );
-          if (checker?.recordables.get(key)?.kind !== "to-record") return [];
+          const kind = checker?.recordables.get(key)?.kind;
+          if (kind === undefined || kind === "stale") return [];
+          // On the issue that gives the mark (N or E), as the Problems panel
+          // shows it.
+          const code = kind === "added" ? ADDED : TO_RECORD;
           const diagnostics = context.diagnostics.filter(
-            (d) => d.source === "adaptrace" && d.code === TO_RECORD,
+            (d) => d.source === "adaptrace" && d.code === code,
           );
           if (diagnostics.length === 0) return [];
+          const title =
+            kind === "added" ? "Record the document" : "Record the change";
           const action = new vscode.CodeAction(
-            "Record the change",
+            title,
             vscode.CodeActionKind.QuickFix,
           );
           action.diagnostics = diagnostics;
           action.command = {
             command: "adaptrace.record",
-            title: "Record the change",
+            title,
             arguments: [document.uri],
           };
           return [action];
