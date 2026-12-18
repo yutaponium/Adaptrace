@@ -554,6 +554,8 @@ cp -r ~/tools/adaptrace/skills/adaptrace-* .agents/skills/
 
 1つの文書に複数が当てはまるときは、表の上の行のバッジを表示します。色は、設定の `workbench.colorCustomizations` で `adaptrace.addedDocumentForeground`、`adaptrace.editedDocumentForeground`、`adaptrace.staleDocumentForeground` を指定すると変えられます。バッジを付けた理由の指摘は、Problemsパネルに情報として表示します。同じ文書にほかの警告やエラーがあると、VS Codeの設定 `problems.decorations.enabled` が有効なら、Problemsの色が優先されます。そのときもバッジは件数と並べて表示します。
 
+Problemsパネルには、指摘の要約を表示します。どう対処するかは、エディターでその行にマウスを重ねると表示されます。
+
 まだ移行していないバンドル（`adaptrace migrate` が必要なもの）などでは、`N` と `E` を付けません。`stamp` も `review` も、その状態では記録を受け付けないためです。Problemsパネルに、先にすることが警告として表示されます。
 
 マーケットプレイスには、まだ公開していません。`adaptrace` コマンドをインストールしたうえで、cloneしたリポジトリでパッケージを作り、インストールします。

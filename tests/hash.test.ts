@@ -200,6 +200,10 @@ test("outside git, a content changed after a hashed record is stale-generated, b
   let issues = await drift();
   expect(issues.map((i) => i.code)).toEqual(["stale-generated"]);
   expect(issues[0]?.message).toContain("the content (body)");
+  // The short line and the advice apart, the message whole (ADR-125).
+  expect(issues[0]?.summary).toBe("the body changed after its last record");
+  expect(issues[0]?.advice).toContain("adaptrace review");
+  expect(issues[0]?.message.endsWith(`: ${issues[0]?.advice}`)).toBe(true);
   await writeFile(
     path,
     stamped.replace("Build the sender\n", "Build the mailer\n"),
@@ -207,6 +211,9 @@ test("outside git, a content changed after a hashed record is stale-generated, b
   issues = await drift();
   expect(issues[0]?.message).toContain(
     "the content (frontmatter: title, dependency keys or sources)",
+  );
+  expect(issues[0]?.summary).toBe(
+    "the frontmatter changed after its last record",
   );
   // A wording fix of the body, reviewed with no change of meaning, settles
   // it (review refuses a title changed by hand, ADR-078).
@@ -1038,4 +1045,36 @@ test("stamp --backfill <document> keeps a record with a quoted key, and skips a 
   expect(a).toContain(`${generated}\n`);
   expect(a).toMatch(new RegExp(`\\ncontent_${HASH.source}\\n`));
   expect(result.skipped.map((s) => s.path)).toEqual(["b.md"]);
+});
+
+test("validate --format json gives the short line and the advice apart, the message whole", async () => {
+  const dir = await copy(undefined, false);
+  await writeFile(
+    join(dir, "tasks/added.md"),
+    "---\ntype: Task\ntitle: Added by hand\n---\n\nText.\n",
+  );
+  const io = capture();
+  await run(["validate", dir, "--format", "json"]);
+  const issues = JSON.parse(io.out()) as {
+    code: string;
+    file: string;
+    message: string;
+    summary?: string;
+    advice?: string;
+  }[];
+  const of = (code: string, file: string) =>
+    issues.find((i) => i.code === code && i.file === file);
+  const unhashed = of("missing-content-hash", "tasks/sender.md");
+  expect(unhashed?.summary).toBe(
+    "no content_sha256, so a change made without a record is not checked",
+  );
+  expect(unhashed?.advice).toContain("adaptrace migrate");
+  const added = of("missing-generated", "tasks/added.md");
+  expect(added?.summary).toBe(
+    "no readable 'generated.at' with the date of the content, so it cannot be compared",
+  );
+  expect(unhashed?.message).toBe(
+    `it has no content_sha256 (the hash of the content Adaptrace last wrote or recorded), so a change made without a record is not checked (${unhashed?.advice})`,
+  );
+  expect(added?.message).toBe(`${added?.summary} (${added?.advice})`);
 });
