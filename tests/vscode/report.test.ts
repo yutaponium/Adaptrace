@@ -295,3 +295,79 @@ describe("marksOf", () => {
     expect(markTooltip(["to-record", "stale"]).split("\n")).toHaveLength(2);
   });
 });
+
+describe("records (ADR-130)", () => {
+  const issue = (code: string, message: string, records?: unknown) => ({
+    severity: "warning",
+    code,
+    file: "tasks/a.md",
+    message,
+    ...(records === undefined ? {} : { records }),
+  });
+
+  test("marks a document by the commands that record it, not by the words", () => {
+    const issues = parseIssues(
+      JSON.stringify([
+        issue("stale-generated", "reworded advice", ["review", "stamp"]),
+        issue("missing-generated", "reworded advice", ["stamp"]),
+        // A command this version does not know is left out; none left is
+        // no record.
+        issue("stale-generated", "reworded advice", ["later", "stamp"]),
+        issue("stale-generated", "reworded advice", ["later"]),
+      ]),
+    );
+    expect(issues.map((i) => i.records)).toEqual([
+      ["review", "stamp"],
+      ["stamp"],
+      ["stamp"],
+      undefined,
+    ]);
+    expect(marksOf(issues.slice(0, 2), []).get("tasks/a.md")).toEqual([
+      "added",
+      "to-record",
+    ]);
+    expect(summarize(issues, []).toRecord).toBe(2);
+  });
+
+  test("an older CLI, with no records, is marked by the words of its advice", () => {
+    const issues = parseIssues(
+      JSON.stringify([
+        issue(
+          "stale-generated",
+          "the body changed (review it; with MCP, propose_review)",
+        ),
+        issue("stale-generated", "run adaptrace migrate first"),
+      ]),
+    );
+    expect(summarize(issues, []).toRecord).toBe(1);
+  });
+
+  test("validate tells the records of a document changed by hand", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "adaptrace-vscode-records-"));
+    try {
+      cpSync(join(import.meta.dir, "..", "fixtures", "supersede"), dir, {
+        recursive: true,
+      });
+      // Its content as its record records: the hash is added.
+      await cli([
+        "migrate",
+        "tasks/sender.md",
+        "--bundle",
+        dir,
+        "--by",
+        "human:sato",
+        "--write",
+      ]);
+      const path = join(dir, "tasks", "sender.md");
+      writeFileSync(path, `${readFileSync(path, "utf8")}\nMore text.\n`);
+      const issues = parseIssues(
+        await cli(["validate", dir, "--format", "json"]),
+      );
+      const changed = issues.find((i) => i.file === "tasks/sender.md");
+      expect(changed?.records).toEqual(["review", "stamp"]);
+      expect(marksOf(issues, []).get("tasks/sender.md")).toEqual(["to-record"]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

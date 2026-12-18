@@ -1,6 +1,6 @@
 # Feature Specification: VS Codeの拡張機能の記録のQuick Fix
 
-**Feature Branch**: `chore/spec-kit-pilot`
+**Feature Branch**: `chore/spec-kit-pilot`（仕様と計画）、`feat/vscode-record-quick-fix`（実装）
 
 **Created**: 2026-12-19
 

@@ -1,0 +1,242 @@
+// The record Quick Fix (ADR-130): what the person chooses, as the review
+// or stamp command to run, and what the CLI prints of it. No vscode import
+// here, so that bun test runs it (ADR-125). Whether a document can be
+// recorded, and the record itself, are the CLI's (ADR-026).
+import { bundleRelative, type RecordCommand, refusedMessages } from "./report";
+
+// What info must tell for the Quick Fix: the commands that record an
+// issue's document (records), and a write that refuses a file changed
+// since its preview (--expect-sha256).
+export const REQUIRED_FEATURES = ["issue-records", "expect-sha256"] as const;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+// Whether the CLI, by `adaptrace info --format json`, has what the Quick
+// Fix needs (research R3): without it, the Quick Fix is not offered.
+export function quickFixSupport(
+  stdout: string,
+): { ok: true } | { ok: false; reason: string } {
+  let data: unknown;
+  try {
+    data = JSON.parse(stdout);
+  } catch {
+    return {
+      ok: false,
+      reason:
+        "adaptrace info --format json did not print JSON: update Adaptrace to record from the Quick Fix",
+    };
+  }
+  const features =
+    isRecord(data) && Array.isArray(data.features) ? data.features : [];
+  const lacking = REQUIRED_FEATURES.filter((f) => !features.includes(f));
+  if (lacking.length === 0) return { ok: true };
+  const version =
+    isRecord(data) && typeof data.version === "string"
+      ? ` ${data.version}`
+      : "";
+  return {
+    ok: false,
+    reason: `the adaptrace command${version} lacks ${lacking.join(", ")}: update Adaptrace to record from the Quick Fix`,
+  };
+}
+
+// A review request on the document, as stale tells it.
+export interface ReviewRequest {
+  by: string;
+  at: string;
+  // The document the request is because of: none for a request written
+  // without it, which --because cannot name.
+  because: string | null;
+}
+
+// The review requests of the document at `path` (relative to the bundle),
+// from `adaptrace stale --format json`.
+export function requestsOf(stdout: string, path: string): ReviewRequest[] {
+  const data: unknown = JSON.parse(stdout);
+  if (!isRecord(data) || !Array.isArray(data.stale)) {
+    throw new Error("stale --format json did not print { stale: [...] }");
+  }
+  const doc = data.stale.find(
+    (d) =>
+      isRecord(d) &&
+      typeof d.path === "string" &&
+      bundleRelative(d.path) === bundleRelative(path),
+  );
+  if (!isRecord(doc) || !Array.isArray(doc.reasons)) return [];
+  return doc.reasons.filter(isRecord).flatMap((r) =>
+    r.kind === "review-requested"
+      ? [
+          {
+            by: typeof r.by === "string" ? r.by : "?",
+            at: typeof r.at === "string" ? r.at : "?",
+            because: typeof r.because === "string" ? r.because : null,
+          },
+        ]
+      : [],
+  );
+}
+
+// What the person chose (research R4, R5).
+export interface RecordChoice {
+  // stamp: not a review. review: a review, the meaning the same.
+  // review-meaning-changed: a review that changed the meaning.
+  mode: "stamp" | "review" | "review-meaning-changed";
+  // The requests to settle: all, those because of these documents, or
+  // none. A request with no because is settled with all of them only.
+  settle: "all" | "none" | string[];
+}
+
+export interface PlannedRecord {
+  command: RecordCommand;
+  // Without --write: the preview.
+  args: string[];
+}
+
+// The command that records the choice, run on the bundle at `bundleDir`
+// by `actor` (research R4, R5): as the skill adaptrace-review decides it.
+export function recordArgs(
+  path: string,
+  bundleDir: string,
+  actor: string,
+  choice: RecordChoice,
+  requests: readonly ReviewRequest[],
+): PlannedRecord {
+  const run = (command: RecordCommand, more: string[] = []) => ({
+    command,
+    args: [
+      command,
+      path,
+      "--bundle",
+      bundleDir,
+      "--by",
+      actor,
+      "--format",
+      "json",
+      ...more,
+    ],
+  });
+  if (choice.mode === "stamp") return run("stamp");
+  const settle = settleArgs(choice.settle, requests);
+  if (choice.mode === "review") return run("review", settle ?? []);
+  // review takes no --keep-requests with --meaning-changed: a change of
+  // the meaning that settles no request is a change of the content.
+  if (settle === null || settle.includes("--keep-requests")) {
+    return run("stamp");
+  }
+  return run("review", ["--meaning-changed", ...settle]);
+}
+
+// The options that settle the requests chosen: none for all of them,
+// --because for some, --keep-requests for none. Null when the document
+// has no request.
+function settleArgs(
+  settle: RecordChoice["settle"],
+  requests: readonly ReviewRequest[],
+): string[] | null {
+  if (requests.length === 0) return null;
+  if (settle === "all") return [];
+  const chosen = settle === "none" ? [] : [...new Set(settle)];
+  if (chosen.length === 0) return ["--keep-requests"];
+  // Every request chosen, by its because: all of them.
+  if (requests.every((r) => r.because !== null && chosen.includes(r.because))) {
+    return [];
+  }
+  return chosen.flatMap((b) => ["--because", b]);
+}
+
+// The record a preview shows (contracts/cli.md).
+export interface RecordPreview {
+  command: RecordCommand;
+  // Without --write.
+  args: string[];
+  diff: string;
+  // generated or verified.
+  record: string;
+  // The requests settled, by their because (null: one with no because).
+  settled: (string | null)[];
+  // The document's file as the preview read it: the write gives it back
+  // (--expect-sha256), and is refused if the file changed since.
+  fileSha256: string;
+}
+
+// Reads the preview of review or stamp --format json.
+export function parsePreview(
+  planned: PlannedRecord,
+  stdout: string,
+): RecordPreview {
+  let data: unknown;
+  try {
+    data = JSON.parse(stdout);
+  } catch {
+    throw new Error(`${planned.command} --format json did not print JSON`);
+  }
+  const refused = refusedMessages(data);
+  if (refused.length > 0) {
+    throw new Error(`${planned.command} refused: ${refused.join("; ")}`);
+  }
+  // stamp tells each document it changes; the Quick Fix names one.
+  const one =
+    planned.command === "stamp" && isRecord(data) && Array.isArray(data.changes)
+      ? data.changes[0]
+      : data;
+  if (
+    !isRecord(one) ||
+    typeof one.diff !== "string" ||
+    typeof one.record !== "string" ||
+    typeof one.fileSha256 !== "string"
+  ) {
+    throw new Error(
+      `${planned.command} --format json did not print a record to preview`,
+    );
+  }
+  const settled =
+    isRecord(data) && Array.isArray(data.settled)
+      ? data.settled.filter(
+          (s): s is string | null => typeof s === "string" || s === null,
+        )
+      : [];
+  return {
+    command: planned.command,
+    args: planned.args,
+    diff: one.diff,
+    record: one.record,
+    settled,
+    fileSha256: one.fileSha256,
+  };
+}
+
+// The write of a preview the person approved: refused if the document's
+// file changed since the preview read it.
+export function writeArgs(
+  args: readonly string[],
+  fileSha256: string,
+): string[] {
+  return [...args, "--write", "--expect-sha256", fileSha256];
+}
+
+// Reads the write of review or stamp --format json: throws with what the
+// CLI refused, or when it wrote nothing.
+export function parseWritten(planned: PlannedRecord, stdout: string): void {
+  let data: unknown;
+  try {
+    data = JSON.parse(stdout);
+  } catch {
+    throw new Error(`${planned.command} --format json did not print JSON`);
+  }
+  const refused = refusedMessages(data);
+  if (refused.length > 0) {
+    throw new Error(`${planned.command} refused: ${refused.join("; ")}`);
+  }
+  const one =
+    planned.command === "stamp" && isRecord(data) && Array.isArray(data.changes)
+      ? data.changes[0]
+      : data;
+  if (isRecord(one) && one.written === true) return;
+  const why =
+    isRecord(data) && typeof data.writeError === "string"
+      ? `: ${data.writeError}`
+      : "";
+  throw new Error(`${planned.command} wrote nothing${why}`);
+}

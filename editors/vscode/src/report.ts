@@ -15,7 +15,12 @@ export interface Issue {
   // message in those two parts. An older CLI gives neither.
   summary?: string;
   advice?: string;
+  // The commands that record the document as it is (ADR-130): what the
+  // Quick Fix offers. An older CLI does not give it.
+  records?: RecordCommand[];
 }
+
+export type RecordCommand = "review" | "stamp";
 
 // What the Problems panel shows of an issue: its short line when there is
 // one, and the advice apart (adviceOf), on hover.
@@ -76,10 +81,31 @@ export function isToRecord(issue: Issue): boolean {
 // The mark an issue gives its document, if any: the Problems panel shows
 // these as information, so that the mark's color is not covered by the
 // warning color of Problems (it is when the document has other warnings).
+// By the commands that record it, when the CLI tells them; by the words
+// of its advice, for an older CLI.
 export function markOf(issue: Issue): MarkKind | undefined {
+  if (issue.records !== undefined) {
+    if (issue.code === ADDED) return "added";
+    if (issue.code === TO_RECORD) return "to-record";
+    return undefined;
+  }
   if (isAdded(issue)) return "added";
   if (isToRecord(issue)) return "to-record";
   return undefined;
+}
+
+function withRecords(records: RecordCommand[] | undefined) {
+  return records === undefined ? {} : { records };
+}
+
+// The commands an issue's records name, known to this version: none is
+// no record to offer.
+function recordsOf(value: unknown): RecordCommand[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const known = value.filter(
+    (v): v is RecordCommand => v === "review" || v === "stamp",
+  );
+  return known.length === 0 ? undefined : known;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -137,6 +163,7 @@ export function parseIssues(stdout: string): Issue[] {
       ...(typeof item.summary === "string" && typeof item.advice === "string"
         ? { summary: item.summary, advice: item.advice }
         : {}),
+      ...withRecords(recordsOf(item.records)),
     };
   });
 }
@@ -192,8 +219,8 @@ export function summarize(
   issues: readonly Issue[],
   stale: readonly StaleDocument[],
 ): Summary {
-  const toRecord = issues.filter(isToRecord).length;
-  const added = issues.filter(isAdded).length;
+  const toRecord = issues.filter((i) => markOf(i) === "to-record").length;
+  const added = issues.filter((i) => markOf(i) === "added").length;
   return {
     added,
     toRecord,

@@ -1,6 +1,6 @@
 # Implementation Plan: VS Codeの拡張機能の記録のQuick Fix
 
-**Branch**: `chore/spec-kit-pilot` | **Date**: 2026-12-19 | **Spec**: [spec.md](./spec.md)
+**Branch**: `chore/spec-kit-pilot`（仕様と計画）、`feat/vscode-record-quick-fix`（実装） | **Date**: 2026-12-19 | **Spec**: [spec.md](./spec.md)
 
 **Note**: This template is filled in by the `/speckit-plan` command; its definition describes the execution workflow.
 
