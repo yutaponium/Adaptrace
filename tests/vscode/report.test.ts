@@ -1,7 +1,17 @@
 import { describe, expect, test } from "bun:test";
+import {
+  cpSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   bundleRelative,
+  marksOf,
+  markTooltip,
   parseIssues,
   parseStale,
   statusText,
@@ -107,22 +117,149 @@ describe("summarize and statusText", () => {
           severity: "warning",
           code: "stale-generated",
           file: "a.md",
-          message: "",
+          message: "changed: record it; with MCP, propose_stamp",
         },
         { severity: "error", code: "frontmatter", file: "b.md", message: "" },
+        {
+          severity: "warning",
+          code: "missing-generated",
+          file: "e.md",
+          message:
+            "no readable 'generated.at' with the date of the content, so it cannot be compared (record it with 'adaptrace stamp')",
+        },
       ],
       [
         { path: "/c.md", done: false, reasons: [] },
         { path: "/d.md", done: true, reasons: [] },
       ],
     );
-    expect(summary).toEqual({ toRecord: 1, stale: 1, problems: 1, errors: 1 });
+    expect(summary).toEqual({
+      added: 1,
+      toRecord: 1,
+      stale: 1,
+      problems: 1,
+      errors: 1,
+    });
     expect(statusText(summary)).toBe(
-      "$(error) Adaptrace: 1 to record, 1 stale, 1 problem",
+      "$(error) Adaptrace: 1 new, 1 to record, 1 stale, 1 problem",
     );
   });
 
   test("shows a check when nothing is found", () => {
     expect(statusText(summarize([], []))).toBe("$(check) Adaptrace");
+  });
+});
+
+describe("marksOf", () => {
+  test("marks a document added by hand as new", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "adaptrace-vscode-"));
+    try {
+      cpSync(join(import.meta.dir, "..", "fixtures", "review-requested"), dir, {
+        recursive: true,
+      });
+      writeFileSync(
+        join(dir, "tasks", "hand.md"),
+        "---\ntype: Task\ntitle: Added by hand\n---\n\nBody\n",
+      );
+      const issues = parseIssues(
+        await cli(["validate", dir, "--format", "json"]),
+      );
+      const stale = parseStale(await cli(["stale", dir, "--format", "json"]));
+      const marks = marksOf(issues, stale);
+      expect(marks.get("tasks/hand.md")).toEqual(["added"]);
+      expect(marks.get("tasks/open.md")).toEqual(["stale"]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("marks a document edited by hand after its record", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "adaptrace-vscode-"));
+    try {
+      cpSync(join(import.meta.dir, "..", "fixtures", "review-requested"), dir, {
+        recursive: true,
+      });
+      await cli([
+        "new",
+        "tasks/made.md",
+        "--type",
+        "Task",
+        "--title",
+        "Made",
+        "--bundle",
+        dir,
+        "--write",
+      ]);
+      const file = join(dir, "tasks", "made.md");
+      writeFileSync(file, `${readFileSync(file, "utf8")}\nEdited by hand.\n`);
+      const issues = parseIssues(
+        await cli(["validate", dir, "--format", "json"]),
+      );
+      expect(marksOf(issues, []).get("tasks/made.md")).toEqual(["to-record"]);
+      rmSync(join(dir, "adaptrace.yml"));
+      const before = parseIssues(
+        await cli(["validate", dir, "--format", "json"]),
+      );
+      expect(
+        before.some(
+          (i) => i.code === "stale-generated" && i.file === "tasks/made.md",
+        ),
+      ).toBe(true);
+      expect(marksOf(before, []).get("tasks/made.md")).toBeUndefined();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("marks nothing new in a bundle to migrate: stamp refuses it", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "adaptrace-vscode-"));
+    try {
+      cpSync(join(import.meta.dir, "..", "fixtures", "review-requested"), dir, {
+        recursive: true,
+      });
+      rmSync(join(dir, "adaptrace.yml"));
+      writeFileSync(
+        join(dir, "tasks", "hand.md"),
+        "---\ntype: Task\ntitle: Added by hand\n---\n\nBody\n",
+      );
+      const issues = parseIssues(
+        await cli(["validate", dir, "--format", "json"]),
+      );
+      expect(
+        issues.some(
+          (i) => i.code === "missing-generated" && i.file === "tasks/hand.md",
+        ),
+      ).toBe(true);
+      const marks = marksOf(issues, []);
+      expect(marks.get("tasks/hand.md")).toBeUndefined();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("puts what to record before what to review, and leaves done ones out", () => {
+    const marks = marksOf(
+      [
+        {
+          severity: "warning",
+          code: "stale-generated",
+          file: "a.md",
+          message: "changed: record it; with MCP, propose_stamp",
+        },
+        {
+          severity: "warning",
+          code: "stale-generated",
+          file: "c.md",
+          message: "changed: run adaptrace migrate on the whole bundle first",
+        },
+        { severity: "error", code: "frontmatter", file: "b.md", message: "" },
+      ],
+      [
+        { path: "/a.md", done: false, reasons: [] },
+        { path: "/d.md", done: true, reasons: [] },
+      ],
+    );
+    expect([...marks]).toEqual([["a.md", ["to-record", "stale"]]]);
+    expect(markTooltip(["to-record", "stale"]).split("\n")).toHaveLength(2);
   });
 });

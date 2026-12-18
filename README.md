@@ -544,6 +544,18 @@ cp -r ~/tools/adaptrace/skills/adaptrace-* .agents/skills/
 
 `editors/vscode/` に、VS Codeの拡張機能の試作があります（[ADR-125](.adaptrace/decisions/adr-125-vscode-extension.md)）。ファイルを保存すると、`adaptrace validate --strict` と `adaptrace stale` を実行し、結果をProblemsパネルとステータスバーに表示します。人がエディターで文書を書き換えたときも、記録（`review` か `stamp`）が必要なことに、その場で気付けます。拡張機能は文書を書き換えません。
 
+記録や見直しが必要な文書には、エクスプローラーとエディターのタブで、ファイル名に色とバッジを付けます。gitの印（`U`、`M` など）とは別の文字にしています。ステータスバーのツールチップには、件数と文書の一覧を表示します。
+
+| バッジ | 文書の状態 | すること |
+| --- | --- | --- |
+| `N` | 手で追加するなどして、内容の記録がない（`missing-generated`） | `stamp` か `review` で記録する |
+| `E` | 記録の後に、内容を変更した（`stale-generated`） | `review` か `stamp` で記録する |
+| `S` | 依存先より古い、または記録したファイルが変わった（`stale`） | 見直して、`review` で記録する |
+
+1つの文書に複数が当てはまるときは、表の上の行のバッジを表示します。色は、設定の `workbench.colorCustomizations` で `adaptrace.addedDocumentForeground`、`adaptrace.editedDocumentForeground`、`adaptrace.staleDocumentForeground` を指定すると変えられます。バッジを付けた理由の指摘は、Problemsパネルに情報として表示します。同じ文書にほかの警告やエラーがあると、VS Codeの設定 `problems.decorations.enabled` が有効なら、Problemsの色が優先されます。そのときもバッジは件数と並べて表示します。
+
+まだ移行していないバンドル（`adaptrace migrate` が必要なもの）などでは、`N` と `E` を付けません。`stamp` も `review` も、その状態では記録を受け付けないためです。Problemsパネルに、先にすることが警告として表示されます。
+
 マーケットプレイスには、まだ公開していません。`adaptrace` コマンドをインストールしたうえで、cloneしたリポジトリでパッケージを作り、インストールします。
 
 ```bash
