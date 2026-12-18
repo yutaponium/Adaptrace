@@ -10,7 +10,7 @@ import {
   layerProblems,
 } from "../scripts/check-deps";
 
-test("importsOf reads the relative imports, type-only and re-exports too", () => {
+test("importsOf reads the relative imports: type-only, re-exports, bare and import()", () => {
   const text = [
     'import { a } from "./a";',
     'import type { B } from "../b";',
@@ -19,10 +19,22 @@ test("importsOf reads the relative imports, type-only and re-exports too", () =>
     "  d,",
     '} from "./c";',
     'export { e } from "./e";',
+    'import "./side-effect";',
+    'const { f } = await import("./dynamic");',
+    '  draft: import("../records/propose").Proposal | null;',
+    'const g = await import("node:fs");',
     'import { readFileSync } from "node:fs";',
     '// import { x } from "./commented";',
   ].join("\n");
-  expect(importsOf(text).sort()).toEqual(["../b", "./a", "./c", "./e"]);
+  expect(importsOf(text).sort()).toEqual([
+    "../b",
+    "../records/propose",
+    "./a",
+    "./c",
+    "./dynamic",
+    "./e",
+    "./side-effect",
+  ]);
 });
 
 test("cyclesOf finds each cycle once, and a file importing itself", () => {

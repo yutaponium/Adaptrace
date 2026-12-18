@@ -3,27 +3,37 @@
 // `import type` counts too, as it says where a file belongs all the same.
 // Exits 1 with each problem when there is one.
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, join, normalize, relative } from "node:path";
+import { join, posix, relative, sep } from "node:path";
 
-// The relative imports of a source text, as written ("./bundle", "../x").
+// The relative imports of a source text, as written ("./bundle", "../x"):
+// `import ... from` and `export ... from`, a bare `import "./x"`, and
+// `import("./x")`, dynamic or in a type.
 export function importsOf(text: string): string[] {
   const found = new Set<string>();
-  const pattern =
-    /^\s*(?:import|export)\b[^;'"]*?\bfrom\s*["'](\.{1,2}\/[^"']+)["']/gm;
-  for (const m of text.matchAll(pattern)) {
-    if (m[1] !== undefined) found.add(m[1]);
+  const patterns = [
+    /^\s*(?:import|export)\b[^;'"]*?\bfrom\s*["'](\.{1,2}\/[^"']+)["']/gm,
+    /^\s*import\s*["'](\.{1,2}\/[^"']+)["']/gm,
+    /\bimport\s*\(\s*["'](\.{1,2}\/[^"']+)["']\s*\)/g,
+  ];
+  for (const pattern of patterns) {
+    for (const m of text.matchAll(pattern)) {
+      if (m[1] !== undefined) found.add(m[1]);
+    }
   }
   return [...found];
 }
 
-// The import graph of the .ts files under `root`, by path relative to it.
+// The import graph of the .ts files under `root`, by path relative to it,
+// with "/" on every platform.
 export function importGraph(root: string): Map<string, string[]> {
   const files: string[] = [];
   const walk = (dir: string) => {
     for (const name of readdirSync(dir)) {
       const path = join(dir, name);
       if (statSync(path).isDirectory()) walk(path);
-      else if (name.endsWith(".ts")) files.push(relative(root, path));
+      else if (name.endsWith(".ts")) {
+        files.push(relative(root, path).split(sep).join("/"));
+      }
     }
   };
   walk(root);
@@ -32,9 +42,9 @@ export function importGraph(root: string): Map<string, string[]> {
   for (const file of files.sort()) {
     const text = readFileSync(join(root, file), "utf8");
     const targets = importsOf(text).flatMap((spec) => {
-      const base = normalize(join(dirname(file), spec));
-      const target = [base, `${base}.ts`, join(base, "index.ts")].find((p) =>
-        known.has(p),
+      const base = posix.normalize(posix.join(posix.dirname(file), spec));
+      const target = [base, `${base}.ts`, posix.join(base, "index.ts")].find(
+        (p) => known.has(p),
       );
       return target === undefined ? [] : [target];
     });
