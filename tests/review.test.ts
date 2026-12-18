@@ -944,6 +944,42 @@ test("--expect-sha256 refuses a dependency recorded anew after the preview", asy
   expect(refusedCode(refused.out)).toBe("changed-after-read");
 });
 
+test("--expect-sha256 refuses a dependency made after the preview", async () => {
+  const dir = await bundle(false);
+  // A dependency not there yet: review leaves it as it is. Made after the
+  // preview, it joins what the record is planned from.
+  const path = join(dir, TASK);
+  const text = await readFile(path, "utf8");
+  await writeFile(
+    path,
+    text.replace(
+      /^title: (.*)$/m,
+      "title: $1\ndepends_on: /decisions/later.md",
+    ),
+  );
+  const fix = await cli(dir, ["stamp", TASK, "--by", "human:sato", "--write"]);
+  expect(fix.code).toBe(0);
+  await editBody(dir);
+  const run = (...more: string[]) =>
+    cli(dir, [
+      "review",
+      TASK,
+      "--by",
+      "human:sato",
+      "--format",
+      "json",
+      ...more,
+    ]);
+  const hash = json((await run()).out).readSha256 as string;
+  await writeFile(
+    join(dir, "decisions/later.md"),
+    "---\ntype: Decision\ntitle: Later\n---\n\nText.\n",
+  );
+  const refused = await run("--expect-sha256", hash, "--write");
+  expect(refused.code).toBe(1);
+  expect(refusedCode(refused.out)).toBe("changed-after-read");
+});
+
 test("stamp tells what it planned from, the dependents a first record writes included", async () => {
   const dir = await bundle(false);
   await editBody(dir);
