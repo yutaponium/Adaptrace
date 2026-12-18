@@ -1,15 +1,15 @@
-import { bundleTimeZone } from "../../config";
-import { findConcept } from "../../impact";
-import { type LinkOption, planLink } from "../../link";
+import { withRefused } from "../../checks/refusal";
+import { bundleTimeZone } from "../../core/config";
+import { findConcept } from "../../core/impact";
 import {
   type LinkChangeResult,
   linkChangeToJson,
   pushWriteTail,
   writeState,
 } from "../../output";
-import { proposeFiles } from "../../propose";
-import { withRefused } from "../../refusal";
-import { planReview } from "../../review";
+import { type LinkOption, planLink } from "../../records/link";
+import { proposeFiles } from "../../records/propose";
+import { planReview } from "../../records/review";
 import {
   againstDisk,
   bodyFileRefusal,

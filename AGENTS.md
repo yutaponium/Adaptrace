@@ -41,7 +41,7 @@ v3.2.0をリリースした。データの形式とコマンドは、Semantic Ve
 
 ```bash
 bun install          # 依存パッケージをインストールする（CI は --frozen-lockfile）
-bun run lint         # Biome の lint と整形の検査、src/ の循環依存の検査（ADR-132）
+bun run lint         # Biome の lint と整形の検査、src/ の循環依存と層の向きの検査（ADR-132）
 bun run format       # 整形を適用する
 bun run typecheck    # 型チェック（editors/vscode も含む）
 bun test             # テスト
@@ -85,9 +85,16 @@ editors/vscode/  VS Codeの拡張機能（ADR-125）。CLIの出力を表示す�
 examples/        コピーして使うバンドルのテンプレート（pmbok/）
 specs/           機能ごとの仕様（Spec Kitの spec.md、plan.md、tasks.md。ADR-129）
 skills/          利用者に配布するClaude Codeのskill（adaptrace-adopt/、adaptrace-change-request/、adaptrace-change-decision/、adaptrace-review/、adaptrace-weekly/、adaptrace-minutes/、adaptrace-record/、adaptrace-supersede/、adaptrace-health/、adaptrace-milestone/、adaptrace-risk/、adaptrace-sync/）
-src/             CLI とコア
-  cli/           CLIの共通の関数（shared.ts）と使い方（usage.ts）。commands/ にコマンドごとの処理と表示
-  mcp/           MCPサーバーの共通の関数（shared.ts）。tools/ にツールの組ごとの登録（mcp.ts が一覧の順に呼ぶ）
+src/             CLI とコア。層に分け、同じ層か下の層だけを読み込む（ADR-132。下から順に書く）
+  core/          1. 基盤：バンドルの読み込み、フロントマター、スキーマ、依存グラフ、ハッシュ、時刻、設定、影響分析
+  checks/        2. 検査：validate、drift、書き込む前の確認（conformance）、断る理由（refusal）
+  records/       3. 機能：記録と書き込み（stamp、review、link、set、supersede、migrate、new、log、index）
+  analysis/      3. 機能：分析（progress、estimate、coverage、conflicts、health、list、meeting）
+  backlog/       3. 機能：Backlog.mdとの変換とカンバン
+  llm/           3. 機能：LLMを使う機能（assess、extract）
+  output.ts      4. 出力：CLIとMCPに共通の出力の形（features.ts も同じ層）
+  cli/           5. 入口：CLIの共通の関数（shared.ts）と使い方（usage.ts）。commands/ にコマンドごとの処理と表示。cli.ts が入口
+  mcp/           5. 入口：MCPサーバーの共通の関数（shared.ts）。tools/ にツールの組ごとの登録（mcp.ts が一覧の順に呼ぶ）。cli/ と mcp/ は互いを読まない
 hooks/           Claude Codeのプラグインのhook（ADR-060）
 scripts/         リリースのビルドで使うスクリプト（依存パッケージのライセンスの一覧など）、src/ の依存の検査（check-deps.ts）、skillの共通の部分の元のファイル（skills-shared/）
 tests/           テスト。fixtures/ に検証用の OKF バンドル、skills/ にskillの試験

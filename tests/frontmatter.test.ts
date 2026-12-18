@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { editFrontmatter, parseDocument } from "../src/frontmatter";
+import { editFrontmatter, parseDocument } from "../src/core/frontmatter";
 
 test("splits frontmatter and body", () => {
   const doc = parseDocument("---\ntype: Task\n---\n\n# Body\n");

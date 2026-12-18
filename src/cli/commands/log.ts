@@ -1,10 +1,10 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { CONFIG_FILE, isTimeZoneName } from "../../config";
-import { LOG_FILE, LOG_LABEL, planLog } from "../../log";
-import { why } from "../../refusal";
-import { zonedDate } from "../../time";
-import { changedSince, createNew } from "../../write-check";
+import { why } from "../../checks/refusal";
+import { changedSince, createNew } from "../../checks/write-check";
+import { CONFIG_FILE, isTimeZoneName } from "../../core/config";
+import { zonedDate } from "../../core/time";
+import { LOG_FILE, LOG_LABEL, planLog } from "../../records/log";
 import { migratedConfig } from "../config-check";
 import {
   type Command,

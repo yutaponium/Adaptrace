@@ -3,9 +3,9 @@
 // Exits 1 when a required check fails. "should" checks only warn.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { loadBundle } from "../../../src/bundle";
-import { driftIssues } from "../../../src/drift";
-import { validate } from "../../../src/validate";
+import { driftIssues } from "../../../src/checks/drift";
+import { validate } from "../../../src/checks/validate";
+import { loadBundle } from "../../../src/core/bundle";
 
 const [repo, dialogPath] = process.argv.slice(2);
 if (repo === undefined) {

@@ -2,10 +2,10 @@ import { expect, test } from "bun:test";
 import { mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { gitCheck } from "../src/backfill";
-import { loadBundle } from "../src/bundle";
-import { missingDateIssues } from "../src/drift";
-import { migrateDates } from "../src/migrate";
+import { missingDateIssues } from "../src/checks/drift";
+import { loadBundle } from "../src/core/bundle";
+import { gitCheck } from "../src/records/backfill";
+import { migrateDates } from "../src/records/migrate";
 
 const DOC = (fm: string, body: string) =>
   `---\ntype: Requirement\ntitle: A\n${fm}---\n\n# A\n\n${body}\n`;

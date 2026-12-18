@@ -14,14 +14,18 @@ import {
   leaveOutDependents,
   planSync,
   type SyncPlan,
-} from "../src/backlog";
-import { finishedStates, loadBacklog, slug } from "../src/backlog-files";
-import { serialize } from "../src/backlog-yaml";
-import { board } from "../src/board";
-import { loadBundle } from "../src/bundle";
-import { parseDocument } from "../src/frontmatter";
-import { buildGraph } from "../src/graph";
-import { documentHash } from "../src/hash";
+} from "../src/backlog/backlog";
+import {
+  finishedStates,
+  loadBacklog,
+  slug,
+} from "../src/backlog/backlog-files";
+import { serialize } from "../src/backlog/backlog-yaml";
+import { board } from "../src/backlog/board";
+import { loadBundle } from "../src/core/bundle";
+import { parseDocument } from "../src/core/frontmatter";
+import { buildGraph } from "../src/core/graph";
+import { documentHash } from "../src/core/hash";
 import { hashRecords, stampFixture } from "./hashed";
 
 let dir: string;
@@ -880,7 +884,7 @@ test("an import that changes depends_on alone is recorded as link records it (AD
     `review_requested:\n  - { by: adaptrace/test, at: 2026-10-30T00:00:00Z, because: /tasks/design.md }\ngenerated: ${first}`,
   );
   const bundle = await loadBundle(join(dir, ".adaptrace"));
-  const { validate } = await import("../src/validate");
+  const { validate } = await import("../src/checks/validate");
   expect(validate(bundle).filter((i) => i.file === "tasks/back-7.md")).toEqual(
     [],
   );

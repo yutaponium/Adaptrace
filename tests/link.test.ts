@@ -2,14 +2,14 @@ import { afterEach, expect, mock, spyOn, test } from "bun:test";
 import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { loadBundle } from "../src/bundle";
+import { validateAll } from "../src/checks/drift";
 import { run } from "../src/cli";
-import { validateAll } from "../src/drift";
-import { addReviewRequest, parseDocument } from "../src/frontmatter";
-import { buildGraph } from "../src/graph";
-import { baselineHash, documentHash } from "../src/hash";
-import { lastUpdated } from "../src/history";
-import { stale } from "../src/impact";
+import { loadBundle } from "../src/core/bundle";
+import { addReviewRequest, parseDocument } from "../src/core/frontmatter";
+import { buildGraph } from "../src/core/graph";
+import { baselineHash, documentHash } from "../src/core/hash";
+import { lastUpdated } from "../src/core/history";
+import { stale } from "../src/core/impact";
 import { hashRecords, stampFixture } from "./hashed";
 
 afterEach(() => {
@@ -695,8 +695,8 @@ test("round 2: re-pointing with another removal, requests of a removed dependenc
 });
 
 test("round 2: assess proposes no verified while another dependency changed", async () => {
-  const { assess } = await import("../src/llm");
-  const { assessContext } = await import("../src/assess");
+  const { assess } = await import("../src/llm/llm");
+  const { assessContext } = await import("../src/llm/assess");
   const dir = await copy();
   const path = join(dir, "tasks/account.md");
   await writeFile(

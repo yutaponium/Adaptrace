@@ -1,15 +1,15 @@
 import { afterEach, expect, mock, spyOn, test } from "bun:test";
 import { join } from "node:path";
-import { loadBundle, withFiles } from "../src/bundle";
-import { run } from "../src/cli";
-import { formatEstimate } from "../src/cli/commands/estimate";
 import {
   buildSizingPrompt,
   estimate,
   estimateContext,
   size,
-} from "../src/estimate";
-import { buildGraph } from "../src/graph";
+} from "../src/analysis/estimate";
+import { run } from "../src/cli";
+import { formatEstimate } from "../src/cli/commands/estimate";
+import { loadBundle, withFiles } from "../src/core/bundle";
+import { buildGraph } from "../src/core/graph";
 
 const BUNDLE = "tests/fixtures/estimate";
 // The running bun, so the tests do not depend on bun being on PATH.
@@ -271,7 +271,7 @@ test("pipes in a path are escaped in the table; milestone titles are escaped", a
 });
 
 test("mapLimited keeps the order and runs at most `limit` at a time", async () => {
-  const { mapLimited } = await import("../src/llm");
+  const { mapLimited } = await import("../src/llm/llm");
   let active = 0;
   let peak = 0;
   const out = await mapLimited([5, 1, 4, 2, 3], 2, async (n) => {

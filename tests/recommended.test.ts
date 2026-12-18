@@ -2,10 +2,15 @@ import { expect, test } from "bun:test";
 import { cp, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { loadBundle } from "../src/bundle";
-import { failsStrict, recommendedIssues, validateAll } from "../src/drift";
-import { missingRecommended, writtenNullKeys } from "../src/propose";
-import { validate } from "../src/validate";
+import {
+  failsStrict,
+  recommendedIssues,
+  validateAll,
+} from "../src/checks/drift";
+import { missingRecommended } from "../src/checks/recommended";
+import { validate } from "../src/checks/validate";
+import { loadBundle } from "../src/core/bundle";
+import { writtenNullKeys } from "../src/records/propose";
 
 // The dates every type recommends (ADR-063), so the tests below look at
 // the other keys.

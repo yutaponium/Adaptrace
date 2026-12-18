@@ -8,17 +8,17 @@ import {
 } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import pkg from "../../../package.json";
-import { SKIPPED_DIRS } from "../../bundle";
-import { bundleTimeZone, CONFIG_FILE } from "../../config";
-import { adviceOf, type Remedy } from "../../conformance";
-import { parseDocument } from "../../frontmatter";
-import { git } from "../../history";
-import { findConcept } from "../../impact";
-import { ackedDocuments } from "../../link";
-import { planMigrate } from "../../migration";
+import { adviceOf, type Remedy } from "../../checks/conformance";
+import { withRefused } from "../../checks/refusal";
+import { SKIPPED_DIRS } from "../../core/bundle";
+import { bundleTimeZone, CONFIG_FILE } from "../../core/config";
+import { parseDocument } from "../../core/frontmatter";
+import { git } from "../../core/history";
+import { findConcept } from "../../core/impact";
 import { type MigrateResult, migrateToJson, pushWriteTail } from "../../output";
-import { proposeFiles } from "../../propose";
-import { withRefused } from "../../refusal";
+import { ackedDocuments } from "../../records/link";
+import { planMigrate } from "../../records/migration";
+import { proposeFiles } from "../../records/propose";
 import {
   atOption,
   type Command,

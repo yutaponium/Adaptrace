@@ -1,11 +1,11 @@
 import { afterEach, expect, mock, spyOn, test } from "bun:test";
-import { loadBundle, withFiles } from "../src/bundle";
+import { estimate } from "../src/analysis/estimate";
 import { run } from "../src/cli";
 import { formatEstimate } from "../src/cli/commands/estimate";
 import { formatImpact } from "../src/cli/commands/impact";
-import { estimate } from "../src/estimate";
-import { buildGraph } from "../src/graph";
-import { byReviewOrder, impact, reviewSteps } from "../src/impact";
+import { loadBundle, withFiles } from "../src/core/bundle";
+import { buildGraph } from "../src/core/graph";
+import { byReviewOrder, impact, reviewSteps } from "../src/core/impact";
 
 const BUNDLE = "tests/fixtures/order";
 

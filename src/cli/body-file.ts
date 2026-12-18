@@ -1,11 +1,11 @@
 import { readFile, unlink } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import type { Bundle } from "../bundle";
-import { withFiles } from "../bundle";
-import { DELIMITER } from "../frontmatter";
-import { documentHash } from "../hash";
-import { type Refusal, refusal } from "../refusal";
-import { changedMessage } from "../write-check";
+import { type Refusal, refusal } from "../checks/refusal";
+import { changedMessage } from "../checks/write-check";
+import type { Bundle } from "../core/bundle";
+import { withFiles } from "../core/bundle";
+import { DELIMITER } from "../core/frontmatter";
+import { documentHash } from "../core/hash";
 import { UsageError } from "./shared";
 
 // The new body of an existing document, for review and stamp (ADR-111):

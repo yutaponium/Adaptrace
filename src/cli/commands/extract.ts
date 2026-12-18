@@ -1,12 +1,12 @@
 import pkg from "../../../package.json";
-import { bundleTimeZone } from "../../config";
-import { entryCheck } from "../../conformance";
-import type { ExtractResult, WriteOutcome } from "../../extract";
-import { extract, extractContext, writeDrafts } from "../../extract";
-import { findConcept } from "../../impact";
+import { entryCheck } from "../../checks/conformance";
+import { refusalsOf, withRefused } from "../../checks/refusal";
+import { bundleTimeZone } from "../../core/config";
+import { findConcept } from "../../core/impact";
+import { zonedSeconds } from "../../core/time";
+import type { ExtractResult, WriteOutcome } from "../../llm/extract";
+import { extract, extractContext, writeDrafts } from "../../llm/extract";
 import { indent, plural } from "../../output";
-import { refusalsOf, withRefused } from "../../refusal";
-import { zonedSeconds } from "../../time";
 import {
   type Command,
   type Context,

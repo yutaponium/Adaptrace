@@ -1,14 +1,14 @@
-import { bundleTimeZone } from "../../config";
-import { findConcept } from "../../impact";
+import { withRefused } from "../../checks/refusal";
+import { bundleTimeZone } from "../../core/config";
+import { findConcept } from "../../core/impact";
 import {
   pushWriteTail,
   type SupersedeResult,
   supersedeToJson,
   writeState,
 } from "../../output";
-import { proposeFiles } from "../../propose";
-import { withRefused } from "../../refusal";
-import { planSupersede } from "../../supersede";
+import { proposeFiles } from "../../records/propose";
+import { planSupersede } from "../../records/supersede";
 import {
   atOption,
   type Command,

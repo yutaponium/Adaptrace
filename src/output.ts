@@ -1,18 +1,19 @@
-import type { AssessContext } from "./assess";
-import type { SyncPlan } from "./backlog";
-import type { Bundle } from "./bundle";
-import type { Graph } from "./graph";
-import type { HealthFinding } from "./health-shape";
-import type { Updated } from "./history";
-import type { ImpactReport, StaleReport } from "./impact";
-import type { LinkChange } from "./link";
-import type { Assessment } from "./llm";
-import type { MigratePlan } from "./migration";
-import type { ProgressReport } from "./progress";
-import type { ReviewChange } from "./review";
-import type { StampPlan } from "./stamp";
-import type { SupersedePlan } from "./supersede";
-import type { Issue } from "./validate";
+import type { ProgressReport } from "./analysis/progress";
+import type { SyncPlan } from "./backlog/backlog";
+import type { HealthFinding } from "./checks/health-shape";
+import type { Issue } from "./checks/validate";
+import type { Bundle } from "./core/bundle";
+import type { Graph } from "./core/graph";
+import type { Updated } from "./core/history";
+import type { ImpactReport, StaleReport } from "./core/impact";
+import { code, escapeMarkdown } from "./core/text";
+import type { AssessContext } from "./llm/assess";
+import type { Assessment } from "./llm/llm";
+import type { LinkChange } from "./records/link";
+import type { MigratePlan } from "./records/migration";
+import type { ReviewChange } from "./records/review";
+import type { StampPlan } from "./records/stamp";
+import type { SupersedePlan } from "./records/supersede";
 
 export function plural(n: number, word: string): string {
   return `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -182,14 +183,6 @@ export function docLink(
   return `[${escapeMarkdown(title)}](${url})`;
 }
 
-export function code(text: string): string {
-  return text.includes("`") ? `\`\` ${text} \`\`` : `\`${text}\``;
-}
-
-export function escapeMarkdown(text: string): string {
-  return text.replace(/[\\`*_[\]<>|]/g, "\\$&");
-}
-
 export function indent(text: string, prefix: string): string[] {
   return text
     .replace(/\n$/, "")
@@ -280,32 +273,6 @@ export function cells(text: string): number {
         : 1;
   }
   return n;
-}
-
-// One line, without control characters (a value could move the cursor or
-// change the terminal's title).
-export const oneLine = (t: string) =>
-  t
-    .replace(/\s*[\r\n]+\s*/g, " ")
-    // biome-ignore lint/suspicious/noControlCharactersInRegex: removing them
-    .replace(/[\u0000-\u001f\u007f-\u009f]/g, " ")
-    // Line separators, zero-width and bidi controls: they can break the
-    // line or reorder what the reader sees.
-    .replace(/[\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]/g, " ");
-
-// Words from documents or an LLM, on one line and without control
-// characters; in Markdown, escaped, with URLs as code so they are not live
-// links (an LLM may have been steered by a document's text).
-export function safeWords(t: string, markdown: boolean): string {
-  return markdown
-    ? oneLine(t)
-        // URLs, www. hosts and e-mail addresses: GFM links them all.
-        .split(
-          /(\b[a-z][a-z0-9+.-]*:\/\/\S+|\bwww\.\S+|[\w.+-]+@[\w-]+(?:\.[\w-]+)+)/i,
-        )
-        .map((part, i) => (i % 2 === 1 ? code(part) : escapeMarkdown(part)))
-        .join("")
-    : oneLine(t);
 }
 
 // The state of a planned write of `all` files, `written` of them written.

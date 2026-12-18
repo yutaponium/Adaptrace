@@ -6,26 +6,26 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import type { Bundle } from "../../bundle";
-import { withFiles } from "../../bundle";
-import { bundleTimeZone } from "../../config";
-import { editFrontmatter } from "../../frontmatter";
-import { findConcept } from "../../impact";
-import { ackedDocuments, type LinkOption, planLink } from "../../link";
-import { withoutFrontmatter } from "../../llm";
-import { planMigrate } from "../../migration";
+import { type Failure, refusalsOf, why } from "../../checks/refusal";
+import type { Bundle } from "../../core/bundle";
+import { withFiles } from "../../core/bundle";
+import { bundleTimeZone } from "../../core/config";
+import { editFrontmatter } from "../../core/frontmatter";
+import { findConcept } from "../../core/impact";
+import { zonedSeconds } from "../../core/time";
+import { withoutFrontmatter } from "../../llm/llm";
 import {
   linkChangeToJson,
   migrateToJson,
   stampToJson,
   supersedeToJson,
 } from "../../output";
-import { proposeFiles } from "../../propose";
-import { type Failure, refusalsOf, why } from "../../refusal";
-import { planReview } from "../../review";
-import { planStamp } from "../../stamp";
-import { planSupersede } from "../../supersede";
-import { zonedSeconds } from "../../time";
+import { ackedDocuments, type LinkOption, planLink } from "../../records/link";
+import { planMigrate } from "../../records/migration";
+import { proposeFiles } from "../../records/propose";
+import { planReview } from "../../records/review";
+import { planStamp } from "../../records/stamp";
+import { planSupersede } from "../../records/supersede";
 import { fail, failUsage, json, READ_ONLY, type ToolContext } from "../shared";
 import { inTools, toolCommand } from "../words";
 

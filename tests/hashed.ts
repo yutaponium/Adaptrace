@@ -4,8 +4,6 @@
 // record but no content_sha256 (the fixtures were written before it).
 import { readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { planBackfill, planVouched } from "../src/backfill";
-import { type Bundle, loadBundle, withFiles } from "../src/bundle";
 import { run } from "../src/cli";
 import { formatStamp } from "../src/cli/commands/stamp";
 import {
@@ -15,9 +13,11 @@ import {
   UsageError,
   writeChanges,
 } from "../src/cli/shared";
-import { parseDocument } from "../src/frontmatter";
-import { baselineHash, withBaseline } from "../src/hash";
-import { latestRecords } from "../src/records";
+import { type Bundle, loadBundle, withFiles } from "../src/core/bundle";
+import { parseDocument } from "../src/core/frontmatter";
+import { baselineHash, withBaseline } from "../src/core/hash";
+import { latestRecords } from "../src/core/record-read";
+import { planBackfill, planVouched } from "../src/records/backfill";
 
 // withBaseline, for a text the test knows it can take.
 export function baselined(text: string, path: string): string {
@@ -26,9 +26,7 @@ export function baselined(text: string, path: string): string {
   return out;
 }
 
-import { findConcept } from "../src/impact";
-import { stampToJson } from "../src/output";
-import { proposeFiles } from "../src/propose";
+import { findConcept } from "../src/core/impact";
 import {
   entryOf,
   ownOf,
@@ -37,8 +35,10 @@ import {
   seenFromDates,
   type Version,
   writeSeen,
-} from "../src/seen";
-import { planStamp } from "../src/stamp";
+} from "../src/core/seen";
+import { stampToJson } from "../src/output";
+import { proposeFiles } from "../src/records/propose";
+import { planStamp } from "../src/records/stamp";
 
 // `only` picks the documents (bundle paths); default all. Each document
 // with a record gets content_sha256, the hash of its content now (ADR-086).

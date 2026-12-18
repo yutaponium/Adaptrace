@@ -1,15 +1,15 @@
 import { readdirSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import pkg from "../../../package.json";
+import { migrateBundleCommand } from "../../checks/next-command";
 import {
   CONFIG_FILE,
   configState,
   isTimeZoneName,
   readConfig,
-} from "../../config";
+} from "../../core/config";
+import { zonedSeconds } from "../../core/time";
 import { FEATURES } from "../../features";
-import { migrateBundleCommand } from "../../next-command";
-import { zonedSeconds } from "../../time";
 import {
   type Command,
   type Context,

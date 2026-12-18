@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
-import { board } from "../src/board";
-import { loadBundle, withFiles } from "../src/bundle";
-import { buildGraph } from "../src/graph";
+import { board } from "../src/backlog/board";
+import { loadBundle, withFiles } from "../src/core/bundle";
+import { buildGraph } from "../src/core/graph";
 
 const task = (fields: string) => `---\ntype: Task\n${fields}---\n`;
 

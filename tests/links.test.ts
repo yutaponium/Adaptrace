@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { extractLinks, resolvePath } from "../src/links";
+import { extractLinks, resolvePath } from "../src/core/links";
 
 test("extracts links but not images, code fences or inline code", () => {
   const body = [

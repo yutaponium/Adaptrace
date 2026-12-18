@@ -1,10 +1,16 @@
 import { readFile, unlink, writeFile } from "node:fs/promises";
 import { isAbsolute, join, posix, relative, resolve, sep } from "node:path";
-import { unifiedDiff } from "../../diff";
-import { findConcept } from "../../impact";
-import { why } from "../../refusal";
-import { INDEX_FILE, indexOf, linksTo, planToc, type TocAdd } from "../../toc";
-import { changedSince, createNew } from "../../write-check";
+import { why } from "../../checks/refusal";
+import { changedSince, createNew } from "../../checks/write-check";
+import { unifiedDiff } from "../../core/diff";
+import { findConcept } from "../../core/impact";
+import {
+  INDEX_FILE,
+  indexOf,
+  linksTo,
+  planToc,
+  type TocAdd,
+} from "../../records/toc";
 import { migratedConfig } from "../config-check";
 import {
   type Command,

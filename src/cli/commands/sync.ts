@@ -1,18 +1,18 @@
 import { posix, sep } from "node:path";
 import pkg from "../../../package.json";
-import type { SyncAction, SyncPlan } from "../../backlog";
+import type { SyncAction, SyncPlan } from "../../backlog/backlog";
 import {
   applySync,
   type Direction,
   planSync,
   resolveTaskSides,
-} from "../../backlog";
-import { loadBacklog } from "../../backlog-files";
-import { entryCheck } from "../../conformance";
+} from "../../backlog/backlog";
+import { loadBacklog } from "../../backlog/backlog-files";
+import { addSyncErrors } from "../../backlog/sync-errors";
+import { entryCheck } from "../../checks/conformance";
+import { type Refusal, refusal, withRefused } from "../../checks/refusal";
+import { changedSince } from "../../checks/write-check";
 import { plural, syncToJson } from "../../output";
-import { type Refusal, refusal, withRefused } from "../../refusal";
-import { addSyncErrors } from "../../sync-errors";
-import { changedSince } from "../../write-check";
 import {
   type Command,
   type Context,

@@ -1,11 +1,12 @@
-import { finishedStates } from "../../backlog-files";
-import { changedBy } from "../../conflicts";
-import type { EstimateReport, Sizes } from "../../estimate";
-import { estimate, estimateContext, size } from "../../estimate";
-import { buildGraph } from "../../graph";
-import { byReviewOrder, findConcept, type Order } from "../../impact";
-import { code, counts, docLink, plural, safeWords } from "../../output";
-import { why } from "../../refusal";
+import { changedBy } from "../../analysis/conflicts";
+import type { EstimateReport, Sizes } from "../../analysis/estimate";
+import { estimate, estimateContext, size } from "../../analysis/estimate";
+import { finishedStates } from "../../backlog/backlog-files";
+import { why } from "../../checks/refusal";
+import { buildGraph } from "../../core/graph";
+import { byReviewOrder, findConcept, type Order } from "../../core/impact";
+import { code, safeWords } from "../../core/text";
+import { counts, docLink, plural } from "../../output";
 
 import {
   backlogConfig,

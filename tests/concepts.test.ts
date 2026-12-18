@@ -7,9 +7,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { loadBundle } from "../src/bundle";
 import { run } from "../src/cli";
-import { buildGraph } from "../src/graph";
+import { loadBundle } from "../src/core/bundle";
+import { buildGraph } from "../src/core/graph";
 import { createServer } from "../src/mcp";
 import { hashRecords, stampFixture } from "./hashed";
 

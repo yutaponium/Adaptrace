@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
-import { loadBundle } from "../src/bundle";
-import { editDistance, suggestKey, suggestType } from "../src/spelling";
-import { validate } from "../src/validate";
+import { validate } from "../src/checks/validate";
+import { loadBundle } from "../src/core/bundle";
+import { editDistance, suggestKey, suggestType } from "../src/core/spelling";
 
 test("misspelled dependency keys and types are warned with the meant name", async () => {
   const issues = validate(await loadBundle("tests/fixtures/spelling"));

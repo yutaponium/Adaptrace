@@ -2,14 +2,14 @@ import { expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { loadBundle } from "../src/bundle";
-import { V1_KEYS } from "../src/hash";
-import { validate } from "../src/validate";
+import { validate } from "../src/checks/validate";
+import { loadBundle } from "../src/core/bundle";
+import { V1_KEYS } from "../src/core/hash";
 import {
   contentShapeIssues,
   type ShapeIssue,
   yamlText,
-} from "../src/yaml-shape";
+} from "../src/core/yaml-shape";
 
 // As validate reads it: each line ended with a break.
 const issues = (yaml: string): ShapeIssue[] => {
@@ -170,7 +170,7 @@ test("validate reports a content key in another form as an error (ADR-091)", asy
 
 test("what Adaptrace writes for content keys is in the simple forms (ADR-091)", async () => {
   const { serializeDocument, editFrontmatter } = await import(
-    "../src/frontmatter"
+    "../src/core/frontmatter"
   );
   const fm = {
     type: "Task",
@@ -194,7 +194,7 @@ test("what Adaptrace writes for content keys is in the simple forms (ADR-091)", 
 });
 
 test("Adaptrace writes characters YAML does not allow as they are with escapes (ADR-091)", async () => {
-  const { serializeDocument } = await import("../src/frontmatter");
+  const { serializeDocument } = await import("../src/core/frontmatter");
   const fm = {
     type: "Task",
     title: "a\u0080b\uFFFF",
@@ -211,7 +211,7 @@ test("Adaptrace writes characters YAML does not allow as they are with escapes (
 });
 
 test("escaped values stay whole and in the simple forms, however many (ADR-091)", async () => {
-  const { serializeDocument } = await import("../src/frontmatter");
+  const { serializeDocument } = await import("../src/core/frontmatter");
   const fm = {
     type: "Task",
     title: "a\u0081 b\u007f\u0085c \uFEFFd",
@@ -227,7 +227,7 @@ test("escaped values stay whole and in the simple forms, however many (ADR-091)"
 });
 
 test("a new document with content keys outside the simple forms is refused with what to change (ADR-091)", async () => {
-  const { newDocument } = await import("../src/propose");
+  const { newDocument } = await import("../src/records/propose");
   const bundle = await loadBundle("tests/fixtures/edge");
   const r = newDocument(bundle, {
     path: "t/new.md",

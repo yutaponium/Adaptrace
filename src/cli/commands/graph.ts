@@ -1,6 +1,6 @@
-import type { Bundle } from "../../bundle";
-import type { Graph } from "../../graph";
-import { buildGraph } from "../../graph";
+import type { Bundle } from "../../core/bundle";
+import type { Graph } from "../../core/graph";
+import { buildGraph } from "../../core/graph";
 import { graphToJson, title } from "../../output";
 import { type Command, type Context, openBundle, pickFormat } from "../shared";
 

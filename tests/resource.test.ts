@@ -4,20 +4,20 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { loadBundle } from "../src/bundle";
+import { validate } from "../src/checks/validate";
 import { formatStale } from "../src/cli/commands/stale";
-import { buildGraph } from "../src/graph";
-import { lastUpdated } from "../src/history";
-import { stale } from "../src/impact";
-import { createServer } from "../src/mcp";
-import { staleToJson } from "../src/output";
+import { loadBundle } from "../src/core/bundle";
+import { buildGraph } from "../src/core/graph";
+import { lastUpdated } from "../src/core/history";
+import { stale } from "../src/core/impact";
 import {
   fileSha256,
   localResources,
   recordResources,
   resourceStates,
-} from "../src/resource";
-import { validate } from "../src/validate";
+} from "../src/core/resource";
+import { createServer } from "../src/mcp";
+import { staleToJson } from "../src/output";
 
 const FIXTURE = "tests/fixtures/resource";
 const DOC = ".adaptrace/schedule/baseline.md";

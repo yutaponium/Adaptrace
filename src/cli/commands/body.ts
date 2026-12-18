@@ -1,8 +1,8 @@
 import { writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
-import { DELIMITER } from "../../frontmatter";
-import { findConcept, findPath } from "../../impact";
-import { why } from "../../refusal";
+import { why } from "../../checks/refusal";
+import { DELIMITER } from "../../core/frontmatter";
+import { findConcept, findPath } from "../../core/impact";
 import {
   type Command,
   type Context,

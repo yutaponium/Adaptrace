@@ -12,7 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { run } from "../src/cli";
-import { planToc, tocLine } from "../src/toc";
+import { planToc, tocLine } from "../src/records/toc";
 
 const dirs: string[] = [];
 afterEach(async () => {

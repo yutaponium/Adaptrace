@@ -2,12 +2,12 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { assessContext } from "../src/assess";
-import { type Bundle, loadBundle } from "../src/bundle";
 import { formatAssess } from "../src/cli/commands/assess";
-import { buildGraph } from "../src/graph";
-import { lastUpdated } from "../src/history";
-import { assess, buildPrompt, parseJudgment, runCommand } from "../src/llm";
+import { type Bundle, loadBundle } from "../src/core/bundle";
+import { buildGraph } from "../src/core/graph";
+import { lastUpdated } from "../src/core/history";
+import { assessContext } from "../src/llm/assess";
+import { assess, buildPrompt, parseJudgment, runCommand } from "../src/llm/llm";
 import { assessToJson } from "../src/output";
 import { hashRecords, migrated } from "./hashed";
 

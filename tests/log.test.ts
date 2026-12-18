@@ -4,8 +4,8 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { run } from "../src/cli";
-import { planLog } from "../src/log";
-import { zonedDate } from "../src/time";
+import { zonedDate } from "../src/core/time";
+import { planLog } from "../src/records/log";
 
 const dirs: string[] = [];
 afterEach(async () => {

@@ -4,12 +4,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { loadBundle } from "../src/bundle";
-import { draftDocuments } from "../src/extract";
-import { editFrontmatter } from "../src/frontmatter";
+import { validate } from "../src/checks/validate";
+import { loadBundle } from "../src/core/bundle";
+import { editFrontmatter } from "../src/core/frontmatter";
+import { contentChanged } from "../src/core/stamps";
+import { draftDocuments } from "../src/llm/extract";
 import { createServer } from "../src/mcp";
-import { contentChanged } from "../src/stamps";
-import { validate } from "../src/validate";
 import { baselined, hashRecords } from "./hashed";
 
 // created, modified, and generated moved only by a change of the content

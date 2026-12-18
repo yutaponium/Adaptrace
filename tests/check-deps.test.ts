@@ -2,7 +2,13 @@ import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { cyclesOf, importGraph, importsOf } from "../scripts/check-deps";
+import {
+  cyclesOf,
+  importGraph,
+  importsOf,
+  layerOf,
+  layerProblems,
+} from "../scripts/check-deps";
 
 test("importsOf reads the relative imports, type-only and re-exports too", () => {
   const text = [
@@ -48,6 +54,41 @@ test("importGraph resolves paths across directories", () => {
   expect(cyclesOf(graph)).toEqual([["cli/run.ts", "core.ts"]]);
 });
 
-test("src/ has no import cycle (ADR-132)", () => {
-  expect(cyclesOf(importGraph("src"))).toEqual([]);
+test("layerOf places a file by its directory, or the files at the top", () => {
+  expect(layerOf("core/bundle.ts")).toBe(0);
+  expect(layerOf("checks/validate.ts")).toBe(1);
+  expect(layerOf("records/stamp.ts")).toBe(2);
+  expect(layerOf("llm/assess.ts")).toBe(2);
+  expect(layerOf("output.ts")).toBe(3);
+  expect(layerOf("cli/commands/stamp.ts")).toBe(4);
+  expect(layerOf("mcp.ts")).toBe(4);
+  expect(layerOf("stray.ts")).toBe(-1);
+  expect(layerOf("corex/a.ts")).toBe(-1);
+});
+
+test("layerProblems tells an import of a higher layer, a file in no layer, and cli/ and mcp/", () => {
+  const graph = new Map([
+    ["core/a.ts", ["checks/b.ts"]],
+    ["checks/b.ts", ["core/a.ts"]],
+    ["records/c.ts", ["analysis/d.ts", "checks/b.ts"]],
+    ["analysis/d.ts", ["records/c.ts"]],
+    ["mcp/tools/e.ts", ["cli/shared.ts", "output.ts"]],
+    ["cli/shared.ts", ["records/c.ts"]],
+    ["cli.ts", ["mcp.ts"]],
+    ["mcp.ts", []],
+    ["stray.ts", []],
+  ]);
+  const problems = layerProblems(graph);
+  expect(problems).toHaveLength(3);
+  expect(problems[0]).toContain(
+    "core/a.ts (core) imports checks/b.ts (checks)",
+  );
+  expect(problems[1]).toContain("mcp/tools/e.ts imports cli/shared.ts");
+  expect(problems[2]).toContain("stray.ts: in no layer");
+});
+
+test("src/ has no import cycle, and the layers hold (ADR-132)", () => {
+  const graph = importGraph("src");
+  expect(cyclesOf(graph)).toEqual([]);
+  expect(layerProblems(graph)).toEqual([]);
 });

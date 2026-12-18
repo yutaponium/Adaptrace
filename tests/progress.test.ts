@@ -1,11 +1,11 @@
 import { afterEach, expect, mock, spyOn, test } from "bun:test";
-import { loadBundle } from "../src/bundle";
+import { progress } from "../src/analysis/progress";
 import { run } from "../src/cli";
 import { formatProgress } from "../src/cli/commands/progress";
-import { buildGraph } from "../src/graph";
-import { lastUpdated } from "../src/history";
+import { loadBundle } from "../src/core/bundle";
+import { buildGraph } from "../src/core/graph";
+import { lastUpdated } from "../src/core/history";
 import { progressToJson } from "../src/output";
-import { progress } from "../src/progress";
 import { migrated } from "./hashed";
 
 const BUNDLE = "tests/fixtures/progress";

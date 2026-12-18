@@ -6,12 +6,12 @@
 // hash of the content and the dates, which the comparisons leave out.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
-import { planSync } from "../../../src/backlog";
-import { loadBacklog, normalizeId } from "../../../src/backlog-files";
-import { loadBundle } from "../../../src/bundle";
-import { driftIssues } from "../../../src/drift";
-import { parseDocument } from "../../../src/frontmatter";
-import { validate } from "../../../src/validate";
+import { planSync } from "../../../src/backlog/backlog";
+import { loadBacklog, normalizeId } from "../../../src/backlog/backlog-files";
+import { driftIssues } from "../../../src/checks/drift";
+import { validate } from "../../../src/checks/validate";
+import { loadBundle } from "../../../src/core/bundle";
+import { parseDocument } from "../../../src/core/frontmatter";
 
 const [repo, dialogPath] = process.argv.slice(2);
 if (repo === undefined) {

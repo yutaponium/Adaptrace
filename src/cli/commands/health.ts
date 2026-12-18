@@ -1,11 +1,11 @@
-import { bundleTimeZone } from "../../config";
-import { buildGraph } from "../../graph";
-import { health } from "../../health";
-import { planKept } from "../../health-kept";
-import type { HealthFinding } from "../../health-shape";
+import { health } from "../../analysis/health";
+import { planKept } from "../../analysis/health-kept";
+import type { HealthFinding } from "../../checks/health-shape";
+import { withRefused } from "../../checks/refusal";
+import { bundleTimeZone } from "../../core/config";
+import { buildGraph } from "../../core/graph";
 import { healthToJson, plural, pushWriteTail, writeState } from "../../output";
-import { proposeFiles } from "../../propose";
-import { withRefused } from "../../refusal";
+import { proposeFiles } from "../../records/propose";
 import {
   atOption,
   type Command,

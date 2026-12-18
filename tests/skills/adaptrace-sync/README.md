@@ -14,7 +14,7 @@ skillを修正したら、試験の必要度を判断する（ADR-042）。試�
 | `expected/`、`expected.dialog.md` | 期待する結果と、期待する報告の抜粋 |
 | `failing/`、`failing.dialog.md` | 失敗する例。衝突をすべてAdaptraceの側にそろえ、対応しない `state` を残し、アーカイブされたタスクの文書を削除している |
 
-`repo/` を作り直すときは、`src/backlog.ts` の `planSync` に過去の日時（`now`）を渡して同期してから、両側を変える。`created_date` が、作り直した日時にならないようにするため。
+`repo/` を作り直すときは、`src/backlog/backlog.ts` の `planSync` に過去の日時（`now`）を渡して同期してから、両側を変える。`created_date` が、作り直した日時にならないようにするため。
 
 ## 同期の前の状態と、期待する扱い
 

@@ -9,17 +9,17 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { loadBundle } from "../src/bundle";
+import { validate } from "../src/checks/validate";
 import { run } from "../src/cli";
 import { formatExtract } from "../src/cli/commands/extract";
+import { loadBundle } from "../src/core/bundle";
 import {
   buildExtractPrompt,
   draftDocuments,
   extractContext,
   writeDrafts,
-} from "../src/extract";
-import { init } from "../src/init";
-import { validate } from "../src/validate";
+} from "../src/llm/extract";
+import { init } from "../src/records/init";
 
 let dir: string;
 // The running bun, so the tests do not depend on bun being on PATH.

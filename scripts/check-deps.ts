@@ -1,6 +1,7 @@
 // Checks the imports between the files of src/ (ADR-132): no import
-// cycle. `import type` counts too, as it says where a file belongs all the
-// same. Exits 1 with each cycle when there is one.
+// cycle, and each file imports only files of its own layer or a lower one.
+// `import type` counts too, as it says where a file belongs all the same.
+// Exits 1 with each problem when there is one.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, normalize, relative } from "node:path";
 
@@ -83,14 +84,70 @@ export function cyclesOf(graph: ReadonlyMap<string, string[]>): string[][] {
   return cycles.sort((a, b) => (a[0] ?? "").localeCompare(b[0] ?? ""));
 }
 
+// The layers of src/ (ADR-132), lowest first. A file imports files of its
+// own layer or a lower one; cli/ and mcp/ do not import each other.
+export const LAYERS: readonly { name: string; paths: readonly string[] }[] = [
+  { name: "core", paths: ["core/"] },
+  { name: "checks", paths: ["checks/"] },
+  {
+    name: "features",
+    paths: ["records/", "analysis/", "backlog/", "llm/"],
+  },
+  { name: "output", paths: ["output.ts", "features.ts"] },
+  { name: "entry", paths: ["cli.ts", "mcp.ts", "cli/", "mcp/"] },
+];
+
+// The index of the layer of a file (a path relative to src/), or -1 for a
+// file in no layer.
+export function layerOf(file: string): number {
+  return LAYERS.findIndex((l) =>
+    l.paths.some((p) => (p.endsWith("/") ? file.startsWith(p) : file === p)),
+  );
+}
+
+// The problems with the layers: a file in no layer, an import of a higher
+// layer, and an import between cli/ and mcp/.
+export function layerProblems(graph: ReadonlyMap<string, string[]>): string[] {
+  const problems: string[] = [];
+  const entry = (f: string) =>
+    f.startsWith("cli/") ? "cli/" : f.startsWith("mcp/") ? "mcp/" : null;
+  for (const [file, targets] of graph) {
+    const layer = layerOf(file);
+    if (layer < 0) {
+      problems.push(
+        `${file}: in no layer; put it in one of ${LAYERS.flatMap((l) => l.paths).join(", ")}`,
+      );
+      continue;
+    }
+    for (const target of targets) {
+      const to = layerOf(target);
+      if (to > layer) {
+        problems.push(
+          `${file} (${LAYERS[layer]?.name}) imports ${target} (${LAYERS[to]?.name}), a higher layer`,
+        );
+      }
+      const [a, b] = [entry(file), entry(target)];
+      if (a !== null && b !== null && a !== b) {
+        problems.push(
+          `${file} imports ${target}: ${a} and ${b} do not import each other`,
+        );
+      }
+    }
+  }
+  return problems;
+}
+
 if (import.meta.main) {
-  const cycles = cyclesOf(importGraph("src"));
-  if (cycles.length > 0) {
+  const graph = importGraph("src");
+  const cycles = cyclesOf(graph);
+  const problems = layerProblems(graph);
+  for (const c of cycles) problems.push(`import cycle: ${c.join(", ")}`);
+  if (problems.length > 0) {
     console.error(
-      `check-deps: ${cycles.length} import cycle(s) in src/ (ADR-132):`,
+      `check-deps: ${problems.length} problem(s) in src/ (ADR-132):`,
     );
-    for (const c of cycles) console.error(`  ${c.join(", ")}`);
+    for (const p of problems) console.error(`  ${p}`);
     process.exit(1);
   }
-  console.log("check-deps: no import cycle in src/");
+  console.log("check-deps: no import cycle, and the layers hold in src/");
 }

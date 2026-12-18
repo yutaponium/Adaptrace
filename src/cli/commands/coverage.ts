@@ -1,8 +1,9 @@
-import type { CoverageReport } from "../../coverage";
-import { coverage, isWorkType } from "../../coverage";
-import { buildGraph } from "../../graph";
-import { findConcept } from "../../impact";
-import { docLink, oneLine, plural, safeWords } from "../../output";
+import type { CoverageReport } from "../../analysis/coverage";
+import { coverage, isWorkType } from "../../analysis/coverage";
+import { buildGraph } from "../../core/graph";
+import { findConcept } from "../../core/impact";
+import { oneLine, safeWords } from "../../core/text";
+import { docLink, plural } from "../../output";
 
 import {
   type Command,
