@@ -544,7 +544,7 @@ Every skill works in a conversation with you. It changes files only after you ap
 
 ## VS Code extension (preview)
 
-`editors/vscode/` holds a preview of a VS Code extension ([ADR-125](.adaptrace/decisions/adr-125-vscode-extension.md)). When you save a file, it runs `adaptrace validate --strict` and `adaptrace stale` and shows the results in the Problems panel and the status bar. When a person edits a document in the editor, they see at once that the change needs a record (`review` or `stamp`). The extension does not rewrite documents.
+`editors/vscode/` holds a preview of a VS Code extension ([ADR-125](.adaptrace/decisions/adr-125-vscode-extension.md)). When you save a file, it runs `adaptrace validate --strict` and `adaptrace stale` and shows the results in the Problems panel and the status bar. When a person edits a document in the editor, they see at once that the change needs a record (`review` or `stamp`). The extension rewrites a document only when a person approves it, in "Recording a change" below.
 
 Documents to record or review get a color and a badge on their name, in the Explorer and on editor tabs. The letters differ from git's (`U`, `M` and so on). The status bar's tooltip shows the counts and the documents.
 
@@ -560,6 +560,16 @@ The Problems panel shows a short line for each issue. What to do about it is sho
 
 In a bundle not migrated yet (one that needs `adaptrace migrate`) and the like, no document gets `N` or `E`: neither `stamp` nor `review` records anything then. The Problems panel shows what to do first, as a warning.
 
+### Recording a change
+
+A document marked `E` can be recorded from the editor ([ADR-130](.adaptrace/decisions/adr-130-record-quick-fix.md)). Choose the Quick Fix "Record the change" on the issue in the Problems panel, or from the light bulb in the editor.
+
+1. Choose what to record: a review that kept the meaning (`review`), a review that changed the meaning (`review --meaning-changed`), or a change that is no review (`stamp`). For a document whose frontmatter was edited, only a change that is no review can be chosen
+2. For a document with review requests, choose the requests to settle. The others stay
+3. The diff of the record is shown, read-only. Check it and choose "Record" to write it
+
+Set who records in `adaptrace.actor` (for example `human:sato`). When it is empty, nothing is recorded. Changes not saved are saved before the record. If the file changed after the diff was shown, nothing is written. This needs the CLI of the next Adaptrace version. With an older CLI, the Quick Fix is not shown.
+
 It is not published on a marketplace yet. With the `adaptrace` command installed, build the package in the cloned repository and install it.
 
 ```bash
@@ -568,13 +578,14 @@ bun run package:vscode
 code --install-extension editors/vscode/adaptrace-vscode-0.1.0.vsix
 ```
 
-It has three settings.
+It has four settings.
 
 | Setting | What it is | Default |
 | --- | --- | --- |
 | `adaptrace.command` | The `adaptrace` command to run: a command name or an absolute path. On Windows, an `.exe`. Only user settings can change it | `adaptrace` |
 | `adaptrace.bundle` | The bundle directory, relative to the workspace folder | Empty: `.adaptrace/` at the folder's root |
 | `adaptrace.strict` | Whether `validate` runs with `--strict` | `true` |
+| `adaptrace.actor` | Who records a change, passed to `--by` of `review` and `stamp`. Only user settings can change it | Empty: nothing is recorded |
 
 It does not run in untrusted workspaces.
 

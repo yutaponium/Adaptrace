@@ -129,11 +129,11 @@ description: "Task list for the record Quick Fix of the VS Code extension"
 
 **Purpose**: ドキュメント、確認
 
-- [ ] T027 [P] `docs/spec/schema.md` と `docs/spec/schema.en.md` に、`validate` の `records`、`review` と `stamp` の `fileSha256` と `--expect-sha256` を書く
-- [ ] T028 [P] `README.md` と `README.en.md` の「VS Codeの拡張機能（試作）」に、Quick Fixと設定 `adaptrace.actor` を書く
-- [ ] T029 [P] `CHANGELOG.md` の Unreleased に、CLIの出力とオプションの追加と、拡張機能のQuick Fixを書く
-- [ ] T030 `docs/STATUS.md` の、VS Codeの拡張機能の次の版の行を更新する
-- [ ] T031 `bun run lint`、`bun run typecheck`、`bun test`、`bun src/cli.ts validate .adaptrace` を実行し、通ることを確かめる
+- [X] T027 [P] `docs/spec/schema.md` と `docs/spec/schema.en.md` に、`validate` の `records`、`review` と `stamp` の `fileSha256` と `--expect-sha256` を書く
+- [X] T028 [P] `README.md` と `README.en.md` の「VS Codeの拡張機能（試作）」に、Quick Fixと設定 `adaptrace.actor` を書く
+- [X] T029 [P] `CHANGELOG.md` の Unreleased に、CLIの出力とオプションの追加と、拡張機能のQuick Fixを書く
+- [X] T030 `docs/STATUS.md` の、VS Codeの拡張機能の次の版の行を更新する
+- [X] T031 `bun run lint`、`bun run typecheck`、`bun test`、`bun src/cli.ts validate .adaptrace` を実行し、通ることを確かめる
 - [ ] T032 quickstart.md のシナリオ1〜9を、VS Codeの上で確かめる。結果をPRの本文に書く
 
 ---

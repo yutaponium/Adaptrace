@@ -97,6 +97,8 @@ With `--strict`, it also reports the recommended keys of each type that a docume
 
 `--format json` returns `severity`, `code`, `file`, `line` and `message` for each issue. An issue whose `message` includes what to do about it also returns `summary` (a short line of what is wrong) and `advice` (what to do). These are `stale-generated`, `missing-generated`, `missing-content-hash`, `non-json-content` and `dependency-deadlock` for now. `message` stays whole, as before. `summary` is meant for a list such as an editor's, with `advice` shown apart. The MCP `validate` returns the same.
 
+`stale-generated` and `missing-generated` also return `records`, the commands that record the document as it is ([ADR-130](../../.adaptrace/decisions/adr-130-record-quick-fix.md)). A `stale-generated` whose body alone changed returns `["review", "stamp"]`. A `stale-generated` whose frontmatter changed, and the `missing-generated` of a document with no record, return `["stamp"]`, as `review` refuses a frontmatter changed without a record ([ADR-078](../../.adaptrace/decisions/adr-078-frontmatter-by-tools.md)). When both commands would refuse the document, such as in a bundle not migrated, `records` is left out. An editor decides by `records`, not by the words of `message`, whether to offer a record.
+
 Body links are checked in `index.md` and `log.md` as well as in concept documents.
 Links are read as the CommonMark specification reads them ([ADR-121](../../.adaptrace/decisions/adr-121-commonmark-parser.md)). It reads links of the form `[text](target)` and reference-style links (`[text][1]`, `[text][]`, `[text]`). For a reference-style link, the target of its first definition (`[1]: target`) is checked on the line where the link is used. A target that contains spaces is enclosed in `<...>` (`[text](<my file.md>)`). Links in code blocks, inline code and HTML comments, and escaped brackets (`\[a](b)`), are not read as links. Images, autolinks (`<https://...>`), footnotes (`[^1]`) and the checkbox at the start of a list item (`- [x]`) are not treated as links either. A body with quotes, lists, images or emphasis nested extremely deep takes seconds to minutes to parse. As with other Markdown tools, there is no limit (a known limit).
 
@@ -502,6 +504,7 @@ A command that rewrites existing files reads every planned file again just befor
 - It compares the content, not dates. A file saved back to what was read counts as unchanged
 - A refusal names the files that changed and asks to run the command again. The exit code is 1. As nothing was written, `--format json` also shows it in `refused` as a refusal (`changed-after-read`, "Output on a refusal" below), along with the usual output
 - No lock is taken. A change in the short time between the check and the end of the write is not caught
+- The check is within one run. When the preview and the write are two runs, use `--expect-sha256` of `review` and `stamp` ([ADR-130](../../.adaptrace/decisions/adr-130-record-quick-fix.md)). A preview with `--format json` returns the SHA-256 of the document's file it read as `fileSha256`: `review` at the top of its output, `stamp` in each element of `changes`. Pass that value to `--expect-sha256` for the write. If the file's SHA-256 differs, nothing is written, and it is refused with `changed-after-read`. `stamp` takes `--expect-sha256` with one document only; with two or more, it is a usage error (exit code 2)
 - The commands that only create new documents (`new`, `extract --write`, `meeting --write`, `init`) do not overwrite an existing file, so they do not run this check
 
 ### Output on a refusal
@@ -1089,7 +1092,7 @@ adaptrace info --format json
 `--format` is `text` (default) or `json`. `json` is as follows.
 
 - `version`: the version of Adaptrace
-- `features`: the names of the features the skills rely on. A skill stops when a name it needs is missing. A name is added with its feature, and never taken away while the feature stays. The names now are `body` (ADR-119), `body-file` (ADR-111), `config` (ADR-118), `dedupe` (ADR-113), `index` (ADR-120), `info` (ADR-115), `log` (ADR-116), `new-at` (ADR-110), `refused-json` (ADR-107), `timezone` (ADR-112) and `today` (ADR-114)
+- `features`: the names of the features the skills rely on. A skill stops when a name it needs is missing. A name is added with its feature, and never taken away while the feature stays. The names now are `body` (ADR-119), `body-file` (ADR-111), `config` (ADR-118), `dedupe` (ADR-113), `expect-sha256` (ADR-130), `index` (ADR-120), `info` (ADR-115), `issue-records` (ADR-130), `log` (ADR-116), `new-at` (ADR-110), `new-files` (ADR-122), `refused-json` (ADR-107), `sync-statuses` (ADR-122), `timezone` (ADR-112) and `today` (ADR-114)
 - `bundle`: the bundle of `--bundle` (default `.adaptrace`)
   - `root`, `found` (whether the directory exists)
   - `config`: the state of `adaptrace.yml`: `ok`, `missing`, `older` (an older data format), `newer` (a newer data format) or `invalid` (unreadable)

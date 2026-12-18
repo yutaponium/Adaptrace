@@ -102,6 +102,8 @@ Adaptraceのバンドルは、[OKF 0.2](https://github.com/GoogleCloudPlatform/k
 
 `--format json` は、指摘ごとに `severity`、`code`、`file`、`line`、`message` を返します。`message` に対処の方法を含む指摘は、`summary`（何が問題かを示す短い1行）と `advice`（対処の方法）も返します。今は `stale-generated`、`missing-generated`、`missing-content-hash`、`non-json-content`、`dependency-deadlock` が該当します。`message` は従来どおり全文です。エディターの一覧などには `summary` を表示し、`advice` は別に示す使い方を想定しています。MCPの `validate` も同じです。
 
+`stale-generated` と `missing-generated` は、その文書を今の状態で記録できるコマンドの一覧 `records` も返します（[ADR-130](../../.adaptrace/decisions/adr-130-record-quick-fix.md)）。本文だけが変わった `stale-generated` は `["review", "stamp"]` です。フロントマターが変わった `stale-generated` と、記録のない文書の `missing-generated` は `["stamp"]` です。`review` は、記録のないフロントマターの変更を断るためです（[ADR-078](../../.adaptrace/decisions/adr-078-frontmatter-by-tools.md)）。移行していないバンドルなど、どちらのコマンドも断る状態では返しません。エディターは、`message` の文言ではなく `records` で、記録の操作を出すかを決めます。
+
 本文のリンクは、概念の文書に加えて、`index.md` と `log.md` のものも確認します。
 リンクは、CommonMarkの仕様どおりに読みます（[ADR-121](../../.adaptrace/decisions/adr-121-commonmark-parser.md)）。読むのは、`[text](target)` の形のリンクと、参照形式のリンク（`[text][1]`、`[text][]`、`[text]`）です。参照形式のリンクは、最初の定義（`[1]: target`）のリンク先を、リンクを使った行で確認します。リンク先に空白がある場合は、`<...>` で囲みます（`[text](<my file.md>)`）。コードブロック、インラインコード、HTMLコメント内のリンクと、エスケープした括弧（`\[a](b)`）は、リンクとして読みません。画像、自動リンク（`<https://...>`）、脚注（`[^1]`）、リスト項目の先頭のチェックボックス（`- [x]`）も、リンクとして扱いません。引用、リスト、画像、強調の入れ子が極端に深い本文は、解析に数秒から数分かかります。ほかのMarkdownのツールと同じく、上限は設けません（既知の制限）。
 
@@ -507,6 +509,7 @@ if you checked that its content is as its record records, add the hash with adap
 - 比べるのは内容です。日時では比べません。内容が読んだときと同じに戻っていれば、変わっていないとみなします
 - 断るときは、変わったファイルを挙げ、もう一度実行するよう示します。終了コードは1です。何も書いていないので、`--format json` では、いつもの出力に加えて、`refused` にも断った理由（`changed-after-read`、下の「断るときの出力」）を示します
 - ロックは使いません。確認してから書き終えるまでの短い間の変更は防げません
+- この確認は、1回の実行の中だけです。プレビューと書き込みを別に実行するときは、`review` と `stamp` の `--expect-sha256` を使います（[ADR-130](../../.adaptrace/decisions/adr-130-record-quick-fix.md)）。`--format json` のプレビューは、読んだ文書のファイルのSHA-256を `fileSha256` で返します。`review` は出力の一番上に、`stamp` は `changes` の各要素に返します。書き込むときに、その値を `--expect-sha256` に渡します。ファイルのSHA-256が違えば、何も書かずに `changed-after-read` で断ります。`stamp` は、文書が1つのときだけ `--expect-sha256` を受け付けます。2つ以上なら、使い方の誤り（終了コード2）です
 - 新しい文書だけを作るコマンド（`new`、`extract --write`、`meeting --write`、`init`）は、すでにあるファイルを上書きしないので、この確認を行いません
 
 ### 断るときの出力
@@ -1094,7 +1097,7 @@ adaptrace info --format json
 `--format` は `text`（既定）と `json` です。`json` は次の形です。
 
 - `version`：Adaptraceの版
-- `features`：skillが頼る機能の名前の一覧。skillは、必要な名前がなければ作業を中止する。機能を加えるときに名前を加え、機能がある限り名前を外さない。今の名前は `body`（ADR-119）、`body-file`（ADR-111）、`config`（ADR-118）、`dedupe`（ADR-113）、`index`（ADR-120）、`info`（ADR-115）、`log`（ADR-116）、`new-at`（ADR-110）、`refused-json`（ADR-107）、`timezone`（ADR-112）、`today`（ADR-114）
+- `features`：skillが頼る機能の名前の一覧。skillは、必要な名前がなければ作業を中止する。機能を加えるときに名前を加え、機能がある限り名前を外さない。今の名前は `body`（ADR-119）、`body-file`（ADR-111）、`config`（ADR-118）、`dedupe`（ADR-113）、`expect-sha256`（ADR-130）、`index`（ADR-120）、`info`（ADR-115）、`issue-records`（ADR-130）、`log`（ADR-116）、`new-at`（ADR-110）、`new-files`（ADR-122）、`refused-json`（ADR-107）、`sync-statuses`（ADR-122）、`timezone`（ADR-112）、`today`（ADR-114）
 - `bundle`：`--bundle`（既定 `.adaptrace`）のバンドル
   - `root`、`found`（ディレクトリがあるか）
   - `config`：`adaptrace.yml` の状態。`ok`、`missing`（ない）、`older`（古いデータ形式）、`newer`（新しいデータ形式）、`invalid`（読めない）のどれか

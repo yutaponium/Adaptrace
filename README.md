@@ -542,7 +542,7 @@ cp -r ~/tools/adaptrace/skills/adaptrace-* .agents/skills/
 
 ## VS Codeの拡張機能（試作）
 
-`editors/vscode/` に、VS Codeの拡張機能の試作があります（[ADR-125](.adaptrace/decisions/adr-125-vscode-extension.md)）。ファイルを保存すると、`adaptrace validate --strict` と `adaptrace stale` を実行し、結果をProblemsパネルとステータスバーに表示します。人がエディターで文書を書き換えたときも、記録（`review` か `stamp`）が必要なことに、その場で気付けます。拡張機能は文書を書き換えません。
+`editors/vscode/` に、VS Codeの拡張機能の試作があります（[ADR-125](.adaptrace/decisions/adr-125-vscode-extension.md)）。ファイルを保存すると、`adaptrace validate --strict` と `adaptrace stale` を実行し、結果をProblemsパネルとステータスバーに表示します。人がエディターで文書を書き換えたときも、記録（`review` か `stamp`）が必要なことに、その場で気付けます。拡張機能が文書を書き換えるのは、下の「変更の記録」で、人が承認したときだけです。
 
 記録や見直しが必要な文書には、エクスプローラーとエディターのタブで、ファイル名に色とバッジを付けます。gitの印（`U`、`M` など）とは別の文字にしています。ステータスバーのツールチップには、件数と文書の一覧を表示します。
 
@@ -558,6 +558,16 @@ Problemsパネルには、指摘の要約を表示します。どう対処する
 
 まだ移行していないバンドル（`adaptrace migrate` が必要なもの）などでは、`N` と `E` を付けません。`stamp` も `review` も、その状態では記録を受け付けないためです。Problemsパネルに、先にすることが警告として表示されます。
 
+### 変更の記録
+
+`E` の文書は、エディターから記録できます（[ADR-130](.adaptrace/decisions/adr-130-record-quick-fix.md)）。Problemsパネルの指摘か、エディターの電球のアイコンから、Quick Fix「Record the change」を選びます。
+
+1. 記録の種類を選びます。見直して意味が変わらなかった（`review`）、見直して意味が変わった（`review --meaning-changed`）、見直しではない変更（`stamp`）の3つです。フロントマターを書き換えた文書では、見直しではない変更だけを選べます
+2. 見直しの依頼がある文書では、済ませる依頼を選びます。選ばなかった依頼は残ります
+3. 記録される内容の差分が、読み取り専用で表示されます。確認して「Record」を選ぶと書き込みます
+
+記録する人は、設定 `adaptrace.actor` で指定します（例：`human:sato`）。空のときは記録しません。保存していない変更があれば、保存してから記録します。差分を表示した後にファイルが変わっていたら、何も書きません。この機能には、Adaptraceの次の版のCLIが必要です。古いCLIでは、Quick Fixを表示しません。
+
 マーケットプレイスには、まだ公開していません。`adaptrace` コマンドをインストールしたうえで、cloneしたリポジトリでパッケージを作り、インストールします。
 
 ```bash
@@ -566,13 +576,14 @@ bun run package:vscode
 code --install-extension editors/vscode/adaptrace-vscode-0.1.0.vsix
 ```
 
-設定は次の3つです。
+設定は次の4つです。
 
 | 設定 | 内容 | 既定 |
 | --- | --- | --- |
 | `adaptrace.command` | 実行する `adaptrace` コマンド。コマンドの名前か、絶対パスで指定します。Windowsでは `.exe` を指定します。ユーザーの設定でだけ変えられます | `adaptrace` |
 | `adaptrace.bundle` | バンドルのフォルダ。ワークスペースのフォルダからの相対パスです | 空。フォルダの直下の `.adaptrace/` |
 | `adaptrace.strict` | `validate` に `--strict` を付けるか | `true` |
+| `adaptrace.actor` | 変更を記録する人。`review` と `stamp` の `--by` に渡します。ユーザーの設定でだけ変えられます | 空。記録しない |
 
 信頼していないワークスペースでは動きません。
 
