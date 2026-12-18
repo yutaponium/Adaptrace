@@ -30,6 +30,22 @@ const SHAPE_MESSAGES: Record<ShapeIssue, string> = {
     "a value read otherwise by the YAML 1.2 core schema (such as -0x1f, or a hexadecimal number above 2^64)",
 };
 
+// A few words for each issue, for the short line of validate's issue
+// (summary). The form other than the simple ones needs none: the line
+// says the keys are not in the simple forms.
+const SHAPE_LABELS: Record<ShapeIssue, string | null> = {
+  form: null,
+  "non-string-key": "a key that is not a string",
+  "duplicate-key": "a key given twice",
+  "non-finite-number": "a number that is not finite",
+  "ambiguous-text": "text YAML parsers read differently",
+  "parser-difference": "a value YAML parsers read differently",
+};
+
+export function shapeLabel(issue: ShapeIssue): string | null {
+  return SHAPE_LABELS[issue];
+}
+
 // The YAML text of a frontmatter, as the spec reads it: the lines between
 // the delimiters, each ended with a line break.
 export function yamlText(lines: readonly string[]): string {
