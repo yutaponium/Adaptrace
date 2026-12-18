@@ -2,11 +2,12 @@ import type { AssessContext } from "./assess";
 import type { SyncPlan } from "./backlog";
 import type { Bundle } from "./bundle";
 import type { Graph } from "./graph";
-import type { HealthFinding } from "./health";
+import type { HealthFinding } from "./health-shape";
 import type { Updated } from "./history";
 import type { ImpactReport, StaleReport } from "./impact";
 import type { LinkChange } from "./link";
 import type { Assessment } from "./llm";
+import type { MigratePlan } from "./migration";
 import type { ProgressReport } from "./progress";
 import type { ReviewChange } from "./review";
 import type { StampPlan } from "./stamp";
@@ -442,6 +443,38 @@ export function linkChangeToJson(result: LinkChangeResult) {
     diff: result.diff,
     newIssues: result.newIssues,
     errors: result.errors,
+    writeError: result.writeError,
+  };
+}
+
+// migrate's result, for the CLI and the MCP tool alike.
+export interface MigrateResult {
+  plan: MigratePlan;
+  diffs: string[];
+  newIssues: Issue[];
+  written: string[];
+  writeError: string | null;
+}
+
+export function migrateToJson(result: MigrateResult): Record<string, unknown> {
+  const { plan } = result;
+  return {
+    documents: plan.changes.map((c) => ({
+      path: c.path,
+      steps: c.steps,
+      written: result.written.includes(c.path),
+    })),
+    config:
+      plan.config === null
+        ? null
+        : {
+            path: plan.config.path,
+            raised: plan.config.raised ?? false,
+            written: result.written.includes(plan.config.path),
+          },
+    notes: plan.notes,
+    remaining: plan.remaining,
+    newIssues: result.newIssues,
     writeError: result.writeError,
   };
 }

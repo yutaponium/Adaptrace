@@ -5,74 +5,24 @@
 // records are written with health --keep and --unkeep, not by hand
 // (ADR-078). The key is no part of the content hash: writing it moves
 // modified only.
+
 import type { Bundle } from "./bundle";
 import { entryCheck } from "./conformance";
+import { comments, editFrontmatter, parseDocument } from "./frontmatter";
 import {
-  comments,
-  editFrontmatter,
-  type Frontmatter,
-  parseDocument,
-} from "./frontmatter";
-import type { HealthCode, HealthFinding } from "./health";
+  type HealthFinding,
+  isKeptList,
+  KEPT_CODES,
+  KEPT_KEY,
+  type Kept,
+  type KeptCode,
+  keptOf,
+} from "./health-shape";
 import { findConcept } from "./impact";
 import { type Failure, usageError, why } from "./refusal";
-import { DATETIME, DEPENDENCY_KEYS } from "./schema";
+import { DEPENDENCY_KEYS } from "./schema";
 import { recordStamp } from "./stamp";
 import { type Stamp, withModified } from "./stamps";
-
-export const KEPT_KEY = "health_kept";
-
-// The suggestions a person can keep.
-export const KEPT_CODES = [
-  "deprecated-target",
-  "redundant-dependency",
-  "orphan",
-] as const satisfies readonly HealthCode[];
-
-type KeptCode = (typeof KEPT_CODES)[number];
-
-export interface Kept {
-  code: KeptCode;
-  // The dependency key and its target as a bundle absolute path; none for
-  // orphan.
-  kind?: string;
-  to?: string;
-  reason: string;
-  by: string;
-  at: string;
-}
-
-const isText = (v: unknown): v is string =>
-  typeof v === "string" && v.trim() !== "";
-
-function isKept(entry: unknown): entry is Kept {
-  if (entry === null || typeof entry !== "object" || Array.isArray(entry)) {
-    return false;
-  }
-  const e = entry as Record<string, unknown>;
-  if (!KEPT_CODES.includes(e.code as KeptCode)) return false;
-  if (!isText(e.reason) || !isText(e.by)) return false;
-  if (typeof e.at !== "string" || !DATETIME.test(e.at)) return false;
-  if (e.code === "orphan") return e.kind === undefined && e.to === undefined;
-  return (
-    typeof e.kind === "string" &&
-    Object.hasOwn(DEPENDENCY_KEYS, e.kind) &&
-    typeof e.to === "string" &&
-    e.to.startsWith("/")
-  );
-}
-
-// Whether `value` is a list of records in the shape health_kept takes.
-export function isKeptList(value: unknown): value is Kept[] {
-  return Array.isArray(value) && value.every(isKept);
-}
-
-// The records of a document; none when the key is missing or not in its
-// shape (validate warns about that).
-export function keptOf(fm: Frontmatter | null | undefined): Kept[] {
-  const value = fm?.[KEPT_KEY];
-  return isKeptList(value) ? value : [];
-}
 
 // What a record names: a suggestion's code and, for one about a
 // dependency, its key and target.

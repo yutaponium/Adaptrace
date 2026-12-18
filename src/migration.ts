@@ -20,13 +20,13 @@ import {
   unusableConfig,
 } from "./config";
 import { type FormIssue, formIssues, VALIDATE_ERRORS } from "./conformance";
-import { backfillable, latestRecords, legacyBaseline } from "./drift";
 import { comments, parseDocument } from "./frontmatter";
 import { BASELINE_KEY, hashable, safeBaseline } from "./hash";
 import { git, hasContentDate } from "./history";
 import { migrateDates } from "./migrate";
 import { insideRepository, migrateBundleCommand } from "./next-command";
 import type { RecordKind } from "./record-kind";
+import { backfillable, latestRecords, legacyBaseline } from "./records";
 import { type Failure, usageError, why } from "./refusal";
 import { planWholeReview } from "./review";
 import { DATETIME } from "./schema";

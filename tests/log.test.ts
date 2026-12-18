@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { run } from "../src/cli";
 import { planLog } from "../src/log";
-import { zonedDate } from "../src/stamps";
+import { zonedDate } from "../src/time";
 
 const dirs: string[] = [];
 afterEach(async () => {

@@ -5,7 +5,7 @@ import {
   unusableConfig,
 } from "../../config";
 import { why } from "../../refusal";
-import { zonedSeconds, zoneOffset } from "../../stamps";
+import { zonedSeconds, zoneOffset } from "../../time";
 import {
   type Command,
   type Context,

@@ -5,7 +5,7 @@
 // with stamp and review.
 
 import type { Bundle } from "./bundle";
-import { entryCheck } from "./conformance";
+import { entryCheck, withErrors } from "./conformance";
 import { hashDrift } from "./drift";
 import {
   comments,
@@ -20,7 +20,7 @@ import { type Failure, usageError, why } from "./refusal";
 import { resolveLocal } from "./resource";
 import { DEPENDENCY_KEYS, isNullText } from "./schema";
 import { UNSAFE_SEEN } from "./seen";
-import { recordStamp, withErrors } from "./stamp";
+import { recordStamp } from "./stamp";
 import { bodyText, contentChanged, type Stamp, withModified } from "./stamps";
 
 export interface SetChange {

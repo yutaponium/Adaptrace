@@ -1,8 +1,8 @@
 import { bundleTimeZone } from "../../config";
 import { buildGraph } from "../../graph";
-import type { HealthFinding } from "../../health";
 import { health } from "../../health";
 import { planKept } from "../../health-kept";
+import type { HealthFinding } from "../../health-shape";
 import { healthToJson, plural, pushWriteTail, writeState } from "../../output";
 import { proposeFiles } from "../../propose";
 import { withRefused } from "../../refusal";

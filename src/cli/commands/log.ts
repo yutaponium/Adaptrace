@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { CONFIG_FILE, isTimeZoneName } from "../../config";
 import { LOG_FILE, LOG_LABEL, planLog } from "../../log";
 import { why } from "../../refusal";
-import { zonedDate } from "../../stamps";
+import { zonedDate } from "../../time";
 import { changedSince, createNew } from "../../write-check";
 import { migratedConfig } from "../config-check";
 import {

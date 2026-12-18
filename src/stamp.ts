@@ -6,8 +6,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { type Bundle, withFiles } from "./bundle";
-import { entryCheck } from "./conformance";
-import { latestRecords } from "./drift";
+import { entryCheck, withErrors } from "./conformance";
 import { firstVersionDependents } from "./first-version";
 import {
   addVerified,
@@ -33,11 +32,12 @@ import {
   withRecordedContent,
   withRecordedDependencies,
 } from "./record-kind";
+import { latestRecords } from "./records";
 import { type Failure, why } from "./refusal";
 import { DATETIME } from "./schema";
 import { UNSAFE_SEEN } from "./seen";
-import { CLOCK_AHEAD_MS, isoSeconds, type Stamp, withModified } from "./stamps";
-import { validate } from "./validate";
+import { CLOCK_AHEAD_MS, type Stamp, withModified } from "./stamps";
+import { isoSeconds } from "./time";
 
 export interface StampChange {
   path: string;
@@ -56,24 +56,6 @@ export interface StampPlan {
   changes: StampChange[];
   // Documents left as they are, with the reason (backfill).
   skipped: { path: string; reason: string }[];
-}
-
-// The documents among `paths` that validate reports an error for: they
-// are fixed first, as new and supersede do. A dependency whose document is
-// gone is not: the record comes first, and link removes it after (it
-// refuses a document changed without a record), as review records it.
-export function withErrors(bundle: Bundle, paths: string[]): string[] {
-  const errors = new Set(
-    validate(bundle)
-      .filter((i) => i.severity === "error" && i.code !== "dependency-target")
-      .map((i) => i.file),
-  );
-  // Other dependency-target errors (a URL, a path outside the bundle, a
-  // file that is not a document) still stop it.
-  for (const u of buildGraph(bundle).unresolved) {
-    if (u.kind !== "references" && u.reason !== "missing") errors.add(u.from);
-  }
-  return paths.filter((p) => errors.has(p));
 }
 
 // What stale reads of a bundle, which does not change while it is read.

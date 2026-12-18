@@ -9,7 +9,7 @@ import { z } from "zod";
 import type { AssessContext, AssessItem } from "./assess";
 import type { Bundle } from "./bundle";
 import { adviceOf, configIssue, formIssueOf } from "./conformance";
-import { latestRecords, staleGenerated } from "./drift";
+import { staleGenerated } from "./drift";
 import { addVerified, editFrontmatter, parseDocument } from "./frontmatter";
 import { UNSAFE_BASELINE } from "./hash";
 import { type Proposal, proposal } from "./propose";
@@ -18,6 +18,7 @@ import {
   withRecordedContent,
   withRecordedDependencies,
 } from "./record-kind";
+import { latestRecords } from "./records";
 import { UNSAFE_SEEN } from "./seen";
 import { hiddenDependencies, recordStamp } from "./stamp";
 import { contentChanged, withModified } from "./stamps";

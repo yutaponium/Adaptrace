@@ -2,7 +2,7 @@ import { stat } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { bundleTimeZone, isTimeZoneName } from "../../config";
 import { init } from "../../init";
-import { zonedDate } from "../../stamps";
+import { zonedDate } from "../../time";
 import {
   type Command,
   type Context,

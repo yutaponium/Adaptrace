@@ -25,7 +25,8 @@ import {
   refusalsOf,
 } from "../refusal";
 import { DATETIME, DEPENDENCY_KEYS, type FinishedStates } from "../schema";
-import { CLOCK_AHEAD_MS, zonedSeconds } from "../stamps";
+import { CLOCK_AHEAD_MS } from "../stamps";
+import { zonedSeconds } from "../time";
 import { changedMessage, changedSince } from "../write-check";
 
 export const DEFAULT_BUNDLE = ".adaptrace";

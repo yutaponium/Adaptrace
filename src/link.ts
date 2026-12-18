@@ -5,7 +5,7 @@
 import { posix } from "node:path";
 import { type Bundle, withFiles } from "./bundle";
 import { entryCheck } from "./conformance";
-import { hashDrift, latestRecords, staleGenerated } from "./drift";
+import { hashDrift, staleGenerated } from "./drift";
 import {
   addReviewRequest,
   comments,
@@ -23,6 +23,7 @@ import {
   withRecord,
   writesGenerated,
 } from "./record-kind";
+import { latestRecords } from "./records";
 import { type Failure, usageError, why } from "./refusal";
 import { DEPENDENCY_KEY_NAMES, DEPENDENCY_KEYS } from "./schema";
 import { hasRecord, propagatingTargets, UNSAFE_SEEN } from "./seen";

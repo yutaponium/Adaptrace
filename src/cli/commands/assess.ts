@@ -6,7 +6,7 @@ import { lastUpdated } from "../../history";
 import { deprecatedNote, findConcept } from "../../impact";
 import { type Assessment, assess, withoutFrontmatter } from "../../llm";
 import { assessToJson, day, indent, plural } from "../../output";
-import { zonedSeconds } from "../../stamps";
+import { zonedSeconds } from "../../time";
 import {
   type Command,
   type Context,

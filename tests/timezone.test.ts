@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { run } from "../src/cli";
 import { isTimeZoneName, parseConfig, readConfig } from "../src/config";
 import { documentHash } from "../src/hash";
-import { isoSeconds, zonedDate, zonedSeconds, zoneOffset } from "../src/stamps";
+import { isoSeconds, zonedDate, zonedSeconds, zoneOffset } from "../src/time";
 
 const dirs: string[] = [];
 afterEach(async () => {

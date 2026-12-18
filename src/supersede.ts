@@ -1,6 +1,6 @@
 import { type Bundle, type Concept, withFiles } from "./bundle";
 import { entryCheck } from "./conformance";
-import { hashDrift, latestRecords, staleGenerated } from "./drift";
+import { hashDrift, staleGenerated } from "./drift";
 import {
   addReviewRequest,
   type Frontmatter,
@@ -14,10 +14,12 @@ import {
   withRecordedContent,
   withRecordedDependencies,
 } from "./record-kind";
+import { latestRecords } from "./records";
 import { type Failure, usageError, why } from "./refusal";
 import { DATETIME, RELINKED_KEYS } from "./schema";
 import { propagatingTargets } from "./seen";
-import { CLOCK_AHEAD_MS, isoSeconds, recordTime } from "./stamps";
+import { CLOCK_AHEAD_MS, recordTime } from "./stamps";
+import { isoSeconds } from "./time";
 
 // Whether a document never recorded, with review requests, changed after
 // Adaptrace last wrote it (content_sha256, ADR-086): by hand. One without

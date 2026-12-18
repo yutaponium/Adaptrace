@@ -6,7 +6,7 @@ import { extract, extractContext, writeDrafts } from "../../extract";
 import { findConcept } from "../../impact";
 import { indent, plural } from "../../output";
 import { refusalsOf, withRefused } from "../../refusal";
-import { zonedSeconds } from "../../stamps";
+import { zonedSeconds } from "../../time";
 import {
   type Command,
   type Context,

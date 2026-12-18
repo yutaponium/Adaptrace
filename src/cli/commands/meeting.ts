@@ -31,7 +31,7 @@ import {
 import { proposeFiles } from "../../propose";
 import { withRecordedDependencies } from "../../record-kind";
 import { type Refusal, refusal, refusalsOf, withRefused } from "../../refusal";
-import { zonedDate, zonedSeconds } from "../../stamps";
+import { zonedDate, zonedSeconds } from "../../time";
 import { createNew } from "../../write-check";
 import {
   type Command,

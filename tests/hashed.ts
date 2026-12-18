@@ -15,9 +15,9 @@ import {
   UsageError,
   writeChanges,
 } from "../src/cli/shared";
-import { latestRecords } from "../src/drift";
 import { parseDocument } from "../src/frontmatter";
 import { baselineHash, withBaseline } from "../src/hash";
+import { latestRecords } from "../src/records";
 
 // withBaseline, for a text the test knows it can take.
 export function baselined(text: string, path: string): string {

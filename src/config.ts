@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseDocument } from "./frontmatter";
-import { zoneOffset } from "./stamps";
+import { zoneOffset } from "./time";
 
 export const CONFIG_FILE = "adaptrace.yml";
 
