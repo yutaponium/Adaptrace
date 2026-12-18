@@ -21,10 +21,13 @@ import {
   atOption,
   type Command,
   type Context,
+  expectedSha256,
+  expectRefusal,
   failure,
   openBundle,
   pickFormat,
   readerFor,
+  readSha256,
   requiredBy,
   UsageError,
   writeChanges,
@@ -54,6 +57,9 @@ export async function runRecordCommand({
   if (path === null) {
     throw new UsageError(`'${dir}' is not a document in ${bundle.root}`);
   }
+  const expected = expectedSha256(values);
+  // What the record is planned from, for the write to give back (ADR-130).
+  const planRead = command === "review" ? readSha256(bundle, [path]) : null;
   // review takes the new body with --body-file (ADR-111).
   const file =
     values["body-file"] === undefined
@@ -102,8 +108,16 @@ export async function runRecordCommand({
   const [shown = change] = againstDisk([change], file);
   const set = proposeFiles(bundle, [shown]);
   const errors = set.newIssues.some((i) => i.severity === "error");
+  const notExpected =
+    values.write && !errors
+      ? expectRefusal(planRead ?? "", expected, [path])
+      : null;
   const bodyChanged =
-    values.write && !errors ? await bodyFileRefusal(file) : null;
+    notExpected !== null
+      ? { message: notExpected.message, refused: notExpected.refusals }
+      : values.write && !errors
+        ? await bodyFileRefusal(file)
+        : null;
   const outcome =
     bodyChanged === null
       ? await writeChanges(
@@ -132,7 +146,17 @@ export async function runRecordCommand({
   } as const;
   console.log(
     format === "json"
-      ? JSON.stringify(withRefused(linkChangeToJson(result), refused), null, 2)
+      ? JSON.stringify(
+          withRefused(
+            {
+              ...linkChangeToJson(result),
+              ...(planRead === null ? {} : { readSha256: planRead }),
+            },
+            refused,
+          ),
+          null,
+          2,
+        )
       : formatLinkChange(result, values.write ?? false),
   );
   return errors || writeError !== null ? 1 : 0;

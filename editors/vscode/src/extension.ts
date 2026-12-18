@@ -1,7 +1,10 @@
 // The Adaptrace extension for VS Code (ADR-125): after a save, run the
 // adaptrace CLI on the bundle and show what it finds in the Problems panel,
-// the status bar, and as marks on the documents in the Explorer and tabs. It writes nothing: what to record is for a person to
-// decide (design principle 6), and every check is the CLI's (ADR-026).
+// the status bar, and as marks on the documents in the Explorer and tabs.
+// It writes nothing by itself: what to record is for a person to decide
+// (design principle 6), and every check is the CLI's (ADR-026). The record
+// Quick Fix (ADR-130) runs review or stamp once the person approved the
+// CLI's preview.
 import {
   type ChildProcess,
   type ExecFileOptionsWithStringEncoding,
@@ -19,6 +22,22 @@ import {
 import * as vscode from "vscode";
 import { cliEnv, NOT_FOUND, resolveCommand } from "./command";
 import {
+  acksOf,
+  changedDependenciesOf,
+  mergeRecordable,
+  parsePreview,
+  parseWritten,
+  quickFixSupport,
+  type Recordable,
+  type RecordChoice,
+  type RecordPreview,
+  type ReviewRequest,
+  recordArgs,
+  requestsOf,
+  writeArgs,
+} from "./record";
+import {
+  ADDED,
   adviceOf,
   BADGES,
   bundleRelative,
@@ -30,10 +49,12 @@ import {
   parseIssues,
   parseStale,
   problemText,
+  type RecordCommand,
   type StaleDocument,
   type Summary,
   statusText,
   summarize,
+  TO_RECORD,
 } from "./report";
 
 const DEBOUNCE_MS = 400;
@@ -150,7 +171,10 @@ function runDirectory(storage: string): string {
   return storage;
 }
 
-// --backlog for the folder's backlog/, when it is a directory.
+// --backlog for the folder's backlog/, when it is a directory. The CLI
+// takes the Backlog.md directory (done states) from where it runs by
+// default, which is not the folder here. Given only when it is there: a
+// missing one given is warned of.
 function backlogArgs(folder: string): string[] {
   const dir = resolve(folder, "backlog");
   try {
@@ -233,6 +257,15 @@ class BundleChecker implements vscode.Disposable {
   failed = false;
   // The advice of the issues shown, by pathKey of the file.
   advices = new Map<string, Advice[]>();
+  // The documents the Quick Fix may record, by pathKey of the file.
+  recordables = new Map<string, Recordable>();
+  // Whether the CLI has what the Quick Fix needs (info's features):
+  // undefined until a check asked it.
+  quickFix: boolean | undefined;
+  // Why the Quick Fix is off, as last told in the output.
+  private quickFixReason: string | undefined;
+  // Set by dispose: a check still awaited (the Quick Fix) shows nothing.
+  private disposed = false;
 
   constructor(
     readonly folder: vscode.WorkspaceFolder,
@@ -273,6 +306,7 @@ class BundleChecker implements vscode.Disposable {
   }
 
   schedule(): void {
+    if (this.disposed) return;
     if (this.timer !== undefined) clearTimeout(this.timer);
     this.timer = setTimeout(() => {
       this.timer = undefined;
@@ -285,7 +319,36 @@ class BundleChecker implements vscode.Disposable {
     this.children = [];
   }
 
-  async check(): Promise<void> {
+  // The last check started.
+  private running: Promise<void> = Promise.resolve();
+
+  check(): Promise<void> {
+    if (this.disposed) return Promise.resolve();
+    const run = this.runCheck();
+    this.running = run;
+    return run;
+  }
+
+  // Waits until no check runs or is scheduled: what is shown is then of
+  // the files as they are. A check that a later one stopped shows nothing.
+  async settled(): Promise<void> {
+    for (;;) {
+      const run = this.running;
+      await run;
+      if (this.timer !== undefined) {
+        await this.check();
+        continue;
+      }
+      if (run === this.running) return;
+    }
+  }
+
+  private async runCheck(): Promise<void> {
+    // A check scheduled before is covered by this one.
+    if (this.timer !== undefined) {
+      clearTimeout(this.timer);
+      this.timer = undefined;
+    }
     this.stopRunning();
     const generation = ++this.generation;
     const config = vscode.workspace.getConfiguration("adaptrace", this.folder);
@@ -295,6 +358,38 @@ class BundleChecker implements vscode.Disposable {
     try {
       // Thrown here, a failure is shown as the others are.
       const cwd = this.runDir();
+      // Asked until the CLI has it: an update of Adaptrace, or an info
+      // that failed once, is taken up at the next check. The reason is
+      // told once while it stays the same.
+      if (this.quickFix !== true) {
+        const support = await runCli(
+          command,
+          ["info", "--format", "json"],
+          cwd,
+          track,
+        ).then(
+          (r) => quickFixSupport(r.stdout),
+          (e: Error) => ({
+            ok: false as const,
+            reason: `adaptrace info failed: ${e.message}`,
+          }),
+        );
+        if (generation !== this.generation) return;
+        this.quickFix = support.ok;
+        if (support.ok) {
+          if (this.quickFixReason !== undefined) {
+            this.output.appendLine(
+              `The Quick Fix to record a change is on for ${this.bundleDir}.`,
+            );
+          }
+          this.quickFixReason = undefined;
+        } else if (support.reason !== this.quickFixReason) {
+          this.quickFixReason = support.reason;
+          this.output.appendLine(
+            `The Quick Fix to record a change is off for ${this.bundleDir}: ${support.reason}`,
+          );
+        }
+      }
       const [validate, stale] = await Promise.all([
         runCli(
           command,
@@ -308,21 +403,7 @@ class BundleChecker implements vscode.Disposable {
           cwd,
           track,
         ),
-        runCli(
-          command,
-          [
-            "stale",
-            this.bundleDir,
-            // The CLI takes the Backlog.md directory (done states) from
-            // where it runs by default, which is not the folder here. Given
-            // only when it is there: a missing one given is warned of.
-            ...backlogArgs(this.folder.uri.fsPath),
-            "--format",
-            "json",
-          ],
-          cwd,
-          track,
-        ),
+        runCli(command, this.staleArgs(), cwd, track),
       ]);
       // A later check started meanwhile: its result is the one to show.
       if (generation !== this.generation) return;
@@ -353,6 +434,7 @@ class BundleChecker implements vscode.Disposable {
   private show(issues: Issue[], stale: StaleDocument[]): void {
     const byFile = new Map<string, vscode.Diagnostic[]>();
     const advices = new Map<string, Advice[]>();
+    const recordables = new Map<string, Recordable>();
     const add = (file: string, diagnostic: vscode.Diagnostic) => {
       const path = resolve(this.bundleDir, bundleRelative(file));
       const list = byFile.get(path) ?? [];
@@ -382,6 +464,20 @@ class BundleChecker implements vscode.Disposable {
         list.push({ range: diagnostic.range, code: issue.code, advice });
         advices.set(key, list);
       }
+      // Every issue a record answers counts, one with no records too:
+      // a command one of them refuses is not offered (mergeRecordable).
+      if (issue.code === ADDED || issue.code === TO_RECORD) {
+        const relative = bundleRelative(issue.file);
+        const key = pathKey(resolve(this.bundleDir, relative));
+        recordables.set(
+          key,
+          mergeRecordable(recordables.get(key), {
+            relative,
+            kind: issue.code === ADDED ? "added" : "to-record",
+            records: issue.records ?? [],
+          }),
+        );
+      }
     }
     for (const doc of stale) {
       if (doc.done) continue;
@@ -396,6 +492,10 @@ class BundleChecker implements vscode.Disposable {
     }
     this.clear();
     this.advices = advices;
+    for (const [key, r] of recordables) {
+      if (r.records.length === 0) recordables.delete(key);
+    }
+    this.recordables = recordables;
     for (const [path, list] of byFile) {
       const uri = vscode.Uri.file(path);
       this.diagnostics.set(uri, list);
@@ -417,6 +517,7 @@ class BundleChecker implements vscode.Disposable {
     for (const uri of this.shown) this.diagnostics.delete(uri);
     this.shown = [];
     this.advices = new Map();
+    this.recordables = new Map();
     this.setMarks(new Map());
   }
 
@@ -428,8 +529,29 @@ class BundleChecker implements vscode.Disposable {
     this.marked([...before, ...[...marks.values()].map((m) => m.path)]);
   }
 
+  // Runs the CLI for the Quick Fix, as a check runs it: not stopped by a
+  // check that starts meanwhile, as a write must not be cut off.
+  run(args: string[]): Promise<Run> {
+    const config = vscode.workspace.getConfiguration("adaptrace", this.folder);
+    const command = config.get<string>("command") || "adaptrace";
+    return runCli(command, args, this.runDir(), () => {});
+  }
+
+  // stale --format json for this bundle, as a check runs it.
+  staleArgs(): string[] {
+    return [
+      "stale",
+      this.bundleDir,
+      ...backlogArgs(this.folder.uri.fsPath),
+      "--format",
+      "json",
+    ];
+  }
+
   dispose(): void {
+    this.disposed = true;
     if (this.timer !== undefined) clearTimeout(this.timer);
+    this.timer = undefined;
     this.generation++;
     this.stopRunning();
     this.clear();
@@ -455,6 +577,131 @@ function bundleOf(folder: vscode.WorkspaceFolder): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+// The previews of the Quick Fix, read-only documents of their own scheme.
+const PREVIEW_SCHEME = "adaptrace-preview";
+
+class Previews implements vscode.TextDocumentContentProvider {
+  private readonly texts = new Map<string, string>();
+  private count = 0;
+
+  // A new document for each preview: one shown before is not reused.
+  add(relative: string, text: string): vscode.Uri {
+    const uri = vscode.Uri.from({
+      scheme: PREVIEW_SCHEME,
+      path: `/${relative}.diff`,
+      query: String(++this.count),
+    });
+    this.texts.set(uri.toString(), text);
+    return uri;
+  }
+
+  provideTextDocumentContent(uri: vscode.Uri): string {
+    return this.texts.get(uri.toString()) ?? "";
+  }
+}
+
+type ModeItem = vscode.QuickPickItem & { mode: RecordChoice["mode"] };
+
+// What to record, as the skill adaptrace-review tells it apart (research
+// R4): a review whose meaning is the same, one that changed it, or a
+// change that is no review. Only the last when review would refuse the
+// document: its frontmatter changed without a record (ADR-078).
+function modeItems(records: readonly RecordCommand[]): ModeItem[] {
+  const stamp: ModeItem = {
+    mode: "stamp",
+    label: "Not a review",
+    description: "stamp: generated",
+    detail:
+      "You changed the content without reviewing the whole document. Its dependents are to be reviewed; its review requests stay.",
+  };
+  if (!records.includes("review")) {
+    return [
+      {
+        ...stamp,
+        detail: `${stamp.detail} A review is recorded once this change is: its frontmatter changed without a record, which review refuses.`,
+      },
+    ];
+  }
+  return [
+    {
+      mode: "review",
+      label: "Review: the meaning is the same",
+      description: "review: verified",
+      detail:
+        "You reviewed the document, and the change keeps its meaning (a wording fix). Its dependents stay as they are.",
+    },
+    {
+      mode: "review-meaning-changed",
+      label: "Review: the meaning changed",
+      description: "review --meaning-changed: generated",
+      detail:
+        "You reviewed the document, and the change alters its meaning. Its dependents are to be reviewed. With no review request settled, it is recorded as a change of the content (stamp).",
+    },
+    stamp,
+  ];
+}
+
+type RequestItem = vscode.QuickPickItem & { request: ReviewRequest };
+
+// The review requests to settle (research R5): all, some by their
+// because, or none. Undefined when the person cancelled.
+async function chooseSettle(
+  requests: readonly ReviewRequest[],
+): Promise<RecordChoice["settle"] | undefined> {
+  if (requests.length === 0) return "all";
+  const items: RequestItem[] = requests.map((request) => ({
+    request,
+    label: request.because ?? "(no document named)",
+    description: `requested by ${request.by} at ${request.at}`,
+    ...(request.because === null
+      ? { detail: "Settled only when every request is chosen." }
+      : {}),
+    picked: true,
+  }));
+  const picked = await vscode.window.showQuickPick(items, {
+    canPickMany: true,
+    title: "Review requests to settle",
+    placeHolder:
+      "Choose the requests whose document the content still holds under. The others stay.",
+    ignoreFocusOut: true,
+  });
+  if (picked === undefined) return undefined;
+  if (picked.length === requests.length) return "all";
+  if (picked.length === 0) return "none";
+  if (picked.some((p) => p.request.because === null)) {
+    void vscode.window.showWarningMessage(
+      "A review request that names no document is settled only with all of them: choose them all, or leave it out.",
+    );
+    return undefined;
+  }
+  return picked.flatMap((p) =>
+    p.request.because === null ? [] : [p.request.because],
+  );
+}
+
+// A review of a document older than its dependencies counts as a review of
+// their changes too (ADR-072): asked, as the skill adaptrace-review gives
+// --ack for each.
+async function confirmAcks(acks: readonly string[]): Promise<boolean> {
+  const answer = await vscode.window.showWarningMessage(
+    "These dependencies changed after the document. Did you review it against their changes too?",
+    {
+      modal: true,
+      detail: `${acks.join("\n")}\n\nThe review is recorded as covering them. If not, review the document against them first, or record a change that is no review.`,
+    },
+    "Yes, Record",
+  );
+  return answer === "Yes, Record";
+}
+
+// The message of a run of the CLI that failed: what it printed on stderr,
+// such as a usage error, or the error itself.
+function failureText(error: unknown): string {
+  const e = error as Error & { stderr?: string };
+  const stderr = e.stderr?.trim();
+  return stderr ? stderr : e.message;
 }
 
 export function activate(context: vscode.ExtensionContext): void {
@@ -579,6 +826,176 @@ export function activate(context: vscode.ExtensionContext): void {
     for (const c of checkers) void c.check();
   };
 
+  const previews = new Previews();
+  let recording = false;
+
+  // The record Quick Fix (ADR-130, data-model.md): each step may stop, and
+  // nothing is written until the person approves the CLI's preview.
+  const record = async (uri: vscode.Uri | undefined): Promise<void> => {
+    if (uri === undefined) return;
+    if (recording) {
+      void vscode.window.showInformationMessage(
+        "Adaptrace: another record is in progress.",
+      );
+      return;
+    }
+    recording = true;
+    try {
+      await recordDocument(uri);
+    } finally {
+      recording = false;
+    }
+  };
+
+  const recordDocument = async (uri: vscode.Uri): Promise<void> => {
+    const key = pathKey(uri.fsPath);
+    // Only with a CLI that has what the Quick Fix needs (research R3).
+    const find = () =>
+      checkers.find((c) => c.quickFix === true && c.recordables.has(key));
+    let checker = find();
+    if (checker === undefined) return;
+    // Who records: the user settings only (FR-006), never guessed.
+    const actor = vscode.workspace
+      .getConfiguration("adaptrace", checker.folder)
+      .get<string>("actor", "")
+      .trim();
+    if (actor === "") {
+      const open = await vscode.window.showWarningMessage(
+        "Set adaptrace.actor in your user settings to who records the change (for example human:sato).",
+        "Open Settings",
+      );
+      if (open !== undefined) {
+        await vscode.commands.executeCommand(
+          "workbench.action.openSettings",
+          "adaptrace.actor",
+        );
+      }
+      return;
+    }
+    // The CLI records the file as saved (FR-008).
+    const open = vscode.workspace.textDocuments.find(
+      (d) => pathKey(d.uri.fsPath) === key,
+    );
+    if (open?.isDirty) {
+      const save = await vscode.window.showWarningMessage(
+        "The document has changes not saved. The record is of the file as it is saved.",
+        { modal: true },
+        "Save and Continue",
+      );
+      if (save === undefined || !(await open.save())) return;
+      // What the save changed is checked again before the choice: by the
+      // last check, as the save schedules one more.
+      await checker.check();
+      await checker.settled();
+      checker = find();
+      if (checker === undefined) return;
+    }
+    const target = checker.recordables.get(key);
+    if (target === undefined) return;
+    try {
+      const mode = await vscode.window.showQuickPick(
+        modeItems(target.records),
+        {
+          title: `Record the change of ${target.relative}`,
+          placeHolder: "What did you do to the document?",
+          ignoreFocusOut: true,
+        },
+      );
+      if (mode === undefined) return;
+      const stale =
+        mode.mode === "stamp"
+          ? null
+          : (await checker.run(checker.staleArgs())).stdout;
+      const requests = stale === null ? [] : requestsOf(stale, target.relative);
+      const settle =
+        mode.mode === "stamp" ? "all" : await chooseSettle(requests);
+      if (settle === undefined) return;
+      const choice: RecordChoice = { mode: mode.mode, settle };
+      const plan = (acks: string[] = []) =>
+        recordArgs(
+          target.relative,
+          checker.bundleDir,
+          actor,
+          choice,
+          requests,
+          acks,
+        );
+      const acks = acksOf(
+        plan(),
+        requests,
+        stale === null ? [] : changedDependenciesOf(stale, target.relative),
+      );
+      if (acks.length > 0 && !(await confirmAcks(acks))) return;
+      const planned = plan(acks);
+      const preview = parsePreview(
+        planned,
+        (await checker.run(planned.args)).stdout,
+      );
+      if (!(await approve(target.relative, preview))) return;
+      // A document it writes with changes not saved (typed into while the
+      // choices were open, or a dependent stamp writes the version into):
+      // the write would go under a buffer the next save could put back
+      // over the record.
+      const writes = new Set([
+        key,
+        ...preview.others.map((p) => pathKey(resolve(checker.bundleDir, p))),
+      ]);
+      const dirty = vscode.workspace.textDocuments.filter(
+        (d) => d.isDirty && writes.has(pathKey(d.uri.fsPath)),
+      );
+      if (dirty.length > 0) {
+        void vscode.window.showWarningMessage(
+          `Adaptrace: nothing was recorded. These documents it writes have changes not saved: ${dirty.map((d) => vscode.workspace.asRelativePath(d.uri)).join(", ")}. Save them, then record again.`,
+        );
+        return;
+      }
+      const written = await checker.run(
+        writeArgs(preview.args, preview.readSha256),
+      );
+      parseWritten(planned, written.stdout);
+      // The watcher sees the write too; asked here so that it is not missed.
+      checker.schedule();
+      void vscode.window.showInformationMessage(
+        `Adaptrace: recorded ${preview.record} on ${target.relative}.`,
+      );
+    } catch (error) {
+      void vscode.window.showErrorMessage(
+        `Adaptrace: nothing was recorded. ${failureText(error)}`,
+      );
+    }
+  };
+
+  // Shows the preview's diff, and asks to record it.
+  const approve = async (
+    relative: string,
+    preview: RecordPreview,
+  ): Promise<boolean> => {
+    const doc = await vscode.workspace.openTextDocument(
+      previews.add(relative, preview.diff),
+    );
+    await vscode.window.showTextDocument(doc, {
+      preview: true,
+      viewColumn: vscode.ViewColumn.Beside,
+    });
+    const settled =
+      preview.settled.length === 0
+        ? ""
+        : ` It settles ${preview.settled.length} review request(s): ${preview.settled.map((s) => s ?? "(no document named)").join(", ")}.`;
+    const others =
+      preview.others.length === 0
+        ? ""
+        : ` It also writes the version of ${relative} into ${preview.others.length} document(s) that depend on it: ${preview.others.join(", ")}.`;
+    const answer = await vscode.window.showInformationMessage(
+      `Record ${preview.record} on ${relative}?`,
+      {
+        modal: true,
+        detail: `adaptrace ${preview.args.slice(0, 2).join(" ")} writes what the preview beside shows.${settled}${others}`,
+      },
+      "Record",
+    );
+    return answer === "Record";
+  };
+
   function rebuildLater(): void {
     if (rebuildTimer !== undefined) clearTimeout(rebuildTimer);
     rebuildTimer = setTimeout(() => {
@@ -593,6 +1010,40 @@ export function activate(context: vscode.ExtensionContext): void {
     status,
     marks,
     vscode.window.registerFileDecorationProvider(marks),
+    vscode.workspace.registerTextDocumentContentProvider(
+      PREVIEW_SCHEME,
+      previews,
+    ),
+    // Offered on a document changed after its record (E), when the CLI
+    // tells what records it (T018).
+    vscode.languages.registerCodeActionsProvider(
+      { scheme: "file" },
+      {
+        provideCodeActions: (document, _range, context) => {
+          const key = pathKey(document.uri.fsPath);
+          const checker = checkers.find(
+            (c) => c.quickFix === true && c.recordables.has(key),
+          );
+          if (checker?.recordables.get(key)?.kind !== "to-record") return [];
+          const diagnostics = context.diagnostics.filter(
+            (d) => d.source === "adaptrace" && d.code === TO_RECORD,
+          );
+          if (diagnostics.length === 0) return [];
+          const action = new vscode.CodeAction(
+            "Record the change",
+            vscode.CodeActionKind.QuickFix,
+          );
+          action.diagnostics = diagnostics;
+          action.command = {
+            command: "adaptrace.record",
+            title: "Record the change",
+            arguments: [document.uri],
+          };
+          return [action];
+        },
+      },
+      { providedCodeActionKinds: [vscode.CodeActionKind.QuickFix] },
+    ),
     vscode.languages.registerHoverProvider(
       { scheme: "file" },
       {
@@ -631,6 +1082,7 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("adaptrace.showOutput", () =>
       output.show(),
     ),
+    vscode.commands.registerCommand("adaptrace.record", record),
   );
   rebuild();
 }

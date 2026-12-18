@@ -856,3 +856,153 @@ test("--meaning-changed with the body unchanged: a change of a dependency told t
   expect(s.code).toBe(1);
   expect(s.err).toContain("--meaning-changed");
 });
+
+// The VS Code extension previews, then writes in another run: what the
+// preview planned from (readSha256) is given back with --expect-sha256, and
+// a change in between, of the document or of a dependency, is refused
+// (ADR-130).
+const json = (out: string) => JSON.parse(out) as Record<string, unknown>;
+const refusedCode = (out: string) =>
+  (json(out).refused as { code: string }[] | undefined)?.[0]?.code;
+
+test("review tells what it planned from, and --expect-sha256 refuses a change since", async () => {
+  const dir = await bundle(false);
+  await editBody(dir);
+  const preview = () =>
+    cli(dir, ["review", TASK, "--by", "human:sato", "--format", "json"]);
+  const first = await preview();
+  expect(first.code).toBe(0);
+  const hash = json(first.out).readSha256 as string;
+  expect(hash).toMatch(/^[0-9a-f]{64}$/);
+  // The same files: the same value.
+  expect(json((await preview()).out).readSha256).toBe(hash);
+  // The document changed after the preview: nothing is written.
+  await writeFile(
+    join(dir, TASK),
+    `${await readFile(join(dir, TASK), "utf8")}More.\n`,
+  );
+  const before = await readFile(join(dir, TASK), "utf8");
+  const refused = await review(
+    dir,
+    "--expect-sha256",
+    hash,
+    "--format",
+    "json",
+  );
+  expect(refused.code).toBe(1);
+  expect(refusedCode(refused.out)).toBe("changed-after-read");
+  expect(await readFile(join(dir, TASK), "utf8")).toBe(before);
+  // As previewed: written.
+  const again = json((await preview()).out).readSha256 as string;
+  const ok = await review(dir, "--expect-sha256", again, "--format", "json");
+  expect(ok.code).toBe(0);
+  expect(json(ok.out).written).toBe(true);
+  // Not a SHA-256: a usage error. Nor with what readSha256 does not
+  // cover: the body file, and the files --files records.
+  expect((await review(dir, "--expect-sha256", "abc")).code).toBe(2);
+  for (const more of [["--files"], ["--body-file", "x.body"]]) {
+    const r = await review(dir, "--expect-sha256", again, ...more);
+    expect(r.code).toBe(2);
+    expect(r.err).toContain("--expect-sha256 does not cover");
+  }
+});
+
+test("--expect-sha256 refuses a dependency recorded anew after the preview", async () => {
+  const dir = await bundle(false);
+  // tasks/sender.md depends on decisions/mail.md.
+  const SENDER = "tasks/sender.md";
+  await editBody(dir, SENDER);
+  const run = (...more: string[]) =>
+    cli(dir, [
+      "review",
+      SENDER,
+      "--by",
+      "human:sato",
+      "--format",
+      "json",
+      ...more,
+    ]);
+  const hash = json((await run()).out).readSha256 as string;
+  // Recorded anew meanwhile: the review would be of a version not seen.
+  await editBody(dir, "decisions/mail.md");
+  const stamped = await cli(dir, [
+    "stamp",
+    "decisions/mail.md",
+    "--by",
+    "human:sato",
+    "--write",
+  ]);
+  expect(stamped.code).toBe(0);
+  const refused = await run(
+    "--ack",
+    "/decisions/mail.md",
+    "--expect-sha256",
+    hash,
+    "--write",
+  );
+  expect(refused.code).toBe(1);
+  expect(refusedCode(refused.out)).toBe("changed-after-read");
+});
+
+test("--expect-sha256 refuses a dependency made after the preview", async () => {
+  const dir = await bundle(false);
+  // A dependency not there yet: review leaves it as it is. Made after the
+  // preview, it joins what the record is planned from.
+  const path = join(dir, TASK);
+  const text = await readFile(path, "utf8");
+  await writeFile(
+    path,
+    text.replace(
+      /^title: (.*)$/m,
+      "title: $1\ndepends_on: /decisions/later.md",
+    ),
+  );
+  const fix = await cli(dir, ["stamp", TASK, "--by", "human:sato", "--write"]);
+  expect(fix.code).toBe(0);
+  await editBody(dir);
+  const run = (...more: string[]) =>
+    cli(dir, [
+      "review",
+      TASK,
+      "--by",
+      "human:sato",
+      "--format",
+      "json",
+      ...more,
+    ]);
+  const hash = json((await run()).out).readSha256 as string;
+  await writeFile(
+    join(dir, "decisions/later.md"),
+    "---\ntype: Decision\ntitle: Later\n---\n\nText.\n",
+  );
+  const refused = await run("--expect-sha256", hash, "--write");
+  expect(refused.code).toBe(1);
+  expect(refusedCode(refused.out)).toBe("changed-after-read");
+});
+
+test("stamp tells what it planned from, the dependents a first record writes included", async () => {
+  const dir = await bundle(false);
+  await editBody(dir);
+  const stamp = (...more: string[]) =>
+    cli(dir, [
+      "stamp",
+      TASK,
+      "--by",
+      "human:sato",
+      "--format",
+      "json",
+      ...more,
+    ]);
+  const preview = await stamp();
+  expect(preview.code).toBe(0);
+  const hash = json(preview.out).readSha256 as string;
+  expect(hash).toMatch(/^[0-9a-f]{64}$/);
+  const wrong = await stamp("--expect-sha256", "0".repeat(64), "--write");
+  expect(wrong.code).toBe(1);
+  expect(refusedCode(wrong.out)).toBe("changed-after-read");
+  const ok = await stamp("--expect-sha256", hash, "--write");
+  expect(ok.code).toBe(0);
+  expect(
+    (json(ok.out).changes as { written: boolean }[]).every((c) => c.written),
+  ).toBe(true);
+});

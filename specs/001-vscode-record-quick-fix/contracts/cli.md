@@ -43,8 +43,8 @@ adaptrace review ...同じ引数... --expect-sha256 <値> --write
 ```
 
 - 読む項目（既存）：`record`、`settled`、`diff`、`written`、`writeError`、`refused`
-- 追加：`fileSha256`。読んだときの文書のファイルのSHA-256（16進数64桁）
-- 追加：`--expect-sha256 <値>`。書く前のファイルのSHA-256が値と違えば書かず、`refused` の `code` を `changed-after-read` にして断る（R2）
+- 追加：`readSha256`。記録の計画に使った内容のSHA-256（16進数64桁）。記録する文書、その依存関係のキーが指す文書、ほかに書き込む文書が対象（R2）
+- 追加：`--expect-sha256 <値>`。書く前に計画に使った内容の `readSha256` が値と違えば書かず、`refused` の `code` を `changed-after-read` にして断る（R2）
 - `info` の `features` に `expect-sha256` を加える
 
 ## stamp（既存。項目とオプションを追加する）
@@ -55,7 +55,8 @@ adaptrace stamp ...同じ引数... --expect-sha256 <値> --write
 ```
 
 - 読む項目（既存）：`changes[].record`、`changes[].diff`、`changes[].written`、`refused`
-- 追加：`changes[].fileSha256` と `--expect-sha256`。意味は `review` と同じ。`stamp` は複数の文書を受け付けるが、拡張機能は1つだけを渡す。`--expect-sha256` は、文書が1つのときだけ受け付ける
+- `--expect-sha256` は、`--body-file`、`--files` と同時に指定できない（使い方の誤り）。この2つが与える内容は `readSha256` の対象でないため
+- 追加：`readSha256`（出力の一番上）と `--expect-sha256`。意味は `review` と同じ。初回の記録が版を書く依存元も対象にする。拡張機能は文書を1つだけ渡す。依存元の差分も `changes[].diff` から示す
 
 ## 断られたとき（既存）
 

@@ -11,10 +11,15 @@ export const FEATURES = [
   "config",
   // link --dedupe (ADR-113).
   "dedupe",
+  // review and stamp tell readSha256, and take --expect-sha256 (ADR-130).
+  "expect-sha256",
   // adaptrace index (ADR-120).
   "index",
   // adaptrace info (ADR-115).
   "info",
+  // validate --format json tells the commands that record an issue's
+  // document as it is (records, ADR-130).
+  "issue-records",
   // adaptrace log (ADR-116).
   "log",
   // new takes --at, --created-at and --created-by (ADR-110).

@@ -1,4 +1,5 @@
 // Helpers shared by the commands of the CLI.
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { lstat, readdir, stat, writeFile } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
@@ -9,8 +10,10 @@ import {
   finishedStates,
   readBacklogConfig,
 } from "../backlog-files";
-import { loadBundle } from "../bundle";
+import { type Bundle, loadBundle } from "../bundle";
+import { conceptAt } from "../graph";
 import type { Order } from "../impact";
+import { resolvePath } from "../links";
 import { realDay } from "../list";
 import { DEFAULT_JOBS } from "../llm";
 import { conceptPath, isNullText } from "../propose";
@@ -21,7 +24,7 @@ import {
   refusal,
   refusalsOf,
 } from "../refusal";
-import { DATETIME, type FinishedStates } from "../schema";
+import { DATETIME, DEPENDENCY_KEYS, type FinishedStates } from "../schema";
 import { CLOCK_AHEAD_MS, zonedSeconds } from "../stamps";
 import { changedMessage, changedSince } from "../write-check";
 
@@ -71,6 +74,7 @@ export const OPTIONS = {
   because: { type: "string", multiple: true },
   "meaning-changed": { type: "boolean" },
   "keep-requests": { type: "boolean" },
+  "expect-sha256": { type: "string" },
   "no-git": { type: "boolean" },
   files: { type: "boolean" },
   ack: { type: "string", multiple: true },
@@ -190,6 +194,77 @@ export function changedRefusal(paths: readonly string[]): RefusedError {
     message,
     paths.map((path) => refusal("changed-after-read", path, message)),
   );
+}
+
+// The SHA-256 of what a record was planned from (ADR-130): the texts the
+// command read of the document, of the documents its dependency keys name
+// (their versions go into dependency_versions), and of every other file
+// it writes. A preview tells it, for the write to give back with
+// --expect-sha256: a change to any of them in between, a dependency
+// recorded anew included, refuses the write. The write itself checks that
+// the files it writes are still those texts (ADR-105).
+export function readSha256(
+  bundle: Bundle,
+  documents: readonly string[],
+  written: readonly string[] = [],
+): string {
+  const paths = new Set([...documents, ...written]);
+  for (const path of documents) {
+    const fm = bundle.concepts.get(path)?.frontmatter ?? {};
+    for (const key of Object.keys(DEPENDENCY_KEYS)) {
+      const value = fm[key];
+      for (const target of Array.isArray(value) ? value : [value]) {
+        if (typeof target !== "string") continue;
+        const resolved = resolvePath(target, path);
+        const found = resolved === null ? null : conceptAt(bundle, resolved);
+        if (found !== null) paths.add(found);
+      }
+    }
+  }
+  const hash = createHash("sha256");
+  for (const path of [...paths].sort()) {
+    const text = bundle.texts.get(path);
+    const own =
+      text === undefined
+        ? "none"
+        : createHash("sha256").update(text, "utf8").digest("hex");
+    hash.update(`${path}\n${own}\n`);
+  }
+  return hash.digest("hex");
+}
+
+// The value of --expect-sha256: 64 lowercase hexadecimal digits. Not with
+// --body-file or --files: readSha256 does not cover the body file or the
+// files named, so a change of theirs after the preview would be written.
+export function expectedSha256(values: Values): string | undefined {
+  const value = values["expect-sha256"];
+  if (value === undefined) return undefined;
+  for (const other of ["body-file", "files"] as const) {
+    if (values[other] !== undefined && values[other] !== false) {
+      throw new UsageError(
+        `--expect-sha256 does not cover what --${other} gives: run the write without it, or without --${other}`,
+      );
+    }
+  }
+  if (!/^[0-9a-f]{64}$/.test(value)) {
+    throw new UsageError(
+      `--expect-sha256 takes the readSha256 of the preview, 64 lowercase hexadecimal digits, not '${value}'`,
+    );
+  }
+  return value;
+}
+
+// With --expect-sha256, the refusal of a write planned from other texts
+// than the preview was (ADR-130): a preview and its write are two runs,
+// which ADR-105's check within one run does not span. Null when the plan
+// read the same, or nothing is expected.
+export function expectRefusal(
+  read: string,
+  expected: string | undefined,
+  documents: readonly string[],
+): RefusedError | null {
+  if (expected === undefined || read === expected) return null;
+  return changedRefusal(documents);
 }
 
 // Writes nothing if a file changed after the bundle was read (ADR-105).

@@ -36,7 +36,8 @@
 - `diff`：CLIが示した差分
 - `record`：書かれる記録の種類（`generated` か `verified`）
 - `settled`：済ませる依頼（`review` のとき）
-- `fileSha256`：プレビューのときに読んだファイルのSHA-256（R2）
+- `others`：ほかに書き込む文書。`stamp` の初回の記録が版を書く依存元
+- `readSha256`：プレビューのときに記録の計画に使った内容のSHA-256（R2）
 
 ## 操作の状態の移り方
 

@@ -391,6 +391,9 @@ export interface StampResult {
   errors: boolean;
   written: string[];
   writeError: string | null;
+  // The SHA-256 of what the record was planned from (ADR-130). The CLI's
+  // stamp tells it; MCP has no write to give it back to.
+  readSha256?: string;
 }
 
 export function stampToJson(result: StampResult) {
@@ -402,6 +405,9 @@ export function stampToJson(result: StampResult) {
       diff: result.diffs[n] ?? "",
     })),
     skipped: result.plan.skipped,
+    ...(result.readSha256 === undefined
+      ? {}
+      : { readSha256: result.readSha256 }),
     newIssues: result.newIssues,
     errors: result.errors,
     writeError: result.writeError,

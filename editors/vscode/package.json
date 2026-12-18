@@ -38,8 +38,21 @@
         "command": "adaptrace.showOutput",
         "title": "Show the output",
         "category": "Adaptrace"
+      },
+      {
+        "command": "adaptrace.record",
+        "title": "Record the change",
+        "category": "Adaptrace"
       }
     ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "adaptrace.record",
+          "when": "false"
+        }
+      ]
+    },
     "configuration": {
       "title": "Adaptrace",
       "properties": {
@@ -54,6 +67,12 @@
           "default": "",
           "scope": "resource",
           "description": "The bundle directory, relative to the workspace folder. Empty: .adaptrace at the folder's root."
+        },
+        "adaptrace.actor": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "Who records a change from the Quick Fix, as adaptrace review and stamp take it in --by (for example human:sato). Only user settings can change it, so that a workspace cannot record in your name. Empty: the Quick Fix records nothing."
         },
         "adaptrace.strict": {
           "type": "boolean",

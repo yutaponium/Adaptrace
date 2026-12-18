@@ -41,6 +41,9 @@ test("info tells the version, its features and a migrated bundle with its date",
   expect(code).toBe(0);
   expect(json.features).toEqual([...FEATURES]);
   expect(json.features).toContain("today");
+  // What the VS Code extension needs for its Quick Fix (ADR-130).
+  expect(json.features).toContain("issue-records");
+  expect(json.features).toContain("expect-sha256");
   expect(json.bundle).toMatchObject({
     root: dir,
     found: true,

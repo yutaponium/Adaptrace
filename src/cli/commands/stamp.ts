@@ -21,10 +21,13 @@ import {
   atOption,
   type Command,
   type Context,
+  expectedSha256,
+  expectRefusal,
   failure,
   openBundle,
   pickFormat,
   readerFor,
+  readSha256,
   requiredBy,
   UsageError,
   writeChanges,
@@ -58,6 +61,8 @@ export async function runStamp({
   if (given !== undefined && targets.length !== 1) {
     throw new UsageError("--body-file takes one document");
   }
+  // A preview's write gives back what the preview read (ADR-130).
+  const expected = expectedSha256(values);
   const [target] = targets;
   const file =
     given === undefined || target === undefined
@@ -86,8 +91,20 @@ export async function runStamp({
   if ("error" in plan) throw failure(plan);
   const set = proposeFiles(bundle, againstDisk(plan.changes, file));
   const errors = set.newIssues.some((i) => i.severity === "error");
+  // Of the texts as read, the dependents a first record writes too.
+  const planRead = readSha256(
+    bundle,
+    targets,
+    plan.changes.map((c) => c.path),
+  );
+  const notExpected =
+    values.write && !errors ? expectRefusal(planRead, expected, targets) : null;
   const bodyChanged =
-    values.write && !errors ? await bodyFileRefusal(file) : null;
+    notExpected !== null
+      ? { message: notExpected.message, refused: notExpected.refusals }
+      : values.write && !errors
+        ? await bodyFileRefusal(file)
+        : null;
   const { written, writeError, refused } =
     bodyChanged === null
       ? await writeChanges(
@@ -113,6 +130,7 @@ export async function runStamp({
     errors,
     written,
     writeError,
+    readSha256: planRead,
   };
   console.log(
     format === "json"
@@ -168,6 +186,6 @@ export const stampCommand: Command = {
   name: "stamp",
   takesDocument: true,
   extraPositionals: "any",
-  options: ["format", "at", "write", "by", "body-file"],
+  options: ["format", "at", "write", "by", "body-file", "expect-sha256"],
   run: runStamp,
 };
