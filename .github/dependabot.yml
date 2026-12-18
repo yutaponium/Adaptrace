@@ -14,3 +14,9 @@ updates:
       interval: weekly
     commit-message:
       prefix: chore
+    ignore:
+      # The types of the VS Code API the extension is built for: they follow
+      # engines.vscode in editors/vscode/package.json, raised by hand
+      # (ADR-125). Newer ones let code use an API the oldest VS Code it
+      # supports lacks, with no type error.
+      - dependency-name: "@types/vscode"
