@@ -932,15 +932,20 @@ export function activate(context: vscode.ExtensionContext): void {
         (await checker.run(planned.args)).stdout,
       );
       if (!(await approve(target.relative, preview))) return;
-      // Typed into while the choices were open: the write would go under
-      // a buffer the next save could put back over the record.
-      if (
-        vscode.workspace.textDocuments.some(
-          (d) => pathKey(d.uri.fsPath) === key && d.isDirty,
-        )
-      ) {
+      // A document it writes with changes not saved (typed into while the
+      // choices were open, or a dependent stamp writes the version into):
+      // the write would go under a buffer the next save could put back
+      // over the record.
+      const writes = new Set([
+        key,
+        ...preview.others.map((p) => pathKey(resolve(checker.bundleDir, p))),
+      ]);
+      const dirty = vscode.workspace.textDocuments.filter(
+        (d) => d.isDirty && writes.has(pathKey(d.uri.fsPath)),
+      );
+      if (dirty.length > 0) {
         void vscode.window.showWarningMessage(
-          "Adaptrace: nothing was recorded. The document has changes not saved since the record began: save it, then record again.",
+          `Adaptrace: nothing was recorded. These documents it writes have changes not saved: ${dirty.map((d) => vscode.workspace.asRelativePath(d.uri)).join(", ")}. Save them, then record again.`,
         );
         return;
       }
