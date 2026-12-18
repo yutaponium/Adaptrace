@@ -79,9 +79,11 @@ bun src/cli.ts mcp                  # MCP サーバー（stdio）
 ```text
 .claude-plugin/  Claude Codeのプラグインとマーケットプレイスの定義（ADR-037）
 .adaptrace/      Adaptrace 自身の要件・意思決定・タスク（OKF。自分たちで使いながら作る：ADR-005）
+.specify/        Spec Kitのテンプレート、スクリプト、原則（memory/constitution.md）。specify init が書き出したもの（ADR-129）
 docs/            STATUS.md、仕様（spec/）、ガイド（guide/）、skillの英語の参考訳（skills/）
 editors/vscode/  VS Codeの拡張機能（ADR-125）。CLIの出力を表示するだけで、判定はCLIに置く
 examples/        コピーして使うバンドルのテンプレート（pmbok/）
+specs/           機能ごとの仕様（Spec Kitの spec.md、plan.md、tasks.md。ADR-129）
 skills/          利用者に配布するClaude Codeのskill（adaptrace-adopt/、adaptrace-change-request/、adaptrace-change-decision/、adaptrace-review/、adaptrace-weekly/、adaptrace-minutes/、adaptrace-record/、adaptrace-supersede/、adaptrace-health/、adaptrace-milestone/、adaptrace-risk/、adaptrace-sync/）
 src/             CLI とコア
   cli/           CLIの共通の関数（shared.ts）と使い方（usage.ts）。commands/ にコマンドごとの処理と表示
