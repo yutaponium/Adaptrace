@@ -11,7 +11,7 @@
 - `validate --format json` の指摘に、`summary`（何が問題かを示す短い1行）と `advice`（対処の方法）を加えた。対象は、`message` に対処の方法を含む `stale-generated`、`missing-generated`、`missing-content-hash`、`non-json-content`、`dependency-deadlock`。`message` は変えていない。MCPの `validate` も同じ。VS Codeの拡張機能は、Problemsパネルに `summary` を表示し、`advice` はエディターのホバーで表示する。これまでは、`stale-generated` で約400文字の英語の `message` をそのまま表示していた
 - `validate --format json` の `stale-generated` と `missing-generated` に、その文書を今の状態で記録できるコマンドの一覧 `records` を加えた（ADR-130）。記録のある文書で本文だけが変わったなら `["review", "stamp"]`、フロントマターが変わったか記録がないなら `["stamp"]`。どちらのコマンドも断る状態では付けない
 - `review` と `stamp` の `--format json` に、記録の計画に使った内容のSHA-256（`readSha256`）を加えた。対象は、記録する文書、その依存先、ほかに書き込む文書。`--expect-sha256 <値>` を加え、それが違えば `changed-after-read` で断るようにした。プレビューと書き込みを別に実行しても、その間の変更を検出できる。依存先が記録し直された場合も検出する（ADR-130）。`info` の `features` に `issue-records` と `expect-sha256` を加えた
-- VS Codeの拡張機能に、記録の後に変更した文書（`E`）を記録するQuick Fix「Record the change」を加えた（ADR-130）。見直し（意味は同じ、意味が変わった）か見直しでない変更かと、済ませる見直しの依頼を選び、記録の後に変わった依存先も見たかを確認して、CLIのプレビューの差分を確認してから書き込む。記録する人は設定 `adaptrace.actor` で指定する。拡張機能は、`message` の文言ではなく `records` で記録が必要な文書を判定するようにした。`records` のない古いCLIでは、これまでの判定を使う
+- VS Codeの拡張機能に、記録の後に変更した文書（`E`）を記録するQuick Fix「Record the change」と、手で追加した文書（`N`）を `stamp` で記録するQuick Fix「Record the document」を加えた。記録が断られたときは、CLIの理由をそのまま通知する（ADR-130）。見直し（意味は同じ、意味が変わった）か見直しでない変更かと、済ませる見直しの依頼を選び、記録の後に変わった依存先も見たかを確認して、CLIのプレビューの差分を確認してから書き込む。記録する人は設定 `adaptrace.actor` で指定する。拡張機能は、`message` の文言ではなく `records` で記録が必要な文書を判定するようにした。`records` のない古いCLIでは、これまでの判定を使う
 
 ### Changed
 
