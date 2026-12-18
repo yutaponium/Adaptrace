@@ -32,14 +32,24 @@ test("importsOf reads the relative imports: type-only, re-exports, bare and impo
     ' * @see import("./doc")',
     " */",
     'const url = "https://example.com/import";',
+    "const re = /\\/*$/;",
+    'const p = "a/*";',
+    'import { late } from "./late";',
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: a template in the source text
+    'const q = `import("./in-template") ${"}"} ${`import("./nested")`}`;',
+    "const r = 'import(\"./in-string\")';",
+    'const div = a / b; import { afterDivision } from "./after-division";',
+    "/* closes */",
   ].join("\n");
   expect(importsOf(text).sort()).toEqual([
     "../b",
     "../records/propose",
     "./a",
+    "./after-division",
     "./c",
     "./dynamic",
     "./e",
+    "./late",
     "./side-effect",
   ]);
 });

@@ -6,33 +6,139 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, posix, relative, sep } from "node:path";
 
 // The relative imports of a source text, as written ("./bundle", "../x"):
-// `import ... from` and `export ... from`, a bare `import "./x"`, and
-// `import("./x")`, dynamic or in a type.
+// a string after `from` (`import ... from`, `export ... from`), after a
+// bare `import`, or in `import(...)`, dynamic or in a type. Comments,
+// templates and regular expressions are skipped, so that an import written
+// in one is not read.
 export function importsOf(text: string): string[] {
   const found = new Set<string>();
-  const code = withoutComments(text);
-  const patterns = [
-    /^\s*(?:import|export)\b[^;'"]*?\bfrom\s*["'](\.{1,2}\/[^"']+)["']/gm,
-    /^\s*import\s*["'](\.{1,2}\/[^"']+)["']/gm,
-    /\bimport\s*\(\s*["'](\.{1,2}\/[^"']+)["']\s*\)/g,
-  ];
-  for (const pattern of patterns) {
-    for (const m of code.matchAll(pattern)) {
-      if (m[1] !== undefined) found.add(m[1]);
+  const tokens = tokensOf(text);
+  tokens.forEach((t, i) => {
+    if (t.kind !== "string" || !/^\.{1,2}\//.test(t.value)) return;
+    const before = tokens[i - 1];
+    const two = tokens[i - 2];
+    if (
+      (before?.kind === "word" &&
+        (before.value === "from" || before.value === "import")) ||
+      (before?.value === "(" &&
+        two?.kind === "word" &&
+        two.value === "import" &&
+        tokens[i + 1]?.value === ")")
+    ) {
+      found.add(t.value);
     }
-  }
+  });
   return [...found];
 }
 
-// `text` without its comments, so that an import written in one is not
-// read: block comments, lines that are a comment, and a // comment after
-// code (after a space, so that a URL in a string stays).
-export function withoutComments(text: string): string {
-  return text
-    .replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, " "))
-    .split("\n")
-    .map((line) => (/^\s*\/\//.test(line) ? "" : line.replace(/\s\/\/.*$/, "")))
-    .join("\n");
+interface Token {
+  kind: "word" | "string" | "punct";
+  value: string;
+}
+
+// Words that a regular expression can follow, unlike a value.
+const BEFORE_REGEX = new Set([
+  "return",
+  "typeof",
+  "instanceof",
+  "in",
+  "of",
+  "new",
+  "delete",
+  "void",
+  "throw",
+  "case",
+  "do",
+  "else",
+  "yield",
+  "await",
+]);
+
+// The tokens of a source text that the imports are read from: words,
+// strings (their value) and punctuation. Comments, templates and regular
+// expressions are passed over; numbers and other words are words.
+export function tokensOf(text: string): Token[] {
+  const tokens: Token[] = [];
+  let i = 0;
+  // Whether a "/" here starts a regular expression: not after a value.
+  const regexAllowed = () => {
+    const last = tokens[tokens.length - 1];
+    if (last === undefined) return true;
+    if (last.kind === "string") return false;
+    if (last.kind === "word") return BEFORE_REGEX.has(last.value);
+    return !(last.value === ")" || last.value === "]" || last.value === "}");
+  };
+  // The end of a template that starts at `start` (the backtick), past its
+  // ${...} parts, strings and nested templates.
+  const skipTemplate = (start: number): number => {
+    let j = start + 1;
+    while (j < text.length && text[j] !== "`") {
+      if (text[j] === "\\") j += 2;
+      else if (text[j] === "$" && text[j + 1] === "{") {
+        let depth = 1;
+        j += 2;
+        while (j < text.length && depth > 0) {
+          const c = text[j];
+          if (c === "{") depth++;
+          else if (c === "}") depth--;
+          else if (c === "`") j = skipTemplate(j) - 1;
+          else if (c === '"' || c === "'") j = skipString(j) - 1;
+          j++;
+        }
+      } else j++;
+    }
+    return j + 1;
+  };
+  const skipString = (start: number): number => {
+    const quote = text[start];
+    let j = start + 1;
+    while (j < text.length && text[j] !== quote && text[j] !== "\n") {
+      j += text[j] === "\\" ? 2 : 1;
+    }
+    return j + 1;
+  };
+  while (i < text.length) {
+    const c = text[i] ?? "";
+    const next = text[i + 1];
+    if (/\s/.test(c)) i++;
+    else if (c === "/" && next === "/") {
+      const end = text.indexOf("\n", i);
+      i = end < 0 ? text.length : end;
+    } else if (c === "/" && next === "*") {
+      const end = text.indexOf("*/", i + 2);
+      i = end < 0 ? text.length : end + 2;
+    } else if (c === '"' || c === "'") {
+      const end = skipString(i);
+      tokens.push({ kind: "string", value: text.slice(i + 1, end - 1) });
+      i = end;
+    } else if (c === "`") {
+      i = skipTemplate(i);
+      tokens.push({ kind: "string", value: "" });
+    } else if (c === "/" && regexAllowed()) {
+      let j = i + 1;
+      let inClass = false;
+      while (j < text.length && text[j] !== "\n") {
+        const d = text[j];
+        if (d === "\\") j++;
+        else if (d === "[") inClass = true;
+        else if (d === "]") inClass = false;
+        else if (d === "/" && !inClass) break;
+        j++;
+      }
+      i = j + 1;
+      while (i < text.length && /[a-z]/i.test(text[i] ?? "")) i++;
+      tokens.push({ kind: "string", value: "" });
+    } else if (/[\w$]/.test(c)) {
+      let j = i;
+      while (j < text.length && /[\w$]/.test(text[j] ?? "")) j++;
+      tokens.push({ kind: "word", value: text.slice(i, j) });
+      i = j;
+    } else {
+      tokens.push({ kind: "punct", value: c });
+      i++;
+    }
+  }
+  return tokens;
 }
 
 // The import graph of the .ts files under `root`, by path relative to it,
