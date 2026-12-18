@@ -9,6 +9,9 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  acksOf,
+  changedDependenciesOf,
+  mergeRecordable,
   parsePreview,
   parseWritten,
   quickFixSupport,
@@ -278,5 +281,109 @@ describe("parseWritten", () => {
     expect(() =>
       parseWritten(stamp, JSON.stringify({ changes: [], writeError: "disk" })),
     ).toThrow("stamp wrote nothing: disk");
+  });
+});
+
+describe("mergeRecordable", () => {
+  test("two issues of one document: what both record, added first", () => {
+    const stale = {
+      relative: TASK,
+      kind: "to-record" as const,
+      records: ["review" as const, "stamp" as const],
+    };
+    const added = {
+      ...stale,
+      kind: "added" as const,
+      records: ["stamp" as const],
+    };
+    expect(mergeRecordable(undefined, stale)).toEqual(stale);
+    expect(mergeRecordable(stale, added)).toEqual(added);
+    expect(mergeRecordable(added, stale)).toEqual(added);
+    expect(
+      mergeRecordable({ ...stale, records: ["review"] }, added),
+    ).toBeUndefined();
+  });
+});
+
+describe("acks (ADR-072)", () => {
+  test("a review covers the changed dependencies that no settled request names", () => {
+    const changed = ["/d/x.md", "/d/z.md"];
+    expect(acksOf({ mode: "review", settle: "all" }, TWO, changed)).toEqual([
+      "/d/z.md",
+    ]);
+    expect(
+      acksOf({ mode: "review", settle: ["/d/y.md"] }, TWO, changed),
+    ).toEqual(["/d/x.md", "/d/z.md"]);
+    expect(acksOf({ mode: "review", settle: "none" }, TWO, changed)).toEqual(
+      changed,
+    );
+    expect(acksOf({ mode: "stamp", settle: "all" }, TWO, changed)).toEqual([]);
+    expect(
+      recordArgs(
+        TASK,
+        BUNDLE,
+        "human:sato",
+        { mode: "review", settle: "all" },
+        TWO,
+        ["/d/z.md"],
+      ).args,
+    ).toEqual([...base("review"), "--ack", "/d/z.md"]);
+  });
+
+  test("the review of a document older than a dependency is recorded with --ack", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "adaptrace-vscode-ack-"));
+    dirs.push(dir);
+    cpSync(join(import.meta.dir, "..", "fixtures", "supersede"), dir, {
+      recursive: true,
+    });
+    for (const doc of ["tasks/sender.md", "decisions/mail.md"]) {
+      await cli([
+        "migrate",
+        doc,
+        "--bundle",
+        dir,
+        "--by",
+        "human:sato",
+        "--write",
+      ]);
+    }
+    const mail = join(dir, "decisions", "mail.md");
+    writeFileSync(mail, `${readFileSync(mail, "utf8")}\nChanged.\n`);
+    await cli([
+      "stamp",
+      "decisions/mail.md",
+      "--bundle",
+      dir,
+      "--by",
+      "human:sato",
+      "--write",
+    ]);
+    const sender = join(dir, "tasks", "sender.md");
+    writeFileSync(sender, `${readFileSync(sender, "utf8")}\nMore text.\n`);
+    const stale = await cli(["stale", dir, "--format", "json"]);
+    const changed = changedDependenciesOf(stale, "tasks/sender.md");
+    expect(changed).toEqual(["decisions/mail.md"]);
+    const choice: RecordChoice = { mode: "review", settle: "all" };
+    const without = recordArgs(
+      "tasks/sender.md",
+      dir,
+      "human:sato",
+      choice,
+      [],
+    );
+    expect(() => parsePreview(without, "")).toThrow();
+    const refused = await cli(without.args);
+    expect(() => parsePreview(without, refused)).toThrow("review refused");
+    const acks = acksOf(choice, [], changed);
+    const planned = recordArgs(
+      "tasks/sender.md",
+      dir,
+      "human:sato",
+      choice,
+      [],
+      acks,
+    );
+    const preview = parsePreview(planned, await cli(planned.args));
+    expect(preview.record).toBe("verified");
   });
 });

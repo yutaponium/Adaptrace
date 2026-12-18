@@ -565,7 +565,7 @@ In a bundle not migrated yet (one that needs `adaptrace migrate`) and the like, 
 A document marked `E` can be recorded from the editor ([ADR-130](.adaptrace/decisions/adr-130-record-quick-fix.md)). Choose the Quick Fix "Record the change" on the issue in the Problems panel, or from the light bulb in the editor.
 
 1. Choose what to record: a review that kept the meaning (`review`), a review that changed the meaning (`review --meaning-changed`), or a change that is no review (`stamp`). For a document whose frontmatter was edited, only a change that is no review can be chosen
-2. For a document with review requests, choose the requests to settle. The others stay
+2. For a document with review requests, choose the requests to settle. The others stay. If a dependency changed after the document's record, you are asked whether you reviewed against that change too
 3. The diff of the record is shown, read-only. Check it and choose "Record" to write it
 
 Set who records in `adaptrace.actor` (for example `human:sato`). When it is empty, nothing is recorded. Changes not saved are saved before the record. If the file changed after the diff was shown, nothing is written. This needs the CLI of the next Adaptrace version. With an older CLI, the Quick Fix is not shown.

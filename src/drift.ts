@@ -211,12 +211,16 @@ export function driftIssues(
       message: `the content (${sides.map((s) => (s === "frontmatter" ? "frontmatter: title, dependency keys or sources" : s)).join("; ")}) changed after Adaptrace last wrote or recorded it (content_sha256) without a new generated or verified: ${advice}`,
       summary: `the ${sides.join(" and ")} changed after its last record`,
       advice,
-      // review refuses a frontmatter changed without a record (ADR-078).
+      // review refuses a frontmatter changed without a record (ADR-078),
+      // and a document never recorded unless the meaning changed: stamp
+      // records either as it is.
       ...(first === null
         ? {
-            records: sides.includes("frontmatter")
-              ? ["stamp" as const]
-              : ["review" as const, "stamp" as const],
+            records:
+              sides.includes("frontmatter") ||
+              latestRecords(concept.frontmatter).length === 0
+                ? ["stamp" as const]
+                : ["review" as const, "stamp" as const],
           }
         : {}),
     });

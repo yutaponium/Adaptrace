@@ -59,7 +59,7 @@ export async function runRecordCommand({
   }
   const expected = expectedSha256(values["expect-sha256"]);
   // What the preview read, for the write to give back (ADR-130).
-  const sha256 = command === "review" ? fileSha256(bundle.root, path) : null;
+  const sha256 = command === "review" ? fileSha256(bundle, path) : null;
   // review takes the new body with --body-file (ADR-111).
   const file =
     values["body-file"] === undefined
@@ -109,7 +109,7 @@ export async function runRecordCommand({
   const set = proposeFiles(bundle, [shown]);
   const errors = set.newIssues.some((i) => i.severity === "error");
   const notExpected =
-    values.write && !errors ? expectRefusal(bundle.root, path, expected) : null;
+    values.write && !errors ? expectRefusal(bundle, path, expected) : null;
   const bodyChanged =
     notExpected !== null
       ? { message: notExpected.message, refused: notExpected.refusals }

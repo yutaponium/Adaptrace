@@ -22,9 +22,13 @@ import {
 import * as vscode from "vscode";
 import { cliEnv, NOT_FOUND, resolveCommand } from "./command";
 import {
+  acksOf,
+  changedDependenciesOf,
+  mergeRecordable,
   parsePreview,
   parseWritten,
   quickFixSupport,
+  type Recordable,
   type RecordChoice,
   type RecordPreview,
   type ReviewRequest,
@@ -80,15 +84,6 @@ function adviceHover(
   }
   return new vscode.Hover(text);
 }
-// A document the record Quick Fix may record (ADR-130): validate told the
-// commands that record it as it is.
-interface Recordable {
-  // Relative to the bundle, as the CLI takes it.
-  relative: string;
-  kind: MarkKind;
-  records: RecordCommand[];
-}
-
 const MAX_BUFFER = 64 * 1024 * 1024;
 
 interface Run {
@@ -318,7 +313,30 @@ class BundleChecker implements vscode.Disposable {
     this.children = [];
   }
 
-  async check(): Promise<void> {
+  // The last check started.
+  private running: Promise<void> = Promise.resolve();
+
+  check(): Promise<void> {
+    const run = this.runCheck();
+    this.running = run;
+    return run;
+  }
+
+  // Waits until no check runs or is scheduled: what is shown is then of
+  // the files as they are. A check that a later one stopped shows nothing.
+  async settled(): Promise<void> {
+    for (;;) {
+      const run = this.running;
+      await run;
+      if (this.timer !== undefined) {
+        await this.check();
+        continue;
+      }
+      if (run === this.running) return;
+    }
+  }
+
+  private async runCheck(): Promise<void> {
     // A check scheduled before is covered by this one.
     if (this.timer !== undefined) {
       clearTimeout(this.timer);
@@ -433,11 +451,14 @@ class BundleChecker implements vscode.Disposable {
       const kind = markOf(issue);
       if (kind !== undefined && issue.records !== undefined) {
         const relative = bundleRelative(issue.file);
-        recordables.set(pathKey(resolve(this.bundleDir, relative)), {
+        const key = pathKey(resolve(this.bundleDir, relative));
+        const merged = mergeRecordable(recordables.get(key), {
           relative,
           kind,
           records: issue.records,
         });
+        if (merged === undefined) recordables.delete(key);
+        else recordables.set(key, merged);
       }
     }
     for (const doc of stale) {
@@ -637,6 +658,21 @@ async function chooseSettle(
   );
 }
 
+// A review of a document older than its dependencies counts as a review of
+// their changes too (ADR-072): asked, as the skill adaptrace-review gives
+// --ack for each.
+async function confirmAcks(acks: readonly string[]): Promise<boolean> {
+  const answer = await vscode.window.showWarningMessage(
+    "These dependencies changed after the document. Did you review it against their changes too?",
+    {
+      modal: true,
+      detail: `${acks.join("\n")}\n\nThe review is recorded as covering them. If not, review the document against them first, or record a change that is no review.`,
+    },
+    "Yes, Record",
+  );
+  return answer === "Yes, Record";
+}
+
 // The message of a run of the CLI that failed: what it printed on stderr,
 // such as a usage error, or the error itself.
 function failureText(error: unknown): string {
@@ -824,8 +860,10 @@ export function activate(context: vscode.ExtensionContext): void {
         "Save and Continue",
       );
       if (save === undefined || !(await open.save())) return;
-      // What the save changed is checked again before the choice.
+      // What the save changed is checked again before the choice: by the
+      // last check, as the save schedules one more.
       await checker.check();
+      await checker.settled();
       checker = find();
       if (checker === undefined) return;
     }
@@ -841,22 +879,28 @@ export function activate(context: vscode.ExtensionContext): void {
         },
       );
       if (mode === undefined) return;
-      const requests =
+      const stale =
         mode.mode === "stamp"
-          ? []
-          : requestsOf(
-              (await checker.run(checker.staleArgs())).stdout,
-              target.relative,
-            );
+          ? null
+          : (await checker.run(checker.staleArgs())).stdout;
+      const requests = stale === null ? [] : requestsOf(stale, target.relative);
       const settle =
         mode.mode === "stamp" ? "all" : await chooseSettle(requests);
       if (settle === undefined) return;
+      const choice: RecordChoice = { mode: mode.mode, settle };
+      const acks = acksOf(
+        choice,
+        requests,
+        stale === null ? [] : changedDependenciesOf(stale, target.relative),
+      );
+      if (acks.length > 0 && !(await confirmAcks(acks))) return;
       const planned = recordArgs(
         target.relative,
         checker.bundleDir,
         actor,
-        { mode: mode.mode, settle },
+        choice,
         requests,
+        acks,
       );
       const preview = parsePreview(
         planned,

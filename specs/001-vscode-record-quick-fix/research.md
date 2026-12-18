@@ -4,7 +4,7 @@
 
 ## R1：Quick Fixを出す条件の判定
 
-- **Decision**: `validate --format json` の指摘に、その文書を今の状態で記録できるコマンドの一覧 `records` を加える。`stale-generated` は、本文だけが変わったなら `["review", "stamp"]`、フロントマターが変わったなら `["stamp"]` とする。記録のない `missing-generated` は `["stamp"]` とする。移行していないバンドルなど、どちらも断る状態では `records` を付けない。拡張機能は `records` があるときだけQuick Fixを出す
+- **Decision**: `validate --format json` の指摘に、その文書を今の状態で記録できるコマンドの一覧 `records` を加える。`stale-generated` は、記録のある文書で本文だけが変わったなら `["review", "stamp"]`、フロントマターが変わったか記録がないなら `["stamp"]` とする。記録のない `missing-generated` は `["stamp"]` とする。移行していないバンドルなど、どちらも断る状態では `records` を付けない。拡張機能は `records` があるときだけQuick Fixを出す
 - **Rationale**: 今のバッジは、`message` の末尾の文言（`(record it with 'adaptrace stamp')`、`; with MCP, propose_`）で判定している。文言を変えると、拡張機能が黙って動かなくなる。どのコマンドが受け付けるかは、`review` と `stamp` の入口の検査と同じ判定であり、CLIに置くべきである（原則IV）。`review` は、記録のないフロントマターの変更（題、依存関係のキー、`sources`）を断る（ADR-078）ので、フロントマターが変わった文書には `review` を含めない
 - **Alternatives considered**:
   - 今の文言の判定を使い続ける：Quick Fixは書き込みにつながるので、誤判定の影響がバッジより大きい
@@ -48,6 +48,7 @@
 - **Rationale**: `--because` は、依頼を `because` の文書で選ぶ。`because` のない依頼は個別に選べないので、すべてを選んだときだけ済ませられる
 - **制約**: `because` のない依頼は、一部の選択に含められない。一覧では、その旨を説明に書く
 - **Alternatives considered**: `review` に依頼の番号で選ぶオプションを加える：今回の範囲では、`because` のない依頼はまれなので加えない
+- **追加（実装のレビューで判明）**: 依存先より古い文書（`stale` の `older-than-dependency`）の見直しは、その依存先の変更も見直したことになるので、`review` は依存先ごとの `--ack` がないと断る（ADR-072）。済ませる依頼の `because` にない依存先を示し、その変更も見たかをモーダルで確認する。確認できたら、依存先ごとに `--ack` を付ける。skill「adaptrace-review」と同じ扱いである。`validate` の `records` も、記録のない文書では `review` を含めない。`review` は、記録のない文書を `--meaning-changed` なしでは断るためである
 
 ## R6：記録する人の設定
 

@@ -1103,6 +1103,14 @@ test("validate tells the commands that record a document as it is (records, ADR-
   expect(await recordsOf("stale-generated", "tasks/sender.md")).toEqual([
     "stamp",
   ]);
+  // Never recorded, as supersede leaves a dependent with a review request
+  // and its hash: review refuses it unless the meaning changed, so stamp.
+  const unrecorded = stamped.replace(/^generated: .*\n/m, "");
+  expect(unrecorded).not.toBe(stamped);
+  await writeFile(path, `${unrecorded}\nMore text.\n`);
+  expect(await recordsOf("stale-generated", "tasks/sender.md")).toEqual([
+    "stamp",
+  ]);
   // A document added by hand: stamp.
   await writeFile(
     join(dir, "tasks/added.md"),

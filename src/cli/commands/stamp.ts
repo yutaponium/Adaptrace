@@ -68,6 +68,8 @@ export async function runStamp({
     throw new UsageError("--expect-sha256 takes one document");
   }
   const [target] = targets;
+  // As read, before anything is planned or written (ADR-130).
+  const sha256 = new Map(targets.map((t) => [t, fileSha256(bundle, t)]));
   const file =
     given === undefined || target === undefined
       ? null
@@ -97,7 +99,7 @@ export async function runStamp({
   const errors = set.newIssues.some((i) => i.severity === "error");
   const notExpected =
     values.write && !errors && target !== undefined
-      ? expectRefusal(bundle.root, target, expected)
+      ? expectRefusal(bundle, target, expected)
       : null;
   const bodyChanged =
     notExpected !== null
@@ -130,9 +132,7 @@ export async function runStamp({
     errors,
     written,
     writeError,
-    fileSha256: new Map(
-      plan.changes.map((c) => [c.path, fileSha256(bundle.root, c.path)]),
-    ),
+    fileSha256: sha256,
   };
   console.log(
     format === "json"

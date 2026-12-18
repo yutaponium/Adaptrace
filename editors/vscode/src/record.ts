@@ -2,7 +2,12 @@
 // or stamp command to run, and what the CLI prints of it. No vscode import
 // here, so that bun test runs it (ADR-125). Whether a document can be
 // recorded, and the record itself, are the CLI's (ADR-026).
-import { bundleRelative, type RecordCommand, refusedMessages } from "./report";
+import {
+  bundleRelative,
+  type MarkKind,
+  type RecordCommand,
+  refusedMessages,
+} from "./report";
 
 // What info must tell for the Quick Fix: the commands that record an
 // issue's document (records), and a write that refuses a file changed
@@ -78,6 +83,50 @@ export function requestsOf(stdout: string, path: string): ReviewRequest[] {
   );
 }
 
+// The dependencies that changed after the document (older-than-dependency
+// in stale --format json), by the path stale gives.
+export function changedDependenciesOf(stdout: string, path: string): string[] {
+  const data: unknown = JSON.parse(stdout);
+  if (!isRecord(data) || !Array.isArray(data.stale)) {
+    throw new Error("stale --format json did not print { stale: [...] }");
+  }
+  const doc = data.stale.find(
+    (d) =>
+      isRecord(d) &&
+      typeof d.path === "string" &&
+      bundleRelative(d.path) === bundleRelative(path),
+  );
+  if (!isRecord(doc) || !Array.isArray(doc.reasons)) return [];
+  const found = doc.reasons.flatMap((r) =>
+    isRecord(r) &&
+    r.kind === "older-than-dependency" &&
+    typeof r.dependency === "string"
+      ? [r.dependency]
+      : [],
+  );
+  return [...new Set(found)];
+}
+
+// The changed dependencies a review would count as reviewed too, which
+// review takes only with --ack each (ADR-072): those that are not the
+// because of a request it settles. None for a record that is no review.
+export function acksOf(
+  choice: RecordChoice,
+  requests: readonly ReviewRequest[],
+  changed: readonly string[],
+): string[] {
+  if (choice.mode === "stamp") return [];
+  const settled = new Set(
+    (choice.settle === "all"
+      ? requests.flatMap((r) => (r.because === null ? [] : [r.because]))
+      : choice.settle === "none"
+        ? []
+        : choice.settle
+    ).map(bundleRelative),
+  );
+  return changed.filter((d) => !settled.has(bundleRelative(d)));
+}
+
 // What the person chose (research R4, R5).
 export interface RecordChoice {
   // stamp: not a review. review: a review, the meaning the same.
@@ -102,6 +151,8 @@ export function recordArgs(
   actor: string,
   choice: RecordChoice,
   requests: readonly ReviewRequest[],
+  // The changed dependencies the person reviewed against (acksOf).
+  acks: readonly string[] = [],
 ): PlannedRecord {
   const run = (command: RecordCommand, more: string[] = []) => ({
     command,
@@ -119,13 +170,15 @@ export function recordArgs(
   });
   if (choice.mode === "stamp") return run("stamp");
   const settle = settleArgs(choice.settle, requests);
-  if (choice.mode === "review") return run("review", settle ?? []);
+  const ack = acks.flatMap((d) => ["--ack", d]);
+  if (choice.mode === "review")
+    return run("review", [...(settle ?? []), ...ack]);
   // review takes no --keep-requests with --meaning-changed: a change of
   // the meaning that settles no request is a change of the content.
   if (settle === null || settle.includes("--keep-requests")) {
     return run("stamp");
   }
-  return run("review", ["--meaning-changed", ...settle]);
+  return run("review", ["--meaning-changed", ...settle, ...ack]);
 }
 
 // The options that settle the requests chosen: none for all of them,
@@ -239,4 +292,30 @@ export function parseWritten(planned: PlannedRecord, stdout: string): void {
       ? `: ${data.writeError}`
       : "";
   throw new Error(`${planned.command} wrote nothing${why}`);
+}
+
+// A document the record Quick Fix may record (ADR-130): validate told the
+// commands that record it as it is.
+export interface Recordable {
+  // Relative to the bundle, as the CLI takes it.
+  relative: string;
+  kind: MarkKind;
+  records: RecordCommand[];
+}
+
+// Two issues of one document, such as missing-generated and
+// stale-generated: what both commands record, and the mark shown first.
+export function mergeRecordable(
+  before: Recordable | undefined,
+  next: Recordable,
+): Recordable | undefined {
+  if (before === undefined) return next;
+  const records = before.records.filter((r) => next.records.includes(r));
+  if (records.length === 0) return undefined;
+  return {
+    relative: next.relative,
+    kind:
+      before.kind === "added" || next.kind === "added" ? "added" : next.kind,
+    records,
+  };
 }

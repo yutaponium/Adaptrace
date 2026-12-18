@@ -194,13 +194,17 @@ export function changedRefusal(paths: readonly string[]): RefusedError {
   );
 }
 
-// The SHA-256 of a file of the bundle at `root`, of its bytes as they are
-// (ADR-130): what a preview tells, for the write to give back with
-// --expect-sha256.
-export function fileSha256(root: string, path: string): string {
-  return createHash("sha256")
-    .update(readFileSync(join(root, path)))
-    .digest("hex");
+// The SHA-256 of a file of the bundle as the command read it, the text it
+// plans from (ADR-130): what a preview tells, for the write to give back
+// with --expect-sha256. The write itself checks that the file is still
+// that text (ADR-105).
+export function fileSha256(
+  bundle: { texts: ReadonlyMap<string, string> },
+  path: string,
+): string {
+  const text = bundle.texts.get(path);
+  if (text === undefined) throw new UsageError(`cannot read ${path}`);
+  return createHash("sha256").update(text, "utf8").digest("hex");
 }
 
 // The value of --expect-sha256: 64 lowercase hexadecimal digits.
@@ -219,12 +223,12 @@ export function expectedSha256(value: string | undefined): string | undefined {
 // runs, which ADR-105's check within one run does not span. Null when it
 // is as expected, or nothing is expected.
 export function expectRefusal(
-  root: string,
+  bundle: { texts: ReadonlyMap<string, string> },
   path: string,
   expected: string | undefined,
 ): RefusedError | null {
   if (expected === undefined) return null;
-  return fileSha256(root, path) === expected ? null : changedRefusal([path]);
+  return fileSha256(bundle, path) === expected ? null : changedRefusal([path]);
 }
 
 // Writes nothing if a file changed after the bundle was read (ADR-105).
