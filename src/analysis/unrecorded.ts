@@ -92,7 +92,7 @@ function tooWide(dir: string): boolean {
   if (dirname(dir) === dir) return true;
   const real = realDir(dir);
   // HOME read now, not when the process started (Bun's homedir caches it).
-  if (isHomePlace(real)) return true;
+  if (isHomePlace(dir) || isHomePlace(real)) return true;
   const homes = [process.env.HOME, process.env.USERPROFILE, homedir()];
   return homes.some(
     (home) =>
@@ -100,20 +100,27 @@ function tooWide(dir: string): boolean {
   );
 }
 
-// A directory where home directories are kept: a child of /home or
-// /Users, a child of a drive's Users, or /root.
+// Where home directories are kept: /home (and where it is a link to,
+// /var/home on Fedora Silverblue, /usr/home on FreeBSD), /Users (macOS),
+// a drive's Users (Windows, either separator) and its mount in WSL.
+const HOME_PLACES: readonly RegExp[] = [
+  /^\/home$/,
+  /^\/var\/home$/,
+  /^\/usr\/home$/,
+  /^\/Users$/,
+  /^[A-Za-z]:[\\/]Users$/i,
+  /^\/mnt\/[A-Za-z]\/Users$/i,
+];
+
+// A directory where home directories are kept: a child of one of
+// HOME_PLACES, or /root.
 export function isHomePlace(dir: string): boolean {
   // A drive path is read as Windows reads it, on any platform.
   const parent = /^[A-Za-z]:[\\/]/.test(dir)
     ? win32.dirname(dir)
     : dirname(dir);
   if (parent === dir) return false;
-  return (
-    dir === "/root" ||
-    parent === "/home" ||
-    parent === "/Users" ||
-    /^[A-Za-z]:\\Users$/i.test(parent)
-  );
+  return dir === "/root" || HOME_PLACES.some((place) => place.test(parent));
 }
 
 function hasEntry(path: string): boolean {

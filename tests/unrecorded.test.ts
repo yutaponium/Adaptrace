@@ -595,9 +595,13 @@ describe("the root (R2, FR-001a)", () => {
   test("where home directories are kept counts as a home directory, whatever HOME says", () => {
     for (const dir of [
       "/home/u",
+      "/var/home/u",
+      "/usr/home/u",
       "/Users/u",
       "C:\\Users\\u",
       "c:\\users\\u",
+      "C:/Users/u",
+      "/mnt/c/Users/u",
       "/root",
     ])
       expect([dir, isHomePlace(dir)]).toEqual([dir, true]);
