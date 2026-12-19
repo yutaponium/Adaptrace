@@ -556,6 +556,35 @@ describe("the root (R2, FR-001a)", () => {
     }
   });
 
+  test("relative paths are read from the directory as the shell writes it (PWD)", async () => {
+    const { dir } = await workspace();
+    const alias = join(await temp(), "alias");
+    await symlink(dir, alias);
+    const saved = { cwd: process.cwd(), pwd: process.env.PWD };
+    process.chdir(dir);
+    process.env.PWD = alias;
+    try {
+      // cd alias && adaptrace unrecorded .adaptrace --root alias
+      const json = await listed(".adaptrace", "--root", alias);
+      expect(json.root).toBe(alias);
+      expect(json.files).toEqual(LISTED);
+      // A PWD that is not the working directory is not used.
+      process.env.PWD = await temp();
+      const r = await cli([
+        "unrecorded",
+        ".adaptrace",
+        "--root",
+        alias,
+        "--format",
+        "json",
+      ]);
+      expect(r.code).toBe(1);
+    } finally {
+      process.chdir(saved.cwd);
+      process.env.PWD = saved.pwd;
+    }
+  });
+
   test("a root that does not hold the bundle as written is refused (R8)", async () => {
     const { dir, bundle } = await workspace();
     // Another directory, or the same one through a link: links are not
