@@ -56,6 +56,7 @@ export const REFUSAL_ACTIONS: readonly RefusalAction[] = [
 // with in two ways is two codes.
 export const REFUSAL_CODES = {
   "at-before-record": "fix-command",
+  "bundle-outside-root": "fix-command",
   "change-has-errors": "fix-command",
   "deprecated-document": "fix-command",
   "deprecated-target": "fix-command",

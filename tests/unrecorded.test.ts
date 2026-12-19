@@ -4,7 +4,6 @@ import { afterEach, describe, expect, mock, spyOn, test } from "bun:test";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import {
   cp,
-  link,
   mkdir,
   mkdtemp,
   rm,
@@ -273,78 +272,6 @@ describe("what is left out (FR-003, FR-004, FR-004a, FR-004b)", () => {
     expect(r.excluded.hidden).toBe(3);
   });
 
-  test("a bundle that is a link to a directory is entered", async () => {
-    const dir = await temp();
-    const real = join(dir, "real");
-    await mkdir(join(real, "attachments"), { recursive: true });
-    await writeFile(join(real, "adaptrace.yml"), "format: 2\n");
-    await writeFile(join(real, "attachments/memo.pdf"), "x");
-    const repo = join(dir, "repo");
-    await mkdir(join(repo, ".git"), { recursive: true });
-    await writeFile(join(repo, "a.bin"), "x");
-    await symlink(real, join(repo, "bundle"));
-    const r = await listed(join(repo, "bundle"));
-    expect(r.files).toEqual(["a.bin", "bundle/attachments/memo.pdf"]);
-    expect(r.excluded.bundle).toBe(1);
-  });
-
-  test("the same file at a path in another case is named; a link or hard link elsewhere is not (SC-003)", async () => {
-    // A hard link PM/WBS.xlsx stands in for a file system that ignores
-    // case (macOS, Windows): the same file on disk, the same folded path.
-    const dir = await temp();
-    const bundle = join(dir, ".adaptrace");
-    await mkdir(join(dir, "pm"), { recursive: true });
-    await mkdir(join(dir, "PM"));
-    await mkdir(join(dir, "alias"));
-    await mkdir(bundle, { recursive: true });
-    await writeFile(join(bundle, "adaptrace.yml"), "format: 2\n");
-    await writeFile(join(dir, "pm/wbs.xlsx"), "x");
-    await link(join(dir, "pm/wbs.xlsx"), join(dir, "PM/WBS.xlsx"));
-    await link(join(dir, "pm/wbs.xlsx"), join(dir, "alias/wbs.xlsx"));
-    await writeFile(join(dir, "real.txt"), "x");
-    await symlink(join(dir, "real.txt"), join(dir, "sym.txt"));
-    await doc(join(bundle, "tasks/wbs.md"), "resource: ../../PM/WBS.xlsx\n");
-    await doc(join(bundle, "tasks/sym.md"), "resource: ../../sym.txt\n");
-    expect((await listed(bundle)).files).toEqual([
-      "alias/wbs.xlsx",
-      "real.txt",
-    ]);
-  });
-
-  test("a file named through a link to its directory, or another path to the root, is named (SC-003)", async () => {
-    const dir = await temp();
-    const bundle = join(dir, ".adaptrace");
-    await mkdir(join(dir, "realdir"), { recursive: true });
-    await mkdir(bundle, { recursive: true });
-    await writeFile(join(bundle, "adaptrace.yml"), "format: 2\n");
-    await writeFile(join(dir, "realdir/file.txt"), "x");
-    await writeFile(join(dir, "b.pdf"), "x");
-    await symlink(join(dir, "realdir"), join(dir, "linkdir"));
-    await doc(join(bundle, "tasks/a.md"), "resource: ../../linkdir/file.txt\n");
-    expect((await listed(bundle)).files).toEqual(["b.pdf"]);
-    // The bundle and the root reached through another path to the same
-    // directory (as /tmp and /private/tmp on macOS).
-    const alias = join(await temp(), "alias");
-    await symlink(dir, alias);
-    await doc(join(bundle, "tasks/b.md"), "resource: ../../b.pdf\n");
-    expect(
-      (await listed(join(alias, ".adaptrace"), "--root", dir)).files,
-    ).toEqual([]);
-  });
-
-  test("a bundle below a link on the way is listed; the rest behind the link is not", async () => {
-    const dir = await temp();
-    const other = await temp();
-    await mkdir(join(other, "bundle"), { recursive: true });
-    await writeFile(join(other, "bundle/adaptrace.yml"), "format: 2\n");
-    await writeFile(join(other, "bundle/a.pdf"), "x");
-    await writeFile(join(other, "outside.txt"), "x");
-    await symlink(other, join(dir, "link"));
-    await writeFile(join(dir, "top.txt"), "x");
-    const r = await listed(join(dir, "link/bundle"), "--root", dir);
-    expect(r.files).toEqual(["link/bundle/a.pdf", "top.txt"]);
-  });
-
   test("another bundle is left out whole; one nested in the bundle is read as stale reads it", async () => {
     const { bundle } = await workspace();
     const nested = join(bundle, "sub");
@@ -394,6 +321,39 @@ describe("what is left out (FR-003, FR-004, FR-004a, FR-004b)", () => {
     expect((await listed(bundle)).files).toEqual([...LISTED, "m"].sort());
   });
 
+  test("links are not resolved: a link to a directory is not entered, a link to a file is a file (R8)", async () => {
+    const dir = await temp();
+    const bundle = join(dir, ".adaptrace");
+    await mkdir(join(dir, "realdir"), { recursive: true });
+    await mkdir(bundle, { recursive: true });
+    await writeFile(join(bundle, "adaptrace.yml"), "format: 2\n");
+    await writeFile(join(dir, "realdir/file.txt"), "x");
+    await writeFile(join(dir, "real.txt"), "x");
+    await symlink(join(dir, "realdir"), join(dir, "linkdir"));
+    await symlink(join(dir, "real.txt"), join(dir, "sym.txt"));
+    // Named through the link to its directory: the path the walk meets,
+    // realdir/file.txt, is not the path written, so it is listed.
+    await doc(join(bundle, "tasks/a.md"), "resource: ../../linkdir/file.txt\n");
+    await doc(join(bundle, "tasks/b.md"), "resource: ../../sym.txt\n");
+    expect((await listed(bundle)).files).toEqual([
+      "real.txt",
+      "realdir/file.txt",
+    ]);
+  });
+
+  test("a bundle that is a link is told as not read: the list may be incomplete (R8)", async () => {
+    const dir = await temp();
+    const real = join(await temp(), "real");
+    await mkdir(join(real, "attachments"), { recursive: true });
+    await writeFile(join(real, "adaptrace.yml"), "format: 2\n");
+    await writeFile(join(real, "attachments/memo.pdf"), "x");
+    await writeFile(join(dir, "a.bin"), "x");
+    await symlink(real, join(dir, "bundle"));
+    const r = await listed(join(dir, "bundle"));
+    expect(r.files).toEqual(["a.bin"]);
+    expect(r.unreadable).toEqual([{ path: "bundle", reason: "directory" }]);
+  });
+
   test("another bundle holding the bundle: its documents are left out, its other files listed", async () => {
     const dir = await temp();
     await writeFile(join(dir, "adaptrace.yml"), "format: 2\n");
@@ -407,12 +367,6 @@ describe("what is left out (FR-003, FR-004, FR-004a, FR-004b)", () => {
     const r = await listed(join(dir, "mid/sub"), "--root", dir);
     expect(r.files).toEqual(["mid/sub/a.pdf", "wbs.xlsx"]);
     expect(r.excluded.otherBundles).toBe(4);
-    // The bundle given as the root through another path is the bundle.
-    const alias = join(await temp(), "alias");
-    await symlink(join(dir, "mid/sub"), alias);
-    const same = await listed(join(dir, "mid/sub"), "--root", alias);
-    expect(same.files).toEqual(["a.pdf"]);
-    expect(same.excluded.otherBundles).toBe(0);
   });
 
   test("a .gitignore that cannot be read refuses the list", async () => {
@@ -567,18 +521,6 @@ describe("the root (R2, FR-001a)", () => {
     }
   });
 
-  test("another bundle given as --root, not holding the bundle, is left out whole", async () => {
-    const dir = await temp();
-    for (const team of ["teamA", "teamB"]) {
-      await mkdir(join(dir, team));
-      await writeFile(join(dir, team, "adaptrace.yml"), "format: 2\n");
-    }
-    await writeFile(join(dir, "teamB/plan.xlsx"), "x");
-    const r = await listed(join(dir, "teamA"), "--root", join(dir, "teamB"));
-    expect(r.files).toEqual([]);
-    expect(r.excluded.otherBundles).toBe(2);
-  });
-
   test("a bundle that is the home directory is refused without --root", async () => {
     const home = await temp();
     await writeFile(join(home, "adaptrace.yml"), "format: 2\n");
@@ -601,13 +543,6 @@ describe("the root (R2, FR-001a)", () => {
     }
   });
 
-  test("a root reaching into the bundle through a link leaves its documents out", async () => {
-    const { bundle } = await workspace();
-    const lnk = join(await temp(), "lnk");
-    await symlink(join(bundle, "tasks"), lnk);
-    expect((await listed(bundle, "--root", lnk)).files).toEqual([]);
-  });
-
   test("the home directory is never the root, even with .git in it", async () => {
     const home = await temp();
     const bundle = join(home, "proj");
@@ -628,10 +563,32 @@ describe("the root (R2, FR-001a)", () => {
     }
   });
 
+  test("a root that does not hold the bundle as written is refused (R8)", async () => {
+    const { dir, bundle } = await workspace();
+    // Another directory, or the same one through a link.
+    const alias = join(await temp(), "alias");
+    await symlink(dir, alias);
+    for (const root of [join(dir, "pm"), alias]) {
+      const r = await cli([
+        "unrecorded",
+        bundle,
+        "--root",
+        root,
+        "--format",
+        "json",
+      ]);
+      expect(r.code).toBe(1);
+      expect(JSON.parse(r.text).refused[0]).toMatchObject({
+        code: "bundle-outside-root",
+        action: "fix-command",
+      });
+    }
+  });
+
   test("--root picks the root; one that is not a directory is a usage error", async () => {
     const { dir, bundle } = await workspace();
-    const json = await listed(bundle, "--root", join(dir, "pm"));
-    expect(json.files).toEqual(["orphan.xlsx", "schedule.mpp"]);
+    const json = await listed(bundle, "--root", dir);
+    expect(json.files).toEqual(LISTED);
     const r = await cli([
       "unrecorded",
       bundle,

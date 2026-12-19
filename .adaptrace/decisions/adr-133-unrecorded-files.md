@@ -8,14 +8,14 @@ depends_on:
   - /decisions/adr-082-entry-check.md
   - /decisions/adr-125-vscode-extension.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-19T19:05:07Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-19T19:18:43Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-19T19:18:43Z }
-content_sha256: { frontmatter: "v1:b3fcb09389d2c106968b7f8c45dac66ec7469ce2c72f419a22823dac711b7758", body: "v1:81e5a4a7c36e6008cf0f250a485eb0ec1d107593d41e6dbeddfac7bc202fee66" }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-19T20:11:37Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-19T20:11:37Z }
+content_sha256: { frontmatter: "v1:b3fcb09389d2c106968b7f8c45dac66ec7469ce2c72f419a22823dac711b7758", body: "v1:d86ee33bf7487f4362deaea92bf3267e3c4b55705283ac8cc8438a098435e085" }
 dependency_versions:
-  /decisions/adr-022-resource-freshness.md: { by: claude-code/opus-5.5, at: 2026-11-25T22:00:00+09:00, of: b3fcb093/81e5a4a7 }
-  /decisions/adr-029-no-git-dates.md: { by: claude-code/opus-5.5, at: 2026-11-26T01:02:35+09:00, of: b3fcb093/81e5a4a7 }
-  /decisions/adr-082-entry-check.md: { by: claude-code/claude-opus-5-5, at: 2026-12-08T17:58:45Z, of: b3fcb093/81e5a4a7 }
-  /decisions/adr-125-vscode-extension.md: { by: claude-code/claude-opus-5-5, at: 2026-12-17T04:39:40Z, of: b3fcb093/81e5a4a7 }
+  /decisions/adr-022-resource-freshness.md: { by: claude-code/opus-5.5, at: 2026-11-25T22:00:00+09:00, of: b3fcb093/d86ee33b }
+  /decisions/adr-029-no-git-dates.md: { by: claude-code/opus-5.5, at: 2026-11-26T01:02:35+09:00, of: b3fcb093/d86ee33b }
+  /decisions/adr-082-entry-check.md: { by: claude-code/claude-opus-5-5, at: 2026-12-08T17:58:45Z, of: b3fcb093/d86ee33b }
+  /decisions/adr-125-vscode-extension.md: { by: claude-code/claude-opus-5-5, at: 2026-12-17T04:39:40Z, of: b3fcb093/d86ee33b }
 ---
 
 # ADR-133: 記録のないファイルを一覧にするコマンドを加える
@@ -36,6 +36,7 @@ dependency_versions:
 - `unrecorded_exclude` は `parseConfig` とは別に読む。読めないときに止まるのは、この一覧だけにする
 - 一覧が出ても、終了コードは0にする。断るのは、除く範囲が分からないときだけにする。対象は、`adaptrace.yml` か `unrecorded_exclude` が読めないとき（`invalid-config`）と、`.gitignore` が読めないとき（`unreadable-file`）である。`format` は見ない
 - MCPのツールは入力を受け付けない。ルートは既定だけにする
+- パスは書いたまま比べ、シンボリックリンクは解決しない。バンドルは書いたままのパスでルートの下になければならない（実装のレビューの後、メンテナーの判断。`specs/002-unrecorded-files/research.md` のR8）
 
 ## 理由
 

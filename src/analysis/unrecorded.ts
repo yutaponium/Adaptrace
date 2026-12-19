@@ -2,15 +2,9 @@
 // the scope that no resource or sources[].resource of the bundle points at,
 // so that a file added without a document to stand in for it is noticed.
 // A file is pointed at by the rules stale uses (resolveLocal, ER-007), so
-// a file stale tells about is never listed here. Read only; no dates and
-// no git (research.md R2-R4).
-import {
-  lstatSync,
-  readdirSync,
-  readFileSync,
-  realpathSync,
-  statSync,
-} from "node:fs";
+// a file stale tells about is not listed here, paths being compared as
+// written (research.md R8). Read only; no dates and no git (R2-R4).
+import { lstatSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import type { Failure } from "../checks/refusal";
@@ -78,7 +72,7 @@ export function defaultRoot(bundleRoot: string): string {
 function tooWide(dir: string): boolean {
   // HOME read now, not when the process started (Bun's homedir caches it).
   const home = process.env.HOME || process.env.USERPROFILE || homedir();
-  return dirname(dir) === dir || realDir(dir) === realDir(home);
+  return dirname(dir) === dir || dir === resolve(home);
 }
 
 function hasEntry(path: string): boolean {
@@ -121,8 +115,8 @@ export function unrecorded(
   bundle: Bundle,
   root?: string,
 ): UnrecordedReport | Failure {
-  const givenBundle = resolve(bundle.root);
-  const scope = resolve(root ?? defaultRoot(givenBundle));
+  const bundleRoot = resolve(bundle.root);
+  const scope = resolve(root ?? defaultRoot(bundleRoot));
   // A default root that is the home directory or the file system root (a
   // bundle there): what to list is not known, so a person gives --root.
   if (root === undefined && tooWide(scope)) {
@@ -131,19 +125,14 @@ export function unrecorded(
       error: `the bundle is ${scope}, the home directory or the file system root, so its files are not listed by default; give --root with the directory whose files to list`,
     };
   }
-  // The bundle as the walk meets it: when the root names the bundle, or a
-  // directory above it, through another path (a link, /tmp and
-  // /private/tmp on macOS), the bundle's path below that root.
-  const realBundle = realDir(givenBundle);
-  const bundleRoot = ((): string => {
-    if (givenBundle === scope || givenBundle.startsWith(scope + sep))
-      return givenBundle;
-    const realScope = realDir(scope);
-    if (realBundle === realScope) return scope;
-    if (realBundle.startsWith(realScope + sep))
-      return join(scope, relative(realScope, realBundle));
-    return givenBundle;
-  })();
+  // Paths are compared as written, with no link resolved (research.md
+  // R8): the bundle must be the root or below it as written.
+  if (!within(bundleRoot, scope)) {
+    return {
+      ...why("bundle-outside-root", null, "adaptrace unrecorded --root <dir>"),
+      error: `the bundle ${bundleRoot} is not in the root ${scope} as written; give --root a directory that holds the bundle, written the same way as the bundle`,
+    };
+  }
   const config = readUnrecordedExclude(bundleRoot);
   if (!config.ok) {
     return {
@@ -152,52 +141,17 @@ export function unrecorded(
     };
   }
   // Every document, deprecated ones too: a file a deprecated document
-  // names is recorded (health tells about the deprecated document).
+  // names is recorded (health tells about the deprecated document). A
+  // file is named when its path, as resolveLocal makes it, is the path
+  // the walk meets: no link is resolved (research.md R8).
   const pointed = new Set<string>();
   for (const concept of bundle.concepts.values()) {
     for (const r of localResources(bundle, concept))
       pointed.add(resolve(r.file));
   }
-  // A file is named when the path written opens it (SC-003: what stale
-  // reads). Paths are compared with their directories resolved on disk
-  // (a link to a directory, /tmp and /private/tmp on macOS) and the name
-  // kept as written, so that a link to a file stays a file of its own, as
-  // resolveLocal leaves it. A name that differs only in case or Unicode
-  // normalization opens the same file on macOS and Windows: it counts
-  // when it is the same file on disk. A hard link elsewhere does not.
-  const realDirs = new Map<string, string>();
-  const cachedReal = (dir: string) => {
-    let real = realDirs.get(dir);
-    if (real === undefined) {
-      real = realDir(dir);
-      realDirs.set(dir, real);
-    }
-    return real;
-  };
-  const canonical = (file: string) =>
-    join(cachedReal(dirname(file)), basename(file));
-  const named = new Set<string>();
-  const namedIds = new Map<string, Set<string>>();
-  for (const file of pointed) {
-    const path = canonical(file);
-    named.add(path);
-    const id = fileId(path);
-    if (id === null) continue;
-    const folds = namedIds.get(id) ?? new Set<string>();
-    folds.add(fold(path));
-    namedIds.set(id, folds);
-  }
-  const isPointed = (file: string) => {
-    if (pointed.has(file)) return true;
-    const path = canonical(file);
-    if (named.has(path)) return true;
-    if (namedIds.size === 0) return false;
-    const id = fileId(path);
-    return id !== null && (namedIds.get(id)?.has(fold(path)) ?? false);
-  };
   const report: UnrecordedReport = {
     root: scope,
-    bundle: givenBundle,
+    bundle: bundleRoot,
     files: [],
     unreadable: [],
     excluded: {
@@ -210,8 +164,8 @@ export function unrecorded(
     excludeWritten: config.written,
     bundleOnly:
       root === undefined &&
-      scope === givenBundle &&
-      !hasEntry(join(givenBundle, ".git")),
+      scope === bundleRoot &&
+      !hasEntry(join(bundleRoot, ".git")),
   };
   for (const invalid of bundle.invalid) {
     // An index.md or log.md names no file: only documents count.
@@ -225,31 +179,16 @@ export function unrecorded(
   // hidden or excluded, but only on the way to the bundle (FR-001b).
   const onTheWay = (abs: string) =>
     abs !== bundleRoot && bundleRoot.startsWith(abs + sep);
-  // In the bundle, also when the root reaches into it through a link.
-  const inBundle = (abs: string) => {
-    if (abs === bundleRoot || abs.startsWith(bundleRoot + sep)) return true;
-    const real = cachedReal(abs);
-    return real === realBundle || real.startsWith(realBundle + sep);
-  };
+  const inBundle = (abs: string) => within(abs, bundleRoot);
 
   // The other bundles that hold the bundle: the root and the directories
-  // on the way that have an adaptrace.yml, the bundle itself not included
-  // (compared on disk, as the same directory may be named two ways).
+  // on the way that have an adaptrace.yml.
   const enclosing = new Set<string>();
-  const holds = bundleRoot === scope || bundleRoot.startsWith(scope + sep);
-  const holders = holds ? [scope] : [];
-  if (holds && bundleRoot !== scope) {
-    const names = relative(scope, bundleRoot).split(sep);
-    for (let k = 1; k < names.length; k++)
-      holders.push(join(scope, ...names.slice(0, k)));
-  }
-  for (const dir of holders) {
-    if (
-      dir !== bundleRoot &&
-      realDir(dir) !== realBundle &&
-      isFileThere(join(dir, CONFIG_FILE))
-    )
-      enclosing.add(dir);
+  const names =
+    bundleRoot === scope ? [] : relative(scope, bundleRoot).split(sep);
+  for (let k = 0; k < names.length; k++) {
+    const dir = join(scope, ...names.slice(0, k));
+    if (isFileThere(join(dir, CONFIG_FILE))) enclosing.add(dir);
   }
   const inEnclosing = (abs: string) =>
     [...enclosing].some((e) => abs === e || abs.startsWith(e + sep));
@@ -304,9 +243,8 @@ export function unrecorded(
       let isFile = entry.isFile();
       if (entry.isSymbolicLink()) {
         // A link to a directory is not entered: no loops, and nothing from
-        // outside the scope (a bundle reached through one is walked on its
-        // own, below). A link to a file is a file at the link's path, as
-        // resolveLocal leaves links be.
+        // outside the scope. A link to a file is a file at the link's path,
+        // as resolveLocal leaves links be (research.md R8).
         try {
           isFile = statSync(childAbs).isFile();
         } catch {
@@ -336,9 +274,7 @@ export function unrecorded(
       if (
         inBundle(abs) &&
         isFile &&
-        (isBundleText(name) ||
-          (name === CONFIG_FILE &&
-            (abs === bundleRoot || cachedReal(abs) === realBundle)))
+        (isBundleText(name) || (name === CONFIG_FILE && abs === bundleRoot))
       ) {
         report.excluded.bundle++;
         continue;
@@ -368,7 +304,7 @@ export function unrecorded(
       if (isDirectory) {
         const failure = walk(childAbs, childRel, rules, null);
         if (failure !== null) return failure;
-      } else if (!isPointed(childAbs)) {
+      } else if (!pointed.has(childAbs)) {
         report.files.push(childRel);
       }
     }
@@ -392,26 +328,15 @@ export function unrecorded(
     return null;
   };
 
-  // A root that is another bundle not holding the bundle is left out whole
-  // (FR-004b): only passed through, its entries counted.
-  const failure = walk(
-    scope,
-    "",
-    [],
-    !holds && isFileThere(join(scope, CONFIG_FILE)) ? "otherBundles" : null,
-  );
+  const failure = walk(scope, "", [], null);
   if (failure !== null) return failure;
-  // A bundle in the scope that the walk did not reach, as it is a link or
-  // below one: its own files are listed all the same, at the path through
-  // the link. The .gitignore files on the way are not read.
-  if (!bundleWalked && bundleRoot.startsWith(scope + sep)) {
-    const rest = walk(
-      bundleRoot,
-      slashed(relative(scope, bundleRoot)),
-      [],
-      null,
-    );
-    if (rest !== null) return rest;
+  // A bundle the walk did not reach, as it is a link or below one: its
+  // files were not read, so the list may be incomplete (research.md R8).
+  if (!bundleWalked) {
+    report.unreadable.push({
+      path: slashed(relative(scope, bundleRoot)) || ".",
+      reason: "directory",
+    });
   }
   report.files.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   report.unreadable.sort((a, b) =>
@@ -420,31 +345,9 @@ export function unrecorded(
   return report;
 }
 
-// A directory as it is on disk, or as written when it cannot be resolved.
-function realDir(dir: string): string {
-  try {
-    return realpathSync.native(dir);
-  } catch {
-    return dir;
-  }
-}
-
-// A path as a file system that ignores case and Unicode normalization
-// reads it (macOS, Windows).
-function fold(path: string): string {
-  return path.normalize("NFC").toLowerCase();
-}
-
-// A file's identity on disk (device and inode), or null when it cannot be
-// told (a missing file, or a file system without inode numbers). A link
-// is itself, not its target.
-function fileId(file: string): string | null {
-  try {
-    const st = lstatSync(file, { bigint: true });
-    return st.ino === 0n ? null : `${st.dev}:${st.ino}`;
-  } catch {
-    return null;
-  }
+// Whether `path` is `dir` or below it, as written.
+function within(path: string, dir: string): boolean {
+  return path === dir || path.startsWith(dir.endsWith(sep) ? dir : dir + sep);
 }
 
 function isFileThere(file: string): boolean {

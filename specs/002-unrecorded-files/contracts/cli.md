@@ -46,6 +46,7 @@ adaptrace unrecorded [<バンドル>] [--root <dir>] [--format text|json]
 }
 ```
 
+- バンドルが書いたままのパスでルートかその下にないときは、`bundle-outside-root`（`fix-command`）で断る（research.md のR8）
 - バンドルがホームディレクトリかファイルシステムのルートで、`--root` がないときは、`root-too-wide`（`fix-command`）で断る（実装のレビューで追加した、2026-12-20）
 - `bundleOnly` は、バンドルにもその親にも `.git` がなく、ルートがバンドルになったときに `true`。バンドルの周りのファイルを見ていないことを示す。`--root` を渡したときと、バンドルに `.git` があるときは `false`（実装のレビューで追加した、2026-12-20）
 - `files` は `root` からの相対パス、`/` 区切り、文字コード順

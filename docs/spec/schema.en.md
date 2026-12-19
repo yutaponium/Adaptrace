@@ -959,13 +959,13 @@ Dependents with an unreadable answer, a failed command, a timeout, or a date in 
 
 Lists the files that no document names in `resource` or `sources[].resource` ([ADR-133](../../.adaptrace/decisions/adr-133-unrecorded-files.md)). When a non-Markdown file is added to the scope without a document to stand in for it, this shows it, since `stale` only tells about files that are named. It writes neither documents nor files.
 
-- Whether a document names a file follows the rules of `stale` (see "Non-Markdown files" above). Only a value starting with `./` or `../`, or a `file:///` URI, names a file. A file `stale` tells about is never on this list
+- Whether a document names a file follows the rules of `stale` (see "Non-Markdown files" above). Only a value starting with `./` or `../`, or a `file:///` URI, names a file. A file `stale` tells about is never on this list, but for the limits of comparing paths below
 - Whether a SHA-256 is recorded (`resource_sha256`, `sha256`) does not matter
 - A file a `status: deprecated` document names counts as named
-- Paths are compared with their directories resolved through symbolic links and the file name as written. A file named through a link to its directory counts as named, and so does one named through another path to the same directory, such as `/tmp` and `/private/tmp` on macOS
-- A name that differs only in case or Unicode normalization names the file when it is the same file (same device and inode), since on macOS and Windows that name opens it. A symbolic link to a file or a hard link at another path is another file
+- Paths are compared as written: no symbolic link is resolved. A file counts as named only when the path a document writes is the path the walk meets. So the list can disagree with `stale` when a document names a file through a link to its directory, or, on macOS and Windows, by a name in another case or Unicode normalization
 - A symbolic link to a directory is not entered, to avoid loops and reading outside the scope. A symbolic link to a file is one file at the link's path
-- When the bundle is a symbolic link, or below one, and the walk does not reach it, the bundle alone is read on its own, at the path through the link. The `.gitignore` files on the way are not read
+- When the bundle is a symbolic link, or below one, and the walk does not reach it, the bundle is not read: it is shown in `unreadable` as `directory`
+- The bundle must be the root or below it as written; otherwise it refuses with `bundle-outside-root` (`fix-command`). Give the root and the bundle written the same way (through a link or not)
 - The root of the scope is chosen as follows by default. No git command is used: only whether a file or directory named `.git` exists is looked at. `--root <dir>` changes it
   - When the bundle holds `.git`, the bundle itself
   - When the parent directory of the bundle holds `.git`, the parent, unless the parent is the home directory or the filesystem root: then the bundle itself, so that a dotfiles repository does not make the whole home directory read
