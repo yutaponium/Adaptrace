@@ -161,6 +161,9 @@ function bracket(
   }
   let body = "";
   let first = true;
+  // The last single character added, the start of a possible range.
+  let prev: string | null = null;
+  const literal = (ch: string) => (/[\\\]^-]/.test(ch) ? `\\${ch}` : ch);
   while (i < glob.length) {
     const c = glob[i] as string;
     // A "]" first in the class is a character of it.
@@ -171,33 +174,46 @@ function bracket(
       };
     }
     first = false;
-    // A POSIX class, such as [:digit:].
+    // A POSIX class, such as [:digit:]: as in git, up to the first "]",
+    // and only when ":" is right before it; else "[" is a character.
     if (c === "[" && glob[i + 1] === ":") {
-      const close = glob.indexOf(":]", i + 2);
-      if (close !== -1) {
-        const name = glob.slice(i + 2, close);
+      const close = glob.indexOf("]", i + 2);
+      if (close !== -1 && glob[close - 1] === ":" && close - 1 >= i + 2) {
+        const name = glob.slice(i + 2, close - 1);
         const chars = POSIX_CLASSES[name];
         if (chars === undefined) return `has an unknown class [:${name}:]`;
         body += chars;
-        i = close + 2;
+        prev = null;
+        i = close + 1;
         continue;
       }
+    }
+    // A range from the character before to the next one, whatever it is
+    // ("[" included), as in git; one out of order matches nothing.
+    if (c === "-" && prev !== null && glob[i + 1] !== "]") {
+      let hi = glob[i + 1];
+      let step = 2;
+      if (hi === "\\") {
+        hi = glob[i + 2];
+        step = 3;
+      }
+      if (hi === undefined) return null;
+      if (prev <= hi) body += `-${literal(hi)}`;
+      prev = null;
+      i += step;
+      continue;
     }
     if (c === "\\") {
       const next = glob[i + 1];
       if (next === undefined) return null;
       // The escaped character is literal: \d must not become a class.
-      body += /[\\\]^-]/.test(next) ? `\\${next}` : next;
+      body += literal(next);
+      prev = next;
       i += 2;
       continue;
     }
-    // A range keeps its "-"; any other character of the class is escaped.
-    if (c === "-" && body !== "" && glob[i + 1] !== "]") {
-      body += "-";
-      i++;
-      continue;
-    }
-    body += /[\\\]^-]/.test(c) ? `\\${c}` : c;
+    body += literal(c);
+    prev = c;
     i++;
   }
   return null;

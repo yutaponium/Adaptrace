@@ -60,6 +60,20 @@ describe("wildcards", () => {
     expect(parseIgnoreLine("[[:nope:]]", "", "x").ok).toBe(false);
   });
 
+  test("POSIX classes end at the first ], and a range may end at [, as in git", () => {
+    // [[:x] is a class of "[", ":" and "x"; then "y:]" follows.
+    const r = rules("[[:x]y:]");
+    expect(excluded(r, "xy:]")).toBe(true);
+    expect(excluded(r, "[y:]")).toBe(true);
+    // a-[ is out of order and matches nothing; ":digt" are characters.
+    const range = rules("[a-[:digt]x");
+    expect(excluded(range, "dx")).toBe(true);
+    expect(excluded(range, "bx")).toBe(false);
+    expect(excluded(rules("[0-9]"), "5")).toBe(true);
+    expect(excluded(rules("[z-a]x"), "zx")).toBe(true);
+    expect(excluded(rules("[z-a]x"), "mx")).toBe(false);
+  });
+
   test("an escaped character in [...] is literal, not a class escape", () => {
     expect(excluded(rules("[\\d]x"), "dx")).toBe(true);
     expect(excluded(rules("[\\d]x"), "5x")).toBe(false);

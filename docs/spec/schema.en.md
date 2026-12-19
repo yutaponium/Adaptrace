@@ -984,7 +984,7 @@ These are left out:
 `.gitignore` and `unrecorded_exclude` are written as git's `.gitignore` is.
 
 - Blank lines and lines starting with `#` are ignored. `\#` and `\!` write names starting with `#` and `!`. Trailing spaces are removed, except a space after a backslash
-- `*` and `?` do not match `/`. `[...]` is a class of one character, and `[!...]` negates it. POSIX classes such as `[[:digit:]]` are read over ASCII, as git reads them. A class name git does not know makes the pattern unreadable
+- `*` and `?` do not match `/`. `[...]` is a class of one character, and `[!...]` negates it. POSIX classes such as `[[:digit:]]` are read over ASCII, as git reads them. A class name git does not know makes the pattern unreadable. A range is read as git reads it, even when it ends at `[`, and one out of order (`[z-a]`) matches nothing
 - A `**` that stands for a whole name is any number of directories (`**/` at the start, `/**` at the end, `/**/` in the middle). Any other `**` is `*`
 - A pattern with a `/` at the start or in the middle is matched from the directory of its `.gitignore`. A pattern without one matches a name at any depth. A trailing `/` matches directories only
 - A pattern starting with `!` takes back what an earlier pattern left out. The last pattern that matches decides. A deeper `.gitignore` comes after its parents. A directory left out is not entered, so the files in it cannot be taken back

@@ -385,10 +385,13 @@ describe("what is left out (FR-003, FR-004, FR-004a, FR-004b)", () => {
     expect((await listed(bundle)).files).not.toContain("build.tmp");
   });
 
-  test("a .gitignore line JavaScript cannot build ([z-a]) matches nothing, as in git", async () => {
+  test("a .gitignore line with a range out of order ([z-a]) is read as git reads it", async () => {
     const { dir, bundle } = await workspace();
     await writeFile(join(dir, ".gitignore"), "*.tmp\n[z-a]\n");
-    expect((await listed(bundle)).files).toEqual(LISTED);
+    await writeFile(join(dir, "z"), "x");
+    await writeFile(join(dir, "m"), "x");
+    // z matches, as itself; the range z-a matches nothing.
+    expect((await listed(bundle)).files).toEqual([...LISTED, "m"].sort());
   });
 
   test("another bundle holding the bundle: its documents are left out, its other files listed", async () => {

@@ -311,7 +311,7 @@ test("unrecorded_exclude: what cannot be read is told, and parseConfig is not ch
       "unrecorded_exclude[0] is not a pattern",
     ],
     [
-      'format: 2\nunrecorded_exclude: [a, "[z-a]"]\n',
+      'format: 2\nunrecorded_exclude: [a, "[[:nope:]]"]\n',
       "unrecorded_exclude[1] is not a pattern",
     ],
     [
