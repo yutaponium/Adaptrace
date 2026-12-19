@@ -4,7 +4,13 @@
 // A file is pointed at by the rules stale uses (resolveLocal, ER-007), so
 // a file stale tells about is not listed here, paths being compared as
 // written (research.md R8). Read only; no dates and no git (R2-R4).
-import { lstatSync, readdirSync, readFileSync, statSync } from "node:fs";
+import {
+  lstatSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+} from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import type { Failure } from "../checks/refusal";
@@ -72,7 +78,9 @@ export function defaultRoot(bundleRoot: string): string {
 function tooWide(dir: string): boolean {
   // HOME read now, not when the process started (Bun's homedir caches it).
   const home = process.env.HOME || process.env.USERPROFILE || homedir();
-  return dirname(dir) === dir || dir === resolve(home);
+  // Compared on disk: a guard, so that a home directory written through a
+  // link (/home and /usr/home on FreeBSD) is caught all the same.
+  return dirname(dir) === dir || realDir(dir) === realDir(resolve(home));
 }
 
 function hasEntry(path: string): boolean {
@@ -115,8 +123,8 @@ export function unrecorded(
   bundle: Bundle,
   root?: string,
 ): UnrecordedReport | Failure {
-  const bundleRoot = resolve(bundle.root);
-  const scope = resolve(root ?? defaultRoot(bundleRoot));
+  const givenBundle = resolve(bundle.root);
+  const scope = resolve(root ?? defaultRoot(givenBundle));
   // A default root that is the home directory or the file system root (a
   // bundle there): what to list is not known, so a person gives --root.
   if (root === undefined && tooWide(scope)) {
@@ -126,11 +134,15 @@ export function unrecorded(
     };
   }
   // Paths are compared as written, with no link resolved (research.md
-  // R8): the bundle must be the root or below it as written.
-  if (!within(bundleRoot, scope)) {
+  // R8). Only here, the bundle is found in the root on disk too, as the
+  // two may be written two ways (a shell's path through a link against
+  // the working directory, a drive letter's case): the bundle is then
+  // written as the root writes it, and all else is compared as written.
+  const bundleRoot = bundleInRoot(givenBundle, scope);
+  if (bundleRoot === null) {
     return {
       ...why("bundle-outside-root", null, "adaptrace unrecorded --root <dir>"),
-      error: `the bundle ${bundleRoot} is not in the root ${scope} as written; give --root a directory that holds the bundle, written the same way as the bundle`,
+      error: `the bundle ${givenBundle} is not in the root ${scope}; give --root a directory that holds the bundle`,
     };
   }
   const config = readUnrecordedExclude(bundleRoot);
@@ -146,12 +158,13 @@ export function unrecorded(
   // the walk meets: no link is resolved (research.md R8).
   const pointed = new Set<string>();
   for (const concept of bundle.concepts.values()) {
+    // Written from the bundle as the root writes it (bundleInRoot).
     for (const r of localResources(bundle, concept))
-      pointed.add(resolve(r.file));
+      pointed.add(resolve(bundleRoot, relative(givenBundle, resolve(r.file))));
   }
   const report: UnrecordedReport = {
     root: scope,
-    bundle: bundleRoot,
+    bundle: givenBundle,
     files: [],
     unreadable: [],
     excluded: {
@@ -343,6 +356,28 @@ export function unrecorded(
     a.path < b.path ? -1 : a.path > b.path ? 1 : 0,
   );
   return report;
+}
+
+// The bundle as the root writes it: as written when it is the root or
+// below it, else its place below the root on disk; null when it is not
+// in the root at all.
+function bundleInRoot(bundle: string, scope: string): string | null {
+  if (within(bundle, scope)) return bundle;
+  const realScope = realDir(scope);
+  const realBundle = realDir(bundle);
+  if (!within(realBundle, realScope)) return null;
+  return realBundle === realScope
+    ? scope
+    : join(scope, relative(realScope, realBundle));
+}
+
+// A directory as it is on disk, or as written when it cannot be resolved.
+function realDir(dir: string): string {
+  try {
+    return realpathSync.native(dir);
+  } catch {
+    return dir;
+  }
 }
 
 // Whether `path` is `dir` or below it, as written.
