@@ -138,7 +138,7 @@ export function unrecorded(
   if (!within(bundleRoot, scope)) {
     return {
       ...why("bundle-outside-root", null, "adaptrace unrecorded --root <dir>"),
-      error: `the bundle ${bundleRoot} is not in the root ${scope} as written; give --root a directory that holds the bundle, written as the bundle is (through the same links, such as --root . from the directory that holds it)`,
+      error: `the bundle ${bundleRoot} is not in the root ${scope} as written; give --root a directory that holds the bundle, written as the bundle is (through the same links; a relative root such as --root . is read as a relative bundle is)`,
     };
   }
   const config = readUnrecordedExclude(bundleRoot);

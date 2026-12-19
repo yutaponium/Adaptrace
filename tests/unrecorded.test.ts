@@ -577,6 +577,15 @@ describe("the root (R2, FR-001a)", () => {
         action: "fix-command",
       });
     }
+    // A relative root is read as a relative bundle is, from the working
+    // directory the system gives: the list is made (research.md R8).
+    const saved = process.cwd();
+    process.chdir(dir);
+    try {
+      expect((await listed(".adaptrace", "--root", ".")).files).toEqual(LISTED);
+    } finally {
+      process.chdir(saved);
+    }
     // Written the same way through the link, the list is made.
     expect(
       (await listed(join(alias, ".adaptrace"), "--root", alias)).files,
