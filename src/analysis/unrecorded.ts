@@ -262,7 +262,10 @@ export function unrecorded(
     let rules = inherited;
     // Only a regular .gitignore is read: git (2.32 on) does not follow a
     // link, and a FIFO would never end.
-    if (entries.some((e) => e.name === ".gitignore" && e.isFile())) {
+    if (
+      entries.some((e) => e.name === ".gitignore") &&
+      isRegularFile(join(abs, ".gitignore"))
+    ) {
       const file = join(abs, ".gitignore");
       const text = readIgnore(file);
       if (text === null) {
@@ -415,6 +418,16 @@ function realDir(dir: string): string {
 // Whether `path` is `dir` or below it, as written.
 function within(path: string, dir: string): boolean {
   return path === dir || path.startsWith(dir.endsWith(sep) ? dir : dir + sep);
+}
+
+// A regular file, not followed through a link (lstat: the entry type
+// readdir gives may be unknown on some file systems).
+function isRegularFile(file: string): boolean {
+  try {
+    return lstatSync(file).isFile();
+  } catch {
+    return false;
+  }
 }
 
 function isFileThere(file: string): boolean {

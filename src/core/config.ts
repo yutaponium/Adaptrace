@@ -199,11 +199,7 @@ export function parseConfig(
 ): Exclude<BundleConfig, { state: "missing" }> {
   const lines = configLines(text);
   if (!lines.ok) return { state: "invalid", message: lines.message };
-  // unrecorded_exclude is read on its own (readUnrecordedExclude): a
-  // pattern that is not valid YAML, such as *.log unquoted, stops only the
-  // list of unrecorded files, not every command (ADR-133).
-  const body = withoutKey(lines.body, UNRECORDED_EXCLUDE);
-  const yaml = body.join("\n");
+  const body = lines.body;
   // YAML forbids a key twice; readers would take different values.
   if (
     // Top-level keys only: a nested format is another setting's.
@@ -224,7 +220,14 @@ export function parseConfig(
       message: `${CONFIG_FILE} has timezone more than once, or in a flow mapping`,
     };
   }
-  const parsed = parseDocument(`---\n${yaml.replace(/\n?$/, "\n")}---\n`);
+  const read = (rows: string[]) =>
+    parseDocument(`---\n${rows.join("\n").replace(/\n?$/, "\n")}---\n`);
+  let parsed = read(body);
+  // unrecorded_exclude is read on its own (readUnrecordedExclude): when
+  // the whole does not read, as with *.log unquoted, it is read without
+  // that key, so that only the list of unrecorded files stops (ADR-133).
+  if (!parsed.ok || parsed.frontmatter === null)
+    parsed = read(withoutKey(body, UNRECORDED_EXCLUDE));
   if (!parsed.ok || parsed.frontmatter === null) {
     return {
       state: "invalid",

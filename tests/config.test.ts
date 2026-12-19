@@ -338,6 +338,8 @@ test("unrecorded_exclude: what cannot be read is told, and parseConfig is not ch
     "format: 2\nunrecorded_exclude:\n  - *.log\n  - !keep\ntimezone: UTC\n",
     "unrecorded_exclude:\n- *.log\n# note\nformat: 2\n",
     "format: 2\nunrecorded_exclude: [\n  a,\n  *b]\n",
+    // An anchor on the key that another key uses: the whole reads.
+    "unrecorded_exclude: &x [a]\nformat: 2\nother: *x\n",
   ])
     expect([text, parseConfig(text).state]).toEqual([text, "ok"]);
   expect(
