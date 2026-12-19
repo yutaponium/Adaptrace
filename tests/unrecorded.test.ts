@@ -6,7 +6,7 @@ import { cp, mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { unrecorded } from "../src/analysis/unrecorded";
+import { isHomePlace, unrecorded } from "../src/analysis/unrecorded";
 import { run } from "../src/cli";
 import { loadBundle } from "../src/core/bundle";
 
@@ -590,6 +590,19 @@ describe("the root (R2, FR-001a)", () => {
     expect(
       (await listed(join(alias, ".adaptrace"), "--root", alias)).files,
     ).toEqual(LISTED);
+  });
+
+  test("where home directories are kept counts as a home directory, whatever HOME says", () => {
+    for (const dir of [
+      "/home/u",
+      "/Users/u",
+      "C:\\Users\\u",
+      "c:\\users\\u",
+      "/root",
+    ])
+      expect([dir, isHomePlace(dir)]).toEqual([dir, true]);
+    for (const dir of ["/home", "/home/u/proj", "/Users", "/srv/u", "/"])
+      expect([dir, isHomePlace(dir)]).toEqual([dir, false]);
   });
 
   test("every name of the home directory is checked (HOME set elsewhere)", async () => {

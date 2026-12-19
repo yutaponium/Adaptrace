@@ -12,7 +12,15 @@ import {
   statSync,
 } from "node:fs";
 import { homedir } from "node:os";
-import { basename, dirname, join, relative, resolve, sep } from "node:path";
+import {
+  basename,
+  dirname,
+  join,
+  relative,
+  resolve,
+  sep,
+  win32,
+} from "node:path";
 import type { Failure } from "../checks/refusal";
 import { why } from "../checks/refusal";
 import type { Bundle } from "../core/bundle";
@@ -76,15 +84,35 @@ export function defaultRoot(bundleRoot: string): string {
 
 // The home directory or the file system root: far more than a workspace.
 // Every name the home directory goes by is checked (HOME, USERPROFILE and
-// the system's), as one may be set elsewhere (MSYS2, an MCP client).
+// homedir()), and so is where home directories are kept (/home/<name>,
+// /Users/<name>, C:\Users\<name>, /root), as HOME may be set elsewhere
+// (MSYS2, an MCP client starting the server with another HOME) and Bun's
+// homedir() and userInfo() give HOME too.
 function tooWide(dir: string): boolean {
   if (dirname(dir) === dir) return true;
   const real = realDir(dir);
   // HOME read now, not when the process started (Bun's homedir caches it).
+  if (isHomePlace(real)) return true;
   const homes = [process.env.HOME, process.env.USERPROFILE, homedir()];
   return homes.some(
     (home) =>
       home !== undefined && home !== "" && realDir(resolve(home)) === real,
+  );
+}
+
+// A directory where home directories are kept: a child of /home or
+// /Users, a child of a drive's Users, or /root.
+export function isHomePlace(dir: string): boolean {
+  // A drive path is read as Windows reads it, on any platform.
+  const parent = /^[A-Za-z]:[\\/]/.test(dir)
+    ? win32.dirname(dir)
+    : dirname(dir);
+  if (parent === dir) return false;
+  return (
+    dir === "/root" ||
+    parent === "/home" ||
+    parent === "/Users" ||
+    /^[A-Za-z]:\\Users$/i.test(parent)
   );
 }
 
