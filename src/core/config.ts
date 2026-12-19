@@ -5,6 +5,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseDocument } from "./frontmatter";
+import { type ExcludeRule, parseIgnoreLine } from "./ignore";
 import { zoneOffset } from "./time";
 
 export const CONFIG_FILE = "adaptrace.yml";
@@ -146,13 +147,14 @@ export function unusableConfig(
       };
 }
 
-export function parseConfig(
+// The lines of the mapping in adaptrace.yml. The YAML is read as a
+// frontmatter is, without another dependency. Document markers, as YAML
+// linters add them, go: a start marker (---) after comments, blank lines
+// or directives, and an end marker (--- or ...) before comments and blank
+// lines. Line by line, in linear time.
+function configLines(
   text: string,
-): Exclude<BundleConfig, { state: "missing" }> {
-  // The YAML is read as a frontmatter is, without another dependency.
-  // Document markers, as YAML linters add them, go: a start marker (---)
-  // after comments, blank lines or directives, and an end marker (--- or
-  // ...) before comments and blank lines. Line by line, in linear time.
+): { ok: true; body: string[] } | { ok: false; message: string } {
   const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
   const marker = (l: string) => /^(---|\.\.\.)[ \t]*$/.test(l);
   const aside = (l: string) => /^[ \t]*([#%].*)?$/.test(l);
@@ -166,10 +168,19 @@ export function parseConfig(
   // Another document marker would end the mapping early: one document only.
   if (body.some(marker)) {
     return {
-      state: "invalid",
+      ok: false,
       message: `${CONFIG_FILE} has more than one YAML document`,
     };
   }
+  return { ok: true, body };
+}
+
+export function parseConfig(
+  text: string,
+): Exclude<BundleConfig, { state: "missing" }> {
+  const lines = configLines(text);
+  if (!lines.ok) return { state: "invalid", message: lines.message };
+  const body = lines.body;
   const yaml = body.join("\n");
   // YAML forbids a key twice; readers would take different values.
   if (
@@ -292,4 +303,82 @@ export function planTimezone(
     };
   }
   return { text: next, before, after: value, changed: true };
+}
+
+// The key of the patterns that leave files out of the list of unrecorded
+// files (specs/002-unrecorded-files, research.md R5).
+export const UNRECORDED_EXCLUDE = "unrecorded_exclude";
+
+// The patterns of unrecorded_exclude in the adaptrace.yml at `root`, as
+// rules matched from the root of the scope (base ""). Read apart from
+// parseConfig, so that a mistake here stops only the list of unrecorded
+// files, and so that a format this version cannot read does not hide them:
+// only the mapping is needed. No file means no pattern; a file that cannot
+// be read, or is not a YAML mapping, means the patterns are unknown.
+export function readUnrecordedExclude(
+  root: string,
+):
+  | { ok: true; rules: ExcludeRule[]; written: boolean }
+  | { ok: false; message: string } {
+  let text: string;
+  try {
+    text = readFileSync(join(root, CONFIG_FILE), "utf8");
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") {
+      return { ok: true, rules: [], written: false };
+    }
+    return {
+      ok: false,
+      message: `${CONFIG_FILE} cannot be read: ${(e as Error).message}`,
+    };
+  }
+  const lines = configLines(text);
+  if (!lines.ok) return { ok: false, message: lines.message };
+  const key = TOP_KEY(UNRECORDED_EXCLUDE);
+  if (
+    lines.body.filter((l) => key.test(l)).length > 1 ||
+    lines.body.some((l) =>
+      new RegExp(`^\\{.*\\b${UNRECORDED_EXCLUDE}\\b`).test(l),
+    )
+  ) {
+    return {
+      ok: false,
+      message: `${CONFIG_FILE} has ${UNRECORDED_EXCLUDE} more than once, or in a flow mapping`,
+    };
+  }
+  const parsed = parseDocument(
+    `---\n${lines.body.join("\n").replace(/\n?$/, "\n")}---\n`,
+  );
+  if (!parsed.ok || parsed.frontmatter === null) {
+    return { ok: false, message: `${CONFIG_FILE} is not a YAML mapping` };
+  }
+  const value = parsed.frontmatter[UNRECORDED_EXCLUDE];
+  if (value === undefined || value === null) {
+    return { ok: true, rules: [], written: false };
+  }
+  if (!Array.isArray(value)) {
+    return {
+      ok: false,
+      message: `${CONFIG_FILE}: ${UNRECORDED_EXCLUDE} is not a list of patterns`,
+    };
+  }
+  const rules: ExcludeRule[] = [];
+  for (const [i, item] of value.entries()) {
+    const at = `${UNRECORDED_EXCLUDE}[${i}]`;
+    if (typeof item !== "string") {
+      return {
+        ok: false,
+        message: `${CONFIG_FILE}: ${at} is not a string`,
+      };
+    }
+    const line = parseIgnoreLine(item, "", `${CONFIG_FILE} ${at}`);
+    if (!line.ok) {
+      return {
+        ok: false,
+        message: `${CONFIG_FILE}: ${at} is not a pattern: ${line.error}`,
+      };
+    }
+    if (line.rule !== null) rules.push(line.rule);
+  }
+  return { ok: true, rules, written: true };
 }

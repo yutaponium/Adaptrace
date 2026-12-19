@@ -1,0 +1,189 @@
+// Patterns written as .gitignore writes them (gitignore(5)), read without
+// git: the list of unrecorded files leaves out what a .gitignore names and
+// what unrecorded_exclude in adaptrace.yml names (specs/002-unrecorded-
+// files, research.md R4, R5). Only the file is read: not git's history,
+// .git/info/exclude nor core.excludesFile, so the same files give the same
+// result everywhere.
+
+// One line, parsed (data-model.md, ExcludeRule).
+export interface ExcludeRule {
+  // Where it was written: a .gitignore and its line, or adaptrace.yml and
+  // the item.
+  source: string;
+  // The directory it is matched from, relative to the root of the scope
+  // with "/" between names; "" for the root itself.
+  base: string;
+  // Written with "!": it takes a path back in.
+  negate: boolean;
+  // Written with a trailing "/": it matches directories only.
+  directoryOnly: boolean;
+  // Written with a "/" at the start or in the middle: matched against the
+  // path from base; otherwise against the name, at any depth.
+  anchored: boolean;
+  pattern: RegExp;
+}
+
+export type ParsedLine =
+  { ok: true; rule: ExcludeRule | null } | { ok: false; error: string };
+
+// A line of a .gitignore, or an item of unrecorded_exclude. A blank line
+// and a comment give no rule.
+export function parseIgnoreLine(
+  line: string,
+  base: string,
+  source: string,
+): ParsedLine {
+  let text = line.replace(/\r$/, "");
+  // Trailing spaces go, unless escaped with a backslash.
+  text = text.replace(/(?<!\\)[ \t]+$/, "");
+  if (text === "" || text.startsWith("#")) return { ok: true, rule: null };
+  let negate = false;
+  if (text.startsWith("!")) {
+    negate = true;
+    text = text.slice(1);
+  } else if (text.startsWith("\\!") || text.startsWith("\\#")) {
+    text = text.slice(1);
+  }
+  let directoryOnly = false;
+  if (text.endsWith("/") && !text.endsWith("\\/")) {
+    directoryOnly = true;
+    text = text.replace(/\/+$/, "");
+  }
+  if (text === "") return { ok: true, rule: null };
+  const anchored = text.includes("/");
+  if (text.startsWith("/")) text = text.slice(1);
+  const pattern = globToRegExp(text);
+  if (typeof pattern === "string") return { ok: false, error: pattern };
+  return {
+    ok: true,
+    rule: { source, base, negate, directoryOnly, anchored, pattern },
+  };
+}
+
+// A glob as a regular expression over a path with "/" between names: "*"
+// and "?" stop at "/", "[...]" is a class of one character (not "/"), and
+// "**" is any number of directories when it stands for a whole name (at
+// the start "**/", at the end "/**", in the middle "/**/"); anywhere else
+// it is "*". A string is returned for a pattern that cannot be read.
+function globToRegExp(glob: string): RegExp | string {
+  let out = "";
+  let i = 0;
+  const atNameStart = () => i === 0 || glob[i - 1] === "/";
+  while (i < glob.length) {
+    const c = glob[i] as string;
+    if (c === "*" && glob[i + 1] === "*" && atNameStart()) {
+      const after = glob[i + 2];
+      if (after === undefined) {
+        // "**" at the end: everything below ("a/**"), or everything ("**").
+        out += ".*";
+        i += 2;
+        continue;
+      }
+      if (after === "/") {
+        // "**/": no directory or any number of them.
+        out += "(?:.*/)?";
+        i += 3;
+        continue;
+      }
+    }
+    if (c === "*") {
+      out += "[^/]*";
+      // Any run of stars that is not "**" standing for a name is one star.
+      while (glob[i + 1] === "*") i++;
+      i++;
+      continue;
+    }
+    if (c === "?") {
+      out += "[^/]";
+      i++;
+      continue;
+    }
+    if (c === "\\") {
+      const next = glob[i + 1];
+      if (next === undefined) return `'${glob}' ends with a backslash`;
+      out += escapeChar(next);
+      i += 2;
+      continue;
+    }
+    if (c === "[") {
+      const parsed = bracket(glob, i);
+      if (parsed === null) return `'${glob}' has a [ with no closing ]`;
+      out += parsed.source;
+      i = parsed.end;
+      continue;
+    }
+    out += escapeChar(c);
+    i++;
+  }
+  return new RegExp(`^${out}$`, "s");
+}
+
+function escapeChar(c: string): string {
+  return /[\\^$.*+?()[\]{}|/-]/.test(c) ? `\\${c}` : c;
+}
+
+// A bracket expression from `start` (the "["), as a class that never
+// matches "/", and the index after its "]"; null when it is not closed.
+function bracket(
+  glob: string,
+  start: number,
+): { source: string; end: number } | null {
+  let i = start + 1;
+  let negate = false;
+  if (glob[i] === "!" || glob[i] === "^") {
+    negate = true;
+    i++;
+  }
+  let body = "";
+  let first = true;
+  while (i < glob.length) {
+    const c = glob[i] as string;
+    // A "]" first in the class is a character of it.
+    if (c === "]" && !first) {
+      return {
+        source: negate ? `(?!/)[^${body}]` : `(?!/)[${body}]`,
+        end: i + 1,
+      };
+    }
+    first = false;
+    if (c === "\\") {
+      const next = glob[i + 1];
+      if (next === undefined) return null;
+      body += `\\${next}`;
+      i += 2;
+      continue;
+    }
+    // A range keeps its "-"; any other character of the class is escaped.
+    if (c === "-" && body !== "" && glob[i + 1] !== "]") {
+      body += "-";
+      i++;
+      continue;
+    }
+    body += /[\\\]^-]/.test(c) ? `\\${c}` : c;
+    i++;
+  }
+  return null;
+}
+
+// What the rules say of a path: the last rule that matches decides, as in
+// git. `path` is relative to the root of the scope, with "/" between
+// names; rules from a deeper .gitignore come after those of its parents.
+export function ruleVerdict(
+  rules: readonly ExcludeRule[],
+  path: string,
+  isDirectory: boolean,
+): "exclude" | "include" | "none" {
+  let verdict: "exclude" | "include" | "none" = "none";
+  for (const rule of rules) {
+    if (rule.directoryOnly && !isDirectory) continue;
+    let rel: string;
+    if (rule.base === "") rel = path;
+    else if (path.startsWith(`${rule.base}/`))
+      rel = path.slice(rule.base.length + 1);
+    else continue;
+    const subject = rule.anchored ? rel : rel.slice(rel.lastIndexOf("/") + 1);
+    if (rule.pattern.test(subject))
+      verdict = rule.negate ? "include" : "exclude";
+  }
+  return verdict;
+}

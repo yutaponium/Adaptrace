@@ -39,6 +39,10 @@ Commands:
                       deprecated ones, dependencies already reached through others, and
                       documents with no dependency to or from a live one; those a person
                       kept (health_kept) are shown apart, with the reason
+  unrecorded [bundle] List files no document names in resource or sources[].resource:
+                      in the workspace (--root), without what .gitignore,
+                      unrecorded_exclude in adaptrace.yml, hidden names, node_modules and
+                      other bundles leave out; writes nothing
   progress <request>  For a change request, which documents it reaches are reviewed, can
                       be reviewed now, or wait for others upstream; exits 1 until all are
                       (0 when no document depends on it yet)
@@ -113,14 +117,16 @@ Commands:
   mcp [bundle]        Run an MCP server over stdio for AI agents (read and propose only)
 
 Options:
-  --format <format>   validate, impact, assess, extract, stale, health, sync, migrate,
-                      new, supersede, stamp, set, link, review, today, info, log, config, body,
-                      index:
+  --format <format>   validate, impact, assess, extract, stale, health, unrecorded, sync,
+                      migrate, new, supersede, stamp, set, link, review, today, info, log,
+                      config, body, index:
                       text | json (default text)
                       graph: mermaid | json (default mermaid)
                       board, estimate, progress: text | markdown | json (default text)
                       list: text | markdown | csv | json (default text)
                       conflicts, meeting, coverage: text | markdown | json (default text)
+  --root <dir>        unrecorded: the root of the files to list (default the bundle's
+                      parent, or the bundle when it holds .git)
   --backlog <dir>     sync, board, estimate, stale, coverage, mcp: the Backlog.md directory
                       (default ${DEFAULT_BACKLOG})
   --direction <dir>   sync: both | import | export (default both)
@@ -266,7 +272,7 @@ Options:
   --timeout <sec>     assess, extract, estimate, conflicts, meeting: time limit for each --llm call
                       (default 300)
   --bundle <dir>      The bundle directory (default ${DEFAULT_BUNDLE}). For
-                      validate, graph, stale, health and migrate it can also be given as
-                      [bundle]
+                      validate, graph, stale, health, unrecorded and migrate it can also be
+                      given as [bundle]
   -h, --help          Show this help
   -v, --version       Show the version`;

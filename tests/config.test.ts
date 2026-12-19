@@ -1,11 +1,16 @@
 // adaptrace config: the timezone of adaptrace.yml set or removed (ADR-118),
 // and info --timezone.
 import { afterEach, expect, mock, spyOn, test } from "bun:test";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { run } from "../src/cli";
-import { configText, parseConfig, planTimezone } from "../src/core/config";
+import {
+  configText,
+  parseConfig,
+  planTimezone,
+  readUnrecordedExclude,
+} from "../src/core/config";
 import { zonedDate } from "../src/core/time";
 
 const dirs: string[] = [];
@@ -251,4 +256,86 @@ test("every command words the state of adaptrace.yml alike", async () => {
     }
     expect([...errors]).toHaveLength(1);
   }
+});
+
+// unrecorded_exclude (specs/002-unrecorded-files, research.md R5): read
+// apart from parseConfig, so a mistake stops only the list of unrecorded
+// files, and a format this version cannot read does not hide the patterns.
+test("unrecorded_exclude: no file, no key and an empty list give no rule", async () => {
+  expect(readUnrecordedExclude(await bundle(""))).toEqual({
+    ok: true,
+    rules: [],
+    written: false,
+  });
+  expect(readUnrecordedExclude(await bundle())).toEqual({
+    ok: true,
+    rules: [],
+    written: false,
+  });
+  const empty = readUnrecordedExclude(
+    await bundle("format: 2\nunrecorded_exclude: []\n"),
+  );
+  expect(empty).toEqual({ ok: true, rules: [], written: true });
+});
+
+test("unrecorded_exclude: a list of patterns, matched from the root", async () => {
+  const read = readUnrecordedExclude(
+    await bundle('format: 2\nunrecorded_exclude:\n  - src/\n  - "*.ts"\n'),
+  );
+  if (!read.ok) throw new Error(read.message);
+  expect(
+    read.rules.map((r) => [r.source, r.base, r.directoryOnly, r.anchored]),
+  ).toEqual([
+    ["adaptrace.yml unrecorded_exclude[0]", "", true, false],
+    ["adaptrace.yml unrecorded_exclude[1]", "", false, false],
+  ]);
+});
+
+test("unrecorded_exclude: read even when format is not one this version reads", async () => {
+  for (const format of ["x", "99"]) {
+    const dir = await bundle(`format: ${format}\nunrecorded_exclude: [src/]\n`);
+    const read = readUnrecordedExclude(dir);
+    expect(read.ok && read.rules.length).toBe(1);
+  }
+});
+
+test("unrecorded_exclude: what cannot be read is told, and parseConfig is not changed", async () => {
+  const cases: [string, string][] = [
+    ["format: 2\nunrecorded_exclude: src/\n", "is not a list of patterns"],
+    [
+      "format: 2\nunrecorded_exclude: [src/, 3]\n",
+      "unrecorded_exclude[1] is not a string",
+    ],
+    [
+      'format: 2\nunrecorded_exclude: ["[abc"]\n',
+      "unrecorded_exclude[0] is not a pattern",
+    ],
+    [
+      "format: 2\nunrecorded_exclude: [a]\nunrecorded_exclude: [b]\n",
+      "more than once",
+    ],
+    [
+      "{format: 2, unrecorded_exclude: [a]}\n",
+      "more than once, or in a flow mapping",
+    ],
+    ["- a\n", "is not a YAML mapping"],
+    ["format: 2\nunrecorded_exclude: [\n", "is not a YAML mapping"],
+  ];
+  for (const [text, message] of cases) {
+    const read = readUnrecordedExclude(await bundle(text));
+    expect(read.ok).toBe(false);
+    if (!read.ok) expect(read.message).toContain(message);
+  }
+  // The format is still read as before: the key is not its business.
+  expect(parseConfig("format: 2\nunrecorded_exclude: [src/, 3]\n").state).toBe(
+    "ok",
+  );
+});
+
+test("unrecorded_exclude: a directory in place of adaptrace.yml cannot be read", async () => {
+  const dir = await bundle("");
+  await mkdir(join(dir, "adaptrace.yml"));
+  const read = readUnrecordedExclude(dir);
+  expect(read.ok).toBe(false);
+  if (!read.ok) expect(read.message).toContain("cannot be read");
 });

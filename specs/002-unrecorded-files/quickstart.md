@@ -12,7 +12,7 @@
 ```bash
 W=$(mktemp -d)
 mkdir -p "$W/pm" && echo x > "$W/pm/wbs.xlsx"
-bun src/cli.ts init "$W/.adaptrace" --write
+bun src/cli.ts init "$W/.adaptrace"
 bun src/cli.ts unrecorded "$W/.adaptrace"
 ```
 

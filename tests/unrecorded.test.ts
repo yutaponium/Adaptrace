@@ -1,0 +1,448 @@
+// adaptrace unrecorded and the MCP tool unrecorded_files: the files no
+// document names (specs/002-unrecorded-files).
+import { afterEach, describe, expect, mock, spyOn, test } from "bun:test";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { unrecorded } from "../src/analysis/unrecorded";
+import { run } from "../src/cli";
+import { loadBundle } from "../src/core/bundle";
+
+const FIXTURE = "tests/fixtures/unrecorded";
+// The files the fixture lists: what no document points at.
+const LISTED = [
+  ".adaptrace/attachments/memo.pdf",
+  "README.md",
+  "pm/orphan.xlsx",
+  "pm/schedule.mpp",
+];
+
+const dirs: string[] = [];
+afterEach(async () => {
+  for (const d of dirs.splice(0)) await rm(d, { recursive: true, force: true });
+});
+
+async function temp(prefix = "adaptrace-unrecorded-") {
+  const dir = await mkdtemp(join(tmpdir(), prefix));
+  dirs.push(dir);
+  return dir;
+}
+
+// A copy of the fixture, with what git would not keep in it: a file the
+// .gitignore names, and node_modules.
+async function workspace() {
+  const dir = await temp();
+  await cp(FIXTURE, dir, { recursive: true });
+  await writeFile(join(dir, "build.tmp"), "ignored\n");
+  await mkdir(join(dir, "node_modules/x"), { recursive: true });
+  await writeFile(join(dir, "node_modules/x/index.js"), "\n");
+  return { dir, bundle: join(dir, ".adaptrace") };
+}
+
+async function doc(file: string, frontmatter: string, body = "Body.\n") {
+  await mkdir(dirname(file), { recursive: true });
+  await writeFile(
+    file,
+    `---\ntype: Task\ntitle: T\n${frontmatter}generated: { by: human:sato, at: 2026-12-20T10:00:00+09:00 }\n---\n\n${body}`,
+  );
+}
+
+async function cli(args: string[]) {
+  const out = spyOn(console, "log").mockImplementation(() => {});
+  const err = spyOn(console, "error").mockImplementation(() => {});
+  const code = await run(args);
+  const text = out.mock.calls.map((c) => String(c[0])).join("\n");
+  const error = err.mock.calls.map((c) => String(c[0])).join("\n");
+  mock.restore();
+  return { code, text, error };
+}
+
+async function listed(bundle: string, ...args: string[]) {
+  const r = await cli(["unrecorded", bundle, ...args, "--format", "json"]);
+  if (r.code !== 0) throw new Error(`exit ${r.code}: ${r.error}`);
+  return JSON.parse(r.text) as {
+    root: string;
+    bundle: string;
+    files: string[];
+    unreadable: { path: string; reason: string }[];
+    excluded: Record<string, number>;
+  };
+}
+
+// Every file under `dir` with its content, to tell nothing was written.
+function snapshot(dir: string): Map<string, string> {
+  const out = new Map<string, string>();
+  const walk = (d: string) => {
+    for (const name of readdirSync(d)) {
+      const p = join(d, name);
+      if (statSync(p).isDirectory()) walk(p);
+      else out.set(p, readFileSync(p, "latin1"));
+    }
+  };
+  walk(dir);
+  return out;
+}
+
+describe("the list (US1)", () => {
+  test("lists the files no document points at, and no other (US1 1-4)", async () => {
+    const { dir, bundle } = await workspace();
+    const json = await listed(bundle);
+    expect(json.root).toBe(resolve(dir));
+    expect(json.bundle).toBe(resolve(bundle));
+    // wbs.xlsx: resource without a sha256. plan.mpp: sources. old.xlsx: a
+    // deprecated document. schedule.mpp is named without ./, so listed.
+    expect(json.files).toEqual(LISTED);
+    expect(json.unreadable).toEqual([]);
+    expect(json.excluded).toEqual({
+      bundle: 7,
+      otherBundles: 1,
+      hidden: 3,
+      gitignore: 1,
+      config: 0,
+    });
+  });
+
+  test("writes nothing (US1 5), and gives the same list each time (SC-002)", async () => {
+    const { dir, bundle } = await workspace();
+    const before = snapshot(dir);
+    const first = await listed(bundle);
+    const second = await listed(bundle);
+    expect(second).toEqual(first);
+    expect(snapshot(dir)).toEqual(before);
+  });
+
+  test("says when nothing is unrecorded (US1 6)", async () => {
+    const dir = await temp();
+    const bundle = join(dir, ".adaptrace");
+    expect((await cli(["init", bundle])).code).toBe(0);
+    const r = await cli(["unrecorded", bundle]);
+    expect(r.code).toBe(0);
+    expect(r.text).toBe("0 unrecorded files");
+  });
+
+  test("the text output: the files, what could not be read, the count", async () => {
+    const { bundle } = await workspace();
+    await writeFile(join(bundle, "tasks/broken.md"), "---\na: [\n---\n");
+    const r = await cli(["unrecorded", bundle]);
+    expect(r.code).toBe(0);
+    expect(r.text.split("\n")).toEqual([
+      ...LISTED,
+      "Could not read, the list may be incomplete: .adaptrace/tasks/broken.md",
+      "4 unrecorded files",
+    ]);
+  });
+
+  test("points to unrecorded_exclude from 20 files on, when it is not written", async () => {
+    const { dir, bundle } = await workspace();
+    for (let i = 0; i < 16; i++) await writeFile(join(dir, `f${i}.txt`), "x");
+    const r = await cli(["unrecorded", bundle]);
+    expect(r.text).toContain("20 unrecorded files");
+    expect(r.text).toContain("add patterns to unrecorded_exclude");
+  });
+});
+
+describe("what points at a file (ER-001 - ER-005)", () => {
+  test("several documents, file:/// URIs and \\ point at a file; %20 is read as written", async () => {
+    const { dir, bundle } = await workspace();
+    await writeFile(join(dir, "pm/a b.xlsx"), "x");
+    await writeFile(join(dir, "pm/a%20b.xlsx"), "x");
+    await writeFile(join(dir, "pm/win.xlsx"), "x");
+    await doc(
+      join(bundle, "tasks/uri.md"),
+      `resource: ${pathToFileURL(join(dir, "pm/orphan.xlsx")).href}\n`,
+    );
+    await doc(
+      join(bundle, "tasks/win.md"),
+      "resource: '..\\..\\pm\\win.xlsx'\n",
+    );
+    await doc(
+      join(bundle, "tasks/encoded.md"),
+      "resource: ../../pm/a%20b.xlsx\n",
+    );
+    await doc(join(bundle, "tasks/again.md"), "resource: ../../pm/wbs.xlsx\n");
+    const files = (await listed(bundle)).files;
+    expect(files).not.toContain("pm/orphan.xlsx");
+    expect(files).not.toContain("pm/win.xlsx");
+    // The value is read as written: a%20b.xlsx is pointed at, a b.xlsx is not.
+    expect(files).toContain("pm/a b.xlsx");
+    expect(files).not.toContain("pm/a%20b.xlsx");
+  });
+
+  test("a document naming itself or a missing file changes nothing", async () => {
+    const { bundle } = await workspace();
+    await doc(join(bundle, "tasks/self.md"), "resource: ./self.md\n");
+    await doc(join(bundle, "tasks/gone.md"), "resource: ../../pm/gone.xlsx\n");
+    expect((await listed(bundle)).files).toEqual(LISTED);
+  });
+});
+
+describe("what is left out (FR-003, FR-004, FR-004a, FR-004b)", () => {
+  test("the bundle's .md and .md.body files; .md files outside the bundle are listed", async () => {
+    const { dir, bundle } = await workspace();
+    await writeFile(join(bundle, "tasks/wbs.md.body"), "body\n");
+    await writeFile(join(dir, "pm/notes.md"), "notes\n");
+    const files = (await listed(bundle)).files;
+    expect(files).not.toContain(".adaptrace/tasks/wbs.md.body");
+    expect(files).toContain("pm/notes.md");
+    expect(files).toContain("README.md");
+  });
+
+  test("hidden names and node_modules; the hidden bundle is entered", async () => {
+    const { dir, bundle } = await workspace();
+    await writeFile(join(bundle, ".DS_Store"), "x");
+    const files = (await listed(bundle)).files;
+    expect(files).toContain(".adaptrace/attachments/memo.pdf");
+    expect(files.some((f) => f.startsWith(".vscode/"))).toBe(false);
+    expect(files.some((f) => f.startsWith("node_modules/"))).toBe(false);
+    expect(files).not.toContain(".adaptrace/.DS_Store");
+    expect(files).not.toContain(".gitignore");
+    expect(dir).toBeTruthy();
+  });
+
+  test("a bundle under a hidden directory: the bundle is listed, the rest of that directory is not", async () => {
+    const dir = await temp();
+    const bundle = join(dir, ".config/adaptrace");
+    await mkdir(join(bundle, "files"), { recursive: true });
+    await writeFile(join(bundle, "adaptrace.yml"), "format: 2\n");
+    await writeFile(join(bundle, "files/a.pdf"), "x");
+    await writeFile(join(dir, ".config/other.json"), "{}");
+    await writeFile(join(dir, "top.txt"), "x");
+    const files = (await listed(bundle, "--root", dir)).files;
+    expect(files).toEqual([".config/adaptrace/files/a.pdf", "top.txt"]);
+  });
+
+  test("another bundle is left out whole; one nested in the bundle is read as stale reads it", async () => {
+    const { bundle } = await workspace();
+    const nested = join(bundle, "sub");
+    await mkdir(nested, { recursive: true });
+    await writeFile(join(nested, "adaptrace.yml"), "format: 2\n");
+    await writeFile(join(nested, "x.pdf"), "x");
+    await doc(join(nested, "points.md"), "resource: ../../pm/orphan.xlsx\n");
+    const json = await listed(bundle);
+    expect(json.files).not.toContain(".adaptrace/sub/x.pdf");
+    // loadBundle reads the nested documents as the bundle's, as stale does.
+    expect(json.files).not.toContain("pm/orphan.xlsx");
+    expect(json.files.some((f) => f.startsWith("examples/"))).toBe(false);
+    expect(json.excluded.otherBundles).toBe(2);
+  });
+
+  test("a .gitignore below is read from its own directory", async () => {
+    const { dir, bundle } = await workspace();
+    await mkdir(join(dir, "sub"), { recursive: true });
+    await writeFile(join(dir, "sub/.gitignore"), "*.log\n");
+    await writeFile(join(dir, "sub/a.log"), "x");
+    await writeFile(join(dir, "a.log"), "x");
+    const files = (await listed(bundle)).files;
+    expect(files).toContain("a.log");
+    expect(files).not.toContain("sub/a.log");
+  });
+
+  test("a file the .gitignore names is left out even when a document points at it", async () => {
+    const { dir, bundle } = await workspace();
+    await writeFile(join(dir, "pm/plan.tmp"), "x");
+    await doc(join(bundle, "tasks/tmp.md"), "resource: ../../pm/plan.tmp\n");
+    expect((await listed(bundle)).files).toEqual(LISTED);
+  });
+
+  test("a .gitignore that cannot be read refuses the list", async () => {
+    for (const make of [
+      (p: string) => mkdir(p),
+      (p: string) => writeFile(p, Buffer.from([0xff, 0xfe, 0x2a])),
+    ]) {
+      const { dir, bundle } = await workspace();
+      await rm(join(dir, ".gitignore"));
+      await make(join(dir, ".gitignore"));
+      const r = await cli(["unrecorded", bundle, "--format", "json"]);
+      expect(r.code).toBe(1);
+      expect(JSON.parse(r.text).refused).toMatchObject([
+        { code: "unreadable-file", action: "fix-by-hand", path: ".gitignore" },
+      ]);
+    }
+  });
+});
+
+describe("documents and settings that cannot be read (FR-005a, FR-008)", () => {
+  test("a document whose frontmatter cannot be read is told, and the exit is 0", async () => {
+    const { bundle } = await workspace();
+    await writeFile(join(bundle, "tasks/broken.md"), "---\na: [\n---\n");
+    await writeFile(join(bundle, "index.md"), "---\na: [\n---\n");
+    const json = await listed(bundle);
+    // index.md names no file: only documents are told.
+    expect(json.unreadable).toEqual([
+      { path: ".adaptrace/tasks/broken.md", reason: "frontmatter" },
+    ]);
+  });
+
+  test("adaptrace.yml that is not a mapping, or a directory, refuses the list", async () => {
+    for (const make of [
+      (p: string) => writeFile(p, "- a\n"),
+      async (p: string) => {
+        await rm(p);
+        await mkdir(p);
+      },
+    ]) {
+      const { bundle } = await workspace();
+      await make(join(bundle, "adaptrace.yml"));
+      const r = await cli(["unrecorded", bundle, "--format", "json"]);
+      expect(r.code).toBe(1);
+      expect(JSON.parse(r.text).refused).toMatchObject([
+        { code: "invalid-config", action: "fix-by-hand" },
+      ]);
+    }
+  });
+
+  test("a format this version does not read, an older one, or no adaptrace.yml: the list all the same", async () => {
+    for (const config of ["format: x\n", "format: 99\n", "format: 1\n", null]) {
+      const { bundle } = await workspace();
+      if (config === null) await rm(join(bundle, "adaptrace.yml"));
+      else await writeFile(join(bundle, "adaptrace.yml"), config);
+      expect((await listed(bundle)).files).toEqual(LISTED);
+    }
+  });
+
+  test("unrecorded_exclude works when format cannot be read", async () => {
+    const { bundle } = await workspace();
+    await writeFile(
+      join(bundle, "adaptrace.yml"),
+      "format: x\nunrecorded_exclude: [pm/]\n",
+    );
+    expect((await listed(bundle)).files).toEqual([
+      ".adaptrace/attachments/memo.pdf",
+      "README.md",
+    ]);
+  });
+});
+
+describe("unrecorded_exclude (US3, FR-011, FR-011a)", () => {
+  test("a pattern leaves files out; removing it brings them back (US3 1-3)", async () => {
+    const { dir, bundle } = await workspace();
+    await mkdir(join(dir, "src/deep"), { recursive: true });
+    await writeFile(join(dir, "src/a.ts"), "x");
+    await writeFile(join(dir, "src/deep/b.ts"), "x");
+    await writeFile(join(dir, "c.ts"), "x");
+    const config = join(bundle, "adaptrace.yml");
+    expect((await listed(bundle)).files).toContain("src/deep/b.ts");
+    await writeFile(
+      config,
+      "format: 2\nunrecorded_exclude:\n  - src/\n  - pm/orphan.xlsx\n",
+    );
+    const json = await listed(bundle);
+    expect(json.files).toEqual([
+      ".adaptrace/attachments/memo.pdf",
+      "README.md",
+      "c.ts",
+      "pm/schedule.mpp",
+    ]);
+    // src/ counts once: it is not entered.
+    expect(json.excluded.config).toBe(2);
+    await writeFile(config, 'format: 2\nunrecorded_exclude:\n  - "*.ts"\n');
+    expect((await listed(bundle)).files).toEqual(LISTED);
+    await writeFile(config, "format: 2\n");
+    expect((await listed(bundle)).files).toContain("src/a.ts");
+  });
+
+  test("! takes back what an earlier pattern left out, not what a .gitignore did", async () => {
+    const { bundle } = await workspace();
+    await writeFile(
+      join(bundle, "adaptrace.yml"),
+      'format: 2\nunrecorded_exclude: ["pm/", "!pm/", "!build.tmp"]\n',
+    );
+    const files = (await listed(bundle)).files;
+    expect(files).toContain("pm/orphan.xlsx");
+    expect(files).not.toContain("build.tmp");
+  });
+
+  test("a pattern that cannot be read refuses the list, naming it (US3 4, FR-011a)", async () => {
+    const { bundle } = await workspace();
+    await writeFile(
+      join(bundle, "adaptrace.yml"),
+      'format: 2\nunrecorded_exclude: ["src/", "[abc"]\n',
+    );
+    const r = await cli(["unrecorded", bundle, "--format", "json"]);
+    expect(r.code).toBe(1);
+    expect(JSON.parse(r.text).refused).toMatchObject([
+      { code: "invalid-config", action: "fix-by-hand", path: "adaptrace.yml" },
+    ]);
+    expect(r.error).toContain("unrecorded_exclude[1] is not a pattern");
+    // stale goes on as before.
+    expect((await cli(["stale", bundle, "--format", "json"])).code).toBe(0);
+  });
+});
+
+describe("the root (R2, FR-001a)", () => {
+  test("the bundle's parent, or the bundle when it holds .git", async () => {
+    for (const make of [
+      (p: string) => mkdir(p),
+      (p: string) => writeFile(p, "gitdir: elsewhere\n"),
+    ]) {
+      const dir = await temp();
+      await writeFile(join(dir, "outside.txt"), "x");
+      await mkdir(join(dir, "b"), { recursive: true });
+      await writeFile(join(dir, "b/adaptrace.yml"), "format: 2\n");
+      await writeFile(join(dir, "b/inside.txt"), "x");
+      expect((await listed(join(dir, "b"))).root).toBe(resolve(dir));
+      await make(join(dir, "b/.git"));
+      const json = await listed(join(dir, "b"));
+      expect(json.root).toBe(resolve(dir, "b"));
+      expect(json.files).toEqual(["inside.txt"]);
+    }
+  });
+
+  test("--root picks the root; one that is not a directory is a usage error", async () => {
+    const { dir, bundle } = await workspace();
+    const json = await listed(bundle, "--root", join(dir, "pm"));
+    expect(json.files).toEqual(["orphan.xlsx", "schedule.mpp"]);
+    const r = await cli([
+      "unrecorded",
+      bundle,
+      "--root",
+      join(dir, "README.md"),
+    ]);
+    expect(r.code).toBe(2);
+    expect(r.error).toContain("is not a directory");
+  });
+});
+
+test("a file stale tells about is never on the list (SC-003)", async () => {
+  const { dir, bundle } = await workspace();
+  await doc(join(bundle, "tasks/gone.md"), "resource: ../../pm/gone.xlsx\n");
+  const r = await cli(["stale", bundle, "--format", "json"]);
+  expect(r.code).toBe(0);
+  const stale = JSON.parse(r.text) as {
+    stale: { path: string; reasons: { kind: string; resource?: string }[] }[];
+  };
+  const told = stale.stale.flatMap((d) =>
+    d.reasons
+      .filter((x) => x.kind.startsWith("resource-") && x.resource)
+      .map((x) => resolve(bundle, dirname(d.path), x.resource as string)),
+  );
+  // Some files are told: the fixture's documents record no sha256.
+  expect(told.length).toBeGreaterThan(0);
+  const files = (await listed(bundle)).files.map((f) => resolve(dir, f));
+  for (const file of told) expect(files).not.toContain(file);
+});
+
+test("10000 files and 100 documents in less than 2 seconds (SC-004)", async () => {
+  const dir = await temp();
+  const bundle = join(dir, ".adaptrace");
+  await mkdir(join(bundle, "tasks"), { recursive: true });
+  await writeFile(join(bundle, "adaptrace.yml"), "format: 2\n");
+  for (let d = 0; d < 100; d++) {
+    await mkdir(join(dir, `d${d}`));
+    await Promise.all(
+      Array.from({ length: 100 }, (_, f) =>
+        writeFile(join(dir, `d${d}/f${f}.bin`), "x"),
+      ),
+    );
+    await doc(join(bundle, `tasks/t${d}.md`), `resource: ../../d${d}/f0.bin\n`);
+  }
+  const loaded = await loadBundle(bundle);
+  const start = performance.now();
+  const report = unrecorded(loaded);
+  const ms = performance.now() - start;
+  if ("error" in report) throw new Error(report.error);
+  expect(report.files.length).toBe(9900);
+  expect(ms).toBeLessThan(2000);
+});

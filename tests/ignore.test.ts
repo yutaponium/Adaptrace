@@ -1,0 +1,122 @@
+import { describe, expect, test } from "bun:test";
+import {
+  type ExcludeRule,
+  parseIgnoreLine,
+  ruleVerdict,
+} from "../src/core/ignore";
+
+// The rules of a .gitignore at `base`, line by line, as the list of
+// unrecorded files reads them (research.md R4).
+function rules(text: string, base = ""): ExcludeRule[] {
+  return text.split("\n").flatMap((line, i) => {
+    const parsed = parseIgnoreLine(line, base, `.gitignore:${i + 1}`);
+    return parsed.ok && parsed.rule !== null ? [parsed.rule] : [];
+  });
+}
+
+const excluded = (r: ExcludeRule[], path: string, dir = false) =>
+  ruleVerdict(r, path, dir) === "exclude";
+
+describe("lines that give no rule", () => {
+  test("blank lines, comments and trailing spaces", () => {
+    expect(rules("\n# a comment\n   \n")).toEqual([]);
+    expect(excluded(rules("a.txt   "), "a.txt")).toBe(true);
+    // An escaped space stays.
+    expect(excluded(rules("a\\ "), "a ")).toBe(true);
+    expect(excluded(rules("a\\ "), "a")).toBe(false);
+  });
+
+  test("\\# and \\! start a name", () => {
+    expect(excluded(rules("\\#a"), "#a")).toBe(true);
+    expect(excluded(rules("\\!a"), "!a")).toBe(true);
+  });
+
+  test("a [ with no closing ] cannot be read", () => {
+    const parsed = parseIgnoreLine("[abc", "", "x");
+    expect(parsed.ok).toBe(false);
+    if (!parsed.ok) expect(parsed.error).toContain("no closing ]");
+  });
+});
+
+describe("wildcards", () => {
+  test("* and ? stop at /", () => {
+    const r = rules("*.log\na?c");
+    expect(excluded(r, "x.log")).toBe(true);
+    expect(excluded(r, "dir/x.log")).toBe(true);
+    expect(excluded(r, "abc")).toBe(true);
+    expect(excluded(r, "abbc")).toBe(false);
+    expect(excluded(rules("/a*"), "ab/c")).toBe(false);
+    expect(excluded(rules("/a*"), "ab", true)).toBe(true);
+  });
+
+  test("[...] is a class of one character, with ranges and !", () => {
+    expect(excluded(rules("file[0-9].txt"), "file3.txt")).toBe(true);
+    expect(excluded(rules("file[0-9].txt"), "filea.txt")).toBe(false);
+    expect(excluded(rules("file[!0-9].txt"), "filea.txt")).toBe(true);
+    expect(excluded(rules("file[!0-9].txt"), "file3.txt")).toBe(false);
+    expect(excluded(rules("a[]]b"), "a]b")).toBe(true);
+    expect(excluded(rules("/a[!x]b"), "a/b")).toBe(false);
+  });
+
+  test("**/ at the start, /** at the end and /**/ in the middle", () => {
+    expect(excluded(rules("**/logs"), "logs", true)).toBe(true);
+    expect(excluded(rules("**/logs"), "a/b/logs", true)).toBe(true);
+    expect(excluded(rules("logs/**"), "logs/a/b.txt")).toBe(true);
+    expect(excluded(rules("logs/**"), "logs", true)).toBe(false);
+    expect(excluded(rules("a/**/b"), "a/b")).toBe(true);
+    expect(excluded(rules("a/**/b"), "a/x/y/b")).toBe(true);
+    expect(excluded(rules("a/**/b"), "c/a/x/b")).toBe(false);
+    // "**" that does not stand for a whole name is "*".
+    expect(excluded(rules("/a**b"), "axyb")).toBe(true);
+    expect(excluded(rules("/a**b"), "ax/yb")).toBe(false);
+  });
+});
+
+describe("where a pattern matches", () => {
+  test("without a / it matches a name at any depth", () => {
+    expect(excluded(rules("build"), "build", true)).toBe(true);
+    expect(excluded(rules("build"), "src/build", true)).toBe(true);
+    expect(excluded(rules("build"), "src/build")).toBe(true);
+  });
+
+  test("a / at the start or in the middle fixes it to the base", () => {
+    expect(excluded(rules("/build"), "build", true)).toBe(true);
+    expect(excluded(rules("/build"), "src/build", true)).toBe(false);
+    expect(excluded(rules("doc/a.txt"), "doc/a.txt")).toBe(true);
+    expect(excluded(rules("doc/a.txt"), "x/doc/a.txt")).toBe(false);
+  });
+
+  test("a trailing / matches directories only", () => {
+    expect(excluded(rules("out/"), "out", true)).toBe(true);
+    expect(excluded(rules("out/"), "out")).toBe(false);
+  });
+
+  test("a .gitignore below matches from its own directory", () => {
+    const r = rules("/x.txt\n*.tmp", "sub");
+    expect(excluded(r, "sub/x.txt")).toBe(true);
+    expect(excluded(r, "x.txt")).toBe(false);
+    expect(excluded(r, "sub/deep/a.tmp")).toBe(true);
+    expect(excluded(r, "a.tmp")).toBe(false);
+  });
+});
+
+describe("negation", () => {
+  test("the last rule that matches decides", () => {
+    const r = rules("*.log\n!keep.log");
+    expect(ruleVerdict(r, "a.log", false)).toBe("exclude");
+    expect(ruleVerdict(r, "keep.log", false)).toBe("include");
+    expect(ruleVerdict(rules("!keep.log\n*.log"), "keep.log", false)).toBe(
+      "exclude",
+    );
+  });
+
+  test("a deeper .gitignore comes after its parents", () => {
+    const r = [...rules("*.log"), ...rules("!keep.log", "sub")];
+    expect(ruleVerdict(r, "sub/keep.log", false)).toBe("include");
+    expect(ruleVerdict(r, "keep.log", false)).toBe("exclude");
+  });
+
+  test("no rule matching is none", () => {
+    expect(ruleVerdict(rules("*.log"), "a.txt", false)).toBe("none");
+  });
+});

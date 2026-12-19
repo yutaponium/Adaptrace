@@ -60,6 +60,7 @@ test("lists the read and propose tools, all marked read-only", async () => {
     "read_document",
     "stale",
     "sync_plan",
+    "unrecorded_files",
     "validate",
   ]);
   expect(tools.every((t) => t.annotations?.readOnlyHint === true)).toBe(true);
@@ -429,4 +430,21 @@ test("a tool with parameters refuses an argument it does not know", async () => 
       { [tool.name]: false },
     );
   }
+});
+
+test("unrecorded_files takes no input and gives what the CLI gives (contracts/mcp.md)", async () => {
+  const { tools } = await client.listTools();
+  const tool = tools.find((t) => t.name === "unrecorded_files");
+  expect(Object.keys(tool?.inputSchema.properties ?? {})).toEqual([]);
+  const result = await call("unrecorded_files");
+  expect(result.isError).toBe(false);
+  const out = spyOn(console, "log").mockImplementation(() => {});
+  const { run } = await import("../src/cli");
+  const code = await run(["unrecorded", BUNDLE, "--format", "json"]);
+  const text = out.mock.calls.map((c) => String(c[0])).join("\n");
+  out.mockRestore();
+  expect(code).toBe(0);
+  expect(result.value).toEqual(JSON.parse(text));
+  // The root is the CLI's default: the bundle's parent.
+  expect(result.value.root).toBe(join(BUNDLE, ".."));
 });

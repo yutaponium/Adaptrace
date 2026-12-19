@@ -1,5 +1,9 @@
 # 変更履歴
 
+## 2026-12-20
+
+* **Create**: [ADR-133](/decisions/adr-133-unrecorded-files.md) を作成した。どの文書からも指されていないファイルを一覧にするコマンド unrecorded とMCPのツール unrecorded_files を加える。判定は stale と同じ規則で行い、.gitignore はgitを使わずに読み、除外は adaptrace.yml の unrecorded_exclude に書く。health に入れる案と、gitのコマンドを使う案は採らなかった
+
 ## 2026-12-19
 
 * **Create**: [ADR-131](/decisions/adr-131-speckit-existing-rules.md) を作成した。Spec Kitの最初の試行で、既存の規則（断る条件、ADR）が仕様と計画から漏れ、実装のレビューで重い指摘が多く出た。次の機能でもSpec Kitを使い、constitutionに原則VIを加え、仕様と計画のテンプレートで既存の規則を書き出すようにする（メンテナーの判断）。Spec Kitをやめる案と、本体のテンプレートを直接変える案は採らなかった

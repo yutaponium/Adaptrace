@@ -34,4 +34,7 @@ export const FEATURES = [
   "timezone",
   // adaptrace today (ADR-114).
   "today",
+  // adaptrace unrecorded and the MCP tool unrecorded_files
+  // (specs/002-unrecorded-files).
+  "unrecorded",
 ] as const;

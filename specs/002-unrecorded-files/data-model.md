@@ -54,8 +54,10 @@ format: 2
 unrecorded_exclude:
   - src/
   - "*.ts"
-  - "!docs/"
+  - "!keep.ts"
 ```
+
+- `!keep.ts` は、前の `*.ts` で除いた `keep.ts` を戻す。`src/` は中に入らないので、`src/keep.ts` は戻らない
 
 | キー | 型 | 必須 | 説明 |
 | --- | --- | --- | --- |
