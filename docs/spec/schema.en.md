@@ -962,7 +962,8 @@ Lists the files that no document names in `resource` or `sources[].resource` ([A
 - Whether a document names a file follows the rules of `stale` (see "Non-Markdown files" above). Only a value starting with `./` or `../`, or a `file:///` URI, names a file. A file `stale` tells about is never on this list
 - Whether a SHA-256 is recorded (`resource_sha256`, `sha256`) does not matter
 - A file a `status: deprecated` document names counts as named
-- A path that differs only in case or Unicode normalization names the file when it is the same file (same device and inode), since on macOS and Windows that path opens it. A symbolic link or hard link at another path is another file
+- Paths are compared with their directories resolved through symbolic links and the file name as written. A file named through a link to its directory counts as named, and so does one named through another path to the same directory, such as `/tmp` and `/private/tmp` on macOS
+- A name that differs only in case or Unicode normalization names the file when it is the same file (same device and inode), since on macOS and Windows that name opens it. A symbolic link to a file or a hard link at another path is another file
 - A symbolic link to a directory is not entered, to avoid loops and reading outside the scope. A symbolic link to a file is one file at the link's path
 - When the bundle is a symbolic link, or below one, and the walk does not reach it, the bundle alone is read on its own, at the path through the link. The `.gitignore` files on the way are not read
 - The root of the scope is chosen as follows by default. No git command is used: only whether a file or directory named `.git` exists is looked at. `--root <dir>` changes it

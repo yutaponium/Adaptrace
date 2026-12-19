@@ -296,6 +296,27 @@ describe("what is left out (FR-003, FR-004, FR-004a, FR-004b)", () => {
     ]);
   });
 
+  test("a file named through a link to its directory, or another path to the root, is named (SC-003)", async () => {
+    const dir = await temp();
+    const bundle = join(dir, ".adaptrace");
+    await mkdir(join(dir, "realdir"), { recursive: true });
+    await mkdir(bundle, { recursive: true });
+    await writeFile(join(bundle, "adaptrace.yml"), "format: 2\n");
+    await writeFile(join(dir, "realdir/file.txt"), "x");
+    await writeFile(join(dir, "b.pdf"), "x");
+    await symlink(join(dir, "realdir"), join(dir, "linkdir"));
+    await doc(join(bundle, "tasks/a.md"), "resource: ../../linkdir/file.txt\n");
+    expect((await listed(bundle)).files).toEqual(["b.pdf"]);
+    // The bundle and the root reached through another path to the same
+    // directory (as /tmp and /private/tmp on macOS).
+    const alias = join(await temp(), "alias");
+    await symlink(dir, alias);
+    await doc(join(bundle, "tasks/b.md"), "resource: ../../b.pdf\n");
+    expect(
+      (await listed(join(alias, ".adaptrace"), "--root", dir)).files,
+    ).toEqual([]);
+  });
+
   test("a bundle below a link on the way is listed; the rest behind the link is not", async () => {
     const dir = await temp();
     const other = await temp();

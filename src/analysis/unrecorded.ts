@@ -4,7 +4,13 @@
 // A file is pointed at by the rules stale uses (resolveLocal, ER-007), so
 // a file stale tells about is never listed here. Read only; no dates and
 // no git (research.md R2-R4).
-import { lstatSync, readdirSync, readFileSync, statSync } from "node:fs";
+import {
+  lstatSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+} from "node:fs";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import type { Failure } from "../checks/refusal";
 import { why } from "../checks/refusal";
@@ -115,24 +121,45 @@ export function unrecorded(
     for (const r of localResources(bundle, concept))
       pointed.add(resolve(r.file));
   }
-  // A path written in another case or Unicode normalization opens the
-  // same file on macOS and Windows, and stale reads it, so the file is
-  // named all the same (SC-003). Only such a path counts: the same file
-  // on disk and the same path once folded. A link or a hard link at
-  // another path is another file, as resolveLocal leaves links be.
-  const pointedIds = new Map<string, Set<string>>();
+  // A file is named when the path written opens it (SC-003: what stale
+  // reads). Paths are compared with their directories resolved on disk
+  // (a link to a directory, /tmp and /private/tmp on macOS) and the name
+  // kept as written, so that a link to a file stays a file of its own, as
+  // resolveLocal leaves it. A name that differs only in case or Unicode
+  // normalization opens the same file on macOS and Windows: it counts
+  // when it is the same file on disk. A hard link elsewhere does not.
+  const realDirs = new Map<string, string>();
+  const canonical = (file: string) => {
+    const dir = dirname(file);
+    let real = realDirs.get(dir);
+    if (real === undefined) {
+      try {
+        real = realpathSync.native(dir);
+      } catch {
+        real = dir;
+      }
+      realDirs.set(dir, real);
+    }
+    return join(real, basename(file));
+  };
+  const named = new Set<string>();
+  const namedIds = new Map<string, Set<string>>();
   for (const file of pointed) {
-    const id = fileId(file);
+    const path = canonical(file);
+    named.add(path);
+    const id = fileId(path);
     if (id === null) continue;
-    const folds = pointedIds.get(id) ?? new Set<string>();
-    folds.add(fold(file));
-    pointedIds.set(id, folds);
+    const folds = namedIds.get(id) ?? new Set<string>();
+    folds.add(fold(path));
+    namedIds.set(id, folds);
   }
   const isPointed = (file: string) => {
     if (pointed.has(file)) return true;
-    if (pointedIds.size === 0) return false;
-    const id = fileId(file);
-    return id !== null && (pointedIds.get(id)?.has(fold(file)) ?? false);
+    const path = canonical(file);
+    if (named.has(path)) return true;
+    if (namedIds.size === 0) return false;
+    const id = fileId(path);
+    return id !== null && (namedIds.get(id)?.has(fold(path)) ?? false);
   };
   const report: UnrecordedReport = {
     root: scope,
