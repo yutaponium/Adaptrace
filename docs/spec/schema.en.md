@@ -962,12 +962,13 @@ Lists the files that no document names in `resource` or `sources[].resource` ([A
 - Whether a document names a file follows the rules of `stale` (see "Non-Markdown files" above). Only a value starting with `./` or `../`, or a `file:///` URI, names a file. A file `stale` tells about is never on this list
 - Whether a SHA-256 is recorded (`resource_sha256`, `sha256`) does not matter
 - A file a `status: deprecated` document names counts as named
-- A file counts as named when it is the same file as the one named (same device and inode), even when the path is written differently: on macOS and Windows, a name in another case or Unicode normalization
-- A symbolic link to a directory is not entered, to avoid loops, except for the bundle and the directories on the way to it. A symbolic link to a file is one file at the link's path
+- A path that differs only in case or Unicode normalization names the file when it is the same file (same device and inode), since on macOS and Windows that path opens it. A symbolic link or hard link at another path is another file
+- A symbolic link to a directory is not entered, to avoid loops and reading outside the scope. A symbolic link to a file is one file at the link's path
+- When the bundle is a symbolic link, or below one, and the walk does not reach it, the bundle alone is read on its own, at the path through the link. The `.gitignore` files on the way are not read
 - The root of the scope is chosen as follows by default. No git command is used: only whether a file or directory named `.git` exists is looked at. `--root <dir>` changes it
   - When the bundle holds `.git`, the bundle itself
   - When the parent directory of the bundle holds `.git`, the parent
-  - Otherwise, the bundle itself, so that a directory whose bounds are unknown (such as a home directory) is not read. To list files outside the bundle without git, give `--root`
+  - Otherwise, the bundle itself, so that a directory whose bounds are unknown (such as a home directory) is not read. To list files outside the bundle without git, give `--root`. The text output says that only the bundle was looked in
 - Each path on the list is relative to the root, with `/` between names, in code point order
 
 These are left out:

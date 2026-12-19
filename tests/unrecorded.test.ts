@@ -124,6 +124,25 @@ describe("the list (US1)", () => {
     expect(snapshot(dir)).toEqual(before);
   });
 
+  test("says when only the bundle was looked in, as no .git was found", async () => {
+    const dir = await temp();
+    await rm(join(dir, ".git"), { recursive: true });
+    const bundle = join(dir, "b");
+    await mkdir(bundle);
+    await writeFile(join(bundle, "adaptrace.yml"), "format: 2\n");
+    const r = await cli(["unrecorded", bundle]);
+    expect(r.code).toBe(0);
+    expect(r.text).toContain("Only the bundle was looked in");
+    // Not when the root was given, or when .git is found.
+    expect(
+      (await cli(["unrecorded", bundle, "--root", bundle])).text,
+    ).not.toContain("Only the bundle");
+    await mkdir(join(dir, ".git"));
+    expect((await cli(["unrecorded", bundle])).text).not.toContain(
+      "Only the bundle",
+    );
+  });
+
   test("says when nothing is unrecorded (US1 6)", async () => {
     const dir = await temp();
     const bundle = join(dir, ".adaptrace");
@@ -254,19 +273,40 @@ describe("what is left out (FR-003, FR-004, FR-004a, FR-004b)", () => {
     expect(r.excluded.bundle).toBe(1);
   });
 
-  test("a file named by another path to it, as a hard link, is named (SC-003)", async () => {
-    // On macOS and Windows, a path in another case opens the same file;
-    // a hard link stands in for it here, as the identity on disk decides.
+  test("the same file at a path in another case is named; a link or hard link elsewhere is not (SC-003)", async () => {
+    // A hard link PM/WBS.xlsx stands in for a file system that ignores
+    // case (macOS, Windows): the same file on disk, the same folded path.
     const dir = await temp();
     const bundle = join(dir, ".adaptrace");
     await mkdir(join(dir, "pm"), { recursive: true });
+    await mkdir(join(dir, "PM"));
+    await mkdir(join(dir, "alias"));
     await mkdir(bundle, { recursive: true });
     await writeFile(join(bundle, "adaptrace.yml"), "format: 2\n");
     await writeFile(join(dir, "pm/wbs.xlsx"), "x");
-    await mkdir(join(dir, "alias"));
+    await link(join(dir, "pm/wbs.xlsx"), join(dir, "PM/WBS.xlsx"));
     await link(join(dir, "pm/wbs.xlsx"), join(dir, "alias/wbs.xlsx"));
-    await doc(join(bundle, "tasks/wbs.md"), "resource: ../../alias/wbs.xlsx\n");
-    expect((await listed(bundle)).files).toEqual([]);
+    await writeFile(join(dir, "real.txt"), "x");
+    await symlink(join(dir, "real.txt"), join(dir, "sym.txt"));
+    await doc(join(bundle, "tasks/wbs.md"), "resource: ../../PM/WBS.xlsx\n");
+    await doc(join(bundle, "tasks/sym.md"), "resource: ../../sym.txt\n");
+    expect((await listed(bundle)).files).toEqual([
+      "alias/wbs.xlsx",
+      "real.txt",
+    ]);
+  });
+
+  test("a bundle below a link on the way is listed; the rest behind the link is not", async () => {
+    const dir = await temp();
+    const other = await temp();
+    await mkdir(join(other, "bundle"), { recursive: true });
+    await writeFile(join(other, "bundle/adaptrace.yml"), "format: 2\n");
+    await writeFile(join(other, "bundle/a.pdf"), "x");
+    await writeFile(join(other, "outside.txt"), "x");
+    await symlink(other, join(dir, "link"));
+    await writeFile(join(dir, "top.txt"), "x");
+    const r = await listed(join(dir, "link/bundle"), "--root", dir);
+    expect(r.files).toEqual(["link/bundle/a.pdf", "top.txt"]);
   });
 
   test("another bundle is left out whole; one nested in the bundle is read as stale reads it", async () => {

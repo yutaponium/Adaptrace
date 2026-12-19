@@ -471,6 +471,11 @@ export function formatUnrecorded(report: UnrecordedReport): string {
     );
   }
   lines.push(plural(report.files.length, "unrecorded file"));
+  if (report.rootIsBundle) {
+    lines.push(
+      "Only the bundle was looked in, as neither it nor its parent holds .git: give --root to list the files around it.",
+    );
+  }
   if (!report.excludeWritten && report.files.length >= UNRECORDED_HINT_FROM) {
     lines.push(
       "To leave files out of this list, add patterns to unrecorded_exclude in adaptrace.yml.",

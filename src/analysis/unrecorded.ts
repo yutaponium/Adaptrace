@@ -45,6 +45,9 @@ export interface UnrecordedReport {
   // Whether adaptrace.yml has unrecorded_exclude: the text output points
   // to it when it has not. Not part of the JSON.
   excludeWritten: boolean;
+  // Whether the root fell back to the bundle, as neither it nor its parent
+  // holds .git: the text output says so, as the list may look short.
+  rootIsBundle: boolean;
 }
 
 // The root of the scope when none is given (research.md R2): the bundle
@@ -112,19 +115,24 @@ export function unrecorded(
     for (const r of localResources(bundle, concept))
       pointed.add(resolve(r.file));
   }
-  // The same files by identity on disk: a path written in another case or
-  // Unicode normalization opens the same file on macOS and Windows, and
-  // stale reads it, so the file is named all the same (SC-003).
-  const pointedIds = new Set<string>();
+  // A path written in another case or Unicode normalization opens the
+  // same file on macOS and Windows, and stale reads it, so the file is
+  // named all the same (SC-003). Only such a path counts: the same file
+  // on disk and the same path once folded. A link or a hard link at
+  // another path is another file, as resolveLocal leaves links be.
+  const pointedIds = new Map<string, Set<string>>();
   for (const file of pointed) {
     const id = fileId(file);
-    if (id !== null) pointedIds.add(id);
+    if (id === null) continue;
+    const folds = pointedIds.get(id) ?? new Set<string>();
+    folds.add(fold(file));
+    pointedIds.set(id, folds);
   }
   const isPointed = (file: string) => {
     if (pointed.has(file)) return true;
     if (pointedIds.size === 0) return false;
     const id = fileId(file);
-    return id !== null && pointedIds.has(id);
+    return id !== null && (pointedIds.get(id)?.has(fold(file)) ?? false);
   };
   const report: UnrecordedReport = {
     root: scope,
@@ -139,6 +147,10 @@ export function unrecorded(
       config: 0,
     },
     excludeWritten: config.written,
+    rootIsBundle:
+      root === undefined &&
+      scope === bundleRoot &&
+      !hasEntry(join(bundleRoot, ".git")),
   };
   for (const invalid of bundle.invalid) {
     // An index.md or log.md names no file: only documents count.
@@ -156,12 +168,14 @@ export function unrecorded(
     abs === bundleRoot || abs.startsWith(bundleRoot + sep);
 
   type Reason = keyof Excluded;
+  let bundleWalked = false;
   const walk = (
     abs: string,
     rel: string,
     inherited: readonly ExcludeRule[],
     passOnly: Reason | null,
   ): Failure | null => {
+    if (abs === bundleRoot) bundleWalked = true;
     let entries: import("node:fs").Dirent[];
     try {
       entries = readdirSync(abs, { withFileTypes: true });
@@ -203,19 +217,16 @@ export function unrecorded(
       let isDirectory = entry.isDirectory();
       let isFile = entry.isFile();
       if (entry.isSymbolicLink()) {
-        // A link to a directory is not entered (no loops), unless it is the
-        // bundle or on the way to it; a link to a file is a file at the
-        // link's path, as resolveLocal leaves links be.
-        let target: import("node:fs").Stats | null = null;
+        // A link to a directory is not entered: no loops, and nothing from
+        // outside the scope (a bundle reached through one is walked on its
+        // own, below). A link to a file is a file at the link's path, as
+        // resolveLocal leaves links be.
         try {
-          target = statSync(childAbs);
+          isFile = statSync(childAbs).isFile();
         } catch {
-          target = null;
+          isFile = false;
         }
-        isFile = target?.isFile() ?? false;
-        isDirectory =
-          (target?.isDirectory() ?? false) &&
-          (childAbs === bundleRoot || onTheWay(childAbs));
+        isDirectory = false;
       }
       if (!isDirectory && !isFile) continue;
       if (isDirectory && childAbs === bundleRoot) {
@@ -282,6 +293,18 @@ export function unrecorded(
 
   const failure = walk(scope, "", [], null);
   if (failure !== null) return failure;
+  // A bundle in the scope that the walk did not reach, as it is a link or
+  // below one: its own files are listed all the same, at the path through
+  // the link. The .gitignore files on the way are not read.
+  if (!bundleWalked && bundleRoot.startsWith(scope + sep)) {
+    const rest = walk(
+      bundleRoot,
+      slashed(relative(scope, bundleRoot)),
+      [],
+      null,
+    );
+    if (rest !== null) return rest;
+  }
   report.files.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   report.unreadable.sort((a, b) =>
     a.path < b.path ? -1 : a.path > b.path ? 1 : 0,
@@ -289,11 +312,18 @@ export function unrecorded(
   return report;
 }
 
+// A path as a file system that ignores case and Unicode normalization
+// reads it (macOS, Windows).
+function fold(path: string): string {
+  return path.normalize("NFC").toLowerCase();
+}
+
 // A file's identity on disk (device and inode), or null when it cannot be
-// told (a missing file, or a file system without inode numbers).
+// told (a missing file, or a file system without inode numbers). A link
+// is itself, not its target.
 function fileId(file: string): string | null {
   try {
-    const st = statSync(file, { bigint: true });
+    const st = lstatSync(file, { bigint: true });
     return st.ino === 0n ? null : `${st.dev}:${st.ino}`;
   } catch {
     return null;
