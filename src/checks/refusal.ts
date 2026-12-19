@@ -77,6 +77,7 @@ export const REFUSAL_CODES = {
   "nothing-to-keep": "fix-command",
   "path-taken": "fix-command",
   "repeated-dependency": "fix-command",
+  "root-too-wide": "fix-command",
   usage: "fix-command",
   "changed-after-read": "retry",
   "older-than-dependency": "ack-dependency",

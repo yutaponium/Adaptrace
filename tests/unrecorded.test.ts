@@ -579,6 +579,35 @@ describe("the root (R2, FR-001a)", () => {
     expect(r.excluded.otherBundles).toBe(2);
   });
 
+  test("a bundle that is the home directory is refused without --root", async () => {
+    const home = await temp();
+    await writeFile(join(home, "adaptrace.yml"), "format: 2\n");
+    await writeFile(join(home, "secret.txt"), "x");
+    const saved = process.env.HOME;
+    process.env.HOME = home;
+    try {
+      const r = await cli(["unrecorded", home, "--format", "json"]);
+      expect(r.code).toBe(1);
+      expect(JSON.parse(r.text).refused[0]).toMatchObject({
+        code: "root-too-wide",
+        action: "fix-command",
+      });
+      expect(r.text).not.toContain("secret.txt");
+      expect((await listed(home, "--root", home)).files).toEqual([
+        "secret.txt",
+      ]);
+    } finally {
+      process.env.HOME = saved;
+    }
+  });
+
+  test("a root reaching into the bundle through a link leaves its documents out", async () => {
+    const { bundle } = await workspace();
+    const lnk = join(await temp(), "lnk");
+    await symlink(join(bundle, "tasks"), lnk);
+    expect((await listed(bundle, "--root", lnk)).files).toEqual([]);
+  });
+
   test("the home directory is never the root, even with .git in it", async () => {
     const home = await temp();
     const bundle = join(home, "proj");

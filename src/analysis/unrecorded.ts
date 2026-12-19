@@ -63,18 +63,22 @@ export interface UnrecordedReport {
 // parent when that holds .git, or else the bundle itself, so that the
 // walk never reads past a boundary it cannot tell (a home directory).
 // Only the name is looked at, not git.
-// The home directory and the file system root are never taken, even with
-// .git in them (a repository of dotfiles): they hold far more than the
-// workspace.
+// The parent is never taken when it is the home directory or the file
+// system root, even with .git in it (a repository of dotfiles); a bundle
+// that is one of them is refused by unrecorded (tooWide).
 export function defaultRoot(bundleRoot: string): string {
   const root = resolve(bundleRoot);
   if (hasEntry(join(root, ".git"))) return root;
   const parent = dirname(root);
+  if (tooWide(parent)) return root;
+  return hasEntry(join(parent, ".git")) ? parent : root;
+}
+
+// The home directory or the file system root: far more than a workspace.
+function tooWide(dir: string): boolean {
   // HOME read now, not when the process started (Bun's homedir caches it).
   const home = process.env.HOME || process.env.USERPROFILE || homedir();
-  if (dirname(parent) === parent || realDir(parent) === realDir(home))
-    return root;
-  return hasEntry(join(parent, ".git")) ? parent : root;
+  return dirname(dir) === dir || realDir(dir) === realDir(home);
 }
 
 function hasEntry(path: string): boolean {
@@ -119,6 +123,14 @@ export function unrecorded(
 ): UnrecordedReport | Failure {
   const givenBundle = resolve(bundle.root);
   const scope = resolve(root ?? defaultRoot(givenBundle));
+  // A default root that is the home directory or the file system root (a
+  // bundle there): what to list is not known, so a person gives --root.
+  if (root === undefined && tooWide(scope)) {
+    return {
+      ...why("root-too-wide", null, "adaptrace unrecorded --root <dir>"),
+      error: `the bundle is ${scope}, the home directory or the file system root, so its files are not listed by default; give --root with the directory whose files to list`,
+    };
+  }
   // The bundle as the walk meets it: when the root names the bundle, or a
   // directory above it, through another path (a link, /tmp and
   // /private/tmp on macOS), the bundle's path below that root.
@@ -154,19 +166,16 @@ export function unrecorded(
   // normalization opens the same file on macOS and Windows: it counts
   // when it is the same file on disk. A hard link elsewhere does not.
   const realDirs = new Map<string, string>();
-  const canonical = (file: string) => {
-    const dir = dirname(file);
+  const cachedReal = (dir: string) => {
     let real = realDirs.get(dir);
     if (real === undefined) {
-      try {
-        real = realpathSync.native(dir);
-      } catch {
-        real = dir;
-      }
+      real = realDir(dir);
       realDirs.set(dir, real);
     }
-    return join(real, basename(file));
+    return real;
   };
+  const canonical = (file: string) =>
+    join(cachedReal(dirname(file)), basename(file));
   const named = new Set<string>();
   const namedIds = new Map<string, Set<string>>();
   for (const file of pointed) {
@@ -216,8 +225,12 @@ export function unrecorded(
   // hidden or excluded, but only on the way to the bundle (FR-001b).
   const onTheWay = (abs: string) =>
     abs !== bundleRoot && bundleRoot.startsWith(abs + sep);
-  const inBundle = (abs: string) =>
-    abs === bundleRoot || abs.startsWith(bundleRoot + sep);
+  // In the bundle, also when the root reaches into it through a link.
+  const inBundle = (abs: string) => {
+    if (abs === bundleRoot || abs.startsWith(bundleRoot + sep)) return true;
+    const real = cachedReal(abs);
+    return real === realBundle || real.startsWith(realBundle + sep);
+  };
 
   // The other bundles that hold the bundle: the root and the directories
   // on the way that have an adaptrace.yml, the bundle itself not included
@@ -323,7 +336,9 @@ export function unrecorded(
       if (
         inBundle(abs) &&
         isFile &&
-        (isBundleText(name) || (abs === bundleRoot && name === CONFIG_FILE))
+        (isBundleText(name) ||
+          (name === CONFIG_FILE &&
+            (abs === bundleRoot || cachedReal(abs) === realBundle)))
       ) {
         report.excluded.bundle++;
         continue;
