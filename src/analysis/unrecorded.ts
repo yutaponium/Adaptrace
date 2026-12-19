@@ -12,15 +12,7 @@ import {
   statSync,
 } from "node:fs";
 import { homedir } from "node:os";
-import {
-  basename,
-  dirname,
-  isAbsolute,
-  join,
-  relative,
-  resolve,
-  sep,
-} from "node:path";
+import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import type { Failure } from "../checks/refusal";
 import { why } from "../checks/refusal";
 import type { Bundle } from "../core/bundle";
@@ -131,16 +123,8 @@ export function unrecorded(
   bundle: Bundle,
   root?: string,
 ): UnrecordedReport | Failure {
-  // Relative paths are read from the directory as the shell writes it,
-  // so that they are written as an absolute --root typed in that shell.
-  const here = workingDirectory();
-  // resolveLocal reads from the working directory as the system gives it:
-  // the same directory, written as the shell writes it.
-  const cwd = process.cwd();
-  const asHere = (file: string) =>
-    here !== cwd && within(file, cwd) ? join(here, relative(cwd, file)) : file;
-  const bundleRoot = drive(resolve(here, bundle.root));
-  const scope = drive(resolve(here, root ?? defaultRoot(bundleRoot)));
+  const bundleRoot = drive(resolve(bundle.root));
+  const scope = drive(resolve(root ?? defaultRoot(bundleRoot)));
   // A default root that is the home directory or the file system root (a
   // bundle there): what to list is not known, so a person gives --root.
   if (root === undefined && tooWide(scope)) {
@@ -171,7 +155,7 @@ export function unrecorded(
   const pointed = new Set<string>();
   for (const concept of bundle.concepts.values()) {
     for (const r of localResources(bundle, concept))
-      pointed.add(drive(asHere(r.file)));
+      pointed.add(drive(resolve(r.file)));
   }
   const report: UnrecordedReport = {
     root: scope,
@@ -375,16 +359,6 @@ function drive(path: string): string {
   return /^[a-z]:/.test(path)
     ? path.charAt(0).toUpperCase() + path.slice(1)
     : path;
-}
-
-// The working directory as the shell writes it (PWD, which may go through
-// links, as /tmp on macOS), when PWD is that directory; else as the system
-// gives it. No link is resolved in the paths compared (research.md R8).
-function workingDirectory(): string {
-  const cwd = process.cwd();
-  const pwd = process.env.PWD;
-  if (pwd === undefined || pwd === "" || pwd === cwd) return cwd;
-  return isAbsolute(pwd) && realDir(pwd) === realDir(cwd) ? pwd : cwd;
 }
 
 // A directory as it is on disk, or as written when it cannot be resolved.
