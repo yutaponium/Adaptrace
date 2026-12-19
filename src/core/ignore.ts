@@ -149,7 +149,8 @@ function bracket(
     if (c === "\\") {
       const next = glob[i + 1];
       if (next === undefined) return null;
-      body += `\\${next}`;
+      // The escaped character is literal: \d must not become a class.
+      body += /[\\\]^-]/.test(next) ? `\\${next}` : next;
       i += 2;
       continue;
     }

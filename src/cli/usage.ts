@@ -126,7 +126,7 @@ Options:
                       list: text | markdown | csv | json (default text)
                       conflicts, meeting, coverage: text | markdown | json (default text)
   --root <dir>        unrecorded: the root of the files to list (default the bundle's
-                      parent, or the bundle when it holds .git)
+                      parent when it holds .git and the bundle does not, else the bundle)
   --backlog <dir>     sync, board, estimate, stale, coverage, mcp: the Backlog.md directory
                       (default ${DEFAULT_BACKLOG})
   --direction <dir>   sync: both | import | export (default both)

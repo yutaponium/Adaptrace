@@ -445,6 +445,7 @@ test("unrecorded_files takes no input and gives what the CLI gives (contracts/mc
   out.mockRestore();
   expect(code).toBe(0);
   expect(result.value).toEqual(JSON.parse(text));
-  // The root is the CLI's default: the bundle's parent.
-  expect(result.value.root).toBe(join(BUNDLE, ".."));
+  // The root is the CLI's default: with no .git in the bundle or its
+  // parent (the temporary directory), the bundle itself, not its parent.
+  expect(result.value.root).toBe(BUNDLE);
 });

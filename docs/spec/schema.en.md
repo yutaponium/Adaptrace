@@ -962,7 +962,12 @@ Lists the files that no document names in `resource` or `sources[].resource` ([A
 - Whether a document names a file follows the rules of `stale` (see "Non-Markdown files" above). Only a value starting with `./` or `../`, or a `file:///` URI, names a file. A file `stale` tells about is never on this list
 - Whether a SHA-256 is recorded (`resource_sha256`, `sha256`) does not matter
 - A file a `status: deprecated` document names counts as named
-- The root of the scope is the parent directory of the bundle by default. When the bundle holds a file or directory named `.git`, the bundle itself is the root. No git command is used. `--root <dir>` changes it
+- A file counts as named when it is the same file as the one named (same device and inode), even when the path is written differently: on macOS and Windows, a name in another case or Unicode normalization
+- A symbolic link to a directory is not entered, to avoid loops, except for the bundle and the directories on the way to it. A symbolic link to a file is one file at the link's path
+- The root of the scope is chosen as follows by default. No git command is used: only whether a file or directory named `.git` exists is looked at. `--root <dir>` changes it
+  - When the bundle holds `.git`, the bundle itself
+  - When the parent directory of the bundle holds `.git`, the parent
+  - Otherwise, the bundle itself, so that a directory whose bounds are unknown (such as a home directory) is not read. To list files outside the bundle without git, give `--root`
 - Each path on the list is relative to the root, with `/` between names, in code point order
 
 These are left out:

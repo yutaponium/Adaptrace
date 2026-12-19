@@ -49,6 +49,12 @@ describe("wildcards", () => {
     expect(excluded(rules("/a*"), "ab", true)).toBe(true);
   });
 
+  test("an escaped character in [...] is literal, not a class escape", () => {
+    expect(excluded(rules("[\\d]x"), "dx")).toBe(true);
+    expect(excluded(rules("[\\d]x"), "5x")).toBe(false);
+    expect(excluded(rules("[\\]]x"), "]x")).toBe(true);
+  });
+
   test("[...] is a class of one character, with ranges and !", () => {
     expect(excluded(rules("file[0-9].txt"), "file3.txt")).toBe(true);
     expect(excluded(rules("file[0-9].txt"), "filea.txt")).toBe(false);

@@ -47,16 +47,24 @@ export interface UnrecordedReport {
   excludeWritten: boolean;
 }
 
-// The root of the scope when none is given (research.md R2): the parent
-// of the bundle, or the bundle itself when it holds .git (the bundle is
-// the root of the repository). Only the name is looked at, not git.
+// The root of the scope when none is given (research.md R2): the bundle
+// when it holds .git (the bundle is the root of the repository), its
+// parent when that holds .git, or else the bundle itself, so that the
+// walk never reads past a boundary it cannot tell (a home directory).
+// Only the name is looked at, not git.
 export function defaultRoot(bundleRoot: string): string {
   const root = resolve(bundleRoot);
+  if (hasEntry(join(root, ".git"))) return root;
+  const parent = dirname(root);
+  return hasEntry(join(parent, ".git")) ? parent : root;
+}
+
+function hasEntry(path: string): boolean {
   try {
-    lstatSync(join(root, ".git"));
-    return root;
+    lstatSync(path);
+    return true;
   } catch {
-    return dirname(root);
+    return false;
   }
 }
 
@@ -104,6 +112,20 @@ export function unrecorded(
     for (const r of localResources(bundle, concept))
       pointed.add(resolve(r.file));
   }
+  // The same files by identity on disk: a path written in another case or
+  // Unicode normalization opens the same file on macOS and Windows, and
+  // stale reads it, so the file is named all the same (SC-003).
+  const pointedIds = new Set<string>();
+  for (const file of pointed) {
+    const id = fileId(file);
+    if (id !== null) pointedIds.add(id);
+  }
+  const isPointed = (file: string) => {
+    if (pointed.has(file)) return true;
+    if (pointedIds.size === 0) return false;
+    const id = fileId(file);
+    return id !== null && pointedIds.has(id);
+  };
   const report: UnrecordedReport = {
     root: scope,
     bundle: bundleRoot,
@@ -181,14 +203,19 @@ export function unrecorded(
       let isDirectory = entry.isDirectory();
       let isFile = entry.isFile();
       if (entry.isSymbolicLink()) {
-        // A link to a directory is not entered (no loops); a link to a file
-        // is a file at the link's path, as resolveLocal leaves links be.
+        // A link to a directory is not entered (no loops), unless it is the
+        // bundle or on the way to it; a link to a file is a file at the
+        // link's path, as resolveLocal leaves links be.
+        let target: import("node:fs").Stats | null = null;
         try {
-          isFile = statSync(childAbs).isFile();
+          target = statSync(childAbs);
         } catch {
-          isFile = false;
+          target = null;
         }
-        isDirectory = false;
+        isFile = target?.isFile() ?? false;
+        isDirectory =
+          (target?.isDirectory() ?? false) &&
+          (childAbs === bundleRoot || onTheWay(childAbs));
       }
       if (!isDirectory && !isFile) continue;
       if (isDirectory && childAbs === bundleRoot) {
@@ -197,7 +224,8 @@ export function unrecorded(
         continue;
       }
       if (isDirectory && onTheWay(childAbs)) {
-        const reason = excludedBy(name, childRel, true, rules);
+        // A directory below one entered only on the way keeps its reason.
+        const reason = excludedBy(name, childRel, true, rules) ?? passOnly;
         const failure = walk(childAbs, childRel, rules, reason);
         if (failure !== null) return failure;
         continue;
@@ -228,7 +256,7 @@ export function unrecorded(
       if (isDirectory) {
         const failure = walk(childAbs, childRel, rules, null);
         if (failure !== null) return failure;
-      } else if (!pointed.has(childAbs)) {
+      } else if (!isPointed(childAbs)) {
         report.files.push(childRel);
       }
     }
@@ -259,6 +287,17 @@ export function unrecorded(
     a.path < b.path ? -1 : a.path > b.path ? 1 : 0,
   );
   return report;
+}
+
+// A file's identity on disk (device and inode), or null when it cannot be
+// told (a missing file, or a file system without inode numbers).
+function fileId(file: string): string | null {
+  try {
+    const st = statSync(file, { bigint: true });
+    return st.ino === 0n ? null : `${st.dev}:${st.ino}`;
+  } catch {
+    return null;
+  }
 }
 
 function isFileThere(file: string): boolean {

@@ -2,7 +2,15 @@
 // document names (specs/002-unrecorded-files).
 import { afterEach, describe, expect, mock, spyOn, test } from "bun:test";
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import {
+  cp,
+  link,
+  mkdir,
+  mkdtemp,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -24,9 +32,12 @@ afterEach(async () => {
   for (const d of dirs.splice(0)) await rm(d, { recursive: true, force: true });
 });
 
+// A workspace: a temporary directory with .git in it, so that a bundle in
+// it has it as the root by default (R2).
 async function temp(prefix = "adaptrace-unrecorded-") {
   const dir = await mkdtemp(join(tmpdir(), prefix));
   dirs.push(dir);
+  await mkdir(join(dir, ".git"));
   return dir;
 }
 
@@ -98,7 +109,7 @@ describe("the list (US1)", () => {
     expect(json.excluded).toEqual({
       bundle: 7,
       otherBundles: 1,
-      hidden: 3,
+      hidden: 4,
       gitignore: 1,
       config: 0,
     });
@@ -211,6 +222,51 @@ describe("what is left out (FR-003, FR-004, FR-004a, FR-004b)", () => {
     await writeFile(join(dir, "top.txt"), "x");
     const files = (await listed(bundle, "--root", dir)).files;
     expect(files).toEqual([".config/adaptrace/files/a.pdf", "top.txt"]);
+  });
+
+  test("below a hidden directory on the way, a directory that is not itself excluded is still left out", async () => {
+    const dir = await temp();
+    const bundle = join(dir, ".foo/sub/bundle");
+    await mkdir(join(dir, ".foo/sub/leak"), { recursive: true });
+    await mkdir(bundle, { recursive: true });
+    await writeFile(join(bundle, "adaptrace.yml"), "format: 2\n");
+    await writeFile(join(bundle, "a.pdf"), "x");
+    await writeFile(join(dir, ".foo/sub/top.bin"), "x");
+    await writeFile(join(dir, ".foo/sub/leak/secret.txt"), "x");
+    const r = await listed(bundle, "--root", dir);
+    expect(r.files).toEqual([".foo/sub/bundle/a.pdf"]);
+    // top.bin and leak/, and the workspace's .git.
+    expect(r.excluded.hidden).toBe(3);
+  });
+
+  test("a bundle that is a link to a directory is entered", async () => {
+    const dir = await temp();
+    const real = join(dir, "real");
+    await mkdir(join(real, "attachments"), { recursive: true });
+    await writeFile(join(real, "adaptrace.yml"), "format: 2\n");
+    await writeFile(join(real, "attachments/memo.pdf"), "x");
+    const repo = join(dir, "repo");
+    await mkdir(join(repo, ".git"), { recursive: true });
+    await writeFile(join(repo, "a.bin"), "x");
+    await symlink(real, join(repo, "bundle"));
+    const r = await listed(join(repo, "bundle"));
+    expect(r.files).toEqual(["a.bin", "bundle/attachments/memo.pdf"]);
+    expect(r.excluded.bundle).toBe(1);
+  });
+
+  test("a file named by another path to it, as a hard link, is named (SC-003)", async () => {
+    // On macOS and Windows, a path in another case opens the same file;
+    // a hard link stands in for it here, as the identity on disk decides.
+    const dir = await temp();
+    const bundle = join(dir, ".adaptrace");
+    await mkdir(join(dir, "pm"), { recursive: true });
+    await mkdir(bundle, { recursive: true });
+    await writeFile(join(bundle, "adaptrace.yml"), "format: 2\n");
+    await writeFile(join(dir, "pm/wbs.xlsx"), "x");
+    await mkdir(join(dir, "alias"));
+    await link(join(dir, "pm/wbs.xlsx"), join(dir, "alias/wbs.xlsx"));
+    await doc(join(bundle, "tasks/wbs.md"), "resource: ../../alias/wbs.xlsx\n");
+    expect((await listed(bundle)).files).toEqual([]);
   });
 
   test("another bundle is left out whole; one nested in the bundle is read as stale reads it", async () => {
@@ -372,17 +428,25 @@ describe("unrecorded_exclude (US3, FR-011, FR-011a)", () => {
 });
 
 describe("the root (R2, FR-001a)", () => {
-  test("the bundle's parent, or the bundle when it holds .git", async () => {
+  test("the bundle when it holds .git, its parent when that does, else the bundle", async () => {
     for (const make of [
       (p: string) => mkdir(p),
       (p: string) => writeFile(p, "gitdir: elsewhere\n"),
     ]) {
       const dir = await temp();
+      await rm(join(dir, ".git"), { recursive: true });
       await writeFile(join(dir, "outside.txt"), "x");
       await mkdir(join(dir, "b"), { recursive: true });
       await writeFile(join(dir, "b/adaptrace.yml"), "format: 2\n");
       await writeFile(join(dir, "b/inside.txt"), "x");
+      // No .git: the bundle, not a directory whose bounds are unknown.
+      const none = await listed(join(dir, "b"));
+      expect(none.root).toBe(resolve(dir, "b"));
+      expect(none.files).toEqual(["inside.txt"]);
+      // .git in the parent: the parent.
+      await make(join(dir, ".git"));
       expect((await listed(join(dir, "b"))).root).toBe(resolve(dir));
+      // .git in the bundle too: the bundle.
       await make(join(dir, "b/.git"));
       const json = await listed(join(dir, "b"));
       expect(json.root).toBe(resolve(dir, "b"));

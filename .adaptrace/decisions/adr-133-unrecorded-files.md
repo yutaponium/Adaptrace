@@ -8,14 +8,14 @@ depends_on:
   - /decisions/adr-082-entry-check.md
   - /decisions/adr-125-vscode-extension.md
 created: { by: claude-code/claude-opus-5-5, at: 2026-12-19T19:05:07Z }
-modified: { by: claude-code/claude-opus-5-5, at: 2026-12-19T19:05:07Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-19T19:05:07Z }
-content_sha256: { frontmatter: "v1:b3fcb09389d2c106968b7f8c45dac66ec7469ce2c72f419a22823dac711b7758", body: "v1:5bf44f8739a27262651558821c4f038f80fd4d5780a5a4bbffc607be5ec31227" }
+modified: { by: claude-code/claude-opus-5-5, at: 2026-12-19T19:18:43Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-19T19:18:43Z }
+content_sha256: { frontmatter: "v1:b3fcb09389d2c106968b7f8c45dac66ec7469ce2c72f419a22823dac711b7758", body: "v1:81e5a4a7c36e6008cf0f250a485eb0ec1d107593d41e6dbeddfac7bc202fee66" }
 dependency_versions:
-  /decisions/adr-022-resource-freshness.md: { by: claude-code/opus-5.5, at: 2026-11-25T22:00:00+09:00, of: b3fcb093/5bf44f87 }
-  /decisions/adr-029-no-git-dates.md: { by: claude-code/opus-5.5, at: 2026-11-26T01:02:35+09:00, of: b3fcb093/5bf44f87 }
-  /decisions/adr-082-entry-check.md: { by: claude-code/claude-opus-5-5, at: 2026-12-08T17:58:45Z, of: b3fcb093/5bf44f87 }
-  /decisions/adr-125-vscode-extension.md: { by: claude-code/claude-opus-5-5, at: 2026-12-17T04:39:40Z, of: b3fcb093/5bf44f87 }
+  /decisions/adr-022-resource-freshness.md: { by: claude-code/opus-5.5, at: 2026-11-25T22:00:00+09:00, of: b3fcb093/81e5a4a7 }
+  /decisions/adr-029-no-git-dates.md: { by: claude-code/opus-5.5, at: 2026-11-26T01:02:35+09:00, of: b3fcb093/81e5a4a7 }
+  /decisions/adr-082-entry-check.md: { by: claude-code/claude-opus-5-5, at: 2026-12-08T17:58:45Z, of: b3fcb093/81e5a4a7 }
+  /decisions/adr-125-vscode-extension.md: { by: claude-code/claude-opus-5-5, at: 2026-12-17T04:39:40Z, of: b3fcb093/81e5a4a7 }
 ---
 
 # ADR-133: 記録のないファイルを一覧にするコマンドを加える
@@ -30,7 +30,7 @@ dependency_versions:
 
 - 新しいコマンド `adaptrace unrecorded` とMCPのツール `unrecorded_files` を加える。どの文書からも指されていないファイルを一覧にする。書き込まない
 - ファイルを指すかの判定は、`stale` と同じ関数（`resolveLocal`）で行う。同じファイルについて、`stale` は指されているとみなし、この一覧は指されていないとみなす、という食い違いを起こさない
-- 対象の範囲はワークスペース全体とする。ルートの既定は、バンドルの親のディレクトリとする。ただし、バンドルに `.git` という名前のエントリがあれば、バンドル自身をルートにする。`--root` で変えられる
+- 対象の範囲はワークスペース全体とする。ルートの既定は、バンドルに `.git` という名前のエントリがあればバンドル自身、バンドルの親にあれば親、どちらにもなければバンドル自身とする。`--root` で変えられる
 - `.gitignore` は、gitのコマンドを使わず、ファイルとして読む。書き方はgitignore(5)に合わせる。`.git/info/exclude` と `core.excludesFile` は読まない
 - 管理しないと決めたファイルは、`adaptrace.yml` の新しいキー `unrecorded_exclude` に、`.gitignore` と同じ書き方のパターンで書く。`format` は変えない。設定は手で書く
 - `unrecorded_exclude` は `parseConfig` とは別に読む。読めないときに止まるのは、この一覧だけにする
@@ -40,7 +40,7 @@ dependency_versions:
 ## 理由
 
 - `health` は文書についての提案で、この一覧はファイルについての指摘である。対象の範囲もバンドルの外に広がる。`health` に入れると、`health` のJSONの形とskill「adaptrace-health」の手順が変わる
-- ルートを常に親にすると、`adaptrace.yml` がリポジトリのルートにある配置では、リポジトリの外を読む。`.git` の有無はファイルの並びだけで決まり、gitの履歴も日時も使わない（ADR-029）
+- ルートを常に親にすると、`adaptrace.yml` がリポジトリのルートにある配置では、リポジトリの外を読む。gitを使わないプロジェクトでは、ホームディレクトリ全体を読み、入力のないMCPのツールがそのファイル名を返す（実装のレビューの指摘、メンテナーの判断）。`.git` の有無はファイルの並びだけで決まり、gitの履歴も日時も使わない（ADR-029）
 - `.gitignore` をgitの書き方で読めば、利用者は既存の `.gitignore` をそのまま使える。gitのコマンドを使わないので、どの環境でも同じ結果になる。実行時の依存パッケージは増やさない
 - 除外の判断はバンドルの設定であり、ワークスペースの `.gitignore` とは分けたい。書き方を `.gitignore` に合わせれば、新しい書き方を覚えずに済む
 - `parseConfig` を厳しくすると、パターンの誤りで、すべてのコマンドが止まる。`validate` と `stale` は、`format` が読めないときも終了コード0で動く（2026-12-20に確認）ので、それにそろえる
