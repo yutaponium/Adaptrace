@@ -94,7 +94,10 @@ function slashed(path: string): string {
 // A .gitignore as text, or null when it cannot be read as UTF-8.
 function readIgnore(file: string): string | null {
   try {
-    return new TextDecoder("utf-8", { fatal: true }).decode(readFileSync(file));
+    // A leading BOM is skipped, as git skips it.
+    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(
+      readFileSync(file),
+    );
   } catch {
     return null;
   }

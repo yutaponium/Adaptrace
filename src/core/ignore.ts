@@ -108,6 +108,7 @@ function globToRegExp(glob: string): RegExp | string {
     if (c === "[") {
       const parsed = bracket(glob, i);
       if (parsed === null) return `'${glob}' has a [ with no closing ]`;
+      if (typeof parsed === "string") return `'${glob}' ${parsed}`;
       out += parsed.source;
       i = parsed.end;
       continue;
@@ -128,12 +129,30 @@ function escapeChar(c: string): string {
   return /[\\^$.*+?()[\]{}|/-]/.test(c) ? `\\${c}` : c;
 }
 
+// The POSIX classes git's wildmatch reads in a bracket expression, as the
+// characters of a JavaScript class (ASCII, as in git).
+const POSIX_CLASSES: Record<string, string> = {
+  alnum: "a-zA-Z0-9",
+  alpha: "a-zA-Z",
+  blank: " \\t",
+  cntrl: "\\x00-\\x1f\\x7f",
+  digit: "0-9",
+  graph: "\\x21-\\x7e",
+  lower: "a-z",
+  print: "\\x20-\\x7e",
+  punct: "!-\\/:-@\\[-`{-~",
+  space: " \\t\\n\\r\\f\\v",
+  upper: "A-Z",
+  xdigit: "0-9a-fA-F",
+};
+
 // A bracket expression from `start` (the "["), as a class that never
-// matches "/", and the index after its "]"; null when it is not closed.
+// matches "/", and the index after its "]"; null when it is not closed,
+// a message when it names a class git does not know.
 function bracket(
   glob: string,
   start: number,
-): { source: string; end: number } | null {
+): { source: string; end: number } | string | null {
   let i = start + 1;
   let negate = false;
   if (glob[i] === "!" || glob[i] === "^") {
@@ -152,6 +171,18 @@ function bracket(
       };
     }
     first = false;
+    // A POSIX class, such as [:digit:].
+    if (c === "[" && glob[i + 1] === ":") {
+      const close = glob.indexOf(":]", i + 2);
+      if (close !== -1) {
+        const name = glob.slice(i + 2, close);
+        const chars = POSIX_CLASSES[name];
+        if (chars === undefined) return `has an unknown class [:${name}:]`;
+        body += chars;
+        i = close + 2;
+        continue;
+      }
+    }
     if (c === "\\") {
       const next = glob[i + 1];
       if (next === undefined) return null;

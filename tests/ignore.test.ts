@@ -49,6 +49,17 @@ describe("wildcards", () => {
     expect(excluded(rules("/a*"), "ab", true)).toBe(true);
   });
 
+  test("POSIX classes in [...], as git's wildmatch reads them", () => {
+    const r = rules("[[:digit:]]*.txt");
+    expect(excluded(r, "1a.txt")).toBe(true);
+    expect(excluded(r, "d].txt")).toBe(false);
+    expect(excluded(rules("[![:alpha:]]x"), "1x")).toBe(true);
+    expect(excluded(rules("[![:alpha:]]x"), "ax")).toBe(false);
+    expect(excluded(rules("[[:upper:][:digit:]]"), "Q")).toBe(true);
+    expect(excluded(rules("[[:punct:]]"), "/")).toBe(false);
+    expect(parseIgnoreLine("[[:nope:]]", "", "x").ok).toBe(false);
+  });
+
   test("an escaped character in [...] is literal, not a class escape", () => {
     expect(excluded(rules("[\\d]x"), "dx")).toBe(true);
     expect(excluded(rules("[\\d]x"), "5x")).toBe(false);

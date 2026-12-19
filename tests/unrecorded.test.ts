@@ -378,6 +378,13 @@ describe("what is left out (FR-003, FR-004, FR-004a, FR-004b)", () => {
     expect((await listed(bundle)).files).toEqual(LISTED);
   });
 
+  test("a .gitignore that starts with a BOM reads its first line", async () => {
+    const { dir, bundle } = await workspace();
+    await writeFile(join(dir, ".gitignore"), "\uFEFF*.tmp\nREADME.md\n");
+    expect((await listed(bundle)).files).not.toContain("README.md");
+    expect((await listed(bundle)).files).not.toContain("build.tmp");
+  });
+
   test("a .gitignore line JavaScript cannot build ([z-a]) matches nothing, as in git", async () => {
     const { dir, bundle } = await workspace();
     await writeFile(join(dir, ".gitignore"), "*.tmp\n[z-a]\n");
