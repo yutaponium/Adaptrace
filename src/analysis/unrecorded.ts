@@ -123,8 +123,8 @@ export function unrecorded(
   bundle: Bundle,
   root?: string,
 ): UnrecordedReport | Failure {
-  const givenBundle = resolve(bundle.root);
-  const scope = resolve(root ?? defaultRoot(givenBundle));
+  const bundleRoot = drive(resolve(bundle.root));
+  const scope = drive(resolve(root ?? defaultRoot(bundleRoot)));
   // A default root that is the home directory or the file system root (a
   // bundle there): what to list is not known, so a person gives --root.
   if (root === undefined && tooWide(scope)) {
@@ -134,15 +134,11 @@ export function unrecorded(
     };
   }
   // Paths are compared as written, with no link resolved (research.md
-  // R8). Only here, the bundle is found in the root on disk too, as the
-  // two may be written two ways (a shell's path through a link against
-  // the working directory, a drive letter's case): the bundle is then
-  // written as the root writes it, and all else is compared as written.
-  const bundleRoot = bundleInRoot(givenBundle, scope);
-  if (bundleRoot === null) {
+  // R8): the bundle must be the root or below it as written.
+  if (!within(bundleRoot, scope)) {
     return {
       ...why("bundle-outside-root", null, "adaptrace unrecorded --root <dir>"),
-      error: `the bundle ${givenBundle} is not in the root ${scope}; give --root a directory that holds the bundle`,
+      error: `the bundle ${bundleRoot} is not in the root ${scope} as written; give --root a directory that holds the bundle, written as the bundle is (through the same links, such as --root . from the directory that holds it)`,
     };
   }
   const config = readUnrecordedExclude(bundleRoot);
@@ -158,13 +154,12 @@ export function unrecorded(
   // the walk meets: no link is resolved (research.md R8).
   const pointed = new Set<string>();
   for (const concept of bundle.concepts.values()) {
-    // Written from the bundle as the root writes it (bundleInRoot).
     for (const r of localResources(bundle, concept))
-      pointed.add(resolve(bundleRoot, relative(givenBundle, resolve(r.file))));
+      pointed.add(drive(resolve(r.file)));
   }
   const report: UnrecordedReport = {
     root: scope,
-    bundle: givenBundle,
+    bundle: bundleRoot,
     files: [],
     unreadable: [],
     excluded: {
@@ -358,17 +353,12 @@ export function unrecorded(
   return report;
 }
 
-// The bundle as the root writes it: as written when it is the root or
-// below it, else its place below the root on disk; null when it is not
-// in the root at all.
-function bundleInRoot(bundle: string, scope: string): string | null {
-  if (within(bundle, scope)) return bundle;
-  const realScope = realDir(scope);
-  const realBundle = realDir(bundle);
-  if (!within(realBundle, realScope)) return null;
-  return realBundle === realScope
-    ? scope
-    : join(scope, relative(realScope, realBundle));
+// A Windows drive letter in upper case, as paths may be written either
+// way (VS Code writes c: in lower case): a letter, not a link resolved.
+function drive(path: string): string {
+  return /^[a-z]:/.test(path)
+    ? path.charAt(0).toUpperCase() + path.slice(1)
+    : path;
 }
 
 // A directory as it is on disk, or as written when it cannot be resolved.

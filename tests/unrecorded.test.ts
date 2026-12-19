@@ -556,28 +556,31 @@ describe("the root (R2, FR-001a)", () => {
     }
   });
 
-  test("a root that does not hold the bundle is refused; one written through a link is not (R8)", async () => {
+  test("a root that does not hold the bundle as written is refused (R8)", async () => {
     const { dir, bundle } = await workspace();
-    const r = await cli([
-      "unrecorded",
-      bundle,
-      "--root",
-      join(dir, "pm"),
-      "--format",
-      "json",
-    ]);
-    expect(r.code).toBe(1);
-    expect(JSON.parse(r.text).refused[0]).toMatchObject({
-      code: "bundle-outside-root",
-      action: "fix-command",
-    });
-    // The same directory through a link (a shell's path against the
-    // working directory): the bundle is found below it.
+    // Another directory, or the same one through a link: links are not
+    // resolved.
     const alias = join(await temp(), "alias");
     await symlink(dir, alias);
-    const json = await listed(bundle, "--root", alias);
-    expect(json.root).toBe(alias);
-    expect(json.files).toEqual(LISTED);
+    for (const root of [join(dir, "pm"), alias]) {
+      const r = await cli([
+        "unrecorded",
+        bundle,
+        "--root",
+        root,
+        "--format",
+        "json",
+      ]);
+      expect(r.code).toBe(1);
+      expect(JSON.parse(r.text).refused[0]).toMatchObject({
+        code: "bundle-outside-root",
+        action: "fix-command",
+      });
+    }
+    // Written the same way through the link, the list is made.
+    expect(
+      (await listed(join(alias, ".adaptrace"), "--root", alias)).files,
+    ).toEqual(LISTED);
   });
 
   test("a home directory written through a link is still refused", async () => {
