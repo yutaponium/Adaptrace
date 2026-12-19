@@ -987,7 +987,7 @@ adaptrace health --unkeep tasks/a.md:redundant-dependency=depends_on:/tasks/c.md
 - `.gitignore` に合うもの。対象の範囲の中で、走査で入るディレクトリの `.gitignore` を読みます。gitのコマンド、`.git/info/exclude`、`core.excludesFile` は使いません。gitが追跡しているファイルでも、`.gitignore` に合えば除きます
 - `adaptrace.yml` の `unrecorded_exclude` に合うもの
 
-`.gitignore` と `unrecorded_exclude` の書き方は、gitの `.gitignore` と同じです。
+`.gitignore` と `unrecorded_exclude` の書き方は、gitの `.gitignore` と同じです。`unrecorded_exclude` はYAMLのリストなので、`*`、`!`、`[`、`{`、`&`、`#` で始まるパターンは引用符で囲みます（`"*.log"`）。囲まずにYAMLとして読めないときは、この一覧だけを `invalid-config` で断ります。ほかのコマンドは止めません。
 
 - 空行と `#` で始まる行は無視します。`\#` と `\!` で、`#` と `!` から始まる名前を書けます。行末の空白は除きます。バックスラッシュを前に付けた空白は残します
 - `*` と `?` は `/` に合いません。`[...]` は1文字の範囲で、`[!...]` で否定できます。`[[:digit:]]` のようなPOSIXの文字クラスも、gitと同じくASCIIの範囲で読みます。gitの知らないクラスの名前は、読めないパターンです。範囲は、後ろの文字が `[` でもgitと同じく読み、逆順の範囲（`[z-a]`）は何にも合いません
@@ -1022,7 +1022,7 @@ unrecorded_exclude:
 - `excluded` は、除いたエントリの数を理由ごとに数えたものです。中に入らなかったディレクトリは1件と数え、その中は数えません
 - 人が読む形では、ファイル、読めなかったもの、件数を示します。`unrecorded_exclude` がなく、20件以上のときは、`unrecorded_exclude` に書けることを案内します
 
-終了コードは、一覧に何があっても0です。除く範囲が分からないときは、一覧を出さずに断り、1で終わります。`adaptrace.yml` がファイルとしてもYAMLのマッピングとしても読めないときと、`unrecorded_exclude` が読めないとき（リストでない、文字列でない要素、閉じていない `[`、キーが2回ある）は `invalid-config` です。メッセージに、何番目のパターンかを示します。`.gitignore` が読めないとき（ディレクトリである、UTF-8として読めない）は `unreadable-file` です。バンドルがホームディレクトリかファイルシステムのルートで、`--root` がないときは、`root-too-wide`（`fix-command`）で断ります。読む範囲が広すぎて、何を一覧にするかが分からないためです。MCPのツールでは、常に断ることになります。`adaptrace.yml` がないときは、除くパターンがないとみなします。`format` は見ません。`format` が読めない値か新しい版でも、`validate` と `stale` と同じく断りません。
+終了コードは、一覧に何があっても0です。除く範囲が分からないときは、一覧を出さずに断り、1で終わります。`adaptrace.yml` がファイルとしてもYAMLのマッピングとしても読めないときと、`unrecorded_exclude` が読めないとき（リストでない、文字列でない要素、閉じていない `[`、キーが2回ある）は `invalid-config` です。メッセージに、何番目のパターンかを示します。`.gitignore` がUTF-8として読めないときは `unreadable-file` です。通常のファイルでない `.gitignore`（シンボリックリンク、ディレクトリ）は、gitの2.32以降と同じく読みません。バンドルがホームディレクトリかファイルシステムのルートで、`--root` がないときは、`root-too-wide`（`fix-command`）で断ります。読む範囲が広すぎて、何を一覧にするかが分からないためです。MCPのツールでは、常に断ることになります。`adaptrace.yml` がないときは、除くパターンがないとみなします。`format` は見ません。`format` が読めない値か新しい版でも、`validate` と `stale` と同じく断りません。
 
 ## バンドルの作成（`adaptrace init [bundle]`）
 

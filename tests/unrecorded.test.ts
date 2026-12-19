@@ -362,20 +362,28 @@ describe("what is left out (FR-003, FR-004, FR-004a, FR-004b)", () => {
     expect(r.excluded.otherBundles).toBe(4);
   });
 
-  test("a .gitignore that cannot be read refuses the list", async () => {
-    for (const make of [
-      (p: string) => mkdir(p),
-      (p: string) => writeFile(p, Buffer.from([0xff, 0xfe, 0x2a])),
-    ]) {
-      const { dir, bundle } = await workspace();
-      await rm(join(dir, ".gitignore"));
-      await make(join(dir, ".gitignore"));
-      const r = await cli(["unrecorded", bundle, "--format", "json"]);
-      expect(r.code).toBe(1);
-      expect(JSON.parse(r.text).refused).toMatchObject([
-        { code: "unreadable-file", action: "fix-by-hand", path: ".gitignore" },
-      ]);
-    }
+  test("a .gitignore that cannot be read as UTF-8 refuses the list", async () => {
+    const { dir, bundle } = await workspace();
+    await writeFile(join(dir, ".gitignore"), Buffer.from([0xff, 0xfe, 0x2a]));
+    const r = await cli(["unrecorded", bundle, "--format", "json"]);
+    expect(r.code).toBe(1);
+    expect(JSON.parse(r.text).refused).toMatchObject([
+      { code: "unreadable-file", action: "fix-by-hand", path: ".gitignore" },
+    ]);
+  });
+
+  test("a .gitignore that is not a regular file is not read, as git (2.32 on) does not", async () => {
+    // A link (followed nowhere) and a directory: no rules from them.
+    const { dir, bundle } = await workspace();
+    await writeFile(join(dir, "shared-ignore"), "*.xlsx\n");
+    await rm(join(dir, ".gitignore"));
+    await symlink(join(dir, "shared-ignore"), join(dir, ".gitignore"));
+    const files = (await listed(bundle)).files;
+    expect(files).toContain("pm/orphan.xlsx");
+    expect(files).toContain("build.tmp");
+    await rm(join(dir, ".gitignore"));
+    await mkdir(join(dir, ".gitignore"));
+    expect((await listed(bundle)).files).toContain("build.tmp");
   });
 });
 

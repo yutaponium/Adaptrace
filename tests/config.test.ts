@@ -323,17 +323,26 @@ test("unrecorded_exclude: what cannot be read is told, and parseConfig is not ch
       "more than once, or in a flow mapping",
     ],
     ["- a\n", "is not a YAML mapping"],
-    ["format: 2\nunrecorded_exclude: [\n", "is not a YAML mapping"],
+    ["format: 2\nunrecorded_exclude: [\n", "quote each pattern"],
+    ["format: 2\nunrecorded_exclude:\n  - *.log\n", "quote each pattern"],
   ];
   for (const [text, message] of cases) {
     const read = readUnrecordedExclude(await bundle(text));
     expect(read.ok).toBe(false);
     if (!read.ok) expect(read.message).toContain(message);
   }
-  // The format is still read as before: the key is not its business.
-  expect(parseConfig("format: 2\nunrecorded_exclude: [src/, 3]\n").state).toBe(
-    "ok",
-  );
+  // The format is still read as before: the key is not its business, and
+  // patterns YAML cannot read stop no other command (ADR-133).
+  for (const text of [
+    "format: 2\nunrecorded_exclude: [src/, 3]\n",
+    "format: 2\nunrecorded_exclude:\n  - *.log\n  - !keep\ntimezone: UTC\n",
+    "unrecorded_exclude:\n- *.log\n# note\nformat: 2\n",
+    "format: 2\nunrecorded_exclude: [\n  a,\n  *b]\n",
+  ])
+    expect([text, parseConfig(text).state]).toEqual([text, "ok"]);
+  expect(
+    parseConfig("format: 2\nunrecorded_exclude:\n  - *.log\ntimezone: UTC\n"),
+  ).toEqual({ state: "ok", format: 2, timezone: "UTC" });
 });
 
 test("unrecorded_exclude: a directory in place of adaptrace.yml cannot be read", async () => {

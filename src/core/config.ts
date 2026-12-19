@@ -175,12 +175,34 @@ function configLines(
   return { ok: true, body };
 }
 
+// The lines without a top-level key and its value: the key's line and the
+// lines that go on with it (indented, a block sequence at column 0, blank
+// or comment lines) up to the next top-level key.
+function withoutKey(body: string[], key: string): string[] {
+  const keyLine = new RegExp(`^(["']?)${key}\\1[ \\t]*:`);
+  const out: string[] = [];
+  let skipping = false;
+  for (const line of body) {
+    if (keyLine.test(line)) {
+      skipping = true;
+      continue;
+    }
+    if (skipping && /^([ \t]|-([ \t]|$)|#|$)/.test(line)) continue;
+    skipping = false;
+    out.push(line);
+  }
+  return out;
+}
+
 export function parseConfig(
   text: string,
 ): Exclude<BundleConfig, { state: "missing" }> {
   const lines = configLines(text);
   if (!lines.ok) return { state: "invalid", message: lines.message };
-  const body = lines.body;
+  // unrecorded_exclude is read on its own (readUnrecordedExclude): a
+  // pattern that is not valid YAML, such as *.log unquoted, stops only the
+  // list of unrecorded files, not every command (ADR-133).
+  const body = withoutKey(lines.body, UNRECORDED_EXCLUDE);
   const yaml = body.join("\n");
   // YAML forbids a key twice; readers would take different values.
   if (
@@ -350,6 +372,16 @@ export function readUnrecordedExclude(
     `---\n${lines.body.join("\n").replace(/\n?$/, "\n")}---\n`,
   );
   if (!parsed.ok || parsed.frontmatter === null) {
+    // The rest reads: the patterns are what YAML cannot read.
+    const rest = parseDocument(
+      `---\n${withoutKey(lines.body, UNRECORDED_EXCLUDE).join("\n").replace(/\n?$/, "\n")}---\n`,
+    );
+    if (rest.ok && rest.frontmatter !== null) {
+      return {
+        ok: false,
+        message: `${CONFIG_FILE}: ${UNRECORDED_EXCLUDE} cannot be read as YAML; quote each pattern that starts with *, !, [, {, &, # or a space, such as "*.log"`,
+      };
+    }
     return { ok: false, message: `${CONFIG_FILE} is not a YAML mapping` };
   }
   const value = parsed.frontmatter[UNRECORDED_EXCLUDE];

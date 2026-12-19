@@ -982,7 +982,7 @@ These are left out:
 - What a `.gitignore` matches. The `.gitignore` of each directory entered in the scope is read. No git command, `.git/info/exclude` or `core.excludesFile` is used. A file git tracks is left out too when a `.gitignore` matches it
 - What `unrecorded_exclude` in `adaptrace.yml` matches
 
-`.gitignore` and `unrecorded_exclude` are written as git's `.gitignore` is.
+`.gitignore` and `unrecorded_exclude` are written as git's `.gitignore` is. As `unrecorded_exclude` is a YAML list, a pattern starting with `*`, `!`, `[`, `{`, `&` or `#` is quoted (`"*.log"`). When one is not and the YAML cannot be read, only this list is refused with `invalid-config`; other commands go on.
 
 - Blank lines and lines starting with `#` are ignored. `\#` and `\!` write names starting with `#` and `!`. Trailing spaces are removed, except a space after a backslash
 - `*` and `?` do not match `/`. `[...]` is a class of one character, and `[!...]` negates it. POSIX classes such as `[[:digit:]]` are read over ASCII, as git reads them. A class name git does not know makes the pattern unreadable. A range is read as git reads it, even when it ends at `[`, and one out of order (`[z-a]`) matches nothing
@@ -1017,7 +1017,7 @@ With `--format json` it returns:
 - `excluded` counts the entries left out, by reason. A directory not entered counts once, and what is in it is not counted
 - The text output shows the files, what could not be read and the count. Without `unrecorded_exclude`, from 20 files on, it tells that patterns can be added to `unrecorded_exclude`
 
-The exit code is 0 whatever the list holds. When what to leave out is unknown, it refuses without a list and exits 1: `invalid-config` when `adaptrace.yml` cannot be read as a file or as a YAML mapping, or `unrecorded_exclude` cannot be read (not a list, an item that is not a string, an unclosed `[`, the key twice), with the item named in the message; `unreadable-file` when a `.gitignore` cannot be read (a directory, or not UTF-8). When the bundle is the home directory or the filesystem root and `--root` is not given, it refuses with `root-too-wide` (`fix-command`): that is too much to read, and what to list is unknown. The MCP tool then always refuses. Without `adaptrace.yml` there is no pattern. `format` is not looked at: a format that cannot be read, or a newer one, is not refused, as with `validate` and `stale`.
+The exit code is 0 whatever the list holds. When what to leave out is unknown, it refuses without a list and exits 1: `invalid-config` when `adaptrace.yml` cannot be read as a file or as a YAML mapping, or `unrecorded_exclude` cannot be read (not a list, an item that is not a string, an unclosed `[`, the key twice), with the item named in the message; `unreadable-file` when a `.gitignore` cannot be read as UTF-8. A `.gitignore` that is not a regular file (a symbolic link, a directory) is not read, as git 2.32 and later do not. When the bundle is the home directory or the filesystem root and `--root` is not given, it refuses with `root-too-wide` (`fix-command`): that is too much to read, and what to list is unknown. The MCP tool then always refuses. Without `adaptrace.yml` there is no pattern. `format` is not looked at: a format that cannot be read, or a newer one, is not refused, as with `validate` and `stale`.
 
 ## Creating a bundle (`adaptrace init [bundle]`)
 

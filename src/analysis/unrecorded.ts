@@ -260,7 +260,9 @@ export function unrecorded(
       return null;
     }
     let rules = inherited;
-    if (entries.some((e) => e.name === ".gitignore")) {
+    // Only a regular .gitignore is read: git (2.32 on) does not follow a
+    // link, and a FIFO would never end.
+    if (entries.some((e) => e.name === ".gitignore" && e.isFile())) {
       const file = join(abs, ".gitignore");
       const text = readIgnore(file);
       if (text === null) {
