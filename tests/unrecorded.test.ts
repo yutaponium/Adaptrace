@@ -2,14 +2,7 @@
 // document names (specs/002-unrecorded-files).
 import { afterEach, describe, expect, mock, spyOn, test } from "bun:test";
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import {
-  cp,
-  mkdir,
-  mkdtemp,
-  rm,
-  symlink,
-  writeFile,
-} from "node:fs/promises";
+import { cp, mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
