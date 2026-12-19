@@ -557,12 +557,26 @@ describe("the root (R2, FR-001a)", () => {
     }
   });
 
+  test("another bundle given as --root, not holding the bundle, is left out whole", async () => {
+    const dir = await temp();
+    for (const team of ["teamA", "teamB"]) {
+      await mkdir(join(dir, team));
+      await writeFile(join(dir, team, "adaptrace.yml"), "format: 2\n");
+    }
+    await writeFile(join(dir, "teamB/plan.xlsx"), "x");
+    const r = await listed(join(dir, "teamA"), "--root", join(dir, "teamB"));
+    expect(r.files).toEqual([]);
+    expect(r.excluded.otherBundles).toBe(2);
+  });
+
   test("the home directory is never the root, even with .git in it", async () => {
     const home = await temp();
     const bundle = join(home, "proj");
     await mkdir(bundle);
     await writeFile(join(bundle, "adaptrace.yml"), "format: 2\n");
     await writeFile(join(home, "diary.txt"), "x");
+    // temp() made home/.git: a repository of dotfiles.
+    expect(statSync(join(home, ".git")).isDirectory()).toBe(true);
     const saved = process.env.HOME;
     process.env.HOME = home;
     try {

@@ -72,7 +72,8 @@ export function defaultRoot(bundleRoot: string): string {
   const parent = dirname(root);
   // HOME read now, not when the process started (Bun's homedir caches it).
   const home = process.env.HOME || process.env.USERPROFILE || homedir();
-  if (parent === root || realDir(parent) === realDir(home)) return root;
+  if (dirname(parent) === parent || realDir(parent) === realDir(home))
+    return root;
   return hasEntry(join(parent, ".git")) ? parent : root;
 }
 
@@ -219,8 +220,9 @@ export function unrecorded(
   // on the way that have an adaptrace.yml, the bundle itself not included
   // (compared on disk, as the same directory may be named two ways).
   const enclosing = new Set<string>();
-  const holders = [scope];
-  if (bundleRoot.startsWith(scope + sep)) {
+  const holds = bundleRoot === scope || bundleRoot.startsWith(scope + sep);
+  const holders = holds ? [scope] : [];
+  if (holds && bundleRoot !== scope) {
     const names = relative(scope, bundleRoot).split(sep);
     for (let k = 1; k < names.length; k++)
       holders.push(join(scope, ...names.slice(0, k)));
@@ -372,7 +374,14 @@ export function unrecorded(
     return null;
   };
 
-  const failure = walk(scope, "", [], null);
+  // A root that is another bundle not holding the bundle is left out whole
+  // (FR-004b): only passed through, its entries counted.
+  const failure = walk(
+    scope,
+    "",
+    [],
+    !holds && isFileThere(join(scope, CONFIG_FILE)) ? "otherBundles" : null,
+  );
   if (failure !== null) return failure;
   // A bundle in the scope that the walk did not reach, as it is a link or
   // below one: its own files are listed all the same, at the path through
