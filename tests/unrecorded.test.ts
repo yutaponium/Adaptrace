@@ -592,6 +592,23 @@ describe("the root (R2, FR-001a)", () => {
     ).toEqual(LISTED);
   });
 
+  test("every name of the home directory is checked (HOME set elsewhere)", async () => {
+    const home = await temp();
+    await writeFile(join(home, "adaptrace.yml"), "format: 2\n");
+    const saved = { home: process.env.HOME, profile: process.env.USERPROFILE };
+    process.env.HOME = await temp();
+    process.env.USERPROFILE = home;
+    try {
+      const r = await cli(["unrecorded", home, "--format", "json"]);
+      expect(r.code).toBe(1);
+      expect(JSON.parse(r.text).refused[0].code).toBe("root-too-wide");
+    } finally {
+      process.env.HOME = saved.home;
+      if (saved.profile === undefined) delete process.env.USERPROFILE;
+      else process.env.USERPROFILE = saved.profile;
+    }
+  });
+
   test("a home directory written through a link is still refused", async () => {
     const real = await temp();
     await writeFile(join(real, "adaptrace.yml"), "format: 2\n");

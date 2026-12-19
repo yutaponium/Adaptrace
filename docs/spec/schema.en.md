@@ -966,7 +966,7 @@ Lists the files that no document names in `resource` or `sources[].resource` ([A
 - A symbolic link to a directory is not entered, to avoid loops and reading outside the scope. A symbolic link to a file is one file at the link's path
 - When the bundle is a symbolic link, or below one, and the walk does not reach it, the bundle is not read: it is shown in `unreadable` as `directory`
 - The bundle must be the root or below it as written; otherwise it refuses with `bundle-outside-root` (`fix-command`). Give the root and the bundle through the same links. Relative paths are read from the working directory the system gives (links resolved), so on macOS `--root /tmp/proj` after `cd /tmp/proj` is refused, as the bundle is `/private/tmp/proj/.adaptrace`: give a relative root such as `--root .`. Windows drive letters are put in upper case before comparing
-- Only whether a directory is the home directory is compared on disk, so that a home written through a link is still refused
+- Only whether a directory is the home directory is compared on disk, so that a home written through a link is still refused. A directory that is any of `HOME`, `USERPROFILE` and the home directory the system gives counts as the home directory
 - The root of the scope is chosen as follows by default. No git command is used: only whether a file or directory named `.git` exists is looked at. `--root <dir>` changes it
   - When the bundle holds `.git`, the bundle itself
   - When the parent directory of the bundle holds `.git`, the parent, unless the parent is the home directory or the filesystem root: then the bundle itself, so that a dotfiles repository does not make the whole home directory read

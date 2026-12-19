@@ -75,12 +75,17 @@ export function defaultRoot(bundleRoot: string): string {
 }
 
 // The home directory or the file system root: far more than a workspace.
+// Every name the home directory goes by is checked (HOME, USERPROFILE and
+// the system's), as one may be set elsewhere (MSYS2, an MCP client).
 function tooWide(dir: string): boolean {
+  if (dirname(dir) === dir) return true;
+  const real = realDir(dir);
   // HOME read now, not when the process started (Bun's homedir caches it).
-  const home = process.env.HOME || process.env.USERPROFILE || homedir();
-  // Compared on disk: a guard, so that a home directory written through a
-  // link (/home and /usr/home on FreeBSD) is caught all the same.
-  return dirname(dir) === dir || realDir(dir) === realDir(resolve(home));
+  const homes = [process.env.HOME, process.env.USERPROFILE, homedir()];
+  return homes.some(
+    (home) =>
+      home !== undefined && home !== "" && realDir(resolve(home)) === real,
+  );
 }
 
 function hasEntry(path: string): boolean {
