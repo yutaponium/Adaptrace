@@ -456,6 +456,7 @@ export function unrecordedToJson(report: UnrecordedReport) {
     files: report.files,
     unreadable: report.unreadable,
     excluded: report.excluded,
+    bundleOnly: report.bundleOnly,
   };
 }
 
@@ -471,7 +472,7 @@ export function formatUnrecorded(report: UnrecordedReport): string {
     );
   }
   lines.push(plural(report.files.length, "unrecorded file"));
-  if (report.rootIsBundle) {
+  if (report.bundleOnly) {
     lines.push(
       "Only the bundle was looked in, as neither it nor its parent holds .git: give --root to list the files around it.",
     );

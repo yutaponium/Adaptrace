@@ -988,7 +988,7 @@ These are left out:
 - A pattern with a `/` at the start or in the middle is matched from the directory of its `.gitignore`. A pattern without one matches a name at any depth. A trailing `/` matches directories only
 - A pattern starting with `!` takes back what an earlier pattern left out. The last pattern that matches decides. A deeper `.gitignore` comes after its parents. A directory left out is not entered, so the files in it cannot be taken back
 - A line of a `.gitignore` that cannot be read (an unclosed `[`) matches nothing, as in git
-- `unrecorded_exclude` is matched as a `.gitignore` at the root of the scope would be, after the `.gitignore` files. Its `!` cannot take back what a `.gitignore` left out
+- `unrecorded_exclude` is matched as a `.gitignore` at the root of the scope would be, after the `.gitignore` files. Its `!` cannot take back what a `.gitignore` left out. As the root is the base, another `--root` changes what the patterns mean: write them for the default root (above)
 
 ```yaml
 format: 2
@@ -1005,11 +1005,13 @@ With `--format json` it returns:
   "bundle": "/work/repo/.adaptrace",
   "files": ["pm/wbs.xlsx"],
   "unreadable": [{ "path": ".adaptrace/tasks/broken.md", "reason": "frontmatter" }],
-  "excluded": { "bundle": 42, "otherBundles": 3, "hidden": 120, "gitignore": 3400, "config": 0 }
+  "excluded": { "bundle": 42, "otherBundles": 3, "hidden": 120, "gitignore": 3400, "config": 0 },
+  "bundleOnly": false
 }
 ```
 
 - `unreadable` lists documents whose frontmatter cannot be read (`frontmatter`) and directories that cannot be read (`directory`). When it is not empty, the list may be incomplete
+- `bundleOnly` is `true` when neither the bundle nor its parent holds `.git` and the root fell back to the bundle: the files around it were not looked in. It is `false` when `--root` is given
 - `excluded` counts the entries left out, by reason. A directory not entered counts once, and what is in it is not counted
 - The text output shows the files, what could not be read and the count. Without `unrecorded_exclude`, from 20 files on, it tells that patterns can be added to `unrecorded_exclude`
 

@@ -993,7 +993,7 @@ adaptrace health --unkeep tasks/a.md:redundant-dependency=depends_on:/tasks/c.md
 - 先頭か途中に `/` があるパターンは、`.gitignore` のあるディレクトリからの相対で照合します。ないパターンは、どの階層の名前にも合います。末尾の `/` は、ディレクトリだけに合います
 - `!` で始まるパターンは、前のパターンで除いたものを戻します。最後に合ったパターンが決めます。下の階層の `.gitignore` は、上の階層より後に評価します。除いたディレクトリの中には入らないので、その中のファイルは戻せません
 - `.gitignore` の読めない行（閉じていない `[`）は、gitと同じく何にも合いません
-- `unrecorded_exclude` は、対象の範囲のルートにある `.gitignore` と同じく照合し、`.gitignore` の後に評価します。`!` で `.gitignore` の除外は戻せません
+- `unrecorded_exclude` は、対象の範囲のルートにある `.gitignore` と同じく照合し、`.gitignore` の後に評価します。`!` で `.gitignore` の除外は戻せません。基準はルートなので、`--root` を変えるとパターンの意味も変わります。ルートの既定（上）で一覧にする前提で書きます
 
 ```yaml
 format: 2
@@ -1010,11 +1010,13 @@ unrecorded_exclude:
   "bundle": "/work/repo/.adaptrace",
   "files": ["pm/wbs.xlsx"],
   "unreadable": [{ "path": ".adaptrace/tasks/broken.md", "reason": "frontmatter" }],
-  "excluded": { "bundle": 42, "otherBundles": 3, "hidden": 120, "gitignore": 3400, "config": 0 }
+  "excluded": { "bundle": 42, "otherBundles": 3, "hidden": 120, "gitignore": 3400, "config": 0 },
+  "bundleOnly": false
 }
 ```
 
 - `unreadable` は、フロントマターを読めない文書（`frontmatter`）と、中を読めないディレクトリ（`directory`）です。空でないときは、一覧が不完全でありえます
+- `bundleOnly` は、バンドルにもその親にも `.git` がなく、ルートがバンドルになったときに `true` です。バンドルの周りのファイルは見ていません。`--root` を渡したときは `false` です
 - `excluded` は、除いたエントリの数を理由ごとに数えたものです。中に入らなかったディレクトリは1件と数え、その中は数えません
 - 人が読む形では、ファイル、読めなかったもの、件数を示します。`unrecorded_exclude` がなく、20件以上のときは、`unrecorded_exclude` に書けることを案内します
 

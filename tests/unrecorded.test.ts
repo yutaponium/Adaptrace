@@ -79,6 +79,7 @@ async function listed(bundle: string, ...args: string[]) {
     files: string[];
     unreadable: { path: string; reason: string }[];
     excluded: Record<string, number>;
+    bundleOnly: boolean;
   };
 }
 
@@ -141,6 +142,20 @@ describe("the list (US1)", () => {
     expect((await cli(["unrecorded", bundle])).text).not.toContain(
       "Only the bundle",
     );
+  });
+
+  test("bundleOnly in the JSON: true only when the root fell back to the bundle", async () => {
+    const dir = await temp();
+    const bundle = join(dir, "b");
+    await mkdir(bundle);
+    await writeFile(join(bundle, "adaptrace.yml"), "format: 2\n");
+    expect((await listed(bundle)).bundleOnly).toBe(false);
+    await rm(join(dir, ".git"), { recursive: true });
+    expect((await listed(bundle)).bundleOnly).toBe(true);
+    expect((await listed(bundle, "--root", bundle)).bundleOnly).toBe(false);
+    // The bundle holds .git: the whole repository was looked in.
+    await mkdir(join(bundle, ".git"));
+    expect((await listed(bundle)).bundleOnly).toBe(false);
   });
 
   test("says when nothing is unrecorded (US1 6)", async () => {
@@ -361,6 +376,26 @@ describe("what is left out (FR-003, FR-004, FR-004a, FR-004b)", () => {
     await writeFile(join(dir, "pm/plan.tmp"), "x");
     await doc(join(bundle, "tasks/tmp.md"), "resource: ../../pm/plan.tmp\n");
     expect((await listed(bundle)).files).toEqual(LISTED);
+  });
+
+  test("a .gitignore line JavaScript cannot build ([z-a]) matches nothing, as in git", async () => {
+    const { dir, bundle } = await workspace();
+    await writeFile(join(dir, ".gitignore"), "*.tmp\n[z-a]\n");
+    expect((await listed(bundle)).files).toEqual(LISTED);
+  });
+
+  test("another bundle at the root, or on the way, is only passed through", async () => {
+    const dir = await temp();
+    await writeFile(join(dir, "adaptrace.yml"), "format: 2\n");
+    await writeFile(join(dir, "index.md"), "# Outer\n");
+    await mkdir(join(dir, "mid/sub"), { recursive: true });
+    await writeFile(join(dir, "mid/adaptrace.yml"), "format: 2\n");
+    await writeFile(join(dir, "mid/other.md"), "# Mid\n");
+    await writeFile(join(dir, "mid/sub/adaptrace.yml"), "format: 2\n");
+    await writeFile(join(dir, "mid/sub/a.pdf"), "x");
+    const r = await listed(join(dir, "mid/sub"), "--root", dir);
+    expect(r.files).toEqual(["mid/sub/a.pdf"]);
+    expect(r.excluded.otherBundles).toBe(5);
   });
 
   test("a .gitignore that cannot be read refuses the list", async () => {

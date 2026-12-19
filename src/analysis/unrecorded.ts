@@ -52,8 +52,9 @@ export interface UnrecordedReport {
   // to it when it has not. Not part of the JSON.
   excludeWritten: boolean;
   // Whether the root fell back to the bundle, as neither it nor its parent
-  // holds .git: the text output says so, as the list may look short.
-  rootIsBundle: boolean;
+  // holds .git, so the files around it were not looked in: told, as the
+  // list may look short. Not when the bundle holds .git.
+  bundleOnly: boolean;
 }
 
 // The root of the scope when none is given (research.md R2): the bundle
@@ -174,7 +175,7 @@ export function unrecorded(
       config: 0,
     },
     excludeWritten: config.written,
-    rootIsBundle:
+    bundleOnly:
       root === undefined &&
       scope === bundleRoot &&
       !hasEntry(join(bundleRoot, ".git")),
@@ -263,7 +264,11 @@ export function unrecorded(
       }
       if (isDirectory && onTheWay(childAbs)) {
         // A directory below one entered only on the way keeps its reason.
-        const reason = excludedBy(name, childRel, true, rules) ?? passOnly;
+        // Another bundle on the way is passed through too (FR-004b).
+        const reason =
+          (isFileThere(join(childAbs, CONFIG_FILE))
+            ? "otherBundles"
+            : excludedBy(name, childRel, true, rules)) ?? passOnly;
         const failure = walk(childAbs, childRel, rules, reason);
         if (failure !== null) return failure;
         continue;
@@ -318,7 +323,15 @@ export function unrecorded(
     return null;
   };
 
-  const failure = walk(scope, "", [], null);
+  // A root that is another bundle is only passed through (FR-004b).
+  const failure = walk(
+    scope,
+    "",
+    [],
+    scope !== bundleRoot && isFileThere(join(scope, CONFIG_FILE))
+      ? "otherBundles"
+      : null,
+  );
   if (failure !== null) return failure;
   // A bundle in the scope that the walk did not reach, as it is a link or
   // below one: its own files are listed all the same, at the path through

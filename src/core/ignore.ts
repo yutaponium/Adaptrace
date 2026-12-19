@@ -115,7 +115,13 @@ function globToRegExp(glob: string): RegExp | string {
     out += escapeChar(c);
     i++;
   }
-  return new RegExp(`^${out}$`, "s");
+  try {
+    return new RegExp(`^${out}$`, "s");
+  } catch {
+    // A class JavaScript cannot build, such as a range out of order
+    // ([z-a]): git matches nothing with it either.
+    return `'${glob}' has a [...] that cannot be read`;
+  }
 }
 
 function escapeChar(c: string): string {
