@@ -384,9 +384,10 @@ describe("what is left out (FR-003, FR-004, FR-004a, FR-004b)", () => {
     expect((await listed(bundle)).files).toEqual(LISTED);
   });
 
-  test("another bundle at the root, or on the way, is only passed through", async () => {
+  test("another bundle holding the bundle: its documents are left out, its other files listed", async () => {
     const dir = await temp();
     await writeFile(join(dir, "adaptrace.yml"), "format: 2\n");
+    await writeFile(join(dir, "wbs.xlsx"), "x");
     await writeFile(join(dir, "index.md"), "# Outer\n");
     await mkdir(join(dir, "mid/sub"), { recursive: true });
     await writeFile(join(dir, "mid/adaptrace.yml"), "format: 2\n");
@@ -394,8 +395,14 @@ describe("what is left out (FR-003, FR-004, FR-004a, FR-004b)", () => {
     await writeFile(join(dir, "mid/sub/adaptrace.yml"), "format: 2\n");
     await writeFile(join(dir, "mid/sub/a.pdf"), "x");
     const r = await listed(join(dir, "mid/sub"), "--root", dir);
-    expect(r.files).toEqual(["mid/sub/a.pdf"]);
-    expect(r.excluded.otherBundles).toBe(5);
+    expect(r.files).toEqual(["mid/sub/a.pdf", "wbs.xlsx"]);
+    expect(r.excluded.otherBundles).toBe(4);
+    // The bundle given as the root through another path is the bundle.
+    const alias = join(await temp(), "alias");
+    await symlink(join(dir, "mid/sub"), alias);
+    const same = await listed(join(dir, "mid/sub"), "--root", alias);
+    expect(same.files).toEqual(["a.pdf"]);
+    expect(same.excluded.otherBundles).toBe(0);
   });
 
   test("a .gitignore that cannot be read refuses the list", async () => {
@@ -547,6 +554,24 @@ describe("the root (R2, FR-001a)", () => {
       const json = await listed(join(dir, "b"));
       expect(json.root).toBe(resolve(dir, "b"));
       expect(json.files).toEqual(["inside.txt"]);
+    }
+  });
+
+  test("the home directory is never the root, even with .git in it", async () => {
+    const home = await temp();
+    const bundle = join(home, "proj");
+    await mkdir(bundle);
+    await writeFile(join(bundle, "adaptrace.yml"), "format: 2\n");
+    await writeFile(join(home, "diary.txt"), "x");
+    const saved = process.env.HOME;
+    process.env.HOME = home;
+    try {
+      const r = await listed(bundle);
+      expect(r.root).toBe(resolve(bundle));
+      expect(r.files).toEqual([]);
+      expect(r.bundleOnly).toBe(true);
+    } finally {
+      process.env.HOME = saved;
     }
   });
 

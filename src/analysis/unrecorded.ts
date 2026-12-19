@@ -11,6 +11,7 @@ import {
   realpathSync,
   statSync,
 } from "node:fs";
+import { homedir } from "node:os";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import type { Failure } from "../checks/refusal";
 import { why } from "../checks/refusal";
@@ -62,10 +63,16 @@ export interface UnrecordedReport {
 // parent when that holds .git, or else the bundle itself, so that the
 // walk never reads past a boundary it cannot tell (a home directory).
 // Only the name is looked at, not git.
+// The home directory and the file system root are never taken, even with
+// .git in them (a repository of dotfiles): they hold far more than the
+// workspace.
 export function defaultRoot(bundleRoot: string): string {
   const root = resolve(bundleRoot);
   if (hasEntry(join(root, ".git"))) return root;
   const parent = dirname(root);
+  // HOME read now, not when the process started (Bun's homedir caches it).
+  const home = process.env.HOME || process.env.USERPROFILE || homedir();
+  if (parent === root || realDir(parent) === realDir(home)) return root;
   return hasEntry(join(parent, ".git")) ? parent : root;
 }
 
@@ -106,8 +113,21 @@ export function unrecorded(
   bundle: Bundle,
   root?: string,
 ): UnrecordedReport | Failure {
-  const bundleRoot = resolve(bundle.root);
-  const scope = resolve(root ?? defaultRoot(bundleRoot));
+  const givenBundle = resolve(bundle.root);
+  const scope = resolve(root ?? defaultRoot(givenBundle));
+  // The bundle as the walk meets it: when the root names the bundle, or a
+  // directory above it, through another path (a link, /tmp and
+  // /private/tmp on macOS), the bundle's path below that root.
+  const realBundle = realDir(givenBundle);
+  const bundleRoot = ((): string => {
+    if (givenBundle === scope || givenBundle.startsWith(scope + sep))
+      return givenBundle;
+    const realScope = realDir(scope);
+    if (realBundle === realScope) return scope;
+    if (realBundle.startsWith(realScope + sep))
+      return join(scope, relative(realScope, realBundle));
+    return givenBundle;
+  })();
   const config = readUnrecordedExclude(bundleRoot);
   if (!config.ok) {
     return {
@@ -164,7 +184,7 @@ export function unrecorded(
   };
   const report: UnrecordedReport = {
     root: scope,
-    bundle: bundleRoot,
+    bundle: givenBundle,
     files: [],
     unreadable: [],
     excluded: {
@@ -177,8 +197,8 @@ export function unrecorded(
     excludeWritten: config.written,
     bundleOnly:
       root === undefined &&
-      scope === bundleRoot &&
-      !hasEntry(join(bundleRoot, ".git")),
+      scope === givenBundle &&
+      !hasEntry(join(givenBundle, ".git")),
   };
   for (const invalid of bundle.invalid) {
     // An index.md or log.md names no file: only documents count.
@@ -195,6 +215,26 @@ export function unrecorded(
   const inBundle = (abs: string) =>
     abs === bundleRoot || abs.startsWith(bundleRoot + sep);
 
+  // The other bundles that hold the bundle: the root and the directories
+  // on the way that have an adaptrace.yml, the bundle itself not included
+  // (compared on disk, as the same directory may be named two ways).
+  const enclosing = new Set<string>();
+  const holders = [scope];
+  if (bundleRoot.startsWith(scope + sep)) {
+    const names = relative(scope, bundleRoot).split(sep);
+    for (let k = 1; k < names.length; k++)
+      holders.push(join(scope, ...names.slice(0, k)));
+  }
+  for (const dir of holders) {
+    if (
+      dir !== bundleRoot &&
+      realDir(dir) !== realBundle &&
+      isFileThere(join(dir, CONFIG_FILE))
+    )
+      enclosing.add(dir);
+  }
+  const inEnclosing = (abs: string) =>
+    [...enclosing].some((e) => abs === e || abs.startsWith(e + sep));
   type Reason = keyof Excluded;
   let bundleWalked = false;
   const walk = (
@@ -264,11 +304,7 @@ export function unrecorded(
       }
       if (isDirectory && onTheWay(childAbs)) {
         // A directory below one entered only on the way keeps its reason.
-        // Another bundle on the way is passed through too (FR-004b).
-        const reason =
-          (isFileThere(join(childAbs, CONFIG_FILE))
-            ? "otherBundles"
-            : excludedBy(name, childRel, true, rules)) ?? passOnly;
+        const reason = excludedBy(name, childRel, true, rules) ?? passOnly;
         const failure = walk(childAbs, childRel, rules, reason);
         if (failure !== null) return failure;
         continue;
@@ -285,6 +321,19 @@ export function unrecorded(
         (isBundleText(name) || (abs === bundleRoot && name === CONFIG_FILE))
       ) {
         report.excluded.bundle++;
+        continue;
+      }
+      // Another bundle that holds the bundle (the root or a directory on
+      // the way): walked, as the bundle's files are in it, but its own
+      // documents and adaptrace.yml are left out (FR-004b).
+      if (
+        isFile &&
+        !inBundle(abs) &&
+        (isBundleText(name)
+          ? inEnclosing(abs)
+          : enclosing.has(abs) && name === CONFIG_FILE)
+      ) {
+        report.excluded.otherBundles++;
         continue;
       }
       if (isDirectory && isFileThere(join(childAbs, CONFIG_FILE))) {
@@ -323,15 +372,7 @@ export function unrecorded(
     return null;
   };
 
-  // A root that is another bundle is only passed through (FR-004b).
-  const failure = walk(
-    scope,
-    "",
-    [],
-    scope !== bundleRoot && isFileThere(join(scope, CONFIG_FILE))
-      ? "otherBundles"
-      : null,
-  );
+  const failure = walk(scope, "", [], null);
   if (failure !== null) return failure;
   // A bundle in the scope that the walk did not reach, as it is a link or
   // below one: its own files are listed all the same, at the path through
@@ -350,6 +391,15 @@ export function unrecorded(
     a.path < b.path ? -1 : a.path > b.path ? 1 : 0,
   );
   return report;
+}
+
+// A directory as it is on disk, or as written when it cannot be resolved.
+function realDir(dir: string): string {
+  try {
+    return realpathSync.native(dir);
+  } catch {
+    return dir;
+  }
 }
 
 // A path as a file system that ignores case and Unicode normalization

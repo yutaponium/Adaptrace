@@ -968,7 +968,7 @@ Lists the files that no document names in `resource` or `sources[].resource` ([A
 - When the bundle is a symbolic link, or below one, and the walk does not reach it, the bundle alone is read on its own, at the path through the link. The `.gitignore` files on the way are not read
 - The root of the scope is chosen as follows by default. No git command is used: only whether a file or directory named `.git` exists is looked at. `--root <dir>` changes it
   - When the bundle holds `.git`, the bundle itself
-  - When the parent directory of the bundle holds `.git`, the parent
+  - When the parent directory of the bundle holds `.git`, the parent, unless the parent is the home directory or the filesystem root: then the bundle itself, so that a dotfiles repository does not make the whole home directory read
   - Otherwise, the bundle itself, so that a directory whose bounds are unknown (such as a home directory) is not read. To list files outside the bundle without git, give `--root`. The text output says that only the bundle was looked in
 - Each path on the list is relative to the root, with `/` between names, in code point order
 
@@ -977,6 +977,7 @@ These are left out:
 - In the bundle: the `.md` files (documents, `index.md`, `log.md`), `adaptrace.yml` and `*.md.body`. `.md` files outside the bundle are not left out
 - Files and directories whose names start with `.`, and `node_modules` directories. The bundle directory is not left out. When the bundle is under a hidden directory, the directories on the way to it are only passed through: their other files are left out
 - Directories of other bundles (directories with `adaptrace.yml`), with everything below them. Documents of a bundle nested in the bundle are read as the bundle's documents, as `stale` reads them
+- Another bundle that holds the bundle (the root or a directory on the way has `adaptrace.yml`) is walked: only its `.md` files, `*.md.body` and `adaptrace.yml` are left out as another bundle's
 - What a `.gitignore` matches. The `.gitignore` of each directory entered in the scope is read. No git command, `.git/info/exclude` or `core.excludesFile` is used. A file git tracks is left out too when a `.gitignore` matches it
 - What `unrecorded_exclude` in `adaptrace.yml` matches
 
