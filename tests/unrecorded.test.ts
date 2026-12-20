@@ -367,6 +367,29 @@ describe("what is left out (FR-003, FR-004, FR-004a, FR-004b)", () => {
     expect(r.excluded.otherBundles).toBe(4);
   });
 
+  test("a rule that excludes the bundle is not carried into it; an excluded directory's .gitignore is not read", async () => {
+    const dir = await temp();
+    const bundle = join(dir, "private/.adaptrace");
+    await mkdir(join(bundle, "att"), { recursive: true });
+    await writeFile(join(bundle, "adaptrace.yml"), "format: 2\n");
+    await writeFile(join(bundle, "att/memo.pdf"), "x");
+    await writeFile(join(dir, "private/.gitignore"), "*\n!.gitignore\n");
+    expect((await listed(bundle, "--root", dir)).files).toEqual([
+      "private/.adaptrace/att/memo.pdf",
+    ]);
+    // A .gitignore in a directory excluded on the way is not read either.
+    const other = await temp();
+    const b2 = join(other, "out/sub/.adaptrace");
+    await mkdir(join(b2, "att"), { recursive: true });
+    await writeFile(join(b2, "adaptrace.yml"), "format: 2\n");
+    await writeFile(join(b2, "att/a.pdf"), "x");
+    await writeFile(join(other, ".gitignore"), "out/\n");
+    await writeFile(join(other, "out/sub/.gitignore"), "*.pdf\n");
+    expect((await listed(b2, "--root", other)).files).toEqual([
+      "out/sub/.adaptrace/att/a.pdf",
+    ]);
+  });
+
   test("a .gitignore that cannot be read as UTF-8 refuses the list", async () => {
     const { dir, bundle } = await workspace();
     await writeFile(join(dir, ".gitignore"), Buffer.from([0xff, 0xfe, 0x2a]));
@@ -624,6 +647,8 @@ describe("the root (R2, FR-001a)", () => {
 
   test("where home directories are kept is too wide, and so is the directory holding them", () => {
     expect(tooWide("/home/app-project-or-home")).toBe(true);
+    for (const homes of ["/home", "/Users", "/mnt/c/Users"])
+      expect([homes, tooWide(homes)]).toEqual([homes, true]);
     expect(tooWide("/")).toBe(true);
     // A bundle at /home/u whose parent /home holds .git is not widened
     // to every user's home: the bundle is too wide itself, and so the

@@ -94,7 +94,7 @@ export function defaultRoot(bundleRoot: string): string {
 export function tooWide(dir: string): boolean {
   if (dirname(dir) === dir) return true;
   const real = realDir(dir);
-  if (isHomePlace(dir) || isHomePlace(real)) return true;
+  if (isHomePlace(dir) || isHomePlace(real) || isHomesDir(dir)) return true;
   // HOME read now, not when the process started (Bun's homedir caches it).
   const homes = [process.env.HOME, process.env.USERPROFILE, homedir()];
   return homes.some(
@@ -271,7 +271,10 @@ export function unrecorded(
     let rules = inherited;
     // Only a regular .gitignore is read: git (2.32 on) does not follow a
     // link, and a FIFO would never end.
+    // Not in a directory passed only on the way: git, which does not
+    // enter an excluded directory, never reads its .gitignore.
     if (
+      passOnly === null &&
       entries.some((e) => e.name === ".gitignore") &&
       isRegularFile(join(abs, ".gitignore"))
     ) {
@@ -303,6 +306,16 @@ export function unrecorded(
       const childRel = rel === "" ? name : `${rel}/${name}`;
       let isDirectory = entry.isDirectory();
       let isFile = entry.isFile();
+      // The type readdir gives may be unknown on some file systems.
+      if (!isDirectory && !isFile && !entry.isSymbolicLink()) {
+        try {
+          const st = lstatSync(childAbs);
+          isDirectory = st.isDirectory();
+          isFile = st.isFile();
+        } catch {
+          // Gone since readdir: nothing to list.
+        }
+      }
       if (entry.isSymbolicLink()) {
         // A link to a directory is not entered: no loops, and nothing from
         // outside the scope. A link to a file is a file at the link's path,
@@ -316,7 +329,11 @@ export function unrecorded(
       }
       if (!isDirectory && !isFile) continue;
       if (isDirectory && childAbs === bundleRoot) {
-        const failure = walk(childAbs, childRel, rules, null);
+        // The bundle is entered even when a rule excludes it (FR-001b);
+        // such a rule would then exclude all in it, so it is left behind.
+        const kept =
+          ruleVerdict(rules, childRel, true) === "exclude" ? [] : rules;
+        const failure = walk(childAbs, childRel, kept, null);
         if (failure !== null) return failure;
         continue;
       }
