@@ -367,7 +367,7 @@ describe("what is left out (FR-003, FR-004, FR-004a, FR-004b)", () => {
     expect(r.excluded.otherBundles).toBe(4);
   });
 
-  test("a rule that excludes the bundle is not carried into it; an excluded directory's .gitignore is not read", async () => {
+  test("in a bundle a pattern excludes, each path is judged as git would judge it", async () => {
     const dir = await temp();
     const bundle = join(dir, "private/.adaptrace");
     await mkdir(join(bundle, "att"), { recursive: true });
@@ -375,43 +375,33 @@ describe("what is left out (FR-003, FR-004, FR-004a, FR-004b)", () => {
     await writeFile(join(bundle, "att/memo.pdf"), "x");
     await writeFile(join(bundle, "att/debug.log"), "x");
     await writeFile(join(dir, ".gitignore"), "*.log\n");
-    await writeFile(join(dir, "private/.gitignore"), "*\n!.gitignore\n");
-    // Only the rule that matches the bundle (*) is left behind: *.log of
-    // the root still holds in it.
+    // private/ matches the directory only: the files in the bundle stay.
+    await writeFile(join(dir, "private/.gitignore"), "/.adaptrace/\n");
     expect((await listed(bundle, "--root", dir)).files).toEqual([
       "private/.adaptrace/att/memo.pdf",
     ]);
-    // A .gitignore in a directory excluded on the way is not read either.
+    // * matches the files too, so they are left out, as in git.
+    await writeFile(join(dir, "private/.gitignore"), "*\n!.gitignore\n");
+    expect((await listed(bundle, "--root", dir)).files).toEqual([]);
+  });
+
+  test("a .gitignore below a directory a .gitignore leaves out is not read, the bundle's own included", async () => {
     const other = await temp();
     const b2 = join(other, "out/sub/.adaptrace");
     await mkdir(join(b2, "att"), { recursive: true });
     await writeFile(join(b2, "adaptrace.yml"), "format: 2\n");
     await writeFile(join(b2, "att/a.pdf"), "x");
+    await writeFile(join(b2, "att/b.txt"), "x");
     await writeFile(join(other, ".gitignore"), "out/\n");
     await writeFile(join(other, "out/sub/.gitignore"), "*.pdf\n");
+    await writeFile(join(b2, ".gitignore"), "*.txt\n");
     expect((await listed(b2, "--root", other)).files).toEqual([
       "out/sub/.adaptrace/att/a.pdf",
+      "out/sub/.adaptrace/att/b.txt",
     ]);
   });
 
-  test("unrecorded_exclude: a pattern that matches the bundle is left behind too, and a directory it leaves out keeps its .gitignore", async () => {
-    // * matches the bundle .adaptrace, and is left behind in it; outside,
-    // it holds as in git (src/b.ts too, as !src/ does not take back a
-    // file a pattern matches by name).
-    const root = await temp();
-    const bundle = join(root, ".adaptrace");
-    await mkdir(join(bundle, "att"), { recursive: true });
-    await mkdir(join(root, "src"));
-    await writeFile(
-      join(bundle, "adaptrace.yml"),
-      'format: 2\nunrecorded_exclude:\n  - "*"\n  - "!src/"\n',
-    );
-    await writeFile(join(bundle, "att/a.pdf"), "x");
-    await writeFile(join(root, "src/b.ts"), "x");
-    await writeFile(join(root, "other.txt"), "x");
-    expect((await listed(bundle)).files).toEqual([".adaptrace/att/a.pdf"]);
-    // A directory left out by unrecorded_exclude only: git enters it, so
-    // its .gitignore holds for the bundle in it.
+  test("a directory left out by unrecorded_exclude only keeps its .gitignore, as git enters it", async () => {
     const w = await temp();
     const b2 = join(w, "docs/.adaptrace");
     await mkdir(join(b2, "att"), { recursive: true });

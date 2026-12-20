@@ -251,16 +251,7 @@ export function unrecorded(
     [...enclosing].some((e) => abs === e || abs.startsWith(e + sep));
   type Reason = keyof Excluded;
   let bundleWalked = false;
-  // The bundle's path from the root, and the rules that do not match the
-  // bundle itself: those are left behind when it is entered (FR-001b).
   const bundleRel = slashed(relative(scope, bundleRoot));
-  const notBundle = (rules: readonly ExcludeRule[]) =>
-    bundleRel === ""
-      ? rules
-      : rules.filter((r) => ruleVerdict([r], bundleRel, true) !== "exclude");
-  const bundleConfig = notBundle(config.rules);
-  const inBundleRel = (rel: string) =>
-    bundleRel === "" || rel === bundleRel || rel.startsWith(`${bundleRel}/`);
 
   const walk = (
     abs: string,
@@ -344,10 +335,16 @@ export function unrecorded(
       }
       if (!isDirectory && !isFile) continue;
       if (isDirectory && childAbs === bundleRoot) {
-        // The bundle is entered even when a rule excludes it (FR-001b);
-        // a rule that matches the bundle itself would then exclude all in
-        // it (*, say), so that rule alone is left behind.
-        const failure = walk(childAbs, childRel, notBundle(rules), null);
+        // The bundle is entered even when a rule excludes it (FR-001b).
+        // Each path in it is judged by the rules as git would judge it, so
+        // a pattern that matches the files too (*, say) leaves them out.
+        const failure = walk(
+          childAbs,
+          childRel,
+          rules,
+          null,
+          gitSkipped || ruleVerdict(rules, childRel, true) === "exclude",
+        );
         if (failure !== null) return failure;
         continue;
       }
@@ -422,8 +419,8 @@ export function unrecorded(
       return "hidden";
     if (ruleVerdict(gitignore, rel, isDirectory) === "exclude")
       return "gitignore";
-    const own = inBundleRel(rel) ? bundleConfig : config.rules;
-    if (ruleVerdict(own, rel, isDirectory) === "exclude") return "config";
+    if (ruleVerdict(config.rules, rel, isDirectory) === "exclude")
+      return "config";
     return null;
   };
 

@@ -990,8 +990,8 @@ These are left out:
 - A pattern with a `/` at the start or in the middle is matched from the directory of its `.gitignore`. A pattern without one matches a name at any depth. A trailing `/` matches directories only
 - A pattern starting with `!` takes back what an earlier pattern left out. The last pattern that matches decides. A deeper `.gitignore` comes after its parents. A directory left out is not entered, so the files in it cannot be taken back
 - A line of a `.gitignore` that cannot be read (an unclosed `[`) matches nothing, as in git
-- The `.gitignore` inside a directory a `.gitignore` leaves out is not read, even when entered on the way to the bundle, as git does not read inside a directory it leaves out. The `.gitignore` of a hidden directory, or of one left out by `unrecorded_exclude` only, is read
-- A pattern that matches the bundle itself (`*`, say), from a `.gitignore` or `unrecorded_exclude`, is not used inside the bundle, where it would leave out all. Other patterns are
+- The `.gitignore` inside a directory a `.gitignore` leaves out is not read, even when entered on the way to the bundle, and neither is the bundle's own, as git does not read inside a directory it leaves out. The `.gitignore` of a hidden directory, or of one left out by `unrecorded_exclude` only, is read
+- A bundle a pattern leaves out is still entered, and each file in it is judged, as in git, by whether a pattern matches the file itself. A pattern that matches the files too, such as `*`, leaves them out; one that matches the directory only, such as `/.adaptrace/`, does not
 - `unrecorded_exclude` is matched as a `.gitignore` at the root of the scope would be, after the `.gitignore` files. Its `!` cannot take back what a `.gitignore` left out. As the root is the base, another `--root` changes what the patterns mean: write them for the default root (above)
 
 ```yaml
