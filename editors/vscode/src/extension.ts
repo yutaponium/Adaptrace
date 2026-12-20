@@ -283,6 +283,9 @@ class BundleChecker implements vscode.Disposable {
   private unrecordedTimer: ReturnType<typeof setTimeout> | undefined;
   private unrecordedChildren: ChildProcess[] = [];
   private unrecordedGeneration = 0;
+  // A run of unrecorded is under way, and another is to follow it.
+  private unrecordedRunning = false;
+  private unrecordedAgain = false;
   // Files created or removed anywhere under the root the CLI listed from:
   // only unrecorded runs again then, not validate (FR-010).
   private folderWatcher: vscode.FileSystemWatcher | undefined;
@@ -327,6 +330,9 @@ class BundleChecker implements vscode.Disposable {
     // node_modules: the CLI lists nothing there, so the list is the same.
     // A run more than needed is cheap; a missed one leaves the count wrong.
     const listLater = (uri: vscode.Uri, changed: boolean) => {
+      // In the bundle, its own watcher runs the whole check, unrecorded
+      // with it.
+      if (isInside(this.bundleDir, uri.fsPath)) return;
       const parts = relative(root, uri.fsPath).split(/[\\/]/);
       if (parts.includes(".git") || parts.includes("node_modules")) return;
       if (changed && parts[parts.length - 1] !== ".gitignore") return;
@@ -345,6 +351,8 @@ class BundleChecker implements vscode.Disposable {
     this.unrecordedGeneration++;
     for (const child of this.unrecordedChildren) stop(child);
     this.unrecordedChildren = [];
+    this.unrecordedRunning = false;
+    this.unrecordedAgain = false;
   }
 
   scheduleUnrecorded(): void {
@@ -371,8 +379,13 @@ class BundleChecker implements vscode.Disposable {
       clearTimeout(this.unrecordedTimer);
       this.unrecordedTimer = undefined;
     }
-    for (const child of this.unrecordedChildren) stop(child);
-    this.unrecordedChildren = [];
+    // A run under way is let finish, and one more follows it: killed at
+    // each change, runs would never finish while files keep changing.
+    if (this.unrecordedRunning) {
+      this.unrecordedAgain = true;
+      return;
+    }
+    this.unrecordedRunning = true;
     const generation = ++this.unrecordedGeneration;
     const config = vscode.workspace.getConfiguration("adaptrace", this.folder);
     const command = config.get<string>("command") || "adaptrace";
@@ -427,6 +440,11 @@ class BundleChecker implements vscode.Disposable {
     } finally {
       if (generation === this.unrecordedGeneration) {
         this.unrecordedChildren = [];
+        this.unrecordedRunning = false;
+        if (this.unrecordedAgain) {
+          this.unrecordedAgain = false;
+          void this.runUnrecorded();
+        }
       }
       this.changed();
     }
