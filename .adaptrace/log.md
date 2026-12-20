@@ -1,5 +1,9 @@
 # 変更履歴
 
+## 2026-12-21
+
+* **Update**: v3.3.0をリリースした。`package.json`、`.claude-plugin/plugin.json` の `version` と、`.claude-plugin/marketplace.json` の `ref` をそろえた（ADR-037）。npmには公開しない
+
 ## 2026-12-20
 
 * **Create**: [ADR-133](/decisions/adr-133-unrecorded-files.md) を作成した。どの文書からも指されていないファイルを一覧にするコマンド unrecorded とMCPのツール unrecorded_files を加える。判定は stale と同じ規則で行い、.gitignore はgitを使わずに読み、除外は adaptrace.yml の unrecorded_exclude に書く。health に入れる案と、gitのコマンドを使う案は採らなかった

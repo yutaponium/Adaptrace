@@ -15,7 +15,7 @@ Adaptraceは、プロジェクトの要件・意思決定・タスク・リス�
 人とAIエージェントが、同じ情報を読み書きできます。
 何かが変わったときに、どの文書を見直せばよいかをすぐに把握できることを目指しています。
 
-> **ステータス：v3.2.0**
+> **ステータス：v3.3.0**
 > 下の「使い方」にあるコマンドは、すべて使えます。データの形式とコマンドは、[Semantic Versioning](https://semver.org/lang/ja/) に従って変えます。互換性を崩すときは、メジャーバージョンを上げます。
 > npmには公開していません。GitHubからインストールします。
 
@@ -203,7 +203,7 @@ depends_on:
 Adaptraceは、[Bun](https://bun.sh/) で動きます。Bunをインストールしてから、GitHubから直接インストールします。npmには公開していません。Bunのない環境では、下の「実行ファイルをダウンロードする」の方法を使います。
 
 ```bash
-bun add -g github:yutaponium/Adaptrace#v3.2.0
+bun add -g github:yutaponium/Adaptrace#v3.3.0
 adaptrace --version
 ```
 
@@ -216,19 +216,19 @@ adaptrace --version
 展開すると、同じ名前のフォルダができます。中の `adaptrace`（Windowsは `adaptrace.exe`）を、PATHの通ったフォルダに置きます。
 
 ```bash
-tar -xzf adaptrace-v3.2.0-linux-x64.tar.gz
-sudo mv adaptrace-v3.2.0-linux-x64/adaptrace /usr/local/bin/
+tar -xzf adaptrace-v3.3.0-linux-x64.tar.gz
+sudo mv adaptrace-v3.3.0-linux-x64/adaptrace /usr/local/bin/
 adaptrace --version
 ```
 
-実行ファイルには署名がありません。macOSでは、移動する前に `xattr -d com.apple.quarantine adaptrace-v3.2.0-darwin-arm64/adaptrace` を実行します。ブラウザーでダウンロードしたファイルは、そのままでは開けないためです。Windowsで警告が出たときは、「詳細情報」から実行します。
+実行ファイルには署名がありません。macOSでは、移動する前に `xattr -d com.apple.quarantine adaptrace-v3.3.0-darwin-arm64/adaptrace` を実行します。ブラウザーでダウンロードしたファイルは、そのままでは開けないためです。Windowsで警告が出たときは、「詳細情報」から実行します。
 
 リポジトリをcloneして使うこともできます。その場合は、このREADMEの `adaptrace` を `bun <cloneした場所>/src/cli.ts` に読み替えてください。
 
 ```bash
 git clone https://github.com/yutaponium/Adaptrace.git ~/tools/adaptrace
 cd ~/tools/adaptrace
-git checkout v3.2.0
+git checkout v3.3.0
 bun install
 ```
 
@@ -565,7 +565,7 @@ Problemsパネルには、指摘の要約を表示します。どう対処する
 
 どの文書からも記録されていないファイルの件数を、ステータスバーに `$(file) 3 unrecorded` のように表示します（`adaptrace unrecorded`）。0件のときは表示しません。ただし、読めなかったフォルダがあるときは、0件でも警告を表示し、そのパスを出力に書きます。選ぶとファイルの一覧が表示され、選んだファイルをエクスプローラーで示します。ファイルは開きません。Problemsパネルには表示しません。文書の問題ではないためです。
 
-対象の範囲は `adaptrace unrecorded` の既定と同じで、バンドルか、その親のうち `.git` のある方です。バンドルが `docs/adaptrace/` のように深い場所にあり、親にも `.git` がないときは、バンドルの中だけを見ます。そのことは出力に書きます。その範囲の中でファイルを作成・削除すると、一覧を更新します。ワークスペースのフォルダの外にあるファイルは、パスを出力に書き、OSのファイルマネージャーで示します。WSL以外のリモートでは、出力だけを表示します。管理しないファイルは、`adaptrace.yml` の `unrecorded_exclude` で一覧から外せます。`adaptrace.yml` が読めないなどの理由で一覧を作れないときは、警告を表示し、理由を出力に書きます。この機能にも、`unrecorded` のある版のCLIが必要です。
+対象の範囲は `adaptrace unrecorded` の既定と同じで、バンドルか、その親のうち `.git` のある方です。バンドルが `docs/adaptrace/` のように深い場所にあり、親にも `.git` がないときは、バンドルの中だけを見ます。そのことは出力に書きます。その範囲の中でファイルを作成・削除すると、一覧を更新します。ワークスペースのフォルダの外にあるファイルは、パスを出力に書き、OSのファイルマネージャーで示します。WSL以外のリモートでは、出力だけを表示します。管理しないファイルは、`adaptrace.yml` の `unrecorded_exclude` で一覧から外せます。`adaptrace.yml` が読めないなどの理由で一覧を作れないときは、警告を表示し、理由を出力に書きます。この機能にも、v3.3.0以降のCLIが必要です。
 
 ### 変更の記録
 
@@ -579,7 +579,7 @@ Problemsパネルには、指摘の要約を表示します。どう対処する
 2. 見直しの依頼がある文書では、済ませる依頼を選びます。選ばなかった依頼は残ります。文書の記録の後に依存先が変わっていれば、その変更も見たかを確認します
 3. 記録される内容の差分が、読み取り専用で表示されます。確認して「Record」を選ぶと書き込みます
 
-記録する人は、設定 `adaptrace.actor` で指定します（例：`human:sato`）。空のときは記録しません。保存していない変更があれば、保存してから記録します。差分を表示した後にファイルが変わっていたら、何も書きません。Adaptraceが記録を断ったときは、その理由をそのまま通知に表示します。文書は変わりません。この機能には、Adaptraceの次の版のCLIが必要です。古いCLIでは、Quick Fixを表示しません。
+記録する人は、設定 `adaptrace.actor` で指定します（例：`human:sato`）。空のときは記録しません。保存していない変更があれば、保存してから記録します。差分を表示した後にファイルが変わっていたら、何も書きません。Adaptraceが記録を断ったときは、その理由をそのまま通知に表示します。文書は変わりません。この機能には、Adaptrace v3.3.0以降のCLIが必要です。古いCLIでは、Quick Fixを表示しません。
 
 マーケットプレイスには、まだ公開していません。`adaptrace` コマンドをインストールしたうえで、cloneしたリポジトリでパッケージを作り、インストールします。
 
@@ -617,8 +617,9 @@ code --install-extension editors/vscode/adaptrace-vscode-0.1.0.vsix
 13. **v3.0**：gitの検査の削除（更新漏れを内容のハッシュ `content_sha256` だけで調べる）、バンドルの移行（`migrate`）と書き込む前の共通の検査、見直しの記録（`review`）とフロントマターの変更（`set`）のコマンド、依存先を見直した時点の版の記録（`dependency_versions`）、記録のコマンドを `review`、`stamp`、`migrate` の3つに整理、MCPの提案のツール、記録する日時の決め方の統一
 14. **v3.1**：既存の文書の本文と記録を1回で書く（`--body-file`）、書き込む直前の変更の確認、断った理由のJSON（`refused`）、`health` の提案を残す記録（`health --keep`）、作業の初めの確認（`info`）、今日の日付（`today`）と `adaptrace.yml` のタイムゾーン（`timezone`）、`log.md` への記録（`log`）、重複した依存関係の整理（`link --dedupe`）、skillの共通の決まりの整理（`reference.md`）
 15. **v3.2**：`adaptrace.yml` のタイムゾーンを書くコマンド（`config`）、本文の書き出し（`body`）、目次への記録（`index`）、ファイルのハッシュを記録して文書を作る（`new --files`）、Backlog.mdのステータスの対応（`sync` の `statuses`）、CommonMarkのパーサーによるリンクの読み取り、skillの共通の部分の生成と「準備」
+16. **v3.3**：VS Codeの拡張機能の試作（検査の結果の表示、文書のバッジ、変更を記録するQuick Fix、記録のないファイルの件数）、`validate` の指摘の要約と対処（`summary`、`advice`）と記録できるコマンド（`records`）、記録の直前の変更の確認（`--expect-sha256`）、記録のないファイルの一覧（`unrecorded`）と `adaptrace.yml` の `unrecorded_exclude`
 
-v3.2までを実装し、v3.2.0としてリリースしました。v0.9.0までは、Accordantという名前でリリースしていました。
+v3.3までを実装し、v3.3.0としてリリースしました。v0.9.0までは、Accordantという名前でリリースしていました。
 
 ## やらないこと
 
