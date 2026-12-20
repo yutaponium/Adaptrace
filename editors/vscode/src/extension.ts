@@ -11,7 +11,6 @@ import {
   execFile,
 } from "node:child_process";
 import { existsSync, mkdirSync, statSync } from "node:fs";
-import { homedir } from "node:os";
 import {
   basename,
   dirname,
@@ -284,10 +283,10 @@ class BundleChecker implements vscode.Disposable {
   private unrecordedTimer: ReturnType<typeof setTimeout> | undefined;
   private unrecordedChildren: ChildProcess[] = [];
   private unrecordedGeneration = 0;
-  // Files created or removed anywhere in the root folder: only unrecorded
-  // runs again then, not validate (FR-010). Made at the first run, once
-  // the folders sharing the bundle are known.
+  // Files created or removed anywhere under the root the CLI listed from:
+  // only unrecorded runs again then, not validate (FR-010).
   private folderWatcher: vscode.FileSystemWatcher | undefined;
+  private watchedRoot: string | undefined;
 
   constructor(
     readonly folder: vscode.WorkspaceFolder,
@@ -311,33 +310,13 @@ class BundleChecker implements vscode.Disposable {
     this.watcher.onDidDelete(later);
   }
 
-  // The folder whose files are listed (research R7): the first that holds
-  // the bundle, as a folder whose adaptrace.bundle names a bundle in
-  // another would be refused (bundle-outside-root); the first folder when
-  // none does.
-  private rootFolder(): vscode.WorkspaceFolder {
-    const all = [this.folder, ...this.folders];
-    return (
-      all.find((f) => isInside(f.uri.fsPath, this.bundleDir)) ?? this.folder
-    );
-  }
-
-  // A root folder that is the home directory or the file system root:
-  // not given as --root, so that the CLI's own root, and its refusal of
-  // such a root (root-too-wide), hold; nor watched whole.
-  private wideRoot(): boolean {
-    const path = this.rootFolder().uri.fsPath;
-    if (dirname(path) === path) return true;
-    return [process.env.HOME, process.env.USERPROFILE, homedir()].some(
-      (home) =>
-        home !== undefined && home !== "" && samePath(resolve(home), path),
-    );
-  }
-
-  private watchRoot(root: vscode.WorkspaceFolder): void {
-    if (this.folderWatcher !== undefined || this.wideRoot()) return;
+  // Watches the root the CLI listed from, made again when it moves.
+  private watchRoot(root: string): void {
+    if (this.folderWatcher !== undefined && this.watchedRoot === root) return;
+    this.folderWatcher?.dispose();
+    this.watchedRoot = root;
     this.folderWatcher = vscode.workspace.createFileSystemWatcher(
-      new vscode.RelativePattern(root, "**/*"),
+      new vscode.RelativePattern(vscode.Uri.file(root), "**/*"),
       false,
       true,
       false,
@@ -366,16 +345,11 @@ class BundleChecker implements vscode.Disposable {
     }, DEBOUNCE_MS);
   }
 
-  // unrecorded --format json for this bundle: the root is the first
-  // folder (research R7).
+  // unrecorded --format json for this bundle, with no --root: the root
+  // is the CLI's own (the bundle, or its parent that holds .git), and so
+  // is the refusal of a root too wide (research R7).
   private unrecordedArgs(): string[] {
-    return [
-      "unrecorded",
-      this.bundleDir,
-      ...(this.wideRoot() ? [] : ["--root", this.rootFolder().uri.fsPath]),
-      "--format",
-      "json",
-    ];
+    return ["unrecorded", this.bundleDir, "--format", "json"];
   }
 
   // Runs unrecorded alone: after each check, and when files are created
@@ -391,7 +365,6 @@ class BundleChecker implements vscode.Disposable {
     const generation = ++this.unrecordedGeneration;
     const config = vscode.workspace.getConfiguration("adaptrace", this.folder);
     const command = config.get<string>("command") || "adaptrace";
-    this.watchRoot(this.rootFolder());
     try {
       const run = await runCli(
         command,
@@ -412,6 +385,7 @@ class BundleChecker implements vscode.Disposable {
       }
       this.unrecorded = result;
       this.unrecordedFailed = false;
+      if (result.ok) this.watchRoot(result.list.root);
     } catch (error) {
       if (generation !== this.unrecordedGeneration) return;
       this.unrecorded = undefined;
@@ -519,7 +493,9 @@ class BundleChecker implements vscode.Disposable {
           }),
         );
         if (generation !== this.generation) return;
-        if (askUnrecorded) {
+        // Taken from every info that ran, so that an update of the CLI
+        // in place is taken up with the Quick Fix.
+        if (askUnrecorded || info.ok) {
           this.takeUnrecordedSupport(
             info.ok
               ? featuresOf(info.stdout)?.includes("unrecorded")
@@ -942,11 +918,17 @@ export function activate(context: vscode.ExtensionContext): void {
       (n, r) => n + (r.ok ? r.list.unreadable.length : 0),
       0,
     );
+    const bundleOnly = results.some((r) => r.ok && r.list.bundleOnly);
     unrecordedStatus.text = `$(file) ${count} unrecorded`;
     unrecordedStatus.tooltip = [
       `Files no document records: ${count}`,
       ...(unreadable > 0
         ? [`Could not read ${unreadable}: the list may be incomplete.`]
+        : []),
+      ...(bundleOnly
+        ? [
+            "Only the bundle was looked in, as neither it nor its parent holds .git.",
+          ]
         : []),
       "",
       "Click to list them.",
