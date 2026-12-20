@@ -325,6 +325,11 @@ test("unrecorded_exclude: what cannot be read is told, and parseConfig is not ch
     ["- a\n", "is not a YAML mapping"],
     ["format: 2\nunrecorded_exclude: [\n", "quote each pattern"],
     ["format: 2\nunrecorded_exclude:\n  - *.log\n", "quote each pattern"],
+    [
+      'format: 2\nunrecorded_exclude:\n  - "#notes.txt"\n',
+      "is empty or a comment",
+    ],
+    ['format: 2\nunrecorded_exclude:\n  - "  "\n', "is empty or a comment"],
   ];
   for (const [text, message] of cases) {
     const read = readUnrecordedExclude(await bundle(text));

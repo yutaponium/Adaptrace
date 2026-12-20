@@ -394,7 +394,7 @@ export function readUnrecordedExclude(
     if (rest?.ok && rest.frontmatter !== null) {
       return {
         ok: false,
-        message: `${CONFIG_FILE}: ${UNRECORDED_EXCLUDE} cannot be read as YAML; quote each pattern that starts with *, !, [, {, &, # or a space, such as "*.log"`,
+        message: `${CONFIG_FILE}: ${UNRECORDED_EXCLUDE} cannot be read as YAML; quote each pattern that starts with *, !, [, {, & or a space, such as "*.log"`,
       };
     }
     return { ok: false, message: `${CONFIG_FILE} is not a YAML mapping` };
@@ -425,7 +425,15 @@ export function readUnrecordedExclude(
         message: `${CONFIG_FILE}: ${at} is not a pattern: ${line.error}`,
       };
     }
-    if (line.rule !== null) rules.push(line.rule);
+    // A comment or a blank pattern would be dropped silently: a name
+    // that starts with # is written \#, as in a .gitignore.
+    if (line.rule === null) {
+      return {
+        ok: false,
+        message: `${CONFIG_FILE}: ${at} is empty or a comment; write \\# for a name that starts with #`,
+      };
+    }
+    rules.push(line.rule);
   }
   return { ok: true, rules, written: true };
 }

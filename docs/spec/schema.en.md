@@ -982,7 +982,7 @@ These are left out:
 - What a `.gitignore` matches. The `.gitignore` of each directory entered in the scope is read. No git command, `.git/info/exclude` or `core.excludesFile` is used. A file git tracks is left out too when a `.gitignore` matches it
 - What `unrecorded_exclude` in `adaptrace.yml` matches
 
-`.gitignore` and `unrecorded_exclude` are written as git's `.gitignore` is. As `unrecorded_exclude` is a YAML list, a pattern starting with `*`, `!`, `[`, `{`, `&` or `#` is quoted (`"*.log"`). When one is not and the YAML cannot be read, only this list is refused with `invalid-config`; other commands go on.
+`.gitignore` and `unrecorded_exclude` are written as git's `.gitignore` is. As `unrecorded_exclude` is a YAML list, a pattern starting with `*`, `!`, `[`, `{` or `&` is quoted (`"*.log"`). A name starting with `#` is written `\#`. An empty pattern or a comment is refused with `invalid-config`, not dropped silently. When one is not and the YAML cannot be read, only this list is refused with `invalid-config`; other commands go on.
 
 - Blank lines and lines starting with `#` are ignored. `\#` and `\!` write names starting with `#` and `!`. Trailing spaces are removed, except a space after a backslash; a tab stays
 - `*` and `?` do not match `/`. `[...]` is a class of one character, and `[!...]` negates it. POSIX classes such as `[[:digit:]]` are read over ASCII, as git reads them. A class name git does not know makes the pattern unreadable. A range is read as git reads it, even when it ends at `[`, and one out of order (`[z-a]`) matches nothing
