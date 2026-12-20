@@ -64,8 +64,8 @@ import {
 const DEBOUNCE_MS = 400;
 // How long a run of unrecorded is let finish when files change meanwhile.
 // Past that, the next change stops it and starts another, as a check
-// stops its runs: a run that hangs (a stalled mount) does not hold the
-// list for good.
+// stops its runs. A run that never ends, and SIGTERM ignored, are not
+// dealt with further, as for a check (issue #192).
 const UNRECORDED_GRACE_MS = 60_000;
 
 // What to do about an issue the Problems panel shows by its short line,
@@ -400,6 +400,9 @@ class BundleChecker implements vscode.Disposable {
         }, left);
         return;
       }
+      this.output.appendLine(
+        `adaptrace unrecorded on ${this.bundleDir} ran longer than ${UNRECORDED_GRACE_MS / 1000} seconds: stopped, and started again.`,
+      );
       this.stopUnrecorded();
     }
     this.unrecordedRunning = true;
