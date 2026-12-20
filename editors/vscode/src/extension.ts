@@ -11,6 +11,7 @@ import {
   execFile,
 } from "node:child_process";
 import { existsSync, mkdirSync, statSync } from "node:fs";
+import { homedir } from "node:os";
 import {
   basename,
   dirname,
@@ -321,8 +322,20 @@ class BundleChecker implements vscode.Disposable {
     );
   }
 
+  // A root folder that is the home directory or the file system root:
+  // not given as --root, so that the CLI's own root, and its refusal of
+  // such a root (root-too-wide), hold; nor watched whole.
+  private wideRoot(): boolean {
+    const path = this.rootFolder().uri.fsPath;
+    if (dirname(path) === path) return true;
+    return [process.env.HOME, process.env.USERPROFILE, homedir()].some(
+      (home) =>
+        home !== undefined && home !== "" && samePath(resolve(home), path),
+    );
+  }
+
   private watchRoot(root: vscode.WorkspaceFolder): void {
-    if (this.folderWatcher !== undefined) return;
+    if (this.folderWatcher !== undefined || this.wideRoot()) return;
     this.folderWatcher = vscode.workspace.createFileSystemWatcher(
       new vscode.RelativePattern(root, "**/*"),
       false,
@@ -359,8 +372,7 @@ class BundleChecker implements vscode.Disposable {
     return [
       "unrecorded",
       this.bundleDir,
-      "--root",
-      this.rootFolder().uri.fsPath,
+      ...(this.wideRoot() ? [] : ["--root", this.rootFolder().uri.fsPath]),
       "--format",
       "json",
     ];
@@ -489,7 +501,11 @@ class BundleChecker implements vscode.Disposable {
       // Asked until the CLI has it: an update of Adaptrace, or an info
       // that failed once, is taken up at the next check. The reason is
       // told once while it stays the same.
-      if (this.quickFix !== true || this.unrecordedOn !== true) {
+      // unrecorded is asked once a checker: a change of the settings, or a
+      // reload after an update, makes the checkers again.
+      const askQuickFix = this.quickFix !== true;
+      const askUnrecorded = this.unrecordedOn === undefined;
+      if (askQuickFix || askUnrecorded) {
         const info = await runCli(
           command,
           ["info", "--format", "json"],
@@ -503,31 +519,37 @@ class BundleChecker implements vscode.Disposable {
           }),
         );
         if (generation !== this.generation) return;
-        this.takeUnrecordedSupport(
-          info.ok
-            ? featuresOf(info.stdout)?.includes("unrecorded")
-              ? { ok: true }
-              : {
-                  ok: false,
-                  reason:
-                    "the adaptrace command lacks unrecorded: update Adaptrace to see the unrecorded files",
-                }
-            : info,
-        );
-        const support = info.ok ? quickFixSupport(info.stdout) : info;
-        this.quickFix = support.ok;
-        if (support.ok) {
-          if (this.quickFixReason !== undefined) {
+        if (askUnrecorded) {
+          this.takeUnrecordedSupport(
+            info.ok
+              ? featuresOf(info.stdout)?.includes("unrecorded")
+                ? { ok: true }
+                : {
+                    ok: false,
+                    reason:
+                      "the adaptrace command lacks unrecorded: update Adaptrace to see the unrecorded files",
+                  }
+              : info,
+          );
+          // An info that failed is asked again at the next check.
+          if (!info.ok) this.unrecordedOn = undefined;
+        }
+        if (askQuickFix) {
+          const support = info.ok ? quickFixSupport(info.stdout) : info;
+          this.quickFix = support.ok;
+          if (support.ok) {
+            if (this.quickFixReason !== undefined) {
+              this.output.appendLine(
+                `The Quick Fix to record a change is on for ${this.bundleDir}.`,
+              );
+            }
+            this.quickFixReason = undefined;
+          } else if (support.reason !== this.quickFixReason) {
+            this.quickFixReason = support.reason;
             this.output.appendLine(
-              `The Quick Fix to record a change is on for ${this.bundleDir}.`,
+              `The Quick Fix to record a change is off for ${this.bundleDir}: ${support.reason}`,
             );
           }
-          this.quickFixReason = undefined;
-        } else if (support.reason !== this.quickFixReason) {
-          this.quickFixReason = support.reason;
-          this.output.appendLine(
-            `The Quick Fix to record a change is off for ${this.bundleDir}: ${support.reason}`,
-          );
         }
       }
       const [validate, stale] = await Promise.all([
