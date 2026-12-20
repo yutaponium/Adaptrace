@@ -289,6 +289,10 @@ class BundleChecker implements vscode.Disposable {
   // A run of unrecorded is under way, and another is to follow it.
   private unrecordedRunning = false;
   private unrecordedAgain = false;
+  // Children given up on at the limit that have not exited yet: no run
+  // starts while one is there, so a stalled mount leaves one, not one a
+  // minute. Stopped again on dispose.
+  private readonly abandoned = new Set<ChildProcess>();
   // Files created or removed anywhere under the root the CLI listed from:
   // only unrecorded runs again then, not validate (FR-010).
   private folderWatcher: vscode.FileSystemWatcher | undefined;
@@ -356,6 +360,7 @@ class BundleChecker implements vscode.Disposable {
     this.unrecordedChildren = [];
     this.unrecordedRunning = false;
     this.unrecordedAgain = false;
+    for (const child of this.abandoned) stop(child);
   }
 
   scheduleUnrecorded(): void {
@@ -384,7 +389,7 @@ class BundleChecker implements vscode.Disposable {
     }
     // A run under way is let finish, and one more follows it: killed at
     // each change, runs would never finish while files keep changing.
-    if (this.unrecordedRunning) {
+    if (this.unrecordedRunning || this.abandoned.size > 0) {
       this.unrecordedAgain = true;
       return;
     }
@@ -403,7 +408,17 @@ class BundleChecker implements vscode.Disposable {
     const expired = new Promise<never>((_, fail) => {
       limit = setTimeout(() => {
         timedOut = true;
-        for (const child of children) stop(child);
+        for (const child of children) {
+          stop(child);
+          if (child.exitCode !== null || child.signalCode !== null) continue;
+          this.abandoned.add(child);
+          child.once("exit", () => {
+            this.abandoned.delete(child);
+            if (this.abandoned.size > 0 || !this.unrecordedAgain) return;
+            this.unrecordedAgain = false;
+            void this.runUnrecorded();
+          });
+        }
         fail(new Error("timed out"));
       }, UNRECORDED_TIMEOUT_MS);
     });
