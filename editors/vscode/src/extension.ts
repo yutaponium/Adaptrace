@@ -62,6 +62,9 @@ import {
 } from "./report";
 
 const DEBOUNCE_MS = 400;
+// How long a run of unrecorded may take: one that hangs (a slow mount)
+// is stopped, so that the runs queued behind it go on.
+const UNRECORDED_TIMEOUT_MS = 60_000;
 
 // What to do about an issue the Problems panel shows by its short line,
 // shown on hover (adviceHover).
@@ -389,6 +392,11 @@ class BundleChecker implements vscode.Disposable {
     const generation = ++this.unrecordedGeneration;
     const config = vscode.workspace.getConfiguration("adaptrace", this.folder);
     const command = config.get<string>("command") || "adaptrace";
+    let timedOut = false;
+    const limit = setTimeout(() => {
+      timedOut = true;
+      for (const child of this.unrecordedChildren) stop(child);
+    }, UNRECORDED_TIMEOUT_MS);
     try {
       const run = await runCli(
         command,
@@ -434,10 +442,13 @@ class BundleChecker implements vscode.Disposable {
       this.unrecordedFailed = true;
       const e = error as Error & { stderr?: string };
       this.output.appendLine(
-        `adaptrace unrecorded failed on ${this.bundleDir}: ${e.message}`,
+        timedOut
+          ? `adaptrace unrecorded on ${this.bundleDir} took longer than ${UNRECORDED_TIMEOUT_MS / 1000} seconds and was stopped.`
+          : `adaptrace unrecorded failed on ${this.bundleDir}: ${e.message}`,
       );
       if (e.stderr) this.output.appendLine(e.stderr.trimEnd());
     } finally {
+      clearTimeout(limit);
       if (generation === this.unrecordedGeneration) {
         this.unrecordedChildren = [];
         this.unrecordedRunning = false;
@@ -575,6 +586,10 @@ class BundleChecker implements vscode.Disposable {
           }
         }
       }
+      // Asked at each check, whatever validate and stale come to: a change
+      // in the bundle, left to this check by the root's watcher, may
+      // change the list (a resource written or removed).
+      this.scheduleUnrecorded();
       const [validate, stale] = await Promise.all([
         runCli(
           command,
@@ -597,9 +612,6 @@ class BundleChecker implements vscode.Disposable {
       }
       this.show(parseIssues(validate.stdout), parseStale(stale.stdout));
       this.failed = false;
-      // After validate and stale, so that a failure of its own does not
-      // hide what they found.
-      void this.runUnrecorded();
     } catch (error) {
       if (generation !== this.generation) return;
       this.failed = true;
