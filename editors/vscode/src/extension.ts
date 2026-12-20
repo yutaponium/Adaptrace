@@ -392,18 +392,31 @@ class BundleChecker implements vscode.Disposable {
     const generation = ++this.unrecordedGeneration;
     const config = vscode.workspace.getConfiguration("adaptrace", this.folder);
     const command = config.get<string>("command") || "adaptrace";
+    // The children of this run only: a timer of an earlier run stops
+    // none of a later one's.
+    const children: ChildProcess[] = [];
+    this.unrecordedChildren = children;
     let timedOut = false;
-    const limit = setTimeout(() => {
-      timedOut = true;
-      for (const child of this.unrecordedChildren) stop(child);
-    }, UNRECORDED_TIMEOUT_MS);
+    let limit: ReturnType<typeof setTimeout> | undefined;
+    // Not waited on past the limit: a child stuck in a stalled mount may
+    // not exit even when stopped, and the runs queued go on.
+    const expired = new Promise<never>((_, fail) => {
+      limit = setTimeout(() => {
+        timedOut = true;
+        for (const child of children) stop(child);
+        fail(new Error("timed out"));
+      }, UNRECORDED_TIMEOUT_MS);
+    });
     try {
-      const run = await runCli(
+      const running = runCli(
         command,
         this.unrecordedArgs(),
         this.runDir(),
-        (child) => this.unrecordedChildren.push(child),
+        (child) => children.push(child),
       );
+      // Its end after the limit is of no one's concern.
+      running.catch(() => {});
+      const run = await Promise.race([running, expired]);
       if (generation !== this.unrecordedGeneration) return;
       const result = parseUnrecorded(run.stdout);
       const before = this.unrecorded;
