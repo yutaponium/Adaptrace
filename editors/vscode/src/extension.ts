@@ -289,6 +289,8 @@ class BundleChecker implements vscode.Disposable {
   private watchedRoot: string | undefined;
   // Told once in the output that only the bundle is looked in.
   private toldBundleOnly = false;
+  // The paths not read, as last told in the output.
+  private toldUnreadable = "";
 
   constructor(
     readonly folder: vscode.WorkspaceFolder,
@@ -396,6 +398,16 @@ class BundleChecker implements vscode.Disposable {
       this.unrecordedFailed = false;
       if (result.ok) {
         this.watchRoot(result.list.root);
+        // What could not be read, told when it changes.
+        const unreadable = result.list.unreadable.join("\n");
+        if (unreadable !== this.toldUnreadable) {
+          this.toldUnreadable = unreadable;
+          if (unreadable !== "") {
+            this.output.appendLine(
+              `Could not read, the list of unrecorded files may be incomplete: ${result.list.unreadable.join(", ")}`,
+            );
+          }
+        }
         if (result.list.bundleOnly && !this.toldBundleOnly) {
           this.toldBundleOnly = true;
           this.output.appendLine(
@@ -927,14 +939,21 @@ export function activate(context: vscode.ExtensionContext): void {
       (n, r) => n + (r.ok ? r.list.files.length : 0),
       0,
     );
-    if (count === 0) {
-      unrecordedStatus.hide();
-      return;
-    }
     const unreadable = results.reduce(
       (n, r) => n + (r.ok ? r.list.unreadable.length : 0),
       0,
     );
+    // 0 files with paths not read is no sign that all are recorded.
+    if (count === 0 && unreadable > 0) {
+      unrecordedStatus.text = "$(warning) unrecorded: incomplete";
+      unrecordedStatus.tooltip = `Could not read ${unreadable} path(s): the list may be incomplete. They are in the output.`;
+      unrecordedStatus.show();
+      return;
+    }
+    if (count === 0) {
+      unrecordedStatus.hide();
+      return;
+    }
     const bundleOnly = results.some((r) => r.ok && r.list.bundleOnly);
     unrecordedStatus.text = `$(file) ${count} unrecorded`;
     unrecordedStatus.tooltip = [
@@ -1065,7 +1084,15 @@ export function activate(context: vscode.ExtensionContext): void {
   // Explorer, not opened (FR-013a).
   const showUnrecorded = async (): Promise<void> => {
     const refused = checkers.some((c) => c.unrecorded?.ok === false);
-    if (refused) {
+    // Nothing to list but paths not read: what was not read is in the
+    // output.
+    const empty = checkers.every(
+      (c) =>
+        c.unrecorded === undefined ||
+        !c.unrecorded.ok ||
+        c.unrecorded.list.files.length === 0,
+    );
+    if (refused || empty) {
       output.show();
       return;
     }
