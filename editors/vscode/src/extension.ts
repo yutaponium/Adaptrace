@@ -62,9 +62,11 @@ import {
 } from "./report";
 
 const DEBOUNCE_MS = 400;
-// How long a run of unrecorded may take: one that hangs (a slow mount)
-// is stopped, so that the runs queued behind it go on.
-const UNRECORDED_TIMEOUT_MS = 60_000;
+// How long a run of unrecorded is let finish when files change meanwhile.
+// Past that, the next change stops it and starts another, as a check
+// stops its runs: a run that hangs (a stalled mount) does not hold the
+// list for good.
+const UNRECORDED_GRACE_MS = 60_000;
 
 // What to do about an issue the Problems panel shows by its short line,
 // shown on hover (adviceHover).
@@ -289,10 +291,8 @@ class BundleChecker implements vscode.Disposable {
   // A run of unrecorded is under way, and another is to follow it.
   private unrecordedRunning = false;
   private unrecordedAgain = false;
-  // Children given up on at the limit that have not exited yet: no run
-  // starts while one is there, so a stalled mount leaves one, not one a
-  // minute. Stopped again on dispose.
-  private readonly abandoned = new Set<ChildProcess>();
+  // When the run under way started.
+  private unrecordedStarted = 0;
   // Files created or removed anywhere under the root the CLI listed from:
   // only unrecorded runs again then, not validate (FR-010).
   private folderWatcher: vscode.FileSystemWatcher | undefined;
@@ -360,7 +360,6 @@ class BundleChecker implements vscode.Disposable {
     this.unrecordedChildren = [];
     this.unrecordedRunning = false;
     this.unrecordedAgain = false;
-    for (const child of this.abandoned) stop(child);
   }
 
   scheduleUnrecorded(): void {
@@ -387,51 +386,34 @@ class BundleChecker implements vscode.Disposable {
       clearTimeout(this.unrecordedTimer);
       this.unrecordedTimer = undefined;
     }
-    // A run under way is let finish, and one more follows it: killed at
+    // A run under way is let finish, and one more follows it: stopped at
     // each change, runs would never finish while files keep changing.
-    if (this.unrecordedRunning || this.abandoned.size > 0) {
-      this.unrecordedAgain = true;
-      return;
+    if (this.unrecordedRunning) {
+      const left = UNRECORDED_GRACE_MS - (Date.now() - this.unrecordedStarted);
+      if (left > 0) {
+        this.unrecordedAgain = true;
+        // Asked again when the grace ends, in case the run hangs; a run
+        // that ends before starts the next one, and clears this.
+        this.unrecordedTimer = setTimeout(() => {
+          this.unrecordedTimer = undefined;
+          void this.runUnrecorded();
+        }, left);
+        return;
+      }
+      this.stopUnrecorded();
     }
     this.unrecordedRunning = true;
+    this.unrecordedStarted = Date.now();
     const generation = ++this.unrecordedGeneration;
     const config = vscode.workspace.getConfiguration("adaptrace", this.folder);
     const command = config.get<string>("command") || "adaptrace";
-    // The children of this run only: a timer of an earlier run stops
-    // none of a later one's.
-    const children: ChildProcess[] = [];
-    this.unrecordedChildren = children;
-    let timedOut = false;
-    let limit: ReturnType<typeof setTimeout> | undefined;
-    // Not waited on past the limit: a child stuck in a stalled mount may
-    // not exit even when stopped, and the runs queued go on.
-    const expired = new Promise<never>((_, fail) => {
-      limit = setTimeout(() => {
-        timedOut = true;
-        for (const child of children) {
-          stop(child);
-          if (child.exitCode !== null || child.signalCode !== null) continue;
-          this.abandoned.add(child);
-          child.once("exit", () => {
-            this.abandoned.delete(child);
-            if (this.abandoned.size > 0 || !this.unrecordedAgain) return;
-            this.unrecordedAgain = false;
-            void this.runUnrecorded();
-          });
-        }
-        fail(new Error("timed out"));
-      }, UNRECORDED_TIMEOUT_MS);
-    });
     try {
-      const running = runCli(
+      const run = await runCli(
         command,
         this.unrecordedArgs(),
         this.runDir(),
-        (child) => children.push(child),
+        (child) => this.unrecordedChildren.push(child),
       );
-      // Its end after the limit is of no one's concern.
-      running.catch(() => {});
-      const run = await Promise.race([running, expired]);
       if (generation !== this.unrecordedGeneration) return;
       const result = parseUnrecorded(run.stdout);
       const before = this.unrecorded;
@@ -470,13 +452,10 @@ class BundleChecker implements vscode.Disposable {
       this.unrecordedFailed = true;
       const e = error as Error & { stderr?: string };
       this.output.appendLine(
-        timedOut
-          ? `adaptrace unrecorded on ${this.bundleDir} took longer than ${UNRECORDED_TIMEOUT_MS / 1000} seconds and was stopped.`
-          : `adaptrace unrecorded failed on ${this.bundleDir}: ${e.message}`,
+        `adaptrace unrecorded failed on ${this.bundleDir}: ${e.message}`,
       );
       if (e.stderr) this.output.appendLine(e.stderr.trimEnd());
     } finally {
-      clearTimeout(limit);
       if (generation === this.unrecordedGeneration) {
         this.unrecordedChildren = [];
         this.unrecordedRunning = false;
