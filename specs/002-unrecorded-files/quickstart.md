@@ -61,4 +61,4 @@ time bun src/cli.ts unrecorded <バンドル> --format json > /dev/null
 5. `pm/plan.mpp` を削除する。項目が消える（0件で隠れる）
 6. Problemsパネルに記録のないファイルが出ていないこと、通知が出ていないことを確認する（FR-013b）
 7. `unrecorded_exclude` を誤った形にする。件数の項目が警告の表示になり、出力チャネルに理由が出る（US2の5）
-8. 古いCLI（`features` に `unrecorded` がない）を `adaptrace.command` に設定する。件数の項目は出ず、出力チャネルに理由が1回出る
+8. 古いCLI（`features` に `unrecorded` がない）を `adaptrace.command` に設定する。件数の項目は出ず、出力チャネルに理由が1回出る。`adaptrace.command` は種類が `machine` の設定なので、WSLなどのリモートに接続したウィンドウでは、リモートの設定（WSLでは `~/.vscode-server/data/Machine/settings.json`）に書く。ローカルのユーザーの設定に書いても効かない

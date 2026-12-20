@@ -94,7 +94,7 @@ description: "Task list for the list of unrecorded files"
 - [X] T021 [US2] `editors/vscode/src/extension.ts` の `BundleChecker` で、`info` の `features` に `unrecorded` があるときだけ、検査のたびに `unrecorded <バンドル> --format json` を実行する（research.md のR7。実装のレビューで `--root` を渡さないことにした）。ないときは出力チャネルに理由を1回だけ書く。`unrecorded` が `invalid-config` か `unreadable-file` で断ったときは、検証の結果は表示したまま、件数の項目を警告の表示にし、メッセージを出力チャネルに書く。そのほかの失敗は、今の検証の失敗と同じ扱いにする（US2の5、6）。`adaptrace.yml` の変更は今の検証の契機に含まれるので、そのまま `unrecorded` も再実行される
 - [X] T022 [US2] `editors/vscode/src/extension.ts` の `activate` に、件数のステータスバーの項目を加える。表示は `$(file) N unrecorded`、0件で隠す（FR-013）。選ぶと `adaptrace.showUnrecorded` がQuick Pickを示し、選んだファイルを `revealInExplorer` で示す。ファイルは開かない（FR-013a）。選んだファイルがなければ、出力チャネルに書いて再検査する。Problemsパネル、文書の装飾、通知には出さない（FR-013b、ER-013）
 - [X] T023 [US2] `editors/vscode/src/extension.ts` で、CLIが返したルートの下（`**/*`）の作成と削除を監視し、`DEBOUNCE_MS` の後に `unrecorded` だけを再実行する（FR-010、SC-005）。検証は再実行しない。`rebuild` で監視を作り直し、`dispose` で破棄する
-- [ ] T024 [US2] `bun run typecheck`（`editors/vscode` を含む）と `bun test` を通し、`bun run package:vscode` で `.vsix` を作る。quickstart.md の「5. 拡張機能」の手順1〜8を手で確認する。手順7はUS3の `unrecorded_exclude` を使うので、US3の後に確認する
+- [X] T024 [US2] `bun run typecheck`（`editors/vscode` を含む）と `bun test` を通し、`bun run package:vscode` で `.vsix` を作る。quickstart.md の「5. 拡張機能」の手順1〜8を手で確認する。手順7はUS3の `unrecorded_exclude` を使うので、US3の後に確認する
 
 **Checkpoint**: エディターで一覧が見える
 
