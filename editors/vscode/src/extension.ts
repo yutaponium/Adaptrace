@@ -319,25 +319,20 @@ class BundleChecker implements vscode.Disposable {
     this.watchedRoot = root;
     this.folderWatcher = vscode.workspace.createFileSystemWatcher(
       new vscode.RelativePattern(vscode.Uri.file(root), "**/*"),
-      false,
-      true,
-      false,
     );
-    // A change below a hidden directory (.git, where git keeps writing)
-    // or node_modules, or of a hidden file: the CLI lists nothing there,
-    // so the list is the same. A .gitignore counts: the CLI reads it.
-    const listLater = (uri: vscode.Uri) => {
+    // Any file created or removed, and a .gitignore changed, as the CLI
+    // reads it; but nothing below .git, where git keeps writing, nor
+    // node_modules: the CLI lists nothing there, so the list is the same.
+    // A run more than needed is cheap; a missed one leaves the count wrong.
+    const listLater = (uri: vscode.Uri, changed: boolean) => {
       const parts = relative(root, uri.fsPath).split(/[\\/]/);
-      const name = parts.pop() ?? "";
-      if (
-        parts.some((p) => p.startsWith(".") || p === "node_modules") ||
-        (name.startsWith(".") && name !== ".gitignore")
-      )
-        return;
+      if (parts.includes(".git") || parts.includes("node_modules")) return;
+      if (changed && parts[parts.length - 1] !== ".gitignore") return;
       this.scheduleUnrecorded();
     };
-    this.folderWatcher.onDidCreate(listLater);
-    this.folderWatcher.onDidDelete(listLater);
+    this.folderWatcher.onDidCreate((uri) => listLater(uri, false));
+    this.folderWatcher.onDidDelete((uri) => listLater(uri, false));
+    this.folderWatcher.onDidChange((uri) => listLater(uri, true));
   }
 
   // Stops what unrecorded runs or is scheduled to run: a result that
