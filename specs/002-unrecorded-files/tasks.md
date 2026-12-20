@@ -85,15 +85,15 @@ description: "Task list for the list of unrecorded files"
 
 ### Tests for User Story 2
 
-- [ ] T018 [P] [US2] `tests/vscode/report.test.ts` に `parseUnrecorded` のテストを加える。正しいJSON、`refused` のJSON（`invalid-config` と `unreadable-file` を、一覧と区別して返す。それ以外のコードは失敗として返す）、壊れたJSON
+- [X] T018 [P] [US2] `tests/vscode/report.test.ts` に `parseUnrecorded` のテストを加える。正しいJSON、`refused` のJSON（`invalid-config` と `unreadable-file` を、一覧と区別して返す。それ以外のコードは失敗として返す）、壊れたJSON
 
 ### Implementation for User Story 2
 
-- [ ] T019 [US2] `editors/vscode/src/report.ts` に `parseUnrecorded` を加える（vscodeに依存しない）。`contracts/cli.md` の形を読み、一覧か断る理由を返す。T018を通す
-- [ ] T020 [US2] `editors/vscode/package.json` に、コマンド `adaptrace.showUnrecorded` を登録する（コマンドパレットに出さない設定にする）
-- [ ] T021 [US2] `editors/vscode/src/extension.ts` の `BundleChecker` で、`info` の `features` に `unrecorded` があるときだけ、検査のたびに `unrecorded <バンドル> --root <checkerの最初のフォルダ> --format json` を実行する（research.md のR7）。ないときは出力チャネルに理由を1回だけ書く。`unrecorded` が `invalid-config` か `unreadable-file` で断ったときは、検証の結果は表示したまま、件数の項目を警告の表示にし、メッセージを出力チャネルに書く。そのほかの失敗は、今の検証の失敗と同じ扱いにする（US2の5、6）。`adaptrace.yml` の変更は今の検証の契機に含まれるので、そのまま `unrecorded` も再実行される
-- [ ] T022 [US2] `editors/vscode/src/extension.ts` の `activate` に、件数のステータスバーの項目を加える。表示は `$(file) N unrecorded`、0件で隠す（FR-013）。選ぶと `adaptrace.showUnrecorded` がQuick Pickを示し、選んだファイルを `revealInExplorer` で示す。ファイルは開かない（FR-013a）。選んだファイルがなければ、出力チャネルに書いて再検査する。Problemsパネル、文書の装飾、通知には出さない（FR-013b、ER-013）
-- [ ] T023 [US2] `editors/vscode/src/extension.ts` で、ワークスペースのフォルダ全体（`**/*`）の作成と削除を監視し、`DEBOUNCE_MS` の後に `unrecorded` だけを再実行する（FR-010、SC-005）。検証は再実行しない。`rebuild` で監視を作り直し、`dispose` で破棄する
+- [X] T019 [US2] `editors/vscode/src/report.ts` に `parseUnrecorded` を加える（vscodeに依存しない）。`contracts/cli.md` の形を読み、一覧か断る理由を返す。T018を通す
+- [X] T020 [US2] `editors/vscode/package.json` に、コマンド `adaptrace.showUnrecorded` を登録する（コマンドパレットに出さない設定にする）
+- [X] T021 [US2] `editors/vscode/src/extension.ts` の `BundleChecker` で、`info` の `features` に `unrecorded` があるときだけ、検査のたびに `unrecorded <バンドル> --root <checkerの最初のフォルダ> --format json` を実行する（research.md のR7）。ないときは出力チャネルに理由を1回だけ書く。`unrecorded` が `invalid-config` か `unreadable-file` で断ったときは、検証の結果は表示したまま、件数の項目を警告の表示にし、メッセージを出力チャネルに書く。そのほかの失敗は、今の検証の失敗と同じ扱いにする（US2の5、6）。`adaptrace.yml` の変更は今の検証の契機に含まれるので、そのまま `unrecorded` も再実行される
+- [X] T022 [US2] `editors/vscode/src/extension.ts` の `activate` に、件数のステータスバーの項目を加える。表示は `$(file) N unrecorded`、0件で隠す（FR-013）。選ぶと `adaptrace.showUnrecorded` がQuick Pickを示し、選んだファイルを `revealInExplorer` で示す。ファイルは開かない（FR-013a）。選んだファイルがなければ、出力チャネルに書いて再検査する。Problemsパネル、文書の装飾、通知には出さない（FR-013b、ER-013）
+- [X] T023 [US2] `editors/vscode/src/extension.ts` で、ワークスペースのフォルダ全体（`**/*`）の作成と削除を監視し、`DEBOUNCE_MS` の後に `unrecorded` だけを再実行する（FR-010、SC-005）。検証は再実行しない。`rebuild` で監視を作り直し、`dispose` で破棄する
 - [ ] T024 [US2] `bun run typecheck`（`editors/vscode` を含む）と `bun test` を通し、`bun run package:vscode` で `.vsix` を作る。quickstart.md の「5. 拡張機能」の手順1〜8を手で確認する。手順7はUS3の `unrecorded_exclude` を使うので、US3の後に確認する
 
 **Checkpoint**: エディターで一覧が見える
@@ -127,7 +127,7 @@ description: "Task list for the list of unrecorded files"
 - [X] T029 [P] `README.md` と `README.en.md` のコマンドの一覧と機能の説明に `unrecorded` を加える。`docs/guide/agents.md` と英語版にMCPのツールの一覧があれば `unrecorded_files` を加える
 - [X] T030 [P] `AGENTS.md` の「コマンド」の一覧に `bun src/cli.ts unrecorded` を加える
 - [X] T031 [P] `CHANGELOG.md` のUnreleasedに、新しいコマンド、MCPのツール、`adaptrace.yml` のキー、`features` の値、拡張機能の表示を書く
-- [ ] T032 [P] `editors/vscode/` のREADMEかCHANGELOGがあれば、件数の表示を書く
+- [X] T032 [P] `editors/vscode/` のREADMEかCHANGELOGがあれば、件数の表示を書く
 - [X] T033 `docs/STATUS.md` の該当する行を更新する
 - [X] T034 `bun src/cli.ts validate .adaptrace` を通す。このリポジトリ自身で `bun src/cli.ts unrecorded .adaptrace` を実行し、`tests/fixtures/` や `examples/` の別のバンドルが丸ごと除かれていること、結果が2秒以内であることを確認する
 - [X] T035 quickstart.md の「1」〜「4」を手で実行して確認する

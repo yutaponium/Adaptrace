@@ -15,9 +15,11 @@ import {
   markTooltip,
   parseIssues,
   parseStale,
+  parseUnrecorded,
   problemText,
   statusText,
   summarize,
+  unrecordedText,
 } from "../../editors/vscode/src/report";
 
 const CLI = join(import.meta.dir, "..", "..", "src", "cli.ts");
@@ -369,5 +371,78 @@ describe("records (ADR-130)", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("parseUnrecorded", () => {
+  const FIXTURE = join(import.meta.dir, "..", "fixtures", "unrecorded");
+
+  test("reads what unrecorded --format json prints", async () => {
+    const out = await cli([
+      "unrecorded",
+      join(FIXTURE, ".adaptrace"),
+      "--root",
+      FIXTURE,
+      "--format",
+      "json",
+    ]);
+    const result = parseUnrecorded(out);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.list.files).toContain("pm/orphan.xlsx");
+    expect(result.list.bundleOnly).toBe(false);
+    expect(unrecordedText(result)).toBe(
+      `$(file) ${result.list.files.length} unrecorded`,
+    );
+  });
+
+  test("tells a refusal about the list apart from a failure", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "adaptrace-vscode-"));
+    try {
+      cpSync(FIXTURE, dir, { recursive: true });
+      writeFileSync(
+        join(dir, ".adaptrace", "adaptrace.yml"),
+        `${readFileSync(join(dir, ".adaptrace", "adaptrace.yml"), "utf8")}unrecorded_exclude:\n  - "[abc"\n`,
+      );
+      const out = await cli([
+        "unrecorded",
+        join(dir, ".adaptrace"),
+        "--root",
+        dir,
+        "--format",
+        "json",
+      ]);
+      const result = parseUnrecorded(out);
+      expect(result).toMatchObject({ ok: false, code: "invalid-config" });
+      expect(unrecordedText(result)).toBe("$(warning) unrecorded: refused");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+    for (const code of ["unreadable-file", "bundle-outside-root"]) {
+      expect(
+        parseUnrecorded(JSON.stringify({ refused: [{ code, message: "m" }] })),
+      ).toEqual({ ok: false, code, message: "m" });
+    }
+  });
+
+  test("throws on another refusal, on what is not JSON, and on another shape", () => {
+    expect(() =>
+      parseUnrecorded(
+        JSON.stringify({ refused: [{ code: "usage", message: "m" }] }),
+      ),
+    ).toThrow("unrecorded refused: m");
+    expect(() => parseUnrecorded("not json")).toThrow("did not print JSON");
+    expect(() => parseUnrecorded(JSON.stringify({ files: [1] }))).toThrow(
+      "did not print { root",
+    );
+  });
+
+  test("hides the item at 0", () => {
+    expect(
+      unrecordedText({
+        ok: true,
+        list: { root: "/", files: [], unreadable: [], bundleOnly: false },
+      }),
+    ).toBeUndefined();
   });
 });

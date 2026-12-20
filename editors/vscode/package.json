@@ -43,12 +43,21 @@
         "command": "adaptrace.record",
         "title": "Record the change",
         "category": "Adaptrace"
+      },
+      {
+        "command": "adaptrace.showUnrecorded",
+        "title": "List the unrecorded files",
+        "category": "Adaptrace"
       }
     ],
     "menus": {
       "commandPalette": [
         {
           "command": "adaptrace.record",
+          "when": "false"
+        },
+        {
+          "command": "adaptrace.showUnrecorded",
           "when": "false"
         }
       ]

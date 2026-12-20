@@ -14,6 +14,7 @@
 - VS Codeの拡張機能に、記録の後に変更した文書（`E`）を記録するQuick Fix「Record the change」と、手で追加した文書（`N`）を `stamp` で記録するQuick Fix「Record the document」を加えた。記録が断られたときは、CLIの理由をそのまま通知する（ADR-130）。見直し（意味は同じ、意味が変わった）か見直しでない変更かと、済ませる見直しの依頼を選び、記録の後に変わった依存先も見たかを確認して、CLIのプレビューの差分を確認してから書き込む。記録する人は設定 `adaptrace.actor` で指定する。拡張機能は、`message` の文言ではなく `records` で記録が必要な文書を判定するようにした。`records` のない古いCLIでは、これまでの判定を使う
 
 - コマンド `unrecorded` とMCPのツール `unrecorded_files` を加えた（ADR-133）。どの文書の `resource` と `sources[].resource` からも指されていないファイルを一覧にする。ファイルを指すかは `stale` と同じ規則で決める。対象の範囲は、既定で、バンドルか、その親のディレクトリのうち `.git` のある方（どちらにもなければバンドル自身）で、`--root` で変えられる。バンドルの文書と予約ファイル、隠しファイル、`node_modules`、別のバンドル、`.gitignore` に合うものは除く。`.gitignore` はgitを使わずにファイルとして読む。`adaptrace.yml` に新しいキー `unrecorded_exclude` を加え、一覧から外すパターンを `.gitignore` と同じ書き方で書けるようにした。`format` は変えない。一覧が出ても終了コードは0で、除く範囲が分からないときは `invalid-config` か `unreadable-file` で、バンドルがホームディレクトリかファイルシステムのルートで `--root` がないときは `root-too-wide` で、バンドルがルートの下にないときは `bundle-outside-root` で断る。パスは書いたまま比べ、シンボリックリンクは解決しない。`info` の `features` に `unrecorded` を加えた
+- VS Codeの拡張機能に、記録のないファイルの件数をステータスバーに表示する項目を加えた。0件のときは表示しない。選ぶとQuick Pickで一覧を示し、選んだファイルをエクスプローラーで示す。ファイルは開かない。Problemsパネルには出さない。ワークスペースのフォルダでファイルを作成・削除したときは、`unrecorded` だけを再実行する。一覧が断られたとき（`invalid-config`、`unreadable-file`、`bundle-outside-root`、`root-too-wide`）は、検証の結果は表示したまま、件数の項目を警告にする。`info` の `features` に `unrecorded` のない古いCLIでは表示しない
 
 ### Changed
 
