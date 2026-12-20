@@ -283,9 +283,10 @@ class BundleChecker implements vscode.Disposable {
   private unrecordedTimer: ReturnType<typeof setTimeout> | undefined;
   private unrecordedChildren: ChildProcess[] = [];
   private unrecordedGeneration = 0;
-  // Files created or removed anywhere in the folder: only unrecorded runs
-  // again then, not validate (FR-010).
-  private readonly folderWatcher: vscode.FileSystemWatcher;
+  // Files created or removed anywhere in the root folder: only unrecorded
+  // runs again then, not validate (FR-010). Made at the first run, once
+  // the folders sharing the bundle are known.
+  private folderWatcher: vscode.FileSystemWatcher | undefined;
 
   constructor(
     readonly folder: vscode.WorkspaceFolder,
@@ -307,8 +308,23 @@ class BundleChecker implements vscode.Disposable {
     this.watcher.onDidCreate(later);
     this.watcher.onDidChange(later);
     this.watcher.onDidDelete(later);
+  }
+
+  // The folder whose files are listed (research R7): the first that holds
+  // the bundle, as a folder whose adaptrace.bundle names a bundle in
+  // another would be refused (bundle-outside-root); the first folder when
+  // none does.
+  private rootFolder(): vscode.WorkspaceFolder {
+    const all = [this.folder, ...this.folders];
+    return (
+      all.find((f) => isInside(f.uri.fsPath, this.bundleDir)) ?? this.folder
+    );
+  }
+
+  private watchRoot(root: vscode.WorkspaceFolder): void {
+    if (this.folderWatcher !== undefined) return;
     this.folderWatcher = vscode.workspace.createFileSystemWatcher(
-      new vscode.RelativePattern(folder, "**/*"),
+      new vscode.RelativePattern(root, "**/*"),
       false,
       true,
       false,
@@ -316,6 +332,16 @@ class BundleChecker implements vscode.Disposable {
     const listLater = () => this.scheduleUnrecorded();
     this.folderWatcher.onDidCreate(listLater);
     this.folderWatcher.onDidDelete(listLater);
+  }
+
+  // Stops what unrecorded runs or is scheduled to run: a result that
+  // comes after is not shown.
+  private stopUnrecorded(): void {
+    if (this.unrecordedTimer !== undefined) clearTimeout(this.unrecordedTimer);
+    this.unrecordedTimer = undefined;
+    this.unrecordedGeneration++;
+    for (const child of this.unrecordedChildren) stop(child);
+    this.unrecordedChildren = [];
   }
 
   scheduleUnrecorded(): void {
@@ -334,7 +360,7 @@ class BundleChecker implements vscode.Disposable {
       "unrecorded",
       this.bundleDir,
       "--root",
-      this.folder.uri.fsPath,
+      this.rootFolder().uri.fsPath,
       "--format",
       "json",
     ];
@@ -353,6 +379,7 @@ class BundleChecker implements vscode.Disposable {
     const generation = ++this.unrecordedGeneration;
     const config = vscode.workspace.getConfiguration("adaptrace", this.folder);
     const command = config.get<string>("command") || "adaptrace";
+    this.watchRoot(this.rootFolder());
     try {
       const run = await runCli(
         command,
@@ -557,7 +584,10 @@ class BundleChecker implements vscode.Disposable {
       this.unrecordedReason = undefined;
       return;
     }
+    // A run of a CLI that had it shows nothing now, nor its failure.
+    this.stopUnrecorded();
     this.unrecorded = undefined;
+    this.unrecordedFailed = false;
     if (support.reason !== this.unrecordedReason) {
       this.unrecordedReason = support.reason;
       this.output.appendLine(
@@ -691,12 +721,8 @@ class BundleChecker implements vscode.Disposable {
     this.stopRunning();
     this.clear();
     this.watcher.dispose();
-    if (this.unrecordedTimer !== undefined) clearTimeout(this.unrecordedTimer);
-    this.unrecordedTimer = undefined;
-    this.unrecordedGeneration++;
-    for (const child of this.unrecordedChildren) stop(child);
-    this.unrecordedChildren = [];
-    this.folderWatcher.dispose();
+    this.stopUnrecorded();
+    this.folderWatcher?.dispose();
   }
 }
 
