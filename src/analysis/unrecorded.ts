@@ -78,7 +78,7 @@ export function defaultRoot(bundleRoot: string): string {
   const root = resolve(bundleRoot);
   if (hasEntry(join(root, ".git"))) return root;
   const parent = dirname(root);
-  if (tooWide(parent)) return root;
+  if (tooWide(parent, true)) return root;
   return hasEntry(join(parent, ".git")) ? parent : root;
 }
 
@@ -88,11 +88,14 @@ export function defaultRoot(bundleRoot: string): string {
 // /Users/<name>, C:\Users\<name>, /root), as HOME may be set elsewhere
 // (MSYS2, an MCP client starting the server with another HOME) and Bun's
 // homedir() and userInfo() give HOME too.
-function tooWide(dir: string): boolean {
+// `places`: also where home directories are kept (isHomePlace), for the
+// parent of the bundle only; a bundle there is a project (WORKDIR
+// /home/app in a container), refused only when it is a home by name.
+export function tooWide(dir: string, places = false): boolean {
   if (dirname(dir) === dir) return true;
   const real = realDir(dir);
+  if (places && (isHomePlace(dir) || isHomePlace(real))) return true;
   // HOME read now, not when the process started (Bun's homedir caches it).
-  if (isHomePlace(dir) || isHomePlace(real)) return true;
   const homes = [process.env.HOME, process.env.USERPROFILE, homedir()];
   return homes.some(
     (home) =>

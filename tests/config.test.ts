@@ -342,6 +342,13 @@ test("unrecorded_exclude: what cannot be read is told, and parseConfig is not ch
     "unrecorded_exclude: &x [a]\nformat: 2\nother: *x\n",
   ])
     expect([text, parseConfig(text).state]).toEqual([text, "ok"]);
+  // A key indented by mistake below it is not dropped with the patterns:
+  // the file stays invalid, rather than read without its timezone.
+  expect(
+    parseConfig(
+      "format: 1\nunrecorded_exclude:\n  - *x\n  timezone: Asia/Tokyo\n",
+    ).state,
+  ).toBe("invalid");
   expect(
     parseConfig("format: 2\nunrecorded_exclude:\n  - *.log\ntimezone: UTC\n"),
   ).toEqual({ state: "ok", format: 2, timezone: "UTC" });

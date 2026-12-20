@@ -178,8 +178,11 @@ function configLines(
 // The lines without a top-level key and its value: the key's line and the
 // lines that go on with it (indented, a block sequence at column 0, blank
 // or comment lines) up to the next top-level key.
-function withoutKey(body: string[], key: string): string[] {
+// null when a line dropped looks like a key of a mapping (a timezone
+// indented by mistake, say): the rest would read without it, silently.
+function withoutKey(body: string[], key: string): string[] | null {
   const keyLine = new RegExp(`^(["']?)${key}\\1[ \\t]*:`);
+  const mappingKey = /^[ \t]+(["']?)[^\s"'#-][^:]*\1[ \t]*:([ \t]|$)/;
   const out: string[] = [];
   let skipping = false;
   for (const line of body) {
@@ -187,7 +190,10 @@ function withoutKey(body: string[], key: string): string[] {
       skipping = true;
       continue;
     }
-    if (skipping && /^([ \t]|-([ \t]|$)|#|$)/.test(line)) continue;
+    if (skipping && /^([ \t]|-([ \t]|$)|#|$)/.test(line)) {
+      if (mappingKey.test(line)) return null;
+      continue;
+    }
     skipping = false;
     out.push(line);
   }
@@ -226,8 +232,10 @@ export function parseConfig(
   // unrecorded_exclude is read on its own (readUnrecordedExclude): when
   // the whole does not read, as with *.log unquoted, it is read without
   // that key, so that only the list of unrecorded files stops (ADR-133).
-  if (!parsed.ok || parsed.frontmatter === null)
-    parsed = read(withoutKey(body, UNRECORDED_EXCLUDE));
+  if (!parsed.ok || parsed.frontmatter === null) {
+    const rest = withoutKey(body, UNRECORDED_EXCLUDE);
+    if (rest !== null) parsed = read(rest);
+  }
   if (!parsed.ok || parsed.frontmatter === null) {
     return {
       state: "invalid",
@@ -376,10 +384,14 @@ export function readUnrecordedExclude(
   );
   if (!parsed.ok || parsed.frontmatter === null) {
     // The rest reads: the patterns are what YAML cannot read.
-    const rest = parseDocument(
-      `---\n${withoutKey(lines.body, UNRECORDED_EXCLUDE).join("\n").replace(/\n?$/, "\n")}---\n`,
-    );
-    if (rest.ok && rest.frontmatter !== null) {
+    const restLines = withoutKey(lines.body, UNRECORDED_EXCLUDE);
+    const rest =
+      restLines === null
+        ? null
+        : parseDocument(
+            `---\n${restLines.join("\n").replace(/\n?$/, "\n")}---\n`,
+          );
+    if (rest?.ok && rest.frontmatter !== null) {
       return {
         ok: false,
         message: `${CONFIG_FILE}: ${UNRECORDED_EXCLUDE} cannot be read as YAML; quote each pattern that starts with *, !, [, {, &, # or a space, such as "*.log"`,

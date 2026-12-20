@@ -74,6 +74,12 @@ describe("wildcards", () => {
     expect(excluded(rules("[z-a]x"), "mx")).toBe(false);
   });
 
+  test("trailing spaces are trimmed, a trailing tab is not, as in git", () => {
+    expect(excluded(rules("build  "), "build")).toBe(true);
+    expect(excluded(rules("build\t"), "build")).toBe(false);
+    expect(excluded(rules("build\t"), "build\t")).toBe(true);
+  });
+
   test("an escaped character in [...] is literal, not a class escape", () => {
     expect(excluded(rules("[\\d]x"), "dx")).toBe(true);
     expect(excluded(rules("[\\d]x"), "5x")).toBe(false);

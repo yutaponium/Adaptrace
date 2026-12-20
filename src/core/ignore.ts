@@ -34,8 +34,9 @@ export function parseIgnoreLine(
   source: string,
 ): ParsedLine {
   let text = line.replace(/\r$/, "");
-  // Trailing spaces go, unless escaped with a backslash.
-  text = text.replace(/(?<!\\)[ \t]+$/, "");
+  // Trailing spaces go, unless escaped with a backslash; a tab stays, as
+  // git trims spaces only.
+  text = text.replace(/(?<!\\) +$/, "");
   if (text === "" || text.startsWith("#")) return { ok: true, rule: null };
   let negate = false;
   if (text.startsWith("!")) {
