@@ -42,6 +42,7 @@
 | `bundle` | 文字列 | バンドルのルート（絶対パス） |
 | `files` | 文字列の配列 | 記録のないファイル。`root` からの相対パス、`/` 区切り、文字コード順 |
 | `unreadable` | `{ path, reason }` の配列 | 読めなかった文書とディレクトリ。`path` は `root` からの相対パス。`reason` は `frontmatter` か `directory` |
+| `bundleOnly` | 真偽値 | バンドルにもその親にも `.git` がなく、ルートがバンドルになったか。`--root` を渡したときは `false` |
 | `excluded` | オブジェクト | 除外したエントリの数。中に入らなかったディレクトリは1件と数え、その中のファイルは数えない。`bundle`（FR-003）、`otherBundles`、`hidden`、`gitignore`、`config` |
 
 - `unreadable` が空でないとき、一覧は不完全でありうる（FR-008）
@@ -54,8 +55,10 @@ format: 2
 unrecorded_exclude:
   - src/
   - "*.ts"
-  - "!docs/"
+  - "!keep.ts"
 ```
+
+- `!keep.ts` は、前の `*.ts` で除いた `keep.ts` を戻す。`src/` は中に入らないので、`src/keep.ts` は戻らない
 
 | キー | 型 | 必須 | 説明 |
 | --- | --- | --- | --- |

@@ -47,6 +47,7 @@
 - 仕様の体系を監査した（2026-11-30）。不具合5件を修正した。`extract --write` と `meeting --write` は、エラーのある案や下書きを書き込まない。MCPの `sync_plan` はBacklog.mdがなければエラーを返す。`stale` が `validate` の警告する形の `stale_after` も期限として使うことを、仕様に書いた。日付だけの `occurred_at` は `--strict` で失敗にしない（ADR-062）。`sources` の形を `invalid-sources` で警告する。意味が決まっていなかった4点を決めた。値がないことは明示の `null` で示す。中止・却下・置き換えは `status: deprecated`、完了は `state` で示す。`status: draft` は未承認として、`coverage` と `progress` で数えない。`generated` は内容を変えたときだけ進め、作成と最後の変更の記録に `created` と `modified` を加える（ADR-063）。内容のハッシュを記録し、更新漏れの検出をgitに頼らないようにする方針も決めた（ADR-064）。ADR-063のうち、推奨キーの `null`、`coverage`・`progress` での `status: draft` の扱い、完了の値の既定と `stale` での完了の表示を実装した。ADR-063の残りとADR-064は未実装である。Adaptraceが自動で書き換えた文書には、見直しの依頼を `review_requested` で記録し、`stale` で示す方針を決めた（ADR-065）。`supersede` で付け替えた文書が `stale-generated` で警告される問題と、`blocks` で付け替えた文書が `stale` に出ない問題を解消する
 - VS Codeの拡張機能の試作を `editors/vscode/` に置いた。保存の後に `validate --strict` と `stale` を実行し、Problemsパネルとステータスバーに出す。記録や見直しが必要な文書には、エクスプローラーとタブで色とバッジを付ける。文書は書き換えない。公開はまだしない（2026-12-17、ADR-125、メンテナーの判断）。Problemsパネルには指摘の要約（`validate --format json` の `summary`）を表示し、対処の方法（`advice`）はエディターのホバーで表示する（2026-12-19）。記録の後に変更した文書（`E`）を、Quick Fixから `review` か `stamp` で記録できるようにした。手で追加した文書（`N`）は `stamp` で記録する。人がCLIのプレビューを承認してから書き込む。記録する人は設定 `adaptrace.actor` だけで指定する（2026-12-19、ADR-130、メンテナーの判断）
 - 仕様駆動開発のツールにSpec Kit（v1.5.1）を使い、VS Codeの拡張機能の記録のQuick Fixで試行する。Spec Kitのファイル（`.specify/`、`.claude/skills/speckit-*/`、`specs/`）はコミットする。skillは利用者が `/speckit-*` で呼んだときだけ動く。判断の理由はこれまでどおりADRに書く。仕様をどこまで残すかは、試行の後に決める（2026-12-19、ADR-129、メンテナーの判断）。試行の後、次の新機能でも使うことにした。仕様と計画で既存の規則（コマンドが断る条件、ADR）を書き出すよう、constitutionに原則VIを加え、`.specify/templates/overrides/` のテンプレートで欄を加えた。`specs/` を残すかは、次の機能の後に決める（2026-12-19、ADR-131、メンテナーの判断）
+- どの文書からも指されていないファイルを一覧にするコマンド `unrecorded` とMCPのツール `unrecorded_files` を加える。判定は `stale` と同じ規則で行い、`.gitignore` はgitを使わずに読み、除外は `adaptrace.yml` の `unrecorded_exclude` に書く（2026-12-20、ADR-133、仕様は `specs/002-unrecorded-files/`）。PRを2つに分ける。1つ目はCLIとMCPと除外の設定（US1、US3）、2つ目はVS Codeの拡張機能の表示（US2）
 - `src/` を基盤（`core/`）、検査（`checks/`）、機能（`records/`、`analysis/`、`backlog/`、`llm/`）、出力、入口（`cli/`、`mcp/`）の層に分け、同じ層か下の層だけを読み込む。循環依存を作らない。`scripts/check-deps.ts` でCIで検査する。PRを3つに分けて移す（2026-12-19、ADR-132、メンテナーの判断）。済：循環依存の解消（#187）、層のディレクトリへの移動と層の向きの検査（#188）、constitutionの原則VII（2026-12-19）
 
 ## 次にやること
@@ -157,7 +158,7 @@ ADRの「残る課題」と「使われ方を見てから検討する」とし�
 - [ ] 推奨キーをバンドルごとに設定する（ADR-049）。設定の置き場所は、ADR-082の `adaptrace.yml` にする（2026-12-09）
 - [ ] `new --set` の値をYAMLとして読む（ADR-050）。今は、リストを書くには `--set` を繰り返す。`--set depends_on=[...]` のようなYAMLの書き方は使えない
 - [ ] プラグインのMCPサーバーとhookで、バンドルの場所を環境変数で変える（ADR-060）
-- [ ] VS Codeの拡張機能の次の版（ADR-125）。影響範囲の一覧、`new` と `index` のコマンド、バンドルに記録のないファイルの一覧。マーケットプレイスへの公開は、メンテナーの確認を取ってから行う
+- [ ] VS Codeの拡張機能の次の版（ADR-125）。影響範囲の一覧、`new` と `index` のコマンド、バンドルに記録のないファイルの一覧（CLIは `unrecorded`、ADR-133。表示は `specs/002-unrecorded-files/` のUS2）。マーケットプレイスへの公開は、メンテナーの確認を取ってから行う
 - [ ] 2つのブランチで同じ文書を変えると、記録の行で衝突しやすい（ADR-064）。複数人で運用するときに、ブランチ間の意味的なコンフリクトを検出する機能と一緒に検討する
 - [x] `cli.ts`、`output.ts`、`mcp.ts` が大きく、コマンドを追加するたびに、この3つのファイルが大きくなる（2026-12-08の監査）。メンテナーと相談し、まとめて分割することにした
   - 済：CLIを、`src/cli/commands/` のコマンドごとのファイルに分割した（2026-12-08）。出力は変えていない

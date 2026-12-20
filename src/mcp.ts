@@ -20,6 +20,7 @@ import {
   registerProgress,
   registerStale,
   registerSyncPlan,
+  registerUnrecordedFiles,
 } from "./mcp/tools/analysis";
 import {
   registerAssessContext,
@@ -99,6 +100,7 @@ export function createServer(options: McpOptions): McpServer {
   registerMeetingContext(server, ctx);
   registerStale(server, ctx);
   registerHealth(server, ctx);
+  registerUnrecordedFiles(server, ctx);
   registerCoverage(server, ctx);
   registerBoard(server, ctx);
   registerSyncPlan(server, ctx);

@@ -1,5 +1,5 @@
 // The MCP tools that analyze the bundle: impact, progress, conflicts, stale, health,
-// coverage, board and sync_plan.
+// unrecorded_files, coverage, board and sync_plan.
 
 import { stat } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -10,6 +10,7 @@ import { conflicts, SETTLED_STATES } from "../../analysis/conflicts";
 import { coverage, isWorkType } from "../../analysis/coverage";
 import { health } from "../../analysis/health";
 import { progress } from "../../analysis/progress";
+import { unrecorded } from "../../analysis/unrecorded";
 import { planSync } from "../../backlog/backlog";
 import {
   defaultBacklogConfig,
@@ -30,6 +31,7 @@ import {
   progressToJson,
   staleToJson,
   syncToJson,
+  unrecordedToJson,
 } from "../../output";
 import {
   DONE_DESCRIPTION,
@@ -160,6 +162,29 @@ export function registerStale(
           ),
         ),
       );
+    },
+  );
+}
+
+// The files no document names (specs/002-unrecorded-files, contracts/
+// mcp.md). No input: the root is the CLI's default, so that an agent gets
+// no list of names outside the workspace.
+export function registerUnrecordedFiles(
+  server: McpServer,
+  { open }: ToolContext,
+): void {
+  server.registerTool(
+    "unrecorded_files",
+    {
+      title: "Files no document names",
+      description:
+        "Files in the workspace that no document names in resource or sources[].resource (as stale reads them: a path starting with ./ or ../, or a file:/// URI), so that a file added without a document to stand in for it is noticed. The workspace is the bundle when it holds .git, its parent when that holds .git, or else the bundle itself (bundleOnly is true then: the files around the bundle were not looked in; tell the person, who can run adaptrace unrecorded --root). Left out: the documents, index.md, log.md, adaptrace.yml and .md.body files of the bundle, names starting with a dot, node_modules, directories of other bundles (with an adaptrace.yml), what a .gitignore names (read as a file, not through git) and what unrecorded_exclude in adaptrace.yml names. files are paths from root. unreadable lists documents whose frontmatter cannot be read and directories that cannot be read: the list may be incomplete then. For a file on the list, a document can stand in for it (the adaptrace-adopt skill, or propose_document with resource); a file the person decides not to manage goes in unrecorded_exclude, which the person writes by hand. Refused (invalid-config, unreadable-file) when adaptrace.yml or a .gitignore cannot be read, as what to leave out is unknown then. Writes nothing.",
+      annotations: READ_ONLY,
+    },
+    async () => {
+      const result = unrecorded(await open());
+      if ("error" in result) return fail(result.error, refusalsOf(result));
+      return json(unrecordedToJson(result));
     },
   );
 }

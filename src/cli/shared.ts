@@ -42,6 +42,7 @@ export const OPTIONS = {
   strict: { type: "boolean" },
   bundle: { type: "string" },
   backlog: { type: "string" },
+  root: { type: "string" },
   direction: { type: "string" },
   write: { type: "boolean" },
   resolve: { type: "string", multiple: true },

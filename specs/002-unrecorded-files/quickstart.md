@@ -11,8 +11,8 @@
 
 ```bash
 W=$(mktemp -d)
-mkdir -p "$W/pm" && echo x > "$W/pm/wbs.xlsx"
-bun src/cli.ts init "$W/.adaptrace" --write
+mkdir -p "$W/pm" "$W/.git" && echo x > "$W/pm/wbs.xlsx"   # .git があるので、W がルートになる（R2）
+bun src/cli.ts init "$W/.adaptrace"
 bun src/cli.ts unrecorded "$W/.adaptrace"
 ```
 

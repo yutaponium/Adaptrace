@@ -299,6 +299,9 @@ adaptrace stale
 # Suggest how to tidy the dependencies (dependencies on deprecated documents, redundant dependencies, orphans)
 adaptrace health
 
+# List files no document names (to notice a document not yet made to stand in for one; files not to manage go in unrecorded_exclude in adaptrace.yml)
+adaptrace unrecorded
+
 # Pairs of open change requests whose reach overlaps (material for discussing whether they conflict)
 adaptrace conflicts
 

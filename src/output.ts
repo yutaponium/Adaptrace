@@ -1,4 +1,5 @@
 import type { ProgressReport } from "./analysis/progress";
+import type { UnrecordedReport } from "./analysis/unrecorded";
 import type { SyncPlan } from "./backlog/backlog";
 import type { HealthFinding } from "./checks/health-shape";
 import type { Issue } from "./checks/validate";
@@ -444,4 +445,42 @@ export function migrateToJson(result: MigrateResult): Record<string, unknown> {
     newIssues: result.newIssues,
     writeError: result.writeError,
   };
+}
+
+// The list of unrecorded files as --format json and the MCP tool give it
+// (specs/002-unrecorded-files, contracts/cli.md).
+export function unrecordedToJson(report: UnrecordedReport) {
+  return {
+    root: report.root,
+    bundle: report.bundle,
+    files: report.files,
+    unreadable: report.unreadable,
+    excluded: report.excluded,
+    bundleOnly: report.bundleOnly,
+  };
+}
+
+// From this many files on, without unrecorded_exclude, the text output
+// tells how to leave files out (research.md R6).
+export const UNRECORDED_HINT_FROM = 20;
+
+export function formatUnrecorded(report: UnrecordedReport): string {
+  const lines = [...report.files];
+  if (report.unreadable.length > 0) {
+    lines.push(
+      `Could not read, the list may be incomplete: ${report.unreadable.map((u) => u.path).join(", ")}`,
+    );
+  }
+  lines.push(plural(report.files.length, "unrecorded file"));
+  if (report.bundleOnly) {
+    lines.push(
+      "Only the bundle was looked in, as neither it nor its parent holds .git: give --root to list the files around it.",
+    );
+  }
+  if (!report.excludeWritten && report.files.length >= UNRECORDED_HINT_FROM) {
+    lines.push(
+      "To leave files out of this list, add patterns to unrecorded_exclude in adaptrace.yml.",
+    );
+  }
+  return lines.join("\n");
 }

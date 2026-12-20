@@ -14,6 +14,7 @@ Adaptraceのバンドルは、[OKF 0.2](https://github.com/GoogleCloudPlatform/k
 - 上記以外の `.md` ファイルはすべて概念の文書で、YAMLフロントマターと空でない `type` が必要です
 - ルートには、設定のファイル `adaptrace.yml` を置きます（[ADR-082](../../.adaptrace/decisions/adr-082-entry-check.md)）。キー `format` に、データ形式の版を整数で書きます。このバージョンの版は `2` です。`2` で `dependency_versions` を加えました（[ADR-088](../../.adaptrace/decisions/adr-088-dependency-hash.md)、[ADR-092](../../.adaptrace/decisions/adr-092-dependency-versions.md)）。Markdownのファイルではないので、概念の文書にはなりません。OKFでは、`index.md` のフロントマターに `okf_version` のほかのキーを書けないためです
 - `adaptrace.yml` のキー `timezone` に、IANAのタイムゾーン名（例：`Asia/Tokyo`、`UTC`）を書けます（[ADR-112](../../.adaptrace/decisions/adr-112-time-zone.md)）。省略できます。Adaptraceが今の日時を書くとき、そのタイムゾーンのUTCオフセットで書きます（例：`2026-12-15T10:00:00+09:00`）。`UTC` と、`timezone` がないときは、`Z` で書きます。対象は、記録と `modified`、`created` の既定の日時、MCPの `propose_*` の日時、`log.md` の日付の見出しです。`--at` などで渡した日時は、渡した形のまま書きます。知らないタイムゾーン名や、文字列でない値は、`adaptrace.yml` を読めないときと同じに扱い、書き込みを断ります。`+09:00` のようなオフセット、`JST` のような略称、`Japan` のような地域でない別名、`Etc/GMT+9` のような `Etc/` の名前（`Etc/UTC` を除く）も、同じく断ります。`Etc/GMT+9` はUTC-9で、符号が逆になるためです（[ADR-114](../../.adaptrace/decisions/adr-114-today.md)）。書けるのは、`地域/都市` の形の名前、`UTC`、`Etc/UTC` です。`Etc/UTC` は、`Z` ではなく `+00:00` で書きます。`format` は変わりません。古いバージョンは `timezone` を読まず、UTCで書きます
+- `adaptrace.yml` のキー `unrecorded_exclude` に、記録のないファイルの一覧から外すパターンを、文字列のリストで書けます（下の「記録のないファイルの一覧」）。省略できます。`format` は変わりません。古いバージョンは `unrecorded_exclude` を読みません
 - `adaptrace.yml` があるディレクトリを、Adaptraceのバンドルのルートとします（[ADR-083](../../.adaptrace/decisions/adr-083-bundle-root.md)）。OKFには、ルートに必ず置くファイルがないためです。v2.x以前のバンドルには `adaptrace.yml` がないので、`adaptrace migrate` で作ります
 
 ## フロントマター
@@ -959,6 +960,72 @@ adaptrace health --unkeep tasks/a.md:redundant-dependency=depends_on:/tasks/c.md
 
 答えが読めない、コマンドが失敗した、時間切れになった、未来の日時のため更新案を作れなかった依存元は、エラーとして示します。このとき終了コードは1です。それ以外は0です。`--format json` に対応します。
 
+## 記録のないファイルの一覧（`adaptrace unrecorded [bundle]`）
+
+どの文書の `resource` と `sources[].resource` からも指されていないファイルを一覧にします（[ADR-133](../../.adaptrace/decisions/adr-133-unrecorded-files.md)）。Markdown以外のファイルを対象の範囲に追加して、代わりの文書を作り忘れたときに気付けます。`stale` は指されているファイルの変更しか示さないためです。文書もファイルも書き込みません。
+
+- 文書がファイルを指すかは、`stale` と同じ規則で決めます（上の「Markdown以外のファイル」）。`./` か `../` で始まる値と、`file:///` のURIだけが、ファイルを指します。`stale` が知らせるファイルは、下のパスの比べ方の制限を除き、この一覧に出ません
+- SHA-256の記録（`resource_sha256`、`sha256`）の有無は問いません
+- `status: deprecated` の文書が指すファイルも、指されているとみなします
+- パスは、書いたままの文字列として比べます。シンボリックリンクは解決しません。文書が書いたパスと、走査で見つけたパスが同じときだけ、指されているとみなします。そのため、次のときは `stale` と食い違うことがあります。ディレクトリへのリンクを通して指したとき、macOSやWindowsで大文字と小文字やUnicodeの正規化の違う名前で指したときです
+- シンボリックリンクのディレクトリには入りません。循環を避け、範囲の外を読まないためです。シンボリックリンクのファイルは、リンクのパスで1つのファイルとして扱います
+- バンドルがシンボリックリンクであるか、その下にあって走査で届かないときは、バンドルの中を読みません。`unreadable` に `directory` として示します
+- バンドルは、書いたままのパスで、ルートかその下になければなりません。そうでないときは、`bundle-outside-root`（`fix-command`）で断ります。ルートとバンドルは、同じリンクを通す書き方で渡します。相対パスは、システムが返す今のディレクトリ（リンクを解決したパス）から読みます。そのため、macOSで `cd /tmp/proj` の後に `--root /tmp/proj` と書くと、バンドルは `/private/tmp/proj/.adaptrace` になり、断ります。このときは `--root .` のように、相対パスで渡します。Windowsのドライブ文字は、大文字にそろえてから比べます
+- ホームディレクトリかどうかの判定だけは、実体のパスで比べます。リンクを通して書いたホームディレクトリも断るためです。`HOME`、`USERPROFILE`、システムが返すホームディレクトリのどれと同じでも、ホームディレクトリとみなします。`HOME` が別の場所を指していても見逃さないよう、ホームディレクトリの置き場所もホームディレクトリとみなします。そのため、コンテナーの `/home/app` のように置き場所にあるプロジェクトも、`--root` がなければ断ります。MCPのツールでは一覧にできません。`/home` のように、ホームディレクトリを入れるディレクトリそのものも、ルートにせず、バンドルなら断ります。`/home/<名前>`（リンクの先の `/var/home` と `/usr/home` も）、`/Users/<名前>`、`C:\Users\<名前>`、WSLの `/mnt/c/Users/<名前>`、`/root` です。書いたままのパスと実体のパスの両方で判定します
+- 対象の範囲のルートは、既定で次のように決めます。gitのコマンドは使わず、`.git` という名前のファイルかディレクトリがあるかだけを見ます。`--root <dir>` で変えられます
+  - バンドルに `.git` があれば、バンドル自身です
+  - バンドルの親のディレクトリに `.git` があれば、親です。ただし、親がホームディレクトリかファイルシステムのルートのときは、`.git` があってもバンドル自身です。dotfilesのリポジトリなどで、ホームディレクトリ全体を読まないためです
+  - どちらにもなければ、バンドル自身です。境界の分からないディレクトリ（ホームディレクトリなど）を読まないためです。gitを使わずにバンドルの外のファイルも一覧にするときは、`--root` で指定します。人が読む形では、バンドルだけを見たことを示します
+- 一覧の各パスは、ルートからの相対パスで、`/` で区切り、文字コード順に並べます
+
+次のものは一覧から除きます。
+
+- バンドルの中の `.md` ファイル（文書、`index.md`、`log.md`）、`adaptrace.yml`、`*.md.body`。バンドルの外の `.md` ファイルは除きません
+- 名前が `.` で始まるファイルとディレクトリ、`node_modules` のディレクトリ。ただし、バンドルのディレクトリは除きません。バンドルが隠しディレクトリの下にあるときは、バンドルに至るディレクトリを通過するだけで、そこにあるほかのファイルは除きます
+- 別のバンドルのディレクトリ（`adaptrace.yml` のあるディレクトリ）。下の階層も含めて除きます。バンドルの中に入れ子になったバンドルの文書は、`stale` と同じく、バンドルの文書として読みます
+- バンドルを中に含む別のバンドル（ルートかバンドルに至るディレクトリに `adaptrace.yml` がある）は、中を走査します。そのバンドルの `.md` ファイル、`*.md.body`、`adaptrace.yml` だけを、別のバンドルとして除きます
+- `.gitignore` に合うもの。対象の範囲の中で、走査で入るディレクトリの `.gitignore` を読みます。gitのコマンド、`.git/info/exclude`、`core.excludesFile` は使いません。gitが追跡しているファイルでも、`.gitignore` に合えば除きます
+- `adaptrace.yml` の `unrecorded_exclude` に合うもの
+
+`.gitignore` と `unrecorded_exclude` の書き方は、gitの `.gitignore` と同じです。`unrecorded_exclude` はYAMLのリストなので、`*`、`!`、`[`、`{`、`&` で始まるパターンは引用符で囲みます（`"*.log"`）。`#` で始まる名前は、単一引用符で囲んで `'\#notes.txt'` と書きます。二重引用符の中の `\#` は、YAMLとして読めません。空のパターンとコメントは、黙って無視せず、`invalid-config` で断ります。囲まずにYAMLとして読めないときは、この一覧だけを `invalid-config` で断ります。ほかのコマンドは止めません。
+
+- 空行と `#` で始まる行は無視します。`\#` と `\!` で、`#` と `!` から始まる名前を書けます。行末の空白は除きます。バックスラッシュを前に付けた空白と、タブは残します
+- `*` と `?` は `/` に合いません。`[...]` は1文字の範囲で、`[!...]` で否定できます。`[[:digit:]]` のようなPOSIXの文字クラスも、gitと同じくASCIIの範囲で読みます。gitの知らないクラスの名前は、読めないパターンです。範囲は、後ろの文字が `[` でもgitと同じく読み、逆順の範囲（`[z-a]`）は何にも合いません
+- 名前の全体に当たる `**` は、任意の数のディレクトリです（先頭の `**/`、末尾の `/**`、途中の `/**/`）。それ以外の `**` は `*` と同じです
+- 先頭か途中に `/` があるパターンは、`.gitignore` のあるディレクトリからの相対で照合します。ないパターンは、どの階層の名前にも合います。末尾の `/` は、ディレクトリだけに合います
+- `!` で始まるパターンは、前のパターンで除いたものを戻します。最後に合ったパターンが決めます。下の階層の `.gitignore` は、上の階層より後に評価します。除いたディレクトリの中には入らないので、その中のファイルは戻せません
+- `.gitignore` の読めない行（閉じていない `[`）は、gitと同じく何にも合いません
+- `.gitignore` で除いたディレクトリの中の `.gitignore` は、バンドルに至るために入るときも読みません。バンドル自身の `.gitignore` も同じです。gitは除いたディレクトリの中を読まないためです。隠しディレクトリや `unrecorded_exclude` だけで除いたディレクトリの `.gitignore` は読みます
+- パターンで除いたバンドルにも入りますが、中のファイルは、gitと同じく、そのファイル自身にパターンが合うかで判定します。`*` のように中のファイルにも合うパターンでは、バンドルの中のファイルも除きます。`/.adaptrace/` のようにディレクトリだけに合うパターンでは、中のファイルは除きません
+- `unrecorded_exclude` は、対象の範囲のルートにある `.gitignore` と同じく照合し、`.gitignore` の後に評価します。`!` で `.gitignore` の除外は戻せません。基準はルートなので、`--root` を変えるとパターンの意味も変わります。ルートの既定（上）で一覧にする前提で書きます
+
+```yaml
+format: 2
+unrecorded_exclude:
+  - src/
+  - "*.test.ts"
+```
+
+`--format json` では、次の形で返します。
+
+```json
+{
+  "root": "/work/repo",
+  "bundle": "/work/repo/.adaptrace",
+  "files": ["pm/wbs.xlsx"],
+  "unreadable": [{ "path": ".adaptrace/tasks/broken.md", "reason": "frontmatter" }],
+  "excluded": { "bundle": 42, "otherBundles": 3, "hidden": 120, "gitignore": 3400, "config": 0 },
+  "bundleOnly": false
+}
+```
+
+- `unreadable` は、フロントマターを読めない文書（`frontmatter`）と、中を読めないディレクトリ（`directory`）です。空でないときは、一覧が不完全でありえます
+- `bundleOnly` は、バンドルにもその親にも `.git` がなく、ルートがバンドルになったときに `true` です。バンドルの周りのファイルは見ていません。`--root` を渡したときは `false` です
+- `excluded` は、除いたエントリの数を理由ごとに数えたものです。中に入らなかったディレクトリは1件と数え、その中は数えません
+- 人が読む形では、ファイル、読めなかったもの、件数を示します。`unrecorded_exclude` がなく、20件以上のときは、`unrecorded_exclude` に書けることを案内します
+
+終了コードは、一覧に何があっても0です。除く範囲が分からないときは、一覧を出さずに断り、1で終わります。`adaptrace.yml` がファイルとしてもYAMLのマッピングとしても読めないときと、`unrecorded_exclude` が読めないとき（リストでない、文字列でない要素、閉じていない `[`、キーが2回ある）は `invalid-config` です。メッセージに、何番目のパターンかを示します。`.gitignore` がUTF-8として読めないときは `unreadable-file` です。通常のファイルでない `.gitignore`（シンボリックリンク、ディレクトリ）は、gitの2.32以降と同じく読みません。バンドルがホームディレクトリかファイルシステムのルートで、`--root` がないときは、`root-too-wide`（`fix-command`）で断ります。読む範囲が広すぎて、何を一覧にするかが分からないためです。MCPのツールでは、常に断ることになります。`adaptrace.yml` がないときは、除くパターンがないとみなします。`format` は見ません。`format` が読めない値か新しい版でも、`validate` と `stale` と同じく断りません。
+
 ## バンドルの作成（`adaptrace init [bundle]`）
 
 新しいバンドルを作ります（[ADR-014](../../.adaptrace/decisions/adr-014-init.md)）。既定の場所は `.adaptrace` です。
@@ -1402,6 +1469,7 @@ stdioのMCPサーバーとして起動します（[ADR-012](../../.adaptrace/dec
 | `impact` | `adaptrace impact --format json` と同じ |
 | `stale` | `adaptrace stale --format json` と同じ |
 | `health` | `adaptrace health --format json` と同じ |
+| `unrecorded_files` | `adaptrace unrecorded --format json` と同じ。入力はなく、対象の範囲のルートはCLIの既定。ワークスペースの外のファイル名を返さないため |
 | `progress` | `adaptrace progress --format json` と同じ。`request`（変更要求）を受け取る |
 | `conflicts` | `adaptrace conflicts --format json` と同じ。`settled`（決着した `state` の値）を受け取る |
 | `coverage` | `adaptrace coverage --format json` と同じ。`milestone`、`types`（要件の型）、`done`（終わったTaskとMilestoneの `state` の値）を受け取る |

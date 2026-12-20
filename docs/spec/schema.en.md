@@ -16,6 +16,7 @@ This document defines the rules that Adaptrace adds on top of OKF. The reasons f
 - Every other `.md` file is a concept document. It needs YAML frontmatter and a non-empty `type`
 - The root has a settings file, `adaptrace.yml` ([ADR-082](../../.adaptrace/decisions/adr-082-entry-check.md)). Its key `format` holds the data format version as a whole number. The version of this release is `2`; `2` added `dependency_versions` ([ADR-088](../../.adaptrace/decisions/adr-088-dependency-hash.md), [ADR-092](../../.adaptrace/decisions/adr-092-dependency-versions.md)). It is not a Markdown file, so it is not a concept document. OKF allows no key but `okf_version` in the frontmatter of `index.md`
 - The key `timezone` of `adaptrace.yml` may hold an IANA time zone name, such as `Asia/Tokyo` or `UTC` ([ADR-112](../../.adaptrace/decisions/adr-112-time-zone.md)). It is optional. When Adaptrace writes the current time, it writes it with that time zone's UTC offset, such as `2026-12-15T10:00:00+09:00`. With `UTC`, or without `timezone`, it writes `Z`. This covers records and `modified`, the default time of `created`, the times of the MCP `propose_*` tools, and the date heading of `log.md`. A time given with `--at` and the like is written as given. A time zone name this version does not know, or a value that is not a string, is treated as an `adaptrace.yml` that cannot be read: writes are refused. So are an offset such as `+09:00`, an abbreviation such as `JST`, an alias of no region such as `Japan`, and the `Etc/` names such as `Etc/GMT+9` but `Etc/UTC` (`Etc/GMT+9` is UTC-9, with the sign reversed) ([ADR-114](../../.adaptrace/decisions/adr-114-today.md)). A name in the form `Area/Location`, `UTC` and `Etc/UTC` can be written. `Etc/UTC` is written with `+00:00`, not `Z`. `format` does not change. Older versions do not read `timezone` and write UTC
+- The key `unrecorded_exclude` of `adaptrace.yml` may hold a list of patterns, as strings, that leave files out of the list of unrecorded files (see "List of unrecorded files" below). It is optional. `format` does not change. Older versions do not read `unrecorded_exclude`
 - A directory with `adaptrace.yml` is an Adaptrace bundle root ([ADR-083](../../.adaptrace/decisions/adr-083-bundle-root.md)), since OKF has no file every root must have. A bundle of v2.x or earlier has no `adaptrace.yml`; `adaptrace migrate` creates it
 
 ## Frontmatter
@@ -954,6 +955,72 @@ As the `none` and `minor` proposals write `verified`, the "Checks before writing
 
 Dependents with an unreadable answer, a failed command, a timeout, or a date in the future that leaves them without a proposal are shown as errors. In that case the exit code is 1. Otherwise it is 0. `--format json` is supported.
 
+## List of unrecorded files (`adaptrace unrecorded [bundle]`)
+
+Lists the files that no document names in `resource` or `sources[].resource` ([ADR-133](../../.adaptrace/decisions/adr-133-unrecorded-files.md)). When a non-Markdown file is added to the scope without a document to stand in for it, this shows it, since `stale` only tells about files that are named. It writes neither documents nor files.
+
+- Whether a document names a file follows the rules of `stale` (see "Non-Markdown files" above). Only a value starting with `./` or `../`, or a `file:///` URI, names a file. A file `stale` tells about is never on this list, but for the limits of comparing paths below
+- Whether a SHA-256 is recorded (`resource_sha256`, `sha256`) does not matter
+- A file a `status: deprecated` document names counts as named
+- Paths are compared as written: no symbolic link is resolved. A file counts as named only when the path a document writes is the path the walk meets. So the list can disagree with `stale` when a document names a file through a link to its directory, or, on macOS and Windows, by a name in another case or Unicode normalization
+- A symbolic link to a directory is not entered, to avoid loops and reading outside the scope. A symbolic link to a file is one file at the link's path
+- When the bundle is a symbolic link, or below one, and the walk does not reach it, the bundle is not read: it is shown in `unreadable` as `directory`
+- The bundle must be the root or below it as written; otherwise it refuses with `bundle-outside-root` (`fix-command`). Give the root and the bundle through the same links. Relative paths are read from the working directory the system gives (links resolved), so on macOS `--root /tmp/proj` after `cd /tmp/proj` is refused, as the bundle is `/private/tmp/proj/.adaptrace`: give a relative root such as `--root .`. Windows drive letters are put in upper case before comparing
+- Only whether a directory is the home directory is compared on disk, so that a home written through a link is still refused. A directory that is any of `HOME`, `USERPROFILE` and the home directory the system gives counts as the home directory. So that a `HOME` set elsewhere misses nothing, so does a directory where home directories are kept; a project kept there, such as `/home/app` in a container, is refused too without `--root`, and the MCP tool cannot list it. A directory that holds home directories, such as `/home`, never becomes the root, and as a bundle it is refused. The places are: `/home/<name>` (and `/var/home` and `/usr/home`, where `/home` is a link to them), `/Users/<name>`, `C:\Users\<name>`, `/mnt/c/Users/<name>` in WSL, and `/root`, judged both as written and on disk
+- The root of the scope is chosen as follows by default. No git command is used: only whether a file or directory named `.git` exists is looked at. `--root <dir>` changes it
+  - When the bundle holds `.git`, the bundle itself
+  - When the parent directory of the bundle holds `.git`, the parent, unless the parent is the home directory or the filesystem root: then the bundle itself, so that a dotfiles repository does not make the whole home directory read
+  - Otherwise, the bundle itself, so that a directory whose bounds are unknown (such as a home directory) is not read. To list files outside the bundle without git, give `--root`. The text output says that only the bundle was looked in
+- Each path on the list is relative to the root, with `/` between names, in code point order
+
+These are left out:
+
+- In the bundle: the `.md` files (documents, `index.md`, `log.md`), `adaptrace.yml` and `*.md.body`. `.md` files outside the bundle are not left out
+- Files and directories whose names start with `.`, and `node_modules` directories. The bundle directory is not left out. When the bundle is under a hidden directory, the directories on the way to it are only passed through: their other files are left out
+- Directories of other bundles (directories with `adaptrace.yml`), with everything below them. Documents of a bundle nested in the bundle are read as the bundle's documents, as `stale` reads them
+- Another bundle that holds the bundle (the root or a directory on the way has `adaptrace.yml`) is walked: only its `.md` files, `*.md.body` and `adaptrace.yml` are left out as another bundle's
+- What a `.gitignore` matches. The `.gitignore` of each directory entered in the scope is read. No git command, `.git/info/exclude` or `core.excludesFile` is used. A file git tracks is left out too when a `.gitignore` matches it
+- What `unrecorded_exclude` in `adaptrace.yml` matches
+
+`.gitignore` and `unrecorded_exclude` are written as git's `.gitignore` is. As `unrecorded_exclude` is a YAML list, a pattern starting with `*`, `!`, `[`, `{` or `&` is quoted (`"*.log"`). A name starting with `#` is written in single quotes, `'\#notes.txt'`; `\#` in double quotes is not valid YAML. An empty pattern or a comment is refused with `invalid-config`, not dropped silently. When one is not and the YAML cannot be read, only this list is refused with `invalid-config`; other commands go on.
+
+- Blank lines and lines starting with `#` are ignored. `\#` and `\!` write names starting with `#` and `!`. Trailing spaces are removed, except a space after a backslash; a tab stays
+- `*` and `?` do not match `/`. `[...]` is a class of one character, and `[!...]` negates it. POSIX classes such as `[[:digit:]]` are read over ASCII, as git reads them. A class name git does not know makes the pattern unreadable. A range is read as git reads it, even when it ends at `[`, and one out of order (`[z-a]`) matches nothing
+- A `**` that stands for a whole name is any number of directories (`**/` at the start, `/**` at the end, `/**/` in the middle). Any other `**` is `*`
+- A pattern with a `/` at the start or in the middle is matched from the directory of its `.gitignore`. A pattern without one matches a name at any depth. A trailing `/` matches directories only
+- A pattern starting with `!` takes back what an earlier pattern left out. The last pattern that matches decides. A deeper `.gitignore` comes after its parents. A directory left out is not entered, so the files in it cannot be taken back
+- A line of a `.gitignore` that cannot be read (an unclosed `[`) matches nothing, as in git
+- The `.gitignore` inside a directory a `.gitignore` leaves out is not read, even when entered on the way to the bundle, and neither is the bundle's own, as git does not read inside a directory it leaves out. The `.gitignore` of a hidden directory, or of one left out by `unrecorded_exclude` only, is read
+- A bundle a pattern leaves out is still entered, and each file in it is judged, as in git, by whether a pattern matches the file itself. A pattern that matches the files too, such as `*`, leaves them out; one that matches the directory only, such as `/.adaptrace/`, does not
+- `unrecorded_exclude` is matched as a `.gitignore` at the root of the scope would be, after the `.gitignore` files. Its `!` cannot take back what a `.gitignore` left out. As the root is the base, another `--root` changes what the patterns mean: write them for the default root (above)
+
+```yaml
+format: 2
+unrecorded_exclude:
+  - src/
+  - "*.test.ts"
+```
+
+With `--format json` it returns:
+
+```json
+{
+  "root": "/work/repo",
+  "bundle": "/work/repo/.adaptrace",
+  "files": ["pm/wbs.xlsx"],
+  "unreadable": [{ "path": ".adaptrace/tasks/broken.md", "reason": "frontmatter" }],
+  "excluded": { "bundle": 42, "otherBundles": 3, "hidden": 120, "gitignore": 3400, "config": 0 },
+  "bundleOnly": false
+}
+```
+
+- `unreadable` lists documents whose frontmatter cannot be read (`frontmatter`) and directories that cannot be read (`directory`). When it is not empty, the list may be incomplete
+- `bundleOnly` is `true` when neither the bundle nor its parent holds `.git` and the root fell back to the bundle: the files around it were not looked in. It is `false` when `--root` is given
+- `excluded` counts the entries left out, by reason. A directory not entered counts once, and what is in it is not counted
+- The text output shows the files, what could not be read and the count. Without `unrecorded_exclude`, from 20 files on, it tells that patterns can be added to `unrecorded_exclude`
+
+The exit code is 0 whatever the list holds. When what to leave out is unknown, it refuses without a list and exits 1: `invalid-config` when `adaptrace.yml` cannot be read as a file or as a YAML mapping, or `unrecorded_exclude` cannot be read (not a list, an item that is not a string, an unclosed `[`, the key twice), with the item named in the message; `unreadable-file` when a `.gitignore` cannot be read as UTF-8. A `.gitignore` that is not a regular file (a symbolic link, a directory) is not read, as git 2.32 and later do not. When the bundle is the home directory or the filesystem root and `--root` is not given, it refuses with `root-too-wide` (`fix-command`): that is too much to read, and what to list is unknown. The MCP tool then always refuses. Without `adaptrace.yml` there is no pattern. `format` is not looked at: a format that cannot be read, or a newer one, is not refused, as with `validate` and `stale`.
+
 ## Creating a bundle (`adaptrace init [bundle]`)
 
 Creates a new bundle ([ADR-014](../../.adaptrace/decisions/adr-014-init.md)). The default location is `.adaptrace`.
@@ -1397,6 +1464,7 @@ A tool with parameters refuses an argument it does not know (`Unrecognized key`)
 | `impact` | Same as `adaptrace impact --format json` |
 | `stale` | Same as `adaptrace stale --format json` |
 | `health` | Same as `adaptrace health --format json` |
+| `unrecorded_files` | Same as `adaptrace unrecorded --format json`. No input: the root of the scope is the CLI's default, so that no names of files outside the workspace are returned |
 | `progress` | Same as `adaptrace progress --format json`. Takes `request` (the change request) |
 | `conflicts` | Same as `adaptrace conflicts --format json`. Takes `settled` (the settled `state` values) |
 | `coverage` | Same as `adaptrace coverage --format json`. Takes `milestone`, `types` (the requirement types) and `done` (the `state` values of a finished Task or Milestone) |

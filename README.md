@@ -297,6 +297,9 @@ adaptrace stale
 # 依存関係を整理する提案を示す（廃止した文書への依存、冗長な依存、孤立した文書）
 adaptrace health
 
+# どの文書からも指されていないファイルを一覧にする（代わりの文書の作り忘れに気付く。管理しないファイルは adaptrace.yml の unrecorded_exclude に書く）
+adaptrace unrecorded
+
 # 未決の変更要求のうち、影響範囲が重なる組を示す（矛盾していないかを協議する材料）
 adaptrace conflicts
 

@@ -41,10 +41,14 @@ adaptrace unrecorded [<バンドル>] [--root <dir>] [--format text|json]
     "hidden": 120,
     "gitignore": 3400,
     "config": 0
-  }
+  },
+  "bundleOnly": false
 }
 ```
 
+- バンドルがルートかその下にないときは、`bundle-outside-root`（`fix-command`）で断る（research.md のR8）
+- バンドルがホームディレクトリかファイルシステムのルートで、`--root` がないときは、`root-too-wide`（`fix-command`）で断る（実装のレビューで追加した、2026-12-20）
+- `bundleOnly` は、バンドルにもその親にも `.git` がなく、ルートがバンドルになったときに `true`。バンドルの周りのファイルを見ていないことを示す。`--root` を渡したときと、バンドルに `.git` があるときは `false`（実装のレビューで追加した、2026-12-20）
 - `files` は `root` からの相対パス、`/` 区切り、文字コード順
 - `excluded` の件数は、除外したディレクトリの中を数えない。中に入らなかったディレクトリは1件と数える
 - 項目の追加は互換性のある変更、既存の項目の削除と意味の変更は互換性のない変更として扱う

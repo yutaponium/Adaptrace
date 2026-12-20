@@ -5,6 +5,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseDocument } from "./frontmatter";
+import { type ExcludeRule, parseIgnoreLine } from "./ignore";
 import { zoneOffset } from "./time";
 
 export const CONFIG_FILE = "adaptrace.yml";
@@ -146,13 +147,14 @@ export function unusableConfig(
       };
 }
 
-export function parseConfig(
+// The lines of the mapping in adaptrace.yml. The YAML is read as a
+// frontmatter is, without another dependency. Document markers, as YAML
+// linters add them, go: a start marker (---) after comments, blank lines
+// or directives, and an end marker (--- or ...) before comments and blank
+// lines. Line by line, in linear time.
+function configLines(
   text: string,
-): Exclude<BundleConfig, { state: "missing" }> {
-  // The YAML is read as a frontmatter is, without another dependency.
-  // Document markers, as YAML linters add them, go: a start marker (---)
-  // after comments, blank lines or directives, and an end marker (--- or
-  // ...) before comments and blank lines. Line by line, in linear time.
+): { ok: true; body: string[] } | { ok: false; message: string } {
   const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
   const marker = (l: string) => /^(---|\.\.\.)[ \t]*$/.test(l);
   const aside = (l: string) => /^[ \t]*([#%].*)?$/.test(l);
@@ -166,11 +168,44 @@ export function parseConfig(
   // Another document marker would end the mapping early: one document only.
   if (body.some(marker)) {
     return {
-      state: "invalid",
+      ok: false,
       message: `${CONFIG_FILE} has more than one YAML document`,
     };
   }
-  const yaml = body.join("\n");
+  return { ok: true, body };
+}
+
+// The lines without a top-level key and its value: the key's line and the
+// lines that go on with it (indented, a block sequence at column 0, blank
+// or comment lines) up to the next top-level key.
+// null when a line dropped looks like a key of a mapping (a timezone
+// indented by mistake, say): the rest would read without it, silently.
+function withoutKey(body: string[], key: string): string[] | null {
+  const keyLine = new RegExp(`^(["']?)${key}\\1[ \\t]*:`);
+  const mappingKey = /^[ \t]+(["']?)[^\s"'#-][^:]*\1[ \t]*:([ \t]|$)/;
+  const out: string[] = [];
+  let skipping = false;
+  for (const line of body) {
+    if (keyLine.test(line)) {
+      skipping = true;
+      continue;
+    }
+    if (skipping && /^([ \t]|-([ \t]|$)|#|$)/.test(line)) {
+      if (mappingKey.test(line)) return null;
+      continue;
+    }
+    skipping = false;
+    out.push(line);
+  }
+  return out;
+}
+
+export function parseConfig(
+  text: string,
+): Exclude<BundleConfig, { state: "missing" }> {
+  const lines = configLines(text);
+  if (!lines.ok) return { state: "invalid", message: lines.message };
+  const body = lines.body;
   // YAML forbids a key twice; readers would take different values.
   if (
     // Top-level keys only: a nested format is another setting's.
@@ -191,7 +226,16 @@ export function parseConfig(
       message: `${CONFIG_FILE} has timezone more than once, or in a flow mapping`,
     };
   }
-  const parsed = parseDocument(`---\n${yaml.replace(/\n?$/, "\n")}---\n`);
+  const read = (rows: string[]) =>
+    parseDocument(`---\n${rows.join("\n").replace(/\n?$/, "\n")}---\n`);
+  let parsed = read(body);
+  // unrecorded_exclude is read on its own (readUnrecordedExclude): when
+  // the whole does not read, as with *.log unquoted, it is read without
+  // that key, so that only the list of unrecorded files stops (ADR-133).
+  if (!parsed.ok || parsed.frontmatter === null) {
+    const rest = withoutKey(body, UNRECORDED_EXCLUDE);
+    if (rest !== null) parsed = read(rest);
+  }
   if (!parsed.ok || parsed.frontmatter === null) {
     return {
       state: "invalid",
@@ -292,4 +336,115 @@ export function planTimezone(
     };
   }
   return { text: next, before, after: value, changed: true };
+}
+
+// The key of the patterns that leave files out of the list of unrecorded
+// files (specs/002-unrecorded-files, research.md R5).
+export const UNRECORDED_EXCLUDE = "unrecorded_exclude";
+
+// The patterns of unrecorded_exclude in the adaptrace.yml at `root`, as
+// rules matched from the root of the scope (base ""). Read apart from
+// parseConfig, so that a mistake here stops only the list of unrecorded
+// files, and so that a format this version cannot read does not hide them:
+// only the mapping is needed. No file means no pattern; a file that cannot
+// be read, or is not a YAML mapping, means the patterns are unknown.
+// How to write a name that starts with #: \# keeps it from being a
+// comment, and single quotes keep YAML from reading \# as an escape.
+const HASH = "write a name that starts with # as '\\#name', in single quotes";
+
+export function readUnrecordedExclude(
+  root: string,
+):
+  | { ok: true; rules: ExcludeRule[]; written: boolean }
+  | { ok: false; message: string } {
+  let text: string;
+  try {
+    text = readFileSync(join(root, CONFIG_FILE), "utf8");
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") {
+      return { ok: true, rules: [], written: false };
+    }
+    return {
+      ok: false,
+      message: `${CONFIG_FILE} cannot be read: ${(e as Error).message}`,
+    };
+  }
+  const lines = configLines(text);
+  if (!lines.ok) return { ok: false, message: lines.message };
+  const key = TOP_KEY(UNRECORDED_EXCLUDE);
+  if (
+    lines.body.filter((l) => key.test(l)).length > 1 ||
+    lines.body.some((l) =>
+      new RegExp(`^\\{.*\\b${UNRECORDED_EXCLUDE}\\b`).test(l),
+    )
+  ) {
+    return {
+      ok: false,
+      message: `${CONFIG_FILE} has ${UNRECORDED_EXCLUDE} more than once, or in a flow mapping`,
+    };
+  }
+  const parsed = parseDocument(
+    `---\n${lines.body.join("\n").replace(/\n?$/, "\n")}---\n`,
+  );
+  if (!parsed.ok || parsed.frontmatter === null) {
+    // The rest reads: the patterns are what YAML cannot read.
+    const restLines = withoutKey(lines.body, UNRECORDED_EXCLUDE);
+    const rest =
+      restLines === null
+        ? null
+        : parseDocument(
+            `---\n${restLines.join("\n").replace(/\n?$/, "\n")}---\n`,
+          );
+    if (rest?.ok && rest.frontmatter !== null) {
+      return {
+        ok: false,
+        message: `${CONFIG_FILE}: ${UNRECORDED_EXCLUDE} cannot be read as YAML; quote each pattern that starts with *, !, [, {, & or a space, such as "*.log"; ${HASH}`,
+      };
+    }
+    return { ok: false, message: `${CONFIG_FILE} is not a YAML mapping` };
+  }
+  const value = parsed.frontmatter[UNRECORDED_EXCLUDE];
+  if (value === undefined || value === null) {
+    return { ok: true, rules: [], written: false };
+  }
+  if (!Array.isArray(value)) {
+    return {
+      ok: false,
+      message: `${CONFIG_FILE}: ${UNRECORDED_EXCLUDE} is not a list of patterns`,
+    };
+  }
+  const rules: ExcludeRule[] = [];
+  for (const [i, item] of value.entries()) {
+    const at = `${UNRECORDED_EXCLUDE}[${i}]`;
+    if (item === null) {
+      // "- #name" unquoted: YAML reads # as the start of a comment.
+      return {
+        ok: false,
+        message: `${CONFIG_FILE}: ${at} is empty (a # after "- " starts a YAML comment); ${HASH}`,
+      };
+    }
+    if (typeof item !== "string") {
+      return {
+        ok: false,
+        message: `${CONFIG_FILE}: ${at} is not a string`,
+      };
+    }
+    const line = parseIgnoreLine(item, "", `${CONFIG_FILE} ${at}`);
+    if (!line.ok) {
+      return {
+        ok: false,
+        message: `${CONFIG_FILE}: ${at} is not a pattern: ${line.error}`,
+      };
+    }
+    // A comment or a blank pattern would be dropped silently: a name
+    // that starts with # is written \#, as in a .gitignore.
+    if (line.rule === null) {
+      return {
+        ok: false,
+        message: `${CONFIG_FILE}: ${at} is empty or a comment; ${HASH}`,
+      };
+    }
+    rules.push(line.rule);
+  }
+  return { ok: true, rules, written: true };
 }
