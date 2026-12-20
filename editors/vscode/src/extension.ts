@@ -323,11 +323,16 @@ class BundleChecker implements vscode.Disposable {
       true,
       false,
     );
-    // A change below a hidden path (.git, where git keeps writing) or
-    // node_modules: the CLI lists nothing there, so the list is the same.
+    // A change below a hidden directory (.git, where git keeps writing)
+    // or node_modules, or of a hidden file: the CLI lists nothing there,
+    // so the list is the same. A .gitignore counts: the CLI reads it.
     const listLater = (uri: vscode.Uri) => {
-      const rel = relative(root, uri.fsPath).split(/[\\/]/);
-      if (rel.some((part) => part.startsWith(".") || part === "node_modules"))
+      const parts = relative(root, uri.fsPath).split(/[\\/]/);
+      const name = parts.pop() ?? "";
+      if (
+        parts.some((p) => p.startsWith(".") || p === "node_modules") ||
+        (name.startsWith(".") && name !== ".gitignore")
+      )
         return;
       this.scheduleUnrecorded();
     };
@@ -1095,15 +1100,23 @@ export function activate(context: vscode.ExtensionContext): void {
       return;
     }
     // The root may be above the workspace folders (a parent that holds
-    // .git): the Explorer cannot show a file there, the OS file manager
-    // does. Neither opens it (FR-013a).
+    // .git): the Explorer cannot show a file there. Its path goes to the
+    // output, and the OS file manager shows it where it can (not on a
+    // remote host other than WSL). Nothing opens it (FR-013a).
     const uri = vscode.Uri.file(picked.path);
-    await vscode.commands.executeCommand(
-      vscode.workspace.getWorkspaceFolder(uri) === undefined
-        ? "revealFileInOS"
-        : "revealInExplorer",
-      uri,
+    if (vscode.workspace.getWorkspaceFolder(uri) !== undefined) {
+      await vscode.commands.executeCommand("revealInExplorer", uri);
+      return;
+    }
+    output.appendLine(
+      `Unrecorded, outside the workspace folders: ${picked.path}`,
     );
+    const remote = vscode.env.remoteName;
+    if (remote === undefined || remote === "wsl") {
+      await vscode.commands.executeCommand("revealFileInOS", uri);
+    } else {
+      output.show(true);
+    }
   };
 
   const previews = new Previews();
