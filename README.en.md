@@ -567,7 +567,7 @@ In a bundle not migrated yet (one that needs `adaptrace migrate`) and the like, 
 
 The status bar shows how many files no document records, as `$(file) 3 unrecorded` (`adaptrace unrecorded`), and nothing at 0. Choosing it lists the files, and the one you choose is shown in the Explorer, not opened. The Problems panel does not show them, as they are no problem of a document.
 
-What is looked in is what `adaptrace unrecorded` looks in by default: the bundle, or its parent, whichever holds `.git`. The list is updated when files are created or removed there. Files you do not manage can be left out with `unrecorded_exclude` in `adaptrace.yml`. When the list cannot be made, as when `adaptrace.yml` cannot be read, a warning is shown and the reason is written to the output. This too needs a CLI that has `unrecorded`.
+What is looked in is what `adaptrace unrecorded` looks in by default: the bundle, or its parent, whichever holds `.git`. When the bundle is deeper, such as `docs/adaptrace/`, and its parent holds no `.git` either, only the bundle is looked in, and the output says so. The list is updated when files are created or removed there. A file outside the workspace folders is shown in the OS file manager, not the Explorer. Files you do not manage can be left out with `unrecorded_exclude` in `adaptrace.yml`. When the list cannot be made, as when `adaptrace.yml` cannot be read, a warning is shown and the reason is written to the output. This too needs a CLI that has `unrecorded`.
 
 ### Recording a change
 

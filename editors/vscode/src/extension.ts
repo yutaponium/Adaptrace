@@ -287,6 +287,8 @@ class BundleChecker implements vscode.Disposable {
   // only unrecorded runs again then, not validate (FR-010).
   private folderWatcher: vscode.FileSystemWatcher | undefined;
   private watchedRoot: string | undefined;
+  // Told once in the output that only the bundle is looked in.
+  private toldBundleOnly = false;
 
   constructor(
     readonly folder: vscode.WorkspaceFolder,
@@ -321,7 +323,14 @@ class BundleChecker implements vscode.Disposable {
       true,
       false,
     );
-    const listLater = () => this.scheduleUnrecorded();
+    // A change below a hidden path (.git, where git keeps writing) or
+    // node_modules: the CLI lists nothing there, so the list is the same.
+    const listLater = (uri: vscode.Uri) => {
+      const rel = relative(root, uri.fsPath).split(/[\\/]/);
+      if (rel.some((part) => part.startsWith(".") || part === "node_modules"))
+        return;
+      this.scheduleUnrecorded();
+    };
     this.folderWatcher.onDidCreate(listLater);
     this.folderWatcher.onDidDelete(listLater);
   }
@@ -385,7 +394,15 @@ class BundleChecker implements vscode.Disposable {
       }
       this.unrecorded = result;
       this.unrecordedFailed = false;
-      if (result.ok) this.watchRoot(result.list.root);
+      if (result.ok) {
+        this.watchRoot(result.list.root);
+        if (result.list.bundleOnly && !this.toldBundleOnly) {
+          this.toldBundleOnly = true;
+          this.output.appendLine(
+            `Only the bundle ${this.bundleDir} is looked in for unrecorded files, as neither it nor its parent holds .git.`,
+          );
+        }
+      }
     } catch (error) {
       if (generation !== this.unrecordedGeneration) return;
       this.unrecorded = undefined;
@@ -1077,9 +1094,15 @@ export function activate(context: vscode.ExtensionContext): void {
       picked.checker.scheduleUnrecorded();
       return;
     }
+    // The root may be above the workspace folders (a parent that holds
+    // .git): the Explorer cannot show a file there, the OS file manager
+    // does. Neither opens it (FR-013a).
+    const uri = vscode.Uri.file(picked.path);
     await vscode.commands.executeCommand(
-      "revealInExplorer",
-      vscode.Uri.file(picked.path),
+      vscode.workspace.getWorkspaceFolder(uri) === undefined
+        ? "revealFileInOS"
+        : "revealInExplorer",
+      uri,
     );
   };
 
