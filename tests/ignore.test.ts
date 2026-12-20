@@ -58,6 +58,8 @@ describe("wildcards", () => {
     expect(excluded(rules("[[:upper:][:digit:]]"), "Q")).toBe(true);
     expect(excluded(rules("[[:punct:]]"), "/")).toBe(false);
     expect(parseIgnoreLine("[[:nope:]]", "", "x").ok).toBe(false);
+    for (const name of ["constructor", "__proto__", "toString"])
+      expect(parseIgnoreLine(`[[:${name}:]]`, "", "x").ok).toBe(false);
   });
 
   test("POSIX classes end at the first ], and a range may end at [, as in git", () => {
@@ -78,6 +80,9 @@ describe("wildcards", () => {
     expect(excluded(rules("build  "), "build")).toBe(true);
     expect(excluded(rules("build\t"), "build")).toBe(false);
     expect(excluded(rules("build\t"), "build\t")).toBe(true);
+    // An escaped backslash does not keep the spaces after it, as in git.
+    expect(excluded(rules("foo\\\\  "), "foo\\")).toBe(true);
+    expect(excluded(rules("foo\\ "), "foo ")).toBe(true);
   });
 
   test("an escaped character in [...] is literal, not a class escape", () => {

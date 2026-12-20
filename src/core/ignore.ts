@@ -28,15 +28,34 @@ export type ParsedLine =
 
 // A line of a .gitignore, or an item of unrecorded_exclude. A blank line
 // and a comment give no rule.
+// Trailing spaces go, as git's trim_trailing_spaces does: a backslash
+// and the character after it are skipped (so "\\ " keeps its space and
+// "\\\\  " loses both), a tab stays, and a line that ends in a lone
+// backslash is kept whole.
+function trimTrailingSpaces(text: string): string {
+  let lastSpace = -1;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (c === " ") {
+      if (lastSpace === -1) lastSpace = i;
+    } else if (c === "\\") {
+      i++;
+      if (i >= text.length) return text;
+      lastSpace = -1;
+    } else {
+      lastSpace = -1;
+    }
+  }
+  return lastSpace === -1 ? text : text.slice(0, lastSpace);
+}
+
 export function parseIgnoreLine(
   line: string,
   base: string,
   source: string,
 ): ParsedLine {
   let text = line.replace(/\r$/, "");
-  // Trailing spaces go, unless escaped with a backslash; a tab stays, as
-  // git trims spaces only.
-  text = text.replace(/(?<!\\) +$/, "");
+  text = trimTrailingSpaces(text);
   if (text === "" || text.startsWith("#")) return { ok: true, rule: null };
   let negate = false;
   if (text.startsWith("!")) {
@@ -181,7 +200,10 @@ function bracket(
       const close = glob.indexOf("]", i + 2);
       if (close !== -1 && glob[close - 1] === ":" && close - 1 >= i + 2) {
         const name = glob.slice(i + 2, close - 1);
-        const chars = POSIX_CLASSES[name];
+        // Own names only: constructor and the like are no class.
+        const chars = Object.hasOwn(POSIX_CLASSES, name)
+          ? POSIX_CLASSES[name]
+          : undefined;
         if (chars === undefined) return `has an unknown class [:${name}:]`;
         body += chars;
         prev = null;
