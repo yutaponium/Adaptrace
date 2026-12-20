@@ -42,6 +42,7 @@ import {
   adviceOf,
   BADGES,
   bundleRelative,
+  featuresOf,
   type Issue,
   type MarkKind,
   markOf,
@@ -49,6 +50,7 @@ import {
   markTooltip,
   parseIssues,
   parseStale,
+  parseUnrecorded,
   problemText,
   type RecordCommand,
   type StaleDocument,
@@ -56,9 +58,15 @@ import {
   statusText,
   summarize,
   TO_RECORD,
+  type UnrecordedResult,
 } from "./report";
 
 const DEBOUNCE_MS = 400;
+// How long a run of unrecorded is let finish when files change meanwhile.
+// Past that, the next change stops it and starts another, as a check
+// stops its runs. A run that never ends, and SIGTERM ignored, are not
+// dealt with further, as for a check (issue #192).
+const UNRECORDED_GRACE_MS = 60_000;
 
 // What to do about an issue the Problems panel shows by its short line,
 // shown on hover (adviceHover).
@@ -267,6 +275,32 @@ class BundleChecker implements vscode.Disposable {
   private quickFixReason: string | undefined;
   // Set by dispose: a check still awaited (the Quick Fix) shows nothing.
   private disposed = false;
+  // The files no document records (specs/002-unrecorded-files): the last
+  // list, or the refusal about it; undefined before the first, or while
+  // the CLI lacks the command.
+  unrecorded: UnrecordedResult | undefined;
+  // The last run of unrecorded failed (not a refusal about the list).
+  unrecordedFailed = false;
+  // Whether the CLI has unrecorded (info's features), and why not, as
+  // last told in the output.
+  private unrecordedOn: boolean | undefined;
+  private unrecordedReason: string | undefined;
+  private unrecordedTimer: ReturnType<typeof setTimeout> | undefined;
+  private unrecordedChildren: ChildProcess[] = [];
+  private unrecordedGeneration = 0;
+  // A run of unrecorded is under way, and another is to follow it.
+  private unrecordedRunning = false;
+  private unrecordedAgain = false;
+  // When the run under way started.
+  private unrecordedStarted = 0;
+  // Files created or removed anywhere under the root the CLI listed from:
+  // only unrecorded runs again then, not validate (FR-010).
+  private folderWatcher: vscode.FileSystemWatcher | undefined;
+  private watchedRoot: string | undefined;
+  // Told once in the output that only the bundle is looked in.
+  private toldBundleOnly = false;
+  // The paths not read, as last told in the output.
+  private toldUnreadable = "";
 
   constructor(
     readonly folder: vscode.WorkspaceFolder,
@@ -288,6 +322,153 @@ class BundleChecker implements vscode.Disposable {
     this.watcher.onDidCreate(later);
     this.watcher.onDidChange(later);
     this.watcher.onDidDelete(later);
+  }
+
+  // Watches the root the CLI listed from, made again when it moves.
+  private watchRoot(root: string): void {
+    if (this.folderWatcher !== undefined && this.watchedRoot === root) return;
+    this.folderWatcher?.dispose();
+    this.watchedRoot = root;
+    this.folderWatcher = vscode.workspace.createFileSystemWatcher(
+      new vscode.RelativePattern(vscode.Uri.file(root), "**/*"),
+    );
+    // Any file created or removed, and a .gitignore changed, as the CLI
+    // reads it; but nothing below .git, where git keeps writing, nor
+    // node_modules: the CLI lists nothing there, so the list is the same.
+    // A run more than needed is cheap; a missed one leaves the count wrong.
+    const listLater = (uri: vscode.Uri, changed: boolean) => {
+      // In the bundle, its own watcher runs the whole check, unrecorded
+      // with it.
+      if (isInside(this.bundleDir, uri.fsPath)) return;
+      const parts = relative(root, uri.fsPath).split(/[\\/]/);
+      if (parts.includes(".git") || parts.includes("node_modules")) return;
+      if (changed && parts[parts.length - 1] !== ".gitignore") return;
+      this.scheduleUnrecorded();
+    };
+    this.folderWatcher.onDidCreate((uri) => listLater(uri, false));
+    this.folderWatcher.onDidDelete((uri) => listLater(uri, false));
+    this.folderWatcher.onDidChange((uri) => listLater(uri, true));
+  }
+
+  // Stops what unrecorded runs or is scheduled to run: a result that
+  // comes after is not shown.
+  private stopUnrecorded(): void {
+    if (this.unrecordedTimer !== undefined) clearTimeout(this.unrecordedTimer);
+    this.unrecordedTimer = undefined;
+    this.unrecordedGeneration++;
+    for (const child of this.unrecordedChildren) stop(child);
+    this.unrecordedChildren = [];
+    this.unrecordedRunning = false;
+    this.unrecordedAgain = false;
+  }
+
+  scheduleUnrecorded(): void {
+    if (this.disposed || this.unrecordedOn !== true) return;
+    if (this.unrecordedTimer !== undefined) clearTimeout(this.unrecordedTimer);
+    this.unrecordedTimer = setTimeout(() => {
+      this.unrecordedTimer = undefined;
+      void this.runUnrecorded();
+    }, DEBOUNCE_MS);
+  }
+
+  // unrecorded --format json for this bundle, with no --root: the root
+  // is the CLI's own (the bundle, or its parent that holds .git), and so
+  // is the refusal of a root too wide (research R7).
+  private unrecordedArgs(): string[] {
+    return ["unrecorded", this.bundleDir, "--format", "json"];
+  }
+
+  // Runs unrecorded alone: after each check, and when files are created
+  // or removed. A refusal about the list keeps what validate showed.
+  private async runUnrecorded(): Promise<void> {
+    if (this.disposed || this.unrecordedOn !== true) return;
+    if (this.unrecordedTimer !== undefined) {
+      clearTimeout(this.unrecordedTimer);
+      this.unrecordedTimer = undefined;
+    }
+    // A run under way is let finish, and one more follows it: stopped at
+    // each change, runs would never finish while files keep changing.
+    if (this.unrecordedRunning) {
+      const left = UNRECORDED_GRACE_MS - (Date.now() - this.unrecordedStarted);
+      if (left > 0) {
+        this.unrecordedAgain = true;
+        // Asked again when the grace ends, in case the run hangs; a run
+        // that ends before starts the next one, and clears this.
+        this.unrecordedTimer = setTimeout(() => {
+          this.unrecordedTimer = undefined;
+          void this.runUnrecorded();
+        }, left);
+        return;
+      }
+      this.output.appendLine(
+        `adaptrace unrecorded on ${this.bundleDir} ran longer than ${UNRECORDED_GRACE_MS / 1000} seconds: stopped, and started again.`,
+      );
+      this.stopUnrecorded();
+    }
+    this.unrecordedRunning = true;
+    this.unrecordedStarted = Date.now();
+    const generation = ++this.unrecordedGeneration;
+    const config = vscode.workspace.getConfiguration("adaptrace", this.folder);
+    const command = config.get<string>("command") || "adaptrace";
+    try {
+      const run = await runCli(
+        command,
+        this.unrecordedArgs(),
+        this.runDir(),
+        (child) => this.unrecordedChildren.push(child),
+      );
+      if (generation !== this.unrecordedGeneration) return;
+      const result = parseUnrecorded(run.stdout);
+      const before = this.unrecorded;
+      if (
+        !result.ok &&
+        (before === undefined || before.ok || before.message !== result.message)
+      ) {
+        this.output.appendLine(
+          `The list of unrecorded files for ${this.bundleDir} was refused: ${result.message}`,
+        );
+      }
+      this.unrecorded = result;
+      this.unrecordedFailed = false;
+      if (result.ok) {
+        this.watchRoot(result.list.root);
+        // What could not be read, told when it changes.
+        const unreadable = result.list.unreadable.join("\n");
+        if (unreadable !== this.toldUnreadable) {
+          this.toldUnreadable = unreadable;
+          if (unreadable !== "") {
+            this.output.appendLine(
+              `Could not read, the list of unrecorded files may be incomplete: ${result.list.unreadable.join(", ")}`,
+            );
+          }
+        }
+        if (result.list.bundleOnly && !this.toldBundleOnly) {
+          this.toldBundleOnly = true;
+          this.output.appendLine(
+            `Only the bundle ${this.bundleDir} is looked in for unrecorded files, as neither it nor its parent holds .git.`,
+          );
+        }
+      }
+    } catch (error) {
+      if (generation !== this.unrecordedGeneration) return;
+      this.unrecorded = undefined;
+      this.unrecordedFailed = true;
+      const e = error as Error & { stderr?: string };
+      this.output.appendLine(
+        `adaptrace unrecorded failed on ${this.bundleDir}: ${e.message}`,
+      );
+      if (e.stderr) this.output.appendLine(e.stderr.trimEnd());
+    } finally {
+      if (generation === this.unrecordedGeneration) {
+        this.unrecordedChildren = [];
+        this.unrecordedRunning = false;
+        if (this.unrecordedAgain) {
+          this.unrecordedAgain = false;
+          void this.runUnrecorded();
+        }
+      }
+      this.changed();
+    }
   }
 
   // Other folders whose adaptrace.bundle names the same bundle: their
@@ -362,35 +543,63 @@ class BundleChecker implements vscode.Disposable {
       // Asked until the CLI has it: an update of Adaptrace, or an info
       // that failed once, is taken up at the next check. The reason is
       // told once while it stays the same.
-      if (this.quickFix !== true) {
-        const support = await runCli(
+      // unrecorded is asked once a checker: a change of the settings, or a
+      // reload after an update, makes the checkers again.
+      const askQuickFix = this.quickFix !== true;
+      const askUnrecorded = this.unrecordedOn === undefined;
+      if (askQuickFix || askUnrecorded) {
+        const info = await runCli(
           command,
           ["info", "--format", "json"],
           cwd,
           track,
         ).then(
-          (r) => quickFixSupport(r.stdout),
+          (r) => ({ ok: true as const, stdout: r.stdout }),
           (e: Error) => ({
             ok: false as const,
             reason: `adaptrace info failed: ${e.message}`,
           }),
         );
         if (generation !== this.generation) return;
-        this.quickFix = support.ok;
-        if (support.ok) {
-          if (this.quickFixReason !== undefined) {
+        // Taken from every info that ran, so that an update of the CLI
+        // in place is taken up with the Quick Fix.
+        if (askUnrecorded || info.ok) {
+          this.takeUnrecordedSupport(
+            info.ok
+              ? featuresOf(info.stdout)?.includes("unrecorded")
+                ? { ok: true }
+                : {
+                    ok: false,
+                    reason:
+                      "the adaptrace command lacks unrecorded: update Adaptrace to see the unrecorded files",
+                  }
+              : info,
+          );
+          // An info that failed is asked again at the next check.
+          if (!info.ok) this.unrecordedOn = undefined;
+        }
+        if (askQuickFix) {
+          const support = info.ok ? quickFixSupport(info.stdout) : info;
+          this.quickFix = support.ok;
+          if (support.ok) {
+            if (this.quickFixReason !== undefined) {
+              this.output.appendLine(
+                `The Quick Fix to record a change is on for ${this.bundleDir}.`,
+              );
+            }
+            this.quickFixReason = undefined;
+          } else if (support.reason !== this.quickFixReason) {
+            this.quickFixReason = support.reason;
             this.output.appendLine(
-              `The Quick Fix to record a change is on for ${this.bundleDir}.`,
+              `The Quick Fix to record a change is off for ${this.bundleDir}: ${support.reason}`,
             );
           }
-          this.quickFixReason = undefined;
-        } else if (support.reason !== this.quickFixReason) {
-          this.quickFixReason = support.reason;
-          this.output.appendLine(
-            `The Quick Fix to record a change is off for ${this.bundleDir}: ${support.reason}`,
-          );
         }
       }
+      // Asked at each check, whatever validate and stale come to: a change
+      // in the bundle, left to this check by the root's watcher, may
+      // change the list (a resource written or removed).
+      this.scheduleUnrecorded();
       const [validate, stale] = await Promise.all([
         runCli(
           command,
@@ -429,6 +638,28 @@ class BundleChecker implements vscode.Disposable {
       // A run still going when the other failed is stopped too.
       if (generation === this.generation) this.stopRunning();
       this.changed();
+    }
+  }
+
+  // Whether unrecorded runs, told once in the output while the reason
+  // stays the same.
+  private takeUnrecordedSupport(
+    support: { ok: true } | { ok: false; reason: string },
+  ): void {
+    this.unrecordedOn = support.ok;
+    if (support.ok) {
+      this.unrecordedReason = undefined;
+      return;
+    }
+    // A run of a CLI that had it shows nothing now, nor its failure.
+    this.stopUnrecorded();
+    this.unrecorded = undefined;
+    this.unrecordedFailed = false;
+    if (support.reason !== this.unrecordedReason) {
+      this.unrecordedReason = support.reason;
+      this.output.appendLine(
+        `The list of unrecorded files is off for ${this.bundleDir}: ${support.reason}`,
+      );
     }
   }
 
@@ -557,6 +788,8 @@ class BundleChecker implements vscode.Disposable {
     this.stopRunning();
     this.clear();
     this.watcher.dispose();
+    this.stopUnrecorded();
+    this.folderWatcher?.dispose();
   }
 }
 
@@ -712,6 +945,12 @@ export function activate(context: vscode.ExtensionContext): void {
   const status = vscode.window.createStatusBarItem(
     vscode.StatusBarAlignment.Left,
   );
+  // The unrecorded files, apart from the item above: that one opens the
+  // Problems panel, which does not show them (FR-013, FR-013b).
+  const unrecordedStatus = vscode.window.createStatusBarItem(
+    vscode.StatusBarAlignment.Left,
+  );
+  unrecordedStatus.command = "adaptrace.showUnrecorded";
   let checkers: BundleChecker[] = [];
   const marks = new Marks((key) => {
     for (const c of checkers) {
@@ -725,12 +964,61 @@ export function activate(context: vscode.ExtensionContext): void {
   let placeWatchers: vscode.FileSystemWatcher[] = [];
   let rebuildTimer: ReturnType<typeof setTimeout> | undefined;
 
+  const updateUnrecorded = () => {
+    const results = checkers.flatMap((c) =>
+      c.unrecorded === undefined ? [] : [c.unrecorded],
+    );
+    const refused = results.flatMap((r) => (r.ok ? [] : [r.message]));
+    if (refused.length > 0) {
+      unrecordedStatus.text = "$(warning) unrecorded: refused";
+      unrecordedStatus.tooltip = `${refused.join("\n")}\n\nClick to see the output.`;
+      unrecordedStatus.show();
+      return;
+    }
+    const count = results.reduce(
+      (n, r) => n + (r.ok ? r.list.files.length : 0),
+      0,
+    );
+    const unreadable = results.reduce(
+      (n, r) => n + (r.ok ? r.list.unreadable.length : 0),
+      0,
+    );
+    // 0 files with paths not read is no sign that all are recorded.
+    if (count === 0 && unreadable > 0) {
+      unrecordedStatus.text = "$(warning) unrecorded: incomplete";
+      unrecordedStatus.tooltip = `Could not read ${unreadable} path(s): the list may be incomplete. They are in the output.`;
+      unrecordedStatus.show();
+      return;
+    }
+    if (count === 0) {
+      unrecordedStatus.hide();
+      return;
+    }
+    const bundleOnly = results.some((r) => r.ok && r.list.bundleOnly);
+    unrecordedStatus.text = `$(file) ${count} unrecorded`;
+    unrecordedStatus.tooltip = [
+      `Files no document records: ${count}`,
+      ...(unreadable > 0
+        ? [`Could not read ${unreadable}: the list may be incomplete.`]
+        : []),
+      ...(bundleOnly
+        ? [
+            "Only the bundle was looked in, as neither it nor its parent holds .git.",
+          ]
+        : []),
+      "",
+      "Click to list them.",
+    ].join("\n");
+    unrecordedStatus.show();
+  };
+
   const updateStatus = () => {
+    updateUnrecorded();
     if (checkers.length === 0) {
       status.hide();
       return;
     }
-    if (checkers.some((c) => c.failed)) {
+    if (checkers.some((c) => c.failed || c.unrecordedFailed)) {
       status.text = "$(alert) Adaptrace: check failed";
       status.tooltip = "The adaptrace command failed. Click to see the output.";
       status.command = "adaptrace.showOutput";
@@ -825,6 +1113,72 @@ export function activate(context: vscode.ExtensionContext): void {
     }
     updateStatus();
     for (const c of checkers) void c.check();
+  };
+
+  type UnrecordedItem = vscode.QuickPickItem & {
+    checker: BundleChecker;
+    path: string;
+  };
+
+  // The unrecorded files in a Quick Pick; the one chosen is shown in the
+  // Explorer, not opened (FR-013a).
+  const showUnrecorded = async (): Promise<void> => {
+    const refused = checkers.some((c) => c.unrecorded?.ok === false);
+    // Nothing to list but paths not read: what was not read is in the
+    // output.
+    const empty = checkers.every(
+      (c) =>
+        c.unrecorded === undefined ||
+        !c.unrecorded.ok ||
+        c.unrecorded.list.files.length === 0,
+    );
+    if (refused || empty) {
+      output.show();
+      return;
+    }
+    const many = checkers.length > 1;
+    const items: UnrecordedItem[] = checkers.flatMap((checker) => {
+      const result = checker.unrecorded;
+      if (result === undefined || !result.ok) return [];
+      return result.list.files.map((file) => ({
+        checker,
+        path: resolve(result.list.root, file),
+        label: file,
+        ...(many ? { description: checker.folder.name } : {}),
+      }));
+    });
+    if (items.length === 0) return;
+    const picked = await vscode.window.showQuickPick(items, {
+      title: "Files no document records",
+      placeHolder: "Choose a file to show it in the Explorer",
+      matchOnDescription: true,
+    });
+    if (picked === undefined) return;
+    if (!existsSync(picked.path)) {
+      output.appendLine(
+        `${picked.path} is no longer there: listing the unrecorded files again.`,
+      );
+      picked.checker.scheduleUnrecorded();
+      return;
+    }
+    // The root may be above the workspace folders (a parent that holds
+    // .git): the Explorer cannot show a file there. Its path goes to the
+    // output, and the OS file manager shows it where it can (not on a
+    // remote host other than WSL). Nothing opens it (FR-013a).
+    const uri = vscode.Uri.file(picked.path);
+    if (vscode.workspace.getWorkspaceFolder(uri) !== undefined) {
+      await vscode.commands.executeCommand("revealInExplorer", uri);
+      return;
+    }
+    output.appendLine(
+      `Unrecorded, outside the workspace folders: ${picked.path}`,
+    );
+    const remote = vscode.env.remoteName;
+    if (remote === undefined || remote === "wsl") {
+      await vscode.commands.executeCommand("revealFileInOS", uri);
+    } else {
+      output.show(true);
+    }
   };
 
   const previews = new Previews();
@@ -1009,6 +1363,7 @@ export function activate(context: vscode.ExtensionContext): void {
     diagnostics,
     output,
     status,
+    unrecordedStatus,
     marks,
     vscode.window.registerFileDecorationProvider(marks),
     vscode.workspace.registerTextDocumentContentProvider(
@@ -1090,6 +1445,7 @@ export function activate(context: vscode.ExtensionContext): void {
       output.show(),
     ),
     vscode.commands.registerCommand("adaptrace.record", record),
+    vscode.commands.registerCommand("adaptrace.showUnrecorded", showUnrecorded),
   );
   rebuild();
 }

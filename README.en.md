@@ -563,6 +563,12 @@ The Problems panel shows a short line for each issue. What to do about it is sho
 
 In a bundle not migrated yet (one that needs `adaptrace migrate`) and the like, no document gets `N` or `E`: neither `stamp` nor `review` records anything then. The Problems panel shows what to do first, as a warning.
 
+### Unrecorded files
+
+The status bar shows how many files no document records, as `$(file) 3 unrecorded` (`adaptrace unrecorded`), and nothing at 0, unless some paths could not be read: then a warning shows, and the paths go to the output. Choosing it lists the files, and the one you choose is shown in the Explorer, not opened. The Problems panel does not show them, as they are no problem of a document.
+
+What is looked in is what `adaptrace unrecorded` looks in by default: the bundle, or its parent, whichever holds `.git`. When the bundle is deeper, such as `docs/adaptrace/`, and its parent holds no `.git` either, only the bundle is looked in, and the output says so. The list is updated when files are created or removed there. A file outside the workspace folders has its path written to the output and is shown in the OS file manager; on a remote host other than WSL, only the output is shown. Files you do not manage can be left out with `unrecorded_exclude` in `adaptrace.yml`. When the list cannot be made, as when `adaptrace.yml` cannot be read, a warning is shown and the reason is written to the output. This too needs a CLI that has `unrecorded`.
+
 ### Recording a change
 
 A document marked `E` can be recorded from the editor ([ADR-130](.adaptrace/decisions/adr-130-record-quick-fix.md)). Choose the Quick Fix "Record the change" on the issue in the Problems panel, or from the light bulb in the editor.

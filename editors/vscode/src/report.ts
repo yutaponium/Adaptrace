@@ -292,3 +292,99 @@ export function marksOf(
 export function markTooltip(kinds: readonly MarkKind[]): string {
   return kinds.map((k) => TOOLTIPS[k]).join("\n");
 }
+
+// What `adaptrace unrecorded --format json` prints
+// (specs/002-unrecorded-files/contracts/cli.md): the files no document
+// records, relative to root.
+export interface UnrecordedList {
+  root: string;
+  files: string[];
+  // Paths that could not be read: the list may be incomplete.
+  unreadable: string[];
+  // Neither the bundle nor its parent holds .git: only the bundle was
+  // looked in.
+  bundleOnly: boolean;
+}
+
+// The refusals that are about the list only, told apart from a failure:
+// what to leave out is unknown (invalid-config, unreadable-file), or the
+// bundle is not under the root or the root is too wide. The checks of
+// validate and stale still show.
+export const UNRECORDED_REFUSALS = [
+  "invalid-config",
+  "unreadable-file",
+  "bundle-outside-root",
+  "root-too-wide",
+] as const;
+
+export type UnrecordedResult =
+  | { ok: true; list: UnrecordedList }
+  | { ok: false; code: string; message: string };
+
+export function parseUnrecorded(stdout: string): UnrecordedResult {
+  let data: unknown;
+  try {
+    data = JSON.parse(stdout);
+  } catch {
+    throw new Error("unrecorded --format json did not print JSON");
+  }
+  if (isRecord(data) && Array.isArray(data.refused)) {
+    const first = data.refused.find(isRecord);
+    const code = typeof first?.code === "string" ? first.code : "";
+    const messages = refusedMessages(data);
+    if (
+      data.refused.length > 0 &&
+      data.refused.every(
+        (r) =>
+          isRecord(r) &&
+          (UNRECORDED_REFUSALS as readonly unknown[]).includes(r.code),
+      )
+    ) {
+      return { ok: false, code, message: messages.join("; ") };
+    }
+    throw new Error(`unrecorded refused: ${messages.join("; ")}`);
+  }
+  if (
+    !isRecord(data) ||
+    typeof data.root !== "string" ||
+    !Array.isArray(data.files) ||
+    !data.files.every((f) => typeof f === "string")
+  ) {
+    throw new Error(
+      "unrecorded --format json did not print { root, files: [...] }",
+    );
+  }
+  const unreadable = Array.isArray(data.unreadable) ? data.unreadable : [];
+  return {
+    ok: true,
+    list: {
+      root: data.root,
+      files: data.files as string[],
+      unreadable: unreadable.flatMap((u) =>
+        isRecord(u) && typeof u.path === "string" ? [u.path] : [],
+      ),
+      bundleOnly: data.bundleOnly === true,
+    },
+  };
+}
+
+// The status bar item of the unrecorded files (FR-013): hidden at 0, so
+// undefined then.
+export function unrecordedText(result: UnrecordedResult): string | undefined {
+  if (!result.ok) return "$(warning) unrecorded: refused";
+  const n = result.list.files.length;
+  return n === 0 ? undefined : `$(file) ${n} unrecorded`;
+}
+
+// The features `adaptrace info --format json` names, or undefined when it
+// printed no JSON with them (an older CLI).
+export function featuresOf(stdout: string): string[] | undefined {
+  let data: unknown;
+  try {
+    data = JSON.parse(stdout);
+  } catch {
+    return undefined;
+  }
+  if (!isRecord(data) || !Array.isArray(data.features)) return undefined;
+  return data.features.filter((f): f is string => typeof f === "string");
+}
