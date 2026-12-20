@@ -14,7 +14,7 @@ All data is stored as Markdown files that conform to the [Open Knowledge Format 
 People and AI agents read and write the same information.
 The goal is to know right away which documents to review when something changes.
 
-> **Status: v3.2.0**
+> **Status: v3.3.0**
 > Every command under "Usage" below works. The data format and the commands change according to [Semantic Versioning](https://semver.org/). A change that breaks compatibility raises the major version.
 > It is not published to npm. Install it from GitHub.
 >
@@ -205,7 +205,7 @@ This is the layout of a bundle that contains the Task document above. The bundle
 Adaptrace runs on [Bun](https://bun.sh/). Install Bun, then install Adaptrace directly from GitHub. It is not published on npm. Without Bun, use "Download an executable" below.
 
 ```bash
-bun add -g github:yutaponium/Adaptrace#v3.2.0
+bun add -g github:yutaponium/Adaptrace#v3.3.0
 adaptrace --version
 ```
 
@@ -218,19 +218,19 @@ From [Releases](https://github.com/yutaponium/Adaptrace/releases), download the 
 Extracting it creates a folder with the same name. Put the `adaptrace` inside (`adaptrace.exe` on Windows) in a folder on your PATH.
 
 ```bash
-tar -xzf adaptrace-v3.2.0-linux-x64.tar.gz
-sudo mv adaptrace-v3.2.0-linux-x64/adaptrace /usr/local/bin/
+tar -xzf adaptrace-v3.3.0-linux-x64.tar.gz
+sudo mv adaptrace-v3.3.0-linux-x64/adaptrace /usr/local/bin/
 adaptrace --version
 ```
 
-The executables are not signed. On macOS, run `xattr -d com.apple.quarantine adaptrace-v3.2.0-darwin-arm64/adaptrace` before you move it, because a file downloaded with a browser does not open as it is. If Windows shows a warning, choose "More info" and run it.
+The executables are not signed. On macOS, run `xattr -d com.apple.quarantine adaptrace-v3.3.0-darwin-arm64/adaptrace` before you move it, because a file downloaded with a browser does not open as it is. If Windows shows a warning, choose "More info" and run it.
 
 You can also use a clone of the repository. In that case, read `adaptrace` in this README as `bun <your clone>/src/cli.ts`.
 
 ```bash
 git clone https://github.com/yutaponium/Adaptrace.git ~/tools/adaptrace
 cd ~/tools/adaptrace
-git checkout v3.2.0
+git checkout v3.3.0
 bun install
 ```
 
@@ -567,7 +567,7 @@ In a bundle not migrated yet (one that needs `adaptrace migrate`) and the like, 
 
 The status bar shows how many files no document records, as `$(file) 3 unrecorded` (`adaptrace unrecorded`), and nothing at 0, unless some paths could not be read: then a warning shows, and the paths go to the output. Choosing it lists the files, and the one you choose is shown in the Explorer, not opened. The Problems panel does not show them, as they are no problem of a document.
 
-What is looked in is what `adaptrace unrecorded` looks in by default: the bundle, or its parent, whichever holds `.git`. When the bundle is deeper, such as `docs/adaptrace/`, and its parent holds no `.git` either, only the bundle is looked in, and the output says so. The list is updated when files are created or removed there. A file outside the workspace folders has its path written to the output and is shown in the OS file manager; on a remote host other than WSL, only the output is shown. Files you do not manage can be left out with `unrecorded_exclude` in `adaptrace.yml`. When the list cannot be made, as when `adaptrace.yml` cannot be read, a warning is shown and the reason is written to the output. This too needs a CLI that has `unrecorded`.
+What is looked in is what `adaptrace unrecorded` looks in by default: the bundle, or its parent, whichever holds `.git`. When the bundle is deeper, such as `docs/adaptrace/`, and its parent holds no `.git` either, only the bundle is looked in, and the output says so. The list is updated when files are created or removed there. A file outside the workspace folders has its path written to the output and is shown in the OS file manager; on a remote host other than WSL, only the output is shown. Files you do not manage can be left out with `unrecorded_exclude` in `adaptrace.yml`. When the list cannot be made, as when `adaptrace.yml` cannot be read, a warning is shown and the reason is written to the output. This too needs the CLI of v3.3.0 or later.
 
 ### Recording a change
 
@@ -581,7 +581,7 @@ A document marked `E` is recorded as follows.
 2. For a document with review requests, choose the requests to settle. The others stay. If a dependency changed after the document's record, you are asked whether you reviewed against that change too
 3. The diff of the record is shown, read-only. Check it and choose "Record" to write it
 
-Set who records in `adaptrace.actor` (for example `human:sato`). When it is empty, nothing is recorded. Changes not saved are saved before the record. If the file changed after the diff was shown, nothing is written. When Adaptrace refuses the record, its reason is shown as it is, and the document stays as it was. This needs the CLI of the next Adaptrace version. With an older CLI, the Quick Fix is not shown.
+Set who records in `adaptrace.actor` (for example `human:sato`). When it is empty, nothing is recorded. Changes not saved are saved before the record. If the file changed after the diff was shown, nothing is written. When Adaptrace refuses the record, its reason is shown as it is, and the document stays as it was. This needs the CLI of Adaptrace v3.3.0 or later. With an older CLI, the Quick Fix is not shown.
 
 It is not published on a marketplace yet. With the `adaptrace` command installed, build the package in the cloned repository and install it.
 
@@ -619,8 +619,9 @@ It does not run in untrusted workspaces.
 13. **v3.0**: removing the Git checks (missed updates are found by the content hash `content_sha256` only), migrating a bundle (`migrate`) and one check before every write, commands to record reviews (`review`) and change frontmatter (`set`), the version of each dependency as last reviewed (`dependency_versions`), three commands to record (`review`, `stamp`, `migrate`), MCP tools that propose changes, and one rule for the time of a record
 14. **v3.1**: writing the body and the record of an existing document at once (`--body-file`), checking for changes just before writing, the reasons for a refusal in JSON (`refused`), recording that a `health` suggestion is kept (`health --keep`), the start-of-work check (`info`), today's date (`today`) and the time zone in `adaptrace.yml` (`timezone`), writing to `log.md` (`log`), tidying duplicated dependencies (`link --dedupe`), and reorganizing the shared rules of the skills (`reference.md`)
 15. **v3.2**: a command that writes the time zone in `adaptrace.yml` (`config`), writing out a body (`body`), adding links to an index (`index`), recording file hashes when creating a document (`new --files`), the mapping of Backlog.md statuses (`statuses` of `sync`), reading links with a CommonMark parser, and generating the shared parts of the skills with a shared "Preparation"
+16. **v3.3**: a preview of the VS Code extension (showing what the checks find, badges on documents, a Quick Fix that records a change, and the count of unrecorded files), a short line and advice for `validate` issues (`summary`, `advice`) and the commands that record them (`records`), checking for changes just before a record (`--expect-sha256`), and the list of unrecorded files (`unrecorded`) with `unrecorded_exclude` in `adaptrace.yml`
 
-Everything through v3.2 is implemented and released as v3.2.0. Up to v0.9.0, the project was released under the name Accordant.
+Everything through v3.3 is implemented and released as v3.3.0. Up to v0.9.0, the project was released under the name Accordant.
 
 ## Non-goals
 
