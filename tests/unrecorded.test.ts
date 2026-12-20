@@ -6,7 +6,12 @@ import { cp, mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { isHomePlace, tooWide, unrecorded } from "../src/analysis/unrecorded";
+import {
+  defaultRoot,
+  isHomePlace,
+  tooWide,
+  unrecorded,
+} from "../src/analysis/unrecorded";
 import { run } from "../src/cli";
 import { loadBundle } from "../src/core/bundle";
 
@@ -617,12 +622,13 @@ describe("the root (R2, FR-001a)", () => {
       expect([dir, isHomePlace(dir)]).toEqual([dir, false]);
   });
 
-  test("a place of home directories is too wide as a parent only, not as the bundle", () => {
-    // A project at /home/app (a container's WORKDIR) is not refused; its
-    // parent /home is never the root, and /home/app as a parent is not.
-    expect(tooWide("/home/app-project-not-home", true)).toBe(true);
-    expect(tooWide("/home/app-project-not-home")).toBe(false);
+  test("where home directories are kept is too wide, and so is the directory holding them", () => {
+    expect(tooWide("/home/app-project-or-home")).toBe(true);
     expect(tooWide("/")).toBe(true);
+    // A bundle at /home/u whose parent /home holds .git is not widened
+    // to every user's home: the bundle is too wide itself, and so the
+    // root stays the bundle, refused by unrecorded.
+    expect(defaultRoot("/home/u-not-here")).toBe("/home/u-not-here");
   });
 
   test("every name of the home directory is checked (HOME set elsewhere)", async () => {
