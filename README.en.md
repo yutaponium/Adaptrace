@@ -595,7 +595,7 @@ It has four settings.
 
 | Setting | What it is | Default |
 | --- | --- | --- |
-| `adaptrace.command` | The `adaptrace` command to run: a command name or an absolute path. On Windows, an `.exe`. Only user settings can change it | `adaptrace` |
+| `adaptrace.command` | The `adaptrace` command to run: a command name or an absolute path. On Windows, an `.exe`. Only user settings can change it. In a window connected to WSL, write it in the remote settings ("Preferences: Open Remote Settings") | `adaptrace` |
 | `adaptrace.bundle` | The bundle directory, relative to the workspace folder | Empty: `.adaptrace/` at the folder's root |
 | `adaptrace.strict` | Whether `validate` runs with `--strict` | `true` |
 | `adaptrace.actor` | Who records a change, passed to `--by` of `review` and `stamp`. Only user settings can change it | Empty: nothing is recorded |
