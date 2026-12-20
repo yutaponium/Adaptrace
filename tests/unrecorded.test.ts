@@ -395,6 +395,8 @@ describe("what is left out (FR-003, FR-004, FR-004a, FR-004b)", () => {
     await writeFile(join(other, ".gitignore"), "out/\n");
     await writeFile(join(other, "out/sub/.gitignore"), "*.pdf\n");
     await writeFile(join(b2, ".gitignore"), "*.txt\n");
+    // Nor one in a directory of the bundle.
+    await writeFile(join(b2, "att/.gitignore"), "*.pdf\n");
     expect((await listed(b2, "--root", other)).files).toEqual([
       "out/sub/.adaptrace/att/a.pdf",
       "out/sub/.adaptrace/att/b.txt",

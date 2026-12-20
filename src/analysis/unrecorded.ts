@@ -398,7 +398,7 @@ export function unrecorded(
         continue;
       }
       if (isDirectory) {
-        const failure = walk(childAbs, childRel, rules, null);
+        const failure = walk(childAbs, childRel, rules, null, gitSkipped);
         if (failure !== null) return failure;
       } else if (!pointed.has(childAbs)) {
         report.files.push(childRel);
