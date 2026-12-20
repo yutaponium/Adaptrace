@@ -251,11 +251,26 @@ export function unrecorded(
     [...enclosing].some((e) => abs === e || abs.startsWith(e + sep));
   type Reason = keyof Excluded;
   let bundleWalked = false;
+  // The bundle's path from the root, and the rules that do not match the
+  // bundle itself: those are left behind when it is entered (FR-001b).
+  const bundleRel = slashed(relative(scope, bundleRoot));
+  const notBundle = (rules: readonly ExcludeRule[]) =>
+    bundleRel === ""
+      ? rules
+      : rules.filter((r) => ruleVerdict([r], bundleRel, true) !== "exclude");
+  const bundleConfig = notBundle(config.rules);
+  const inBundleRel = (rel: string) =>
+    bundleRel === "" || rel === bundleRel || rel.startsWith(`${bundleRel}/`);
+
   const walk = (
     abs: string,
     rel: string,
     inherited: readonly ExcludeRule[],
     passOnly: Reason | null,
+    // Below a directory a .gitignore leaves out: git reads no .gitignore
+    // there, as it does not enter it (unlike a hidden one or one left out
+    // by unrecorded_exclude only).
+    gitSkipped = false,
   ): Failure | null => {
     if (abs === bundleRoot) bundleWalked = true;
     let entries: import("node:fs").Dirent[];
@@ -271,10 +286,8 @@ export function unrecorded(
     let rules = inherited;
     // Only a regular .gitignore is read: git (2.32 on) does not follow a
     // link, and a FIFO would never end.
-    // Not in a directory passed only on the way: git, which does not
-    // enter an excluded directory, never reads its .gitignore.
     if (
-      passOnly === null &&
+      !gitSkipped &&
       entries.some((e) => e.name === ".gitignore") &&
       isRegularFile(join(abs, ".gitignore"))
     ) {
@@ -306,17 +319,19 @@ export function unrecorded(
       const childRel = rel === "" ? name : `${rel}/${name}`;
       let isDirectory = entry.isDirectory();
       let isFile = entry.isFile();
+      let isLink = entry.isSymbolicLink();
       // The type readdir gives may be unknown on some file systems.
-      if (!isDirectory && !isFile && !entry.isSymbolicLink()) {
+      if (!isDirectory && !isFile && !isLink) {
         try {
           const st = lstatSync(childAbs);
           isDirectory = st.isDirectory();
           isFile = st.isFile();
+          isLink = st.isSymbolicLink();
         } catch {
           // Gone since readdir: nothing to list.
         }
       }
-      if (entry.isSymbolicLink()) {
+      if (isLink) {
         // A link to a directory is not entered: no loops, and nothing from
         // outside the scope. A link to a file is a file at the link's path,
         // as resolveLocal leaves links be (research.md R8).
@@ -330,17 +345,22 @@ export function unrecorded(
       if (!isDirectory && !isFile) continue;
       if (isDirectory && childAbs === bundleRoot) {
         // The bundle is entered even when a rule excludes it (FR-001b);
-        // such a rule would then exclude all in it, so it is left behind.
-        const kept =
-          ruleVerdict(rules, childRel, true) === "exclude" ? [] : rules;
-        const failure = walk(childAbs, childRel, kept, null);
+        // a rule that matches the bundle itself would then exclude all in
+        // it (*, say), so that rule alone is left behind.
+        const failure = walk(childAbs, childRel, notBundle(rules), null);
         if (failure !== null) return failure;
         continue;
       }
       if (isDirectory && onTheWay(childAbs)) {
         // A directory below one entered only on the way keeps its reason.
         const reason = excludedBy(name, childRel, true, rules) ?? passOnly;
-        const failure = walk(childAbs, childRel, rules, reason);
+        const failure = walk(
+          childAbs,
+          childRel,
+          rules,
+          reason,
+          gitSkipped || ruleVerdict(rules, childRel, true) === "exclude",
+        );
         if (failure !== null) return failure;
         continue;
       }
@@ -402,8 +422,8 @@ export function unrecorded(
       return "hidden";
     if (ruleVerdict(gitignore, rel, isDirectory) === "exclude")
       return "gitignore";
-    if (ruleVerdict(config.rules, rel, isDirectory) === "exclude")
-      return "config";
+    const own = inBundleRel(rel) ? bundleConfig : config.rules;
+    if (ruleVerdict(own, rel, isDirectory) === "exclude") return "config";
     return null;
   };
 
@@ -413,7 +433,7 @@ export function unrecorded(
   // files were not read, so the list may be incomplete (research.md R8).
   if (!bundleWalked) {
     report.unreadable.push({
-      path: slashed(relative(scope, bundleRoot)) || ".",
+      path: bundleRel || ".",
       reason: "directory",
     });
   }
