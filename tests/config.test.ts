@@ -330,6 +330,8 @@ test("unrecorded_exclude: what cannot be read is told, and parseConfig is not ch
       "is empty or a comment",
     ],
     ['format: 2\nunrecorded_exclude:\n  - "  "\n', "is empty or a comment"],
+    ["format: 2\nunrecorded_exclude:\n  - #notes.txt\n", "'\\#name'"],
+    ['format: 2\nunrecorded_exclude:\n  - "\\#notes.txt"\n', "'\\#name'"],
   ];
   for (const [text, message] of cases) {
     const read = readUnrecordedExclude(await bundle(text));

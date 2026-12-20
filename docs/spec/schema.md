@@ -987,7 +987,7 @@ adaptrace health --unkeep tasks/a.md:redundant-dependency=depends_on:/tasks/c.md
 - `.gitignore` に合うもの。対象の範囲の中で、走査で入るディレクトリの `.gitignore` を読みます。gitのコマンド、`.git/info/exclude`、`core.excludesFile` は使いません。gitが追跡しているファイルでも、`.gitignore` に合えば除きます
 - `adaptrace.yml` の `unrecorded_exclude` に合うもの
 
-`.gitignore` と `unrecorded_exclude` の書き方は、gitの `.gitignore` と同じです。`unrecorded_exclude` はYAMLのリストなので、`*`、`!`、`[`、`{`、`&` で始まるパターンは引用符で囲みます（`"*.log"`）。`#` で始まる名前は `\#` と書きます。空のパターンとコメントは、黙って無視せず、`invalid-config` で断ります。囲まずにYAMLとして読めないときは、この一覧だけを `invalid-config` で断ります。ほかのコマンドは止めません。
+`.gitignore` と `unrecorded_exclude` の書き方は、gitの `.gitignore` と同じです。`unrecorded_exclude` はYAMLのリストなので、`*`、`!`、`[`、`{`、`&` で始まるパターンは引用符で囲みます（`"*.log"`）。`#` で始まる名前は、単一引用符で囲んで `'\#notes.txt'` と書きます。二重引用符の中の `\#` は、YAMLとして読めません。空のパターンとコメントは、黙って無視せず、`invalid-config` で断ります。囲まずにYAMLとして読めないときは、この一覧だけを `invalid-config` で断ります。ほかのコマンドは止めません。
 
 - 空行と `#` で始まる行は無視します。`\#` と `\!` で、`#` と `!` から始まる名前を書けます。行末の空白は除きます。バックスラッシュを前に付けた空白と、タブは残します
 - `*` と `?` は `/` に合いません。`[...]` は1文字の範囲で、`[!...]` で否定できます。`[[:digit:]]` のようなPOSIXの文字クラスも、gitと同じくASCIIの範囲で読みます。gitの知らないクラスの名前は、読めないパターンです。範囲は、後ろの文字が `[` でもgitと同じく読み、逆順の範囲（`[z-a]`）は何にも合いません

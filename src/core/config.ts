@@ -348,6 +348,10 @@ export const UNRECORDED_EXCLUDE = "unrecorded_exclude";
 // files, and so that a format this version cannot read does not hide them:
 // only the mapping is needed. No file means no pattern; a file that cannot
 // be read, or is not a YAML mapping, means the patterns are unknown.
+// How to write a name that starts with #: \# keeps it from being a
+// comment, and single quotes keep YAML from reading \# as an escape.
+const HASH = "write a name that starts with # as '\\#name', in single quotes";
+
 export function readUnrecordedExclude(
   root: string,
 ):
@@ -394,7 +398,7 @@ export function readUnrecordedExclude(
     if (rest?.ok && rest.frontmatter !== null) {
       return {
         ok: false,
-        message: `${CONFIG_FILE}: ${UNRECORDED_EXCLUDE} cannot be read as YAML; quote each pattern that starts with *, !, [, {, & or a space, such as "*.log"`,
+        message: `${CONFIG_FILE}: ${UNRECORDED_EXCLUDE} cannot be read as YAML; quote each pattern that starts with *, !, [, {, & or a space, such as "*.log"; ${HASH}`,
       };
     }
     return { ok: false, message: `${CONFIG_FILE} is not a YAML mapping` };
@@ -412,6 +416,13 @@ export function readUnrecordedExclude(
   const rules: ExcludeRule[] = [];
   for (const [i, item] of value.entries()) {
     const at = `${UNRECORDED_EXCLUDE}[${i}]`;
+    if (item === null) {
+      // "- #name" unquoted: YAML reads # as the start of a comment.
+      return {
+        ok: false,
+        message: `${CONFIG_FILE}: ${at} is empty (a # after "- " starts a YAML comment); ${HASH}`,
+      };
+    }
     if (typeof item !== "string") {
       return {
         ok: false,
@@ -430,7 +441,7 @@ export function readUnrecordedExclude(
     if (line.rule === null) {
       return {
         ok: false,
-        message: `${CONFIG_FILE}: ${at} is empty or a comment; write \\# for a name that starts with #`,
+        message: `${CONFIG_FILE}: ${at} is empty or a comment; ${HASH}`,
       };
     }
     rules.push(line.rule);
