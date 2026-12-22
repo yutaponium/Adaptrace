@@ -295,6 +295,45 @@ test("a decision can take over an amendment to the one it supersedes", () => {
   expect(finalize("d2")(s)).toMatchObject({ ok: true });
 });
 
+test("a replacement in the middle of a chain is not taken back", () => {
+  const s = play([
+    ...["a", "b", "c"].map((id) => add(id, "work")),
+    (s) => M.supersede(s, "a", "b"),
+    (s) => M.supersede(s, "b", "c"),
+  ]);
+  expect(M.unsupersede(s, "b")).toMatchObject({ why: "later-first" });
+});
+
+test("a version records the change requests it was agreed under", () => {
+  const s = play([
+    add("cr1", "cr"),
+    add("i1", "item", { deps: ["cr1"] }),
+    add("cr2", "cr"),
+    (s) => M.decide(s, "cr2", "approved"),
+    (s) => M.supersede(s, "cr1", "cr2"),
+    (s) => M.review(s, "i1", false),
+    snapshot("v1"),
+    finalize("v1"),
+    (s) => M.unsupersede(s, "cr2"),
+  ]);
+  expect(s.docs.v1?.finalized?.requests).toEqual(["cr2"]);
+});
+
+test("finalized documents that replace each other can be revoked", () => {
+  const s = play(
+    ["d1", "d2"].flatMap((id) => [add(id, "decision"), finalize(id)]),
+  );
+  for (const [id, old] of [
+    ["d1", "d2"],
+    ["d2", "d1"],
+  ] as const) {
+    const d = s.docs[id] as M.Doc;
+    if (d.finalized) d.finalized.supersedes = old;
+  }
+  const back = M.apply(s, M.revoke(s, "d2"));
+  expect(M.phase(back, back.docs.d1 as M.Doc)).toBe("fixed");
+});
+
 // What two branches merged can leave, which no command makes by itself.
 test("a ring of replacements and circles of dependencies are taken apart", () => {
   const ring = play(["a", "b", "c"].map((id) => add(id, "work")));
@@ -316,9 +355,13 @@ test("a ring of replacements and circles of dependencies are taken apart", () =>
     ["d", "c"],
   ] as const)
     (s.docs[id] as M.Doc).deps = [to];
-  expect(M.cyclic(s)).toBe(true);
+  expect(M.circled(s)).toEqual(["a", "b", "c", "d"]);
+  // What was there does not let a new one in.
+  const more = M.apply(s, M.create(s, M.blank("e", "work", 9)));
+  const onward = M.apply(more, M.link(more, "e", "a"));
+  expect(M.link(onward, "a", "e")).toMatchObject({ why: "cycle" });
   const half = M.apply(s, M.link(s, "a", "b", true));
-  expect(M.cyclic(M.apply(half, M.link(half, "c", "d", true)))).toBe(false);
+  expect(M.circled(M.apply(half, M.link(half, "c", "d", true)))).toEqual([]);
 });
 
 test("the change requests of a version are not changed by hand", () => {

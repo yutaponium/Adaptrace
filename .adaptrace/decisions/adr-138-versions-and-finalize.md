@@ -9,17 +9,17 @@ depends_on:
   - /decisions/adr-056-meeting-path.md
   - /decisions/adr-086-content-baseline.md
   - /decisions/adr-134-document-lifecycle.md
-created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:47:26Z }
-modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:47:26Z }
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:47:26Z }
-content_sha256: { frontmatter: "v1:8ca068f4cee6c803a30a89e933c0b2f36661c5d00bb9de4e90c3b5740e818e63", body: "v1:f9dd941a7a2fa785f72446376fedb912fca44993769e18c9b427b761a36ac4ca" }
+created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:54:02Z }
+modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:54:02Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:54:02Z }
+content_sha256: { frontmatter: "v1:8ca068f4cee6c803a30a89e933c0b2f36661c5d00bb9de4e90c3b5740e818e63", body: "v1:609a590f65f754ffb8339a357fccfb73f36576679d63b6d3aa6dac927aafb116" }
 dependency_versions:
-  /decisions/adr-022-resource-freshness.md: { by: claude-code/opus-5.5, at: 2026-11-25T22:00:00+09:00, of: 8ca068f4/f9dd941a }
-  /decisions/adr-029-no-git-dates.md: { by: claude-code/opus-5.5, at: 2026-11-26T01:02:35+09:00, of: 8ca068f4/f9dd941a }
-  /decisions/adr-053-supersede-command.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T00:30:03+09:00, of: 8ca068f4/f9dd941a }
-  /decisions/adr-056-meeting-path.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T03:37:50+09:00, of: 8ca068f4/f9dd941a }
-  /decisions/adr-086-content-baseline.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T00:10:02Z, of: 8ca068f4/f9dd941a }
-  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:47:26Z, of: 8ca068f4/f9dd941a }
+  /decisions/adr-022-resource-freshness.md: { by: claude-code/opus-5.5, at: 2026-11-25T22:00:00+09:00, of: 8ca068f4/609a590f }
+  /decisions/adr-029-no-git-dates.md: { by: claude-code/opus-5.5, at: 2026-11-26T01:02:35+09:00, of: 8ca068f4/609a590f }
+  /decisions/adr-053-supersede-command.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T00:30:03+09:00, of: 8ca068f4/609a590f }
+  /decisions/adr-056-meeting-path.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T03:37:50+09:00, of: 8ca068f4/609a590f }
+  /decisions/adr-086-content-baseline.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T00:10:02Z, of: 8ca068f4/609a590f }
+  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:54:02Z, of: 8ca068f4/609a590f }
 ---
 
 # ADR-138: 合意した内容を版の文書として残し、確定と取り消しを記録する
@@ -79,6 +79,7 @@ finalized:
 | `finalized.members` | 確定（版を改める文書） | 改めた条項のパスと、その時点の本文のハッシュ。中止した条項は、ハッシュの代わりに `removed: true` を書く |
 | `finalized.agreed_by`、`agreed_at` | 確定 | 合意か承認をした人と、その日付 |
 | `finalized.supersedes`、`amends` | 確定 | 効力が生じた対象。却下のときは書かない |
+| `finalized.requests` | 確定（版のとき） | 承認を判定した変更要求。置き換えられていれば、行き先の変更要求。後で置き換えを取り消しても、何に基づいて合意したかが残る |
 | `finalized.revoked` | 取り消し | 取り消した人、日時、理由 |
 | `finalized.by`、`at` | 確定 | 確定を記録した人と日時 |
 
@@ -266,7 +267,7 @@ adaptrace revoke snapshots/要件定義書-v2.md --reason "合意の前に、誤
 - 取り消すと循環依存ができるときは断る。置き換えの後に加えた依存関係を示し、先に外すよう案内する
 - `--reason` は必須とする。誤操作か、合意の撤回かを、後から確認できるようにするためである。`review --because` は依存先のパスを受け取るので、名前を分ける
 - 確定してから取り消すまでの間に、新しい内容で見直した依存元は、見直しの対象になる。その間に見直していない依存元は、前に見た内容に戻るので、対象にならない
-- 後に続く変更があれば断る。別の文書に置き換えられているか、別の文書で改められている場合である。先に、後の文書を取り消すよう案内する。中止した改定は、効力がないので数えない
+- 後に続く変更があれば断る。別の文書に置き換えられているか、別の文書で改められている場合である。先に、後の文書を取り消すよう案内する。中止した改定は、効力がないので数えない。別々のブランチのマージで互いに置き換えたときも、後の変更とみなさない
 - 依存先を、`link` で取り消す文書に変えていた依存元は、書き換えない。一覧で示す
 - 取り消した文書は、再開できない。やり直すときは、新しい文書を作る。版には、`v2.1` のように別の名前を付ける
 - 取り消した版は、「前の版」や「最後に合意した内容」に使わない

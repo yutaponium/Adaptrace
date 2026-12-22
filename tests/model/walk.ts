@@ -78,7 +78,7 @@ function invariants(s: State, t: Truth) {
       else if (st.includes(w)) count.needless++;
     }
   }
-  if (M.cyclic(s)) throw new Bad("a circle of dependencies");
+  if (M.circled(s).length > 0) throw new Bad("a circle of dependencies");
   const inf = M.versions(s).filter((v) => M.inForce(s, v));
   if (inf.length > 1) throw new Bad("two versions in force");
   for (const d of Object.values(s.docs)) {

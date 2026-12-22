@@ -23,6 +23,7 @@ export interface Doc {
     revoked: boolean;
     supersedes: string | null; // what it put in effect, kept from later edits
     amends: string | null;
+    requests: string[]; // the change requests whose approval was judged
     members: Record<string, number | null>;
   };
   snapshot: null | {
@@ -169,26 +170,45 @@ const no = (why: string): Result => ({ ok: false, why });
 // Whether a change request, or what replaced it, is approved.
 export const approved = (s: State, id: string) =>
   decided(s.docs[follow(s, id)]!);
-// Dependencies of live documents that lead round in a circle.
-export function cyclic(s: State): boolean {
-  const done = new Set<string>();
-  const visit = (id: string, path: string[]): boolean => {
-    if (path.includes(id)) return true;
+// The live documents whose dependencies lead back to them.
+export function circled(s: State): string[] {
+  const next = (id: string) => {
     const d = s.docs[id]!;
-    if (done.has(id) || phase(s, d) === "retired") return false;
-    const found = reviewed(s, d).some((t) =>
-      visit(target(s, d, t), [...path, id]),
-    );
-    done.add(id);
-    return found;
+    return phase(s, d) === "retired"
+      ? []
+      : reviewed(s, d).map((t) => target(s, d, t));
   };
-  return Object.keys(s.docs).some((id) => visit(id, []));
+  return Object.keys(s.docs).filter((id) => {
+    const seen = new Set<string>();
+    const todo = next(id);
+    for (let at = todo.pop(); at !== undefined; at = todo.pop()) {
+      if (at === id) return true;
+      if (!seen.has(at)) todo.push(...next(at));
+      seen.add(at);
+    }
+    return false;
+  });
 }
 // Every command that changes where a dependency leads ends here. A circle that
 // was there, from two branches merged, does not keep it from being taken out.
 function uncircled(s: State, r: Result): Result {
-  if (!r.ok || !on("cycle") || cyclic(s)) return r;
-  return cyclic(apply(s, r)) ? no("cycle") : r;
+  if (!r.ok || !on("cycle")) return r;
+  const after = circled(apply(s, r));
+  if (after.length === 0) return r;
+  const before = circled(s);
+  return after.every((id) => before.includes(id)) ? r : no("cycle");
+}
+// Whether something later rests on `id`. In a ring of replacements, which two
+// branches merged can leave, nothing is later.
+function later(s: State, id: string): boolean {
+  if (amendedBy(s, id).length > 0) return true;
+  const passed: string[] = [];
+  let at = replacedBy(s, id)?.id;
+  while (at && at !== id && !passed.includes(at)) {
+    passed.push(at);
+    at = replacedBy(s, at)?.id;
+  }
+  return passed.length > 0 && at !== id;
 }
 // Why `d` cannot replace what it supersedes, or null.
 function unfit(s: State, d: Doc): string | null {
@@ -365,6 +385,7 @@ export function supersede(s: State, from: string, to: string): Result {
 export function unsupersede(s: State, id: string): Result {
   const d = clone(s, s.docs[id]!);
   if (d.finalized) return no("fixed-document");
+  if (later(s, id)) return no("later-first");
   const old = d.supersedes;
   d.supersedes = null;
   return settle(s, d, old);
@@ -474,6 +495,9 @@ export function finalize(
     revoked: false,
     supersedes,
     amends,
+    requests: d.deps
+      .map((t) => follow(s, t))
+      .filter((t) => s.docs[t]!.kind === "cr"),
     members,
   };
   return settle(s, d);
@@ -482,8 +506,7 @@ export function revoke(s: State, id: string): Result {
   const d = clone(s, s.docs[id]!);
   if (!d.finalized || d.finalized.revoked || cancelled(d))
     return no("not-finalized");
-  if (replacedBy(s, id) || amendedBy(s, id).length > 0)
-    return no("later-first");
+  if (later(s, id)) return no("later-first");
   d.finalized.revoked = true;
   return settle(s, d);
 }
