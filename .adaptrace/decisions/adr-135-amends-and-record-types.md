@@ -10,18 +10,18 @@ depends_on:
   - /decisions/adr-092-dependency-versions.md
   - /decisions/adr-134-document-lifecycle.md
   - /decisions/adr-138-versions-and-finalize.md
-created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:05:36Z }
-modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:05:36Z }
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:05:36Z }
-content_sha256: { frontmatter: "v1:fb59ec8d724fe1f06287e6f6418aa5cf5b8d5618de68b305f2ee8ffe3189c248", body: "v1:6ad2efa5efcd11729f7b0e40bedeb79b09f03e76fb713fad2013f09c4f1c6c7a" }
+created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:13:23Z }
+modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:13:23Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:13:23Z }
+content_sha256: { frontmatter: "v1:fb59ec8d724fe1f06287e6f6418aa5cf5b8d5618de68b305f2ee8ffe3189c248", body: "v1:c9f597d283c24cf6b8258963c3218fcf1d87823e8dfc8407a0cab9c143da7a70" }
 dependency_versions:
-  /decisions/adr-008-okf-alignment.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: fb59ec8d/6ad2efa5 }
-  /decisions/adr-061-basis-for-old-adrs.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T19:36:35+09:00, of: fb59ec8d/6ad2efa5 }
-  /decisions/adr-082-entry-check.md: { by: claude-code/claude-opus-5-5, at: 2026-12-08T17:58:45Z, of: fb59ec8d/6ad2efa5 }
-  /decisions/adr-086-content-baseline.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T00:10:02Z, of: fb59ec8d/6ad2efa5 }
-  /decisions/adr-092-dependency-versions.md: { by: claude-code/claude-opus-5-5, at: 2026-12-11T02:48:05Z, of: fb59ec8d/6ad2efa5 }
-  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:05:35Z, of: fb59ec8d/6ad2efa5 }
-  /decisions/adr-138-versions-and-finalize.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:05:35Z, of: fb59ec8d/6ad2efa5 }
+  /decisions/adr-008-okf-alignment.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: fb59ec8d/c9f597d2 }
+  /decisions/adr-061-basis-for-old-adrs.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T19:36:35+09:00, of: fb59ec8d/c9f597d2 }
+  /decisions/adr-082-entry-check.md: { by: claude-code/claude-opus-5-5, at: 2026-12-08T17:58:45Z, of: fb59ec8d/c9f597d2 }
+  /decisions/adr-086-content-baseline.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T00:10:02Z, of: fb59ec8d/c9f597d2 }
+  /decisions/adr-092-dependency-versions.md: { by: claude-code/claude-opus-5-5, at: 2026-12-11T02:48:05Z, of: fb59ec8d/c9f597d2 }
+  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:13:22Z, of: fb59ec8d/c9f597d2 }
+  /decisions/adr-138-versions-and-finalize.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:13:22Z, of: fb59ec8d/c9f597d2 }
 ---
 
 # ADR-135: 一部の改定を `amends` で表し、書き換えない型を決める
@@ -58,7 +58,7 @@ dependency_versions:
 - `finalize` は、古い文書に `amended_by`、`superseded_by` を写しとして書く。`superseded_by` には、`status: deprecated` を合わせて書く。古いファイルだけを開いた人に、改定や置き換えが分かるようにするためである
 - 写しは、どの判定にも使わない。`validate` が、計算した結果との違いを示す
 - 写しは記録のキーとし、内容のハッシュに含めない。固定した文書にも書ける
-- 移行では、文書が有効か廃止かと、どの文書に置き換えられたかを変えない。**変わる文書があれば、`migrate` は書き込まずに一覧を示す。** 更新中になる文書に `supersedes` がある場合も、一覧に含める。人が古い文書を廃止にするか、`supersedes` を外してから移す。組み合わせごとの扱いは、移行の機能の仕様で決める
+- 移行では、文書が有効か廃止かと、どの文書に置き換えられたかを変えない。**変わる文書があれば、`migrate` は書き込まずに一覧を示す。** 更新中になる文書に `supersedes` がある場合も、一覧に含める。人が古い文書を廃止にするか、`supersedes` を外してから移す。外すときは、何の後継かが分かるように、元の文書へのリンクを本文に書くよう案内する。組み合わせごとの扱いは、移行の機能の仕様で決める
 - 今の `validate` は、`superseded_by` を書き間違いとして警告する（ADR-047）。この警告をやめる
 
 ### 3. 書き換えない型を決める

@@ -253,6 +253,20 @@ export function provisional(s: State, d: Doc): boolean {
   );
 }
 
+// Amendments to the version before `v` that `v` was made without: its own
+// record of how that one looked does not name them. Two branches merged leave
+// this when one agrees a version and the other amends the one before it. What
+// was agreed would drop out, so validate reports it.
+export function missed(s: State, v: Doc): string[] {
+  const old = v.finalized?.supersedes;
+  if (!old || !v.snapshot || !inForce(s, v)) return [];
+  const seen = v.seen[old] ?? "";
+  const named = seen.split(/[(,)]/).map((x) => x.split("@")[0]);
+  return amendedBy(s, old)
+    .map((m) => m.id)
+    .filter((id) => !named.includes(id));
+}
+
 export function blank(id: string, kind: Kind, clock: number): Doc {
   return {
     id,
@@ -275,9 +289,12 @@ export function blank(id: string, kind: Kind, clock: number): Doc {
   };
 }
 const see = (s: State, d: Doc) => {
+  // A version keeps how the one before it looked when it was made.
+  const before = d.snapshot && d.supersedes ? d.seen[d.supersedes] : undefined;
   d.seen = Object.fromEntries(
     reviewed(s, d).map((t) => [t, lookFrom(s, d, t)]),
   );
+  if (before !== undefined) d.seen[d.supersedes!] = before;
 };
 
 export function create(s: State, d: Doc): Result {

@@ -9,17 +9,17 @@ depends_on:
   - /decisions/adr-056-meeting-path.md
   - /decisions/adr-086-content-baseline.md
   - /decisions/adr-134-document-lifecycle.md
-created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:05:35Z }
-modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:05:35Z }
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:05:35Z }
-content_sha256: { frontmatter: "v1:8ca068f4cee6c803a30a89e933c0b2f36661c5d00bb9de4e90c3b5740e818e63", body: "v1:2f183eafe3d377836b42d160162f4b6adb335cde149dc5eeedbd4f2caea4bd06" }
+created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:13:22Z }
+modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:13:22Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:13:22Z }
+content_sha256: { frontmatter: "v1:8ca068f4cee6c803a30a89e933c0b2f36661c5d00bb9de4e90c3b5740e818e63", body: "v1:0ea2e9bde94939058ecf5731a8b8b7981b0c0080192ae1fa9f256ba1302f7aeb" }
 dependency_versions:
-  /decisions/adr-022-resource-freshness.md: { by: claude-code/opus-5.5, at: 2026-11-25T22:00:00+09:00, of: 8ca068f4/2f183eaf }
-  /decisions/adr-029-no-git-dates.md: { by: claude-code/opus-5.5, at: 2026-11-26T01:02:35+09:00, of: 8ca068f4/2f183eaf }
-  /decisions/adr-053-supersede-command.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T00:30:03+09:00, of: 8ca068f4/2f183eaf }
-  /decisions/adr-056-meeting-path.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T03:37:50+09:00, of: 8ca068f4/2f183eaf }
-  /decisions/adr-086-content-baseline.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T00:10:02Z, of: 8ca068f4/2f183eaf }
-  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:05:35Z, of: 8ca068f4/2f183eaf }
+  /decisions/adr-022-resource-freshness.md: { by: claude-code/opus-5.5, at: 2026-11-25T22:00:00+09:00, of: 8ca068f4/0ea2e9bd }
+  /decisions/adr-029-no-git-dates.md: { by: claude-code/opus-5.5, at: 2026-11-26T01:02:35+09:00, of: 8ca068f4/0ea2e9bd }
+  /decisions/adr-053-supersede-command.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T00:30:03+09:00, of: 8ca068f4/0ea2e9bd }
+  /decisions/adr-056-meeting-path.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T03:37:50+09:00, of: 8ca068f4/0ea2e9bd }
+  /decisions/adr-086-content-baseline.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T00:10:02Z, of: 8ca068f4/0ea2e9bd }
+  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:13:22Z, of: 8ca068f4/0ea2e9bd }
 ---
 
 # ADR-138: 合意した内容を版の文書として残し、確定と取り消しを記録する
@@ -172,7 +172,8 @@ requirements/要件定義書/
 | `--force` で作った | `snapshot.provisional` がある |
 | 作った後に、前の版が覚書などで改められたか、その改定が効力を失った | 前の版の見え方（ADR-134）が、作ったときと違う |
 
-- 前の版の見え方は、作るときに、版の下書きの `dependency_versions` に記録する
+- 前の版の見え方は、作るときに、版の下書きの `dependency_versions` に記録する。確定した後の `review` でも、この記録は変えない
+- 確定した後は、`validate` が同じ記録を使う。前の版を直接改めた有効な文書に、記録にないものがあれば、エラーにする。一方のブランチで次の版を確定し、もう一方で前の版に覚書を付けてマージすると、この状態になる。放置すると、覚書で合意した内容が抜ける
 - 2つ目はキーに書かず、そのつど計算する。覚書の確定が書くのは、覚書だけで済む
 - 作り直さずに確定すると、覚書で追加した項が、新しい版から抜けることがある
 - 文書の型は分けない。暫定版も中身は要件定義書などであり、確定するときに型を変えることになるためである
@@ -269,7 +270,7 @@ adaptrace revoke snapshots/要件定義書-v2.md --reason "合意の前に、誤
 
 ### 11. 版についての警告
 
-`validate` は、次の3つを警告する。
+前の版の改定が反映されていないとき（6の「暫定版」）はエラーにする。ほかに、`validate` は次の3つを警告する。
 
 - 同じ発行元に、固定した版が2つ以上あるか、版の下書きが2つ以上ある。`--force` で作った暫定版は数えない
 - `snapshot.of`、`snapshot.members`、`finalized.basis`、`finalized.members` が指すものが存在しない

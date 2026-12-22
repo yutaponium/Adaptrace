@@ -280,6 +280,28 @@ test("two that replaced the same document are told apart by one revoke", () => {
     expect(M.follow(M.apply(s, M.revoke(s, gone)), "d1")).toBe(left);
 });
 
+test("an amendment to the version before, made on another branch, is reported", () => {
+  const base = play([...agreedOnce, add("i2", "item")]);
+  const run = (steps: Step[]) =>
+    steps.reduce((s, step) => {
+      const r = step(s);
+      expect(r).toMatchObject({ ok: true });
+      return M.apply(s, r);
+    }, base);
+  const memo = [
+    add("m1", "memo", { amends: "v1" }),
+    finalize("m1", "accepted", ["i2"]),
+  ];
+  const version = [snapshot("v2"), finalize("v2")];
+  const [one, other] = [run(version), run(memo)];
+  const merged = structuredClone(one);
+  merged.docs.m1 = other.docs.m1 as M.Doc;
+  expect(M.missed(merged, merged.docs.v2 as M.Doc)).toEqual(["m1"]);
+  // On one branch the version is made with it, also after a review.
+  const inOrder = run([...memo, ...version, (s) => M.review(s, "v2", false)]);
+  expect(M.missed(inOrder, inOrder.docs.v2 as M.Doc)).toEqual([]);
+});
+
 test("circles of dependencies are taken apart one by one", () => {
   const s = play(["a", "b", "c", "d", "e"].map((id) => add(id, "work")));
   for (const [id, to] of [

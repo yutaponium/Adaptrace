@@ -7,15 +7,15 @@ depends_on:
   - /decisions/adr-131-speckit-existing-rules.md
   - /decisions/adr-134-document-lifecycle.md
   - /decisions/adr-138-versions-and-finalize.md
-created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:05:38Z }
-modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:05:38Z }
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:05:38Z }
-content_sha256: { frontmatter: "v1:6e937fdb27c43c4008b5330fd53b4e7784b34b43b7235d13f404eb6c8e4fa429", body: "v1:9a0cda3bba075ef956fdef523207c4a217e04e31548e8d04049d49300fe0f8f2" }
+created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:13:25Z }
+modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:13:25Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:13:25Z }
+content_sha256: { frontmatter: "v1:6e937fdb27c43c4008b5330fd53b4e7784b34b43b7235d13f404eb6c8e4fa429", body: "v1:418962382808f6cc8a919604fa0cd0a307628371b6087b0349d3922da039188f" }
 dependency_versions:
-  /decisions/adr-129-spec-kit-pilot.md: { by: claude-code/claude-opus-5-5, at: 2026-12-18T17:22:23Z, of: 6e937fdb/9a0cda3b }
-  /decisions/adr-131-speckit-existing-rules.md: { by: claude-code/claude-opus-5-5, at: 2026-12-18T19:15:26Z, of: 6e937fdb/9a0cda3b }
-  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:05:35Z, of: 6e937fdb/9a0cda3b }
-  /decisions/adr-138-versions-and-finalize.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:05:35Z, of: 6e937fdb/9a0cda3b }
+  /decisions/adr-129-spec-kit-pilot.md: { by: claude-code/claude-opus-5-5, at: 2026-12-18T17:22:23Z, of: 6e937fdb/41896238 }
+  /decisions/adr-131-speckit-existing-rules.md: { by: claude-code/claude-opus-5-5, at: 2026-12-18T19:15:26Z, of: 6e937fdb/41896238 }
+  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:13:22Z, of: 6e937fdb/41896238 }
+  /decisions/adr-138-versions-and-finalize.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:13:22Z, of: 6e937fdb/41896238 }
 ---
 
 # ADR-140: v4.0は、決まりをモデルで検査しながら、専用のブランチで開発する
@@ -66,6 +66,17 @@ dependency_versions:
 6. `work_events`、`event`、Backlog.mdのコネクタ
 
 skillとドキュメントの変更は、それぞれの機能に含める。
+
+### 5. ADRで決めることと、機能の仕様で決めること
+
+まれな条件までADRに書くと、組み合わせが増え、レビューの指摘が収束しない。v4.0の設計のレビューで出た指摘は、次のとおりに分ける。
+
+| 指摘の内容 | 扱い |
+| --- | --- |
+| 合意した内容が失われる。文書が誤って有効や廃止になる。ADRどうしが矛盾する | ADRとモデルを修正する |
+| エラーと案内の文言、まれな状態からの復旧の手順、表示の詳細 | `docs/STATUS.md` に一覧にし、機能の仕様を作るときに決める |
+
+指摘に条件を加えて対処する前に、その状態や操作をなくせないかを検討する。
 
 ## 理由
 

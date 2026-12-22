@@ -81,6 +81,10 @@ function invariants(s: State, t: Truth) {
   if (M.circled(s).length > 0) throw new Bad("a circle of dependencies");
   const inf = M.versions(s).filter((v) => M.inForce(s, v));
   if (inf.length > 1) throw new Bad("two versions in force");
+  // Only a merge can leave out an amendment.
+  for (const v of inf)
+    if (M.missed(s, v).length > 0)
+      throw new Bad(`${v.id} leaves out ${M.missed(s, v)}`);
   for (const d of Object.values(s.docs)) {
     const by = M.replacedBy(s, d.id)?.id;
     if (by !== t.next[d.id]) throw new Bad(`${d.id} is not replaced as told`);

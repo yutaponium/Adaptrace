@@ -8,16 +8,16 @@ depends_on:
   - /decisions/adr-040-coverage.md
   - /decisions/adr-134-document-lifecycle.md
   - /decisions/adr-138-versions-and-finalize.md
-created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:05:37Z }
-modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:05:37Z }
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:05:37Z }
+created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:13:24Z }
+modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:13:24Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:13:24Z }
 content_sha256: { frontmatter: "v1:a721c6118be43c2cfcfe1b7a660d535c807a7a6a7369a44e79ff325074c0c61b", body: "v1:9dc5f748162326ef36be0f9f1546a3dc91d533087017ce56f284bcfdb310e87f" }
 dependency_versions:
   /decisions/adr-023-changes-key.md: { by: claude-code/opus-5.5, at: 2026-11-25T18:30:00+09:00, of: a721c611/9dc5f748 }
   /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: a721c611/9dc5f748 }
   /decisions/adr-040-coverage.md: { by: claude-code/claude-opus-5-5, at: 2026-11-26T18:38:34+09:00, of: a721c611/9dc5f748 }
-  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:05:35Z, of: a721c611/9dc5f748 }
-  /decisions/adr-138-versions-and-finalize.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:05:35Z, of: a721c611/9dc5f748 }
+  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:13:22Z, of: a721c611/9dc5f748 }
+  /decisions/adr-138-versions-and-finalize.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:13:22Z, of: a721c611/9dc5f748 }
 ---
 
 # ADR-139: 要件定義書は項目に分けて持ち、変更要求から版までをつなぐ
