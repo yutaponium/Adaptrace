@@ -295,13 +295,17 @@ test("a decision can take over an amendment to the one it supersedes", () => {
   expect(finalize("d2")(s)).toMatchObject({ ok: true });
 });
 
-test("a replacement in the middle of a chain is not taken back", () => {
+test("one write takes back a replacement, also in the middle of a chain", () => {
   const s = play([
     ...["a", "b", "c"].map((id) => add(id, "work")),
     (s) => M.supersede(s, "a", "b"),
     (s) => M.supersede(s, "b", "c"),
   ]);
-  expect(M.unsupersede(s, "b")).toMatchObject({ why: "later-first" });
+  const back = M.apply(s, M.unsupersede(s, "b"), 1);
+  const phases = ["a", "b", "c"].map((id) =>
+    M.phase(back, back.docs[id] as M.Doc),
+  );
+  expect(phases).toEqual(["updating", "retired", "updating"]);
 });
 
 test("a version records the change requests it was agreed under", () => {

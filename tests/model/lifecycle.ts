@@ -385,7 +385,6 @@ export function supersede(s: State, from: string, to: string): Result {
 export function unsupersede(s: State, id: string): Result {
   const d = clone(s, s.docs[id]!);
   if (d.finalized) return no("fixed-document");
-  if (later(s, id)) return no("later-first");
   const old = d.supersedes;
   d.supersedes = null;
   return settle(s, d, old);

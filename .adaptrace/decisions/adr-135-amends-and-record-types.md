@@ -10,9 +10,9 @@ depends_on:
   - /decisions/adr-092-dependency-versions.md
   - /decisions/adr-134-document-lifecycle.md
   - /decisions/adr-138-versions-and-finalize.md
-created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:54:03Z }
-modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:54:03Z }
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:54:03Z }
+created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:56:37Z }
+modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:56:37Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:56:37Z }
 content_sha256: { frontmatter: "v1:fb59ec8d724fe1f06287e6f6418aa5cf5b8d5618de68b305f2ee8ffe3189c248", body: "v1:5ebc7abea8b802596f3cc87b2b96584924247c2d7abbeb9da0e97c4c8f04f047" }
 dependency_versions:
   /decisions/adr-008-okf-alignment.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: fb59ec8d/5ebc7abe }
@@ -20,8 +20,8 @@ dependency_versions:
   /decisions/adr-082-entry-check.md: { by: claude-code/claude-opus-5-5, at: 2026-12-08T17:58:45Z, of: fb59ec8d/5ebc7abe }
   /decisions/adr-086-content-baseline.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T00:10:02Z, of: fb59ec8d/5ebc7abe }
   /decisions/adr-092-dependency-versions.md: { by: claude-code/claude-opus-5-5, at: 2026-12-11T02:48:05Z, of: fb59ec8d/5ebc7abe }
-  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:54:02Z, of: fb59ec8d/5ebc7abe }
-  /decisions/adr-138-versions-and-finalize.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:54:02Z, of: fb59ec8d/5ebc7abe }
+  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:56:37Z, of: fb59ec8d/5ebc7abe }
+  /decisions/adr-138-versions-and-finalize.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:56:37Z, of: fb59ec8d/5ebc7abe }
 ---
 
 # ADR-135: 一部の改定を `amends` で表し、書き換えない型を決める

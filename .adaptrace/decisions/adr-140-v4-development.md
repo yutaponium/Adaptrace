@@ -7,15 +7,15 @@ depends_on:
   - /decisions/adr-131-speckit-existing-rules.md
   - /decisions/adr-134-document-lifecycle.md
   - /decisions/adr-138-versions-and-finalize.md
-created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:54:06Z }
-modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:54:06Z }
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:54:06Z }
+created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:56:39Z }
+modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:56:39Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:56:39Z }
 content_sha256: { frontmatter: "v1:6e937fdb27c43c4008b5330fd53b4e7784b34b43b7235d13f404eb6c8e4fa429", body: "v1:9a0cda3bba075ef956fdef523207c4a217e04e31548e8d04049d49300fe0f8f2" }
 dependency_versions:
   /decisions/adr-129-spec-kit-pilot.md: { by: claude-code/claude-opus-5-5, at: 2026-12-18T17:22:23Z, of: 6e937fdb/9a0cda3b }
   /decisions/adr-131-speckit-existing-rules.md: { by: claude-code/claude-opus-5-5, at: 2026-12-18T19:15:26Z, of: 6e937fdb/9a0cda3b }
-  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:54:02Z, of: 6e937fdb/9a0cda3b }
-  /decisions/adr-138-versions-and-finalize.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:54:02Z, of: 6e937fdb/9a0cda3b }
+  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:56:37Z, of: 6e937fdb/9a0cda3b }
+  /decisions/adr-138-versions-and-finalize.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:56:37Z, of: 6e937fdb/9a0cda3b }
 ---
 
 # ADR-140: v4.0は、決まりをモデルで検査しながら、専用のブランチで開発する

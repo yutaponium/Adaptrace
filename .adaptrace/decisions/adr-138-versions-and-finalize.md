@@ -9,9 +9,9 @@ depends_on:
   - /decisions/adr-056-meeting-path.md
   - /decisions/adr-086-content-baseline.md
   - /decisions/adr-134-document-lifecycle.md
-created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:54:02Z }
-modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:54:02Z }
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:54:02Z }
+created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:56:37Z }
+modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:56:37Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:56:37Z }
 content_sha256: { frontmatter: "v1:8ca068f4cee6c803a30a89e933c0b2f36661c5d00bb9de4e90c3b5740e818e63", body: "v1:609a590f65f754ffb8339a357fccfb73f36576679d63b6d3aa6dac927aafb116" }
 dependency_versions:
   /decisions/adr-022-resource-freshness.md: { by: claude-code/opus-5.5, at: 2026-11-25T22:00:00+09:00, of: 8ca068f4/609a590f }
@@ -19,7 +19,7 @@ dependency_versions:
   /decisions/adr-053-supersede-command.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T00:30:03+09:00, of: 8ca068f4/609a590f }
   /decisions/adr-056-meeting-path.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T03:37:50+09:00, of: 8ca068f4/609a590f }
   /decisions/adr-086-content-baseline.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T00:10:02Z, of: 8ca068f4/609a590f }
-  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:54:02Z, of: 8ca068f4/609a590f }
+  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:56:37Z, of: 8ca068f4/609a590f }
 ---
 
 # ADR-138: 合意した内容を版の文書として残し、確定と取り消しを記録する
