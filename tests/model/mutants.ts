@@ -28,6 +28,7 @@ export const RARE = [
   "member-draft",
   "amended-since",
   "member-of-version",
+  "amended-root",
 ];
 
 // The violation the first of `walks` walks finds without `rule`, or null.

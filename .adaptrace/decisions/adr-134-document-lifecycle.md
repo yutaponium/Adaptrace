@@ -14,9 +14,9 @@ depends_on:
   - /decisions/adr-098-meaning-without-body.md
   - /decisions/adr-130-record-quick-fix.md
   - /decisions/adr-132-source-layers.md
-created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:13:22Z }
-modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:13:22Z }
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:13:22Z }
+created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:18:02Z }
+modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:18:02Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:18:02Z }
 content_sha256: { frontmatter: "v1:ba28fa6281fdb8c18a36f52d3584a0666b4eefd8fb28c2326bf896d8b7179b0e", body: "v1:675612223a73fb9d385ae7feaf79bf213682f8e82ca69713234e371f6b70fb75" }
 dependency_versions:
   /decisions/adr-008-okf-alignment.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: ba28fa62/67561222 }

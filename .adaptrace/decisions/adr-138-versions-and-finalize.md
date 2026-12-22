@@ -9,17 +9,17 @@ depends_on:
   - /decisions/adr-056-meeting-path.md
   - /decisions/adr-086-content-baseline.md
   - /decisions/adr-134-document-lifecycle.md
-created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:13:22Z }
-modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:13:22Z }
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:13:22Z }
-content_sha256: { frontmatter: "v1:8ca068f4cee6c803a30a89e933c0b2f36661c5d00bb9de4e90c3b5740e818e63", body: "v1:0ea2e9bde94939058ecf5731a8b8b7981b0c0080192ae1fa9f256ba1302f7aeb" }
+created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:18:02Z }
+modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:18:02Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:18:02Z }
+content_sha256: { frontmatter: "v1:8ca068f4cee6c803a30a89e933c0b2f36661c5d00bb9de4e90c3b5740e818e63", body: "v1:e2f503f5adf831de3d414d31a399056d3d96916221714f0ff45d33185482ce7a" }
 dependency_versions:
-  /decisions/adr-022-resource-freshness.md: { by: claude-code/opus-5.5, at: 2026-11-25T22:00:00+09:00, of: 8ca068f4/0ea2e9bd }
-  /decisions/adr-029-no-git-dates.md: { by: claude-code/opus-5.5, at: 2026-11-26T01:02:35+09:00, of: 8ca068f4/0ea2e9bd }
-  /decisions/adr-053-supersede-command.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T00:30:03+09:00, of: 8ca068f4/0ea2e9bd }
-  /decisions/adr-056-meeting-path.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T03:37:50+09:00, of: 8ca068f4/0ea2e9bd }
-  /decisions/adr-086-content-baseline.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T00:10:02Z, of: 8ca068f4/0ea2e9bd }
-  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:13:22Z, of: 8ca068f4/0ea2e9bd }
+  /decisions/adr-022-resource-freshness.md: { by: claude-code/opus-5.5, at: 2026-11-25T22:00:00+09:00, of: 8ca068f4/e2f503f5 }
+  /decisions/adr-029-no-git-dates.md: { by: claude-code/opus-5.5, at: 2026-11-26T01:02:35+09:00, of: 8ca068f4/e2f503f5 }
+  /decisions/adr-053-supersede-command.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T00:30:03+09:00, of: 8ca068f4/e2f503f5 }
+  /decisions/adr-056-meeting-path.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T03:37:50+09:00, of: 8ca068f4/e2f503f5 }
+  /decisions/adr-086-content-baseline.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T00:10:02Z, of: 8ca068f4/e2f503f5 }
+  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:18:02Z, of: 8ca068f4/e2f503f5 }
 ---
 
 # ADR-138: 合意した内容を版の文書として残し、確定と取り消しを記録する
@@ -215,6 +215,7 @@ adaptrace finalize agreements/覚書-001.md --by human:sato --write
 | --- | --- |
 | `supersedes` か `amends` を書けない型の文書である。対象の型も同じ | 断る。更新中の文書は、内容の修正を案内する（ADR-134） |
 | `supersedes` か `amends` の対象が、効力のある文書でない | 断る。効力があるのは、固定で、却下されていない文書だけである |
+| `amends` の対象が、廃止した文書を改めている | 断る。置き換えた新しい文書を改めるよう案内する（ADR-135） |
 | `amends` を持つ文書を置き換えるのに、同じ文書を `amends` で指していない | 断る。覚書を新しい覚書で置き換えたときに、版との関係が切れるためである |
 | 確定する文書に、記録のない変更がある | 断る。先に記録する |
 | 版の下書きが、暫定版である | 断る。理由を示し、`snapshot` のやり直しを案内する |

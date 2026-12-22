@@ -467,6 +467,9 @@ export function walk(n: number, steps: number): string[] | null {
         go(`finalize ${d.id} ${res}${ch.length ? ` --member ${ch}` : ""}`, r)
       ) {
         t.fixed[d.id] = s.docs[d.id]!.recorded;
+        if (res === "accepted")
+          for (let up = d.amends; up; up = s.docs[up]!.amends)
+            if (t.next[up]) throw new Bad(`${d.id} amends what ${up} was`);
         if (res === "accepted" && d.supersedes) t.next[d.supersedes] = d.id;
         // What a memo is told to agree is agreed.
         const now = M.agreed(s);

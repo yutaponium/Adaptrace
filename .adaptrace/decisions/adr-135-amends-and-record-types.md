@@ -10,18 +10,18 @@ depends_on:
   - /decisions/adr-092-dependency-versions.md
   - /decisions/adr-134-document-lifecycle.md
   - /decisions/adr-138-versions-and-finalize.md
-created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:13:23Z }
-modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:13:23Z }
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:13:23Z }
-content_sha256: { frontmatter: "v1:fb59ec8d724fe1f06287e6f6418aa5cf5b8d5618de68b305f2ee8ffe3189c248", body: "v1:c9f597d283c24cf6b8258963c3218fcf1d87823e8dfc8407a0cab9c143da7a70" }
+created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:18:03Z }
+modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:18:03Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:18:03Z }
+content_sha256: { frontmatter: "v1:fb59ec8d724fe1f06287e6f6418aa5cf5b8d5618de68b305f2ee8ffe3189c248", body: "v1:dbe9f12f7c695e211ae7ce5781fd03a0a73c6867d42b081013fa58ea9817d8fe" }
 dependency_versions:
-  /decisions/adr-008-okf-alignment.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: fb59ec8d/c9f597d2 }
-  /decisions/adr-061-basis-for-old-adrs.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T19:36:35+09:00, of: fb59ec8d/c9f597d2 }
-  /decisions/adr-082-entry-check.md: { by: claude-code/claude-opus-5-5, at: 2026-12-08T17:58:45Z, of: fb59ec8d/c9f597d2 }
-  /decisions/adr-086-content-baseline.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T00:10:02Z, of: fb59ec8d/c9f597d2 }
-  /decisions/adr-092-dependency-versions.md: { by: claude-code/claude-opus-5-5, at: 2026-12-11T02:48:05Z, of: fb59ec8d/c9f597d2 }
-  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:13:22Z, of: fb59ec8d/c9f597d2 }
-  /decisions/adr-138-versions-and-finalize.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:13:22Z, of: fb59ec8d/c9f597d2 }
+  /decisions/adr-008-okf-alignment.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: fb59ec8d/dbe9f12f }
+  /decisions/adr-061-basis-for-old-adrs.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T19:36:35+09:00, of: fb59ec8d/dbe9f12f }
+  /decisions/adr-082-entry-check.md: { by: claude-code/claude-opus-5-5, at: 2026-12-08T17:58:45Z, of: fb59ec8d/dbe9f12f }
+  /decisions/adr-086-content-baseline.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T00:10:02Z, of: fb59ec8d/dbe9f12f }
+  /decisions/adr-092-dependency-versions.md: { by: claude-code/claude-opus-5-5, at: 2026-12-11T02:48:05Z, of: fb59ec8d/dbe9f12f }
+  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:18:02Z, of: fb59ec8d/dbe9f12f }
+  /decisions/adr-138-versions-and-finalize.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:18:02Z, of: fb59ec8d/dbe9f12f }
 ---
 
 # ADR-135: 一部の改定を `amends` で表し、書き換えない型を決める
@@ -43,6 +43,7 @@ dependency_versions:
 - 古い文書を `amends` で指したとき、古い文書の依存元すべてを見直しの対象にする。全部の置き換えではないため、依存関係の行き先は変えない
 - `impact` と `progress` は、改める文書から、改められた文書の依存元へもたどる。改められた文書そのものは、見直しの対象に含めない。変更要求で決定の一部を改めたときに、下流まで確認できるようにするためである
 - 改定（`amends`）のある文書を置き換えるときは、有効な改定を一覧で示す。改定の内容を新しい文書に含めたかは、人が確認する。改定の文書は元の文書を指したまま残し、見直しの対象にする。版を置き換えるときは、覚書を対象にしない
+- `amends` の対象が、さらに別の文書を改めているときは、その先もたどる。途中に廃止した文書があれば、`finalize` が断り、置き換えた新しい文書を改めるよう案内する。古い版の覚書の内容は、次の版に含まれているためである
 - `amends` を持つ文書を置き換えるときは、新しい文書も同じ文書を `amends` で指す。指していなければ、`finalize` が断る
 - 改定の文書が、さらに置き換えられるか改められたときは、`amends` をさかのぼり、元の文書の依存元も見直しの対象にする。`impact` と `progress` も、同じようにたどる
 - `amends` は、改める文書が下書きの間だけ書ける。効力は、`finalize`（ADR-138）で固定になるときに、1回だけ生じる

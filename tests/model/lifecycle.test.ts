@@ -94,6 +94,18 @@ const cases: Record<string, { why: string; steps: Step[] }> = {
       finalize("m2", "accepted", ["i1"]),
     ],
   },
+  "amended-root": {
+    why: "amended-target",
+    steps: [
+      ...agreedOnce,
+      add("m1", "memo", { amends: "v1" }),
+      finalize("m1"),
+      snapshot("v2"),
+      finalize("v2"),
+      add("m2", "memo", { amends: "m1" }),
+      finalize("m2"),
+    ],
+  },
 };
 
 test("each rule the walks seldom reach has a case of its own", () => {
@@ -300,6 +312,23 @@ test("an amendment to the version before, made on another branch, is reported", 
   // On one branch the version is made with it, also after a review.
   const inOrder = run([...memo, ...version, (s) => M.review(s, "v2", false)]);
   expect(M.missed(inOrder, inOrder.docs.v2 as M.Doc)).toEqual([]);
+});
+
+test("a memo to a version that was replaced is not amended further", () => {
+  const memo = [add("m1", "memo", { amends: "v1" }), finalize("m1")];
+  const further = add("m2", "memo", { amends: "m1" });
+  const before = play([...agreedOnce, ...memo, further]);
+  expect(finalize("m2")(before)).toMatchObject({ ok: true });
+  const after = play([
+    ...agreedOnce,
+    ...memo,
+    snapshot("v2"),
+    finalize("v2"),
+    further,
+    add("m3", "memo", { amends: "v2" }),
+  ]);
+  expect(finalize("m2")(after)).toEqual({ ok: false, why: "amended-target" });
+  expect(finalize("m3")(after)).toMatchObject({ ok: true });
 });
 
 test("circles of dependencies are taken apart one by one", () => {

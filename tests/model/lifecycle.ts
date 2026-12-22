@@ -77,6 +77,15 @@ const rejected = (d: Doc) => d.finalized?.result === "rejected";
 export const inForce = (s: State, d: Doc) =>
   phase(s, d) === "fixed" && !rejected(d);
 
+// Whether `d` can be amended: it is in force, and so is all that it amends in
+// turn. The memo to a version that was replaced is part of the next version,
+// so the next version is the one to amend.
+const amendable = (s: State, d: Doc): boolean => {
+  if (!inForce(s, d)) return false;
+  const up = d.finalized?.amends;
+  return !up || !on("amended-root") || amendable(s, s.docs[up]!);
+};
+
 // The document a dependency on `id` leads to now: what superseded it, and so
 // on, but never the dependent itself.
 export function follow(s: State, id: string, me = ""): string {
@@ -438,7 +447,7 @@ export function finalize(
   }
   if (result === "accepted" && d.amends) {
     const t = s.docs[d.amends]!;
-    if (!inForce(s, t)) return no("amended-target");
+    if (!amendable(s, t)) return no("amended-target");
     if (chosen.length > 0 && t.kind !== "version" && on("member-of-version"))
       return no("member-of-version");
     const before = agreed(s);
