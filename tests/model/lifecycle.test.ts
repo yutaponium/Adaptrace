@@ -94,14 +94,6 @@ const cases: Record<string, { why: string; steps: Step[] }> = {
       finalize("m2", "accepted", ["i1"]),
     ],
   },
-  "in-effect": {
-    why: "remove-supersedes",
-    steps: [
-      add("a", "work"),
-      add("b", "work", { statusDraft: true, supersedes: "a" }),
-      (s) => M.setStatus(s, "b", "deprecated"),
-    ],
-  },
 };
 
 test("each rule the walks seldom reach has a case of its own", () => {
@@ -221,56 +213,31 @@ test("replacing is refused when the dependencies would lead in a circle", () => 
   expect(M.revoke(s, "d2")).toEqual({ ok: false, why: "cycle" });
 });
 
-test("a version needs the approval of what replaced its change request", () => {
-  const with2 = (r: "approved" | "rejected") =>
-    play([
-      add("cr1", "cr"),
-      (s) => M.decide(s, "cr1", r === "approved" ? "rejected" : "approved"),
-      add("i1", "item", { deps: ["cr1"] }),
-      add("cr2", "cr"),
-      (s) => M.decide(s, "cr2", r),
-      (s) => M.supersede(s, "cr1", "cr2"),
-      (s) => M.review(s, "i1", false),
-      snapshot("v1"),
-    ]);
-  expect(finalize("v1")(with2("approved"))).toMatchObject({ ok: true });
-  expect(finalize("v1")(with2("rejected"))).toMatchObject({
-    why: "not-approved",
-  });
-});
-
-test("a draft version follows a change request that is put back", () => {
+test("only kinds that are finalized supersede, are superseded or amend", () => {
   const s = play([
+    ...agreedOnce,
+    add("w", "work"),
     add("cr1", "cr"),
-    (s) => M.decide(s, "cr1", "rejected"),
-    add("i1", "item", { deps: ["cr1"] }),
-    add("cr2", "cr"),
-    (s) => M.decide(s, "cr2", "approved"),
-    (s) => M.supersede(s, "cr1", "cr2"),
-    (s) => M.review(s, "i1", false),
-    snapshot("v1"),
-    (s) => M.unsupersede(s, "cr2"),
+    add("d1", "decision"),
+    finalize("d1"),
   ]);
-  expect(finalize("v1")(s)).toMatchObject({ why: "not-approved" });
-});
-
-test("a change request is replaced only by a change request", () => {
-  const s = play([add("cr1", "cr"), add("w", "work")]);
-  expect(M.supersede(s, "cr1", "w")).toMatchObject({ why: "another-kind" });
-});
-
-test("supersede has effect while the new document is no draft", () => {
-  const s = play([
-    ...["a", "b"].map((id) => add(id, "work")),
-    (s) => M.supersede(s, "a", "b"),
-  ]);
-  const phaseOf = (s: M.State) => M.phase(s, s.docs.a as M.Doc);
-  expect(phaseOf(s)).toBe("retired");
-  expect(phaseOf(M.apply(s, M.setStatus(s, "b", "deprecated")))).toBe(
-    "retired",
-  );
-  expect(phaseOf(M.apply(s, M.setStatus(s, "b", "draft")))).toBe("updating");
-  expect(phaseOf(M.apply(s, M.unsupersede(s, "b")))).toBe("updating");
+  const why = (kind: M.Kind, extra: Partial<M.Doc>) => {
+    const r = add("n", kind, extra)(s);
+    return r.ok ? null : r.why;
+  };
+  expect(why("work", { supersedes: "w" })).toBe("edit-instead");
+  expect(why("cr", { supersedes: "cr1" })).toBe("edit-instead");
+  expect(why("work", { supersedes: "d1" })).toBe("edit-instead");
+  expect(why("decision", { supersedes: "w" })).toBe("edit-instead");
+  expect(why("decision", { amends: "i1" })).toBe("edit-instead");
+  expect(why("decision", { supersedes: "v1" })).toBe("another-kind");
+  expect(why("decision", { supersedes: "d1" })).toBeNull();
+  expect(why("memo", { amends: "v1" })).toBeNull();
+  // Written by hand it has no effect, and the finalize looks again.
+  const byHand = play([add("w", "work"), add("d2", "decision")]);
+  (byHand.docs.d2 as M.Doc).supersedes = "w";
+  expect(M.phase(byHand, byHand.docs.w as M.Doc)).toBe("updating");
+  expect(finalize("d2")(byHand)).toMatchObject({ why: "edit-instead" });
 });
 
 test("a key changed after the finalize replaces nothing", () => {
@@ -295,63 +262,26 @@ test("a decision can take over an amendment to the one it supersedes", () => {
   expect(finalize("d2")(s)).toMatchObject({ ok: true });
 });
 
-test("one write takes back a replacement, also in the middle of a chain", () => {
-  const s = play([
-    ...["a", "b", "c"].map((id) => add(id, "work")),
-    (s) => M.supersede(s, "a", "b"),
-    (s) => M.supersede(s, "b", "c"),
-  ]);
-  const back = M.apply(s, M.unsupersede(s, "b"), 1);
-  const phases = ["a", "b", "c"].map((id) =>
-    M.phase(back, back.docs[id] as M.Doc),
-  );
-  expect(phases).toEqual(["updating", "retired", "updating"]);
-});
-
-test("a version records the change requests it was agreed under", () => {
-  const s = play([
-    add("cr1", "cr"),
-    add("i1", "item", { deps: ["cr1"] }),
-    add("cr2", "cr"),
-    (s) => M.decide(s, "cr2", "approved"),
-    (s) => M.supersede(s, "cr1", "cr2"),
-    (s) => M.review(s, "i1", false),
-    snapshot("v1"),
-    finalize("v1"),
-    (s) => M.unsupersede(s, "cr2"),
-  ]);
-  expect(s.docs.v1?.finalized?.requests).toEqual(["cr2"]);
-});
-
-test("finalized documents that replace each other can be revoked", () => {
+// What two branches merged can leave, which no command makes by itself. A
+// finalize replaces only what was finalized before it, so there is no ring.
+test("two that replaced the same document are told apart by one revoke", () => {
   const s = play(
-    ["d1", "d2"].flatMap((id) => [add(id, "decision"), finalize(id)]),
+    ["d1", "d2", "d3"].flatMap((id) => [add(id, "decision"), finalize(id)]),
   );
-  for (const [id, old] of [
-    ["d1", "d2"],
-    ["d2", "d1"],
-  ] as const) {
+  for (const id of ["d2", "d3"]) {
     const d = s.docs[id] as M.Doc;
-    if (d.finalized) d.finalized.supersedes = old;
+    d.supersedes = "d1";
+    if (d.finalized) d.finalized.supersedes = "d1";
   }
-  const back = M.apply(s, M.revoke(s, "d2"));
-  expect(M.phase(back, back.docs.d1 as M.Doc)).toBe("fixed");
+  for (const [gone, left] of [
+    ["d2", "d3"],
+    ["d3", "d2"],
+  ] as const)
+    expect(M.follow(M.apply(s, M.revoke(s, gone)), "d1")).toBe(left);
 });
 
-// What two branches merged can leave, which no command makes by itself.
-test("a ring of replacements and circles of dependencies are taken apart", () => {
-  const ring = play(["a", "b", "c"].map((id) => add(id, "work")));
-  for (const [id, old] of [
-    ["b", "a"],
-    ["c", "b"],
-    ["a", "c"],
-  ] as const)
-    (ring.docs[id] as M.Doc).supersedes = old;
-  expect(M.follow(ring, "a")).toBe("c");
-  const open = M.apply(ring, M.unsupersede(ring, "a"));
-  expect(M.phase(open, open.docs.c as M.Doc)).toBe("updating");
-
-  const s = play(["a", "b", "c", "d"].map((id) => add(id, "work")));
+test("circles of dependencies are taken apart one by one", () => {
+  const s = play(["a", "b", "c", "d", "e"].map((id) => add(id, "work")));
   for (const [id, to] of [
     ["a", "b"],
     ["b", "a"],
@@ -360,9 +290,9 @@ test("a ring of replacements and circles of dependencies are taken apart", () =>
   ] as const)
     (s.docs[id] as M.Doc).deps = [to];
   expect(M.circled(s)).toEqual(["a", "b", "c", "d"]);
-  // What was there does not let a new one in.
-  const more = M.apply(s, M.create(s, M.blank("e", "work", 9)));
-  const onward = M.apply(more, M.link(more, "e", "a"));
+  // What was there lets others go on, but no new one in.
+  const onward = M.apply(s, M.link(s, "e", "a"));
+  expect(onward.docs.e?.deps).toEqual(["a"]);
   expect(M.link(onward, "a", "e")).toMatchObject({ why: "cycle" });
   const half = M.apply(s, M.link(s, "a", "b", true));
   expect(M.circled(M.apply(half, M.link(half, "c", "d", true)))).toEqual([]);

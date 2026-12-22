@@ -204,6 +204,17 @@ export function walk(n: number, steps: number): string[] | null {
     t.made[id] = { gone: gone.map((i) => i.id), at: lengths() };
   };
   const by = (f: (d: Doc) => boolean) => pick(Object.values(s.docs).filter(f));
+  // review what is to review
+  const reviewNext = () => {
+    const d = by(
+      (d) =>
+        M.phase(s, d) !== "retired" &&
+        (M.unrecorded(d) || M.stale(s, d).length > 0),
+    );
+    if (!d) return;
+    const m = M.unrecorded(d);
+    review(d.id, m);
+  };
   const ops: (() => void)[] = [
     // new change request
     () => {
@@ -243,17 +254,7 @@ export function walk(n: number, steps: number): string[] | null {
       t.causes[i.id]!.push({ body: b, cause: c?.id ?? null });
       if (rnd() < 0.8) review(i.id, true);
     },
-    // review what is to review
-    () => {
-      const d = by(
-        (d) =>
-          M.phase(s, d) !== "retired" &&
-          (M.unrecorded(d) || M.stale(s, d).length > 0),
-      );
-      if (!d) return;
-      const m = M.unrecorded(d);
-      review(d.id, m);
-    },
+    reviewNext,
     // take an item back to what was agreed
     () => {
       const i = by((d) => d.kind === "item" && M.phase(s, d) === "updating");
@@ -271,35 +272,15 @@ export function walk(n: number, steps: number): string[] | null {
       t.causes[d.id] = [{ body: d.body, cause: null }];
       log.push(`new ${d.id} (draft)`);
     },
-    // replace a document of a kind that is not finalized
+    // supersede or amend a document, whatever the kinds of the two
     () => {
-      const kind = rnd() < 0.6 ? "work" : "cr";
-      const work = (d: Doc) => d.kind === kind && M.phase(s, d) === "updating";
-      const a = by(work);
-      const b = by(work);
-      if (!a || !b) return;
-      const r = M.supersede(s, a.id, b.id);
-      crash(s, r, `supersede ${a.id}`);
-      if (go(`supersede ${a.id} ${b.id}`, r)) t.next[a.id] = b.id;
-    },
-    // take that back
-    () => {
-      const d = by((x) => ["work", "cr"].includes(x.kind) && !!x.supersedes);
-      if (!d) return;
-      const [old, r] = [d.supersedes!, M.unsupersede(s, d.id)];
-      crash(s, r, `link ${d.id} --remove supersedes`);
-      if (go(`link ${d.id} --remove supersedes=${old}`, r))
-        if (t.next[old] === d.id) delete t.next[old];
-    },
-    // new draft that supersedes, once approved
-    () => {
-      const o = by((x) => x.kind === "work" && M.phase(s, x) === "updating");
-      if (!o) return;
-      const d = M.blank(`x${++k}`, "work", s.clock);
-      d.statusDraft = true;
-      d.supersedes = o.id;
-      add(d);
-      log.push(`new ${d.id} (draft) supersedes=${o.id}`);
+      const [o, like] = [by(() => true)!, by((x) => x.kind !== "version")!];
+      const d = M.blank(`y${++k}`, like.kind, s.clock);
+      d[rnd() < 0.5 ? "supersedes" : "amends"] = o.id;
+      const r = M.create(s, d);
+      if (r.ok && !(M.needsFinalize(o) && M.needsFinalize(d)))
+        throw new Bad(`${d.kind} replaces or amends ${o.kind}`);
+      if (!r.ok) count.refused.set(r.why, (count.refused.get(r.why) ?? 0) + 1);
     },
     // link a document to another
     () => {
@@ -334,12 +315,7 @@ export function walk(n: number, steps: number): string[] | null {
       if (!d) return;
       const to = pick(["deprecated", "draft", null] as const)!;
       const p = M.phase(s, d);
-      const r = M.setStatus(s, d.id, to);
-      crash(s, r, `set ${d.id}`);
-      if (!go(`set ${d.id} status=${to}`, r)) return;
-      if (d.supersedes && to === null) t.next[d.supersedes] = d.id;
-      if (d.supersedes && to === "draft" && t.next[d.supersedes] === d.id)
-        delete t.next[d.supersedes];
+      if (!go(`set ${d.id} status=${to}`, M.setStatus(s, d.id, to))) return;
       if (
         d.kind === "item" &&
         (p === "retired") !== (M.phase(s, s.docs[d.id]!) === "retired")
@@ -406,6 +382,7 @@ export function walk(n: number, steps: number): string[] | null {
   ];
   // Those on documents that are finalized, walked alone half of the time.
   const focus: (() => void)[] = [
+    reviewNext,
     // new decision, which may supersede or amend another
     () => {
       const d = M.blank(`d${++k}`, "decision", s.clock);

@@ -23,7 +23,6 @@ export interface Doc {
     revoked: boolean;
     supersedes: string | null; // what it put in effect, kept from later edits
     amends: string | null;
-    requests: string[]; // the change requests whose approval was judged
     members: Record<string, number | null>;
   };
   snapshot: null | {
@@ -47,18 +46,12 @@ const on = (r: string) => !off.has(r);
 
 export const needsFinalize = (d: Doc) =>
   ["decision", "memo", "version"].includes(d.kind);
-// What a document replaces and amends now. It is written in that document
-// alone, so that one write settles it: the documents it supersedes, amends or
-// is depended on through are worked out, not rewritten. A kind that is not
-// finalized replaces as soon as it is no draft.
+// What a document replaces and amends now. Only a finalize puts it in effect,
+// and it is written in that document alone, so that one write settles it: the
+// documents it supersedes, amends or is depended on through are worked out, not
+// rewritten. What is not finalized is changed, not replaced.
 const replaces = (d: Doc): string | null =>
-  d.finalized
-    ? d.finalized.revoked
-      ? null
-      : d.finalized.supersedes
-    : needsFinalize(d) || (d.statusDraft && on("draft-replaces"))
-      ? null
-      : d.supersedes;
+  d.finalized && !d.finalized.revoked ? d.finalized.supersedes : null;
 export const replacedBy = (s: State, id: string): Doc | null =>
   Object.values(s.docs).find((x) => replaces(x) === id) ?? null;
 // Retired by a person: a status beside superseded_by is only a copy.
@@ -91,7 +84,7 @@ export function follow(s: State, id: string, me = ""): string {
   const passed = [id];
   for (;;) {
     const next = replacedBy(s, passed.at(-1)!);
-    // Two branches merged can make documents replace each other: stop there.
+    // No command makes a ring. One written by hand has to end somewhere.
     if (!next || next.id === me || passed.includes(next.id))
       return passed.at(-1)!;
     passed.push(next.id);
@@ -154,22 +147,29 @@ function clone(s: State, d: Doc): Doc {
   return n;
 }
 // The document that settles it first, then the copy in the one it supersedes.
-function settle(
-  s: State,
-  d: Doc,
-  other = d.finalized?.supersedes ?? d.supersedes,
-): Result {
+function settle(s: State, d: Doc): Result {
   const after = { ...s, docs: { ...s.docs, [d.id]: d } };
-  const old = other ? s.docs[other] : undefined;
+  const old = d.finalized?.supersedes ? s.docs[d.finalized.supersedes] : null;
   const copies: Write[] = old ? [[old.id, clone(after, old)]] : [];
   const writes: Write[] = [[d.id, d], ...copies];
-  return uncircled(s, ok(on("settle-first") ? writes : writes.reverse()));
+  return ok(on("settle-first") ? writes : writes.reverse());
 }
 const ok = (writes: Write[]): Result => ({ ok: true, writes });
 const no = (why: string): Result => ({ ok: false, why });
-// Whether a change request, or what replaced it, is approved.
-export const approved = (s: State, id: string) =>
-  decided(s.docs[follow(s, id)]!);
+// The class check of supersedes and amends, the same for every command: both
+// documents are of a kind that is finalized, and a version is superseded by a
+// version. Null, or why not.
+export function misfit(s: State, d: Doc): string | null {
+  if (!on("class")) return null;
+  for (const t of [d.supersedes, d.amends])
+    if (t && !(needsFinalize(d) && needsFinalize(s.docs[t]!)))
+      return "edit-instead";
+  const old = d.supersedes ? s.docs[d.supersedes]! : d;
+  return (old.kind === "version") === (d.kind === "version")
+    ? null
+    : "another-kind";
+}
+export const approved = (s: State, id: string) => decided(s.docs[id]!);
 // The live documents whose dependencies lead back to them.
 export function circled(s: State): string[] {
   const next = (id: string) => {
@@ -189,39 +189,13 @@ export function circled(s: State): string[] {
     return false;
   });
 }
-// Every command that changes where a dependency leads ends here. A circle that
-// was there, from two branches merged, does not keep it from being taken out.
-function uncircled(s: State, r: Result): Result {
-  if (!r.ok || !on("cycle")) return r;
-  const after = circled(apply(s, r));
-  if (after.length === 0) return r;
-  const before = circled(s);
-  return after.every((id) => before.includes(id)) ? r : no("cycle");
-}
-// Whether something later rests on `id`. In a ring of replacements, which two
-// branches merged can leave, nothing is later.
-function later(s: State, id: string): boolean {
-  if (amendedBy(s, id).length > 0) return true;
-  const passed: string[] = [];
-  let at = replacedBy(s, id)?.id;
-  while (at && at !== id && !passed.includes(at)) {
-    passed.push(at);
-    at = replacedBy(s, at)?.id;
-  }
-  return passed.length > 0 && at !== id;
-}
-// Why `d` cannot replace what it supersedes, or null.
-function unfit(s: State, d: Doc): string | null {
-  const old = s.docs[d.supersedes!]!;
-  if (old.id === d.id) return "already";
-  if ((old.kind === "cr") !== (d.kind === "cr")) return "another-kind";
-  return needsFinalize(d)
-    ? inForce(s, old)
-      ? null
-      : "superseded-target"
-    : phase(s, old) === "updating"
-      ? null
-      : "superseded-target";
+// Every command that changes where a dependency leads ends here. `id` is where
+// it leads from now on, or the document it was added to: a new circle always
+// goes through that one. Taking a dependency out is never refused.
+function uncircled(s: State, r: Result, id: string | null): Result {
+  return r.ok && id && on("cycle") && circled(apply(s, r)).includes(id)
+    ? no("cycle")
+    : r;
 }
 export const versions = (s: State) =>
   Object.values(s.docs).filter((d) => d.kind === "version");
@@ -309,10 +283,10 @@ const see = (s: State, d: Doc) => {
 export function create(s: State, d: Doc): Result {
   if (d.deps.some((t) => s.docs[t]!.kind === "version"))
     return no("version-as-dependency");
-  const why = replaces(d) ? unfit(s, d) : null;
+  const why = misfit(s, d);
   if (why) return no(why);
   see(s, d);
-  return settle(s, d);
+  return ok([[d.id, d]]);
 }
 export function edit(s: State, id: string, body: number): Result {
   // by hand
@@ -341,8 +315,10 @@ export function link(s: State, id: string, to: string, remove = false): Result {
   if (remove) {
     d.deps = d.deps.filter((t) => t !== to);
     delete d.seen[to];
-  } else if (!d.deps.includes(to)) d.deps.push(to); // not seen yet: to review
-  return uncircled(s, ok([[id, d]]));
+    return ok([[id, d]]);
+  }
+  if (!d.deps.includes(to)) d.deps.push(to); // not seen yet: to review
+  return uncircled(s, ok([[id, d]]), id);
 }
 export function setStatus(
   s: State,
@@ -352,42 +328,20 @@ export function setStatus(
   const d = clone(s, s.docs[id]!);
   const p = phase(s, d);
   if (p === "retired") {
-    if (replacedBy(s, id) || d.finalized) return no("cannot-reopen");
+    if (d.finalized) return no("cannot-reopen");
     if (to === "deprecated") return no("already");
     d.deprecated = false;
     d.statusDraft = to === "draft";
-    return settle(s, d);
+    return uncircled(s, ok([[id, d]]), id);
   }
   if (to === "deprecated") {
-    // Retired, it would no longer be told from a document that replaced.
-    if (p === "draft" && !needsFinalize(d) && d.supersedes && on("in-effect"))
-      return no("remove-supersedes");
     d.deprecated = true;
     d.statusDraft = false;
     return ok([[id, d]]);
   }
   if (p === "fixed" || needsFinalize(d)) return no("finalize-needed");
   d.statusDraft = to === "draft";
-  const why = p === "draft" && replaces(d) ? unfit(s, d) : null;
-  return why ? no(why) : settle(s, d);
-}
-// Replaces a document of a kind that is not finalized.
-export function supersede(s: State, from: string, to: string): Result {
-  const d = clone(s, s.docs[to]!);
-  if (needsFinalize(d) || phase(s, d) !== "updating")
-    return no("finalize-needed");
-  if (d.supersedes) return no("already");
-  d.supersedes = from;
-  const why = unfit(s, d);
-  return why ? no(why) : settle(s, d);
-}
-// link --remove supersedes: takes that back.
-export function unsupersede(s: State, id: string): Result {
-  const d = clone(s, s.docs[id]!);
-  if (d.finalized) return no("fixed-document");
-  const old = d.supersedes;
-  d.supersedes = null;
-  return settle(s, d, old);
+  return ok([[id, d]]);
 }
 export function decide(
   s: State,
@@ -450,6 +404,8 @@ export function finalize(
 ): Result {
   const d = clone(s, s.docs[id]!);
   if (phase(s, d) !== "draft" || !needsFinalize(d)) return no("not-a-draft");
+  const why = misfit(s, d);
+  if (why) return no(why);
   const members: Record<string, number | null> = {};
   if (d.kind === "version") {
     if (result === "rejected") return no("use-deprecated");
@@ -460,8 +416,7 @@ export function finalize(
   } else if (unrecorded(d)) return no("unrecorded");
   if (result === "accepted" && d.supersedes) {
     const t = s.docs[d.supersedes]!;
-    const why = unfit(s, d);
-    if (why) return no(why);
+    if (!inForce(s, t)) return no("superseded-target");
     if (t.amends && d.amends !== t.amends) return no("amends-lost");
   }
   if (result === "accepted" && d.amends) {
@@ -494,20 +449,18 @@ export function finalize(
     revoked: false,
     supersedes,
     amends,
-    requests: d.deps
-      .map((t) => follow(s, t))
-      .filter((t) => s.docs[t]!.kind === "cr"),
     members,
   };
-  return settle(s, d);
+  return uncircled(s, settle(s, d), id);
 }
 export function revoke(s: State, id: string): Result {
   const d = clone(s, s.docs[id]!);
   if (!d.finalized || d.finalized.revoked || cancelled(d))
     return no("not-finalized");
-  if (later(s, id)) return no("later-first");
+  if (replacedBy(s, id) || amendedBy(s, id).length > 0)
+    return no("later-first");
   d.finalized.revoked = true;
-  return settle(s, d);
+  return uncircled(s, settle(s, d), d.finalized.supersedes);
 }
 export function apply(s: State, r: Result, upTo = Infinity): State {
   if (!r.ok) return s;

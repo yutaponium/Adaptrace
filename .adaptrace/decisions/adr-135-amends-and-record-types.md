@@ -10,18 +10,18 @@ depends_on:
   - /decisions/adr-092-dependency-versions.md
   - /decisions/adr-134-document-lifecycle.md
   - /decisions/adr-138-versions-and-finalize.md
-created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:56:37Z }
-modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:56:37Z }
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:56:37Z }
-content_sha256: { frontmatter: "v1:fb59ec8d724fe1f06287e6f6418aa5cf5b8d5618de68b305f2ee8ffe3189c248", body: "v1:5ebc7abea8b802596f3cc87b2b96584924247c2d7abbeb9da0e97c4c8f04f047" }
+created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:05:36Z }
+modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:05:36Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:05:36Z }
+content_sha256: { frontmatter: "v1:fb59ec8d724fe1f06287e6f6418aa5cf5b8d5618de68b305f2ee8ffe3189c248", body: "v1:6ad2efa5efcd11729f7b0e40bedeb79b09f03e76fb713fad2013f09c4f1c6c7a" }
 dependency_versions:
-  /decisions/adr-008-okf-alignment.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: fb59ec8d/5ebc7abe }
-  /decisions/adr-061-basis-for-old-adrs.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T19:36:35+09:00, of: fb59ec8d/5ebc7abe }
-  /decisions/adr-082-entry-check.md: { by: claude-code/claude-opus-5-5, at: 2026-12-08T17:58:45Z, of: fb59ec8d/5ebc7abe }
-  /decisions/adr-086-content-baseline.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T00:10:02Z, of: fb59ec8d/5ebc7abe }
-  /decisions/adr-092-dependency-versions.md: { by: claude-code/claude-opus-5-5, at: 2026-12-11T02:48:05Z, of: fb59ec8d/5ebc7abe }
-  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:56:37Z, of: fb59ec8d/5ebc7abe }
-  /decisions/adr-138-versions-and-finalize.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:56:37Z, of: fb59ec8d/5ebc7abe }
+  /decisions/adr-008-okf-alignment.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: fb59ec8d/6ad2efa5 }
+  /decisions/adr-061-basis-for-old-adrs.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T19:36:35+09:00, of: fb59ec8d/6ad2efa5 }
+  /decisions/adr-082-entry-check.md: { by: claude-code/claude-opus-5-5, at: 2026-12-08T17:58:45Z, of: fb59ec8d/6ad2efa5 }
+  /decisions/adr-086-content-baseline.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T00:10:02Z, of: fb59ec8d/6ad2efa5 }
+  /decisions/adr-092-dependency-versions.md: { by: claude-code/claude-opus-5-5, at: 2026-12-11T02:48:05Z, of: fb59ec8d/6ad2efa5 }
+  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:05:35Z, of: fb59ec8d/6ad2efa5 }
+  /decisions/adr-138-versions-and-finalize.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:05:35Z, of: fb59ec8d/6ad2efa5 }
 ---
 
 # ADR-135: 一部の改定を `amends` で表し、書き換えない型を決める
@@ -55,10 +55,10 @@ dependency_versions:
 ### 2. 逆向きの印は、表示用の写しとする
 
 - 改定と置き換えの正本は、新しい文書の `amends` と `supersedes` である。効力は、新しい文書だけで判定する（ADR-134）
-- `finalize` と `supersede` は、古い文書に `amended_by`、`superseded_by` を写しとして書く。`superseded_by` には、`status: deprecated` を合わせて書く。古いファイルだけを開いた人に、改定や置き換えが分かるようにするためである
+- `finalize` は、古い文書に `amended_by`、`superseded_by` を写しとして書く。`superseded_by` には、`status: deprecated` を合わせて書く。古いファイルだけを開いた人に、改定や置き換えが分かるようにするためである
 - 写しは、どの判定にも使わない。`validate` が、計算した結果との違いを示す
 - 写しは記録のキーとし、内容のハッシュに含めない。固定した文書にも書ける
-- 移行の前からある `supersedes` には、効力が生じる。古い文書が廃止になっている組では、`migrate` が古い文書に写しを書く。`finalized` を書く文書（6を参照）には、`finalized.supersedes` も書く。下書きのまま移す文書には書かない。**新しい文書が下書きでないのに、古い文書が廃止になっていない組があれば、`migrate` は書き込みを断り、一覧を示す。** そのまま移すと、有効な文書が廃止になるためである。移行の前に、人が古い文書を廃止にするか、`supersedes` を外す
+- 移行では、文書が有効か廃止かと、どの文書に置き換えられたかを変えない。**変わる文書があれば、`migrate` は書き込まずに一覧を示す。** 更新中になる文書に `supersedes` がある場合も、一覧に含める。人が古い文書を廃止にするか、`supersedes` を外してから移す。組み合わせごとの扱いは、移行の機能の仕様で決める
 - 今の `validate` は、`superseded_by` を書き間違いとして警告する（ADR-047）。この警告をやめる
 
 ### 3. 書き換えない型を決める
@@ -144,7 +144,7 @@ dependency_versions:
 
 - 全文書の `content_sha256` が変わるので、移行のコミットの差分が大きくなる。移行だけのコミットに分けるよう、skillで案内する
 - skillが1つ増えて、13になる。新しいskillなので、試験が必要である（ADR-042）
-- 依存関係のキーを加えるので、v4.0で行う。`docs/spec/schema.md`、`migrate`、`validate`、`impact`、`link`、`supersede` を変更し、`finalize` を加える
+- 依存関係のキーを加えるので、v4.0で行う。`docs/spec/schema.md`、`migrate`、`validate`、`impact`、`link` を変更し、`finalize` を加え、`supersede` を廃止する
 - 新しい型の推奨キーとテンプレートは、実装のときに決める
 - 過去の改定には `amends` を付けない。ADR-114とADR-112などである。固定した文書には書けず、改定の経緯は `depends_on` と本文に残っているためである
 - `AGENTS.md` の、ADRを書き換えない決まりを、書き換えない型の決まりに合わせる。ADRは、承認されたら `finalize` で確定することも加える
