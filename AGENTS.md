@@ -98,7 +98,7 @@ src/             CLI とコア。層に分け、同じ層か下の層だけを�
   mcp/           5. 入口：MCPサーバーの共通の関数（shared.ts）。tools/ にツールの組ごとの登録（mcp.ts が一覧の順に呼ぶ）。cli/ と mcp/ は互いを読まない
 hooks/           Claude Codeのプラグインのhook（ADR-060）
 scripts/         リリースのビルドで使うスクリプト（依存パッケージのライセンスの一覧など）、src/ の依存の検査（check-deps.ts）、skillの共通の部分の元のファイル（skills-shared/）
-tests/           テスト。fixtures/ に検証用の OKF バンドル、skills/ にskillの試験
+tests/           テスト。fixtures/ に検証用の OKF バンドル、skills/ にskillの試験、model/ に文書の段階と版の決まりのモデル（ADR-140）
 .github/         CI、Issue / PR のテンプレート
 ```
 
@@ -168,6 +168,7 @@ tests/           テスト。fixtures/ に検証用の OKF バンドル、skills
 ## コミットとPR
 
 - **ブランチを切ってPRを作成する。** `main` に直接pushしない。マージはメンテナーが行う
+- **v4.0の変更は、`v4.0` ブランチに向けたPRにする**（ADR-140）。`v4.0` にも直接pushしない。v3.xの不具合の修正は `main` に向けたPRにし、その後で `main` を `v4.0` にマージする
 - **コミットメッセージとPRのタイトルは英語の[Conventional Commits](https://www.conventionalcommits.org/)**（`feat:`、`fix:`、`docs:`、`chore:`、`test:`、`refactor:`、`ci:`。ADR-004）。PRの本文は日本語でも英語でもよい
 - **コミットにはDCOの `Signed-off-by` を付ける**（`git commit -s`。ADR-006）。Dependabotのコミットは例外（ADR-035）
 - ワークフローのアクションは、コミットのSHAで指定し、版をコメントで示す（ADR-035）

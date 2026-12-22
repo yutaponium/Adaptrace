@@ -2,7 +2,7 @@
 
 最新の状況と、次にやること。`AGENTS.md` と食い違う場合はこのファイルを優先する。
 
-最終更新：2026-12-19
+最終更新：2026-12-23
 
 ## 今の状況
 
@@ -50,6 +50,8 @@
 - 仕様駆動開発のツールにSpec Kit（v1.5.1）を使い、VS Codeの拡張機能の記録のQuick Fixで試行する。Spec Kitのファイル（`.specify/`、`.claude/skills/speckit-*/`、`specs/`）はコミットする。skillは利用者が `/speckit-*` で呼んだときだけ動く。判断の理由はこれまでどおりADRに書く。仕様をどこまで残すかは、試行の後に決める（2026-12-19、ADR-129、メンテナーの判断）。試行の後、次の新機能でも使うことにした。仕様と計画で既存の規則（コマンドが断る条件、ADR）を書き出すよう、constitutionに原則VIを加え、`.specify/templates/overrides/` のテンプレートで欄を加えた。`specs/` を残すかは、次の機能の後に決める（2026-12-19、ADR-131、メンテナーの判断）
 - どの文書からも指されていないファイルを一覧にするコマンド `unrecorded` とMCPのツール `unrecorded_files` を加える。判定は `stale` と同じ規則で行い、`.gitignore` はgitを使わずに読み、除外は `adaptrace.yml` の `unrecorded_exclude` に書く（2026-12-20、ADR-133、仕様は `specs/002-unrecorded-files/`）。PRを2つに分ける。1つ目はCLIとMCPと除外の設定（US1、US3）、2つ目はVS Codeの拡張機能の表示（US2）
 - `src/` を基盤（`core/`）、検査（`checks/`）、機能（`records/`、`analysis/`、`backlog/`、`llm/`）、出力、入口（`cli/`、`mcp/`）の層に分け、同じ層か下の層だけを読み込む。循環依存を作らない。`scripts/check-deps.ts` でCIで検査する。PRを3つに分けて移す（2026-12-19、ADR-132、メンテナーの判断）。済：循環依存の解消（#187）、層のディレクトリへの移動と層の向きの検査（#188）、constitutionの原則VII（2026-12-19）
+- v4.0の設計を決めた（2026-12-23、ADR-134〜ADR-139、メンテナーの判断）。文書を下書き、更新中、固定、廃止の4つの段階に分け、段階ごとにできる操作を決める。合意した内容は、`snapshot` と `finalize` で版の文書として残す。確定した文書の一部の改定は `amends` で表す。`state` は `decision_state` と `work_state` に分ける。Backlog.mdとの `sync` は、コネクタに移す。まだ実装していない
+- v4.0は `v4.0` ブランチで開発し、途中の版はリリースしない。決まりのモデルを `tests/model/` に置き、`bun test` で検査する。機能ごとにSpec Kitの仕様を作る。constitutionに原則VIIIとIXを加えた（2026-12-23、ADR-140、メンテナーの判断）
 
 ## 次にやること
 
@@ -171,4 +173,6 @@ ADRの「残る課題」と「使われ方を見てから検討する」とし�
 
 推測で埋めず、確認を取ること。
 
+- v4.0で、まだADRがない事項：`move` の詳細（v4.0に必要）、バンドルの場所と命名、依存関係の理由を示す `why`、Excelなどの内容の取り出しと比較 `contents`
+- 実物のBacklog.md 2.0での同期の動作。v4.0のコネクタの仕様を作る前に確認する（ADR-137）
 - `state` の値の一覧（型ごとに決めるか、共通にするか）。完了の値の既定（`done`、`closed`、`implemented`）だけはADR-063で決めた。Backlog.mdと変換するTaskは、Backlog.mdの `statuses` を小文字にした値（`to_do`、`in_progress`、`done` など）になる
