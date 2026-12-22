@@ -1,5 +1,15 @@
 # 変更履歴
 
+## 2026-12-23
+
+* **Create**: [ADR-134](/decisions/adr-134-document-lifecycle.md) を作成した。文書を下書き、更新中、固定、廃止の4つの段階に分け、段階ごとにできる操作を決める。見直しの対象は、依存先の今の見え方が、前に見たときと違うかだけで判定する（メンテナーの判断）。廃止した依存先を比べない決定（ADR-088）を改める
+* **Create**: [ADR-135](/decisions/adr-135-amends-and-record-types.md) を作成した。確定した文書の一部の改定を `amends` で表し、書き換えない型を決める（メンテナーの判断）
+* **Create**: [ADR-136](/decisions/adr-136-records-and-analysis.md) を作成した。`state` を `decision_state` と `work_state` に分け、作業の経過を `work_events` に記録する（メンテナーの判断）。`state` だけの案と、`state` に判断の履歴を加える案は、実施の状況に答えられないので採らなかった
+* **Create**: [ADR-137](/decisions/adr-137-connectors.md) を作成した。ほかの水準の文書とは、項目ごとの正本と履歴の扱いを決めたコネクタでつなぐ。`sync` はBacklog.mdのコネクタに移し、作業の状態の正本をBacklog.mdにする（メンテナーの判断）
+* **Create**: [ADR-138](/decisions/adr-138-versions-and-finalize.md) を作成した。合意した内容を版の文書として残し、`snapshot` で下書きを作り、`finalize` で確定し、`revoke` で取り消す（メンテナーの判断）
+* **Create**: [ADR-139](/decisions/adr-139-requirements-and-changes.md) を作成した。要件定義書は項目に分けて持ち、変更要求の対象、項目への反映、版の作成をつなぐ（メンテナーの判断）
+* **Create**: [ADR-140](/decisions/adr-140-v4-development.md) を作成した。v4.0は専用のブランチで開発し、決まりをモデルで検査し、機能ごとにSpec Kitの仕様を作る。constitutionに原則VIIIとIXを加える（メンテナーの判断）。v3.xで段階的に出す案と、形式仕様記述の言語を使う案は採らなかった
+
 ## 2026-12-21
 
 * **Update**: v3.3.0をリリースした。`package.json`、`.claude-plugin/plugin.json` の `version` と、`.claude-plugin/marketplace.json` の `ref` をそろえた（ADR-037）。npmには公開しない
