@@ -10,7 +10,7 @@ export const FREQUENT = [
   "own-amendment",
   "amend-look",
   "by-difference",
-  "fixed-meaning",
+  "fixed-content",
   "unfinished",
   "forced",
   "approved",
@@ -19,6 +19,7 @@ export const FREQUENT = [
   "status-copy",
   "cycle",
   "class",
+  "ends-with",
 ];
 // Noticed by few walks in thousands: lifecycle.test.ts tests each directly.
 export const RARE = [
@@ -28,7 +29,6 @@ export const RARE = [
   "member-draft",
   "amended-since",
   "member-of-version",
-  "amended-root",
 ];
 
 // The violation the first of `walks` walks finds without `rule`, or null.

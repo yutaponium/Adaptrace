@@ -10,18 +10,18 @@ depends_on:
   - /decisions/adr-092-dependency-versions.md
   - /decisions/adr-134-document-lifecycle.md
   - /decisions/adr-138-versions-and-finalize.md
-created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:18:03Z }
-modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:18:03Z }
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:18:03Z }
-content_sha256: { frontmatter: "v1:fb59ec8d724fe1f06287e6f6418aa5cf5b8d5618de68b305f2ee8ffe3189c248", body: "v1:dbe9f12f7c695e211ae7ce5781fd03a0a73c6867d42b081013fa58ea9817d8fe" }
+created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:34:23Z }
+modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:34:23Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:34:23Z }
+content_sha256: { frontmatter: "v1:fb59ec8d724fe1f06287e6f6418aa5cf5b8d5618de68b305f2ee8ffe3189c248", body: "v1:2514a3b2fc9379c0b586f5a0d953917ac7c8474a5e4c24810c2595f28ad09a0e" }
 dependency_versions:
-  /decisions/adr-008-okf-alignment.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: fb59ec8d/dbe9f12f }
-  /decisions/adr-061-basis-for-old-adrs.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T19:36:35+09:00, of: fb59ec8d/dbe9f12f }
-  /decisions/adr-082-entry-check.md: { by: claude-code/claude-opus-5-5, at: 2026-12-08T17:58:45Z, of: fb59ec8d/dbe9f12f }
-  /decisions/adr-086-content-baseline.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T00:10:02Z, of: fb59ec8d/dbe9f12f }
-  /decisions/adr-092-dependency-versions.md: { by: claude-code/claude-opus-5-5, at: 2026-12-11T02:48:05Z, of: fb59ec8d/dbe9f12f }
-  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:18:02Z, of: fb59ec8d/dbe9f12f }
-  /decisions/adr-138-versions-and-finalize.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:18:02Z, of: fb59ec8d/dbe9f12f }
+  /decisions/adr-008-okf-alignment.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: fb59ec8d/2514a3b2 }
+  /decisions/adr-061-basis-for-old-adrs.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T19:36:35+09:00, of: fb59ec8d/2514a3b2 }
+  /decisions/adr-082-entry-check.md: { by: claude-code/claude-opus-5-5, at: 2026-12-08T17:58:45Z, of: fb59ec8d/2514a3b2 }
+  /decisions/adr-086-content-baseline.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T00:10:02Z, of: fb59ec8d/2514a3b2 }
+  /decisions/adr-092-dependency-versions.md: { by: claude-code/claude-opus-5-5, at: 2026-12-11T02:48:05Z, of: fb59ec8d/2514a3b2 }
+  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:34:22Z, of: fb59ec8d/2514a3b2 }
+  /decisions/adr-138-versions-and-finalize.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:34:22Z, of: fb59ec8d/2514a3b2 }
 ---
 
 # ADR-135: 一部の改定を `amends` で表し、書き換えない型を決める
@@ -42,13 +42,16 @@ dependency_versions:
 - `amends` は `depends_on` の意味を含む。新しい文書は古い文書を前提にする
 - 古い文書を `amends` で指したとき、古い文書の依存元すべてを見直しの対象にする。全部の置き換えではないため、依存関係の行き先は変えない
 - `impact` と `progress` は、改める文書から、改められた文書の依存元へもたどる。改められた文書そのものは、見直しの対象に含めない。変更要求で決定の一部を改めたときに、下流まで確認できるようにするためである
-- 改定（`amends`）のある文書を置き換えるときは、有効な改定を一覧で示す。改定の内容を新しい文書に含めたかは、人が確認する。改定の文書は元の文書を指したまま残し、見直しの対象にする。版を置き換えるときは、覚書を対象にしない
-- `amends` の対象が、さらに別の文書を改めているときは、その先もたどる。途中に廃止した文書があれば、`finalize` が断り、置き換えた新しい文書を改めるよう案内する。古い版の覚書の内容は、次の版に含まれているためである
-- `amends` を持つ文書を置き換えるときは、新しい文書も同じ文書を `amends` で指す。指していなければ、`finalize` が断る
-- 改定の文書が、さらに置き換えられるか改められたときは、`amends` をさかのぼり、元の文書の依存元も見直しの対象にする。`impact` と `progress` も、同じようにたどる
+- 改定（`amends`）のある文書を置き換えるときは、有効な改定を一覧で示す。改定の内容を新しい文書に含めたかは、人が確認する。置き換えると、改定の文書も廃止になる
+- 文書が廃止になると、それを改めた文書も廃止になる。改定の文書をさらに改めた文書も同じである。改める対象は、いつも有効な文書になる。確定を取り消して元の文書が有効に戻れば、改定の文書も戻る
+- `amends` を持つ文書は、置き換えられない。置き換えると、新しい文書に書き漏れた改定が、合意のないまま失われるためである。変えるときは、次のどれかにする
+  - 一部を変える：新しい文書で、元の文書をもう一度改める。同じ条項は、後に確定した文書に従う
+  - 誤って確定した：`revoke` で取り消し、作り直す
+  - 差し替える：新しい文書で元の文書を改めて確定し、その後で古い改定の文書を中止する。中止のプレビューに、元に戻る条項を示す
+- 改定の文書が、さらに改められたときは、`amends` をさかのぼり、元の文書の依存元も見直しの対象にする。`impact` と `progress` も、同じようにたどる
 - `amends` は、改める文書が下書きの間だけ書ける。効力は、`finalize`（ADR-138）で固定になるときに、1回だけ生じる
 - 下書きに書いた `supersedes` の効力も、同じく `finalize` で生じる
-- 固定になった後は、`amends` の追加も削除もできない。書き忘れたときは、新しい文書で置き換える
+- 固定になった後は、`amends` の追加も削除もできない。書き忘れたときは、`revoke` で取り消して作り直す
 - `amends` で指せるのは、固定の段階で、却下されていない文書だけとする。確定した決定や議事録と、確定した版の文書が対象になる
 - 改める文書と改められる文書の型は、違ってもよい。要件定義書の版を、覚書（`Agreement`）で改めることがあるためである
 - 版の文書を改めるときは、発行元の該当する条項を修正し、下流にはその条項から伝える（ADR-139）
@@ -57,7 +60,7 @@ dependency_versions:
 
 - 改定と置き換えの正本は、新しい文書の `amends` と `supersedes` である。効力は、新しい文書だけで判定する（ADR-134）
 - `finalize` は、古い文書に `amended_by`、`superseded_by` を写しとして書く。`superseded_by` には、`status: deprecated` を合わせて書く。古いファイルだけを開いた人に、改定や置き換えが分かるようにするためである
-- 写しは、どの判定にも使わない。`validate` が、計算した結果との違いを示す
+- 写しは、効力の判定に使わない（ADR-134）。`validate` が、計算した結果との違いを示す
 - 写しは記録のキーとし、内容のハッシュに含めない。固定した文書にも書ける
 - 移行では、文書が有効か廃止かと、どの文書に置き換えられたかを変えない。**変わる文書があれば、`migrate` は書き込まずに一覧を示す。** 更新中になる文書に `supersedes` がある場合も、一覧に含める。人が古い文書を廃止にするか、`supersedes` を外してから移す。外すときは、何の後継かが分かるように、元の文書へのリンクを本文に書くよう案内する。組み合わせごとの扱いは、移行の機能の仕様で決める
 - 今の `validate` は、`superseded_by` を書き間違いとして警告する（ADR-047）。この警告をやめる
@@ -122,7 +125,7 @@ dependency_versions:
 
 - 全文書の方式をそろえると、どの文書も同じ決まりで検査できる。今後の変更でも、同じ手順を使える
 - 一部の改定を依存関係で表せば、改定が依存元に伝わる。固定した文書の本文を書き換えずに済む
-- 正本を一方に置いたまま逆向きの写しを持つと、古い文書の側からも改定が分かる。写しは判定に使わないので、食い違っても結果は変わらない
+- 正本を一方に置いたまま逆向きの写しを持つと、古い文書の側からも改定が分かる。写しは効力の判定に使わないので、食い違っても結果は変わらない
 - 対象を固定の段階に限ると、更新中の文書の通常の修正と、改定が混ざらない
 - 型だけで固定とみなさず、`finalize` を必ず通すと、手で作った決定、空の文書、移行の前から提案中の決定に、例外を設けずに済む
 - 書き換えない決まりを型の性質にすると、キーを加えるたびに例外を決めずに済む

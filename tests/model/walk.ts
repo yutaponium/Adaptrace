@@ -16,6 +16,7 @@ interface Truth {
   made: Record<string, { gone: string[]; at: Record<string, number> }>; // items retired, and the length of each history, when a version was made
   next: Record<string, string>; // what each document was replaced by
   yes: Set<string>; // approved change requests
+  left: Set<string>; // retired by a person or revoked
 }
 let seed = 1;
 // mulberry32: below 1, and every walk has numbers of its own.
@@ -27,6 +28,14 @@ const rnd = () => {
 };
 const pick = <T>(a: T[]): T | undefined => a[Math.floor(rnd() * a.length)];
 class Bad extends Error {}
+// Whether a document has ended, but for what `me` replaced.
+const gone = (s: State, t: Truth, id: string, me: string): boolean => {
+  const d = s.docs[id]!;
+  if (t.next[id]) return t.next[id] !== me;
+  if (t.left.has(id)) return true;
+  const up = d.finalized?.result === "accepted" ? d.amends : null;
+  return up !== null && gone(s, t, up, me);
+};
 // What a dependent would find on reading `id` now, or what replaced it. Worked
 // out from the commands that were accepted and a count of changes of meaning.
 function reads(s: State, t: Truth, id: string, me: string): string {
@@ -38,12 +47,13 @@ function reads(s: State, t: Truth, id: string, me: string): string {
     (x) =>
       x.amends === at &&
       x.id !== me &&
-      (M.inForce(s, x) || t.next[x.id] === me),
+      x.finalized?.result === "accepted" &&
+      !t.left.has(x.id),
   );
   return JSON.stringify([
     at,
     t.meant[at] ?? 0,
-    M.phase(s, d) === "retired" && t.next[at] !== me,
+    gone(s, t, at, me),
     d.finalized?.result === "rejected",
     by.map((x) => [x.id, reads(s, t, x.id, me)]).sort(),
   ]);
@@ -81,8 +91,11 @@ function invariants(s: State, t: Truth) {
   if (M.circled(s).length > 0) throw new Bad("a circle of dependencies");
   const inf = M.versions(s).filter((v) => M.inForce(s, v));
   if (inf.length > 1) throw new Bad("two versions in force");
+  for (const d of Object.values(s.docs))
+    if (t.next[d.id] && d.amends)
+      throw new Bad(`${d.id} was not amended again`);
   // Only a merge can leave out an amendment.
-  for (const v of inf)
+  for (const v of M.versions(s))
     if (M.missed(s, v).length > 0)
       throw new Bad(`${v.id} leaves out ${M.missed(s, v)}`);
   for (const d of Object.values(s.docs)) {
@@ -151,6 +164,7 @@ export function walk(n: number, steps: number): string[] | null {
     clean: new Set(),
     made: {},
     yes: new Set(),
+    left: new Set(),
     next: {},
   };
   let k = 0;
@@ -311,6 +325,7 @@ export function walk(n: number, steps: number): string[] | null {
       go(`link ${i.id} derived_from=${c.id}`, M.link(s, i.id, c.id));
       if (rnd() < 0.5) review(i.id, false);
       go(`set ${i.id} status=deprecated`, M.setStatus(s, i.id, "deprecated"));
+      t.left.add(i.id);
       t.causes[i.id]!.push({ body: null, cause: c.id });
     },
     // set the status of a document that is not finalized
@@ -320,6 +335,7 @@ export function walk(n: number, steps: number): string[] | null {
       const to = pick(["deprecated", "draft", null] as const)!;
       const p = M.phase(s, d);
       if (!go(`set ${d.id} status=${to}`, M.setStatus(s, d.id, to))) return;
+      t.left[to === "deprecated" ? "add" : "delete"](d.id);
       if (
         d.kind === "item" &&
         (p === "retired") !== (M.phase(s, s.docs[d.id]!) === "retired")
@@ -394,7 +410,6 @@ export function walk(n: number, steps: number): string[] | null {
       const w = rnd();
       if (o && w < 0.4) d.supersedes = o.id;
       else if (o && w < 0.8) d.amends = o.id;
-      if (o && d.supersedes && o.amends && rnd() < 0.7) d.amends = o.amends;
       if (rnd() < 0.3) d.deps = ["i1"];
       if (o && rnd() < 0.2) d.deps.push(o.id);
       add(d);
@@ -426,15 +441,8 @@ export function walk(n: number, steps: number): string[] | null {
       if (!v) return;
       const d = M.blank(`m${++k}`, "memo", s.clock);
       d.amends = v.id;
-      const o = by((x) => x.kind === "memo" && M.inForce(s, x));
-      if (o && rnd() < 0.4) {
-        d.supersedes = o.id;
-        if (rnd() < 0.8) d.amends = o.amends;
-      }
       add(d);
-      log.push(
-        `new ${d.id} amends=${d.amends}${d.supersedes ? ` supersedes=${d.supersedes}` : ""}`,
-      );
+      log.push(`new ${d.id} amends=${v.id}`);
     },
     // finalize a decision or a memo
     () => {
@@ -489,22 +497,29 @@ export function walk(n: number, steps: number): string[] | null {
     },
     // revoke
     () => {
-      const d = by((x) => M.phase(s, x) === "fixed");
+      const d = by(
+        (x) => !!x.finalized && (rnd() < 0.3 || M.phase(s, x) === "fixed"),
+      );
       if (!d) return;
       const r = M.revoke(s, d.id);
       crash(s, r, `revoke ${d.id}`);
       const old = d.supersedes;
       const mine = old && t.next[old] === d.id;
-      if (!go(`revoke ${d.id}`, r) || !mine) return;
+      if (!go(`revoke ${d.id}`, r)) return;
+      t.left.add(d.id);
+      if (!mine) return;
       delete t.next[old];
       if (M.phase(s, s.docs[old]!) !== "fixed")
         throw new Bad(`${old} did not come back`);
     },
     // retire a finalized document
     () => {
-      const d = by((x) => M.phase(s, x) === "fixed");
+      const d = by((x) => !!x.finalized);
       if (!d) return;
-      go(`set ${d.id} status=deprecated`, M.setStatus(s, d.id, "deprecated"));
+      if (
+        go(`set ${d.id} status=deprecated`, M.setStatus(s, d.id, "deprecated"))
+      )
+        t.left.add(d.id);
     },
     // change the content of a finalized document
     () => {
@@ -512,6 +527,7 @@ export function walk(n: number, steps: number): string[] | null {
       if (!d) return;
       const b = d.body;
       go(`edit ${d.id} (fixed)`, M.edit(s, d.id, s.clock * 10 + 2));
+      go(`review ${d.id}`, M.review(s, d.id, false));
       if (!go(`review ${d.id} --meaning-changed`, M.review(s, d.id, true)))
         go(`edit ${d.id} back`, M.edit(s, d.id, b));
     },
@@ -533,10 +549,10 @@ export function walk(n: number, steps: number): string[] | null {
     // From any state, a person who settles everything can agree a new version.
     for (const i of M.items(s))
       if (M.phase(s, i) === "draft")
-        go(
-          `settle: set ${i.id}`,
-          M.setStatus(s, i.id, rnd() < 0.5 ? null : "deprecated"),
-        );
+        rnd() < 0.5
+          ? go(`settle: set ${i.id}`, M.setStatus(s, i.id, null))
+          : go(`settle: end ${i.id}`, M.setStatus(s, i.id, "deprecated")) &&
+            t.left.add(i.id);
     if (rnd() < 0.5) {
       for (const c of Object.values(s.docs))
         if (c.kind === "cr" && !M.replacedBy(s, c.id) && !M.approved(s, c.id)) {
@@ -573,7 +589,8 @@ export function walk(n: number, steps: number): string[] | null {
     } else {
       for (const c of Object.values(s.docs))
         if (c.kind === "cr" && M.phase(s, c) === "retired")
-          go(`settle: reopen ${c.id}`, M.setStatus(s, c.id, null));
+          go(`settle: reopen ${c.id}`, M.setStatus(s, c.id, null)) &&
+            t.left.delete(c.id);
       for (const c of Object.values(s.docs))
         if (c.kind === "cr" && !M.approved(s, c.id)) {
           if (go(`settle: decide ${c.id}`, M.decide(s, c.id, "approved")))
@@ -620,8 +637,7 @@ export function walk(n: number, steps: number): string[] | null {
           (x.amends === d.id || x.supersedes === d.id),
       );
       const r = M.revoke(s, d.id);
-      if (!later && !r.ok && r.why !== "cycle")
-        throw new Bad(`${d.id} cannot be revoked`);
+      if (!later && !r.ok) throw new Bad(`${d.id} cannot be revoked`);
     }
     return null;
   } catch (e) {

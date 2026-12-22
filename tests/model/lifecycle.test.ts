@@ -94,18 +94,6 @@ const cases: Record<string, { why: string; steps: Step[] }> = {
       finalize("m2", "accepted", ["i1"]),
     ],
   },
-  "amended-root": {
-    why: "amended-target",
-    steps: [
-      ...agreedOnce,
-      add("m1", "memo", { amends: "v1" }),
-      finalize("m1"),
-      snapshot("v2"),
-      finalize("v2"),
-      add("m2", "memo", { amends: "m1" }),
-      finalize("m2"),
-    ],
-  },
 };
 
 test("each rule the walks seldom reach has a case of its own", () => {
@@ -161,21 +149,80 @@ test("a draft version is made again when a memo amends the one before it", () =>
 
 // What a decision needs before it supersedes another: refused for the person's
 // sake, as nothing else breaks without them.
-test("a decision supersedes only one in force, and keeps what it amends", () => {
-  const rejected = play([
-    add("d1", "decision"),
-    finalize("d1", "rejected"),
+test("a decision supersedes only one in force, and none that amends", () => {
+  const s = play([
+    ...["d1", "e1"].flatMap((id) => [add(id, "decision"), finalize(id)]),
+    add("a1", "decision", { amends: "d1" }),
+    finalize("a1"),
     add("d2", "decision", { supersedes: "d1" }),
-  ]);
-  expect(finalize("d2")(rejected)).toMatchObject({ why: "superseded-target" });
-  const amending = play([
-    add("d1", "decision"),
-    finalize("d1"),
-    add("d2", "decision", { amends: "d1" }),
+    add("d3", "decision", { supersedes: "d1" }),
     finalize("d2"),
-    add("d3", "decision", { supersedes: "d2" }),
   ]);
-  expect(finalize("d3")(amending)).toMatchObject({ why: "amends-lost" });
+  expect(finalize("d3")(s)).toMatchObject({ why: "superseded-target" });
+  const again = add("a2", "decision", { supersedes: "a1" })(s);
+  expect(again).toMatchObject({ why: "amend-again" });
+});
+
+test("an amendment ends with the document it amends, and comes back with it", () => {
+  const s = play([
+    ...agreedOnce,
+    add("m1", "memo", { amends: "v1" }),
+    finalize("m1", "accepted", ["i1"]),
+    add("m2", "memo", { amends: "m1" }),
+    finalize("m2"),
+    snapshot("v2"),
+    finalize("v2"),
+  ]);
+  const phases = (s: M.State) =>
+    ["m1", "m2"].map((id) => M.phase(s, s.docs[id] as M.Doc));
+  expect(phases(s)).toEqual(["retired", "retired"]);
+  expect(M.revoke(s, "m1")).toMatchObject({ why: "later-first" });
+  expect(phases(M.apply(s, M.revoke(s, "v2")))).toEqual(["fixed", "fixed"]);
+});
+
+test("a second memo changes only the items it names", () => {
+  const s = play([
+    add("i1", "item"),
+    add("i2", "item"),
+    snapshot("v1"),
+    finalize("v1"),
+    ...[50, 60].flatMap((n, k) => [
+      (s: M.State) => M.edit(s, `i${k + 1}`, n),
+      (s: M.State) => M.review(s, `i${k + 1}`, true),
+    ]),
+    add("m1", "memo", { amends: "v1" }),
+    finalize("m1", "accepted", ["i1", "i2"]),
+    (s) => M.edit(s, "i1", 70),
+    (s) => M.review(s, "i1", true),
+    add("m2", "memo", { amends: "v1" }),
+    finalize("m2", "accepted", ["i1"]),
+  ]);
+  const agreed = (s: M.State) => Object.values(M.agreed(s)).map((x) => x.body);
+  expect(agreed(s)).toEqual([70, 60]);
+});
+
+test("a fixed document is reviewed again, but its text is not recorded", () => {
+  const s = play([...agreedOnce, add("d1", "decision"), finalize("d1")]);
+  for (const id of ["v1", "d1"]) {
+    expect(M.review(s, id, false)).toMatchObject({ ok: true });
+    const edited = M.apply(s, M.edit(s, id, 999));
+    expect(M.review(edited, id, false)).toMatchObject({
+      why: "fixed-document",
+    });
+  }
+});
+
+test("a version retired by mistake can be revoked, until another follows", () => {
+  const s = play([
+    ...agreedOnce,
+    snapshot("v2"),
+    finalize("v2"),
+    (s) => M.setStatus(s, "v2", "deprecated"),
+  ]);
+  expect(M.current(M.apply(s, M.revoke(s, "v2")))?.id).toBe("v1");
+  const later = M.apply(s, snapshot("v3")(s));
+  const agreed = M.apply(later, finalize("v3")(later));
+  expect(M.revoke(agreed, "v2")).toMatchObject({ why: "later-first" });
 });
 
 test("a dependency leads to what replaced it, and back when that is revoked", () => {
@@ -212,17 +259,18 @@ test("a finalize or a revoke is settled by its first write", () => {
   expect(stopped.docs.v1).toMatchObject({ deprecated: true, copyOf: "v2" });
 });
 
-test("replacing is refused when the dependencies would lead in a circle", () => {
+test("what a fixed document depends on makes no circle", () => {
+  // The minutes are on d1, and d2, which supersedes it, rests on the minutes.
   const s = play([
-    add("z", "work"),
-    add("d1", "decision", { deps: ["z"] }),
+    add("d1", "decision"),
     finalize("d1"),
-    add("y", "work", { deps: ["d1"] }),
-    add("d2", "decision", { supersedes: "d1" }),
+    add("mt", "memo", { deps: ["d1"] }),
+    finalize("mt"),
+    add("d2", "decision", { supersedes: "d1", deps: ["mt"] }),
     finalize("d2"),
-    (s) => M.link(s, "z", "y"),
   ]);
-  expect(M.revoke(s, "d2")).toEqual({ ok: false, why: "cycle" });
+  expect(M.follow(s, "d1", "mt")).toBe("d2");
+  expect(M.circled(s)).toEqual([]);
 });
 
 test("only kinds that are finalized supersede, are superseded or amend", () => {
@@ -306,9 +354,19 @@ test("an amendment to the version before, made on another branch, is reported", 
   ];
   const version = [snapshot("v2"), finalize("v2")];
   const [one, other] = [run(version), run(memo)];
-  const merged = structuredClone(one);
-  merged.docs.m1 = other.docs.m1 as M.Doc;
+  const merge = (s: M.State) => {
+    const n = structuredClone(s);
+    n.docs.m1 = other.docs.m1 as M.Doc;
+    return n;
+  };
+  const merged = merge(one);
   expect(M.missed(merged, merged.docs.v2 as M.Doc)).toEqual(["m1"]);
+  // Also when the other branch went on, until a person retires the memo.
+  const next = M.apply(one, snapshot("v3")(one));
+  const further = merge(M.apply(next, finalize("v3")(next)));
+  expect(M.missed(further, further.docs.v2 as M.Doc)).toEqual(["m1"]);
+  const settled = M.apply(further, M.setStatus(further, "m1", "deprecated"));
+  expect(M.missed(settled, settled.docs.v2 as M.Doc)).toEqual([]);
   // On one branch the version is made with it, also after a review.
   const inOrder = run([...memo, ...version, (s) => M.review(s, "v2", false)]);
   expect(M.missed(inOrder, inOrder.docs.v2 as M.Doc)).toEqual([]);

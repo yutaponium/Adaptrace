@@ -8,16 +8,16 @@ depends_on:
   - /decisions/adr-040-coverage.md
   - /decisions/adr-134-document-lifecycle.md
   - /decisions/adr-138-versions-and-finalize.md
-created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:18:04Z }
-modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:18:04Z }
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:18:04Z }
-content_sha256: { frontmatter: "v1:a721c6118be43c2cfcfe1b7a660d535c807a7a6a7369a44e79ff325074c0c61b", body: "v1:9dc5f748162326ef36be0f9f1546a3dc91d533087017ce56f284bcfdb310e87f" }
+created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:34:24Z }
+modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:34:24Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:34:24Z }
+content_sha256: { frontmatter: "v1:a721c6118be43c2cfcfe1b7a660d535c807a7a6a7369a44e79ff325074c0c61b", body: "v1:38dc5daadc397afa595d9b3b9843503d9f5c3effef9b3ad4dff2a83f9a484fcc" }
 dependency_versions:
-  /decisions/adr-023-changes-key.md: { by: claude-code/opus-5.5, at: 2026-11-25T18:30:00+09:00, of: a721c611/9dc5f748 }
-  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: a721c611/9dc5f748 }
-  /decisions/adr-040-coverage.md: { by: claude-code/claude-opus-5-5, at: 2026-11-26T18:38:34+09:00, of: a721c611/9dc5f748 }
-  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:18:02Z, of: a721c611/9dc5f748 }
-  /decisions/adr-138-versions-and-finalize.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:18:02Z, of: a721c611/9dc5f748 }
+  /decisions/adr-023-changes-key.md: { by: claude-code/opus-5.5, at: 2026-11-25T18:30:00+09:00, of: a721c611/38dc5daa }
+  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: a721c611/38dc5daa }
+  /decisions/adr-040-coverage.md: { by: claude-code/claude-opus-5-5, at: 2026-11-26T18:38:34+09:00, of: a721c611/38dc5daa }
+  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:34:22Z, of: a721c611/38dc5daa }
+  /decisions/adr-138-versions-and-finalize.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:34:22Z, of: a721c611/38dc5daa }
 ---
 
 # ADR-139: 要件定義書は項目に分けて持ち、変更要求から版までをつなぐ
@@ -94,7 +94,7 @@ origin: { document: /documents/要件定義書.md, sheet: 受注, item: REQ-012 
 
 - 更新中の文書は、更新するときに変更要求を加える（今と同じ）
 - 決定は、置き換える決定か改める決定の下書きに書き、`finalize` する
-- `snapshot` は、版に反映した変更要求を集め、版の文書の `derived_from` に書く。集めるのは、**最後に合意した内容と違う項**が `derived_from` で指す変更要求とする。追加した項と、中止した項も含む。分けずに持つファイルでは、ファイルが違うときに、発行元の文書と、それを `derived_from` で指す要件から集める。書き漏れは `--request` で補う
+- `snapshot` は、版に反映した変更要求を集め、版の文書の `derived_from` に書く。集めるのは、**最後に合意した内容と違う項**が `derived_from` で指す変更要求とする。追加した項と、中止した項も含む。分けずに持つファイルでは、ファイルが違うときに、発行元の文書が `derived_from` で指す変更要求を集める。書き漏れは `--request` で補う
 - 合意した内容からの変更かは、項の `changedSinceAgreement` で分かる
 
 ### 6. 項の追加と削除
@@ -145,7 +145,7 @@ adaptrace finalize agreements/覚書-001.md --member /agreements/契約書/第5�
 項と発行元の文書に、最後に合意した内容からの変更があれば、`changedSinceAgreement` の印を付ける。次の両方を満たす場合とする。
 
 - 最後に合意した内容と違う。比べる相手は、最新の固定した版の `members` か、その版を改めた文書の `finalized.members` のうち、その項を含む最も新しいものとする
-- 合意した時点より後に、意味の変更が記録されている（`generated.at` で判定する）。合意した時点は、版では `snapshot.at`、版を改めた文書では `finalized.at` とする
+- 合意した時点より後に、意味の変更が記録されている（`generated.at` で判定する）。合意した時点は、版では `snapshot.at`、版を改めた文書では `finalized.at` とする。最後に合意した内容に含まれない項には、日時を問わず印を付ける
 
 誤字の修正や、Excelを保存し直しただけの変更では、印を付けない。記録していない変更は、`stale` や `validate` に出る。
 

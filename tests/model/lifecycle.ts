@@ -57,18 +57,25 @@ export const replacedBy = (s: State, id: string): Doc | null =>
 // Retired by a person: a status beside superseded_by is only a copy.
 const cancelled = (d: Doc) =>
   d.deprecated && (d.copyOf === null || !on("status-copy"));
-// An amendment has no effect once it is retired; what superseded a document
-// keeps its place.
 const amends = (d: Doc): string | null =>
   d.finalized && !d.finalized.revoked && !cancelled(d)
     ? d.finalized.amends
     : null;
 export const amendedBy = (s: State, id: string): Doc[] =>
-  Object.values(s.docs).filter((x) => amends(x) === id && !replacedBy(s, x.id));
+  Object.values(s.docs).filter((x) => amends(x) === id);
+// Whether a document is retired: by a person, revoked, superseded, or with the
+// document it amends, which ends what it changed there. What the documents in
+// `trail` superseded is left out.
+function ended(s: State, d: Doc, trail: string[] = []): boolean {
+  if (cancelled(d) || d.finalized?.revoked) return true;
+  const by = replacedBy(s, d.id);
+  if (by && !trail.includes(by.id)) return true;
+  const up = amends(d);
+  return up !== null && on("ends-with") && ended(s, s.docs[up]!, trail);
+}
 
 export function phase(s: State, d: Doc): Phase {
-  if (cancelled(d) || d.finalized?.revoked || replacedBy(s, d.id))
-    return "retired";
+  if (ended(s, d)) return "retired";
   if (d.finalized) return "fixed";
   if (needsFinalize(d) || d.statusDraft) return "draft";
   return "updating";
@@ -76,15 +83,6 @@ export function phase(s: State, d: Doc): Phase {
 const rejected = (d: Doc) => d.finalized?.result === "rejected";
 export const inForce = (s: State, d: Doc) =>
   phase(s, d) === "fixed" && !rejected(d);
-
-// Whether `d` can be amended: it is in force, and so is all that it amends in
-// turn. The memo to a version that was replaced is part of the next version,
-// so the next version is the one to amend.
-const amendable = (s: State, d: Doc): boolean => {
-  if (!inForce(s, d)) return false;
-  const up = d.finalized?.amends;
-  return !up || !on("amended-root") || amendable(s, s.docs[up]!);
-};
 
 // The document a dependency on `id` leads to now: what superseded it, and so
 // on, but never the dependent itself.
@@ -105,21 +103,16 @@ export function follow(s: State, id: string, me = ""): string {
 // the documents in `trail`, the dependent first, did themselves is left out.
 export function look(s: State, id: string, trail: string[] = []): string {
   const d = s.docs[id]!;
-  const replaced = (x: Doc) => {
-    const by = replacedBy(s, x.id);
-    return by !== null && !trail.includes(by.id);
-  };
-  const retired = cancelled(d) || d.finalized?.revoked || replaced(d);
   const standing = !on("standing")
     ? "live"
-    : retired
+    : ended(s, d, trail)
       ? "retired"
       : rejected(d)
         ? "rejected"
         : "live";
   const amended = Object.values(s.docs)
     .filter((a) => amends(a) === id && !trail.includes(a.id))
-    .filter((a) => on("amend-look") && !replaced(a))
+    .filter(() => on("amend-look"))
     .map((a) => look(s, a.id, [...trail, id]))
     .sort();
   return `${id}@${d.generated}/${standing}/(${amended.join(",")})`;
@@ -174,19 +167,22 @@ export function misfit(s: State, d: Doc): string | null {
     if (t && !(needsFinalize(d) && needsFinalize(s.docs[t]!)))
       return "edit-instead";
   const old = d.supersedes ? s.docs[d.supersedes]! : d;
+  // A second amendment changes only what it names; superseding the first would
+  // drop the rest of it.
+  if (old !== d && old.amends) return "amend-again";
   return (old.kind === "version") === (d.kind === "version")
     ? null
     : "another-kind";
 }
 export const approved = (s: State, id: string) => decided(s.docs[id]!);
-// The live documents whose dependencies lead back to them.
+// The documents still worked on whose dependencies lead back to them. What a
+// fixed document depends on is a record of its time and leads no further, so
+// neither a finalize nor a revoke can make a circle.
 export function circled(s: State): string[] {
-  const next = (id: string) => {
-    const d = s.docs[id]!;
-    return phase(s, d) === "retired"
-      ? []
-      : reviewed(s, d).map((t) => target(s, d, t));
-  };
+  const next = (id: string) =>
+    ["draft", "updating"].includes(phase(s, s.docs[id]!))
+      ? reviewed(s, s.docs[id]!)
+      : [];
   return Object.keys(s.docs).filter((id) => {
     const seen = new Set<string>();
     const todo = next(id);
@@ -198,11 +194,10 @@ export function circled(s: State): string[] {
     return false;
   });
 }
-// Every command that changes where a dependency leads ends here. `id` is where
-// it leads from now on, or the document it was added to: a new circle always
-// goes through that one. Taking a dependency out is never refused.
-function uncircled(s: State, r: Result, id: string | null): Result {
-  return r.ok && id && on("cycle") && circled(apply(s, r)).includes(id)
+// For link and for reopening: a new circle goes through the document changed.
+// Taking a dependency out is never refused.
+function uncircled(s: State, r: Result, id: string): Result {
+  return r.ok && on("cycle") && circled(apply(s, r)).includes(id)
     ? no("cycle")
     : r;
 }
@@ -226,7 +221,7 @@ export function agreed(
   for (const [i, b] of Object.entries(v.snapshot!.members))
     out[i] = { body: b, at: v.snapshot!.at };
   const memos = amendedBy(s, v.id)
-    .filter((m) => m.kind === "memo" && inForce(s, m))
+    .filter((m) => inForce(s, m))
     .sort((a, b) => a.finalized!.at - b.finalized!.at);
   for (const m of memos)
     for (const [i, b] of Object.entries(m.finalized!.members))
@@ -253,7 +248,7 @@ const unfinished = (s: State, i: Doc) =>
 // A draft version that cannot be finalized, only made again: made with --force,
 // or the version before it was amended, or an amendment undone, since.
 export function provisional(s: State, d: Doc): boolean {
-  if (!d.snapshot) return false;
+  if (!d.snapshot || d.finalized) return false;
   if (d.snapshot.provisional && on("forced")) return true;
   return (
     d.supersedes !== null &&
@@ -268,7 +263,7 @@ export function provisional(s: State, d: Doc): boolean {
 // was agreed would drop out, so validate reports it.
 export function missed(s: State, v: Doc): string[] {
   const old = v.finalized?.supersedes;
-  if (!old || !v.snapshot || !inForce(s, v)) return [];
+  if (!old || !v.snapshot || v.finalized?.revoked) return [];
   const seen = v.seen[old] ?? "";
   const named = seen.split(/[(,)]/).map((x) => x.split("@")[0]);
   return amendedBy(s, old)
@@ -325,7 +320,8 @@ export function review(s: State, id: string, meaning: boolean): Result {
   const p = phase(s, d);
   if (p === "retired") return no("retired");
   if (d.kind === "version" && p === "draft") return no("edit-the-source");
-  if (p === "fixed" && meaning && on("fixed-meaning"))
+  // Not even a typo: what is fixed can be looked at again, not changed.
+  if (p === "fixed" && (meaning || unrecorded(d)) && on("fixed-content"))
     return no("fixed-document");
   d.recorded = d.body;
   if (meaning) d.generated = s.clock;
@@ -354,8 +350,13 @@ export function setStatus(
   const d = clone(s, s.docs[id]!);
   const p = phase(s, d);
   if (p === "retired") {
+    if (to === "deprecated") {
+      // An amendment that ended with its target can be retired by a person too.
+      if (cancelled(d) || !amends(d)) return no("already");
+      d.deprecated = true;
+      return ok([[id, d]]);
+    }
     if (d.finalized) return no("cannot-reopen");
-    if (to === "deprecated") return no("already");
     d.deprecated = false;
     d.statusDraft = to === "draft";
     return uncircled(s, ok([[id, d]]), id);
@@ -440,16 +441,20 @@ export function finalize(
     if (d.deps.some((c) => !approved(s, c)) && on("approved"))
       return no("not-approved");
   } else if (unrecorded(d)) return no("unrecorded");
+  const amended = result === "accepted" && d.amends ? s.docs[d.amends]! : null;
+  if (
+    chosen.length > 0 &&
+    amended?.kind !== "version" &&
+    on("member-of-version")
+  )
+    return no("member-of-version");
   if (result === "accepted" && d.supersedes) {
     const t = s.docs[d.supersedes]!;
     if (!inForce(s, t)) return no("superseded-target");
-    if (t.amends && d.amends !== t.amends) return no("amends-lost");
   }
-  if (result === "accepted" && d.amends) {
-    const t = s.docs[d.amends]!;
-    if (!amendable(s, t)) return no("amended-target");
-    if (chosen.length > 0 && t.kind !== "version" && on("member-of-version"))
-      return no("member-of-version");
+  if (amended) {
+    const t = amended;
+    if (!inForce(s, t)) return no("amended-target");
     const before = agreed(s);
     for (const i of t.kind === "version" ? chosen : []) {
       const x = s.docs[i]!;
@@ -477,16 +482,18 @@ export function finalize(
     amends,
     members,
   };
-  return uncircled(s, settle(s, d), id);
+  return settle(s, d);
 }
 export function revoke(s: State, id: string): Result {
   const d = clone(s, s.docs[id]!);
-  if (!d.finalized || d.finalized.revoked || cancelled(d))
-    return no("not-finalized");
-  if (replacedBy(s, id) || amendedBy(s, id).length > 0)
+  // Also what a person retired by mistake, unless another version followed.
+  if (!d.finalized || d.finalized.revoked) return no("not-finalized");
+  if (phase(s, d) === "retired" && !cancelled(d)) return no("later-first");
+  if (cancelled(d) && d.kind === "version" && current(s))
     return no("later-first");
+  if (amendedBy(s, id).length > 0) return no("later-first");
   d.finalized.revoked = true;
-  return uncircled(s, settle(s, d), d.finalized.supersedes);
+  return settle(s, d);
 }
 export function apply(s: State, r: Result, upTo = Infinity): State {
   if (!r.ok) return s;

@@ -14,22 +14,22 @@ depends_on:
   - /decisions/adr-098-meaning-without-body.md
   - /decisions/adr-130-record-quick-fix.md
   - /decisions/adr-132-source-layers.md
-created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:18:02Z }
-modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:18:02Z }
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:18:02Z }
-content_sha256: { frontmatter: "v1:ba28fa6281fdb8c18a36f52d3584a0666b4eefd8fb28c2326bf896d8b7179b0e", body: "v1:675612223a73fb9d385ae7feaf79bf213682f8e82ca69713234e371f6b70fb75" }
+created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:34:22Z }
+modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:34:22Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:34:22Z }
+content_sha256: { frontmatter: "v1:ba28fa6281fdb8c18a36f52d3584a0666b4eefd8fb28c2326bf896d8b7179b0e", body: "v1:988cfa88ae86cf778b116f60f609ce73f73695d7e013c4adbadf6e6cb487a8b8" }
 dependency_versions:
-  /decisions/adr-008-okf-alignment.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: ba28fa62/67561222 }
-  /decisions/adr-022-resource-freshness.md: { by: claude-code/opus-5.5, at: 2026-11-25T22:00:00+09:00, of: ba28fa62/67561222 }
-  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: ba28fa62/67561222 }
-  /decisions/adr-029-no-git-dates.md: { by: claude-code/opus-5.5, at: 2026-11-26T01:02:35+09:00, of: ba28fa62/67561222 }
-  /decisions/adr-061-basis-for-old-adrs.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T19:36:35+09:00, of: ba28fa62/67561222 }
-  /decisions/adr-086-content-baseline.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T00:10:02Z, of: ba28fa62/67561222 }
-  /decisions/adr-088-dependency-hash.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T06:26:46Z, of: ba28fa62/67561222 }
-  /decisions/adr-092-dependency-versions.md: { by: claude-code/claude-opus-5-5, at: 2026-12-11T02:48:05Z, of: ba28fa62/67561222 }
-  /decisions/adr-098-meaning-without-body.md: { by: claude-code/claude-opus-5-5, at: 2026-12-13T06:45:49Z, of: ba28fa62/67561222 }
-  /decisions/adr-130-record-quick-fix.md: { by: claude-code/claude-opus-5-5, at: 2026-12-18T18:22:23Z, of: ba28fa62/67561222 }
-  /decisions/adr-132-source-layers.md: { by: claude-code/claude-opus-5-5, at: 2026-12-18T19:22:37Z, of: ba28fa62/67561222 }
+  /decisions/adr-008-okf-alignment.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: ba28fa62/988cfa88 }
+  /decisions/adr-022-resource-freshness.md: { by: claude-code/opus-5.5, at: 2026-11-25T22:00:00+09:00, of: ba28fa62/988cfa88 }
+  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: ba28fa62/988cfa88 }
+  /decisions/adr-029-no-git-dates.md: { by: claude-code/opus-5.5, at: 2026-11-26T01:02:35+09:00, of: ba28fa62/988cfa88 }
+  /decisions/adr-061-basis-for-old-adrs.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T19:36:35+09:00, of: ba28fa62/988cfa88 }
+  /decisions/adr-086-content-baseline.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T00:10:02Z, of: ba28fa62/988cfa88 }
+  /decisions/adr-088-dependency-hash.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T06:26:46Z, of: ba28fa62/988cfa88 }
+  /decisions/adr-092-dependency-versions.md: { by: claude-code/claude-opus-5-5, at: 2026-12-11T02:48:05Z, of: ba28fa62/988cfa88 }
+  /decisions/adr-098-meaning-without-body.md: { by: claude-code/claude-opus-5-5, at: 2026-12-13T06:45:49Z, of: ba28fa62/988cfa88 }
+  /decisions/adr-130-record-quick-fix.md: { by: claude-code/claude-opus-5-5, at: 2026-12-18T18:22:23Z, of: ba28fa62/988cfa88 }
+  /decisions/adr-132-source-layers.md: { by: claude-code/claude-opus-5-5, at: 2026-12-18T19:22:37Z, of: ba28fa62/988cfa88 }
 ---
 
 # ADR-134: 文書の段階と遷移を定め、段階ごとにできる操作を決める
@@ -66,7 +66,7 @@ dependency_versions:
 
 | 段階 | 値 | 条件 |
 | --- | --- | --- |
-| 廃止 | `retired` | 次のどれか。人が中止した（`status: deprecated`）、効力のある `supersedes` で指されている、確定を取り消した |
+| 廃止 | `retired` | 次のどれか。人が中止した（`status: deprecated`）、効力のある `supersedes` で指されている、確定を取り消した、`finalized.amends` で改めた文書が廃止になった |
 | 固定 | `fixed` | `finalized` のキーがある |
 | 下書き | `draft` | `finalize` が必要な文書である。または、`status: draft` |
 | 更新中 | `updating` | 上のどれでもない |
@@ -75,9 +75,16 @@ dependency_versions:
 - 要件、タスク、変更要求などは `finalize` しない。`status: draft` があれば下書き、なければ更新中とする
 - 型は「`finalize` が必要か」、`snapshot` は「何から作った版か」、`finalized` は「確定したか」だけに答える。1つの問いに、2つ以上の情報を使わない
 - 段階を表すキーは設けない
-- 置き換えた古い文書にも、`status: deprecated` を写しとして書く。`superseded_by` があれば写しとみなし、段階の判定には使わない（「置き換えと改定は、新しい文書だけに書く」を参照）
+- 置き換えた古い文書にも、`status: deprecated` を写しとして書く。`superseded_by` は、`status` が写しか、人の中止かを見分けるためだけに使う。写しの `status` は、段階の判定に使わない
 - 作業の状態（`work_state`）と判断の状況（`decision_state`）とは分ける。キーは、ADR-136で決める。タスクが完了しても、段階は変わらない
 - 書き換えない型の一覧は、ADR-135で決める
+
+**固定した文書とは、`finalize` で確定し、廃止になっていない文書である。** 確定した決定、議事録、合意文書などと、確定した版が当たる。本文と題は、誤字も含めて変えない。後からできるのは、次のことだけである。
+
+- 依存先を見直した記録（`review`）。本文と題が変わっていれば断る
+- 根拠と参考資料の補足（「固定した文書の依存関係」「固定した文書の題と参考資料」を参照）
+- 作業の状態、担当者など、内容に含めないキーの変更（`set`）
+- 中止、確定の取り消し、別の文書による置き換えと改定
 
 ### 3. 遷移
 
@@ -114,7 +121,8 @@ dependency_versions:
 
 | 操作 | 下書き | 更新中 | 固定 | 廃止 |
 | --- | --- | --- | --- | --- |
-| `review`（意味は同じ、誤記の修正） | 可 | 可 | 可 | 不可 |
+| `review`（本文と題は変わっていない） | 可 | 可 | 可 | 不可 |
+| `review`（意味を変えない、誤字などの修正） | 可 | 可 | 不可 | 不可 |
 | `review --meaning-changed`、本文の `stamp` | 可 | 可 | 不可 | 不可 |
 | `review --files`（ファイルが変わっている） | 可 | 可 | `sources` だけ可（下の「固定した文書が指すファイル」） | 不可 |
 | `link --add` | 可 | 可 | 根拠の補足だけ可（下の「固定した文書の依存関係」） | 不可 |
@@ -123,12 +131,12 @@ dependency_versions:
 | `link --remove`（`amends`、`supersedes` を除く） | 可 | 可 | 警告して可 | 可 |
 | `finalize` | 書き換えない型と、版の下書きだけ可 | 不可 | 不可 | 不可 |
 | `move` | 可 | 可 | 同じディレクトリの中だけ可 | 同じディレクトリの中だけ可 |
-| `revoke` | 不可 | 不可 | 可 | 不可 |
+| `revoke` | 不可 | 不可 | 可 | `finalized` のある、人が中止した文書だけ可 |
 | `set`（`title`、`sources`、`resource` を除く） | 可 | 可 | 可。`type` と `decision_state`、`deprecated` のほかの `status` は不可 | 可。`status` は再開できる文書だけ。`finalized` のある文書では、固定と同じキーも不可 |
 | `set` での `title`、`sources` の変更 | 可 | 可 | 参考資料の追加だけ可（下の「固定した文書の題と参考資料」） | 不可 |
 | `set` での `resource` の変更 | 可 | 可 | 不可 | 不可 |
 | `snapshot` の発行元にする | 不可 | 可 | 不可 | 不可 |
-| 置き換えや改定の対象にする | 不可 | 不可。内容を修正する | 却下した文書を除いて可 | 不可 |
+| 置き換えや改定の対象にする | 不可 | 不可。内容を修正する | 却下した文書を除いて可。`amends` を持つ文書は、置き換えの対象にできない | 不可 |
 
 - 断るときは、理由と、代わりに使うコマンドを返す
 - 版の文書では、`review`、`stamp`、`link` をさらに制限する（ADR-138）
@@ -139,7 +147,7 @@ dependency_versions:
 
 #### 固定した文書の記録の例外
 
-固定した文書でも、本文は同じで、フロントマターだけが記録と違うときの `stamp` は認める。別々のブランチで根拠を加え、マージした場合に起こる。`generated` は進めず、`verified` と内容のハッシュを書く。どのキーが変わったかはハッシュでは分からないので、今の値を示し、人が確認する。`amends` か `supersedes` が、`finalized` に記録した対象と違えば断る。
+固定した文書でも、本文は同じで、フロントマターだけが記録と違うときの `stamp` は認める。別々のブランチで根拠を加え、マージした場合に起こる。`generated` は進めず、`verified` と内容のハッシュを書く。どのキーが変わったかはハッシュでは分からないので、今の値を示し、人が確認する。`amends` か `supersedes` が、`finalized` に記録した対象と違えば断る。却下した文書では、この2つに効力がないので比べない。
 
 手で作った決定や議事録は、`finalized` がないので下書きである。普通に `stamp` で記録し、`finalize` で確定する。
 
@@ -162,28 +170,28 @@ dependency_versions:
 | 知りたいこと | 求め方 |
 | --- | --- |
 | `supersedes` に効力があるか | `finalized.supersedes` がその文書を指し、取り消されていない |
-| `amends` に効力があるか | `finalized.amends` がその文書を指し、取り消し、中止、置き換えのどれもされていない |
+| `amends` に効力があるか | `finalized.amends` がその文書を指し、取り消しも中止もされていない |
 | 古い文書が廃止か | 効力のある `supersedes` で指されている |
 | どの文書に改められたか | 効力のある `amends` で指している文書 |
 | 依存関係の行き先 | 依存先が置き換えられていれば、新しい文書までたどる |
 
-- `finalize` は、効力が生じた対象を `finalized` の `supersedes` と `amends` に書く。後から依存関係のキーを変えても、効力は変わらない。違いは `validate` がエラーにする
+- `finalize` は、効力が生じた対象を `finalized` の `supersedes` と `amends` に書く。後から依存関係のキーを変えても、効力は変わらない。違いは `validate` がエラーにする。却下した文書は対象にしない
 - 古い文書にあって、新しい文書にない依存関係は、`finalize` のプレビューに示す。引き継ぐかは人が決める
 - 依存元の依存関係は書き換えない。当時の根拠は、そのまま残る。`stale`、`impact`、`progress`、`coverage`、`graph`、`health`、`validate` は、同じ関数で行き先を求める。`health` が廃止した文書への依存を示すのは、依存元が固定でなく、行き先の文書が廃止のときだけである
-- たどるのは、`depends_on`、`derived_from`、`satisfies`、`blocks` の4つである。`supersedes`、`amends`、`changes` は、何を改めたかの記録なのでたどらない。改めた文書が置き換えられたら、改定の文書は見直しの対象になる
+- たどるのは、`depends_on`、`derived_from`、`satisfies`、`blocks` の4つである。`supersedes`、`amends`、`changes` は、何を改めたかの記録なのでたどらない。改めた文書が廃止になったら、改定の文書も廃止になる
 - 自分が置き換えた文書に依存しているときは、自分まではたどらない
-- 循環依存は、廃止していない文書どうしを、行き先で結んで調べる。`link --add`、`finalize`、`revoke`、再開では、依存先が変わる文書が循環に入るなら断り、外すべき依存関係を示す。`link --remove` は、循環を理由に断らない
-- 確定した文書だけを置き換えられるので、互いに置き換えた状態は、コマンドでは生まれない。マージで生まれうるのは次の4つで、どれも `validate` がエラーにし、解消するコマンドを示す
+- 循環依存は、下書きと更新中の文書どうしの依存関係だけで調べる。固定した文書から出る依存関係は当時の記録なので、数えない。`finalize` と `revoke` では、循環は生まれない
+- `link --add` と再開では、対象の文書が循環に入るなら断り、外すべき依存関係を示す。`link --remove` は断らない
+- 確定した文書だけを置き換えられるので、互いに置き換えた状態は、コマンドでは生まれない。マージで生まれうるのは次の3つで、どれも `validate` がエラーにし、解消するコマンドを示す
   - 1つの文書を、2つの文書が置き換えている：一方を `revoke` で取り消す。それまでは、パスの順で最初の文書を行き先とする
-  - 取り消した文書を、別の文書が置き換えているか、改めている：後の文書を `revoke` で取り消す
-  - 確定した版が、前の版の改定を反映していない：項を確認し、新しい版を作って確定する（ADR-138）
+  - 確定した版が、前の版の改定を反映していない：今の版を改めるか、次の版を作り、反映していない改定の文書を中止する（ADR-138）
   - 依存関係が循環している：`link --remove` で外す
 - 依存元を見直した人は、`link` で依存先を新しい文書に変えてもよい。変えなくても、判定は同じである
-- 新しい文書を中止しても、古い文書は有効に戻らない。戻すのは `revoke` だけである
+- 新しい文書を中止しても、古い文書は有効に戻らない。戻すのは `revoke` だけである。誤って中止した新しい文書にも使える
 
 古いファイルだけを開いた人にも分かるように、`status: deprecated`、`superseded_by`、`amended_by` を、古い文書に写しとして書く。
 
-- 写しは、新しい文書を書いた後に書く。**判定には使わない。** 書く前に止まっても、結果は変わらない
+- 写しは、新しい文書を書いた後に書く。書く前に止まっても、段階と効力の判定は変わらない
 - 写しが計算の結果と違えば、`validate` が示す。文書を次に書き込むときに、その文書の写しも合わせる
 - 1つのファイルは、一時ファイルに書いてから、名前を変えて置き換える
 
@@ -217,16 +225,14 @@ dependency_versions:
 
 #### 固定した文書の題と参考資料
 
-題と参考資料は、内容のハッシュに含まれる。今の `set` で変えると、誤字の修正でも下流に伝わる。固定した文書では、次のとおりに扱う。
+題と参考資料は、内容のハッシュに含まれる。固定した文書では、次のとおりに扱う。
 
 | 変更 | 扱い | 下流への伝わり方 |
 | --- | --- | --- |
-| 題の誤字の修正 | `review --title <題>` で認める（新設） | 伝わらない。`verified` を書く |
-| 題の意味の変更 | 不可。新しい文書で置き換える | 置き換えとして伝わる |
+| 題の変更 | 不可。誤字も変えない。題を変える必要があれば、新しい文書で置き換える | 置き換えとして伝わる |
 | 参考資料（`sources`）の追加 | `set` で認める | 伝わらない。`modified` だけを書く |
 | 参考資料の削除、差し替え | 不可 | なし |
 
-- 題の意味が変わっていないかは、本文の誤記の修正と同じく、見直した人が判断する
 - 今の `set` は、題だけの参考資料しか加えられない。ファイルやURLを指す参考資料のために、`set --add-source <パスかURL>` を加える。ファイルなら、SHA-256も記録する
 - 更新中の文書の `set` は、今の動作を変えない。題か参考資料が変わると、`generated` を進める
 
@@ -358,7 +364,7 @@ ADR-026は、CLIとskillの使い分けを決めた。これを広げ、CLIとMC
 - `status` に「固定」を表す値を加える：OKFの予約語の流用になる（ADR-008）
 - 廃止した文書を、一切戻せないようにする：却下した変更要求を判断し直すときに、受け付けた日時と、却下した経緯が、別の文書に分かれる
 - 固定した文書の `review --files` を、すべて断る：参考資料が変わると、`stale` を解消できない
-- 固定した文書の題の変更を、すべて断る：誤字を修正するために、新しい文書で置き換えることになる
+- 固定した文書でも、誤字の修正を認める：意味が同じかを機械では確認できず、合意した内容の変更も記録できてしまう。誤字が残っても、記録としての役割は変わらない
 - 固定した文書への根拠の補足を、日時だけで拒否する：登録が遅れた根拠や、日時の分からない根拠を補えない
 - 固定した文書への根拠の補足を、毎回警告する：警告が読まれなくなる
 - 固定した文書の変更を、gitの履歴で検出する：squashや浅いcloneで結果が変わる（ADR-029）
@@ -366,7 +372,7 @@ ADR-026は、CLIとskillの使い分けを決めた。これを広げ、CLIとMC
 ## 影響
 
 - 新しい段階、キー、コマンドは、v4.0で一度に切り替える。v3.xで警告し、v4.0で断るという段階は設けない。2通りの判定と、途中の版だけの例外が要るためである
-- v4.0で変えるもの：段階の判定、4の表の「不可」の拒否、見直しの判定、`move`、`review --title`、`review --unchanged-by`、`set --add-source`、置き換えと改定の判定（依存元を書き換えない）、`supersede` の廃止
+- v4.0で変えるもの：段階の判定、4の表で「不可」とした操作の拒否、見直しの判定、`move`、`review --unchanged-by`、`set --add-source`、置き換えと改定の判定（依存元を書き換えない）、`supersede` の廃止
 - v3.3.0の不具合2件（`format` が新しいバンドルを読む、中止した要件の依存元を `progress` が示さない）は、v4.0を待たずに修正する
 - 既存のバンドルは、ADR-135の決まりで `format: 3` に移す
 - 更新するドキュメント：`docs/spec/schema.md`、`docs/guide/adoption.md`、`README.md` と、それぞれの英語版。skillは、共通の `reference.md` が `supersede` に触れているので、すべて確認する
