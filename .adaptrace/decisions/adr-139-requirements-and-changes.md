@@ -8,16 +8,16 @@ depends_on:
   - /decisions/adr-040-coverage.md
   - /decisions/adr-134-document-lifecycle.md
   - /decisions/adr-138-versions-and-finalize.md
-created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:39:57Z }
-modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:39:57Z }
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:39:57Z }
-content_sha256: { frontmatter: "v1:a721c6118be43c2cfcfe1b7a660d535c807a7a6a7369a44e79ff325074c0c61b", body: "v1:732a9482c282889f637513994a6850c4937b57379be63f98de783728f458df73" }
+created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:47:28Z }
+modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:47:28Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:47:28Z }
+content_sha256: { frontmatter: "v1:a721c6118be43c2cfcfe1b7a660d535c807a7a6a7369a44e79ff325074c0c61b", body: "v1:92ac0e20f3cfc7214567168e48703e4c6a6c060041439f481fd5ad9cda6f1e92" }
 dependency_versions:
-  /decisions/adr-023-changes-key.md: { by: claude-code/opus-5.5, at: 2026-11-25T18:30:00+09:00, of: a721c611/732a9482 }
-  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: a721c611/732a9482 }
-  /decisions/adr-040-coverage.md: { by: claude-code/claude-opus-5-5, at: 2026-11-26T18:38:34+09:00, of: a721c611/732a9482 }
-  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:39:54Z, of: a721c611/732a9482 }
-  /decisions/adr-138-versions-and-finalize.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:39:55Z, of: a721c611/732a9482 }
+  /decisions/adr-023-changes-key.md: { by: claude-code/opus-5.5, at: 2026-11-25T18:30:00+09:00, of: a721c611/92ac0e20 }
+  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: a721c611/92ac0e20 }
+  /decisions/adr-040-coverage.md: { by: claude-code/claude-opus-5-5, at: 2026-11-26T18:38:34+09:00, of: a721c611/92ac0e20 }
+  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:47:26Z, of: a721c611/92ac0e20 }
+  /decisions/adr-138-versions-and-finalize.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:47:26Z, of: a721c611/92ac0e20 }
 ---
 
 # ADR-139: 要件定義書は項目に分けて持ち、変更要求から版までをつなぐ
@@ -94,7 +94,7 @@ origin: { document: /documents/要件定義書.md, sheet: 受注, item: REQ-012 
 
 - 更新中の文書は、更新するときに変更要求を加える（今と同じ）
 - 決定は、置き換える決定か改める決定の下書きに書き、`finalize` する
-- `snapshot` は、版に反映した変更要求を集め、版の文書の `derived_from` に書く。置き換えられた変更要求は、新しい変更要求にする。集めるのは、**最後に合意した内容と違う項**が `derived_from` で指す変更要求とする。追加した項と、中止した項も含む。分けずに持つファイルでは、ファイルが違うときに、発行元の文書と、それを `derived_from` で指す要件から集める。書き漏れは `--request` で補う
+- `snapshot` は、版に反映した変更要求を集め、版の文書の `derived_from` に書く。項が指すとおりに書き、置き換えられた変更要求も、そのまま残す。集めるのは、**最後に合意した内容と違う項**が `derived_from` で指す変更要求とする。追加した項と、中止した項も含む。分けずに持つファイルでは、ファイルが違うときに、発行元の文書と、それを `derived_from` で指す要件から集める。書き漏れは `--request` で補う
 - 合意した内容からの変更かは、項の `changedSinceAgreement` で分かる
 
 ### 6. 項の追加と削除

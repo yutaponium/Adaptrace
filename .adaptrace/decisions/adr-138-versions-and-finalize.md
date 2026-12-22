@@ -9,17 +9,17 @@ depends_on:
   - /decisions/adr-056-meeting-path.md
   - /decisions/adr-086-content-baseline.md
   - /decisions/adr-134-document-lifecycle.md
-created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:39:55Z }
-modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:39:55Z }
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:39:55Z }
-content_sha256: { frontmatter: "v1:8ca068f4cee6c803a30a89e933c0b2f36661c5d00bb9de4e90c3b5740e818e63", body: "v1:2ce55adf33aed9a7c5606c81c14b354b80e76f0448b3934a8c43db102a4d1471" }
+created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:47:26Z }
+modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:47:26Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:47:26Z }
+content_sha256: { frontmatter: "v1:8ca068f4cee6c803a30a89e933c0b2f36661c5d00bb9de4e90c3b5740e818e63", body: "v1:f9dd941a7a2fa785f72446376fedb912fca44993769e18c9b427b761a36ac4ca" }
 dependency_versions:
-  /decisions/adr-022-resource-freshness.md: { by: claude-code/opus-5.5, at: 2026-11-25T22:00:00+09:00, of: 8ca068f4/2ce55adf }
-  /decisions/adr-029-no-git-dates.md: { by: claude-code/opus-5.5, at: 2026-11-26T01:02:35+09:00, of: 8ca068f4/2ce55adf }
-  /decisions/adr-053-supersede-command.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T00:30:03+09:00, of: 8ca068f4/2ce55adf }
-  /decisions/adr-056-meeting-path.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T03:37:50+09:00, of: 8ca068f4/2ce55adf }
-  /decisions/adr-086-content-baseline.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T00:10:02Z, of: 8ca068f4/2ce55adf }
-  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:39:54Z, of: 8ca068f4/2ce55adf }
+  /decisions/adr-022-resource-freshness.md: { by: claude-code/opus-5.5, at: 2026-11-25T22:00:00+09:00, of: 8ca068f4/f9dd941a }
+  /decisions/adr-029-no-git-dates.md: { by: claude-code/opus-5.5, at: 2026-11-26T01:02:35+09:00, of: 8ca068f4/f9dd941a }
+  /decisions/adr-053-supersede-command.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T00:30:03+09:00, of: 8ca068f4/f9dd941a }
+  /decisions/adr-056-meeting-path.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T03:37:50+09:00, of: 8ca068f4/f9dd941a }
+  /decisions/adr-086-content-baseline.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T00:10:02Z, of: 8ca068f4/f9dd941a }
+  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:47:26Z, of: 8ca068f4/f9dd941a }
 ---
 
 # ADR-138: 合意した内容を版の文書として残し、確定と取り消しを記録する
@@ -153,7 +153,7 @@ requirements/要件定義書/
 | 変更要求のない変更がある | 前の版と本文が違い、新しい変更要求を指していない | プレビューに示す | プレビューに示す |
 
 - 承認されていない変更を `snapshot` で断らないのは、版の下書きを見せて、変更の承認をもらう場合があるためである
-- 承認されたかは、変更要求の `decision_state` だけで判定する。変更要求が置き換えられていれば、新しい変更要求で判定する。`work_state` は見ない。承認の後に変更要求の意味が変わっていれば、`finalize` が警告する
+- 承認されたかは、変更要求の `decision_state` だけで判定する。変更要求が置き換えられていれば、確定するときの行き先の変更要求で判定する。`work_state` は見ない。承認の後に変更要求の意味が変わっていれば、`finalize` が警告する
 - 承認前の文面は、今の項ではなく、変更要求の本文に書く。すでに項を編集していたら、承認を待つか、項を前の内容に戻す。項の追加では、下書きの項を先に作ってよい
 
 `--force` を付けると、未完了の項があっても暫定版を作れる。**下書きの項も含める。** 作業中の内容を、まとめて読むために使う。
@@ -205,7 +205,7 @@ adaptrace finalize agreements/覚書-001.md --by human:sato --write
 - 合意に使ったファイルは、`--original` で渡す。写しを置き、元の名前とSHA-256を `finalized.file` に記録する。`--no-copy` では、記録だけを残す。書き換えない型にも使える。ファイルの写しから作った版には使えないので、署名済みのファイルは `Evidence` で登録し、`--basis` で指す
 - 決定と承認では、判断の結果を `--decision-state` で必ず渡す。却下のときは、`amends` と `supersedes` の効力を生じさせない（ADR-136）
 - 対象は、書き換えない型の下書きと、版の下書きだけとする。発行元の文書に使うと断り、`snapshot` を案内する。要件やタスクなどの下書きは、今と同じく `set --unset status` で承認する
-- 要件やタスクなどの下書きに書いた `supersedes` は、承認しただけでは効力を持たない。承認のときに `supersede` の実行を案内し、実行していなければ `validate` が警告する
+- 要件やタスクなどの下書きに書いた `supersedes` は、承認したときに効力が生じる。`set --unset status` のプレビューに、廃止になる古い文書を示す（ADR-134）
 - `finalized` は記録のキーとし、内容のハッシュに含めない。書くのは `finalize` だけとし、`set` では断る
 - 議事録ややり取りのように、作成と同時に確定してよい文書には `new --finalize` を使う。`amends` か `supersedes` があれば断る。固定した日時は、どの方法でも `finalized.at` である
 
@@ -241,10 +241,10 @@ adaptrace finalize agreements/覚書-001.md --by human:sato --write
 断るときは、目的に合わせて次のどれかを案内する。
 
 - 書き換えない型：`supersedes` を書いて `finalize` する
-- ほかの型：先に承認してから `supersede` を実行する
+- ほかの型：`supersedes` を書いて、承認する
 - 名前や日付だけを変えたい：`move` を使う（ADRは未作成）
 
-古い文書は、更新中か、効力のある固定の文書に限る。下書きどうしの置き換えも認めない。下書きは自由に変更でき、古い下書きを編集すれば済むためである。v3.3では、予定日の変わった会議の下書きを `supersede` で差し替えている（ADR-056）。これは名前の変更なので、`move` に移す。
+古い文書は、`finalize` する型では効力のある固定の文書、ほかの型では更新中の文書に限る。下書きどうしの置き換えも認めない。下書きは自由に変更でき、古い下書きを編集すれば済むためである。v3.3では、予定日の変わった会議の下書きを `supersede` で差し替えている（ADR-056）。これは名前の変更なので、`move` に移す。
 
 ### 10. 確定を取り消す `revoke`
 
@@ -262,7 +262,7 @@ adaptrace revoke snapshots/要件定義書-v2.md --reason "合意の前に、誤
 | `amends` で改めた文書 | 改定の効力がなくなる。覚書などが置き換えた前の改定があれば、その効力が戻る |
 
 - 書くのは、取り消す文書だけである。ほかの文書の変化は、すべて計算で決まる。その後に、古い文書の写しを外す
-- 対象は、`finalized` のある文書と、`supersede` で置き換えた新しい文書（`supersedes_since` がある）とする。後の場合は、`supersedes_since.revoked` に記録し、新しい文書は更新中のまま残す
+- 対象は、`finalized` のある文書だけとする。`supersede` による置き換えは、`link --remove supersedes` で取り消す（ADR-134）
 - 取り消すと循環依存ができるときは断る。置き換えの後に加えた依存関係を示し、先に外すよう案内する
 - `--reason` は必須とする。誤操作か、合意の撤回かを、後から確認できるようにするためである。`review --because` は依存先のパスを受け取るので、名前を分ける
 - 確定してから取り消すまでの間に、新しい内容で見直した依存元は、見直しの対象になる。その間に見直していない依存元は、前に見た内容に戻るので、対象にならない

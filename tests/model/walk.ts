@@ -31,7 +31,8 @@ class Bad extends Error {}
 // out from the commands that were accepted and a count of changes of meaning.
 function reads(s: State, t: Truth, id: string, me: string): string {
   let at = id;
-  while (t.next[at] && t.next[at] !== me) at = t.next[at]!;
+  const follows = me === "" || s.docs[me]!.deps.includes(id);
+  while (follows && t.next[at] && t.next[at] !== me) at = t.next[at]!;
   const d = s.docs[at]!;
   const by = Object.values(s.docs).filter(
     (x) =>
@@ -283,11 +284,22 @@ export function walk(n: number, steps: number): string[] | null {
     },
     // take that back
     () => {
-      const d = by((x) => x.since !== null);
+      const d = by((x) => ["work", "cr"].includes(x.kind) && !!x.supersedes);
       if (!d) return;
-      const [old, r] = [d.since!, M.revoke(s, d.id)];
-      crash(s, r, `revoke ${d.id}`);
-      if (go(`revoke ${d.id}`, r)) delete t.next[old];
+      const [old, r] = [d.supersedes!, M.unsupersede(s, d.id)];
+      crash(s, r, `link ${d.id} --remove supersedes`);
+      if (go(`link ${d.id} --remove supersedes=${old}`, r))
+        if (t.next[old] === d.id) delete t.next[old];
+    },
+    // new draft that supersedes, once approved
+    () => {
+      const o = by((x) => x.kind === "work" && M.phase(s, x) === "updating");
+      if (!o) return;
+      const d = M.blank(`x${++k}`, "work", s.clock);
+      d.statusDraft = true;
+      d.supersedes = o.id;
+      add(d);
+      log.push(`new ${d.id} (draft) supersedes=${o.id}`);
     },
     // link a document to another
     () => {
@@ -322,8 +334,13 @@ export function walk(n: number, steps: number): string[] | null {
       if (!d) return;
       const to = pick(["deprecated", "draft", null] as const)!;
       const p = M.phase(s, d);
+      const r = M.setStatus(s, d.id, to);
+      crash(s, r, `set ${d.id}`);
+      if (!go(`set ${d.id} status=${to}`, r)) return;
+      if (d.supersedes && to === null) t.next[d.supersedes] = d.id;
+      if (d.supersedes && to === "draft" && t.next[d.supersedes] === d.id)
+        delete t.next[d.supersedes];
       if (
-        go(`set ${d.id} status=${to}`, M.setStatus(s, d.id, to)) &&
         d.kind === "item" &&
         (p === "retired") !== (M.phase(s, s.docs[d.id]!) === "retired")
       )

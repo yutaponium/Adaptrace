@@ -18,7 +18,7 @@ export const FREQUENT = [
   "follow",
   "status-copy",
   "cycle",
-  "in-effect",
+  "draft-replaces",
 ];
 // Noticed by few walks in thousands: lifecycle.test.ts tests each directly.
 export const RARE = [
@@ -28,6 +28,7 @@ export const RARE = [
   "member-draft",
   "amended-since",
   "member-of-version",
+  "in-effect",
 ];
 
 // The violation the first of `walks` walks finds without `rule`, or null.

@@ -10,9 +10,9 @@ depends_on:
   - /decisions/adr-133-unrecorded-files.md
   - /decisions/adr-136-records-and-analysis.md
   - /decisions/adr-134-document-lifecycle.md
-created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:39:57Z }
-modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:39:57Z }
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:39:57Z }
+created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:47:29Z }
+modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:47:29Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:47:29Z }
 content_sha256: { frontmatter: "v1:f975279807b7f690593f3b4988646023d353da265678c74c419497db491ab256", body: "v1:7cd98bccb052bb90314de60df339c8bde79ea5c1f3ef0a1cefefd6e2dc6cf3b7" }
 dependency_versions:
   /decisions/adr-002-backlog-md-format-only.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: f9752798/7cd98bcc }
@@ -20,8 +20,8 @@ dependency_versions:
   /decisions/adr-011-backlog-sync.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: f9752798/7cd98bcc }
   /decisions/adr-022-resource-freshness.md: { by: claude-code/opus-5.5, at: 2026-11-25T22:00:00+09:00, of: f9752798/7cd98bcc }
   /decisions/adr-133-unrecorded-files.md: { by: claude-code/claude-opus-5-5, at: 2026-12-19T20:11:37Z, of: f9752798/7cd98bcc }
-  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:39:54Z, of: f9752798/7cd98bcc }
-  /decisions/adr-136-records-and-analysis.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:39:56Z, of: f9752798/7cd98bcc }
+  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:47:26Z, of: f9752798/7cd98bcc }
+  /decisions/adr-136-records-and-analysis.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:47:27Z, of: f9752798/7cd98bcc }
 ---
 
 # ADR-137: ほかの水準の文書とは、正本と履歴の扱いを決めたコネクタでつなぐ

@@ -94,6 +94,14 @@ const cases: Record<string, { why: string; steps: Step[] }> = {
       finalize("m2", "accepted", ["i1"]),
     ],
   },
+  "in-effect": {
+    why: "remove-supersedes",
+    steps: [
+      add("a", "work"),
+      add("b", "work", { statusDraft: true, supersedes: "a" }),
+      (s) => M.setStatus(s, "b", "deprecated"),
+    ],
+  },
 };
 
 test("each rule the walks seldom reach has a case of its own", () => {
@@ -231,27 +239,86 @@ test("a version needs the approval of what replaced its change request", () => {
   });
 });
 
-test("supersede is taken back, and names what it put in effect", () => {
+test("a draft version follows a change request that is put back", () => {
   const s = play([
-    ...["a", "b", "c"].map((id) => add(id, "work")),
-    (s) => M.supersede(s, "a", "b"),
+    add("cr1", "cr"),
+    (s) => M.decide(s, "cr1", "rejected"),
+    add("i1", "item", { deps: ["cr1"] }),
+    add("cr2", "cr"),
+    (s) => M.decide(s, "cr2", "approved"),
+    (s) => M.supersede(s, "cr1", "cr2"),
+    (s) => M.review(s, "i1", false),
+    snapshot("v1"),
+    (s) => M.unsupersede(s, "cr2"),
   ]);
-  expect(M.setStatus(s, "b", "draft")).toMatchObject({ why: "in-effect" });
-  const changed = structuredClone(s);
-  changed.docs.b = { ...changed.docs.b, supersedes: "c" } as M.Doc;
-  expect(M.replacedBy(changed, "c")).toBeNull();
-  const back = M.apply(s, M.revoke(s, "b"));
-  expect(M.replacedBy(back, "a")).toBeNull();
-  expect(M.supersede(back, "b", "a")).toMatchObject({ ok: true });
+  expect(finalize("v1")(s)).toMatchObject({ why: "not-approved" });
 });
 
-test("two branches that replace each other's document can be put right", () => {
-  const s = play(["a", "b"].map((id) => add(id, "work")));
-  const one = M.apply(s, M.supersede(s, "a", "b"));
-  const two = M.apply(s, M.supersede(s, "b", "a"));
-  const merged = { ...s, docs: { a: two.docs.a, b: one.docs.b } } as M.State;
-  expect(M.follow(merged, "a")).toBe("b");
-  expect(M.apply(merged, M.revoke(merged, "a")).docs.a?.since).toBeNull();
+test("a change request is replaced only by a change request", () => {
+  const s = play([add("cr1", "cr"), add("w", "work")]);
+  expect(M.supersede(s, "cr1", "w")).toMatchObject({ why: "another-kind" });
+});
+
+test("supersede has effect while the new document is no draft", () => {
+  const s = play([
+    ...["a", "b"].map((id) => add(id, "work")),
+    (s) => M.supersede(s, "a", "b"),
+  ]);
+  const phaseOf = (s: M.State) => M.phase(s, s.docs.a as M.Doc);
+  expect(phaseOf(s)).toBe("retired");
+  expect(phaseOf(M.apply(s, M.setStatus(s, "b", "deprecated")))).toBe(
+    "retired",
+  );
+  expect(phaseOf(M.apply(s, M.setStatus(s, "b", "draft")))).toBe("updating");
+  expect(phaseOf(M.apply(s, M.unsupersede(s, "b")))).toBe("updating");
+});
+
+test("a key changed after the finalize replaces nothing", () => {
+  const s = play([
+    ...["d1", "e1"].flatMap((id) => [add(id, "decision"), finalize(id)]),
+    add("d2", "decision", { supersedes: "d1" }),
+    finalize("d2"),
+  ]);
+  s.docs.d2 = { ...s.docs.d2, supersedes: "e1" } as M.Doc;
+  expect(M.replacedBy(s, "e1")).toBeNull();
+  expect(M.replacedBy(s, "d1")?.id).toBe("d2");
+});
+
+test("a decision can take over an amendment to the one it supersedes", () => {
+  const s = play([
+    add("d1", "decision"),
+    finalize("d1"),
+    add("m1", "decision", { amends: "d1" }),
+    finalize("m1"),
+    add("d2", "decision", { supersedes: "d1", deps: ["m1"] }),
+  ]);
+  expect(finalize("d2")(s)).toMatchObject({ ok: true });
+});
+
+// What two branches merged can leave, which no command makes by itself.
+test("a ring of replacements and circles of dependencies are taken apart", () => {
+  const ring = play(["a", "b", "c"].map((id) => add(id, "work")));
+  for (const [id, old] of [
+    ["b", "a"],
+    ["c", "b"],
+    ["a", "c"],
+  ] as const)
+    (ring.docs[id] as M.Doc).supersedes = old;
+  expect(M.follow(ring, "a")).toBe("c");
+  const open = M.apply(ring, M.unsupersede(ring, "a"));
+  expect(M.phase(open, open.docs.c as M.Doc)).toBe("updating");
+
+  const s = play(["a", "b", "c", "d"].map((id) => add(id, "work")));
+  for (const [id, to] of [
+    ["a", "b"],
+    ["b", "a"],
+    ["c", "d"],
+    ["d", "c"],
+  ] as const)
+    (s.docs[id] as M.Doc).deps = [to];
+  expect(M.cyclic(s)).toBe(true);
+  const half = M.apply(s, M.link(s, "a", "b", true));
+  expect(M.cyclic(M.apply(half, M.link(half, "c", "d", true)))).toBe(false);
 });
 
 test("the change requests of a version are not changed by hand", () => {
