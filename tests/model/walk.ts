@@ -1,0 +1,548 @@
+// biome-ignore-all lint/style/noNonNullAssertion: the ids come from the state itself
+// Walks through the commands of the lifecycle model in a random order, and
+// checks after each step what has to hold whatever the order (ADR-140).
+//   bun tests/model/walk.ts <walks> <steps> <first seed>
+import type { Doc, Result, State } from "./lifecycle";
+import * as M from "./lifecycle";
+
+// What the commands cannot know, kept apart from the model: who has to look
+// again, and why each item was changed.
+interface Truth {
+  meant: Record<string, number>; // changes of meaning of each document
+  read: Record<string, Record<string, string>>; // what each last reviewed
+  causes: Record<string, { body: number | null; cause: string | null }[]>; // the history of each item
+  fixed: Record<string, number>; // the content of each finalized document
+  clean: Set<string>; // versions made when no item was being changed
+  yes: Set<string>; // approved change requests
+}
+let seed = 1;
+const rnd = () => {
+  seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+  return seed / 0x7fffffff;
+};
+const pick = <T>(a: T[]): T | undefined => a[Math.floor(rnd() * a.length)];
+class Bad extends Error {}
+// What a dependent would find on reading `id` now. Worked out from the forward
+// keys and a count of changes of meaning, not from the marks or `seen`.
+function reads(s: State, t: Truth, id: string, me: string): string {
+  const d = s.docs[id]!;
+  const by = Object.values(s.docs).filter(
+    (x) => x.amends === id && x.id !== me && M.inForce(x),
+  );
+  return JSON.stringify([
+    t.meant[id] ?? 0,
+    d.deprecated,
+    d.finalized?.result === "rejected",
+    by.map((x) => [x.id, reads(s, t, x.id, me)]).sort(),
+  ]);
+}
+const readAll = (s: State, t: Truth, id: string) => {
+  t.read[id] = Object.fromEntries(
+    M.reviewed(s, s.docs[id]!).map((x) => [x, reads(s, t, x, id)]),
+  );
+};
+export const count = {
+  needless: 0,
+  told: 0,
+  versions: 0,
+  focus: 0,
+  refused: new Map<string, number>(),
+};
+// What holds after every step.
+function invariants(s: State, t: Truth) {
+  for (const [id, body] of Object.entries(t.fixed))
+    if (s.docs[id]!.recorded !== body)
+      throw new Bad(`fixed content changed: ${id}`);
+  for (const d of Object.values(s.docs)) {
+    if (M.phase(d) === "retired" || d.kind === "version") continue;
+    const st = M.stale(s, d);
+    for (const w of M.reviewed(s, d)) {
+      const differs = t.read[d.id]?.[w] !== reads(s, t, w, d.id);
+      if (differs && !st.includes(w))
+        throw new Bad(`${d.id} is not told about ${w}`);
+      if (differs) count.told++;
+      else if (st.includes(w)) count.needless++;
+    }
+  }
+  for (const d of Object.values(s.docs)) {
+    const f = Object.values(s.docs)
+      .filter(
+        (x) =>
+          x.amends === d.id &&
+          x.finalized?.result === "accepted" &&
+          !x.finalized.revoked &&
+          !x.supersededBy,
+      )
+      .map((x) => x.id)
+      .sort()
+      .join();
+    if ([...d.amendedBy].sort().join() !== f)
+      throw new Bad(`amended_by of ${d.id} does not match`);
+  }
+  const inf = M.versions(s).filter(M.inForce);
+  if (inf.length > 1) throw new Bad("two versions in force");
+  for (const d of Object.values(s.docs))
+    if (d.supersededBy && M.phase(d) !== "retired")
+      throw new Bad(`superseded but not retired: ${d.id}`);
+}
+// The same documents, but for when they were finalized.
+function same(a: State, b: State) {
+  const f = (s: State) =>
+    JSON.stringify(
+      Object.values(s.docs)
+        .sort((x, y) => (x.id < y.id ? -1 : 1))
+        .map((d) => ({
+          ...d,
+          finalized: d.finalized && { ...d.finalized, at: 0 },
+          deps: [...d.deps].sort(),
+        })),
+    );
+  return f(a) === f(b);
+}
+// Stopped after any number of writes, a command run again ends the same.
+function crash(s: State, r: Result, again: (s: State) => Result, name: string) {
+  if (!r.ok) return;
+  const full = M.apply(s, r);
+  for (let k = 1; k < r.writes.length; k++) {
+    const half = M.apply(s, r, k);
+    const r2 = again(half);
+    if (!r2.ok)
+      throw new Bad(`${name} cannot be run again after ${k} writes: ${r2.why}`);
+    if (!same(M.apply(half, r2), full))
+      throw new Bad(`${name} run again after ${k} writes ends differently`);
+  }
+}
+// Only approved changes are agreed, and the version lists each request.
+function agreedCheck(
+  s: State,
+  t: Truth,
+  members: Record<string, number | null>,
+  listed: string[] | null,
+  was: ReturnType<typeof M.agreed>,
+) {
+  for (const [i, b] of Object.entries(members)) {
+    const before = was[i]?.body ?? null;
+    if (before === b) continue;
+    const h = t.causes[i]!;
+    const to = h.findIndex((x) => x.body === b);
+    const from = h.slice(0, to + 1).findLastIndex((x) => x.body === before);
+    for (const c of h.slice(from + 1, to + 1))
+      if (c.cause) {
+        if (!s.docs[i]!.deps.includes(c.cause)) continue; // taken out by a person
+        if (!t.yes.has(c.cause))
+          throw new Bad(`${i} agreed with ${c.cause}, not approved`);
+        if (listed && !listed.includes(c.cause))
+          throw new Bad(`${c.cause} behind ${i} is missing from the version`);
+      }
+  }
+}
+// One walk: null, or the commands run and the violation they led to.
+export function walk(n: number, steps: number): string[] | null {
+  seed = n * 7919 + 1;
+  const log: string[] = [];
+  let s: State = { docs: {}, clock: 1 };
+  const t: Truth = {
+    meant: {},
+    read: {},
+    causes: {},
+    fixed: {},
+    clean: new Set(),
+    yes: new Set(),
+  };
+  let k = 0;
+  const add = (d: Doc) => {
+    const r = M.create(s, d);
+    if (r.ok) {
+      s = M.apply(s, r);
+      readAll(s, t, d.id);
+    }
+    return r.ok;
+  };
+  const review = (id: string, m: boolean, pre = "") => {
+    if (
+      !go(
+        `${pre}review ${id}${m ? " --meaning-changed" : ""}`,
+        M.review(s, id, m),
+      )
+    )
+      return false;
+    if (m) t.meant[id] = (t.meant[id] ?? 0) + 1;
+    readAll(s, t, id);
+    return true;
+  };
+  const go = (name: string, r: Result) => {
+    log.push(`${name}${r.ok ? "" : `  -> refused: ${r.why}`}`);
+    if (!r.ok) count.refused.set(r.why, (count.refused.get(r.why) ?? 0) + 1);
+    if (r.ok) s = M.apply(s, r);
+    return r.ok;
+  };
+  for (const i of ["i1", "i2"]) {
+    const d = M.blank(i, "item", s.clock);
+    add(d);
+    t.causes[i] = [{ body: d.body, cause: null }];
+  }
+  {
+    const d = M.blank("x1", "work", s.clock);
+    d.deps = ["i1"];
+    add(d);
+  }
+  const by = (f: (d: Doc) => boolean) => pick(Object.values(s.docs).filter(f));
+  const ops: (() => void)[] = [
+    // new change request
+    () => {
+      const d = M.blank(`cr${++k}`, "cr", s.clock);
+      d.changes = ["i1"];
+      add(d);
+      log.push(`new ${d.id}`);
+    },
+    // decide a change request
+    () => {
+      const c = by((d) => d.kind === "cr" && M.phase(d) !== "retired");
+      if (c) {
+        const r = rnd() < 0.7 ? "approved" : "rejected";
+        if (go(`decide ${c.id} ${r}`, M.decide(s, c.id, r)))
+          t.yes[r === "approved" ? "add" : "delete"](c.id);
+      }
+    },
+    // set the work_state of a change request
+    () => {
+      const c = by((d) => d.kind === "cr" && M.phase(d) !== "retired");
+      if (c) {
+        const w = pick(["in_progress", "implemented"] as const)!;
+        go(`set ${c.id} work_state=${w}`, M.work(s, c.id, w));
+      }
+    },
+    () => {
+      // change an item for a request: link, edit, record, in one or in parts
+      const i = by((d) => d.kind === "item" && M.phase(d) !== "retired");
+      const c =
+        rnd() < 0.7
+          ? by((d) => d.kind === "cr" && M.phase(d) !== "retired")
+          : undefined;
+      if (!i) return;
+      if (c) go(`link ${i.id} derived_from=${c.id}`, M.link(s, i.id, c.id));
+      const b = s.clock * 10 + 1;
+      go(`edit ${i.id}`, M.edit(s, i.id, b));
+      t.causes[i.id]!.push({ body: b, cause: c?.id ?? null });
+      if (rnd() < 0.8) review(i.id, true);
+    },
+    // review what is to review
+    () => {
+      const d = by(
+        (d) =>
+          M.phase(d) !== "retired" &&
+          (M.unrecorded(d) || M.stale(s, d).length > 0),
+      );
+      if (!d) return;
+      const m = M.unrecorded(d);
+      review(d.id, m);
+    },
+    // take an item back to what was agreed
+    () => {
+      const i = by((d) => d.kind === "item" && M.phase(d) === "updating");
+      const a = i && M.agreed(s)[i.id];
+      if (!i || !a || a.body === null || a.body === i.body) return; // back to what was agreed
+      go(`edit ${i.id} back`, M.edit(s, i.id, a.body));
+      t.causes[i.id]!.push({ body: a.body, cause: null });
+      review(i.id, true);
+    },
+    // new item, as a draft
+    () => {
+      const d = M.blank(`i${++k + 10}`, "item", s.clock);
+      d.statusDraft = true;
+      add(d);
+      t.causes[d.id] = [{ body: d.body, cause: null }];
+      log.push(`new ${d.id} (draft)`);
+    },
+    // set the status of a document that is not finalized
+    () => {
+      const d = by((d) => ["item", "work", "cr"].includes(d.kind));
+      if (!d) return;
+      const to = pick(["deprecated", "draft", null] as const)!;
+      const p = M.phase(d);
+      if (
+        go(`set ${d.id} status=${to}`, M.setStatus(s, d.id, to)) &&
+        d.kind === "item" &&
+        (p === "retired") !== (M.phase(s.docs[d.id]!) === "retired")
+      )
+        t.causes[d.id]!.push({
+          body: p === "retired" ? d.body : null,
+          cause: null,
+        });
+    },
+    // snapshot
+    () => {
+      const f = rnd() < 0.15;
+      const settled = M.items(s).every(
+        (i) =>
+          M.phase(i) !== "updating" ||
+          (i.body === i.recorded &&
+            i.deps.every((x) => t.read[i.id]?.[x] === reads(s, t, x, i.id))),
+      );
+      if (
+        go(
+          `snapshot v${++k}${f ? " --force" : ""}`,
+          M.snapshot(s, `v${k}`, f),
+        ) &&
+        settled
+      )
+        t.clean.add(`v${k}`);
+    },
+    // finalize a version
+    () => {
+      const v = by((d) => d.kind === "version" && M.phase(d) === "draft");
+      if (!v) return;
+      const was = M.agreed(s);
+      const r = M.finalize(s, v.id, "accepted");
+      if (r.ok && !t.clean.has(v.id))
+        throw new Bad(`${v.id} agreed with an item still being changed`);
+      if (r.ok)
+        for (const i of Object.keys(was))
+          if (
+            was[i]!.body !== null &&
+            !(i in v.snapshot!.members) &&
+            !t.causes[i]!.some((c) => c.body === null)
+          )
+            throw new Bad(`${i} dropped out of ${v.id} without being retired`);
+      if (r.ok) {
+        const gone = Object.fromEntries(
+          Object.keys(was)
+            .filter((i) => !(i in v.snapshot!.members))
+            .map((i) => [i, null]),
+        );
+        agreedCheck(s, t, { ...v.snapshot!.members, ...gone }, v.deps, was);
+      }
+      crash(s, r, (x) => M.finalize(x, v.id, "accepted"), `finalize ${v.id}`);
+      if (go(`finalize ${v.id}`, r)) t.fixed[v.id] = s.docs[v.id]!.recorded;
+    },
+  ];
+  // Those on documents that are finalized, walked alone half of the time.
+  const focus: (() => void)[] = [
+    // new decision, which may supersede or amend another
+    () => {
+      const d = M.blank(`d${++k}`, "decision", s.clock);
+      const o = by((x) => x.kind === "decision" && M.phase(x) !== "retired");
+      const w = rnd();
+      if (o && w < 0.4) d.supersedes = o.id;
+      else if (o && w < 0.8) d.amends = o.id;
+      if (o && d.supersedes && o.amends && rnd() < 0.7) d.amends = o.amends;
+      if (rnd() < 0.3) d.deps = ["i1"];
+      add(d);
+      log.push(
+        `new ${d.id}${d.supersedes ? ` supersedes=${d.supersedes}` : ""}${d.amends ? ` amends=${d.amends}` : ""}`,
+      );
+    },
+    // new document that depends on a decision
+    () => {
+      const o = by((x) => x.kind === "decision" && M.phase(x) !== "retired");
+      if (!o) return;
+      const d = M.blank(`x${++k}`, "work", s.clock);
+      d.deps = [o.id];
+      add(d);
+      log.push(`new ${d.id} depends_on=${o.id}`);
+    },
+    // new memo that amends the version in force
+    () => {
+      const v = M.current(s);
+      if (!v) return;
+      const d = M.blank(`m${++k}`, "memo", s.clock);
+      d.amends = v.id;
+      const o = by((x) => x.kind === "memo" && M.inForce(x));
+      if (o && rnd() < 0.4) {
+        d.supersedes = o.id;
+        if (rnd() < 0.8) d.amends = o.amends;
+      }
+      add(d);
+      log.push(
+        `new ${d.id} amends=${d.amends}${d.supersedes ? ` supersedes=${d.supersedes}` : ""}`,
+      );
+    },
+    // finalize a decision or a memo
+    () => {
+      const d = by(
+        (x) =>
+          (x.kind === "decision" || x.kind === "memo") &&
+          M.phase(x) === "draft",
+      );
+      if (!d) return;
+      const res = rnd() < 0.8 ? ("accepted" as const) : ("rejected" as const);
+      const ch =
+        d.kind === "memo"
+          ? M.items(s)
+              .filter(() => rnd() < 0.5)
+              .map((i) => i.id)
+          : [];
+      const was = M.agreed(s);
+      const r = M.finalize(s, d.id, res, ch);
+      const f = r.ok ? r.writes.find(([w]) => w === d.id)![1].finalized! : null;
+      if (
+        f &&
+        d.kind === "memo" &&
+        res === "accepted" &&
+        d.amends === M.current(s)?.id
+      )
+        agreedCheck(s, t, f.members, null, was);
+      crash(s, r, (x) => M.finalize(x, d.id, res, ch), `finalize ${d.id}`);
+      const calm = M.stale(s, d).length === 0;
+      if (
+        go(`finalize ${d.id} ${res}${ch.length ? ` --member ${ch}` : ""}`, r)
+      ) {
+        t.fixed[d.id] = s.docs[d.id]!.recorded;
+        const told = M.stale(s, s.docs[d.id]!);
+        if (calm && told.includes(d.amends ?? "") && !d.supersedes)
+          throw new Bad(`${d.id} has to be reviewed because of itself`);
+      }
+    },
+    // revoke
+    () => {
+      const d = by((x) => M.phase(x) === "fixed");
+      if (!d) return;
+      const r = M.revoke(s, d.id);
+      crash(s, r, (x) => M.revoke(x, d.id), `revoke ${d.id}`);
+      const old = d.supersedes;
+      const mine = old && s.docs[old]!.supersededBy === d.id;
+      if (go(`revoke ${d.id}`, r) && mine && M.phase(s.docs[old]!) !== "fixed")
+        throw new Bad(`${old} did not come back`);
+    },
+    // retire a finalized document
+    () => {
+      const d = by((x) => M.phase(x) === "fixed");
+      if (!d) return;
+      go(`set ${d.id} status=deprecated`, M.setStatus(s, d.id, "deprecated"));
+    },
+    // change the content of a finalized document
+    () => {
+      const d = by((x) => M.phase(x) === "fixed");
+      if (!d) return;
+      const b = d.body;
+      go(`edit ${d.id} (fixed)`, M.edit(s, d.id, s.clock * 10 + 2));
+      if (!go(`review ${d.id} --meaning-changed`, M.review(s, d.id, true)))
+        go(`edit ${d.id} back`, M.edit(s, d.id, b));
+    },
+  ];
+  if (n % 2 === 0) {
+    go("snapshot v0", M.snapshot(s, "v0", false));
+    t.clean.add("v0");
+    go("finalize v0", M.finalize(s, "v0", "accepted"));
+    t.fixed.v0 = s.docs.v0!.recorded;
+  }
+  const from = n % 2 === 0 ? focus : [...ops, ...focus];
+  count.focus = focus.length;
+  try {
+    for (let i = 0; i < steps; i++) {
+      pick(from)!();
+      invariants(s, t);
+    }
+    // From any state, a person who settles everything can agree a new version.
+    for (const i of M.items(s))
+      if (M.phase(i) === "draft")
+        go(
+          `settle: set ${i.id}`,
+          M.setStatus(s, i.id, rnd() < 0.5 ? null : "deprecated"),
+        );
+    if (rnd() < 0.5) {
+      for (const c of Object.values(s.docs))
+        if (c.kind === "cr" && !M.approved(c)) {
+          if (M.phase(c) !== "retired") {
+            go(
+              `settle: decide ${c.id} rejected`,
+              M.decide(s, c.id, "rejected"),
+            );
+            t.yes.delete(c.id);
+          }
+          for (const i of M.items(s))
+            if (M.phase(i) === "retired" && i.deps.includes(c.id))
+              go(`settle: unlink ${i.id} ${c.id}`, M.link(s, i.id, c.id, true));
+          for (const i of M.items(s))
+            if (s.docs[i.id]!.deps.includes(c.id) && M.phase(i) !== "retired") {
+              const a = M.agreed(s)[i.id];
+              if (a && a.body !== null) {
+                if (s.docs[i.id]!.body !== a.body) {
+                  go(`settle: edit ${i.id} back`, M.edit(s, i.id, a.body));
+                  review(i.id, true, "settle: ");
+                }
+              } else {
+                go(
+                  `settle: rewrite ${i.id}`,
+                  M.edit(s, i.id, s.clock * 10 + 3),
+                );
+                go(
+                  `settle: unlink ${i.id} ${c.id}`,
+                  M.link(s, i.id, c.id, true),
+                );
+                review(i.id, true, "settle: ");
+              }
+            }
+        }
+    } else {
+      for (const c of Object.values(s.docs))
+        if (c.kind === "cr" && M.phase(c) === "retired")
+          go(`settle: reopen ${c.id}`, M.setStatus(s, c.id, null));
+      for (const c of Object.values(s.docs))
+        if (c.kind === "cr" && !M.approved(c)) {
+          go(`settle: decide ${c.id}`, M.decide(s, c.id, "approved"));
+          t.yes.add(c.id);
+        }
+    }
+    for (let r = 0; r < 8; r++)
+      for (const d of Object.values(s.docs))
+        if (
+          M.phase(d) !== "retired" &&
+          d.kind !== "version" &&
+          (M.unrecorded(d) || M.stale(s, d).length)
+        )
+          review(d.id, M.unrecorded(d) && M.phase(d) !== "fixed", "settle: ");
+    for (const d of Object.values(s.docs))
+      if (
+        M.phase(d) !== "retired" &&
+        d.kind !== "version" &&
+        M.stale(s, d).length
+      )
+        throw new Bad(`${d.id} stays to review`);
+    if (M.items(s).some((i) => M.phase(i) === "updating")) {
+      if (!go("settle: snapshot vz", M.snapshot(s, "vz", false)))
+        throw new Bad("no version can be made");
+      if (!go("settle: finalize vz", M.finalize(s, "vz", "accepted")))
+        throw new Bad("no version can be agreed");
+      count.versions++;
+      invariants(s, t);
+    }
+    return null;
+  } catch (e) {
+    if (!(e instanceof Bad)) throw e;
+    return [...log, `VIOLATION: ${e.message}`];
+  }
+}
+// Violations of many walks, each kind with its shortest walk.
+export function run(walks: number, steps: number, first = 1) {
+  const found = new Map<string, { n: number; log: string[] }>();
+  for (let n = first; n < first + walks; n++) {
+    const l = walk(n, steps);
+    if (!l) continue;
+    const key = l.at(-1)!.replace(/\b(i|x|d|m|v|cr)\d+|vz/g, "$1#");
+    const f = found.get(key);
+    if (!f || l.length < f.log.length)
+      found.set(key, { n: (f?.n ?? 0) + 1, log: l });
+    else f.n++;
+  }
+  return found;
+}
+if (import.meta.main) {
+  const w = Number(process.argv[2] ?? 20000);
+  const st = Number(process.argv[3] ?? 25);
+  const t0 = Date.now();
+  const f = run(w, st, Number(process.argv[4] ?? 1));
+  console.log(
+    `${w} walks of ${st} steps, ${((Date.now() - t0) / 1000).toFixed(1)}s: ${f.size} kinds of violation`,
+  );
+  console.log(
+    `focused operations: ${count.focus}; to review and told: ${count.told}; told with nothing changed: ${count.needless}; walks that ended with a new version: ${count.versions}; refused: ${[
+      ...count.refused,
+    ]
+      .sort((a, b) => b[1] - a[1])
+      .map(([w, n]) => `${w} ${n}`)
+      .join(", ")}`,
+  );
+  for (const [k, v] of [...f].sort((a, b) => b[1].n - a[1].n))
+    console.log(`\n## ${k}  (${v.n})\n${v.log.join("\n")}`);
+}
