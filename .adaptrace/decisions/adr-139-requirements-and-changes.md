@@ -8,16 +8,16 @@ depends_on:
   - /decisions/adr-040-coverage.md
   - /decisions/adr-134-document-lifecycle.md
   - /decisions/adr-138-versions-and-finalize.md
-created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:11:21Z }
-modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:11:21Z }
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:11:21Z }
-content_sha256: { frontmatter: "v1:a721c6118be43c2cfcfe1b7a660d535c807a7a6a7369a44e79ff325074c0c61b", body: "v1:ecd543a1103980f5b2452ec9a8a0ef4289772231ba28369915371c712512a133" }
+created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:30:44Z }
+modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:30:44Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:30:44Z }
+content_sha256: { frontmatter: "v1:a721c6118be43c2cfcfe1b7a660d535c807a7a6a7369a44e79ff325074c0c61b", body: "v1:9dc5f748162326ef36be0f9f1546a3dc91d533087017ce56f284bcfdb310e87f" }
 dependency_versions:
-  /decisions/adr-023-changes-key.md: { by: claude-code/opus-5.5, at: 2026-11-25T18:30:00+09:00, of: a721c611/ecd543a1 }
-  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: a721c611/ecd543a1 }
-  /decisions/adr-040-coverage.md: { by: claude-code/claude-opus-5-5, at: 2026-11-26T18:38:34+09:00, of: a721c611/ecd543a1 }
-  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:11:19Z, of: a721c611/ecd543a1 }
-  /decisions/adr-138-versions-and-finalize.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:11:20Z, of: a721c611/ecd543a1 }
+  /decisions/adr-023-changes-key.md: { by: claude-code/opus-5.5, at: 2026-11-25T18:30:00+09:00, of: a721c611/9dc5f748 }
+  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: a721c611/9dc5f748 }
+  /decisions/adr-040-coverage.md: { by: claude-code/claude-opus-5-5, at: 2026-11-26T18:38:34+09:00, of: a721c611/9dc5f748 }
+  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:30:42Z, of: a721c611/9dc5f748 }
+  /decisions/adr-138-versions-and-finalize.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:30:42Z, of: a721c611/9dc5f748 }
 ---
 
 # ADR-139: 要件定義書は項目に分けて持ち、変更要求から版までをつなぐ
@@ -104,7 +104,7 @@ origin: { document: /documents/要件定義書.md, sheet: 受注, item: REQ-012 
 | 変更 | 進め方 |
 | --- | --- |
 | 追加 | 項を `status: draft` で先に作り、`derived_from` で変更要求を指す。変更要求は、その項と、影響を受けそうな今の項や設計書を `changes` で指す。承認したら `set --unset status` で更新中にし、設計書などから依存関係を張る。却下したら、項を中止する |
-| 削除 | `changes` で項を指す。承認したら、項の `derived_from` で変更要求を指し、項を中止する。依存元は、すぐに見直しの対象になる。依存元が、依存関係を外すか付け替えるか、影響がないと記録するまで、`progress` は未完了とする |
+| 削除 | `changes` で項を指す。承認したら、項の `derived_from` で変更要求を指し、項を中止する。依存元は、すぐに見直しの対象になる。依存元が、依存関係を外すか変えるか、影響がないと記録するまで、`progress` は未完了とする |
 
 ### 7. 承認の前に、影響を見積もる
 
@@ -153,7 +153,7 @@ adaptrace finalize agreements/覚書-001.md --member /agreements/契約書/第5�
 
 ## 理由
 
-- 項目に分けると、変わった項目に依存する文書だけを見直せる。版を重ねても、下流の依存関係を付け替えずに済む
+- 項目に分けると、変わった項目に依存する文書だけを見直せる。版を重ねても、下流の依存先が変わらない
 - 変更要求を、合意した内容との違いから集めると、版の作り直しや取り消しがあっても、記録が抜けない
 - 要件をAdaptraceで日々更新し、合意の節目に要件定義書にまとめる進め方も自然である。バンドルの文書から版を作れないと、まとめた文書を手で作り、含めた要件を追跡できなくなる
 

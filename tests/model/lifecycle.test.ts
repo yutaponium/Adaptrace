@@ -40,15 +40,6 @@ const draftItem = (id: string, deps: string[] = []) =>
 const agreedOnce = [add("i1", "item"), snapshot("v1"), finalize("v1")];
 
 const cases: Record<string, { why: string; steps: Step[] }> = {
-  "supersede-in-force": {
-    why: "superseded-target",
-    steps: [
-      add("d1", "decision"),
-      finalize("d1", "rejected"),
-      add("d2", "decision", { supersedes: "d1" }),
-      finalize("d2"),
-    ],
-  },
   "decision-only": {
     why: "not-approved",
     steps: [
@@ -58,17 +49,6 @@ const cases: Record<string, { why: string; steps: Step[] }> = {
       add("i1", "item", { deps: ["cr1"] }),
       snapshot("v1"),
       finalize("v1"),
-    ],
-  },
-  "keep-amends": {
-    why: "amends-lost",
-    steps: [
-      add("d1", "decision"),
-      finalize("d1"),
-      add("d2", "decision", { amends: "d1" }),
-      finalize("d2"),
-      add("d3", "decision", { supersedes: "d2" }),
-      finalize("d3"),
     ],
   },
   "member-approved": {
@@ -167,17 +147,57 @@ test("a draft version is made again when a memo amends the one before it", () =>
   expect(finalize("v2")(again)).toMatchObject({ ok: true });
 });
 
-test("revoke takes back a dependency, whatever was relinked after it", () => {
-  const s = play([
+// What a decision needs before it supersedes another: refused for the person's
+// sake, as nothing else breaks without them.
+test("a decision supersedes only one in force, and keeps what it amends", () => {
+  const rejected = play([
+    add("d1", "decision"),
+    finalize("d1", "rejected"),
+    add("d2", "decision", { supersedes: "d1" }),
+  ]);
+  expect(finalize("d2")(rejected)).toMatchObject({ why: "superseded-target" });
+  const amending = play([
+    add("d1", "decision"),
+    finalize("d1"),
+    add("d2", "decision", { amends: "d1" }),
+    finalize("d2"),
+    add("d3", "decision", { supersedes: "d2" }),
+  ]);
+  expect(finalize("d3")(amending)).toMatchObject({ why: "amends-lost" });
+});
+
+test("a dependency leads to what replaced it, and back when that is revoked", () => {
+  const before = play([
     ...["d1", "e1"].flatMap((id) => [add(id, "decision"), finalize(id)]),
     add("x1", "work", { deps: ["d1", "e1"] }),
     add("d2", "decision", { supersedes: "d1" }),
     finalize("d2"),
     add("e2", "decision", { supersedes: "e1" }),
     finalize("e2"),
-    (s) => M.revoke(s, "d2"),
+    add("d3", "decision", { supersedes: "d2" }),
+    finalize("d3"),
   ]);
-  expect(s.docs.x1?.deps).toEqual(["d1", "e2"]);
+  const leads = (s: M.State) =>
+    s.docs.x1?.deps.map((id) => M.follow(s, id, "x1"));
+  expect(leads(before)).toEqual(["d3", "e2"]);
+  let s = M.apply(before, M.revoke(before, "d3"));
+  expect(leads(s)).toEqual(["d2", "e2"]);
+  s = M.apply(s, M.revoke(s, "d2"));
+  expect(leads(s)).toEqual(["d1", "e2"]);
+  expect(s.docs.x1?.deps).toEqual(["d1", "e1"]);
+});
+
+test("a finalize or a revoke is settled by its first write", () => {
+  const s = play([
+    ...agreedOnce,
+    snapshot("v2"),
+    finalize("v2"),
+    add("x1", "work"),
+  ]);
+  const stopped = M.apply(s, M.revoke(s, "v2"), 1);
+  expect(M.current(stopped)?.id).toBe("v1");
+  // The copy still says that v1 is superseded: it is not read.
+  expect(stopped.docs.v1).toMatchObject({ deprecated: true, copyOf: "v2" });
 });
 
 test("the change requests of a version are not changed by hand", () => {

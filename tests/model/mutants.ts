@@ -13,17 +13,15 @@ export const FREQUENT = [
   "fixed-meaning",
   "unfinished",
   "forced",
-  "rerun",
   "approved",
-  "last",
-  "finish-first",
+  "settle-first",
+  "follow",
+  "status-copy",
   "retired-amendment",
 ];
 // Noticed by few walks in thousands: lifecycle.test.ts tests each directly.
 export const RARE = [
-  "supersede-in-force",
   "decision-only",
-  "keep-amends",
   "member-approved",
   "draft-item",
   "member-draft",
