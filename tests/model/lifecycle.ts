@@ -286,7 +286,7 @@ export const contradicts = (s: State): string[] =>
   Object.values(s.docs)
     .filter((d) => {
       const old = replaces(d);
-      return old !== null && s.docs[old]!.finalized?.revoked;
+      return !cancelled(d) && old !== null && s.docs[old]!.finalized?.revoked;
     })
     .map((d) => d.id);
 // Amendments to the version before `v` that `v` was made without: its own

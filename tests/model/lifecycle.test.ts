@@ -420,6 +420,8 @@ test("a replacement of what another branch revoked is reported", () => {
   const merged = M.apply(s, finalize("d3")(s));
   merged.docs.d2 = M.apply(s, M.revoke(s, "d2")).docs.d2 as M.Doc;
   expect(M.contradicts(merged)).toEqual(["d3"]);
+  const retired = M.apply(merged, M.setStatus(merged, "d3", "deprecated"));
+  expect(M.contradicts(retired)).toEqual([]);
   const settled = M.apply(merged, M.revoke(merged, "d3"));
   expect(M.contradicts(settled)).toEqual([]);
   expect(M.phase(settled, settled.docs.d1 as M.Doc)).toBe("fixed");

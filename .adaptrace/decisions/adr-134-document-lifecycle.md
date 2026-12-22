@@ -14,22 +14,22 @@ depends_on:
   - /decisions/adr-098-meaning-without-body.md
   - /decisions/adr-130-record-quick-fix.md
   - /decisions/adr-132-source-layers.md
-created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:42:28Z }
-modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:42:28Z }
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:42:28Z }
-content_sha256: { frontmatter: "v1:ba28fa6281fdb8c18a36f52d3584a0666b4eefd8fb28c2326bf896d8b7179b0e", body: "v1:a79f5277c97f922ea368b18ab875cf3d1839cc765d966f9338e8c2f325e2dc0b" }
+created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z }
+modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z }
+content_sha256: { frontmatter: "v1:ba28fa6281fdb8c18a36f52d3584a0666b4eefd8fb28c2326bf896d8b7179b0e", body: "v1:0d59fcf631ef8b2e45267270a65c5c34d3724d687667941c548f5d092d74c55f" }
 dependency_versions:
-  /decisions/adr-008-okf-alignment.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: ba28fa62/a79f5277 }
-  /decisions/adr-022-resource-freshness.md: { by: claude-code/opus-5.5, at: 2026-11-25T22:00:00+09:00, of: ba28fa62/a79f5277 }
-  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: ba28fa62/a79f5277 }
-  /decisions/adr-029-no-git-dates.md: { by: claude-code/opus-5.5, at: 2026-11-26T01:02:35+09:00, of: ba28fa62/a79f5277 }
-  /decisions/adr-061-basis-for-old-adrs.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T19:36:35+09:00, of: ba28fa62/a79f5277 }
-  /decisions/adr-086-content-baseline.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T00:10:02Z, of: ba28fa62/a79f5277 }
-  /decisions/adr-088-dependency-hash.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T06:26:46Z, of: ba28fa62/a79f5277 }
-  /decisions/adr-092-dependency-versions.md: { by: claude-code/claude-opus-5-5, at: 2026-12-11T02:48:05Z, of: ba28fa62/a79f5277 }
-  /decisions/adr-098-meaning-without-body.md: { by: claude-code/claude-opus-5-5, at: 2026-12-13T06:45:49Z, of: ba28fa62/a79f5277 }
-  /decisions/adr-130-record-quick-fix.md: { by: claude-code/claude-opus-5-5, at: 2026-12-18T18:22:23Z, of: ba28fa62/a79f5277 }
-  /decisions/adr-132-source-layers.md: { by: claude-code/claude-opus-5-5, at: 2026-12-18T19:22:37Z, of: ba28fa62/a79f5277 }
+  /decisions/adr-008-okf-alignment.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: ba28fa62/0d59fcf6 }
+  /decisions/adr-022-resource-freshness.md: { by: claude-code/opus-5.5, at: 2026-11-25T22:00:00+09:00, of: ba28fa62/0d59fcf6 }
+  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: ba28fa62/0d59fcf6 }
+  /decisions/adr-029-no-git-dates.md: { by: claude-code/opus-5.5, at: 2026-11-26T01:02:35+09:00, of: ba28fa62/0d59fcf6 }
+  /decisions/adr-061-basis-for-old-adrs.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T19:36:35+09:00, of: ba28fa62/0d59fcf6 }
+  /decisions/adr-086-content-baseline.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T00:10:02Z, of: ba28fa62/0d59fcf6 }
+  /decisions/adr-088-dependency-hash.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T06:26:46Z, of: ba28fa62/0d59fcf6 }
+  /decisions/adr-092-dependency-versions.md: { by: claude-code/claude-opus-5-5, at: 2026-12-11T02:48:05Z, of: ba28fa62/0d59fcf6 }
+  /decisions/adr-098-meaning-without-body.md: { by: claude-code/claude-opus-5-5, at: 2026-12-13T06:45:49Z, of: ba28fa62/0d59fcf6 }
+  /decisions/adr-130-record-quick-fix.md: { by: claude-code/claude-opus-5-5, at: 2026-12-18T18:22:23Z, of: ba28fa62/0d59fcf6 }
+  /decisions/adr-132-source-layers.md: { by: claude-code/claude-opus-5-5, at: 2026-12-18T19:22:37Z, of: ba28fa62/0d59fcf6 }
 ---
 
 # ADR-134: 文書の段階と遷移を定め、段階ごとにできる操作を決める
@@ -88,7 +88,7 @@ dependency_versions:
 
 ### 3. 状態遷移は、クラスごとの表で決める
 
-文書を2つのクラスに分け、状態ごとに、使えるコマンドと次の状態を決める。**表にない組み合わせは、すべて断る。** 表とグラフは `docs/spec/lifecycle.md` に置き、正とする。
+文書を2つのクラスに分け、状態ごとに、使えるコマンドと次の状態を決める。**状態を変える操作のうち、表にないものは、すべて断る。** 表とグラフは `docs/spec/lifecycle.md` に置き、正とする。
 
 | クラス | 状態 |
 | --- | --- |
@@ -96,7 +96,7 @@ dependency_versions:
 | 書き換えない文書（決定、議事録、合意文書など。版も含む） | 下書き、固定、中止（確定前）、中止（確定後）、置き換え済み、改定元とともに廃止、取り消し済み |
 
 - 段階の「廃止」は、理由ごとの状態に分ける。理由によって、その後にできることが違うためである
-- 更新中から下書きへは戻さない。更新中のまま修正すればよい。固定から、更新中や下書きへも戻さない
+- 更新中から下書きへは戻さない。更新中のまま修正すればよい。中止した文書を下書きとして再開することは認める。後に回した追加案を、もう一度検討するためである。固定から、更新中や下書きへも戻さない
 - 書き換えない文書を再開するコマンドは、`set --unset status` だけとする
 - 代表的なユースケースを列挙し、コマンドの順序で実現できることを確認する。どのユースケースでも使わない遷移は設けない
 - 遷移を変えるときは、表、グラフ、ユースケース、モデルを同時に変える。食い違いはテストで検出する
