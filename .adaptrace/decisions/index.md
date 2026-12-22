@@ -130,3 +130,10 @@
 * [ADR-131](adr-131-speckit-existing-rules.md) - Spec Kitの仕様と計画で、既存の規則を書き出してから設計する
 * [ADR-132](adr-132-source-layers.md) - ソースの層と依存の向きを決め、循環依存をなくす
 * [ADR-133](adr-133-unrecorded-files.md) - 記録のないファイルを一覧にするコマンドを加える
+* [ADR-134](adr-134-document-lifecycle.md) - 文書の段階と遷移を定め、段階ごとにできる操作を決める
+* [ADR-135](adr-135-amends-and-record-types.md) - 一部の改定を amends で表し、書き換えない型を決める
+* [ADR-136](adr-136-records-and-analysis.md) - 作業と判断の状態を分け、作業の経過を work_events に記録する
+* [ADR-137](adr-137-connectors.md) - ほかの水準の文書とは、正本と履歴の扱いを決めたコネクタでつなぐ
+* [ADR-138](adr-138-versions-and-finalize.md) - 合意した内容を版の文書として残し、確定と取り消しを記録する
+* [ADR-139](adr-139-requirements-and-changes.md) - 要件定義書は項目に分けて持ち、変更要求から版までをつなぐ
+* [ADR-140](adr-140-v4-development.md) - v4.0は、決まりをモデルで検査しながら、専用のブランチで開発する
