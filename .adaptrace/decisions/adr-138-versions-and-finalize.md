@@ -9,17 +9,17 @@ depends_on:
   - /decisions/adr-056-meeting-path.md
   - /decisions/adr-086-content-baseline.md
   - /decisions/adr-134-document-lifecycle.md
-created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:30:42Z }
-modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:30:42Z }
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:30:42Z }
-content_sha256: { frontmatter: "v1:8ca068f4cee6c803a30a89e933c0b2f36661c5d00bb9de4e90c3b5740e818e63", body: "v1:8c9dc15ff42ed82a3473e946f4f5ef2b1a386a2ce81e8161b0fa26b12269f805" }
+created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:39:55Z }
+modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:39:55Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:39:55Z }
+content_sha256: { frontmatter: "v1:8ca068f4cee6c803a30a89e933c0b2f36661c5d00bb9de4e90c3b5740e818e63", body: "v1:2ce55adf33aed9a7c5606c81c14b354b80e76f0448b3934a8c43db102a4d1471" }
 dependency_versions:
-  /decisions/adr-022-resource-freshness.md: { by: claude-code/opus-5.5, at: 2026-11-25T22:00:00+09:00, of: 8ca068f4/8c9dc15f }
-  /decisions/adr-029-no-git-dates.md: { by: claude-code/opus-5.5, at: 2026-11-26T01:02:35+09:00, of: 8ca068f4/8c9dc15f }
-  /decisions/adr-053-supersede-command.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T00:30:03+09:00, of: 8ca068f4/8c9dc15f }
-  /decisions/adr-056-meeting-path.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T03:37:50+09:00, of: 8ca068f4/8c9dc15f }
-  /decisions/adr-086-content-baseline.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T00:10:02Z, of: 8ca068f4/8c9dc15f }
-  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:30:42Z, of: 8ca068f4/8c9dc15f }
+  /decisions/adr-022-resource-freshness.md: { by: claude-code/opus-5.5, at: 2026-11-25T22:00:00+09:00, of: 8ca068f4/2ce55adf }
+  /decisions/adr-029-no-git-dates.md: { by: claude-code/opus-5.5, at: 2026-11-26T01:02:35+09:00, of: 8ca068f4/2ce55adf }
+  /decisions/adr-053-supersede-command.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T00:30:03+09:00, of: 8ca068f4/2ce55adf }
+  /decisions/adr-056-meeting-path.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T03:37:50+09:00, of: 8ca068f4/2ce55adf }
+  /decisions/adr-086-content-baseline.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T00:10:02Z, of: 8ca068f4/2ce55adf }
+  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:39:54Z, of: 8ca068f4/2ce55adf }
 ---
 
 # ADR-138: 合意した内容を版の文書として残し、確定と取り消しを記録する
@@ -60,6 +60,7 @@ finalized:
   agreed_by: A社 田中
   agreed_at: 2026-12-22
   basis: /meetings/2026-12-22-要件確認会.md
+  supersedes: /snapshots/要件定義書-v1.md
   by: human:sato
   at: 2026-12-22T15:00:00+09:00
 ```
@@ -77,6 +78,7 @@ finalized:
 | `finalized.file` | 確定（`--original` のとき） | 原本の元の名前と、SHA-256 |
 | `finalized.members` | 確定（版を改める文書） | 改めた条項のパスと、その時点の本文のハッシュ。中止した条項は、ハッシュの代わりに `removed: true` を書く |
 | `finalized.agreed_by`、`agreed_at` | 確定 | 合意か承認をした人と、その日付 |
+| `finalized.supersedes`、`amends` | 確定 | 効力が生じた対象。却下のときは書かない |
 | `finalized.revoked` | 取り消し | 取り消した人、日時、理由 |
 | `finalized.by`、`at` | 確定 | 確定を記録した人と日時 |
 
@@ -151,7 +153,7 @@ requirements/要件定義書/
 | 変更要求のない変更がある | 前の版と本文が違い、新しい変更要求を指していない | プレビューに示す | プレビューに示す |
 
 - 承認されていない変更を `snapshot` で断らないのは、版の下書きを見せて、変更の承認をもらう場合があるためである
-- 承認されたかは、変更要求の `decision_state` だけで判定する。`work_state` は見ない。承認の後に変更要求の意味が変わっていれば、`finalize` が警告する
+- 承認されたかは、変更要求の `decision_state` だけで判定する。変更要求が置き換えられていれば、新しい変更要求で判定する。`work_state` は見ない。承認の後に変更要求の意味が変わっていれば、`finalize` が警告する
 - 承認前の文面は、今の項ではなく、変更要求の本文に書く。すでに項を編集していたら、承認を待つか、項を前の内容に戻す。項の追加では、下書きの項を先に作ってよい
 
 `--force` を付けると、未完了の項があっても暫定版を作れる。**下書きの項も含める。** 作業中の内容を、まとめて読むために使う。
@@ -260,10 +262,11 @@ adaptrace revoke snapshots/要件定義書-v2.md --reason "合意の前に、誤
 | `amends` で改めた文書 | 改定の効力がなくなる。覚書などが置き換えた前の改定があれば、その効力が戻る |
 
 - 書くのは、取り消す文書だけである。ほかの文書の変化は、すべて計算で決まる。その後に、古い文書の写しを外す
-- 対象は、`finalized` のある文書だけとする
+- 対象は、`finalized` のある文書と、`supersede` で置き換えた新しい文書（`supersedes_since` がある）とする。後の場合は、`supersedes_since.revoked` に記録し、新しい文書は更新中のまま残す
+- 取り消すと循環依存ができるときは断る。置き換えの後に加えた依存関係を示し、先に外すよう案内する
 - `--reason` は必須とする。誤操作か、合意の撤回かを、後から確認できるようにするためである。`review --because` は依存先のパスを受け取るので、名前を分ける
 - 確定してから取り消すまでの間に、新しい内容で見直した依存元は、見直しの対象になる。その間に見直していない依存元は、前に見た内容に戻るので、対象にならない
-- 後に続く変更があれば断る。別の文書に置き換えられているか、廃止していない別の文書で改められている場合である。先に、後の文書を取り消すよう案内する。中止した改定は数えない。中止した文書は取り消せず、行き止まりになるためである
+- 後に続く変更があれば断る。別の文書に置き換えられているか、別の文書で改められている場合である。先に、後の文書を取り消すよう案内する。中止した改定は、効力がないので数えない
 - 依存先を、`link` で取り消す文書に変えていた依存元は、書き換えない。一覧で示す
 - 取り消した文書は、再開できない。やり直すときは、新しい文書を作る。版には、`v2.1` のように別の名前を付ける
 - 取り消した版は、「前の版」や「最後に合意した内容」に使わない

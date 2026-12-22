@@ -47,6 +47,8 @@ function reads(s: State, t: Truth, id: string, me: string): string {
     by.map((x) => [x.id, reads(s, t, x.id, me)]).sort(),
   ]);
 }
+const leads = (t: Truth, id: string): string =>
+  t.next[id] ? leads(t, t.next[id]) : id;
 const readAll = (s: State, t: Truth, id: string) => {
   t.read[id] = Object.fromEntries(
     M.reviewed(s, s.docs[id]!).map((x) => [x, reads(s, t, x, id)]),
@@ -75,11 +77,14 @@ function invariants(s: State, t: Truth) {
       else if (st.includes(w)) count.needless++;
     }
   }
+  if (M.cyclic(s)) throw new Bad("a circle of dependencies");
   const inf = M.versions(s).filter((v) => M.inForce(s, v));
   if (inf.length > 1) throw new Bad("two versions in force");
   for (const d of Object.values(s.docs)) {
     const by = M.replacedBy(s, d.id)?.id;
     if (by !== t.next[d.id]) throw new Bad(`${d.id} is not replaced as told`);
+    if (by && M.phase(s, s.docs[by]!) === "draft")
+      throw new Bad(`${d.id} is replaced by a draft`);
     if (by && M.phase(s, d) !== "retired")
       throw new Bad(`superseded but not retired: ${d.id}`);
   }
@@ -120,9 +125,10 @@ function agreedCheck(
     for (const c of h.slice(from + 1, to + 1))
       if (c.cause) {
         if (!s.docs[i]!.deps.includes(c.cause)) continue; // taken out by a person
-        if (!t.yes.has(c.cause))
+        const cause = leads(t, c.cause);
+        if (!t.yes.has(cause))
           throw new Bad(`${i} agreed with ${c.cause}, not approved`);
-        if (listed && !listed.includes(c.cause))
+        if (listed && !listed.some((x) => leads(t, x) === cause))
           throw new Bad(`${c.cause} behind ${i} is missing from the version`);
       }
   }
@@ -183,6 +189,12 @@ export function walk(n: number, steps: number): string[] | null {
     d.deps = ["i1"];
     add(d);
   }
+  // Takes out of `id` what leads to `to`.
+  const unlink = (id: string, to: string) => {
+    for (const x of s.docs[id]!.deps)
+      if (leads(t, x) === to)
+        go(`settle: unlink ${id} ${x}`, M.link(s, id, x, true));
+  };
   const lengths = () =>
     Object.fromEntries(Object.entries(t.causes).map(([i, h]) => [i, h.length]));
   const made = (id: string, settled: boolean) => {
@@ -260,14 +272,30 @@ export function walk(n: number, steps: number): string[] | null {
     },
     // replace a document of a kind that is not finalized
     () => {
-      const work = (d: Doc) =>
-        d.kind === "work" && M.phase(s, d) === "updating";
+      const kind = rnd() < 0.6 ? "work" : "cr";
+      const work = (d: Doc) => d.kind === kind && M.phase(s, d) === "updating";
       const a = by(work);
       const b = by(work);
       if (!a || !b) return;
       const r = M.supersede(s, a.id, b.id);
       crash(s, r, `supersede ${a.id}`);
       if (go(`supersede ${a.id} ${b.id}`, r)) t.next[a.id] = b.id;
+    },
+    // take that back
+    () => {
+      const d = by((x) => x.since !== null);
+      if (!d) return;
+      const [old, r] = [d.since!, M.revoke(s, d.id)];
+      crash(s, r, `revoke ${d.id}`);
+      if (go(`revoke ${d.id}`, r)) delete t.next[old];
+    },
+    // link a document to another
+    () => {
+      const other = (d: Doc) =>
+        ["work", "decision"].includes(d.kind) && M.phase(s, d) !== "retired";
+      const [a, b] = [by(other), by(other)];
+      if (a && b && a.id !== b.id)
+        go(`link ${a.id} depends_on=${b.id}`, M.link(s, a.id, b.id));
     },
     // new document that depends on another
     () => {
@@ -510,7 +538,7 @@ export function walk(n: number, steps: number): string[] | null {
         );
     if (rnd() < 0.5) {
       for (const c of Object.values(s.docs))
-        if (c.kind === "cr" && !M.approved(c)) {
+        if (c.kind === "cr" && !M.replacedBy(s, c.id) && !M.approved(s, c.id)) {
           if (M.phase(s, c) !== "retired") {
             go(
               `settle: decide ${c.id} rejected`,
@@ -519,11 +547,10 @@ export function walk(n: number, steps: number): string[] | null {
             t.yes.delete(c.id);
           }
           for (const i of M.items(s))
-            if (M.phase(s, i) === "retired" && i.deps.includes(c.id))
-              go(`settle: unlink ${i.id} ${c.id}`, M.link(s, i.id, c.id, true));
+            if (M.phase(s, i) === "retired") unlink(i.id, c.id);
           for (const i of M.items(s))
             if (
-              s.docs[i.id]!.deps.includes(c.id) &&
+              s.docs[i.id]!.deps.some((x) => leads(t, x) === c.id) &&
               M.phase(s, i) !== "retired"
             ) {
               const a = M.agreed(s)[i.id];
@@ -537,10 +564,7 @@ export function walk(n: number, steps: number): string[] | null {
                   `settle: rewrite ${i.id}`,
                   M.edit(s, i.id, s.clock * 10 + 3),
                 );
-                go(
-                  `settle: unlink ${i.id} ${c.id}`,
-                  M.link(s, i.id, c.id, true),
-                );
+                unlink(i.id, c.id);
                 review(i.id, true, "settle: ");
               }
             }
@@ -550,9 +574,9 @@ export function walk(n: number, steps: number): string[] | null {
         if (c.kind === "cr" && M.phase(s, c) === "retired")
           go(`settle: reopen ${c.id}`, M.setStatus(s, c.id, null));
       for (const c of Object.values(s.docs))
-        if (c.kind === "cr" && !M.approved(c)) {
-          go(`settle: decide ${c.id}`, M.decide(s, c.id, "approved"));
-          t.yes.add(c.id);
+        if (c.kind === "cr" && !M.approved(s, c.id)) {
+          if (go(`settle: decide ${c.id}`, M.decide(s, c.id, "approved")))
+            t.yes.add(c.id);
         }
     }
     for (let r = 0; r < 8; r++)
@@ -594,7 +618,8 @@ export function walk(n: number, steps: number): string[] | null {
           x.finalized?.result === "accepted" &&
           (x.amends === d.id || x.supersedes === d.id),
       );
-      if (!later && !M.revoke(s, d.id).ok)
+      const r = M.revoke(s, d.id);
+      if (!later && !r.ok && r.why !== "cycle")
         throw new Bad(`${d.id} cannot be revoked`);
     }
     return null;

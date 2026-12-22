@@ -17,7 +17,8 @@ export const FREQUENT = [
   "settle-first",
   "follow",
   "status-copy",
-  "retired-amendment",
+  "cycle",
+  "in-effect",
 ];
 // Noticed by few walks in thousands: lifecycle.test.ts tests each directly.
 export const RARE = [

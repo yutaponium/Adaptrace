@@ -200,6 +200,60 @@ test("a finalize or a revoke is settled by its first write", () => {
   expect(stopped.docs.v1).toMatchObject({ deprecated: true, copyOf: "v2" });
 });
 
+test("replacing is refused when the dependencies would lead in a circle", () => {
+  const s = play([
+    add("z", "work"),
+    add("d1", "decision", { deps: ["z"] }),
+    finalize("d1"),
+    add("y", "work", { deps: ["d1"] }),
+    add("d2", "decision", { supersedes: "d1" }),
+    finalize("d2"),
+    (s) => M.link(s, "z", "y"),
+  ]);
+  expect(M.revoke(s, "d2")).toEqual({ ok: false, why: "cycle" });
+});
+
+test("a version needs the approval of what replaced its change request", () => {
+  const with2 = (r: "approved" | "rejected") =>
+    play([
+      add("cr1", "cr"),
+      (s) => M.decide(s, "cr1", r === "approved" ? "rejected" : "approved"),
+      add("i1", "item", { deps: ["cr1"] }),
+      add("cr2", "cr"),
+      (s) => M.decide(s, "cr2", r),
+      (s) => M.supersede(s, "cr1", "cr2"),
+      (s) => M.review(s, "i1", false),
+      snapshot("v1"),
+    ]);
+  expect(finalize("v1")(with2("approved"))).toMatchObject({ ok: true });
+  expect(finalize("v1")(with2("rejected"))).toMatchObject({
+    why: "not-approved",
+  });
+});
+
+test("supersede is taken back, and names what it put in effect", () => {
+  const s = play([
+    ...["a", "b", "c"].map((id) => add(id, "work")),
+    (s) => M.supersede(s, "a", "b"),
+  ]);
+  expect(M.setStatus(s, "b", "draft")).toMatchObject({ why: "in-effect" });
+  const changed = structuredClone(s);
+  changed.docs.b = { ...changed.docs.b, supersedes: "c" } as M.Doc;
+  expect(M.replacedBy(changed, "c")).toBeNull();
+  const back = M.apply(s, M.revoke(s, "b"));
+  expect(M.replacedBy(back, "a")).toBeNull();
+  expect(M.supersede(back, "b", "a")).toMatchObject({ ok: true });
+});
+
+test("two branches that replace each other's document can be put right", () => {
+  const s = play(["a", "b"].map((id) => add(id, "work")));
+  const one = M.apply(s, M.supersede(s, "a", "b"));
+  const two = M.apply(s, M.supersede(s, "b", "a"));
+  const merged = { ...s, docs: { a: two.docs.a, b: one.docs.b } } as M.State;
+  expect(M.follow(merged, "a")).toBe("b");
+  expect(M.apply(merged, M.revoke(merged, "a")).docs.a?.since).toBeNull();
+});
+
 test("the change requests of a version are not changed by hand", () => {
   const s = play([
     add("cr1", "cr"),
