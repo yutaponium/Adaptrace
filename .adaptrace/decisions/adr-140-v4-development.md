@@ -7,15 +7,15 @@ depends_on:
   - /decisions/adr-131-speckit-existing-rules.md
   - /decisions/adr-134-document-lifecycle.md
   - /decisions/adr-138-versions-and-finalize.md
-created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:34:25Z }
-modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:34:25Z }
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:34:25Z }
-content_sha256: { frontmatter: "v1:6e937fdb27c43c4008b5330fd53b4e7784b34b43b7235d13f404eb6c8e4fa429", body: "v1:418962382808f6cc8a919604fa0cd0a307628371b6087b0349d3922da039188f" }
+created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:42:31Z }
+modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:42:31Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:42:31Z }
+content_sha256: { frontmatter: "v1:6e937fdb27c43c4008b5330fd53b4e7784b34b43b7235d13f404eb6c8e4fa429", body: "v1:5b548a4383b053fa0a8730aa8f9fdffe79e3d0c0187bc261084a998ac14fc5ca" }
 dependency_versions:
-  /decisions/adr-129-spec-kit-pilot.md: { by: claude-code/claude-opus-5-5, at: 2026-12-18T17:22:23Z, of: 6e937fdb/41896238 }
-  /decisions/adr-131-speckit-existing-rules.md: { by: claude-code/claude-opus-5-5, at: 2026-12-18T19:15:26Z, of: 6e937fdb/41896238 }
-  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:34:22Z, of: 6e937fdb/41896238 }
-  /decisions/adr-138-versions-and-finalize.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:34:22Z, of: 6e937fdb/41896238 }
+  /decisions/adr-129-spec-kit-pilot.md: { by: claude-code/claude-opus-5-5, at: 2026-12-18T17:22:23Z, of: 6e937fdb/5b548a43 }
+  /decisions/adr-131-speckit-existing-rules.md: { by: claude-code/claude-opus-5-5, at: 2026-12-18T19:15:26Z, of: 6e937fdb/5b548a43 }
+  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:42:28Z, of: 6e937fdb/5b548a43 }
+  /decisions/adr-138-versions-and-finalize.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:42:28Z, of: 6e937fdb/5b548a43 }
 ---
 
 # ADR-140: v4.0は、決まりをモデルで検査しながら、専用のブランチで開発する
@@ -44,6 +44,8 @@ dependency_versions:
 | `lifecycle.ts` | 段階、依存関係、版、承認、確定、取り消しの決まり |
 | `walk.ts` | 操作を無作為な順序で実行し、1手ごとに、常に成り立つべきことを確認する |
 | `mutants.ts` | 決まりを1つずつ外し、検査が違反を見つけることを確認する |
+| `transitions.ts` | クラスと状態ごとの、コマンドと次の状態の表。すべての組み合わせを試し、仕様のグラフとも照合する |
+| `usecases.test.ts` | 代表的なユースケースを、コマンドの順序で実行する |
 | `states.ts` | 状態の持ち方ごとに、コマンドの問いに答えられるかを、操作の順序を列挙して比べる |
 
 - 実際のコマンドを作るときは、同じ操作をモデルとコマンドの両方で実行し、結果が一致することをテストで確認する

@@ -20,6 +20,7 @@ export const FREQUENT = [
   "cycle",
   "class",
   "ends-with",
+  "ends-itself",
 ];
 // Noticed by few walks in thousands: lifecycle.test.ts tests each directly.
 export const RARE = [

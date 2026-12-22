@@ -94,6 +94,7 @@ function invariants(s: State, t: Truth) {
   for (const d of Object.values(s.docs))
     if (t.next[d.id] && d.amends)
       throw new Bad(`${d.id} was not amended again`);
+  if (M.contradicts(s).length > 0) throw new Bad("replaced what was revoked");
   // Only a merge can leave out an amendment.
   for (const v of M.versions(s))
     if (M.missed(s, v).length > 0)
@@ -330,7 +331,7 @@ export function walk(n: number, steps: number): string[] | null {
     },
     // set the status of a document that is not finalized
     () => {
-      const d = by((d) => ["item", "work", "cr"].includes(d.kind));
+      const d = by((d) => !d.finalized);
       if (!d) return;
       const to = pick(["deprecated", "draft", null] as const)!;
       const p = M.phase(s, d);
@@ -410,6 +411,8 @@ export function walk(n: number, steps: number): string[] | null {
       const w = rnd();
       if (o && w < 0.4) d.supersedes = o.id;
       else if (o && w < 0.8) d.amends = o.id;
+      const also = by((x) => x.kind === "decision" && M.inForce(s, x));
+      if (d.supersedes && also && rnd() < 0.3) d.amends = also.id;
       if (rnd() < 0.3) d.deps = ["i1"];
       if (o && rnd() < 0.2) d.deps.push(o.id);
       add(d);
@@ -475,6 +478,8 @@ export function walk(n: number, steps: number): string[] | null {
         go(`finalize ${d.id} ${res}${ch.length ? ` --member ${ch}` : ""}`, r)
       ) {
         t.fixed[d.id] = s.docs[d.id]!.recorded;
+        if (M.phase(s, s.docs[d.id]!) !== "fixed")
+          throw new Bad(`${d.id} ended itself`);
         if (res === "accepted")
           for (let up = d.amends; up; up = s.docs[up]!.amends)
             if (t.next[up]) throw new Bad(`${d.id} amends what ${up} was`);
@@ -629,7 +634,9 @@ export function walk(n: number, steps: number): string[] | null {
     // Whatever was finalized last can be revoked: no cancelled amendment is left
     // in the way.
     for (const d of Object.values(s.docs)) {
-      if (M.phase(s, d) !== "fixed") continue;
+      if (!["fixed", "cancelled"].includes(M.statusOf(s, d))) continue;
+      if (!d.finalized || (d.kind === "version" && M.phase(s, d) !== "fixed"))
+        continue;
       const later = Object.values(s.docs).some(
         (x) =>
           M.phase(s, x) === "fixed" &&

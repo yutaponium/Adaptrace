@@ -80,6 +80,29 @@ export function phase(s: State, d: Doc): Phase {
   if (needsFinalize(d) || d.statusDraft) return "draft";
   return "updating";
 }
+// Which documents share a table of transitions (transitions.ts).
+export type Class = "living" | "record" | "version";
+export const classOf = (d: Doc): Class =>
+  d.kind === "version" ? "version" : needsFinalize(d) ? "record" : "living";
+// The phase, with a retired document told apart by why it is retired: what can
+// still be done with it depends on that.
+export type Status =
+  | "draft"
+  | "updating"
+  | "fixed"
+  | "cancelled draft"
+  | "cancelled"
+  | "superseded"
+  | "revoked"
+  | "ended";
+export function statusOf(s: State, d: Doc): Status {
+  const p = phase(s, d);
+  if (p !== "retired") return p;
+  if (d.finalized?.revoked) return "revoked";
+  if (replacedBy(s, d.id)) return "superseded";
+  if (!cancelled(d)) return "ended";
+  return d.finalized || !needsFinalize(d) ? "cancelled" : "cancelled draft";
+}
 const rejected = (d: Doc) => d.finalized?.result === "rejected";
 export const inForce = (s: State, d: Doc) =>
   phase(s, d) === "fixed" && !rejected(d);
@@ -257,6 +280,15 @@ export function provisional(s: State, d: Doc): boolean {
   );
 }
 
+// Documents in force that replaced one that is revoked. Two branches merged
+// leave this, and what the revoked one had replaced is in force as well.
+export const contradicts = (s: State): string[] =>
+  Object.values(s.docs)
+    .filter((d) => {
+      const old = replaces(d);
+      return old !== null && s.docs[old]!.finalized?.revoked;
+    })
+    .map((d) => d.id);
 // Amendments to the version before `v` that `v` was made without: its own
 // record of how that one looked does not name them. Two branches merged leave
 // this when one agrees a version and the other amends the one before it. What
@@ -356,7 +388,9 @@ export function setStatus(
       d.deprecated = true;
       return ok([[id, d]]);
     }
-    if (d.finalized) return no("cannot-reopen");
+    // What needs a finalize is a draft without it: no status says so.
+    if (d.finalized || (to === "draft" && needsFinalize(d)))
+      return no("cannot-reopen");
     d.deprecated = false;
     d.statusDraft = to === "draft";
     return uncircled(s, ok([[id, d]]), id);
@@ -367,7 +401,10 @@ export function setStatus(
     return ok([[id, d]]);
   }
   if (p === "fixed" || needsFinalize(d)) return no("finalize-needed");
-  d.statusDraft = to === "draft";
+  // Approved, it is changed as it is: it does not go back to a draft.
+  if (p === "updating") return no(to === "draft" ? "edit-instead" : "already");
+  if (to === "draft") return no("already");
+  d.statusDraft = false;
   return ok([[id, d]]);
 }
 export function decide(
@@ -482,7 +519,11 @@ export function finalize(
     amends,
     members,
   };
-  return settle(s, d);
+  // What it replaces may be what it amends, or lead to it: it would end itself.
+  const after = settle(s, d);
+  return phase(apply(s, after), d) === "fixed" || !on("ends-itself")
+    ? after
+    : no("ends-itself");
 }
 export function revoke(s: State, id: string): Result {
   const d = clone(s, s.docs[id]!);
@@ -491,7 +532,8 @@ export function revoke(s: State, id: string): Result {
   if (phase(s, d) === "retired" && !cancelled(d)) return no("later-first");
   if (cancelled(d) && d.kind === "version" && current(s))
     return no("later-first");
-  if (amendedBy(s, id).length > 0) return no("later-first");
+  if (amendedBy(s, id).some((a) => phase(s, a) === "fixed"))
+    return no("later-first");
   d.finalized.revoked = true;
   return settle(s, d);
 }

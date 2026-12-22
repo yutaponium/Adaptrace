@@ -9,17 +9,17 @@ depends_on:
   - /decisions/adr-056-meeting-path.md
   - /decisions/adr-086-content-baseline.md
   - /decisions/adr-134-document-lifecycle.md
-created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:34:22Z }
-modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:34:22Z }
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:34:22Z }
-content_sha256: { frontmatter: "v1:8ca068f4cee6c803a30a89e933c0b2f36661c5d00bb9de4e90c3b5740e818e63", body: "v1:57dc785318abf8b3dab47cd304b8bb0a9592bc6ae4e32d6a52e8850a6c37ba7b" }
+created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:42:28Z }
+modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:42:28Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:42:28Z }
+content_sha256: { frontmatter: "v1:8ca068f4cee6c803a30a89e933c0b2f36661c5d00bb9de4e90c3b5740e818e63", body: "v1:dac98d59ae2cf649005ecddaf99736c415fc4872694f4e783ff1e20a46d87baa" }
 dependency_versions:
-  /decisions/adr-022-resource-freshness.md: { by: claude-code/opus-5.5, at: 2026-11-25T22:00:00+09:00, of: 8ca068f4/57dc7853 }
-  /decisions/adr-029-no-git-dates.md: { by: claude-code/opus-5.5, at: 2026-11-26T01:02:35+09:00, of: 8ca068f4/57dc7853 }
-  /decisions/adr-053-supersede-command.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T00:30:03+09:00, of: 8ca068f4/57dc7853 }
-  /decisions/adr-056-meeting-path.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T03:37:50+09:00, of: 8ca068f4/57dc7853 }
-  /decisions/adr-086-content-baseline.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T00:10:02Z, of: 8ca068f4/57dc7853 }
-  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:34:22Z, of: 8ca068f4/57dc7853 }
+  /decisions/adr-022-resource-freshness.md: { by: claude-code/opus-5.5, at: 2026-11-25T22:00:00+09:00, of: 8ca068f4/dac98d59 }
+  /decisions/adr-029-no-git-dates.md: { by: claude-code/opus-5.5, at: 2026-11-26T01:02:35+09:00, of: 8ca068f4/dac98d59 }
+  /decisions/adr-053-supersede-command.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T00:30:03+09:00, of: 8ca068f4/dac98d59 }
+  /decisions/adr-056-meeting-path.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T03:37:50+09:00, of: 8ca068f4/dac98d59 }
+  /decisions/adr-086-content-baseline.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T00:10:02Z, of: 8ca068f4/dac98d59 }
+  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:42:28Z, of: 8ca068f4/dac98d59 }
 ---
 
 # ADR-138: 合意した内容を版の文書として残し、確定と取り消しを記録する
@@ -203,7 +203,7 @@ adaptrace finalize agreements/覚書-001.md --by human:sato --write
 - 下書きの `amends` と `supersedes` は、効力を持たない。古い文書は有効なまま残る。却下したときも、古い文書には何も起こらない。決定と承認は却下の記録として固定にし、ほかの型は下書きを中止する
 - 版の下書きを作った後に、発行元の項が変わっていれば、プレビューに示す。確認を受けた内容を固定にするので、断らない
 - 版の確定だけでは、下流に何も伝わらない。項の変更と中止は、そのときに伝わっている。却下した決定の依存元は、見直しの対象にする
-- 合意に使ったファイルは、`--original` で渡す。写しを置き、元の名前とSHA-256を `finalized.file` に記録する。写しは、文書を書く前に保存し、SHA-256を確認する。`snapshot` のファイルも同じ順にする。文書を書く前に止まったときは、写しだけが残る。やり直すと、同じ内容なら使い、違えば断る。`--no-copy` では、記録だけを残す。書き換えない型にも使える。ファイルの写しから作った版には使えないので、署名済みのファイルは `Evidence` で登録し、`--basis` で指す
+- 合意に使ったファイルは、`--original` で渡す。写しを置き、元の名前とSHA-256を `finalized.file` に記録する。写しは、文書を書く前に保存し、SHA-256を確認する。`snapshot` のファイルも同じ順にする。文書を書く前に止まったときは、写しだけが残る。確定した文書が記録していない写しは、やり直すときに置き換える。確定した文書が記録している写しへの上書きは断る。`--no-copy` では、記録だけを残す。書き換えない型にも使える。ファイルの写しから作った版には使えないので、署名済みのファイルは `Evidence` で登録し、`--basis` で指す
 - 決定と承認では、判断の結果を `--decision-state` で必ず渡す。却下のときは、`amends` と `supersedes` の効力を生じさせない（ADR-136）
 - 対象は、書き換えない型の下書きと、版の下書きだけとする。発行元の文書に使うと断り、`snapshot` を案内する。要件やタスクなどの下書きは、今と同じく `set --unset status` で承認する
 - `finalized` は記録のキーとし、内容のハッシュに含めない。書くのは `finalize` だけとし、`set` では断る
@@ -216,6 +216,7 @@ adaptrace finalize agreements/覚書-001.md --by human:sato --write
 | `supersedes` か `amends` を書けない型の文書である。対象の型も同じ | 断る。更新中の文書は、内容の修正を案内する（ADR-134） |
 | `supersedes` か `amends` の対象が、効力のある文書でない | 断る。効力があるのは、固定で、却下されていない文書だけである |
 | `supersedes` の対象が、`amends` を持つ文書である | 断る。元の文書をもう一度改めるよう案内する（ADR-135） |
+| 確定しても、固定にならない。自分が置き換える文書を、`amends` でも指しているときなど | 断る |
 | 確定する文書に、記録のない変更がある | 断る。先に記録する |
 | 版の下書きが、暫定版である | 断る。理由を示し、`snapshot` のやり直しを案内する |
 | 版の `derived_from` に、承認されていない変更要求がある | 断る。その変更要求と、項を示す |

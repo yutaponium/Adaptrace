@@ -389,6 +389,42 @@ test("a memo to a version that was replaced is not amended further", () => {
   expect(finalize("m3")(after)).toMatchObject({ ok: true });
 });
 
+test("a document does not end itself, and one cancelled by mistake is revoked", () => {
+  const s = play([
+    add("d1", "decision"),
+    finalize("d1"),
+    add("d2", "decision", { supersedes: "d1", amends: "d1" }),
+  ]);
+  expect(finalize("d2")(s)).toMatchObject({ why: "ends-itself" });
+  const amended = play([
+    add("d1", "decision"),
+    finalize("d1"),
+    add("d2", "decision", { supersedes: "d1" }),
+    finalize("d2"),
+    add("a1", "decision", { amends: "d2" }),
+    finalize("a1"),
+    (s) => M.setStatus(s, "d2", "deprecated"),
+  ]);
+  const back = M.apply(amended, M.revoke(amended, "d2"));
+  expect(M.phase(back, back.docs.d1 as M.Doc)).toBe("fixed");
+});
+
+test("a replacement of what another branch revoked is reported", () => {
+  const s = play([
+    add("d1", "decision"),
+    finalize("d1"),
+    add("d2", "decision", { supersedes: "d1" }),
+    finalize("d2"),
+    add("d3", "decision", { supersedes: "d2" }),
+  ]);
+  const merged = M.apply(s, finalize("d3")(s));
+  merged.docs.d2 = M.apply(s, M.revoke(s, "d2")).docs.d2 as M.Doc;
+  expect(M.contradicts(merged)).toEqual(["d3"]);
+  const settled = M.apply(merged, M.revoke(merged, "d3"));
+  expect(M.contradicts(settled)).toEqual([]);
+  expect(M.phase(settled, settled.docs.d1 as M.Doc)).toBe("fixed");
+});
+
 test("circles of dependencies are taken apart one by one", () => {
   const s = play(["a", "b", "c", "d", "e"].map((id) => add(id, "work")));
   for (const [id, to] of [
