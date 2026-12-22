@@ -10,18 +10,18 @@ depends_on:
   - /decisions/adr-092-dependency-versions.md
   - /decisions/adr-134-document-lifecycle.md
   - /decisions/adr-138-versions-and-finalize.md
-created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T17:55:47Z }
-modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T17:55:47Z }
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T17:55:47Z }
-content_sha256: { frontmatter: "v1:fb59ec8d724fe1f06287e6f6418aa5cf5b8d5618de68b305f2ee8ffe3189c248", body: "v1:24568a5f2af3c8b86b8f257c45d5f8f0503a79a92e9911dd6b5f5f81d981fac4" }
+created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:11:20Z }
+modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:11:20Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:11:20Z }
+content_sha256: { frontmatter: "v1:fb59ec8d724fe1f06287e6f6418aa5cf5b8d5618de68b305f2ee8ffe3189c248", body: "v1:95ee6498d664559fd9442aef877d7fae0ee8f8c032fcbc9af072a9a823504309" }
 dependency_versions:
-  /decisions/adr-008-okf-alignment.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: fb59ec8d/24568a5f }
-  /decisions/adr-061-basis-for-old-adrs.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T19:36:35+09:00, of: fb59ec8d/24568a5f }
-  /decisions/adr-082-entry-check.md: { by: claude-code/claude-opus-5-5, at: 2026-12-08T17:58:45Z, of: fb59ec8d/24568a5f }
-  /decisions/adr-086-content-baseline.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T00:10:02Z, of: fb59ec8d/24568a5f }
-  /decisions/adr-092-dependency-versions.md: { by: claude-code/claude-opus-5-5, at: 2026-12-11T02:48:05Z, of: fb59ec8d/24568a5f }
-  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T17:55:46Z, of: fb59ec8d/24568a5f }
-  /decisions/adr-138-versions-and-finalize.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T17:55:46Z, of: fb59ec8d/24568a5f }
+  /decisions/adr-008-okf-alignment.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: fb59ec8d/95ee6498 }
+  /decisions/adr-061-basis-for-old-adrs.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T19:36:35+09:00, of: fb59ec8d/95ee6498 }
+  /decisions/adr-082-entry-check.md: { by: claude-code/claude-opus-5-5, at: 2026-12-08T17:58:45Z, of: fb59ec8d/95ee6498 }
+  /decisions/adr-086-content-baseline.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T00:10:02Z, of: fb59ec8d/95ee6498 }
+  /decisions/adr-092-dependency-versions.md: { by: claude-code/claude-opus-5-5, at: 2026-12-11T02:48:05Z, of: fb59ec8d/95ee6498 }
+  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:11:19Z, of: fb59ec8d/95ee6498 }
+  /decisions/adr-138-versions-and-finalize.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:11:20Z, of: fb59ec8d/95ee6498 }
 ---
 
 # ADR-135: 一部の改定を `amends` で表し、書き換えない型を決める
@@ -97,7 +97,7 @@ dependency_versions:
 - 内容のハッシュがあり、今の内容と合わない文書が1つでもあれば、何も書かずに断り、一覧を示す。計算し直すと、未確認の変更を記録済みとして隠してしまうためである。ハッシュが不正な文書と、安全に書き換えられない文書があるときも断る
 - 一度も記録していない文書には、ハッシュを付けない。移行の後も `missing-content-hash` の警告が残る
 - その記録は、移行の前のバンドルで `migrate <文書> --reviewed` を実行して行う。意味が変わったときは `--meaning-changed` を付ける。残っている見直しの依頼を済ませないときは `--keep-requests` を付ける。見直しでない変更は、`stamp` に当たる `--stamp` で記録する。`review` と `stamp` は、今と同じく、今の形式のバンドルだけを扱う
-- `dependency_versions` の `of` は、文書自身の内容のハッシュの短縮形である。移行の前の値と合う項目だけを、`v2` の値に書き換える。そろえないと、見直し済みの文書が、すべて見直しの対象になる
+- `dependency_versions` の `of` は、文書自身の内容から計算したハッシュの短縮形である。移行の前の値と合う項目だけを、`v2` の値に書き換える。そろえないと、見直し済みの文書が、すべて見直しの対象になる
 - 移行の後に、`v1` の値は残らない。移行の前のブランチをマージして、古い形式の文書が入ったときは、`validate` が示し、`migrate` がその文書だけを同じ条件で移す。版の `snapshot.members` は、方式に左右されない本文のハッシュを持つので、書き換えない
 
 ### 6. 移行は、コマンドとskillで分担する
@@ -110,8 +110,8 @@ dependency_versions:
 - 今後、データ形式や内容のハッシュの方式を変えるときも、同じ分担にする。方式を変えたら `format` を上げ、`migrate` で全文書をそろえる
 - `migrate` は、1つ前の `format` から順に移す。古い形式の処理は、形式の版ごとに分けてAdaptraceの中に残し、`migrate` だけが使う。古い版の実行ファイルは呼び出さない
 - 判断の要らない書き換えを、skillに書かない（ADR-026）
-- 書き込みは1ファイルずつなので、途中で失敗することがある。`adaptrace.yml` は最後に書く。もう一度実行すれば、移行済みの文書を飛ばして完了できる
 - 書き込む前に、gitの未コミットの変更があれば断る。gitを使わない場合は、バンドルのコピーを作るよう案内する
+- 書き込みは1ファイルずつなので、途中で失敗することがある。失敗したら、gitかコピーで移行の前の状態に戻し、もう一度実行する。エラーに、その手順を示す。`adaptrace.yml` は最後に書くので、途中の状態は移行済みとみなされない
 - 決定と承認は、`state` が承認か却下の値なら `finalized` を書く。ほかの書き換えない型は、`status: draft` がなく、内容の記録があれば書く。`by` と `at` は `generated` の値とし、`migrated: true` を付ける。合意した人や日付は推測しない
 - `dependency_versions` には、依存先の今の効力を加える。移行しただけで、見直しの対象が増えないようにするためである
 - `format` は1段階ずつ移す。v2.xのバンドルは、先に `format: 2` にして書き込み、記録のない変更を記録してから、`format: 3` に移す

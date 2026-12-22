@@ -10,26 +10,26 @@ depends_on:
   - /decisions/adr-133-unrecorded-files.md
   - /decisions/adr-136-records-and-analysis.md
   - /decisions/adr-134-document-lifecycle.md
-created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T17:55:49Z }
-modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T17:55:49Z }
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T17:55:49Z }
-content_sha256: { frontmatter: "v1:f975279807b7f690593f3b4988646023d353da265678c74c419497db491ab256", body: "v1:54b67e23f814c2fb9e3d578ae0f5c4a6f3416b403c76413ca5fd690e69bb8d50" }
+created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:11:22Z }
+modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:11:22Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:11:22Z }
+content_sha256: { frontmatter: "v1:f975279807b7f690593f3b4988646023d353da265678c74c419497db491ab256", body: "v1:7cd98bccb052bb90314de60df339c8bde79ea5c1f3ef0a1cefefd6e2dc6cf3b7" }
 dependency_versions:
-  /decisions/adr-002-backlog-md-format-only.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: f9752798/54b67e23 }
-  /decisions/adr-008-okf-alignment.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: f9752798/54b67e23 }
-  /decisions/adr-011-backlog-sync.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: f9752798/54b67e23 }
-  /decisions/adr-022-resource-freshness.md: { by: claude-code/opus-5.5, at: 2026-11-25T22:00:00+09:00, of: f9752798/54b67e23 }
-  /decisions/adr-133-unrecorded-files.md: { by: claude-code/claude-opus-5-5, at: 2026-12-19T20:11:37Z, of: f9752798/54b67e23 }
-  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T17:55:46Z, of: f9752798/54b67e23 }
-  /decisions/adr-136-records-and-analysis.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T17:55:47Z, of: f9752798/54b67e23 }
+  /decisions/adr-002-backlog-md-format-only.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: f9752798/7cd98bcc }
+  /decisions/adr-008-okf-alignment.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: f9752798/7cd98bcc }
+  /decisions/adr-011-backlog-sync.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: f9752798/7cd98bcc }
+  /decisions/adr-022-resource-freshness.md: { by: claude-code/opus-5.5, at: 2026-11-25T22:00:00+09:00, of: f9752798/7cd98bcc }
+  /decisions/adr-133-unrecorded-files.md: { by: claude-code/claude-opus-5-5, at: 2026-12-19T20:11:37Z, of: f9752798/7cd98bcc }
+  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:11:19Z, of: f9752798/7cd98bcc }
+  /decisions/adr-136-records-and-analysis.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:11:21Z, of: f9752798/7cd98bcc }
 ---
 
 # ADR-137: ほかの水準の文書とは、正本と履歴の扱いを決めたコネクタでつなぐ
 
 ## 状況
 
-- SDDのspec、課題管理のタスク、証跡のフォルダは、ほかのツールが作り、更新する。Adaptraceは、要件や決定との関係を管理したい
-- `resource` はファイル1つを指す。フォルダを指すと、常に「存在しない」と警告され、中身が変わっても区別できない
+- SDDのspec、課題管理のタスク、証跡のディレクトリは、ほかのツールが作り、更新する。Adaptraceは、要件や決定との関係を管理したい
+- `resource` はファイル1つを指す。ディレクトリを指すと、常に「存在しない」と警告され、中身が変わっても区別できない
 - Backlog.mdとの `sync` は、状態を双方向に変換する。Backlog.md 2.0（2026-12-19）は、状態の変化を `workflow_history` に記録する。2.0の形式を模したファイルを、v3.3.0で試した結果は次のとおり（実物の2.0では未確認）
   - 履歴だけが増えても、変更とみなす。履歴の全体を `backlog.fields` に写す
   - 状態を書き出すと、`status` だけが変わる。`workflow_history` と `field_updated_at` は古いまま残る
@@ -58,8 +58,8 @@ dependency_versions:
 | コネクタ | キー | 扱うもの | 時期 |
 | --- | --- | --- | --- |
 | `backlog-md` | `backlog_md` | Backlog.mdのタスク。今の `sync` を移す | v4.0 |
-| `sdd` | `spec` | SDDのツールのspecのディレクトリ。`{ tool, path, files }` | 次に作る |
-| `evidence` | `evidence` | テスト結果などの証跡のフォルダ。`{ path, files }` | 次に作る |
+| `sdd` | `spec` | SDDのツールが作るspecのディレクトリ。`{ tool, path, files }` | 次に作る |
+| `evidence` | `evidence` | テスト結果などの証跡のディレクトリ。`{ path, files }` | 次に作る |
 | `nulab-backlog` | `nulab_backlog` | ヌーラボのBacklogの課題 | 必要になってから |
 
 - ディレクトリを指すコネクタは、ファイルごとのSHA-256を `files` に記録する。追加、削除、変更されたファイルを示す
@@ -107,7 +107,7 @@ adaptrace connect backlog-md set tasks/login.md --work-state done --by human:sat
 ### 7. 証跡を取り直したとき
 
 - 証跡は固定した文書なので、取り直したときは新しい文書を作る
-- 同じ対象のやり直しなら、`supersede` で前の証跡を置き換える。別の時点の記録として要るなら、両方を残す。どちらにするかは人が決める
+- 同じ対象のやり直しなら、新しい証跡の下書きに `supersedes` で前の証跡を書き、`finalize` で置き換える。別の時点の記録として要るなら、両方を残す。どちらにするかは人が決める
 
 ## 理由
 

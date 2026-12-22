@@ -16,6 +16,8 @@ export const FREQUENT = [
   "rerun",
   "approved",
   "last",
+  "finish-first",
+  "retired-amendment",
 ];
 // Noticed by few walks in thousands: lifecycle.test.ts tests each directly.
 export const RARE = [
@@ -25,6 +27,8 @@ export const RARE = [
   "member-approved",
   "draft-item",
   "member-draft",
+  "amended-since",
+  "member-of-version",
 ];
 
 // The violation the first of `walks` walks finds without `rule`, or null.

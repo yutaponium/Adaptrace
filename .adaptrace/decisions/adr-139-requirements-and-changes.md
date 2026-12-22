@@ -8,16 +8,16 @@ depends_on:
   - /decisions/adr-040-coverage.md
   - /decisions/adr-134-document-lifecycle.md
   - /decisions/adr-138-versions-and-finalize.md
-created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T17:55:48Z }
-modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T17:55:48Z }
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T17:55:48Z }
-content_sha256: { frontmatter: "v1:a721c6118be43c2cfcfe1b7a660d535c807a7a6a7369a44e79ff325074c0c61b", body: "v1:5d39acbde9fd3ec45924d08ab4cdb5bdf15e93daec0b2ee07f5a4a5bda11a5b0" }
+created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:11:21Z }
+modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:11:21Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:11:21Z }
+content_sha256: { frontmatter: "v1:a721c6118be43c2cfcfe1b7a660d535c807a7a6a7369a44e79ff325074c0c61b", body: "v1:ecd543a1103980f5b2452ec9a8a0ef4289772231ba28369915371c712512a133" }
 dependency_versions:
-  /decisions/adr-023-changes-key.md: { by: claude-code/opus-5.5, at: 2026-11-25T18:30:00+09:00, of: a721c611/5d39acbd }
-  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: a721c611/5d39acbd }
-  /decisions/adr-040-coverage.md: { by: claude-code/claude-opus-5-5, at: 2026-11-26T18:38:34+09:00, of: a721c611/5d39acbd }
-  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T17:55:46Z, of: a721c611/5d39acbd }
-  /decisions/adr-138-versions-and-finalize.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T17:55:46Z, of: a721c611/5d39acbd }
+  /decisions/adr-023-changes-key.md: { by: claude-code/opus-5.5, at: 2026-11-25T18:30:00+09:00, of: a721c611/ecd543a1 }
+  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: a721c611/ecd543a1 }
+  /decisions/adr-040-coverage.md: { by: claude-code/claude-opus-5-5, at: 2026-11-26T18:38:34+09:00, of: a721c611/ecd543a1 }
+  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:11:19Z, of: a721c611/ecd543a1 }
+  /decisions/adr-138-versions-and-finalize.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:11:20Z, of: a721c611/ecd543a1 }
 ---
 
 # ADR-139: 要件定義書は項目に分けて持ち、変更要求から版までをつなぐ
@@ -128,14 +128,15 @@ adaptrace estimate --request change-requests/cr-003.md
 2. 覚書の下書きに、改める版を `amends` で書き、`finalize` する
 3. `finalize` は、最後に合意した内容と今の内容を比べ、変わった条項を、変わった日時、指している変更要求とともに示す
 4. 覚書に含まれる条項を、人が `--member` で選ぶ。パスと本文のハッシュを、覚書の `finalized.members` に記録する。どの条項を、どの文書で改めたかが残る
-5. `--member` を指定しなければ、覚書の内容が条項に反映されていないと警告する。断らない。選んだ条項が未完了か、承認されていない変更要求を指していれば断る
+5. `--member` を指定しなければ、覚書の内容が条項に反映されていないと警告する。断らない。選んだ条項が未完了なら断る。最後に合意した内容と違い、承認されていない変更要求を指しているときも断る
 
 ```bash
 adaptrace finalize agreements/覚書-001.md --member /agreements/契約書/第5条.md --by human:sato --write
 ```
 
 - 条項の本文は、覚書に写さない。改定後の文面は、覚書の本文か原本で確認する
-- 条項を追加か削除したときも、`--member` で選ぶ
+- 条項を追加か削除したときも、`--member` で選ぶ。削除した条項は、`removed: true` で記録する
+- 覚書を改める覚書では、`--member` を断る。条項をさらに改めるときは、新しい覚書でも版を `amends` で指す
 - 項目に分けていないときは、発行元の文書を `--member` で選び、ファイルのSHA-256を記録する
 - 改めるのは覚書に限らない。追補や質疑回答書など、`amends` で版を指す文書に、同じ決まりを使う
 

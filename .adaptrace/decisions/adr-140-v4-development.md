@@ -7,15 +7,15 @@ depends_on:
   - /decisions/adr-131-speckit-existing-rules.md
   - /decisions/adr-134-document-lifecycle.md
   - /decisions/adr-138-versions-and-finalize.md
-created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T17:55:49Z }
-modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T17:55:49Z }
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T17:55:49Z }
-content_sha256: { frontmatter: "v1:6e937fdb27c43c4008b5330fd53b4e7784b34b43b7235d13f404eb6c8e4fa429", body: "v1:56650bd3e4d8d26c12b6e6b2bc8f435d6b5eef84e42e51ba0785e594403139ff" }
+created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:11:23Z }
+modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:11:23Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:11:23Z }
+content_sha256: { frontmatter: "v1:6e937fdb27c43c4008b5330fd53b4e7784b34b43b7235d13f404eb6c8e4fa429", body: "v1:9a0cda3bba075ef956fdef523207c4a217e04e31548e8d04049d49300fe0f8f2" }
 dependency_versions:
-  /decisions/adr-129-spec-kit-pilot.md: { by: claude-code/claude-opus-5-5, at: 2026-12-18T17:22:23Z, of: 6e937fdb/56650bd3 }
-  /decisions/adr-131-speckit-existing-rules.md: { by: claude-code/claude-opus-5-5, at: 2026-12-18T19:15:26Z, of: 6e937fdb/56650bd3 }
-  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T17:55:46Z, of: 6e937fdb/56650bd3 }
-  /decisions/adr-138-versions-and-finalize.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T17:55:46Z, of: 6e937fdb/56650bd3 }
+  /decisions/adr-129-spec-kit-pilot.md: { by: claude-code/claude-opus-5-5, at: 2026-12-18T17:22:23Z, of: 6e937fdb/9a0cda3b }
+  /decisions/adr-131-speckit-existing-rules.md: { by: claude-code/claude-opus-5-5, at: 2026-12-18T19:15:26Z, of: 6e937fdb/9a0cda3b }
+  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:11:19Z, of: 6e937fdb/9a0cda3b }
+  /decisions/adr-138-versions-and-finalize.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:11:20Z, of: 6e937fdb/9a0cda3b }
 ---
 
 # ADR-140: v4.0は、決まりをモデルで検査しながら、専用のブランチで開発する
@@ -25,7 +25,7 @@ dependency_versions:
 - v4.0で、文書の段階と版、確定と取り消し、一部の改定、状態の分割、コネクタを加える（ADR-134〜ADR-139）。データの形式と多くのコマンドが、同時に変わる
 - これらを1つずつv3.xに加えると、途中の版だけに必要な条件分岐が増える。条件の漏れで、レビューを繰り返すおそれがある
 - Spec Kitの2回目の試行（`specs/002-unrecorded-files/`）では、既存の規則を先に書き出しても、レビューで端のケースの指摘が続いた
-- 文書の段階、依存関係、版の組み合わせは多く、文章を読むだけでは矛盾に気付きにくい。決まりだけを小さなプログラムにして検査したところ、仕様案の決まりの不備が6件見つかった
+- 文書の段階、依存関係、版の組み合わせは多く、文章を読むだけでは矛盾に気付きにくい。決まりだけを小さなプログラムにして検査したところ、仕様案の決まりの不備が複数見つかった
 
 ## 決定
 

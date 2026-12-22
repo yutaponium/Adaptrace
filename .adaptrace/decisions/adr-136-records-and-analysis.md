@@ -10,18 +10,18 @@ depends_on:
   - /decisions/adr-078-frontmatter-by-tools.md
   - /decisions/adr-134-document-lifecycle.md
   - /decisions/adr-138-versions-and-finalize.md
-created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T17:55:47Z }
-modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T17:55:47Z }
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T17:55:47Z }
-content_sha256: { frontmatter: "v1:60a55392423c2fe5690112850f6ca91b19fda2728c4e947e9b286c60f279a450", body: "v1:fcb5eba8eeb4db0f902751e80ed7f380aa53e6ae0242363832a6690b6de88091" }
+created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:11:21Z }
+modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:11:21Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:11:21Z }
+content_sha256: { frontmatter: "v1:60a55392423c2fe5690112850f6ca91b19fda2728c4e947e9b286c60f279a450", body: "v1:c6b04491ec8f40e3062a033b8998bc9ae86bb1f6ca2d282003c71e6cf2d6026d" }
 dependency_versions:
-  /decisions/adr-008-okf-alignment.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: 60a55392/fcb5eba8 }
-  /decisions/adr-029-no-git-dates.md: { by: claude-code/opus-5.5, at: 2026-11-26T01:02:35+09:00, of: 60a55392/fcb5eba8 }
-  /decisions/adr-063-semantics.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T21:52:23+09:00, of: 60a55392/fcb5eba8 }
-  /decisions/adr-073-finished-states.md: { by: claude-code/claude-opus-5-5, at: 2026-12-04T09:06:39Z, of: 60a55392/fcb5eba8 }
-  /decisions/adr-078-frontmatter-by-tools.md: { by: claude-code/claude-opus-5-5, at: 2026-12-07T18:41:55Z, of: 60a55392/fcb5eba8 }
-  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T17:55:46Z, of: 60a55392/fcb5eba8 }
-  /decisions/adr-138-versions-and-finalize.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T17:55:46Z, of: 60a55392/fcb5eba8 }
+  /decisions/adr-008-okf-alignment.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: 60a55392/c6b04491 }
+  /decisions/adr-029-no-git-dates.md: { by: claude-code/opus-5.5, at: 2026-11-26T01:02:35+09:00, of: 60a55392/c6b04491 }
+  /decisions/adr-063-semantics.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T21:52:23+09:00, of: 60a55392/c6b04491 }
+  /decisions/adr-073-finished-states.md: { by: claude-code/claude-opus-5-5, at: 2026-12-04T09:06:39Z, of: 60a55392/c6b04491 }
+  /decisions/adr-078-frontmatter-by-tools.md: { by: claude-code/claude-opus-5-5, at: 2026-12-07T18:41:55Z, of: 60a55392/c6b04491 }
+  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:11:19Z, of: 60a55392/c6b04491 }
+  /decisions/adr-138-versions-and-finalize.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:11:20Z, of: 60a55392/c6b04491 }
 ---
 
 # ADR-136: 作業と判断の状態を分け、作業の経過を `work_events` に記録する
@@ -126,7 +126,7 @@ decisions:
   - { state: approved, agreed_by: A社 田中, agreed_at: 2026-12-22, basis: /meetings/2026-12-22-週次定例.md, by: human:sato, at: 2026-12-22T16:00:00+09:00, content: 91be…/77c0… }
 ```
 
-- 判断のたびに、`decisions` に1件を追記する。前の判断は消さない。`content` は、判断した時点の内容のハッシュの短縮形である
+- 判断のたびに、`decisions` に1件を追記する。前の判断は消さない。`content` は、判断した時点の内容から計算したハッシュの短縮形である
 - 承認の後に、変更要求の意味が変わったら、`validate` が `changed-after-approval` で警告する。範囲や費用が変わったなら、もう一度判断を求める。`changes` に対象を加えたときも警告する。誤字の修正では警告しない
 - `set` による変更要求の `decision_state` の変更は断り、`decide` を案内する。起票のときの値（`proposed` など）は、`new` で書ける
 - `agreed_by`、`agreed_at`、`basis` は必須にしない。ないときは `validate --strict` が警告する
@@ -148,7 +148,7 @@ decisions:
 
 - v4.0の `migrate` が、型を見て `state` を書き換える
   - Task、Risk、Milestone：`work_state`
-  - Decision：`decision_state`
+  - Decision、Approval：`decision_state`
   - Change Request：完了の値なら `work_state`、それ以外なら `decision_state`。完了の値の文書では、判断の状況を推測せず、人に確認する一覧に出す。`decision_state` を書くまで、未決の変更要求として扱われる
   - それ以外の型：書き換えず、人に確認する一覧に出す
 - `work_events` は、過去の分を作らない。変えた日時が分からないためである

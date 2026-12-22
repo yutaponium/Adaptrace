@@ -27,7 +27,7 @@ export interface Doc {
   };
   snapshot: null | {
     at: number;
-    forced: boolean;
+    provisional: boolean;
     members: Record<string, number>;
   };
   decisions: ("approved" | "rejected")[]; // decision_state is the last one
@@ -103,8 +103,10 @@ export const items = (s: State) =>
 
 // The content last agreed, item by item: the version in force, then what
 // amended it, in order. null: removed by an amendment.
+// `finishing`: a finalize stopped half way, seen as before it began.
 export function agreed(
   s: State,
+  finishing = "",
 ): Record<string, { body: number | null; at: number }> {
   const v = current(s);
   const out: Record<string, { body: number | null; at: number }> = {};
@@ -112,7 +114,14 @@ export function agreed(
   for (const [i, b] of Object.entries(v.snapshot!.members))
     out[i] = { body: b, at: v.snapshot!.at };
   const ms = Object.values(s.docs)
-    .filter((m) => m.kind === "memo" && m.amends === v.id && inForce(m))
+    .filter(
+      (m) =>
+        m.kind === "memo" &&
+        m.amends === v.id &&
+        !rejected(m) &&
+        m.finalized &&
+        (inForce(m) || m.supersededBy === finishing),
+    )
     .sort((a, b) => a.finalized!.at - b.finalized!.at);
   for (const m of ms)
     for (const [i, b] of Object.entries(m.finalized!.members))
@@ -136,6 +145,29 @@ export function requestsOf(
 }
 const unfinished = (s: State, i: Doc) =>
   unrecorded(i) || stale(s, i).length > 0;
+// A draft version that cannot be finalized, only made again: made with --force,
+// or the version before it was amended, or an amendment undone, since.
+export function provisional(s: State, d: Doc): boolean {
+  if (!d.snapshot) return false;
+  if (d.snapshot.provisional && on("forced")) return true;
+  const before = d.supersedes ? s.docs[d.supersedes]! : null;
+  return (
+    before !== null &&
+    before.supersededBy !== d.id &&
+    d.seen[before.id] !== look(s, before.id) &&
+    on("amended-since")
+  );
+}
+// A finalize or a revoke of `d` stopped half way: the marks on what it
+// supersedes or amends do not say what `d` says.
+export function halfDone(s: State, d: Doc): boolean {
+  const marks = [
+    d.supersedes && s.docs[d.supersedes]!.supersededBy === d.id,
+    d.amends && s.docs[d.amends]!.amendedBy.includes(d.id),
+  ].filter((m) => typeof m === "boolean");
+  if (phase(d) === "draft") return marks.includes(true);
+  return phase(d) === "fixed" && !rejected(d) && marks.includes(false);
+}
 
 export function blank(id: string, kind: Kind, clock: number): Doc {
   return {
@@ -195,6 +227,7 @@ export function link(s: State, id: string, to: string, remove = false): Result {
   const p = phase(d);
   if (!remove && (p === "retired" || p === "fixed")) return no(p);
   if (s.docs[to]!.kind === "version") return no("version-as-dependency");
+  if (d.kind === "version") return no("edit-the-source");
   if (remove) {
     d.deps = d.deps.filter((t) => t !== to);
     delete d.seen[to];
@@ -214,6 +247,7 @@ export function setStatus(
     d.statusDraft = to === "draft";
     return to === "deprecated" ? no("already") : ok([[id, d]]);
   }
+  if (halfDone(s, d) && on("finish-first")) return no("finish-first");
   if (to === "deprecated") {
     d.deprecated = true;
     return ok([[id, d]]);
@@ -253,15 +287,22 @@ export function snapshot(s: State, id: string, force: boolean): Result {
   )
     return no("unfinished-source");
   const old = s.docs[id];
-  if (old && (phase(old) !== "draft" || (force && !old.snapshot!.forced)))
+  if (
+    old &&
+    (!old.snapshot ||
+      phase(old) !== "draft" ||
+      (force && !old.snapshot.provisional))
+  )
     return no("exists");
+  if (old && halfDone(s, old) && on("finish-first")) return no("finish-first");
   const d = blank(id, "version", s.clock);
   const members = Object.fromEntries(live.map((i) => [i.id, i.body]));
-  d.snapshot = { at: s.clock, forced: force, members };
+  d.snapshot = { at: s.clock, provisional: force, members };
   if (!force) {
     d.supersedes = current(s)?.id ?? null;
     d.deps = requestsOf(s, members);
     see(s, d);
+    if (d.supersedes) d.seen[d.supersedes] = look(s, d.supersedes);
   }
   return ok([[id, d]]);
 }
@@ -290,16 +331,18 @@ export function finalize(
   const members: Record<string, number | null> = {};
   if (d.kind === "version") {
     if (result === "rejected") return no("use-deprecated");
-    if (d.snapshot!.forced && on("forced")) return no("forced");
     // A version this draft already superseded is still the one before it.
     const prev =
       versions(s).find((v) => v.supersededBy === id && on("rerun")) ??
       current(s);
     if ((prev?.id ?? null) !== d.supersedes) return no("not-the-latest");
+    if (provisional(s, d)) return no("provisional");
     if (d.deps.some((c) => !approved(s.docs[c]!)) && on("approved"))
       return no("not-approved");
   }
   if (d.kind !== "version" && unrecorded(d)) return no("unrecorded");
+  if (result === "rejected" && halfDone(s, d) && on("finish-first"))
+    return no("finish-first");
   if (result === "accepted" && d.supersedes) {
     const t = s.docs[d.supersedes]!;
     const mine = t.supersededBy === id && on("rerun");
@@ -310,10 +353,11 @@ export function finalize(
       return no("superseded-target");
     if (t.amends && d.amends !== t.amends && on("keep-amends"))
       return no("amends-lost");
-    relink(s, t.id, id, writes);
+    // The marks come first: they tell that a finalize was begun.
     const n = clone(t);
     n.deprecated = true;
     n.supersededBy = id;
+    writes.push([n.id, n]);
     if (t.amends) {
       // the mark passes to the one that replaces it
       const a = clone(s.docs[t.amends]!);
@@ -321,28 +365,33 @@ export function finalize(
       if (!a.amendedBy.includes(id)) a.amendedBy.push(id);
       writes.push([a.id, a]);
     }
-    writes.push([n.id, n]);
+    relink(s, t.id, id, writes);
   }
   if (result === "accepted" && d.amends) {
     const t = s.docs[d.amends]!;
     if (!inForce(t)) return no("amended-target");
-    if (t.kind === "version")
+    if (chosen.length > 0 && t.kind !== "version" && on("member-of-version"))
+      return no("member-of-version");
+    if (t.kind === "version") {
+      const before = agreed(s, id);
       for (const i of chosen) {
         const x = s.docs[i]!;
         if (phase(x) === "draft" && on("member-draft"))
           return no("draft-member");
         if (phase(x) === "updating" && unfinished(s, x))
           return no("unfinished-source");
+        const now = phase(x) === "retired" ? null : x.body;
         if (
           on("member-approved") &&
           x.deps.some(
             (c) => s.docs[c]!.kind === "cr" && !approved(s.docs[c]!),
           ) &&
-          agreed(s)[i]?.body !== x.body
+          (before[i]?.body ?? null) !== now
         )
           return no("not-approved");
-        members[i] = phase(x) === "retired" ? null : x.body;
+        members[i] = now;
       }
+    }
     if (!writes.some(([w]) => w === t.id) && !t.amendedBy.includes(id)) {
       const n = clone(t);
       n.amendedBy.push(id);
@@ -357,24 +406,14 @@ export function finalize(
 export function revoke(s: State, id: string): Result {
   const d = clone(s.docs[id]!);
   if (phase(d) !== "fixed") return no("not-finalized");
-  if (d.supersededBy || d.amendedBy.length > 0) return no("later-first");
+  // An amendment that was retired is no later change: it cannot be revoked.
+  const later = d.amendedBy.some(
+    (a) => phase(s.docs[a]!) !== "retired" || !on("retired-amendment"),
+  );
+  if (d.supersededBy || later) return no("later-first");
   const writes: Write[] = [];
   const back = d.supersedes ? s.docs[d.supersedes]! : null;
   const undone = back && back.supersededBy === id;
-  for (const x of Object.values(s.docs))
-    if (
-      x.deps.includes(id) &&
-      back &&
-      x.relinked.at(-1)?.to === id &&
-      x.relinked.at(-1)?.from === back.id
-    ) {
-      const n = clone(x);
-      n.deps = [...new Set(n.deps.map((t) => (t === id ? back.id : t)))];
-      delete n.seen[id];
-      delete n.seen[back.id];
-      n.relinked.push({ from: id, to: back.id });
-      writes.push([n.id, n]);
-    }
   if (d.amends && !rejected(d)) {
     const n = clone(s.docs[d.amends]!);
     n.amendedBy = n.amendedBy.filter((x) => x !== id);
@@ -388,6 +427,19 @@ export function revoke(s: State, id: string): Result {
     n.supersededBy = null;
     writes.push([n.id, n]);
   }
+  for (const x of Object.values(s.docs))
+    if (
+      back &&
+      x.deps.includes(id) &&
+      x.relinked.findLast((r) => r.to === id)?.from === back.id
+    ) {
+      const n = clone(x);
+      n.deps = [...new Set(n.deps.map((t) => (t === id ? back.id : t)))];
+      delete n.seen[id];
+      delete n.seen[back.id];
+      n.relinked.push({ from: id, to: back.id });
+      writes.push([n.id, n]);
+    }
   d.deprecated = true;
   d.finalized!.revoked = true;
   writes.push([id, d]);

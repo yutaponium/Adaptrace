@@ -14,22 +14,22 @@ depends_on:
   - /decisions/adr-098-meaning-without-body.md
   - /decisions/adr-130-record-quick-fix.md
   - /decisions/adr-132-source-layers.md
-created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T17:55:46Z }
-modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T17:55:46Z }
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T17:55:46Z }
-content_sha256: { frontmatter: "v1:ba28fa6281fdb8c18a36f52d3584a0666b4eefd8fb28c2326bf896d8b7179b0e", body: "v1:f3ff8631b73ce7b80631ec10304da922cb2151a196c5e25364fc3986df133875" }
+created: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:11:19Z }
+modified: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:11:19Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T18:11:19Z }
+content_sha256: { frontmatter: "v1:ba28fa6281fdb8c18a36f52d3584a0666b4eefd8fb28c2326bf896d8b7179b0e", body: "v1:813b33635012c875dcc58bbc58c363d8147de03d0e535ad79b84b802b5cbd269" }
 dependency_versions:
-  /decisions/adr-008-okf-alignment.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: ba28fa62/f3ff8631 }
-  /decisions/adr-022-resource-freshness.md: { by: claude-code/opus-5.5, at: 2026-11-25T22:00:00+09:00, of: ba28fa62/f3ff8631 }
-  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: ba28fa62/f3ff8631 }
-  /decisions/adr-029-no-git-dates.md: { by: claude-code/opus-5.5, at: 2026-11-26T01:02:35+09:00, of: ba28fa62/f3ff8631 }
-  /decisions/adr-061-basis-for-old-adrs.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T19:36:35+09:00, of: ba28fa62/f3ff8631 }
-  /decisions/adr-086-content-baseline.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T00:10:02Z, of: ba28fa62/f3ff8631 }
-  /decisions/adr-088-dependency-hash.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T06:26:46Z, of: ba28fa62/f3ff8631 }
-  /decisions/adr-092-dependency-versions.md: { by: claude-code/claude-opus-5-5, at: 2026-12-11T02:48:05Z, of: ba28fa62/f3ff8631 }
-  /decisions/adr-098-meaning-without-body.md: { by: claude-code/claude-opus-5-5, at: 2026-12-13T06:45:49Z, of: ba28fa62/f3ff8631 }
-  /decisions/adr-130-record-quick-fix.md: { by: claude-code/claude-opus-5-5, at: 2026-12-18T18:22:23Z, of: ba28fa62/f3ff8631 }
-  /decisions/adr-132-source-layers.md: { by: claude-code/claude-opus-5-5, at: 2026-12-18T19:22:37Z, of: ba28fa62/f3ff8631 }
+  /decisions/adr-008-okf-alignment.md: { by: human:yutaponium, at: 2026-10-29T00:00:00+09:00, of: ba28fa62/813b3363 }
+  /decisions/adr-022-resource-freshness.md: { by: claude-code/opus-5.5, at: 2026-11-25T22:00:00+09:00, of: ba28fa62/813b3363 }
+  /decisions/adr-026-adopt-skill.md: { by: claude-code/opus-5.5, at: 2026-11-25T23:30:00+09:00, of: ba28fa62/813b3363 }
+  /decisions/adr-029-no-git-dates.md: { by: claude-code/opus-5.5, at: 2026-11-26T01:02:35+09:00, of: ba28fa62/813b3363 }
+  /decisions/adr-061-basis-for-old-adrs.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T19:36:35+09:00, of: ba28fa62/813b3363 }
+  /decisions/adr-086-content-baseline.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T00:10:02Z, of: ba28fa62/813b3363 }
+  /decisions/adr-088-dependency-hash.md: { by: claude-code/claude-opus-5-5, at: 2026-12-10T06:26:46Z, of: ba28fa62/813b3363 }
+  /decisions/adr-092-dependency-versions.md: { by: claude-code/claude-opus-5-5, at: 2026-12-11T02:48:05Z, of: ba28fa62/813b3363 }
+  /decisions/adr-098-meaning-without-body.md: { by: claude-code/claude-opus-5-5, at: 2026-12-13T06:45:49Z, of: ba28fa62/813b3363 }
+  /decisions/adr-130-record-quick-fix.md: { by: claude-code/claude-opus-5-5, at: 2026-12-18T18:22:23Z, of: ba28fa62/813b3363 }
+  /decisions/adr-132-source-layers.md: { by: claude-code/claude-opus-5-5, at: 2026-12-18T19:22:37Z, of: ba28fa62/813b3363 }
 ---
 
 # ADR-134: 文書の段階と遷移を定め、段階ごとにできる操作を決める
@@ -118,17 +118,19 @@ dependency_versions:
 | `review --files`（ファイルが変わっている） | 可 | 可 | `sources` だけ可（下の「固定した文書が指すファイル」） | 不可 |
 | `link --add` | 可 | 可 | 根拠の補足だけ可（下の「固定した文書の依存関係」） | 不可 |
 | `link` での `amends`、`supersedes` の追加と削除 | 可 | 不可 | 不可 | 不可 |
-| `link --remove`（`amends`、`supersedes` を除く） | 可 | 可 | 警告して可 | 不可 |
+| `link --remove`（`amends`、`supersedes` を除く） | 可 | 可 | 警告して可 | 可 |
 | `finalize` | 書き換えない型と、版の下書きだけ可 | 不可 | 不可 | 不可 |
 | `move` | 可 | 可 | 同じディレクトリの中だけ可 | 同じディレクトリの中だけ可 |
 | `revoke` | 不可 | 不可 | `finalized` のある文書だけ可 | 不可 |
-| `set`（`title`、`sources`、`resource` を除く） | 可 | 可 | 可。`type` と `decision_state`、`deprecated` のほかの `status` は不可 | 可。`status` は再開できる文書だけ |
+| `set`（`title`、`sources`、`resource` を除く） | 可 | 可 | 可。`type` と `decision_state`、`deprecated` のほかの `status` は不可 | 可。`status` は再開できる文書だけ。`finalized` のある文書では、固定と同じキーも不可 |
 | `set` での `title`、`sources` の変更 | 可 | 可 | 参考資料の追加だけ可（下の「固定した文書の題と参考資料」） | 不可 |
 | `set` での `resource` の変更 | 可 | 可 | 不可 | 不可 |
 | `snapshot` の発行元にする | 不可 | 可 | 不可 | 不可 |
 | 置き換えの古い文書にする | 不可 | 可 | 却下した文書を除いて可 | 不可 |
 
 - 断るときは、理由と、代わりに使うコマンドを返す
+- 版の文書では、`review`、`stamp`、`link` をさらに制限する（ADR-138）
+- 確定か取り消しが途中で失敗した文書では、再実行で完了するまで、ほかの操作を制限する（ADR-138）
 - 固定した文書では、`set` による `type`、`decision_state` の変更を断る。`status: deprecated`（中止）は認める。`finalized` があるかぎり固定なので、`status: draft` で固定を外すことはできない
 - 廃止した文書でも、依存関係は外せる。却下した変更要求を指したまま項を中止すると、版を確定できなくなるためである
 - 変更要求の `decision_state` は、`decide` だけで変える（ADR-136）
@@ -232,7 +234,7 @@ moved:
   - { from: /requirements/要件定義書/受注/取消.md, by: human:sato, at: 2026-12-23T10:00:00+09:00 }
 ```
 
-- 古いパスを見つけたら、`moved` をたどって今の文書を示す。版の `members` と比べるときも、先に今のパスに直す。`validate` は、リンク切れと判定しない
+- 古いパスを見つけたら、`moved` をたどって今の文書を示す。版の `members` と比べるときも、先に今のパスに変換する。`validate` は、リンク切れと判定しない
 - 内容は変わらないので、`generated` を進めない。下流に見直しは伝わらない
 - 依存関係のパスは内容のハッシュに含まれるので、書き換えた文書のハッシュを計算し直す。`dependency_versions` の `of` も、合わせて計算し直す。直さないと、見直し済みの文書が見直しの対象になる。書き換える文書に、記録のない変更があれば断る。未確認の変更を隠さないためである
 - 移動した文書の古いパスに、新しい文書を作ることは断る。どちらを指すのかが分からなくなるためである。同じ文書を元のパスに戻すことは認める
@@ -260,7 +262,7 @@ moved:
 - 依存関係を付け替えると、新しい依存先は「まだ見ていない」ので、見直しの対象になる
 - `stale`、`impact`、`progress` は、同じ判定を使う
 - 「見直しの対象にする」とは、この判定で対象になることを指す。依存元のファイルには、何も書かない。`supersede` による見直しの依頼の記録もやめる。`link` が、書き換えた文書自身に残す依頼は、今と同じとする
-- パスを比べる前に、`moved` をたどって今のパスに直す
+- パスを比べる前に、`moved` をたどって今のパスに変換する
 
 ADR-088は、廃止した依存先を比べないと決めている。この点を改める。中止した要件に依存する文書が、見直しの対象に出ないためである。
 
@@ -270,7 +272,7 @@ ADR-088は、廃止した依存先を比べないと決めている。この点�
 | --- | --- | --- |
 | 更新中の文書のファイルが変わった | 見直しが必要 | `stale` の `resource-changed`（今と同じ） |
 | 固定した文書の `resource` のファイルが変わったか、なくなった | 固定した内容が壊れた | `validate` の警告 `fixed-file-changed`。廃止した文書は、`snapshot` か `finalized` のあるものだけを調べる |
-| 更新中の文書のファイルの意味が、最後に合意した内容から変わった | 合意していない変更がある | `list` などの `changedSinceAgreement` |
+| 更新中の文書が指すファイルの意味が、最後に合意した内容から変わった | 合意していない変更がある | `list` などの `changedSinceAgreement` |
 | 各項の意味が、最後に合意した内容から変わった | 合意していない変更がある | 変わった各項の `changedSinceAgreement` |
 | 項の顔ぶれか順序が、最後に合意した内容と違う | 合意していない変更がある | `snapshot` のプレビュー |
 | 依存先の要件に、合意していない変更がある | 合意前の見直しの候補 | `stale` の `older-than-dependency` に `changedSinceAgreement` を付ける |
