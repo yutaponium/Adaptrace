@@ -169,10 +169,19 @@ const RULES: {
     if (isDraftVersion(s)) return madeFromOthers(s);
     if (s.is.phase === "retired") return tooLate(s, "cannot be reviewed");
     if (s.is.phase !== "fixed") return allowed();
+    // The hash of the original may be of this file, or of one that was not
+    // copied (ADR-138).
+    const confirm =
+      has(finalizedOf(s.fm).file) && !isFileRecorded(s)
+        ? [
+            "a person confirms that the file of resource is as it was finalized, by the hash in finalized.file if it is that file",
+          ]
+        : [];
     if (d === undefined) {
       return conditional(
         "the body and the title are as they were finalized",
         "of the files, only those of sources changed, or that of resource has no hash yet",
+        ...confirm,
       );
     }
     if (d.textChanged || d.meaningChanged) {
@@ -186,13 +195,8 @@ const RULES: {
         { next: "put the file back as it was" },
       );
     }
-    // The first hash of a file is a record of what was finalized. That of the
-    // original may be of this file, or of one that was not copied (ADR-138).
-    return has(finalizedOf(s.fm).file)
-      ? allowed(
-          "a person confirms that the file is as it was finalized, by the hash in finalized.file if it is that file",
-        )
-      : allowed();
+    // The first hash of a file is a record of what was finalized.
+    return allowed(...confirm);
   },
 
   stamp(s, d) {

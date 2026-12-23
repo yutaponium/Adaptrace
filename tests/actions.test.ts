@@ -552,6 +552,7 @@ const EVERY: Docs[] = [
   { [T]: request },
   { [T]: { ...request, ...off } },
   { [T]: { ...request, ...fin() } },
+  { [T]: { ...record, resource: "x", ...fin({ file: { name: "x" } }) } },
   { [T]: { ...version, ...off } },
   { [T]: { ...record, ...amends } },
   { [T]: { ...record, ...amends, ...fin(amends) } },
@@ -598,6 +599,24 @@ describe("every answer", () => {
         else expect([at, each.includes("allowed")]).toEqual([at, true]);
       }
     }
+  });
+
+  test("the list tells what a person confirms or loses", () => {
+    let told = 0;
+    for (const docs of EVERY) {
+      const lc = of(docs);
+      for (const [op, tries] of Object.entries(TRIES)) {
+        // Those of link --add name the document.
+        if (op === "link-add") continue;
+        const whole = ask(lc, op as Operation).conditions;
+        for (const d of tries)
+          for (const c of ask(lc, op as Operation, d as never).conditions) {
+            expect(whole).toContain(c);
+            told++;
+          }
+      }
+    }
+    expect(told).toBeGreaterThan(10);
   });
 
   test("a refusal gives why, the phase and what to do", () => {
