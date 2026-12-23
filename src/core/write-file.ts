@@ -3,7 +3,7 @@
 // temporary file in the same directory, which then takes the file's name.
 import { randomBytes } from "node:crypto";
 import {
-  access,
+  access as checkAccess,
   constants,
   open,
   readFile,
@@ -74,53 +74,53 @@ const busy = (e: unknown) =>
   );
 
 // On Windows, a file that another program has open for a moment (a virus
-// scanner, an indexer, an editor) cannot be replaced: tried again for about
-// a second. That program may have saved the file meanwhile, so each new try
-// first asks `unchanged`, which reads the content; while it cannot be read,
-// nothing is replaced. Elsewhere these errors do not pass. The first error
-// is the one thrown.
+// scanner, an indexer, an editor) cannot be read or replaced: tried again
+// for about a second. Elsewhere these errors do not pass.
 export async function retryBusy(
-  replace: () => Promise<void>,
-  unchanged: () => Promise<boolean>,
+  attempt: () => Promise<void>,
   windows = process.platform === "win32",
 ): Promise<void> {
-  let first: unknown;
   for (let wait = 10; ; wait *= 2) {
     try {
-      if (first !== undefined && !(await unchanged())) throw first;
-      return await replace();
+      return await attempt();
     } catch (e) {
-      const changed = first !== undefined && e === first;
-      first ??= e;
-      if (changed || !windows || !busy(e) || wait > 640) throw first;
+      if (!windows || !busy(e) || wait > 640) throw e;
     }
     await new Promise((done) => setTimeout(done, wait));
   }
 }
 
-// The file must be there. A failure is thrown, with the old text kept.
-export async function replaceFile(full: string, text: string): Promise<void> {
+// The file must be there and hold `was`, the text the new one was made
+// from. It is compared at each try, just before the rename: a command that
+// writes many files, or waits for one, may come to it long after its check
+// of them all (ADR-105). A failure is thrown, with the file as it is.
+export async function replaceFile(
+  full: string,
+  was: string,
+  text: string,
+): Promise<void> {
   // Through a symbolic link, as reading goes: the link itself stays.
   const target = await realpath(full);
   // A rename asks only the directory, so a read-only file is refused here.
-  await access(target, constants.W_OK);
-  const was = await stat(target);
-  const old = await readFile(target);
+  await checkAccess(target, constants.W_OK);
+  const access = await stat(target);
   const temporary = join(dirname(target), temporaryName(basename(target)));
   const file = await open(temporary, "wx", 0o600);
   try {
     try {
       await file.writeFile(text);
-      await keepAccess(file, was);
+      await keepAccess(file, access);
       // On the disk before the name: a power cut must not leave it empty.
       await file.sync();
     } finally {
       await file.close();
     }
-    await retryBusy(
-      () => rename(temporary, target),
-      async () => (await readFile(target)).equals(old),
-    );
+    await retryBusy(async () => {
+      if ((await readFile(target, "utf8")) !== was) {
+        throw new Error("changed after it was read, so it was not written");
+      }
+      await rename(temporary, target);
+    });
   } catch (e) {
     await unlink(temporary).catch(() => {});
     throw e;

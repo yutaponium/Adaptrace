@@ -77,7 +77,7 @@ export async function runConfig({
       new Map([[CONFIG_FILE, before]]),
     );
     if (changed.length > 0) throw changedRefusal(changed);
-    await replaceFile(full, plan.text);
+    await replaceFile(full, before, plan.text);
   }
   const diff = unifiedDiff(before, plan.text, CONFIG_FILE);
   const result = {

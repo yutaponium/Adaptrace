@@ -126,7 +126,12 @@ export async function runSync({ bundleDir, values }: Context): Promise<number> {
         .map((i) => `${i.file}: ${i.message}`)
         .join("; ")}`;
       refused = [refusal("change-has-errors", null, message)];
-    } else await applySync(plan, bundle.root, backlogDir);
+    } else {
+      await applySync(plan, bundle, {
+        root: backlogDir,
+        texts: backlog.texts,
+      });
+    }
   }
   // Nothing was written: shown as a plan, with the refusal after it.
   const applied = write && refused.length === 0;

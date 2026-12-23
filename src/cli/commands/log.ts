@@ -74,7 +74,7 @@ export async function runLog({ bundleDir, values }: Context): Promise<number> {
         throw changedRefusal([LOG_FILE]);
       }
     } else {
-      await replaceFile(full, plan.text);
+      await replaceFile(full, before, plan.text);
     }
   }
   const result = {
