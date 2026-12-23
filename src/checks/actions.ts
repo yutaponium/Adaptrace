@@ -169,6 +169,9 @@ const RULES: {
     if (isDraftVersion(s)) return madeFromOthers(s);
     if (s.is.phase === "retired") return tooLate(s, "cannot be reviewed");
     if (s.is.phase !== "fixed") return allowed();
+    // A review records the content as it is, as a stamp does.
+    const changed = changedSinceFinalized(s);
+    if (changed !== null) return putBack(s, changed);
     if (d === undefined) {
       return conditional(
         "the body and the title are as they were finalized",

@@ -329,6 +329,10 @@ describe("the conditions", () => {
     const only = { bodyChanged: false };
     const run = (docs: Docs) => {
       const lc = of(docs);
+      // A review records the same, so it is refused for the same.
+      if (ask(lc, "stamp", only).verdict === "refused")
+        expect(short(ask(lc, "review", {}))).toBe("no");
+      else expect(short(ask(lc, "review", {}))).toBe("yes");
       return [short(ask(lc, "stamp")), short(ask(lc, "stamp", only))];
     };
     const a = "/d/decision.md";
