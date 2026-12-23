@@ -474,8 +474,8 @@ describe("documents and settings that cannot be read (FR-005a, FR-008)", () => {
     }
   });
 
-  test("a format this version does not read, an older one, or no adaptrace.yml: the list all the same", async () => {
-    for (const config of ["format: x\n", "format: 99\n", "format: 1\n", null]) {
+  test("a format that cannot be read, an older one, or no adaptrace.yml: the list all the same", async () => {
+    for (const config of ["format: x\n", "format: 1\n", null]) {
       const { bundle } = await workspace();
       if (config === null) await rm(join(bundle, "adaptrace.yml"));
       else await writeFile(join(bundle, "adaptrace.yml"), config);
