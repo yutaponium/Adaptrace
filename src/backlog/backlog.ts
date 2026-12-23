@@ -32,6 +32,7 @@ import {
   STAMP_KEYS,
 } from "../core/stamps";
 import { isoSeconds, zonedSeconds } from "../core/time";
+import { replaceFile } from "../core/write-file";
 import { recordStamp } from "../records/stamp";
 import {
   type Backlog,
@@ -1167,9 +1168,9 @@ export async function applySync(
 ): Promise<void> {
   for (const write of plan.writes) {
     const root = write.side === "adaptrace" ? bundleRoot : backlogRoot;
-    await Bun.write(
-      posix.join(root, write.path),
-      serialize(write.frontmatter, write.body, write.side),
-    );
+    const full = posix.join(root, write.path);
+    const text = serialize(write.frontmatter, write.body, write.side);
+    if (await Bun.file(full).exists()) await replaceFile(full, text);
+    else await Bun.write(full, text);
   }
 }

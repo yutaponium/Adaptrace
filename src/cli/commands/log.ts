@@ -1,9 +1,10 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { why } from "../../checks/refusal";
 import { changedSince, createNew } from "../../checks/write-check";
 import { CONFIG_FILE, isTimeZoneName } from "../../core/config";
 import { zonedDate } from "../../core/time";
+import { replaceFile } from "../../core/write-file";
 import { LOG_FILE, LOG_LABEL, planLog } from "../../records/log";
 import { migratedConfig } from "../config-check";
 import {
@@ -73,7 +74,7 @@ export async function runLog({ bundleDir, values }: Context): Promise<number> {
         throw changedRefusal([LOG_FILE]);
       }
     } else {
-      await writeFile(full, plan.text);
+      await replaceFile(full, plan.text);
     }
   }
   const result = {

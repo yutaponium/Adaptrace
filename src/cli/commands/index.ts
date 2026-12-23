@@ -1,9 +1,10 @@
-import { readFile, unlink, writeFile } from "node:fs/promises";
+import { readFile, unlink } from "node:fs/promises";
 import { isAbsolute, join, posix, relative, resolve, sep } from "node:path";
 import { why } from "../../checks/refusal";
 import { changedSince, createNew } from "../../checks/write-check";
 import { unifiedDiff } from "../../core/diff";
 import { findConcept } from "../../core/impact";
+import { replaceFile } from "../../core/write-file";
 import {
   INDEX_FILE,
   indexOf,
@@ -189,15 +190,15 @@ export async function runIndex({
           }
           made.push(f.path);
         } else {
-          // Before the write: a write that fails half way is put back too.
+          // A write that fails leaves its file as it was.
+          await replaceFile(full, f.text);
           rewritten.push({ path: f.path, before: f.before });
-          await writeFile(full, f.text);
         }
       }
     } catch (e) {
       // What was written before it is taken back, so the files agree.
       for (const r of rewritten) {
-        await writeFile(join(root, r.path), r.before).catch(() => {});
+        await replaceFile(join(root, r.path), r.before).catch(() => {});
       }
       for (const m of made) await unlink(join(root, m)).catch(() => {});
       throw e;
