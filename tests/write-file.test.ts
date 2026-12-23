@@ -18,7 +18,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { applySync, type SyncPlan } from "../src/backlog/backlog";
 import { writeChanges } from "../src/cli/shared";
-import { keepAccess, replaceFile } from "../src/core/write-file";
+import { keepAccess, replaceFile, retryBusy } from "../src/core/write-file";
 
 const dirs: string[] = [];
 
@@ -172,6 +172,54 @@ test("permissions already right are not set again", async () => {
   // Some mounts refuse any chmod.
   expect((await access(0o100600, [10, 20])).changed).toBe(0);
 });
+
+// What a replacement, or a read before a new try, does at each call.
+const failing = (code: string) => Object.assign(new Error(code), { code });
+function steps<T>(...values: (T | Error)[]) {
+  const run = async () => {
+    const value = values[Math.min(run.calls++, values.length - 1)];
+    if (value instanceof Error) throw value;
+    return value as T;
+  };
+  run.calls = 0;
+  return run;
+}
+
+test("a file open elsewhere is tried again on Windows", async () => {
+  const replace = steps<void>(failing("EPERM"), failing("EBUSY"), undefined);
+  await retryBusy(replace, steps(true), true);
+  expect(replace.calls).toBe(3);
+});
+
+test("elsewhere, or for another error, there is no new try", async () => {
+  const locked = steps<void>(failing("EPERM"));
+  await expect(retryBusy(locked, steps(true), false)).rejects.toThrow("EPERM");
+  expect(locked.calls).toBe(1);
+  const gone = steps<void>(failing("ENOENT"));
+  await expect(retryBusy(gone, steps(true), true)).rejects.toThrow("ENOENT");
+  expect(gone.calls).toBe(1);
+});
+
+test("a save made while waiting is not written over", async () => {
+  const replace = steps<void>(failing("EPERM"), undefined);
+  await expect(retryBusy(replace, steps(false), true)).rejects.toThrow("EPERM");
+  expect(replace.calls).toBe(1);
+  // Not replaced while the file cannot be read, and removed is changed.
+  const read = steps<boolean>(failing("EBUSY"), true);
+  const later = steps<void>(failing("EPERM"), undefined);
+  await retryBusy(later, read, true);
+  expect([read.calls, later.calls]).toEqual([2, 2]);
+  const removed = steps<void>(failing("EPERM"), undefined);
+  await expect(
+    retryBusy(removed, steps<boolean>(failing("ENOENT")), true),
+  ).rejects.toThrow("EPERM");
+  expect(removed.calls).toBe(1);
+});
+
+test("a file that stays open fails with the first error", async () => {
+  const replace = steps<void>(failing("EPERM"), failing("EBUSY"));
+  await expect(retryBusy(replace, steps(true), true)).rejects.toThrow("EPERM");
+}, 10_000);
 
 test("writes in the order given, and stops where a write fails", async () => {
   const dir = await folder();

@@ -6,6 +6,7 @@ import {
   access,
   constants,
   open,
+  readFile,
   realpath,
   rename,
   stat,
@@ -67,6 +68,36 @@ export async function keepAccess(
   if ((now.mode & 0o7777) !== mode) await file.chmod(mode);
 }
 
+const busy = (e: unknown) =>
+  ["EPERM", "EACCES", "EBUSY"].includes(
+    (e as NodeJS.ErrnoException).code ?? "",
+  );
+
+// On Windows, a file that another program has open for a moment (a virus
+// scanner, an indexer, an editor) cannot be replaced: tried again for about
+// a second. That program may have saved the file meanwhile, so each new try
+// first asks `unchanged`, which reads the content; while it cannot be read,
+// nothing is replaced. Elsewhere these errors do not pass. The first error
+// is the one thrown.
+export async function retryBusy(
+  replace: () => Promise<void>,
+  unchanged: () => Promise<boolean>,
+  windows = process.platform === "win32",
+): Promise<void> {
+  let first: unknown;
+  for (let wait = 10; ; wait *= 2) {
+    try {
+      if (first !== undefined && !(await unchanged())) throw first;
+      return await replace();
+    } catch (e) {
+      const changed = first !== undefined && e === first;
+      first ??= e;
+      if (changed || !windows || !busy(e) || wait > 640) throw first;
+    }
+    await new Promise((done) => setTimeout(done, wait));
+  }
+}
+
 // The file must be there. A failure is thrown, with the old text kept.
 export async function replaceFile(full: string, text: string): Promise<void> {
   // Through a symbolic link, as reading goes: the link itself stays.
@@ -74,6 +105,7 @@ export async function replaceFile(full: string, text: string): Promise<void> {
   // A rename asks only the directory, so a read-only file is refused here.
   await access(target, constants.W_OK);
   const was = await stat(target);
+  const old = await readFile(target);
   const temporary = join(dirname(target), temporaryName(basename(target)));
   const file = await open(temporary, "wx", 0o600);
   try {
@@ -85,9 +117,10 @@ export async function replaceFile(full: string, text: string): Promise<void> {
     } finally {
       await file.close();
     }
-    // Not tried again when it fails, as on Windows while another program has
-    // the file open: that program may have saved it meanwhile.
-    await rename(temporary, target);
+    await retryBusy(
+      () => rename(temporary, target),
+      async () => (await readFile(target)).equals(old),
+    );
   } catch (e) {
     await unlink(temporary).catch(() => {});
     throw e;
