@@ -777,6 +777,8 @@ const LIFECYCLE_KEYS = new Map([
 // Null when the key may be set.
 function setKey(s: Subject, d: Details["set"]): Judgement | null {
   const { key, value } = d;
+  // One left after the migration may go.
+  if (key === "state" && value === undefined) return null;
   const why = LIFECYCLE_KEYS.get(key) ?? refusedKey(key);
   if (why !== null) return usage(s, why, "leave it out of set");
   if (key === "decision_state" && has(s.fm.finalized)) {

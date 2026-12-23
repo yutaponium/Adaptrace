@@ -479,6 +479,11 @@ describe("the conditions", () => {
         );
   });
 
+  test("a state left from format 2 may be taken out", () => {
+    for (const docs of Object.values(STATES))
+      expect(short(ask(of(docs), "set", { key: "state" }))).toBe("yes");
+  });
+
   test("a key named as what every object has is a key as any", () => {
     const d = { key: "constructor", value: "x" };
     expect(short(ask(of(STATES.updating), "set", d))).toBe("yes");
