@@ -64,6 +64,9 @@ export interface Lifecycle {
   // The documents that replaced or amended one, in effect, by path.
   readonly replacers: ReadonlyMap<string, readonly string[]>;
   readonly amenders: ReadonlyMap<string, readonly string[]>;
+  // Those whose finalized names one at all: in effect, not any more, or not
+  // to be told. What a revoked one did is still a reason to look again.
+  readonly touchers: ReadonlyMap<string, readonly string[]>;
   // Those nothing is told of, with why.
   readonly problems: ReadonlyMap<string, Problem>;
 }
@@ -149,7 +152,8 @@ export function lifecycleOf(
   const problems = new Map<string, Problem>();
   const replacers = new Map<string, string[]>();
   const amenders = new Map<string, string[]>();
-  const lc = { bundle, facts, replacers, amenders, problems };
+  const touchers = new Map<string, string[]>();
+  const lc = { bundle, facts, replacers, amenders, touchers, problems };
   const paths = [...bundle.concepts.keys()].sort(byPath);
 
   for (const e of bundle.invalid) {
@@ -206,7 +210,9 @@ export function lifecycleOf(
       const named = [fm.supersedes, fm.amends, f.supersedes, f.amends];
       for (const t of named.flatMap((v) => dependencyTargets(v) ?? [])) {
         const at = documentAt(bundle, t, path);
-        if (at !== null && !problems.has(at)) problems.set(at, problem);
+        if (at === null || at === path) continue;
+        if (!problems.has(at)) problems.set(at, problem);
+        add(touchers, at, path);
       }
       continue;
     }
@@ -236,7 +242,21 @@ export function lifecycleOf(
       old !== null && isVersion(old) === isVersion(path) ? old : null;
     // A replacement holds though its document is cancelled later; an
     // amendment does not.
-    const amends = cancelled ? null : inEffect(f.amends);
+    // Whether it ended with what it amends cannot be told when that does not
+    // read, so the walk of retirement() has to come to it.
+    const amended =
+      typeof f.amends === "string" && !revoked && !rejected
+        ? documentAt(bundle, f.amends, path)
+        : null;
+    const amends = cancelled
+      ? null
+      : amended !== null && isUnreadable(bundle, amended) && needsFinalize(path)
+        ? amended
+        : inEffect(f.amends);
+    for (const v of [f.supersedes, f.amends]) {
+      const at = typeof v === "string" ? documentAt(bundle, v, path) : null;
+      if (at !== null && at !== path) add(touchers, at, path);
+    }
     facts.set(path, {
       record: needsFinalize(path),
       version: isVersion(path),
@@ -257,7 +277,7 @@ export function lifecycleOf(
 function add(map: Map<string, string[]>, key: string, value: string) {
   const list = map.get(key);
   if (list === undefined) map.set(key, [value]);
-  else list.push(value);
+  else if (!list.includes(value)) list.push(value);
 }
 
 // Whether a document is retired, and why, but for what the documents in

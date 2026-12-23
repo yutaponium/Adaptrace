@@ -63,7 +63,13 @@ export function lookOf(
   viewer?: string,
   follow = viewer !== undefined,
 ): Told<{ look: Look }> {
-  const to = follow ? (followed(lc, target, viewer).at(-1) ?? target) : target;
+  const through = follow ? followed(lc, target, viewer) : [target];
+  // Where it leads cannot be told past a document nothing is told of.
+  for (const at of through) {
+    const problem = lc.problems.get(at);
+    if (problem !== undefined) return { ok: false, problem };
+  }
+  const to = through.at(-1) ?? target;
   const except = viewer === undefined ? [] : [viewer];
   const standing = standingOf(lc, to, except);
   if (!standing.ok) return standing;
@@ -270,6 +276,18 @@ export interface ToReview {
   after: string[];
 }
 
+// `from`, and all that `next` leads to from there, but for `except`.
+function closure(
+  from: readonly string[],
+  next: (path: string) => readonly string[],
+  except: string,
+): Set<string> {
+  const out = new Set(from);
+  // A set is walked with what is added to it on the way.
+  for (const at of out) for (const n of next(at)) if (n !== except) out.add(n);
+  return out;
+}
+
 // The documents that have to be reviewed, those that rest on another one to
 // review included (ADR-088): of the whole bundle, or because of `start`,
 // that is, along what leads to it. What an amendment rests on reaches the
@@ -279,25 +297,28 @@ export interface ToReview {
 // nothing, as a document only ever turns to needing a review.
 export function needsReview(lc: Lifecycle, start?: string): ToReview[] {
   const states = new Map<string, TargetState[]>();
-  // For each document, those that look at it, and through which target.
-  const viewers = new Map<string, Map<string, Set<string>>>();
+  // For each document, those that look at it, and through which target; and
+  // the same with what no longer replaces or amends, which is where a change
+  // may come from but passes nothing on.
+  type Viewers = Map<string, Map<string, Set<string>>>;
+  const viewers: Viewers = new Map();
+  const everViewers: Viewers = new Map();
   for (const path of [...lc.bundle.concepts.keys()].sort()) {
     const all = reviewStateOf(lc, path);
     states.set(path, all);
     for (const s of all) {
-      const seen = new Set(s.through);
-      const queue = [s.through.at(-1) ?? s.target];
-      for (let at = queue.pop(); at !== undefined; at = queue.pop()) {
-        for (const by of amendedBy(lc, at)) {
-          if (by === path || seen.has(by)) continue;
-          seen.add(by);
-          queue.push(by);
+      const last = s.through.at(-1) ?? s.target;
+      const now = closure([last], (at) => amendedBy(lc, at), path);
+      const ever = closure(s.through, (at) => lc.touchers.get(at) ?? [], path);
+      for (const [map, from] of [
+        [viewers, [...s.through, ...now]],
+        [everViewers, ever],
+      ] as const) {
+        for (const at of from) {
+          const by = map.get(at) ?? new Map<string, Set<string>>();
+          by.set(path, (by.get(path) ?? new Set()).add(s.target));
+          map.set(at, by);
         }
-      }
-      for (const at of seen) {
-        const by = viewers.get(at) ?? new Map<string, Set<string>>();
-        by.set(path, (by.get(path) ?? new Set()).add(s.target));
-        viewers.set(at, by);
       }
     }
   }
@@ -311,12 +332,12 @@ export function needsReview(lc: Lifecycle, start?: string): ToReview[] {
     const passed = new Set([start]);
     const queue = [start];
     for (let at = queue.pop(); at !== undefined; at = queue.pop()) {
-      for (const [path, targets] of viewers.get(at) ?? []) {
+      for (const [path, targets] of everViewers.get(at) ?? []) {
         if (path === start) continue;
         const known = reached.get(path) ?? new Set<string>();
         for (const t of targets) known.add(t);
         reached.set(path, known);
-        if (passed.has(path)) continue;
+        if (passed.has(path) || !reviewable(path)) continue;
         passed.add(path);
         queue.push(path);
       }

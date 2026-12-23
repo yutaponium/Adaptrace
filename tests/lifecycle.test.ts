@@ -914,6 +914,84 @@ describe("what rests on it further away", () => {
   });
 });
 
+describe("found in the review of this change", () => {
+  const t = task({ depends_on: "/a.md" });
+
+  test("where a dependency leads is not told past a document that is not", () => {
+    const docs = reviewed(
+      {
+        "a.md": decision(),
+        "c.md": decision({}, { supersedes: "/a.md" }),
+        "t.md": t,
+      },
+      "t.md",
+    );
+    const b = { type: "Decision", supersedes: "/a.md", finalized: null };
+    expect(since({ ...docs, "b.md": b }, "t.md")).toEqual({
+      "a.md": "unknown",
+    });
+    // The same in the middle of the chain.
+    const d = decision({}, { supersedes: "/c.md" });
+    const mid = { ...b, supersedes: "/c.md" };
+    const long = { ...docs, "d.md": d, "b.md": mid };
+    expect(since(long, "t.md")).toEqual({ "a.md": "unknown" });
+  });
+
+  test("an amendment of what does not read may have ended", () => {
+    const docs = {
+      "a.md": "---\ntype: [\n---\n",
+      "b.md": decision({}, { amends: "/a.md" }),
+    };
+    expect(phase(of(docs), "b.md")).toBe("unreadable-frontmatter");
+    const revoked = decision({}, { amends: "/a.md", revoked: stamp(1) });
+    expect(phase(of({ ...docs, "b.md": revoked }), "b.md")).toBe(
+      "retired: revoked",
+    );
+  });
+
+  test("what is taken back leads to those it had reached", () => {
+    for (const key of ["supersedes", "amends"]) {
+      const docs = reviewed(
+        {
+          "a.md": decision(),
+          "b.md": decision({}, { [key]: "/a.md" }),
+          "t.md": t,
+        },
+        "t.md",
+      );
+      const undone = decision({}, { [key]: "/a.md", revoked: stamp(1) });
+      const lc = of({ ...docs, "b.md": undone });
+      expect(needsReview(lc, "b.md").map((r) => r.path)).toEqual(["t.md"]);
+    }
+    // Through an amendment that is still in effect.
+    const seen = reviewed(
+      {
+        "a.md": decision(),
+        "b.md": decision({}, { amends: "/a.md" }),
+        "c.md": decision({}, { amends: "/b.md" }),
+        "t.md": t,
+      },
+      "t.md",
+    );
+    const off = decision({ status: "deprecated" }, { amends: "/b.md" });
+    const lc = of({ ...seen, "c.md": off });
+    expect(needsReview(lc, "c.md").map((r) => r.path)).toEqual(["t.md"]);
+  });
+
+  test("a retired document on the way leads no further", () => {
+    let docs: Docs = {
+      "d.md": item(),
+      "c.md": item({ depends_on: "/d.md" }),
+      "b.md": item({ depends_on: "/c.md" }),
+    };
+    for (const p of ["c.md", "b.md"]) docs = reviewed(docs, p);
+    const c = docs["c.md"] as Frontmatter;
+    const lc = of({ ...docs, "c.md": { ...c, status: "deprecated" } });
+    expect(needsReview(lc, "d.md")).toEqual([]);
+    expect(needsReview(lc, "c.md").map((r) => r.path)).toEqual(["b.md"]);
+  });
+});
+
 test("telling changes no document", () => {
   const docs = {
     "a.md": decision(),
