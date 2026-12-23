@@ -470,7 +470,7 @@ dependency_versions:
 
 書き込むコマンドは、最初に共通の検査を行います（[ADR-082](../../.adaptrace/decisions/adr-082-entry-check.md)）。バンドルがこのバージョンの読めるデータ形式であることと、書き込む文書が規則に合うことを確認します。満たさなければ、何も書き込まずに断ります（終了コード1）。
 
-- 対象は、`stamp`、`set`、`link`、`review`、`supersede`、`new`、`extract --write`、`meeting --write`、`sync --write` と、MCPの `propose_*` のツールです。`--write` のない `new` は、`adaptrace.yml` を調べず、記録だけを調べます。`extract` と同じく、書き込まないプレビューを示すためです。`init` と `migrate` は対象外です。`migrate` は、規則に合わない文書をそろえるコマンドだからです
+- 対象は、`stamp`、`set`、`link`、`review`、`supersede`、`new`、`extract --write`、`meeting --write`、`sync --write` と、MCPの `propose_*` のツールです。`--write` のない `new` は、`adaptrace.yml` がないか読めないバンドルと、古い形式のバンドルも断らず、記録だけを調べます。`extract` と同じく、書き込まないプレビューを示すためです。新しい形式のバンドルは、`--write` がなくても断ります（上の「バンドル」）。`init` と `migrate` は対象外です。`migrate` は、規則に合わない文書をそろえるコマンドだからです
 - 最初に、バンドルのルートの `adaptrace.yml` を読みます（上の「バンドルの移行」）。次のときは断ります
   - `adaptrace.yml` がない。古いバージョンの規則に従う文書があるかもしれないためです。`adaptrace migrate` を案内します
   - `adaptrace.yml` を読めない。手で修正するよう案内します
@@ -486,7 +486,7 @@ dependency_versions:
   - `new`、`extract --write`、`meeting --write`、MCPの `propose_document` では、書き込む予定の内容を調べます。`--set` で渡した記録も含みます。`extract --write` と `meeting --write` では、LLMが作った下書きの記録が規則に合わないとき、ほかの書き込みの失敗と同じく終了コード1にします。利用者の入力の誤りではないためです
   - `sync --write` は、バンドルの `adaptrace.yml` を調べた後、規則に合わないタスクだけを同期から外し、理由を示します。ほかのタスクは同期します
   - `sync` は、同期した後のバンドルに新しい `validate` のエラー（Backlog.mdの依存関係による循環依存など）が出るなら、プレビューでエラーとして示し、終了コードを1にします。`--write` では `change-has-errors` で断り、何も書きません。ほかのコマンドと同じく、同期の全体を断ります。循環依存のようなエラーで、どのタスクを外すかは人が決めることだからです
-  - `assess` は断りません。規則に合わない文書と、記録のない変更がある文書（`stale-generated`）には更新案を作らず、各依存元の `withheld` に理由を示します
+  - `assess` は、この検査では断りません。新しい形式のバンドルだけは、読み取りのコマンドと同じく断ります。規則に合わない文書と、記録のない変更がある文書（`stale-generated`）には更新案を作らず、各依存元の `withheld` に理由を示します
 - 断るときは、文書ごとに `<パス>: <理由>: <案内>` を示します。案内は、理由ごとに決めた対処の種類から作ります（[ADR-084](../../.adaptrace/decisions/adr-084-remedies.md)）。`validate`、`migrate`、`sync`、`assess` も、同じ案内を示します。MCPのツールは、`migrate` の案内をCLIのコマンドのまま示します
   - `content_sha256` がなく、記録が規則に合い、見直しの依頼がなく、項目の `sha256` が今の内容と違うと示さず、バンドル全体の `migrate` でも `content_sha256` が追加されない：次の文を示します
 
