@@ -292,6 +292,10 @@ export function writeLooks(
       because === null ? null : documentAt(lc.bundle, because, path),
     ),
   );
+  // Not a mapping, it held something (ADR-142). Only a review of every
+  // dependency may write over it; else a person mends it.
+  const broken = had !== undefined && had !== null && !isMapping(had);
+  if (broken && (mode.kind === "edit" || asked.size > 0)) return null;
   const was = mode.kind === "created" ? own : ownOf(mode.before, lc.method);
   // Those the first record of the document takes.
   const first = new Set(
@@ -320,8 +324,6 @@ export function writeLooks(
       if (entry !== null) next[key] = entry;
       continue;
     }
-    // Not a mapping, it held something (ADR-142): a person mends it.
-    if (had !== undefined && had !== null && !isMapping(had)) return null;
     if (kept === undefined) continue;
     const entry = readEntry(kept);
     if (entry !== null) {

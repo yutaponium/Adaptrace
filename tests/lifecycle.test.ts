@@ -1338,8 +1338,14 @@ describe("writing the entries", () => {
     };
     expect(write(more, { kind: "edit", before: null })).toBeNull();
     // Nor what is no mapping, but by a review, which looks at everything.
-    const unread = { ...fm, dependency_versions: "x" };
-    expect(write(unread, { kind: "edit", before: unread })).toBeNull();
+    const unread: Frontmatter = { ...fm, dependency_versions: "x" };
+    const edit = { kind: "edit", before: unread } as const;
+    expect(write(unread, edit)).toBeNull();
+    expect(write({ ...unread, depends_on: null }, edit)).toBeNull();
+    const { generated: _, content_sha256: __, ...first } = unread;
+    expect(write(unread, { kind: "edit", before: first })).toBeNull();
+    const asked = { review_requested: [{ ...stamp(5), because: "/told.md" }] };
+    expect(write({ ...unread, ...asked }, review)).toBeNull();
     expect(Object.keys(seen(write(unread, review)))).toHaveLength(4);
     // The last entry goes with its dependency.
     const none = { ...fm, depends_on: "/plain.md" };
