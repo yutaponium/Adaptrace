@@ -401,6 +401,31 @@ describe("what cannot be told", () => {
     expect(since(docs, "t.md")).toEqual({ "a.md": "unknown" });
   });
 
+  test("a copy of what does not read is no longer to be told (ADR-144)", () => {
+    const copies: Frontmatter[] = [
+      { status: "deprecated", superseded_by: "/b.md" },
+      { amended_by: ["/c.md", "/b.md"] },
+    ];
+    for (const copy of copies) {
+      const a = decision(copy);
+      const t = task({ depends_on: "/a.md" });
+      const docs = { "a.md": a, "b.md": "---\n<<<<<<< x\n---\n", "t.md": t };
+      const lc = of(docs);
+      expect(phase(lc, "a.md")).toBe("unreadable-frontmatter");
+      const told = phaseOf(lc, "a.md");
+      expect(told.ok ? "" : told.problem.path).toBe("b.md");
+      // The copies are kept until b.md is mended.
+      expect(copiesOf(lc, "a.md").ok).toBe(false);
+      expect(withCopies(lc, "a.md", "")).toMatchObject({ ok: false });
+      expect(needsReview(lc, "b.md")).toMatchObject([
+        { path: "t.md", verdict: "unknown" },
+      ]);
+      // One that is not there at all is a copy left over.
+      const { "b.md": _, ...gone } = docs;
+      expect(phase(of(gone), "a.md")).toBe("fixed");
+    }
+  });
+
   test("a dependency that is not there is left to validate", () => {
     expect(since({ "t.md": task({ depends_on: "/gone.md" }) }, "t.md")).toEqual(
       {},
@@ -1181,7 +1206,8 @@ test("a review started from any document reaches all it can change", () => {
     ...(fm.supersedes ? { supersedes: fm.supersedes } : {}),
     ...(fm.amends ? { amends: fm.amends } : {}),
   });
-  const changes: ((fm: Frontmatter) => Frontmatter)[] = [
+  const changes: ((fm: Frontmatter) => Frontmatter | string)[] = [
+    () => "---\ntype: [\n---\n",
     (fm) => ({ ...fm, ...recorded(9) }),
     ({ status, ...fm }) => (status ? fm : { ...fm, status: "deprecated" }),
     (fm) => ({ ...fm, decision_state: "rejected" }),
@@ -1192,12 +1218,29 @@ test("a review started from any document reaches all it can change", () => {
   let told = 0;
   for (let i = 0; i < rounds; i++) {
     let docs: Docs = Object.fromEntries(names.map((n) => [n, document(n)]));
+    // With the copies written: they show what one that does not read did.
+    for (const n of names) {
+      const copies = copiesOf(of(docs), n);
+      if (!copies.ok) continue;
+      const fm = { ...(docs[n] as Frontmatter) };
+      for (const { key, should } of copies.differences) fm[key] = should;
+      docs[n] = fm;
+    }
     // What one was reviewed against is no part of how it looks.
     const before = of(docs);
     for (const n of names) docs = reviewed(docs, n, "", before);
     const start = names[below(names.length)] as string;
     const change = changes[below(changes.length)] as (typeof changes)[0];
-    const now = of({ ...docs, [start]: change(docs[start] as Frontmatter) });
+    const next = change(docs[start] as Frontmatter);
+    // Nothing tells what one that does not read did where no copy names it.
+    const uncopied = names.some((n) => {
+      const { superseded_by, amended_by } = docs[n] as Frontmatter;
+      const copied = [superseded_by, amended_by].flat().includes(`/${start}`);
+      const ever = [before.everReplacers.get(n), before.everAmenders.get(n)];
+      return ever.flat().includes(start) && !copied;
+    });
+    if (typeof next === "string" && uncopied) continue;
+    const now = of({ ...docs, [start]: next });
     // The dependencies that stand otherwise than they did, one by one.
     const was = of(docs);
     const listed = new Map(needsReview(now, start).map((x) => [x.path, x]));
@@ -1205,7 +1248,11 @@ test("a review started from any document reaches all it can change", () => {
       if (path === start) continue;
       const old = reviewStateOf(was, path).map((x) => [x.target, x.state]);
       for (const { target, state } of targets) {
-        if (old.some(([t, o]) => t === target && o === state)) continue;
+        // One that could not be told was not reviewed then: no news of start.
+        if (
+          old.some(([t, o]) => t === target && (o === state || o === "unknown"))
+        )
+          continue;
         told++;
         if (!listed.get(path)?.targets.some((x) => x.target === target))
           throw new Error(

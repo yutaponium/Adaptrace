@@ -3,7 +3,8 @@
 // what a document replaces or amends is written in that document alone, in
 // its finalized, so everything here is read from there. The copies left in
 // the old document (superseded_by, amended_by, and the status beside
-// superseded_by) decide nothing. No date is compared and nothing is written.
+// superseded_by) decide nothing, but show what a document that does not read
+// may have done. No date is compared and nothing is written.
 import { posix } from "node:path";
 import type { Bundle, Concept } from "./bundle";
 import {
@@ -221,6 +222,22 @@ export function lifecycleOf(
     const concept = bundle.concepts.get(path);
     if (concept === undefined) continue;
     const fm = concept.frontmatter;
+    // What a copy says is not believed, but when the document it names does
+    // not read, whether it still holds cannot be told (ADR-144).
+    for (const [map, copy] of [
+      [everReplacers, fm.superseded_by],
+      [everAmenders, fm.amended_by],
+    ] as const) {
+      for (const v of [copy].flat()) {
+        const at = typeof v === "string" ? documentAt(bundle, v, path) : null;
+        const problem = at === null ? undefined : problems.get(at);
+        if (at === null || problem === undefined || !isUnreadable(bundle, at)) {
+          continue;
+        }
+        if (!problems.has(path)) problems.set(path, problem);
+        add(map, path, at);
+      }
+    }
     const finalized = Object.hasOwn(fm, "finalized");
     const wrong = finalized
       ? finalizedProblem(fm.finalized, isVersion(path))
