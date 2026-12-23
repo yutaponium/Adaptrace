@@ -679,20 +679,14 @@ function setStatus(s: Subject, value: unknown): Judgement {
     : RULES["unset-status"](s);
 }
 
-// What of set is refused, as conditions; setKey refuses the same.
+// What of set is refused, as conditions: the keys setKey refuses even with the
+// value they have, then those it refuses for some values.
 function conditionsOfSet(s: Subject): string[] {
-  const out: string[] = [];
-  if (isDraftVersion(s)) {
-    return ["the key is not type, title, sources or resource"];
-  }
-  if (s.is.phase === "retired") {
-    out.push("the key is not title, sources or resource");
-  }
-  if (s.is.phase === "fixed") {
-    out.push("the key is not title or resource", "sources only gains entries");
-  }
-  if (has(s.fm.finalized)) out.push("the key is not type or decision_state");
-  else if (isRequest(s.fm)) out.push("the key is not decision_state");
+  const never = ["type", "title", "sources", "resource", "decision_state"]
+    .filter((key) => setKey(s, { key, value: s.fm[key] }) !== null)
+    .join(", ");
+  const out = never === "" ? [] : [`the key is none of ${never}`];
+  if (s.is.phase === "fixed") out.push("sources only gains entries");
   if (s.is.phase === "updating") {
     out.push("the type does not become one that is finalized");
   }

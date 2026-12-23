@@ -571,6 +571,7 @@ const EVERY: Docs[] = [
   { [T]: request },
   { [T]: { ...request, ...off } },
   { [T]: { ...request, ...fin() } },
+  { [T]: { ...request, snapshot: {} } },
   { [T]: { ...version, ...off } },
   { [T]: { ...record, ...amends } },
   { [T]: { ...record, ...amends, ...fin(amends) } },
@@ -617,6 +618,24 @@ describe("every answer", () => {
         else expect([at, each.includes("allowed")]).toEqual([at, true]);
       }
     }
+  });
+
+  test("the list names each key that set refuses", () => {
+    const named = new Set<string>();
+    for (const docs of EVERY) {
+      const lc = of(docs);
+      if (!phaseOf(lc, T).ok) continue;
+      const whole = ask(lc, "set").conditions.join("; ");
+      for (const d of TRIES.set ?? []) {
+        if (ask(lc, "set", d).verdict !== "refused") continue;
+        expect([docs[T], whole]).toEqual([
+          docs[T],
+          expect.stringMatching(new RegExp(`\\b${d.key}\\b`)),
+        ]);
+        named.add(d.key);
+      }
+    }
+    expect(named.size).toBe(5);
   });
 
   test("the list tells what a person confirms or loses", () => {
