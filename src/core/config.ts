@@ -487,12 +487,12 @@ export const DEFAULT_DECISION_STATES: Readonly<
 export type Setting<T> =
   { ok: true; value: T } | { ok: false; message: string };
 
-// The value of a top-level key of the adaptrace.yml at `root`, and the text
-// it was read from; undefined when the file or the key is not there.
+// The value of a top-level key of the adaptrace.yml at `root`, and the
+// lines it was read from, the first without the key; undefined when the file or the key is not there.
 function readSetting(
   root: string,
   key: string,
-): Setting<unknown> & { text?: string } {
+): Setting<unknown> & { rows?: string[] } {
   let text: string;
   try {
     text = readFileSync(join(root, CONFIG_FILE), "utf8");
@@ -537,22 +537,7 @@ function readSetting(
     (lines.body[from] ?? "").replace(TOP_KEY(key), ""),
     ...(next === -1 ? rest : rest.slice(0, next)),
   ];
-  return { ok: true, value: parsed.frontmatter[key], text: rows.join("\n") };
-}
-
-// How many names a mapping of single words is written with. YAML keeps the
-// last of two under one name, without a word, so what it read cannot tell.
-// Each name is followed by one colon; what is quoted counts as one word.
-function namesIn(text: string): number {
-  const plain = text
-    .split("\n")
-    .map((l) =>
-      l
-        .replace(/(^|[\s{,:])("(?:[^"\\]|\\.)*"|'(?:[^']|'')*')/g, "$1\0")
-        .replace(/(^|\s)#.*/, ""),
-    )
-    .join("\n");
-  return [...plain.matchAll(/\0\s*:|:(?=[\s,}]|$)/g)].length;
+  return { ok: true, value: parsed.frontmatter[key], rows };
 }
 
 const isText = (v: unknown): v is string =>
@@ -602,20 +587,25 @@ export function readDecisionStates(
   ) {
     return wrong(`is not a mapping from a value to ${OUTCOMES.join(", ")}`);
   }
+  // YAML keeps the last of two values under one name, without a word. So each
+  // stands on a line of its own, and is read by itself.
+  const [first = "", ...rows] = read.rows ?? [];
+  const blank = (l: string) => /^\s*(#.*)?$/.test(l);
   const given = new Map<string, DecisionOutcome>();
-  for (const [name, outcome] of Object.entries(read.value)) {
-    if (!isText(name)) return wrong("has an empty value");
+  for (const row of [first, ...rows].filter((l) => !blank(l))) {
+    const line = parseDocument(`---\n${row.trim()}\n---\n`);
+    const entries = line.ok ? Object.entries(line.frontmatter ?? {}) : [];
+    const [name, outcome] = entries[0] ?? [];
+    const alone = row !== first && !/^\s*\{/.test(row);
+    if (!alone || entries.length !== 1 || !isText(name)) {
+      return wrong('is not written as one "value: meaning" on each line');
+    }
     if (!(OUTCOMES as readonly unknown[]).includes(outcome)) {
       return wrong(`has ${name} as none of ${OUTCOMES.join(", ")}`);
     }
     const key = decisionStateKey(name);
-    if ((given.get(key) ?? outcome) !== outcome) {
-      return wrong(`has ${key} twice, with different meanings`);
-    }
+    if (given.has(key)) return wrong(`has ${key} more than once`);
     given.set(key, outcome as DecisionOutcome);
-  }
-  if (namesIn(read.text ?? "") > Object.keys(read.value).length) {
-    return wrong("has the same value more than once");
   }
   for (const [key, outcome] of given) states.set(key, outcome);
   return { ok: true, value: states };

@@ -468,12 +468,14 @@ describe("the settings", () => {
     "record_types: [Note]\nrecord_types: [Decision]",
     "decision_states: [rejected]",
     "decision_states:",
-    "decision_states: { 見送り: no }",
-    "decision_states: { No: rejected, no: approved }",
-    "decision_states: { 見送り: rejected, 見送り: deferred }",
+    "decision_states:\n  見送り: no",
+    "decision_states:\n  No: rejected\n  no: approved",
+    "decision_states:\n  # nothing yet",
+    "decision_states: { 見送り: rejected }",
+    "decision_states:\n  { 見送り: rejected, 見送り: deferred }",
+    "decision_states:\n  l 'x: rejected # it's\n  l 'x: approved",
     "decision_states:\n  見送り: rejected\n  採用: approved\n  見送り: 'deferred' # later",
     "decision_states:\n  見送り: Rejected\n  見送り: approved",
-    'decision_states: {"見送り":reject,"見送り":approved}',
     "decision_states:\n  見送り: &no rejected\n  見送り: approved",
   ];
   for (const config of wrong)
@@ -500,13 +502,13 @@ describe("the settings", () => {
 
   test("reads a mapping on more lines, with comments, before other keys", () => {
     const config =
-      "decision_states: # ours: it's\n  # 見送り: approved\n  見送り: rejected\n  0:\n    deferred\n  \"a: b # c\": 'approved'\n  won't: rejected # don't: x\ntimezone: Asia/Tokyo\n";
+      "decision_states: # ours: it's\n  # 見送り: approved\n\n  見送り: rejected\n  0: &x deferred\n  \"a: b # c\": 'approved'\n  a:,b: rejected\n  won't: rejected # don't: x\ntimezone: Asia/Tokyo\n";
     const lc = of({ "a.md": decision({ decision_state: "見送り" }) }, config);
     expect(standingOf(lc, "a.md")).toMatchObject({ standing: "rejected" });
   });
 
   test("matches a value YAML reads as a number or a boolean", () => {
-    const config = "decision_states: { 0: rejected, false: rejected }\n";
+    const config = "decision_states:\n  0: rejected\n  false: rejected\n";
     for (const decision_state of [0, false]) {
       const b = decision({ decision_state }, { supersedes: "/a.md" });
       const lc = of({ "a.md": decision(), "b.md": b }, config);
@@ -525,7 +527,7 @@ describe("the settings", () => {
     ]);
   });
 
-  const states = "decision_states: { 採用: approved, 見送り: rejected }\n";
+  const states = "decision_states:\n  採用: approved\n  見送り: rejected\n";
   const rejected: [string, Frontmatter, string][] = [
     ["rejected", { decision_state: "rejected" }, "rejected"],
     ["Rejected", { decision_state: "Rejected" }, "rejected"],
