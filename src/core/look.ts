@@ -13,7 +13,6 @@ import {
   phaseOf,
   type Standing,
   standingOf,
-  standsWith,
   type Told,
   targetsOf,
 } from "./lifecycle";
@@ -308,6 +307,32 @@ function closure(
   return out;
 }
 
+// Whether how `path` sees a target can change with `start`: with a document
+// it leads through, one that ever replaced or amended those, or one that ends
+// it, which is what it amends, or what replaced that. Asked of the viewer, as
+// each is told something else of the same document.
+function judgedBy(
+  lc: Lifecycle,
+  path: string,
+  { target, through }: TargetState,
+  start: string,
+): boolean {
+  const ever = (at: string) => [
+    ...(lc.everReplacers.get(at) ?? []),
+    ...(lc.everAmenders.get(at) ?? []),
+  ];
+  if (closure(through, ever, path).has(start)) return true;
+  const up = (at: string) => lc.facts.get(at)?.amends ?? null;
+  const ends = closure(
+    [through.at(-1) ?? target],
+    (at) => [up(at)].filter((a) => a !== null),
+    path,
+  );
+  return [...ends].some(
+    (at) => at === start || lc.everReplacers.get(at)?.includes(start),
+  );
+}
+
 // The documents that have to be reviewed, those that rest on another one to
 // review included (ADR-088): of the whole bundle, or because of `start`,
 // that is, along what leads to it. What an amendment rests on reaches the
@@ -317,50 +342,41 @@ function closure(
 // nothing, as a document only ever turns to needing a review.
 export function needsReview(lc: Lifecycle, start?: string): ToReview[] {
   const states = new Map<string, TargetState[]>();
-  // For each document, those that look at it, and through which target; and
-  // the same with what no longer replaces or amends, which is where a change
-  // may come from but passes nothing on.
-  type Viewers = Map<string, Map<string, Set<string>>>;
-  const viewers: Viewers = new Map();
-  const everViewers: Viewers = new Map();
+  // For each document, those whose dependencies rest on it, and which.
+  const viewers = new Map<string, Map<string, Set<string>>>();
+  // The targets of each document that `start` leads to; all without one.
+  const reached = new Map<string, Set<string>>();
+  const reach = (path: string, targets: Iterable<string>) => {
+    const known = reached.get(path) ?? new Set<string>();
+    for (const t of targets) known.add(t);
+    reached.set(path, known);
+  };
   for (const path of [...lc.bundle.concepts.keys()].sort()) {
     const all = reviewStateOf(lc, path);
     states.set(path, all);
     for (const s of all) {
       const last = s.through.at(-1) ?? s.target;
       const now = closure([last], (at) => amendedBy(lc, at), path);
-      const ever = closure(s.through, (at) => lc.touchers.get(at) ?? [], path);
-      for (const [map, from] of [
-        [viewers, [...s.through, ...now]],
-        [everViewers, ever],
-      ] as const) {
-        for (const at of from) {
-          const by = map.get(at) ?? new Map<string, Set<string>>();
-          by.set(path, (by.get(path) ?? new Set()).add(s.target));
-          map.set(at, by);
-        }
+      for (const at of new Set([...s.through, ...now])) {
+        const by = viewers.get(at) ?? new Map<string, Set<string>>();
+        by.set(path, (by.get(path) ?? new Set()).add(s.target));
+        viewers.set(at, by);
       }
+      if (start !== undefined && start !== path && judgedBy(lc, path, s, start))
+        reach(path, [s.target]);
     }
   }
   const reviewable = (path: string) => {
     const p = phaseOf(lc, path);
     return !p.ok || p.phase !== "retired";
   };
-  // The targets of each document that lead to `start`; all without one.
-  const reached = new Map<string, Set<string>>();
-  if (start !== undefined) {
-    const passed = standsWith(lc, start);
-    const queue = [...passed];
-    for (let at = queue.pop(); at !== undefined; at = queue.pop()) {
-      for (const [path, targets] of everViewers.get(at) ?? []) {
-        if (path === start) continue;
-        const known = reached.get(path) ?? new Set<string>();
-        for (const t of targets) known.add(t);
-        reached.set(path, known);
-        if (passed.has(path) || !reviewable(path)) continue;
-        passed.add(path);
-        queue.push(path);
-      }
+  // From there on, only a document still reviewed passes anything on.
+  const passed = new Set([...reached.keys()].filter(reviewable));
+  for (const at of passed) {
+    for (const [path, targets] of viewers.get(at) ?? []) {
+      if (path === start) continue;
+      reach(path, targets);
+      if (reviewable(path)) passed.add(path);
     }
   }
   const found = new Map<string, ToReview>();

@@ -64,9 +64,10 @@ export interface Lifecycle {
   // The documents that replaced or amended one, in effect, by path.
   readonly replacers: ReadonlyMap<string, readonly string[]>;
   readonly amenders: ReadonlyMap<string, readonly string[]>;
-  // Those whose finalized names one at all: in effect, not any more, or not
-  // to be told. What a revoked one did is still a reason to look again.
-  readonly touchers: ReadonlyMap<string, readonly string[]>;
+  // The same with those whose finalized does so no more, or does not read:
+  // what a revoked one did is still a reason to look again.
+  readonly everReplacers: ReadonlyMap<string, readonly string[]>;
+  readonly everAmenders: ReadonlyMap<string, readonly string[]>;
   // Those nothing is told of, with why.
   readonly problems: ReadonlyMap<string, Problem>;
 }
@@ -163,8 +164,17 @@ export function lifecycleOf(
   const problems = new Map<string, Problem>();
   const replacers = new Map<string, string[]>();
   const amenders = new Map<string, string[]>();
-  const touchers = new Map<string, string[]>();
-  const lc = { bundle, facts, replacers, amenders, touchers, problems };
+  const everReplacers = new Map<string, string[]>();
+  const everAmenders = new Map<string, string[]>();
+  const lc = {
+    bundle,
+    facts,
+    replacers,
+    amenders,
+    everReplacers,
+    everAmenders,
+    problems,
+  };
   const paths = [...bundle.concepts.keys()].sort(byPath);
 
   for (const e of bundle.invalid) {
@@ -220,12 +230,16 @@ export function lifecycleOf(
       };
       problems.set(path, problem);
       // Whether it replaced or amended them cannot be told either.
-      const named = [fm.supersedes, fm.amends, f.supersedes, f.amends];
-      for (const t of named.flatMap((v) => dependencyTargets(v) ?? [])) {
-        const at = documentAt(bundle, t, path);
-        if (at === null || at === path) continue;
-        if (!problems.has(at)) problems.set(at, problem);
-        add(touchers, at, path);
+      for (const [map, named] of [
+        [everReplacers, [fm.supersedes, f.supersedes]],
+        [everAmenders, [fm.amends, f.amends]],
+      ] as const) {
+        for (const t of named.flatMap((v) => dependencyTargets(v) ?? [])) {
+          const at = documentAt(bundle, t, path);
+          if (at === null || at === path) continue;
+          if (!problems.has(at)) problems.set(at, problem);
+          add(map, at, path);
+        }
       }
       continue;
     }
@@ -268,9 +282,14 @@ export function lifecycleOf(
       : amended !== null && isUnreadable(bundle, amended) && needsFinalize(path)
         ? amended
         : inEffect(f.amends);
-    for (const v of [...replaced, f.amends]) {
-      const at = typeof v === "string" ? documentAt(bundle, v, path) : null;
-      if (at !== null && at !== path) add(touchers, at, path);
+    for (const [map, named] of [
+      [everReplacers, replaced],
+      [everAmenders, dependencyTargets(f.amends) ?? []],
+    ] as const) {
+      for (const v of named) {
+        const at = documentAt(bundle, v, path);
+        if (at !== null && at !== path) add(map, at, path);
+      }
     }
     facts.set(path, {
       record: needsFinalize(path),
@@ -390,34 +409,6 @@ export function destinationOf(
 // The documents whose amendment of `path` is in effect, by path.
 export function amendedBy(lc: Lifecycle, path: string): readonly string[] {
   return lc.amenders.get(path) ?? [];
-}
-
-// The documents that end or come back with what is done to `path`, itself
-// first: what it replaced, in effect or not any more, and what amends one of
-// them, which ends with it.
-export function standsWith(lc: Lifecycle, path: string): Set<string> {
-  const fm = lc.bundle.concepts.get(path)?.frontmatter ?? {};
-  const f = isMapping(fm.finalized) ? fm.finalized : {};
-  // Where its own finalized does not read, the key tells what it may have
-  // replaced. A problem of another document is no reason to ask the key.
-  const problem = lc.problems.get(path);
-  const unread = problem?.code === "record-to-fix" && problem.path === path;
-  const named = [f.supersedes, unread ? fm.supersedes : null];
-  const out = new Set([path]);
-  for (const v of named.flatMap((n) => dependencyTargets(n) ?? [])) {
-    const at = documentAt(lc.bundle, v, path);
-    if (at !== null) out.add(at);
-  }
-  // A set is walked with what is added to it on the way.
-  for (const at of out) {
-    for (const by of amendedBy(lc, at)) {
-      // One retired for a reason of its own stays so whatever happens here.
-      const p = phaseOf(lc, by);
-      const apart = p.ok && p.phase === "retired" && p.reason !== "ended";
-      if (!apart) out.add(by);
-    }
-  }
-  return out;
 }
 
 // The copies a document should have, for a reader who opens it alone:

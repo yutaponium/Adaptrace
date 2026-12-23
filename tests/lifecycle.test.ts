@@ -93,8 +93,12 @@ function phase(lc: Lifecycle, path: string): string {
 }
 
 // `docs` with everything `path` depends on recorded as it looks now.
-function reviewed(docs: Docs, path: string, config = ""): Docs {
-  const lc = of(docs, config);
+function reviewed(
+  docs: Docs,
+  path: string,
+  config = "",
+  lc = of(docs, config),
+): Docs {
   const fm = docs[path] as Frontmatter;
   const own = ownOf(fm);
   const seen = Object.fromEntries(
@@ -1043,6 +1047,21 @@ describe("found in the review of this change", () => {
     expect(needsReview(lc, "b2.md").map((r) => r.path)).toEqual(["t.md"]);
   });
 
+  test("what replaced an amendment and rests on it is told of its end", () => {
+    const docs = reviewed(
+      {
+        "a.md": decision(),
+        "b.md": decision({}, { amends: "/a.md" }),
+        "b2.md": decision({ depends_on: "/b.md" }, { supersedes: "/b.md" }),
+      },
+      "b2.md",
+    );
+    const off = { ...docs, "a.md": decision({}, { revoked: stamp(1) }) };
+    const lc = of(off);
+    expect(needsReview(lc).map((r) => r.path)).toEqual(["b2.md"]);
+    expect(needsReview(lc, "a.md")).toEqual(needsReview(lc));
+  });
+
   test("a draft leads to what it is to replace only when it may have", () => {
     const d = { type: "Decision", ...recorded(), supersedes: "/a.md" };
     const docs = { "a.md": decision(), "d.md": d, "t.md": t };
@@ -1068,6 +1087,65 @@ describe("found in the review of this change", () => {
     expect(needsReview(lc, "c.md").map((r) => r.path)).toEqual(["b.md"]);
   });
 });
+
+// Documents written by hand or merged, in combinations no command makes: when
+// one changes, a review started from it lists all that it made stale.
+test("a review started from any document reaches all it can change", () => {
+  let seed = 7;
+  const below = (n: number) => {
+    seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff;
+    return (seed >>> 8) % n;
+  };
+  const names = ["a", "b", "c", "d", "e", "f"].map((n) => `${n}.md`);
+  const other = (me: string) => {
+    const rest = names.filter((n) => n !== me);
+    return `/${rest[below(rest.length)]}`;
+  };
+  const document = (me: string): Frontmatter => {
+    const fm: Frontmatter = { type: "Decision", ...recorded(below(3)) };
+    if (below(3) === 0) fm.type = "Task";
+    if (below(6) === 0) fm.status = "deprecated";
+    if (below(2) === 0) fm.depends_on = other(me);
+    if (below(3) === 0) fm.supersedes = other(me);
+    if (below(3) === 0) fm.amends = other(me);
+    if (fm.type === "Decision" && below(4) > 0)
+      fm.finalized = {
+        ...stamp(0),
+        ...(fm.supersedes ? { supersedes: fm.supersedes } : {}),
+        ...(fm.amends ? { amends: fm.amends } : {}),
+        ...(below(6) === 0 ? { revoked: stamp(1) } : {}),
+      };
+    return fm;
+  };
+  const changes: ((fm: Frontmatter) => Frontmatter)[] = [
+    (fm) => ({ ...fm, ...recorded(9) }),
+    ({ status, ...fm }) => (status ? fm : { ...fm, status: "deprecated" }),
+    (fm) => ({ ...fm, decision_state: "rejected" }),
+    (fm) => (fm.finalized ? { ...fm, finalized: null } : fm),
+    (fm) =>
+      fm.finalized
+        ? { ...fm, finalized: { ...fm.finalized, revoked: stamp(2) } }
+        : fm,
+  ];
+  let told = 0;
+  for (let i = 0; i < 2500; i++) {
+    let docs: Docs = Object.fromEntries(names.map((n) => [n, document(n)]));
+    // What one was reviewed against is no part of how it looks.
+    const before = of(docs);
+    for (const n of names) docs = reviewed(docs, n, "", before);
+    const start = names[below(names.length)] as string;
+    const change = changes[below(changes.length)] as (typeof changes)[0];
+    const now = of({ ...docs, [start]: change(docs[start] as Frontmatter) });
+    const listed = needsReview(now, start).map((r) => r.path);
+    for (const { path } of needsReview(now)) {
+      if (path === start) continue;
+      told++;
+      if (!listed.includes(path))
+        throw new Error(`${path} not from ${start}: ${JSON.stringify(docs)}`);
+    }
+  }
+  expect(told).toBeGreaterThan(800);
+}, 60_000);
 
 test("telling changes no document", () => {
   const docs = {
