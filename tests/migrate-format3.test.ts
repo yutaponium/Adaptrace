@@ -459,6 +459,30 @@ test("a document refused for its content is not told of its hash too", async () 
   ]);
 });
 
+test("what keeps the hash from being written is told beside another reason", async () => {
+  const dir = copy("ok");
+  const path = "requirements/login.md";
+  const text = readFileSync(join(dir, path), "utf8");
+  put(
+    dir,
+    path,
+    text
+      .replace(/^(content_sha256: .*)$/m, "$1 # by hand")
+      .replace("\ncreated:", "\nwork_state: done\ncreated:"),
+  );
+  const { refused } = await plan(dir);
+  expect(refused.map((r) => [r.code as string, r.keys.at(-1)?.key])).toEqual([
+    ["record-to-fix", "work_state"],
+    ["unsafe-edit", "content_sha256"],
+  ]);
+});
+
+test("adaptrace.yml with a byte order mark is raised", async () => {
+  const dir = copy("ok");
+  put(dir, "adaptrace.yml", "\uFEFFformat: 2\n");
+  expect((await plan(dir)).config?.text).toBe("\uFEFFformat: 3\n");
+});
+
 test("a format that cannot be raised is not left to a person to raise", async () => {
   const dir = copy("ok");
   put(dir, "adaptrace.yml", '"format": 2\n');

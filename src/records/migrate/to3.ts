@@ -16,7 +16,7 @@ import {
   parseDocument,
   safeEdit,
 } from "../../core/frontmatter";
-import { BASELINE_KEY, safeBaseline, V2 } from "../../core/hash";
+import { BASELINE_KEY, hashable, safeBaseline, V2 } from "../../core/hash";
 import { copiesOf, type Lifecycle, lifecycleOf } from "../../core/lifecycle";
 import { entryOf, lookOf, readEntry } from "../../core/look";
 import { DONE_STATES, isDoneState } from "../../core/schema";
@@ -140,14 +140,7 @@ export function planFormat3(
     confirm: [] as Confirm[],
     next: null,
   };
-  const ofDocuments = documentRefusals(before);
-  refused.push(...ofDocuments);
-  // Their content may not be read well enough to hash it.
-  const unhashable = new Set(
-    ofDocuments
-      .filter((r) => r.code !== "unrecorded-change")
-      .map((r) => r.path),
-  );
+  refused.push(...documentRefusals(before));
   if (!recordTypes.ok || !decisionStates.ok) return plan;
   const settings: Settings = {
     recordTypes: recordTypes.value,
@@ -226,8 +219,9 @@ export function planFormat3(
     return by === undefined ? text : safeEdit(text, { superseded_by: by });
   });
   step("hash", BASELINE_KEY, ({ path, frontmatter }, text) =>
-    Object.hasOwn(frontmatter, BASELINE_KEY)
-      ? (safeBaseline(text, path, V2) ?? (unhashable.has(path) ? text : null))
+    // One whose content cannot be hashed at all is refused already.
+    Object.hasOwn(frontmatter, BASELINE_KEY) && hashable(text, V2)
+      ? safeBaseline(text, path, V2)
       : text,
   );
   // As the dependencies look once every document has its version.

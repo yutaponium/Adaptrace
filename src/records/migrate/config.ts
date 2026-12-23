@@ -13,7 +13,11 @@ export function raisedConfig(
   from: number,
 ): { path: string; text: string; raised: true } | Failure {
   const before = readFileSync(join(bundle.root, CONFIG_FILE), "utf8");
-  const text = before.replace(/^format:.*$/m, `format: ${to}`);
+  const text = before.replace(
+    // A byte order mark some editors write stays.
+    /^(\uFEFF?)format:.*$/m,
+    `$1format: ${to}`,
+  );
   const raised = parseConfig(text);
   // A format this version does not write yet reads as newer.
   if (
