@@ -383,7 +383,7 @@ const RULES: {
     const no = notInForce(s, "replaced");
     if (no !== null) return no;
     // Replacing it would drop the rest of what it amends.
-    return isNamed(s.fm.amends) || isNamed(finalizedOf(s.fm).amends)
+    return isNamed(s, s.fm.amends) || isNamed(s, finalizedOf(s.fm).amends)
       ? refuse(s.path, "amends another document and cannot be replaced", {
           next: "amend it instead, or replace the document it amends",
         })
@@ -396,8 +396,10 @@ const RULES: {
 };
 
 const has = (v: unknown) => v !== undefined && v !== null;
-// An empty list names no document.
-const isNamed = (v: unknown) => has(v) && !(Array.isArray(v) && v.length === 0);
+// Whether a key names a document, there or not. A value that is no path names
+// none, and is for validate to show; any other link --remove can take out.
+const isNamed = (s: Subject, value: unknown) =>
+  (dependencyTargets(value) ?? []).some((t) => resolvePath(t, s.path));
 const isChange = (key: string) => key === "supersedes" || key === "amends";
 const isRequest = (fm: Frontmatter) => fm.type === "Change Request";
 const isDraftVersion = (s: Subject) => s.is.version && !has(s.fm.finalized);
@@ -720,7 +722,7 @@ function conditionsOfSet(s: Subject): string[] {
 const isBound = (s: Subject) =>
   !s.is.version &&
   !has(s.fm.finalized) &&
-  (isNamed(s.fm.supersedes) || isNamed(s.fm.amends));
+  (isNamed(s, s.fm.supersedes) || isNamed(s, s.fm.amends));
 
 // As refusedKey, for the keys that format 3 adds, or changes with another
 // command (ADR-134 to ADR-139).
@@ -791,7 +793,7 @@ function setKey(s: Subject, d: Details["set"]): Judgement | null {
         s.path,
         `has supersedes or amends, and a ${value} is ${finalizes ? "" : "not "}finalized`,
         {
-          next: `take those out first with link --remove, or by hand and then stamp where the value is no path${finalizes ? "; add them back once the type is changed" : ""}`,
+          next: `take those out first with link --remove${finalizes ? ", and add them back once the type is changed" : ""}`,
         },
       )
     : null;

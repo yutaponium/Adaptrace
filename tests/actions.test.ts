@@ -378,13 +378,17 @@ describe("the conditions", () => {
     expect(run(amending, "Task")).toBe("no");
     expect(run(amending, "Approval")).toBe("yes");
     // Nor the other way: link --add is what checks the documents named.
-    for (const to of ["/d/item.md", "/d/decision.md", "/gone.md", 3]) {
+    for (const to of ["/d/item.md", "/d/decision.md", "/gone.md"]) {
       const docs = { [T]: { ...item, status: "draft", supersedes: to } };
       expect(run(docs, "Task")).toBe("yes");
       const j = ask(of(docs), "set", { key: "type", value: "Decision" });
-      expect(j.refusal?.message).toContain("by hand and then stamp");
+      expect(j.refusal?.message).toContain("first with link --remove");
     }
-    // An empty list names nothing.
+    // These name nothing: no command could take them out.
+    for (const value of [3, "", "https://x.example/a"])
+      expect(
+        run({ [T]: { ...item, status: "draft", amends: value } }, "Decision"),
+      ).toBe("yes");
     const empty = { supersedes: [], amends: [] };
     expect(
       run({ [T]: { ...item, status: "draft", ...empty } }, "Decision"),
