@@ -1346,6 +1346,20 @@ describe("writing the entries", () => {
     expect(write(unread, { kind: "edit", before: first })).toBeNull();
     const asked = { review_requested: [{ ...stamp(5), because: "/told.md" }] };
     expect(write({ ...unread, ...asked }, review)).toBeNull();
+    // Requests that leave no dependency out, and a new document.
+    for (const because of [undefined, "/none.md", "/plain2.md"]) {
+      const other = { review_requested: [{ ...stamp(5), because }] };
+      expect(write({ ...unread, ...other }, review)).not.toBeNull();
+    }
+    expect(write({ ...unread, ...asked }, { kind: "created" })).not.toBeNull();
+    // One whose look cannot be told.
+    const untold = { ...unread, depends_on: ["/bad.md", "/told.md"] };
+    const lc = of({
+      ...docs,
+      "bad.md": decision({ finalized: "yes" }),
+      "t.md": untold,
+    });
+    expect(writeLooks(textOf(untold), "t.md", lc, review)).toBeNull();
     expect(Object.keys(seen(write(unread, review)))).toHaveLength(4);
     // The last entry goes with its dependency.
     const none = { ...fm, depends_on: "/plain.md" };
