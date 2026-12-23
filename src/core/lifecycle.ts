@@ -398,15 +398,25 @@ export function amendedBy(lc: Lifecycle, path: string): readonly string[] {
 export function standsWith(lc: Lifecycle, path: string): Set<string> {
   const fm = lc.bundle.concepts.get(path)?.frontmatter ?? {};
   const f = isMapping(fm.finalized) ? fm.finalized : {};
-  // Where the finalized does not read, the key tells what it may have replaced.
-  const named = [f.supersedes, lc.problems.has(path) ? fm.supersedes : null];
+  // Where its own finalized does not read, the key tells what it may have
+  // replaced. A problem of another document is no reason to ask the key.
+  const problem = lc.problems.get(path);
+  const unread = problem?.code === "record-to-fix" && problem.path === path;
+  const named = [f.supersedes, unread ? fm.supersedes : null];
   const out = new Set([path]);
   for (const v of named.flatMap((n) => dependencyTargets(n) ?? [])) {
     const at = documentAt(lc.bundle, v, path);
     if (at !== null) out.add(at);
   }
   // A set is walked with what is added to it on the way.
-  for (const at of out) for (const by of amendedBy(lc, at)) out.add(by);
+  for (const at of out) {
+    for (const by of amendedBy(lc, at)) {
+      // One retired for a reason of its own stays so whatever happens here.
+      const p = phaseOf(lc, by);
+      const apart = p.ok && p.phase === "retired" && p.reason !== "ended";
+      if (!apart) out.add(by);
+    }
+  }
   return out;
 }
 

@@ -71,10 +71,15 @@ export function lookOf(
     if (problem !== undefined) return { ok: false, problem };
   }
   const to = through.at(-1) ?? target;
-  const except = viewer === undefined ? [] : [viewer];
+  // Only what the viewer has in effect is left out: without that, a target
+  // looks the same to every viewer.
+  const own = viewer === undefined ? undefined : lc.facts.get(viewer);
+  const acts = own !== undefined && (own.supersedes.length > 0 || own.amends);
+  const except = viewer !== undefined && acts ? [viewer] : [];
   const standing = standingOf(lc, to, except);
   if (!standing.ok) return standing;
-  const amended = amendmentsOf(lc, to, except);
+  const amended =
+    except.length > 0 ? amendmentsOf(lc, to, except) : amendmentsSeen(lc, to);
   if (!amended.ok) return amended;
   return {
     ok: true,
@@ -86,6 +91,20 @@ export function lookOf(
       amended: amended.amended,
     },
   };
+}
+
+// amendmentsOf without a viewer, worked out once: many documents may depend on
+// one that was amended many times.
+const seenAmendments = new WeakMap<
+  Lifecycle,
+  Map<string, ReturnType<typeof amendmentsOf>>
+>();
+function amendmentsSeen(lc: Lifecycle, path: string) {
+  const known = seenAmendments.get(lc) ?? new Map();
+  seenAmendments.set(lc, known);
+  const amended = known.get(path) ?? amendmentsOf(lc, path, []);
+  known.set(path, amended);
+  return amended as ReturnType<typeof amendmentsOf>;
 }
 
 // The amendments of `path` in effect, each with the first 8 digits of the

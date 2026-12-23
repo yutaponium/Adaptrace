@@ -1027,6 +1027,34 @@ describe("found in the review of this change", () => {
     }
   });
 
+  test("an amendment retired by itself does not lead on", () => {
+    const docs = reviewed(
+      {
+        "a.md": decision(),
+        "b.md": decision({}, { amends: "/a.md" }),
+        "b2.md": decision({}, { supersedes: "/b.md" }),
+        "t.md": task({ depends_on: "/b.md" }),
+      },
+      "t.md",
+    );
+    const b2 = decision(recorded(5), { supersedes: "/b.md" });
+    const lc = of({ ...docs, "b2.md": b2 });
+    expect(needsReview(lc, "a.md")).toEqual([]);
+    expect(needsReview(lc, "b2.md").map((r) => r.path)).toEqual(["t.md"]);
+  });
+
+  test("a draft leads to what it is to replace only when it may have", () => {
+    const d = { type: "Decision", ...recorded(), supersedes: "/a.md" };
+    const docs = { "a.md": decision(), "d.md": d, "t.md": t };
+    const p = { type: "Decision", amends: "/d.md", finalized: null };
+    const lc = of({ ...docs, "p.md": p });
+    expect(needsReview(lc, "d.md").map((r) => r.path)).toEqual(["p.md"]);
+    const broken = { ...docs, "d.md": { ...d, finalized: null } };
+    expect(needsReview(of(broken), "d.md")).toMatchObject([
+      { path: "t.md", verdict: "unknown" },
+    ]);
+  });
+
   test("a retired document on the way leads no further", () => {
     let docs: Docs = {
       "d.md": item(),
