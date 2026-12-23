@@ -319,15 +319,10 @@ describe("the conditions", () => {
       );
     expect(with_({})).toBe("yes");
     expect(with_({ resource_sha256: "a".repeat(64) })).toBe("no");
-    // The hash of a copy is in the record of what made it.
-    expect(with_({ snapshot: { sha256: "a".repeat(64) } })).toBe("no");
-    // That of the original may be of this file, or of another.
-    const file = { file: { name: "y.pdf", sha256: "a".repeat(64) } };
-    expect(with_(fin(file))).toBe("warns");
-    // Nothing is asked of a file that is not there.
-    const listed = (more: Frontmatter) =>
-      ask(of(fixed({ ...fin(file), ...more })), "review").conditions.length;
-    expect(listed({ resource: "x.pdf" })).toBe(listed({}) + 1);
+    // Those tell of the original, not of the file resource names (ADR-146).
+    const sha256 = "a".repeat(64);
+    expect(with_({ snapshot: { sha256 } })).toBe("yes");
+    expect(with_(fin({ file: { name: "x.pdf", sha256 } }))).toBe("yes");
   });
 
   // ER-008.
@@ -556,8 +551,6 @@ const EVERY: Docs[] = [
   { [T]: request },
   { [T]: { ...request, ...off } },
   { [T]: { ...request, ...fin() } },
-  { [T]: { ...record, ...fin({ file: { name: "x" } }) } },
-  { [T]: { ...record, resource: "x", ...fin({ file: { name: "x" } }) } },
   { [T]: { ...version, ...off } },
   { [T]: { ...record, ...amends } },
   { [T]: { ...record, ...amends, ...fin(amends) } },

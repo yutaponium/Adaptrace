@@ -225,7 +225,7 @@
 | 置き換えや改定の対象にする | 不可 | 不可。内容を修正する | 却下した文書を除いて可。`amends` を持つ文書は、置き換えの対象にできない | 不可 |
 
 - **ER-006**: 固定した文書への `link --add` は、`derived_from` と `depends_on` だけを認める。依存先の日時が `finalized.at` 以前なら認め、後か不明なら警告し、人の確認があれば認める。依存先の日時は、`occurred_at`、`finalized.agreed_at`、`created.at` の順に、最初にあるものとする。日付だけの `occurred_at` は、日付で比べる。`satisfies`、`blocks`、`changes` は認めない（source: ADR-134の4「固定した文書の依存関係」）
-- **ER-007**: 固定した文書の `resource` のファイルが変わっているときの `review --files` は断り、元のファイルに戻すよう案内する。SHA-256がまだ記録されていないときの、最初の1回の記録は認める。`sources` のファイルは認める（source: ADR-134の4「固定した文書が指すファイル」）
+- **ER-007**: 固定した文書の `resource` のファイルが変わっているときの `review --files` は断り、元のファイルに戻すよう案内する。SHA-256がまだ記録されていないときの、最初の1回の記録は認める。`sources` のファイルは認める。記録済みかどうかは、`resource_sha256` だけで判定する（source: ADR-134の4「固定した文書が指すファイル」、ADR-146）
 - **ER-008**: 固定した文書でも、本文が同じで、フロントマターだけが記録と違うときの `stamp` は認める。`amends` か `supersedes` が、`finalized` に記録した対象と違えば断る。却下した文書では、この2つを比べない（source: ADR-134の4「固定した文書の記録の例外」）
 - **ER-009**: 状態を変える操作は、次の遷移だけを認め、ほかはすべて断る（source: `docs/spec/lifecycle.md`）
   - 更新を続ける文書：下書きから更新中へ（`set --unset status`）。下書きと更新中から中止へ（`set --set status=deprecated`）。中止から下書きへ（`set --set status=draft`）、更新中へ（`set --unset status`）

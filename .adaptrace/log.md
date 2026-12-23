@@ -2,6 +2,7 @@
 
 ## 2026-12-23
 
+* **Create**: [ADR-146](/decisions/adr-146-one-hash-of-resource.md) を作成した。`snapshot` と `finalize` は、`resource` のファイルのSHA-256を `resource_sha256` にも書く。記録済みかどうかは、このキーだけで判定する（メンテナーの判断）
 * **Update**: [ADR-145](/decisions/adr-145-copy-out-of-place.md) の対象に、`finalized` のない下書きを加えた（メンテナーの判断）
 * **Create**: [ADR-145](/decisions/adr-145-copy-out-of-place.md) を作成した。`finalize` しない文書に `superseded_by` か `amended_by` があれば、判定せずに修正を求める。壊れた `finalized` は `validate` で見つける（メンテナーの判断）
 * **Create**: [ADR-144](/decisions/adr-144-copy-of-unreadable.md) を作成した。`superseded_by` か `amended_by` が読めない文書を指すときは、その文書を判定できないとする（メンテナーの判断）

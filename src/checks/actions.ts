@@ -169,34 +169,24 @@ const RULES: {
     if (isDraftVersion(s)) return madeFromOthers(s);
     if (s.is.phase === "retired") return tooLate(s, "cannot be reviewed");
     if (s.is.phase !== "fixed") return allowed();
-    // The hash of the original may be of this file, or of one that was not
-    // copied (ADR-138).
-    const confirm =
-      has(s.fm.resource) && has(finalizedOf(s.fm).file) && !isFileRecorded(s)
-        ? [
-            "a person confirms that the file of resource is as it was finalized, by the hash in finalized.file if it is that file",
-          ]
-        : [];
     if (d === undefined) {
       return conditional(
         "the body and the title are as they were finalized",
         "of the files, only those of sources changed, or that of resource has no hash yet",
-        ...confirm,
       );
     }
     if (d.textChanged || d.meaningChanged) {
       return tooLate(s, "its content cannot change");
     }
-    if (!d.files?.includes("resource")) return allowed();
-    if (isFileRecorded(s)) {
-      return refuse(
-        s.path,
-        "is finalized, and the file of its resource is a part of it",
-        { next: "put the file back as it was" },
-      );
-    }
-    // The first hash of a file is a record of what was finalized.
-    return allowed(...confirm);
+    // The first hash of a file is a record of what was finalized. snapshot and
+    // finalize write it with the file (ADR-146).
+    return d.files?.includes("resource") && has(s.fm.resource_sha256)
+      ? refuse(
+          s.path,
+          "is finalized, and the file of its resource is a part of it",
+          { next: "put the file back as it was" },
+        )
+      : allowed();
   },
 
   stamp(s, d) {
@@ -409,12 +399,6 @@ const isRequest = (fm: Frontmatter) => fm.type === "Change Request";
 const isDraftVersion = (s: Subject) => s.is.version && !has(s.fm.finalized);
 const finalizedOf = (fm: Frontmatter) =>
   (has(fm.finalized) ? fm.finalized : {}) as Record<string, unknown>;
-
-// Whether its records say what its file was: a copy that snapshot made has its
-// hash there (ADR-138).
-const isFileRecorded = (s: Subject) =>
-  has(s.fm.resource_sha256) ||
-  has((s.fm.snapshot as Frontmatter | null | undefined)?.sha256);
 
 // Cancelled by a person before anything was finalized.
 const isReopenable = (s: Subject) =>

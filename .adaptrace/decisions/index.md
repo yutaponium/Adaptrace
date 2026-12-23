@@ -142,3 +142,4 @@
 * [ADR-143](adr-143-replace-several.md) - 複数の文書を1つで置き換えられるようにし、人の中止を写しで消さない
 * [ADR-144](adr-144-copy-of-unreadable.md) - 写しが読めない文書を指すときは、その文書を判定できないとする
 * [ADR-145](adr-145-copy-out-of-place.md) - 置き換えられない文書に写しがあれば、エラーにして修正を求める
+* [ADR-146](adr-146-one-hash-of-resource.md) - snapshotとfinalizeは、resource_sha256も書く
