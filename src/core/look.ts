@@ -258,17 +258,18 @@ function viewed(lc: Lifecycle, concept: Written) {
 // What a write does to dependency_versions:
 // - review, created: every dependency is recorded as it looks now, a retired
 //   one too. A review leaves the entry of one that a review request still
-//   there may be about (judgedBy): nobody looked at that yet (ADR-094);
-// - edit: nothing was looked at. An entry written for the content before the
-//   write (`before`) is moved to the content after it, by `of` alone
-//   (ADR-092); one for other content stays, and still tells nothing. The
-//   first record of a document was written against the dependencies it had
-//   before the write: those without an entry are recorded as they look now
-//   (ADR-090);
+//   there names, as nobody looked at it yet (ADR-094): of that document alone,
+//   as link, which writes the requests, names the dependency itself;
+// - edit: nothing was looked at. The first record of a document was written
+//   against the dependencies it had before the write: those without an entry
+//   are recorded as they look now (ADR-090);
+// An entry left as it was, written for the content before the write (`before`),
+// is moved to the content after it, by `of` alone (ADR-092, ADR-094); one for
+// other content stays, and still tells nothing.
 // An entry of what the document no longer depends on is dropped, and one whose
 // look cannot be told is left as it is.
 export type LookMode =
-  { kind: "review" | "created" } | { kind: "edit"; before: Frontmatter | null };
+  { kind: "created" } | { kind: "review" | "edit"; before: Frontmatter | null };
 
 // The document at `path` with dependency_versions written for `mode`. `text`
 // is what the write leaves, content_sha256 included, and `lc` the bundle with
@@ -285,14 +286,12 @@ export function writeLooks(
   const own = ownOf(fm, lc.method);
   const had = fm[SEEN_KEY];
   const old = isMapping(had) ? had : {};
-  const asked =
-    mode.kind !== "review"
-      ? []
-      : reviewRequests({ frontmatter: fm }).flatMap(({ because }) => {
-          const at =
-            because === null ? null : documentAt(lc.bundle, because, path);
-          return at ?? [];
-        });
+  const asked = new Set(
+    reviewRequests({ frontmatter: fm }).map(({ because }) =>
+      because === null ? null : documentAt(lc.bundle, because, path),
+    ),
+  );
+  const was = mode.kind === "created" ? own : ownOf(mode.before, lc.method);
   // Those the first record of the document takes.
   const first = new Set(
     mode.kind === "edit" &&
@@ -303,30 +302,30 @@ export function writeLooks(
       : [],
   );
   const next: Record<string, object> = {};
-  for (const { target, follow, through } of viewed(lc, {
+  for (const { target, follow } of viewed(lc, {
     path,
     frontmatter: fm,
   })) {
     const key = seenKey(target);
-    const was = Object.hasOwn(old, key) ? old[key] : undefined;
+    const kept = Object.hasOwn(old, key) ? old[key] : undefined;
     const taken =
-      mode.kind !== "edit" || (was === undefined && first.has(target));
+      mode.kind === "created" ||
+      (mode.kind === "review"
+        ? !asked.has(target)
+        : kept === undefined && first.has(target));
     const told = taken ? lookOf(lc, target, path, follow) : null;
-    if (
-      told?.ok &&
-      !asked.some((at) => judgedBy(lc, path, { target, through }, at))
-    ) {
+    if (told?.ok) {
       const entry = entryOf(told.look, own);
       if (entry !== null) next[key] = entry;
       continue;
     }
-    if (was === undefined) continue;
-    const entry = mode.kind === "edit" ? readEntry(was) : null;
-    if (mode.kind === "edit" && entry !== null) {
+    if (kept === undefined) continue;
+    const entry = readEntry(kept);
+    if (entry !== null) {
       const { of, ...rest } = entry;
-      const moved = (of ?? null) === ownOf(mode.before, lc.method) ? own : of;
+      const moved = (of ?? null) === was ? own : of;
       next[key] = moved == null ? rest : { ...rest, of: moved };
-    } else next[key] = was as object;
+    } else next[key] = kept as object;
   }
   return writeSeen(text, next, Object.hasOwn(fm, SEEN_KEY) ? had : undefined);
 }
@@ -412,7 +411,7 @@ function closure(
 function judgedBy(
   lc: Lifecycle,
   path: string,
-  { target, through }: Pick<TargetState, "target" | "through">,
+  { target, through }: TargetState,
   start: string,
 ): boolean {
   const ever = (at: string) => [

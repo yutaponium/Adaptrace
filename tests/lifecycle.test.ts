@@ -1136,51 +1136,48 @@ describe("writing the entries", () => {
   const own = ownOf(t) as string;
   const old = { ...stamp(9), of: own };
 
-  test.each(["review", "created"] as const)(
-    "%s: every dependency as it looks now, a retired one too",
-    (kind) => {
-      const text = write(
-        { ...t, dependency_versions: { "/told.md": old } },
-        {
-          kind,
-        },
-      );
-      const entries = seen(text);
-      expect(entries).toEqual({
-        "/gone.md": { ...stamp(0), standing: "retired", of: own },
-        "/live.md": {
-          ...stamp(0),
-          amended: { "/amends.md": expect.stringMatching(/^[0-9a-f]{8}$/) },
-          of: own,
-        },
-        "/old.md": { ...stamp(0), to: "/new.md", of: own },
-        "/told.md": { ...stamp(0), of: own },
-      });
-      expect(since({ ...docs, "t.md": read(text) }, "t.md")).toEqual({});
-      // One line each, the one with amendments too.
-      const lines = (text ?? "").split("\n");
-      const at = lines.indexOf("dependency_versions:");
-      expect(
-        lines
-          .slice(at + 1, at + 5)
-          .map((l) => /^ {2}(\S+): \{.*\}$/.exec(l)?.[1]),
-      ).toEqual(["/gone.md", "/live.md", "/old.md", "/told.md"]);
-      expect(lines[at + 5]).toBe("---");
-    },
-  );
+  test.each<[string, Parameters<typeof writeLooks>[3]]>([
+    ["review", { kind: "review", before: t }],
+    ["created", { kind: "created" }],
+  ])("%s: every dependency as it looks now, a retired one too", (_, mode) => {
+    const text = write(
+      { ...t, dependency_versions: { "/told.md": old } },
+      mode,
+    );
+    const entries = seen(text);
+    expect(entries).toEqual({
+      "/gone.md": { ...stamp(0), standing: "retired", of: own },
+      "/live.md": {
+        ...stamp(0),
+        amended: { "/amends.md": expect.stringMatching(/^[0-9a-f]{8}$/) },
+        of: own,
+      },
+      "/old.md": { ...stamp(0), to: "/new.md", of: own },
+      "/told.md": { ...stamp(0), of: own },
+    });
+    expect(since({ ...docs, "t.md": read(text) }, "t.md")).toEqual({});
+    // One line each, the one with amendments too.
+    const lines = (text ?? "").split("\n");
+    const at = lines.indexOf("dependency_versions:");
+    expect(
+      lines
+        .slice(at + 1, at + 5)
+        .map((l) => /^ {2}(\S+): \{.*\}$/.exec(l)?.[1]),
+    ).toEqual(["/gone.md", "/live.md", "/old.md", "/told.md"]);
+    expect(lines[at + 5]).toBe("---");
+  });
 
   test("review: not what a request still there is about", () => {
     const fm = {
       ...t,
       review_requested: [
         { ...stamp(5), because: "/told.md" },
-        // It is what /old.md leads to.
-        { ...stamp(5), because: "/new.md" },
+        { ...stamp(5), because: "/old.md" },
         { ...stamp(5) },
       ],
       dependency_versions: { "/told.md": old },
     };
-    const entries = seen(write(fm, { kind: "review" }));
+    const entries = seen(write(fm, { kind: "review", before: fm }));
     expect(entries["/told.md"]).toEqual(old);
     expect(Object.keys(entries).sort()).toEqual([
       "/gone.md",
@@ -1232,77 +1229,35 @@ describe("writing the entries", () => {
     expect(seen(write(before, { kind: "edit", before }))).toEqual({});
   });
 
-  test("review: not what a request about its amendment is left for", () => {
+  test("review: the entry a request is left about moves with the content", () => {
+    const after = {
+      ...t,
+      content_sha256: { frontmatter: HASH, body: OTHER },
+      review_requested: [{ ...stamp(5), because: "/told.md" }],
+    };
+    const review = (entry: Frontmatter) =>
+      seen(
+        write(
+          { ...after, dependency_versions: { "/told.md": entry } },
+          { kind: "review", before: t },
+        ),
+      )["/told.md"];
+    const now = ownOf(after) as string;
+    expect(review(old)).toEqual({ ...old, of: now });
+    const other = { ...old, of: "00000000/00000000" };
+    expect(review(other)).toEqual(other);
+  });
+
+  test("review: a request about another document leaves the entry to it", () => {
+    // /amends.md amends /live.md: a request names the dependency itself.
     const fm = {
       ...t,
       review_requested: [{ ...stamp(5), because: "/amends.md" }],
       dependency_versions: { "/live.md": old },
     };
-    expect(seen(write(fm, { kind: "review" }))["/live.md"]).toEqual(old);
+    const entries = seen(write(fm, { kind: "review", before: fm }));
+    expect(entries["/live.md"]).toMatchObject(stamp(0));
   });
-
-  // What tells of the dependency whether it holds now or not, and however far.
-  test.each<[string, string, Docs, string]>([
-    [
-      "an amendment of its amendment",
-      "/a.md",
-      {
-        "a.md": decision(),
-        "b.md": decision({}, { amends: "/a.md" }),
-        "c.md": decision({}, { amends: "/b.md" }),
-      },
-      "/c.md",
-    ],
-    [
-      "an amendment revoked since",
-      "/a.md",
-      {
-        "a.md": decision(),
-        "b.md": decision(
-          {},
-          { amends: "/a.md", revoked: { ...stamp(1), reason: "x" } },
-        ),
-      },
-      "/b.md",
-    ],
-    [
-      "a replacement revoked since",
-      "/a.md",
-      {
-        "a.md": decision(),
-        "b.md": decision(
-          {},
-          { supersedes: "/a.md", revoked: { ...stamp(1), reason: "x" } },
-        ),
-      },
-      "/b.md",
-    ],
-    [
-      "what it amended, and ended with",
-      "/b.md",
-      {
-        "a.md": decision({}, { revoked: { ...stamp(1), reason: "x" } }),
-        "b.md": decision({}, { amends: "/a.md" }),
-      },
-      "/a.md",
-    ],
-  ])(
-    "review: not what a request is left for: %s",
-    (_, target, others, because) => {
-      const fm = {
-        ...task({ depends_on: [target, "/told.md"] }),
-        review_requested: [{ ...stamp(5), because }],
-        dependency_versions: { [target]: old },
-      };
-      const lc = of({ ...others, "told.md": item(), "t.md": fm });
-      expect(
-        seen(writeLooks(textOf(fm), "t.md", lc, { kind: "review" })),
-      ).toEqual({
-        [target]: old,
-        "/told.md": { ...stamp(0), of: own },
-      });
-    },
-  );
 
   test("documents hashed by v2 are told apart as those by v1", () => {
     const v2 = (fm: Frontmatter) => ({
@@ -1325,6 +1280,7 @@ describe("writing the entries", () => {
     const fm = v2(task({ depends_on: "/told.md" }));
     const text = writeLooks(textOf(fm), "t.md", at(told, fm, V2), {
       kind: "review",
+      before: fm,
     });
     expect(seen(text)["/told.md"]).toEqual({ ...stamp(0), of: own });
     const moved = at({ ...told, generated: stamp(3) }, read(text), V2);
@@ -1333,7 +1289,12 @@ describe("writing the entries", () => {
     ]);
     // Read by v1, they have no version.
     expect(
-      seen(writeLooks(textOf(fm), "t.md", at(told, fm), { kind: "review" })),
+      seen(
+        writeLooks(textOf(fm), "t.md", at(told, fm), {
+          kind: "review",
+          before: fm,
+        }),
+      ),
     ).toEqual({});
   });
 
@@ -1348,7 +1309,10 @@ describe("writing the entries", () => {
       "bad.md": decision({ finalized: "yes" }),
       "t.md": fm,
     });
-    const text = writeLooks(textOf(fm), "t.md", lc, { kind: "review" });
+    const text = writeLooks(textOf(fm), "t.md", lc, {
+      kind: "review",
+      before: fm,
+    });
     expect(seen(text)["/bad.md"]).toEqual(old);
     expect(seen(text)["/told.md"]).toEqual({ ...stamp(0), of: own });
   });
@@ -1356,7 +1320,7 @@ describe("writing the entries", () => {
   test("nothing is written where it is not safe, nor where nothing changes", () => {
     const fm = { ...t, dependency_versions: { "/told.md": old } };
     const text = textOf(fm);
-    const review = { kind: "review" } as const;
+    const review = { kind: "review", before: t } as const;
     for (const unsafe of [
       text.replace("dependency_versions:", "dependency_versions: # mine"),
       text.replace("dependency_versions:", '"dependency_versions":'),
