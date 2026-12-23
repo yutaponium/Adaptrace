@@ -509,6 +509,18 @@ A command that rewrites existing files reads every planned file again just befor
 - The check is within one run. When the preview and the write are two runs, use `--expect-sha256` of `review` and `stamp` ([ADR-130](../../.adaptrace/decisions/adr-130-record-quick-fix.md)). A preview with `--format json` returns the SHA-256 of what the record is planned from as `readSha256`, at the top of its output. It covers the documents to record, the documents their dependency keys name, and the other documents written. The dependencies are included because their versions go into `dependency_versions`. The other documents written are the dependents a first record of `stamp` writes the version into. Pass that value to `--expect-sha256` for the write. If any of them changed, nothing is written, and it is refused with `changed-after-read`. A dependency recorded anew in between is refused too. The body of `--body-file` and the files `--files` records are not covered, so `--expect-sha256` cannot be given with either: it is a usage error (exit code 2)
 - The commands that only create new documents (`new`, `extract --write`, `meeting --write`, `init`) do not overwrite an existing file, so they do not run this check
 
+### Replacing an existing file
+
+A command that rewrites an existing file writes the content to a temporary file in the same directory, which then takes the place of the original. If the write fails, or the run is killed half way, the file holds the old content or the new one, never an empty or partial one.
+
+- It covers the commands of "The check just before writing" above, and `health --write`, `log`, `index` and `config`
+- A command that writes several files stops at the file whose write fails. The files written before it keep the new content. Only `index` puts them back
+- The temporary file is named `.<original name>.<random>.tmp`; a name too long is cut. It is removed on a failure. One left by a killed run is not read as a document, and can be deleted
+- The permissions stay as they were. A read-only file is not rewritten. A symbolic link stays, and the file it points to is replaced
+- Without permission to write in the directory, the write fails
+- Hard links are broken: the file under the other name keeps the old content
+- The owner of a file that another user owns becomes the user who runs the command. When root runs it, the owner is kept
+
 ### Output on a refusal
 
 When a command refuses, it shows `adaptrace: <reason>` on stderr and exits with code 1; a usage error exits with 2 ([ADR-095](../../.adaptrace/decisions/adr-095-refusal-exit-code.md)). With `--format json`, it also prints this JSON on stdout ([ADR-107](../../.adaptrace/decisions/adr-107-refusal-json.md)).

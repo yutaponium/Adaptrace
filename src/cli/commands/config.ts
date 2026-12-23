@@ -1,4 +1,3 @@
-import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { why } from "../../checks/refusal";
 import { changedSince } from "../../checks/write-check";
@@ -9,6 +8,7 @@ import {
   readConfigFile,
 } from "../../core/config";
 import { unifiedDiff } from "../../core/diff";
+import { replaceFile } from "../../core/write-file";
 import { migratedConfig } from "../config-check";
 import {
   type Command,
@@ -77,7 +77,7 @@ export async function runConfig({
       new Map([[CONFIG_FILE, before]]),
     );
     if (changed.length > 0) throw changedRefusal(changed);
-    await writeFile(full, plan.text);
+    await replaceFile(full, plan.text);
   }
   const diff = unifiedDiff(before, plan.text, CONFIG_FILE);
   const result = {

@@ -28,7 +28,7 @@ description: "Task list for the lifecycle core of v4.0"
 
 **Purpose**: 変更の前の状態を確認する
 
-- [ ] T001 `v4.0` から作業ブランチを作り、変更の前に `bun test`、`bun run lint`、`bun run typecheck`、`bun src/cli.ts validate .adaptrace --strict` が合格することを確認する（`specs/003-lifecycle-core/quickstart.md` の5）
+- [X] T001 `v4.0` から作業ブランチを作り、変更の前に `bun test`、`bun run lint`、`bun run typecheck`、`bun src/cli.ts validate .adaptrace --strict` が合格することを確認する（`specs/003-lifecycle-core/quickstart.md` の5）
 
 ---
 
@@ -50,16 +50,16 @@ description: "Task list for the lifecycle core of v4.0"
 
 ### Tests for User Story 4
 
-- [ ] T002 [US4] `tests/write-file.test.ts` に `replaceFile` のテストを書く。内容が置き換わる、失敗したら元の内容が残り一時ファイルが残らない、権限が保たれる、シンボリックリンクのリンク先が置き換わる、ファイルがなければエラーになる（R5）
+- [X] T002 [US4] `tests/write-file.test.ts` に `replaceFile` のテストを書く。内容が置き換わる、失敗したら元の内容が残り一時ファイルが残らない、権限が保たれる、シンボリックリンクのリンク先が置き換わる、ファイルがなければエラーになる（R5）
 
 ### Implementation for User Story 4
 
-- [ ] T003 [US4] `src/core/write-file.ts` に `replaceFile` を作る。一時ファイルの名前、`fsync`、権限、リンクの扱いはR5に従う（FR-023）
-- [ ] T004 [US4] `src/cli/shared.ts` の `writeChanges` の上書きを `replaceFile` に変える。`changedSince` の確認、書く順序、`written` と `writeError` の形は変えない（FR-024、FR-027、ER-018）
-- [ ] T005 [P] [US4] `src/cli/commands/log.ts`、`src/cli/commands/config.ts`、`src/cli/commands/index.ts` の上書きを `replaceFile` に変える。`index.ts` は、失敗したときに元に戻す処理も変える
-- [ ] T006 [P] [US4] `src/backlog/backlog.ts` の `applySync` で、既存のファイルの上書きを `replaceFile` に変える。新しいファイルの作成は今の方法のままとする
-- [ ] T007 [US4] `tests/write-file.test.ts` に、複数の文書を書くコマンドが、渡された順に書くことと、途中で失敗したらそこで止まり、書けなかった文書が元の内容のままで、`writeError` に理由が出ることの確認を加える
-- [ ] T008 [US4] `src/` に、既存のファイルを直接上書きする箇所が残っていないことを `grep` で確認し、`docs/spec/schema.md` と `docs/spec/schema.en.md` の書き込みの節、`CHANGELOG.md` のUnreleasedに、上書きの方式と変わる動作（ディレクトリの権限、ハードリンク）を書く
+- [X] T003 [US4] `src/core/write-file.ts` に `replaceFile` を作る。一時ファイルの名前、`fsync`、権限、リンクの扱いはR5に従う（FR-023）
+- [X] T004 [US4] `src/cli/shared.ts` の `writeChanges` の上書きを `replaceFile` に変える。`changedSince` の確認、書く順序、`written` と `writeError` の形は変えない（FR-024、FR-027、ER-018）
+- [X] T005 [P] [US4] `src/cli/commands/log.ts`、`src/cli/commands/config.ts`、`src/cli/commands/index.ts` の上書きを `replaceFile` に変える。`index.ts` は、失敗したときに元に戻す処理も変える
+- [X] T006 [P] [US4] `src/backlog/backlog.ts` の `applySync` で、既存のファイルの上書きを `replaceFile` に変える。新しいファイルの作成は今の方法のままとする
+- [X] T007 [US4] `tests/write-file.test.ts` に、複数の文書を書くコマンドが、渡された順に書くことと、途中で失敗したらそこで止まり、書けなかった文書が元の内容のままで、`writeError` に理由が出ることの確認を加える
+- [X] T008 [US4] `src/` に、既存のファイルを直接上書きする箇所が残っていないことを `grep` で確認し、`docs/spec/schema.md` と `docs/spec/schema.en.md` の書き込みの節、`CHANGELOG.md` のUnreleasedに、上書きの方式と変わる動作（ディレクトリの権限、ハードリンク）を書く
 
 **Checkpoint**: 1つ目の実装のPR（安全な書き込み）
 

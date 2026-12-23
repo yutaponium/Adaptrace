@@ -26,6 +26,7 @@ import { resolvePath } from "../core/links";
 import { DATETIME, DEPENDENCY_KEYS, type FinishedStates } from "../core/schema";
 import { CLOCK_AHEAD_MS } from "../core/stamps";
 import { realDay, zonedSeconds } from "../core/time";
+import { replaceFile } from "../core/write-file";
 import { DEFAULT_JOBS } from "../llm/llm";
 import { conceptPath, isNullText } from "../records/propose";
 
@@ -314,7 +315,10 @@ export async function writeChanges(
   }
   for (const c of changes) {
     try {
-      await writeFile(join(root, c.path), c.text);
+      const full = join(root, c.path);
+      // A file to create, as migrate does with adaptrace.yml.
+      if (bundle.texts.has(c.path)) await replaceFile(full, c.text);
+      else await writeFile(full, c.text);
       written.push(c.path);
     } catch (e) {
       return {
