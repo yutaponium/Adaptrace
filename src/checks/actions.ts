@@ -434,7 +434,14 @@ const unsetStatus = (s: Subject): Next => ({
 });
 const finalizeIt = (s: Subject): Next => ({
   next: "finalize it",
-  command: command(s, "finalize", ""),
+  // What was decided is given with it (ADR-136).
+  command: command(
+    s,
+    "finalize",
+    s.fm.type === "Decision" || s.fm.type === "Approval"
+      ? "--decision-state <state>"
+      : "",
+  ),
 });
 
 // A fixed or retired document, for what its phase does not allow: what to do
@@ -709,21 +716,15 @@ function conditionsOfSet(s: Subject): string[] {
     .join(", ");
   const out = never === "" ? [] : [`the key is none of ${never}`];
   if (s.is.phase === "fixed") out.push("sources only gains entries");
-  if (s.is.phase === "updating" || (s.is.class === "living" && isBound(s))) {
-    out.push("the type does not become one that is finalized");
-  }
-  if (s.is.class === "record" && isBound(s)) {
-    out.push("the type stays one that is finalized");
+  if (!has(s.fm.finalized) && !s.is.version) {
+    out.push(
+      s.is.class === "record"
+        ? "the type stays one that is finalized"
+        : "the type does not become one that is finalized",
+    );
   }
   return out;
 }
-// supersedes and amends are for a type that is finalized. With one of them the
-// type does not go from one side to the other: link --add checks what is named.
-const isBound = (s: Subject) =>
-  !s.is.version &&
-  !has(s.fm.finalized) &&
-  (isNamed(s, s.fm.supersedes) || isNamed(s, s.fm.amends));
-
 // As refusedKey, for the keys that format 3 adds, or changes with another
 // command (ADR-134 to ADR-139).
 const LIFECYCLE_KEYS = new Map([
@@ -753,7 +754,9 @@ function setKey(s: Subject, d: Details["set"]): Judgement | null {
       command: command(
         s,
         isReopenable(s) ? "set" : "decide",
-        isReopenable(s) ? "--unset status" : "",
+        isReopenable(s)
+          ? "--unset status"
+          : `--decision-state ${typeof value === "string" ? word(value) : "<state>"}`,
       ),
     });
   }
@@ -778,25 +781,18 @@ function setKey(s: Subject, d: Details["set"]): Judgement | null {
         );
   }
   if (key !== "type") return null;
+  // Across, a draft would be in use without an approval, or the other way
+  // around (ADR-147).
   const finalizes = typeof value === "string" && s.lc.recordTypes.has(value);
-  if (s.is.phase === "updating" && finalizes) {
-    return refuse(
-      s.path,
-      `is in use, and a ${value} is a draft until finalized`,
-      {
-        next: `make a new document of type ${value}`,
-      },
-    );
-  }
-  return isBound(s) && finalizes !== (s.is.class === "record")
-    ? refuse(
+  return finalizes === (s.is.class === "record")
+    ? null
+    : refuse(
         s.path,
-        `has supersedes or amends, and a ${value} is ${finalizes ? "" : "not "}finalized`,
+        `a ${s.fm.type} is ${finalizes ? "not " : ""}finalized, and a ${value} is${finalizes ? "" : " not"}`,
         {
-          next: `take those out first with link --remove${finalizes ? ", and add them back once the type is changed" : ""}`,
+          next: `make a new document of type ${value}${s.is.phase === "retired" ? "" : ", and cancel this one if it is no longer needed"}`,
         },
-      )
-    : null;
+      );
 }
 
 // Whether every entry of `now` is still in `next`.

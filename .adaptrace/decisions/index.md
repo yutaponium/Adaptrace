@@ -143,3 +143,4 @@
 * [ADR-144](adr-144-copy-of-unreadable.md) - 写しが読めない文書を指すときは、その文書を判定できないとする
 * [ADR-145](adr-145-copy-out-of-place.md) - 置き換えられない文書に写しがあれば、エラーにして修正を求める
 * [ADR-146](adr-146-one-hash-of-resource.md) - snapshotとfinalizeは、resource_sha256も書く
+* [ADR-147](adr-147-type-stays-in-class.md) - finalizeが必要な型とそれ以外の型の間では、setで型を変えられない

@@ -236,7 +236,11 @@ describe("the table of ADR-134", () => {
     by("set", { key: "decision_state", value: "accepted" }, yes);
     // A draft version is made again, not edited (ADR-138).
     const own = yes.filter((state) => state !== "version draft");
-    by("set", { key: "type", value: "Risk" }, own);
+    // Nor does a type go to the other side (ADR-147).
+    const record = own.filter((state) => state.startsWith("record"));
+    by("set", { key: "type", value: "Approval" }, record);
+    const living = own.filter((state) => !state.startsWith("record"));
+    by("set", { key: "type", value: "Risk" }, living);
   });
 
   test("the source of a snapshot is in use", () => {
@@ -368,34 +372,37 @@ describe("the conditions", () => {
     expect(run(undefined)).toBe("no");
   });
 
-  test("a type changes neither what is in use to a draft, nor what it changes", () => {
-    const run = (docs: Docs, value: string) =>
-      short(ask(of(docs), "set", { key: "type", value }));
-    expect(run(STATES.updating, "Decision")).toBe("no");
-    expect(run(STATES.updating, "Task")).toBe("yes");
-    expect(run(STATES.draft, "Decision")).toBe("yes");
-    const amending = { [T]: { ...record, ...amends } };
-    expect(run(amending, "Task")).toBe("no");
-    expect(run(amending, "Approval")).toBe("yes");
-    // Nor the other way: link --add is what checks the documents named.
-    for (const to of ["/d/item.md", "/d/decision.md", "/gone.md"]) {
-      const docs = { [T]: { ...item, status: "draft", supersedes: to } };
-      expect(run(docs, "Task")).toBe("yes");
-      const j = ask(of(docs), "set", { key: "type", value: "Decision" });
-      expect(j.refusal?.message).toContain("first with link --remove");
-    }
-    // These name nothing: no command could take them out.
-    for (const value of [3, "", "https://x.example/a"])
-      expect(
-        run({ [T]: { ...item, status: "draft", amends: value } }, "Decision"),
-      ).toBe("yes");
-    const empty = { supersedes: [], amends: [] };
-    expect(
-      run({ [T]: { ...item, status: "draft", ...empty } }, "Decision"),
-    ).toBe("yes");
-    expect(run({ [T]: { ...record, ...empty } }, "Task")).toBe("yes");
-    const inForce = of({ [T]: { ...record, ...fin(), ...empty } });
-    expect(short(ask(inForce, "supersede-target"))).toBe("yes");
+  // ADR-147.
+  test("a type does not go between those that are finalized and the others", () => {
+    const say = (state: State, value: string) =>
+      ask(of(STATES[state]), "set", { key: "type", value }).refusal?.message;
+    expect(say("draft", "Decision")).toBe(
+      "d/t.md: a Requirement is not finalized, and a Decision is; make a new document of type Decision, and cancel this one if it is no longer needed",
+    );
+    expect(say("record draft", "Task")).toContain(
+      "a Decision is finalized, and a Task is not; make a new document",
+    );
+    expect(say("cancelled", "Decision")).not.toContain("cancel this one");
+    expect(say("draft", "Task")).toBeUndefined();
+    expect(say("record draft", "Approval")).toBeUndefined();
+  });
+
+  test("a value that names nothing does not keep it from being replaced", () => {
+    const lc = of({ [T]: { ...record, ...fin(), amends: [] } });
+    expect(short(ask(lc, "supersede-target"))).toBe("yes");
+  });
+
+  // ADR-136.
+  test("what was decided is asked for in the command", () => {
+    const finalize = (type: string) =>
+      ask(of({ [T]: { type } }), "unset-status").refusal?.command;
+    for (const type of ["Decision", "Approval"])
+      expect(finalize(type)).toContain("finalize d/t.md --decision-state <");
+    expect(finalize("Meeting")).toContain("finalize d/t.md --by");
+    const d = { key: "decision_state", value: "approved" };
+    expect(ask(of({ [T]: request }), "set", d).refusal?.command).toContain(
+      "decide d/t.md --decision-state approved --by",
+    );
   });
 
   // ER-010.
