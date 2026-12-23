@@ -1,0 +1,970 @@
+import { afterAll, describe, expect, test } from "bun:test";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { type Bundle, withFiles } from "../src/core/bundle";
+import { readDecisionStates, readRecordTypes } from "../src/core/config";
+import {
+  type Frontmatter,
+  parseDocument,
+  serializeDocument,
+} from "../src/core/frontmatter";
+import {
+  amendedBy,
+  copiesOf,
+  destinationOf,
+  type Lifecycle,
+  lifecycleOf,
+  phaseOf,
+  standingOf,
+  withCopies,
+} from "../src/core/lifecycle";
+import {
+  entryOf,
+  lookOf,
+  needsReview,
+  readEntry,
+  reviewStateOf,
+  type Since,
+} from "../src/core/look";
+import { ownOf } from "../src/core/seen";
+
+// What the model (tests/model/agree.test.ts) does not reach: documents
+// written by hand or merged, settings, and the reasons given.
+
+const root = mkdtempSync(join(tmpdir(), "lifecycle-"));
+afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+type Docs = Record<string, Frontmatter | string>;
+const HASH = `v1:${"0123abcd".repeat(8)}`;
+const stamp = (n: number) => ({
+  by: "human:sato",
+  at: `2026-01-01T00:00:${String(n).padStart(2, "0")}Z`,
+});
+const recorded = (n = 0) => ({
+  generated: stamp(n),
+  content_sha256: { frontmatter: HASH, body: HASH },
+});
+const finalized = (more: Frontmatter = {}) => ({
+  finalized: { ...stamp(0), ...more },
+});
+const item = (more: Frontmatter = {}) => ({
+  type: "Requirement",
+  ...recorded(),
+  ...more,
+});
+const task = (more: Frontmatter = {}) => ({
+  type: "Task",
+  ...recorded(),
+  ...more,
+});
+const decision = (more: Frontmatter = {}, end: Frontmatter = {}) => ({
+  type: "Decision",
+  ...recorded(),
+  ...finalized(end),
+  ...more,
+});
+
+function of(docs: Docs, config = ""): Lifecycle {
+  writeFileSync(join(root, "adaptrace.yml"), `format: 2\n${config}`);
+  const empty: Bundle = {
+    root,
+    concepts: new Map(),
+    reserved: [],
+    invalid: [],
+    files: new Set(),
+    texts: new Map(),
+  };
+  const files = Object.entries(docs).map(([path, d]) => ({
+    path,
+    text: typeof d === "string" ? d : serializeDocument(d, "text\n"),
+  }));
+  return lifecycleOf(
+    withFiles(empty, files),
+    readRecordTypes(root),
+    readDecisionStates(root),
+  );
+}
+// The phase, with the reason of a retired one; or the code of the problem.
+function phase(lc: Lifecycle, path: string): string {
+  const p = phaseOf(lc, path);
+  if (!p.ok) return p.problem.code;
+  return p.reason === undefined ? p.phase : `${p.phase}: ${p.reason}`;
+}
+
+// `docs` with everything `path` depends on recorded as it looks now.
+function reviewed(docs: Docs, path: string, config = ""): Docs {
+  const lc = of(docs, config);
+  const fm = docs[path] as Frontmatter;
+  const own = ownOf(fm);
+  const seen = Object.fromEntries(
+    reviewStateOf(lc, path).flatMap((s) => {
+      const told = lookOf(lc, s.target, path, s.through.length > 1);
+      if (!told.ok) throw new Error(told.problem.message);
+      const entry = entryOf(told.look, own);
+      return entry === null ? [] : [[`/${s.target}`, entry]];
+    }),
+  );
+  const { dependency_versions: _, ...rest } = fm;
+  return {
+    ...docs,
+    [path]:
+      Object.keys(seen).length === 0
+        ? rest
+        : { ...rest, dependency_versions: seen },
+  };
+}
+// What is to review in `path`, by dependency.
+function since(docs: Docs, path: string, config = "") {
+  return Object.fromEntries(
+    reviewStateOf(of(docs, config), path)
+      .filter((s) => s.state !== "same")
+      .map((s) => [s.target, s.state === "changed" ? s.since : s.state]),
+  );
+}
+
+describe("the phase", () => {
+  const cases: [string, Frontmatter, string][] = [
+    ["a decision without finalized", { type: "Decision" }, "draft"],
+    [
+      "a decision with another status",
+      { type: "Decision", status: "stable" },
+      "draft",
+    ],
+    ["a requirement", { type: "Requirement" }, "updating"],
+    ["a draft requirement", { type: "Requirement", status: "draft" }, "draft"],
+    ["a task that is done", { type: "Task", state: "done" }, "updating"],
+    [
+      "a cancelled task",
+      { type: "Task", status: "deprecated" },
+      "retired: cancelled",
+    ],
+    ["a finalized decision", decision(), "fixed"],
+    [
+      "a decision cancelled before",
+      { type: "Decision", status: "deprecated" },
+      "retired: cancelled-draft",
+    ],
+    [
+      "a decision cancelled after",
+      decision({ status: "deprecated" }),
+      "retired: cancelled",
+    ],
+    [
+      "a revoked one, cancelled as well",
+      decision({ status: "deprecated" }, { revoked: stamp(1) }),
+      "retired: revoked",
+    ],
+    [
+      "a version not finalized",
+      { type: "Requirement", snapshot: { version: "v1" } },
+      "draft",
+    ],
+    ["a rejected decision", decision({ decision_state: "rejected" }), "fixed"],
+    [
+      "a copy with nothing it is a copy of",
+      decision({ status: "deprecated", superseded_by: "/gone.md" }),
+      "fixed",
+    ],
+  ];
+  for (const [name, fm, want] of cases)
+    test(name, () => expect(phase(of({ "a.md": fm }), "a.md")).toBe(want));
+
+  test("tells the class and whether it is a version", () => {
+    const lc = of({
+      "a.md": decision(),
+      "i.md": item(),
+      "v.md": item({ snapshot: { version: "v1" } }),
+    });
+    expect(phaseOf(lc, "a.md")).toMatchObject({
+      class: "record",
+      version: false,
+    });
+    expect(phaseOf(lc, "i.md")).toMatchObject({
+      class: "living",
+      version: false,
+    });
+    expect(phaseOf(lc, "v.md")).toMatchObject({
+      class: "record",
+      version: true,
+    });
+  });
+
+  test("a replacement counts without its copy, and only once finalized", () => {
+    const b = { type: "Decision", supersedes: "/a.md" };
+    expect(phase(of({ "a.md": decision(), "b.md": b }), "a.md")).toBe("fixed");
+    const done = { ...b, ...finalized({ supersedes: "/a.md" }) };
+    const lc = of({ "a.md": decision(), "b.md": done });
+    expect(phase(lc, "a.md")).toBe("retired: superseded");
+  });
+
+  test("an amendment ends with what it amends, all the way down", () => {
+    const docs = {
+      "a.md": decision({ status: "deprecated" }),
+      "b.md": decision({}, { amends: "/a.md" }),
+      "c.md": decision({}, { amends: "/b.md" }),
+    };
+    expect(phase(of(docs), "c.md")).toBe("retired: ended");
+    expect(phase(of({ ...docs, "a.md": decision() }), "c.md")).toBe("fixed");
+  });
+});
+
+describe("documents no command makes", () => {
+  test("two replace one: the first by path, whatever the order read", () => {
+    const by = (old: string) => decision({}, { supersedes: old });
+    const docs = {
+      "a.md": decision(),
+      "c.md": by("/a.md"),
+      "b.md": by("/a.md"),
+    };
+    for (const d of [docs, Object.fromEntries(Object.entries(docs).reverse())])
+      expect(destinationOf(of(d), "a.md", "t.md")).toBe("b.md");
+  });
+
+  test("a ring of replacements ends before it comes back", () => {
+    const lc = of({
+      "a.md": decision({}, { supersedes: "/c.md" }),
+      "b.md": decision({}, { supersedes: "/a.md" }),
+      "c.md": decision({}, { supersedes: "/b.md" }),
+      "t.md": task({ depends_on: "/a.md" }),
+    });
+    expect(destinationOf(lc, "a.md", "t.md")).toBe("c.md");
+    expect(phase(lc, "a.md")).toBe("retired: superseded");
+    expect(reviewStateOf(lc, "t.md")).toHaveLength(1);
+  });
+
+  test("a ring of amendments ends too", () => {
+    const lc = of({
+      "a.md": decision({}, { amends: "/b.md" }),
+      "b.md": decision({}, { amends: "/a.md" }),
+      "t.md": task({ depends_on: "/a.md" }),
+    });
+    expect(phase(lc, "a.md")).toBe("fixed");
+    expect(reviewStateOf(lc, "t.md")[0]?.state).toBe("changed");
+    expect(needsReview(lc).map((r) => r.path)).toEqual(["t.md"]);
+  });
+
+  test("a document that names itself does nothing to itself", () => {
+    const self = { supersedes: "/a.md", amends: "/a.md" };
+    expect(phase(of({ "a.md": decision({}, self) }), "a.md")).toBe("fixed");
+  });
+
+  test("what is not finalized replaces and amends nothing", () => {
+    const keys = { supersedes: "/a.md", amends: "/a.md" };
+    const lc = of({ "a.md": decision(), "i.md": item(keys) });
+    expect(phase(lc, "a.md")).toBe("fixed");
+    expect(amendedBy(lc, "a.md")).toEqual([]);
+  });
+
+  test("a kind that is not finalized is not replaced, nor replaces", () => {
+    const ends = { supersedes: "/i.md", amends: "/i.md" };
+    const lc = of({ "i.md": item(), "b.md": decision({}, ends) });
+    expect(phase(lc, "i.md")).toBe("updating");
+    expect(amendedBy(lc, "i.md")).toEqual([]);
+    const back = of({
+      "a.md": decision(),
+      "i.md": item(finalized({ supersedes: "/a.md" })),
+    });
+    expect(phase(back, "a.md")).toBe("fixed");
+  });
+
+  test("a version is replaced by a version alone, but amended by any", () => {
+    const v = item({ ...finalized(), snapshot: { version: "v1" } });
+    const lc = of({
+      "v.md": v,
+      "b.md": decision({}, { supersedes: "/v.md" }),
+      "m.md": decision({}, { amends: "/v.md" }),
+    });
+    expect(phase(lc, "v.md")).toBe("fixed");
+    expect(amendedBy(lc, "v.md")).toEqual(["m.md"]);
+  });
+
+  test("a replacement cancelled later still holds, an amendment does not", () => {
+    const off = { status: "deprecated" };
+    const lc = of({
+      "a.md": decision(),
+      "b.md": decision(off, { supersedes: "/a.md" }),
+      "c.md": decision(),
+      "d.md": decision(off, { amends: "/c.md" }),
+    });
+    expect(phase(lc, "a.md")).toBe("retired: superseded");
+    expect(standingOf(lc, destinationOf(lc, "a.md", ""))).toEqual({
+      ok: true,
+      standing: "retired",
+    });
+    expect(amendedBy(lc, "c.md")).toEqual([]);
+  });
+});
+
+describe("what cannot be told", () => {
+  const wrong: [string, unknown][] = [
+    ["nothing", null],
+    ["true", true],
+    ["no by", { at: stamp(0).at }],
+    ["a date without a time", { by: "human:sato", at: "2026-01-01" }],
+    ["two replaced", { ...stamp(0), supersedes: ["/a.md", "/c.md"] }],
+    ["an empty revoked", { ...stamp(0), revoked: null }],
+  ];
+  for (const [name, value] of wrong)
+    test(`finalized with ${name}: neither the document nor what it names`, () => {
+      const docs = {
+        "a.md": decision(),
+        "b.md": { type: "Decision", supersedes: "/a.md", finalized: value },
+        "c.md": decision(),
+        "d.md": decision({}, { amends: "/a.md" }),
+        "t.md": task({ depends_on: ["/a.md", "/c.md"] }),
+      };
+      const lc = of(docs as Docs);
+      expect(phase(lc, "b.md")).toBe("record-to-fix");
+      expect(phase(lc, "a.md")).toBe("record-to-fix");
+      // It may have ended with what it amends.
+      expect(phase(lc, "d.md")).toBe("record-to-fix");
+      expect(copiesOf(lc, "a.md").ok).toBe(false);
+      expect(since(docs as Docs, "t.md")).toMatchObject({ "a.md": "unknown" });
+      const told = phaseOf(lc, "a.md");
+      expect(told.ok ? "" : told.problem.path).toBe("b.md");
+    });
+
+  test("a dependent is listed as unknown, not as unchanged", () => {
+    const docs = {
+      "a.md": { type: "Decision", ...recorded(), finalized: null },
+      "t.md": task({ depends_on: "/a.md" }),
+      "u.md": task({ depends_on: "/t.md" }),
+    };
+    const found = needsReview(of(reviewed(docs, "u.md")));
+    expect(found.map((r) => [r.path, r.verdict])).toEqual([
+      ["t.md", "unknown"],
+    ]);
+  });
+
+  test("frontmatter that does not read", () => {
+    const docs = {
+      "a.md": "---\ntype: [\n---\n",
+      "t.md": task({ depends_on: "/a.md" }),
+    };
+    expect(phase(of(docs), "a.md")).toBe("unreadable-frontmatter");
+    expect(since(docs, "t.md")).toEqual({ "a.md": "unknown" });
+  });
+
+  test("a dependency that is not there is left to validate", () => {
+    expect(since({ "t.md": task({ depends_on: "/gone.md" }) }, "t.md")).toEqual(
+      {},
+    );
+  });
+});
+
+describe("the settings", () => {
+  test("record_types takes the place of the default list", () => {
+    const docs = { "a.md": { type: "Decision" }, "n.md": { type: "Note" } };
+    const lc = of(docs, "record_types: [Note]\n");
+    expect(phase(lc, "a.md")).toBe("updating");
+    expect(phase(lc, "n.md")).toBe("draft");
+  });
+
+  const wrong = [
+    "record_types: Decision",
+    "record_types:",
+    "record_types: [Decision, 1]",
+    'record_types: [Decision, " "]',
+    "record_types: [Note]\nrecord_types: [Decision]",
+    "decision_states: [rejected]",
+    "decision_states:",
+    "decision_states: { 見送り: no }",
+    "decision_states: { No: rejected, no: approved }",
+  ];
+  for (const config of wrong)
+    test(`tells nothing with ${JSON.stringify(config)}`, () => {
+      const docs = {
+        "a.md": decision(),
+        "t.md": task({ depends_on: "/a.md" }),
+      };
+      const lc = of(docs, `${config}\n`);
+      expect(phase(lc, "a.md")).toBe("invalid-config");
+      expect(phase(lc, "t.md")).toBe("invalid-config");
+      const told = phaseOf(lc, "a.md");
+      expect(told.ok ? "" : told.problem.message).toContain(
+        config.split(":")[0] ?? "",
+      );
+    });
+
+  test("reads past a pattern YAML cannot read, and other settings", () => {
+    const config = "unrecorded_exclude:\n  - *.log\nrecord_types: [Note]\n";
+    expect(phase(of({ "n.md": { type: "Note" } }, config), "n.md")).toBe(
+      "draft",
+    );
+  });
+
+  const states = "decision_states: { 採用: approved, 見送り: rejected }\n";
+  const rejected: [string, Frontmatter, string][] = [
+    ["rejected", { decision_state: "rejected" }, "rejected"],
+    ["Rejected", { decision_state: "Rejected" }, "rejected"],
+    ["a value of the settings", { decision_state: "見送り" }, "rejected"],
+    ["accepted", { decision_state: "accepted" }, "live"],
+    ["an unknown value", { decision_state: "maybe" }, "live"],
+    ["no value", {}, "live"],
+    [
+      "an approval",
+      { type: "Approval", decision_state: "rejected" },
+      "rejected",
+    ],
+    [
+      "a meeting, which is not decided",
+      { type: "Meeting", decision_state: "rejected" },
+      "live",
+    ],
+  ];
+  for (const [name, fm, want] of rejected)
+    test(`rejected or not: ${name}`, () => {
+      const lc = of({ "a.md": decision(fm) }, states);
+      expect(standingOf(lc, "a.md")).toMatchObject({ standing: want });
+    });
+
+  test("a change request or a draft that is rejected stays live", () => {
+    const no = { decision_state: "rejected" };
+    const lc = of({
+      "cr.md": { type: "Change Request", ...no },
+      "d.md": { type: "Decision", ...no },
+    });
+    expect(standingOf(lc, "cr.md")).toMatchObject({ standing: "live" });
+    expect(standingOf(lc, "d.md")).toMatchObject({ standing: "live" });
+  });
+
+  test("what is rejected replaces and amends nothing", () => {
+    const lc = of(
+      {
+        "a.md": decision(),
+        "b.md": decision(
+          { decision_state: "見送り" },
+          { supersedes: "/a.md", amends: "/a.md" },
+        ),
+      },
+      states,
+    );
+    expect(phase(lc, "a.md")).toBe("fixed");
+    expect(amendedBy(lc, "a.md")).toEqual([]);
+  });
+});
+
+describe("the copies", () => {
+  const b = decision({}, { supersedes: "/a.md" });
+  const both = { status: "deprecated", superseded_by: "/b.md" };
+  const keys = (docs: Docs) => {
+    const c = copiesOf(of(docs), "a.md");
+    return c.ok ? c.differences.map((d) => [d.key, d.should]) : c.problem;
+  };
+
+  test("missing, right, wrong and left over", () => {
+    const missing = { "a.md": decision(), "b.md": b };
+    const right = { "a.md": decision(both), "b.md": b };
+    const wrong = {
+      "a.md": decision({ ...both, superseded_by: "/x.md" }),
+      "b.md": b,
+    };
+    const left = { "a.md": decision(both) };
+    expect(keys(missing)).toEqual([
+      ["status", "deprecated"],
+      ["superseded_by", "/b.md"],
+    ]);
+    expect(keys(right)).toEqual([]);
+    expect(keys(wrong)).toEqual([["superseded_by", "/b.md"]]);
+    expect(keys(left)).toEqual([
+      ["status", undefined],
+      ["superseded_by", undefined],
+    ]);
+    for (const docs of [missing, right, wrong])
+      expect(phase(of(docs), "a.md")).toBe("retired: superseded");
+    expect(phase(of(left), "a.md")).toBe("fixed");
+  });
+
+  test("amended_by lists every amendment in effect, by path", () => {
+    const amend = decision({}, { amends: "/a.md" });
+    const docs = { "a.md": decision(), "d.md": amend, "c.md": amend };
+    expect(keys(docs)).toEqual([["amended_by", ["/c.md", "/d.md"]]]);
+  });
+
+  test("a status a person wrote is no copy, and stays", () => {
+    expect(keys({ "a.md": decision({ status: "deprecated" }) })).toEqual([]);
+  });
+
+  const text = `---
+type: Decision
+title: "A"  # kept
+${"generated: { by: human:sato, at: 2026-01-01T00:00:00Z }"}
+finalized: { by: human:sato, at: 2026-01-01T00:00:00Z }
+---
+
+# A
+
+body  \n`;
+
+  test("withCopies changes the copies alone, and can undo them", () => {
+    const lc = of({ "a.md": text, "b.md": b });
+    const out = withCopies(lc, "a.md", text);
+    if (!out.ok) throw new Error(out.message);
+    const [was, now] = [parseDocument(text), parseDocument(out.text)];
+    if (!was.ok || !now.ok) throw new Error("does not read");
+    expect(now.body).toBe(was.body);
+    expect(now.frontmatter).toEqual({ ...was.frontmatter, ...both });
+    const lines = text.split("\n");
+    expect(out.text.split("\n").filter((l) => lines.includes(l))).toEqual(
+      lines,
+    );
+    expect(withCopies(lc, "a.md", out.text)).toEqual(out);
+    const alone = of({ "a.md": out.text });
+    expect(withCopies(alone, "a.md", out.text)).toEqual({ ok: true, text });
+  });
+
+  test("withCopies does not write over what it cannot keep", () => {
+    const commented = text.replace(
+      "generated:",
+      "superseded_by: /x.md  # why\ngenerated:",
+    );
+    const lc = of({ "a.md": commented });
+    expect(withCopies(lc, "a.md", commented)).toMatchObject({
+      ok: false,
+      code: "unsafe-edit",
+    });
+    const broken = of({
+      "a.md": text,
+      "b.md": { type: "Decision", supersedes: "/a.md", finalized: null },
+    });
+    expect(withCopies(broken, "a.md", text)).toMatchObject({
+      ok: false,
+      code: "record-to-fix",
+    });
+  });
+});
+
+describe("a change of a dependency", () => {
+  const on = (more: Frontmatter = {}) => task({ depends_on: "/a.md", ...more });
+  const cases: Record<string, [Docs, Docs, Since[]]> = {
+    "a change of meaning": [
+      { "a.md": item() },
+      { "a.md": item(recorded(5)) },
+      ["version"],
+    ],
+    "a cancellation": [
+      { "a.md": item() },
+      { "a.md": item({ status: "deprecated" }) },
+      ["standing"],
+    ],
+    "a reopening": [
+      { "a.md": item({ status: "deprecated" }) },
+      { "a.md": item({ status: "draft" }) },
+      ["standing"],
+    ],
+    "a rejection": [
+      { "a.md": { type: "Decision", ...recorded() } },
+      { "a.md": decision({ decision_state: "rejected" }) },
+      ["standing"],
+    ],
+    "a revocation": [
+      { "a.md": decision() },
+      { "a.md": decision({}, { revoked: stamp(1) }) },
+      ["standing"],
+    ],
+    "an amendment": [
+      { "a.md": decision() },
+      { "a.md": decision(), "b.md": decision({}, { amends: "/a.md" }) },
+      ["amended"],
+    ],
+    "an amendment taken back": [
+      { "a.md": decision(), "b.md": decision({}, { amends: "/a.md" }) },
+      {
+        "a.md": decision(),
+        "b.md": decision({}, { amends: "/a.md", revoked: stamp(1) }),
+      },
+      ["amended"],
+    ],
+    "a replacement": [
+      { "a.md": decision() },
+      {
+        "a.md": decision(),
+        "b.md": decision(recorded(7), { supersedes: "/a.md" }),
+      },
+      ["version", "target"],
+    ],
+  };
+  test("there are eight kinds", () =>
+    expect(Object.keys(cases)).toHaveLength(8));
+  for (const [name, [before, after, want]] of Object.entries(cases))
+    test(`${name}: to review once, with the reason`, () => {
+      const seen = reviewed({ ...before, "t.md": on() }, "t.md");
+      expect(since(seen, "t.md")).toEqual({});
+      const now = { ...seen, ...after };
+      expect(since(now, "t.md")).toEqual({ "a.md": want });
+      expect(needsReview(of(now)).map((r) => r.path)).toEqual(["t.md"]);
+      expect(since(reviewed(now, "t.md"), "t.md")).toEqual({});
+    });
+
+  test("where a replaced dependency leads is told", () => {
+    const docs = {
+      ...cases["a replacement"]?.[1],
+      "t.md": on(),
+    } as Docs;
+    const [state] = reviewStateOf(of(docs), "t.md");
+    expect(state).toMatchObject({
+      since: ["never"],
+      through: ["a.md", "b.md"],
+      look: { to: "b.md", standing: "live" },
+    });
+    expect((reviewed(docs, "t.md")["t.md"] as Frontmatter).depends_on).toBe(
+      "/a.md",
+    );
+  });
+
+  test("an entry for other content, or none, stands alone", () => {
+    const docs = { "a.md": item(), "t.md": on() };
+    expect(since(docs, "t.md")).toEqual({ "a.md": ["never"] });
+    const seen = reviewed(docs, "t.md");
+    const t = seen["t.md"] as Frontmatter;
+    const other = { frontmatter: HASH.replace("0", "f"), body: HASH };
+    const edited = {
+      ...seen,
+      "a.md": item({ status: "deprecated" }),
+      "t.md": { ...t, content_sha256: other },
+    };
+    expect(since(edited, "t.md")).toEqual({ "a.md": ["content"] });
+  });
+
+  const quiet: Record<string, [Docs, Docs]> = {
+    "a rejected change request": [
+      { "a.md": { type: "Change Request", ...recorded() } },
+      {
+        "a.md": {
+          type: "Change Request",
+          ...recorded(),
+          decision_state: "rejected",
+        },
+      },
+    ],
+    "an approval of a draft": [
+      { "a.md": item({ status: "draft" }) },
+      { "a.md": item() },
+    ],
+    "a finalize": [
+      { "a.md": { type: "Decision", ...recorded() } },
+      { "a.md": decision({ decision_state: "accepted" }) },
+    ],
+    "work that is done": [
+      { "a.md": task({ work_state: "in_progress" }) },
+      { "a.md": task({ work_state: "done" }) },
+    ],
+    "a review, or a typo mended": [
+      { "a.md": item() },
+      { "a.md": item({ title: "mended", verified: [stamp(9)] }) },
+    ],
+    "a copy written or left out": [
+      { "a.md": decision(), "b.md": decision({}, { supersedes: "/a.md" }) },
+      {
+        "a.md": decision({ status: "deprecated", superseded_by: "/b.md" }),
+        "b.md": decision({}, { supersedes: "/a.md" }),
+      },
+    ],
+    "a replacement taken back before a review": [
+      { "a.md": decision() },
+      {
+        "a.md": decision(),
+        "b.md": decision({}, { supersedes: "/a.md", revoked: stamp(1) }),
+      },
+    ],
+  };
+  for (const [name, [before, after]] of Object.entries(quiet))
+    test(`no news: ${name}`, () => {
+      const seen = reviewed({ ...before, "t.md": on() }, "t.md");
+      expect(since({ ...seen, ...after }, "t.md")).toEqual({});
+    });
+
+  test("no news: what the document itself replaced or amended", () => {
+    const draft = (key: string) => ({
+      type: "Decision",
+      ...recorded(),
+      depends_on: "/a.md",
+      [key]: "/a.md",
+    });
+    for (const key of ["supersedes", "amends"]) {
+      const docs = { "a.md": decision(), "b.md": draft(key) };
+      const seen = reviewed(docs, "b.md");
+      const b = seen["b.md"] as Frontmatter;
+      const after = {
+        ...seen,
+        "b.md": { ...b, ...finalized({ [key]: "/a.md" }) },
+      };
+      expect(since(after, "b.md")).toEqual({});
+    }
+  });
+
+  test("an amendment of an amendment reaches the first dependents", () => {
+    const docs = {
+      "a.md": decision(),
+      "c.md": decision({}, { amends: "/a.md" }),
+      "t.md": on(),
+    };
+    const seen = reviewed(docs, "t.md");
+    const after = { ...seen, "d.md": decision({}, { amends: "/c.md" }) };
+    expect(since(after, "t.md")).toEqual({ "a.md": ["amended"] });
+  });
+
+  test("a version that is amended is no dependency to review", () => {
+    const v = item({ ...finalized(), snapshot: { version: "v1" } });
+    const m = { type: "Agreement", ...recorded(), amends: "/v.md" };
+    expect(since({ "v.md": v, "m.md": m }, "m.md")).toEqual({});
+    const d = { type: "Decision", ...recorded(), amends: "/a.md" };
+    expect(since({ "a.md": decision(), "d.md": d }, "d.md")).toEqual({
+      "a.md": ["never"],
+    });
+  });
+
+  test("taking a dependency out settles what was still to review", () => {
+    const seen = reviewed({ "a.md": item(), "t.md": on() }, "t.md");
+    const now: Docs = { ...seen, "a.md": item({ status: "deprecated" }) };
+    // Told before it is taken out,
+    expect(since(now, "t.md")).toEqual({ "a.md": ["standing"] });
+    // and not a reason any more after.
+    const { depends_on: _, ...without } = now["t.md"] as Frontmatter;
+    expect(since({ ...now, "t.md": without }, "t.md")).toEqual({});
+  });
+});
+
+describe("a dependency without a version (ADR-142)", () => {
+  const plain = { type: "Requirement" };
+  const t = task({ depends_on: "/a.md" });
+
+  test("is no reason for a review by itself, and gets no entry", () => {
+    expect(since({ "a.md": plain, "t.md": t }, "t.md")).toEqual({});
+    const seen: Docs = reviewed({ "a.md": plain, "t.md": t }, "t.md");
+    expect(seen["t.md"]).not.toHaveProperty("dependency_versions");
+  });
+
+  test("is told of when it ends, once", () => {
+    const docs = { "a.md": { ...plain, status: "deprecated" }, "t.md": t };
+    expect(since(docs, "t.md")).toEqual({ "a.md": ["standing"] });
+    const seen = reviewed(docs, "t.md");
+    expect(since(seen, "t.md")).toEqual({});
+    const back = { ...seen, "a.md": plain };
+    expect(since(back, "t.md")).toEqual({ "a.md": ["standing"] });
+    const first = { ...seen, "a.md": item({ status: "deprecated" }) };
+    expect(since(first, "t.md")).toEqual({ "a.md": ["version"] });
+  });
+
+  test("is told of when it gets one, with no entry", () => {
+    expect(since({ "a.md": item(), "t.md": t }, "t.md")).toEqual({
+      "a.md": ["never"],
+    });
+  });
+
+  test("a document without a record is not compared, but listed", () => {
+    const docs = {
+      "a.md": item({ status: "deprecated" }),
+      "t.md": { type: "Task", depends_on: "/a.md" },
+    };
+    expect(since(docs, "t.md")).toEqual({ "a.md": "uncompared" });
+    expect(needsReview(of(docs))).toMatchObject([
+      { path: "t.md", verdict: "unknown" },
+    ]);
+  });
+});
+
+describe("the entries", () => {
+  const of8 = "1a2b3c4d/5e6f7a8b";
+  const read = (line: string) => {
+    const p = parseDocument(
+      `---\ndependency_versions:\n  /a.md: ${line}\n---\n`,
+    );
+    if (!p.ok) throw new Error(p.error);
+    const seen = p.frontmatter?.dependency_versions as Frontmatter;
+    return readEntry(seen["/a.md"]);
+  };
+  const v = "by: human:sato, at: 2026-12-20T10:00:00+09:00";
+
+  test("are read as the data model writes them", () => {
+    const lines = [
+      `{ ${v}, of: ${of8} }`,
+      `{ ${v}, verified: true }`,
+      `{ ${v}, standing: retired, of: ${of8} }`,
+      `{ ${v}, to: /decisions/db-2.md, of: ${of8} }`,
+      `{ ${v}, amended: { /decisions/auth-mfa.md: "9f8e7d6c" }, of: ${of8} }`,
+      `{ standing: rejected, of: ${of8} }`,
+    ];
+    for (const line of lines) expect(read(line)).not.toBeNull();
+  });
+
+  test("hashes that look like numbers read back, in quotes", () => {
+    const amended = { "/b.md": "00001234", "/c.md": "1234e567" };
+    const line = `{ ${v}, amended: { /b.md: "00001234", /c.md: "1234e567" } }`;
+    expect(read(line)?.amended).toEqual(amended);
+    expect(read(line.replaceAll('"', ""))).toBeNull();
+    // As the documents are written now, on more lines.
+    const text = serializeDocument(
+      { dependency_versions: { "/a.md": { ...stamp(0), amended } } },
+      "",
+    );
+    const back = parseDocument(text);
+    const seen = back.ok && back.frontmatter?.dependency_versions;
+    expect(readEntry((seen as Frontmatter)["/a.md"])?.amended).toEqual(amended);
+  });
+
+  test("of another form tell nothing", () => {
+    const lines = [
+      "null",
+      "[]",
+      "{ by: human:sato }",
+      `{ ${v}, standing: live }`,
+      `{ ${v}, to: db.md }`,
+      `{ ${v}, amended: {} }`,
+      `{ ${v}, amended: { /b.md: "9f8e" } }`,
+      `{ ${v}, of: 1a2b }`,
+      `{ ${v}, note: x }`,
+      "{ verified: true }",
+    ];
+    for (const line of lines) expect([line, read(line)]).toEqual([line, null]);
+  });
+
+  test("are compared whatever the order of the amendments", () => {
+    const amend = decision({}, { amends: "/a.md" });
+    const docs = reviewed(
+      {
+        "a.md": decision(),
+        "b.md": amend,
+        "c.md": amend,
+        "t.md": task({ depends_on: "/a.md" }),
+      },
+      "t.md",
+    );
+    const t = structuredClone(docs["t.md"]) as {
+      dependency_versions: Record<string, { amended: Frontmatter }>;
+    };
+    const e = t.dependency_versions["/a.md"];
+    if (e === undefined) throw new Error("no entry");
+    e.amended = Object.fromEntries(Object.entries(e.amended).reverse());
+    expect(since({ ...docs, "t.md": t as Frontmatter }, "t.md")).toEqual({});
+  });
+});
+
+describe("what rests on it further away", () => {
+  // d changed; c rests on it, b on c, a on b; x on something else.
+  const chain = () => {
+    let docs: Docs = {
+      "d.md": item(),
+      "c.md": item({ depends_on: "/d.md" }),
+      "b.md": item({ derived_from: "/c.md" }),
+      "a.md": task({ satisfies: "/b.md" }),
+      "y.md": item(),
+      "x.md": task({ depends_on: "/y.md" }),
+    };
+    for (const p of ["c.md", "b.md", "a.md", "x.md"]) docs = reviewed(docs, p);
+    return { ...docs, "d.md": item(recorded(5)), "y.md": item(recorded(5)) };
+  };
+  const list = (lc: Lifecycle, start?: string) =>
+    needsReview(lc, start).map((r) => [r.path, r.after]);
+
+  test("is to review after it, in any order read", () => {
+    const docs = chain();
+    const want = [
+      ["a.md", ["b.md"]],
+      ["b.md", ["c.md"]],
+      ["c.md", []],
+      ["x.md", []],
+    ];
+    expect(list(of(docs))).toEqual(want as never);
+    const turned = Object.fromEntries(Object.entries(docs).reverse());
+    expect(needsReview(of(turned))).toEqual(needsReview(of(docs)));
+  });
+
+  test("from one document, only along what leads to it", () => {
+    const lc = of(chain());
+    expect(list(lc, "d.md").map(([p]) => p)).toEqual(["a.md", "b.md", "c.md"]);
+    expect(list(lc, "y.md").map(([p]) => p)).toEqual(["x.md"]);
+    // b is up to date with c; c itself is what has to be reviewed.
+    expect(list(lc, "c.md")).toEqual([]);
+  });
+
+  test("a circle ends", () => {
+    const lc = of({
+      "a.md": item({ depends_on: "/b.md" }),
+      "b.md": item({ depends_on: "/a.md" }),
+    });
+    expect(list(lc).map(([p]) => p)).toEqual(["a.md", "b.md"]);
+  });
+
+  test("goes from an amendment to the dependents of what it amends", () => {
+    let docs: Docs = {
+      "r.md": item(),
+      "a.md": decision(),
+      "m.md": decision({ depends_on: "/r.md" }, { amends: "/a.md" }),
+      "t.md": task({ depends_on: "/a.md" }),
+    };
+    for (const p of ["m.md", "t.md"]) docs = reviewed(docs, p);
+    docs = { ...docs, "r.md": item(recorded(5)) };
+    for (const start of [undefined, "r.md"])
+      expect(list(of(docs), start)).toEqual([
+        ["m.md", []],
+        ["t.md", ["m.md"]],
+      ]);
+  });
+
+  test("a retired document is not to review, and passes nothing on", () => {
+    let docs: Docs = {
+      "d.md": item(),
+      "c.md": item({ depends_on: "/d.md", status: "deprecated" }),
+      "b.md": item({ depends_on: "/c.md" }),
+    };
+    for (const p of ["c.md", "b.md"]) docs = reviewed(docs, p);
+    expect(list(of({ ...docs, "d.md": item(recorded(5)) }))).toEqual([]);
+  });
+});
+
+test("telling changes no document", () => {
+  const docs = {
+    "a.md": decision(),
+    "b.md": decision({}, { supersedes: "/a.md" }),
+    "t.md": task({ depends_on: "/a.md" }),
+  };
+  const lc = of(docs);
+  const before = structuredClone([...lc.bundle.concepts]);
+  for (const path of lc.bundle.concepts.keys()) {
+    phaseOf(lc, path);
+    copiesOf(lc, path);
+    reviewStateOf(lc, path);
+  }
+  needsReview(lc);
+  expect([...lc.bundle.concepts]).toEqual(before);
+});
+
+test("1000 documents are told within 2 seconds (SC-007)", () => {
+  const docs: Docs = {};
+  // Requirements, decisions with a chain of replacements and amendments, and
+  // tasks that rest on them; one decision all of them rest on.
+  for (let i = 0; i < 1000; i++) {
+    const n = String(i).padStart(4, "0");
+    const back = (k: number) => `/${String(i - k).padStart(4, "0")}.md`;
+    if (i === 0) docs[`${n}.md`] = decision();
+    else if (i < 100)
+      docs[`${n}.md`] = decision(
+        { amends: "/0000.md" },
+        { amends: "/0000.md" },
+      );
+    else if (i < 300)
+      docs[`${n}.md`] = decision(
+        {},
+        i === 100 ? {} : { [i % 2 ? "supersedes" : "amends"]: back(1) },
+      );
+    else
+      docs[`${n}.md`] = task({
+        depends_on: ["/0000.md", back(1), back(150), back(200)],
+      });
+  }
+  const lc = of(docs);
+  const start = performance.now();
+  const fresh = lifecycleOf(
+    lc.bundle,
+    readRecordTypes(root),
+    readDecisionStates(root),
+  );
+  const phases = [...lc.bundle.concepts.keys()].map((p) => phase(fresh, p));
+  const found = needsReview(fresh);
+  const took = performance.now() - start;
+  expect(phases).toHaveLength(1000);
+  expect(found.length).toBeGreaterThan(700);
+  expect(took).toBeLessThan(2000);
+});

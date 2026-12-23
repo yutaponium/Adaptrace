@@ -50,7 +50,8 @@ dependency_versions:
 
 - 項目のキーは、文書に書いてある依存先のパスである
 - 対象のキーは、`depends_on`、`derived_from`、`satisfies` と、版でない文書を指す `amends` である
-- 1つの項目を1行で書く
+- 1つの項目を1行で書く。今の書き出しの処理は、`amended` のある項目を複数行で書くので、機能2で変える
+- 版のない依存先が、有効で、行き先が自身で、改定がないときは、項目を書かない（ADR-142）
 - この機能では、読み取りと、値の計算だけを作る。文書には、機能2から書く
 
 ## 比較の結果
@@ -96,3 +97,11 @@ dependency_versions:
 record_types: [Decision, Approval, Meeting, Agreement]
 decision_states: { 採用: approved, 見送り: rejected }
 ```
+
+## 実装で決めた形
+
+この仕様とADRに書かれていなかった形を、次のとおりとする。書くコマンドは、機能3で作る。
+
+- `finalized` の `supersedes` と `amends` は、それぞれ1つの文書のパスとする。複数を書いた `finalized` は、形が正しくないとみなす。複数を改めた文書の一方だけが廃止になったときの扱いを、決めていないためである
+- `amended_by` は、パスのリストとする。1つでもリストで書き、パスの順に並べる
+- `decision_states` の値は、大文字と小文字、前後の空白を区別しない。`state` の完了の値（`isDoneState`）と同じである

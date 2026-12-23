@@ -1,0 +1,360 @@
+// How a dependency looks to the document that depends on it, and whether
+// that differs from what it was last reviewed against (ADR-134, ADR-142).
+// One comparison stands for every change a dependent has to look at: a
+// change of meaning, the end of the dependency, an amendment, a
+// replacement. No date is compared, and nothing is written in a dependent.
+import { createHash } from "node:crypto";
+import type { Bundle, Concept } from "./bundle";
+import {
+  amendedBy,
+  followed,
+  type Lifecycle,
+  type Problem,
+  phaseOf,
+  type Standing,
+  standingOf,
+  type Told,
+  targetsOf,
+} from "./lifecycle";
+import {
+  hasRecord,
+  ownOf,
+  PROPAGATING_KEYS,
+  SEEN_KEY,
+  sameVersion,
+  seenKey,
+  type Version,
+  versionOf,
+} from "./seen";
+import { timeOf } from "./stamps";
+
+export interface Look {
+  // The dependency as it is written, and the document it leads to.
+  target: string;
+  to: string;
+  // Of the document it leads to; null when it has none.
+  version: Version | null;
+  standing: Standing;
+  // The documents that amend it, each with a short hash of how it looks.
+  amended: Record<string, string>;
+}
+
+// An entry of dependency_versions with what ADR-134 adds. What is as usual
+// (live, not replaced, not amended) is left out.
+export interface LookEntry {
+  by?: string;
+  at?: string;
+  verified?: true;
+  standing?: Exclude<Standing, "live">;
+  to?: string;
+  amended?: Record<string, string>;
+  of?: string;
+}
+
+export type LookElement = "version" | "standing" | "amended" | "target";
+export type Since = "never" | "content" | LookElement;
+
+// How `target` looks to `viewer`, whose own amendments and replacements are
+// no news to it. Without a viewer nothing is left out, and with `follow`
+// false the document itself is looked at, not what replaced it.
+export function lookOf(
+  lc: Lifecycle,
+  target: string,
+  viewer?: string,
+  follow = viewer !== undefined,
+): Told<{ look: Look }> {
+  const to = follow ? (followed(lc, target, viewer).at(-1) ?? target) : target;
+  const except = viewer === undefined ? [] : [viewer];
+  const standing = standingOf(lc, to, except);
+  if (!standing.ok) return standing;
+  const amended = amendmentsOf(lc, to, except);
+  if (!amended.ok) return amended;
+  return {
+    ok: true,
+    look: {
+      target,
+      to,
+      version: versionOf(lc.bundle.concepts.get(to)?.frontmatter),
+      standing: standing.standing,
+      amended: amended.amended,
+    },
+  };
+}
+
+// The amendments of `path` in effect, each with the first 8 digits of the
+// SHA-256 of its version, its standing and its own amendments in turn, so
+// that a change anywhere below changes the value here.
+function amendmentsOf(
+  lc: Lifecycle,
+  path: string,
+  except: readonly string[],
+): Told<{ amended: Record<string, string> }> {
+  const amended: Record<string, string> = {};
+  const within = [...except, path];
+  for (const by of amendedBy(lc, path)) {
+    if (within.includes(by)) continue;
+    const standing = standingOf(lc, by, within);
+    if (!standing.ok) return standing;
+    const below = amendmentsOf(lc, by, within);
+    if (!below.ok) return below;
+    const v = versionOf(lc.bundle.concepts.get(by)?.frontmatter);
+    amended[by] = createHash("sha256")
+      .update(
+        JSON.stringify([
+          v && [v.by, v.at, v.verified === true],
+          standing.standing,
+          Object.entries(below.amended),
+        ]),
+      )
+      .digest("hex")
+      .slice(0, 8);
+  }
+  return { ok: true, amended };
+}
+
+// The entry a review writes for `look`, in a document whose content is `own`
+// (ownOf). Null for a dependency without a version that nothing happened to:
+// that is what no entry means (ADR-142).
+export function entryOf(look: Look, own: string | null): LookEntry | null {
+  const amended = Object.entries(look.amended);
+  const entry: LookEntry = {
+    ...(look.version ?? {}),
+    ...(look.standing !== "live" ? { standing: look.standing } : {}),
+    ...(look.to !== look.target ? { to: seenKey(look.to) } : {}),
+    ...(amended.length > 0
+      ? {
+          amended: Object.fromEntries(
+            amended.map(([p, hash]) => [seenKey(p), hash]),
+          ),
+        }
+      : {}),
+  };
+  if (Object.keys(entry).length === 0) return null;
+  return own === null ? entry : { ...entry, of: own };
+}
+
+const isMapping = (v: unknown): v is Record<string, unknown> =>
+  v !== null && typeof v === "object" && !Array.isArray(v);
+const isPath = (v: unknown) => typeof v === "string" && /^\/./.test(v);
+const matches = (v: unknown, form: RegExp) =>
+  typeof v === "string" && form.test(v);
+
+// The form of each key of an entry. A hash written without quotes may read
+// as a number: it is no hash then, and the entry tells nothing.
+const FORMS: Record<keyof LookEntry, (v: unknown) => boolean> = {
+  by: (v) => matches(v, /\S/),
+  at: (v) => !Number.isNaN(timeOf(v)),
+  verified: (v) => v === true,
+  standing: (v) => v === "rejected" || v === "retired",
+  to: isPath,
+  amended: (v) =>
+    isMapping(v) &&
+    Object.keys(v).length > 0 &&
+    Object.entries(v).every(
+      ([p, hash]) => isPath(p) && matches(hash, /^[0-9a-f]{8}$/),
+    ),
+  of: (v) => matches(v, /^[0-9a-f]{8}\/[0-9a-f]{8}$/),
+};
+
+// An entry as read, or null when this version does not read it: it then
+// counts as missing, so what it would have told is reviewed again.
+export function readEntry(value: unknown): LookEntry | null {
+  if (!isMapping(value)) return null;
+  for (const [key, v] of Object.entries(value)) {
+    if (!Object.hasOwn(FORMS, key)) return null;
+    if (!FORMS[key as keyof LookEntry](v)) return null;
+  }
+  const { by, at, verified } = value;
+  if ((by === undefined) !== (at === undefined)) return null;
+  if (verified !== undefined && by === undefined) return null;
+  return value as LookEntry;
+}
+
+// The elements in which a look differs from an entry. A dependency without a
+// version now is not compared by its version.
+export function differences(entry: LookEntry, look: Look): LookElement[] {
+  const out: LookElement[] = [];
+  const { by, at, verified } = entry;
+  const was: Version | null =
+    by === undefined || at === undefined
+      ? null
+      : { by, at, ...(verified === true ? { verified } : {}) };
+  if (look.version !== null) {
+    if (was === null || !sameVersion(was, look.version)) out.push("version");
+  }
+  if ((entry.standing ?? "live") !== look.standing) out.push("standing");
+  const listed = (a: Record<string, string>) =>
+    JSON.stringify(Object.entries(a).sort(([p], [q]) => (p < q ? -1 : 1)));
+  const now = Object.entries(look.amended).map(([p, h]) => [seenKey(p), h]);
+  if (listed(entry.amended ?? {}) !== listed(Object.fromEntries(now))) {
+    out.push("amended");
+  }
+  if ((entry.to ?? seenKey(look.target)) !== seenKey(look.to)) {
+    out.push("target");
+  }
+  return out;
+}
+
+// What a document is reviewed against: its dependencies a change passes
+// through, and what it amends. A version is a record of what was agreed, and
+// its changes come through the documents it was made from (ADR-138).
+export function reviewedTargets(lc: Lifecycle, concept: Concept): string[] {
+  const amends = targetsOf(lc.bundle, concept, "amends").filter(
+    (t) => lc.facts.get(t)?.version !== true,
+  );
+  const depends = dependedOn(lc.bundle, concept);
+  return [...new Set([...depends, ...amends])].sort();
+}
+
+function dependedOn(bundle: Bundle, concept: Concept): string[] {
+  return PROPAGATING_KEYS.flatMap((key) => targetsOf(bundle, concept, key));
+}
+
+// How a document stands against one dependency:
+// - same, or changed with what differs since the last review. "never" (no
+//   entry) and "content" (the entry was written for other content of the
+//   document) stand alone: the entry tells nothing of the rest;
+// - uncompared: the document has no record of its own;
+// - unknown: the phase of the dependency, or of what it leads to, cannot be
+//   told. It is neither same nor changed.
+export type TargetState = {
+  target: string;
+  // The documents the dependency leads through, the last being where to.
+  through: string[];
+} & (
+  | { state: "same" | "uncompared" }
+  | { state: "changed"; since: Since[]; look: Look }
+  | { state: "unknown"; problem: Problem }
+);
+
+export function reviewStateOf(lc: Lifecycle, path: string): TargetState[] {
+  const concept = lc.bundle.concepts.get(path);
+  if (concept === undefined) return [];
+  const own = ownOf(concept.frontmatter);
+  const recorded = hasRecord(concept);
+  const seen = concept.frontmatter[SEEN_KEY];
+  const depends = new Set(dependedOn(lc.bundle, concept));
+  return reviewedTargets(lc, concept).map((target): TargetState => {
+    // What is amended stays the document that was amended.
+    const follow = depends.has(target);
+    const through = follow ? followed(lc, target, path) : [target];
+    const at = { target, through };
+    if (!recorded) return { ...at, state: "uncompared" };
+    const told = lookOf(lc, target, path, follow);
+    if (!told.ok) return { ...at, state: "unknown", problem: told.problem };
+    const { look } = told;
+    const key = seenKey(target);
+    const entry =
+      isMapping(seen) && Object.hasOwn(seen, key) ? readEntry(seen[key]) : null;
+    const since: Since[] =
+      entry === null
+        ? look.version !== null
+          ? ["never"]
+          : differences({}, look)
+        : (entry.of ?? null) !== own
+          ? ["content"]
+          : differences(entry, look);
+    return since.length === 0
+      ? { ...at, state: "same" }
+      : { ...at, state: "changed", since, look };
+  });
+}
+
+// A document to review, or one it cannot be told of.
+export interface ToReview {
+  path: string;
+  verdict: "review" | "unknown";
+  // Its own dependencies that changed, are not known, or are not compared.
+  targets: TargetState[];
+  // The documents it rests on that have to be reviewed first, by path.
+  after: string[];
+}
+
+// The documents that have to be reviewed, those that rest on another one to
+// review included (ADR-088): of the whole bundle, or because of `start`,
+// that is, along what leads to it. What an amendment rests on reaches the
+// dependents of the document it amends (ADR-135); that document itself is
+// not listed for it. A retired document is not reviewed, so it passes
+// nothing on but its own look. By path; the order of the walk changes
+// nothing, as a document only ever turns to needing a review.
+export function needsReview(lc: Lifecycle, start?: string): ToReview[] {
+  const states = new Map<string, TargetState[]>();
+  // For each document, those that look at it, and through which target.
+  const viewers = new Map<string, Map<string, Set<string>>>();
+  for (const path of [...lc.bundle.concepts.keys()].sort()) {
+    const all = reviewStateOf(lc, path);
+    states.set(path, all);
+    for (const s of all) {
+      const seen = new Set(s.through);
+      const queue = [s.through.at(-1) ?? s.target];
+      for (let at = queue.pop(); at !== undefined; at = queue.pop()) {
+        for (const by of amendedBy(lc, at)) {
+          if (by === path || seen.has(by)) continue;
+          seen.add(by);
+          queue.push(by);
+        }
+      }
+      for (const at of seen) {
+        const by = viewers.get(at) ?? new Map<string, Set<string>>();
+        by.set(path, (by.get(path) ?? new Set()).add(s.target));
+        viewers.set(at, by);
+      }
+    }
+  }
+  const reviewable = (path: string) => {
+    const p = phaseOf(lc, path);
+    return !p.ok || p.phase !== "retired";
+  };
+  // The targets of each document that lead to `start`; all without one.
+  const reached = new Map<string, Set<string>>();
+  if (start !== undefined) {
+    const passed = new Set([start]);
+    const queue = [start];
+    for (let at = queue.pop(); at !== undefined; at = queue.pop()) {
+      for (const [path, targets] of viewers.get(at) ?? []) {
+        if (path === start) continue;
+        const known = reached.get(path) ?? new Set<string>();
+        for (const t of targets) known.add(t);
+        reached.set(path, known);
+        if (passed.has(path)) continue;
+        passed.add(path);
+        queue.push(path);
+      }
+    }
+  }
+  const found = new Map<string, ToReview>();
+  const queue: string[] = [];
+  const mark = (path: string, verdict: ToReview["verdict"]) => {
+    const targets = (states.get(path) ?? []).filter(
+      (s) =>
+        s.state !== "same" &&
+        (start === undefined || reached.get(path)?.has(s.target)),
+    );
+    const f = found.get(path);
+    if (f === undefined) {
+      found.set(path, { path, verdict, targets, after: [] });
+    } else if (f.verdict === "review") return;
+    else f.verdict = verdict;
+    if (verdict === "review") queue.push(path);
+  };
+  for (const [path, all] of states) {
+    if (start !== undefined && !reached.has(path)) continue;
+    if (!reviewable(path)) continue;
+    const own = all.filter(
+      (s) => start === undefined || reached.get(path)?.has(s.target),
+    );
+    if (own.some((s) => s.state === "changed")) mark(path, "review");
+    else if (own.some((s) => s.state !== "same")) mark(path, "unknown");
+  }
+  for (let at = queue.pop(); at !== undefined; at = queue.pop()) {
+    for (const path of viewers.get(at)?.keys() ?? []) {
+      if (start !== undefined && !reached.has(path)) continue;
+      if (!reviewable(path)) continue;
+      mark(path, "review");
+      found.get(path)?.after.push(at);
+    }
+  }
+  return [...found.values()]
+    .map((f) => ({ ...f, after: f.after.sort() }))
+    .sort((a, b) => (a.path < b.path ? -1 : 1));
+}
