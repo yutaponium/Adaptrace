@@ -519,9 +519,9 @@ A command that rewrites an existing file writes the content to a temporary file 
 - The permissions stay as they were. A read-only file is not rewritten. A symbolic link stays, and the file it points to is replaced
 - Without permission to write in the directory, the write fails
 - Hard links are broken: the file under the other name keeps the old content
-- The owner of a file that another user owns becomes the user who runs the command. The group is kept if that user is in it. If not, the group changes too, and gets the permissions that everyone has. When root runs it, both are kept
-- ACLs and extended attributes set on the file itself are not carried over
-- On Windows, when another program has the file open, the replacement is tried again for about a second, and then fails
+- The owner of a file that another user owns becomes the user who runs the command. The group is kept if that user is in it. If not, the group changes too, and the group and others get only the permissions that both had. When root runs it, both are kept
+- ACLs and extended attributes set on the file itself are not carried over. A group that the ACL restricted may then be able to read and write the file. Set the ACL again after the write
+- On Windows, when another program has the file open, the replacement is tried again for about a second. It fails if the file still cannot be replaced, or changed meanwhile
 
 ### Output on a refusal
 

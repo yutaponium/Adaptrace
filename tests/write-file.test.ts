@@ -164,6 +164,8 @@ test("a group that cannot be kept does not pass its access on", async () => {
     mode: 0o644,
     changed: 1,
   });
+  // What was kept from the old group is not given to it as everyone else.
+  expect((await access(0o100606, [20])).mode).toBe(0o600);
 });
 
 test("permissions already right are not set again", async () => {
@@ -177,10 +179,17 @@ test("a file open elsewhere is tried again, on Windows only", async () => {
   const replace = async () => {
     if (++tries < 3) throw busy;
   };
-  await retryBusy(replace, true);
+  const same = async () => true;
+  await retryBusy(replace, same, true);
   expect(tries).toBe(3);
+  // Saved by the other program meanwhile: its text is not written over.
   tries = 0;
-  await expect(retryBusy(replace, false)).rejects.toThrow("busy");
+  await expect(retryBusy(replace, async () => false, true)).rejects.toThrow(
+    "busy",
+  );
+  expect(tries).toBe(1);
+  tries = 0;
+  await expect(retryBusy(replace, same, false)).rejects.toThrow("busy");
   expect(tries).toBe(1);
   // Another error is not waited for.
   let other = 0;
@@ -188,7 +197,7 @@ test("a file open elsewhere is tried again, on Windows only", async () => {
     other++;
     throw Object.assign(new Error("gone"), { code: "ENOENT" });
   };
-  await expect(retryBusy(gone, true)).rejects.toThrow("gone");
+  await expect(retryBusy(gone, same, true)).rejects.toThrow("gone");
   expect(other).toBe(1);
 });
 

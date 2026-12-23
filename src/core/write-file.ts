@@ -55,9 +55,13 @@ export async function keepAccess(
   }
   const now = await file.stat();
   let mode = was.mode & 0o7777;
-  // In another group, what the old group could do is not for this one: it
-  // gets what everyone has. Nor do setuid and setgid pass to another.
-  if (now.gid !== was.gid) mode = (mode & ~0o2070) | ((mode & 0o007) << 3);
+  // In another group, the new group and everyone else, the old group now
+  // among them, get only what both could do. Nor do setuid and setgid pass
+  // to another.
+  if (now.gid !== was.gid) {
+    const both = (mode >> 3) & mode & 0o007;
+    mode = (mode & ~0o2077) | (both << 3) | both;
+  }
   if (now.uid !== was.uid) mode &= ~0o4000;
   // Only when it differs: some mounts refuse any chmod.
   if ((now.mode & 0o7777) !== mode) await file.chmod(mode);
@@ -66,8 +70,11 @@ export async function keepAccess(
 // On Windows, a file that another program has open for a moment (a virus
 // scanner, an indexer, an editor) cannot be replaced: tried again for about
 // a second. Elsewhere these errors do not pass, so they are thrown at once.
+// That program may have saved the file meanwhile: `unchanged` is asked
+// before each new try, and the first error is thrown if it is not.
 export async function retryBusy(
   replace: () => Promise<void>,
+  unchanged: () => Promise<boolean>,
   windows = process.platform === "win32",
 ): Promise<void> {
   for (let wait = 10; ; wait *= 2) {
@@ -78,6 +85,7 @@ export async function retryBusy(
       const busy = ["EPERM", "EACCES", "EBUSY"].includes(code);
       if (!windows || !busy || wait > 640) throw e;
       await new Promise((done) => setTimeout(done, wait));
+      if (!(await unchanged())) throw e;
     }
   }
 }
@@ -100,7 +108,13 @@ export async function replaceFile(full: string, text: string): Promise<void> {
     } finally {
       await file.close();
     }
-    await retryBusy(() => rename(temporary, target));
+    await retryBusy(
+      () => rename(temporary, target),
+      async () => {
+        const now = await stat(target);
+        return now.mtimeMs === was.mtimeMs && now.size === was.size;
+      },
+    );
   } catch (e) {
     await unlink(temporary).catch(() => {});
     throw e;
