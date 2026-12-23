@@ -536,6 +536,22 @@ test("a format that cannot be raised is not left to a person to raise", async ()
   expect((await plan(dir)).config?.text).toBe("format: 3\n");
 });
 
+test("a document whose records are to be made anew is not sent to --stamp", async () => {
+  const dir = copy("refused/new-undecided");
+  const path = "decisions/mail.md";
+  const text = readFileSync(join(dir, path), "utf8")
+    .replace("state: proposed", "state: accepted")
+    .replace(/^generated: .*$/m, "generated: { by: human:sato }");
+  put(dir, path, text);
+  const told = (await plan(dir)).refused.find(
+    (r) => r.code === "replacement-to-fix",
+  );
+  expect(told?.choices).toHaveLength(2);
+  for (const c of told?.choices ?? []) {
+    expect(c.command).toContain("--reviewed");
+  }
+});
+
 test("a decision without generated is told by that key", async () => {
   const dir = copy("refused/new-undecided");
   const path = "decisions/mail.md";

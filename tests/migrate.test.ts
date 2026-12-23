@@ -2606,6 +2606,16 @@ test("migrate --stamp records a change nobody reviewed, and --reviewed --keep-re
       [["--stamp", ...BY], "takes the documents whose content changed"],
       [["req/a.md", "--stamp", "--reviewed", ...BY], "either --stamp"],
       [["req/a.md", "--keep-requests", ...BY], "is for migrate --reviewed"],
+      [
+        [
+          "req/a.md",
+          "--reviewed",
+          "--keep-requests",
+          "--meaning-changed",
+          ...BY,
+        ],
+        "leave out --meaning-changed",
+      ],
     ] as const) {
       const wrong = await on(...args);
       expect(wrong.code).toBe(2);

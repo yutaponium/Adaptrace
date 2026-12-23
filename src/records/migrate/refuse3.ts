@@ -114,7 +114,7 @@ const stampOf = (root: string, path: string) =>
   `adaptrace migrate ${word(path)} --stamp --by <you> --bundle ${word(root)}`;
 
 const reviewIt = (root: string, path: string): Choice => ({
-  fix: `review ${path} (--meaning-changed when its meaning changed, --keep-requests to leave its review requests)`,
+  fix: `review ${path} (--meaning-changed when its meaning changed; or else --keep-requests to leave its review requests)`,
   command: migrateReviewedCommand(root, path),
 });
 
@@ -245,6 +245,16 @@ export function replacementRefusals(
     Object.hasOwn(bundle.concepts.get(path)?.frontmatter ?? {}, BASELINE_KEY);
   const named = namedBy(bundle);
 
+  // What records a document changed by hand. --stamp does not take one whose
+  // records have to be made anew.
+  const recordOf = (path: string): string => {
+    const anew = formIssues(bundle, [path], {
+      migrated: true,
+      method: V1,
+    }).some((i) => i.remedy.kind === "reviewed");
+    return anew ? migrateReviewedCommand(root, path) : stampOf(root, path);
+  };
+
   // What a person does to a document that is not finalized, so that it is.
   const settle = (path: string): Choice => {
     const f = fate(path);
@@ -256,7 +266,7 @@ export function replacementRefusals(
         migrated: true,
       },
     );
-    const command = generated === null ? stampOf(root, path) : null;
+    const command = generated === null ? recordOf(path) : null;
     return f === "undecided"
       ? {
           fix: `if ${path} was accepted, write that in its state by hand (accepted)`,
@@ -280,7 +290,7 @@ export function replacementRefusals(
       const gone = isRetired(bundle, old);
       const remove: Choice = {
         fix: `remove ${old} from supersedes of ${path} by hand, and leave in its body what it follows, by a link such as [${String(target?.frontmatter.title ?? old)}](/${old})${gone ? `; ${old} stays retired, as one a person cancelled` : ""}${recorded(path) ? `. Once that is recorded, the documents that depend on ${path} are to be reviewed` : ""}`,
-        command: recorded(path) ? stampOf(root, path) : null,
+        command: recorded(path) ? recordOf(path) : null,
       };
       const retire: Choice = {
         fix: `write status: deprecated in ${old} by hand, if it is no longer in effect`,

@@ -3,7 +3,7 @@
 // format 3: stamp's and review's rules, with the hashes and the entries of
 // format 2. The commands of those names write the format of this version.
 import { formIssues, refusalOf, withErrors } from "../../../checks/conformance";
-import { type Failure, why } from "../../../checks/refusal";
+import { type Failure, usageError, why } from "../../../checks/refusal";
 import { type Bundle, type Concept, withFiles } from "../../../core/bundle";
 import {
   comments,
@@ -236,6 +236,13 @@ export function planWholeReview(
   // With keepRequests they wait for a review of their own: what changed for
   // them stays listed (ADR-094).
   const keep = options.keepRequests === true;
+  // As review: the dependents would be reviewed against a meaning whose own
+  // review is still to come.
+  if (keep && options.changed) {
+    return usageError(
+      "--keep-requests leaves the review requests for a review of their own: leave out --meaning-changed (record a change of meaning with adaptrace migrate <document> --stamp)",
+    );
+  }
   if (keep && entries.length === 0) {
     return {
       ...why("nothing-to-keep", path, null),

@@ -511,7 +511,10 @@ export function planVouched(
   for (const path of [...new Set(named)]) {
     const concept = bundle.concepts.get(path);
     if (concept === undefined) continue;
-    const [issue] = formIssues(bundle, [path], { method: V1 });
+    const [issue] = formIssues(bundle, [path], {
+      migrated: true,
+      method: V1,
+    });
     if (issue === undefined) {
       skipped.push({
         path,

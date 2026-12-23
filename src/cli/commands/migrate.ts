@@ -122,6 +122,11 @@ export async function runMigrate({
   if (values["keep-requests"] && !reviewed) {
     throw new UsageError("--keep-requests is for migrate --reviewed");
   }
+  if (values["keep-requests"] && values["meaning-changed"]) {
+    throw new UsageError(
+      "--keep-requests leaves the review requests for a review of their own: leave out --meaning-changed (record a change of meaning with --stamp)",
+    );
+  }
   if (stamp && reviewed) {
     throw new UsageError(
       "--stamp records a change that is no review: give either --stamp or --reviewed",

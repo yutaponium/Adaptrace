@@ -507,6 +507,11 @@ export function registerProposeMigrate(
       if (keepRequests && !reviewed) {
         return failUsage("keepRequests is for reviewed: true");
       }
+      if (keepRequests && meaningChanged) {
+        return failUsage(
+          "keepRequests leaves the review requests for a review of their own: leave out meaningChanged (record a change of meaning with stamp: true)",
+        );
+      }
       if (meaningChanged && !reviewed) {
         return failUsage("meaningChanged is for reviewed: true");
       }

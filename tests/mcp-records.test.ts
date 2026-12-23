@@ -255,6 +255,15 @@ test("propose_migrate proposes what migrate --stamp and --keep-requests write", 
   expect(await cli(b, [...args, "--reviewed", "--keep-requests"])).toBe(0);
   const kept = await proposed({ reviewed: true, keepRequests: true });
   expect(kept).toContain("review_requested:");
+  const changed = await mcp.call("propose_migrate", {
+    path,
+    by: "human:sato",
+    reviewed: true,
+    keepRequests: true,
+    meaningChanged: true,
+  });
+  expect(changed.isError).toBe(true);
+  expect(changed.text).toContain("leave out meaningChanged");
   expect(withoutTimes(kept ?? "")).toBe(
     withoutTimes(await readFile(join(b, path), "utf8")),
   );
