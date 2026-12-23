@@ -103,7 +103,7 @@ export function reviewSteps(
 
 // Strongly connected components (Tarjan, without recursion): node -> the
 // number of its component. A node outside any cycle is a component alone.
-function components(
+export function components(
   nodes: string[],
   next: Map<string, string[]>,
 ): Map<string, number> {

@@ -5,6 +5,7 @@
 // replacement. No date is compared, and nothing is written in a dependent.
 import { createHash } from "node:crypto";
 import type { Bundle, Concept } from "./bundle";
+import { components } from "./impact";
 import {
   amendedBy,
   followed,
@@ -295,7 +296,9 @@ export interface ToReview {
   verdict: "review" | "unknown";
   // Its own dependencies that changed, are not known, or are not compared.
   targets: TargetState[];
-  // The documents it rests on that have to be reviewed first, by path.
+  // The documents it rests on that have to be reviewed first, by path. Of
+  // those that rest on each other, one nearer to a change comes first, so that
+  // no two wait for each other.
   after: string[];
 }
 
@@ -418,15 +421,33 @@ export function needsReview(lc: Lifecycle, start?: string): ToReview[] {
     if (own.some((s) => s.state === "changed")) mark(path, "review");
     else if (own.some((s) => s.state !== "same")) mark(path, "unknown");
   }
-  for (let at = queue.pop(); at !== undefined; at = queue.pop()) {
+  // How far each is from a change of its own: the queue is walked in order,
+  // with what is added to it on the way.
+  const steps = new Map(queue.map((path) => [path, 0]));
+  const next = new Map<string, string[]>();
+  for (const at of queue) {
+    const step = (steps.get(at) ?? 0) + 1;
     for (const path of viewers.get(at)?.keys() ?? []) {
       if (start !== undefined && !reached.has(path)) continue;
       if (retired(path)) continue;
       mark(path, "review");
+      if (!steps.has(path)) steps.set(path, step);
       found.get(path)?.after.push(at);
+      const on = next.get(at) ?? [];
+      on.push(path);
+      next.set(at, on);
     }
   }
+  // Two amendments of one document see each other through it, and so rest on
+  // each other, as those in a cycle of dependencies do.
+  const ring = components([...found.keys()], next);
+  const isFirst = (at: string, path: string) =>
+    ring.get(at) !== ring.get(path) ||
+    (steps.get(at) ?? 0) < (steps.get(path) ?? 0);
   return [...found.values()]
-    .map((f) => ({ ...f, after: f.after.sort() }))
+    .map((f) => ({
+      ...f,
+      after: f.after.filter((at) => isFirst(at, f.path)).sort(),
+    }))
     .sort((a, b) => (a.path < b.path ? -1 : 1));
 }

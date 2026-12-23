@@ -108,3 +108,4 @@ decision_states:
 - 人が中止した文書には、`superseded_by` を書かない（ADR-143）
 - `amended_by` は、パスのリストとする。1つでもリストで書き、パスの順に並べる
 - 文書の `decision_state` の値と、`decision_states` のキーは、大文字と小文字、前後の空白を区別しない。`decision_states` の値は、`approved`、`rejected`、`deferred` のどれかをそのまま書く。`state` の完了の値（`isDoneState`）と同じである
+- 見直しの対象には、先に見直す文書（`after`）を付ける。互いに影響し合う文書（同じ文書を改定した2つの文書、循環依存）では、変化に近い文書を先とし、同じ近さなら順番を付けない。互いに相手を待つ状態にしないためである

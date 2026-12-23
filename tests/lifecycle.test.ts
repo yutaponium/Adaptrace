@@ -1101,7 +1101,48 @@ describe("what rests on it further away", () => {
       "a.md": item({ depends_on: "/b.md" }),
       "b.md": item({ depends_on: "/a.md" }),
     });
-    expect(list(lc).map(([p]) => p)).toEqual(["a.md", "b.md"]);
+    // Neither waits for the other: both have never been reviewed.
+    expect(list(lc)).toEqual([
+      ["a.md", []],
+      ["b.md", []],
+    ]);
+  });
+
+  test("two amendments of one document do not wait for each other", () => {
+    // What is to review, and after what, once the documents of `at` change.
+    const changed = (also: string[], ...at: string[]) => {
+      const amend = (on: string) =>
+        decision({ depends_on: [on, ...also] }, { amends: "/a.md" });
+      let docs: Docs = {
+        "r.md": item(),
+        "s.md": item(),
+        "a.md": decision(),
+        "m.md": amend("/r.md"),
+        "n.md": amend("/s.md"),
+        "t.md": task({ depends_on: "/a.md" }),
+      };
+      for (const p of ["m.md", "n.md", "m.md", "t.md"])
+        docs = reviewed(docs, p);
+      for (const p of at) docs = { ...docs, [p]: item(recorded(5)) };
+      return Object.fromEntries(list(of(docs)));
+    };
+    const both = ["m.md", "n.md"];
+    // Each sees the other through a.md, when it rests on that as well.
+    const on = ["/a.md"];
+    expect(changed(on, "r.md")).toEqual({
+      "m.md": [],
+      "n.md": ["m.md"],
+      "t.md": both,
+    });
+    expect(changed(on, "s.md")).toEqual({
+      "m.md": ["n.md"],
+      "n.md": [],
+      "t.md": both,
+    });
+    const free = { "m.md": [], "n.md": [], "t.md": both };
+    expect(changed(on, "r.md", "s.md")).toEqual(free);
+    expect(changed([], "r.md", "s.md")).toEqual(free);
+    expect(changed([], "r.md")).toEqual({ "m.md": [], "t.md": ["m.md"] });
   });
 
   test("goes from an amendment to the dependents of what it amends", () => {
