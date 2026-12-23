@@ -4,8 +4,14 @@
 
 ## [Unreleased]
 
+### Added
+
+- `migrate <文書>... --stamp --by <actor>` を加えた。記録のない内容の変更を、見直しとせずに記録する。`migrate <文書> --reviewed` には、見直しの依頼を残す `--keep-requests` を加えた。MCPの `propose_migrate` にも `stamp` と `keepRequests` を加えた。`format: 3` への移行の前に、記録のない変更を記録するために使う（ADR-149）
+- `migrate --format json` とMCPの `propose_migrate` の出力に、`from`、`to`、`next`、`confirm` を加えた
+
 ### Changed
 
+- `migrate <文書> --reviewed` が、規則に合う文書も、記録のない変更があれば受け付けるようにした。これまでは断り、`review` を案内していた（ADR-149）
 - 断る理由のコード `deprecated-document`（`fix-command`）を廃止した（ADR-148、互換性のない変更）。廃止した文書の依存関係を変える `link` は `phase-ask-person`（`ask-person`）、廃止した文書を新しい文書に指定した `supersede` は `phase-not-allowed`（`fix-command`）で断る。どちらも、メッセージで代わりの方法を示す。断る条件は変えていない
 - 既存のファイルを書き換えるコマンド（`stamp`、`review`、`set`、`link`、`supersede`、`migrate`、`health`、`log`、`index`、`config`、`sync`）が、同じディレクトリの一時ファイルに書いてから置き換えるようにした。書き込みの途中で失敗や強制終了があっても、空や途中までのファイルが残らない。書き込む内容と、書き込む前の確認は変えていない。変わる動作は5つある。ディレクトリに書き込む権限がなければ失敗する。ハードリンクは切れる。別のユーザーが所有するファイルの所有者は、実行したユーザーになる（rootを除く）。グループは、そのユーザーが属していれば保つ。ファイルに個別に設定したACLと拡張属性は引き継がない。ACLで制限していたグループが、読み書きできるようになることがあるので、書き換えた後に設定し直す。Windowsでは、ほかのプログラムが開いているファイルを置き換えられず、失敗することがある
 

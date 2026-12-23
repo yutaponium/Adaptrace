@@ -21,7 +21,7 @@ import {
   supersedeToJson,
 } from "../../output";
 import { ackedDocuments, type LinkOption, planLink } from "../../records/link";
-import { planMigrate } from "../../records/migration";
+import { planMigrate } from "../../records/migrate";
 import { proposeFiles } from "../../records/propose";
 import { planReview } from "../../records/review";
 import { planStamp } from "../../records/stamp";
@@ -460,7 +460,7 @@ export function registerProposeMigrate(
     {
       title: "Propose bringing one document to the rules",
       description:
-        "Bring one document of a migrated bundle to the rules of its data format, as adaptrace migrate <document> --by does (ADR-079, ADR-089): the person checked that its content is as its record records, and content_sha256 is added. With reviewed: true, as adaptrace migrate <document> --reviewed does: the person reviewed the document whole; its review requests go, and the review is recorded (verified, or generated with meaningChanged: true). Use it for a document review and stamp refuse for not following the rules. Migrating the whole bundle is for the CLI. Nothing is written; do not apply the result when errors is true (the CLI would not write it).",
+        "Bring one document of a migrated bundle to the rules of its data format, as adaptrace migrate <document> --by does (ADR-079, ADR-089): the person checked that its content is as its record records, and content_sha256 is added. With reviewed: true, as adaptrace migrate <document> --reviewed does: the person reviewed the document whole; its review requests go, and the review is recorded (verified, or generated with meaningChanged: true); with keepRequests: true its review requests stay. With stamp: true, as adaptrace migrate <document> --stamp does: a change of its content that has no record is recorded as it is, without a review (generated). Use it for a document review and stamp refuse for not following the rules. Migrating the whole bundle is for the CLI. Nothing is written; do not apply the result when errors is true (the CLI would not write it).",
       inputSchema: {
         path: z.string(),
         reviewed: z
@@ -473,12 +473,45 @@ export function registerProposeMigrate(
           .describe(
             "With reviewed: true, the review changed the meaning of the body: generated, not verified",
           ),
+        stamp: z
+          .boolean()
+          .optional()
+          .describe(
+            "The content changed without a record, and is recorded as it is, without a review",
+          ),
+        keepRequests: z
+          .boolean()
+          .optional()
+          .describe(
+            "With reviewed: true, the review requests of the document stay, for a review of their own",
+          ),
         by: BY,
         ack: ACK,
       },
       annotations: READ_ONLY,
     },
-    async ({ path, reviewed, meaningChanged, by, ack }) => {
+    async ({
+      path,
+      reviewed,
+      meaningChanged,
+      stamp,
+      keepRequests,
+      by,
+      ack,
+    }) => {
+      if (stamp && reviewed) {
+        return failUsage(
+          "stamp records a change that is no review: give either stamp or reviewed",
+        );
+      }
+      if (keepRequests && !reviewed) {
+        return failUsage("keepRequests is for reviewed: true");
+      }
+      if (keepRequests && meaningChanged) {
+        return failUsage(
+          "keepRequests leaves the review requests for a review of their own: leave out meaningChanged, and record the change of meaning after it with stamp: true",
+        );
+      }
       if (meaningChanged && !reviewed) {
         return failUsage("meaningChanged is for reviewed: true");
       }
@@ -498,6 +531,8 @@ export function registerProposeMigrate(
           {
             named: [found],
             reviewed: reviewed ?? false,
+            stamp: stamp ?? false,
+            keepRequests: keepRequests ?? false,
             meaningChanged: meaningChanged ?? false,
             ack: acked,
             given: false,

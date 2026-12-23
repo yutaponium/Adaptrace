@@ -57,27 +57,27 @@ description: "format: 3 への移行と、共通の判定への切り替えの�
 
 ### Rules for User Story 1
 
-- [ ] T013 [US1] `.adaptrace/decisions/` に、移行の細則のADRを書く。置き換えの組み合わせごとの扱い、`superseded_by` を書く条件、廃止した依存先の扱い、手での修正と記録の方法、移行の前のバンドルを断る範囲、`format: 3` に入った `v1` の文書の扱い、`format` を1段階ずつ進める方法、`Issue` の `state` を `work_state` に移すことを含める（spec.mdのClarifications、R3、R6、R7）。`index.md`、`log.md`、`docs/STATUS.md` の未確定事項も更新する
+- [X] T013 [US1] `.adaptrace/decisions/` に、移行の細則のADRを書く。置き換えの組み合わせごとの扱い、`superseded_by` を書く条件、廃止した依存先の扱い、手での修正と記録の方法、移行の前のバンドルを断る範囲、`format: 3` に入った `v1` の文書の扱い、`format` を1段階ずつ進める方法、`Issue` の `state` を `work_state` に移すことを含める（spec.mdのClarifications、R3、R6、R7）。`index.md`、`log.md`、`docs/STATUS.md` の未確定事項も更新する
 
 ### Tests for User Story 1
 
-- [ ] T014 [P] [US1] `tests/fixtures/migrate-3/refused/` に、断る条件ごとのバンドルを作る。spec.mdの「置き換えの移し方」の断る6行、記録と違う内容、`state` と移し先の重複、予約するキー、読めない文書、安全に書き換えられない文書を、1つずつ含める（FR-003、FR-012）
-- [ ] T015 [US1] `tests/migrate-format3.test.ts` に、移行できる場合のテストを書く。T002の保存した結果との比較（`since` の名前が変わるので、文書と依存先の組で比べる）、書いたキーの値、本文が変わらないこと、もう一度実行しても変わらないこと、1000件が10秒以内に終わることを確認する（SC-001、SC-007）
-- [ ] T016 [US1] `tests/migrate-format3.test.ts` に、断る場合のテストを書く。T014のすべてで、ファイルが変わらず、理由、修正するキー、続けて実行するコマンドが全件示されることを確認する。gitの状態と、gitの外での `--no-git` も確認する（SC-002）
-- [ ] T017 [US1] `tests/remedy.test.ts` に、T014の各バンドルで案内どおりに対処すると移行できることのテストを加える（SC-006）
-- [ ] T018 [US1] `tests/migrate-format3.test.ts` に、計画を文書の途中まで書いた状態のテストを加える。書き込みのコマンドの表示は、T031で同じファイルに加える。`adaptrace.yml` は `format: 2` のままで、元に戻す手順が示され、再実行は何も書かずに断ることを確認する（FR-004）
+- [X] T014 [P] [US1] `tests/fixtures/migrate-3/refused/` に、断る条件ごとのバンドルを作る。spec.mdの「置き換えの移し方」の断る6行、記録と違う内容、`state` と移し先の重複、予約するキー、読めない文書、安全に書き換えられない文書を、1つずつ含める（FR-003、FR-012）
+- [X] T015 [US1] `tests/migrate-format3.test.ts` に、移行できる場合のテストを書く。T002の保存した結果との比較（`since` の名前が変わるので、文書と依存先の組で比べる）、書いたキーの値、本文が変わらないこと、もう一度実行しても変わらないこと、1000件が10秒以内に終わることを確認する（SC-001、SC-007）
+- [X] T016 [US1] `tests/migrate-format3.test.ts` に、断る場合のテストを書く。T014のすべてで、ファイルが変わらず、理由、修正するキー、続けて実行するコマンドが全件示されることを確認する。gitの状態と、gitの外での `--no-git` も確認する（SC-002）
+- [X] T017 [US1] `tests/remedy.test.ts` に、T014の各バンドルで案内どおりに対処すると移行できることのテストを加える（SC-006）
+- [X] T018 [US1] `tests/migrate-format3.test.ts` に、計画を文書の途中まで書いた状態のテストを加える。書き込みのコマンドの表示は、T031で同じファイルに加える。`adaptrace.yml` は `format: 2` のままで、元に戻す手順が示され、再実行は何も書かずに断ることを確認する（FR-004）
 
 ### Implementation for User Story 1
 
-- [ ] T019 [US1] `src/records/migration.ts`、`src/records/migrate.ts`、`src/records/backfill.ts` を、`src/records/migrate/index.ts` と `src/records/migrate/format1.ts` に移す。動作は変えない
-- [ ] T020 [US1] `src/records/migrate/index.ts` で、`format` を1段階ずつ進める。`src/core/config.ts` の `configText` は、書く版を引数で受け取る形にする。`format` がないか `1` のバンドルでは `format: 2` までを書き、次に実行するコマンドを示す。`tests/migrate.test.ts` で確認する（ER-015、R7）
-- [ ] T021 [US1] `src/records/migrate/format2/` を作り、`src/core/seen.ts` の比較と書き込み、`v1` のハッシュ、`format: 2` の廃止と置き換え先の判定を写す。`scripts/check-deps.ts` に、`src/records/migrate/` の外からの読み込みを断る検査を加え、`tests/check-deps.test.ts` で確認する（R1、ER-015）
-- [ ] T022 [US1] `src/records/migrate/to3.ts` に、状態と `finalized` の移し方を作る。移し先はER-005、書く条件はER-003に従う。移し先が決まらないものは、`data-model.md` の「移行の計画.confirm」に入れる（FR-008、FR-010、FR-013）
-- [ ] T023 [US1] `src/records/migrate/to3.ts` に、置き換えの組み合わせの判定と、写しの書き込みを加える。写しの値は `src/core/lifecycle.ts` の `copiesOf` から求める（FR-012）
-- [ ] T024 [US1] `src/records/migrate/to3.ts` に、`v2` のハッシュと `dependency_versions` の移し方を加える。依存先ごとの扱いはR3に従う（FR-009、FR-011、ER-007、ER-008）
-- [ ] T025 [US1] `src/records/migrate/verify.ts` に `meaningChanges` を作り、`to3.ts` の計画の最後で呼ぶ。違いがあれば `migration-changes-meaning` で断る。コードは `src/checks/refusal.ts` に加える（R2）
-- [ ] T026 [US1] `src/records/migrate/to3.ts` に、前提の確認を加える。断る理由は、`data-model.md` の「移行の計画.refused」の形で全件集める。計画の全体は「移行の計画.changes」「移行の計画.config」に従う（FR-002、FR-003）
-- [ ] T027 [US1] `src/records/migrate/index.ts` と `src/cli/commands/migrate.ts` に、`format: 2` での `--stamp` と `--keep-requests` を加える。`src/mcp/tools/records.ts` の `propose_migrate` にも、`stamp` と `keep_requests` を加える。`src/cli/usage.ts`、`tests/migrate.test.ts`、`tests/mcp-records.test.ts` も更新する（FR-006、`contracts/cli.md` の `migrate`、`contracts/mcp.md`）
+- [X] T019 [US1] `src/records/migration.ts`、`src/records/migrate.ts`、`src/records/backfill.ts` を、`src/records/migrate/index.ts` と `src/records/migrate/format1.ts` に移す。動作は変えない
+- [X] T020 [US1] `src/records/migrate/index.ts` で、`format` を1段階ずつ進める。`src/core/config.ts` の `configText` は、書く版を引数で受け取る形にする。`format` がないか `1` のバンドルでは `format: 2` までを書き、次に実行するコマンドを示す。`tests/migrate.test.ts` で確認する（ER-015、R7）
+- [X] T021 [US1] `src/records/migrate/format2/` を作り、`src/core/seen.ts` の比較と書き込み、`v1` のハッシュ、`format: 2` の廃止と置き換え先の判定を写す。`scripts/check-deps.ts` に、`src/records/migrate/` の外からの読み込みを断る検査を加え、`tests/check-deps.test.ts` で確認する（R1、ER-015）
+- [X] T022 [US1] `src/records/migrate/to3.ts` に、状態と `finalized` の移し方を作る。移し先はER-005、書く条件はER-003に従う。移し先が決まらないものは、`data-model.md` の「移行の計画.confirm」に入れる（FR-008、FR-010、FR-013）
+- [X] T023 [US1] `src/records/migrate/to3.ts` に、置き換えの組み合わせの判定と、写しの書き込みを加える。写しの値は `src/core/lifecycle.ts` の `copiesOf` から求める（FR-012）
+- [X] T024 [US1] `src/records/migrate/to3.ts` に、`v2` のハッシュと `dependency_versions` の移し方を加える。依存先ごとの扱いはR3に従う（FR-009、FR-011、ER-007、ER-008）
+- [X] T025 [US1] `src/records/migrate/verify.ts` に `meaningChanges` を作り、`to3.ts` の計画の最後で呼ぶ。違いがあれば `migration-changes-meaning` で断る。コードは `src/checks/refusal.ts` に加える（R2）
+- [X] T026 [US1] `src/records/migrate/to3.ts` に、前提の確認を加える。断る理由は、`data-model.md` の「移行の計画.refused」の形で全件集める。計画の全体は「移行の計画.changes」「移行の計画.config」に従う（FR-002、FR-003）
+- [X] T027 [US1] `src/records/migrate/index.ts` と `src/cli/commands/migrate.ts` に、`format: 2` での `--stamp` と `--keep-requests` を加える。`src/mcp/tools/records.ts` の `propose_migrate` にも、`stamp` と `keepRequests` を加える。`src/cli/usage.ts`、`tests/migrate.test.ts`、`tests/mcp-records.test.ts` も更新する（FR-006、`contracts/cli.md` の `migrate`、`contracts/mcp.md`）
 
 **Checkpoint**: 移行の部品のPR。`FORMAT` は `2` のままで、`format: 3` への計画はテストからだけ使う
 

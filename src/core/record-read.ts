@@ -4,7 +4,13 @@
 // the write checks read them without the checks of the bundle (ADR-132).
 import type { Concept } from "./bundle";
 import type { Frontmatter } from "./frontmatter";
-import { baselineHash, conceptHash, recordHash, sameHash } from "./hash";
+import {
+  baselineHash,
+  conceptHash,
+  HASH_METHOD,
+  recordHash,
+  sameHash,
+} from "./hash";
 import { recordTime, timeOf } from "./stamps";
 
 // The latest records of a document: the entries of generated and verified
@@ -87,14 +93,15 @@ export function wellFormedRecord(entry: unknown): boolean {
 // every newest entry has a hash, and one of them is the content now.
 export function legacyBaseline(
   concept: Pick<Concept, "frontmatter" | "body" | "path">,
+  method = HASH_METHOD,
 ): boolean {
   const fm = concept.frontmatter;
-  if (baselineHash(fm).kind !== "none") return false;
+  if (baselineHash(fm, method).kind !== "none") return false;
   const newest = newestEntries(fm).map(recordHash);
   if (newest.length === 0 || newest.some((r) => r.kind !== "hash")) {
     return false;
   }
-  const now = conceptHash(concept);
+  const now = conceptHash(concept, method);
   return newest.some((r) => r.kind === "hash" && sameHash(r.hash, now));
 }
 
@@ -106,13 +113,14 @@ export function legacyBaseline(
 // after them, or cannot be read.
 export function backfillable(
   concept: Pick<Concept, "frontmatter" | "body" | "path">,
+  method = HASH_METHOD,
 ): boolean {
   const fm = concept.frontmatter;
   const latest = latestRecords(fm);
   const requests = fm.review_requested;
   if (
     latest.length === 0 ||
-    baselineHash(fm).kind !== "none" ||
+    baselineHash(fm, method).kind !== "none" ||
     !(
       requests === undefined ||
       requests === null ||
@@ -132,6 +140,6 @@ export function backfillable(
     return false;
   }
   const legacy = newest.flatMap((r) => (r.kind === "hash" ? [r.hash] : []));
-  const now = conceptHash(concept);
+  const now = conceptHash(concept, method);
   return legacy.length === 0 || legacy.some((h) => sameHash(h, now));
 }

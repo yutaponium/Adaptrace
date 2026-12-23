@@ -11,7 +11,7 @@ import { code, escapeMarkdown } from "./core/text";
 import type { AssessContext } from "./llm/assess";
 import type { Assessment } from "./llm/llm";
 import type { LinkChange } from "./records/link";
-import type { MigratePlan } from "./records/migration";
+import type { MigratePlan } from "./records/migrate";
 import type { ReviewChange } from "./records/review";
 import type { StampPlan } from "./records/stamp";
 import type { SupersedePlan } from "./records/supersede";
@@ -427,6 +427,8 @@ export interface MigrateResult {
 export function migrateToJson(result: MigrateResult): Record<string, unknown> {
   const { plan } = result;
   return {
+    from: plan.from,
+    to: plan.to,
     documents: plan.changes.map((c) => ({
       path: c.path,
       steps: c.steps,
@@ -442,6 +444,10 @@ export function migrateToJson(result: MigrateResult): Record<string, unknown> {
           },
     notes: plan.notes,
     remaining: plan.remaining,
+    // As the other commands: only when it is refused (ADR-107).
+    ...(plan.refused.length > 0 ? { refused: plan.refused } : {}),
+    confirm: plan.confirm,
+    next: plan.next,
     newIssues: result.newIssues,
     writeError: result.writeError,
   };

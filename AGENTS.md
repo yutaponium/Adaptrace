@@ -47,7 +47,7 @@ bun run typecheck    # 型チェック（editors/vscode も含む）
 bun test             # テスト
 bun run package:vscode  # VS Codeの拡張機能のパッケージ（.vsix）を作る
 bun src/cli.ts validate .adaptrace   # このリポジトリ自身のバンドルを検証する（CI でも実行）
-bun src/cli.ts migrate <バンドル>    # バンドルをこのバージョンのデータ形式にそろえる（ADR-082。`<文書>... --by` で人の確認からハッシュを追加、`--reviewed` で人の見直しを記録）
+bun src/cli.ts migrate <バンドル>    # バンドルをこのバージョンのデータ形式にそろえる（ADR-082。`<文書>... --by` で人の確認からハッシュを追加、`--reviewed` で人の見直し、`--stamp` で見直しでない変更を記録）
 bun src/cli.ts impact <文書> / stale # 影響分析と陳腐化の検出
 bun src/cli.ts health               # 依存関係を整理する提案（廃止した文書への依存、冗長な依存、孤立した文書。`--keep` で残す判断を記録）
 bun src/cli.ts unrecorded           # どの文書からも指されていないファイルの一覧（`--root` で範囲、`adaptrace.yml` の `unrecorded_exclude` で除外）

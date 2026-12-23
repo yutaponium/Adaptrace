@@ -412,7 +412,7 @@ dependency_versions:
   - `validate` のエラーがある。依存先の文書がないだけの文書は含めません。`link` で外せるためです
 - 記録のない文書は、規則に合う文書として扱います。新しく書いた文書は、`stamp` で記録します
 - 初回の移行で `adaptrace.yml` を書かなかったとき（`--write` がないか、書き込みに失敗したとき）は、示す案内が移行の後に使うものであることを、見出しに示します
-- 移行前のバンドルでは、文書を指定した `migrate` は断ります。先にバンドル全体の `migrate` を実行します。gitの日時とハッシュを、人の記録より先に取るためです
+- `adaptrace.yml` がないバンドルと、`format: 1` のバンドルでは、文書を指定した `migrate` は断ります。先にバンドル全体の `migrate` を実行します。gitの日時とハッシュを、人の記録より先に取るためです
 - 移行が済んだバンドル（`adaptrace.yml` がこのバージョンの版）では、バンドル全体の `migrate` は、項目の `sha256` から `content_sha256` を追加するだけです（ADR-086）。ほかは書かず、規則に合わない文書を、理由ごとの対処の案内とともに示します（ADR-084）。新しい文書は、`stamp` で記録します
 - `adaptrace migrate <文書>... --by <actor>` は、移行が済んだバンドルで、人の確認を根拠に `content_sha256` を追加します（下の「ハッシュの追加」）。gitでは確認しません。日時は書きません。ハッシュを追加した文書は、そのときから版を持つので、比べられるようになります。その文書の項目と、その文書の依存元が持つ項目のうち、まだないものを、移行のときと同じく日時から書きます
 - `adaptrace migrate <文書> --reviewed --by <actor>` は、人が文書の全体を見直したことを根拠に、記録を作り直します（ADR-084）。`review` と同じく、文書は1つだけ指定します
@@ -425,15 +425,19 @@ dependency_versions:
     - 記録の後に、タイトル、依存関係のキー、`sources` を手で変えたとき。`set` が `title` と `sources` の変更を `generated` で記録するのと同じです（ADR-078）。判定には `content_sha256` を使います。`content_sha256` がなければ、v2.xが最も新しい項目に書いた `sha256` を使います。どちらもなく判定できないときは、`verified` に記録します。キーを変えたなら `--meaning-changed` を付けます
   - `review` と違い、記録の後に手で変えた内容やキーがあっても断りません。人が文書の全体を見直したためです（メンテナーの判断、2026-12-09）
   - `created` のない文書には、元の記録（`generated` と `verified`）と新しい記録のうち、最も古い記録の `by` と `at` で `created` を書きます。削除する記録も含めます。旧形式の `timestamp` は `by` がないので含めません。`created` は内容の日時より後にしないためです。日時を移行できなかった文書に、ほかに `created` を書くコマンドがないためです
-  - 断るのは次の文書です。規則に合い、内容の日時（`generated` か `timestamp`）があり、旧形式の `timestamp` がない文書（見直しは `review` で記録します）、`validate` のエラーがある文書（手で修正します）、後のバージョンが書いた `content_sha256` がある文書（Adaptraceを更新します）、フロントマターを安全に書き換えられない文書（コメントや引用符のあるキーなど。手で修正します）です
+  - 断るのは次の文書です。規則に合い、記録のない変更も旧形式の `timestamp` もなく、内容の日時（`generated` か `timestamp`）がある文書（見直しは `review` で記録します）、`validate` のエラーがある文書（手で修正します）、後のバージョンが書いた `content_sha256` がある文書（Adaptraceを更新します）、フロントマターを安全に書き換えられない文書（コメントや引用符のあるキーなど。手で修正します）です
   - 記録の後に変わった依存先があれば、`--ack` で確認を求めます。`generated` に記録するときも同じです（下の「`verified` を書く前の確認」）
   - `--meaning-changed` を付けたのに、内容が `content_sha256` と同じ文書も断ります。ただし、最後の見直しの後に変わった依存先（`stale` の `older-than-dependency`）か、見直しの依頼がある文書は断りません。`review` と同じです（[ADR-098](../../.adaptrace/decisions/adr-098-meaning-without-body.md)）
+  - `--keep-requests` を付けると、見直しの依頼を残します。記録するキーは上の決まりで選ぶので、タイトル、依存関係のキー、`sources` を手で変えた文書では、依頼を残したまま `generated` に記録します。`stamp` が依頼を残すのと同じです。依頼がなければ、`nothing-to-keep` で断ります。`--meaning-changed` と同時に指定するのは、使い方の誤りです
+- `adaptrace migrate <文書>... --stamp --by <actor>` は、記録のない内容の変更を、見直しとせずに `generated` に記録します（[ADR-149](../../.adaptrace/decisions/adr-149-format3-migration-rules.md)）。`stamp` と同じ決まりに従い、`format: 2` の形式で書きます。内容が最新の記録から変わっていない文書は、`no-change-since-record` で断ります。`--reviewed` と同時に指定するのは、使い方の誤りです
 - `adaptrace.yml` の `format` がこのバージョンより新しいときと、`adaptrace.yml` を読めないときは、断ります（終了コード1）
 - 指定したディレクトリを、バンドルのルートとして扱います。バンドルのルートの印は、`adaptrace.yml` と、`okf_version` を書いた `index.md` です（[ADR-083](../../.adaptrace/decisions/adr-083-bundle-root.md)）。`log.md` は、OKFではどの階層にも置け、プロジェクトのファイルの場合もあるので、印として使いません
 - 上の階層に印があるとき、指定したディレクトリはバンドルの中のディレクトリなので、使い方の誤り（終了コード2）にします。下の階層に印があるときも、別のバンドルを含むディレクトリなので、使い方の誤りにします。指定したディレクトリに印があっても同じです。`--write` の有無にかかわらず、位置引数でも `--bundle` でも同じです。そのディレクトリに `adaptrace.yml` を作らないためです
 - 上の階層は、gitのリポジトリの中ではリポジトリのルートまで、gitの外ではファイルシステムのルートまで確認します。パスはシンボリックリンクを解決してから比べます。どちらの印もない古いバンドルの中のディレクトリを指定した場合は、検出できません
 - 既定では差分を示すだけです。`--write` を付けると、文書と `adaptrace.yml` を書き込みます。`--by` は `modified` の `by` で、既定は `adaptrace/<バージョン>` です。文書を指定するときは必須です
-- `--format json` は、`documents`（文書ごとの `path`、行った処理の `steps`、`written`）、`config`、`notes`（処理しなかった文書と理由）、`remaining` を返します。`remaining` は規則に合わない文書の一覧で、`path`、`reason`、`remedy` を持ちます。`remedy` は対処の種類です（ADR-084）。`kind` は `migrate`、`reviewed`、`hand`、`update` のどれかで、`hand` では手で修正する内容を `fix` に書きます。`migrate` の `whole` が `true` のときは、バンドル全体の `migrate` を実行します。処理が残した文書では、`note` の理由に合う対処を書きます。処理が残した文書には、その理由を `note` に書きます。`config` の `written` が `false` のときは、移行がまだ済んでいないので、`remedy` は移行の後に使います
+- `--format json` は、`from` と `to`（移行の前と後の `format`。`adaptrace.yml` がなければ `from` は `null`）、`documents`（文書ごとの `path`、行った処理の `steps`、`written`）、`config`、`notes`（処理しなかった文書と理由）、`remaining` を返します。`remaining` は規則に合わない文書の一覧で、`path`、`reason`、`remedy` を持ちます。`remedy` は対処の種類です（ADR-084）。`kind` は `migrate`、`reviewed`、`hand`、`update` のどれかで、`hand` では手で修正する内容を `fix` に書きます。`migrate` の `whole` が `true` のときは、バンドル全体の `migrate` を実行します。処理が残した文書では、`note` の理由に合う対処を書きます。処理が残した文書には、その理由を `note` に書きます。`config` の `written` が `false` のときは、移行がまだ済んでいないので、`remedy` は移行の後に使います
+  - `next` は、続けて移行するコマンドです。移行は `format` を1つずつ進めます。続きがなければ `null` です
+  - `format: 3` への移行（v4.0で使う）では、断る理由を `refused` に全件示します（下の「断るときの出力」）。項目には、`keys`（修正するキーと今の値）と `choices`（対処の `fix` と、続けて実行する `command`）を加えます。`confirm` は、移行の後に人が確認する項目です。`kind`、`path`、`message` を持ちます。`kind` は `decision-unknown`、`state-left`、`not-finalized`、`retired-dependency` のどれかで、`retired-dependency` は廃止した依存先を `about` に持ちます
 
 #### 日時の書き方
 
@@ -568,8 +572,8 @@ if you checked that its content is as its record records, add the hash with adap
 | `migrate-document` | `migrate <文書>` で記録する（上の「共通の検査」） | `record-without-hash`、`record-to-review` |
 | `migrate-bundle` | バンドル全体を `migrate` で移行する | `no-config`、`older-format`、`bundle-not-migrated` |
 | `update-adaptrace` | Adaptraceを更新する | `newer-format`、`record-from-later-version` |
-| `fix-by-hand` | 人がファイルを直す | `unsafe-edit`（コメントや引用符のあるキー、読み直すとリンクが計画と違う `index.md`）、`unreadable-frontmatter`、`future-date`、`validate-errors`、`record-to-fix`、`phase-fix-by-hand`（ファイルか記録が、文書の段階に合わない。v4.0で使う）、`invalid-config`、`no-parent-index`（`index` が新しい `index.md` をリンクする親の `index.md` がない）、`draft-has-errors`、`draft-exists`、`draft-record-invalid`（LLMが作った下書き）、`record-has-errors`（`stamp` と `migrate` の記録が `validate` のエラーになる） |
-| `ask-person` | メッセージに示した対処から、人が選ぶ。`command` は `null` | `phase-ask-person`（文書の段階では、その操作ができない。代わりの方法が2つ以上ある）、`review-without-record`（内容をそのまま `stamp` で記録するか、意味が変わったなら `--meaning-changed` を付ける）、`no-timezone`（利用者にタイムゾーンを確認し、`--timezone` で渡す）、`body-exists`（`.body` を利用者に示し、渡すか削除するかを尋ねる） |
+| `fix-by-hand` | 人がファイルを直す | `unsafe-edit`（コメントや引用符のあるキー、読み直すとリンクが計画と違う `index.md`）、`unreadable-frontmatter`、`future-date`、`validate-errors`、`record-to-fix`、`phase-fix-by-hand`（ファイルか記録が、文書の段階に合わない。v4.0で使う）、`migration-changes-meaning`（移行すると、文書の廃止、置き換え先、見直しの対象のどれかが変わる。v4.0で使う）、`invalid-config`、`no-parent-index`（`index` が新しい `index.md` をリンクする親の `index.md` がない）、`draft-has-errors`、`draft-exists`、`draft-record-invalid`（LLMが作った下書き）、`record-has-errors`（`stamp` と `migrate` の記録が `validate` のエラーになる） |
+| `ask-person` | メッセージに示した対処から、人が選ぶ。`command` は `null` | `phase-ask-person`（文書の段階では、その操作ができない。代わりの方法が2つ以上ある）、`replacement-to-fix`（置き換えの記録を、`format: 3` に同じ意味で移せない。対処は `choices` に示す。v4.0で使う）、`review-without-record`（内容をそのまま `stamp` で記録するか、意味が変わったなら `--meaning-changed` を付ける）、`no-timezone`（利用者にタイムゾーンを確認し、`--timezone` で渡す）、`body-exists`（`.body` を利用者に示し、渡すか削除するかを尋ねる） |
 | `nothing-to-do` | 変える必要がない。指定を確認する | `nothing-to-change`、`nothing-to-record`、`no-change-since-record`、`dependency-exists`、`no-duplicate-dependency`、`already-kept`、`phase-nothing-to-do`（文書が、すでにその段階にある。v4.0で使う） |
 
 ### 記録の更新（`adaptrace stamp`）
@@ -1500,7 +1504,7 @@ stdioのMCPサーバーとして起動します（[ADR-012](../../.adaptrace/dec
 | `propose_link` | `adaptrace link` の案。`path`、`add` と `remove`（`{ key, to }` のリスト）、`reviewed`、`meaningChanged`、`by`（必須）、`ack` を受け取る（[ADR-076](../../.adaptrace/decisions/adr-076-mcp-write-tools.md)、[ADR-093](../../.adaptrace/decisions/adr-093-link-meaning-changed.md)） |
 | `propose_review` | `adaptrace review` の案（[ADR-077](../../.adaptrace/decisions/adr-077-review-command.md)）。`path`、`body`、`meaningChanged`、`because`、`files`、`keepRequests`、`by`（必須）、`ack` を受け取る。v2.xの `propose_settle` の代わりに使う（[ADR-089](../../.adaptrace/decisions/adr-089-record-commands.md)） |
 | `propose_stamp` | `adaptrace stamp` の案。`paths`、`by`（必須）を受け取る。見直しでない内容の変更の記録に使う。v2.xの `verified` と `ack` は削除し、指定すると断る（ADR-089） |
-| `propose_migrate` | `adaptrace migrate <文書> --by` の案。`--reviewed` の案も作る（[ADR-089](../../.adaptrace/decisions/adr-089-record-commands.md)）。`path`（文書1つ）、`reviewed`、`meaningChanged`、`by`（必須）、`ack` を受け取る。`meaningChanged` と `ack` は `reviewed: true` のときだけ使える。規則に合わない文書を、MCPだけで規則に合わせるために使う。バンドル全体の移行は、CLIの `migrate` で行う。`migrate --format json` の内容に、`diffs` と `errors` を加えて返す |
+| `propose_migrate` | `adaptrace migrate <文書> --by` の案。`--reviewed` の案も作る（[ADR-089](../../.adaptrace/decisions/adr-089-record-commands.md)）。`path`（文書1つ）、`reviewed`、`meaningChanged`、`keepRequests`、`stamp`、`by`（必須）、`ack` を受け取る。`meaningChanged`、`keepRequests`、`ack` は `reviewed: true` のときだけ使える。`stamp: true` は `--stamp` の案を作る。規則に合わない文書を、MCPだけで規則に合わせるために使う。バンドル全体の移行は、CLIの `migrate` で行う。`migrate --format json` の内容に、`diffs` と `errors` を加えて返す |
 | `propose_supersede` | `adaptrace supersede` の案。`old`、`new`、`by` を受け取る |
 
 `propose_document` と `propose_update` は、次を返します。

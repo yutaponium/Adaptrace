@@ -117,14 +117,22 @@ function toConcept(
   path: string,
   text: string,
   parsed: { frontmatter: Frontmatter; body: string; bodyLine: number },
+  // The document before the change, if there was one.
+  was?: Concept,
 ): Concept {
+  const moved = parsed.bodyLine - 1 - (was?.frontmatterLines.length ?? 0);
   return {
     path,
     id: path.replace(/\.md$/, ""),
     frontmatter: parsed.frontmatter,
     frontmatterLines: text.split(/\r?\n/).slice(0, parsed.bodyLine - 1),
     body: parsed.body,
-    links: extractLinks(parsed.body, parsed.bodyLine),
+    // A change of the frontmatter alone only moves the lines of the links:
+    // the body is not parsed again, which takes most of the time.
+    links:
+      was !== undefined && was.body === parsed.body
+        ? was.links.map((l) => ({ ...l, line: l.line + moved }))
+        : extractLinks(parsed.body, parsed.bodyLine),
   };
 }
 
@@ -152,7 +160,12 @@ export function withFiles(
     } else {
       next.concepts.set(
         path,
-        toConcept(path, text, { ...parsed, frontmatter: parsed.frontmatter }),
+        toConcept(
+          path,
+          text,
+          { ...parsed, frontmatter: parsed.frontmatter },
+          bundle.concepts.get(path),
+        ),
       );
     }
   }

@@ -4,8 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { missingDateIssues } from "../src/checks/drift";
 import { loadBundle } from "../src/core/bundle";
-import { gitCheck } from "../src/records/backfill";
-import { migrateDates } from "../src/records/migrate";
+import { gitCheck, migrateDates } from "../src/records/migrate/format1";
 
 const DOC = (fm: string, body: string) =>
   `---\ntype: Requirement\ntitle: A\n${fm}---\n\n# A\n\n${body}\n`;

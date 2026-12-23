@@ -71,6 +71,13 @@ export function withModified(text: string, stamp: Stamp): string {
   );
 }
 
+// The same, but that a later modified (an --at in the past) does not go back.
+export function withModifiedForward(text: string, stamp: Stamp): string {
+  const parsed = parseDocument(text);
+  const now = parsed.ok ? recordTime(parsed.frontmatter?.modified) : Number.NaN;
+  return now > Date.parse(stamp.at) ? text : withModified(text, stamp);
+}
+
 // JSON with the keys of objects in order, so the order they were written
 // in does not matter. Undefined reads as null.
 export function canonical(value: unknown): string {

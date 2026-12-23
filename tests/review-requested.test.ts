@@ -8,7 +8,7 @@ import { loadBundle } from "../src/core/bundle";
 import { addReviewRequest } from "../src/core/frontmatter";
 import { documentHash } from "../src/core/hash";
 import { openReviewRequests } from "../src/core/history";
-import { migrateDates } from "../src/records/migrate";
+import { migrateDates } from "../src/records/migrate/format1";
 import { hashRecords } from "./hashed";
 
 // Review requests for documents Adaptrace rewrote (ADR-065).

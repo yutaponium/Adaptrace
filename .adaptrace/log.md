@@ -1,5 +1,9 @@
 # 変更履歴
 
+## 2026-12-24
+
+* **Create**: [ADR-149](/decisions/adr-149-format3-migration-rules.md) を作成した。`format: 3` への移行の細則を決める。置き換えの組み合わせごとの扱い、手での修正と記録の方法、廃止した依存先の扱いを含む（メンテナーの判断）
+
 ## 2026-12-23
 
 * **Create**: [ADR-148](/decisions/adr-148-codes-by-action.md) を作成した。段階を理由に断るコードを、対処の種類ごとに `phase-not-allowed`、`phase-fix-by-hand`、`phase-ask-person`、`phase-nothing-to-do` に分け、`deprecated-document` を廃止する（メンテナーの判断）

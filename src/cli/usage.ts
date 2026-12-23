@@ -20,7 +20,9 @@ Commands:
                       on your word that the content is as recorded; migrate <document>
                       --reviewed: you reviewed it whole: its records are made anew (review
                       requests, the legacy timestamp and records without by or a readable
-                      at go) and the content is recorded
+                      at go) and the content is recorded; migrate <document>... --stamp
+                      --by <you>: a change of the content without a record is recorded as it
+                      is, without a review
   graph [bundle]      Print the dependency graph
   impact <document>   List documents to review when <document> changes
   assess <document>   Show what changed for each direct dependent of <document>;
@@ -156,8 +158,12 @@ Options:
                       generated, so its dependents are to be reviewed
   --no-git            migrate: migrate a bundle outside git without dates and hashes
                       from git
-  --keep-requests     review: a wording fix while the review requests wait for their
-                      review: verified, and no request is settled
+  --keep-requests     review, migrate --reviewed: a wording fix while the review requests
+                      wait for their review: verified, and no request is settled (migrate:
+                      generated where the title, a dependency or sources was changed by
+                      hand, or the records are made anew)
+  --stamp             migrate: record the change of the named documents (generated), which
+                      nobody reviewed
   --expect-sha256 <hex>
                       review, stamp: write only if what the record is planned from (the
                       documents, those their dependency keys name, and the other files

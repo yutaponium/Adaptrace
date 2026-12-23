@@ -2,7 +2,7 @@
 // documents with no date, and content changed without a new date, told by
 // content_sha256 (ADR-064, ADR-086). A document without one is not
 // checked, and validate says so (v3.0.0). git is read only by migrate
-// (src/records/migration.ts) and assess.
+// (src/records/migrate/) and assess.
 
 import { posix } from "node:path";
 import { type Bundle, type Concept, findLine } from "../core/bundle";
