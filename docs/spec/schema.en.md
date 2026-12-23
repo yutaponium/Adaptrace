@@ -521,7 +521,7 @@ A command that rewrites an existing file writes the content to a temporary file 
 - Hard links are broken: the file under the other name keeps the old content
 - The owner of a file that another user owns becomes the user who runs the command. The group is kept if that user is in it. If not, the group changes too, and the group and others get only the permissions that both had. When root runs it, both are kept
 - ACLs and extended attributes set on the file itself are not carried over. A group that the ACL restricted may then be able to read and write the file. Set the ACL again after the write
-- On Windows, when another program has the file open, the replacement is tried again for about a second. It fails if the file still cannot be replaced, or changed meanwhile
+- On Windows, the write can fail while another program has the file open. Close it there and run the command again
 
 ### Output on a refusal
 

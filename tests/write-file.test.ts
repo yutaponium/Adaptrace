@@ -18,7 +18,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { applySync, type SyncPlan } from "../src/backlog/backlog";
 import { writeChanges } from "../src/cli/shared";
-import { keepAccess, replaceFile, retryBusy } from "../src/core/write-file";
+import { keepAccess, replaceFile } from "../src/core/write-file";
 
 const dirs: string[] = [];
 
@@ -171,34 +171,6 @@ test("a group that cannot be kept does not pass its access on", async () => {
 test("permissions already right are not set again", async () => {
   // Some mounts refuse any chmod.
   expect((await access(0o100600, [10, 20])).changed).toBe(0);
-});
-
-test("a file open elsewhere is tried again, on Windows only", async () => {
-  const busy = Object.assign(new Error("busy"), { code: "EPERM" });
-  let tries = 0;
-  const replace = async () => {
-    if (++tries < 3) throw busy;
-  };
-  const same = async () => true;
-  await retryBusy(replace, same, true);
-  expect(tries).toBe(3);
-  // Saved by the other program meanwhile: its text is not written over.
-  tries = 0;
-  await expect(retryBusy(replace, async () => false, true)).rejects.toThrow(
-    "busy",
-  );
-  expect(tries).toBe(1);
-  tries = 0;
-  await expect(retryBusy(replace, same, false)).rejects.toThrow("busy");
-  expect(tries).toBe(1);
-  // Another error is not waited for.
-  let other = 0;
-  const gone = async () => {
-    other++;
-    throw Object.assign(new Error("gone"), { code: "ENOENT" });
-  };
-  await expect(retryBusy(gone, same, true)).rejects.toThrow("gone");
-  expect(other).toBe(1);
 });
 
 test("writes in the order given, and stops where a write fails", async () => {

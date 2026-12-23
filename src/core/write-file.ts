@@ -67,29 +67,6 @@ export async function keepAccess(
   if ((now.mode & 0o7777) !== mode) await file.chmod(mode);
 }
 
-// On Windows, a file that another program has open for a moment (a virus
-// scanner, an indexer, an editor) cannot be replaced: tried again for about
-// a second. Elsewhere these errors do not pass, so they are thrown at once.
-// That program may have saved the file meanwhile: `unchanged` is asked
-// before each new try, and the first error is thrown if it is not.
-export async function retryBusy(
-  replace: () => Promise<void>,
-  unchanged: () => Promise<boolean>,
-  windows = process.platform === "win32",
-): Promise<void> {
-  for (let wait = 10; ; wait *= 2) {
-    try {
-      return await replace();
-    } catch (e) {
-      const code = (e as NodeJS.ErrnoException).code ?? "";
-      const busy = ["EPERM", "EACCES", "EBUSY"].includes(code);
-      if (!windows || !busy || wait > 640) throw e;
-      await new Promise((done) => setTimeout(done, wait));
-      if (!(await unchanged())) throw e;
-    }
-  }
-}
-
 // The file must be there. A failure is thrown, with the old text kept.
 export async function replaceFile(full: string, text: string): Promise<void> {
   // Through a symbolic link, as reading goes: the link itself stays.
@@ -108,13 +85,9 @@ export async function replaceFile(full: string, text: string): Promise<void> {
     } finally {
       await file.close();
     }
-    await retryBusy(
-      () => rename(temporary, target),
-      async () => {
-        const now = await stat(target);
-        return now.mtimeMs === was.mtimeMs && now.size === was.size;
-      },
-    );
+    // Not tried again when it fails, as on Windows while another program has
+    // the file open: that program may have saved it meanwhile.
+    await rename(temporary, target);
   } catch (e) {
     await unlink(temporary).catch(() => {});
     throw e;
