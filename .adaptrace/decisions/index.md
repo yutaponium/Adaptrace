@@ -138,3 +138,7 @@
 * [ADR-139](adr-139-requirements-and-changes.md) - 要件定義書は項目に分けて持ち、変更要求から版までをつなぐ
 * [ADR-140](adr-140-v4-development.md) - v4.0は、決まりをモデルで検査しながら、専用のブランチで開発する
 * [ADR-141](adr-141-refuse-newer-format.md) - 新しいデータ形式のバンドルは、読み取りのコマンドも断る
+* [ADR-142](adr-142-compare-without-version.md) - 版のない依存先も、効力、改定、行き先は比べる
+* [ADR-143](adr-143-replace-several.md) - 複数の文書を1つで置き換えられるようにし、人の中止を写しで消さない
+* [ADR-144](adr-144-copy-of-unreadable.md) - 写しが読めない文書を指すときは、その文書を判定できないとする
+* [ADR-145](adr-145-copy-out-of-place.md) - 置き換えられない文書に写しがあれば、エラーにして修正を求める

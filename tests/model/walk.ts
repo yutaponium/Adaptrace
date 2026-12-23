@@ -31,7 +31,7 @@ class Bad extends Error {}
 // Whether a document has ended, but for what `me` replaced.
 const gone = (s: State, t: Truth, id: string, me: string): boolean => {
   const d = s.docs[id]!;
-  if (t.next[id]) return t.next[id] !== me;
+  if (t.next[id] && t.next[id] !== me) return true;
   if (t.left.has(id)) return true;
   const up = d.finalized?.result === "accepted" ? d.amends : null;
   return up !== null && gone(s, t, up, me);
@@ -52,7 +52,7 @@ function reads(s: State, t: Truth, id: string, me: string): string {
   );
   return JSON.stringify([
     at,
-    t.meant[at] ?? 0,
+    d.generated === null ? null : (t.meant[at] ?? 0),
     gone(s, t, at, me),
     d.finalized?.result === "rejected",
     by.map((x) => [x.id, reads(s, t, x.id, me)]).sort(),
@@ -79,11 +79,19 @@ function invariants(s: State, t: Truth) {
       throw new Bad(`fixed content changed: ${id}`);
   for (const d of Object.values(s.docs)) {
     if (M.phase(s, d) === "retired" || d.kind === "version") continue;
+    if (d.generated === null) continue; // not compared until it is recorded
     const st = M.stale(s, d);
     for (const w of M.reviewed(s, d)) {
-      const differs = t.read[d.id]?.[w] !== reads(s, t, w, d.id);
+      const now = reads(s, t, w, d.id);
+      // One without a version, not read yet: there is nothing to look at until
+      // something happens to it (ADR-142).
+      const plain = JSON.stringify([w, null, false, false, []]);
+      const read = t.read[d.id]?.[w];
+      const differs = (read ?? (now === plain ? plain : undefined)) !== now;
       if (differs && !st.includes(w))
         throw new Bad(`${d.id} is not told about ${w}`);
+      if (now === plain && !differs && st.includes(w))
+        throw new Bad(`${d.id} is told about ${w}, never recorded`);
       if (differs) count.told++;
       else if (st.includes(w)) count.needless++;
     }
@@ -152,8 +160,13 @@ function agreedCheck(
       }
   }
 }
-// One walk: null, or the commands run and the violation they led to.
-export function walk(n: number, steps: number): string[] | null {
+// One walk: null, or the commands run and the violation they led to. `each`
+// gets the state after every command, also one stopped before the copies.
+export function walk(
+  n: number,
+  steps: number,
+  each: (s: State) => void = () => {},
+): string[] | null {
   seed = Math.imul(n, 0x9e3779b1);
   const log: string[] = [];
   let s: State = { docs: {}, clock: 1 };
@@ -173,6 +186,7 @@ export function walk(n: number, steps: number): string[] | null {
     const r = M.create(s, d);
     if (r.ok) {
       s = M.apply(s, r);
+      each(s);
       readAll(s, t, d.id);
     }
     return r.ok;
@@ -196,7 +210,10 @@ export function walk(n: number, steps: number): string[] | null {
     // goes on from there.
     const stopped = r.ok && r.writes.length > 1 && rnd() < 0.3;
     if (stopped) log.push("  (stopped before the copies)");
-    if (r.ok) s = M.apply(s, r, stopped ? 1 : Infinity);
+    if (r.ok) {
+      s = M.apply(s, r, stopped ? 1 : Infinity);
+      each(s);
+    }
     return r.ok;
   };
   for (const i of ["i1", "i2"]) {
@@ -295,7 +312,8 @@ export function walk(n: number, steps: number): string[] | null {
     () => {
       const [o, like] = [by(() => true)!, by((x) => x.kind !== "version")!];
       const d = M.blank(`y${++k}`, like.kind, s.clock);
-      d[rnd() < 0.5 ? "supersedes" : "amends"] = o.id;
+      if (rnd() < 0.5) d.supersedes = [o.id];
+      else d.amends = o.id;
       const r = M.create(s, d);
       if (r.ok && !(M.needsFinalize(o) && M.needsFinalize(d)))
         throw new Bad(`${d.kind} replaces or amends ${o.kind}`);
@@ -317,6 +335,22 @@ export function walk(n: number, steps: number): string[] | null {
       d.deps = [o.id];
       add(d);
       log.push(`new ${d.id} depends_on=${o.id}`);
+    },
+    // write a document by hand, without a record
+    () => {
+      const o = by((x) => x.kind === "work" && M.phase(s, x) !== "retired");
+      const d = M.blank(`x${++k}`, pick(["work", "decision"] as const)!, 1);
+      d.generated = null;
+      if (o && rnd() < 0.5) d.deps = [o.id];
+      add(d);
+      log.push(`write ${d.id} by hand${d.deps.length ? ` on ${o!.id}` : ""}`);
+      // Something is already built on it.
+      if (rnd() < 0.7) {
+        const x = M.blank(`x${++k}`, "work", s.clock);
+        x.deps = [d.id];
+        add(x);
+        log.push(`new ${x.id} depends_on=${d.id}`);
+      }
     },
     // retire an item for a request
     () => {
@@ -397,7 +431,7 @@ export function walk(n: number, steps: number): string[] | null {
       crash(s, r, `finalize ${v.id}`);
       if (go(`finalize ${v.id}`, r)) {
         t.fixed[v.id] = s.docs[v.id]!.recorded;
-        if (v.supersedes) t.next[v.supersedes] = v.id;
+        for (const old of v.supersedes) t.next[old] = v.id;
       }
     },
   ];
@@ -409,15 +443,15 @@ export function walk(n: number, steps: number): string[] | null {
       const d = M.blank(`d${++k}`, "decision", s.clock);
       const o = by((x) => x.kind === "decision" && M.phase(s, x) !== "retired");
       const w = rnd();
-      if (o && w < 0.4) d.supersedes = o.id;
+      if (o && w < 0.4) d.supersedes = [o.id];
       else if (o && w < 0.8) d.amends = o.id;
       const also = by((x) => x.kind === "decision" && M.inForce(s, x));
-      if (d.supersedes && also && rnd() < 0.3) d.amends = also.id;
+      if (o && w < 0.4 && also && rnd() < 0.3) d.amends = also.id;
       if (rnd() < 0.3) d.deps = ["i1"];
       if (o && rnd() < 0.2) d.deps.push(o.id);
       add(d);
       log.push(
-        `new ${d.id}${d.supersedes ? ` supersedes=${d.supersedes}` : ""}${d.amends ? ` amends=${d.amends}` : ""}`,
+        `new ${d.id}${d.supersedes.length ? ` supersedes=${d.supersedes}` : ""}${d.amends ? ` amends=${d.amends}` : ""}`,
       );
     },
     // new document that depends on a decision
@@ -483,7 +517,8 @@ export function walk(n: number, steps: number): string[] | null {
         if (res === "accepted")
           for (let up = d.amends; up; up = s.docs[up]!.amends)
             if (t.next[up]) throw new Bad(`${d.id} amends what ${up} was`);
-        if (res === "accepted" && d.supersedes) t.next[d.supersedes] = d.id;
+        if (res === "accepted")
+          for (const old of d.supersedes) t.next[old] = d.id;
         // What a memo is told to agree is agreed.
         const now = M.agreed(s);
         if (res === "accepted")
@@ -508,14 +543,78 @@ export function walk(n: number, steps: number): string[] | null {
       if (!d) return;
       const r = M.revoke(s, d.id);
       crash(s, r, `revoke ${d.id}`);
-      const old = d.supersedes;
-      const mine = old && t.next[old] === d.id;
+      const mine = d.supersedes.filter((old) => t.next[old] === d.id);
       if (!go(`revoke ${d.id}`, r)) return;
       t.left.add(d.id);
-      if (!mine) return;
-      delete t.next[old];
-      if (M.phase(s, s.docs[old]!) !== "fixed")
-        throw new Bad(`${old} did not come back`);
+      for (const old of mine) {
+        delete t.next[old];
+        // One a person retired as well stays retired (ADR-143).
+        if ((M.phase(s, s.docs[old]!) === "fixed") === t.left.has(old))
+          throw new Bad(`${old} is not as it was before ${d.id}`);
+      }
+    },
+    // make two decisions into one
+    () => {
+      const free = Object.values(s.docs).filter(
+        (x) => x.kind === "decision" && M.inForce(s, x) && !x.amends,
+      );
+      const o = pick(free);
+      if (!o) return;
+      let two = pick(free.filter((x) => x.id !== o.id));
+      const agree = (d: Doc) => {
+        const r = M.finalize(s, d.id, "accepted");
+        crash(s, r, `finalize ${d.id}`);
+        if (!go(`finalize ${d.id} accepted`, r))
+          throw new Bad(`${d.id} cannot be finalized`);
+        t.fixed[d.id] = d.recorded;
+        for (const old of d.supersedes) t.next[old] = d.id;
+      };
+      if (!two) {
+        two = M.blank(`d${++k}`, "decision", s.clock);
+        add(two);
+        log.push(`new ${two.id}`);
+        agree(two);
+      }
+      if (rnd() < 0.5) {
+        const x = M.blank(`x${++k}`, "work", s.clock);
+        x.deps = [two.id];
+        add(x);
+        log.push(`new ${x.id} depends_on=${two.id}`);
+      }
+      const d = M.blank(`d${++k}`, "decision", s.clock);
+      d.supersedes = [o.id, two.id];
+      add(d);
+      log.push(`new ${d.id} supersedes=${d.supersedes}`);
+      if (rnd() < 0.8) agree(d);
+    },
+    // merge a branch where a decision retired here was replaced
+    () => {
+      const o = by(
+        (x) =>
+          x.kind === "decision" &&
+          M.statusOf(s, x) === "cancelled" &&
+          x.finalized?.result === "accepted" &&
+          !x.amends,
+      );
+      if (!o) return;
+      const d = M.blank(`d${++k}`, "decision", s.clock);
+      d.supersedes = [o.id];
+      d.finalized = {
+        at: s.clock,
+        result: "accepted",
+        revoked: false,
+        supersedes: [o.id],
+        amends: null,
+        members: {},
+      };
+      log.push(`merge ${d.id} supersedes=${o.id}`);
+      s = M.apply(s, { ok: true, writes: [[d.id, d]] });
+      each(s);
+      t.next[o.id] = d.id;
+      t.fixed[d.id] = d.recorded;
+      // Its copies are put right with the next write of it.
+      if (rnd() < 0.5)
+        go(`link ${o.id} --remove x0`, M.link(s, o.id, "x0", true));
     },
     // retire a finalized document
     () => {
@@ -641,7 +740,7 @@ export function walk(n: number, steps: number): string[] | null {
         (x) =>
           M.phase(s, x) === "fixed" &&
           x.finalized?.result === "accepted" &&
-          (x.amends === d.id || x.supersedes === d.id),
+          (x.amends === d.id || x.supersedes.includes(d.id)),
       );
       const r = M.revoke(s, d.id);
       if (!later && !r.ok) throw new Bad(`${d.id} cannot be revoked`);
@@ -653,10 +752,15 @@ export function walk(n: number, steps: number): string[] | null {
   }
 }
 // Violations of many walks, each kind with its shortest walk.
-export function run(walks: number, steps: number, first = 1) {
+export function run(
+  walks: number,
+  steps: number,
+  first = 1,
+  each?: (s: State, walk: number) => void,
+) {
   const found = new Map<string, { n: number; log: string[] }>();
   for (let n = first; n < first + walks; n++) {
-    const l = walk(n, steps);
+    const l = walk(n, steps, each && ((s) => each(s, n)));
     if (!l) continue;
     const key = l.at(-1)!.replace(/\b(i|x|d|m|v|cr)\d+|vz/g, "$1#");
     const f = found.get(key);

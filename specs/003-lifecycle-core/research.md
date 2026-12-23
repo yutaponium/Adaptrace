@@ -62,7 +62,7 @@
 
 変換のしかた：
 
-- モデルの `kind` は、`item` を `Requirement`、`work` を `Task`、`decision` を `Decision`、`memo` を `Agreement`、`cr` を `Change Request`、`version` を `snapshot` のある `Requirements Specification` とする
+- モデルの `kind` は、`item` を `Requirement`、`work` を `Task`、`decision` を `Decision`、`memo` を `Agreement`（却下した `memo` は `Approval`。却下できる型が `Decision` と `Approval` だけのため）、`cr` を `Change Request`、`version` を `snapshot` のある `Requirements Specification` とする
 - モデルの `seen` の値は文字列なので、そのままは比べられない。モデルで `seen` の値が変わった手で、実装の関数を使って項目を作り、以後は持ち越す。こうすると、書いた時点の見え方と今の見え方の比較を、両方で同じ時点について行える
 - モデルの「最初の書き込みの後で止まった状態」も変換する（FR-025）
 - 照合に使う手順は、22件のユースケース、無作為な操作の並び1000通り以上、`lifecycle.test.ts` が直接確認する状態とする

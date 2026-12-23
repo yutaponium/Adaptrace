@@ -50,7 +50,8 @@ dependency_versions:
 
 - 項目のキーは、文書に書いてある依存先のパスである
 - 対象のキーは、`depends_on`、`derived_from`、`satisfies` と、版でない文書を指す `amends` である
-- 1つの項目を1行で書く
+- 1つの項目を1行で書く。今の書き出しの処理は、`amended` のある項目を複数行で書くので、機能2で変える
+- 版のない依存先が、有効で、行き先が自身で、改定がないときは、項目を書かない（ADR-142）
 - この機能では、読み取りと、値の計算だけを作る。文書には、機能2から書く
 
 ## 比較の結果
@@ -68,11 +69,11 @@ dependency_versions:
 
 | 値 | 意味 |
 | --- | --- |
-| `never` | 項目がない |
+| `never` | 項目がないか、項目の形を読めない |
 | `content` | 項目の `of` が、文書の今の内容と合わない |
 | `version`、`standing`、`amended`、`target` | その要素が違う |
 
-版のない依存先では、版を比べない。項目がなければ、`live`、行き先は自身、改定なしを、前に見た見え方とみなす（FR-018a）。前に見たときに版がなく、今は版があるときは、`version` が違うとみなす。項目がないまま版ができたときは、`never` になる。
+版のない依存先では、版を比べない。項目がなければ、`live`、行き先は自身、改定なしを、前に見た見え方とみなす（FR-018a）。項目があっても形を読めないときは、前に何を見たかが分からないので、`never` とする。前に見たときに版がなく、今は版があるときは、`version` が違うとみなす。項目がないまま版ができたときは、`never` になる。
 
 ## 操作の判定
 
@@ -90,9 +91,21 @@ dependency_versions:
 
 `adaptrace.yml` の `record_types` は、型の名前のリストである。書くと、既定の一覧（ER-003）を置き換える。リストでないか、空でない文字列以外の値があれば、判定できないとして `invalid-config` を返す。既定の一覧で代用しない。確定が必要な文書を、更新中とみなすおそれがあるためである。
 
-`decision_states` は、`decision_state` の値から、`approved`、`rejected`、`deferred` のどれかへの対応である。既定の対応（ER-012a）に加える。同じ値を書けば、既定の対応を置き換える。形が正しくなければ、`record_types` と同じく `invalid-config` を返す。
+`decision_states` は、`decision_state` の値から、`approved`、`rejected`、`deferred` のどれかへの対応である。既定の対応（ER-012a）に加える。既定にある値を書けば、その対応を置き換える。値の読み取りは、Bunに内蔵のYAMLのパーサーに任せる。同じ値を2回書いた場合は、パーサーが残す後の値を使い、重複は検出しない。形が正しくなければ、`record_types` と同じく `invalid-config` を返す。
 
 ```yaml
 record_types: [Decision, Approval, Meeting, Agreement]
-decision_states: { 採用: approved, 見送り: rejected }
+decision_states:
+  採用: approved
+  見送り: rejected
 ```
+
+## 実装で決めた形
+
+この仕様とADRに書かれていなかった形を、次のとおりとする。書くコマンドは、機能3で作る。
+
+- `finalized` の `supersedes` は、1つのパスかパスのリスト、`amends` は1つのパスとする。版の `supersedes` も1つとする（ADR-143）。空のリストと、`amends` に複数を書いた `finalized` は、形が正しくないとみなす
+- 人が中止した文書には、`superseded_by` を書かない（ADR-143）
+- `amended_by` は、パスのリストとする。1つでもリストで書き、パスの順に並べる
+- 文書の `decision_state` の値と、`decision_states` のキーは、大文字と小文字、前後の空白を区別しない。`decision_states` の値は、`approved`、`rejected`、`deferred` のどれかをそのまま書く。`state` の完了の値（`isDoneState`）と同じである
+- 見直しの対象には、先に見直す文書（`after`）を付ける。互いに影響し合う文書（同じ文書を改定した2つの文書、循環依存）では、変化に近い文書を先とし、同じ近さなら順番を付けない。互いに相手を待つ状態にしないためである

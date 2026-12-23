@@ -448,3 +448,152 @@ export function readUnrecordedExclude(
   }
   return { ok: true, rules, written: true };
 }
+
+// The keys the phase of a document is worked out with (ADR-135, ADR-136).
+// Read apart from parseConfig, as unrecorded_exclude is: nothing else
+// depends on them.
+export const RECORD_TYPES = "record_types";
+export const DECISION_STATES = "decision_states";
+
+// The types whose documents are not rewritten once they are finalized,
+// unless record_types gives another list (ADR-135).
+export const DEFAULT_RECORD_TYPES: readonly string[] = [
+  "Decision",
+  "Approval",
+  "Meeting",
+  "Communication",
+  "Agreement",
+  "Impact Assessment",
+  "Evidence",
+  "Status Report",
+  "Request for Proposal",
+  "Proposal",
+];
+
+const OUTCOMES = ["approved", "rejected", "deferred"] as const;
+export type DecisionOutcome = (typeof OUTCOMES)[number];
+
+// What each decision_state means, before decision_states adds to it
+// (ADR-136).
+export const DEFAULT_DECISION_STATES: Readonly<
+  Record<string, DecisionOutcome>
+> = {
+  accepted: "approved",
+  approved: "approved",
+  rejected: "rejected",
+  deferred: "deferred",
+};
+
+export type Setting<T> =
+  { ok: true; value: T } | { ok: false; message: string };
+
+// The value of a top-level key of the adaptrace.yml at `root`; undefined
+// when the file or the key is not there.
+function readSetting(root: string, key: string): Setting<unknown> {
+  let text: string;
+  try {
+    text = readFileSync(join(root, CONFIG_FILE), "utf8");
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") {
+      return { ok: true, value: undefined };
+    }
+    return {
+      ok: false,
+      message: `${CONFIG_FILE} cannot be read: ${(e as Error).message}`,
+    };
+  }
+  const lines = configLines(text);
+  if (!lines.ok) return lines;
+  if (
+    lines.body.filter((l) => TOP_KEY(key).test(l)).length > 1 ||
+    lines.body.some((l) => new RegExp(`^\\{.*\\b${key}\\b`).test(l))
+  ) {
+    return {
+      ok: false,
+      message: `${CONFIG_FILE} has ${key} more than once, or in a flow mapping`,
+    };
+  }
+  const read = (rows: string[]) =>
+    parseDocument(`---\n${rows.join("\n").replace(/\n?$/, "\n")}---\n`);
+  let rows = lines.body;
+  let parsed = read(rows);
+  // As in parseConfig: a pattern YAML cannot read stops only its own list.
+  if (!parsed.ok || parsed.frontmatter === null) {
+    const rest = withoutKey(lines.body, UNRECORDED_EXCLUDE);
+    if (rest !== null) {
+      rows = rest;
+      parsed = read(rows);
+    }
+  }
+  if (!parsed.ok || parsed.frontmatter === null) {
+    // Nothing but comments: a file with no other settings yet.
+    return rows.every((l) => /^[ \t]*(#.*)?$/.test(l))
+      ? { ok: true, value: undefined }
+      : { ok: false, message: `${CONFIG_FILE} is not a YAML mapping` };
+  }
+  return { ok: true, value: parsed.frontmatter[key] };
+}
+
+const isText = (v: unknown): v is string =>
+  typeof v === "string" && v.trim() !== "";
+
+// The types that need a finalize. A list that does not read is an error,
+// never the default: a document that has to be finalized would pass for one
+// that may be edited.
+export function readRecordTypes(root: string): Setting<ReadonlySet<string>> {
+  const read = readSetting(root, RECORD_TYPES);
+  if (!read.ok) return read;
+  if (read.value === undefined) {
+    return { ok: true, value: new Set(DEFAULT_RECORD_TYPES) };
+  }
+  if (!Array.isArray(read.value) || !read.value.every(isText)) {
+    return {
+      ok: false,
+      message: `${CONFIG_FILE}: ${RECORD_TYPES} is not a list of type names`,
+    };
+  }
+  return { ok: true, value: new Set(read.value) };
+}
+
+// How a decision_state is looked up: without case or surrounding spaces, as
+// the finished values of state are (isDoneState).
+export function decisionStateKey(value: string): string {
+  return value.trim().toLowerCase();
+}
+
+// What each decision_state means, by decisionStateKey: the defaults, and
+// those decision_states adds or changes. Of a value written twice the parser
+// keeps the last, as in any mapping here: that is not looked for on purpose.
+export function readDecisionStates(
+  root: string,
+): Setting<ReadonlyMap<string, DecisionOutcome>> {
+  const read = readSetting(root, DECISION_STATES);
+  if (!read.ok) return read;
+  const states = new Map(Object.entries(DEFAULT_DECISION_STATES));
+  if (read.value === undefined) return { ok: true, value: states };
+  const wrong = (why: string) => ({
+    ok: false as const,
+    message: `${CONFIG_FILE}: ${DECISION_STATES} ${why}`,
+  });
+  if (
+    read.value === null ||
+    typeof read.value !== "object" ||
+    Array.isArray(read.value)
+  ) {
+    return wrong(`is not a mapping from a value to ${OUTCOMES.join(", ")}`);
+  }
+  const given = new Map<string, DecisionOutcome>();
+  for (const [name, outcome] of Object.entries(read.value)) {
+    if (!isText(name)) return wrong("has an empty value");
+    if (!(OUTCOMES as readonly unknown[]).includes(outcome)) {
+      return wrong(`has ${name} as none of ${OUTCOMES.join(", ")}`);
+    }
+    const key = decisionStateKey(name);
+    if ((given.get(key) ?? outcome) !== outcome) {
+      return wrong(`has ${key} twice, with different meanings`);
+    }
+    given.set(key, outcome as DecisionOutcome);
+  }
+  for (const [key, outcome] of given) states.set(key, outcome);
+  return { ok: true, value: states };
+}

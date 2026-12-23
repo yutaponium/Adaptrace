@@ -21,6 +21,10 @@ export const FREQUENT = [
   "class",
   "ends-with",
   "ends-itself",
+  "no-version",
+  "no-record",
+  "each-replaced",
+  "keep-cancelled",
 ];
 // Noticed by few walks in thousands: lifecycle.test.ts tests each directly.
 export const RARE = [
