@@ -91,7 +91,7 @@ dependency_versions:
 
 `adaptrace.yml` の `record_types` は、型の名前のリストである。書くと、既定の一覧（ER-003）を置き換える。リストでないか、空でない文字列以外の値があれば、判定できないとして `invalid-config` を返す。既定の一覧で代用しない。確定が必要な文書を、更新中とみなすおそれがあるためである。
 
-`decision_states` は、`decision_state` の値から、`approved`、`rejected`、`deferred` のどれかへの対応である。既定の対応（ER-012a）に加える。既定にある値を書けば、その対応を置き換える。1行に1つ、`値: 意味` の形で書く。YAMLとして正しくても、ほかの形（`{ }`、アンカー、マージなど）と、同じ値の重複は、形が正しくないとみなす。YAMLは同じ値の重複を知らせずに後の行だけを残すので、1行ずつ読んで調べるためである。形が正しくなければ、`record_types` と同じく `invalid-config` を返す。
+`decision_states` は、`decision_state` の値から、`approved`、`rejected`、`deferred` のどれかへの対応である。既定の対応（ER-012a）に加える。既定にある値を書けば、その対応を置き換える。値の読み取りは、Bunに内蔵のYAMLのパーサーに任せる。同じ値を2回書いた場合は、パーサーが残す後の値を使い、重複は検出しない。形が正しくなければ、`record_types` と同じく `invalid-config` を返す。
 
 ```yaml
 record_types: [Decision, Approval, Meeting, Agreement]

@@ -487,12 +487,9 @@ export const DEFAULT_DECISION_STATES: Readonly<
 export type Setting<T> =
   { ok: true; value: T } | { ok: false; message: string };
 
-// The value of a top-level key of the adaptrace.yml at `root`, and the
-// lines it was read from, the first without the key; undefined when the file or the key is not there.
-function readSetting(
-  root: string,
-  key: string,
-): Setting<unknown> & { rows?: string[] } {
+// The value of a top-level key of the adaptrace.yml at `root`; undefined
+// when the file or the key is not there.
+function readSetting(root: string, key: string): Setting<unknown> {
   let text: string;
   try {
     text = readFileSync(join(root, CONFIG_FILE), "utf8");
@@ -530,21 +527,7 @@ function readSetting(
       ? { ok: true, value: undefined }
       : { ok: false, message: `${CONFIG_FILE} is not a YAML mapping` };
   }
-  const from = lines.body.findIndex((l) => TOP_KEY(key).test(l));
-  const rest = lines.body.slice(from + 1);
-  const next = rest.findIndex((l) => /^[^\s#}]/.test(l));
-  const rows = [
-    (lines.body[from] ?? "").replace(TOP_KEY(key), ""),
-    ...(next === -1 ? rest : rest.slice(0, next)),
-  ];
-  const value = parsed.frontmatter[key];
-  if (from === -1 && value !== undefined) {
-    return {
-      ok: false,
-      message: `${CONFIG_FILE}: ${key} is not written as a line of its own`,
-    };
-  }
-  return { ok: true, value, rows };
+  return { ok: true, value: parsed.frontmatter[key] };
 }
 
 const isText = (v: unknown): v is string =>
@@ -568,10 +551,6 @@ export function readRecordTypes(root: string): Setting<ReadonlySet<string>> {
   return { ok: true, value: new Set(read.value) };
 }
 
-// A name, which begins with nothing that means more to YAML, and a meaning.
-const STATE_ROW =
-  /^\s+(?!<<)[^\s&*!{[|>?%@`#].*:\s+(["']?)(approved|rejected|deferred)\1\s*(#.*)?$/;
-
 // How a decision_state is looked up: without case or surrounding spaces, as
 // the finished values of state are (isDoneState).
 export function decisionStateKey(value: string): string {
@@ -579,7 +558,8 @@ export function decisionStateKey(value: string): string {
 }
 
 // What each decision_state means, by decisionStateKey: the defaults, and
-// those decision_states adds or changes.
+// those decision_states adds or changes. Of a value written twice the parser
+// keeps the last, as in any mapping here: that is not looked for on purpose.
 export function readDecisionStates(
   root: string,
 ): Setting<ReadonlyMap<string, DecisionOutcome>> {
@@ -591,38 +571,25 @@ export function readDecisionStates(
     ok: false as const,
     message: `${CONFIG_FILE}: ${DECISION_STATES} ${why}`,
   });
-  const form = `needs one "value: meaning" on each line below it, the meaning being one of ${OUTCOMES.join(", ")}`;
   if (
     read.value === null ||
     typeof read.value !== "object" ||
     Array.isArray(read.value)
   ) {
-    return wrong(form);
+    return wrong(`is not a mapping from a value to ${OUTCOMES.join(", ")}`);
   }
-  // YAML keeps the last of two values under one name, without a word. So each
-  // stands on a line of its own, in the one form of STATE_ROW, and is read by
-  // itself: whatever else YAML allows there is refused.
-  const [first = "", ...rows] = read.rows ?? [];
-  const blank = (l: string) => /^\s*(#.*)?$/.test(l);
   const given = new Map<string, DecisionOutcome>();
-  for (const row of rows.filter((l) => !blank(l))) {
-    const line = parseDocument(`---\n${row.trim()}\n---\n`);
-    const entries = line.ok ? Object.entries(line.frontmatter ?? {}) : [];
-    const [name, outcome] = entries[0] ?? [];
-    if (
-      !blank(first) ||
-      !STATE_ROW.test(row) ||
-      entries.length !== 1 ||
-      !isText(name) ||
-      !(OUTCOMES as readonly unknown[]).includes(outcome)
-    ) {
-      return wrong(form);
+  for (const [name, outcome] of Object.entries(read.value)) {
+    if (!isText(name)) return wrong("has an empty value");
+    if (!(OUTCOMES as readonly unknown[]).includes(outcome)) {
+      return wrong(`has ${name} as none of ${OUTCOMES.join(", ")}`);
     }
     const key = decisionStateKey(name);
-    if (given.has(key)) return wrong(`has ${key} more than once`);
+    if ((given.get(key) ?? outcome) !== outcome) {
+      return wrong(`has ${key} twice, with different meanings`);
+    }
     given.set(key, outcome as DecisionOutcome);
   }
-  if (given.size === 0) return wrong(form);
   for (const [key, outcome] of given) states.set(key, outcome);
   return { ok: true, value: states };
 }

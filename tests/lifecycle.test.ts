@@ -468,22 +468,8 @@ describe("the settings", () => {
     "record_types: [Note]\nrecord_types: [Decision]",
     "decision_states: [rejected]",
     "decision_states:",
-    "decision_states:\n  見送り: no",
-    "decision_states:\n  No: rejected\n  no: approved",
-    "decision_states:\n  # nothing yet",
-    "decision_states: { 見送り: rejected }",
-    "decision_states:\n  { 見送り: rejected, 見送り: deferred }",
-    "decision_states:\n  l 'x: rejected # it's\n  l 'x: approved",
-    "decision_states:\n  <<: { x: rejected, x: approved }",
-    'decision_states:\n  "<<": { x: rejected, x: approved }',
-    "decision_states:\n  &a { x: rejected, x: approved }",
-    "decision_states:\n  !!map { x: rejected, x: approved }",
-    "decision_states:\n  x: &a rejected",
-    "decision_states:\n  x:\n    rejected",
-    "decision_states:\n  x: no # y: approved",
-    "decision_states:\n  見送り: rejected\n  採用: approved\n  見送り: 'deferred' # later",
-    "decision_states:\n  見送り: Rejected\n  見送り: approved",
-    "decision_states:\n  見送り: &no rejected\n  見送り: approved",
+    "decision_states: { 見送り: no }",
+    "decision_states: { No: rejected, no: approved }",
   ];
   for (const config of wrong)
     test(`tells nothing with ${JSON.stringify(config)}`, () => {
@@ -500,14 +486,6 @@ describe("the settings", () => {
       );
     });
 
-  test("tells nothing with a setting YAML finds elsewhere", () => {
-    const under = "base: &b\n  decision_states:\n    x: rejected\n<<: *b\n";
-    for (const config of ["? decision_states\n: x: rejected\n", under])
-      expect(phase(of({ "a.md": decision() }, config), "a.md")).toBe(
-        "invalid-config",
-      );
-  });
-
   test("reads past a pattern YAML cannot read, and other settings", () => {
     const config = "unrecorded_exclude:\n  - *.log\nrecord_types: [Note]\n";
     expect(phase(of({ "n.md": { type: "Note" } }, config), "n.md")).toBe(
@@ -515,11 +493,17 @@ describe("the settings", () => {
     );
   });
 
-  test("reads a mapping on more lines, with comments, before other keys", () => {
-    const config =
-      "decision_states: # ours: it's\n  # 見送り: approved\n\n  見送り: rejected\n  0: deferred\n  \"a: b # c\": 'approved'\n  a:,b: rejected\n  won't: rejected # don't: x\ntimezone: Asia/Tokyo\n";
-    const lc = of({ "a.md": decision({ decision_state: "見送り" }) }, config);
-    expect(standingOf(lc, "a.md")).toMatchObject({ standing: "rejected" });
+  test("reads a mapping in any form YAML has", () => {
+    const forms = [
+      "{ 見送り: rejected }",
+      "# ours\n  # 見送り: approved\n  見送り: 'rejected'",
+      "\n  見送り: &no rejected\n  保留: *no",
+    ];
+    for (const form of forms) {
+      const config = `decision_states: ${form}\ntimezone: Asia/Tokyo\n`;
+      const lc = of({ "a.md": decision({ decision_state: "見送り" }) }, config);
+      expect(standingOf(lc, "a.md")).toMatchObject({ standing: "rejected" });
+    }
   });
 
   test("matches a value YAML reads as a number or a boolean", () => {
