@@ -277,8 +277,6 @@ export function replacementRefusals(
     const { path } = concept;
     for (const old of targetsOf(bundle, concept, "supersedes")) {
       const target = bundle.concepts.get(old);
-      // One that cannot be read is refused for that: what it is, is not known.
-      if (target === undefined) continue;
       const gone = isRetired(bundle, old);
       const remove: Choice = {
         fix: `remove ${old} from supersedes of ${path} by hand, and leave in its body what it follows, by a link such as [${String(target?.frontmatter.title ?? old)}](/${old})${gone ? `; ${old} stays retired, as one a person cancelled` : ""}${recorded(path) ? `. Once that is recorded, the documents that depend on ${path} are to be reviewed` : ""}`,
@@ -301,7 +299,33 @@ export function replacementRefusals(
       const status = keyNow(target, "status");
       const mine = fate(path);
       const theirs = fate(old);
-      if (mine === "living" || theirs === "living") {
+      const others = (named.get(old) ?? []).filter(
+        (p) => p !== path && fate(p) === "approved",
+      );
+      const twice = () =>
+        tell(
+          `it names ${old} in supersedes, and so does ${others.join(", ")}: only one can be what replaced it`,
+          others.map((p) => keyNow(bundle.concepts.get(p), "supersedes")),
+          [
+            {
+              ...remove,
+              fix: `keep the one that replaced it as it is, and in the others do this: ${remove.fix}`,
+            },
+          ],
+        );
+      if (target === undefined) {
+        // One that cannot be read is refused for that. What it is, is not
+        // known, so only what holds whatever it is, is told here.
+        if (mine === "living") {
+          tell(
+            `it names ${old} in supersedes, but ${path} is of a type that is kept up to date, which replaces nothing`,
+            [],
+            [remove],
+          );
+        } else if (mine === "approved" && others.length > 0) {
+          twice();
+        }
+      } else if (mine === "living" || theirs === "living") {
         const which = mine === "living" ? path : old;
         tell(
           `it names ${old} in supersedes, but ${which} is of a type that is kept up to date, which nothing replaces`,
@@ -347,21 +371,8 @@ export function replacementRefusals(
           [status],
           [retire, remove],
         );
-      } else {
-        const others = (named.get(old) ?? []).filter(
-          (p) => p !== path && fate(p) === "approved",
-        );
-        if (others.length === 0) continue;
-        tell(
-          `it names ${old} in supersedes, and so does ${others.join(", ")}: only one can be what replaced it`,
-          others.map((p) => keyNow(bundle.concepts.get(p), "supersedes")),
-          [
-            {
-              ...remove,
-              fix: `keep the one that replaced it as it is, and in the others do this: ${remove.fix}`,
-            },
-          ],
-        );
+      } else if (others.length > 0) {
+        twice();
       }
     }
   }

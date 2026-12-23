@@ -501,6 +501,29 @@ test("a replaced document that cannot be read is not judged by its type", async 
   ]);
 });
 
+test.each([
+  ["kept-up-to-date", "requirements/old.md", ["requirements/new.md"]],
+  [
+    "two-replacements",
+    "decisions/sms.md",
+    ["decisions/mail.md", "decisions/push.md"],
+  ],
+])(
+  "%s is told even when the replaced document cannot be read",
+  async (name, old, paths) => {
+    const dir = copy(join("refused", name));
+    const text = readFileSync(join(dir, old), "utf8");
+    put(dir, old, text.replace("title: ", "title: ["));
+    const told = (await plan(dir)).refused.filter(
+      (r) => r.code === "replacement-to-fix",
+    );
+    expect(told.map((r) => r.path)).toEqual(paths);
+    for (const r of told) {
+      expect(r.choices[0]?.fix).not.toMatch(/stays retired|is in effect/);
+    }
+  },
+);
+
 test("a format that cannot be raised is not left to a person to raise", async () => {
   const dir = copy("ok");
   put(dir, "adaptrace.yml", '"format": 2\n');
