@@ -429,6 +429,16 @@ describe("what cannot be told", () => {
     expect(from({ ...amend, superseded_by: false })).toEqual(["u.md"]);
   });
 
+  test("a version to fix is not reviewed against either", () => {
+    const d = { type: "Decision", ...recorded(), amends: "/v.md" };
+    for (const end of [stamp(1), "x"]) {
+      const v = { type: "Spec", snapshot: {}, finalized: end };
+      const lc = of({ "v.md": v, "d.md": d });
+      expect(phase(lc, "d.md")).toBe("draft");
+      expect(needsReview(lc)).toEqual([]);
+    }
+  });
+
   test("a dependent is listed as unknown, not as unchanged", () => {
     const docs = {
       "a.md": { type: "Decision", ...recorded(), finalized: null },
@@ -540,6 +550,14 @@ describe("the settings", () => {
     expect(phase(of({ "n.md": { type: "Note" } }, config), "n.md")).toBe(
       "draft",
     );
+  });
+
+  test("takes a type name without the spaces around it", () => {
+    const lc = of(
+      { "a.md": { type: "Decision" } },
+      "record_types: ['Decision ']\n",
+    );
+    expect(phase(lc, "a.md")).toBe("draft");
   });
 
   test("reads a mapping in any form YAML has", () => {
