@@ -565,9 +565,13 @@ test.each([
       expect(c.command ?? "").not.toContain("--stamp");
     }
     expect(told?.choices[0]?.fix).toContain("the reason about its records");
-    // That reason is there.
+    // That reason is there, with the command.
     expect(
-      refused.some((r) => r.path === path && r.code !== "replacement-to-fix"),
+      refused.some(
+        (r) =>
+          r.path === path &&
+          r.choices.some((c) => c.command?.includes("--reviewed")),
+      ),
     ).toBe(true);
   },
 );
