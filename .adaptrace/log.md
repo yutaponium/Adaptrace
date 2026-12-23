@@ -2,6 +2,7 @@
 
 ## 2026-12-23
 
+* **Create**: [ADR-142](/decisions/adr-142-compare-without-version.md) を作成した。版のない依存先も、効力、改定、行き先は比べる（メンテナーの判断）。ADR-088の「版のない依存先とは比べない」を、版だけに限る。モデルに版のない文書を加えて検査した
 * **Create**: [ADR-134](/decisions/adr-134-document-lifecycle.md) を作成した。文書を下書き、更新中、固定、廃止の4つの段階に分け、段階ごとにできる操作を決める。見直しの対象は、依存先の今の見え方が、前に見たときと違うかだけで判定する（メンテナーの判断）。廃止した依存先を比べない決定（ADR-088）を改める
 * **Create**: [ADR-135](/decisions/adr-135-amends-and-record-types.md) を作成した。確定した文書の一部の改定を `amends` で表し、書き換えない型を決める（メンテナーの判断）
 * **Create**: [ADR-136](/decisions/adr-136-records-and-analysis.md) を作成した。`state` を `decision_state` と `work_state` に分け、作業の経過を `work_events` に記録する（メンテナーの判断）。`state` だけの案と、`state` に判断の履歴を加える案は、実施の状況に答えられないので採らなかった

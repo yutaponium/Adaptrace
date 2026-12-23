@@ -52,7 +52,7 @@ function reads(s: State, t: Truth, id: string, me: string): string {
   );
   return JSON.stringify([
     at,
-    t.meant[at] ?? 0,
+    d.generated === null ? null : (t.meant[at] ?? 0),
     gone(s, t, at, me),
     d.finalized?.result === "rejected",
     by.map((x) => [x.id, reads(s, t, x.id, me)]).sort(),
@@ -79,11 +79,19 @@ function invariants(s: State, t: Truth) {
       throw new Bad(`fixed content changed: ${id}`);
   for (const d of Object.values(s.docs)) {
     if (M.phase(s, d) === "retired" || d.kind === "version") continue;
+    if (d.generated === null) continue; // not compared until it is recorded
     const st = M.stale(s, d);
     for (const w of M.reviewed(s, d)) {
-      const differs = t.read[d.id]?.[w] !== reads(s, t, w, d.id);
+      const now = reads(s, t, w, d.id);
+      // One without a version, not read yet: there is nothing to look at until
+      // something happens to it (ADR-142).
+      const plain = JSON.stringify([w, null, false, false, []]);
+      const read = t.read[d.id]?.[w];
+      const differs = (read ?? (now === plain ? plain : undefined)) !== now;
       if (differs && !st.includes(w))
         throw new Bad(`${d.id} is not told about ${w}`);
+      if (now === plain && !differs && st.includes(w))
+        throw new Bad(`${d.id} is told about ${w}, never recorded`);
       if (differs) count.told++;
       else if (st.includes(w)) count.needless++;
     }
@@ -152,8 +160,13 @@ function agreedCheck(
       }
   }
 }
-// One walk: null, or the commands run and the violation they led to.
-export function walk(n: number, steps: number): string[] | null {
+// One walk: null, or the commands run and the violation they led to. `each`
+// gets the state after every command, also one stopped before the copies.
+export function walk(
+  n: number,
+  steps: number,
+  each: (s: State) => void = () => {},
+): string[] | null {
   seed = Math.imul(n, 0x9e3779b1);
   const log: string[] = [];
   let s: State = { docs: {}, clock: 1 };
@@ -173,6 +186,7 @@ export function walk(n: number, steps: number): string[] | null {
     const r = M.create(s, d);
     if (r.ok) {
       s = M.apply(s, r);
+      each(s);
       readAll(s, t, d.id);
     }
     return r.ok;
@@ -196,7 +210,10 @@ export function walk(n: number, steps: number): string[] | null {
     // goes on from there.
     const stopped = r.ok && r.writes.length > 1 && rnd() < 0.3;
     if (stopped) log.push("  (stopped before the copies)");
-    if (r.ok) s = M.apply(s, r, stopped ? 1 : Infinity);
+    if (r.ok) {
+      s = M.apply(s, r, stopped ? 1 : Infinity);
+      each(s);
+    }
     return r.ok;
   };
   for (const i of ["i1", "i2"]) {
@@ -317,6 +334,22 @@ export function walk(n: number, steps: number): string[] | null {
       d.deps = [o.id];
       add(d);
       log.push(`new ${d.id} depends_on=${o.id}`);
+    },
+    // write a document by hand, without a record
+    () => {
+      const o = by((x) => x.kind === "work" && M.phase(s, x) !== "retired");
+      const d = M.blank(`x${++k}`, pick(["work", "decision"] as const)!, 1);
+      d.generated = null;
+      if (o && rnd() < 0.5) d.deps = [o.id];
+      add(d);
+      log.push(`write ${d.id} by hand${d.deps.length ? ` on ${o!.id}` : ""}`);
+      // Something is already built on it.
+      if (rnd() < 0.7) {
+        const x = M.blank(`x${++k}`, "work", s.clock);
+        x.deps = [d.id];
+        add(x);
+        log.push(`new ${x.id} depends_on=${d.id}`);
+      }
     },
     // retire an item for a request
     () => {
@@ -653,10 +686,15 @@ export function walk(n: number, steps: number): string[] | null {
   }
 }
 // Violations of many walks, each kind with its shortest walk.
-export function run(walks: number, steps: number, first = 1) {
+export function run(
+  walks: number,
+  steps: number,
+  first = 1,
+  each?: (s: State, walk: number) => void,
+) {
   const found = new Map<string, { n: number; log: string[] }>();
   for (let n = first; n < first + walks; n++) {
-    const l = walk(n, steps);
+    const l = walk(n, steps, each && ((s) => each(s, n)));
     if (!l) continue;
     const key = l.at(-1)!.replace(/\b(i|x|d|m|v|cr)\d+|vz/g, "$1#");
     const f = found.get(key);

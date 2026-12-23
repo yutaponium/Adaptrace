@@ -11,7 +11,7 @@ export interface Doc {
   statusDraft: boolean; // status: draft, only of kinds not finalized
   body: number; // the content
   recorded: number; // the content last recorded
-  generated: number; // clock of the last change of meaning
+  generated: number | null; // clock of the last change of meaning; null: written by hand and never recorded, so it has no version
   deps: string[]; // depends_on, derived_from, satisfies: never rewritten
   seen: Record<string, string>; // dependency_versions: how each target looked
   changes: string[];
@@ -138,7 +138,7 @@ export function look(s: State, id: string, trail: string[] = []): string {
     .filter(() => on("amend-look"))
     .map((a) => look(s, a.id, [...trail, id]))
     .sort();
-  return `${id}@${d.generated}/${standing}/(${amended.join(",")})`;
+  return `${id}@${d.generated ?? ""}/${standing}/(${amended.join(",")})`;
 }
 // What a document is reviewed against: its dependencies, and what it amends
 // unless that is a version. Its own amendment is not news to it.
@@ -154,9 +154,23 @@ const target = (s: State, d: Doc, t: string) =>
   d.deps.includes(t) ? follow(s, t, d.id) : t;
 const lookFrom = (s: State, d: Doc, t: string) =>
   look(s, target(s, d, t), on("own-amendment") ? [d.id] : []);
+// A document without a version is not compared by its version, but by all else
+// (ADR-142). With nothing recorded about it, it was seen as nothing had
+// happened to it: a dependency nobody recorded is no reason for a review.
+const untouched = (id: string) => `${id}@/live/()`;
+function differs(s: State, d: Doc, t: string): boolean {
+  const now = lookFrom(s, d, t);
+  const at = target(s, d, t);
+  if (s.docs[at]!.generated !== null) return d.seen[t] !== now;
+  if (!on("no-version")) return false;
+  const was = d.seen[t] ?? (on("no-record") ? untouched(t) : "");
+  return was.replace(/@\d*/, "@") !== now;
+}
+// A document with no record of its own is not compared.
 export const stale = (s: State, d: Doc) =>
-  reviewed(s, d).filter((t) => d.seen[t] !== lookFrom(s, d, t));
-export const unrecorded = (d: Doc) => d.body !== d.recorded;
+  d.generated === null ? [] : reviewed(s, d).filter((t) => differs(s, d, t));
+export const unrecorded = (d: Doc) =>
+  d.body !== d.recorded || d.generated === null;
 const decided = (d: Doc) =>
   d.decisions.at(-1) === "approved" ||
   (!on("decision-only") && d.work === "implemented");
@@ -328,7 +342,9 @@ const see = (s: State, d: Doc) => {
   // A version keeps how the one before it looked when it was made.
   const before = d.snapshot && d.supersedes ? d.seen[d.supersedes] : undefined;
   d.seen = Object.fromEntries(
-    reviewed(s, d).map((t) => [t, lookFrom(s, d, t)]),
+    reviewed(s, d)
+      .map((t) => [t, lookFrom(s, d, t)] as const)
+      .filter(([t, l]) => l !== untouched(t)),
   );
   if (before !== undefined) d.seen[d.supersedes!] = before;
 };
@@ -338,7 +354,8 @@ export function create(s: State, d: Doc): Result {
     return no("version-as-dependency");
   const why = misfit(s, d);
   if (why) return no(why);
-  see(s, d);
+  // Written by hand: nothing is recorded, not even what it was written against.
+  if (d.generated !== null) see(s, d);
   return ok([[d.id, d]]);
 }
 export function edit(s: State, id: string, body: number): Result {
@@ -356,7 +373,8 @@ export function review(s: State, id: string, meaning: boolean): Result {
   if (p === "fixed" && (meaning || unrecorded(d)) && on("fixed-content"))
     return no("fixed-document");
   d.recorded = d.body;
-  if (meaning) d.generated = s.clock;
+  // The first record gives it its version.
+  if (meaning || d.generated === null) d.generated = s.clock;
   see(s, d);
   return ok([[id, d]]);
 }

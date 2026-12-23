@@ -138,3 +138,4 @@
 * [ADR-139](adr-139-requirements-and-changes.md) - 要件定義書は項目に分けて持ち、変更要求から版までをつなぐ
 * [ADR-140](adr-140-v4-development.md) - v4.0は、決まりをモデルで検査しながら、専用のブランチで開発する
 * [ADR-141](adr-141-refuse-newer-format.md) - 新しいデータ形式のバンドルは、読み取りのコマンドも断る
+* [ADR-142](adr-142-compare-without-version.md) - 版のない依存先も、効力、改定、行き先は比べる
