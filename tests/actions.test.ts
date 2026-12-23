@@ -321,9 +321,9 @@ describe("the conditions", () => {
     expect(with_({ resource_sha256: "a".repeat(64) })).toBe("no");
     // The hash of a copy is in the record of what made it.
     expect(with_({ snapshot: { sha256: "a".repeat(64) } })).toBe("no");
-    // That of the original may be of another file.
+    // That of the original may be of this file, or of another.
     const file = { file: { name: "y.pdf", sha256: "a".repeat(64) } };
-    expect(with_(fin(file))).toBe("yes");
+    expect(with_(fin(file))).toBe("warns");
   });
 
   // ER-008.
@@ -345,6 +345,8 @@ describe("the conditions", () => {
     ]);
     expect(run(fixed({ amends: a }))).toEqual(["no", "no"]);
     expect(run(fixed({}, { supersedes: a }))).toEqual(["no", "no"]);
+    const gone = fixed({ amends: "gone.md" }, { amends: "/gone.md" });
+    expect(run(gone)).toEqual(["no", "no"]);
     const rejected = { decision_state: "rejected", amends: a };
     expect(run(fixed(rejected))).toEqual(["depends", "warns"]);
     expect(run(STATES.revoked)).toEqual(["no", "no"]);
@@ -417,11 +419,16 @@ describe("the conditions", () => {
     expect(short(add("/d/decision.md"))).toBe("yes");
     expect(short(add("/d/b.md", "supersedes"))).toBe("yes");
     // One that is not in the bundle counts as well.
-    const gone = of({ [T]: { ...record, amends: "/gone.md" } });
-    const to = { key: "amends", target: "/d/decision.md" } as const;
-    expect(ask(gone, "link-add", to).refusal?.command).toContain(
-      "--remove amends=/gone.md ",
-    );
+    const command = (value: unknown) =>
+      ask(of({ [T]: { ...record, amends: value } }), "link-add", {
+        key: "amends",
+        target: "/d/decision.md",
+      }).refusal?.command;
+    expect(command("/gone.md")).toContain("--remove amends=/gone.md ");
+    expect(command("gone.md")).toContain("--remove amends=/d/gone.md ");
+    // No link command finds what is no path: by hand.
+    for (const value of ["", "https://x.example/a", 3])
+      expect(command(value)).toBeNull();
   });
 
   test("a key that another command writes is not set, in any phase", () => {

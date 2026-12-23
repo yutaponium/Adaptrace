@@ -13,7 +13,7 @@ import {
   type RetiredReason,
   targetsOf,
 } from "../core/lifecycle";
-import { pathTo } from "../core/links";
+import { pathTo, resolvePath } from "../core/links";
 import { type DependencyKey, LIFECYCLE_STATUSES } from "../core/schema";
 import { PROPAGATING_KEYS } from "../core/seen";
 import { canonical, recordTime, timeOf } from "../core/stamps";
@@ -178,12 +178,19 @@ const RULES: {
     if (d.textChanged || d.meaningChanged) {
       return tooLate(s, "its content cannot change");
     }
-    // The first hash of a file is a record of what was finalized.
-    return d.files?.includes("resource") && isFileRecorded(s)
-      ? refuse(
-          s.path,
-          "is finalized, and the file of its resource is a part of it",
-          { next: "put the file back as it was" },
+    if (!d.files?.includes("resource")) return allowed();
+    if (isFileRecorded(s)) {
+      return refuse(
+        s.path,
+        "is finalized, and the file of its resource is a part of it",
+        { next: "put the file back as it was" },
+      );
+    }
+    // The first hash of a file is a record of what was finalized. That of the
+    // original may be of this file, or of one that was not copied (ADR-138).
+    return has(finalizedOf(s.fm).file)
+      ? allowed(
+          "a person confirms that the file is as it was finalized, by the hash in finalized.file if it is that file",
         )
       : allowed();
   },
@@ -400,7 +407,7 @@ const finalizedOf = (fm: Frontmatter) =>
   (has(fm.finalized) ? fm.finalized : {}) as Record<string, unknown>;
 
 // Whether its records say what its file was: a copy that snapshot made has its
-// hash there (ADR-138). finalized.file may be of another file than resource.
+// hash there (ADR-138).
 const isFileRecorded = (s: Subject) =>
   has(s.fm.resource_sha256) ||
   has((s.fm.snapshot as Frontmatter | null | undefined)?.sha256);
@@ -477,11 +484,12 @@ const madeFromOthers = (s: Subject): Judgement =>
     next: "change those, then make the version again with snapshot",
   });
 
-// The documents a key names, as paths of the bundle; one that is not there as
-// it is written.
+// The documents a key names, as paths of the bundle.
 const namedIn = (s: Subject, value: unknown): string[] =>
   (dependencyTargets(value) ?? [])
-    .map((t) => documentAt(s.lc.bundle, t, s.path) ?? t.replace(/^\/+/, ""))
+    .map(
+      (t) => documentAt(s.lc.bundle, t, s.path) ?? resolvePath(t, s.path) ?? t,
+    )
     .sort();
 
 // The key of what it changes that is not what its finalized put in effect,
@@ -590,12 +598,30 @@ function replaceWith(
     });
   }
   // With two, the phase could not be told when one of them retires (ADR-143).
-  const other = namedIn(s, s.fm.amends).find((t) => t !== target);
-  if (key === "amends" && other !== undefined) {
-    return refuse(s.path, `amends ${other} already, and only one can be`, {
-      next: "take that out first",
-      command: command(s, "link", `--remove ${word(`amends=/${other}`)}`),
-    });
+  const other =
+    key === "amends" && has(s.fm.amends)
+      ? // Of a value that is no path at all, the value.
+        (dependencyTargets(s.fm.amends) ?? [String(s.fm.amends)]).find(
+          (t) => documentAt(s.lc.bundle, t, s.path) !== target,
+        )
+      : undefined;
+  if (other !== undefined) {
+    const at =
+      documentAt(s.lc.bundle, other, s.path) ?? resolvePath(other, s.path);
+    return refuse(
+      s.path,
+      `has '${other}' in its amends already, and amends only one`,
+      at && dependencyTargets(s.fm.amends) !== null
+        ? {
+            next: "take that out first",
+            command: command(
+              s,
+              "link",
+              `--remove ${word(`amends=${pathTo(at)}`)}`,
+            ),
+          }
+        : { next: "correct its amends by hand first, as that is no document" },
+    );
   }
   const no = judge(
     s.lc,
