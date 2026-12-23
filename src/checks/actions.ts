@@ -6,6 +6,7 @@ import { posix } from "node:path";
 import type { Frontmatter } from "../core/frontmatter";
 import { dependencyTargets } from "../core/graph";
 import {
+  destinationOf,
   documentAt,
   type Lifecycle,
   type PhaseOf,
@@ -28,8 +29,10 @@ export type LinkKey = DependencyKey | "amends";
 // operation as a whole: conditional when some of it would be refused.
 export interface Details {
   review: {
-    // The body or the title is not what was last recorded.
-    textChanged?: boolean;
+    // Not what was last recorded, as the content hash tells: which key of the
+    // frontmatter it was, the hash does not tell.
+    bodyChanged?: boolean;
+    frontmatterChanged?: boolean;
     meaningChanged?: boolean;
     // The keys whose files changed.
     files?: readonly ("resource" | "sources")[];
@@ -174,12 +177,19 @@ const RULES: {
     if (changed !== null) return putBack(s, changed);
     if (d === undefined) {
       return conditional(
-        "the body and the title are as they were finalized",
+        "the body and the frontmatter are as they were recorded",
         "of the files, only those of sources changed, or that of resource has no hash yet",
       );
     }
-    if (d.textChanged || d.meaningChanged) {
+    if (d.bodyChanged || d.meaningChanged) {
       return tooLate(s, "its content cannot change");
+    }
+    // stamp is where a person confirms what it is now.
+    if (d.frontmatterChanged) {
+      return refuse(s.path, "is finalized, and its frontmatter has changed", {
+        next: "record it with stamp first",
+        command: command(s, "stamp", ""),
+      });
     }
     // The first hash of a file is a record of what was finalized. snapshot and
     // finalize write it with the file (ADR-146).
@@ -346,6 +356,17 @@ const RULES: {
         next: "leave it cancelled",
       });
     }
+    if (s.is.reason === "superseded") {
+      return refuse(s.path, `is ${told(s.is)} and cannot be revoked`, {
+        next: `revoke ${replacedBy(s)} first`,
+      });
+    }
+    if (s.is.reason === "ended") {
+      return refuse(s.path, `is ${told(s.is)} already`, {
+        next: "cancel it if it is not to come back with that one",
+        command: command(s, "set", "--set status=deprecated"),
+      });
+    }
     if (s.is.phase === "retired") return tooLate(s, "cannot be revoked");
     return refuse(s.path, "is not finalized, so nothing is to revoke", {
       next: isDraftVersion(s)
@@ -457,8 +478,7 @@ function instead(s: Subject): Next {
     };
   }
   if (s.is.reason === "superseded") {
-    const by = (s.lc.replacers.get(s.path) ?? []).join(" and ");
-    return { next: `work on what replaced it, ${by}` };
+    return { next: `work on what replaced it, ${replacedBy(s)}` };
   }
   if (s.is.phase === "retired") return { next: "make a new document" };
   if (s.is.version) {
@@ -490,6 +510,14 @@ const asItIs = (s: Subject): Next =>
             ? "leave it cancelled, or reopen it to change it"
             : "edit it as it is",
       };
+
+// What stands in its place now: each replacement, followed to its end.
+const replacedBy = (s: Subject): string => {
+  const ends = (s.lc.replacers.get(s.path) ?? []).map((r) =>
+    destinationOf(s.lc, r, s.path),
+  );
+  return [...new Set(ends)].sort().join(" and ");
+};
 
 const madeFromOthers = (s: Subject): Judgement =>
   refuse(s.path, "is a version, made from other documents", {

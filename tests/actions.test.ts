@@ -99,7 +99,7 @@ const row = <O extends Operation>(
 
 const TABLE = [
   row("review, nothing changed", "review", {}, ["yes", "yes", "yes", "no"]),
-  row("review, a typo", "review", { textChanged: true }, [
+  row("review, a typo", "review", { bodyChanged: true }, [
     "yes",
     "yes",
     "no",
@@ -557,7 +557,8 @@ describe("the conditions", () => {
 const TRIES: { [O in Operation]?: Details[O][] } = {
   review: [
     {},
-    { textChanged: true },
+    { bodyChanged: true },
+    { frontmatterChanged: true },
     { meaningChanged: true },
     { files: ["resource"] },
     { files: ["sources"] },
@@ -732,7 +733,7 @@ describe("every answer", () => {
           // What was asked in detail may have another reason to be refused.
           if (d !== undefined || !p.ok || p.phase !== "retired") continue;
           // There the command does all that was asked.
-          if (op === "reopen-draft") continue;
+          if (op === "reopen-draft" || next !== "unset-status") continue;
           expect([at, ask(reopened, op).verdict]).not.toEqual([at, "refused"]);
         }
     }
@@ -741,6 +742,7 @@ describe("every answer", () => {
       "decide",
       "finalize",
       "link-remove",
+      "stamp",
       "unset-status",
     ]);
   });
@@ -782,6 +784,18 @@ describe("every answer", () => {
       ask(of(docs), "review", { meaningChanged: true }).refusal;
     expect(say(STATES.fixed)?.message).toContain("supersedes it, or amends");
     expect(say(STATES.superseded)?.message).toContain("replaced it, n.md");
+    // The end of the chain, for the one before it is replaced as well.
+    const chain = of({
+      ...STATES.superseded,
+      "o.md": { ...record, ...fin({ supersedes: "/n.md" }) },
+    });
+    expect(ask(chain, "stamp").refusal?.message).toContain("replaced it, o.md");
+    expect(ask(chain, "revoke").refusal?.message).toContain(
+      "revoke o.md first",
+    );
+    const changed = { frontmatterChanged: true };
+    const later = ask(of(STATES.fixed), "review", changed).refusal;
+    expect(later?.command).toContain("adaptrace stamp d/t.md --by");
     expect(say(STATES.cancelled)?.command).toContain("--unset status");
     expect(say(STATES["version fixed"])?.message).toContain("a new version");
     // Not what its finalized says: the same advice as stamp gives.
