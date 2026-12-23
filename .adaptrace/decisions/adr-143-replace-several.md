@@ -8,14 +8,14 @@ depends_on:
   - /decisions/adr-138-versions-and-finalize.md
   - /decisions/adr-140-v4-development.md
 created: { by: claude-code/claude-opus-5-6, at: 2026-12-23T07:01:46Z }
-modified: { by: claude-code/claude-opus-5-6, at: 2026-12-23T07:01:46Z }
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-23T07:01:46Z }
-content_sha256: { frontmatter: "v1:4f6a2a308269daeb953b28846c4da0d41f5d652b2a83c4fada654bc100838dc8", body: "v1:7c8cd769935e83bc8190d8f0dc8ee1301265aa71c6dd169c22385085c8658ef6" }
+modified: { by: claude-code/claude-opus-5-6, at: 2026-12-23T10:31:47Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-23T10:31:47Z }
+content_sha256: { frontmatter: "v1:4f6a2a308269daeb953b28846c4da0d41f5d652b2a83c4fada654bc100838dc8", body: "v1:7d3e25a1d384e5c292b9c69ca8dc2a3c46a28a507f7615ac9c4922c2fdf89284" }
 dependency_versions:
-  /decisions/adr-053-supersede-command.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T00:30:03+09:00, of: 4f6a2a30/7c8cd769 }
-  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z, of: 4f6a2a30/7c8cd769 }
-  /decisions/adr-138-versions-and-finalize.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z, of: 4f6a2a30/7c8cd769 }
-  /decisions/adr-140-v4-development.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:07Z, of: 4f6a2a30/7c8cd769 }
+  /decisions/adr-053-supersede-command.md: { by: claude-code/claude-opus-5-5, at: 2026-11-30T00:30:03+09:00, of: 4f6a2a30/7d3e25a1 }
+  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z, of: 4f6a2a30/7d3e25a1 }
+  /decisions/adr-138-versions-and-finalize.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z, of: 4f6a2a30/7d3e25a1 }
+  /decisions/adr-140-v4-development.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:07Z, of: 4f6a2a30/7d3e25a1 }
 ---
 
 # ADR-143: 複数の文書を1つで置き換えられるようにし、人の中止を写しで消さない
@@ -55,7 +55,7 @@ dependency_versions:
 
 - `supersedes` を1つに限る：決定の統合を表せない
 - 人が中止した文書にも `superseded_by` を書き、中止だったことを別のキーに残す：表示のために、状態を表すキーが増える
-- 人の中止と置き換えが重なったら、エラーにして人が直す：どちらの判断も正しく、直すべき誤りがない
+- 人の中止と置き換えが重なったら、エラーにして人が修正する：どちらの判断も正しく、修正すべき誤りがない
 
 ## 影響
 

@@ -515,15 +515,19 @@ function readSetting(root: string, key: string): Setting<unknown> {
   }
   const read = (rows: string[]) =>
     parseDocument(`---\n${rows.join("\n").replace(/\n?$/, "\n")}---\n`);
-  let parsed = read(lines.body);
+  let rows = lines.body;
+  let parsed = read(rows);
   // As in parseConfig: a pattern YAML cannot read stops only its own list.
   if (!parsed.ok || parsed.frontmatter === null) {
     const rest = withoutKey(lines.body, UNRECORDED_EXCLUDE);
-    if (rest !== null) parsed = read(rest);
+    if (rest !== null) {
+      rows = rest;
+      parsed = read(rows);
+    }
   }
   if (!parsed.ok || parsed.frontmatter === null) {
-    // Nothing but comments: a file with no settings yet.
-    return lines.body.every((l) => /^[ \t]*(#.*)?$/.test(l))
+    // Nothing but comments: a file with no other settings yet.
+    return rows.every((l) => /^[ \t]*(#.*)?$/.test(l))
       ? { ok: true, value: undefined }
       : { ok: false, message: `${CONFIG_FILE} is not a YAML mapping` };
   }

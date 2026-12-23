@@ -6,12 +6,13 @@ depends_on:
   - /decisions/adr-134-document-lifecycle.md
   - /decisions/adr-144-copy-of-unreadable.md
 created: { by: claude-code/claude-opus-5-6, at: 2026-12-23T09:26:00Z }
-modified: { by: claude-code/claude-opus-5-6, at: 2026-12-23T09:47:29Z }
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-23T09:47:29Z }
-content_sha256: { frontmatter: "v1:53a2a78ad0ec0079ebd3c04ca033161f3cd40d8f65be5ce918cb214f74486e84", body: "v1:fc0f34808bd9d99a19103118d438262f9ecadf66b7df37e39456e76fc7ffb4e7" }
+modified: { by: claude-code/claude-opus-5-6, at: 2026-12-23T10:33:08Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-23T10:31:50Z }
+content_sha256: { frontmatter: "v1:53a2a78ad0ec0079ebd3c04ca033161f3cd40d8f65be5ce918cb214f74486e84", body: "v1:2bd52b4b563bd5570973beb6ba0217b046f9583e8254a3278af61b75b53d8155" }
 dependency_versions:
-  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z, of: 53a2a78a/fc0f3480 }
-  /decisions/adr-144-copy-of-unreadable.md: { by: claude-code/claude-opus-5-6, at: 2026-12-23T07:48:12Z, of: 53a2a78a/fc0f3480 }
+  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z, of: 53a2a78a/2bd52b4b }
+  /decisions/adr-144-copy-of-unreadable.md: { by: claude-code/claude-opus-5-6, at: 2026-12-23T10:31:48Z, of: 53a2a78a/2bd52b4b }
+verified: { by: claude-code/claude-opus-5-6, at: 2026-12-23T10:33:08Z }
 ---
 
 # ADR-145: 置き換えられない文書に写しがあれば、エラーにして修正を求める
@@ -38,7 +39,7 @@ dependency_versions:
 ## 理由
 
 - コマンドは、`finalized` のない文書に写しを書かない。書けないはずのキーがあるのは、書いた人の意図と文書が食い違っている状態である。推測でどちらかに決めず、人が修正するほうが確かである
-- 壊れ方ごとに判定の決まりを足すと、写しを判定に使う場面が増える。`validate` は、プラグインのhook（ADR-060）、pre-commit、CIで実行できるので、マージの直後に見つけられる。gitの履歴から元の内容にも戻せる
+- 壊れ方ごとに判定の決まりを追加すると、写しを判定に使う場面が増える。`validate` は、プラグインのhook（ADR-060）、pre-commit、CIで実行できるので、マージの直後に見つけられる。gitの履歴から元の内容にも戻せる
 
 ## 採らなかった案
 

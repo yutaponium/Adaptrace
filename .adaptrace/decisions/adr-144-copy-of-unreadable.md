@@ -6,12 +6,13 @@ depends_on:
   - /decisions/adr-134-document-lifecycle.md
   - /decisions/adr-143-replace-several.md
 created: { by: claude-code/claude-opus-5-6, at: 2026-12-23T07:46:01Z }
-modified: { by: claude-code/claude-opus-5-6, at: 2026-12-23T07:48:12Z }
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-23T07:48:12Z }
-content_sha256: { frontmatter: "v1:35ccaabec15c6fe71d38c8111fb94fc0a9255969d897ebe9dd9ac11f400e0215", body: "v1:5506525e69797189b145980d5edd74d5f0a7824d83a1fb021d3b92a39a831062" }
+modified: { by: claude-code/claude-opus-5-6, at: 2026-12-23T10:33:08Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-23T10:31:48Z }
+content_sha256: { frontmatter: "v1:35ccaabec15c6fe71d38c8111fb94fc0a9255969d897ebe9dd9ac11f400e0215", body: "v1:436b95e5f512d394bd6776de4f22cee2f54696a460d1d355b1cb867cca5ba749" }
 dependency_versions:
-  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z, of: 35ccaabe/5506525e }
-  /decisions/adr-143-replace-several.md: { by: claude-code/claude-opus-5-6, at: 2026-12-23T07:01:46Z, of: 35ccaabe/5506525e }
+  /decisions/adr-134-document-lifecycle.md: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:48:03Z, of: 35ccaabe/436b95e5 }
+  /decisions/adr-143-replace-several.md: { by: claude-code/claude-opus-5-6, at: 2026-12-23T10:31:47Z, of: 35ccaabe/436b95e5 }
+verified: { by: claude-code/claude-opus-5-6, at: 2026-12-23T10:33:08Z }
 ---
 
 # ADR-144: 写しが読めない文書を指すときは、その文書を判定できないとする
@@ -32,7 +33,7 @@ dependency_versions:
 ## 理由
 
 - 置き換えられたかが分からない文書を、有効と示すと、古い決定に従って作業が進む。分からないことを示せば、人が読めない文書を修正する
-- 読めない文書を修正すれば、元の判定に戻る。古い文書を直す必要はない
+- 読めない文書を修正すれば、元の判定に戻る。古い文書を修正する必要はない
 
 ## 採らなかった案
 

@@ -561,6 +561,14 @@ describe("the settings", () => {
     );
   });
 
+  test("takes the defaults beside nothing but such a pattern", () => {
+    writeFileSync(
+      join(root, "adaptrace.yml"),
+      "unrecorded_exclude:\n  - *.log\n",
+    );
+    expect(readRecordTypes(root)).toMatchObject({ ok: true });
+  });
+
   test("reads a mapping in any form YAML has", () => {
     const forms = [
       "{ 見送り: rejected }",
