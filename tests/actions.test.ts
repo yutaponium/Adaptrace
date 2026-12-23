@@ -306,6 +306,9 @@ describe("the conditions", () => {
     // A date alone is compared as a date.
     expect(add({ occurred_at: "2026-01-10" })).toBe("yes");
     expect(add({ occurred_at: "2026-01-11" })).toBe("warns");
+    // A day there is not is not known to be earlier.
+    for (const day of ["2025-13-45", "2025-02-30", "2025-02-30T10:00:00Z"])
+      expect(add({ occurred_at: day })).toBe("warns");
   });
 
   // ER-007.
@@ -807,7 +810,11 @@ describe("every answer", () => {
     // No command does the first of the two steps.
     expect(later?.command).toBeNull();
     expect(later?.message).toContain("put its title back");
-    expect(say(STATES.cancelled)?.command).toContain("--unset status");
+    // Without a status a requirement is approved: a person says which.
+    expect(say(STATES.cancelled)?.command).toBeNull();
+    expect(say(STATES.cancelled)?.message).toContain("status=draft as a draft");
+    const again = ask(of(STATES["record cancelled draft"]), "review", {});
+    expect(again.refusal?.command).toContain("--unset status");
     expect(say(STATES["version fixed"])?.message).toContain("a new version");
     // Not what its finalized says: the same advice as stamp gives.
     const strayed = of({ [T]: { ...record, ...amends, ...fin() } });

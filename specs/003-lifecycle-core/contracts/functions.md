@@ -44,7 +44,7 @@
 | `set` | キーと、新しい値 |
 | `move` | 新しいパス |
 | `cancel`、`reopen-draft`、`unset-status` | なし |
-| `finalize`、`revoke`、`snapshot-source`、`decide` | なし。段階だけで決まる可否を返す。`decide` は変更要求だけに使える（ER-010a） |
+| `finalize`、`revoke`、`snapshot-source`、`decide` | なし。段階だけで決まる可否を返す。後に続く変更がある文書の `revoke`（ADR-138の10）など、ほかの条件は、それぞれのコマンドが確認する。`decide` は変更要求だけに使える（ER-010a） |
 | `supersede-target`、`amend-target` | なし。この文書を、置き換えや改定の対象にできるか |
 
 守ること：

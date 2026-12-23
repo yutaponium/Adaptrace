@@ -18,6 +18,7 @@ import { pathTo, resolvePath } from "../core/links";
 import { type DependencyKey, LIFECYCLE_STATUSES } from "../core/schema";
 import { PROPAGATING_KEYS } from "../core/seen";
 import { canonical, recordTime, timeOf } from "../core/stamps";
+import { realDay } from "../core/time";
 import { word } from "./next-command";
 import { type Refusal, type RefusalCode, refusal } from "./refusal";
 import { refusedKey } from "./set-keys";
@@ -463,18 +464,25 @@ const finalizeIt = (s: Subject): Next => ({
   ),
 });
 
+// Without a status a requirement is approved, so a person says which it is;
+// what is to be finalized is a draft again either way.
+const reopenIt = (s: Subject): Next =>
+  s.is.class === "record"
+    ? {
+        next: "reopen it first",
+        command: command(s, "set", "--unset status"),
+      }
+    : {
+        next: "reopen it first, with set --set status=draft as a draft, or with set --unset status as approved",
+      };
+
 // A fixed or retired document, for what its phase does not allow: what to do
 // follows from the phase alone, whatever was asked.
 function tooLate(s: Subject, what: string): Judgement {
   return refuse(s.path, `is ${told(s.is)} and ${what}`, instead(s));
 }
 function instead(s: Subject): Next {
-  if (isReopenable(s)) {
-    return {
-      next: "reopen it first",
-      command: command(s, "set", "--unset status"),
-    };
-  }
+  if (isReopenable(s)) return reopenIt(s);
   if (s.is.reason === "superseded") {
     return { next: `work on what replaced it, ${replacedBy(s)}` };
   }
@@ -629,7 +637,8 @@ function isBefore(s: Subject, target: string): boolean {
     finalizedOf(fm).agreed_at,
     (fm.created as Record<string, unknown> | null | undefined)?.at,
   ].find(has);
-  return typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date)
+  if (typeof date !== "string" || !realDay(date)) return false;
+  return /^\d{4}-\d{2}-\d{2}$/.test(date)
     ? date <= String(at).slice(0, 10)
     : timeOf(date) <= recordTime(s.fm.finalized);
 }
@@ -792,16 +801,17 @@ function setKey(s: Subject, d: Details["set"]): Judgement | null {
     return madeFromOthers(s);
   }
   if (key === "decision_state" && isRequest(s.fm)) {
-    return refuse(s.path, "its decision_state is what was decided on it", {
-      next: isReopenable(s) ? "reopen it, then use decide" : "use decide",
-      command: command(
-        s,
-        isReopenable(s) ? "set" : "decide",
-        isReopenable(s)
-          ? "--unset status"
-          : `--decision-state ${typeof value === "string" ? word(value) : "<state>"}`,
-      ),
-    });
+    const why = "its decision_state is what was decided on it";
+    return isReopenable(s)
+      ? refuse(s.path, why, reopenIt(s))
+      : refuse(s.path, why, {
+          next: "use decide",
+          command: command(
+            s,
+            "decide",
+            `--decision-state ${typeof value === "string" ? word(value) : "<state>"}`,
+          ),
+        });
   }
   const late = s.is.phase === "fixed" || s.is.phase === "retired";
   if (late && (key === "title" || key === "resource")) {
