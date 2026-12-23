@@ -195,11 +195,7 @@ const RULES: {
     if (s.is.phase !== "fixed") return allowed();
     const changed = changedSinceFinalized(s);
     if (changed !== null) {
-      return refuse(
-        s.path,
-        `its ${changed} is not what its finalized put in effect`,
-        { next: `put ${changed} back as finalized.${changed} has it` },
-      );
+      return putBack(s, changed);
     }
     // The hash does not tell which key it was.
     const confirm =
@@ -244,7 +240,9 @@ const RULES: {
     if (s.is.version) return madeFromOthers(s);
     const finalized = has(s.fm.finalized);
     if (d !== undefined && finalized && isChange(d.key)) {
-      return tooLate(s, `its ${d.key} is in effect and cannot be taken out`);
+      return s.is.phase === "fixed" && changedSinceFinalized(s) === d.key
+        ? putBack(s, d.key)
+        : tooLate(s, `its ${d.key} cannot be taken out`);
     }
     const warning =
       s.is.phase === "fixed"
@@ -320,9 +318,11 @@ const RULES: {
         ? refuse(s.path, why, byHand(s))
         : s.is.phase === "draft"
           ? refuse(s.path, why, unsetStatus(s))
-          : refuse(s.path, why, {
-              next: "make a version of it with snapshot to agree on its content",
-            });
+          : s.is.phase === "retired"
+            ? refuse(s.path, why, asItIs(s))
+            : refuse(s.path, why, {
+                next: "make a version of it with snapshot to agree on its content",
+              });
     }
     if (s.is.phase === "draft") return allowed();
     return s.is.phase === "fixed"
@@ -345,7 +345,9 @@ const RULES: {
     }
     if (s.is.phase === "retired") return tooLate(s, "cannot be revoked");
     return refuse(s.path, "is not finalized, so nothing is to revoke", {
-      next: "edit it, or cancel it",
+      next: isDraftVersion(s)
+        ? "make it again with snapshot, or cancel it"
+        : "edit it, or cancel it",
       command: command(s, "set", "--set status=deprecated"),
     });
   },
@@ -467,6 +469,17 @@ const byHand = (s: Subject): Next => ({
   next: `take out its finalized by hand, as a ${s.fm.type} has none`,
 });
 
+// For what is not done to a document that is not finalized.
+const asItIs = (s: Subject): Next =>
+  has(s.fm.finalized)
+    ? byHand(s)
+    : {
+        next:
+          s.is.phase === "retired"
+            ? "leave it cancelled, or reopen it to change it"
+            : "edit it as it is",
+      };
+
 const madeFromOthers = (s: Subject): Judgement =>
   refuse(s.path, "is a version, made from other documents", {
     next: "change those, then make the version again with snapshot",
@@ -492,6 +505,11 @@ function changedSinceFinalized(s: Subject): "supersedes" | "amends" | null {
     ) ?? null
   );
 }
+
+const putBack = (s: Subject, key: "supersedes" | "amends") =>
+  refuse(s.path, `its ${key} is not what its finalized put in effect`, {
+    next: `put ${key} back by hand as finalized.${key} has it`,
+  });
 
 // The document a new dependency names, or why it cannot be one.
 function targetOf(s: Subject, value: string): { target: string } | Judgement {
@@ -611,6 +629,18 @@ function replaceWith(
         : { next: "correct its amends by hand first, as that is no document" },
     );
   }
+  const no = misfit(s, key, target);
+  if (no !== null) return no;
+  return key === "amends" ? uncircled(s, key, target) : allowed();
+}
+
+// Why `target` cannot be what a document to be finalized replaces or amends,
+// or null.
+function misfit(
+  s: Subject,
+  key: "supersedes" | "amends",
+  target: string,
+): Judgement | null {
   const no = judge(
     s.lc,
     target,
@@ -623,24 +653,23 @@ function replaceWith(
       refusal: refusal(no.code, s.path, no.message, no.command),
     };
   }
-  if (key === "supersedes" && s.lc.facts.get(target)?.version === true) {
-    return refuse(s.path, `${target} is a version`, {
-      next: "make the next version with snapshot, or amend it",
-    });
-  }
-  return key === "amends" ? uncircled(s, key, target) : allowed();
+  return key === "supersedes" && s.lc.facts.get(target)?.version === true
+    ? refuse(s.path, `${target} is a version`, {
+        next: "make the next version with snapshot, or amend it",
+      })
+    : null;
 }
 
 // Null when it may be replaced or amended.
 function notInForce(s: Subject, what: string): Judgement | null {
   if (s.is.class !== "record") {
-    return refuse(s.path, `a ${s.fm.type} is not ${what}`, {
-      next: "edit it as it is",
-    });
+    return refuse(s.path, `a ${s.fm.type} is not ${what}`, asItIs(s));
   }
   if (s.is.phase === "draft") {
     return refuse(s.path, `is a draft and cannot be ${what}`, {
-      next: "edit it, or finalize it first",
+      next: isDraftVersion(s)
+        ? "make it again with snapshot, or finalize it first"
+        : "edit it, or finalize it first",
     });
   }
   if (isReopenable(s)) {
@@ -687,12 +716,26 @@ function conditionsOfSet(s: Subject): string[] {
     .join(", ");
   const out = never === "" ? [] : [`the key is none of ${never}`];
   if (s.is.phase === "fixed") out.push("sources only gains entries");
-  if (s.is.phase === "updating") {
+  if (isBoundToRecord(s)) out.push("the type stays one that is finalized");
+  if (
+    s.is.class === "living" &&
+    !has(s.fm.finalized) &&
+    (s.is.phase === "updating" || misfits(s) !== null)
+  ) {
     out.push("the type does not become one that is finalized");
   }
-  if (isBoundToRecord(s)) out.push("the type stays one that is finalized");
   return out;
 }
+// Of what its supersedes and amends name already.
+const misfits = (s: Subject): Judgement | null =>
+  (["supersedes", "amends"] as const)
+    .flatMap((key) =>
+      namedIn(s, s.fm[key]).map((target) =>
+        s.lc.bundle.concepts.has(target) ? misfit(s, key, target) : null,
+      ),
+    )
+    .find(has) ?? null;
+
 // Its supersedes or amends has a meaning only while it is to be finalized.
 const isBoundToRecord = (s: Subject) =>
   s.is.class === "record" &&
@@ -700,9 +743,14 @@ const isBoundToRecord = (s: Subject) =>
   !has(s.fm.finalized) &&
   (has(s.fm.supersedes) || has(s.fm.amends));
 
-// As refusedKey, for the keys of format 3 (ADR-134, ADR-138).
+// As refusedKey, for the keys that format 3 adds, or changes with another
+// command (ADR-134 to ADR-139).
 const LIFECYCLE_KEYS = new Map([
   ["amends", "'amends' is a dependency key: use adaptrace link"],
+  ["supersedes", "'supersedes' is a dependency key: use adaptrace link"],
+  ["decisions", "'decisions' is a record: use adaptrace decide"],
+  ["work_events", "'work_events' is a record: use adaptrace event"],
+  ["origin", "'origin' is a record of where the document came from"],
   ["snapshot", "'snapshot' is a record: use adaptrace snapshot"],
   ["finalized", "'finalized' is a record: use adaptrace finalize"],
   ["moved", "'moved' is a record: use adaptrace move"],
@@ -713,8 +761,8 @@ const LIFECYCLE_KEYS = new Map([
 // Null when the key may be set.
 function setKey(s: Subject, d: Details["set"]): Judgement | null {
   const { key, value } = d;
-  const why = refusedKey(key) ?? LIFECYCLE_KEYS.get(key);
-  if (why !== undefined) return usage(s, why, "leave it to that command");
+  const why = LIFECYCLE_KEYS.get(key) ?? refusedKey(key);
+  if (why !== null) return usage(s, why, "leave it out of set");
   if ((key === "type" || key === "decision_state") && has(s.fm.finalized)) {
     return tooLate(s, `its ${key} cannot change`);
   }
@@ -759,6 +807,7 @@ function setKey(s: Subject, d: Details["set"]): Judgement | null {
       },
     );
   }
+  if (finalizes && s.is.class === "living") return misfits(s);
   return isBoundToRecord(s) && !finalizes
     ? refuse(s.path, `a ${value} cannot have supersedes or amends`, {
         next: "take those out first with link --remove",

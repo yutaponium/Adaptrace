@@ -118,3 +118,4 @@ decision_states:
 - 段階を判定できない文書から先へは、循環をたどらない。その文書は `validate` がエラーにし、修正した後に循環していれば、それも `validate` が示すためである
 - `resource` のファイルが記録済みかどうかは、`resource_sha256` だけで判定する。`snapshot.sha256` と `finalized.file` は見ない（ADR-146）
 - 下書きの版は直接編集しないので（ADR-138の5）、`set` での `type`、`title`、`sources`、`resource` の変更も断り、発行元の修正を案内する
+- `set` で型を書き換えない型に変えるときは、すでに書いてある `supersedes` と `amends` の対象も、`link --add` と同じ関数で確認する（ADR-134の4）

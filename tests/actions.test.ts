@@ -377,6 +377,17 @@ describe("the conditions", () => {
     const amending = { [T]: { ...record, ...amends } };
     expect(run(amending, "Task")).toBe("no");
     expect(run(amending, "Approval")).toBe("yes");
+    // What it names already has to be what such a document can change.
+    const named = (more: Frontmatter) => ({
+      [T]: { ...item, status: "draft", ...more },
+    });
+    expect(run(named({ supersedes: "/d/item.md" }), "Decision")).toBe("no");
+    expect(run(named({ supersedes: "/d/item.md" }), "Task")).toBe("yes");
+    expect(run(named({ supersedes: "/d/decision.md" }), "Decision")).toBe(
+      "yes",
+    );
+    expect(run(named({ supersedes: "/d/version.md" }), "Decision")).toBe("no");
+    expect(run(named(amends), "Decision")).toBe("yes");
   });
 
   // ER-010.
@@ -444,6 +455,9 @@ describe("the conditions", () => {
         "snapshot",
         "finalized",
         "moved",
+        "decisions",
+        "work_events",
+        "origin",
         "superseded_by",
         "amended_by",
         "generated",
@@ -573,6 +587,7 @@ const EVERY: Docs[] = [
   { [T]: { ...request, ...fin() } },
   { [T]: { ...request, snapshot: {} } },
   { [T]: { ...version, ...off } },
+  { [T]: { ...item, status: "draft", supersedes: "/d/item.md" } },
   { [T]: { ...record, ...amends } },
   { [T]: { ...record, ...amends, ...fin(amends) } },
   { [T]: { ...record, resource: "x", resource_sha256: "y", ...fin() } },
@@ -733,6 +748,26 @@ describe("every answer", () => {
     }
   });
 
+  test("no advice is given that the state does not allow", () => {
+    for (const docs of EVERY) {
+      const lc = of(docs);
+      const p = phaseOf(lc, T);
+      if (!p.ok) continue;
+      const own = docs[T] ?? {};
+      for (const op of OPERATIONS)
+        for (const d of [undefined, ...(TRIES[op] ?? [])]) {
+          const message = ask(lc, op, d as never).refusal?.message ?? "";
+          const at = [own, op, d, message];
+          // Of the document itself: "edit d/item.md itself" is of another.
+          const edits = /; (edit it|make a version of it)/.test(message);
+          const editable =
+            !p.version && (p.phase === "draft" || p.phase === "updating");
+          if (edits) expect([...at, editable]).toEqual([...at, true]);
+          expect(message).not.toContain("adaptrace supersede");
+        }
+    }
+  });
+
   test("what to do instead fits the state", () => {
     const say = (docs: Docs) =>
       ask(of(docs), "review", { meaningChanged: true }).refusal;
@@ -740,6 +775,12 @@ describe("every answer", () => {
     expect(say(STATES.superseded)?.message).toContain("replaced it, n.md");
     expect(say(STATES.cancelled)?.command).toContain("--unset status");
     expect(say(STATES["version fixed"])?.message).toContain("a new version");
+    // Not what its finalized says: the same advice as stamp gives.
+    const strayed = of({ [T]: { ...record, ...amends, ...fin() } });
+    const out = { key: "amends", target: "/d/decision.md" } as const;
+    expect(ask(strayed, "link-remove", out).refusal?.message).toBe(
+      ask(strayed, "stamp").refusal?.message as string,
+    );
     const own = { ...record, ...amends, ...fin(amends) };
     expect(say({ [T]: own })?.message).toContain("document that amends it");
     expect(
