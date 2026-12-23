@@ -23,7 +23,7 @@
 | --- | --- | --- |
 | `to` | 行き先の文書 | 置き換えをたどる。自分が置き換えた文書では、自分の手前で止める |
 | `version` | `by`、`at`、`verified` | 行き先の文書の版。ない場合もある |
-| `standing` | `live`、`rejected`、`retired` | 行き先の文書の効力。廃止なら `retired`。廃止でなく、却下の記録なら `rejected` |
+| `standing` | `live`、`rejected`、`retired` | 行き先の文書の効力。廃止なら `retired`。廃止でなく、却下した文書（ER-012a）なら `rejected` |
 | `amended` | パスとハッシュの組 | 行き先の文書を改めた、効力のある文書。自分が行った改定は除く |
 
 `amended` のハッシュは、改めた文書の版、効力、それをさらに改めた文書を、パスの順に並べた文字列のSHA-256の、先頭8桁である。改定の改定が変わると、このハッシュも変わる。
@@ -37,7 +37,7 @@ dependency_versions:
   /requirements/login.md: { by: human:sato, at: 2026-12-20T10:00:00+09:00, of: 1a2b3c4d/5e6f7a8b }
   /requirements/export.md: { by: human:sato, at: 2026-12-18T09:00:00+09:00, standing: retired, of: 1a2b3c4d/5e6f7a8b }
   /decisions/db.md: { by: human:suzuki, at: 2026-12-21T11:00:00+09:00, to: /decisions/db-2.md, of: 1a2b3c4d/5e6f7a8b }
-  /decisions/auth.md: { by: human:suzuki, at: 2026-12-10T11:00:00+09:00, amended: { /decisions/auth-mfa.md: 9f8e7d6c }, of: 1a2b3c4d/5e6f7a8b }
+  /decisions/auth.md: { by: human:suzuki, at: 2026-12-10T11:00:00+09:00, amended: { /decisions/auth-mfa.md: "9f8e7d6c" }, of: 1a2b3c4d/5e6f7a8b }
 ```
 
 | キー | 書くとき | 今との違い |
@@ -45,7 +45,7 @@ dependency_versions:
 | `by`、`at`、`verified` | 行き先に版がある | 行き先の文書の版になる |
 | `standing` | `rejected` か `retired` のとき | 新しい |
 | `to` | 行き先が、書いてある依存先と違うとき | 新しい |
-| `amended` | 改めた文書があるとき。パスの順に並べる | 新しい |
+| `amended` | 改めた文書があるとき。パスの順に並べ、ハッシュは必ず引用符で囲む | 新しい |
 | `of` | 文書自身に `content_sha256` がある | 変わらない |
 
 - 項目のキーは、文書に書いてある依存先のパスである
@@ -89,3 +89,10 @@ dependency_versions:
 ## 設定
 
 `adaptrace.yml` の `record_types` は、型の名前のリストである。書くと、既定の一覧（ER-003）を置き換える。リストでないか、空でない文字列以外の値があれば、判定できないとして `invalid-config` を返す。既定の一覧で代用しない。確定が必要な文書を、更新中とみなすおそれがあるためである。
+
+`decision_states` は、`decision_state` の値から、`approved`、`rejected`、`deferred` のどれかへの対応である。既定の対応（ER-012a）に加える。同じ値を書けば、既定の対応を置き換える。形が正しくなければ、`record_types` と同じく `invalid-config` を返す。
+
+```yaml
+record_types: [Decision, Approval, Meeting, Agreement]
+decision_states: { 採用: approved, 見送り: rejected }
+```

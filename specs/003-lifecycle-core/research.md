@@ -17,14 +17,14 @@
 ## R3. 見え方を記録する形
 
 - **Decision**: `dependency_versions` の項目に、`standing`、`to`、`amended` を加える（[data-model.md](./data-model.md)）。既定の値のときは書かない
-- **Rationale**: 変わった要素を理由として示せる（FR-019）。改めた文書のパスは、「次の版に反映していない覚書」の検出（ADR-138）にも使う。既定の値を書かないので、置き換えも改定もない文書では今の形と同じになる
+- **Rationale**: 変わった要素を理由として示せる（FR-019）。改めた文書のパスは、「次の版に反映していない覚書」の検出（ADR-138）にも使う。ハッシュは引用符で囲む。囲まないと、`00001234` が数値の `1234` に、`1234e567` が `null` になる（2026-12-23に、今の読み取りの処理で確認）。既定の値を書かないので、置き換えも改定もない文書では今の形と同じになる
 - **Alternatives considered**: 全体を1つのハッシュにする。理由を示せず、改めた文書のパスを別に記録する必要がある。改めた文書の見え方を入れ子で書く。1行に収まらず、マージの競合で気付けなくなる（ADR-092）
 
 今の `seen.ts` の `isSeenEntry` は、知らないキーのある項目を読まない。そのため、`seen.ts` は変えず、新しい形は `look.ts` が読む。`by` と `at` の計算（`versionOf`、`ownOf`、`sameVersion`）は `seen.ts` の関数を使う。`seen.ts` の項目の読み書きは、機能2で `look.ts` に置き換える。
 
 ## R4. 断る理由のコード
 
-- **Decision**: 2つ加える。`phase-not-allowed`（段階が合わない）と `dependency-cycle`（循環ができる）。どちらも `action` は `fix-command` とする。`finalized` の形が正しくないときは今の `record-to-fix`、フロントマターを読めないときは今の `unreadable-frontmatter` を使う
+- **Decision**: 2つ加える。`phase-not-allowed`（段階が合わない）と `dependency-cycle`（循環ができる）。どちらも `action` は `fix-command` とする。`finalized` の形が正しくないときは今の `record-to-fix`、フロントマターを読めないときは今の `unreadable-frontmatter`、設定を読めないときは今の `invalid-config` を使う
 - **Rationale**: コードと `action` は1対1である（`refusal.ts`）。段階、廃止の理由、代わりの方法は、判定の結果の別の項目で返すので、遷移ごとにコードを分けなくてよい
 - **Alternatives considered**: 今の `deprecated-document` を広げる。固定した文書には合わない。機能2の切り替えのときに、`phase-not-allowed` にまとめるかを決める
 
@@ -67,8 +67,8 @@
 
 ## R7. モデルにない決まりの検査（FR-029）
 
-- **Decision**: モデルには加えない。ADR-134の表の全行を、`tests/actions.test.ts` で直接確認する。版のない依存先の比較（FR-018a）は、`tests/lifecycle.test.ts` で確認する
-- **Rationale**: 対象は、操作の可否だけを決める決まりで、ほかの文書の状態に広がらない。組み合わせを探索しなくても、表の行ごとに確認できる
+- **Decision**: 操作の可否だけの決まりは、モデルに加えない。ADR-134の表の全行を、`tests/actions.test.ts` で直接確認する。版のない依存先の比較（FR-018a）は、モデルに加える
+- **Rationale**: 対象は、操作の可否だけを決める決まりで、ほかの文書の状態に広がらない。組み合わせを探索しなくても、表の行ごとに確認できる。版のない依存先の比較は、ADR-088の決まりの変更であり、中止、改定、置き換えとの組み合わせがある。原則VIIIに従い、モデルも変える
 - **Alternatives considered**: モデルにキーごとの `set` や日時の比較を加える。モデルが大きくなり、無作為な検査の時間が増える
 
 `link --remove` で `amends` と `supersedes` を外せるのは、`finalized` のない文書だけである。効力が生じる前なので、ほかの文書の段階は変わらない。そのため、これも表の行の確認で足りる。

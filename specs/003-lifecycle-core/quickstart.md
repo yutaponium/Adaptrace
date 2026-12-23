@@ -58,4 +58,4 @@ bun run typecheck
 bun src/cli.ts validate .adaptrace --strict
 ```
 
-期待：既存のテストを変更せずに、すべて合格する。
+期待：既存のテストの期待する結果を変えずに、すべて合格する。
