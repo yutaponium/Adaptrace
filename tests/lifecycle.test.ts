@@ -409,6 +409,23 @@ describe("what cannot be told", () => {
     );
   });
 
+  test("a copy to fix brings in no document its own does not bear on", () => {
+    const amend = decision({}, { amends: "/a.md" });
+    const from = (b: Frontmatter) =>
+      needsReview(
+        of({
+          "a.md": decision(),
+          "b.md": b,
+          "d.md": amend,
+          "t.md": task({ depends_on: "/d.md" }),
+          "u.md": task({ depends_on: "/a.md" }),
+        }),
+        "b.md",
+      ).map((r) => r.path);
+    expect(from(amend)).toEqual(["u.md"]);
+    expect(from({ ...amend, superseded_by: false })).toEqual(["u.md"]);
+  });
+
   test("a dependent is listed as unknown, not as unchanged", () => {
     const docs = {
       "a.md": { type: "Decision", ...recorded(), finalized: null },

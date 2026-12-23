@@ -332,8 +332,9 @@ function judgedBy(
     const up = lc.facts.get(at)?.amends;
     if (up) ends.add(up);
   }
-  // One that does not read makes what it names untold, however it names it.
-  const broken = lc.problems.get(start)?.path === start;
+  // One whose own record does not read makes what it names untold, however it
+  // names it. A copy to fix leaves the record as it is.
+  const broken = !lc.facts.has(start);
   return [...ends].some(
     (at) =>
       at === start ||
